@@ -622,6 +622,50 @@ func TestFixturePrintsTheCloseFields(t *testing.T) {
 	}
 }
 
+// frameRestartHandoff is handoff with the restart fields, as binary_run hands them over, and name taken
+// out when it is not empty.
+func frameRestartHandoff(name string) []string {
+	env := append(handoff("", ""), frameEnvLeadManual+"=/proj/.swarm/lead/manual", frameEnvHerdrListWait+"=30")
+	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
+}
+
+// The restart fields case: if either accessor reads another field, drops its value, or stops failing on
+// its field unset (or herdrListWait on a value that is no whole number), an entry run outside binary_run
+// reads an empty folder or a 0-second wait and goes on: this goes red.
+func TestFrameRestartFields(t *testing.T) {
+	f := readFrame(frameRestartHandoff(""))
+	if got, err := f.leadManual(); err != nil || got != "/proj/.swarm/lead/manual" {
+		t.Errorf("leadManual() = %q, %v; want the manual marks' folder, no error", got, err)
+	}
+	if got, err := f.herdrListWait(); err != nil || got != 30 {
+		t.Errorf("herdrListWait() = %d, %v; want 30, no error", got, err)
+	}
+	unset := func(name string) string {
+		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+	}
+	if got, err := readFrame(frameRestartHandoff(frameEnvLeadManual)).leadManual(); err == nil || err.Error() != unset(frameEnvLeadManual) || got != "" {
+		t.Errorf("leadManual() with it unset = %q, %v; want nothing and %q", got, err, unset(frameEnvLeadManual))
+	}
+	if got, err := readFrame(frameRestartHandoff(frameEnvHerdrListWait)).herdrListWait(); err == nil || err.Error() != unset(frameEnvHerdrListWait) || got != 0 {
+		t.Errorf("herdrListWait() with it unset = %d, %v; want 0 and %q", got, err, unset(frameEnvHerdrListWait))
+	}
+	for _, v := range []string{"", "2x", "-1"} {
+		env := append(frameRestartHandoff(frameEnvHerdrListWait), frameEnvHerdrListWait+"="+v)
+		if got, err := readFrame(env).herdrListWait(); err == nil || got != 0 {
+			t.Errorf("herdrListWait() of %q = %d, %v; want 0 and an error", v, got, err)
+		}
+	}
+	r := runFixture(t, frameRestartHandoff(""), "", "wrapper-fixture", fixtureRestartForm)
+	want := "lead_manual = /proj/.swarm/lead/manual\nherdr_list_wait = 30\n"
+	if r.code != 0 || r.stdout != want || r.stderr != "" {
+		t.Errorf("wrapper-fixture %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", fixtureRestartForm, r.code, r.stdout, r.stderr, want)
+	}
+	r = runFixture(t, frameRestartHandoff(frameEnvLeadManual), "", "wrapper-fixture", fixtureRestartForm)
+	if !slices.Contains(strings.Split(r.stdout, "\n"), "lead_manual unset") {
+		t.Errorf("wrapper-fixture %s: stdout %q; want a line lead_manual unset", fixtureRestartForm, r.stdout)
+	}
+}
+
 // frameMergeHandoff is handoff with the merge fields, as binary_run hands them over, and name taken out
 // when it is not empty.
 func frameMergeHandoff(name string) []string {

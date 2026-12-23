@@ -74,7 +74,7 @@ var closeAttemptsRE = regexp.MustCompile(`^(0|[1-9][0-9]*)?$`)
 // and heads, - for a head gh did not give), BackToReady back_to_ready, Busy conductor_busy (BUSY_WHY,
 // and whether it is busy), Held under_lead_hold (LEAD_HOLD_WHY, whether the story is under the lead's
 // hold, and its die as the error), ImpossibleStory impossible_story, HeldStory held_story,
-// EscalateStory escalate_story, RecordIncident record_incident <name> <outcome> <slug>, and
+// EscalateStory escalate_story (leadblock.Escalate), RecordIncident record_incident <name> <outcome> <slug>, and
 // LadderStep ladder_step's exit code. Out and Err are close's stdout and stderr.
 //
 // Role is the role agents.tsv last records for an agent name, as start records it cut to CutLen ("" for

@@ -16,6 +16,9 @@ _agent-env-names	0	printed agent_env's names this session has, and the ones Foun
 _agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
 _agent-info	0	printed herdr agent get's status and completion_seq, - for each it lacks	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
 _agent-info	2	not one argument; says so	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
+_agent-stalled	0	the builder stalled: printed its minutes, then bg=0 test=0 sign=0	cmd/swarm/stall_reads.go:stallReadsAgentStalled	cmd/swarm/stall_reads_test.go
+_agent-stalled	1	no stall: no story, a sign of life within stall_minutes, a test run, a background task, a PR update or a signer that holds it; prints nothing	cmd/swarm/stall_reads.go:stallReadsAgentStalled	cmd/swarm/stall_reads_test.go
+_agent-stalled	2	not three arguments, or the frame's stall_minutes, AGENT_NAME_MAX or PANE_DIR cannot be read; says so	cmd/swarm/stall_reads.go:stallReadsStart	cmd/swarm/stall_reads_test.go
 _api-stopped	0	the agent's turn ended on an API Error (api-error or model-error) and herdr reads it done or idle	bin/lib/agents.sh:api_stopped	tests/tell_arms_test.sh
 _api-stopped	1	no such stop on its pane, or herdr reads the agent busy	bin/lib/agents.sh:stop_kind	tests/tell_arms_test.sh
 _agent-fields	0	printed the agent's slug= and role= fields, or an empty line for neither	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_records_test.go
@@ -131,8 +134,9 @@ _deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or ba
 _dropped-hold	0	printed the hold's outcome on three lines: pass, held, unchecked or refuse; the record line; then the hold's what, its why or the refusal	internal/merge/droppedhold.go:DroppedHold	cmd/swarm/dropped_hold_test.go tests/merge_rules_gates_test.sh
 _dropped-hold	1	not six or seven arguments, an <owner/repo> or <base> no PR URL or branch name holds, a <n> that is not digits, a <head> that is no full SHA or a <wait> that is no whole number; says so on stderr	cmd/swarm/dropped_hold.go:droppedHoldEntry	cmd/swarm/dropped_hold_test.go
 _dropped-hold	143	a TERM (129 a HUP, 130 an INT) stopped a read: its group is killed, the refs deleted and nothing printed	cmd/swarm/refs.go:refsStopped	none
-_escalate-story	0	an escalate build: the story is held for the lead, logged escalated and said so; any other role's: nothing	bin/lib/lifecycle.sh:escalate_story	tests/close_arms_test.sh
-_escalate-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
+_escalate-story	0	an escalate build: the story is held for the lead, logged escalated and said so; any other role's: nothing	internal/leadblock/escalate.go:Escalate	tests/close_arms_test.sh
+_escalate-story	1	the story's kind could not be read, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	cmd/swarm/escalate_story.go:escalateStoryRun	none
+_escalate-story	2	other than two or three arguments, or an empty slug or attempt; says so	cmd/swarm/escalate_story.go:escalateStoryRun	none
 _fetch-branch	0	fetched origin's branch into origin/<branch>	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	the fetch failed and ls-remote did not say origin lacks the branch: a failed read, one cut at its bound or the report's deadline, or one never started for want of time	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	not two arguments, or an empty dir; says so (never 2, which its callers read as a branch origin lacks)	cmd/swarm/refs.go:refsFetchBranch	cmd/swarm/refs_test.go
@@ -162,8 +166,10 @@ _heads-green	1	a head red or pending, a URL that is not a PR, or no URL	internal
 _heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <seconds>	internal/prqueue/heads.go:HeadsGreen	none
 _held-story	0	the story is held for the lead with held_for: <cause>, logged held and said so	bin/lib/lifecycle.sh:held_story	tests/close_arms_test.sh
 _held-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
-_impossible-story	0	the story is held for the lead and said so	bin/lib/lifecycle.sh:impossible_story	tests/close_arms_test.sh
-_impossible-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
+_impossible-story	0	the story is held for the lead and said so	cmd/swarm/impossible_story.go:impossibleStoryRun	tests/close_arms_test.sh
+_impossible-story	1	the story could not be read, its PR list is not gh's, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	internal/leadblock/block.go:Block	none
+_impossible-story	2	other than two or three arguments, or an empty slug or listed; says so	cmd/swarm/impossible_story.go:impossibleStoryRun	cmd/swarm/impossible_story_test.go
+_impossible-story	143	a TERM (129 a HUP, 130 an INT) came during the write: the block and both Sets finish, then it exits with nothing printed	cmd/swarm/impossible_story.go:impossibleStoryWrite	none
 _init-check	0	the cwd is the git root and the project's root; prints nothing	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
 _init-check	1	not in a git repo, not at its root, or not at the project's root; says which	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
 _is-builder	0	the name's newest agents.tsv line has a role in BUILDER_ROLES	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
@@ -373,7 +379,8 @@ _sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:l
 _stacked-parents	0	printed the child's parents in the mode asked on one line, an empty line for none: a log that is not there has none	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
 _stacked-parents	1	events.tsv is there but cannot be read; says so and prints nothing	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
 _stacked-parents	2	not one or two arguments, or a mode other than on or left; says so	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
-_stall-reads	0	printed stall_reads' line: bg=, test= and sign=, each 0 or 1	bin/lib/agents.sh:stall_reads	tests/tell_arms_test.sh
+_stall-reads	0	printed the three reads: bg=, test= and sign=, each 0 or 1	cmd/swarm/stall_reads.go:stallReadsReads	tests/tell_arms_test.sh cmd/swarm/stall_reads_test.go
+_stall-reads	2	not two arguments, or the frame's stall_minutes, AGENT_NAME_MAX or PANE_DIR cannot be read; says so	cmd/swarm/stall_reads.go:stallReadsStart	cmd/swarm/stall_reads_test.go
 _start-agent	0	the agent started and took its brief; printed <name> <pane> <kind>:<model>:<effort>	cmd/swarm/agent.go:agentStart	none
 _start-agent	1	the start was refused or failed; says why on stderr	cmd/swarm/agent.go:agentStart	none
 _start-agent	2	not 9 to 12 arguments, or the frame's paths or limits cannot be read; says so	cmd/swarm/agent.go:agentStartCmd	cmd/swarm/agent_test.go
@@ -424,8 +431,9 @@ _tell-queue-check	1	missing name or token, or a --herdr-wait under 1 or no whole
 _tell-strays	0	handed on each queued tell whose check stopped, then printed every .undelivered line, nothing with none	cmd/swarm/tell_check.go:tellCheckStraysRun	cmd/swarm/tell_check_test.go
 _tell-strays	1	the store cannot move a file only where nothing is, which it says, or stdout failed	cmd/swarm/tell_check.go:tellCheckStraysRun	none
 _tell-strays	2	given an argument; says so	cmd/swarm/tell_check.go:tellCheckStraysRun	none
-_top-rung	0	the builder is on or above the ladder's top rung	bin/lib/lifecycle.sh:top_rung	tests/tell_arms_test.sh
-_top-rung	1	the ladder is off, or the builder has a rung above it or is on no ladder model	bin/lib/lifecycle.sh:top_rung	tests/tell_arms_test.sh
+_top-rung	0	the builder is on or above the ladder's top rung	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go tests/tell_arms_test.sh
+_top-rung	1	the ladder is off, or the builder has a rung above it or is on no ladder model	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go tests/tell_arms_test.sh
+_top-rung	2	other than one argument, or with the ladder set a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go
 _top-rung-hold	0	the story is held for the lead (held_for: top-rung)	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
 _top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway; says why	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
 _top-rung-since	0	printed when top-rung findings rounds count from	bin/lib/lifecycle.sh:top_rung_since	tests/tell_arms_test.sh
@@ -435,6 +443,8 @@ _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUns
 _unsent-lines	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentUnsentCmd	none
 _unsent-lines	2	not one argument, or a <listed> that is not 1, 0 or empty; says so	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
 _upgrade-state	0	printed the agent's state: idle, busy, gone or unknown	bin/lib/lifecycle.sh:upgrade_state	tests/tell_arms_test.sh
+_wait-activity	0	printed activity= and the reads that are 1, or none; or nothing, when the agent made progress since the wait began	cmd/swarm/stall_reads.go:stallReadsActivity	cmd/swarm/stall_reads_test.go
+_wait-activity	2	not three arguments, a <since> that is no epoch, or the frame's stall_minutes, AGENT_NAME_MAX or PANE_DIR cannot be read; says so	cmd/swarm/stall_reads.go:stallReadsActivity	cmd/swarm/stall_reads_test.go
 agent	0	the agent started	cmd/swarm/agent.go:agentStart	tests/env_allowlist_test.sh
 agent	1	the story's env: line is bad; says why on stderr	cmd/swarm/agent.go:agentCmd	none
 agent	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	cmd/swarm/agent.go:agentCmd	cmd/swarm/agent_test.go

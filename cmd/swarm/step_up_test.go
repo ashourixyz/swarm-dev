@@ -1,0 +1,476 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/stepup"
+)
+
+// stepUpTestSwarm is the plugin's bin/swarm.sh for the bridged runs: it logs each call to arms in
+// $STEP_UP_TEST_ROOT, answers _stall-reads with fixed reads, and takes a tell.
+const stepUpTestSwarm = `#!/usr/bin/env bash
+printf '%s|' "$@" >> "${STEP_UP_TEST_ROOT:?}/arms"; echo >> "${STEP_UP_TEST_ROOT}/arms"
+case "$1" in
+  _stall-reads) echo "bg=1 test=0 sign=1" ;;
+  tell) ;;
+  *) exit 9 ;;
+esac
+`
+
+// stepUpTestHerdr wraps the start fixtures' herdr stub: on agent start it copies the story's marker
+// beside the stub, as the marker the rung starts under, and with $STEP_UP_TEST_ROOT/hold there it says
+// so in started and waits a second, so a test can stop the run mid-start.
+const stepUpTestHerdr = `#!/bin/sh
+R="${STEP_UP_TEST_ROOT:?}"
+if [ "$1 $2" = "agent start" ]; then
+  cp "$R/proj/.swarm/briefs/s.step-up" "$R/marker-at-start" 2>/dev/null
+  if [ -f "$R/hold" ]; then : > "$R/started"; sleep 1; fi
+fi
+exec "$R/herdr-stub" "$@"
+`
+
+// stepUpTestFrameBin is the swarm binary bin/swarm.sh runs for the frame: _shut-agent writes the
+// frame it was handed to $STEP_UP_FRAME, NUL-separated; every other entry is this test binary's.
+const stepUpTestFrameBin = `#!/bin/sh
+if [ "$1" = _shut-agent ]; then env -0 > "$STEP_UP_FRAME"; exit 0; fi
+exec "$STEP_UP_REAL_BIN" "$@"
+`
+
+// stepUpRig is tests/diff_fixtures_start_callers.sh's project for a step-up (fx_start_step_up's): story s
+// of epic e, kind code, ready, its worktree <root>/proj-wt/s and its code build on sonnet, with
+// escalate_ladder sonnet,opus,fable and goal off, so the rung is code on opus; herdr, claude and gh are
+// the start fixtures' stubs. The call runs in-process in the frame bin/swarm.sh hands its binary, with
+// the plugin root a copy whose swarm.sh is stepUpTestSwarm.
+type stepUpRig struct {
+	root, proj     string
+	stdout, stderr *bytes.Buffer
+	out            io.Writer // the run's stdout: stdout, unless a test puts a writer of its own over it
+	frameVars      []string  // the SWARMDEV_ names bin/swarm.sh handed over
+}
+
+func stepUpNew(t *testing.T) *stepUpRig {
+	t.Helper()
+	repo, err := filepath.Abs("../..")
+	stepUpMust(t, err)
+	root := t.TempDir()
+	root, err = filepath.EvalSymlinks(root) // as the story's repo dir is read: macOS's /var is /private/var
+	stepUpMust(t, err)
+	r := &stepUpRig{root: root, proj: filepath.Join(root, "proj"), stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+	r.out = r.stdout
+	build := exec.Command("bash", "-c", `set -e; source "$1/tests/diff_fixtures_start.sh"; source "$1/tests/diff_fixtures_start_callers.sh"
+start_bin() { :; }; ROOT="$2"
+callers_project ready code "escalate_ladder = sonnet,opus,fable" "goal = off"; callers_builder sonnet -`, "_", repo, root)
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building the project: %v: %s", err, out)
+	}
+	stepUpWrite(t, filepath.Join(root, "bin", "herdr"), stepUpTestHerdr)
+	stepUpWrite(t, filepath.Join(root, "bin", "gh"), "#!/bin/sh\nexec \""+root+"/gh-stub\" \"$@\"\n")
+	stepUpWrite(t, filepath.Join(root, "frame-bin"), stepUpTestFrameBin)
+	home := stubHome(t)
+	stepUpWrite(t, filepath.Join(home, "bin", "swarm.sh"), stepUpTestSwarm)
+	for _, f := range []string{"rules.md", ".claude-plugin/plugin.json"} {
+		data, err := os.ReadFile(filepath.Join(repo, f))
+		stepUpMust(t, err)
+		stepUpWrite(t, filepath.Join(home, f), string(data))
+	}
+	for _, kv := range slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "SWARMDEV_") }) {
+		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "SWARM_") {
+			t.Setenv(name, "")
+			stepUpMust(t, os.Unsetenv(name)) // t.Setenv puts it back
+		}
+	}
+	for k, v := range map[string]string{"PATH": filepath.Join(root, "bin") + ":" + os.Getenv("PATH"), "HOME": filepath.Join(root, "home"),
+		"CLAUDE_CONFIG_DIR": filepath.Join(root, "claude-config"), "HERDR_ENV": "1", "HERDR_WORKSPACE_ID": "w", "HERDR_PANE_ID": "w:lead",
+		"HERDR_SOCKET_PATH": "", "FX_TOKEN": "fx", "SWARM_SLEEP_SCALE": "0.01", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+		"STEP_UP_TEST_ROOT": root, "TMPDIR": root} {
+		t.Setenv(k, v)
+	}
+	r.frameVars = r.bashFrame(t, repo, home)
+	return r
+}
+
+// bashFrame is the frame bin/swarm.sh hands a backlog entry's binary in the project, with home as the
+// plugin root and the rig's die file: its SWARMDEV_ names.
+func (r *stepUpRig) bashFrame(t *testing.T, repo, home string) []string {
+	t.Helper()
+	out := filepath.Join(r.root, "frame")
+	cmd := exec.Command("bash", filepath.Join(repo, "bin", "swarm.sh"), "_shut-agent", "probe")
+	cmd.Dir = r.proj
+	cmd.Env = append(os.Environ(), "SWARM_PROJECT="+r.proj, "SWARMDEV_BIN="+filepath.Join(r.root, "frame-bin"),
+		"STEP_UP_REAL_BIN="+os.Args[0], runMainEnv+"=1", "STEP_UP_FRAME="+out)
+	if got, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("reading the frame bin/swarm.sh hands over: %v: %s", err, got)
+	}
+	data, err := os.ReadFile(out)
+	stepUpMust(t, err)
+	var vars []string
+	for _, kv := range strings.Split(string(data), "\x00") {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(name, "SWARMDEV_") && name != envHome && name != envDieFile && name != envFieldsFile && name != "SWARMDEV_BIN" {
+			vars = append(vars, kv)
+		}
+	}
+	return append(vars, envHome+"="+home, envDieFile+"="+filepath.Join(r.root, "die"))
+}
+
+// call is a run of args in the rig's frame and the process environment as it stands, read as the
+// binary reads them at its start.
+func (r *stepUpRig) call(ctx context.Context, args ...string) *call {
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "SWARMDEV_") })
+	return &call{args: args, stdin: strings.NewReader(""), stdout: r.out, stderr: r.stderr, store: store.Files{},
+		frame: readFrame(append(env, r.frameVars...)), ctx: ctx}
+}
+
+// run is a step-up, by hand or (auto) as _step-up, with newStepUpNote as its note.
+func (r *stepUpRig) run(ctx context.Context, auto bool, args ...string) int {
+	if auto {
+		return runStepUpAuto(r.call(ctx, args...), newStepUpNote)
+	}
+	return runStepUp(r.call(ctx, args...), newStepUpNote)
+}
+
+// read is the file at path under the rig's root, "" when it is not there.
+func (r *stepUpRig) read(path string) string {
+	data, _ := os.ReadFile(filepath.Join(r.root, path))
+	return string(data)
+}
+
+// events is the project's events.tsv lines, each as `<command> <target> <outcome>[ <fields>]`, its
+// version field cut.
+func (r *stepUpRig) events() []string {
+	var out []string
+	for _, l := range strings.Split(strings.TrimSpace(r.read("proj/.swarm/events.tsv")), "\n") {
+		if f := strings.Split(l, "\t"); len(f) > 4 {
+			line := strings.Join(slices.Concat(f[1:3], f[4:]), " ")
+			out = append(out, strings.Replace(tellVersion.ReplaceAllString(line, ""), " ~~ ", " ", 1))
+		}
+	}
+	return out
+}
+
+// stopOnStarted ends ctx with SIGTERM as its cause, as stopContext does on a TERM, once a stub has
+// written started under the rig's root, and gives the time it did so.
+func (r *stepUpRig) stopOnStarted(ctx context.Context, stop context.CancelCauseFunc) <-chan time.Time {
+	at := make(chan time.Time, 1)
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(filepath.Join(r.root, "started")); err == nil {
+				at <- time.Now()
+				stop(errors.New("SIGTERM"))
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	return at
+}
+
+// stopTook is how long after the stop the run ended, failing the test when no stub said it started.
+func stopTook(t *testing.T, at <-chan time.Time, r *stepUpRig, code int) time.Duration {
+	t.Helper()
+	select {
+	case when := <-at:
+		return time.Since(when)
+	default:
+		t.Fatalf("no stub said it started; exit %d, stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	return 0
+}
+
+// partway leaves the worktree mid-merge (MERGE_HEAD in its git dir), which start_rung refuses once
+// the old builder is closed, so the step-up fails partway.
+func (r *stepUpRig) partway(t *testing.T) string {
+	t.Helper()
+	head := filepath.Join(r.proj, ".git", "worktrees", "s", "MERGE_HEAD")
+	stepUpWrite(t, head, "0000000000000000000000000000000000000000\n")
+	return head
+}
+
+func stepUpWrite(t *testing.T, path, text string) {
+	t.Helper()
+	stepUpMust(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	stepUpMust(t, os.WriteFile(path, []byte(text), 0o755))
+}
+
+func stepUpMust(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// stepUpPartwayLine is what a _step-up says on stdout once it failed after closing the builder.
+const stepUpPartwayLine = "step-up failed: s stopped after its builder was closed. wait --lead tells the lead, whose exit is swarm.sh step-up --resume s once the cause is fixed; leave s alone: do not close, retry, tell or list it\n"
+
+// If a findings step-up drops the findings from the rung's brief, writes a marker of another form or
+// with the binary's own pid in place of the dispatching swarm.sh's, logs no escalate line, says
+// another last line, or passes SWARM_STALL_READS to the rung, this goes red.
+func TestStepUpFindingsStartsTheRung(t *testing.T) {
+	r := stepUpNew(t)
+	t.Setenv(stepUpReadsVar, "bg=0 test=1 sign=0")
+	stepUpWrite(t, filepath.Join(r.root, "findings.md"), "- a.sh: the loop never ends (su finding)\n")
+	code := r.run(context.Background(), false, "s", "findings-3", filepath.Join(r.root, "findings.md"))
+	if code != 0 {
+		t.Fatalf("step-up exited %d; stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	want := "findings-3 sonnet opus code\npid " + strconv.Itoa(os.Getppid()) + "\nclosed\n"
+	if got := r.read("marker-at-start"); got != want {
+		t.Errorf("the marker as the rung started: %q, want %q (the pid the dispatching swarm.sh's, not %d)", got, want, os.Getpid())
+	}
+	brief := r.read("proj/.swarm/briefs/s.md")
+	if !strings.Contains(brief, "These findings were being sent to the last builder when it was stepped up:\n\n- a.sh: the loop never ends (su finding)\n") ||
+		!strings.Contains(brief, "You take this story over from a builder on sonnet, stepped up to you on opus because its builder was sent review findings 3 times.") {
+		t.Errorf("the rung's brief does not hand the build on with the findings:\n%s", brief)
+	}
+	if r.read("proj/.swarm/briefs/s.step-up") != "" || r.read("proj/.swarm/briefs/s.findings.md") != "" {
+		t.Error("the marker or the findings are left once the rung runs")
+	}
+	if ev := r.events(); !slices.Contains(ev, "escalate s ok (findings-3: sonnet -> opus)") {
+		t.Errorf("events.tsv %q; want the escalate line", ev)
+	}
+	if !strings.HasSuffix(r.stdout.String(), "stepped up: s from sonnet to opus (code), in "+r.root+"/proj-wt/s\n") {
+		t.Errorf("stdout %q; want it to end on the stepped up line", r.stdout)
+	}
+	wrapper := r.read("h/s.1") // the launch wrapper the start ran in pane w:1, as the herdr stub kept it
+	if !strings.Contains(wrapper, "FX_TOKEN") || strings.Contains(wrapper, stepUpReadsVar) {
+		t.Errorf("the rung's launch wrapper carries FX_TOKEN %v and %s %v; want the first and not the second:\n%s",
+			strings.Contains(wrapper, "FX_TOKEN"), stepUpReadsVar, strings.Contains(wrapper, stepUpReadsVar), wrapper)
+	}
+}
+
+// If a stalled step-up by hand reads no fresh stalled reads through _stall-reads, or leaves them off
+// its marker and escalate line, this goes red.
+func TestStepUpStalledByHandReadsStallReads(t *testing.T) {
+	r := stepUpNew(t)
+	if code := r.run(context.Background(), false, "s", "stalled"); code != 0 {
+		t.Fatalf("step-up exited %d; stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	if arms := r.read("arms"); arms != "_stall-reads|s||\n" {
+		t.Errorf("the bridge ran %q; want one _stall-reads of s, with no pane herdr lists", arms)
+	}
+	if got := r.read("marker-at-start"); !strings.HasPrefix(got, "stalled sonnet opus code bg=1 test=0 sign=1\n") {
+		t.Errorf("the marker %q; want the reads on its first line", got)
+	}
+	if ev := r.events(); !slices.Contains(ev, "escalate s ok (stalled: sonnet -> opus) bg=1 test=0 sign=1") {
+		t.Errorf("events.tsv %q; want the escalate line with the reads", ev)
+	}
+}
+
+// If a _step-up that fails once the old builder is closed exits other than STEP_UP_PARTWAY, says no
+// partway line, logs no step-up:failed line or drops the marker, this goes red. A resume once the cause
+// is fixed then starts the rung, drops the marker and frees the lock; if it does not, this goes red.
+func TestStepUpPartwayThenResume(t *testing.T) {
+	r := stepUpNew(t)
+	head := r.partway(t)
+	if code := r.run(context.Background(), true, "s", "no-pr"); code != 4 {
+		t.Fatalf("_step-up exited %d, want 4; stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	if r.stdout.String() != stepUpPartwayLine {
+		t.Errorf("stdout %q, want the partway line", r.stdout)
+	}
+	if ev := r.events(); !slices.Contains(ev, "step-up:failed s ok (git step unfinished: MERGE_HEAD)") {
+		t.Errorf("events.tsv %q; want the step-up:failed line", ev)
+	}
+	if got := r.read("proj/.swarm/briefs/s.step-up"); !strings.HasPrefix(got, "no-pr sonnet opus code\npid ") || !strings.HasSuffix(got, "\nclosed\n") {
+		t.Errorf("the marker %q; want it kept, closed", got)
+	}
+	stepUpMust(t, os.Remove(head))
+	r.stdout.Reset()
+	if code := r.run(context.Background(), false, "--resume", "s"); code != 0 {
+		t.Fatalf("step-up --resume exited %d; stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	if !strings.HasSuffix(r.stdout.String(), "stepped up: s from sonnet to opus (code), in "+r.root+"/proj-wt/s\n") {
+		t.Errorf("the resume's stdout %q; want it to end on the stepped up line", r.stdout)
+	}
+	if want := "no-pr sonnet opus code\npid " + strconv.Itoa(os.Getppid()) + "\nclosed\n"; r.read("marker-at-start") != want {
+		t.Errorf("the marker the resume started under %q, want %q", r.read("marker-at-start"), want)
+	}
+	if _, err := os.Stat(filepath.Join(r.proj, ".swarm", "locks", "step-up-s")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the step lock is left after the resume: %v", err)
+	}
+	if ev := r.events(); !slices.Contains(ev, "escalate s ok (no-pr: sonnet -> opus)") || strings.Count(strings.Join(ev, "\n"), "step-up:failed") != 1 {
+		t.Errorf("events.tsv %q; want one step-up:failed line and the escalate line", ev)
+	}
+}
+
+// If a stop mid-start (the context ended with SIGTERM as its cause) is read as an exit 1, or as no
+// stop, by hand, on the auto path or in a resume, the marker goes, or the start goes on to send the
+// rung its brief once the stop has come, this goes red: 143 by hand and in the resume, 4 on the auto path.
+func TestStepUpStopMidStart(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		auto   bool
+		args   []string
+		code   int
+		out    string
+		failed int // step-up:failed lines
+	}{{"by hand", false, []string{"s", "no-pr"}, 143, "", 1}, {"auto", true, []string{"s", "no-pr"}, 4, stepUpPartwayLine, 1},
+		{"a resume", false, []string{"--resume", "s"}, 143, "", 2}} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := stepUpNew(t)
+			if tc.args[0] == stepUpResumeFlag {
+				head := r.partway(t)
+				if code := r.run(context.Background(), true, "s", "no-pr"); code != 4 {
+					t.Fatalf("the _step-up before the resume exited %d, want 4; stderr %q", code, r.stderr)
+				}
+				stepUpMust(t, os.Remove(head))
+				r.stdout.Reset()
+			}
+			stepUpWrite(t, filepath.Join(r.root, "hold"), "")
+			ctx, stop := context.WithCancelCause(context.Background())
+			defer stop(nil)
+			r.stopOnStarted(ctx, stop)
+			if code := r.run(ctx, tc.auto, tc.args...); code != tc.code {
+				t.Fatalf("exited %d, want %d; stdout %q, stderr %q", code, tc.code, r.stdout, r.stderr)
+			}
+			if !strings.HasSuffix(r.stdout.String(), tc.out) {
+				t.Errorf("stdout %q; want it to end %q", r.stdout, tc.out)
+			}
+			if got := r.read("proj/.swarm/briefs/s.step-up"); !strings.HasSuffix(got, "\nclosed\n") {
+				t.Errorf("the marker %q; want it kept, closed", got)
+			}
+			if log := "\n" + r.read("h/log"); strings.Contains(log, "\nagent\nprompt\n") {
+				t.Errorf("herdr was asked to send the rung its brief after the stop; its log:%s", log)
+			}
+			if ev := r.events(); !slices.Contains(ev, "step-up:failed s ok (exit 143)") || strings.Count(strings.Join(ev, "\n"), "step-up:failed") != tc.failed {
+				t.Errorf("events.tsv %q; want %d step-up:failed lines, the last the stop's", ev, tc.failed)
+			}
+		})
+	}
+}
+
+// If the entries run outside a herdr pane, this goes red.
+func TestStepUpNeedsHerdr(t *testing.T) {
+	var out, errOut bytes.Buffer
+	c := &call{stdout: &out, stderr: &errOut, store: store.Files{}, frame: frame{env: map[string]string{}}}
+	for _, run := range []func(*call, stepUpNoter) int{runStepUp, runStepUpAuto} {
+		errOut.Reset()
+		if code := run(c, func(*call) (stepup.NoteDeps, error) { return stepup.NoteDeps{}, nil }); code != 1 || errOut.String() != "swarm: "+tellNoHerdr+"\n" {
+			t.Errorf("outside herdr: exit %d, stderr %q; want 1 and require_herdr's die", code, errOut.String())
+		}
+	}
+}
+
+// stepUpTestSSH is the ssh a fetch from the rig's origin runs: it says so in started, then holds the
+// fetch until the git that ran it is gone, a minute at most.
+const stepUpTestSSH = `#!/bin/sh
+: > "${STEP_UP_TEST_ROOT:?}/started"
+n=0
+while kill -0 "$PPID" 2>/dev/null && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n + 1)); done
+`
+
+// If the rung's base lookup, a fetch from origin once the old builder is closed, does not end with the
+// stop, the step-up waits out the fetch before it fails, and this goes red: it must end 143 within
+// seconds of the stop, its marker kept.
+func TestStepUpStopDuringTheBase(t *testing.T) {
+	r := stepUpNew(t)
+	set := exec.Command("git", "-C", r.proj, "remote", "set-url", "origin", "ssh://stepup.invalid/origin.git")
+	if out, err := set.CombinedOutput(); err != nil {
+		t.Fatalf("git remote set-url: %v: %s", err, out)
+	}
+	stepUpWrite(t, filepath.Join(r.root, "ssh"), stepUpTestSSH)
+	t.Setenv("GIT_SSH", filepath.Join(r.root, "ssh"))
+	t.Setenv("GIT_SSH_VARIANT", "simple")
+	ctx, stop := context.WithCancelCause(context.Background())
+	defer stop(nil)
+	at := r.stopOnStarted(ctx, stop)
+	code := r.run(ctx, false, "s", "no-pr")
+	if took := stopTook(t, at, r, code); code != 143 || took > 20*time.Second {
+		t.Errorf("exited %d %v after the stop; want 143 within 20s", code, took)
+	}
+	if got := r.read("proj/.swarm/briefs/s.step-up"); !strings.HasSuffix(got, "\nclosed\n") {
+		t.Errorf("the marker %q; want it kept, closed", got)
+	}
+}
+
+// stepUpStopAt passes each write on to w, then calls stop once one holds at.
+type stepUpStopAt struct {
+	w    io.Writer
+	at   string
+	stop func()
+}
+
+func (s stepUpStopAt) Write(p []byte) (int, error) {
+	n, err := s.w.Write(p)
+	if strings.Contains(string(p), s.at) {
+		s.stop()
+	}
+	return n, err
+}
+
+// If a stop that comes once the rung runs (as it says it stepped up, its escalate line logged) is
+// taken for a failed step-up, logging step-up:failed, or on the auto path exiting 4 with the partway
+// line, or is lost by a resume, which then exits 0, this goes red: start_rung cleared its EXIT trap
+// there, so every form exits 143 and logs no failure of its own.
+func TestStepUpStopOnceTheRungRuns(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		auto   bool
+		args   []string
+		failed int // step-up:failed lines: the resume's partway _step-up logs one before it
+	}{{"by hand", false, []string{"s", "no-pr"}, 0}, {"auto", true, []string{"s", "no-pr"}, 0}, {"a resume", false, []string{"--resume", "s"}, 1}} {
+		r := stepUpNew(t)
+		if tc.args[0] == stepUpResumeFlag {
+			head := r.partway(t)
+			if code := r.run(context.Background(), true, "s", "no-pr"); code != 4 {
+				t.Fatalf("%s: the _step-up before the resume exited %d, want 4; stderr %q", tc.name, code, r.stderr)
+			}
+			stepUpMust(t, os.Remove(head))
+			r.stdout.Reset()
+		}
+		ctx, stop := context.WithCancelCause(context.Background())
+		r.out = stepUpStopAt{w: r.stdout, at: "stepped up: s", stop: func() { stop(errors.New("SIGTERM")) }}
+		code := r.run(ctx, tc.auto, tc.args...)
+		stop(nil)
+		if code != 143 || strings.Contains(r.stdout.String(), "step-up failed:") {
+			t.Errorf("%s: exited %d, stdout %q; want 143 and no partway line", tc.name, code, r.stdout)
+		}
+		if ev := r.events(); !slices.Contains(ev, "escalate s ok (no-pr: sonnet -> opus)") || strings.Count(strings.Join(ev, "\n"), "step-up:failed") != tc.failed {
+			t.Errorf("%s: events.tsv %q; want the escalate line and %d step-up:failed", tc.name, ev, tc.failed)
+		}
+		if r.read("proj/.swarm/briefs/s.step-up") != "" {
+			t.Errorf("%s: the marker is back once the rung runs", tc.name)
+		}
+	}
+}
+
+// stepUpTestGh is the gh for a story with an open PR: its PR list names it, and its checks say so in
+// started and hang for a minute; every other call is the start fixtures' stub's.
+const stepUpTestGh = `#!/bin/sh
+R="${STEP_UP_TEST_ROOT:?}"
+case "$1 $2" in
+  "pr list") echo '[{"state":"OPEN","url":"https://github.com/o/proj/pull/7","autoMergeRequest":null}]' ;;
+  "pr checks") : > "$R/started"; sleep 60 ;;
+  *) exec "$R/gh-stub" "$@" ;;
+esac
+`
+
+// If a gh read the step-up makes once the old builder is closed (the brief's read of its PR's failing
+// checks) does not end with the stop, the step-up waits it out before it fails, and this goes red: it
+// must end 143 within seconds of the stop, its marker kept.
+func TestStepUpStopDuringAGhRead(t *testing.T) {
+	r := stepUpNew(t)
+	stepUpWrite(t, filepath.Join(r.root, "bin", "gh"), stepUpTestGh)
+	ctx, stop := context.WithCancelCause(context.Background())
+	defer stop(nil)
+	at := r.stopOnStarted(ctx, stop)
+	code := r.run(ctx, false, "s", "no-pr")
+	if took := stopTook(t, at, r, code); code != 143 || took > 20*time.Second {
+		t.Errorf("exited %d %v after the stop; want 143 within 20s", code, took)
+	}
+	if got := r.read("proj/.swarm/briefs/s.step-up"); !strings.HasSuffix(got, "\nclosed\n") {
+		t.Errorf("the marker %q; want it kept, closed", got)
+	}
+}

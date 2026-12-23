@@ -13,9 +13,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
-// NoKindLine is bin/lib/lifecycle.sh's NO_KIND_LINE: escalated_from:'s value for a story that had no
-// kind: line (built as code), so Reset takes the line out again. internal/leadblock's Block writes it,
-// and escalate_story still reads it in bash; keep the two in step.
+// NoKindLine is escalated_from:'s value for a story that had no kind: line (built as code), so Reset
+// takes the line out again. internal/leadblock's Block writes it and its Escalate reads it. It was
+// bin/lib/lifecycle.sh's NO_KIND_LINE.
 const NoKindLine = "code (default)"
 
 // The story's keys Reset reads and writes, and the kind it puts back from.

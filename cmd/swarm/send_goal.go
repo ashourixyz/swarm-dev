@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -73,9 +72,10 @@ func sendGoal(c *call) int {
 
 // sendGoalDeps is goal.SendDeps for agent name: session_state over one claude agents --json a read,
 // session_mtime, the once delivery of Send's message to pane (else own_target's), goal_entry for the
-// goal file's condition since since, clock.Nap and clock.Real.
+// goal file's condition since since, clock.Nap and clock.Real. Its herdr runs under the call's context,
+// nil but for step-up's stop.
 func sendGoalDeps(c *call, name, file, since, pane string) goal.SendDeps {
-	h := herdr.Runner{}
+	h := herdr.Runner{Ctx: c.ctx}
 	return goal.SendDeps{
 		State: func() string { return sendGoalState(c, h, name) },
 		Mtime: func() (int64, bool) { return sessionNewest(c, c.frame.agentsLog, name, c.frame.claudeProjects) },
@@ -109,7 +109,7 @@ func sendGoalDeps(c *call, name, file, since, pane string) goal.SendDeps {
 // sessions.SessionState's state over one claude agents --json, a failed read reading as none, with
 // ": <waitingFor>" after it when that is not empty.
 func sendGoalState(c *call, h herdr.Runner, name string) string {
-	listing, err := h.ClaudeAgents(context.Background())
+	listing, err := h.ClaudeAgents(c.readCtx())
 	if err != nil {
 		listing = nil
 	}

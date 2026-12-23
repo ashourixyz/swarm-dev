@@ -1,0 +1,257 @@
+package main
+
+// This file holds the stall reads a wait and a step-up make on a builder, as entries bash's one-line
+// functions run (bin/lib/agents.sh), and the builders that fill internal/stall's funcs for them:
+//   - _agent-stalled <name> <target> <since> is agent_stalled: stall.Stalled's AgentStalled.
+//   - _stall-reads <name> <pane> is stall_reads: its Reads. step-up's Go (internal/stepup's StallReads)
+//     runs it through swarm.sh by this name.
+//   - _wait-activity <name> <target> <since> is wait_activity: its Activity.
+// stallReadsDeps fills stall.Stalled, and stallReadsHeld stall.Held, from the frame and the adapters,
+// each herdr, gh and git call under the bound bash's wait gives it.
+
+import (
+	"errors"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/agentnames"
+	"github.com/redscaresu/swarm-dev/internal/base"
+	"github.com/redscaresu/swarm-dev/internal/boardstate"
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/events"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/sessions"
+	"github.com/redscaresu/swarm-dev/internal/stall"
+)
+
+// The bounds bin/lib/agents.sh's wait gives each call: WAIT_HERDR_SECONDS, WAIT_GH_SECONDS and
+// WAIT_GIT_SECONDS. Change them with those or not at all.
+const (
+	stallReadsHerdrBound = 10 * time.Second
+	stallReadsGHBound    = 30 * time.Second
+	stallReadsGitBound   = 10 * time.Second
+)
+
+// How many arguments each entry takes: _agent-stalled and _wait-activity <name> <target> <since>,
+// _stall-reads <name> <pane>.
+const (
+	stallReadsSinceArgs = 3
+	stallReadsPaneArgs  = 2
+)
+
+// stallReadsNo is _agent-stalled's exit when the agent has not stalled, as agent_stalled's return 1.
+const stallReadsNo = 1
+
+// The story's front-matter fields the stall reads take: story_rows' status and prs, and repo_dir's repo.
+const (
+	stallReadsStatusKey = "status"
+	stallReadsPRsKey    = "prs"
+	stallReadsRepoKey   = "repo"
+)
+
+// The board's stories, as bash's `board stories` lists them: <board>/stories/*.md but its README.md.
+const (
+	stallReadsStories = "/stories"
+	stallReadsStoryMD = ".md"
+	stallReadsReadme  = "README.md"
+)
+
+// stallReadsIncident is the events.tsv command of the signer's sign-blocked: and sign-clear: lines.
+const stallReadsIncident = "incident"
+
+// stallReadsHerdr is herdr as the stall reads use it: process info, ps and lsof.
+type stallReadsHerdr interface {
+	iface.AgentRunner
+	iface.Waits
+}
+
+// stallReadsIO is what the reads run beyond the frame and the store: herdr, gh, git and the clock.
+type stallReadsIO struct {
+	herdr stallReadsHerdr
+	host  iface.CodeHost
+	repo  iface.Repo
+	now   func() time.Time
+}
+
+func init() {
+	register("_agent-stalled", entry{needsFrame: true, run: func(c *call) int { return stallReadsAgentStalled(c, stallReadsReal(c)) }})
+	register("_stall-reads", entry{needsFrame: true, run: func(c *call) int { return stallReadsReads(c, stallReadsReal(c)) }})
+	register("_wait-activity", entry{needsFrame: true, run: func(c *call) int { return stallReadsActivity(c, stallReadsReal(c)) }})
+}
+
+// stallReadsReal is the adapters, each call in a process group of its own that its bound kills whole, as
+// bash's within kills, and the real clock.
+func stallReadsReal(c *call) stallReadsIO {
+	return stallReadsIO{herdr: herdr.Runner{Group: true, Ctx: c.readCtx()}, host: gh.Host{Group: true}, repo: git.Repo{Group: true}, now: clock.Real}
+}
+
+// stallReadsAgentStalled is `_agent-stalled <name> <target> <since>`, bash's agent_stalled <name> <since>
+// <target>: when builder <name> has shown no sign of life for stall_minutes, counting <since> (when the
+// wait began) as one, and neither pane <target>'s test run, its background tasks, its PRs' updates nor its
+// signer holds it (stall.Stalled's AgentStalled), it prints `<minutes> bg=0 test=0 sign=0` and exits 0.
+// Otherwise it prints nothing and exits stallReadsNo. Bad arguments, or a frame it cannot read, exit
+// exitUsage with one line.
+func stallReadsAgentStalled(c *call, rw stallReadsIO) int {
+	s, code := stallReadsStart(c, rw, "_agent-stalled", "<name> <target> <since>", stallReadsSinceArgs)
+	if code >= 0 {
+		return code
+	}
+	line, ok := s.AgentStalled(c.args[0], c.args[2], c.args[1])
+	if !ok {
+		return stallReadsNo
+	}
+	return stallReadsPrint(c, line)
+}
+
+// stallReadsReads is `_stall-reads <name> <pane>`, bash's stall_reads: it prints `bg=0|1 test=0|1
+// sign=0|1` (stall.Stalled's Reads), read fresh, and exits 0. Bad arguments, or a frame it cannot read,
+// exit exitUsage with one line.
+func stallReadsReads(c *call, rw stallReadsIO) int {
+	s, code := stallReadsStart(c, rw, "_stall-reads", "<name> <pane>", stallReadsPaneArgs)
+	if code >= 0 {
+		return code
+	}
+	return stallReadsPrint(c, s.Reads(c.args[0], c.args[1]))
+}
+
+// stallReadsActivity is `_wait-activity <name> <target> <since>`, bash's wait_activity: with no progress
+// since <since> (epoch seconds), it prints `activity=` and the reads that are 1 (stall.Stalled's
+// Activity), and with progress nothing; it exits 0. Bad arguments, a <since> that is no epoch, or a frame
+// it cannot read, exit exitUsage with one line.
+func stallReadsActivity(c *call, rw stallReadsIO) int {
+	s, code := stallReadsStart(c, rw, "_wait-activity", "<name> <target> <since>", stallReadsSinceArgs)
+	if code >= 0 {
+		return code
+	}
+	since, err := strconv.ParseInt(c.args[2], 10, 64)
+	if err != nil {
+		return c.die(exitUsage, "_wait-activity: <since> is "+strconv.Quote(c.args[2])+", not epoch seconds")
+	}
+	if line := s.Activity(c.args[0], c.args[1], since); line != "" {
+		return stallReadsPrint(c, line)
+	}
+	return 0
+}
+
+// stallReadsStart checks an entry's argument count and builds its reads: the reads and -1, or nothing
+// and the exit code of the one line it died with.
+func stallReadsStart(c *call, rw stallReadsIO, name, form string, args int) (stall.Stalled, int) {
+	if len(c.args) != args {
+		return stall.Stalled{}, c.die(exitUsage, name+" takes "+form+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
+	}
+	s, err := stallReadsDeps(c, rw)
+	if err != nil {
+		return stall.Stalled{}, c.die(exitUsage, name+": "+err.Error())
+	}
+	return s, -1
+}
+
+// stallReadsDeps is stall.Stalled over the frame, the store and rw: the board's story rows as story_rows
+// gives them, stall_minutes, each session's log and newest own work, herdr's process info within
+// stallReadsHerdrBound and each gh call within stallReadsGHBound, with stallReadsHeld's WorkTime and
+// SignHeld. The error is a frame whose stall_minutes, AGENT_NAME_MAX or PANE_DIR it cannot read.
+func stallReadsDeps(c *call, rw stallReadsIO) (stall.Stalled, error) {
+	held, fields, err := stallReadsHeld(c, rw)
+	if err != nil {
+		return stall.Stalled{}, err
+	}
+	s := sessions.Sessions{Store: c.store, Projects: c.frame.claudeProjects}
+	return stall.Stalled{
+		Store: c.store, Runner: rw.herdr, Host: rw.host, Events: c.frame.eventsLog,
+		Stories: stallReadsRows(c, fields.Max), StallMinutes: held.StallMinutes, GHBound: stallReadsGHBound, Now: rw.now,
+		Session: func(name string) []string {
+			lines, _ := s.Log(s.SessionID(c.frame.agentsLog, name))
+			return lines
+		},
+		Newest: func(name string) (int64, bool) {
+			return sessionNewest(c, c.frame.agentsLog, name, c.frame.claudeProjects)
+		},
+		WorkTime: held.WorkTime,
+		ProcessInfo: func(target string) string {
+			return rw.herdr.ProcessInfo(target, stallReadsHerdrBound).Stdout
+		},
+		SignHeld: held.SignHeld,
+	}, nil
+}
+
+// stallReadsHeld is stall.Held over the frame, the store and rw: each git run within stallReadsGitBound,
+// the story's repo as repo_dir finds it from its repo field, its worktree as worktree_for names it, the
+// signer's verdict as _sign-blocked gives it, and each incident logged as record_incident logs it, with
+// the slug= and role= of the agentnames.FieldsDeps it gives too. The error is a frame whose stall_minutes,
+// AGENT_NAME_MAX or PANE_DIR it cannot read.
+func stallReadsHeld(c *call, rw stallReadsIO) (stall.Held, agentnames.FieldsDeps, error) {
+	minutes, err := strconv.Atoi(c.frame.setting(stallMinutesKey))
+	if err != nil {
+		return stall.Held{}, agentnames.FieldsDeps{}, errors.New("the frame's stall_minutes is " + strconv.Quote(c.frame.setting(stallMinutesKey)) + ", not a whole number")
+	}
+	limit, err := strconv.Atoi(c.frame.agentNameMax)
+	if err != nil || limit < 0 {
+		return stall.Held{}, agentnames.FieldsDeps{}, errors.New("the frame's AGENT_NAME_MAX is " + strconv.Quote(c.frame.agentNameMax) + ", not a whole number")
+	}
+	paneDir, err := c.frame.paneDir()
+	if err != nil {
+		return stall.Held{}, agentnames.FieldsDeps{}, err
+	}
+	fields := agentnames.FieldsDeps{Store: c.store, Agents: c.frame.agentsLog, Stories: c.frame.board + stallReadsStories,
+		Roles: c.frame.builderRoles, Backlog: agentnamesConductors(c).Backlog, Max: limit}
+	fm := frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
+	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
+	return stall.Held{
+		Repo: rw.repo, Store: c.store, Now: rw.now, GitBound: stallReadsGitBound,
+		StallMinutes: minutes, PaneDir: paneDir, Events: c.frame.eventsLog,
+		RepoDir: func(slug string) (string, error) {
+			name := stallReadsField(fm, c.frame.board+stallReadsStories+"/"+slug+stallReadsStoryMD, stallReadsRepoKey)
+			return base.RepoDir(c.store, c.frame.project, c.frame.setting(reposDirKey), name)
+		},
+		WorktreeFor: boardstate.WorktreeFor,
+		Verdict:     func(worktree string) string { return string(signBlockedProbe(c, rw.repo, worktree)) },
+		Incident: func(name, line, story string) {
+			// As record_event's || true: a line that cannot be written holds no wait.
+			_ = log.Append(rw.now(), stallReadsIncident, name, line, strings.Fields(fields.Fields(name, story, false))...)
+		},
+	}, fields, nil
+}
+
+// stallReadsRows is story_rows: for each story on the board, in the order its folder sorts, its slug, its
+// agent name (agentnames.Cut at limit), its status and its prs, as fm reads them.
+func stallReadsRows(c *call, limit int) [][]string {
+	dir := c.frame.board + stallReadsStories
+	// A folder that cannot be listed holds no story, as bash's glob matched none.
+	files, _ := c.store.Glob(dir, "*"+stallReadsStoryMD)
+	fm := frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
+	var rows [][]string
+	for _, f := range files {
+		file := f[strings.LastIndexByte(f, '/')+1:]
+		if file == stallReadsReadme {
+			continue
+		}
+		slug := strings.TrimSuffix(file, stallReadsStoryMD)
+		rows = append(rows, []string{slug, agentnames.Cut(slug, limit),
+			stallReadsField(fm, f, stallReadsStatusKey), stallReadsField(fm, f, stallReadsPRsKey)})
+	}
+	return rows
+}
+
+// stallReadsField is `$(fm <file> <key>)`: the value with its trailing newlines cut, "" for none or a
+// read that fails.
+func stallReadsField(fm frontmatter.Reader, file, key string) string {
+	out, _, err := fm.FM(file, key)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(string(out), "\n")
+}
+
+// stallReadsPrint prints line and a newline: 0, or 1 with one line when stdout fails.
+func stallReadsPrint(c *call, line string) int {
+	if _, err := io.WriteString(c.stdout, line+"\n"); err != nil {
+		return c.die(1, "cannot write the stall reads: "+err.Error())
+	}
+	return 0
+}

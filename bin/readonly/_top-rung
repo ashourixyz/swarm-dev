@@ -1,1 +1,1 @@
-_top-rung writes nothing: it reads the ladder, agents.tsv and its model ranks (top_rung)
+_top-rung writes nothing: it reads the ladder, agents.tsv and its model ranks (cmd/swarm/top_rung.go)
