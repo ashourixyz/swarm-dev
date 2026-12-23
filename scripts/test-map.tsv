@@ -655,6 +655,10 @@ internal/reset/** cmd/swarm/reset*.go tests/diff_fixtures_reset.sh	tests/close_t
 # nopy_test.sh runs fx_lead_block_write_body. It comes before the Go module row and the fixtures row, which would take
 # these paths, and their tests are its floor.
 internal/leadblock/** cmd/swarm/lead_block*.go tests/diff_fixtures_lead_block_write.sh	tests/escalated_block_test.sh tests/close_test.sh tests/close_arms_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# _escalate-story's entry (cmd/swarm/escalate_story.go), which close runs in process: close_arms_test.sh runs it
+# through swarm.sh, close_test.sh, escalated_block_test.sh and next_test.sh close escalate builds, and nopy_test.sh
+# runs fx_escalate_story_body. It comes before the Go module row, which would take it, and its tests are its floor.
+cmd/swarm/escalate_story*.go	tests/close_arms_test.sh tests/close_test.sh tests/escalated_block_test.sh tests/next_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The binary's _impossible-story entry, which close calls for close <slug> impossible: close_arms_test.sh runs it
 # through swarm.sh, close_test.sh and escalated_block_test.sh through close, next_test.sh reads the block it writes,
 # and nopy_test.sh runs fx_impossible_story_body. It comes before the Go module row, which would take this path, and
