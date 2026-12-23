@@ -1140,6 +1140,10 @@ cmd/swarm/close_records*.go	tests/close_test.sh tests/incidents_test.sh tests/ag
 # herdr stub and a stub swarm.sh; escalate_ladder_test.sh drives the note once the step-up entries pass it in.
 # The Go row's tests are its floor.
 cmd/swarm/step_up_note*.go	tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# step-up's and _step-up's run functions (cmd/swarm/step_up.go's runStepUp and runStepUpAuto), which no entry runs
+# yet: their own Go test, over the start fixtures' herdr, claude and gh stubs and a stub swarm.sh. No bash test
+# reaches them until step-up-switch registers the entries, so the Go row's tests are the floor.
+cmd/swarm/step_up.go cmd/swarm/step_up_test.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.

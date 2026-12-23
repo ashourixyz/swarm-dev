@@ -136,7 +136,9 @@ func storyArgs(args []string) (slug string, strict bool, refusal string) {
 }
 
 // storyWire is what Build's steps read for one story: the call, the story's slug and file, the
-// environment swarm.sh runs in, and the readers the steps share.
+// environment swarm.sh runs in, and the readers the steps share. The steps step-up shares (trusted,
+// goal, storyBoard, base) run their git and herdr under the call's context: nil for the story entry,
+// the stop's for step-up (step_up.go).
 type storyWire struct {
 	c       *call
 	slug    string
@@ -313,7 +315,7 @@ func (w storyWire) trusted(src string) error {
 	if err != nil {
 		return err
 	}
-	return trust.Require(git.Repo{}, w.c.store, src, cfg)
+	return trust.Require(git.Repo{Stop: w.c.ctx}, w.c.store, src, cfg)
 }
 
 // goal is goal_preflight <slug> <src>: the story's goal condition, "" with goal off.
@@ -324,21 +326,21 @@ func (w storyWire) goal(src string) (string, error) {
 	}
 	text, _ := w.c.store.ReadFile(w.file) // an unread story has no Done when
 	return goal.Preflight(goal.PreflightIn{Goal: goal.Goal{Slug: w.slug, Path: path, Text: string(text), Reply: brief.ReplySentence(), Turns: turns},
-		Pane: w.env[startcheckPaneVar], Claude: herdr.Runner{}})
+		Pane: w.env[startcheckPaneVar], Claude: herdr.Runner{Ctx: w.c.ctx}})
 }
 
 // storyBoard is the board story_path and story_unpushed read, the unpushed copies in TMPDIR, as
 // story_unpushed's mktemp -d made them: not under .swarm/, which a fresh project may not have yet.
 func (w storyWire) storyBoard() story.Board {
 	f := w.c.frame
-	return story.Board{Store: w.c.store, Repo: git.Repo{}, Board: f.board, ProjectDir: f.project, BoardRel: f.boardRel, InRepo: f.boardInRepo,
+	return story.Board{Store: w.c.store, Repo: git.Repo{Stop: w.c.ctx}, Board: f.board, ProjectDir: f.project, BoardRel: f.boardRel, InRepo: f.boardInRepo,
 		Tmp: cmp.Or(w.env[storyTmpVar], storyTmpDefault)}
 }
 
 // base is `base="$(base_for <src>)"`: what fetch printed and the base, or set -e's exit 1 after _base's die.
 func (w storyWire) base(src string) (string, error) {
 	var out strings.Builder
-	b, err := base.Pick(base.Input{Repo: git.Repo{}, Dir: src, Branches: w.c.frame.setting(baseBranchesKey), Stdout: &out, Stderr: w.c.stderr})
+	b, err := base.Pick(base.Input{Repo: git.Repo{Stop: w.c.ctx}, Dir: src, Branches: w.c.frame.setting(baseBranchesKey), Stdout: &out, Stderr: w.c.stderr})
 	if err != nil {
 		_, _ = fmt.Fprintln(w.c.stderr, "swarm: "+err.Error())
 		return "", &story.Exit{Code: 1}
