@@ -406,6 +406,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
   `status` (`cmd/swarm/status_cmd.go`) runs it, and `bin/lib/binary.sh`'s `binary_run` sends each TERM, HUP and INT `swarm.sh` gets on to that binary (`BINARY_RELAY_ENTRIES`); `tests/report_deadline_test.sh`'s TERM checks hold both.
+  `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
   Nor does wiring import `crypto/rand`, except `cmd/swarm/agent.go`, which mints a Claude agent's session id.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.

@@ -35,7 +35,8 @@ const (
 )
 
 func init() {
-	// bash's poll_loop (bin/lib/agents.sh) runs it as settle's wake-up.
+	// bash's poll_loop ran it as settle's wake-up; the wait (wait.go) now runs the loop in process
+	// (pollLoopWatch), and wait_poll_loop_test.sh runs the entry.
 	register("_poll-loop", entry{needsFrame: true, run: func(c *call) int { return pollLoopCmd(c, herdr.Runner{}) }})
 }
 
@@ -69,25 +70,14 @@ func pollLoopCmd(c *call, runner iface.AgentRunner) int {
 	if a[12] != pollLoopIdle && a[12] != pollLoopNone {
 		return c.die(exitUsage, "_poll-loop: the last argument is idle or -, not '"+a[12]+"'")
 	}
-	name, log, projects := a[2], a[9], a[10]
-	w := herdrwait.PollWatch{
-		Session:      sessions.Sessions{Store: c.store, Projects: projects}.SessionID(log, name),
-		Sessions:     a[11],
-		PaneFile:     c.frame.project + pollLoopPaneDir + name,
-		StallMinutes: int(nums[3]),
-		Events:       c.frame.project + pollLoopEvents,
-		Name:         name,
-		Newest:       func() (int64, bool) { return sessionNewest(c, log, name, projects) },
-	}
+	ask := pollLoopAsk{name: a[2], log: a[9], projects: a[10], sessions: a[11], stallMinutes: int(nums[3]), idle: a[12] == pollLoopIdle}
 	if a[6] != pollLoopNone {
-		w.Since = a[6]
-	}
-	if a[12] == pollLoopIdle {
-		w.Log = func() string { return report.Logs{Store: c.store}.SessionLog(projects, w.Session, "") }
+		ask.since = a[6]
 	}
 	if a[7] != pollLoopNone {
-		w.Slug, w.StoryFile = a[7], c.frame.board+"/stories/"+a[7]+".md"
+		ask.slug = a[7]
 	}
+	w := pollLoopWatch(c, ask)
 	loop := herdrwait.PollLoop{
 		Runner: runner, Store: c.store, Socket: a[0], Pane: a[1],
 		Slice: time.Duration(nums[1]) * time.Millisecond, Deadline: time.UnixMilli(nums[2]), Watch: w,
@@ -104,6 +94,39 @@ func pollLoopCmd(c *call, runner iface.AgentRunner) int {
 		_, _ = fmt.Fprintln(c.stdout, line)
 	}
 	return 0
+}
+
+// pollLoopAsk is what one loop watches beyond its pane: agent name, agents.tsv (log), the projects
+// glob, Claude Code's sessions folder, stall_minutes, a wait --stall's since and slug ("" for none),
+// and whether the wait is a wait --idle.
+type pollLoopAsk struct {
+	name, log, projects, sessions string
+	stallMinutes                  int
+	since, slug                   string
+	idle                          bool
+}
+
+// pollLoopWatch is the loop's PollWatch for a: its session as agents.tsv records it, its PANE_DIR file and
+// events.tsv under the project, its story's file on the board, and on a wait --idle its session's log.
+// The wait entry (wait.go) runs the loop in process over it.
+func pollLoopWatch(c *call, a pollLoopAsk) herdrwait.PollWatch {
+	w := herdrwait.PollWatch{
+		Session:      sessions.Sessions{Store: c.store, Projects: a.projects}.SessionID(a.log, a.name),
+		Sessions:     a.sessions,
+		PaneFile:     c.frame.project + pollLoopPaneDir + a.name,
+		StallMinutes: a.stallMinutes,
+		Events:       c.frame.project + pollLoopEvents,
+		Name:         a.name,
+		Since:        a.since,
+		Newest:       func() (int64, bool) { return sessionNewest(c, a.log, a.name, a.projects) },
+	}
+	if a.idle {
+		w.Log = func() string { return report.Logs{Store: c.store}.SessionLog(a.projects, w.Session, "") }
+	}
+	if a.slug != "" {
+		w.Slug, w.StoryFile = a.slug, c.frame.board+"/stories/"+a.slug+".md"
+	}
+	return w
 }
 
 // pollLoopSeen is end's Seen as epoch seconds and its Sum after it; "" with no Seen.

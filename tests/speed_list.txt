@@ -121,6 +121,7 @@ version_newer
 watch_finished
 watch_waiting
 wait_pr_green
+wait_idle
 where
 flow_run_times
 flow_reviewers

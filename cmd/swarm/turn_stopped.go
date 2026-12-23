@@ -16,13 +16,14 @@ const turnStoppedArgs = 4
 const turnStoppedNo = 1
 
 func init() {
-	// bash's turn_stopped (bin/lib/agents.sh) runs it for a conductor's wait --idle.
+	// bash's turn_stopped ran it for a conductor's wait --idle; the wait (wait.go) now reads
+	// bgtasks.Stopped in process.
 	register("_turn-stopped", entry{needsFrame: true, run: func(c *call) int {
 		return turnStoppedCmd(c, herdr.Runner{})
 	}})
 }
 
-// turnStoppedCmd is the _turn-stopped entry, which bash's turn_stopped runs as
+// turnStoppedCmd is the _turn-stopped entry, which bash's turn_stopped ran as
 // `binary_run _turn-stopped <agents.tsv> <name> <projects> <herdr status>`. It exits 0 when <name>'s
 // turn is over with nothing live to wake it (bgtasks.Stopped, over the log of the session agents.tsv
 // records for it, found under <projects> taken as a glob pattern, and herdr's status for it), asking

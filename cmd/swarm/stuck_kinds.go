@@ -19,13 +19,13 @@ type stuckKindsReacher interface {
 
 func init() {
 	// _prompt-lines (prompt_lines.go) runs it in-process, in place of prompt_lines' old inline Python
-	// kinds program, and tell's outage_stopped (bin/lib/agents.sh) through binary_run.
+	// kinds program; tell's outage_stopped ran it through binary_run, and tell reads it in Go now (outageStopped).
 	register("_stuck-kinds", entry{needsFrame: true, run: func(c *call) int {
 		return stuckKinds(c, herdr.Runner{}, os.Getenv)
 	}})
 }
 
-// stuckKinds is the _stuck-kinds entry, which tell's outage_stopped runs as `binary_run _stuck-kinds
+// stuckKinds is the _stuck-kinds entry, which tell's outage_stopped ran as `binary_run _stuck-kinds
 // <read file>...` and _prompt-lines runs in-process. For each pane read file, in order, it prints one line:
 // screen.LeadKind of the file's text, or leadqueue.KindOutage for an api-error stop on a network error
 // once the agents' API answers (leadqueue.OutageKind). It dials the API's host (leadqueue.OutageHost,

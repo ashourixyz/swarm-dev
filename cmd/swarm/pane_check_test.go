@@ -60,7 +60,7 @@ func newPaneCheckRig(t *testing.T) paneCheckRig {
 	r.put("status", "idle")
 	t.Setenv("PATH", r.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("HERDR_PANE_ID", "")
-	for _, name := range []string{nextArmsAgentsEnv, envReportEnd, envReportSkip, paneCheckStarted} {
+	for _, name := range []string{nextArmsAgentsEnv, envReportEnd, envReportSkip, waitEnvStarted} {
 		t.Setenv(name, "") // so the test's end puts the caller's back
 		paneCheckMust(t, os.Unsetenv(name))
 	}
@@ -127,7 +127,7 @@ func (r paneCheckRig) want(what string, got result, code int, stdout string) {
 func TestPaneCheckEntry(t *testing.T) {
 	r := newPaneCheckRig(t)
 	record, log := r.project+"/.swarm/panes/s", r.project+"/.swarm/events.tsv"
-	t.Setenv(paneCheckStarted, "1000")
+	t.Setenv(waitEnvStarted, "1000")
 	r.want("a stop on the pane wait resumed from", r.run("_pane-check", "s", "w:7", paneCheckStoppedSum), 0, "\t1000\t\n")
 	if got := r.read(log); got != "" {
 		t.Errorf("the resumed pane logged %q, want nothing", got)
@@ -250,8 +250,8 @@ func (p paneCheckBounds) Agents(bound time.Duration) ([]byte, error) {
 	return nil, io.EOF
 }
 
-// If a call outside a report lost its bound, or the bound were no longer WAIT_HERDR_SECONDS' 10 s, this
-// goes red.
+// If a call outside a report lost its bound, or the bound were no longer the wait's 10 s for a herdr
+// call, this goes red.
 func TestPaneCheckBoundOutsideAReport(t *testing.T) {
 	var got []time.Duration
 	h := paneCheckReport{AgentRunner: paneCheckBounds{bounds: &got}}
@@ -264,11 +264,6 @@ func TestPaneCheckBoundOutsideAReport(t *testing.T) {
 	}
 	if len(got) != 2 {
 		t.Errorf("%d calls reached herdr, want 2", len(got))
-	}
-	src, err := os.ReadFile("../../bin/lib/agents.sh")
-	paneCheckMust(t, err)
-	if !strings.Contains(string(src), "\nWAIT_HERDR_SECONDS=10\n") {
-		t.Error("bin/lib/agents.sh's WAIT_HERDR_SECONDS is not 10: change paneCheckBound with it")
 	}
 }
 
@@ -316,7 +311,7 @@ func TestPaneCheckRefusals(t *testing.T) {
 		{[]string{"_stop-id", "1", "-1", "x"}, "", "name no stop in a text of 1 line(s)"},
 		{[]string{"_stop-id", "one", "0", "x"}, "", "name no stop in a text of 1 line(s)"},
 	} {
-		t.Setenv(paneCheckStarted, c.started)
+		t.Setenv(waitEnvStarted, c.started)
 		got := r.run(c.args...)
 		if got.code != exitUsage || got.stdout != "" || !strings.Contains(got.stderr, c.says) {
 			t.Errorf("%q: code %d, stdout %q, stderr %q; want %d, nothing and %q", c.args, got.code, got.stdout, got.stderr, exitUsage, c.says)

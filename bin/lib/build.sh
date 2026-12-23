@@ -208,7 +208,7 @@ start_unclear() { binary_run _start-unclear "$1"; }
 # (start_agent's stderr) ran nothing and left no agent that can hold the brief, so another start loses
 # nothing. Either herdr surely sent nothing and a line of <err> has one of herdr's texts (#688):
 # pane_not_found or `pane <id> not found`, a pane's shell that did not take the agent's environment
-# (clean_env), or agent_not_found; or the start was unclear (start_unclear) and <state>, read_state's
+# (clean_env), or agent_not_found; or the start was unclear (start_unclear) and <state>, internal/agentnames' ReadState's
 # for its agent, is none, gone or herdr: (nothing runs to have the brief). With no <state>
 # (the story command's), an unclear start never is. Line by line, so words from two lines (a warning, then
 # another failure) never make one of herdr's texts. The binary's _start-retryable entry

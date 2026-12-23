@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# events_tail_agents_test.sh — agents.sh's and build.sh's events.tsv readers read the outcome column
-# through EVENT_OUTCOME_AWK's outcome(), so a key=value tail on a row changes nothing they decide.
-# Over the fixture (events_tail_helpers.sh) plus synthetic rows for what it lacks, once plain and once
-# with a tail on every row: login_incident and review_rounds give the same answer for
-# every target, and the plain run gives a non-trivial one for some target. The sign hold's reads of
-# sign-blocked: and sign-clear: incidents are internal/stall's SignHeld, held by its own Go tests
-# (internal/stall/held_test.go). And the writer contract: every fixture outcome written
+# events_tail_agents_test.sh — build.sh's events.tsv reader reads the outcome column through
+# EVENT_OUTCOME_AWK's outcome(), so a key=value tail on a row changes nothing it decides. Over the
+# fixture (events_tail_helpers.sh), once plain and once with a tail on every row: review_rounds gives
+# the same answer for every target, and the plain run gives a non-trivial one for some target. The sign
+# hold's reads of sign-blocked: and sign-clear: incidents are internal/stall's SignHeld, held by its own
+# Go tests (internal/stall/held_test.go), and the wait's login-incident rule is internal/waitagent's
+# LoginIncident, held by internal/waitagent/rules_test.go. And the writer contract: every fixture outcome written
 # through append_event with k=v reads back through events_outcome.py as the outcome and {k: v}.
 # The functions run in a copy of swarm.sh without its last line (main "$@"; exit), sourced in a
 # stand-in project, beside a link to the real bin/lib.
@@ -53,44 +53,14 @@ SEP="$(PROJECT_DIR="${ROOT}/src" bash -c 'source "$1/agents.sh"; printf %s "${EV
 check "the separator is agents.sh's EVENT_SEP" same "${SEP}" " ~~ "
 TAIL="${SEP}k=v"
 
-# The fixture, then synthetic rows for the cases it lacks: login incidents left open, closed by an ok
-# tell or review-agent start, and kept open across an api-error.
+# The fixture.
 EV="${ROOT}/events.tsv"
 cp "${EVENTS_FIXTURE}" "${EV}"
-SYN_N=0
-syn() { SYN_N=$((SYN_N + 1)); printf '2026-10-29T02:00:%02dZ\t%s\t%s\t-\t%s\n' "${SYN_N}" "$@" >> "${EV}"; }
-syn incident zzlogin-open "login: Login expired"
-syn incident zzlogin-told "login: Login expired"
-syn tell:findings zzlogin-told ok
-syn incident zzlogin-kept "login: Login expired"
-syn incident zzlogin-kept "api-error: API Error: 500"
-syn incident review-zzlr "login: Login expired"
-syn review-agent zzlr ok
 # pair <name> — ${ROOT}/<name>/plain/proj and ${ROOT}/<name>/tailed/proj over EV, the second with TAIL.
 pair() {
   events_project "${ROOT}/$1/plain/proj" "${EV}" && events_project "${ROOT}/$1/tailed/proj" "${EV}" "${TAIL}"
 }
 TARGETS="$(cut -f3 "${EV}" | sort -u)"
-
-# --- login_incident: per target, "logged" when it would log (record_event only says so here) and
-# "open" when its login incident is still open. conductor_name backlog is the same for every target,
-# so it is asked once.
-LOGINS_SH="$(cat <<'SH'
-record_event() { echo logged; }
-b="$(conductor_name backlog)"; conductor_name() { echo "${b}"; }
-while IFS= read -r t; do printf '%s %s\n' "${t}" "$(login_incident "${t}")"; done <<< "$1"
-SH
-)"
-pair login
-plain="$(cd "${ROOT}/login/plain/proj" && in_swarm "${LOGINS_SH}" "${TARGETS}" | sed 's/ $/ open/')"
-tailed="$(cd "${ROOT}/login/tailed/proj" && in_swarm "${LOGINS_SH}" "${TARGETS}" | sed 's/ $/ open/')"
-check "login_incident decides the same for every target, plain and tailed" same "${tailed}" "${plain}"
-want="review-zzlr logged
-zzlogin-kept open
-zzlogin-open open
-zzlogin-told logged"
-check "login_incident keeps an open login (across an api-error too) and logs after an ok tell or start, plain" \
-  same "$(grep -E '^(zzlogin-|review-zzlr )' <<< "${plain}")" "${want}"
 
 # --- review_rounds: "<target> <review_rounds>". findings_told's count is the Go's now
 # (internal/tellrounds' FindingsTold), whose own tests hold it over a tailed row.

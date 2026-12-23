@@ -209,3 +209,42 @@ fx_wait_stall_ladder() {
   wa_stall "${ROOT}/s/proj/.swarm/locks/step-up-s"
   mkdir -p "${SCENE_PROJ}/.claude/swarm"; echo "escalate_ladder = sonnet,opus" > "${SCENE_PROJ}/.claude/swarm/config"
 }
+
+# WA_BODY_STARTED: fx_wait_body's SWARM_WAIT_STARTED, a fixed epoch past any run (2100-01-01), so the
+# pane record each wait writes holds it on both trees, and no pane reads as quiet.
+WA_BODY_STARTED=4102444800
+
+# WA_BODY_CMD: fx_wait_body's runs: $1 the PATH to put first, $2 how wait runs (bin, else through a
+# swarm.sh), $3 the binary or the swarm.sh, $4 the claude stub's listing. fx_wait_idle's builder is waited
+# on for 60 s, then, its session made busy in $4, for 1 s, inside one 5 s slice. Each run's stdout and
+# exit=, builtins only between the runs. It exits 0.
+# shellcheck disable=SC2016 # the inner bash expands its own variables
+WA_BODY_CMD='PATH="$1:${PATH}"; how="$2"; run="$3"; shift 3
+w() { if [ "${how}" = bin ]; then (exec -a swarm.sh "${run}" wait "$@"); else bash "${run}" wait "$@"; fi; echo "exit=$?"; }
+w s 60000
+echo "[{\"sessionId\":\"sess-s\",\"status\":\"busy\"}]" > "$1"
+w s 1000
+exit 0'
+
+# The body, for tests/nopy_list.txt: an idle builder with its PR open (idle, exit 0), then the same
+# builder busy to the timeout (busy, exit 1). On a tree with bin/ported/wait the tree's binary runs
+# straight, as `wait s <ms>`, with the frame that tree's swarm.sh hands it (oc_frame,
+# tests/diff_fixtures_outcomes_cmd.sh) and swarm.sh's gh shim first on its PATH, never through
+# swarm.sh, whose own start runs awk; an older tree runs `swarm.sh wait`, the bash. So stdout, stderr,
+# exit, the pane record and the herdr, claude and gh calls are compared. Its FX_EXPECT is the busy
+# wait's line, which only a wait that ran to its timeout prints.
+fx_wait_body() {
+  local line
+  wa_project idle '⏺ Done.'
+  FX_EXPECT=busy
+  FX_ENV+=(SWARM_STALL_POLL_MS=5000 "SWARM_WAIT_STARTED=${WA_BODY_STARTED}")
+  FX_CALLS=("gh pr list" "herdr agent read" "herdr agent wait w:7")
+  if [[ ! -f "${TREE}/bin/ported/wait" ]]; then
+    FX_CMD=(bash -c "${WA_BODY_CMD}" _ "${ROOT}/norm" sh "${TREE}/bin/swarm.sh" "${H}/claude.json")
+    return 0
+  fi
+  oc_frame "${ROOT}/wa-frame.env" wait
+  while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/wa-frame.env"
+  rm -f "${ROOT}/wa-frame.env"
+  FX_CMD=(bash -c "${WA_BODY_CMD}" _ "${TREE}/bin/gh-shim:${ROOT}/norm" bin "$(moved_bin)" "${H}/claude.json")
+}
