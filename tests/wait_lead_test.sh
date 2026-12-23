@@ -7,7 +7,7 @@
 # expired login, or on "Your computer went to sleep mid-response", gets the poll's line or resume.
 # wait_lead_review_test.sh, wait_lead_agents_test.sh, wait_lead_heads_test.sh and
 # wait_lead_lines_test.sh hold the rest of its cases.
-# gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh).
+# gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -23,15 +23,15 @@ export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=wait_lead_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/wait_lead_fixture.sh"
 # --- held and escalated stories.
-# The run takes its lock 2.5 s late, so its first read is later than a fixed wait after start would be.
-fresh; escalated x; echo 2.5 > "${FX}/ln.slow"
+# The run's first herdr agent list takes 2.5 s, so its first read is later than a fixed wait after start would be.
+fresh; escalated x; echo 2.5 > "${FX}/herdr.slow"
 start 20000
 check "a story held before it started does not wake it" nothing_yet
 held x paused
 check "an escalated story held since returns within two polls" returned 25
 check "it prints held: <slug> (<cause>) and exits 0" test "$(out)|$(rc)" == "held: x (paused)|0"
 check "it logs one lead-woken line for it" test "$(events)" == "lead-woken x"
-rm -f "${FX}/ln.slow"
+rm -f "${FX}/herdr.slow"
 
 # --- what lands between two runs wakes the second at once.
 again; held y paused
@@ -75,13 +75,14 @@ check "a TERM from outside ends the run within 5 s" returned 50
 check "it prints one wait-failed: exit 143 line, no replaced: line, and exits 143" failed_with 143
 check "it prints no replaced: line" test "$(grep -c '^replaced: ' "${ROOT}/out")" == 0
 
-fresh; touch "${FX}/ln.fail"
+# .swarm/lead is unwritable, so the pid file cannot be made there.
+fresh; mkdir -p "${P}/.swarm/lead"; chmod a-w "${P}/.swarm/lead"
 lead 20000 &
 lpid=$!
 check "when the pid file cannot be made, it stops instead of spinning" returned 30
 check "it says it cannot write the pid file" grep -q 'cannot write .*/lead/pid' "${ROOT}/out"
 check "a lock it cannot take prints one wait-failed: line, exit 1, and no timeout: line" failed_with 1
-stop; rm -f "${FX}/ln.fail"
+stop; chmod u+w "${P}/.swarm/lead"
 
 # --- a run's first read with no .swarm/lead/seen: a LEAD_QUIET kind is saved unprinted, any other line prints.
 # fresh holds h; s waits on d, which it shares no file with, so next has an idle: line for s.

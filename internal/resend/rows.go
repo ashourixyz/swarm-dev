@@ -1,8 +1,9 @@
-// Package resend holds the row program of resend_pass (bin/lib/lifecycle.sh): from herdr's agent list,
-// events.tsv, the lead's resent file and the .unsent markers, it picks the idle agents whose pane the
-// pass reads this poll, and the markers that go. It is the Go copy of the pass's inline Python, which
-// cmd/swarm's _resend-rows entry runs in its place. It reads what the entry hands it and touches no file:
-// Rows returns the markers to remove, and the entry removes them.
+// Package resend holds resend_pass (bin/lib/lifecycle.sh) in Go. Rows is its row program: from herdr's
+// agent list, events.tsv, the lead's resent file and the .unsent markers, it picks the idle agents whose
+// pane the pass reads this poll, and the markers that go. It is the Go copy of the pass's inline Python,
+// which cmd/swarm's _resend-rows entry runs in its place; it reads what it is handed and touches no file,
+// returning the markers to remove. Box (box.go) is the box check, which _resend-box runs, and Pass
+// (pass.go) the whole pass, which calls both in-process and touches files only through its store.
 package resend
 
 import (

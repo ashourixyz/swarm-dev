@@ -1,0 +1,40 @@
+{
+ "fixture": "fx_resend_read_fails",
+ "agents": [
+  {
+   "name": "rsf",
+   "pane": "w:p1",
+   "status": "idle",
+   "box": "╭───╮\n│ Claude Code │\n╰───╯\n\n────\n❯ [Pasted text #1 +40 lines]\n────\n"
+  },
+  {
+   "name": "rsm",
+   "pane": "w:p2",
+   "status": "idle",
+   "box": "╭───╮\n│ Claude Code │\n╰───╯\n\n────\n❯ [Pasted text #1 +40 lines]\n────\n"
+  }
+ ],
+ "own": "w:p1 w:p2",
+ "events": [
+  [
+   "story",
+   "rsf",
+   "ok"
+  ]
+ ],
+ "markers": {
+  "rsm": "rsm w:p2 builder\npid 1\n"
+ },
+ "readFails": true,
+ "want": {
+  "calls": [
+   "herdr agent read w:p1 --source recent-unwrapped",
+   "herdr agent read w:p2 --source recent-unwrapped"
+  ],
+  "resent": null,
+  "events": [],
+  "markers": {
+   "rsm": "rsm w:p2 builder\npid 1\n"
+  }
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "fixture": "fx_resend_tell",
+ "agents": [
+  {
+   "name": "rst",
+   "pane": "w:p1",
+   "status": "idle",
+   "box": "╭───╮\n│ Claude Code │\n╰───╯\n\n────\n❯ [Pasted text #1 +40 lines]\n────\n"
+  }
+ ],
+ "own": "w:p1",
+ "events": [
+  [
+   "story",
+   "rst",
+   "ok"
+  ],
+  [
+   "tell:findings",
+   "rst",
+   "ok"
+  ],
+  [
+   "tell:note",
+   "rst",
+   "ok"
+  ],
+  [
+   "tell:nudge",
+   "rst",
+   "failed: no such pane"
+  ]
+ ],
+ "want": {
+  "calls": [
+   "herdr agent read w:p1 --source recent-unwrapped",
+   "herdr pane send-keys w:p1 Enter"
+  ],
+  "resent": [
+   "rst\t<time>\ttell:findings\t1\tpending",
+   "rst\t<time>\ttell:findings\t1\tresent",
+   "rst\t<time>\ttell:findings\t1"
+  ],
+  "events": [
+   [
+    "resend",
+    "rst",
+    "ok"
+   ]
+  ],
+  "markers": {}
+ }
+}

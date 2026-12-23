@@ -2,7 +2,7 @@
 # wait_lead_lines_test.sh — wait_lead_test.sh's cases on a merge, which the next poll reads at once, a line
 # that says an agent is missing, read against herdr once more before it prints, the usage: line, the
 # plan-stalled: line, the unpushed: line, and /swarm's wait arm.
-# gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh).
+# gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

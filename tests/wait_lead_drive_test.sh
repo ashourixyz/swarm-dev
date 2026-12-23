@@ -7,7 +7,7 @@
 # The binary is a wrapper (SWARMDEV_BIN) around the one make test built. Its `_drive` logs each call's
 # arguments to ${ROOT}/drive.log, then prints ${FX}/drive.out and exits with ${FX}/drive.rc (0 without
 # one), or runs the real entry while ${FX}/drive.real exists; every other name runs the real binary.
-# gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh), and so is uptime, which gives a load
+# gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh), and so is uptime, which gives a load
 # of 500, so max_load = 0.5 holds new work on any machine.
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail

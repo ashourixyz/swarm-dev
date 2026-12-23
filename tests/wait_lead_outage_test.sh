@@ -3,7 +3,7 @@
 # outage kind): wait --lead resumes it once the network answers, once per stop, and not while it does
 # not; and a resume tell goes to it at once, with herdr still showing it working, once the network answers.
 # The network is a stub: ANTHROPIC_BASE_URL names a port on 127.0.0.1 that a listener holds (up) or that
-# nothing holds (down). gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh).
+# nothing holds (down). gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

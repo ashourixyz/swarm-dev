@@ -1,0 +1,608 @@
+{
+ "quiet": [
+  {
+   "line": "held: a",
+   "want": true
+  },
+  {
+   "line": "escalated: a b",
+   "want": true
+  },
+  {
+   "line": "kept: a",
+   "want": true
+  },
+  {
+   "line": "merge: a https://x/pull/1",
+   "want": true
+  },
+  {
+   "line": "idle: a is ready",
+   "want": true
+  },
+  {
+   "line": "held:x",
+   "want": false
+  },
+  {
+   "line": "no-agent: a",
+   "want": false
+  },
+  {
+   "line": "prompt: a",
+   "want": false
+  },
+  {
+   "line": "x held: a",
+   "want": false
+  },
+  {
+   "line": "held",
+   "want": true
+  },
+  {
+   "line": "",
+   "want": false
+  }
+ ],
+ "slug": [
+  {
+   "line": "no-agent: a, exit: 1 (x)",
+   "want": "a"
+  },
+  {
+   "line": "merge: a b",
+   "want": "a"
+  },
+  {
+   "line": "usage: estimate 90% of the week",
+   "want": "estimate"
+  },
+  {
+   "line": "plain",
+   "want": "plain"
+  },
+  {
+   "line": "held: a,b c",
+   "want": "a"
+  },
+  {
+   "line": "no-agent: a: b",
+   "want": "a:"
+  }
+ ],
+ "name": [
+  {
+   "name": "story-a",
+   "want": "story-a"
+  },
+  {
+   "name": "Story-A",
+   "want": "story-a"
+  },
+  {
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "want": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "want": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "name": "9lives",
+   "want": "s9lives"
+  },
+  {
+   "name": "a.b",
+   "want": "a-b"
+  },
+  {
+   "name": "review-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "want": "review-xxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "name": "",
+   "want": "s"
+  }
+ ],
+ "wanted": [
+  {
+   "name": "an idle own pane",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "want": true
+  },
+  {
+   "name": "a busy own pane",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "want": false
+  },
+  {
+   "name": "another project's idle pane",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}]}}",
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "want": false
+  },
+  {
+   "name": "an own pane with no status",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:1\"}]}}",
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "want": true
+  },
+  {
+   "name": "a done own pane",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:1\", \"agent_status\": \"done\"}]}}",
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "want": true
+  },
+  {
+   "name": "a blocked own pane",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:1\", \"agent_status\": \"blocked\"}]}}",
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "want": true
+  },
+  {
+   "name": "a null status",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:1\", \"agent_status\": null}]}}",
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "want": false
+  },
+  {
+   "name": "no own pane",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+   "own": [],
+   "want": false
+  },
+  {
+   "name": "unknown",
+   "list": "{\"result\": {\"agents\": [{\"name\": \"o\", \"pane_id\": \"w:5\", \"agent_status\": \"working\"}, {\"name\": \"x\", \"pane_id\": \"w:1\", \"agent_status\": \"unknown\"}]}}",
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "want": false
+  }
+ ],
+ "holds": [
+  {
+   "name": "a no-agent line whose review agent is listed",
+   "lines": [
+    "no-agent: a, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    false
+   ],
+   "reads": 1
+  },
+  {
+   "name": "two lines, one read",
+   "lines": [
+    "no-agent: z, exit: 1",
+    "no-review: z, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    true,
+    true
+   ],
+   "reads": 1
+  },
+  {
+   "name": "a no-review line it started",
+   "lines": [
+    "no-review: a (started 1 of 3), exit: 0"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    true
+   ],
+   "reads": 0
+  },
+  {
+   "name": "a no-review line whose review agent is listed",
+   "lines": [
+    "no-review: a, exit: 1",
+    "merge: a x"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    false,
+    true
+   ],
+   "reads": 1
+  },
+  {
+   "name": "idle lines",
+   "lines": [
+    "idle: b is ready with no build, x",
+    "idle: c is ready with no build, x",
+    "idle: b is ready"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    false,
+    true,
+    true
+   ],
+   "reads": 1
+  },
+  {
+   "name": "a failed read",
+   "lines": [
+    "no-agent: a, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": true,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    true
+   ],
+   "reads": 1
+  },
+  {
+   "name": "a bad JSON read",
+   "lines": [
+    "no-agent: a, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{not json",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    true
+   ],
+   "reads": 1
+  },
+  {
+   "name": "no first read",
+   "lines": [
+    "no-agent: a, exit: 1"
+   ],
+   "agentsOK": false,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    true
+   ],
+   "reads": 0
+  },
+  {
+   "name": "outside herdr",
+   "lines": [
+    "no-agent: a, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": false,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    true
+   ],
+   "reads": 0
+  },
+  {
+   "name": "an upper-case slug",
+   "lines": [
+    "no-agent: Story-A, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    false
+   ],
+   "reads": 1
+  },
+  {
+   "name": "a number name on an own pane",
+   "lines": [
+    "no-agent: a, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": 7, \"pane_id\": \"w:1\"}, {\"name\": \"review-a\", \"pane_id\": \"w:2\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    true
+   ],
+   "reads": 1
+  },
+  {
+   "name": "a number name on another pane",
+   "lines": [
+    "no-agent: a, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": 7, \"pane_id\": \"w:8\"}, {\"name\": \"review-a\", \"pane_id\": \"w:2\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    false
+   ],
+   "reads": 1
+  },
+  {
+   "name": "an entry that is no object",
+   "lines": [
+    "no-agent: a, exit: 1"
+   ],
+   "agentsOK": true,
+   "herdr": true,
+   "list": "{\"result\": {\"agents\": [\"x\", {\"name\": \"review-a\", \"pane_id\": \"w:2\"}]}}",
+   "fail": false,
+   "own": [
+    "w:1",
+    "w:2",
+    "w:3"
+   ],
+   "kept": [
+    true
+   ],
+   "reads": 1
+  }
+ ],
+ "fold": [
+  {
+   "name": "a merged story's line drops, not a usage line",
+   "lines": "no-agent: m, exit: 1\nusage: estimate 90% of the week\nprompt: n waits",
+   "quiet": false,
+   "seen": null,
+   "merged": [
+    "m",
+    "estimate"
+   ],
+   "pending": true,
+   "agentsOK": false,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "stdout": "usage: estimate 90% of the week\nprompt: n waits\n",
+   "printed": true,
+   "seenAfter": "usage: estimate 90% of the week\nprompt: n waits\n",
+   "events": [
+    "lead-woken\testimate\tok (usage)",
+    "lead-woken\tn\tok (prompt)"
+   ],
+   "warned": true,
+   "warnedPending": true,
+   "pendingAfter": false
+  },
+  {
+   "name": "a quiet first read",
+   "lines": "held: a x\nidle: b is ready with no build, x\nno-agent: c, exit: 1",
+   "quiet": true,
+   "seen": null,
+   "merged": [],
+   "pending": false,
+   "agentsOK": false,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "stdout": "no-agent: c, exit: 1\n",
+   "printed": true,
+   "seenAfter": "held: a x\nidle: b is ready with no build, x\nno-agent: c, exit: 1\n",
+   "events": [
+    "lead-woken\tc\tok (no-agent)"
+   ],
+   "warned": false,
+   "warnedPending": false,
+   "pendingAfter": false
+  },
+  {
+   "name": "seen lines do not print",
+   "lines": "no-agent: c, exit: 1\nprompt: d waits",
+   "quiet": false,
+   "seen": "no-agent: c, exit: 1\n",
+   "merged": [],
+   "pending": false,
+   "agentsOK": false,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "stdout": "prompt: d waits\n",
+   "printed": true,
+   "seenAfter": "no-agent: c, exit: 1\nprompt: d waits\n",
+   "events": [
+    "lead-woken\td\tok (prompt)"
+   ],
+   "warned": false,
+   "warnedPending": false,
+   "pendingAfter": false
+  },
+  {
+   "name": "nothing new",
+   "lines": "prompt: d waits",
+   "quiet": false,
+   "seen": "prompt: d waits\nold: x\n",
+   "merged": [],
+   "pending": false,
+   "agentsOK": false,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "stdout": "",
+   "printed": false,
+   "seenAfter": "prompt: d waits\n",
+   "events": [],
+   "warned": false,
+   "warnedPending": false,
+   "pendingAfter": false
+  },
+  {
+   "name": "a held line drops",
+   "lines": "no-agent: a, exit: 1\nno-agent: z, exit: 1",
+   "quiet": false,
+   "seen": null,
+   "merged": [],
+   "pending": false,
+   "agentsOK": true,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "stdout": "no-agent: z, exit: 1\n",
+   "printed": true,
+   "seenAfter": "no-agent: z, exit: 1\n",
+   "events": [
+    "lead-woken\tz\tok (no-agent)"
+   ],
+   "warned": false,
+   "warnedPending": false,
+   "pendingAfter": false
+  },
+  {
+   "name": "a usage line with no pending",
+   "lines": "usage: estimate 90% of the week",
+   "quiet": false,
+   "seen": null,
+   "merged": [],
+   "pending": false,
+   "agentsOK": false,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "stdout": "usage: estimate 90% of the week\n",
+   "printed": true,
+   "seenAfter": "usage: estimate 90% of the week\n",
+   "events": [
+    "lead-woken\testimate\tok (usage)"
+   ],
+   "warned": true,
+   "warnedPending": false,
+   "pendingAfter": false
+  },
+  {
+   "name": "no lines",
+   "lines": "",
+   "quiet": false,
+   "seen": null,
+   "merged": [],
+   "pending": false,
+   "agentsOK": false,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "stdout": "",
+   "printed": false,
+   "seenAfter": "\n",
+   "events": [],
+   "warned": false,
+   "warnedPending": false,
+   "pendingAfter": false
+  },
+  {
+   "name": "blank lines and a repeat",
+   "lines": "\nprompt: d waits\n\nprompt: d waits\n",
+   "quiet": false,
+   "seen": null,
+   "merged": [],
+   "pending": false,
+   "agentsOK": false,
+   "list": "{\"result\": {\"agents\": [{\"name\": \"review-a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}, {\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w:9\", \"agent_status\": \"idle\"}, {\"name\": \"story-a\", \"pane_id\": \"w:3\", \"agent_status\": \"working\"}]}}",
+   "stdout": "prompt: d waits\nprompt: d waits\n",
+   "printed": true,
+   "seenAfter": "prompt: d waits\nprompt: d waits\n",
+   "events": [
+    "lead-woken\td\tok (prompt)",
+    "lead-woken\td\tok (prompt)"
+   ],
+   "warned": false,
+   "warnedPending": false,
+   "pendingAfter": false
+  }
+ ]
+}

@@ -84,7 +84,7 @@ tests/escalated_block_test.sh		rewrite-from-outside		port-next
 tests/events_fixture_test.sh	text	rewrite-from-outside	redact.py also takes its words from the Go source under cmd/ and internal/, so a word only Go code uses stays allowed in the fixture	board-store
 tests/events_tail_agents_test.sh	lib,py,text	becomes-a-Go-test	retired-with: port-frame	port-frame
 tests/events_tail_flow_test.sh	py	rewrite-from-outside		helpers-shared
-tests/events_tail_lead_test.sh	lib	rewrite-from-outside		port-lead-wait
+tests/events_tail_lead_test.sh	lib	rewrite-from-outside	still reached inside, through with_lib: stepped_up_since	port-lead-wait
 tests/events_tail_merge_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/events_tail_stall_test.sh	py	rewrite-from-outside		helpers-panes
 tests/events_tail_test.sh	text	rewrite-from-outside	retired-with: port-frame	port-frame
@@ -107,7 +107,7 @@ tests/idle_queue_test.sh	py,python3-stub	rewrite-from-outside		helpers-shared
 tests/idle_ready_test.sh	py	rewrite-from-outside		helpers-shared
 tests/incidents_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/intervene_test.sh	py,text	rewrite-from-outside	a Go test reads intervene's kinds and causes from the Go command, so flow still counts what intervene accepts	port-board-writers
-tests/lead_queue_wait_test.sh	lib	rewrite-from-outside		port-step-up
+tests/lead_queue_wait_test.sh	lib	rewrite-from-outside	still reached inside: resend_busy over a stubbed binary_run, and resend_pass with a missing binary (nobin_pass, until lw-switch)	port-step-up
 tests/lead_stop_test.sh	py,text	rewrite-from-outside	a Go test of the stop hook's name function, case for case, in place of the one the test pulls out of hooks/lead-stop.sh	port-hooks
 tests/lib_path_test.sh	py,text	rewrite-from-outside	retired-with: helpers-panes	helpers-panes
 tests/lint_test.sh	py,text	rewrite-from-outside	go-layers' CI check fails any package but the clock reading the time, as scripts/lint's python-clock rule does for bin/lib/*.py	go-layers
