@@ -250,6 +250,19 @@ func TestStepUpFindingsStartsTheRung(t *testing.T) {
 	}
 }
 
+// If a _step-up's marker names its parent's pid, where dispatch's binary_exec makes this process the
+// swarm.sh _step-up the lead's poll looks for, this goes red.
+func TestStepUpAutoMarkerNamesItsOwnPid(t *testing.T) {
+	r := stepUpNew(t)
+	if code := r.run(context.Background(), true, "s", "no-pr"); code != 0 {
+		t.Fatalf("_step-up exited %d; stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	want := "no-pr sonnet opus code\npid " + strconv.Itoa(os.Getpid()) + "\nclosed\n"
+	if got := r.read("marker-at-start"); got != want {
+		t.Errorf("the marker as the rung started: %q, want %q (its own pid, not its parent's %d)", got, want, os.Getppid())
+	}
+}
+
 // If a stalled step-up by hand reads no fresh stalled reads through _stall-reads, or leaves them off
 // its marker and escalate line, this goes red.
 func TestStepUpStalledByHandReadsStallReads(t *testing.T) {
@@ -348,6 +361,48 @@ func TestStepUpStopMidStart(t *testing.T) {
 				t.Errorf("events.tsv %q; want %d step-up:failed lines, the last the stop's", ev, tc.failed)
 			}
 		})
+	}
+}
+
+// stepUpTestCloseFails is herdr for a step-up whose old builder, s in pane w:9 of tab record e, will not
+// close: the pane close fails with a server error, and says it was tried in $STEP_UP_TEST_ROOT/closed.
+const stepUpTestCloseFails = `#!/bin/sh
+R="${STEP_UP_TEST_ROOT:?}"
+case "$1 $2" in
+  "tab list") echo '{"result":{"tabs":[{"tab_id":"w:t9","label":"other"}]}}' ;;
+  "pane list") echo '{"result":{"panes":[{"pane_id":"w:9","tab_id":"w:t9"}]}}' ;;
+  "pane close") : > "$R/closed"; echo '{"error":{"code":"server_error","message":"pane close failed"}}' >&2; exit 1 ;;
+  *) exec "$R/herdr-stub" "$@" ;;
+esac
+`
+
+// If a stop that lands just after the old builder's close failed is read as that close's refusal (the
+// marker gone, no failed line, exit 1), where the group's signal had cut the close short, this goes red.
+func TestStepUpStopLandsAfterTheClose(t *testing.T) {
+	r := stepUpNew(t)
+	stepUpWrite(t, filepath.Join(r.root, "h", "agents"), "s w:9 idle\n")
+	stepUpWrite(t, filepath.Join(r.proj, ".swarm", "state", "e"), "w:9 s\n")
+	stepUpWrite(t, filepath.Join(r.root, "bin", "herdr"), stepUpTestCloseFails)
+	ctx, stop := context.WithCancelCause(context.Background())
+	defer stop(nil)
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(filepath.Join(r.root, "closed")); err == nil {
+				time.Sleep(50 * time.Millisecond) // after the close has said it kept the pane
+				stop(errors.New("SIGTERM"))
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	if code := r.run(ctx, false, "s", "no-pr"); code != 143 {
+		t.Fatalf("exited %d, want 143; stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	if got := r.read("proj/.swarm/briefs/s.step-up"); !strings.HasPrefix(got, "no-pr sonnet opus code\npid ") || strings.Contains(got, "closed") {
+		t.Errorf("the marker %q; want it kept, not closed", got)
+	}
+	if ev := r.events(); !slices.Contains(ev, "step-up:failed s ok (exit 143)") {
+		t.Errorf("events.tsv %q; want the stop's step-up:failed line", ev)
 	}
 }
 

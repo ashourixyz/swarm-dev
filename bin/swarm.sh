@@ -477,6 +477,7 @@ PANES_PER_TAB=4
 repo_dir() { binary_run _reader repo-dir "$1"; }
 
 # worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
+# shellcheck disable=SC2329 # hld_pr_open calls it, and tests/diff_fixtures_step_up_story.sh reads it
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
 
 # base_for <repo-dir> — the branch a story starts from and merges into, fetched: the first
@@ -508,30 +509,14 @@ model_rank() {
   echo "${#w[@]}"
 }
 _rank=-1
+# shellcheck disable=SC2154 # load_config assigns CFG_escalate_ladder and SRC_escalate_ladder with printf -v
 for _m in ${CFG_escalate_ladder//,/ }; do
-  # shellcheck disable=SC2154 # load_config assigns it with printf -v
   _r="$(model_rank "${_m}")" \
     || die "${SRC_escalate_ladder}: escalate_ladder: '${_m}' is not one of the models building roles run on (${LADDER_MODELS})"
   (( _r > _rank )) \
     || die "${SRC_escalate_ladder}: escalate_ladder: '${_m}' comes after a model as high or higher; name each model once, from low to high, such as sonnet,opus,fable"
   _rank=${_r}
 done
-
-# step_role <role> <model> — the role a step-up from a build of <role> starts on <model>: escalate on
-# escalate's model (the ladder's Fable rung); a code build (code-sonnet, code, code-risky) code-sonnet
-# on code-sonnet's model and code on any other; any other (docs, chore) its own role, which start_agent
-# runs on <model>. Fails, with nothing on stdout, when a policy read fails.
-step_role() {
-  local m
-  m="$(binary_run policy escalate)" || return 1
-  read -r _ m _ <<< "${m}"
-  if [[ "$2" == "${m}" ]]; then echo escalate; return; fi
-  case "$1" in
-    code|code-sonnet|code-risky) m="$(binary_run policy code-sonnet)" || return 1; read -r _ m _ <<< "${m}"
-      if [[ "$2" == "${m}" ]]; then echo code-sonnet; else echo code; fi ;;
-    *) echo "$1" ;;
-  esac
-}
 
 # agent_name <name> — the herdr agent name for anything started or waited on. start_agent and
 # `wait` both map through here, so every caller agrees: lowercase, [a-z0-9_-], starting with a letter, at most AGENT_NAME_MAX characters.
@@ -624,7 +609,9 @@ EXEC_PORTED="wait-pr watch dropped-lines merge wait"
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
 # settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
-# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). A wait with --lead
+# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec), and so does _step-up,
+# ladder_step's read-only step-up: a TERM, HUP or INT to its group then ends the binary alone, which
+# exits STEP_UP_PARTWAY once it closed the old builder. A wait with --lead
 # takes its lead form first (wait_lead_form). Every other name goes to its arm below.
 dispatch() {
   cmd="${1:-}"; shift || true
@@ -643,6 +630,7 @@ dispatch() {
     [[ "${cmd}" != merge ]] || merge_frame
     case "${cmd}" in
       next) timed next binary_run next "$@" ;;
+      _step-up) binary_exec "${cmd}" "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
       _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
       *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* && ( "${cmd}" != wait || " $* " != *" --lead "* ) ]]; then binary_exec "${cmd}" "$@"
@@ -651,9 +639,6 @@ dispatch() {
     return
   fi
   case "${cmd}" in
-    # _step-up: the ladder step's (internal/stepup's LadderStep), not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
-    step-up|_step-up) require_herdr; [[ "${cmd}" != _step-up ]] || STEP_UP_AUTO=1
-            if [[ "${1:-}" == --resume ]]; then step_up_resume "${2:-}"; else step_up "${1:-}" "${2:-}" "${3:-}"; fi ;;
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
     # findings_goal and record_incident it ran bare, under set -e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
