@@ -27,6 +27,9 @@ var (
 	rolesCheckAgentKinds = regexp.MustCompile(`(?m)^AGENT_KINDS="([a-z ]*)"$`)
 	rolesCheckBashNote   = regexp.MustCompile(`(?:^|\s)#.*$`)
 	rolesCheckGoStart    = regexp.MustCompile(`start\.Request\{[^}]*\bRole: "([a-z-]+)"`)
+	// rolesCheckGoStory is internal/story's start of a story's build, whose role is the one story_role
+	// gives (b.role), as bash's start_agent "${role}" passed it.
+	rolesCheckGoStory = regexp.MustCompile(`start\.Request\{[^}]*\bRole: b\.role\b`)
 )
 
 // TestRolesCheckEveryRoleStarted fails a role in internal/policy's table that nothing starts: no
@@ -66,8 +69,9 @@ func rolesCheckCommands(t *testing.T) []string {
 }
 
 // rolesCheckBash is every role bash's start_agent calls pass, their comments left out: a literal
-// role, and for a call that passes "${role}", every role story_role gives a story (story.Roles, and
-// the kinds in AGENT_KINDS).
+// role, and for a call that passes "${role}", or with internal/story's start of a story's build
+// (rolesCheckStoryStart), every role story_role gives a story (story.Roles, and the kinds in
+// AGENT_KINDS).
 func rolesCheckBash(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "bin", "lib", "*.sh"))
@@ -85,7 +89,7 @@ func rolesCheckBash(t *testing.T) []string {
 	for _, line := range strings.Split(bash, "\n") {
 		roles = append(roles, rolesCheckGroups(rolesCheckStartLit, line)...)
 	}
-	if !rolesCheckStartRole.MatchString(bash) {
+	if !rolesCheckStartRole.MatchString(bash) && !rolesCheckStoryStart(t) {
 		return roles
 	}
 	// story_role runs the binary's _role: its fixed roles are internal/story's, and its kind arm gives
@@ -95,6 +99,22 @@ func rolesCheckBash(t *testing.T) []string {
 		roles = append(roles, strings.Fields(kinds)...)
 	}
 	return roles
+}
+
+// rolesCheckStoryStart reports whether a Go file of internal/story, its tests left out, starts a story's
+// build with the role story_role gives (rolesCheckGoStory).
+func rolesCheckStoryStart(t *testing.T) bool {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "internal", "story", "*.go"))
+	if err != nil {
+		t.Fatalf("glob %s/internal/story: %v", rolesCheckRoot, err)
+	}
+	for _, f := range files {
+		if !strings.HasSuffix(f, "_test.go") && rolesCheckGoStory.MatchString(rolesCheckRead(t, f)) {
+			return true
+		}
+	}
+	return false
 }
 
 // rolesCheckGo is every role a start.Request literal in the module's Go names (Role: "<role>"):
