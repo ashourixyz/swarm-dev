@@ -591,3 +591,6 @@ The user answered the design's questions on 2026-12-13. These are for the plan, 
 - [wake-floor](../epics/wake-floor.md)
 - [merge-asked](../epics/merge-asked.md)
 - [after-ports](../epics/after-ports.md)
+  - [after-ports-tidy](../epics/after-ports-tidy.md)
+  - [after-ports-gh-api](../epics/after-ports-gh-api.md)
+  - [after-ports-lead-items](../epics/after-ports-lead-items.md)

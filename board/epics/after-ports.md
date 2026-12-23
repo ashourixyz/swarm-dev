@@ -1,5 +1,5 @@
 ---
-status: active
+status: split
 hld: 2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges
 stage: v0.49.0
 depends_on: [port-close, port-story, port-review-agent, port-board-writers, port-board-pr, port-reconcile, port-merge, port-merge-base, port-wait-pr, newest-lead, gh-budget, shared-pr-read]

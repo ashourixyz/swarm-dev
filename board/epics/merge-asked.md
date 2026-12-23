@@ -25,7 +25,7 @@ HLD goal 5. The operator can have the swarm merge one PR they name: `swarm.sh me
 
 - `merge --asked` past a head that is not all green, a red base, the retro gate, the pinned head, the dropped-lines check or the review gate.
 - Widening `--lead`.
-- A superseded lead's refusal in merge (after-ports).
+- A superseded lead's refusal in merge (after-ports-lead-items). The two epics both change internal/merge: their clashing stories get a depends_on across the epics when planned.
 
 ## Constraints
 

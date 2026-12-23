@@ -1,0 +1,47 @@
+---
+status: active
+parent: after-ports
+hld: 2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges
+stage: v0.49.0
+depends_on: [port-close, port-story, port-review-agent, port-board-writers, port-board-pr, port-reconcile, port-merge, port-merge-base, port-wait-pr, newest-lead, gh-budget, shared-pr-read]
+---
+
+# Three lead items: `log-finding --stale`, a conductor's note to the lead, and a superseded lead's refusal
+
+## Goal
+
+The three small v0.49.0 items of after-ports that each wait on a port: a stale finding gets its own outcome, a conductor can reach the lead in one poll, and a superseded lead cannot merge or open a board PR.
+
+## Done when
+
+**Done when:**
+- `swarm.sh log-finding --stale "<why>"` logs a finding the code had already fixed, with an outcome of its own in the reports.
+- A conductor can send the lead a note, and `wait --lead` prints a line for it within one poll. The conductor's brief sends a refused merge that way when it happens. Issues 2032 and 2033 are told.
+- A superseded lead's `merge` and `board-pr` refuse, and say another lead took over at <time>. The current lead's run as before.
+
+## Out of scope
+
+- `merge --asked` (merge-asked) and the wake floor (wake-floor).
+- `wait --lead`'s `superseded:` exit: port-lead-wait is outside the four patches (contradiction 9).
+- The rest of after-ports: tidy (after-ports-tidy) and `gh_api` (after-ports-gh-api).
+- The other 9 stage-3 epics: v0.49.0 does not wait on them (HLD:512).
+
+## Constraints
+
+- A new flag or command is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1572). Nothing here merges until the last port patch is cut (HLD:483).
+- These are Go now: `log-finding` is internal/logfinding with cmd/swarm/logfinding.go (port-board-writers), and a stale outcome goes in internal/outcomes. `tell` sends a note only to a conductor (cmd/swarm/tell.go), and the note path is internal/conductornote (port-reconcile). The conductor's stop rules came over in conduct-stop-rules-go (port-story).
+- `merge` and `board-pr` are Go (port-merge, port-board-pr): internal/merge and cmd/swarm/board_pr.go.
+- The superseded lead's record is newest-lead's lead file.
+- Listed on the plan's board PR under the carve-out (HLD:473): merge's superseded refusal.
+- stage3-exit lists stage 3's markers and names, so a new name is added there.
+- It carries `stage: v0.49.0`.
+
+**Areas:** internal/logfinding, cmd/swarm/logfinding.go, internal/outcomes:stale, internal/conductornote, cmd/swarm/tell.go, internal/leadfile, internal/merge:lead check, cmd/swarm/board_pr.go, commands/swarm.md:conductor brief, README.md:wait --lead lines, AGENTS.md:Commands log-finding line, docs/reference-logs.md:log-finding, docs/reference-lead.md:wait --lead lines, docs/reference-merging.md:merge refusals, tests
+
+**Your part:**
+
+- You: your go of 2026-12-13 covers the carve-out stories here. The plan's board PR lists them.
+- Lead: set these stories ready only after the last port patch is cut.
+- Lead: tell issues 2032 and 2033 what shipped.
+
+The v0.49.0 retro and cut wait on all three children of after-ports, not on this one alone, so they are not this epic's: the release arm names v0.49.0 once the stage's epics are done, as for any minor. You go through its retro with the lead then.
