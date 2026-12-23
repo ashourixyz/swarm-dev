@@ -910,6 +910,9 @@ internal/sessions/restart*.go cmd/swarm/restart_took*.go	tests/restart_test.sh t
 # process: tell_arms_test.sh runs the entry, restart_test.sh drives swarm.sh restart through it, and nopy_test.sh
 # runs fx_restart_session_body with python3, awk, sed, perl and curl stubbed.
 internal/restart/session*.go cmd/swarm/restart_session*.go tests/diff_fixtures_restart_session.sh	tests/tell_arms_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# upgrade's _recorded-current entry and internal/restart's RecordedCurrent: upgrade_test.sh drives swarm.sh upgrade
+# through it, and nopy_test.sh runs fx_recorded_current_body with python3, awk, sed, perl and curl stubbed.
+internal/restart/recorded*.go cmd/swarm/recorded_current*.go tests/diff_fixtures_recorded_current.sh	tests/upgrade_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # dataset's writer and its _dataset entry: dataset_test.sh drives swarm.sh dataset through it, and
 # nopy_test.sh runs fx_dataset_body with python3 stubbed. The Go row's tests are its floor, since a path
 # takes this row and not that one.
