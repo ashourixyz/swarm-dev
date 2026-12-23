@@ -241,8 +241,8 @@ func TestCloseKeepsABuildWithAnOpenPR(t *testing.T) {
 	}
 }
 
-// A met close of a failed build with no open PR counts it: its idle-no-pr incident and the ladder
-// asked (off), the pane shut, attempts: raised to 1 and the build cleared. Its builder is no escalate
+// A met close of a failed build with no open PR counts it: its idle-no-pr incident, no step-up (the
+// ladder off), the pane shut, attempts: raised to 1 and the build cleared. Its builder is no escalate
 // build, so the escalation, run in process, changes nothing.
 func TestCloseCountsAndClearsAFailedBuild(t *testing.T) {
 	f := closeTestSetup(t)
@@ -252,7 +252,6 @@ func TestCloseCountsAndClearsAFailedBuild(t *testing.T) {
 	}
 	want := strings.Join([]string{
 		"_record-incident|s|idle-no-pr: closed (met) with no open or merged PR on story/s|s",
-		"_ladder-step|s|no-pr",
 	}, "\n") + "\n"
 	if f.calls() != want {
 		t.Errorf("swarm.sh was given:\n%s\nwant:\n%s", f.calls(), want)
