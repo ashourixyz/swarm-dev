@@ -244,3 +244,50 @@ func TestRunStdinUnreadAtBound(t *testing.T) {
 		t.Errorf("Run took %v, want at most %v: the bound and slack", took, limit)
 	}
 }
+
+// With MaxLines, Run stops at the cut as head -n does: it keeps the first lines and kills git. The
+// stub prints its 10 lines, then waits on a FIFO nobody writes. If Run read past the cut, it would
+// wait out the 30 s bound for the stub's output to end, and the stub would be left waiting.
+func TestRunCutsAtMaxLines(t *testing.T) {
+	dir := stubGit(t, `echo $$ > "$(dirname "$0")/pid"
+i=1; while [ $i -le 10 ]; do echo "line $i"; i=$((i+1)); done
+read -r _ < "$(dirname "$0")/fifo"
+`)
+	fifo, pidFile := filepath.Join(dir, "fifo"), filepath.Join(dir, "pid")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := os.Stat(pidFile); err == nil {
+			_ = syscall.Kill(readPID(t, pidFile), syscall.SIGKILL)
+		}
+	})
+	start := time.Now()
+	got, err := Repo{}.Run(iface.GitCall{Dir: ".", Bound: 30 * time.Second, MaxLines: 3})
+	took := time.Since(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Stdout != "line 1\nline 2\nline 3\n" || !got.Cut || got.TimedOut {
+		t.Errorf("Run with MaxLines 3 = %#v, want the first 3 lines, Cut and not TimedOut", got)
+	}
+	if limit := 5 * time.Second; took > limit {
+		t.Errorf("Run took %v, want at most %v: it read on past the cut", took, limit)
+	}
+	if !gitGone(readPID(t, pidFile), 2*time.Second) {
+		t.Error("the stub git still runs after the cut")
+	}
+}
+
+// With MaxLines 0, Run reads stdout to its end, as before it had a cut.
+func TestRunNoMaxLinesReadsAll(t *testing.T) {
+	stubGit(t, `i=1; while [ $i -le 10 ]; do echo "line $i"; i=$((i+1)); done
+`)
+	got, err := Repo{}.Run(iface.GitCall{Dir: ".", Bound: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(got.Stdout, "\n") != 10 || got.Cut || got.Code != 0 {
+		t.Errorf("Run with MaxLines 0 = %#v, want all 10 lines, no Cut and Code 0", got)
+	}
+}

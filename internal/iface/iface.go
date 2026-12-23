@@ -159,6 +159,9 @@ type GitCall struct {
 	Bound time.Duration // how long git may run before it is killed; must be positive
 	Args  []string      // the arguments after -C <Dir>
 	Stdin string        // the bytes git reads on its stdin; empty gives git no stdin, as /dev/null does
+	// MaxLines, when positive, is how many lines of stdout Run reads: at that many it stops reading,
+	// closes the pipe and kills git, as head -n stops git. Zero reads stdout to its end.
+	MaxLines int
 }
 
 // GitResult is what one git run gave.
@@ -167,6 +170,7 @@ type GitResult struct {
 	Stdout   string // the bytes git wrote to its stdout, unchanged
 	Stderr   string // the bytes git wrote to its stderr, unchanged
 	TimedOut bool   // the bound passed before git and its output were done; Code and the output are then what it left
+	Cut      bool   // stdout reached the call's MaxLines, Stdout holds those lines alone, and Run killed git
 }
 
 // SignerCall is one run of git, or of a signer program git names, through Repo.RunSigner.

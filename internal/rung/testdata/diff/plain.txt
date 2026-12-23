@@ -1,0 +1,38 @@
+from main
+tree 
+fence ```
+== diff
+diff --git a/a.txt b/a.txt
+index 8d3cb57..d6938e2 100644
+--- a/a.txt
++++ b/a.txt
+@@ -3,3 +3,4 @@ base 2
+ base 3
+ base 4
+ base 5
++edited
+diff --git a/b.txt b/b.txt
+new file mode 100644
+index 0000000..50c2140
+--- /dev/null
++++ b/b.txt
+@@ -0,0 +1,3 @@
++story 1
++story 2
++story 3
+diff --git a/c.txt b/c.txt
+new file mode 100644
+index 0000000..82b617a
+--- /dev/null
++++ b/c.txt
+@@ -0,0 +1,2 @@
++new 1
++new 2
+diff --git a/d e.txt b/d e.txt
+new file mode 100644
+index 0000000..82b617a
+--- /dev/null
++++ b/d e.txt	
+@@ -0,0 +1,2 @@
++new 1
++new 2
