@@ -652,14 +652,12 @@ dispatch() {
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
     # findings_goal and record_incident it ran bare, under set -e; top_rung_hold under set +e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
-    _top-rung-since) top_rung_since "${1:?slug}" || exit $? ;;
     _top-rung-hold) set +e; top_rung_hold "${1:?slug}" "${2:?findings}" "${3:?round}"; exit $? ;;
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
     # close's (cmd/swarm/close.go): each runs bare or in a condition, as its bash callers run it. A PR list is gh's JSON.
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
-    _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
     # reconcile's and review's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;

@@ -134,8 +134,9 @@ _deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or ba
 _dropped-hold	0	printed the hold's outcome on three lines: pass, held, unchecked or refuse; the record line; then the hold's what, its why or the refusal	internal/merge/droppedhold.go:DroppedHold	cmd/swarm/dropped_hold_test.go tests/merge_rules_gates_test.sh
 _dropped-hold	1	not six or seven arguments, an <owner/repo> or <base> no PR URL or branch name holds, a <n> that is not digits, a <head> that is no full SHA or a <wait> that is no whole number; says so on stderr	cmd/swarm/dropped_hold.go:droppedHoldEntry	cmd/swarm/dropped_hold_test.go
 _dropped-hold	143	a TERM (129 a HUP, 130 an INT) stopped a read: its group is killed, the refs deleted and nothing printed	cmd/swarm/refs.go:refsStopped	none
-_escalate-story	0	an escalate build: the story is held for the lead, logged escalated and said so; any other role's: nothing	bin/lib/lifecycle.sh:escalate_story	tests/close_arms_test.sh
-_escalate-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
+_escalate-story	0	an escalate build: the story is held for the lead, logged escalated and said so; any other role's: nothing	internal/leadblock/escalate.go:Escalate	tests/close_arms_test.sh
+_escalate-story	1	the story's kind could not be read, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	cmd/swarm/escalate_story.go:escalateStoryRun	none
+_escalate-story	2	other than two or three arguments, or an empty slug or attempt; says so	cmd/swarm/escalate_story.go:escalateStoryRun	none
 _fetch-branch	0	fetched origin's branch into origin/<branch>	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	the fetch failed and ls-remote did not say origin lacks the branch: a failed read, one cut at its bound or the report's deadline, or one never started for want of time	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	not two arguments, or an empty dir; says so (never 2, which its callers read as a branch origin lacks)	cmd/swarm/refs.go:refsFetchBranch	cmd/swarm/refs_test.go
@@ -395,6 +396,9 @@ _step-up	4	step-up failed after it closed the old builder; only the auto path (_
 _step-up-story	0	the story can be stepped up: its repo dir, its open PR's URL (an empty line for none) and gh's list of its PRs, a line each	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
 _step-up-story	1	the story cannot be stepped up (not on the board, not ready, no agent's kind, held_by:, the lead's hold or holds that cannot be read, no repo, no worktree, the PRs not listed, or one merged or auto-merging): says why on stdout for bash's die; or the build could not be printed, said on stderr	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
 _step-up-story	2	not one argument; says so on stdout	cmd/swarm/step_up_story.go:stepUpStory	none
+_stepped-up-since	0	the story has an ok escalate line at or after the time	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	internal/eventreads/steppedup_test.go cmd/swarm/stepped_up_since_test.go tests/events_tail_lead_test.sh
+_stepped-up-since	1	no such line, or events.tsv cannot be read	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	internal/eventreads/steppedup_test.go cmd/swarm/stepped_up_since_test.go tests/events_tail_lead_test.sh
+_stepped-up-since	2	other than two arguments; says so	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	cmd/swarm/stepped_up_since_test.go
 _stop-id	0	printed the stop's id	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
 _stop-id	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStopID	none
 _stop-id	2	not three arguments, or line numbers that name no stop in the text; says so	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
@@ -436,7 +440,9 @@ _top-rung	1	the ladder is off, or the builder has a rung above it or is on no la
 _top-rung	2	other than one argument, or with the ladder set a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go
 _top-rung-hold	0	the story is held for the lead (held_for: top-rung)	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
 _top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway; says why	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
-_top-rung-since	0	printed when top-rung findings rounds count from	bin/lib/lifecycle.sh:top_rung_since	tests/tell_arms_test.sh
+_top-rung-since	0	printed when top-rung findings rounds count from, an empty line for neither a build nor a reset	cmd/swarm/top_rung_since.go:topRungSinceRun	tests/tell_arms_test.sh
+_top-rung-since	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/top_rung_since.go:topRungSinceRun	none
+_top-rung-since	2	other than one argument	cmd/swarm/top_rung_since.go:topRungSinceRun	none
 _trusted	0	Claude Code trusts the folder	bin/swarm.sh:main	none
 _trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/agents.sh:require_trusted	none
 _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go

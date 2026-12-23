@@ -67,6 +67,7 @@ findings_body python3 awk sed perl
 fix_main_body python3 awk sed perl
 fix_reads_body python3 awk sed perl
 touches_rows_body python3
+top_rung_since_body python3 awk sed perl curl
 session_state_body python3
 session_id_body python3
 session_body python3 awk sed perl
@@ -111,6 +112,7 @@ next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
 step_up_story_body python3 awk sed perl curl head dirname basename
 step_up_body python3 awk sed perl curl cat cp head mkdir mktemp mv rm tee wc
+stepped_up_since_body python3 awk sed perl curl
 status_body python3 awk sed perl
 pr_lines_body python3 awk sed perl curl
 pr_words_body python3 awk sed perl
@@ -283,3 +285,4 @@ brief_trailers_body python3 awk sed perl curl grep tr
 close_idle_body python3 awk sed perl
 init_body python3 awk sed perl curl tr grep tail head find sort cp mv mktemp mkdir rmdir chmod dirname cmp date cat
 epic_env_body python3 awk sed perl
+escalate_story_body python3 awk sed perl curl tr date mkdir grep dirname mktemp mv rm

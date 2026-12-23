@@ -261,7 +261,7 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 		},
 		HeldStory: func(slug, cause, prs string) error { return closeArm(c, c.stdout, "_held-story", slug, cause, prs) },
 		EscalateStory: func(slug string, attempt int, prs string) error {
-			return closeArm(c, c.stdout, "_escalate-story", slug, strconv.Itoa(attempt), prs)
+			return escalateStory(c, writer, slug, strconv.Itoa(attempt), prs)
 		},
 		RecordIncident: func(name, outcome, slug string) error {
 			return closeArm(c, c.stdout, "_record-incident", name, outcome, slug)
