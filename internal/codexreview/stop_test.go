@@ -22,7 +22,7 @@ const (
 	stopUnrelated = 400
 )
 
-// stopTestGrace is the grace the Stop cases give: three polls at a scale of 1.
+// stopTestGrace is the grace the Stop cases give: three one-second steps at a scale of 1.
 const stopTestGrace = 3 * time.Second
 
 // What a fake process does on TERM.
@@ -48,12 +48,15 @@ type stopFake struct {
 	reads  int
 	sleeps []time.Duration
 	waited int
-	exited bool   // codex has exited and been reaped, as CodexRun.Exited says
-	onRead func() // runs at the start of each read of the table, before its snapshot
+	exited bool          // codex has exited and been reaped, as CodexRun.Exited says
+	onRead func()        // runs at the start of each read of the table, before its snapshot
+	now    time.Duration // the fake clock: how long Stop has run, moved by each sleep and liveness read
+	alive  time.Duration // how long each Alive read takes on the fake clock
+	killAt time.Duration // the fake clock at the first KILL, -1 before one
 }
 
 func stopNewFake() *stopFake {
-	return &stopFake{next: 1000, procs: map[int]*stopProc{
+	return &stopFake{next: 1000, killAt: -1, procs: map[int]*stopProc{
 		stopInit:      {ppid: 0},
 		stopReview:    {ppid: stopInit},
 		stopCodex:     {ppid: stopReview},
@@ -113,6 +116,7 @@ func (f *stopFake) Processes(columns string, bound time.Duration) (string, error
 }
 
 func (f *stopFake) Alive(pid int) bool {
+	f.now += f.alive
 	_, ok := f.procs[pid]
 	return ok
 }
@@ -120,6 +124,9 @@ func (f *stopFake) Alive(pid int) bool {
 func (f *stopFake) Signal(pid int, sig iface.ProcSignal) error {
 	name := map[iface.ProcSignal]string{iface.ProcTerm: "TERM", iface.ProcStop: "STOP", iface.ProcKill: "KILL"}[sig]
 	f.sent = append(f.sent, fmt.Sprintf("%s %d", name, pid))
+	if sig == iface.ProcKill && f.killAt < 0 {
+		f.killAt = f.now
+	}
 	p, ok := f.procs[pid]
 	if !ok {
 		return errors.New("no such process")
@@ -143,12 +150,20 @@ func (f *stopFake) run() StopRun {
 	}
 }
 
+// clock is the fake clock Stop's grace runs on: each sleep is logged and moves it on.
+func (f *stopFake) clock() StopClock {
+	return StopClock{
+		Now:   func() time.Time { return time.Unix(0, 0).Add(f.now) },
+		Sleep: func(d time.Duration) { f.sleeps = append(f.sleeps, d); f.now += d },
+	}
+}
+
 // stop runs Stop on the fake at a scale of 1, and checks it waited for codex once and signalled none
 // of init, codex-review, codex's sibling and the unrelated process.
 func (f *stopFake) stop(t *testing.T) {
 	t.Helper()
 	t.Setenv("SWARM_SLEEP_SCALE", "1")
-	Stop(f, f.run(), stopTestGrace, func(d time.Duration) { f.sleeps = append(f.sleeps, d) })
+	Stop(f, f.run(), stopTestGrace, f.clock())
 	if f.waited != 1 {
 		t.Errorf("Stop waited for codex %d time(s), want once", f.waited)
 	}
@@ -224,7 +239,7 @@ func TestStopCodexTrapsTerm(t *testing.T) {
 	f.stop(t)
 	stopEqual(t, f.sent, []string{"TERM 100", "STOP 100", "STOP 1000", "KILL 1000", "KILL 100"},
 		"the signals sent: KILLed after the grace, with the child its TERM trap started, the child first")
-	stopEqual(t, f.sleeps, stopSeconds(3), "the grace's sleeps: all of it, ceil(3 s / 1 s) polls")
+	stopEqual(t, f.sleeps, stopSeconds(3), "the grace's sleeps: all of it, 3 s in 1 s steps")
 }
 
 func TestStopLingeringChild(t *testing.T) {
@@ -240,9 +255,23 @@ func TestStopScaledGrace(t *testing.T) {
 	f := stopNewFake()
 	f.procs[stopCodex].onTerm = stopOnTrap
 	t.Setenv("SWARM_SLEEP_SCALE", "0.25")
-	Stop(f, f.run(), stopTestGrace, func(d time.Duration) { f.sleeps = append(f.sleeps, d) })
+	Stop(f, f.run(), stopTestGrace, f.clock())
 	stopEqual(t, f.sleeps, slices.Repeat([]time.Duration{250 * time.Millisecond}, 12),
 		"the grace's sleeps: the scale quickens the polls, never the grace")
+}
+
+// A child that traps the TERM, with a liveness read that takes 2 s: the grace is 3 s of elapsed time,
+// so the KILL comes at 3 s, after one read and one step, where three polls of a read and a step each
+// (poll_while's count) would KILL it at 9 s.
+func TestStopSlowLivenessRead(t *testing.T) {
+	f := stopNewFake()
+	f.add(101, stopCodex, stopOnTrap)
+	f.alive = 2 * time.Second
+	f.stop(t)
+	stopEqual(t, f.sent, []string{"TERM 101", "TERM 100", "STOP 101", "KILL 101"},
+		"the signals sent: the child is KILLed after the grace")
+	stopEqual(t, f.killAt, stopTestGrace, "the fake clock at the KILL: the grace in seconds, not in polls")
+	stopEqual(t, f.sleeps, stopSeconds(1), "the grace's sleeps: one step, the read having used 2 s of it")
 }
 
 // A codex that exits, is reaped and has its pid taken by another process, with a child, while Stop
