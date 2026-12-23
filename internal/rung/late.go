@@ -1,6 +1,5 @@
-// This file holds bash's rung_late (bin/lib/lifecycle.sh, v0.48.7): the late read of a new rung whose
-// start failed, or did not show the turn start, in a way that says the brief may have gone out. The
-// step-up's rung and restart's Settle run it in process (cmd/swarm/step_up.go's stepUpLate).
+// This file holds rung_late (bin/lib/lifecycle.sh): the late read of a new rung whose start failed,
+// or did not show the turn start, in a way that says the brief may have gone out.
 
 package rung
 
