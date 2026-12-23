@@ -38,6 +38,25 @@ The three small v0.49.0 items of after-ports that each wait on a port: a stale f
 
 **Areas:** internal/logfinding, cmd/swarm/logfinding.go, internal/outcomes:stale, internal/conductornote, cmd/swarm/tell.go, internal/leadfile, internal/merge:lead check, cmd/swarm/board_pr.go, commands/swarm.md:conductor brief, README.md:wait --lead lines, AGENTS.md:Commands log-finding line, docs/reference-logs.md:log-finding, docs/reference-lead.md:wait --lead lines, docs/reference-merging.md:merge refusals, tests
 
+**Planned (2026-12-23):** six stories: log-finding-stale, flow-stale-count, conductor-merge-note, superseded-board-pr, superseded-merge and lead-items-issues.
+Their depends_on:
+- log-finding-stale: stage3-exit.
+- flow-stale-count: stage3-exit and log-finding-stale, since one of its cases writes its row with the real `swarm.sh log-finding --stale`.
+- conductor-merge-note: stage3-exit.
+- superseded-board-pr: stage3-exit.
+- superseded-merge: stage3-exit.
+- lead-items-issues: stage3-exit and conductor-merge-note, whose merged PR both issue comments name.
+
+superseded-board-pr and superseded-merge both give nextLeadSuperseded the command's name, and both name `cmd/swarm/next_lead.go:nextLeadSuperseded` in touches. So neither waits on the other, and the conductor's clash rule builds them one after the other.
+superseded-merge is the one `risk: high` story and the one carve-out story (HLD:474): it changes internal/merge, so this board PR lists it and writes it `later`. The lead sets it ready on your go of 2026-12-13.
+Every story waits on stage3-exit, so none is ready before the last port patch is cut (HLD:484).
+stage3-exit's step 1 starts only once every other stage-3 epic has left the board (board/stories/stage3-exit.md:32), so this epic waits on those 9 epics too, though HLD:515 and Out of scope say v0.49.0 does not. That is the accepted reading of "the last port patch", as in after-ports-tidy's Planned paragraph.
+This board PR also edits board/stories/event-rules-go.md, so its port of the events rule carries `log-finding:stale`.
+
+**Decided by the lead (2026-12-23), as the plan proposed; the user may overrule either:**
+- No new `tell` form. The to-lead note is the path: the conductor's brief already names its exact file, and wait --lead prints its `note:` line on the next poll (internal/brief/conduct.go:123-125, internal/leadagents/tolead.go). conductor-merge-note sends a refused merge that way.
+- A stale finding shows in flow's reviewers section, in a `stale` column of its own (flow-stale-count). outcomes, retro, the recurring block and the other readers show no stale row.
+
 **Your part:**
 
 - You: your go of 2026-12-13 covers the carve-out stories here. The plan's board PR lists them.
