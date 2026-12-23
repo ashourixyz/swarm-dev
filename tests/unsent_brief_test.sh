@@ -6,9 +6,7 @@
 # line until its agent works, goes, or shows a clear box. Each poll is one `swarm.sh wait
 # --lead 0`. herdr is a stub: its agent list is ${FX}/agents, `agent read <pane>` prints ${FX}/<pane>.txt
 # (failing once while ${FX}/read.fail exists, hanging while ${FX}/read.hang does), `pane send-keys` fails
-# once while ${FX}/keys.fail exists, and it logs every call to ${ROOT}/herdr.log. The binary is make
-# test's (SWARMDEV_BIN) behind a wrapper, whose _resend-box (the resend check) exits 1 once while
-# ${FX}/box.crash exists, as the binary's own error exit would.
+# once while ${FX}/keys.fail exists, and it logs every call to ${ROOT}/herdr.log.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -44,14 +42,6 @@ case "$1 $2" in
 esac
 STUB
 chmod +x "${ROOT}/bin/herdr"
-[[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
-printf '#!/bin/sh\nFX=%q; BIN=%q\n' "${FX}" "${SWARMDEV_BIN}" > "${ROOT}/swarm-bin"
-cat >> "${ROOT}/swarm-bin" <<'STUB'
-if [ "$1" = _resend-box ] && [ -e "${FX}/box.crash" ]; then rm -f "${FX}/box.crash"; exit 1; fi
-exec "${BIN}" "$@"
-STUB
-chmod +x "${ROOT}/swarm-bin"
-export SWARMDEV_BIN="${ROOT}/swarm-bin"
 # The fake swarm.sh a delivery under way runs: ps shows `bash .../swarm.sh <args>` while it sleeps.
 mkdir -p "${ROOT}/fake"; printf 'while :; do sleep 0.2; done\n' > "${ROOT}/fake/swarm.sh"
 # busy <args>... — a process running `swarm.sh <args>` until unbusy.
@@ -268,12 +258,6 @@ check "an Enter herdr fails to send logs the failure as the resend's outcome" \
   test "$(enters)|$(count $'\tresend\tubr-s1\tw:lead\therdr could not send Enter' "${P}/.swarm/events.tsv")" == "1|1"
 poll
 check "the next poll sends it again" test "$(enters)|$(count $'\tresend\tubr-s1\tw:lead\tok$' <(no_version < "${P}/.swarm/events.tsv"))" == "2|1"
-
-fresh; listed ubr-s1:idle; pane w:p1 unsent; ev story ubr-s1; session ubr-s1; touch "${FX}/box.crash"
-poll
-check "a resend check that crashes sends nothing" test "$(enters)|$(resends)" == "0|0"
-poll
-check "the next poll checks it again and resends" test "$(enters)|$(resends)" == "1|1"
 
 # A hung herdr read must not hold the poll: the lead still gets the held story it found.
 fresh; listed ubr-s1:idle; pane w:p1 unsent; ev story ubr-s1; session ubr-s1; touch "${FX}/read.hang"

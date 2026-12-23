@@ -351,7 +351,7 @@ binary_build() {
 #     binary_build's line and Go's error, and leaves the old binary as it was; the caller never runs
 #     the old one.
 # Only binary_exe calls it, for binary_run and binary_exec (a marked command, or a helper entry a command's bash runs:
-# require_trusted runs _require-trusted) and for usage_line's _usage-estimate, so no other command starts a find. A
+# require_trusted runs _require-trusted), so no other command starts a find. A
 # hook that needs the binary uses binary_find, which never builds.
 binary_path() {
   local root="${1:-}" built kind
@@ -389,8 +389,7 @@ BINARY_EXE_PATH=""
 # binary_exe — the file the binary runs from, for SWARM_HOME: binary_path's answer on stdout, with ./
 # before a bare name (SWARMDEV_BIN=swarm is the file binary_find checked in the cwd, never a PATH
 # lookup), and 0. Or binary_path's why on stderr and 1. binary_run runs it, and so does a caller that
-# needs the file itself: usage_line (bin/lib/lifecycle.sh) hands it to within, which execs a file and
-# so cannot run binary_run, a shell function. Such a run gets no frame. Once BINARY_EXE_PATH is set, it
+# needs the file itself. Such a run gets no frame. Once BINARY_EXE_PATH is set, it
 # prints that while the file is still executable (a builtin test) and checks nothing else; a binary gone
 # since is looked for again, so the call stops with binary_find's line.
 binary_exe() {
@@ -462,9 +461,9 @@ binary_run() {
 # its group, reaches the binary alone, and its exit code is swarm.sh's: no bash trap runs after the exec.
 # A die before the exec (no binary) still runs the frame's EXIT trap. It never returns. The binary runs
 # with argv[0] swarm.sh (BINARY_EXEC_NAME), so ps shows `swarm.sh <name> [args]` as it showed the bash
-# run, and the readers that find a running swarm.sh command by its ps line find this one too: resend_busy
+# run, and the readers that find a running swarm.sh command by its ps line find this one too: _resend-busy
 # and _prompt-lines' wait check (internal/noagent's procsIsSwarm), no_agent_busy's wait-pr check, the
-# lead's `swarm.sh wait --lead` checks (lead_holder, internal/next's NoWaitCommand) and upgrade_holder.
+# lead's `swarm.sh wait --lead` checks (internal/pidlock's LeadHolder, internal/next's NoWaitCommand) and upgrade_holder.
 binary_exec() {
   local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"

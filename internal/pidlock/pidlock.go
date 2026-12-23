@@ -3,8 +3,8 @@
 // (Take), its two holders lead_holder and upgrade_holder (holders.go), and wait --lead's take-over,
 // lead_lock and lead_gone (Lead), and its release, lead_exit's removal (Release). A take writes its
 // line to <file>.<pid> and links it into <file>, so no reader sees it half written. The binary's
-// _pid-lock (cmd/swarm/pid_lock.go) runs Take and the two holders for bash; nothing runs Lead or
-// Release yet: lw-wire fills the rest of its Deps.
+// _pid-lock (cmd/swarm/pid_lock.go) runs Take and the two holders for bash's upgrade, and wait's --lead
+// form (cmd/swarm/lead_wait.go) runs Lead and Release, which bash no longer has.
 package pidlock
 
 import (

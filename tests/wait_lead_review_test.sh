@@ -97,22 +97,6 @@ must "a poll ended" first_read "$(seen_id)"; must "a poll ended" first_read "$(s
 check "an item back in review with a red head before the next pass does not wake it" nothing_yet
 stop
 
-# A heads pass that fails keeps the verdicts the last good pass wrote, so the queue keeps its merge: line and wakes
-# no one again for it. SWARMDEV_BIN is a script that exits 1 on _lead-heads, noting the call, and runs the real
-# binary for every other entry. If lead_heads emptied .swarm/lead/heads on a failure, seen would lose the line.
-REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
-# shellcheck disable=SC2016 # the stub's own sh expands $1 and $@
-printf '#!/bin/sh\nif [ "$1" = _lead-heads ]; then echo x >> "%s"; exit 1; fi\nexec "%s" "$@"\n' "${ROOT}/heads-failed" "${REAL_BIN}" > "${ROOT}/fail-heads"
-chmod +x "${ROOT}/fail-heads"
-fresh "merge = human"; item r "kind: code" "status: review" "prs: ${URL}"
-lead 1000   # a good first run only records what it saw: merge: r is in seen, its verdict green
-cp "${P}/.swarm/lead/heads" "${ROOT}/heads.before"; rm -f "${ROOT}/heads-failed"
-again; lead SWARMDEV_BIN="${ROOT}/fail-heads" 0
-check "a failed heads pass: the run's heads pass reached _lead-heads" test -s "${ROOT}/heads-failed"
-check "a failed heads pass keeps the last good pass's verdicts" cmp -s "${ROOT}/heads.before" "${P}/.swarm/lead/heads"
-check "a failed heads pass keeps the merge: line the last good poll had" grep -qxF "merge: r ${URL}" "${P}/.swarm/lead/seen"
-check "a failed heads pass wakes no one again for it" test "$(out)|$(rc)" == "|1"
-
 # A story a close kept (kept:, its PR not reviewed) is listed as kept, never offered to merge, though
 # its head is green; once review clears kept:, it is.
 fresh "merge = human"; lead 1000   # a first run only records what it saw

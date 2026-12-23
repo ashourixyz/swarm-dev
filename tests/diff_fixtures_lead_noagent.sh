@@ -85,18 +85,24 @@ case " $* " in
 esac
 STUB
 }
-# na_review_stub — python3 on PATH answers review_restart's detached start of `swarm.sh review-agent` itself:
-# it prints the slug, the PR and SWARM_START_TRY, and starts nothing. Any other python3 call is the real one's.
+# na_review_stub — the detached start of `swarm.sh review-agent` that a review restart makes is answered on
+# PATH: python3 answers bash's (review_restart's nohup python3 ... execvp), and bash answers the binary's
+# (internal/leadstart's Restart, which starts `bash <swarm.sh> review-agent` from PATH). Each prints the slug,
+# the PR and SWARM_START_TRY, and starts nothing. Any other python3 or bash call is the real one's.
 na_review_stub() {
-  printf '#!/bin/sh\nPY=%s\n' "$(command -v python3)" > "${ROOT}/bin/python3"
-  cat >> "${ROOT}/bin/python3" <<'STUB'
+  local t real
+  for t in python3 bash; do
+    real="$(command -v "${t}")"
+    printf '#!/bin/sh\nREAL=%s\n' "${real}" > "${ROOT}/bin/${t}"
+    cat >> "${ROOT}/bin/${t}" <<'STUB'
 case " $* " in
   *" review-agent "*) for a in "$@"; do last2="${last1:-}"; last1="${a}"; done
                       echo "review-agent stub: ${last2} ${last1} try ${SWARM_START_TRY:-}"; exit 0 ;;
-  *) exec "${PY}" "$@" ;;
+  *) exec "${REAL}" "$@" ;;
 esac
 STUB
-  chmod +x "${ROOT}/bin/python3"
+    chmod +x "${ROOT}/bin/${t}"
+  done
 }
 # na_mask_restart — run poll.sh, then mask the pid of review_restart's start in each .restart.pid file (its
 # content a pid, though the file is not named pid), and exit as poll.sh did.

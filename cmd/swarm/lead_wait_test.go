@@ -3,7 +3,7 @@ package main
 // These tests run wait's --lead form (lead_wait.go) over a stub project, with gh and herdr stubs on PATH
 // and the real ps: each step of internal/leadwait's Deps filled as the form fills it. The loop's order,
 // cadence and lines are leadwait's own tests'; these hold the wiring, and the failure rule of each read
-// the shell's failed-entry cases hold, before lw-switch retires them.
+// the shell's failed-entry cases held, which lw-switch retired.
 
 import (
 	"bytes"
@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/leadwait"
 )
 
@@ -54,11 +55,15 @@ esac
 `
 
 // leadWaitTestSwarm is the plugin root's swarm.sh, which the bridges run: the rows read gives each file's
-// rows from rows/<file's name>, a _fix-main run logs its two variables too, the holds read answers none (exiting 4 while holds.fail exists),
+// rows from rows/<file's name>, a _fix-main run logs its two variables too, and so does a review-agent run, each
+// only once it has sent itself HUP, INT and QUIT, so only a run that started with all three ignored, as
+// bash's nohup ... & started it, logs them; the holds read answers none (exiting 4 while holds.fail exists),
 // review-pass answers no pass, and every other call answers nothing. Each call is logged to swarm.log.
 const leadWaitTestSwarm = `#!/bin/bash
 echo "$*" >> "$LEADWAIT_ROOT/swarm.log"
+case "$1" in _fix-main|review-agent) kill -HUP $$; kill -INT $$; kill -QUIT $$ ;; esac
 [ "$1" != _fix-main ] || echo "fix-env $SWARM_PROJECT $SWARM_FIX_MAIN_LOG_SECONDS" >> "$LEADWAIT_ROOT/swarm.log"
+[ "$1" != review-agent ] || echo "restart-env $SWARM_PROJECT $SWARM_START_TRY" >> "$LEADWAIT_ROOT/swarm.log"
 case "$1 $2" in
   "_next-reads rows") shift 2; [ "$1" != --holds ] || shift 2
     for f in "$@"; do printf 'item\t%s\n' "$f"; cat "$LEADWAIT_ROOT/rows/${f##*/}" 2>/dev/null; done ;;
@@ -518,15 +523,26 @@ func TestLeadWaitSecondRunTakesOver(t *testing.T) {
 	}
 }
 
-// If the form took an argv with --lead elsewhere, which bash's dispatch runs under wait_lead_form's traps,
-// `wait x --lead` would say a second wait-failed: line after bash's; and if --past beside a leading
-// --lead were not refused under the form's lines, that refusal would say none: this goes red.
+// If an argv with --lead elsewhere, last, lost the wait-failed: line bash's wait_lead_form traps said
+// after wait's other form, or one with --until-report last said it, or --past beside a leading --lead
+// were not refused under the form's lines: this goes red.
 func TestLeadWaitOtherForms(t *testing.T) {
 	f := newLeadWaitTestFix(t)
 	env := append(slices.Clone(f.env), "HERDR_ENV=")
+	// --lead elsewhere, and last: wait's other form dies, and the form says the wait-failed: line after it,
+	// as bash's traps did around it.
 	code, out, errs := runMain(t, env, "", "wait", "x", "--lead")
-	if code != 1 || out != "" || !strings.Contains(errs, "swarm: ") {
-		t.Errorf("wait x --lead: code %d, stdout %q, stderr %q; want wait's other form to die, saying no lead line of its own", code, out, errs)
+	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "swarm: ") {
+		t.Errorf("wait x --lead: code %d, stdout %q, stderr %q; want wait's other form to die, then one wait-failed: line", code, out, errs)
+	}
+	code, out, errs = runMain(t, env, "", "wait", "--past", "abc", "x", "--lead")
+	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "takes no --lead") {
+		t.Errorf("wait --past abc x --lead: code %d, stdout %q, stderr %q; want 1, the refusal and one wait-failed: line", code, out, errs)
+	}
+	// --until-report last: no lead line, as bash set no traps.
+	code, out, _ = runMain(t, env, "", "wait", "x", "--lead", "--until-report")
+	if code != 1 || out != "" {
+		t.Errorf("wait x --lead --until-report: code %d, stdout %q; want 1 and no line", code, out)
 	}
 	code, out, errs = runMain(t, env, "", "wait", "--lead", "--past", "abc", "x")
 	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "takes no --lead") {
@@ -539,9 +555,10 @@ func TestLeadWaitOtherForms(t *testing.T) {
 	}
 }
 
-// If the fix-main start took FixStart's argv at the wrong places, dropped its variables or its log, or
-// named the repo from anything but the run memory, a red base head would start no fix-main run, or the
-// wrong one: this goes red.
+// If the fix-main start took FixStart's argv at the wrong places, dropped its variables or its log,
+// started the run with HUP, INT or QUIT not ignored, or named the repo from anything but the run memory, a
+// red base head would start no fix-main run, the wrong one, or one a Ctrl-C meant for the lead ends: this
+// goes red.
 func TestLeadWaitFixRunStarts(t *testing.T) {
 	f := newLeadWaitTestFix(t)
 	sha := strings.Repeat("a", 40)
@@ -567,5 +584,65 @@ func TestLeadWaitFixRunStarts(t *testing.T) {
 	}
 	if log := f.read(".swarm/lead/fix-main-aaaaaaa.log"); !strings.Contains(log, "run 1 of 2") {
 		t.Errorf("the run's log = %q, want its start line", log)
+	}
+}
+
+// If the no-agent lines' review restart took Restart's argv at the wrong places, dropped its two
+// variables, its output file or its pid file, started its run with HUP, INT or QUIT not ignored, or still
+// asked bash's _lead-starts for it, a review agent whose start was cut short would start nowhere, in the
+// wrong project or at the wrong try, or end on a Ctrl-C meant for the lead: this goes red.
+func TestLeadWaitReviewRestartStarts(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	nextTestWrite(t, f.path(".swarm/events.tsv"), "2026-12-23T10:00:00Z\treview-agent\ts1\t-\t"+
+		"review-agent: review-s1 did not start for "+leadWaitTestURL+" (try 1 of 3)\n")
+	c, _, _ := f.call(t, nil)
+	x, err := newNoAgentWire(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !x.restart(3)("s1", leadWaitTestURL, 2) {
+		t.Fatal("the restart at try 2 started nothing")
+	}
+	want, env := "review-agent s1 "+leadWaitTestURL+"\n", "restart-env "+f.proj+" 2\n"
+	for range 100 {
+		if strings.Contains(leadWaitTestLog(f.root, "swarm.log"), env) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	got := leadWaitTestLog(f.root, "swarm.log")
+	if !strings.Contains(got, want) || !strings.Contains(got, env) || strings.Contains(got, "_lead-starts") {
+		t.Errorf("swarm.log = %q, want the run %q with %q and no _lead-starts", got, want, env)
+	}
+	if pid := strings.TrimSpace(f.read(".swarm/lead/review-s1.restart.pid")); pid == "" || strings.Trim(pid, "0123456789") != "" {
+		t.Errorf("the restart's pid file = %q, want its pid", pid)
+	}
+	if _, err := os.Stat(f.path(".swarm/lead/review-s1.restart")); err != nil {
+		t.Errorf("the restart's output file: %v", err)
+	}
+	if log := f.read(".swarm/events.tsv"); !strings.Contains(log, "\treview-agent:restart\ts1\t") || !strings.Contains(log, "started (try 2 of 3)") {
+		t.Errorf("events.tsv = %q, want the review-agent:restart line at try 2 of 3", log)
+	}
+	if x.restart(3)("s1", leadWaitTestURL, 2) {
+		t.Error("a second restart at try 2, which the first's review-agent:restart line spent, started again")
+	}
+}
+
+// If the form read the backlog conductor's name only from a frame bash's binary_run filled, wait would
+// need BINARY_BACKLOG_ENTRIES to name it, a binary start on every wait; and if it worked the name out
+// other than conductor_name backlog does, its lines would name another agent: this goes red.
+func TestLeadWaitBacklogName(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	f.env = slices.DeleteFunc(f.env, func(kv string) bool { return strings.HasPrefix(kv, frameEnvBacklogConductor+"=") })
+	if code, out, errs := f.run(t, nil, "0"); code != 1 || out != "" {
+		t.Fatalf("wait --lead 0 with no backlog name in the frame: code %d, stdout %q, stderr %q; want 1 and nothing printed", code, out, errs)
+	}
+	c, _, _ := f.call(t, nil, leadWaitFlag)
+	w, err := newLeadWaitWire(c, nil)
+	if err != nil {
+		t.Fatalf("newLeadWaitWire: %v", err)
+	}
+	if want := conductor.Name(f.proj, leadWaitBacklog); w.backlog != want || c.frame.backlog != want {
+		t.Errorf("the backlog name: the form's %q, the frame's %q; want conductor_name backlog's %q", w.backlog, c.frame.backlog, want)
 	}
 }

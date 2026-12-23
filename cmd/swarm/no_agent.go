@@ -19,9 +19,10 @@ package main
 //     money_walk and prs_held (lead_plans.go's), the HLD's grants (the item-grants reader), and the
 //     no-agent events.tsv line (internal/events);
 //   - in-process too: upgrade_holder (internal/pidlock's UpgradeHolder, its ps read pid_lock.go's);
-//   - builder_model and review_pass through the _lead-reads bridge (lead_reads.go), and review_restart
-//     through _lead-starts (lead_starts.go): each asked only when a line needs it, and each answer kept
-//     for the run.
+//   - builder_model and review_pass through the _lead-reads bridge (lead_reads.go): each asked only when
+//     a line needs it, and each answer kept for the run;
+//   - review_restart in-process (internal/leadstart's Restart), its review-agent run started detached in a
+//     session of its own through the bridge (bridgeStart), as the --lead form starts a fix-main run.
 //
 // A bridge read that fails makes _no-agent-lines a run that could not check: it prints no line, says
 // which read failed on stderr and exits 2, as it does when herdr's list or ps failed. The exit, and so
@@ -46,12 +47,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadagents"
+	"github.com/redscaresu/swarm-dev/internal/leadstart"
 	"github.com/redscaresu/swarm-dev/internal/noagent"
 	"github.com/redscaresu/swarm-dev/internal/pidlock"
 	"github.com/redscaresu/swarm-dev/internal/unblock"
 )
 
-// The entries, and the bash arm they ask for review_restart.
+// The entries, and the bash arm prompt_lines.go asks for a sleep or outage stop's exit.
 const (
 	noAgentLinesEntry   = "_no-agent-lines"
 	noAgentGrantedEntry = "_no-agent-granted"
@@ -279,13 +281,12 @@ func noAgentUnsentCmd(c *call) int {
 	return leadLinesPrint(c, lines)
 }
 
-// noAgentWire is one run's reads: next's wiring for the board and its warnings, the two bridges, the
-// answers each bridge gave, and the first bridge read that failed.
+// noAgentWire is one run's reads: next's wiring for the board and its warnings, the bridge, the
+// answers it gave, and the first bridge read that failed.
 type noAgentWire struct {
 	c       *call
 	w       *nextWire
 	reads   leadReadsRunner // _lead-reads
-	starts  leadReadsRunner // _lead-starts
 	money   graph.MoneyBoard
 	models  map[string]string
 	passes  map[leadReadsPair]bool
@@ -301,12 +302,12 @@ func newNoAgentWire(c *call) (*noAgentWire, error) {
 		return nil, err
 	}
 	_, m := readerGraphBoards(c, git.Repo{})
-	return &noAgentWire{c: c, w: w, reads: leadLinesReads(c), starts: noAgentStarts(c), money: m,
+	return &noAgentWire{c: c, w: w, reads: leadLinesReads(c), money: m,
 		models: map[string]string{}, passes: map[leadReadsPair]bool{}}, nil
 }
 
-// noAgentStarts is the runner review_restart goes through: `swarm.sh _lead-starts <args...>`, with no
-// stdin.
+// noAgentStarts is the runner lead_sleep_exit goes through (prompt_lines.go): `swarm.sh _lead-starts
+// <args...>`, with no stdin.
 func noAgentStarts(c *call) leadReadsRunner {
 	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
 		rc := *c
@@ -439,7 +440,7 @@ func (x *noAgentWire) linesDeps(q noAgentQuery) noagent.Deps {
 			u, _ := noagent.NoReviewPR(ed, slug, wrote, prs)
 			return u
 		},
-		Restart: x.restart,
+		Restart: x.restart(q.PerReview),
 		Origin: func(repo string) (string, bool) {
 			u, err := x.origin(repo)
 			return u, err == nil
@@ -502,15 +503,23 @@ func (x *noAgentWire) upgrade() (string, bool) {
 	return line, line != ""
 }
 
-// restart is review_restart <slug> <url> <n> through _lead-starts: true when it started review-<slug>
-// again. A start that fails answers false and keeps its error.
-func (x *noAgentWire) restart(slug, url string, n int) bool {
-	ok, err := leadStartsReviewRestart(x.starts, slug, url, n)
-	if err != nil {
-		x.fail(err)
-		return false
+// restart is review_restart <slug> <url> <n> with perReview tries a review (STARTS_PER_REVIEW):
+// leadstart's Restart, in-process, whose `swarm.sh review-agent <slug> <url>` run starts detached in a
+// session of its own with its output in .swarm/lead/review-<slug>.restart, as bash's nohup ... setsid
+// did. True when it started review-<slug> again; a start that failed started nothing and is false.
+func (x *noAgentWire) restart(perReview int) func(slug, url string, n int) bool {
+	c := x.c
+	d := leadstart.RestartDeps{
+		Store: c.store, Events: events.New(c.store, c.frame.project, c.frame.home, c.stderr), Now: clock.Real,
+		Try: func(slug string) (noagent.Try, error) {
+			return noagent.RestartTry(c.store, c.frame.eventsLog, slug, perReview)
+		},
+		Start: func(s leadstart.RestartStart) (int, error) {
+			return c.bridgeWith(bridgeVars{set: s.Env}).bridgeStart(bridgeDetach{out: s.Out, replace: true, session: true}, s.Argv[2], s.Argv[3:]...)
+		},
+		Project: c.frame.project, Home: c.frame.home, PerReview: perReview,
 	}
-	return ok
+	return func(slug, url string, n int) bool { return leadstart.Restart(d, slug, url, n) }
 }
 
 // buildExists is build_exists <src> <slug>: unblock's BuildExists, over a board set up on its first

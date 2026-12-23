@@ -1,17 +1,15 @@
 package main
 
-// lead_wait.go is the wait entry's --lead form: wait_lead_form's rules (bin/lib/lifecycle.sh) for an argv
-// that starts with --lead, and
+// lead_wait.go is the wait entry's --lead form: the rules bash's wait_lead_form had for an argv with
+// --lead, and
 // internal/leadwait's Run with every step of its Deps filled in-process, from the entries bash's lead_wake
-// runs one process each (P3: no `_` entry is started). Each step keeps its wrapper's input and bound:
+// ran one process each (P3: no `_` entry is started). Each step keeps its wrapper's input and bound:
 // herdr's list within lead_env.go's list bound (HERDR_LIST_WAIT), the process list within leadWaitPsBound,
 // each pane read and Enter within resend.HerdrWait, the usage estimate within leadWaitUsageWait. The lock
 // is pidlock.Lead, and the signals come from leadSignals, never waitRun's signalsWaitCatch. The heads
-// pass's run memory (prqueue.Memory) is a Go value held for the run's life. Bash's dispatch still sends
-// wait --lead to wait_lead_form, so only its tests run this until lw-switch.
-//
-// Two reads stay where their filler is: the no-agent lines' review restart goes through _lead-starts
-// (no_agent.go, lw-switch's), and the prompt: and no-agent lines' upgrade read through _lead-reads.
+// pass's run memory (prqueue.Memory) is a Go value held for the run's life. swarm.sh execs the binary for
+// every wait (EXEC_PORTED), so the run holds .swarm/lead/pid under swarm.sh's own pid and name. The
+// no-agent lines' review restart runs in-process too (no_agent.go, leadstart's Restart).
 
 import (
 	"bytes"
@@ -31,6 +29,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/ghrate"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -44,7 +43,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/waitagent"
 )
 
-// The argv words wait_lead_form reads.
+// The argv words the form reads.
 const (
 	leadWaitFlag   = "--lead"
 	leadWaitReport = "--until-report"
@@ -66,7 +65,8 @@ const (
 	leadWaitHerdrEnv    = "HERDR_ENV"
 	leadWaitMaxLoadKey  = "max_load"
 	leadWaitUsageKey    = "usage_warn_percent"
-	leadWaitDriveSlug   = "drive" // load_hold's slug for the drive
+	leadWaitDriveSlug   = "drive"   // load_hold's slug for the drive
+	leadWaitBacklog     = "backlog" // conductor_name's argument for the backlog's conductor
 	leadWaitOff         = "off"
 	leadWaitHeadWait    = "30"          // BASE_HEAD_WAIT
 	leadWaitCIWait      = "60"          // BASE_CI_WAIT
@@ -84,8 +84,9 @@ const (
 	leadWaitListedNo    = "0"
 )
 
-// The bounds the form's steps keep: poll_ps', lead_holder's and main_red_fix's ps (LEAD_PS_WAIT) and the
-// usage estimate's (USAGE_WAIT). Tests shorten the second.
+// The bounds the form's steps keep: poll_ps' and main_red_fix's ps (LEAD_PS_WAIT) and the usage
+// estimate's (USAGE_WAIT). Tests shorten the second. lead_holder's read is _pid-lock's (pid_lock.go's
+// pidLockCommand, within pidLockPsBound), so the lock's take-over reads its holder as bash's did.
 var (
 	leadWaitPsBound   = noAgentPsBound
 	leadWaitUsageWait = 60 * time.Second
@@ -94,15 +95,20 @@ var (
 // leadWaitUsageRun is the usage estimate the usage step runs, a lever for the fault tests.
 var leadWaitUsageRun = usageEstimate
 
-// leadWaitArgv is wait_lead_form for an argv that starts with --lead: the loop runs under the form's
+// leadWaitArgv is wait_lead_form: an argv that starts with --lead runs the loop under the form's
 // signals and exit lines, and --past anywhere is refused under them (waitagent's refusal, then the
-// wait-failed: line, said only when the last of --lead and --until-report is --lead, as bash sets its
-// traps only then). ok is false for every other argv, which waitRun's other forms take as they are.
-// Until lw-switch, an argv with --lead elsewhere stays with them too: bash's dispatch runs it under
-// wait_lead_form's traps, which say its exit lines, so the binary saying them as well would print two.
+// wait-failed: line, said only when the last of --lead and --until-report is --lead, as bash set its
+// traps only then). An argv with --lead elsewhere, the last of the two, runs waitRun's other forms,
+// which say its refusal, under those exit lines: the wait-failed: line on a non-zero exit, a signal's
+// included. ok is false for every other argv, which waitRun's other forms take as they are.
 func leadWaitArgv(c *call) (code int, ok bool) {
-	if len(c.args) == 0 || c.args[0] != leadWaitFlag {
+	first := len(c.args) > 0 && c.args[0] == leadWaitFlag
+	if !first && leadWaitLast(c.args) != leadWaitFlag {
 		return 0, false
+	}
+	if !first {
+		said := func(code int) { os.Exit(leadwait.Ended(c.stdout, code)) }
+		return leadwait.Ended(c.stdout, waitOther(c, said)), true
 	}
 	sigs := leadSignals()
 	defer leadQuiet()
@@ -121,8 +127,8 @@ func leadWaitArgv(c *call) (code int, ok bool) {
 	return leadWaitRun(c, sigs, timeout), true
 }
 
-// leadWaitLast is the last of --lead and --until-report in args: wait_lead_form sets its traps, and so
-// says its exit lines, only when it is --lead.
+// leadWaitLast is the last of --lead and --until-report in args: the form says its exit lines only when
+// it is --lead, as bash's wait_lead_form set its traps only then.
 func leadWaitLast(args []string) string {
 	last := ""
 	for _, a := range args {
@@ -183,6 +189,12 @@ func newLeadWaitWire(c *call, sigs <-chan leadwait.Signal) (*leadWaitWire, error
 	if w.state, err = c.frame.stateDir(); err != nil {
 		return nil, err
 	}
+	// binary_run hands the backlog conductor's name only to BINARY_BACKLOG_ENTRIES, and every wait form
+	// would pay a binary start for it there: so the form works it out itself (conductor_name backlog's rule),
+	// for its own steps and the entries it runs in-process.
+	if !c.frame.backlogSet {
+		c.frame.backlog, c.frame.backlogSet = conductor.Name(c.frame.project, leadWaitBacklog), true
+	}
 	if w.backlog, err = c.frame.backlogConductor(); err != nil {
 		return nil, err
 	}
@@ -198,7 +210,7 @@ func newLeadWaitWire(c *call, sigs <-chan leadwait.Signal) (*leadWaitWire, error
 	}
 	r := herdr.Runner{}
 	w.pid = pidlock.Deps{Store: c.store, MoveNew: mover.MoveNew, Sleep: clock.Sleep, Stderr: c.stderr, Pid: os.Getpid(),
-		Command: func(pid int) (string, error) { return r.PidCommand(pid, leadWaitPsBound) },
+		Command: func(pid int) (string, error) { return pidLockCommand(c, pid) },
 		Usr1:    func(pid int) error { return r.Signal(pid, iface.ProcUsr1) },
 		Kill:    func(pid int) error { return r.Signal(pid, iface.ProcKill) }}
 	w.log = events.New(c.store, c.frame.project, c.frame.home, c.stderr)

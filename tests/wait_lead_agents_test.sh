@@ -251,39 +251,6 @@ check "at its timeout it exits 1 and prints exactly one timeout: line" test "$(o
 check "events.tsv gains no line while it waits" test -z "$(events)"
 check "the timeout: line is no queue item: not in seen, not logged" no_exit_lines
 
-# --- a failed queue read: a copy of the plugin whose lead_queue prints a line, then fails with 7. The run
-# ends on that poll with lead_queue's own status and one wait-failed: line on stdout, never as a timeout,
-# and seen keeps the last good read, not the failed read's line.
-QF="${ROOT}/plugin-qf"; mkdir -p "${QF}"
-cp -R "${SWARM%/bin/swarm.sh}/bin" "${SWARM%/bin/swarm.sh}/.claude-plugin" "${QF}/"; copy_lists "${SWARM%/bin/swarm.sh}" "${QF}"
-printf '\nlead_queue() { echo "held: qf (a partial read)"; return 7; }\n' >> "${QF}/bin/lib/lifecycle.sh"
-fresh; lead 0; cp "${P}/.swarm/lead/seen" "${ROOT}/seen.before"; again
-t0=${SECONDS}
-(cd "${P}" && env -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:me SWARM_LEAD_POLL=1 SWARM_LEAD_HEADS_EVERY=1 \
-  bash "${QF}/bin/swarm.sh" wait --lead 20000 > "${ROOT}/out" 2> "${ROOT}/err") && echo 0 > "${ROOT}/rc" || echo $? > "${ROOT}/rc"
-check "a poll whose lead_queue fails ends the run on that poll, with lead_queue's status" test "$(rc)" == 7 -a $((SECONDS - t0)) -le 10
-check "it prints one wait-failed: line on stdout, and nothing else there" test "$(out)" == "wait-failed: exit 7, exit: swarm.sh wait --lead"
-check "seen keeps the last good read, without the failed read's line" cmp -s "${ROOT}/seen.before" "${P}/.swarm/lead/seen"
-check "the wait-failed: line is no queue item: not in seen, not logged" no_exit_lines
-
-# --- a _lead-queue entry that fails: a stand-in binary runs make test's for every entry but _lead-queue, which
-# exits 1. lead_queue is that entry's one binary_run line, so the poll ends with its status and one wait-failed:
-# line, and seen stays as the last good poll left it. A story is held since that poll, so seen would change had a
-# wrapper that swallowed the failure written the queue: this goes red.
-[[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
-QB="${ROOT}/queue-fail-bin"; mkdir -p "${QB}"
-# shellcheck disable=SC2016 # the stand-in's own $1 and $@
-printf '#!/bin/sh\n[ "$1" != _lead-queue ] || { echo "swarm: _lead-queue: made to fail" >&2; exit 1; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${QB}/swarm"
-chmod +x "${QB}/swarm"
-fresh; lead 0; cp "${P}/.swarm/lead/seen" "${ROOT}/seen.before"; again
-held qb "a call the user must make"
-t0=${SECONDS}
-lead SWARMDEV_BIN="${QB}/swarm" 20000
-check "a _lead-queue entry that fails ends the run on that poll, with the entry's status" test "$(rc)" == 1 -a $((SECONDS - t0)) -le 10
-check "it prints one wait-failed: line, and not the new held: line" failed_with 1
-check "seen keeps the last good read" cmp -s "${ROOT}/seen.before" "${P}/.swarm/lead/seen"
-rm -f "${B}/qb.md"
-
 # --- a failed read inside the real lead_queue, no stub: each file below cannot be read, so a $(...) in it fails
 # (a die, or awk's error), and the poll ends as above, with that read's status, never on a queue missing what
 # it skipped.
