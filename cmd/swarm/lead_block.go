@@ -21,7 +21,7 @@ const (
 )
 
 func init() {
-	// lead_block (bin/lib/lifecycle.sh) runs it for escalate_story, impossible_story, held_story and
+	// lead_block (bin/lib/lifecycle.sh) runs it for escalate_story, held_story and
 	// top_rung_story. It stays out of READ_ONLY_COMMANDS: run by hand, it writes.
 	register(leadBlockName, entry{needsFrame: true, run: leadBlockRun})
 }

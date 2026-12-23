@@ -159,8 +159,10 @@ _heads-green	1	a head red or pending, a URL that is not a PR, or no URL	internal
 _heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <seconds>	internal/prqueue/heads.go:HeadsGreen	none
 _held-story	0	the story is held for the lead with held_for: <cause>, logged held and said so	bin/lib/lifecycle.sh:held_story	tests/close_arms_test.sh
 _held-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
-_impossible-story	0	the story is held for the lead and said so	bin/lib/lifecycle.sh:impossible_story	tests/close_arms_test.sh
-_impossible-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
+_impossible-story	0	the story is held for the lead and said so	cmd/swarm/impossible_story.go:impossibleStoryRun	tests/close_arms_test.sh
+_impossible-story	1	the story could not be read, its PR list is not gh's, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	internal/leadblock/block.go:Block	none
+_impossible-story	2	other than two or three arguments, or an empty slug or listed; says so	cmd/swarm/impossible_story.go:impossibleStoryRun	cmd/swarm/impossible_story_test.go
+_impossible-story	143	a TERM (129 a HUP, 130 an INT) came during the write: the block and both Sets finish, then it exits with nothing printed	cmd/swarm/impossible_story.go:impossibleStoryWrite	none
 _init-check	0	the cwd is the git root and the project's root; prints nothing	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
 _init-check	1	not in a git repo, not at its root, or not at the project's root; says which	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
 _is-builder	0	the name's newest agents.tsv line has a role in BUILDER_ROLES	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
