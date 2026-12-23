@@ -1,0 +1,1 @@
+writes no file of its own: it prints stall_reads' bg= test= sign= line, and sign_held logs a change of the signer's state as it does for every caller
