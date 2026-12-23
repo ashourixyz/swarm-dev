@@ -640,6 +640,7 @@ session) gets the same check. `--past` refuses a `<sha>` that is not 40 hex char
 a review agent, `--until-report`, `--lead`, and a name with no story file on the board or no
 worktree. A refused wait waits on nothing.
 `wait` tells a conductor from a builder whose slug starts with `conduct-` by the role on the name's newest `.swarm/agents.tsv` line, and takes a `conduct-` name with no line there for a conductor.
+`swarm.sh close` tells them apart the same way, so such a builder closes on the first try, with no busy or Finish PR check and no epic's tabs closed.
 A codex agent, or one with no recorded session, is waited on through herdr's status. `wait`
 listens on herdr's event stream (the socket at `HERDR_SOCKET_PATH`, which herdr sets in every pane)
 and returns the moment herdr says the agent is `idle`, `blocked` or `done`, or `gone` when its pane

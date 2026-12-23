@@ -113,14 +113,14 @@ HANDOVER_DIFF_LINES=400
 # the wait's stall check read them (cmd/swarm/wait.go), passed in SWARM_STALL_READS, when it runs as _step-up (STEP_UP_AUTO);
 # else read fresh with stall_reads before the builder is closed, so a 1 can show.
 step_up() {
-  local slug="$1" trigger="$2" f="${BOARD}/stories/$1.md" last fromrole from to rank role names src wt b reads="" n
+  local slug="$1" trigger="$2" f="${BOARD}/stories/$1.md" last fromrole from to role names src wt b reads="" n
   [[ "${trigger}" =~ ^[a-z0-9-]+$ && " ${STEP_UP_TRIGGERS} " == *" ${trigger} "* ]] \
     || die "step-up: the trigger must be one of ${STEP_UP_TRIGGERS// /, } (swarm.sh step-up <slug> <trigger>)"
   [[ -n "${CFG_escalate_ladder}" ]] || die "step-up: escalate_ladder is empty (off), so there is no next model; nothing was closed"
   step_up_story "${slug}"; src="${STEP_SRC}"; wt="$(worktree_for "${src}" "${slug}")"
   last="$(awk -F'\t' -v n="$(agent_name "${slug}")" '$3 == n { l = $2 " " $5 } END { print l }' "${AGENTS_LOG}" 2>/dev/null || true)"
   read -r fromrole from <<< "${last}"
-  { [[ -n "${fromrole}" && " ${BUILDER_ROLES} " == *" ${fromrole} "* ]] && rank="$(model_rank "${from}")"; } \
+  { [[ -n "${fromrole}" && " ${BUILDER_ROLES} " == *" ${fromrole} "* ]] && model_rank "${from}" >/dev/null; } \
     || die "step-up: ${slug}'s newest agents.tsv line is not a build on one of ${LADDER_MODELS} (${last:-none}); nothing was closed"
   to="$(ladder_next "${from}")" || die "step-up: ${slug}'s builder is on ${from}, at or above escalate_ladder's top rung, so there is no next model; nothing was closed"
   # What start_rung and start_agent would refuse on, before the builder is closed: a role policy no
@@ -147,6 +147,7 @@ step_up() {
   # ladder_step's _step-up (STEP_UP_AUTO) says so and exits STEP_UP_PARTWAY.
   # shellcheck disable=SC2064 # expand now: the slug is local
   trap "step_up_failed '${slug}'" EXIT
+  exit_on_signals
   STEP_UP_CLOSED=""
   # The old builder goes first: the new one takes its name, and start_rung reads the worktree for the
   # brief only once nothing writes to it.
@@ -201,6 +202,7 @@ step_up_resume() {
   step_up_marker "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" "${rung}" closed
   # shellcheck disable=SC2064 # expand now: the slug and lock are local
   trap "step_up_failed '${slug}'; rm -rf '${lock}'" EXIT
+  exit_on_signals
   STEP_UP_CLOSED=1   # the step-up that wrote the marker closed the builder
   STEP_UP_RESUMING=1
   step_up_story "${slug}"
@@ -220,6 +222,15 @@ step_up_marker() {
   { printf '%s\npid %s\n' "$2" "$$"; [[ -z "${3:-}" ]] || echo closed; } > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
+# exit_on_signals — set once a command's EXIT trap is set (step_up's, step_up_resume's, restart_build's):
+# a HUP or TERM exits 128 + its number, so that trap runs (bash 3.2 runs none on a signal with no trap),
+# and ignores any later signal, so it cannot cut the trap short. A Ctrl-C or a pane's close signals the
+# process group, and main_signal's kill_tree then TERMs the same subshell a second time. INT is left as
+# it was: main runs a logged command in a background job, which ignores it and is ended by that TERM,
+# and a trap there would give every program the job starts a default INT. start_rung and restart_run
+# trap all three while start_agent runs, to remove their temp file, and put these back after.
+exit_on_signals() { trap "trap '' HUP INT TERM; exit 129" HUP; trap "trap '' HUP INT TERM; exit 143" TERM; }
+
 # step_up_die <slug> <why> <message> — a step-up of <slug> stopped after its builder was closed: log
 # `step-up:failed <slug> ok (<why>)`, the line flow reads, then die with <message>. Its .step-up marker
 # stays for step-up --resume, and wait --lead tells the lead.
@@ -228,6 +239,7 @@ step_up_marker() {
 # step_up_resume, whose failure step_up_failed notes no conductor (the lead ran it).
 STEP_UP_LOGGED=""; STEP_UP_CLOSED=""; STEP_UP_WHY=""; STEP_UP_RESUMING=""
 step_up_die() {
+  trap '' HUP INT TERM   # dying already: a signal must not cut the line or the note (exit_on_signals)
   STEP_UP_LOGGED=1; STEP_UP_WHY="$2"; record_event step-up:failed "$1" "ok ($2)"
   die "$3"
 }
@@ -264,13 +276,13 @@ start_rung() {
   # start_agent's stderr goes out as it comes, and a copy tells rung_late whether the brief may have
   # gone out. The copy is read and removed at once, and on a signal before that (step_up's EXIT trap
   # still runs on that exit, 128 + the signal's number).
-  errf="$(mktemp)" || step_up_die "${slug}" "mktemp failed" "step-up: ${slug}'s ${from} builder is closed, but mktemp failed, so no ${to} builder was started; run swarm.sh step-up --resume ${slug}"
+  errf="$(mktemp "${TMPDIR:-/tmp}/swarm-rung-err.XXXXXX")" || step_up_die "${slug}" "mktemp failed" "step-up: ${slug}'s ${from} builder is closed, but mktemp failed, so no ${to} builder was started; run swarm.sh step-up --resume ${slug}"
   # shellcheck disable=SC2064 # expand now: errf is local
-  { trap "rm -f '${errf}'; exit 129" HUP; trap "rm -f '${errf}'; exit 130" INT; trap "rm -f '${errf}'; exit 143" TERM; }
+  { trap "trap '' HUP INT TERM; rm -f '${errf}'; exit 129" HUP; trap "trap '' HUP INT TERM; rm -f '${errf}'; exit 130" INT; trap "trap '' HUP INT TERM; rm -f '${errf}'; exit 143" TERM; }
   set +e
   { (set -e; start_agent "${epic:-${slug}}" "${slug}" "${wt}" "${role}" "${prompt}" "${slug}" "${names}" "${to}") 2>&1 1>&3 \
       | { tee "${errf}" >&2 || cat >/dev/null; }; rc=${PIPESTATUS[0]}; } 3>&1
-  err="$(cat "${errf}")"; rm -f "${errf}"; trap - HUP INT TERM
+  err="$(cat "${errf}")"; rm -f "${errf}"; trap - INT; exit_on_signals
   set -e
   if { [[ ${rc} -ne 0 ]] || [[ "${err}" == *"herdr did not show the turn start"* ]]; } \
     && awk -F'\t' -v n="${n}" -v a="$(agent_name "${slug}")" 'NR > n && $3 == a { f = 1 } END { exit !f }' "${AGENTS_LOG}"; then
@@ -336,6 +348,8 @@ rung_late() { binary_run _rung-late "$@"; }
 step_up_failed() {
   local rc=$? why=""
   [[ ${rc} != 0 ]] || return 0
+  # A second signal (exit_on_signals) must not cut the line, the note or the caller's lock removal short.
+  trap '' HUP INT TERM
   if [[ -z "${STEP_UP_CLOSED}" && -n "${CLOSE_PANE_KEPT:-}" ]]; then
     # Stopped inside the close with the pane still open (shut_agent exited on it): a refusal, as when
     # step_up sees CLOSE_PANE_KEPT itself. The marker goes, and so does the PARTWAY status.
@@ -414,6 +428,7 @@ restart_build() {
   step_lock "${lock}" || die "restart: a step-up, restart or top-rung hold of ${slug} is running (it holds ${lock}); nothing was started"
   # shellcheck disable=SC2064 # expand now: the lock is local
   trap "rm -rf '${lock}'" EXIT
+  exit_on_signals
   [[ "$(fm "${f}" status)" == ready ]] || die "restart: ${slug} is not status: ready; nothing was started"
   agent_kind "$(fm "${f}" kind)" \
     || die "restart: ${slug} is kind: $(fm "${f}" kind), which the lead runs, not an agent (an escalated story is too); nothing was started"
@@ -537,11 +552,11 @@ restart_run() {
   local f
   f="$(mktemp "${TMPDIR:-/tmp}/swarm-restart-err.XXXXXX")" || die "restart: mktemp failed, so nothing was started"
   # shellcheck disable=SC2064 # expand now: f is local
-  { trap "rm -f '${f}'; exit 129" HUP; trap "rm -f '${f}'; exit 130" INT; trap "rm -f '${f}'; exit 143" TERM; }
+  { trap "trap '' HUP INT TERM; rm -f '${f}'; exit 129" HUP; trap "trap '' HUP INT TERM; rm -f '${f}'; exit 130" INT; trap "trap '' HUP INT TERM; rm -f '${f}'; exit 143" TERM; }
   set +e
   { (set -e; "$@") 2>&1 1>&3 | { tee "${f}" >&2 || cat >/dev/null; }; RESTART_RC=${PIPESTATUS[0]}; } 3>&1
   set -e
-  RESTART_ERR="$(cat "${f}")"; rm -f "${f}"; trap - HUP INT TERM
+  RESTART_ERR="$(cat "${f}")"; rm -f "${f}"; trap - INT; exit_on_signals
 }
 
 # restart_settle <slug> <model> <what to do> — after a start or prompt that exited 0, when RESTART_ERR
@@ -649,17 +664,8 @@ step_due() {
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
 # min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
-ladder_next() {
-  local m r rank floor
-  rank="$(model_rank "$1")" || return 1
-  # shellcheck disable=SC2154 # CFG_min_model is set from bin/settings/ by load_settings
-  floor="$(model_rank "${CFG_min_model}")"
-  for m in ${CFG_escalate_ladder//,/ }; do
-    r="$(model_rank "${m}")"
-    if (( r > rank && r >= floor )); then echo "${m}"; return 0; fi
-  done
-  return 1
-}
+# The binary's _ladder-next entry (cmd/swarm/ladder_next.go, internal/ladder's Next) does it.
+ladder_next() { binary_run _ladder-next "$@"; }
 
 # step_lock <dir> — take a lock: make <dir> with this shell's pid in it. Held by a live pid, or by
 # one still writing its pid, it fails; held by a pid that is gone, it is taken over.

@@ -172,6 +172,9 @@ _key-reds	2	no key, more than two arguments, or a second other than live; says s
 _label-record	0	the record is the label's own or its numbered overflow's	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	1	it is not	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	2	not two arguments; says so	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_entries_test.go
+_ladder-next	0	printed the next rung: the first escalate_ladder model ranked above the model and not below min_model	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/escalate_ladder_test.sh
+_ladder-next	1	no rung is left or the model is not one of the ladder's, printing nothing; or stdout cannot take the line	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/ladder_top_rung_test.sh
+_ladder-next	2	other than one argument; says so	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go
 _ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	bin/lib/lifecycle.sh:ladder_step	tests/tell_arms_test.sh
 _ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
 _ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:ladder_step	none
@@ -460,9 +463,14 @@ close	1	bad flag order, a cut more than one recorded name shares, or no pane cou
 codex-review	0	codex finished its review	bin/swarm.sh:main	tests/codex_test.sh
 codex-review	1	bad argument or story, or codex was skipped (unreachable or timed out); says why	bin/swarm.sh:codex_review	tests/codex_test.sh,tests/codex_unavailable_test.sh,tests/codex_unavailable_timeout_test.sh
 codex-review	143	TERM or HUP: it stops codex and exits	bin/swarm.sh:codex_review	none
-conduct	0	the conductor started	bin/swarm.sh:main	tests/conduct_preflight_test.sh,tests/env_allowlist_test.sh
-conduct	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	bin/lib/agents.sh:require_herdr	none
-conduct	1	bad epic name, missing epic file, name clash or a refused start; says why	bin/lib/build.sh:start_conductor	tests/conduct_preflight_test.sh,tests/conduct_backlog_test.sh,tests/workspace_labels_test.sh
+conduct	0	the conductor started	cmd/swarm/conduct.go:conductRun	tests/conduct_preflight_test.sh,tests/env_allowlist_test.sh
+conduct	1	not running inside a herdr pane (HERDR_ENV is not 1), or no epic given; says so on stderr	cmd/swarm/conduct.go:conductRun	cmd/swarm/conduct_test.go
+conduct	1	bad epic name, missing epic file, name clash or a refused start; says why	internal/conduct/start.go:Start	tests/conduct_preflight_test.sh,tests/conduct_backlog_test.sh,tests/workspace_labels_test.sh
+conduct	1	the agent's start failed after its own die line (start_agent's)	cmd/swarm/conduct.go:conductStart	none
+conduct	2	the frame's paths or limits cannot be read; says so	cmd/swarm/conduct.go:conductRun	none
+conduct	129	a HUP: as a TERM	cmd/swarm/conduct.go:conductCatch	none
+conduct	130	an INT, unless the run started with INT ignored (as bash starts the dispatch subshell), which it keeps ignored: as a TERM	cmd/swarm/conduct.go:conductCatch	none
+conduct	143	a TERM, as main_signal sends the dispatch child's tree on a signal to swarm.sh: the placeholder tab epic_workspace made, once made, is closed, and the run ends at once, past a board-state write in flight (signals.go's signalsKeptStopContext)	cmd/swarm/conduct.go:conductCatch	tests/diff_fixtures_conduct.sh:fx_conduct_term,cmd/swarm/conduct_test.go
 config	0	printed the config or one key	cmd/swarm/config.go:configShow	tests/removed_test.sh
 config	1	the key asked for is not a known one; says which	cmd/swarm/config.go:configShow	none
 cost	0	prints that cost moved into flow's cost section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh

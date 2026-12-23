@@ -22,6 +22,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/closepanes"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/idleclose"
+	"github.com/redscaresu/swarm-dev/internal/paneagent"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/sessionarchive"
 	"github.com/redscaresu/swarm-dev/internal/tidy"
@@ -257,8 +258,14 @@ func closePanesDeps(c *call) (closepanes.PanesDeps, *closepanes.Lists, error) {
 			out, errOut, err := h.PaneClose(pane, paneGoneBound)
 			return closepanes.Reply{Out: out, Err: errOut, Failed: err != nil}
 		},
-		PaneClosed: paneClosed, Archive: archive,
+		PaneClosed: paneClosed, Archive: archive, Role: closePanesRole(c),
 	}, l, nil
+}
+
+// closePanesRole is the role .swarm/agents.tsv last records for an agent name (cut, as start records
+// it), "" for none, which tells a conductor from a builder whose story's slug starts with conduct-.
+func closePanesRole(c *call) func(name string) string {
+	return func(name string) string { return paneagent.Role(c.store, c.frame.agentsLog, name) }
 }
 
 // closePanesClaude is claude agents --json within closePanesListWait.

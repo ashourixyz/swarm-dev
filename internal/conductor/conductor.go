@@ -22,7 +22,7 @@ const (
 	prefix = "conduct-"
 	// nameMax is bash's AGENT_NAME_MAX, the length agent_name cuts a name to.
 	nameMax = 32
-	// briefsDir is where start_conductor writes each conductor's brief, under the project's .swarm.
+	// briefsDir is where conduct's start (internal/conduct's Start) writes each conductor's brief, under the project's .swarm.
 	briefsDir = "briefs"
 	// briefGlob and briefExt are the briefs' file names: conduct-<epic>.md.
 	briefGlob = prefix + "*.md"

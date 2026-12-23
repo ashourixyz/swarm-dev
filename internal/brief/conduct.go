@@ -9,9 +9,9 @@ import (
 
 // This file is the conductor's brief, bash's conduct_brief (bin/lib/build.sh), with conduct_story_mode,
 // conduct_backlog_mode, board_pr_merge_rule and max_load_rule, whose one caller it was. Each line of
-// the bash's heredocs is one string here, as in conduct_rules.go. bash's conduct_brief runs
-// `_rule conduct-brief <epic|backlog> <inbox>` for start_conductor, the inbox being conductor_inbox of
-// the conductor's agent name.
+// the bash's heredocs is one string here, as in conduct_rules.go. The conduct entry
+// (cmd/swarm/conduct.go) calls ConductBrief in process, and `_rule conduct-brief <epic|backlog> <inbox>`
+// prints it, the inbox being conductor_inbox of the conductor's agent name.
 const conductName = "conduct-brief"
 
 // The settings the brief reads beyond its rules', by their config keys.

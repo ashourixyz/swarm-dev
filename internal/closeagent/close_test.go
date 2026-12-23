@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
@@ -27,6 +28,8 @@ const (
 const (
 	closeTestPartway = 4
 	closeTestBusy    = 5
+	// closeTestLongConduct is a builder's slug past CutLen that starts with conduct-.
+	closeTestLongConduct = "conduct-a-story-slug-well-past-the-agent-name-cut"
 )
 
 // closeTestLong is a 33-character name, one past the cut, whose incident needs its slug passed.
@@ -39,6 +42,7 @@ type closeFake struct {
 	found      FailedResult
 	refuseWhy  string
 	busyWhy    string
+	role       string
 	holdWhy    string
 	holdErr    error
 	shut       ShutResult
@@ -87,6 +91,12 @@ func (f *closeFake) deps(dir string, goal bool, out, errOut *bytes.Buffer) Close
 		},
 		BackToReady: func(s string) error { f.log("back %s", s); return nil },
 		Busy:        func(n string) (string, bool) { f.log("busy? %s", n); return f.busyWhy, f.busyWhy != "" },
+		Role: func(n string) string {
+			if n != agentnames.Cut(n, CutLen) {
+				return "" // agents.tsv holds only cut names
+			}
+			return f.role
+		},
 		Held: func(s string) (string, bool, error) {
 			f.log("hold? %s", s)
 			return f.holdWhy, f.holdWhy != "", f.holdErr
@@ -214,6 +224,16 @@ func TestCloseRefusals(t *testing.T) {
 			calls: []string{"busy? conduct-e1"}},
 		{name: "a builder whose slug starts conduct- is never asked busy", slug: "conduct-e1", fm: []string{"status: done"},
 			calls: []string{"failed conduct-e1 drop=false", "shut conduct-e1"}},
+		{name: "a conductor recorded as conduct with its Finish PR open", slug: "conduct-e1",
+			fake:  closeFake{role: "conduct", busyWhy: "has its Finish PR https://github.com/o/r/pull/9 open, and the swarm.sh merge --board that lands it may be running in its pane"},
+			err:   "close: conduct-e1 has its Finish PR https://github.com/o/r/pull/9 open, and the swarm.sh merge --board that lands it may be running in its pane, so nothing was closed: close it again once it is idle and no Finish PR of its is open. A swarm.sh merge --board that lands its Finish PR closes conduct-e1 itself, once that merge has exited and conduct-e1 is idle, as this close was tried",
+			calls: []string{"busy? conduct-e1"}},
+		{name: "a builder recorded as code, its story merged and gone, closes with no Finish PR check", slug: "conduct-e1",
+			fake:  closeFake{role: "code-risky", busyWhy: "is working"},
+			calls: []string{"failed conduct-e1 drop=false", "shut conduct-e1"}},
+		{name: "a builder with a long slug, recorded under its cut, closes with no Finish PR check", slug: closeTestLongConduct,
+			fake:  closeFake{role: "code", busyWhy: "is working"},
+			calls: []string{"failed " + closeTestLongConduct + " drop=false", "shut " + closeTestLongConduct}},
 		{name: "goal on with no cause", goal: true, fm: []string{closeReadyStory},
 			err:   "close: with goal on, s1's story is still ready, so say why its builder stopped: swarm.sh close s1 <cause>, the cause one of met, impossible, stalled, bound, paused or cleared-on-error",
 			calls: []string{"hold? s1"}},

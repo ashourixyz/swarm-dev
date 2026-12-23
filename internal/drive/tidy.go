@@ -22,9 +22,9 @@ const (
 	herdrIdle = "idle"
 )
 
-// What says which agent a pane holds, as bash's start_agent and start_conductor record it.
+// What says which agent a pane holds, as bash's start_agent and internal/conduct's Start record it.
 const (
-	conductorRecord = "conductor"        // start_conductor's pane name, in a tab named for its epic
+	conductorRecord = "conductor"        // a conductor's pane name, in a tab named for its epic
 	reviewPrefix    = "review-"          // a review agent's pane name, review-<slug>
 	worktreeSuffix  = "-wt"              // worktree_for's folder, <repo>-wt/<slug>
 	backlogName     = "conduct-backlog-" // conductor_name backlog: this, the project folder's name, then its hash

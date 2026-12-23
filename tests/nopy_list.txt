@@ -76,6 +76,7 @@ swarms_body python3 awk sed perl
 restart_took_body python3
 restart_session_body python3 awk sed perl curl
 rung_late_body python3 awk sed perl curl
+ladder_next_body python3 awk sed perl curl
 recorded_current_body python3 awk sed perl curl
 where python3
 flow_tell_refusals_body python3
@@ -268,6 +269,7 @@ board_pr_body python3 awk sed perl curl paste tr grep head tail basename dirname
 role_body python3 awk sed
 goal_preflight_body python3 awk
 conduct_brief_body python3 awk sed perl
+conduct_body python3 awk sed perl curl cut basename dirname ls date
 conductor_body python3 awk sed perl basename ls tr cksum
 conductor_note_body python3 awk sed perl
 story_note_body python3 awk sed perl

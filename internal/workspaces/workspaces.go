@@ -1,7 +1,8 @@
 // Package workspaces finds a project's herdr workspaces, as bash's herdr_workspaces, project_label and
 // epic_workspace did (bin/lib/build.sh). The binary's _herdr-workspaces, _project-label and
-// _epic-workspace entries run it for those bash functions, which start_conductor and lead_label call,
-// and internal/nextpane calls it for a lead start's workspace. The project's path hash is internal/pathhash's.
+// _epic-workspace entries run it for those bash functions, which lead_label calls; the conduct entry
+// (cmd/swarm/conduct.go) calls EpicWorkspace in process, and internal/nextpane calls it for a lead
+// start's workspace. The project's path hash is internal/pathhash's.
 package workspaces
 
 import (

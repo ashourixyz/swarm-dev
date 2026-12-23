@@ -1,0 +1,3 @@
+128	diff nosuch	
+0	ls-files -z --others --exclude-standard	dS50eHQA
+1	diff --no-index -- /dev/null u.txt	ZGlmZiAtLWdpdCBhL3UudHh0IGIvdS50eHQKbmV3IGZpbGUgbW9kZSAxMDA2NDQKaW5kZXggMDAwMDAwMC4uODJiNjE3YQotLS0gL2Rldi9udWxsCisrKyBiL3UudHh0CkBAIC0wLDAgKzEsMiBAQAorbmV3IDEKK25ldyAyCg==

@@ -243,7 +243,7 @@ sender() {
   sed -n '1s/ ([0-9TZ:-]*):$//p' "${INBOX}"
 }
 echo "conduct-e w:7 sc" > "${ROOT}/agents"; echo "w:7 conduct-e" > "${p}/.swarm/state/tab"
-printf 'w:5 conductor\n' > "${p}/.swarm/state/f"   # as start_conductor records epic f's
+printf 'w:5 conductor\n' > "${p}/.swarm/state/f"   # as the conduct entry's start records epic f's
 printf 'w:6 review-s1\nw:4 conduct-x\n' > "${p}/.swarm/state/s1"
 printf '2026-12-18\tconduct\tconduct-f\tclaude\topus\thigh\tsf\n2026-12-18\treview\treview-s1\tclaude\topus\thigh\tsr\n2026-12-18\tcode\tconduct-x\tclaude\topus\thigh\tsx\n' > "${p}/.swarm/agents.tsv"
 printf 'conduct-f w:5 -\nreview-s1 w:6 -\nconduct-x w:4 -\n' >> "${ROOT}/agents"

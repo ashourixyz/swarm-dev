@@ -220,6 +220,10 @@ internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incide
 # row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/record.sh).
 # It comes before the Go module row, which would take it.
 internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# ladder_next's Go (internal/ladder's Rank and Next, the _ladder-next entry, and its body fixture): step_up, step_due
+# and top_rung run it, which escalate_ladder_test.sh, escalate_triggers_test.sh and ladder_top_rung_test.sh drive through
+# swarm.sh; nopy_test.sh runs fx_ladder_next_body. It comes before the internal/ladder row, which would take it.
+internal/ladder/ladder*.go cmd/swarm/ladder_next*.go tests/diff_fixtures_ladder_next.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # builder_model's Go (internal/ladder's BuilderModel, the _builder-model entry): restart, the step-up readers and the no-agent
 # exit reach it, which restart_test.sh, escalate_ladder_test.sh, ladder_top_rung_test.sh and no_agent_test.sh drive;
 # nopy_test.sh runs fx_builder_model_body, and the Go row's tests are its floor. It comes before the Go module row.
@@ -983,7 +987,11 @@ cmd/swarm/ready_tell*.go internal/conductornote/ready*.go tests/diff_fixtures_re
 # internal/conductornote and the _conductor-note entry, whose Note the merges' entries run in process: CI's go-checks job runs the
 # Go tests, the merge and handover note tests drive it, and nopy_test.sh runs fx_conductor_note_body.
 internal/conductornote/** cmd/swarm/conductor_note*.go	tests/merge_note_test.sh tests/merge_board_note_test.sh tests/handover_note_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/conduct's env rule and the _epic-env entry, which bash's epic_env runs for start_conductor and upgrade_env:
+# internal/conduct's Start and the conduct entry, which runs it in place of bash's start_conductor: CI's go-checks job
+# runs the Go tests, the conduct tests drive swarm.sh conduct (preflight, backlog, briefs, layout, labels, escalate,
+# env, upgrade, next's later-epic and lock cases, roles), and nopy_test.sh runs fx_conduct_body.
+internal/conduct/start*.go internal/conduct/testdata/start/** cmd/swarm/conduct.go cmd/swarm/conduct_test.go tests/diff_fixtures_conduct.sh	tests/conduct_preflight_test.sh tests/conduct_backlog_test.sh tests/backlog_test.sh tests/epic_briefs_test.sh tests/epic_layout_test.sh tests/workspace_labels_test.sh tests/escalate_triggers_test.sh tests/env_allowlist_test.sh tests/upgrade_backlog_test.sh tests/next_agents_test.sh tests/roles_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/conduct's env rule and the _epic-env entry, which bash's epic_env runs for upgrade_env (the conduct entry runs EpicEnv in process):
 # CI's go-checks job runs the Go tests, the env allowlist, upgrade and escalate tests drive it through conduct and
 # upgrade, and nopy_test.sh runs fx_epic_env_body. Only env*.go: internal/conduct's other rules map their own tests.
 internal/conduct/env*.go cmd/swarm/epic_env*.go tests/diff_fixtures_epic_env.sh	tests/env_allowlist_test.sh tests/upgrade_backlog_test.sh tests/upgrade_test.sh tests/escalate_triggers_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
