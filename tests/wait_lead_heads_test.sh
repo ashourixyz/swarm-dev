@@ -99,7 +99,7 @@ git -C "${P}" remote remove origin
 # --- main-red cases: each heads pass reads every base's head and its CI (lead_bases), and each poll prints one
 # main-red: line per red base, from events.tsv or else from what the pass wrote (_main-red-lines). The project's
 # origin is o/r here, whose default branch is main. A swarm.sh merge of a PR in o/r runs throughout (the ps
-# fixture), so no fix-main run starts (main_red_fix), except where a case takes it away.
+# fixture), so no fix-main run starts (internal/leadstart's FixRun), except where a case takes it away.
 B1=3333333333333333333333333333333333333333; B2=4444444444444444444444444444444444444444; B3=5555555555555555555555555555555555555555
 git -C "${P}" remote add origin https://github.com/o/r.git
 # merging <owner/repo> — ps lists a swarm.sh merge of PR 9 in <owner/repo>.
@@ -347,7 +347,7 @@ lead SWARM_LEAD_HEADS_EVERY=30 4000
 check "the polls between heads passes read no base head" test "$(grep -c 'commits/main' "${ROOT}/gh.log")" == 1
 
 # --- main-red fix cases: each poll starts swarm.sh _fix-main, detached, for a red base head that no main-red
-# covers (main_red_fix), and the run writes the fix-main story (main_red_run, fix_main).
+# covers (internal/leadstart's FixRun), and the run writes the fix-main story (fix_main).
 
 based; rm -f "${FX:?}/ps"; echo "${B1}" > "${FX}/base.main"; red_run "${B1}"
 built="$(red_line "${B1}" main "build fix-main-${B1:0:7}, which next names first")"

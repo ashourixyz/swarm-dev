@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
@@ -148,6 +149,7 @@ func leadWaitRun(c *call, sigs <-chan leadwait.Signal, timeout string) int {
 	}
 	s := w.env.settings
 	s.Timeout, s.UsageWarn = timeout, c.frame.setting(leadWaitUsageKey)
+	defer w.sleepsEnd()
 	return leadwait.Run(s, w.deps())
 }
 
@@ -170,6 +172,9 @@ type leadWaitWire struct {
 	listed    bool   // LEAD_AGENTS_OK
 	mem       prqueue.Memory
 	usageLate chan leadWaitUsageDone // an estimate cut at its bound that still runs, nil for none
+
+	sleepStop context.CancelFunc // kills the pause's sleep that still runs, nil before the first pause
+	sleeps    sync.WaitGroup     // the pauses' sleeps that have not ended
 }
 
 // newLeadWaitWire reads the frame's fields and the variables, or fails on one bash would hand over that
@@ -241,7 +246,7 @@ func (w *leadWaitWire) deps() leadwait.Deps {
 	pidFile := w.lead + leadWaitPidFile
 	return leadwait.Deps{
 		Store: c.store, Project: project, Stdout: c.stdout, Stderr: c.stderr,
-		Now: clock.Real, After: leadWaitAfter, Signals: w.sigs,
+		Now: clock.Real, After: w.after, Signals: w.sigs,
 		Rate:     &ghrate.Loop{Name: "wait --lead", File: ghrate.File{Store: c.store, Path: project + "/" + rateBackoffFile}, Stderr: c.stderr},
 		Die:      func(msg string) { c.die(1, msg) },
 		Lock:     func() error { return pidlock.Lead(w.pid, pidFile) },
@@ -260,11 +265,30 @@ func (w *leadWaitWire) deps() leadwait.Deps {
 	}
 }
 
-// leadWaitAfter is time.After over the clock: a channel that gets the time once d has passed.
-func leadWaitAfter(d time.Duration) <-chan time.Time {
+// after is lead_sleep: `sleep <whole seconds>` from PATH, as bash's pauses run it (the herdr adapter's
+// Sleep), so a test's stub sleep logs and steers each pause. The channel gets the time once it ends. A
+// pause a signal ends first leaves its sleep running, which the next pause or the run's end kills
+// (sleepsEnd), as lead_signal killed bash's.
+func (w *leadWaitWire) after(d time.Duration) <-chan time.Time {
+	w.sleepsEnd()
+	ctx, stop := context.WithCancel(context.Background())
+	w.sleepStop = stop
 	ch := make(chan time.Time, 1)
-	go func() { clock.Sleep(d); ch <- clock.Real() }()
+	w.sleeps.Add(1)
+	go func() {
+		defer w.sleeps.Done()
+		_ = herdr.Runner{}.Sleep(ctx, strconv.FormatInt(int64(d/time.Second), 10))
+		ch <- clock.Real()
+	}()
 	return ch
+}
+
+// sleepsEnd kills a pause's sleep that still runs and waits for it, so the run leaves none behind.
+func (w *leadWaitWire) sleepsEnd() {
+	if w.sleepStop != nil {
+		w.sleepStop()
+	}
+	w.sleeps.Wait()
 }
 
 // entry runs an entry's run in-process, as its wrapper ran it in a $(...): with args and stdin, its
@@ -475,15 +499,38 @@ func (w *leadWaitWire) prompt(reads leadwait.Reads, ps *leadwait.Procs) string {
 	args := []string{w.listedArg(), strings.Join(w.own(), "\n"), leadWaitRoles, w.backlog, leadWaitAsks,
 		c.frame.setting(leadWaitMinutes), strconv.Itoa(int(resend.HerdrWait / time.Second)), left, dir}
 	// ponytail: the list is read here when the poll has none yet, where bash's prompt_lines read its own.
+	// It holds every user's command lines, so it is written 0600, as bash's here-string on fd 3 was, and
+	// removed once the step ends: a signal ends the run only between steps. A run killed mid-step (a
+	// take-over's KILL) leaves its own, which the next run's prompt step removes (sweepPS).
 	if list, ok := ps.List(false); ok {
+		w.sweepPS()
 		file := w.lead + leadWaitPSFile + "." + strconv.Itoa(os.Getpid())
-		if c.store.WriteFile(file, []byte(list)) == nil {
+		if c.store.WritePrivate(file, []byte(list)) == nil {
 			defer func() { _ = c.store.Remove(file) }()
 			args = append(args, file)
 		}
 	}
 	out, _ := w.entry(promptLinesCmd, string(w.list), nil, args...)
 	return out
+}
+
+// sweepPS removes each poll-ps.<pid> in the lead's folder whose run no longer lives, as a KILL left it.
+// A live run's own stays; a folder it cannot list sweeps nothing.
+// ponytail: liveness is by pid alone, so a killed run's file whose pid another process took stays until that
+// process ends; it is 0600 under .swarm/lead. Match the pid's command line (pidlock's LeadHolder) if that matters.
+func (w *leadWaitWire) sweepPS() {
+	entries, err := w.c.store.ReadDir(w.lead)
+	if err != nil {
+		return
+	}
+	prefix := path.Base(leadWaitPSFile) + "."
+	for _, e := range entries {
+		pid, err := strconv.Atoi(strings.TrimPrefix(e.Name(), prefix))
+		if !strings.HasPrefix(e.Name(), prefix) || err != nil || w.c.store.Alive(pid) {
+			continue
+		}
+		_ = w.c.store.Remove(w.lead + "/" + e.Name()) // one it cannot remove is tried again next poll
+	}
 }
 
 // leadWaitUsageDone is one usage estimate's output, stderr and exit.

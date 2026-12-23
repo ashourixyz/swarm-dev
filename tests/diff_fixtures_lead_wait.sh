@@ -150,7 +150,7 @@ fx_lead_wait_bad_heads() { lw_bad SWARM_LEAD_HEADS_EVERY=often; }
 fx_lead_wait_bad_usage() { lw_bad SWARM_USAGE_EVERY=-1; }
 # A SWARM_LEAD_DRIVE neither on nor off: its die and one wait-failed: exit 1 line.
 fx_lead_wait_bad_drive() { lw_bad SWARM_LEAD_DRIVE=yes; }
-# --past with --lead: wait_lead_form's die and one wait-failed: exit 1 line.
+# --past with --lead: the --lead form's refusal and one wait-failed: exit 1 line.
 fx_lead_wait_past() { lw_project; lw_runs --past; FX_CALLS=(); }
 
 # --- the first read, and the lines a read drops.
@@ -190,7 +190,7 @@ fx_lead_wait_recheck_keeps() {
 
 # --- what a read starts.
 
-# A red base head (main's one check failed) that no main-red covers: main_red_fix starts its fix-main run, and
+# A red base head (main's one check failed) that no main-red covers: the poll starts its fix-main run, and
 # poll-lw.sh waits for it to end before it prints the fixes row and the run's log, whose first line is the run.
 # The run starts once wait --lead has exited (lw_gate).
 fx_lead_wait_fix_main() {

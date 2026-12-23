@@ -1,1 +1,1 @@
-_no-agent-lines writes, with record, the no-agent events.tsv line of a story whose missing agent no event explains, and asks _lead-starts to start a review agent again, which logs its own line
+_no-agent-lines writes, with record, the no-agent events.tsv line of a story whose missing agent no event explains, and starts a review agent again in-process (internal/leadstart's Restart), which logs its review-agent:restart line and writes its pid and output files under .swarm/lead

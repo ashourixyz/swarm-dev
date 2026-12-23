@@ -567,15 +567,10 @@ func TestLeadWaitFixRunStarts(t *testing.T) {
 	if err := w.fixRuns(); err != nil {
 		t.Fatal(err)
 	}
-	want := "_fix-main . main " + sha + "\n"
-	for range 100 {
-		if strings.Contains(leadWaitTestLog(f.root, "swarm.log"), want) {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	want, env := "_fix-main . main "+sha+"\n", "fix-env "+f.proj+" 60\n"
+	leadWaitTestLogged(f.root, env)
 	got := leadWaitTestLog(f.root, "swarm.log")
-	if env := "fix-env " + f.proj + " 60\n"; !strings.Contains(got, want) || !strings.Contains(got, env) {
+	if !strings.Contains(got, want) || !strings.Contains(got, env) {
 		t.Errorf("swarm.log = %q, want the run %q with %q", got, want, env)
 	}
 	if row := strings.Fields(f.read(".swarm/lead/fixes")); len(row) != 8 || row[4] != "1" || row[7] != "run" {
@@ -603,12 +598,7 @@ func TestLeadWaitReviewRestartStarts(t *testing.T) {
 		t.Fatal("the restart at try 2 started nothing")
 	}
 	want, env := "review-agent s1 "+leadWaitTestURL+"\n", "restart-env "+f.proj+" 2\n"
-	for range 100 {
-		if strings.Contains(leadWaitTestLog(f.root, "swarm.log"), env) {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	leadWaitTestLogged(f.root, env)
 	got := leadWaitTestLog(f.root, "swarm.log")
 	if !strings.Contains(got, want) || !strings.Contains(got, env) || strings.Contains(got, "_lead-starts") {
 		t.Errorf("swarm.log = %q, want the run %q with %q and no _lead-starts", got, want, env)
@@ -643,5 +633,71 @@ func TestLeadWaitBacklogName(t *testing.T) {
 	}
 	if want := conductor.Name(f.proj, leadWaitBacklog); w.backlog != want || c.frame.backlog != want {
 		t.Errorf("the backlog name: the form's %q, the frame's %q; want conductor_name backlog's %q", w.backlog, c.frame.backlog, want)
+	}
+}
+
+// leadWaitTestStartWait is how long a detached start's stub may take to log its last line: a start goes
+// through sh, then bash, on a machine other builds load.
+const leadWaitTestStartWait = 30 * time.Second
+
+// leadWaitTestLogged waits, up to leadWaitTestStartWait, for swarm.log under root to hold line.
+func leadWaitTestLogged(root, line string) {
+	for end := time.Now().Add(leadWaitTestStartWait); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if strings.Contains(leadWaitTestLog(root, "swarm.log"), line) {
+			return
+		}
+	}
+}
+
+// leadWaitTestStore is the disk store, recording each path written through WriteFile and WritePrivate.
+type leadWaitTestStore struct {
+	store.Files
+	plain, private *[]string
+}
+
+func (s leadWaitTestStore) WriteFile(path string, data []byte) error {
+	*s.plain = append(*s.plain, path)
+	return s.Files.WriteFile(path, data)
+}
+
+func (s leadWaitTestStore) WritePrivate(path string, data []byte) error {
+	*s.private = append(*s.private, path)
+	return s.Files.WritePrivate(path, data)
+}
+
+// leadWaitTestGonePid is a pid no process can have, past Linux's highest pid_max and macOS's 99999.
+const leadWaitTestGonePid = 4999999
+
+// If the poll wrote its process list, every user's command lines, at the store's default mode, left the
+// file once the prompt step ended, or left the one a killed run had written, a token on a command line
+// would sit in the project; and if it swept a live run's list, that run's step would lose it: this goes
+// red.
+func TestLeadWaitPollPsPrivate(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	nextTestWrite(t, f.path(".swarm/lead/seen"), "")
+	killed := f.path(".swarm/lead"+leadWaitPSFile) + "." + strconv.Itoa(leadWaitTestGonePid)
+	live := f.path(".swarm/lead"+leadWaitPSFile) + "." + strconv.Itoa(os.Getppid())
+	nextTestWrite(t, killed, "a killed run's list\n")
+	nextTestWrite(t, live, "a live run's list\n")
+	c, _, _ := f.call(t, nil, leadWaitFlag)
+	var plain, private []string
+	c.store = leadWaitTestStore{plain: &plain, private: &private}
+	w, err := newLeadWaitWire(c, nil)
+	if err != nil {
+		t.Fatalf("newLeadWaitWire: %v", err)
+	}
+	f.runDeps(w, w.deps())
+	ps := f.path(".swarm/lead"+leadWaitPSFile) + "." + strconv.Itoa(os.Getpid())
+	if !slices.Contains(private, ps) || slices.Contains(plain, ps) {
+		t.Errorf("the process list %s: written private %v, plain %v; want it through WritePrivate alone", ps, private, plain)
+	}
+	if _, err := os.Stat(ps); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the process list after the poll: %v; want it removed", err)
+	}
+	if _, err := os.Stat(killed); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a killed run's process list after the poll: %v; want it swept", err)
+	}
+	if got := f.read(strings.TrimPrefix(live, f.proj+"/")); got != "a live run's list\n" {
+		t.Errorf("a live run's process list after the poll = %q; want it kept", got)
 	}
 }

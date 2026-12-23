@@ -57,8 +57,8 @@ var errLeadBasesStdin = errors.New("stdin is not the run's memory's four values 
 var leadBasesHost = gh.Host{Group: true}
 
 func init() {
-	// wait --lead's heads pass (lead_wake in bin/lib/lifecycle.sh) runs _open-story-prs and _lead-bases
-	// through their bash wrappers. No bash runs _lead-nwo: _fix-main (fix_main.go) asks Nwo in process.
+	// wait --lead's heads pass (lead_wait.go) runs _open-story-prs and _lead-bases in-process, and no bash
+	// runs them now; nor _lead-nwo: _fix-main (fix_main.go) asks Nwo in process.
 	register("_open-story-prs", entry{needsFrame: true, run: func(c *call) int { return leadBasesOpen(c, leadBasesHost, git.Repo{}) }})
 	register("_lead-bases", entry{needsFrame: true, run: func(c *call) int { return leadBasesBases(c, leadBasesHost, git.Repo{}) }})
 	register("_lead-nwo", entry{needsFrame: true, run: func(c *call) int { return leadBasesNwo(c, leadBasesHost, git.Repo{}) }})

@@ -294,7 +294,9 @@ lead_label() {
 }
 
 # The heads pass and the lead queue's review items run the binary (cmd/swarm/lead_heads.go, the rules in
-# internal/prqueue). Each function below is one of its entries, kept under its name for the bash that calls it.
+# internal/prqueue). Each function below is one of its entries under its bash name. wait --lead runs them
+# in-process now, so open_story_prs, lead_bases and lead_exchange have no bash caller; they stay while
+# tests/diff_run_test.sh reads open_story_prs' text.
 
 # heads_green <pr-url>... — 0 when there is at least one PR and every one's head is green, 1 when one is
 # not or a URL is not a PR, 2 when none is red but gh or ci_gate could not read one (the binary's

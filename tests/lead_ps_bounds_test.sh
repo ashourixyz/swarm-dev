@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# lead_ps_bounds_test.sh — wait --lead's three ps reads each end within 10 s (LEAD_PS_WAIT, and for
-# lead_holder's the binary's own bound), and a cut read fails as a ps that failed does: poll_ps' read
-# (-A -ww -o command=) cut, the resend pass reads no pane and leaves .swarm/lead/resend as it was;
-# main_red_fix's (-A -ww -o pid=,command=) cut, a red base row with a live run keeps its row and pid and no
-# fix-main starts; the pid file's holder read (the binary's _pid-lock, -A -ww -o pid=,command= too) cut,
+# lead_ps_bounds_test.sh — wait --lead's three ps reads each end within 10 s, and a cut read fails as a ps
+# that failed does: the poll's process list (-A -ww -o command=) cut, the resend pass reads no pane and
+# leaves .swarm/lead/resend as it was; the fix-main runs' read (-A -ww -o pid=,command=) cut, a red base row
+# with a live run keeps its row and pid and no fix-main starts; the pid file's holder read (_pid-lock's, -A
+# -ww -o pid=,command= too) cut,
 # the pid file of a live stand-in wait --lead is taken over with no USR1 sent to it. Each lever of wait_lead_fixture.sh's
 # ps stub hangs one form for 60 s and logs each read it hangs; each run takes at least 10 s and at most
 # 10 s for each read logged, plus 15 s. Each case runs once with its lever off first, to show the run
@@ -40,8 +40,8 @@ bounded() { (( cuts >= 1 && secs >= 10 && secs <= 10 * cuts + 15 )) || { echo " 
 resent() { cat "${P}/.swarm/lead/resend" 2>/dev/null || true; }
 pane_reads() { grep -c '^agent read w:p1 ' "${ROOT}/herdr.log" 2>/dev/null || true; }
 
-# --- poll_ps: an idle builder whose brief sits unsent in its box. The name is this run's own, since
-# resend_busy reads the whole machine's ps, where a swarm.sh naming it elsewhere would skip it.
+# --- the poll's process list: an idle builder whose brief sits unsent in its box. The name is this run's own,
+# since the resend pass's busy check reads the whole machine's ps, where a swarm.sh naming it elsewhere would skip it.
 RA="lpsb$$"; SID=11111111-2222-3333-4444-555555555555
 resend_board() {
   fresh "merge = human"
@@ -67,7 +67,7 @@ check "and the run ends within 10 s a hung read, plus 15 s" bounded
 rm -f "${P}/.swarm/agents.tsv" "${P}/.swarm/state/e" "${FX}/agents" "${FX}/pane.w:p1"
 printf 'w:c conduct-e\n' > "${P}/.swarm/state/e"
 
-# --- main_red_fix: o/r's main red at B1, with a fix-main run alive, waiting on fix_main's lock.
+# --- the fix-main runs: o/r's main red at B1, with a fix-main run alive, waiting on fix_main's lock.
 B1=3333333333333333333333333333333333333333
 git -C "${P}" remote add origin https://github.com/o/r.git
 fresh; echo main > "${FX}/default"; echo "${B1}" > "${FX}/base.main"
@@ -90,8 +90,8 @@ check "and the run ends within 10 s a hung read, plus 15 s" bounded
 fix_stop; rm -rf "${LOCK}"
 git -C "${P}" remote remove origin; rm -f "${FX}"/base.* "${FX}/default"
 
-# --- the pid file's holder read (pid_lock and lead_holder, through the binary's _pid-lock): a live stand-in
-# wait --lead holds the pid file. No red base is there, so main_red_fix reads no ps. It ignores USR1 but logs each one, so
+# --- the pid file's holder read (internal/pidlock's Lead, through _pid-lock's ps read): a live stand-in
+# wait --lead holds the pid file. No red base is there, so the fix-main runs read no ps. It ignores USR1 but logs each one, so
 # with ps answering the run stops it by KILL, 5 s on.
 # standin — start the stand-in, its command line holding swarm.sh wait --lead, and name it in the pid file.
 standin() {

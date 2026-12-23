@@ -622,8 +622,8 @@ ev review-agent ro-h; ev tell:findings ro-h; ev restart ro-h "ok (resumed sessio
 poll; poll
 check "a granted review story whose builder came back for findings and went with no close fires no-agent:" \
   fires ro-h "swarm.sh review-agent ro-h ${URL}"
-# A poll reads the merge grants of every story in review inside its one start of the binary's
-# _lead-queue, whose no-agent lines read them in-process, never a start per story: SWARMDEV_BIN is a
+# A poll reads the merge grants of every story in review inside its one start of the binary, wait --lead's
+# own, whose queue and no-agent lines read them in-process, never a start per story: SWARMDEV_BIN is a
 # script that logs each start's arguments, then runs make test's binary.
 fresh "merge = human"
 for s in ro-1 ro-2 ro-3; do story "${s}" "kind: code" "status: review" "prs: ${URL}" "epic: ge"; ev story "${s}"; built "${s}"; done
@@ -631,8 +631,8 @@ for s in ro-1 ro-2 ro-3; do story "${s}" "kind: code" "status: review" "prs: ${U
 printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "${ROOT}/bin.log" "${SWARMDEV_BIN:?make test sets SWARMDEV_BIN}" > "${ROOT}/bin-logged"
 chmod +x "${ROOT}/bin-logged"; rm -f "${ROOT}/bin.log"
 poll SWARMDEV_BIN="${ROOT}/bin-logged"
-check "a poll over three granted stories in review starts _lead-queue once, and _no-agent-lines never" \
-  test "$(grep -c '^_lead-queue ' "${ROOT}/bin.log")|$(grep -c '^_no-agent-lines ' "${ROOT}/bin.log")" == "1|0"
+check "a poll over three granted stories in review is one start of wait --lead, with no _lead-queue or _no-agent-lines" \
+  test "$(grep -cx 'wait --lead 0' "${ROOT}/bin.log")|$(grep -c '^_lead-queue ' "${ROOT}/bin.log")|$(grep -c '^_no-agent-lines ' "${ROOT}/bin.log")" == "1|0|0"
 check "and no _reader item-grants, since that start reads the grants itself" \
   test "$(grep -c '^_reader item-grants ' "${ROOT}/bin.log")" == 0
 rm -rf "${P}/docs/epics" "${P}/docs/hld"

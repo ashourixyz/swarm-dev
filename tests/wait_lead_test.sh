@@ -293,7 +293,7 @@ check "SWARM_LEAD_POLL=0 prints one wait-failed: line, exit 1, and no timeout: l
 fresh; lead 12s
 check "a timeout that is no number is refused" grep -q "the timeout is in milliseconds, not '12s'" "${ROOT}/out"
 check "it prints one wait-failed: line, exit 1, and no timeout: line" failed_with 1
-# The wait command refuses --past with --lead before wait_lead runs: its traps go on first (lead_traps).
+# The wait command refuses --past with --lead before the loop runs, under the --lead form's exit lines.
 fresh; lead 0 --past abc
 check "--past with --lead is refused by the wait command" grep -q 'it takes no --lead' "${ROOT}/out"
 check "a refusal before wait_lead prints one wait-failed: line, exit 1, and no timeout: line" failed_with 1
