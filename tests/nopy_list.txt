@@ -67,6 +67,7 @@ findings_body python3 awk sed perl
 fix_main_body python3 awk sed perl
 fix_reads_body python3 awk sed perl
 touches_rows_body python3
+top_rung_since_body python3 awk sed perl curl
 session_state_body python3
 session_id_body python3
 session_body python3 awk sed perl
@@ -110,6 +111,7 @@ hook_stop_agent python3 perl mktemp date
 next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
 step_up_story_body python3 awk sed perl curl head dirname basename
+stepped_up_since_body python3 awk sed perl curl
 status_body python3 awk sed perl
 pr_lines_body python3 awk sed perl curl
 pr_words_body python3 awk sed perl

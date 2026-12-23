@@ -680,11 +680,10 @@ step_lock() {
   echo "$$" > "$1/pid"
 }
 
-# stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>.
-stepped_up_since() {
-  awk -F'\t' -v s="$1" -v t="$2" "${EVENT_OUTCOME_AWK}"'
-    $2 == "escalate" && $3 == s && $1 >= t && outcome($5) ~ /^ok/ { f = 1 } END { exit !f }' "${EVENTS_LOG}" 2>/dev/null
-}
+# stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>. main's close epilogue
+# runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
+# SteppedUpSince) does it.
+stepped_up_since() { binary_run _stepped-up-since "$@"; }
 
 # handover_brief <slug> <src> <base> <trigger> <from> <to> [findings] — the next rung's brief, or with
 # trigger restart a fresh builder's on the same model (restart_fresh), and with restart-manual one's
@@ -816,14 +815,6 @@ handover_from() {
 # escalated_file <slug> — where lead_block writes the lead's block: .swarm/escalated/<slug>, never the
 # tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset (internal/reset) deletes it.
 escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
-
-# top_rung_since <slug> — when top-rung findings rounds count from: the newer of build_started and an
-# ok reset of <slug>, so a builder kept through the lead's reset gets fresh rounds.
-top_rung_since() {
-  awk -F'\t' -v s="$1" -v t="$(build_started "$1")" "${EVENT_OUTCOME_AWK}"'
-    $2 ~ /^reset/ && $3 == s && index(outcome($5), "ok") == 1 && $1 > t { t = $1 }
-    END { print t }' "${EVENTS_LOG}" 2>/dev/null || true
-}
 
 # top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
 # _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top

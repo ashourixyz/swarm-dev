@@ -84,7 +84,7 @@ tests/escalated_block_test.sh		rewrite-from-outside		port-next
 tests/events_fixture_test.sh	text	rewrite-from-outside	redact.py also takes its words from the Go source under cmd/ and internal/, so a word only Go code uses stays allowed in the fixture	board-store
 tests/events_tail_agents_test.sh	lib,py,text	becomes-a-Go-test	retired-with: port-frame	port-frame
 tests/events_tail_flow_test.sh	py	rewrite-from-outside		helpers-shared
-tests/events_tail_lead_test.sh	lib	rewrite-from-outside		port-step-up
+tests/events_tail_lead_test.sh	lib	rewrite-from-outside		port-lead-wait
 tests/events_tail_merge_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/events_tail_stall_test.sh	py	rewrite-from-outside		helpers-panes
 tests/events_tail_test.sh	text	rewrite-from-outside	retired-with: port-frame	port-frame
