@@ -430,8 +430,10 @@ _tell-strays	2	given an argument; says so	cmd/swarm/tell_check.go:tellCheckStray
 _top-rung	0	the builder is on or above the ladder's top rung	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go tests/tell_arms_test.sh
 _top-rung	1	the ladder is off, or the builder has a rung above it or is on no ladder model	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go tests/tell_arms_test.sh
 _top-rung	2	other than one argument, or with the ladder set a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go
-_top-rung-hold	0	the story is held for the lead (held_for: top-rung)	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
-_top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway; says why	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
+_top-rung-hold	0	the story is held for the lead (held_for: top-rung)	cmd/swarm/top_rung_hold.go:topRungHoldCmd	cmd/swarm/top_rung_hold_test.go tests/tell_arms_test.sh
+_top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway, or the frame's AGENT_NAME_MAX is no whole number; says why	internal/leadblock/toprung.go:Hold	cmd/swarm/top_rung_hold_test.go tests/tell_arms_test.sh
+_top-rung-hold	2	other than three arguments, or one empty; says so	cmd/swarm/top_rung_hold.go:topRungHoldCmd	cmd/swarm/top_rung_hold_test.go
+_top-rung-hold	143	a TERM (129 a HUP, 130 an INT) came during the block's write or the held_for: Set: that write finishes, then it exits with nothing more written or said	cmd/swarm/top_rung_hold.go:topRungHoldGuard	none
 _top-rung-since	0	printed when top-rung findings rounds count from	bin/lib/lifecycle.sh:top_rung_since	tests/tell_arms_test.sh
 _trusted	0	Claude Code trusts the folder	bin/swarm.sh:main	none
 _trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/agents.sh:require_trusted	none

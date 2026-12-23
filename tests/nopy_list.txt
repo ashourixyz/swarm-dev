@@ -260,6 +260,7 @@ builder_model_body python3 awk sed perl curl tr
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
 top_rung_body python3 awk sed perl curl
+top_rung_hold_body python3 awk sed perl curl mkdir cat rm cp dirname basename date
 pane_stop_body python3 awk sed perl cksum tr
 story_items_body python3 awk sed perl
 story_conductor_body python3 awk sed perl curl

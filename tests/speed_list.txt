@@ -104,6 +104,7 @@ test_running_pane
 tidy
 tidy_worktrees
 trusted_git
+top_rung_hold_refused
 turn_over_ended
 unblock_scan
 unblock

@@ -1,1 +1,1 @@
-_top-rung-hold writes nothing itself but its lock under .swarm/locks, which it removes; the hold it takes writes the story's lead block, its kept findings and its own held and review-finished lines (top_rung_hold)
+_top-rung-hold writes nothing itself but its lock under .swarm/locks, which it removes; the hold it takes writes the story's lead block, its kept findings and its own held and review-finished lines (internal/leadblock's Hold, cmd/swarm/top_rung_hold.go)

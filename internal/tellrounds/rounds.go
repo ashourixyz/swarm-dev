@@ -3,7 +3,8 @@
 // counts as one (tell_round_fields), the ladder's two gates on a findings tell, the top-rung hold and
 // the step-up, in tell_agent's order, and its goal step. The binary's tell entry (cmd/swarm/tell.go)
 // fills Deps, its Rules through tell-arms' swarm.sh arms (_review-round, which the binary's
-// internal/review gives, _top-rung, _top-rung-since, _top-rung-hold, _ladder-step and _findings-goal)
+// internal/review gives, _top-rung, _top-rung-since, _top-rung-hold, which the binary's internal/leadblock
+// gives in-process, _ladder-step and _findings-goal)
 // and BuildStarted through internal/eventreads.
 package tellrounds
 
@@ -38,7 +39,7 @@ const (
 	roundsTrigger = "findings-"
 )
 
-// Hold is how top_rung_hold ended.
+// Hold is how the top-rung hold (internal/leadblock's Hold, bash's top_rung_hold) ended.
 type Hold int
 
 const (
@@ -61,7 +62,7 @@ type Rules interface {
 	TopRung(slug string) bool
 	// TopRungSince is what top_rung_since <slug> prints: when top-rung rounds count from.
 	TopRungSince(slug string) string
-	// TopRungHold is top_rung_hold <slug> <findings> <round>: how it ended, and its die's line when
+	// TopRungHold is the top-rung hold of <slug> on findings round <round>: how it ended, and its die's line when
 	// it died.
 	TopRungHold(slug, findings string, round int) (Hold, string)
 	// LadderStep is ladder_step <slug> <trigger> <findings>'s exit code.
