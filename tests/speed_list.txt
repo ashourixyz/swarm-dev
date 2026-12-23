@@ -76,6 +76,7 @@ release_check_more
 resend_box
 resend_delivery
 reset
+restart_manual
 restart_session_body
 recorded_current_body
 restart_took

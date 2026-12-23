@@ -1,8 +1,8 @@
 // Package nextpane opens a fresh shell pane for an agent in a herdr tab with room, as bash's next_pane and
 // prune_dead_panes did (bin/lib/agents.sh): in the caller's workspace, the lead-agents workspace for an
 // agent the lead starts (lead_agents.go), or the pane's own. The binary's _next-pane entry
-// (cmd/swarm/next_pane.go) runs it for bash's next_pane, which start_agent, restart_resume and the _pane
-// hook call.
+// (cmd/swarm/next_pane.go) runs it for bash's next_pane, which start_agent and the _pane hook call, and
+// for restart's resumed start, which runs the entry in process (cmd/swarm/restart.go).
 package nextpane
 
 import (

@@ -15,12 +15,13 @@ const restartTookArgs = 2
 const restartTookNone = 1
 
 func init() {
-	// bash's restart_took (bin/lib/lifecycle.sh) runs it in place of its inline Python.
+	// tests/diff_fixtures_restart.sh's fx_restart_took_body runs it; restart (restart.go) reads
+	// sessions.Sessions.TookPrompt in process, where bash's restart_took ran this entry.
 	register("_restart-took", entry{needsFrame: true, run: restartTook})
 }
 
-// restartTook is the _restart-took entry, which bash's restart_took runs as `binary_run _restart-took
-// <projects> <session>`. It finds the session's log under <projects> (report.Logs.SessionLog, with no
+// restartTook is the _restart-took entry, `_restart-took <projects> <session>`, as bash's restart_took
+// ran it. It finds the session's log under <projects> (report.Logs.SessionLog, with no
 // archive) and exits 0 when that log holds a user prompt (sessions.Sessions.TookPrompt): the brief, or a
 // later prompt, landed, so restart reopens the session. It exits restartTookNone, printing nothing, for
 // no log or a log with no prompt. For a log it cannot read, or a line before any prompt where the inline
