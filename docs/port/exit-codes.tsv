@@ -275,6 +275,8 @@ _ready-tell	1	a note could not be written to the temp folder; says so, and that 
 _ready-tell	2	not [--pid <pid>] <url> <oid> <files> <before> <prev>, one of <url>, <oid> or <prev> empty, or a frame it cannot read; says so and runs no reconcile	cmd/swarm/ready_tell.go:readyTellCmd	cmd/swarm/ready_tell_test.go
 _ready-tell	143	a TERM (129 a HUP, 130 an INT) stopped its reconcile, which freed its lock; nothing more is told	cmd/swarm/ready_tell.go:readyTellCmd	none
 _record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
+_recorded-current	0	printed the session the agent is in now (its recorded session, followed to where a /clear moved it), or nothing when none is recorded	cmd/swarm/recorded_current.go:recordedCurrentCmd	cmd/swarm/recorded_current_test.go
+_recorded-current	2	not one argument, or no RESUME_DIR in the frame; says so	cmd/swarm/recorded_current.go:recordedCurrentCmd	cmd/swarm/recorded_current_test.go
 _red-mains	0	printed each base events.tsv says is red, oldest first; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
 _red-mains	1	events.tsv is there and cannot be read, or stdout could not take the lines; says why	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
 _red-mains	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go

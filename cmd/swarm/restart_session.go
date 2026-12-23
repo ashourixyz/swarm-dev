@@ -12,7 +12,7 @@ import (
 const restartSessionNone = 1
 
 func init() {
-	// bash's restart_session (bin/lib/lifecycle.sh) runs it, for restart_build and recorded_current.
+	// bash's restart_session (bin/lib/lifecycle.sh) runs it, for restart_build.
 	register("_restart-session", entry{needsFrame: true, run: restartSessionCmd})
 }
 
@@ -38,7 +38,7 @@ func restartSessionCmd(c *call) int {
 	return 0
 }
 
-// restartSessionCurrent is recorded_current's `restart_session <rec> 2>/dev/null || cur=<rec>`: the
+// restartSessionCurrent is restart.RecordedCurrent's follow of an already read recorded session rec: the
 // session a /clear moved rec to, or rec when its resume command is missing or of another shape, or the
 // frame has no RESUME_DIR.
 func restartSessionCurrent(c *call, rec string) string {
