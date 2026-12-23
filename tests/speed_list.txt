@@ -58,6 +58,7 @@ lead_block_escalated
 lead_block_impossible
 lead_noagent_poll
 lead_prs_poll
+lead_wait_poll
 login_expired
 longest_child
 moved
