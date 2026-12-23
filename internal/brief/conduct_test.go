@@ -182,7 +182,7 @@ func TestConductBriefParts(t *testing.T) {
 	out, _ := ConductBrief(in, "e", conductInbox(in, "e"))
 	if want := "\nswarm.sh steps a build up the escalation ladder (sonnet,opus) itself when its builder\n" +
 		"stops with no PR (close), stalls (`wait --stall`), is sent findings round 4 of its build\n" +
-		"(tell), or its PR's checks go red on " + strconv.Itoa(redscan.StepUpRedHeads) + " heads of its build (`watch --epic` or\n"; !strings.Contains(out, want) {
+		"(tell), or its PR's checks go red on " + strconv.Itoa(redscan.RedHeads) + " heads of its build (`watch --epic` or\n"; !strings.Contains(out, want) {
 		t.Errorf("the ladder paragraph lacks %q:\n%s", want, out)
 	}
 }

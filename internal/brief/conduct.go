@@ -137,7 +137,7 @@ func conductLadder(in Input) string {
 	return conductRulesLines("",
 		"swarm.sh steps a build up the escalation ladder ("+ladder+") itself when its builder",
 		"stops with no PR (close), stalls (`wait --stall`), is sent findings round "+in.Setting(conductFindingsKey)+" of its build",
-		"(tell), or its PR's checks go red on "+strconv.Itoa(redscan.StepUpRedHeads)+" heads of its build (`watch --epic` or",
+		"(tell), or its PR's checks go red on "+strconv.Itoa(redscan.RedHeads)+" heads of its build (`watch --epic` or",
 		"`--backlog`, or the review agent's `wait-pr` from its own pane). That command then prints",
 		"`stepped up: <slug>` (wait prints it in place of `stalled:`): the next model carries on in the",
 		"same worktree and branch. Do not close, retry or tell that story for it; wait on its builder again.",

@@ -246,7 +246,8 @@ review_rounds() { binary_run _review-rounds "$1"; }
 # entry (cmd/swarm/review_rounds.go, internal/review's DeclineOnlyRound) decides.
 decline_only_round() { binary_run _decline-only-round "$1" "$2"; }
 
-CAP_ROUND=2   # the review round from which the round cap holds findings back (the binary's round-line rule and _review-brief)
+# shellcheck disable=SC2034 # read in another file: binary_run hands it to the binary as SWARMDEV_CAP_ROUND
+CAP_ROUND=2   # the review round from which the round cap holds findings back (the binary's round-line rule, _review-brief and conduct-brief)
 
 # tab_pane <tab> <pane-name> — the last pane <tab>'s records (next_pane's, <tab> and <tab>-<n>) hold
 # under <pane-name> that herdr still lists, or nothing: the binary's _tab-pane (cmd/swarm/tab_pane.go).
