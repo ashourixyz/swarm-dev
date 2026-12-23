@@ -142,6 +142,12 @@ func (f *stopFake) Signal(pid int, sig iface.ProcSignal) error {
 	return nil
 }
 
+// SignalGroup is never Stop's: a call lands in sent, where every case's want would miss it.
+func (f *stopFake) SignalGroup(pgid int, sig iface.ProcSignal) error {
+	f.sent = append(f.sent, fmt.Sprintf("group %d %d", sig, pgid))
+	return errors.New("Stop sends to no group")
+}
+
 func (f *stopFake) run() StopRun {
 	return StopRun{
 		Pid:    stopCodex,

@@ -30,6 +30,23 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
+**Re-read (2026-12-23):** the stories were re-read against main at df2b5b465 (reread-port-lead-wait). 0 kept, 0 dropped, 16 re-scoped. The plan was written at c82543c22 (#1431). Every bin/lib line it cited has moved, and every bash function it cites is still bash on main, so none is dropped. The epic's own plan lines above no longer resolve: on main wait_lead is bin/lib/lifecycle.sh:1799, lead_lock :1726 and pid_lock :1643. What changed since the plan, each now in its story:
+- the drive (drive-wire): each poll first runs a tick of the drive, and SWARM_LEAD_DRIVE is checked with the other settings (lead_drive, bin/lib/lifecycle.sh:1747-1755): lw-loop-go, lw-wire, lw-differential, lw-switch.
+- the heads pass reads the review-bot threads (`_lead-pr-threads`) and the merge queue's dropped PRs (queue_dropped_read), and the tell strays are one step (`_tell-strays`): lw-loop-go, lw-wire, lw-switch.
+- the replaced: and wait-failed: lines reach the run's own stdout from any step (lead_say, #2630): lw-loop-go, lw-switch.
+- the link: iface.Mover's MoveNew (#2393) does pid_lock's ln and rm, so lw-link-signal adds no Linker: lw-link-signal, lw-pidlock-go, lw-pidlock-switch, lw-wire.
+- the box check sits in wiring (cmd/swarm/resend_box.go), so lw-resend-go moves it into internal/resend, for one copy.
+- wait_command is gone (port-wait-agent). The lead form's argv rules are wait_lead_form's (bin/lib/lifecycle.sh:3407-3420). The `_` name of the Done when is the dispatch line (bin/swarm.sh:621-623, :634), which port-wait-agent kept in place of a `_wait` arm: lw-wire, lw-switch.
+- `_fix-main`, key_reds, the usage estimate, the resend box and rows, resend_busy, unsent_lines and review_restart_try run in the binary now: lw-fix-run-go, lw-resend-go and lw-switch say where each one runs.
+- touches missed tests/ files that a port story changes. Most are outside checks and stubs of entries the loop will call in-process after lw-switch: lw-tests-outside, lw-pidlock-switch, lw-resend-go, lw-switch.
+
+The gate's points: lw-ps-bounds stays, as a loop exception (fix: true, now with loop: true: a hung ps hangs the lead's own loop), with its allow entry in touches in case the run shows a difference. lw-pidlock-switch needs no edge on reliability, which finished on 2026-12-15 (#2189) and left pid_lock, upgrade_holder and upgrade_lock as the plan read them; upg-switch already depends on lw-pidlock-switch and lw-switch. No depends_on line changed. merge, reconcile, review-agent and step-up in Go change nothing here: the loop starts or finds each as `swarm.sh <name>`, which binary_exec keeps in ps (bin/lib/binary.sh:460-467). The shared poll cache is read by watch alone (cmd/swarm/watch.go:383).
+
+Carve-out: no story touches internal/guard, internal/merge, internal/release, internal/agentenv or hooks/merge-guard.sh, or names env:.
+
+Re-checks in this gate's scope. The lead reads each story against main once its upstream merges:
+- lw-signals-starts, on codex-review-go (port-conduct, blocked): both edit AGENTS.md's Go layers sentence on signals.go.
+
 **Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
 - the Done when keeps every case of tests/unsent_brief_test.sh, but lw-switch retires its python3 crash check. resend-site-binary moves that lever onto `_resend-box`; once the Go calls the box check in-process, the lever has nothing to crash. lw-resend-go's Go tests hold the rule (a failed read writes <pane>.fail and sends no Enter). The user agrees, or names a check to keep.
 - mainfix-go, mainfix-fixtures and mainfix-switch are in .swarm/port-reconcile/lead.json but still not on the board (checked 2026-12-07), and seven board stories name mainfix-switch. This plan needs none of them directly: lw-fix-run-go starts `bash <home>/bin/swarm.sh _fix-main` whichever side runs it, and reads only its log's last-line formats. The lead files the three stories as mainfix-go, mainfix-fixtures and mainfix-switch: the fix-main- prefix is the swarm's own, git-ignored in the main checkout.

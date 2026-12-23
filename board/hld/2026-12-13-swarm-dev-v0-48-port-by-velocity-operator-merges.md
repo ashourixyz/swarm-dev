@@ -558,6 +558,13 @@ Decisions the user gave the lead ahead of time, so a lead on any machine reads t
 - A push to a PR cancels the CI runs of its older head: ci-cancel-superseded.
 - The merge queue's `check_response_timeout_minutes` stays at 60. The lead proposed 180, and the user found it too long.
 
+2026-12-21 to 2026-12-23, v0.48.4 to v0.48.8:
+
+- Standing grant (2026-12-21, the user: "yes you have permission"): the lead cuts each port patch with `merge --release --upgrade` without asking. A minor still needs the user.
+- v0.48.7 (f3bef62) was merged by hand by the user (#2669): `merge --release` refused it over #2637, a one-line config change from a `lead/` branch. Config changes go through a fix story from now on.
+- Stable moved to v0.48.7 (the user, 2026-12-22: "can we change the stable version to the latest version"), by the same steps as v0.48.3.
+- v0.48.8 (#2746, 12584ff) is the first patch cut with the Go `merge --release --upgrade`, with no hand merge, which meets port-merge's Done when (7) (port-merge-go-release). `swarm.sh next` named `plan-epic after-ports` ahead of the release arm. The user chose to cut the patch then rather than plan after-ports first (2026-12-23). The lead's hand checks: the tag v0.48.8 is on the merge commit 12584ff; the release has its five assets uploaded (swarm-darwin-arm64, swarm-darwin-amd64, swarm-linux-arm64, swarm-linux-amd64, SHA256SUMS, as `scripts/build.sh --list` names them); `prerelease` is on 12584ff; `stable` has not moved (f3bef62, v0.48.7); CI on 12584ff is green (CI 51334161474, Go, macOS, Release, zizmor, Scorecard).
+
 ## Open questions
 
 The user answered the design's questions on 2026-12-13. These are for the plan, each with who answers it and when.
@@ -584,3 +591,6 @@ The user answered the design's questions on 2026-12-13. These are for the plan, 
 - [wake-floor](../epics/wake-floor.md)
 - [merge-asked](../epics/merge-asked.md)
 - [after-ports](../epics/after-ports.md)
+  - [after-ports-tidy](../epics/after-ports-tidy.md)
+  - [after-ports-gh-api](../epics/after-ports-gh-api.md)
+  - [after-ports-lead-items](../epics/after-ports-lead-items.md)
