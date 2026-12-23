@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_restart_session.sh — tests/diff_run.sh's fixture for the binary's _restart-session
 # entry: the --resume id of a session's resume command (resume_file's .argv in RESUME_DIR), which bash's
-# restart_session (bin/lib/lifecycle.sh) runs for restart_build and recorded_current, and which
+# restart_session (bin/lib/lifecycle.sh) runs for restart_build, and which
 # internal/restart's Session reads. tests/diff_fixtures_restart.sh's restart fixtures are the parity
 # proof through swarm.sh restart. fx_restart_session_body runs the entry alone, for tests/nopy_list.txt:
 # the tree's binary, straight, with the SWARMDEV_ frame set here and never through swarm.sh, whose frame

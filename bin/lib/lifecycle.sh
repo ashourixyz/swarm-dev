@@ -500,14 +500,11 @@ restart_session() { binary_run _restart-session "$1"; }
 
 # recorded_current <name> — the session <name> is in now by agents.tsv's record: its recorded session
 # followed through its resume command (restart_session) to where a /clear moved it, or the recorded one
-# itself when that file is missing or not resume_file's shape; nothing when none is recorded.
-recorded_current() {
-  local rec cur
-  rec="$(recorded_session "$1")"
-  [[ -n "${rec}" ]] || return 0
-  cur="$(restart_session "${rec}" 2>/dev/null)" || cur="${rec}"
-  echo "${cur}"
-}
+# itself when that file is missing or not resume_file's shape; nothing when none is recorded. The
+# binary's _recorded-current entry (cmd/swarm/recorded_current.go) reads it. The subshell holds
+# binary_run's die when there is no binary, so the || true leaves a caller under set -e nothing, as
+# recorded_session gave.
+recorded_current() { ( binary_run _recorded-current "$1" ) 2>/dev/null || true; }
 
 # restart_took <session> — succeed when Claude session <session>'s main log (report.Logs.SessionLog)
 # holds a user prompt (sessions.IsPrompt, not a Task subagent's entry): its brief, or a later one,
