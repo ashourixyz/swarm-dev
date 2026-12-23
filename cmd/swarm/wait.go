@@ -482,16 +482,23 @@ func (w *waitWire) events() string {
 	return string(data)
 }
 
-// ladderStep is ladder_step <story> <trigger>, tell-arms' _ladder-step with the stall's reads in
-// waitEnvStallReads: its stdout and exit code. With escalate_ladder empty nothing is due, and no
-// swarm.sh starts, as ladder_step returned 1 at once; nor for no story, which no step-up builds.
+// ladderStep is ladder_step <story> <trigger> in process, through newLadderStep as close, tell and the
+// red scan run it, with the stall's reads in waitEnvStallReads for the _step-up it starts: that step-up's
+// stdout and the exit code. With escalate_ladder empty nothing is due and nothing starts; nor for no
+// story, which no step-up builds.
 func (w *waitWire) ladderStep(story, trigger string, reads []string) (string, int) {
-	c := w.c
-	if c.frame.setting("escalate_ladder") == "" || story == "" {
+	if story == "" {
 		return "", 1
 	}
 	var out bytes.Buffer
-	code := c.bridgeWith(bridgeVars{set: []string{waitEnvReads(reads)}}).swarm(&out, "_ladder-step", story, trigger)
+	b := w.c.bridgeWith(bridgeVars{set: []string{waitEnvReads(reads)}})
+	b.stdout = &out
+	step, err := newLadderStep(b)
+	if err != nil {
+		_, _ = fmt.Fprintln(w.c.stderr, "swarm: _ladder-step: "+err.Error())
+		return "", 1
+	}
+	code := step(story, trigger, "")
 	return strings.TrimRight(out.String(), "\n"), code
 }
 

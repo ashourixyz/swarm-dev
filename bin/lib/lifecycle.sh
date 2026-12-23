@@ -86,7 +86,7 @@ STEP_UP_RED_HEADS=2
 # shellcheck disable=SC2034,SC2154 # read in another file; CFG_top_rung_rounds is assigned in another file
 TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 # STEP_UP_PARTWAY: step-up's exit status when it failed after closing the builder, and only then.
-# STEP_UP_BUSY: ladder_step's when another step-up of the story, or a restart, holds its lock: it may be
+# STEP_UP_BUSY: the ladder step's (internal/stepup's LadderStep) when another step-up of the story, or a restart, holds its lock: it may be
 # starting the next builder, so the caller touches nothing.
 STEP_UP_PARTWAY=4
 STEP_UP_BUSY=5
@@ -134,7 +134,7 @@ step_up() {
   # The marker (step_up_marker): while this swarm.sh runs, the lead's poll reads it as a step-up under way.
   step_up_marker "${b}.step-up" "${trigger} ${from} ${to} ${role}${reads:+ ${reads}}"
   # From here a failure is not a refusal: the old builder is closed. step_up_failed logs it, and
-  # ladder_step's _step-up (STEP_UP_AUTO) says so and exits STEP_UP_PARTWAY.
+  # the ladder step's _step-up (STEP_UP_AUTO) says so and exits STEP_UP_PARTWAY.
   # shellcheck disable=SC2064 # expand now: the slug is local
   trap "step_up_failed '${slug}'" EXIT
   exit_on_signals
@@ -181,7 +181,7 @@ step_up_resume() {
   local lock="${PROJECT_DIR}/.swarm/locks/step-up-$1"
   [[ "${slug}" =~ ^[a-z0-9-]+$ && -f "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" ]] \
     || die "step-up --resume: no step-up of '${slug}' waits to start (no .swarm/briefs/${slug}.step-up)"
-  # One step-up of a story at a time (ladder_step's lock): a refused resume leaves the marker as it is.
+  # One step-up of a story at a time (the ladder step's lock): a refused resume leaves the marker as it is.
   step_lock "${lock}" || die "step-up --resume: another step-up of ${slug} is running; nothing was started"
   # The rung read under the lock: a resume that ran between the check above and the lock started it
   # (start_rung removes the marker) and freed the lock, so this one must start no second builder, and
@@ -619,15 +619,6 @@ builder_model() { binary_run _builder-model "$1"; }
 # or ok agent line (a builder started by hand, whose target is the agent name); empty with none. The
 # binary's _build-started (cmd/swarm/red_scan.go, internal/eventreads' BuildStarted).
 build_started() { binary_run _build-started "$1"; }
-
-# ladder_step <slug> <trigger> [findings] — step_up <slug> for a trigger swarm.sh saw itself (wait
-# --stall's; close, tell, watch and a review pane's wait-pr run the Go in process): 0 when it stepped up;
-# STEP_UP_PARTWAY when it failed after closing the builder, and the caller stops; STEP_UP_BUSY when
-# another step-up or a restart of it holds the lock, and the caller touches nothing; any other status
-# when nothing was closed, and the caller carries on as before. The binary's _ladder-step
-# (cmd/swarm/ladder_step.go, internal/stepup's LadderStep and Due), whose _step-up inherits this
-# environment, so a stalled one gets its caller's SWARM_STALL_READS (wait_agent's).
-ladder_step() { binary_run _ladder-step "$@"; }
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
 # min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
