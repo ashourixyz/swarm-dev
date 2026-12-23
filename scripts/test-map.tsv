@@ -21,11 +21,10 @@
 # events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
 # The port list tests (port_sites, port_copies, port_swarm_names, port_locks, port_names, port_fields) read bin/ and
 # hooks/ by a glob or a fixed path, so they name no file; each bin row and the shim and hooks rows has them.
-# handover_brief's Go (the _handover-brief entry, internal/rung's Brief and Diff, and its body fixture): the step-up's
-# rung (cmd/swarm/step_up.go, in process) and restart's restart_fresh run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and
-# restart_test.sh drive through swarm.sh, and nopy_test.sh runs fx_handover_brief_body with the programs the bash ran
-# stubbed. It comes before the handover row, whose cmd/swarm/handover*.go would take the entry.
-cmd/swarm/handover_brief*.go internal/rung/brief*.go internal/rung/diff*.go tests/diff_fixtures_handover_brief.sh	tests/escalate_ladder_test.sh tests/step_up_slow_start_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# handover_brief's Go (internal/rung's Brief and Diff): the step-up's rung (cmd/swarm/step_up.go, in process) and
+# restart's restart_fresh run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and restart_test.sh drive
+# through swarm.sh, and nopy_test.sh runs fx_step_up_body with the programs the bash ran stubbed.
+internal/rung/brief*.go internal/rung/diff*.go	tests/escalate_ladder_test.sh tests/step_up_slow_start_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # handover (internal/handover, which the binary's handover entry runs): handover_test.sh drives it through
 # swarm.sh, nopy_test.sh runs fx_handover with python3 stubbed and fx_handover_body with every program the
 # bash started stubbed, and writer_bounds_test.sh runs it with its git, gh and herdr calls hung, to check
