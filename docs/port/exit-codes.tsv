@@ -157,8 +157,10 @@ _has-upstream	1	the board is outside the project's repo, or its main checkout ha
 _heads-green	0	at least one PR, and every head green	cmd/swarm/lead_heads.go:leadHeadsGreen	none
 _heads-green	1	a head red or pending, a URL that is not a PR, or no URL	internal/prqueue/heads.go:HeadsGreen	none
 _heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <seconds>	internal/prqueue/heads.go:HeadsGreen	none
-_held-story	0	the story is held for the lead with held_for: <cause>, logged held and said so	bin/lib/lifecycle.sh:held_story	tests/close_arms_test.sh
-_held-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
+_held-story	0	the story is held for the lead with held_for: <cause>, logged held and said so	internal/leadblock/held.go:Held	tests/close_arms_test.sh
+_held-story	1	its PR list is not gh's, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	cmd/swarm/held_story.go:heldStoryRun	none
+_held-story	2	fewer than two arguments or more than three, or an empty slug or cause; says so	cmd/swarm/held_story.go:heldStoryRun	none
+_held-story	143	a TERM (129 a HUP, 130 an INT) came while it held the story: the hold is written whole, then it exits	cmd/swarm/held_story.go:heldStoryHold	none
 _impossible-story	0	the story is held for the lead and said so	bin/lib/lifecycle.sh:impossible_story	tests/close_arms_test.sh
 _impossible-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
 _init-check	0	the cwd is the git root and the project's root; prints nothing	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
