@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,17 +15,18 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
 	"github.com/redscaresu/swarm-dev/internal/closepanes"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/ladder"
 )
 
 // closeTestSwarm is a bin/swarm.sh that logs each call to calls beside it, its arguments joined by |,
-// then answers as the arm would: _ladder-step exits the number in ladder (1, the ladder off, with
-// none), _review-pass fails (not reviewed), _api-stopped passes (a turn stopped on an API error), and
+// then answers as the arm would: _step-up exits the number in ladder (1, a refusal, with none),
+// _review-pass fails (not reviewed), _api-stopped passes (a turn stopped on an API error), and
 // _conduct-epic prints the name without conduct-. Every other arm prints nothing and exits 0.
 const closeTestSwarm = `#!/usr/bin/env bash
 d="$(dirname "$0")"
 (IFS='|'; printf '%s\n' "$*") >> "$d/calls"
 case "$1" in
-  _ladder-step) exit "$(cat "$d/ladder" 2>/dev/null || echo 1)" ;;
+  _step-up) exit "$(cat "$d/ladder" 2>/dev/null || echo 1)" ;;
   _review-pass) exit 1 ;;
   _conduct-epic) echo "${2#conduct-}" ;;
 esac
@@ -152,8 +154,11 @@ func (f *closeTestFx) calls() string {
 	return string(data)
 }
 
-// ladder makes the stub's _ladder-step exit code.
+// ladder turns the ladder on with s's builder on sonnet, so a step-up of s is due, and makes the stub's
+// _step-up exit code.
 func (f *closeTestFx) ladder(code string) {
+	f.c.frame.settings = append(f.c.frame.settings, setting{key: ladderStepLadderKey, value: "sonnet,opus"})
+	closeTestWrite(f.t, f.proj+"/.swarm/agents.tsv", "2026-12-17\tcode\ts\tclaude\tsonnet\thigh\tsid-s\n")
 	closeTestWrite(f.t, filepath.Join(f.home, "bin", "ladder"), code+"\n")
 }
 
@@ -236,8 +241,8 @@ func TestCloseKeepsABuildWithAnOpenPR(t *testing.T) {
 	}
 }
 
-// A met close of a failed build with no open PR counts it: its idle-no-pr incident and the ladder
-// asked (off), the pane shut, attempts: raised to 1 and the build cleared. Its builder is no escalate
+// A met close of a failed build with no open PR counts it: its idle-no-pr incident, no step-up (the
+// ladder off), the pane shut, attempts: raised to 1 and the build cleared. Its builder is no escalate
 // build, so the escalation, run in process, changes nothing.
 func TestCloseCountsAndClearsAFailedBuild(t *testing.T) {
 	f := closeTestSetup(t)
@@ -247,7 +252,6 @@ func TestCloseCountsAndClearsAFailedBuild(t *testing.T) {
 	}
 	want := strings.Join([]string{
 		"_record-incident|s|idle-no-pr: closed (met) with no open or merged PR on story/s|s",
-		"_ladder-step|s|no-pr",
 	}, "\n") + "\n"
 	if f.calls() != want {
 		t.Errorf("swarm.sh was given:\n%s\nwant:\n%s", f.calls(), want)
@@ -386,18 +390,25 @@ func TestCloseRefusedCutNameDies(t *testing.T) {
 	}
 }
 
-// A step-up that failed partway, or another one running, ends the close with its die before the pane
-// shuts.
+// A step-up that failed partway, or another one holding s's step lock, ends the close with its die
+// before the pane shuts.
 func TestCloseLadderPartwayAndBusyDie(t *testing.T) {
-	for _, tc := range []struct{ code, why string }{
-		{"4", "close: s's step-up failed partway, after its builder was closed, so nothing more was closed or counted; wait --lead tells the lead, so leave s alone"},
-		{"5", "close: another step-up or a restart of s is running and may be starting its next builder, so nothing was closed or counted: wait on s, then close it if it still needs closing"},
+	for _, tc := range []struct {
+		code string
+		held bool
+		why  string
+	}{
+		{"4", false, "close: s's step-up failed partway, after its builder was closed, so nothing more was closed or counted; wait --lead tells the lead, so leave s alone"},
+		{"0", true, "close: another step-up or a restart of s is running and may be starting its next builder, so nothing was closed or counted: wait on s, then close it if it still needs closing"},
 	} {
 		f := closeTestSetup(t)
 		f.prs, f.found = closeTestClosedPRs, closeagent.FailedBuild
 		f.ladder(tc.code)
+		if tc.held {
+			closeTestWrite(t, filepath.Join(ladder.LockDir(f.proj, "s"), "pid"), strconv.Itoa(os.Getppid())+"\n")
+		}
 		if code := f.close("s"); code != closeDied || f.err.String() != "swarm: "+tc.why+"\n" || len(f.shuts) != 0 {
-			t.Errorf("ladder exit %s: close exited %d, said %q, shut %v; want %d, %q, nothing", tc.code, code, f.err.String(), f.shuts, closeDied, tc.why)
+			t.Errorf("step-up exit %s, lock held %v: close exited %d, said %q, shut %v; want %d, %q, nothing", tc.code, tc.held, code, f.err.String(), f.shuts, closeDied, tc.why)
 		}
 	}
 }

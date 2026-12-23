@@ -655,23 +655,26 @@ func (r tellRules) TopRungSince(slug string) string {
 	return eventreads.TopRungSince(c.store, c.frame.eventsLog, slug, report.AgentName(slug))
 }
 
-// TopRungHold is `_top-rung-hold`: 0 held it; its refusal's own line (top_rung_hold's "was not held")
-// lets the findings go; any other failure is a die, which it already printed.
+// TopRungHold is topRungHoldRun, the hold leadblock.Hold runs in this process: held, or nothing held
+// (its refusal already said on stderr), so the findings go; or its die, which the tell prints as its own.
 func (r tellRules) TopRungHold(slug, findings string, round int) (tellrounds.Hold, string) {
-	c := r.w.c
-	code, last := c.bridgeLast(func(b *call) int { return b.swarm(c.stdout, "_top-rung-hold", slug, findings, strconv.Itoa(round)) })
+	held, err := topRungHoldRun(r.w.c, slug, findings, strconv.Itoa(round))
 	switch {
-	case code == 0:
+	case err != nil:
+		return tellrounds.HoldDied, err.Error()
+	case held:
 		return tellrounds.Held, ""
-	case last == "tell: "+slug+" was not held for the lead (see above), so its findings go as usual":
-		return tellrounds.NotHeld, ""
 	}
-	r.w.printed = last
-	return tellrounds.HoldDied, last
+	return tellrounds.NotHeld, ""
 }
 
+// LadderStep is newLadderStep's step on the tell's call: a frame it cannot read is its die, already printed.
 func (r tellRules) LadderStep(slug, trigger, findings string) int {
-	return r.w.c.swarm(r.w.c.stdout, "_ladder-step", slug, trigger, findings)
+	step, err := newLadderStep(r.w.c)
+	if err != nil {
+		return r.w.c.die(1, "_ladder-step: "+err.Error())
+	}
+	return step(slug, trigger, findings)
 }
 
 // FindingsGoal is `_findings-goal` to the delivery's pane (TELL_PANE): its die, already printed, on a failure.

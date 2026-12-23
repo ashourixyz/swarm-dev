@@ -238,6 +238,10 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 	if err != nil {
 		return closeagent.CloseDeps{}, err
 	}
+	step, err := newLadderStep(c)
+	if err != nil {
+		return closeagent.CloseDeps{}, err
+	}
 	p, err := panes(all)
 	if err != nil {
 		return closeagent.CloseDeps{}, err
@@ -259,14 +263,14 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 		ImpossibleStory: func(slug, prs string, listed bool) error {
 			return impossibleStoryClose(c, writer, leadblock.ImpossibleInput{Slug: slug, PRs: prs, Listed: listed})
 		},
-		HeldStory: func(slug, cause, prs string) error { return closeArm(c, c.stdout, "_held-story", slug, cause, prs) },
+		HeldStory: func(slug, cause, prs string) error { return heldStoryHold(c, writer, slug, cause, prs) },
 		EscalateStory: func(slug string, attempt int, prs string) error {
 			return escalateStory(c, writer, slug, strconv.Itoa(attempt), prs)
 		},
 		RecordIncident: func(name, outcome, slug string) error {
 			return closeArm(c, c.stdout, "_record-incident", name, outcome, slug)
 		},
-		LadderStep: func(slug, trigger string) int { return c.swarm(c.stdout, "_ladder-step", slug, trigger) },
+		LadderStep: func(slug, trigger string) int { return step(slug, trigger, "") },
 		Role:       closePanesRole(c),
 		Out:        c.stdout, Err: c.stderr,
 	}, nil
