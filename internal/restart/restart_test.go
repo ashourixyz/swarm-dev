@@ -97,7 +97,7 @@ func TestRestartStopFreesTheLock(t *testing.T) {
 	}
 }
 
-// If the wait stops taking SWARM_RESTART_READ_WAIT's value over HERDR_LIST_WAIT, or an empty one over
+// If the wait stops taking the read-wait setting's value over HERDR_LIST_WAIT, or an empty one over
 // the default, the lines name the wrong wait: this goes red.
 func TestReadWait(t *testing.T) {
 	for _, tc := range []struct{ setting, want string }{{"", "30"}, {"7", "7"}, {"0.5", "0.5"}} {

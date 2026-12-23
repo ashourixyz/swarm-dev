@@ -88,8 +88,8 @@ type Deps struct {
 	Out      func(line string)
 }
 
-// ReadWait is the wait restart's reads take, as bash spells it: setting (SWARM_RESTART_READ_WAIT,
-// which the wiring reads) unless it is empty, else herdrListWait (HERDR_LIST_WAIT).
+// ReadWait is the wait restart's reads take, as bash spells it: setting (restart's read-wait setting,
+// which the wiring reads from the environment) unless it is empty, else herdrListWait (HERDR_LIST_WAIT).
 func ReadWait(setting string, herdrListWait int) string {
 	if setting != "" {
 		return setting
