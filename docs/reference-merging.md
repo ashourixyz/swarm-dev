@@ -1295,7 +1295,7 @@ project. A second one, while the first runs, prints the running one's pid and lo
 nothing. It exits 0 when the running one moves its agents too (the same epic, or every agent), and
 1 when it does not: `<epic> was not moved; run it again once the running one ends`. A pid file
 whose process is no longer a `swarm.sh upgrade` counts as none running.
-So does one whose `ps` read fails or takes over 10 seconds, so a second upgrade then takes the pid file over.
+So does one whose `ps` read fails or takes over 10 seconds, and a second upgrade then takes the pid file over.
 While it runs, `swarm.sh
 status` names it, its epic, and that epic's agents not yet on the version it moves them to.
 upgrade first checks the
