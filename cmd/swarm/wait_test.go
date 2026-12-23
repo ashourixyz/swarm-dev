@@ -3,13 +3,18 @@ package main
 import (
 	"bytes"
 	"context"
+	"os"
 	"reflect"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/waitagent"
 )
 
 // The wait's stall check, over stallReadsDeps: a builder with no sign but the wait's start 46 minutes
@@ -80,6 +85,59 @@ func TestWaitStallRowsFresh(t *testing.T) {
 	stallReadsTestWrite(t, s.proj+"/docs/stories/s.md", "---\nstatus: ready\nkind: code\nprs: ["+pr+"]\n---\n\n# s\n")
 	if got, ok := w.agentStalled("s", stallReadsTestNow.Add(-46*time.Minute).Unix(), "w:2"); ok || len(s.gh) != 1 {
 		t.Errorf("a PR opened during the wait: %q, %v, gh calls %q; want no stall, and its PR read", got, ok, s.gh)
+	}
+}
+
+// The session read's claude agents --json runs in a process group of its own, so the wait's signal
+// catch ends a child claude started too, not claude alone: the stub leaves a sleep holding its output.
+// With the read outside a group (ClaudeAgents), the sleep outlives the cancel and this goes red.
+func TestWaitSessionStateEndsClaudesChild(t *testing.T) {
+	dir := t.TempDir()
+	pidFile := dir + "/child.pid"
+	stub := "#!/bin/sh\nsleep 30 &\necho $! > " + pidFile + "\nwait\n"
+	if err := os.WriteFile(dir+"/claude", []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	ctx, cancel := context.WithCancel(context.Background())
+	w := &waitWire{c: waitTestCall(t), runner: herdr.Runner{Group: true, Ctx: ctx}}
+	go func() {
+		for i := 0; i < 100; i++ {
+			if _, err := os.Stat(pidFile); err == nil {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		cancel()
+	}()
+	if got := w.sessionState("s"); got != "herdr" {
+		t.Errorf("no recorded session: %q, want herdr", got)
+	}
+	data, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(data)))
+	for i := 0; i < 50 && syscall.Kill(pid, 0) == nil; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if syscall.Kill(pid, 0) == nil {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+		t.Error("claude's child still ran after the catch ended the read")
+	}
+}
+
+// A slice under waitWakeFloorMs is a pass due at once, as bash's settle never waited one; a longer one
+// with no herdr socket leaves herdr agent wait its whole length. With the floor gone, the first row
+// goes red.
+func TestWaitWakeFloor(t *testing.T) {
+	w := &waitWire{c: waitTestCall(t)}
+	s := waitagent.AgentSettle{Name: "s", Target: "w:7"}
+	if k, ok := w.wake(s, waitWakeFloorMs-1, 0, false); !ok || k != (waitagent.SettleWake{}) {
+		t.Errorf("a %d ms slice: %+v, %v; want a pass due with no wait", waitWakeFloorMs-1, k, ok)
+	}
+	if k, ok := w.wake(s, waitWakeFloorMs, 0, false); ok || k.Wait != waitWakeFloorMs {
+		t.Errorf("a %d ms slice with no socket: %+v, %v; want herdr agent wait for it", waitWakeFloorMs, k, ok)
 	}
 }
 

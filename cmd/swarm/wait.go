@@ -49,6 +49,12 @@ import (
 // freeNameWait bounds it for read_state: bash put no bound on it.
 const waitClaudeBound = 30 * time.Second
 
+// waitWakeFloorMs is the shortest slice the wait sleeps out on herdr: one shorter is a pass due at
+// once, with no herdr call. Bash's settle never waited one, as its now_ms (a python3 start) took
+// longer, so the slice had ended by the time it read the clock; the Go's clock would have it start a
+// herdr agent wait for a millisecond, or not, by where the millisecond turned.
+const waitWakeFloorMs = 10
+
 // waitConductorArgs are _wait-conductor's least and most arguments: <name> <ms> [<report>].
 const (
 	waitConductorLeast = 2
@@ -591,13 +597,13 @@ func (w *waitWire) isBuilder(name string) bool {
 // listing that cannot be read is unknown.
 func (w *waitWire) sessionState(name string) string {
 	c := w.c
-	ctx, cancel := context.WithTimeout(context.Background(), waitClaudeBound)
-	defer cancel()
-	listing, err := w.runner.ClaudeAgents(ctx)
-	if err != nil {
-		listing = nil
+	// In a process group of its own, which the bound and the signal catch kill whole, as kill_tree did.
+	r := w.runner.ClaudeAgentsWithin(waitClaudeBound)
+	listing := ""
+	if r.Err == nil && r.Exit == 0 {
+		listing = r.Stdout
 	}
-	st, ok := sessions.SessionState(sessions.Sessions{Store: c.store}.SessionID(c.frame.agentsLog, name), string(listing))
+	st, ok := sessions.SessionState(sessions.Sessions{Store: c.store}.SessionID(c.frame.agentsLog, name), listing)
 	switch {
 	case !ok:
 		return sessionHerdr
@@ -656,9 +662,13 @@ func (w *waitWire) turnIdle(name string) bool {
 
 // wake is poll_loop: the binary's quiet slices on herdr's event stream for ms, none past deadline,
 // true when a pass is due; idle on a builder's wait --idle. With no socket, on a wait --past, or a
-// stream that fails, false, with how long herdr agent wait is to wait in its place.
+// stream that fails, false, with how long herdr agent wait is to wait in its place. A slice under
+// waitWakeFloorMs is a pass due at once.
 func (w *waitWire) wake(s waitagent.AgentSettle, ms, deadline int64, idle bool) (waitagent.SettleWake, bool) {
 	c := w.c
+	if ms < waitWakeFloorMs {
+		return waitagent.SettleWake{}, true
+	}
 	socket := c.frame.env[waitSocketEnv]
 	if w.past.Sha != "" || !w.isSocket(socket) {
 		return waitagent.SettleWake{Wait: ms}, false
