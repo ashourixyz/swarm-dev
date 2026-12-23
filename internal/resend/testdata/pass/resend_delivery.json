@@ -1,0 +1,38 @@
+{
+ "fixture": "fx_resend_delivery",
+ "agents": [
+  {
+   "name": "rsa",
+   "pane": "w:p1",
+   "status": "idle",
+   "box": "╭───╮\n│ Claude Code │\n╰───╯\n\n────\n❯ [Pasted text #1 +40 lines]\n────\n"
+  }
+ ],
+ "own": "w:p1",
+ "events": [
+  [
+   "story",
+   "rsa",
+   "ok"
+  ]
+ ],
+ "want": {
+  "calls": [
+   "herdr agent read w:p1 --source recent-unwrapped",
+   "herdr pane send-keys w:p1 Enter"
+  ],
+  "resent": [
+   "rsa\t<time>\tstory\t1\tpending",
+   "rsa\t<time>\tstory\t1\tresent",
+   "rsa\t<time>\tstory\t1"
+  ],
+  "events": [
+   [
+    "resend",
+    "rsa",
+    "ok"
+   ]
+  ],
+  "markers": {}
+ }
+}
