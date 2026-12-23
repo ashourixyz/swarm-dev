@@ -115,16 +115,6 @@ func TestLeadReadsAgentParse(t *testing.T) {
 		t.Errorf("build-exists %v, %v, args %q", be, err, s.args)
 	}
 
-	s = &leadReadsStub{out: "upgrade\t- pid 42, log /l\n"}
-	up, on, err := leadReadsUpgrade(s.run)
-	if err != nil || !on || up != "- pid 42, log /l" || !slices.Equal(s.args, []string{"upgrade"}) {
-		t.Errorf("upgrade %q, %v, %v, args %q", up, on, err, s.args)
-	}
-	s = &leadReadsStub{}
-	if up, on, err := leadReadsUpgrade(s.run); err != nil || on || up != "" {
-		t.Errorf("no upgrade: %q, %v, %v", up, on, err)
-	}
-
 	s = &leadReadsStub{out: "manual-slug\ta1\ts1\t0\nmanual-slug\ta2\t-\t0\nmanual-slug\ta3\t-\t1\n"}
 	ms, err := leadReadsManualSlug(s.run, []string{"a1", "a2", "a3"})
 	want := []leadReadsManual{{"s1", true}, {"", true}, {"", false}}
@@ -208,13 +198,11 @@ func TestLeadReadsRefusals(t *testing.T) {
 		"a failed process-info":        leadReadsErr(leadReadsProcessInfo(fail, "p", 10)),
 		"a failed builder-model":       leadReadsErr(leadReadsBuilderModel(fail, []string{"s1"})),
 		"a failed build-exists":        leadReadsErr(leadReadsBuildExists(fail, "/r", []string{"s1"})),
-		"a failed upgrade":             leadReadsUpgradeErr(leadReadsUpgrade(fail)),
 		"a failed manual-slug":         leadReadsErr(leadReadsManualSlug(fail, []string{"a1"})),
 		"a failed pr-held":             leadReadsErr(leadReadsPRHeld(fail, []string{"u"})),
 		"claude-agents, another key":   leadReadsErr(leadReadsClaudeAgents(canned("process-info\t{}\n"), 10)),
 		"a short builder-model":        leadReadsErr(leadReadsBuilderModel(canned("builder-model\ts1\topus\n"), []string{"s1", "s2"})),
 		"a build-exists exit of 2":     leadReadsErr(leadReadsBuildExists(canned("build-exists\ts1\t2\n"), "/r", []string{"s1"})),
-		"two upgrades":                 leadReadsUpgradeErr(leadReadsUpgrade(canned("upgrade\t- pid 1, log a\nupgrade\t- pid 2, log b\n"))),
 		"a manual-slug with no exit":   leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta1\ts1\n"), []string{"a1"})),
 		"a manual-slug for another":    leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta2\t-\t1\n"), []string{"a1"})),
 		"a manual-slug bad exit":       leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta1\t-\t3\n"), []string{"a1"})),
@@ -233,9 +221,6 @@ func TestLeadReadsRefusals(t *testing.T) {
 
 // leadReadsErr is the error of a func's two results.
 func leadReadsErr[T any](_ T, err error) error { return err }
-
-// leadReadsUpgradeErr is the error of leadReadsUpgrade's three results.
-func leadReadsUpgradeErr(_ string, _ bool, err error) error { return err }
 
 // leadReadsArm is a runner that starts the real arm in fx's project.
 func leadReadsArm(t *testing.T, fx nextArmsFx) leadReadsRunner {
@@ -322,9 +307,6 @@ func TestLeadReadsAgentArm(t *testing.T) {
 	}
 	if got, err := leadReadsBuildExists(run, fx.proj, []string{"s1"}); err != nil || !slices.Equal(got, []bool{false}) {
 		t.Errorf("build-exists %v, %v", got, err)
-	}
-	if got, on, err := leadReadsUpgrade(run); err != nil || on || got != "" {
-		t.Errorf("upgrade %q, %v, %v", got, on, err)
 	}
 	want := []leadReadsManual{{"s1", true}, {"", false}}
 	if got, err := leadReadsManualSlug(run, []string{"s1", "review-s1"}); err != nil || !slices.Equal(got, want) {

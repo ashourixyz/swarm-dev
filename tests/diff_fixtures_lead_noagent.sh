@@ -71,8 +71,9 @@ case "$1 $2" in
 esac
 STUB
 }
-# na_ps_pids — the ps stub answers `ps -p <pid>` from ${FXD}/ps too (upgrade_holder's read), with that line's
-# command, and fails for a pid it does not list; every other read is lp_ps_stub's.
+# na_ps_pids — the ps stub answers `ps -p <pid>` from ${FXD}/ps too (the read of a tree whose upgrade_holder is
+# still bash; the binary's _pid-lock reads the -A list), with that line's command, and fails for a pid it does
+# not list; every other read is lp_ps_stub's.
 na_ps_pids() {
   printf '#!/bin/sh\nFX=%s; PS=%s\n' "${FXD}" "$(command -v ps)" > "${ROOT}/bin/ps"
   cat >> "${ROOT}/bin/ps" <<'STUB'

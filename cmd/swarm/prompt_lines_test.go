@@ -254,21 +254,33 @@ func TestPromptLinesMarkTakesTheNewestLine(t *testing.T) {
 	}
 }
 
-// If an upgrade's holder read that fails let the poll read panes, the restarts the upgrade makes would
-// read as stops and wake the lead; if it dropped the last poll's lines, they would wake it again after:
-// this goes red. With .swarm/upgrade.pid there and the read failing, the poll keeps LEAD_SEEN's prompt:
-// line and says why.
-func TestPromptLinesUpgradeReadFails(t *testing.T) {
-	root, list := promptLinesTestPoll(t,
-		promptLinesTestAgent{name: "pla", pane: "w:p1", status: "blocked", screen: promptLinesTestPrompt, session: "s-a"})
-	nextTestWrite(t, filepath.Join(root, ".swarm", "upgrade.pid"), "1 - log\n")
-	seen := "prompt: old (prompt), exit: the user answers it in pane w:p9"
-	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "seen"), seen+"\nstuck: other\n")
-	c, out, errs := promptLinesTestCall(root, leadLinesTestHome(t, "exit 1"), list, promptLinesTestArgs(root, "w:p1", "20", promptLinesTestPS(t, root, ""))...)
-	if code := promptLinesCmd(c); code != 0 || out.String() != seen+"\n" || !strings.Contains(errs.String(), "as an upgrade running would") {
-		t.Errorf("exit %d, printed %q, said %q; want 0, LEAD_SEEN's prompt: line and why", code, out.String(), errs.String())
+// If the poll stopped reading the upgrade's holder, the restarts an upgrade makes would read as stops
+// and wake the lead; if it read every upgrade.pid as a running upgrade, a dead one's file would keep
+// the poll from reading any pane: this goes red. With .swarm/upgrade.pid naming a pid ps lists as
+// swarm.sh upgrade (pidlock.UpgradeHolder, read in-process), the poll keeps LEAD_SEEN's prompt: line
+// and reads no pane; with it naming a pid that runs something else, pla's pane is read.
+func TestPromptLinesUpgradeRunning(t *testing.T) {
+	pidLockTestPS(t)
+	for _, tc := range []struct {
+		pid  string
+		want func(out string) bool
+	}{
+		{pidLockTestUpgrade, func(out string) bool { return out == promptLinesTestSeen+"\n" }},
+		{pidLockTestOther, func(out string) bool { return strings.Contains(out, "prompt: pla (prompt)") }},
+	} {
+		root, list := promptLinesTestPoll(t,
+			promptLinesTestAgent{name: "pla", pane: "w:p1", status: "blocked", screen: promptLinesTestPrompt, session: "s-a"})
+		nextTestWrite(t, filepath.Join(root, ".swarm", "upgrade.pid"), tc.pid+" - log\n")
+		nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "seen"), promptLinesTestSeen+"\nstuck: other\n")
+		c, out, errs := promptLinesTestCall(root, leadLinesTestHome(t, "exit 1"), list, promptLinesTestArgs(root, "w:p1", "20", promptLinesTestPS(t, root, ""))...)
+		if code := promptLinesCmd(c); code != 0 || !tc.want(out.String()) {
+			t.Errorf("upgrade.pid naming %s: exit %d, printed %q, said %q", tc.pid, code, out.String(), errs.String())
+		}
 	}
 }
+
+// promptLinesTestSeen is a prompt: line the last poll printed, for a pane no agent of the test is in.
+const promptLinesTestSeen = "prompt: old (prompt), exit: the user answers it in pane w:p9"
 
 // If _resend-busy's exits ran together, resend_busy would read a check that failed as no delivery and
 // send an Enter while a tell types its brief: this goes red. A tell to pla is busy (0), none to plb is

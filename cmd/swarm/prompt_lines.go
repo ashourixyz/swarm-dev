@@ -13,13 +13,14 @@ package main
 //     no_agent_exit (no_agent.go's wire);
 //   - ps through the herdr adapter's ProcessesWide, only when no list was handed in and a candidate
 //     needs it, and each pane read through its ReadPane, within RESEND_HERDR_WAIT;
-//   - upgrade_holder and manual_slug with is_builder through the _lead-reads bridge, and lead_sleep_exit
-//     through _lead-starts, each asked only when a line needs it.
+//   - upgrade_holder in-process (internal/pidlock's UpgradeHolder, its ps read pid_lock.go's), only
+//     while .swarm/upgrade.pid is a file;
+//   - manual_slug with is_builder through the _lead-reads bridge, and lead_sleep_exit through
+//     _lead-starts, each asked only when a line needs it.
 //
 // A bridge read that fails gives the answer that hands the stop to a person, never one that closes a
-// pane or restarts an agent, and says so on stderr: no upgrade answer keeps the last poll's prompt:
-// lines, no manual-slug answer is a builder of no ready story, and no sleep-exit answer has the lead
-// read the pane before it resumes the agent.
+// pane or restarts an agent, and says so on stderr: no manual-slug answer is a builder of no ready
+// story, and no sleep-exit answer has the lead read the pane before it resumes the agent.
 
 import (
 	"bytes"
@@ -35,6 +36,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/leadprompt"
 	"github.com/redscaresu/swarm-dev/internal/noagent"
+	"github.com/redscaresu/swarm-dev/internal/pidlock"
 )
 
 // The entries.
@@ -256,17 +258,10 @@ func promptLinesBedrockOn(getenv func(string) string) bool {
 }
 
 // upgrading is `[[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]`: true while an upgrade runs
-// here. A holder read that fails counts as one running, so the poll keeps its prompt: lines.
+// here, read in-process (pidlock.UpgradeHolder). A ps read that fails names none, as upgrade_holder's did.
 func (x *promptLinesWire) upgrading() bool {
-	if !x.c.store.IsFile(x.c.frame.project + noAgentUpgradePID) {
-		return false
-	}
-	_, ok, err := leadReadsUpgrade(leadLinesReads(x.c))
-	if err != nil {
-		x.warn(errors.New(err.Error() + ", so the poll kept its prompt: lines as an upgrade running would"))
-		return true
-	}
-	return ok
+	file := x.c.frame.project + noAgentUpgradePID
+	return x.c.store.IsFile(file) && pidlock.UpgradeHolder(pidLockReads(x.c), file) != ""
 }
 
 // rows is the candidates: _stuck-rows' run over the agent list, in-process. A list that could not be

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# lead_ps_bounds_test.sh — wait --lead's three ps reads each end within LEAD_PS_WAIT (10 s), and a cut
-# read fails as a ps that failed does: poll_ps' read (-A -ww -o command=) cut, the resend pass reads no
-# pane and leaves .swarm/lead/resend as it was; main_red_fix's (-A -ww -o pid=,command=) cut, a red base
-# row with a live run keeps its row and pid and no fix-main starts; lead_holder's (-p) cut, the pid file
-# of a live stand-in wait --lead is taken over with no USR1 sent to it. Each lever of wait_lead_fixture.sh's
+# lead_ps_bounds_test.sh — wait --lead's three ps reads each end within 10 s (LEAD_PS_WAIT, and for
+# lead_holder's the binary's own bound), and a cut read fails as a ps that failed does: poll_ps' read
+# (-A -ww -o command=) cut, the resend pass reads no pane and leaves .swarm/lead/resend as it was;
+# main_red_fix's (-A -ww -o pid=,command=) cut, a red base row with a live run keeps its row and pid and no
+# fix-main starts; the pid file's holder read (the binary's _pid-lock, -A -ww -o pid=,command= too) cut,
+# the pid file of a live stand-in wait --lead is taken over with no USR1 sent to it. Each lever of wait_lead_fixture.sh's
 # ps stub hangs one form for 60 s and logs each read it hangs; each run takes at least 10 s and at most
 # 10 s for each read logged, plus 15 s. Each case runs once with its lever off first, to show the run
 # would have read the pane, started a run, or stopped the stand-in.
-# gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh).
+# gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -89,7 +90,8 @@ check "and the run ends within 10 s a hung read, plus 15 s" bounded
 fix_stop; rm -rf "${LOCK}"
 git -C "${P}" remote remove origin; rm -f "${FX}"/base.* "${FX}/default"
 
-# --- lead_holder: a live stand-in wait --lead holds the pid file. It ignores USR1 but logs each one, so
+# --- the pid file's holder read (pid_lock and lead_holder, through the binary's _pid-lock): a live stand-in
+# wait --lead holds the pid file. No red base is there, so main_red_fix reads no ps. It ignores USR1 but logs each one, so
 # with ps answering the run stops it by KILL, 5 s on.
 # standin — start the stand-in, its command line holding swarm.sh wait --lead, and name it in the pid file.
 standin() {
@@ -105,8 +107,8 @@ check "ps answering, the run stops the earlier one" grep -qF "stopping the earli
 check "which got a USR1" test -s "${ROOT}/usr1"
 wait "${spid}" 2>/dev/null || true; spid=""
 fresh; standin
-hung ps.hang.p 0
-check "ps -p hung, the run takes the pid file over without stopping the stand-in" \
+hung ps.hang.pidcmd 0
+check "ps -A -ww -o pid=,command= hung, the run takes the pid file over without stopping the stand-in" \
   bash -c "! grep -q 'earlier run' '${ROOT}/out' && [[ \"\$(cat '${P}/.swarm/lead/pid' 2>/dev/null)\" != '${spid}' ]]"
 check "which got no USR1" test ! -e "${ROOT}/usr1"
 check "and lives" kill -0 "${spid}"
