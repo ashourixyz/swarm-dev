@@ -202,7 +202,6 @@ case "$1" in
   _conduct-epic) echo e ;;
   _review-round) echo 2 ;;
   _api-stopped|_ladder-step) exit 1 ;;
-  _top-rung-since) echo ;;
   _record-incident|_findings-goal|_tell-queue-check|_note-wake) ;;
   *) exit 9 ;;
 esac
@@ -431,7 +430,7 @@ func TestTellIdleReportGetsTellHerdrWait(t *testing.T) {
 // If the ladder's arms run with escalate_ladder empty, or not once it is set, this goes red.
 func TestTellLadderArmsOnlyWithALadder(t *testing.T) {
 	t.Parallel()
-	ladder := regexp.MustCompile(`(?m)^_(top-rung-since|top-rung-hold|ladder-step) `)
+	ladder := regexp.MustCompile(`(?m)^_(top-rung-hold|ladder-step) `)
 	for _, set := range []string{"", "sonnet,opus"} {
 		f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
 		cfg := []string{"escalate_ladder=" + set, "step_up_findings=3", "top_rung_rounds=2", "goal=off"}
