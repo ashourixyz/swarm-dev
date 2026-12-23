@@ -209,23 +209,26 @@ func agentResumeErr(n int) string {
 	return fmt.Sprintf("swarm: b1: its turn stopped on an API error; told it to carry on (%d/3)\n", n)
 }
 
+// The first resume reads the pane once, for the sum it keeps, as bash's [[ -z "${resumed_sum}" || ...
+// ]] read none before it; each later one reads it twice, to compare and to keep. With a read before
+// the first resume too, each settle would hold the next sum along, and this goes red.
 func TestAgentThreeResumesThenStuck(t *testing.T) {
 	f := &agentFake{steps: agentSteps("api error", "api error", "api error", "api error"),
-		sums: []string{"a", "a", "b", "b", "c", "c", "d", "d"}}
+		sums: []string{"a", "b", "b", "c", "c", "d", "d"}}
 	f.run(t, false, "stuck: api error\n", AgentStuck)
 	if f.delivers != AgentAPIResumes {
 		t.Errorf("delivers = %d; want 3, none for the fourth stop", f.delivers)
 	}
 	f.wantEvents(t, "resume b1", "resume b1", "resume b1")
 	f.wantErr(t, agentResumeErr(1)+agentResumeErr(2)+agentResumeErr(3))
-	if f.settles[1].ResumedSum != "a" || !f.settles[1].Wake {
-		t.Errorf("second settle = %+v; want the resumed sum a and wake", f.settles[1])
+	if f.settles[1].ResumedSum != "a" || !f.settles[1].Wake || f.settles[2].ResumedSum != "b" {
+		t.Errorf("settles = %+v; want the resumed sums a then b, and wake", f.settles[1:3])
 	}
 }
 
 func TestAgentOrdinaryTurnResetsResumes(t *testing.T) {
 	f := &agentFake{steps: agentSteps("api error", "api error", "idle", "api error", "api error", "api error", "api error"),
-		sums:   []string{"a", "a", "b", "b", "c", "c", "d", "d", "e", "e", "f", "f"},
+		sums:   []string{"a", "b", "b", "c", "d", "d", "e", "e", "f", "f"},
 		kinds:  [][2]string{{"", ""}},
 		reason: agentReason}
 	f.run(t, false, "stuck: api error\n", AgentStuck)

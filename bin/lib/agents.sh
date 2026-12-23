@@ -15,10 +15,11 @@
 #     Claude agent whose login expired as auth, and one whose pane is on the usage-limit screen as usage-limit.
 
 # The stall rule and agent-to-story mapping that `wait --stall` and its readers share live in the
-# binary's internal/stall, run through stall_py (the _stall entry, cmd/swarm/stall.go). herdr gives no
-# time an agent entered its state, so a builder's last sign of life stands in for it.
+# binary's internal/stall, which the wait (cmd/swarm/wait.go) and the stall reads (cmd/swarm/stall_reads.go)
+# run in process. herdr gives no time an agent entered its state, so a builder's last sign of life
+# stands in for it.
 #   stall.StoryFor -> the slug whose agent is <name> (cut at 32 characters, any -doneN dropped),
-#     preferring a story not done, over story_rows. None if none.
+#     preferring a story not done, over the board's story rows. None if none.
 #   stall.SignTime -> an events.tsv line's epoch when it is a sign of life, else none. A
 #     nudge is not one, so `nudge` and `resume` (wait's), `resend` (wait --lead's Enter on a brief left in
 #     an idle pane's input box) and `tell:nudge` (the lead's) lines are skipped, as are
@@ -262,7 +263,7 @@ codex_web_search() {
 }
 
 # CLAUDE_PROJECTS: Claude Code's per-project folders (session transcripts, memory), read by cost, outcomes
-# and wait's login_expired.
+# and wait's login check (cmd/swarm/wait.go).
 CLAUDE_PROJECTS="${CLAUDE_PROJECTS_DIR:-${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/projects}"
 
 # AGENTS_LOG: one line per agent started (date, role, name, kind, model, effort, session), so
@@ -311,22 +312,9 @@ session_state() {
   echo "${out:-unknown}"
 }
 
-# read_state <name> — <name>'s state for a reader that does not wait (tell, free_agent_name):
-# session_state's word for a Claude agent, or `herdr:<herdr's status>` for one herdr answers for
-# (codex, or no session recorded). The one place such a reader takes herdr's status: the binary's
-# _read-state entry (cmd/swarm/free_name.go, internal/agentnames' ReadState). A run that fails, such
-# as one with no binary, is unknown.
-read_state() { ( binary_run _read-state "$1" ) || echo unknown; }
-
-# waiting_for <state> — what a waiting agent waits for (read_state's `waiting: <waitingFor>`), or
+# waiting_for <state> — what a waiting agent waits for (internal/agentnames' ReadState's `waiting: <waitingFor>`), or
 # "a prompt" when its state does not say.
 waiting_for() { local w="${1#waiting: }"; [[ "${w}" != "$1" ]] || w="a prompt"; echo "${w}"; }
-
-# login_expired <name> — succeed when <name>'s Claude session stopped on an expired login: only the
-# user's /login clears it, so nudging or waiting on it is wasted. The binary's _login-expired entry
-# (cmd/swarm/login_expired.go) reads it by internal/sessions' LoginExpired, the last assistant entry or
-# prompt in the session's log, sidechain entries left out, with CLAUDE_PROJECTS taken as a glob pattern.
-login_expired() { binary_run _login-expired "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"; }
 
 # VERSIONS_DIR: the plugin version the agent holding each name started on (a start's record, upgrade).
 # shellcheck disable=SC2034 # read in another file
@@ -471,58 +459,6 @@ session_took() {
     | binary_run _session-took "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "$3" "${4:-}" 2>/dev/null
 }
 
-# IDLE_NUDGES: how many times one `wait` re-prompts a builder that went idle before its story has a
-# PR (its turn died on a dropped stream, or it stopped early): nothing else would wake it. Enough to ride
-# out a dropped stream; few enough that a builder that is truly stuck still comes back to the lead.
-IDLE_NUDGES=3
-
-# nudge_reason <name> — when <name> builds a ready code, docs or chore story that has no open or
-# merged PR (a closed one is an earlier attempt's, closed by a counted close), print why a nudge is
-# sent and succeed. A name with no story (a conductor, hld, a planner) is never nudged, and a repo
-# that cannot be resolved, or a gh or git call that fails (gh cut at WAIT_GH_SECONDS), counts as having a PR.
-nudge_reason() {
-  local slug f src url n
-  slug="$(stall_py story "$1")"; [[ -n "${slug}" ]] || return 1
-  f="${BOARD}/stories/${slug}.md"
-  case "$(fm "${f}" kind)" in ""|code|docs|chore) ;; *) return 1 ;; esac
-  [[ "$(fm "${f}" status)" == ready ]] || return 1   # a story being built stays ready until review
-  src="$(repo_dir "$(fm "${f}" repo)")" || return 1
-  url="$(git -C "${src}" remote get-url origin 2>/dev/null)" || return 1
-  n="$(wait_bound "${WAIT_GH_SECONDS}" gh pr list -R "${url}" --head "story/${slug}" --state all --json state \
-    -q '[.[] | select(.state != "CLOSED")] | length' </dev/null 2>/dev/null)" || return 1
-  [[ "${n}" == 0 ]] || return 1
-  echo "you are idle and story/${slug} has no PR"
-}
-
-# API_RESUMES: how many API-error stops in a row one `wait` resumes before it returns `stuck: api
-# error` for the lead. An API error is transient; one that keeps coming back is not.
-API_RESUMES=3
-API_RESUME_MSG="Your last turn stopped on an API error; carry on where you stopped."
-
-# WAIT_HERDR_SECONDS, WAIT_GH_SECONDS, WAIT_GIT_SECONDS: how long each herdr, gh and git call on wait's
-# path may run (wait_bound, within) before it is killed and read as the failure its caller already handles; a
-# herdr agent wait gets WAIT_HERDR_SECONDS on top of its own --timeout. So a call that never answers
-# ends the wait's pass, not the conductor or review agent waiting on it.
-WAIT_HERDR_SECONDS=10
-WAIT_GH_SECONDS=30
-WAIT_GIT_SECONDS=10
-
-# wait_bound <seconds> <program> <args>... — <program> within <seconds>; or, when the caller has made
-# <program> a function of its own (report_wrappers' herdr and gh, under a report's deadline),
-# that function, which keeps its own deadline and answers: within runs the
-# program, past it, as upgrade_herdr says.
-wait_bound() {
-  local s="$1"; shift
-  if declare -F "$1" >/dev/null; then "$@"; else within "${s}" "$@"; fi
-}
-
-# pane_text <target> — the recent text of the agent's pane, or nothing when herdr cannot read it
-# within WAIT_HERDR_SECONDS.
-pane_text() { wait_bound "${WAIT_HERDR_SECONDS}" herdr agent read "$1" --source recent-unwrapped </dev/null 2>/dev/null || true; }
-
-# pane_sum <target> — the checksum of pane_text, as pane_check takes it.
-pane_sum() { printf '%s' "$(pane_text "$1")" | cksum; }
-
 # PANE_DIR: per agent, a file kept by pane_check: its pane's checksum, when status or
 # wait first saw the pane so (epoch seconds), and the id of the logged stop its turn ended on (stop_id). It
 # moves with the agent when it retires (retire_agent), so its renamed pane logs nothing again, and goes
@@ -546,26 +482,16 @@ pane_stop() { binary_run _pane-stop; }
 # binary's _stop-id entry (cmd/swarm/pane_check.go, internal/screen's StopID) answers.
 stop_id() { binary_run _stop-id "$2" "$3" "$4" <<< "$1"; }
 
-# pane_check <name> <target> [<sum>] — read <target>'s pane once, keep PANE_DIR/<name>, and set the
-# caller's pane_at (when the pane last changed, empty for an empty read), pane_kind (the stop its turn
-# ended on, pane_stop, once herdr says <name> is done or idle; else empty) and pane_line (that stop's
-# line). <sum> is the pane's checksum when wait last resumed it (pane_sum): a pane still that same text
-# is no new stop. The caller's pane_seen and pane_sum are when settle's poll_loop last saw the pane
-# change and its checksum then. A new stop is logged as an incident for <name>, with <name>'s slug= and
-# role=. The binary's _pane-check entry (cmd/swarm/pane_check.go, internal/panecheck's Check) does it
-# all, under PANE_DIR/<name>.lock, so of concurrent readers one logs. It reads herdr itself, within
-# WAIT_HERDR_SECONDS, or in the _next-reads arm within the report's deadline and over its one agent list.
-# Only status and wait call it. With no binary, the $( ) alone dies, and it reads as an empty read.
+# pane_check <name> <target> — read <target>'s pane once, keep PANE_DIR/<name>, and log a new stop its
+# turn ended on (pane_stop, once herdr says <name> is done or idle) as an incident for <name>, with
+# <name>'s slug= and role=. The binary's _pane-check entry (cmd/swarm/pane_check.go, internal/panecheck's
+# Check) does it all, under PANE_DIR/<name>.lock, so of concurrent readers one logs. It reads herdr itself,
+# within 10 s (paneCheckBound), or in the _next-reads arm within the report's deadline and over its one agent
+# list. Only the _next-reads arm calls it: the wait runs the same Check in process (cmd/swarm/wait.go). In a
+# subshell, so a die in binary_run (no binary) ends only it.
 pane_check() {
-  local out
-  pane_kind="" pane_at="" pane_line=""
   [[ -n "$1" ]] || return 0
-  out="$(binary_run _pane-check "$1" "$2" "${3:-}" "${pane_seen:-}" "${pane_sum:-}")" || return 0
-  # Cut at each tab, not read at them: read takes tabs side by side as one, and would lose an empty field.
-  pane_kind="${out%%$'\t'*}"; out="${out#*$'\t'}"
-  pane_at="${out%%$'\t'*}"
-  # shellcheck disable=SC2034 # the caller reads it
-  pane_line="${out#*$'\t'}"
+  ( binary_run _pane-check "$1" "$2" ) > /dev/null || true
 }
 
 # stop_kind <name> <target> — print pane_stop's api-error or model-error when <name>'s turn ended
@@ -577,65 +503,12 @@ pane_check() {
 stop_kind() { ( binary_run _stop-kind "$1" "$2" ); }
 api_stopped() { stop_kind "$1" "$2" > /dev/null; }
 
-# outage_stopped <target> — succeed when <target>'s pane shows its turn ended on a network error and the
-# agents' API answers: the binary's _stuck-kinds reads it as outage (leadqueue.OutageKind), whatever
-# herdr's status. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
-outage_stopped() {
-  local f rc=1
-  f="$(mktemp "${TMPDIR:-/tmp}/swarm-outage.XXXXXX")" || return 1
-  pane_text "$1" > "${f}"
-  [[ "$(binary_run _stuck-kinds "${f}" 2>/dev/null)" != outage* ]] || rc=0
-  rm -f "${f}"; return "${rc}"
-}
-
-# MODEL_ERROR_CHARS: how much of a model-error stop's line `stuck: model error (<line>)` keeps.
-MODEL_ERROR_CHARS=200
-# model_stuck <line> — wait's line for a model-error stop (pane_stop), its line cut to MODEL_ERROR_CHARS.
-model_stuck() { echo "stuck: model error (${1:0:${MODEL_ERROR_CHARS}})"; }
-
-# resume_agent <name> <target> — send API_RESUME_MSG once through deliver_prompt (once: no retry,
-# which would send it twice when the resumed turn errors before herdr shows it working); succeed when
-# herdr took it. Its line then stands in the pane after the error, so api_stopped no longer holds
-# until a new error. deliver_prompt's die ends only the subshell here.
-resume_agent() {
-  local f rc=0
-  f="$(mktemp "${TMPDIR:-/tmp}/swarm-resume.XXXXXX")" || return 1
-  printf '%s\n' "${API_RESUME_MSG}" > "${f}"
-  (deliver_prompt "$1" "${f}" "$2" once) >/dev/null 2>&1 || rc=$?
-  rm -f "${f}"; return "${rc}"
-}
-
-# bg_running <name> [<stall_minutes> [<now>]] — succeed when <name>'s Claude session has a background
-# task (a shell, an async subagent, a monitor) it started and has not yet been told the end of: it is
-# waiting on it. The binary's _bg-running entry (cmd/swarm/bg_running.go, internal/bgtasks) answers,
-# over the session's transcript (<projects>/*/<session>.jsonl, as login_expired finds it). A task is a
-# tool result's backgroundTaskId, an async_launched agentId or a Monitor call's taskId (a task-list
-# tool's taskId is none). A <task-notification> for its <task-id> with a <status> ends it; a check-in on
-# a running shell has no <status> and ends nothing. Sidechain entries are skipped, and a transcript that
-# cannot be read has none. Only a task launched less than TEST_RUN_STALLS (internal/bgtasks'
-# TestRunStalls) times <stall_minutes> (default the config's stall_minutes) before <now> (epoch;
-# default the clock) counts, so a task hung for good stops hiding a stall: a review agent's background
-# shell sat on a read for 17.5 hours, and nothing reported it (#891). A launch entry with no UTC
-# timestamp is too old to count. A background Bash call that is only swarm.sh waits (internal/bgtasks'
-# SwarmWait: wait, watch, wait-pr or merge, each with an end of its own, and shell glue) counts at any
-# age, so a conductor on a long watch is not stuck. A background Bash task whose launch result names its
-# output file (.../tasks/<id>.output) counts only while a process holds that file open (over /proc or
-# lsof): once the task's shell and all it started have exited it is no life, notified or not, as on
-# 2026-11-15, when three builders sat idle for 3 hours on test runs that had ended. A file that is gone,
-# or a process list that cannot be read, leaves the task counting. A test suite still running in the
-# pane has no age limit (test_running). binary_run runs in a subshell of its own: with no binary, or a
-# build that fails, it dies, and that ends the subshell alone, so the session reads as waiting on no task.
-bg_running() {
-  # shellcheck disable=SC2154 # assigned in another file
-  ( binary_run _bg-running "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${2:-${CFG_stall_minutes}}" "${3:-}" )
-}
-
 # between_turns <name> [<herdr status> [<session>]] — succeed when <name> is between turns, though
 # Claude Code may read its session busy: herdr's status for it (<herdr status>, else agent_status) is
 # done or idle, its session's log shows its turn ended (only a check-in on a background task, which
 # ends nothing, may follow), and every background task still live there is a swarm.sh wait, watch or
 # wait-pr (with shell glue), which returns on its own; a background swarm.sh merge keeps it busy. A conductor that ended its turn
-# on its own watch reads so, where bg_running counts the watch at any age (issue 1502). The session is
+# on its own watch reads so, where internal/bgtasks' Running counts the watch at any age (issue 1502). The session is
 # <session>, one the caller read, else the one upgrade_sid finds now (herdr's for the agent's pane, or
 # where a /clear moved agents.tsv's), else agents.tsv's. A status other than done or idle fails before
 # anything more is read. Inside a report (status, next: REPORT_END set), a probe due at or past its
@@ -653,95 +526,10 @@ between_turns() {
   ( binary_run _bg-running --between "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" "${sid}" ) >/dev/null
 }
 
-# turn_stopped <name> — print herdr's status for <name> and succeed when its turn is over with nothing
-# live to wake it, however Claude Code reads its session: herdr's status for it (agent_status) is done or idle, its session's log shows its turn ended, and no background task
-# is live there, a swarm.sh wait or watch included (a task no process holds the output file of has
-# ended). The session is the one agents.tsv records, as session_state reads. The binary's _turn-stopped
-# entry (cmd/swarm/turn_stopped.go, internal/bgtasks' Stopped) answers; no session, or a log it cannot
-# read, fails. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
-turn_stopped() {
-  local st
-  st="$(agent_status "$1")"
-  [[ "${st}" =~ ^(done|idle)$ ]] || return 1
-  ( binary_run _turn-stopped "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" ) || return 1
-  echo "${st}"
-}
-
-# WAIT_STOPPED: set (to anything) for the length of one wait_agent by a conductor's wait --idle
-# (wait_conductor's idle). settle then ends on a busy or unknown session read too, printing herdr's done
-# or idle, once the turn is over with nothing live (turn_stopped): Claude Code can still read the session
-# busy after a background task ended with no notice, which no read of it ever clears.
-WAIT_STOPPED=""
-
-# WAIT_IDLE: `idle` for the length of one wait_agent by a builder's wait --idle (wait_command), else
-# empty. settle then ends on a busy or unknown read too, printing idle, once turn_idle says the turn is
-# over, as tell reads it: background shells, a test run among them, keep the session busy long after.
-WAIT_IDLE=""
-
-# test_running <target> — succeed when a process under pane <target>'s shell runs a test suite, however
-# long ago it started: the agent is working, however quiet (no TEST_RUN_STALLS limit: a builder's own full
-# suite can run for hours). The binary's _test-running entry (cmd/swarm/test_running.go, internal/testrun)
-# answers, over herdr's process info for the pane and one `ps -A -o pid=,ppid=,etime=,command=` read: a
-# test suite is make with a test or check argument, a shell running scripts/test.sh, or the script itself,
-# and a ppid walk goes up from it to herdr's shell_pid. Info or ps that cannot be read (herdr's info within
-# WAIT_HERDR_SECONDS) is no run. Never
-# prints a command. binary_run runs in a subshell of its own: with no binary, or a build that fails, it
-# dies, and that ends the subshell alone, so the pane reads as running no test suite.
-test_running() {
-  ( binary_run _test-running "$(wait_bound "${WAIT_HERDR_SECONDS}" herdr pane process-info --pane "$1" </dev/null 2>/dev/null || true)" )
-}
-
-# usage_state <target> — print `dialog <option>` or `waiting` and succeed when the agent's pane is on
-# Claude Code's usage limit (the binary's _usage-limit, internal/screen's UsageLimit); fail otherwise.
-# With no binary, binary_run's die ends only its side of the pipe, so the pane reads as no limit.
-usage_state() { pane_text "$1" | binary_run _usage-limit; }
-
-# usage_event <name> — log a usage-limit event for <name>, unless its newest events.tsv line is one.
-# ponytail: one wait logs once per limit (its own flag); a new limit with no other event for <name>
-# since the last is not logged again. A reset time in the event would tell them apart.
-usage_event() {
-  awk -F'\t' -v n="$1" '$3 == n { k = $2 } END { exit k == "usage-limit" ? 0 : 1 }' "${EVENTS_LOG}" 2>/dev/null \
-    || record_event usage-limit "$1"
-}
-
 # is_builder <name> — succeed when <name>'s newest agents.tsv line has a building role (BUILDER_ROLES).
 # The binary's _is-builder entry (cmd/swarm/is_builder.go, internal/waitagent's IsBuilder) answers.
 is_builder() {
   binary_run _is-builder "$1"
-}
-
-# pane_quiet <name> <target> — after pane_check: succeed when the caller's pane_at is stall_minutes
-# old, the agent runs no background task (bg_running, one whose process still runs, launched less than
-# TEST_RUN_STALLS times stall_minutes ago or a swarm.sh wait at any age) and its pane runs no test suite (test_running, at any age), setting the caller's
-# state to `stuck: no output for <N>m (<target>)`. An empty read says nothing.
-pane_quiet() {
-  local min
-  [[ -n "${pane_at}" ]] || return 1
-  min=$((($(date +%s) - pane_at) / 60))
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ ${min} -ge ${CFG_stall_minutes} ]] || return 1
-  ! bg_running "$1" || return 1
-  ! test_running "$2" || return 1
-  state="stuck: no output for ${min}m ($2)"
-}
-
-# story_rows — one "slug<TAB>agent name<TAB>status<TAB>prs" line per story, for stall_py story.
-story_rows() {
-  local f r
-  while IFS= read -r f; do
-    r="$(basename "${f}" .md)"
-    printf '%s\t%s\t%s\t%s\n' "${r}" "$(agent_name "${r}")" "$(fm "${f}" status)" "$(fm "${f}" prs)"
-  done < <(board stories)
-}
-
-# stall_py <mode> <args...> — run the binary's _stall entry (cmd/swarm/stall.go, its rules in
-# internal/stall) over EVENTS_LOG: `story <name>` prints the agent's story (stall.StoryFor, over
-# story_rows on its stdin); `age <slug> <name> <sign>...` prints stall.Age, or nothing. With no
-# binary, binary_run's die ends the $(...) a caller runs this in, which then reads nothing.
-stall_py() {
-  local rows=""
-  [[ "$1" != story ]] || rows="$(story_rows)"
-  binary_run _stall "${EVENTS_LOG}" "$@" <<< "${rows}"
 }
 
 # session_mtime <name> — the epoch of the newest entry in <name>'s Claude session log (its agents.tsv
@@ -755,256 +543,16 @@ session_mtime() {
   binary_run _session-mtime "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" || true
 }
 
-# longest_child <name> <target> — what a builder's foreground Bash tool call runs, from the binary's
-# _longest-child entry (cmd/swarm/longest_child.go, its rules in internal/longestchild) over ps,
-# herdr's process info for pane <target> and its last own work (session_mtime):
-# `longest-running: pid <PID>, <N> min: <program> (under <its parents>)`, program names only, or
-# `longest-running: none named (<why>)`: a codex builder (agents.tsv), whose commands are not traced,
-# no Bash tool call running a command, none started since its last own work, or a process list that
-# could not be read (herdr's within WAIT_HERDR_SECONDS). With no binary, binary_run's die ends only the $(...), and the fallback line
-# names none.
-longest_child() {
-  local out
-  if [[ "$(awk -F'\t' -v n="$1" '$3 == n { h = $4 } END { print h }' "${AGENTS_LOG}" 2>/dev/null)" == codex ]]; then
-    echo "longest-running: none named (a codex builder)"; return
-  fi
-  out="$(binary_run _longest-child "$(wait_bound "${WAIT_HERDR_SECONDS}" herdr pane process-info --pane "$2" </dev/null 2>/dev/null)" \
-    "$(session_mtime "$1")")" || true
-  echo "${out:-longest-running: none named (its processes could not be read)}"
-}
-
-# agent_stalled <name> <since> <target> — when <name> is a story's builder that has shown no sign of
-# life for stall_minutes, print how many minutes, then `bg=0 test=0 sign=0`, and succeed. The binary's
-# _agent-stalled entry (cmd/swarm/stall_reads.go, internal/stall's AgentStalled) decides: it counts
-# <since> (epoch: when the wait began), its story's worktree's last commit or edit (the first 300 of its
-# changed and untracked files) and its newest own work across its session log and its subagents' logs as
-# signs. Only once the rest already looks stalled is pane <target> asked whether it runs a test suite (at
-# any age), and its transcript whether it waits on a background task of its own (one whose process still
-# runs, launched less than TEST_RUN_STALLS times stall_minutes ago): either is work, so no stall. Only
-# then are its PRs asked for their updatedAt, so gh is rarely called. Last, with no PR update either, its
-# worktree's signer is asked whether it can sign its uncommitted work (internal/stall's SignHeld, which
-# logs each change of that state as a sign-blocked: or sign-clear: incident, under
-# PANE_DIR/<name>.sign.lock): a builder that cannot, whose own last sign of life (the wait's start left
-# out) is less than TEST_RUN_STALLS times stall_minutes old, waits on a person, so no stall. Each herdr,
-# gh and git call has WAIT_HERDR_SECONDS, WAIT_GH_SECONDS or WAIT_GIT_SECONDS. In a subshell, so a die in
-# binary_run (no binary) ends only it, and fails: no stall.
-agent_stalled() { ( binary_run _agent-stalled "$1" "$3" "$2" ); }
-
 # stall_reads <name> <target> — print `bg=0|1 test=0|1 sign=0|1`, read fresh with the checks
-# agent_stalled makes once the rest looks stalled: <name>'s session waits on a background task, pane
+# internal/stall's AgentStalled makes once the rest looks stalled: <name>'s session waits on a background task, pane
 # <target> runs a test suite, and its story's worktree holds work its signer cannot sign. sign is read
 # only for an agent with a story, at the builder's own age from its worktree and session log; its PRs are
 # not asked, so no gh call. The binary's _stall-reads entry (cmd/swarm/stall_reads.go, internal/stall's
 # Reads) reads them. With no binary, binary_run's die ends only the subshell, which prints nothing.
 stall_reads() { ( binary_run _stall-reads "$1" "$2" ); }
 
-# wait_activity <name> <target> <since> — when <name> made no progress since <since> (epoch: when the
-# wait began; a sign in that same second counts as progress), neither a commit or edit in its story's
-# worktree nor its own work in its session log, as agent_stalled reads them, print `activity=<x>`: the
-# stall_reads that are 1, comma-joined, or none. Print nothing when it made progress. The binary's
-# _wait-activity entry (cmd/swarm/stall_reads.go, internal/stall's Activity) decides. With no binary,
-# binary_run's die ends only the subshell, which prints nothing.
-wait_activity() { ( binary_run _wait-activity "$1" "$2" "$3" ); }
-
-# STALL_POLL_MS: how often `wait --stall` checks whether the agent it waits on has stalled.
-STALL_POLL_MS="${SWARM_STALL_POLL_MS:-60000}"
-# WAIT_STALLED: the exit code of `wait --stall` when it returns because the agent stalled.
-WAIT_STALLED=3
-# WAIT_STUCK: the exit code of any `wait` that returns "stuck: ..." (an API error resumes did not
-# clear, or a pane quiet for stall_minutes): distinct from a stall, which a conductor closes on.
-WAIT_STUCK=4
-# WAIT_NOT_IDLE: the exit code of `wait --idle` when the wait ended 0 on anything but idle or done.
-# shellcheck disable=SC2034 # read in another file
-WAIT_NOT_IDLE=5
-# WAIT_ENDED: the exit code of `wait --stall` when it ends because its agent was closed or retired,
-# or its story left the board: the line it prints starts `ended: ` (wait_ends).
-WAIT_ENDED=6
-# WAIT_HELD: the exit code of `wait --stall` when another wait --stall on the same agent, run from the
-# same pane, still runs: the line it prints starts `already waiting: ` and names that wait's pid.
-WAIT_HELD=7
-
-# WAIT_STORY: the slug of the story a wait --stall's agent builds, read once as the wait began
-# (stall_py story), so the wait can tell once it has left the board; empty on any other wait.
-WAIT_STORY=""
-# WAIT_CLAIM: the agent a wait --stall holds the claim on (wait_claim), for its EXIT trap to release.
-WAIT_CLAIM=""
-
-# wait_ends <name> <target> — on a wait --stall, print the line the wait ends on and succeed, or fail
-# printing nothing while it waits on: the binary's _wait-ends check (cmd/swarm/wait_ends.go, its rules
-# internal/stall's WaitEnds), over one read of herdr's agent list. `ended: ...` when herdr lists no
-# agent of that name in pane <target> (closed, or retired as its -done name) or WAIT_STORY left the
-# board; herdr's done or idle when the agent's turn is over with nothing live, as turn_stopped reads it.
-# In a subshell, so a die in binary_run (no binary) ends only it, and the wait goes on.
-wait_ends() {
-  ( binary_run _wait-ends check "$1" "$2" "${WAIT_STORY:--}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" ) 2>/dev/null
-}
-
-# wait_claim <name> — make this run (its pid, $$) the one wait --stall on <name> from the caller's pane
-# (HERDR_PANE_ID), through the binary's _wait-ends claim, and set an EXIT trap that releases it. When
-# another such wait still runs, print its `already waiting: ...` line and fail with WAIT_HELD. A claim
-# that cannot be made is said on stderr, and the wait runs unclaimed.
-wait_claim() {
-  local out rc=0
-  out="$(binary_run _wait-ends claim "$1" "${HERDR_PANE_ID:--}" "$$")" || rc=$?
-  if [[ ${rc} -ne 0 && "${out}" == "already waiting: "* ]]; then echo "${out}"; return "${WAIT_HELD}"; fi
-  [[ ${rc} -eq 0 ]] || return 0
-  WAIT_CLAIM="$1"
-  trap 'wait_release' EXIT
-}
-
-# wait_release — the EXIT trap wait_claim sets: drop this run's claim on WAIT_CLAIM, if it still holds it.
-wait_release() {
-  [[ -z "${WAIT_CLAIM}" ]] || ( binary_run _wait-ends release "${WAIT_CLAIM}" "${HERDR_PANE_ID:--}" "$$" ) >/dev/null 2>&1 || true
-}
-
-# timed_out <stderr file> — true when herdr's failed agent wait only timed out.
-timed_out() { grep -q '"timeout"' "$1"; }
-
-# herdr_events <target> <timeout-ms> — the binary's _herdr-events (internal/herdrwait) on herdr's event
-# stream at HERDR_SOCKET_PATH (herdr sets it in every pane): print idle, blocked, done or gone the
-# moment the agent reaches it, or fail with 3 at the timeout; any other failure (2 with no socket or no
-# stream, when _herdr-events prints how much of <timeout-ms> is left) sends the caller to herdr agent wait.
-herdr_events() {
-  [[ -S "${HERDR_SOCKET_PATH:-}" ]] || return 2
-  binary_run _herdr-events "${HERDR_SOCKET_PATH}" "$1" "$2"
-}
-
-# poll_loop <target> <name> <ms> <deadline> [<since>] — settle's wake-up: the binary's _poll-loop
-# (cmd/swarm/poll_loop.go, its rules internal/herdrwait's PollLoop) on herdr's event stream at
-# HERDR_SOCKET_PATH, one process for as many slices as it can. Its first slice is <ms>, each after it
-# STALL_POLL_MS, none past <deadline> (as now_ms). It sleeps through a slice where herdr gives no word
-# and every read it makes without a process says a pass would end nothing: Claude Code's session file
-# says busy, pane_check's file says the pane changed under stall_minutes ago, the pane shows no usage
-# limit, and on a wait --stall (<since>) WAIT_STORY is on the board and the builder's age is under
-# stall_minutes, and the pane still holds the agent <name>. On a wait --idle (WAIT_IDLE), the session's
-# log must not end the turn either (turn_over's read). Succeeds when a pass is due, printing the
-# loop's clock for the pane, `<epoch> <cksum line>`: when the pane last changed, by pane_check's file
-# and the loop's reads of the screen, and the checksum of the screen it last read; nothing when it read
-# none. pane_check takes the time when the screen it reads has that checksum.
-# With no socket, on a wait --past, or when the stream fails, it prints how long herdr agent wait is
-# to wait (what was left of the slice, else <ms>) and fails; after a stream that failed, the loop's
-# clock follows on the same line.
-poll_loop() {
-  local out="" rc=1
-  if [[ -z "${PAST_SHA}" && -S "${HERDR_SOCKET_PATH:-}" ]]; then
-    out="$( (binary_run _poll-loop "${HERDR_SOCKET_PATH}" "$1" "$2" "$3" "${STALL_POLL_MS}" "$4" "${5:--}" "${WAIT_STORY:--}" \
-      "${CFG_stall_minutes}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/sessions" "${WAIT_IDLE:--}") 2>/dev/null)" && rc=0
-  fi
-  if [[ ${rc} -eq 0 ]]; then [[ ! "${out}" =~ ^[0-9]+\ [0-9]+\ [0-9]+$ ]] || echo "${out}"; return 0; fi
-  [[ "${out}" =~ ^[0-9]+(\ [0-9]+\ [0-9]+\ [0-9]+)?$ ]] || out="$3"
-  echo "${out}"; return 1
-}
-
-# herdr_step <target> <ms> <err> — one step of herdr_wait: herdr's event stream (herdr_events) for
-# <ms>, or, when it has no stream or fails any other way, herdr agent wait for what is left of the
-# step, its stderr in <err>, cut WAIT_HERDR_SECONDS past that. Prints the agent's state and succeeds;
-# fails with 1 when the step timed out, and 2 when herdr failed (a cut wait too) or answered with no
-# agent status.
-herdr_step() {
-  local target="$1" ms="$(($2 > 1 ? $2 : 1))" err="$3" out rc=0
-  : > "${err}"
-  out="$(herdr_events "${target}" "${ms}")" || rc=$?
-  case "${rc}" in
-    0) echo "${out}"; return 0 ;;
-    3) return 1 ;;
-  esac
-  [[ ! "${out}" =~ ^[0-9]+$ ]] || ms="${out}"   # what _herdr-events left of the step
-  if out="$(wait_bound $(((ms + 999) / 1000 + WAIT_HERDR_SECONDS)) herdr agent wait "${target}" --timeout "${ms}" </dev/null 2>"${err}")"; then
-    json "d['result']['agent']['agent_status']" <<< "${out}" && return 0
-    return 2
-  fi
-  timed_out "${err}" && return 1
-  return 2
-}
-
-# stalled_state <agent_stalled's output> — the state a wait ends on when its agent stalled: the line
-# `stalled: working <min> min ...`, then a second line with agent_stalled's three reads, which only
-# wait_agent reads.
-stalled_state() {
-  echo "stalled: working ${1%% *} min with no commit, edit, own work in the session log or PR update"
-  [[ "$1" != *" "* ]] || echo "${1#* }"
-}
-
-# PAST_SHA, PAST_WT, PAST_BRANCH, PAST_ORIGIN: what `wait --past <sha> <slug>` set (past_target): the
-# commit the wait looks past, and the story's worktree, branch and repo origin. Empty on any other wait.
-PAST_SHA=""; PAST_WT=""; PAST_BRANCH=""; PAST_ORIGIN=""
-# PAST_GH_WAIT: the most seconds past_pushed's gh read of the PR's head may take before that poll counts as
-# not pushed; less when the wait has less left, but never under PAST_GH_MIN, the time a gh call needs to
-# answer on a busy machine.
-PAST_GH_WAIT=30
-PAST_GH_MIN=5
-
-# past_pushed <end-ms> — on a wait --past, print the worktree's HEAD and succeed once the builder has
-# pushed past PAST_SHA: HEAD is another commit, the worktree is clean (git status --porcelain prints
-# nothing, as review-agent's AtHead requires) and the PR's head (gh pr view --json headRefOid) is HEAD, with
-# HEAD and the clean worktree read again once gh has answered (each git status cut at WAIT_GIT_SECONDS,
-# read as not clean). git reads the worktree on every call;
-# gh is asked only once HEAD has moved and the worktree is clean, so a poll with nothing new costs no
-# GitHub call. That call may take PAST_GH_WAIT, or what is left until <end-ms> (the wait's deadline, as
-# now_ms) when that is less, but never under PAST_GH_MIN, so a slow GitHub cannot hold the wait long
-# past its timeout and a read at the deadline still asks. Fails, printing nothing, otherwise, and on
-# any other wait.
-past_pushed() {
-  local at st pr secs
-  [[ -n "${PAST_SHA}" ]] || return 1
-  at="$(git -C "${PAST_WT}" rev-parse HEAD 2>/dev/null)" || return 1
-  [[ "${at}" =~ ^[0-9a-f]{40}$ && "${at}" != "${PAST_SHA}" ]] || return 1
-  st="$(within "${WAIT_GIT_SECONDS}" git -C "${PAST_WT}" status --porcelain </dev/null 2>/dev/null)" || return 1
-  [[ -z "${st}" ]] || return 1
-  secs=$((($1 - $(now_ms) + 999) / 1000))
-  [[ ${secs} -le ${PAST_GH_WAIT} ]] || secs=${PAST_GH_WAIT}
-  [[ ${secs} -ge ${PAST_GH_MIN} ]] || secs=${PAST_GH_MIN}
-  pr="$(within "${secs}" gh pr view "${PAST_BRANCH}" -R "${PAST_ORIGIN}" --json headRefOid --jq .headRefOid \
-    </dev/null 2>/dev/null)" || return 1
-  [[ "${pr}" == "${at}" ]] || return 1
-  # The builder may have committed or edited while gh answered: HEAD and a clean worktree are read again.
-  [[ "$(git -C "${PAST_WT}" rev-parse HEAD 2>/dev/null)" == "${at}" ]] || return 1
-  st="$(within "${WAIT_GIT_SECONDS}" git -C "${PAST_WT}" status --porcelain </dev/null 2>/dev/null)" && [[ -z "${st}" ]] || return 1
-  echo "${at}"
-}
-
-# herdr_wait <target> <name> <timeout-ms> [<since>] — the wait for an agent with no Claude session to
-# read (codex, or no session recorded), and the one place a wait takes herdr's own status: herdr_step
-# in STALL_POLL_MS steps. With <since>, between steps an agent stalled since then (agent_stalled)
-# ends the wait with "stalled: ..." (stalled_state), and so does a pane quiet for stall_minutes (pane_check, then
-# pane_quiet). A step that fails other than by timing out ends the stepping, and the last step, for
-# what is left of <timeout-ms>, then fails as one unbroken wait does: 1, with herdr's stderr from the
-# step that failed (why) and the last. On a wait --past, after every step, the last too, a builder that
-# pushed past PAST_SHA (past_pushed) ends it first, with "pushed <sha>". With <since>, after each step
-# that timed out, wait_ends' line (`ended: ...`, or herdr's done or idle) ends it before any stall check,
-# and so does it after a last step that failed or timed out, in place of that failure.
-herdr_wait() {
-  local target="$1" name="$2" left="$3" since="${4:-}" err min state rc end why="" pane_kind="" pane_at="" pane_line="" out pushed
-  end=$(($(now_ms) + left))
-  err="$(mktemp "${TMPDIR:-/tmp}/swarm-wait.XXXXXX")"
-  while [[ ${left} -gt ${STALL_POLL_MS} ]]; do
-    rc=0; out="$(herdr_step "${target}" "${STALL_POLL_MS}" "${err}")" || rc=$?
-    if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${end}")"; then rm -f "${err}"; echo "pushed ${pushed}"; return 0; fi
-    [[ ${rc} -ne 0 ]] || { rm -f "${err}"; echo "${out}"; return 0; }
-    [[ ${rc} -eq 1 ]] || { why="$(cat "${err}")"; left=$((end - $(now_ms))); break; }
-    left=$((left - STALL_POLL_MS))
-    if [[ -n "${since}" ]] && out="$(wait_ends "${name}" "${target}")"; then rm -f "${err}"; echo "${out}"; return 0; fi
-    if [[ -n "${since}" ]] && min="$(agent_stalled "${name}" "${since}" "${target}")"; then
-      rm -f "${err}"; stalled_state "${min}"; return
-    fi
-    pane_check "${name}" "${target}"
-    if pane_quiet "${name}" "${target}"; then rm -f "${err}"; echo "${state}"; return; fi
-  done
-  rc=0; out="$(herdr_step "${target}" "${left}" "${err}")" || rc=1
-  if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${end}")"; then rm -f "${err}"; echo "pushed ${pushed}"; return 0; fi
-  if [[ ${rc} -ne 0 && -n "${since}" ]] && pushed="$(wait_ends "${name}" "${target}")"; then rm -f "${err}"; echo "${pushed}"; return 0; fi
-  [[ -z "${out}" ]] || echo "${out}"
-  [[ ${rc} -eq 0 ]] || { [[ -z "${why}" ]] || echo "${why}" >&2; cat "${err}" >&2; }
-  rm -f "${err}"; return "${rc}"
-}
-
-# SETTLED: the session states a wait returns on.
-SETTLED='^(idle|waiting|gone)(:|$)'
-
-# now_ms — the time in milliseconds (bash 3.2 has no EPOCHREALTIME). sleep_ms <ms> — sleep that
-# long; nothing for zero or less.
+# now_ms — the time in milliseconds (bash 3.2 has no EPOCHREALTIME).
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
-sleep_ms() { [[ $1 -le 0 ]] || sleep "$(($1 / 1000)).$(printf '%03d' $(($1 % 1000)))"; }
 # scaled <seconds> — <seconds> times SWARM_SLEEP_SCALE (default 1; make test sets 0.01, and swarm.sh
 # checks it at startup), to the millisecond, but at least a tenth of a second, so no scaled poll (nap,
 # poll_while, merge's CI reads) comes near a busy one. nap <seconds> — sleep that long.
@@ -1021,287 +569,11 @@ poll_while() {
   while ((n-- > 0)) && "$@"; do sleep "${step}"; done
 }
 
-# settle <target> <name> <timeout-ms> [<since>] [wake] — block until the agent settles and print its
-# state. A Claude agent has settled when its session says so (session_state: idle, waiting or gone);
-# herdr is only the wake-up, in STALL_POLL_MS slices (poll_loop, else herdr's agent wait), and its
-# status is never parsed: poll_loop runs on through each slice no pass would end on, and returns at a slice's end.
-# The session is read before the first wake and right after each; every decision is taken on that
-# read. Settled, it returns at once. A herdr wait that fails other than by timing out, or runs
-# WAIT_HERDR_SECONDS past its --timeout, fails the wait.
-# A busy agent whose pane is on the usage limit (usage_state) ends it with "usage-limit <usage_state>",
-# before any other pane check. Each other busy read also reads the pane once (pane_check, past the
-# caller's resumed_sum): a turn that stopped on an API error ends it with "api error", one that stopped
-# on a model error (pane_stop's model-error) with "model error <line>", and a
-# pane that has not changed for stall_minutes (pane_quiet) with "stuck: no output ...".
-# With <since>, a busy builder stalled since then (agent_stalled) ends it with "stalled: ..."
-# (stalled_state). Busy or
-# unknown (said once on stderr), it sleeps out the rest of the slice, the last one only to the
-# deadline (now plus <timeout-ms>), where it reads once more, prints that state and fails. With
-# wake (after a nudge), an idle read ends the wait only once a whole slice has passed, unless the
-# session read busy (or waiting, or gone) in between: two nudges are never closer than a slice.
-# On a wait --past, every read, the first and the last too, first asks past_pushed: a builder that pushed
-# past PAST_SHA ends the wait with "pushed <sha>", whatever its session says. herdr_wait asks it after each step.
-# With WAIT_STOPPED set, a busy or unknown read, the first too, ends the wait with herdr's done or idle
-# once turn_stopped says the turn is over with nothing live. With <since> (a wait --stall), a busy or
-# unknown read, the first too, ends it on wait_ends' line: `ended: ...` for an agent closed or retired
-# or a story gone from the board, or herdr's done or idle once the turn is over with nothing live.
-# With WAIT_IDLE set (a builder's wait --idle), a busy read, the first too, ends the wait with idle once
-# turn_idle says the turn is over as tell reads it, background shells live or not; after a nudge
-# (wake), only once a whole slice has passed, so the turn's end before the nudge never counts.
-settle() {
-  local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed stopped ms
-  local pane_kind="" pane_at="" pane_line="" pane_seen="" pane_sum="" crc len idle_at=0
-  state="$(session_state "${name}")"
-  if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "$(($(now_ms) + $3))")"; then echo "pushed ${pushed}"; return 0; fi
-  [[ "${state}" != herdr ]] || { herdr_wait "${target}" "${name}" "$3" "${since}"; return; }
-  if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then echo "${stopped}"; return 0; fi
-  if [[ -n "${since}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(wait_ends "${name}" "${target}")"; then echo "${stopped}"; return 0; fi
-  if [[ -n "${WAIT_IDLE}" && -z "${wake}" && "${state}" == busy ]] && turn_idle "${name}"; then echo idle; return 0; fi
-  err="$(mktemp "${TMPDIR:-/tmp}/swarm-wait.XXXXXX")"; deadline=$(($(now_ms) + $3))
-  [[ -z "${wake}" ]] || { hold=$(($(now_ms) + STALL_POLL_MS)); idle_at=${hold}; }
-  while [[ ${hold} -gt 0 || ! "${state}" =~ ${SETTLED} ]]; do   # loose-match: ok SETTLED is a fixed regex
-    t0="$(now_ms)"; end=$((t0 + STALL_POLL_MS < deadline ? t0 + STALL_POLL_MS : deadline))
-    pane_seen=""; pane_sum=""; crc=""; len=""
-    if [[ ${end} -gt ${t0} ]]; then
-      if ms="$(poll_loop "${target}" "${name}" $((end - t0)) "${deadline}" "${since}")"; then read -r pane_seen crc len <<< "${ms}"
-      else
-        read -r ms pane_seen crc len <<< "${ms}"
-        wait_bound $(((ms + 999) / 1000 + WAIT_HERDR_SECONDS)) herdr agent wait "${target}" --timeout "${ms}" </dev/null >/dev/null 2>"${err}" \
-          || timed_out "${err}" || rc=1
-      fi
-      pane_sum="${crc:+${crc} ${len}}"
-    fi
-    state="$(session_state "${name}")"
-    if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${deadline}")"; then state="pushed ${pushed}"; rc=0; break; fi
-    if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then state="${stopped}"; rc=0; break; fi
-    if [[ -n "${since}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(wait_ends "${name}" "${target}")"; then state="${stopped}"; rc=0; break; fi
-    if [[ -n "${WAIT_IDLE}" && "${state}" == busy ]] && { [[ ${idle_at} -eq 0 ]] || [[ $(now_ms) -ge ${idle_at} ]]; } && turn_idle "${name}"; then
-      state=idle; rc=0; break
-    fi
-    [[ "${state}" =~ ^(idle|unknown)$ ]] || hold=0
-    if [[ "${state}" =~ ${SETTLED} ]] && [[ ${hold} -eq 0 || $(now_ms) -ge ${hold} ]]; then rc=0; break; fi   # loose-match: ok SETTLED is a fixed regex
-    if [[ ${rc} -ne 0 ]]; then cat "${err}" >&2; break; fi
-    if [[ "${state}" == unknown && -z "${said}" ]]; then
-      said=1; echo "swarm: ${name}: Claude Code gives no state for its session (unknown); waiting on" >&2
-    fi
-    if [[ "${state}" == busy ]] && lim="$(usage_state "${target}")"; then state="usage-limit ${lim}"; break; fi
-    [[ "${state}" != busy ]] || pane_check "${name}" "${target}" "${resumed_sum:-}"
-    if [[ "${state}" == busy && "${pane_kind}" == api-error ]]; then state="api error"; break; fi
-    if [[ "${state}" == busy && "${pane_kind}" == model-error ]]; then state="model error ${pane_line}"; break; fi
-    if [[ "${state}" == busy && -n "${since}" ]] && min="$(agent_stalled "${name}" "${since}" "${target}")"; then
-      state="$(stalled_state "${min}")"; break
-    fi
-    if [[ "${state}" == busy ]] && pane_quiet "${name}" "${target}"; then break; fi
-    t0="$(now_ms)"
-    if [[ ${t0} -ge ${deadline} ]]; then rc=1; break; fi
-    sleep_ms $((end - t0))
-  done
-  rm -f "${err}"; echo "${state}"; return "${rc}"
-}
-
-# wait_agent <name> <timeout-ms> [--stall] — block until the agent settles (settle) and print its
-# state; at the timeout, print the last one and fail. On a wait --past (PAST_SHA set), settle's
-# `pushed <sha>` (past_pushed) ends it at once with 0, before any stall, nudge or resume. A builder whose session is idle before its
-# story has a PR (nudge_reason) has not settled: tell it why, log `nudge <name>`, and wait again, up
-# to IDLE_NUDGES times. An idle agent whose transcript ends on an expired login (login_expired) is
-# never nudged: wait prints `auth`, with a line on stderr naming it. With goal on, no builder is
-# nudged: a nudge would bury the reply and goal entry the conductor reads the cause from, so wait
-# returns idle. A nudge herdr could not
-# deliver is neither logged nor counted: wait stops nudging and returns the idle state. With --stall, a builder that shows no sign of life
-# for stall_minutes after the wait began also ends it: it prints "stalled: ...", ending in
-# `; longest-running: ...` (longest_child, which says why when it names none), logs that line as an incident (record_incident,
-# its slug= the builder's story from the board, stall_py story, and bg= test= sign= as agent_stalled read them)
-# and returns WAIT_STALLED; with escalate_ladder set it steps the build up instead (ladder_step stalled, passing
-# the same three reads in SWARM_STALL_READS for its escalate line) and prints
-# step-up's `stepped up: ...` and returns 0, or its `step-up failed: ...` and returns 1, each followed
-# by the `longest-running: ...` line, which says the step-up closed the pane the PID was read in. Any wait returns WAIT_STUCK with "stuck: no output ..." on a busy agent's pane quiet
-# for stall_minutes (settle), without a nudge. SWARM_WAIT_STARTED (epoch) overrides when
-# the wait began, for tests.
-# With --stall, only one wait --stall on an agent runs from one pane (wait_claim): a second prints
-# `already waiting: ...`, naming the first one's pid, and returns WAIT_HELD at once. It reads the
-# builder's story once as it begins (WAIT_STORY), and a wait that settle or herdr_wait ended on
-# wait_ends' `ended: ...` line (its agent closed or retired, or its story left the board) prints that
-# line and returns WAIT_ENDED; so does one that settled idle, waiting or gone, read once more then.
-# An agent whose turn stopped on an API error (settle's "api error", or idle and pane_check's) is sent
-# API_RESUME_MSG and waited on again, logged as a resume (not a nudge: the API failed, the builder did not stop short), up to API_RESUMES stops in a row (a turn that
-# ends otherwise resets the count); the next one, or a resume not taken up, returns "stuck: api error"
-# (wait keeps the pane's checksum from each resume, resumed_sum: until the pane moves past it, the old
-# error is no new stop, and an idle session still on it a slice later never took the resume up)
-# and WAIT_STUCK. With goal on a builder (is_builder) is never resumed: the conductor reads the stop
-# from the transcript, which must still end on the error (the conductor brief's goal rule, cleared-on-error), so it returns
-# stuck at once. A conductor or review agent is resumed as with goal off. An expired login
-# (login_expired) on a busy session's API-error stop is auth, as on an idle one, and never resumed.
-# A model error (pane_stop's model-error: a 400 or 404 naming the model) is never resumed, as the same
-# session would send the same model again: wait returns "stuck: model error (<line>)" (model_stuck) and
-# WAIT_STUCK at once, busy (settle's "model error <line>") or idle, goal on or off; the lead restarts the
-# agent in a fresh session. An expired login behind it is auth first, as behind an API error.
-# An agent whose pane is on Claude Code's usage limit (settle's "usage-limit", or idle or waiting and
-# usage_state; an idle session under the waiting line is idle) is neither a stop nor a stall: on its
-# dialog wait sends the option "Wait here, then continue automatically" (the user's standing choice)
-# once (a send herdr failed, or that ran past WAIT_HERDR_SECONDS, is tried again a pass later), not again while that dialog stands, taking
-# settle's read when settle ended on it, logs one usage-limit event for that limit
-# (usage_event), counts no nudge or resume, and waits on, a slice at a time, never past its timeout,
-# where it prints usage-limit and fails. A pane that already waits after that choice is the same,
-# with nothing sent; pane_quiet never sees it, so it is never stuck however long it sits.
-# A wait that ran out logs a wait-timeout incident (record_incident), unless SWARM_WAIT_SLICE is set (the caller waits again)
-# or the agent is still working, which is no fault: settle's last read is busy, or it is empty (herdr_wait
-# times out printing nothing) and read_state says busy or herdr:working (tell's working values). The
-# line names that read, and carries activity= (wait_activity, read then and never per poll) when the
-# agent made no progress since the wait began. One that failed sooner is herdr's wait failing, and logs none. auth logs a
-# login incident (login_incident).
-wait_agent() {
-  local name="$1" timeout="$2" stall="${3:-}" status nudges=0 resumes=0 target since="" rc wake="" reason t0 lim limited="" deadline out
-  local answered="" resumed_sum="" pane_kind pane_at pane_line hung seen story began act reads=()
-  deadline=$(($(now_ms) + timeout)); began="${SWARM_WAIT_STARTED:-$(date +%s)}"
-  [[ -z "${stall}" ]] || since="${began}"
-  target="$(own_target "${name}")" || return 1
-  if [[ -n "${stall}" ]]; then
-    wait_claim "${name}" || return
-    WAIT_STORY="$(stall_py story "${name}")" || WAIT_STORY=""
-  fi
-  while :; do
-    t0="$(now_ms)"; rc=0; status="$(settle "${target}" "${name}" "${timeout}" "${since}" "${wake}")" || rc=$?
-    # wait --past: the builder pushed past PAST_SHA (settle's past_pushed), so there is nothing more to wait on.
-    if [[ "${status}" == "pushed "* ]]; then echo "${status}"; return 0; fi
-    # wait --stall: its agent was closed or retired, or its story left the board (wait_ends), read
-    # again on a settled session too: retire_agent renames only a finished agent, so its session is
-    # idle or gone by then, and its name may already be another agent's.
-    if [[ -n "${stall}" && ${rc} -eq 0 && "${status}" =~ ^(idle|waiting|gone) ]] && out="$(wait_ends "${name}" "${target}")" \
-      && [[ "${out}" == "ended: "* ]]; then status="${out}"; fi
-    if [[ "${status}" == "ended: "* ]]; then echo "${status}"; return "${WAIT_ENDED}"; fi
-    if [[ "${status}" == stalled:* ]]; then
-      # stalled_state's second line: agent_stalled's reads, passed on as read.
-      [[ "${status}" != *$'\n'* ]] || { read -r -a reads <<< "${status#*$'\n'}"; status="${status%%$'\n'*}"; }
-      hung="$(longest_child "${name}" "${target}")"
-      [[ -z "${hung}" ]] || status="${status}; ${hung}"
-      # The builder's story from the board (stall_py story), which knows a name cut at 32 characters.
-      story="$(stall_py story "${name}")" || story=""
-      record_incident "${name}" "${status}" "${story}" "${reads[@]+"${reads[@]}"}"
-      rc=0; out="$(SWARM_STALL_READS="${reads[*]+"${reads[*]}"}" ladder_step "${story}" stalled)" || rc=$?
-      # Stepped up, the next rung builds in the same worktree: the hung command is still the conductor's to stop.
-      # Another step-up or a restart still running (STEP_UP_BUSY) closed no pane yet: the line is printed as it was read.
-      [[ ${rc} == "${STEP_UP_BUSY}" ]] && out="stepping up: ${story}: another step-up or a restart of it is running; wait on its builder again"
-      if [[ ${rc} == 0 || ${rc} == "${STEP_UP_PARTWAY}" || ${rc} == "${STEP_UP_BUSY}" ]]; then
-        echo "${out}"
-        if [[ ${rc} != "${STEP_UP_BUSY}" && "${hung}" == "longest-running: pid "* ]]; then echo "${hung}; read before the step-up closed its pane, so the PID may be gone: check it with ps first"
-        else echo "${hung}"; fi
-        [[ ${rc} != "${STEP_UP_PARTWAY}" ]] || return 1
-        return 0
-      fi
-      echo "${status}"; return "${WAIT_STALLED}"
-    fi
-    if [[ "${status}" == stuck:* ]]; then echo "${status}"; return "${WAIT_STUCK}"; fi
-    if [[ ${rc} -ne 0 ]]; then
-      if [[ -z "${SWARM_WAIT_SLICE:-}" && $(($(now_ms) - t0)) -ge ${timeout} ]]; then
-        seen="${status:-$(read_state "${name}")}"
-        if [[ "${seen}" != busy && "${seen}" != herdr:working ]]; then
-          act="$(wait_activity "${name}" "${target}" "${began}")"
-          record_incident "${name}" "wait-timeout: ${seen}" "" ${act:+"${act}"}
-        fi
-      fi
-      echo "${status}"; return "${rc}"
-    fi
-    lim=""   # settle's own read when it ended on the usage limit; else, idle or waiting, a read here
-    if [[ "${status}" == usage-limit* ]]; then lim="${status#usage-limit }"
-    elif [[ "${status}" =~ ^(idle|waiting) ]] && lim="$(usage_state "${target}")" && [[ "${lim}" == dialog* || "${status}" != idle ]]; then :
-    else lim=""; fi
-    if [[ -n "${lim}" ]]; then
-      if [[ "${lim}" != dialog* ]]; then answered=""
-      elif [[ -z "${answered}" ]]; then   # answered only once herdr took the key; a failed send is tried again
-        if wait_bound "${WAIT_HERDR_SECONDS}" herdr pane send-keys "${target}" "${lim#dialog }" </dev/null >/dev/null 2>&1; then answered=1
-        else echo "swarm: ${name}: could not answer its usage-limit dialog; trying again" >&2; fi
-      fi
-      [[ -n "${limited}" ]] || { usage_event "${name}"; echo "swarm: ${name}: on the usage limit; it continues by itself once the limit resets" >&2; }
-      limited=1; t0=$((deadline - $(now_ms)))
-      if [[ ${t0} -le 0 ]]; then echo usage-limit; return 1; fi
-      sleep_ms $((t0 < STALL_POLL_MS ? t0 : STALL_POLL_MS)); continue
-    fi
-    limited=""; answered=""
-    if [[ "${status}" == idle || "${status}" == "api error" || "${status}" == "model error"* ]] && login_expired "${name}"; then
-      echo "swarm: ${name}: its login expired (Login expired · Please run /login); only your /login clears it" >&2
-      login_incident "${name}"
-      echo auth; return 0
-    fi
-    pane_kind=""; [[ "${status}" != idle ]] || pane_check "${name}" "${target}"
-    if [[ "${status}" == "model error"* ]]; then pane_kind="model-error"; pane_line="${status#model error}"; pane_line="${pane_line# }"; fi
-    if [[ "${pane_kind}" == model-error ]]; then model_stuck "${pane_line}"; return "${WAIT_STUCK}"; fi
-    if [[ "${status}" == "api error" || "${pane_kind}" == api-error ]]; then
-      # Idle on the very pane it was resumed from (settle held a slice): the resume was not taken up.
-      [[ -z "${resumed_sum}" || "$(pane_sum "${target}")" != "${resumed_sum}" ]] || { echo "stuck: api error"; return "${WAIT_STUCK}"; }
-      resumed_sum="$(pane_sum "${target}")"
-      # shellcheck disable=SC2154 # assigned in another file
-      if { [[ "${CFG_goal}" != off ]] && is_builder "${name}"; } || [[ ${resumes} -ge ${API_RESUMES} ]] || ! resume_agent "${name}" "${target}"; then
-        echo "stuck: api error"; return "${WAIT_STUCK}"
-      fi
-      resumes=$((resumes + 1)); wake=1
-      record_event resume "${name}"
-      echo "swarm: ${name}: its turn stopped on an API error; told it to carry on (${resumes}/${API_RESUMES})" >&2
-      continue
-    fi
-    resumes=0; resumed_sum=""
-    # Only a Claude session is nudged: herdr's idle (a codex agent's) gives settle no session to hold on.
-    [[ "${status}" == idle && ${nudges} -lt ${IDLE_NUDGES} && "$(session_state "${name}")" == idle ]] || break
-    # With goal on, the conductor reads why the builder stopped from its reply and session log.
-    # shellcheck disable=SC2154 # assigned in another file
-    [[ "${CFG_goal}" == off ]] || break
-    reason="$(nudge_reason "${name}")" || break
-    if ! herdr agent prompt "${target}" "From swarm: ${reason}. Carry on from where you stopped and finish the story, or say what blocks you." \
-      >/dev/null 2>&1; then
-      echo "swarm: ${name}: ${reason}, but the nudge could not be delivered; returning ${status}" >&2; break
-    fi
-    nudges=$((nudges + 1)); wake=1   # settle holds a slice, or until busy, before it takes idle again
-    record_event nudge "${name}"
-    echo "swarm: ${name}: ${reason}; told it to carry on (${nudges}/${IDLE_NUDGES})" >&2
-  done
-  echo "${status}"
-}
-
-# login_incident <name> — log a login incident for <name> (record_incident), once per expired login: not when its last
-# incident in events.tsv (an api-error, model-error, auto-denied, stalled, sign-blocked or sign-clear one aside) is
-# one already and no ok tell that sends a prompt (findings, nudge, resume, or a bare tell from before
-# kinds) nor a start of <name> (story, agent, conduct, review-agent) came after it. Targets are matched through agent_name (an), as a tell logs the raw slug; a conduct
-# --backlog through conductor_name (b).
-login_incident() {
-  awk -F'\t' -v n="$1" -v b="$(conductor_name backlog)" "${EVENT_OUTCOME_AWK}"'
-    function an(x) { x = tolower(x); gsub(/[^a-z0-9_-]/, "-", x); if (x !~ /^[a-z]/) x = "s" x; return substr(x, 1, 32) }
-    { o = outcome($5) }
-    $2 == "incident" && $3 == n && o !~ /^(api-error|model-error|auto-denied|stalled|sign-blocked|sign-clear):/ { login = o ~ /^login:/ }
-    o == "ok" && ($2 ~ /^tell(:(findings|nudge|resume))?$/ || $2 == "story" || $2 == "agent") && an($3) == n { login = 0 }
-    o == "ok" && ($2 == "conduct" || $2 == "review-agent") && ($3 == "--backlog" && $2 == "conduct" ? b : an(($2 == "conduct" ? "conduct-" : "review-") $3)) == n { login = 0 }
-    END { exit login ? 0 : 1 }' "${EVENTS_LOG}" 2>/dev/null \
-    || record_incident "$1" "login: Login expired"
-}
-
-# wait_conductor <agent> <timeout-ms> [report] [idle] — a conductor is idle whenever it waits on its own
-# builders, so idle is not settled: wait on until its report exists, it is waiting on a prompt or
-# gone, or its login expired (wait_agent's auth). With idle (a conductor's wait --idle), an idle or
-# done read also ends it, report or not, once its turn is over with no background task live
-# (turn_stopped): such a conductor writes no report until someone prompts it. Its wait_agent runs with
-# WAIT_STOPPED set, so a session Claude Code still reads busy or unknown ends it the same way, as done
-# or idle. A review agent is waited
-# on the same way, with its findings file as <report>: it goes idle while its waits (wait-pr,
-# dropped-lines, wait --stall) run in the background, and writes the file only once done.
-# <timeout-ms> is the whole wait, so a conductor that stopped without a report cannot hang it.
-# <timeout-ms> 0 (`wait --until-report`) has no deadline: each wait_agent slice is
-# SWARM_CONDUCTOR_SLICE_MS (an hour), and a slice that ran out with the session still busy (or
-# unknown, or on the usage limit) waits again. Such a return before the slice ran out is herdr's wait failing, and ends it.
-wait_conductor() {
-  local name="$1" report="${3:-}" idle="${4:-}" forever="" status deadline=$((SECONDS + $2 / 1000)) poll rc ms t0
-  [[ $2 -ne 0 ]] || forever=1
-  while :; do
-    ms=$(( (deadline - SECONDS) * 1000 > 1000 ? (deadline - SECONDS) * 1000 : 1000 ))
-    [[ -z "${forever}" ]] || ms="${SWARM_CONDUCTOR_SLICE_MS:-3600000}"
-    t0="$(now_ms)"; rc=0; status="$(SWARM_WAIT_SLICE="${forever}" WAIT_STOPPED="${idle}" wait_agent "${name}" "${ms}")" || rc=$?
-    [[ -z "${forever}" || ${rc} -ne 1 || ! "${status}" =~ ^(busy|unknown|usage-limit)$ || $(($(now_ms) - t0)) -lt ${ms} ]] || continue
-    [[ "${status}" =~ ^(idle|done)$ && ! -f "${report:-$(conductor_report "${name}")}" ]] || break
-    [[ -z "${idle}" ]] || ! turn_stopped "${name}" >/dev/null || break
-    [[ -n "${forever}" || ${SECONDS} -lt ${deadline} ]] || break
-    poll="${SWARM_CONDUCTOR_POLL:-30}"; [[ -n "${forever}" ]] || (( poll <= deadline - SECONDS )) || poll=$((deadline - SECONDS))
-    sleep "${poll}"
-  done
-  echo "${status}"
-  return "${rc}"
-}
+# wait_conductor <agent> <timeout-ms> [report] — codex_fallback's wait on its fallback review agent: the
+# binary's _wait-conductor (cmd/swarm/wait.go, internal/waitagent's Conductor), which waits on until
+# <report> (else the conductor's own report) exists, the agent is waiting on a prompt or gone, its login
+# expired, or <timeout-ms> has passed. It prints the state it ended on and returns its exit code.
+wait_conductor() { binary_run _wait-conductor "$1" "$2" "${3:-}"; }
 
 # is_tell_kind <word> — true for a kind tell takes: findings, nudge, resume or note.
 is_tell_kind() { case "$1" in findings|nudge|resume|note) return 0 ;; esac; return 1; }
@@ -1312,17 +584,10 @@ is_tell_kind() { case "$1" in findings|nudge|resume|note) return 0 ;; esac; retu
 # file still gets the queued: or replaced: line of a tell that sent nothing.
 tell_agent() { binary_run _tell --outcome-file "${DIE_FILE:-}" "$@"; }
 
-# turn_idle <name> [<herdr status>] — succeed when <name>'s turn is over, though background shells may
-# keep its session busy: its session log ends on a reply that ended the turn (turn_over over
-# recorded_session), or herdr reads it done or idle with only swarm.sh waits live (between_turns, given
-# <herdr status> or reading agent_status). A builder's wait --idle (settle, WAIT_IDLE) asks it, as tell's
-# state read does in Go (internal/tells' State), so a nudge's wait and its tell agree.
-turn_idle() { turn_over "$(recorded_session "$1")" || between_turns "$1" "${2:-}"; }
-
 # free_agent_name <name> — herdr refuses a name already in use (agent_name_taken), so a second run
 # reusing a name still held (a second epic's `lead`) would fail and leave an empty pane. herdr's holder decides first: with none, the name is free,
 # whatever an old session says. A holder this project started is retired only when it has finished
-# (read_state: idle, its session gone, or herdr's idle or done) and refused in any other state,
+# (internal/agentnames' ReadState: idle, its session gone, or herdr's idle or done) and refused in any other state,
 # naming it, so a live agent is never renamed. Names are unique across every herdr workspace, so a holder in another project is
 # refused, never retired: it is that project's agent. Runs before any pane opens. The binary's
 # _free-agent-name entry (cmd/swarm/free_name.go, internal/agentnames' FreeName) decides and dies with the refusal.

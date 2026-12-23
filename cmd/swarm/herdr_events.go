@@ -22,7 +22,8 @@ const (
 )
 
 func init() {
-	// bash's herdr_events (bin/lib/agents.sh) runs it on herdr's event stream.
+	// bash's herdr_events ran it; the wait (wait.go) now reads herdrwait.Wait in process, and the fixtures
+	// run the entry.
 	register("_herdr-events", entry{needsFrame: true, run: func(c *call) int {
 		return herdrEventsCmd(c, herdr.Runner{})
 	}})

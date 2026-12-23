@@ -1,13 +1,13 @@
 package main
 
-// This file holds the stall reads a wait and a step-up make on a builder, as entries bash's one-line
-// functions run (bin/lib/agents.sh), and the builders that fill internal/stall's funcs for them:
-//   - _agent-stalled <name> <target> <since> is agent_stalled: stall.Stalled's AgentStalled.
+// This file holds the stall reads a wait and a step-up make on a builder, and the builders that fill
+// internal/stall's funcs for them. The wait (wait.go) runs stall.Stalled's AgentStalled and Activity in
+// process, over stallReadsDeps; two entries run the reads for others:
 //   - _stall-reads <name> <pane> is stall_reads: its Reads. step-up's Go (internal/stepup's StallReads)
 //     runs it through swarm.sh by this name.
-//   - _wait-activity <name> <target> <since> is wait_activity: its Activity.
+//   - _wait-activity <name> <target> <since> is its Activity, for a caller outside the wait.
 // stallReadsDeps fills stall.Stalled, and stallReadsHeld stall.Held, from the frame and the adapters,
-// each herdr, gh and git call under the bound bash's wait gives it.
+// each herdr, gh and git call under the wait's bound for it.
 
 import (
 	"errors"
@@ -30,23 +30,19 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/stall"
 )
 
-// The bounds bin/lib/agents.sh's wait gives each call: WAIT_HERDR_SECONDS, WAIT_GH_SECONDS and
-// WAIT_GIT_SECONDS. Change them with those or not at all.
+// The bounds the wait gives each herdr, gh and git call, which bash's wait had as WAIT_HERDR_SECONDS,
+// WAIT_GH_SECONDS and WAIT_GIT_SECONDS.
 const (
 	stallReadsHerdrBound = 10 * time.Second
 	stallReadsGHBound    = 30 * time.Second
 	stallReadsGitBound   = 10 * time.Second
 )
 
-// How many arguments each entry takes: _agent-stalled and _wait-activity <name> <target> <since>,
-// _stall-reads <name> <pane>.
+// How many arguments each entry takes: _wait-activity <name> <target> <since>, _stall-reads <name> <pane>.
 const (
 	stallReadsSinceArgs = 3
 	stallReadsPaneArgs  = 2
 )
-
-// stallReadsNo is _agent-stalled's exit when the agent has not stalled, as agent_stalled's return 1.
-const stallReadsNo = 1
 
 // The story's front-matter fields the stall reads take: story_rows' status and prs, and repo_dir's repo.
 const (
@@ -80,7 +76,6 @@ type stallReadsIO struct {
 }
 
 func init() {
-	register("_agent-stalled", entry{needsFrame: true, run: func(c *call) int { return stallReadsAgentStalled(c, stallReadsReal(c)) }})
 	register("_stall-reads", entry{needsFrame: true, run: func(c *call) int { return stallReadsReads(c, stallReadsReal(c)) }})
 	register("_wait-activity", entry{needsFrame: true, run: func(c *call) int { return stallReadsActivity(c, stallReadsReal(c)) }})
 }
@@ -89,24 +84,6 @@ func init() {
 // bash's within kills, and the real clock.
 func stallReadsReal(c *call) stallReadsIO {
 	return stallReadsIO{herdr: herdr.Runner{Group: true, Ctx: c.readCtx()}, host: gh.Host{Group: true}, repo: git.Repo{Group: true}, now: clock.Real}
-}
-
-// stallReadsAgentStalled is `_agent-stalled <name> <target> <since>`, bash's agent_stalled <name> <since>
-// <target>: when builder <name> has shown no sign of life for stall_minutes, counting <since> (when the
-// wait began) as one, and neither pane <target>'s test run, its background tasks, its PRs' updates nor its
-// signer holds it (stall.Stalled's AgentStalled), it prints `<minutes> bg=0 test=0 sign=0` and exits 0.
-// Otherwise it prints nothing and exits stallReadsNo. Bad arguments, or a frame it cannot read, exit
-// exitUsage with one line.
-func stallReadsAgentStalled(c *call, rw stallReadsIO) int {
-	s, code := stallReadsStart(c, rw, "_agent-stalled", "<name> <target> <since>", stallReadsSinceArgs)
-	if code >= 0 {
-		return code
-	}
-	line, ok := s.AgentStalled(c.args[0], c.args[2], c.args[1])
-	if !ok {
-		return stallReadsNo
-	}
-	return stallReadsPrint(c, line)
 }
 
 // stallReadsReads is `_stall-reads <name> <pane>`, bash's stall_reads: it prints `bg=0|1 test=0|1

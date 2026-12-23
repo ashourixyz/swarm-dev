@@ -200,16 +200,11 @@ got="$(SWARM_STALL_POLL_MS=10000 waitrc /dev/null a 20000)"
 check "a herdr wait that fails, the session busy, fails the wait within a slice" "busy|exit 1|yes" \
   "${got%|*}|$([[ ${got##*|} -lt 8 ]] && echo yes || echo "no, ${got##*|}s")"
 rm -f "${ROOT}/waiterr"
-# A reader that fails (the binary's _session-state here, through a wrapper SWARMDEV_BIN names that
-# fails that entry alone) is unknown: a Claude agent never falls back to herdr.
-# The wrapper runs make test's binary for every other entry.
-[[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
-mkdir -p "${ROOT}/badbin"
-# shellcheck disable=SC2016 # the stub's own shell expands these
-printf '#!/bin/sh\n[ "$1" = _session-state ] && exit 1\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${ROOT}/badbin/swarm"
-chmod +x "${ROOT}/badbin/swarm"
-got="$(SWARMDEV_BIN="${ROOT}/badbin/swarm" SWARM_STALL_POLL_MS=1000 waitrc /dev/null a 2000)"
-check "a reader that fails reads as unknown, never as herdr's word" "unknown|exit 1" "${got%|*}"
+# A listing the reader cannot read (claude exits 0 and prints no JSON) is unknown: a Claude agent never
+# falls back to herdr's word, which the herdr stub would give as its state.
+echo 'not a listing' > "${ROOT}/garbled.json"
+got="$(CLAUDE_STUB_AGENTS="${ROOT}/garbled.json" SWARM_STALL_POLL_MS=1000 waitrc /dev/null a 2000)"
+check "a reader that cannot read the listing reads as unknown, never as herdr's word" "unknown|exit 1" "${got%|*}"
 # A list call that fails is unknown, never gone: wait keeps stepping, says so once, and times out.
 got="$(CLAUDE_STUB_AGENTS="${ROOT}/no-such-file" SWARM_STALL_POLL_MS=1000 waitrc "${ROOT}/wait.err" a 3000)"
 check "a failed list call reads as unknown, said once on stderr, until the timeout" "unknown|exit 1|1" \

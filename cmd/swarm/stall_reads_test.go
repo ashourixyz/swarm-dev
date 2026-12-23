@@ -136,45 +136,6 @@ func stallReadsTestLaunch(minutes int) string {
 		`"content":"Command running in background with ID: b2"}]},"toolUseResult":{"backgroundTaskId":"b2"}}`
 }
 
-// _agent-stalled takes <name> <target> <since>, bash's agent_stalled's <since> <target> swapped. A
-// builder with no sign but the wait's start 46 minutes ago stalls: `46 bg=0 test=0 sign=0`, exit 0. A
-// start 5 minutes ago, a pane that runs a test suite, or a PR updated 2 minutes ago (read with gh pr
-// view under the 30 s bound) each hold it: no line, exit stallReadsNo. If the entry read <since> or
-// <target> from another place, dropped the gh bound or read another field for the PRs, a row goes red.
-func TestStallReadsAgentStalled(t *testing.T) {
-	const pr = "https://github.com/o/r/pull/7"
-	for _, tc := range []struct {
-		name, prs, updated, target, since string
-		code                              int
-		out                               string
-		gh                                []string
-	}{
-		{"no sign for 46 minutes", "[]", "", "w:2", stallReadsTestAgo(46), 0, "46 bg=0 test=0 sign=0\n", nil},
-		{"the wait began 5 minutes ago", "[]", "", "w:2", stallReadsTestAgo(5), stallReadsNo, "", nil},
-		{"its pane runs a test suite", "[]", "", "w:1", stallReadsTestAgo(46), stallReadsNo, "", nil},
-		{"its PR was updated 2 minutes ago", "[" + pr + "]", stallReadsTestNow.Add(-2 * time.Minute).Format(time.RFC3339), "w:2",
-			stallReadsTestAgo(46), stallReadsNo, "", []string{"pr view " + pr + " --json updatedAt -q .updatedAt"}},
-	} {
-		s := stallReadsTestProject(t, tc.prs, "")
-		s.updated = tc.updated
-		code, out, errs := s.run(stallReadsAgentStalled, "s", tc.target, tc.since)
-		if code != tc.code || out != tc.out || errs != "" {
-			t.Errorf("%s: code %d, stdout %q, stderr %q; want %d and %q", tc.name, code, out, errs, tc.code, tc.out)
-		}
-		if !reflect.DeepEqual(s.gh, tc.gh) {
-			t.Errorf("%s: gh calls %q, want %q", tc.name, s.gh, tc.gh)
-		}
-		for _, b := range s.bounds {
-			if b <= stallReadsGHBound-5*time.Second || b > stallReadsGHBound {
-				t.Errorf("%s: gh ran with %s left, want about %s", tc.name, b, stallReadsGHBound)
-			}
-		}
-		if s.badBound != 0 {
-			t.Errorf("%s: %d process-info read(s) without the %s bound", tc.name, s.badBound, stallReadsHerdrBound)
-		}
-	}
-}
-
 // _stall-reads <name> <pane> prints the three reads: test from the pane's process info, bg from the
 // session agents.tsv names under CLAUDE_PROJECTS. If it swapped its arguments, read another pane or
 // another session, a row goes red.
@@ -225,7 +186,6 @@ func TestStallReadsUsage(t *testing.T) {
 		entry     func(*call, stallReadsIO) int
 		bad, good []string
 	}{
-		{"_agent-stalled", stallReadsAgentStalled, []string{"s", "w:1"}, []string{"s", "w:1", "1"}},
 		{"_stall-reads", stallReadsReads, []string{"s"}, []string{"s", "w:1"}},
 		{"_wait-activity", stallReadsActivity, []string{"s", "w:1", "1", "x"}, []string{"s", "w:1", "1"}},
 	} {
@@ -296,21 +256,5 @@ func TestStallReadsHeld(t *testing.T) {
 	}
 	if !regexp.MustCompile(`^2026-12-23T12:00:00Z\tincident\ts\t[^\t]*\tsign-clear: s ~~ slug=s role=code( version=\S+)?\n$`).Match(ev) || errs.Len() != 0 {
 		t.Errorf("the incident line %q, stderr %q", ev, errs)
-	}
-}
-
-// The bounds are bin/lib/agents.sh's WAIT_HERDR_SECONDS, WAIT_GH_SECONDS and WAIT_GIT_SECONDS. If one
-// moved without the other, this goes red.
-func TestStallReadsBoundsAreBash(t *testing.T) {
-	src, err := os.ReadFile("../../bin/lib/agents.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, bound := range map[string]time.Duration{
-		"WAIT_HERDR_SECONDS": stallReadsHerdrBound, "WAIT_GH_SECONDS": stallReadsGHBound, "WAIT_GIT_SECONDS": stallReadsGitBound,
-	} {
-		if line := "\n" + name + "=" + strconv.Itoa(int(bound/time.Second)) + "\n"; !strings.Contains(string(src), line) {
-			t.Errorf("bin/lib/agents.sh has no %q: change the bound with it", strings.TrimSpace(line))
-		}
 	}
 }

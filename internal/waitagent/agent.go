@@ -365,8 +365,8 @@ func (w *agentWait) limitWait(lim string) (int, bool, bool) {
 // not taken up, a builder with goal on or a resume herdr did not take is `stuck: api error`.
 func (w *agentWait) resume() (int, bool, bool) {
 	d := w.d
-	sum := d.PaneSum(w.target)
-	if w.resumed != "" && sum == w.resumed {
+	// As bash's [[ -z "${resumed_sum}" || "$(pane_sum)" != ... ]]: no read of the pane before the first resume.
+	if w.resumed != "" && d.PaneSum(w.target) == w.resumed {
 		w.say(agentStuckAPI)
 		return AgentStuck, true, false
 	}

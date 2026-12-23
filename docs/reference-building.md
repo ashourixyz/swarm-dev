@@ -604,9 +604,9 @@ swarm.sh watch             # in the background: returns when a story PR needs th
 `wait` returns when the agent's Claude session reports `idle`, `waiting` (printed with what it
 waits on, such as `waiting: permission prompt`) or `gone` (its session has no entry in `claude agents
 --json`, or one with no status: the process exited), which can be early. herdr is only the wake-up, in
-STALL_POLL_MS slices (a minute); after each wake or slice `wait` reads the session once, and never
+slices of a minute (`SWARM_STALL_POLL_MS`); after each wake or slice `wait` reads the session once, and never
 herdr's word for it.
-With herdr's socket (`HERDR_SOCKET_PATH`), one process of the binary waits through the slices on herdr's event stream.
+With herdr's socket (`HERDR_SOCKET_PATH`), `wait` sits out the slices on herdr's event stream in its own process.
 It starts no process in a slice where herdr gives no word, and each read it makes says the full read would end nothing.
 Those reads are Claude Code's session file (busy), the pane's record (changed under `stall_minutes` ago), the pane's screen (no usage limit) and, on `wait --stall`, the story still on the board and the builder's age under `stall_minutes`.
 herdr's `agent.get` must also still name the agent in its pane.

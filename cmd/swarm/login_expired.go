@@ -14,12 +14,12 @@ const loginExpiredArgs = 3
 const notExpired = 1
 
 func init() {
-	// bash's login_expired (bin/lib/agents.sh) runs it in place of the inline Python that called
-	// panes.py's login_expired.
+	// bash's login_expired ran it; the wait (wait.go) now reads sessions.LoginExpired in process, and the
+	// fixtures run the entry.
 	register("_login-expired", entry{needsFrame: true, run: loginExpired})
 }
 
-// loginExpired is the _login-expired entry, which bash's login_expired runs as
+// loginExpired is the _login-expired entry, which bash's login_expired ran as
 // `binary_run _login-expired <agents.tsv> <name> <projects>`. It exits 0 when <name>'s Claude session,
 // the one agents.tsv records for it (sessions.SessionID), stopped on an expired login
 // (sessions.LoginExpired over the logs under <projects>, the folder taken as a glob pattern as
