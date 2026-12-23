@@ -12,8 +12,9 @@
 # The by-hand step-up, the resume and the restart are logged commands: main runs them in a background
 # subshell, exits 128+N at once on the signal (main_signal), and TERMs that subshell too (kill_tree),
 # which the group's signal has already reached. exit_on_signals keeps that second TERM from cutting the
-# subshell's EXIT trap short. That subshell, a background job, ignores INT: main's TERM ends it, so its
-# failed line on an INT says exit 143, or start failed when the TERM to the start's herdr ended the start first.
+# subshell's EXIT trap short. Under an INT, which signal ends that subshell, a background job, depends on
+# the bash: start_rung's INT trap (exit 130, as bash 5 runs it), main's TERM (exit 143, as on bash 3.2),
+# or neither before the TERM to the start's herdr ends the start (start failed). Each is one failed line.
 # herdr, gh and claude (tests/claude_stub.sh) are stubs on PATH. herdr logs each call and lists the
 # agents in ${ROOT}/agents ("<name> <pane>" lines, all idle); a pane or tab close leaves only the
 # conductor, conduct-e1 in w:c1. While ${ROOT}/stall names start (agent start) or close (pane or tab
@@ -124,7 +125,7 @@ signal_run() {
 # header above) read as one; as they are under any other <sig>.
 logged_int() {
   [[ "$1" == INT ]] || { echo "$2"; return; }
-  sed 's/ok (exit 143)/ok (exit 143 or start failed)/g; s/ok (start failed)/ok (exit 143 or start failed)/g' <<< "$2"
+  sed -E 's/ok \((exit 130|exit 143|start failed)\)/ok (exit 130, exit 143 or start failed)/g' <<< "$2"
 }
 failed_lines() { awk -F'\t' '$2 == "step-up:failed" && $3 == "s1" { print $5 }' "${P}/.swarm/events.tsv" 2>/dev/null | no_version | paste -sd, -; }
 notes() { awk -F'\t' '$2 == "tell:note" && $3 == "conduct-e1" { n++ } END { print n + 0 }' "${P}/.swarm/events.tsv" 2>/dev/null; }
@@ -138,7 +139,7 @@ PARTWAY="step-up failed: s1 stopped after its builder was closed"
 
 for sig in TERM INT HUP; do
   case "${sig}" in TERM) n=143 ;; INT) n=130 ;; HUP) n=129 ;; esac
-  line="ok (exit ${n})"; [[ "${sig}" != INT ]] || line="ok (exit 143 or start failed)"
+  line="ok (exit ${n})"; [[ "${sig}" != INT ]] || line="ok (exit 130, exit 143 or start failed)"
 
   build_on
   signal_run "${sig}" start step-up s1 stalled
