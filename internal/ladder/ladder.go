@@ -15,7 +15,7 @@ func Rank(model string) (int, bool) {
 	return r, r >= 0
 }
 
-// Next is bin/lib/lifecycle.sh's ladder_next, which the _ladder-next entry runs: the first model of escalate (escalate_ladder, models separated by commas)
+// Next is bash's ladder_next, once in bin/lib/lifecycle.sh, which the step-up runs in process: the first model of escalate (escalate_ladder, models separated by commas)
 // ranked above model and not below minModel, which policy starts no role under. It is false when
 // none is, or model is not one of the ladder's. A minModel off the ladder sets no floor, as bash's
 // empty rank compared as 0.

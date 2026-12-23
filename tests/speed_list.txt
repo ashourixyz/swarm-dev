@@ -44,16 +44,13 @@ goal_entry
 grants_paths
 flow_gh_calls
 handover
-handover_brief_body
 herdr_events_idle
 hold
 hook_idle
 hook_stop
 hook_stop_agent
 hook_stop_kept
-ladder_next_body
 ladder_reads
-lead_block_write_body
 lead_block_cleared
 lead_block_escalated
 lead_block_impossible
@@ -88,7 +85,6 @@ review_head
 review_round_kept
 review_next_round2
 review_pass_body
-rung_late_body
 screen_tell_typed
 session_state_waiting
 session_took_log
@@ -134,7 +130,6 @@ log_finding
 deliver_body
 story_env_body
 story_stacked_one
-step_up_story_body
 step_up_findings
 stepped_up_since_body
 agent_claude_builder

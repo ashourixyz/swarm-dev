@@ -7,6 +7,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/ladder"
 )
 
+// topRungLadderKey is the escalate_ladder setting topRungRead reads.
+const topRungLadderKey = "escalate_ladder"
+
 func init() {
 	// tell's findings rounds read it through tellRules.TopRung; by hand it is read-only (bin/readonly/_top-rung).
 	register("_top-rung", entry{needsFrame: true, run: topRungCmd})
@@ -35,7 +38,7 @@ func topRungCmd(c *call) int {
 // bash's top_rung did; an agents.tsv that cannot be read holds no builder. It fails only on a frame
 // AGENT_NAME_MAX that is no whole number.
 func topRungRead(c *call, slug string) (bool, error) {
-	escalate := c.frame.setting(ladderNextLadderKey)
+	escalate := c.frame.setting(topRungLadderKey)
 	if escalate == "" {
 		return false, nil
 	}
@@ -44,5 +47,5 @@ func topRungRead(c *call, slug string) (bool, error) {
 		return false, errors.New("the frame's AGENT_NAME_MAX is " + strconv.Quote(c.frame.agentNameMax) + ", not a whole number")
 	}
 	data, _ := c.store.ReadFile(c.frame.agentsLog)
-	return ladder.TopRung(ladder.BuilderModel(string(data), slug, limit), escalate, c.frame.setting(ladderNextMinKey)), nil
+	return ladder.TopRung(ladder.BuilderModel(string(data), slug, limit), escalate, c.frame.setting(policyMinModelKey)), nil
 }

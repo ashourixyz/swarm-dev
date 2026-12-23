@@ -12,8 +12,8 @@ import (
 
 // The parts of the paths drop.go names.
 const (
-	// escalatedDir is escalated_file's folder under PROJECT_DIR (bin/lib/lifecycle.sh): where
-	// lead_block writes the lead's block for a story.
+	// escalatedDir is escalated_file's folder under PROJECT_DIR (bash's, once): where
+	// internal/leadblock's Block writes the lead's block for a story.
 	escalatedDir = "/.swarm/escalated/"
 	// hldDir is the board's HLD folder, whose files DeleteItem takes as well; they have no state file.
 	hldDir = "hld"

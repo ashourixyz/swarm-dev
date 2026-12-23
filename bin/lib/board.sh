@@ -292,7 +292,7 @@ state_name() {
 }
 
 # state_drop <item-file> — delete the item's state file and its lock (state_name), and a story's
-# escalated block (escalated_file), so a later item with its slug starts with no state: the binary's
+# escalated block (.swarm/escalated/<slug>), so a later item with its slug starts with no state: the binary's
 # _state-drop (cmd/swarm/state_drop.go, internal/frontmatter's Drop). During a report it ends the board's
 # snapshot first (board_snap_written), as state_set does. A drop that fails stops the shell, as die does.
 state_drop() {

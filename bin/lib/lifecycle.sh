@@ -84,19 +84,6 @@ TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 STEP_UP_PARTWAY=4
 STEP_UP_BUSY=5
 
-# step_up_story <slug> — die, naming why, unless <slug>'s story can be stepped up: on the board, ready,
-# of a kind an agent builds (agent_kind), not a stacked child held for review (held_by:, which
-# the story command never starts again), not under the lead's hold, with a worktree, and, as a close asks, no PR on story/<slug>
-# merged or set to auto-merge (its build is done, not stuck) and gh able to list them. STEP_SRC is its
-# repo dir, STEP_PR its open PR's URL, or empty when it has none, and STEP_PRS gh's list of them. The
-# binary's _step-up-story (cmd/swarm/step_up_story.go, internal/stepup's Story) decides, printing the three
-# a line each, gh's list last; this runs in the caller's shell, so a die (its refusal) is the command's own.
-step_up_story() {
-  local out
-  out="$(binary_run _step-up-story "$1")" || die "${out}"
-  STEP_SRC="${out%%$'\n'*}"; out="${out#*$'\n'}"; STEP_PR="${out%%$'\n'*}"; STEP_PRS="${out#*$'\n'}"
-}
-
 # exit_on_signals — set once a command's EXIT trap is set (restart_build's):
 # a HUP or TERM exits 128 + its number, so that trap runs (bash 3.2 runs none on a signal with no trap),
 # and ignores any later signal, so it cannot cut the trap short. A Ctrl-C or a pane's close signals the
@@ -105,18 +92,6 @@ step_up_story() {
 # and a trap there would give every program the job starts a default INT. restart_run traps all three
 # while start_agent runs, to remove its temp file, and puts these back after.
 exit_on_signals() { trap "trap '' HUP INT TERM; exit 129" HUP; trap "trap '' HUP INT TERM; exit 143" TERM; }
-
-# rung_late <slug> <model> <err> [who] — when start_agent's stderr <err> says the brief may have gone out
-# (the tries review-agent's StartFailed reads as unclear, start_unclear's words) and the agent was not blocked on a question before
-# it, warn that <slug>'s new <model> builder has not shown it took up its brief, and read it by its
-# pane once more over SLOW_PROMPT_TIMEOUT_MS (prompt.Settle, against a fresh agent: idle, no turn).
-# Succeeds when that read finds it working, blocked or past a turn; fails on any other <err>, with no
-# pane (gone), or when it is still idle with no turn, and a step-up's rung closes it. Returns 2 when the
-# read is unsure (herdr gave no status twice in a row), and the rung keeps the pane. [who] names the caller
-# in its messages: step-up (the rung's, internal/rung's Start, which runs Late in process), or restart
-# (restart_settle's, its one bash caller), whose pane is never closed here.
-# The binary's _rung-late entry (cmd/swarm/rung_late.go, internal/rung's Late) does it.
-rung_late() { binary_run _rung-late "$@"; }
 
 # restart_build <slug> — `restart`: start a started story's builder again once herdr no longer lists it
 # (the no-agent exit for a ready story, internal/noagent's Exit), in its worktree and on its branch, in the tab the story command puts
@@ -340,11 +315,6 @@ restart_fresh_ready() {
 # The binary's _builder-model (cmd/swarm/builder_model.go, internal/ladder's BuilderModel).
 builder_model() { binary_run _builder-model "$1"; }
 
-# build_started <slug> — when <slug>'s current build started: its newest ok story or escalate line,
-# or ok agent line (a builder started by hand, whose target is the agent name); empty with none. The
-# binary's _build-started (cmd/swarm/red_scan.go, internal/eventreads' BuildStarted).
-build_started() { binary_run _build-started "$1"; }
-
 # ladder_step <slug> <trigger> [findings] — step_up <slug> for a trigger swarm.sh saw itself (close,
 # wait --stall, tell, watch, a review pane's wait-pr): 0 when it stepped up; STEP_UP_PARTWAY when it failed after closing the
 # builder, and the caller stops; STEP_UP_BUSY when another step-up or a restart of it holds the lock, and the caller
@@ -379,38 +349,10 @@ step_due() {
   [[ ! -e "${PROJECT_DIR}/.swarm/briefs/$1.step-up" ]]
 }
 
-# ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
-# min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
-# The binary's _ladder-next entry (cmd/swarm/ladder_next.go, internal/ladder's Next) does it.
-ladder_next() { binary_run _ladder-next "$@"; }
-
-# step_lock <dir> — take a lock: make <dir> with this shell's pid in it. Held by a live pid, or by
-# one still writing its pid, it fails; held by a pid that is gone, it is taken over.
-step_lock() {
-  local pid
-  mkdir -p "${1%/*}"
-  if ! mkdir "$1" 2>/dev/null; then
-    pid="$(cat "$1/pid" 2>/dev/null || true)"
-    [[ -n "${pid}" ]] && ! kill -0 "${pid}" 2>/dev/null || return 1
-    rm -rf "$1"; mkdir "$1" 2>/dev/null || return 1
-  fi
-  echo "$$" > "$1/pid"
-}
-
 # stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>. main's close epilogue
 # runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
 # SteppedUpSince) does it.
 stepped_up_since() { binary_run _stepped-up-since "$@"; }
-
-# handover_brief <slug> <src> <base> <trigger> <from> <to> [findings] — the next rung's brief, or with
-# trigger restart a fresh builder's on the same model (restart_fresh), and with restart-manual one's
-# whose last session dropped to manual mode: the binary's _handover-brief (cmd/swarm/handover_brief.go,
-# internal/rung's Brief), which reads STEP_PR as the story's open PR.
-handover_brief() { binary_run _handover-brief "$1" "$2" "$3" "$4" "$5" "$6" "${STEP_PR}" "${7:-}"; }
-
-# escalated_file <slug> — where lead_block writes the lead's block: .swarm/escalated/<slug>, never the
-# tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset (internal/reset) deletes it.
-escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
 
 # top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
 # _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top
@@ -455,22 +397,6 @@ top_rung_story() {
   record_event held "$1" "ok (top-rung: findings round $3 on ${m})"
   record_event review-finished "$1" ok "round=$(review_round "$1")" verdict=held
 }
-
-# lead_block <slug> <text> <prs> [none] — no agent builds the story now: kind: lead, escalated_from: its
-# kind (internal/reset's NoKindLine when it has no kind: line), still ready, and a block in its escalated_file with <text>
-# and every PR in <prs> (gh's list), or [none] when <prs> has none (by default, that no
-# PR was found). The block is written first, whole, so a failure leaves the story as it was. Prints how
-# many PRs it named. The binary's _lead-block (cmd/swarm/lead_block.go, internal/leadblock) does it, and
-# the shell exits 1 when it fails, in any context, as after die. During a report it first ends the
-# board's snapshot (board_snap_written), as set_fm does.
-lead_block() { board_snap_written; SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _lead-block "$@" || exit 1; }
-
-# clear_build <slug> <why> <prs> — clear a build away (one reconcile found merged or closed), so the next
-# one starts fresh: its worktree, story/<slug> here and on origin, each of <prs> (gh's list) still open,
-# closed unmerged with a comment saying <why>, and a held child's hold. A step that fails is said on
-# stderr, and the rest still run. The binary's _clear-build (cmd/swarm/close_build.go,
-# internal/clearbuild) does it.
-clear_build() { binary_run _clear-build "$1" "$2" "$3"; }
 
 # has_records <label> — a tab record of <label>, or of its numbered overflow, is in .swarm/state. The
 # binary's _has-records (internal/panes' HasRecords) reads it.

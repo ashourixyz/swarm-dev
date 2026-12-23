@@ -153,9 +153,6 @@ _fix-main-story	0	the red has its fix-main story, or was logged already; main-re
 _fix-main-story	1	the story could not be written, its lock could not be taken, a fix it covers could not be taken off the board, or SWARM_FIX_MAIN_LOG_SECONDS is no whole number; says why	cmd/swarm/fix_main.go:fixMainDo	none
 _fix-main-story	2	not four or five arguments after --target <t>, or a sha that is not whole; says so	cmd/swarm/fix_main.go:fixMainStory	cmd/swarm/fix_main_test.go
 _fix-main-story	143	a TERM (129 a HUP, 130 an INT) stopped its reads, as _fix-main's	cmd/swarm/refs.go:refsStopped	none
-_handover-brief	0	printed the handover brief	cmd/swarm/handover_brief.go:handoverBriefCmd	tests/restart_test.sh tests/escalate_ladder_test.sh
-_handover-brief	1	events.tsv is there and cannot be read, or git cannot read the worktree's HEAD; says so	cmd/swarm/handover_brief.go:handoverBriefCmd	cmd/swarm/handover_brief_test.go
-_handover-brief	2	not seven or eight arguments, a frame AGENT_NAME_MAX that is no whole number, a bad SWARM_UNBLOCK_WAIT, or a builder's brief _brief cannot write; says so	cmd/swarm/handover_brief.go:handoverBriefCmd	cmd/swarm/handover_brief_test.go
 _has-records	0	.swarm/state holds a tab record of the label or of its numbered overflow	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	1	it holds none	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	2	not one argument; says so	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_entries_test.go
@@ -183,9 +180,6 @@ _key-reds	2	no key, more than two arguments, or a second other than live; says s
 _label-record	0	the record is the label's own or its numbered overflow's	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	1	it is not	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	2	not two arguments; says so	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_entries_test.go
-_ladder-next	0	printed the next rung: the first escalate_ladder model ranked above the model and not below min_model	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/escalate_ladder_test.sh
-_ladder-next	1	no rung is left or the model is not one of the ladder's, printing nothing; or stdout cannot take the line	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/ladder_top_rung_test.sh
-_ladder-next	2	other than one argument; says so	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go
 _ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	bin/lib/lifecycle.sh:ladder_step	tests/tell_arms_test.sh
 _ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
 _ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:ladder_step	none
@@ -193,9 +187,6 @@ _ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP
 _load-hold	0	the start may go ahead: max_load off, the load per core with the recent starts counted in at or under it, or a load it could not read, which it warns of	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	1	the load per core, with each build started in the last 60 seconds counted in, is over max_load; its die line names the load and those starts	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	2	not two arguments; says so	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go
-_lead-block	0	the block was written and the story set kind: lead with escalated_from:; printed how many PRs it named	cmd/swarm/lead_block.go:leadBlockRun	none
-_lead-block	1	the story could not be read, its PR list is not gh's, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	internal/leadblock/block.go:Block	tests/escalated_block_test.sh
-_lead-block	2	fewer than three arguments or more than four; says so	cmd/swarm/lead_block.go:leadBlockRun	none
 _lead-events	0	the lines events.tsv gained hold a merge line	internal/prqueue/events.go:Events	none
 _lead-events	1	no merge line among them, or no log	internal/prqueue/events.go:Events	none
 _lead-events	2	the merges or offset file could not be written; or an argument	internal/prqueue/events.go:Events	none
@@ -357,10 +348,6 @@ _review-rounds	2	not one argument; says so	cmd/swarm/review_rounds.go:reviewRoun
 _role	0	printed the role the story is built as	cmd/swarm/role.go:roleEntry	tests/roles_test.sh
 _role	1	no story file, attempts: is not a whole number, or the story or a setting cannot be read; dies with the reason, or with --reason prints it on stdout	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
 _role	2	not [--reason] <slug>; says so	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
-_rung-late	0	the late read found the new rung took up its brief (working, blocked or past a turn)	cmd/swarm/rung_late.go:rungLateCmd	tests/step_up_slow_start_test.sh tests/restart_test.sh
-_rung-late	1	the start's stderr says the brief did not go out or herdr refused it (agent_blocked), the agent has no pane, or the read found it idle with no turn	cmd/swarm/rung_late.go:rungLateCmd	tests/step_up_slow_start_test.sh tests/escalate_ladder_test.sh cmd/swarm/rung_late_test.go
-_rung-late	2	the late read is unsure (herdr gave no status twice in a row); says why	cmd/swarm/rung_late.go:rungLateCmd	tests/step_up_slow_start_test.sh tests/escalate_ladder_test.sh
-_rung-late	3	not three or four arguments, or a frame AGENT_NAME_MAX, STATE_DIR or SLOW_PROMPT_TIMEOUT_MS it cannot use; says so	cmd/swarm/rung_late.go:rungLateCmd	cmd/swarm/rung_late_test.go
 _security-story	0	the story is risk: high, or SecurityWordsRE matches its touches or scope	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
 _security-story	1	the story gets no security pass	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
 _security-story	2	not one argument, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
@@ -395,9 +382,6 @@ _step-up	1	step-up refused or failed before closing the builder; says why	intern
 _step-up	1	nothing to resume, lock held, or marker gone; says why	cmd/swarm/step_up.go:resume	internal/stepup/resume_test.go
 _step-up	2	the frame cannot be read (STEP_UP_PARTWAY, the state dir or AGENT_NAME_MAX); says so	cmd/swarm/step_up.go:stepUpRun	none
 _step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	internal/stepup/failed.go:Failed	cmd/swarm/step_up_test.go tests/step_up_signal_test.sh
-_step-up-story	0	the story can be stepped up: its repo dir, its open PR's URL (an empty line for none) and gh's list of its PRs, a line each	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
-_step-up-story	1	the story cannot be stepped up (not on the board, not ready, no agent's kind, held_by:, the lead's hold or holds that cannot be read, no repo, no worktree, the PRs not listed, or one merged or auto-merging): says why on stdout for bash's die; or the build could not be printed, said on stderr	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
-_step-up-story	2	not one argument; says so on stdout	cmd/swarm/step_up_story.go:stepUpStory	none
 _stepped-up-since	0	the story has an ok escalate line at or after the time	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	internal/eventreads/steppedup_test.go cmd/swarm/stepped_up_since_test.go tests/events_tail_lead_test.sh
 _stepped-up-since	1	no such line, or events.tsv cannot be read	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	internal/eventreads/steppedup_test.go cmd/swarm/stepped_up_since_test.go tests/events_tail_lead_test.sh
 _stepped-up-since	2	other than two arguments; says so	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	cmd/swarm/stepped_up_since_test.go

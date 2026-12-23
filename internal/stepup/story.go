@@ -3,8 +3,8 @@
 package stepup
 
 // This file is step_up_story (bin/lib/lifecycle.sh:176-195 at a0060f02e): whether a story's build can
-// be stepped up, its refusals in the bash's order, word for word. cmd/swarm/step_up_story.go runs it as
-// _step-up-story, which bash's step_up_story wraps.
+// be stepped up, its refusals in the bash's order, word for word. The step-up (cmd/swarm/step_up.go) runs it
+// in process.
 
 import (
 	"bytes"
