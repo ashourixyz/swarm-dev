@@ -481,23 +481,28 @@ check "one poll reads ps -A -ww twice, both resend_pass's" "$(grep -c '^ps -A -w
 check "no ps -A -ww after the resend's Enter: prompt_lines reads none of its own" \
   "$(awk '/^herdr pane send-keys / { on = 1 } on && /^ps -A -ww / { n++ } END { print n + 0 }' "${WL}")" 0
 # A wait --lead runs poll after poll in one process: resend_pass, each poll's first reader, drops the last
-# poll's list even when it reads none, so prompt_lines (poll_ps) reads ps afresh.
-stale="$(
-  PROJECT_DIR="${ROOT}/stale"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_top_rung_rounds=2; mkdir -p "${PROJECT_DIR}"
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/lifecycle.sh
-  source "${REPO}/bin/lib/lifecycle.sh"
-  # within, which times the poll_ps read. Not followed: the fails of merge.sh would shadow this test for shellcheck.
-  # shellcheck source=/dev/null
-  source "${REPO}/bin/lib/merge.sh"
-  POLL_PS="last poll"; POLL_PS_OK=1; LEAD_AGENTS_OK=""
-  resend_pass
-  # A ps on PATH, in place of the real one: within execs it, so a function would not do.
-  mkdir -p "${ROOT}/stale-bin"; printf '#!/bin/sh\necho "this poll"\n' > "${ROOT}/stale-bin/ps"; chmod +x "${ROOT}/stale-bin/ps"
-  PATH="${ROOT}/stale-bin:${PATH}" poll_ps && echo "${NO_AGENT_PS}"
-)"
-check "a poll's resend_pass drops the last poll's process list" "${stale}" "this poll"
+# poll's list even when it reads none, so each poll reads ps -A -ww afresh. The next run's poll finds the
+# brief still unsent after the Enter and prints its unsent brief: line. A run after it has nothing new to
+# print, so it polls on; each poll starts with its one herdr agent list. Once the third poll has started,
+# the first two are done, and the run is stopped by its pid: each of the two read ps -A -ww for the marked
+# builder's pane.
+# wrun <timeout-ms> — the run in the W project, which takes the caller's process: call it in a subshell.
+wrun() {
+  cd "${W}" && exec env -u SWARM_PROJECT HOME="${ROOT}/home" CLAUDE_PROJECTS_DIR="${CLAUDE_CONFIG_DIR}/projects" PATH="${WB}:${ROOT}/bin:${PATH}" \
+    HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_LEAD_POLL=1 bash "${REPO}/bin/swarm.sh" wait --lead "$1" 2>&1
+}
+check "the next poll prints the builder's unsent brief: line" "$( (wrun 0) | grep -c "^unsent brief: ${WR}, ")" 1
+: > "${WL}"
+(wrun 60000 > "${ROOT}/ps-run.out") & wpid=$!
+lists() { grep -c '^herdr agent list' "${WL}" || true; }
+for ((i = 0; i < 600; i++)); do
+  if (( $(lists) >= 3 )) || ! kill -0 "${wpid}" 2>/dev/null; then break; fi
+  sleep 0.1
+done
+kill "${wpid}" 2>/dev/null || true; wait "${wpid}" 2>/dev/null || true
+check "a run with nothing new to print polls on until it is stopped" "$(grep -v '^wait-failed: exit 143,' "${ROOT}/ps-run.out")|$(( $(lists) >= 3 ))" "|1"
+check "each of its first two polls reads ps -A -ww" \
+  "$(awk '/^herdr agent list/ { if (p) printf "%s%d", (p > 1 ? " " : ""), (n > 0); p++; n = 0 } /^ps -A -ww / { n++ }' "${WL}" | cut -d' ' -f1,2)" "1 1"
 # resend_busy takes the binary's _resend-busy exit 1 alone as no delivery under way: any other exit, a check
 # that failed among them (a usage error, a binary that could not start), reads as busy, so resend_pass skips
 # the agent and sends no Enter on a check it could not make.
