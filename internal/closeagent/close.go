@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
@@ -75,6 +76,9 @@ var closeAttemptsRE = regexp.MustCompile(`^(0|[1-9][0-9]*)?$`)
 // hold, and its die as the error), ImpossibleStory impossible_story, HeldStory leadblock's Held,
 // EscalateStory escalate_story, RecordIncident record_incident <name> <outcome> <slug>, and
 // LadderStep ladder_step's exit code. Out and Err are close's stdout and stderr.
+//
+// Role is the role agents.tsv last records for an agent name, as start records it cut to CutLen ("" for
+// none, which IsConductor reads).
 type CloseDeps struct {
 	Panes                     Panes
 	Builds                    Builds
@@ -84,6 +88,7 @@ type CloseDeps struct {
 	Keep                      func(slug, cause string, urls, heads []string) error
 	BackToReady               func(slug string) error
 	Busy                      func(name string) (why string, busy bool)
+	Role                      func(name string) string
 	Held                      func(slug string) (why string, held bool, err error)
 	ImpossibleStory           func(slug, prs string, listed bool) error
 	HeldStory                 func(slug, cause, prs string) error
@@ -162,15 +167,15 @@ func closeHandsOn(cause string) bool {
 	return cause == closeImpossible || cause == closePaused || cause == closeCleared
 }
 
-// refusals is what close_agent refuses before Failed runs: an unknown cause, a conductor Busy finds
-// busy, a bare close of a ready story with goal on and no lead hold, and an impossible close
-// Impossible refuses.
+// refusals is what close_agent refuses before Failed runs: an unknown cause, a conductor
+// (IsConductor) with no story file that Busy finds busy, a bare close of a ready story with goal on
+// and no lead hold, and an impossible close Impossible refuses.
 func (c *closeRun) refusals() error {
 	if c.cause != "" && !IsCause(c.cause) {
 		return fmt.Errorf("close: the cause must be %s (swarm.sh close <name> [cause])", Causes())
 	}
 	isFile := c.d.Writer.Store.IsFile(c.f)
-	if strings.HasPrefix(c.name, cutConductPrefix) && !isFile {
+	if IsConductor(c.name, c.d.Role(agentnames.Cut(c.name, CutLen))) && !isFile {
 		if why, busy := c.d.Busy(c.name); busy {
 			return fmt.Errorf("close: %s %s, so nothing was closed: close it again once it is idle and no Finish PR of its is open. A swarm.sh merge --board that lands its Finish PR closes %s itself, once that merge has exited and %s is idle, as this close was tried", c.name, why, c.name, c.name)
 		}
@@ -184,6 +189,16 @@ func (c *closeRun) refusals() error {
 		}
 	}
 	return nil
+}
+
+// conductorRole is the role agents.tsv records for a conductor.
+const conductorRole = "conduct"
+
+// IsConductor is whether name is a conductor's: conduct-<epic>, with role, the one agents.tsv last
+// records for it, conduct or "" (no line). A story's slug may start with conduct- too, and its builder
+// then has that name and a builder's role.
+func IsConductor(name, role string) bool {
+	return strings.HasPrefix(name, cutConductPrefix) && (role == "" || role == conductorRole)
 }
 
 // goal refuses a close with no cause, with goal on, of a story still ready that the lead does not hold.

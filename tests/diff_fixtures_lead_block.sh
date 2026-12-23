@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_block.sh — tests/diff_run.sh's fixtures for the lead's blocks a close writes
-# (escalate_story and impossible_story, which the binary's close runs as the `_escalate-story` and
-# `_impossible-story` arms, and the hold it runs in process, internal/leadblock's Held, the `_held-story`
-# entry) and for a close the ladder steps up in place. A base and a head that port them must print the
+# (escalate_story, which the binary's close runs as the `_escalate-story` arm, and the blocks it writes in
+# process, internal/leadblock's Impossible and Held, the `_impossible-story` and `_held-story` entries) and
+# for a close the ladder steps up in place. A base and a head that port them must print the
 # same lines, exit the same way, write the same files (events.tsv, the story's state file, its
 # .swarm/escalated/<slug> block) and make the same herdr and gh calls. Each runs in cl_project's project
 # (tests/diff_fixtures_close.sh), its builders opened by cl_agent; tests/diff_fixtures_close.sh's

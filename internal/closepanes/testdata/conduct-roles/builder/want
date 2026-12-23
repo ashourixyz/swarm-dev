@@ -1,0 +1,13 @@
+exit 0
+--- out
+closed pane conduct-x
+--- err
+--- calls
+lists
+close_tabs conduct-x w:p7 all=
+pane_close w:p7
+pane_closed w:p7 conduct-x other-name
+--- tree
+state
+state/x
+  w:p8 story-q

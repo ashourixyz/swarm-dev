@@ -600,7 +600,7 @@ check "a session busy before the prompt and after it is no sign the brief was ta
 check "a session busy before the prompt whose log has the brief since took it" \
   test "$(SESS='busy busy' SLOG=1 PROMPT_REPLY=junk OWN='- unclear' dp)" = "0|1|2|"
 
-# The signer probe (sign_blocked, the binary's _sign-blocked entry) says blocked, clear or unknown for whether the signer git is
+# The signer probe (internal/signing, which the stall reads ask in process) says blocked, clear or unknown for whether the signer git is
 # set to use in a builder's worktree can sign its uncommitted work. These checks reach it only through
 # swarm.sh wait --stall, on stall_scene's builder s-sign, 46 minutes quiet: past stall_minutes, so the wait
 # asks the probe, and under 3 x stall_minutes, so the probe is heeded. Blocked holds the builder: no

@@ -845,30 +845,6 @@ escalate_story() {
   echo "escalated: $1 is kind: lead now, for the lead to reset or drop"
 }
 
-# impossible_story <slug> <prs> <listed> — after `close <slug> impossible`, the builder replied
-# IMPOSSIBLE: the story's **Done when** cannot be met, so, like a failed Fable build, it is the lead's
-# to decide: a lead_block with no **You:** step, naming the lead's choices, with <prs> (gh's
-# list). Unless <listed> is 1, the close listed no PRs, and the block says so. attempts: stays as it was.
-impossible_story() {
-  local when choice none=""
-  when="$(reset_at "$1")"
-  choice="- Re-scope its **Done when** (the judge called it impossible from the builder's session), then run \`swarm.sh reset $1 <reason>\`, which puts its kind back so it is built again. When the board is in the story's repo, a builder reads the story from the branch it starts from: merge the re-scope as a board PR first, then reset and pull the board in one go."$'\n'"- Or drop it: run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR."
-  [[ -z "${when}" ]] || choice="- It was reset once already (${when}), and \`swarm.sh reset\` refuses a second, so drop it: run \`swarm.sh drop $1 <reason>\`, and put a re-scoped **Done when** in a new story if it is still wanted."
-  [[ "$3" == 1 ]] || none="swarm.sh did not list the PRs on story/$1, so look at them before you reset it: \`gh pr list --head story/$1 --state all\` in its repo."
-  lead_block "$1" "**Impossible.** The builder replied \`IMPOSSIBLE:\`, and this build was not counted as an attempt. No agent builds this story until the lead decides, then tells the user what it chose and why:"$'\n\n'"${choice}" "$2" "${none}" >/dev/null
-  echo "impossible: $1 is kind: lead now, for the lead to re-scope or drop"
-}
-
-# top_rung <slug> — with escalate_ladder set, <slug>'s builder is on or above the ladder's top rung: on
-# one of LADDER_MODELS with no rung above it (ladder_next), as an escalate_after Fable build is with a
-# ladder that tops out lower (sonnet,opus), so no step-up is left.
-top_rung() {
-  local m
-  [[ -n "${CFG_escalate_ladder:-}" ]] || return 1
-  m="$(builder_model "$1")"
-  model_rank "${m}" >/dev/null && ! ladder_next "${m}" >/dev/null
-}
-
 # top_rung_since <slug> — when top-rung findings rounds count from: the newer of build_started and an
 # ok reset of <slug>, so a builder kept through the lead's reset gets fresh rounds.
 top_rung_since() {
@@ -879,7 +855,7 @@ top_rung_since() {
 
 # top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
 # _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top
-# rung (top_rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
+# rung (the binary's _top-rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
 # step-up lock (ladder_step's), so two tells never both hold it: a story held already (escalated_from:,
 # whatever its status) is refused, and it is held (top_rung_story) only where a step-up could run
 # (step_up_story: ready, an agent's kind, no held_by:, a worktree, no PR merged or set to auto-merge, gh
@@ -1229,6 +1205,7 @@ open_story_prs() {
 # head of a base red_mains holds, it runs clear_red_main, as reconcile's clear of its green mains does. It prints nothing on
 # stdout, and when the binary gives no answer it fails with LEAD_BASES and the memory as they were.
 lead_bases() {
+  # shellcheck disable=SC2034 # lead_exchange sets it by name, and lead_bases reads none of its output
   local none
   lead_exchange none _lead-bases "$(red_mains)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" "${BASE_HEAD_WAIT}" "${BASE_CI_WAIT}" "${LEAD_BASES}"
 }
