@@ -339,7 +339,8 @@ func (r *reviewRun) poll(run iface.CodexRun) bool {
 
 // stop is Stop on the run, its grace's sleeps on the real clock, since it runs after a stop too.
 func (r *reviewRun) stop(run StopRun) {
-	Stop(r.d.Procs, run, r.grace, func(d time.Duration) { r.d.Sleep(context.Background(), d) })
+	Stop(r.d.Procs, run, r.grace, StopClock{Now: r.d.Now,
+		Sleep: func(d time.Duration) { r.d.Sleep(context.Background(), d) }})
 }
 
 // timedOut stops codex past the deadline, logs the reap line, and ends skipped, or with the fallback
