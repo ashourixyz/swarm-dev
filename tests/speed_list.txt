@@ -52,7 +52,6 @@ hook_stop_agent
 hook_stop_kept
 ladder_reads
 ladder_step_body
-lead_block_write_body
 lead_block_cleared
 lead_block_escalated
 lead_block_impossible

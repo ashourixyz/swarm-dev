@@ -26,7 +26,7 @@ func init() {
 }
 
 // escalateStoryRun is `_escalate-story <slug> <attempt> [prs]`: escalateStory with set_fm's writer
-// (SET_FM_KEYS checked, under the item's lock, its holder file named as _lead-block's names it). A
+// (SET_FM_KEYS checked, under the item's lock, its holder file named as _lead-block's named it). A
 // failed block exits escalateStoryFailed with bash's die text, after the step's own error when a write
 // failed (stateCause). With an empty slug or attempt, or other than two or three arguments, it exits
 // exitUsage with one line, as the arm's ${1:?slug} and ${2:?attempt} refused them.
