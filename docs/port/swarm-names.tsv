@@ -72,7 +72,7 @@ SWARM_MERGE_READ_WAIT	seam	cmd/swarm/merge.go internal/merge/testdata/direct/rec
 SWARM_MERGE_WAIT_LIMIT	seam	cmd/swarm/merge_waiter.go
 SWARM_META	handoff	cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
 SWARM_NAME	handoff	bin/lib/lifecycle.sh
-SWARM_NON_FIX_WAIT	seam	bin/lib/board.sh cmd/swarm/next.go
+SWARM_NON_FIX_WAIT	seam	bin/lib/board.sh cmd/swarm/next.go internal/release/nonfix.go
 SWARM_NOTE_HERDR_WAIT	setting	cmd/swarm/conductor_note.go
 SWARM_NOTE_WAKE_SECS	setting	cmd/swarm/note_wake.go cmd/swarm/tell.go cmd/swarm/tell_check.go
 SWARM_NO_AGENT_STARTS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go

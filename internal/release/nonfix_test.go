@@ -683,10 +683,12 @@ func nonfixTestShape(t *testing.T, f *nonfixTestFixture, list []byte) {
 }
 
 // nonfixTestWaits checks the bound outside a report: NonFixWait's seconds when it is a whole number
-// from 1 up, else 60. It goes red when an invalid wait is taken as given, or a valid one is not.
+// from 1 up, else nonfixWaitDefault (30). It goes red when an invalid wait is taken as given, or a
+// valid one is not.
 func nonfixTestWaits(t *testing.T, f *nonfixTestFixture, list []byte) {
-	for wait, want := range map[string]time.Duration{"": 60 * time.Second, "0": 60 * time.Second, "abc": 60 * time.Second,
-		"07": 60 * time.Second, "-5": 60 * time.Second, "5": 5 * time.Second, "90": 90 * time.Second} {
+	def := nonfixWaitDefault * time.Second
+	for wait, want := range map[string]time.Duration{"": def, "0": def, "abc": def,
+		"07": def, "-5": def, "5": 5 * time.Second, "90": 90 * time.Second} {
 		g := &nonfixTestRig{cache: filepath.Join(t.TempDir(), "gh-cache")}
 		t.Setenv("SWARM_GH_CACHE", g.cache)
 		d := g.deps(f.dir, nonfixTestDocs, nonfixTestList, list)
