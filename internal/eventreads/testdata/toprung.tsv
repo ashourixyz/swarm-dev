@@ -1,0 +1,19 @@
+2026-12-01T01:00:00Z	story	s1	w:me	ok
+2026-12-01T03:00:00Z	reset	s1	-	ok
+2026-12-01T00:30:00Z	reset	s2	-	ok
+2026-12-01T02:00:00Z	story	s2	w:me	ok
+2026-12-01T01:00:00Z	story	s3	w:me	ok
+2026-12-01T04:00:00Z	reset:held	s3	-	ok (held)
+2026-12-01T01:00:00Z	story	s4	w:me	ok
+2026-12-01T03:00:00Z	reset	s4	-	ok ~~ version=0.48.7
+2026-12-01T05:00:00Z	reset	s4	-	failed: no story ~~ ok=1
+2026-12-01T06:00:00Z	reset	s4	-	failed ~~ ok
+2026-12-01T07:00:00Z	reset	s1x	-	ok
+2026-12-01T08:00:00Z	close	s1	-	ok
+2026-12-01T09:00:00Z	reset	s6	-	ok
+2026-12-01T01:00:00Z	story	s7	w:me	ok
+2026-12-01T02:00:00Z	reset	s7	-	failed: no reason
+2026-12-01T03:00:00Z	agent	s8	w:me	ok
+2026-12-01T02:00:00Z	reset	s8	-	ok
+2026-12-01T04:00:00Z	escalate	s9	w:me	ok: sonnet -> opus
+2026-12-01T05:00:00Z	reset	s9	-	okay

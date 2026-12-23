@@ -3,10 +3,10 @@
 # (EVENT_OUTCOME_AWK's outcome, events_outcome.outcome, or a cut at EVENT_SEP), so a tail on every row changes
 # nothing they decide. Each reader runs over a stand-in project (events_project) and over its copy with
 # ` ~~ k=v` on every row, and same_output compares the two:
-#   - over the v0.29.1 fixture plus six synthetic merge and review rows, for every target of a line these
+#   - over the v0.29.1 fixture plus six synthetic merge and review rows and a failed escalate, for every target of a line these
 #     readers read (story, escalate, agent, reset*, review, merge; any other target reads as none): build_started
 #     and top_rung_since by what swarm.sh's _build-started and _top-rung-since print, and stepped_up_since, with
-#     bin/lib sourced, by exit status. Untailed, each text reader prints a
+#     bin/lib sourced (its binary_run of the _stepped-up-since entry), by exit status. Untailed, each text reader prints a
 #     time for some target, and the predicate succeeds for one target and fails for another. Whether a story's PR
 #     waits on the user's merge is read from outside, as swarm.sh wait --lead decides it: each target is a story
 #     in review with a stop note, and a `stopped:` line is missing exactly when the user merges it.
@@ -53,7 +53,8 @@ with_lib() {
   source "${REPO}/bin/lib/merge.sh"
   # shellcheck source=bin/lib/lifecycle.sh
   source "${REPO}/bin/lib/lifecycle.sh"
-  # resend_pass runs the binary's _resend-rows, so binary_run gets swarm.sh's die and settings.
+  # resend_pass runs the binary's _resend-rows and stepped_up_since its _stepped-up-since, so binary_run gets
+  # swarm.sh's die and settings.
   # shellcheck source=bin/lib/binary.sh
   source "${REPO}/bin/lib/binary.sh"
   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
@@ -70,6 +71,7 @@ pair() {
 # The fixture holds no merge line for a slug that waits on the user: zzsa's held merge does, and zzsb's review
 # after its held merge clears it. zzsc's unconfirmed merge goes to the lead, not the user, though a tail of its
 # own, past the separator, names the user's merge: only the cut at the separator keeps that out of the outcome.
+# zzsd's one escalate line failed, so stepped_up_since fails for it at any time.
 FX="${ROOT}/fixture.tsv"
 cp "${EVENTS_FIXTURE}" "${FX}"
 printf '%s\n' $'2026-10-29T02:00:00Z\treview\tzzsa\twa:pa\tok (https://github.com/o/r/pull/30)' \
@@ -77,7 +79,8 @@ printf '%s\n' $'2026-10-29T02:00:00Z\treview\tzzsa\twa:pa\tok (https://github.co
   $'2026-10-29T02:10:00Z\tmerge\tzzsb\twa:pa\theld: https://github.com/o/r/pull/31 costs money, so the user merges it' \
   $'2026-10-29T02:15:00Z\treview\tzzsb\twa:pa\tok (https://github.com/o/r/pull/31)' \
   $'2026-10-29T02:20:00Z\treview\tzzsc\twa:pa\tok (https://github.com/o/r/pull/32)' \
-  $'2026-10-29T02:25:00Z\tmerge\tzzsc\twa:pa\tunconfirmed: the merge was not confirmed ~~ note=the user merges it' >> "${FX}"
+  $'2026-10-29T02:25:00Z\tmerge\tzzsc\twa:pa\tunconfirmed: the merge was not confirmed ~~ note=the user merges it' \
+  $'2026-10-29T02:30:00Z\tescalate\tzzsd\twa:pa\tfailed: step-up refused' >> "${FX}"
 
 # fixture_targets — every target of a line the readers read in the project's events.tsv, one a line.
 fixture_targets() {
@@ -87,7 +90,7 @@ fixture_targets() {
 # fixture_reads — `<reader>\t<target>\t<result>` for each reader and every target of a line it reads in the
 # project's events.tsv: a text reader's output, a predicate's exit status. build_started and top_rung_since are
 # read from outside, through `swarm.sh _build-started` and `swarm.sh _top-rung-since` (both read-only, so
-# neither logs a line); stepped_up_since, which no swarm.sh form runs on the bash, through with_lib. Each target
+# neither logs a line); stepped_up_since, which only main's close epilogue runs, through with_lib's binary_run. Each target
 # costs some ten forks and two swarm.sh runs, so a target no such line names, for which every reader gives
 # nothing or fails whatever the tail, is skipped.
 fixture_reads() (
@@ -158,6 +161,8 @@ check "a stopped: line comes for zzau, zzcl and zzep, whose merge was ok and who
 step_status() ( with_lib; local rc=0; stepped_up_since "$1" "$2" || rc=$?; echo "${rc}" )
 check "stepped_up_since succeeds for zzak, stepped up, before its escalate line and fails after it" \
   test "$(cd "${PLAIN}" && step_status zzak 2000-01-01T00:00:00Z) $(cd "${PLAIN}" && step_status zzak 2099-01-01T00:00:00Z)" = "0 1"
+check "stepped_up_since fails for zzsd, whose escalate line failed" \
+  test "$(cd "${PLAIN}" && step_status zzsd 2000-01-01T00:00:00Z)" = 1
 
 # --- inline rows: forms no live log holds, read from outside. Two stand-in projects hold them, each plain and
 # tailed: a status read (no record, so nothing starts) for the no-agent: and no-review: lines, whose restart

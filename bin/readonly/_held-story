@@ -1,1 +1,1 @@
-writes the story's block in .swarm/escalated/, its kind:, escalated_from: and held_for:, and logs its own held line (held_story)
+writes the story's block in .swarm/escalated/, its kind:, escalated_from: and held_for:, and logs its own held line (internal/leadblock's Held)

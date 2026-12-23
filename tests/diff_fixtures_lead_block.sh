@@ -1,15 +1,15 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_block.sh — tests/diff_run.sh's fixtures for the lead's blocks a close writes
-# (internal/leadblock's Escalate and Impossible, which the binary's close runs in process, and
-# bin/lib/lifecycle.sh's held_story, which it runs as the `_held-story` arm; each body fixture runs one
-# alone by its entry or arm name) and for a close the ladder
-# steps up in place. A base and a head that port them must print the same lines, exit the same way,
-# write the same files (events.tsv, the story's state file, its .swarm/escalated/<slug> block) and make
-# the same herdr and gh calls. Each runs in cl_project's project (tests/diff_fixtures_close.sh), its
-# builders opened by cl_agent; tests/diff_fixtures_close.sh's fx_close_paused covers the paused hold.
-# The body fixtures run one arm alone, through the tree's binary, only on a tree with that arm's marker
-# under bin/ported/; on a tree without it they run nothing, so two such trees match. diff_run.sh sources
-# this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# (internal/leadblock's Escalate, Impossible and Held, which the binary's close runs in process; each body
+# fixture runs one alone by its entry name) and for a close the ladder steps up in place. A base and a head
+# that port them must print the same lines, exit the same way, write the same files (events.tsv, the
+# story's state file, its .swarm/escalated/<slug> block) and make the same herdr and gh calls. Each runs in
+# cl_project's project (tests/diff_fixtures_close.sh), its builders opened by cl_agent;
+# tests/diff_fixtures_close.sh's fx_close_paused covers the paused hold.
+# The body fixtures run one arm alone: through the tree's binary on a tree with that arm's marker under
+# bin/ported/, and through the tree's swarm.sh on a tree without it, so bash's arm and the Go entry that
+# replaces it are compared. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # LBK_PRS: the PR list each body fixture hands its arm, one closed PR on story/<slug>.
@@ -95,19 +95,23 @@ STUB
 # lbk_body <arm> <args>... — a body fixture's command, after its scene: on a tree with the arm's marker
 # (bin/ported/<arm>), the tree's binary run straight as `<arm> <args>`, with the frame that tree's
 # swarm.sh hands it (lbk_frame) and swarm.sh's gh shim first on its PATH; on a tree without the marker,
-# nothing, so two such trees match.
+# `swarm.sh <arm> <args>`, bash's arm. The marker's path is a word of the first command, so a stage or tag
+# run against a tree that lacks the marker skips the fixture (diff_run.sh's missing-command skip), as that
+# tree may predate the bash arm too.
 lbk_body() {
   local arm="$1" bin="" line
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/${arm}" ]]; then
-    bin="$(moved_bin)"
-    lbk_frame "${ROOT}/arm-frame.env" "$@"
-    while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/arm-frame.env"
-    rm -f "${ROOT}/arm-frame.env"
+  if [[ ! -f "${TREE}/bin/ported/${arm}" ]]; then
+    FX_CMD=(bash "${TREE}/bin/swarm.sh" "$@")
+    return 0
   fi
+  bin="$(moved_bin)"
+  lbk_frame "${ROOT}/arm-frame.env" "$@"
+  while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/arm-frame.env"
+  rm -f "${ROOT}/arm-frame.env"
   # shellcheck disable=SC2016 # the inner bash expands its own arguments
-  FX_CMD=(bash -c '[ -e "$1/bin/ported/$3" ] || exit 0; PATH="$1/bin/gh-shim:${PATH}"; shift
-(exec -a swarm.sh "$@")' _ "${TREE}" "${bin}" "$@")
+  FX_CMD=(bash -c '[ -e "$1" ] || exit 0; PATH="$2/bin/gh-shim:${PATH}"; shift 2
+(exec -a swarm.sh "$@")' _ "${TREE}/bin/ported/${arm}" "${TREE}" "${bin}" "$@")
 }
 
 # lbk_frame <file> <arm> <args>... — oc_frame (tests/diff_fixtures_outcomes_cmd.sh) for an arm that takes
