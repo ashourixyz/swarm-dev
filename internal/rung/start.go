@@ -15,6 +15,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/boardlock"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/stepup"
 )
 
 // startGitSteps are the files a git step left unfinished leaves in the worktree's git dir, in
@@ -191,7 +192,13 @@ func startChecks(d StartDeps, slug string, m startMarker, s StartStory) error {
 	if err != nil {
 		return err
 	}
-	return d.Store.WriteFile(d.Briefs+"/"+slug+".md", text)
+	if err := d.Store.WriteFile(d.Briefs+"/"+slug+".md", text); err != nil {
+		// As bash's > under set -e: the shell's own line on stderr and exit 1, no die, so the failed
+		// step-up's line names the exit.
+		_, _ = fmt.Fprintln(d.Err, err.Error())
+		return &stepup.StepUpExit{Code: 1}
+	}
+	return nil
 }
 
 // startRun starts the agent and reports whether it runs, with the time it started at: a start that

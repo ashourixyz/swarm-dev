@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
-# step_up_signal_test.sh — what an interrupted step-up, resume and restart leave behind, on the bash.
+# step_up_signal_test.sh — what an interrupted step-up, resume and restart leave behind. The step-up and
+# its resume run in the binary (cmd/swarm/step_up.go), the restart in bash.
 # A by-hand step-up, a _step-up (ladder_step's), a step-up --resume and a restart each run on a stand-in
 # project with herdr's agent start stalled on a FIFO, as the leader of a process group of its own, and
 # each gets TERM, INT and HUP in turn, sent to that group as Ctrl-C or a pane's close sends them. Once
 # the group is empty it checks: the exit (128 + the signal's number, but STEP_UP_PARTWAY, 4, with its
 # text through _step-up); one step-up:failed line, ok (exit <n>), for each step-up form; the .step-up
 # marker kept with closed; one note to the listed conductor, but none on a resume; no temp file left
-# under TMPDIR (start_rung's and restart_run's copy of start_agent's stderr among them); and the step
+# under TMPDIR (the rung's and restart_run's copy of its start's stderr among them); and the step
 # lock gone after a resume or a restart. One more case TERMs a step-up while the old builder's pane
-# close is stalled, and checks the same records for what the bash does there.
+# close is stalled, and checks the same records for what the step-up does there.
 # The by-hand step-up, the resume and the restart are logged commands: main runs them in a background
 # subshell, exits 128+N at once on the signal (main_signal), and TERMs that subshell too (kill_tree),
-# which the group's signal has already reached. exit_on_signals keeps that second TERM from cutting the
-# subshell's EXIT trap short. Under an INT, which signal ends that subshell, a background job, depends on
-# the bash: start_rung's INT trap (exit 130, as bash 5 runs it), main's TERM (exit 143, as on bash 3.2),
-# or neither before the TERM to the start's herdr ends the start (start failed). Each is one failed line.
+# which the group's signal has already reached. The binary ignores every signal after its first
+# (cmd/swarm/signals.go's stopContext), as restart's exit_on_signals does, so that second TERM cuts
+# neither one's failure short. Under an INT, what ends the logged form first depends on timing and the
+# bash: its own INT catch (exit 130: the binary's, or restart_run's trap as bash 5 runs it), main's TERM
+# (exit 143, as on bash 3.2), or neither before the TERM to the start's herdr ends the start (start
+# failed). Each is one failed line. _step-up is not logged: dispatch execs the binary in swarm.sh's place,
+# so the group's signal reaches the binary alone, and its exit, STEP_UP_PARTWAY, is the run's.
 # herdr, gh and claude (tests/claude_stub.sh) are stubs on PATH. herdr logs each call and lists the
 # agents in ${ROOT}/agents ("<name> <pane>" lines, all idle); a pane or tab close leaves only the
 # conductor, conduct-e1 in w:c1. While ${ROOT}/stall names start (agent start) or close (pane or tab

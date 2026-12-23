@@ -226,18 +226,23 @@ fx_step_up_resume_none() {
 # through the tree's binary straight, as `_step-up s findings-3 <file>`, with the frame that tree's
 # swarm.sh hands it (oc_frame, tests/diff_fixtures_outcomes_cmd.sh) and swarm.sh's gh shim first on its
 # PATH, never through swarm.sh, whose own start runs awk. Its stderr and exit are dropped and its stdout
-# kept, which nopy_test.sh reads for FX_EXPECT. A tree without the marker runs nothing, so two such trees
-# match.
+# kept, which nopy_test.sh reads for FX_EXPECT. A tree without the marker runs the same step-up as
+# `swarm.sh _step-up s findings-3 <file>`, the bash, its stderr and exit dropped too, so the two trees
+# run one step-up and every stream is compared.
 fx_step_up_body() {
   local line
   FX_EXPECT="stepped up: s from sonnet to opus (code), in <root>/proj-wt/s"
-  if [[ ! -f "${TREE}/bin/ported/_step-up" ]]; then FX_CMD=(true); return 0; fi
   su_project; su_findings
+  FX_CALLS=("${SU_START}")
+  if [[ ! -f "${TREE}/bin/ported/_step-up" ]]; then
+    # shellcheck disable=SC2016 # the inner bash expands its own arguments
+    FX_CMD=(bash -c '(bash "$@") 2> /dev/null; exit 0' _ "${TREE}/bin/swarm.sh" _step-up s findings-3 "${ROOT}/findings.md")
+    return 0
+  fi
   oc_frame "${ROOT}/su-frame.env" _step-up
   while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/su-frame.env"
   rm -f "${ROOT}/su-frame.env"
   # shellcheck disable=SC2016 # the inner bash expands its own arguments
   FX_CMD=(bash -c 'PATH="$1/bin/gh-shim:${PATH}"; shift; (exec -a swarm.sh "$@") 2> /dev/null; exit 0' _
     "${TREE}" "$(moved_bin)" _step-up s findings-3 "${ROOT}/findings.md")
-  FX_CALLS=("${SU_START}")
 }

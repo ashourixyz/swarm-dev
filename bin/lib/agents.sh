@@ -246,7 +246,7 @@ resume_file() {
 # with story_env, and agent_env's, which its restart wrapper keeps too: the binary's _start-agent
 # (cmd/swarm/agent.go, internal/start), handed CLAUDE_CHECKED, HERDR_CHECKED, OUTER_START_RETRY and
 # PANE_WORKSPACE as its caller holds them, and CALL_LINE for the agents.tsv lock's holder file. [model]
-# runs <role> on another model than its policy's, at its policy's effort (step_up's rung). It prints
+# runs <role> on another model than its policy's, at its policy's effort (restart_fresh's last model). It prints
 # `<name> <pane> <kind>:<model>:<effort>`, and a failure exits as die does.
 start_agent() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _start-agent "${CLAUDE_CHECKED}" "${HERDR_CHECKED}" "${OUTER_START_RETRY}" "${PANE_WORKSPACE}" "$@" || exit 1; }
 
@@ -410,7 +410,7 @@ story_text() { binary_run _story-text "$1"; }
 # PROMPT_TIMEOUT_MS: how long a prompt has to be taken up (deliver_prompt), and a /goal to show in
 # the session log (send_goal). SLOW_PROMPT_TIMEOUT_MS: how long start_agent gives a fable brief in all,
 # since fable at xhigh can take over 60 s to show it is working (SWARM_PROMPT_TIMEOUT_MS overrides
-# it), and how long start_rung reads a new rung again before closing it (rung_late).
+# it), and how long a step-up's rung (internal/rung's Start) reads a new rung again before closing it (rung_late).
 PROMPT_TIMEOUT_MS="${SWARM_PROMPT_TIMEOUT_MS:-60000}"
 # PROMPT_TIMEOUT_SET: 1 when SWARM_PROMPT_TIMEOUT_MS is set and not empty, which keeps a fable brief on
 # SETTLE_READS (start_agent), else 0. binary_run hands it to the binary.

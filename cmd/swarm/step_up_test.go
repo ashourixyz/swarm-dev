@@ -250,6 +250,19 @@ func TestStepUpFindingsStartsTheRung(t *testing.T) {
 	}
 }
 
+// If a _step-up's marker names its parent's pid, where dispatch's binary_exec makes this process the
+// swarm.sh _step-up the lead's poll looks for, this goes red.
+func TestStepUpAutoMarkerNamesItsOwnPid(t *testing.T) {
+	r := stepUpNew(t)
+	if code := r.run(context.Background(), true, "s", "no-pr"); code != 0 {
+		t.Fatalf("_step-up exited %d; stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	want := "no-pr sonnet opus code\npid " + strconv.Itoa(os.Getpid()) + "\nclosed\n"
+	if got := r.read("marker-at-start"); got != want {
+		t.Errorf("the marker as the rung started: %q, want %q (its own pid, not its parent's %d)", got, want, os.Getppid())
+	}
+}
+
 // If a stalled step-up by hand reads no fresh stalled reads through _stall-reads, or leaves them off
 // its marker and escalate line, this goes red.
 func TestStepUpStalledByHandReadsStallReads(t *testing.T) {

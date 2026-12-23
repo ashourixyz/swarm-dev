@@ -4,8 +4,8 @@ package main
 // start, to the frame and the adapters: runStepUp is `step-up <slug> <trigger> [findings]` and
 // `step-up --resume <slug>`, and runStepUpAuto is `_step-up`, ladder_step's form, whose failure
 // partway exits STEP_UP_PARTWAY. The steps the story entry shares (trust, the /goal's preflight and
-// send, env:, the base and the builder's brief) run through its storyWire (story.go). No entry
-// registers here: step-up-switch registers both beside their markers, with newStepUpNote
+// send, env:, the base and the builder's brief) run through its storyWire (story.go). Both entries
+// register here, beside their markers bin/ported/step-up and bin/ported/_step-up, with newStepUpNote
 // (step_up_note.go) as their note.
 
 import (
@@ -58,6 +58,14 @@ const (
 	stepUpGitBound   = 30 * time.Second
 	stepUpHerdrBound = 30 * time.Second
 )
+
+func init() {
+	// step-up is logged, so main runs it through binary_run in its background subshell. _step-up, ladder_step's,
+	// is read-only, and dispatch execs it in swarm.sh's place (bin/swarm.sh), so a signal to its group ends
+	// the binary alone and its STEP_UP_PARTWAY exit is swarm.sh's.
+	register(stepUpEntry, entry{needsFrame: true, run: func(c *call) int { return runStepUp(c, newStepUpNote) }})
+	register(stepUpAutoEntry, entry{needsFrame: true, run: func(c *call) int { return runStepUpAuto(c, newStepUpNote) }})
+}
 
 // stepUpNoter is the failed step-up's note to the story's conductor (newStepUpNote), which the entries pass in.
 type stepUpNoter func(c *call) (stepup.NoteDeps, error)
@@ -151,14 +159,25 @@ func newStepUpWire(c *call, note stepUpNoter, auto bool) (*stepUpWire, error) {
 	return w, nil
 }
 
-// input is step_up's arguments and the frame's settings, the marker's pid the dispatching swarm.sh's.
+// input is step_up's arguments and the frame's settings, the marker's pid the dispatching swarm.sh's
+// (stepUpPid).
 func (w *stepUpWire) input() stepup.StepUpInput {
 	a := make([]string, 3)
 	copy(a, w.c.args)
 	f := w.c.frame
-	return stepup.StepUpInput{Slug: a[0], Trigger: a[1], Findings: a[2], Auto: w.auto, Reads: f.env[stepUpReadsVar], Pid: os.Getppid(),
+	return stepup.StepUpInput{Slug: a[0], Trigger: a[1], Findings: a[2], Auto: w.auto, Reads: f.env[stepUpReadsVar], Pid: w.stepUpPid(),
 		Ladder: f.setting(ladderNextLadderKey), Rounds: f.setting(stepUpFindingsKey), Models: strings.Join(policy.Ladder(), " "),
 		BuilderRoles: strings.Fields(f.builderRoles), Policy: w.policy(), AgentsLog: f.agentsLog, Briefs: f.project + stepUpBriefs}
+}
+
+// stepUpPid is the swarm.sh the marker names, which the lead's poll reads as the step-up under way while
+// it runs as `swarm.sh step-up` or `swarm.sh _step-up` (internal/noagent's StepUpRunning): for _step-up
+// this process, which dispatch's binary_exec made that swarm.sh; for step-up its parent, binary_run's.
+func (w *stepUpWire) stepUpPid() int {
+	if w.auto {
+		return os.Getpid()
+	}
+	return os.Getppid()
 }
 
 // policy is the settings `swarm.sh policy` reads.
@@ -180,12 +199,18 @@ func (w *stepUpWire) deps() stepup.StepUpDeps {
 		Goal:       func(_, src string) (err error) { w.goal, err = w.story.goal(src); return err },
 		GitDir:     func(wt string) error { _, err := w.git(wt, "--git-dir"); return err },
 		StallReads: w.stallReads, Marker: w.marker,
-		Shut: func(context.Context, string) (closeagent.ShutResult, error) {
+		Shut: func(ctx context.Context, _ string) (closeagent.ShutResult, error) {
 			p, err := newClosePanes(c, false)
 			if err != nil {
 				return closeagent.ShutKept, err
 			}
-			return p.Shut(w.slug)
+			shut, err := p.Shut(w.slug)
+			// A close the stop cut short says nothing of the pane: bash's trap ran before close_end could set
+			// CLOSE_PANE_KEPT, so step_up_failed read it as a failure partway, never a refusal.
+			if code, ok := stepup.FailedStatus(context.Cause(ctx)); ctx.Err() != nil && ok {
+				return shut, &stepup.StepUpExit{Code: code}
+			}
+			return shut, err
 		},
 		Start:  func(ctx context.Context, _ string) error { return w.rung(ctx) },
 		Failed: w.stepUpFailed, Err: stepUpDies{c: c}}
@@ -301,8 +326,8 @@ func (w *stepUpWire) record(kind, target, outcome string, fields ...string) {
 func (w *stepUpWire) resume(ctx context.Context) int {
 	c := w.c
 	lock := ladder.LockDir(c.frame.project, w.slug)
-	d := stepup.ResumeDeps{Store: c.store, ProjectDir: c.frame.project, Pid: os.Getppid(),
-		Lock:    func() bool { return dirlock.TakePid(c.store, lock, os.Getppid()) == nil },
+	d := stepup.ResumeDeps{Store: c.store, ProjectDir: c.frame.project, Pid: w.stepUpPid(),
+		Lock:    func() bool { return dirlock.TakePid(c.store, lock, w.stepUpPid()) == nil },
 		Unlock:  func() { _ = dirlock.ReleasePid(c.store, lock) },
 		Marker:  w.marker,
 		Story:   func(context.Context) (string, error) { return w.storyCheck() },

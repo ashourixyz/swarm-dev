@@ -517,22 +517,6 @@ for _m in ${CFG_escalate_ladder//,/ }; do
   _rank=${_r}
 done
 
-# step_role <role> <model> — the role a step-up from a build of <role> starts on <model>: escalate on
-# escalate's model (the ladder's Fable rung); a code build (code-sonnet, code, code-risky) code-sonnet
-# on code-sonnet's model and code on any other; any other (docs, chore) its own role, which start_agent
-# runs on <model>. Fails, with nothing on stdout, when a policy read fails.
-step_role() {
-  local m
-  m="$(binary_run policy escalate)" || return 1
-  read -r _ m _ <<< "${m}"
-  if [[ "$2" == "${m}" ]]; then echo escalate; return; fi
-  case "$1" in
-    code|code-sonnet|code-risky) m="$(binary_run policy code-sonnet)" || return 1; read -r _ m _ <<< "${m}"
-      if [[ "$2" == "${m}" ]]; then echo code-sonnet; else echo code; fi ;;
-    *) echo "$1" ;;
-  esac
-}
-
 # agent_name <name> — the herdr agent name for anything started or waited on. start_agent and
 # `wait` both map through here, so every caller agrees: lowercase, [a-z0-9_-], starting with a letter, at most AGENT_NAME_MAX characters.
 AGENT_NAME_MAX=32
@@ -633,7 +617,9 @@ EXEC_PORTED="wait-pr watch dropped-lines merge"
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
 # settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
-# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). A wait with --lead
+# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec), and so does _step-up,
+# ladder_step's read-only step-up: a TERM, HUP or INT to its group then ends the binary alone, which
+# exits STEP_UP_PARTWAY once it closed the old builder. A wait with --lead
 # takes its lead form first (wait_lead_form). Every other name goes to its arm below.
 dispatch() {
   cmd="${1:-}"; shift || true
@@ -652,6 +638,7 @@ dispatch() {
     [[ "${cmd}" != merge ]] || merge_frame
     case "${cmd}" in
       next) timed next binary_run next "$@" ;;
+      _step-up) binary_exec "${cmd}" "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
       _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
       *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* ]]; then binary_exec "${cmd}" "$@"; else binary_run "${cmd}" "$@"; fi ;;
@@ -659,9 +646,6 @@ dispatch() {
     return
   fi
   case "${cmd}" in
-    # _step-up: ladder_step's, not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
-    step-up|_step-up) require_herdr; [[ "${cmd}" != _step-up ]] || STEP_UP_AUTO=1
-            if [[ "${1:-}" == --resume ]]; then step_up_resume "${2:-}"; else step_up "${1:-}" "${2:-}" "${3:-}"; fi ;;
     # The Go's bridge to rules other epics own, so the Go keeps no second copy: each exits as its function
     # returns, called as its bash callers call it (in a condition, so set -e does not cut it short); not logged.
     _ladder-step) ladder_step "${1:?slug}" "${2:?trigger}" "${3:-}" || exit $? ;;

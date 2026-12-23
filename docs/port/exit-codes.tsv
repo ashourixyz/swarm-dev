@@ -386,11 +386,12 @@ _start-agent	2	not 9 to 12 arguments, or the frame's paths or limits cannot be r
 _step	0	printed the next step	cmd/swarm/step_cache.go:stepCache	none
 _step	1	a read that stops the step failed; prints the lines before it and says why	cmd/swarm/next.go:nextStepWork	none
 _step	2	given an argument; says so	cmd/swarm/step_cache.go:stepCache	none
-_step-up	0	the build stepped up to the next model	bin/swarm.sh:main	none
-_step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-_step-up	1	step-up refused or failed before closing the builder; says why	bin/lib/lifecycle.sh:step_up	none
-_step-up	1	nothing to resume, lock held, or marker gone; says why	bin/lib/lifecycle.sh:step_up_resume	none
-_step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:step_up_failed	none
+_step-up	0	the build stepped up to the next model	internal/stepup/stepup.go:StepUp	cmd/swarm/step_up_test.go internal/stepup/stepup_test.go
+_step-up	1	not run inside a herdr pane; says so on stderr	cmd/swarm/step_up.go:stepUpRun	cmd/swarm/step_up_test.go
+_step-up	1	step-up refused or failed before closing the builder; says why	internal/stepup/stepup.go:StepUp	internal/stepup/stepup_test.go
+_step-up	1	nothing to resume, lock held, or marker gone; says why	cmd/swarm/step_up.go:resume	internal/stepup/resume_test.go
+_step-up	2	the frame cannot be read (STEP_UP_PARTWAY, the state dir or AGENT_NAME_MAX); says so	cmd/swarm/step_up.go:stepUpRun	none
+_step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	internal/stepup/failed.go:Failed	cmd/swarm/step_up_test.go tests/step_up_signal_test.sh
 _step-up-story	0	the story can be stepped up: its repo dir, its open PR's URL (an empty line for none) and gh's list of its PRs, a line each	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
 _step-up-story	1	the story cannot be stepped up (not on the board, not ready, no agent's kind, held_by:, the lead's hold or holds that cannot be read, no repo, no worktree, the PRs not listed, or one merged or auto-merging): says why on stdout for bash's die; or the build could not be printed, said on stderr	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
 _step-up-story	2	not one argument; says so on stdout	cmd/swarm/step_up_story.go:stepUpStory	none
@@ -567,10 +568,11 @@ status	2	the binary not given its three arguments (dispatch always gives them); 
 status	129	a HUP ended it: its reads killed, its files removed	cmd/swarm/signals.go:signalsReportCatch	cmd/swarm/signals_test.go
 status	130	an INT ended it: its reads killed, its files removed	cmd/swarm/signals.go:signalsReportCatch	cmd/swarm/signals_test.go
 status	143	a TERM ended it: its reads killed, its files removed	cmd/swarm/signals.go:signalsReportCatch	tests/report_deadline_test.sh
-step-up	0	the build stepped up to the next model, or the resume started	bin/swarm.sh:main	tests/escalate_ladder_test.sh
-step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-step-up	1	refused (bad trigger, ladder off, top rung) or failed; says why	bin/lib/lifecycle.sh:step_up	tests/escalate_ladder_test.sh
-step-up	1	nothing waits to resume, lock held, or marker gone; says why	bin/lib/lifecycle.sh:step_up_resume	tests/escalate_ladder_test.sh
+step-up	0	the build stepped up to the next model, or the resume started	internal/stepup/stepup.go:StepUp	tests/escalate_ladder_test.sh cmd/swarm/step_up_test.go
+step-up	1	not run inside a herdr pane; says so on stderr	cmd/swarm/step_up.go:stepUpRun	cmd/swarm/step_up_test.go
+step-up	1	refused (bad trigger, ladder off, top rung) or failed; says why	internal/stepup/stepup.go:StepUp	tests/escalate_ladder_test.sh
+step-up	1	nothing waits to resume, lock held, or marker gone; says why	cmd/swarm/step_up.go:resume	tests/escalate_ladder_test.sh
+step-up	2	the frame cannot be read (STEP_UP_PARTWAY, the state dir or AGENT_NAME_MAX); says so	cmd/swarm/step_up.go:stepUpRun	none
 story	0	the builder started	cmd/swarm/story.go:storyRun	tests/board_state_test.sh
 story	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	cmd/swarm/story.go:storyRun	none
 story	1	story not ready, not a code story, build exists or the start failed	internal/story/build.go:Build	tests/env_allowlist_test.sh,tests/board_state_test.sh

@@ -21,8 +21,8 @@
 # events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
 # The port list tests (port_sites, port_copies, port_swarm_names, port_locks, port_names, port_fields) read bin/ and
 # hooks/ by a glob or a fixed path, so they name no file; each bin row and the shim and hooks rows has them.
-# handover_brief's Go (the _handover-brief entry, internal/rung's Brief and Diff, and its body fixture): step-up's
-# start_rung and restart's restart_fresh run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and
+# handover_brief's Go (the _handover-brief entry, internal/rung's Brief and Diff, and its body fixture): the step-up's
+# rung (cmd/swarm/step_up.go, in process) and restart's restart_fresh run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and
 # restart_test.sh drive through swarm.sh, and nopy_test.sh runs fx_handover_brief_body with the programs the bash ran
 # stubbed. It comes before the handover row, whose cmd/swarm/handover*.go would take the entry.
 cmd/swarm/handover_brief*.go internal/rung/brief*.go internal/rung/diff*.go tests/diff_fixtures_handover_brief.sh	tests/escalate_ladder_test.sh tests/step_up_slow_start_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -183,8 +183,8 @@ internal/boardpull/** cmd/swarm/pull_board*.go tests/diff_fixtures_pull_board.sh
 # deliver_prompt and prompt_settle's Go (internal/prompt, the _deliver-prompt, _agent-info and _prompt-settle
 # entries, herdr's Prompts, and deliver_prompt's body fixture): deliver_prompt's runs and rung_late's re-read reach them.
 internal/prompt/** cmd/swarm/prompt_reads*.go cmd/swarm/deliver_prompt*.go internal/iface/prompts.go internal/adapter/herdr/prompts*.go tests/diff_fixtures_deliver.sh	tests/agent_liveness_test.sh tests/sleep_scale_test.sh tests/step_up_slow_start_test.sh tests/tell_blocked_test.sh tests/agent_state_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# rung_late's Go (internal/rung's Late, the _rung-late entry, and its body fixture): step-up's start_rung and restart's
-# restart_settle run it, which step_up_slow_start_test.sh, escalate_ladder_test.sh and restart_test.sh drive through
+# rung_late's Go (internal/rung's Late, the _rung-late entry, and its body fixture): the step-up's rung (in process) and
+# restart's restart_settle run it, which step_up_slow_start_test.sh, escalate_ladder_test.sh and restart_test.sh drive through
 # swarm.sh, and nopy_test.sh runs fx_rung_late_body with python3, awk, sed, perl and curl stubbed.
 internal/rung/late*.go cmd/swarm/rung_late*.go tests/diff_fixtures_rung_late.sh	tests/step_up_slow_start_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # is_builder's Go (internal/waitagent's IsBuilder, the _is-builder entry): wait_agent's goal and nudge runs reach it,
@@ -227,8 +227,8 @@ internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story
 # ladder_top_rung_test.sh and tell_arms_test.sh drive it through swarm.sh and tell, escalate_ladder_test.sh tells
 # findings on a ladder, and nopy_test.sh runs fx_top_rung_body. It comes before the internal/ladder rows, which would take it.
 internal/ladder/toprung*.go cmd/swarm/top_rung*.go	tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# ladder_next's Go (internal/ladder's Rank and Next, the _ladder-next entry, and its body fixture): step_up, step_due
-# and top_rung run it, which escalate_ladder_test.sh, escalate_triggers_test.sh and ladder_top_rung_test.sh drive through
+# ladder_next's Go (internal/ladder's Rank and Next, the _ladder-next entry, and its body fixture): the step-up (in
+# process), step_due and top_rung run it, which escalate_ladder_test.sh, escalate_triggers_test.sh and ladder_top_rung_test.sh drive through
 # swarm.sh; nopy_test.sh runs fx_ladder_next_body. It comes before the internal/ladder row, which would take it.
 internal/ladder/ladder*.go cmd/swarm/ladder_next*.go tests/diff_fixtures_ladder_next.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # builder_model's Go (internal/ladder's BuilderModel, the _builder-model entry): restart, the step-up readers and the no-agent
@@ -925,10 +925,10 @@ internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go	tests/stuck_work_watch_t
 internal/goalentry/** cmd/swarm/goal_entry*.go	tests/epic_goal_test.sh tests/epic_briefs_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # findings_goal's _findings-goal entry: tell sends a builder its findings /goal through it, then _send-goal's rules.
 internal/goal/findings*.go cmd/swarm/findings_goal*.go	tests/tell_arms_test.sh tests/tell_blocked_test.sh tests/tell_lock_test.sh tests/tell_note_test.sh tests/tell_queue_reach_test.sh tests/tell_queue_test.sh tests/review_handoff_gaps_test.sh tests/epic_goal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# send_goal's _send-goal entry: story, findings_goal, step_up, restart and start_rung send the /goal through it,
+# send_goal's _send-goal entry: story, findings_goal and restart send the /goal through it, and the step-up in process,
 # and tests/diff_fixtures_goal.sh's fixtures run story's send through both trees.
 internal/goal/** cmd/swarm/send_goal*.go	tests/epic_goal_test.sh tests/epic_reconcile_test.sh tests/escalate_triggers_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# goal_preflight's _goal-preflight entry: story, step_up, step_up_resume and restart check the /goal through it,
+# goal_preflight's _goal-preflight entry: story and restart check the /goal through it, and the step-up in process,
 # and nopy_test.sh runs fx_goal_preflight_body with python3 and awk stubbed.
 cmd/swarm/goal_preflight*.go tests/diff_fixtures_goal_preflight.sh	tests/epic_goal_test.sh tests/epic_briefs_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/config_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # restart's _restart-took entry and its scan: restart_test.sh drives swarm.sh restart through it, and
@@ -1162,10 +1162,10 @@ cmd/swarm/close_records*.go	tests/close_test.sh tests/incidents_test.sh tests/ag
 # herdr stub and a stub swarm.sh; escalate_ladder_test.sh drives the note once the step-up entries pass it in.
 # The Go row's tests are its floor.
 cmd/swarm/step_up_note*.go	tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# step-up's and _step-up's run functions (cmd/swarm/step_up.go's runStepUp and runStepUpAuto), which no entry runs
-# yet: their own Go test, over the start fixtures' herdr, claude and gh stubs and a stub swarm.sh. No bash test
-# reaches them until step-up-switch registers the entries, so the Go row's tests are the floor.
-cmd/swarm/step_up.go cmd/swarm/step_up_test.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# step-up's and _step-up's entries (cmd/swarm/step_up.go's runStepUp and runStepUpAuto): their own Go test, over the
+# start fixtures' herdr, claude and gh stubs and a stub swarm.sh, and the bash tests that run a step-up through
+# swarm.sh, with nopy_test.sh's fx_step_up_body and the step lock's and signals' tests.
+cmd/swarm/step_up.go cmd/swarm/step_up_test.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_up_slow_start_test.sh tests/step_up_signal_test.sh tests/step_lock_mixed_test.sh tests/no_agent_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.
