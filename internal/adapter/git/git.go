@@ -39,6 +39,8 @@ var _ iface.Repo = Repo{}
 
 // Run runs git -C call.Dir with call.Args from PATH, with call.Stdin on its stdin (none when it is
 // empty) and call.Env added to the process's own environment, and kills git once call.Bound passes.
+// With call.MaxLines, it stops reading stdout at that many lines and kills git (its group with Group or
+// Session), as head -n stops git, and sets Cut; Code is then most often minus SIGKILL.
 // It gives the exit code (minus the signal for a git a signal killed) and the bytes git wrote. As
 // report.py's subprocess.run does, it reads git's output to its end, even after git exits while a
 // program git started (an ssh, say) still holds it, and stops reading at the bound. TimedOut is set
@@ -93,7 +95,14 @@ func (r Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 	}
 	inDone := writeAll(inW, call.Stdin)
 	var stdout, stderr bytes.Buffer
-	outDone, errDone := readAll(&stdout, outR), readAll(&stderr, errR)
+	cut := false
+	var outDone <-chan struct{}
+	if call.MaxLines > 0 {
+		outDone = readLines(&stdout, outR, call.MaxLines, &cut, func() { stopGit(cmd.Process, ownGroup) })
+	} else {
+		outDone = readAll(&stdout, outR)
+	}
+	errDone := readAll(&stderr, errR)
 	waitErr := cmd.Wait()
 	timedOut := ctx.Err() != nil || !ended(ctx, outDone, errDone)
 	if timedOut && ownGroup {
@@ -114,7 +123,18 @@ func (r Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 		Stdout:   stdout.String(),
 		Stderr:   stderr.String(),
 		TimedOut: timedOut,
+		Cut:      cut,
 	}, nil
+}
+
+// stopGit kills git once its output is cut, and its whole group when it has one of its own: a git that
+// writes on dies of the closed pipe as under head, but one that writes no more would hold Run to its bound.
+func stopGit(p *os.Process, ownGroup bool) {
+	if ownGroup {
+		_ = killGroup(p.Pid)
+		return
+	}
+	_ = p.Kill()
 }
 
 // killGroup sends SIGKILL to every process in the group pgid leads. A group with no process left gives
@@ -159,6 +179,39 @@ func readAll(buf *bytes.Buffer, r *os.File) <-chan struct{} {
 	go func() {
 		defer close(done)
 		_, _ = buf.ReadFrom(r) // a close at the bound ends the read with an error Run does not need
+	}()
+	return done
+}
+
+// readLines reads r into buf as readAll does, but stops at max lines, as head -n does: buf then holds
+// those lines alone, r is closed, *cut is set and stop runs. *cut is set before the channel closes.
+func readLines(buf *bytes.Buffer, r *os.File, max int, cut *bool, stop func()) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		chunk := make([]byte, 32*1024)
+		lines := 0
+		for {
+			n, err := r.Read(chunk)
+			for data := chunk[:n]; len(data) > 0; {
+				i := bytes.IndexByte(data, '\n')
+				if i < 0 {
+					buf.Write(data)
+					break
+				}
+				buf.Write(data[:i+1])
+				data = data[i+1:]
+				if lines++; lines == max {
+					*cut = true
+					_ = r.Close()
+					stop()
+					return
+				}
+			}
+			if err != nil {
+				return // the end of the output, or a close at the bound
+			}
+		}
 	}()
 	return done
 }
