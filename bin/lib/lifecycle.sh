@@ -80,7 +80,7 @@ close_agent() {
 STEP_UP_FINDINGS="${CFG_step_up_findings}"
 STEP_UP_RED_HEADS=2
 # TOP_RUNG_FINDINGS: the findings tell since a build reached the ladder's top rung (or started on or above it)
-# that holds the story for the lead instead (the binary's tell through _top-rung-hold, top_rung_story; the
+# that holds the story for the lead instead (the binary's tell, through internal/leadblock's Hold; the
 # top_rung_rounds setting):
 # past the top, only the lead.
 # shellcheck disable=SC2034,SC2154 # read in another file; CFG_top_rung_rounds is assigned in another file
@@ -168,7 +168,9 @@ step_up() {
 step_up_story() {
   local out
   out="$(binary_run _step-up-story "$1")" || die "${out}"
-  STEP_SRC="${out%%$'\n'*}"; out="${out#*$'\n'}"; STEP_PR="${out%%$'\n'*}"; STEP_PRS="${out#*$'\n'}"
+  STEP_SRC="${out%%$'\n'*}"; out="${out#*$'\n'}"; STEP_PR="${out%%$'\n'*}"
+  # shellcheck disable=SC2034 # no bin/ caller reads it since the top-rung hold moved to Go; tests/diff_fixtures_step_up_story.sh prints it
+  STEP_PRS="${out#*$'\n'}"
 }
 
 # step_up_resume <slug> — `step-up --resume`: start the rung a step-up closed the old builder for but
@@ -659,50 +661,6 @@ handover_brief() { binary_run _handover-brief "$1" "$2" "$3" "$4" "$5" "$6" "${S
 # escalated_file <slug> — where lead_block writes the lead's block: .swarm/escalated/<slug>, never the
 # tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset (internal/reset) deletes it.
 escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
-
-# top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
-# _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top
-# rung (the binary's _top-rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
-# step-up lock (ladder_step's), so two tells never both hold it: a story held already (escalated_from:,
-# whatever its status) is refused, and it is held (top_rung_story) only where a step-up could run
-# (step_up_story: ready, an agent's kind, no held_by:, a worktree, no PR merged or set to auto-merge, gh
-# able to list them). The caller runs it with set +e and outside any condition, so the set -e in its
-# subshell holds (bash ignores set -e under ! or ||). 0 when held; non-zero when nothing was held (said on
-# stderr), and the findings go as usual. A failure after lead_block ran dies: the story is the lead's
-# already, so its findings are never sent.
-top_rung_hold() {
-  local lock="${PROJECT_DIR}/.swarm/locks/step-up-$1" rc
-  step_lock "${lock}" || die "tell: $1 was not told: a step-up, restart or hold of it is running; wait on it, then tell it"
-  if [[ -n "$(get_fm "${BOARD}/stories/$1.md" escalated_from)" ]]; then
-    rm -rf "${lock}"; die "tell: $1 was not told: it is held for the lead already (escalated_from:); the lead decides it"
-  fi
-  (set -e; step_up_story "$1"; top_rung_story "$1" "$2" "$3")
-  rc=$?
-  rm -rf "${lock}"
-  [[ ${rc} != 0 ]] || return 0
-  [[ ! -e "$(escalated_file "$1")" && -z "$(get_fm "${BOARD}/stories/$1.md" escalated_from)" ]] \
-    || die "tell: $1 was not told: its top-rung hold failed partway (see above), after its lead block was written, so it is kind: lead without all of its hold (held_for: top-rung, a held line); list it for the lead"
-  echo "swarm: tell: $1 was not held for the lead (see above), so its findings go as usual" >&2
-  return "${rc}"
-}
-
-# top_rung_story <slug> <findings> <round> — after step_up_story (STEP_PRS, STEP_PR, STEP_SRC), hold the
-# story for the lead as internal/leadblock's Held does (held_for: top-rung, logged held; reset lifts it,
-# leaves attempts: as it is, and is not the story's one reset), with <findings> in its block and kept in
-# .swarm/briefs/<slug>.held-findings.md (unless they are that file), which reset leaves, for the lead to
-# send after it. The builder, its worktree and PR are kept, so the block says to close them before a drop.
-# The review ends there: it writes review-finished <slug> ok with verdict=held and round=, review_round's,
-# the round whose findings were held.
-top_rung_story() {
-  local kept="${PROJECT_DIR}/.swarm/briefs/$1.held-findings.md" wt m
-  m="$(builder_model "$1")"; wt="$(worktree_for "${STEP_SRC}" "$1")"
-  [[ "$2" -ef "${kept}" ]] || { mkdir -p "${kept%/*}" && cp "$2" "${kept}"; } \
-    || die "$1: could not keep its findings in ${kept}, so the story is left as it was"
-  lead_block "$1" "**Held (top-rung).** Its builder on ${m}, on or above the ladder's top rung, drew review findings round $3 there, so they were not sent and no step-up is left. The builder and its PR are kept, and no attempt was counted. No agent builds this story until the lead decides, then tells the user what it chose and why:"$'\n\n'"- Narrow the scope to something that fails closed, split the story, or accept the PR with the findings filed as follow-up stories. Then lift the hold: run \`swarm.sh reset $1 <reason>\`, which puts its kind back and leaves \`attempts:\` as it is (lifting a hold is not the story's one reset), and send the kept builder the findings it still needs: \`swarm.sh tell $1 findings ${kept}\` (reset leaves that file)."$'\n'"- Or drop it. A drop leaves what this hold kept, so close that first: the builder with \`swarm.sh close $1\` (a held story counts nothing; with goal on, give a cause such as \`stalled\`), ${STEP_PR:+its open PR with \`gh pr close ${STEP_PR} --delete-branch\`, }and its worktree and branch with \`git -C ${STEP_SRC} worktree remove ${wt} && git -C ${STEP_SRC} branch -D story/$1\`. Then run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR."$'\n\n'"The findings that were not sent (kept in ${kept}):"$'\n\n'"$(cat "$2")" "${STEP_PRS}" >/dev/null
-  set_fm "${BOARD}/stories/$1.md" held_for top-rung
-  record_event held "$1" "ok (top-rung: findings round $3 on ${m})"
-  record_event review-finished "$1" ok "round=$(review_round "$1")" verdict=held
-}
 
 # lead_block <slug> <text> <prs> [none] — no agent builds the story now: kind: lead, escalated_from: its
 # kind (internal/reset's NoKindLine when it has no kind: line), still ready, and a block in its escalated_file with <text>

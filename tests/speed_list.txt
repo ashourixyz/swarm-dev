@@ -109,6 +109,7 @@ tidy
 tidy_worktrees
 top_rung_since_body
 trusted_git
+top_rung_hold_refused
 turn_over_ended
 unblock_scan
 unblock

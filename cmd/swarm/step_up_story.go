@@ -11,7 +11,8 @@ import (
 )
 
 func init() {
-	// bash's step_up_story (bin/lib/lifecycle.sh) runs it for step_up, step_up_resume and top_rung_hold.
+	// bash's step_up_story (bin/lib/lifecycle.sh) runs it for step_up and step_up_resume; the top-rung hold
+	// (internal/leadblock's Hold) calls stepup.Story in-process.
 	register("_step-up-story", entry{needsFrame: true, run: stepUpStory})
 }
 
