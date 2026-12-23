@@ -238,7 +238,7 @@ seen, so a later poll prints it if it still holds. A read that fails keeps the l
 whose first read failed, which makes no second one. A `no-review: ... (started N of 3)` line is never
 dropped: that poll started the review agent itself, and the line is how the lead hears of it.
 Every run but `wait --lead 0` (a single read, silent when nothing is new) ends on a line once it has
-started. A timed run that exits with no output was stopped by a KILL (a newer run's, after 5 s in a
+started. A timed run that exits with no output was stopped by a KILL (a newer run's, 5 s or more into a
 slow read, or one sent by hand: exit 137, nothing on stderr) or failed before it started (not in a swarm
 project, a bad config line, a project `swarm.sh` refuses: exit 1, the cause on stderr). Three of those
 lines are no queue item: none goes into
@@ -246,7 +246,8 @@ lines are no queue item: none goes into
 `timeout: nothing new in <N> min, exit: swarm.sh wait --lead` comes at the timeout (an hour by default, N its minutes rounded up) and exits 1.
 `replaced: a newer wait --lead watches now` exits 143: a newer run stopped this one with a USR1, a
 signal only that newer run sends. A run answers it at once while it sleeps between polls; one still in a
-slow read 5 s later gets a KILL and prints nothing.
+slow read after the newer run's 50 checks of the pid file, 0.1 s apart (5 s and the checks' own time), gets a
+KILL and prints nothing.
 Each `ps` read of whether `.swarm/lead/pid` names a live `wait --lead` is cut off after 10 seconds, and one cut off names no live run, so the newer run takes the pid file over and sends no signal.
 `wait-failed: exit <rc>, exit: swarm.sh wait --lead`
 comes on any other non-zero exit that printed nothing, and keeps that exit code: an invalid argument, a
