@@ -156,7 +156,7 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 # merge in its pane, or its reconcile; or the swarm.sh review that hands the PR to the user) runs
 # there, or a conductor, conduct-<epic>, whose Finish PR a swarm.sh merge
 # --board just landed (cmd/swarm/merge.go), maybe from the conductor's own pane. So it starts the waiter,
-# swarm.sh _close-when-idle (the binary's, internal/idleclose), detached as review_restart starts its run: nohup, in a
+# swarm.sh _close-when-idle (the binary's, internal/idleclose), detached: nohup, in a
 # session of its own (setsid), so closing the pane does not end it, pinned to this project, and given
 # [pid], the process of the command running now, or $$, this swarm.sh's, without one: the Go gives its
 # own swarm.sh's pid through the _close-idle-start arm, whose $$ exits at once. It runs from PROJECT_DIR, not this command's cwd: a merge run
@@ -184,26 +184,13 @@ close_when_idle() {
 # The rule is the binary's (internal/initproject's Repo.Check, through cmd/swarm/init.go).
 init_check() { binary_run _init-check; }
 
-LEAD_POLL="${SWARM_LEAD_POLL:-30}"    # seconds between wait --lead's reads of the board, at least 1
-LEAD_DRIVE="${SWARM_LEAD_DRIVE:-on}"  # on: each wait --lead poll runs one tick of the drive (lead_drive); off: none
-# DRIVE_NEED: the exit of the binary's `_drive tick` when it printed a need: line (driveNeedExit in cmd/swarm/drive.go).
-DRIVE_NEED=10
 # wait --lead's own files and lead_rename's record, kept out of STATE_DIR, whose files close reads
 # as tab records.
 LEAD_DIR="${PROJECT_DIR}/.swarm/lead"
-LEAD_SEEN="${LEAD_DIR}/seen"          # the lead's queue at wait --lead's last read, kept across runs
-LEAD_PID="${LEAD_DIR}/pid"            # the running wait --lead, which a new one takes over from
-LEAD_HEADS_EVERY="${SWARM_LEAD_HEADS_EVERY:-300}"   # seconds between heads passes, at least 1
-LEAD_HEADS_AT=""                      # SECONDS at this run's last heads pass, empty before the first
 # shellcheck disable=SC2034 # board.sh reads it
-LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protected hold names, read by the last heads pass (lead_heads)
+LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protected hold names, read by the last heads pass (_lead-heads)
 LEAD_WORKSPACE="${LEAD_DIR}/workspace"   # "<herdr workspace id>\t<its label, refused or kept>[\t<note>]" per line (lead_rename)
 LEAD_HERDR_WAIT="${SWARM_LEAD_HERDR_WAIT:-5}"   # seconds each herdr call of lead_label may take (within)
-# usage_line's: the /usage reading the user copies in (docs/reference-models.md § Settings gives its form), the
-# seconds between its reads of the session logs, at least 0, and the seconds one read may take (within).
-USAGE_READING="${PROJECT_DIR}/.swarm/usage-reading"
-USAGE_EVERY="${SWARM_USAGE_EVERY:-600}"
-USAGE_WAIT=60
 
 # The plugin ships hooks/ beside bin/; a copy of bin/ alone (a test's stand-in plugin) has no lead.
 # shellcheck source=hooks/lead-session.sh
@@ -316,38 +303,12 @@ lead_label() {
 # Each green head goes to .swarm/lead/green.new.
 heads_green() { binary_run _heads-green ${LEAD_FRESH:+--fresh} --wait "${LEAD_PRS_WAIT}" "$@"; }
 
-# lead_events — fold the lines events.tsv gained since the last call into .swarm/lead/merges, and true when
-# one of them is a merge line, of any outcome (the binary's _lead-events). False with no log, or when it
-# could not write.
-lead_events() { binary_run _lead-events; }
-
-# lead_merged — of the slugs on stdin, one a line, each whose story on the board counts as merged by
-# .swarm/lead/merges, one a line (the binary's _lead-merged). It reads that file and board files, never gh.
-lead_merged() { binary_run _lead-merged; }
-
-# lead_heads — the heads pass (the binary's _lead-heads): it reads the heads of the PRs a protected hold
-# names (protected_holds urls) to LEAD_HELD, then the holds, then the heads of each review item
-# waiting_on_user lists, and writes each item's verdict to .swarm/lead/heads, `<verdict> merge: <slug>
-# <PR URL>...`: green when every head is, unread when none is red but one could not be read, red
-# otherwise. wait_lead runs it on a run's first read and then at most once every LEAD_HEADS_EVERY seconds,
-# as does open_story_prs beside it, so the polls between make no gh call but _review-lines' threads read
-# of a green merge: line about to print. A pass that fails says why on
-# stderr and leaves .swarm/lead/heads and .swarm/lead/green as the last good pass left them, and the poll
-# goes on.
-lead_heads() { binary_run _lead-heads --wait "${LEAD_PRS_WAIT}" < <(protected_holds urls) || true; }
-
-LEAD_PRS="${LEAD_DIR}/prs"            # the open story PRs the last heads pass read (open_story_prs), for the lead queue's PR lines
-LEAD_PRS_AT=0                         # the epoch second this run's last heads pass that wrote LEAD_PRS started, for the lead queue's restack: lines
-LEAD_PRS_WAIT="${SWARM_LEAD_PRS_WAIT:-30}"   # seconds one gh read of the heads pass (open_story_prs, lead_heads), or heads_green's ci_gate head with all its reads, may take before it counts as failed
+LEAD_PRS_WAIT="${SWARM_LEAD_PRS_WAIT:-30}"   # seconds one gh read of the heads pass (open_story_prs, _lead-heads), or heads_green's ci_gate head with all its reads, may take before it counts as failed
 LEAD_PRS_WARN_AFTER="${SWARM_LEAD_PRS_WARN_AFTER:-3}"   # heads passes in a row a repo's or a base's read fails before wait --lead warns
 LEAD_REPOS=""                         # "<name> <owner/repo>" per repo this run resolved, so each costs one gh repo view a run
 LEAD_PRS_FAILS=""                     # "<name> <n>": the heads passes in a row that could not read the repo's open PRs
 LEAD_BASES="${LEAD_DIR}/bases"        # each base's head and its CI as the last heads pass read them (lead_bases), for the lead queue's main-red: lines
 LEAD_BASE_OF=""                       # "<owner/repo> <base>" per repo this run resolved the base of (lead_bases)
-LEAD_FIXES="${LEAD_DIR}/fixes"        # the fix-main runs main_red_fix started for each red base head, for the lead queue's main-red: lines
-LEAD_FIX_TRIES=2                      # runs main_red_fix starts for a red head before its main-red: line names the lead's check
-LEAD_FIX_LOG_SECONDS=60               # how long a run's reads of the failed runs' logs may take (its SWARM_FIX_MAIN_LOG_SECONDS)
-LEAD_FIX_SECONDS=600                  # how long a run may live before main_red_fix stops it and counts it failed
 LEAD_BASE_FAILS=""                    # "<what>\t<n>": the heads passes in a row that could not read a base (lead_bases)
 
 # lead_exchange <var> <entry> <input> [arg]... — run the binary's <entry> (cmd/swarm/lead_bases.go) with
@@ -410,34 +371,6 @@ lead_bases() {
   local none
   lead_exchange none _lead-bases "$(red_mains)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" "${BASE_HEAD_WAIT}" "${BASE_CI_WAIT}" "${LEAD_BASES}"
 }
-
-# LEAD_DROPPED: the open story PRs the merge queue dropped, as the last heads pass read them (queue_dropped_read).
-LEAD_DROPPED="${LEAD_DIR}/queue-dropped"
-
-# queue_dropped_read — the heads pass's read, through the binary's _queue-dropped read (internal/leadqueue's
-# queuedrop.go), of the open story PRs, and the PRs the stories' prs: name, whose last merge-queue event is a removal, over each owner/repo the
-# pass's open_story_prs named (LEAD_PRS' = lines): one gh GraphQL read a repo. A repo whose read fails keeps its
-# rows as last read, and so does each repo the pass did not name while it could not read one (a - line). With no binary, binary_run's die ends only its subshell, and the file stands.
-queue_dropped_read() {
-  local r repos=()
-  # A repo open_story_prs could not read (a `- <name>` line) may be one gh could not name: its rows stand.
-  ! grep -q '^- ' "${LEAD_PRS}" 2>/dev/null || repos+=(--keep-unnamed)
-  while IFS= read -r r; do [[ -z "${r}" ]] || repos+=("${r}"); done < <(awk '$1 == "=" && !seen[$3]++ { print $3 }' "${LEAD_PRS}" 2>/dev/null)
-  # Each story's prs: on stdin, so a PR one names (the PR its PR was combined into) counts on any branch.
-  stories_fm prs 2>/dev/null | tr '\037' '\t' | ( binary_run _queue-dropped read "${LEAD_DROPPED}" ${repos[@]+"${repos[@]}"} ) > /dev/null 2>&1 || true
-}
-
-# PLAN_START_GRACE: seconds after a plan agent's start mark (internal/codexstart's Mark) before the plan lines may call it ended.
-# The mark is written before its pane opens, and the agent sits idle until its brief lands, so a poll in
-# between would see an agent that has not begun. It is the longest start_agent can take after the mark:
-# two tries for the pane's shell (ENV_READY_MS each, clean_env's fresh pane), two herdr agent start tries
-# (HERDR_START_MS each), and the brief's delivery, the larger of a fable brief's SLOW_PROMPT_TIMEOUT_MS
-# and deliver_prompt's two tries of PROMPT_TIMEOUT_MS, each followed by as long again of settle reads;
-# then a margin for the pane's opening and the naps between tries (PLAN_START_MARGIN). 10 minutes by
-# default, longer with SWARM_PROMPT_TIMEOUT_MS.
-PLAN_START_MARGIN=60
-PLAN_START_GRACE=$(( (2 * ENV_READY_MS + 2 * HERDR_START_MS \
-  + (SLOW_PROMPT_TIMEOUT_MS > 4 * PROMPT_TIMEOUT_MS ? SLOW_PROMPT_TIMEOUT_MS : 4 * PROMPT_TIMEOUT_MS)) / 1000 + PLAN_START_MARGIN ))
 
 # Stacked children: what a parent's merge sends the stories stacked on it.
 # RESTACK_DIR holds one file per child a parent's merge reached (restack_children), a line per merge:
@@ -550,108 +483,6 @@ restack_children() {
   done
 }
 
-# lead_queue — one line per item waiting on the lead, as wait --lead prints it: the binary's _lead-queue
-# (cmd/swarm/lead_queue.go), which runs each producer in-process. In order: `held: <slug> (<cause>)` for a
-# story with held_for:, `escalated: <slug>` for any other escalated one, the review items' `kept:` and
-# `merge:` lines (_review-lines, from the verdicts the last heads pass wrote), next's idle: lines, the
-# no-agent:, step-up failed: and no-review: lines (_no-agent-lines record, which writes a `no-agent <slug>`
-# events.tsv line and starts again a review agent whose start was cut short), the stopped:, review-idle:,
-# planned:, plan-missing: and plan-stalled: lines, the stuck: lines, the conflict: and unmerged: lines of
-# the open story PRs the last heads pass read (open_story_prs), the queue-dropped:, restack: and main-red:
-# lines, then the reported:, sign-blocked:, unpushed: and note: lines. wait --lead adds the unsent brief: and
-# prompt: lines after it. The order, and which failed read fails the queue, are
-# internal/leadagents/queue.go's Queue: the holds read twice, the second time saying why; a held_for:
-# read; and each entry that fails, except the idle check, which warns and keeps the idle: lines LEAD_SEEN
-# has, and the no-agent check, which wakes no one when it could not check. It calls no gh, but for the
-# threads read of each green merge: line about to print (_review-lines). It hands the
-# entry the poll's herdr list (lead_agents), which lead_wake has read just before, and reads main_red's
-# pick and red_mains' rows first, for the main-red: lines: nothing before them in the queue writes a
-# main-red or main-green line or a board file. It fails with the entry's status, so lead_wake keeps
-# LEAD_SEEN as the last good poll left it.
-lead_queue() { binary_run _lead-queue "${LEAD_AGENTS_OK:-0}" "${LEAD_PRS_AT}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" --start-grace "${PLAN_START_GRACE}" --main-red-pick "$(main_red)" --red-mains "$(red_mains)" <<< "${LEAD_AGENTS}"; }
-
-# main_red_fix — for each base head the last heads pass read red (LEAD_BASES) that no main-red covers (key_reds
-# live: none logged, or one a main-green has cleared), start `swarm.sh _fix-main <repo> <base> <sha>`
-# (cmd/swarm/fix_main.go), which writes its fix-main story. <repo> is the board's name for the repo (LEAD_REPOS, `.` for
-# the project's own). The run is detached in a session of its own (setsid, as upgrade_detach), pinned to the
-# project (SWARM_PROJECT), its log reads cut to LEAD_FIX_LOG_SECONDS, its output appended to
-# .swarm/lead/fix-main-<short sha>.log, so neither wait --lead returning nor lead_lock stopping it ends it.
-# None starts while a run for that head is alive, while ps shows a `swarm.sh merge` of a PR in that repo (ps
-# shows neither the base nor the project, so any such merge holds it: its own _fix-main-story may log the red), while
-# ps cannot be read, or while this run has not resolved the repo's name. A run that is gone with the red still
-# not logged failed, and a later poll starts the next, up to LEAD_FIX_TRIES a head; one alive past
-# LEAD_FIX_SECONDS is stopped and counts as failed. Each stop and each failed run gets a line in the run's log,
-# which a killed run leaves with nothing of its own. A run whose log ends `stale:` found the pass's read out of
-# date (internal/fixmain's Run) and counts as none; no run starts for that head again until a heads pass has rewritten
-# LEAD_BASES since. One whose log ends `not required:` found the head red only on checks the base does not
-# require, which the next pass clears at once (clear_red_main); it counts as none, and no run starts for that
-# head again (state skip). One whose log ends `absent:` waited on a required check with no run: it counts, and
-# the next starts only after a heads pass too, so a check that never reports ends in the lead's check. It writes `<owner/repo> <base> <sha> <at> <runs> <pid> <started> <state>` a head to
-# LEAD_FIXES, for the main-red: lines: <at> as LEAD_BASES has it, so a head read red again after it read green
-# starts afresh, <runs> the runs that count, and <state> run, wait, stale, absent, skip or failed (every run failed). A
-# repo this run has not named keeps its row's state, and no run starts for it. It reads LEAD_BASES, events.tsv,
-# the logs' last lines and one ps within LEAD_PS_WAIT (only when such a head is there; one that fails or is cut off
-# keeps every row as it is), and calls no gh: the run does.
-main_red_fix() {
-  local nwo base sha v at x old runs pid started state name log ps="" got=0 psok=1 now rows
-  rows="$(cat "${LEAD_BASES}" 2>/dev/null)" || rows=""
-  [[ -n "${rows}" ]] || { rm -f "${LEAD_FIXES}"; return 0; }
-  now="$(date +%s)"
-  { : > "${LEAD_FIXES}.new"; } 2>/dev/null || return 0
-  while read -r nwo base sha v at x; do
-    [[ "${v}" == red && "${sha}" =~ ^[0-9a-f]{40}$ ]] || continue
-    ! grep -qxF "${sha}" <<< "$(key_reds "${nwo} ${base}" live)" || continue
-    old="$(awk -v k="${nwo} ${base} ${sha} ${at}" '$1 " " $2 " " $3 " " $4 == k { print $5, $6, $7, $8; exit }' "${LEAD_FIXES}" 2>/dev/null)" || old=""
-    runs=0; pid=-; started=0; state="wait"; [[ -z "${old}" ]] || read -r runs pid started state <<< "${old}"
-    log="${LEAD_DIR}/fix-main-${sha:0:7}.log"
-    if (( got == 0 )); then got=1; ps="$(within "${LEAD_PS_WAIT}" ps -A -ww -o pid=,command= </dev/null 2>/dev/null)" || psok=0; fi
-    if (( psok == 1 )) && awk -v p="${pid}" -v s="${sha}" '$1 == p && index($0, "swarm.sh _fix-main ") && index($0, s) { f = 1 } END { exit !f }' <<< "${ps}"; then
-      state=run
-      # Past its time: stop it, its session with it, once; the next poll counts it failed.
-      if (( now - started >= LEAD_FIX_SECONDS )); then
-        kill -TERM -- "-${pid}" 2>/dev/null || true
-        x="wait --lead: stopped run ${runs} of ${LEAD_FIX_TRIES} after ${LEAD_FIX_SECONDS} s"
-        [[ "$(tail -n 1 "${log}" 2>/dev/null)" == "${x}" ]] || echo "${x}" >> "${log}" 2>/dev/null || true
-      fi
-    elif (( psok == 1 )) && [[ "${state}" == run ]]; then
-      # Gone since the last poll: failed, unless it found the pass's read out of date or the head red only on
-      # checks the base does not require, which count as no run.
-      case "$(tail -n 1 "${log}" 2>/dev/null)" in
-        "stale: "*) runs=$((runs - 1)); state=stale ;;
-        "not required: "*) runs=$((runs - 1)); state=skip ;;
-        "absent: "*) state=absent ;;   # counted: the log says which required check never ran
-        *) state="wait"; echo "wait --lead: run ${runs} of ${LEAD_FIX_TRIES} ended with no main-red logged: it failed" >> "${log}" 2>/dev/null || true ;;
-      esac
-    fi
-    if (( psok == 0 )) || [[ "${state}" == run || "${state}" == skip ]]; then
-      :   # alive, red only on checks the base does not require, or what is alive is not known: the row stays
-    elif (( runs >= LEAD_FIX_TRIES )); then
-      state=failed
-    elif [[ ( "${state}" == stale || "${state}" == absent ) && ! "${LEAD_BASES}" -nt "${log}" ]]; then
-      :   # until a heads pass reads the base again
-    else
-      name="$(awk -v r="${nwo}" 'tolower($2) == r && (n == "" || $1 == ".") { n = $1 } END { print n }' <<< "${LEAD_REPOS}")"
-      if [[ -z "${name}" ]]; then
-        # Its story's repo: is unknown (no story names it, or gh failed this run): no run, none counted, and the
-        # row keeps this poll's state, so a gh failure does not change the line. A later pass that names it starts one.
-        :
-      elif awk -v u="https://github.com/${nwo}/pull/" \
-          'index($0, "swarm.sh merge") { for (i = 1; i <= NF; i++) if (index(tolower($i), u) == 1) f = 1 } END { exit !f }' <<< "${ps}"; then
-        state="wait"
-      else
-        runs=$((runs + 1)); started="${now}"; state=run
-        echo "run ${runs} of ${LEAD_FIX_TRIES}, $(date -u +%Y-%m-%dT%H:%M:%SZ): swarm.sh _fix-main ${name} ${base} ${sha}" >> "${log}" 2>/dev/null || true
-        SWARM_PROJECT="${PROJECT_DIR}" SWARM_FIX_MAIN_LOG_SECONDS="${LEAD_FIX_LOG_SECONDS}" \
-          nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-          bash "${SWARM_HOME}/bin/swarm.sh" _fix-main "${name}" "${base}" "${sha}" >> "${log}" 2>&1 </dev/null &
-        pid=$!
-      fi
-    fi
-    echo "${nwo} ${base} ${sha} ${at} ${runs} ${pid} ${started} ${state}" >> "${LEAD_FIXES}.new"
-  done <<< "${rows}"
-  mv "${LEAD_FIXES}.new" "${LEAD_FIXES}" 2>/dev/null || true
-}
-
 # lead_bridge_reads <kind> [arg...] — the _lead-reads arm: the reads the lead's PR and agent lines make
 # of bash functions that other epics port, answered for the binary in one bash start, one
 # `<key><TAB><value>` record a line (cmd/swarm/lead_reads.go reads them). Kinds:
@@ -760,79 +591,6 @@ lead_bridge_text() {
   [[ -z "${out}" ]] || while IFS= read -r l; do printf '%s\t%s\n' "${kind}" "${l}"; done <<< "${out}"
 }
 
-# prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
-# (own_panes) that the poll's herdr list (lead_agents) shows blocked, idle or done, and whose pane
-# the binary's _stuck-kinds (screen.LeadKind) finds stuck: on a prompt or dialog (prompt), an expired
-# login (login), an API error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
-# sleep mid-response" is sleep, which it resumes itself (wait_lead_resume), and so is outage: one on a network
-# error (ENOTFOUND, ECONNRESET, a timeout), which _stuck-kinds reads so only while the network answers. A prompt with the manual-mode footer under it is manual
-# for a ready story's builder (manual_slug), whose restart clears both, and for any other agent a
-# prompt whose exit also turns manual mode off. Skipped: a retired agent (<name>-done), one whose agents.tsv role is in CO_WRITER_ROLES, and
-# one a swarm.sh command is delivering to (resend_busy, over the poll's one ps read, poll_ps: the list
-# resend_pass read this poll, or a read of its own when resend_pass read none). While an upgrade runs
-# (upgrade_holder) it reads nothing, as resend_pass. lead_wake runs it after resend_pass, inside that
-# pass's read budget (LEAD_READ_DEADLINE: no read starts past it; RESEND_HERDR_WAIT seconds a read),
-# and takes a pane resend_pass read this poll from LEAD_READS, never reading it twice; a pane
-# resend_pass failed to read is not read again. .swarm/lead/stuck keeps each agent's key (herdr's status and
-# the time of the newest own-work entry in its Claude session log, found by report.Logs.SessionLog and
-# read by sessiontail.LastWork, - with no log or no such entry; a write to the log that is no
-# work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed, when it was last read
-# and, for a prompt, when this stop was first found on it (a sixth field no other kind has). A prompt stop found
-# question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
-# whole periods of question_minutes it has waited, so its line changes and wakes the lead once a period.
-# A pane last found clear is read again only when its key changed or five minutes have passed (promptRecheck
-# in internal/leadprompt/prompt.go); one last found stuck is read every poll, as a user can clear it with no turn. Agents are read in the
-# order of their last read, oldest first, so slow reads that use up the budget leave the rest first in
-# line for the next poll; its first read goes even past the deadline, so each poll reads at least one. An api-error, sleep or outage line comes only while no `swarm.sh wait` naming the agent runs
-# (internal/noagent's ResendWaitBusy, over the same ps): a running wait resumes it, and ends once it stops resuming;
-# meanwhile a line already in LEAD_SEEN stays, and the record keeps the key it had before the wait, so
-# once the wait ends the stop is new only when the agent did own work since. An agent skipped, unread or whose read failed keeps its
-# line from LEAD_SEEN; a herdr list, ps, list parse or read directory that failed keeps every prompt:
-# line there; so a missed read neither drops a line nor wakes the lead with it again. A
-# new stop wakes the lead even when its line reads the same, since LEAD_SEEN forgets the old line: a
-# prompt, login or api-error found in a pane with no record (the agent came back in a new pane), or in
-# one last found stuck after a turn (new own work in its session log). Manual mode is a state, not a stop: a
-# builder in it answering prompts wakes no one again, and while it works (no candidate) its manual
-# record and line are kept (key carry), so a poll that sees it working does not end the state. A pane
-# resend_pass sent Enter to this poll (<pane>.sent in LEAD_READS) is not classified: its read is gone. The exit: for a prompt, the user answers it in
-# its pane; for login, the user runs /login, then a resume tell, except on Bedrock (CLAUDE_CODE_USE_BEDROCK
-# is 1 or true), where
-# /login renews nothing and a resumed agent keeps its dead token: a ready story's builder has its pane
-# closed and then the no-agent exit's restart, so the new builder takes the lead's live token; any other
-# builder goes to the user, since restart refuses a story that is not ready and a resume keeps the token;
-# any other agent is started again by the lead's restart rule (commands/swarm.md), whose every route for
-# it closes its pane first; for api-error, read the pane and tell
-# the user; for sleep or outage, none: a new stop, or one with no resume on record, gets one resume (wait_lead_resume)
-# and the line says so, or names the tell when the resume could not start, rebuilt the same way on each
-# later poll of that stop; for manual, a ready story's builder has its pane closed and then the no-agent exit's restart
-# (restart refuses a builder herdr still lists; cut_record finds its story), which starts a fresh
-# session for a builder its manual line marked (LEAD_MANUAL), and any other agent has the user turn
-# manual mode off in its pane.
-# The binary's _prompt-lines entry prints them (cmd/swarm/prompt_lines.go; the rules are internal/leadprompt's),
-# with the poll's herdr list on stdin and LEAD_AGENTS_OK, own_panes, CO_WRITER_ROLES, the backlog conductor's
-# name, NO_AGENT_ASKS, question_minutes, RESEND_HERDR_WAIT, the seconds left before LEAD_READ_DEADLINE and the
-# reads directory as arguments, and poll_ps' list on fd 3 when resend_pass read one this poll; with none, it
-# reads ps itself once it has a candidate. It reads the candidates, each read's kind and upgrade_holder
-# (internal/pidlock's UpgradeHolder) in-process, and asks bash only for manual_slug with is_builder
-# (_lead-reads) and lead_sleep_exit (_lead-starts), each only when a line needs it. A bridge read that fails hands the stop to a person and says so on stderr.
-# CO_WRITER_ROLES: the roles of agents that talk with the user in their own pane (/hld, /epic): their
-# questions are the user's to answer there, never the lead's to pass on.
-CO_WRITER_ROLES="hld epic"
-LEAD_READS=""; LEAD_READ_DEADLINE=""
-# prompt_wanted — true when the poll's herdr list may hold a pane this project opened (own_panes) whose
-# agent is blocked, idle or done: one awk over the list's text, an object to a record, with no python.
-# A record that names the pane but no status (an object a nested one split) counts, so it never skips
-# a candidate; herdr's list covers every project's agents, so a status alone says nothing.
-prompt_wanted() {
-  local own
-  own="$(own_panes | tr '\n' ' ')"
-  [[ -n "${own// }" ]] || return 1
-  awk -v own=" ${own} " 'BEGIN { RS = "{" }
-    match($0, /"pane_id" *: *"[^"]*"/) {
-      p = substr($0, RSTART, RLENGTH); sub(/^"pane_id" *: *"/, "", p); sub(/"$/, "", p)
-      if (index(own, " " p " ") && ($0 !~ /"agent_status"/ || $0 ~ /"agent_status" *: *"(blocked|idle|done)"/)) { f = 1; exit }
-    } END { exit !f }' <<< "${LEAD_AGENTS}"
-}
 # manual_slug <agent> — the story of a ready story's builder, the one full name its cut agent name maps
 # to (cut_record, none when two share it); nothing for any other agent.
 manual_slug() {
@@ -845,20 +603,11 @@ manual_slug() {
 # LEAD_MANUAL: one file per ready story's builder whose pane wait --lead last read in manual mode, named
 # for the agent and holding the session agents.tsv's newest line for it records. .swarm/lead/stuck
 # cannot carry it: each poll rebuilds that from the agents herdr lists, so it loses the builder once
-# its pane is closed, before the restart its manual exit names. prompt_lines writes it with the manual
+# its pane is closed, before the restart its manual exit names. _prompt-lines writes it with the manual
 # line and drops it once a read finds the agent's pane out of manual mode; swarm.sh restart
 # starts a marked builder in a fresh session (internal/restart's ManualMarked), since a resumed one
 # comes back in manual mode, and drops the mark. binary_run hands it to the binary.
 LEAD_MANUAL="${LEAD_DIR}/manual"
-# prompt_lines — the prompt: lines the comment before CO_WRITER_ROLES gives: the binary's _prompt-lines, with
-# poll_ps' list on fd 3 when it holds this poll's read (POLL_PS_OK).
-# shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh
-prompt_lines() {
-  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-  binary_run _prompt-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${CO_WRITER_ROLES}" "$(conductor_name backlog)" "${NO_AGENT_ASKS}" \
-    "${CFG_question_minutes}" "${RESEND_HERDR_WAIT}" "${LEAD_READ_DEADLINE:+$((LEAD_READ_DEADLINE - SECONDS))}" \
-    "${LEAD_READS:-${LEAD_DIR}/reads}" ${POLL_PS_OK:+/dev/fd/3} <<< "${LEAD_AGENTS}" 3<<< "${POLL_PS}"
-}
 
 # LEAD_RESUME: wait --lead's resumes of agents whose turn the machine's sleep cut off (wait_lead_resume),
 # one set of files an agent: <agent>.md, the text its tell sends; <agent>.out, that tell's output;
@@ -869,12 +618,12 @@ LEAD_RESUME="${LEAD_DIR}/resume"
 SLEEP_RESUME_MSG="wait --lead: the machine this swarm runs on went to sleep mid-response, which cut your last turn off, so what it printed may be incomplete. Before you repeat any step, check again the state you were acting on (the files, the branch, the PR and its checks), then carry on from where you stopped."
 # OUTAGE_RESUME_MSG: what it tells an agent whose turn ended on a network error (the outage kind).
 OUTAGE_RESUME_MSG="wait --lead: your last turn ended on a network error, as the machine this swarm runs on could not reach the API; it answers again now. Before you repeat any step, check again the state you were acting on (the files, the branch, the PR and its checks), then carry on from where you stopped."
-# wait_lead_resume <agent> <stop> <sum> [<kind>] — prompt_lines' resume of <agent>, whose turn ended on Claude
+# wait_lead_resume <agent> <stop> <sum> [<kind>] — _prompt-lines' resume of <agent>, whose turn ended on Claude
 # Code's "API Error: Your computer went to sleep mid-response" (its sleep kind), or on a network error
 # once the network answers (<kind> outage), <stop> the time of its
 # newest own work (its .swarm/lead/stuck key past the status) and <sum> the pane read's sleep_sum: write
 # SLEEP_RESUME_MSG (OUTAGE_RESUME_MSG for an outage) and the time to LEAD_RESUME/<agent>.md and run
-# `swarm.sh tell <agent> resume` with it, detached, as review_restart runs its start, so the poll never
+# `swarm.sh tell <agent> resume` with it, detached in a session of its own, so the poll never
 # waits on it. The tell logs its own tell:resume line. Under <agent>'s lock (mkdir, tried once), as two
 # polls overlap while a new wait --lead takes over: while the last such tell still runs (its pid alive),
 # it starts none, and succeeds only when that tell was for <stop>. One that has ended succeeds too, starting
@@ -947,7 +696,7 @@ wait_lead_resume_outcome() {
   if grep -qE "herdr sent it the brief|herdr's reply to the brief could not be read|may or may not have the brief" "${f}.out" 2>/dev/null; then echo unsure
   else echo failed; fi
 }
-# lead_sleep_exit <agent> <stop> <read file> <pane> <new> <last kind> <kind> — prompt_lines' exit for
+# lead_sleep_exit <agent> <stop> <read file> <pane> <new> <last kind> <kind> — _prompt-lines' exit for
 # <agent>'s sleep or outage stop (<kind>) in <pane>, <stop> the time of its newest own work, <read file>
 # the pane read it was found in, <new> 1 when the stop is new to the lead's queue (else 0) and <last kind>
 # the kind its last record had. Prints `<new> <exit>`: <new> 1 when the stop is new, now also when a resume
@@ -973,103 +722,41 @@ lead_sleep_exit() {
   else out="swarm.sh tell ${name} resume <file>, which wait --lead could not start"; fi
   printf '%s %s\n' "${new:-0}" "${out}"
 }
-# lead_bridge_starts <kind> [arg...] — the _lead-starts arm: the two starts the lead's poll makes that stay
-# in bash, since each is detached and the binary's wiring starts no process outside its bridge. It answers
-# the binary in one bash start, with one `<kind><TAB><value>` record (cmd/swarm/lead_starts.go reads it).
-# Kinds:
-#   review-restart <slug> <PR URL> <try>  `review-restart <exit>`: review_restart's exit, 0 when it started
-#                             the review agent again at try <try>, 1 when it started nothing.
+# lead_bridge_starts <kind> [arg...] — the _lead-starts arm: the start the lead's poll makes that stays in
+# bash, the resume of an agent whose turn a sleep or outage stop cut off, which the binary's wiring
+# leaves to bash with the rest of _prompt-lines' bridge reads. It answers the binary in one bash start,
+# with one `<kind><TAB><value>` record (cmd/swarm/lead_starts.go reads it). Its one kind:
 #   sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>  `sleep-exit <new> <exit>`: what
 #                             lead_sleep_exit prints, its two fields parted by a tab.
-# review_restart logs its review-agent:restart line and a resume's tell its tell:resume line, as in the
-# poll; the arm logs no line of its own (bin/readonly/_lead-starts). Dies on an unknown kind, a wrong count
-# of arguments or a try that is not a whole number.
+# A resume's tell logs its tell:resume line, as in the poll; the arm logs no line of its own
+# (bin/readonly/_lead-starts). Dies on an unknown kind or a wrong count of arguments.
 lead_bridge_starts() {
-  local kind="${1:-}" rc line
+  local kind="${1:-}" line
   shift || true
   case "${kind}" in
-    review-restart)
-      [[ $# -eq 3 && "$3" =~ ^[0-9]+$ ]] || die "_lead-starts review-restart: takes <slug> <PR URL> <try>, a whole number"
-      rc=0; review_restart "$1" "$2" "$3" || rc=$?
-      printf 'review-restart\t%s\n' "${rc}" ;;
     sleep-exit)
       [[ $# -eq 7 ]] || die "_lead-starts sleep-exit: takes <agent> <stop> <read file> <pane> <new> <last kind> <kind>, got $#"
       line="$(lead_sleep_exit "$@")"
       printf 'sleep-exit\t%s\t%s\n' "${line%% *}" "${line#* }" ;;
-    *) die "_lead-starts: takes review-restart <slug> <PR URL> <try> or sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>, not '${kind}'" ;;
+    *) die "_lead-starts: takes sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>, not '${kind}'" ;;
   esac
 }
 
-# lead_agents — read `herdr agent list` once into LEAD_AGENTS, for everything in this poll that asks
-# which agents are live (no_agent_lines). line_holds reads it once more, on a poll that is about to
-# print a line that says an agent is missing. LEAD_AGENTS_OK is set when herdr answered within
-# SWARM_LEAD_LIST_WAIT seconds (default HERDR_LIST_WAIT); a hung herdr counts as a failed list, so the
-# poll's other lines still wake the lead. Outside herdr (HERDR_ENV unset) it asks nothing.
-LEAD_AGENTS=""; LEAD_AGENTS_OK=""; LEAD_AGENTS_READ=""
-lead_agents() {
-  LEAD_AGENTS=""; LEAD_AGENTS_OK=""; LEAD_AGENTS_READ=1
-  [[ "${HERDR_ENV:-}" == 1 ]] || return 0
-  if LEAD_AGENTS="$(within "${SWARM_LEAD_LIST_WAIT:-${HERDR_LIST_WAIT}}" herdr agent list </dev/null 2>/dev/null)"; then
-    LEAD_AGENTS_OK=1
-  else
-    LEAD_AGENTS=""
-  fi
-}
+# LEAD_AGENTS: a `herdr agent list` this shell has read, for no_agent_lines and builder_state; LEAD_AGENTS_OK
+# is set when herdr answered, and LEAD_AGENTS_READ once the list is read. _next-reads (next_bridge_reads)
+# sets them from the list the binary hands it.
+LEAD_AGENTS=""; LEAD_AGENTS_OK=""
+# shellcheck disable=SC2034 # board.sh's builder_state reads it
+LEAD_AGENTS_READ=""
 
 # NO_AGENT_STARTS: the commands whose ok line starts an agent on a story, and whose failed line is a start
 # that failed. NO_AGENT_ASKS: the commands that, while one runs for a slug, may start or answer its agent
 # (a tell pending). Each answers with its own events.tsv line, written when it exits, but _note-wake: a
-# note's later wake, which a tell starts detached and main does not log, so resend_busy still sees it
+# note's later wake, which a tell starts detached and main does not log, so _resend-busy still sees it
 # pending. The binary reads NO_AGENT_STARTS from its frame, and no_agent_lines hands it NO_AGENT_ASKS.
 # shellcheck disable=SC2034 # binary_run hands it to the binary as SWARMDEV_NO_AGENT_STARTS
 NO_AGENT_STARTS="story escalate agent step-up _step-up restart review-agent"
 NO_AGENT_ASKS="tell story review-agent step-up _step-up restart agent _note-wake"
-
-# no_agent_name <var> <name> — set <var> to agent_name <name>, with no subshell for a name that is
-# already one: the poll names every ready story twice.
-no_agent_name() {
-  if [[ "$2" =~ ^[a-z][a-z0-9_-]*$ && ${#2} -le ${AGENT_NAME_MAX} ]]; then printf -v "$1" '%s' "$2"
-  else printf -v "$1" '%s' "$(agent_name "$2")"; fi
-}
-
-# review_restart_try <slug> — whether a review-agent start of <slug> was cut short, from events.tsv since
-# the newest ok `story` start or reopen, or ok `review-agent` start: `restart <N>` when the newest outcome is a
-# start that ran nothing (a `review-agent` line ending (try N of STARTS_PER_REVIEW)) or wait --lead's
-# restart (a `review-agent:restart` line), a trailing `interrupted` changing nothing, and fewer than
-# STARTS_PER_REVIEW tries are spent; `unclear <N>` when try N began (its `review-agent:try` line) and has
-# no outcome, so it may have sent the brief; else nothing. The tries spent are the highest try number
-# on record, since each try takes the next: a restart's own command logs its try again, so a count of
-# lines would count that try twice, and a restart line always raises the number, so the restarts stop.
-# The binary's _review-restart-try entry prints it (cmd/swarm/no_agent.go; the rule is internal/noagent's
-# RestartTry), and fails with one line on stderr when events.tsv is a file it cannot read.
-review_restart_try() { binary_run _review-restart-try "$1" "${STARTS_PER_REVIEW}"; }
-
-# review_restart <slug> <PR URL> <try> — wait --lead's restart of review-<slug> at try <try>: log it first
-# (review-agent:restart, which review_restart_try counts, so a restart killed before its own line still
-# spends its try), then run swarm.sh review-agent detached, as upgrade_detach runs its worker, pinned to
-# this project, with SWARM_START_TRY for its first try and its output in .swarm/lead/review-<slug>.restart.
-# The poll runs inside lead_queue's $(...): every stream of the child is a file, so the poll never waits
-# on it, and while it runs the binary's busy check keeps the next poll quiet. Two polls can overlap while a new
-# wait --lead takes over, and the second's ps read may come before the first's start. So it holds <slug>'s
-# restart lock (mkdir, tried once), and under it starts nothing while the last restart's pid, in
-# .swarm/lead/review-<slug>.restart.pid, is alive, or unless review_restart_try still says this try: the
-# second poll reads the first one's restart line and pid. False when it started nothing. A poll killed
-# holding the lock leaves it, as does a pid another process took since, and the story then gets its line
-# with no restart until the lock is removed or that process ends.
-review_restart() {
-  local outf="${LEAD_DIR}/review-$1.restart" lock="${LEAD_DIR}/review-$1.restart.lock" pid rc=1
-  mkdir -p "${LEAD_DIR}" 2>/dev/null || true
-  perl -e 'mkdir shift or exit 1' "${lock}" 2>/dev/null || return 1
-  pid="$(cat "${outf}.pid" 2>/dev/null)" || pid=""
-  if ! { [[ "${pid}" =~ ^[0-9]+$ ]] && kill -0 "${pid}" 2>/dev/null; } && [[ "$(review_restart_try "$1")" == "restart $3" ]]; then
-    record_event review-agent:restart "$1" "started (try $3 of ${STARTS_PER_REVIEW})"
-    SWARM_START_TRY="$3" SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-      "${BASH}" "${SWARM_HOME}/bin/swarm.sh" review-agent "$1" "$2" </dev/null > "${outf}" 2>&1 &
-    echo "$!" > "${outf}.pid"; rc=0
-  fi
-  rmdir "${lock}" 2>/dev/null || true
-  return "${rc}"
-}
 
 # pr_words <prs value> — sets PR_WORDS to a prs: value's URLs, space-separated and spelled as the value
 # spells them: the binary's _pr-words entry (cmd/swarm/pr_words.go, internal/storyprs' Words) splits it. A
@@ -1167,7 +854,7 @@ granted_merge() {
 # wait-pr or merge on its PR in ps; and, for a ready story, no .swarm/briefs/<slug>.step-up
 # marker. It prints one only when an event in events.tsv explains the agent's absence; with record
 # set, a story with none gets a `no-agent <slug>` events.tsv line, so the next poll prints it, and
-# its no-review: line may start a review agent again (review_restart, for a start cut short). A hold
+# its no-review: line may start a review agent again (leadstart's Restart, for a start cut short). A hold
 # line answers the alert until a new event: the next poll writes one. A ready story with a .step-up
 # marker gets `step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>` instead, unless its
 # step-up still runs (the pid its marker names), or a pane is listed under its builder's name while the
@@ -1181,371 +868,21 @@ granted_merge() {
 # is the normal path, and the lead's merge: item covers the PR. A builder started again since, to fix
 # a later review's findings, and gone with no close still gets its no-agent: line.
 # The binary's _no-agent-lines entry prints them (cmd/swarm/no_agent.go; the rules are internal/noagent's
-# lines.go), with the poll's herdr list (lead_agents, read here when the poll has none) on stdin and
+# lines.go), with the herdr list its caller read (LEAD_AGENTS, _next-reads' list) on stdin and
 # LEAD_AGENTS_OK, own_panes, NO_AGENT_ASKS and STARTS_PER_REVIEW as arguments. It reads the board, events.tsv
-# and one ps itself, and upgrade_holder in-process (internal/pidlock's UpgradeHolder), and asks bash only for
-# builder_model and review_pass (_lead-reads) and review_restart (_lead-starts), each only when a line needs it. No gh. A caller that holds herdr's list
+# and one ps itself, upgrade_holder in-process (internal/pidlock's UpgradeHolder), and under record restarts
+# a review agent whose start was cut short in-process too (internal/leadstart's Restart). It asks bash only for
+# builder_model and review_pass (_lead-reads), each only when a line needs it. No gh. A caller that holds herdr's list
 # (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK with LEAD_AGENTS_READ set, so it
 # runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
 # (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those bash reads
 # failed. Returns 0 once it has checked, with or without lines.
-no_agent_lines() { [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents; binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ${1:+"$1"} <<< "${LEAD_AGENTS}"; }
+no_agent_lines() { binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ${1:+"$1"} <<< "${LEAD_AGENTS}"; }
 
 # no_agent_from <herdr agent list JSON> — no_agent_lines read from a list the caller already holds
 # (status), so herdr is not asked again, with its exit (2: could not check). Read-only (no
 # record). An empty list is one herdr did not give.
 no_agent_from() { binary_run _no-agent-lines "${1:+1}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" <<< "$1"; }
-
-# LEAD_RESENT: "<agent>\t<time>\t<command>\t<n>" per events.tsv delivery line resend_pass is done with,
-# <n> telling apart lines alike to the second; the same with "\tpending" for an Enter about to go,
-# "\tresent" once it went, and "\trechecked" once the read after it is done. RESEND_SLACK: how long, in seconds, before a tell's line
-# a turn its prompt started can be stamped: tell sends nothing to a working agent (it queues the tell); each of deliver_prompt's two
-# tries waits up to PROMPT_TIMEOUT_MS in herdr's prompt and as long again in prompt_settle; with goal on,
-# findings_goal's send_goal waits two more; and one more covers the reads between them.
-LEAD_RESENT="${LEAD_DIR}/resend"
-RESEND_SLACK=$(( 7 * PROMPT_TIMEOUT_MS / 1000 ))
-RESEND_HERDR_WAIT=10   # seconds each herdr read or key press of resend_pass may take, as the wait gives a pane read
-RESEND_PASS_WAIT=20    # seconds after which resend_pass starts no more pane reads, leaving them for the next poll
-
-# POLL_PS: the poll's process list (ps -A -ww -o command=), which poll_ps reads once for resend_pass
-# and prompt_lines; POLL_PS_OK is set while it holds this poll's read. resend_pass, the poll's first
-# reader, clears POLL_PS_OK as it starts, so a poll never takes the last one's list.
-POLL_PS=""; POLL_PS_OK=""
-# LEAD_PS_WAIT: seconds each of wait --lead's bash ps reads may take (poll_ps, main_red_fix), as the binary
-# gives its own (noAgentPsBound, and pidLockPsBound for lead_holder's); one cut off fails as a ps that failed does.
-LEAD_PS_WAIT=10
-# poll_ps [fresh] — set NO_AGENT_PS to this poll's process list, reading ps only when the poll has none
-# yet. fresh reads it again (resend_pass's re-check before an Enter) and keeps the new list for the
-# poll's later readers. Fails when ps fails or LEAD_PS_WAIT cuts it off, keeping no list, so the next reader
-# reads ps itself.
-poll_ps() {
-  if [[ -z "${1:-}" && -n "${POLL_PS_OK}" ]]; then NO_AGENT_PS="${POLL_PS}"; return 0; fi
-  POLL_PS_OK=""
-  POLL_PS="$(within "${LEAD_PS_WAIT}" ps -A -ww -o command= </dev/null 2>/dev/null)" || return 1
-  POLL_PS_OK=1; NO_AGENT_PS="${POLL_PS}"
-}
-
-# resend_busy <name> [backlog] — true while a swarm.sh command that may deliver <name> a prompt runs:
-# one of NO_AGENT_ASKS or conduct, with an argument that is <name> once made an agent name
-# (agent_name's lower case, dashes and cut) as it is, as review-<arg> or as conduct-<arg>, or --backlog
-# with backlog set (the backlog conductor); for a conductor, also any swarm.sh next or merge, which
-# start conductors in their own process (conduct_ready). Reads NO_AGENT_PS; a command line may hold a
-# token, so none is ever printed. The binary's _resend-busy entry answers it (cmd/swarm/prompt_lines.go;
-# the rule is internal/noagent's ResendBusy), the list on stdin. It exits 1 when no such command runs;
-# any other exit, a check that failed too, reads as busy, so resend_pass skips the agent this poll.
-resend_busy() { binary_run _resend-busy "${NO_AGENT_ASKS}" "$1" "${2:-}" <<< "${NO_AGENT_PS}" || return $(( $? == 1 )); }
-
-# resend_pass — submit a brief left unsent in an idle agent's input box, once per delivery. For each
-# agent this project opened that the poll's herdr list (lead_agents) shows idle, it takes the newest
-# events.tsv line that delivered it a prompt: story, escalate, step-up or tell for <slug> (not a note,
-# which goes to the inbox, its wake prompt one line that is never a collapsed paste), review-agent for
-# review-<slug>, conduct for conduct-<epic>, restart for <slug>, agent for an agent started by name, each mapped as
-# agent_name maps it. Its outcome is ok, or deliver_prompt's failure after herdr sent (or may have
-# sent) the prompt (a brief never taken up ends its command so); a tell that failed before sending
-# delivered nothing and is passed over, while a start that did skips its agent (it may have opened the
-# pane and recorded the session that turn_since reads). A line not yet in LEAD_RESENT gets one pane
-# read. Each herdr call has RESEND_HERDR_WAIT seconds (within), and no read starts past
-# LEAD_READ_DEADLINE, RESEND_PASS_WAIT seconds after lead_wake set it (the rest wait for the next poll),
-# so a hung herdr cannot hold the poll. Each read's text, or its failure, goes in LEAD_READS for
-# prompt_lines, which reads no pane twice in a poll. When
-# the box holds a collapsed paste (the binary's _resend-box) and no turn started since the prompt went
-# out (in the session log: for a start, which opens its own session, any turn in it; for a tell, one later than
-# RESEND_SLACK before the line), it sends the pane Enter and logs `resend <agent>`. A turn that started
-# and ended in those seconds before a tell reads as the tell taken up: the log cannot tell them apart,
-# so that tell is left alone, never submitted on a guess. The line goes in LEAD_RESENT once the pane is
-# read and needs nothing, or once the Enter went; before the Enter it goes in marked pending, which is
-# not done, and with no pending line written there is no Enter: an unreadable pane, a paste with no
-# session log to say whether a turn ran (sent nothing), or an Enter herdr failed to send (logged as the
-# resend's outcome), is tried again next poll. An agent that a swarm.sh command is delivering to as the
-# poll runs (resend_busy over one ps read, poll_ps, which prompt_lines then shares) is skipped, checked
-# again with a fresh ps just before an
-# Enter (which is also skipped, for the next poll, when events.tsv has grown since rows read it), and
-# while an upgrade runs (upgrade_holder) the pass reads nothing: its new line is not written yet, and
-# an Enter could submit the brief deliver_prompt is sending. Never a tell or deliver_prompt: a second
-# tell:findings line would count a review round twice. The first read after an Enter (the delivery's
-# line marked resent, not yet rechecked) that still finds the paste in the box and no turn since writes
-# the agent's .unsent marker (unsent_marker), for a builder, a review agent or a conductor; the read is
-# done once, for an idle agent, and needs nothing more. An .unsent marker goes when herdr no longer
-# lists its agent in its pane, lists it working, blocked or done, or a read finds its box clear or a
-# turn since the brief; an
-# idle marked agent's pane is read each poll, as one read with any delivery of its own. Prints nothing;
-# outside herdr, or with no list, it does nothing.
-resend_pass() {
-  local rows pane name at cmd k stem role mode marked text since rc backlog line size deadline="${LEAD_READ_DEADLINE:-$((SECONDS + RESEND_PASS_WAIT))}"
-  # The poll's first poll_ps reader: the last poll's list is not this one's.
-  POLL_PS_OK=""
-  [[ -n "${LEAD_AGENTS_OK}" ]] || return 0
-  # No idle agent in the list and no .unsent marker, no work: return before any process starts, as most polls do.
-  [[ "${LEAD_AGENTS}" == *idle* && -s "${EVENTS_LOG}" ]] || compgen -G "${PROJECT_DIR}/.swarm/briefs/*.unsent" >/dev/null || return 0
-  backlog="$(conductor_name backlog)"
-  # events.tsv's size as rows reads it: a line added before an Enter may be a newer delivery.
-  size=$(( $(wc -c < "${EVENTS_LOG}" 2>/dev/null || echo 0) ))
-  # The binary's _resend-rows entry (cmd/swarm/resend_rows.go) picks the rows and removes the markers that
-  # go: one process start. With no binary, its die ends only this $(...), so the pass does nothing this poll.
-  rows="$(binary_run _resend-rows "${EVENTS_LOG}" "${LEAD_RESENT}" "${PROJECT_DIR}/.swarm/briefs" "$(own_panes)" \
-    "${backlog}" "${AGENT_NAME_MAX}" <<< "${LEAD_AGENTS}" 2>/dev/null)" || return 0
-  [[ -n "${rows}" ]] || return 0
-  # An upgrade restarts agents in its own process and logs them only at its end, as no_agent_lines skips them.
-  [[ ! -f "${UPGRADE_PID}" ]] || [[ -z "$(upgrade_holder)" ]] || return 0
-  # With no process list, a delivery under way cannot be ruled out, so nothing is read.
-  poll_ps || return 0
-  mkdir -p "${LEAD_DIR}" 2>/dev/null || return 0
-  while IFS=$'\t' read -r pane name at cmd k stem role mode marked; do
-    [[ -n "${pane}" ]] || continue
-    (( SECONDS < deadline )) || break
-    ! resend_busy "${name}" "$([[ "${name}" != "${backlog}" ]] || echo 1)" || continue
-    # The wait's pane read, with its failure kept: an empty or failed read is no clear box.
-    text="$(within "${RESEND_HERDR_WAIT}" herdr agent read "${pane}" --source recent-unwrapped </dev/null 2>/dev/null)" && [[ -n "${text}" ]] \
-      || { [[ -z "${LEAD_READS}" ]] || : > "${LEAD_READS}/${pane}.fail"; continue; }
-    # prompt_lines reads the pane from here, not from herdr again.
-    [[ -z "${LEAD_READS}" ]] || printf '%s' "${text}" > "${LEAD_READS}/${pane}"
-    since="${at}"; [[ "${cmd}" == tell* ]] || since=-
-    # The binary's _resend-box entry (cmd/swarm/resend_box.go) checks the box and the session log.
-    # 10: a paste in the box and no turn since the prompt went out; 11: a clear box; 13: a paste, but a turn
-    # since. Anything else (12, a paste with no session log to say whether a turn ran, or the binary's own
-    # error exit) is tried again next poll.
-    rc=0; printf '%s' "${text}" | binary_run _resend-box \
-      "${AGENTS_LOG}" "${name}" "${CLAUDE_PROJECTS}" "${since}" "${RESEND_SLACK}" 2>/dev/null || rc=$?
-    # A clear box, or a turn since the brief went out, takes the agent's .unsent marker down.
-    [[ ( ${rc} -ne 11 && ${rc} -ne 13 ) || "${marked}" == - ]] || rm -f "${PROJECT_DIR}/.swarm/briefs/${marked}.unsent"
-    line="${name}"$'\t'"${at}"$'\t'"${cmd}"$'\t'"${k}"
-    if [[ ${rc} -eq 10 && "${mode}" != - ]]; then
-      # A delivery that began after the first ps read would take this Enter, or be read as the brief left
-      # unsent: read ps again.
-      poll_ps fresh || continue
-      ! resend_busy "${name}" "$([[ "${name}" != "${backlog}" ]] || echo 1)" || continue
-      # A delivery that began and ended while the pane was read left a line rows has not seen.
-      [[ $(( $(wc -c < "${EVENTS_LOG}" 2>/dev/null || echo 0) )) -eq ${size} ]] || continue
-    fi
-    case "${mode}" in
-      after)
-        # The read after the Enter: the paste still there, with no turn since, is a brief it did not send.
-        case "${rc}" in
-          10) [[ "${stem}" == - ]] || unsent_marker "${stem}" "${name}" "${pane}" "${role}" || continue ;;
-          11|13) ;;
-          *) continue ;;
-        esac
-        printf '%s\trechecked\n' "${line}" >> "${LEAD_RESENT}" 2>/dev/null || true
-        continue ;;
-      new) ;;
-      *) continue ;;
-    esac
-    [[ ${rc} -ne 13 ]] || rc=11
-    [[ ${rc} -eq 10 || ${rc} -eq 11 ]] || continue
-    if [[ ${rc} -eq 10 ]]; then
-      # Pending first, which counts as not done: a run stopped before the Enter, or an Enter that failed,
-      # is tried again next poll, which reads the box again. A file it cannot write gets no Enter.
-      printf '%s\tpending\n' "${line}" >> "${LEAD_RESENT}" 2>/dev/null || continue
-      # The text read above is no longer the pane's once Enter may have gone: prompt_lines leaves it.
-      [[ -z "${LEAD_READS}" ]] || : > "${LEAD_READS}/${pane}.sent"
-      if ! within "${RESEND_HERDR_WAIT}" herdr pane send-keys "${pane}" Enter </dev/null >/dev/null 2>&1; then
-        record_event resend "${name}" "herdr could not send Enter to ${pane}"
-        size=$(( $(wc -c < "${EVENTS_LOG}" 2>/dev/null || echo 0) ))   # past its own line, as below
-        continue
-      fi
-      record_event resend "${name}"
-      size=$(( $(wc -c < "${EVENTS_LOG}" 2>/dev/null || echo 0) ))   # past its own line
-      printf '%s\tresent\n' "${line}" >> "${LEAD_RESENT}" 2>/dev/null || true
-    fi
-    printf '%s\n' "${line}" >> "${LEAD_RESENT}" 2>/dev/null || true
-  done <<< "${rows}"
-}
-
-# unsent_marker <stem> <agent> <pane> <role> — write .swarm/briefs/<stem>.unsent, the marker of a brief
-# resend_pass's Enter did not send, in a .step-up marker's format (internal/stepup's Marker): its first line <agent> <pane> <role>
-# (builder, review or conductor), then `pid <n>`, the wait --lead that wrote it. <stem> is the brief's
-# file stem: the slug, review-<slug> or conduct-<epic> (conduct-backlog for the backlog's conductor).
-unsent_marker() {
-  local f="${PROJECT_DIR}/.swarm/briefs/$1.unsent"
-  mkdir -p "${f%/*}" && printf '%s %s %s\npid %s\n' "$2" "$3" "$4" "$$" > "${f}.tmp" && mv "${f}.tmp" "${f}"
-}
-
-# unsent_lines — `unsent brief: <stem>, exit: <exit>` per .unsent marker (unsent_marker). The exit starts
-# the agent again, or for a builder whose story is not ready, keeps it. A ready story's builder has its
-# pane closed with herdr, since swarm.sh close would count a failed build and clear the worktree restart
-# needs, then the no-agent exit (restart); any other builder (a story in review, its findings left in
-# the box) is told a nudge once a wait on it returns (the form every nudge instruction gives), which
-# herdr types after the paste and sends with it. A review agent gets
-# swarm.sh close, then review-agent for each of its story's PRs; a conductor swarm.sh close, then conduct. Like no_agent_lines' marker lines, printed only with the poll's
-# herdr list (LEAD_AGENTS_OK). wait --lead reads them after resend_pass, which writes and removes markers.
-# The binary's _unsent-lines entry prints them (cmd/swarm/no_agent.go; the rule is internal/leadagents'
-# unsent.go), its ready builders' exits internal/noagent's Exit.
-unsent_lines() { binary_run _unsent-lines "${LEAD_AGENTS_OK:-0}"; }
-
-# LEAD_QUIET: the kinds of wait --lead line (the text before a line's first ": ") that another command
-# already shows (status, next), so a first read with no LEAD_SEEN saves them without printing them.
-LEAD_QUIET="held: escalated: kept: merge: idle:"
-
-# lead_quiet <line> — true when <line>'s kind is in LEAD_QUIET.
-lead_quiet() { [[ " ${LEAD_QUIET} " == *" ${1%%: *}: "* ]]; }
-
-# lead_line_slug <line> — set LEAD_LINE_SLUG to the word a queue line names: after its first ": ", up to a
-# comma or a space. lead_wake logs it and drops a merged story's lines by it.
-lead_line_slug() { LEAD_LINE_SLUG="${1#*: }"; LEAD_LINE_SLUG="${LEAD_LINE_SLUG%%,*}"; LEAD_LINE_SLUG="${LEAD_LINE_SLUG%% *}"; }
-
-# line_holds <line> — false when <line> says an agent is missing and a second read of herdr's agent list
-# shows that agent in a pane this project opened (own_panes), with each name mapped by no_agent_name as
-# its producer maps it: <slug>'s builder or review-<slug> for `no-agent: <slug>` (no_agent_lines'
-# test), review-<slug> for `no-review: <slug>` (no_agent_lines' too), and the builder for `idle: <slug> is
-# ready with no build` (touches_rows.py --idle reads no herdr list, so this read is that line's only
-# one). Each producer reads the poll's first list (lead_agents), and an agent can start after it.
-# lead_wake asks only about a line it is about to print, so herdr is read again only on a poll with such
-# a line, and once per poll: the read lands in LEAD_RECHECK_READ, LEAD_RECHECK_OK and LEAD_RECHECK_LIVE,
-# which lead_wake makes local. True for any other line; for a `no-review:` line whose note says
-# `(started `, since this poll started that review agent (no_agent_lines' restart, review_restart) and its line is the
-# lead's word of it; and when no second read is made, because the poll's first read failed or timed out
-# (LEAD_AGENTS_OK empty: a hung herdr would cost the poll a second wait) or the poll runs outside herdr,
-# or when the read fails, takes longer than lead_agents allows, or gives JSON that does not parse: the
-# line stands.
-LEAD_RECHECK_READ=""; LEAD_RECHECK_OK=""; LEAD_RECHECK_LIVE=""
-line_holds() {
-  local list name rname
-  case "$1" in
-    "no-review: "*" (started "*", exit: "*) return 0 ;;
-    "no-agent: "* | "no-review: "* | "idle: "*" is ready with no build, "*) ;;
-    *) return 0 ;;
-  esac
-  [[ -n "${LEAD_AGENTS_OK}" ]] || return 0
-  if [[ -z "${LEAD_RECHECK_READ}" ]]; then
-    LEAD_RECHECK_READ=1
-    if [[ "${HERDR_ENV:-}" == 1 ]] && list="$(within "${SWARM_LEAD_LIST_WAIT:-${HERDR_LIST_WAIT}}" herdr agent list </dev/null 2>/dev/null)" \
-       && LEAD_RECHECK_LIVE="$(SWARM_PANES="$(own_panes)" json "'\n'.join(a.get('name') or '' for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${list}" 2>/dev/null)"; then
-      LEAD_RECHECK_OK=1
-    fi
-  fi
-  [[ -n "${LEAD_RECHECK_OK}" ]] || return 0
-  lead_line_slug "$1"
-  no_agent_name name "${LEAD_LINE_SLUG}"; no_agent_name rname "review-${LEAD_LINE_SLUG}"
-  case "$1" in
-    "no-agent: "*) ! grep -qxF -e "${name}" -e "${rname}" <<< "${LEAD_RECHECK_LIVE}" ;;
-    "no-review: "*) ! grep -qxF -e "${rname}" <<< "${LEAD_RECHECK_LIVE}" ;;
-    *) ! grep -qxF -e "${name}" <<< "${LEAD_RECHECK_LIVE}" ;;
-  esac
-}
-
-# usage_line — with usage_warn_percent set, wait --lead's `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of
-# Fable's own limit, ...` line the first time either estimate reaches it in a usage week, and nothing on any
-# other poll of that week (the binary's _usage-estimate, over CLAUDE_PROJECTS and USAGE_READING, reading the time
-# lead_wake records in LEAD_DIR once it prints the line, usage_warned). It reads the logs at most once every USAGE_EVERY seconds. A warning, never a gate: nothing
-# stops or slows on it. A read that fails, or takes over USAGE_WAIT seconds, warns on stderr and prints no line.
-# within execs a file, so the binary runs from binary_exe's path, with no frame: with none (exit 127), it warns too.
-# In a source tree (a git checkout, or a copy of one with no .git), binary_exe may build the binary first,
-# outside USAGE_WAIT, as every binary_run does; an installed copy never builds.
-usage_line() {
-  local rc=0
-  within "${USAGE_WAIT}" "$(binary_exe)" _usage-estimate "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \
-    --state "${LEAD_DIR}" --every "${USAGE_EVERY}" --reading "${USAGE_READING}" < /dev/null || rc=$?
-  (( rc == 0 )) || echo "warning: wait --lead could not read the usage estimate (exit ${rc}), so this poll has no usage: line" >&2
-}
-
-# usage_warned — once a usage: line printed, make the time its estimate was made (_usage-estimate's
-# LEAD_DIR/usage-pending, or now without one) LEAD_DIR/usage-warned: usage_line prints nothing more while that
-# time is inside the current usage week, whatever the reading says.
-usage_warned() {
-  mv -f "${LEAD_DIR}/usage-pending" "${LEAD_DIR}/usage-warned" 2>/dev/null || date +%s > "${LEAD_DIR}/usage-warned"
-}
-
-# lead_wake [quiet] — read the lead's queue once, taking herdr's agent list for it (lead_agents)
-# and running a heads pass first when this run has none yet, LEAD_HEADS_EVERY seconds have passed
-# since its last, or events.tsv gained a merge line since the last poll (lead_events) (lead_heads,
-# open_story_prs, queue_dropped_read, lead_bases), start a fix-main story's writer for each red base
-# head none covers (main_red_fix), run resend_pass off that list, add the .unsent markers' lines
-# (unsent_lines) after it, then prompt_lines', which share resend_pass's reads and budget, then, after
-# handing on the queued tells whose check stopped, the `tell undelivered:` or `tell goal failed:` line
-# of each queued tell no check delivered (both the binary's _tell-strays), and usage_line's, drop every line
-# whose word (lead_line_slug) is a story that merged (lead_merged), which keeps its file until reconcile,
-# drop a no-agent:, no-review: or `idle: ... is ready with no build` line it would print whose agent a
-# second read of herdr's list shows (line_holds), and save the rest of the queue as LEAD_SEEN. Print
-# each item that was not in LEAD_SEEN before and log `lead-woken <slug>`
-# for it, its kind in the outcome (`ok (no-agent)`); true when there was one. quiet saves the lines
-# of a kind in LEAD_QUIET without printing them, and prints every other line: each is an alert.
-lead_wake() {
-  local now line new="" u merged="" gone kept="" LEAD_RECHECK_READ="" LEAD_RECHECK_OK="" LEAD_RECHECK_LIVE="" prs_start
-  lead_agents
-  # A merge changes the PR state the heads pass reads: read it on this poll, not up to LEAD_HEADS_EVERY later.
-  if lead_events; then merged=1; fi
-  if [[ -z "${LEAD_HEADS_AT}" || -n "${merged}" ]] || (( SECONDS - LEAD_HEADS_AT >= LEAD_HEADS_EVERY )); then
-    LEAD_HEADS_AT=${SECONDS}; lead_heads
-    # The open story PRs the PR lines read each poll, on the heads pass's cadence: its gh reads come with the pass's.
-    # When the pass started, for the restack: lines: a head it read is no newer than that.
-    prs_start="$(date +%s)"
-    open_story_prs 7>&1 > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
-    # The review-bot threads of each open story PR an unmerged: line may name, for the PR lines (the binary's
-    # _lead-pr-threads); a pass that cannot write them leaves the last pass's, and the poll goes on.
-    binary_run _lead-pr-threads --wait "${LEAD_PRS_WAIT}" || true
-    # The open story PRs the merge queue dropped, for the queue-dropped: lines, over the repos open_story_prs listed.
-    queue_dropped_read
-    # Each base's head and its CI, for the main-red: lines, over the repos open_story_prs has just resolved.
-    lead_bases 7>&1 > /dev/null
-  fi
-  # A fix-main story writer for each red base head none covers, started detached here, never in lead_queue's $(...).
-  main_red_fix
-  # A queue read that failed (a die inside it) is no empty queue: lead_poll ends the run with its status,
-  # and LEAD_SEEN keeps what the last good read saw.
-  now="$(lead_queue)" || { LEAD_QUEUE_RC=$?; return 1; }
-  # One read budget and one read per pane for resend_pass and prompt_lines. The reads sit in
-  # .swarm/lead/reads, emptied at each poll's start and end, never in TMPDIR. lead_lock stops an earlier
-  # run's bash, but not a $(prompt_lines) it had started: that subshell runs to its end (up to the read
-  # budget), writing into the reads directory and over LEAD_SEEN and .swarm/lead/stuck after the new run has, so
-  # a stop it moves out of LEAD_SEEN can wake the lead a second time. Each poll empties the directory first.
-  LEAD_READ_DEADLINE=$((SECONDS + RESEND_PASS_WAIT))
-  LEAD_READS="${LEAD_DIR}/reads"; rm -rf "${LEAD_READS}"; mkdir -p "${LEAD_READS}" 2>/dev/null || LEAD_READS=""
-  resend_pass 7>&1 >/dev/null 2>&1 || true
-  # No marker, no subshell: most polls have none.
-  u=""; ! compgen -G "${PROJECT_DIR}/.swarm/briefs/*.unsent" >/dev/null || u="$(unsent_lines)"
-  now="${now}${now:+${u:+$'\n'}}${u}"
-  # No pane of this project's that herdr shows blocked, idle or done (prompt_wanted), and no prompt: line
-  # to keep or drop: no subshell, as on most polls while agents work.
-  u=""; [[ -n "${LEAD_AGENTS_OK}" ]] && ! prompt_wanted && ! grep -q '^prompt: ' "${LEAD_SEEN}" 2>/dev/null \
-    || u="$(prompt_lines)"
-  now="${now}${now:+${u:+$'\n'}}${u}"
-  [[ -z "${LEAD_READS}" ]] || rm -rf "${LEAD_READS}"
-  LEAD_READS=""
-  # A queued tell whose check stopped goes to the lead, never sits unseen: the binary's _tell-strays hands
-  # each on, then prints each queued tell's undelivered line. With no queue, no process starts.
-  u=""; [[ ! -d "${PROJECT_DIR}/.swarm/tells" ]] || u="$(binary_run _tell-strays 2>/dev/null)" || true
-  now="${now}${now:+${u:+$'\n'}}${u}"
-  # Off (the key empty), no subshell and no read of the session logs.
-  u=""; [[ -z "${CFG_usage_warn_percent}" ]] || u="$(usage_line)"
-  now="${now}${now:+${u:+$'\n'}}${u}"
-  # A merged story names no line, whatever the producer: its file stays on the board until reconcile. A
-  # usage: line names no story, so a story named as its first word does not drop it.
-  gone="$(while IFS= read -r line; do [[ "${line}" == "usage: "* ]] && continue; lead_line_slug "${line}"; echo "${LEAD_LINE_SLUG}"; done <<< "${now}" | lead_merged)"
-  if [[ -n "${gone}" ]]; then
-    while IFS= read -r line; do
-      lead_line_slug "${line}"
-      [[ "${line}" == "usage: "* ]] || ! grep -qxF -- "${LEAD_LINE_SLUG}" <<< "${gone}" || continue
-      kept+="${line}"$'\n'
-    done <<< "${now}"
-    now="${kept%$'\n'}"
-  fi
-  # A line about to print that says an agent is missing goes when herdr, read once more, lists it
-  # (line_holds). It is left out of LEAD_SEEN too, so a later poll prints it if it still holds then.
-  kept=""
-  while IFS= read -r line; do
-    [[ -n "${line}" ]] || continue
-    if ! grep -qxF "${line}" "${LEAD_SEEN}" 2>/dev/null && ! { [[ -n "${1:-}" ]] && lead_quiet "${line}"; }; then
-      line_holds "${line}" || continue
-      new+="${line}"$'\n'
-    fi
-    kept+="${line}"$'\n'
-  done <<< "${now}"
-  now="${kept%$'\n'}"
-  printf '%s\n' "${now}" > "${LEAD_SEEN}.tmp" && mv "${LEAD_SEEN}.tmp" "${LEAD_SEEN}"
-  [[ -n "${new}" ]] || return 1
-  LEAD_ENDED=1   # lines are printed: a failure after them adds no wait-failed: line (lead_exit)
-  while IFS= read -r line; do
-    echo "${line}"; lead_line_slug "${line}"
-    [[ "${line}" != "usage: "* ]] || usage_warned
-    record_event lead-woken "${LEAD_LINE_SLUG}" "ok (${line%%: *})"
-  done <<< "${new%$'\n'}"
-}
-
-# lead_holder — the pid in LEAD_PID when it is a live wait --lead, else nothing: the binary's
-# `_pid-lock holder lead` (cmd/swarm/pid_lock.go, internal/pidlock's LeadHolder), whose ps read
-# (ps -A -ww -o pid=,command=, within 10 s) names none when it fails or is cut off. It returns 0 whatever
-# the binary does, as before, so lead_lock's `pid="$(lead_holder)"` reads a binary that failed as no holder.
-lead_holder() { binary_run _pid-lock holder lead "${LEAD_PID}" || true; }
 
 # pid_lock <pid-file> <line> <holder> — link a file holding <line> (this run's pid first) into
 # <pid-file>, so it is never seen half written: the binary's `_pid-lock take` (cmd/swarm/pid_lock.go,
@@ -1568,171 +905,6 @@ pid_lock() {
     3) return 1 ;;
     *) exit "${rc}" ;;
   esac
-}
-
-# LEAD_ENDED: set once this wait --lead run has said why it ends (a queue line, the timeout: line or
-# the replaced: line) or ends silent by design (wait --lead 0), so lead_exit adds no wait-failed: line.
-# LEAD_SLEEP: the pid of the poll's sleep while it runs (lead_sleep). LEAD_QUEUE_RC: the status of the
-# last poll's lead_queue when it failed, else 0 (lead_wake, lead_poll).
-LEAD_ENDED=""
-LEAD_SLEEP=""
-LEAD_QUEUE_RC=0
-
-# lead_exit <status> — wait --lead's EXIT trap: kill the poll's sleep, remove the pid file while it
-# still names this run, and, for a non-zero <status> with nothing said (LEAD_ENDED), print
-# `wait-failed: exit <status>, exit: swarm.sh wait --lead` on stdout. The run's exit code stays <status>, even
-# when that write fails (a HUP from a closed terminal leaves no stdout): under set -e a failed echo would make it 1.
-lead_exit() {
-  trap '' USR1 TERM INT HUP   # a signal now would add a second line
-  [[ -z "${LEAD_SLEEP}" ]] || kill "${LEAD_SLEEP}" 2>/dev/null || true
-  [[ "$(cat "${LEAD_PID}" 2>/dev/null)" != "$$" ]] || rm -f "${LEAD_PID}"
-  (( $1 == 0 )) || [[ -n "${LEAD_ENDED}" ]] || lead_say "wait-failed: exit $1, exit: swarm.sh wait --lead"
-}
-
-# lead_say <line> — print <line> on the run's real stdout. A call whose stdout is redirected away (lead_wake's
-# `lead_bases > /dev/null`, `resend_pass >/dev/null`, `open_story_prs > file`) sends the real stdout to fd 7 for
-# its length (`7>&1 >/dev/null`), and bash runs a trap with that redirect still on fd 1: a signal landing
-# there printed its line to /dev/null. With no fd 7 open it writes to stdout. A failed write is no error.
-lead_say() { { echo "$1" >&7; } 2>/dev/null || echo "$1" || true; }
-
-# lead_signal <status> [replaced] — wait --lead's USR1, TERM, INT and HUP traps, set before its argument
-# checks. USR1 comes only from a newer run's lead_lock: print `replaced: a newer wait --lead watches now`.
-# A TERM, INT or HUP is anyone else's (a tool's timeout, a kill by hand, Ctrl-C, a closed terminal): print
-# nothing here, so lead_exit's wait-failed: line says it. Each kills the poll's sleep and exits <status>:
-# 143 for USR1 and TERM, as a TERM did before, 130 for INT and 129 for HUP (128 plus the signal's number).
-# Untrapped, bash 3.2 still ran the EXIT trap, but with a $? that is not the signal's: an INT printed
-# `wait-failed: exit 129` and exited 129, a HUP printed nothing. A run that has already said why it ends (LEAD_ENDED) ignores them all: one more line would follow its own.
-lead_signal() {
-  [[ -z "${LEAD_ENDED}" ]] || return 0
-  [[ -z "${LEAD_SLEEP}" ]] || kill "${LEAD_SLEEP}" 2>/dev/null || true
-  LEAD_SLEEP=""
-  # A failed write (no stdout) still exits <status>, as lead_exit's does.
-  [[ -z "${2:-}" ]] || { LEAD_ENDED=1; lead_say "replaced: a newer wait --lead watches now"; }
-  exit "$1"
-}
-
-# lead_sleep <seconds> — sleep in the background and wait for it, so a signal runs lead_signal at once:
-# bash runs a trap only once the foreground command it cut into ends.
-lead_sleep() { sleep "$1" & LEAD_SLEEP=$!; wait "${LEAD_SLEEP}"; LEAD_SLEEP=""; }
-
-# lead_traps — wait --lead's EXIT, USR1, TERM, INT and HUP traps (lead_exit, lead_signal). wait_lead_form sets
-# them as soon as its arguments name --lead, before any check of them, so a flag it refuses (--past with
-# --lead) ends with the wait-failed: line too; wait_lead sets them again, for a call from anywhere else.
-lead_traps() {
-  trap 'lead_exit $?' EXIT; trap 'lead_signal 143 replaced' USR1; trap 'lead_signal 143' TERM
-  trap 'lead_signal 130' INT; trap 'lead_signal 129' HUP
-}
-
-# lead_gone — true once LEAD_PID names no live wait --lead, within 50 holder reads 0.1 s apart (5 s of
-# sleeps, and each read's own binary start and ps), then a last one.
-lead_gone() {
-  local i
-  for ((i = 0; i < 50; i++)); do [[ -n "$(lead_holder)" ]] || return 0; sleep 0.1; done
-  [[ -z "$(lead_holder)" ]]
-}
-
-# lead_lock — make this run the one wait --lead (pid_lock): stop any live holder of LEAD_PID (an
-# earlier run, whose output may go unread) and take it. The holder gets a USR1, which its lead_signal
-# answers at once while it sleeps (a run from before USR1 had a trap simply ends on it); one still there
-# after lead_gone (5 s and its holder reads) is in a slow read that holds its trap back, and gets a KILL,
-# which ends it with nothing printed. The pid file goes on exit (lead_exit, wait_lead's EXIT trap), only
-# while it still names this run.
-lead_lock() {
-  local pid
-  until pid_lock "${LEAD_PID}" "$$" lead_holder; do
-    pid="$(lead_holder)"
-    [[ -n "${pid}" ]] || continue
-    echo "swarm: wait --lead: stopping the earlier run (pid ${pid}); this one watches now" >&2
-    kill -USR1 "${pid}" 2>/dev/null || true
-    lead_gone && continue
-    [[ "$(lead_holder)" != "${pid}" ]] || kill -KILL "${pid}" 2>/dev/null || true
-    lead_gone || die "wait --lead: the earlier run (pid ${pid}) did not stop"
-  done
-}
-
-# lead_drive — one tick of the drive, the binary's `_drive tick` (cmd/swarm/drive.go), unless
-# SWARM_LEAD_DRIVE is off. It passes --load-held when load_hold would hold a new build; load_hold runs
-# in a subshell with its stderr dropped, so its die never ends the wait. The entry keeps the timer, the
-# lock, the forms (reconcile, unblock, collect, wake, finish, review, tidy) and the need lines, so on
-# most polls it finds no tick due and prints nothing. Its `drive:` and `need:` lines go to stdout as it
-# prints them, and its forms' output and warnings to stderr. It runs in a subshell, so a die in
-# binary_run (no binary) ends only the tick. True when the entry exited DRIVE_NEED, having printed a
-# need: line; any other failure says so on stderr, and the wait goes on.
-lead_drive() {
-  local rc=0 held=""
-  [[ "${LEAD_DRIVE}" == on ]] || return 1
-  ( load_hold drive ) 2>/dev/null || held=--load-held
-  ( binary_run _drive tick ${held:+"${held}"} ) || rc=$?
-  (( rc != DRIVE_NEED )) || return 0
-  (( rc == 0 )) || echo "warning: wait --lead: the drive's tick failed (exit ${rc}); the wait goes on" >&2
-  return 1
-}
-
-# lead_poll [quiet] — one poll: a tick of the drive (lead_drive), then one read of the lead's queue
-# (lead_wake). True when either printed a line for the lead: a need: line of the drive's, or a queue
-# item; the drive's drive: lines alone do not end the wait. A read whose lead_queue failed ends the run
-# with lead_queue's status, which lead_exit reports, unless the drive printed a need: line this poll.
-lead_poll() {
-  local need=""
-  LEAD_QUEUE_RC=0
-  # Lines are printed: a failure after them adds no wait-failed: line (lead_exit).
-  if lead_drive; then need=1; LEAD_ENDED=1; fi
-  ! lead_wake "$@" || return 0
-  [[ -z "${need}" ]] || return 0
-  (( LEAD_QUEUE_RC == 0 )) || exit "${LEAD_QUEUE_RC}"
-  return 1
-}
-
-# wait_lead [timeout-ms] — wait --lead: one run at a time, the newest (lead_lock). It polls every
-# LEAD_POLL seconds (longer while GitHub's REST budget is low, and until just past its reset while it is
-# nearly spent: rate_backoff, never past the timeout). Each poll runs a tick of the drive, unless
-# SWARM_LEAD_DRIVE is off (lead_drive), then reads the lead's queue, and it returns 0 as soon as the
-# drive printed a need: line or the queue holds an item that LEAD_SEEN does not (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
-# lines, and the base heads behind its main-red: lines are read only in a heads pass (lead_heads,
-# open_story_prs, lead_bases), on its first read, then at most once every LEAD_HEADS_EVERY seconds, and
-# on the poll after events.tsv gains a merge line (lead_events). The first read of a run reports what
-# landed since the last run; with no LEAD_SEEN yet it notes the queue and reports only the alerts,
-# every line whose kind is not in LEAD_QUIET. Every exit after the traps go on says why on stdout, in one
-# line that is no queue item (never in LEAD_SEEN, never logged as lead-woken), and keeps its exit code; a
-# die before them (no swarm project, a bad config line: exit 1, the cause on stderr) and the KILL lead_lock
-# sends a run stuck in a slow read (exit 137, nothing on stderr) print nothing:
-#   timeout: nothing new in <N> min, exit: swarm.sh wait --lead   at the timeout (default an hour), N its
-#     minutes rounded up; exit 1. wait --lead 0, a single read, prints nothing here and exits 1.
-#   replaced: a newer wait --lead watches now   a newer run stopped this one (lead_lock's USR1, lead_signal);
-#     exit 143.
-#   wait-failed: exit <rc>, exit: swarm.sh wait --lead   any other non-zero exit with nothing printed (an
-#     invalid argument, a lock it cannot take, a failed queue read, a die, a TERM, INT or HUP), from its
-#     EXIT trap (lead_exit); exit <rc>, 143 for a TERM, 130 for an INT, 129 for a HUP.
-# The EXIT, USR1, TERM, INT and HUP traps (lead_traps) are set before the argument checks: by wait_lead_form as soon as
-# its arguments name --lead, ahead of its own check of --past with --lead, and here again.
-# Its own bash edits
-# no board file but to retire a red base's unstarted fix-main stories once that base reads fixed (lead_bases,
-# clear_red_main) and, through a detached run, to write a red base head's fix-main story (main_red_fix), and
-# nudges no one but to submit an unsent brief (resend_pass). Every other change is the drive's tick's, which
-# runs reconcile and unblock itself.
-wait_lead() {
-  local timeout="${1:-3600000}" start left pause
-  lead_traps
-  [[ "${timeout}" =~ ^[0-9]+$ ]] || die "wait --lead: the timeout is in milliseconds, not '${timeout}'"
-  timeout=$((10#${timeout}))   # 090000 is not octal
-  [[ "${LEAD_POLL}" =~ ^[1-9][0-9]*$ ]] || die "SWARM_LEAD_POLL is whole seconds, at least 1, not '${LEAD_POLL}'"
-  [[ "${LEAD_HEADS_EVERY}" =~ ^[1-9][0-9]*$ ]] || die "SWARM_LEAD_HEADS_EVERY is whole seconds, at least 1, not '${LEAD_HEADS_EVERY}'"
-  [[ "${USAGE_EVERY}" =~ ^[0-9]+$ ]] || die "SWARM_USAGE_EVERY is whole seconds, not '${USAGE_EVERY}'"
-  [[ "${LEAD_DRIVE}" == on || "${LEAD_DRIVE}" == off ]] || die "SWARM_LEAD_DRIVE is on or off, not '${LEAD_DRIVE}'"
-  lead_lock
-  start=${SECONDS}
-  if [[ -f "${LEAD_SEEN}" ]]; then ! lead_poll || return 0; else ! lead_poll quiet || return 0; fi
-  while (( (SECONDS - start) * 1000 < timeout )); do
-    left=$(( (timeout + 999) / 1000 - (SECONDS - start) ))
-    # A low REST budget stretches the poll, or waits for its reset (rate_backoff), never past the timeout.
-    rate_backoff "wait --lead"
-    pause=$(( RATE_WAIT > 0 ? RATE_WAIT : LEAD_POLL * RATE_TIMES ))
-    lead_sleep $(( left < pause ? left : pause ))
-    ! lead_poll || return 0
-  done
-  LEAD_ENDED=1
-  (( timeout == 0 )) || echo "timeout: nothing new in $(( (timeout + 59999) / 60000 )) min, exit: swarm.sh wait --lead"
-  return 1
 }
 
 # UPGRADE_WAIT_MS: the run's time limit, from its start: no round starts after it, and the end
@@ -3314,19 +2486,4 @@ upgrade_path() {
   IFS=: read -r -a dirs <<< "${PATH}"
   for d in ${dirs[@]+"${dirs[@]}"}; do [[ -z "${d}" || ( -x "${d}/swarm.sh" && -f "${d}/../.claude-plugin/plugin.json" ) ]] || out+=":${d}"; done
   echo "${out}"
-}
-
-# wait_lead_form [args] — wait's lead form, which dispatch runs ahead of its ported line for a wait argv
-# with --lead anywhere, so wait --lead runs its bash in swarm.sh's own process, bin/ported/wait or not.
-# An argv whose last --lead or --until-report is --lead gets the traps (lead_traps) before any check, so
-# every exit of a wait --lead says why, the refusal below included (lead_exit). --past with --lead or
-# --until-report is refused. With --lead first, wait_lead runs and the command exits with its status;
-# otherwise it returns, and dispatch runs the rest of the wait in the binary under those traps
-# (binary_run, not exec'd, so lead_exit still runs).
-wait_lead_form() {
-  local a past="" other=""
-  for a in "$@"; do case "${a}" in --past) past=1 ;; --lead|--until-report) other="${a}" ;; esac; done
-  [[ "${other}" != --lead ]] || lead_traps
-  [[ -z "${past}" || -z "${other}" ]] || die "wait [--stall] --past <sha> <slug> waits on a builder; it takes no ${other}"
-  [[ "${1:-}" != --lead ]] || { wait_lead "${2:-}"; exit; }
 }
