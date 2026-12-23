@@ -1,0 +1,59 @@
+bad-slug	1	restart: no story ROOT/project/board/stories/Bad_Slug.md (swarm.sh restart <slug>)\nlock: free\nmark: gone\n
+no-file	1	restart: no story ROOT/project/board/stories/rs-a.md (swarm.sh restart <slug>)\nlock: free\nmark: gone\n
+lock-held	1	restart: a step-up, restart or top-rung hold of rs-a is running (it holds ROOT/project/.swarm/locks/step-up-rs-a); nothing was started\nlock: held\nmark: gone\n
+not-ready	1	restart: rs-a is not status: ready; nothing was started\nlock: free\nmark: gone\n
+no-status	1	restart: rs-a is not status: ready; nothing was started\nlock: free\nmark: gone\n
+kind-lead	1	restart: rs-a is kind: lead, which the lead runs, not an agent (an escalated story is too); nothing was started\nlock: free\nmark: gone\n
+held-for	1	restart: rs-a is held for the lead (held_for: escalated on round 3): reset or drop it; nothing was started\nlock: free\nmark: gone\n
+held-by	1	restart: rs-a is held until its parents merge (held_by:), and is reviewed again, never built again; nothing was started\nlock: free\nmark: gone\n
+lead-hold	1	restart: rs-a is held by the lead (waiting on the user): restart it only after swarm.sh hold --release rs-a; nothing was started\nlock: free\nmark: gone\n
+holds-unread	1	restart: the lead's holds in ROOT/project/.swarm/events.tsv could not be read (exit 3), so whether rs-a is held is not known; nothing was done\nlock: free\nmark: gone\n
+step-up-marker	1	restart: rs-a has a step-up waiting to start (.swarm/briefs/rs-a.step-up): run swarm.sh step-up --resume rs-a instead; nothing was started\nlock: free\nmark: gone\n
+bad-repo	1	restart: rs-a: no repo at ROOT/repos/other\nlock: free\nmark: gone\n
+no-worktree	1	restart: rs-a has no worktree at ROOT/project-wt/rs-a, so there is no build to start again; nothing was started\nlock: free\nmark: gone\n
+git-unreadable	1	restart: git cannot read rs-a's worktree ROOT/project-wt/rs-a; nothing was started\nlock: free\nmark: gone\n
+index-lock	1	restart: rs-a's worktree ROOT/project-wt/rs-a holds ROOT/gitdir/index.lock, a git step left unfinished: finish or abort it there first; nothing was started\nlock: free\nmark: gone\n
+merge-head	1	restart: rs-a's worktree ROOT/project-wt/rs-a holds ROOT/gitdir/MERGE_HEAD, a git step left unfinished: finish or abort it there first; nothing was started\nlock: free\nmark: gone\n
+rebase-merge	1	restart: rs-a's worktree ROOT/project-wt/rs-a holds ROOT/gitdir/rebase-merge, a git step left unfinished: finish or abort it there first; nothing was started\nlock: free\nmark: gone\n
+rebase-apply	1	restart: rs-a's worktree ROOT/project-wt/rs-a holds ROOT/gitdir/rebase-apply, a git step left unfinished: finish or abort it there first; nothing was started\nlock: free\nmark: gone\n
+cherry-pick	1	restart: rs-a's worktree ROOT/project-wt/rs-a holds ROOT/gitdir/CHERRY_PICK_HEAD, a git step left unfinished: finish or abort it there first; nothing was started\nlock: free\nmark: gone\n
+revert	1	restart: rs-a's worktree ROOT/project-wt/rs-a holds ROOT/gitdir/REVERT_HEAD, a git step left unfinished: finish or abort it there first; nothing was started\nlock: free\nmark: gone\n
+off-branch	1	restart: rs-a's worktree ROOT/project-wt/rs-a is not on story/rs-a (switched or detached): put it back there first; nothing was started\nlock: free\nmark: gone\n
+other-story-branch	1	restart: rs-a's worktree ROOT/project-wt/rs-a is not on story/rs-a (switched or detached): put it back there first; nothing was started\nlock: free\nmark: gone\n
+still-listed	1	herdr agent list\nrestart: rs-a's builder rs-a is still listed (herdr agent list): wait on it or tell it; nothing was started\nlock: free\nmark: gone\n
+listed-after-bad-entry	1	herdr agent list\nrestart: rs-a's builder rs-a is still listed (herdr agent list): wait on it or tell it; nothing was started\nlock: free\nmark: gone\n
+list-bad-entry	1	herdr agent list\nrestart: herdr could not list its agents (it failed or took over 30s), so whether rs-a's builder is there is not known; nothing was started\nlock: free\nmark: gone\n
+list-fail	1	herdr agent list\nrestart: herdr could not list its agents (it failed or took over 30s), so whether rs-a's builder is there is not known; nothing was started\nlock: free\nmark: gone\n
+list-not-json	1	herdr agent list\nrestart: herdr could not list its agents (it failed or took over 30s), so whether rs-a's builder is there is not known; nothing was started\nlock: free\nmark: gone\n
+list-fail-wait-set	1	herdr agent list\nrestart: herdr could not list its agents (it failed or took over 7s), so whether rs-a's builder is there is not known; nothing was started\nlock: free\nmark: gone\n
+list-hang	1	herdr agent list\nrestart: herdr could not list its agents (it failed or took over 1s), so whether rs-a's builder is there is not known; nothing was started\nlock: free\nmark: gone\n
+no-builder	1	herdr agent list\nrestart: rs-a has no builder in ROOT/project/.swarm/agents.tsv, so there is no build to start again; nothing was started\nlock: free\nmark: gone\n
+no-session	1	herdr agent list\nrestart: rs-a has no builder in ROOT/project/.swarm/agents.tsv, so there is no build to start again; nothing was started\nlock: free\nmark: gone\n
+newest-line	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder sonnet  | A B | pr=\nlock: free\nmark: gone\n
+prs-fail	1	herdr agent list\nrestart: could not list the PRs on story/rs-a (git or gh failed, or gh took over 30s); nothing was started\nlock: free\nmark: gone\n
+prs-not-json	1	herdr agent list\nrestart: could not list the PRs on story/rs-a (git or gh failed, or gh took over 30s); nothing was started\nlock: free\nmark: gone\n
+prs-merged	1	herdr agent list\nrestart: a PR on story/rs-a has merged or is set to auto-merge, so its build is done; nothing was started\nlock: free\nmark: gone\n
+prs-auto-merge	1	herdr agent list\nrestart: a PR on story/rs-a has merged or is set to auto-merge, so its build is done; nothing was started\nlock: free\nmark: gone\n
+prs-open	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus  | A B | pr=https://github.com/o/r/pull/2\nlock: free\nmark: gone\n
+prs-open-no-url	1	herdr agent list\nrestart: could not list the PRs on story/rs-a (git or gh failed, or gh took over 30s); nothing was started\nlock: free\nmark: gone\n
+env-fail	1	herdr agent list\nstory_env: bad env: line\nlock: free\nmark: gone\n
+fresh-no-resume-command	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
+no-epic-tab	0	herdr agent list\nfresh rs-a | rs-a | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
+resumed	0	herdr agent list\nresume rs-a | ep | ROOT/project-wt/rs-a | sess-1 sess-2 | A B\nevent restart rs-a ok (resumed session sess-2)\nrestarted: rs-a, its session sess-2 reopened in ROOT/project-wt/rs-a\nlock: free\nmark: gone\n
+resumed-no-prompt	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
+bad-resume-command	1	herdr agent list\nrestart: ROOT/resume/sess-1.argv is not a resume command swarm.sh wrote (python3 -I <wrapper> claude --resume <session> ...); nothing was started\nlock: free\nmark: gone\n
+codex-builder	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
+session-dash	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
+manual-this-session	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus manual | A B | pr=\nlock: free\nmark: gone\n
+manual-earlier-session	0	herdr agent list\nresume rs-a | ep | ROOT/project-wt/rs-a | sess-1 sess-2 | A B\nevent restart rs-a ok (resumed session sess-2)\nrestarted: rs-a, its session sess-2 reopened in ROOT/project-wt/rs-a\nlock: free\nmark: gone\n
+manual-no-resume-command	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus manual | A B | pr=\nlock: free\nmark: gone\n
+check	0	ready rs-a ROOT/project builder\nlock: free\nmark: there\n
+check-listed	0	ready rs-a ROOT/project builder\nlock: free\nmark: gone\n
+check-ready-refused	1	ready rs-a ROOT/project builder\nrestart: ready refused\nlock: free\nmark: gone\n
+check-lead-hold	1	restart: rs-a is held by the lead (waiting on the user): restart it only after swarm.sh hold --release rs-a; nothing was started\nlock: free\nmark: gone\n
+check-holds-unread	1	restart: the lead's holds in ROOT/project/.swarm/events.tsv could not be read (exit 3), so whether rs-a is held is not known; nothing was done\nlock: free\nmark: gone\n
+check-merge-head	1	restart: rs-a's worktree ROOT/project-wt/rs-a holds ROOT/gitdir/MERGE_HEAD, a git step left unfinished: finish or abort it there first; nothing was started\nlock: free\nmark: gone\n
+check-prs-merged	1	restart: a PR on story/rs-a has merged or is set to auto-merge, so its build is done; nothing was started\nlock: free\nmark: gone\n
+check-no-builder	1	restart: rs-a has no builder in ROOT/project/.swarm/agents.tsv, so there is no build to start again; nothing was started\nlock: free\nmark: gone\n
+check-env-fail	1	story_env: bad env: line\nlock: free\nmark: gone\n
+check-lock-held	1	restart: a step-up, restart or top-rung hold of rs-a is running (it holds ROOT/project/.swarm/locks/step-up-rs-a); nothing was started\nlock: held\nmark: gone\n

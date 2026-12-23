@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# diff_fixtures_sign.sh — tests/diff_run.sh's fixtures for sign_blocked (bin/lib/agents.sh), the signer
-# probe that `swarm.sh wait --stall` asks, through sign_held, before it calls a builder stalled. A base
+# diff_fixtures_sign.sh — tests/diff_run.sh's fixtures for the signer probe (internal/signing) that
+# `swarm.sh wait --stall` asks, through internal/stall's SignHeld, before it calls a builder stalled. A base
 # tree runs panes.py's sign_blocked in an inline Python program; a head tree with the binary's
 # _sign-blocked entry (its marker under bin/ported/) runs that. Each fixture builds stall_scene's builder
 # s-sign, 46 minutes quiet: past stall_minutes, so the wait asks the probe, and under 3 x stall_minutes,

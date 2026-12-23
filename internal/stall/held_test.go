@@ -18,7 +18,7 @@ import (
 
 // The values these tests expect are what bin/lib/agents.sh's story_work_time and sign_held gave over
 // the same worktrees and events.tsv rows, with repo_dir, worktree_for and sign_blocked stubbed; the
-// sign_held polls are events_tail_agents_test.sh's SIGNS_SH cases.
+// sign_held polls are the SIGNS_SH cases tests/events_tail_agents_test.sh held before they moved here.
 
 const (
 	heldTestCommit   = 1700000000               // the epoch every fixture commit is made at

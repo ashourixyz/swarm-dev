@@ -1,0 +1,60 @@
+# case	key=value ... (record.sh lists the keys and their defaults)
+bad-slug	slug=Bad_Slug
+no-file	story=-
+lock-held	lock=held
+not-ready	story=---\nkind: code\nstatus: done\n---\n
+no-status	story=---\nkind: code\n---\n
+kind-lead	story=---\nkind: lead\nstatus: ready\n---\n
+held-for	story=---\nkind: code\nstatus: ready\nheld_for: escalated on round 3\n---\n
+held-by	story=---\nkind: code\nstatus: ready\nheld_by: [rs-p]\n---\n
+lead-hold	hold=lead:waiting on the user
+holds-unread	hold=fail
+step-up-marker	marker=1
+bad-repo	story=---\nkind: code\nstatus: ready\nrepo: other\n---\n
+no-worktree	wt=0
+git-unreadable	gitdir=fail
+index-lock	step=index.lock
+merge-head	step=MERGE_HEAD
+rebase-merge	step=rebase-merge
+rebase-apply	step=rebase-apply
+cherry-pick	step=CHERRY_PICK_HEAD
+revert	step=REVERT_HEAD
+off-branch	branch=main
+other-story-branch	branch=story/rs-b
+still-listed	list={"result":{"agents":[{"name":"other"},{"name":"rs-a"}]}}
+listed-after-bad-entry	list={"result":{"agents":[{"name":"rs-a"},"x"]}}
+list-bad-entry	list={"result":{"agents":["x",{"name":"rs-a"}]}}
+list-fail	list=fail
+list-not-json	list=not json
+list-fail-wait-set	list=fail	wait=7
+list-hang	list=hang	wait=1
+no-builder	agents=2026-12-22T10:00:00Z\tbuilder\trs-b\tclaude\topus\tw:1\tsess-1\n
+no-session	agents=2026-12-22T10:00:00Z\tbuilder\trs-a\tclaude\topus\tw:1\n
+newest-line	agents=2026-12-22T10:00:00Z\tbuilder\trs-a\tclaude\topus\tw:1\tsess-1\n2026-12-22T11:00:00Z\tbuilder\trs-a\tclaude\tsonnet\tw:1\tsess-9\n
+prs-fail	prs=fail
+prs-not-json	prs=not json
+prs-merged	prs=[{"autoMergeRequest":null,"state":"MERGED","url":"https://github.com/o/r/pull/1"}]
+prs-auto-merge	prs=[{"autoMergeRequest":{"enabledAt":"x"},"state":"OPEN","url":"https://github.com/o/r/pull/1"}]
+prs-open	prs=[{"autoMergeRequest":null,"state":"CLOSED","url":"https://github.com/o/r/pull/1"},{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/2"}]
+prs-open-no-url	prs=[{"autoMergeRequest":null,"state":"OPEN"}]
+env-fail	env=fail
+fresh-no-resume-command
+no-epic-tab	story=---\nkind: code\nstatus: ready\n---\n
+resumed	argv=ok
+resumed-no-prompt	argv=ok	took=0
+bad-resume-command	argv=bad
+codex-builder	argv=ok	agents=2026-12-22T10:00:00Z\tbuilder\trs-a\tcodex\topus\tw:1\tsess-1\n
+session-dash	argv=ok	agents=2026-12-22T10:00:00Z\tbuilder\trs-a\tclaude\topus\tw:1\t-\n
+manual-this-session	argv=ok	manual=sess-1
+manual-earlier-session	argv=ok	manual=sess-0
+manual-no-resume-command	manual=sess-1
+check	mode=check	argv=ok	manual=sess-1
+check-listed	mode=check	list={"result":{"agents":[{"name":"rs-a"}]}}
+check-ready-refused	mode=check	ready=fail
+check-lead-hold	mode=check	hold=lead:waiting on the user
+check-holds-unread	mode=check	hold=fail
+check-merge-head	mode=check	step=MERGE_HEAD
+check-prs-merged	mode=check	prs=[{"autoMergeRequest":null,"state":"MERGED","url":"https://github.com/o/r/pull/1"}]
+check-no-builder	mode=check	agents=2026-12-22T10:00:00Z\tbuilder\trs-b\tclaude\topus\tw:1\tsess-1\n
+check-env-fail	mode=check	env=fail
+check-lock-held	mode=check	lock=held

@@ -44,6 +44,7 @@ func init() {
 // the repo at <src> on <base>, on stdout, and what it says meanwhile on stderr; it exits 0. With the
 // slug alone, <src> is the story's repo: (base.RepoDir) and <base> main; a repo it cannot find exits
 // briefNoRepo with RepoDir's line. It writes nothing. Any other number of arguments exits exitUsage.
+// Its git runs under the call's context, nil but for step-up's stop.
 func briefEntry(c *call) int {
 	if len(c.args) != 1 && len(c.args) != 3 {
 		return c.die(exitUsage, briefUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
@@ -65,7 +66,7 @@ func briefEntry(c *call) int {
 		Rules: brief.Rules{Store: c.store, Home: f.home, Project: f.project, Board: f.board,
 			Merge: f.setting(briefMergeKey), Codex: f.setting(briefCodexKey), BuilderCodex: f.setting(briefBuilderCodexKey),
 			CodexMinutes: f.setting(briefCodexMinutesKey), StallMinutes: f.setting(briefStallMinutesKey), SignCommits: f.setting(briefSignKey)},
-		Repo: git.Repo{}, BoardRel: f.boardRel, BoardInRepo: f.boardInRepo, Trailers: f.setting(briefTrailersKey),
+		Repo: git.Repo{Stop: c.ctx}, BoardRel: f.boardRel, BoardInRepo: f.boardInRepo, Trailers: f.setting(briefTrailersKey),
 		Siblings: func(slug string) (string, bool) { return briefSiblings(c, slug) },
 	}
 	var err error
@@ -88,6 +89,6 @@ func briefSiblings(c *call, slug string) (string, bool) {
 	sub := *c
 	sub.args, sub.stdin, sub.stdout, sub.stderr = []string{slug}, nil, &out, &out
 	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
-	ok := goSiblings(&sub, git.Repo{}) == 0
+	ok := goSiblings(&sub, git.Repo{Stop: c.ctx}) == 0
 	return out.String(), ok
 }

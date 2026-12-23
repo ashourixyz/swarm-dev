@@ -14,7 +14,7 @@ const (
 )
 
 func init() {
-	// bash's ladder_next (bin/lib/lifecycle.sh) runs it, for step_up, step_due and top_rung.
+	// bash's ladder_next (bin/lib/lifecycle.sh) runs it, for step_up and step_due.
 	register("_ladder-next", entry{needsFrame: true, run: ladderNextCmd})
 }
 
