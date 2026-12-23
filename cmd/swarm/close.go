@@ -50,7 +50,7 @@ const (
 const (
 	closeGoalKey      = "goal"
 	closeGoalOff      = "off"
-	closeLeadWaitVar  = "SWARM_LEAD_PRS_WAIT"
+	closeLeadWaitVar  = leadEnvPRsWait
 	closeLeadWaitSecs = "30"
 	closeGitBound     = 10 * time.Second
 	closeHerdrBound   = 10 * time.Second

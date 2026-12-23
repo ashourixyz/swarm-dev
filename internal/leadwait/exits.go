@@ -72,3 +72,12 @@ func (r *loopRun) exit(code int) int {
 	}
 	return code
 }
+
+// Ended is the exit lines for a run that ends outside Run (the form's --past refusal and a setup that
+// fails): the wait-failed: line for a non-zero code. It gives code.
+func Ended(w io.Writer, code int) int {
+	if code != 0 {
+		exitsSay(w, fmt.Sprintf(exitsFailed, code))
+	}
+	return code
+}

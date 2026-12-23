@@ -650,6 +650,9 @@ internal/leadagents/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # are what tests them, and go-checks runs those. The Go row's tests are its floor.
 internal/leadlines/** internal/panes/status*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/leadwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait's --lead form, wired (cmd/swarm/lead_wait.go, lead_env.go): bash's dispatch still sends wait --lead to its
+# bash, so its own Go tests are what run it, and go-checks runs those. The row's tests are its floor.
+cmd/swarm/lead_wait*.go cmd/swarm/lead_env*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The runs wait --lead starts on its own, in Go (internal/leadstart): nothing runs them yet, so their own Go
 # tests, over testdata/ that the bash recorded, are what tests them, and go-checks runs those. The Go row's
 # tests are its floor.

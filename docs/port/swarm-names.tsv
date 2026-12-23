@@ -53,13 +53,13 @@ SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/lifecycle.sh bin/
 SWARM_INIT_WAIT	setting	cmd/swarm/init.go
 SWARM_LADDER	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_review_loops.go
 SWARM_LATEST_URL	seam	bin/swarm.sh
-SWARM_LEAD_DRIVE	setting	bin/lib/lifecycle.sh internal/leadwait/loop.go
-SWARM_LEAD_HEADS_EVERY	setting	bin/lib/lifecycle.sh internal/leadwait/loop.go
+SWARM_LEAD_DRIVE	setting	bin/lib/lifecycle.sh cmd/swarm/lead_env.go internal/leadwait/loop.go
+SWARM_LEAD_HEADS_EVERY	setting	bin/lib/lifecycle.sh cmd/swarm/lead_env.go internal/leadwait/loop.go
 SWARM_LEAD_HERDR_WAIT	setting	bin/lib/lifecycle.sh
-SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/next.go
-SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh internal/leadwait/loop.go
-SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/close.go
-SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
+SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/lead_env.go cmd/swarm/next.go
+SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh cmd/swarm/lead_env.go internal/leadwait/loop.go
+SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/close.go cmd/swarm/lead_env.go
+SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh cmd/swarm/lead_env.go
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh cmd/swarm/state.go
 SWARM_MERGE_CI_GRACE	seam	cmd/swarm/merge.go
 SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh cmd/swarm/frame.go cmd/swarm/merge.go internal/waitpr/args.go
@@ -128,7 +128,7 @@ SWARM_UPGRADE_START_WAIT	seam	cmd/swarm/merge.go
 SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh
-SWARM_USAGE_EVERY	setting	bin/lib/lifecycle.sh internal/leadwait/loop.go
+SWARM_USAGE_EVERY	setting	bin/lib/lifecycle.sh cmd/swarm/lead_env.go internal/leadwait/loop.go
 SWARM_WAIT_PR_GRACE	setting	cmd/swarm/base_ci.go internal/waitpr/args.go
 SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go
 SWARM_WAIT_PR_RETRY	seam	internal/waitpr/args.go
