@@ -78,6 +78,7 @@ restart_took_body python3
 restart_session_body python3 awk sed perl curl
 rung_late_body python3 awk sed perl curl
 ladder_next_body python3 awk sed perl curl
+ladder_step_body python3 awk sed perl curl mkdir cat rm
 recorded_current_body python3 awk sed perl curl
 where python3
 flow_tell_refusals_body python3
@@ -150,6 +151,7 @@ drop_body python3 awk sed perl basename rm mktemp
 pane_clear_body python3
 usage_limit_body python3
 herdr_events_body python3
+held_story_body python3 awk sed perl curl date mkdir
 sign_blocked_body python3
 status_agents_body python3
 dataset_cmd_body python3 awk sed perl
@@ -264,6 +266,7 @@ builder_model_body python3 awk sed perl curl tr
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
 top_rung_body python3 awk sed perl curl
+top_rung_hold_body python3 awk sed perl curl mkdir cat rm cp dirname basename date
 pane_stop_body python3 awk sed perl cksum tr
 story_items_body python3 awk sed perl
 story_conductor_body python3 awk sed perl curl
