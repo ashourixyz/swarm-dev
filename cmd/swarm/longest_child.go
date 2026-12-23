@@ -17,13 +17,14 @@ const longestChildArgs = 2
 const exitLongestChild = 1
 
 func init() {
-	// bash's longest_child (bin/lib/agents.sh) runs it in place of bin/lib/longest_child.py.
+	// bash's longest_child ran it; the wait (wait.go) now reads longestchild.Line in process, and the
+	// fixtures run the entry.
 	register("_longest-child", entry{needsFrame: true, run: func(c *call) int {
 		return longestChildCmd(c, herdr.Runner{})
 	}})
 }
 
-// longestChildCmd is the _longest-child entry, which bash's longest_child runs as
+// longestChildCmd is the _longest-child entry, which bash's longest_child ran as
 // `binary_run _longest-child <process info> <last own work>`: herdr's process info for a builder's
 // pane, and its session's last own work (session_mtime's epoch, or empty). It prints
 // longestchild.Line's one line, read through runner's ps and the real clock, and exits 0. It writes

@@ -1,0 +1,1 @@
+_pane-check writes the agent's pane record under .swarm/panes/ and logs a new stop's incident, as the wait's own pane check does; it is no command a user runs

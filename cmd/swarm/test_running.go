@@ -15,8 +15,8 @@ const testRunningArgs = 1
 const testRunningNo = 1
 
 func init() {
-	// bash's test_running (bin/lib/agents.sh) runs it in place of the inline Python that called
-	// panes.py's test_running. The stuck: lines (lead_stuck.go) call testrun.Running in-process.
+	// bash's test_running ran it, in place of the inline Python that called panes.py's test_running. The
+	// wait, the stall reads and the stuck: lines (lead_stuck.go) call testrun.Running in-process.
 	register("_test-running", entry{needsFrame: true, run: func(c *call) int {
 		return testRunningCmd(c, herdr.Runner{})
 	}})

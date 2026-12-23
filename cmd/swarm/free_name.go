@@ -15,7 +15,8 @@ import (
 const freeNameWait = 30 * time.Second
 
 func init() {
-	// bash's read_state, free_agent_name and retire_agent (bin/lib/agents.sh) run them. Each reads the
+	// bash's free_agent_name and retire_agent (bin/lib/agents.sh) run them, and _read-state ran for bash's
+	// read_state, which the wait (wait.go) and tell now read in process. Each reads the
 	// frame's STATE_DIR, PANE_DIR, RETIRED_LOG, AGENTS_LOG and AGENT_NAME_MAX, and runs herdr and claude
 	// from PATH itself, each call bounded by freeNameWait.
 	register("_read-state", entry{run: func(c *call) int { return freeNameRun(c, "_read-state", freeNameReadState) }})

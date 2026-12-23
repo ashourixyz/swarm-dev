@@ -231,6 +231,7 @@ wait_pr_deadline_body python3 awk sed perl curl
 wait_pr_budget_body python3 awk sed perl curl
 wait_pr_usage_body python3 awk sed perl curl
 wait_pr_bad_setting_body python3 awk sed perl curl
+wait_body python3 awk sed perl cksum tr
 plan_unasked_body python3 awk sed perl date mkdir rmdir mktemp mv
 intervene_body python3 awk sed perl date mkdir
 log_finding_body python3 awk sed perl date mkdir grep

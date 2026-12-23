@@ -55,7 +55,7 @@ const (
 	tellWakeDefault = 60
 	// tellUpgradeHerdr hands `_upgrade-state` the list the Go read, as lifecycle.sh's upgrade_herdr reads it.
 	tellUpgradeHerdr = "UPGRADE_HERDR"
-	// tellPaneRead is WAIT_HERDR_SECONDS, pane_text's bound, which outage_stopped reads the pane within.
+	// tellPaneRead is the wait's bound on a pane read (paneCheckBound), which outage_stopped read the pane within.
 	tellPaneRead = 10 * time.Second
 	// tellBriefRetries and tellStartBackoff are BRIEF_RETRIES and START_BACKOFF, deliver_prompt's.
 	tellBriefRetries = 0
