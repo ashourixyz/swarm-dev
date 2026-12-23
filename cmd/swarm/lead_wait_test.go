@@ -488,8 +488,7 @@ func leadWaitTestExit(t *testing.T, cmd *exec.Cmd) int {
 		return 0
 	case <-time.After(10 * time.Second):
 		_ = cmd.Process.Kill()
-		_ = <-done // the kill's own end, which says nothing more
-		t.Fatal("the run did not end within 10 s")
+		t.Fatalf("the run did not end within 10 s, and was killed (%v)", <-done)
 	}
 	return -1
 }
