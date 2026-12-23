@@ -710,7 +710,7 @@ worktree, its own work in its session log, a PR update, a swarm action on its st
 task its session waits on, while its process still runs, up to 3 times `stall_minutes` old or a swarm.sh wait at any age, or a test suite running in its pane, at
 any age) for `stall_minutes` since that wait began; the line names the longest-running command the builder runs, as under `stall_minutes`.
 Before it calls a builder stalled, once its PRs show no update either, it asks the signer probe
-(`sign_blocked`, over the builder's worktree) whether git can sign the uncommitted work there without a
+(over the builder's worktree) whether git can sign the uncommitted work there without a
 prompt. The probe says `blocked` when `commit.gpgsign` is on, the tree has changes, and gpg-agent holds no
 cached passphrase for the signing key (or ssh-agent does not list the ssh key). A blocked builder is
 waiting on a person to unlock the key, so the wait does not call it stalled while its last sign of life is

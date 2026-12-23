@@ -89,6 +89,7 @@ session_took_log
 sign_clean
 stage_next_held
 stall_skipped
+stall_reads
 status
 status_board
 status_large_board

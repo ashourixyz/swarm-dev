@@ -46,7 +46,7 @@ sbcommit() {
   echo "$2" > "${w}/f"; git -C "${w}" add f
   (isolate_signer "${ROOT}/sbsign" && GIT_COMMITTER_DATE="$2" git -C "${w}" -c user.name=t -c user.email=t@t commit -qm "$2")
 }
-# sign <slug> blocked|clear — the incident sign_held logs for <slug>'s builder, naming the commit at SB_AT.
+# sign <slug> blocked|clear — the incident the sign hold (internal/stall's SignHeld) logs for <slug>'s builder, naming the commit at SB_AT.
 sign() {
   local t="sign-clear: $1"; [[ "$2" == clear ]] || t="sign-blocked: $1 (unsigned work since ${SB_AT})"
   printf '%s\tincident\t%s\t-\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "${t}" >> "${P}/.swarm/events.tsv"

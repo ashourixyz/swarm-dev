@@ -10,11 +10,11 @@
 # does with no lock. The holder's read then ends empty, so it writes nothing, and the next run writes the
 # record and logs the incident once.
 #
-# PANE_DIR/<name>.sign.lock (sign_held): `swarm.sh wait --stall <agent>` and `swarm.sh step-up <slug>
+# PANE_DIR/<name>.sign.lock (internal/stall's SignHeld): `swarm.sh wait --stall <agent>` and `swarm.sh step-up <slug>
 # stalled` (escalate_ladder set) are the takers, on stall_scene's builder s-sign, whose unsigned work its
-# stub signer cannot sign (tests/diff_fixtures_sign.sh). sign_held asks the probe before it takes the
+# stub signer cannot sign (tests/diff_fixtures_sign.sh). The sign hold asks the probe before it takes the
 # lock, so stalling the probe holds nothing: the holder's gpg-connect-agent stalls on a FIFO only long
-# enough for the test to put a FIFO at events.tsv, which sign_held reads next, once it holds the lock.
+# enough for the test to put a FIFO at events.tsv, which the hold reads next, once it holds the lock.
 # The test opens the FIFO's write end (which returns once the holder reads it) and puts the plain file
 # back for the other run. While it holds, the other run logs no sign-blocked incident and ends as it does
 # with no lock; once the holder ends, the incident is logged once.
@@ -128,7 +128,7 @@ check "a lock two minutes old is cleared and taken: the record written, the api-
   "${PANE_END}|yes|1|none" "$(ends "${out}" "${rc}")|$([[ -f "${PREC}" ]] && echo yes)|$(count "${PP}/.swarm/events.tsv" s-pane api-error)|$(isdir "${PLOCK}")"
 
 # ---------------------------------------------------------------------------------------------------
-# The sign lock: PANE_DIR/s-sign.sign.lock, taken by sign_held under `swarm.sh wait --stall s-sign` and
+# The sign lock: PANE_DIR/s-sign.sign.lock, taken by the sign hold under `swarm.sh wait --stall s-sign` and
 # `swarm.sh step-up s-sign stalled`. The signing subkey's passphrase is not cached: blocked.
 TREE="${HERE}/.."
 sg_scene

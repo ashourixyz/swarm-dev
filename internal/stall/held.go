@@ -1,13 +1,13 @@
 package stall
 
 // This file holds the two worktree reads a wait --stall makes on a builder's story, rule for rule with
-// bin/lib/agents.sh:
+// the bash in bin/lib/agents.sh that they replace:
 //   - WorkTime is story_work_time: when the story's worktree last showed work.
 //   - SignHeld is sign_held: whether the worktree holds work its signer cannot sign, logging each
 //     change of that verdict as an incident under a lock.
 //
-// Nothing runs it yet: wait-agent-stall-wire fills Held's funcs and fills Stalled's WorkTime and
-// SignHeld with these.
+// cmd/swarm/stall_reads.go fills Held's funcs from the adapters, and Stalled's WorkTime and SignHeld
+// with these.
 
 import (
 	"path/filepath"
@@ -23,7 +23,7 @@ import (
 )
 
 // StallPaths is how many of a worktree's changed and untracked files WorkTime reads the mtime of
-// (agents.sh's STALL_PATHS).
+// (the bash's STALL_PATHS).
 const StallPaths = 300
 
 // The verdicts of signing's probe (sign_blocked) that SignHeld acts on; any other logs nothing.

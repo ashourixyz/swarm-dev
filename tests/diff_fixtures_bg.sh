@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_bg.sh — tests/diff_run.sh's fixtures for bg_running (bin/lib/agents.sh): whether a
 # builder's Claude session waits on a background task of its own, read from its transcript, and
-# sign_held's cap. A base tree runs panes.py's bg_running in an inline Python program; a head tree with
+# the sign hold's cap (internal/stall's SignHeld). A base tree runs panes.py's bg_running in an inline Python program; a head tree with
 # the binary's _bg-running entry (its marker under bin/ported/) runs that. Each wait fixture runs
 # `swarm.sh wait --stall bg 1` on stall_scene's builder bg (tests/diff_fixtures_stall_scene.sh), 46
 # minutes quiet: past stall_minutes (30, the default), so the wait asks bg_running. A task that counts
@@ -131,7 +131,7 @@ fx_bg_running_sidechain() {
     "$(bg_launch t2 b2 60 | sed 's/^{/{"isSidechain":true,/')"
 }
 
-# sign_held's cap: bg is 100 minutes quiet, between 3 and 4 x stall_minutes, with no background task,
+# The sign hold's cap: bg is 100 minutes quiet, between 3 and 4 x stall_minutes, with no background task,
 # and its worktree holds work its ssh signer cannot sign (ssh-add, a stub first on PATH, lists no key).
 # Past 3 x stall_minutes the probe is not asked, so the builder stalls; were the cap 4 it would be
 # asked, say blocked, and hold the stall.
