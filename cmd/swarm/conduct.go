@@ -82,6 +82,8 @@ func conductRun(c *call, environ []string, exit func(int)) int {
 
 // conductTab is the placeholder tab epic_workspace made, once it has: Start's own close, on its way
 // out, and conductCatch's on a signal both go through close, so whichever comes first closes it, once.
+// Its lock is held, too, from the take of a board-state lock to its release (lockWith), so a signal's
+// close and exit wait for a state write in flight.
 type conductTab struct {
 	mu     sync.Mutex
 	id     string
@@ -107,12 +109,30 @@ func (t *conductTab) close() {
 	t.shut(t.id)
 }
 
+// lockWith is base, set_fm's board-state lock, held under t's lock from its take to its release: a
+// signal then ends the run only once the write between them is done and the lock let go, as _state-set
+// ran its take, write and release with TERM, HUP and INT ignored.
+func (t *conductTab) lockWith(base frontmatter.Lock) frontmatter.Lock {
+	return func(path string, wait time.Duration) (func() error, error) {
+		t.mu.Lock()
+		release, err := base(path, wait)
+		if err != nil {
+			t.mu.Unlock()
+			return nil, err
+		}
+		return func() error {
+			defer t.mu.Unlock()
+			return release()
+		}, nil
+	}
+}
+
 // conductCatch catches TERM, HUP and INT (signalsKeptStopContext: one the run started with ignored,
 // as bash starts the dispatch subshell with INT, stays ignored, for the programs it starts too). main's
 // main_signal TERMs the dispatch child's tree, and bash ran start_conductor's EXIT trap on it, which
 // closed the placeholder tab; a Go defer runs on no signal. So on the first, the tab is closed, once
-// made (conductTab), and exit gets 128+N at once, as bash died of it. The release it returns, which
-// the entry defers, ends the catch.
+// made (conductTab), and exit gets 128+N, as bash died of it: at once, but past a board-state write in
+// flight (lockWith). The release it returns, which the entry defers, ends the catch.
 func conductCatch(tab *conductTab, exit func(int)) func() {
 	ctx, release := signalsKeptStopContext(context.Background())
 	go func() {
@@ -143,7 +163,7 @@ func conductDeps(c *call, environ []string, tab *conductTab) (conduct.StartDeps,
 	holder := strings.Join(append([]string{conductEntry}, c.args...), " ")
 	wait, waitErr := stateLockWait()
 	fm := frontmatter.Writer{Reader: frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project},
-		Lock: c.stateLockAs(waitErr, holder), Wait: wait, CheckKeys: true}
+		Lock: tab.lockWith(c.stateLockAs(waitErr, holder)), Wait: wait, CheckKeys: true}
 	env := agentEnvMap(environ)
 	h := herdr.Runner{}
 	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)

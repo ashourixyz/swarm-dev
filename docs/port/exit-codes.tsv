@@ -448,7 +448,7 @@ conduct	1	the agent's start failed after its own die line (start_agent's)	cmd/sw
 conduct	2	the frame's paths or limits cannot be read; says so	cmd/swarm/conduct.go:conductRun	none
 conduct	129	a HUP: as a TERM	cmd/swarm/conduct.go:conductCatch	none
 conduct	130	an INT, unless the run started with INT ignored (as bash starts the dispatch subshell), which it keeps ignored: as a TERM	cmd/swarm/conduct.go:conductCatch	none
-conduct	143	a TERM, as main_signal sends the dispatch child's tree on a signal to swarm.sh: the placeholder tab epic_workspace made, once made, is closed, and the run ends at once (signals.go's signalsKeptStopContext)	cmd/swarm/conduct.go:conductCatch	tests/diff_fixtures_conduct.sh:fx_conduct_term,cmd/swarm/conduct_test.go
+conduct	143	a TERM, as main_signal sends the dispatch child's tree on a signal to swarm.sh: the placeholder tab epic_workspace made, once made, is closed, and the run ends at once, past a board-state write in flight (signals.go's signalsKeptStopContext)	cmd/swarm/conduct.go:conductCatch	tests/diff_fixtures_conduct.sh:fx_conduct_term,cmd/swarm/conduct_test.go
 config	0	printed the config or one key	cmd/swarm/config.go:configShow	tests/removed_test.sh
 config	1	the key asked for is not a known one; says which	cmd/swarm/config.go:configShow	none
 cost	0	prints that cost moved into flow's cost section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh

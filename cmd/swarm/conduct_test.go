@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"slices"
 	"strings"
 	"syscall"
@@ -25,18 +26,39 @@ func init() {
 
 // conductFixtureRun arms conductCatch over a tab whose close prints "closed <id>", and an exit that
 // prints "exit <code>" and ends the child with it. With the argument placed, the tab is L:t first, as
-// epic_workspace's line sets it. It prints "armed", then waits for stdin's end, or childWait, and
-// exits 1: no signal came.
+// epic_workspace's line sets it; with writing, it is too, and the child holds a board-state lock through
+// lockWith, whose release prints "released", until a line on stdin, then prints "written" and lets it
+// go. It prints "armed" with the name of each stop signal it started with ignored after it, then waits
+// for stdin's end, or childWait, and exits 1: no signal came.
 func conductFixtureRun(c *call) int {
 	say := func(line string) { _, _ = fmt.Fprintln(c.stdout, line) }
+	armed := "armed"
+	for _, st := range stops {
+		if signal.Ignored(st.sig) {
+			armed += " " + st.name
+		}
+	}
 	tab := &conductTab{shut: func(id string) { say("closed " + id) }}
-	if len(c.args) == 1 && c.args[0] == "placed" {
+	mode := strings.Join(c.args, " ")
+	if mode == "placed" || mode == "writing" {
 		tab.set("L:t")
 	}
 	defer conductCatch(tab, func(code int) { say(fmt.Sprintf("exit %d", code)); os.Exit(code) })()
-	say("armed")
+	in := bufio.NewReader(c.stdin)
+	if mode == "writing" {
+		lock := tab.lockWith(func(string, time.Duration) (func() error, error) {
+			return func() error { say("released"); return nil }, nil
+		})
+		release, _ := lock("e", 0)
+		say(armed)
+		_, _ = in.ReadString('\n')
+		say("written")
+		_ = release()
+	} else {
+		say(armed)
+	}
 	read := make(chan struct{})
-	go func() { _, _ = io.Copy(io.Discard, c.stdin); close(read) }()
+	go func() { _, _ = io.Copy(io.Discard, in); close(read) }()
 	select {
 	case <-read:
 	case <-time.After(childWait):
@@ -46,8 +68,11 @@ func conductFixtureRun(c *call) int {
 
 // A TERM or HUP mid-start closes the placeholder tab once epic_workspace has made it, and ends the run
 // with 128+N, as bash's EXIT trap closed it and bash died of the signal; before the tab is made it
-// closes nothing. If the catch skips the close, exits with another code, or lets the signal end the
-// run at Go's default, a case goes red.
+// closes nothing. A TERM during a board-state write waits for the write and the lock's release, as
+// _state-set's ignore did, then closes the tab and exits. A signal this test started with ignored (a CI runner starts it with HUP ignored), and
+// so the child too, stays ignored: the child closes nothing and lives on until its stdin ends. If the
+// catch skips the close, exits with another code, lets the signal end the run at Go's default, or
+// catches a signal that was ignored, a case goes red.
 func TestConductCatchClosesTheTab(t *testing.T) {
 	cases := []struct {
 		name, mode string
@@ -58,6 +83,7 @@ func TestConductCatchClosesTheTab(t *testing.T) {
 		{"TERM once the tab is made", "placed", syscall.SIGTERM, []string{"closed L:t", "exit 143"}, 143},
 		{"HUP once the tab is made", "placed", syscall.SIGHUP, []string{"closed L:t", "exit 129"}, 129},
 		{"TERM before the tab", "bare", syscall.SIGTERM, []string{"exit 143"}, 143},
+		{"TERM during a board-state write", "writing", syscall.SIGTERM, []string{"written", "released", "closed L:t", "exit 143"}, 143},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -78,19 +104,31 @@ func TestConductCatchClosesTheTab(t *testing.T) {
 			}
 			defer func() { _ = cmd.Process.Kill() }()
 			sc := bufio.NewScanner(out)
-			if !sc.Scan() || sc.Text() != "armed" {
+			sc.Scan()
+			armed := strings.Fields(sc.Text())
+			if len(armed) == 0 || armed[0] != "armed" {
 				t.Fatalf("the child did not arm: %q", sc.Text())
 			}
 			if err := cmd.Process.Signal(tc.sig); err != nil {
 				t.Fatal(err)
+			}
+			want, code := tc.want, tc.code
+			if tc.mode == "writing" {
+				time.Sleep(settle) // a catch that does not wait for the write ends the child in this time
+				_, _ = io.WriteString(stdin, "done\n")
+			}
+			if slices.Contains(armed[1:], stopName(tc.sig)) { // the child started with it ignored
+				want, code = nil, 1
+				time.Sleep(settle) // a signal caught in error has this long to show
+				_ = stdin.Close()
 			}
 			var got []string
 			for sc.Scan() {
 				got = append(got, sc.Text())
 			}
 			var exit *exec.ExitError
-			if err := cmd.Wait(); !errors.As(err, &exit) || exit.ExitCode() != tc.code || !slices.Equal(got, tc.want) {
-				t.Errorf("after %s: printed %q and ended %v; want %q and exit %d", tc.sig, got, err, tc.want, tc.code)
+			if err := cmd.Wait(); !errors.As(err, &exit) || exit.ExitCode() != code || !slices.Equal(got, want) {
+				t.Errorf("after %s: printed %q and ended %v; want %q and exit %d", tc.sig, got, err, want, code)
 			}
 		})
 	}
