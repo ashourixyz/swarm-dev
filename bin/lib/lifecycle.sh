@@ -113,13 +113,6 @@ builder_model() { binary_run _builder-model "$1"; }
 # SteppedUpSince) does it.
 stepped_up_since() { binary_run _stepped-up-since "$@"; }
 
-# handover_brief <slug> <src> <base> <trigger> <from> <to> [findings] — the next rung's brief, or with
-# trigger restart a fresh builder's on the same model (the Go restart's Fresh, cmd/swarm/restart.go, which
-# runs the entry in process), and with restart-manual one's
-# whose last session dropped to manual mode: the binary's _handover-brief (cmd/swarm/handover_brief.go,
-# internal/rung's Brief), which reads STEP_PR as the story's open PR.
-handover_brief() { binary_run _handover-brief "$1" "$2" "$3" "$4" "$5" "$6" "${STEP_PR}" "${7:-}"; }
-
 # has_records <label> — a tab record of <label>, or of its numbered overflow, is in .swarm/state. The
 # binary's _has-records (internal/panes' HasRecords) reads it.
 has_records() { binary_run _has-records "$1"; }
@@ -167,7 +160,7 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 # session of its own (setsid), so closing the pane does not end it, pinned to this project, and given
 # [pid], the process of the command running now, or $$, this swarm.sh's, without one: the Go gives its
 # own swarm.sh's pid through the _close-idle-start arm, whose $$ exits at once. It runs from PROJECT_DIR, not this command's cwd: a merge run
-# in the story's worktree removes that worktree (clear_build) right after, and from a deleted
+# in the story's worktree removes that worktree (internal/clearbuild) right after, and from a deleted
 # directory `claude agents` fails, so every poll would read unknown and the pane would never close.
 # Its output goes to CLOSING_DIR/<name>.log, never to this
 # command's, so the agent's Bash call does not wait on it; its pid goes to CLOSING_DIR/<name>.pid.
