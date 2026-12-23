@@ -640,6 +640,7 @@ session) gets the same check. `--past` refuses a `<sha>` that is not 40 hex char
 a review agent, `--until-report`, `--lead`, and a name with no story file on the board or no
 worktree. A refused wait waits on nothing.
 `wait` tells a conductor from a builder whose slug starts with `conduct-` by the role on the name's newest `.swarm/agents.tsv` line, and takes a `conduct-` name with no line there for a conductor.
+`swarm.sh close` tells them apart the same way, so such a builder closes on the first try, with no busy or Finish PR check and no epic's tabs closed.
 A codex agent, or one with no recorded session, is waited on through herdr's status. `wait`
 listens on herdr's event stream (the socket at `HERDR_SOCKET_PATH`, which herdr sets in every pane)
 and returns the moment herdr says the agent is `idle`, `blocked` or `done`, or `gone` when its pane
@@ -710,7 +711,7 @@ worktree, its own work in its session log, a PR update, a swarm action on its st
 task its session waits on, while its process still runs, up to 3 times `stall_minutes` old or a swarm.sh wait at any age, or a test suite running in its pane, at
 any age) for `stall_minutes` since that wait began; the line names the longest-running command the builder runs, as under `stall_minutes`.
 Before it calls a builder stalled, once its PRs show no update either, it asks the signer probe
-(`sign_blocked`, over the builder's worktree) whether git can sign the uncommitted work there without a
+(over the builder's worktree) whether git can sign the uncommitted work there without a
 prompt. The probe says `blocked` when `commit.gpgsign` is on, the tree has changes, and gpg-agent holds no
 cached passphrase for the signing key (or ssh-agent does not list the ssh key). A blocked builder is
 waiting on a person to unlock the key, so the wait does not call it stalled while its last sign of life is

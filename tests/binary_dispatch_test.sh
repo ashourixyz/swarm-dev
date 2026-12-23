@@ -48,6 +48,8 @@
 # with one, and STARTS_PER_REVIEW and CAP_ROUND, as bash holds them; never a caller's.
 # The close fields: wrapper-fixture close-fields prints CLOSE_IDLE_SECONDS (SWARM_CLOSE_IDLE_SECONDS, or 1200),
 # CLOSE_CMD_SECONDS, CLOSE_IDLE_POLL, CLOSING_DIR, STEP_UP_PARTWAY and STEP_UP_BUSY as bash holds them.
+# The restart fields: wrapper-fixture restart-fields prints LEAD_MANUAL and HERDR_LIST_WAIT as bash holds
+# them, with SWARM_RESTART_READ_WAIT set too; never a caller's.
 # The merge fields: wrapper-fixture merge-fields prints MERGE_CI_SECONDS and MERGE_BASE_ROUNDS as bash holds
 # the bare constants, with SWARM_MERGE_CI_SECONDS set too; never a caller's.
 # The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
@@ -479,6 +481,13 @@ sw "${T}" SWARM_CLOSE_IDLE_SECONDS=7 SWARM_CLOSE_IDLE_POLL=0.2 SWARMDEV_CLOSE_ID
 check "close fields: SWARM_CLOSE_IDLE_SECONDS=7 gives 7 and SWARM_CLOSE_IDLE_POLL=0.2 gives 0.2, never a caller's SWARMDEV_ name" \
   "0|close_idle_seconds = 7|close_cmd_seconds = 1200|close_idle_poll = 0.2|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
   "${rc}|$(grep -E "${CLOSE_RE}" <<< "${out}" | paste -sd '|' -)"
+
+# The restart fields: LEAD_MANUAL (lifecycle.sh, under LEAD_DIR) and HERDR_LIST_WAIT (merge.sh) as bash
+# holds them, never a caller's SWARMDEV_ names; SWARM_RESTART_READ_WAIT, restart's own wait, never changes the second.
+RESTART_RE='^(lead_manual|herdr_list_wait)'
+sw "${T}" SWARM_RESTART_READ_WAIT=5 SWARMDEV_LEAD_MANUAL=stale SWARMDEV_HERDR_LIST_WAIT=stale -- wrapper-fixture restart-fields
+check "restart fields: each reaches the binary as bash holds it, never a caller's" \
+  "0|lead_manual = ${P}/.swarm/lead/manual|herdr_list_wait = 30" "${rc}|$(grep -E "${RESTART_RE}" <<< "${out}" | paste -sd '|' -)"
 
 # The merge fields: the review brief quotes MERGE_CI_SECONDS and MERGE_BASE_ROUNDS as bash holds the bare
 # constants (bin/lib/merge.sh); SWARM_MERGE_CI_SECONDS, merge's own wait, never changes the first.

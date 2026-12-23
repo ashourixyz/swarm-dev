@@ -6,8 +6,8 @@
 # call, prints and exits as the failing run did, and ends within the bound plus 5 s. The calls are
 # `swarm.sh wait`'s pane read (pane_text, through usage_state), herdr agent wait (settle, and herdr_step
 # for an agent herdr answers for), send-keys on a usage-limit dialog and the nudge's gh pr list
-# (nudge_reason); `wait --stall`'s process-info (test_running, then longest_child), its PR's updatedAt
-# (agent_stalled) and its worktree's git log and git status (story_work_time); and `wait --past`'s two
+# (nudge_reason); `wait --stall`'s process-info (the stall reads' test run, then longest_child), and its
+# PR's updatedAt and its worktree's git log and git status (the stall reads', cmd/swarm/stall_reads.go); and `wait --past`'s two
 # git status reads (past_pushed). Every run has the test's own alarm (ALARM, 60 s), which KILLs its
 # process group, so a call with no bound fails its case there and never hangs the test.
 # git, gh and herdr are stubs on PATH; the git stub runs the real git for every call it is not told to
@@ -168,10 +168,10 @@ both "wait: settle's herdr agent wait" busy 11 "1 herdr agent wait" "1 busy" b1 
 both "wait: herdr_step's herdr agent wait" busy 11 "1 herdr agent wait" "0 done" h1 "${WAIT_MS}"
 
 # --- wait --stall b1: busy and stalled since the wait began two hours ago.
-both "wait --stall: story_work_time's git log" busy 10 "1 git log -1 --format=%ct" "${STALLED}" "${STALL[@]}"
-both "wait --stall: story_work_time's git status" busy 10 "1 git status --porcelain -z" "${STALLED}" "${STALL[@]}"
-both "wait --stall: test_running's herdr pane process-info" busy 10 "1 herdr pane process-info" "${STALLED}" "${STALL[@]}"
-both "wait --stall: agent_stalled's gh pr view (updatedAt)" busy 30 "1 gh pr view" "${STALLED}" "${STALL[@]}"
+both "wait --stall: the work time's git log" busy 10 "1 git log -1 --format=%ct" "${STALLED}" "${STALL[@]}"
+both "wait --stall: the work time's git status" busy 10 "1 git status --porcelain -z" "${STALLED}" "${STALL[@]}"
+both "wait --stall: the test run's herdr pane process-info" busy 10 "1 herdr pane process-info" "${STALLED}" "${STALL[@]}"
+both "wait --stall: the PR update's gh pr view (updatedAt)" busy 30 "1 gh pr view" "${STALLED}" "${STALL[@]}"
 both "wait --stall: longest_child's herdr pane process-info" busy 10 "2 herdr pane process-info" "${STALLED}; longest-running: none named" "${STALL[@]}"
 
 # --- wait --past <OLD> b1: the builder pushed past OLD, so the wait ends on pushed <sha>.

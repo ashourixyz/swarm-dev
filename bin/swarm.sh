@@ -668,16 +668,12 @@ dispatch() {
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
     # findings_goal and record_incident it ran bare, under set -e; top_rung_hold under set +e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
-    _top-rung) top_rung "${1:?slug}" || exit $? ;;
     _top-rung-since) top_rung_since "${1:?slug}" || exit $? ;;
     _top-rung-hold) set +e; top_rung_hold "${1:?slug}" "${2:?findings}" "${3:?round}"; exit $? ;;
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
-    # step-up's (internal/stepup's StallReads): it ran stall_reads in $( ). port-wait-agent's Go stall_reads replaces it under this name.
-    _stall-reads) stall_reads "${1:?name}" "${2:?pane}" || exit $? ;;
     # close's (cmd/swarm/close.go): each runs bare or in a condition, as its bash callers run it. A PR list is gh's JSON.
-    _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
     # reconcile's and review's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
@@ -729,7 +725,7 @@ dispatch() {
 # stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
 # _herdr-events is the binary's helper entry that herdr_events runs: it reads herdr's event stream and writes nothing.
 # _test-running is the binary's helper entry that test_running runs: it reads ps and writes nothing.
-# _sign-blocked is the binary's helper entry that sign_blocked runs: it reads git and the signer programs and writes nothing.
+# _sign-blocked is the binary's signer probe, which the signer fixtures run alone (the stall reads ask it in process): it reads git and the signer programs and writes nothing.
 # _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join the binary's outcomes runs in-process.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
 # a conductor's watch's `pr-opened <slug>` when it says a story PR opened, and wait-pr's `first-green <slug>`, once per story PR.
