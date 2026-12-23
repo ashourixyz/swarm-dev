@@ -72,6 +72,14 @@ close_agent() {
   close_end "${rc}"
 }
 
+# STEP_UP_TRIGGERS: why a build is handed up the ladder: round STEP_UP_FINDINGS of review findings, CI red
+# twice, a stalled builder, or a builder that stopped with no PR. internal/rung's Why says each in prose.
+# STEP_UP_FINDINGS: the findings tell since a build started that steps it up (the binary's tell,
+# internal/tellrounds' Gates; the step_up_findings setting); STEP_UP_RED_HEADS: the red heads on its PR that do (ci_red_step). The
+# trigger names carry them.
+# shellcheck disable=SC2154 # assigned in another file
+STEP_UP_FINDINGS="${CFG_step_up_findings}"
+STEP_UP_RED_HEADS=2
 # TOP_RUNG_FINDINGS: the findings tell since a build reached the ladder's top rung (or started on or above it)
 # that holds the story for the lead instead (the binary's tell through _top-rung-hold, top_rung_story; the
 # top_rung_rounds setting):
@@ -83,6 +91,73 @@ TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 # starting the next builder, so the caller touches nothing.
 STEP_UP_PARTWAY=4
 STEP_UP_BUSY=5
+STEP_UP_TRIGGERS="findings-${STEP_UP_FINDINGS} ci-red-${STEP_UP_RED_HEADS} stalled no-pr"
+
+# step_up <slug> <trigger> [findings] — hand a story's build to escalate_ladder's next model: close its builder
+# (its session archived, no attempt counted, its worktree, branch and PR kept) and start the next rung
+# (start_rung) in the same worktree with handover_brief. The build is the newest agents.tsv line for
+# its agent: a building role on one of LADDER_MODELS. The next rung is the ladder's first model above
+# it, run as step_role picks. Refused, with nothing closed, with escalate_ladder empty, at or above its
+# top rung, and for a story that is not ready, not an agent's kind, or has no worktree; refused too,
+# with no rung started, when the old builder's pane could not be closed. [findings] is a file the brief pastes
+# too (a findings tell's, which the binary's tell runs it through _ladder-step). A stalled step-up keeps bg= test= sign= on its marker for its escalate line: as
+# wait_agent's agent_stalled read them, passed in SWARM_STALL_READS, when it runs as _step-up (STEP_UP_AUTO);
+# else read fresh with stall_reads before the builder is closed, so a 1 can show.
+step_up() {
+  local slug="$1" trigger="$2" f="${BOARD}/stories/$1.md" last fromrole from to role names src wt b reads="" n
+  [[ "${trigger}" =~ ^[a-z0-9-]+$ && " ${STEP_UP_TRIGGERS} " == *" ${trigger} "* ]] \
+    || die "step-up: the trigger must be one of ${STEP_UP_TRIGGERS// /, } (swarm.sh step-up <slug> <trigger>)"
+  [[ -n "${CFG_escalate_ladder}" ]] || die "step-up: escalate_ladder is empty (off), so there is no next model; nothing was closed"
+  step_up_story "${slug}"; src="${STEP_SRC}"; wt="$(worktree_for "${src}" "${slug}")"
+  last="$(awk -F'\t' -v n="$(agent_name "${slug}")" '$3 == n { l = $2 " " $5 } END { print l }' "${AGENTS_LOG}" 2>/dev/null || true)"
+  read -r fromrole from <<< "${last}"
+  { [[ -n "${fromrole}" && " ${BUILDER_ROLES} " == *" ${fromrole} "* ]] && model_rank "${from}" >/dev/null; } \
+    || die "step-up: ${slug}'s newest agents.tsv line is not a build on one of ${LADDER_MODELS} (${last:-none}); nothing was closed"
+  to="$(ladder_next "${from}")" || die "step-up: ${slug}'s builder is on ${from}, at or above escalate_ladder's top rung, so there is no next model; nothing was closed"
+  # What start_rung and start_agent would refuse on, before the builder is closed: a role policy no
+  # longer knows (one of LEGACY_BUILDER_ROLES), an env: name not set here, an untrusted folder, a /goal,
+  # a worktree git cannot read (which exits with git's status: a refusal, not a failure partway).
+  role="$(step_role "${fromrole}" "${to}")" || die "step-up: swarm.sh policy could not be read (see above); nothing was closed"
+  (binary_run policy "${role}") >/dev/null 2>&1 \
+    || die "step-up: ${slug}'s build is ${fromrole}, which steps up as ${role}, a role nothing starts now; nothing was closed"
+  names="$(story_env "${f}")" || die "${names}"
+  require_trusted "${wt}"; goal_preflight "${slug}" "${src}"; git -C "${wt}" rev-parse --git-dir >/dev/null
+  b="${PROJECT_DIR}/.swarm/briefs/${slug}"; mkdir -p "${b%/*}"
+  # [findings] kept beside the marker, so start_rung's brief (and a resume's) pastes them. Copied
+  # first: a marker is left only by a step-up that got as far as closing the builder.
+  rm -f "${b}.findings.md"; [[ -z "${3:-}" ]] || cp "$3" "${b}.findings.md"
+  if [[ "${trigger}" == stalled ]]; then
+    if [[ -n "${STEP_UP_AUTO:-}" && "${SWARM_STALL_READS:-}" =~ ^bg=[01]\ test=[01]\ sign=[01]$ ]]; then reads="${SWARM_STALL_READS}"
+    else n="$(agent_name "${slug}")"; reads="$(stall_reads "${n}" "$(agent_field "${n}" pane_id)")"; fi
+  fi
+  # Not passed on to the rung: SWARM_* reaches every agent.
+  unset SWARM_STALL_READS
+  # The marker (step_up_marker): while this swarm.sh runs, the lead's poll reads it as a step-up under way.
+  step_up_marker "${b}.step-up" "${trigger} ${from} ${to} ${role}${reads:+ ${reads}}"
+  # From here a failure is not a refusal: the old builder is closed. step_up_failed logs it, and
+  # ladder_step's _step-up (STEP_UP_AUTO) says so and exits STEP_UP_PARTWAY.
+  # shellcheck disable=SC2064 # expand now: the slug is local
+  trap "step_up_failed '${slug}'" EXIT
+  exit_on_signals
+  STEP_UP_CLOSED=""
+  # The old builder goes first: the new one takes its name, and start_rung reads the worktree for the
+  # brief only once nothing writes to it.
+  shut_agent "${slug}"
+  if [[ -n "${CLOSE_PANE_KEPT}" ]]; then
+    # Its pane could not be closed (close_pane said why), or close refused a live agent under its cut
+    # (it said why): the old builder may still be working in the worktree, so no second one
+    # starts there. A refusal, not a failure partway: nothing changed.
+    trap - EXIT
+    rm -f "${b}.step-up" "${b}.findings.md"
+    [[ -z "${CLOSE_REFUSED}" ]] || die "step-up: ${slug}'s builder pane was not closed (see above), so nothing was stepped up"
+    die "step-up: ${slug}'s builder pane could not be closed, so it may still be working in its worktree; nothing was stepped up"
+  fi
+  STEP_UP_CLOSED=1
+  # The old builder is gone: the marker says so, and a pane herdr lists under its name from here is
+  # the new rung's (the binary's _no-agent-lines reads that closed line).
+  step_up_marker "${b}.step-up" "${trigger} ${from} ${to} ${role}${reads:+ ${reads}}" closed
+  start_rung "${slug}"
+}
 
 # step_up_story <slug> — die, naming why, unless <slug>'s story can be stepped up: on the board, ready,
 # of a kind an agent builds (agent_kind), not a stacked child held for review (held_by:, which
