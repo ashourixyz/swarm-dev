@@ -556,8 +556,8 @@ func TestLeadWaitOtherForms(t *testing.T) {
 
 // If the fix-main start took FixStart's argv at the wrong places, dropped its variables or its log,
 // started the run with HUP, INT or QUIT not ignored, or named the repo from anything but the run memory, a
-// red base head would start no fix-main run, the wrong one, or one a Ctrl-C meant for the lead ends: this
-// goes red.
+// red base head would start no fix-main run, the wrong one, or one with other signals than bash's
+// nohup ... & gave it: this goes red.
 func TestLeadWaitFixRunStarts(t *testing.T) {
 	f := newLeadWaitTestFix(t)
 	sha := strings.Repeat("a", 40)
@@ -589,7 +589,7 @@ func TestLeadWaitFixRunStarts(t *testing.T) {
 // If the no-agent lines' review restart took Restart's argv at the wrong places, dropped its two
 // variables, its output file or its pid file, started its run with HUP, INT or QUIT not ignored, or still
 // asked bash's _lead-starts for it, a review agent whose start was cut short would start nowhere, in the
-// wrong project or at the wrong try, or end on a Ctrl-C meant for the lead: this goes red.
+// wrong project or at the wrong try, or with other signals than bash's nohup ... & gave it: this goes red.
 func TestLeadWaitReviewRestartStarts(t *testing.T) {
 	f := newLeadWaitTestFix(t)
 	nextTestWrite(t, f.path(".swarm/events.tsv"), "2026-12-23T10:00:00Z\treview-agent\ts1\t-\t"+
