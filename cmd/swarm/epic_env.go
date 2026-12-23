@@ -1,7 +1,8 @@
 package main
 
-// The _epic-env entry: bash's epic_env (bin/lib/build.sh), which start_conductor and upgrade_env run,
-// through internal/conduct's EpicEnv and story_env's storyEnvNames.
+// The _epic-env entry: bash's epic_env (bin/lib/build.sh), which upgrade_env runs, through
+// internal/conduct's EpicEnv and story_env's storyEnvNames. The conduct entry (conduct.go) runs EpicEnv
+// in process.
 
 import (
 	"fmt"

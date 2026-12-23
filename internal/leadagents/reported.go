@@ -39,7 +39,7 @@ type ReportedDeps struct {
 //	reported: <epic> (<n> stories still an agent's), exit: swarm.sh conduct <epic>
 //
 // conduct-backlog.report.md is the backlog's (group -), with exit swarm.sh conduct --backlog.
-// start_conductor removes an earlier run's report, so the one on disk is the newest run's. Reports
+// conduct's start (internal/conduct's Start) removes an earlier run's report, so the one on disk is the newest run's. Reports
 // pile up until a new conduct, so one read of the stories' epic: lines skips a report whose group no
 // story names before WorkCount walks the board. A story with no epic: line, other than the README,
 // names the backlog, and so does an epic: line with no value. Any fix-main story turns the skip off,

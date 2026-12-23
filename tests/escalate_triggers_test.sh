@@ -3,7 +3,7 @@
 # triggers: a close of a builder with no PR (no-pr), a wait --stall that finds it stalled (stalled), a
 # third findings tell (findings-3), and checks finishing red on a second head of its PR (ci-red-2),
 # seen by a conductor's watch or by wait-pr run from the story's review pane. With the ladder empty
-# none does. conduct_brief names the step-ups only with the ladder on. A stall the wait finds writes its
+# none does. The conductor's brief names the step-ups only with the ladder on. A stall the wait finds writes its
 # incident, and its escalate line with the ladder on, with bg=0 test=0 sign=0 as agent_stalled read them; a
 # live background task stops that wait from stepping up, but a step-up run by hand reads it fresh (bg=1),
 # and flow incidents lists that line and counts it as a false stall, beside a lead-hand line marking one.
@@ -492,7 +492,7 @@ for ladder in sonnet,opus,fable ""; do
 
   # The brief is written before the conductor starts, whatever the stub makes of the start.
   run conduct --backlog >/dev/null || true
-  check "ladder '${ladder}': conduct_brief names the step-ups, with their thresholds, only with the ladder on" \
+  check "ladder '${ladder}': the conductor's brief names the step-ups, with their thresholds, only with the ladder on" \
     "$([[ -n "${ladder}" ]] && echo 1 || echo 0)|$([[ -n "${ladder}" ]] && echo 2 || echo 0)" \
     "$(grep -c 'swarm.sh steps a build up the escalation ladder' "${P}/.swarm/briefs/conduct-backlog.md" || true)|$(grep -cE 'findings round 3 of its build|red on 2 heads of its build' "${P}/.swarm/briefs/conduct-backlog.md" || true)"
 done

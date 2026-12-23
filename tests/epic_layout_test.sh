@@ -82,7 +82,7 @@ goal_on() {
   grep -qF "after wait's nudges" <<< "$1" && echo nudges || echo "no nudges"
 }
 GOAL_ON="yes|yes|yes|yes|yes|yes|yes|yes|no failed|yes|yes|yes|yes|yes|yes|yes|yes|yes|yes|yes|no nudges"
-# inbox_rule <epic> <brief> — conduct_brief's inbox rule, as has prints them: the inbox; after each
+# inbox_rule <epic> <brief> — the conductor's brief's inbox rule (internal/brief's ConductBrief), as has prints them: the inbox; after each
 # wait or watch, an interrupted read's copy first; then the mv to that exact copy, read, act and delete;
 # and all of it once more before the report.
 INBOX_RULE="yes|yes|yes|yes|yes"

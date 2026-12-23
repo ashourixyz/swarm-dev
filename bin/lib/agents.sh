@@ -80,7 +80,8 @@ require_herdr_version() {
   HERDR_CHECKED=1
 }
 
-# PANE_WORKSPACE: the workspace next_pane opens in when its caller names one (start_conductor's), else empty.
+# PANE_WORKSPACE: the workspace next_pane opens in when its caller names one, else empty. No bash caller names
+# one now: the conduct entry's start (cmd/swarm/conduct.go) names the conductor's in process.
 PANE_WORKSPACE=""
 
 # next_pane <tab-label> <cwd> [name] — a fresh shell pane in a tab with room, creating tabs as needed, in
@@ -1470,7 +1471,7 @@ turn_idle() { turn_over "$(recorded_session "$1")" || between_turns "$1" "${2:-}
 # refused, never retired: it is that project's agent. Runs before any pane opens. The binary's
 # _free-agent-name entry (cmd/swarm/free_name.go, internal/agentnames' FreeName) decides and dies with the refusal.
 # free_agent_name <name> <command> <full-name> first refuses, retiring nothing, as name_clash <command>
-# <full-name> would, on the same read of herdr (start_conductor's).
+# <full-name> would, on the same read of herdr (the conductor start's, now internal/agentnames' FreeNameUnclashed in process).
 free_agent_name() { binary_run _free-agent-name "$@" || exit 1; }
 
 # agent_field <name> <field> [any] — <field> (agent_status, pane_id) of this project's agent called

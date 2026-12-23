@@ -15,7 +15,7 @@
 CONDUCT_BRIEF_SETTINGS=(merge=human merge_costs=off stack_on_clash=off sign_commits=false goal=off
   escalate_after=2 escalate_ladder= step_up_findings=3 max_load=off)
 
-# The body: epic e's brief, its inbox conduct-e's, as start_conductor passes it.
+# The body: epic e's brief, its inbox conduct-e's, as the conduct entry passes it.
 fx_conduct_brief_body() {
   local p kv env=()
   mkdir -p "${ROOT}/proj/docs/epics"

@@ -297,17 +297,8 @@ review_checklist() { binary_run _rule review-checklist "${1:-}"; }
 # build. The binary's _story-conductor (cmd/swarm/story_conductor.go, internal/review's Conductor) names it.
 story_conductor() { binary_run _story-conductor "$1"; }
 
-# conduct_brief <epic>|backlog — the brief a conductor gets: one epic, from a fresh session, so its
-# context holds only that epic, or the backlog conductor's, for the ready stories with no epic. The
-# binary's `_rule conduct-brief <epic|backlog> <inbox>` prints it (internal/brief/conduct.go), given the
-# conductor's inbox.
-conduct_brief() { binary_run _rule conduct-brief "$1" "$(conductor_inbox "$(conductor_name "$1")")"; }
-
 # WORKSPACE_SEP: between the project's label and the rest of a workspace label (`app · <epic>`).
 WORKSPACE_SEP=" · "
-# LEAD_AGENTS_LABEL: the label after `<project> · ` of the workspace the lead's own agents open in (next_pane),
-# a name conduct refuses for an epic; internal/nextpane's Label holds it for the binary.
-LEAD_AGENTS_LABEL="lead-agents"
 
 # WORKSPACE_WAIT: seconds each herdr call of herdr_workspaces, project_label and epic_workspace may take.
 # A caller that bounds its herdr calls tighter sets it for its own (lead_rename).
@@ -382,71 +373,3 @@ conduct_epic() { binary_run _conduct-epic "$1"; }
 # (cmd/swarm/epic_env.go, internal/conduct's EpicEnv) decides.
 epic_env() { binary_run _epic-env "$1"; }
 
-# start_conductor <epic>|--backlog — a conductor for one epic, or with --backlog for the ready
-# stories with no epic: conduct-backlog-<project dir> (conductor_name), in its project's backlog workspace
-# (epic_workspace), needing no epic file.
-# Under merge = agent with no allow rule for swarm.sh merge, it dies with merge_rule_stop's line first.
-# It refuses, starting nothing, when another of this project's agents runs under its agent name (that of
-# conduct-<epic>, or the backlog's) with another full name (free_agent_name's clash check): another epic's conductor, whose full name
-# is read back from its tab's label.
-start_conductor() {
-  local epic="$1" epic_file="${BOARD}/epics/$1.md" label prompt ws wslabel placeholder out inbox err names tab name report why full
-  if [[ "${epic}" == --backlog ]]; then
-    epic=backlog; label=backlog; epic_file="${BOARD}/epics/backlog.md"
-    # conduct-backlog would be both conductors' name, brief and report.
-    [[ ! -e "${epic_file}" ]] || die "conduct --backlog: ${epic_file} is an epic named backlog; rename it first"
-  else
-    [[ "${epic}" =~ ^[a-z0-9-]+$ ]] || die "bad epic '${epic}'"
-    # An epic whose conductor would take this project's backlog conductor's name.
-    [[ "${epic}" != backlog && "$(conductor_name "${epic}")" != "$(conductor_name backlog)" ]] \
-      || die "conduct: ${epic} would take the backlog conductor's name; run conduct --backlog, or rename ${epic_file}"
-    [[ -f "${epic_file}" ]] || die "no epic ${epic_file}"
-    label="$(fm_list "${epic_file}" parent)"; label="${label:-${epic}}"
-    [[ "${label}" =~ ^[a-z0-9-]+$ ]] || die "${epic}: bad parent '${label}'"
-    # Its workspace would be the lead's own agents' (internal/nextpane's, which next_pane opens a lead start in).
-    [[ "${label}" != "${LEAD_AGENTS_LABEL}" ]] \
-      || die "conduct: ${epic} would take the lead's agents' workspace, <project>${WORKSPACE_SEP}${LEAD_AGENTS_LABEL}; rename the epic, or its parent:"
-  fi
-  # Before the brief, the old report's removal and the workspace, so a refusal changes nothing.
-  if why="$(merge_rule_stop)"; then die "${why}"; fi
-  require_claude
-  if [[ "$1" == --backlog ]]; then names="$(epic_env "")"; else names="$(epic_env "${epic}")"; fi || die "${names}"
-  name="$(conductor_name "${epic}")"
-  # The clash check runs on free_agent_name's own read of herdr, before it would retire another epic's
-  # idle conductor whose name cuts to this one. The backlog's name is never cut, but at 32 characters a
-  # longer name can cut to it.
-  full="conduct-${epic}"; [[ "$1" != --backlog ]] || full="${name}"
-  free_agent_name "${name}" conduct "${full}"   # a name held elsewhere leaves the report be
-  prompt="${PROJECT_DIR}/.swarm/briefs/conduct-${epic}.md"; mkdir -p "$(dirname "${prompt}")"
-  conduct_brief "${epic}" > "${prompt}"
-  report="${PROJECT_DIR}/.swarm/conduct-${epic}.report.md"
-  # A report left by an earlier run is not this one's. Its time, when that run ended, goes to
-  # events.tsv first: outcomes' held_min ends the run there.
-  [[ ! -f "${report}" ]] || record_event report "${epic}" "ok ($(date -u -r "${report}" +%Y-%m-%dT%H:%M:%SZ))"
-  rm -f "${report}"
-  out="$(epic_workspace "${label}")" || die "${out}"
-  IFS=$'\t' read -r ws wslabel placeholder <<< "${out}"
-  # On exit, not after start_agent: a conductor that fails to start dies, and left the tab empty.
-  # shellcheck disable=SC2064 # expand now; the tab id is herdr's, [a-zA-Z0-9:]
-  [[ -z "${placeholder}" ]] || trap "herdr tab close '${placeholder}' >/dev/null 2>&1 || true" EXIT
-  # The backlog's tab takes the conductor's name too: an older swarm.sh put every project's backlog tab
-  # in one workspace named backlog, which a project still reuses, and close shuts every tab with its label there.
-  tab="${epic}"; [[ "${epic}" != backlog ]] || tab="${name}"
-  # In that workspace, even when the tab's record still lists a live pane in another (a retired
-  # conductor's, in a workspace an older swarm.sh shared): next_pane then opens <tab>-2.
-  PANE_WORKSPACE="${ws}" start_agent "${tab}" "${name}" "${PROJECT_DIR}" conduct "${prompt}" conductor "${names}"
-  # Notes left for an earlier run are not this one's. Only once it started: a refused second conduct
-  # must leave a live conductor's notes; this one reads its inbox only after its first wait.
-  inbox="$(conductor_inbox "${name}")"; rm -f "${inbox}.md" "${inbox}.reading.md" "${inbox}.woke" "${inbox}.later" "${inbox}.upgrade"   # a stale .lock the next take clears (internal/tells' Lock)
-  echo "workspace ${wslabel} (${ws})"
-  # An epic being built is active, or status and next list it as a later epic waiting on the user.
-  # In BOARD_STATE_DIR, as unblock's is (set_fm), never the epic file; any other status is left as it is.
-  # The conductor is already running, so a state file that cannot be written is reported, never
-  # fatal: a failed conduct would invite a second conductor. set_fm dies, so it runs in a subshell.
-  [[ -f "${epic_file}" && "$(get_fm "${epic_file}" status)" == later ]] || return 0
-  if err="$(set_fm "${epic_file}" status active 2>&1)"; then
-    echo "epic ${epic}: status later -> active (in .swarm/board-state)"
-  else
-    echo "epic ${epic}: could not write its state in ${BOARD_STATE_DIR}/epics, so it is still later; set status: active by hand, with agreed: <today> in the same edit (${err#swarm: })" >&2
-  fi
-}
