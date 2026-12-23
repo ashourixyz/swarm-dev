@@ -113,14 +113,14 @@ HANDOVER_DIFF_LINES=400
 # wait_agent's agent_stalled read them, passed in SWARM_STALL_READS, when it runs as _step-up (STEP_UP_AUTO);
 # else read fresh with stall_reads before the builder is closed, so a 1 can show.
 step_up() {
-  local slug="$1" trigger="$2" f="${BOARD}/stories/$1.md" last fromrole from to rank role names src wt b reads="" n
+  local slug="$1" trigger="$2" f="${BOARD}/stories/$1.md" last fromrole from to role names src wt b reads="" n
   [[ "${trigger}" =~ ^[a-z0-9-]+$ && " ${STEP_UP_TRIGGERS} " == *" ${trigger} "* ]] \
     || die "step-up: the trigger must be one of ${STEP_UP_TRIGGERS// /, } (swarm.sh step-up <slug> <trigger>)"
   [[ -n "${CFG_escalate_ladder}" ]] || die "step-up: escalate_ladder is empty (off), so there is no next model; nothing was closed"
   step_up_story "${slug}"; src="${STEP_SRC}"; wt="$(worktree_for "${src}" "${slug}")"
   last="$(awk -F'\t' -v n="$(agent_name "${slug}")" '$3 == n { l = $2 " " $5 } END { print l }' "${AGENTS_LOG}" 2>/dev/null || true)"
   read -r fromrole from <<< "${last}"
-  { [[ -n "${fromrole}" && " ${BUILDER_ROLES} " == *" ${fromrole} "* ]] && rank="$(model_rank "${from}")"; } \
+  { [[ -n "${fromrole}" && " ${BUILDER_ROLES} " == *" ${fromrole} "* ]] && model_rank "${from}" >/dev/null; } \
     || die "step-up: ${slug}'s newest agents.tsv line is not a build on one of ${LADDER_MODELS} (${last:-none}); nothing was closed"
   to="$(ladder_next "${from}")" || die "step-up: ${slug}'s builder is on ${from}, at or above escalate_ladder's top rung, so there is no next model; nothing was closed"
   # What start_rung and start_agent would refuse on, before the builder is closed: a role policy no
