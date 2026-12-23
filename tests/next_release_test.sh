@@ -238,6 +238,29 @@ if [[ "${out%%$'\n'*}" == "gate" ]]; then echo "ok   a held stage, gh pr list fa
 else echo "FAIL a held stage, gh pr list failing: want 'gate', got '${out%%$'\n'*}'"; fails=$((fails + 1)); fi
 has_line "gh pr list failing: the release-held: line names non_fix_change's failure" \
   "${HELD}; no patch: non_fix_change cannot tell the fixes (non_fix_change: gh pr list --repo o/r --state merged failed)"
+# swarm.sh _step (the Stop hook's read, inside its 45 s) runs no report, so the origin read and the
+# gate's gh pr list share one wait, SWARM_NON_FIX_WAIT's 30 s, which the first call starts: a repo view
+# that answers after 20 s leaves a gh pr list that hangs the 10 s left. Every other gh call answers at
+# once, as REL_GH's stub does. The stub logs each call.
+REL_SLOW="${STUB_BIN}/rel-slow"; mkdir -p "${REL_SLOW}"
+cat > "${REL_SLOW}/gh" <<'GH'
+#!/bin/sh
+d="$(dirname "$0")"
+echo "$*" >> "${d}/log"
+case "$1 $2" in
+  "repo view") sleep 20; echo '{"nameWithOwner":"o/r"}'; exit 0 ;;
+  "pr list") case "$*" in *"--state merged"*) exec sleep 120 ;; esac ;;
+esac
+exec "${d}/../rel-gh/gh" "$@"
+GH
+chmod +x "${REL_SLOW}/gh"
+release_repo "${STAGE}" "${REVIEW}" "echo x > bin/x" "${FIX}"
+: > "${REL_SLOW}/log"; t0="$(date +%s)"
+out="$(cd "${rdir}" && env -u HERDR_ENV -u SWARM_NON_FIX_WAIT PATH="${REL_SLOW}:${PATH}" bash "${SWARM}" _step)"; t1="$(date +%s)"; rm -rf "${rdir}"
+views="$(grep -c '^repo view ' "${REL_SLOW}/log" || true)"; lists="$(grep -c '^pr list .*--state merged' "${REL_SLOW}/log" || true)"
+if [[ "${out%%$'\n'*}" == "gate" && $((t1 - t0)) -lt 45 && "${views}" == 1 && "${lists}" == 1 ]]; then
+  echo "ok   _step with a 20 s repo view and a gh pr list that hangs: both run, in one 30 s wait, inside 45 s ($((t1 - t0))s)"
+else echo "FAIL _step with a 20 s repo view and a gh pr list that hangs: want 'gate' in under 45s with 1 repo view and 1 gh pr list, got '${out%%$'\n'*}' after $((t1 - t0))s, ${views} and ${lists}: $(cat "${REL_SLOW}/log")"; fails=$((fails + 1)); fi
 # A non-fix story merged before the tag, still on the board at done, is not a change since it.
 expect_release "a held stage, a non-fix story merged before the tag, a fix story after it: the patch" "release v1.2.1 (patch)" 0 \
   "echo y > bin/y" "merged_as s2" "item stories/s2.md 'status: done' 'kind: code' 'epic: e1'" "${STAGE}" "${REVIEW}" "${COMMIT}" \

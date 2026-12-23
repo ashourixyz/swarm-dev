@@ -279,7 +279,7 @@ func TestPatchKindsErrors(t *testing.T) {
 		code             int
 		cut              bool
 	}{
-		{name: "cut gh list", cut: true, want: "patch kinds: non_fix_change: gh pr list --repo " + releaseTestNWO + " --state merged gave no answer within 60 s"},
+		{name: "cut gh list", cut: true, want: "patch kinds: non_fix_change: gh pr list --repo " + releaseTestNWO + " --state merged gave no answer within 30 s"},
 		{name: "story file", fail: ":docs/stories/loop-fix.md", want: "git cannot read docs/stories/loop-fix.md at "},
 		{name: "story blob", fail: ":docs/stories/loop-fix.md", code: 128, want: "git cannot read docs/stories/loop-fix.md at "},
 		{name: "ChangeRows", fail: "--parents", want: "patch kinds: non_fix_change: git cannot list the commits in "},

@@ -283,8 +283,8 @@ func TestReleaseFixes(t *testing.T) {
 				t.Errorf("gh calls %q, want %q", ghCalls, w.GhCalls)
 			}
 			for _, ctx := range ctxs {
-				if dl, has := ctx.Deadline(); !has || time.Until(dl) > fixesWaitDefault*time.Second {
-					t.Errorf("gh ran with deadline %v (set %v), want one at most %ds ahead", dl, has, fixesWaitDefault)
+				if dl, has := ctx.Deadline(); !has || time.Until(dl) > nonfixWaitDefault*time.Second {
+					t.Errorf("gh ran with deadline %v (set %v), want one at most %ds ahead", dl, has, nonfixWaitDefault)
 				}
 			}
 			for name, want := range map[string]*string{fixesMemoName: w.Memo, fixesOriginName: w.OriginFile} {
@@ -308,7 +308,7 @@ func fixesShow(s *string) string {
 
 // TestFixesDeadline checks origin_nwo's gh bound, which the recorded cases cannot: under a report gh
 // runs with the report's deadline, a deadline less than fixesMinLeft ahead starts no gh, and with no
-// report gh gets SWARM_NON_FIX_WAIT seconds, 60 for a value that is not a whole number above 0. A cut
+// report gh gets SWARM_NON_FIX_WAIT seconds, 30 for a value that is not a whole number above 0. A cut
 // fails with the line gh failing gives, and writes no cache. It goes red when gh runs unbounded or
 // past the report, when a past deadline still starts gh, or when the wait is read wrongly.
 func TestFixesDeadline(t *testing.T) {
@@ -358,7 +358,7 @@ func TestFixesDeadline(t *testing.T) {
 	for _, tc := range []struct {
 		wait string
 		want time.Duration
-	}{{fixesTestWait, fixesTestWaitWant}, {"", fixesWaitDefault * time.Second}, {"0", fixesWaitDefault * time.Second}, {"07", fixesWaitDefault * time.Second}, {"1.5", fixesWaitDefault * time.Second}} {
+	}{{fixesTestWait, fixesTestWaitWant}, {"", nonfixWaitDefault * time.Second}, {"0", nonfixWaitDefault * time.Second}, {"07", nonfixWaitDefault * time.Second}, {"1.5", nonfixWaitDefault * time.Second}} {
 		t.Run("wait "+tc.wait, func(t *testing.T) {
 			before := time.Now()
 			_, ctxs, err := run(t, time.Time{}, tc.wait)

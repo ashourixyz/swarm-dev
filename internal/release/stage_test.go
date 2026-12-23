@@ -1,6 +1,7 @@
 package release
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,8 +12,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -438,6 +441,161 @@ func stageTestGoOnly(t *testing.T, cases []stageTestCase) {
 				t.Errorf("git %q ran in %q within %v with stdin %q; want %q within %v, no stdin",
 					call.Args, call.Dir, call.Bound, call.Stdin, dir, gitBound)
 			}
+		}
+	}
+}
+
+// stageTestShareCase is the fixture the shared-wait cases run on: a held stage whose one change since
+// the tag sends ReleaseStage to fixes, and so to the origin read and then the gate's gh pr list.
+const stageTestShareCase = "an open stage epic, every change a fix"
+
+// stageTestOriginTakes is how long the slow gh's repo view takes before it answers.
+const stageTestOriginTakes = 20 * time.Second
+
+// stageTestSlack is how far real time spent in git may move the fake clock past a want.
+const stageTestSlack = 5 * time.Second
+
+// stageTestClock is a fake clock that jumps: the real time plus offset, so a context's deadline,
+// made on real time, is offset on from it on the fake clock.
+type stageTestClock struct{ offset time.Duration }
+
+func (c *stageTestClock) now() time.Time { return time.Now().Add(c.offset) }
+
+// stageTestGhCall is one call of the slow gh: its first two words, when it started and when its
+// context ends, both on the fake clock.
+type stageTestGhCall struct {
+	what    string
+	at, end time.Time
+}
+
+// stageTestSlowHost is a gh on the fake clock: repo view answers o/r after stageTestOriginTakes, and
+// pr list runs until its context ends. A call whose context ends first is cut there. Any other call
+// fails at once.
+type stageTestSlowHost struct {
+	clock *stageTestClock
+	calls *[]stageTestGhCall
+}
+
+func (h stageTestSlowHost) Run(ctx context.Context, args ...string) iface.GhResult {
+	dl, _ := ctx.Deadline()
+	c := stageTestGhCall{what: strings.Join(args[:min(2, len(args))], " "), at: h.clock.now(), end: dl.Add(h.clock.offset)}
+	*h.calls = append(*h.calls, c)
+	takes := map[string]time.Duration{"repo view": stageTestOriginTakes, "pr list": c.end.Sub(c.at)}
+	t, ok := takes[c.what]
+	if !ok {
+		return iface.GhResult{Exit: 1}
+	}
+	if t >= c.end.Sub(c.at) {
+		h.clock.offset += c.end.Sub(c.at)
+		return iface.GhResult{Exit: -1, CutShort: true}
+	}
+	h.clock.offset += t
+	return iface.GhResult{Stdout: []byte(`{"nameWithOwner": "o/r"}`)}
+}
+
+// stageTestShareReads is the stage's reads with an empty gate cache, so the gate asks gh.
+type stageTestShareReads struct{ stageTestReads }
+
+func (stageTestShareReads) NonFixGet(NonFixKey) (string, bool) { return "", false }
+func (stageTestShareReads) NonFixPut(NonFixKey, string)        {}
+
+// TestReleaseStageSharedWait runs ReleaseStage with fixes as next's release arm makes them
+// (ReleaseFixes over NonFixChange), no origin-repo cache, and the slow gh. With no report and
+// NonFixEnd set, as `swarm.sh _step` runs it, both gh calls run, the first takes the 30 s wait, the
+// second gets only the 10 s left of it, and the whole ends by 30 s, inside the lead's Stop hook's 45.
+// Under a report both calls end at its deadline. It goes red when the gh pr list gets a fresh wait.
+func TestReleaseStageSharedWait(t *testing.T) {
+	nonfixRulesUnsetGit(t)
+	cases := stageTestRead(t, true)
+	i := slices.IndexFunc(cases, func(c stageTestCase) bool { return c.Name == stageTestShareCase })
+	if i < 0 {
+		t.Fatalf("no recorded case %q", stageTestShareCase)
+	}
+	c := cases[i]
+	held := "release-held: v1.3.0, open epics: e1, patches only; no patch: non_fix_change cannot tell the fixes (non_fix_change: gh pr list --repo o/r --state merged "
+	for _, tc := range []struct {
+		name     string
+		reportIn time.Duration // the report's deadline after the start, none when 0
+		want     string
+	}{
+		{name: "no report", want: held + "gave no answer within 30 s)"},
+		{name: "a report", reportIn: 25 * time.Second, want: held + "was cut at the report's 25 s deadline)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := stageTestBuild(t, t.TempDir(), c)
+			clk := &stageTestClock{}
+			var calls []stageTestGhCall
+			d := stageTestDeps(dir)
+			d.Reads = stageTestShareReads{d.Reads.(stageTestReads)}
+			d.Host, d.Store, d.Clock = stageTestSlowHost{clock: clk, calls: &calls}, store.Files{}, clk.now
+			d.NonFixEnd = new(time.Time)
+			start := clk.now()
+			if tc.reportIn > 0 {
+				d.ReportEnd, d.ReportSeconds = start.Add(tc.reportIn), "25"
+			}
+			fixes := func() ([]string, error) {
+				lines, ok := d.ReleaseFixes(d.NonFixChange, stageTestOriginTag(t, dir, c), "main")
+				if ok {
+					return lines, nil
+				}
+				return lines[:len(lines)-1], errors.New(strings.TrimPrefix(lines[len(lines)-1], fixesFailed))
+			}
+			got, err := d.ReleaseStage(stageTestOriginTag(t, dir, c), "main", fixes)
+			took := clk.now().Sub(start)
+			if err != nil || !slices.Equal(got, []string{stageHeld, tc.want}) {
+				t.Errorf("got %q, %v; want %q", got, err, []string{stageHeld, tc.want})
+			}
+			if len(calls) != 2 || calls[0].what != "repo view" || calls[1].what != "pr list" {
+				t.Fatalf("gh calls %+v; want repo view, then pr list", calls)
+			}
+			want := [2]time.Duration{nonfixWaitDefault * time.Second, nonfixWaitDefault*time.Second - stageTestOriginTakes}
+			total := nonfixWaitDefault * time.Second
+			if tc.reportIn > 0 {
+				want = [2]time.Duration{d.ReportEnd.Sub(calls[0].at), d.ReportEnd.Sub(calls[1].at)}
+				total = tc.reportIn
+			}
+			for i, call := range calls {
+				if left := call.end.Sub(call.at); left > want[i]+stageTestSlack || left < want[i]-stageTestSlack {
+					t.Errorf("gh %s ran with %v left; want %v", call.what, left, want[i])
+				}
+			}
+			if took > total+stageTestSlack {
+				t.Errorf("the stage took %v on the fake clock; want it done by %v", took, total)
+			}
+		})
+	}
+}
+
+// TestNonFixWaitLeft checks the shared wait's own rules: with no NonFixEnd each call gets the whole
+// wait; the first call sets the end NonFixWait seconds on, and a later one gets what is left; under
+// nonfixFloor left, or no clock, cuts the call so gh never starts. It goes red when a call past the
+// first restarts the wait or a spent one still starts gh.
+func TestNonFixWaitLeft(t *testing.T) {
+	now := time.Unix(stageTestEpoch, 0)
+	at := func(d time.Duration) *time.Time { e := now.Add(d); return &e }
+	for _, tc := range []struct {
+		name     string
+		end      *time.Time
+		clock    func() time.Time
+		wantLeft time.Duration
+		wantCut  bool
+		wantEnd  time.Time
+	}{
+		{name: "no shared end", clock: func() time.Time { return now }, wantLeft: 7 * time.Second},
+		{name: "the first call", end: new(time.Time), clock: func() time.Time { return now }, wantLeft: 7 * time.Second, wantEnd: now.Add(7 * time.Second)},
+		{name: "a later call", end: at(3 * time.Second), clock: func() time.Time { return now }, wantLeft: 3 * time.Second, wantEnd: now.Add(3 * time.Second)},
+		{name: "under the floor left", end: at(nonfixFloor / 2), clock: func() time.Time { return now }, wantLeft: nonfixFloor / 2, wantCut: true, wantEnd: now.Add(nonfixFloor / 2)},
+		{name: "spent", end: at(-time.Second), clock: func() time.Time { return now }, wantLeft: -time.Second, wantCut: true, wantEnd: now.Add(-time.Second)},
+		{name: "no clock", end: new(time.Time), wantCut: true},
+	} {
+		d := Deps{NonFixWait: "7", NonFixEnd: tc.end, Clock: tc.clock}
+		left, cut := d.nonfixWaitLeft()
+		if left != tc.wantLeft || cut != tc.wantCut || tc.end != nil && !tc.end.Equal(tc.wantEnd) {
+			end := "none"
+			if tc.end != nil {
+				end = tc.end.String()
+			}
+			t.Errorf("%s: got %v left, cut %v, end %s; want %v, %v, %v", tc.name, left, cut, end, tc.wantLeft, tc.wantCut, tc.wantEnd)
 		}
 	}
 }

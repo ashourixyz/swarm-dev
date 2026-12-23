@@ -1098,7 +1098,9 @@ func (w *nextWire) release() ([]string, string, error) {
 }
 
 // releaseDeps is the release arm's release.Deps: the real git and gh, the snapshot's reads, the
-// report's deadline when the run has one, and the run's one read of origin's tags.
+// report's deadline when the run has one, else one wait its gh calls share (NonFixEnd), so `_step`'s
+// origin read and patch gate end inside the lead's Stop hook's budget, and the run's one read of
+// origin's tags.
 func (w *nextWire) releaseDeps(excludes []string) release.Deps {
 	end := time.Time{}
 	if w.bounded {
@@ -1111,7 +1113,7 @@ func (w *nextWire) releaseDeps(excludes []string) release.Deps {
 		ProjectDir: w.c.frame.project, Board: w.c.frame.board, BoardRel: w.c.frame.boardRel,
 		BoardInRepo: w.c.frame.boardInRepo, Excludes: excludes,
 		NonFixWait: os.Getenv(nextNonFixWait), ReportEnd: end, ReportSeconds: strconv.Itoa(w.window.Seconds),
-		Tags: w.originTags(),
+		NonFixEnd: new(time.Time), Tags: w.originTags(),
 	}
 }
 

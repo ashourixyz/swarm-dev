@@ -61,6 +61,11 @@ type stageMap struct {
 // malformed one, or a story the board keeps at status: done under such a chain that was not done at
 // the tag. fixes is called only on the patch branch.
 //
+// fixes' gh calls (release_fixes' origin read, then the gate's gh pr list) end at the report's
+// deadline under a report. Outside one, with Deps.NonFixEnd set as next's release arm sets it, they
+// share one wait of NonFixWait seconds (30 by default), taken at the first, so `swarm.sh _step` ends
+// inside the lead's Stop hook's 45 s.
+//
 // Each git call runs through Deps.Git; one cut at gitBound reads as that call failing, which the bash
 // skips as it skips a failed one. err is a board read that failed (Reads.Files or Reads.FM), which
 // bash read as no value: there is then no answer, and the caller must not read it as "no stage".
