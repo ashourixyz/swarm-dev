@@ -223,13 +223,13 @@ step_up_marker() {
 }
 
 # exit_on_signals — set once a command's EXIT trap is set (step_up's, step_up_resume's, restart_build's):
-# a HUP, INT or TERM exits 128 + its number, so that trap runs (bash 3.2 runs none on a signal with no
-# trap), and ignores any later one, so it cannot cut the trap short. A Ctrl-C or a pane's close signals
-# the process group, and main_signal's kill_tree then TERMs the same subshell a second time. start_rung
-# and restart_run trap the three while start_agent runs, to remove their temp file, and put these back.
-exit_on_signals() {
-  trap "trap '' HUP INT TERM; exit 129" HUP; trap "trap '' HUP INT TERM; exit 130" INT; trap "trap '' HUP INT TERM; exit 143" TERM
-}
+# a HUP or TERM exits 128 + its number, so that trap runs (bash 3.2 runs none on a signal with no trap),
+# and ignores any later signal, so it cannot cut the trap short. A Ctrl-C or a pane's close signals the
+# process group, and main_signal's kill_tree then TERMs the same subshell a second time. INT is left as
+# it was: main runs a logged command in a background job, which ignores it and is ended by that TERM,
+# and a trap there would give every program the job starts a default INT. start_rung and restart_run
+# trap all three while start_agent runs, to remove their temp file, and put these back after.
+exit_on_signals() { trap "trap '' HUP INT TERM; exit 129" HUP; trap "trap '' HUP INT TERM; exit 143" TERM; }
 
 # step_up_die <slug> <why> <message> — a step-up of <slug> stopped after its builder was closed: log
 # `step-up:failed <slug> ok (<why>)`, the line flow reads, then die with <message>. Its .step-up marker
@@ -282,7 +282,7 @@ start_rung() {
   set +e
   { (set -e; start_agent "${epic:-${slug}}" "${slug}" "${wt}" "${role}" "${prompt}" "${slug}" "${names}" "${to}") 2>&1 1>&3 \
       | { tee "${errf}" >&2 || cat >/dev/null; }; rc=${PIPESTATUS[0]}; } 3>&1
-  err="$(cat "${errf}")"; rm -f "${errf}"; exit_on_signals
+  err="$(cat "${errf}")"; rm -f "${errf}"; trap - INT; exit_on_signals
   set -e
   if { [[ ${rc} -ne 0 ]] || [[ "${err}" == *"herdr did not show the turn start"* ]]; } \
     && awk -F'\t' -v n="${n}" -v a="$(agent_name "${slug}")" 'NR > n && $3 == a { f = 1 } END { exit !f }' "${AGENTS_LOG}"; then
@@ -576,7 +576,7 @@ restart_run() {
   set +e
   { (set -e; "$@") 2>&1 1>&3 | { tee "${f}" >&2 || cat >/dev/null; }; RESTART_RC=${PIPESTATUS[0]}; } 3>&1
   set -e
-  RESTART_ERR="$(cat "${f}")"; rm -f "${f}"; exit_on_signals
+  RESTART_ERR="$(cat "${f}")"; rm -f "${f}"; trap - INT; exit_on_signals
 }
 
 # restart_settle <slug> <model> <what to do> — after a start or prompt that exited 0, when RESTART_ERR
