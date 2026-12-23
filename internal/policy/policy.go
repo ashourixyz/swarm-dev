@@ -60,6 +60,11 @@ var table = []role{
 // model name in fallback_reviewer) is left as it is.
 var ladder = []string{"haiku", "sonnet", "opus", "fable"}
 
+// Ladder is a copy of the ladder's models, low to high: internal/ladder ranks models by it.
+func Ladder() []string {
+	return slices.Clone(ladder)
+}
+
 // Roles is every role's name, in the table's order.
 func Roles() []string {
 	names := make([]string, len(table))

@@ -113,14 +113,14 @@ HANDOVER_DIFF_LINES=400
 # wait_agent's agent_stalled read them, passed in SWARM_STALL_READS, when it runs as _step-up (STEP_UP_AUTO);
 # else read fresh with stall_reads before the builder is closed, so a 1 can show.
 step_up() {
-  local slug="$1" trigger="$2" f="${BOARD}/stories/$1.md" last fromrole from to rank role names src wt b reads="" n
+  local slug="$1" trigger="$2" f="${BOARD}/stories/$1.md" last fromrole from to role names src wt b reads="" n
   [[ "${trigger}" =~ ^[a-z0-9-]+$ && " ${STEP_UP_TRIGGERS} " == *" ${trigger} "* ]] \
     || die "step-up: the trigger must be one of ${STEP_UP_TRIGGERS// /, } (swarm.sh step-up <slug> <trigger>)"
   [[ -n "${CFG_escalate_ladder}" ]] || die "step-up: escalate_ladder is empty (off), so there is no next model; nothing was closed"
   step_up_story "${slug}"; src="${STEP_SRC}"; wt="$(worktree_for "${src}" "${slug}")"
   last="$(awk -F'\t' -v n="$(agent_name "${slug}")" '$3 == n { l = $2 " " $5 } END { print l }' "${AGENTS_LOG}" 2>/dev/null || true)"
   read -r fromrole from <<< "${last}"
-  { [[ -n "${fromrole}" && " ${BUILDER_ROLES} " == *" ${fromrole} "* ]] && rank="$(model_rank "${from}")"; } \
+  { [[ -n "${fromrole}" && " ${BUILDER_ROLES} " == *" ${fromrole} "* ]] && model_rank "${from}" >/dev/null; } \
     || die "step-up: ${slug}'s newest agents.tsv line is not a build on one of ${LADDER_MODELS} (${last:-none}); nothing was closed"
   to="$(ladder_next "${from}")" || die "step-up: ${slug}'s builder is on ${from}, at or above escalate_ladder's top rung, so there is no next model; nothing was closed"
   # What start_rung and start_agent would refuse on, before the builder is closed: a role policy no
@@ -649,17 +649,8 @@ step_due() {
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
 # min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
-ladder_next() {
-  local m r rank floor
-  rank="$(model_rank "$1")" || return 1
-  # shellcheck disable=SC2154 # CFG_min_model is set from bin/settings/ by load_settings
-  floor="$(model_rank "${CFG_min_model}")"
-  for m in ${CFG_escalate_ladder//,/ }; do
-    r="$(model_rank "${m}")"
-    if (( r > rank && r >= floor )); then echo "${m}"; return 0; fi
-  done
-  return 1
-}
+# The binary's _ladder-next entry (cmd/swarm/ladder_next.go, internal/ladder's Next) does it.
+ladder_next() { binary_run _ladder-next "$@"; }
 
 # step_lock <dir> — take a lock: make <dir> with this shell's pid in it. Held by a live pid, or by
 # one still writing its pid, it fails; held by a pid that is gone, it is taken over.

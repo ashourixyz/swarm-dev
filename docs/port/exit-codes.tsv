@@ -175,6 +175,9 @@ _key-reds	2	no key, more than two arguments, or a second other than live; says s
 _label-record	0	the record is the label's own or its numbered overflow's	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	1	it is not	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	2	not two arguments; says so	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_entries_test.go
+_ladder-next	0	printed the next rung: the first escalate_ladder model ranked above the model and not below min_model	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/escalate_ladder_test.sh
+_ladder-next	1	no rung is left or the model is not one of the ladder's, printing nothing; or stdout cannot take the line	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/ladder_top_rung_test.sh
+_ladder-next	2	other than one argument; says so	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go
 _ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	bin/lib/lifecycle.sh:ladder_step	tests/tell_arms_test.sh
 _ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
 _ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:ladder_step	none
