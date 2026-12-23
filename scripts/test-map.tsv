@@ -255,6 +255,11 @@ cmd/swarm/wait_pr*.go internal/waitpr/** tests/diff_fixtures_wait_pr_body.sh	tes
 # review_pass, and diff_fixtures_base_reads.sh's fixtures. It comes before the red scan row, whose
 # internal/eventreads/** would take base.go, and before the Go module row.
 cmd/swarm/base_reads*.go internal/eventreads/base*.go internal/eventreads/testdata/base* tests/diff_fixtures_base_reads.sh	tests/merge_base_update_wait_test.sh tests/merge_pull_forward_test.sh tests/merge_base_moved_test.sh tests/dropped_lines_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/review_agent_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# stepped_up_since's Go (internal/eventreads' steppedup.go, the _stepped-up-since entry), which main's close
+# epilogue runs: close_test.sh closes builders a step-up took the place of, events_tail_lead_test.sh reads it over
+# tailed rows, and nopy_test.sh runs fx_stepped_up_since_body. It comes before the red scan row, whose
+# internal/eventreads/** would take it.
+cmd/swarm/stepped_up_since*.go internal/eventreads/steppedup*.go internal/eventreads/testdata/steppedup*	tests/close_test.sh tests/events_tail_lead_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The ladder's red scan (internal/redscan, its events.tsv reads in internal/eventreads) and its entries
 # (cmd/swarm/red_scan.go): the tests that run it through wait-pr, watch and the ladder, and its nopy bodies.
 # It comes before the Go module row, which would take it.

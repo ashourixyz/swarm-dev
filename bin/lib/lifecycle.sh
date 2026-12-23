@@ -680,11 +680,10 @@ step_lock() {
   echo "$$" > "$1/pid"
 }
 
-# stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>.
-stepped_up_since() {
-  awk -F'\t' -v s="$1" -v t="$2" "${EVENT_OUTCOME_AWK}"'
-    $2 == "escalate" && $3 == s && $1 >= t && outcome($5) ~ /^ok/ { f = 1 } END { exit !f }' "${EVENTS_LOG}" 2>/dev/null
-}
+# stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>. main's close epilogue
+# runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
+# SteppedUpSince) does it.
+stepped_up_since() { binary_run _stepped-up-since "$@"; }
 
 # handover_brief <slug> <src> <base> <trigger> <from> <to> [findings] — the next rung's brief, or with
 # trigger restart a fresh builder's on the same model (restart_fresh), and with restart-manual one's
