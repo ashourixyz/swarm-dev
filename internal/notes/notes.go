@@ -51,7 +51,7 @@ type Deps struct {
 	// Lock and Unlock are note_lock and its rmdir: tells.Dir's Lock and Unlock over <base>.lock.
 	Lock   func(base string) error
 	Unlock func(base string) error
-	// UpgradeState is the `_upgrade-state <name> <pane>` arm: upgrade_state's word, and cut when the
+	// UpgradeState is upgrade_state <name> <pane> (upgradestate's State): its word, and cut when a
 	// read ran past its bound, which reads as busy.
 	UpgradeState func(name, pane string) (state string, cut bool)
 	// Between is between_turns <name>: herdr reads the conductor done or idle with only swarm.sh waits
