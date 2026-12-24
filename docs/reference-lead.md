@@ -302,7 +302,8 @@ The PR heads are read with gh only on a run's first read and then at most once e
 therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
-An unread item whose `merge:` line the lead has not seen prints `unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails` in its place, so a first read while gh fails still wakes the lead, once: the seen file holds the line, and the next pass that reads the item green prints its `merge:` line.
+An unread item whose `merge:` line the lead has not seen prints `unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails` in its place.
+It wakes the lead once, since the seen file then holds it, and the next pass that reads the item green prints its `merge:` line.
 A failed read of a green item's review-bot threads makes it unread too; an item whose `merge:` line the lead has seen keeps that line.
 A heads pass that cannot read the holds or the review items says why on stderr and writes no results: `.swarm/lead/heads` keeps the last pass's results, and the poll goes on.
 Two heads passes can run at once, as when a newer `wait --lead` stops an older one whose pass is still going.
