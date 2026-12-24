@@ -7,11 +7,15 @@ kind: stage
 
 The binary's tell (cmd/swarm/tell.go) and its later wake (cmd/swarm/note_wake.go) read the conductor's state through internal/upgradestate's State, in their own process, where they ran `swarm.sh _upgrade-state` before.
 The `_upgrade-state` arm goes from bin/swarm.sh.
-Each read makes the herdr calls bash's upgrade_state made, so the hunks below cover two changes:
+Each read makes the herdr calls bash's upgrade_state made, so the hunks below cover three changes:
 
 - In the tell_note_*, tell_ladder_partway and step_up_auto_partway fixtures, the state read's herdr lists ran in a step of their own, labelled `[bash <tree>/bin/swarm.sh _upgrade-state ...]`, or in the wake's or the tell's background steps.
   The binary now makes them in the tell's own process, so they move to calls:fg, or to the `_note-wake` step for a wake's read.
-  Each fixture makes as many herdr lists as before.
+  Each fixture makes as many herdr lists as before, but for the two *_partway fixtures' wakes.
+- In tell_ladder_partway and step_up_auto_partway, herdr lists conduct-e idle, with no session on record, so its state is idle.
+  The base's bash read gave busy on CI (tell-switch.md says so), so its wake also ran the between-turns check and listed herdr's agents twice more.
+  The head's in-process read gives idle, so on CI its wake makes those two lists fewer.
+  On macOS the base read idle and filed two of the wake's lists under a `[?]` step; these hunks are CI's, and do not apply there.
 - The three body fixtures (conductor_note_body, ready_tell_body, story_note_body) answered `_upgrade-state` from their stub plugin root's swarm.sh.
   That answer goes, since the head never asks for it: herdr lists conduct-e's session, which the fixture's claude stub (notes_claude) reads as waiting, so the state is busy with no further read.
   The base tree still asks the stub, which says it has no answer on stderr, and the base, reading no state, skips the between-turns check's herdr list.
@@ -54,24 +58,14 @@ Each read makes the herdr calls bash's upgrade_state made, so the hunks below co
 +herdr agent list
 ```
 
-## step_up_auto_partway calls:[?] herdr agent list
-
-```diff
--herdr agent list
-```
-
-## step_up_auto_partway calls:[?] herdr agent list #2
-
-```diff
--herdr agent list
-```
-
 ## step_up_auto_partway calls:[bash <tree>/bin/swarm.sh _note-wake conduct-e <root>/proj/.swarm/inbox/conduct-e <epoch>.<token>] herdr agent list
 
 ```diff
-^
-+herdr agent list
-+herdr agent list
+-herdr agent list
+-herdr agent list
+ herdr agent list
+ herdr agent list
+ herdr agent list
 ```
 
 ## step_up_auto_partway calls:[bash <tree>/bin/swarm.sh _upgrade-state conduct-e w:5] herdr agent list
@@ -122,24 +116,14 @@ Each read makes the herdr calls bash's upgrade_state made, so the hunks below co
 +herdr agent list
 ```
 
-## tell_ladder_partway calls:[?] herdr agent list
-
-```diff
--herdr agent list
-```
-
-## tell_ladder_partway calls:[?] herdr agent list #2
-
-```diff
--herdr agent list
-```
-
 ## tell_ladder_partway calls:[bash <tree>/bin/swarm.sh _note-wake conduct-e <root>/proj/.swarm/inbox/conduct-e <epoch>.<token>] herdr agent list
 
 ```diff
-^
-+herdr agent list
-+herdr agent list
+-herdr agent list
+-herdr agent list
+ herdr agent list
+ herdr agent list
+ herdr agent list
 ```
 
 ## tell_ladder_partway calls:[bash <tree>/bin/swarm.sh _upgrade-state conduct-e w:7] herdr agent list
