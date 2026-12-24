@@ -810,6 +810,8 @@ internal/whatsnew/** cmd/swarm/whats_new*.go	tests/upgrade_test.sh tests/upgrade
 # upgrade's _scar-review entry, the lead-notes report: upgrade_detached_test.sh drives it through upgrade, and
 # optimise_test.sh runs optimise, which counts its verdicts.
 internal/scarreview/** cmd/swarm/scar_review*.go	tests/upgrade_detached_test.sh tests/optimise_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
+# upgrade's agents.tsv reader, shared by the closed check: upgrade_reads_test.sh drives it through upgrade
+internal/agentslog/** cmd/swarm/upgrade_closed*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's _upgrade-closed entry, the closed check: the upgrade tests drive it through upgrade, and
 # upgrade_reads_test.sh counts its process starts
 internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
