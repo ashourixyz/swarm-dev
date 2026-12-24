@@ -1,0 +1,213 @@
+{
+ "recorded_with": "bin/lib/lifecycle.sh's upgrade_read_s, upgrade_read_said, upgrade_skip_closed, upgrade_closed, upgrade_ident and upgrade_reopen, and bin/lib/agents.sh's recorded_session, pulled out and run under /bin/bash 3.2 (macOS) with LC_ALL=C and UPGRADE_READ_MS=1000, their binary runs on the binary built from the same tree; conductor_name stubbed as conduct-<epic>, the backlog's as conduct-backlog-proj-abc123; claude_agents as the case's claude_mode (ok prints claude, cut exits 142, fail exits 1), counting its reads; upgrade_sid as the case's sids (\"<name> <pane>\" to a session, none for any other); upgrade_epic logging \"<name> <role>\". Defaults: the agents, state, herdr and list below; want_names (upgrade_skip_closed's <want>) empty; the lead's pane w:lead.",
+ "agents": [
+  "code a claude sa",
+  "code b claude sb",
+  "conduct conduct-e claude sce",
+  "code c claude sc",
+  "code d claude sd",
+  "code x codex -"
+ ],
+ "state": {
+  "e": "w:9 c\nw:lead b\nw:10 x\n"
+ },
+ "herdr": "{\"result\":{\"agents\":[{\"name\":\"a\",\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"sa2\"}},{\"name\":\"b\",\"pane_id\":\"w:2\",\"agent_session\":{\"value\":\"sb\"}}]}}",
+ "list": [
+  "a\tw:1\tcode\told",
+  "b\tw:2\tcode\told"
+ ],
+ "cases": [
+  {
+   "id": "skip: a gone session and a missing pane, each marked with the session the check found",
+   "op": "skip",
+   "claude_mode": "ok",
+   "claude": "[{\"sessionId\": \"sb\", \"status\": \"busy\"}]",
+   "want": {
+    "stdout": "",
+    "exit": 0,
+    "dir": {
+     "closed": " a c",
+     "closed-a": "w:1 sa2\n",
+     "closed-c": "w:9 sc\n"
+    },
+    "claude_reads": 1,
+    "epics": [
+     "a code",
+     "c code"
+    ]
+   }
+  },
+  {
+   "id": "skip: a Claude list read the bound cuts",
+   "op": "skip",
+   "claude_mode": "cut",
+   "want": {
+    "stdout": "claude agents --json did not answer within 1s, so the closed check skips no agent for a gone session\n",
+    "exit": 0,
+    "dir": {
+     "closed": " c",
+     "closed-c": "w:9 sc\n",
+     "summary": "Claude Code's list of its sessions did not answer within 1s before the first round, so the closed check skipped no agent for a gone session\n"
+    },
+    "claude_reads": 1,
+    "epics": [
+     "c code"
+    ]
+   }
+  },
+  {
+   "id": "skip: a Claude list read that fails",
+   "op": "skip",
+   "claude_mode": "fail",
+   "want": {
+    "stdout": "",
+    "exit": 0,
+    "dir": {
+     "closed": " c",
+     "closed-c": "w:9 sc\n",
+     "summary": "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session\n"
+    },
+    "claude_reads": 1,
+    "epics": [
+     "c code"
+    ]
+   }
+  },
+  {
+   "id": "skip: a Claude list that is no list",
+   "op": "skip",
+   "claude_mode": "ok",
+   "claude": "{\"sessions\": []}",
+   "want": {
+    "stdout": "",
+    "exit": 0,
+    "dir": {
+     "closed": " c",
+     "closed-c": "w:9 sc\n",
+     "summary": "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session\n"
+    },
+    "claude_reads": 1,
+    "epics": [
+     "c code"
+    ]
+   }
+  },
+  {
+   "id": "skip: a check that cannot run",
+   "op": "skip",
+   "claude_mode": "ok",
+   "claude": "[{\"sessionId\": \"sb\", \"status\": \"busy\"}]",
+   "herdr_dir": true,
+   "want": {
+    "stdout": "",
+    "exit": 0,
+    "dir": {
+     "summary": "the closed check could not run (exit 1), so it skipped no agent as closed\n"
+    },
+    "claude_reads": 1,
+    "epics": []
+   }
+  },
+  {
+   "id": "skip: an empty run list reads no Claude list",
+   "op": "skip",
+   "claude_mode": "fail",
+   "list": [],
+   "want": {
+    "stdout": "",
+    "exit": 0,
+    "dir": {
+     "closed": " c",
+     "closed-c": "w:9 sc\n"
+    },
+    "claude_reads": 0,
+    "epics": [
+     "c code"
+    ]
+   }
+  },
+  {
+   "id": "closed: the marker holds ident's, and a second skip changes nothing",
+   "op": "closed",
+   "args": [
+    "a",
+    "w:1",
+    "a",
+    "w:5"
+   ],
+   "want": {
+    "stdout": "",
+    "exit": 0,
+    "dir": {
+     "closed": " a",
+     "closed-a": "w:1 sa\n"
+    },
+    "claude_reads": 0,
+    "epics": []
+   }
+  },
+  {
+   "id": "ident: herdr's session for the pane",
+   "op": "ident",
+   "args": [
+    "a",
+    "w:1"
+   ],
+   "sids": {
+    "a w:1": "sh"
+   },
+   "want": {
+    "stdout": "w:1 sh\n",
+    "exit": 0,
+    "dir": {},
+    "claude_reads": 0,
+    "epics": []
+   }
+  },
+  {
+   "id": "ident: agents.tsv's session when herdr has none",
+   "op": "ident",
+   "args": [
+    "a",
+    "w:1"
+   ],
+   "want": {
+    "stdout": "w:1 sa\n",
+    "exit": 0,
+    "dir": {},
+    "claude_reads": 0,
+    "epics": []
+   }
+  },
+  {
+   "id": "reopen: a new agent in a changed pane, and one with the same ident",
+   "op": "reopen",
+   "list": [
+    "a\tw:1\tcode\told",
+    "conduct-e\tw:4\tconduct\told",
+    "b\tw:2\tcode\told",
+    "d\tw:8\tcode\told"
+   ],
+   "dir": {
+    "closed-a": "w:1 sa\n",
+    "closed-conduct-e": "w:3 sce\n",
+    "hand-conduct-e": "/x/hand.md",
+    "asked-conduct-e": "prompt",
+    "ready-conduct-e": "",
+    "closed-d": "w:7 sd\n",
+    "closed": " a conduct-e d"
+   },
+   "want": {
+    "stdout": "reopened=[ conduct-e]\n",
+    "exit": 0,
+    "dir": {
+     "closed": " a",
+     "closed-a": "w:1 sa\n",
+     "summary": "conduct-e: a new agent in pane w:4 took its name after it was skipped as closed, so it is moved\nd: a new agent in pane w:8 took its name after it was skipped as closed, so it is moved\n"
+    },
+    "claude_reads": 0,
+    "epics": []
+   }
+  }
+ ]
+}
