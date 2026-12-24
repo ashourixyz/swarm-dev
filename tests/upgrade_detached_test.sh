@@ -6,7 +6,7 @@
 # skipped on a TERM, told nothing. The run ends at its end (its limit plus its stop), however long a
 # herdr call takes: a start that hangs through a TERM is KILLed there, and the last line says time limit
 # and names the agents not moved, its alarm killed or not; a TERM or an INT while one hangs ends every process of the run within
-# a few seconds; either way the project is let go. A KILL to the worker's process group still ends the
+# a few seconds; either way the project is let go. A KILL to the worker's process group, or to the worker alone, still ends the
 # rounds' group. A restart is not begun with less than a round left before the end. A failing or
 # unreadable list from herdr or Claude Code waits for the next round. claude and herdr are stubs on PATH
 # (upgrade_fixture.sh).
@@ -252,6 +252,21 @@ check "a KILL to the worker's process group ends the rounds' group too, the hung
   "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15)) && echo yes || echo "no, ${took}s")"
 hang_clean
 rm -f "${P}/.swarm/upgrade.pid" "${P}/.swarm/inbox/conduct-e.upgrade"   # a KILLed run leaves both, as the docs say
+
+# --- A KILL to the executing worker alone (the one child of the run's pid, which runs the rounds:
+# bash's dispatch child) runs no trap either, yet the rounds' group ends within a few seconds, the hung
+# call's included: its guard sees its parent gone. Only the rounds' groups are read: the worker's alarm
+# shares the run's own group and waits out its time, which hang_clean then KILLs. Without the guard the
+# rounds would run on, the hung call with them.
+hang_start
+worker="$(pgrep -P "${UPID:-1}" | paste -sd' ' -)" || worker=""
+all="${pgids}"; pgids="$(tr , '\n' <<< "${all}" | grep -vx "${UPID:-1}" | paste -sd, -)" || pgids=""
+hang_wait 30 -KILL "${worker:-none}"   # never 0: the test's own group
+check "a KILL to the executing worker alone ends the rounds' group too, the hung call's included" "1|1|yes|yes|||yes" \
+  "${started}|$(wc -w <<< "${worker}" | tr -d ' ')|$([[ -n "${pgids}" ]] && echo yes || echo "no rounds group seen")|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15)) && echo yes || echo "no, ${took}s")"
+pgids="${all}"
+hang_clean
+rm -f "${P}/.swarm/upgrade.pid" "${P}/.swarm/inbox/conduct-e.upgrade"
 
 # --- A restart is not begun with less than a round left before the run's end: its ctrl+c cannot be
 # taken back. With nap's scale at 0.5 a round is 30 s, past this run's end, so no agent is sent a key,
