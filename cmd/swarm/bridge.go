@@ -82,6 +82,19 @@ const bridgePoll = 10 * time.Millisecond
 // swarm would. Any other program that leaves the group (setsid) is out of its reach, as it is out of
 // within's.
 func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, args ...string) int {
+	return c.bridgeGroupRun(ctx, 0, stdout, name, args...)
+}
+
+// bridgeJoined is bridgeWithin with bash in the process group pgid leads (signalsJoinGroupAttr), as
+// upgrade's fresh start runs swarm.sh restart in the group its guard leads (upgrade.go), so the guard's
+// KILL reaches it too. Once ctx ends, bash alone is KILLed, as the group is its owner's to end.
+func (c *call) bridgeJoined(ctx context.Context, pgid int, stdout io.Writer, name string, args ...string) int {
+	return c.bridgeGroupRun(ctx, pgid, stdout, name, args...)
+}
+
+// bridgeGroupRun is bridgeWithin, bash in a group of its own for a pgid of 0, else in pgid's
+// (bridgeJoined).
+func (c *call) bridgeGroupRun(ctx context.Context, pgid int, stdout io.Writer, name string, args ...string) int {
 	if ctx.Err() != nil {
 		return bridgeCutExit
 	}
@@ -94,6 +107,9 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	cmd := exec.Command("bash", append([]string{script, name}, args...)...)
 	c.bridgeWire(cmd, stdout)
 	cmd.SysProcAttr = signalsGroupAttr()
+	if pgid > 0 {
+		cmd.SysProcAttr = signalsJoinGroupAttr(pgid)
+	}
 	if err := cmd.Start(); err != nil {
 		return c.bridgeExit(err, script, name)
 	}
@@ -108,7 +124,11 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	// The group's id is bash's pid. Wait has not returned, so a child of bash still holds the group.
 	grace, stop := context.WithTimeout(context.Background(), bridgeGrace)
 	defer stop()
-	signalsEndGroup(cmd.Process.Pid, bridgeGrace, bridgePoll)
+	if pgid > 0 {
+		_ = cmd.Process.Kill()
+	} else {
+		signalsEndGroup(cmd.Process.Pid, bridgeGrace, bridgePoll)
+	}
 	select {
 	case err := <-waited:
 		// The group was killed at the deadline, so the error says no more than that.

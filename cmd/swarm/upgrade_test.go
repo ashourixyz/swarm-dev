@@ -406,3 +406,46 @@ func TestUpgradeEntryKillLeavesNoStub(t *testing.T) {
 		t.Errorf("stub processes %v still run 5s after the entry was KILLed", left)
 	}
 }
+
+// upgradeEntryTestFresh is upgrade_test.sh's last fresh-start case: neither herdr nor agents.tsv gives
+// b1 a session, so once its claude exits its pane is closed and swarm.sh restart b1 starts a fresh
+// builder in pane w:f1; restart's own reads (gh, origin, Claude Code's version, the new pane) are stubs
+// in front of the fixture's.
+const upgradeEntryTestFresh = `FB="${H}/fresh-bin"; mkdir -p "${FB}"
+printf '#!/bin/sh\nH="%s"\n' "${H}" | tee "${FB}/herdr" "${FB}/claude" > "${FB}/gh"
+cat >> "${FB}/herdr" <<'STUB'
+case "$1 $2" in
+  "pane close") echo "pane close $3" >> "$H/herdr.log"; grep -v " $3 " "$H/agents" > "$H/agents.new"; mv "$H/agents.new" "$H/agents" ;;
+  "tab create"|"pane split") echo "$*" >> "$H/herdr.log"; echo '{"result":{"root_pane":{"pane_id":"w:f1"},"pane":{"pane_id":"w:f1"}}}' ;;
+  "agent start") "$H/bin/herdr" "$@"; [ "$3" != b1 ] || echo "b1 w:f1 -" >> "$H/agents" ;;
+  *) exec "$H/bin/herdr" "$@" ;;
+esac
+STUB
+cat >> "${FB}/claude" <<'STUB'
+[ "$1" != --version ] || { echo "2.1.300 (Claude Code)"; exit 0; }
+exec "$H/bin/claude" "$@"
+STUB
+cat >> "${FB}/gh" <<'STUB'
+case "$1 $2" in "pr list") echo '[]' ;; *) exit 1 ;; esac
+STUB
+chmod +x "${FB}/herdr" "${FB}/claude" "${FB}/gh"
+"${GIT[@]}" init -q --bare "${H}/origin.git"; git -C "${P}" remote add origin "${H}/origin.git"; git -C "${P}" push -q origin HEAD
+printf '2026-10-22\tcode\tb1\tclaude\tsonnet\thigh\t-\n' >> "${P}/.swarm/agents.tsv"
+sed -i.bak 's/^b1 w:b1 s1$/b1 w:b1 -/' "${H}/agents"
+for n in conduct-e b2; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
+ENVV+=(HERDR_WORKSPACE_ID=w PATH="${FB}:${H}/bin:${H}/old/0.21.0/bin:${H}/shared:${PATH}")`
+
+// If the fresh start were left unwired, or its swarm.sh restart child did not run, b1 would stay on
+// 0.21.0 with its pane open, and this goes red; the lines are bash's.
+func TestUpgradeEntryStartsAFreshBuilder(t *testing.T) {
+	t.Parallel()
+	f := upgradeEntryTestSetup(t, upgradeEntryTestFresh)
+	rc, out := f.run(t, "e")
+	moved := "b1: 0.21.0 -> " + f.v + ", started fresh from a handover brief: no session to resume"
+	if got, want := upgradeEntryTestLast(out), "upgrade done: 1 moved, 0 left (exit 0)"; rc != 0 || got != want || !strings.Contains(out, moved) {
+		t.Errorf("exit %d, tally %q; want 0, %q and the line %q, in:\n%s", rc, got, want, moved, out)
+	}
+	if log := f.log(); !strings.Contains(log, "pane close w:b1") || !strings.Contains(log, "agent start b1 --kind claude --pane w:f1") {
+		t.Errorf("b1's pane was not closed and a fresh b1 started in w:f1:\n%s", log)
+	}
+}

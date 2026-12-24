@@ -5,8 +5,9 @@ package main
 // internal/upgradeone and internal/upgradestate, each Deps filled here in process. Every step the bash
 // ran as a binary entry of its own (the closed check, the round's table, the turn's end, the session a
 // /clear moved to, the resume start, the pid lock, what changed and the scar review) is a package or a
-// func of this binary called here; only the guard of each process group runs as a process of its own
-// (upgrade_guard.go), as a KILL to this one must not end it too. Nothing runs it yet: it is registered as a
+// func of this binary called here. Two run as processes of their own: the guard of each process group
+// (upgrade_guard.go), as a KILL to this one must not end it too, and the fresh start's swarm.sh restart,
+// in the rounds' guard's group, as bash ran it. Nothing runs it yet: it is registered as a
 // fixture, with no marker under bin/ported/, so bin/swarm.sh's dispatch still runs bash's upgrade, until
 // upg-switch adds the marker.
 
@@ -29,7 +30,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
-	"github.com/redscaresu/swarm-dev/internal/agentslog"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/conduct"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
@@ -37,6 +37,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/pidlock"
 	"github.com/redscaresu/swarm-dev/internal/plugin"
+	"github.com/redscaresu/swarm-dev/internal/restart"
 	"github.com/redscaresu/swarm-dev/internal/resumestart"
 	"github.com/redscaresu/swarm-dev/internal/start"
 	"github.com/redscaresu/swarm-dev/internal/startcheck"
@@ -44,6 +45,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/upgrade"
 	"github.com/redscaresu/swarm-dev/internal/upgradeclosed"
 	"github.com/redscaresu/swarm-dev/internal/upgradeflags"
+	"github.com/redscaresu/swarm-dev/internal/upgradefresh"
 	"github.com/redscaresu/swarm-dev/internal/upgradehand"
 	"github.com/redscaresu/swarm-dev/internal/upgradeone"
 	"github.com/redscaresu/swarm-dev/internal/upgraderound"
@@ -86,11 +88,6 @@ const (
 	upgradeWireNotesStdin  = "-"
 	upgradeWireUpgradeFlag = "--upgrade"
 )
-
-// upgradeWireNoFresh is why the fresh start refuses until internal/upgradefresh fills it: upg-fresh-go
-// (PR 2806) is not on this branch, and reaches it through main. The refusal comes before any key, so
-// such a builder keeps its claude and is left, its line naming its story and this.
-var upgradeWireNoFresh = errors.New("upgrade's fresh start is not in this binary yet")
 
 func init() {
 	// A fixture, so it needs no marker under bin/ported/: bin/swarm.sh's dispatch still runs bash's
@@ -793,15 +790,11 @@ func (w *upgradeWire) oneDeps(p upgraderun.Plan) upgradeone.Deps {
 			defer w.live()
 			h.AgentWaitIdle(pane, ms, time.Duration(ms)*time.Millisecond+upgradeWireWaitSlack)
 		},
-		State:   w.state,
-		Version: w.version,
-		Path:    w.path,
-		Env:     func(name, role string) (string, error) { return w.ask.Env(name, role, w.list.Epic(name, role)) },
-		Fresh: upgradeone.Fresh{
-			Story: w.freshStory,
-			Check: func(string) error { return upgradeWireNoFresh },
-			End:   func(upgradeone.Agent, string, string, string) error { return upgradeWireNoFresh },
-		},
+		State:      w.state,
+		Version:    w.version,
+		Path:       w.path,
+		Env:        func(name, role string) (string, error) { return w.ask.Env(name, role, w.list.Epic(name, role)) },
+		Fresh:      w.fresh(h),
 		ResumeFile: w.resumeFile,
 		Clean:      startenv.Deps{Store: c.store, Shells: h, Panes: h, Nap: cleanEnvNap},
 		Start: startenv.Start{Pid: strconv.Itoa(os.Getpid()), Project: c.frame.project, Shell: cleanEnvShell(os.Environ()),
@@ -821,27 +814,47 @@ func (w *upgradeWire) oneDeps(p upgraderun.Plan) upgradeone.Deps {
 	}
 }
 
-// freshStory is upgrade_story: the slug of the one story of the round's table that name builds, when
-// agents.tsv's newest line for name has a builder role; false for any other agent, and when two rows
-// name it, as which story it builds is not known. Check then refuses the fresh start until
-// internal/upgradefresh fills it, so the line names that story and why, before any key is sent.
-func (w *upgradeWire) freshStory(name string) (string, bool) {
-	role := ""
-	for _, r := range agentslog.Newest(upgradeStatusRead(w.c, w.c.frame.agentsLog)) {
-		if r.Name == name {
-			role = r.Role
-		}
+// fresh is upg-fresh-go's fresh start (internal/upgradefresh), over the rounds' runner h: restart's
+// check in process, then swarm.sh restart as a child in the rounds' guard's group, under the stop
+// context, as bash's ran in the rounds' group with no bound of its own.
+func (w *upgradeWire) fresh(h herdr.Runner) upgradeone.Fresh {
+	c := w.c
+	f := upgradefresh.Fresh{
+		Record: w.rec, Err: c.stderr, Store: c.store, VersionsDir: w.versions,
+		BuilderRoles: strings.Fields(c.frame.builderRoles),
+		Agents:       func() string { return upgradeStatusRead(c, c.frame.agentsLog) },
+		Rows:         func() []upgraderound.Row { return w.list.Rows },
+		Version:      w.version,
+		RestartCheck: func(slug string) error {
+			w.live()
+			defer w.live()
+			rw, err := newRestartWire(w.sub(nil, io.Discard, io.Discard, slug))
+			if err != nil {
+				return err
+			}
+			return restart.Check(w.ctx(), rw.deps(), slug)
+		},
+		PaneClose: func(pane string, bound time.Duration) (string, string, error) {
+			w.live()
+			defer w.live()
+			return h.PaneClose(pane, bound)
+		},
+		Restart: func(path, slug string) (string, error) {
+			w.live()
+			defer w.live()
+			var out bytes.Buffer
+			sub := w.sub(nil, &out, &out).bridgeWith(bridgeVars{set: []string{upgradeWirePath + "=" + path}})
+			rc := sub.bridgeJoined(w.ctx(), h.Pgid, &out, restartEntry, slug)
+			w.live() // a run the stop cut may still have children writing to out: it is never read then
+			if rc != 0 {
+				return out.String(), errors.New("swarm.sh restart " + slug + " exited " + strconv.Itoa(rc))
+			}
+			return out.String(), nil
+		},
 	}
-	if !slices.Contains(strings.Fields(w.c.frame.builderRoles), role) {
-		return "", false
-	}
-	slug, n := "", 0
-	for _, r := range w.list.Rows {
-		if r.Builder == name {
-			slug, n = r.Slug, n+1
-		}
-	}
-	return slug, n == 1
+	return upgradeone.Fresh{Story: f.Story, Check: f.Check, End: func(a upgradeone.Agent, slug, path, version string) error {
+		return f.End(upgradefresh.FreshStart{Name: a.Name, Pane: a.Pane, Slug: slug, Path: path, Version: version})
+	}}
 }
 
 // path is upgrade_path: this version's bin first, every other plugin root's gone.
