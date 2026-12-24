@@ -1053,8 +1053,25 @@ A read that fails keeps the line the last poll saw for that story.
 A poll whose herdr list failed keeps every `unpushed:` line it saw last.
 The line goes once the builder pushes.
 
+**A builder left idle with uncommitted edits wakes the lead too.** `wait --lead` prints, after the `unpushed:` lines:
+
+- `idle-builder: <slug> (idle <N> min with uncommitted edits and no background task running), exit: swarm.sh tell <slug> nudge <file>`
+
+It catches a builder whose background test run ended without Claude Code telling it, so it sits idle and waits for news that never comes.
+A ready story's builder gets the line when it has been idle in a pane of the poll's herdr list for `queue_minutes`, counted from the first poll that saw it so.
+In that time no poll saw it working, saw its session do newer own work (its subagents' logs count too), or saw a background task of its session running.
+Its worktree must hold a change `git status --porcelain --untracked-files=normal` lists, and no test suite may run under its pane.
+A builder that a `stuck:` or `unpushed:` line names this poll, or that LEAD_SEEN has a `prompt:` line for, gets only that line, and its clock starts again.
+`<N>` is `queue_minutes`, never the minutes that passed, so the line reads the same on every poll and wakes the lead once.
+The clock lives in `.swarm/lead/idle-builders`, one `<slug> <own work or -> <first idle poll>` line per builder, rewritten by each poll that changes it.
+The poll shares the `stuck:` lines' one `claude agents --json` read, and runs the test-run and git reads only once a builder's record is `queue_minutes` old.
+A state or git read that fails keeps the line the last poll saw for that builder, and a poll whose herdr list failed keeps every `idle-builder:` line it saw last.
+A session log that cannot be read shows no own work and no background task, as the `stuck:` lines read it.
+The lead clears it: it writes a file telling the builder it has sat idle with uncommitted edits and no background task, asking it to read any background output and carry on, and sends it with the exit's `swarm.sh tell <slug> nudge <file>`.
+The line goes once the builder works again.
+
 **A conductor's note to the lead wakes the lead too.** A conductor that needs the lead between its reports writes `.swarm/inbox/to-lead-<epic>-<topic>.md`, as its brief says, since `swarm.sh tell` sends a note only to a conductor.
-For each such file, `wait --lead` prints, after the `unpushed:` lines:
+For each such file, `wait --lead` prints, after the `idle-builder:` lines:
 
 - `note: <file>: <its first non-empty line>, exit: read it, then delete it`
 
@@ -1716,6 +1733,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a review agent idle past the stop grace with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it after `stall_minutes`
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
+- a ready story's builder idle `queue_minutes` with uncommitted edits and no background task running (`idle-builder: <slug> (idle <N> min with uncommitted edits and no background task running), exit: swarm.sh tell <slug> nudge <file>`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
 - a story PR the merge queue dropped that no `swarm.sh merge` waits on (`queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no swarm.sh merge waits on it), exit: <exit>`)
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)

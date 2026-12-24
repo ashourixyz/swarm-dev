@@ -7,6 +7,7 @@ package leadagents
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -56,6 +57,9 @@ type QueueDeps struct {
 	// QueueDropped, Restack, MainRed, Reported, Sign and Unpushed are queue_dropped_lines,
 	// restack_lines, main_red_lines, reported_lines, sign_blocked_lines and unpushed_lines.
 	QueueDropped, Restack, MainRed, Reported, Sign, Unpushed QueueProducer
+	// IdleBuilder is the idle-builder: lines (IdleBuilderLines), given the slugs this poll's stuck: and
+	// unpushed: lines named, so a builder one of them names gets only that line.
+	IdleBuilder func(named []string) ([]string, int)
 	// ToLead is the note: lines of the conductors' notes to the lead (ToLeadLines), which no bash read.
 	ToLead QueueProducer
 }
@@ -67,7 +71,8 @@ type QueueDeps struct {
 //   - held: <slug> (<cause>) for each story with held_for:, else escalated: <slug> for one escalated.
 //     A held_for: read that fails fails the queue with its status.
 //   - Then the review lines over the holds, the idle: lines, the no-agent lines, then stop, review-idle,
-//     plan, stuck, PR, queue-dropped, restack, main-red, reported, sign-blocked, unpushed and note lines.
+//     plan, stuck, PR, queue-dropped, restack, main-red, reported, sign-blocked, unpushed, idle-builder
+//     and note lines. The idle-builder: lines get the slugs the stuck: and unpushed: lines named.
 //   - A failed idle check warns on stderr and gives the idle: lines LEAD_SEEN has, so the queue keeps
 //     what the last poll saw. A no-agent status, whatever it is, fails nothing.
 //   - Every other producer's failure fails the queue with its status: no later producer runs.
@@ -120,13 +125,32 @@ func Queue(d QueueDeps) ([]string, int) {
 		return append(out, lines...), rc
 	}
 	out = append(out, lines...)
-	for _, p := range []QueueProducer{d.QueueDropped, d.Restack, d.MainRed, d.Reported, d.Sign, d.Unpushed, d.ToLead} {
+	for _, p := range []QueueProducer{d.QueueDropped, d.Restack, d.MainRed, d.Reported, d.Sign, d.Unpushed} {
+		if lines, rc = p(); rc != 0 {
+			return append(out, lines...), rc
+		}
+		out = append(out, lines...)
+	}
+	// lines is the last producer's, the unpushed: lines.
+	idle := func() ([]string, int) { return d.IdleBuilder(queueNamed(slices.Concat(stuck.Lines, lines))) }
+	for _, p := range []QueueProducer{idle, d.ToLead} {
 		if lines, rc = p(); rc != 0 {
 			return append(out, lines...), rc
 		}
 		out = append(out, lines...)
 	}
 	return out, 0
+}
+
+// queueNamed is the slug each line names, its second word: `stuck: <slug> ...`, `unpushed: <slug> ...`.
+func queueNamed(lines []string) []string {
+	var slugs []string
+	for _, l := range lines {
+		if f := strings.Fields(l); len(f) > 1 {
+			slugs = append(slugs, f[1])
+		}
+	}
+	return slugs
 }
 
 // queueSlug is `basename <story> .md`: the file's name less its .md, kept whole when that is all.

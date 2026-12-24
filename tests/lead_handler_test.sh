@@ -18,6 +18,7 @@ HOME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SWARM="${HOME_DIR}/bin/swarm.sh"
 KINDS="held|escalated|merge|kept|no-agent|no-review|step-up failed|unsent brief|idle|prompt|unmerged|conflict|planned|plan-missing|plan-stalled"
 KINDS+="|unread"
+KINDS+="|idle-builder"
 GAPS=""   # none now: every kind has its arm
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
@@ -129,6 +130,11 @@ board() {
                   echo '{"summary":"s"}' > "${P}/.swarm/lh-s/survey.json.partial"
                   perl -e 'my $t = time - 3660; utime $t, $t, @ARGV' "${P}/.swarm/lh-s/started/survey-lh-s" "${P}/.swarm/lh-s/survey.json.partial"
                   echo '{"name":"survey-lh-s","agent_status":"working","pane_id":"w:p1"}' > "${ROOT}/agents" ;;
+    # A ready story's builder idle in pane w:p1 for an hour (its record), with an untracked file in its worktree.
+    idle-builder) story lh-s "kind: code" "status: ready"; echo "w:p1 lh-s" > "${P}/.swarm/state/tab"
+                  echo '{"name":"lh-s","agent_status":"idle","pane_id":"w:p1"}' > "${ROOT}/agents"
+                  git init -q "${ROOT}/proj-wt/lh-s"; echo edit > "${ROOT}/proj-wt/lh-s/edit.txt"
+                  echo "lh-s - $(( $(date +%s) - 3600 ))" > "${P}/.swarm/lead/idle-builders" ;;
     *) echo "FAIL no board for kind ${1}: add one"; fails=$((fails + 1)) ;;
   esac
 }

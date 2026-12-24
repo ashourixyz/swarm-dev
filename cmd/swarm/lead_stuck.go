@@ -14,8 +14,8 @@ package main
 //     and the test run under the builder's pane (internal/testrun);
 //   - review_pass, `claude agents --json` and `herdr pane process-info` through the _lead-reads bridge
 //     (lead_reads.go). review_pass is asked of every open PR in one bash start, at the first question.
-//     The claude read is made once a run, and the process info once for each pane, each only when a
-//     candidate gets that far.
+//     The claude read is made once a poll (leadStuckClaude), which the queue shares with its idle-builder:
+//     lines, and the process info once for each pane, each only when a candidate gets that far.
 //
 // A review_pass read that fails fails the entry with exit 1, and it prints no line. So the queue fails
 // as a die inside the bash's stuck_lines did, and wait --lead keeps LEAD_SEEN as the last good poll left it. A claude or
@@ -97,7 +97,7 @@ func leadStuck(c *call) int {
 	}
 	defer w.close(false)
 	// The entry prints no PR line, so it names no unsettled conflict.
-	stuck, err := leadStuckRun(c, w, list, agentsOK, 0)
+	stuck, err := leadStuckRun(c, w, list, agentsOK, 0, leadStuckNewClaude(c))
 	w.flush()
 	if err != nil {
 		return c.die(1, leadStuckEntry+": "+err.Error())
@@ -111,7 +111,8 @@ func leadStuck(c *call) int {
 // to skip) and the conflicts no earlier heads pass read (for the PR lines to hold back), or an error,
 // with no lines, when SWARM_STUCK_MINUTES is not a whole number or the review_pass read failed.
 // StuckLines has rewritten pr-heads by then, as bash's stuck_lines did on every poll.
-func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool, prsAt int64) (leadagents.Stuck, error) {
+// The claude read is claude's, which the queue shares with its idle-builder: lines.
+func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool, prsAt int64, claude *leadStuckClaude) (leadagents.Stuck, error) {
 	minutes, err := leadStuckMinutes(os.Getenv(leadStuckMinutesEnv))
 	if err != nil {
 		return leadagents.Stuck{}, err
@@ -128,7 +129,6 @@ func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool, prsAt int64)
 		return stories
 	}
 	passes := &leadLinesPasses{run: leadLinesReads(c), pairs: func() []leadReadsPair { return leadLinesPairs(c, prs, board()) }}
-	quiet := leadStuckQuiet(c)
 	agents := &leadStuckList{list: list, own: w.ownPanes}
 	stuck := leadagents.StuckLines(leadagents.StuckDeps{
 		Store: c.store, EventsLog: c.frame.eventsLog, LeadPRs: prs, PRHeads: dir + leadStuckHeadsFile,
@@ -137,19 +137,14 @@ func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool, prsAt int64)
 			data, _ := c.store.ReadFile(prs)
 			return prqueue.StoryPRRows(board(), string(data), c.frame.agentKinds)
 		},
-		ReviewPass: passes.pass,
-		Name:       func(slug string) string { return agentnames.Cut(slug, report.AgentNameMax) },
-		Pane:       agents.pane,
-		ClaudeAgents: func(bound time.Duration) (string, error) {
-			return leadReadsClaudeAgents(quiet, leadStuckSeconds(bound))
-		},
-		State:       func(name, claude string) string { return leadStuckSession(c, name, claude) },
-		AgentStatus: agents.status,
-		BgRunning:   func(name string) bool { return leadPlansBgRunning(c, name) },
-		TestRun: func(pane string, bound time.Duration) bool {
-			info, err := leadReadsProcessInfo(quiet, pane, leadStuckSeconds(bound))
-			return err == nil && testrun.Running(info, herdr.Runner{})
-		},
+		ReviewPass:   passes.pass,
+		Name:         func(slug string) string { return agentnames.Cut(slug, report.AgentNameMax) },
+		Pane:         agents.pane,
+		ClaudeAgents: claude.read,
+		State:        func(name, claude string) string { return leadStuckSession(c, name, claude) },
+		AgentStatus:  agents.status,
+		BgRunning:    func(name string) bool { return leadPlansBgRunning(c, name) },
+		TestRun:      leadStuckTestRun(c),
 	})
 	if passes.err != nil {
 		return leadagents.Stuck{}, passes.err
@@ -183,6 +178,67 @@ func leadStuckQuiet(c *call) leadReadsRunner {
 		rc.stdin, rc.stderr, rc.frame.dieFile = stdin, io.Discard, ""
 		return rc.swarm(stdout, leadLinesReadsArm, args...)
 	}
+}
+
+// leadStuckClaude is the poll's one `claude agents --json` read through run, made at the first ask
+// within that ask's bound and kept for every later ask, whatever its bound.
+type leadStuckClaude struct {
+	run  leadReadsRunner
+	out  string
+	err  error
+	done bool
+}
+
+// leadStuckNewClaude is a claude read not yet made, through leadStuckQuiet's runner.
+func leadStuckNewClaude(c *call) *leadStuckClaude { return &leadStuckClaude{run: leadStuckQuiet(c)} }
+
+// read is the claude read's output and error, the read made on the first call.
+func (l *leadStuckClaude) read(bound time.Duration) (string, error) {
+	if !l.done {
+		l.done = true
+		l.out, l.err = leadReadsClaudeAgents(l.run, leadStuckSeconds(bound))
+	}
+	return l.out, l.err
+}
+
+// leadStuckTestRun is stuck_test_run over leadStuckQuiet's runner: whether a test suite runs under
+// pane's shell, with herdr's process info read within bound; a read that fails or hangs sees no run.
+func leadStuckTestRun(c *call) func(pane string, bound time.Duration) bool {
+	quiet := leadStuckQuiet(c)
+	return func(pane string, bound time.Duration) bool {
+		info, err := leadReadsProcessInfo(quiet, pane, leadStuckSeconds(bound))
+		return err == nil && testrun.Running(info, herdr.Runner{})
+	}
+}
+
+// The builder states the idle-builder: lines read as stuck: reads them: session_state's, or herdr's
+// word after herdr: when no session answers.
+const (
+	leadStuckHerdrState = "herdr:"
+	leadStuckHerdrDone  = "done"
+	leadStuckClaudeWait = 10 * time.Second // stuck.go's stuckReadWait, the claude read's bound
+)
+
+// leadStuckIdle is the idle-builder: lines' builder-state read, as the stuck: lines read it: session_state
+// over the poll's one claude read, or herdr's word in the poll's list when no session is recorded. It
+// is idle for idle, herdr:idle and herdr:done, and an error for unknown and herdr:unknown, which keep
+// the line the last poll saw. A claude read that failed is "", which session_state reads as unknown.
+func leadStuckIdle(c *call, agents *leadStuckList, claude *leadStuckClaude, name string) (bool, error) {
+	out, err := claude.read(leadStuckClaudeWait)
+	if err != nil {
+		out = ""
+	}
+	st := leadStuckSession(c, name, strings.TrimRight(out, "\n"))
+	if st == sessionHerdr {
+		st = leadStuckHerdrState + agents.status(name)
+	}
+	switch st {
+	case sessions.StateIdle, leadStuckHerdrState + sessions.StateIdle, leadStuckHerdrState + leadStuckHerdrDone:
+		return true, nil
+	case sessions.StateUnknown, leadStuckHerdrState + sessions.StateUnknown:
+		return false, errors.New("builder " + name + "'s state is " + st)
+	}
+	return false, nil
 }
 
 // leadStuckSession is `session_state <name> <claude>` over the poll's one claude read, as the

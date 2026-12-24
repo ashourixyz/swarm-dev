@@ -2,7 +2,7 @@ package leadagents
 
 // idlebuilder.go is wait --lead's idle-builder: line: a builder that sits idle with uncommitted edits
 // and no background task running, as three sat 3 h on test runs whose end was never delivered.
-// Nothing calls it yet; lead-idle-builder wires it into Queue.
+// Queue runs it after the unpushed: lines, and _lead-queue (cmd/swarm/lead_queue.go) wires its reads.
 
 import (
 	"path/filepath"
@@ -74,7 +74,7 @@ type idlebuilderRun struct {
 //
 // N is QueueMinutes, never the minutes that passed, so the line reads the same each poll and wakes the
 // lead once. The clock is the lead's own sight of the builder, never its own work's time, so a task
-// that ended a moment ago never counts as long idle. Record holds the clock, rewritten each poll: a
+// that ended a moment ago never counts as long idle. Record holds the clock, rewritten each poll that changes it: a
 // builder seen working, with a task running, a test run, newer own work or another line to the lead
 // loses its record, so its clock starts again. The checks go cheapest first: in the poll's herdr list, idle, named by no stuck:
 // or unpushed: line this poll, no prompt: line in LEAD_SEEN, its own work, its tasks; then, once its
@@ -91,7 +91,8 @@ func IdleBuilderLines(d IdleBuilderDeps) []string {
 		}
 		return r.lines
 	}
-	for _, l := range signLines(d.Store, d.Record) {
+	was := signLines(d.Store, d.Record)
+	for _, l := range was {
 		// A line of another form, or whose first idle poll is no number, is no record.
 		if f := strings.Fields(l); len(f) == idlebuilderFields && stuckIsNum(f[2]) {
 			r.old[f[0]] = f
@@ -100,8 +101,9 @@ func IdleBuilderLines(d IdleBuilderDeps) []string {
 	for _, c := range d.Candidates() {
 		r.check(c)
 	}
-	if d.Store.MkdirAll(filepath.Dir(d.Record)) == nil {
-		_ = d.Store.WriteAtomic(d.Record, []byte(r.rec.String()))
+	// A record the poll leaves as it was is not written, so a poll with no idle builder makes no file.
+	if rec := r.rec.String(); rec != idlebuilderJoin(was) && d.Store.MkdirAll(filepath.Dir(d.Record)) == nil {
+		_ = d.Store.WriteAtomic(d.Record, []byte(rec))
 	}
 	return r.lines
 }
@@ -189,6 +191,15 @@ func (r *idlebuilderRun) keep(slug string) {
 		}
 	}
 	r.write(r.old[slug])
+}
+
+// idlebuilderJoin is lines as write wrote them, each with its newline.
+func idlebuilderJoin(lines []string) string {
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString(l + "\n")
+	}
+	return b.String()
 }
 
 // write adds a record line, none for an empty one.

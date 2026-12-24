@@ -563,6 +563,10 @@ Repeat until a step below says stop:
      Then write a file telling it to commit and push now, as its codex round was clean, and send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background.
      It should open its PR and leave the rest of the run going, as its brief says.
      The line goes once it pushes.
+     An `idle-builder: <slug> (idle <N> min with uncommitted edits and no background task running), exit: swarm.sh tell <slug> nudge <file>`
+     line names a ready story's builder that has sat idle `queue_minutes` with uncommitted edits and no background task running, often on a background run whose end never reached it.
+     Write a file saying it has sat idle with uncommitted edits and no background task, and asking it to read any background output and carry on, then run the exit.
+     The line goes once it works again.
      A `note: <file>: <its first non-empty line>, exit: read it, then delete it` line is a conductor's note to you, which it wrote because `swarm.sh tell` sends no note to the lead.
      Read the whole file, act on it as on the same news in the conductor's report, then delete the file.
      The line comes again only when the note's first line changes or the conductor writes the note again after you deleted it. A

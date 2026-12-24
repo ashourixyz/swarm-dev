@@ -369,3 +369,102 @@ shift 2; while [ $# -ge 2 ]; do printf 'review-pass\t%s\t%s\t0\n' "$1" "$2"; shi
 		t.Errorf("a later pass: unsettled %q, lines %q; want none and %q", set, lines, conflict)
 	}
 }
+
+// leadQueueTestIdle is a poll's scene for the idle-builder: lines under root/proj: the ready code stories
+// a and c (leadLinesTestPRs, whose PR for c is CONFLICTING, its conflict first seen long ago), each
+// builder idle in its pane in herdr's list and in claude's, with session s-<slug> in agents.tsv, a's
+// worktree a git repo holding an untracked file, and a plugin root whose swarm.sh answers the claude
+// read, counting each in root/claude.n, and review_pass, and fails any other read.
+func leadQueueTestIdle(t *testing.T) (*leadQueueRun, string) {
+	t.Helper()
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	leadLinesTestPRs(t, proj)
+	nextTestWrite(t, filepath.Join(proj, ".swarm", "lead", "pr-heads"), "c h2 1700000000 1700000000\n")
+	baseGit(t, root, "init", "-q", proj)
+	wt := filepath.Join(root, "proj-wt", "a")
+	baseGit(t, root, "init", "-q", wt)
+	nextTestWrite(t, filepath.Join(wt, "edit.txt"), "an edit\n")
+	var tsv strings.Builder
+	for _, s := range []string{"a", "c"} {
+		nextTestWrite(t, filepath.Join(proj, ".swarm", "state", s), "w:"+s+" "+s+"\n")
+		tsv.WriteString("2026-12-01\tcode\t" + s + "\tclaude\tsonnet\thigh\ts-" + s + "\n")
+	}
+	nextTestWrite(t, filepath.Join(proj, ".swarm", "agents.tsv"), tsv.String())
+	count := filepath.Join(root, "claude.n")
+	script := `case "$1 $2" in
+  "_lead-reads claude-agents") echo x >> ` + count + `
+    printf 'claude-agents\t%s\n' '[{"sessionId":"s-a","status":"idle"},{"sessionId":"s-c","status":"idle"}]' ;;
+  "_lead-reads review-pass") shift 2; while [ $# -ge 2 ]; do printf 'review-pass\t%s\t%s\t1\n' "$1" "$2"; shift 2; done ;;
+  *) exit 1 ;;
+esac
+`
+	list := `{"result":{"agents":[{"name":"a","agent_status":"idle","pane_id":"w:a"},{"name":"c","agent_status":"idle","pane_id":"w:c"}]}}`
+	r, _ := leadQueueTestRun(t, proj, script, list, true)
+	r.claude = leadStuckNewClaude(r.c)
+	r.c.frame.agentsLog = filepath.Join(proj, ".swarm", "agents.tsv")
+	r.c.frame.claudeProjects = filepath.Join(root, "projects")
+	return r, count
+}
+
+// leadQueueTestStamp is epoch second at as a session log's timestamp.
+func leadQueueTestStamp(at int64) string {
+	return time.Unix(at, 0).UTC().Format("2006-01-02T15:04:05.000Z")
+}
+
+// leadQueueTestWork is a session log entry of own work, an assistant message, at epoch second at.
+func leadQueueTestWork(at int64) string {
+	return `{"type":"assistant","timestamp":"` + leadQueueTestStamp(at) + `","message":{"model":"m","content":[]}}` + "\n"
+}
+
+// If the stuck: and idle-builder: lines each made their own claude agents read, a poll with a stuck
+// builder and an idle one would make two, each up to its 10 s bound: this goes red.
+func TestLeadQueueIdleBuilderOneClaudeRead(t *testing.T) {
+	r, count := leadQueueTestIdle(t)
+	stuck, code := r.stuck()
+	if code != 0 || len(stuck.Lines) != 1 || !strings.HasPrefix(stuck.Lines[0], "stuck: c ") {
+		t.Fatalf("stuck() = %q, %d; want c's stuck: line", stuck.Lines, code)
+	}
+	if _, code := r.idleBuilder([]string{"c"}); code != 0 {
+		t.Fatalf("idleBuilder() ended %d", code)
+	}
+	data, err := os.ReadFile(count)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(data), "x"); n != 1 {
+		t.Errorf("the poll made %d claude agents reads; want 1", n)
+	}
+	// a, idle with an edit and seen so for the first time, has its clock started.
+	rec, _ := os.ReadFile(filepath.Join(r.c.frame.project, ".swarm", "lead", leadQueueIdleRecord))
+	if f := strings.Fields(string(rec)); len(f) != 3 || f[0] != "a" {
+		t.Errorf("record = %q; want a's line alone", rec)
+	}
+}
+
+// If the own-work func read the main log alone, a builder whose Task subagent worked since its record
+// was written would keep its old clock and get the line: this goes red. With the subagent's newer work
+// the builder's clock starts again, and it gets no line.
+func TestLeadQueueIdleBuilderSubagentWork(t *testing.T) {
+	r, _ := leadQueueTestIdle(t)
+	now := clock.Real().Unix()
+	main := now - 3*3600
+	log := filepath.Join(r.c.frame.claudeProjects, "p", "s-a.jsonl")
+	nextTestWrite(t, log, leadQueueTestWork(main))
+	nextTestWrite(t, filepath.Join(r.c.frame.claudeProjects, "p", "s-a", "subagents", "x.jsonl"), leadQueueTestWork(now-60))
+	record := filepath.Join(r.c.frame.project, ".swarm", "lead", leadQueueIdleRecord)
+	nextTestWrite(t, record, "a "+strconv.FormatInt(main, 10)+" "+strconv.FormatInt(now-2*3600, 10)+"\n")
+	lines, code := r.idleBuilder(nil)
+	if code != 0 || len(lines) != 0 {
+		t.Errorf("idleBuilder() = %q, %d; want no line, the subagent's work newer than the record's", lines, code)
+	}
+	// The same builder with no subagent log is due: the line.
+	if err := os.RemoveAll(filepath.Join(r.c.frame.claudeProjects, "p", "s-a")); err != nil {
+		t.Fatal(err)
+	}
+	nextTestWrite(t, record, "a "+strconv.FormatInt(main, 10)+" "+strconv.FormatInt(now-2*3600, 10)+"\n")
+	want := "idle-builder: a (idle 30 min with uncommitted edits and no background task running), exit: swarm.sh tell a nudge <file>"
+	if lines, code := r.idleBuilder(nil); code != 0 || !slices.Equal(lines, []string{want}) {
+		t.Errorf("idleBuilder() with the main log alone = %q, %d; want %q", lines, code, want)
+	}
+}
