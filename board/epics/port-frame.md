@@ -34,6 +34,35 @@ Stage 4 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
+**Re-read (2026-12-24):** the stories were re-read against main at dba9f730f (reread-port-frame). 1 kept, 0 dropped, 18 re-scoped. The plan was written at 3f2bebbc2 (#1446). bin/swarm.sh is 895 lines now, down from 1616. Every story still ports or tests bash that main runs, and no merged story did one's work (none of the files this epic adds exists), so none is dropped. frame-fixtures is kept: it cites no line, and the frame stops it records are unchanged. What changed since the plan, each now in its story:
+- the read-only set is READ_ONLY_COMMANDS plus bin/readonly/'s files (readonly-folder, bin/swarm.sh:706-714): readonly-set-go reads the folder, frame-tests-outside rewrites the folder checks that read bin/swarm.sh (tests/events_test.sh:199-227), and frame-events-go deletes the glob.
+- main gained CALL_LINE (#1641) and the close arm's cut, `_close-cut` then `_close-cause` (#1480, #1650): event-rules-go, frame-events-go. `_close-cut`, `_close-cause` and `_stepped-up-since` go with main, with the tests and read-only files that name them (frame-events-go).
+- dispatch's ported path passes status two bash constants, gives `_findings-goal` its reply sentence and runs merge_frame (bin/swarm.sh:627-639): frame-events-go keeps them, run-times-go keeps status's arguments, frame-go-wire stops on any left.
+- the gh block also exports SWARM_WORKFLOW_CACHE (#2090, :318-321), which no story moved: gh-env-go.
+- binary_run gained the backlog conductor's name, the signal relay and binary_exec's argv[0] swarm.sh (bin/lib/binary.sh:403-416, :466-539): frame-fields-go, frame-go-wire.
+- board-worktree-guard put its refusal in internal/story's WorktreeGuard, not find_project (#2590): frame-build-go.
+- internal/nextpane's LeadStarts gates on hooks/lead-session.sh being a file (lead_agents.go:32-34, :52): frame-label-wire moves the gate.
+- tests/diff_run.sh's stage run reads swarm_commands for an older tree (#2146): commands-entry falls back to the old read.
+- 138 diff fixture files gate on a marker, where the plan knew four: marker-readers lists each in touches.
+- events_tail_test.sh drives `wait --lead` from outside (#2776), and three of events_tail_agents_test.sh's contracts are Go tests already: events-tail-go-checks.
+- frame-fields-go hands eight more names; the store's load read is a file of its own (run-times-go); AGENTS.md's signals.go text is a line per form (frame-stop-go).
+
+This epic's own cites have moved too: the SWARM_SLEEP_SCALE awk (Done when, Constraints, P13) is bin/swarm.sh:128-129, and P5's forbid block is :291-305.
+
+No depends_on line changed. order-board's one edge here, reread-port-frame on this epic, is still on this tree. The re-scoped stories stay port: true, and each lists the tests/ files it changes, tests/readonly/ markers among them.
+
+The lead's (2026-12-07) third decision is stale. The Constraints line it found missing was added by #2590: every command that reads the board refuses a SWARM_PROJECT naming a `_board-*` worktree, once find_project is Go. No story here carries it, as it changes those commands' behaviour, and frame-build-go changes no rule. Decide: file a fix: true story after frame-build-wire that moves WorktreeGuard into the frame, or drop the Constraints line.
+
+Carve-out: none. No story touches internal/guard, internal/merge, internal/release, internal/agentenv or hooks/merge-guard.sh, or names env:, before or after the re-read.
+
+Re-checks. This gate waits on loop-exit, so every upstream story will have merged before it readies. But this re-read ran while port-upgrade, port-guard, port-hooks and lead-wait-fixes were open. The lead reads each story below against main again once its upstream merges:
+- marker-readers, on each story that adds a tests/diff_fixtures_*.sh file (upg-body-nopy, upg-diff-fixtures, pg-guard-fixtures, ghshim-fixtures, hook-state-fixtures, hook-stop-fixtures, lead-conflict-settle, lead-idle-builder, lead-queue-failed-read, lead-stop-wakes): the gate list in its touches is dba9f730f's.
+- frame-tests-outside, readonly-set-go and frame-events-go, on upg-switch (READ_ONLY_COMMANDS, RO_EXPECTED, EXEC_PORTED, the upgrade arm), upg-guard (EXEC_PORTED, bin/readonly/_upgrade-guard) and upg-tell-fills (the `_upgrade-state` arm).
+- event-rules-go and frame-stop-go, on upg-switch (upgrade's run in Go under upgradeSignals).
+- frame-go-wire, on upg-path-entry and upg-switch (merge_frame's upgrade path), upg-tell-fills, and stage3-exit (the `_` arms it lists).
+- frame-label-wire, on hook-session-dir-go, hook-session-dir-drop, hook-stop-switch and hook-reminder-switch (the hooks' tests that copy hooks/lead-session.sh).
+- frame-build-go, on pg-switch (bin/swarm.sh's SWARM_FORBID_PROJECT comment).
+
 **Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
 - the Done when says bin/swarm.sh 'sources nothing'. Finding, fetching and checking the binary is bin/lib/binary.sh (816 lines), and the hook wrappers use its binary_find too. Inlining it would make a second copy (P3) or move 800 lines into the wrapper. The plan keeps one source of bin/lib/binary.sh, and bash-retired ('bin/lib holds no .sh') settles where it ends up. Agree, or have frame-go-wire inline it.
 - the Done when says the frame starts nothing outside the binary. In a git checkout, binary_path runs find on every call and go build when the binary is stale (bin/lib/binary.sh:244-316); on macOS binary_present runs xattr (:420-434); an installed copy with no binary runs the fetch's programs. Dropping them would leave a dev checkout on a stale binary or an unchecked download. frame-go-wire keeps them and drops only dirname; with SWARMDEV_BIN set, as make test sets it, the wrapper starts nothing. Agree, or name which to drop.
