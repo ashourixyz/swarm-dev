@@ -245,6 +245,7 @@ type bridgeDetach struct {
 	replace bool   // out is emptied first, as > does; else it is appended to, as >> does
 	session bool   // a session of its own (signals.go's signalsSessionAttr), as setsid starts one, and nohup's signals
 	nohup   string // with session, the sh program bash runs through in place of bridgeNohup, as upgradeStartNohup
+	dir     string // the folder the run starts in; empty is this process's
 	// group is a process group of its own (signals.go's signalsGroupAttr), whose id is the run's pid, in
 	// this process's session, as upgradeGuardStart starts upgrade's guard. A session makes one too, so
 	// with session it adds nothing.
@@ -286,6 +287,7 @@ const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 // waits for it, so it leaves no zombie, and with d.exit keeps its exit code (bridgeExited).
 // With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
 // (bridgeNohup), or with the signals d.nohup leaves it; without, it holds the signals this process has.
+// It starts in d.dir, or in this process's folder when d.dir is empty.
 func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
 	if c.frame.home == "" {
 		return 0, errors.New(command + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
@@ -302,6 +304,7 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 	c.bridgeWire(cmd, nil)
 	// nil is /dev/null to exec.
 	cmd.Stdin, cmd.Stderr = nil, nil
+	cmd.Dir = d.dir
 	switch {
 	case d.session:
 		cmd.SysProcAttr = signalsSessionAttr()
