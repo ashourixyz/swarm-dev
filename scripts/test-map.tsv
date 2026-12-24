@@ -818,6 +818,9 @@ internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go	tests/upgrade_reads_test.
 # upgrade's state read (internal/upgradestate), which nothing runs yet but the closed check's Sid rule:
 # the upgrade tests and tell_note_test.sh drive the bash it replaces, and upgrade_reads_test.sh the closed check
 internal/upgradestate/**	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/tell_note_test.sh tests/upgrade_reads_test.sh
+# upgrade's pane claude flags and restarted agent's PATH, which nothing runs yet: the upgrade tests drive
+# bash's claude_flags and upgrade_path, which these rules replace
+internal/upgradeflags/**	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh
 # upgrade's _upgrade-round entry, the round's table of the board's stories and its bound on a state read
 # that gives no answer: upgrade_reads_test.sh drives both through upgrade, and the other upgrade tests the table
 internal/upgraderound/** cmd/swarm/upgrade_round*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
