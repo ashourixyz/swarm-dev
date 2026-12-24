@@ -316,7 +316,7 @@ func TestReviewUnitsAgainstBash(t *testing.T) {
 // files, and every gh call with its arguments in order. If a rule drifts from its bash, its rows go
 // red: a verdict wrong for a green, red, unread or empty row (heads-verdicts); a plain item judged under
 // merge = agent (*-agent-drops-plain); a held PR reported under both a story and its epic, or not
-// reported again under the epic when the story's row did not wake the lead (*-held-*); a cached head
+// reported again under the epic when the story's row was red (*-held-*); a cached head
 // not re-read before a wake, re-read when its line is in the seen file, or kept in the green file once
 // the re-read found it red (heads-cached-*); the green file keeping a PR that left review or losing one
 // a red PR before it hid (heads-green-fold); the holds read before the held file is written, so a hold
@@ -590,5 +590,92 @@ func TestReviewLinesOverlap(t *testing.T) {
 	}
 	if got, want := reviewTestFolder(t, filepath.Dir(first.Verdicts)), reviewTestFolder(t, dir); got != want {
 		t.Errorf("two loops left:\n%s\none alone leaves:\n%s", got, want)
+	}
+}
+
+// reviewTestChecks4 is gh.tsv's key for PR 4's check runs, whose read fails.
+const reviewTestChecks4 = "repos/o/r/commits/0000000000000000000000000000000000000004/check-runs?per_page=100"
+
+// reviewTestQueue is a heads pass and then the queue's review lines over d.
+func reviewTestQueue(t *testing.T, d ReviewDeps) []string {
+	t.Helper()
+	if err := Heads(d, nil); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := ReviewLines(d, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return lines
+}
+
+// A review item whose head the heads pass cannot read on its first read printed nothing anywhere, so
+// the lead never heard that gh failed. If the queue stopped printing the unread: line for it, its
+// first step goes red; if it printed it once the head read green, or dropped the item's merge: line
+// for it then, its last step does.
+func TestReviewLinesUnreadOnAFirstFailedRead(t *testing.T) {
+	headsTestNoSettings(t)
+	dir := t.TempDir()
+	answers := reviewTestAnswers(t)
+	d := reviewTestDeps(t, dir, answers, &strings.Builder{}, reviewHuman, "r,s3,"+reviewTestURL+"4,0", headsTestNone)
+	unread := reviewUnreadLine + "s3 " + reviewTestURL + "4" + reviewUnreadExit
+	if got := reviewTestQueue(t, d); !slices.Equal(got, []string{unread}) {
+		t.Fatalf("first pass, gh failing: got %q, want %q", got, []string{unread})
+	}
+	// wait --lead's Fold saves what it printed as seen, which keeps the next poll's same line from waking
+	// anyone; the item keeps its verdict.
+	reviewTestWrite(t, d.Seen, unread)
+	if got := reviewTestQueue(t, d); !slices.Equal(got, []string{unread}) {
+		t.Errorf("next poll, gh failing: got %q, want the same line %q", got, []string{unread})
+	}
+	if got, want := headsTestFile(t, d.Verdicts), "unread merge: s3 "+reviewTestURL+"4\n"; got != want {
+		t.Errorf("verdicts after the next poll: got %q, want %q", got, want)
+	}
+	answers[reviewTestChecks4] = answers[strings.ReplaceAll(reviewTestChecks4, "0004", "0001")]
+	merge := "merge: s3 " + reviewTestURL + "4"
+	if got := reviewTestQueue(t, d); !slices.Equal(got, []string{merge}) {
+		t.Errorf("a pass that reads the head green: got %q, want %q", got, []string{merge})
+	}
+}
+
+// An unread item whose merge: line the seen file holds keeps that line, as the lead has it already. If
+// the unread: line stood in for it, the lead would be woken for a PR it was told of, and this goes red.
+func TestReviewLinesUnreadKeepsASeenMergeLine(t *testing.T) {
+	dir := t.TempDir()
+	merge := "merge: s3 " + reviewTestURL + "4"
+	d := reviewTestDeps(t, dir, nil, &strings.Builder{}, reviewHuman, "r,s3,"+reviewTestURL+"4,0", headsTestNone)
+	reviewTestWrite(t, d.Seen, merge)
+	reviewTestWrite(t, d.Verdicts, "unread "+merge)
+	lines, err := ReviewLines(d, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(lines, []string{merge}) {
+		t.Errorf("got %q, want only %q", lines, []string{merge})
+	}
+}
+
+// A PR held for a protected path that a story and its epic both list is reported once, on the
+// story's line. If an unread one were not counted as reported, its epic's row would read it again in
+// the heads pass and print a second unread: line for one failed read, and this goes red.
+func TestReviewLinesUnreadHeldPRReportedOnce(t *testing.T) {
+	headsTestNoSettings(t)
+	dir := t.TempDir()
+	calls := &strings.Builder{}
+	protected := reviewTestURL + "4 0000000000000000000000000000000000000004 100 bin/x.sh"
+	items := "r,s1," + reviewTestURL + "4,0|r,epic e1," + reviewTestURL + "4,0"
+	d := reviewTestDeps(t, dir, reviewTestAnswers(t), calls, reviewHuman, items, protected)
+	if err := Heads(d, []string{reviewTestURL + "4"}); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := ReviewLines(d, reviewTestHolds(t, d.Heads.Held, []string{protected}, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{reviewUnreadLine + "s1 " + reviewTestURL + "4" + reviewUnreadExit}; !slices.Equal(lines, want) {
+		t.Errorf("got %q, want %q", lines, want)
+	}
+	if n := strings.Count(calls.String(), "check-runs"); n != 1 {
+		t.Errorf("PR 4's CI read %d times in the heads pass, want once:\n%s", n, calls)
 	}
 }

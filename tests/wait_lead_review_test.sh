@@ -21,6 +21,8 @@ export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # calls, and takes several seconds on a loaded runner. RUN_MS: a run's own timeout, longer than that.
 WAKE=300
 RUN_MS=60000
+# unread_line <slug> — the line wait --lead prints for review item <slug> on ${URL} when it cannot read its head.
+unread_line() { echo "unread: $1 ${URL} (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails"; }
 # --- review items, by merge mode.
 fresh "merge = human"; checks failure; item r "kind: code" "status: review" "prs: ${URL}"
 start "${RUN_MS}"
@@ -45,7 +47,8 @@ check "once that workflow's pull_request run on the head is green, it wakes" ret
 check "it prints merge: <slug> <PR URL>, once that run is green" test "$(out)|$(rc)" == "merge: r ${URL}|0"
 
 # A workflow read that hangs: the heads pass's ci_gate head runs within SWARM_LEAD_PRS_WAIT, as its read of
-# the PR's head does, and a read cut off there is unread, never red, so it wakes no one and the next poll comes.
+# the PR's head does, and a read cut off there is unread, never red: its merge: line wakes no one, and as the
+# lead has not seen that line, the item's unread: line wakes it once, so a gh that fails is heard.
 # The limit is 10 s, so the read of the head gets its answer, and the hang 120 s. If the call loses its
 # bound, the first heads pass waits out the hang: start gives up on it after 60 s, and no verdict is written.
 fresh "merge = human"; mkdir -p "${FX}/wf"; printf 'name: pr\non: pull_request\n' > "${FX}/wf/pr.yml"; touch "${FX}/wf.hang"
@@ -54,8 +57,8 @@ t0=${SECONDS}; start SWARM_LEAD_PRS_WAIT=10 120000
 check "a workflow read that hangs: the first heads pass ends at the limit, not after the hang" test $((SECONDS - t0)) -lt 50
 check "a workflow read that hangs: ci_gate reached the workflow file's read" grep -q 'contents/.github/workflows/pr.yml' "${ROOT}/gh.log"
 check "a workflow read that hangs: the heads verdict is unread, not red" grep -qxF "unread merge: r ${URL}" "${P}/.swarm/lead/heads"
-check "a workflow read that hangs: the next poll reads the head again" polls 2
-check "a workflow read that hangs: it does not wake it" nothing_yet
+check "a workflow read that hangs: it wakes it with the item's unread: line" returned "${WAKE}"
+check "a workflow read that hangs: it prints the unread: line and no merge: line" test "$(out)|$(rc)" == "$(unread_line r)|0"
 stop
 
 # Each gh pr view takes 1.3 s, longer than the 1 s between polls: the cases below wait for reads (start,
@@ -70,6 +73,19 @@ touch "${FX}/view.fail"; must "it polled" polls 2; rm -f "${FX}/view.fail"; must
 check "a green review item whose head cannot be read for a poll does not wake it after" nothing_yet
 check "a cached green head outlives a poll that could not read it" test "$(grep -c "${H2}/check-runs" "${ROOT}/gh.log")" == 1
 stop
+
+# A head that cannot be read on the item's first read: its unread: line wakes the lead once. A second run
+# whose read still fails prints it again, but the seen file holds it, so it wakes no one; once the head
+# reads green, the item's merge: line wakes it.
+fresh "merge = human"; touch "${FX}/view.fail"; item r "kind: code" "status: review" "prs: ${URL}"
+lead 30000
+check "a head that cannot be read on its first read wakes it with the unread: line" test "$(out)|$(rc)" == "$(unread_line r)|0"
+again; start "${RUN_MS}"
+must "it polled" polls 2
+check "a head still unread on the next run does not wake it again" test "$(out)|$(rc)|$(events)" == "||lead-woken r"
+rm -f "${FX}/view.fail"
+check "once the head reads green, it wakes" returned "${WAKE}"
+check "it prints merge: <slug> <PR URL> and no unread: line" test "$(out)|$(rc)" == "merge: r ${URL}|0"
 
 # The heads pass: PR heads are read on a run's first read and then once every SWARM_LEAD_HEADS_EVERY
 # seconds (30 here: room for two polls on a loaded runner), and the polls between read only .swarm/lead/heads.

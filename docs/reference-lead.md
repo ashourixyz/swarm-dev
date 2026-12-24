@@ -302,6 +302,9 @@ The PR heads are read with gh only on a run's first read and then at most once e
 therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
+An unread item whose `merge:` line the lead has not seen prints `unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails` in its place.
+It wakes the lead once, since the seen file then holds it, and the next pass that reads the item green prints its `merge:` line.
+A failed read of a green item's review-bot threads makes it unread too; an item whose `merge:` line the lead has seen keeps that line.
 A heads pass that cannot read the holds or the review items says why on stderr and writes no results: `.swarm/lead/heads` keeps the last pass's results, and the poll goes on.
 Two heads passes can run at once, as when a newer `wait --lead` stops an older one whose pass is still going.
 Each pass writes through temp files of its own, so both finish and each file holds one pass's whole result.
@@ -408,6 +411,10 @@ whether a builder is at work or not. For each one it prints:
   Unless the last heads pass read the PR's review threads at that head and found no open review-bot thread, the exit first asks for each open one to be fixed or answered and resolved, naming each, or for the threads to be read with `swarm.sh _review-threads <PR URL>`, and its merge waits until none is open.
 - `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` when GitHub reads the PR as
   conflicting with its base, which runs no checks on it. A PR with a `stuck:` line gets that line instead.
+  The line comes only once two heads passes have read the same head as conflicting, since GitHub can read a new PR as conflicting and then, minutes later, as mergeable.
+  On the first pass that reads the conflict, the PR keeps the `conflict:` line it had in `.swarm/lead/seen` and gets no new one.
+  A mergeable read in between, or a new head, starts the count again.
+  A conflict that `.swarm/lead/pr-heads` shows was first seen before this run's first heads pass counts as read twice, so it prints on that pass.
 - `queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no swarm.sh merge waits on it), exit: find why with gh pr view <PR URL>, have its builder fix it, then queue it again`
   when the PR's last merge-queue event is its removal, it is not in the queue now, and no live `swarm.sh merge` claims it (`.swarm/merge-waiters`).
   `<reason>` is GitHub's, such as `failed_checks`.
@@ -435,8 +442,9 @@ whether a builder is at work or not. For each one it prints:
 
 A line wakes the lead once, and again only after a poll finds it gone and it comes back. Each is an alert: a run that
 starts with no `.swarm/lead/seen` prints them on its first read, since nothing else shows them. As the
-file is a heads pass's, a line comes up to 5 minutes after its PR changes. A PR whose mergeable state
-GitHub has not worked out yet keeps the lines it had in `.swarm/lead/seen`. So does each story of a repo
+file is a heads pass's, a line comes up to 5 minutes after its PR changes.
+A `conflict:` line no earlier pass read waits for a second pass, on a run's first read too, so it comes up to 10 minutes after the conflict.
+A PR whose mergeable state GitHub has not worked out yet keeps the lines it had in `.swarm/lead/seen`. So does each story of a repo
 whose read failed. When a repo's read fails on 3 heads passes in a row (`SWARM_LEAD_PRS_WARN_AFTER`),
 `wait --lead` prints one `warning: wait --lead could not read the open PRs of ...` line on stderr. The lead
 clears it: check `gh auth status` and that gh can see the repo. A repo with no clone or no origin has no
@@ -1697,6 +1705,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - an active epic that waits on another epic for order only (`idle: epic <epic> waits on epic <dep> for order only: ...`), as `next` prints it
 - a ready story with no build past `queue_minutes` (`idle: <story> is ready with no build, exit: <exit>`)
 - a green PR in review that waits on you
+- a PR in review whose head, CI or review-bot threads the heads pass could not read, on a line the lead has not seen (`unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails`)
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)
 - a PR whose review agent never started or went (`no-review: <slug> <PR URL>, exit: swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`; for a review-agent start cut short with tries left, it starts the next try itself and the line says `(started N of 3)` after the PR, [§ The lead](reference-lead.md#the-lead))
 - a green PR whose head has waited `queue_minutes` with no review and no review agent (`no-review: <slug> <PR URL> green with no review on <sha7>, exit: swarm.sh review-agent <slug> <PR URL>, or tell its conductor to start it`, [§ The lead](reference-lead.md#the-lead))

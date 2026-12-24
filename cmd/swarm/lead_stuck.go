@@ -96,7 +96,8 @@ func leadStuck(c *call) int {
 		return c.die(1, leadStuckEntry+": "+err.Error())
 	}
 	defer w.close(false)
-	stuck, err := leadStuckRun(c, w, list, agentsOK)
+	// The entry prints no PR line, so it names no unsettled conflict.
+	stuck, err := leadStuckRun(c, w, list, agentsOK, 0)
 	w.flush()
 	if err != nil {
 		return c.die(1, leadStuckEntry+": "+err.Error())
@@ -106,10 +107,11 @@ func leadStuck(c *call) int {
 
 // leadStuckRun is the stuck wiring: leadagents.StuckLines with every read this file's header names, over
 // the poll's herdr list (list, which reads only when agentsOK) and next's wiring w, which asks herdr for
-// no list. It gives the lines and their PR URLs (STUCK_PRS, for the PR lines to skip), or an error,
+// no list, with prsAt as LEAD_PRS_AT. It gives the lines and their PR URLs (STUCK_PRS, for the PR lines
+// to skip) and the conflicts no earlier heads pass read (for the PR lines to hold back), or an error,
 // with no lines, when SWARM_STUCK_MINUTES is not a whole number or the review_pass read failed.
 // StuckLines has rewritten pr-heads by then, as bash's stuck_lines did on every poll.
-func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool) (leadagents.Stuck, error) {
+func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool, prsAt int64) (leadagents.Stuck, error) {
 	minutes, err := leadStuckMinutes(os.Getenv(leadStuckMinutesEnv))
 	if err != nil {
 		return leadagents.Stuck{}, err
@@ -130,7 +132,7 @@ func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool) (leadagents.
 	agents := &leadStuckList{list: list, own: w.ownPanes}
 	stuck := leadagents.StuckLines(leadagents.StuckDeps{
 		Store: c.store, EventsLog: c.frame.eventsLog, LeadPRs: prs, PRHeads: dir + leadStuckHeadsFile,
-		LeadSeen: dir + leadLinesSeenFile, Now: clock.Real().Unix(), Minutes: minutes, AgentsOK: agentsOK,
+		LeadSeen: dir + leadLinesSeenFile, Now: clock.Real().Unix(), Minutes: minutes, AgentsOK: agentsOK, PRsAt: prsAt,
 		Rows: func() []string {
 			data, _ := c.store.ReadFile(prs)
 			return prqueue.StoryPRRows(board(), string(data), c.frame.agentKinds)

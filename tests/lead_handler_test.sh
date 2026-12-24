@@ -17,6 +17,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 HOME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SWARM="${HOME_DIR}/bin/swarm.sh"
 KINDS="held|escalated|merge|kept|no-agent|no-review|step-up failed|unsent brief|idle|prompt|unmerged|conflict|planned|plan-missing|plan-stalled"
+KINDS+="|unread"
 GAPS=""   # none now: every kind has its arm
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
@@ -35,7 +36,8 @@ case "$*" in
   "pr list"*) cat "${R}/prs.json" 2>/dev/null || echo '[]' ;;
   "repo view"*) echo na-owner/na-repo ;;
   # The heads pass's read of a PR's head (gh pr view --json headRefOid,state,baseRefName,changedFiles) gets its fields.
-  "pr view"*baseRefName*) read -r _ || true; echo "${H} OPEN main 1" ;;
+  # With ${R}/unread there, it fails, so the heads pass cannot read the head.
+  "pr view"*baseRefName*) read -r _ || true; [ ! -e "${R}/unread" ] || exit 1; echo "${H} OPEN main 1" ;;
   "pr view"*) read -r _ || true; echo "${H}" ;;
   # The heads pass's read of a PR's review threads: none open, at the head.
   "api graphql "*reviewThreads*) printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' "${H}" ;;
@@ -72,13 +74,15 @@ pr_json() {
 board() {
   rm -rf "${B:?}"/*.md "${P}/.swarm/events.tsv" "${P}/.swarm/lead" "${P}/.swarm/briefs" "${ROOT}/proj-wt" \
     "${ROOT}/agents" "${ROOT}/pane.txt" "${P}/.swarm/state/tab" "${ROOT}/prs.json" "${P}/.swarm/reviews" \
-    "${P}/.swarm/state/scope-lh-s" "${P}/.swarm/lh-s" "${P}/docs/epics"
+    "${P}/.swarm/state/scope-lh-s" "${P}/.swarm/lh-s" "${P}/docs/epics" "${ROOT}/unread"
   mkdir -p "${P}/.swarm/lead"; : > "${P}/.swarm/lead/seen"
   echo "merge = human" > "${P}/.claude/swarm/config"
   case "$1" in
     held) story lh-s "kind: lead" "status: ready" "escalated_from: code" "held_for: paused" ;;
     escalated) story lh-s "kind: lead" "status: ready" "escalated_from: code" ;;
     merge) story lh-s "kind: code" "status: review" "prs: ${URL}" ;;
+    # A story in review whose PR's head the heads pass cannot read: gh pr view fails.
+    unread) story lh-s "kind: code" "status: review" "prs: ${URL}"; : > "${ROOT}/unread" ;;
     kept) story lh-s "kind: code" "status: review" "prs: ${URL}" "kept: 2026-10-25 close stalled (not reviewed)" ;;
     no-agent) story lh-s "kind: code" "status: ready"; ev story lh-s; mkdir -p "${ROOT}/proj-wt/lh-s"; ev close lh-s ;;
     # A review agent whose start failed after its brief, its builder at work in pane w:p1.
@@ -106,7 +110,9 @@ board() {
               printf 'head: %s\n\n## Findings\n\nnone\n' "${H}" > "${P}/.swarm/reviews/lh-s.md"
               perl -e 'my $t = time - 7200; utime $t, $t, shift' "${P}/.swarm/reviews/lh-s.md"
               pr_json MERGEABLE ;;
-    conflict) story lh-s "kind: code" "status: ready"; pr_json CONFLICTING ;;
+    # Its conflict an earlier heads pass read half an hour ago, so this one prints its conflict: line.
+    conflict) story lh-s "kind: code" "status: ready"; pr_json CONFLICTING
+              t=$(( $(date +%s) - 1800 )); echo "lh-s ${H} ${t} ${t}" > "${P}/.swarm/lead/pr-heads" ;;
     # A plan swarm for epic lh-s whose one agent, survey, wrote its output after the epic file.
     planned) mkdir -p "${P}/docs/epics" "${P}/.swarm/lh-s"; printf -- '---\nstatus: active\n---\n\n# lh-s\n' > "${P}/docs/epics/lh-s.md"
              perl -e 'my $t = time - 3600; utime $t, $t, shift' "${P}/docs/epics/lh-s.md"
