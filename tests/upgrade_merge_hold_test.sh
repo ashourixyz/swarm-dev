@@ -93,11 +93,20 @@ pane_merge() {
 }
 # merge_ends — let the lock go, then wait for the merge's shell.
 merge_ends() { unhold; wait "${shell}" 2>/dev/null || true; shells="${shells/ ${shell}/}"; }
-# held_for <name> — wait until a round of the running upgrade has held <name> for a merge (its mheld- file).
+# round_held <pane> — whether herdr's log shows a later round that held <pane>'s agent, read from
+# outside the run. Here the first round reads herdr's agent list at most three times before a restart
+# sends <pane> its first key: its read, its reread once the conductor is ready, and the restart's read
+# of the pane's session. So a fourth read with no key sent to <pane> before it is a later round's: the
+# rounds before it held the agent.
+round_held() {
+  [[ "$(awk -v k="pane send-keys $1 " 'index($0, k) == 1 { exit } /^agent list / { n++ } END { print n + 0 }' "${LOG}" 2>/dev/null)" -ge 4 ]]
+}
+# held_for <pane> — wait until a later round of the running upgrade has held the agent in <pane>
+# (round_held).
 held_for() {
   local i
   for ((i = 0; i < 600; i++)); do
-    compgen -G "${ROOT}/tmp/swarm-upgrade-run.*/mheld-$1" > /dev/null && return 0
+    round_held "$1" && return 0
     [[ -z "${up}" ]] || kill -0 "${up}" 2>/dev/null || return 1
     sleep 0.05
   done
@@ -128,7 +137,7 @@ is "the merge with no upgrade: merged" 0 "${want_rc}"
 versions "${OLD}" "${NEW}"
 pane_merge w:c
 upgrade_bg
-held_for conduct-e && h=yes || h=no
+held_for w:c && h=yes || h=no
 is "a conductor whose pane runs a merge: a round holds it" yes "${h}"
 is "a conductor whose pane runs a merge: no key reaches its pane while it runs" "0|0" "$(keys w:c)|$(starts conduct-e)"
 merge_ends
@@ -154,7 +163,7 @@ is "a conductor whose merge runs past the wait: told to carry on" 1 "$(grep -c '
 versions "${NEW}" "${OLD}"
 pane_merge w:r
 upgrade_bg
-held_for review-rv && h=yes || h=no
+held_for w:r && h=yes || h=no
 is "a review agent with no prs: line whose pane runs a merge: a round holds it" yes "${h}"
 is "a review agent with no prs: line whose pane runs a merge: no key reaches its pane while it runs" "0|0" "$(keys w:r)|$(starts review-rv)"
 merge_ends
