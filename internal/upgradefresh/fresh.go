@@ -57,10 +57,11 @@ type Fresh struct {
 	RestartCheck func(slug string) error
 	// PaneClose is herdr pane close <pane>, killed once bound passes (herdr.Runner's).
 	PaneClose func(pane string, bound time.Duration) (stdout, stderr string, err error)
-	// Restart runs `swarm.sh restart <slug>` with PATH path and SWARM_PROJECT the project, stdin closed,
-	// and gives its stdout and stderr as one text, as bash's "$(... 2>&1)" read them; its error is a
-	// child that failed. Bash gave it no bound: the run's halt context, which the wiring starts it
-	// under, is its only one, and a stop then leaves freshrun- set for upgrade_stopped's upgrade_left.
+	// Restart runs `swarm.sh restart <slug>` with PATH path and its project PROJECT_DIR, as upgrade_fresh
+	// started it, stdin closed, and gives its stdout and stderr as one text, as bash's "$(... 2>&1)"
+	// read them; its error is a child that failed. Bash gave it no bound: the run's halt context, which
+	// the wiring starts it under, is its only one, and a stop then leaves freshrun- set for
+	// upgrade_stopped's upgrade_left.
 	Restart func(path, slug string) (string, error)
 }
 
