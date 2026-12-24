@@ -1244,6 +1244,9 @@ tests/diff_fixtures_story_refusals.sh	tests/diff_run_test.sh tests/removed_test.
 # The swarms fixtures: tests/speed_list.txt names fx_swarms, and speed_run_test.sh checks that each entry
 # there names a fixture. The rest is the fixtures row below, since a path takes this row and not that one.
 tests/diff_fixtures_swarms.sh	tests/speed_run_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
+# wait --lead's body fixtures: tests/nopy_list.txt names them, so nopy_test.sh runs them. The rest is the
+# fixtures row below, since a path takes this row and not that one.
+tests/diff_fixtures_lead_wait_body.sh	tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
 # diff_run_test.sh builds the first fixture of each file. removed_test.sh greps every tests/*.sh, and
 # port_tests_list_test.sh reads each helper under tests/, and port_copies_test.sh scans each for an import.
