@@ -68,6 +68,7 @@ type StuckDeps struct {
 	LeadSeen  string // LEAD_SEEN: the queue wait --lead's last poll read
 	Now       int64  // the poll's time, epoch seconds
 	Minutes   int    // the threshold, which the wiring reads from the environment (60 by default)
+	PRsAt     int64  // LEAD_PRS_AT: the epoch second the run's last good heads pass started; 0 when none ran
 	AgentsOK  bool   // LEAD_AGENTS_OK: the poll read herdr's agent list
 	// Rows is story_pr_rows' lines: `<slug> <PR URL> <head> <mergeable> <checks> <opened> <kept>`, or
 	// `<slug> -` for a story of a repo the heads pass could not read.
@@ -93,10 +94,13 @@ type StuckDeps struct {
 }
 
 // Stuck is what StuckLines gives: the lines, and the PR URLs they name for the PR lines to skip
-// (STUCK_PRS), those of the lines kept from LEAD_SEEN included.
+// (STUCK_PRS), those of the lines kept from LEAD_SEEN included. Unsettled is stuckUnsettled's set over
+// the pr-heads it wrote: the CONFLICTING PRs no earlier heads pass read, whose conflict: line the PR
+// lines hold back.
 type Stuck struct {
-	Lines []string
-	PRs   []string
+	Lines     []string
+	PRs       []string
+	Unsettled []string
 }
 
 // stuckRun is one poll's state: its deps, the fold of events.tsv, LEAD_SEEN's lines, the claude read
@@ -122,6 +126,7 @@ type stuckRun struct {
 // come first. A PR of a repo the heads pass could not read, a mergeable UNKNOWN on the same head, no
 // herdr list and no state for the builder keep the stuck: line LEAD_SEEN has. It rewrites PRHeads
 // with each open PR's head, first-seen time and conflict time, so a PR no longer open drops out.
+// It names in Unsettled each CONFLICTING PR whose conflict was first seen at or after PRsAt.
 // With no PR list it gives nothing and leaves PRHeads as it was.
 func StuckLines(d StuckDeps) Stuck {
 	if info, err := d.Store.Stat(d.LeadPRs); err != nil || info.Size() == 0 {
@@ -130,7 +135,8 @@ func StuckLines(d StuckDeps) Stuck {
 	r := &stuckRun{d: d, told: stuckFold(d.Store, d.EventsLog), seen: signLines(d.Store, d.LeadSeen)}
 	old := signLines(d.Store, d.PRHeads)
 	var rec strings.Builder
-	for _, row := range d.Rows() {
+	rows := d.Rows()
+	for _, row := range rows {
 		f := stuckFields(row)
 		if len(f) == 0 {
 			continue
@@ -172,6 +178,7 @@ func StuckLines(d StuckDeps) Stuck {
 	if d.Store.MkdirAll(filepath.Dir(d.PRHeads)) == nil {
 		_ = d.Store.WriteAtomic(d.PRHeads, []byte(rec.String()))
 	}
+	r.out.Unsettled = stuckUnsettled(strings.Split(rec.String(), "\n"), rows, d.PRsAt)
 	return r.out
 }
 

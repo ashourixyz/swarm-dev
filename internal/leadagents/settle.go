@@ -2,7 +2,7 @@ package leadagents
 
 // settle.go says which CONFLICTING heads are not settled yet: a conflict the run's last good heads
 // pass was the first to read, which a later pass may read MERGEABLE once GitHub has worked it out.
-// Nothing runs it yet; lead-conflict-settle wires it into PRLines' Unsettled.
+// StuckLines runs it over the pr-heads it wrote, and Queue hands the set to the PR lines.
 
 // stuckUnsettled gives the PR URL of each open CONFLICTING PR whose conflict was first seen at or
 // after prsAt (LEAD_PRS_AT), the start of the run's last heads pass whose open-PR read succeeded, so
