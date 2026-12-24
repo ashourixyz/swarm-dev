@@ -187,6 +187,9 @@ lead_merged_body python3 awk sed perl curl
 heads_green_body python3 awk sed perl curl
 lead_heads_body python3 awk sed perl curl
 lead_queue_body python3 awk sed perl curl
+lead_wait_body python3 awk sed perl curl
+lead_wait_resend_body python3 awk sed perl curl
+lead_wait_start_body python3 awk sed perl curl
 no_agent_lines_body python3 awk sed perl curl
 unsent_lines_body python3 awk sed perl curl
 prompt_lines_body python3 awk sed perl curl
