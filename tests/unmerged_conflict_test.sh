@@ -243,7 +243,9 @@ board agent review; rm -f "${P}/.swarm/lead/pr-heads"
 out="$(lead)"
 check "a PR first read CONFLICTING gives no conflict: line" none "conflict: c " "${out}"
 check "and the other lines of that pass still come" has "${UA}" "${out}"
+# Neither pr-heads nor the seen file holds the conflict, so the run's first pass reads it anew.
 rm -f "${P}/.swarm/lead/pr-heads" "${ROOT}/gh.log"
+grep -vxF "${CC}" "${P}/.swarm/lead/seen" > "${ROOT}/seen" || true; cp "${ROOT}/seen" "${P}/.swarm/lead/seen"
 out="$(LEAD_MS=60000 lead SWARM_LEAD_POLL=1 SWARM_LEAD_HEADS_EVERY=2)"
 check "within one run, the next heads pass to read it CONFLICTING prints the conflict: line" test "${out}" == "${CC}"
 check "and the line waited for that pass" test "$(grep -c "${LISTS}" "${ROOT}/gh.log")" -ge 2
