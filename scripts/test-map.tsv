@@ -646,20 +646,19 @@ internal/leadagents/tolead*.go	tests/wait_lead_agents_test.sh tests/doc_check_te
 # The Go row's tests are its floor.
 internal/leadagents/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # Which of wait --lead's poll lines print, and whether a poll reads the prompt lines, in Go (internal/leadlines,
-# with internal/panes' Status): wait --lead runs them, and its tests drive them through the command; their own
-# Go tests, over testdata/ the bash recorded, go-checks runs. The Go row's tests are its floor.
-internal/leadlines/** internal/panes/status*.go	tests/wait_lead_test.sh tests/wait_lead_agents_test.sh tests/wait_lead_heads_test.sh tests/wait_lead_review_test.sh tests/wait_lead_lines_test.sh tests/wait_lead_drive_test.sh tests/wait_lead_outage_test.sh tests/wait_lead_refused_test.sh tests/lead_handler_test.sh tests/unsent_brief_test.sh tests/lead_queue_wait_test.sh tests/usage_estimate_test.sh tests/events_tail_test.sh tests/bg_running_test.sh tests/lead_ps_bounds_test.sh tests/pid_lock_mixed_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-internal/leadwait/**	tests/wait_lead_test.sh tests/wait_lead_agents_test.sh tests/wait_lead_heads_test.sh tests/wait_lead_review_test.sh tests/wait_lead_lines_test.sh tests/wait_lead_drive_test.sh tests/wait_lead_outage_test.sh tests/wait_lead_refused_test.sh tests/lead_handler_test.sh tests/unsent_brief_test.sh tests/lead_queue_wait_test.sh tests/usage_estimate_test.sh tests/events_tail_test.sh tests/bg_running_test.sh tests/lead_ps_bounds_test.sh tests/pid_lock_mixed_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# wait's --lead form, wired (cmd/swarm/lead_wait.go, lead_env.go), which swarm.sh execs for wait --lead: the
-# wait --lead tests drive it through the command, and go-checks runs its own Go tests. The row's tests are its floor.
-cmd/swarm/lead_wait*.go cmd/swarm/lead_env*.go	tests/wait_lead_test.sh tests/wait_lead_agents_test.sh tests/wait_lead_heads_test.sh tests/wait_lead_review_test.sh tests/wait_lead_lines_test.sh tests/wait_lead_drive_test.sh tests/wait_lead_outage_test.sh tests/wait_lead_refused_test.sh tests/lead_handler_test.sh tests/unsent_brief_test.sh tests/lead_queue_wait_test.sh tests/usage_estimate_test.sh tests/events_tail_test.sh tests/bg_running_test.sh tests/lead_ps_bounds_test.sh tests/pid_lock_mixed_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The runs wait --lead starts on its own, in Go (internal/leadstart): the --lead form starts the fix-main runs,
-# which wait_lead_heads_test.sh and lead_ps_bounds_test.sh drive, and the no-agent lines the review restart, whose
-# lock pid_lock_mixed_test.sh holds; their own Go tests, over testdata/ that the bash recorded, go-checks runs.
-# The Go row's tests are its floor.
-internal/leadstart/**	tests/wait_lead_heads_test.sh tests/lead_ps_bounds_test.sh tests/pid_lock_mixed_test.sh tests/wait_lead_review_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# wait --lead's prompt: lines and the resend pass's busy check, which wait --lead runs in-process, and the
-# binary's _prompt-lines and _resend-busy (prompt_lines.go): the rules in internal/leadprompt and the recordings its Go test replays. The
+# with internal/panes' Status): nothing runs them yet, so their own Go tests, over testdata/ the bash recorded,
+# are what tests them, and go-checks runs those. The Go row's tests are its floor.
+internal/leadlines/** internal/panes/status*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/leadwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait's --lead form, wired (cmd/swarm/lead_wait.go, lead_env.go): bash's dispatch still sends wait --lead to its
+# bash, so its own Go tests are what run it, and go-checks runs those. The row's tests are its floor.
+cmd/swarm/lead_wait*.go cmd/swarm/lead_env*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The runs wait --lead starts on its own, in Go (internal/leadstart): nothing runs them yet, so their own Go
+# tests, over testdata/ that the bash recorded, are what tests them, and go-checks runs those. The Go row's
+# tests are its floor.
+internal/leadstart/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait --lead's prompt: lines and resend_pass's busy check, which wait --lead runs through the binary's _prompt-lines
+# and _resend-busy (prompt_lines.go): the rules in internal/leadprompt and the recordings its Go test replays. The
 # tests drive them through wait --lead and status, and the body fixtures nopy_test.sh runs. The Go row's tests are its floor.
 cmd/swarm/prompt_lines*.go internal/leadprompt/**	tests/wait_lead_test.sh tests/wait_lead_lines_test.sh tests/wait_lead_outage_test.sh tests/stuck_work_watch_test.sh tests/lead_queue_wait_test.sh tests/unsent_brief_test.sh tests/no_agent_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/panes' PlanWord, herdr's status as plan_lines and list_field read it: internal/prqueue's plans.go and
@@ -999,8 +998,8 @@ internal/dataset/** cmd/swarm/dataset*.go	tests/dataset_test.sh tests/nopy_test.
 # nopy_test.sh runs fx_outcomes_rows_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/outcomesrows/** cmd/swarm/outcomesrows*.go	tests/outcomes_test.sh tests/subagent_cost_test.sh tests/cost_test.sh tests/model_fit_test.sh tests/dataset_test.sh tests/flow_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The drive's rules and its _drive entry: wait_lead_drive_test.sh runs wait --lead's tick of the drive, which
-# the --lead form runs in-process, off and once on. The Go row's tests are its floor, since a
+# The drive's rules and its _drive entry: wait_lead_drive_test.sh runs wait --lead's tick of the drive,
+# through a stub of the entry and once through the real one. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/drive/** cmd/swarm/drive*.go	tests/wait_lead_drive_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The lead's hold and its _hold entry: lead_hold_test.sh runs both through swarm.sh hold, unblock --startable,
@@ -1161,11 +1160,11 @@ internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.s
 # temp dir and check the lines against bash's recorded ones. The Go row's tests are its floor.
 internal/tellhandoff/** internal/iface/move.go internal/adapter/store/move*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The pid-file lock in Go (internal/pidlock: pid_lock, lead_holder, upgrade_holder, lead_lock and lead_exit's
-# removal) and the binary's _pid-lock entry (cmd/swarm/pid_lock.go), which bash's pid_lock and upgrade_holder
-# run, and the no-agent and prompt: lines read in-process: pid_lock_mixed_test.sh takes both pid
+# removal) and the binary's _pid-lock entry (cmd/swarm/pid_lock.go), which bash's pid_lock, lead_holder and
+# upgrade_holder run, and the no-agent and prompt: lines read in-process: pid_lock_mixed_test.sh takes both pid
 # files from two trees, wait_lead_test.sh and upgrade_test.sh run their takers, no_agent_test.sh reads a running
 # upgrade's holder, and lead_ps_bounds_test.sh and report_deadline_test.sh cut the lead's and status's holder reads.
-# Lead and Release, which wait --lead's Go form runs, have their Go tests too, which go-checks runs, over a fake store, clock
+# Lead and Release, which nothing runs yet, have their Go tests, which go-checks runs, over a fake store, clock
 # and process read, and port_locks_test.sh holds the take sites' rows. The Go row's tests are its floor.
 internal/pidlock/** cmd/swarm/pid_lock*.go	tests/pid_lock_mixed_test.sh tests/wait_lead_test.sh tests/upgrade_test.sh tests/no_agent_test.sh tests/lead_ps_bounds_test.sh tests/report_deadline_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The trailers of the commits swarm.sh makes (internal/brief's BriefTrailers) and the binary's _brief-trailers
