@@ -85,28 +85,9 @@ func upgradeRound(c *call) int {
 
 // upgradeRoundTable is the stories form.
 func upgradeRoundTable(c *call) int {
-	dir := c.frame.board + "/" + upgradeRoundStoriesDir
-	items, err := c.store.Glob(dir, upgradeRoundStoryGlob)
+	stories, err := upgradeRoundRead(c)
 	if err != nil {
-		return c.die(1, "_upgrade-round: cannot list "+dir+": "+err.Error())
-	}
-	r := frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
-	stories := make([]upgraderound.Story, 0, len(items))
-	for _, item := range items {
-		if path.Base(item) == upgradeRoundReadme {
-			continue
-		}
-		epic, _, err := r.FM(item, upgradeRoundEpicKey)
-		if err != nil {
-			return c.die(1, "_upgrade-round: cannot read "+item+": "+err.Error())
-		}
-		if !r.Store.IsFile(item) {
-			continue // gone since the list was made
-		}
-		stories = append(stories, upgraderound.Story{
-			Slug: strings.TrimSuffix(path.Base(item), upgradeRoundStoryExt),
-			Epic: strings.TrimRight(string(epic), "\n"),
-		})
+		return c.die(1, "_upgrade-round: "+err.Error())
 	}
 	var b strings.Builder
 	for _, row := range upgraderound.Rows(stories) {
@@ -116,6 +97,36 @@ func upgradeRoundTable(c *call) int {
 		return 1
 	}
 	return 0
+}
+
+// upgradeRoundRead is the board's stories, each its slug and its epic, as the stories form and the
+// upgrade entry's rounds (upgrade.go) read them. A story gone since the list was made is left out; the
+// error names a folder that cannot be listed or a story that cannot be read.
+func upgradeRoundRead(c *call) ([]upgraderound.Story, error) {
+	dir := c.frame.board + "/" + upgradeRoundStoriesDir
+	items, err := c.store.Glob(dir, upgradeRoundStoryGlob)
+	if err != nil {
+		return nil, errors.New("cannot list " + dir + ": " + err.Error())
+	}
+	r := frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
+	stories := make([]upgraderound.Story, 0, len(items))
+	for _, item := range items {
+		if path.Base(item) == upgradeRoundReadme {
+			continue
+		}
+		epic, _, err := r.FM(item, upgradeRoundEpicKey)
+		if err != nil {
+			return nil, errors.New("cannot read " + item + ": " + err.Error())
+		}
+		if !r.Store.IsFile(item) {
+			continue // gone since the list was made
+		}
+		stories = append(stories, upgraderound.Story{
+			Slug: strings.TrimSuffix(path.Base(item), upgradeRoundStoryExt),
+			Epic: strings.TrimRight(string(epic), "\n"),
+		})
+	}
+	return stories, nil
 }
 
 // upgradeRoundBound is the unanswered form, for <name> in the run's folder <dir>.
@@ -178,19 +189,9 @@ func upgradeRoundName(name string) bool {
 // upgradeRoundGoneForm is the gone form: the agents of the run's <list> whose story or epic is not in
 // the board's table <stories>, or in its epic files.
 func upgradeRoundGoneForm(c *call, list, stories, backlog string) int {
-	storiesDir := c.frame.board + "/" + upgradeRoundStoriesDir
-	if _, err := c.store.ReadDir(storiesDir); err != nil {
-		return c.die(1, "_upgrade-round: cannot list "+storiesDir+": "+err.Error())
-	}
-	epicsDir := c.frame.board + "/" + upgradeRoundEpicsDir
-	// Glob gives no paths and no error for a folder it cannot read, so read it first: only a folder that
-	// is not there (a board with no epics) may be treated as holding none.
-	if _, err := c.store.ReadDir(epicsDir); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return c.die(1, "_upgrade-round: cannot list "+epicsDir+": "+err.Error())
-	}
-	epicFiles, err := c.store.Glob(epicsDir, upgradeRoundStoryGlob)
+	board, err := upgradeRoundBoardOf(c, backlog)
 	if err != nil {
-		return c.die(1, "_upgrade-round: cannot list "+epicsDir+": "+err.Error())
+		return c.die(1, "_upgrade-round: "+err.Error())
 	}
 	table, err := c.store.ReadFile(stories)
 	if err != nil {
@@ -200,15 +201,9 @@ func upgradeRoundGoneForm(c *call, list, stories, backlog string) int {
 	if err != nil {
 		return c.die(1, "_upgrade-round: cannot read "+list+": "+err.Error())
 	}
-	board := upgraderound.Board{Backlog: backlog, BuilderRoles: strings.Fields(c.frame.builderRoles)}
 	for _, line := range strings.Split(string(table), "\n") {
 		if f := strings.Split(line, "\t"); len(f) == upgradeRoundStoryFields {
 			board.Rows = append(board.Rows, upgraderound.Row{Slug: f[0], Builder: f[1], Review: f[2], Epic: f[3]})
-		}
-	}
-	for _, item := range epicFiles {
-		if path.Base(item) != upgradeRoundReadme {
-			board.Epics = append(board.Epics, strings.TrimSuffix(path.Base(item), upgradeRoundStoryExt))
 		}
 	}
 	var b strings.Builder
@@ -225,4 +220,31 @@ func upgradeRoundGoneForm(c *call, list, stories, backlog string) int {
 		return 1
 	}
 	return 0
+}
+
+// upgradeRoundBoardOf is the gone check's board, its rows left for the caller: the backlog conductor's
+// name, the builder roles and the board's epics. The error names the stories folder when it cannot be
+// listed, so a board it cannot see skips no agent, and the epics folder when it is there but cannot be.
+func upgradeRoundBoardOf(c *call, backlog string) (upgraderound.Board, error) {
+	storiesDir := c.frame.board + "/" + upgradeRoundStoriesDir
+	if _, err := c.store.ReadDir(storiesDir); err != nil {
+		return upgraderound.Board{}, errors.New("cannot list " + storiesDir + ": " + err.Error())
+	}
+	epicsDir := c.frame.board + "/" + upgradeRoundEpicsDir
+	// Glob gives no paths and no error for a folder it cannot read, so read it first: only a folder that
+	// is not there (a board with no epics) may be treated as holding none.
+	if _, err := c.store.ReadDir(epicsDir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return upgraderound.Board{}, errors.New("cannot list " + epicsDir + ": " + err.Error())
+	}
+	epicFiles, err := c.store.Glob(epicsDir, upgradeRoundStoryGlob)
+	if err != nil {
+		return upgraderound.Board{}, errors.New("cannot list " + epicsDir + ": " + err.Error())
+	}
+	board := upgraderound.Board{Backlog: backlog, BuilderRoles: strings.Fields(c.frame.builderRoles)}
+	for _, item := range epicFiles {
+		if path.Base(item) != upgradeRoundReadme {
+			board.Epics = append(board.Epics, strings.TrimSuffix(path.Base(item), upgradeRoundStoryExt))
+		}
+	}
+	return board, nil
 }

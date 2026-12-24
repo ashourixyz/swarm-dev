@@ -6,17 +6,14 @@ package main
 // ignores it too: sh cannot reset an INT it was started with ignored, so that comes before sh starts.
 const upgradeStartNohup = `trap '' HUP QUIT; exec "$@"`
 
-// upgradeStartWorker is the variable that makes the run upgrade's worker, which main logs as the run's
-// one event and which holds the project's upgrade (bin/lib/lifecycle.sh's upgrade_agents).
-const upgradeStartWorker = "SWARM_UPGRADE_WORKER=1"
-
 // startUpgradeWorker starts `bash <home>/bin/swarm.sh upgrade [<epic>]` as upgrade's detached worker,
-// as upgrade_detach's `nohup python3 ... &` start does (bin/lib/lifecycle.sh): with SWARM_UPGRADE_WORKER=1,
+// as upgrade_detach's `nohup python3 ... &` start does (bin/lib/lifecycle.sh): with the worker's variable
+// set (upgradeEnvWorkerSet, which main logs as the run's one event and which holds the project's upgrade),
 // in a session of its own, stdin on /dev/null, both streams appended to log, and HUP and QUIT ignored
 // with INT at its default, whatever this process ignores. An empty epic is left out, as ${2:+"$2"} does.
 // It runs in this process's folder, as the python3 start did: bridgeStart sets none. It gives the run's
 // pid, which is its session's id too, or bridgeStart's error, and then nothing runs. Nothing runs it
-// yet: upg-wire passes it to upgrade's detach.
+// yet: the upgrade entry (upgrade.go) passes it to its detach, and bash runs upgrade until its marker lands.
 func (c *call) startUpgradeWorker(epic, log string) (int, error) {
 	args := []string{}
 	if epic != "" {
@@ -25,8 +22,8 @@ func (c *call) startUpgradeWorker(epic, log string) (int, error) {
 	var pid int
 	var err error
 	workerStartSignals(func() {
-		pid, err = c.bridgeWith(bridgeVars{set: []string{upgradeStartWorker}}).
-			bridgeStart(bridgeDetach{out: log, session: true, nohup: upgradeStartNohup}, "upgrade", args...)
+		pid, err = c.bridgeWith(bridgeVars{set: []string{upgradeEnvWorkerSet()}}).
+			bridgeStart(bridgeDetach{out: log, session: true, nohup: upgradeStartNohup, exit: true}, "upgrade", args...)
 	})
 	return pid, err
 }
