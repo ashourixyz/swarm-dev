@@ -23,8 +23,8 @@
 # its target, a run-times.tsv row keeps a missing newline, a tree path with a space is replaced in a
 # logged call, the run's own paths in a written file compare clean, masked names set no order, and a
 # backlog conductor's path hash is masked when it is a root project's, while a changed project name beside
-# it, and a hash no root project has, are red; and the tree's own version is masked wherever it stands,
-# while a changed word beside it is red.
+# it, and a hash no root project has, are red; the tree's own version is masked wherever it stands,
+# while a changed word beside it is red; and the run's own day is masked as <today>, a fixed day not.
 # (7) SHARD=i/N splits the fixtures round-robin: the shards together run each once.
 # (8) fx_test_running_lead compares clean when b's fixture starts a second or more after a's, and a PR
 # opened time one second off in b's code is still red.
@@ -277,6 +277,11 @@ backlog_name "${B}" conduct-backlog-prof
 expect "a changed project name beside a backlog conductor's masked path hash" probe_write "probe_write files;"
 printf 'printf "conduct-backlog-app-2640d6\\n" > result\n' > "${A}/write.sh"; printf 'printf "conduct-backlog-app-2640d7\\n" > result\n' > "${B}/write.sh"
 expect "a backlog conductor name of a hash no root project has" probe_write "probe_write files;"
+# The day the run started, as a's command dates a file by it: masked, so it reads as b's <today>; a fixed day is not.
+printf 'printf "handover-e-%%s-2.md\\n" "$(date +%%F)" > result\n' > "${A}/write.sh"; printf 'printf "handover-e-<today>-2.md\\n" > result\n' > "${B}/write.sh"
+if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "the run's own day is masked as <today>"; else bad "the run's own day is masked as <today>" "$(cat "${ROOT}/why")"; fi
+printf 'printf "handover-e-2001-01-01-2.md\\n" > result\n' > "${A}/write.sh"
+expect "a fixed day is not masked as <today>" probe_write "probe_write files;"
 # The tree's own version wherever it stands, b's tree on another: the same; but a changed word beside it is red.
 cp "${B}/.claude-plugin/plugin.json" "${ROOT}/plugin.json.b"
 perl -pi -e 's/"version": *"[^"]*"/"version": "9.8.7"/' "${B}/.claude-plugin/plugin.json"

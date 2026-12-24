@@ -160,7 +160,9 @@
 # the tree's own .claude-plugin/plugin.json version <version> wherever it stands whole (no digit or dot
 # before it, and no digit or .<digit> after it), so version=<it> becomes version=<version>: a tag
 # run compares trees of two versions. Masks,
-# each of a fixed shape: an ISO time stamp (2026-11-20T09:30:00Z) becomes <time>; a pid after "pid ",
+# each of a fixed shape: an ISO time stamp (2026-11-20T09:30:00Z) becomes <time>; the day the run started,
+# and the day it is when a stream is read (a run that crosses midnight), as YYYY-MM-DD with no digit beside
+# it, <today>, since a command dates a handover file or an agents.tsv row by the day it runs; a pid after "pid ",
 # "pid=" or "pid:", and the content of a file named pid, <pid>; a line of a file under .swarm/versions/
 # that is exactly the tree's own plugin version, <version>; a mktemp suffix after tmp. or
 # swarm-<name>. (bin/lib/merge.sh's names) <tmp>; and, in .swarm/run-times.tsv, the seconds column
@@ -236,6 +238,8 @@ KEEP=""
 STAGE="" ONLY="" DRAFT="" MOVED=""
 BASE="" BRANCHES=()
 STREAMS="stdout stderr exit files calls:fg"
+# RUN_DAY: the day the run started, which normalize masks as <today>.
+RUN_DAY="$(date +%F)"
 PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJECT"
 # PASS_BIN: passed on too, for a tree with no .git: make test's binary, where that tree's swarm.sh would
 # otherwise build one from its source, or fetch one when it has none (binary_ensure in bin/lib/binary.sh).
@@ -428,8 +432,9 @@ written() {
 # A calls:<name> stream in place of [file] gets a call's masks. The UUID mask's state is the file
 # run_one's UUIDS names (none, and no mask, when it is unset), and the stuck record's mask starts at its SINCE.
 normalize() {
-  DR_T="$1" DR_TL="$2" DR_R="$3/root" DR_D="$3" DR_V="$4" DR_F="${5-}" DR_U="${UUIDS-}" DR_S="${SINCE-}" perl -pe '
-    BEGIN { @r = sort { length($b->[0]) <=> length($a->[0]) } grep { length $_->[0] }
+  DR_T="$1" DR_TL="$2" DR_R="$3/root" DR_D="$3" DR_V="$4" DR_F="${5-}" DR_U="${UUIDS-}" DR_S="${SINCE-}" DR_DAY="${RUN_DAY-}" perl -pe '
+    BEGIN { require POSIX; @dr_days = grep { length } $ENV{DR_DAY}, POSIX::strftime("%Y-%m-%d", localtime);
+            @r = sort { length($b->[0]) <=> length($a->[0]) } grep { length $_->[0] }
               ([$ENV{DR_T}, "<tree>"], [$ENV{DR_TL}, "<tree>"], [$ENV{DR_R}, "<root>"], [$ENV{DR_D}, "<run>"]); $f = $ENV{DR_F};
             # The UUIDs of the run: those its fixture wrote (DR_U.fixed), and those seen so far, in order (DR_U).
             if (length $ENV{DR_U}) {
@@ -441,6 +446,7 @@ normalize() {
     s/\bversion=\Q$ENV{DR_V}\E(?=\s|$)/version=<version>/g if length $ENV{DR_V};
     s/(?<![\d.])\Q$ENV{DR_V}\E(?!\.?\d)/<version>/g if length $ENV{DR_V};
     s/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\b/<time>/g;
+    for $d (@dr_days) { s/(?<!\d)\Q$d\E(?!\d)/<today>/g }
     s/\bpid([ =:])\d+\b/pid$1<pid>/g;
     s/\b(tmp|swarm-[a-z]+(?:-[a-z]+)*)\.[A-Za-z0-9]{6,}\b/$1.<tmp>/g;
     if ($f =~ m{/pid$}) { s/^\d+$/<pid>/ }

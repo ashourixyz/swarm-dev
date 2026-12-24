@@ -285,7 +285,7 @@ Every restart fixture prints, exits and writes what it did, and makes the same g
 ```diff
 ^
 +2026-10-01	code	s1	claude	sonnet	high	sess-s1
-+2026-12-23	code	s1	claude	sonnet	high	00000000-0000-4000-8000-000000000001
++<today>	code	s1	claude	sonnet	high	00000000-0000-4000-8000-000000000001
 ```
 
 ## restart_body file:<root>/proj/.swarm/briefs/s1.md
