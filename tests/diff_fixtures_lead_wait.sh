@@ -29,7 +29,8 @@ lw_runs() { FX_CMD=(bash "${ROOT}/poll-lw.sh" "${TREE}/bin/swarm.sh" "$@"); }
 # lw_poll_script — write ${ROOT}/poll-lw.sh <swarm.sh> <ms>...: lp_poll_script's poll.sh with the same
 # arguments, and around it:
 #   before, with ${ROOT}/standin.sh there (lw_standin), start it as `bash standin.sh swarm.sh _fix-main . main
-#   <sha>` (the sha in ${ROOT}/standin.sha) in a session of its own, so its pid leads its group; then write
+#   <sha>` (the sha in ${ROOT}/standin.sha) in a session of its own, so its pid leads its group, and wait for
+#   ps to show it as bash, past perl's exec, whose own command line names _fix-main too; then write
 #   .swarm/lead/fixes from ${ROOT}/fixes.in, PID its pid and STARTED LW_OVERDUE seconds ago, and add its line,
 #   as the real ps prints it, to the ps stub's answer (${FXD}/ps).
 #   after, open lw_gate's gate (${ROOT}/gate); wait (up to 10 s) for the stand-in's log to hold two lines, stop
@@ -48,7 +49,7 @@ gone() { local i; for ((i = 0; i < 300; i++)); do kill -0 "$1" 2>/dev/null || re
 if [[ -f "${here}/standin.sh" ]]; then
   perl -e 'use POSIX (); POSIX::setsid() or die "setsid: $!"; exec @ARGV' \
     bash "${here}/standin.sh" swarm.sh _fix-main . main "$(cat "${here}/standin.sha")" </dev/null >/dev/null 2>&1 & sp=$!
-  for ((i = 0; i < 100; i++)); do [[ "$(ps -o command= -p "${sp}" 2>/dev/null)" != *"_fix-main "* ]] || break; sleep 0.1; done
+  for ((i = 0; i < 100; i++)); do [[ "$(ps -o command= -p "${sp}" 2>/dev/null)" != "bash "*"_fix-main "* ]] || break; sleep 0.1; done
   sed -e "s/PID/${sp}/" -e "s/STARTED/$(( $(date +%s) - OVERDUE ))/" "${here}/fixes.in" > "${L}/fixes"
   ps -o pid=,command= -p "${sp}" >> "${FXD}/ps"
 fi
