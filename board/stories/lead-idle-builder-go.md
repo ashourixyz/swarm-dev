@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: later
 epic: lead-wait-fixes
 fix: true
 depends_on: [lqa-stuck-go, readers-exit, port-lead-wait, review-idle-grace]
