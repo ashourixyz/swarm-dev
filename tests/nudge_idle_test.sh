@@ -115,12 +115,12 @@ PY
 }
 SWARM_MD="${HERE}/../commands/swarm.md"
 # The epic brief's five (the review rule's stop note and its dequeued merge, and the clash, stacked and
-# give-up rules), the backlog's the same, and the lead's six in swarm.md (the unsent-brief, conflict and
-# unpushed: arms, the restart rule's tell once the agent is back, and Your own story merges' builder
-# nudge and pull nudge; its builder stopped on an API error gets a resume, not a nudge).
+# give-up rules), the backlog's the same, and the lead's seven in swarm.md (the unsent-brief, conflict,
+# unpushed: and idle-builder: arms, the restart rule's tell once the agent is back, and Your own story
+# merges' builder nudge and pull nudge; its builder stopped on an API error gets a resume, not a nudge).
 check "every nudge instruction in the epic conductor brief is wait --stall --idle, then tell, in the background" "6 of 6" "$(forms "${BRIEF_E}" "wait --stall --idle")"
 check "every nudge instruction in the backlog conductor brief is wait --stall --idle, then tell, in the background" "6 of 6" "$(forms "${BRIEF_B}" "wait --stall --idle")"
-check "every nudge instruction in commands/swarm.md is wait --idle, then tell, in the background" "6 of 6" "$(forms "${SWARM_MD}" "wait --idle")"
+check "every nudge instruction in commands/swarm.md is wait --idle, then tell, in the background" "7 of 7" "$(forms "${SWARM_MD}" "wait --idle")"
 
 # --- Run the forms. Builders, each in a pane this project recorded: nb-busy busy throughout, nb-stall
 # busy with no sign of life in its worktree for two hours, nb-gone listed by herdr with no Claude
