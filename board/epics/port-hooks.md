@@ -32,6 +32,21 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
+**Re-read (2026-12-24):** the stories were re-read against main at dba9f730f (reread-port-hooks). 3 kept, 1 dropped, 16 re-scoped. The plan was written at 53a34efb4. After the plan, v041-fixes-speed's stories moved half of two hooks into Go, so most of this epic's stories now port the other half:
+- lead-stop: lead-stop-switch (#1601) runs the stop rule in the binary's `_lead-stop` (cmd/swarm/lead_stop.go, internal/leadstop), with herdr from PATH. Left in bash is the gate before it: the python3 read of the input's cwd, session_dir, the lead lookup and the binary lookup (hooks/lead-stop.sh:54-85). hook-stop-switch ports that gate, and with hook-herdr-calls puts HERDR_BIN_PATH's herdr back, as the lead decided. hook-stop-tests-outside keeps the events read and live_logs' positive control: #1601 did its name check.
+- agent-state: hook-idle-switch (#1586) reports working, idle and blocked through `_agent-idle` (internal/agentstate's Report). Left in sh are the /clear marker and move, release, and the fall-through with no binary (hooks/agent-state.sh:55-93). hook-state-go decides those, hook-state-switch ends the sh path in `_agent-idle`, and hook-state-fixtures builds the tree's binary first, as the merged fixtures do.
+- the gh shim gained its refusal of itself and of a 4-deep chain (#1721) and the unset of three agent variables (#1836): ghshim-log-go, ghshim-fixtures and ghshim-switch carry them.
+- the hook fixtures build the binary in their own bodies (tests/diff_fixtures_hooks.sh, diff_fixtures_hook_stop.sh, diff_fixtures_hook_idle.sh): diff-run-tree-build is now needed for the gh shim, which every fixture's gh call runs through, and hook-fixture-timeout covers the two new fixture files.
+- tests/diff_run_hooks_test.sh mutates lead-stop.sh's and agent-state.sh's text (:152, :158-164), so hook-stop-switch and hook-state-switch list it in touches.
+
+Dropped: hook-stop-fixtures. The bash it fixtured (started() and the lookups, hooks/lead-stop.sh:248-259 at the plan) is gone, and lead-stop-switch did its work: internal/leadstop's tests are recorded from that bash (internal/leadstop/testdata/started/record.sh), and tests/diff_fixtures_hook_stop.sh ran across the switch. The gate it leaves has cases in tests/lead_stop_test.sh (:168-188, :268-275). hook-stop-switch's depends_on still names it, and three bash-retired stories (retired-bin-lib-gone, retired-binary-home, retired-nopy-fixtures) name its tests/diff_fixtures_lead_stop.sh, which will not exist: reread-bash-retired reads them.
+
+One output changes on purpose: with the sh path gone, agent-state with no binary or a stale one reports nothing, where on main it still reports through python3. hook-state-switch names fx_hook_idle_no_binary's and fx_hook_idle_stale's lines in scripts/allow/stage-3/hook-state-switch.md.
+
+Carve-out: no story touches internal/guard, internal/merge, internal/release, internal/agentenv or hooks/merge-guard.sh, or names env:. hook-stop-switch, hook-reminder-switch and ghshim-switch read internal/agentenv's constants and change none of it. Each PR that changes hooks/ is still the user's to merge (Your part).
+
+Re-checks: none waits on a story outside this gate's reach. Every story-level depends_on outside this epic has merged but pg-switch (port-guard), which the gate's port-guard entry holds.
+
 **Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
 - with no binary, the shim runs the real gh with no log line and no conditional read, so flow's gh_calls undercounts until a swarm.sh call fetches the binary. agent-state then reports nothing, as it does today with no python3 (hooks/agent-state.sh:26-36, `|| exit 0`). lead-stop allows and the reminder prints nothing, as the HLD's wrapper contract says.
 - agent-state's wrapper repeats binary_find's two-line rule in sh (SWARMDEV_BIN when set, else <root>/swarm), since bin/lib/binary.sh is bash and the epic keeps this wrapper under sh. That is a second copy of a small rule. The only way to avoid it is a bash wrapper, which the epic rules out.
