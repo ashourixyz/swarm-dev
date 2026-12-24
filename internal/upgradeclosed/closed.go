@@ -18,6 +18,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
+	"github.com/redscaresu/swarm-dev/internal/upgradestate"
 )
 
 // ErrNoList is Check's error when Claude Code's listing was read but is no JSON list: no session
@@ -193,21 +194,11 @@ func ident(sid, rec string) string {
 	return rec
 }
 
-// sid is upgrade_sid for name in pane, and agents.tsv's session for name: herdr's session in pane;
-// with none, the session a /clear moved agents.tsv's to (its resume command), when that differs from
-// agents.tsv's; else "".
+// sid is upgrade_sid for name in pane (upgradestate.SidOf over herdr's session in pane and the
+// resume command's), and agents.tsv's session for name.
 func (c *check) sid(name, pane string) (sid, rec string) {
 	rec = sessions.Sessions{Store: c.st}.SessionID(c.in.AgentsLog, name)
-	if s := c.herdr[pane]; s != "" {
-		return s, rec
-	}
-	if rec == "" {
-		return "", rec
-	}
-	if cur, ok := c.resumed(rec); ok && cur != rec {
-		return cur, rec
-	}
-	return "", rec
+	return upgradestate.SidOf(c.herdr[pane], rec, c.resumed), rec
 }
 
 // resumed is restart_session: the session rec's resume command (<ResumeDir>/<rec>.argv) resumes, when
