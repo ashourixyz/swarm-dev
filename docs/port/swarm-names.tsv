@@ -122,12 +122,12 @@ SWARM_TELL_QUEUED	handoff	cmd/swarm/tell.go cmd/swarm/tell_check.go internal/tel
 SWARM_UNBLOCK_SECONDS	seam	cmd/swarm/unblock.go
 SWARM_UNBLOCK_WAIT	setting	cmd/swarm/reader_unblock.go cmd/swarm/unblock.go
 SWARM_UPDATE_WAIT	seam	bin/swarm.sh
-SWARM_UPGRADE_GRACE_MS	setting	bin/lib/lifecycle.sh
-SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh cmd/swarm/upgrade_status.go
+SWARM_UPGRADE_GRACE_MS	setting	bin/lib/lifecycle.sh cmd/swarm/upgrade_env.go
+SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh cmd/swarm/upgrade_env.go
 SWARM_UPGRADE_START_WAIT	seam	cmd/swarm/merge.go
-SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh internal/upgraderun/run.go internal/upgraderun/testdata/run.json
-SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh internal/upgraderun/run.go internal/upgraderun/testdata/run.json
-SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/upgrade_start.go internal/upgraderun/run.go
+SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh cmd/swarm/upgrade_env.go internal/upgraderun/run.go internal/upgraderun/testdata/run.json
+SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/upgrade_env.go internal/upgraderun/run.go internal/upgraderun/testdata/run.json
+SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/upgrade_env.go internal/upgraderun/run.go
 SWARM_USAGE_EVERY	setting	cmd/swarm/lead_env.go internal/leadwait/loop.go
 SWARM_WAIT_PR_GRACE	setting	cmd/swarm/base_ci.go internal/waitpr/args.go
 SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go

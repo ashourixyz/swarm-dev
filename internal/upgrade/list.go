@@ -1,10 +1,10 @@
 // Package upgrade holds the rules of swarm.sh upgrade (bin/lib/lifecycle.sh), moved to Go file by
-// file. Nothing runs them yet: the upg-wire story wires them into the upgrade entry.
+// file. The upgrade entry (cmd/swarm/upgrade.go) wires them, and nothing runs it until upg-switch.
 //
 // This file is the run's list of agents and its rereads: upgrade_want, upgrade_list, upgrade_open,
 // upgrade_epic, upgrade_reviewer, upgrade_reread, upgrade_skip_gone, upgrade_will_move and
 // upgrade_whats_new_once. What bash keeps in the run's folder comes in through ListRecord, and every
-// read and every other part of the run through ListDeps' funcs, which upg-wire fills.
+// read and every other part of the run through ListDeps' funcs, which cmd/swarm/upgrade.go fills.
 package upgrade
 
 import (

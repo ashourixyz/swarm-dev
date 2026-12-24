@@ -3,7 +3,7 @@ package upgrade
 // This file is the run's rounds: upgrade_round, upgrade_round_end, upgrade_round_ms,
 // upgrade_unanswered and upgrade_work, and what a stop leaves (upgrade_stopped's first two loops and
 // upgrade_unwind's list loop). end.go is the end of the wait (upgrade_end). The handovers, the holds,
-// each agent's state and its restart come in through RoundDeps' funcs, which upg-wire fills.
+// each agent's state and its restart come in through RoundDeps' funcs, which cmd/swarm/upgrade.go fills.
 
 import (
 	"errors"

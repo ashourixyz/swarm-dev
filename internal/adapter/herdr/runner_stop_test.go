@@ -34,6 +34,8 @@ func runnerStopCases() []runnerStopCase {
 		{"AgentPrompt", func(r Runner, b time.Duration) { r.AgentPrompt("w1-2", "go on", b) }, false},
 		{"AgentWait", func(r Runner, b time.Duration) { r.AgentWait("w1-2", 60000, b) }, true},
 		{"SendKeys", func(r Runner, b time.Duration) { r.SendKeys("w1-2", "y", b) }, true},
+		{"AgentWaitIdle", func(r Runner, b time.Duration) { r.AgentWaitIdle("w1-2", 60000, b) }, true},
+		{"SendKeysEach", func(r Runner, b time.Duration) { r.SendKeysEach("w1-2", []string{"ctrl+c", "ctrl+c"}, b) }, true},
 		{"ProcessInfo", func(r Runner, b time.Duration) { r.ProcessInfo("w1-2", b) }, true},
 		{"Agents", func(r Runner, b time.Duration) { _, _ = r.Agents(b) }, true},
 		{"ReadPane", func(r Runner, b time.Duration) { _, _, _ = r.ReadPane("w1-2", b) }, true},
