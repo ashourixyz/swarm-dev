@@ -1,0 +1,702 @@
+[
+ {
+  "id": "claude idle",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"idle\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude busy, no stop, turn not over",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "logs": {
+   "s1": "busy"
+  },
+  "want": {
+   "sid": "s1",
+   "session": "busy",
+   "state": "busy",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude busy, turn over",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "logs": {
+   "s1": "ended"
+  },
+  "want": {
+   "sid": "s1",
+   "session": "busy",
+   "state": "idle",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude busy, api-error stop, herdr done",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"done\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n⏺ API Error: 529 overloaded\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "busy",
+   "state": "idle",
+   "herdr_status": "done",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude busy, api-error stop, herdr working",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"done\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n⏺ API Error: 529 overloaded\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "busy",
+   "state": "busy",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude busy, model-error stop, herdr idle",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ API Error: 404 model_not_found: claude-nope\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "busy",
+   "state": "idle",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude busy, api-error stop, pane read fails",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"done\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"done\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "want": {
+   "sid": "s1",
+   "session": "busy",
+   "state": "busy",
+   "herdr_status": "done",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude busy, api-error stop, pane read cut",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"done\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"done\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n⏺ API Error: 529 overloaded\n\n────\n❯ \n────\n",
+  "hang": [
+   "pane"
+  ],
+  "want": {
+   "sid": "s1",
+   "session": "busy",
+   "state": "busy",
+   "herdr_status": "done",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude waiting",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"waiting\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "logs": {
+   "s1": "ended"
+  },
+  "want": {
+   "sid": "s1",
+   "session": "waiting",
+   "state": "busy",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude status no word",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "[{\"sessionId\":\"s1\",\"status\":5}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "5",
+   "state": "busy",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude entry with no status",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "[{\"sessionId\":\"s1\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "unknown",
+   "state": "unknown",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude list lacks the session",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "[{\"sessionId\": \"s9\", \"status\": \"idle\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "gone",
+   "state": "gone",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude list is {}",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "{}",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "unknown",
+   "state": "unknown",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude list is no JSON",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "not json",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "unknown",
+   "state": "unknown",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude read fails",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "unknown",
+   "state": "unknown",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "claude read cut",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"idle\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "hang": [
+   "claude"
+  ],
+  "want": {
+   "sid": "s1",
+   "session": "unknown",
+   "state": "unknown",
+   "herdr_status": "idle",
+   "stderr": "claude agents --json did not answer within 1s, so this read of an agent's state is unknown\n"
+  }
+ },
+ {
+  "id": "claude list skips an entry that is no object",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "[1, {\"sessionId\":\"s1\",\"status\":\"idle\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "herdr session in another pane only",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"idle\"}]}}",
+  "claude": "[{\"sessionId\": \"s0\", \"status\": \"idle\"}, {\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "a /clear moved the session",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s0\", \"status\": \"busy\"}, {\"sessionId\": \"s5\", \"status\": \"idle\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "resume": {
+   "s0": "s5"
+  },
+  "want": {
+   "sid": "s5",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "herdr's session over a /clear-moved one",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s1\", \"status\": \"idle\"}, {\"sessionId\": \"s5\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "resume": {
+   "s0": "s5"
+  },
+  "want": {
+   "sid": "s1",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "the resume command names the same session",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s0\", \"status\": \"idle\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "resume": {
+   "s0": "s0"
+  },
+  "want": {
+   "sid": "",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no herdr session, agents.tsv's busy, its turn over",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s0\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "logs": {
+   "s0": "ended"
+  },
+  "want": {
+   "sid": "",
+   "session": "busy",
+   "state": "idle",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no herdr session, agents.tsv's waiting",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\":\"s0\",\"status\":\"waiting\",\"waitingFor\":\"approve Bash\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "waiting: approve Bash",
+   "state": "busy",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no herdr session, agents.tsv's gone",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s9\", \"status\": \"idle\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "gone",
+   "state": "gone",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no herdr session, claude list is {}",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "claude": "{}",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "unknown",
+   "state": "unknown",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no herdr session, claude read fails",
+  "agents": [
+   "code a claude s0"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "unknown",
+   "state": "unknown",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no round list: herdr read now",
+  "agents": [
+   "code a claude s0"
+  ],
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s0\", \"status\": \"busy\"}, {\"sessionId\": \"s1\", \"status\": \"idle\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "s1",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no round list: herdr read fails",
+  "agents": [
+   "code a claude s0"
+  ],
+  "claude": "[{\"sessionId\": \"s0\", \"status\": \"idle\"}, {\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no round list: herdr read cut",
+  "agents": [
+   "code a claude s0"
+  ],
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_session\": {\"value\": \"s1\"}, \"agent_status\": \"working\"}]}}",
+  "claude": "[{\"sessionId\": \"s0\", \"status\": \"idle\"}, {\"sessionId\": \"s1\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "hang": [
+   "herdr"
+  ],
+  "want": {
+   "sid": "",
+   "session": "idle",
+   "state": "idle",
+   "herdr_status": "unknown",
+   "stderr": "herdr agent list did not answer within 1s, so this read of it failed\n"
+  }
+ },
+ {
+  "id": "no session anywhere: herdr idle",
+  "agents": [
+   "code a codex -"
+  ],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+  "claude": "[{\"sessionId\": \"s0\", \"status\": \"busy\"}]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "idle",
+   "herdr_status": "idle",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr done",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"done\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "idle",
+   "herdr_status": "done",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr working, never the round's idle",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "busy",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr working, api-error stop",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n⏺ API Error: 529 overloaded\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "busy",
+   "herdr_status": "working",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr blocked",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"blocked\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "busy",
+   "herdr_status": "blocked",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr status empty",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_status\":\"\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "unknown",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr names no status",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "unknown",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr lists no such pane",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"working\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"b\", \"pane_id\": \"w:2\", \"agent_status\": \"idle\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "unknown",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr's fresh read fails",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "unknown",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr's fresh read cut",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "hang": [
+   "herdr"
+  ],
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "unknown",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: herdr list is no JSON",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+  "herdr": "nope",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "unknown",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ },
+ {
+  "id": "no session anywhere: an agent that is no object",
+  "agents": [],
+  "round": "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w:1\", \"agent_status\": \"idle\"}]}}",
+  "herdr": "{\"result\":{\"agents\":[1,{\"pane_id\":\"w:1\",\"agent_status\":\"idle\"}]}}",
+  "claude": "[]",
+  "pane": "❯ Run the tests.\n⏺ Running the tests.\n✻ Running… (3s · esc to interrupt)\n\n────\n❯ \n────\n",
+  "want": {
+   "sid": "",
+   "session": "herdr",
+   "state": "unknown",
+   "herdr_status": "unknown",
+   "stderr": ""
+  }
+ }
+]
