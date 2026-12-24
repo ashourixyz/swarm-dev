@@ -100,7 +100,9 @@ func TestAnOpenThreadHoldsAProtectedPRToo(t *testing.T) {
 
 // A read of the threads that fails is no answer. If it read as none, a green item with an open thread
 // would wake the lead as ready to merge, and this goes red: its verdict must be unread, which wakes no
-// one unless the line was already shown, and its threads line must say why on one line.
+// one with a merge: line unless that line was already shown, and its threads line must say why on one
+// line. The queue prints the unread: line for it, naming the threads among the reads that failed, or the
+// lead never hears that gh failed.
 func TestHeadsReadAFailedThreadsReadAsUnread(t *testing.T) {
 	headsTestNoSettings(t)
 	dir := t.TempDir()
@@ -120,8 +122,12 @@ func TestHeadsReadAFailedThreadsReadAsUnread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{threadsTestHeld}; !slices.Equal(lines, want) {
-		t.Errorf("queue lines %q; want only %q", lines, want)
+	unread := reviewUnreadLine + "s7 " + reviewTestURL + "15" + reviewUnreadExit
+	if want := []string{threadsTestHeld, unread}; !slices.Equal(lines, want) {
+		t.Errorf("queue lines %q; want %q", lines, want)
+	}
+	if len(lines) < 2 || !strings.Contains(lines[1], "review-bot threads") {
+		t.Errorf("queue lines %q: no unread: line that names the threads read", lines)
 	}
 }
 
@@ -313,5 +319,11 @@ func TestAMergeLineIsHeldWhenItsThreadsReadFails(t *testing.T) {
 		threadsExitUnread + u + threadsExitAfter + ")"
 	if !slices.Contains(lines, want) {
 		t.Errorf("queue lines %q lack %q", lines, want)
+	}
+	// Its verdict is green, so the held line says why already: an unread: line too would wake the lead twice.
+	for _, l := range lines {
+		if strings.HasPrefix(l, reviewUnreadLine) {
+			t.Errorf("queue lines %q hold an unread: line beside the held one", lines)
+		}
 	}
 }

@@ -55,6 +55,10 @@ const (
 	// is how a held line says it.
 	reviewUnreadable = "unreadable: "
 	reviewUnreadWhy  = "its files could not be read: "
+	// reviewUnreadLine starts the line for an unread item whose merge: line the seen file lacks, and
+	// reviewUnreadExit ends it, after the item's slug and PRs.
+	reviewUnreadLine = "unread: "
+	reviewUnreadExit = " (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails"
 	// reviewDropped starts a checked dropped-lines what.
 	reviewDropped = "dropped base lines: "
 	// The exits a held line names.
@@ -285,7 +289,8 @@ func Unreported(seen string, urls []string) string {
 
 // HeadWakes is lead_head_wakes: whether a review item with verdict is in the lead's queue: green, held
 // for an open review-bot thread, or unread while the seen file holds shown, the line as the queue
-// prints it, as a whole line, so a gh error wakes no one.
+// prints it, as a whole line, so a gh error wakes no one with a merge: line; ReviewLines prints an
+// unread: line for it instead.
 func HeadWakes(d ReviewDeps, verdict, shown string) bool {
 	return verdict == ReviewGreen || verdict == ReviewThreads || (verdict == ReviewUnread && headsHasLine(d.Heads.Store, d.Seen, shown))
 }
@@ -308,8 +313,9 @@ func reviewVerdict(code int) string {
 // by the item's whole line as ReviewLines looks it up. A held PR (a costs: money, protected path or
 // dropped-lines row) is reported once: a later held row that lists it, as a story's and its epic's
 // both may, leaves it out (Unreported), and a row left with none gets no verdict. It is reported once
-// its row wakes the lead (HeadWakes), so a later row listing it still wakes the lead when this one was
-// not green. A green item with a head from the green file whose line, as MergeShown prints it, is not
+// its row wakes the lead (HeadWakes) or is unread, which ReviewLines reports with its merge: line or its
+// unread: line, so a later row listing it still wakes the lead when this one was red, and one failed
+// read wakes it once. A green item with a head from the green file whose line, as MergeShown prints it, is not
 // in the seen file is about to wake the lead: its heads are read again with Fresh set, as a re-run can
 // have turned a cached head red, and a head that re-read finds red or pending leaves the green file.
 // The green file then holds this pass's green heads, the first for each PR, and of its own lines those
@@ -383,7 +389,7 @@ func Heads(d ReviewDeps, holdURLs []string) (err error) {
 			}
 		}
 		verdicts.WriteString(v + " " + line + "\n")
-		if tag != ReviewTagPlain && HeadWakes(d, v, shown) {
+		if tag != ReviewTagPlain && (v == ReviewUnread || HeadWakes(d, v, shown)) {
 			seen += strings.TrimPrefix(prs, " ") + " "
 		}
 	}
@@ -453,13 +459,15 @@ func reviewReplace(st iface.StampStore, file, data string) error {
 // ReviewLines is lead_queue's review loop: one line for each review item waiting on the lead, holds
 // the protected_holds read the queue made for all its lines. A kept item is its `kept: ` line. A merge:
 // item's verdict is the verdicts file's for its whole line, from the last heads pass, and it is
-// printed only when that verdict wakes the lead (HeadWakes), as MergeShown prints it; a held row loses
-// each PR an earlier line reported (Unreported), and a row left with none goes. The verdicts file, when
+// printed only when that verdict wakes the lead (HeadWakes), as MergeShown prints it, or is unread; a
+// held row loses each PR an earlier line reported (Unreported), and a row left with none goes. The verdicts file, when
 // it is there, is written again with only the verdicts of items still in review, so an item that left
 // review, or came back to it, waits for the next heads pass: a verdict on a head read before it left
 // says nothing about the head it comes back with. A green line the seen file does not hold yet, which is
 // about to print, has its PRs' threads read again (threadsLive), and is held for an open one or a read
-// that failed. An error from ReviewItems or MergeShown is returned
+// that failed. An unread item whose line the seen file lacks prints the unread: line in its place,
+// `unread: <slug> <PR URL>...` and its exit, on each poll, which the seen file dedupes, so a first read
+// while gh fails still says so once. An error from ReviewItems or MergeShown is returned
 // with no line and the verdicts file as it was; that write's error is returned with the lines, as bash
 // prints them whether or not it lands.
 func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
@@ -501,10 +509,14 @@ func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
 		case v == ReviewGreen && !headsHasLine(st, d.Seen, shown):
 			shown = threadsLive(live, slug, prs, shown)
 		}
-		if !HeadWakes(d, v, shown) {
+		switch {
+		case v == ReviewUnread && !headsHasLine(st, d.Seen, shown):
+			out = append(out, reviewUnreadLine+slug+prs+reviewUnreadExit)
+		case HeadWakes(d, v, shown):
+			out = append(out, shown)
+		default:
 			continue
 		}
-		out = append(out, shown)
 		if tag != ReviewTagPlain {
 			seen += strings.TrimPrefix(prs, " ") + " "
 		}

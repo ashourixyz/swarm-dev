@@ -304,3 +304,31 @@ So each fixture whose wait --lead prints a new green merge: line gains one Graph
 +<time>	-	swarm.sh wait	api graphql	graphql	-	0
 +<time>	-	swarm.sh wait	api graphql	graphql	-	0
 ```
+
+## review_unread calls:fg
+
+```diff
+ gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+ gh repo view https://github.com/o/r.git --json nameWithOwner -q .nameWithOwner
+ gh pr list -R o/r --state open --limit 1000 --json url\,headRefName\,headRefOid\,mergeable\,statusCheckRollup\,createdAt\,isCrossRepository
+ gh api graphql -f o=o -f r=r -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequests\(states:\ OPEN\,\ first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ number\ url\ headRefName\ isCrossRepository\ isInMergeQueue\ timelineItems\(last:\ 1\,\ itemTypes:\ \[ADDED_TO_MERGE_QUEUE_EVENT\,\ REMOVED_FROM_MERGE_QUEUE_EVENT\]\)\ \{\ nodes\ \{\ __typename\ ...\ on\ RemovedFromMergeQueueEvent\ \{\ createdAt\ reason\ \}\ \}\ \}\ \}\ \}\ \}\ \}
+ gh api --jq .default_branch repos/o/r
+ gh api --jq .sha repos/o/r/commits/main
+ gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/check-runs\?per_page=100
+ gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/status\?per_page=100
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## review_unread file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh wait	api graphql	graphql	-	0
+ <time>	-	swarm.sh wait	repo view	graphql	-	0
+ <time>	-	swarm.sh wait	pr list	graphql	-	0
+ <time>	-	swarm.sh wait	api graphql	graphql	-	1
+ <time>	-	swarm.sh wait	api repos/o/r	rest	-	0
+ <time>	-	swarm.sh wait	api repos/o/r/commits/main	rest	-	0
+ <time>	-	swarm.sh wait	api repos/o/r/commits/:id/check-runs	rest	paginate	0
+ <time>	-	swarm.sh wait	api repos/o/r/commits/:id/status	rest	paginate	0
++<time>	-	swarm.sh wait	api graphql	graphql	-	0
+```
