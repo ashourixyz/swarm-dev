@@ -31,7 +31,13 @@ package main
 //     lines skip and whose unsettled conflicts the PR lines hold back;
 //   - the unpushed: lines: leadagents.UnpushedLines over next's wiring and the git adapter, which have
 //     no entry of their own;
+//   - the idle-builder: lines: leadagents.IdleBuilderLines over the stuck: lines' builder-state and
+//     test-run reads, bg_running, the session's newest own work (sessionNewest) and the git adapter,
+//     with no entry of their own;
 //   - the note: lines: leadagents.ToLeadLines over the store, which has no bash form and no entry.
+//
+// The poll makes one `claude agents --json` read at most, at the first stuck: or idle-builder: check
+// that gets that far, and both share it (leadStuckClaude).
 //
 // It prints the queue's lines, one a line, and exits 0. A read or producer that fails the queue (Queue
 // says which do) ends it with that status, after the lines printed before it, as the bash's stdout had
@@ -51,9 +57,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/closebuild"
+	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/leadagents"
+	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
 // leadQueueEntry is the entry's name.
@@ -91,6 +101,8 @@ const (
 	leadQueueSeenIdle       = "review-idle: "
 	leadQueueSeenDropped    = "queue-dropped: "
 	leadQueueHoldsStatusBad = 1
+	leadQueueIdleRecord     = "idle-builders" // under leadLinesDir: the idle-builder: lines' clock
+	leadQueueReady          = "ready"
 )
 
 func init() {
@@ -121,7 +133,7 @@ func leadQueue(c *call) int {
 		return c.die(1, leadQueueEntry+": "+err.Error())
 	}
 	defer w.close(false)
-	r := &leadQueueRun{c: c, w: w, a: a, list: list}
+	r := &leadQueueRun{c: c, w: w, a: a, list: list, claude: leadStuckNewClaude(c)}
 	lines, code := leadagents.Queue(r.deps())
 	w.flush()
 	leadLinesPrint(c, lines)
@@ -167,12 +179,14 @@ func leadQueueParse(args []string) (leadQueueArgs, error) {
 }
 
 // leadQueueRun is one poll's queue: the call, next's wiring for the queue's own reads (which asks
-// herdr for no list), the arguments and the herdr list on stdin, as bash's here-string gave it.
+// herdr for no list), the arguments, the herdr list on stdin, as bash's here-string gave it, and the
+// poll's one claude read, which the stuck: and idle-builder: lines share.
 type leadQueueRun struct {
-	c    *call
-	w    *nextWire
-	a    leadQueueArgs
-	list []byte
+	c      *call
+	w      *nextWire
+	a      leadQueueArgs
+	list   []byte
+	claude *leadStuckClaude
 }
 
 // deps is Queue's reads, each producer a method of the run.
@@ -203,7 +217,8 @@ func (r *leadQueueRun) deps() leadagents.QueueDeps {
 			return r.entry(leadLinesMainRed, []byte(r.a.pick+"\n"+r.a.reds+"\n"), nil)
 		},
 		Reported: r.reported, Sign: r.sign, Unpushed: r.unpushed,
-		ToLead: r.toLead,
+		IdleBuilder: r.idleBuilder,
+		ToLead:      r.toLead,
 	}
 }
 
@@ -391,7 +406,7 @@ func (r *leadQueueRun) stuck() (leadagents.Stuck, int) {
 	defer w.close(false)
 	// leadQueueParse checked that LEAD_PRS_AT is a whole number.
 	prsAt, _ := strconv.ParseInt(r.a.prsAt, 10, 64)
-	stuck, err := leadStuckRun(r.c, w, r.agents(), r.a.listed, prsAt)
+	stuck, err := leadStuckRun(r.c, w, r.agents(), r.a.listed, prsAt, r.claude)
 	w.flush()
 	if err != nil {
 		return leadagents.Stuck{}, r.c.die(1, leadStuckEntry+": "+err.Error())
@@ -469,9 +484,9 @@ func (r *leadQueueRun) unpushed() ([]string, int) {
 	if !r.c.store.IsFile(r.c.frame.eventsLog) {
 		return nil, 0
 	}
-	minutes, err := strconv.ParseInt(r.c.frame.setting(queueMinutesKey), 10, 64)
+	minutes, err := r.queueMinutes()
 	if err != nil {
-		return nil, r.c.die(1, leadQueueEntry+": queue_minutes is not a whole number: "+strconv.Quote(r.c.frame.setting(queueMinutesKey)))
+		return nil, r.c.die(1, leadQueueEntry+": "+err.Error())
 	}
 	fm := func(story, key string) string {
 		v, _ := r.w.fm(story, key)
@@ -488,3 +503,78 @@ func (r *leadQueueRun) unpushed() ([]string, int) {
 		Git:      git.Repo{}.Run,
 	}), 0
 }
+
+// queueMinutes is the queue_minutes setting as a whole number, or an error that says it is not one.
+func (r *leadQueueRun) queueMinutes() (int64, error) {
+	v := r.c.frame.setting(queueMinutesKey)
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return 0, errors.New("queue_minutes is not a whole number: " + strconv.Quote(v))
+	}
+	return n, nil
+}
+
+// idleBuilder is the idle-builder: lines: leadagents.IdleBuilderLines over the ready stories with a
+// worktree (idleCandidates), the stuck: lines' builder-state read over the poll's one claude read
+// (leadStuckIdle) and test-run read (leadStuckTestRun), bg_running (leadPlansBgRunning), the session's
+// newest own work across its log and its subagents' logs (sessionNewest), and git through the adapter.
+// named is the slugs the poll's stuck: and unpushed: lines named. A queue_minutes that is not a whole
+// number fails it with 1, saying so.
+func (r *leadQueueRun) idleBuilder(named []string) ([]string, int) {
+	minutes, err := r.queueMinutes()
+	if err != nil {
+		return nil, r.c.die(1, leadQueueEntry+": "+err.Error())
+	}
+	c := r.c
+	agents := &leadStuckList{list: r.list, own: r.w.ownPanes}
+	return leadagents.IdleBuilderLines(leadagents.IdleBuilderDeps{
+		Store: c.store, Record: c.frame.project + leadLinesDir + leadQueueIdleRecord, LeadSeen: r.seenFile(),
+		Named: named, QueueMinutes: minutes, Now: clock.Real().Unix(), AgentsOK: r.a.listed,
+		Candidates: r.idleCandidates,
+		Pane:       agents.pane,
+		Idle:       func(name string) (bool, error) { return leadStuckIdle(c, agents, r.claude, name) },
+		OwnWork: func(name string) (int64, bool, error) {
+			at, ok := sessionNewest(c, c.frame.agentsLog, name, c.frame.claudeProjects)
+			return at, ok, nil
+		},
+		Tasks:   func(name string) (bool, error) { return leadPlansBgRunning(c, name), nil },
+		TestRun: leadStuckTestRun(c),
+		Git:     git.Repo{}.Run,
+	}), 0
+}
+
+// idleCandidates is each ready story of a kind an agent builds, with its builder's name and the
+// worktree of its build, when that worktree is there: a story with none has no edits to sit on. A
+// story whose front matter or repo cannot be read is left out, as the queue's earlier lines read it.
+func (r *leadQueueRun) idleCandidates() []leadagents.IdleBuilderCandidate {
+	files, _ := graph.BoardFiles(r.c.store, r.c.frame.board, nextStories) // the queue's held: lines already warned
+	var out []leadagents.IdleBuilderCandidate
+	for _, f := range files {
+		st, err := r.w.getFM(f, leadLinesStatusKey)
+		if err != nil || st != leadQueueReady {
+			continue
+		}
+		kind, err := r.w.getFM(f, leadLinesKindKey)
+		if err != nil || !closebuild.AgentKind(r.c.frame.agentKinds, kind) {
+			continue
+		}
+		repo, err := r.w.fm(f, leadLinesRepoKey)
+		if err != nil {
+			continue
+		}
+		src, err := r.w.repoDir(repo)
+		if err != nil {
+			continue
+		}
+		slug := leadQueueSlug(f)
+		wt := boardstate.WorktreeFor(src, slug)
+		if info, err := r.c.store.Stat(wt); err != nil || !info.IsDir() {
+			continue
+		}
+		out = append(out, leadagents.IdleBuilderCandidate{Slug: slug, Name: agentnames.Cut(slug, report.AgentNameMax), Worktree: wt})
+	}
+	return out
+}
+
+// leadQueueSlug is a story file's slug: its name less .md.
+func leadQueueSlug(f string) string { return strings.TrimSuffix(path.Base(f), nextItemExt) }

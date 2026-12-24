@@ -59,7 +59,8 @@ lp_runs() { FX_CMD=(bash "${ROOT}/poll.sh" "${TREE}/bin/swarm.sh" "$@"); }
 # in the cwd, each run's stdout and then `exit <status>`, its stderr as it is, then `seen:` and the seen file
 # the last run left. Before it ends it rewrites in place what differs between two runs: each epoch second
 # the runs wrote (ten digits, no earlier than poll.sh's start) in the columns of .swarm/lead/held, bases, fixes
-# and pr-heads that hold one becomes <epoch>, and events-at's inode <inode>. It exits as the last run did.
+# and pr-heads that hold one becomes <epoch>, and so does the first idle poll of idle-builders,
+# and events-at's inode <inode>. It exits as the last run did.
 lp_poll_script() {
   cat > "${ROOT}/poll.sh" <<'POLL'
 #!/usr/bin/env bash
@@ -75,6 +76,7 @@ L=.swarm/lead
 # <epoch>. One the fixture seeded, earlier, stays as it is, so a line that must stand as first read is compared.
 mask() { local f="$1"; shift; [[ ! -f "${f}" ]] || C="$*" S="${since}" perl -i -lane 'for my $c (split / /, $ENV{C}) { $F[$c - 1] = "<epoch>" if defined $F[$c - 1] && $F[$c - 1] =~ /^\d{10}$/ && $F[$c - 1] >= $ENV{S} } print "@F"' "${f}"; }
 mask "${L}/held" 3; mask "${L}/bases" 5; mask "${L}/fixes" 4 7; mask "${L}/pr-heads" 3 4
+mask "${L}/idle-builders" 3
 [[ ! -f "${L}/events-at" ]] || perl -pi -e 's/^(\d+) \d+$/$1 <inode>/' "${L}/events-at"
 echo "seen:"; cat "${L}/seen" 2>/dev/null || true
 exit "${rc}"

@@ -121,6 +121,8 @@ func (f *stuckFake) queueDeps() QueueDeps {
 		Reported:     f.queueProducer("reported", "reported"),
 		Sign:         f.queueProducer("sign", "sign"),
 		Unpushed:     f.queueProducer("unpushed", "unpushed"),
+		// No bash recorded an idle-builder: line, so it gives none and logs no call.
+		IdleBuilder: func([]string) ([]string, int) { return nil, 0 },
 		// No bash recorded a note: line, so the real read runs here and logs no call: a case with no
 		// .swarm/inbox/to-lead-*.md gives none.
 		ToLead: func() ([]string, int) { return ToLeadLines(store.Files{}, f.root), 0 },
@@ -167,7 +169,8 @@ func queueToLeadDeps(root string) QueueDeps {
 		Stuck:        func() (Stuck, int) { return Stuck{}, 0 },
 		PRs:          func(_, _ []string) ([]string, int) { return nil, 0 },
 		QueueDropped: none, Restack: none, MainRed: none, Reported: none, Sign: none, Unpushed: none,
-		ToLead: func() ([]string, int) { return ToLeadLines(store.Files{}, root), 0 },
+		IdleBuilder: func([]string) ([]string, int) { return nil, 0 },
+		ToLead:      func() ([]string, int) { return ToLeadLines(store.Files{}, root), 0 },
 	}
 }
 
@@ -253,5 +256,40 @@ func TestQueueHandsUnsettledToPRs(t *testing.T) {
 	}
 	if !slices.Equal(gotStuck, []string{"u1"}) || !slices.Equal(gotUnsettled, []string{"u2"}) {
 		t.Errorf("PRs was given stuck %q, unsettled %q; want [u1], [u2]", gotStuck, gotUnsettled)
+	}
+}
+
+// TestQueueIdleBuilder is lead-idle-builder's Done when (2): the idle-builder: lines run after the stuck:
+// and unpushed: lines and before the note: lines, and get the slugs those lines named, so a builder one
+// of them names gets only that line. It goes red if the producer is left out of the queue, runs out of
+// that place, or is handed no slugs.
+func TestQueueIdleBuilder(t *testing.T) {
+	stuck := "stuck: fix-it https://github.com/o/r/pull/1 (findings pending 60 min), exit: swarm.sh tell fix-it resume <file>"
+	unpushed := "unpushed: fix-it (codex clean 60 min ago, nothing pushed), exit: x"
+	other := "unpushed: other (codex clean 60 min ago, nothing pushed), exit: x"
+	cases := map[string]struct {
+		stuck, unpushed []string
+		want            []string
+	}{
+		"named by none":     {unpushed: []string{other}, want: []string{other, idlebuilderTestLine}},
+		"named by stuck":    {stuck: []string{stuck}, want: []string{stuck}},
+		"named by unpushed": {unpushed: []string{unpushed}, want: []string{unpushed}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			queueToLeadNote(t, root, "e-x", "a note\n")
+			note := ToLeadLines(store.Files{}, root)
+			f := idlebuilderNewFake(t)
+			idlebuilderWrite(t, f.record(), idlebuilderRec(idlebuilderTestOwn, idlebuilderTestNow-idlebuilderTestDue))
+			d := queueToLeadDeps(root)
+			d.Stuck = func() (Stuck, int) { return Stuck{Lines: c.stuck}, 0 }
+			d.Unpushed = func() ([]string, int) { return c.unpushed, 0 }
+			d.IdleBuilder = func(named []string) ([]string, int) { f.named = named; return f.poll(), 0 }
+			got, code := Queue(d)
+			if want := append(c.want, note...); code != 0 || !slices.Equal(got, want) {
+				t.Errorf("Queue = %q, %d; want %q, 0", got, code, want)
+			}
+		})
 	}
 }
