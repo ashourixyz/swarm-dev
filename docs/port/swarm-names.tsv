@@ -123,7 +123,7 @@ SWARM_UNBLOCK_SECONDS	seam	cmd/swarm/unblock.go
 SWARM_UNBLOCK_WAIT	setting	cmd/swarm/reader_unblock.go cmd/swarm/unblock.go
 SWARM_UPDATE_WAIT	seam	bin/swarm.sh
 SWARM_UPGRADE_GRACE_MS	setting	bin/lib/lifecycle.sh
-SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh
+SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh cmd/swarm/tell.go
 SWARM_UPGRADE_START_WAIT	seam	cmd/swarm/merge.go
 SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh

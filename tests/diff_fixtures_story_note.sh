@@ -3,7 +3,8 @@
 # (cmd/swarm/story_note.go, internal/conductornote), which bash's story_note (bin/lib/merge.sh) runs.
 # It is for tests/nopy_test.sh, which bars python3, awk, sed and perl for it: the tree's binary, run
 # straight, with the SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk.
-# SWARMDEV_HOME names a stub plugin root for the same reason, as in tests/diff_fixtures_notes.sh.
+# SWARMDEV_HOME names a stub plugin root for the same reason, and the conductor's state is read busy
+# through notes_claude's claude, as in tests/diff_fixtures_notes.sh.
 # A tree with no bin/ported/_story-note makes the same herdr calls and prints SN_LINES;
 # tests/merge_note_test.sh and tests/epic_finish_test.sh hold the command itself.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
@@ -38,11 +39,12 @@ fx_story_note_body() {
   printf '%s\n' --- "status: blocked" "depends_on: [s]" "epic: f" "held_by: s" --- > "${p}/docs/stories/h.md"
   echo "w:7 conduct-e" > "${p}/.swarm/state/e"
   # shellcheck disable=SC2016 # the stub's own bash expands $1 and $*
-  printf '%s\n' 'case "$1" in _conduct-epic) echo e ;; _upgrade-state) echo busy ;;' \
+  printf '%s\n' 'case "$1" in _conduct-epic) echo e ;;' \
     '  *) echo "stub swarm.sh: no answer for $*" >&2; exit 1 ;; esac' > "${home}/bin/swarm.sh"
   # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2
   printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "agent list" ] || exit 1' \
-    'echo "{\"result\":{\"agents\":[{\"name\":\"conduct-e\",\"pane_id\":\"w:7\",\"agent_status\":\"working\"}]}}"' > "${ROOT}/herdr-stub"
+    'echo "{\"result\":{\"agents\":[{\"name\":\"conduct-e\",\"pane_id\":\"w:7\",\"agent_status\":\"working\",\"agent_session\":{\"value\":\"sc\"}}]}}"' > "${ROOT}/herdr-stub"
+  notes_claude
   chmod +x "${ROOT}/herdr-stub"
   FX_CWD="${p}"; FX_HERDR="${ROOT}/herdr-stub"; FX_CALLS=("herdr agent list"); FX_EXPECT="${SN_READY}"
   if [[ ! -f "${TREE}/bin/ported/_story-note" ]]; then
@@ -51,7 +53,7 @@ fx_story_note_body() {
 printf "%s\n" "$1"' _ "${SN_LINES}")
     return 0
   fi
-  FX_ENV=("SWARMDEV_HOME=${home}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_STATE_DIR=${p}/.swarm/state"
+  FX_ENV=("PATH=${ROOT}/bin:${PATH}" "SWARMDEV_HOME=${home}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_STATE_DIR=${p}/.swarm/state"
     "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv"
     "SWARMDEV_AGENT_KINDS=code docs" SWARM_NOTE_HERDR_WAIT=20)
   FX_CMD=(bash -c "${SN_BODY}" _ "$(config_bin)")

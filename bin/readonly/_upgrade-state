@@ -1,1 +1,0 @@
-_upgrade-state writes nothing: it reads herdr's agent list (UPGRADE_HERDR when set), Claude Code's and a session log, and prints the agent's state (upgrade_state)

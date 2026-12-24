@@ -5,7 +5,6 @@ package main
 // detached (cmd/swarm/tell.go's noteDeps).
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -30,11 +29,9 @@ const (
 	noteWakeSecsEnv     = "SWARM_NOTE_WAKE_SECS"
 	noteWakeSecsDefault = 60
 	// noteWakeListWait bounds herdr's agent list with no --herdr-wait: TELL_LIST_WAIT's value.
-	noteWakeListWait = 30 * time.Second
-	// noteWakeUpgradeHerdr hands `_upgrade-state` the list the Go read, as lifecycle.sh's upgrade_herdr reads it.
-	noteWakeUpgradeHerdr = "UPGRADE_HERDR"
-	noteWakeTmp          = "swarm-wake-*"
-	noteWakeAgentsFile   = "agents"
+	noteWakeListWait   = 30 * time.Second
+	noteWakeTmp        = "swarm-wake-*"
+	noteWakeAgentsFile = "agents"
 )
 
 func init() {
@@ -85,7 +82,8 @@ func noteWakeCmd(c *call) int {
 	return 0
 }
 
-// deps are Run's reads and writes: the real clock, tells' note_lock, herdr, and tell-arms' bash arms.
+// deps are Run's reads and writes: the real clock, tells' note_lock, herdr, the conductor's state read
+// in process, and tell-arms' bash arms.
 func (w noteWakeWire) deps(secs int) notes.Deps {
 	dir := tells.Dir{Store: w.c.store, Now: clock.Real, Sleep: clock.Sleep}
 	return notes.Deps{
@@ -115,13 +113,6 @@ func (w noteWakeWire) arm(c *call, stdout io.Writer, name string, args ...string
 	return c.bridgeFor(w.wait, stdout, name, args...)
 }
 
-// read is arm's stdout less its trailing newlines, as $( ) takes it, and whether the bound cut it.
-func (w noteWakeWire) read(c *call, name string, args ...string) (string, bool) {
-	var b bytes.Buffer
-	cut := w.arm(c, &b, name, args...) == bridgeCutExit && w.wait > 0
-	return strings.TrimRight(b.String(), "\n"), cut
-}
-
 // pane is agent_field <name> pane_id: the pane of this project's that holds name now, "" for none or a
 // list that cannot be read.
 func (w noteWakeWire) pane(name string) string {
@@ -133,18 +124,18 @@ func (w noteWakeWire) pane(name string) string {
 	return v
 }
 
-// upgradeState is the `_upgrade-state` arm. With --herdr-wait the arm gets the list the Go read within
-// it as UPGRADE_HERDR and runs bounded at it; a list or arm that bound cuts gives cut.
+// upgradeState is upgrade_state <name> <pane> in process (tell.go's tellState). With --herdr-wait it
+// hands State the list the Go read within it, and each read runs bounded at it; a list or read that
+// bound cuts gives cut.
 func (w noteWakeWire) upgradeState(name, pane string) (string, bool) {
-	if w.wait == 0 {
-		return w.read(w.c, "_upgrade-state", name, pane)
+	var list []byte
+	if w.wait > 0 {
+		var err error
+		if list, err = w.list(); err != nil {
+			return "", true
+		}
 	}
-	list, err := w.list()
-	if err != nil {
-		return "", true
-	}
-	c := w.c.bridgeWith(bridgeVars{set: []string{noteWakeUpgradeHerdr + "=" + strings.TrimRight(string(list), "\n")}})
-	return w.read(c, "_upgrade-state", name, pane)
+	return tellState(w.c, list, w.wait, name, pane)
 }
 
 // between is between_turns <name>, through `_next-reads between` over a list the Go read, as next asks
