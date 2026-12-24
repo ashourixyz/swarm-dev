@@ -1,5 +1,5 @@
 {
- "note": "recorded from bin/lib/lifecycle.sh's upgrade_path, run with PATH and SWARM_HOME over the files below made under a temp folder, ROOT here: its stdout",
+ "note": "recorded from bin/lib/lifecycle.sh's upgrade_path, run with PATH and its plugin root set to ROOT/new over the files below made under a temp folder, ROOT here: its stdout",
  "files": [
   {
    "path": "ROOT/shared/bin/swarm.sh",
