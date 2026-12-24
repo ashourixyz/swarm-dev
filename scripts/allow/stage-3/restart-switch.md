@@ -12,6 +12,7 @@ Every restart fixture prints, exits and writes what it did, and makes the same g
   bash read it as `within ... | json ...`, a pipeline whose first stage is no child its shell waits on, so the read was a step of its own, labelled with that subshell's argv.
   The binary makes the call itself and waits on it, so the bash's `herdr agent list` step empties and calls:fg gains its line, first, where it ran.
   So it is for fx_restart_took, fx_restart_took_none, fx_restart_manual, fx_restart_manual_old, fx_restart_refused, fx_restart_reopen_fails, fx_restart_report_refused, fx_restart_late, fx_restart_goal and fx_restart_read_wait, and for the restarts in tests/diff_fixtures_clash.sh (fx_clash_restart, fx_clash_restart_apart) and tests/diff_fixtures_start_callers.sh (fx_start_restart_fresh).
+  upg-diff-fixtures' upgrade_fresh restarts its no-session builder through upgrade, so its restart's read moves the same way, and its `_restart-check`, the binary's restart in check mode, now asks for herdr's version first, as restart's require_herdr does: calls:fg gains that `herdr --version` before the builder's first key.
   The calls restart_run made through its `( ... ) 2>&1 | tee` (the resumed builder's prompt to carry on, a fresh builder's start_agent) are on calls:fg on both trees on Linux, where CI runs, so they need no hunk.
   On macOS that pipeline shows as a step of its own too, so locally this entry leaves those calls red for the nine fixtures that run it.
 - restart_body runs the binary's restart alone, and only on a tree with bin/ported/restart.
@@ -284,7 +285,7 @@ Every restart fixture prints, exits and writes what it did, and makes the same g
 ```diff
 ^
 +2026-10-01	code	s1	claude	sonnet	high	sess-s1
-+2026-12-23	code	s1	claude	sonnet	high	00000000-0000-4000-8000-000000000001
++<today>	code	s1	claude	sonnet	high	00000000-0000-4000-8000-000000000001
 ```
 
 ## restart_body file:<root>/proj/.swarm/briefs/s1.md
@@ -486,3 +487,25 @@ Every restart fixture prints, exits and writes what it did, and makes the same g
 +herdr agent list
 ```
 
+## upgrade_fresh calls:[/usr/bin/bash <tree>/bin/swarm.sh restart b1] herdr agent list
+
+```diff
+-herdr agent list
+```
+
+## upgrade_fresh calls:fg
+
+```diff
+ herdr agent list
+ gh pr list -R <root>/h/origin.git --head story/b1 --state all --json state\,url\,autoMergeRequest
+ herdr agent list
++herdr --version
+ herdr pane process-info --pane w:b1
+ herdr pane send-keys w:b1 ctrl+c ctrl+c
+ herdr pane process-info --pane w:b1
+ herdr pane close w:b1
++herdr agent list
+ gh pr list -R <root>/h/origin.git --head story/b1 --state all --json state\,url\,autoMergeRequest
+ herdr agent list
+ herdr --version
+```

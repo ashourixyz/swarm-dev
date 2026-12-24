@@ -21,7 +21,10 @@
 # after a build that wrote none is compared by its content, a line of a file that looks like a header
 # masks nothing nor passes for another file, nor moves where one ends, a symbolic link is compared by
 # its target, a run-times.tsv row keeps a missing newline, a tree path with a space is replaced in a
-# logged call, the run's own paths in a written file compare clean, and masked names set no order.
+# logged call, the run's own paths in a written file compare clean, masked names set no order, and a
+# backlog conductor's path hash is masked when it is a root project's, while a changed project name beside
+# it, and a hash no root project has, are red; the tree's own version is masked wherever it stands,
+# while a changed word beside it is red; and the run's own day is masked as <today>, a fixed day not.
 # (7) SHARD=i/N splits the fixtures round-robin: the shards together run each once.
 # (8) fx_test_running_lead compares clean when b's fixture starts a second or more after a's, and a PR
 # opened time one second off in b's code is still red.
@@ -58,6 +61,8 @@ for t in "${A}" "${B}"; do
   cp "${REPO}/tests/merge_fixture.sh" "${t}/tests/"
   # The next-step fixtures build on tests/next_fixture.sh, and their auth fixture reads the login transcript.
   cp "${REPO}/tests/next_fixture.sh" "${t}/tests/"
+  # The upgrade fixtures build on tests/upgrade_fixture.sh's scene and stubs.
+  cp "${REPO}/tests/upgrade_fixture.sh" "${t}/tests/"
   mkdir -p "${t}/tests/fixtures"; cp "${REPO}/tests/fixtures/login-expired.jsonl" "${t}/tests/fixtures/"
 done
 
@@ -270,6 +275,37 @@ expect "events-at's inode is not masked" probe_write "probe_write files;"
 # Two temp files whose names a mask makes the same, their suffixes in the other order on b's side.
 printf 'printf x > tmp/tmp.AAAAAA; printf y > tmp/tmp.ZZZZZZ\n' > "${A}/write.sh"; printf 'printf y > tmp/tmp.AAAAAA; printf x > tmp/tmp.ZZZZZZ\n' > "${B}/write.sh"
 if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "masked names set no order"; else bad "masked names set no order" "$(cat "${ROOT}/why")"; fi
+# A backlog conductor's name whose hash is its project's under the fixture root, which differs on each run: the
+# same; but a changed project name beside it is red, and so is a name of a fixed path's hash, which is no root
+# project's. backlog_name <tree> <name> writes the probe: it makes project proj, then writes <name>-<proj's hash>.
+backlog_name() {
+  { echo 'mkdir -p proj/.claude/swarm && : > proj/.claude/swarm/config && d="$(cd proj && pwd -P)"'
+    printf 'printf "%%s-%%06x\\n" %s "$(($(printf %%s "${d}" | cksum | cut -d" " -f1) %% 16777216))" > result\n' "$2"; } > "$1/write.sh"
+}
+backlog_name "${A}" conduct-backlog-proj; backlog_name "${B}" conduct-backlog-proj
+if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "a backlog conductor's path hash is masked"; else bad "a backlog conductor's path hash is masked" "$(cat "${ROOT}/why")"; fi
+backlog_name "${B}" conduct-backlog-prof
+expect "a changed project name beside a backlog conductor's masked path hash" probe_write "probe_write files;"
+printf 'printf "conduct-backlog-app-2640d6\\n" > result\n' > "${A}/write.sh"; printf 'printf "conduct-backlog-app-2640d7\\n" > result\n' > "${B}/write.sh"
+expect "a backlog conductor name of a hash no root project has" probe_write "probe_write files;"
+# The day the run started, as a's command dates a file by it: masked, so it reads as b's <today>; a fixed day is not.
+printf 'printf "handover-e-%%s-2.md\\n" "$(date +%%F)" > result\n' > "${A}/write.sh"; printf 'printf "handover-e-<today>-2.md\\n" > result\n' > "${B}/write.sh"
+if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "the run's own day is masked as <today>"; else bad "the run's own day is masked as <today>" "$(cat "${ROOT}/why")"; fi
+printf 'printf "handover-e-2001-01-01-2.md\\n" > result\n' > "${A}/write.sh"
+expect "a fixed day is not masked as <today>" probe_write "probe_write files;"
+# The tree's own version wherever it stands, b's tree on another: the same; but a changed word beside it is red.
+cp "${B}/.claude-plugin/plugin.json" "${ROOT}/plugin.json.b"
+perl -pi -e 's/"version": *"[^"]*"/"version": "9.8.7"/' "${B}/.claude-plugin/plugin.json"
+for t in "${A}" "${B}"; do
+  cat > "${t}/write.sh" <<'WRITE'
+v="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$(dirname "$0")/.claude-plugin/plugin.json")"
+echo "moved to swarm-dev ${v}, tag v${v}; upgrade-${v}.log" > result
+WRITE
+done
+if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "the tree's own version is masked wherever it stands"; else bad "the tree's own version is masked wherever it stands" "$(cat "${ROOT}/why")"; fi
+sed -i.bak 's/moved to/moves to/' "${B}/write.sh"
+expect "a changed word beside the tree's masked version" probe_write "probe_write files;"
+cp "${ROOT}/plugin.json.b" "${B}/.claude-plugin/plugin.json"
 
 # b at a path with a space: a gh call naming a path under it logs the same line as a's.
 mv "${B}" "${ROOT}/copies/b c"; B="${ROOT}/copies/b c"
