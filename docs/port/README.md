@@ -128,6 +128,7 @@ The bridge's bounded form (`bridgeWithin`) starts bash in a process group of its
 `signals.go` also holds upgrade's group end (`signalsEndGroup`, which `bridgeWithin` uses too) and the group join and TERM catch of its guard, `_upgrade-guard` (`upgrade_guard.go`).
 The bridge's detached start (`bridgeStart`) can start bash in a session of its own through `signals.go`, with its output in a file the store opens.
 wait --lead's loop gets USR1, TERM, INT and HUP from `signals.go`'s `leadSignals`, which leaves INT or HUP ignored when the run started with it ignored, and `leadQuiet` ignores all four once the run has said why it ends.
+upgrade's stops come from `signals.go`'s `upgradeSignals`, which sends every TERM, INT and HUP the run did not start with ignored, and its worker starts under `workerStartSignals`, with INT at its default and HUP and QUIT ignored, as the python3 start left them.
 `internal/sections` is the one package that may import `runtime/debug`, which its section runner needs to print a recovered panic's stack, and `internal/layers` names it too.
 The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.

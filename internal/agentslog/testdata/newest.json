@@ -1,0 +1,117 @@
+{
+ "recorded_with": "awk -F'\\t' of bin/lib/lifecycle.sh upgrade_list, then sort -n",
+ "cases": [
+  {
+   "case": "claude then codex for one name",
+   "text": "2026-12-24\tbuilder\ta\tclaude\tsonnet\thigh\tsess\n2026-12-24\tbuilder\ta\tcodex\tsonnet\thigh\tsess\n",
+   "want": [
+    {
+     "name": "a",
+     "role": "builder",
+     "kind": "codex"
+    }
+   ]
+  },
+  {
+   "case": "codex then claude for one name",
+   "text": "2026-12-24\tbuilder\ta\tcodex\tsonnet\thigh\tsess\n2026-12-24\tbuilder\ta\tclaude\tsonnet\thigh\tsess\n",
+   "want": [
+    {
+     "name": "a",
+     "role": "builder",
+     "kind": "claude"
+    }
+   ]
+  },
+  {
+   "case": "first place kept when a name returns",
+   "text": "2026-12-24\tbuilder\ta\tclaude\tsonnet\thigh\tsess\n2026-12-24\tbuilder\tb\tclaude\tsonnet\thigh\tsess\n2026-12-24\tconductor\tc\tclaude\tsonnet\thigh\tsess\n2026-12-24\tbuilder\ta\tcodex\tsonnet\thigh\tsess\n",
+   "want": [
+    {
+     "name": "a",
+     "role": "builder",
+     "kind": "codex"
+    },
+    {
+     "name": "b",
+     "role": "builder",
+     "kind": "claude"
+    },
+    {
+     "name": "c",
+     "role": "conductor",
+     "kind": "claude"
+    }
+   ]
+  },
+  {
+   "case": "names not sorted",
+   "text": "2026-12-24\tbuilder\tz\tclaude\tsonnet\thigh\tsess\n2026-12-24\tbuilder\tm\tclaude\tsonnet\thigh\tsess\n2026-12-24\tbuilder\ta\tclaude\tsonnet\thigh\tsess\n",
+   "want": [
+    {
+     "name": "z",
+     "role": "builder",
+     "kind": "claude"
+    },
+    {
+     "name": "m",
+     "role": "builder",
+     "kind": "claude"
+    },
+    {
+     "name": "a",
+     "role": "builder",
+     "kind": "claude"
+    }
+   ]
+  },
+  {
+   "case": "role comes from the newest line",
+   "text": "2026-12-24\tbuilder\ta\tclaude\tsonnet\thigh\tsess\n2026-12-24\treviewer\ta\tclaude\tsonnet\thigh\tsess\n",
+   "want": [
+    {
+     "name": "a",
+     "role": "reviewer",
+     "kind": "claude"
+    }
+   ]
+  },
+  {
+   "case": "6 and 8 field lines skipped",
+   "text": "x\tbuilder\ta\tclaude\ts\th\n2026-12-24\tbuilder\tb\tclaude\tsonnet\thigh\tsess\n2026-12-24\tbuilder\ta\tclaude\tsonnet\thigh\tsess\textra\n",
+   "want": [
+    {
+     "name": "b",
+     "role": "builder",
+     "kind": "claude"
+    }
+   ]
+  },
+  {
+   "case": "a name with only short lines is none",
+   "text": "x\tbuilder\ta\tclaude\ts\th\n",
+   "want": []
+  },
+  {
+   "case": "empty file",
+   "text": "",
+   "want": []
+  },
+  {
+   "case": "blank lines and no final newline",
+   "text": "\n2026-12-24\tbuilder\ta\tclaude\tsonnet\thigh\tsess\n\n2026-12-24\tbuilder\tb\tcodex\tsonnet\thigh\tsess",
+   "want": [
+    {
+     "name": "a",
+     "role": "builder",
+     "kind": "claude"
+    },
+    {
+     "name": "b",
+     "role": "builder",
+     "kind": "codex"
+    }
+   ]
+  }
+ ]
+}
