@@ -410,7 +410,7 @@ Development rules for anyone, agent or person, working in this repository:
   `status` (`cmd/swarm/status_cmd.go`) runs it, and `bin/lib/binary.sh`'s `binary_run` sends each TERM, HUP and INT `swarm.sh` gets on to that binary (`BINARY_RELAY_ENTRIES`); `tests/report_deadline_test.sh`'s TERM checks hold both.
   `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
-  Its `leadQuiet` ignores all four once the run has said why it ends, as `lead_exit`'s empty trap does.
+  Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
   `signals.go` also gives `bridge.go`'s detached start (`bridgeStart`) a session of its own (`signalsSessionAttr`), as `setsid` does, so a fix-main or review-agent run outlives the wait --lead that started it; the store opens the file that gets its output.
   Nor does wiring import `crypto/rand`, except `cmd/swarm/agent.go`, which mints a Claude agent's session id.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.

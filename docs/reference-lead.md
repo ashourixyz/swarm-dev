@@ -325,7 +325,7 @@ Before it reads the queue, each poll of `wait --lead` runs the binary's `_drive 
 A tick is due once 10 minutes have passed since the last one began, and at once when none has run; on the polls between, it prints nothing and runs nothing.
 One tick runs at a time: it holds `.swarm/drive/pid`, and a tick that finds a live holder does nothing.
 A newer `wait --lead` that takes over leaves the old run's tick to finish or die, and that lock covers both.
-A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own bash runs neither.
+A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own loop runs neither.
 It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
   It leaves a conductor open while a story of its epic has an open PR (`story/<slug>`) in the repo its `repo:` names, while its epic's finish PR (`board/finish-<epic>`) is open, and while herdr shows its pane in a turn (any status but `idle` or `done`).

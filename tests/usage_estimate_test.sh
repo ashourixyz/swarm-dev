@@ -6,9 +6,9 @@
 # every model counts at its price alone, and a reading of this week is the base the later spend adds to.
 # What a person sees is read from one `swarm.sh wait --lead 0` poll at a time, with usage_warn_percent set:
 # its usage: line, its warning, and the lead's usage-at, usage-pending and usage-warned files. Those polls run
-# on the real clock, so each case keeps clear of the week's edge. The poll runs the binary's _usage-estimate,
-# and two cases run it through a wrapper: one that succeeds, and one that hangs past USAGE_WAIT. The cases
-# that need a fixed clock are Go tests, in internal/usage/usage_test.go.
+# on the real clock, so each case keeps clear of the week's edge. The poll runs the estimate in-process; a
+# hung one is cmd/swarm's TestLeadWaitUsageCutAtItsBound. The cases that need a fixed clock are Go tests, in
+# internal/usage/usage_test.go.
 # herdr is a stub that lists no agent; gh is a stub that fails, and the project has no origin to read.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -19,11 +19,7 @@ SWARM="${REPO}/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-# The hung case's child, should within leave it: it runs in within's process group, not the test's.
-stop_child() { [[ ! -s "${ROOT}/child.pid" ]] || kill "$(cat "${ROOT}/child.pid")" 2>/dev/null || true; }
-trap 'stop_child; rm -rf "${ROOT}"' EXIT
-# The poll runs the binary make test built, through a wrapper in two cases.
-[[ -n "${SWARMDEV_BIN:-}" ]] || { echo "SWARMDEV_BIN is unset: run this file through make test" >&2; exit 1; }
+trap 'rm -rf "${ROOT}"' EXIT
 # The estimate is given its projects directory, but nothing here may reach the real Claude config.
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 fails=0
@@ -142,26 +138,6 @@ check "a malformed reading: a second poll inside SWARM_USAGE_EVERY does not" "|1
 poll
 check "a malformed reading: a poll past it warns again" "${BAD}|1" "${OUT}|${RC}"
 
-# --- Through the binary: usage_line runs _usage-estimate from binary_exe's path under within, so
-# SWARMDEV_BIN names a wrapper here. It logs each _usage-estimate call and runs the real binary, or, with
-# ${ROOT}/hang there, starts a child that would outlive it and then hangs.
-WRAP="${ROOT}/swarm-wrap"
-{
-  printf '#!/bin/sh\nR=%q; REAL=%q\n' "${ROOT}" "${SWARMDEV_BIN}"
-  cat <<'STUB'
-if [ "$1" = _usage-estimate ]; then
-  echo "$1" >> "${R}/wrap-calls"
-  if [ -f "${R}/hang" ]; then
-    # The child holds none of the poll's streams, so a child within leaves fails the check below, not the file.
-    sleep 600 < /dev/null > /dev/null 2>&1 &
-    echo $! > "${R}/child.pid"
-    exec sleep 600
-  fi
-fi
-exec "${REAL}" "$@"
-STUB
-} > "${WRAP}"
-chmod +x "${WRAP}"
 # A reading of this week, an hour ago with the reset three days off, and turns only before it: the reading
 # is the base, 30% of the week and 20% of Fable's limit, with no spend since, so the line prints at 25%
 # wherever the week's edge falls.
@@ -175,37 +151,10 @@ print((n - datetime.timedelta(hours=1)).strftime(f), (n + datetime.timedelta(day
 read -r at resets _ < "${READING}"
 at="${at:0:16}+00:00"
 wk="$(python3 -c 'import datetime, sys; print((datetime.datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00")) - datetime.timedelta(days=7)).date())' "${resets}")"
-rm -f "${ROOT}/wrap-calls"
-poll SWARMDEV_BIN="${WRAP}"
-check "through the binary: the poll runs _usage-estimate once and prints its usage: line" \
-  "usage: estimate 30% of the week from ${wk} and 20% of Fable's own limit, at or past usage_warn_percent 25 (calibrated ${at}; /usage is the truth), ${TAIL}|0|_usage-estimate" \
-  "${OUT}|${RC}|$(cat "${ROOT}/wrap-calls" 2>/dev/null)"
-
-# A _usage-estimate that hangs: within KILLs its process group after USAGE_WAIT (60 s), the child it left
-# too, and the poll warns with exit 142 and prints no usage: line. The same reading and turns as above, so
-# an estimate that did not hang would print one.
-fresh 25
-{
-  turn "$(ago 5400)" h1 claude-opus-5-5 1000000
-  turn "$(ago 4800)" h2 claude-fable-5-2 1000000
-} > "${UC}/-proj/s1.jsonl"
-python3 -c 'import datetime; n = datetime.datetime.now(datetime.timezone.utc); f = "%Y-%m-%dT%H:%M:%SZ"
-print((n - datetime.timedelta(hours=1)).strftime(f), (n + datetime.timedelta(days=3)).strftime(f), 30, 20)' > "${READING}"
-: > "${ROOT}/hang"
-t0="${SECONDS}"; poll SWARMDEV_BIN="${WRAP}"; took=$((SECONDS - t0))
-rm -f "${ROOT}/hang"
-check "a hung estimate: the poll warns with exit 142 and prints no usage: line" \
-  "warning: wait --lead could not read the usage estimate (exit 142), so this poll has no usage: line|1" "${OUT}|${RC}"
-check "a hung estimate: the poll ends within USAGE_WAIT and 5 s" "yes" "$( (( took <= 65 )) && echo yes || echo "no, ${took} s")"
-child="$(cat "${ROOT}/child.pid" 2>/dev/null)" || child=""
-gone=no
-if [[ -n "${child}" ]]; then
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    ps -p "${child}" > /dev/null 2>&1 || { gone=yes; break; }
-    sleep 0.2
-  done
-fi
-check "a hung estimate: the child it started is gone after" "yes started" "${gone} ${child:+started}"
+poll
+check "a reading of this week with no spend since: the poll prints its usage: line, calibrated" \
+  "usage: estimate 30% of the week from ${wk} and 20% of Fable's own limit, at or past usage_warn_percent 25 (calibrated ${at}; /usage is the truth), ${TAIL}|0" \
+  "${OUT}|${RC}"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

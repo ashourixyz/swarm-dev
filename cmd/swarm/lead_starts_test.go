@@ -23,17 +23,7 @@ const leadStartsResumed = "none, wait --lead resumed it (swarm.sh tell a resume 
 
 // If a func misparses a record, or asks the arm with the wrong args, this goes red.
 func TestLeadStartsParse(t *testing.T) {
-	s := &leadReadsStub{out: "review-restart\t0\n"}
-	started, err := leadStartsReviewRestart(s.run, "s1", "https://g/o/r/pull/8", 2)
-	if err != nil || !started || !slices.Equal(s.args, []string{"review-restart", "s1", "https://g/o/r/pull/8", "2"}) {
-		t.Errorf("review-restart %v, %v, args %q; want started", started, err, s.args)
-	}
-	s = &leadReadsStub{out: "review-restart\t1\n"}
-	if started, err := leadStartsReviewRestart(s.run, "s1", "u", 3); err != nil || started {
-		t.Errorf("review-restart %v, %v; want not started", started, err)
-	}
-
-	s = &leadReadsStub{out: "sleep-exit\t0\t" + leadStartsResumed + "\n"}
+	s := &leadReadsStub{out: "sleep-exit\t0\t" + leadStartsResumed + "\n"}
 	q := leadStartsSleep{Agent: "a", Stop: "1700", Read: "/r/@1", Pane: "w:p8", LastKind: "sleep", Kind: "sleep"}
 	isNew, exit, err := leadStartsSleepExit(s.run, q)
 	if err != nil || isNew || exit != leadStartsResumed || !slices.Equal(s.args, []string{"sleep-exit", "a", "1700", "/r/@1", "w:p8", "0", "sleep", "sleep"}) {
@@ -54,14 +44,12 @@ func TestLeadStartsRefusals(t *testing.T) {
 	sleep := leadStartsSleep{Agent: "a", Stop: "1", Pane: "w:p", LastKind: "sleep", Kind: "sleep"}
 	sleepErr := func(run leadReadsRunner) error { _, _, err := leadStartsSleepExit(run, sleep); return err }
 	cases := map[string]error{
-		"a failed review-restart":       leadReadsErr(leadStartsReviewRestart((&leadReadsStub{out: "review-restart\t0\n", code: 1}).run, "s", "u", 1)),
 		"a failed sleep-exit":           sleepErr((&leadReadsStub{out: "sleep-exit\t0\tnone\n", code: 1}).run),
-		"no record":                     leadReadsErr(leadStartsReviewRestart(canned(""), "s", "u", 1)),
-		"a record with no newline":      leadReadsErr(leadStartsReviewRestart(canned("review-restart\t0"), "s", "u", 1)),
-		"two records":                   leadReadsErr(leadStartsReviewRestart(canned("review-restart\t0\nreview-restart\t0\n"), "s", "u", 1)),
-		"another kind's record":         leadReadsErr(leadStartsReviewRestart(canned("sleep-exit\t0\n"), "s", "u", 1)),
-		"a line with no tab":            leadReadsErr(leadStartsReviewRestart(canned("review-restart 0\n"), "s", "u", 1)),
-		"an exit that is not 0 or 1":    leadReadsErr(leadStartsReviewRestart(canned("review-restart\t2\n"), "s", "u", 1)),
+		"no record":                     sleepErr(canned("")),
+		"a record with no newline":      sleepErr(canned("sleep-exit\t0\tnone")),
+		"two records":                   sleepErr(canned("sleep-exit\t0\tnone\nsleep-exit\t0\tnone\n")),
+		"another kind's record":         sleepErr(canned("review-restart\t0\n")),
+		"a line with no tab":            sleepErr(canned("sleep-exit 0 none\n")),
 		"a sleep-exit with no exit":     sleepErr(canned("sleep-exit\t0\n")),
 		"a sleep-exit with empty exit":  sleepErr(canned("sleep-exit\t0\t\n")),
 		"a new flag that is not 0 or 1": sleepErr(canned("sleep-exit\tyes\tnone\n")),
@@ -71,8 +59,8 @@ func TestLeadStartsRefusals(t *testing.T) {
 			t.Errorf("%s: no error", name)
 		}
 	}
-	cut := (&leadReadsStub{out: "review-restart\t0\n", code: bridgeCutExit}).run
-	if _, err := leadStartsReviewRestart(cut, "s", "u", 1); !errors.Is(err, errLeadStartsCut) {
+	cut := (&leadReadsStub{out: "sleep-exit\t0\tnone\n", code: bridgeCutExit}).run
+	if err := sleepErr(cut); !errors.Is(err, errLeadStartsCut) {
 		t.Errorf("a cut run: %v; want errLeadStartsCut", err)
 	}
 	s := &leadReadsStub{out: "sleep-exit\t0\tnone\n"}
@@ -107,14 +95,14 @@ func leadStartsArmRunner(t *testing.T, fx nextArmsFx) leadReadsRunner {
 	}
 }
 
-// If the arm's records drift from what the funcs parse, or it takes a wrong count of arguments, this
-// goes red. Neither case starts anything: no review start is on record to restart, and the resume on
-// record for the stop is a live pid's (this test's own).
+// If the arm's records drift from what the funcs parse, it takes a wrong count of arguments, or it
+// still answers the review-restart kind the binary now runs in-process, this goes red. No case starts
+// anything: the resume on record for the stop is a live pid's (this test's own).
 func TestLeadStartsArm(t *testing.T) {
 	fx := nextArmsSetup(t)
 	run := leadStartsArmRunner(t, fx)
-	if started, err := leadStartsReviewRestart(run, "s1", "https://github.com/o/svc/pull/8", 2); err != nil || started {
-		t.Errorf("review-restart with no start on record %v, %v; want not started", started, err)
+	if v, err := leadStartsRecord(run, "review-restart", "s1", "https://github.com/o/svc/pull/8", "2"); err == nil {
+		t.Errorf("review-restart answered %q; want the arm to refuse a kind it no longer has", v)
 	}
 	if _, err := os.Stat(filepath.Join(fx.proj, ".swarm", "lead", "review-s1.restart.pid")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("review-restart left a restart pid: %v", err)

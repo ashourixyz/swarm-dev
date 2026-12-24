@@ -1274,5 +1274,5 @@ get_fm_or_gone() {
 # not, unknown when herdr cannot list its agents. Outside herdr (HERDR_ENV unset) it is none, and herdr
 # is never called. The binary's _builder-state entry (cmd/swarm/builder_state.go, internal/agentnames'
 # BuilderState) reads herdr's list once, bounded; where this shell has read its one list already
-# (LEAD_AGENTS_READ: lead_agents, or _next-reads' list), it hands that list on stdin, as no_agent_lines does.
+# (LEAD_AGENTS_READ: _next-reads' list), it hands that list on stdin, as no_agent_lines does.
 builder_state() { binary_run _builder-state "$1" ${LEAD_AGENTS_READ:+--list "${LEAD_AGENTS_OK:-0}"} <<< "${LEAD_AGENTS-}"; }

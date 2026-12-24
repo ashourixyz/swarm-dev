@@ -25,10 +25,9 @@
 # the newest close, and a review line restarts it.
 # One wait --lead poll with a resend and a prompt candidate reads the process list (ps -A -ww) for
 # resend_pass and prompt_lines once, plus resend_pass's re-check before its Enter; the next poll reads it again.
-# resend_busy reads only _resend-busy's exit 1 as no delivery under way, so a check that fails skips the agent.
 # A prompt stop gets its prompt: line again, naming its wait, once it has waited question_minutes, and
 # status lists it under Waiting on you; one that has waited less gets no second line.
-# resend_pass with SWARMDEV_BIN naming a missing file returns 0 and reads no pane.
+# A wait --lead 0 sends an idle builder whose brief sits unsent in its box one Enter, after one pane read.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -503,22 +502,6 @@ kill "${wpid}" 2>/dev/null || true; wait "${wpid}" 2>/dev/null || true
 check "a run with nothing new to print polls on until it is stopped" "$(grep -v '^wait-failed: exit 143,' "${ROOT}/ps-run.out")|$(( $(lists) >= 3 ))" "|1"
 check "each of its first two polls reads ps -A -ww" \
   "$(awk '/^herdr agent list/ { if (p) printf "%s%d", (p > 1 ? " " : ""), (n > 0); p++; n = 0 } /^ps -A -ww / { n++ }' "${WL}" | cut -d' ' -f1,2)" "1 1"
-# resend_busy takes the binary's _resend-busy exit 1 alone as no delivery under way: any other exit, a check
-# that failed among them (a usage error, a binary that could not start), reads as busy, so resend_pass skips
-# the agent and sends no Enter on a check it could not make.
-busy="$(
-  PROJECT_DIR="${ROOT}/stale"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_top_rung_rounds=2
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/lifecycle.sh
-  source "${REPO}/bin/lib/lifecycle.sh"
-  # shellcheck disable=SC2329  # resend_busy calls it, in place of the real binary
-  binary_run() { return "${RB_RC}"; }
-  NO_AGENT_PS="/bin/bash /x/bin/swarm.sh tell x"   # poll_ps sets it in a poll
-  for RB_RC in 0 1 2 127; do if resend_busy x; then printf '%s:busy ' "${RB_RC}"; else printf '%s:free ' "${RB_RC}"; fi; done
-)"
-check "resend_busy reads only _resend-busy's exit 1 as no delivery under way" "${busy}" "0:busy 1:free 2:busy 127:busy "
-
 # A question that waits: an agent blocked on a permission prompt gets its prompt: line once, and no
 # second one while it has waited less than question_minutes (5 here). .swarm/lead/stuck keeps when the
 # stop was first found; moved back 11 minutes, the next poll prints the line again naming its wait in
@@ -567,10 +550,8 @@ check "status lists the agent and its wait under Waiting on you" \
 qwork 2026-12-01T11:00:00Z
 check "status lists no question for an agent that worked since the record" \
   "$(qrun status | sed -n '/^Waiting on you$/,/^$/p' | grep -c '^  question: ')" 0
-# resend_pass picks its rows with the binary's _resend-rows entry. With SWARMDEV_BIN naming a missing
-# file, binary_run's die ends only the $(...) around it: the pass returns 0 and reads no pane. A wait --lead 0
-# with the run's own binary reads the idle builder's pane, its brief unsent and its session with no turn
-# since, once, and sends it Enter: resend_pass read it, since prompt_lines sends no key.
+# A wait --lead 0 reads the idle builder's pane, its brief unsent and its session with no turn since,
+# once, and sends it Enter: the resend pass read it, since the prompt: lines send no key.
 N="${ROOT}/nobin"; NL="${ROOT}/nobin.log"; NR="lqnr$$"; NS=33333333-4444-5555-6666-777777777777
 mkdir -p "${N}/.claude/swarm" "${N}/docs/stories" "${N}/.swarm/state" "${N}/.swarm/lead" "${CLAUDE_CONFIG_DIR}/projects/nobin"
 git -C "${N}" init -q; : > "${N}/.claude/swarm/config"
@@ -585,34 +566,10 @@ printf '#!/bin/sh\necho "herdr $*" >> "%s"\n[ "$1 $2" != "agent read" ] || exec 
   "${NL}" "${ROOT}/ps-p1.txt" "'{\"result\":{\"agents\":[{\"name\":\"${NR}\",\"pane_id\":\"w:p1\",\"agent_status\":\"idle\"}]}}'" \
   "'{\"result\":{}}'" > "${ROOT}/nobin-bin/herdr"
 chmod +x "${ROOT}/nobin-bin/herdr"
-# nobin_pass <binary> — resend_pass's exit and how many panes it read, with SWARMDEV_BIN naming <binary>.
-nobin_pass() (
-  PROJECT_DIR="${N}"; STATE_DIR="${N}/.swarm/state"; SWARM_HOME="${REPO}"; BOARD="${N}/docs"; AGENT_NAME_MAX=32; CFG_top_rung_rounds=2
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/lifecycle.sh
-  source "${REPO}/bin/lib/lifecycle.sh"
-  # within, which times each pane read. Not followed: merge.sh's own fails would shadow this test's for shellcheck.
-  # shellcheck source=/dev/null
-  source "${REPO}/bin/lib/merge.sh"
-  # shellcheck source=bin/lib/binary.sh
-  source "${REPO}/bin/lib/binary.sh"
-  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-  conductor_name() { echo conduct-backlog; }
-  export SWARMDEV_BIN="$1"
-  # shellcheck disable=SC2030 # its own PATH, for this subshell alone
-  PATH="${ROOT}/nobin-bin:${PATH}"; : > "${NL}"
-  LEAD_AGENTS_OK=1; LEAD_AGENTS="{\"result\":{\"agents\":[{\"name\":\"${NR}\",\"pane_id\":\"w:p1\",\"agent_status\":\"idle\"}]}}"
-  local rc=0; resend_pass > /dev/null 2>&1 || rc=$?
-  echo "${rc} $(grep -c '^herdr agent read ' "${NL}" || true)"
-)
-check "resend_pass with SWARMDEV_BIN naming a missing file returns 0 and reads no pane" \
-  "$(nobin_pass "${ROOT}/no-such-binary")" "0 0"
 : > "${NL}"
-# shellcheck disable=SC2031 # nobin_pass sets PATH only in its subshell
 (cd "${N}" && env -u SWARM_PROJECT HOME="${ROOT}/home" CLAUDE_PROJECTS_DIR="${CLAUDE_CONFIG_DIR}/projects" PATH="${ROOT}/nobin-bin:${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead \
   bash "${REPO}/bin/swarm.sh" wait --lead 0 > /dev/null 2>&1) || true
-check "a wait --lead 0 with the run's binary reads the idle builder's pane once and sends it Enter" \
+check "a wait --lead 0 reads the idle builder's pane once and sends it Enter" \
   "$(grep -c '^herdr agent read w:p1 ' "${NL}" || true)|$(grep -c '^herdr pane send-keys w:p1 Enter$' "${NL}" || true)" "1|1"
 
 [[ ${fails} -eq 0 ]] || { echo "${section}"; echo "${fails} failed"; exit 1; }

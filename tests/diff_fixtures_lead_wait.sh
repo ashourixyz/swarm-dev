@@ -29,7 +29,8 @@ lw_runs() { FX_CMD=(bash "${ROOT}/poll-lw.sh" "${TREE}/bin/swarm.sh" "$@"); }
 # lw_poll_script — write ${ROOT}/poll-lw.sh <swarm.sh> <ms>...: lp_poll_script's poll.sh with the same
 # arguments, and around it:
 #   before, with ${ROOT}/standin.sh there (lw_standin), start it as `bash standin.sh swarm.sh _fix-main . main
-#   <sha>` (the sha in ${ROOT}/standin.sha) in a session of its own, so its pid leads its group; then write
+#   <sha>` (the sha in ${ROOT}/standin.sha) in a session of its own, so its pid leads its group, and wait for
+#   ps to show it as bash, past perl's exec, whose own command line names _fix-main too; then write
 #   .swarm/lead/fixes from ${ROOT}/fixes.in, PID its pid and STARTED LW_OVERDUE seconds ago, and add its line,
 #   as the real ps prints it, to the ps stub's answer (${FXD}/ps).
 #   after, open lw_gate's gate (${ROOT}/gate); wait (up to 10 s) for the stand-in's log to hold two lines, stop
@@ -48,7 +49,7 @@ gone() { local i; for ((i = 0; i < 300; i++)); do kill -0 "$1" 2>/dev/null || re
 if [[ -f "${here}/standin.sh" ]]; then
   perl -e 'use POSIX (); POSIX::setsid() or die "setsid: $!"; exec @ARGV' \
     bash "${here}/standin.sh" swarm.sh _fix-main . main "$(cat "${here}/standin.sha")" </dev/null >/dev/null 2>&1 & sp=$!
-  for ((i = 0; i < 100; i++)); do [[ "$(ps -o command= -p "${sp}" 2>/dev/null)" != *"_fix-main "* ]] || break; sleep 0.1; done
+  for ((i = 0; i < 100; i++)); do [[ "$(ps -o command= -p "${sp}" 2>/dev/null)" != "bash "*"_fix-main "* ]] || break; sleep 0.1; done
   sed -e "s/PID/${sp}/" -e "s/STARTED/$(( $(date +%s) - OVERDUE ))/" "${here}/fixes.in" > "${L}/fixes"
   ps -o pid=,command= -p "${sp}" >> "${FXD}/ps"
 fi
@@ -150,7 +151,7 @@ fx_lead_wait_bad_heads() { lw_bad SWARM_LEAD_HEADS_EVERY=often; }
 fx_lead_wait_bad_usage() { lw_bad SWARM_USAGE_EVERY=-1; }
 # A SWARM_LEAD_DRIVE neither on nor off: its die and one wait-failed: exit 1 line.
 fx_lead_wait_bad_drive() { lw_bad SWARM_LEAD_DRIVE=yes; }
-# --past with --lead: wait_lead_form's die and one wait-failed: exit 1 line.
+# --past with --lead: the --lead form's refusal and one wait-failed: exit 1 line.
 fx_lead_wait_past() { lw_project; lw_runs --past; FX_CALLS=(); }
 
 # --- the first read, and the lines a read drops.
@@ -190,7 +191,7 @@ fx_lead_wait_recheck_keeps() {
 
 # --- what a read starts.
 
-# A red base head (main's one check failed) that no main-red covers: main_red_fix starts its fix-main run, and
+# A red base head (main's one check failed) that no main-red covers: the poll starts its fix-main run, and
 # poll-lw.sh waits for it to end before it prints the fixes row and the run's log, whose first line is the run.
 # The run starts once wait --lead has exited (lw_gate).
 fx_lead_wait_fix_main() {

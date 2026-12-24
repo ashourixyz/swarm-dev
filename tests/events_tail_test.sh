@@ -2,9 +2,9 @@
 # events_tail_test.sh — whole commands read events.tsv the same with a key=value tail on every row. Two
 # stand-in projects (events_tail_helpers.sh) hold the v0.29.1 fixture plus a few synthetic rows, the second
 # with ` ~~ k=v` on every row, and the same board; same_output compares, over the two:
-#   - lead_queue, the function wait --lead reads, after lead_agents, as lead_wake runs them. It runs from a
-#     copy of swarm.sh whose last line calls the two in place of main, so the queue is read with every
-#     setting and file swarm.sh sets and nothing else: wait --lead itself blocks, asks gh and writes.
+#   - the lead's queue, as one `swarm.sh wait --lead 0` reads it: with no seen file yet, it saves the whole
+#     queue in .swarm/lead/seen, which is what is compared. Its heads pass asks the gh stub, which fails,
+#     and the drive is off (test_helpers.sh), so the read writes nothing else that differs.
 # herdr lists two builders working in this project's panes; gh, stty and tput fail; claude is the stub.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -49,8 +49,10 @@ export PATH="${STUB_BIN}:${PATH}" CLAUDE_STUB_AGENTS="${ROOT}/claude.json" CLAUD
 
 # The fixture, then two builders at work whose review agents' starts failed after their briefs: zzlqa's
 # review is owed (a no-review: line), and zzlqb's is under way again, a findings tell having followed.
+# Less the fixture's merge lines of zzcl and zzep: wait --lead drops the lines of a story that merged, which
+# stays on the board until reconcile, so with them their no-agent: lines would never reach the queue.
 EVENTS="${ROOT}/events.tsv"
-cp "${EVENTS_FIXTURE}" "${EVENTS}"
+awk -F'\t' '!($2 == "merge" && ($3 == "zzcl" || $3 == "zzep"))' "${EVENTS_FIXTURE}" > "${EVENTS}"
 printf '2026-10-29T02:00:%02dZ\t%s\t%s\twa:pa\t%s\n' \
   1 story zzlqa ok 2 review-agent zzlqa 'review-agent: review-zzlqa did not start' \
   3 story zzlqb ok 4 review-agent zzlqb 'review-agent: review-zzlqb did not start' 5 tell:findings zzlqb ok >> "${EVENTS}"
@@ -73,29 +75,24 @@ setup() {
 PLAIN="${ROOT}/plain/proj"; TAILED="${ROOT}/tailed/proj"
 if ! setup "${PLAIN}" || ! setup "${TAILED}" ' ~~ k=v'; then echo "FAIL could not set up the stand-in projects"; exit 1; fi
 
-# lead_queue's runner: swarm.sh with its own home pinned to this checkout and its last line, main's call,
-# swapped for the read.
-LQ="${ROOT}/lead-queue.sh"
-sed -e "s#^SWARM_HOME=.*#SWARM_HOME='${REPO}'#" -e 's/^main "\$@"; exit$/lead_agents; lead_queue; exit/' "${SWARM}" > "${LQ}"
-if [[ "$(grep -cxE "SWARM_HOME='.*'|lead_agents; lead_queue; exit" "${LQ}")" != 2 ]]; then
-  echo "FAIL the lead_queue runner: swarm.sh's SWARM_HOME line or its last line changed; update the sed above"; exit 1
-fi
-# Each project's queue runs once, the two projects side by side, each into a file in the directory
-# above it with its exit status beside it; queue prints that file and returns that status.
+# Each project's queue is read once, the two projects side by side: the seen file its wait --lead 0
+# saved goes into a file in the directory above it, with the run's exit status beside it; queue prints
+# that file and returns that status.
 for p in "${PLAIN}" "${TAILED}"; do
-  (cd "${p}" || exit 1; rc=0; HERDR_ENV=1 bash "${LQ}" > ../queue 2>/dev/null || rc=$?; echo "${rc}" > ../queue.rc) &
+  (cd "${p}" || exit 1; rc=0; env -u SWARM_PROJECT HERDR_ENV=1 bash "${SWARM}" wait --lead 0 > /dev/null 2>&1 || rc=$?
+   cp .swarm/lead/seen ../queue 2>/dev/null || : > ../queue; echo "${rc}" > ../queue.rc) &
   pids+=("$!")
 done
 for p in "${pids[@]}"; do wait "${p}" || true; done
 queue() { cat ../queue; return "$(cat ../queue.rc)"; }
 
-check "lead_queue prints the same lines with a tail" same_output "${PLAIN}" "${TAILED}" queue
+check "the lead's queue holds the same lines with a tail" same_output "${PLAIN}" "${TAILED}" queue
 out="$(cd "${PLAIN}" && queue)" || true
-check "lead_queue untailed: no-agent: for zzcl and zzep, closed with their builds left" \
+check "the queue untailed: no-agent: for zzcl and zzep, closed with their builds left" \
   test "$(grep -oE '^no-agent: zz[a-z]+' <<< "${out}" | paste -sd' ' -)" = "no-agent: zzcl no-agent: zzep"
-check "lead_queue untailed: no-review: for zzlqa, whose review start failed" \
+check "the queue untailed: no-review: for zzlqa, whose review start failed" \
   grep -qxF 'no-review: zzlqa https://github.com/o/r/pull/40, exit: swarm.sh review-agent zzlqa https://github.com/o/r/pull/40, or the fallback reviewer' <<< "${out}"
-check "lead_queue untailed: none for zzlqb, a findings tell after its failed start" lacks zzlqb "${out}"
+check "the queue untailed: none for zzlqb, a findings tell after its failed start" lacks zzlqb "${out}"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

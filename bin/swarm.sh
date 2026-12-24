@@ -600,9 +600,9 @@ fi
 # swarm.sh's own process (binary_exec), so a TERM, HUP or INT to swarm.sh's pid or group reaches the
 # binary, and its exit code is final: wait-pr's and dropped-lines' EXIT trap does not run after the exec. main runs them
 # with nothing after dispatch, so the exec skips nothing. merge runs so too, in main's logged subshell:
-# main_signal waits for it while it frees its lock and stops a queued PR. A wait whose argv holds --lead
-# runs the binary in a subshell (binary_run) instead, after its lead form, so wait --lead's EXIT trap
-# (lead_exit) still says why it ended.
+# main_signal waits for it while it frees its lock and stops a queued PR. wait --lead runs so too, every form of
+# wait being the binary's (cmd/swarm/wait.go, lead_wait.go): it holds .swarm/lead/pid under swarm.sh's name
+# (BINARY_EXEC_NAME), which internal/pidlock's LeadHolder and next's NoWaitCommand match.
 EXEC_PORTED="wait-pr watch dropped-lines merge wait"
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
@@ -613,16 +613,12 @@ EXEC_PORTED="wait-pr watch dropped-lines merge wait"
 # settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
 # EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec), and so does _step-up,
 # ladder_step's read-only step-up: a TERM, HUP or INT to its group then ends the binary alone, which
-# exits STEP_UP_PARTWAY once it closed the old builder. A wait with --lead
-# takes its lead form first (wait_lead_form). Every other name goes to its arm below.
+# exits STEP_UP_PARTWAY once it closed the old builder. Every other name goes to its arm below.
 dispatch() {
   cmd="${1:-}"; shift || true
   # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
   # (whose stderr the hook drops, which would hide a refusal) do not.
   [[ "${cmd}" == _* ]] || lead_rename
-  # wait --lead runs its bash here, marker or not (wait_lead_form): the same pid and `swarm.sh wait --lead`
-  # command line lead_holder finds, with its own traps. port-lead-wait removes this line.
-  [[ "${cmd}" != wait || " $* " != *" --lead "* ]] || wait_lead_form "$@"
   # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
   # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
   # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
@@ -637,7 +633,7 @@ dispatch() {
       codex-review) binary_exec "${cmd}" "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
       _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
-      *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* && ( "${cmd}" != wait || " $* " != *" --lead "* ) ]]; then binary_exec "${cmd}" "$@"
+      *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* ]]; then binary_exec "${cmd}" "$@"
          else binary_run "${cmd}" "$@"; fi ;;
     esac
     return

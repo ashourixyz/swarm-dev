@@ -226,8 +226,15 @@ func (t *bridgeTail) last() string {
 type bridgeDetach struct {
 	out     string // the file both streams go to, as `> out 2>&1`; empty is /dev/null
 	replace bool   // out is emptied first, as > does; else it is appended to, as >> does
-	session bool   // a session of its own (signals.go's signalsSessionAttr), as setsid starts one
+	session bool   // a session of its own (signals.go's signalsSessionAttr), as setsid starts one, and nohup's signals
 }
+
+// bridgeNohup is the sh program a session start runs bash through: it ignores HUP, as nohup does, and INT
+// and QUIT, as bash starts every & job, then execs the run in its own process, which keeps sh's pid. So
+// the run holds the signals bash's `nohup ... &` gave it, set before bash starts, as only the dispositions
+// a process starts with can be: Go cannot set a child's own, and an ignore in this process would undo its
+// catch of them.
+const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 
 // bridgeStart starts `bash <home>/bin/swarm.sh <command> <args>` detached, as tell_queue_later's & does
 // (bin/lib/agents.sh), and with d's file and session as main_red_fix's and review_restart's `nohup
@@ -238,15 +245,17 @@ type bridgeDetach struct {
 // lands once this process has exited. It gives the run's pid, which with d.session is its session's
 // and group's id too, or an error when the frame names no home, the file cannot be opened or bash
 // cannot start, and then nothing runs. A goroutine of its own waits for it, so it leaves no zombie.
-// It leaves the run's signals as this process has them, where bash's `nohup ... &` started it with HUP,
-// INT and QUIT ignored: the session keeps a terminal's HUP from it, and a caller that needs the rest
-// sets them around the start.
+// With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
+// (bridgeNohup); without, it holds the signals this process has.
 func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
 	if c.frame.home == "" {
 		return 0, errors.New(command + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
 	}
 	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
 	cmd := exec.Command("bash", append([]string{script, command}, args...)...)
+	if d.session {
+		cmd = exec.Command("sh", append([]string{"-c", bridgeNohup, "sh", "bash", script, command}, args...)...) // no-timeout: a detached run, which nothing waits on
+	}
 	c.bridgeWire(cmd, nil)
 	// nil is /dev/null to exec.
 	cmd.Stdin, cmd.Stderr = nil, nil

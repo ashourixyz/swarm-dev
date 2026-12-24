@@ -95,48 +95,11 @@ check "with the task gone, the line is back" test "$(poll)" == "${SLINE}"
 rm -f "${FX}/agents" "${FX}/prs.json" "${FX}/claude.json" "${P}/.swarm/state/wl-stuck" "${P}/.swarm/agents.tsv"
 git -C "${P}" remote remove origin
 
-# --- Gone story case (#691): a story file a merge deletes during a poll, between the board's list and its
-# read, prints no sed: or awk: line, and the poll's other lines are as before. The race happens every
-# time: first on PATH, ${ROOT}/gone/awk is the real awk, except that the first call naming ${B}/v.md
-# deletes it, so the poll's first awk read of v meets a file that is gone. The queue's own reads of a story
-# (held_for:, is_escalated's fm) are the binary's _lead-queue's, which reads a gone story as no value and
-# starts no sed (internal/frontmatter's TestGone pins that rule).
-mkdir -p "${ROOT}/gone"
-t="awk"
-printf '#!/bin/sh\nREAL="%s"; V="%s"\n' "$(command -v "${t}")" "${B}/v.md" > "${ROOT}/gone/${t}"
-cat >> "${ROOT}/gone/${t}" <<'STUB'
-for a in "$@"; do [ "${a}" != "${V}" ] || rm -f "${V}"; done
-exec "${REAL}" "$@"
-STUB
-chmod +x "${ROOT}/gone/${t}"
-fresh; lead 0   # a first run only records what it saw
-again; held y paused; item v "kind: code" "status: ready"
-lead PATH="${ROOT}/gone:${ROOT}/bin:${PATH}" 0
-check "a story gone at the poll's first ${t} read of it: it went" test ! -e "${B}/v.md"
-check "a story gone at the poll's first ${t} read of it: no sed: or awk: line" test -z "$(grep -E '(sed|awk):' "${ROOT}/out")"
-check "a story gone at the poll's first ${t} read of it: its other lines as before" test "$(out)|$(rc)" == "held: y (paused)|0"
-# A story made unreadable at that first awk read is not gone: the queue's held_for read in the binary's
-# _lead-queue then fails on it, and that poll names it in the read's error and ends the run with its status,
-# as any failed read inside the queue does, leaving seen as the last good read left it.
-rm -f "${ROOT}/gone"/*
-printf '#!/bin/sh\nREAL="%s"; V="%s"\n' "$(command -v awk)" "${B}/v.md" > "${ROOT}/gone/awk"
-cat >> "${ROOT}/gone/awk" <<'STUB'
-for a in "$@"; do [ "${a}" != "${V}" ] || chmod 000 "${V}"; done
-exec "${REAL}" "$@"
-STUB
-chmod +x "${ROOT}/gone/awk"
-fresh; lead 0; cp "${P}/.swarm/lead/seen" "${ROOT}/seen.before"; again; held y paused; item v "kind: code" "status: ready"
-lead PATH="${ROOT}/gone:${ROOT}/bin:${PATH}" 0
-check "a story made unreadable during a poll: that poll names it" grep -qF "${B}/v.md" "${ROOT}/out"
-check "a story made unreadable during a poll: one wait-failed: line for its non-zero exit" failed_nonzero
-check "a story made unreadable during a poll: seen stays as the last good read left it" cmp -s "${ROOT}/seen.before" "${P}/.swarm/lead/seen"
-chmod 644 "${B}/v.md"
-rm -rf "${ROOT}/gone"
 
 # --- main-red cases: each heads pass reads every base's head and its CI (lead_bases), and each poll prints one
 # main-red: line per red base, from events.tsv or else from what the pass wrote (_main-red-lines). The project's
 # origin is o/r here, whose default branch is main. A swarm.sh merge of a PR in o/r runs throughout (the ps
-# fixture), so no fix-main run starts (main_red_fix), except where a case takes it away.
+# fixture), so no fix-main run starts (internal/leadstart's FixRun), except where a case takes it away.
 B1=3333333333333333333333333333333333333333; B2=4444444444444444444444444444444444444444; B3=5555555555555555555555555555555555555555
 git -C "${P}" remote add origin https://github.com/o/r.git
 # merging <owner/repo> — ps lists a swarm.sh merge of PR 9 in <owner/repo>.
@@ -384,7 +347,7 @@ lead SWARM_LEAD_HEADS_EVERY=30 4000
 check "the polls between heads passes read no base head" test "$(grep -c 'commits/main' "${ROOT}/gh.log")" == 1
 
 # --- main-red fix cases: each poll starts swarm.sh _fix-main, detached, for a red base head that no main-red
-# covers (main_red_fix), and the run writes the fix-main story (main_red_run, fix_main).
+# covers (internal/leadstart's FixRun), and the run writes the fix-main story (fix_main).
 
 based; rm -f "${FX:?}/ps"; echo "${B1}" > "${FX}/base.main"; red_run "${B1}"
 built="$(red_line "${B1}" main "build fix-main-${B1:0:7}, which next names first")"
@@ -503,9 +466,8 @@ check "the fix-main run names its repo itself: a repo view beside the pass's" te
 check "and reads o/r's head with it, as the pass did" test "$(grep -c '^api --jq .sha repos/o/r/commits/main$' "${ROOT}/gh.log")" == 2
 check "and writes the story" test -f "${F}"
 
-# A binary whose _open-story-prs fails (a stand-in that runs the real one for everything else): the heads
-# pass keeps LEAD_PRS as the last good pass wrote it, so its conflict: and unmerged: lines stand, though the
-# PRs gh would list now are gone.
+# A heads pass that reads the PRs gone drops their conflict: and unmerged: lines. A pass whose read fails
+# keeps them, and .swarm/lead/prs as the last good pass wrote it (cmd/swarm's TestLeadWaitOpenPRsFaultKeepsRows).
 fresh "merge = agent"; rm -rf "${P}/.swarm/reviews"; mkdir -p "${P}/.swarm/reviews"; checks success "${B1}"
 item wl-u "kind: code" "status: review" "prs: ${URL}"; item wl-c "kind: code" "status: ready"
 printf 'head: %s\n\n## Findings\n\nnone\n' "${H}" > "${P}/.swarm/reviews/wl-u.md"
@@ -519,15 +481,7 @@ pr_seen() { grep -E '^(conflict|unmerged): ' "${P}/.swarm/lead/seen" || true; }
 lines="$(pr_seen)"
 must "a good pass prints the conflict: and unmerged: lines" grep -q '^conflict: wl-c ' <<< "${lines}"
 must "a good pass prints the unmerged: line" grep -q '^unmerged: wl-u ' <<< "${lines}"
-cp "${P}/.swarm/lead/prs" "${ROOT}/prs.before"
-# shellcheck disable=SC2016 # the stand-in's own sh expands $1 and $@
-printf '#!/bin/sh\necho "$1" >> "%s"\n[ "$1" != _open-story-prs ] || exit 1\nexec "%s" "$@"\n' "${ROOT}/bad-bin.log" "${SWARMDEV_BIN}" > "${ROOT}/bad-bin"
-chmod +x "${ROOT}/bad-bin"
-echo '[]' > "${FX}/prs.json"; again; lead SWARMDEV_BIN="${ROOT}/bad-bin" 0
-must "the poll ran the stand-in's _open-story-prs" grep -qx _open-story-prs "${ROOT}/bad-bin.log"
-check "a poll whose _open-story-prs fails keeps the conflict: and unmerged: lines" test "$(pr_seen)" == "${lines}"
-check "and LEAD_PRS as the last good pass wrote it" cmp -s "${ROOT}/prs.before" "${P}/.swarm/lead/prs"
-again; lead 0
+echo '[]' > "${FX}/prs.json"; again; lead 0
 check "the next pass that reads drops both" test -z "$(pr_seen)"
 rm -rf "${P}/.swarm/reviews" "${FX}/prs.json" "${ROOT}/repos"
 git -C "${P}" remote remove origin; rm -f "${FX}"/base.* "${FX}/default"

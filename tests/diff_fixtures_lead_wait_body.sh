@@ -96,15 +96,18 @@ lwb_want() { FX_CMD=(bash -c "${LWB_CHECK}" _ "${LWB_BIN}" "$1" "${LWB_DONE}" "$
 
 # lwb_stub [case arm]... — the stub plugin root's swarm.sh: these arms first, then a `_fix-main`,
 # `review-agent` or `_lead-starts review-restart` call logged to ${ROOT}/stub.log (the last as the
-# review-agent start it stands for, answering that it started), and any other call logged and failed.
+# review-agent start it stands for, answering that it started), and any other call logged and failed. A
+# review-agent start logs its try (SWARM_START_TRY) as the restart's line does, so the in-process restart's
+# start and bash's _lead-starts one log the same line.
 lwb_stub() {
   { printf '#!/bin/sh\nLOG=%q\n' "${ROOT}/stub.log"
-    # shellcheck disable=SC2016 # the stub's own $1, $2, $3, $4, $5 and $*
+    # shellcheck disable=SC2016 # the stub's own $1, $2, $3, $4, $5, $* and SWARM_START_TRY
     printf '%s\n' 'case "$1 $2" in' "$@" \
       '  "_lead-reads holds") exit 0 ;;' \
       '  "_lead-starts review-restart") printf "review-agent %s %s try %s\n" "$3" "$4" "$5" >> "${LOG}"; printf "review-restart\t0\n"; exit 0 ;;' \
       'esac' \
-      'case "$1" in _fix-main|review-agent) printf "%s\n" "$*" >> "${LOG}"; exit 0 ;; esac' \
+      'case "$1" in _fix-main) printf "%s\n" "$*" >> "${LOG}"; exit 0 ;; esac' \
+      'case "$1" in review-agent) printf "%s try %s\n" "$*" "${SWARM_START_TRY:-}" >> "${LOG}"; exit 0 ;; esac' \
       'printf "unanswered %s\n" "$*" >> "${LOG}"' \
       'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1'
   } > "${ROOT}/stub-home/bin/swarm.sh"
