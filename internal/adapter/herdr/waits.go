@@ -57,13 +57,11 @@ func waitsRefused() iface.HerdrCall {
 }
 
 // waitsRun runs cmd, made on ctx (r's parent under bound), stdin closed, and gives its stdout, stderr
-// and exit apart, as panesRun does. With r.Group, herdr runs in a process group of its own and the cut
-// kills that whole group. Once bound passes nothing is given, and Err wraps
+// and exit apart, as panesRun does. With r.Group, herdr runs in a process group of its own and the
+// cut kills that whole group; Pgid and Grace act as herdrStop says. Once bound passes nothing is given, and Err wraps
 // context.DeadlineExceeded; a parent that ended first gives its own error.
 func waitsRun(ctx context.Context, r Runner, bound time.Duration, cmd *exec.Cmd) iface.HerdrCall {
-	if r.Group {
-		herdrGroupKill(cmd)
-	}
+	herdrStop(r, cmd)
 	out, errOut, err := run(ctx, cmd)
 	call := iface.HerdrCall{Stdout: string(out), Stderr: string(errOut), Exit: -1, Err: err}
 	var exit *exec.ExitError
