@@ -1,5 +1,5 @@
 # docs/port/locks.tsv: every place swarm-dev takes a lock, in the code the v0.32 port starts from.
-# 45 lock files, taken with 8 protocols. tests/port_locks_test.sh fails on a take site that has no row here, or that a function takes more often than its row's n.
+# 46 lock files, taken with 8 protocols. tests/port_locks_test.sh fails on a take site that has no row here, or that a function takes more often than its row's n.
 # A take site is a lock primitive, or a call to a function that holds one. Each row is keyed by file, function and expr, never by line.
 # lock: the lock file, under the project unless it starts with <TMPDIR>. A call that takes two lock files names both, joined by " + ".
 # A lock that names two paths joined by " or " is one take of either. <root> is the machine-wide poll cache's root: SWARM_SHARED_CACHE, else $HOME/.swarm/poll-cache.
@@ -93,6 +93,7 @@
 .swarm/zdotdir/<agent>	mkdir	never: it is no lock but the agent's own ZDOTDIR, and each folder above it that is missing, made at 0700 once whatever was there is removed	internal/startenv/cleanenv.go	cleanEnvZdot	MakePrivateDir(missing[i])	1
 .swarm/zdotdir/<agent>/<file>	o-excl	never: it is no lock but the ZDOTDIR's .zshenv and .zprofile, each made afresh at 0600 in the folder just made	internal/startenv/cleanenv.go	cleanEnvZdot	WritePrivate(filepath.Join(zdot, f.name), []byte(f.text+"\n"))	1
 .swarm/launch/<agent>.<try>	o-excl	never: it is no lock but clean_env's launch wrapper for one pane run try, made afresh at 0600 with any file there removed first; it deletes itself when it runs, and CleanEnv removes both tries' once the wait ends	internal/startenv/cleanenv.go	cleanEnvRun	WritePrivate(file, []byte(text))	1
+.swarm/lead/poll-ps.<pid>	o-excl	never: it is no lock but the poll's process list for the prompt step, made afresh at 0600 with any file there removed first; the step removes it, and a later run's step removes one a killed run left once its pid no longer runs	cmd/swarm/lead_wait.go	prompt	WritePrivate(file, []byte(list))	1
 <RESUME_DIR>/<session>.argv	o-excl	never: it is no lock but the session's resume command, made afresh at 0600 whatever the umask with any file or symlink there removed first; RESUME_DIR is under CLAUDE_CONFIG_DIR, outside the project	internal/start/start.go	WriteResume	WritePrivate(base+".argv", []byte(strings.Join(f.Argv, "\n")+"\n"))	1
 <RESUME_DIR>/<session>.py	o-excl	never: it is no lock but the session's restore wrapper, which its resume command starts with, made afresh at 0600 the same way, after the .argv	internal/start/start.go	WriteResume	WritePrivate(base+".py", []byte(text))	1
 <caller's path>	link	never: it is no lock but a move that refuses a name taken, with an error wrapping fs.ErrExist, leaving both files	internal/adapter/store/move.go	MoveNew	newpath	1

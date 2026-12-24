@@ -43,8 +43,8 @@ type CommandOutcome struct {
 	Code int
 }
 
-// Command is wait_command and wait_body, every form but wait --lead, whose argv dispatch hands to
-// the bash. args are the command's arguments; herdrEnv is HERDR_ENV's value. A refusal is an error,
+// Command is wait_command and wait_body, every form but wait --lead, whose argv the wait entry hands
+// to its --lead form (cmd/swarm/lead_wait.go). args are the command's arguments; herdrEnv is HERDR_ENV's value. A refusal is an error,
 // which the entry dies with (exit 1).
 // In the bash's order: --past with --until-report (or --lead) anywhere is refused; HERDR_ENV not 1
 // is refused (ErrCommandOutsideHerdr) before any agent is looked up; then --until-report as the first
