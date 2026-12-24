@@ -45,6 +45,9 @@ merge_red_main python3 perl curl
 reader_plugin_body python3 awk sed perl
 version_body python3 awk sed perl curl
 update_body python3 awk sed perl curl
+upgrade_body python3 awk sed perl curl
+upgrade_closed_body python3 awk sed perl curl
+upgrade_detached_body python3 awk sed perl curl
 reader_protected_body python3 awk sed perl
 reader_storyprs_body python3 awk sed perl
 reader_lists_body python3 awk sed perl
