@@ -489,9 +489,10 @@ internal/guard/** cmd/swarm/stack_allow*.go	tests/merge_guard_test.sh tests/stac
 # upgrade's _upgrade-status entry, status's lines while an upgrade runs, which nothing runs yet: its Go tests,
 # which go-checks runs; the rest are the Go floor.
 cmd/swarm/upgrade_status*.go	tests/port_swarm_names_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
-# The upgrade entry (cmd/swarm/upgrade.go) and the names it reads (upgrade_env.go): no marker runs it yet, so no bash test reaches it;
-# its own Go tests drive it over tests/upgrade_fixture.sh, and the floor reads its names and text.
-cmd/swarm/upgrade.go cmd/swarm/upgrade_test.go cmd/swarm/upgrade_env*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The upgrade entry (cmd/swarm/upgrade.go) and the names it reads (upgrade_env.go): no marker runs it yet, so no bash test reaches it
+# through swarm.sh; its own Go tests drive it over tests/upgrade_fixture.sh, nopy_test.sh runs its binary straight in
+# tests/diff_fixtures_upgrade_body.sh's fixtures with every program the bash started stubbed, and the floor reads its names and text.
+cmd/swarm/upgrade.go cmd/swarm/upgrade_test.go cmd/swarm/upgrade_env*.go	tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's guard entry, which bin/swarm.sh runs in its own process (EXEC_PORTED): events_test.sh checks its
 # bin/readonly/ file, binary_dispatch_test.sh the dispatch to the binary; the rest are the Go floor.
 cmd/swarm/upgrade_guard*.go	tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -1306,6 +1307,9 @@ tests/diff_fixtures_lead_wait_body.sh	tests/nopy_test.sh tests/diff_run_test.sh 
 # The upgrade fixtures: tests/speed_list.txt names fx_upgrade_move, and speed_run_test.sh checks that each entry
 # there names a fixture. The rest is the fixtures row below, less diff_run_hooks_test.sh, as they run no hook.
 tests/diff_fixtures_upgrade.sh	tests/speed_run_test.sh tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
+# The Go upgrade entry's body fixtures, on tests/upgrade_fixture.sh's project: tests/nopy_list.txt names them,
+# so nopy_test.sh runs them. The rest is the fixtures row below, since a path takes this row and not that one.
+tests/diff_fixtures_upgrade_body.sh	tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
 # diff_run_test.sh builds the first fixture of each file. removed_test.sh greps every tests/*.sh, and
 # port_tests_list_test.sh reads each helper under tests/, and port_copies_test.sh scans each for an import.
