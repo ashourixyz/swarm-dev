@@ -110,7 +110,9 @@ board() {
               printf 'head: %s\n\n## Findings\n\nnone\n' "${H}" > "${P}/.swarm/reviews/lh-s.md"
               perl -e 'my $t = time - 7200; utime $t, $t, shift' "${P}/.swarm/reviews/lh-s.md"
               pr_json MERGEABLE ;;
-    conflict) story lh-s "kind: code" "status: ready"; pr_json CONFLICTING ;;
+    # Its conflict an earlier heads pass read half an hour ago, so this one prints its conflict: line.
+    conflict) story lh-s "kind: code" "status: ready"; pr_json CONFLICTING
+              t=$(( $(date +%s) - 1800 )); echo "lh-s ${H} ${t} ${t}" > "${P}/.swarm/lead/pr-heads" ;;
     # A plan swarm for epic lh-s whose one agent, survey, wrote its output after the epic file.
     planned) mkdir -p "${P}/docs/epics" "${P}/.swarm/lh-s"; printf -- '---\nstatus: active\n---\n\n# lh-s\n' > "${P}/docs/epics/lh-s.md"
              perl -e 'my $t = time - 3600; utime $t, $t, shift' "${P}/docs/epics/lh-s.md"

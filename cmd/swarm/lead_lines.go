@@ -66,8 +66,14 @@ func init() {
 
 // leadLinesPRs is the _pr-lines entry: `_pr-lines [<PR URL>...]`, the URLs the stuck: lines named this poll
 // (bash's STUCK_PRS). It prints prqueue.PRLines' lines and exits 0, or exits 1 with one line when the
-// review_pass read or the setup fails, or queue_minutes is not a whole number.
-func leadLinesPRs(c *call) int {
+// review_pass read or the setup fails, or queue_minutes is not a whole number. Run alone it names no
+// unsettled conflict, so each CONFLICTING PR gets its conflict: line.
+func leadLinesPRs(c *call) int { return leadLinesPRsFor(c, nil) }
+
+// leadLinesPRsFor is the _pr-lines entry with unsettled as PRLines' Unsettled: the CONFLICTING PRs whose
+// conflict no earlier heads pass read, which keep LEAD_SEEN's conflict: line and get no new one. The
+// lead queue runs it in-process with the set the stuck wiring gave.
+func leadLinesPRsFor(c *call, unsettled []string) int {
 	minutes, err := strconv.Atoi(c.frame.setting(queueMinutesKey))
 	if err != nil {
 		return c.die(1, leadLinesPRsEntry+": queue_minutes is not a whole number: "+strconv.Quote(c.frame.setting(queueMinutesKey)))
@@ -91,7 +97,7 @@ func leadLinesPRs(c *call) int {
 	lines := prqueue.PRLines(prqueue.PRLinesInput{
 		Store: c.store, Runner: herdr.Runner{}, Project: c.frame.project,
 		PRs: dir + leadLinesPRsFile, Seen: dir + leadLinesSeenFile,
-		Stories: stories, Kinds: c.frame.agentKinds, Stuck: c.args,
+		Stories: stories, Kinds: c.frame.agentKinds, Stuck: c.args, Unsettled: unsettled,
 		QueueMinutes: minutes, Now: clock.Real().Unix(),
 		ReviewPass: passes.pass, Threads: c.frame.project + leadHeadsPRThreadsFile,
 		ReviewItems: func() string {

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/leadwait"
 )
@@ -302,6 +303,14 @@ func TestLeadWaitHeadsMemoryHeldForTheRun(t *testing.T) {
 const leadWaitTestConflict = `[{"url":"` + leadWaitTestURL + `","headRefName":"story/c","headRefOid":"` + leadWaitTestHead +
 	`","mergeable":"CONFLICTING","createdAt":"2026-01-01T00:00:00Z","statusCheckRollup":[],"isCrossRepository":false}]`
 
+// conflictSeen seeds pr-heads with story slug's conflict on leadWaitTestHead first seen a minute ago,
+// before this run's first heads pass, so the first pass to read it CONFLICTING prints its conflict: line.
+func (f *leadWaitTestFix) conflictSeen(t *testing.T, slug string) {
+	t.Helper()
+	ago := strconv.FormatInt(clock.Real().Unix()-60, 10)
+	nextTestWrite(t, f.path(".swarm/lead/pr-heads"), slug+" "+leadWaitTestHead+" "+ago+" "+ago+"\n")
+}
+
 // If a failed read of the open story PRs replaced the rows the PR lines read, or the poll dropped the
 // conflict: line the last good poll printed, a conflict would print again once the read came back: this
 // goes red.
@@ -309,6 +318,7 @@ func TestLeadWaitOpenPRsFaultKeepsRows(t *testing.T) {
 	f := newLeadWaitTestFix(t)
 	f.story(t, "c", "status: ready\n")
 	f.write(t, "prs.json", leadWaitTestConflict)
+	f.conflictSeen(t, "c")
 	code, out, errs := f.run(t, nil, "0")
 	if code != 0 || !strings.HasPrefix(out, "conflict: c "+leadWaitTestURL) {
 		t.Fatalf("the good poll: code %d, stdout %q, stderr %q; want its conflict: line", code, out, errs)
@@ -358,6 +368,7 @@ func TestLeadWaitQueueFaultKeepsSeen(t *testing.T) {
 	f.story(t, "c", "status: ready\n")
 	nextTestWrite(t, f.path(".swarm/board-state/stories/c"), "protected: x\n")
 	f.write(t, "prs.json", leadWaitTestConflict)
+	f.conflictSeen(t, "c")
 	if code, out, errs := f.run(t, nil, "0"); code != 0 || out == "" {
 		t.Fatalf("the good poll: code %d, stdout %q, stderr %q; want its lines", code, out, errs)
 	}
