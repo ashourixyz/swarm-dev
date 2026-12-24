@@ -1,0 +1,305 @@
+{
+ "note": "recorded from bin/lib/lifecycle.sh's claude_flags, its python3 run over each input on stdin: its stdout and exit code",
+ "cases": [
+  {
+   "case": "claude by name",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"/usr/local/bin/claude\", \"--model\", \"opus\"], \"cwd\": \"/w/a\"}]}}}",
+   "stdout": "/w/a\n--model\nopus\n",
+   "code": 0
+  },
+  {
+   "case": "node with a claude link",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"node\", \"/opt/homebrew/bin/claude\", \"--dangerously-skip-permissions\"], \"cwd\": \"/w/b\"}]}}}",
+   "stdout": "/w/b\n--dangerously-skip-permissions\n",
+   "code": 0
+  },
+  {
+   "case": "node with cli.js",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"/usr/bin/node\", \"/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js\", \"--model\", \"sonnet\"], \"cwd\": \"/w/c\"}]}}}",
+   "stdout": "/w/c\n--model\nsonnet\n",
+   "code": 0
+  },
+  {
+   "case": "cli.js as argv[0] is no claude",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js\", \"--model\", \"sonnet\"], \"cwd\": \"/w/c\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "node with another script is no claude",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"node\", \"/usr/lib/node_modules/other/cli.js\"], \"cwd\": \"/w/c\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "resume and session-id dropped with their values",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"--resume\", \"r1\", \"--model\", \"x\", \"--session-id\", \"s1\", \"-p\", \"hi\"], \"cwd\": \"/w/d\"}]}}}",
+   "stdout": "/w/d\n--model\nx\n-p\nhi\n",
+   "code": 0
+  },
+  {
+   "case": "resume last, with no value",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"--model\", \"x\", \"--resume\"], \"cwd\": \"/w/d\"}]}}}",
+   "stdout": "/w/d\n--model\nx\n",
+   "code": 0
+  },
+  {
+   "case": "the value after resume is dropped whatever it is",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"--resume\", \"--session-id\", \"--model\", \"x\"], \"cwd\": \"/w/d\"}]}}}",
+   "stdout": "/w/d\n--model\nx\n",
+   "code": 0
+  },
+  {
+   "case": "an empty argument is kept",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"\", \"-p\"], \"cwd\": \"/w/d\"}]}}}",
+   "stdout": "/w/d\n\n-p\n",
+   "code": 0
+  },
+  {
+   "case": "a control character in an argument",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"--append-system-prompt\", \"a\\u0001b\"], \"cwd\": \"/w/e\"}]}}}",
+   "stdout": "",
+   "code": 3
+  },
+  {
+   "case": "a DEL in an argument",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"a\\u007fb\"], \"cwd\": \"/w/e\"}]}}}",
+   "stdout": "",
+   "code": 3
+  },
+  {
+   "case": "a newline in the folder",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\"], \"cwd\": \"/w/e\\nf\"}]}}}",
+   "stdout": "",
+   "code": 3
+  },
+  {
+   "case": "a tab in the folder",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\"], \"cwd\": \"/w/e\\tf\"}]}}}",
+   "stdout": "",
+   "code": 3
+  },
+  {
+   "case": "a control character in a dropped value",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"--resume\", \"r\\u0002\", \"-p\"], \"cwd\": \"/w/e\"}]}}}",
+   "stdout": "/w/e\n-p\n",
+   "code": 0
+  },
+  {
+   "case": "bad JSON",
+   "input": "{not json",
+   "stdout": "",
+   "code": 4
+  },
+  {
+   "case": "empty input",
+   "input": "",
+   "stdout": "",
+   "code": 4
+  },
+  {
+   "case": "a missing result",
+   "input": "{\"error\": {\"code\": \"pane_not_found\"}}",
+   "stdout": "",
+   "code": 4
+  },
+  {
+   "case": "a missing process_info",
+   "input": "{\"result\": {}}",
+   "stdout": "",
+   "code": 4
+  },
+  {
+   "case": "process_info a list",
+   "input": "{\"result\": {\"process_info\": []}}",
+   "stdout": "",
+   "code": 4
+  },
+  {
+   "case": "result a string",
+   "input": "{\"result\": \"x\"}",
+   "stdout": "",
+   "code": 4
+  },
+  {
+   "case": "a top-level list",
+   "input": "[1]",
+   "stdout": "",
+   "code": 4
+  },
+  {
+   "case": "no claude",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"/bin/zsh\", \"-l\"], \"cwd\": \"/w/g\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "no foreground processes",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": []}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "foreground_processes null",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": null}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "foreground_processes missing",
+   "input": "{\"result\": {\"process_info\": {}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "foreground_processes a string",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": \"claude\"}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "no cwd",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"-p\"]}]}}}",
+   "stdout": "its folder\n-p\n",
+   "code": 0
+  },
+  {
+   "case": "an empty cwd",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\"], \"cwd\": \"\"}]}}}",
+   "stdout": "its folder\n",
+   "code": 0
+  },
+  {
+   "case": "a null cwd",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"argv\": [\"claude\"], \"cwd\": null}]}}}",
+   "stdout": "its folder\n",
+   "code": 0
+  },
+  {
+   "case": "the first claude wins",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"zsh\"], \"cwd\": \"/w/0\"}, {\"pid\": 7, \"argv\": [\"claude\", \"-a\"], \"cwd\": \"/w/1\"}, {\"pid\": 7, \"argv\": [\"claude\", \"-b\"], \"cwd\": \"/w/2\"}]}}}",
+   "stdout": "/w/1\n-a\n",
+   "code": 0
+  },
+  {
+   "case": "a trailing slash names no claude",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"/bin/claude/\"], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a name ending in claude is no claude",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"/bin/notclaude\"], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "no argv",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "an empty argv",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "an argv string",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"argv\": \"claude\", \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "an argv number",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"argv\": 5, \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a process that is no object",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [\"claude\"]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a non-string argv[0]",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [5, \"claude\"], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a non-string argv[1] under node",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"node\", null], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a non-string argument",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", 5], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a list argument holding a control string",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", [\"\\u0001x\", 5]], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 3
+  },
+  {
+   "case": "a list argument holding an empty string",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", [\"\", 5]], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 3
+  },
+  {
+   "case": "a clean list argument",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", [\"a\"]], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a non-string argument before a control one",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", 5, \"\\u0001\"], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a control argument before a non-string one",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"\\u0001\", 5], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 3
+  },
+  {
+   "case": "a lone surrogate in an argument",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"a\\ud800\"], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a lone surrogate in the cwd",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\"], \"cwd\": \"/w/\\ud800\"}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a DEL in a list argument",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", [\"\\u007f\", 5]], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "",
+   "code": 3
+  },
+  {
+   "case": "a non-string cwd",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\"], \"cwd\": 7}]}}}",
+   "stdout": "",
+   "code": 1
+  },
+  {
+   "case": "a non-string skipped value",
+   "input": "{\"result\": {\"process_info\": {\"foreground_processes\": [{\"pid\": 7, \"argv\": [\"claude\", \"--resume\", 5, \"-p\"], \"cwd\": \"/w/h\"}]}}}",
+   "stdout": "/w/h\n-p\n",
+   "code": 0
+  }
+ ]
+}
