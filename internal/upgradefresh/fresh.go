@@ -12,18 +12,8 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/agentslog"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/upgrade"
 	"github.com/redscaresu/swarm-dev/internal/upgraderound"
-)
-
-// The marks End sets and clears in the run's record, as bash's files in UPGRADE_DIR are named, per
-// agent name: freshrun- (its fresh start has not finished, so upgrade_left leaves it whatever version
-// restart recorded), fresh- (it started fresh, so upgrade_restart sends it no Told) and the hint- value
-// (how to start it by hand, which upgrade_one kept before its first ctrl+c). They are internal/upgrade's
-// RecordMarkFreshRun, RecordMarkFresh and RecordKeepHint.
-const (
-	FreshMarkRun   = "freshrun"
-	FreshMarkFresh = "fresh"
-	FreshKeepHint  = "hint"
 )
 
 // freshDie is what die puts before its line, which the check's last line loses as bash's
@@ -33,7 +23,11 @@ const freshDie = "swarm: "
 // freshCloseBound bounds herdr's pane close, which bash gave no bound, as internal/resumestart's does.
 const freshCloseBound = 10 * time.Second
 
-// FreshRecord is the run's record as fresh.go marks it: internal/upgrade's *Record.
+// FreshRecord is the run's record as fresh.go marks it: internal/upgrade's *Record. End sets
+// freshrun- (upgrade.RecordMarkFreshRun: its fresh start has not finished, so upgrade_left leaves it
+// whatever version restart recorded) and fresh- (RecordMarkFresh: it started fresh, so
+// upgrade_restart sends it no Told), and drops the hint- value (RecordKeepHint: how to start it by
+// hand, which upgrade_one kept before its first ctrl+c).
 type FreshRecord interface {
 	// Mark is `: > <mark>-<name>`, Unmark its `rm -f`, which drops a kept value (the hint) too.
 	Mark(mark, name string)
@@ -127,7 +121,7 @@ func (f Fresh) End(s FreshStart) error {
 	// restart records the new version as soon as its builder starts, before its brief is in: freshrun-
 	// keeps upgrade_left from reading that record until restart has succeeded, whether restart fails or
 	// the run is stopped meanwhile.
-	f.Record.Mark(FreshMarkRun, s.Name)
+	f.Record.Mark(upgrade.RecordMarkFreshRun, s.Name)
 	out, err := f.Restart(s.Path, s.Slug)
 	out = strings.TrimRight(out, "\n")
 	if out != "" {
@@ -136,9 +130,9 @@ func (f Fresh) End(s FreshStart) error {
 	if err != nil {
 		return errors.New(s.Name + ": swarm.sh restart " + s.Slug + " did not start it fresh (" + freshLast(out) + "), left on " + old)
 	}
-	f.Record.Unmark(FreshKeepHint, s.Name)
-	f.Record.Unmark(FreshMarkRun, s.Name)
-	f.Record.Mark(FreshMarkFresh, s.Name)
+	f.Record.Unmark(upgrade.RecordKeepHint, s.Name)
+	f.Record.Unmark(upgrade.RecordMarkFreshRun, s.Name)
+	f.Record.Mark(upgrade.RecordMarkFresh, s.Name)
 	f.Record.Moved(s.Name, s.Name+": "+old+" -> "+s.Version+", started fresh from a handover brief: no session to resume")
 	if f.Store.MkdirAll(f.VersionsDir) == nil { // as bash's `{ mkdir -p && echo > ; } || true`
 		_ = f.Store.WriteLine(f.VersionsDir+"/"+s.Name, s.Version)

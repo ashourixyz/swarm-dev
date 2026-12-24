@@ -15,6 +15,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/restart"
+	"github.com/redscaresu/swarm-dev/internal/upgrade"
 	"github.com/redscaresu/swarm-dev/internal/upgraderound"
 )
 
@@ -163,6 +164,9 @@ func TestCheckRunsRestartsCheck(t *testing.T) {
 	freshSame(t, "die line", freshCheckLine(rec.Name, rec.Slug, err.Error(), rec.Old), rec.Err)
 }
 
+// The run's record End marks is internal/upgrade's.
+var _ FreshRecord = (*upgrade.Record)(nil)
+
 // freshRecord is the run's folder as bash left it: a file per mark, named <mark>-<name>.
 type freshRecord struct {
 	marks    map[string]bool
@@ -199,7 +203,7 @@ func TestEndIsBashs(t *testing.T) {
 			var out, stderr, child bytes.Buffer
 			rec := &freshRecord{marks: map[string]bool{}, out: &out, versions: versions}
 			if c.Hint != "" {
-				rec.Mark(FreshKeepHint, c.Name)
+				rec.Mark(upgrade.RecordKeepHint, c.Name)
 			}
 			var closes []string
 			f := Fresh{Record: rec, Err: &stderr, Store: store.Files{}, VersionsDir: versions,
@@ -216,7 +220,7 @@ func TestEndIsBashs(t *testing.T) {
 				},
 				Restart: func(path, slug string) (string, error) {
 					run := "0"
-					if rec.marks[FreshMarkRun+"-"+c.Name] {
+					if rec.marks[upgrade.RecordMarkFreshRun+"-"+c.Name] {
 						run = "1"
 					}
 					child.WriteString("args=restart " + slug + "\npath=" + path + "\nproject=<project>\nfreshrun=" + run + "\n")
