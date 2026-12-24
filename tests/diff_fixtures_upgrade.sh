@@ -25,6 +25,10 @@ upg_scene() {
   # shellcheck source=tests/upgrade_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
   . "${UPG_FIXTURE}"
   echo 1 > "${H}/run"
+  # date +%F, which names a handover file, gives the commits' day, so a call that names one is the same on
+  # any day; every other date call is the real one.
+  printf '#!/bin/sh\n[ "$*" != +%%F ] || { echo %s; exit 0; }\nexec /bin/date "$@"\n' "${GIT_AUTHOR_DATE%%T*}" > "${H}/bin/date"
+  chmod +x "${H}/bin/date"
   upg_tags "v${NEW} tnew" "v0.21.0 told"
   upg_release tnew 9 "upgrade prints what changed"
   upg_cmd
