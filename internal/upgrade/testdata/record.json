@@ -1,0 +1,1841 @@
+{
+ "recorded_with": "a scratch recorder over bin/lib/lifecycle.sh's upgrade_moved, upgrade_left, upgrade_pending, upgrade_hint, upgrade_about, upgrade_tally, upgrade_rc and agent_version, under /bin/bash 3.2 (macOS) with LC_ALL=C, conductor_name stubbed as conduct-<epic>; each mark and keep step writes the run folder's file as : > and printf '%s' do",
+ "cases": [
+  {
+   "case": "kept: already on the version",
+   "new": "0.22.0",
+   "versions": {
+    "b1": "0.22.0\n"
+   },
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "left",
+     "name": "b1",
+     "args": [
+      "not reached before the end of the wait"
+     ]
+    },
+    {
+     "do": "pending",
+     "name": "b1",
+     "args": []
+    },
+    {
+     "do": "rc",
+     "name": "",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "0"
+     ]
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "stopped (time limit)",
+      "0"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade done: 0 moved, 0 left (exit 0)\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade stopped (time limit): 0 moved, 0 left (exit 0); not moved: none\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "b1: already on 0.22.0: not reached before the end of the wait\n",
+   "files": {
+    "kept-b1": "",
+    "list": ""
+   }
+  },
+  {
+   "case": "left on its old version",
+   "new": "0.22.0",
+   "versions": {
+    "b1": "0.21.0\n"
+   },
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "left",
+     "name": "b1",
+     "args": [
+      "busy at the limit"
+     ]
+    },
+    {
+     "do": "left",
+     "name": "b2",
+     "args": [
+      "no version recorded"
+     ]
+    },
+    {
+     "do": "pending",
+     "name": "b1",
+     "args": []
+    },
+    {
+     "do": "rc",
+     "name": "",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "1"
+     ]
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "was stopped",
+      "143"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "1\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade done: 0 moved, 2 left (exit 1)\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade was stopped: 0 moved, 2 left (exit 143); not moved: b1 b2\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "b1: left on 0.21.0: busy at the limit\nb2: left on unknown: no version recorded\n",
+   "files": {
+    "left-b1": "",
+    "left-b2": "",
+    "list": ""
+   }
+  },
+  {
+   "case": "freshrun: its fresh start did not finish",
+   "new": "0.22.0",
+   "versions": {
+    "b1": "0.22.0\n",
+    "b2": "0.21.0\n"
+   },
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "mark",
+     "mark": "freshrun",
+     "name": "b1"
+    },
+    {
+     "do": "mark",
+     "mark": "fresh",
+     "name": "b1"
+    },
+    {
+     "do": "left",
+     "name": "b1",
+     "args": [
+      "the start timed out"
+     ]
+    },
+    {
+     "do": "mark",
+     "mark": "freshrun",
+     "name": "b2"
+    },
+    {
+     "do": "left",
+     "name": "b2",
+     "args": [
+      "it exited"
+     ]
+    },
+    {
+     "do": "left",
+     "name": "b2",
+     "args": [
+      "again"
+     ]
+    },
+    {
+     "do": "pending",
+     "name": "b1",
+     "args": []
+    },
+    {
+     "do": "rc",
+     "name": "",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "1"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "1\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade done: 0 moved, 2 left (exit 1)\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "b1: not moved, its fresh start did not finish: the start timed out\nb2: not moved, its fresh start did not finish: it exited\nb2: left on 0.21.0: again\n",
+   "files": {
+    "fresh-b1": "",
+    "left-b1": "",
+    "left-b2": "",
+    "list": ""
+   }
+  },
+  {
+   "case": "moved: the at-once line and the summary",
+   "new": "0.22.0",
+   "versions": {},
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "moved",
+     "name": "b1",
+     "args": [
+      "b1: 0.21.0 -> 0.22.0"
+     ]
+    },
+    {
+     "do": "moved",
+     "name": "b2",
+     "args": [
+      "b2: 0.20.0 -> 0.21.0 -> 0.22.0"
+     ]
+    },
+    {
+     "do": "moved",
+     "name": "c1",
+     "args": [
+      "c1: 0.22.0 (already on it, told to carry on)"
+     ]
+    },
+    {
+     "do": "pending",
+     "name": "b1",
+     "args": []
+    },
+    {
+     "do": "rc",
+     "name": "",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "0"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "moved: b1: 0.21.0 to 0.22.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "moved: b2: 0.20.0 to 0.21.0 -> 0.22.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "moved: c1: 0.22.0 (already on it, told to carry on)\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade done: 2 moved, 0 left (exit 0)\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "b1: 0.21.0 -> 0.22.0\nb2: 0.20.0 -> 0.21.0 -> 0.22.0\nc1: 0.22.0 (already on it, told to carry on)\n",
+   "files": {
+    "done-b1": "",
+    "done-b2": "",
+    "done-c1": "",
+    "list": ""
+   }
+  },
+  {
+   "case": "tally counts only arrow lines",
+   "new": "0.22.0",
+   "versions": {
+    "k1": "0.22.0\n",
+    "l1": "0.21.0\n"
+   },
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "moved",
+     "name": "b1",
+     "args": [
+      "b1: 0.21.0 -> 0.22.0"
+     ]
+    },
+    {
+     "do": "left",
+     "name": "k1",
+     "args": [
+      "paused for its builders"
+     ]
+    },
+    {
+     "do": "left",
+     "name": "l1",
+     "args": [
+      "a->b with no spaces"
+     ]
+    },
+    {
+     "do": "keep",
+     "mark": "hint",
+     "name": "l1",
+     "value": "resume it with swarm.sh tell l1 resume\n"
+    },
+    {
+     "do": "hint",
+     "name": "l1",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "1"
+     ]
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "stopped (failed)",
+      "3"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "moved: b1: 0.21.0 to 0.22.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "; resume it with swarm.sh tell l1 resume",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade done: 1 moved, 1 left (exit 1)\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade stopped (failed): 1 moved, 1 left (exit 3); not moved: l1\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "b1: 0.21.0 -> 0.22.0\nk1: already on 0.22.0: paused for its builders\nl1: left on 0.21.0: a->b with no spaces\n",
+   "files": {
+    "done-b1": "",
+    "hint-l1": "resume it with swarm.sh tell l1 resume\n",
+    "kept-k1": "",
+    "left-l1": "",
+    "list": ""
+   }
+  },
+  {
+   "case": "stop with nothing left",
+   "new": "0.22.0",
+   "versions": {},
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "rc",
+     "name": "",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "stopped (time limit)",
+      "0"
+     ]
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "was stopped",
+      "143"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade stopped (time limit): 0 moved, 0 left (exit 0); not moved: none\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade was stopped: 0 moved, 0 left (exit 143); not moved: none\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "",
+   "files": {
+    "list": ""
+   }
+  },
+  {
+   "case": "never read the list",
+   "new": "0.22.0",
+   "versions": {},
+   "steps": [
+    {
+     "do": "rc",
+     "name": "",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "was stopped",
+      "143"
+     ]
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "reached its time limit",
+      "1"
+     ]
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "1"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "1\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade was stopped: 0 moved, 0 left (exit 143); not moved: not known, as herdr's agent list was never read\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade reached its time limit: 0 moved, 0 left (exit 1); not moved: not known, as herdr's agent list was never read\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade done: 0 moved, 0 left (exit 1)\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "",
+   "files": {}
+  },
+  {
+   "case": "never read the list, one left",
+   "new": "0.22.0",
+   "versions": {
+    "b1": "0.21.0\n"
+   },
+   "steps": [
+    {
+     "do": "left",
+     "name": "b1",
+     "args": [
+      "the list could not be read"
+     ]
+    },
+    {
+     "do": "rc",
+     "name": "",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "was stopped",
+      "143"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "1\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade was stopped: 0 moved, 1 left (exit 143); not moved: b1\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "b1: left on 0.21.0: the list could not be read\n",
+   "files": {
+    "left-b1": ""
+   }
+  },
+  {
+   "case": "closed names and left names in order",
+   "new": "0.22.0",
+   "versions": {
+    "zz": "0.21.0\n",
+    "a-b": "0.21.0\n",
+    "ab": "0.21.0\n",
+    "B": "0.21.0\n"
+   },
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "keep",
+     "mark": "closed",
+     "name": "c2",
+     "value": "w1:p2 sess-c2\n"
+    },
+    {
+     "do": "keep",
+     "mark": "closed",
+     "name": "",
+     "value": " c2 c1"
+    },
+    {
+     "do": "mark",
+     "mark": "closed",
+     "name": "c1"
+    },
+    {
+     "do": "left",
+     "name": "zz",
+     "args": [
+      "x"
+     ]
+    },
+    {
+     "do": "left",
+     "name": "ab",
+     "args": [
+      "x"
+     ]
+    },
+    {
+     "do": "left",
+     "name": "a-b",
+     "args": [
+      "x"
+     ]
+    },
+    {
+     "do": "left",
+     "name": "B",
+     "args": [
+      "x"
+     ]
+    },
+    {
+     "do": "rc",
+     "name": "",
+     "args": []
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "1"
+     ]
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "was stopped",
+      "143"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "1\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "skipped (closed): c2 c1\nupgrade done: 0 moved, 4 left (exit 1)\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "skipped (closed): c2 c1\nupgrade was stopped: 0 moved, 4 left (exit 143); not moved: B a-b ab zz\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "zz: left on 0.21.0: x\nab: left on 0.21.0: x\na-b: left on 0.21.0: x\nB: left on 0.21.0: x\n",
+   "files": {
+    "closed": " c2 c1",
+    "closed-c1": "",
+    "closed-c2": "w1:p2 sess-c2\n",
+    "left-B": "",
+    "left-a-b": "",
+    "left-ab": "",
+    "left-zz": "",
+    "list": ""
+   }
+  },
+  {
+   "case": "closed line empty",
+   "new": "0.22.0",
+   "versions": {},
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "keep",
+     "mark": "closed",
+     "name": "",
+     "value": ""
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "0"
+     ]
+    },
+    {
+     "do": "keep",
+     "mark": "closed",
+     "name": "",
+     "value": "\n"
+    },
+    {
+     "do": "tally",
+     "name": "",
+     "args": [
+      "done",
+      "0"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "upgrade done: 0 moved, 0 left (exit 0)\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "skipped (closed):\nupgrade done: 0 moved, 0 left (exit 0)\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "",
+   "files": {
+    "closed": "\n",
+    "list": ""
+   }
+  },
+  {
+   "case": "about: moved, left and closed builders",
+   "new": "0.22.0",
+   "versions": {
+    "b2": "0.21.0\n"
+   },
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "list",
+     "name": ""
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "conduct-e",
+     "value": "e"
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "b1",
+     "value": "e"
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "b2",
+     "value": "e"
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "b3",
+     "value": "e"
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "r1",
+     "value": "e"
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "x1",
+     "value": "other"
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "x2",
+     "value": "-"
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "b0",
+     "value": "e"
+    },
+    {
+     "do": "moved",
+     "name": "conduct-e",
+     "args": [
+      "conduct-e: 0.21.0 -> 0.22.0"
+     ]
+    },
+    {
+     "do": "moved",
+     "name": "b1",
+     "args": [
+      "b1: 0.21.0 -> 0.22.0"
+     ]
+    },
+    {
+     "do": "moved",
+     "name": "x1",
+     "args": [
+      "x1: 0.21.0 -> 0.22.0"
+     ]
+    },
+    {
+     "do": "left",
+     "name": "b2",
+     "args": [
+      "busy"
+     ]
+    },
+    {
+     "do": "mark",
+     "mark": "closed",
+     "name": "b3"
+    },
+    {
+     "do": "mark",
+     "mark": "closed",
+     "name": "b0"
+    },
+    {
+     "do": "left",
+     "name": "b0",
+     "args": [
+      "closed and left"
+     ]
+    },
+    {
+     "do": "about",
+     "name": "e",
+     "args": [
+      "0.22.0"
+     ]
+    },
+    {
+     "do": "about",
+     "name": "other",
+     "args": [
+      "0.22.0"
+     ]
+    },
+    {
+     "do": "about",
+     "name": "nobody",
+     "args": [
+      "0.22.0"
+     ]
+    },
+    {
+     "do": "about",
+     "name": "-",
+     "args": [
+      "0.23.0"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "moved: conduct-e: 0.21.0 to 0.22.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "moved: b1: 0.21.0 to 0.22.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "moved: x1: 0.21.0 to 0.22.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b0 b2. Skipped as closed: b0 b3.\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "Builders restarted on swarm-dev 0.22.0: x1. Left on their old version: none.\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "Builders restarted on swarm-dev 0.22.0: none. Left on their old version: none.\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "Builders restarted on swarm-dev 0.23.0: none. Left on their old version: none.\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "conduct-e: 0.21.0 -> 0.22.0\nb1: 0.21.0 -> 0.22.0\nx1: 0.21.0 -> 0.22.0\nb2: left on 0.21.0: busy\nb0: left on unknown: closed and left\n",
+   "files": {
+    "closed-b0": "",
+    "closed-b3": "",
+    "done-b1": "",
+    "done-conduct-e": "",
+    "done-x1": "",
+    "epic-b0": "e",
+    "epic-b1": "e",
+    "epic-b2": "e",
+    "epic-b3": "e",
+    "epic-conduct-e": "e",
+    "epic-r1": "e",
+    "epic-x1": "other",
+    "epic-x2": "-",
+    "left-b0": "",
+    "left-b2": "",
+    "list": ""
+   }
+  },
+  {
+   "case": "about: none restarted",
+   "new": "0.22.0",
+   "versions": {},
+   "steps": [
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "b1",
+     "value": "e"
+    },
+    {
+     "do": "keep",
+     "mark": "epic",
+     "name": "conduct-e",
+     "value": "e"
+    },
+    {
+     "do": "mark",
+     "mark": "left",
+     "name": "conduct-e"
+    },
+    {
+     "do": "about",
+     "name": "e",
+     "args": [
+      "0.22.0"
+     ]
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "Builders restarted on swarm-dev 0.22.0: none. Left on their old version: none.\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "",
+   "files": {
+    "epic-b1": "e",
+    "epic-conduct-e": "e",
+    "left-conduct-e": ""
+   }
+  },
+  {
+   "case": "pending: each mark",
+   "new": "0.22.0",
+   "versions": {},
+   "steps": [
+    {
+     "do": "pending",
+     "name": "a",
+     "args": []
+    },
+    {
+     "do": "mark",
+     "mark": "done",
+     "name": "a"
+    },
+    {
+     "do": "pending",
+     "name": "a",
+     "args": []
+    },
+    {
+     "do": "mark",
+     "mark": "left",
+     "name": "b"
+    },
+    {
+     "do": "pending",
+     "name": "b",
+     "args": []
+    },
+    {
+     "do": "mark",
+     "mark": "kept",
+     "name": "c"
+    },
+    {
+     "do": "pending",
+     "name": "c",
+     "args": []
+    },
+    {
+     "do": "keep",
+     "mark": "closed",
+     "name": "d",
+     "value": "w1:p4 sess-d\n"
+    },
+    {
+     "do": "pending",
+     "name": "d",
+     "args": []
+    },
+    {
+     "do": "mark",
+     "mark": "storygone",
+     "name": "e"
+    },
+    {
+     "do": "pending",
+     "name": "e",
+     "args": []
+    },
+    {
+     "do": "mark",
+     "mark": "hand",
+     "name": "f"
+    },
+    {
+     "do": "mark",
+     "mark": "noanswer",
+     "name": "f"
+    },
+    {
+     "do": "mark",
+     "mark": "busy",
+     "name": "f"
+    },
+    {
+     "do": "mark",
+     "mark": "mheld",
+     "name": "f"
+    },
+    {
+     "do": "mark",
+     "mark": "rheld",
+     "name": "f"
+    },
+    {
+     "do": "mark",
+     "mark": "closing",
+     "name": "f"
+    },
+    {
+     "do": "mark",
+     "mark": "gone",
+     "name": "f"
+    },
+    {
+     "do": "pending",
+     "name": "f",
+     "args": []
+    },
+    {
+     "do": "pending",
+     "name": "",
+     "args": []
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "",
+   "files": {
+    "busy-f": "",
+    "closed-d": "w1:p4 sess-d\n",
+    "closing-f": "",
+    "done-a": "",
+    "gone-f": "",
+    "hand-f": "",
+    "kept-c": "",
+    "left-b": "",
+    "mheld-f": "",
+    "noanswer-f": "",
+    "rheld-f": "",
+    "storygone-e": ""
+   }
+  },
+  {
+   "case": "the record keeps each name's marks",
+   "new": "0.22.0",
+   "versions": {},
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "storygone",
+     "name": "s1"
+    },
+    {
+     "do": "keep",
+     "mark": "mheld",
+     "name": "m1",
+     "value": "https://github.com/o/r/pull/7\n"
+    },
+    {
+     "do": "keep",
+     "mark": "unanswered",
+     "name": "u1",
+     "value": "1766570400000 3\n"
+    },
+    {
+     "do": "mark",
+     "mark": "noanswer",
+     "name": "u1"
+    },
+    {
+     "do": "keep",
+     "mark": "rheld",
+     "name": "b1",
+     "value": "review-b1 busy\n"
+    },
+    {
+     "do": "mark",
+     "mark": "busy",
+     "name": "b1"
+    },
+    {
+     "do": "mark",
+     "mark": "closing",
+     "name": "b1"
+    },
+    {
+     "do": "mark",
+     "mark": "fresh",
+     "name": "b1"
+    },
+    {
+     "do": "mark",
+     "mark": "checked",
+     "name": ""
+    },
+    {
+     "do": "mark",
+     "mark": "limit",
+     "name": ""
+    },
+    {
+     "do": "mark",
+     "mark": "ended",
+     "name": ""
+    },
+    {
+     "do": "mark",
+     "mark": "whatsnew",
+     "name": ""
+    },
+    {
+     "do": "keep",
+     "mark": "reviewer",
+     "name": "b1",
+     "value": "review-b1\n"
+    },
+    {
+     "do": "pending",
+     "name": "s1",
+     "args": []
+    },
+    {
+     "do": "pending",
+     "name": "m1",
+     "args": []
+    },
+    {
+     "do": "pending",
+     "name": "u1",
+     "args": []
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "",
+   "files": {
+    "busy-b1": "",
+    "checked": "",
+    "closing-b1": "",
+    "ended": "",
+    "fresh-b1": "",
+    "limit": "",
+    "mheld-m1": "https://github.com/o/r/pull/7\n",
+    "noanswer-u1": "",
+    "reviewer-b1": "review-b1\n",
+    "rheld-b1": "review-b1 busy\n",
+    "storygone-s1": "",
+    "unanswered-u1": "1766570400000 3\n",
+    "whatsnew": ""
+   }
+  },
+  {
+   "case": "hint",
+   "new": "0.22.0",
+   "versions": {},
+   "steps": [
+    {
+     "do": "hint",
+     "name": "a",
+     "args": []
+    },
+    {
+     "do": "keep",
+     "mark": "hint",
+     "name": "b",
+     "value": ""
+    },
+    {
+     "do": "hint",
+     "name": "b",
+     "args": []
+    },
+    {
+     "do": "keep",
+     "mark": "hint",
+     "name": "c",
+     "value": "\n"
+    },
+    {
+     "do": "hint",
+     "name": "c",
+     "args": []
+    },
+    {
+     "do": "keep",
+     "mark": "hint",
+     "name": "d",
+     "value": "resume it: claude --resume sess-d\n\n"
+    },
+    {
+     "do": "hint",
+     "name": "d",
+     "args": []
+    },
+    {
+     "do": "keep",
+     "mark": "hint",
+     "name": "e",
+     "value": "two\nlines"
+    },
+    {
+     "do": "hint",
+     "name": "e",
+     "args": []
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "; ",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "; resume it: claude --resume sess-d",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "; two\nlines",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "",
+   "files": {
+    "hint-b": "",
+    "hint-c": "\n",
+    "hint-d": "resume it: claude --resume sess-d\n\n",
+    "hint-e": "two\nlines"
+   }
+  },
+  {
+   "case": "version",
+   "new": "0.22.0",
+   "versions": {
+    "a": "0.21.0\n",
+    "b": "",
+    "c": "\n",
+    "d": "0.20.0",
+    "e": "0.19.0\n\n",
+    "f": "x y\nz\n"
+   },
+   "steps": [
+    {
+     "do": "version",
+     "name": "a",
+     "args": []
+    },
+    {
+     "do": "version",
+     "name": "b",
+     "args": []
+    },
+    {
+     "do": "version",
+     "name": "c",
+     "args": []
+    },
+    {
+     "do": "version",
+     "name": "d",
+     "args": []
+    },
+    {
+     "do": "version",
+     "name": "e",
+     "args": []
+    },
+    {
+     "do": "version",
+     "name": "f",
+     "args": []
+    },
+    {
+     "do": "version",
+     "name": "missing",
+     "args": []
+    }
+   ],
+   "got": [
+    {
+     "out": "0.21.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "unknown\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "unknown\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "0.20.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "0.19.0\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "x y\nz\n",
+     "err": "",
+     "code": 0
+    },
+    {
+     "out": "unknown\n",
+     "err": "",
+     "code": 0
+    }
+   ],
+   "summary": "",
+   "files": {}
+  }
+ ]
+}
