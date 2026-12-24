@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -76,8 +77,9 @@ func (f *detachFake) deps(pidFile string, out *bytes.Buffer) DetachDeps {
 			},
 		},
 		PidFile: pidFile,
+		Root:    "/x",
 		Out:     out,
-		Start: func(epic, log string) (int, error) {
+		Start: func(epic, log, _ string) (int, error) {
 			f.epic, f.start = epic, log
 			if f.c.Out != "" {
 				f.appendLog(f.c.Out)
@@ -178,10 +180,85 @@ func TestDetachStartFails(t *testing.T) {
 	f := &detachFake{t: t, c: detachTestCase{HoldAt: 0, EndAt: -1}}
 	var out bytes.Buffer
 	d := f.deps(t.TempDir()+"/upgrade.pid", &out)
-	d.Start = func(string, string) (int, error) { return 0, errors.New("upgrade: bash /x/bin/swarm.sh: no bash") }
+	d.Start = func(string, string, string) (int, error) {
+		return 0, errors.New("upgrade: bash /x/bin/swarm.sh: no bash")
+	}
 	code, err := Detach(d, t.TempDir()+"/upgrade.log", "")
 	if code != 1 || detachTestErr(err) != "upgrade: bash /x/bin/swarm.sh: no bash" || out.Len() != 0 || f.tick != 0 {
 		t.Errorf("exit %d, die %v, stdout %q, %d sleeps; want 1, the start's error, nothing and 0", code, err, out.String(), f.tick)
+	}
+}
+
+// detachTestRounds is the worker TestDetachRunsInRoot starts: it waits for the file $1, which the test
+// makes once it has removed the caller's folder, then runs two rounds, each writing the folder it runs
+// in and its read of the state file under the project's root, by the relative path a conductor's state
+// read takes.
+const detachTestRounds = `until [ -e "$1" ]; do sleep 0.05; done
+for n in 1 2; do printf 'round %s cwd [%s] state [%s]\n' "$n" "$(pwd -P)" "$(cat .swarm/state)"; done
+`
+
+// TestDetachRunsInRoot: a worker started from a folder that is removed before its first round runs its
+// rounds in the project's root (Root), and its state reads answer. With the caller's folder kept, the
+// rounds run in a removed folder and this goes red.
+func TestDetachRunsInRoot(t *testing.T) {
+	tmp := t.TempDir()
+	root, caller, goFile := filepath.Join(tmp, "root"), filepath.Join(tmp, "caller"), filepath.Join(tmp, "go")
+	detachTestMust(t, os.MkdirAll(filepath.Join(root, ".swarm"), 0o755))
+	detachTestMust(t, os.MkdirAll(caller, 0o755))
+	detachTestMust(t, os.WriteFile(filepath.Join(root, ".swarm", "state"), []byte("idle\n"), 0o644))
+	t.Chdir(caller)
+	log := filepath.Join(root, ".swarm", "upgrade-0.49.0.log")
+	f := &detachFake{t: t, c: detachTestCase{HoldAt: -1, EndAt: -1}, log: log}
+	var out bytes.Buffer
+	d := f.deps(filepath.Join(root, ".swarm", "upgrade.pid"), &out)
+	d.Root = root
+	ended, rc := make(chan struct{}), 0
+	d.Start = func(_, log, dir string) (int, error) {
+		file, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err != nil {
+			return 0, err
+		}
+		defer func() { _ = file.Close() }()
+		cmd := exec.Command("sh", "-c", detachTestRounds, "sh", goFile)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, file, file
+		if err := cmd.Start(); err != nil {
+			return 0, err
+		}
+		go func() { _ = cmd.Wait(); rc = cmd.ProcessState.ExitCode(); close(ended) }()
+		detachTestMust(t, os.RemoveAll(caller))
+		detachTestMust(t, os.WriteFile(goFile, nil, 0o644))
+		return cmd.Process.Pid, nil
+	}
+	d.Exited = func(int) (int, bool) {
+		select {
+		case <-ended:
+			return rc, true
+		default:
+			return 0, false
+		}
+	}
+	d.Sleep = time.Sleep
+	code, err := Detach(d, log, "")
+	rootReal, rerr := filepath.EvalSymlinks(root)
+	detachTestMust(t, rerr)
+	want := "round 1 cwd [" + rootReal + "] state [idle]\nround 2 cwd [" + rootReal + "] state [idle]\n"
+	if code != 0 || err != nil || out.String() != want {
+		t.Errorf("exit %d, die %v, stdout %q; want 0, none and %q", code, err, out.String(), want)
+	}
+}
+
+// TestDetachNeedsRoot: a Detach given no Root dies and starts nothing, so a wiring that leaves Root
+// unset never runs the worker in the caller's folder.
+func TestDetachNeedsRoot(t *testing.T) {
+	f := &detachFake{t: t, c: detachTestCase{HoldAt: 0, EndAt: -1}}
+	var out bytes.Buffer
+	d := f.deps(t.TempDir()+"/upgrade.pid", &out)
+	d.Root = ""
+	started := false
+	d.Start = func(string, string, string) (int, error) { started = true; return detachTestPid, nil }
+	code, err := Detach(d, t.TempDir()+"/upgrade.log", "")
+	if code != 1 || detachTestErr(err) != detachDieRoot || started || out.Len() != 0 {
+		t.Errorf("exit %d, die %v, started %t, stdout %q; want 1, %q, false and nothing", code, err, started, out.String(), detachDieRoot)
 	}
 }
 
