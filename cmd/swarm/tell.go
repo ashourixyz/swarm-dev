@@ -54,11 +54,6 @@ const (
 	tellQueueDir    = ".swarm/tells"         // TELL_QUEUE under the project
 	tellWakeVar     = "SWARM_NOTE_WAKE_SECS" // NOTE_WAKE_SECS's variable
 	tellWakeDefault = 60
-	// tellReadMs is UPGRADE_READ_MS, the bound on each of an agent's state reads with no --herdr-wait;
-	// tellReadVar sets it in whole milliseconds, tellReadMinMs or more, as lifecycle.sh reads it.
-	tellReadMs    = 20000
-	tellReadMinMs = 1000
-	tellReadVar   = "SWARM_UPGRADE_READ_MS"
 	// tellPaneRead is the wait's bound on a pane read (paneCheckBound), which outage_stopped read the pane within.
 	tellPaneRead = 10 * time.Second
 	// tellBriefRetries and tellStartBackoff are BRIEF_RETRIES and START_BACKOFF, deliver_prompt's.
@@ -457,18 +452,12 @@ func tellState(c *call, list []byte, wait time.Duration, name, pane string) (sta
 	return state, timedOut && wait > 0
 }
 
-// tellStateBound is wait when it is set, else UPGRADE_READ_MS: SWARM_UPGRADE_READ_MS when it matches
-// ^[1-9][0-9]*$ and is tellReadMinMs or more, as lifecycle.sh takes it, else tellReadMs.
+// tellStateBound is wait when it is set, else UPGRADE_READ_MS (upgrade_status.go's upgradeStatusBound).
 func tellStateBound(c *call, wait time.Duration) time.Duration {
 	if wait > 0 {
 		return wait
 	}
-	ms := tellReadMs
-	v := c.frame.env[tellReadVar]
-	if n, err := strconv.Atoi(v); err == nil && n >= tellReadMinMs && strconv.Itoa(n) == v {
-		ms = n
-	}
-	return time.Duration(ms) * time.Millisecond
+	return upgradeStatusBound(c)
 }
 
 // note is tell_agent's note branch: internal/notes' Note, a gone conductor refused as tell_gone does.
