@@ -27,7 +27,8 @@ package main
 //     (no_agent.go), _stop-lines and _plan-lines (lead_plans.go), _review-idle (review_idle.go),
 //     _pr-lines and _main-red-lines (lead_lines.go), _queue-dropped lines (queue_dropped.go), and
 //     _restack-lines, _reported-lines and _sign-blocked-lines (lead_agent_lines.go);
-//   - the stuck: lines through leadStuckRun (lead_stuck.go), whose PR URLs the PR lines skip;
+//   - the stuck: lines through leadStuckRun (lead_stuck.go), given LEAD_PRS_AT, whose PR URLs the PR
+//     lines skip and whose unsettled conflicts the PR lines hold back;
 //   - the unpushed: lines: leadagents.UnpushedLines over next's wiring and the git adapter, which have
 //     no entry of their own;
 //   - the note: lines: leadagents.ToLeadLines over the store, which has no bash form and no entry.
@@ -192,8 +193,11 @@ func (r *leadQueueRun) deps() leadagents.QueueDeps {
 			return r.entry(noAgentLinesCmd, r.list, nil, r.a.listedArg, r.a.own, r.a.asks, r.a.perReview, noAgentRecordArg)
 		},
 		Stop: r.stop, ReviewIdle: r.reviewIdle, Plans: r.plans,
-		Stuck:        r.stuck,
-		PRs:          func(stuck []string) ([]string, int) { return r.entry(leadLinesPRs, nil, nil, stuck...) },
+		Stuck: r.stuck,
+		PRs: func(stuck, unsettled []string) ([]string, int) {
+			prs := func(c *call) int { return leadLinesPRsFor(c, unsettled) }
+			return r.entry(prs, nil, nil, stuck...)
+		},
 		QueueDropped: r.queueDropped, Restack: r.restack,
 		MainRed: func() ([]string, int) {
 			return r.entry(leadLinesMainRed, []byte(r.a.pick+"\n"+r.a.reds+"\n"), nil)
@@ -374,7 +378,8 @@ func (r *leadQueueRun) plans() ([]string, int) {
 
 // stuck is stuck_lines: none with no PR list from the heads pass (an empty or missing LEAD_PRS, as the
 // wrapper's [[ -s ]] tested it), else leadStuckRun over the poll's list, with next's wiring of its own, as
-// the _stuck-lines entry runs it. A run that fails says why on stderr as that entry's die does, and gives 1.
+// the _stuck-lines entry runs it, and with the LEAD_PRS_AT the queue was given. A run that fails says
+// why on stderr as that entry's die does, and gives 1.
 func (r *leadQueueRun) stuck() (leadagents.Stuck, int) {
 	if info, err := r.c.store.Stat(r.c.frame.project + leadLinesDir + leadLinesPRsFile); err != nil || info.Size() == 0 {
 		return leadagents.Stuck{}, 0
@@ -384,7 +389,9 @@ func (r *leadQueueRun) stuck() (leadagents.Stuck, int) {
 		return leadagents.Stuck{}, r.c.die(1, leadStuckEntry+": "+err.Error())
 	}
 	defer w.close(false)
-	stuck, err := leadStuckRun(r.c, w, r.agents(), r.a.listed)
+	// leadQueueParse checked that LEAD_PRS_AT is a whole number.
+	prsAt, _ := strconv.ParseInt(r.a.prsAt, 10, 64)
+	stuck, err := leadStuckRun(r.c, w, r.agents(), r.a.listed, prsAt)
 	w.flush()
 	if err != nil {
 		return leadagents.Stuck{}, r.c.die(1, leadStuckEntry+": "+err.Error())

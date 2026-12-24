@@ -476,6 +476,8 @@ printf '[{"url":"%s","headRefName":"story/wl-u","headRefOid":"%s","mergeable":"M
   "${URL}" "${H}" "$(mins 600)" \
   "$(printf '{"url":"https://github.com/o/r/pull/8","headRefName":"story/wl-c","headRefOid":"%s","mergeable":"CONFLICTING","createdAt":"%s","statusCheckRollup":[]}' "${H2}" "$(mins 600)")" \
   > "${FX}/prs.json"
+# An earlier heads pass read wl-c's conflict half an hour ago, so this run's first pass prints its line.
+mkdir -p "${P}/.swarm/lead"; t=$(( $(date +%s) - 1800 )); echo "wl-c ${H2} ${t} ${t}" > "${P}/.swarm/lead/pr-heads"
 lead 0
 pr_seen() { grep -E '^(conflict|unmerged): ' "${P}/.swarm/lead/seen" || true; }
 lines="$(pr_seen)"

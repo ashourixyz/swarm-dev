@@ -9,9 +9,13 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/clock"
 )
 
 // leadQueueTestArgs is a good argument list: listed, LEAD_PRS_AT, own panes, asks and starts per review,
@@ -324,5 +328,44 @@ func TestLeadQueueStuckCheck(t *testing.T) {
 	r.c.stderr = &stderr
 	if _, code := r.stuck(); code != 1 || !strings.Contains(stderr.String(), leadStuckMinutesEnv) {
 		t.Errorf("a PR list and a bad threshold: status %d, stderr %q; want 1 and why", code, stderr.String())
+	}
+}
+
+// If the queue's stuck call gave the stuck wiring 0 in place of the LEAD_PRS_AT it was given, or the
+// PR lines it runs dropped the unsettled set, a CONFLICTING head no earlier heads pass read would wake
+// the lead at once; if it held back a conflict a pass before LEAD_PRS_AT read, a real conflict would
+// never print: this goes red.
+func TestLeadQueueStuckPRsAt(t *testing.T) {
+	root := t.TempDir()
+	leadLinesTestPRs(t, root)
+	script := `[ "$1 $2" = "_lead-reads review-pass" ] || exit 1
+shift 2; while [ $# -ge 2 ]; do printf 'review-pass\t%s\t%s\t0\n' "$1" "$2"; shift 2; done
+`
+	url := "https://github.com/ll-go/r/pull/2"
+	conflict := "conflict: c " + url + ", exit: tell its builder to merge the base in"
+	poll := func(prsAt int64) ([]string, []string) {
+		t.Helper()
+		r, _ := leadQueueTestRun(t, root, script, "", false)
+		r.a.prsAt = strconv.FormatInt(prsAt, 10)
+		stuck, code := r.stuck()
+		if code != 0 {
+			t.Fatalf("stuck() ended %d", code)
+		}
+		lines, code := r.deps().PRs(stuck.PRs, stuck.Unsettled)
+		if code != 0 {
+			t.Fatalf("PRs() ended %d", code)
+		}
+		return stuck.Unsettled, lines
+	}
+	// The pass that wrote LEAD_PRS started a second ago: the conflict pr-heads now records is its own.
+	at := clock.Real().Unix() - 1
+	set, lines := poll(at)
+	if !slices.Equal(set, []string{url}) || slices.Contains(lines, conflict) {
+		t.Errorf("the first pass to read the conflict: unsettled %q, lines %q; want [%s] and no conflict: line", set, lines, url)
+	}
+	// A later pass reads it again: settled, the line prints.
+	set, lines = poll(at + 3600)
+	if len(set) != 0 || !slices.Contains(lines, conflict) {
+		t.Errorf("a later pass: unsettled %q, lines %q; want none and %q", set, lines, conflict)
 	}
 }

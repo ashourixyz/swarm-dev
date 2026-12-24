@@ -37,13 +37,16 @@ ls_runs() { FX_CMD=(bash "${ROOT}/poll-ls.sh" "${TREE}/bin/swarm.sh" "$@"); }
 # ls_poll_script — write ${ROOT}/poll-ls.sh <swarm.sh> <ms>...: lp_poll_script's poll.sh with the same
 # arguments, then two more rewrites in place of an epoch second the runs wrote (no earlier than poll-ls.sh's
 # start) as <epoch>: each tab-separated field of .swarm/lead/stuck that is one (prompt_lines' read time of
-# an idle agent's pane), and the sixth column of each file under .swarm/restack/ (a pushed line's). It then
+# an idle agent's pane), and the sixth column of each file under .swarm/restack/ (a pushed line's). The
+# conflict time ls_recent seeded, ${FXD}/recent, becomes <recent> in pr-heads' fourth column. It then
 # prints each restack file after `restack <child>:`, and exits as poll.sh did.
 ls_poll_script() {
   cat > "${ROOT}/poll-ls.sh" <<'POLL'
 #!/usr/bin/env bash
 since="$(date +%s)"; rc=0
 bash "$(dirname "$0")/poll.sh" "$@" || rc=$?
+R="$(cat "$(dirname "$0")/fx/recent" 2>/dev/null)"
+[[ -z "${R}" || ! -f .swarm/lead/pr-heads ]] || R="${R}" perl -i -lane '$F[3] = "<recent>" if defined $F[3] && $F[3] eq $ENV{R}; print "@F"' .swarm/lead/pr-heads
 [[ ! -f .swarm/lead/stuck ]] || S="${since}" perl -i -lne 'print join "\t", map { /^\d{10}$/ && $_ >= $ENV{S} ? "<epoch>" : $_ } split /\t/, $_, -1' .swarm/lead/stuck
 for f in .swarm/restack/*; do
   [[ -f "${f}" ]] || continue
@@ -115,10 +118,15 @@ ls_stuck() {
   FX_CALLS+=("gh pr list -R o/r")
 }
 
-# ls_not_stuck [session status] — ls_stuck for a PR that conflicts since this poll only, with a findings tell
+# ls_recent — the epoch second half an hour back, which it also writes to ${FXD}/recent for poll-ls.sh to
+# mask: a conflict first seen before the poll, so its first heads pass prints the conflict: line, and under
+# SWARM_STUCK_MINUTES (60) ago, so no stuck: line for the conflict takes its place.
+ls_recent() { echo $(( $(date +%s) - 1800 )) | tee "${FXD}/recent"; }
+
+# ls_not_stuck [session status] — ls_stuck for a PR whose conflict ls_recent first saw, with a findings tell
 # an hour and a half old: the poll prints its conflict: line, which a stuck: line for its findings would
 # replace, so each fixture that must not see the builder stuck prints the line that shows it.
-ls_not_stuck() { ls_stuck CONFLICTING - "${1:-idle}"; ls_tell "$(ls_ago 5400)"; }
+ls_not_stuck() { ls_stuck CONFLICTING "$(ls_recent)" "${1:-idle}"; ls_tell "$(ls_ago 5400)"; }
 
 # --- stuck: lines (cmd/swarm/lead_stuck.go's leadStuckRun).
 
@@ -142,10 +150,10 @@ fx_lead_stuck_conflict() {
   ls_stuck CONFLICTING "${LP_EPOCH}"
 }
 # A findings tell older than the head (made before wait --lead first saw it): no stuck: line, and the
-# conflict: line.
+# conflict: line of a conflict ls_recent first saw.
 fx_lead_stuck_tell_old() {
   ls_project
-  ls_stuck CONFLICTING -
+  ls_stuck CONFLICTING "$(ls_recent)"
   ls_tell "${LS_EARLY}"
 }
 # A review that passed on the head leaves the builder no findings to act on: the conflict: line.

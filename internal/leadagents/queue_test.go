@@ -107,7 +107,7 @@ func (f *stuckFake) queueDeps() QueueDeps {
 			lines, rc := f.queueProduce("stuck")
 			return Stuck{Lines: lines, PRs: prs}, rc
 		},
-		PRs: func(stuck []string) ([]string, int) {
+		PRs: func(stuck, _ []string) ([]string, int) {
 			call := "prs"
 			for _, u := range stuck {
 				call += " " + u
@@ -165,7 +165,7 @@ func queueToLeadDeps(root string) QueueDeps {
 		Idle:      func(string) ([]string, error) { return nil, nil },
 		NoAgent:   none, Stop: none, ReviewIdle: none, Plans: none,
 		Stuck:        func() (Stuck, int) { return Stuck{}, 0 },
-		PRs:          func([]string) ([]string, int) { return nil, 0 },
+		PRs:          func(_, _ []string) ([]string, int) { return nil, 0 },
 		QueueDropped: none, Restack: none, MainRed: none, Reported: none, Sign: none, Unpushed: none,
 		ToLead: func() ([]string, int) { return ToLeadLines(store.Files{}, root), 0 },
 	}
@@ -232,5 +232,26 @@ func TestQueueToLeadOnce(t *testing.T) {
 	}
 	if gone := poll(); gone != nil {
 		t.Errorf("a poll after the lead deleted the note gave %q, want none", gone)
+	}
+}
+
+// If Queue handed the PR lines the stuck URLs alone, or the unsettled set in the stuck URLs' place, a
+// conflict no earlier heads pass read would print its conflict: line, or a stuck PR would print one
+// beside its stuck: line: this goes red.
+func TestQueueHandsUnsettledToPRs(t *testing.T) {
+	d := queueToLeadDeps(t.TempDir())
+	d.Stuck = func() (Stuck, int) {
+		return Stuck{Lines: []string{"stuck: a"}, PRs: []string{"u1"}, Unsettled: []string{"u2"}}, 0
+	}
+	var gotStuck, gotUnsettled []string
+	d.PRs = func(stuck, unsettled []string) ([]string, int) {
+		gotStuck, gotUnsettled = stuck, unsettled
+		return nil, 0
+	}
+	if _, rc := Queue(d); rc != 0 {
+		t.Fatalf("Queue ended %d, want 0", rc)
+	}
+	if !slices.Equal(gotStuck, []string{"u1"}) || !slices.Equal(gotUnsettled, []string{"u2"}) {
+		t.Errorf("PRs was given stuck %q, unsettled %q; want [u1], [u2]", gotStuck, gotUnsettled)
 	}
 }

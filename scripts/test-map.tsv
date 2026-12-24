@@ -818,8 +818,8 @@ internal/whatsnew/** cmd/swarm/whats_new*.go	tests/upgrade_test.sh tests/upgrade
 internal/scarreview/** cmd/swarm/scar_review*.go	tests/upgrade_detached_test.sh tests/optimise_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's agents.tsv reader, shared by the closed check: upgrade_reads_test.sh drives it through upgrade
 internal/agentslog/** cmd/swarm/upgrade_closed*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
-# upgrade's _upgrade-closed entry, the closed check: the upgrade tests drive it through upgrade, and
-# upgrade_reads_test.sh counts its process starts
+# upgrade's _upgrade-closed entry, the closed check, and the rules around it that nothing runs yet (skip.go):
+# the upgrade tests drive it and the bash skip.go replaces through upgrade, and upgrade_reads_test.sh counts its process starts
 internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's state read (internal/upgradestate), which nothing runs yet but the closed check's Sid rule:
 # the upgrade tests and tell_note_test.sh drive the bash it replaces, and upgrade_reads_test.sh the closed check
@@ -833,6 +833,13 @@ internal/upgradeone/**	tests/upgrade_test.sh tests/upgrade_detached_test.sh test
 # upgrade's _upgrade-round entry, the round's table of the board's stories and its bound on a state read
 # that gives no answer: upgrade_reads_test.sh drives both through upgrade, and the other upgrade tests the table
 internal/upgraderound/** cmd/swarm/upgrade_round*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
+# upgrade's detached start and its will move line in Go (internal/upgraderun/detach.go), which nothing runs yet:
+# its Go tests, which go-checks runs, replay bash's recorded cases; upgrade_detached_test.sh drives the bash these
+# rules replace. The Go row's tests are its floor.
+internal/upgraderun/detach*.go internal/upgraderun/testdata/detach.json	tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# upgrade's _upgrade-path entry, the restarted agent's PATH, which nothing runs yet: the upgrade tests drive
+# bash's upgrade_path, which it replaces
+cmd/swarm/upgrade_path*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's run in Go (internal/upgraderun: its arguments, lock, time limit and stop), which nothing runs yet:
 # its Go tests, which go-checks runs, drive it over fakes and a fake clock and check the lines against bash's
 # recorded ones. The Go row's tests are its floor.
@@ -843,12 +850,20 @@ internal/upgrade/list*.go internal/upgrade/testdata/list.json	tests/upgrade_read
 # upgrade's run record and its tally (internal/upgrade/record.go), which nothing runs yet: its Go tests, which
 # go-checks runs, replay bash's recorded cases; the upgrade tests drive the bash these rules replace
 internal/upgrade/record*.go internal/upgrade/testdata/record.json	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh
+# upgrade's holds on a builder, its conductor moves and its merge holds (internal/upgradehand), which nothing
+# runs yet: its Go tests, which go-checks runs, replay bash's recorded cases; the upgrade tests drive the bash
+# these rules replace, and upgrade_merge_hold_test.sh its merge holds. The Go row's tests are its floor.
+internal/upgradehand/hold*.go internal/upgradehand/conductor*.go internal/upgradehand/merging*.go internal/upgradehand/testdata/hold.json internal/upgradehand/testdata/merging.json	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/upgrade_merge_hold_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's rounds and their end (internal/upgrade/round.go, end.go), which nothing runs yet: its Go tests, which
 # go-checks runs, replay bash's recorded cases; the upgrade tests drive the bash these rules replace
 internal/upgrade/round*.go internal/upgrade/end*.go internal/upgrade/testdata/round.json	tests/upgrade_reads_test.sh tests/upgrade_merge_hold_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh
 # upgrade's handovers from each conductor (internal/upgradehand/ask.go), which nothing runs yet: its Go tests, which
 # go-checks runs, replay bash's recorded cases; the upgrade tests drive the bash these rules replace
 internal/upgradehand/ask*.go internal/upgradehand/testdata/ask.json	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# upgrade's fresh start of a builder with no session (internal/upgradefresh), which nothing runs yet: its Go
+# tests, which go-checks runs, replay bash's recorded cases; upgrade_test.sh drives the bash these rules replace.
+# The Go row's tests are its floor.
+internal/upgradefresh/**	tests/upgrade_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's worker start (upgrade_start.go), which nothing runs yet: its Go tests, which go-checks runs,
 # start a stub worker from a run with INT ignored. The Go row's tests are its floor.
 cmd/swarm/upgrade_start*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

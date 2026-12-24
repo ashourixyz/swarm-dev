@@ -198,6 +198,10 @@ lp_reviewed() {
   printf 'head: %s\n\n## Findings\n\n%s\n' "$2" "${3:-none}" > "${P}/.swarm/reviews/$1.md"
   perl -e 'my $t = time - 3600; utime $t, $t, @ARGV' "${P}/.swarm/reviews/$1.md"
 }
+# lp_conflicted <slug> <head>... — pr-heads records for each <slug> <head> pair, the head and its conflict
+# first seen at LP_EPOCH: a conflict an earlier run's heads pass read, so the first pass that reads the PR
+# CONFLICTING prints its conflict: line.
+lp_conflicted() { while [[ $# -ge 2 ]]; do echo "$1 $2 ${LP_EPOCH} ${LP_EPOCH}"; shift 2; done > "${P}/.swarm/lead/pr-heads"; }
 # lp_seen <line>... — what the run before saw: the seen file holds these lines.
 lp_seen() { printf '%s\n' "$@" > "${P}/.swarm/lead/seen"; }
 
@@ -295,11 +299,11 @@ fx_lead_prs_merged() {
 
 # --- conflict: and unmerged: lines, from the heads pass's read of the open story PRs (open_story_prs, _pr-lines).
 
-# A building story's PR that conflicts with its base: its conflict: line.
+# A building story's PR that conflicts with its base, a conflict an earlier run read: its conflict: line.
 fx_lead_prs_conflict() {
   lp_project
   lp_item lp-c "kind: code" "status: ready"
-  lp_pr lp-c "${LP_URL}" "${LP_H}" CONFLICTING
+  lp_pr lp-c "${LP_URL}" "${LP_H}" CONFLICTING; lp_conflicted lp-c "${LP_H}"
   FX_CALLS+=("gh pr list -R o/r")
 }
 # Two reviewed, green, mergeable PRs under merge = agent, left unmerged past queue_minutes: one review passed
@@ -311,11 +315,12 @@ fx_lead_prs_unmerged() {
   lp_pr lp-u1 "${LP_URL}" "${LP_H}" MERGEABLE; lp_pr lp-u2 "${LP_URL2}" "${LP_H2}" MERGEABLE
   FX_CALLS+=("gh pr list -R o/r")
 }
-# A second run that reads the conflicting PR's mergeable UNKNOWN: the conflict: line stands.
+# A second run that reads the conflicting PR's mergeable UNKNOWN: the conflict: line the first run printed
+# (a conflict an earlier run read) stands.
 fx_lead_prs_unknown() {
   lp_project
   lp_item lp-un "kind: code" "status: ready"
-  lp_pr lp-un "${LP_URL}" "${LP_H}" CONFLICTING
+  lp_pr lp-un "${LP_URL}" "${LP_H}" CONFLICTING; lp_conflicted lp-un "${LP_H}"
   lp_between "perl -pi -e 's/CONFLICTING/UNKNOWN/' ${FXD}/prs.json"
   lp_runs 0 0
   FX_CALLS+=("gh pr list -R o/r")
@@ -332,35 +337,39 @@ fx_lead_prs_ps_fails() {
 }
 # A second run, a poll a second, whose open-PR read fails on three heads passes in a row: the conflict: line
 # the first run printed stands, the third failure warns on stderr, and the fourth pass, which reads, wakes
-# the lead with a second PR's conflict: line.
+# the lead with a second PR's conflict: line. An earlier run read both conflicts, and the first run reads the
+# second PR's mergeable UNKNOWN, which keeps its pr-heads record.
 fx_lead_prs_list_fails() {
   lp_project
   lp_item lp-l "kind: code" "status: ready"; lp_item lp-l2 "kind: code" "status: ready"
-  lp_pr lp-l "${LP_URL}" "${LP_H}" CONFLICTING
-  cp "${FXD}/prs.json" "${FXD}/prs.first"; lp_pr lp-l2 "${LP_URL2}" "${LP_H2}" CONFLICTING
-  mv "${FXD}/prs.json" "${FXD}/prs.later"; mv "${FXD}/prs.first" "${FXD}/prs.json"
+  lp_pr lp-l "${LP_URL}" "${LP_H}" CONFLICTING; lp_pr lp-l2 "${LP_URL2}" "${LP_H2}" CONFLICTING
+  lp_conflicted lp-l "${LP_H}" lp-l2 "${LP_H2}"
+  cp "${FXD}/prs.json" "${FXD}/prs.later"; perl -pi -e 's/^(.*)CONFLICTING/$1UNKNOWN/' "${FXD}/prs.json"
   printf '2\n3\n4\n' > "${FXD}/list.fail"; echo 5 > "${FXD}/list.later"
   lp_runs 0 60000
   FX_ENV+=(SWARM_LEAD_POLL=1 SWARM_LEAD_HEADS_EVERY=1)
   FX_CALLS+=("gh pr list -R o/r")
 }
 # A merge line in events.tsv, which the first heads pass's open-PR read logs, forces a heads pass on the next
-# poll, long before SWARM_LEAD_HEADS_EVERY: that pass reads a conflicting PR and wakes the lead.
+# poll, long before SWARM_LEAD_HEADS_EVERY: that pass reads a conflicting PR, a conflict an earlier run read,
+# and wakes the lead. The first pass reads its mergeable UNKNOWN, which prints nothing and keeps its pr-heads
+# record.
 fx_lead_prs_merge_event() {
   lp_project
   lp_item lp-me "kind: code" "status: ready"
-  lp_pr lp-me "${LP_URL}" "${LP_H}" CONFLICTING
-  mv "${FXD}/prs.json" "${FXD}/prs.later"; echo '[]' > "${FXD}/prs.json"; echo 2 > "${FXD}/list.later"
+  lp_pr lp-me "${LP_URL}" "${LP_H}" CONFLICTING; lp_conflicted lp-me "${LP_H}"
+  cp "${FXD}/prs.json" "${FXD}/prs.later"; perl -pi -e 's/CONFLICTING/UNKNOWN/' "${FXD}/prs.json"; echo 2 > "${FXD}/list.later"
   echo lp-gone > "${FXD}/list.event"
   lp_runs 60000
   FX_ENV+=(SWARM_LEAD_POLL=1 SWARM_LEAD_HEADS_EVERY=3600)
   FX_CALLS+=("gh pr list -R o/r")
 }
-# The speed case: one open PR in review that conflicts, so one poll prints its merge: line and its conflict: line.
+# The speed case: one open PR in review that conflicts, a conflict an earlier run read, so one poll prints its
+# merge: line and its conflict: line.
 fx_lead_prs_poll() {
   lp_project
   lp_review lp-p "${LP_URL}"
-  lp_pr lp-p "${LP_URL}" "${LP_H}" CONFLICTING
+  lp_pr lp-p "${LP_URL}" "${LP_H}" CONFLICTING; lp_conflicted lp-p "${LP_H}"
   FX_CALLS+=("gh pr view 7" "gh pr list -R o/r")
 }
 
