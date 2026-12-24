@@ -119,8 +119,14 @@ EOF
 chmod +x "${H}/onstart-b2"
 (cd "${P}" && env "${ENVV[@]}" SWARM_UPGRADE_WAIT_MS=120000 bash "${SWARM}" upgrade) > "${H}/out" 2>&1
 UPID="$(sed -n 's/.*: pid \([0-9]*\), log .*/\1/p' "${H}/out")"
-for _ in $(seq 600); do ls "${H}"/tmp/swarm-upgrade-run.*/closed-conduct-e >/dev/null 2>&1 && break; sleep 0.2; done
-closed_seen="$(ls "${H}"/tmp/swarm-upgrade-run.*/closed-conduct-e >/dev/null 2>&1 && echo yes || echo no)"
+# The closed check, read from outside the run: the log names conduct-e's session gone (upgrade_one's
+# idle check), and then herdr's call log shows the next round's agent list, so the round that found it
+# gone has skipped it as closed before the TERM.
+gone_seen() { grep -qF 'swarm: conduct-e: its Claude session is gone, so it is not restarted' "${ULOG}" 2>/dev/null; }
+for _ in $(seq 600); do gone_seen && break; sleep 0.2; done
+n="$(grep -c '^agent list' "${LOG}" || true)"
+for _ in $(seq 150); do (( $(grep -c '^agent list' "${LOG}" || true) > n )) && break; sleep 0.2; done
+closed_seen="$(gone_seen && (( $(grep -c '^agent list' "${LOG}" || true) > n )) && echo yes || echo no)"
 kill -TERM "${UPID:-0}" 2>/dev/null || true
 for _ in $(seq 300); do kill -0 "${UPID:-0}" 2>/dev/null || break; sleep 0.2; done
 kill -0 "${UPID:-0}" 2>/dev/null && { echo "the stopped upgrade never ended" >&2; kill -9 "${UPID}" 2>/dev/null || true; }
