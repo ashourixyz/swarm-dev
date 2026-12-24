@@ -86,8 +86,8 @@ const (
 )
 
 // The bounds the form's steps keep: poll_ps' and main_red_fix's ps (LEAD_PS_WAIT) and the usage
-// estimate's (USAGE_WAIT). Tests shorten the second. lead_holder's read is _pid-lock's (pid_lock.go's
-// pidLockCommand, within pidLockPsBound), so the lock's take-over reads its holder as bash's did.
+// estimate's (USAGE_WAIT). Tests shorten the second. lead_holder's read is pid_lock.go's pidLockCommand,
+// within pidLockPsBound, so the lock's take-over reads its holder as bash's did.
 var (
 	leadWaitPsBound   = noAgentPsBound
 	leadWaitUsageWait = 60 * time.Second

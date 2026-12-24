@@ -149,3 +149,39 @@ func TestBgRunningBetween(t *testing.T) {
 		t.Errorf("--between with 2 arguments: code %d, stdout %q, stderr %q; want %d and the usage line", code, out, errs, exitUsage)
 	}
 }
+
+// With no session given, --between reads agents.tsv's followed to where a /clear moved it, as bash's
+// upgrade_sid did before between_turns passed it on: sess-r's resume command names sess-n, which has a
+// make test live, so r is busy. If the form read agents.tsv's sess-r, with only a watch live, it would
+// say between, and a tell would land mid-build: this goes red. A resume command of another shape is
+// not followed.
+func TestBgRunningBetweenFollowsClear(t *testing.T) {
+	watch := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash",` +
+		`"input":{"command":"swarm.sh watch --epic e","run_in_background":true}}]}}`
+	test := strings.Replace(watch, "swarm.sh watch --epic e", "make test", 1)
+	end := `{"type":"assistant","message":{"content":[{"type":"text","text":"x"}],"stop_reason":"end_turn"}}`
+	agents, projects := bgRunningProject(t, watch, bgRunningLaunch(200), end)
+	if err := os.WriteFile(filepath.Join(projects, "p", "sess-n.jsonl"), []byte(test+"\n"+bgRunningLaunch(5)+"\n"+end+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resume := t.TempDir()
+	run := func() (int, string) {
+		var out, errs strings.Builder
+		c := &call{args: []string{"--between", agents, "r", projects, "done"}, stdin: strings.NewReader(""),
+			stdout: &out, stderr: &errs, store: store.Files{}, frame: readFrame([]string{"SWARMDEV_RESUME_DIR=" + resume})}
+		return bgRunningCmd(c, bgRunningHeld{held: true}, func() time.Time { return bgRunningNow }), out.String()
+	}
+	argv := "python3\n-I\n" + resume + "/sess-r.py\nclaude\n--resume\nsess-n\n"
+	if err := os.WriteFile(filepath.Join(resume, "sess-r.argv"), []byte(argv), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := run(); code != bgRunningNo || out != "busy\n" {
+		t.Errorf("a /clear moved sess-r to sess-n: code %d, stdout %q; want %d and busy", code, out, bgRunningNo)
+	}
+	if err := os.WriteFile(filepath.Join(resume, "sess-r.argv"), []byte("claude\n--resume\nsess-n\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := run(); code != 0 || out != "between\n" {
+		t.Errorf("a resume command of another shape: code %d, stdout %q; want 0 and between (agents.tsv's sess-r)", code, out)
+	}
+}

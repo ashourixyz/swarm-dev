@@ -1,12 +1,10 @@
 # shellcheck shell=bash
-# diff_fixtures_turn_over.sh — tests/diff_run.sh's fixtures for turn_over (bin/lib/lifecycle.sh): whether a
-# Claude session's log ends on an assistant message that ended its turn. tell reads it through tell_state
-# (bin/lib/agents.sh): an agent Claude Code lists busy is told at once when its turn is over (open
+# diff_fixtures_turn_over.sh — tests/diff_run.sh's fixtures for tell's turn-over read (cmd/swarm/tell.go's
+# Ended, over internal/sessiontail's Ended): whether a Claude session's log ends on an assistant message
+# that ended its turn. An agent Claude Code lists busy is told at once when its turn is over (open
 # background shells keep it busy), and its tell is queued otherwise. Each fixture runs
 # `swarm.sh tell tob nudge <file>` to builder tob, which Claude Code (a claude stub) lists busy, over
-# one session log, so what tell printed, the files it left and herdr's calls show turn_over's answer.
-# A base tree's turn_over runs bin/lib/log_turn_over.py, a head's the binary's _turn-over entry.
-# fx_turn_over_body runs `swarm.sh _turn-over` alone, for tests/nopy_list.txt.
+# one session log, so what tell printed, the files it left and herdr's calls show that read's answer.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -102,19 +100,3 @@ fx_turn_over_past_tail() {
 fx_turn_over_no_log() { turn_project; }
 # The log's path is a folder, which no read can open: queued.
 fx_turn_over_unreadable() { turn_project; mkdir -p "${ROOT}/claude-config/projects/proj/${TURN_SESSION}.jsonl"; }
-
-# `swarm.sh _turn-over <projects> <session>` alone, on a log that ends its turn, with its stdout, stderr
-# and exit status dropped, for tests/nopy_list.txt to bar python3 from it. A tree with no
-# bin/ported/_turn-over has no such command, so it runs nothing there, and both trees match.
-fx_turn_over_body() {
-  diff_empty_project
-  mkdir -p "${ROOT}/claude-config/projects/proj"
-  printf '%s\n' "${TURN_ENDED}" > "${ROOT}/claude-config/projects/proj/${TURN_SESSION}.jsonl"
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
-  if [[ -f "${TREE}/bin/ported/_turn-over" ]]; then
-    # shellcheck disable=SC2016 # the inner bash expands $1 and $2
-    FX_CMD=(bash -c 'bash "$1" _turn-over "$2" '"${TURN_SESSION}"' > /dev/null 2>&1 || true' _ "${TREE}/bin/swarm.sh" "${ROOT}/claude-config/projects")
-  else
-    FX_CMD=(true)
-  fi
-}

@@ -72,7 +72,7 @@ esac
 STUB
 }
 # na_ps_pids — the ps stub answers `ps -p <pid>` from ${FXD}/ps too (the read of a tree whose upgrade_holder is
-# still bash; the binary's _pid-lock reads the -A list), with that line's command, and fails for a pid it does
+# still bash; the binary's holder read, cmd/swarm/pid_lock.go's, reads the -A list), with that line's command, and fails for a pid it does
 # not list; every other read is lp_ps_stub's.
 na_ps_pids() {
   printf '#!/bin/sh\nFX=%s; PS=%s\n' "${FXD}" "$(command -v ps)" > "${ROOT}/bin/ps"

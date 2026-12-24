@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"path"
 	"strconv"
 	"strings"
@@ -33,8 +34,11 @@ const upgradeStatusUnknown = "unknown"
 // upgradeStatusLeadPane names the lead's pane, which upgrade_list leaves out, as bash's HERDR_PANE_ID.
 const upgradeStatusLeadPane = "HERDR_PANE_ID"
 
+// upgradeStatusStdin is the argument that has the entry read herdr's agent list from stdin.
+const upgradeStatusStdin = "-"
+
 func init() {
-	// Nothing runs it yet: upg-switch points bash's upgrade_status (bin/lib/lifecycle.sh) at it.
+	// bash's upgrade_status (bin/lib/lifecycle.sh) runs it, for status's _next-reads status-agents arm.
 	register("_upgrade-status", entry{needsFrame: true, run: upgradeStatus})
 }
 
@@ -42,13 +46,16 @@ func init() {
 // upgrade runs here (pidlock.UpgradeHolder over the project's upgrade.pid), an empty line,
 // `Upgrade[ of <scope>] running (pid <pid>, log <log>)` and `  still on an old version:` with each
 // agent in its scope (upgrade.Want) that upgrade.List reads as old against the version in the log's
-// name, or ` none`. With no upgrade running it prints nothing. herdr's agent list is read within
-// UPGRADE_READ_MS; a read that fails or is cut off gives no agents, so the line says none, as
-// upgrade_list gives no lines then. It writes nothing and exits 0; 1 with one line when the frame
-// lacks the state or versions folder; exitUsage with one line when given any argument.
+// name, or ` none`. With no upgrade running it prints nothing. With the argument `-`, herdr's agent
+// list is its stdin, the one its caller holds (bash's upgrade_status pipes the _next-reads arm's, as
+// upgrade_list read it); with none it is read within UPGRADE_READ_MS. A read that fails or is cut off,
+// or an empty stdin, gives no agents, so the line says none, as upgrade_list gives no lines then. It
+// writes nothing and exits 0; 1 with one line when the frame lacks the state or versions folder;
+// exitUsage with one line when given any other argument.
 func upgradeStatus(c *call) int {
-	if len(c.args) != 0 {
-		return c.die(exitUsage, "_upgrade-status takes no arguments, and was given "+strconv.Itoa(len(c.args)))
+	fromStdin := len(c.args) == 1 && c.args[0] == upgradeStatusStdin
+	if len(c.args) != 0 && !fromStdin {
+		return c.die(exitUsage, "_upgrade-status takes no arguments or -, and was given "+strconv.Quote(strings.Join(c.args, " ")))
 	}
 	state, err := c.frame.stateDir()
 	if err != nil {
@@ -72,8 +79,8 @@ func upgradeStatus(c *call) int {
 		LeadPane: c.frame.env[upgradeStatusLeadPane],
 		Version:  func(name string) string { return upgradeStatusVersion(c, versions, name) },
 	}}
-	herdrList, err := herdr.Runner{Ctx: c.readCtx()}.Agents(upgradeStatusBound(c))
-	if err != nil {
+	herdrList, err := upgradeStatusHerdr(c, fromStdin)
+	if err != nil || len(herdrList) == 0 {
 		herdrList = nil // upgrade_list reads no panes from a failed read
 	}
 	var b strings.Builder
@@ -94,6 +101,14 @@ func upgradeStatus(c *call) int {
 	b.WriteString(old + "\n")
 	_, _ = c.stdout.Write([]byte(b.String())) // status reads the lines, not the exit
 	return 0
+}
+
+// upgradeStatusHerdr is herdr's agent list: stdin's, or read within UPGRADE_READ_MS.
+func upgradeStatusHerdr(c *call, fromStdin bool) ([]byte, error) {
+	if fromStdin {
+		return io.ReadAll(c.stdin)
+	}
+	return herdr.Runner{Ctx: c.readCtx()}.Agents(upgradeStatusBound(c))
 }
 
 // upgradeStatusLogVersion is the running upgrade's version, from its log's name in the holder line h.

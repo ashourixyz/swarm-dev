@@ -10,7 +10,7 @@ import (
 const upgradePathExecBits = 0o111
 
 func init() {
-	// No bash runs it yet: upg-switch points bin/lib/lifecycle.sh's upgrade_path at it.
+	// bin/lib/lifecycle.sh's upgrade_path runs it, for merge_frame.
 	register("_upgrade-path", entry{run: upgradePath})
 }
 

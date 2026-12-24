@@ -76,7 +76,6 @@ SWARM_NOTE_WAKE_SECS	setting	cmd/swarm/note_wake.go cmd/swarm/tell.go cmd/swarm/
 SWARM_NO_AGENT_STARTS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_ORIGIN_ASK_SECONDS	seam	cmd/swarm/init.go
 SWARM_OWN	handoff	bin/lib/board.sh cmd/swarm/panes_env.go
-SWARM_PANES	handoff	bin/lib/lifecycle.sh
 SWARM_POLL_CACHE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
 SWARM_POLL_CACHE_AGE	handoff	cmd/swarm/gh_env.go internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
@@ -101,7 +100,7 @@ SWARM_REPORT_TIMES	setting	cmd/swarm/next.go cmd/swarm/status_cmd.go
 SWARM_REPOS_DIR	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_idle_slots.go
 SWARM_REPO_DIRS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_merge_ins.go
 SWARM_RESTART_READ_WAIT	setting	cmd/swarm/restart.go internal/restart/testdata/restart/record.sh
-SWARM_RESUME	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh hooks/agent-state.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/restart/start.go internal/start/start.go
+SWARM_RESUME	handoff	bin/lib/agents.sh hooks/agent-state.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/restart/start.go internal/start/start.go
 SWARM_REWORK_SINCE	handoff	cmd/swarm/outcomes.go cmd/swarm/outcomesjoin.go internal/outcomes/report.go internal/outcomesjoin/join.go
 SWARM_ROWS	handoff	cmd/swarm/dataset.go cmd/swarm/outcomesjoin.go internal/dataset/dataset.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow.go
 SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json
@@ -122,12 +121,12 @@ SWARM_TELL_QUEUED	handoff	cmd/swarm/tell.go cmd/swarm/tell_check.go internal/tel
 SWARM_UNBLOCK_SECONDS	seam	cmd/swarm/unblock.go
 SWARM_UNBLOCK_WAIT	setting	cmd/swarm/reader_unblock.go cmd/swarm/unblock.go
 SWARM_UPDATE_WAIT	seam	bin/swarm.sh
-SWARM_UPGRADE_GRACE_MS	setting	bin/lib/lifecycle.sh cmd/swarm/upgrade_env.go
-SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh cmd/swarm/upgrade_env.go
+SWARM_UPGRADE_GRACE_MS	setting	cmd/swarm/upgrade_env.go
+SWARM_UPGRADE_READ_MS	setting	cmd/swarm/upgrade_env.go
 SWARM_UPGRADE_START_WAIT	seam	cmd/swarm/merge.go
-SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh cmd/swarm/upgrade_env.go internal/upgraderun/run.go internal/upgraderun/testdata/run.json
-SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/upgrade_env.go internal/upgraderun/run.go internal/upgraderun/testdata/run.json
-SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/upgrade_env.go internal/upgraderun/run.go
+SWARM_UPGRADE_STOP_MS	setting	cmd/swarm/upgrade_env.go internal/upgraderun/run.go internal/upgraderun/testdata/run.json
+SWARM_UPGRADE_WAIT_MS	setting	bin/swarm.sh cmd/swarm/upgrade_env.go internal/upgraderun/run.go internal/upgraderun/testdata/run.json
+SWARM_UPGRADE_WORKER	handoff	bin/swarm.sh cmd/swarm/upgrade_env.go internal/upgraderun/run.go
 SWARM_USAGE_EVERY	setting	cmd/swarm/lead_env.go internal/leadwait/loop.go
 SWARM_WAIT_PR_GRACE	setting	cmd/swarm/base_ci.go internal/waitpr/args.go
 SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go

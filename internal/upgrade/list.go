@@ -1,5 +1,5 @@
 // Package upgrade holds the rules of swarm.sh upgrade (bin/lib/lifecycle.sh), moved to Go file by
-// file. The upgrade entry (cmd/swarm/upgrade.go) wires them, and nothing runs it until upg-switch.
+// file. The upgrade entry (cmd/swarm/upgrade.go) wires them, and bin/ported/upgrade runs it.
 //
 // This file is the run's list of agents and its rereads: upgrade_want, upgrade_list, upgrade_open,
 // upgrade_epic, upgrade_reviewer, upgrade_reread, upgrade_skip_gone, upgrade_will_move and
@@ -38,6 +38,14 @@ const (
 	ListMarkGone      = "gone"
 	ListMarkChecked   = "checked"
 	ListMarkWhatsNew  = "whatsnew"
+)
+
+// The other two marks of a conductor asked for its handover, which internal/upgradehand's AskHandovers
+// keeps in the record beside its hand- file: asked- (how it was asked, prompt or note) and ready- (idle
+// with its handover in, this round). The closed check's reopen drops all three.
+const (
+	ListMarkAsked = "asked"
+	ListMarkReady = "ready"
 )
 
 // The values Epic and Reviewer keep in the record for the run, per agent name.

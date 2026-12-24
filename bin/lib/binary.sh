@@ -463,7 +463,8 @@ binary_run() {
 # with argv[0] swarm.sh (BINARY_EXEC_NAME), so ps shows `swarm.sh <name> [args]` as it showed the bash
 # run, and the readers that find a running swarm.sh command by its ps line find this one too: _resend-busy
 # and _prompt-lines' wait check (internal/noagent's procsIsSwarm), no_agent_busy's wait-pr check, the
-# lead's `swarm.sh wait --lead` checks (internal/pidlock's LeadHolder, internal/next's NoWaitCommand) and upgrade_holder.
+# lead's `swarm.sh wait --lead` checks (internal/pidlock's LeadHolder, internal/next's NoWaitCommand) and upgrade's
+# (internal/pidlock's UpgradeHolder).
 binary_exec() {
   local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"

@@ -1,7 +1,6 @@
 // Package upgradeone is swarm.sh upgrade's restart of one agent in its own pane, moved to Go from bash's
 // upgrade_one, upgrade_restart, upgrade_flags, upgrade_idle and upgrade_told (bin/lib/lifecycle.sh), rule
-// for rule. The upgrade entry (cmd/swarm/upgrade.go) fills its Deps and calls Restart; nothing runs that until
-// upg-switch.
+// for rule. The upgrade entry (cmd/swarm/upgrade.go) fills its Deps and calls Restart.
 //
 // One sends ctrl+c to a running agent's claude, which cannot be taken back, so every check that can stop
 // it runs before the first key. Each failure is an Outcome the round reads, never an exit; its why is

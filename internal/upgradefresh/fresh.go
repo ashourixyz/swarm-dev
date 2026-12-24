@@ -1,6 +1,6 @@
 // Package upgradefresh is swarm.sh upgrade's fresh start of a builder with no session to resume
 // (bin/lib/lifecycle.sh): upgrade_story, the restart check upgrade_one runs before its first ctrl+c, and
-// upgrade_fresh. Nothing runs it yet: upg-one-go's One calls it, and upg-wire fills its funcs.
+// upgrade_fresh. internal/upgradeone's One calls it, and the upgrade entry (cmd/swarm/upgrade.go) fills its funcs.
 package upgradefresh
 
 import (

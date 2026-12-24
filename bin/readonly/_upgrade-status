@@ -1,0 +1,1 @@
+writes nothing: it reads .swarm/upgrade.pid, ps, agents.tsv and herdr, for status's Upgrade lines.

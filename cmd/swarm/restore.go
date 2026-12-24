@@ -19,9 +19,11 @@ const (
 )
 
 func init() {
-	// bash's resume_file (bin/lib/agents.sh) runs it for upgrade_one; a start calls start.WriteResume itself.
+	// bash's resume_file (bin/lib/agents.sh) runs it, and ran it for upgrade_one, which went with the upgrade bash; a
+	// start calls start.WriteResume itself.
 	register("_resume-file", entry{needsFrame: true, run: restoreFileCmd})
-	// bash's resume_refusal runs it for upgrade_one, before a key is sent; a start calls ResumeRefusal itself.
+	// bash's resume_refusal runs it, and ran it for upgrade_one before a key was sent; a start and the upgrade entry
+	// (internal/upgradeone) call ResumeRefusal themselves.
 	register("_resume-refusal", entry{run: restoreRefusalCmd})
 }
 

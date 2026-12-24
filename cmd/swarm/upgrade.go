@@ -7,9 +7,8 @@ package main
 // /clear moved to, the resume start, the pid lock, what changed and the scar review) is a package or a
 // func of this binary called here. Two run as processes of their own: the guard of each process group
 // (upgrade_guard.go), as a KILL to this one must not end it too, and the fresh start's swarm.sh restart,
-// in the rounds' guard's group, as bash ran it. Nothing runs it yet: it is registered as a
-// fixture, with no marker under bin/ported/, so bin/swarm.sh's dispatch still runs bash's upgrade, until
-// upg-switch adds the marker.
+// in the rounds' guard's group, as bash ran it. bin/ported/upgrade marks it, and bin/swarm.sh's
+// dispatch execs it (EXEC_PORTED), so its parent is the swarm.sh whose pid the lock writes.
 
 import (
 	"bytes"
@@ -90,9 +89,7 @@ const (
 )
 
 func init() {
-	// A fixture, so it needs no marker under bin/ported/: bin/swarm.sh's dispatch still runs bash's
-	// upgrade. upg-switch drops the flag and adds the marker.
-	register(upgradeWireEntry, entry{needsFrame: true, fixture: true, run: upgradeEntry})
+	register(upgradeWireEntry, entry{needsFrame: true, run: upgradeEntry})
 }
 
 // upgradeEntry is the upgrade entry: require_herdr's die, then upgraderun's Run over the frame, every
@@ -421,7 +418,7 @@ func (w *upgradeWire) ready(p upgraderun.Plan) {
 		c := w.c
 		w.plan = p
 		w.rec = upgrade.NewRecord(upgrade.RecordDeps{Project: c.frame.project, New: p.Version, Out: c.stdout, Version: w.version})
-		w.hand = upgradehand.NewAskHandovers(c.store)
+		w.hand = upgradehand.NewAskHandovers(c.store, w.rec)
 		w.list = &upgrade.List{ListDeps: w.listDeps()}
 		w.round = &upgrade.Round{}
 		w.skip = w.skipDeps(p)
@@ -571,10 +568,15 @@ func (w *upgradeWire) stateDeps() upgradestate.Deps {
 func (w *upgradeWire) state(name, pane string) string { return w.stateDeps().State(name, pane) }
 
 // readHerdr is herdr agent list within bound, ErrCut when bound ran out first.
+// Its runner is the rounds' one, but in a process group of its own, which the bound or a stop KILLs
+// whole, as bash's within ran each read: so a cut read leaves nothing it started running. Like within's,
+// that group is no guard's.
 func (w *upgradeWire) readHerdr(bound time.Duration) ([]byte, error) {
 	defer w.live()
 	began := clock.Real()
-	out, err := w.h().Agents(bound)
+	r := w.h()
+	r.Pgid, r.Group = 0, true
+	out, err := r.Agents(bound)
 	if err != nil && w.ctx().Err() == nil && clock.Real().Sub(began) >= bound {
 		return nil, upgradestate.ErrCut
 	}

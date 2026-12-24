@@ -37,7 +37,7 @@ command	unblock	dispatch, bin/swarm.sh:649
 command	next	dispatch, bin/swarm.sh:653
 command	status	dispatch, bin/swarm.sh:654
 command	tidy	dispatch, bin/swarm.sh:656
-command	upgrade	dispatch, bin/swarm.sh:657
+command	upgrade	dispatch, bin/swarm.sh:657; ported, cmd/swarm/upgrade.go
 command	cost	dispatch, bin/swarm.sh:658
 command	outcomes	dispatch, bin/swarm.sh:659
 command	flow	dispatch, bin/swarm.sh:660

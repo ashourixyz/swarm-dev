@@ -15,6 +15,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/notes"
+	"github.com/redscaresu/swarm-dev/internal/upgrade"
 )
 
 // The states AskDeps.State gives that Ask and Say act on, as upgrade_state prints them.
@@ -59,44 +60,73 @@ const (
 	askNotTold  = "%s: could not be told to carry on; tell it by hand"
 )
 
-// AskHandovers is, per conductor, what bash keeps in the run's folder: its handover file (hand-), how it
-// was asked (asked-) and whether it was idle with its handover in this round (ready-). It reads a
-// handover file through Store, as bash's -s does.
-type AskHandovers struct {
-	Store iface.Store
-	files map[string]string
-	asked map[string]string
-	ready map[string]bool
+// AskRecord is the run's record (internal/upgrade's Record) as AskHandovers keeps a conductor's
+// handover in it.
+type AskRecord interface {
+	Marked(mark, name string) bool
+	Mark(mark, name string)
+	Unmark(mark, name string)
+	Kept(key, name string) (string, bool)
+	Keep(key, name, value string)
 }
 
-// NewAskHandovers is a run's empty handovers, reading files through st.
-func NewAskHandovers(st iface.Store) *AskHandovers {
-	return &AskHandovers{Store: st, files: map[string]string{}, asked: map[string]string{}, ready: map[string]bool{}}
+// AskHandovers is, per conductor, what bash kept in the run's folder, kept in the run's record under
+// bash's file names: its handover file (hand-, upgrade.ListMarkHand), how it was asked (asked-) and
+// whether it was idle with its handover in this round (ready-). So the list's reads of hand- and the
+// closed check's reopen, which drops all three, act on the same state the asks do. It reads a
+// handover file through Store, as bash's -s does.
+type AskHandovers struct {
+	Store  iface.Store
+	Record AskRecord
+	// names is every conductor ever asked, for Names; the record says which still are.
+	names map[string]bool
+}
+
+// NewAskHandovers is a run's empty handovers, kept in rec, reading files through st.
+func NewAskHandovers(st iface.Store, rec AskRecord) *AskHandovers {
+	return &AskHandovers{Store: st, Record: rec, names: map[string]bool{}}
 }
 
 // Asked says whether the run asked name for its handover (hand-).
-func (h *AskHandovers) Asked(name string) bool {
-	_, ok := h.files[name]
-	return ok
-}
+func (h *AskHandovers) Asked(name string) bool { return h.Record.Marked(upgrade.ListMarkHand, name) }
 
 // Names is the conductors the run asked for their handover, in name order.
-func (h *AskHandovers) Names() []string { return slices.Sorted(maps.Keys(h.files)) }
+func (h *AskHandovers) Names() []string {
+	var out []string
+	for _, n := range slices.Sorted(maps.Keys(h.names)) {
+		if h.Asked(n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
 
 // Kept is name's handover file, "" when it was never asked (cat hand- that fails).
-func (h *AskHandovers) Kept(name string) string { return h.files[name] }
+func (h *AskHandovers) Kept(name string) string {
+	v, _ := h.Record.Kept(upgrade.ListMarkHand, name)
+	return v
+}
 
 // How is how name was last asked, AskPrompt or AskNote, "" when it never was.
-func (h *AskHandovers) How(name string) string { return h.asked[name] }
+func (h *AskHandovers) How(name string) string {
+	v, _ := h.Record.Kept(upgrade.ListMarkAsked, name)
+	return v
+}
 
 // Ready says whether name was idle with its handover in this round (ready-).
-func (h *AskHandovers) Ready(name string) bool { return h.ready[name] }
+func (h *AskHandovers) Ready(name string) bool { return h.Record.Marked(upgrade.ListMarkReady, name) }
 
 // Unready drops name's ready mark, as rm -f ready- does.
-func (h *AskHandovers) Unready(name string) { delete(h.ready, name) }
+func (h *AskHandovers) Unready(name string) { h.Record.Unmark(upgrade.ListMarkReady, name) }
 
 // Written says whether name's handover file holds any text, as [[ -s ]] does.
-func (h *AskHandovers) Written(name string) bool { return askNonEmpty(h.Store, h.files[name]) }
+func (h *AskHandovers) Written(name string) bool { return askNonEmpty(h.Store, h.Kept(name)) }
+
+// askHand keeps file as name's handover file (echo > hand-).
+func (h *AskHandovers) askHand(name, file string) {
+	h.names[name] = true
+	h.Record.Keep(upgrade.ListMarkHand, name, file)
+}
 
 // askNonEmpty is [[ -s path ]]: the path, followed, is there and holds a byte or more.
 func askNonEmpty(st iface.Store, path string) bool {
@@ -157,7 +187,7 @@ func (d AskDeps) Ask(name, pane, epic, version string) bool {
 			d.Left(name, askNoEnv+err.Error())
 			return true
 		}
-		d.Hand.files[name] = d.askFree(epic)
+		d.Hand.askHand(name, d.askFree(epic))
 		if d.Request(name, pane, version) != nil {
 			_ = d.Store.Remove(d.Paused(name))
 			d.Left(name, askNotAsked)
@@ -180,7 +210,7 @@ func (d AskDeps) Ask(name, pane, epic, version string) bool {
 		return true
 	case askIdle:
 		if d.Hand.Written(name) {
-			d.Hand.ready[name] = true
+			d.Hand.Record.Mark(upgrade.ListMarkReady, name)
 			return true
 		}
 		if d.Hand.How(name) == AskNote {
@@ -221,7 +251,7 @@ func (d AskDeps) Request(name, pane, version string) error {
 		return err
 	}
 	how, err := d.say(name, pane, fmt.Sprintf(askRequest, version, d.Hand.Kept(name)))
-	d.Hand.asked[name] = how
+	d.Hand.Record.Keep(upgrade.ListMarkAsked, name, how)
 	return err
 }
 

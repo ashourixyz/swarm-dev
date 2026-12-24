@@ -25,6 +25,26 @@ should get shorter.
 **Step.** Follow [Rolling back a prerelease](running.md#rolling-back-a-prerelease).
 **Issue.** [#1116](https://github.com/ashourixyz/swarm-dev/issues/1116).
 
+## Moving an agent an upgrade stranded
+
+**Symptom.** `swarm.sh upgrade` names an agent as not started again, with the hint `if pane <pane> shows a shell, claude --resume <session>, run in <folder>, brings the session back`.
+**Step.**
+1. In that agent's pane, press ctrl+c twice, so no claude runs there.
+2. In the folder the hint names, resume the session:
+
+```bash
+claude --resume <session>
+```
+
+3. If the new version stalls the swarm, roll prerelease back by its ref, as [Rolling back a prerelease](running.md#rolling-back-a-prerelease) says, and restart the sessions.
+4. Log it:
+
+```bash
+swarm.sh intervene lead-hand upgrade "<agent>: stranded by swarm.sh upgrade; resumed by hand with claude --resume <session>"
+```
+
+**Issue.** None filed yet.
+
 ## Switching to the prerelease
 
 **Symptom.** A stage's trial starts, and a machine should run what prerelease holds, not stable.

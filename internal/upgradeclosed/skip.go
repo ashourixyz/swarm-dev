@@ -2,7 +2,7 @@ package upgradeclosed
 
 // This file is what bash still ran around Check: upgrade_skip_closed's reads and lines, upgrade_closed,
 // upgrade_ident and upgrade_reopen (bin/lib/lifecycle.sh), rule for rule, with Check called in process
-// in place of the _upgrade-closed entry. Nothing runs it yet: the port-upgrade epic wires it into
+// in place of the _upgrade-closed entry. The upgrade entry (cmd/swarm/upgrade.go) wires it into
 // internal/upgrade's ListDeps (SkipClosed and Reopen).
 
 import (
@@ -26,14 +26,8 @@ const (
 	skipListFile   = "list"
 )
 
-// The marks Reopen drops beside the closed one: a conductor's handover file, its ask and its ready.
-const (
-	skipMarkAsked = "asked"
-	skipMarkReady = "ready"
-)
-
-// skipCheckExit is the exit code _upgrade-closed gives for a Check error that is not ErrNoList
-// (cmd/swarm/upgrade_closed.go), which the could-not-run line names.
+// skipCheckExit is the exit code the _upgrade-closed entry gave bash for a Check error that is not
+// ErrNoList, which the could-not-run line still names.
 const skipCheckExit = 1
 
 // The lines SkipClosed and Reopen print or add to the summary.
@@ -171,7 +165,9 @@ func (s *Skip) Reopen(list []upgrade.ListLine) []string {
 		if l.Name == "" || !ok || was == s.Ident(l.Name, l.Pane) {
 			continue
 		}
-		for _, m := range []string{upgrade.ListMarkClosed, upgrade.ListMarkHand, skipMarkAsked, skipMarkReady} {
+		// A conductor's handover state (internal/upgradehand's AskHandovers keeps it in the record) was the
+		// closed one's: the new one is asked for its own.
+		for _, m := range []string{upgrade.ListMarkClosed, upgrade.ListMarkHand, upgrade.ListMarkAsked, upgrade.ListMarkReady} {
 			s.Record.Unmark(m, l.Name)
 		}
 		s.skipDropName(l.Name)

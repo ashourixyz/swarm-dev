@@ -619,5 +619,22 @@ check "it is told no new swarm.sh path (its brief names it), and the run ends wi
   "$(calls 'agent prompt w:b1' | grep -c 'restarted you on')|$(tail -1 "${H}/out")"
 cp "${H}/agents.tsv.fresh" "${P}/.swarm/agents.tsv"; cp "${H}/agents.fresh" "${H}/agents"; git -C "${P}" remote remove origin
 
+# --- The binary runs upgrade (bin/ported/upgrade): with SWARMDEV_BIN naming no file, upgrade exits 1 with
+# binary_find's line before it reads or touches an agent (swarm.sh's load_settings needs the binary for
+# every command, so this holds whatever runs upgrade). Through a SWARMDEV_BIN that logs and refuses the
+# upgrade entry, and runs the real binary for every other call, upgrade e --foreground reaches the binary
+# as `upgrade e --foreground`, exits with the refusal's 7 and sends no key. If upgrade had no marker,
+# swarm.sh would print its usage and exit 2, never calling the entry: this goes red.
+: > "${LOG}"; rc=0
+(cd "${P}" && env "${ENVV[@]}" SWARMDEV_BIN="${H}/no-such-swarm" bash "${SWARM}" upgrade e --foreground > "${H}/out" 2>&1) || rc=$?
+check "with no binary, upgrade e --foreground exits 1 with binary_find's line, and sends no pane a key" "1|1|" \
+  "${rc}|$(grep -cF "binary: SWARMDEV_BIN names '${H}/no-such-swarm', which is not a file" "${H}/out" || true)|$(calls 'pane send-keys')"
+# shellcheck disable=SC2016 # the stub expands $1, $* and $@
+printf '#!/bin/sh\n[ "$1" != upgrade ] || { echo "$*" >> "%s/entry.log"; exit 7; }\nexec "%s" "$@"\n' "${H}" "${SWARMDEV_BIN}" > "${H}/refusing-swarm"
+chmod +x "${H}/refusing-swarm"; : > "${LOG}"; : > "${H}/entry.log"; rc=0
+(cd "${P}" && env "${ENVV[@]}" SWARMDEV_BIN="${H}/refusing-swarm" bash "${SWARM}" upgrade e --foreground > "${H}/out" 2>&1) || rc=$?
+check "upgrade e --foreground runs the binary's upgrade entry, and sends no pane a key when it refuses" "7|upgrade e --foreground|" \
+  "${rc}|$(cat "${H}/entry.log")|$(calls 'pane send-keys')"
+
 [[ ${fails} -eq 0 ]] || { cat "${H}/out"; exit 1; }
 echo "all upgrade tests passed"

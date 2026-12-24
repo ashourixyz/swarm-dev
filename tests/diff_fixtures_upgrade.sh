@@ -260,12 +260,21 @@ upg_claim() {
 }
 
 # Two runs. The first: review-b1, a Claude review agent again, idle, while a stand-in merge holds a claim
-# on its story's PR; a round holds it (its mheld- file), the stand-in then ends, and the next round
-# restarts it: the wrapper prints whether a round held it and whether that merge still ran when its
-# start came. The second: the conductor, idle, while a stand-in merge claims another PR from the
+# on its story's PR; two rounds hold it, the stand-in then ends, and the next round restarts it: the
+# wrapper prints whether a round held it and whether that merge still ran when its start came. The hold
+# is read from outside the run, as upgrade_merge_hold_test.sh's round_held reads it: herdr's log holds a
+# fourth agent list read before review-b1's pane gets its first key, so a round after the first held it
+# (the first reads the list, rereads it and reads the pane's session). The run's own folder, where bash
+# kept its mheld- file, is the Go's memory. The stand-in ends inside a herdr call, never on a clock: the
+# claude stub's sixth call, the second held round's state read, arms the herdr stub, whose next agent
+# list (the round after's) runs ${H}/onlist once it has printed, and that ends the stand-in and returns
+# only once its pid is gone. So that round's merge check finds no merge, and each tree holds review-b1
+# for the same two rounds however fast its rounds are: a stand-in ended by a watcher of herdr's log raced
+# the round's own check, and one that lived a set time longer was held for as many rounds as the tree
+# fitted in it. The second: the conductor, idle, while a stand-in merge claims another PR from the
 # conductor's own pane (herdr gives that stand-in as the pane's shell_pid, and an idle shell for the rest);
 # it is told to carry on and left at the end of the wait for that merge. The rest of e is on this
-# version. The sleeps are scaled up from upg_scene's, so the first stand-in has ended by the next round.
+# version. The sleeps are scaled up from upg_scene's, as they were when the first stand-in ended on a clock.
 fx_upgrade_merge_hold() {
   upg_scene
   printf -- '---\nkind: code\nstatus: ready\nepic: e\nprs: [https://github.com/O/R/pull/7]\n---\n\n# b1\n' > "${P}/docs/stories/b1.md"
@@ -275,10 +284,13 @@ fx_upgrade_merge_hold() {
   upg_versions "${NEW}" conduct-e b1 b2; upg_versions 0.21.0 review-b1
   echo '[{"sessionId":"sc","status":"idle"},{"sessionId":"s1","status":"idle"},{"sessionId":"s2","status":"idle"},{"sessionId":"sr","status":"idle"}]' > "${H}/claude.json"
   upg_before 'sleep 60 & idle=$!; echo "${idle}" > "${H}/shell-idle"'
-  upg_before '{ i=0; until ls "${H}"/tmp/swarm-upgrade-run.*/mheld-review-b1 >/dev/null 2>&1 || [ "${i}" -ge 1000 ]; do sleep 0.02; i=$((i + 1)); done
-  [ "${i}" -ge 1000 ] || : > "${H}/merge-held"; } & m1=$!
+  # The stand-in ends once ${H}/merge-end is there, or a minute on, as the second run's does; onlist
+  # makes that file and waits, 10 s at most, until the wrapper has reaped the stand-in.
+  upg_before '{ i=0; until [ -e "${H}/merge-end" ] || [ "${i}" -ge 3000 ]; do sleep 0.02; i=$((i + 1)); done; } & m1=$!
 printf "#!/bin/sh\nif kill -0 %s 2>/dev/null; then echo running; else echo ended; fi > \"%s\"\n" "${m1}" "${H}/merge-at-start" > "${H}/onstart-review-b1"
-chmod +x "${H}/onstart-review-b1"'
+printf "#!/bin/sh\n: > \"%s\"\ni=0; while kill -0 %s 2>/dev/null && [ \"\$i\" -lt 500 ]; do sleep 0.02; i=\$((i + 1)); done\n" "${H}/merge-end" "${m1}" > "${H}/onlist"
+chmod +x "${H}/onstart-review-b1" "${H}/onlist"'
+  echo 6 > "${H}/arm"
   upg_claim m1 7
   # The second run's merge, from the conductor's pane, claimed once the first run has ended. Its wait
   # ends with the first round, so the conductor is held for one round and left at the end.
@@ -286,10 +298,11 @@ chmod +x "${H}/onstart-review-b1"'
 sleep 60 & m2=$!; echo "${m2}" > "${H}/shell-w:c"'
   upg_claim -2 m2 8
   upg_after 'kill "${m2}" "${idle}" 2>/dev/null || true; wait "${m1}" "${m2}" "${idle}" 2>/dev/null || true
-rm -rf "${P}/.swarm/merge-waiters"; rm -f "${H}/shell-idle" "${H}/shell-w:c" "${H}/onstart-review-b1"
-echo "--- a round held review-b1 for its merge: $([ -e "${H}/merge-held" ] && echo yes || echo no)"
+rm -rf "${P}/.swarm/merge-waiters"; rm -f "${H}/shell-idle" "${H}/shell-w:c" "${H}/onstart-review-b1" "${H}/onlist" "${H}/merge-end"
+lists="$(awk "index(\$0, \"pane send-keys w:r \") == 1 { exit } /^agent list / { n++ } END { print n + 0 }" "${H}/herdr.log" 2>/dev/null || echo 0)"
+echo "--- a round held review-b1 for its merge: $([ "${lists}" -ge 4 ] && echo yes || echo no)"
 echo "--- its merge at its start: $(cat "${H}/merge-at-start" 2>/dev/null || echo "not started")"
-rm -f "${H}/merge-held" "${H}/merge-at-start"'
+rm -f "${H}/merge-at-start"'
   upg_runs "upgrade e --foreground" "SWARM_UPGRADE_WAIT_MS=1 upgrade e --foreground"
   upg_env SWARM_SLEEP_SCALE=0.05
 }
