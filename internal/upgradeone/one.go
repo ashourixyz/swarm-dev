@@ -43,9 +43,8 @@ const (
 	// oneArgv and oneScript end a resume command's two files, <RESUME_DIR>/<key>.argv and .py.
 	oneArgv   = ".argv"
 	oneScript = ".py"
-	// onePath and oneResume are the variables the restarted claude's environment is given anew.
-	onePath   = "PATH"
-	oneResume = "SWARM_RESUME"
+	// onePath is the variable the restarted claude's environment is given anew, beside agentenv.SwarmResume.
+	onePath = "PATH"
 )
 
 // Agent is the agent a restart moves: its name, its pane and its role.
@@ -71,7 +70,7 @@ type Deps struct {
 	AgentsLog   string    // AGENTS_LOG
 	ResumeDir   string    // RESUME_DIR
 	VersionsDir string    // VERSIONS_DIR
-	Home        string    // SWARM_HOME, the plugin root whose bin/swarm.sh Told names
+	Home        string    // the plugin root of the version moved to, whose bin/swarm.sh Told names
 	AgentEnv    string    // the agent_env setting
 	Halt        time.Time // UPGRADE_HALT, the run's end; the zero time for none
 	Stderr      io.Writer
@@ -299,13 +298,13 @@ func (r *oneRun) oneStop() string {
 	}
 }
 
-// oneStart starts the agent again in its pane: CleanEnv with Path's answer as PATH and SWARM_RESUME its
+// oneStart starts the agent again in its pane: CleanEnv with Path's answer as PATH and agentenv.SwarmResume its
 // resume command, keeping the pane, then resumestart's Upgrade with --timeout the time left to the halt
 // when that is under oneStartMs, at least 1 ms.
 func (r *oneRun) oneStart() string {
 	s := r.Start
 	s.Pane, s.Name, s.Names, s.Mode = r.a.Pane, r.a.Name, r.names, startenv.Keep
-	s.Env = oneEnv(s.Env, onePath+"="+r.Path(), oneResume+"="+r.ResumeDir+"/"+r.key+oneArgv)
+	s.Env = oneEnv(s.Env, onePath+"="+r.Path(), agentenv.SwarmResume+"="+r.ResumeDir+"/"+r.key+oneArgv)
 	if _, err := startenv.CleanEnv(r.Clean, s); err != nil {
 		return r.oneDie(err.Error())
 	}
