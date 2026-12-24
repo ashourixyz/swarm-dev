@@ -201,7 +201,7 @@ clean_env() {
 # an argument with an apostrophe or a control character (herdr's rules; its first word, python3, is a
 # plain command name). The binary's _resume-refusal decides (internal/agentenv's ResumeRefusal): exit 0
 # when herdr would take it, the reason and exit 3 when it would refuse. Any other exit fails closed:
-# upgrade_one runs it in a $(...), where a die would end only that subshell and its && would go on to
+# bash's upgrade_one ran it in a $(...), where a die would end only that subshell and its && would go on to
 # start the agent, so it prints that it could not check as the reason and succeeds, and the caller dies.
 # Its own subshell keeps a die of binary_run's from ending the caller's $(...) with 1 the same way.
 resume_refusal() {
@@ -509,8 +509,8 @@ api_stopped() { stop_kind "$1" "$2" > /dev/null; }
 # ends nothing, may follow), and every background task still live there is a swarm.sh wait, watch or
 # wait-pr (with shell glue), which returns on its own; a background swarm.sh merge keeps it busy. A conductor that ended its turn
 # on its own watch reads so, where internal/bgtasks' Running counts the watch at any age (issue 1502). The session is
-# <session>, one the caller read, else the one upgrade_sid finds now (herdr's for the agent's pane, or
-# where a /clear moved agents.tsv's), else agents.tsv's. A status other than done or idle fails before
+# <session>, one the caller read, else herdr's for the agent's pane, else agents.tsv's followed to where a
+# /clear moved it (the binary's, restart's RecordedCurrent). A status other than done or idle fails before
 # anything more is read. Inside a report (status, next: REPORT_END set), a probe due at or past its
 # deadline is not run and fails, named `between_turns <name>` in the report's skipped line (report_due).
 # The binary's `_bg-running --between` (cmd/swarm/bg_running.go, internal/bgtasks' Between) answers;
@@ -518,11 +518,15 @@ api_stopped() { stop_kind "$1" "$2" > /dev/null; }
 # moves tell's caller to Go. In a subshell, so a die in binary_run (no binary) ends only it, and fails:
 # busy.
 between_turns() {
-  local st="${2:-}" sid="${3:-}"
+  local st="${2:-}" sid="${3:-}" pane
   [[ -n "${st}" ]] || st="$(agent_status "$1")"
   [[ "${st}" =~ ^(done|idle)$ ]] || return 1
   [[ -z "${REPORT_END:-}" ]] || report_due "between_turns $1" || return 1
-  [[ -n "${sid}" ]] || sid="$(upgrade_sid "$1" "$(agent_field "$1" pane_id)")"
+  if [[ -z "${sid}" ]]; then
+    pane="$(agent_field "$1" pane_id)"
+    # The pane reaches json's program through the environment, never in its text: one with a quote in it is a value there.
+    sid="$(herdr agent list </dev/null 2>/dev/null | PANE_ID="${pane}" json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')==e['PANE_ID']),'')" 2>/dev/null)" || sid=""
+  fi
   ( binary_run _bg-running --between "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" "${sid}" ) >/dev/null
 }
 
@@ -569,7 +573,7 @@ wait_conductor() { binary_run _wait-conductor "$1" "$2" "${3:-}"; }
 is_tell_kind() { case "$1" in findings|nudge|resume|note) return 0 ;; esac; return 1; }
 
 # tell_agent <slug> <kind> <file> — swarm.sh tell for a caller inside a command's own process (restack's
-# nudge, upgrade_say): the binary's _tell (cmd/swarm/tell.go, internal/tell's Tell). binary_run hands the
+# nudge): the binary's _tell (cmd/swarm/tell.go, internal/tell's Tell). binary_run hands the
 # die file over only at the command's own level, so --outcome-file names it too: a nested caller's die
 # file still gets the queued: or replaced: line of a tell that sent nothing.
 tell_agent() { binary_run _tell --outcome-file "${DIE_FILE:-}" "$@"; }

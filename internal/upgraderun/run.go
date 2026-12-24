@@ -3,7 +3,7 @@
 // lock.go), and the run itself (Run): its start line, its time limit and its stop. The rounds, the
 // stop's leftovers and its unwind, the record's summary, tally and exit code, the detached start, the
 // end of a process group and the clock come in as Deps, and the stops (TERM, INT, HUP) as a channel
-// the wiring feeds. Nothing runs it yet.
+// the wiring feeds. The upgrade entry (cmd/swarm/upgrade.go) runs it.
 package upgraderun
 
 import (

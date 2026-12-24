@@ -2,9 +2,9 @@
 // bin/lib/lifecycle.sh, on the same files, so a Go taker and a bash one keep each other out: pid_lock
 // (Take), its two holders lead_holder and upgrade_holder (holders.go), and wait --lead's take-over,
 // lead_lock and lead_gone (Lead), and its release, lead_exit's removal (Release). A take writes its
-// line to <file>.<pid> and links it into <file>, so no reader sees it half written. The binary's
-// _pid-lock (cmd/swarm/pid_lock.go) runs Take and the two holders for bash's upgrade, and wait's --lead
-// form (cmd/swarm/lead_wait.go) runs Lead and Release, which bash no longer has.
+// line to <file>.<pid> and links it into <file>, so no reader sees it half written. The upgrade entry
+// (cmd/swarm/upgrade.go) runs Take and UpgradeHolder over cmd/swarm/pid_lock.go's reads, and wait's
+// --lead form (cmd/swarm/lead_wait.go) runs Lead and Release, which bash no longer has.
 package pidlock
 
 import (

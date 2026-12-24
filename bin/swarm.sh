@@ -98,7 +98,7 @@ CALL_LINE=""
 # event_fields <key=value>... — fields for the logged command's line, which main appends after its
 # outcome (append_event's tail). Like die's line, they are kept only at the command's own level, and
 # only while DIE_FILE is main's own (EV_ERR): a nested $(...), or a subshell with a die file of its
-# own (upgrade_restart), keeps none. Each value's whitespace becomes _ and an empty value is -,
+# own, keeps none. Each value's whitespace becomes _ and an empty value is -,
 # so append_event never leaves a pair out for its value. No bash command keeps fields now: the binary writes
 # the fields file itself (cmd/swarm/frame.go's eventFields), and port-frame removes this one.
 # shellcheck disable=SC2329 # no caller left; kept beside main's fields file until port-frame
@@ -605,7 +605,9 @@ fi
 # (BINARY_EXEC_NAME), which internal/pidlock's LeadHolder and next's NoWaitCommand match.
 # _upgrade-guard runs so too, so its parent is the upgrade worker that started it, which it watches
 # (cmd/swarm/upgrade_guard.go): in a subshell its parent would be this swarm.sh.
-EXEC_PORTED="wait-pr watch dropped-lines merge wait _upgrade-guard"
+# upgrade runs so too, in main's logged child, so the Go's parent is the swarm.sh whose pid it writes in
+# .swarm/upgrade.pid, and a TERM to that child reaches the Go, which tells each conductor it paused to carry on.
+EXEC_PORTED="wait-pr watch dropped-lines merge wait _upgrade-guard upgrade"
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
 # script as it executes, so a `git pull` that rewrites this file during a long `wait` would
@@ -650,7 +652,6 @@ dispatch() {
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
-    upgrade) require_herdr; upgrade_agents "$@" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     # The binary's _unblock-scan (cmd/swarm/unblock_scan.go): epic_planned's answer for one epic, which reads the board's history.
@@ -676,7 +677,6 @@ dispatch() {
 # _tidy-panes is the binary's pick of the panes tidy closes, run alone: it reads the tab records and the herdr lists it is given, and writes nothing.
 # _waiting-agents is the binary's helper entry with watch's waiting-agents lines (the watch entry reads them in process): it reads herdr's list on stdin and agents.tsv, and writes nothing.
 # _session-mark and _session-took are the ones session_mark and session_took run: each reads a session's log and writes nothing.
-# _turn-over is the one turn_over runs: it reads a session's log and writes nothing.
 # _session-mtime is the binary's helper entry that session_mtime runs: it reads a session's logs and writes nothing.
 # _stuck-rows is the binary's helper entry that _prompt-lines runs in-process: it reads herdr's list, agents.tsv, .swarm/lead/stuck and session logs, and writes nothing.
 # _goal-entry is the binary's helper entry that goal_entry runs: it reads a builder's session log and writes nothing.
@@ -703,7 +703,7 @@ dispatch() {
 # _step (the binary's) keeps next's step in .swarm/step-cache, under the lock .swarm/step-cache.lock, for its next callers.
 # Every other command is logged (fail closed: a new command is logged until it is named here or in bin/readonly/), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _ci-red-scan _build-started _base-merged _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _sign-blocked _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _ci-red-scan _build-started _base-merged _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _sign-blocked _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
 # A new read-only command goes in bin/readonly/ instead, so stories that each add one never extend the
 # line above: a file named after the command, whose one line says what it writes, if anything. Each
 # file's name joins READ_ONLY_COMMANDS once, as swarm.sh loads, through a glob, so no process starts.
@@ -781,7 +781,7 @@ main_signal() {
   elif [[ -n "${EV_CHILD:-}" ]]; then
     kill_tree "${EV_CHILD}"
     # A merge waiting on a merge queue stops the PR first (cmd/swarm/merge.go), and an upgrade tells each
-    # conductor it paused to carry on (upgrade_stopped), so both are waited for.
+    # conductor it paused to carry on (internal/upgraderun's stop), so both are waited for.
     [[ "${EV_CMD}" != merge && "${EV_CMD}" != upgrade ]] || wait "${EV_CHILD}" || true
   fi
   record_event "${EV_CMD}" "${EV_TARGET#[+!]}" interrupted

@@ -87,7 +87,7 @@ func (s *askScene) envRead(call, key, arg string) (string, error) {
 
 func (s *askScene) deps(t *testing.T) AskDeps {
 	return AskDeps{
-		Store: store.Files{}, Hand: NewAskHandovers(store.Files{}), Project: s.p, Board: filepath.Join(s.p, "board"),
+		Store: store.Files{}, Hand: NewAskHandovers(store.Files{}, upgrade.NewRecord(upgrade.RecordDeps{})), Project: s.p, Board: filepath.Join(s.p, "board"),
 		BuilderRoles: []string{"code", "docs", "verify"},
 		Day:          func() string { return askDay },
 		State: func(name, pane string) string {
@@ -165,14 +165,16 @@ func (s *askScene) run(t *testing.T, d AskDeps, st askStep) (int, string) {
 // left is what the run left after a step, as the recorder read it from bash's run folder.
 func (s *askScene) left(t *testing.T, d AskDeps) askGot {
 	g := askGot{Files: []string{}, Paused: []string{}}
-	for n, f := range d.Hand.files {
-		g.Files = append(g.Files, "hand-"+n+"="+strings.ReplaceAll(f, s.p, "$P"))
-	}
-	for n, how := range d.Hand.asked {
-		g.Files = append(g.Files, "asked-"+n+"="+how)
-	}
-	for n := range d.Hand.ready {
-		g.Files = append(g.Files, "ready-"+n+"=")
+	for n := range d.Hand.names {
+		if f, ok := d.Hand.Record.Kept(upgrade.ListMarkHand, n); ok {
+			g.Files = append(g.Files, "hand-"+n+"="+strings.ReplaceAll(f, s.p, "$P"))
+		}
+		if how, ok := d.Hand.Record.Kept(upgrade.ListMarkAsked, n); ok {
+			g.Files = append(g.Files, "asked-"+n+"="+how)
+		}
+		if d.Hand.Ready(n) {
+			g.Files = append(g.Files, "ready-"+n+"=")
+		}
 	}
 	slices.Sort(g.Files)
 	inbox := filepath.Join(s.p, ".swarm", "inbox")
@@ -247,11 +249,35 @@ func TestAskRecorded(t *testing.T) {
 // TestAskHandoversNames checks Names gives the asked conductors in name order, whatever the order
 // they were asked in.
 func TestAskHandoversNames(t *testing.T) {
-	h := NewAskHandovers(store.Files{})
+	h := NewAskHandovers(store.Files{}, upgrade.NewRecord(upgrade.RecordDeps{}))
 	for _, n := range []string{"d", "b", "e", "a", "c"} {
-		h.files[n] = "/h/" + n
+		h.askHand(n, "/h/"+n)
 	}
 	if got, want := h.Names(), []string{"a", "b", "c", "d", "e"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("Names() = %v, want %v", got, want)
+	}
+}
+
+// The handovers live in the run's record under bash's file names, the one store bash had: if they
+// kept their own copy, the list would never read a paused conductor's hand- (so one whose epic left
+// the board would be skipped as gone, and one that left herdr's list would not be named as paused),
+// and the closed check's reopen, which drops hand-, asked- and ready-, would leave a new conductor
+// under a closed one's name never asked for its own handover: this goes red.
+func TestAskHandoversInRecord(t *testing.T) {
+	rec := upgrade.NewRecord(upgrade.RecordDeps{})
+	h := NewAskHandovers(store.Files{}, rec)
+	h.askHand("conduct-e", "/h/e.md")
+	rec.Keep(upgrade.ListMarkAsked, "conduct-e", AskNote)
+	rec.Mark(upgrade.ListMarkReady, "conduct-e")
+	if !rec.Marked(upgrade.ListMarkHand, "conduct-e") || h.Kept("conduct-e") != "/h/e.md" || h.How("conduct-e") != AskNote || !h.Ready("conduct-e") {
+		t.Fatalf("after an ask: record hand %v, Kept %q, How %q, Ready %v; want the record to hold all three",
+			rec.Marked(upgrade.ListMarkHand, "conduct-e"), h.Kept("conduct-e"), h.How("conduct-e"), h.Ready("conduct-e"))
+	}
+	for _, m := range []string{upgrade.ListMarkHand, upgrade.ListMarkAsked, upgrade.ListMarkReady} {
+		rec.Unmark(m, "conduct-e") // as the closed check's reopen drops them
+	}
+	if h.Asked("conduct-e") || h.Kept("conduct-e") != "" || h.How("conduct-e") != "" || h.Ready("conduct-e") || len(h.Names()) != 0 {
+		t.Errorf("after the reopen: Asked %v, Kept %q, How %q, Ready %v, Names %v; want none, so it is asked again",
+			h.Asked("conduct-e"), h.Kept("conduct-e"), h.How("conduct-e"), h.Ready("conduct-e"), h.Names())
 	}
 }

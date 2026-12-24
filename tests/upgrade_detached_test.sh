@@ -50,6 +50,12 @@ spid=$!
 for _ in $(seq 150); do [[ -s "${P}/.swarm/upgrade.pid" ]] && grep -q '^will move:' "${H}/starter.out" 2>/dev/null && break; sleep 0.2; done
 UPID="$(sed -n 's/.*: pid \([0-9]*\), log .*/\1/p' "${H}/starter.out")"
 check "it prints the detached run's pid and log" "yes" "$(has "swarm.sh upgrade runs detached until every agent is moved: pid ${UPID}, log ${ULOG}" "$(cat "${H}/starter.out")")"
+# The pid .swarm/upgrade.pid names is the worker's swarm.sh, whose child the binary replaces (EXEC_PORTED),
+# so ps names it `swarm.sh upgrade`, as internal/pidlock's UpgradeHolder reads it. If the lock named a pid
+# ps shows under another name (the binary's own, say), a second upgrade, status and the lead's no-agent
+# lines would read no upgrade running: this goes red.
+check "the pid in .swarm/upgrade.pid is the run's, and ps names it swarm.sh upgrade" "${UPID}|yes" \
+  "$(cut -d' ' -f1 "${P}/.swarm/upgrade.pid")|$(has 'swarm.sh upgrade' "$(ps -p "$(cut -d' ' -f1 "${P}/.swarm/upgrade.pid")" -o command= 2>/dev/null || true)")"
 # The starter prints the worker's will move: line too, as merge --release --upgrade shows it. If it
 # printed only the pid and log, the agents a release moves would be named nowhere but the log.
 check "and the agents its worker will move, from the worker's log" "will move: conduct-e b1 b2" "$(grep '^will move:' "${H}/starter.out")"
@@ -205,17 +211,19 @@ check "b1, cut off mid-restart, is left with how to resume it; the conductor is 
 second_upgrade "the time limit"
 hang_clean
 
-# --- The run ends at its end without its alarm's USR1 too: the shell that waits for the rounds reads the
-# clock itself (upgrade_wait_work). Here the alarm is KILLed before it fires, which leaves the run as CI
-# found it when its USR1 went unanswered: that shell waiting on the rounds, the start hung. If only the
-# alarm stopped the run, it would wait on the hung start for its two minutes.
+# --- The run ends at its end without its alarm's USR1 too: what waits for the rounds reads the clock
+# itself. bash's alarm was a process of its own, KILLed here before it fires, which left the run as CI
+# found it when its USR1 went unanswered: that shell waiting on the rounds, the start hung. The Go's halt
+# is a timer in the worker (internal/upgraderun's Run), so no alarm process is found and none is killed,
+# and the run must still end at its end. If only an alarm stopped the run, it would wait on the hung
+# start for its two minutes.
 t0="$(date +%s)"
 hang_start SWARM_UPGRADE_WAIT_MS=15000 SWARM_UPGRADE_STOP_MS=2000 SWARM_UPGRADE_GRACE_MS=200
 alarm="$(pgrep -g "${pgids:-1}" -f -- '-- [0-9]+ USR1 [0-9]+$' | paste -sd' ' -)" || alarm=""
 for p in ${alarm}; do kill -KILL "${p}" 2>/dev/null || true; done
 hang_wait 60
-check "with its alarm killed, a start that hangs past the run's end is still cut off there, within a few seconds" "1|1|yes|||yes" \
-  "${started}|$(wc -w <<< "${alarm}" | tr -d ' ')|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15 + 2 + 20)) && echo yes || echo "no, ${took}s")"
+check "with its alarm killed, a start that hangs past the run's end is still cut off there, within a few seconds" "1|yes|||yes" \
+  "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15 + 2 + 20)) && echo yes || echo "no, ${took}s")"
 check "and it logs the time limit, b1 left with how to resume it, the project let go" \
   "upgrade stopped (time limit): 0 moved, 3 left (exit 1); not moved: b1 b2 conduct-e|1|no" \
   "$(tail -1 "${ULOG}")|$(grep -cx "b1: left on 0.21.0: the upgrade reached its time limit; not started again; if pane w:b1 shows a shell, claude --resume s1, run in ${H}/wt w:b1, brings the session back" "${ULOG}")|$([[ -e "${P}/.swarm/upgrade.pid" ]] && echo yes || echo no)"

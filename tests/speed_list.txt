@@ -79,7 +79,6 @@ resend_delivery
 reset
 restart_manual
 restart_session_body
-recorded_current_body
 restart_took
 retro_default_tag
 retro_lists
@@ -140,7 +139,6 @@ story_stacked_one
 step_up_findings
 stepped_up_since_body
 agent_claude_builder
-resume_start_body
 dropped_own_story
 tell_body
 reconcile_merged

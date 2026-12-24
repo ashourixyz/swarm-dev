@@ -93,7 +93,8 @@ func bgRunningCmd(c *call, runner iface.AgentRunner, now func() time.Time) int {
 // [<session>]`, which bash's between_turns runs. It prints bgRunningBetweenYes and exits 0 when the
 // session is between turns (bgtasks' Between over its log, with herdr's status for it), and otherwise
 // prints bgRunningBetweenNo and exits bgRunningNo. The session is <session>, the one a caller resolved
-// (after a /clear moved it, say), or with none or "" the one agents.tsv records for <name>. No session,
+// (herdr's for the agent's pane, say), or with none or "" the one agents.tsv records for <name>, followed
+// to where a /clear moved it (restartSessionCurrent), as bash's upgrade_sid followed it. No session,
 // or a log that cannot be read, is not between turns, since nothing shows the turn or its tasks. A log
 // line Scan cannot read gives one line on stderr too. With another count of arguments it exits
 // exitUsage with one line.
@@ -108,7 +109,9 @@ func bgRunningBetweenCmd(c *call, runner iface.AgentRunner) int {
 		id = c.args[bgRunningBetweenMax-1]
 	}
 	if id == "" {
-		id = s.SessionID(c.args[1], c.args[2])
+		if id = s.SessionID(c.args[1], c.args[2]); id != "" {
+			id = restartSessionCurrent(c, id)
+		}
 	}
 	between := false
 	if lines, ok := s.Log(id); ok {

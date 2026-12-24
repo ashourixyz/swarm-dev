@@ -195,6 +195,10 @@ func upgradeEntryTestPs() map[int][2]string {
 	return ps
 }
 
+// upgradeEntryTestExecName is how ps names the entry: bin/swarm.sh execs it (EXEC_PORTED) with
+// argv[0] swarm.sh, bin/lib/binary.sh's BINARY_EXEC_NAME.
+const upgradeEntryTestExecName = "swarm.sh " + upgradeWireEntry + " "
+
 // entry is the pid of the upgrade entry under r, the test binary's process below its swarm.sh, and
 // its parent's.
 func (r *upgradeEntryTestRunning) entry(t *testing.T) (pid, parent int) {
@@ -202,7 +206,7 @@ func (r *upgradeEntryTestRunning) entry(t *testing.T) (pid, parent int) {
 	for range 100 {
 		ps := upgradeEntryTestPs()
 		for p, v := range ps {
-			if !strings.HasPrefix(v[1], os.Args[0]+" "+upgradeWireEntry) {
+			if !strings.HasPrefix(v[1], upgradeEntryTestExecName) {
 				continue
 			}
 			for up := p; up > 1; {
@@ -404,6 +408,41 @@ func TestUpgradeEntryKillLeavesNoStub(t *testing.T) {
 	_, _ = r.wait(t, 30*time.Second)
 	if left := f.stubsGone(5 * time.Second); len(left) > 0 {
 		t.Errorf("stub processes %v still run 5s after the entry was KILLed", left)
+	}
+}
+
+// upgradeEntryTestHung is the command line of what the hung herdr read starts: the stub's sleep, its
+// time made unique to this test.
+const upgradeEntryTestHung = "sleep 40.4321"
+
+// If the rounds' bounded herdr read ran in the rounds' group, as their other calls do, its cut would
+// TERM herdr alone and leave what herdr started (here the stub's sleep) running past the run, where
+// bash's within KILLed the read's whole group: this goes red. herdr's agent list hangs at the first
+// read, the read is cut at SWARM_UPGRADE_READ_MS, and once the run has ended nothing of it is left.
+func TestUpgradeEntryReadCutLeavesNoChild(t *testing.T) {
+	t.Parallel()
+	f := upgradeEntryTestSetup(t, `touch "${H}/listhang"; sed -i.bak 's/sleep 40;/`+upgradeEntryTestHung+`;/' "${H}/bin/herdr"`)
+	f.env = append(f.env, "SWARM_UPGRADE_READ_MS=2000")
+	rc, out := f.run(t, "e")
+	if !strings.Contains(out, "herdr agent list did not answer within 2s") {
+		t.Fatalf("upgrade e: exit %d, no cut read named:\n%s", rc, out)
+	}
+	for end := time.Now().Add(3 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		var left []int
+		for p, v := range upgradeEntryTestPs() {
+			if v[1] == upgradeEntryTestHung {
+				left = append(left, p)
+			}
+		}
+		if len(left) == 0 {
+			return
+		}
+		if time.Now().After(end) {
+			for _, p := range left {
+				_ = syscall.Kill(p, syscall.SIGKILL)
+			}
+			t.Fatalf("%d %q still run 3s after the upgrade ended", len(left), upgradeEntryTestHung)
+		}
 	}
 }
 

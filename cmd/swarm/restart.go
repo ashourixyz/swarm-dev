@@ -1,7 +1,7 @@
 package main
 
 // This file is the restart entry, `swarm.sh restart <slug>`, and _restart-check <slug>, the check bash's
-// restart_build runs for upgrade_one before it stops a builder with no session to resume: internal/
+// restart_build runs, as upgrade_one ran it before it stopped a builder with no session to resume: internal/
 // restart's Restart and Check over the frame and the adapters. Both run under signalsKeptStopContext: a
 // TERM or HUP (an INT too, unless the run started with it ignored, as main's background job starts its
 // dispatch) kills the read or start in flight, frees the story's step-up lock and exits 128 plus the
@@ -63,7 +63,7 @@ var errRestartPRs = errors.New("the PRs could not be read")
 
 func init() {
 	// bin/swarm.sh's dispatch runs restart (marker bin/ported/restart) in place of its restart arm, and
-	// bash's restart_build runs _restart-check (marker bin/ported/_restart-check) for upgrade_one. main
+	// bash's restart_build runs _restart-check (marker bin/ported/_restart-check), as upgrade_one ran it. main
 	// logs a restart's failure from the die file; its ok line is the Go's own (Restart and Fresh).
 	register(restartEntry, entry{needsFrame: true, run: func(c *call) int { return restartRun(c, false) }})
 	register(restartCheckEntry, entry{needsFrame: true, run: func(c *call) int { return restartRun(c, true) }})
@@ -225,7 +225,7 @@ func (w *restartWire) startDeps() restart.StartDeps {
 		Claude: func() error { return startcheck.RequireClaude(h, "", w.story.env[startcheckPaneVar]) },
 		Herdr:  w.herdrVersion, DropPane: w.dropPane, Pane: w.pane, EnvNames: w.envNames, CleanEnv: w.cleanEnv, ReadFile: c.store.ReadFile,
 		Reopen: func(r resumestart.Reopen) error {
-			signalsJobQuit() // as _resume-start ran it, so its herdr holds the signals bash's did
+			signalsJobQuit() // as the _resume-start entry ran it for bash, so its herdr holds the signals bash's did
 			return resumestart.Restart(resumestart.Deps{Starts: h, Panes: h, Nap: clock.Nap, Now: clock.Real, Warn: w.warn}, r)
 		},
 		Deliver: w.deliver, Late: w.late, Model: w.model,

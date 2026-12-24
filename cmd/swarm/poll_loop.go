@@ -46,7 +46,8 @@ func init() {
 // slices of <slice-ms>, none past <deadline-ms> (epoch milliseconds), for as long as each slice is
 // quiet. <name>'s session is the one <agents.tsv> records, its file in <sessions> and its logs under
 // <projects>, a glob. <since> and <slug> are a wait --stall's start and story. On a wait --idle the
-// loop also reads that session's log, the one _turn-over reads under <projects>, found again each slice. It exits 0 when a bash
+// loop also reads that session's log, the one tell's turn-over read (internal/sessiontail's Ended) reads under <projects>,
+// found again each slice. It exits 0 when a bash
 // pass is due, printing PollEnd.Seen (epoch seconds) and PollEnd.Sum on one line when it has them,
 // for pane_check, and nothing when not. When the stream fails it prints the
 // milliseconds left of the slice, then on the same line what it saw of the screen as above, and exits

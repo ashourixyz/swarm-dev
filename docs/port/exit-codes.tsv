@@ -246,10 +246,6 @@ _pane-check	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and
 _pane-stop	0	printed the stop the pane's text ends on, or nothing for none	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
 _pane-stop	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStop	none
 _pane-stop	2	given an argument; says so	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
-_pid-lock	0	take linked a file holding the line into the pid file; holder printed the live holder's line, or nothing when none holds the file	cmd/swarm/pid_lock.go:pidLock	cmd/swarm/pid_lock_test.go tests/pid_lock_mixed_test.sh
-_pid-lock	1	take could not write its temp file or the pid file, or the .reclaim beside a dead holder's file stayed through its 50 tries; dies saying which, and bash's pid_lock exits with it	internal/pidlock/pidlock.go:Take	cmd/swarm/pid_lock_test.go tests/pid_lock_mixed_test.sh
-_pid-lock	2	not take <file> <line> lead|upgrade or holder lead|upgrade <file>; says so	cmd/swarm/pid_lock.go:pidLock	cmd/swarm/pid_lock_test.go
-_pid-lock	3	take found a live holder of the pid file, which it leaves as it is; bash's pid_lock returns 1	cmd/swarm/pid_lock.go:pidLock	cmd/swarm/pid_lock_test.go tests/pid_lock_mixed_test.sh
 _pr-fetch	0	fetched PR <n>'s head and <base> into refs/swarm/dropped-lines/<n>-<id>/head and /base, the head the one given, and printed the refs' stem, the base commit and the clone on three lines	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
 _pr-fetch	1	a stop, its line on stdout starting `<who>: `, the refs deleted: no such repo, a clone with no origin or another repo's, a fetch past its wait or failing, a ref left with no commit, a head that is not <head>	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
 _pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/pr_fetch.go:prFetchEntry	cmd/swarm/pr_fetch_test.go
@@ -289,8 +285,6 @@ _ready-tell	1	a note could not be written to the temp folder; says so, and that 
 _ready-tell	2	not [--pid <pid>] <url> <oid> <files> <before> <prev>, one of <url>, <oid> or <prev> empty, or a frame it cannot read; says so and runs no reconcile	cmd/swarm/ready_tell.go:readyTellCmd	cmd/swarm/ready_tell_test.go
 _ready-tell	143	a TERM (129 a HUP, 130 an INT) stopped its reconcile, which freed its lock; nothing more is told	cmd/swarm/ready_tell.go:readyTellCmd	none
 _record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
-_recorded-current	0	printed the session the agent is in now (its recorded session, followed to where a /clear moved it), or nothing when none is recorded	cmd/swarm/recorded_current.go:recordedCurrentCmd	cmd/swarm/recorded_current_test.go
-_recorded-current	2	not one argument, or no RESUME_DIR in the frame; says so	cmd/swarm/recorded_current.go:recordedCurrentCmd	cmd/swarm/recorded_current_test.go
 _red-mains	0	printed each base events.tsv says is red, oldest first; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
 _red-mains	1	events.tsv is there and cannot be read, or stdout could not take the lines; says why	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
 _red-mains	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
@@ -452,7 +446,7 @@ _upgrade-path	1	there is no swarm binary to run, or its line could not be writte
 _upgrade-path	2	not one argument; says so	cmd/swarm/upgrade_path.go:upgradePath	cmd/swarm/upgrade_path_test.go
 _upgrade-status	0	printed the running upgrade's three lines (its scope, pid and log, and the agents in its scope not on the log's version, or none), or nothing when no upgrade runs	cmd/swarm/upgrade_status.go:upgradeStatus	cmd/swarm/upgrade_status_test.go
 _upgrade-status	1	the frame lacks the state or versions folder; says so	cmd/swarm/upgrade_status.go:upgradeStatus	none
-_upgrade-status	2	given an argument; says so	cmd/swarm/upgrade_status.go:upgradeStatus	cmd/swarm/upgrade_status_test.go
+_upgrade-status	2	given an argument but -; says so	cmd/swarm/upgrade_status.go:upgradeStatus	cmd/swarm/upgrade_status_test.go
 _wait-activity	0	printed activity= and the reads that are 1, or none; or nothing, when the agent made progress since the wait began	cmd/swarm/stall_reads.go:stallReadsActivity	cmd/swarm/stall_reads_test.go
 _wait-activity	2	not three arguments, a <since> that is no epoch, or the frame's stall_minutes, AGENT_NAME_MAX or PANE_DIR cannot be read; says so	cmd/swarm/stall_reads.go:stallReadsActivity	cmd/swarm/stall_reads_test.go
 _wait-conductor	0	the agent's report (or the <report> given) is there, or it is waiting, gone or on auth	cmd/swarm/wait.go:waitConductorRun	none
@@ -612,10 +606,11 @@ update	0	the plugin update ran, then the new version's swarm.sh version, or a li
 update	2	the binary's entry run with other than four arguments, which bin/swarm.sh never passes	cmd/swarm/update.go:updateCmd	cmd/swarm/update_test.go
 update	127	claude could not start	cmd/swarm/update.go:updateExit	none
 update	143	a TERM (129 a HUP, 130 an INT) stopped the claude or the new copy it ran, and that child's group is gone	cmd/swarm/refs.go:refsStopped	cmd/swarm/update_test.go
-upgrade	0	every agent moved to the new version	bin/swarm.sh:main	tests/upgrade_test.sh
-upgrade	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-upgrade	1	bad argument, unknown epic, or an agent was left on the old version	bin/lib/lifecycle.sh:upgrade_agents	tests/upgrade_test.sh
-upgrade	143	TERM stops the worker; it logs what moved and what is left	bin/lib/lifecycle.sh:upgrade_agents	none
+upgrade	0	every agent moved to the new version	internal/upgraderun/run.go:Run	tests/upgrade_test.sh
+upgrade	1	not run inside a herdr pane; says so on stderr	cmd/swarm/upgrade.go:upgradeEntry	none
+upgrade	1	there is no swarm binary to run; says why, and no agent is touched	bin/lib/binary.sh:binary_frame	tests/upgrade_test.sh
+upgrade	1	bad argument, unknown epic, or an agent was left on the old version	internal/upgraderun/run.go:Run	tests/upgrade_test.sh
+upgrade	143	TERM stops the worker; it logs what moved and what is left	internal/upgraderun/run.go:Run	none
 version	0	printed the version, and a warning if a newer one is out; with no binary, or a lookup that fails or passes 5 s, the version line alone	cmd/swarm/version.go:versionCmd	tests/config_test.sh cmd/swarm/version_test.go
 version	1	the binary's warning could not be written	cmd/swarm/version.go:versionCmd	none
 version	2	the binary's entry run with other than three arguments, which bin/swarm.sh never passes	cmd/swarm/version.go:versionCmd	cmd/swarm/version_test.go

@@ -83,7 +83,7 @@ esac
 STUB
 printf '#!/bin/sh\necho "gh $*" >> "%s/scalls.log"\nexit 0\n' "${ROOT}" > "${SB}/gh"
 # ps runs the real ps, except that with PS_SLOW set, a read of the process list with pids (the upgrade
-# holder's, through the binary's _pid-lock holder) made once a skip file is in TMPDIR, so after a read was
+# holder's, internal/pidlock's UpgradeHolder) made once a skip file is in TMPDIR, so after a read was
 # cut, notes itself (ps) and sleeps PS_SLOW s.
 printf '#!/bin/sh\nREAL_PS="%s"\n' "$(command -v ps)" > "${SB}/ps"
 cat >> "${SB}/ps" <<'STUB'

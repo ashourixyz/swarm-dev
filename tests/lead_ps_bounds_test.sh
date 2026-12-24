@@ -2,7 +2,7 @@
 # lead_ps_bounds_test.sh — wait --lead's three ps reads each end within 10 s, and a cut read fails as a ps
 # that failed does: the poll's process list (-A -ww -o command=) cut, the resend pass reads no pane and
 # leaves .swarm/lead/resend as it was; the fix-main runs' read (-A -ww -o pid=,command=) cut, a red base row
-# with a live run keeps its row and pid and no fix-main starts; the pid file's holder read (_pid-lock's, -A
+# with a live run keeps its row and pid and no fix-main starts; the pid file's holder read (cmd/swarm/pid_lock.go's, -A
 # -ww -o pid=,command= too) cut,
 # the pid file of a live stand-in wait --lead is taken over with no USR1 sent to it. Each lever of wait_lead_fixture.sh's
 # ps stub hangs one form for 60 s and logs each read it hangs; each run takes at least 10 s and at most
@@ -90,7 +90,7 @@ check "and the run ends within 10 s a hung read, plus 15 s" bounded
 fix_stop; rm -rf "${LOCK}"
 git -C "${P}" remote remove origin; rm -f "${FX}"/base.* "${FX}/default"
 
-# --- the pid file's holder read (internal/pidlock's Lead, through _pid-lock's ps read): a live stand-in
+# --- the pid file's holder read (internal/pidlock's Lead, through cmd/swarm/pid_lock.go's ps read): a live stand-in
 # wait --lead holds the pid file. No red base is there, so the fix-main runs read no ps. It ignores USR1 but logs each one, so
 # with ps answering the run stops it by KILL, 5 s on.
 # standin — start the stand-in, its command line holding swarm.sh wait --lead, and name it in the pid file.

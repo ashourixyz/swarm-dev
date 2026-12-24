@@ -337,14 +337,11 @@ echo "w:u u1" > "${U}/.swarm/state/t"
 printf '%s\n' --- "status: building" "kind: code" --- "" "# u1" > "${U}/docs/stories/u1.md"
 echo '[{"sessionId":"su","status":"idle"}]' > "${ROOT}/claude-agents.json"
 # upgrade_with <flag>... — swarm.sh upgrade --foreground in U, u1's claude running with --session-id su
-# and <flag>..., with UPX's NAME=value words added to its environment; sets up_rc, up_out and keys (yes
-# when a key was sent to u1's pane).
-UPX=()
+# and <flag>...; sets up_rc, up_out and keys (yes when a key was sent to u1's pane).
 upgrade_with() {
   printf '%s\n' claude --session-id su "$@" > "${ROOT}/argv-w:u"; rm -f "${ROOT}/exited-w:u"
   echo 0.21.0 > "${U}/.swarm/versions/u1"; echo "u1 w:u idle su" > "${ROOT}/agents"; : > "${LOG}"
-  up_rc=0; up_out="$(XENV=(CLAUDE_STUB_AGENTS="${ROOT}/claude-agents.json" SWARM_UPGRADE_GRACE_MS=200 SWARM_UPGRADE_WAIT_MS=20000
-    ${UPX[@]+"${UPX[@]}"})
+  up_rc=0; up_out="$(XENV=(CLAUDE_STUB_AGENTS="${ROOT}/claude-agents.json" SWARM_UPGRADE_GRACE_MS=200 SWARM_UPGRADE_WAIT_MS=20000)
     sw "${U}" upgrade --foreground 2>&1)" || up_rc=$?
   rm -f "${ROOT}/agents"; if grep -q '^pane send-keys w:u ' "${LOG}"; then keys=yes; else keys=no; fi
 }
@@ -363,17 +360,9 @@ upgrade_with "${A}" "${B}"
 check "a resume command of 8193 bytes joined is refused before any key is sent" "1|yes|no" "${up_rc}|$(has "${UREFUSE} (8193 bytes, more than 8 KiB)" "${up_out}")|${keys}"
 upgrade_with "${A}" "${B%b}"
 check "one of 8192 bytes is taken: the agent is moved" "0|yes|yes" "${up_rc}|$(has "u1: 0.21.0 -> " "${up_out}")|${keys}"
-# The check itself fails (the binary's _resume-refusal exits 1, as an error): upgrade's resume_refusal
-# fails closed, and u1 is left on its version before any key is sent, as for a refusal. Bash runs it in
-# a $(...), where a die ends only that subshell, so the binary named by SWARMDEV_BIN fails that entry
-# alone. A start's own check runs inside the binary's start (internal/start), so it has no such failure.
-# shellcheck disable=SC2016 # the stub expands its own $1 and $@
-printf '#!/bin/sh\n[ "$1" != _resume-refusal ] || { echo "swarm: _resume-refusal: made to fail" >&2; exit 1; }\nexec "%s" "$@"\n' \
-  "${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}" > "${ROOT}/refusal-fails"
-chmod +x "${ROOT}/refusal-fails"
-UPX=(SWARMDEV_BIN="${ROOT}/refusal-fails"); upgrade_with --model sonnet; UPX=()
-check "a refusal check that fails (exit 1) leaves the agent on its version, saying so, before any key is sent" "1|yes|yes|no" \
-  "${up_rc}|$(has "made to fail" "${up_out}")|$(has "${UREFUSE} (swarm.sh could not check it, as _resume-refusal exited 1)" "${up_out}")|${keys}"
+# The check runs inside the binary's upgrade (internal/upgradeone, over internal/agentenv's ResumeRefusal),
+# as a start's runs inside the binary's start (internal/start), so it has no failure of its own: bash's
+# resume_refusal ran it as the _resume-refusal entry, which could fail as a process.
 
 # --- herdr refuses the report, before the brief: the agent has done nothing, so its pane is closed
 # and the start fails.

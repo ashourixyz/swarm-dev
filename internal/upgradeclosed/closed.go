@@ -3,8 +3,7 @@
 // closed in one pass over the files the check reads: the run's list, herdr's agent list and Claude
 // Code's list of its sessions as bash read them once, agents.tsv, the resume commands and the tab
 // records. bash read each agent's session and record with several processes; this reads each file
-// once. The binary's _upgrade-closed entry (cmd/swarm/upgrade_closed.go) runs it. The port-upgrade
-// epic moves the rest of upgrade around it.
+// once. The upgrade entry (cmd/swarm/upgrade.go) runs it in process, through skip.go.
 package upgradeclosed
 
 import (

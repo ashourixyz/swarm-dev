@@ -1,6 +1,6 @@
 // Package resumestart reopens an agent's Claude session in a pane and reports its resume command to
-// herdr, as bash's restart_resume and upgrade_one did (bin/lib/lifecycle.sh). The binary's
-// _resume-start entry (cmd/swarm/resume_start.go) runs it for both.
+// herdr, as bash's restart_resume and upgrade_one did (bin/lib/lifecycle.sh). The restart entry
+// (cmd/swarm/restart.go) and internal/upgradeone run it in process.
 package resumestart
 
 import (

@@ -1,5 +1,5 @@
 // Package upgraderound holds three rules of a round of swarm.sh upgrade (bin/lib/lifecycle.sh's
-// upgrade_round), which the binary's _upgrade-round entry (cmd/swarm/upgrade_round.go) runs.
+// upgrade_round), which the upgrade entry (cmd/swarm/upgrade.go) calls in process.
 //
 // The first is the table of the board's stories that the round looks agents up in: for each story,
 // its builder's and review agent's names and its epic. bash found an agent's story by starting

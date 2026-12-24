@@ -115,7 +115,30 @@ func TestUpgradeStatusHungHerdr(t *testing.T) {
 func TestUpgradeStatusUsage(t *testing.T) {
 	dir := t.TempDir()
 	got := runFixture(t, upgradeStatusTestScene(t, dir, pidLockTestUpgrade), "", "_upgrade-status", "x")
-	if want := "swarm: _upgrade-status takes no arguments, and was given 1\n"; got.code != exitUsage || got.stderr != want {
+	if want := "swarm: _upgrade-status takes no arguments or -, and was given \"x\"\n"; got.code != exitUsage || got.stderr != want {
 		t.Errorf("one argument: code %d, stderr %q; want %d and %q", got.code, got.stderr, exitUsage, want)
+	}
+}
+
+// With -, herdr's list is stdin, the one bash's upgrade_status pipes from the _next-reads arm, as
+// upgrade_list read the arm's list: if the entry read herdr itself, status would make a herdr read its
+// report already made, and a report whose herdr is the arm's alone (a status test's, or one cut at its
+// deadline) would name no agent; if an empty stdin read as agents, it would name ones never read. Here
+// herdr on PATH fails, the list on stdin names b1 and b2, and an empty stdin names none.
+func TestUpgradeStatusListOnStdin(t *testing.T) {
+	pidLockTestPS(t)
+	upgradeStatusTestHerdr(t, "exit 1")
+	dir := t.TempDir()
+	env := upgradeStatusTestScene(t, dir, pidLockTestUpgrade)
+	list := `{"result":{"agents":[{"name":"b1","pane_id":"w1:p1"},{"name":"b2","pane_id":"w1:p2"},` +
+		`{"name":"review-b1","pane_id":"w1:p3"},{"name":"x","pane_id":"w1:p4"}]}}` + "\n"
+	head := "\nUpgrade of e running (pid " + pidLockTestUpgrade + ", log " + dir + "/.swarm/upgrade-0.2.0.log)\n"
+	for _, tc := range []struct{ name, stdin, want string }{
+		{"the arm's list", list, head + "  still on an old version: b1 b2\n"},
+		{"an empty stdin", "", head + "  still on an old version: none\n"},
+	} {
+		if got := runFixture(t, env, tc.stdin, "_upgrade-status", "-"); got.code != 0 || got.stdout != tc.want || got.stderr != "" {
+			t.Errorf("%s: code %d, stdout %q, stderr %q; want 0, %q, nothing", tc.name, got.code, got.stdout, got.stderr, tc.want)
+		}
 	}
 }

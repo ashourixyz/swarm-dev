@@ -81,7 +81,6 @@ restart_took_body python3
 restart_body python3 awk sed perl curl mktemp tee rm mkdir
 restart_session_body python3 awk sed perl curl
 ladder_step_body python3 awk sed perl curl mkdir cat rm
-recorded_current_body python3 awk sed perl curl
 where python3
 flow_tell_refusals_body python3
 outcomes_join_body python3
@@ -93,7 +92,6 @@ retro_lists_empty python3
 retro_body python3 awk sed perl
 session_took_body python3
 session_mark_body python3
-turn_over_body python3
 moved_body python3 awk sed perl
 lessons_body python3 awk sed perl
 mtime python3
@@ -252,7 +250,6 @@ deliver_body python3 awk sed perl
 reader_release_reads_body python3 awk sed perl curl paste
 versions_body python3 awk sed perl
 agent_body python3 awk sed perl
-resume_start_body python3 awk sed perl
 origin_repo_body python3 awk sed perl curl
 pull_forward_body python3 awk sed perl curl
 pull_board_body python3 awk sed perl curl paste grep cmp tr cat rm
