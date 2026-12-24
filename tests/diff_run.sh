@@ -157,8 +157,12 @@
 #             a step on one side only is red, by its label
 # Replacements: each tree's path (as given and as pwd -P prints it) becomes <tree>, the fixture root
 # <root>, the run's own directory around it (where the shims and GH_CONFIG_DIR live) <run>, and
-# version=<the tree's own .claude-plugin/plugin.json version> version=<version>. Masks,
-# each of a fixed shape: an ISO time stamp (2026-11-20T09:30:00Z) becomes <time>; a pid after "pid ",
+# the tree's own .claude-plugin/plugin.json version <version> wherever it stands whole (no digit or dot
+# before it, and no digit or .<digit> after it), so version=<it> becomes version=<version>: a tag
+# run compares trees of two versions. Masks,
+# each of a fixed shape: an ISO time stamp (2026-11-20T09:30:00Z) becomes <time>; the day the run started,
+# and the day it is when a stream is read (a run that crosses midnight), as YYYY-MM-DD with no digit beside
+# it, <today>, since a command dates a handover file or an agents.tsv row by the day it runs; a pid after "pid ",
 # "pid=" or "pid:", and the content of a file named pid, <pid>; a line of a file under .swarm/versions/
 # that is exactly the tree's own plugin version, <version>; a mktemp suffix after tmp. or
 # swarm-<name>. (bin/lib/merge.sh's names) <tmp>; and, in .swarm/run-times.tsv, the seconds column
@@ -178,6 +182,11 @@
 # becomes <seq>, and a value of another shape there is left as it is too.
 # In every stream, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh,
 # its spaces as they are or as %q escapes them) becomes <pid>, the try kept, as that pid is the run's own swarm.sh.
+# In every stream, a backlog conductor's name (`conduct-backlog-<its project's name>-<6 hex digits>`, internal/drive's
+# BacklogConductor) whose 6 hex digits are the path hash (internal/pathhash: cksum's CRC of the path, mod 2^24) of
+# a project under the fixture root, a folder there that holds .claude/swarm/config, keeps its name and has those
+# digits become <hash>: that path differs on every run. A name of any other hash, such as one of a fixed path, is
+# left as it is, so it is compared.
 # In every stream too, a UUID (8-4-4-4-12 lowercase hex digits, as a Claude start's session id) becomes
 # <uuid-N>, N numbered by first sight in the run, so one id keeps one token across argv, file names and
 # file contents, and two ids stay apart. The streams are read stdout, stderr, exit, calls:fg, the steps,
@@ -229,6 +238,8 @@ KEEP=""
 STAGE="" ONLY="" DRAFT="" MOVED=""
 BASE="" BRANCHES=()
 STREAMS="stdout stderr exit files calls:fg"
+# RUN_DAY: the day the run started, which normalize masks as <today>.
+RUN_DAY="$(date +%F)"
 PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJECT"
 # PASS_BIN: passed on too, for a tree with no .git: make test's binary, where that tree's swarm.sh would
 # otherwise build one from its source, or fetch one when it has none (binary_ensure in bin/lib/binary.sh).
@@ -422,8 +433,9 @@ written() {
 # A calls:<name> stream in place of [file] gets a call's masks. The UUID mask's state is the file
 # run_one's UUIDS names (none, and no mask, when it is unset), and the stuck record's mask starts at its SINCE.
 normalize() {
-  DR_T="$1" DR_TL="$2" DR_R="$3/root" DR_D="$3" DR_V="$4" DR_F="${5-}" DR_U="${UUIDS-}" DR_S="${SINCE-}" perl -pe '
-    BEGIN { @r = sort { length($b->[0]) <=> length($a->[0]) } grep { length $_->[0] }
+  DR_T="$1" DR_TL="$2" DR_R="$3/root" DR_D="$3" DR_V="$4" DR_F="${5-}" DR_U="${UUIDS-}" DR_S="${SINCE-}" DR_DAY="${RUN_DAY-}" perl -pe '
+    BEGIN { require POSIX; @dr_days = grep { length } $ENV{DR_DAY}, POSIX::strftime("%Y-%m-%d", localtime);
+            @r = sort { length($b->[0]) <=> length($a->[0]) } grep { length $_->[0] }
               ([$ENV{DR_T}, "<tree>"], [$ENV{DR_TL}, "<tree>"], [$ENV{DR_R}, "<root>"], [$ENV{DR_D}, "<run>"]); $f = $ENV{DR_F};
             # The UUIDs of the run: those its fixture wrote (DR_U.fixed), and those seen so far, in order (DR_U).
             if (length $ENV{DR_U}) {
@@ -433,7 +445,9 @@ normalize() {
     END { if (@new) { open my $h, ">>", $ENV{DR_U} or die "diff_run: cannot append to $ENV{DR_U}: $!"; print $h "$_\n" for @new } }
     for $p (@r) { s/\Q$p->[0]\E/$p->[1]/g }
     s/\bversion=\Q$ENV{DR_V}\E(?=\s|$)/version=<version>/g if length $ENV{DR_V};
+    s/(?<![\d.])\Q$ENV{DR_V}\E(?!\.?\d)/<version>/g if length $ENV{DR_V};
     s/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\b/<time>/g;
+    for $d (@dr_days) { s/(?<!\d)\Q$d\E(?!\d)/<today>/g }
     s/\bpid([ =:])\d+\b/pid$1<pid>/g;
     s/\b(tmp|swarm-[a-z]+(?:-[a-z]+)*)\.[A-Za-z0-9]{6,}\b/$1.<tmp>/g;
     if ($f =~ m{/pid$}) { s/^\d+$/<pid>/ }
@@ -441,6 +455,29 @@ normalize() {
     if ($f =~ m{/\.swarm/lead/events-at$}) { s/^\d+(?= )/<offset>/ }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
     s/swarm:(?: |\\ )agent(?: |\\ )environment(?: |\\ )ready(?: |\\ )\K\d+(?=\.\d+\b)/<pid>/g;
+    s/\b(conduct-backlog-[a-z0-9-]*?)-([0-9a-f]{6})\b/exists dr_root_hashes()->{$2} ? "$1-<hash>" : "$1-$2"/ge;
+    # dr_root_hashes — the path hash of each project under the root (DR_R), as given and as its real path,
+    # read once and only when a backlog conductor name is seen; .git folders are skipped.
+    sub dr_root_hashes {
+      return $dr_bh if $dr_bh;
+      $dr_bh = {};
+      require File::Find; require Cwd;
+      File::Find::find({ no_chdir => 1, wanted => sub {
+        if (-d $_ && m{/\.git$}) { $File::Find::prune = 1; return }
+        return unless m{^(.+)/\.claude/swarm/config$} && -f $_;
+        my $d = $1;
+        $dr_bh->{dr_path_hash($_)} = 1 for grep { defined } $d, Cwd::abs_path($d);
+      } }, $ENV{DR_R}) if length $ENV{DR_R} && -d $ENV{DR_R};
+      return $dr_bh;
+    }
+    # dr_path_hash <path> — PathHash of internal/pathhash: the POSIX cksum CRC of the bytes, then of the length, mod 2^24.
+    sub dr_path_hash {
+      my ($s) = @_; my $crc = 0;
+      my $add = sub { $crc ^= $_[0] << 24; for (1 .. 8) { $crc = $crc & 0x80000000 ? (($crc << 1) ^ 0x04C11DB7) & 0xFFFFFFFF : ($crc << 1) & 0xFFFFFFFF } };
+      $add->(ord) for split //, $s;
+      for (my $n = length $s; $n > 0; $n >>= 8) { $add->($n & 0xFF) }
+      return sprintf "%06x", (~$crc & 0xFFFFFFFF) % (1 << 24);
+    }
     s{\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b}{exists $fixed{$1} ? $1 : "<uuid-" . ($uid{$1} //= do { push @new, $1; ++$un }) . ">"}ge
       if length $ENV{DR_U};
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }

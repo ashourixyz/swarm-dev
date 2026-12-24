@@ -7,7 +7,8 @@
 # which diff_fixtures_board_writers.sh's fx_plan_unasked compares: a tree with bin/ported/plan-unasked
 # runs the tree's binary directly with the frame bin/swarm.sh's binary_run hands it, and an older tree
 # runs bash's plan_unasked with its libraries sourced and binary_run's frame set as swarm.sh sets it.
-# Its FX_EXPECT is the line only a plan-unasked that wrote prints, today's date and all.
+# Its FX_EXPECT is the line only a plan-unasked that wrote prints, today's date and all: <today>, as
+# nopy_test.sh reads the kept stdout, where diff_run.sh masks the run's own day.
 # reader_plugin_bin (diff_fixtures_plugin.sh) finds the tree's binary. diff_run.sh sources this file,
 # and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -17,7 +18,7 @@ fx_plan_unasked_body() {
   local p
   bw_epics
   p="$(cd "${ROOT}/proj" && pwd -P)"
-  FX_EXPECT="plan-unasked: lt, planned unasked on $(date +%F)"
+  FX_EXPECT="plan-unasked: lt, planned unasked on <today>"
   if [[ ! -f "${TREE}/bin/ported/plan-unasked" ]]; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
