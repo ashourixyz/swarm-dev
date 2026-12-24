@@ -1,7 +1,6 @@
 package main
 
-// The wait entry, swarm.sh wait in every form, its --lead form in lead_wait.go (whose argv bash's dispatch
-// still keeps on its bash, so only tests run it), and
+// The wait entry, swarm.sh wait in every form, its --lead form in lead_wait.go, and
 // _wait-conductor <name> <ms> [<report>], which bash's wait_conductor runs (codex-review's fallback waits in process, codex_review.go). Both run
 // internal/waitagent: Command and Conductor, and under them Agent, Settle and HerdrWait, each Deps
 // filled here from the frame, the stall and pane reads' wiring (stall_reads.go, pane_check.go) and the
@@ -103,12 +102,17 @@ func init() {
 // waitagent's Command. A refusal dies with its line and exit 1, outside a herdr pane with
 // require_herdr's; otherwise the wait's stdout and stderr lines, and its exit code.
 // An argv that starts with --lead is the --lead form's (lead_wait.go), which runs under its own signals
-// and exit lines.
+// and exit lines, and so is one with --lead elsewhere, which runs here under the --lead form's exit lines.
 func waitRun(c *call) int {
 	if code, ok := leadWaitArgv(c); ok {
 		return code
 	}
-	return waitCaught(c, "wait", func(w *waitWire) int {
+	return waitOther(c, os.Exit)
+}
+
+// waitOther is waitRun's every form but --lead's, with exit ending the run on a signal.
+func waitOther(c *call, exit func(int)) int {
+	return waitCaught(c, "wait", exit, func(w *waitWire) int {
 		o, err := waitagent.Command(c.args, c.frame.env[waitHerdrEnv], w.commandDeps())
 		switch {
 		case errors.Is(err, waitagent.ErrCommandOutsideHerdr):
@@ -138,7 +142,7 @@ func waitConductorRun(c *call) int {
 	if n == waitConductorMost {
 		report = c.args[2]
 	}
-	return waitCaught(c, "_wait-conductor", func(w *waitWire) int {
+	return waitCaught(c, "_wait-conductor", os.Exit, func(w *waitWire) int {
 		r := waitagent.Conductor(c.args[0], ms, report, false, w.conductorDeps())
 		w.print(r.Out, "")
 		return r.Code
@@ -165,10 +169,10 @@ type waitWire struct {
 
 // waitCaught runs run under the wait's signal catch, its reads filled first: a frame they cannot read
 // exits exitUsage with one line naming the entry. The claim run took is dropped on the way out, and on
-// a signal.
-func waitCaught(c *call, name string, run func(*waitWire) int) int {
+// a signal, which then ends the run through exit with 128+N.
+func waitCaught(c *call, name string, exit func(int), run func(*waitWire) int) int {
 	w := &waitWire{c: c}
-	ctx, stop := signalsWaitCatch(c.readCtx(), w.unclaim, os.Exit)
+	ctx, stop := signalsWaitCatch(c.readCtx(), w.unclaim, exit)
 	defer stop()
 	c.ctx = ctx
 	if err := w.fill(ctx); err != nil {
