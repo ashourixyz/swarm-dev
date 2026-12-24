@@ -135,17 +135,26 @@ cp "${P}/docs/stories/b1.md" "${H}/b1.md.keep"
 printf -- '---\nkind: code\nstatus: ready\nepic: e\nprs: [https://github.com/O/R/pull/7]\n---\n\n# b1\n' > "${P}/docs/stories/b1.md"
 mkdir -p "${P}/.swarm/merge-waiters/o/r"
 claim() { echo "$1 $(date +%s) merge https://github.com/O/R/pull/7" > "${P}/.swarm/merge-waiters/o/r/7"; }
-# The stand-in merge runs until a round has held review-b1 for it (the run's mheld- file), or 20 s.
+# round_held <pane> — whether herdr's log shows a later round that held <pane>'s agent, read from
+# outside the run. Here the first round reads herdr's agent list at most three times before a restart
+# sends <pane> its first key: its read, its reread once the conductor is ready, and the restart's read
+# of the pane's session. So a fourth read with no key sent to <pane> before it is a later round's: the
+# rounds before it held the agent.
+round_held() {
+  [[ "$(awk -v k="pane send-keys $1 " 'index($0, k) == 1 { exit } /^agent list / { n++ } END { print n + 0 }' "${LOG}" 2>/dev/null)" -ge 4 ]]
+}
+# The stand-in merge runs until a later round has held review-b1 in w:r for it (round_held), or 20 s.
+# Each run starts with herdr's log emptied, so the last run's calls cannot read as a hold.
 merge_runs() {
   local i
   for ((i = 0; i < 1000; i++)); do
-    if compgen -G "${H}/tmp/swarm-upgrade-run.*/mheld-review-b1" > /dev/null; then : > "${H}/merge-held"; return 0; fi
+    if round_held w:r; then : > "${H}/merge-held"; return 0; fi
     sleep 0.02
   done
 }
 merge_ends() { kill "$1" 2>/dev/null || true; wait "$1" 2>/dev/null || true; rm -f "${P}/.swarm/merge-waiters/o/r/7"; }
 review_b1 idle; echo "${NEW}" > "${P}/.swarm/versions/b1"; rm -f "${H}/merge-held" "${H}/merge-at-start"
-merge_runs & MERGE_PID=$!
+: > "${LOG}"; merge_runs & MERGE_PID=$!
 claim "${MERGE_PID}"
 cat > "${H}/onstart-review-b1" <<EOF
 #!/bin/sh
@@ -170,7 +179,7 @@ check "one whose merge runs past the wait is left, named for the merge, and neve
 review_b1 idle; echo "${NEW}" > "${P}/.swarm/versions/b1"; rm -f "${H}/merge-held"
 sleep 0 & MERGE_PID=$!; wait "${MERGE_PID}" || true
 claim "${MERGE_PID}"
-merge_runs & WATCH_PID=$!
+: > "${LOG}"; merge_runs & WATCH_PID=$!
 upgrade e
 merge_ends "${WATCH_PID}"
 rm -f "${H}/onstart-review-b1"; cp "${H}/b1.md.keep" "${P}/docs/stories/b1.md"
