@@ -556,26 +556,8 @@ check "it prints one line per agent" "b1: 0.21.0 -> ${NEW}|b2: 0.21.0 -> ${NEW}|
 # brief, in a new pane of epic e's tab; it is not resumed, and is named as started fresh. If upgrade
 # left a builder with no session, as it did before, b1 would stay on 0.21.0.
 # restart reads the PRs on story/b1 (gh), origin's default branch, Claude Code's version and opens a
-# pane: stubs for those, in front of the fixture's, which take every other call.
-FB="${H}/fresh-bin"; mkdir -p "${FB}"
-printf '#!/bin/sh\nH="%s"\n' "${H}" | tee "${FB}/herdr" "${FB}/claude" > "${FB}/gh"
-cat >> "${FB}/herdr" <<'STUB'
-case "$1 $2" in
-  "pane close") echo "pane close $3" >> "$H/herdr.log"; grep -v " $3 " "$H/agents" > "$H/agents.new"; mv "$H/agents.new" "$H/agents" ;;
-  "tab create"|"pane split") echo "$*" >> "$H/herdr.log"; echo '{"result":{"root_pane":{"pane_id":"w:f1"},"pane":{"pane_id":"w:f1"}}}' ;;
-  "agent start") "$H/bin/herdr" "$@"; [ "$3" != b1 ] || echo "b1 w:f1 -" >> "$H/agents" ;;   # herdr lists the fresh builder
-  "agent prompt") [ ! -e "$H/freshpromptfail" ] || [ "$3" != w:f1 ] || exit 1; exec "$H/bin/herdr" "$@" ;;   # the fresh builder's brief
-  *) exec "$H/bin/herdr" "$@" ;;
-esac
-STUB
-cat >> "${FB}/claude" <<'STUB'
-[ "$1" != --version ] || { echo "2.1.300 (Claude Code)"; exit 0; }
-exec "$H/bin/claude" "$@"
-STUB
-cat >> "${FB}/gh" <<'STUB'
-case "$1 $2" in "pr list") echo '[]' ;; *) exit 1 ;; esac
-STUB
-chmod +x "${FB}/herdr" "${FB}/claude" "${FB}/gh"
+# pane: stubs for those (upgrade_fixture.sh's fresh_stubs), in front of the fixture's, which take every other call.
+fresh_stubs
 "${GIT[@]}" init -q --bare "${H}/origin.git"; git -C "${P}" remote add origin "${H}/origin.git"; git -C "${P}" push -q origin HEAD
 cp "${P}/.swarm/agents.tsv" "${H}/agents.tsv.fresh"; cp "${H}/agents" "${H}/agents.fresh"
 printf '2026-10-22\tcode\tb1\tclaude\tsonnet\thigh\t-\n' >> "${P}/.swarm/agents.tsv"

@@ -21,7 +21,8 @@
 # after a build that wrote none is compared by its content, a line of a file that looks like a header
 # masks nothing nor passes for another file, nor moves where one ends, a symbolic link is compared by
 # its target, a run-times.tsv row keeps a missing newline, a tree path with a space is replaced in a
-# logged call, the run's own paths in a written file compare clean, and masked names set no order.
+# logged call, the run's own paths in a written file compare clean, masked names set no order, and a
+# backlog conductor's path hash is masked while a changed project name beside it is red.
 # (7) SHARD=i/N splits the fixtures round-robin: the shards together run each once.
 # (8) fx_test_running_lead compares clean when b's fixture starts a second or more after a's, and a PR
 # opened time one second off in b's code is still red.
@@ -58,6 +59,8 @@ for t in "${A}" "${B}"; do
   cp "${REPO}/tests/merge_fixture.sh" "${t}/tests/"
   # The next-step fixtures build on tests/next_fixture.sh, and their auth fixture reads the login transcript.
   cp "${REPO}/tests/next_fixture.sh" "${t}/tests/"
+  # The upgrade fixtures build on tests/upgrade_fixture.sh's scene and stubs.
+  cp "${REPO}/tests/upgrade_fixture.sh" "${t}/tests/"
   mkdir -p "${t}/tests/fixtures"; cp "${REPO}/tests/fixtures/login-expired.jsonl" "${t}/tests/fixtures/"
 done
 
@@ -259,6 +262,11 @@ expect "the stuck record's epoch from before the run" probe_write "probe_write f
 # Two temp files whose names a mask makes the same, their suffixes in the other order on b's side.
 printf 'printf x > tmp/tmp.AAAAAA; printf y > tmp/tmp.ZZZZZZ\n' > "${A}/write.sh"; printf 'printf y > tmp/tmp.AAAAAA; printf x > tmp/tmp.ZZZZZZ\n' > "${B}/write.sh"
 if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "masked names set no order"; else bad "masked names set no order" "$(cat "${ROOT}/why")"; fi
+# A backlog conductor's name, its path hash another on b's side: the same; but a changed project name in it is red.
+printf 'printf "conduct-backlog-my-proj-401d2f\\n" > result\n' > "${A}/write.sh"; printf 'printf "conduct-backlog-my-proj-6c85c4\\n" > result\n' > "${B}/write.sh"
+if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "a backlog conductor's path hash is masked"; else bad "a backlog conductor's path hash is masked" "$(cat "${ROOT}/why")"; fi
+printf 'printf "conduct-backlog-my-prof-6c85c4\\n" > result\n' > "${B}/write.sh"
+expect "a changed project name beside a backlog conductor's masked path hash" probe_write "probe_write files;"
 
 # b at a path with a space: a gh call naming a path under it logs the same line as a's.
 mv "${B}" "${ROOT}/copies/b c"; B="${ROOT}/copies/b c"

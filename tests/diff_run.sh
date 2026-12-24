@@ -178,6 +178,9 @@
 # becomes <seq>, and a value of another shape there is left as it is too.
 # In every stream, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh,
 # its spaces as they are or as %q escapes them) becomes <pid>, the try kept, as that pid is the run's own swarm.sh.
+# In every stream, a backlog conductor's name (`conduct-backlog-<its project's name>-<6 hex digits>`, internal/drive's
+# BacklogConductor) keeps its name and has its 6 hex digits become <hash>: they hash the project's path, which
+# lies under the fixture root and so differs on every run.
 # In every stream too, a UUID (8-4-4-4-12 lowercase hex digits, as a Claude start's session id) becomes
 # <uuid-N>, N numbered by first sight in the run, so one id keeps one token across argv, file names and
 # file contents, and two ids stay apart. The streams are read stdout, stderr, exit, calls:fg, the steps,
@@ -439,6 +442,7 @@ normalize() {
     if ($f =~ m{/\.swarm/versions/[^/]+$} && length $ENV{DR_V}) { s/^\Q$ENV{DR_V}\E$/<version>/ }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
     s/swarm:(?: |\\ )agent(?: |\\ )environment(?: |\\ )ready(?: |\\ )\K\d+(?=\.\d+\b)/<pid>/g;
+    s/\b(conduct-backlog-[a-z0-9-]*?)-[0-9a-f]{6}\b/$1-<hash>/g;
     s{\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b}{exists $fixed{$1} ? $1 : "<uuid-" . ($uid{$1} //= do { push @new, $1; ++$un }) . ">"}ge
       if length $ENV{DR_U};
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }

@@ -113,6 +113,7 @@ turn_over_ended
 unblock_scan
 unblock
 update_checkout
+upgrade_move
 usage
 usage_estimate
 version_newer

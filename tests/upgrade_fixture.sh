@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# upgrade_fixture.sh — sourced by upgrade_test.sh, upgrade_detached_test.sh and upgrade_backlog_test.sh,
-# so that no one of them runs long: a project whose path holds a space, with epic e, its conductor and
+# upgrade_fixture.sh — sourced by upgrade_test.sh, upgrade_detached_test.sh, upgrade_backlog_test.sh,
+# upgrade_reads_test.sh and tests/diff_fixtures_upgrade.sh's fixtures, so that no one of them runs long: a project whose path holds a space, with epic e, its conductor and
 # builders b1 and b2, the stubs, and the helpers their cases use. A file that sources it first sets
 # REPO, SWARM and H (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test
 # reads each test file for that). claude agents --json is a stub printing ${H}/claude.json; with
@@ -8,7 +8,8 @@
 # through ${H}/flip2's, the same way; its call numbered in ${H}/claudehang hangs for 40 seconds, then
 # logs "claude <n> woke", unless killed first. gh is a stub on PATH (see it below). herdr is a stub on PATH: agent list reads ${H}/agents ("<name>
 # <pane> <session>" lines), agent wait says idle at once, process-info shows ${H}/argv-<pane> (in folder
-# "${H}/wt <pane>") until one send-keys sends ctrl+c twice (then a shell), agent start reads a line of
+# "${H}/wt <pane>", its shell_pid ${H}/shell-<pane>'s, else ${H}/shell-idle's, else none) until one
+# send-keys sends ctrl+c twice (then a shell), agent start reads a line of
 # its stdin, brings claude back, runs ${H}/onstart-<name> if there is one (an agent whose session is -
 # has none; process-info fails while ${H}/pifail exists, and claude ignores ctrl+c while ${H}/noexit
 # does), pane run keeps the launch file it runs as ${H}/launch-<pane>, pane wait-output fails while
@@ -20,7 +21,8 @@
 # 40 seconds while ${H}/readhang exists, then logs "agent read woke", unless killed first;
 # agent list fails three times once ${H}/listfail exists, and always while ${H}/listdown does, and once
 # while ${H}/listfail1 does; agent list hangs for 40 seconds once while ${H}/listhang exists, then
-# logs "agent list woke", unless killed first; agent list runs ${H}/onlist once, after printing, once the claude stub's
+# logs "agent list woke", unless killed first; agent list sleeps the seconds ${H}/listslow holds before it prints,
+# while it exists; agent list runs ${H}/onlist once, after printing, once the claude stub's
 # call numbered in ${H}/arm has made ${H}/armed (each claude call logs "claude <n>"); a prompt telling
 # an agent it was restarted fails while ${H}/promptfail exists, and one telling it upgrade could not
 # restart it while ${H}/sayfail does. Every call is logged. Only the case's own run meets agent list's
@@ -83,6 +85,7 @@ case "$1 $2" in
                 [ -z "$mine" ] || [ ! -e "$H/listdown" ] || exit 1
                 [ -z "$mine" ] || [ ! -e "$H/listfail1" ] || { rm -f "$H/listfail1"; exit 1; }
                 [ -z "$mine" ] || [ ! -e "$H/listhang" ] || { rm -f "$H/listhang"; sleep 40; echo "agent list woke" >> "$H/herdr.log"; }
+                [ ! -e "$H/listslow" ] || sleep "$(cat "$H/listslow")"
                 if [ -n "$mine" ] && [ -e "$H/listfail" ]; then   # fails three times, then is gone
                   n=$(($(cat "$H/listfail.count" 2>/dev/null || echo 0) + 1)); echo "$n" > "$H/listfail.count"
                   [ "$n" -lt 3 ] || rm -f "$H/listfail" "$H/listfail.count"; exit 1; fi
@@ -95,7 +98,10 @@ case "$1 $2" in
   "agent read") [ ! -e "$H/readhang" ] || { sleep 40; echo "agent read woke" >> "$H/herdr.log"; } ;;
   "pane process-info") p="$4"; [ -e "$H/pifail" ] && exit 1
                 if [ -e "$H/exited-$p" ]; then echo '{"result":{"process_info":{"foreground_processes":[{"argv":["zsh"]}]}}}'
-                else python3 -c 'import json, sys; print(json.dumps({"result": {"process_info": {"foreground_processes": [{"argv": open(sys.argv[1]).read().splitlines(), "cwd": sys.argv[2]}]}}}))' "$H/argv-$p" "$H/wt $p"; fi ;;
+                else s="$(cat "$H/shell-$p" 2>/dev/null || cat "$H/shell-idle" 2>/dev/null)" || s=""
+                     python3 -c 'import json, sys; i = {"foreground_processes": [{"argv": open(sys.argv[1]).read().splitlines(), "cwd": sys.argv[2]}]}
+if sys.argv[3]: i["shell_pid"] = int(sys.argv[3])
+print(json.dumps({"result": {"process_info": i}}))' "$H/argv-$p" "$H/wt $p" "$s"; fi ;;
   "pane send-keys") p="$3"; n=0; shift 3; for k in "$@"; do [ "$k" = ctrl+c ] && n=$((n + 1)); done
                     [ "$n" -lt 2 ] || [ -e "$H/noexit" ] || touch "$H/exited-$p" ;;   # claude exits on a second ctrl+c at once
   "pane wait-output") [ -e "$H/envfail" ] && exit 1 ;;
@@ -161,6 +167,34 @@ upgrade() { # [epic] — run upgrade --foreground from the project, its output i
     SWARM_UPGRADE_STOP_MS="${STOP_MS:-600000}" SWARM_SLEEP_SCALE="${SCALE:-0.01}" \
     bash "${SWARM}" upgrade "$@" --foreground > "${H}/out" 2>&1) || rc=$?
   echo 0 > "${H}/run"
+}
+
+# fresh_stubs — the stubs a no-session builder's fresh start (swarm.sh restart <slug>) needs, in
+# ${H}/fresh-bin (FB), to go first on PATH: restart reads the PRs on story/<slug> (gh pr list, []),
+# Claude Code's version and opens a pane, and every other call goes to the stubs above. herdr's pane
+# close logs and drops the pane from ${H}/agents; tab create and pane split give pane w:f1; an agent
+# start of b1 lists the fresh builder in w:f1, with no session; its brief's prompt fails while
+# ${H}/freshpromptfail exists.
+fresh_stubs() {
+  FB="${H}/fresh-bin"; mkdir -p "${FB}"
+  printf '#!/bin/sh\nH="%s"\n' "${H}" | tee "${FB}/herdr" "${FB}/claude" > "${FB}/gh"
+  cat >> "${FB}/herdr" <<'STUB'
+case "$1 $2" in
+  "pane close") echo "pane close $3" >> "$H/herdr.log"; grep -v " $3 " "$H/agents" > "$H/agents.new"; mv "$H/agents.new" "$H/agents" ;;
+  "tab create"|"pane split") echo "$*" >> "$H/herdr.log"; echo '{"result":{"root_pane":{"pane_id":"w:f1"},"pane":{"pane_id":"w:f1"}}}' ;;
+  "agent start") "$H/bin/herdr" "$@"; [ "$3" != b1 ] || echo "b1 w:f1 -" >> "$H/agents" ;;   # herdr lists the fresh builder
+  "agent prompt") [ ! -e "$H/freshpromptfail" ] || [ "$3" != w:f1 ] || exit 1; exec "$H/bin/herdr" "$@" ;;   # the fresh builder's brief
+  *) exec "$H/bin/herdr" "$@" ;;
+esac
+STUB
+  cat >> "${FB}/claude" <<'STUB'
+[ "$1" != --version ] || { echo "2.1.300 (Claude Code)"; exit 0; }
+exec "$H/bin/claude" "$@"
+STUB
+  cat >> "${FB}/gh" <<'STUB'
+case "$1 $2" in "pr list") echo '[]' ;; *) exec "$H/bin/gh" "$@" ;; esac
+STUB
+  chmod +x "${FB}/herdr" "${FB}/claude" "${FB}/gh"
 }
 
 fails=0
