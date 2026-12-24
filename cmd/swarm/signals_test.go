@@ -505,3 +505,69 @@ func TestLeadQuietIgnoresAllFour(t *testing.T) {
 		t.Errorf("the child ended %s, want exit 0", c.state())
 	}
 }
+
+// signalsEndGrace is the grace the group-end cases give signalsEndGroup.
+const signalsEndGrace = 500 * time.Millisecond
+
+// signalsEndFixture is the child the group-end case a TERM ends runs: it prints armed, then sleeps.
+// Go's runtime takes TERM at its default whatever the child inherits, where a sh would keep a TERM this
+// test process ignores (ignoreStops) ignored, and live through it.
+const signalsEndFixture = "signals-end-fixture"
+
+func init() {
+	register(signalsEndFixture, entry{fixture: true, run: func(c *call) int {
+		_, _ = fmt.Fprintln(c.stdout, "armed")
+		time.Sleep(childWait)
+		return 1
+	}})
+}
+
+// If signalsEndGroup sends the group no TERM, sends no KILL once grace has passed on a child that
+// ignores the TERM, or waits out grace on a child the TERM ended, this goes red.
+func TestSignalsEndGroupEndsTheGroup(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		argv []string
+		by   syscall.Signal // the signal that is to end the child
+	}{
+		{"a TERM ends it at once", []string{os.Args[0], signalsEndFixture}, syscall.SIGTERM},
+		{"deaf to a TERM, a KILL after grace", []string{"sh", "-c", "trap '' TERM; echo armed; exec sleep 60"}, syscall.SIGKILL},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cmd := exec.Command(tc.argv[0], tc.argv[1:]...)
+			cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "SWARMDEV_") }), runMainEnv+"=1")
+			cmd.SysProcAttr = signalsGroupAttr()
+			out, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			// armed comes once the trap, or Go's runtime, is in, so the TERM below finds it.
+			line, err := bufio.NewReader(out).ReadString('\n')
+			waited := make(chan struct{})
+			go func() { _ = cmd.Wait(); close(waited) }()
+			t.Cleanup(func() { _ = signalsKillGroup(cmd.Process.Pid); <-waited })
+			if line != "armed\n" {
+				t.Fatalf("the child printed %q, %v; want armed", line, err)
+			}
+			start := time.Now()
+			signalsEndGroup(cmd.Process.Pid, signalsEndGrace, 10*time.Millisecond)
+			took := time.Since(start)
+			select {
+			case <-waited:
+			case <-time.After(5 * time.Second):
+				t.Fatalf("the child still runs 5 s after signalsEndGroup returned, %v after it began", took)
+			}
+			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !ws.Signaled() || ws.Signal() != tc.by {
+				t.Errorf("the child ended %s; want it ended by %v", cmd.ProcessState, tc.by)
+			}
+			if deaf := tc.by == syscall.SIGKILL; deaf != (took >= signalsEndGrace) {
+				t.Errorf("signalsEndGroup took %v; want %v at least only for a child deaf to its TERM", took, signalsEndGrace)
+			}
+		})
+	}
+}
