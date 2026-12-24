@@ -66,12 +66,17 @@ upg_after() { printf '%s\n' "$1" >> "${H}/after.sh"; }
 # .swarm/inbox/*.upgrade. Dates, a time of day, the run's temp folder, the project path and ${H} are
 # masked (diff_run.sh masks the tree's version), and so are --seq values and how long a state read went unanswered. The log and each run's
 # output files are removed once printed, and it exits as the last run did.
+# A line that ends `child setpgid (<pid> to <pid>): Operation not permitted` is dropped: bash says it, on
+# macOS at times, of the child upgrade_group starts under set -m, when that child and its parent both set
+# the child's process group at once. It is the shell's line and no line of upgrade's: one run in many
+# holds it, and the binary says none.
 upg_cmd() {
   { printf '#!/usr/bin/env bash\nP=%q H=%q SWARM=%q NEW=%q\n' "${P}" "${H}" "${SWARM}" "${NEW}"
     cat <<'RUN'
 mask() { sed -E -e "s#${P}#<project>#g" -e "s#${H}#<h>#g" -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2}:[0-9]{2})?/<date>/g' \
   -e 's/swarm-upgrade-run\.[A-Za-z0-9]+/swarm-upgrade-run.<tmp>/g' -e 's/--seq [0-9]+/--seq <seq>/g' \
-  -e 's/(no answer [0-9]+ times in a row, over )[0-9]+s/\1<n>s/g'; }
+  -e 's/(no answer [0-9]+ times in a row, over )[0-9]+s/\1<n>s/g' \
+  -e '/child setpgid \([0-9]+ to [0-9]+\): Operation not permitted$/d'; }
 rc=0 n=0 runs=$#
 for run in "$@"; do
   rc=0 n=$((n + 1)) vars=()
