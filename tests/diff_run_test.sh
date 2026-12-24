@@ -256,6 +256,17 @@ stuck "${B}" '$(($(date +%s) + 1))' prompt
 expect "a changed word beside the stuck record's masked epoch" probe_write "probe_write files;"
 stuck "${A}" 1790000000 -; stuck "${B}" 1790000001 -
 expect "the stuck record's epoch from before the run" probe_write "probe_write files;"
+# .swarm/lead/events-at: its offset is the size of the tree's plugin.json here, so a version a character longer
+# moves it by one byte, as v0.48.10 did. The offset is masked; its second field, the inode, is not.
+# shellcheck disable=SC2016 # write.sh's own shell expands $0
+EA='mkdir -p .swarm/lead; printf "%s %s\\n" "$(wc -c < "$(dirname "$0")/.claude-plugin/plugin.json" | tr -d " ")" INODE > .swarm/lead/events-at'
+printf '%s\n' "${EA//INODE/42}" > "${A}/write.sh"; printf '%s\n' "${EA//INODE/42}" > "${B}/write.sh"
+mutate "${B}" .claude-plugin/plugin.json '"version": "0.48.9"' '"version": "0.48.10"'
+if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "events-at's offset is masked when the plugin versions differ in length"
+else bad "events-at's offset is masked when the plugin versions differ in length" "$(cat "${ROOT}/why")"; fi
+restore
+printf '%s\n' "${EA//INODE/43}" > "${B}/write.sh"
+expect "events-at's inode is not masked" probe_write "probe_write files;"
 # Two temp files whose names a mask makes the same, their suffixes in the other order on b's side.
 printf 'printf x > tmp/tmp.AAAAAA; printf y > tmp/tmp.ZZZZZZ\n' > "${A}/write.sh"; printf 'printf y > tmp/tmp.AAAAAA; printf x > tmp/tmp.ZZZZZZ\n' > "${B}/write.sh"
 if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "masked names set no order"; else bad "masked names set no order" "$(cat "${ROOT}/why")"; fi
