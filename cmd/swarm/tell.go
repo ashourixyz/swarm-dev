@@ -38,6 +38,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/tellqueue"
 	"github.com/redscaresu/swarm-dev/internal/tellrounds"
 	"github.com/redscaresu/swarm-dev/internal/tells"
+	"github.com/redscaresu/swarm-dev/internal/upgradestate"
 )
 
 const (
@@ -53,8 +54,6 @@ const (
 	tellQueueDir    = ".swarm/tells"         // TELL_QUEUE under the project
 	tellWakeVar     = "SWARM_NOTE_WAKE_SECS" // NOTE_WAKE_SECS's variable
 	tellWakeDefault = 60
-	// tellUpgradeHerdr hands `_upgrade-state` the list the Go read, as lifecycle.sh's upgrade_herdr reads it.
-	tellUpgradeHerdr = "UPGRADE_HERDR"
 	// tellPaneRead is the wait's bound on a pane read (paneCheckBound), which outage_stopped read the pane within.
 	tellPaneRead = 10 * time.Second
 	// tellBriefRetries and tellStartBackoff are BRIEF_RETRIES and START_BACKOFF, deliver_prompt's.
@@ -130,7 +129,7 @@ type tellWire struct {
 	upgraded *tellUpgrade
 }
 
-// tellUpgrade is one `_upgrade-state` read: its word, and whether its bound cut it.
+// tellUpgrade is one read of the conductor's state (tellState): its word, and whether its bound cut it.
 type tellUpgrade struct {
 	state string
 	cut   bool
@@ -389,24 +388,76 @@ func (w *tellWire) read(c *call, bound time.Duration, name string, args ...strin
 	return strings.TrimRight(b.String(), "\n"), ok
 }
 
-// upgradeState is the `_upgrade-state` arm. With --herdr-wait the arm gets the list the Go read within
-// it as UPGRADE_HERDR and runs bounded at it; a list or arm that bound cuts gives cut, which reads as
-// busy. Without, it runs bare, as bash's note ran it.
+// upgradeState is upgrade_state <name> <pane> in process (tellState). With --herdr-wait it hands State
+// the list the Go read within it, and each read runs bounded at it; a list or read that bound cuts gives
+// cut, which reads as busy. Without, State reads herdr's list itself, each read within UPGRADE_READ_MS.
 func (w *tellWire) upgradeState(name, pane string) (string, bool) {
-	if w.wait == 0 {
-		out, _ := w.read(w.c, 0, "_upgrade-state", name, pane)
-		return out, false
+	var list []byte
+	if w.wait > 0 {
+		var err error
+		if list, err = w.runner.Agents(w.wait); err != nil {
+			return "", true
+		}
 	}
-	list, err := w.runner.Agents(w.wait)
-	if err != nil {
-		return "", true
+	return tellState(w.c, list, w.wait, name, pane)
+}
+
+// tellState is upgradestate's State for name in pane over the frame's agents.tsv, resume commands and
+// session logs, and list, herdr's agent list the caller read (none: State reads it now). With wait, the
+// whole read runs within it, as the bridged arm did: each herdr and claude read gets the time left, and
+// one past it fails at once. With none, each read runs within UPGRADE_READ_MS (tellStateBound). cut is
+// a read that wait cut off, never set with no wait, where a cut read is a failed one, as bash's
+// upgrade_state read it.
+func tellState(c *call, list []byte, wait time.Duration, name, pane string) (state string, cut bool) {
+	resume, _ := c.frame.resumeDir() // none: no resume command moves the session
+	all, stop := context.WithCancel(context.Background())
+	if wait > 0 {
+		all, stop = context.WithTimeout(all, wait)
 	}
-	c := w.c.bridgeWith(bridgeVars{set: []string{tellUpgradeHerdr + "=" + strings.TrimRight(string(list), "\n")}})
-	var b bytes.Buffer
-	if w.arm(c, &b, w.wait, "_upgrade-state", name, pane) == bridgeCutExit {
-		return "", true
+	defer stop()
+	timedOut := false
+	cutErr := func(ctx context.Context, err error) error {
+		if err != nil && ctx.Err() != nil {
+			timedOut = true
+			return upgradestate.ErrCut
+		}
+		return err
 	}
-	return strings.TrimRight(b.String(), "\n"), false
+	r := herdr.Runner{Group: true, Ctx: all}
+	d := upgradestate.Deps{
+		Store: c.store, AgentsLog: c.frame.agentsLog, ResumeDir: resume, Projects: c.frame.claudeProjects,
+		Bound: tellStateBound(c, wait), Herdr: list, Stderr: c.stderr,
+		ReadHerdr: func(b time.Duration) ([]byte, error) {
+			ctx, cancel := context.WithTimeout(all, b)
+			defer cancel()
+			out, err := herdr.Runner{Group: true, Ctx: ctx}.Agents(b)
+			return out, cutErr(ctx, err)
+		},
+		ReadPane: func(pane string, b time.Duration) (string, error) {
+			text, cutOff, err := r.ReadPane(pane, b)
+			if cutOff || err != nil && all.Err() != nil {
+				timedOut = true
+				return "", upgradestate.ErrCut
+			}
+			return text, err
+		},
+		ReadClaude: func(b time.Duration) ([]byte, error) {
+			ctx, cancel := context.WithTimeout(all, b)
+			defer cancel()
+			out, err := r.ClaudeAgents(ctx)
+			return out, cutErr(ctx, err)
+		},
+	}
+	state = d.State(name, pane)
+	return state, timedOut && wait > 0
+}
+
+// tellStateBound is wait when it is set, else UPGRADE_READ_MS (upgrade_status.go's upgradeStatusBound).
+func tellStateBound(c *call, wait time.Duration) time.Duration {
+	if wait > 0 {
+		return wait
+	}
+	return upgradeStatusBound(c)
 }
 
 // note is tell_agent's note branch: internal/notes' Note, a gone conductor refused as tell_gone does.
@@ -440,7 +491,7 @@ func (w *tellWire) noteSender() string {
 	return ""
 }
 
-// noteDeps is notes' Deps: the queue's note_lock, the conductor's state through `_upgrade-state` (its
+// noteDeps is notes' Deps: the queue's note_lock, the conductor's state read in process (its
 // first read NoteGone's), between_turns, conduct_epic (conductorEpic), a prompt sent once, cut at --herdr-wait when
 // the tell has it (bound_herdr cut bash's there), and the later wake started as a detached
 // `_note-wake`, given --herdr-wait too.

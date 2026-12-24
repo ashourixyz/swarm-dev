@@ -417,7 +417,8 @@ written() {
 }
 
 # normalize <tree> <tree as given> <run dir> <version> [file] — stdin with the replacements and masks
-# above; with [file], stdin is that file's content, and its own masks apply.
+# above; with [file], stdin is that file's content, and its own masks apply (events-at's leading byte
+# offset, which a longer plugin version moves, becomes <offset>; its inode is compared).
 # A calls:<name> stream in place of [file] gets a call's masks. The UUID mask's state is the file
 # run_one's UUIDS names (none, and no mask, when it is unset), and the stuck record's mask starts at its SINCE.
 normalize() {
@@ -437,6 +438,7 @@ normalize() {
     s/\b(tmp|swarm-[a-z]+(?:-[a-z]+)*)\.[A-Za-z0-9]{6,}\b/$1.<tmp>/g;
     if ($f =~ m{/pid$}) { s/^\d+$/<pid>/ }
     if ($f =~ m{/\.swarm/versions/[^/]+$} && length $ENV{DR_V}) { s/^\Q$ENV{DR_V}\E$/<version>/ }
+    if ($f =~ m{/\.swarm/lead/events-at$}) { s/^\d+(?= )/<offset>/ }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
     s/swarm:(?: |\\ )agent(?: |\\ )environment(?: |\\ )ready(?: |\\ )\K\d+(?=\.\d+\b)/<pid>/g;
     s{\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b}{exists $fixed{$1} ? $1 : "<uuid-" . ($uid{$1} //= do { push @new, $1; ++$un }) . ">"}ge

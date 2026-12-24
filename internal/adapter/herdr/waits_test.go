@@ -12,7 +12,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// waitsCalls is each Waits method, its bound given, with the argv bash's wait passes herdr for it.
+// waitsCalls is each Waits method, its bound given, with the argv bash's wait passes herdr for it, and
+// upgrade's two (upgrade_idle's wait and upgrade_one's ctrl+c pair).
 var waitsCalls = []struct {
 	name string
 	call func(bound time.Duration) iface.HerdrCall
@@ -21,6 +22,12 @@ var waitsCalls = []struct {
 	{"AgentWait", func(b time.Duration) iface.HerdrCall { return Runner{}.AgentWait("w1-2", 90000, b) }, []string{"agent", "wait", "w1-2", "--timeout", "90000"}},
 	{"SendKeys", func(b time.Duration) iface.HerdrCall { return Runner{}.SendKeys("w1-2", "1 Enter", b) }, []string{"pane", "send-keys", "w1-2", "1 Enter"}},
 	{"ProcessInfo", func(b time.Duration) iface.HerdrCall { return Runner{}.ProcessInfo("w1-2", b) }, []string{"pane", "process-info", "--pane", "w1-2"}},
+	{"AgentWaitIdle", func(b time.Duration) iface.HerdrCall { return Runner{}.AgentWaitIdle("w1-2", 90000, b) },
+		[]string{"agent", "wait", "w1-2", "--until", "idle", "--until", "done", "--timeout", "90000"}},
+	{"SendKeysEach", func(b time.Duration) iface.HerdrCall {
+		return Runner{}.SendKeysEach("w1-2", []string{"ctrl+c", "ctrl+c"}, b)
+	},
+		[]string{"pane", "send-keys", "w1-2", "ctrl+c", "ctrl+c"}},
 }
 
 // If a method changed herdr's arguments, the stub's echo would differ, and herdr would wait on, type

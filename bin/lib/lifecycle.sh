@@ -954,8 +954,7 @@ UPGRADE_UNWIND_SECONDS=10
 # made once the closed check ran (upgrade_reread); why, a failed restart's; limit, made when the
 # rounds reach UPGRADE_WAIT_MS; and ended, made when they ran to their end (upgrade_work). UPGRADE_SAID: how
 # upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's agent list, read once per
-# round (upgrade_herdr); one in the environment stands, as the binary's tell sets it for the
-# _upgrade-state arm to the list it read. An agent never gets it (AGENT_ENV).
+# round (upgrade_herdr); one in the environment stands. An agent never gets it (AGENT_ENV).
 # UPGRADE_REOPENED: the conductors the last reread reopened (upgrade_reopen), space-separated.
 # UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
 # UPGRADE_HALT: the run's end, in milliseconds since the epoch: its start plus UPGRADE_WAIT_MS and

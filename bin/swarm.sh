@@ -643,7 +643,6 @@ dispatch() {
   case "${cmd}" in
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
     # findings_goal and record_incident it ran bare, under set -e.
-    _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;

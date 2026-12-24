@@ -3,8 +3,9 @@
 # (cmd/swarm/conductor_note.go, internal/conductornote), which bash's conductor_note (bin/lib/merge.sh)
 # runs. It is for tests/nopy_test.sh, which bars python3, awk, sed and perl for it: the tree's binary,
 # run straight, with the SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk.
-# SWARMDEV_HOME names a stub plugin root for the same reason: its swarm.sh answers the two bash reads a
-# note makes, _conduct-epic (e) and _upgrade-state (busy, so no prompt goes and no later wake runs).
+# SWARMDEV_HOME names a stub plugin root for the same reason: its swarm.sh answers the bash read a note
+# makes, _conduct-epic (e). The conductor's state is read in process: herdr lists its session, which
+# Claude Code (notes_claude) reads as waiting, so it is busy, no prompt goes and no later wake runs.
 # A tree with no bin/ported/_conductor-note makes the same herdr calls and prints CN_LINES;
 # tests/merge_note_test.sh and tests/handover_note_test.sh hold the command itself.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
@@ -24,6 +25,15 @@ while IFS= read -r line; do case "${line}" in ""|"From the lead ("*) ;; *) print
 "$1" _conductor-note f "$2" s2 || exit 1
 rm -rf .swarm/inbox .swarm/state/watch-seen'
 
+# notes_claude — ${ROOT}/bin/claude, whose agents --json lists session sc waiting: a word State reads
+# as busy with no further read. tests/diff_fixtures_story_note.sh and diff_fixtures_ready_tell.sh take
+# it too.
+notes_claude() {
+  mkdir -p "${ROOT}/bin"
+  printf '%s\n' '#!/bin/sh' "echo '[{\"sessionId\": \"sc\", \"status\": \"waiting\"}]'" > "${ROOT}/bin/claude"
+  chmod +x "${ROOT}/bin/claude"
+}
+
 # conduct-e runs in w:7 for epic e, which has no story left, so its note ends with the finish: line;
 # epic f has no conductor.
 fx_conductor_note_body() {
@@ -34,11 +44,12 @@ fx_conductor_note_body() {
   echo "w:7 conduct-e" > "${p}/.swarm/state/e"
   echo "The PR merged." > "${ROOT}/note"
   # shellcheck disable=SC2016 # the stub's own bash expands $1 and $*
-  printf '%s\n' 'case "$1" in _conduct-epic) echo e ;; _upgrade-state) echo busy ;;' \
+  printf '%s\n' 'case "$1" in _conduct-epic) echo e ;;' \
     '  *) echo "stub swarm.sh: no answer for $*" >&2; exit 1 ;; esac' > "${home}/bin/swarm.sh"
   # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2
   printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "agent list" ] || exit 1' \
-    'echo "{\"result\":{\"agents\":[{\"name\":\"conduct-e\",\"pane_id\":\"w:7\",\"agent_status\":\"working\"}]}}"' > "${ROOT}/herdr-stub"
+    'echo "{\"result\":{\"agents\":[{\"name\":\"conduct-e\",\"pane_id\":\"w:7\",\"agent_status\":\"working\",\"agent_session\":{\"value\":\"sc\"}}]}}"' > "${ROOT}/herdr-stub"
+  notes_claude
   chmod +x "${ROOT}/herdr-stub"
   FX_CWD="${p}"; FX_HERDR="${ROOT}/herdr-stub"; FX_CALLS=("herdr agent list"); FX_EXPECT="${CN_NOTED}"
   if [[ ! -f "${TREE}/bin/ported/_conductor-note" ]]; then
@@ -47,7 +58,7 @@ fx_conductor_note_body() {
 printf "%s\n" "$1"' _ "${CN_LINES}")
     return 0
   fi
-  FX_ENV=("SWARMDEV_HOME=${home}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_STATE_DIR=${p}/.swarm/state"
+  FX_ENV=("PATH=${ROOT}/bin:${PATH}" "SWARMDEV_HOME=${home}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_STATE_DIR=${p}/.swarm/state"
     "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv"
     "SWARMDEV_AGENT_KINDS=code docs" SWARM_NOTE_HERDR_WAIT=20)
   FX_CMD=(bash -c "${CN_BODY}" _ "$(config_bin)" "${ROOT}/note")
