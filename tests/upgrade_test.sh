@@ -69,7 +69,7 @@ check "b2, an npm install brought back once already, restarts with one --resume 
 check "the conductor restarts with --resume too" "yes" "$(has '-- --resume sc --model opus' "$(calls 'agent start conduct-e')")"
 check "another epic's builder, and an agent whose newest record is codex, are left alone" "" "$(grep -E 'w:x1|x1 |w:r|review-b1' "${LOG}" | grep -v '^agent list' || true)"
 check "each restart's PATH starts at this version's bin, both older versions' roots gone, swarm-dev-pre's too, a shared folder kept" "yes|0|0|1" \
-  "$(has "export PATH=$(printf %q "${REPO}/bin"):" "$(cat "${H}/launch-w:b1")")|$(grep -c 'old/0.21.0' "${H}/launch-w:b1" || true)|$(grep -c 'swarm-dev-pre' "${H}/launch-w:b1" || true)|$(grep -c "${H}/shared" "${H}/launch-w:b1" || true)"
+  "$(has "export PATH=$(printf %q "${REPO}/bin"):" "$(cat "${H}/launch-w:b1")")|$(grep -c 'old/0.21.0' "${H}/launch-w:b1" || true)|$(grep -cF "${PRE}" "${H}/launch-w:b1" || true)|$(grep -c "${H}/shared" "${H}/launch-w:b1" || true)"
 check "the resume command is this version's, with --resume" "yes" \
   "$(has $'claude\n--resume\ns1\n--model' "$(cat "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/s1.argv")")"
 check "herdr gets each restarted agent's resume command, as at its start" "yes" \

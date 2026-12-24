@@ -42,8 +42,8 @@ mkdir -p "${P}/docs/epics" "${P}/docs/stories" "${P}/.swarm/state" "${P}/.swarm/
 PRE="${H}/cache/swarm-dev-pre/swarm-dev/0.22.0"
 mkdir -p "${H}/old/0.21.0/.claude-plugin" "${PRE}/bin" "${PRE}/.claude-plugin" "${H}/shared"; echo '{"version":"0.21.0"}' > "${H}/old/0.21.0/.claude-plugin/plugin.json"
 echo '{"version":"0.22.0"}' > "${PRE}/.claude-plugin/plugin.json"
-for d in "${H}/old/0.21.0/bin" "${PRE}/bin" "${H}/shared"; do printf '#!/bin/sh\n' > "${d}/swarm.sh"; chmod +x "${d}/swarm.sh"; done
-printf '#!/bin/sh\n' > "${PRE}/swarm"; chmod +x "${PRE}/swarm"
+for d in "${H}/old/0.21.0/bin" "${H}/shared"; do printf '#!/bin/sh\n' > "${d}/swarm.sh"; chmod +x "${d}/swarm.sh"; done
+printf '#!/bin/sh\n' | tee "${PRE}/bin/swarm.sh" > "${PRE}/swarm"; chmod +x "${PRE}/bin/swarm.sh" "${PRE}/swarm"
 GIT=(git -c user.name=t -c user.email=t@t)
 git -C "${P}" init -q
 printf -- '---\nstatus: active\n---\n\n# e\n' > "${P}/docs/epics/e.md"
