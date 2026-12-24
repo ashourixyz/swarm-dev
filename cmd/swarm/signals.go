@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/leadwait"
 )
 
@@ -23,6 +24,10 @@ import (
 // It also holds the parts of the bridge's bounded form (bridge.go's bridgeWithin): the attribute that
 // starts bash in a process group of its own, the TERM and the kill of that whole group, and the check
 // that it has emptied. bridge.go assigns the one and calls the others, so it imports no syscall.
+//
+// And upgrade's group end and guard: signalsEndGroup, the TERM, the read and the KILL bridgeWithin
+// and upgrade's rounds end a group with; signalsJoinGroupAttr, which puts a call in the group the
+// guard leads; and signalsTermExit, the guard's TERM (upgrade_guard.go).
 //
 // And it holds signalsIgnorePipe, which next runs before it prints, as next_report's trap '' PIPE
 // did: a reader that stops after the step's first line leaves next exiting 0. status runs it too, so
@@ -191,6 +196,49 @@ func signalsKillGroup(pgid int) error {
 		return os.ErrProcessDone
 	}
 	return err
+}
+
+// signalsJoinGroupAttr is the start attribute that puts a program in the process group pgid, as
+// upgrade_guard's setpgrp joined the group of upgrade's rounds (bin/lib/lifecycle.sh): each call of the
+// rounds joins the group its guard leads (upgrade_guard.go), so the guard's KILL of that group ends it.
+// The start fails when no process of this session is left in the group.
+func signalsJoinGroupAttr(pgid int) *syscall.SysProcAttr {
+	return &syscall.SysProcAttr{Setpgid: true, Pgid: pgid}
+}
+
+// signalsEndGroup ends the process group pgid leads, as upgrade_end_group does (bin/lib/lifecycle.sh):
+// it sends the group SIGTERM (signalsTermGroup) and reads every poll until it is empty
+// (signalsGroupGone) or grace has passed, then sends SIGKILL (signalsKillGroup) to what is left, a call
+// that does not end on a TERM, and reads again for up to grace. A member this process started stays in
+// the group until it is waited for, so the caller waits for its own child alongside. bridgeWithin ends
+// bash's group with it; upgrade's rounds are to end theirs with it, grace UPGRADE_KILL_SECONDS.
+func signalsEndGroup(pgid int, grace, poll time.Duration) {
+	_ = signalsTermGroup(pgid)
+	signalsGroupWait(pgid, grace, poll)
+	_ = signalsKillGroup(pgid)
+	signalsGroupWait(pgid, grace, poll)
+}
+
+// signalsGroupWait reads every poll whether the group pgid leads is empty, and returns once it is or
+// grace has passed.
+func signalsGroupWait(pgid int, grace, poll time.Duration) {
+	until, stop := context.WithTimeout(context.Background(), grace)
+	defer stop()
+	for !signalsGroupGone(pgid) && until.Err() == nil {
+		clock.Sleep(poll)
+	}
+}
+
+// signalsTermExit has a TERM end the process at once with exit 0, as upgrade_guard's perl ended on
+// `$SIG{TERM} = sub { exit 0 }`: upgrade's stop TERMs its guard (upgrade_guard.go), which then kills
+// nothing.
+func signalsTermExit(exit func(int)) {
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGTERM)
+	go func() {
+		<-caught
+		exit(0)
+	}()
 }
 
 // signalsSessionAttr is the start attribute that puts a program in a new session, and so a new process

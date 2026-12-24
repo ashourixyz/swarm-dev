@@ -1,0 +1,131 @@
+{
+ "note": "recorded from bin/lib/lifecycle.sh's upgrade_path, run with PATH and its plugin root set to ROOT/new over the files below made under a temp folder, ROOT here: its stdout",
+ "files": [
+  {
+   "path": "ROOT/shared/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "ROOT/old/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "ROOT/old/.claude-plugin/plugin.json",
+   "kind": "plain"
+  },
+  {
+   "path": "ROOT/cache/swarm-dev-pre/swarm-dev/0.48.8/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "ROOT/cache/swarm-dev-pre/swarm-dev/0.48.8/.claude-plugin/plugin.json",
+   "kind": "plain"
+  },
+  {
+   "path": "ROOT/new/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "ROOT/new/.claude-plugin/plugin.json",
+   "kind": "plain"
+  },
+  {
+   "path": "ROOT/plain/bin/swarm.sh",
+   "kind": "plain"
+  },
+  {
+   "path": "ROOT/plain/.claude-plugin/plugin.json",
+   "kind": "plain"
+  },
+  {
+   "path": "ROOT/dirjson/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "ROOT/dirjson/.claude-plugin/plugin.json",
+   "kind": "dir"
+  },
+  {
+   "path": "ROOT/with space/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "ROOT/with space/.claude-plugin/plugin.json",
+   "kind": "plain"
+  }
+ ],
+ "cases": [
+  {
+   "case": "keeps a shared folder with a lone swarm.sh",
+   "path": "ROOT/shared/bin:/usr/bin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:ROOT/shared/bin:/usr/bin\n"
+  },
+  {
+   "case": "drops an old root's bin",
+   "path": "/usr/bin:ROOT/old/bin:/bin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:/usr/bin:/bin\n"
+  },
+  {
+   "case": "drops a swarm-dev-pre cache root's bin",
+   "path": "ROOT/cache/swarm-dev-pre/swarm-dev/0.48.8/bin:/usr/bin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:/usr/bin\n"
+  },
+  {
+   "case": "drops empty entries",
+   "path": ":/usr/bin::/bin:",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:/usr/bin:/bin\n"
+  },
+  {
+   "case": "puts home's bin first and drops it later",
+   "path": "/usr/bin:ROOT/new/bin:/bin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:/usr/bin:/bin\n"
+  },
+  {
+   "case": "keeps a swarm.sh that is not executable",
+   "path": "ROOT/plain/bin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:ROOT/plain/bin\n"
+  },
+  {
+   "case": "keeps a plugin.json that is a folder",
+   "path": "ROOT/dirjson/bin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:ROOT/dirjson/bin\n"
+  },
+  {
+   "case": "drops a root with a space in its path",
+   "path": "ROOT/with space/bin:/usr/bin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:/usr/bin\n"
+  },
+  {
+   "case": "keeps a folder that does not exist",
+   "path": "ROOT/missing/bin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:ROOT/missing/bin\n"
+  },
+  {
+   "case": "an empty PATH",
+   "path": "",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin\n"
+  },
+  {
+   "case": "all at once",
+   "path": "ROOT/old/bin::ROOT/shared/bin:ROOT/cache/swarm-dev-pre/swarm-dev/0.48.8/bin:/usr/bin:ROOT/new/bin:",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:ROOT/shared/bin:/usr/bin\n"
+  },
+  {
+   "case": "reads up to the first newline",
+   "path": "/usr/bin:/bin\n/sbin",
+   "home": "ROOT/new",
+   "want": "ROOT/new/bin:/usr/bin:/bin\n"
+  }
+ ]
+}

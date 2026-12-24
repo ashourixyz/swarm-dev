@@ -1,0 +1,1363 @@
+{
+ "recorded_with": "tests' recorder over bin/lib/lifecycle.sh's upgrade_reread, upgrade_skip_gone, upgrade_will_move, upgrade_whats_new_once, upgrade_whats_new, upgrade_read_herdr, upgrade_list, upgrade_open, upgrade_epic, upgrade_reviewer and upgrade_want, with every other function stubbed as list_test.go fakes it",
+ "cases": [
+  {
+   "case": "newest record and its kind",
+   "agents": "2026-12-24T10:00:00Z\tcode\tc\tclaude\topus\thigh\tsess-c\n2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\tcode\tb\tcodex\topus\thigh\tsess-b\n2026-12-24T10:00:00Z\tcode\ta\tcodex\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\tcode\tb\tclaude\topus\thigh\tsess-b\n2026-12-24T10:00:00Z\tconduct\tc\tclaude\topus\thigh\tsess-c\n2026-12-24T10:00:00Z\tcode\te\tclaude\topus\thigh\n2026-12-24T10:00:00Z\tcode\tf\tclaude\topus\thigh\tsess-f\n2026-12-24T10:00:00Z\tcode\tg\tclaude\topus\thigh\tsess-g\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {
+    "c": "0.2.0",
+    "b": "0.1.0"
+   },
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}, {\"name\": \"e\", \"pane_id\": \"w1:p4\", \"agent_status\": \"idle\"}, {\"name\": \"f\", \"pane_id\": \"w2:p1\", \"agent_status\": \"idle\"}, {\"name\": \"g\", \"pane_id\": \"w1:p9\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: b\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "c\tw1:p3\tconduct\tnew\nb\tw1:p2\tcode\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "want names the agents moved",
+   "agents": "2026-12-24T10:00:00Z\tcode\tx1\tclaude\topus\thigh\tsess-x1\n2026-12-24T10:00:00Z\tcode\ty1\tclaude\topus\thigh\tsess-y1\n2026-12-24T10:00:00Z\tconduct\tconduct-e1\tclaude\topus\thigh\tsess-conduct-e1\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": " conduct-e1 x1 review-x1 ",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"x1\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"y1\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"conduct-e1\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: x1 conduct-e1\n[closed check:  conduct-e1 x1 review-x1 ]\n",
+     "err": "",
+     "code": 0,
+     "list": "x1\tw1:p1\tcode\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "first pane of a name herdr lists twice",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w2:p7\", \"agent_status\": \"idle\"}, {\"name\": \"a\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"a\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: a\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p2\tcode\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "an agent that is no object lists none",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\"}, 3]}}"
+   ],
+   "gone": [
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: none (no agent in its scope is on a version older than 0.2.0)\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": ""
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "closed agent named before the closed check",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\tcode\tb\tclaude\topus\thigh\tsess-b\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    [],
+    []
+   ],
+   "close": [
+    "a"
+   ],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: a b\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\told\n"
+    },
+    {
+     "out": "[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "closed-a",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "first read fails",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "FAIL",
+    "FAIL",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}]}}",
+    "CUT",
+    "not json"
+   ],
+   "gone": [
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: not known, as herdr's agent list could not be read before the first round\n",
+     "err": "",
+     "code": 1,
+     "list": ""
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1,
+     "list": ""
+    },
+    {
+     "out": "[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\n"
+    },
+    {
+     "out": "herdr agent list did not answer within 20s, so this read of it failed\n",
+     "err": "",
+     "code": 1,
+     "list": "a\tw1:p1\tcode\told\n"
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1,
+     "list": "a\tw1:p1\tcode\told\n"
+    }
+   ],
+   "summary": "herdr's agent list could not be read before the first round, so the closed check did not run\n",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "read cut",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "CUT",
+    "CUT",
+    "{\"result\": {}}"
+   ],
+   "gone": [
+    [],
+    [],
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 2500,
+   "steps": [
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "herdr agent list did not answer within 2.500s, so this read of it failed\nwill move: not known, as herdr's agent list could not be read before the first round\n",
+     "err": "",
+     "code": 1,
+     "list": ""
+    },
+    {
+     "out": "herdr agent list did not answer within 2.500s, so this read of it failed\n",
+     "err": "",
+     "code": 1,
+     "list": ""
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1,
+     "list": ""
+    }
+   ],
+   "summary": "herdr's agent list could not be read before the first round, so the closed check did not run\n",
+   "marks": [
+    "checked"
+   ]
+  },
+  {
+   "case": "agents count as a list",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": {\"x\": 1}}}",
+    "{\"result\": {\"agents\": null}}"
+   ],
+   "gone": [
+    [],
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: none (no agent in its scope is on a version older than 0.2.0)\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": ""
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 1,
+     "list": ""
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "an agent that leaves the list is left",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\tcode\tb\tclaude\topus\thigh\tsess-b\n2026-12-24T10:00:00Z\tconduct\tc\tclaude\topus\thigh\tsess-c\n2026-12-24T10:00:00Z\tconduct\td\tclaude\topus\thigh\tsess-d\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {
+    "b": "0.2.0",
+    "d": "0.2.0"
+   },
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}, {\"name\": \"d\", \"pane_id\": \"w1:p4\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": [{\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"d\", \"pane_id\": \"w1:p4\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": []}}",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    [],
+    [],
+    [],
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    },
+    {
+     "do": "mark",
+     "mark": "hand",
+     "name": "c"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: a c\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\tnew\nc\tw1:p3\tconduct\told\nd\tw1:p4\tconduct\tnew\n"
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\tnew\nc\tw1:p3\tconduct\told\nd\tw1:p4\tconduct\tnew\n"
+    },
+    {
+     "out": "[reopen]\n[left a: it left herdr's agent list before it was moved]\n[unpause c]\n[left c: it left herdr's agent list while paused for its handover]\n",
+     "err": "",
+     "code": 0,
+     "list": "b\tw1:p2\tcode\tnew\nd\tw1:p4\tconduct\tnew\n"
+    },
+    {
+     "out": "[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": ""
+    },
+    {
+     "out": "[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\tnew\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "gone-c",
+    "hand-c",
+    "left-a",
+    "left-c",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "story gone skipped once, a paused conductor never",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\treview\tr\tclaude\topus\thigh\tsess-r\n2026-12-24T10:00:00Z\tconduct\tc\tclaude\topus\thigh\tsess-c\n2026-12-24T10:00:00Z\tcode\tl\tclaude\topus\thigh\tsess-l\n2026-12-24T10:00:00Z\tcode\tm\tclaude\topus\thigh\tsess-m\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [
+    [
+     "s1",
+     "s1",
+     "review-s1",
+     "e1"
+    ],
+    [
+     "s2",
+     "s2",
+     "review-s2",
+     "backlog"
+    ]
+   ],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"r\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}, {\"name\": \"l\", \"pane_id\": \"w1:p4\", \"agent_status\": \"idle\"}, {\"name\": \"m\", \"pane_id\": \"w1:p5\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"r\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}, {\"name\": \"l\", \"pane_id\": \"w1:p4\", \"agent_status\": \"idle\"}, {\"name\": \"m\", \"pane_id\": \"w1:p5\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"r\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}, {\"name\": \"l\", \"pane_id\": \"w1:p4\", \"agent_status\": \"idle\"}, {\"name\": \"m\", \"pane_id\": \"w1:p5\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    [
+     "a",
+     "c",
+     "l",
+     "m",
+     ""
+    ],
+    [
+     "a",
+     "c"
+    ],
+    [
+     "a",
+     "r"
+    ]
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "hand",
+     "name": "c"
+    },
+    {
+     "do": "mark",
+     "mark": "left",
+     "name": "l"
+    },
+    {
+     "do": "mark",
+     "mark": "done",
+     "name": "m"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0,
+     "list": ""
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0,
+     "list": ""
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0,
+     "list": ""
+    },
+    {
+     "out": "skipped (story gone): a\nwill move: r c\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nr\tw1:p2\treview\told\nc\tw1:p3\tconduct\told\nl\tw1:p4\tcode\told\nm\tw1:p5\tcode\told\n"
+    },
+    {
+     "out": "[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nr\tw1:p2\treview\told\nc\tw1:p3\tconduct\told\nl\tw1:p4\tcode\told\nm\tw1:p5\tcode\told\n"
+    },
+    {
+     "out": "skipped (story gone): r\n[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nr\tw1:p2\treview\told\nc\tw1:p3\tconduct\told\nl\tw1:p4\tcode\told\nm\tw1:p5\tcode\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "done-m",
+    "hand-c",
+    "left-l",
+    "storygone-a",
+    "storygone-r",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "gone that cannot answer skips none",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\tcode\tb\tclaude\topus\thigh\tsess-b\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    "FAIL",
+    [
+     "a"
+    ]
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: a b\n[closed check: ]\n",
+     "err": "swarm: the binary could not tell which agents' stories have left the board, so none is skipped for that\n",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\told\n"
+    },
+    {
+     "out": "skipped (story gone): a\n[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "storygone-a",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "stories table that cannot be read",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": null,
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "swarm: upgrade: the binary could not read the board's stories, so which story each agent builds is not known\n",
+     "code": 1,
+     "list": ""
+    }
+   ],
+   "summary": "",
+   "marks": []
+  },
+  {
+   "case": "epic and reviewer from the table",
+   "agents": "2026-12-24T10:00:00Z\tcode\ts1\tclaude\topus\thigh\tsess-s1\n2026-12-24T10:00:00Z\treview\treview-s2\tclaude\topus\thigh\tsess-review-s2\n2026-12-24T10:00:00Z\tconduct\tconduct-e1\tclaude\topus\thigh\tsess-conduct-e1\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {},
+   "version": "0.2.0",
+   "want": "",
+   "rows": [
+    [
+     "s1",
+     "s1",
+     "review-s1",
+     "e1"
+    ],
+    [
+     "s2",
+     "s2",
+     "review-s2",
+     "backlog"
+    ]
+   ],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"s1\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"review-s2\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"conduct-e1\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "epic",
+     "name": "s1",
+     "role": "code"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "epic",
+     "name": "s1",
+     "role": "code"
+    },
+    {
+     "do": "epic",
+     "name": "review-s2",
+     "role": "review"
+    },
+    {
+     "do": "epic",
+     "name": "zz",
+     "role": "code"
+    },
+    {
+     "do": "epic",
+     "name": "conduct-e1",
+     "role": "conduct"
+    },
+    {
+     "do": "reviewer",
+     "name": "s1",
+     "role": "code"
+    },
+    {
+     "do": "reviewer",
+     "name": "s2",
+     "role": "docs"
+    },
+    {
+     "do": "reviewer",
+     "name": "zz",
+     "role": "code"
+    },
+    {
+     "do": "reviewer",
+     "name": "review-s1",
+     "role": "review"
+    },
+    {
+     "do": "epic",
+     "name": "s1",
+     "role": "code"
+    },
+    {
+     "do": "reviewer",
+     "name": "s1",
+     "role": "code"
+    }
+   ],
+   "got": [
+    {
+     "out": "-\n",
+     "err": "",
+     "code": 0,
+     "list": ""
+    },
+    {
+     "out": "will move: s1 review-s2 conduct-e1\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "-\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "backlog\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "-\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "epic-of-conduct-e1\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "review-s1\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "review-s2\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "-\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    },
+    {
+     "out": "review-s1\n",
+     "err": "",
+     "code": 0,
+     "list": "s1\tw1:p1\tcode\told\nreview-s2\tw1:p2\treview\told\nconduct-e1\tw1:p3\tconduct\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "epic-conduct-e1",
+    "epic-review-s2",
+    "epic-s1",
+    "epic-zz",
+    "reviewer-s1",
+    "reviewer-s2",
+    "reviewer-zz",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "what changed printed once, before will move",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\tcode\tb\tclaude\topus\thigh\tsess-b\n2026-12-24T10:00:00Z\tcode\tc\tclaude\topus\thigh\tsess-c\n2026-12-24T10:00:00Z\tcode\tu\tclaude\topus\thigh\tsess-u\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {
+    "a": "0.10.0",
+    "b": "0.9.1",
+    "c": "0.20.0",
+    "u": "unknown"
+   },
+   "version": "0.20.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}, {\"name\": \"u\", \"pane_id\": \"w1:p4\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}, {\"name\": \"u\", \"pane_id\": \"w1:p4\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    [],
+    []
+   ],
+   "close": [],
+   "repo": "owner/repo",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "What changed from 0.9.1 to 0.20.0 in owner/repo\n  - a line\nscar: What changed from 0.9.1 to 0.20.0 in owner/repo\nscar:   - a line\nwill move: a b u\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\told\nc\tw1:p3\tcode\tnew\nu\tw1:p4\tcode\told\n"
+    },
+    {
+     "out": "[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\told\nc\tw1:p3\tcode\tnew\nu\tw1:p4\tcode\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "what changed is nothing with every agent on the version",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\tcode\tb\tclaude\topus\thigh\tsess-b\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {
+    "a": "0.2.0",
+    "b": "0.2.0"
+   },
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    []
+   ],
+   "close": [],
+   "repo": "owner/repo",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: none (no agent in its scope is on a version older than 0.2.0)\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\tnew\nb\tw1:p2\tcode\tnew\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "what changed leaves out the closed and the moved",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n2026-12-24T10:00:00Z\tcode\tb\tclaude\topus\thigh\tsess-b\n2026-12-24T10:00:00Z\tcode\tc\tclaude\topus\thigh\tsess-c\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {
+    "a": "0.0.1",
+    "b": "0.0.2",
+    "c": "0.1.0"
+   },
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}, {\"name\": \"b\", \"pane_id\": \"w1:p2\", \"agent_status\": \"idle\"}, {\"name\": \"c\", \"pane_id\": \"w1:p3\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    [],
+    []
+   ],
+   "close": [],
+   "repo": "owner/repo",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "mark",
+     "mark": "closed",
+     "name": "a"
+    },
+    {
+     "do": "mark",
+     "mark": "done",
+     "name": "b"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "",
+     "err": "",
+     "code": 0,
+     "list": ""
+    },
+    {
+     "out": "",
+     "err": "",
+     "code": 0,
+     "list": ""
+    },
+    {
+     "out": "What changed from 0.1.0 to 0.2.0 in owner/repo\n  - a line\nscar: What changed from 0.1.0 to 0.2.0 in owner/repo\nscar:   - a line\nwill move: c\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\nb\tw1:p2\tcode\told\nc\tw1:p3\tcode\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "closed-a",
+    "done-b",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "what changed after a first read that failed",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {
+    "a": "0.1.0"
+   },
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "FAIL",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}]}}",
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    [],
+    [],
+    []
+   ],
+   "close": [],
+   "repo": "owner/repo",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    },
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: not known, as herdr's agent list could not be read before the first round\n",
+     "err": "",
+     "code": 1,
+     "list": ""
+    },
+    {
+     "out": "What changed from 0.1.0 to 0.2.0 in owner/repo\n  - a line\nscar: What changed from 0.1.0 to 0.2.0 in owner/repo\nscar:   - a line\n[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\n"
+    },
+    {
+     "out": "[reopen]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\n"
+    }
+   ],
+   "summary": "herdr's agent list could not be read before the first round, so the closed check did not run\n",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  },
+  {
+   "case": "what changed with the repo unknown",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta\tclaude\topus\thigh\tsess-a\n",
+   "panes": [
+    "w1:p1",
+    "w1:p2",
+    "w1:p3",
+    "w1:p4",
+    "w1:p5",
+    "w1:p9"
+   ],
+   "lead": "w1:p9",
+   "versions": {
+    "a": "0.1.0"
+   },
+   "version": "0.2.0",
+   "want": "",
+   "rows": [],
+   "reads": [
+    "{\"result\": {\"agents\": [{\"name\": \"a\", \"pane_id\": \"w1:p1\", \"agent_status\": \"idle\"}]}}"
+   ],
+   "gone": [
+    []
+   ],
+   "close": [],
+   "repo": "",
+   "read_ms": 20000,
+   "steps": [
+    {
+     "do": "reread"
+    }
+   ],
+   "got": [
+    {
+     "out": "will move: a\n[closed check: ]\n",
+     "err": "",
+     "code": 0,
+     "list": "a\tw1:p1\tcode\told\n"
+    }
+   ],
+   "summary": "",
+   "marks": [
+    "checked",
+    "whatsnew"
+   ]
+  }
+ ],
+ "want_cases": [
+  {
+   "case": "want e1",
+   "epic": "e1",
+   "stories": [
+    [
+     "Long-Story-Name-That-Goes-Past-Thirty-Two",
+     "e1"
+    ],
+    [
+     "s1",
+     "e1"
+    ],
+    [
+     "s2",
+     ""
+    ],
+    [
+     "s3",
+     "e1"
+    ],
+    [
+     "s4",
+     "backlog"
+    ]
+   ],
+   "out": " conduct-e1 long-story-name-that-goes-past-t review-long-story-name-that-goes s1 review-s1 s3 review-s3 \n"
+  },
+  {
+   "case": "want backlog",
+   "epic": "backlog",
+   "stories": [
+    [
+     "Long-Story-Name-That-Goes-Past-Thirty-Two",
+     "e1"
+    ],
+    [
+     "s1",
+     "e1"
+    ],
+    [
+     "s2",
+     ""
+    ],
+    [
+     "s3",
+     "e1"
+    ],
+    [
+     "s4",
+     "backlog"
+    ]
+   ],
+   "out": " conduct-backlog s2 review-s2 \n"
+  },
+  {
+   "case": "want every agent",
+   "epic": "",
+   "stories": [
+    [
+     "Long-Story-Name-That-Goes-Past-Thirty-Two",
+     "e1"
+    ],
+    [
+     "s1",
+     "e1"
+    ],
+    [
+     "s2",
+     ""
+    ],
+    [
+     "s3",
+     "e1"
+    ],
+    [
+     "s4",
+     "backlog"
+    ]
+   ],
+   "out": ""
+  },
+  {
+   "case": "want e9",
+   "epic": "e9",
+   "stories": [
+    [
+     "Long-Story-Name-That-Goes-Past-Thirty-Two",
+     "e1"
+    ],
+    [
+     "s1",
+     "e1"
+    ],
+    [
+     "s2",
+     ""
+    ],
+    [
+     "s3",
+     "e1"
+    ],
+    [
+     "s4",
+     "backlog"
+    ]
+   ],
+   "out": " conduct-e9 \n"
+  }
+ ]
+}
