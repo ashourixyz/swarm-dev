@@ -18,13 +18,13 @@ import (
 )
 
 // upgradeStartFixture is the child for startUpgradeWorker, as upgrade's run that starts its worker: it
-// starts the worker of epic from the plugin root home, its output in log, and prints "pid <n>", then
-// "int ignored <bool>", whether INT is ignored once the start has returned. A line on stdin then makes
-// it print "alive" and exit 0.
+// starts the worker of epic from the plugin root home, in log's folder, its output in log, and prints
+// "pid <n>", then "int ignored <bool>", whether INT is ignored once the start has returned. A line on
+// stdin then makes it print "alive" and exit 0.
 func upgradeStartFixture(in *bufio.Scanner, say func(string), home, log, epic string) int {
 	c := bridgeCall(home, io.Discard)
 	c.store = store.Files{}
-	pid, err := c.startUpgradeWorker(epic, log)
+	pid, err := c.startUpgradeWorker(epic, log, filepath.Dir(log))
 	if err != nil {
 		say("error " + err.Error())
 		return 1
@@ -46,6 +46,7 @@ const upgradeStartStub = `#!/usr/bin/env bash
 d="$(dirname "$0")"
 printf 'arg [%s]\n' "$@"
 printf 'worker [%s] stdin [%s]\n' "${SWARM_UPGRADE_WORKER-unset}" "$(cat)"
+printf 'cwd [%s]\n' "$(pwd -P)"
 until [[ -e "$d/go" ]]; do sleep 0.05; done
 kill -HUP $$; echo "lived HUP"
 kill -QUIT $$; echo "lived QUIT"
@@ -72,8 +73,9 @@ func upgradeStartPid(t *testing.T, c *child) int {
 	}
 }
 
-// If the worker's start leaves it in this session, drops an argument or SWARM_UPGRADE_WORKER, gives it a
-// stdin other than /dev/null, or empties its log, this goes red. So it does if the worker, started
+// If the worker's start leaves it in this session or in this process's folder, not the one it names,
+// drops an argument or SWARM_UPGRADE_WORKER, gives it a stdin other than /dev/null, or empties its
+// log, this goes red. So it does if the worker, started
 // from a run with INT ignored, as a background job starts it, holds INT ignored (workerStartSignals
 // catching no INT, or bridgeNohup's form in place of upgradeStartNohup), or HUP or QUIT at its
 // default; and if the start leaves INT caught in the run, not ignored as it was.
@@ -104,7 +106,11 @@ func TestStartUpgradeWorker(t *testing.T) {
 			for until := time.Now().Add(upgradeStartWait); bridgeAlive(pid) && time.Now().Before(until); {
 				time.Sleep(50 * time.Millisecond)
 			}
-			want := "old\n" + tc.args + "worker [1] stdin []\nlived HUP\nlived QUIT\n"
+			dir, err := filepath.EvalSymlinks(filepath.Dir(log))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "old\n" + tc.args + "worker [1] stdin []\ncwd [" + dir + "]\nlived HUP\nlived QUIT\n"
 			if got, err := os.ReadFile(log); err != nil || string(got) != want {
 				t.Errorf("the log holds %q, %v; want %q", got, err, want)
 			}

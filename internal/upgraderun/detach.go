@@ -1,6 +1,7 @@
 package upgraderun
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -25,6 +26,7 @@ const (
 const (
 	detachLine     = "swarm.sh upgrade runs detached until every agent is moved: pid %d, log %s\n"
 	detachDieDir   = "upgrade: cannot make %s"
+	detachDieRoot  = "upgrade: no project root to run its worker in"
 	detachDieStart = "upgrade: its worker (pid %d) has not started in 30s; see %s"
 	detachNotRead  = "will move: not read yet; its log names the agents once it has read herdr's list\n"
 	detachWillMove = "will move:"
@@ -45,9 +47,12 @@ type DetachDeps struct {
 	PidFile string
 	// Out gets the lines.
 	Out io.Writer
-	// Start starts the run again as its detached worker (cmd/swarm's startUpgradeWorker), its output
-	// appended to log, and gives its pid; its error is a die.
-	Start func(epic, log string) (int, error)
+	// Root is the project's root (PROJECT_DIR, the main checkout), the folder the worker runs in; empty
+	// is a die, never the caller's folder.
+	Root string
+	// Start starts the run again as its detached worker (cmd/swarm's startUpgradeWorker), in folder
+	// dir, its output appended to log, and gives its pid; its error is a die.
+	Start func(epic, log, dir string) (int, error)
 	// Size is the log's size in bytes, 0 when it is no regular file, as [[ -f ]] and wc -c give it.
 	Size func(log string) int64
 	// Tail is the log's bytes past byte from, as tail -c +<from+1> gives them, nil when it cannot be read.
@@ -59,13 +64,18 @@ type DetachDeps struct {
 }
 
 // Detach is upgrade_detach: it makes the log's folder, reads the log's size, and starts the worker
-// (Start). Up to DetachReads times, DetachTick apart, it reads the holder of this project's upgrade
-// (pidlock's UpgradeHolder): once it names the worker's pid, it prints the detached line and the
-// agents the worker will move (DetachList), and gives 0. A worker that exits first has its lines, the
-// log past the start's size, printed and its exit code given, so what is printed is the working
-// run's. The error is a die, and its exit 1: a folder that cannot be made, a worker that cannot
-// start, and one that holds no lock in 30 s.
+// (Start) in the project's root (Root), whatever folder the caller is in: the release steps remove
+// the release worktree once they have run upgrade, and a worker left in that folder has no folder
+// for the shells it starts, whose reads then give no answer. Up to DetachReads times, DetachTick
+// apart, it reads the holder of this project's upgrade (pidlock's UpgradeHolder): once it names the
+// worker's pid, it prints the detached line and the agents the worker will move (DetachList), and
+// gives 0. A worker that exits first has its lines, the log past the start's size, printed and its
+// exit code given, so what is printed is the working run's. The error is a die, and its exit 1: no
+// Root, a folder that cannot be made, a worker that cannot start, and one that holds no lock in 30 s.
 func Detach(d DetachDeps, log, epic string) (int, error) {
+	if d.Root == "" {
+		return 1, errors.New(detachDieRoot)
+	}
 	dir := log
 	if i := strings.LastIndex(log, "/"); i >= 0 { // ${1%/*}
 		dir = log[:i]
@@ -74,7 +84,7 @@ func Detach(d DetachDeps, log, epic string) (int, error) {
 		return 1, fmt.Errorf(detachDieDir, dir)
 	}
 	from := d.Size(log)
-	pid, err := d.Start(epic, log)
+	pid, err := d.Start(epic, log, d.Root)
 	if err != nil {
 		return 1, err
 	}
