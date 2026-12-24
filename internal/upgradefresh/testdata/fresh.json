@@ -1,0 +1,438 @@
+{
+ "recorded_with": "record.py over bin/lib/lifecycle.sh's upgrade_story, upgrade_one up to its restart check, and upgrade_fresh, sourced with every other function stubbed as fresh_test.go fakes it",
+ "builder_roles": [
+  "code",
+  "code-risky",
+  "code-sonnet",
+  "docs",
+  "chore",
+  "escalate",
+  "verify"
+ ],
+ "story": [
+  {
+   "case": "a builder with one story",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta-story\tclaude\topus\thigh\tsess-a-story\n",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "a-story",
+   "out": "a-story\n",
+   "code": 0
+  },
+  {
+   "case": "a legacy builder role",
+   "agents": "2026-12-24T10:00:00Z\tverify\ta-story\tclaude\topus\thigh\tsess-a-story\n",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "a-story",
+   "out": "a-story\n",
+   "code": 0
+  },
+  {
+   "case": "a reviewer's role gives no story",
+   "agents": "2026-12-24T10:00:00Z\treview\ta-story\tclaude\topus\thigh\tsess-a-story\n",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "a-story",
+   "out": "",
+   "code": 1
+  },
+  {
+   "case": "a conductor's role gives no story",
+   "agents": "2026-12-24T10:00:00Z\tconduct\ta-story\tclaude\topus\thigh\tsess-a-story\n",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "a-story",
+   "out": "",
+   "code": 1
+  },
+  {
+   "case": "the newest role counts, not the first",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta-story\tclaude\topus\thigh\tsess-a-story\n2026-12-24T10:00:00Z\treview\ta-story\tclaude\topus\thigh\tsess-a-story\n",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "a-story",
+   "out": "",
+   "code": 1
+  },
+  {
+   "case": "a newer builder role over an older review role",
+   "agents": "2026-12-24T10:00:00Z\treview\ta-story\tclaude\topus\thigh\tsess-a-story\n2026-12-24T10:00:00Z\tcode\ta-story\tclaude\topus\thigh\tsess-a-story\n",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "a-story",
+   "out": "a-story\n",
+   "code": 0
+  },
+  {
+   "case": "a 6-field line is not read",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta-story\tclaude\topus\thigh\tsess-a-story\n2026-12-24T10:00:00Z\treview\ta-story\tclaude\topus\thigh\n",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "a-story",
+   "out": "a-story\n",
+   "code": 0
+  },
+  {
+   "case": "no agents.tsv line gives no story",
+   "agents": "",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "a-story",
+   "out": "",
+   "code": 1
+  },
+  {
+   "case": "no row gives no story",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta-story\tclaude\topus\thigh\tsess-a-story\n",
+   "rows": [
+    [
+     "b-story",
+     "b-story",
+     "review-b-story",
+     "backlog"
+    ]
+   ],
+   "name": "a-story",
+   "out": "",
+   "code": 1
+  },
+  {
+   "case": "a review agent's row is not its story",
+   "agents": "2026-12-24T10:00:00Z\tcode\treview-a-story\tclaude\topus\thigh\tsess-review-a-story\n",
+   "rows": [
+    [
+     "a-story",
+     "a-story",
+     "review-a-story",
+     "e1"
+    ]
+   ],
+   "name": "review-a-story",
+   "out": "",
+   "code": 1
+  },
+  {
+   "case": "two slugs cutting to one name give none",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta-very-long-story-slug-that-is-c\tclaude\topus\thigh\tsess-a-very-long-story-slug-that-is-c\n",
+   "rows": [
+    [
+     "a-very-long-story-slug-that-is-cut-one",
+     "a-very-long-story-slug-that-is-c",
+     "review-a-very-long-story-slug-th",
+     "e1"
+    ],
+    [
+     "a-very-long-story-slug-that-is-cut-two",
+     "a-very-long-story-slug-that-is-c",
+     "review-a-very-long-story-slug-th",
+     "e1"
+    ]
+   ],
+   "name": "a-very-long-story-slug-that-is-c",
+   "out": "",
+   "code": 1
+  },
+  {
+   "case": "one long slug cut to its name gives its slug",
+   "agents": "2026-12-24T10:00:00Z\tcode\ta-very-long-story-slug-that-is-c\tclaude\topus\thigh\tsess-a-very-long-story-slug-that-is-c\n",
+   "rows": [
+    [
+     "a-very-long-story-slug-that-is-cut-one",
+     "a-very-long-story-slug-that-is-c",
+     "review-a-very-long-story-slug-th",
+     "e1"
+    ],
+    [
+     "b-story",
+     "b-story",
+     "review-b-story",
+     "backlog"
+    ]
+   ],
+   "name": "a-very-long-story-slug-that-is-c",
+   "out": "a-very-long-story-slug-that-is-cut-one\n",
+   "code": 0
+  }
+ ],
+ "check": [
+  {
+   "case": "a refusal on one line",
+   "name": "rs-a",
+   "slug": "rs-a",
+   "old": "0.1.0",
+   "before": "",
+   "die": "restart: a step-up, restart or top-rung hold of rs-a is running (it holds /p/.swarm/locks/step-up-rs-a); nothing was started",
+   "passed": false,
+   "err": "swarm: rs-a: no session to resume, and swarm.sh restart rs-a refuses a fresh start (restart: a step-up, restart or top-rung hold of rs-a is running (it holds /p/.swarm/locks/step-up-rs-a); nothing was started), so it is not stopped; left on 0.1.0\n",
+   "code": 1
+  },
+  {
+   "case": "stderr before the refusal is dropped",
+   "name": "rs-a",
+   "slug": "rs-a",
+   "old": "0.1.0",
+   "before": "swarm: warning: one\nsomething else\n",
+   "die": "restart: rs-a is not status: ready; nothing was started",
+   "passed": false,
+   "err": "swarm: rs-a: no session to resume, and swarm.sh restart rs-a refuses a fresh start (restart: rs-a is not status: ready; nothing was started), so it is not stopped; left on 0.1.0\n",
+   "code": 1
+  },
+  {
+   "case": "a refusal over two lines keeps its last",
+   "name": "rs-a",
+   "slug": "rs-a",
+   "old": "0.1.0",
+   "before": "",
+   "die": "restart: the first line\nthe second line",
+   "passed": false,
+   "err": "swarm: rs-a: no session to resume, and swarm.sh restart rs-a refuses a fresh start (the second line), so it is not stopped; left on 0.1.0\n",
+   "code": 1
+  },
+  {
+   "case": "a last line that starts swarm: loses it",
+   "name": "rs-a",
+   "slug": "rs-a",
+   "old": "0.1.0",
+   "before": "",
+   "die": "restart: first\nswarm: second",
+   "passed": false,
+   "err": "swarm: rs-a: no session to resume, and swarm.sh restart rs-a refuses a fresh start (second), so it is not stopped; left on 0.1.0\n",
+   "code": 1
+  },
+  {
+   "case": "a refusal ending in a line end",
+   "name": "rs-a",
+   "slug": "rs-a",
+   "old": "0.1.0",
+   "before": "",
+   "die": "restart: rs-a is kind: lead, which the lead runs, not an agent (an escalated story is too); nothing was started\n",
+   "passed": false,
+   "err": "swarm: rs-a: no session to resume, and swarm.sh restart rs-a refuses a fresh start (restart: rs-a is kind: lead, which the lead runs, not an agent (an escalated story is too); nothing was started), so it is not stopped; left on 0.1.0\n",
+   "code": 1
+  },
+  {
+   "case": "a check that passes",
+   "name": "rs-a",
+   "slug": "rs-a",
+   "old": "0.1.0",
+   "before": "",
+   "die": "",
+   "passed": true,
+   "err": "swarm: rs-a: no claude in pane w1:p1 (herdr pane process-info), left on 0.1.0\n",
+   "code": 1
+  },
+  {
+   "case": "a check that passes with words on stderr",
+   "name": "rs-a",
+   "slug": "rs-a",
+   "old": "0.1.0",
+   "before": "swarm: warning: noted\n",
+   "die": "",
+   "passed": true,
+   "err": "swarm: rs-a: no claude in pane w1:p1 (herdr pane process-info), left on 0.1.0\n",
+   "code": 1
+  }
+ ],
+ "end": [
+  {
+   "case": "a fresh start",
+   "close": 0,
+   "child_out": "restart: rs-a: a fresh builder starts\nrestart: rs-a: started\n",
+   "child_rc": 0,
+   "hint": "not started again",
+   "name": "rs-a",
+   "pane": "w1:p7",
+   "slug": "rs-a",
+   "path": "/new/bin:/usr/bin",
+   "version": "0.2.0",
+   "old": "0.1.0",
+   "vdir_blocked": false,
+   "out": "[moved rs-a: rs-a: 0.1.0 -> 0.2.0, started fresh from a handover brief: no session to resume]\n",
+   "err": "restart: rs-a: a fresh builder starts\nrestart: rs-a: started\n",
+   "code": 0,
+   "marks": [
+    "fresh-rs-a"
+   ],
+   "version_file": "0.2.0\n",
+   "closes": [
+    "w1:p7"
+   ],
+   "child": "args=restart rs-a\npath=/new/bin:/usr/bin\nproject=<project>\nfreshrun=1\n"
+  },
+  {
+   "case": "a fresh start that says nothing",
+   "close": 0,
+   "child_out": "",
+   "child_rc": 0,
+   "hint": "",
+   "name": "rs-a",
+   "pane": "w1:p7",
+   "slug": "rs-a",
+   "path": "/new/bin:/usr/bin",
+   "version": "0.2.0",
+   "old": "0.1.0",
+   "vdir_blocked": false,
+   "out": "[moved rs-a: rs-a: 0.1.0 -> 0.2.0, started fresh from a handover brief: no session to resume]\n",
+   "err": "",
+   "code": 0,
+   "marks": [
+    "fresh-rs-a"
+   ],
+   "version_file": "0.2.0\n",
+   "closes": [
+    "w1:p7"
+   ],
+   "child": "args=restart rs-a\npath=/new/bin:/usr/bin\nproject=<project>\nfreshrun=1\n"
+  },
+  {
+   "case": "a pane that will not close starts no child",
+   "close": 1,
+   "child_out": "",
+   "child_rc": 0,
+   "hint": "not started again",
+   "name": "rs-a",
+   "pane": "w1:p7",
+   "slug": "rs-a",
+   "path": "/new/bin:/usr/bin",
+   "version": "0.2.0",
+   "old": "0.1.0",
+   "vdir_blocked": false,
+   "out": "",
+   "err": "swarm: rs-a: its claude exited, but pane w1:p7 could not be closed for a fresh start: close it, then run swarm.sh restart rs-a\n",
+   "code": 1,
+   "marks": [
+    "hint-rs-a"
+   ],
+   "version_file": null,
+   "closes": [
+    "w1:p7"
+   ],
+   "child": ""
+  },
+  {
+   "case": "a failed child gives its last line",
+   "close": 0,
+   "child_out": "restart: rs-a: one\nswarm: restart: rs-a is not status: ready; nothing was started\n\n",
+   "child_rc": 1,
+   "hint": "not started again",
+   "name": "rs-a",
+   "pane": "w1:p7",
+   "slug": "rs-a",
+   "path": "/new/bin:/usr/bin",
+   "version": "0.2.0",
+   "old": "0.1.0",
+   "vdir_blocked": false,
+   "out": "",
+   "err": "restart: rs-a: one\nswarm: restart: rs-a is not status: ready; nothing was started\nswarm: rs-a: swarm.sh restart rs-a did not start it fresh (swarm: restart: rs-a is not status: ready; nothing was started), left on 0.1.0\n",
+   "code": 1,
+   "marks": [
+    "freshrun-rs-a",
+    "hint-rs-a"
+   ],
+   "version_file": null,
+   "closes": [
+    "w1:p7"
+   ],
+   "child": "args=restart rs-a\npath=/new/bin:/usr/bin\nproject=<project>\nfreshrun=1\n"
+  },
+  {
+   "case": "a failed child that says nothing",
+   "close": 0,
+   "child_out": "",
+   "child_rc": 3,
+   "hint": "",
+   "name": "rs-a",
+   "pane": "w1:p7",
+   "slug": "rs-a",
+   "path": "/new/bin:/usr/bin",
+   "version": "0.2.0",
+   "old": "0.1.0",
+   "vdir_blocked": false,
+   "out": "",
+   "err": "swarm: rs-a: swarm.sh restart rs-a did not start it fresh (), left on 0.1.0\n",
+   "code": 1,
+   "marks": [
+    "freshrun-rs-a"
+   ],
+   "version_file": null,
+   "closes": [
+    "w1:p7"
+   ],
+   "child": "args=restart rs-a\npath=/new/bin:/usr/bin\nproject=<project>\nfreshrun=1\n"
+  },
+  {
+   "case": "a version folder that cannot be made",
+   "close": 0,
+   "child_out": "ok\n",
+   "child_rc": 0,
+   "hint": "",
+   "name": "rs-a",
+   "pane": "w1:p7",
+   "slug": "rs-a",
+   "path": "/new/bin:/usr/bin",
+   "version": "0.2.0",
+   "old": "0.1.0",
+   "vdir_blocked": true,
+   "out": "[moved rs-a: rs-a: 0.1.0 -> 0.2.0, started fresh from a handover brief: no session to resume]\n",
+   "err": "ok\nmkdir: <root>/file: Not a directory\n",
+   "code": 0,
+   "marks": [
+    "fresh-rs-a"
+   ],
+   "version_file": null,
+   "closes": [
+    "w1:p7"
+   ],
+   "child": "args=restart rs-a\npath=/new/bin:/usr/bin\nproject=<project>\nfreshrun=1\n"
+  }
+ ]
+}
