@@ -25,7 +25,7 @@ const (
 		"exit: swarm.sh tell fix-it nudge <file>"
 )
 
-var idlebuilderTestErr = errors.New("read failed")
+var errIdlebuilderTest = errors.New("read failed")
 
 // idlebuilderFake is one poll's reads, and the calls the due-only checks got.
 type idlebuilderFake struct {
@@ -200,12 +200,12 @@ func TestIdleBuilderWorkingRestarts(t *testing.T) {
 func TestIdleBuilderFailedRead(t *testing.T) {
 	cases := map[string]func(*idlebuilderFake){
 		"herdr":    func(f *idlebuilderFake) { f.agentsOK = false },
-		"state":    func(f *idlebuilderFake) { f.idleErr = idlebuilderTestErr },
-		"own-work": func(f *idlebuilderFake) { f.ownErr = idlebuilderTestErr },
-		"task":     func(f *idlebuilderFake) { f.taskErr = idlebuilderTestErr },
+		"state":    func(f *idlebuilderFake) { f.idleErr = errIdlebuilderTest },
+		"own-work": func(f *idlebuilderFake) { f.ownErr = errIdlebuilderTest },
+		"task":     func(f *idlebuilderFake) { f.taskErr = errIdlebuilderTest },
 		"git": func(f *idlebuilderFake) {
 			// Own work as the record has it, so the record is due and the git read runs.
-			f.own, f.gitErr = idlebuilderTestOwn-60, idlebuilderTestErr
+			f.own, f.gitErr = idlebuilderTestOwn-60, errIdlebuilderTest
 		},
 		// A clean status, so a read taken as good would drop the line.
 		"git-timed-out": func(f *idlebuilderFake) { f.own, f.gitTimedOut, f.status = idlebuilderTestOwn-60, true, "" },
