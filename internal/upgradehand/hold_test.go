@@ -261,7 +261,10 @@ func holdCall(t *testing.T, r *holdRun, c holdCase) (string, int) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rc := r.d.Conductor(a[0], a[1], a[2] == "old", a[3], end)
+		rc := 0
+		if r.d.Conductor(upgrade.ListLine{Name: a[0], Pane: a[1], Role: upgraderound.ConductRole, Old: a[2] == "old"}, a[3], end) {
+			rc = 2 // upgrade_conductor's exit when busy by the end
+		}
 		return r.out.String(), rc
 	case "upgrade_unwind":
 		r.d.CarryOn(a[0])

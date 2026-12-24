@@ -7,6 +7,7 @@ package upgradehand
 import (
 	"fmt"
 
+	"github.com/redscaresu/swarm-dev/internal/upgrade"
 	"github.com/redscaresu/swarm-dev/internal/upgraderound"
 )
 
@@ -24,23 +25,25 @@ const (
 	conductorLateWhy    = "the upgrade %s, and it could not be told to carry on in time: tell it by hand"
 )
 
-// The codes Restart and Conductor give: moved (or skipped as closed), left, and busy by the end.
+// The codes Restart gives: moved (or skipped as closed), left, and busy by the end.
 const (
 	conductorMoved = 0
 	conductorLeft  = 1
-	ConductorBusy  = 2
+	conductorBusy  = 2
 )
 
-// Conductor is upgrade_conductor <conductor> <pane> <old|new> <version> <end-ms>: move a conductor
-// whose handover is in, telling it its handover and its builders (Record.About). One already on
-// version is only told to carry on, and moved; else it is restarted with the then-text. One whose
-// restart failed while claude still runs in its pane is told to carry on where it is. Its pause marker
-// goes after each. It gives ConductorBusy, still paused, when it was busy by endMs, else 0.
-func (d Deps) Conductor(name, pane string, old bool, version string, endMs int64) int {
+// Conductor is upgrade_conductor <conductor> <pane> <old|new> <version> <end-ms> for the run's list
+// line a, in the form internal/upgrade's RoundDeps takes: move a conductor whose handover is in,
+// telling it its handover and its builders (Record.About). One already on version is only told to
+// carry on, and moved; else it is restarted with the then-text. One whose restart failed while claude
+// still runs in its pane is told to carry on where it is. Its pause marker goes after each. busy is
+// true, and it stays paused, when it was busy by endMs (upgrade_conductor's exit 2).
+func (d Deps) Conductor(a upgrade.ListLine, version string, endMs int64) (busy bool) {
+	name, pane := a.Name, a.Pane
 	hand := d.Hand.Kept(name)
 	about := d.Record.About(d.List.Epic(name, upgraderound.ConductRole), version)
 	rc := conductorMoved
-	if !old {
+	if !a.Old {
 		if d.Say(name, pane, conductorDone+about+" "+conductorHandover+hand+". "+conductorCarryOn) == nil {
 			d.Record.Moved(name, name+fmt.Sprintf(conductorTold, version))
 		} else {
@@ -48,8 +51,8 @@ func (d Deps) Conductor(name, pane string, old bool, version string, endMs int64
 		}
 	} else {
 		rc = d.Restart(name, pane, upgraderound.ConductRole, version, endMs, conductorHandover+hand+". "+about+" "+conductorCarryOn)
-		if rc == ConductorBusy {
-			return ConductorBusy
+		if rc == conductorBusy {
+			return true
 		}
 	}
 	if rc == conductorLeft && d.Flags(pane) {
@@ -58,7 +61,7 @@ func (d Deps) Conductor(name, pane string, old bool, version string, endMs int64
 		}
 	}
 	d.Unpause(name)
-	return conductorMoved
+	return false
 }
 
 // CarryOn is upgrade_unwind's conductor loop, for a run that stops (phrase is how, such as `was
