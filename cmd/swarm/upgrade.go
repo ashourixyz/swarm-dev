@@ -242,7 +242,7 @@ func (w *upgradeWire) detach(log, epic string) (int, error) {
 	st := w.c.store
 	return upgraderun.Detach(upgraderun.DetachDeps{
 		Lock: w.lock, PidFile: filepath.Join(w.c.frame.project, upgradeWirePid), Out: w.c.stdout,
-		Start: w.c.startUpgradeWorker,
+		Root: w.c.frame.project, Start: w.c.startUpgradeWorker,
 		Size: func(log string) int64 {
 			if fi, err := st.Stat(log); err == nil && fi.Mode().IsRegular() {
 				return fi.Size()
