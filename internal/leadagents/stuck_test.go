@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/prqueue"
 )
 
 // stuckDir holds one folder per case and expected.tsv, which record.sh wrote from the bash: one row a
@@ -284,4 +285,119 @@ func TestStuckEpochReadsAsTimegm(t *testing.T) {
 			t.Errorf("stuckEpoch(%q) = %d, %v, %v; want %d, %v, %v", c.in, e, ok, bad, c.e, c.ok, c.bad)
 		}
 	}
+}
+
+// stuckPassScene is a project under a temp folder whose LEAD_PRS has story s1's PR on head, with
+// mergeable mg, LEAD_SEEN holding seen, and the stuck and PR lines read over it as one poll does.
+type stuckPassScene struct {
+	t                  *testing.T
+	dir, prs, heads    string
+	stories            []prqueue.PRStory
+	seenFile, conflict string
+}
+
+func stuckNewPassScene(t *testing.T) *stuckPassScene {
+	t.Helper()
+	dir := t.TempDir()
+	return &stuckPassScene{t: t, dir: dir, prs: filepath.Join(dir, "prs"), heads: filepath.Join(dir, "pr-heads"),
+		seenFile: filepath.Join(dir, "seen"), stories: []prqueue.PRStory{{Slug: "s1", Status: "ready", Kind: "code"}},
+		conflict: "conflict: s1 " + settleURL("1") + ", exit: tell its builder to merge the base in"}
+}
+
+// poll writes LEAD_PRS with s1's PR on head with mergeable mg and LEAD_SEEN with seen, and runs Queue
+// with StuckLines at now, with LEAD_PRS_AT at, and PRLines as its stuck and PR producers: the queue's
+// lines and the set StuckLines gave.
+func (s *stuckPassScene) poll(head, mg string, now, at int64, seen string) ([]string, []string) {
+	s.t.Helper()
+	text := "= . o/r\n+ o/r s1 " + settleURL("1") + " " + head + " " + mg + " green 1\n"
+	for p, b := range map[string]string{s.prs: text, s.seenFile: seen} {
+		if err := os.WriteFile(p, []byte(b), 0o644); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	var set []string
+	d := queueToLeadDeps(s.dir)
+	d.Stuck = func() (Stuck, int) {
+		st := s.stuck(text, now, at)
+		set = st.Unsettled
+		return st, 0
+	}
+	d.PRs = func(stuck, unsettled []string) ([]string, int) {
+		return prqueue.PRLines(prqueue.PRLinesInput{Store: store.Files{}, Project: s.dir, PRs: s.prs, Seen: s.seenFile,
+			Stories: s.stories, Kinds: "code", Stuck: stuck, Unsettled: unsettled,
+			ReviewPass: func(string, string) bool { return false }}), 0
+	}
+	lines, rc := Queue(d)
+	if rc != 0 {
+		s.t.Fatalf("Queue ended %d", rc)
+	}
+	return lines, set
+}
+
+// stuck is StuckLines over LEAD_PRS' text at now, with LEAD_PRS_AT at.
+func (s *stuckPassScene) stuck(text string, now, at int64) Stuck {
+	none := func(string) string { return "" }
+	return StuckLines(StuckDeps{
+		Store: store.Files{}, EventsLog: filepath.Join(s.dir, "events.tsv"), LeadPRs: s.prs, PRHeads: s.heads,
+		LeadSeen: s.seenFile, Now: now, Minutes: 60, PRsAt: at,
+		Rows:         func() []string { return prqueue.StoryPRRows(s.stories, text, "code") },
+		ReviewPass:   func(string, string) bool { return false },
+		Name:         func(slug string) string { return slug },
+		Pane:         none,
+		ClaudeAgents: func(time.Duration) (string, error) { return "", nil },
+		State:        func(string, string) string { return stuckNoState },
+		AgentStatus:  none,
+		BgRunning:    func(string) bool { return false },
+		TestRun:      func(string, time.Duration) bool { return false },
+	})
+}
+
+// want checks one poll's PR lines and set.
+func (s *stuckPassScene) want(what string, lines, set, wantLines, wantSet []string) {
+	s.t.Helper()
+	if !slices.Equal(lines, wantLines) || !slices.Equal(set, wantSet) {
+		s.t.Errorf("%s: PR lines %q, unsettled %q; want %q, %q", what, lines, set, wantLines, wantSet)
+	}
+}
+
+// If StuckLines did not hand on stuckUnsettled's set over the pr-heads it wrote, or read it before
+// that write, a head read CONFLICTING on one heads pass alone would wake the lead with a conflict:
+// line that GitHub may take back a minute later; if it kept the set past a MERGEABLE read or a new
+// head, a conflict that comes back would print at once; if it held back one first seen before this
+// run's first pass, a real conflict would wait a pass longer than it must: this goes red.
+func TestStuckUnsettledOverPasses(t *testing.T) {
+	url := []string{settleURL("1")}
+	s := stuckNewPassScene(t)
+	// Pass one reads the conflict: no line, and LEAD_SEEN's line stays, on that poll and the next.
+	lines, set := s.poll("h1", "CONFLICTING", 1000, 1000, "")
+	s.want("the first pass", lines, set, nil, url)
+	lines, set = s.poll("h1", "CONFLICTING", 1100, 1000, s.conflict+"\n")
+	s.want("a poll before the next pass, LEAD_SEEN's line kept", lines, set, []string{s.conflict}, url)
+	// Pass two reads it again: settled, the line prints.
+	lines, set = s.poll("h1", "CONFLICTING", 1300, 1300, "")
+	s.want("the second pass", lines, set, []string{s.conflict}, nil)
+
+	// A MERGEABLE pass in between restarts the count.
+	s = stuckNewPassScene(t)
+	s.poll("h1", "CONFLICTING", 1000, 1000, "")
+	lines, set = s.poll("h1", "MERGEABLE", 1300, 1300, "")
+	s.want("a MERGEABLE pass", lines, set, nil, nil)
+	lines, set = s.poll("h1", "CONFLICTING", 1600, 1600, "")
+	s.want("a conflict after a MERGEABLE pass", lines, set, nil, url)
+	lines, set = s.poll("h1", "CONFLICTING", 1900, 1900, "")
+	s.want("that conflict read again", lines, set, []string{s.conflict}, nil)
+
+	// A new head restarts the count.
+	s = stuckNewPassScene(t)
+	s.poll("h1", "CONFLICTING", 1000, 1000, "")
+	lines, set = s.poll("h2", "CONFLICTING", 1300, 1300, "")
+	s.want("a new head", lines, set, nil, url)
+
+	// A conflict first seen before this run's first pass prints on its first read.
+	s = stuckNewPassScene(t)
+	if err := os.WriteFile(s.heads, []byte("s1 h1 100 200\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lines, set = s.poll("h1", "CONFLICTING", 1000, 1000, "")
+	s.want("a conflict an earlier run saw", lines, set, []string{s.conflict}, nil)
 }

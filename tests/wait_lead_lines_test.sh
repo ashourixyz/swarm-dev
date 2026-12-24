@@ -31,6 +31,8 @@ item wlm-c "kind: code" "status: review" "prs: ${URL}"
 CLINE="conflict: wlm-c ${URL}, exit: tell its builder to merge the base in"
 printf '[{"url":"%s","headRefName":"story/wlm-c","headRefOid":"%s","mergeable":"CONFLICTING","createdAt":"2026-10-01T00:00:00Z","statusCheckRollup":[]}]\n' \
   "${URL}" "${H}" > "${FX}/prs.json"
+# An earlier heads pass read the conflict half an hour ago, so this run's first pass prints its line.
+mkdir -p "${P}/.swarm/lead"; t=$(( $(date +%s) - 1800 )); echo "wlm-c ${H} ${t} ${t}" > "${P}/.swarm/lead/pr-heads"
 lead 0
 check "a story PR that conflicts with its base prints its conflict: line" test "$(out)|$(rc)" == "${CLINE}|0"
 again; start SWARM_LEAD_HEADS_EVERY=300 900000   # long: stop ends it, and a loaded runner polls slowly

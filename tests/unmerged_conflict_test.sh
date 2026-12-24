@@ -8,7 +8,7 @@
 # not reviewed, opened under queue_minutes ago, reviewed under queue_minutes ago, a check failed, only a
 # commit status with no check run, a lead story's, a done story's and a fork's. Then each line wakes the lead once,
 # stands through a gh failure, a timeout and an UNKNOWN mergeable, wakes it again once it comes back, and
-# comes on a run's first read; polls between heads passes make no gh call; a PR swarm.sh merge is merging
+# comes on a run's first read; a conflict no earlier heads pass read prints its line only on the next pass; polls between heads passes make no gh call; a PR swarm.sh merge is merging
 # gets no unmerged:, and a poll that cannot read the process list adds no unmerged: and keeps the one a PR
 # had; a failed read warns once it has failed SWARM_LEAD_PRS_WARN_AFTER passes in a row. Last, with two
 # repos, a story/<slug> PR counts only in its story's own repo.
@@ -110,8 +110,17 @@ prs() {
     > "${ROOT}/prs.json"
 }
 
+# conflicts <slug>... — pr-heads records for each story's PR on ${H}, its conflict first seen 30 minutes
+# ago: before this run's first heads pass, so that pass prints its conflict: line, and under
+# SWARM_STUCK_MINUTES (60), so no stuck: line takes its place.
+conflicts() {
+  local s t=$(( $(date +%s) - 1800 ))
+  for s in "$@"; do echo "${s} ${H} ${t} ${t}"; done > "${P}/.swarm/lead/pr-heads"
+}
+
 # board <merge> <state> — stories a c o n y r f s t, each in <state>: building (ready, its builder working),
-# review, kept, or nobuild (ready, never started); l, a lead story, and d, a done one, beside them.
+# review, kept, or nobuild (ready, never started); l, a lead story, and d, a done one, beside them. c's
+# conflict is one an earlier heads pass read.
 board() {
   local e s n
   rm -rf "${B:?}"/*.md "${P}/.swarm/events.tsv" "${P}/.swarm/lead" "${P}/.swarm/reviews" "${ROOT}/agents" \
@@ -138,6 +147,7 @@ board() {
   printf -- '---\nkind: code\nstatus: done\n---\n\n# d\n' > "${B}/d.md"
   findings a "${H}" "${OLD_MIN}"; findings o "${OLD}" "${OLD_MIN}"; findings y "${H}" "${OLD_MIN}"; findings r "${H}" 5
   findings f "${H}" "${OLD_MIN}"; findings s "${H}" "${OLD_MIN}"; findings t "${H}" "${OLD_MIN}" "- codex, a.sh:1: a bug"
+  conflicts c
   prs
 }
 
@@ -219,10 +229,26 @@ check "and stands in the queue" has "${CC}" "$(cat "${P}/.swarm/lead/seen")"
 prs MERGEABLE
 silent "a conflict that clears wakes no one"
 prs CONFLICTING
-check "a conflict that comes back wakes the lead again" has "${CC}" "$(lead)"
+silent "a conflict that comes back wakes no one on the heads pass that first reads it"
+# The next run's heads pass must start in a later second than the conflict was first seen.
+sleep 1
+check "a conflict that comes back wakes the lead again on the next heads pass" has "${CC}" "$(lead)"
 rm "${P}/.swarm/lead/seen"; out="$(lead)"
 check "a run's first read, with no seen file, prints an unmerged: line" has "${UA}" "${out}"
 check "and a conflict: line" has "${CC}" "${out}"
+
+# GitHub can read a PR CONFLICTING minutes after it opens and MERGEABLE minutes later: a conflict no
+# earlier heads pass read waits for the next pass to read it again before its conflict: line comes.
+board agent review; rm -f "${P}/.swarm/lead/pr-heads"
+out="$(lead)"
+check "a PR first read CONFLICTING gives no conflict: line" none "conflict: c " "${out}"
+check "and the other lines of that pass still come" has "${UA}" "${out}"
+# Neither pr-heads nor the seen file holds the conflict, so the run's first pass reads it anew.
+rm -f "${P}/.swarm/lead/pr-heads" "${ROOT}/gh.log"
+grep -vxF "${CC}" "${P}/.swarm/lead/seen" > "${ROOT}/seen" || true; cp "${ROOT}/seen" "${P}/.swarm/lead/seen"
+out="$(LEAD_MS=60000 lead SWARM_LEAD_POLL=1 SWARM_LEAD_HEADS_EVERY=2)"
+check "within one run, the next heads pass to read it CONFLICTING prints the conflict: line" test "${out}" == "${CC}"
+check "and the line waited for that pass" test "$(grep -c "${LISTS}" "${ROOT}/gh.log")" -ge 2
 
 # c's builder sits idle with its PR conflicting on one head: past SWARM_STUCK_MINUTES (60) since the conflict was
 # first seen on that head, a stuck: line takes the place of its conflict: line; under that, conflict: stays.
@@ -247,6 +273,7 @@ board agent building
 { echo ---; echo "kind: code"; echo "status: ready"; echo "repo: other"; echo ---; } > "${B}/x.md"
 printf '[%s,%s]\n' "$(pr 1 x "${H}" CONFLICTING SUCCESS "${OLD_MIN}")" "$(pr 2 a "${H}" CONFLICTING SUCCESS "${OLD_MIN}")" \
   | sed 's|/ucl-repo/|/ucl-other/|g' > "${ROOT}/prs-other.json"
+conflicts c x
 out="$(lead)"
 check "conflict: names a PR in its story's own repo, not the project's" \
   has "conflict: x https://github.com/${O}/ucl-other/pull/1, exit: tell its builder to merge the base in" "${out}"
