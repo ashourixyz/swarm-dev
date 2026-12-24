@@ -1,0 +1,997 @@
+{
+ "recorded_with": "a scratch recorder over bin/lib/lifecycle.sh's upgrade_round, upgrade_end, upgrade_work, upgrade_unanswered and upgrade_stopped (its first two loops and upgrade_unwind's list loop; a stopped step's out and summary end where upgrade_unwind's conductor loop starts), under /bin/bash 3.2 (macOS) with LC_ALL=C; every other function stubbed as round_test.go fakes it, each queue giving its values in turn, its last repeating; the binary's _upgrade-round unanswered as cmd/swarm/upgrade_round.go's, on the fake clock",
+ "cases": [
+  {
+   "case": "order: the handovers first, then a ready conductor's builders, then the conductor",
+   "epics": {
+    "c": "e1",
+    "b1": "e1",
+    "b2": "e1"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ],
+     [
+      "b2",
+      "w1:p3",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "ready"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "b2": "0.1.0",
+    "c": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[reread]\n[hold e1 ] \n[state b1] idle\n[hold e1 ] \n[merging b1 w1:p2] \n[restart b1 w1:p2 code 0.2.0 1060000]\nmoved: b1: 0.1.0 to 0.2.0\n[hold e1 ] \n[state b2] idle\n[hold e1 ] \n[merging b2 w1:p3] \n[restart b2 w1:p3 code 0.2.0 1060000]\nmoved: b2: 0.1.0 to 0.2.0\n[pane merging w1:p1] \n[conductor c w1:p1 old 0.2.0 1060000]\nmoved: c: 0.1.0 to 0.2.0\n",
+     "code": 0,
+     "summary": "b1: 0.1.0 -> 0.2.0\nb2: 0.1.0 -> 0.2.0\nc: 0.1.0 -> 0.2.0\n",
+     "files": [
+      "done-b1=",
+      "done-b2=",
+      "done-c=",
+      "hand-c=$H/c",
+      "ready-c="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "a busy builder holds its conductor, and another epic's moves",
+   "epics": {
+    "c": "e1",
+    "b1": "e1",
+    "c2": "e2",
+    "b3": "e2"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ],
+     [
+      "c2",
+      "w1:p3",
+      "conduct",
+      "old"
+     ],
+     [
+      "b3",
+      "w1:p4",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "ready"
+    ],
+    "ask-c2": [
+     "ready"
+    ],
+    "state-b1": [
+     "busy"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "b3": "0.1.0",
+    "c": "0.1.0",
+    "c2": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[ask c2 w1:p3 e2 0.2.0] ready\n[reread]\n[hold e1 ] \n[state b1] busy\n[hold e1 ] \n[hold e2 ] \n[state b3] idle\n[hold e2 ] \n[merging b3 w1:p4] \n[restart b3 w1:p4 code 0.2.0 1060000]\nmoved: b3: 0.1.0 to 0.2.0\n[pane merging w1:p3] \n[conductor c2 w1:p3 old 0.2.0 1060000]\nmoved: c2: 0.1.0 to 0.2.0\n",
+     "code": 1,
+     "summary": "b3: 0.1.0 -> 0.2.0\nc2: 0.1.0 -> 0.2.0\n",
+     "files": [
+      "done-b3=",
+      "done-c2=",
+      "hand-c2=$H/c2",
+      "hand-c=$H/c",
+      "ready-c2=",
+      "ready-c="
+     ],
+     "paused": [
+      "c"
+     ]
+    }
+   ]
+  },
+  {
+   "case": "a builder whose review agent is busy waits, and is named for it at the end",
+   "epics": {
+    "c": "e1",
+    "b1": "e1"
+   },
+   "reviewers": {
+    "b1": "r1"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "ready"
+    ],
+    "hold-e1-r1": [
+     "review r1",
+     ""
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    },
+    {
+     "do": "end"
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "c": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[reread]\n[hold e1 ] \n[state b1] idle\n[hold e1 r1] review r1\n",
+     "code": 1,
+     "summary": "",
+     "files": [
+      "hand-c=$H/c",
+      "ready-c=",
+      "rheld-b1=review r1"
+     ],
+     "paused": [
+      "c"
+     ]
+    },
+    {
+     "out": "[reread]\n[herdr read]\n[state c] idle\n[hold e1 r1] \n[pane merging w1:p1] \n[conductor c w1:p1 old 0.2.0 0]\nmoved: c: 0.1.0 to 0.2.0\n",
+     "code": 0,
+     "summary": "b1: left on 0.1.0: held-why e1 review r1\nc: 0.1.0 -> 0.2.0\n",
+     "files": [
+      "done-c=",
+      "hand-c=$H/c",
+      "left-b1=",
+      "ready-c=",
+      "rheld-b1=review r1"
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "a failed list read waits, and the next round moves",
+   "epics": {
+    "b1": "e1"
+   },
+   "versions": {
+    "b1": "0.1.0",
+    "b2": "0.2.0",
+    "b3": "0.2.0"
+   },
+   "reads": [
+    "FAIL",
+    [
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ],
+     [
+      "b2",
+      "w1:p3",
+      "code",
+      "new"
+     ]
+    ]
+   ],
+   "fresh": [
+    [
+     "b1",
+     "w1:p2",
+     "code",
+     "new"
+    ],
+    [
+     "b2",
+     "w1:p3",
+     "code",
+     "new"
+    ],
+    [
+     "b3",
+     "w1:p4",
+     "docs",
+     "new"
+    ]
+   ],
+   "steps": [
+    {
+     "do": "work",
+     "end": 1100000
+    }
+   ],
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[nap 5]\n[reread]\n[hold e1 ] \n[state b1] idle\n[hold e1 ] \n[merging b1 w1:p2] \n[restart b1 w1:p2 code 0.2.0 1065000]\nmoved: b1: 0.1.0 to 0.2.0\n[list fresh]\nb2: already on 0.2.0\nb3: already on 0.2.0\n",
+     "code": 0,
+     "summary": "b1: 0.1.0 -> 0.2.0\n",
+     "files": [
+      "done-b1=",
+      "ended="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "the end: the last round's list stands in when herdr's cannot be read",
+   "epics": {
+    "c": "e1",
+    "b1": "e1"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ]
+    ],
+    "FAIL"
+   ],
+   "queues": {
+    "state-b1": [
+     "busy"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    },
+    {
+     "do": "end"
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "c": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] wait\n[hold e1 ] \n[state b1] busy\n[hold e1 ] \n",
+     "code": 1,
+     "summary": "",
+     "files": [
+      "hand-c=$H/c"
+     ],
+     "paused": [
+      "c"
+     ]
+    },
+    {
+     "out": "[reread]\n[herdr read]\n[state c] idle\n[hold e1 ] \n[idle c w1:p1 1045000]\n[say c w1:p1] swarm.sh upgrade gave up waiting for your handover: ignore its request, and carry on as before, on the version you run.\n",
+     "code": 0,
+     "summary": "herdr's agent list could not be read at the end; the last round's names the agents\nb1: left on 0.1.0: still busy at the end of the wait\nc: left on 0.1.0: no handover by the end of the wait, told to carry on as before\n",
+     "files": [
+      "hand-c=$H/c",
+      "left-b1=",
+      "left-c="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "the end: a conductor never asked is left, one on the version is not",
+   "epics": {
+    "c2": "e2",
+    "c3": "e3",
+    "b4": "e2"
+   },
+   "versions": {
+    "b4": "0.1.0",
+    "c2": "0.1.0",
+    "c3": "0.2.0"
+   },
+   "reads": [
+    [
+     [
+      "c2",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "c3",
+      "w1:p2",
+      "conduct",
+      "new"
+     ],
+     [
+      "b4",
+      "w1:p3",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "do": "end"
+    }
+   ],
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[hold e2 ] \n",
+     "code": 0,
+     "summary": "b4: left on 0.1.0: still busy at the end of the wait\nc2: left on 0.1.0: not reached before the end of the wait, never asked for a handover\n",
+     "files": [
+      "left-b4=",
+      "left-c2="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "the end: no list was ever read",
+   "reads": [
+    "FAIL"
+   ],
+   "steps": [
+    {
+     "do": "end"
+    }
+   ],
+   "versions": {},
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n",
+     "code": 0,
+     "summary": "herdr's agent list could not be read during the run, so no agent was moved\n",
+     "files": [],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "the end waits the grace for a conductor's last turn before it tells it",
+   "epics": {
+    "c": "e1",
+    "d": "e2"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "d",
+      "w1:p2",
+      "conduct",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "wait"
+    ],
+    "ask-d": [
+     "written"
+    ],
+    "state-d": [
+     "busy",
+     "idle"
+    ],
+    "say-c": [
+     "1"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    },
+    {
+     "do": "end"
+    }
+   ],
+   "versions": {
+    "c": "0.1.0",
+    "d": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] wait\n[ask d w1:p2 e2 0.2.0] written\n",
+     "code": 1,
+     "summary": "",
+     "files": [
+      "hand-c=$H/c",
+      "hand-d=$H/d"
+     ],
+     "paused": [
+      "c",
+      "d"
+     ]
+    },
+    {
+     "out": "[reread]\n[herdr read]\n[state c] idle\n[herdr read]\n[state d] busy\n[idle c w1:p1 1045000]\n[say c w1:p1] swarm.sh upgrade gave up waiting for your handover: ignore its request, and carry on as before, on the version you run.\n[idle d w1:p2 1045000]\n[say d w1:p2] swarm.sh upgrade gave up waiting for your handover: ignore its request, and carry on as before, on the version you run.\n",
+     "code": 0,
+     "summary": "c: left on 0.1.0: no handover by the end of the wait, told to carry on as before\nd: left on 0.1.0: still busy after its handover at the end of the wait, told to carry on as before\n",
+     "files": [
+      "hand-c=$H/c",
+      "hand-d=$H/d",
+      "left-c=",
+      "left-d="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "herdr's list is read once a round, and afresh for each read at the end",
+   "epics": {
+    "c": "e1",
+    "b1": "e1",
+    "b2": "e1"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ],
+     [
+      "b2",
+      "w1:p3",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "state-b1": [
+     "busy"
+    ],
+    "state-b2": [
+     "busy"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    },
+    {
+     "do": "round",
+     "end": 10000000
+    },
+    {
+     "do": "end"
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "b2": "0.1.0",
+    "c": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] wait\n[hold e1 ] \n[state b1] busy\n[hold e1 ] \n[hold e1 ] \n[state b2] busy\n[hold e1 ] \n",
+     "code": 1,
+     "summary": "",
+     "files": [
+      "hand-c=$H/c"
+     ],
+     "paused": [
+      "c"
+     ]
+    },
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] wait\n[hold e1 ] \n[state b1] busy\n[hold e1 ] \n[hold e1 ] \n[state b2] busy\n[hold e1 ] \n",
+     "code": 1,
+     "summary": "",
+     "files": [
+      "hand-c=$H/c"
+     ],
+     "paused": [
+      "c"
+     ]
+    },
+    {
+     "out": "[reread]\n[herdr read]\n[state c] idle\n[hold e1 ] \n[hold e1 ] \n[idle c w1:p1 1045000]\n[say c w1:p1] swarm.sh upgrade gave up waiting for your handover: ignore its request, and carry on as before, on the version you run.\n",
+     "code": 0,
+     "summary": "b1: left on 0.1.0: still busy at the end of the wait\nb2: left on 0.1.0: still busy at the end of the wait\nc: left on 0.1.0: no handover by the end of the wait, told to carry on as before\n",
+     "files": [
+      "hand-c=$H/c",
+      "left-b1=",
+      "left-b2=",
+      "left-c="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "leftovers: the last list's, the hinted, and a fresh read's",
+   "list": [
+    [
+     "b1",
+     "w1:p1",
+     "code",
+     "old"
+    ],
+    [
+     "b2",
+     "w1:p2",
+     "code",
+     "old"
+    ],
+    [
+     "c",
+     "w1:p3",
+     "conduct",
+     "old"
+    ],
+    [
+     "b4",
+     "w1:p4",
+     "code",
+     "new"
+    ]
+   ],
+   "files": {
+    "hand-c": "",
+    "hint-b2": "swarm.sh restart b2 resumes it",
+    "hint-b3": "hint three",
+    "hint-b6": "hint six",
+    "done-b6": "",
+    "hint-b7": ""
+   },
+   "fresh": [
+    [
+     "b5",
+     "w1:p5",
+     "code",
+     "old"
+    ],
+    [
+     "b1",
+     "w1:p1",
+     "code",
+     "old"
+    ],
+    [
+     "c",
+     "w1:p3",
+     "conduct",
+     "old"
+    ]
+   ],
+   "steps": [
+    {
+     "do": "stopped",
+     "phrase": "was stopped"
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "b2": "0.1.0",
+    "b3": "0.1.0",
+    "b4": "0.1.0",
+    "b5": "0.1.0",
+    "b6": "0.1.0",
+    "b7": "0.1.0",
+    "c": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[list fresh]\n",
+     "code": 0,
+     "summary": "b1: left on 0.1.0: the upgrade was stopped\nb2: left on 0.1.0: the upgrade was stopped; swarm.sh restart b2 resumes it\nb3: left on 0.1.0: the upgrade was stopped; hint three\nb7: left on 0.1.0: the upgrade was stopped\nb5: left on 0.1.0: the upgrade was stopped\n",
+     "files": [
+      "done-b6=",
+      "hand-c=",
+      "hint-b2=swarm.sh restart b2 resumes it",
+      "hint-b3=hint three",
+      "hint-b6=hint six",
+      "hint-b7=",
+      "left-b1=",
+      "left-b2=",
+      "left-b3=",
+      "left-b5=",
+      "left-b7="
+     ],
+     "paused": [
+      "c"
+     ]
+    }
+   ]
+  },
+  {
+   "case": "leftovers: no list was read",
+   "files": {
+    "hint-b3": "hint three"
+   },
+   "fresh": [],
+   "steps": [
+    {
+     "do": "stopped",
+     "phrase": "reached its time limit"
+    }
+   ],
+   "versions": {
+    "b3": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[list fresh]\n",
+     "code": 0,
+     "summary": "b3: left on 0.1.0: the upgrade reached its time limit; hint three\n",
+     "files": [
+      "hint-b3=hint three",
+      "left-b3="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "unanswered: left on the fifth unknown read over five rounds, a known read starting the count again",
+   "reads": [
+    [
+     [
+      "b1",
+      "w1:p1",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "state-b1": [
+     "unknown",
+     "unknown",
+     "unknown",
+     "busy",
+     "unknown",
+     "unknown",
+     "unknown",
+     "unknown",
+     "unknown",
+     "unknown"
+    ]
+   },
+   "nap_ms": 75000,
+   "fresh": [],
+   "steps": [
+    {
+     "do": "work",
+     "end": 5000000
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0"
+   },
+   "now": 1000000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] busy\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\nnot moved: b1 (its state read gave no answer 5 times in a row, over 300s)\n[list fresh]\n",
+     "code": 0,
+     "summary": "b1: left on 0.1.0: its state read gave no answer 5 times in a row, over 300s\n",
+     "files": [
+      "ended=",
+      "left-b1=",
+      "noanswer-b1=",
+      "unanswered-b1=1300000 5"
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "unanswered: five reads in less than five rounds wait on",
+   "reads": [
+    [
+     [
+      "b1",
+      "w1:p1",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "state-b1": [
+     "unknown"
+    ]
+   },
+   "nap_ms": 5000,
+   "fresh": [],
+   "steps": [
+    {
+     "do": "work",
+     "end": 1040000
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0"
+   },
+   "now": 1000000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[nap 5]\n[reread]\n[hold - ] \n[state b1] unknown\n[hold - ] \n[reread]\n[hold - ] \n[list fresh]\n",
+     "code": 0,
+     "summary": "b1: left on 0.1.0: still busy at the end of the wait\n",
+     "files": [
+      "ended=",
+      "left-b1=",
+      "limit=",
+      "unanswered-b1=1000000 9"
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "merge holds: an idle review agent restarted the round after its claim ends, another left at the end",
+   "reads": [
+    [
+     [
+      "r1",
+      "w1:p1",
+      "review",
+      "old"
+     ],
+     [
+      "r2",
+      "w1:p2",
+      "review",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "merging-r1": [
+     "https://github.com/o/r/pull/1",
+     ""
+    ],
+    "merging-r2": [
+     "https://github.com/o/r/pull/2"
+    ]
+   },
+   "fresh": [],
+   "steps": [
+    {
+     "do": "work",
+     "end": 1012000
+    }
+   ],
+   "versions": {
+    "r1": "0.1.0",
+    "r2": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[hold - ] \n[state r1] idle\n[hold - ] \n[merging r1 w1:p1] https://github.com/o/r/pull/1\n[hold - ] \n[state r2] idle\n[hold - ] \n[merging r2 w1:p2] https://github.com/o/r/pull/2\n[nap 5]\n[reread]\n[hold - ] \n[state r1] idle\n[hold - ] \n[merging r1 w1:p1] \n[restart r1 w1:p1 review 0.2.0 1012000]\nmoved: r1: 0.1.0 to 0.2.0\n[hold - ] \n[state r2] idle\n[hold - ] \n[merging r2 w1:p2] https://github.com/o/r/pull/2\n[nap 5]\n[reread]\n[hold - ] \n[state r2] idle\n[hold - ] \n[merging r2 w1:p2] https://github.com/o/r/pull/2\n[nap 5]\n[reread]\n[hold - ] \n[state r2] idle\n[hold - ] \n[merging r2 w1:p2] https://github.com/o/r/pull/2\n[reread]\n[hold - ] \n[list fresh]\n",
+     "code": 0,
+     "summary": "r1: 0.1.0 -> 0.2.0\nr2: left on 0.1.0: merge-why https://github.com/o/r/pull/2\n",
+     "files": [
+      "done-r1=",
+      "ended=",
+      "left-r2=",
+      "limit=",
+      "mheld-r2=https://github.com/o/r/pull/2"
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "pane merging: a ready conductor waits, and at the end is told, unpaused and left",
+   "epics": {
+    "c": "e1",
+    "d": "e2"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "d",
+      "w1:p2",
+      "conduct",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "ready"
+    ],
+    "ask-d": [
+     "ready"
+    ],
+    "pmerging-w1:p1": [
+     "https://github.com/o/r/pull/1"
+    ],
+    "pmerging-w1:p2": [
+     "https://github.com/o/r/pull/2 unread"
+    ],
+    "say-d": [
+     "1"
+    ]
+   },
+   "fresh": [],
+   "steps": [
+    {
+     "do": "work",
+     "end": 1006000
+    }
+   ],
+   "versions": {
+    "c": "0.1.0",
+    "d": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[ask d w1:p2 e2 0.2.0] ready\n[reread]\n[pane merging w1:p1] https://github.com/o/r/pull/1\n[pane merging w1:p2] https://github.com/o/r/pull/2 unread\n[nap 5]\n[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[ask d w1:p2 e2 0.2.0] ready\n[reread]\n[pane merging w1:p1] https://github.com/o/r/pull/1\n[pane merging w1:p2] https://github.com/o/r/pull/2 unread\n[nap 5]\n[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[ask d w1:p2 e2 0.2.0] ready\n[reread]\n[pane merging w1:p1] https://github.com/o/r/pull/1\n[pane merging w1:p2] https://github.com/o/r/pull/2 unread\n[reread]\n[herdr read]\n[state c] idle\n[herdr read]\n[state d] idle\n[pane merging w1:p1] https://github.com/o/r/pull/1\n[say c w1:p1] swarm.sh upgrade did not move you, as a swarm.sh merge you started still runs: ignore its request, and carry on as before, on the version you run.\n[pane merging w1:p2] https://github.com/o/r/pull/2 unread\n[say d w1:p2] swarm.sh upgrade did not move you, as a swarm.sh merge you started still runs: ignore its request, and carry on as before, on the version you run.\n[list fresh]\n",
+     "code": 0,
+     "summary": "c: left on 0.1.0: merge-why https://github.com/o/r/pull/1\nd: could not be told to carry on; tell it by hand\nd: left on 0.1.0: merge-why https://github.com/o/r/pull/2 unread\n",
+     "files": [
+      "ended=",
+      "hand-c=$H/c",
+      "hand-d=$H/d",
+      "left-c=",
+      "left-d=",
+      "limit=",
+      "mheld-c=https://github.com/o/r/pull/1",
+      "mheld-d=https://github.com/o/r/pull/2 unread",
+      "ready-c=",
+      "ready-d="
+     ],
+     "paused": []
+    }
+   ]
+  }
+ ]
+}
