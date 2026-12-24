@@ -1,0 +1,188 @@
+{
+ "recorded_with": "bash's upgrade_detach, upgrade_detach_list and upgrade_detach_whats_new (bin/lib/lifecycle.sh:1308-1357, main 1eceed35a), run with upgrade_detach <log> e1 under set -euo pipefail, with stubs: the worker a fake bin/swarm.sh under the plugin root that prints the case's out and exits with its rc (started by the real nohup python3 start); sleep a tick that appends the case's appends[<tick>] to the log; upgrade_holder naming the worker (or pid 1 with hold_other) from tick hold_at (-1 never); kill -0 failing from tick end_at (-1 never); die writing its message. pre is the log before the start (none when absent); new_dir puts the log in a folder not yet made, and under_file under a regular file. sleeps is how many sleeps the run took. {pid} is the worker's pid and {dir} the case's folder.",
+ "cases": [
+  {
+   "case": "holds, then its will move line past the start's size, never an older run's",
+   "pre": "older run\nWhat changed from 0.47.0 to 0.48.0:\n  - old\nRelease pages: https://old\nwill move: old-a old-b\n",
+   "hold_at": 2,
+   "end_at": -1,
+   "appends": {
+    "4": "starting\nwill move: a b\n"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/upgrade-0.49.0.log\nwill move: a b\n",
+    "sleeps": 4
+   }
+  },
+  {
+   "case": "holds at once, a log made fresh in a new folder",
+   "new_dir": true,
+   "hold_at": 0,
+   "end_at": -1,
+   "appends": {
+    "1": "will move: a\n"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/new/.swarm/upgrade-0.49.0.log\nwill move: a\n",
+    "sleeps": 1
+   }
+  },
+  {
+   "case": "a will move line with no newline yet",
+   "hold_at": 0,
+   "end_at": -1,
+   "appends": {
+    "1": "noise\nwill move: a b"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/upgrade-0.49.0.log\nwill move: a b\n",
+    "sleeps": 1
+   }
+  },
+  {
+   "case": "the worker writes its line and ends in one tick",
+   "hold_at": 0,
+   "end_at": 2,
+   "appends": {
+    "2": "will move: a\n"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/upgrade-0.49.0.log\nwill move: a\n",
+    "sleeps": 2
+   }
+  },
+  {
+   "case": "the worker ends before its will move line",
+   "pre": "will move: old\n",
+   "hold_at": 1,
+   "end_at": 3,
+   "appends": {
+    "2": "upgrade: herdr is not running\n"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/upgrade-0.49.0.log\nwill move: not read yet; its log names the agents once it has read herdr's list\n",
+    "sleeps": 3
+   }
+  },
+  {
+   "case": "300 reads pass with no will move line",
+   "hold_at": 0,
+   "end_at": -1,
+   "appends": {
+    "5": "reading herdr's list\n"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/upgrade-0.49.0.log\nwill move: not read yet; its log names the agents once it has read herdr's list\n",
+    "sleeps": 300
+   }
+  },
+  {
+   "case": "the worker exits first, naming the upgrade already running",
+   "pre": "older run\nwill move: old\n",
+   "hold_other": true,
+   "hold_at": 0,
+   "end_at": 1,
+   "out": "swarm.sh upgrade already runs here (pid 1, log /x/upgrade-0.49.0.log); this one started nothing\n",
+   "rc": 0,
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade already runs here (pid 1, log /x/upgrade-0.49.0.log); this one started nothing\n",
+    "sleeps": 1
+   }
+  },
+  {
+   "case": "the worker exits first with its code",
+   "hold_at": -1,
+   "end_at": 2,
+   "out": "swarm.sh upgrade already runs here for e1 (pid 1, log /x.log): the whole project was not moved; run it again once the running one ends\n",
+   "rc": 2,
+   "want": {
+    "exit": 2,
+    "stdout": "swarm.sh upgrade already runs here for e1 (pid 1, log /x.log): the whole project was not moved; run it again once the running one ends\n",
+    "sleeps": 2
+   }
+  },
+  {
+   "case": "another run holds and the worker never starts",
+   "hold_other": true,
+   "hold_at": 0,
+   "end_at": -1,
+   "want": {
+    "exit": 1,
+    "stdout": "",
+    "sleeps": 300,
+    "die": "upgrade: its worker (pid {pid}) has not started in 30s; see {dir}/upgrade-0.49.0.log"
+   }
+  },
+  {
+   "case": "no holder in 30s",
+   "hold_at": -1,
+   "end_at": -1,
+   "want": {
+    "exit": 1,
+    "stdout": "",
+    "sleeps": 300,
+    "die": "upgrade: its worker (pid {pid}) has not started in 30s; see {dir}/upgrade-0.49.0.log"
+   }
+  },
+  {
+   "case": "the log's folder cannot be made",
+   "under_file": true,
+   "hold_at": 0,
+   "end_at": -1,
+   "want": {
+    "exit": 1,
+    "stdout": "",
+    "sleeps": 0,
+    "die": "upgrade: cannot make {dir}/f/sub"
+   }
+  },
+  {
+   "case": "what changed and lead notes before the will move line, from past the start's size only",
+   "pre": "What changed from 0.47.0 to 0.48.0:\n  - old change\nRelease pages: https://old\nLead notes on swarm-dev, since 0.47.0:\n  old note\nLead notes: old\nwill move: old\n",
+   "hold_at": 1,
+   "end_at": -1,
+   "appends": {
+    "2": "starting\nWhat changed from 0.48.9 to 0.49.0:\n  - a change\n  - another\nRelease pages: https://new\nnoise between\nLead notes on swarm-dev, since 0.48.9:\n  a note\nLead notes: board/notes\nafter the blocks\nwill move: a b\nWhat changed from late\n"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/upgrade-0.49.0.log\nWhat changed from 0.48.9 to 0.49.0:\n  - a change\n  - another\nRelease pages: https://new\nLead notes on swarm-dev, since 0.48.9:\n  a note\nLead notes: board/notes\nwill move: a b\n",
+    "sleeps": 2
+   }
+  },
+  {
+   "case": "no blocks in the log",
+   "pre": "What changed from 0.47.0 to 0.48.0:\nRelease pages: https://old\n",
+   "hold_at": 0,
+   "end_at": -1,
+   "appends": {
+    "1": "starting\nwill move: a\n"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/upgrade-0.49.0.log\nwill move: a\n",
+    "sleeps": 1
+   }
+  },
+  {
+   "case": "a block cut at the will move line",
+   "hold_at": 0,
+   "end_at": -1,
+   "appends": {
+    "1": "What changed from 0.48.9 to 0.49.0:\n  - a change\nwill move: a\nRelease pages: https://late\n"
+   },
+   "want": {
+    "exit": 0,
+    "stdout": "swarm.sh upgrade runs detached until every agent is moved: pid {pid}, log {dir}/upgrade-0.49.0.log\nWhat changed from 0.48.9 to 0.49.0:\n  - a change\nwill move: a\n",
+    "sleeps": 1
+   }
+  }
+ ]
+}

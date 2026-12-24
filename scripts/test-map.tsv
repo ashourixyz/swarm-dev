@@ -833,6 +833,10 @@ internal/upgradeone/**	tests/upgrade_test.sh tests/upgrade_detached_test.sh test
 # upgrade's _upgrade-round entry, the round's table of the board's stories and its bound on a state read
 # that gives no answer: upgrade_reads_test.sh drives both through upgrade, and the other upgrade tests the table
 internal/upgraderound/** cmd/swarm/upgrade_round*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
+# upgrade's detached start and its will move line in Go (internal/upgraderun/detach.go), which nothing runs yet:
+# its Go tests, which go-checks runs, replay bash's recorded cases; upgrade_detached_test.sh drives the bash these
+# rules replace. The Go row's tests are its floor.
+internal/upgraderun/detach*.go internal/upgraderun/testdata/detach.json	tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's _upgrade-path entry, the restarted agent's PATH, which nothing runs yet: the upgrade tests drive
 # bash's upgrade_path, which it replaces
 cmd/swarm/upgrade_path*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
