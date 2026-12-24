@@ -60,19 +60,20 @@ type prsFinding struct {
 // review_pass passes (`<slug> <head>`), lead_review_items' text, ps' text or its failure, STUCK_PRS,
 // queue_minutes and AGENT_KINDS. A missing prs leaves LEAD_PRS out.
 type prsCase struct {
-	name     string
-	stories  []PRStory
-	prs      string
-	noPRs    bool
-	seen     string
-	findings map[string]prsFinding
-	pass     []string
-	items    string
-	ps       string
-	psFails  bool
-	stuck    []string
-	queue    string
-	kinds    string
+	name      string
+	stories   []PRStory
+	prs       string
+	noPRs     bool
+	seen      string
+	findings  map[string]prsFinding
+	pass      []string
+	items     string
+	ps        string
+	psFails   bool
+	stuck     []string
+	unsettled []string
+	queue     string
+	kinds     string
 }
 
 // prsPR is a LEAD_PRS row of an open PR in repo o/r.
@@ -483,7 +484,7 @@ func prsRun(t *testing.T, c prsCase, now int64) (lines, ps []string, bounds []ti
 	prsWrite(t, threads, none.String())
 	lines = PRLines(PRLinesInput{Store: store.Files{}, Runner: prsRunner{c: c, calls: &ps, bound: &bounds}, Threads: threads,
 		Project: b.project, PRs: b.prs, Seen: b.seen, Stories: PRStories(c.prsStoriesText()), Kinds: c.prsKindsOf(),
-		Stuck: c.stuck, QueueMinutes: queue, Now: now,
+		Stuck: c.stuck, Unsettled: c.unsettled, QueueMinutes: queue, Now: now,
 		ReviewPass: func(slug, head string) bool {
 			pass = append(pass, slug+" "+head)
 			return slices.Contains(c.pass, slug+" "+head)
@@ -590,6 +591,44 @@ func TestStoryPRRowsLostInStoriesOrder(t *testing.T) {
 	for range 20 {
 		if got, want := StoryPRRows(stories, "- x\n- y\n", prsKinds), []string{"b -", "a -", "c -"}; !slices.Equal(got, want) {
 			t.Fatalf("StoryPRRows() = %q; want %q", got, want)
+		}
+	}
+}
+
+// prsConflictLine is the conflict: line PRLines gives PR n of story slug.
+func prsConflictLine(slug, n string) string {
+	return "conflict: " + slug + " " + prsURL(n) + ", exit: tell its builder to merge the base in"
+}
+
+// prsUnsettledCases are PRLines' Unsettled cases, which no bash recorded: bash has no such set.
+var prsUnsettledCases = []struct {
+	c    prsCase
+	want []string
+}{
+	{c: prsCase{name: "an unsettled URL keeps LEAD_SEEN's conflict: line, as UNKNOWN does", stories: []PRStory{prsReady("s1"), prsReady("s2")},
+		prs:       prsHome + prsPR("s1", "1", "h1", "CONFLICTING", "green", 60) + prsPR("s2", "2", "h2", "CONFLICTING", "green", 60),
+		unsettled: []string{prsURL("1")},
+		seen:      "conflict: s1 " + prsURL("1") + ", exit: old\nconflict: s1 " + prsURL("11") + ", exit: x\n"},
+		want: []string{"conflict: s1 " + prsURL("1") + ", exit: old", prsConflictLine("s2", "2")}},
+	{c: prsCase{name: "an unsettled URL with no conflict: line in LEAD_SEEN", stories: []PRStory{prsReady("s1")},
+		prs: prsHome + prsPR("s1", "1", "h1", "CONFLICTING", "green", 60), unsettled: []string{prsURL("1")}}},
+	{c: prsCase{name: "a stuck URL that is unsettled too", stories: []PRStory{prsReady("s1")},
+		prs:   prsHome + prsPR("s1", "1", "h1", "CONFLICTING", "green", 60),
+		stuck: []string{prsURL("1")}, unsettled: []string{prsURL("1")},
+		seen: prsConflictLine("s1", "1") + "\n"}},
+	{c: prsCase{name: "an unsettled URL that is a prefix of another", stories: []PRStory{prsReady("s1")},
+		prs: prsHome + prsPR("s1", "1", "h1", "CONFLICTING", "green", 60), unsettled: []string{prsURL("1") + "0", prsURL("")}},
+		want: []string{prsConflictLine("s1", "1")}},
+}
+
+// If PRLines ignored Unsettled, an unsettled PR would get a new conflict: line in place of LEAD_SEEN's;
+// if it matched on part of a URL, a PR it does not name would lose its line.
+func TestPRLinesUnsettled(t *testing.T) {
+	now := prsLoad(t).Now
+	for _, tc := range prsUnsettledCases {
+		lines, _, _, _, _ := prsRun(t, tc.c, now)
+		if !slices.Equal(lines, tc.want) {
+			t.Errorf("%s: PRLines() = %q; want %q", tc.c.name, lines, tc.want)
 		}
 	}
 }

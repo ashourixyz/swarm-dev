@@ -10,6 +10,7 @@ package prqueue
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -173,7 +174,8 @@ func StoryPRRows(stories []PRStory, prs, kinds string) []string {
 
 // PRLinesInput is what PRLines reads. PRs and Seen are the paths of LEAD_PRS and LEAD_SEEN, and a
 // story's findings file is <Project>/.swarm/reviews/<slug>.md. Stuck is bash's STUCK_PRS, the PR URLs
-// the stuck: lines named this poll. QueueMinutes is the queue_minutes setting and Now the poll's time, in
+// the stuck: lines named this poll. Unsettled is the PR URLs of CONFLICTING heads whose conflict no
+// earlier heads pass read (leadagents' stuckUnsettled); nil names none. QueueMinutes is the queue_minutes setting and Now the poll's time, in
 // Unix seconds. ReviewPass is review_pass <slug> <head>, and ReviewItems lead_review_items' lines.
 // Threads is the file the last heads pass wrote with PRThreads, which says whether a PR has an open
 // review-bot thread at its head.
@@ -185,6 +187,7 @@ type PRLinesInput struct {
 	Stories      []PRStory
 	Kinds        string
 	Stuck        []string
+	Unsettled    []string
 	QueueMinutes int
 	Now          int64
 	ReviewPass   func(slug, head string) bool
@@ -207,7 +210,8 @@ type prsPoll struct {
 //
 // A row of a repo the pass could not read keeps that story's unmerged: and conflict: lines from
 // LEAD_SEEN, and so does a PR whose mergeable state is UNKNOWN. A CONFLICTING PR that Stuck does not
-// name gives `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in`. A MERGEABLE,
+// name gives `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in`, unless Unsettled
+// names it: then, as for UNKNOWN, it keeps LEAD_SEEN's conflict: line for it and gives no new one. A MERGEABLE,
 // green PR of a story not kept whose findings file is a pass on its head (ReviewPass), when both the
 // file's mtime and the PR's opening are QueueMinutes or more ago, gives `unmerged: <slug> <PR URL>,
 // exit: swarm.sh merge --head <sha> <PR URL>`; when that file lists findings (FindingsOpen) the exit
@@ -244,7 +248,11 @@ func PRLines(in PRLinesInput) []string {
 		}
 		// A PR the stuck: lines named this poll has its stuck: line in place of this one.
 		if mg == prsConflicting && !strings.Contains(stuck, " "+url+" ") {
-			out = append(out, prsConflict+" "+slug+" "+url+", exit: tell its builder to merge the base in")
+			if slices.Contains(in.Unsettled, url) {
+				out = append(out, p.seenWith(prsConflict+" "+slug+" "+url+",")...)
+			} else {
+				out = append(out, prsConflict+" "+slug+" "+url+", exit: tell its builder to merge the base in")
+			}
 		}
 		if mg != prsMergeable || ck != prsGreen || kept != "0" {
 			continue
