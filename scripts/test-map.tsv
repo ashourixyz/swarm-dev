@@ -486,6 +486,9 @@ internal/resumestart/** cmd/swarm/resume_start*.go tests/diff_fixtures_resume_st
 # runs the hook as an agent, and stacked_test.sh and stacked_restack_test.sh find the record a stacked start and a
 # restack nudge write; the rest are the Go floor.
 internal/guard/** cmd/swarm/stack_allow*.go	tests/merge_guard_test.sh tests/stacked_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# upgrade's guard entry, which bin/swarm.sh runs in its own process (EXEC_PORTED): events_test.sh checks its
+# bin/readonly/ file, binary_dispatch_test.sh the dispatch to the binary; the rest are the Go floor.
+cmd/swarm/upgrade_guard*.go	tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The kill rules' entry, which hooks/merge-guard.sh runs: the guard's test and the Go floor.
 cmd/swarm/kill_check*.go	tests/merge_guard_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/stalls/** cmd/swarm/stalls*.go cmd/swarm/review_idle.go	tests/stalls_test.sh tests/review_idle_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

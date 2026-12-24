@@ -603,7 +603,9 @@ fi
 # main_signal waits for it while it frees its lock and stops a queued PR. wait --lead runs so too, every form of
 # wait being the binary's (cmd/swarm/wait.go, lead_wait.go): it holds .swarm/lead/pid under swarm.sh's name
 # (BINARY_EXEC_NAME), which internal/pidlock's LeadHolder and next's NoWaitCommand match.
-EXEC_PORTED="wait-pr watch dropped-lines merge wait"
+# _upgrade-guard runs so too, so its parent is the upgrade worker that started it, which it watches
+# (cmd/swarm/upgrade_guard.go): in a subshell its parent would be this swarm.sh.
+EXEC_PORTED="wait-pr watch dropped-lines merge wait _upgrade-guard"
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
 # script as it executes, so a `git pull` that rewrites this file during a long `wait` would

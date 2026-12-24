@@ -1,0 +1,1 @@
+writes nothing: it reads its parent pid, and KILLs the process group it leads once the upgrade worker that started it is gone
