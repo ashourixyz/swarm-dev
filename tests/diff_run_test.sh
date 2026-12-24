@@ -266,7 +266,9 @@ expect "the stuck record's epoch from before the run" probe_write "probe_write f
 # shellcheck disable=SC2016 # write.sh's own shell expands $0
 EA='mkdir -p .swarm/lead; printf "%s %s\\n" "$(wc -c < "$(dirname "$0")/.claude-plugin/plugin.json" | tr -d " ")" INODE > .swarm/lead/events-at'
 printf '%s\n' "${EA//INODE/42}" > "${A}/write.sh"; printf '%s\n' "${EA//INODE/42}" > "${B}/write.sh"
-mutate "${B}" .claude-plugin/plugin.json '"version": "0.48.9"' '"version": "0.48.10"'
+EV="$(sed -nE 's/^[[:space:]]*"version": "([^"]+)".*/\1/p' "${B}/.claude-plugin/plugin.json" | head -1)"
+[[ -n "${EV}" ]] || { echo "FAIL events-at: no version in ${B}/.claude-plugin/plugin.json"; exit 1; }
+mutate "${B}" .claude-plugin/plugin.json "\"version\": \"${EV}\"" "\"version\": \"${EV}0\""
 if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "events-at's offset is masked when the plugin versions differ in length"
 else bad "events-at's offset is masked when the plugin versions differ in length" "$(cat "${ROOT}/why")"; fi
 restore
