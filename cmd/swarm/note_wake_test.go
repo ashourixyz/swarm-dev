@@ -22,12 +22,16 @@ case "$1 $2" in
 esac
 `
 
-// noteWakeSwarm is a bin/swarm.sh whose arms read the conductor idle and not between turns, for epic
-// one, and log the UPGRADE_HERDR `_upgrade-state` got.
+// noteWakeClaude is claude, whose list has no session, and which logs each call to claude-calls: the
+// conductor has none on record, so its state is herdr's idle.
+const noteWakeClaude = `#!/bin/sh
+echo "$*" >> "$(dirname "$0")/claude-calls"
+echo '[]'
+`
+
+// noteWakeSwarm is a bin/swarm.sh whose arms read the conductor not between turns, for epic one.
 const noteWakeSwarm = `#!/usr/bin/env bash
-d="$(dirname "$0")"
 case "$1" in
-  _upgrade-state) printf '%s\n' "${UPGRADE_HERDR-unset}" > "$d/upgrade-herdr"; echo idle ;;
   _conduct-epic) echo one ;;
   _next-reads) printf 'between\tno\n' ;;
   *) exit 9 ;;
@@ -62,6 +66,7 @@ func noteWakeSetup(t *testing.T) noteWakeFixture {
 	noteWakeMust(t, os.WriteFile(filepath.Join(f.project, ".swarm", "state", "panes"), []byte("w1:p1 conduct-one\nw1:p2 conduct-one\n"), 0o644))
 	noteWakeMust(t, os.WriteFile(f.base+".md", []byte("a note\n"), 0o644))
 	noteWakeMust(t, os.WriteFile(filepath.Join(f.bin, "herdr"), []byte(noteWakeHerdr), 0o755))
+	noteWakeMust(t, os.WriteFile(filepath.Join(f.bin, "claude"), []byte(noteWakeClaude), 0o755))
 	f.setList(t, "w1:p1")
 	t.Setenv("PATH", f.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(noteWakeSecsEnv, "1")
@@ -96,14 +101,13 @@ func (f noteWakeFixture) prompts() string {
 }
 
 // If the check finds the pane before its sleep, it wakes the pane that held the name then, not the one
-// that holds it at the end; if --herdr-wait stops handing `_upgrade-state` the list, this goes red.
+// that holds it at the end; if the state read stops reading claude's list, this goes red.
 func TestNoteWakeGoesToThePaneAtTheEnd(t *testing.T) {
 	for _, tc := range []struct {
-		args  []string
-		herdr string
+		args []string
 	}{
-		{nil, "unset\n"},
-		{[]string{"--herdr-wait", "5"}, noteWakeList("w1:p2")},
+		{nil},
+		{[]string{"--herdr-wait", "5"}},
 	} {
 		f := noteWakeSetup(t)
 		go func() {
@@ -114,8 +118,8 @@ func TestNoteWakeGoesToThePaneAtTheEnd(t *testing.T) {
 		if r.code != 0 || f.prompts() != "w1:p2\n" {
 			t.Errorf("with %q: code %d (stderr %q), prompts %q; want 0 and one to w1:p2", tc.args, r.code, r.stderr, f.prompts())
 		}
-		if got, _ := os.ReadFile(filepath.Join(f.home, "bin", "upgrade-herdr")); string(got) != tc.herdr {
-			t.Errorf("with %q, _upgrade-state got UPGRADE_HERDR %q; want %q", tc.args, got, tc.herdr)
+		if got, _ := os.ReadFile(filepath.Join(f.bin, "claude-calls")); string(got) != "agents --json\n" {
+			t.Errorf("with %q, claude was called %q; want one agents --json", tc.args, got)
 		}
 		if _, err := os.Stat(f.base + ".woke"); err != nil {
 			t.Errorf("with %q, no .woke stamp: %v", tc.args, err)
@@ -158,8 +162,8 @@ func TestNoteWakeHerdrWaitCutsAHungList(t *testing.T) {
 	if r.code != 0 || took > 4*time.Second || f.prompts() != "" {
 		t.Errorf("a hung list: code %d after %v, prompts %q; want 0 within the 1 s sleep and the 1 s cut, and none", r.code, took, f.prompts())
 	}
-	if _, err := os.Stat(filepath.Join(f.home, "bin", "upgrade-herdr")); err == nil {
-		t.Error("_upgrade-state ran past a cut list")
+	if _, err := os.Stat(filepath.Join(f.bin, "claude-calls")); err == nil {
+		t.Error("the state read ran past a cut list")
 	}
 }
 

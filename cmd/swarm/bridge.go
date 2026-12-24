@@ -82,6 +82,19 @@ const bridgePoll = 10 * time.Millisecond
 // swarm would. Any other program that leaves the group (setsid) is out of its reach, as it is out of
 // within's.
 func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, args ...string) int {
+	return c.bridgeGroupRun(ctx, 0, stdout, name, args...)
+}
+
+// bridgeJoined is bridgeWithin with bash in the process group pgid leads (signalsJoinGroupAttr), as
+// upgrade's fresh start runs swarm.sh restart in the group its guard leads (upgrade.go), so the guard's
+// KILL reaches it too. Once ctx ends, bash alone is KILLed, as the group is its owner's to end.
+func (c *call) bridgeJoined(ctx context.Context, pgid int, stdout io.Writer, name string, args ...string) int {
+	return c.bridgeGroupRun(ctx, pgid, stdout, name, args...)
+}
+
+// bridgeGroupRun is bridgeWithin, bash in a group of its own for a pgid of 0, else in pgid's
+// (bridgeJoined).
+func (c *call) bridgeGroupRun(ctx context.Context, pgid int, stdout io.Writer, name string, args ...string) int {
 	if ctx.Err() != nil {
 		return bridgeCutExit
 	}
@@ -94,6 +107,9 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	cmd := exec.Command("bash", append([]string{script, name}, args...)...)
 	c.bridgeWire(cmd, stdout)
 	cmd.SysProcAttr = signalsGroupAttr()
+	if pgid > 0 {
+		cmd.SysProcAttr = signalsJoinGroupAttr(pgid)
+	}
 	if err := cmd.Start(); err != nil {
 		return c.bridgeExit(err, script, name)
 	}
@@ -108,7 +124,11 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	// The group's id is bash's pid. Wait has not returned, so a child of bash still holds the group.
 	grace, stop := context.WithTimeout(context.Background(), bridgeGrace)
 	defer stop()
-	signalsEndGroup(cmd.Process.Pid, bridgeGrace, bridgePoll)
+	if pgid > 0 {
+		_ = cmd.Process.Kill()
+	} else {
+		signalsEndGroup(cmd.Process.Pid, bridgeGrace, bridgePoll)
+	}
 	select {
 	case err := <-waited:
 		// The group was killed at the deadline, so the error says no more than that.
@@ -230,6 +250,22 @@ type bridgeDetach struct {
 	// this process's session, as upgradeGuardStart starts upgrade's guard. A session makes one too, so
 	// with session it adds nothing.
 	group bool
+	// exit keeps the run's exit code once it has ended, for bridgeExited, as upgrade's detach reads its
+	// worker's (upgrade.go), where bash's wait gave it.
+	exit bool
+}
+
+// bridgeExits is the exit code of each run bridgeStart started with exit, by pid, once it has ended.
+var bridgeExits sync.Map
+
+// bridgeExited gives the exit code of the run pid that bridgeStart started with exit, and whether it has
+// ended. A run a signal ended, which has no code, gives 1, die()'s.
+func bridgeExited(pid int) (int, bool) {
+	v, ok := bridgeExits.Load(pid)
+	if !ok {
+		return 0, false
+	}
+	return v.(int), true
 }
 
 // bridgeNohup is the sh program a session start runs bash through: it ignores HUP, as nohup does, and INT
@@ -248,7 +284,7 @@ const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 // lands once this process has exited. It gives the run's pid, which with d.session is its session's
 // and group's id too, or an error when the frame names no home, the file cannot be opened or bash
 // cannot start, and then nothing runs. With d.group it is its group's id. A goroutine of its own
-// waits for it, so it leaves no zombie.
+// waits for it, so it leaves no zombie, and with d.exit keeps its exit code (bridgeExited).
 // With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
 // (bridgeNohup), or with the signals d.nohup leaves it; without, it holds the signals this process has.
 // It starts in d.dir, or in this process's folder when d.dir is empty.
@@ -290,7 +326,16 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 	if err := cmd.Start(); err != nil {
 		return 0, errors.New(command + ": bash " + script + ": " + err.Error())
 	}
-	go func() { _ = cmd.Wait() }()
+	go func() {
+		_ = cmd.Wait()
+		if d.exit {
+			rc := cmd.ProcessState.ExitCode()
+			if rc < 0 {
+				rc = 1
+			}
+			bridgeExits.Store(cmd.Process.Pid, rc)
+		}
+	}()
 	return cmd.Process.Pid, nil
 }
 

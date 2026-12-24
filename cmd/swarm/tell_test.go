@@ -189,16 +189,12 @@ func tellPlugin(t *testing.T) string {
 
 // tellTestSwarm is a bin/swarm.sh whose arms log their calls to arms beside the test's herdr, and
 // answer as an idle conductor of epic e and a review in round 2 with no ladder rung.
-// Its _upgrade-state reads the pane first while hang-read is there, and logs the UPGRADE_HERDR it got.
 // With slow-later, the two arms a tell starts detached log their call a second late.
 const tellTestSwarm = `#!/usr/bin/env bash
 F="${TELL_TEST_ROOT:?}"
 case "$1" in _tell-queue-check|_note-wake) if [[ -f "$F/slow-later" ]]; then sleep 1; fi ;; esac
 echo "$*" >> "$F/arms"
 case "$1" in
-  _upgrade-state) printf '%s\n' "${UPGRADE_HERDR-unset}" >> "$F/upgrade-herdr"
-    if [[ -f "$F/hang-read" ]]; then herdr agent read "$3" > /dev/null; fi
-    cat "$F/upgrade" 2>/dev/null || echo idle ;;
   _conduct-epic) echo e ;;
   _review-round) echo 2 ;;
   _api-stopped|_step-up) exit 1 ;;
@@ -222,10 +218,18 @@ func tellArms(t *testing.T, f tellFx, want *regexp.Regexp) string {
 	return string(data)
 }
 
-// tellConductor makes conduct-e the agent herdr lists in pane w:9, a conductor of this project's.
+// tellConductor makes conduct-e the agent herdr lists idle in pane w:9, a conductor of this project's
+// with no session on record, so its state is herdr's.
 func tellConductor(t *testing.T, f tellFx) {
 	t.Helper()
-	tellWrite(t, filepath.Join(f.root, "list"), `{"result":{"agents":[{"name":"conduct-e","agent_status":"idle","pane_id":"w:9"}]}}`+"\n")
+	tellConductorAs(t, f, "idle")
+}
+
+// tellConductorAs is tellConductor with herdr's status for conduct-e: working has its state read its
+// pane for an API stop.
+func tellConductorAs(t *testing.T, f tellFx, status string) {
+	t.Helper()
+	tellWrite(t, filepath.Join(f.root, "list"), `{"result":{"agents":[{"name":"conduct-e","agent_status":"`+status+`","pane_id":"w:9"}]}}`+"\n")
 	tellWrite(t, filepath.Join(f.proj, ".swarm", "state", "conduct-e"), "w:9 conduct-e\n")
 }
 
@@ -311,15 +315,15 @@ func TestTellNeedsHerdrEnvAndInnerDoesNot(t *testing.T) {
 	}
 }
 
-// If --herdr-wait stops bounding tell's list read, the _upgrade-state list or the arm itself, or the
+// If --herdr-wait stops bounding tell's list read, the state read's list or its pane read, or the
 // list's bound with no --herdr-wait is not TELL_LIST_WAIT, a case goes red.
 func TestTellHerdrWaitCutsTheNote(t *testing.T) {
-	// upgrade is what each _upgrade-state run got as UPGRADE_HERDR: list for the Go's list, unset for none.
+	// status is herdr's for conduct-e, idle when empty: working has the state read its pane.
 	cases := []struct {
 		name, hang, slow string
 		args             []string
 		extra            []string
-		want, upgrade    string
+		want, status     string
 		least, most      time.Duration
 	}{
 		{name: "a list that hangs fails the tell at 1 s", hang: "hang-list=0", args: []string{"--herdr-wait", "1"},
@@ -329,22 +333,25 @@ func TestTellHerdrWaitCutsTheNote(t *testing.T) {
 		{name: "a list for the state that hangs is cut at the bound each time, and the note lands unwoken", hang: "hang-list=1",
 			args: []string{"--herdr-wait", "2"}, want: "noted conduct-e", least: 4 * time.Second, most: 12 * time.Second},
 		{name: "a pane read that hangs is cut at the bound each time, and the note lands unwoken", hang: "hang-read=",
-			args: []string{"--herdr-wait", "2"}, want: "noted conduct-e", upgrade: "list list", least: 4 * time.Second, most: 14 * time.Second},
+			args: []string{"--herdr-wait", "2"}, want: "noted conduct-e", status: "working", least: 4 * time.Second, most: 14 * time.Second},
 		{name: "with no --herdr-wait the list waits TELL_LIST_WAIT, not SWARM_NOTE_HERDR_WAIT", slow: "2",
-			extra: []string{"SWARM_NOTE_HERDR_WAIT=1"}, want: "noted conduct-e, and prompted it to read its inbox now", upgrade: "unset unset",
+			extra: []string{"SWARM_NOTE_HERDR_WAIT=1"}, want: "noted conduct-e, and prompted it to read its inbox now",
 			least: 2 * time.Second, most: 20 * time.Second},
 		{name: "the same list with --herdr-wait 1 fails the tell", slow: "2", args: []string{"--herdr-wait", "1"},
 			want: "tell: conduct-e was not told: herdr could not list its agents; tell it again", least: time.Second, most: 4 * time.Second},
 		// herdr's own bound on a prompt is 5 s, so a wake prompt past the 2 s here was not cut at it.
 		{name: "a wake prompt that hangs is cut at the bound, and the note lands unwoken", hang: "hang-prompt=",
 			args: []string{"--herdr-wait", "2"}, want: "noted conduct-e\nwarning: conduct-e was not prompted to read its inbox; it reads it after its wait",
-			upgrade: "list list", least: 2 * time.Second, most: 4900 * time.Millisecond},
+			least: 2 * time.Second, most: 4900 * time.Millisecond},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
 			tellConductor(t, f)
+			if tc.status != "" {
+				tellConductorAs(t, f, tc.status)
+			}
 			if k, v, ok := strings.Cut(tc.hang, "="); ok {
 				tellWrite(t, filepath.Join(f.root, k), v+"\n")
 			}
@@ -357,16 +364,6 @@ func TestTellHerdrWaitCutsTheNote(t *testing.T) {
 			got := strings.TrimSpace(d.stdout + strings.TrimPrefix(d.stderr, "swarm: "))
 			if got != tc.want || took < tc.least || took > tc.most {
 				t.Errorf("the note ended %q after %s, want %q in %s to %s (%+v)", got, took, tc.want, tc.least, tc.most, d)
-			}
-			handed, _ := os.ReadFile(filepath.Join(f.root, "upgrade-herdr"))
-			var upgrade []string
-			for _, l := range strings.Fields(strings.ReplaceAll(string(handed), "conduct-e", " list ")) {
-				if l == "list" || l == "unset" {
-					upgrade = append(upgrade, l)
-				}
-			}
-			if got := strings.Join(upgrade, " "); got != tc.upgrade {
-				t.Errorf("_upgrade-state got UPGRADE_HERDR %q, want %q", handed, tc.upgrade)
 			}
 			prompts, _ := os.ReadFile(filepath.Join(f.root, "keys.log"))
 			if woke := strings.Contains(tc.want, ", and prompted it"); woke != strings.Contains(string(prompts), "agent prompt w:9") {
@@ -450,8 +447,8 @@ func TestTellLadderArmsOnlyWithALadder(t *testing.T) {
 }
 
 // tests/tell_blocked_test.sh's go_check: main logs an arm's EV_FIELDS and then the Go tell's own fields
-// on its line, and nothing a bridged arm's nested event_fields wrote (upgrade_state, here made to write
-// one and read gone).
+// on its line, and nothing a bridged arm's nested event_fields wrote (api_stopped, here made to write
+// one and read b1, busy, stopped on an API error, so the nudge goes).
 func TestTellEventLineKeepsNoNestedField(t *testing.T) {
 	t.Parallel()
 	plugin := tellPlugin(t)
@@ -466,25 +463,24 @@ func TestTellEventLineKeepsNoNestedField(t *testing.T) {
 	life := filepath.Join(plugin, "bin", "lib", "lifecycle.sh")
 	body, err = os.ReadFile(life)
 	tellMust(t, err)
-	tellWrite(t, life, string(body)+"upgrade_state() { event_fields nested=yes; echo gone; }\n")
-	tc := tellCase{session: "idle", status: "idle", setup: func(t *testing.T, f tellFx) { tellConductor(t, f) }}
+	tellWrite(t, life, string(body)+"api_stopped() { event_fields nested=yes; return 0; }\n")
 	root := t.TempDir()
-	f := tellSetup(t, root, tc)
-	cmd := exec.Command("bash", sh, "tell", "conduct-e", "note", filepath.Join(root, "msg"))
+	f := tellSetup(t, root, tellCase{session: "busy", status: "working"})
+	cmd := exec.Command("bash", sh, "tell", "b1", "nudge", filepath.Join(root, "msg"))
 	cmd.Dir, cmd.Env = f.proj, tellEnv(root)
-	if out, err := cmd.CombinedOutput(); err == nil {
-		t.Fatalf("the note to a gone conductor went: %s", out)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("the nudge to b1 failed: %v: %s", err, out)
 	}
 	data, _ := os.ReadFile(filepath.Join(f.proj, ".swarm", "events.tsv"))
 	var got []string
 	for l := range strings.SplitSeq(string(data), "\n") {
-		if c := strings.Split(l, "\t"); len(c) == 5 && c[1] == "tell:note" {
+		if c := strings.Split(l, "\t"); len(c) == 5 && c[1] == "tell:nudge" {
 			_, fields, _ := strings.Cut(c[4], " ~~ ")
 			got = append(got, tellVersion.ReplaceAllString(" "+fields, ""))
 		}
 	}
-	if want := []string{" arm=set state=gone"}; !slices.Equal(got, want) {
-		t.Errorf("the logged tell:note lines' fields are %q, want %q", got, want)
+	if want := []string{" arm=set"}; !slices.Equal(got, want) {
+		t.Errorf("the logged tell:nudge lines' fields are %q, want %q (events %q)", got, want, data)
 	}
 }
 
@@ -556,5 +552,36 @@ func TestTellQueuedGoesPastAHungTask(t *testing.T) {
 	keys, _ := os.ReadFile(filepath.Join(root, "keys.log"))
 	if !strings.Contains(string(keys), "agent prompt w:9") {
 		t.Errorf("herdr's prompts are %q, want the queued nudge sent to w:9 by the check tell started", keys)
+	}
+}
+
+// tellTestStateHerdr lists conduct-e working with no session, and hangs on a pane read, so the state
+// read reads the pane for an API stop and waits there.
+const tellTestStateHerdr = `#!/bin/sh
+case "$1 $2" in
+  "agent list") echo '{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:9"}]}}' ;;
+  "agent read") exec sleep 60 ;;
+  *) exit 1 ;;
+esac
+`
+
+// tellTestStateClaude answers claude agents --json with no session a second late.
+const tellTestStateClaude = "#!/bin/sh\nsleep 1\necho '[]'\n"
+
+// If --herdr-wait bounds each of the state read's reads in place of the whole read, the slow claude
+// list and the hung pane read take 4 s past a 3 s wait, and this goes red; it goes red too if that cut
+// is not cut, or the read is not busy.
+func TestTellStateWaitBoundsTheWholeRead(t *testing.T) {
+	bin := t.TempDir()
+	writeExecutable(t, filepath.Join(bin, "herdr"), tellTestStateHerdr)
+	writeExecutable(t, filepath.Join(bin, "claude"), tellTestStateClaude)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	c := bridgeCall(stubHome(t), io.Discard)
+	c.store = &recordingStore{}
+	c.frame.agentsLog = filepath.Join(bin, "agents.tsv")
+	start := time.Now()
+	state, cut := tellState(c, nil, 3*time.Second, "conduct-e", "w:9")
+	if took := time.Since(start); took > 3600*time.Millisecond || !cut || state != "busy" {
+		t.Errorf("the state read gave %q, cut %v, after %s; want busy, cut, within the 3 s wait", state, cut, took)
 	}
 }

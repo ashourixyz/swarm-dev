@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # tell_arms_test.sh — the dispatch arms the Go tell bridges for bash rules other epics own: each is one
-# call of its function, printing and exiting as it does, and none is logged. _upgrade-state (idle, busy,
-# gone, herdr's answer, and the round's list from UPGRADE_HERDR with no herdr list call), _conduct-epic (a
+# call of its function, printing and exiting as it does, and none is logged. _conduct-epic (a
 # cut conductor name, the backlog's), _review-round, _top-rung, _top-rung-since, _top-rung-hold (taken,
 # and refused on escalated_from:), _findings-goal (the /goal sent to TELL_PANE), _record-incident (slug=
 # and role=), _restart-session (resume_file's shape and not), _api-stopped, _stall-reads (a pane that runs
@@ -103,28 +102,10 @@ arm() {
     ${ARM_ENV[@]+"${ARM_ENV[@]}"} bash "${SWARM}" "$@" 2>&1)" || rc=$?
   printf '%s|%s' "${out}" "${rc}"
 }
-lists() { grep -c '^agent list' "${ROOT}/herdr.log" || true; }
 lines() { wc -l < "${P}/.swarm/events.tsv" | tr -d ' '; }
 echo "add the missing guard" > "${ROOT}/f.md"
 
 fresh sonnet
-# _upgrade-state: Claude Code's state for the session herdr has in the pane.
-echo "s1 w:1 sess-1 working" > "${ROOT}/agents"
-check "_upgrade-state of a session Claude Code lists idle: idle" "idle|0" "$(arm _upgrade-state s1 w:1)"
-echo '[{"sessionId":"sess-1","status":"busy"}]' > "${CLAUDE_STUB_AGENTS}"
-check "_upgrade-state of a busy session with no stop and no turn ended: busy" "busy|0" "$(arm _upgrade-state s1 w:1)"
-echo '[]' > "${CLAUDE_STUB_AGENTS}"
-check "_upgrade-state of a session Claude Code no longer lists: gone" "gone|0" "$(arm _upgrade-state s1 w:1)"
-# No session anywhere (x9 has no agents.tsv line, herdr lists none): herdr's own status answers.
-echo "x9 w:9 - done" > "${ROOT}/agents"
-check "_upgrade-state with no session anywhere takes herdr's done: idle" "idle|0" "$(arm _upgrade-state x9 w:9)"
-# The round's list in UPGRADE_HERDR stands: herdr's own list would give sess-x, which is gone.
-echo "s1 w:1 sess-x" > "${ROOT}/agents"; echo '[{"sessionId":"sess-1","status":"idle"}]' > "${CLAUDE_STUB_AGENTS}"
-: > "${ROOT}/herdr.log"
-ARM_ENV=('UPGRADE_HERDR={"result":{"agents":[{"name":"s1","pane_id":"w:1","agent_session":{"value":"sess-1"}}]}}')
-check "_upgrade-state reads the session from UPGRADE_HERDR, with no herdr list call" "idle|0|0" "$(arm _upgrade-state s1 w:1)|$(lists)"
-ARM_ENV=()
-
 # _conduct-epic: a conductor name herdr cut at 32 characters is matched to its brief's epic.
 long=an-epic-with-a-slug-long-enough-to-cut
 mkdir -p "${P}/.swarm/briefs"; : > "${P}/.swarm/briefs/conduct-${long}.md"

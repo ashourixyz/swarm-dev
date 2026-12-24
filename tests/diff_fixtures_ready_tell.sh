@@ -4,7 +4,8 @@
 # landed. It is for tests/nopy_test.sh, which bars python3, awk, sed and perl for it: the tree's binary,
 # run straight, with the SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk.
 # SWARMDEV_HOME names a stub plugin root for the same reason, as in tests/diff_fixtures_story_note.sh:
-# its swarm.sh answers, in builtins, the bash reads a note and conduct_ready make. reconcile runs in the
+# its swarm.sh answers, in builtins, the bash reads a note and conduct_ready make, and the conductor's
+# state is read in process, busy (tests/diff_fixtures_notes.sh's notes_claude). reconcile runs in the
 # entry's process and finds nothing to do: no item in review, and a checkout level with its upstream, so
 # no pull, restack or close-idle start. A tree with no bin/ported/_ready-tell makes the same herdr calls
 # and prints RT_LINES; tests/merge_board_note_test.sh holds the command itself.
@@ -47,16 +48,17 @@ fx_ready_tell_body() {
   "${g[@]}" remote add origin "${ROOT}/origin.git"
   "${g[@]}" push -q -u origin main
   echo "w:7 conduct-e" > "${p}/.swarm/state/e"
-  # The stub's reads: conduct-e's epic, a tell's busy, and conduct_ready's fields of each name (working in
-  # w:7, for e) and stop of conduct-e (none).
+  # The stub's reads: conduct-e's epic, and conduct_ready's fields of each name (working in w:7, for e)
+  # and stop of conduct-e (none). A tell reads conduct-e busy in process, through notes_claude's claude.
   # shellcheck disable=SC2016 # the stub's own bash expands $1, $n and $*
-  printf '%s\n' 'case "$1 $2" in "_conduct-epic "*) echo e ;; "_upgrade-state "*) echo busy ;;' \
+  printf '%s\n' 'case "$1 $2" in "_conduct-epic "*) echo e ;;' \
     '  "_next-reads fields") shift 2; for n in "$@"; do printf "name\t%s\npane\tw:7\nstatus\tworking\nepic\te\n" "${n}"; done ;;' \
     '  "_next-reads stop") printf "stop\t\nclaude-exit\t0\n" ;;' \
     '  *) echo "stub swarm.sh: no answer for $*" >&2; exit 1 ;; esac' > "${home}/bin/swarm.sh"
   # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2
   printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "agent list" ] || exit 1' \
-    'echo "{\"result\":{\"agents\":[{\"name\":\"conduct-e\",\"pane_id\":\"w:7\",\"agent_status\":\"working\"}]}}"' > "${ROOT}/herdr-stub"
+    'echo "{\"result\":{\"agents\":[{\"name\":\"conduct-e\",\"pane_id\":\"w:7\",\"agent_status\":\"working\",\"agent_session\":{\"value\":\"sc\"}}]}}"' > "${ROOT}/herdr-stub"
+  notes_claude
   chmod +x "${ROOT}/herdr-stub"
   FX_CWD="${p}"; FX_HERDR="${ROOT}/herdr-stub"; FX_CALLS=("herdr agent list"); FX_EXPECT="${RT_NOTED}"
   if [[ ! -f "${TREE}/bin/ported/_ready-tell" ]]; then
@@ -65,7 +67,7 @@ fx_ready_tell_body() {
 printf "%s\n" "$1"' _ "${RT_LINES}")
     return 0
   fi
-  FX_ENV=("SWARMDEV_HOME=${home}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
+  FX_ENV=("PATH=${ROOT}/bin:${PATH}" "SWARMDEV_HOME=${home}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
     SWARMDEV_BOARD_IN_REPO=1 "SWARMDEV_STATE_DIR=${p}/.swarm/state" "SWARMDEV_PANE_DIR=${p}/.swarm/panes"
     "SWARMDEV_RETIRED_LOG=${p}/.swarm/retired.tsv" SWARMDEV_AGENT_NAME_MAX=32
     "SWARMDEV_BOARD_PATHS=docs/stories/"$'\n'"docs/epics/"$'\n'"docs/hld/"$'\n'"docs/Board.base"$'\n'"docs/.obsidian/"$'\n'"docs/retros/*.md"

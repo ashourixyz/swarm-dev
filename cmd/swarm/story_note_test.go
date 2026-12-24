@@ -15,11 +15,17 @@ const storyNoteTestHerdr = `#!/bin/sh
 echo '{"result":{"agents":[{"name":"conduct-e","pane_id":"w:7","agent_status":"working"}]}}'
 `
 
-// storyNoteTestSwarm is a bin/swarm.sh whose arms know conduct-e, for epic e, as busy, so no prompt goes.
+// storyNoteTestClaude is claude, whose list has no session: conduct-e has none on record, so its state
+// is herdr's working, busy, and no prompt goes.
+const storyNoteTestClaude = `#!/bin/sh
+[ "$1 $2" = "agents --json" ] || exit 1
+echo '[]'
+`
+
+// storyNoteTestSwarm is a bin/swarm.sh whose arms know conduct-e, for epic e.
 const storyNoteTestSwarm = `#!/bin/sh
 case "$1" in
   _conduct-epic) echo "${2#conduct-}" ;;
-  _upgrade-state) echo busy ;;
   _next-reads) printf 'own\tw:7\nname\tconduct-e\npane\tw:7\nstatus\tworking\nepic\te\n' ;;
   *) echo "stub swarm.sh: no answer for $*" >&2; exit 9 ;;
 esac
@@ -52,6 +58,7 @@ func storyNoteTestNew(t *testing.T, items map[string]string) storyNoteTestProjec
 	write(filepath.Join(dir, ".swarm", "events.tsv"),
 		"2026-12-20T00:00:00Z\tstory\tfix-main-abc1234\tw:7\tok\n", 0o644)
 	write(filepath.Join(bin, "herdr"), storyNoteTestHerdr, 0o755)
+	write(filepath.Join(bin, "claude"), storyNoteTestClaude, 0o755)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	home := bridgeStub(t, storyNoteTestSwarm)
 	env := handoff("", "")

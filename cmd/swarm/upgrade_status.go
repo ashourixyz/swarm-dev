@@ -2,7 +2,6 @@ package main
 
 import (
 	"path"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -33,17 +32,6 @@ const upgradeStatusUnknown = "unknown"
 
 // upgradeStatusLeadPane names the lead's pane, which upgrade_list leaves out, as bash's HERDR_PANE_ID.
 const upgradeStatusLeadPane = "HERDR_PANE_ID"
-
-// UPGRADE_READ_MS as bin/lib/lifecycle.sh sets it: 20000 ms, or SWARM_UPGRADE_READ_MS when that is a
-// whole number of ms, 1000 or more.
-const (
-	upgradeStatusReadVar = "SWARM_UPGRADE_READ_MS"
-	upgradeStatusReadMs  = 20000
-	upgradeStatusReadMin = 1000
-)
-
-// upgradeStatusWhole is bash's ^[1-9][0-9]*$ on SWARM_UPGRADE_READ_MS.
-var upgradeStatusWhole = regexp.MustCompile(`^[1-9][0-9]*$`)
 
 func init() {
 	// Nothing runs it yet: upg-switch points bash's upgrade_status (bin/lib/lifecycle.sh) at it.
@@ -156,13 +144,7 @@ func upgradeStatusRead(c *call, file string) string {
 	return string(data)
 }
 
-// upgradeStatusBound is UPGRADE_READ_MS as a duration.
+// upgradeStatusBound is UPGRADE_READ_MS as a duration (upgrade_env.go reads it).
 func upgradeStatusBound(c *call) time.Duration {
-	ms := upgradeStatusReadMs
-	if v := c.frame.env[upgradeStatusReadVar]; upgradeStatusWhole.MatchString(v) {
-		if n, err := strconv.Atoi(v); err == nil && n >= upgradeStatusReadMin {
-			ms = n
-		}
-	}
-	return time.Duration(ms) * time.Millisecond
+	return time.Duration(upgradeEnvRead(c.frame.env).readMs) * time.Millisecond
 }

@@ -313,9 +313,15 @@ func (w *restartWire) deliver(name, text, pane string) restart.StartRun {
 	return restart.StartRun{Stderr: kept.text(), Err: err}
 }
 
-// prompt is prompt.Deliver of text to pane, with PROMPT_TIMEOUT_MS and SETTLE_READS from the frame and
-// deliver_prompt's BRIEF_RETRIES and START_BACKOFF, confirmed by the text's first line.
+// prompt is restartPrompt over herdr bound by the call's context.
 func (w *restartWire) prompt(c *call, name, text, pane string) error {
+	return restartPrompt(c, herdr.Runner{Ctx: c.ctx}, clock.Nap, name, text, pane)
+}
+
+// restartPrompt is prompt.Deliver of text to pane through h, with PROMPT_TIMEOUT_MS and SETTLE_READS
+// from the frame and deliver_prompt's BRIEF_RETRIES and START_BACKOFF, confirmed by the text's first
+// line. upgrade (upgrade.go) sends its prompts through it with the runner of its rounds.
+func restartPrompt(c *call, h herdr.Runner, nap func(float64) error, name, text, pane string) error {
 	ms, err := c.frame.promptTimeoutMs()
 	if err != nil {
 		return err
@@ -328,8 +334,7 @@ func (w *restartWire) prompt(c *call, name, text, pane string) error {
 	if !ok {
 		return errors.New("restart: the prompt timeout " + ms + " and reads " + reads + " are not whole numbers, the timeout over 0")
 	}
-	h := herdr.Runner{Ctx: c.ctx}
-	d := deliverPromptDeps{agents: h, nap: clock.Nap, claude: func() ([]byte, error) { return h.ClaudeAgents(c.readCtx()) }}
+	d := deliverPromptDeps{agents: h, nap: nap, claude: func() ([]byte, error) { return h.ClaudeAgents(c.readCtx()) }}
 	text = strings.TrimRight(text, "\n")
 	return prompt.Deliver(deliverPromptWith(c, d, name, prompt.FirstLine([]byte(text))), prompt.DeliverArgs{Name: name, Target: pane,
 		Text: text, Timeout: time.Duration(n[0]) * time.Millisecond, Reads: n[1], Retries: tellBriefRetries, Backoff: tellStartBackoff})

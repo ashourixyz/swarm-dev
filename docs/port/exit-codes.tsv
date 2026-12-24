@@ -450,7 +450,6 @@ _upgrade-guard	137	its parent was no longer the worker that started it: it KILLe
 _upgrade-path	0	printed PATH with <home>'s bin first and every plugin root's bin dropped	cmd/swarm/upgrade_path.go:upgradePath	cmd/swarm/upgrade_path_test.go
 _upgrade-path	1	there is no swarm binary to run, or its line could not be written; says why	bin/lib/binary.sh:binary_frame	none
 _upgrade-path	2	not one argument; says so	cmd/swarm/upgrade_path.go:upgradePath	cmd/swarm/upgrade_path_test.go
-_upgrade-state	0	printed the agent's state: idle, busy, gone or unknown	bin/lib/lifecycle.sh:upgrade_state	tests/tell_arms_test.sh
 _upgrade-status	0	printed the running upgrade's three lines (its scope, pid and log, and the agents in its scope not on the log's version, or none), or nothing when no upgrade runs	cmd/swarm/upgrade_status.go:upgradeStatus	cmd/swarm/upgrade_status_test.go
 _upgrade-status	1	the frame lacks the state or versions folder; says so	cmd/swarm/upgrade_status.go:upgradeStatus	none
 _upgrade-status	2	given an argument; says so	cmd/swarm/upgrade_status.go:upgradeStatus	cmd/swarm/upgrade_status_test.go

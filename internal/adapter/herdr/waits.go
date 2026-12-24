@@ -29,6 +29,29 @@ func (r Runner) AgentWait(pane string, timeoutMs int, bound time.Duration) iface
 	return waitsRun(ctx, r, bound, exec.CommandContext(ctx, "herdr", "agent", "wait", pane, "--timeout", strconv.Itoa(timeoutMs)))
 }
 
+// AgentWaitIdle runs herdr agent wait pane --until idle --until done --timeout timeoutMs from PATH, as
+// upgrade_idle wakes on an agent's turn's end, killing herdr once bound passes.
+func (r Runner) AgentWaitIdle(pane string, timeoutMs int64, bound time.Duration) iface.HerdrCall {
+	if bound <= 0 {
+		return waitsRefused()
+	}
+	ctx, cancel := context.WithTimeout(r.parent(), bound)
+	defer cancel()
+	return waitsRun(ctx, r, bound, exec.CommandContext(ctx, "herdr", "agent", "wait", pane, "--until", "idle", "--until", "done",
+		"--timeout", strconv.FormatInt(timeoutMs, 10)))
+}
+
+// SendKeysEach runs herdr pane send-keys pane <key>... from PATH, each key its own argument, as
+// upgrade_one sends ctrl+c ctrl+c, killing herdr once bound passes.
+func (r Runner) SendKeysEach(pane string, keys []string, bound time.Duration) iface.HerdrCall {
+	if bound <= 0 {
+		return waitsRefused()
+	}
+	ctx, cancel := context.WithTimeout(r.parent(), bound)
+	defer cancel()
+	return waitsRun(ctx, r, bound, exec.CommandContext(ctx, "herdr", append([]string{"pane", "send-keys", pane}, keys...)...))
+}
+
 // SendKeys runs herdr pane send-keys pane keys from PATH, keys one argument as wait's dialog answer
 // passes it, killing herdr once bound passes.
 func (r Runner) SendKeys(pane, keys string, bound time.Duration) iface.HerdrCall {
