@@ -12,6 +12,8 @@
 # upgrade --foreground: (f) an unwritable .swarm exits 1 with `cannot write`; (g) a held
 # .swarm/upgrade.pid.reclaim beside a dead holder's file exits 1 with its die. Its callers read a plain
 # 1 from upgrade_lock as a held lock and exit 0, so these pin that pid_lock dies.
+# upgrade_mixed_test.sh holds (h) to (k), two trees' upgrades sharing .swarm/upgrade.pid, over
+# upgrade_fixture.sh's scene, whose stubs cannot sit beside wait_lead_fixture.sh's here.
 # gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh); ${ROOT}/slow-bin's herdr stalls its
 # agent list until ${ROOT}/release.
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh uses lpid and tpid, and sets P, FX and the rest
