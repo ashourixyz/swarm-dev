@@ -220,7 +220,8 @@ fx_prompt_stops_unread() {
 }
 
 # An upgrade running in the project (.swarm/upgrade.pid names a pid the ps stub shows as swarm.sh
-# upgrade): the poll reads no pane, and prints the prompt: line seen keeps.
+# upgrade, to bash's `ps -p` holder read and to the binary's process list): the poll reads no pane, and
+# prints the prompt: line seen keeps.
 fx_prompt_stops_upgrade() {
   pst_project
   resend_agent psg w:p1 blocked "${PL_PROMPT}"
@@ -229,6 +230,7 @@ fx_prompt_stops_upgrade() {
   { printf '#!/usr/bin/env bash\nPS=%q; PID=%q\n' "$(command -v ps)" "${PST_UPGRADE_PID}"
     # shellcheck disable=SC2016 # the stub expands its own variables
     printf '%s\n' '[ "$*" != "-p ${PID} -o command=" ] || { echo "bash /x/bin/swarm.sh upgrade"; exit 0; }' \
+      '[ "$*" != "-A -ww -o pid=,command=" ] || { echo "${PID} bash /x/bin/swarm.sh upgrade"; exit 0; }' \
       '[ "$*" = "-A -ww -o command=" ] || exec "${PS}" "$@"'
   } > "${ROOT}/bin/ps"
   chmod +x "${ROOT}/bin/ps"

@@ -18,9 +18,10 @@ package main
 //   - in-process: repo_dir (base.RepoDir), worktree_for, build_exists (unblock's BuildExists),
 //     money_walk and prs_held (lead_plans.go's), the HLD's grants (the item-grants reader), and the
 //     no-agent events.tsv line (internal/events);
-//   - builder_model, review_pass and upgrade_holder through the _lead-reads bridge (lead_reads.go), and
-//     review_restart through _lead-starts (lead_starts.go): each asked only when a line needs it, and
-//     each answer kept for the run.
+//   - in-process too: upgrade_holder (internal/pidlock's UpgradeHolder, its ps read pid_lock.go's);
+//   - builder_model and review_pass through the _lead-reads bridge (lead_reads.go), and review_restart
+//     through _lead-starts (lead_starts.go): each asked only when a line needs it, and each answer kept
+//     for the run.
 //
 // A bridge read that fails makes _no-agent-lines a run that could not check: it prints no line, says
 // which read failed on stderr and exits 2, as it does when herdr's list or ps failed. The exit, and so
@@ -46,6 +47,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadagents"
 	"github.com/redscaresu/swarm-dev/internal/noagent"
+	"github.com/redscaresu/swarm-dev/internal/pidlock"
 	"github.com/redscaresu/swarm-dev/internal/unblock"
 )
 
@@ -493,15 +495,11 @@ func (x *noAgentWire) reviewPass(slug, head string) bool {
 	return got[0]
 }
 
-// upgrade is upgrade_holder through the bridge: its line, and false when no upgrade runs. A read that
-// fails answers none and keeps its error.
+// upgrade is upgrade_holder, in-process: pidlock.UpgradeHolder over the project's upgrade.pid, its
+// line, and false when no upgrade runs. A ps read that fails names none, as upgrade_holder's did.
 func (x *noAgentWire) upgrade() (string, bool) {
-	line, ok, err := leadReadsUpgrade(x.reads)
-	if err != nil {
-		x.fail(err)
-		return "", false
-	}
-	return line, ok
+	line := pidlock.UpgradeHolder(pidLockReads(x.c), x.c.frame.project+noAgentUpgradePID)
+	return line, line != ""
 }
 
 // restart is review_restart <slug> <url> <n> through _lead-starts: true when it started review-<slug>

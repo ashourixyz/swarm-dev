@@ -5,8 +5,8 @@
 # tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for them. Each runs the tree's binary
 # straight, with the frame the tree's swarm.sh hands that entry, never through swarm.sh, whose own start
 # runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub plugin root whose swarm.sh
-# answers _lead-reads builder-model (every builder on opus), review-pass (every pair a pass) and upgrade
-# (none runs), and _lead-starts review-restart (started), starts no program, and fails every other call.
+# answers _lead-reads builder-model (every builder on opus) and review-pass (every pair a pass), and
+# _lead-starts review-restart (started), starts no program, and fails every other call.
 # ps on PATH prints no process. Each fixture runs its entry on non-empty work, checks its exit and that its
 # output is the lines it must print there, and for _no-agent-lines record the events.tsv line it writes,
 # which it then puts back as it was, then prints NAB_DONE, which its FX_EXPECT names. A tree with no marker
@@ -84,7 +84,6 @@ nab_project() {
   printf '%s\n' 'case "$1 $2" in' \
     '  "_lead-reads builder-model") shift 2; for s in "$@"; do printf "builder-model\t%s\topus\n" "${s}"; done; exit 0 ;;' \
     '  "_lead-reads review-pass") shift 2; while [ $# -ge 2 ]; do printf "review-pass\t%s\t%s\t0\n" "$1" "$2"; shift 2; done; exit 0 ;;' \
-    '  "_lead-reads upgrade") exit 0 ;;' \
     '  "_lead-starts review-restart") printf "review-restart\t0\n"; exit 0 ;;' \
     'esac' \
     'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1' > "${ROOT}/stub-home/bin/swarm.sh"
