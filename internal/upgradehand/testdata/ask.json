@@ -1,0 +1,996 @@
+{
+ "recorded_with": "a scratch recorder over bin/lib/lifecycle.sh's upgrade_ask, upgrade_conductor_gone, upgrade_request, upgrade_say, upgrade_env, upgrade_stories and upgrade_paused, under /bin/bash 3.2 (macOS) with LC_ALL=C, one bash per step over one run folder; every other function stubbed as ask_test.go fakes it, each queue giving its values in turn, its last repeating; date +%F gives 2026-12-24",
+ "day": "2026-12-24",
+ "cases": [
+  {
+   "case": "a refused env: name leaves the conductor with that why and asks nothing",
+   "env": {
+    "EPIC_ENV_ERR": "story s names env: FOO, which this shell does not set"
+   },
+   "queues": {
+    "state-c": [
+     "idle"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[left c] asked for no handover: story s names env: FOO, which this shell does not set\n",
+     "out": "",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    }
+   ]
+  },
+  {
+   "case": "the first ask of an idle conductor goes as a prompt, and it waits with no handover",
+   "env": {
+    "EPIC_ENV_NAMES": "FOO BAR"
+   },
+   "queues": {
+    "state-c": [
+     "idle"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] idle\n[prompt c w:1] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "the handover file takes -2 when the first exists",
+   "handovers": [
+    "handover-e1-2026-12-24.md"
+   ],
+   "queues": {
+    "state-c": [
+     "busy"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] busy\n[note c] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24-2.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] busy\n[unanswered c busy] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=note",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24-2.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "the handover file takes -3 when the first and -2 exist",
+   "handovers": [
+    "handover-e1-2026-12-24.md",
+    "handover-e1-2026-12-24-2.md"
+   ],
+   "queues": {
+    "state-c": [
+     "busy"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] busy\n[note c] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24-3.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] busy\n[unanswered c busy] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=note",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24-3.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "the backlog's conductor: epic_env of none, and its file is named for the backlog",
+   "queues": {
+    "state-b": [
+     "busy"
+    ],
+    "unanswered-b": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "b",
+     "pane": "w:2",
+     "epic": "backlog",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env ]\n[state b w:2] busy\n[note b] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-backlog-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state b w:2] busy\n[unanswered b busy] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-b=note",
+      "hand-b=$P/.swarm/handover-backlog-2026-12-24.md"
+     ],
+     "paused": [
+      "b"
+     ],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "a conductor asked by note that is idle with no handover is asked again by prompt",
+   "queues": {
+    "state-c": [
+     "busy",
+     "busy",
+     "idle"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] busy\n[note c] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] busy\n[unanswered c busy] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=note",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] idle\n[unanswered c idle] no\n[state c w:1] idle\n[prompt c w:1] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "a conductor asked by note that is busy is not asked again",
+   "queues": {
+    "state-c": [
+     "busy"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] busy\n[note c] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] busy\n[unanswered c busy] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=note",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] busy\n[unanswered c busy] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=note",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "one idle with its file written is ready, and is not ready once busy",
+   "queues": {
+    "state-c": [
+     "idle",
+     "idle",
+     "idle",
+     "busy"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "write",
+     "name": "c"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] idle\n[prompt c w:1] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {},
+    {
+     "log": "[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 0,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md",
+      "ready-c="
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] busy\n[unanswered c busy] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "a gone conductor with its handover in is closed",
+   "queues": {
+    "state-c": [
+     "idle",
+     "idle",
+     "idle",
+     "gone"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "write",
+     "name": "c"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] idle\n[prompt c w:1] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {},
+    {
+     "log": "[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 0,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md",
+      "ready-c="
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] gone\n[unanswered c gone] no\n[closed c w:1]\n",
+     "out": "",
+     "code": 0,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "a gone conductor with no handover is left",
+   "queues": {
+    "state-c": [
+     "busy",
+     "busy",
+     "gone"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] busy\n[note c] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] busy\n[unanswered c busy] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=note",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] gone\n[unanswered c gone] no\n[left c] its Claude session is gone, so it wrote no handover\n",
+     "out": "",
+     "code": 0,
+     "files": [
+      "asked-c=note",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "a request that cannot be sent leaves the conductor unpaused",
+   "env": {
+    "PROMPT_FAIL": "c"
+   },
+   "queues": {
+    "state-c": [
+     "idle"
+    ],
+    "unanswered-c": [
+     "no"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] idle\n[prompt c w:1] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[left c] could not be asked for a handover\n",
+     "out": "",
+     "code": 0,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "a conductor the unanswered check leaves is unpaused, loses its ready mark and is told to carry on",
+   "queues": {
+    "state-c": [
+     "idle",
+     "idle",
+     "idle",
+     "unknown",
+     "unknown"
+    ],
+    "unanswered-c": [
+     "no",
+     "no",
+     "yes"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "write",
+     "name": "c"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] idle\n[prompt c w:1] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {},
+    {
+     "log": "[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 0,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md",
+      "ready-c="
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] unknown\n[unanswered c unknown] yes\n[state c w:1] unknown\n[note c] swarm.sh upgrade could not read your state, so it does not move you: ignore its request, and carry on as before, on the version you run.\n",
+     "out": "",
+     "code": 0,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [],
+     "summary": "",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "a conductor the unanswered check leaves that cannot be told is named in the summary",
+   "env": {
+    "NOTE_FAIL": "c"
+   },
+   "queues": {
+    "state-c": [
+     "idle",
+     "idle",
+     "unknown",
+     "unknown"
+    ],
+    "unanswered-c": [
+     "no",
+     "yes"
+    ]
+   },
+   "steps": [
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    },
+    {
+     "do": "ask",
+     "name": "c",
+     "pane": "w:1",
+     "epic": "e1",
+     "version": "0.2.0"
+    }
+   ],
+   "got": [
+    {
+     "log": "[epic-env e1]\n[state c w:1] idle\n[prompt c w:1] swarm.sh upgrade is moving this epic's agents to swarm-dev 0.2.0, restarting each with --resume, so it keeps its context. Write a handover to $P/.swarm/handover-e1-2026-12-24.md: each open PR with its review round, what its builder still owes, and any findings you have not sent. Then end your turn: start nothing and run no wait or watch until upgrade tells you to carry on.\n[state c w:1] idle\n[unanswered c idle] no\n",
+     "out": "",
+     "code": 1,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [
+      "c"
+     ],
+     "summary": "",
+     "inbox": true
+    },
+    {
+     "log": "[state c w:1] unknown\n[unanswered c unknown] yes\n[state c w:1] unknown\n[note c] swarm.sh upgrade could not read your state, so it does not move you: ignore its request, and carry on as before, on the version you run.\n",
+     "out": "",
+     "code": 0,
+     "files": [
+      "asked-c=prompt",
+      "hand-c=$P/.swarm/handover-e1-2026-12-24.md"
+     ],
+     "paused": [],
+     "summary": "c: could not be told to carry on; tell it by hand\n",
+     "inbox": true
+    }
+   ]
+  },
+  {
+   "case": "Say sends a note to a busy conductor and a prompt to an idle one",
+   "queues": {
+    "state-c": [
+     "busy",
+     "idle"
+    ]
+   },
+   "steps": [
+    {
+     "do": "say",
+     "name": "c",
+     "pane": "w:1",
+     "text": "hello there"
+    },
+    {
+     "do": "say",
+     "name": "c",
+     "pane": "w:1",
+     "text": "hello again"
+    }
+   ],
+   "got": [
+    {
+     "log": "[state c w:1] busy\n[note c] hello there\n",
+     "out": "",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    },
+    {
+     "log": "[state c w:1] idle\n[prompt c w:1] hello again\n",
+     "out": "",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    }
+   ]
+  },
+  {
+   "case": "Say fails as its note does",
+   "env": {
+    "NOTE_FAIL": "c"
+   },
+   "queues": {
+    "state-c": [
+     "unknown"
+    ]
+   },
+   "steps": [
+    {
+     "do": "say",
+     "name": "c",
+     "pane": "w:1",
+     "text": "hello there"
+    }
+   ],
+   "got": [
+    {
+     "log": "[state c w:1] unknown\n[note c] hello there\n",
+     "out": "",
+     "code": 1,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    }
+   ]
+  },
+  {
+   "case": "ConductorGone on a conductor never asked leaves it",
+   "steps": [
+    {
+     "do": "gone",
+     "name": "c",
+     "pane": "w:1"
+    }
+   ],
+   "got": [
+    {
+     "log": "[left c] its Claude session is gone, so it wrote no handover\n",
+     "out": "",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    }
+   ]
+  },
+  {
+   "case": "Env reads the table's row for the builder",
+   "env": {
+    "STORY_ENV_NAMES": "TOKEN"
+   },
+   "stories": [
+    [
+     "s0",
+     "other",
+     "review-s0",
+     "e1"
+    ],
+    [
+     "s1",
+     "b1",
+     "review-s1",
+     "e1"
+    ],
+    [
+     "s2",
+     "b1",
+     "review-s2",
+     "e2"
+    ]
+   ],
+   "steps": [
+    {
+     "do": "env",
+     "name": "b1",
+     "role": "code"
+    },
+    {
+     "do": "env",
+     "name": "review-s1",
+     "role": "review"
+    },
+    {
+     "do": "env",
+     "name": "b9",
+     "role": "code"
+    },
+    {
+     "do": "env",
+     "name": "c",
+     "role": "conduct",
+     "epic": "e1"
+    },
+    {
+     "do": "env",
+     "name": "b",
+     "role": "conduct",
+     "epic": "backlog"
+    }
+   ],
+   "got": [
+    {
+     "log": "[story-env $P/board/stories/s1.md]\n",
+     "out": "TOKEN",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    },
+    {
+     "log": "",
+     "out": "",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    },
+    {
+     "log": "",
+     "out": "",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    },
+    {
+     "log": "[epic-env e1]\n",
+     "out": "",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    },
+    {
+     "log": "[epic-env ]\n",
+     "out": "",
+     "code": 0,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    }
+   ]
+  },
+  {
+   "case": "Env gives a builder's story_env refusal",
+   "env": {
+    "STORY_ENV_ERR": "story s1 names env: TOKEN, which this shell does not set"
+   },
+   "stories": [
+    [
+     "s1",
+     "b1",
+     "review-s1",
+     "e1"
+    ]
+   ],
+   "steps": [
+    {
+     "do": "env",
+     "name": "b1",
+     "role": "verify"
+    }
+   ],
+   "got": [
+    {
+     "log": "[story-env $P/board/stories/s1.md]\n",
+     "out": "story s1 names env: TOKEN, which this shell does not set\n",
+     "code": 1,
+     "files": [],
+     "paused": [],
+     "summary": "",
+     "inbox": false
+    }
+   ]
+  }
+ ]
+}
