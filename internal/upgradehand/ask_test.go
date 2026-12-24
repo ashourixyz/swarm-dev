@@ -53,8 +53,8 @@ type askScene struct {
 	sum    strings.Builder
 }
 
-// askFail is the fakes' refusal: a failed prompt or note.
-var askFail = errors.New("refused")
+// errAskRefused is the fakes' refusal: a failed prompt or note.
+var errAskRefused = errors.New("refused")
 
 func (s *askScene) pop(q string) string {
 	v := s.queues[q]
@@ -103,14 +103,14 @@ func (s *askScene) deps(t *testing.T) AskDeps {
 		Prompt: func(name, pane, text string) error {
 			s.logf("[prompt %s %s] %s", name, pane, text)
 			if s.fails("PROMPT_FAIL", name) {
-				return askFail
+				return errAskRefused
 			}
 			return nil
 		},
 		Note: func(name, text string) error {
 			s.logf("[note %s] %s", name, text)
 			if s.fails("NOTE_FAIL", name) {
-				return askFail
+				return errAskRefused
 			}
 			return nil
 		},
