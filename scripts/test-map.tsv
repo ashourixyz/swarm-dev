@@ -847,6 +847,10 @@ internal/upgrade/list*.go internal/upgrade/testdata/list.json	tests/upgrade_read
 # upgrade's run record and its tally (internal/upgrade/record.go), which nothing runs yet: its Go tests, which
 # go-checks runs, replay bash's recorded cases; the upgrade tests drive the bash these rules replace
 internal/upgrade/record*.go internal/upgrade/testdata/record.json	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh
+# upgrade's holds on a builder, its conductor moves and its merge holds (internal/upgradehand), which nothing
+# runs yet: its Go tests, which go-checks runs, replay bash's recorded cases; the upgrade tests drive the bash
+# these rules replace, and upgrade_merge_hold_test.sh its merge holds. The Go row's tests are its floor.
+internal/upgradehand/hold*.go internal/upgradehand/conductor*.go internal/upgradehand/merging*.go internal/upgradehand/testdata/hold.json internal/upgradehand/testdata/merging.json	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/upgrade_merge_hold_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's rounds and their end (internal/upgrade/round.go, end.go), which nothing runs yet: its Go tests, which
 # go-checks runs, replay bash's recorded cases; the upgrade tests drive the bash these rules replace
 internal/upgrade/round*.go internal/upgrade/end*.go internal/upgrade/testdata/round.json	tests/upgrade_reads_test.sh tests/upgrade_merge_hold_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh

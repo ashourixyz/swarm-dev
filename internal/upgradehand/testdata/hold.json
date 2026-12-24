@@ -1,0 +1,1490 @@
+[
+ {
+  "id": "hold: a left conductor leaves its builder",
+  "fn": "upgrade_hold",
+  "args": [
+   "e",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "left-conduct-e"
+  ],
+  "want": {
+   "out": "left\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [
+    "left-conduct-e"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a kept conductor leaves its builder",
+  "fn": "upgrade_hold",
+  "args": [
+   "e",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "kept-conduct-e"
+  ],
+  "want": {
+   "out": "left\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [
+    "kept-conduct-e"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a conductor listed and not ready holds its builder",
+  "fn": "upgrade_hold",
+  "args": [
+   "e",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "want": {
+   "out": "wait\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a ready conductor holds nothing, and a busy review agent holds",
+  "fn": "upgrade_hold",
+  "args": [
+   "e",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "ready-conduct-e"
+  ],
+  "want": {
+   "out": "review review-b1\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [
+    "ready-conduct-e"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a ready conductor and an idle review agent hold nothing",
+  "fn": "upgrade_hold",
+  "args": [
+   "e",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "idle"
+  },
+  "marks": [
+   "ready-conduct-e"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [
+    "ready-conduct-e"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a conductor not listed and not left holds nothing",
+  "fn": "upgrade_hold",
+  "args": [
+   "e",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "idle"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a gone conductor leaves its builder to its busy review agent",
+  "fn": "upgrade_hold",
+  "args": [
+   "e",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "gone-conduct-e",
+   "left-conduct-e"
+  ],
+  "want": {
+   "out": "review review-b1\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [
+    "gone-conduct-e",
+    "left-conduct-e"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a gone conductor with an idle review agent holds nothing",
+  "fn": "upgrade_hold",
+  "args": [
+   "e",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "idle"
+  },
+  "marks": [
+   "gone-conduct-e",
+   "left-conduct-e"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [
+    "gone-conduct-e",
+    "left-conduct-e"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: no epic, a busy review agent holds",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "want": {
+   "out": "review review-b1\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: no epic, an idle review agent holds nothing",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "idle"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: no epic, a gone review agent holds nothing",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "gone"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: no epic, no reviewer holds nothing",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   ""
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: an unknown review agent holds, its unanswered count kept",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "unknown"
+  },
+  "keeps": {
+   "unanswered-review-b1": "1000 1"
+  },
+  "want": {
+   "out": "review review-b1\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [
+    "unanswered-review-b1=1000 1"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a busy review agent's known state clears its unanswered count",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "keeps": {
+   "unanswered-review-b1": "1000 1"
+  },
+  "want": {
+   "out": "review review-b1\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: an idle review agent's known state clears its unanswered count",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "idle"
+  },
+  "keeps": {
+   "unanswered-review-b1": "1000 1"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a review agent on the new version holds nothing",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review new"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a review agent the list lacks holds nothing",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b2 w:s review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: with no list read, no review agent holds",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": null,
+  "states": {
+   "review-b1": "busy"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a review agent left on its old version still holds",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "left-review-b1"
+  ],
+  "want": {
+   "out": "review review-b1\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "state|review-b1|w:r"
+   ],
+   "files": [
+    "left-review-b1"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a done review agent holds nothing, its state unread",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "done-review-b1"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [
+    "done-review-b1"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a kept review agent holds nothing, its state unread",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "kept-review-b1"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [
+    "kept-review-b1"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a closed review agent holds nothing, its state unread",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "closed-review-b1"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [
+    "closed-review-b1"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a storygone review agent holds nothing, its state unread",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "storygone-review-b1"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [
+    "storygone-review-b1"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "hold: a noanswer review agent holds nothing, its state unread",
+  "fn": "upgrade_hold",
+  "args": [
+   "-",
+   "",
+   "review-b1"
+  ],
+  "open": [
+   "conduct-e w:c conduct old",
+   "b1 w:1 code old"
+  ],
+  "list": [
+   "review-b1 w:r review old"
+  ],
+  "states": {
+   "review-b1": "busy"
+  },
+  "marks": [
+   "noanswer-review-b1"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [
+    "noanswer-review-b1"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "held why: its review agent",
+  "fn": "upgrade_held_why",
+  "args": [
+   "e",
+   "review review-b1"
+  ],
+  "want": {
+   "out": "its review agent review-b1 stayed busy\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "held why: its conductor's state read gave no answer",
+  "fn": "upgrade_held_why",
+  "args": [
+   "e",
+   "left"
+  ],
+  "marks": [
+   "noanswer-conduct-e"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "want": {
+   "out": "its conductor's state read gave no answer\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [
+    "noanswer-conduct-e"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "held why: its conductor wrote its handover",
+  "fn": "upgrade_held_why",
+  "args": [
+   "e",
+   "wait"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "want": {
+   "out": "its conductor wrote its handover but stayed busy\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "held why: an empty handover",
+  "fn": "upgrade_held_why",
+  "args": [
+   "e",
+   "wait"
+  ],
+  "hand": {
+   "conduct-e": ""
+  },
+  "want": {
+   "out": "its conductor wrote no handover\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "held why: a handover file not written",
+  "fn": "upgrade_held_why",
+  "args": [
+   "e",
+   "left"
+  ],
+  "hand": {
+   "conduct-e": null
+  },
+  "want": {
+   "out": "its conductor wrote no handover\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "held why: a conductor never asked",
+  "fn": "upgrade_held_why",
+  "args": [
+   "e",
+   "left"
+  ],
+  "want": {
+   "out": "its conductor wrote no handover\n",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "id": "conductor: one on the new version is told and moved",
+  "fn": "upgrade_conductor",
+  "args": [
+   "conduct-e",
+   "w:c",
+   "new",
+   "0.22.0",
+   "5000"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "epic_of": {
+   "conduct-e": "e"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "epic-b3": "e",
+   "epic-x1": "f"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "closed-b3",
+   "done-x1"
+  ],
+  "paused": [
+   "conduct-e"
+  ],
+  "versions": {
+   "conduct-e": "0.22.0"
+  },
+  "want": {
+   "out": "moved: conduct-e: already on 0.22.0, told to carry on\n",
+   "rc": 0,
+   "summary": "conduct-e: already on 0.22.0, told to carry on\n",
+   "calls": [
+    "say|conduct-e|w:c|swarm.sh upgrade is done with your builders. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Your handover is @/proj/.swarm/handover-conduct-e.md. Carry on where you stopped."
+   ],
+   "files": [
+    "closed-b3",
+    "done-b1",
+    "done-conduct-e",
+    "done-x1",
+    "left-b2"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "conductor: one on the new version that cannot be told is kept for it",
+  "fn": "upgrade_conductor",
+  "args": [
+   "conduct-e",
+   "w:c",
+   "new",
+   "0.22.0",
+   "5000"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "epic_of": {
+   "conduct-e": "e"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "epic-b3": "e",
+   "epic-x1": "f"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "closed-b3",
+   "done-x1"
+  ],
+  "paused": [
+   "conduct-e"
+  ],
+  "versions": {
+   "conduct-e": "0.22.0"
+  },
+  "sayfail": [
+   "conduct-e"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "conduct-e: already on 0.22.0: could not be told to carry on; tell it by hand\n",
+   "calls": [
+    "say|conduct-e|w:c|swarm.sh upgrade is done with your builders. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Your handover is @/proj/.swarm/handover-conduct-e.md. Carry on where you stopped."
+   ],
+   "files": [
+    "closed-b3",
+    "done-b1",
+    "done-x1",
+    "kept-conduct-e",
+    "left-b2"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "conductor: one on the old version is restarted",
+  "fn": "upgrade_conductor",
+  "args": [
+   "conduct-e",
+   "w:c",
+   "old",
+   "0.22.0",
+   "5000"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "epic_of": {
+   "conduct-e": "e"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "epic-b3": "e",
+   "epic-x1": "f"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "closed-b3",
+   "done-x1"
+  ],
+  "paused": [
+   "conduct-e"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0"
+  },
+  "restart_rc": 0,
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "restart|conduct-e|w:c|conduct|0.22.0|5000|Your handover is @/proj/.swarm/handover-conduct-e.md. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Carry on where you stopped."
+   ],
+   "files": [
+    "closed-b3",
+    "done-b1",
+    "done-x1",
+    "left-b2"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "conductor: one busy by the end stays paused",
+  "fn": "upgrade_conductor",
+  "args": [
+   "conduct-e",
+   "w:c",
+   "old",
+   "0.22.0",
+   "5000"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "epic_of": {
+   "conduct-e": "e"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "epic-b3": "e",
+   "epic-x1": "f"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "closed-b3",
+   "done-x1"
+  ],
+  "paused": [
+   "conduct-e"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0"
+  },
+  "restart_rc": 2,
+  "want": {
+   "out": "",
+   "rc": 2,
+   "summary": "",
+   "calls": [
+    "restart|conduct-e|w:c|conduct|0.22.0|5000|Your handover is @/proj/.swarm/handover-conduct-e.md. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Carry on where you stopped."
+   ],
+   "files": [
+    "closed-b3",
+    "done-b1",
+    "done-x1",
+    "left-b2"
+   ],
+   "paused": [
+    "conduct-e"
+   ]
+  }
+ },
+ {
+  "id": "conductor: one whose restart failed with claude still running is told to carry on",
+  "fn": "upgrade_conductor",
+  "args": [
+   "conduct-e",
+   "w:c",
+   "old",
+   "0.22.0",
+   "5000"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "epic_of": {
+   "conduct-e": "e"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "epic-b3": "e",
+   "epic-x1": "f"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "closed-b3",
+   "done-x1"
+  ],
+  "paused": [
+   "conduct-e"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0"
+  },
+  "restart_rc": 1,
+  "flags": true,
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "restart|conduct-e|w:c|conduct|0.22.0|5000|Your handover is @/proj/.swarm/handover-conduct-e.md. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Carry on where you stopped.",
+    "flags|w:c",
+    "say|conduct-e|w:c|swarm.sh upgrade could not restart you, so you stay on the version you run. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Your handover is @/proj/.swarm/handover-conduct-e.md. Carry on where you stopped."
+   ],
+   "files": [
+    "closed-b3",
+    "done-b1",
+    "done-x1",
+    "left-b2"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "conductor: one whose restart failed and cannot be told is named",
+  "fn": "upgrade_conductor",
+  "args": [
+   "conduct-e",
+   "w:c",
+   "old",
+   "0.22.0",
+   "5000"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "epic_of": {
+   "conduct-e": "e"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "epic-b3": "e",
+   "epic-x1": "f"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "closed-b3",
+   "done-x1"
+  ],
+  "paused": [
+   "conduct-e"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0"
+  },
+  "restart_rc": 1,
+  "flags": true,
+  "sayfail": [
+   "conduct-e"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "conduct-e: could not be told to carry on; tell it by hand\n",
+   "calls": [
+    "restart|conduct-e|w:c|conduct|0.22.0|5000|Your handover is @/proj/.swarm/handover-conduct-e.md. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Carry on where you stopped.",
+    "flags|w:c",
+    "say|conduct-e|w:c|swarm.sh upgrade could not restart you, so you stay on the version you run. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Your handover is @/proj/.swarm/handover-conduct-e.md. Carry on where you stopped."
+   ],
+   "files": [
+    "closed-b3",
+    "done-b1",
+    "done-x1",
+    "left-b2"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "conductor: one whose restart failed with claude gone is told nothing",
+  "fn": "upgrade_conductor",
+  "args": [
+   "conduct-e",
+   "w:c",
+   "old",
+   "0.22.0",
+   "5000"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "epic_of": {
+   "conduct-e": "e"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "epic-b3": "e",
+   "epic-x1": "f"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "closed-b3",
+   "done-x1"
+  ],
+  "paused": [
+   "conduct-e"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0"
+  },
+  "restart_rc": 1,
+  "flags": false,
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "restart|conduct-e|w:c|conduct|0.22.0|5000|Your handover is @/proj/.swarm/handover-conduct-e.md. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Skipped as closed: b3. Carry on where you stopped.",
+    "flags|w:c"
+   ],
+   "files": [
+    "closed-b3",
+    "done-b1",
+    "done-x1",
+    "left-b2"
+   ],
+   "paused": []
+  }
+ },
+ {
+  "id": "conductor: one with no builders",
+  "fn": "upgrade_conductor",
+  "args": [
+   "conduct-e",
+   "w:c",
+   "old",
+   "0.22.0",
+   "5000"
+  ],
+  "hand": {
+   "conduct-e": "PRs\n"
+  },
+  "epic_of": {
+   "conduct-e": "e"
+  },
+  "keeps": {},
+  "marks": [],
+  "paused": [
+   "conduct-e"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0"
+  },
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [
+    "restart|conduct-e|w:c|conduct|0.22.0|5000|Your handover is @/proj/.swarm/handover-conduct-e.md. Builders restarted on swarm-dev 0.22.0: none. Left on their old version: none. Carry on where you stopped."
+   ],
+   "files": [],
+   "paused": []
+  }
+ },
+ {
+  "hand": {
+   "conduct-e": "PRs\n",
+   "conduct-f": "",
+   "conduct-g": null,
+   "conduct-h": "x\n"
+  },
+  "panes": {
+   "conduct-e": "w:c",
+   "conduct-f": "w:f",
+   "conduct-g": "w:g",
+   "conduct-h": "w:h"
+  },
+  "epic_of": {
+   "conduct-e": "e",
+   "conduct-f": "f",
+   "conduct-g": "g",
+   "conduct-h": "h"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "hint-conduct-e": "resume it: swarm.sh tell conduct-e resume"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "done-conduct-f",
+   "closed-conduct-h"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0",
+   "conduct-f": "0.21.0",
+   "conduct-g": "0.22.0",
+   "conduct-h": "0.21.0"
+  },
+  "paused": [
+   "conduct-e",
+   "conduct-f",
+   "conduct-g",
+   "conduct-h"
+  ],
+  "id": "carry on: each asked conductor not moved is told",
+  "fn": "upgrade_unwind",
+  "args": [
+   "was stopped"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "conduct-e: left on 0.21.0: the upgrade was stopped, told to carry on as before; resume it: swarm.sh tell conduct-e resume\nconduct-g: already on 0.22.0: the upgrade was stopped, told to carry on as before\n",
+   "calls": [
+    "say|conduct-e|w:c|swarm.sh upgrade was stopped before it moved you. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Ignore its request, and carry on as before, on the version you run.",
+    "say|conduct-g|w:g|swarm.sh upgrade was stopped before it moved you. Builders restarted on swarm-dev 0.22.0: none. Left on their old version: none. Ignore its request, and carry on as before, on the version you run."
+   ],
+   "files": [
+    "closed-conduct-h",
+    "done-b1",
+    "done-conduct-f",
+    "hint-conduct-e=resume it: swarm.sh tell conduct-e resume",
+    "kept-conduct-g",
+    "left-b2",
+    "left-conduct-e"
+   ],
+   "paused": [
+    "conduct-f",
+    "conduct-h"
+   ]
+  }
+ },
+ {
+  "hand": {
+   "conduct-e": "PRs\n",
+   "conduct-f": "",
+   "conduct-g": null,
+   "conduct-h": "x\n"
+  },
+  "panes": {
+   "conduct-e": "w:c",
+   "conduct-f": "w:f",
+   "conduct-g": "w:g",
+   "conduct-h": "w:h"
+  },
+  "epic_of": {
+   "conduct-e": "e",
+   "conduct-f": "f",
+   "conduct-g": "g",
+   "conduct-h": "h"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "hint-conduct-e": "resume it: swarm.sh tell conduct-e resume"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "done-conduct-f",
+   "closed-conduct-h"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0",
+   "conduct-f": "0.21.0",
+   "conduct-g": "0.22.0",
+   "conduct-h": "0.21.0"
+  },
+  "paused": [
+   "conduct-e",
+   "conduct-f",
+   "conduct-g",
+   "conduct-h"
+  ],
+  "id": "carry on: one that cannot be told is named",
+  "fn": "upgrade_unwind",
+  "args": [
+   "ran out of time"
+  ],
+  "sayfail": [
+   "conduct-e"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "conduct-e: could not be told to carry on; tell it by hand\nconduct-e: left on 0.21.0: the upgrade ran out of time, told to carry on as before; resume it: swarm.sh tell conduct-e resume\nconduct-g: already on 0.22.0: the upgrade ran out of time, told to carry on as before\n",
+   "calls": [
+    "say|conduct-e|w:c|swarm.sh upgrade ran out of time before it moved you. Builders restarted on swarm-dev 0.22.0: b1. Left on their old version: b2. Ignore its request, and carry on as before, on the version you run.",
+    "say|conduct-g|w:g|swarm.sh upgrade ran out of time before it moved you. Builders restarted on swarm-dev 0.22.0: none. Left on their old version: none. Ignore its request, and carry on as before, on the version you run."
+   ],
+   "files": [
+    "closed-conduct-h",
+    "done-b1",
+    "done-conduct-f",
+    "hint-conduct-e=resume it: swarm.sh tell conduct-e resume",
+    "kept-conduct-g",
+    "left-b2",
+    "left-conduct-e"
+   ],
+   "paused": [
+    "conduct-f",
+    "conduct-h"
+   ]
+  }
+ },
+ {
+  "hand": {
+   "conduct-e": "PRs\n",
+   "conduct-f": "",
+   "conduct-g": null,
+   "conduct-h": "x\n"
+  },
+  "panes": {
+   "conduct-e": "w:c",
+   "conduct-f": "w:f",
+   "conduct-g": "w:g",
+   "conduct-h": "w:h"
+  },
+  "epic_of": {
+   "conduct-e": "e",
+   "conduct-f": "f",
+   "conduct-g": "g",
+   "conduct-h": "h"
+  },
+  "keeps": {
+   "epic-b1": "e",
+   "epic-b2": "e",
+   "hint-conduct-e": "resume it: swarm.sh tell conduct-e resume"
+  },
+  "marks": [
+   "done-b1",
+   "left-b2",
+   "done-conduct-f",
+   "closed-conduct-h"
+  ],
+  "versions": {
+   "conduct-e": "0.21.0",
+   "conduct-f": "0.21.0",
+   "conduct-g": "0.22.0",
+   "conduct-h": "0.21.0"
+  },
+  "paused": [
+   "conduct-e",
+   "conduct-f",
+   "conduct-g",
+   "conduct-h"
+  ],
+  "id": "carry on: one not told in time is left to tell by hand",
+  "fn": "carry_on_late",
+  "args": [
+   "was stopped"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "conduct-e: left on 0.21.0: the upgrade was stopped, and it could not be told to carry on in time: tell it by hand; resume it: swarm.sh tell conduct-e resume\nconduct-g: already on 0.22.0: the upgrade was stopped, and it could not be told to carry on in time: tell it by hand\n",
+   "calls": [],
+   "files": [
+    "closed-conduct-h",
+    "done-b1",
+    "done-conduct-f",
+    "hint-conduct-e=resume it: swarm.sh tell conduct-e resume",
+    "kept-conduct-g",
+    "left-b2",
+    "left-conduct-e"
+   ],
+   "paused": [
+    "conduct-f",
+    "conduct-h"
+   ]
+  }
+ },
+ {
+  "id": "carry on: none asked tells nobody",
+  "fn": "upgrade_unwind",
+  "args": [
+   "was stopped"
+  ],
+  "want": {
+   "out": "",
+   "rc": 0,
+   "summary": "",
+   "calls": [],
+   "files": [],
+   "paused": []
+  }
+ }
+]
