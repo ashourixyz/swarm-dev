@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: later
 epic: lead-wait-fixes
 fix: true
 depends_on: [lqa-stuck-go, readers-exit, port-lead-wait, review-idle-grace]
@@ -21,6 +21,8 @@ Checks, cheapest first, for each candidate: live in the poll's herdr list; idle 
 A herdr list, state, own-work, task or git read that fails keeps LEAD_SEEN's idle-builder: line for that builder, adds none and leaves its record as it was, as stuck: does.
 
 Re-read note (lead-loop, https://github.com/ashourixyz/swarm-dev/pull/2056): review-idle-grace gives review-idle: the stop grace (120 s) in place of stall_minutes; this story shares that rule.
+
+Re-read (2026-12-24, reread-lead-wait-fixes, main d607d16f6): review-idle-grace merged (#2087). Under wait --lead, review-idle: now waits the stop grace (SWARM_STOP_GRACE, 120 s by default; cmd/swarm/lead_queue.go:346-363) where it waited stall_minutes, and swarm.sh stalls keeps stall_minutes. This story keeps queue_minutes for idle-builder:, as the lead's 2026-12-07 shape says. The user, agreeing the shape on the board PR, may take the stop grace instead; the story is rewritten then. On main the task func is bgtasks' Tasks.Running (internal/bgtasks/bgtasks.go:462-494): a task whose output file no process holds never counts, and one that is no swarm.sh wait counts only while it was launched less than TestRunStalls times stall_minutes ago. The record's pattern is StuckLines' pr-heads, rewritten with WriteAtomic (internal/leadagents/stuck.go:172-174), and its kept-line rule is stuck's keep (:235-248).
 
 **Done when:**
 - (1) Go tests over fakes and a fake clock: a ready story's builder, idle with no background task running and uncommitted changes, gets the line once its record is queue_minutes old, and none on the poll a minute before. Each of these gets none: a task still running; an older live task (a swarm.sh wait, or an async agent) beside a newer ended one, as the task func reports it; a test run in its pane; a clean worktree; a working builder; newer own work; a builder a stuck: or unpushed: line named this poll; one with a prompt: line in LEAD_SEEN. (2) A long background task that ended just now, with own work hours old: no line on that poll, and the line on the poll queue_minutes later. (3) A builder seen working between two idle polls restarts its record. A failed herdr, state, own-work, task or git read keeps LEAD_SEEN's line, adds none and leaves the record as it was. The test-run and git funcs are not called for a builder whose record is younger than queue_minutes. (4) On a worktree copy without .git: with the clock taken from own work, (2) goes red; with the task check dropped, (1)'s task cases go red; with the minutes check off by one, (1)'s minute-short case goes red; the PR quotes the FAIL lines. (5) gofmt -l . prints nothing; go vet ./... and go test ./... pass, the layer checks included.

@@ -13,23 +13,17 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
+	"github.com/redscaresu/swarm-dev/internal/agentslog"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
+	"github.com/redscaresu/swarm-dev/internal/upgradestate"
 )
 
 // ErrNoList is Check's error when Claude Code's listing was read but is no JSON list: no session
 // reads gone then, and the agents missing from herdr are still given.
 var ErrNoList = errors.New("claude agents --json gave no JSON list")
-
-// The fields of agents.tsv's 7-field lines that the check reads, counted from 0.
-const (
-	agentsFields = 7
-	roleField    = 1
-	nameField    = 2
-	kindField    = 3
-)
 
 // claudeKind is agents.tsv's kind for a Claude agent.
 const claudeKind = "claude"
@@ -81,8 +75,9 @@ type Closed struct {
 type check struct {
 	st     iface.Store
 	in     Input
-	herdr  map[string]string // each pane's session, as herdr lists it
-	agents [][]string        // agents.tsv's 7-field lines, in file order
+	herdr  map[string]string  // each pane's session, as herdr lists it
+	agents []agentslog.Record // each name's newest agents.tsv line, in the order first seen
+	text   string             // agents.tsv, for agentslog.Has
 }
 
 // Check is upgrade_skip_closed's two passes. First, each agent in the run's list whose Claude session
@@ -97,13 +92,14 @@ func Check(st iface.Store, in Input) ([]Closed, error) {
 	}
 	agents, err := st.ReadFile(in.AgentsLog)
 	if err == nil { // a missing agents.tsv holds no line, as awk's failed read gave none
-		c.agents = tsvLines(string(agents), agentsFields)
+		c.text = string(agents)
+		c.agents = agentslog.Newest(c.text)
 	}
 	listData, err := st.ReadFile(in.List)
 	if err != nil {
 		return nil, err
 	}
-	list := tsvLines(string(listData), 0)
+	list := tsvLines(string(listData))
 	var out []Closed
 	var listErr error
 	if in.Claude != "" {
@@ -198,21 +194,11 @@ func ident(sid, rec string) string {
 	return rec
 }
 
-// sid is upgrade_sid for name in pane, and agents.tsv's session for name: herdr's session in pane;
-// with none, the session a /clear moved agents.tsv's to (its resume command), when that differs from
-// agents.tsv's; else "".
+// sid is upgrade_sid for name in pane (upgradestate.SidOf over herdr's session in pane and the
+// resume command's), and agents.tsv's session for name.
 func (c *check) sid(name, pane string) (sid, rec string) {
 	rec = sessions.Sessions{Store: c.st}.SessionID(c.in.AgentsLog, name)
-	if s := c.herdr[pane]; s != "" {
-		return s, rec
-	}
-	if rec == "" {
-		return "", rec
-	}
-	if cur, ok := c.resumed(rec); ok && cur != rec {
-		return cur, rec
-	}
-	return "", rec
+	return upgradestate.SidOf(c.herdr[pane], rec, c.resumed), rec
 }
 
 // resumed is restart_session: the session rec's resume command (<ResumeDir>/<rec>.argv) resumes, when
@@ -357,38 +343,27 @@ func (c *check) labelConductor(label string) string {
 }
 
 // recorded reports whether agents.tsv has a 7-field line for name.
-func (c *check) recorded(name string) bool {
-	for _, f := range c.agents {
-		if f[nameField] == name {
-			return true
-		}
-	}
-	return false
-}
+func (c *check) recorded(name string) bool { return agentslog.Has(c.text, name) }
 
 // newest is the kind and role of name's last 7-field agents.tsv line, "" for none.
 func (c *check) newest(name string) (kind, role string) {
-	for _, f := range c.agents {
-		if f[nameField] == name {
-			kind, role = f[kindField], f[roleField]
+	for _, r := range c.agents {
+		if r.Name == name {
+			return r.Kind, r.Role
 		}
 	}
-	return kind, role
+	return "", ""
 }
 
 // tsvLines is text's lines split at tabs, as awk -F'\t' reads them: a last line with no newline is
-// read too, and an empty one is not. With n above 0, only the lines of n fields.
-func tsvLines(text string, n int) [][]string {
+// read too, and an empty one is not.
+func tsvLines(text string) [][]string {
 	var out [][]string
 	for _, l := range strings.Split(text, "\n") {
 		if l == "" {
 			continue
 		}
-		f := strings.Split(l, "\t")
-		if n > 0 && len(f) != n {
-			continue
-		}
-		out = append(out, f)
+		out = append(out, strings.Split(l, "\t"))
 	}
 	return out
 }

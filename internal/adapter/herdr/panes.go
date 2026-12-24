@@ -71,7 +71,7 @@ func (r Runner) TabClose(tab string) iface.HerdrCall {
 
 // panesRun runs herdr with args from PATH, stdin closed, under r's parent and bound, and gives its
 // stdout, stderr and exit apart. With r.Group, herdr runs in a process group of its own and the cut
-// kills that whole group. It returns once bound passes even when a child of herdr holds its output
+// kills that whole group; Pgid and Grace act as herdrStop says. It returns once bound passes even when a child of herdr holds its output
 // open; nothing is given then, and Err wraps context.DeadlineExceeded. A parent that ended first gives
 // its own error.
 func panesRun(r Runner, bound time.Duration, args ...string) iface.HerdrCall {
@@ -79,9 +79,7 @@ func panesRun(r Runner, bound time.Duration, args ...string) iface.HerdrCall {
 	ctx, cancel := context.WithTimeout(parent, bound)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "herdr", args...)
-	if r.Group {
-		herdrGroupKill(cmd)
-	}
+	herdrStop(r, cmd)
 	out, errOut, err := run(ctx, cmd)
 	call := iface.HerdrCall{Stdout: string(out), Stderr: string(errOut), Exit: -1, Err: err}
 	var exit *exec.ExitError

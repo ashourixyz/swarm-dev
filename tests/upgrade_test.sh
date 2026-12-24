@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # upgrade_test.sh — swarm.sh upgrade <epic> moves a running epic's agents to this version: it asks the
 # idle conductor for a handover first, then restarts each idle builder and last the conductor in its own
-# pane: ctrl+c twice at once, a clean environment whose PATH starts at this version's bin (an older
-# version's root gone, a shared folder kept), and herdr agent start --resume <herdr's session> with the
-# flags its claude ran with (--session-id or an older --resume dropped; an npm install's node
+# pane: ctrl+c twice at once, a clean environment whose PATH starts at this version's bin (older
+# versions' roots gone, one under the plugin cache's swarm-dev-pre too, a shared folder kept), and
+# herdr agent start --resume <herdr's session> with the flags its claude ran with (--session-id or an older --resume dropped; an npm install's node
 # .../claude-code/cli.js too), in a project whose path holds a space. It tells each the new swarm.sh
 # path, and the conductor to carry on. A dirty worktree is left as it was. A busy builder is never sent
 # a key: idle ones after it go first, it is restarted once idle, and one still busy at the end of the
@@ -68,8 +68,8 @@ check "b2, an npm install brought back once already, restarts with one --resume 
   "yes|1" "$(has '-- --resume s2 --model sonnet --effort high --permission-mode' "$(calls 'agent start b2')")|$(calls 'agent start b2' | grep -o -- '--resume' | grep -c .)"
 check "the conductor restarts with --resume too" "yes" "$(has '-- --resume sc --model opus' "$(calls 'agent start conduct-e')")"
 check "another epic's builder, and an agent whose newest record is codex, are left alone" "" "$(grep -E 'w:x1|x1 |w:r|review-b1' "${LOG}" | grep -v '^agent list' || true)"
-check "each restart's PATH starts at this version's bin, an older version's root gone, a shared folder kept" "yes|0|1" \
-  "$(has "export PATH=$(printf %q "${REPO}/bin"):" "$(cat "${H}/launch-w:b1")")|$(grep -c 'old/0.21.0' "${H}/launch-w:b1" || true)|$(grep -c "${H}/shared" "${H}/launch-w:b1" || true)"
+check "each restart's PATH starts at this version's bin, both older versions' roots gone, swarm-dev-pre's too, a shared folder kept" "yes|0|0|1" \
+  "$(has "export PATH=$(printf %q "${REPO}/bin"):" "$(cat "${H}/launch-w:b1")")|$(grep -c 'old/0.21.0' "${H}/launch-w:b1" || true)|$(grep -cF "${PRE}" "${H}/launch-w:b1" || true)|$(grep -c "${H}/shared" "${H}/launch-w:b1" || true)"
 check "the resume command is this version's, with --resume" "yes" \
   "$(has $'claude\n--resume\ns1\n--model' "$(cat "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/s1.argv")")"
 check "herdr gets each restarted agent's resume command, as at its start" "yes" \

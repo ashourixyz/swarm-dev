@@ -1,8 +1,9 @@
 # shellcheck shell=bash
 # upgrade_fixture.sh — sourced by upgrade_test.sh, upgrade_detached_test.sh, upgrade_backlog_test.sh,
-# upgrade_reads_test.sh and tests/diff_fixtures_upgrade.sh's fixtures, so that no one of them runs long: a project whose path holds a space, with epic e, its conductor and
-# builders b1 and b2, the stubs, and the helpers their cases use. A file that sources it first sets
-# REPO, SWARM and H (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test
+# upgrade_reads_test.sh, upgrade_mixed_test.sh and tests/diff_fixtures_upgrade.sh's fixtures, so that no
+# one of them runs long: a project whose path holds a space, with epic e, its conductor and builders b1
+# and b2, the stubs, and the helpers their cases use. A file that sources it first sets REPO, SWARM and
+# H (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test
 # reads each test file for that). claude agents --json is a stub printing ${H}/claude.json; with
 # ${H}/flip ("<n> <sed expression>"), its calls after the n-th print it through the expression, and then
 # through ${H}/flip2's, the same way; its call numbered in ${H}/claudehang hangs for 40 seconds, then
@@ -39,9 +40,13 @@
 P="${H}/my proj"; LOG="${H}/herdr.log"
 NEW="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${REPO}/.claude-plugin/plugin.json")"
 mkdir -p "${P}/docs/epics" "${P}/docs/stories" "${P}/.swarm/state" "${P}/.swarm/versions" "${H}/bin" "${H}/old/0.21.0/bin"
-# An older version's root, and a shared folder that holds a swarm.sh link among other tools.
-mkdir -p "${H}/old/0.21.0/.claude-plugin" "${H}/shared"; echo '{"version":"0.21.0"}' > "${H}/old/0.21.0/.claude-plugin/plugin.json"
+# An older version's root, and a shared folder that holds a swarm.sh link among other tools. A second
+# older root is laid out as the plugin cache holds one now: under swarm-dev-pre, with its binary beside bin/.
+PRE="${H}/cache/swarm-dev-pre/swarm-dev/0.22.0"
+mkdir -p "${H}/old/0.21.0/.claude-plugin" "${PRE}/bin" "${PRE}/.claude-plugin" "${H}/shared"; echo '{"version":"0.21.0"}' > "${H}/old/0.21.0/.claude-plugin/plugin.json"
+echo '{"version":"0.22.0"}' > "${PRE}/.claude-plugin/plugin.json"
 for d in "${H}/old/0.21.0/bin" "${H}/shared"; do printf '#!/bin/sh\n' > "${d}/swarm.sh"; chmod +x "${d}/swarm.sh"; done
+printf '#!/bin/sh\n' | tee "${PRE}/bin/swarm.sh" > "${PRE}/swarm"; chmod +x "${PRE}/bin/swarm.sh" "${PRE}/swarm"
 GIT=(git -c user.name=t -c user.email=t@t)
 git -C "${P}" init -q
 printf -- '---\nstatus: active\n---\n\n# e\n' > "${P}/docs/epics/e.md"
@@ -156,7 +161,7 @@ claude_list() { printf '[{"sessionId":"sc","status":"%s"},{"sessionId":"s1","sta
 claude_list idle idle idle
 
 mkdir -p "${H}/tmp"
-ENVV=(TMPDIR="${H}/tmp" SWARM_PROJECT="${P}" PROVIDER_KEY=provider-key HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_SLEEP_SCALE=0.01 PATH="${H}/bin:${H}/old/0.21.0/bin:${H}/shared:${PATH}")
+ENVV=(TMPDIR="${H}/tmp" SWARM_PROJECT="${P}" PROVIDER_KEY=provider-key HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_SLEEP_SCALE=0.01 PATH="${H}/bin:${H}/old/0.21.0/bin:${PRE}/bin:${H}/shared:${PATH}")
 echo 0 > "${H}/run"; echo 0 > "${H}/runs"   # run: 0 between runs, so no call is the case's own; runs: the last number given
 upgrade() { # [epic] — run upgrade --foreground from the project, its output in ${H}/out and exit code in rc.
   # WAIT_MS, GRACE_MS and STOP_MS set the run's limit, conductor grace and stop (STOP_MS 10 minutes by default,

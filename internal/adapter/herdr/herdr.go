@@ -14,14 +14,21 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// Runner runs the agents through herdr. With Group, Agents and ReadPane start herdr in a process group of its own
-// and their bound kills that whole group, as bash's within does, so nothing herdr started (a stub's
-// sleep) runs on past it. Ctx, when set, is the parent of each run's context: once it ends, a run in
+// Runner runs the agents through herdr. With Group, each call through herdrStop or listsRun starts
+// herdr in a process group of its own and its bound kills that whole group, as bash's within does, so
+// nothing herdr started (a stub's sleep) runs on past it. Ctx, when set, is the parent of each run's context: once it ends, a run in
 // flight is killed as its bound would kill it, and a run not yet started fails at once. A report's
 // signal catch (cmd/swarm/signals.go) ends it on TERM, HUP or INT. nil is context.Background().
+// Pgid, when over 0, is a process group each herdr start joins in place of Group's own, so a caller's
+// guard group (upgrade's) holds each call through herdrStop; it is never set with Group. Grace, when over 0 and Group
+// is not set, has a run's end send herdr TERM in place of the KILL, and KILL it once Grace passes after
+// that, as upgrade_end_group gives a call UPGRADE_KILL_SECONDS; a run returns by then only while
+// Grace is under procsReapBound. Each field is off at its zero value. herdrStop applies the three.
 type Runner struct {
 	Group bool
 	Ctx   context.Context
+	Pgid  int
+	Grace time.Duration
 }
 
 // parent is r.Ctx, or context.Background() when it is nil.
@@ -36,27 +43,28 @@ var _ iface.AgentRunner = Runner{}
 
 // Version runs herdr --version from PATH, stdin closed, and gives what it printed on stdout and
 // stderr. herdr is killed once bound passes, and its output is read for at most bound after that. The
-// error is for a herdr that could not start, that failed, or that bound cut short.
+// error is for a herdr that could not start, that failed, or that bound cut short. Group, Pgid and
+// Grace act as herdrStop says.
 func (r Runner) Version(bound time.Duration) (string, error) {
 	ctx, cancel := context.WithTimeout(r.parent(), bound)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "herdr", "--version")
 	cmd.WaitDelay = bound
+	herdrStop(r, cmd)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
 
 // Agents runs herdr agent list from PATH, stdin closed, and gives what it printed on stdout. herdr is
 // killed once bound passes, and its output is read for at most bound after that. The error is for a
-// herdr that could not start, that failed, or that bound cut short.
+// herdr that could not start, that failed, or that bound cut short. Group, Pgid and Grace act as
+// herdrStop says.
 func (r Runner) Agents(bound time.Duration) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(r.parent(), bound)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "herdr", "agent", "list")
 	cmd.WaitDelay = bound
-	if r.Group {
-		herdrGroupKill(cmd)
-	}
+	herdrStop(r, cmd)
 	return cmd.Output()
 }
 
@@ -65,4 +73,23 @@ func (r Runner) Agents(bound time.Duration) ([]byte, error) {
 func herdrGroupKill(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+}
+
+// herdrStop sets how cmd, made with exec.CommandContext, starts and ends from r's fields. With
+// r.Pgid it joins that process group. With r.Group and no Pgid it gets a group of its own, and its
+// context's end KILLs that group whole at once (herdrGroupKill), whatever r.Grace says: exec's KILL
+// after a grace would reach herdr alone. Otherwise r.Grace has the end send herdr TERM, and exec KILLs
+// herdr once Grace passes after it (cmd.WaitDelay). With no field set cmd is left as it is.
+func herdrStop(r Runner, cmd *exec.Cmd) {
+	if r.Pgid <= 0 && r.Group {
+		herdrGroupKill(cmd)
+		return
+	}
+	if r.Pgid > 0 {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: r.Pgid}
+	}
+	if r.Grace > 0 {
+		cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+		cmd.WaitDelay = r.Grace
+	}
 }

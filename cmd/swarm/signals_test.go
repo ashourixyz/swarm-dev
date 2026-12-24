@@ -41,6 +41,9 @@ func init() {
 //	span     ignoreStops: "inside" the span, "after" it returns, "alive", then a last wait
 //	report-* signalsReportCatch (signalsReportFixture)
 //	lead*    leadSignals and leadQuiet (signalsLeadFixture)
+//	upgrade  upgradeSignals (signalsUpgradeFixture)
+//	upgrade-start <home> <log> <epic>
+//	         startUpgradeWorker, under workerStartSignals (upgradeStartFixture)
 func signalsFixtureRun(c *call) int {
 	in := bufio.NewScanner(c.stdin)
 	say := func(line string) { _, _ = fmt.Fprintln(c.stdout, line) }
@@ -80,8 +83,36 @@ func signalsFixtureRun(c *call) int {
 		return signalsReportFixture(in, say, c.args[0])
 	case "lead", "lead-quiet":
 		return signalsLeadFixture(in, say, c.args[0])
+	case "upgrade":
+		return signalsUpgradeFixture(in, say)
+	}
+	if len(c.args) == 4 && c.args[0] == "upgrade-start" {
+		return upgradeStartFixture(in, say, c.args[1], c.args[2], c.args[3])
 	}
 	return exitUsage
+}
+
+// signalsUpgradeFixture is the child for upgradeSignals: it prints "armed" once upgradeSignals has run,
+// and "caught <n>" for each signal the channel sends, n its number. A line on stdin makes it call the
+// stop and print "stopped"; a second makes it print "alive" and exit 0.
+func signalsUpgradeFixture(in *bufio.Scanner, say func(string)) int {
+	sigs, stop := upgradeSignals()
+	go func() {
+		for s := range sigs {
+			say(fmt.Sprintf("caught %d", s))
+		}
+	}()
+	say("armed")
+	if !in.Scan() {
+		return 1
+	}
+	stop()
+	say("stopped")
+	if !in.Scan() {
+		return 1
+	}
+	say("alive")
+	return 0
 }
 
 // signalsLeadFixture is the child for leadSignals: it prints "caught <n>" for each signal the channel
@@ -503,5 +534,115 @@ func TestLeadQuietIgnoresAllFour(t *testing.T) {
 	c.expect("alive")
 	if st := c.ends(); st.ExitCode() != 0 {
 		t.Errorf("the child ended %s, want exit 0", c.state())
+	}
+}
+
+// If upgradeSignals stops sending after the first of two TERMs, as stopContext does, a second stop
+// could not cut the unwind short; if it misses an INT or a HUP, or sends one as another, the child
+// ends on it or prints the wrong line; if its stop leaves the catch in place, a TERM after it does not
+// end the child. Each goes red. Each signal waits for the line of the one before, as the system keeps
+// one of a kind pending at a time.
+func TestUpgradeSignalsSendsEveryStop(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "upgrade", "")
+	c.expect("armed")
+	for _, s := range []syscall.Signal{syscall.SIGTERM, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP} {
+		if err := c.cmd.Process.Signal(s); err != nil {
+			t.Fatal(err)
+		}
+		c.expect(fmt.Sprintf("caught %d", s))
+	}
+	c.next()
+	c.expect("stopped")
+	if err := c.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if ws, ok := c.ends().Sys().(syscall.WaitStatus); !ok || ws.Signal() != syscall.SIGTERM {
+		t.Errorf("after the stop, a TERM left the child %s; want it ended by the TERM", c.state())
+	}
+}
+
+// If upgradeSignals catches a HUP or INT the process started with ignored, a worker started under
+// nohup would stop on a HUP that bash leaves ignored, and this goes red. A TERM after them shows the
+// catch is armed.
+func TestUpgradeSignalsLeavesAnIgnoredOneIgnored(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "upgrade", "HUP,INT")
+	c.expect("armed")
+	c.survive(syscall.SIGHUP, syscall.SIGINT)
+	c.silent()
+	if err := c.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	c.expect(fmt.Sprintf("caught %d", syscall.SIGTERM))
+	c.next()
+	c.expect("stopped")
+	c.next()
+	c.expect("alive")
+}
+
+// signalsEndGrace is the grace the group-end cases give signalsEndGroup.
+const signalsEndGrace = 500 * time.Millisecond
+
+// signalsEndFixture is the child the group-end case a TERM ends runs: it prints armed, then sleeps.
+// Go's runtime takes TERM at its default whatever the child inherits, where a sh would keep a TERM this
+// test process ignores (ignoreStops) ignored, and live through it.
+const signalsEndFixture = "signals-end-fixture"
+
+func init() {
+	register(signalsEndFixture, entry{fixture: true, run: func(c *call) int {
+		_, _ = fmt.Fprintln(c.stdout, "armed")
+		time.Sleep(childWait)
+		return 1
+	}})
+}
+
+// If signalsEndGroup sends the group no TERM, sends no KILL once grace has passed on a child that
+// ignores the TERM, or waits out grace on a child the TERM ended, this goes red.
+func TestSignalsEndGroupEndsTheGroup(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		argv []string
+		by   syscall.Signal // the signal that is to end the child
+	}{
+		{"a TERM ends it at once", []string{os.Args[0], signalsEndFixture}, syscall.SIGTERM},
+		{"deaf to a TERM, a KILL after grace", []string{"sh", "-c", "trap '' TERM; echo armed; exec sleep 60"}, syscall.SIGKILL},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cmd := exec.Command(tc.argv[0], tc.argv[1:]...)
+			cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "SWARMDEV_") }), runMainEnv+"=1")
+			cmd.SysProcAttr = signalsGroupAttr()
+			out, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			// armed comes once the trap, or Go's runtime, is in, so the TERM below finds it.
+			line, err := bufio.NewReader(out).ReadString('\n')
+			waited := make(chan struct{})
+			go func() { _ = cmd.Wait(); close(waited) }()
+			t.Cleanup(func() { _ = signalsKillGroup(cmd.Process.Pid); <-waited })
+			if line != "armed\n" {
+				t.Fatalf("the child printed %q, %v; want armed", line, err)
+			}
+			start := time.Now()
+			signalsEndGroup(cmd.Process.Pid, signalsEndGrace, 10*time.Millisecond)
+			took := time.Since(start)
+			select {
+			case <-waited:
+			case <-time.After(5 * time.Second):
+				t.Fatalf("the child still runs 5 s after signalsEndGroup returned, %v after it began", took)
+			}
+			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !ws.Signaled() || ws.Signal() != tc.by {
+				t.Errorf("the child ended %s; want it ended by %v", cmd.ProcessState, tc.by)
+			}
+			if deaf := tc.by == syscall.SIGKILL; deaf != (took >= signalsEndGrace) {
+				t.Errorf("signalsEndGroup took %v; want %v at least only for a child deaf to its TERM", took, signalsEndGrace)
+			}
+		})
 	}
 }

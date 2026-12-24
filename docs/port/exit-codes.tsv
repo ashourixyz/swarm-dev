@@ -443,7 +443,14 @@ _trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/a
 _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
 _unsent-lines	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentUnsentCmd	none
 _unsent-lines	2	not one argument, or a <listed> that is not 1, 0 or empty; says so	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
+_upgrade-guard	0	a TERM ended it, or its parent was no longer the worker and it led no group to KILL	cmd/swarm/upgrade_guard.go:upgradeGuard	cmd/swarm/upgrade_guard_test.go
+_upgrade-guard	1	there is no swarm binary to run; says why	bin/lib/binary.sh:binary_frame	none
+_upgrade-guard	2	not one argument, or one that is no pid; says so	cmd/swarm/upgrade_guard.go:upgradeGuard	cmd/swarm/upgrade_guard_test.go
+_upgrade-guard	137	its parent was no longer the worker that started it: it KILLed the process group it leads, itself in it	cmd/swarm/upgrade_guard.go:upgradeGuard	none
 _upgrade-state	0	printed the agent's state: idle, busy, gone or unknown	bin/lib/lifecycle.sh:upgrade_state	tests/tell_arms_test.sh
+_upgrade-status	0	printed the running upgrade's three lines (its scope, pid and log, and the agents in its scope not on the log's version, or none), or nothing when no upgrade runs	cmd/swarm/upgrade_status.go:upgradeStatus	cmd/swarm/upgrade_status_test.go
+_upgrade-status	1	the frame lacks the state or versions folder; says so	cmd/swarm/upgrade_status.go:upgradeStatus	none
+_upgrade-status	2	given an argument; says so	cmd/swarm/upgrade_status.go:upgradeStatus	cmd/swarm/upgrade_status_test.go
 _wait-activity	0	printed activity= and the reads that are 1, or none; or nothing, when the agent made progress since the wait began	cmd/swarm/stall_reads.go:stallReadsActivity	cmd/swarm/stall_reads_test.go
 _wait-activity	2	not three arguments, a <since> that is no epoch, or the frame's stall_minutes, AGENT_NAME_MAX or PANE_DIR cannot be read; says so	cmd/swarm/stall_reads.go:stallReadsActivity	cmd/swarm/stall_reads_test.go
 _wait-conductor	0	the agent's report (or the <report> given) is there, or it is waiting, gone or on auth	cmd/swarm/wait.go:waitConductorRun	none

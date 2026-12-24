@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -63,7 +62,8 @@ const bridgeCutExit = 142
 
 // bridgeGrace is how long, once bridgeWithin has sent bash's group TERM, it waits for the group to
 // empty and for bash to be waited for before it gives up on it: a program that left the group can hold
-// its output open.
+// its output open. signalsEndGroup gives a group still not empty after its KILL up to one more
+// bridgeGrace, so a run is cut by twice it past its deadline at the most.
 const bridgeGrace = time.Second
 
 // bridgePoll is how often bridgeWithin, once it has sent the group TERM, looks whether it has emptied.
@@ -72,8 +72,9 @@ const bridgePoll = 10 * time.Millisecond
 // bridgeWithin runs swarm.sh's command name as swarm does, for an entry that must not wait past a
 // deadline, as _lead-stop's Stop hook must not. It is bound by ctx as within bounds a command
 // (bin/lib/merge.sh): bash starts in a process group of its own (signals.go's signalsGroupAttr), and
-// once ctx ends the whole group gets SIGTERM (signalsTermGroup), then, once it is empty or bridgeGrace
-// has passed, SIGKILL (signalsKillGroup), so nothing bash started runs on past the deadline, even when
+// once ctx ends signalsEndGroup ends that whole group: SIGTERM, then, once it is empty or bridgeGrace
+// has passed, SIGKILL, and a read for up to bridgeGrace more while a member the KILL has not yet
+// emptied (one not reaped yet) holds it, so nothing bash started runs on past the deadline, even when
 // bash itself has exited and a child of its still holds its output. The TERM comes first for within:
 // its perl traps it and kills the read it started in a group of its own, which a SIGKILL of bash's
 // group would leave running. Until then it waits as swarm does. A ctx already done starts nothing. A
@@ -105,14 +106,9 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	case <-ctx.Done():
 	}
 	// The group's id is bash's pid. Wait has not returned, so a child of bash still holds the group.
-	pgid := cmd.Process.Pid
 	grace, stop := context.WithTimeout(context.Background(), bridgeGrace)
 	defer stop()
-	_ = signalsTermGroup(pgid)
-	for !signalsGroupGone(pgid) && grace.Err() == nil {
-		clock.Sleep(bridgePoll)
-	}
-	_ = signalsKillGroup(pgid)
+	signalsEndGroup(cmd.Process.Pid, bridgeGrace, bridgePoll)
 	select {
 	case err := <-waited:
 		// The group was killed at the deadline, so the error says no more than that.
@@ -222,11 +218,17 @@ func (t *bridgeTail) last() string {
 }
 
 // bridgeDetach is how bridgeStart starts a run: where its stdout and stderr go, and whether it gets a
-// session of its own. The zero value is tell_queue_later's &: both streams on /dev/null, no session.
+// session or a process group of its own. The zero value is tell_queue_later's &: both streams on
+// /dev/null, no session and no group of its own.
 type bridgeDetach struct {
 	out     string // the file both streams go to, as `> out 2>&1`; empty is /dev/null
 	replace bool   // out is emptied first, as > does; else it is appended to, as >> does
 	session bool   // a session of its own (signals.go's signalsSessionAttr), as setsid starts one, and nohup's signals
+	nohup   string // with session, the sh program bash runs through in place of bridgeNohup, as upgradeStartNohup
+	// group is a process group of its own (signals.go's signalsGroupAttr), whose id is the run's pid, in
+	// this process's session, as upgradeGuardStart starts upgrade's guard. A session makes one too, so
+	// with session it adds nothing.
+	group bool
 }
 
 // bridgeNohup is the sh program a session start runs bash through: it ignores HUP, as nohup does, and INT
@@ -244,9 +246,10 @@ const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 // d.out (iface.OutputStore) before the start, and the run holds that file itself, so its output still
 // lands once this process has exited. It gives the run's pid, which with d.session is its session's
 // and group's id too, or an error when the frame names no home, the file cannot be opened or bash
-// cannot start, and then nothing runs. A goroutine of its own waits for it, so it leaves no zombie.
+// cannot start, and then nothing runs. With d.group it is its group's id. A goroutine of its own
+// waits for it, so it leaves no zombie.
 // With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
-// (bridgeNohup); without, it holds the signals this process has.
+// (bridgeNohup), or with the signals d.nohup leaves it; without, it holds the signals this process has.
 func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
 	if c.frame.home == "" {
 		return 0, errors.New(command + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
@@ -254,13 +257,20 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
 	cmd := exec.Command("bash", append([]string{script, command}, args...)...)
 	if d.session {
-		cmd = exec.Command("sh", append([]string{"-c", bridgeNohup, "sh", "bash", script, command}, args...)...) // no-timeout: a detached run, which nothing waits on
+		form := bridgeNohup
+		if d.nohup != "" {
+			form = d.nohup
+		}
+		cmd = exec.Command("sh", append([]string{"-c", form, "sh", "bash", script, command}, args...)...) // no-timeout: a detached run, which nothing waits on
 	}
 	c.bridgeWire(cmd, nil)
 	// nil is /dev/null to exec.
 	cmd.Stdin, cmd.Stderr = nil, nil
-	if d.session {
+	switch {
+	case d.session:
 		cmd.SysProcAttr = signalsSessionAttr()
+	case d.group:
+		cmd.SysProcAttr = signalsGroupAttr()
 	}
 	if d.out != "" {
 		st, ok := c.store.(iface.OutputStore)
