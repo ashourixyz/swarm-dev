@@ -25,13 +25,6 @@ prq-fixtures' heads-failure fixtures, `lead_prs_view_fails` and `lead_prs_gate_f
 +<time>	lead-woken	lp-ur	w:lead	ok (unread) ~~ version=<version>
 ```
 
-## review_unread file:<root>/proj/.swarm/lead/events-at
-
-```diff
--0 <inode>
-+75 <inode>
-```
-
 ## review_unread_again stdout
 
 ```diff
@@ -58,13 +51,6 @@ prq-fixtures' heads-failure fixtures, `lead_prs_view_fails` and `lead_prs_gate_f
 ```diff
 ^
 +<time>	lead-woken	lp-ua	w:lead	ok (unread) ~~ version=<version>
-```
-
-## review_unread_again file:<root>/proj/.swarm/lead/events-at
-
-```diff
--0 <inode>
-+75 <inode>
 ```
 
 ## review_unread_again file:<root>/proj/.swarm/lead/seen
