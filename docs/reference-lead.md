@@ -302,6 +302,9 @@ The PR heads are read with gh only on a run's first read and then at most once e
 therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
+An unread item whose `merge:` line the lead has not seen prints `unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails` in its place.
+It wakes the lead once, since the seen file then holds it, and the next pass that reads the item green prints its `merge:` line.
+A failed read of a green item's review-bot threads makes it unread too; an item whose `merge:` line the lead has seen keeps that line.
 A heads pass that cannot read the holds or the review items says why on stderr and writes no results: `.swarm/lead/heads` keeps the last pass's results, and the poll goes on.
 Two heads passes can run at once, as when a newer `wait --lead` stops an older one whose pass is still going.
 Each pass writes through temp files of its own, so both finish and each file holds one pass's whole result.
@@ -1697,6 +1700,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - an active epic that waits on another epic for order only (`idle: epic <epic> waits on epic <dep> for order only: ...`), as `next` prints it
 - a ready story with no build past `queue_minutes` (`idle: <story> is ready with no build, exit: <exit>`)
 - a green PR in review that waits on you
+- a PR in review whose head, CI or review-bot threads the heads pass could not read, on a line the lead has not seen (`unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails`)
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)
 - a PR whose review agent never started or went (`no-review: <slug> <PR URL>, exit: swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`; for a review-agent start cut short with tries left, it starts the next try itself and the line says `(started N of 3)` after the PR, [§ The lead](reference-lead.md#the-lead))
 - a green PR whose head has waited `queue_minutes` with no review and no review agent (`no-review: <slug> <PR URL> green with no review on <sha7>, exit: swarm.sh review-agent <slug> <PR URL>, or tell its conductor to start it`, [§ The lead](reference-lead.md#the-lead))
