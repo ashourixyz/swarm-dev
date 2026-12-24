@@ -14,13 +14,14 @@ UPG_FIXTURE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/upgrade_fixture.sh"
 # upg_scene — upgrade_fixture.sh's scene for the tree under test, its stubs as herdr and gh and its
 # claude stub first on PATH. The stubs count every call of the command as the case's own run (run 1).
 # gh answers the tag reads: this version's release, and 0.21.0's, which the agents already have. No
-# lead note is read: CLAUDE_CONFIG_DIR is the fixture's own. Its git reads no user config and its
+# lead note is read: CLAUDE_CONFIG_DIR is the fixture's own, set here too for a build that does not set
+# it (tests/speed_run.sh's). Its git reads no user config and its
 # commits are dated, so each commit's sha is the same on every run. The command is upgrade e --foreground.
 upg_scene() {
   REPO="${TREE}" SWARM="${TREE}/bin/swarm.sh" H="${ROOT}/h"
   mkdir -p "${H}"
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_DATE="2026-10-20T09:00:00Z" GIT_COMMITTER_DATE="2026-10-20T09:00:00Z"
-  export CLAUDE_PROJECTS_DIR="${CLAUDE_CONFIG_DIR}/projects"
+  export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"; export CLAUDE_PROJECTS_DIR="${CLAUDE_CONFIG_DIR}/projects"
   # shellcheck source=tests/upgrade_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
   . "${UPG_FIXTURE}"
   echo 1 > "${H}/run"
@@ -63,7 +64,7 @@ upg_after() { printf '%s\n' "$1" >> "${H}/after.sh"; }
 # with its words and exit; then it sources ${H}/after.sh, and prints herdr's call log
 # (the stubs' ${H}/herdr.log), each agent's .swarm/versions record, the handover files' names and each
 # .swarm/inbox/*.upgrade. Dates, a time of day, the run's temp folder, the project path and ${H} are
-# masked, and so are --seq values and how long a state read went unanswered. The log and each run's
+# masked (diff_run.sh masks the tree's version), and so are --seq values and how long a state read went unanswered. The log and each run's
 # output files are removed once printed, and it exits as the last run did.
 upg_cmd() {
   { printf '#!/usr/bin/env bash\nP=%q H=%q SWARM=%q NEW=%q\n' "${P}" "${H}" "${SWARM}" "${NEW}"
