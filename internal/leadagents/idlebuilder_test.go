@@ -229,12 +229,15 @@ func TestIdleBuilderFailedRead(t *testing.T) {
 	}
 }
 
-// TestIdleBuilderOtherLineRestarts: a builder a stuck: line or a prompt: line names loses its record,
-// so once the lead has acted on that line its clock starts again.
-func TestIdleBuilderOtherLineRestarts(t *testing.T) {
+// TestIdleBuilderLosesRecord: a builder with a task running, a test run in its pane, or a stuck: or
+// prompt: line to the lead loses its due record, so its clock starts again once that ends and a task
+// that ended a moment ago never counts as long idle.
+func TestIdleBuilderLosesRecord(t *testing.T) {
 	cases := map[string]func(*idlebuilderFake){
-		"named":  func(f *idlebuilderFake) { f.named = []string{idlebuilderTestSlug} },
-		"prompt": func(f *idlebuilderFake) { idlebuilderWrite(t, f.seen(), "prompt: fix-it (prompt), exit: x\n") },
+		"task":     func(f *idlebuilderFake) { f.running = true },
+		"test-run": func(f *idlebuilderFake) { f.testRun = true },
+		"named":    func(f *idlebuilderFake) { f.named = []string{idlebuilderTestSlug} },
+		"prompt":   func(f *idlebuilderFake) { idlebuilderWrite(t, f.seen(), "prompt: fix-it (prompt), exit: x\n") },
 	}
 	for name, set := range cases {
 		t.Run(name, func(t *testing.T) {
