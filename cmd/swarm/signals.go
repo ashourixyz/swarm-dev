@@ -53,6 +53,9 @@ import (
 // And leadSignals, wait --lead's catch of USR1, TERM, INT and HUP for its loop (internal/leadwait), and
 // leadQuiet, which ignores all four once the run has said why it ends. And signalsSessionAttr, the
 // attribute bridge.go's detached start (bridgeStart) assigns to start a run in a session of its own.
+//
+// And upgradeSignals, upgrade's catch of TERM, INT and HUP, which sends every one on a channel, and
+// workerStartSignals, under which upgrade_start.go starts the detached worker with INT at its default.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -233,6 +236,47 @@ func leadSignals() <-chan leadwait.Signal {
 // program the run starts after it inherits the ignore. One already on leadSignals' channel stays there.
 func leadQuiet() {
 	signal.Ignore(slices.Collect(maps.Keys(leadCaught))...)
+}
+
+// upgradeSignalsQueue is how many stops wait on upgradeSignals' channel for a reader that has not read
+// them: the run acts on two at most, as the first stops it and a second cuts its unwind short. Notify
+// drops one that finds the channel full.
+const upgradeSignalsQueue = 2
+
+// upgradeSignals catches TERM, INT and HUP for upgrade's run and sends every one on the channel it
+// returns, a second as the first, as bash's TERM INT trap ran on each (bin/lib/lifecycle.sh's
+// upgrade_agents, whose upgrade_stopped takes a second as the end of its unwind's wait). It never
+// ignores one, as stopContext does after the first. One the process started with ignored (INT or HUP,
+// as Go reads it for those alone) is left ignored and never sent, as bash cannot trap a signal ignored
+// at its start: a worker started under nohup lives through a HUP. The stop it returns ends the catch,
+// and those not ignored are then at Go's default again.
+func upgradeSignals() (<-chan os.Signal, func()) {
+	sigs := signalsNotIgnored()
+	caught := make(chan os.Signal, upgradeSignalsQueue)
+	if len(sigs) == 0 { // Notify with no signals would catch every one
+		return caught, func() {}
+	}
+	signal.Notify(caught, sigs...)
+	return caught, func() { signal.Stop(caught) }
+}
+
+// workerStartSignals runs f, which starts upgrade's detached worker (upgrade_start.go), so the worker
+// starts with INT at its default, as upgrade_detach's python3 start put it back (bin/lib/lifecycle.sh):
+// a background job ignores INT, and an exec keeps an ignore, while it resets a signal this process
+// catches. So when INT is ignored here, it is caught while f runs, and one that comes then is dropped,
+// as the ignore would; then it is ignored again. When it is not ignored, it is at Go's default or a
+// caller catches it, and f runs as it is. HUP and QUIT are the start's sh form's to ignore
+// (upgradeStartNohup): an ignore here would undo a caller's catch of HUP, which Go has no way to put back.
+func workerStartSignals(f func()) {
+	if !signal.Ignored(syscall.SIGINT) {
+		f()
+		return
+	}
+	// Ignored means no channel catches INT, as any Notify of it ends the ignore: the Ignore below puts
+	// back all there was, and ends this catch.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGINT)
+	defer signal.Ignore(syscall.SIGINT)
+	f()
 }
 
 // signalsIgnorePipe ignores SIGPIPE for the rest of the run, so a write to a stdout whose reader has

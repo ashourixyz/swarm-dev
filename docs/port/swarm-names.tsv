@@ -127,7 +127,7 @@ SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_START_WAIT	seam	cmd/swarm/merge.go
 SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh
-SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh
+SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/upgrade_start.go
 SWARM_USAGE_EVERY	setting	cmd/swarm/lead_env.go internal/leadwait/loop.go
 SWARM_WAIT_PR_GRACE	setting	cmd/swarm/base_ci.go internal/waitpr/args.go
 SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go

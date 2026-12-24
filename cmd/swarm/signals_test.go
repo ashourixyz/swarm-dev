@@ -41,6 +41,9 @@ func init() {
 //	span     ignoreStops: "inside" the span, "after" it returns, "alive", then a last wait
 //	report-* signalsReportCatch (signalsReportFixture)
 //	lead*    leadSignals and leadQuiet (signalsLeadFixture)
+//	upgrade  upgradeSignals (signalsUpgradeFixture)
+//	upgrade-start <home> <log> <epic>
+//	         startUpgradeWorker, under workerStartSignals (upgradeStartFixture)
 func signalsFixtureRun(c *call) int {
 	in := bufio.NewScanner(c.stdin)
 	say := func(line string) { _, _ = fmt.Fprintln(c.stdout, line) }
@@ -80,8 +83,36 @@ func signalsFixtureRun(c *call) int {
 		return signalsReportFixture(in, say, c.args[0])
 	case "lead", "lead-quiet":
 		return signalsLeadFixture(in, say, c.args[0])
+	case "upgrade":
+		return signalsUpgradeFixture(in, say)
+	}
+	if len(c.args) == 4 && c.args[0] == "upgrade-start" {
+		return upgradeStartFixture(in, say, c.args[1], c.args[2], c.args[3])
 	}
 	return exitUsage
+}
+
+// signalsUpgradeFixture is the child for upgradeSignals: it prints "armed" once upgradeSignals has run,
+// and "caught <n>" for each signal the channel sends, n its number. A line on stdin makes it call the
+// stop and print "stopped"; a second makes it print "alive" and exit 0.
+func signalsUpgradeFixture(in *bufio.Scanner, say func(string)) int {
+	sigs, stop := upgradeSignals()
+	go func() {
+		for s := range sigs {
+			say(fmt.Sprintf("caught %d", s))
+		}
+	}()
+	say("armed")
+	if !in.Scan() {
+		return 1
+	}
+	stop()
+	say("stopped")
+	if !in.Scan() {
+		return 1
+	}
+	say("alive")
+	return 0
 }
 
 // signalsLeadFixture is the child for leadSignals: it prints "caught <n>" for each signal the channel
@@ -504,4 +535,48 @@ func TestLeadQuietIgnoresAllFour(t *testing.T) {
 	if st := c.ends(); st.ExitCode() != 0 {
 		t.Errorf("the child ended %s, want exit 0", c.state())
 	}
+}
+
+// If upgradeSignals stops sending after the first of two TERMs, as stopContext does, a second stop
+// could not cut the unwind short; if it misses an INT or a HUP, or sends one as another, the child
+// ends on it or prints the wrong line; if its stop leaves the catch in place, a TERM after it does not
+// end the child. Each goes red. Each signal waits for the line of the one before, as the system keeps
+// one of a kind pending at a time.
+func TestUpgradeSignalsSendsEveryStop(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "upgrade", "")
+	c.expect("armed")
+	for _, s := range []syscall.Signal{syscall.SIGTERM, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP} {
+		if err := c.cmd.Process.Signal(s); err != nil {
+			t.Fatal(err)
+		}
+		c.expect(fmt.Sprintf("caught %d", s))
+	}
+	c.next()
+	c.expect("stopped")
+	if err := c.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if ws, ok := c.ends().Sys().(syscall.WaitStatus); !ok || ws.Signal() != syscall.SIGTERM {
+		t.Errorf("after the stop, a TERM left the child %s; want it ended by the TERM", c.state())
+	}
+}
+
+// If upgradeSignals catches a HUP or INT the process started with ignored, a worker started under
+// nohup would stop on a HUP that bash leaves ignored, and this goes red. A TERM after them shows the
+// catch is armed.
+func TestUpgradeSignalsLeavesAnIgnoredOneIgnored(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "upgrade", "HUP,INT")
+	c.expect("armed")
+	c.survive(syscall.SIGHUP, syscall.SIGINT)
+	c.silent()
+	if err := c.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	c.expect(fmt.Sprintf("caught %d", syscall.SIGTERM))
+	c.next()
+	c.expect("stopped")
+	c.next()
+	c.expect("alive")
 }
