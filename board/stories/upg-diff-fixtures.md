@@ -5,7 +5,7 @@ epic: port-upgrade
 port: true
 depends_on: [upgrade-gaps, readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr]
 needs: upgrade-gaps: the upgrade bash as https://github.com/ashourixyz/swarm-dev/pull/1425 leaves it (the `will move:` lines, the freshrun- and fresh- marks, a no-session builder's fresh start), which this ports in place of main's today.; the epics this one waits on (readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
-touches: [tests/diff_fixtures_upgrade.sh, tests/upgrade_fixture.sh:herdr and claude stubs, tests/speed_list.txt:upgrade_move line, scripts/test-map.tsv:tests/diff_fixtures_upgrade.sh row]
+touches: [tests/diff_fixtures_upgrade.sh, tests/upgrade_fixture.sh:herdr and claude stubs, tests/speed_list.txt:upgrade_move line, scripts/test-map.tsv:tests/diff_fixtures_upgrade.sh row, tests/diff_fixtures_plan_unasked.sh, tests/diff_run.sh, tests/diff_run_test.sh, tests/upgrade_test.sh]
 estimate_lines: 300
 easy: false
 ---
