@@ -1,7 +1,6 @@
 ---
 kind: code
 status: later
-epic: lead-wait-fixes
 fix: true
 depends_on: [panes-screen-go, screen-sites-binary, wait-agent-pane-stop, prompt-lines-binary, lqa-prompt-go, lqa-prompt-switch, lw-lines-go, lw-switch, readers-exit, port-lead-wait]
 needs: panes-screen-go: internal/screen's turnLines, MidCommand and the Go tests over tests/fixtures/panes. screen-sites-binary: internal/screen/clear.go, pane_clear's why, which calls StuckKind. wait-agent-pane-stop: internal/screen.Stop and API_STOP, which it shares. prompt-lines-binary: the stuck-kinds classifier in cmd/swarm/stuck_kinds.go and tests/diff_fixtures_prompt_lines.sh's scene. lqa-prompt-go: internal/leadprompt, each kind's exit, the new-stop kinds and the wait-hide rule. lqa-prompt-switch: the classifier run in-process each poll. lw-lines-go: Wanted. lw-switch: wait --lead runs the Go loop on both trees.; the epics this one waits on (readers-exit, port-lead-wait): this epic is planned ahead of them, so every story waits until they land
