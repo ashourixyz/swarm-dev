@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 fix: false
 depends_on: []
 touches: [internal/frontmatter, internal/next/lead.go:kind lead owner's-decision line, internal/status, board-pr open's check, docs/reference-lead.md:pre-answered decisions]
