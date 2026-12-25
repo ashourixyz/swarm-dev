@@ -134,6 +134,7 @@ build_tree_binaries() {
   local t out
   for t in "$@"; do
     [[ -e "${t}/.git" && -f "${t}/bin/lib/binary.sh" ]] || continue
+    # shellcheck disable=SC2016 # the child bash expands $1
     out="$(env -u SWARMDEV_BIN bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${t}" 2>&1 > /dev/null)" || {
       echo "BUILD-FAIL tree ${t}: its binary did not build"; printf '%s\n' "${out}" | sed 's/^/  /'; exit 2; }
   done
