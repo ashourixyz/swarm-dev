@@ -1,0 +1,3 @@
+self	gh: the next gh on PATH, <dir>, is this shim itself (<dir>/gh); put the real gh on PATH after it
+deep	gh: shims are running inside one another 4 deep; the gh found, <dir>/gh, is another shim. Put the real gh on PATH
+none	gh: command not found (no gh on PATH besides swarm-dev's gh-shim)

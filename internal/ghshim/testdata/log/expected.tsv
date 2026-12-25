@@ -1,0 +1,33 @@
+pr-view	2026-12-25T10:00:00Z	story-a	-	pr view	graphql	-	0
+pr-view-failed	2026-12-25T10:00:00Z	-	-	pr view	graphql	-	1
+pr-diff	2026-12-25T10:00:00Z	-	-	pr diff	rest	-	0
+pr-checks-watch	2026-12-25T10:00:00Z	-	-	pr checks	graphql	watch	0
+api-graphql	2026-12-25T10:00:00Z	-	-	api graphql	graphql	-	0
+api-graphql-url	2026-12-25T10:00:00Z	-	-	api graphql	graphql	-	0
+api-url	2026-12-25T10:00:00Z	-	-	api repos/o/r/pulls/:id/files	rest	-	0
+ghes-v3	2026-12-25T10:00:00Z	-	-	api repos/o/r/pulls/:id	rest	-	0
+ghes-graphql	2026-12-25T10:00:00Z	-	-	api graphql	graphql	-	0
+api-owner	2026-12-25T10:00:00Z	-	-	api repos/{owner}/{repo}/pulls/:id/comments	rest	-	0
+api-flags-first	2026-12-25T10:00:00Z	-	-	api repos/o/r/commits/:id/check-runs	rest	-	0
+api-trailing-slash	2026-12-25T10:00:00Z	-	-	api repos/o/r	rest	-	0
+api-odd-path	2026-12-25T10:00:00Z	-	-	api repos/o/r/pulls	rest	-	0
+api-space-path	2026-12-25T10:00:00Z	-	-	api ?	rest	-	0
+api-no-path	2026-12-25T10:00:00Z	-	-	api ?	rest	-	0
+api-rate-limit	2026-12-25T10:00:00Z	-	-	api rate_limit	none	-	0
+paginate	2026-12-25T10:00:00Z	-	-	api repos/o/r/pulls	rest	paginate	0
+repo-pr-list	2026-12-25T10:00:00Z	-	-	pr list	graphql	-	0
+repo-long-pr-view	2026-12-25T10:00:00Z	-	-	pr view	graphql	-	0
+run-watch	2026-12-25T10:00:00Z	-	-	run watch	rest	watch	0
+run-list	2026-12-25T10:00:00Z	-	-	run list	rest	-	0
+help	2026-12-25T10:00:00Z	-	-	pr view	none	-	0
+version	2026-12-25T10:00:00Z	-	-	version	none	-	0
+bare	2026-12-25T10:00:00Z	-	-	gh	none	-	0
+auth-token	2026-12-25T10:00:00Z	-	-	auth token	none	-	0
+search-issues	2026-12-25T10:00:00Z	-	-	search issues	none	-	0
+status	2026-12-25T10:00:00Z	-	-	status	graphql	-	0
+label-list	2026-12-25T10:00:00Z	-	-	label list	graphql	-	0
+config-get	2026-12-25T10:00:00Z	-	-	config get	none	-	0
+not-a-word	2026-12-25T10:00:00Z	-	-	?	rest	-	0
+caller-first	2026-12-25T10:00:00Z	conduct-e	-	pr view	graphql	-	0
+caller-dash	2026-12-25T10:00:00Z	-	-	pr view	graphql	-	0
+via-tab	2026-12-25T10:00:00Z	a b	swarm.sh watch x	pr view	graphql	-	0
