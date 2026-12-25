@@ -323,3 +323,43 @@ func TestHoldPortUnlisted(t *testing.T) {
 		})
 	}
 }
+
+// If the release freeze lets a story, --lead, --board or fix-main merge past the file, holds --release,
+// holds with no file, or lets an unreadable file through, a row goes red. A fix-main story's PR takes
+// the story route, so its row is the story route's under the red base's exemption it never reaches.
+func TestHoldRelease(t *testing.T) {
+	frozen := "held: release freeze for v0.48.11 since 2026-12-25T12:30Z; rerun this merge after the lead lifts it"
+	unreadable := "held: release freeze file .swarm/release-freeze cannot be read; rerun this merge after the lead lifts it"
+	file := func(text string, found bool, err error) func() (string, bool, error) {
+		return func() (string, bool, error) { return text, found, err }
+	}
+	there, gone := file("0.48.11 2026-12-25T12:30Z\n", true, nil), file("", false, nil)
+	for _, c := range []struct {
+		name, route string
+		read        func() (string, bool, error)
+		want        string
+	}{
+		{"story", "", there, frozen},
+		{"fix-main", "", there, frozen},
+		{"lead", LeadFlag, there, frozen},
+		{"board", RouteBoard, there, frozen},
+		{"release", RouteRelease, there, ""},
+		{"a v before the version", "", file("v0.48.11 2026-12-25T12:30Z", true, nil), frozen},
+		{"story, no file", "", gone, ""},
+		{"lead, no file", LeadFlag, gone, ""},
+		{"board, no file", RouteBoard, gone, ""},
+		{"release, no file", RouteRelease, gone, ""},
+		{"empty file", "", file("", true, nil), unreadable},
+		{"one word", LeadFlag, file("0.48.11\n", true, nil), unreadable},
+		{"three words", RouteBoard, file("0.48.11 at 12:30Z\n", true, nil), unreadable},
+		{"a read that fails", "", file("", true, errors.New("permission denied")), unreadable},
+		{"a read that fails, not found", "", file("", false, errors.New("permission denied")), unreadable},
+		{"release, unreadable", RouteRelease, file("", true, errors.New("permission denied")), ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := HoldRelease(HoldFreeze{Route: c.route, Read: c.read}); got != c.want {
+				t.Errorf("got  %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}

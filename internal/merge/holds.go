@@ -240,3 +240,35 @@ func HoldPortUnlisted(p HoldPort, out HoldOut) HoldVerdict {
 func holdLine(s string) string {
 	return strings.TrimRight(s, "\n")
 }
+
+// HoldFreezeFile is the lead's release freeze file under the project: one line, `<version> <time>`.
+const HoldFreezeFile = ".swarm/release-freeze"
+
+// HoldFreeze is the release freeze's route and its read of the freeze file.
+type HoldFreeze struct {
+	Route string // merge's route: "" for a story PR (a fix-main story's too), --board, --lead or --release
+	// Read is the freeze file's text, found false for a file that is not there, or an error for one
+	// that is there but cannot be read.
+	Read func() (text string, found bool, err error)
+}
+
+// HoldRelease is the release freeze: while the lead's freeze file is there, the refusal of every merge
+// but --release's, which is the release the freeze is for. A file there with no `<version> <time>`
+// first line, or one that cannot be read, holds too, so a freeze never fails open. No file lets merge
+// go on.
+func HoldRelease(f HoldFreeze) string {
+	if f.Route == RouteRelease {
+		return ""
+	}
+	text, found, err := f.Read()
+	if err == nil && !found {
+		return ""
+	}
+	const rerun = "; rerun this merge after the lead lifts it"
+	line, _, _ := strings.Cut(text, "\n")
+	fields := strings.Fields(line)
+	if err != nil || len(fields) != 2 {
+		return "held: release freeze file " + HoldFreezeFile + " cannot be read" + rerun
+	}
+	return "held: release freeze for v" + strings.TrimPrefix(fields[0], "v") + " since " + fields[1] + rerun
+}
