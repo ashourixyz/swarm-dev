@@ -109,6 +109,7 @@ unhold() { kill "${live}" 2>/dev/null || true; wait "${live}" 2>/dev/null || tru
 pane_merge() {
   local i
   fresh; rm -f "${S}" "${ROOT}"/shell-w:* "${ROOT}/pm.rc"; hold
+  # shellcheck disable=SC2016 # $1 and $@ are the stand-in shell's own
   ( in_new_group bash -c 'cd "$1" || exit 1; shift; "$@" > "'"${ROOT}"'/pm.out" 2>&1; echo $? > "'"${ROOT}"'/pm.rc"' _ "${P}" \
     env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 \
     SWARM_MERGE_CI_GRACE=0 SWARM_MERGE_CI_SECONDS=5 SWARM_RELEASE_WAIT=0 SWARM_MERGE_LOCK_WAIT=120 bash "${SWARM}" merge --board "${URL}" ) &
