@@ -1,0 +1,1902 @@
+{
+ "root": "/rec",
+ "dirs": [
+  "/rec",
+  "/rec/conf",
+  "/rec/conf/.git",
+  "/rec/disp",
+  "/rec/disp/.git",
+  "/rec/disp/dirhere",
+  "/rec/disp/nest",
+  "/rec/disp/realdir",
+  "/rec/nogit",
+  "/rec/plain",
+  "/rec/plain/.git",
+  "/rec/proj",
+  "/rec/proj/.claude",
+  "/rec/proj/.claude/swarm",
+  "/rec/proj/.git",
+  "/rec/proj/sub",
+  "/rec/stubtop",
+  "/rec/wt",
+  "/rec/wt/sub"
+ ],
+ "files": [
+  "/rec/conf/c",
+  "/rec/conf/d",
+  "/rec/disp/base",
+  "/rec/disp/diff",
+  "/rec/disp/dirhere/inside",
+  "/rec/disp/nest/deep",
+  "/rec/disp/newfile",
+  "/rec/disp/under",
+  "/rec/plain/p",
+  "/rec/proj/.claude/swarm/config",
+  "/rec/proj/f",
+  "/rec/proj/g",
+  "/rec/proj/sub/s",
+  "/rec/stubtop/p",
+  "/rec/wt/.git",
+  "/rec/wt/f",
+  "/rec/wt/g",
+  "/rec/wt/sub/s"
+ ],
+ "links": {
+  "/rec/disp/dangling": "nowhere",
+  "/rec/disp/linkdir": "realdir",
+  "/rec/disp/linkfile": "newfile",
+  "/rec/link": "wt",
+  "/rec/linksub": "proj/sub",
+  "/rec/projlink": "proj"
+ },
+ "cases": [
+  {
+   "name": "git gives what git printed",
+   "func": "git",
+   "dir": "/rec/proj",
+   "args": [
+    "rev-parse",
+    "--show-toplevel"
+   ],
+   "want": "/rec/proj\n",
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     "code": 0,
+     "stdout": "/rec/proj\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git that fails gives None",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse",
+    "--show-toplevel"
+   ],
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: not a git repository (or any of the parent directories): .git\n"
+    }
+   ]
+  },
+  {
+   "name": "git takes git's own options before the subcommand",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "--git-dir",
+    "/rec/proj/.git",
+    "--work-tree",
+    "/rec/proj",
+    "rev-parse",
+    "--show-toplevel"
+   ],
+   "want": "/rec/proj\n",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "--git-dir",
+      "/rec/proj/.git",
+      "--work-tree",
+      "/rec/proj",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     "code": 0,
+     "stdout": "/rec/proj\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git takes -C before the subcommand",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "-C",
+    "/rec/wt",
+    "symbolic-ref",
+    "--quiet",
+    "--short",
+    "HEAD"
+   ],
+   "want": "story/x\n",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "-C",
+      "/rec/wt",
+      "symbolic-ref",
+      "--quiet",
+      "--short",
+      "HEAD"
+     ],
+     "code": 0,
+     "stdout": "story/x\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git reads \\r\\n and \\r as \\n",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse"
+   ],
+   "want": "a\nb\nc\n",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse"
+     ],
+     "code": 0,
+     "stdout": "a\r\nb\rc\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git stdout not UTF-8 raises",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse"
+   ],
+   "error": "UnicodeDecodeError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse"
+     ],
+     "code": 0,
+     "stdout_b64": "/wo=",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git stdout with an encoded surrogate raises",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse"
+   ],
+   "error": "UnicodeDecodeError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse"
+     ],
+     "code": 0,
+     "stdout_b64": "7aCACg==",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git stderr not UTF-8 raises on a failed git",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse"
+   ],
+   "error": "UnicodeDecodeError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse"
+     ],
+     "code": 1,
+     "stdout": "",
+     "stderr_b64": "ZmF0YWw6IP8K"
+    }
+   ]
+  },
+  {
+   "name": "git stderr not UTF-8 raises on git that passed",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse"
+   ],
+   "error": "UnicodeDecodeError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse"
+     ],
+     "code": 0,
+     "stdout": "ok\n",
+     "stderr_b64": "d2FybmluZzog/wo="
+    }
+   ]
+  },
+  {
+   "name": "git killed by a signal gives None",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse"
+   ],
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse"
+     ],
+     "code": -9,
+     "stdout": "",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git that cannot start gives None",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse"
+   ],
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse"
+     ],
+     "nostart": true
+    }
+   ]
+  },
+  {
+   "name": "git with a NUL in its folder raises",
+   "func": "git",
+   "dir": "/rec/nogit\u0000x",
+   "args": [
+    "rev-parse"
+   ],
+   "error": "ValueError",
+   "git": []
+  },
+  {
+   "name": "git with a NUL in an argument raises",
+   "func": "git",
+   "dir": "/rec/nogit",
+   "args": [
+    "rev-parse",
+    "a\u0000b"
+   ],
+   "error": "ValueError",
+   "git": []
+  },
+  {
+   "name": "git_dirs in the main checkout",
+   "func": "git_dirs",
+   "dir": "/rec/proj",
+   "want": [
+    "/rec/proj",
+    "/rec/proj"
+   ],
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/proj\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git_dirs in a subfolder",
+   "func": "git_dirs",
+   "dir": "/rec/proj/sub",
+   "want": [
+    "/rec/proj",
+    "/rec/proj"
+   ],
+   "git": [
+    {
+     "dir": "/rec/proj/sub",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/proj\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git_dirs in a worktree",
+   "func": "git_dirs",
+   "dir": "/rec/wt",
+   "want": [
+    "/rec/wt",
+    "/rec/proj"
+   ],
+   "git": [
+    {
+     "dir": "/rec/wt",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/wt\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git_dirs in a worktree's subfolder",
+   "func": "git_dirs",
+   "dir": "/rec/wt/sub",
+   "want": [
+    "/rec/wt",
+    "/rec/proj"
+   ],
+   "git": [
+    {
+     "dir": "/rec/wt/sub",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/wt\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git_dirs through a symlink",
+   "func": "git_dirs",
+   "dir": "/rec/link",
+   "want": [
+    "/rec/wt",
+    "/rec/proj"
+   ],
+   "git": [
+    {
+     "dir": "/rec/link",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/wt\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git_dirs outside git",
+   "func": "git_dirs",
+   "dir": "/rec/nogit",
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: not a git repository (or any of the parent directories): .git\n"
+    }
+   ]
+  },
+  {
+   "name": "git_dirs in a missing folder",
+   "func": "git_dirs",
+   "dir": "/rec/nogit/missing",
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/nogit/missing",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: cannot change to '/rec/nogit/missing': No such file or directory\n"
+    }
+   ]
+  },
+  {
+   "name": "git_dirs makes git's paths physical",
+   "func": "git_dirs",
+   "dir": "/rec/nogit",
+   "want": [
+    "/rec/wt",
+    "/rec/proj"
+   ],
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/link\n/rec/projlink/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git_dirs with one line raises ValueError",
+   "func": "git_dirs",
+   "dir": "/rec/nogit",
+   "error": "ValueError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/x",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "git_dirs with output not UTF-8 raises",
+   "func": "git_dirs",
+   "dir": "/rec/nogit",
+   "error": "UnicodeDecodeError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout_b64": "/wo=",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "main_checkout of a worktree's subfolder",
+   "func": "main_checkout",
+   "dir": "/rec/wt/sub",
+   "want": "/rec/proj/sub",
+   "git": [
+    {
+     "dir": "/rec/wt/sub",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/wt\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "main_checkout of a worktree",
+   "func": "main_checkout",
+   "dir": "/rec/wt",
+   "want": "/rec/proj",
+   "git": [
+    {
+     "dir": "/rec/wt",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/wt\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "main_checkout of the main checkout's subfolder",
+   "func": "main_checkout",
+   "dir": "/rec/proj/sub",
+   "want": "/rec/proj/sub",
+   "git": [
+    {
+     "dir": "/rec/proj/sub",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/proj\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "main_checkout outside git",
+   "func": "main_checkout",
+   "dir": "/rec/nogit",
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: not a git repository (or any of the parent directories): .git\n"
+    }
+   ]
+  },
+  {
+   "name": "main_checkout from git's paths made physical",
+   "func": "main_checkout",
+   "dir": "/rec/wt/sub",
+   "want": "/rec/proj/sub",
+   "git": [
+    {
+     "dir": "/rec/wt/sub",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/link\n/rec/projlink/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "swarm_dir from a subfolder",
+   "func": "swarm_dir",
+   "dir": "/rec/proj/sub",
+   "want": "/rec/proj",
+   "git": []
+  },
+  {
+   "name": "swarm_dir from a missing folder",
+   "func": "swarm_dir",
+   "dir": "/rec/proj/sub/missing",
+   "want": "/rec/proj",
+   "git": []
+  },
+  {
+   "name": "swarm_dir from a worktree",
+   "func": "swarm_dir",
+   "dir": "/rec/wt",
+   "want": null,
+   "git": []
+  },
+  {
+   "name": "swarm_dir from /",
+   "func": "swarm_dir",
+   "dir": "/",
+   "want": null,
+   "git": []
+  },
+  {
+   "name": "project of the main checkout",
+   "func": "project",
+   "dir": "/rec/proj",
+   "want": "/rec/proj",
+   "git": []
+  },
+  {
+   "name": "project of a subfolder",
+   "func": "project",
+   "dir": "/rec/proj/sub",
+   "want": "/rec/proj",
+   "git": []
+  },
+  {
+   "name": "project of a worktree",
+   "func": "project",
+   "dir": "/rec/wt",
+   "want": "/rec/proj",
+   "git": [
+    {
+     "dir": "/rec/wt",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/wt\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "project of a worktree's subfolder",
+   "func": "project",
+   "dir": "/rec/wt/sub",
+   "want": "/rec/proj",
+   "git": [
+    {
+     "dir": "/rec/wt/sub",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/wt\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "project through a symlink",
+   "func": "project",
+   "dir": "/rec/link/sub",
+   "want": "/rec/proj",
+   "git": [
+    {
+     "dir": "/rec/wt/sub",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/wt\n/rec/proj/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "project of a missing folder in the project",
+   "func": "project",
+   "dir": "/rec/proj/missing/deeper",
+   "want": "/rec/proj",
+   "git": []
+  },
+  {
+   "name": "project of a missing folder in a worktree",
+   "func": "project",
+   "dir": "/rec/wt/missing",
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/wt/missing",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: cannot change to '/rec/wt/missing': No such file or directory\n"
+    }
+   ]
+  },
+  {
+   "name": "project of a missing folder through a symlink",
+   "func": "project",
+   "dir": "/rec/link/missing",
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/wt/missing",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: cannot change to '/rec/wt/missing': No such file or directory\n"
+    }
+   ]
+  },
+  {
+   "name": "project of a missing folder under a symlinked project",
+   "func": "project",
+   "dir": "/rec/projlink/missing/x",
+   "want": "/rec/proj",
+   "git": []
+  },
+  {
+   "name": "project of a .. past a symlink",
+   "func": "project",
+   "dir": "/rec/linksub/..",
+   "want": "/rec/proj",
+   "git": []
+  },
+  {
+   "name": "project of a missing folder and .. past a symlink",
+   "func": "project",
+   "dir": "/rec/linksub/missing/../../sub",
+   "want": "/rec/proj",
+   "git": []
+  },
+  {
+   "name": "project of a repo with no .claude/swarm",
+   "func": "project",
+   "dir": "/rec/plain",
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/plain",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/rec/plain\n/rec/plain/.git\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "project outside git",
+   "func": "project",
+   "dir": "/rec/nogit",
+   "want": null,
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: not a git repository (or any of the parent directories): .git\n"
+    }
+   ]
+  },
+  {
+   "name": "project with git output not UTF-8 raises",
+   "func": "project",
+   "dir": "/rec/nogit",
+   "error": "UnicodeDecodeError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout_b64": "/wo=",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "project with one line from git raises ValueError",
+   "func": "project",
+   "dir": "/rec/nogit",
+   "error": "ValueError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "rev-parse",
+      "--path-format=absolute",
+      "--show-toplevel",
+      "--git-common-dir"
+     ],
+     "code": 0,
+     "stdout": "/x",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "status of the main checkout",
+   "func": "status",
+   "dir": "/rec/proj",
+   "args": [],
+   "want": [
+    " M f",
+    "M  g"
+   ],
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--"
+     ],
+     "code": 0,
+     "stdout": " M f\nM  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "status under a path",
+   "func": "status",
+   "dir": "/rec/proj",
+   "args": [
+    "f"
+   ],
+   "want": [
+    " M f"
+   ],
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "f"
+     ],
+     "code": 0,
+     "stdout": " M f\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "status of a conflict",
+   "func": "status",
+   "dir": "/rec/conf",
+   "args": [],
+   "want": [
+    "UU c",
+    " M d"
+   ],
+   "git": [
+    {
+     "dir": "/rec/conf",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--"
+     ],
+     "code": 0,
+     "stdout": "UU c\n M d\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "status outside git",
+   "func": "status",
+   "dir": "/rec/nogit",
+   "args": [],
+   "want": [],
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: not a git repository (or any of the parent directories): .git\n"
+    }
+   ]
+  },
+  {
+   "name": "status not UTF-8 raises (oddgit)",
+   "func": "status",
+   "dir": "/rec/nogit",
+   "args": [],
+   "error": "UnicodeDecodeError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--"
+     ],
+     "code": 0,
+     "stdout_b64": "/wo=",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "status splits lines as str.splitlines",
+   "func": "status",
+   "dir": "/rec/nogit",
+   "args": [],
+   "want": [
+    " M a",
+    "M  b",
+    " M c",
+    " M d",
+    " M e",
+    " M f",
+    " M g",
+    " M h"
+   ],
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--"
+     ],
+     "code": 0,
+     "stdout": " M a\u001cM  b\u2028 M c\u0085 M d\u000b M e\f M f\r\n M g\r M h\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "overwrites counts an unstaged change",
+   "func": "overwrites",
+   "dir": "/rec/proj",
+   "args": [
+    "."
+   ],
+   "staged": false,
+   "want": [
+    "f"
+   ],
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "."
+     ],
+     "code": 0,
+     "stdout": " M f\nM  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "overwrites counts a staged change when asked",
+   "func": "overwrites",
+   "dir": "/rec/proj",
+   "args": [
+    "."
+   ],
+   "staged": true,
+   "want": [
+    "f",
+    "g"
+   ],
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "."
+     ],
+     "code": 0,
+     "stdout": " M f\nM  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "overwrites skips a conflicted path",
+   "func": "overwrites",
+   "dir": "/rec/conf",
+   "args": [
+    "."
+   ],
+   "staged": true,
+   "want": [
+    "d"
+   ],
+   "git": [
+    {
+     "dir": "/rec/conf",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "."
+     ],
+     "code": 0,
+     "stdout": "UU c\n M d\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "overwrites skips a conflicted path, unstaged",
+   "func": "overwrites",
+   "dir": "/rec/conf",
+   "args": [
+    "."
+   ],
+   "staged": false,
+   "want": [
+    "d"
+   ],
+   "git": [
+    {
+     "dir": "/rec/conf",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "."
+     ],
+     "code": 0,
+     "stdout": "UU c\n M d\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "overwrites skips every conflict code",
+   "func": "overwrites",
+   "dir": "/rec/nogit",
+   "args": [
+    "."
+   ],
+   "staged": true,
+   "want": [
+    "f",
+    "g"
+   ],
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "."
+     ],
+     "code": 0,
+     "stdout": "UU c\nAA d\nDD e\n M f\nA  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "overwrites on a short line raises IndexError",
+   "func": "overwrites",
+   "dir": "/rec/nogit",
+   "args": [
+    "."
+   ],
+   "staged": false,
+   "error": "IndexError",
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "."
+     ],
+     "code": 0,
+     "stdout": "M\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "overwrites on a short line, staged",
+   "func": "overwrites",
+   "dir": "/rec/nogit",
+   "args": [
+    "."
+   ],
+   "staged": true,
+   "want": [
+    ""
+   ],
+   "git": [
+    {
+     "dir": "/rec/nogit",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "."
+     ],
+     "code": 0,
+     "stdout": "M\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes over an unstaged change",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "f"
+   ],
+   "want": true,
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "f^{tree}"
+     ],
+     "code": 1,
+     "stdout": "",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "f"
+     ],
+     "code": 0,
+     "stdout": " M f\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes over a staged change alone",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "g"
+   ],
+   "want": false,
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "g^{tree}"
+     ],
+     "code": 1,
+     "stdout": "",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "g"
+     ],
+     "code": 0,
+     "stdout": "M  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes from a commit over a staged change",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "HEAD",
+    "--",
+    "g"
+   ],
+   "want": true,
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "HEAD^{tree}"
+     ],
+     "code": 0,
+     "stdout": "976b4e699dbb10d89af2c741f2f27eec43010307\n",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "g"
+     ],
+     "code": 0,
+     "stdout": "M  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes reads the first word as a commit",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "main",
+    "g"
+   ],
+   "want": true,
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "main^{tree}"
+     ],
+     "code": 0,
+     "stdout": "976b4e699dbb10d89af2c741f2f27eec43010307\n",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "main",
+      "g"
+     ],
+     "code": 0,
+     "stdout": "M  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes stops at the first commit",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "main",
+    "HEAD",
+    "--",
+    "g"
+   ],
+   "want": true,
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "main^{tree}"
+     ],
+     "code": 0,
+     "stdout": "976b4e699dbb10d89af2c741f2f27eec43010307\n",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "g"
+     ],
+     "code": 0,
+     "stdout": "M  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes reads each word before --",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "nosuch",
+    "main",
+    "--",
+    "g"
+   ],
+   "want": true,
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "nosuch^{tree}"
+     ],
+     "code": 1,
+     "stdout": "",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "main^{tree}"
+     ],
+     "code": 0,
+     "stdout": "976b4e699dbb10d89af2c741f2f27eec43010307\n",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "g"
+     ],
+     "code": 0,
+     "stdout": "M  g\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes of a new branch",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "-b",
+    "new"
+   ],
+   "want": false,
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "new^{tree}"
+     ],
+     "code": 1,
+     "stdout": "",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "new"
+     ],
+     "code": 0,
+     "stdout": "",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes with -- alone",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "--"
+   ],
+   "want": false,
+   "git": []
+  },
+  {
+   "name": "drops_changes with no words",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [],
+   "want": false,
+   "git": []
+  },
+  {
+   "name": "drops_changes skips an option before --",
+   "func": "drops_changes",
+   "dir": "/rec/proj",
+   "args": [
+    "--ours",
+    "--",
+    "f"
+   ],
+   "want": true,
+   "git": [
+    {
+     "dir": "/rec/proj",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "f"
+     ],
+     "code": 0,
+     "stdout": " M f\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "drops_changes over a conflict",
+   "func": "drops_changes",
+   "dir": "/rec/conf",
+   "args": [
+    "--",
+    "c"
+   ],
+   "want": false,
+   "git": [
+    {
+     "dir": "/rec/conf",
+     "args": [
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "--untracked-files=no",
+      "--",
+      "c"
+     ],
+     "code": 0,
+     "stdout": "UU c\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "displaced by a commit",
+   "func": "displaced",
+   "dir": "/rec/disp",
+   "target": "other",
+   "keep": null,
+   "want": [
+    "dirhere",
+    "nest/deep",
+    "under",
+    "dangling",
+    "diff",
+    "linkdir"
+   ],
+   "git": [
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "ls-files",
+      "-z"
+     ],
+     "code": 0,
+     "stdout": "base\u0000",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "ls-tree",
+      "-r",
+      "-z",
+      "other"
+     ],
+     "code": 0,
+     "stdout": "100644 blob cbcd72b7f1f774303a9277cbdd203104bb542c9d\tbase\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tdangling\u0000100644 blob 950b81b7eee953d050aa05a641f8e056c85dd1bd\tdiff\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tdirhere\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tgone/y\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tlinkdir\u0000100644 blob 1275430f1765c63e539cb0452565563bd6aef6a6\tlinkfile\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tnest/deep/f\u0000100644 blob 1275430f1765c63e539cb0452565563bd6aef6a6\tnewfile\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tunder/x\u0000",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "hash-object",
+      "--",
+      "dangling"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: could not open 'dangling' for reading: No such file or directory\n"
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "hash-object",
+      "--",
+      "diff"
+     ],
+     "code": 0,
+     "stdout": "b19a1e93bec1317dc6097229e12afaffbfa74dc2\n",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "hash-object",
+      "--",
+      "linkdir"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Unable to hash linkdir\n"
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "hash-object",
+      "--",
+      "linkfile"
+     ],
+     "code": 0,
+     "stdout": "1275430f1765c63e539cb0452565563bd6aef6a6\n",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "hash-object",
+      "--",
+      "newfile"
+     ],
+     "code": 0,
+     "stdout": "1275430f1765c63e539cb0452565563bd6aef6a6\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "displaced of the paths kept",
+   "func": "displaced",
+   "dir": "/rec/disp",
+   "target": "other",
+   "keep": [
+    "diff",
+    "dirhere",
+    "under/x",
+    "newfile"
+   ],
+   "want": [
+    "dirhere",
+    "under",
+    "diff"
+   ],
+   "git": [
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "ls-files",
+      "-z"
+     ],
+     "code": 0,
+     "stdout": "base\u0000",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "ls-tree",
+      "-r",
+      "-z",
+      "other"
+     ],
+     "code": 0,
+     "stdout": "100644 blob cbcd72b7f1f774303a9277cbdd203104bb542c9d\tbase\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tdangling\u0000100644 blob 950b81b7eee953d050aa05a641f8e056c85dd1bd\tdiff\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tdirhere\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tgone/y\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tlinkdir\u0000100644 blob 1275430f1765c63e539cb0452565563bd6aef6a6\tlinkfile\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tnest/deep/f\u0000100644 blob 1275430f1765c63e539cb0452565563bd6aef6a6\tnewfile\u0000100644 blob 587be6b4c3f93f93c489c0111bba5596147a26cb\tunder/x\u0000",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "hash-object",
+      "--",
+      "diff"
+     ],
+     "code": 0,
+     "stdout": "b19a1e93bec1317dc6097229e12afaffbfa74dc2\n",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "hash-object",
+      "--",
+      "newfile"
+     ],
+     "code": 0,
+     "stdout": "1275430f1765c63e539cb0452565563bd6aef6a6\n",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "displaced by a commit git lacks",
+   "func": "displaced",
+   "dir": "/rec/disp",
+   "target": "nosuch",
+   "keep": null,
+   "want": [],
+   "git": [
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "ls-files",
+      "-z"
+     ],
+     "code": 0,
+     "stdout": "base\u0000",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "ls-tree",
+      "-r",
+      "-z",
+      "nosuch"
+     ],
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Not a valid object name nosuch\n"
+    }
+   ]
+  },
+  {
+   "name": "displaced by the index's own commit",
+   "func": "displaced",
+   "dir": "/rec/disp",
+   "target": "main",
+   "keep": null,
+   "want": [],
+   "git": [
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "ls-files",
+      "-z"
+     ],
+     "code": 0,
+     "stdout": "base\u0000",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/disp",
+     "args": [
+      "ls-tree",
+      "-r",
+      "-z",
+      "main"
+     ],
+     "code": 0,
+     "stdout": "100644 blob df967b96a579e45a18b8251732d16804b2e56a55\tbase\u0000",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "displaced with no mode before a tab raises IndexError",
+   "func": "displaced",
+   "dir": "/rec/stubtop",
+   "target": "t",
+   "keep": null,
+   "error": "IndexError",
+   "git": [
+    {
+     "dir": "/rec/stubtop",
+     "args": [
+      "ls-files",
+      "-z"
+     ],
+     "code": 0,
+     "stdout": "",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/stubtop",
+     "args": [
+      "ls-tree",
+      "-r",
+      "-z",
+      "t"
+     ],
+     "code": 0,
+     "stdout": "\tp\u0000",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "displaced with an index not UTF-8 raises",
+   "func": "displaced",
+   "dir": "/rec/stubtop",
+   "target": "t",
+   "keep": null,
+   "error": "UnicodeDecodeError",
+   "git": [
+    {
+     "dir": "/rec/stubtop",
+     "args": [
+      "ls-files",
+      "-z"
+     ],
+     "code": 0,
+     "stdout_b64": "/wA=",
+     "stderr": ""
+    }
+   ]
+  },
+  {
+   "name": "displaced splits and strips Python's whitespace",
+   "func": "displaced",
+   "dir": "/rec/stubtop",
+   "target": "t",
+   "keep": null,
+   "want": [],
+   "git": [
+    {
+     "dir": "/rec/stubtop",
+     "args": [
+      "ls-files",
+      "-z"
+     ],
+     "code": 0,
+     "stdout": "",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/stubtop",
+     "args": [
+      "ls-tree",
+      "-r",
+      "-z",
+      "t"
+     ],
+     "code": 0,
+     "stdout": "100644 blob\u001cabc\u001f\tp\u0000",
+     "stderr": ""
+    },
+    {
+     "dir": "/rec/stubtop",
+     "args": [
+      "hash-object",
+      "--",
+      "p"
+     ],
+     "code": 0,
+     "stdout": " abc\u001d\u3000\n",
+     "stderr": ""
+    }
+   ]
+  }
+ ]
+}
