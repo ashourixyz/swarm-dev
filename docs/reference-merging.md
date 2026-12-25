@@ -1161,9 +1161,8 @@ through a variable, a script run by `source` or process substitution, `awk`'s `s
 alias, passes. A command that only mentions a merge passes too: `echo`, `printf` and `grep`, a commit message, and a PR
 body given as `--body "$(cat <<'EOF' ... EOF)"`. On a refused call the hook exits 2, the session
 sees its reason, and `.swarm/events.tsv` gets an incident line. The guard reads only the command, never
-the session's folder or the call's description. Once the command says merge the guard fails closed: if
-it cannot run its check (no `python3`, input it cannot read, an error of its own), it refuses the
-call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below).
+the session's folder or the call's description. Once the command says merge the guard fails closed: input
+it cannot read, or an error of its own, refuses the call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below).
 
 The hook also refuses commands that can lose work. In every session in a swarm project, yours
 included, it refuses a `cd <dir>` followed by `;` outside a `$( )`: when the `cd` fails, the rest
@@ -1221,14 +1220,18 @@ It reads past an `if` or loop condition and past `env`, `timeout` or `nohup`, an
 It reads the record on the board that started the agent (`SWARM_PROJECT`), or failing that, the record of the project the merge runs in.
 For a story built in another repo, whose worktree is in no swarm project, this is the only rule the hook applies, and it reads that board's record.
 The refusal names the branch, the Stacked line and the nudge.
-The base, the agent's own branch and any branch that is not a story's are always allowed, and with no swarm binary to ask, the call passes.
+The base, the agent's own branch and any branch that is not a story's are always allowed.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
 A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.
 Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge.
-The swarm binary decides the kill rules (`_kill-check`): with no binary to ask, or one that cannot run, a kill passes.
+A git call that runs past the guard's 10-second bound is the exception: the guard cannot judge the call, and the hook refuses it by word, as below.
 
-When the check cannot run at all, because `python3` is missing or exits with anything but 0 or 2, the hook has no parser left, so it refuses by word.
+The guard runs in swarm-dev's binary, as its `_guard` entry, and the hook is a wrapper that runs it on every call.
+It finds the binary as `swarm.sh` does: `SWARMDEV_BIN` when that is set, else the `swarm` file at the plugin's root.
+It never downloads or builds one, and it needs no `python3`.
+When the guard cannot run, the hook has no parser left, so it refuses by word.
+That is when there is no binary, when the binary cannot run (macOS's quarantine mark is on it, or it fails to start), when it exits with anything but 0 or a refusal of its own, and when it cannot judge the call (a rule missing from it, a git cut short, a panic).
 Anywhere, it refuses a call that says merge.
 Inside a swarm project it refuses a command with the word `cd` and a `;` somewhere after it.
 There it also refuses the word `git` with `checkout`, `switch`, `restore`, `stash` or `clean` after it, or with `reset` and then `--hard`.
@@ -1236,10 +1239,16 @@ In an agent's session there, it refuses `pkill` or `killall` as a word, and a `k
 It reads a word through quotes and backslashes, so `git "stash"` and `git \restore f` are refused too.
 It reads a kill at a word's end, and a word also ends at `env -S`'s `\c`, so `env -Spkill` and `env -S 'pkill\cx'` are refused.
 It reads words and nothing else, so it also refuses commands the check would pass: `git checkout -b`, `git stash list` and `echo git clean`.
-Each refusal is one line that names the cause and the word, such as `merge-guard: python3 is missing, so git checkout is refused` or `merge-guard: the check exited 1, so a cd before ; is refused`.
+Each refusal is one line, `merge-guard: the guard cannot run (<cause>), so <what> is refused: <fix>`, such as `merge-guard: the guard cannot run (no swarm binary: SWARMDEV_BIN is unset and <root> is not a git checkout), so git checkout is refused: run swarm.sh version, which fetches it`.
 It writes no incident line.
-Every other call passes then: a `gh pr checks` loop, a bare `make test`, your own `pkill`, and any of those words outside a swarm project.
-Install `python3`, or fix the one on `PATH`, and the guard checks each call in full again.
+Every other call passes then: a `gh pr checks` loop, a bare `make test`, your own `pkill`, a stop signal, a `git pull` of a story's branch, and any of those words outside a swarm project.
+When the guard could not judge the call, the hook counts it as inside a swarm project, since the guard's own lookup found one or was cut short.
+The fix the line names depends on the copy:
+- in an installed copy with no binary, `swarm.sh version`, which fetches it;
+- in an installed copy whose binary cannot run, deleting that binary first, then `swarm.sh version`;
+- in a git checkout, or a copy of the source outside the plugin cache, `go build ./cmd/swarm` at the plugin's root, which also replaces a binary that cannot run;
+- with `SWARMDEV_BIN` set, pointing it at a binary that runs, or unsetting it.
+After a plugin update the new copy has no binary until a `swarm.sh` call fetches it, so run `swarm.sh version` once ([Updating](running.md#updating)).
 
 Every builder, review agent and conductor brief lists the forms the guard passes:
 `cd <dir> || exit 1 && <command>`, a merge run alone in its call (the brief gives its own merge

@@ -293,7 +293,8 @@ PROJECT_DIR="$(find_project)"
 # set it to the main checkout): swarm.sh refuses to act on that project, named directly (a cd into it,
 # SWARM_PROJECT) or through a worktree of it (SWARM_PROJECT naming the worktree, which find_project
 # takes as given, so its main checkout is compared too). The hooks' own event lines (hooks/merge-guard.sh
-# record, hooks/lead-stop.sh log) are not swarm.sh calls; each hook checks it itself and writes no line there.
+# through the binary's _guard, hooks/lead-stop.sh through its _lead-stop) are not swarm.sh calls; each entry
+# checks it itself and writes no line there.
 if [[ -n "${SWARM_FORBID_PROJECT:-}" ]]; then
   forbid_dir="$(cd "${SWARM_FORBID_PROJECT}" 2>/dev/null && pwd -P)" || forbid_dir=""
   forbid_main="$(main_checkout "${PROJECT_DIR}" 2>/dev/null)" || forbid_main=""

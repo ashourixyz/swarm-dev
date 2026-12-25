@@ -105,12 +105,13 @@ guard_nested() {
 fx_guard_nested_1000() { guard_nested 1000; }   # RecursionError
 fx_guard_nested_20() { guard_nested 20; }       # parsed, and refused as a merge
 
-# guard_nopy — the command's PATH holds only what the hook runs before it looks for python3, and the perl
-# diff_run.sh starts the command with.
+# guard_nopy — the command's PATH has no python3: it holds what a hook that runs python3 runs before it
+# looks for one (sh, bash, cat, sed, tr, dirname), the git the guard's binary runs, and the perl diff_run.sh
+# starts the command with.
 guard_nopy() {
   local p
   mkdir -p "${ROOT}/nopy"
-  for p in perl sh bash cat sed tr dirname; do ln -s "$(command -v "${p}")" "${ROOT}/nopy/${p}"; done
+  for p in perl sh bash cat sed tr dirname git; do ln -s "$(command -v "${p}")" "${ROOT}/nopy/${p}"; done
   FX_ENV+=("PATH=${ROOT}/nopy")
 }
 # guard_dirty — the project's main checkout with a committed file f changed, which git reset --hard drops.
@@ -118,13 +119,17 @@ guard_dirty() {
   echo f > "${ROOT}/proj/f"; guard_git -C "${ROOT}/proj" add f; guard_git -C "${ROOT}/proj" commit -q -m init
   echo changed >> "${ROOT}/proj/f"
 }
-# With no python3 the hook refuses by word: git reset --hard in the project and an agent's pkill there are
-# refused in one line, with no event line, and ls passes.
+# With no python3 on PATH the binary's guard judges the call in full: git reset --hard in the project and an
+# agent's pkill there are refused with their forms and event lines, and ls passes. A tree whose hook runs
+# python3 refuses the first two by word instead, in one line, with no event line.
 fx_guard_nopy_reset() { guard_run 'git reset --hard'; guard_dirty; guard_nopy; }
 fx_guard_nopy_pkill() { guard_run 'pkill x'; guard_agent; guard_nopy; }
 fx_guard_nopy_ls() { guard_run ls; guard_nopy; }
 
-# With SWARMDEV_BIN naming no file, the rules the binary decides pass and the rest hold.
+# With SWARMDEV_BIN naming no file the guard cannot run, and the hook refuses by word: git reset --hard in the
+# project, an agent's pkill there and a raw merge, each in one line that names binary_find's cause and the
+# fix, with no event line; ls passes. A tree whose hook runs python3 judges each as with a binary, but
+# passes the pkill, a rule that binary decides.
 guard_nobin() { FX_ENV+=("SWARMDEV_BIN=${ROOT}/no-binary"); }
 fx_guard_nobin_reset() { guard_run 'git reset --hard'; guard_dirty; guard_nobin; }
 fx_guard_nobin_pkill() { guard_run 'pkill x'; guard_agent; guard_nobin; }

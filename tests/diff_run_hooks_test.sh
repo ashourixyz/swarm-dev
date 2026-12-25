@@ -5,15 +5,17 @@
 # on every hook fixture, and so do v0.31.2's tree and v0.31.3's (neither changed hooks/), each fixture
 # making its named calls, and each copy's streams are what the hook does: merge-guard's refusal exits 2
 # with its incident line, lead-stop blocks on a step and allows on none, agent-state reports to herdr
-# with its --seq masked, the reminder prints in the lead's session alone. (2) With copy b changed, the
-# run is red, naming the fixture and stream, for merge-guard's exit code, one byte of lead-stop's
-# stdout, one byte of merge-guard's event line, one extra herdr call from agent-state, one byte of
-# agent-state's herdr argv outside --seq and a --seq of another shape. The copies' agent-state takes
+# with its --seq masked, the reminder prints in the lead's session alone. The caller's
+# SWARM_FORBID_PROJECT, which make test exports, leaves merge-guard's event line in both trees. (2) With
+# copy b changed, the run is red, naming the fixture and stream, for the exit code of merge-guard's line
+# that passes the guard's answer on, one byte of lead-stop's stdout, one extra herdr call from
+# agent-state, one byte of agent-state's herdr argv outside --seq and a --seq of another shape. The
+# copies' merge-guard runs make test's binary (SWARMDEV_BIN, as diff_run.sh hands a tree with no .git
+# on), so a change to the guard's Go in b never runs here: cmd/swarm/guard_test.go holds its event line
+# and the SWARM_FORBID_PROJECT skip. The copies' agent-state takes
 # the binary's report path (diff_run.sh hands a tree with no .git make test's SWARMDEV_BIN), so the
 # two argv cases first send b's hook down its sh path, whose report is the same, then change a byte
-# there. (3) The caller's
-# SWARM_FORBID_PROJECT, which make test exports, leaves merge-guard's event line in both trees, and b
-# dropping it is red. (4) An agent-state fixture with its SWARM_RESUME file removed is red in both
+# there. (3) An agent-state fixture with its SWARM_RESUME file removed is red in both
 # trees by its missing herdr call (MISSING), though the trees agree.
 # shellcheck disable=SC2016 # the mutations are hook code, expanded when that copy runs it
 set -euo pipefail
@@ -147,12 +149,10 @@ streams tags "${K}"
 rm -rf "${K}"
 
 # (2) One change to b at a time.
-mutate "${B}" hooks/merge-guard.sh '[[ ${rc} -ne 0 && ${rc} -ne 2 ]] || exit "${rc}"' '[[ ${rc} -ne 0 && ${rc} -ne 2 ]] || exit "$((rc + 1))"'
+mutate "${B}" hooks/merge-guard.sh '"${err}" >&2; exit 2; fi' '"${err}" >&2; exit 3; fi'
 expect "merge-guard's exit code" hook_guard_merge "hook_guard_merge exit;"
 mutate "${B}" hooks/lead-stop.sh '<<< "${input}" 2>/dev/null' '<<< "${input}" 2>/dev/null | sed "s/next says: /next sayz: /"'
 expect "one byte of lead-stop's stdout" hook_stop_step "hook_stop_step stdout;"
-mutate "${B}" hooks/merge-guard.sh '"incident", "-",' '"incidenT", "-",'
-expect "one byte of merge-guard's event line" hook_guard_merge "hook_guard_merge files;"
 mutate "${B}" hooks/agent-state.sh '"${h}" pane "$@" <' '"${h}" pane extra < /dev/null > /dev/null 2>&1 & "${h}" pane "$@" <'
 expect_calls "one extra herdr call from agent-state" hook_state_working
 SH_PATH=('    if [ -f "${bin}" ] && [ -x "${bin}" ]' '    if false && [ -x "${bin}" ]')
@@ -163,12 +163,7 @@ mutate "${B}" hooks/agent-state.sh "${SH_PATH[@]}"
 mutate "${B}" hooks/agent-state.sh '--state "${state}" --seq "${seq}"' '--state "${state}" --seq "${seq}0"'
 expect_calls "a --seq of another shape is not masked" hook_state_working
 
-# (3) make test's SWARM_FORBID_PROJECT names no fixture project, so (1) saw the line in both trees;
-# b's guard writing none is red.
-mutate "${B}" hooks/merge-guard.sh '        if forbidden(d):' '        if True:'
-expect "merge-guard's event line dropped" hook_guard_merge "hook_guard_merge files;"
-
-# (4) A fixture of this test's own, in a's checkout (diff_run.sh loads it by its glob): agent-state
+# (3) A fixture of this test's own, in a's checkout (diff_run.sh loads it by its glob): agent-state
 # with no SWARM_RESUME file exits before its herdr call in both trees, which then agree.
 cat > "${A}/tests/diff_fixtures_probe.sh" <<'FX'
 # shellcheck shell=bash

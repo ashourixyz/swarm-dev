@@ -183,6 +183,8 @@ swarm.sh update
 
 It updates the plugin, then runs the new version's `swarm.sh version` once so its binary is ready.
 Restart Claude Code afterwards.
+After a plain `claude plugin update`, run `swarm.sh version` once yourself.
+Until a copy has its binary, its merge guard cannot run, so it refuses by word every call that says merge and, in a swarm project, every `cd` before a `;` and every `git checkout`, `switch`, `restore`, `stash`, `clean` and `reset --hard` ([the guard](docs/reference-merging.md#merging)).
 [Updating](docs/running.md#updating) has the commands it runs, and how to move running agents to the new version.
 The maintainer moves `stable` to a release with `swarm.sh stable <tag>`, which checks the tag and prints the commands; [reference-merging.md](docs/reference-merging.md#commands) has it.
 

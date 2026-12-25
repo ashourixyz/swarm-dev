@@ -262,7 +262,7 @@ internal/layers/      the Go checks over the module's code, in tests only
 internal/<name>/      every other package is a rules package: a bin/lib helper or a command moved to Go, and
                       named for it (trust/ decides whether Claude Code trusts a folder)
 commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
-hooks/                hooks.json; merge-guard.sh (the guard on merges and commands that lose work), agent-state.sh
+hooks/                hooks.json; merge-guard.sh (runs the binary's guard on merges and commands that lose work), agent-state.sh
                       (an agent's state for herdr), lead-stop.sh (the lead's turn ends only when next allows),
                       lead-session.sh (sourced: tells the lead's session from an agent's) and
                       user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
@@ -482,8 +482,8 @@ into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a sw
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the
 checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh`
 refuses to act on that project, named directly or through a worktree of it, so such a `swarm.sh` call stops
-before it writes. The hooks' own event lines (`hooks/merge-guard.sh` `record`, and `hooks/lead-stop.sh` through the
-binary's `_lead-stop`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
+before it writes. The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through
+its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
 `events_test.sh`, whose fixtures once reached the real logs, leaves a copy of the checkout's `findings.tsv`,
 `events.tsv` and `.swarm/lead/pid` as they were under `make test`, that a test naming the copy, or a
 worktree of it, is refused and writes nothing there, and that both hooks, run from a worktree of the copy,
