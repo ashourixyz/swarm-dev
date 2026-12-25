@@ -484,7 +484,7 @@ internal/resumestart/**	tests/restart_test.sh tests/upgrade_test.sh tests/resume
 # The guard's rule on an agent's merge of another story's branch, and its record (_stack-allow): merge_guard_test.sh
 # runs the hook as an agent, and stacked_test.sh and stacked_restack_test.sh find the record a stacked start and a
 # restack nudge write; the rest are the Go floor.
-internal/guard/** cmd/swarm/stack_allow*.go	tests/merge_guard_test.sh tests/stacked_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/guard/** cmd/swarm/stack_allow*.go	tests/merge_guard_test.sh tests/guard_forms_test.sh tests/stacked_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's _upgrade-status entry, status's lines while an upgrade runs, which bash's upgrade_status runs:
 # upgrade_detached_test.sh and upgrade_mixed_test.sh read them through status, status_old_version_test.sh runs
 # the function, and events_test.sh checks its bin/readonly/ file; the rest are the Go floor.
