@@ -1,0 +1,36 @@
+plain	0		api	repos/o/r/pulls
+query	0		api	repos/o/r/pulls?state=open&per_page=100
+paginate	0	1	api	--paginate	repos/o/r/pulls
+paginate-alone	1	1	api	--paginate
+header	0		api	-H	Accept: application/vnd.github+json	repos/o/r
+header-long	0		api	--header	X-GitHub-Api-Version: 2022-11-28	repos/o/r
+header-if	1		api	-H	If-None-Match: \"x\"	repos/o/r
+header-if-lower	1		api	repos/o/r	--header	if-modified-since: x
+header-missing	1		api	repos/o/r	-H
+jq	0		api	repos/o/r	-q	.[].number
+jq-long	0		api	repos/o/r	--jq	.title
+jq-now	1		api	repos/o/r	--jq	now - (.updated_at | fromdate)
+jq-nowhere	0		api	repos/o/r	--jq	.nowhere
+jq-env	1		api	repos/o/r	--jq	env.HOME
+jq-dollar-env	1		api	repos/o/r	-q	$ENV.HOME
+jq-envs	0		api	repos/o/r	-q	.envs
+jq-missing	1		api	repos/o/r	--jq
+method-get	0		api	-X	GET	repos/o/r
+method-get-lower	0		api	--method	get	repos/o/r
+method-post	1		api	-X	POST	repos/o/r
+hostname	0		api	--hostname	ghe.example.com	repos/o/r
+preview	0		api	-p	corsair	repos/o/r
+preview-long	0		api	--preview	corsair	repos/o/r
+second-path	1		api	repos/o/r	repos/o/s
+owner	1		api	repos/{owner}/{repo}/pulls
+graphql	1		api	graphql
+graphql-url	1		api	https://api.github.com/graphql
+graphql-query	1		api	graphql?x=1
+field	1		api	repos/o/r	-f	x=1
+flag-equals	1		api	--jq=.title	repos/o/r
+include	1		api	-i	repos/o/r
+slurp	1	1	api	--paginate	--slurp	repos/o/r
+not-api	1		pr	view	1
+bare	1	
+api-alone	1		api
+empty-then-path	0		api		repos/o/r

@@ -1,0 +1,6 @@
+plain	'' api repos/o/r/pulls 		api	repos/o/r/pulls
+host	ghe.example.com api repos/o/r/pulls 	ghe.example.com	api	repos/o/r/pulls
+space	'' api repos/o/r --jq .\\[\\]\\ \\|\\ .a\\ b 		api	repos/o/r	--jq	.[] | .a b
+quote	'' api repos/o/r --jq .\\[\\]\\ \\|\\ select\\(.title\\ ==\\ \\\"it\\'s\\\"\\) 		api	repos/o/r	--jq	.[] | select(.title == \"it's\")
+tab	'' api repos/o/r --jq $'.a\\t.b' 		api	repos/o/r	--jq	.a\t.b
+query	'' api repos/o/r/pulls\\?state=open\\&per_page=100 		api	repos/o/r/pulls?state=open&per_page=100
