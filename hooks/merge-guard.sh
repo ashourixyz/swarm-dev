@@ -31,7 +31,10 @@
 # In every session, the lead's too, it refuses a kill, pkill or killall that sends a stop signal (-STOP, -TSTP, -s STOP
 # or its number), since a frozen agent breaks its pane's terminal. The swarm binary's `_kill-check`
 # (cmd/swarm/kill_check.go) decides that rule and the agent's kill rules above; with no binary to ask, they pass.
-# Those rules fail open on an error of their own. Each block appends an incident line, `merge-blocked: <form>` or `guard-blocked:
+# Those rules fail open on an error of their own. When the check itself cannot run (no python3, or one that exits
+# other than 0 or 2), the hook refuses by word (cannot_run, below): a call that says merge anywhere and, inside a
+# swarm project, a cd before a ;, a git checkout, switch, restore, stash, clean or reset --hard and an agent's kill
+# by name, in one line and with no incident line. Each block appends an incident line, `merge-blocked: <form>` or `guard-blocked:
 # <form>`, to the project's .swarm/events.tsv, with slug= and role= for an agent's call and version= the plugin's, unless the
 # project is the checkout the tests run from (SWARM_FORBID_PROJECT). Outside a swarm project it allows all but the rule on another story's branch.
 set -uo pipefail
@@ -57,9 +60,127 @@ if [[ ${plain} == *[Mm][Ee][Rr][Gg][Ee]* ]]; then says=merge
 elif [[ ${plain} =~ ${word} ]] || { [[ ${plain} == *kill* ]] && [[ "$(printf '%s' "${command}" | tr -d "\"'")" =~ ${killc} ]]; } || [[ ${plain} =~ ${gh} && ${plain} =~ ${checks} ]] || [[ ${plain} =~ ${make} && ${plain} =~ ${test} ]]; then says=other   # loose-match: ok word, killc, gh, checks, make and test are fixed regexes
 else exit 0
 fi
-# A command that says merge fails closed: anything but the guard's own verdict refuses it. One that
-# only says git, cd, a kill, gh and checks or make and test fails open, since those rules save work rather than enforce the merge route.
-command -v python3 >/dev/null || { [[ ${says} == merge ]] || exit 0; echo "merge-guard: python3 is missing, so a call that says merge is refused" >&2; exit 2; }
+# When the check cannot run (python3 is missing, or exits other than 0 or 2) the hook refuses by word, with no
+# parser and no reading of the tree. It reads the command as its JSON holds it with bash's =~ alone, no sed or
+# tr: bash 3.2's ${x//...} takes minutes on a 3 MB command. Words are parted as plain parts them. Q is a quote
+# or a backslash, which plain drops. X is what parts two words: a character that is no letter, digit, _, quote
+# or backslash, or a backslash before n, r, t, v, f or _, where the fast path's sed puts a space. B is a word's
+# start and E its end. A word also ends at env -S's \c, which ends its string, as the fast path's killc reads
+# it: env -S 'pkill\cx' runs pkill.
+Q="[\"'\\\\]"
+X="([^[:alnum:]_\"'\\\\]|\\\\[nrtvf_])"
+B="(^|[^[:alnum:]_\"'\\\\]|\\\\[nrtvf_])"
+E="${Q}*([^[:alnum:]_\"'\\\\]|\\\\[nrtvf_]|\\\\[\"']*c|\$)"
+
+# through <word> — sets thru to <word> as a regex read through quotes and backslashes: any run of them before each
+# character. That reads a word through a backslash before r or t too, where plain parts it: the shell runs
+# git \restore as git restore, so the word match refuses it.
+through() {
+  local i
+  thru=""
+  for ((i = 0; i < ${#1}; i++)); do thru+="${Q}*${1:i:1}"; done
+}
+
+# either <word>... — sets alts to a regex of the words, each as through reads it and in a group of its own.
+either() {
+  local w
+  alts=""
+  for w in "$@"; do through "${w}"; alts+="${alts:+|}(${thru})"; done
+}
+
+# named <n> <word>... — sets word to the <word> whose group matched, the first being BASH_REMATCH[<n>], or to
+# nothing. It names a match by its group, never by the text it matched: that text may hold megabytes of
+# quotes, and a ${x//...} strip of them would take bash 3.2 minutes.
+named() {
+  local n="$1" w
+  shift; word=""
+  for w in "$@"; do
+    if [[ -n ${BASH_REMATCH[n]} ]]; then word="${w}"; return; fi
+    n=$((n + 1))
+  done
+}
+
+# swarm_above <dir> — a .claude/swarm/ at or above <dir>, an absolute path, as the Python's swarm_dir.
+swarm_above() {
+  local d="$1"
+  [[ ${d} == /* ]] || return 1
+  while [[ ! -d ${d}/.claude/swarm ]]; do
+    [[ -n ${d} ]] || return 1   # the root had none
+    d="${d%/*}"
+  done
+}
+
+# in_project — the call runs in a swarm project, told as the Python's project tells it: a .claude/swarm/ at or
+# above its cwd (the JSON's, made physical; the hook's own when the JSON names no folder it can enter), else
+# above the cwd's place in its repo's main checkout, when git says the cwd is in a worktree. bash 3.2 has no
+# bound to put on that git, so cannot_run asks only for a command a word matched, and the git runs only with
+# no .claude/swarm/ above the cwd.
+in_project() {
+  local d="" out top cwd='"cwd"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)"' esc='^([^\\]*)\\(.)(.*)$'
+  if [[ ${input} =~ ${cwd} ]]; then   # loose-match: ok cwd is a fixed regex
+    cwd="${BASH_REMATCH[1]}"
+    while [[ ${cwd} =~ ${esc} ]]; do   # loose-match: ok esc is a fixed regex: JSON's \" \\ and \/, the escapes a path holds
+      d+="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"; cwd="${BASH_REMATCH[3]}"
+    done
+    d="$(cd -P -- "${d}${cwd}" 2>/dev/null && pwd -P)"
+  fi
+  [[ -n ${d} ]] || d="$(pwd -P)"
+  swarm_above "${d}" && return 0
+  out="$(git -C "${d}" rev-parse --path-format=absolute --show-toplevel --git-common-dir 2>/dev/null)" || return 1
+  top="${out%%$'\n'*}"; out="${out#*$'\n'}"   # the checkout's top, then the repo's .git, whose folder is the main checkout
+  swarm_above "$(cd -P -- "${out%/*}" 2>/dev/null && pwd -P)${d#"${top}"}"
+}
+
+# cannot_run <cause> — the check cannot run, <cause> being `python3 is missing` or `the check exited <rc>`: refuse
+# by word, in one line that names the cause and the word, and write no event line. Anywhere, a call that says
+# merge, in either case, as the fast path's says=merge tells it. Inside a swarm project, the commands that lose
+# work: the word cd followed later by ;, and the word git followed later by the word checkout, switch, restore,
+# stash or clean, or by reset and then --hard. There, in an agent's session (SWARM_AGENT), a kill by name too:
+# a word ending in pkill or killall, and a word ending in kill followed later by $(pgrep, $(pidof or a
+# backticked one. A kill is read at a word's end, as the fast path reads it: env -Spkill runs pkill.
+# Every other call passes: a gh pr checks loop, a bare make test, the lead's pkill, and any of these words
+# outside a swarm project. It refuses more than the check would (git checkout -b, git stash list, echo git
+# clean), since a word is all it reads.
+cannot_run() {
+  local cause="$1" what="" rest reset
+  # merge as plain holds it, so as the fast path tells it: no backslash right before its r, where the sed puts a
+  # space; a backslash before R stays.
+  local merge="[Mm]${Q}*[Ee](${Q}*R|(${Q}*[\"'])?r)${Q}*[Gg]${Q}*[Ee]"
+  # $( or a backtick, then any blanks, as the JSON holds them: internal/guard/stop.go's stopByName reads past them too.
+  # shellcheck disable=SC2016 # the $( is the command's text
+  local by_name='(\$\(|`)([[:space:]]|\\[nrtvf_])*'
+  if [[ ${command} =~ ${merge} ]]; then   # loose-match: ok merge is a fixed regex
+    echo "merge-guard: ${cause}, so a call that says merge is refused" >&2; exit 2
+  fi
+  through cd
+  if [[ ${command} =~ ${B}${thru}${Q}*(;|${X}.*;) ]]; then what="a cd before ;"; fi   # loose-match: ok B, thru, Q and X are fixed regexes
+  through git
+  if [[ -z ${what} && ${command} =~ ${B}${thru}${Q}*${X}(.*) ]]; then   # loose-match: ok B, thru, Q and X are fixed regexes
+    rest="${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]}"   # what follows the first git word, which every later word follows
+    either checkout switch restore stash clean; through reset; reset="${thru}"; through --hard
+    # Groups 3 to 7 are the five subcommands; none of them matched means reset and --hard did.
+    if [[ ${rest} =~ ${B}(${alts}|${reset}${Q}*${X}(.*${X})?${thru})${E} ]]; then   # loose-match: ok B, alts, reset, Q, X, thru and E are fixed regexes
+      named 3 checkout switch restore stash clean; what="git ${word:-reset --hard}"
+    fi
+  fi
+  if [[ -z ${what} && -n ${SWARM_AGENT:-} ]]; then
+    either pkill killall
+    if [[ ${command} =~ (${alts})${E} ]]; then   # loose-match: ok alts and E are fixed regexes
+      named 2 pkill killall; what="an agent's ${word}"
+    else
+      through kill
+      if [[ ${command} =~ ${thru}${E}(.*) ]]; then   # loose-match: ok thru and E are fixed regexes
+        rest="${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]}"; either pgrep pidof
+        # by_name has two groups, so pgrep is group 4 and pidof group 5.
+        if [[ ${rest} =~ ${by_name}(${alts}) ]]; then named 4 pgrep pidof; what="an agent's kill by ${word}"; fi   # loose-match: ok by_name and alts are fixed regexes
+      fi
+    fi
+  fi
+  [[ -n ${what} ]] || exit 0
+  in_project || exit 0
+  echo "merge-guard: ${cause}, so ${what} is refused" >&2; exit 2
+}
+command -v python3 >/dev/null || cannot_run "python3 is missing"
 
 IFS= read -r -d '' prog <<'PY' || true
 import itertools, json, os, re, subprocess, sys, time
@@ -906,6 +1027,4 @@ if [[ -n "${SWARMDEV_BIN+set}" ]]; then bin="${SWARMDEV_BIN}"; else bin="$(dirna
 python3 -I -c "${prog}" "${says}" "$(dirname "$0")/../.claude-plugin/plugin.json" "${bin}" <<< "${input}"
 rc=$?
 [[ ${rc} -ne 0 && ${rc} -ne 2 ]] || exit "${rc}"
-[[ ${says} == merge ]] || exit 0
-echo "merge-guard: the check exited ${rc}, so a call that says merge is refused" >&2
-exit 2
+cannot_run "the check exited ${rc}"

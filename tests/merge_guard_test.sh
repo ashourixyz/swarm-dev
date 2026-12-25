@@ -3,7 +3,8 @@
 # project it exits 2 on the raw merges it knows (gh pr merge, gh api, graphql, through a shell, eval,
 # an interpreter, a pipe or a file, spelled through quotes or not) and on swarm.sh merge joined to
 # another command, and lets a lone swarm.sh merge and plain mentions through; outside one it allows
-# everything. A call that says merge is refused when the check cannot run. It also blocks a cd before
+# everything. A call that says merge is refused when the check cannot run, and so, by word, is a command
+# that loses work in a swarm project; the word match's merge word is the fast path's. It also blocks a cd before
 # ;, git checkout over uncommitted changes, git reset --hard, restore or clean dropping work in a swarm
 # project's main checkout and, for a swarm agent, git moving the main checkout, a kill by pattern or
 # of every process, a make test with no TESTS= where scripts/select-tests.sh runs and a merge of another
@@ -195,12 +196,16 @@ check "its story worktree, with no .claude, is guarded" exits "${ROOT}/plain-wt/
 check "  ... and logs to the main checkout" test "$(wc -l < "${Q}/.swarm/events.tsv" | tr -d ' ')" -eq 2
 
 # Once a call says merge the guard fails closed: no python3, input it cannot read, a call too big
-# for an environment variable.
+# for an environment variable. When python3 cannot run the check, the hook also refuses by word the
+# commands that lose work in a swarm project; tests/guard_lose_forms_test.sh has each of them.
 feed() { local rc=0; PATH="${2:-${PATH}}" "${BASH}" "${HOOK}" < "$1" >/dev/null 2>&1 || rc=$?; echo "${rc}"; } # <file> [PATH]
+# feed_err <file> [PATH] — what the hook prints on stderr, fed <file>.
+feed_err() { PATH="${2:-${PATH}}" "${BASH}" "${HOOK}" < "$1" 2>&1 >/dev/null || true; }
 mkdir -p "${ROOT}/nopy" && for b in cat sed tr; do printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "${b}")" > "${ROOT}/nopy/${b}"; chmod +x "${ROOT}/nopy/${b}"; done
 printf '{"cwd": "%s", "tool_input": {"command": "git merge x"}}' "${OUT}" > "${ROOT}/says-merge.json"
 printf '{"tool_input": {"command": "ls"}}' > "${ROOT}/ls.json"
 printf '{"cwd": "%s", "tool_input": {"command": "git checkout -- f"}}' "${W}" > "${ROOT}/says-git.json"
+printf '{"cwd": "%s", "tool_input": {"command": "git checkout -- f"}}' "${OUT}" > "${ROOT}/says-git-out.json"
 printf '{"tool_input": {"command": "merge' > "${ROOT}/bad.json" # vacuous-test: ok, bad JSON on purpose
 python3 -c 'import json, sys
 for c in ("gh pr merge 7 # ", "echo \"gh pr merge 7\" # "):
@@ -208,18 +213,56 @@ for c in ("gh pr merge 7 # ", "echo \"gh pr merge 7\" # "):
 head -1 "${ROOT}/big.jsonl" > "${ROOT}/big-merge.json"; tail -1 "${ROOT}/big.jsonl" > "${ROOT}/big-echo.json"
 check "with no python3 a call that says merge is refused" test "$(feed "${ROOT}/says-merge.json" "${ROOT}/nopy")" == 2
 check "  ... and one that does not passes" test "$(feed "${ROOT}/ls.json" "${ROOT}/nopy")" == 0
-check "  ... and so does one that only says git, which fails open" test "$(feed "${ROOT}/says-git.json" "${ROOT}/nopy")" == 0
+check "  ... but git checkout -- f in a swarm project is refused, by word" test "$(feed "${ROOT}/says-git.json" "${ROOT}/nopy")" == 2
+check "  ... in one line that names the cause and the word" test "$(feed_err "${ROOT}/says-git.json" "${ROOT}/nopy")" == "merge-guard: python3 is missing, so git checkout is refused"
+check "  ... and outside a swarm project it passes" test "$(feed "${ROOT}/says-git-out.json" "${ROOT}/nopy")" == 0
 check "input it cannot read that says merge is refused" test "$(feed "${ROOT}/bad.json")" == 2
 check "a 3 MB raw merge is refused" test "$(feed "${ROOT}/big-merge.json")" == 2
 check "a 3 MB mention reaches the check and passes" test "$(feed "${ROOT}/big-echo.json")" == 0
 
 # The rules read the command alone, never the cwd or description. A python3 that exits 1 refuses
-# any call that reaches it and says merge.
+# any call that reaches it and says merge and, in a swarm project, one that says a word that loses work.
 mkdir -p "${ROOT}/badpy" && printf '#!/bin/sh\nexit 1\n' > "${ROOT}/badpy/python3" && chmod +x "${ROOT}/badpy/python3"
 printf '{"cwd": "%s/github.com/merge-cd", "tool_input": {"command": "ls github.com/abcd", "description": "merge, then cd and git"}}' "${ROOT}" > "${ROOT}/says-none.json"
 printf '{"cwd": "%s", "tool_input": {"command": "git status", "description": "before the merge"}}' "${W}" > "${ROOT}/desc-merge.json"
 check "a call that says merge, git and cd only in its cwd and description skips the check" test "$(feed "${ROOT}/says-none.json" "${ROOT}/badpy:${PATH}")" == 0
-check "a git call whose description says merge fails open" test "$(feed "${ROOT}/desc-merge.json" "${ROOT}/badpy:${PATH}")" == 0
+check "a git status whose description says merge passes a python3 that exits 1" test "$(feed "${ROOT}/desc-merge.json" "${ROOT}/badpy:${PATH}")" == 0
+check "a python3 that exits 1 refuses a call that says merge, naming the exit" \
+  test "$(feed_err "${ROOT}/says-merge.json" "${ROOT}/badpy:${PATH}")" == "merge-guard: the check exited 1, so a call that says merge is refused"
+check "  ... and git checkout -- f in a swarm project, by word" test "$(feed "${ROOT}/says-git.json" "${ROOT}/badpy:${PATH}")" == 2
+check "  ... in one line that names the exit and the word" \
+  test "$(feed_err "${ROOT}/says-git.json" "${ROOT}/badpy:${PATH}")" == "merge-guard: the check exited 1, so git checkout is refused"
+check "  ... but not outside a swarm project" test "$(feed "${ROOT}/says-git-out.json" "${ROOT}/badpy:${PATH}")" == 0
+# The word match's merge word is the fast path's. SAYSPY's python3 only records the says the hook hands it and
+# exits 1, so the hook refuses a call as one that says merge exactly when the fast path said merge. Each case
+# is a command as the call's JSON holds it, after git, so that it reaches that python3: merge and MERGE with,
+# in one gap between two letters, the quotes and backslashes the fast path reads through or parts words at.
+SAYSPY="${ROOT}/sayspy"
+# shellcheck disable=SC2016 # $4 is the stub's own
+mkdir -p "${SAYSPY}" && printf '#!/bin/sh\necho "$4" > "%s/says"\nexit 1\n' "${ROOT}" > "${SAYSPY}/python3" && chmod +x "${SAYSPY}/python3"
+# agrees <command, as JSON holds it> — the fast path says merge and the hook refuses git <command> as a call
+# that says merge, or it says other and the hook passes the call, which is outside every swarm project.
+agrees() {
+  local err says=""
+  rm -f "${ROOT}/says"
+  printf '{"cwd": "%s", "tool_input": {"command": "git %s"}}' "${OUT}" "$1" > "${ROOT}/agree.json"
+  err="$(feed_err "${ROOT}/agree.json" "${SAYSPY}:${PATH}")"
+  [[ ! -f "${ROOT}/says" ]] || says="$(cat "${ROOT}/says")"
+  case "${says}" in
+    merge) [[ "${err}" == "merge-guard: the check exited 1, so a call that says merge is refused" ]] ;;
+    other) [[ -z "${err}" ]] ;;
+    *) return 1 ;;
+  esac
+}
+for letters in "m e r g e" "M E R G E"; do
+  read -r l1 l2 l3 l4 l5 <<< "${letters}"
+  # shellcheck disable=SC1003 # each word is the JSON's own text, a lone backslash among them
+  for j in '\"' "''" '\\' '\' '\\\"' '\"\\' '\n' '\\t' '\\_'; do
+    for c in "${l1}${j}${l2}${l3}${l4}${l5}" "${l1}${l2}${j}${l3}${l4}${l5}" "${l1}${l2}${l3}${j}${l4}${l5}" "${l1}${l2}${l3}${l4}${j}${l5}"; do
+      check "the word match and the fast path agree on git ${c}" agrees "${c}"
+    done
+  done
+done
 # An error in the lose-work rules lets the call through, even one that says merge: status output
 # that is not UTF-8 makes the dirty-file check raise.
 mkdir -p "${ROOT}/oddgit" && printf '#!/bin/sh\ncase " $* " in *" status "*) printf "\\377\\n"; exit 0 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" > "${ROOT}/oddgit/git" && chmod +x "${ROOT}/oddgit/git"

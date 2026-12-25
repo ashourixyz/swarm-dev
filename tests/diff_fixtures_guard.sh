@@ -118,7 +118,8 @@ guard_dirty() {
   echo f > "${ROOT}/proj/f"; guard_git -C "${ROOT}/proj" add f; guard_git -C "${ROOT}/proj" commit -q -m init
   echo changed >> "${ROOT}/proj/f"
 }
-# With no python3, a call that does not say merge passes.
+# With no python3 the hook refuses by word: git reset --hard in the project and an agent's pkill there are
+# refused in one line, with no event line, and ls passes.
 fx_guard_nopy_reset() { guard_run 'git reset --hard'; guard_dirty; guard_nopy; }
 fx_guard_nopy_pkill() { guard_run 'pkill x'; guard_agent; guard_nopy; }
 fx_guard_nopy_ls() { guard_run ls; guard_nopy; }
