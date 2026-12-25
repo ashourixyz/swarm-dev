@@ -770,20 +770,22 @@ kill_tree() {
 story_items() { binary_run _story-items "$1" "$2"; }
 
 # main_signal <INT|TERM|HUP> — stop the logged command at once (it runs in the background, so this
-# trap runs as soon as the signal lands; codex-review is waited for while it stops codex, and merge
-# while it takes a queued PR out of the queue), log it as
+# trap runs as soon as the signal lands; codex-review is waited for while it stops codex, upgrade while
+# it stops its rounds, and merge while it takes a queued PR out of the queue), log it as
 # interrupted, remove the temp file, and die of the same signal, so the exit status stays 128+N.
 # shellcheck disable=SC2317,SC2329 # invoked by the signal traps
 main_signal() {
-  if [[ -n "${EV_CHILD:-}" && "${EV_CMD}" == codex-review ]]; then
-    # It stops codex itself (the binary's codex-review entry, from its tree as it stands), so it alone gets
-    # the TERM, and swarm.sh exits only once codex is gone. dispatch execs it, so the child is the binary.
+  if [[ -n "${EV_CHILD:-}" && ( "${EV_CMD}" == codex-review || "${EV_CMD}" == upgrade ) ]]; then
+    # Each stops its own tree: codex-review stops codex, and upgrade ends its rounds' calls once its stop
+    # has cut the rounds (internal/upgraderun's stop), then tells each conductor it paused to carry on.
+    # So it alone gets the TERM, and swarm.sh exits only once it is done. A TERM to the tree would end
+    # an upgrade's herdr start before the stop, which then leaves its builder as failed, not stopped.
+    # dispatch execs both, so the child is the binary. frame-stop-go's policy (a) carries this to Go.
     kill -TERM "${EV_CHILD}" 2>/dev/null || true; wait "${EV_CHILD}" || true
   elif [[ -n "${EV_CHILD:-}" ]]; then
     kill_tree "${EV_CHILD}"
-    # A merge waiting on a merge queue stops the PR first (cmd/swarm/merge.go), and an upgrade tells each
-    # conductor it paused to carry on (internal/upgraderun's stop), so both are waited for.
-    [[ "${EV_CMD}" != merge && "${EV_CMD}" != upgrade ]] || wait "${EV_CHILD}" || true
+    # A merge waiting on a merge queue stops the PR first (cmd/swarm/merge.go), so it is waited for.
+    [[ "${EV_CMD}" != merge ]] || wait "${EV_CHILD}" || true
   fi
   record_event "${EV_CMD}" "${EV_TARGET#[+!]}" interrupted
   [[ "${EV_ERR}" == /dev/null ]] || rm -f "${EV_ERR}"
