@@ -123,7 +123,7 @@ check "with no binary, the lead's pkill -f x passes" passed "" "${P}" "pkill -f 
 check "with no binary, the lead's cd sub && ls, a cd with no ; after it, passes" passed "" "${P}" "cd sub && ls"
 # shellcheck disable=SC2016 # $! is the hook's to see
 for c in "gh pr checks 1 --watch" "until gh pr checks 1; do sleep 30; done" "make test" "kill 1234" 'kill $!' \
-         "git status" "git reset --soft HEAD~1" "git log --format=cleanup" "git log; abcd x; ls"; do
+         "git status" "git reset --soft HEAD~1" "git log --format=cleanup" "git log; abcd x; ls" "git log --hard reset x"; do
   check "with no binary, an agent's ${c} passes" passed builder-x "${P}" "${c}"
 done
 # A word is read through quotes and backslashes, as the shell reads it.
