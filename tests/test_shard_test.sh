@@ -3,7 +3,8 @@
 # list is 1 to N, each once, and for N = 1, 3, 4 and CI's N over the real tests/*_test.sh list, every
 # file lands in exactly one shard. With make's SLOW and SERIAL and CI's N, each of those files has a
 # shard of its own and comes first in it, and SLOW names the files that timed out the merge queue or local runs
-# when they shared a shard (diff_run_test, flow_test_runs_test, epic_briefs_test, board_pr_test, nopy_test). The order does not hang on the order of
+# when they shared a shard (diff_run_test, flow_test_runs_test, epic_briefs_test, board_pr_test, nopy_test) and the file that set
+# CI's floor outside it (watch_cache_test). The order does not hang on the order of
 # the arguments. A shard says how many files it kept, one that keeps none fails, a SHARD that is not i/N
 # with 1 <= i <= N is refused, and a test does not see SHARD.
 set -euo pipefail
@@ -37,6 +38,9 @@ for f in tests/diff_run_test.sh tests/flow_test_runs_test.sh tests/epic_briefs_t
   check "SLOW names ${f}, so it has a shard of its own and three times the file timeout" \
     "$([[ " ${slow} " == *" ${f} "* ]] && echo yes)" yes
 done
+# watch_cache_test took about 380 s in CI; outside SLOW it started late in its shard and set CI's floor.
+check "SLOW names tests/watch_cache_test.sh, so it starts first in a shard of its own" \
+  "$([[ " ${slow} " == *" tests/watch_cache_test.sh "* ]] && echo yes)" yes
 
 cd "${REPO}" || exit 1
 files=(tests/*_test.sh)
