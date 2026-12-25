@@ -1,0 +1,455 @@
+[
+ {
+  "case": "the lead's session, no agent name: nothing, agents.tsv unread",
+  "name": "",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": []
+ },
+ {
+  "case": "a review agent: its slug and role",
+  "name": "review-abc",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=abc",
+   "role=review"
+  ]
+ },
+ {
+  "case": "CUT, swarm.sh's cut of a long review name, NAME_MAX characters: no slug",
+  "name": "review-a-story-slug-well-past-th",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role=review"
+  ]
+ },
+ {
+  "case": "a builder named review-tuning, role code: its whole name",
+  "name": "review-tuning",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-tuning",
+   "role=code"
+  ]
+ },
+ {
+  "case": "a conductor: its epic",
+  "name": "conduct-e1",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=e1",
+   "role=conduct"
+  ]
+ },
+ {
+  "case": "the backlog's conductor, role conduct: no slug",
+  "name": "conduct-backlog-proj-0a1b2c",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role=conduct"
+  ]
+ },
+ {
+  "case": "a fallback reviewer, role review-fallback: no slug",
+  "name": "fallback-abc",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role=review-fallback"
+  ]
+ },
+ {
+  "case": "a builder named s1abc, story s1abc or 1abc: no slug",
+  "name": "s1abc",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role=code"
+  ]
+ },
+ {
+  "case": "agents.tsv chmod 000: slug alone",
+  "name": "review-abc",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": true,
+  "want": [
+   "slug=abc"
+  ]
+ },
+ {
+  "case": "agents.tsv with a line that is not UTF-8: slug alone",
+  "name": "review-abc",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\nx\t\u00ff\u00fe\treview-abc\n",
+  "unreadable": false,
+  "want": [
+   "slug=abc"
+  ]
+ },
+ {
+  "case": "no agents.tsv: slug alone",
+  "name": "review-abc",
+  "tsv": null,
+  "unreadable": false,
+  "want": [
+   "slug=abc"
+  ]
+ },
+ {
+  "case": "an empty agents.tsv: an empty role",
+  "name": "review-abc",
+  "tsv": "",
+  "unreadable": false,
+  "want": [
+   "slug=abc",
+   "role="
+  ]
+ },
+ {
+  "case": "a name no line holds: an empty role",
+  "name": "review-zzz",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=zzz",
+   "role="
+  ]
+ },
+ {
+  "case": "a builder name one short of NAME_MAX: its whole name",
+  "name": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "tsv": "2026-10-31\tcode\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "role=code"
+  ]
+ },
+ {
+  "case": "a builder name of NAME_MAX characters: no slug",
+  "name": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "tsv": "2026-10-31\tcode\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role=code"
+  ]
+ },
+ {
+  "case": "a name of 31 characters in 55 bytes: its slug",
+  "name": "review-\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+  "tsv": "",
+  "unreadable": false,
+  "want": [
+   "slug=\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+   "role="
+  ]
+ },
+ {
+  "case": "two lines name it, code then review: the newest, review",
+  "name": "review-dup",
+  "tsv": "2026-10-31\tcode\treview-dup\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-dup\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=dup",
+   "role=review"
+  ]
+ },
+ {
+  "case": "two lines name it, review then code: the newest, code",
+  "name": "review-dup",
+  "tsv": "2026-10-31\treview\treview-dup\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-dup\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-dup",
+   "role=code"
+  ]
+ },
+ {
+  "case": "a review name, role conduct: no slug",
+  "name": "review-x",
+  "tsv": "2026-10-31\tconduct\treview-x\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role=conduct"
+  ]
+ },
+ {
+  "case": "a conduct name, role review: no slug",
+  "name": "conduct-x",
+  "tsv": "2026-10-31\treview\tconduct-x\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role=review"
+  ]
+ },
+ {
+  "case": "a conduct name no line holds: its epic",
+  "name": "conduct-x",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=x",
+   "role="
+  ]
+ },
+ {
+  "case": "a backlog conductor's name no line holds: no slug",
+  "name": "conduct-backlog-x",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role="
+  ]
+ },
+ {
+  "case": "another role: no slug",
+  "name": "lead-x",
+  "tsv": "2026-10-31\tlead\tlead-x\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role=lead"
+  ]
+ },
+ {
+  "case": "a plain name no line holds: the name",
+  "name": "x",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=x",
+   "role="
+  ]
+ },
+ {
+  "case": "a name that is -: the name",
+  "name": "-",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=-",
+   "role="
+  ]
+ },
+ {
+  "case": "s alone: the name",
+  "name": "s",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=s",
+   "role="
+  ]
+ },
+ {
+  "case": "s then a hyphen: no slug",
+  "name": "s-x",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "role="
+  ]
+ },
+ {
+  "case": "s then a letter: the name",
+  "name": "sx",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=sx",
+   "role="
+  ]
+ },
+ {
+  "case": "review- with nothing after: the name",
+  "name": "review-",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-",
+   "role="
+  ]
+ },
+ {
+  "case": "review- then a LF inside: the name",
+  "name": "review-a\nb",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-a\nb",
+   "role="
+  ]
+ },
+ {
+  "case": "review- then a CR inside: the rest",
+  "name": "review-a\rb",
+  "tsv": "2026-10-31\treview\treview-abc\tclaude\topus\thigh\ts\n2026-10-31\treview\treview-a-story-slug-well-past-th\tclaude\topus\thigh\ts\n2026-10-31\tcode\treview-tuning\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-backlog-proj-0a1b2c\tclaude\topus\thigh\ts\n2026-10-31\tconduct\tconduct-e1\tclaude\topus\thigh\ts\n2026-10-31\treview-fallback\tfallback-abc\tclaude\topus\thigh\ts\n2026-10-31\tcode\ts1abc\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=a\rb",
+   "role="
+  ]
+ },
+ {
+  "case": "a CRLF line ending in the name: its role",
+  "name": "crlf-b",
+  "tsv": "d\tcode\tcrlf-b\r\n",
+  "unreadable": false,
+  "want": [
+   "slug=crlf-b",
+   "role=code"
+  ]
+ },
+ {
+  "case": "a lone CR ends a line: the role after it",
+  "name": "review-cr",
+  "tsv": "d\tcode\tcr-a\rd\treview\treview-cr\n",
+  "unreadable": false,
+  "want": [
+   "slug=cr",
+   "role=review"
+  ]
+ },
+ {
+  "case": "a lone CR ends a line: the role before it",
+  "name": "cr-a",
+  "tsv": "d\tcode\tcr-a\rd\treview\treview-cr\n",
+  "unreadable": false,
+  "want": [
+   "slug=cr-a",
+   "role=code"
+  ]
+ },
+ {
+  "case": "a last line with no LF: its role",
+  "name": "last-b",
+  "tsv": "2026-10-31\tcode\tlast-b\tclaude\topus\thigh\ts",
+  "unreadable": false,
+  "want": [
+   "slug=last-b",
+   "role=code"
+  ]
+ },
+ {
+  "case": "a line with two columns: no role",
+  "name": "review-two",
+  "tsv": "x\treview-two\n",
+  "unreadable": false,
+  "want": [
+   "slug=two",
+   "role="
+  ]
+ },
+ {
+  "case": "the name in the fourth column: no role",
+  "name": "col4-x",
+  "tsv": "d\tcode\tother\tcol4-x\n",
+  "unreadable": false,
+  "want": [
+   "slug=col4-x",
+   "role="
+  ]
+ },
+ {
+  "case": "an empty role column: an empty role, the name",
+  "name": "empty-role",
+  "tsv": "d\t\tempty-role\n",
+  "unreadable": false,
+  "want": [
+   "slug=empty-role",
+   "role="
+  ]
+ },
+ {
+  "case": "a UTF-8 byte order mark: the role",
+  "name": "bom-b",
+  "tsv": "\u00ef\u00bb\u00bf2026-10-31\tcode\tbom-b\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=bom-b",
+   "role=code"
+  ]
+ },
+ {
+  "case": "a role that is not ASCII: no slug",
+  "name": "etendu",
+  "tsv": "d\t\u00c3\u00a9t\u00c3\u00a9\tetendu\n",
+  "unreadable": false,
+  "want": [
+   "role=\u00e9t\u00e9"
+  ]
+ },
+ {
+  "case": "builder role chore: the whole name",
+  "name": "review-chore",
+  "tsv": "2026-10-31\tchore\treview-chore\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-chore",
+   "role=chore"
+  ]
+ },
+ {
+  "case": "builder role code: the whole name",
+  "name": "review-code",
+  "tsv": "2026-10-31\tcode\treview-code\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-code",
+   "role=code"
+  ]
+ },
+ {
+  "case": "builder role code-risky: the whole name",
+  "name": "review-code-risky",
+  "tsv": "2026-10-31\tcode-risky\treview-code-risky\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-code-risky",
+   "role=code-risky"
+  ]
+ },
+ {
+  "case": "builder role code-sonnet: the whole name",
+  "name": "review-code-sonnet",
+  "tsv": "2026-10-31\tcode-sonnet\treview-code-sonnet\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-code-sonnet",
+   "role=code-sonnet"
+  ]
+ },
+ {
+  "case": "builder role docs: the whole name",
+  "name": "review-docs",
+  "tsv": "2026-10-31\tdocs\treview-docs\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-docs",
+   "role=docs"
+  ]
+ },
+ {
+  "case": "builder role escalate: the whole name",
+  "name": "review-escalate",
+  "tsv": "2026-10-31\tescalate\treview-escalate\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-escalate",
+   "role=escalate"
+  ]
+ },
+ {
+  "case": "builder role verify: the whole name",
+  "name": "review-verify",
+  "tsv": "2026-10-31\tverify\treview-verify\tclaude\topus\thigh\ts\n",
+  "unreadable": false,
+  "want": [
+   "slug=review-verify",
+   "role=verify"
+  ]
+ }
+]
