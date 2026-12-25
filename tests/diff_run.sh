@@ -57,6 +57,8 @@
 #   FX_STEPS  one: every background call goes in one step, labelled [background calls (FX_STEPS=one)], in
 #             the order the calls were made, whatever process made each; for a fixture whose one background
 #             process's calls the placement below gives one label or another by timing (fx_tell_delivered)
+#   FX_TIMEOUT  the fixture's own limit in whole seconds above 0, under --timeout: past it, the command's
+#             group is killed, and red (TIMEOUT), as --timeout is; for a hook, hooks.json's timeout
 #
 # The command runs under env -i with only PATH, HOME, LANG, LC_ALL, TERM, USER, LOGNAME,
 # SWARM_SLEEP_SCALE and SWARM_FORBID_PROJECT passed on (the ones set), SWARMDEV_BIN too when it is set
@@ -220,7 +222,7 @@
 #
 # Exit 0 when every fixture's streams are the same or skipped, 1 when any differ (DIFF <fixture> <stream> and a
 # diff for each), a process outlived the bound (STUCK <fixture> ...), or a group passed --max-procs
-# (RUNAWAY <fixture> ...) or --timeout (TIMEOUT <fixture> ...), and 2 on a bad argument or a
+# (RUNAWAY <fixture> ...) or --timeout or its FX_TIMEOUT (TIMEOUT <fixture> ...), and 2 on a bad argument or a
 # fixture that fails to build on either tree (BUILD-FAIL <fixture> ... and its output).
 # A call the run could not place (UNPLACED <fixture> ...) exits 1 too, and a shim of the run's own
 # that does not parse is a BUILD-FAIL (exit 2). A repeat's DIFF line ends "(a run <n> against run 1)",
@@ -637,22 +639,22 @@ build() {
   # shellcheck disable=SC2034 # the fixture reads ROOT and TREE
   ROOT="$2" TREE="$3"
   FX_CMD=(); FX_ENV=(); FX_STDIN=/dev/null; FX_CWD="$2"; FX_GH=""; FX_HERDR=""
-  FX_CALLS=(); FX_STEPS=""
+  FX_CALLS=(); FX_STEPS=""; FX_TIMEOUT=""
   cd "$2"
   "fx_$1"
   [[ ${#FX_CMD[@]} -gt 0 ]] || { echo "fx_$1 set no FX_CMD" >&2; return 1; }
-  declare -p FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS > "$4"
+  declare -p FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS FX_TIMEOUT > "$4"
 }
 
-# watch_group <pid> <meta> — count <pid>'s group every 0.2 s while it has a member: past MAX_PROCS,
-# or once <pid> has run TIMEOUT seconds, kill the group and write <meta>/killed: RUNAWAY or TIMEOUT,
-# a tab, then why, with the group's three most common argvs and their counts.
+# watch_group <pid> <meta> <limit> — count <pid>'s group every 0.2 s while it has a member: past
+# MAX_PROCS, or once <pid> has run <limit> seconds, kill the group and write <meta>/killed: RUNAWAY or
+# TIMEOUT, a tab, then why, with the group's three most common argvs and their counts.
 watch_group() {
   local n left why="" i start="${SECONDS}"
   while left="$(pgrep -g "$1" 2>/dev/null)" || kill -0 "$1" 2>/dev/null; do
     n="$(printf '%s\n' "${left}" | grep -c .)" || n=0
     if [[ ${n} -gt ${MAX_PROCS} ]]; then why="RUNAWAY"$'\t'"more than ${MAX_PROCS} processes in its group"
-    elif [[ $((SECONDS - start)) -ge ${TIMEOUT} ]]; then why="TIMEOUT"$'\t'"still running after ${TIMEOUT}s"; fi
+    elif [[ $((SECONDS - start)) -ge $3 ]]; then why="TIMEOUT"$'\t'"still running after $3s"; fi
     if [[ -n "${why}" ]]; then
       printf '%s; killed; it ran: %s\n' "${why}" "$(ps -o args= -p "${left//$'\n'/,}" 2>/dev/null | sort | uniq -c | sort -rn | head -3 | tr -s ' ' | tr '\n' ';')" > "$2/killed"
       # Again until the group is empty: a KILL can miss a child forked while it walks the group.
@@ -924,7 +926,7 @@ holders() {
 # outlived the bound, watch_group killed the group or a call could not be placed.
 # A named call it did not make returns 3 too.
 run_one() {
-  local fx="$1" side="$2" n="$3" tag="$2" UUIDS SINCE tree tree_l dir root meta pid kind why rc=0 red="" left="" i s v g base_path missing="" envs=() FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS
+  local fx="$1" side="$2" n="$3" tag="$2" UUIDS SINCE tree tree_l dir root meta pid kind why rc=0 red="" left="" i s v g base_path missing="" envs=() limit FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS FX_TIMEOUT
   if [[ "${side}" == a ]]; then tree="${TREE_A}" tree_l="${TREE_A_L}"; else tree="${TREE_B}" tree_l="${TREE_B_L}"; fi
   [[ "${n}" -eq 1 ]] || tag="${side} run ${n}"
   dir="${WORK}/${fx}.${side}.${n}"; root="${dir}/root"; meta="${dir}/meta"
@@ -940,6 +942,8 @@ run_one() {
   # shellcheck source=/dev/null # build's declare -p
   source "${meta}/vars"
   [[ -z "${FX_STEPS}" || "${FX_STEPS}" == one ]] || { echo "BUILD-FAIL ${fx} (${tag}): FX_STEPS is one or empty, not ${FX_STEPS}"; return 2; }
+  [[ -z "${FX_TIMEOUT}" || "${FX_TIMEOUT}" =~ ^[1-9][0-9]*$ ]] || { echo "BUILD-FAIL ${fx} (${tag}): FX_TIMEOUT is a whole number of seconds above 0 or empty, not ${FX_TIMEOUT}"; return 2; }
+  limit="${TIMEOUT}"; [[ -z "${FX_TIMEOUT}" || "${FX_TIMEOUT}" -ge "${TIMEOUT}" ]] || limit="${FX_TIMEOUT}"
   mkdir -p "${root}/tmp"
   : > "${meta}/calls"; : > "${meta}/procs"; : > "${meta}/starts"
   bash_env "${meta}"
@@ -986,7 +990,7 @@ run_one() {
     < "${FX_STDIN}" > "${meta}/stdout" 2> "${meta}/stderr" &
   pid=$!
   exec 19>&-
-  watch_group "${pid}" "${meta}" & echo "$!" > "${meta}/watch.pid"
+  watch_group "${pid}" "${meta}" "${limit}" & echo "$!" > "${meta}/watch.pid"
   rc=0; wait "${pid}" || rc=$?
   # The group first, then each process that left it but holds the marker or the hold pipe, within one
   # bound.
@@ -1078,7 +1082,7 @@ listed() { [[ $'\n'"$1"$'\n' == *$'\n'"$2"$'\n'* ]]; }
 # only_in_b <fixture> — whether tree b's FX_CMD for <fixture> runs a command or a path that tree b has
 # and tree a lacks, by the two shapes of the missing-command skip (the header).
 only_in_b() {
-  local w prev="" FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS
+  local w prev="" FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS FX_TIMEOUT
   # shellcheck source=/dev/null # build's declare -p
   source "${WORK}/$1.b.1/meta/vars"
   for w in "${FX_CMD[@]}"; do

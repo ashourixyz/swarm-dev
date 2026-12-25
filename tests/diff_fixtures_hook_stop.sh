@@ -20,7 +20,7 @@
 # test's SWARMDEV_BIN, and hands the hook that binary in FX_ENV: the plugin copy holds none, and
 # speed_run.sh passes on no SWARMDEV_BIN. A build that fails fails the fixture. An older tree builds
 # nothing: its hook has no Go path. SWARM_SLEEP_SCALE=1 gives the hook its own 45 s deadline, which a
-# slow machine's run never reaches.
+# slow machine's run never reaches. FX_TIMEOUT is hooks.json's 60 s for lead-stop.sh.
 stop_lead() {
   local bin="" p="${ROOT}/plugin" agents=""
   if [[ -f "${TREE}/bin/ported/_lead-stop" ]]; then
@@ -53,7 +53,7 @@ STUB
   chmod +x "${ROOT}/herdr-stub"
   touch -t 202001010000 "${ROOT}/proj/docs/stories" "${ROOT}/proj/docs/epics"
   stop_json false
-  FX_HERDR="${ROOT}/herdr-stub" FX_CWD="${ROOT}/proj"
+  FX_HERDR="${ROOT}/herdr-stub" FX_CWD="${ROOT}/proj" FX_TIMEOUT=60
   FX_ENV=(HERDR_ENV=1 SWARM_SLEEP_SCALE=1 "CLAUDE_PROJECT_DIR=${ROOT}/proj")
   [[ -z "${bin}" ]] || FX_ENV+=("SWARMDEV_BIN=${bin}")
   FX_CMD=(sh -c '"$1/hooks/lead-stop.sh"' _ "${p}")

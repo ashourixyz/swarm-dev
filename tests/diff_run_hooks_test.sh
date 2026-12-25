@@ -16,7 +16,9 @@
 # the binary's report path (diff_run.sh hands a tree with no .git make test's SWARMDEV_BIN), so the
 # two argv cases first send b's hook down its sh path, whose report is the same, then change a byte
 # there. (3) An agent-state fixture with its SWARM_RESUME file removed is red in both
-# trees by its missing herdr call (MISSING), though the trees agree.
+# trees by its missing herdr call (MISSING), though the trees agree. (4) A fixture's FX_TIMEOUT, under
+# --timeout's 300 s: a command that sleeps past it is red as TIMEOUT in both trees, and one that ends
+# within it compares clean.
 # shellcheck disable=SC2016 # the mutations are hook code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -168,12 +170,24 @@ expect_calls "a --seq of another shape is not masked" hook_state_working
 cat > "${A}/tests/diff_fixtures_probe.sh" <<'FX'
 # shellcheck shell=bash
 fx_probe_noresume() { fx_hook_state_working; rm -f "${ROOT}/resume.argv"; }
+fx_probe_overtime() { FX_TIMEOUT=1; FX_CMD=(sleep 20); }
+fx_probe_intime() { FX_TIMEOUT=20; FX_CMD=(sleep 1); }
 FX
 if run 1 "${A}" "${B}" probe_noresume > "${ROOT}/why" && [[ -z "$(diffs)" ]] \
   && grep -qxF "MISSING probe_noresume (a): no call 'herdr pane report-agent' in calls:fg or a step" "${ROOT}/out" \
   && grep -qxF "MISSING probe_noresume (b): no call 'herdr pane report-agent' in calls:fg or a step" "${ROOT}/out"; then
   ok "an agent-state fixture with no SWARM_RESUME file is red by its missing call"
 else bad "an agent-state fixture with no SWARM_RESUME file is red by its missing call" "$(cat "${ROOT}/why")"; fi
+
+# (4) FX_TIMEOUT: past it, both trees' runs are killed and red; within it, the run is clean.
+if run 1 "${A}" "${B}" probe_overtime > "${ROOT}/why" \
+  && grep -q '^TIMEOUT probe_overtime (a): still running after 1s; killed' "${ROOT}/out" \
+  && grep -q '^TIMEOUT probe_overtime (b): still running after 1s; killed' "${ROOT}/out"; then
+  ok "a fixture whose command runs past its FX_TIMEOUT is TIMEOUT"
+else bad "a fixture whose command runs past its FX_TIMEOUT is TIMEOUT" "$(cat "${ROOT}/why")"; fi
+if run 0 "${A}" "${B}" probe_intime > "${ROOT}/why" && grep -qxF "same probe_intime" "${ROOT}/out"; then
+  ok "a fixture whose command ends within its FX_TIMEOUT passes"
+else bad "a fixture whose command ends within its FX_TIMEOUT passes" "$(cat "${ROOT}/why")"; fi
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
