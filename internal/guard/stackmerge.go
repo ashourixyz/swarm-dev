@@ -1,5 +1,6 @@
 // Package guard holds the rules of the plugin's guard hook (hooks/merge-guard.sh) that run in Go.
-// It reads no file and starts no process: the caller passes every word and every record.
+// It reaches git only through iface.Repo and files only through iface.Store, which the caller passes
+// with every word and every record.
 package guard
 
 import (
