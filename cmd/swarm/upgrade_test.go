@@ -88,7 +88,14 @@ type upgradeEntryTestRunning struct {
 // start starts `swarm.sh upgrade <args> --foreground` from the project.
 func (f upgradeEntryTestFx) start(t *testing.T, args ...string) *upgradeEntryTestRunning {
 	t.Helper()
-	cmd := exec.Command("bash", append(append([]string{filepath.Join(f.home, "bin", "swarm.sh"), "upgrade"}, args...), "--foreground")...)
+	return f.startUnder(t, nil, args...)
+}
+
+// startUnder is start, with bash run through the program and arguments under names, which execs it.
+func (f upgradeEntryTestFx) startUnder(t *testing.T, under []string, args ...string) *upgradeEntryTestRunning {
+	t.Helper()
+	argv := append(append(append(slices.Clone(under), "bash", filepath.Join(f.home, "bin", "swarm.sh"), "upgrade"), args...), "--foreground")
+	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir, cmd.Env = f.p, f.env
 	r := &upgradeEntryTestRunning{cmd: cmd, out: &bytes.Buffer{}, done: make(chan struct{})}
 	cmd.Stdout, cmd.Stderr = r.out, r.out
@@ -503,6 +510,11 @@ RACE
 awk -v f="${H}/race" '{ print } /^ln=""; for a in/ { while ((getline l < f) > 0) print l }' "${H}/bin/herdr" > "${H}/herdr.race"
 cat "${H}/herdr.race" > "${H}/bin/herdr"`
 
+// upgradeEntryTestStopsDefault execs its arguments with TERM, INT and HUP at their default: another
+// test's stop run in this process (signals.go's stopContext, leadQuiet) can leave them ignored here,
+// and a bash started with a signal ignored cannot trap it, so swarm.sh would never stop on the TERM.
+var upgradeEntryTestStopsDefault = []string{"perl", "-e", `$SIG{$_} = "DEFAULT" for qw(TERM INT HUP); exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"`}
+
 // upgradeEntryTestRaceSleep is the time of the term race's sleeps, unique to this test.
 const upgradeEntryTestRaceSleep = "30.2468"
 
@@ -514,7 +526,7 @@ const upgradeEntryTestRaceSleep = "30.2468"
 func TestUpgradeEntryTermToSwarmLeavesTheCutStartStopped(t *testing.T) {
 	t.Parallel()
 	f := upgradeEntryTestSetup(t, upgradeEntryTestTermRace)
-	r := f.start(t, "e")
+	r := f.startUnder(t, upgradeEntryTestStopsDefault, "e")
 	f.waitLog(t, "agent start b1 ", "")
 	agents := filepath.Join(f.h, "agents")
 	data, err := os.ReadFile(agents)
