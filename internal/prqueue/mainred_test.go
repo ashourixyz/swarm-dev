@@ -7,8 +7,10 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/base"
@@ -259,8 +261,17 @@ func mainredReads(proj, board string) MainRedReads {
 		BasesFile: filepath.Join(proj, ".swarm", "lead", "bases"),
 		FixesFile: filepath.Join(proj, ".swarm", "lead", "fixes"),
 		CIData:    mainredCIData,
+		Now:       func() time.Time { return time.Unix(mainredTestAt, 0) },
+		FixBound:  mainredTestBound,
 	}
 }
+
+// mainredTestAt is the epoch mainredTestFixRow's rows name, the cases' now; mainredTestBound is
+// leadstart.FixSeconds, which this package cannot import.
+const (
+	mainredTestAt    = 1765500000
+	mainredTestBound = 600 * time.Second
+)
 
 // If a rule of main_red_lines moved (which rows it reads, a LEAD_BASES row a logged red hides, an exit's
 // text or the order its tests run in, LEAD_FIXES' state, the pick, or a line's sha, repo, base or
@@ -325,5 +336,47 @@ func TestMainRedLinesReadFailureComesBack(t *testing.T) {
 	want := []string{"main-red: aaaaaaa o/r main (test), exit: fix-main-aaaaaaa is not one next builds: check its status and kind"}
 	if !slices.Equal(lines, want) {
 		t.Errorf("MainRedLines() = %q; want %q", lines, want)
+	}
+}
+
+// If a LEAD_FIXES row whose run is not running were read as a run writing the story however old it
+// is, as bash read it, a red head whose start a merge held back poll after poll would wait forever on
+// a story no run writes: these go red. A row whose run is running, or that is younger than the bound
+// since the head's first red read and its last start, keeps the wait.
+func TestMainRedLinesStuckRunFails(t *testing.T) {
+	const writing = "wait for fix-main-aaaaaaa, which a fix-main run is writing and next then names first"
+	const failed = "read .swarm/lead/fix-main-aaaaaaa.log, as no run wrote fix-main-aaaaaaa, then fix main by hand"
+	bound := int64(mainredTestBound / time.Second)
+	row := func(started int64, pid, state string) string {
+		return "o/r main " + mainredShaA + " " + strconv.FormatInt(mainredTestAt, 10) + " 1 " + pid + " " +
+			strconv.FormatInt(started, 10) + " " + state + "\n"
+	}
+	for _, c := range []struct {
+		name, fixes string
+		after       int64
+		want        string
+	}{
+		{"never started, a bound old", row(0, "-", "wait"), bound, failed},
+		{"never started, under a bound old", row(0, "-", "wait"), bound - 1, writing},
+		{"a run that ended, a bound past its start", row(mainredTestAt+100, "4242", "wait"), bound + 100, failed},
+		{"a run that ended, under a bound past its start", row(mainredTestAt+100, "4242", "wait"), bound + 99, writing},
+		{"stale, a bound old", row(mainredTestAt, "4242", "stale"), bound, failed},
+		{"absent, a bound old", row(mainredTestAt, "4242", "absent"), bound, failed},
+		{"still running, long past a bound", row(mainredTestAt, "4242", "run"), 10 * bound, writing},
+		{"a first read that is no epoch", "o/r main " + mainredShaA + " x 0 - 0 wait\n", 10 * bound, writing},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			mc := mainredCase{reds: mainredTestRed(mainredShaA, "main", "test"), fixes: c.fixes}
+			proj, board := mainredProject(t, t.TempDir(), mc)
+			r := mainredReads(proj, board)
+			r.Now = func() time.Time { return time.Unix(mainredTestAt+c.after, 0) }
+			lines, err := r.MainRedLines(mc.reds, "")
+			if err != nil {
+				t.Fatalf("MainRedLines: %v", err)
+			}
+			if want := []string{"main-red: aaaaaaa o/r main (test), exit: " + c.want}; !slices.Equal(lines, want) {
+				t.Errorf("MainRedLines() = %q; want %q", lines, want)
+			}
+		})
 	}
 }

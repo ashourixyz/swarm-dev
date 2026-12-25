@@ -498,6 +498,7 @@ its lines go, as its PRs' lines do. Each poll then prints, with no gh call:
     again, once the story is there.
   - `read .swarm/lead/fix-main-<short sha>.log, as no run wrote fix-main-<short sha>, then fix <base> by
     hand` once 2 runs failed. This is the lead's check: the log says why each run failed.
+    It is the lead's check too once no run has been running for 10 minutes since the head first read red or its last run started, as when a `swarm.sh merge` holds every start back (below); the log may then not be there.
   - `fix <base> by hand, as no fix-main story covers it yet` when there is none and no run writes one: the
     red's story has left the board, or the head is red only on checks the base does not require (below).
 
