@@ -28,12 +28,16 @@ lead_project() {
 # It fails when that folder is in a plugin copy, under <config dir>/plugins/cache/ or
 # plugins/marketplaces/ (CLAUDE_CONFIG_DIR, else ~/.claude): the marketplace clone is swarm-dev's own
 # repo, whose board is no project of the lead's. Paths compare physically, as lead_project prints them.
+# The swarm binary decides (`_session-dir`, internal/leadsession's SessionDir). This wrapper hands it
+# CLAUDE_PROJECT_DIR, CLAUDE_CONFIG_DIR and HOME, so the binary reads none of them, and finds it as
+# lead_project does, never fetching or building one: with no binary, or one that fails, it fails, so
+# lead-stop.sh allows the stop and user-caught-reminder.sh says nothing.
 session_dir() {
-  local d="${CLAUDE_PROJECT_DIR:-}" plugins
-  [[ -n "${d}" && -d "${d}" ]] || d="$1"
-  d="$(cd "${d}" 2>/dev/null && pwd -P)" || return 1
-  if plugins="$(cd "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins" 2>/dev/null && pwd -P)"; then
-    case "${d}/" in "${plugins}"/cache/*|"${plugins}"/marketplaces/*) return 1 ;; esac
-  fi
-  printf '%s\n' "${d}"
+  local here="${BASH_SOURCE[0]%/*}" bin
+  [[ "${here}" != "${BASH_SOURCE[0]}" ]] || here=.
+  # shellcheck source=bin/lib/binary.sh
+  declare -F binary_find > /dev/null || source "${here}/../bin/lib/binary.sh" 2> /dev/null || return 1
+  bin="$(binary_find "${here}/.." 2> /dev/null)" || return 1
+  [[ "${bin}" == */* ]] || bin="./${bin}"
+  "${bin}" _session-dir "$1" "${CLAUDE_PROJECT_DIR:-}" "${CLAUDE_CONFIG_DIR:-}" "${HOME:-}" 2> /dev/null
 }
