@@ -488,3 +488,61 @@ func TestUpgradeEntryStartsAFreshBuilder(t *testing.T) {
 		t.Errorf("b1's pane was not closed and a fresh b1 started in w:f1:\n%s", log)
 	}
 }
+
+// upgradeEntryTestTermRace makes herdr's agent start of b1 a tree a TERM to it ends at once: a sleep it
+// waits for, whose end ends the start, and beside it a deeper tree of shells, which a TERM sent child
+// first (bash's kill_tree) walks after the sleep and before the start and the entry. Each sleep's time
+// is upgradeEntryTestRaceSleep, so none of the run outlives the test unseen.
+const upgradeEntryTestTermRace = `cat > "${H}/race" <<'RACE'
+if [ "$1 $2 $3" = "agent start b1" ]; then
+  sleep ` + upgradeEntryTestRaceSleep + ` & w=$!
+  ( ( sleep ` + upgradeEntryTestRaceSleep + `; : ); : ) > /dev/null 2>&1 &
+  wait "$w"; exit 1
+fi
+RACE
+awk -v f="${H}/race" '{ print } /^ln=""; for a in/ { while ((getline l < f) > 0) print l }' "${H}/bin/herdr" > "${H}/herdr.race"
+cat "${H}/herdr.race" > "${H}/bin/herdr"`
+
+// upgradeEntryTestRaceSleep is the time of the term race's sleeps, unique to this test.
+const upgradeEntryTestRaceSleep = "30.2468"
+
+// If swarm.sh sent its TERM to the upgrade's whole tree, children first (kill_tree), and not to the
+// entry alone, b1's start would end before the entry heard of the stop, and the rounds would leave b1 for
+// its failed start (herdr could not start it again) and go on, where the stop leaves it as stopped, with
+// how to resume it: this goes red. The TERM goes to swarm.sh, as tests/upgrade_detached_test.sh's TERM
+// while a restart is under way case sends it, and herdr no longer lists b1, as there.
+func TestUpgradeEntryTermToSwarmLeavesTheCutStartStopped(t *testing.T) {
+	t.Parallel()
+	f := upgradeEntryTestSetup(t, upgradeEntryTestTermRace)
+	r := f.start(t, "e")
+	f.waitLog(t, "agent start b1 ", "")
+	agents := filepath.Join(f.h, "agents")
+	data, err := os.ReadFile(agents)
+	tellMust(t, err)
+	kept := slices.DeleteFunc(strings.SplitAfter(string(data), "\n"), func(l string) bool { return strings.HasPrefix(l, "b1 ") })
+	tellMust(t, os.WriteFile(agents, []byte(strings.Join(kept, "")), 0o644))
+	tellMust(t, syscall.Kill(r.cmd.Process.Pid, syscall.SIGTERM))
+	_, out := r.wait(t, 30*time.Second) // swarm.sh dies of the TERM it got, so it has no exit code
+	b1 := "b1: left on 0.21.0: the upgrade was stopped; not started again; if pane w:b1 shows a shell, claude --resume s1, run in " +
+		f.h + "/wt w:b1, brings the session back"
+	if got := upgradeEntryTestLast(out); got != upgradeEntryTestStopped || !slices.Contains(strings.Split(out, "\n"), b1) {
+		t.Errorf("after the TERM to swarm.sh: last line %q; want %q and the line %q, in:\n%s", got, upgradeEntryTestStopped, b1, out)
+	}
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		var left []int
+		for p, v := range upgradeEntryTestPs() {
+			if strings.HasSuffix(v[1], "sleep "+upgradeEntryTestRaceSleep) {
+				left = append(left, p)
+			}
+		}
+		if len(left) == 0 {
+			return
+		}
+		if time.Now().After(end) {
+			for _, p := range left {
+				_ = syscall.Kill(p, syscall.SIGKILL)
+			}
+			t.Fatalf("%d of the start's sleeps still run 5s after the stopped run ended", len(left))
+		}
+	}
+}

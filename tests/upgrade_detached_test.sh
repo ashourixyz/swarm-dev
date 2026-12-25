@@ -151,8 +151,10 @@ kill -TERM "${UPID:-0}" 2>/dev/null || true
 for _ in $(seq 150); do kill -0 "${UPID:-0}" 2>/dev/null || break; sleep 0.2; done
 kill -0 "${UPID:-0}" 2>/dev/null && { echo "the stopped upgrade never ended" >&2; kill -9 "${UPID}" 2>/dev/null || true; }
 rm -f "${H}/slowstart" "${H}/exited-w:b1"; echo "b1 w:b1 s1" >> "${H}/agents"
+f0="${fails}"
 check "the builder cut off mid-restart is left with its resume hint, the tally counts it" "1|upgrade stopped: 0 moved, 3 left (exit 143); not moved: b1 b2 conduct-e" \
   "$(grep -cx "b1: left on 0.21.0: the upgrade was stopped; not started again; if pane w:b1 shows a shell, claude --resume s1, run in ${H}/wt w:b1, brings the session back" "${ULOG}")|$(tail -1 "${ULOG}")"
+(( fails == f0 )) || { echo "--- the upgrade's log, ${ULOG}:" >&2; cat "${ULOG}" >&2 || true; echo "--- herdr's call log:" >&2; cat "${LOG}" >&2; }
 
 # The hang cases below each start a detached run of epic e whose b1 start hangs (hangstart), a call
 # a TERM does not end, and read the process groups of the worker's tree once that start is under way.
