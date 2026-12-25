@@ -143,15 +143,34 @@ func stackAllowCheckRun(c *call, project, branch string, words []string) int {
 	if !filepath.IsAbs(project) {
 		return c.die(exitUsage, "_stack-allow check: the project must be an absolute path, not '"+project+"'")
 	}
+	refusal, err := stackAllowRefusal(c, project, branch, words)
+	if err != nil {
+		return c.die(stackAllowCannotRead, "_stack-allow check: "+err.Error())
+	}
+	if refusal == "" {
+		return 0
+	}
+	if _, err := io.WriteString(c.stdout, refusal+"\n"); err != nil {
+		return c.die(exitUsage, "_stack-allow check: cannot print: "+err.Error())
+	}
+	return stackAllowRefused
+}
+
+// stackAllowRefusal is check's rule, which the _guard entry (guard.go) runs in process as the guard's
+// StackRefusal, so the record has one reader: git <words>, run in a checkout on branch, against
+// guard.StoryMerge, with branch and, when it is story/<slug>, project's record's lines allowed. It is
+// the refusal, or "" when the merge is allowed, and every merge is for a story/<slug> with no record.
+// An error says the record is there but cannot be read.
+func stackAllowRefusal(c *call, project, branch string, words []string) (string, error) {
 	allowed := []string{branch}
 	if slug := guard.OwnSlug(branch); slug != "" {
 		path := stackAllowPath(project, slug)
 		have, found, err := stackAllowRead(c, path)
 		if err != nil {
-			return c.die(stackAllowCannotRead, "_stack-allow check: cannot read "+path+": "+err.Error())
+			return "", errors.New("cannot read " + path + ": " + err.Error())
 		}
 		if !found {
-			return 0
+			return "", nil
 		}
 		for b := range have {
 			allowed = append(allowed, b)
@@ -159,12 +178,9 @@ func stackAllowCheckRun(c *call, project, branch string, words []string) int {
 	}
 	refused := guard.StoryMerge(words, allowed)
 	if refused == "" {
-		return 0
+		return "", nil
 	}
-	if _, err := io.WriteString(c.stdout, guard.StoryMergeRefusal(refused, branch)+"\n"); err != nil {
-		return c.die(exitUsage, "_stack-allow check: cannot print: "+err.Error())
-	}
-	return stackAllowRefused
+	return guard.StoryMergeRefusal(refused, branch), nil
 }
 
 // stackAllowPath is slug's record in project.

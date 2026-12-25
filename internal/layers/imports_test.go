@@ -36,6 +36,9 @@ const (
 	// agentFile mints a Claude agent's session id, a random UUID, in the wiring, as no rules package
 	// may.
 	agentFile = "cmd/swarm/agent.go"
+	// guardFile looks up a user's home folder by name for the guard's rules, as the hook's Python reads
+	// ~user through pwd.
+	guardFile = "cmd/swarm/guard.go"
 )
 
 // leaves is, for each of those files, the packages it alone may import.
@@ -43,6 +46,7 @@ var leaves = map[string][]string{
 	bridgeFile:  {"os/exec"},
 	signalsFile: {"os/signal", "syscall"},
 	agentFile:   {"crypto/rand"},
+	guardFile:   {"os/user"},
 }
 
 // sectionsPkg is internal/sections, by its slash path relative to the root. Its section runner
