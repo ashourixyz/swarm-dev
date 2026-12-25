@@ -1,0 +1,23 @@
+# guard_lose_forms.txt — tests/guard_lose_forms_test.sh's list: the commands that lose work, each as
+# hooks/merge-guard.sh refuses it today. One tab-separated line a form, and a line for each git
+# subcommand a form names:
+#
+#   <form, as the refusal names it> <session: lead or agent> <place: main or worktree> <command>
+#
+# main is the project's main checkout and worktree a story worktree; in both, f has an unstaged change,
+# and the main checkout has an untracked file u. Lines starting with # are comments.
+cd before ;	lead	main	cd sub; ls
+git checkout in the main checkout	agent	main	git checkout -b x
+git switch in the main checkout	agent	main	git switch -c x
+git restore in the main checkout	agent	main	git restore f
+git stash in the main checkout	agent	main	git stash
+git clean in the main checkout	agent	main	git clean -fd
+git reset in the main checkout	agent	main	git reset --hard
+git reset --hard would drop work in the main checkout	lead	main	git reset --hard
+git restore would drop work in the main checkout	lead	main	git restore f
+git clean would drop work in the main checkout	lead	main	git clean -f
+git checkout over uncommitted changes	lead	worktree	git checkout -- f
+# The kills by pattern: the swarm binary's _kill-check decides them (internal/guard/stop.go's StopKill).
+pattern-kill	agent	main	pkill -f x
+pattern-kill	agent	main	killall x
+pattern-kill	agent	main	kill $(pgrep x)
