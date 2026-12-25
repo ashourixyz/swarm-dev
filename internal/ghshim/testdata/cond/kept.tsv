@@ -1,0 +1,6 @@
+good	1	W/\"0f1e2d3c\"	{\"number\":1,\n\"title\":\"a\tb\"}\n	'' api repos/o/r/pulls/1 	4235492258-26.etag
+marked	1			'' api --paginate repos/o/r/pulls 	1024669527-35.etag
+wrong-key	0			'' api repos/o/r/pulls/2 	-
+bad-etag	0			'' api repos/o/r/pulls/1 	-
+short	0			'' api repos/o/r/pulls/1 	-
+no-sum	0			'' api repos/o/r/pulls/1 	-
