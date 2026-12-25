@@ -15,7 +15,7 @@ func TestRestKeepREST(t *testing.T) {
 		name, fixture string
 		h             RESTHeaders
 		signal        string
-		unset         bool // SWARM_GH_RATE unset: the File has no path
+		unset         bool // the shim's rate variable unset: the File has no path
 		after         string
 		wrote         bool
 	}{

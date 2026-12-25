@@ -11,9 +11,10 @@ type RESTHeaders struct {
 	Remaining, Limit, Reset, Resource string
 }
 
-// KeepREST is keep_rate: with the file named (SWARM_GH_RATE set) and no signal caught while gh ran
-// (signal ""), it writes h's budget as the file's first line, `<remaining> <limit> <reset>`, keeping
-// the GraphQL line after it, through the temp file KeepGraphQL's write renames over the old one.
+// KeepREST is keep_rate: with the file named (the shim's rate variable set) and no signal caught
+// while gh ran (signal ""), it writes h's budget as the file's first line, `<remaining> <limit>
+// <reset>`, keeping the GraphQL line after it, through the temp file KeepGraphQL's write renames over
+// the old one.
 // Each number must be 1 to ghrateDigitsMax digits and nothing else, and the resource core's or none
 // named; else it writes nothing. A file that already holds that line is left as it is, so an
 // unchanged poll writes nothing. A bare `graphql ` line, which no writer makes, is dropped where
