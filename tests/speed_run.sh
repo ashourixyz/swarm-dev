@@ -123,6 +123,23 @@ if [[ -n "${SHARD:-}" ]]; then
   [[ ${#entries[@]} -gt 0 ]] || bad "shard ${SHARD} keeps no command"
 fi
 
+# build_tree_binaries — build each git-checkout tree's binary once, before any fixture runs, with
+# binary_path on that tree: a hook or the gh shim finds the binary through binary_find, which never
+# builds, so a fixture that reached one before a ported command built it would run the no-binary path
+# on that tree, and the result would depend on fixture order. SWARMDEV_BIN is unset for the build, as
+# binary_path builds nothing while it is set. A tree with no .git builds nothing here, and a tree
+# with no bin/lib/binary.sh (an old tag) has nothing to build. A failed build stops the run, exit 2,
+# naming the tree.
+build_tree_binaries() {
+  local t out
+  for t in "$@"; do
+    [[ -e "${t}/.git" && -f "${t}/bin/lib/binary.sh" ]] || continue
+    out="$(env -u SWARMDEV_BIN bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${t}" 2>&1 > /dev/null)" || {
+      echo "BUILD-FAIL tree ${t}: its binary did not build"; printf '%s\n' "${out}" | sed 's/^/  /'; exit 2; }
+  done
+}
+build_tree_binaries "${TREE_A}" "${TREE_B}"
+
 WORK="$(mktemp -d)"; WORK="$(cd "${WORK}" && pwd -P)"
 # While they run, the build worker's pid is in ${WORK}/builder.pid and its build's in build.pid, the
 # runner's in runner.pid, and the command's group id in group: the command writes it itself, before it

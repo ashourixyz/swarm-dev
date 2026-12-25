@@ -243,7 +243,7 @@ RUN_DAY="$(date +%F)"
 PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJECT"
 # PASS_BIN: passed on too, for a tree with no .git: make test's binary, where that tree's swarm.sh would
 # otherwise build one from its source, or fetch one when it has none (binary_ensure in bin/lib/binary.sh).
-# A git checkout's tree, as the diff-run job runs, builds its own from its tree, so it gets none.
+# A git checkout's tree, as the diff-run job runs, gets none: build_tree_binaries builds its own from its tree.
 PASS_BIN=SWARMDEV_BIN
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=tests/swarm_commands.sh
@@ -334,6 +334,23 @@ if [[ -n "${STAGE}" && -z "${ONLY}" ]]; then
   CMDS_A="$(swarm_commands "${TREE_A}")" || { echo "diff_run: the commands of tree a, ${TREE_A}, cannot be read, so the stage run cannot tell which it lacks" >&2; exit 2; }
   CMDS_B="$(swarm_commands "${TREE_B}")" || { echo "diff_run: the commands of tree b, ${TREE_B}, cannot be read, so the stage run cannot tell which tree a lacks" >&2; exit 2; }
 fi
+
+# build_tree_binaries — build each git-checkout tree's binary once, before any fixture runs, with
+# binary_path on that tree: a hook or the gh shim finds the binary through binary_find, which never
+# builds, so a fixture that reached one before a ported command built it would run the no-binary path
+# on that tree, and the result would depend on fixture order. SWARMDEV_BIN is unset for the build, as
+# binary_path builds nothing while it is set. A tree with no .git keeps PASS_BIN's binary, and a tree
+# with no bin/lib/binary.sh (an old tag) has nothing to build. A failed build stops the run, exit 2,
+# naming the tree.
+build_tree_binaries() {
+  local t out
+  for t in "$@"; do
+    [[ -e "${t}/.git" && -f "${t}/bin/lib/binary.sh" ]] || continue
+    out="$(env -u SWARMDEV_BIN bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${t}" 2>&1 > /dev/null)" || {
+      echo "BUILD-FAIL tree ${t}: its binary did not build"; printf '%s\n' "${out}" | sed 's/^/  /'; exit 2; }
+  done
+}
+build_tree_binaries "${TREE_A}" "${TREE_B}"
 
 WORK="$(mktemp -d)"; WORK="$(cd "${WORK}" && pwd -P)"
 # marked <mark> — the pid of each process whose environment holds DIFF_RUN_MARK=<mark>, a run's
