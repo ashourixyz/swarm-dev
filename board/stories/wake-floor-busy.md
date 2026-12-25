@@ -3,7 +3,7 @@ kind: code
 status: ready
 epic: wake-floor
 depends_on: []
-touches: ["internal/sections/wake_delay.go:holdable", "internal/sections/wake_delay.go:NeedsAction", "internal/sections/wake_delay_test.go:wait:busy cases", "internal/waitagent/settle.go:Settle deadline read", "internal/waitagent/settle_test.go:busy hold cases", "cmd/swarm/wait.go:SettleDeps wiring", "cmd/swarm/wake_delay.go:wakeDelayFor", "cmd/swarm/wake_delay_test.go:wait:busy cases", "docs/reference-models.md:wake_action_floor entry"]
+touches: ["internal/sections/wake_delay.go:holdable", "internal/sections/wake_delay.go:NeedsAction", "internal/sections/wake_delay.go:addHeld", "internal/sections/wake_delay_test.go:wait:busy cases", "internal/waitagent/settle.go:Settle deadline read", "internal/waitagent/settle_test.go:busy hold cases", "cmd/swarm/wait.go:SettleDeps wiring", "cmd/swarm/wake_delay.go:wakeDelayFor", "cmd/swarm/wake_delay_test.go:wait:busy cases", "docs/reference-models.md:wake_action_floor entry"]
 estimate_lines: 180
 easy: false
 ---
@@ -20,6 +20,7 @@ Keep waiting for at most that many seconds, at the same slices.
 A read of idle, waiting or gone, a push on a `--past` wait, the usage limit, an API or model error, a stall or a quiet pane ends the hold at once with the line it ends on today.
 Only a hold that runs out prints `busy`.
 Log the hold as watch's holds are logged (`wake-held` with `reason=wait:busy` and `seconds=`), so `flow` adds the held seconds to that wake.
+`addHeld` (internal/sections/wake_delay.go:104) gives held seconds only to a `watch:` wake today: make it give a `wait:busy` line's seconds to that conductor's first `wait:busy` wake in the 2 minutes after it, by the same rule as for a watch.
 With the floor off, or a number that is no number, nothing is held, and the wait is byte for byte what it is today.
 A wait that is not a conductor's (the lead's, a review agent's, or one run by hand) is never held.
 
@@ -32,5 +33,6 @@ A wait that is not a conductor's (the lead's, a review agent's, or one run by ha
   - The same, with idle read at 40 s into the hold: it prints `idle` at once and logs no hold that ran out.
   - floor off: it prints `busy` at the deadline, and no read follows.
   - A wait that is not a conductor's, with the floor on: it prints `busy` at the deadline.
-- On a worktree copy without .git, dropping `wait:busy` from `holdable` and dropping the idle end in the hold each go red, and the PR quotes the FAIL lines.
+- go test ./internal/sections/: a `wake-held reason=wait:busy seconds=120` line followed by a `wait:busy` wake of the same conductor within 2 minutes gives that wake 120 s more event-to-action time. A `watch:` wake after it gets nothing, and a watch hold still goes only to a `watch:` wake.
+- On a worktree copy without .git, dropping `wait:busy` from `holdable` dropping the idle end in the hold and dropping the `wait:busy` match in `addHeld` each go red, and the PR quotes the FAIL lines.
 - gofmt -l . prints nothing. go vet ./..., errcheck, go test ./... and scripts/select-tests.sh --run pass. The diff run passes with no allow entry, since the floor is off on every fixture.
