@@ -485,10 +485,19 @@ check "  ... git restore --staged ${A} passes" as lead "${M}" 0 "git restore --s
 printf '%s\n' "${A}" > "${ROOT}/paths"
 check "  ... git restore --pathspec-from-file blocks" names "${M}" "${A}" "git restore --pathspec-from-file=${ROOT}/paths"
 check "  ... git -C <main checkout> reset --hard from a worktree blocks" as lead "${MW}" 2 "git -C ${M} reset --hard"
+# From a cwd in no project (a lead whose session sits above its repos), a cd into the main checkout
+# counts as being there: the hook reads the project where the cd goes, not the call's cwd alone.
+was="$(wc -l < "${M}/.swarm/events.tsv")"
+check "  ... from outside every project, cd <main checkout> || exit 1 && git reset --hard blocks, naming it" names "${OUT}" "${A}" "cd ${M} || exit 1 && git reset --hard"
+check "  ... and logs guard-blocked to the main checkout" \
+  test "$(($(wc -l < "${M}/.swarm/events.tsv") - was))/$(last "${M}/.swarm/events.tsv" outcome)" == "1/guard-blocked: git reset --hard would drop work in the main checkout"
+check "  ... so does cd <main checkout> || exit 1 && git checkout -- ${A}" as lead "${OUT}" 2 "cd ${M} || exit 1 && git checkout -- ${A}"
+check "  ... and cd <main checkout> || exit 1 && git clean -fd, naming ${N}" names "${OUT}" "${N}" "cd ${M} || exit 1 && git clean -fd"
 echo edit >> "${MW}/${A}"; echo new > "${MW}/${N}"
 for c in "reset --hard" "restore ${A}" "restore ." "clean -fd"; do
   check "git ${c} in a worktree with the same changes passes" as lead "${MW}" 0 "git ${c}"
 done
+check "  ... and from outside every project, cd <worktree> && git reset --hard passes" as lead "${OUT}" 0 "cd ${MW} && git reset --hard"
 # A kill by name or pattern, or of PID 0 or -1 (every process the user owns), can hit another
 # session's process; a kill of a PID the agent holds cannot.
 # shellcheck disable=SC2016 # the substitution is the hook's to see

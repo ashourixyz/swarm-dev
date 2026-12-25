@@ -1169,6 +1169,7 @@ body given as `--body "$(cat <<'EOF' ... EOF)"`. On a refused call the hook exit
 sees its reason, and `.swarm/events.tsv` gets an incident line. The guard reads only the command, never
 the session's folder or the call's description. Once the command says merge the guard fails closed: input
 it cannot read, or an error of its own, refuses the call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below).
+When a call's folder is in no swarm project, the guard looks for one where a `cd` in the call goes, outside a `$( )`, so a lead whose session sits above its repos is guarded on `cd <main checkout> || exit 1 && git reset --hard` too.
 
 The hook also refuses commands that can lose work. In every session in a swarm project, yours
 included, it refuses a `cd <dir>` followed by `;` outside a `$( )`: when the `cd` fails, the rest
