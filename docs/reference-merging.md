@@ -1225,9 +1225,21 @@ The base, the agent's own branch and any branch that is not a story's are always
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
 A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.
 Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
-rules fail open: an error in them never refuses a call, even one whose command also says merge, and
-a command that says `git` or `cd` but not merge passes when the check cannot run at all.
+rules fail open: an error in them never refuses a call, even one whose command also says merge.
 The swarm binary decides the kill rules (`_kill-check`): with no binary to ask, or one that cannot run, a kill passes.
+
+When the check cannot run at all, because `python3` is missing or exits with anything but 0 or 2, the hook has no parser left, so it refuses by word.
+Anywhere, it refuses a call that says merge.
+Inside a swarm project it refuses a command with the word `cd` and a `;` somewhere after it.
+There it also refuses the word `git` with `checkout`, `switch`, `restore`, `stash` or `clean` after it, or with `reset` and then `--hard`.
+In an agent's session there, it refuses `pkill` or `killall` as a word, and a `kill` with `$(pgrep`, `$(pidof` or a backticked `pgrep` or `pidof` after it.
+It reads a word through quotes and backslashes, so `git "stash"` and `git \restore f` are refused too.
+It reads a kill at a word's end, and a word also ends at `env -S`'s `\c`, so `env -Spkill` and `env -S 'pkill\cx'` are refused.
+It reads words and nothing else, so it also refuses commands the check would pass: `git checkout -b`, `git stash list` and `echo git clean`.
+Each refusal is one line that names the cause and the word, such as `merge-guard: python3 is missing, so git checkout is refused` or `merge-guard: the check exited 1, so a cd before ; is refused`.
+It writes no incident line.
+Every other call passes then: a `gh pr checks` loop, a bare `make test`, your own `pkill`, and any of those words outside a swarm project.
+Install `python3`, or fix the one on `PATH`, and the guard checks each call in full again.
 
 Every builder, review agent and conductor brief lists the forms the guard passes:
 `cd <dir> || exit 1 && <command>`, a merge run alone in its call (the brief gives its own merge
