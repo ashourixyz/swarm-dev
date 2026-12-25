@@ -1,0 +1,380 @@
+[
+ {
+  "shape": "a command",
+  "says": "merge",
+  "input": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"gh pr merge 1\"}}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (gh pr merge). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\".\n"
+ },
+ {
+  "shape": "a command",
+  "says": "other",
+  "input": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cd x; ls\"}}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.\nRun it as:\ncd x || exit 1 && ls\n"
+ },
+ {
+  "shape": "a Monitor call",
+  "says": "merge",
+  "input": "{\"tool_name\": \"Monitor\", \"tool_input\": {\"command\": \"gh pr merge 1\"}}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (gh pr merge). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\".\n"
+ },
+ {
+  "shape": "a Monitor call",
+  "says": "other",
+  "input": "{\"tool_name\": \"Monitor\", \"tool_input\": {\"command\": \"cd x; ls\"}}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.\nRun it as:\ncd x || exit 1 && ls\n"
+ },
+ {
+  "shape": "tool_input null",
+  "says": "merge",
+  "input": "{\"tool_input\": null, \"command\": \"gh pr merge 1\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input null",
+  "says": "other",
+  "input": "{\"tool_input\": null, \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input false",
+  "says": "merge",
+  "input": "{\"tool_input\": false, \"command\": \"gh pr merge 1\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input false",
+  "says": "other",
+  "input": "{\"tool_input\": false, \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input 0",
+  "says": "merge",
+  "input": "{\"tool_input\": 0, \"command\": \"gh pr merge 1\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input 0",
+  "says": "other",
+  "input": "{\"tool_input\": 0, \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input -0.0",
+  "says": "merge",
+  "input": "{\"tool_input\": -0.0, \"command\": \"gh pr merge 1\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input -0.0",
+  "says": "other",
+  "input": "{\"tool_input\": -0.0, \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input \"\"",
+  "says": "merge",
+  "input": "{\"tool_input\": \"\", \"command\": \"gh pr merge 1\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input \"\"",
+  "says": "other",
+  "input": "{\"tool_input\": \"\", \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input []",
+  "says": "merge",
+  "input": "{\"tool_input\": [], \"command\": \"gh pr merge 1\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input []",
+  "says": "other",
+  "input": "{\"tool_input\": [], \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input {}",
+  "says": "merge",
+  "input": "{\"tool_input\": {}, \"command\": \"gh pr merge 1\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input {}",
+  "says": "other",
+  "input": "{\"tool_input\": {}, \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input true",
+  "says": "merge",
+  "input": "{\"tool_input\": true, \"command\": \"gh pr merge 1\"}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (AttributeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "tool_input true",
+  "says": "other",
+  "input": "{\"tool_input\": true, \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input 1",
+  "says": "merge",
+  "input": "{\"tool_input\": 1, \"command\": \"gh pr merge 1\"}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (AttributeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "tool_input 1",
+  "says": "other",
+  "input": "{\"tool_input\": 1, \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input NaN",
+  "says": "merge",
+  "input": "{\"tool_input\": NaN, \"command\": \"gh pr merge 1\"}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (AttributeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "tool_input NaN",
+  "says": "other",
+  "input": "{\"tool_input\": NaN, \"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input a non-empty list",
+  "says": "merge",
+  "input": "{\"tool_input\": [{\"command\": \"gh pr merge 1\"}]}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (AttributeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "tool_input a non-empty list",
+  "says": "other",
+  "input": "{\"tool_input\": [{\"command\": \"cd x; ls\"}]}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "tool_input a string",
+  "says": "merge",
+  "input": "{\"tool_input\": \"gh pr merge 1\"}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (AttributeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "tool_input a string",
+  "says": "other",
+  "input": "{\"tool_input\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "a list at the top",
+  "says": "merge",
+  "input": "[{\"tool_input\": {\"command\": \"gh pr merge 1\"}}]",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (AttributeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "a list at the top",
+  "says": "other",
+  "input": "[{\"tool_input\": {\"command\": \"cd x; ls\"}}]",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "a string at the top",
+  "says": "merge",
+  "input": "\"gh pr merge 1\"",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (AttributeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "a string at the top",
+  "says": "other",
+  "input": "\"cd x; ls\"",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "cwd \"\"",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\"}, \"cwd\": \"\"}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (gh pr merge). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\".\n"
+ },
+ {
+  "shape": "cwd \"\"",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\"}, \"cwd\": \"\"}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.\nRun it as:\ncd x || exit 1 && ls\n"
+ },
+ {
+  "shape": "cwd []",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\"}, \"cwd\": []}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (gh pr merge). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\".\n"
+ },
+ {
+  "shape": "cwd []",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\"}, \"cwd\": []}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.\nRun it as:\ncd x || exit 1 && ls\n"
+ },
+ {
+  "shape": "cwd a number",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\"}, \"cwd\": 5}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (TypeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "cwd a number",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\"}, \"cwd\": 5}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "cwd a list",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\"}, \"cwd\": [\"/\"]}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (TypeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "cwd a list",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\"}, \"cwd\": [\"/\"]}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "cwd with a NUL",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\"}, \"cwd\": \"/x\\u0000y\"}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (ValueError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "cwd with a NUL",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\"}, \"cwd\": \"/x\\u0000y\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "a command that is not a string",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": [\"gh pr merge 1\"]}}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "a command that is not a string",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": [\"cd x; ls\"]}}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "bad JSON",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\"}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (JSONDecodeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "bad JSON",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "bytes that are not UTF-8",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\"}, \"x\": \"\u00ff\"}",
+  "exit": 2,
+  "stderr": "merge-guard: the check failed (UnicodeDecodeError), so a call that says merge is refused\n"
+ },
+ {
+  "shape": "bytes that are not UTF-8",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\"}, \"x\": \"\u00ff\"}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "NaN",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\"}, \"n\": NaN}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (gh pr merge). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\".\n"
+ },
+ {
+  "shape": "NaN",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\"}, \"n\": NaN}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.\nRun it as:\ncd x || exit 1 && ls\n"
+ },
+ {
+  "shape": "a repeated key",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"git status\"}, \"tool_input\": {\"command\": \"gh pr merge 1\"}}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (gh pr merge). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\".\n"
+ },
+ {
+  "shape": "a repeated key",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"git status\"}, \"tool_input\": {\"command\": \"cd x; ls\"}}",
+  "exit": 2,
+  "stderr": "merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.\nRun it as:\ncd x || exit 1 && ls\n"
+ },
+ {
+  "shape": "a repeated key in tool_input",
+  "says": "merge",
+  "input": "{\"tool_input\": {\"command\": \"gh pr merge 1\", \"command\": \"git status\"}}",
+  "exit": 0,
+  "stderr": ""
+ },
+ {
+  "shape": "a repeated key in tool_input",
+  "says": "other",
+  "input": "{\"tool_input\": {\"command\": \"cd x; ls\", \"command\": \"git status\"}}",
+  "exit": 0,
+  "stderr": ""
+ }
+]
