@@ -36,9 +36,10 @@ hook_event() {
 }
 
 # merge-guard.sh refuses a raw merge (exit 2, and an incident line in .swarm/events.tsv); `ls` takes
-# its fast path. Neither calls gh or herdr.
-fx_hook_guard_merge() { hook_project; hook_run merge-guard.sh "$(hook_bash 'gh pr merge 7 --squash')"; }
-fx_hook_guard_ls() { hook_project; hook_run merge-guard.sh "$(hook_bash ls)"; }
+# its fast path. Neither calls gh or herdr. Each first runs guard_built (tests/diff_fixtures_guard.sh), so
+# each tree runs its own binary.
+fx_hook_guard_merge() { hook_project; guard_built; hook_run merge-guard.sh "$(hook_bash 'gh pr merge 7 --squash')"; }
+fx_hook_guard_ls() { hook_project; guard_built; hook_run merge-guard.sh "$(hook_bash ls)"; }
 
 # hook_lead — the lead's pane in herdr, whose agent list (swarm.sh _step's, and lead-stop.sh's own
 # when the step may have started) has no agent. SWARM_SLEEP_SCALE=1 gives lead-stop its own 45 s
