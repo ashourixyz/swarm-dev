@@ -29,7 +29,6 @@ events_outcome	tests/events_test.sh	test
 events_outcome	tests/fallback_reviewer_test.sh	test
 events_outcome	tests/incidents_test.sh	test
 events_outcome	tests/intervene_test.sh	test
-events_outcome	tests/lead_stop_test.sh	test
 events_outcome	tests/merge_rules_gates_test.sh	test
 events_outcome	tests/reconcile_pull_test.sh	test
 events_outcome	tests/test_file_timeout_test.sh	test

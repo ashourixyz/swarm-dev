@@ -8,7 +8,7 @@
 # herdr stub, first on PATH and named by HERDR_BIN_PATH, whose agent list is $STUB_AGENTS: the hook's
 # binary (make test's SWARMDEV_BIN) runs the herdr on PATH. `agents` writes the project's
 # .swarm/state panes and STUB_AGENTS together. Each stub records the command it ran; every case
-# checks the hook's stdout and, in run, the events.tsv line it left, read through outcome() (its
+# checks the hook's stdout and, in run, the events.tsv line it left, read for its outcome (its
 # role= and version= tail aside). The copy's plugin.json is the repo's.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -73,20 +73,23 @@ agents() {
   export STUB_AGENTS="[${json}]"
 }
 
-# read_events <file> <outcome|fields> — each line's command, target and outcome() (bin/lib/events_outcome.py),
-# space-separated, or its fields() as sorted key=value pairs; nothing when <file> is missing.
+# read_events <file> <outcome|fields> — each line's command, target and outcome, space-separated, or
+# its fields as sorted key=value pairs; nothing when <file> is missing. The outcome column is the text
+# up to its first " ~~ ", and the fields are the key=value words after it, a later key winning, as
+# append_event writes them.
 read_events() {
-  python3 -c 'import os, sys; sys.path.insert(0, sys.argv[1]); import events_outcome as e
-for l in open(sys.argv[2]).read().splitlines() if os.path.exists(sys.argv[2]) else ():
-    r = l.split("\t")
-    print(" ".join(r[1:3] + [e.outcome(r)]) if sys.argv[3] == "outcome" else " ".join("%s=%s" % kv for kv in sorted(e.fields(r).items())))' \
-    "${LIB}" "$1" "$2"
+  python3 -c 'import os, sys
+for l in open(sys.argv[1]).read().splitlines() if os.path.exists(sys.argv[1]) else ():
+    r = l.split("\t"); o, _, t = (r[4] if len(r) > 4 else "").partition(" ~~ ")
+    f = dict(w.partition("=")[::2] for w in t.split(" ") if "=" in w and not w.startswith("="))
+    print(" ".join(r[1:3] + [o]) if sys.argv[2] == "outcome" else " ".join("%s=%s" % kv for kv in sorted(f.items())))' \
+    "$1" "$2"
 }
 
 # run <events line, or nothing> [<stop_hook_active>] — the hook on a Stop input from $CWD (the
 # project by default), its session_id $SESSION, empty when unset; stdout in out, the stubs' commands in
-# ran, the line's fields() in fields. It checks the one events.tsv line the run left in the project,
-# read through outcome(), or that it left none, then clears the agents. It first removes the step the
+# ran, the line's fields in fields. It checks the one events.tsv line the run left in the project,
+# read for its outcome, or that it left none, then clears the agents. It first removes the step the
 # last run kept (.swarm/lead/stop-step), unless KEEP_STEP is set.
 run() {
   local events="${project}/.swarm/events.tsv" ev
@@ -109,7 +112,7 @@ blocked() {
 
 STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
 check "plan-epic with no agent blocks, naming the line" blocked "plan-epic X"
-check "its line's fields() are role=lead and version=, plugin.json's" [ "${fields}" = "role=lead version=${VERSION}" ]
+check "its line's fields are role=lead and version=, plugin.json's" [ "${fields}" = "role=lead version=${VERSION}" ]
 mv "${root}/plugin/.claude-plugin/plugin.json" "${root}/plugin.json.off"
 STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
 check "with no plugin.json the line still carries role=lead, and no version=" [ "${fields}" = "role=lead" ]

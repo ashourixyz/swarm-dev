@@ -109,7 +109,7 @@ tests/idle_ready_test.sh	py	rewrite-from-outside		helpers-shared
 tests/incidents_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/intervene_test.sh	py,text	rewrite-from-outside	a Go test reads intervene's kinds and causes from the Go command, so flow still counts what intervene accepts	port-board-writers
 tests/lead_queue_wait_test.sh	lib	rewrite-from-outside		port-step-up
-tests/lead_stop_test.sh	py,text	rewrite-from-outside	a Go test of the stop hook's name function, case for case, in place of the one the test pulls out of hooks/lead-stop.sh	port-hooks
+tests/lead_stop_test.sh	text	rewrite-from-outside	a Go test of the stop hook's name function, case for case, in place of the one the test pulls out of hooks/lead-stop.sh	port-hooks
 tests/lib_path_test.sh	py,text	rewrite-from-outside	retired-with: helpers-panes	helpers-panes
 tests/lint_test.sh	py,text	rewrite-from-outside	go-layers' CI check fails any package but the clock reading the time, as scripts/lint's python-clock rule does for bin/lib/*.py	go-layers
 tests/log_finding_test.sh	py	rewrite-from-outside		helpers-shared
