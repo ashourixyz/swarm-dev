@@ -9,6 +9,8 @@ The gate now judges neither change of a revert pair, a change and a later change
 A change to what counts as a fix bumps NonFixRule, so the gate's cache file is now rule5-, with the same answer in it.
 
 The two fixtures that plant a cached answer (gate_next_cached and gate_next_cached_empty) plant it under rule 5 now, so the old tree misses it: it works the answer out, asks gh and writes its own rule4- file.
+So this entry holds their change from a tree that misses the plant to one that reads it, and patch-gate-accept's entry now holds only their rule3- to rule4- rename, so a stage run from a tag under rule 3 makes that change once.
+The next PR that bumps the rule moves these two fixtures' change into its own entry the same way.
 The hunks are CI's Linux run of PR #2873's first head.
 
 ## gate_next_bot_bin files
