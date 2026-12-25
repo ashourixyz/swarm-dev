@@ -65,6 +65,7 @@ Mutation proofs on a worktree copy without .git.
   - the diff cannot be read: the line starts `--asked-file: gh cannot read the diff`
   - an unlisted PR that sets an epic active with no ticket
   - an unlisted PR with dropped base lines
+  - an unlisted PR whose head CI is red, one that changes .claude-plugin/plugin.json, and a draft: each is refused with the story route's own line and no `pr merge`
 - (3) In the plugin's own repo: an unlisted asked merge that changes a file under cmd/ prints the minor note, and one whose files are all under tests/ prints none.
 - (4) If asked-human is on main: under merge = human, --asked-file merges an unlisted PR, with the unlisted line, the grant line and `merge <url> ok`. If it is not, the same run is refused by the grant's line, never by `no story or epic lists`, and the PR says which.
 - (5) go test ./internal/merge/:
@@ -80,4 +81,5 @@ Mutation proofs on a worktree copy without .git.
   - BoardCosts left off asked runs
   - the unlisted run's lines under a slug, not the URL
   - the minor note skipped on an unlisted run
+  - the head CI check, the plugin step or the draft check left off the unlisted route
 - (7) The doc lines are in. gofmt -l . prints nothing. go vet ./..., errcheck, go test ./..., tests/merge_rules_test.sh and scripts/select-tests.sh --run pass.
