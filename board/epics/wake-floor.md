@@ -34,6 +34,17 @@ HLD goal 23. Fewer conductor wakes lead to nothing: `wake_action_floor` can also
 
 **Areas:** internal/sections, cmd/swarm, docs, tests
 
+**Planned (2026-12-25):** two stories, planned by the lead alone on the small path.
+- wake-floor-busy (code): `wake_action_floor` also holds a conductor's `wait` that ends busy. It records that a `task` wake cannot be held, and drops that half: Claude Code wakes the session itself when a background task ends, and no swarm.sh command runs in between.
+- wake-floor-go (lead): depends on wake-floor-busy. It has the user's **You:** step to set the floor, then one `flow` run.
+
+The first **You:** step below is settled: port-wait-agent has landed, so `swarm.sh wait` is Go (internal/waitagent), and the hold lands there as planned, with no bash exception.
+
+Target, from one `swarm.sh flow --since 2026-12-22` run on 2026-12-25:
+- Baseline: 1021 conductor wakes, 75% with no action. `wait:busy` gave 55 of them, 80% with no action: 44 wakes, or 4.3% of all wakes, at a median of 681k tokens read each.
+- Target: with the floor set, `wait:busy` wakes that lead to no action fall to 2% or less of all conductor wakes, over a window of at least 3 days.
+- `task` wakes (91, 78% with no action) stay as they are, since they cannot be held.
+
 **Your part:**
 
 - You: decide whether the `wait:busy` hold waits for port-wait-agent, as planned here, or lands in place in bash as a named exception to HLD § 2 (contradiction 12).
