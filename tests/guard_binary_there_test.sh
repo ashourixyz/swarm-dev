@@ -89,6 +89,7 @@ first_call() {
   local before after hrc=0 found
   before="$(grep -c 'merge-blocked: gh pr merge' "${P}/.swarm/events.tsv" 2>/dev/null || true)"
   printf '{"session_id":"s","tool_name":"Bash","tool_input":{"command":"gh pr merge 7"},"cwd":"%s"}\n' "${P}" > "${H}/call.json"
+  # shellcheck disable=SC2016 # CLAUDE_PLUGIN_ROOT is the hook shell's own, as hooks.json's command writes it
   (cd "${P}" && env -u SWARMDEV_BIN -u SWARM_AGENT CLAUDE_PLUGIN_ROOT="$2" sh -c '"${CLAUDE_PLUGIN_ROOT}/hooks/merge-guard.sh"') \
     < "${H}/call.json" > /dev/null 2> "${H}/hook.err" || hrc=$?
   after="$(grep -c 'merge-blocked: gh pr merge' "${P}/.swarm/events.tsv" 2>/dev/null || true)"
