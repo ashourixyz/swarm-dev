@@ -28,7 +28,7 @@ const decideMarkerAge = time.Minute
 
 // DecidePlace is where Decide finds the resume file, and what it needs to move it.
 type DecidePlace struct {
-	Path string    // the resume file (SWARM_RESUME); in.Resume is its content
+	Path string    // the resume file the hook names; in.Resume is its content
 	Pid  int       // the hook's pid, which names the temp file <Path>.<Pid>
 	Now  time.Time // the time now, for the marker's age
 }
