@@ -425,6 +425,8 @@ cmd/swarm/merge.go cmd/swarm/merge_front.go cmd/swarm/merge_checks.go cmd/swarm/
 # merge's red base step (internal/merge's RedBase): the tests that hold its refusals through swarm.sh merge, and
 # nopy_test.sh, which runs the merge fixtures. It comes before the internal/merge/** row, which would take redbase.go.
 internal/merge/redbase*.go	tests/merge_test.sh tests/merge_main_ci_test.sh tests/merge_queue_test.sh tests/merge_requeue_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# ci_gate's gate mode, which CI's release gate (scripts/board-only.sh) runs. It comes before the internal/merge/** row, which would take gate.go.
+internal/merge/gate*.go	tests/board_only_test.sh tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cases/*	tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # flow's cost in Go, its marker and internal/flowcost: the flow sections' tests below, and cost_test.sh,
 # which drives the section through swarm.sh flow.

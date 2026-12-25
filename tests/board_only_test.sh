@@ -12,9 +12,10 @@
 # the gate step run as ci.yml has it: the base's copy of the gate judges the PR, or the PR's when the base has none,
 # and with this checkout's gate as the base's copy, a version-only release on a green main is fast-path. gh is
 # a stub on PATH that logs each call to ${FX}/gh.log and answers main's latest commit from ${FX}/tip, the
-# base's check runs from ${FX}/seq (one line a read, the last repeated) and its check-run count from
+# base's check runs from ${FX}/seq (one line a read, the last repeated; many-pending and many-green are
+# 250 runs, which the stub's GraphQL read counts by state) and its check-run count from
 # ${FX}/count; sleep is a stub that logs each wait. The version-only path reads main's CI with the swarm
-# binary's `_ci-gate head`: SWARMDEV_BIN, which make test builds, or a fake that exits 137, hangs, hangs
+# binary's `_ci-gate gate`: SWARMDEV_BIN, which make test builds, or a fake that exits 137, hangs, hangs
 # deaf to TERM or exits 2 with no line. While that CI runs, the gate waits a bounded time and takes the
 # fast path only on green with main's tip unmoved; each case checks its verdict, why, gh reads and
 # sleeps. With no SWARMDEV_BIN and no go on PATH, or no timeout, it runs everything.
@@ -53,20 +54,33 @@ nth() {
   [[ -n "${line}" && "${line}" != 502 ]] || { echo "gh: HTTP 502" >&2; exit 1; }
   echo "${line}"
 }
-run() { echo '{"total_count":1,"check_runs":[{"name":"test","status":"'"$1"'","conclusion":'"$2"'}]}'; }
+run() { echo '{"total_count":'"${3:-1}"',"check_runs":[{"name":"test","status":"'"$1"'","conclusion":'"$2"'}]}'; }
+# counts <n success> <n in progress> — the GraphQL rollup's counts by state for 250 check runs.
+counts() {
+  local states='[{"state":"SUCCESS","count":'"$1"'},{"state":"IN_PROGRESS","count":'"$2"'}]'
+  echo '{"data":{"repository":{"object":{"statusCheckRollup":{"contexts":{"checkRunCount":250,"checkRunCountsByState":'"${states}"',"statusContextCount":0,"statusContextCountsByState":[]}}}}}}'
+}
 case "$*" in
   "api repos/o/r/commits/main --jq .sha") nth "${FX}/tip" "/commits/main " ;;
   "api repos/o/r/commits/"*"/check-runs?per_page=1 --jq .total_count") cat "${FX}/count" ;;
   "api repos/o/r/commits/"*"/status?per_page=1 --jq .total_count") echo 0 ;;
-  "api --paginate repos/o/r/commits/"*"/check-runs?per_page=100")
+  "api repos/o/r/commits/"*"/check-runs?per_page=100")
     state="$(nth "${FX}/seq" "/check-runs?per_page=100")" || exit 1
+    echo "${state}" > "${FX}/last"
     case "${state}" in
       pending) run in_progress null ;;
       green) run completed '"success"' ;;
       red) run completed '"failure"' ;;
+      many-pending | many-green) run completed '"success"' 250 ;;
       *) echo "stub: no check runs state ${state}" >&2; exit 1 ;;
     esac ;;
   "api --paginate repos/o/r/commits/"*"/status?per_page=100") echo '{"total_count":0,"statuses":[]}' ;;
+  "api graphql "*)
+    case "$(cat "${FX}/last")" in
+      many-pending) counts 248 2 ;;
+      many-green) counts 250 0 ;;
+      *) echo "stub: a GraphQL read after a check-runs read of one page" >&2; exit 1 ;;
+    esac ;;
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
 esac
 STUB
@@ -206,20 +220,25 @@ wait_case "(b) green after a wait, then the tip re-read fails" false 8 1 "cannot
 echo "${BASE}" > "${FX}/tip"; printf 'pending\nred\n' > "${FX}/seq"
 wait_case "pending, then red" false 7 1 "CI on ${BASE:0:7} is red"
 printf 'pending\n502\n' > "${FX}/seq"
-wait_case "(a) pending, then a gh 502 on the check-runs read" false 6 1 "_ci-gate head exited 3"
+wait_case "(a) pending, then a gh 502 on the check-runs read" false 6 1 "_ci-gate gate exited 3"
+# Past 100 check runs, each read is a page of them and one GraphQL read of their counts, no more.
+printf 'pending\nmany-pending\nmany-green\n' > "${FX}/seq"
+wait_case "pending, then 250 check runs running, then green" true 10 2 "2 check runs (in_progress)"
+check "pending, then 250 check runs running, then green: 2 GraphQL reads" \
+  [ "$(grep -c '^api graphql ' "${FX}/gh.log")" = 2 ]
 echo pending > "${FX}/seq"
 wait_case "pending on every try" false 13 4 "after 5 reads 240 s apart, the cap"
 wait_case "pending past the wait's time cap" false 5 1 "after the 4 s cap on the wait" \
   GATE_TRIES=2 GATE_POLL=1 GATE_READ_SECONDS=1 SLEEP_FOR=5
 echo green > "${FX}/seq"
 fake killed 'exit 137'
-wait_case "(c) a SWARMDEV_BIN that exits 137" false 3 0 "_ci-gate head exited 137" SWARMDEV_BIN="${tmp}/killed"
+wait_case "(c) a SWARMDEV_BIN that exits 137" false 3 0 "_ci-gate gate exited 137" SWARMDEV_BIN="${tmp}/killed"
 check "(c) a SWARMDEV_BIN that exits 137: run once" lines "${FX}/runs" 1
 fake hangs "exec '${REAL_SLEEP}' 10"
-wait_case "(d) a read that hangs past GATE_READ_SECONDS" false 3 0 "_ci-gate head took over 1 s" \
+wait_case "(d) a read that hangs past GATE_READ_SECONDS" false 3 0 "_ci-gate gate took over 1 s" \
   SWARMDEV_BIN="${tmp}/hangs" GATE_READ_SECONDS=1
 fake deaf "trap '' TERM; exec '${REAL_SLEEP}' 10"
-wait_case "(d) a read that ignores the timeout's TERM" false 3 0 "_ci-gate head exited 137" \
+wait_case "(d) a read that ignores the timeout's TERM" false 3 0 "_ci-gate gate exited 137" \
   SWARMDEV_BIN="${tmp}/deaf" GATE_READ_SECONDS=1
 fake crashes 'echo "panic: boom" >&2; exit 2'
 wait_case "(f) an exit 2 with no verdict line" false 3 0 "exited 2 with no verdict line" SWARMDEV_BIN="${tmp}/crashes"

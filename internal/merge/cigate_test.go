@@ -227,7 +227,7 @@ func TestEveryModeRunsGhUnderDepsContext(t *testing.T) {
 	args := map[string][]string{
 		"admin": {"main", sha, "squash"}, "age": {"abc1234"}, "base": {"abc1234"},
 		"behind": {sha, "main", "board/", "0"}, "files": {"12", "2"}, "files-status": {"12", "2"},
-		"fixed": {sha, "main", sha, "board/", "test"}, "head": {"abc1234def"},
+		"fixed": {sha, "main", sha, "board/", "test"}, "gate": {"abc1234def"}, "head": {"abc1234def"},
 		mainMode: {sha, "main", "7", "1", "600", "0", "0", "0", filepath.Join(t.TempDir(), "waits")},
 		"merged": {sha, sha, sha}, "methods": {}, "poll": {"7", "abc1234def5678", "-", "-"},
 		"pushed": {"main", sha, "0"}, "queue": {"main", "0"}, "queue-main": {sha, "main", "1", "0"},

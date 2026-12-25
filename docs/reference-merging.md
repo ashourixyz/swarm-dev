@@ -1575,6 +1575,7 @@ exist.
 For swarm-dev's own repo, merge also checks that the release has its five files uploaded and that `prerelease` is at the tag's commit.
 With `merge = human` it waits on your merge.
 In swarm-dev's own repo, while main's CI on a release PR's base still runs, the PR's CI gate (`scripts/board-only.sh`) reads it up to 5 times, 4 minutes apart, and skips the PR's jobs only if it turns green while main's tip is still the base; a red check, a failed or slow read, a moved tip or a fifth read still waiting runs every job.
+Each of those reads costs at most two GitHub reads: once the base has more than 100 check runs, the gate judges them by GitHub's count of each state, read in one GraphQL query, and does not page through them.
 
 Epics can name the release they belong to with `stage: v<x.y.z>`. Once a release is due, `next`
 reads the stages: the epics on the board, whatever their status, the copies `origin/<base>` has of
