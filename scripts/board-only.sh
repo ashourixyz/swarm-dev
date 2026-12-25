@@ -8,16 +8,16 @@
 # tests/board_readme_test.sh checks against templates/. It is fast-path too when the only other path
 # is .claude-plugin/plugin.json, changed in nothing but its version (compared as parsed JSON), that
 # version is MAJOR.MINOR.PATCH and greater than the base's, the base is main's latest commit and main's
-# CI on that commit is green (the swarm binary's `_ci-gate head`): the code being released has to be
+# CI on that commit is green (the swarm binary's `_ci-gate gate`): the code being released has to be
 # the code main tested. The binary is found as bin/lib/binary.sh finds it: SWARMDEV_BIN when set, else
 # one go build of the checkout's ./cmd/swarm into the runner's temp folder, removed on exit; with
 # neither, the PR runs everything. Only this last check starts the binary or go.
 # While main's CI on the base still runs, the gate waits for it, a bounded time, and runs everything
 # on anything but green. It reads the base's check-run and status counts once: a failed read, or a
 # count that is not a whole number or is over GATE_MAX_ITEMS (so a count that grows while CI adds
-# jobs stays in one page of 100), runs everything. It then reads `_ci-gate head` (one page of check
-# runs and one of statuses) up to GATE_TRIES times, GATE_POLL seconds apart, each read under
-# `timeout GATE_READ_SECONDS`, with a KILL KILL_AFTER seconds after its TERM, and stops once
+# jobs stays in one page of 100), runs everything. It then reads `_ci-gate gate` (one page of check
+# runs and one of statuses, as `_ci-gate head` reads them) up to GATE_TRIES times, GATE_POLL seconds
+# apart, each read under `timeout GATE_READ_SECONDS`, with a KILL KILL_AFTER seconds after its TERM, and stops once
 # GATE_TRIES x (GATE_POLL + GATE_READ_SECONDS) seconds have passed. An exit 2 with a verdict line
 # waits for the next read. Exit 0, and then a re-read of main's tip, under the same timeout, that
 # still equals the base, is the one way to the fast path. Red, any other exit (3, a read error;
@@ -29,9 +29,10 @@
 # test-shard and plugin-validate, go-checks, macos-tests, speed, 4 diff-run-shard, diff-run-repeat):
 # each makes at most 1 tip read, 2 count reads, 2 x 5 head reads and 1 tip re-read, 14 GITHUB_TOKEN
 # reads, so 336 per release PR, of the 1,000 an hour the repo's runs share. That holds while the
-# base keeps at most 100 check runs and 100 statuses: the count read leaves 20 of each for the jobs
-# main's CI adds during the wait (its commits carry 52 runs and no status), and past 100 a head read
-# reads one more page per 100, still every page, within its timeout. Past its go build, each job
+# base keeps at most 100 statuses: the count read leaves 20 for those main's CI adds during the wait
+# (its commits carry 52 runs and no status). Past 100 check runs, a gate read judges the base by
+# GitHub's count of each state, one GraphQL read in place of the other pages and the statuses, so
+# it stays at two reads (internal/merge/gate.go). Past its go build, each job
 # holds its runner at most 9 reads of 62 s and 4 sleeps of 240 s, 1,518 s or under 26 min, so 24
 # runners and 24 x 26 = 624 runner minutes at worst. A full run of a release PR (v0.47.1's and
 # v0.47.2's) took 103 to 108 runner minutes and 22 to 24 min; main's push CI took 7 min at the
@@ -58,7 +59,7 @@ POLL_DEFAULT=240              # seconds between reads of main's CI on the base
 TRIES_DEFAULT=5               # reads of main's CI on the base
 READ_SECONDS_DEFAULT=60       # seconds each read may take
 MAX_ITEMS_DEFAULT=80          # check runs, and statuses, the base may have
-HEAD_WAITING=2                # _ci-gate head's exit while a check still runs (internal/merge/head.go)
+HEAD_WAITING=2                # _ci-gate gate's exit while a check still runs, head's (internal/merge/head.go)
 TIMED_OUT=124                 # timeout's exit when the read ran past its limit
 KILL_AFTER=2                  # seconds timeout waits after its TERM before it sends KILL (exit 137)
 
@@ -147,13 +148,13 @@ why="" tries=0 start="${SECONDS}" budget=$(( GATE_TRIES * (GATE_POLL + GATE_READ
 while :; do
   (( SECONDS - start < budget )) || verdict false "${MAIN}'s CI on ${base:0:7} still runs after the ${budget} s cap on the wait: ${why}"
   tries=$((tries + 1)) code=0
-  why="$(bounded "${bin}" _ci-gate head "${GITHUB_REPOSITORY:-}" "${base}")" || code=$?
+  why="$(bounded "${bin}" _ci-gate gate "${GITHUB_REPOSITORY:-}" "${base}")" || code=$?
   case "${code}" in
     0) break ;;
-    "${HEAD_WAITING}") [[ -n "${why}" ]] || verdict false "_ci-gate head exited ${code} with no verdict line, as a crash does" ;;
+    "${HEAD_WAITING}") [[ -n "${why}" ]] || verdict false "_ci-gate gate exited ${code} with no verdict line, as a crash does" ;;
     1) verdict false "${MAIN}'s CI on ${base:0:7} is red: ${why}" ;;
-    "${TIMED_OUT}") verdict false "_ci-gate head took over ${GATE_READ_SECONDS} s to read ${MAIN}'s CI on ${base:0:7} (exit ${code}, the timeout)" ;;
-    *) verdict false "_ci-gate head exited ${code} reading ${MAIN}'s CI on ${base:0:7}: ${why}" ;;
+    "${TIMED_OUT}") verdict false "_ci-gate gate took over ${GATE_READ_SECONDS} s to read ${MAIN}'s CI on ${base:0:7} (exit ${code}, the timeout)" ;;
+    *) verdict false "_ci-gate gate exited ${code} reading ${MAIN}'s CI on ${base:0:7}: ${why}" ;;
   esac
   (( tries < GATE_TRIES )) || verdict false "${MAIN}'s CI on ${base:0:7} still runs after ${tries} reads ${GATE_POLL} s apart, the cap: ${why}"
   echo "board-only: ${MAIN}'s CI on ${base:0:7} still runs (${why}); read ${tries} of ${GATE_TRIES}, the next in ${GATE_POLL} s"
