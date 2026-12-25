@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -158,6 +159,63 @@ func TestVersionText(t *testing.T) {
 			}
 			if got, want := logOf(t, dir), stampCol+"\tcmd\ts\t%7\t"+c.want+"\n"; got != want {
 				t.Errorf("line\n got %q\nwant %q", got, want)
+			}
+		})
+	}
+}
+
+// versionedStore is the real store, but it logs each ReadFile's path in reads.
+type versionedStore struct {
+	store.Files
+	reads *[]string
+}
+
+func (s versionedStore) ReadFile(path string) ([]byte, error) {
+	*s.reads = append(*s.reads, path)
+	return s.Files.ReadFile(path)
+}
+
+// TestNewVersioned writes version= from the caller's value, after the fields, and none for "", where
+// a New beside it on the same project writes plugin.json's 9.9.9; a version the field test refuses is
+// left out with the warning, where readVersion would strip its LF. If NewVersioned read plugin.json,
+// its read shows, or its line carries 9.9.9: a case goes red.
+func TestNewVersioned(t *testing.T) {
+	cases := []struct {
+		name, version string
+		fields        []string
+		want, stderr  string
+	}{
+		{name: "a version", version: "1.0", want: "version=1.0"},
+		{name: "a version after the fields", version: "1.0", fields: []string{"slug=x", "role=code"}, want: "slug=x role=code version=1.0"},
+		{name: "a version ending in an LF", version: "1.0\n", stderr: "append_event: left out version=1.0" + leftOut + "\n"},
+		{name: "no version"},
+		{name: "no version after a field", fields: []string{"slug=x"}, want: "slug=x"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir, root := project(t, `{"version": "9.9.9"}`)
+			var reads []string
+			var stderr bytes.Buffer
+			if err := NewVersioned(versionedStore{reads: &reads}, dir, c.version, &stderr).Append(stamp, "cmd", "s", "ok", c.fields...); err != nil {
+				t.Fatal(err)
+			}
+			if err := New(store.Files{}, dir, root, &bytes.Buffer{}).Append(stamp, "cmd", "s", "ok", c.fields...); err != nil {
+				t.Fatal(err)
+			}
+			tail := ""
+			if c.want != "" {
+				tail = Sep + c.want
+			}
+			newTail := Sep + strings.Join(append(slices.Clip(c.fields), "version=9.9.9"), " ")
+			want := stampCol + "\tcmd\ts\t%7\tok" + tail + "\n" + stampCol + "\tcmd\ts\t%7\tok" + newTail + "\n"
+			if got := logOf(t, dir); got != want {
+				t.Errorf("log\n got %q\nwant %q", got, want)
+			}
+			if len(reads) != 0 {
+				t.Errorf("NewVersioned read %q, want no file", reads)
+			}
+			if stderr.String() != c.stderr {
+				t.Errorf("stderr %q, want %q", stderr.String(), c.stderr)
 			}
 		})
 	}
