@@ -118,8 +118,17 @@ mv "${ROOT}/gone.git" "${ROOT}/origin.git"
 
 # _close-idle-start: the waiter's own command line ends in the pid it waits on. review-a is working, so
 # a waiter runs until this test stops it.
-# waits_on — what review-a's waiter was started with, from its command line.
-waits_on() { ps -ww -o args= -p "$(cat "${P}/.swarm/closing/review-a.pid")" | sed 's/.* _close-when-idle //'; }
+# waits_on — what review-a's waiter was started with, from its command line. The pid file is written
+# when the child forks, before it execs _close-when-idle, so poll (5 s at most) until the exec shows.
+waits_on() {
+  local args="" i
+  for ((i = 0; i < 50; i++)); do
+    args="$(ps -ww -o args= -p "$(cat "${P}/.swarm/closing/review-a.pid" 2>/dev/null)" 2>/dev/null || true)"
+    [[ "${args}" == *" _close-when-idle "* ]] && break
+    sleep 0.1
+  done
+  echo "${args##* _close-when-idle }"
+}
 got="$(arm _close-idle-start review-a w:r "$$")"
 check "_close-idle-start with a pid starts the waiter on it, says so, exits 0 and logs nothing" "yes|0|review-a w:r $$|${before}" \
   "$([[ "${got}" == "review-a closes once this command has exited and its turn has ended;"* ]] && echo yes || echo "${got}")|${got##*|}|$(waits_on)|$(logged)"
