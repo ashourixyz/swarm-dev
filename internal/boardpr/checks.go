@@ -5,6 +5,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -37,6 +38,7 @@ const (
 const (
 	checksStories    = "stories/"
 	checksEpics      = "epics/"
+	checksHLDs       = "hld/"
 	checksFixMain    = fixmain.Prefix + "*" + storyExt
 	checksSwarm      = "/.swarm/"
 	checksCritic     = "/split-critic.json"
@@ -65,7 +67,7 @@ type ChecksIn struct {
 // Checks is board_pr open's checks, from the change list to the split critic,
 // in bash's order and words, each refusal a Refusal: the changes since the base (Changes); a new
 // fix-main story; nothing changed; a story naming two repos; each path's quote check, then its board
-// check; an epic going active with no ticket; one going active above the stage the base allows; a
+// check; a decisions: block that does not read or names no **You:** step; an epic going active with no ticket; one going active above the stage the base allows; a
 // plan writing over another plan's story; and a new split with no critic answer newer than the
 // worktree. It gives the split folder, PROJECT_DIR/.swarm/<epic>, for a scope-<epic> PR that splits
 // its epic, and "" for any other, and the changes.
@@ -85,6 +87,9 @@ func (d Deps) Checks(in ChecksIn) (split, changes string, err error) {
 		return "", "", err
 	}
 	if err := d.checksPaths(files); err != nil {
+		return "", "", err
+	}
+	if err := d.checksDecisions(wt, files); err != nil {
 		return "", "", err
 	}
 	r := epicguard.BoardPRReader{Repo: d.Repo, Store: d.Store, Worktree: wt, BaseBranch: in.Base, Changes: changes}
@@ -251,6 +256,34 @@ func (d Deps) checksRepos(wt, files, reposDir string) error {
 		return nil
 	}
 	return Refusal{Text: "board-pr: " + strings.Join(lines, "; ")}
+}
+
+// checksDecisions refuses a story, epic or HLD the PR adds or changes whose decisions: block does not
+// read (frontmatter.Decisions) or names a step that is none of its **You:** steps
+// (frontmatter.YouSteps): next would never find that answer, and the user's stop would stay. An item is
+// a regular .md file right in the board's stories, epics or hld folder, not its README. It skips one it
+// cannot read: the repos check before it has refused such a story, and the ticket check after it
+// refuses such an epic, each in its own words.
+func (d Deps) checksDecisions(wt, files string) error {
+	for f := range strings.SplitSeq(files, "\n") {
+		dir, name := checksCut(f)
+		folders := []string{d.BoardRel + checksStories, d.BoardRel + checksEpics, d.BoardRel + checksHLDs}
+		if !slices.Contains(folders, dir+"/") || checksExt(f) != checksExtension || name == readme || !d.Store.IsFile(wt+"/"+f) {
+			continue
+		}
+		data, err := d.Store.ReadFile(wt + "/" + f)
+		if err != nil {
+			continue
+		}
+		ds, err := frontmatter.Decisions(data)
+		if err != nil {
+			return Refusal{Text: "board-pr: " + f + ": " + err.Error()}
+		}
+		if bad := frontmatter.DecisionsUnknown(ds, frontmatter.YouSteps(data)); bad != "" {
+			return Refusal{Text: "board-pr: " + f + ": " + bad}
+		}
+	}
+	return nil
 }
 
 // checksCut splits p at its last /, as ${p%/*} and ${p##*/} do: with no /, both are p.

@@ -155,6 +155,7 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   It leaves out an `after:` story (one whose `after:` names its own epic) while that epic is open; once the epic counts as done, the story is the lead's to do.
   It leaves out an escalated one, a held one (its `held` line names it) and one in a `later` or `draft` epic.
   A ready lead story that holds no epic, or only `later` and `draft` ones, gets no line, since the gate lists it.
+  A story whose every **You:** step has a decision is the exception: the gate leaves it out, so it gets a line whatever it holds ([§ Pre-answered decisions](#pre-answered-decisions)).
   With one other epic held, the line names the `later` and `draft` ones too.
   The line comes while a red main's fix-main is the step too, since the lead's own steps start no build.
 - `took-over: this session took the lead at <time> from the session with pid <pid>, which is still open; it ends itself at its next /swarm-dev:swarm`: after the front lines and before the step, in a session that took the lead from one whose process still runs.
@@ -376,6 +377,7 @@ With `max_load = off`, `load_hold` holds nothing, so the tick always starts one.
 Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
 Those lines do not end the wait.
 Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake or a step-up resume held for load, a held review pass whose head moved, a failed step-up its 3 resumes did not start, or a report it could not keep.
+A ready `kind: lead` story or epic's line is `need: lead: <slug> is a ready kind: lead story, an owner's decision`, or `need: lead: <slug> is a ready kind: lead story, the lead's to run, decided: ...` once every **You:** step of it has a decision ([§ Pre-answered decisions](#pre-answered-decisions)).
 A need is printed once while it stands, and again only after it goes away and comes back.
 A lock a dead tick left is the exception: its `need: lock: ...` line comes on every poll until the lead removes the lock, as no tick runs until then.
 A poll whose tick printed a `need:` line still reads the queue, then returns 0, as one with a queue item does.
@@ -1313,6 +1315,38 @@ found as the lead's Stop hook finds it (`hooks/lead-session.sh`): no `SWARM_AGEN
 project. Anywhere else it prints nothing. It never blocks a message.
 Both hooks ask the swarm binary (`_lead-project`) whether a session is the lead's, so a plugin copy with no binary yet gets no reminder.
 
+### Pre-answered decisions
+
+When the user will be away, they can answer a `kind: lead` story's **You:** steps ahead of time.
+The lead writes each answer in the story's `decisions:` block and lands it in a board PR, so a lead on any machine reads it, where a session's memory reaches only that session.
+An epic or an HLD can hold the block too; `board-pr open` checks it there, and `next` acts only on a story's.
+
+The block goes in the front matter, one indented line for each step:
+
+```yaml
+decisions:
+  - 7 2026-12-18 user: go, with step 5's speed rows waived
+  - you-1 2026-12-18 user: 20
+```
+
+A blank line inside the block does not end it.
+Each line is `- <step> <YYYY-MM-DD> <who>: <answer>`: the step's id, the date of the answer, who gave it (one word) and the answer.
+A step's id is the number of the numbered step it starts or sits under, indented: `7` for `7. **You:** run the tag` or `7) **You:** run the tag`, and `3` for a **You:** line indented under `3. Lead: ...`.
+A **You:** step in no numbered step is `you-1`, `you-2` and so on, in the order they come.
+A line counts as a step only when it starts with **You:**, after its indent and any list marker.
+A **You:** line inside a code fence counts too, so a fence read wrong can never hide a step after it.
+Two **You:** lines under one numbered step are one step, and one decision covers both.
+
+Once every **You:** step of a ready `kind: lead` story has a decision, the story is the lead's to run, with no stop for the user:
+
+- the gate, and so `status`'s Waiting on you, leaves it out;
+- `next` gives it a front line whatever it holds, with its decisions before the exit: `lead <slug> is ready[ and holds <epics>], decided: <step> (<who>, <date>): <answer>; ..., exit: do its steps, then swarm.sh finish <slug>`;
+- the drive's need line names the decisions in place of `an owner's decision`.
+
+A story with a step left undecided, or with no **You:** step at all, stays the user's, as before.
+So does one whose block does not read; `board-pr open` refuses such a block, and one that names a step the story does not have.
+A decision covers one named step, never a class of steps: an HLD's `grants:` stay as they are.
+
 ## Commands
 
 **`/swarm-dev:swarm`**
@@ -1364,6 +1398,7 @@ Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as
 It refuses a change outside the board, and never touches the main checkout.
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
 `open` also refuses a story the PR adds or changes whose `repo:` and `touches` name two repos, and names both: the story would open a PR in each, and its review agent reviews only its own repo's.
+`open` also refuses a story, epic or HLD the PR adds or changes whose `decisions:` block has a line it cannot read, names a step twice, or names a step that is none of its **You:** steps ([§ Pre-answered decisions](#pre-answered-decisions)).
 `open scope-<epic>` counts the split critic's `.swarm/<epic>/split-critic.json` as newer than the worktree only when its mtime is in a later whole second than the worktree's `.git`, on every bash.
 `open` warns on stderr for each new `kind: code` story that no plan wrote, and still opens the PR.
 A story with no `kind:` counts too, since it is built as code.

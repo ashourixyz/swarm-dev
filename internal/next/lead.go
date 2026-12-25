@@ -23,6 +23,7 @@ const (
 const (
 	leadLineHead = "lead "
 	leadLineMid  = " is ready and holds "
+	leadLineBare = " is ready"
 	leadLineExit = ", exit: do its steps, then swarm.sh finish "
 )
 
@@ -35,6 +36,9 @@ const (
 // draft). A held one (held_for:) has its held line. A ready lead story that holds
 // no epic, or only epics the user holds, gets no line: the gate lists it, and blocking_leads names no
 // story in such an epic either. With one epic the user does not hold, the line names them all.
+// A story whose every **You:** step has a decision (Opener.Decided) is the lead's to run, with no
+// user stop: the gate leaves it out, so it gets a line whatever it holds, its decisions before its
+// exit (`lead <slug> is ready[ and holds <epics>], decided: ..., exit: ...`).
 func frontLeads(o *unblockscan.Opener) ([]string, error) {
 	var lines []string
 	for _, s := range o.Stories() {
@@ -53,10 +57,22 @@ func frontLeads(o *unblockscan.Opener) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if live {
-			slug := frontSlug(s)
-			lines = append(lines, leadLineHead+slug+leadLineMid+strings.Join(holds, " ")+leadLineExit+slug)
+		decided, err := o.Decided(s)
+		if err != nil {
+			return nil, err
 		}
+		if !live && decided == "" {
+			continue
+		}
+		slug := frontSlug(s)
+		l := leadLineHead + slug + leadLineBare
+		if live {
+			l = leadLineHead + slug + leadLineMid + strings.Join(holds, " ")
+		}
+		if decided != "" {
+			l += ", " + decided
+		}
+		lines = append(lines, l+leadLineExit+slug)
 	}
 	return lines, nil
 }
