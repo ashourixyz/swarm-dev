@@ -4,13 +4,18 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/next"
+	"github.com/redscaresu/swarm-dev/internal/prqueue"
 )
 
 // fixrunTestDir holds one folder per case and expected.tsv, which record.sh wrote from the bash: one
@@ -286,5 +291,61 @@ func TestFixRunStartFails(t *testing.T) {
 	}
 	if !strings.Contains(logs, "wait --lead: run 1 of 2 ended with no main-red logged: it failed\nrun 2 of 2, ") {
 		t.Errorf("log %q: the next poll did not count the run failed and start run 2", logs)
+	}
+}
+
+// If the main-red: line read a row whose run ended with no story, and whose next start a merge held
+// back, as a run still writing it however long the hold lasts, a red main would wait on a story no
+// run writes: this goes red. The run ends before it writes the story; the next poll finds it gone
+// and cannot start another; once FixSeconds have passed since its start the line is the lead's check.
+func TestFixRunEndedRunReadsFailed(t *testing.T) {
+	const sha = "aaaaaaa1111111111111111111111111111111aa"
+	const at = 1765500000
+	proj := t.TempDir()
+	board := filepath.Join(proj, "board")
+	lead := filepath.Join(proj, ".swarm", "lead")
+	for _, d := range []string{filepath.Join(board, "stories"), lead} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(lead, "bases"), []byte("o/r main "+sha+" red "+strconv.Itoa(at)+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := &fixrunTestFake{t: t}
+	run := FixRun{
+		Store: store.Files{}, LeadDir: lead, Project: proj, Home: "/h", Repos: ". o/r", Now: time.Unix(at+10, 0),
+		KeyReds: f.keyReds, Processes: f.processes, SignalGroup: f.signalGroup, Start: f.start,
+	}
+	run.Run()
+	if len(f.starts) != 1 {
+		t.Fatalf("the first poll made starts %q; want one", f.starts)
+	}
+	// The run has ended with no story, and a merge into o/r now holds the next start back.
+	f.stub = [][]string{{"ps", "5000", "bash", "swarm.sh", "merge", "https://github.com/o/r/pull/7"}}
+	run.Now = time.Unix(at+20, 0)
+	run.Run()
+	if len(f.starts) != 1 {
+		t.Fatalf("the merge did not hold the second start: starts %q", f.starts)
+	}
+	r := frontmatter.Reader{Store: store.Files{}, Board: board, ProjectDir: proj}
+	reads := prqueue.MainRedReads{Ready: next.ReadyDeps{Graph: graph.Graph{Reader: r}},
+		FixesFile: filepath.Join(lead, "fixes"), CIData: func(c string) string { return c }, FixBound: FixSeconds * time.Second}
+	red := sha + " o/r main test"
+	for _, c := range []struct {
+		after int64
+		want  string
+	}{
+		{FixSeconds - 1, "wait for fix-main-aaaaaaa, which a fix-main run is writing and next then names first"},
+		{FixSeconds, "read .swarm/lead/fix-main-aaaaaaa.log, as no run wrote fix-main-aaaaaaa, then fix main by hand"},
+	} {
+		reads.Now = func() time.Time { return time.Unix(at+10+c.after, 0) }
+		lines, err := reads.MainRedLines(red, "")
+		if err != nil {
+			t.Fatalf("MainRedLines: %v", err)
+		}
+		if want := []string{"main-red: aaaaaaa o/r main (test), exit: " + c.want}; !slices.Equal(lines, want) {
+			t.Errorf("%d s after the start, MainRedLines() = %q; want %q", c.after, lines, want)
+		}
 	}
 }

@@ -12,10 +12,15 @@ package prqueue
 // Inputs the Go reads differently, none of which a run writes: a repo, base or sha with a backslash,
 // whose escapes awk's -v reads when it looks the head up in LEAD_FIXES; and a sha with a byte past
 // ASCII, which bash under a UTF-8 locale cuts to seven characters where the Go cuts seven bytes.
+//
+// One rule the bash never had: a LEAD_FIXES row with no run running, FixBound past its head's first red
+// read and its last start, reads as failed (mainredFixAge), where bash waited on a run that never came.
 
 import (
 	"errors"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/next"
@@ -32,6 +37,9 @@ const (
 	mainredReview   = "review"       // the status of a story whose PR waits on review
 	mainredFailed   = "failed"       // LEAD_FIXES' state once every fix-main run failed
 	mainredSkip     = "skip"         // LEAD_FIXES' state for a head red only on checks the base does not require
+	mainredRun      = "run"          // LEAD_FIXES' state for a head whose run the last poll saw running
+	mainredFixAt    = 3              // LEAD_FIXES' column for when the head first read red, counted from 0
+	mainredFixStart = 6              // LEAD_FIXES' column for when its last run started, 0 for none
 	mainredFixState = 7              // LEAD_FIXES' state column, counted from 0: awk's $8
 	mainredChecksAt = 5              // LEAD_BASES' first checks column, counted from 0: awk's $6
 	mainredLine     = "main-red: "   // the line's kind
@@ -51,6 +59,10 @@ type MainRedReads struct {
 	BasesFile string
 	FixesFile string
 	CIData    func(checks string) string
+	// Now and FixBound date a LEAD_FIXES row: FixBound is how long a fix-main run may live
+	// (leadstart.FixSeconds), and a row whose run is not running that is older reads as failed.
+	Now      func() time.Time
+	FixBound time.Duration
 }
 
 // MainRedLines is main_red_lines: `main-red: <short sha> <owner/repo> <base> (<red checks>), exit:
@@ -60,7 +72,8 @@ type MainRedReads struct {
 //
 // The rows are each of reds, then each LEAD_BASES row read red whose `<owner/repo> <base>` no row of
 // reds names. A row with no base is skipped. The exit follows fix-main-<short sha>'s story file:
-//   - with no file, LEAD_FIXES' state for the head: failed, a run going or due, or skip or none;
+//   - with no file, LEAD_FIXES' state for the head: failed, a run going or due, or skip or none; a run
+//     due whose row is FixBound old has no run writing the story, and reads as failed (mainredFixAge);
 //   - held_for: set, or escalated: it waits on the lead;
 //   - its build begun (next's OneOffStarted) or in review: wait for it to merge;
 //   - buildable (next's BuildableStory): next names it first, or after the pick's when pick is
@@ -87,7 +100,7 @@ func (r MainRedReads) MainRedLines(reds, pick string) ([]string, error) {
 		file := board + mainredStories + slug + mainredSuffix
 		var exit string
 		if info, err := st.Stat(file); err != nil || !info.Mode().IsRegular() {
-			exit = mainredNoStory(mainredFixRow(fixes, repo, base, sha), short, base)
+			exit = mainredNoStory(r.mainredFixAge(mainredFixRow(fixes, repo, base, sha)), short, base)
 		} else {
 			var err error
 			exit, err = r.mainredStory(file, slug, sha, pick)
@@ -144,7 +157,7 @@ func (r MainRedReads) mainredStory(file, slug, sha, pick string) (string, error)
 }
 
 // mainredNoStory is the exit for a head with no fix-main story, by its LEAD_FIXES state: what
-// main_red_fix wrote for that head this poll.
+// main_red_fix wrote for that head this poll, as mainredFixAge reads it.
 func mainredNoStory(state, short, base string) string {
 	slug := mainredSlug + short
 	switch {
@@ -193,16 +206,37 @@ func mainredRows(reds, bases string) []string {
 	return rows
 }
 
-// mainredFixRow is LEAD_FIXES' state for the head, awk's $8 of the first row whose first three fields
-// are repo, base and sha, or "".
-func mainredFixRow(fixes, repo, base, sha string) string {
+// mainredFixRow is LEAD_FIXES' row for the head, the fields of the first row whose first three are
+// repo, base and sha, or nil.
+func mainredFixRow(fixes, repo, base, sha string) []string {
 	for _, line := range strings.Split(fixes, "\n") {
 		f := mainredFields(line)
 		if mainredField(f, 0) == repo && mainredField(f, 1) == base && mainredField(f, 2) == sha {
-			return mainredField(f, mainredFixState)
+			return f
 		}
 	}
-	return ""
+	return nil
+}
+
+// mainredFixAge is the row's state, awk's $8, or failed for a row whose run is not running (a state
+// but run, skip or failed) once FixBound has passed since the later of the head's first red read and
+// its last run's start. Nothing writes the story then: a run that ended with none, or a start that a
+// merge, an unnamed repo or an unread process list held back, poll after poll. A row whose first red
+// read is no epoch keeps its state.
+func (r MainRedReads) mainredFixAge(f []string) string {
+	state := mainredField(f, mainredFixState)
+	if state == "" || state == mainredRun || state == mainredSkip || state == mainredFailed {
+		return state
+	}
+	at, err := strconv.ParseInt(mainredField(f, mainredFixAt), 10, 64)
+	if err != nil {
+		return state
+	}
+	started, _ := strconv.ParseInt(mainredField(f, mainredFixStart), 10, 64)
+	if r.Now().Sub(time.Unix(max(at, started), 0)) < r.FixBound {
+		return state
+	}
+	return mainredFailed
 }
 
 // mainredFields is line split as awk's default FS splits it.

@@ -24,9 +24,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/leadstart"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 )
 
@@ -154,7 +156,8 @@ func leadLinesMainRed(c *call) int {
 	// "$(red_mains)": the trailing newlines dropped.
 	reds = strings.TrimRight(reds, "\n")
 	dir := c.frame.project + leadLinesDir
-	r := prqueue.MainRedReads{Ready: w.ready(), BasesFile: dir + leadLinesBasesFile, FixesFile: dir + leadLinesFixesFile}
+	r := prqueue.MainRedReads{Ready: w.ready(), BasesFile: dir + leadLinesBasesFile, FixesFile: dir + leadLinesFixesFile,
+		Now: clock.Real, FixBound: leadstart.FixSeconds * time.Second}
 	data := &leadLinesCIData{run: leadLinesReads(c)}
 	data.read(r.MainRedChecks(reds))
 	r.CIData = data.of
