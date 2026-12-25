@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -62,7 +63,14 @@ var (
 	nonfixOid = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 	// nonfixInt is a JSON number Python's json reads as an int: no fraction and no exponent.
 	nonfixInt = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)$`)
+	// nonfixRevertLine is a line of a commit's message that names what it reverts: git revert's
+	// `This reverts commit <sha>` (its full SHA, 1), or GitHub's revert PR body `Reverts <owner/repo>#<n>`
+	// (the repo, 2, and the PR's number, 3).
+	nonfixRevertLine = regexp.MustCompile(`(?m)^(?:This reverts commit ([0-9a-f]{64}|[0-9a-f]{40})\b|Reverts ([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)#([1-9][0-9]*)\b)`)
 )
+
+// nonfixIndexLine starts a patch's index line, which names the blobs on its two sides.
+const nonfixIndexLine = "index "
 
 // nonfixPR is one merged PR as the gate reads it from gh's list: its number, head and author login,
 // "-" for an author gh names none for.
@@ -73,12 +81,13 @@ type nonfixPR struct {
 // NonFixChange is non_fix_change <repo> <from> <ref>, the one definition of a fix for next and merge
 // --release: each change in from..ref that no fix made, one line each, oldest first, and none when
 // every change is a fix. A change is a commit on the first-parent line that touches a file outside
-// the board (Excludes); JudgeChange judges each one, in the own repo with the range's Patch-touches
-// trailers (nonfixAccepts). Its PR comes from one gh pr list of the PRs
-// merged from the day before from's commit date (UTC), through Host under a context made here that
-// ends at the report's deadline (ReportEnd), else after NonFixWait seconds (30 when it is not a
-// whole number from 1 up), or what is left of them when NonFixEnd shares them with an earlier gh
-// call. A deadline under a millisecond away cuts the call at once, and gh never starts.
+// the board (Excludes); JudgeChange judges each one but the two of each revert pair
+// (nonfixRevertPairs), in the own repo with the range's Patch-touches trailers (nonfixAccepts). Its PR
+// comes from one gh pr list of the PRs merged from the day before from's commit date (UTC), through
+// Host under a context made here that ends at the report's deadline (ReportEnd), else after
+// NonFixWait seconds (30 when it is not a whole number from 1 up), or what is left of them when
+// NonFixEnd shares them with an earlier gh call. A deadline under a millisecond away cuts the call at
+// once, and gh never starts.
 //
 // The error, its text the line bash prints on stderr, is for a board outside the repo, a repo that is
 // no <owner>/<repo>, a from or ref git cannot read as a commit (or that starts with -), a commit list
@@ -87,17 +96,18 @@ type nonfixPR struct {
 //
 // The answer comes from the cache (Reads.NonFixGet) under NonFixRule, the repo, BoardRel and both
 // SHAs when it holds one. Else it goes there (Reads.NonFixPut) only when git and gh both answered and
-// every change's judge kept it: no line says no merged PR, no read passed a commit no PR lists, and no
-// change sits at a shallow clone's edge. A range with no change answers nothing and is not cached, as
+// every change's judge and the revert pairs' reads kept it: no line says no merged PR, no read passed a
+// commit no PR lists, no change sits at a shallow clone's edge, and no revert pair's git read failed. A range with no change answers nothing and is not cached, as
 // bash returns before its put.
 func (d Deps) NonFixChange(repo, from, ref string) ([]string, error) {
 	lines, _, err := d.nonfixGate(repo, from, ref)
 	return lines, err
 }
 
-// nonfixGate is NonFixChange with used beside its lines: JudgeChange's `accepted:` line for each
-// Patch-touches trailer a change needed, oldest change first. An answer from the cache names none, so a
-// caller that prints them reads past it (checkFresh).
+// nonfixGate is NonFixChange with used beside its lines: an `accepted:` line for each revert pair it
+// judged neither of (nonfixRevertPairs), then JudgeChange's `accepted:` line for each Patch-touches
+// trailer a change needed, oldest change first. An answer from the cache names none, so a caller that
+// prints them reads past it (checkFresh).
 func (d Deps) nonfixGate(repo, from, ref string) (lines, used []string, err error) {
 	shas, err := d.nonfixShas(repo, from, ref)
 	if err != nil {
@@ -111,16 +121,26 @@ func (d Deps) nonfixGate(repo, from, ref string) (lines, used []string, err erro
 	if err != nil || len(rows) == 0 {
 		return nil, nil, err
 	}
-	// Only the own repo has the touches rule a Patch-touches trailer answers.
+	// Only the own repo has the touches rule a Patch-touches trailer answers; a pair needs two rows.
 	own := d.Own(repo)
+	var log []string
+	logged := false
+	if own || len(rows) > 1 {
+		log, logged = d.nonfixLog(shas[0], shas[1])
+	}
 	var accepts PatchTouches
 	if own {
-		if accepts, err = d.nonfixAccepts(shas[0], shas[1], prs); err != nil {
-			return nil, nil, err
+		if !logged {
+			return nil, nil, nonfixFail("git cannot read the commit messages in " + nonfixRulesCut(shas[0]) + ".." + nonfixRulesCut(shas[1]))
 		}
+		accepts = nonfixAccepts(log, prs)
 	}
-	keep, lines := true, []string{}
-	for _, r := range rows {
+	paired, used, keep := d.nonfixRevertPairs(repo, log, logged, prs, rows)
+	lines = []string{}
+	for i, r := range rows {
+		if paired[i] {
+			continue
+		}
 		line, u, k := d.JudgeChange(own, shas[0], r, accepts)
 		keep, used = keep && k, append(used, u...)
 		if line != "" {
@@ -133,17 +153,23 @@ func (d Deps) nonfixGate(repo, from, ref string) (lines, used []string, err erro
 	return lines, used, nil
 }
 
-// nonfixAccepts is the Patch-touches trailers on from..to's first-parent commits, prs being the range's
-// merged PRs by commit. A trailer counts only on a commit whose PR came from a board/ branch; one on
-// any other PR's commit is left out, and one on a commit prs lacks is kept with no commit. A trailer on
-// two commits names the older.
-func (d Deps) nonfixAccepts(from, to string, prs map[string]nonfixPR) (PatchTouches, error) {
+// nonfixLog is from..to's first-parent commits, newest first, each its full SHA, a newline and its
+// message, from one git log. ok is false when git cannot give them.
+func (d Deps) nonfixLog(from, to string) (log []string, ok bool) {
 	res, answered := d.Git("log", "-z", "--first-parent", "--no-show-signature", "--format=%H%n%B", from+".."+to)
 	if !answered || res.Code != 0 {
-		return nil, nonfixFail("git cannot read the commit messages in " + nonfixRulesCut(from) + ".." + nonfixRulesCut(to))
+		return nil, false
 	}
+	return strings.Split(res.Stdout, "\x00"), true
+}
+
+// nonfixAccepts is the Patch-touches trailers on the range's commits, log as nonfixLog gives them and
+// prs being the range's merged PRs by commit. A trailer counts only on a commit whose PR came from a
+// board/ branch; one on any other PR's commit is left out, and one on a commit prs lacks is kept with no
+// commit. A trailer on two commits names the older.
+func nonfixAccepts(log []string, prs map[string]nonfixPR) PatchTouches {
 	accepts := PatchTouches{}
-	for _, c := range strings.Split(res.Stdout, "\x00") {
+	for _, c := range log {
 		sha, msg, _ := strings.Cut(c, "\n")
 		pr, listed := prs[sha]
 		if listed && !strings.HasPrefix(pr.head, nonfixRulesBoard) {
@@ -158,7 +184,112 @@ func (d Deps) nonfixAccepts(from, to string, prs map[string]nonfixPR) (PatchTouc
 			}
 		}
 	}
-	return accepts, nil
+	return accepts
+}
+
+// nonfixRevertPairs is which of rows a later row of the range takes back out, and is taken back out by:
+// the gate judges neither of a pair. A later change pairs with an earlier one when its message names it
+// (nonfixRevertNames), the change it names is an earlier row of the walk, and their diffs outside the
+// board are each other's reverse (nonfixReverses). Each row is in one pair at most, so a revert of a
+// revert finds the first revert taken and pairs with nothing. log is the range's messages as nonfixLog
+// gives them, logged false when git could not, and prs the merged PRs by commit. used is an `accepted:`
+// line for each pair, in the order of the later rows. keep is false when a git read failed: what it
+// would have paired is judged, and the answer must not be cached.
+func (d Deps) nonfixRevertPairs(repo string, log []string, logged bool, prs map[string]nonfixPR, rows []NonFixRow) (paired []bool, used []string, keep bool) {
+	paired = make([]bool, len(rows))
+	if len(rows) < 2 {
+		return paired, nil, true
+	}
+	if !logged {
+		return paired, nil, false
+	}
+	msgs, at := map[string]string{}, map[string]int{}
+	for _, c := range log {
+		sha, msg, _ := strings.Cut(c, "\n")
+		msgs[sha] = msg
+	}
+	for i, r := range rows {
+		at[r.Change] = i
+	}
+	keep = true
+	for j, later := range rows {
+		if !nonfixRevertable(later) {
+			continue
+		}
+		for _, sha := range nonfixRevertNames(repo, msgs[later.Change], prs) {
+			// The range check: only an earlier row of this walk pairs.
+			i, in := at[sha]
+			if !in || i >= j || paired[i] || !nonfixRevertable(rows[i]) {
+				continue
+			}
+			same, ok := d.nonfixReverses(sha, later)
+			keep = keep && ok
+			if same {
+				paired[i], paired[j] = true, true
+				used = append(used, "accepted: "+nonfixRulesCut(sha)+" #"+rows[i].Number+" reverted by "+
+					nonfixRulesCut(later.Change)+" #"+later.Number)
+				break
+			}
+		}
+	}
+	return paired, used, keep
+}
+
+// nonfixRevertable is whether r can be in a revert pair: it has a merged PR, for the accepted: line, and
+// a first parent to diff against.
+func nonfixRevertable(r NonFixRow) bool {
+	return r.Number != "" && r.Parent != "-"
+}
+
+// nonfixRevertNames is the commits msg says it reverts, in the order msg names them: the full SHA a
+// `This reverts commit <sha>` line names, as git revert writes it, and the merge commit prs gives for the
+// PR a `Reverts <owner>/<repo>#<n>` line names for repo, as GitHub's revert PR writes it. A PR prs does
+// not list names nothing.
+func nonfixRevertNames(repo, msg string, prs map[string]nonfixPR) []string {
+	var names []string
+	for _, m := range nonfixRevertLine.FindAllStringSubmatch(msg, -1) {
+		if m[1] != "" {
+			names = append(names, m[1])
+			continue
+		}
+		if !strings.EqualFold(m[2], repo) {
+			continue
+		}
+		for oid, pr := range prs {
+			if pr.number == m[3] {
+				names = append(names, oid)
+			}
+		}
+	}
+	return names
+}
+
+// nonfixReverses is whether later's diff from its first parent, past the board's excludes, is exactly
+// the diff of earlier, a commit, from its first parent, reversed. Each patch's index lines are left
+// out, as they name the whole files' blobs, which another change to the same file between the two
+// moves. ok is false when git cannot give either diff.
+func (d Deps) nonfixReverses(earlier string, later NonFixRow) (same, ok bool) {
+	back, ok := d.nonfixPatch(earlier, earlier+"^1")
+	if !ok {
+		return false, false
+	}
+	forth, ok := d.nonfixPatch(later.Parent, later.Change)
+	if !ok {
+		return false, false
+	}
+	return back != "" && back == forth, true
+}
+
+// nonfixPatch is git's binary patch from a to b, past the board's excludes, with no rename read and
+// without its index lines.
+func (d Deps) nonfixPatch(a, b string) (string, bool) {
+	args := append([]string{"diff-tree", "-r", "-p", "--binary", "--no-renames", a, b, "--", "."}, d.Excludes...)
+	res, answered := d.Git(args...)
+	if !answered || res.Code != 0 {
+		return "", false
+	}
+	lines := strings.SplitAfter(res.Stdout, "\n")
+	return strings.Join(slices.DeleteFunc(lines, func(l string) bool { return strings.HasPrefix(l, nonfixIndexLine) }), ""), true
 }
 
 // ChangeRows is the rows NonFixChange judges for repo over from..ref: one per change, oldest first,

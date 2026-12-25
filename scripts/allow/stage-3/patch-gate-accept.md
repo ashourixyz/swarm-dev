@@ -8,7 +8,7 @@ kind: fix
 In swarm-dev's own repo the gate now lets through a tests/ file that a board PR's `Patch-touches: #<n> <path>` line names.
 A change to what counts as a fix bumps NonFixRule, so the gate's cache file is now rule4-, with the same answer in it.
 
-The two fixtures that plant a cached answer (gate_next_cached and gate_next_cached_empty) plant it under rule 4 now, so the old tree misses it: it works the answer out, asks gh and writes its own rule3- file.
+The two fixtures that plant a cached answer (gate_next_cached and gate_next_cached_empty) plant it under DIFF_GATE_RULE, which a later rule bump moves past rule 4, so here a tree under rule 4 writes its worked-out answer where the rule 3 tree wrote its own. The entry of the story that last bumped the rule holds the change of a tree that misses the plant to one that reads it, so a stage run makes it once.
 
 ## gate_next_bot_bin files
 
@@ -25,46 +25,34 @@ The two fixtures that plant a cached answer (gate_next_cached and gate_next_cach
 \ No newline at end of file
 ```
 
-## gate_next_cached stdout
-
-```diff
--release
--origin/main has 1 commit(s) since v1.2.0 that change files outside the board, and every one is a fix: cut v1.2.1, a patch
-+retro v1.3.0
-+origin/main has 1 commit(s) since v1.2.0 that change files outside the board, and c2674f2 #99 story/ghost: docs/stories/ghost.md had no fix: true before the merge is no fix, so the release is a minor, and v1.3.0 has no done retro file (no docs/retros/v1.3.0.md at origin/main): open retro-v1-3-0 (kind: lead), then swarm.sh retro --since v1.2.0
-```
-
 ## gate_next_cached files
 
 ```diff
 -written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-c2674f22d1cb9ed19c591beac1ac34373a0efab7.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-c2674f22d1cb9ed19c591beac1ac34373a0efab7.json
 ```
 
-## gate_next_cached calls:fg
+## gate_next_cached file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-c2674f22d1cb9ed19c591beac1ac34373a0efab7.json
 
 ```diff
--gh pr list --repo ashourixyz/swarm-dev --state merged --search merged:\>=2026-10-31 --json number\,headRefName\,mergeCommit\,author --limit 1000
-```
-
-## gate_next_cached_empty stdout
-
-```diff
--retro v1.3.0
--origin/main has 1 commit(s) since v1.2.0 that change files outside the board, and 1a1fc20 #3 story/s9: docs/stories/s9.md had no fix: true or port: true before the merge is no fix, so the release is a minor, and v1.3.0 has no done retro file (no docs/retros/v1.3.0.md at origin/main): open retro-v1-3-0 (kind: lead), then swarm.sh retro --since v1.2.0
-+release
-+origin/main has 1 commit(s) since v1.2.0 that change files outside the board, and every one is a fix: cut v1.2.1, a patch
+^
++""
+\ No newline at end of file
 ```
 
 ## gate_next_cached_empty files
 
 ```diff
 -written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-1a1fc20228fb2008dad2a44c7121fc59f5fbf1b3.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-1a1fc20228fb2008dad2a44c7121fc59f5fbf1b3.json
 ```
 
-## gate_next_cached_empty calls:fg
+## gate_next_cached_empty file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-1a1fc20228fb2008dad2a44c7121fc59f5fbf1b3.json
 
 ```diff
--gh pr list --repo ashourixyz/swarm-dev --state merged --search merged:\>=2026-10-31 --json number\,headRefName\,mergeCommit\,author --limit 1000
+^
++"1a1fc20 #3 story/s9: docs/stories/s9.md had no fix: true or port: true before the merge"
+\ No newline at end of file
 ```
 
 ## gate_next_dependabot files

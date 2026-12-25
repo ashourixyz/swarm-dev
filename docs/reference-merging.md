@@ -1746,6 +1746,10 @@ The line counts only on a first-parent commit of the base, after origin's tag `v
 A file with no line still refuses the patch, and no line lets through a change that is neither a fix nor from a `port: true` story.
 `next` reads the same lines, so it offers the patch once the board PR is on the base.
 `merge --release` prints each line it used before its pass line, as `accepted: #<n> <path> (Patch-touches in <commit>)`.
+The gate judges neither change of a revert pair: a change, and a later change in the range whose message names it and whose diff outside the board is exactly its diff reversed.
+The message names it as git revert does (`This reverts commit <full sha>`) or as GitHub's revert PR does (`Reverts <owner>/<repo>#<n>`), and the diffs are compared without their index lines.
+A change is in one pair at most, so a revert of a revert is judged on its own, and a read that fails pairs nothing.
+`merge --release` prints `accepted: <sha7> #<n> reverted by <sha7> #<m>` for each pair before its pass line.
 [lead-by-hand.md](lead-by-hand.md#letting-a-patch-past-an-unlisted-test-file) has the steps.
 Once a feature lands, no patch can go out until the next minor, which needs its retro.
 In swarm-dev's own repo, `swarm.sh merge` warns when it merges a story PR that will force this.
