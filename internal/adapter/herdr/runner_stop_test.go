@@ -91,7 +91,7 @@ func runnerStopField(t *testing.T, log, key string) int {
 }
 
 // runnerStopCancel runs c under r with Ctx set and a long bound, cancels Ctx once the stub is ready,
-// and gives how long the call took after the cancel and the stub's log then.
+// and gives how long the call took from the cancel and the stub's log then.
 func runnerStopCancel(t *testing.T, c runnerStopCase, r Runner, log string) (time.Duration, string) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -103,8 +103,11 @@ func runnerStopCancel(t *testing.T, c runnerStopCase, r Runner, log string) (tim
 		close(done)
 	}()
 	runnerStopLog(t, log)
-	cancel()
+	// start is read before the cancel: exec's WaitDelay timer starts in exec's own goroutine once Ctx
+	// is done, which can run before a read taken after cancel returns, so a KILL at Grace would read
+	// as a hair under it.
 	start := time.Now()
+	cancel()
 	select {
 	case <-done:
 	case <-time.After(killBound):
