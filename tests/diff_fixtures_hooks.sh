@@ -35,8 +35,8 @@ hook_event() {
     "cwd": sys.argv[2], "stop_hook_active": False, "prompt": "go on"}))' "$1" "${ROOT}/proj"
 }
 
-# merge-guard.sh refuses a raw merge (exit 2, and an incident line in .swarm/events.tsv); `ls` takes
-# its fast path. Neither calls gh or herdr. Each first runs guard_built (tests/diff_fixtures_guard.sh), so
+# merge-guard.sh refuses a raw merge (exit 2, and an incident line in .swarm/events.tsv) and passes `ls`,
+# each through the binary's _guard, which the hook runs on every call. Neither calls gh or herdr. Each first runs guard_built (tests/diff_fixtures_guard.sh), so
 # each tree runs its own binary.
 fx_hook_guard_merge() { hook_project; guard_built; hook_run merge-guard.sh "$(hook_bash 'gh pr merge 7 --squash')"; }
 fx_hook_guard_ls() { hook_project; guard_built; hook_run merge-guard.sh "$(hook_bash ls)"; }

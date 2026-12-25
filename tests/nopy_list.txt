@@ -65,6 +65,33 @@ reader_release_body python3 awk sed perl curl tr
 reader_retro_body python3 awk sed perl curl
 release_upgrade_body python3 awk sed perl curl tr
 grants_body python3 awk sed perl
+guard_bash_c python3 awk sed perl curl tr
+guard_heredoc_sh python3 awk sed perl curl tr
+guard_merge_joined python3 awk sed perl curl tr
+guard_echo python3 awk sed perl curl tr
+guard_cd_semicolon python3 awk sed perl curl tr
+guard_agent_stash python3 awk sed perl curl tr
+guard_agent_pkill python3 awk sed perl curl tr
+guard_lead_stop python3 awk sed perl curl tr
+guard_agent_checks_watch python3 awk sed perl curl tr
+guard_agent_checks_timeout python3 awk sed perl curl tr
+guard_agent_make_test python3 awk sed perl curl tr
+guard_story_merge python3 awk sed perl curl tr
+guard_story_merge_outside python3 awk sed perl curl tr
+guard_worktree_merge python3 awk sed perl curl tr
+guard_outside python3 awk sed perl curl tr
+guard_bad_json python3 awk sed perl curl tr
+guard_list_input python3 awk sed perl curl tr
+guard_nested_1000 python3 awk sed perl curl tr
+guard_nested_20 python3 awk sed perl curl tr
+guard_nopy_reset python3 awk sed perl curl tr
+guard_nopy_pkill python3 awk sed perl curl tr
+guard_nopy_ls python3 awk sed perl curl tr
+guard_nobin_reset python3 awk sed perl curl tr go
+guard_nobin_pkill python3 awk sed perl curl tr go
+guard_nobin_ls python3 awk sed perl curl tr go
+guard_nobin_merge python3 awk sed perl curl tr go
+guard_fresh_bin python3 awk sed perl curl tr
 costs_diff_body python3 awk sed perl
 findings_body python3 awk sed perl
 fix_main_body python3 awk sed perl
@@ -103,6 +130,8 @@ tidy_board_body python3 awk sed perl
 waiting_agents_body python3
 resend_box_body python3
 hook_idle python3 sed
+hook_guard_merge python3 awk sed perl curl tr
+hook_guard_ls python3 awk sed perl curl tr
 hook_stop python3 perl mktemp date
 hook_stop_kept python3 perl mktemp date
 hook_stop_kept_blocked python3 perl mktemp date

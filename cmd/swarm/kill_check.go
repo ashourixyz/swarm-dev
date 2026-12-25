@@ -21,8 +21,8 @@ const (
 const killCheckRefused = 3
 
 func init() {
-	// hooks/merge-guard.sh runs it with no frame, once for each simple command with a kill, pkill or
-	// killall word.
+	// It runs with no frame, on the words of one simple command with a kill, pkill or killall word. No
+	// hook runs it: hooks/merge-guard.sh runs _guard, which calls guard.StopKill in process.
 	register("_kill-check", entry{run: killCheck})
 }
 

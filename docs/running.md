@@ -308,6 +308,7 @@ A TERM, HUP or INT to `swarm.sh update` (Ctrl-C sends an INT) stops the `claude`
 Restart Claude Code afterwards.
 
 After a plain `claude plugin update`, run `swarm.sh version` yourself once Claude Code has restarted.
+Until then the new copy has no binary, so its merge guard cannot run and refuses by word: a call that says merge, and in a swarm project the commands that lose work ([reference-merging.md](reference-merging.md#merging)).
 When it can neither fetch nor build the binary, it says why after its version line, in one line that starts `binary:` and then any error Go printed, and still exits 0.
 It then skips the check for a newer version, so it prints no WARNING until the binary is there: fix what the `binary:` line says first.
 The next `swarm.sh` call tries again.

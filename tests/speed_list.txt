@@ -48,6 +48,8 @@ handover
 herdr_events_idle
 hold
 hook_idle
+hook_guard_merge
+hook_guard_ls
 hook_stop
 hook_stop_agent
 hook_stop_kept

@@ -42,7 +42,7 @@ const guardPanicked = "merge-guard: cannot judge: the guard panicked: "
 const guardIncident = "incident"
 
 func init() {
-	// hooks/merge-guard.sh is to run it with no frame, the hook's call on stdin; no bash calls it.
+	// hooks/merge-guard.sh runs it with no frame on every Bash and Monitor call, the hook's call on stdin.
 	register("_guard", entry{run: func(c *call) int { return guardEntry(c, guard.Rules()) }})
 }
 

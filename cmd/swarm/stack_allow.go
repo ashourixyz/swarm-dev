@@ -34,7 +34,8 @@ const stackAllowCannotRead = 1
 
 func init() {
 	// The story entry (story.go) runs set in process, and restack_children (bin/lib/lifecycle.sh) add,
-	// through binary_run, which hands over the frame; hooks/merge-guard.sh runs check with no frame.
+	// through binary_run, which hands over the frame; check runs with no frame, and no hook runs it:
+	// _guard calls stackAllowRefusal in process.
 	register("_stack-allow", entry{run: stackAllow})
 }
 

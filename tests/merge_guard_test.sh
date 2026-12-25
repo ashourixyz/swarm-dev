@@ -3,8 +3,9 @@
 # project it exits 2 on the raw merges it knows (gh pr merge, gh api, graphql, through a shell, eval,
 # an interpreter, a pipe or a file, spelled through quotes or not) and on swarm.sh merge joined to
 # another command, and lets a lone swarm.sh merge and plain mentions through; outside one it allows
-# everything. A call that says merge is refused when the check cannot run, and so, by word, is a command
-# that loses work in a swarm project; the word match's merge word is the fast path's. It also blocks a cd before
+# everything. When the guard cannot run (no binary, one that cannot run, exits other than 0 or with its
+# answer, or cannot judge), a call that says merge is refused, and so, by word, is a command that loses
+# work in a swarm project, each in one line naming the cause and the fix. It also blocks a cd before
 # ;, git checkout over uncommitted changes, git reset --hard, restore or clean dropping work in a swarm
 # project's main checkout and, for a swarm agent, git moving the main checkout, a kill by pattern or
 # of every process, a make test with no TESTS= where scripts/select-tests.sh runs and a merge of another
@@ -20,8 +21,8 @@ unset SWARM_AGENT  # the lead's session unless a case sets it
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOOK="${REPO}/hooks/merge-guard.sh"
-# Under /tmp, not ${TMPDIR}: the fast path skips a call that never says merge, so no path in a call
-# may say it, or every case would reach the parser whatever its command.
+# Under /tmp, not ${TMPDIR}: no path in a call may say merge, or every case would be a call that says
+# merge, which the guard fails closed on and the wrapper refuses when the guard cannot run.
 tmp="$(mktemp -d /tmp/guard.XXXXXX)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
@@ -161,12 +162,12 @@ check "  ... a fallback reviewer (role review-fallback) logs no slug=" \
   test "$(SWARM_AGENT=fallback-abc logged "" "gh pr merge 7")" == "2/1/merge-blocked: gh pr merge/role=review-fallback version=${VERSION}"
 check "  ... a builder named s1abc, story s1abc or 1abc, logs no slug=" \
   test "$(SWARM_AGENT=s1abc logged "" "gh pr merge 7")" == "2/1/merge-blocked: gh pr merge/role=code version=${VERSION}"
-# A field the hook cannot read is left out, and the block still exits 2 and logs: the reads run inside
-# the Blocked handler, where a raise would exit 1, and the wrapper then lets through a call that does not
-# say merge. plugin <dir> [<plugin.json text>] copies the hook into <dir>/hooks, beside a plugin.json
+# A field the guard cannot read is left out, and the block still exits 2 and logs: were the reads to fail
+# the guard, the wrapper would let through a call that does not say merge. plugin <dir> [<plugin.json
+# text>] copies the hook into <dir>/hooks and bin/lib/binary.sh into <dir>/bin/lib, beside a plugin.json
 # holding the text, or none, and prints the command that runs it.
 plugin() {
-  mkdir -p "$1/hooks" "$1/.claude-plugin" && cp "${HOOK}" "$1/hooks/"
+  mkdir -p "$1/hooks" "$1/bin/lib" "$1/.claude-plugin" && cp "${HOOK}" "$1/hooks/" && cp "${REPO}/bin/lib/binary.sh" "$1/bin/lib/"
   [[ $# -lt 2 ]] || printf '%s' "$2" > "$1/.claude-plugin/plugin.json"
   echo "bash '$1/hooks/merge-guard.sh'"
 }
@@ -195,14 +196,14 @@ check "a .claude/swarm/ with no config is a project" exits "${Q}" 2 "gh pr merge
 check "its story worktree, with no .claude, is guarded" exits "${ROOT}/plain-wt/s" 2 "gh pr merge 7"
 check "  ... and logs to the main checkout" test "$(wc -l < "${Q}/.swarm/events.tsv" | tr -d ' ')" -eq 2
 
-# Once a call says merge the guard fails closed: no python3, input it cannot read, a call too big
-# for an environment variable. When python3 cannot run the check, the hook also refuses by word the
-# commands that lose work in a swarm project; tests/guard_lose_forms_test.sh has each of them.
-feed() { local rc=0; PATH="${2:-${PATH}}" "${BASH}" "${HOOK}" < "$1" >/dev/null 2>&1 || rc=$?; echo "${rc}"; } # <file> [PATH]
-# feed_err <file> [PATH] — what the hook prints on stderr, fed <file>.
-feed_err() { PATH="${2:-${PATH}}" "${BASH}" "${HOOK}" < "$1" 2>&1 >/dev/null || true; }
-mkdir -p "${ROOT}/nopy" && for b in cat sed tr; do printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "${b}")" > "${ROOT}/nopy/${b}"; chmod +x "${ROOT}/nopy/${b}"; done
+# Once a call says merge the guard fails closed: input it cannot read, a call too big for an environment
+# variable. When the guard cannot run, the wrapper refuses by word a call that says merge and, in a swarm
+# project, the commands that lose work; tests/guard_lose_forms_test.sh has each of them.
+feed() { local rc=0; "${BASH}" "${HOOK}" < "$1" >/dev/null 2>&1 || rc=$?; echo "${rc}"; } # <file>
+# feed_err <file> — what the hook prints on stderr, fed <file>.
+feed_err() { "${BASH}" "${HOOK}" < "$1" 2>&1 >/dev/null || true; }
 printf '{"cwd": "%s", "tool_input": {"command": "git merge x"}}' "${OUT}" > "${ROOT}/says-merge.json"
+printf '{"cwd": "%s", "tool_input": {"command": "gh pr merge 7"}}' "${P}" > "${ROOT}/raw.json"
 printf '{"tool_input": {"command": "ls"}}' > "${ROOT}/ls.json"
 printf '{"cwd": "%s", "tool_input": {"command": "git checkout -- f"}}' "${W}" > "${ROOT}/says-git.json"
 printf '{"cwd": "%s", "tool_input": {"command": "git checkout -- f"}}' "${OUT}" > "${ROOT}/says-git-out.json"
@@ -211,47 +212,101 @@ python3 -c 'import json, sys
 for c in ("gh pr merge 7 # ", "echo \"gh pr merge 7\" # "):
     print(json.dumps({"cwd": sys.argv[1], "tool_input": {"command": c + "x" * 3000000}}))' "${P}" > "${ROOT}/big.jsonl"
 head -1 "${ROOT}/big.jsonl" > "${ROOT}/big-merge.json"; tail -1 "${ROOT}/big.jsonl" > "${ROOT}/big-echo.json"
-check "with no python3 a call that says merge is refused" test "$(feed "${ROOT}/says-merge.json" "${ROOT}/nopy")" == 2
-check "  ... and one that does not passes" test "$(feed "${ROOT}/ls.json" "${ROOT}/nopy")" == 0
-check "  ... but git checkout -- f in a swarm project is refused, by word" test "$(feed "${ROOT}/says-git.json" "${ROOT}/nopy")" == 2
-check "  ... in one line that names the cause and the word" test "$(feed_err "${ROOT}/says-git.json" "${ROOT}/nopy")" == "merge-guard: python3 is missing, so git checkout is refused"
-check "  ... and outside a swarm project it passes" test "$(feed "${ROOT}/says-git-out.json" "${ROOT}/nopy")" == 0
 check "input it cannot read that says merge is refused" test "$(feed "${ROOT}/bad.json")" == 2
 check "a 3 MB raw merge is refused" test "$(feed "${ROOT}/big-merge.json")" == 2
-check "a 3 MB mention reaches the check and passes" test "$(feed "${ROOT}/big-echo.json")" == 0
+check "a 3 MB mention reaches the guard and passes" test "$(feed "${ROOT}/big-echo.json")" == 0
 
-# The rules read the command alone, never the cwd or description. A python3 that exits 1 refuses
-# any call that reaches it and says merge and, in a swarm project, one that says a word that loses work.
-mkdir -p "${ROOT}/badpy" && printf '#!/bin/sh\nexit 1\n' > "${ROOT}/badpy/python3" && chmod +x "${ROOT}/badpy/python3"
+# The routes where the guard cannot run. On each, ls passes and a raw merge is refused in one line that
+# names the cause and the fix. NOB is an installed copy with no binary (no .git), NOG a git checkout with
+# none, and NOQ an installed copy whose binary_present answers 2 with its line, as it does on macOS for a
+# binary that carries the quarantine mark; the rest are SWARMDEV_BIN stubs.
+NOB="${ROOT}/nobin"; NOG="${ROOT}/nogit"; NOQ="${ROOT}/quarantine"
+for d in "${NOB}" "${NOG}" "${NOQ}"; do plugin "${d}" '{"version": "1.2.3"}' > /dev/null; done
+git -C "${NOG}" init -q
+printf '#!/bin/sh\nexit 0\n' > "${NOQ}/swarm" && chmod +x "${NOQ}/swarm"
+QLINE="${NOQ}/swarm carries macOS's quarantine mark (com.apple.quarantine), so swarm.sh did not run it: delete it"
+printf 'binary_present() { echo "binary: %s" >&2; return 2; }\n' "${QLINE}" >> "${NOQ}/bin/lib/binary.sh"
+# stub <name> <sh body> — ${ROOT}/stub-<name>, a binary that runs <body>.
+stub() { printf '#!/bin/sh\n%s\n' "$2" > "${ROOT}/stub-$1" && chmod +x "${ROOT}/stub-$1"; }
+stub exit1 'exit 1'
+stub panic 'echo "panic: runtime error: index out of range" >&2; exit 2'
+stub nocmd "echo \"swarm: the binary has no command '_guard'\" >&2; exit 2"
+JUDGE="cannot judge: git ran past the guard's bound of 10s"
+stub judge "echo \"merge-guard: ${JUDGE}\" >&2; exit 3"
+FIX_BIN="set SWARMDEV_BIN to a swarm binary that runs, or unset it"
+# on <hook> <file> [env word...] — <hook>'s stderr, fed <file>, then its exit code on a line of its own, run
+# under env with the words (-u NAME, NAME=value).
+on() {
+  local hook="$1" file="$2" err rc=0; shift 2
+  err="$(env "$@" "${BASH}" "${hook}" < "${file}" 2>&1 >/dev/null)" || rc=$?
+  printf '%s\nexit %s\n' "${err}" "${rc}"
+}
+# cannot <route> <hook> <cause> <fix> [env word...] — on that route ls passes, and a raw merge is refused in
+# the cannot-run line.
+cannot() {
+  local route="$1" hook="$2" cause="$3" fix="$4"; shift 4
+  check "${route}: ls passes" test "$(on "${hook}" "${ROOT}/ls.json" "$@")" == $'\nexit 0'
+  check "${route}: a raw merge is refused in one line, naming the cause and the fix" test "$(on "${hook}" "${ROOT}/raw.json" "$@")" \
+    == "merge-guard: the guard cannot run (${cause}), so a call that says merge is refused: ${fix}"$'\nexit 2'
+}
+cannot "an installed copy with no binary" "${NOB}/hooks/merge-guard.sh" \
+  "no swarm binary: SWARMDEV_BIN is unset and ${NOB} is not a git checkout" "run swarm.sh version, which fetches it" -u SWARMDEV_BIN
+cannot "a git checkout with no binary" "${NOG}/hooks/merge-guard.sh" \
+  "no swarm binary: SWARMDEV_BIN is unset and ${NOG}/swarm is not an executable file" "run go build ./cmd/swarm in ${NOG}" -u SWARMDEV_BIN
+cannot "an installed copy whose binary_present answers 2" "${NOQ}/hooks/merge-guard.sh" "${QLINE}" \
+  "delete ${NOQ}/swarm, then run swarm.sh version" -u SWARMDEV_BIN
+cannot "a binary that exits 1" "${HOOK}" "the swarm binary exited 1" "${FIX_BIN}" "SWARMDEV_BIN=${ROOT}/stub-exit1"
+cannot "a binary that panics and exits 2" "${HOOK}" "the swarm binary exited 2" "${FIX_BIN}" "SWARMDEV_BIN=${ROOT}/stub-panic"
+cannot "an older binary with no _guard, which exits 2" "${HOOK}" "the swarm binary exited 2" "${FIX_BIN}" "SWARMDEV_BIN=${ROOT}/stub-nocmd"
+cannot "a binary that cannot judge the call, exit 3" "${HOOK}" "${JUDGE}" "${FIX_BIN}" "SWARMDEV_BIN=${ROOT}/stub-judge"
+check "  ... which counts it as inside a swarm project, with no git of the wrapper's own: git checkout -- f from outside one is refused" \
+  test "$(on "${HOOK}" "${ROOT}/says-git-out.json" "SWARMDEV_BIN=${ROOT}/stub-judge")" \
+  == "merge-guard: the guard cannot run (${JUDGE}), so git checkout is refused: ${FIX_BIN}"$'\nexit 2'
+# With no binary, the lose-work words are refused in a swarm project alone.
+NOB_LINE="merge-guard: the guard cannot run (no swarm binary: SWARMDEV_BIN is unset and ${NOB} is not a git checkout), so"
+check "with no binary a call that says merge is refused" \
+  test "$(on "${NOB}/hooks/merge-guard.sh" "${ROOT}/says-merge.json" -u SWARMDEV_BIN)" == "${NOB_LINE} a call that says merge is refused: run swarm.sh version, which fetches it"$'\nexit 2'
+check "  ... and git checkout -- f in a swarm project is refused, by word, in one line that names the cause, the word and the fix" \
+  test "$(on "${NOB}/hooks/merge-guard.sh" "${ROOT}/says-git.json" -u SWARMDEV_BIN)" == "${NOB_LINE} git checkout is refused: run swarm.sh version, which fetches it"$'\nexit 2'
+check "  ... and outside a swarm project it passes" test "$(on "${NOB}/hooks/merge-guard.sh" "${ROOT}/says-git-out.json" -u SWARMDEV_BIN)" == $'\nexit 0'
+
+# The rules read the command alone, never the cwd or description. A binary that exits 1 refuses any call
+# that says merge and, in a swarm project, one that says a word that loses work.
 printf '{"cwd": "%s/github.com/merge-cd", "tool_input": {"command": "ls github.com/abcd", "description": "merge, then cd and git"}}' "${ROOT}" > "${ROOT}/says-none.json"
 printf '{"cwd": "%s", "tool_input": {"command": "git status", "description": "before the merge"}}' "${W}" > "${ROOT}/desc-merge.json"
-check "a call that says merge, git and cd only in its cwd and description skips the check" test "$(feed "${ROOT}/says-none.json" "${ROOT}/badpy:${PATH}")" == 0
-check "a git status whose description says merge passes a python3 that exits 1" test "$(feed "${ROOT}/desc-merge.json" "${ROOT}/badpy:${PATH}")" == 0
-check "a python3 that exits 1 refuses a call that says merge, naming the exit" \
-  test "$(feed_err "${ROOT}/says-merge.json" "${ROOT}/badpy:${PATH}")" == "merge-guard: the check exited 1, so a call that says merge is refused"
-check "  ... and git checkout -- f in a swarm project, by word" test "$(feed "${ROOT}/says-git.json" "${ROOT}/badpy:${PATH}")" == 2
-check "  ... in one line that names the exit and the word" \
-  test "$(feed_err "${ROOT}/says-git.json" "${ROOT}/badpy:${PATH}")" == "merge-guard: the check exited 1, so git checkout is refused"
-check "  ... but not outside a swarm project" test "$(feed "${ROOT}/says-git-out.json" "${ROOT}/badpy:${PATH}")" == 0
-# The word match's merge word is the fast path's. SAYSPY's python3 only records the says the hook hands it and
-# exits 1, so the hook refuses a call as one that says merge exactly when the fast path said merge. Each case
-# is a command as the call's JSON holds it, after git, so that it reaches that python3: merge and MERGE with,
-# in one gap between two letters, the quotes and backslashes the fast path reads through or parts words at.
-SAYSPY="${ROOT}/sayspy"
-# shellcheck disable=SC2016 # $4 is the stub's own
-mkdir -p "${SAYSPY}" && printf '#!/bin/sh\necho "$4" > "%s/says"\nexit 1\n' "${ROOT}" > "${SAYSPY}/python3" && chmod +x "${SAYSPY}/python3"
-# agrees <command, as JSON holds it> — the fast path says merge and the hook refuses git <command> as a call
-# that says merge, or it says other and the hook passes the call, which is outside every swarm project.
+EXIT1="SWARMDEV_BIN=${ROOT}/stub-exit1"
+check "a call that says merge, git and cd only in its cwd and description passes a binary that exits 1" test "$(on "${HOOK}" "${ROOT}/says-none.json" "${EXIT1}")" == $'\nexit 0'
+check "a git status whose description says merge passes a binary that exits 1" test "$(on "${HOOK}" "${ROOT}/desc-merge.json" "${EXIT1}")" == $'\nexit 0'
+check "a binary that exits 1 refuses git checkout -- f in a swarm project, by word, in one line that names the exit and the word" \
+  test "$(on "${HOOK}" "${ROOT}/says-git.json" "${EXIT1}")" == "merge-guard: the guard cannot run (the swarm binary exited 1), so git checkout is refused: ${FIX_BIN}"$'\nexit 2'
+check "  ... but not outside a swarm project" test "$(on "${HOOK}" "${ROOT}/says-git-out.json" "${EXIT1}")" == $'\nexit 0'
+# The merge word gives the says the wrapper hands the guard. SAYS is a binary that records the says it is
+# handed and exits 1, so the wrapper then refuses the call as one that says merge exactly when it handed it
+# merge. Each case is a command as the call's JSON holds it, after git: merge and MERGE with, in one gap
+# between two letters, the quotes and backslashes the word is read through or parted at. plain_says is the
+# reading the merge word keeps: JSON's \n, \r, \t, \v and \f and env -S's \_ part words, and the quotes and
+# backslashes go.
+SAYS="${ROOT}/says-bin"
+# shellcheck disable=SC2016 # $2 is the stub's own
+printf '#!/bin/sh\necho "$2" > "%s/says"\nexit 1\n' "${ROOT}" > "${SAYS}" && chmod +x "${SAYS}"
+# plain_says <command, as JSON holds it> — merge when that reading of it says merge, in either case, else other.
+plain_says() {
+  local plain
+  plain="$(printf '%s' "$1" | sed 's/\\[nrtvf_]/ /g' | tr -d "\"'\\\\")"
+  if [[ ${plain} == *[Mm][Ee][Rr][Gg][Ee]* ]]; then echo merge; else echo other; fi
+}
+# agrees <command, as JSON holds it> — the wrapper hands the guard plain_says' answer for git <command>, and
+# refuses it as a call that says merge for merge and passes it for other, outside every swarm project.
 agrees() {
   local err says=""
   rm -f "${ROOT}/says"
   printf '{"cwd": "%s", "tool_input": {"command": "git %s"}}' "${OUT}" "$1" > "${ROOT}/agree.json"
-  err="$(feed_err "${ROOT}/agree.json" "${SAYSPY}:${PATH}")"
+  err="$(SWARMDEV_BIN="${SAYS}" feed_err "${ROOT}/agree.json")"
   [[ ! -f "${ROOT}/says" ]] || says="$(cat "${ROOT}/says")"
+  [[ "${says}" == "$(plain_says "git $1")" ]] || return 1
   case "${says}" in
-    merge) [[ "${err}" == "merge-guard: the check exited 1, so a call that says merge is refused" ]] ;;
+    merge) [[ "${err}" == "merge-guard: the guard cannot run (the swarm binary exited 1), so a call that says merge is refused: ${FIX_BIN}" ]] ;;
     other) [[ -z "${err}" ]] ;;
-    *) return 1 ;;
   esac
 }
 for letters in "m e r g e" "M E R G E"; do
@@ -259,10 +314,17 @@ for letters in "m e r g e" "M E R G E"; do
   # shellcheck disable=SC1003 # each word is the JSON's own text, a lone backslash among them
   for j in '\"' "''" '\\' '\' '\\\"' '\"\\' '\n' '\\t' '\\_'; do
     for c in "${l1}${j}${l2}${l3}${l4}${l5}" "${l1}${l2}${j}${l3}${l4}${l5}" "${l1}${l2}${l3}${j}${l4}${l5}" "${l1}${l2}${l3}${l4}${j}${l5}"; do
-      check "the word match and the fast path agree on git ${c}" agrees "${c}"
+      check "the merge word and the quote-dropping reading agree on git ${c}" agrees "${c}"
     done
   done
 done
+# The words are matched in the C locale, and the binary gets back the LC_ALL the hook was given, set or not.
+# shellcheck disable=SC2016 # the stub's own LC_ALL
+printf '#!/bin/sh\necho "${LC_ALL-unset}" > "%s/lc"\nexit 0\n' "${ROOT}" > "${ROOT}/lc-bin" && chmod +x "${ROOT}/lc-bin"
+# lc_seen [env word...] — the LC_ALL the binary sees when the hook runs ls under env with the words.
+lc_seen() { rm -f "${ROOT}/lc"; env "$@" SWARMDEV_BIN="${ROOT}/lc-bin" "${BASH}" "${HOOK}" < "${ROOT}/ls.json" > /dev/null 2>&1; cat "${ROOT}/lc" 2>/dev/null || true; }
+check "the binary gets the hook's LC_ALL, en_US.UTF-8, though the words are matched in the C locale" test "$(lc_seen LC_ALL=en_US.UTF-8)" == en_US.UTF-8
+check "  ... and no LC_ALL when the hook has none" test "$(lc_seen -u LC_ALL)" == unset
 # An error in the lose-work rules lets the call through, even one that says merge: status output
 # that is not UTF-8 makes the dirty-file check raise.
 mkdir -p "${ROOT}/oddgit" && printf '#!/bin/sh\ncase " $* " in *" status "*) printf "\\377\\n"; exit 0 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" > "${ROOT}/oddgit/git" && chmod +x "${ROOT}/oddgit/git"
@@ -468,8 +530,12 @@ for c in "kill -CONT 1234" "kill -s CONT 1234"; do
   check "the lead's ${c} passes" as lead "${W}" 0 "${c}"
   check "an agent's ${c} passes" as agent "${W}" 0 "${c}"
 done
-check "with no binary to ask, the lead's kill -STOP 1234 passes" \
+# With no binary the wrapper refuses by word: an agent's kill by name, and no stop signal, which no word names.
+NO_BIN="merge-guard: the guard cannot run (SWARMDEV_BIN names '${ROOT}/no-binary', which is not a file), so"
+check "with no binary, the lead's kill -STOP 1234 passes" \
   test "$(SWARMDEV_BIN="${ROOT}/no-binary" call "${W}" "kill -STOP 1234")" == 0
+check "with no binary, an agent's pkill -f x is refused, with the cannot-run line and its fix" \
+  test "$(SWARMDEV_BIN="${ROOT}/no-binary" said agent "${W}" "pkill -f x")" == "${NO_BIN} an agent's pkill is refused: ${FIX_BIN}"$'\nexit 2'
 # An agent outside every swarm project, whose SWARM_PROJECT names a board (a story in another repo), gets
 # only the story-branch rule: the kill rules stay inside a swarm project, as the other lose-work rules do.
 check "an agent outside every swarm project, whose SWARM_PROJECT is P, passes kill -STOP 1234: only the story-branch rule reads it there" \
@@ -539,12 +605,6 @@ done
 check "an agent's make -C <a checkout with no select-tests.sh> test passes" as agent "${MK}" 0 "make -C ${P} test"
 check "an agent's make test in a project with no select-tests.sh passes" as agent "${W}" 0 "make test"
 check "an agent's env -C <a checkout with no select-tests.sh> make test passes" as agent "${MK}" 0 "env -C ${P} make test"
-# The fast path sends pr checks to the parser, and a bare checks word past it.
-mkdir -p "${ROOT}/markpy" && printf '#!/bin/sh\n: > "%s/py-ran"\nexit 0\n' "${ROOT}" > "${ROOT}/markpy/python3" && chmod +x "${ROOT}/markpy/python3"
-ran() { rm -f "${ROOT}/py-ran"; call "${W}" "$1" "PATH='${ROOT}/markpy':\${PATH} bash '${HOOK}'" >/dev/null; if [[ -e "${ROOT}/py-ran" ]]; then echo parser; else echo fast; fi; }
-check "make checks takes the fast path" test "$(ran "make checks")" == fast
-check "gh pr checks 271 reaches the parser" test "$(ran "gh pr checks 271")" == parser
-check "make test reaches the parser" test "$(ran "make test")" == parser
 
 # An agent's git merge or pull of another story's branch: W is on story/x, so the record the guard
 # reads is P's .swarm/stack/x, and the swarm binary (SWARMDEV_BIN, which make test builds) decides.
@@ -564,19 +624,21 @@ done
 check "an agent's git -C <story/x's worktree> merge origin/story/p, from the main checkout, blocks" as agent "${P}" 2 "git -C ${W} merge origin/story/p"
 WGIT="$(git -C "${W}" rev-parse --absolute-git-dir)"
 check "an agent's git --git-dir <story/x's git dir> merge origin/story/p, from the main checkout, blocks" as agent "${P}" 2 "git --git-dir ${WGIT} --work-tree ${W} merge origin/story/p"
-# A binary that cannot run fails only the rules it decides: the gh pr checks --watch after the merge is
-# still refused, by the hook's own rule.
+# With a binary that cannot run the wrapper refuses by word, and no word it refuses by is in a git pull of
+# a story's branch or a gh pr checks loop: the call passes.
 printf 'not a program\n' > "${ROOT}/bad-binary" && chmod +x "${ROOT}/bad-binary"
-check "with a binary that cannot run, git pull origin story/p; gh pr checks 271 --watch still blocks on the watch" \
-  test "$(SWARMDEV_BIN="${ROOT}/bad-binary" SWARM_AGENT=b1 call "${W}" "git pull origin story/p; gh pr checks 271 --watch")|$(last "${LOG}" outcome)" == "2|guard-blocked: gh pr checks loop"
+check "with a binary that cannot run, git pull origin story/p; gh pr checks 271 --watch passes" \
+  test "$(SWARMDEV_BIN="${ROOT}/bad-binary" SWARM_AGENT=b1 call "${W}" "git pull origin story/p; gh pr checks 271 --watch")" == 0
 check "an agent's git pull --ff-only origin story/x, its own branch, passes" as agent "${W}" 0 "git pull --ff-only origin story/x"
 check "an agent's git merge origin/main, the restack merge, passes" as agent "${W}" 0 "git merge origin/main"
 check "the lead's git merge origin/story/p passes" as lead "${W}" 0 "git merge origin/story/p"
 mkdir -p "${P}/.swarm/stack" && echo story/p > "${P}/.swarm/stack/x"
 check "an agent's git merge origin/story/p that x's record names (a Stacked line or the nudge) passes" as agent "${W}" 0 "git merge origin/story/p"
 check "  ... but git merge origin/story/q, which it does not name, blocks" as agent "${W}" 2 "git merge origin/story/q"
-check "with no binary to ask, an agent's git merge origin/story/q passes" \
-  test "$(SWARMDEV_BIN="${ROOT}/no-binary" SWARM_AGENT=b1 call "${W}" "git merge origin/story/q")" == 0
+check "with no binary, an agent's git merge origin/story/q is refused by the merge word, with the cannot-run line and its fix" \
+  test "$(SWARMDEV_BIN="${ROOT}/no-binary" said agent "${W}" "git merge origin/story/q")" == "${NO_BIN} a call that says merge is refused: ${FIX_BIN}"$'\nexit 2'
+check "  ... and its git pull origin story/p passes" \
+  test "$(SWARMDEV_BIN="${ROOT}/no-binary" SWARM_AGENT=b1 call "${W}" "git pull origin story/p")" == 0
 # The record is the one of the project the merge runs in, not the call's: P2's worktree W2 is on
 # story/x too, and only P2's record names story/p.
 P2="${ROOT}/proj2"; W2="${ROOT}/wt2"

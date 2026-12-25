@@ -13,7 +13,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SWARM="${REPO}/bin/swarm.sh"; HOOK="${REPO}/hooks/merge-guard.sh"
-# Under /tmp, as merge_guard_test.sh's: no path in a call may say merge, or the guard parses every call.
+# Under /tmp, as merge_guard_test.sh's: no path in a call may say merge, or every call says merge.
 tmp="$(mktemp -d /tmp/guard-forms.XXXXXX)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
@@ -75,9 +75,8 @@ for f in re.findall(r"`([^`]*)`", sys.argv[1]):
 # Every form guard_rule shows, in order, and what this test does with it: allow (fed to the guard,
 # which must pass it), refuse (fed, must be refused) or none (not a guard matter: the variable delete
 # that stopped a builder on a permission prompt). The waits are each brief's own; a conductor never
-# waits on CI, so it is shown its own watch and no wait-pr. Today the rm -rf and swarm.sh wait and watch
-# rows never say merge, git, cd or a kill, so the guard's shell fast path passes them before its Python
-# rules run: their allow checks go red only if a later guard rule refuses them. Whether auto mode
+# waits on CI, so it is shown its own watch and no wait-pr. The guard reads every row, the rm -rf and the
+# swarm.sh wait and watch rows too, so an allow check goes red when any of its rules refuses one. Whether auto mode
 # prompts on a delete is Claude Code's, not the guard's, so the no-prompt delete is pinned as text only.
 FORMS_HEAD="cd <dir> || exit 1 && <command>	allow
 cd <dir>; <command>	refuse
