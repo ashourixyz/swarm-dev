@@ -1,0 +1,533 @@
+{
+ "plain": "plain out\n",
+ "kept_etag": "\"abc\"",
+ "cases": [
+  {
+   "name": "ok",
+   "out": "HTTP/2.0 200 OK\r\nContent-Type: application/json\r\nETag: \"abc123\"\r\nX-RateLimit-Limit: 5000\r\nX-RateLimit-Remaining: 4990\r\nX-RateLimit-Reset: 1700000300\r\nX-RateLimit-Resource: core\r\n\r\n[{\"n\":1}]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": "4000 5000 1700000600\ngraphql 10 5000 1700000300\n",
+   "want": {
+    "stdout": "[{\"n\":1}]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": {
+     "etag": "\"abc123\"",
+     "output": "[{\"n\":1}]\n"
+    },
+    "rate": "4990 5000 1700000300\ngraphql 10 5000 1700000300\n"
+   }
+  },
+  {
+   "name": "ok-signal",
+   "out": "HTTP/2.0 200 OK\r\nContent-Type: application/json\r\nETag: \"abc123\"\r\nX-RateLimit-Limit: 5000\r\nX-RateLimit-Remaining: 4990\r\nX-RateLimit-Reset: 1700000300\r\nX-RateLimit-Resource: core\r\n\r\n[{\"n\":1}]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": "4000 5000 1700000600\ngraphql 10 5000 1700000300\n",
+   "want": {
+    "stdout": "[{\"n\":1}]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": "4000 5000 1700000600\ngraphql 10 5000 1700000300\n"
+   }
+  },
+  {
+   "name": "weak",
+   "out": "HTTP/2.0 200 OK\r\netag: W/\"w1\"\r\nx-ratelimit-remaining: 4989\r\nx-ratelimit-limit: 5000\r\nx-ratelimit-reset: 1700000300\r\n\r\n{\"weak\":true}",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": "graphql 10 5000 1700000300\n",
+   "want": {
+    "stdout": "{\"weak\":true}",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": {
+     "etag": "W/\"w1\"",
+     "output": "{\"weak\":true}"
+    },
+    "rate": "4989 5000 1700000300\ngraphql 10 5000 1700000300\n"
+   }
+  },
+  {
+   "name": "weak-signal",
+   "out": "HTTP/2.0 200 OK\r\netag: W/\"w1\"\r\nx-ratelimit-remaining: 4989\r\nx-ratelimit-limit: 5000\r\nx-ratelimit-reset: 1700000300\r\n\r\n{\"weak\":true}",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": "graphql 10 5000 1700000300\n",
+   "want": {
+    "stdout": "{\"weak\":true}",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": "graphql 10 5000 1700000300\n"
+   }
+  },
+  {
+   "name": "not-modified",
+   "out": "HTTP/2.0 304 Not Modified\r\nEtag: \"abc\"\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: 4000\r\nX-Ratelimit-Reset: 1700000600\r\nX-Ratelimit-Resource: core\r\n\r\n",
+   "err": "gh: HTTP 304\n",
+   "exit": 1,
+   "kept": "kept body\n",
+   "paged": false,
+   "signal": "",
+   "rate": "4000 5000 1700000600\n",
+   "want": {
+    "stdout": "kept body\n",
+    "stderr": "",
+    "exit": 0,
+    "free": true,
+    "runs": 1,
+    "kept": {
+     "etag": "\"abc\"",
+     "output": "kept body\n"
+    },
+    "rate": "4000 5000 1700000600\n"
+   }
+  },
+  {
+   "name": "not-modified-signal",
+   "out": "HTTP/2.0 304 Not Modified\r\nEtag: \"abc\"\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: 4000\r\nX-Ratelimit-Reset: 1700000600\r\nX-Ratelimit-Resource: core\r\n\r\n",
+   "err": "gh: HTTP 304\n",
+   "exit": 1,
+   "kept": "kept body\n",
+   "paged": false,
+   "signal": "TERM",
+   "rate": "4000 5000 1700000600\n",
+   "want": {
+    "stdout": "",
+    "stderr": "gh: HTTP 304\n",
+    "exit": 1,
+    "free": false,
+    "runs": 1,
+    "kept": {
+     "etag": "\"abc\"",
+     "output": "kept body\n"
+    },
+    "rate": "4000 5000 1700000600\n"
+   }
+  },
+  {
+   "name": "not-modified-unkept",
+   "out": "HTTP/2.0 304 Not Modified\r\nEtag: \"abc\"\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: 4000\r\nX-Ratelimit-Reset: 1700000600\r\n\r\n",
+   "err": "gh: HTTP 304\n",
+   "exit": 1,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": "4000 5000 1700000600\n",
+   "want": {
+    "stdout": "",
+    "stderr": "gh: HTTP 304\n",
+    "exit": 1,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": "4000 5000 1700000600\n"
+   }
+  },
+  {
+   "name": "not-modified-unkept-signal",
+   "out": "HTTP/2.0 304 Not Modified\r\nEtag: \"abc\"\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: 4000\r\nX-Ratelimit-Reset: 1700000600\r\n\r\n",
+   "err": "gh: HTTP 304\n",
+   "exit": 1,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": "4000 5000 1700000600\n",
+   "want": {
+    "stdout": "",
+    "stderr": "gh: HTTP 304\n",
+    "exit": 1,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": "4000 5000 1700000600\n"
+   }
+  },
+  {
+   "name": "forbidden",
+   "out": "HTTP/2.0 403 Forbidden\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: 0\r\nX-Ratelimit-Reset: 1700000900\r\nX-Ratelimit-Resource: core\r\nX-Ratelimit-Used: 5000\r\n\r\n{\"message\":\"API rate limit exceeded\"}",
+   "err": "gh: API rate limit exceeded (HTTP 403)\n",
+   "exit": 1,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": null,
+   "want": {
+    "stdout": "{\"message\":\"API rate limit exceeded\"}",
+    "stderr": "gh: API rate limit exceeded (HTTP 403)\n",
+    "exit": 1,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": "0 5000 1700000900\n"
+   }
+  },
+  {
+   "name": "forbidden-signal",
+   "out": "HTTP/2.0 403 Forbidden\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: 0\r\nX-Ratelimit-Reset: 1700000900\r\nX-Ratelimit-Resource: core\r\nX-Ratelimit-Used: 5000\r\n\r\n{\"message\":\"API rate limit exceeded\"}",
+   "err": "gh: API rate limit exceeded (HTTP 403)\n",
+   "exit": 1,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": null,
+   "want": {
+    "stdout": "{\"message\":\"API rate limit exceeded\"}",
+    "stderr": "gh: API rate limit exceeded (HTTP 403)\n",
+    "exit": 1,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": null
+   }
+  },
+  {
+   "name": "next-paged",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"p1\"\r\nLink: <https://api.github.com/repositories/1/pulls?page=2>; rel=\"next\", <https://api.github.com/repositories/1/pulls?page=3>; rel=\"last\"\r\n\r\n[1,2]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": true,
+   "signal": "",
+   "rate": null,
+   "want": {
+    "stdout": "plain out\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 2,
+    "kept": {
+     "etag": "",
+     "output": ""
+    },
+    "rate": null
+   }
+  },
+  {
+   "name": "next-paged-signal",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"p1\"\r\nLink: <https://api.github.com/repositories/1/pulls?page=2>; rel=\"next\", <https://api.github.com/repositories/1/pulls?page=3>; rel=\"last\"\r\n\r\n[1,2]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": true,
+   "signal": "TERM",
+   "rate": null,
+   "want": {
+    "stdout": "[1,2]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": null
+   }
+  },
+  {
+   "name": "next-unpaged",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"p1\"\r\nLink: <https://api.github.com/repositories/1/pulls?page=2>; rel=\"next\", <https://api.github.com/repositories/1/pulls?page=3>; rel=\"last\"\r\n\r\n[1,2]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": null,
+   "want": {
+    "stdout": "[1,2]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": {
+     "etag": "\"p1\"",
+     "output": "[1,2]\n"
+    },
+    "rate": null
+   }
+  },
+  {
+   "name": "next-unpaged-signal",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"p1\"\r\nLink: <https://api.github.com/repositories/1/pulls?page=2>; rel=\"next\", <https://api.github.com/repositories/1/pulls?page=3>; rel=\"last\"\r\n\r\n[1,2]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": null,
+   "want": {
+    "stdout": "[1,2]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": null
+   }
+  },
+  {
+   "name": "nul",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"n1\"\r\n\r\nab\u0000cd\n",
+   "err": "",
+   "exit": 0,
+   "kept": "kept body\n",
+   "paged": false,
+   "signal": "",
+   "rate": null,
+   "want": {
+    "stdout": "plain out\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 2,
+    "kept": {
+     "etag": "\"abc\"",
+     "output": "kept body\n"
+    },
+    "rate": null
+   }
+  },
+  {
+   "name": "nul-signal",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"n1\"\r\n\r\nab\u0000cd\n",
+   "err": "",
+   "exit": 0,
+   "kept": "kept body\n",
+   "paged": false,
+   "signal": "TERM",
+   "rate": null,
+   "want": {
+    "stdout": "ab",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": {
+     "etag": "\"abc\"",
+     "output": "kept body\n"
+    },
+    "rate": null
+   }
+  },
+  {
+   "name": "no-status",
+   "out": "{\"plain\":true}\n",
+   "err": "gh: a note\n",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": null,
+   "want": {
+    "stdout": "{\"plain\":true}\n",
+    "stderr": "gh: a note\n",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": null
+   }
+  },
+  {
+   "name": "no-status-signal",
+   "out": "{\"plain\":true}\n",
+   "err": "gh: a note\n",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": null,
+   "want": {
+    "stdout": "{\"plain\":true}\n",
+    "stderr": "gh: a note\n",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": null
+   }
+  },
+  {
+   "name": "go-case",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"g1\"\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: 4500\r\nX-Ratelimit-Reset: 1700000300\r\nX-Ratelimit-Resource: core\r\nX-Ratelimit-Used: 500\r\n\r\n[]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": "graphql 10 5000 1700000300\n50 5000 1700000600\n",
+   "want": {
+    "stdout": "[]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": {
+     "etag": "\"g1\"",
+     "output": "[]\n"
+    },
+    "rate": "4500 5000 1700000300\ngraphql 10 5000 1700000300\n"
+   }
+  },
+  {
+   "name": "go-case-signal",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"g1\"\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Remaining: 4500\r\nX-Ratelimit-Reset: 1700000300\r\nX-Ratelimit-Resource: core\r\nX-Ratelimit-Used: 500\r\n\r\n[]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": "graphql 10 5000 1700000300\n50 5000 1700000600\n",
+   "want": {
+    "stdout": "[]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": "graphql 10 5000 1700000300\n50 5000 1700000600\n"
+   }
+  },
+  {
+   "name": "search",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"s1\"\r\nX-Ratelimit-Limit: 30\r\nX-Ratelimit-Remaining: 29\r\nX-Ratelimit-Reset: 1700000060\r\nX-Ratelimit-Resource: search\r\n\r\n{\"total_count\":0}\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": "4000 5000 1700000600\n",
+   "want": {
+    "stdout": "{\"total_count\":0}\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": {
+     "etag": "\"s1\"",
+     "output": "{\"total_count\":0}\n"
+    },
+    "rate": "4000 5000 1700000600\n"
+   }
+  },
+  {
+   "name": "search-signal",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"s1\"\r\nX-Ratelimit-Limit: 30\r\nX-Ratelimit-Remaining: 29\r\nX-Ratelimit-Reset: 1700000060\r\nX-Ratelimit-Resource: search\r\n\r\n{\"total_count\":0}\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": "4000 5000 1700000600\n",
+   "want": {
+    "stdout": "{\"total_count\":0}\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": "4000 5000 1700000600\n"
+   }
+  },
+  {
+   "name": "bad-etag",
+   "out": "HTTP/2.0 200 OK\r\nEtag: abc\r\n\r\n[]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": null,
+   "want": {
+    "stdout": "[]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": null
+   }
+  },
+  {
+   "name": "bad-etag-signal",
+   "out": "HTTP/2.0 200 OK\r\nEtag: abc\r\n\r\n[]\n",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": null,
+   "want": {
+    "stdout": "[]\n",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": null
+   }
+  },
+  {
+   "name": "cut-headers",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"c1\"\r\nX-Ratelimit-Remaining: 10",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "",
+   "rate": null,
+   "want": {
+    "stdout": "",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": {
+     "etag": "\"c1\"",
+     "output": ""
+    },
+    "rate": null
+   }
+  },
+  {
+   "name": "cut-headers-signal",
+   "out": "HTTP/2.0 200 OK\r\nEtag: \"c1\"\r\nX-Ratelimit-Remaining: 10",
+   "err": "",
+   "exit": 0,
+   "kept": null,
+   "paged": false,
+   "signal": "TERM",
+   "rate": null,
+   "want": {
+    "stdout": "",
+    "stderr": "",
+    "exit": 0,
+    "free": false,
+    "runs": 1,
+    "kept": null,
+    "rate": null
+   }
+  }
+ ]
+}
