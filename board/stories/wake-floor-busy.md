@@ -34,5 +34,5 @@ A wait that is not a conductor's (the lead's, a review agent's, or one run by ha
   - floor off: it prints `busy` at the deadline, and no read follows.
   - A wait that is not a conductor's, with the floor on: it prints `busy` at the deadline.
 - go test ./internal/sections/: a `wake-held reason=wait:busy seconds=120` line followed by a `wait:busy` wake of the same conductor within 2 minutes gives that wake 120 s more event-to-action time. A `watch:` wake after it gets nothing, and a watch hold still goes only to a `watch:` wake.
-- On a worktree copy without .git, dropping `wait:busy` from `holdable` dropping the idle end in the hold and dropping the `wait:busy` match in `addHeld` each go red, and the PR quotes the FAIL lines.
+- On a worktree copy without .git, dropping `wait:busy` from `holdable`, dropping the idle end in the hold, and dropping the `wait:busy` match in `addHeld` each go red, and the PR quotes the FAIL lines.
 - gofmt -l . prints nothing. go vet ./..., errcheck, go test ./... and scripts/select-tests.sh --run pass. The diff run passes with no allow entry, since the floor is off on every fixture.
