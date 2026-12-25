@@ -50,6 +50,13 @@ var wiringNames = map[string][]string{
 	"fmt": {"Print", "Printf", "Println", "Scan", "Scanf", "Scanln"},
 }
 
+// interfaceNames is what internal/iface may name beyond judgedNames: os.File, the type of
+// GhThrough's files (internal/iface/ghthrough.go), as the gh shim hands gh the caller's descriptors
+// themselves. A type opens nothing; only wiring has the names that give it a file.
+var interfaceNames = map[string][]string{
+	"os": {"File"},
+}
+
 // judgedPaths is the import paths judgedNames covers, sorted, so the log and the checks run in one
 // order.
 func judgedPaths() []string {
@@ -70,6 +77,9 @@ func allowedNames(kind, imp string) []string {
 	names := slices.Clone(judgedNames[imp])
 	if kind == kindWiring {
 		names = append(names, wiringNames[imp]...)
+	}
+	if kind == kindInterfaces {
+		names = append(names, interfaceNames[imp]...)
 	}
 	return names
 }
@@ -150,7 +160,7 @@ func TestNamesFixtures(t *testing.T) {
 	want := []string{
 		"cmd/app/main.go:11: " + m + "/cmd/app calls os.ReadFile: not on os's names for wiring",
 		"internal/clock/clock.go:7: " + m + "/internal/clock names os.Stdout: not on os's names for clock",
-		"internal/iface/iface.go:8: " + m + "/internal/iface calls fmt.Print: not on fmt's names for interfaces",
+		"internal/iface/iface.go:10: " + m + "/internal/iface calls fmt.Print: not on fmt's names for interfaces",
 		"internal/rules/alias.go:7: " + rules + " calls os.ReadFile" + forRules,
 		"internal/rules/files.go:8: " + rules + " calls os.ReadFile" + forRules,
 		"internal/rules/files.go:12: " + rules + " names os.ReadFile" + forRules,
@@ -158,6 +168,7 @@ func TestNamesFixtures(t *testing.T) {
 		"internal/rules/files.go:17: " + rules + " calls os.Getwd" + forRules,
 		"internal/rules/files.go:18: " + rules + " calls os.Setenv" + forRules,
 		"internal/rules/files.go:19: " + rules + " calls os.Exit" + forRules,
+		"internal/rules/files.go:31: " + rules + " names os.File" + forRules,
 		"internal/rules/paths.go:10: " + rules + " calls path/filepath.Abs: not on path/filepath's names for rules",
 		"internal/rules/paths.go:11: " + rules + " calls path/filepath.Glob: not on path/filepath's names for rules",
 		"internal/rules/paths.go:12: " + rules + " calls path/filepath.WalkDir: not on path/filepath's names for rules",
