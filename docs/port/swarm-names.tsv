@@ -38,7 +38,7 @@ SWARM_FLOW_SECTIONS	handoff	internal/flow/flow.go
 SWARM_FORBID_PROJECT	seam	bin/swarm.sh hooks/lead-stop.sh internal/events/events.go internal/leadstop/verdict.go
 SWARM_GH_CACHE	setting	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go cmd/swarm/release_reads.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_CALLER	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/lead-stop.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/nextpane/lead_agents.go
-SWARM_GH_ETAG	handoff	bin/gh-shim/gh bin/lib/merge.sh cmd/swarm/gh_env.go
+SWARM_GH_ETAG	handoff	bin/gh-shim/gh bin/lib/merge.sh cmd/swarm/gh_env.go internal/ghshim/testdata/cond/record.sh
 SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_LOG	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/flow/testdata/context.json
 SWARM_GH_LOG_KEEP	seam	bin/gh-shim/gh
