@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 touches: [.github/workflows/ci.yml]
 ---
 
