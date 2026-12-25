@@ -278,6 +278,26 @@ func TestWarnHolds(t *testing.T) {
 	}
 }
 
+// usage-at holds the read's time floored to the second: rounded, a poll at .9 s would leave a time ahead of
+// a poll at .95 s, which would read as under an Every of 0 and skip its read.
+func TestWarnAtFloored(t *testing.T) {
+	m := logs()
+	r, problem := reading(t, m, badReading)
+	n := at(t, theNow)
+	for _, now := range []float64{n + 0.9, n + 0.95} {
+		w, err := Warn(m, WarnArgs{Projects: projects, State: state, Reading: r, Problem: problem, Percent: 99}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w.Warning != problem || problem == "" {
+			t.Errorf("a poll at %.2f with Every 0 warned %q, want %q", now, w.Warning, problem)
+		}
+	}
+	if got := string(m.files[state+"/usage-at"]); got != "1794657600\n" {
+		t.Errorf("usage-at = %q, want the read's second, floored", got)
+	}
+}
+
 // pySum's values are what Python 3.14's sum() gives for the same items: the first float is added
 // plainly, and floats and ints after it are compensated.
 func TestPySum(t *testing.T) {
