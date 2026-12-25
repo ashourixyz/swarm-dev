@@ -1,0 +1,494 @@
+{
+ "blocked": [
+  {
+   "form": "a merge written to a file",
+   "message": "merge-guard: blocked (a merge written to a file). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\"."
+  },
+  {
+   "form": "swarm.sh merge joined to another command via eval",
+   "message": "merge-guard: blocked (swarm.sh merge joined to another command via eval). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\"."
+  },
+  {
+   "form": "gh pr merge via eval",
+   "message": "merge-guard: blocked (gh pr merge via eval). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\"."
+  },
+  {
+   "form": "gh api merge via eval",
+   "message": "merge-guard: blocked (gh api merge via eval). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\"."
+  },
+  {
+   "form": "a merge in bash code",
+   "message": "merge-guard: blocked (a merge in bash code). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\"."
+  },
+  {
+   "form": "a merge fed to bash",
+   "message": "merge-guard: blocked (a merge fed to bash). In a swarm project only `swarm.sh merge <PR URL>`, run alone,\nmerges a PR (docs/reference.md \u00a7 Merging). Text that only mentions a merge, such as a PR body, can go\nthrough the Write tool or --body \"$(cat <<'EOF' ... EOF)\"."
+  }
+ ],
+ "unsafe": [
+  {
+   "form": "cd before ;",
+   "found": "",
+   "message": "merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`."
+  },
+  {
+   "form": "cd before ;",
+   "found": "cd sub || exit 1 && ls",
+   "message": "merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.\nRun it as:\ncd sub || exit 1 && ls"
+  },
+  {
+   "form": "gh pr checks loop",
+   "found": "",
+   "message": "merge-guard: blocked (gh pr checks loop). Wait on CI with `swarm.sh wait-pr <PR URL>` in the background: it exits on red, on a conflict and at a deadline."
+  },
+  {
+   "form": "make test with no TESTS",
+   "found": "",
+   "message": "merge-guard: blocked (make test with no TESTS). It runs the whole suite, for an hour or more: run `scripts/select-tests.sh --run` for the tests your change maps to, or `make test TESTS=<files>`. CI's sharded run is the full suite."
+  },
+  {
+   "form": "stop signal",
+   "found": "A STOP signal freezes the process, and a frozen agent breaks its pane's terminal. Keep a story from building with `swarm.sh hold --lead <slug> <why>`, or end an agent with `swarm.sh close <agent>`. `kill -CONT <pid>` wakes a process already stopped",
+   "kill": [
+    "kill",
+    "-STOP",
+    "1"
+   ],
+   "agent": false,
+   "message": "merge-guard: blocked (stop signal). A STOP signal freezes the process, and a frozen agent breaks its pane's terminal. Keep a story from building with `swarm.sh hold --lead <slug> <why>`, or end an agent with `swarm.sh close <agent>`. `kill -CONT <pid>` wakes a process already stopped."
+  },
+  {
+   "form": "pattern-kill",
+   "found": "A kill by name, of PID 0 or of a negative PID can hit another session's process: kill by PID, the one you started ($!), or with stop_test_group (tests/test_helpers.sh) in a test",
+   "kill": [
+    "pkill",
+    "x"
+   ],
+   "agent": true,
+   "message": "merge-guard: blocked (pattern-kill). A kill by name, of PID 0 or of a negative PID can hit another session's process: kill by PID, the one you started ($!), or with stop_test_group (tests/test_helpers.sh) in a test."
+  },
+  {
+   "form": "git checkout in the main checkout",
+   "found": "",
+   "message": "merge-guard: blocked (git checkout in the main checkout). A swarm agent never moves or resets the project's main checkout: run it in a worktree."
+  },
+  {
+   "form": "git clean in the main checkout",
+   "found": "",
+   "message": "merge-guard: blocked (git clean in the main checkout). A swarm agent never moves or resets the project's main checkout: run it in a worktree."
+  },
+  {
+   "form": "git reset in the main checkout",
+   "found": "",
+   "message": "merge-guard: blocked (git reset in the main checkout). A swarm agent never moves or resets the project's main checkout: run it in a worktree."
+  },
+  {
+   "form": "git restore in the main checkout",
+   "found": "",
+   "message": "merge-guard: blocked (git restore in the main checkout). A swarm agent never moves or resets the project's main checkout: run it in a worktree."
+  },
+  {
+   "form": "git stash in the main checkout",
+   "found": "",
+   "message": "merge-guard: blocked (git stash in the main checkout). A swarm agent never moves or resets the project's main checkout: run it in a worktree."
+  },
+  {
+   "form": "git switch in the main checkout",
+   "found": "",
+   "message": "merge-guard: blocked (git switch in the main checkout). A swarm agent never moves or resets the project's main checkout: run it in a worktree."
+  },
+  {
+   "form": "git clean would drop work in the main checkout",
+   "found": "f, u",
+   "message": "merge-guard: blocked (git clean would drop work in the main checkout). It drops f, u: commit them in a board PR, or back them up with cp."
+  },
+  {
+   "form": "git reset --hard would drop work in the main checkout",
+   "found": "f, u",
+   "message": "merge-guard: blocked (git reset --hard would drop work in the main checkout). It drops f, u: commit them in a board PR, or back them up with cp."
+  },
+  {
+   "form": "git restore would drop work in the main checkout",
+   "found": "f, u",
+   "message": "merge-guard: blocked (git restore would drop work in the main checkout). It drops f, u: commit them in a board PR, or back them up with cp."
+  },
+  {
+   "form": "git checkout over uncommitted changes",
+   "found": "",
+   "message": "merge-guard: blocked (git checkout over uncommitted changes). git checkout drops them: back up with cp, then restore from the copy."
+  },
+  {
+   "form": "merge of another story's branch",
+   "found": "story/y is another story's branch, and neither a Stacked line in swarm.sh status nor a restack nudge named it for story/x: merge it only when one of them says to. A parent's code reaches your branch through its own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges",
+   "merge": [
+    "merge",
+    "origin/story/y"
+   ],
+   "branch": "story/x",
+   "message": "merge-guard: blocked (merge of another story's branch). story/y is another story's branch, and neither a Stacked line in swarm.sh status nor a restack nudge named it for story/x: merge it only when one of them says to. A parent's code reaches your branch through its own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges."
+  }
+ ],
+ "cd_rewrite": [
+  {
+   "code": "cd sub; ls",
+   "rewrite": "cd sub || exit 1 && ls"
+  },
+  {
+   "code": "cd sub;ls",
+   "rewrite": "cd sub || exit 1 && ls"
+  },
+  {
+   "code": "  cd sub ;  ls -l  ",
+   "rewrite": "cd sub || exit 1 && ls -l"
+  },
+  {
+   "code": "cd\tsub;\tls\t",
+   "rewrite": "cd sub || exit 1 && ls"
+  },
+  {
+   "code": "cd 'a b'; ls",
+   "rewrite": "cd 'a b' || exit 1 && ls"
+  },
+  {
+   "code": "cd \"a b\"; ls",
+   "rewrite": "cd \"a b\" || exit 1 && ls"
+  },
+  {
+   "code": "cd -; ls",
+   "rewrite": "cd - || exit 1 && ls"
+  },
+  {
+   "code": "cd \u00e9; ls",
+   "rewrite": "cd \u00e9 || exit 1 && ls"
+  },
+  {
+   "code": "cd a; \u00e9",
+   "rewrite": "cd a || exit 1 && \u00e9"
+  },
+  {
+   "code": "cd a; ls # c",
+   "rewrite": "cd a || exit 1 && ls # c"
+  },
+  {
+   "code": "cd a; b && c",
+   "rewrite": "cd a || exit 1 && b && c"
+  },
+  {
+   "code": "cd a; b >&2",
+   "rewrite": "cd a || exit 1 && b >&2"
+  },
+  {
+   "code": "cd a; b &> f",
+   "rewrite": "cd a || exit 1 && b &> f"
+  },
+  {
+   "code": "cd a; b &>> f",
+   "rewrite": "cd a || exit 1 && b &>> f"
+  },
+  {
+   "code": "cd a; b |& c",
+   "rewrite": "cd a || exit 1 && b |& c"
+  },
+  {
+   "code": "cd a; b <&3",
+   "rewrite": "cd a || exit 1 && b <&3"
+  },
+  {
+   "code": "cd a; b & c",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; b &",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; echo a&b",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; &b",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; b; c",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; # c",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; b\\ c",
+   "rewrite": null
+  },
+  {
+   "code": "cd a\n; b",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; b\n",
+   "rewrite": null
+  },
+  {
+   "code": "cd; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a b; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd \"a`b\"; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd 'it''s'; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a&; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cdx; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a;   ",
+   "rewrite": null
+  },
+  {
+   "code": "\u001ccd a; ls\u001c",
+   "rewrite": "cd a || exit 1 && ls"
+  },
+  {
+   "code": "cd a\u001c; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; \u001cls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a\u00a0; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; ls\u00a0",
+   "rewrite": "cd a || exit 1 && ls"
+  },
+  {
+   "code": "cd a; \u00a0ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a; \u2028ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a\u2028; ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a;\u000b ls",
+   "rewrite": null
+  },
+  {
+   "code": "cd a\u000b; ls",
+   "rewrite": null
+  },
+  {
+   "code": "\u000bcd a; ls\u000b",
+   "rewrite": "cd a || exit 1 && ls"
+  }
+ ],
+ "classes": [
+  {
+   "char": "",
+   "isspace": false,
+   "strip": "x",
+   "space": false,
+   "not_space": false,
+   "word": false,
+   "not_word": false,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\u001c",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\u001f",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\u00a0",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\u2028",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\u00e9",
+   "isspace": false,
+   "strip": "\u00e9x\u00e9",
+   "space": false,
+   "not_space": true,
+   "word": true,
+   "not_word": false,
+   "before": false,
+   "after": false
+  },
+  {
+   "char": "\u0436",
+   "isspace": false,
+   "strip": "\u0436x\u0436",
+   "space": false,
+   "not_space": true,
+   "word": true,
+   "not_word": false,
+   "before": false,
+   "after": false
+  },
+  {
+   "char": "\u000b",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\u0085",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\u3000",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\u0663",
+   "isspace": false,
+   "strip": "\u0663x\u0663",
+   "space": false,
+   "not_space": true,
+   "word": true,
+   "not_word": false,
+   "before": false,
+   "after": false
+  },
+  {
+   "char": "a",
+   "isspace": false,
+   "strip": "axa",
+   "space": false,
+   "not_space": true,
+   "word": true,
+   "not_word": false,
+   "before": false,
+   "after": false
+  },
+  {
+   "char": "_",
+   "isspace": false,
+   "strip": "_x_",
+   "space": false,
+   "not_space": true,
+   "word": true,
+   "not_word": false,
+   "before": false,
+   "after": false
+  },
+  {
+   "char": "1",
+   "isspace": false,
+   "strip": "1x1",
+   "space": false,
+   "not_space": true,
+   "word": true,
+   "not_word": false,
+   "before": false,
+   "after": false
+  },
+  {
+   "char": " ",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "-",
+   "isspace": false,
+   "strip": "-x-",
+   "space": false,
+   "not_space": true,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  },
+  {
+   "char": "\t",
+   "isspace": true,
+   "strip": "x",
+   "space": true,
+   "not_space": false,
+   "word": false,
+   "not_word": true,
+   "before": true,
+   "after": true
+  }
+ ]
+}
