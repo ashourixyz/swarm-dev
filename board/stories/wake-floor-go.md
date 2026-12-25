@@ -2,8 +2,8 @@
 kind: lead
 status: blocked
 epic: wake-floor
-depends_on: [wake-floor-busy]
-needs: "wake-floor-busy: the wait:busy hold in internal/sections/wake_delay.go and internal/waitagent, shipped in a release the conductors run"
+depends_on: [wake-floor-reland]
+needs: "wake-floor-reland: the wait:busy hold in internal/sections/wake_delay.go and internal/waitagent, shipped in a release the conductors run"
 touches: [".claude/swarm/config:wake_action_floor"]
 estimate_lines: 0
 easy: true
