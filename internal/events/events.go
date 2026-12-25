@@ -1,8 +1,8 @@
 // Package events is bin/lib/agents.sh's append_event, rule for rule: one line on
 // PROJECT_DIR/.swarm/events.tsv for each command that changes state. It holds append_event's
 // constants, EVENTS_LOG (LogFile), EVENT_SEP (Sep) and EVENT_VERSION (the version an Appender reads
-// once). It also refuses the project SWARM_FORBID_PROJECT names, and a worktree of it, as bin/swarm.sh
-// refuses both.
+// once, or NewVersioned is given). It also refuses the project SWARM_FORBID_PROJECT names, and a
+// worktree of it, as bin/swarm.sh refuses both.
 package events
 
 import (
@@ -70,13 +70,13 @@ const fieldSpace = " \t\n\v\f\r"
 // leftOut is the warning on a field that is left out, after its text cut at its first columnBreaks.
 const leftOut = ": a field is key=value, the key [a-z_]+, the value not empty and with no whitespace"
 
-// Appender appends lines to one project's events.tsv. Its zero value is not usable; make one with New.
+// Appender appends lines to one project's events.tsv. Its zero value is not usable; make one with New or NewVersioned.
 type Appender struct {
 	store   iface.Store
 	project string    // PROJECT_DIR
 	root    string    // the plugin root, the frame's SWARMDEV_HOME; empty reads /.claude-plugin/plugin.json
 	stderr  io.Writer // where a left-out field's warning goes
-	version string    // EVENT_VERSION: empty when the read failed or gave no version without whitespace
+	version string    // EVENT_VERSION: empty when the read failed or gave no version without whitespace, or NewVersioned's
 	read    bool      // EVENT_VERSION_READ: the version has been read
 }
 
@@ -84,6 +84,14 @@ type Appender struct {
 // and warning on stderr.
 func New(store iface.Store, project, root string, stderr io.Writer) *Appender {
 	return &Appender{store: store, project: project, root: root, stderr: stderr}
+}
+
+// NewVersioned is an Appender for project that reads no plugin.json: version= is version, the
+// caller's value, none for "", tested as every other field is. The merge guard's record writes
+// through it, so the version follows the hook's own read (json.load, strict UTF-8, no trailing LF
+// stripped) and not readVersion's.
+func NewVersioned(store iface.Store, project, version string, stderr io.Writer) *Appender {
+	return &Appender{store: store, project: project, stderr: stderr, version: version, read: true}
 }
 
 // Append writes one line, as append_event <command> <target> [outcome] [key=value...] does, with the
