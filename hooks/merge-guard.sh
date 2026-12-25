@@ -35,6 +35,12 @@
 set -uo pipefail
 
 input="$(cat)"
+# The words are matched in the C locale, byte by byte. In a UTF-8 locale glibc's regex reads its input as
+# wide characters on each =~, so the few matches below take seconds of CPU on a 3 MB call. Every word they
+# match is ASCII, and a byte that is no ASCII letter or digit parts words in the C locale, so it refuses by
+# word all that a UTF-8 locale would, and more. The binary gets back the LC_ALL the hook was given.
+caller_lc_all="${LC_ALL-}" caller_lc_set="${LC_ALL+set}"
+LC_ALL=C
 # The words read the command alone, never the call's cwd, transcript path or description. Input with
 # no command string to find is read whole, so it still says merge when it does.
 command="${input}"
@@ -132,6 +138,7 @@ inside=""
 # (git checkout -b, git stash list, echo git clean), since a word is all it reads.
 cannot_run() {
   local cause="$1" fix="$2" what="" rest reset
+  LC_ALL=C   # the binary may have run with the hook's own locale
   # $( or a backtick, then any blanks, as the JSON holds them: internal/guard/stop.go's stopByName reads past them too.
   # shellcheck disable=SC2016 # the $( is the command's text
   local by_name='(\$\(|`)([[:space:]]|\\[nrtvf_])*'
@@ -197,6 +204,8 @@ if [[ -z ${SWARMDEV_BIN+set} ]]; then
   [[ $? -ne 2 ]] || cannot_run "${why#binary: }" "$(fix "${bin}")"
 fi
 
+# The LC_ALL the hook was given, set or unset, for the binary and the git it runs.
+if [[ -n ${caller_lc_set} ]]; then LC_ALL="${caller_lc_all}"; else unset LC_ALL; fi
 err="$("${bin}" _guard "${says}" "${root}" 2>&1 >/dev/null <<< "${input}")"
 rc=$?
 [[ ${rc} -ne 0 ]] || exit 0

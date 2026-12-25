@@ -318,6 +318,13 @@ for letters in "m e r g e" "M E R G E"; do
     done
   done
 done
+# The words are matched in the C locale, and the binary gets back the LC_ALL the hook was given, set or not.
+# shellcheck disable=SC2016 # the stub's own LC_ALL
+printf '#!/bin/sh\necho "${LC_ALL-unset}" > "%s/lc"\nexit 0\n' "${ROOT}" > "${ROOT}/lc-bin" && chmod +x "${ROOT}/lc-bin"
+# lc_seen [env word...] — the LC_ALL the binary sees when the hook runs ls under env with the words.
+lc_seen() { rm -f "${ROOT}/lc"; env "$@" SWARMDEV_BIN="${ROOT}/lc-bin" "${BASH}" "${HOOK}" < "${ROOT}/ls.json" > /dev/null 2>&1; cat "${ROOT}/lc" 2>/dev/null || true; }
+check "the binary gets the hook's LC_ALL, en_US.UTF-8, though the words are matched in the C locale" test "$(lc_seen LC_ALL=en_US.UTF-8)" == en_US.UTF-8
+check "  ... and no LC_ALL when the hook has none" test "$(lc_seen -u LC_ALL)" == unset
 # An error in the lose-work rules lets the call through, even one that says merge: status output
 # that is not UTF-8 makes the dirty-file check raise.
 mkdir -p "${ROOT}/oddgit" && printf '#!/bin/sh\ncase " $* " in *" status "*) printf "\\377\\n"; exit 0 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" > "${ROOT}/oddgit/git" && chmod +x "${ROOT}/oddgit/git"
