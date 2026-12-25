@@ -100,6 +100,7 @@ Repeat until a step below says stop:
    step. Handle each front line by its arm below, then the step.
    After the held lines may come an `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>` front line for each conductor report you have not collected.
    After those may come a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
+   A ready lead story whose every **You:** step has a decision gets that line whatever it holds, with `decided: ...` before its exit.
    After the front lines may come a `took-over: this session took the lead at <time> from the session with pid <pid>, which is still open; it ends itself at its next /swarm-dev:swarm` line: tell the user the old session is still open and that ending it is theirs, and run nothing for it.
    After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
    30 s): <reads>` line names the reads next cut to stay within its time limit, and its step was
@@ -769,6 +770,7 @@ Repeat until a step below says stop:
      It holds the epics it names open: its own, every epic with a story blocked on it, and every epic
      that waits on one of those, directly or through a parent epic. Do its steps that are yours, list for the user the ones that are theirs,
      and once its **Done when** holds, run `swarm.sh finish <slug>`, so the epics after it can start.
+     A line with `decided: ...` before its exit is a story whose every **You:** step the user answered ahead of time in its `decisions:` block: do those steps yourself on the answers it names, with no stop for the user.
    - `escalated <slug>`: Fable's build of the story failed too, or its builder called it impossible
      (its block starts **Impossible.**): no Fable build failed then, the judge called its **Done
      when** impossible, and that **Done when** is what to re-scope. Or a close held it (`held_for:`,
