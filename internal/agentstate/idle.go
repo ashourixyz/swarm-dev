@@ -84,11 +84,18 @@ func Report(in Input) Result {
 	case StateRelease:
 		return Result{Kind: Shell}
 	case StateWorking, StateIdle, StateBlocked:
-		args := []string{"report-agent", "--source", "swarm", "--agent", "claude", "--state", in.State,
-			"--seq", strconv.FormatInt(in.Seq, 10), "--agent-session-id", id, in.Pane, "--"}
-		return Result{Kind: Herdr, Args: append(args, idleReadLines(in.Resume)...)}
+		return idleReport(in, id)
 	}
 	return Result{Kind: Nothing}
+}
+
+// idleReport is the report for working, idle and blocked in session id: the args
+// `report-agent --source swarm --agent claude --state <s> --seq <seq> --agent-session-id <id> <pane> --`
+// and each line of the resume file.
+func idleReport(in Input, id string) Result {
+	args := []string{"report-agent", "--source", "swarm", "--agent", "claude", "--state", in.State,
+		"--seq", strconv.FormatInt(in.Seq, 10), "--agent-session-id", id, in.Pane, "--"}
+	return Result{Kind: Herdr, Args: append(args, idleReadLines(in.Resume)...)}
 }
 
 // idlePaneSession is what `sed -n '/^--resume$/{n;p;q;}'` prints from resume: the line after the

@@ -1,0 +1,310 @@
+{
+ "recorded": "hooks/agent-state.sh run by sh with no swarm binary, herdr a stub that keeps its args; the seq after --seq is <seq>, the hook's pid in a name <pid>",
+ "python": "3.9.6",
+ "sh": "bash 3.2.57(1)-release",
+ "system": "Darwin",
+ "cases": [
+  {
+   "name": "SessionEnd clear in the pane's session leaves the marker",
+   "state": "release",
+   "input": "{\"hook_event_name\": \"SessionEnd\", \"session_id\": \"sess-1\", \"reason\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    },
+    "agent.clearing": {
+     "content": "sess-1\n",
+     "mode": "0600"
+    }
+   }
+  },
+  {
+   "name": "SessionEnd clear in a nested session leaves none",
+   "state": "release",
+   "input": "{\"hook_event_name\": \"SessionEnd\", \"session_id\": \"nested-9\", \"reason\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  },
+  {
+   "name": "SessionEnd clear in the pane's session takes the place of an old marker",
+   "state": "release",
+   "input": "{\"hook_event_name\": \"SessionEnd\", \"session_id\": \"sess-1\", \"reason\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "marker_age": 70,
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    },
+    "agent.clearing": {
+     "content": "sess-1\n",
+     "mode": "0600"
+    }
+   }
+  },
+  {
+   "name": "SessionStart clear with a marker 10 s old moves the argv and reports",
+   "state": "idle",
+   "input": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"new-2\", \"source\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "marker_age": 10,
+   "herdr": [
+    "pane",
+    "report-agent",
+    "--source",
+    "swarm",
+    "--agent",
+    "claude",
+    "--state",
+    "idle",
+    "--seq",
+    "<seq>",
+    "--agent-session-id",
+    "new-2",
+    "pane-7",
+    "--",
+    "claude",
+    "--resume",
+    "new-2",
+    "--name",
+    "build one",
+    "--resume",
+    "new-2",
+    "no-lf"
+   ],
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nnew-2\n--name\nbuild one\n--resume\nnew-2\nno-lf\n",
+     "mode": "0600"
+    }
+   }
+  },
+  {
+   "name": "SessionStart clear with a marker 70 s old moves nothing",
+   "state": "idle",
+   "input": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"new-2\", \"source\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "marker_age": 70,
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    },
+    "agent.clearing": {
+     "content": "old-0\n",
+     "mode": "0600"
+    }
+   }
+  },
+  {
+   "name": "SessionStart clear with no marker moves nothing",
+   "state": "idle",
+   "input": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"new-2\", \"source\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  },
+  {
+   "name": "SessionStart clear in the pane's own session with no marker reports",
+   "state": "idle",
+   "input": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"sess-1\", \"source\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": [
+    "pane",
+    "report-agent",
+    "--source",
+    "swarm",
+    "--agent",
+    "claude",
+    "--state",
+    "idle",
+    "--seq",
+    "<seq>",
+    "--agent-session-id",
+    "sess-1",
+    "pane-7",
+    "--",
+    "claude",
+    "--resume",
+    "sess-1",
+    "--name",
+    "build one",
+    "--resume",
+    "later"
+   ],
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  },
+  {
+   "name": "SessionStart clear whose temp file cannot be written removes the marker and moves nothing",
+   "state": "idle",
+   "input": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"new-2\", \"source\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "marker_age": 10,
+   "block_temp": true,
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  },
+  {
+   "name": "SessionStart clear after two --resume lines in a row moves the second",
+   "state": "idle",
+   "input": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"new-2\", \"source\": \"clear\"}",
+   "resume": "claude\n--resume\n--resume\nsess-1\n",
+   "marker_age": 10,
+   "herdr": [
+    "pane",
+    "report-agent",
+    "--source",
+    "swarm",
+    "--agent",
+    "claude",
+    "--state",
+    "idle",
+    "--seq",
+    "<seq>",
+    "--agent-session-id",
+    "new-2",
+    "pane-7",
+    "--",
+    "claude",
+    "--resume",
+    "new-2",
+    "sess-1"
+   ],
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nnew-2\nsess-1\n",
+     "mode": "0600"
+    }
+   }
+  },
+  {
+   "name": "SessionStart clear with no session_id does nothing",
+   "state": "idle",
+   "input": "{\"hook_event_name\": \"SessionStart\", \"source\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "marker_age": 10,
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    },
+    "agent.clearing": {
+     "content": "old-0\n",
+     "mode": "0600"
+    }
+   }
+  },
+  {
+   "name": "release on logout",
+   "state": "release",
+   "input": "{\"hook_event_name\": \"SessionEnd\", \"session_id\": \"sess-1\", \"reason\": \"logout\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": [
+    "pane",
+    "release-agent",
+    "--source",
+    "swarm",
+    "--agent",
+    "claude",
+    "--seq",
+    "<seq>",
+    "pane-7"
+   ],
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  },
+  {
+   "name": "release on prompt_input_exit",
+   "state": "release",
+   "input": "{\"hook_event_name\": \"SessionEnd\", \"session_id\": \"sess-1\", \"reason\": \"prompt_input_exit\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": [
+    "pane",
+    "release-agent",
+    "--source",
+    "swarm",
+    "--agent",
+    "claude",
+    "--seq",
+    "<seq>",
+    "pane-7"
+   ],
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  },
+  {
+   "name": "release on clear on another event",
+   "state": "release",
+   "input": "{\"hook_event_name\": \"Stop\", \"session_id\": \"sess-1\", \"reason\": \"clear\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  },
+  {
+   "name": "release on another reason",
+   "state": "release",
+   "input": "{\"hook_event_name\": \"SessionEnd\", \"session_id\": \"sess-1\", \"reason\": \"other\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  },
+  {
+   "name": "release in a nested session",
+   "state": "release",
+   "input": "{\"hook_event_name\": \"SessionEnd\", \"session_id\": \"nested-9\", \"reason\": \"logout\"}",
+   "resume": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+   "herdr": null,
+   "files": {
+    "agent.argv": {
+     "content": "claude\n--resume\nsess-1\n--name\nbuild one\n--resume\nlater\nno-lf",
+     "mode": "0644"
+    }
+   }
+  }
+ ]
+}
