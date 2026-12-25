@@ -14,9 +14,35 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-live="" shells=""
-# shellcheck disable=SC2086 # shells is a list of pids
-trap '[[ -z "${live}" ]] || kill "${live}" 2>/dev/null || true; [[ -z "${shells}" ]] || kill ${shells} 2>/dev/null || true; stop_test_group; rm -rf "${ROOT}"' EXIT
+live="" shells="" up="" allpids=""
+# cleanup — on exit, end every process the test started, then check none is left: each merge runs in a
+# group of its own (in_new_group), so stop_groups ends the merge a killed stand-in shell would leave
+# running, and stop_named ends one that moved to a group of its own. A process that outlives that
+# fails the test, since it could make a lock while the root is removed.
+# still_runs <pid> — say " <pid>" if it runs after up to 5 s, reaping it once it is a zombie.
+still_runs() {
+  local i st
+  for ((i = 0; i < 50; i++)); do
+    st="$(ps -o stat= -p "$1" 2>/dev/null || true)"
+    [[ -n "${st}" ]] || return 0
+    [[ "${st}" != Z* ]] || { { wait "$1"; } 2>/dev/null || true; return 0; }
+    sleep 0.1
+  done
+  echo " $1"
+}
+# shellcheck disable=SC2086 # shells and allpids are lists of pids
+cleanup() {
+  local rc=$? p left=""
+  [[ -z "${live}" ]] || kill "${live}" 2>/dev/null || true
+  [[ -z "${up}" ]] || kill "${up}" 2>/dev/null || true
+  [[ -z "${shells}" ]] || kill ${shells} 2>/dev/null || true
+  stop_groups "${ROOT}/groups"; stop_test_group; stop_named "${ROOT}" || true
+  for p in ${allpids}; do left+="$(still_runs "${p}")"; done
+  [[ -z "${left}" ]] || { echo "FAIL: processes the test started still run:${left}" >&2; rc=1; }
+  rm -rf "${ROOT}"
+  exit "${rc}"
+}
+trap cleanup EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config" CLAUDE_PROJECTS_DIR="${ROOT}/claude-config/projects"
 # shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
@@ -70,11 +96,11 @@ echo '[{"sessionId":"sc","status":"idle"},{"sessionId":"sr","status":"idle"}]' >
 argv() { printf '%s\n' claude --model "$2" --effort high "${@:3}" --permission-mode auto --settings "{\"env\":{\"SWARM_AGENT\":\"$1\"}}"; }
 argv conduct-e opus --session-id sc > "${ROOT}/argv-w:c"; argv review-rv sonnet --session-id sr > "${ROOT}/argv-w:r"
 # The shell of every pane no merge runs in.
-sleep 600 & shells+=" $!"; echo "$!" > "${ROOT}/shell-idle"
+sleep 600 & shells+=" $!"; allpids+=" $!"; echo "$!" > "${ROOT}/shell-idle"
 versions() { echo "$1" > "${P}/.swarm/versions/conduct-e"; echo "$2" > "${P}/.swarm/versions/review-rv"; }
 
 # hold — a live swarm.sh merge into o/r's main holds merge's lock, so the merge waits for it.
-hold() { sleep 120 & live=$!; mkdir -p "${LOCK}"; echo "${live}" > "${LOCK}/pid"; }
+hold() { sleep 120 & live=$!; allpids+=" ${live}"; mkdir -p "${LOCK}"; echo "${live}" > "${LOCK}/pid"; }
 unhold() { kill "${live}" 2>/dev/null || true; wait "${live}" 2>/dev/null || true; live=""; rm -rf "${LOCK}"; }
 # pane_merge <pane> — fresh, hold, then swarm.sh merge --board of a board-only PR in the background,
 # under a stand-in shell: herdr's stub gives that shell's pid as <pane>'s shell_pid (<pane> - for none).
@@ -83,10 +109,11 @@ unhold() { kill "${live}" 2>/dev/null || true; wait "${live}" 2>/dev/null || tru
 pane_merge() {
   local i
   fresh; rm -f "${S}" "${ROOT}"/shell-w:* "${ROOT}/pm.rc"; hold
-  bash -c 'cd "$1" || exit 1; shift; "$@" > "'"${ROOT}"'/pm.out" 2>&1; echo $? > "'"${ROOT}"'/pm.rc"' _ "${P}" \
+  # shellcheck disable=SC2016 # $1 and $@ are the stand-in shell's own
+  ( in_new_group bash -c 'cd "$1" || exit 1; shift; "$@" > "'"${ROOT}"'/pm.out" 2>&1; echo $? > "'"${ROOT}"'/pm.rc"' _ "${P}" \
     env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 \
-    SWARM_MERGE_CI_GRACE=0 SWARM_MERGE_CI_SECONDS=5 SWARM_RELEASE_WAIT=0 SWARM_MERGE_LOCK_WAIT=120 bash "${SWARM}" merge --board "${URL}" &
-  shell=$!; shells+=" ${shell}"
+    SWARM_MERGE_CI_GRACE=0 SWARM_MERGE_CI_SECONDS=5 SWARM_RELEASE_WAIT=0 SWARM_MERGE_LOCK_WAIT=120 bash "${SWARM}" merge --board "${URL}" ) &
+  shell=$!; shells+=" ${shell}"; allpids+=" ${shell}"; group_record "${shell}" "${ROOT}/groups"
   [[ "$1" == - ]] || echo "${shell}" > "${ROOT}/shell-$1"
   for ((i = 0; i < 300; i++)); do [[ ! -s "${CLAIM}" ]] || return 0; sleep 0.1; done
   echo "the merge made no claim: $(cat "${ROOT}/pm.out")"
@@ -119,13 +146,12 @@ upgrade_bg() {
   (cd "${P}" && env TMPDIR="${ROOT}/tmp" SWARM_PROJECT="${P}" HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_SLEEP_SCALE=0.01 PATH="${ROOT}/bin:${PATH}" \
     SWARM_UPGRADE_GRACE_MS=200 SWARM_UPGRADE_WAIT_MS="${WAIT_MS:-60000}" SWARM_UPGRADE_STOP_MS=600000 \
     bash "${SWARM}" upgrade e --foreground > "${ROOT}/up.out" 2>&1 || r=$?; echo "${r:-0}" > "${ROOT}/up.rc") &
-  up=$!
+  up=$!; allpids+=" ${up}"
 }
 upgrade_done() { wait "${up}" 2>/dev/null || true; up=""; }
 keys() { grep -c "^pane send-keys $1 " "${LOG}" || true; }
 starts() { grep -c "^agent start $1 " "${LOG}" || true; }
 merge_line() { events | grep '^merge ' || true; }
-up=""
 
 # --- The same merge with no upgrade: what the merge with an upgrade running must match.
 pane_merge -; merge_ends
