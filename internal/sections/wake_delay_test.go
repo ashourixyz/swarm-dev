@@ -13,13 +13,10 @@ const noChecks = cmdWatch + ":no-checks"
 func TestDelay(t *testing.T) {
 	low := map[string]ReasonCount{noChecks: {Wakes: 10, Acted: 2}} // 20% acted
 	all := map[string]ReasonCount{}
-	for _, r := range []string{noChecks, WaitBusy, "watch:checks-finished", "watch:opened", "watch:queued", "watch:conflict",
+	for _, r := range []string{noChecks, "watch:checks-finished", "watch:opened", "watch:queued", "watch:conflict",
 		"watch:stepped-up", "watch:step-up-failed", "watch:epic-done", "watch:agents-waiting", "watch:other",
-		"wait-pr:red", "note", "prompt", "task", "start"} {
+		"wait-pr:red", "wait:idle", "wait:auth", "wait:usage-limit", "wait:stalled", "note", "prompt", "task", "start"} {
 		all[r] = ReasonCount{Wakes: 50} // none acted: each would be held if it could be
-	}
-	for w := range verdictWords[cmdWait] {
-		all[cmdWait+":"+w] = ReasonCount{Wakes: 50}
 	}
 	cases := []struct {
 		name   string
@@ -36,9 +33,6 @@ func TestDelay(t *testing.T) {
 		{"too few wakes to trust", noChecks, 25, map[string]ReasonCount{noChecks: {Wakes: 9}}, 1200, 600, 0},
 		{"no pace known", noChecks, 25, low, 0, 600, 0},
 		{"a line older than the pace is not held", noChecks, 25, low, 1200, 1500, 0},
-		{"a busy wait under the floor is held to the pace since it began", WaitBusy, 25, map[string]ReasonCount{WaitBusy: {Wakes: 10, Acted: 2}}, 1200, 900, 300},
-		{"a busy wait at the floor is not held", WaitBusy, 20, map[string]ReasonCount{WaitBusy: {Wakes: 10, Acted: 2}}, 1200, 900, 0},
-		{"too few busy waits to trust", WaitBusy, 25, map[string]ReasonCount{WaitBusy: {Wakes: 9}}, 1200, 900, 0},
 	}
 	for _, c := range cases {
 		if got := Delay(c.reason, c.floor, c.counts, c.pace, c.age); got != c.want {
@@ -47,24 +41,11 @@ func TestDelay(t *testing.T) {
 	}
 	for r := range all {
 		want := 0.0
-		if r == noChecks || r == WaitBusy {
+		if r == noChecks {
 			want = 600
 		}
 		if got := Delay(r, 100, all, 1200, 600); got != want {
-			t.Errorf("a reason that never acted, %s: Delay = %v, want %v (only no-checks and wait:busy are ever held)", r, got, want)
-		}
-	}
-}
-
-// If wait:busy needed action, a conductor's busy wait could never be held; if any other wait kind did
-// not, a builder's end, a stall or a push could be held from the conductor.
-func TestNeedsActionHoldsOnlyABusyWait(t *testing.T) {
-	if NeedsAction(WaitBusy) {
-		t.Errorf("NeedsAction(%q) = true, want false", WaitBusy)
-	}
-	for w := range verdictWords[cmdWait] {
-		if r := cmdWait + ":" + w; r != WaitBusy && !NeedsAction(r) {
-			t.Errorf("NeedsAction(%q) = false, want true", r)
+			t.Errorf("a reason that never acted, %s: Delay = %v, want %v (only no-checks is ever held)", r, got, want)
 		}
 	}
 }
@@ -117,44 +98,6 @@ func TestAddHeldAddsTheHoldToEventToAction(t *testing.T) {
 		for i, w := range c.wakes {
 			if got, _ := w.ToAction(); got != c.want[i] {
 				t.Errorf("%s: wake %d (%s %s at +%v): ToAction = %v, want %v", c.name, i, w.Agent, w.Reason, w.At.Sub(t0), got, c.want[i])
-			}
-		}
-	}
-}
-
-// If addHeld gave a wait's busy hold to any wake but its conductor's next wait:busy wake (a watch's,
-// another wait's end that came first, one too late), or a watch's hold to a wait:busy wake, flow would
-// count a hold that wake never waited for, or miss the one it did.
-func TestAddHeldGivesABusyHoldToTheBusyWake(t *testing.T) {
-	ev := func(secs int, reason, held string) []string {
-		return []string{at(secs), heldEvent, "conduct-e", "-", "ok ~~ reason=" + reason + " seconds=" + held}
-	}
-	wake := func(secs int, reason string) Wake {
-		w := t0.Add(time.Duration(secs) * time.Second)
-		return Wake{Agent: "conduct-e", Reason: reason, At: w, Acted: true, ActAt: w.Add(5 * time.Second)}
-	}
-	cases := []struct {
-		name  string
-		rows  [][]string
-		wakes []Wake
-		want  []float64
-	}{
-		{"the busy wake within 2 minutes adds the hold", [][]string{ev(99, WaitBusy, "120")}, []Wake{
-			wake(100, noChecks),    // a watch's wake takes no busy hold
-			wake(100, "wait:idle"), // another wait's end beside it takes none either
-			wake(101, WaitBusy),
-		}, []float64{5, 5, 125}},
-		{"too long after the line", [][]string{ev(99, WaitBusy, "120")}, []Wake{wake(99+3*60, WaitBusy)}, []float64{5}},
-		{"a watch's hold goes to the watch wake, never a busy wake", [][]string{ev(99, noChecks, "300")}, []Wake{
-			wake(100, WaitBusy),
-			wake(101, noChecks),
-		}, []float64{5, 305}},
-	}
-	for _, c := range cases {
-		addHeld(c.wakes, c.rows)
-		for i, w := range c.wakes {
-			if got, _ := w.ToAction(); got != c.want[i] {
-				t.Errorf("%s: wake %d (%s at +%v): ToAction = %v, want %v", c.name, i, w.Reason, w.At.Sub(t0), got, c.want[i])
 			}
 		}
 	}
