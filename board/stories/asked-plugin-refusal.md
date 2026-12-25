@@ -43,7 +43,7 @@ Mutation proofs on a worktree copy without .git.
 - (2) go test ./internal/merge/: steps() with Asked giving true has AskedPlugin right after HeadCheck and before StoryFiles; with Asked nil or false it has no AskedPlugin step, and the steps are as they were.
 - (3) tests/merge_asked_test.sh plugin cases, no HERDR_ENV, merge = agent, in a repo that is not the plugin's own (so no protected hold masks it), a story PR in review:
   - one that changes .claude-plugin/plugin.json, and one that renames .CLAUDE-PLUGIN/Plugin.json away, are refused with the plugin line and no `pr merge` call; the same PRs with no --asked-file merge
-  - a files read that fails (the compare stub exits non-zero) is refused with the cannot-tell line and no `pr merge`; the same PR with no --asked-file and no protected path still merges, as today
+  - a files read that fails (the compare stub exits non-zero) is refused with the plugin step's cannot-tell line and no `pr merge`; the same PR with no --asked-file is still refused, by ProtectedHold's unreadable-files hold (internal/merge/protectedhold.go:96), as today
 - (4) On a worktree copy without .git each goes red and the PR quotes the FAIL lines:
   - a failed read let through
   - only a rename's new path read
