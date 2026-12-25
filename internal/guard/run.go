@@ -71,8 +71,9 @@ type runRefusal interface {
 
 // Run is main(), in its order. readErr is ReadCall's error, or guardInput's before it: it refuses only
 // a call that says merge, with the check-failed line naming its PyClass. Then the project, looked up
-// from read's cwd made physical and then from its main checkout; the cwd is an absolute path, as the
-// wiring puts a relative one under the folder it runs in. Outside every project, an agent's
+// from read's cwd made physical and then from its main checkout, and when that finds none, from each
+// folder a cd of the call moves to (runProject); the cwd is an absolute path, as the wiring puts a
+// relative one under the folder it runs in. Outside every project, an agent's
 // call whose Board is an absolute path holding runBoardConfig is read through that board made
 // physical, with StoriesOnly set (agent_board). Outside one otherwise, or for a command that is no
 // string, it passes, even a call that says merge.
@@ -90,7 +91,7 @@ func Run(read CallRead, readErr error, saysMerge bool, rules []Rule, deps RunDep
 		return runError(readErr, saysMerge)
 	}
 	cwd := checkoutReal(deps.Store, read.Cwd)
-	project, err := checkoutProject(deps.Repo, deps.Store, cwd)
+	project, err := runProject(read, deps, cwd)
 	if err != nil {
 		return runError(err, saysMerge)
 	}
@@ -127,6 +128,23 @@ func Run(read CallRead, readErr error, saysMerge bool, rules []Rule, deps RunDep
 		}
 	}
 	return v
+}
+
+// runProject is the project the call runs in: the one cwd is in, else the first a cd of the call moves
+// it into, as the lose-work walk reads its cds, so a cd into a project's main checkout counts as being
+// there; "" for none.
+func runProject(read CallRead, deps RunDeps, cwd string) (string, error) {
+	project, err := checkoutProject(deps.Repo, deps.Store, cwd)
+	if err != nil || project != "" || !read.IsCode {
+		return project, err
+	}
+	call := Call{Code: read.Code, Cwd: cwd, Env: deps.Env, UserHome: deps.UserHome, Store: deps.Store}
+	for _, d := range lossrulesReached(call) {
+		if project, err = checkoutProject(deps.Repo, deps.Store, d); err != nil || project != "" {
+			return project, err
+		}
+	}
+	return "", nil
 }
 
 // runRules runs the fail-closed rules, none under StoriesOnly, then the fail-open ones, and gives the

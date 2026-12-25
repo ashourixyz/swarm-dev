@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"testing"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -285,5 +288,76 @@ func TestLossrulesStoriesOnly(t *testing.T) {
 	}
 	if want := [][]string{{"/b", "story/x", "merge", "origin/story/p"}}; !slices.EqualFunc(asked, want, slices.Equal) {
 		t.Errorf("StackRefusal was asked %q, want %q", asked, want)
+	}
+}
+
+// lossrulesProject makes a swarm project under a new temp folder, as init leaves one: a main checkout
+// main with .claude/swarm/config and a tracked f changed since its commit, a worktree wt whose f has
+// the same change, and a folder out in no project and no git. It gives the temp folder.
+func lossrulesProject(t *testing.T) string {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull) // no signing, hooks or other settings of the user's
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	root := t.TempDir()
+	for _, d := range []string{"main/.claude/swarm", "out"} {
+		if err := os.MkdirAll(root+"/"+d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lossrulesWrite(t, root+"/main/.claude/swarm/config", "merge = human\n")
+	lossrulesWrite(t, root+"/main/f", "a\n")
+	for _, args := range [][]string{
+		{"-C", root + "/main", "init", "-q"}, {"-C", root + "/main", "add", "."},
+		{"-C", root + "/main", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"},
+		{"-C", root + "/main", "worktree", "add", "-q", root + "/wt", "-b", "story/w"},
+	} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %q: %v\n%s", args, err, out)
+		}
+	}
+	lossrulesWrite(t, root+"/main/f", "edit\n")
+	lossrulesWrite(t, root+"/wt/f", "edit\n")
+	lossrulesWrite(t, root+"/main/new", "untracked\n")
+	return root
+}
+
+func lossrulesWrite(t *testing.T, p, text string) {
+	t.Helper()
+	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// From a cwd in no project, a cd into a swarm project's main checkout counts as being there: the
+// call's git that drops work there is refused, through the hook's Run with the real rules, real git
+// and the real files. If Run read the project from the call's cwd alone, the refusals go red; if it
+// read one where no cd goes, the passes do.
+func TestLossrulesCdFromOutside(t *testing.T) {
+	root := lossrulesProject(t)
+	main, wt := root+"/main", root+"/wt"
+	none := func(string) (string, bool) { return "", false }
+	for _, c := range []struct {
+		name, agent, code, want string
+	}{
+		{"the lead's git reset --hard", "", "cd " + main + " || exit 1 && git reset --hard", "git reset --hard would drop work in the main checkout"},
+		{"the lead's git checkout -- f", "", "cd " + main + " || exit 1 && git checkout -- f", "git checkout over uncommitted changes"},
+		{"the lead's git clean -fd", "", "cd " + main + " || exit 1 && git clean -fd", "git clean would drop work in the main checkout"},
+		{"a cd through a folder outside first", "", "cd " + root + "/out || exit 1 && cd ../main || exit 1 && git reset --hard", "git reset --hard would drop work in the main checkout"},
+		{"an agent's git stash", "pg-x", "cd " + main + " || exit 1 && git stash", "git stash in the main checkout"},
+		{"the lead's git reset --hard in a worktree", "", "cd " + wt + " && git reset --hard", ""},
+		{"the lead's git reset --hard with no cd", "", "git reset --hard", ""},
+		{"the lead's git -C main reset --hard with no cd", "", "git -C " + main + " reset --hard", ""},
+		{"a cd in $( ) only", "", "x=$(cd " + main + " && pwd) && git reset --hard", ""},
+		{"a cd - back out", "", "cd - && git reset --hard", ""},
+	} {
+		deps := RunDeps{Repo: git.Repo{}, Store: store.Files{}, Env: none, UserHome: none, Agent: c.agent}
+		got := Run(CallRead{Code: c.code, IsCode: true, Cwd: root + "/out"}, nil, false, Rules(), deps)
+		want := RunVerdict{}
+		if c.want != "" {
+			want = RunVerdict{Code: RunRefused, Outcome: "guard-blocked: " + c.want}
+		}
+		if got.Code != want.Code || got.Outcome != want.Outcome {
+			t.Errorf("%s: %s from %s/out gave exit %d, %q (%s); want %d, %q", c.name, c.code, root, got.Code, got.Outcome, got.Message, want.Code, want.Outcome)
+		}
 	}
 }

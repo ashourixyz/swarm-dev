@@ -68,7 +68,7 @@ func lossrulesCheck(c Call) error {
 
 // command runs the rules on one command, in guard()'s order.
 func (w *lossrulesWalk) command(cmd ShellCommand) error {
-	args := cmd.Words[lossrulesPast(cmd.Words, suiteOpeners):]
+	args, isCd := lossrulesCdArgs(cmd)
 	name := ""
 	if len(args) > 0 {
 		name = suiteBase(args[0])
@@ -84,7 +84,7 @@ func (w *lossrulesWalk) command(cmd ShellCommand) error {
 		}
 	}
 	switch {
-	case name == "cd" && !cmd.Nested: // a cd in $( ) moves nothing outside it
+	case isCd:
 		return w.cd(cmd.End, args)
 	case w.c.StoriesOnly:
 		return nil
@@ -99,13 +99,19 @@ func (w *lossrulesWalk) command(cmd ShellCommand) error {
 }
 
 // cd is the cd rule on a cd whose operator after it is end: a cd before ; is refused, with the call
-// rewritten where CdRewrite can, unless StoriesOnly. Any other moves the folder to its first word that
-// is - or no option (~ with none); cd - goes where the walk cannot tell.
-// ponytail: no subshell scoping, so a cd inside ( ) still moves the folder for the commands after it.
+// rewritten where CdRewrite can, unless StoriesOnly. Any other moves the folder.
 func (w *lossrulesWalk) cd(end string, args []string) error {
 	if end == ";" && !w.c.StoriesOnly {
 		return NewUnsafe("cd before ;", CdRewrite(w.c.Code))
 	}
+	w.move(args)
+	return nil
+}
+
+// move moves the folder to the cd's first word that is - or no option (~ with none); cd - goes where
+// the walk cannot tell.
+// ponytail: no subshell scoping, so a cd inside ( ) still moves the folder for the commands after it.
+func (w *lossrulesWalk) move(args []string) {
 	t := "~"
 	if k := slices.IndexFunc(args[1:], func(a string) bool { return a == "-" || !strings.HasPrefix(a, "-") }); k >= 0 {
 		t = args[1+k]
@@ -115,7 +121,33 @@ func (w *lossrulesWalk) cd(end string, args []string) error {
 	} else {
 		w.d = w.r.at(w.d, t)
 	}
-	return nil
+}
+
+// lossrulesCdArgs is cmd read past its openers when it is a cd the shell runs where the walk is: none
+// in $( ), which moves nothing outside it.
+func lossrulesCdArgs(cmd ShellCommand) ([]string, bool) {
+	args := cmd.Words[lossrulesPast(cmd.Words, suiteOpeners):]
+	return args, len(args) > 0 && suiteBase(args[0]) == "cd" && !cmd.Nested
+}
+
+// lossrulesReached is each folder the call's cds move the walk to from its cwd, in order, as the walk
+// reads them; none where the walk cannot tell, and none when the code does not parse. Run looks for the
+// project in them when the cwd is in none.
+func lossrulesReached(c Call) []string {
+	cmds, err := Parse(PyStrip(c.Code))
+	if err != nil {
+		return nil
+	}
+	w := &lossrulesWalk{c: c, r: suiteReader{Env: c.Env, UserHome: c.UserHome, Store: c.Store}, d: c.Cwd}
+	var reached []string
+	for _, cmd := range cmds {
+		if args, ok := lossrulesCdArgs(cmd); ok {
+			if w.move(args); w.d != "" {
+				reached = append(reached, w.d)
+			}
+		}
+	}
+	return reached
 }
 
 // looped reports whether a while or until loop is open around the command: a for, a select or a
@@ -229,13 +261,17 @@ func (w *lossrulesWalk) git(d string, words []string) error {
 }
 
 // mainCheckout refuses an agent's git sub run from d when d's checkout is the main checkout of the
-// repo the call's cwd is in. git_dirs runs for d, then for the cwd, as the Python's tuple reads them.
+// repo the call's cwd is in, or the Project's repo when the cwd is in no repo, as when Run found the
+// project through a cd. git_dirs runs for d, then for the cwd, as the Python's tuple reads them.
 func (w *lossrulesWalk) mainCheckout(d, sub string) error {
 	here, _, err := checkoutGitDirs(w.c.Repo, w.c.Store, d)
 	if err != nil {
 		return err
 	}
 	_, ours, err := checkoutGitDirs(w.c.Repo, w.c.Store, w.c.Cwd)
+	if err == nil && ours == "" && w.c.Project != "" {
+		_, ours, err = checkoutGitDirs(w.c.Repo, w.c.Store, w.c.Project)
+	}
 	if err != nil || here == "" || ours == "" || here != ours {
 		return err
 	}
