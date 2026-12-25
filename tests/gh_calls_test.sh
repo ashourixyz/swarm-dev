@@ -135,7 +135,7 @@ for s in ["SIGINT", "SIGQUIT", "SIGHUP", "SIGTERM"]: signal.signal(getattr(signa
 for s in sys.argv[1].split(): signal.signal(getattr(signal, "SIG" + s), signal.SIG_IGN)
 os.execvpe(sys.argv[2], sys.argv[2:], os.environ)'
 SIGLOG="${dir}/sig.log"
-SIGENV=(env PATH="${REPO}/bin/gh-shim:${dir}/sigstub:${PATH}" SWARM_GH_LOG="${LOG}" STUB_LOG="${SIGLOG}")
+SIGENV=(PATH="${REPO}/bin/gh-shim:${dir}/sigstub:${PATH}" SWARM_GH_LOG="${LOG}" STUB_LOG="${SIGLOG}")
 # sigcase <ignored signals> <signal> <VAR=value>... — the shim (gh pr view 20) in front of the perl stub,
 # started through LAUNCH in the background; once the stub has logged its start, <signal> goes to the
 # shim. Sets rc to the shim's exit code; the stub's log is in SIGLOG.
@@ -143,7 +143,7 @@ sigcase() {
   local ign="$1" s="$2" n=0
   shift 2
   : > "${SIGLOG}"
-  python3 -c "${LAUNCH}" "${ign}" "${SIGENV[@]}" "$@" gh pr view 20 < /dev/null > /dev/null 2>&1 &
+  python3 -c "${LAUNCH}" "${ign}" env "${SIGENV[@]}" "$@" gh pr view 20 < /dev/null > /dev/null 2>&1 &
   local pid=$!
   until [[ -s "${SIGLOG}" ]] || (( n++ > 100 )); do sleep 0.1; done
   kill "-${s}" "${pid}" 2>/dev/null || true
@@ -159,15 +159,15 @@ sigcase HUP HUP STUB_SLEEP=2 STUB_RC=5
 check "a shim started with HUP ignored: a HUP never reaches gh, which runs to its own exit code" "${rc}|$(sed 1d "${SIGLOG}")|$(tail -1 "${LOG}" | cut -f7)" "5||5"
 sigcase INT INT STUB_SLEEP=2 STUB_RC=5
 check "a shim started with INT ignored: an INT never reaches gh, which runs to its own exit code" "${rc}|$(sed 1d "${SIGLOG}")|$(tail -1 "${LOG}" | cut -f7)" "5||5"
-rc=0; "${SIGENV[@]}" STUB_SELFKILL=1 gh pr view 20 < /dev/null > /dev/null 2>&1 || rc=$?
+rc=0; env "${SIGENV[@]}" STUB_SELFKILL=1 gh pr view 20 < /dev/null > /dev/null 2>&1 || rc=$?
 check "a gh that dies of KILL: the shim exits 137 and logs 137" "${rc}|$(tail -1 "${LOG}" | cut -f7)" "137|137"
 # An & job of a script, which bash starts with INT and QUIT ignored; the script starts with both at their default.
 : > "${SIGLOG}"
-python3 -c "${LAUNCH}" "" "${SIGENV[@]}" bash -c 'gh pr view 20 < /dev/null > /dev/null 2>&1 & wait $!'
+python3 -c "${LAUNCH}" "" env "${SIGENV[@]}" bash -c 'gh pr view 20 < /dev/null > /dev/null 2>&1 & wait $!'
 check "a shim started as an & job of a script: gh sees INT and QUIT ignored" "$(cat "${SIGLOG}")" "start INT=IGNORE QUIT=IGNORE"
 # A gh that leaves a sleeping child holding its stdout: the shim exits once gh does, while the child sleeps on.
 rm -f "${dir}/child.pid"
-rc=0; "${SIGENV[@]}" STUB_CHILD="${dir}/child.pid" STUB_RC=4 gh pr view 20 < /dev/null > "${dir}/child.out" 2>&1 || rc=$?
+rc=0; env "${SIGENV[@]}" STUB_CHILD="${dir}/child.pid" STUB_RC=4 gh pr view 20 < /dev/null > "${dir}/child.out" 2>&1 || rc=$?
 child="$(cat "${dir}/child.pid" 2>/dev/null || true)"
 check "a gh that leaves a child holding stdout: the shim exits with gh, its code and output, the child still asleep" \
   "${rc}|$(cat "${dir}/child.out")|$(ps -p "${child:-0}" > /dev/null 2>&1 && echo asleep || echo gone)" "4|done|asleep"
