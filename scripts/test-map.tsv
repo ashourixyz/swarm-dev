@@ -814,6 +814,10 @@ internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottl
 # diff_run_hooks_test.sh runs the hook fixtures. Its rules are internal/leadsession's, mapped above. The Go
 # row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/session_dir*.go	tests/lead_stop_test.sh tests/user_caught_reminder_test.sh tests/diff_run_hooks_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/agentstate, which hooks/agent-state.sh runs through _agent-idle for working, idle and blocked:
+# agent_state_test.sh and resume_report_test.sh drive the hook through it, and diff_run_hooks_test.sh runs the
+# hook fixtures. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/agentstate/**	tests/agent_state_test.sh tests/resume_report_test.sh tests/diff_run_hooks_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # swarm.sh reconcile: its entry and lock (cmd/swarm/reconcile.go), its rules (internal/reconcile) and its closed-PR
 # read (cmd/swarm/combined_into.go). These tests drive it, from the command, a merge or a board PR. The Go row's tests
 # are its floor, since a path takes this row and not that one.
