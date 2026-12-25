@@ -26,3 +26,6 @@ func Home() (string, error) {
 	}
 	return "", os.ErrNotExist
 }
+
+// Out names os.File, which only the interfaces may name, so it adds a finding.
+var Out *os.File
