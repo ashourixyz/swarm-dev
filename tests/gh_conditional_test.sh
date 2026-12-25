@@ -12,7 +12,9 @@
 # a read with no ETag and the same result; gh-calls.tsv logs each 304 as
 # budget 304 with many -, and flow's gh_calls gives those rows no share; a list of two pages prints what
 # a plain read prints and its next read is plain; a -q filter that reads the clock is never conditional;
-# the prune deletes a kept file a day old and keeps a fresh one.
+# the prune deletes a kept file a day old and keeps a fresh one. A TERM during a conditional read keeps
+# gh's exit code, stdout and stderr: during a 200 with an ETag it keeps no file and writes no rate line,
+# during a 304 to a kept answer it serves nothing, and during a many-page answer gh runs once.
 # The stub fails every GraphQL call, so wait-pr and watch take the REST reads this test is about and say
 # so once on stderr; a run's output here leaves that line out (no_rest_note).
 set -euo pipefail
@@ -209,6 +211,73 @@ fresh; mkdir -p "${ETAGS}"; : > "${ETAGS}/1-1.etag"; : > "${ETAGS}/2-2.etag"; to
 SWARM_GH_TRIM_EVERY=1 shimgh gh api 'repos/o/svc/pulls/3' -q .number > /dev/null
 is "the prune deletes a file a day old and keeps a fresh one" "gone kept" \
   "$([[ -e "${ETAGS}/1-1.etag" ]] && echo kept || echo gone) $([[ -e "${ETAGS}/2-2.etag" ]] && echo kept || echo gone)"
+
+# --- Signal cases on a conditional read. A stub of its own, in SIGBIN, logs each call to SIGCALLS and
+# answers repos/o/svc/sig: with -i, a 200 with an ETag and the core budget's X-RateLimit headers (with
+# --paginate, a Link to a next page too), or a 304 to an If-None-Match, with what gh prints on stderr;
+# without -i, its whole answer at once. With SIG_WAIT and -i it then touches SIG_READY and waits: on a
+# TERM it exits SIG_TERM_RC, or with none set it dies of the TERM. sigcall sends the shim a TERM once
+# the stub is ready; each case reads gh's exit code, stdout and stderr through the shim.
+SIGBIN="${ROOT}/sigbin" SIGTAGS="${ROOT}/sig-etag" SIGRATE="${ROOT}/sig-rate" SIGCALLS="${ROOT}/sig-calls" SIGOUT="${ROOT}/sig"
+mkdir -p "${SIGBIN}"
+cat > "${SIGBIN}/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "${SIG_CALLS}"
+inc="" inm="" paged=""
+for a in "$@"; do case "${a}" in -i) inc=1 ;; If-None-Match:*) inm=1 ;; --paginate) paged=1 ;; esac; done
+if [[ -z "${inc}" ]]; then printf '[1,2]'; exit 0; fi
+if [[ -n "${inm}" ]]; then
+  printf 'HTTP/2.0 304 Not Modified\nEtag: "s1"\r\nX-Ratelimit-Remaining: 4999\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Reset: 1790000000\r\n\r\n'
+  echo "gh: HTTP 304" >&2
+else
+  printf 'HTTP/2.0 200 OK\nEtag: W/"s1"\r\nX-Ratelimit-Remaining: 4999\r\nX-Ratelimit-Limit: 5000\r\nX-Ratelimit-Reset: 1790000000\r\n'
+  [[ -z "${paged}" ]] || printf 'Link: <https://api.github.com/repos/o/svc/sig?page=2>; rel="next"\r\n'
+  printf '\r\n[1]'
+  echo "stub: a warning" >&2
+fi
+[[ -n "${SIG_WAIT:-}" ]] || exit 0
+if [[ -z "${SIG_TERM_RC:-}" ]]; then touch "${SIG_READY}"; exec sleep 10; fi
+sleep 10 & s=$!
+trap 'kill "${s}"; exit "${SIG_TERM_RC}"' TERM
+touch "${SIG_READY}"   # only once the trap is set, so a TERM never finds the default action
+wait "${s}"
+STUB
+chmod +x "${SIGBIN}/gh"
+# sigcall <TERM or -> <VAR=value>... — gh api repos/o/svc/sig (and the further arguments in SIG_ARGS)
+# through the shim, SWARM_GH_ETAG and SWARM_GH_RATE set, in the background; with TERM, sent once the
+# stub is ready. Prints the exit code, stdout and stderr, each on a line of its own.
+sigcall() {
+  local s="$1" n=0 pid rc=0
+  shift
+  rm -f "${SIGOUT}.ready"
+  # shellcheck disable=SC2086 # SIG_ARGS is words, or none
+  env PATH="${REPO}/bin/gh-shim:${SIGBIN}:${PATH}" SWARM_GH_ETAG="${SIGTAGS}" SWARM_GH_RATE="${SIGRATE}" SIG_CALLS="${SIGCALLS}" \
+    SIG_READY="${SIGOUT}.ready" "$@" gh api ${SIG_ARGS:-} repos/o/svc/sig < /dev/null > "${SIGOUT}.out" 2> "${SIGOUT}.err" &
+  pid=$!
+  if [[ "${s}" == TERM ]]; then
+    until [[ -e "${SIGOUT}.ready" ]] || (( n++ > 100 )); do sleep 0.1; done
+    kill -TERM "${pid}" 2>/dev/null || true
+  fi
+  wait "${pid}" || rc=$?
+  printf '%s\n%s\n%s\n' "${rc}" "$(cat "${SIGOUT}.out")" "$(cat "${SIGOUT}.err")"
+}
+# sigfresh — no kept files, rate file or calls.
+sigfresh() { rm -rf "${SIGTAGS}" "${SIGRATE}"; : > "${SIGCALLS}"; }
+# kept — the kept files under SIGTAGS (temp files aside), as a count.
+kept() { find "${SIGTAGS}" -name '*.etag' 2>/dev/null | wc -l | tr -d ' '; }
+sigfresh; got="$(sigcall TERM SIG_WAIT=1 SIG_TERM_RC=0)"
+is "a TERM during a 200 with an ETag: gh's exit code, stdout and stderr, no kept file and no rate line" \
+  "$(printf '0\n[1]\nstub: a warning')|0|none" "${got}|$(kept)|$(cat "${SIGRATE}" 2>/dev/null || echo none)"
+# The same read with no signal keeps its answer and its rate line, so the case above holds because of the TERM.
+sigfresh; got="$(sigcall -)"
+is "the same 200 with no signal keeps its answer and writes the rate line" "$(printf '0\n[1]\nstub: a warning')|1|4999 5000 1790000000" \
+  "${got}|$(kept)|$(cat "${SIGRATE}" 2>/dev/null || echo none)"
+rm -f "${SIGRATE}"; : > "${SIGCALLS}"; got="$(sigcall TERM SIG_WAIT=1)"
+is "a TERM during a 304 to a kept answer: nothing served, gh's exit code and stderr, no rate line" \
+  "$(printf '143\n\ngh: HTTP 304')|1|none" "${got}|$(grep -c If-None-Match "${SIGCALLS}")|$(cat "${SIGRATE}" 2>/dev/null || echo none)"
+sigfresh; got="$(SIG_ARGS=--paginate sigcall TERM SIG_WAIT=1 SIG_TERM_RC=0)"
+is "a TERM during a many-page answer: gh runs once, with -i and no plain second call, its output kept as it came, no file" \
+  "$(printf '0\n[1]\nstub: a warning')|api --paginate repos/o/svc/sig -i|0" "${got}|$(paste -sd'|' - < "${SIGCALLS}")|$(kept)"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
