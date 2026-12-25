@@ -415,6 +415,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also gives `bridge.go`'s detached start (`bridgeStart`) a session of its own (`signalsSessionAttr`), as `setsid` does, so a fix-main or review-agent run outlives the wait --lead that started it; the store opens the file that gets its output.
   `signals.go` also holds upgrade's stops and its worker's start: `upgradeSignals` sends every TERM, INT and HUP on a channel, but leaves one the run started with ignored ignored, and the detached worker (`cmd/swarm/upgrade_start.go`) starts under `workerStartSignals`, with INT at its default.
   Nor does wiring import `crypto/rand`, except `cmd/swarm/agent.go`, which mints a Claude agent's session id.
+  Nor does it import `os/user`, except `cmd/swarm/guard.go`, which looks up a user's home folder for the guard's rules.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.
