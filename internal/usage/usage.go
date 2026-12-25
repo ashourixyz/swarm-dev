@@ -206,7 +206,9 @@ func Warn(s Store, a WarnArgs, now float64) (Warned, error) {
 	if err := s.MkdirAll(a.State); err != nil {
 		return Warned{}, err
 	}
-	if err := s.WriteLine(join(a.State, atFile), fixed(now, 0)); err != nil {
+	// Floored: rounded, a poll in a second's second half would leave a time up to 0.5 s ahead, and the
+	// next poll would read as under Every, even 0, and skip its read.
+	if err := s.WriteLine(join(a.State, atFile), fixed(math.Floor(now), 0)); err != nil {
 		return Warned{}, err
 	}
 	w := Warned{Warning: a.Problem}
