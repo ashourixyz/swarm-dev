@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 risk: high
 port: true
-depends_on: [readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/iface/ghthrough.go, internal/adapter/gh/through.go, internal/adapter/gh/through_test.go]
 estimate_lines: 280

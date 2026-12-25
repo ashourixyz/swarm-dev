@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 port: true
-depends_on: [path-hash-entry, readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [path-hash-entry, readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: path-hash-entry: internal/pathhash's cksum CRC, which this exports as CRC and reuses.; the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/ghshim/cond.go, internal/ghshim/cond_test.go, internal/ghshim/kept.go, internal/ghshim/kept_test.go, internal/ghshim/testdata/cond/]
 estimate_lines: 260

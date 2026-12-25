@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 port: true
-depends_on: [gh-rate-go, readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [gh-rate-go, readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: gh-rate-go: internal/ghrate, its rate_lines reader and its temp-file rename, which the REST writer reuses.; the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/ghshim/reply.go, internal/ghshim/reply_test.go, internal/ghshim/testdata/reply/, internal/ghrate/rest.go, internal/ghrate/rest_test.go]
 estimate_lines: 280

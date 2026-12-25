@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 port: true
-depends_on: [readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/diff_run.sh:tree build, tests/speed_run.sh:tree build, tests/diff_run_test.sh:tree build case]
 estimate_lines: 80

@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 risk: high
 port: true
-depends_on: [lead-project-go, readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [lead-project-go, readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: lead-project-go: internal/leadsession, which this adds sessiondir.go to, and hooks/lead-session.sh as its wrapper form (it touches the whole file).; the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/leadsession/sessiondir.go, internal/leadsession/sessiondir_test.go, cmd/swarm/session_dir.go, bin/ported/_session-dir, hooks/lead-session.sh:session_dir, scripts/test-map.tsv:cmd/swarm/session_dir row]
 estimate_lines: 180
