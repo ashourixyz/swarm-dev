@@ -1325,6 +1325,8 @@ tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/diff_run_hooks_test.sh tes
 # port_copies_test.sh scans each for an import of a Python copy.
 tests/*.sh	named tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 tests/readonly/*	tests/events_test.sh
+# The guard's lose-work forms: guard_lose_forms_test.sh reads each line and feeds it to the hook.
+tests/guard_lose_forms.txt	tests/guard_lose_forms_test.sh
 tests/**	named
 # A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
 # not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
