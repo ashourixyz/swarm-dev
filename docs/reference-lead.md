@@ -133,6 +133,7 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   A story that was ready before the report gives no line: its conductor saw it and reported anyway.
   Every such epic gets its own line, not only the first, and the drive's tick starts their conductors (below).
 - `finish <epic>: no story left on the board`: an active epic with no story on the board whose `epic:` names it, in any status, and no child epic.
+  A follow-up does not count: a `kind: lead` story whose `after:` names its own epic waits for the epic, and stays on the board as a lead story of its own once the epic is finished.
   It has an ok `conduct` line in `events.tsv`, which shows it was planned, since an epic nobody planned has no stories either.
   No conductor is at work on it: it has no conductor's record and no report the lead has not collected, as for the conduct line.
   The lead checks its **Done when** and runs `swarm.sh finish <epic>`, and the drive's tick runs it under a grant (below).

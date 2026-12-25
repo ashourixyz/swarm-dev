@@ -199,7 +199,8 @@ const FrontFinishWhy = ": no story left on the board"
 
 // FrontFinishes is the epic of each of Front's finish lines, whatever HeldOnly says, in the store's
 // order: the epics the drive may finish. Each is active, has no story on the board whose epic: names
-// it (in any status, an after: lead story too), no child epic (one whose parent: names it), an ok
+// it (in any status) but an after: lead story of it (leadAfterStory), which waits for the epic and does
+// not count in it, no child epic (one whose parent: names it), an ok
 // conduct line in Events (its stories were planned, since an epic nobody planned has none either, as
 // swarm.sh stalls' no-stories-left line reads it), and no conductor at work (frontConductorHeld). Its
 // error is a read that failed.
@@ -226,7 +227,15 @@ func frontFinishable(b FrontBoard, e string) (bool, error) {
 	}
 	slug := frontSlug(e)
 	for _, s := range o.Stories() {
-		if epic, err := o.FM(s, frontKeyEpic); err != nil || epic == slug {
+		epic, err := o.FM(s, frontKeyEpic)
+		if err != nil {
+			return false, err
+		}
+		if epic != slug {
+			continue
+		}
+		// A follow-up (an after: lead story of the epic) does not count in it, so it holds no finish.
+		if after, err := leadAfterStory(o, s, slug); err != nil || !after {
 			return false, err
 		}
 	}
