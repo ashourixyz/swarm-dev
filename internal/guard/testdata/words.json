@@ -1,0 +1,1216 @@
+{
+ "gh_words": [
+  {
+   "name": "plain",
+   "rest": [
+    "pr",
+    "merge",
+    "1"
+   ],
+   "want": [
+    "pr",
+    "merge",
+    "1"
+   ]
+  },
+  {
+   "name": "separate-R-takes-value",
+   "rest": [
+    "-R",
+    "o/r",
+    "pr",
+    "merge"
+   ],
+   "want": [
+    "pr",
+    "merge"
+   ]
+  },
+  {
+   "name": "separate-repo-takes-value",
+   "rest": [
+    "--repo",
+    "o/r",
+    "pr",
+    "checks"
+   ],
+   "want": [
+    "pr",
+    "checks"
+   ]
+  },
+  {
+   "name": "attached-R-is-one-flag",
+   "rest": [
+    "-Ro/r",
+    "pr",
+    "merge"
+   ],
+   "want": [
+    "pr",
+    "merge"
+   ]
+  },
+  {
+   "name": "repo-equals-is-one-flag",
+   "rest": [
+    "--repo=o/r",
+    "pr",
+    "merge"
+   ],
+   "want": [
+    "pr",
+    "merge"
+   ]
+  },
+  {
+   "name": "other-flag-takes-no-value",
+   "rest": [
+    "--hostname",
+    "h",
+    "pr",
+    "merge"
+   ],
+   "want": [
+    "h",
+    "pr",
+    "merge"
+   ]
+  },
+  {
+   "name": "R-after-subcommand",
+   "rest": [
+    "pr",
+    "-R",
+    "o/r",
+    "checks",
+    "--watch"
+   ],
+   "want": [
+    "pr",
+    "checks"
+   ]
+  },
+  {
+   "name": "R-as-R-value",
+   "rest": [
+    "-R",
+    "-R",
+    "x",
+    "pr"
+   ],
+   "want": [
+    "x",
+    "pr"
+   ]
+  },
+  {
+   "name": "R-last",
+   "rest": [
+    "pr",
+    "-R"
+   ],
+   "want": [
+    "pr"
+   ]
+  },
+  {
+   "name": "empty",
+   "rest": [],
+   "want": []
+  }
+ ],
+ "reads_only": [
+  {
+   "name": "stash-list",
+   "sub": "stash",
+   "rest": [
+    "list"
+   ],
+   "want": true
+  },
+  {
+   "name": "stash-show",
+   "sub": "stash",
+   "rest": [
+    "show",
+    "stash@{1}"
+   ],
+   "want": true
+  },
+  {
+   "name": "stash-pop",
+   "sub": "stash",
+   "rest": [
+    "pop"
+   ],
+   "want": false
+  },
+  {
+   "name": "stash-bare",
+   "sub": "stash",
+   "rest": [],
+   "want": false
+  },
+  {
+   "name": "clean-n",
+   "sub": "clean",
+   "rest": [
+    "-n"
+   ],
+   "want": true
+  },
+  {
+   "name": "clean-dry-run",
+   "sub": "clean",
+   "rest": [
+    "--dry-run"
+   ],
+   "want": true
+  },
+  {
+   "name": "clean-dry-cut-short",
+   "sub": "clean",
+   "rest": [
+    "--dry"
+   ],
+   "want": true
+  },
+  {
+   "name": "clean-cluster-n",
+   "sub": "clean",
+   "rest": [
+    "-fdn"
+   ],
+   "want": true
+  },
+  {
+   "name": "clean-f",
+   "sub": "clean",
+   "rest": [
+    "-f"
+   ],
+   "want": false
+  },
+  {
+   "name": "clean-bare",
+   "sub": "clean",
+   "rest": [],
+   "want": false
+  },
+  {
+   "name": "clean-no-dry-run-last-wins",
+   "sub": "clean",
+   "rest": [
+    "-n",
+    "--no-dry-run"
+   ],
+   "want": false
+  },
+  {
+   "name": "clean-n-last-wins",
+   "sub": "clean",
+   "rest": [
+    "--no-dry-run",
+    "-n"
+   ],
+   "want": true
+  },
+  {
+   "name": "clean-no-cut-short-last-wins",
+   "sub": "clean",
+   "rest": [
+    "-n",
+    "--no"
+   ],
+   "want": false
+  },
+  {
+   "name": "clean-n-after-dashdash-is-path",
+   "sub": "clean",
+   "rest": [
+    "-f",
+    "--",
+    "-n"
+   ],
+   "want": false
+  },
+  {
+   "name": "clean-e-takes-n",
+   "sub": "clean",
+   "rest": [
+    "-e",
+    "-n"
+   ],
+   "want": false
+  },
+  {
+   "name": "clean-exclude-takes-n",
+   "sub": "clean",
+   "rest": [
+    "--exclude",
+    "-n"
+   ],
+   "want": false
+  },
+  {
+   "name": "clean-exclude-equals-n",
+   "sub": "clean",
+   "rest": [
+    "--exclude=-n"
+   ],
+   "want": false
+  },
+  {
+   "name": "clean-dashdash-equals-is-no-option",
+   "sub": "clean",
+   "rest": [
+    "--=x"
+   ],
+   "want": false
+  },
+  {
+   "name": "clean-n-then-pattern",
+   "sub": "clean",
+   "rest": [
+    "-n",
+    "-e",
+    "x"
+   ],
+   "want": true
+  },
+  {
+   "name": "checkout-n",
+   "sub": "checkout",
+   "rest": [
+    "-n"
+   ],
+   "want": false
+  },
+  {
+   "name": "reset-n",
+   "sub": "reset",
+   "rest": [
+    "--hard",
+    "-n"
+   ],
+   "want": false
+  }
+ ],
+ "clean_args": [
+  {
+   "name": "cluster-split",
+   "rest": [
+    "-fdx"
+   ],
+   "want": {
+    "opts": [
+     "-f",
+     "-d",
+     "-x"
+    ],
+    "paths": []
+   }
+  },
+  {
+   "name": "cluster-e-takes-next",
+   "rest": [
+    "-fe",
+    "*.log",
+    "a"
+   ],
+   "want": {
+    "opts": [
+     "-f",
+     "-e*.log"
+    ],
+    "paths": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "e-attached",
+   "rest": [
+    "-e*.log"
+   ],
+   "want": {
+    "opts": [
+     "-e*.log"
+    ],
+    "paths": []
+   }
+  },
+  {
+   "name": "cluster-e-takes-rest",
+   "rest": [
+    "-fexy"
+   ],
+   "want": {
+    "opts": [
+     "-f",
+     "-exy"
+    ],
+    "paths": []
+   }
+  },
+  {
+   "name": "first-e-takes-rest",
+   "rest": [
+    "-dee",
+    "p"
+   ],
+   "want": {
+    "opts": [
+     "-d",
+     "-ee"
+    ],
+    "paths": [
+     "p"
+    ]
+   }
+  },
+  {
+   "name": "e-last",
+   "rest": [
+    "-e"
+   ],
+   "want": {
+    "opts": [
+     "-e"
+    ],
+    "paths": []
+   }
+  },
+  {
+   "name": "exclude-takes-next",
+   "rest": [
+    "--exclude",
+    "*.log",
+    "b"
+   ],
+   "want": {
+    "opts": [
+     "--exclude=*.log"
+    ],
+    "paths": [
+     "b"
+    ]
+   }
+  },
+  {
+   "name": "exclude-cut-short",
+   "rest": [
+    "--exc",
+    "*.log"
+   ],
+   "want": {
+    "opts": [
+     "--exc=*.log"
+    ],
+    "paths": []
+   }
+  },
+  {
+   "name": "exclude-equals",
+   "rest": [
+    "--exclude=*.log",
+    "b"
+   ],
+   "want": {
+    "opts": [
+     "--exclude=*.log"
+    ],
+    "paths": [
+     "b"
+    ]
+   }
+  },
+  {
+   "name": "exclude-last",
+   "rest": [
+    "--exclude"
+   ],
+   "want": {
+    "opts": [
+     "--exclude"
+    ],
+    "paths": []
+   }
+  },
+  {
+   "name": "dashdash-ends-options",
+   "rest": [
+    "-f",
+    "--",
+    "-n",
+    "x"
+   ],
+   "want": {
+    "opts": [
+     "-f"
+    ],
+    "paths": [
+     "-n",
+     "x"
+    ]
+   }
+  },
+  {
+   "name": "dashdash-alone",
+   "rest": [
+    "--"
+   ],
+   "want": {
+    "opts": [],
+    "paths": []
+   }
+  },
+  {
+   "name": "dash-is-path",
+   "rest": [
+    "-",
+    "a"
+   ],
+   "want": {
+    "opts": [],
+    "paths": [
+     "-",
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "options-after-paths",
+   "rest": [
+    "--dry-run",
+    "a",
+    "-n"
+   ],
+   "want": {
+    "opts": [
+     "--dry-run",
+     "-n"
+    ],
+    "paths": [
+     "a"
+    ]
+   }
+  },
+  {
+   "name": "non-ascii-cluster",
+   "rest": [
+    "-x\u00e9"
+   ],
+   "want": {
+    "opts": [
+     "-x",
+     "-\u00e9"
+    ],
+    "paths": []
+   }
+  },
+  {
+   "name": "empty",
+   "rest": [],
+   "want": {
+    "opts": [],
+    "paths": []
+   }
+  }
+ ],
+ "long_option": [
+  {
+   "name": "whole",
+   "word": "--dry-run",
+   "option": "--dry-run",
+   "want": true
+  },
+  {
+   "name": "cut-short",
+   "word": "--dry",
+   "option": "--dry-run",
+   "want": true
+  },
+  {
+   "name": "shortest",
+   "word": "--d",
+   "option": "--dry-run",
+   "want": true
+  },
+  {
+   "name": "equals-value",
+   "word": "--dry-run=x",
+   "option": "--dry-run",
+   "want": true
+  },
+  {
+   "name": "dashdash-alone",
+   "word": "--",
+   "option": "--dry-run",
+   "want": false
+  },
+  {
+   "name": "dashdash-equals",
+   "word": "--=x",
+   "option": "--dry-run",
+   "want": false
+  },
+  {
+   "name": "dash-alone",
+   "word": "-",
+   "option": "--dry-run",
+   "want": false
+  },
+  {
+   "name": "short-option",
+   "word": "-n",
+   "option": "--no-dry-run",
+   "want": false
+  },
+  {
+   "name": "longer-than-name",
+   "word": "--dry-runs",
+   "option": "--dry-run",
+   "want": false
+  },
+  {
+   "name": "other-option",
+   "word": "--no",
+   "option": "--dry-run",
+   "want": false
+  },
+  {
+   "name": "no-cut-short",
+   "word": "--n",
+   "option": "--no-dry-run",
+   "want": true
+  },
+  {
+   "name": "no-dashes",
+   "word": "dry",
+   "option": "--dry-run",
+   "want": false
+  }
+ ],
+ "restore_args": [
+  {
+   "name": "path",
+   "rest": [
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "staged",
+   "rest": [
+    "--staged",
+    "f"
+   ],
+   "want": {
+    "worktree": false,
+    "staged": true,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "S",
+   "rest": [
+    "-S",
+    "f"
+   ],
+   "want": {
+    "worktree": false,
+    "staged": true,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "SW",
+   "rest": [
+    "-SW",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": true,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "staged-worktree",
+   "rest": [
+    "--staged",
+    "--worktree",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": true,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "staged-cut-short",
+   "rest": [
+    "--sta",
+    "f"
+   ],
+   "want": {
+    "worktree": false,
+    "staged": true,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "worktree-staged-cut-short",
+   "rest": [
+    "--wor",
+    "--sta",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": true,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "s-takes-next",
+   "rest": [
+    "-s",
+    "HEAD",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "HEAD",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "s-takes-rest",
+   "rest": [
+    "-sHEAD",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "HEAD",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "Ws-takes-next",
+   "rest": [
+    "-Ws",
+    "main",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "main",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "Ss-takes-rest",
+   "rest": [
+    "-SsHEAD~1",
+    "f"
+   ],
+   "want": {
+    "worktree": false,
+    "staged": true,
+    "source": "HEAD~1",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "source-takes-next",
+   "rest": [
+    "--source",
+    "HEAD",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "HEAD",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "source-equals",
+   "rest": [
+    "--source=HEAD",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "HEAD",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "source-cut-short",
+   "rest": [
+    "--sou",
+    "HEAD",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "HEAD",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "s-prefix-of-both-is-staged",
+   "rest": [
+    "--s",
+    "f"
+   ],
+   "want": {
+    "worktree": false,
+    "staged": true,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "source-equals-empty",
+   "rest": [
+    "--source=",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "s-last",
+   "rest": [
+    "-s"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "",
+    "paths": []
+   }
+  },
+  {
+   "name": "source-last",
+   "rest": [
+    "--source"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "",
+    "paths": []
+   }
+  },
+  {
+   "name": "last-source-wins",
+   "rest": [
+    "-s",
+    "a",
+    "--source=b",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "b",
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "dashdash-ends-options",
+   "rest": [
+    "--",
+    "-s",
+    "x"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": null,
+    "paths": [
+     "-s",
+     "x"
+    ]
+   }
+  },
+  {
+   "name": "source-then-dashdash",
+   "rest": [
+    "-s",
+    "HEAD",
+    "--",
+    "-f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": "HEAD",
+    "paths": [
+     "-f"
+    ]
+   }
+  },
+  {
+   "name": "dash-is-path",
+   "rest": [
+    "-",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": null,
+    "paths": [
+     "-",
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "p-takes-no-source",
+   "rest": [
+    "-p",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "patch",
+   "rest": [
+    "--patch",
+    "f"
+   ],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": null,
+    "paths": [
+     "f"
+    ]
+   }
+  },
+  {
+   "name": "empty",
+   "rest": [],
+   "want": {
+    "worktree": true,
+    "staged": false,
+    "source": null,
+    "paths": []
+   }
+  }
+ ],
+ "dry_run": [
+  {
+   "name": "f",
+   "rest": [
+    "-f"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "i-dropped",
+   "rest": [
+    "-fi"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "q-dropped",
+   "rest": [
+    "-fq",
+    "a"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "--",
+    "a"
+   ]
+  },
+  {
+   "name": "no-dry-run-dropped",
+   "rest": [
+    "-f",
+    "--no-dry-run"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "no-dry-cut-short-dropped",
+   "rest": [
+    "-f",
+    "--no-dry"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "interactive-dropped",
+   "rest": [
+    "-f",
+    "--interactive"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "interactive-cut-short-dropped",
+   "rest": [
+    "-f",
+    "--inter"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "quiet-dropped",
+   "rest": [
+    "--quiet"
+   ],
+   "want": [
+    "-n",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "quiet-cut-short-dropped",
+   "rest": [
+    "--qu"
+   ],
+   "want": [
+    "-n",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "ff-kept",
+   "rest": [
+    "-ff",
+    "-dx"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-f",
+    "-d",
+    "-x",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "force-and-dry-run-kept",
+   "rest": [
+    "--force",
+    "--dry-run"
+   ],
+   "want": [
+    "-n",
+    "--force",
+    "--dry-run",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "e-joined",
+   "rest": [
+    "-fe",
+    "x",
+    "p"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-ex",
+    "-n",
+    "--",
+    "p"
+   ]
+  },
+  {
+   "name": "e-takes-i",
+   "rest": [
+    "-e",
+    "-i"
+   ],
+   "want": [
+    "-n",
+    "-e-i",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "exclude-takes-q",
+   "rest": [
+    "--exclude",
+    "-q",
+    "-f"
+   ],
+   "want": [
+    "-n",
+    "--exclude=-q",
+    "-f",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "dashdash-ends-options",
+   "rest": [
+    "-f",
+    "--",
+    "-i"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "--",
+    "-i"
+   ]
+  },
+  {
+   "name": "dashdash-equals-kept",
+   "rest": [
+    "-f",
+    "--=x"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "--=x",
+    "-n",
+    "--"
+   ]
+  },
+  {
+   "name": "n-and-no-dry-run",
+   "rest": [
+    "-fn",
+    "--no-dry-run",
+    "a"
+   ],
+   "want": [
+    "-n",
+    "-f",
+    "-n",
+    "-n",
+    "--",
+    "a"
+   ]
+  },
+  {
+   "name": "empty",
+   "rest": [],
+   "want": [
+    "-n",
+    "-n",
+    "--"
+   ]
+  }
+ ]
+}
