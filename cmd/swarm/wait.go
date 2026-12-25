@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -36,9 +37,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/herdrwait"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/longestchild"
+	"github.com/redscaresu/swarm-dev/internal/paneagent"
 	"github.com/redscaresu/swarm-dev/internal/panecheck"
 	"github.com/redscaresu/swarm-dev/internal/prompt"
+	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/screen"
+	"github.com/redscaresu/swarm-dev/internal/sections"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 	"github.com/redscaresu/swarm-dev/internal/stall"
 	"github.com/redscaresu/swarm-dev/internal/testrun"
@@ -351,7 +355,7 @@ func (w *waitWire) agentDeps(cw waitagent.CommandWait, out io.Writer) waitagent.
 }
 
 // settleDeps is settle's Deps for cw: turn_stopped on a conductor's wait --idle, turn_idle on a
-// builder's, past_pushed on a wait --past.
+// builder's, past_pushed on a wait --past, and wake_action_floor's hold of a conductor's busy end.
 func (w *waitWire) settleDeps(cw waitagent.CommandWait) waitagent.SettleDeps {
 	d := waitagent.SettleDeps{
 		Err: w.c.stderr, NowMs: waitNowMs, Sleep: waitSleep, StallPollMs: w.env.stallPollMs,
@@ -381,7 +385,39 @@ func (w *waitWire) settleDeps(cw waitagent.CommandWait) waitagent.SettleDeps {
 	if cw.Idle {
 		d.Idle = w.turnIdle
 	}
+	d.Floor, d.Conductor, d.Hold, d.Held = wakeFloor(w.c), w.conductorCaller, w.busyHold, w.busyHeld
 	return d
+}
+
+// conductorCaller is the cut name of the conductor whose pane (HERDR_PANE_ID) runs this wait, by exact
+// record (paneagent's Name), or "" for any other wait: the lead's, a review agent's or one run by hand.
+func (w *waitWire) conductorCaller() string {
+	c := w.c
+	list := func() []byte {
+		data, _ := w.runner.Agents(paneCheckBound) // a list that cannot be read holds no conductor
+		return data
+	}
+	full := redScanPane(c, c.frame.env[waitPaneEnv], report.AgentName).Name(paneagent.Conduct, list)
+	if full == "" {
+		return ""
+	}
+	return report.AgentName(full)
+}
+
+// busyHold is wake_action_floor's hold of a conductor's wait that reached its deadline busy, ran seconds
+// in: wakeDelay's seconds for a wait:busy wake, rounded, and 0 when the clock cannot be read.
+func (w *waitWire) busyHold(ran int64) int64 {
+	delay, err := wakeDelay(w.c, sections.WaitBusy, float64(ran))
+	if err != nil {
+		return 0
+	}
+	return int64(math.Round(delay))
+}
+
+// busyHeld logs a busy hold that ran out, as the watch logs its hold (heldLogged): wake-held for the
+// conductor, with reason=wait:busy and the seconds held.
+func (w *waitWire) busyHeld(conductor string, secs int64) {
+	_ = w.log.Append(clock.Real(), watchHeld, conductor, watchHeldOK, "reason="+sections.WaitBusy, "seconds="+strconv.FormatInt(secs, 10))
 }
 
 // herdrDeps is herdr_wait's Deps for s: with s.Since the stall's checks, on a wait --past the push.

@@ -100,6 +100,7 @@ tests/flow_sections_test.sh	text	rewrite-from-outside	a Go test shows a section 
 tests/flow_test.sh	py	rewrite-from-outside		helpers-shared
 tests/flow_totals_test.sh	py	rewrite-from-outside		helpers-flow-reviews
 tests/gh_calls_test.sh		rewrite-from-outside		port-reports
+tests/guard_binary_there_test.sh	lib	rewrite-from-outside		bash-retired
 tests/guard_forms_test.sh		rewrite-from-outside		port-wait-pr
 tests/handover_note_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/herdr_events_test.sh		rewrite-from-outside		helpers-panes

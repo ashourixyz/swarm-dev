@@ -1,0 +1,602 @@
+[
+ {
+  "name": "gh pr merge",
+  "code": "gh pr merge 7 --squash",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "gh api .../pulls/<n>/merge",
+  "code": "gh api -X PUT repos/o/r/pulls/7/merge",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "graphql mergePullRequest",
+  "code": "gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:\"x\"}){clientMutationId}}'",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "bash -c",
+  "code": "bash -c \"gh pr merge 1\"",
+  "want": "blocked: gh pr merge via bash -c"
+ },
+ {
+  "name": "eval",
+  "code": "eval \"gh pr merge 1\"",
+  "want": "blocked: gh pr merge via eval"
+ },
+ {
+  "name": "python3 -c",
+  "code": "python3 -c \"import os; os.system('gh pr merge 1')\"",
+  "want": "blocked: a merge in python3 code"
+ },
+ {
+  "name": "a heredoc written to m.sh and run",
+  "code": "cat > m.sh <<'EOF'\ngh pr merge 1\nEOF\nbash m.sh",
+  "want": "blocked: a merge written to a file"
+ },
+ {
+  "name": "a pipe into a shell",
+  "code": "echo 'gh pr merge 1' | sh",
+  "want": "blocked: a merge fed to sh"
+ },
+ {
+  "name": "a substitution",
+  "code": "echo \"$(gh pr merge 1)\"",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "swarm.sh merge after &&",
+  "code": "cd x && swarm.sh merge https://github.com/o/r/pull/7",
+  "want": "blocked: swarm.sh merge joined to another command"
+ },
+ {
+  "name": "swarm.sh merge before ;",
+  "code": "swarm.sh merge https://github.com/o/r/pull/7; echo",
+  "want": "blocked: swarm.sh merge joined to another command"
+ },
+ {
+  "name": "swarm.sh merge before &",
+  "code": "swarm.sh merge https://github.com/o/r/pull/7 & echo",
+  "want": "blocked: swarm.sh merge joined to another command"
+ },
+ {
+  "name": "a lone swarm.sh merge",
+  "code": "PROJECT=/p /x/bin/swarm.sh merge --head abc https://github.com/o/r/pull/7 > /tmp/m.log 2>&1",
+  "want": "passes"
+ },
+ {
+  "name": "echo of gh pr merge",
+  "code": "echo \"gh pr merge\"",
+  "want": "passes"
+ },
+ {
+  "name": "grep for swarm.sh merge",
+  "code": "grep 'swarm.sh merge' f",
+  "want": "passes"
+ },
+ {
+  "name": "a PR body that mentions gh pr merge",
+  "code": "gh pr create --title t --body \"$(cat <<'EOF'\nit's gh pr merge (no)\nEOF\n)\"",
+  "want": "passes"
+ },
+ {
+  "name": "gh pr view mergeable",
+  "code": "gh pr view 7 --json mergeable",
+  "want": "passes"
+ },
+ {
+  "name": "a ( ) group piped into a shell",
+  "code": "(echo 'gh pr merge 1') | sh",
+  "want": "blocked: a merge fed to sh"
+ },
+ {
+  "name": "a { } group piped into a shell",
+  "code": "{ echo 'gh pr merge 1'; } | sh",
+  "want": "blocked: a merge fed to sh"
+ },
+ {
+  "name": "a substitution in an unquoted heredoc",
+  "code": "cat <<EOF\n$(gh pr merge 7)\nEOF",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "a substitution in a quoted heredoc",
+  "code": "cat <<'EOF'\n$(gh pr merge 7)\nEOF",
+  "want": "passes"
+ },
+ {
+  "name": "a heredoc into sh -c",
+  "code": "sh -c \"$(cat)\" <<EOF\ngh pr merge 1\nEOF",
+  "want": "blocked: a merge fed to sh"
+ },
+ {
+  "name": "a here-string into python3 -c",
+  "code": "python3 -c \"import os, sys; os.system(sys.stdin.read())\" <<< 'gh pr merge 1'",
+  "want": "blocked: a merge fed to python3"
+ },
+ {
+  "name": "a pipe into gh api graphql --input -",
+  "code": "echo '{\"query\":\"mutation{mergePullRequest(input:{}){clientMutationId}}\"}' | gh api graphql --input -",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "gh -Ro/r pr merge",
+  "code": "gh -Ro/r pr merge 7",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "gh -R=o/r pr merge",
+  "code": "gh -R=o/r pr merge 7",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "gh pr -Ro/r merge",
+  "code": "gh pr -Ro/r merge 7",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "a python3 script's argument",
+  "code": "python3 tools/notes.py 'gh pr merge'",
+  "want": "passes"
+ },
+ {
+  "name": "gh pr \"mer\"ge",
+  "code": "gh pr \"mer\"ge 7",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "gh pr me''rge",
+  "code": "gh pr me''rge 7",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "gh pr mer\\ge",
+  "code": "gh pr mer\\ge 7",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "a quoted spelling piped into a shell",
+  "code": "echo 'gh pr mer\"\"ge 1' | sh",
+  "want": "blocked: a merge fed to sh"
+ },
+ {
+  "name": "a pass writes nothing",
+  "code": "swarm.sh merge https://github.com/o/r/pull/7",
+  "want": "passes"
+ },
+ {
+  "name": "with no python3 a call that says merge is refused",
+  "code": "git merge x",
+  "want": "passes"
+ },
+ {
+  "name": "a 3 MB raw merge is refused",
+  "code": "gh pr merge 7 # xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "a 3 MB mention reaches the check and passes",
+  "code": "echo \"gh pr merge 7\" # xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "want": "passes"
+ },
+ {
+  "name": "an error in the lose-work rules fails open",
+  "code": "git checkout -- f # before the merge",
+  "want": "passes"
+ },
+ {
+  "name": "an agent's git merge origin/story/p",
+  "code": "git merge origin/story/p",
+  "want": "passes"
+ },
+ {
+  "name": "an agent's merge in an if condition",
+  "code": "if git merge origin/story/p; then :; fi",
+  "want": "passes"
+ },
+ {
+  "name": "an agent's merge behind env",
+  "code": "env GIT_MERGE_AUTOEDIT=no git merge origin/story/p",
+  "want": "passes"
+ },
+ {
+  "name": "an agent's git -C merge",
+  "code": "git -C /w merge origin/story/p",
+  "want": "passes"
+ },
+ {
+  "name": "tee is a file write",
+  "code": "echo 'gh pr merge 1' | tee m.sh",
+  "want": "blocked: a merge written to a file"
+ },
+ {
+  "name": "tee fed by a here-string",
+  "code": "tee m.sh <<< 'gh pr merge 1'",
+  "want": "blocked: a merge written to a file"
+ },
+ {
+  "name": "tee fed nothing that merges",
+  "code": "echo hi | tee m.sh",
+  "want": "passes"
+ },
+ {
+  "name": "a redirect of a mention is a file write",
+  "code": "echo 'gh pr merge 1' > m.sh",
+  "want": "blocked: a merge written to a file"
+ },
+ {
+  "name": "an append is a file write",
+  "code": "echo 'gh pr merge 1' >> m.sh",
+  "want": "blocked: a merge written to a file"
+ },
+ {
+  "name": "a file write fed by the pipe",
+  "code": "echo 'gh pr merge 1' | cat > m.sh",
+  "want": "blocked: a merge written to a file"
+ },
+ {
+  "name": "a redirect to /dev/null is no file",
+  "code": "echo 'gh pr merge 1' > /dev/null",
+  "want": "passes"
+ },
+ {
+  "name": "2>&1 is no file",
+  "code": "gh pr view 7 --json mergeable 2>&1",
+  "want": "passes"
+ },
+ {
+  "name": "gh --repo before pr merge",
+  "code": "gh --repo o/r pr merge 7",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "gh by its path",
+  "code": "/usr/bin/gh pr merge 7",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "gh/ is no gh",
+  "code": "gh/ pr merge 7",
+  "want": "passes"
+ },
+ {
+  "name": "gh api merge",
+  "code": "gh api repos/o/r/pulls/7/merge -X PUT",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "gh api with no merge",
+  "code": "gh api repos/o/r/pulls/7",
+  "want": "passes"
+ },
+ {
+  "name": "gh api enablePullRequestAutoMerge",
+  "code": "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{}){clientMutationId}}'",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "gh api fed a heredoc",
+  "code": "gh api graphql --input - <<'EOF'\n{\"query\":\"mutation{mergePullRequest}\"}\nEOF",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "gh api with a quote inside merge",
+  "code": "gh api 'repos/o/r/pulls/7/mer\"ge'",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "swarm.sh merge with a trailing &",
+  "code": "swarm.sh merge https://github.com/o/r/pull/7 &",
+  "want": "blocked: swarm.sh merge joined to another command"
+ },
+ {
+  "name": "swarm.sh merge in a pipe",
+  "code": "swarm.sh merge https://github.com/o/r/pull/7 | tee m.log",
+  "want": "blocked: swarm.sh merge joined to another command"
+ },
+ {
+  "name": "swarm.sh merge in a substitution",
+  "code": "x=$(swarm.sh merge https://github.com/o/r/pull/7)",
+  "want": "blocked: swarm.sh merge joined to another command"
+ },
+ {
+  "name": "swarm.sh merge via eval",
+  "code": "eval \"swarm.sh merge https://github.com/o/r/pull/7\"",
+  "want": "blocked: swarm.sh merge joined to another command via eval"
+ },
+ {
+  "name": "swarm.sh merge via bash -c",
+  "code": "bash -c \"swarm.sh merge https://github.com/o/r/pull/7\"",
+  "want": "blocked: swarm.sh merge joined to another command via bash -c"
+ },
+ {
+  "name": "swarm.sh joined but merge not its first word",
+  "code": "swarm.sh --x merge https://github.com/o/r/pull/7; echo",
+  "want": "passes"
+ },
+ {
+  "name": "a merge in node code",
+  "code": "node -e \"require('child_process').execSync('gh pr merge 1')\"",
+  "want": "blocked: a merge in node code"
+ },
+ {
+  "name": "a merge in perl code",
+  "code": "perl -e 'system(\"gh pr merge 1\")'",
+  "want": "blocked: a merge in perl code"
+ },
+ {
+  "name": "a merge in python3.11 code",
+  "code": "python3.11 -c \"import os; os.system('gh pr merge 1')\"",
+  "want": "blocked: a merge in python3.11 code"
+ },
+ {
+  "name": "a merge in python3 code by its path",
+  "code": "/usr/bin/python3 -c \"import os; os.system('gh pr merge 1')\"",
+  "want": "blocked: a merge in python3 code"
+ },
+ {
+  "name": "python3 -I -c",
+  "code": "python3 -I -c \"import os; os.system('gh pr merge 1')\"",
+  "want": "blocked: a merge in python3 code"
+ },
+ {
+  "name": "python3 -Ic",
+  "code": "python3 -Ic \"import os; os.system('gh pr merge 1')\"",
+  "want": "blocked: a merge in python3 code"
+ },
+ {
+  "name": "python3-config is no interpreter",
+  "code": "python3-config -c 'gh pr merge 1'",
+  "want": "passes"
+ },
+ {
+  "name": "an interpreter's code flag after its script",
+  "code": "python3 x.py -c 'gh pr merge 1'",
+  "want": "blocked: a merge in python3 code"
+ },
+ {
+  "name": "deno eval runs eval",
+  "code": "deno eval \"gh pr merge 1\"",
+  "want": "blocked: gh pr merge via eval"
+ },
+ {
+  "name": "osascript -e",
+  "code": "osascript -e 'do shell script \"gh pr merge 1\"'",
+  "want": "blocked: a merge in osascript code"
+ },
+ {
+  "name": "a merge fed to bash",
+  "code": "echo 'gh pr merge 1' | bash",
+  "want": "blocked: a merge fed to bash"
+ },
+ {
+  "name": "a merge fed to python3",
+  "code": "echo 'gh pr merge 1' | python3",
+  "want": "blocked: a merge fed to python3"
+ },
+ {
+  "name": "a merge fed across ; is not fed",
+  "code": "echo 'gh pr merge 1'; sh",
+  "want": "passes"
+ },
+ {
+  "name": "bash -xc",
+  "code": "bash -xc \"gh pr merge 1\"",
+  "want": "blocked: gh pr merge via bash -xc"
+ },
+ {
+  "name": "zsh -c",
+  "code": "zsh -c 'gh pr merge 1'",
+  "want": "blocked: gh pr merge via zsh -c"
+ },
+ {
+  "name": "a lone bash -c",
+  "code": "bash -c",
+  "want": "passes"
+ },
+ {
+  "name": "a lone python3 -c",
+  "code": "python3 -c",
+  "want": "passes"
+ },
+ {
+  "name": "a lone bash -c fed a merge",
+  "code": "echo 'gh pr merge 1' | bash -c",
+  "want": "blocked: a merge fed to bash"
+ },
+ {
+  "name": "a lone eval",
+  "code": "eval",
+  "want": "passes"
+ },
+ {
+  "name": "gh api merge via eval",
+  "code": "eval \"gh api repos/o/r/pulls/7/merge\"",
+  "want": "blocked: gh api merge via eval"
+ },
+ {
+  "name": "bash -c then eval",
+  "code": "bash -c \"eval 'gh pr merge 1'\"",
+  "want": "blocked: gh pr merge via eval"
+ },
+ {
+  "name": "eval then bash -c",
+  "code": "eval \"bash -c 'gh pr merge 1'\"",
+  "want": "blocked: gh pr merge via bash -c"
+ },
+ {
+  "name": "a merge in python3 code via eval",
+  "code": "eval \"python3 -c 'gh pr merge 1'\"",
+  "want": "blocked: a merge in python3 code"
+ },
+ {
+  "name": "env gh pr merge",
+  "code": "env gh pr merge 1",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "timeout gh pr merge",
+  "code": "timeout 5 gh pr merge 1",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "an assignment before gh",
+  "code": "GH_REPO=o/r gh pr merge 1",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "an assignment before a mention",
+  "code": "X=1 echo gh pr merge 1",
+  "want": "passes"
+ },
+ {
+  "name": "echo unquoted",
+  "code": "echo gh pr merge 1",
+  "want": "passes"
+ },
+ {
+  "name": "printf of gh words",
+  "code": "printf '%s ' gh pr merge 1",
+  "want": "passes"
+ },
+ {
+  "name": "egrep",
+  "code": "egrep gh pr merge",
+  "want": "passes"
+ },
+ {
+  "name": "fgrep",
+  "code": "fgrep gh pr merge",
+  "want": "passes"
+ },
+ {
+  "name": "rg",
+  "code": "rg gh pr merge",
+  "want": "passes"
+ },
+ {
+  "name": "echo by its path",
+  "code": "/bin/echo gh pr merge 1",
+  "want": "passes"
+ },
+ {
+  "name": "eval echo then gh",
+  "code": "eval echo gh pr merge 1",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "a leading \\x1c is stripped",
+  "code": "\u001cgh pr merge 1",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "a leading \\v is stripped",
+  "code": "\u000bgh pr merge 1",
+  "want": "blocked: gh pr merge"
+ },
+ {
+  "name": "a \\x1c inside is a word",
+  "code": "echo x;\u001cgh pr merge 1",
+  "want": "passes"
+ },
+ {
+  "name": "a non-ASCII letter before gh",
+  "code": "gh api '\u00e9gh pr merge'",
+  "want": "passes"
+ },
+ {
+  "name": "a non-ASCII letter after gh",
+  "code": "gh api 'gh\u00e9 pr merge'",
+  "want": "passes"
+ },
+ {
+  "name": "a non-ASCII letter after merge",
+  "code": "gh api 'gh pr merge\u00e9'",
+  "want": "passes"
+ },
+ {
+  "name": "a non-ASCII digit before gh",
+  "code": "gh api '\u0663gh pr merge'",
+  "want": "passes"
+ },
+ {
+  "name": "a letter number before gh",
+  "code": "gh api '\u2160gh pr merge'",
+  "want": "passes"
+ },
+ {
+  "name": "a combining mark before gh",
+  "code": "gh api '\u0301gh pr merge'",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "a no-break space between the words",
+  "code": "gh api 'gh\u00a0pr\u00a0merge'",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "\\v before gh",
+  "code": "gh api 'x\u000bgh pr merge'",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "\\v between the words",
+  "code": "gh api 'gh\u000bpr\u000bmerge'",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "\\v after merge",
+  "code": "gh api 'gh pr merge\u000b'",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "a non-ASCII letter inside pulls/<n>",
+  "code": "gh api repos/o/r/pulls/7\u00e9/merge",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "a non-ASCII digit as pulls/<n>",
+  "code": "gh api repos/o/r/pulls/\u0667/merge",
+  "want": "blocked: gh api merge"
+ },
+ {
+  "name": "a non-ASCII letter after pulls/<n>/merge",
+  "code": "gh api repos/o/r/pulls/7/merge\u00e9",
+  "want": "passes"
+ },
+ {
+  "name": "\\v inside pulls/<n>",
+  "code": "gh api repos/o/r/pulls/7\u000b8/merge",
+  "want": "passes"
+ },
+ {
+  "name": "a no-break space inside pulls/<n>",
+  "code": "gh api repos/o/r/pulls/7\u00a08/merge",
+  "want": "passes"
+ },
+ {
+  "name": "\\x1c inside pulls/<n>",
+  "code": "gh api repos/o/r/pulls/7\u001c8/merge",
+  "want": "passes"
+ },
+ {
+  "name": "20 evals",
+  "code": "eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval gh pr merge 1",
+  "want": "blocked: gh pr merge via eval"
+ },
+ {
+  "name": "100 evals",
+  "code": "eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval gh pr merge 1",
+  "want": "blocked: gh pr merge via eval"
+ },
+ {
+  "name": "1000 evals",
+  "code": "eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval eval gh pr merge 1",
+  "want": "raises: RecursionError"
+ },
+ {
+  "name": "12 evals of a mention",
+  "code": "eval eval eval eval eval eval eval eval eval eval eval eval echo hi",
+  "want": "passes"
+ }
+]
