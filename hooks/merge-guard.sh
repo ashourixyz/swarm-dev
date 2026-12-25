@@ -122,6 +122,22 @@ in_project() {
   swarm_above "$(cd -P -- "${out%/*}" 2>/dev/null && pwd -P)${d#"${top}"}"
 }
 
+# git_rest — the first git word matched, and BASH_REMATCH holds what follows it: set what to the first of the commands that
+# lose work that follows. Each regex reads the call once and stops at its match, and reset and --hard are two regexes:
+# one with a .* between them reads the call to its end. Each reads its operand from BASH_REMATCH, since
+# a copy of a 3 MB call into a variable of its own costs as much as a scan of it.
+git_rest() {
+  local hard n=$((${#BASH_REMATCH[@]} - 1))
+  through --hard; hard="${thru}"; through reset
+  if [[ ${BASH_REMATCH[n]} =~ ${B}${thru}${Q}*${X}(.*) ]] && [[ ${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]} =~ (^|${X})${hard}${E} ]]; then   # loose-match: ok B, thru, Q, X, hard and E are fixed regexes
+    what="git reset --hard"; return
+  fi
+  either checkout switch restore stash clean; through git
+  # The first match again, since the two above replaced it. Groups 3 to 7 are the five subcommands.
+  [[ ${command} =~ ${B}${thru}${Q}*${X}(.*) ]] || return   # loose-match: ok B, thru, Q and X are fixed regexes
+  if [[ ${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]} =~ ${B}(${alts})${E} ]]; then named 3 checkout switch restore stash clean; what="git ${word}"; fi   # loose-match: ok B, alts and E are fixed regexes
+}
+
 # inside — set when the binary answered that it cannot judge the call (exit 3): its own lookup found a swarm
 # project or was cut short, so cannot_run counts the call as inside one and runs no git of its own.
 inside=""
@@ -137,7 +153,7 @@ inside=""
 # a story's branch, and any of these words outside a swarm project. It refuses more than the guard would
 # (git checkout -b, git stash list, echo git clean), since a word is all it reads.
 cannot_run() {
-  local cause="$1" fix="$2" what="" rest reset
+  local cause="$1" fix="$2" what="" rest
   LC_ALL=C   # the binary may have run with the hook's own locale
   # $( or a backtick, then any blanks, as the JSON holds them: internal/guard/stop.go's stopByName reads past them too.
   # shellcheck disable=SC2016 # the $( is the command's text
@@ -146,15 +162,11 @@ cannot_run() {
     echo "merge-guard: the guard cannot run (${cause}), so a call that says merge is refused: ${fix}" >&2; exit 2
   fi
   through cd
-  if [[ ${command} =~ ${B}${thru}${Q}*(;|${X}.*;) ]]; then what="a cd before ;"; fi   # loose-match: ok B, thru, Q and X are fixed regexes
+  # A ; must be there for one to follow the cd: with none, the scan with a .* to it is skipped.
+  if [[ ${command} == *\;* && ${command} =~ ${B}${thru}${Q}*(;|${X}.*;) ]]; then what="a cd before ;"; fi   # loose-match: ok B, thru, Q and X are fixed regexes
   through git
   if [[ -z ${what} && ${command} =~ ${B}${thru}${Q}*${X}(.*) ]]; then   # loose-match: ok B, thru, Q and X are fixed regexes
-    rest="${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]}"   # what follows the first git word, which every later word follows
-    either checkout switch restore stash clean; through reset; reset="${thru}"; through --hard
-    # Groups 3 to 7 are the five subcommands; none of them matched means reset and --hard did.
-    if [[ ${rest} =~ ${B}(${alts}|${reset}${Q}*${X}(.*${X})?${thru})${E} ]]; then   # loose-match: ok B, alts, reset, Q, X, thru and E are fixed regexes
-      named 3 checkout switch restore stash clean; what="git ${word:-reset --hard}"
-    fi
+    git_rest   # what follows the first git word, which every later word follows
   fi
   if [[ -z ${what} && -n ${SWARM_AGENT:-} ]]; then
     either pkill killall
