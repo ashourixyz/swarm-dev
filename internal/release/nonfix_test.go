@@ -4,15 +4,20 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/ghcache"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -649,10 +654,11 @@ func nonfixTestCut(t *testing.T, c nonfixTestCase, g *nonfixTestRig, took time.D
 	}
 }
 
-// nonfixTestShape checks the full range's calls, as tests/non_fix_test.sh does: no git log, and the
-// changes one rev-list (first-parent, full history, the board's folder excluded) then one of every
-// commit with its parents, each in the project dir within gitBound with no stdin. It goes red when
-// the walk drops --full-history or the board's exclude, lists the changes twice, or reads git log.
+// nonfixTestShape checks the full range's calls, as tests/non_fix_test.sh does: one git log, the range's
+// messages that the revert pairs read, and the changes one rev-list (first-parent, full history, the
+// board's folder excluded) then one of every commit with its parents, each in the project dir within
+// gitBound with no stdin. It goes red when the walk drops --full-history or the board's exclude, lists
+// the changes twice, or reads git log for anything but the one read of the messages.
 func nonfixTestShape(t *testing.T, f *nonfixTestFixture, list []byte) {
 	g, got, _ := nonfixTestRunCase(t, f, list, nonfixTestCase{Name: "shape", Board: nonfixTestDocs, From: "v1.2.0", To: "s13", Gh: nonfixTestList})
 	if got.Code != 0 || len(got.Gh) != 1 {
@@ -662,10 +668,14 @@ func nonfixTestShape(t *testing.T, f *nonfixTestFixture, list []byte) {
 	want := []string{"rev-list --reverse --first-parent --full-history " + span + " -- . :(exclude)docs/",
 		"rev-list --reverse --first-parent --parents " + span}
 	var revLists, changeLists []string
+	logs := 0
 	for _, call := range g.git {
 		line := strings.Join(call.Args, " ")
 		if call.Args[0] == "log" {
-			t.Errorf("git log ran: %q", line)
+			logs++
+			if logs > 1 || line != "log -z --first-parent --no-show-signature --format=%H%n%B "+span {
+				t.Errorf("git log ran: %q; want one read of the messages in %s", line, span)
+			}
 		}
 		if call.Args[0] == "rev-list" {
 			revLists = append(revLists, line)
@@ -906,5 +916,196 @@ func nonfixTestRowsRecorded(t *testing.T, f *nonfixTestFixture, list []byte, c n
 		if got := nonfixTestJudged(t, d, repo, from, rows); !slices.Equal(got, want.Out) {
 			t.Errorf("JudgeChange over the rows gives %q; want %q", got, want.Out)
 		}
+	}
+}
+
+// nonfixTestCommit commits the whole tree under message, a second after the last commit, and gives its
+// SHA.
+func nonfixTestCommit(f *nonfixRulesRepo, message string) string {
+	f.t.Helper()
+	f.tick++
+	f.git("add", "-A")
+	f.git("commit", "-q", "--no-verify", "-m", message)
+	return f.git("rev-parse", "HEAD")
+}
+
+// nonfixTestRevert is one revert pair case: on a branch from the range's start, PR #20 (story/<slug>)
+// adds bin/rv and takes its story off the board, then revert makes the later commits, each of whose
+// SHAs is PR #21, #22 and on. want and used are the gate's lines and accepted: lines, each %[n]s the
+// seven characters of the case's nth commit, %[1]s being #20's; cut names the git call that is cut.
+type nonfixTestRevert struct {
+	name, slug string
+	revert     func(f *nonfixRulesRepo, change string) []string
+	heads      []string // the later commits' PR heads, in order
+	want, used []string
+	cut        string
+	put        bool
+}
+
+// TestRevertPairs runs the gate over a PR and the commits after it that may revert it, in a repo that
+// is not the plugin's own. It goes red when a revert by git's or GitHub's message does not take both
+// rows out with one accepted: line, when a revert whose diff outside the board differs pairs, when the
+// board's own files stop a pair, when a message naming a change outside the range pairs, when a cut git
+// read pairs or is cached, and when a revert of a revert takes the original change out.
+func TestRevertPairs(t *testing.T) {
+	nonfixRulesUnsetGit(t)
+	f := nonfixRulesBuild(t, t.TempDir())
+	f.write("bin/out", "out\n")
+	out := nonfixTestCommit(f, "Add out (#19)")
+	f.story("s-rv")
+	f.story("s-rvfix", "fix: true")
+	f.story("s-rr")
+	from := nonfixTestCommit(f, "Plan the reverts (#7)")
+	gitRevert := func(f *nonfixRulesRepo, change string) []string {
+		f.tick++
+		f.git("revert", "--no-edit", change)
+		return []string{f.git("rev-parse", "HEAD")}
+	}
+	byHand := func(message string, files map[string]string) func(*nonfixRulesRepo, string) []string {
+		return func(f *nonfixRulesRepo, change string) []string {
+			for p, text := range files {
+				if text == "" {
+					f.remove(p)
+				} else {
+					f.write(p, text)
+				}
+			}
+			return []string{nonfixTestCommit(f, fmt.Sprintf(message, change))}
+		}
+	}
+	const rv = "revert-20-story/s-rv"
+	a := "%[1]s #20 story/s-rv: docs/stories/s-rv.md had no fix: true before the merge"
+	b := "%[2]s #21 " + rv + ": not a story or fix-main branch"
+	pair := "accepted: %[1]s #20 reverted by %[2]s #21"
+	for _, c := range []nonfixTestRevert{
+		{name: "git revert, the story file back too", slug: "s-rv", revert: gitRevert, heads: []string{rv}, used: []string{pair}, put: true},
+		{name: "GitHub's revert PR", slug: "s-rv", revert: byHand("Revert \"Add rv (#20)\" (#21)\n\nReverts o/r#20\n", map[string]string{"bin/rv": ""}),
+			heads: []string{rv}, used: []string{pair}, put: true},
+		{name: "GitHub's revert PR of another repo", slug: "s-rv", revert: byHand("Revert (#21)\n\nReverts o/other#20\n", map[string]string{"bin/rv": ""}),
+			heads: []string{rv}, want: []string{a, b}, put: true},
+		{name: "a revert one line off", slug: "s-rv", revert: byHand("Revert\n\nThis reverts commit %s.\n", map[string]string{"bin/rv": "1\n"}),
+			heads: []string{rv}, want: []string{a, b}, put: true},
+		{name: "a revert that leaves the story off the board", slug: "s-rv", revert: byHand("Revert\n\nThis reverts commit %s, outside the board.\n", map[string]string{"bin/rv": ""}),
+			heads: []string{rv}, used: []string{pair}, put: true},
+		{name: "a revert of a change before the range", slug: "s-rvfix", revert: byHand("Revert\n\nThis reverts commit "+out+".\n", map[string]string{"bin/out": ""}),
+			heads: []string{rv}, want: []string{b}, put: true},
+		{name: "GitHub's revert PR of a PR before the range", slug: "s-rvfix", revert: byHand("Revert (#21)\n\nReverts o/r#19\n", map[string]string{"bin/out": ""}),
+			heads: []string{rv}, want: []string{b}, put: true},
+		{name: "a cut diff read", slug: "s-rv", revert: gitRevert, heads: []string{rv}, want: []string{a, b}, cut: "diff-tree"},
+		{name: "a cut message read", slug: "s-rv", revert: gitRevert, heads: []string{rv}, want: []string{a, b}, cut: "log"},
+		{name: "a revert of the revert", slug: "s-rv", revert: func(f *nonfixRulesRepo, change string) []string {
+			first := gitRevert(f, change)
+			return append(first, gitRevert(f, first[0])...)
+		}, heads: []string{rv, "story/s-rr"}, used: []string{pair}, want: []string{"%[3]s #22 story/s-rr: docs/stories/s-rr.md had no fix: true before the merge"}, put: true},
+		{name: "a fix's revert", slug: "s-rvfix", revert: gitRevert, heads: []string{"revert-20-story/s-rvfix"}, used: []string{pair}, put: true},
+	} {
+		nonfixTestRevertCase(t, f, from, out, c)
+	}
+}
+
+// nonfixTestRevertCase builds c's commits on a branch from from and runs the gate over them.
+func nonfixTestRevertCase(t *testing.T, f *nonfixRulesRepo, from, out string, c nonfixTestRevert) {
+	t.Helper()
+	f.git("checkout", "-q", "-B", "rv", from)
+	f.write("bin/rv", "1\n2\n")
+	f.remove(nonfixRulesBoardRel + "stories/" + c.slug + ".md")
+	commits := []string{nonfixTestCommit(f, "Add rv (#20)")}
+	commits = append(commits, c.revert(f, commits[0])...)
+	prs := [][3]string{{"7", "board/plan", from}, {"19", "story/out", out}, {"20", "story/" + c.slug, commits[0]}}
+	short := make([]any, len(commits))
+	for i, sha := range commits {
+		short[i] = sha[:7]
+		if i > 0 {
+			prs = append(prs, [3]string{strconv.Itoa(20 + i), c.heads[i-1], sha})
+		}
+	}
+	format := func(lines []string) []string {
+		var got []string
+		for _, l := range lines {
+			got = append(got, fmt.Sprintf(l, short...))
+		}
+		return got
+	}
+	puts := 0
+	d := nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "x/y"})
+	d.Reads = nonfixRulesAcceptReads{nonfixRulesReads{projectDir: f.dir, pluginRepo: "x/y"}, &puts}
+	d.Host = nonfixRulesAcceptHost(nonfixRulesAcceptPRs(prs...))
+	if c.cut != "" {
+		d.Repo = nonfixRulesCutRepo{cut: nonfixRulesFirst(c.cut), calls: &[]iface.GitCall{}}
+	}
+	got, used, err := d.nonfixGate("o/r", from, commits[len(commits)-1])
+	want, wantUsed := format(c.want), format(c.used)
+	if err != nil || !slices.Equal(got, want) || !slices.Equal(used, wantUsed) {
+		t.Errorf("%s: got %q, used %q, %v; want %q, used %q", c.name, got, used, err, want, wantUsed)
+	}
+	if (puts == 1) != c.put {
+		t.Errorf("%s: the answer was cached %d times; want cached %v", c.name, puts, c.put)
+	}
+}
+
+// The real pair the gate must take out: #2861, which merged during v0.48.11's freeze, and its revert
+// #2866, from v0.48.10's commit.
+const (
+	nonfixTestRealFrom     = "560f4308a7a8de5d445534682e4066a2c0101790"
+	nonfixTestRealChange   = "bddc4e18468dbff1ea2b1eaa8aa9ec148c111fc0"
+	nonfixTestRealRevert   = "eac543ae18d1a35013defb1bdf08c83841855e23"
+	nonfixTestRealRepo     = "ashourixyz/swarm-dev"
+	nonfixTestRealBoardRel = "board/"
+)
+
+// nonfixTestRealSubject is the PR number GitHub's squash leaves at a subject's end.
+var nonfixTestRealSubject = regexp.MustCompile(`\(#([0-9]+)\)$`)
+
+// TestRevertPairsReal runs the gate over v0.48.10..eac543a in this repo's own history, each commit's PR
+// read from its subject, with #2861 from story/wake-floor-busy (no fix: true) and #2866 from GitHub's
+// revert branch: it must print no line for either and one accepted: line for the pair. It skips where
+// the checkout lacks those commits (a copy without .git, a shallow clone). It goes red when git's
+// `This reverts commit <sha>, outside the board.` line does not pair, or when the board's story file,
+// which #2861 took off and #2866 left off, or a change to AGENTS.md between the two stops the pair.
+func TestRevertPairsReal(t *testing.T) {
+	nonfixRulesUnsetGit(t)
+	root, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	dir := strings.TrimSpace(string(root))
+	if err != nil || exec.Command("git", "-C", dir, "cat-file", "-e", nonfixTestRealRevert+"^{commit}").Run() != nil ||
+		exec.Command("git", "-C", dir, "cat-file", "-e", nonfixTestRealFrom+"^{commit}").Run() != nil {
+		t.Skip("this checkout does not hold v0.48.10..eac543a")
+	}
+	out, err := exec.Command("git", "-C", dir, "log", "--first-parent", "--format=%H %s", nonfixTestRealFrom+".."+nonfixTestRealRevert).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prs := [][3]string{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		sha, subject, _ := strings.Cut(line, " ")
+		m := nonfixTestRealSubject.FindStringSubmatch(subject)
+		if m == nil {
+			continue
+		}
+		head := "story/other-" + m[1]
+		switch sha {
+		case nonfixTestRealChange:
+			head = "story/wake-floor-busy"
+		case nonfixTestRealRevert:
+			head = "revert-2861-story/wake-floor-busy"
+		}
+		prs = append(prs, [3]string{m[1], head, sha})
+	}
+	prs = append(prs, [3]string{"2848", "board/before", nonfixTestRealFrom})
+	d := Deps{Repo: git.Repo{}, ProjectDir: dir, BoardRel: nonfixTestRealBoardRel, BoardInRepo: true,
+		Excludes: []string{":(exclude)" + nonfixTestRealBoardRel},
+		Reads:    nonfixRulesAcceptReads{nonfixRulesReads{projectDir: dir, pluginRepo: "x/y"}, new(int)},
+		Host:     nonfixRulesAcceptHost(nonfixRulesAcceptPRs(prs...))}
+	lines, used, err := d.nonfixGate(nonfixTestRealRepo, nonfixTestRealFrom, nonfixTestRealRevert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range lines {
+		if strings.HasPrefix(l, nonfixTestRealChange[:7]) || strings.HasPrefix(l, nonfixTestRealRevert[:7]) {
+			t.Errorf("the gate judged the pair: %q", l)
+		}
+	}
+	want := "accepted: bddc4e1 #2861 reverted by eac543a #2866"
+	if !slices.Contains(used, want) {
+		t.Errorf("used %q; want %q", used, want)
 	}
 }

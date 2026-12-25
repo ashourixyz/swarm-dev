@@ -150,7 +150,7 @@ fx_gate_next_port_x() {
 # DIFF_GATE_RULE: the rule version (NonFixRule in internal/release/nonfix_rules.go) the planted non-fix caches are
 # filed under. It is fixed, so no fixture reads a tree's source. A PR that bumps the rule changes the
 # output of every fixture that plants one on purpose: its tree no longer reads the old rule's answer.
-DIFF_GATE_RULE=4
+DIFF_GATE_RULE=5
 # diff_gate_plant <cache dir> <JSON> <from> <to> — the non-fix cache under <cache dir> (GH_CACHE) holds
 # <JSON> as the patch gate's answer for <from>..<to> on the board in docs/, under DIFF_GATE_RULE.
 diff_gate_plant() {
