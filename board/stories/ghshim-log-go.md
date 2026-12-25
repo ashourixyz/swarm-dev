@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 port: true
-depends_on: [readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/ghshim/doc.go, internal/ghshim/log.go, internal/ghshim/log_test.go, internal/ghshim/realgh.go, internal/ghshim/realgh_test.go, internal/ghshim/testdata/log/, scripts/test-map.tsv:internal/ghshim row]
 estimate_lines: 260

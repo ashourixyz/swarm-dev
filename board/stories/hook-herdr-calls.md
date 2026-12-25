@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 port: true
-depends_on: [lead-session-go, upg-runner-ctx, readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [lead-session-go, upg-runner-ctx, readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: lead-session-go: ListAgents in internal/adapter/herdr/agents.go, whose start AgentsFrom shares. upg-runner-ctx: the Runner fields and per-method contexts that agents.go's methods follow.; the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/iface/hookherdr.go, internal/adapter/herdr/herdr.go:Agents, internal/adapter/herdr/agents_test.go:AgentsFrom cases]
 estimate_lines: 100

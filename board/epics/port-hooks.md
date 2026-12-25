@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers, reread-port-hooks]
+depends_on: [readers-exit, lead-wait-fixes, port-board-pr, port-board-writers, reread-port-hooks]
 ---
 
 # The other four hooks and the gh shim are thin wrappers that run the binary: the lead's stop rule, the agent-state reports, the user-caught reminder and the gh call log
@@ -54,6 +54,8 @@ Re-checks: none waits on a story outside this gate's reach. Every story-level de
 - the hooks run the herdr HERDR_BIN_PATH names (hooks/lead-stop.sh:128, hooks/agent-state.sh:25), but every Go herdr start runs herdr from PATH. hook-herdr-calls passes the program to the agent list call, whose start line carries a `// no-timeout:` reason, since the layer check cannot name a variable program. The other choice, herdr from PATH in the hooks as everywhere else, is a behaviour change: tests/lead_stop_test.sh:51 and tests/resume_report_test.sh:290 set HERDR_BIN_PATH to a stub that is not on PATH.
 - each gh call starts one more program than today. Go cannot start gh with INT and QUIT ignored while it catches INT itself, so gh starts through one sh that ignores them, forks the watcher and execs gh (ghshim-run-go). Today's bash shim starts bash and gh; the Go one starts bash, the binary, sh and gh. ghshim-switch's speed rows show the cost.
 - the epic's Your part asks for a live check after each hook's patch before the next hook merges. The epic's Done when does not, so the plan has one lead story at the end, hook-live-checks, that walks the four switches in merge order. The board cannot hold a merge on a lead step, so you hold the next hooks PR until the lead quotes the last check. The brief's last line says to write no kind: lead story; the lead's override for this epic adds this one.
+
+**Opened early (2026-12-25):** on the user's go, the epic and its 13 non-switch port stories no longer wait on port-guard, since each adds Go that nothing runs until a switch lands. The four switch stories (ghshim-switch, hook-reminder-switch, hook-state-switch, hook-stop-switch), hook-session-dir-drop and hook-live-checks keep port-guard in their depends_on, so nothing changes what the live swarm runs before pg-live-check passes on the patch.
 
 **Your part:**
 - Carve-out (HLD:480-485): none by its wording: the other four hooks and the gh shim are not the guard. You merge every PR that changes hooks/ anyway.

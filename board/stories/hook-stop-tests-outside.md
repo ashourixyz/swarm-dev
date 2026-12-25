@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 port: true
-depends_on: [lead-project-go, readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [lead-project-go, readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: lead-project-go: lead_project's wrapper form of hooks/lead-session.sh, which runs the binary, so the test's plugin copy needs bin/lib/binary.sh and SWARMDEV_BIN.; the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/lead_stop_test.sh:read_events, tests/live_logs_test.sh:hooks case positive control, docs/port/copies.tsv:events_outcome tests/lead_stop_test.sh row, docs/port/tests.tsv:tests/lead_stop_test.sh row kinds]
 estimate_lines: 80

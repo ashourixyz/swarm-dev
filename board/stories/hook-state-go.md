@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-hooks
 port: true
-depends_on: [store-start-methods, readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [store-start-methods, readers-exit, lead-wait-fixes, port-board-pr, port-board-writers]
 needs: store-start-methods: Store.WritePrivate, a file made at 0600 whatever the umask.; the epics this one waits on (readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/agentstate/decide.go, internal/agentstate/decide_test.go, internal/agentstate/testdata/, scripts/test-map.tsv:internal/agentstate row]
 estimate_lines: 200
