@@ -1,6 +1,6 @@
 // Package herdr is the one implementation of iface.AgentRunner. It runs the herdr program found on
-// PATH, so the tests' stub herdr keeps working. It also runs ps and lsof from PATH, reads /proc for
-// the files a process holds open, and dials herdr's unix socket for its event stream. It runs the
+// PATH, so the tests' stub herdr keeps working, and for AgentsFrom the herdr its caller names. It
+// also runs ps and lsof from PATH, reads /proc for the files a process holds open, and dials herdr's unix socket for its event stream. It runs the
 // claude program found on PATH too, for its version and its list of sessions (versions.go, claude.go),
 // and the codex program found on PATH, its output logged and copied as tee does (codex.go).
 package herdr
@@ -60,9 +60,23 @@ func (r Runner) Version(bound time.Duration) (string, error) {
 // herdr that could not start, that failed, or that bound cut short. Group, Pgid and Grace act as
 // herdrStop says.
 func (r Runner) Agents(bound time.Duration) ([]byte, error) {
+	return r.herdrAgentList("herdr", bound)
+}
+
+var _ iface.HookHerdr = Runner{}
+
+// AgentsFrom is Agents run from program in place of herdr on PATH, as the hooks run the herdr
+// HERDR_BIN_PATH names. Group, Pgid and Grace act as herdrStop says.
+func (r Runner) AgentsFrom(program string, bound time.Duration) ([]byte, error) {
+	return r.herdrAgentList(program, bound)
+}
+
+// herdrAgentList is the one start of Agents and AgentsFrom: program agent list, killed once bound
+// passes, its output read for at most bound after that, under herdrStop's fields.
+func (r Runner) herdrAgentList(program string, bound time.Duration) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(r.parent(), bound)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "herdr", "agent", "list")
+	cmd := exec.CommandContext(ctx, program, "agent", "list") // no-timeout: program is herdr on PATH or the herdr HERDR_BIN_PATH names, and ctx, made above from bound, bounds it
 	cmd.WaitDelay = bound
 	herdrStop(r, cmd)
 	return cmd.Output()
