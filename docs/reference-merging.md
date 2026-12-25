@@ -294,6 +294,12 @@ else in the code changed; next to a `bin/` or `hooks/` change it does not.
 In swarm-dev's own repo, `cmd/`, `internal/` (Go test files included) and `go.mod` count as code too, and when the plugin's `plugin.json` names no GitHub repository they count in every repo.
 The swarm binary runs every `--release` check on this page: the base and version check, [the retro gate](#the-retro-gate), the grant, this docs check, the read of origin's tag and the base-move check below.
 When the binary is missing or crashes, merge refuses with `--release: the swarm binary exited <n>`, and [Cutting a release by hand](lead-by-hand.md#cutting-a-release-by-hand) has the steps to ship the PR yourself.
+A release freeze holds every merge but the release while the lead cuts it.
+The lead freezes by writing `.swarm/release-freeze` with one line, `<version> <time>`, and lifts the freeze by deleting the file.
+While the file is there, every `swarm.sh merge` but `--release` refuses before it claims the PR, reads GitHub or enqueues anything.
+Story, `--lead`, `--board` and fix-main merges all refuse with `held: release freeze for v<version> since <time>; rerun this merge after the lead lifts it` and exit 1.
+A file whose first line is not those two words holds too, and the refusal says `held: release freeze file .swarm/release-freeze cannot be read; rerun this merge after the lead lifts it`.
+A review agent stops on that line as on any `held:` refusal, its passed head recorded, and the conductor or the lead runs `swarm.sh merge --head <passed head> <PR URL>` once the file is gone.
 The board's own paths
 (`stories/`, `epics/`, `hld/`, `Board.base`, `.obsidian/` and the retro files `retros/*.md`) are not
 docs, even when the board is `docs/`; the rest of `docs/` is. It compares against origin's tag by its

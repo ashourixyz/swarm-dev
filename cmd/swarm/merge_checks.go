@@ -1,14 +1,15 @@
 package main
 
-// merge_checks.go is merge's checks before its branch, each over its internal/merge Go: the money hold,
-// the pull-forward of a head an earlier run made, the head check, the story's files and the protected
-// hold, the epic guard, the dropped-lines hold, the grant, --board's and --lead's costs check, the
-// notes, port_unlisted and the draft check.
+// merge_checks.go is merge's checks before its branch, each over its internal/merge Go: the release
+// freeze, the money hold, the pull-forward of a head an earlier run made, the head check, the story's
+// files and the protected hold, the epic guard, the dropped-lines hold, the grant, --board's and
+// --lead's costs check, the notes, port_unlisted and the draft check.
 
 import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -292,4 +293,21 @@ func (m *mergeRun) draft(context.Context) (string, bool) {
 	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
 	code := prReady(&sub, mergeHost)
 	return strings.TrimRight(out.String(), "\n"), code == 0
+}
+
+// releaseFreeze is the parse, then the release freeze (HoldRelease) on the lead's freeze file, before
+// the claim and every read of GitHub, so a frozen merge changes nothing.
+func (m *mergeRun) releaseFreeze(args []string) (route, url, repo, target, refusal string) {
+	route, url, repo, target, refusal = m.parse(args)
+	if refusal != "" {
+		return route, url, repo, target, refusal
+	}
+	path := filepath.Join(m.c.frame.project, merge.HoldFreezeFile)
+	return route, url, repo, target, merge.HoldRelease(merge.HoldFreeze{Route: route, Read: func() (string, bool, error) {
+		data, err := m.c.store.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", false, nil
+		}
+		return string(data), true, err
+	}})
 }

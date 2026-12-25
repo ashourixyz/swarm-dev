@@ -111,6 +111,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Before each port patch's bump, the lead dispatches `diff-run.yml` with `from` set to the tag `prerelease` is on and `speed.yml` with `base` set to that tag, once each, and reads both.
   After the patch it watches the first merges on `prerelease` before it cuts the next patch.
   Groups may build at the same time; the checkpoint holds only the next release.
+- To freeze merges for a release, the lead writes `.swarm/release-freeze` (`<version> <time>`) with the Write tool, and deletes it once the release has merged: while it is there, every `swarm.sh merge` but `--release` refuses ([the freeze](docs/reference-merging.md#merging)).
 - A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
   In swarm-dev's own repo, a PR that changes only files under `tests/`, and a `port: true` story's PR whose changed `tests/` files are all in its `touches`, ship as a patch too.
   A `tests/` file that such a merged PR changed outside its touches ships in a patch once a board PR's commit names it in a `Patch-touches: #<n> <path>` line ([the steps](docs/lead-by-hand.md#letting-a-patch-past-an-unlisted-test-file)).
