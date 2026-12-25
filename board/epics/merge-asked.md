@@ -43,6 +43,26 @@ HLD goal 5. The operator can have the swarm merge one PR they name: `swarm.sh me
 
 **Areas:** internal/merge, cmd/swarm, hooks, internal/prqueue, commands/swarm.md, docs, AGENTS.md, README.md, tests
 
+**Planned (2026-12-25):** seven stories: asked-flag, asked-plugin-refusal, asked-guard, asked-holds, asked-human, asked-unlisted and asked-go.
+Their depends_on:
+- asked-flag: stage3-exit.
+- asked-plugin-refusal: stage3-exit and asked-flag, whose parsed `--asked-file` path its step gates on.
+- asked-guard: stage3-exit, which already waits on port-guard, so it has no depends_on on pg-switch.
+- asked-holds: stage3-exit, asked-plugin-refusal and asked-guard.
+- asked-human: stage3-exit, asked-plugin-refusal and asked-guard.
+- asked-unlisted: stage3-exit, asked-plugin-refusal and asked-guard.
+- asked-go: none. Its **You:** step can be answered now.
+
+The three lifts wait on asked-plugin-refusal and asked-guard for safety, not for code they call: no build of main should lift a hold while a version bump could pass `--asked-file`, or before the guard refuses the flag in an agent's session (HLD:428).
+asked-holds, asked-human and asked-unlisted share no touches part, so they build at the same time. Where a case needs two of them, whichever builds second adds it.
+The flag reads the user's words from a file the lead writes with its Write tool, or from stdin, never from the command line, so a backtick or `$( )` in them never runs.
+
+Every code story is `risk: high`: each changes internal/merge or internal/guard, which decide whether a PR merges past a hold for the user.
+
+Carve-out (HLD:474): the six code stories, asked-flag, asked-plugin-refusal, asked-guard, asked-holds, asked-human and asked-unlisted. None names env:. The user's go of 2026-12-16 (HLD:539-541) covers them, so five are written `blocked` and ready as stage3-exit and their depends_on finish. asked-guard is written `later`.
+
+The guard's home is the lead's default, awaiting your confirmation: the Go guard, after port-guard. asked-go's **You:** step asks it. On (a), the default, the lead sets asked-guard `blocked`, drops this epic's `stage: v0.49.0` and adds `port-guard` to its depends_on, as the constraint above says. On (b), the Python hook as a named exception, the lead rewrites asked-guard to land before pg-switch.
+
 **Your part:**
 
 - You: decide where the guard's refusal of `--asked` lands (contradiction 10): in the Python hook in place, as a named exception, or after port-guard, which puts `--asked` after v0.49.0.
