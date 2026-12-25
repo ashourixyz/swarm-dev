@@ -16,6 +16,7 @@
 # .git only checks make test's SWARMDEV_BIN, which the hook is then handed in FX_ENV, since speed_run.sh
 # passes on none. A build that fails fails the fixture. An older tree (a base from before the marker, or
 # v0.31.2, the stage run's, which has no bin/lib/binary.sh) builds nothing: its hook has no Go path.
+# FX_TIMEOUT is hooks.json's 30 s for agent-state.sh.
 idle_agent() {
   local bin=""
   if [[ -f "${TREE}/bin/ported/_agent-idle" ]]; then
@@ -24,7 +25,7 @@ idle_agent() {
   printf 'claude\n--resume\nsess-1\n--name\nbuilder a\n' > "${ROOT}/resume.argv"
   printf '#!/bin/sh\nexit 0\n' > "${ROOT}/herdr-stub"; chmod +x "${ROOT}/herdr-stub"
   printf '%s\n' "$1" > "${ROOT}/hook.json"
-  FX_STDIN="${ROOT}/hook.json" FX_HERDR="${ROOT}/herdr-stub"
+  FX_STDIN="${ROOT}/hook.json" FX_HERDR="${ROOT}/herdr-stub" FX_TIMEOUT=30
   FX_ENV=("CLAUDE_PLUGIN_ROOT=${TREE}" SWARM_AGENT=builder-a HERDR_PANE_ID=w1:p1 "SWARM_RESUME=${ROOT}/resume.argv")
   [[ -z "${bin}" || -e "${TREE}/.git" ]] || FX_ENV+=("SWARMDEV_BIN=${bin}")
   # shellcheck disable=SC2016 # sh expands CLAUDE_PLUGIN_ROOT, as Claude Code's own sh does

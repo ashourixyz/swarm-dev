@@ -16,10 +16,13 @@ hook_project() {
   FX_CWD="${ROOT}/proj"
 }
 
-# hook_run <hook> <json> [arg] — run hooks/<hook> as hooks.json does, <json> its stdin.
+# hook_run <hook> <json> [arg] — run hooks/<hook> as hooks.json does, <json> its stdin, within
+# hooks.json's timeout for it as FX_TIMEOUT: 60 s for lead-stop.sh, 30 s for agent-state.sh and
+# user-caught-reminder.sh, and none for merge-guard.sh, which hooks.json gives none.
 hook_run() {
   printf '%s\n' "$2" > "${ROOT}/hook.json"
   FX_STDIN="${ROOT}/hook.json"
+  case "$1" in lead-stop.sh) FX_TIMEOUT=60 ;; agent-state.sh | user-caught-reminder.sh) FX_TIMEOUT=30 ;; esac
   FX_CMD=(sh -c "\"\${CLAUDE_PLUGIN_ROOT}/hooks/$1\"${3:+ $3}")
 }
 
