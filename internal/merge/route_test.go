@@ -532,6 +532,40 @@ func TestRouteParseAskedRefused(t *testing.T) {
 	}
 }
 
+// If an --asked-file run still refuses a PR no item lists, does not say it is Unlisted, or puts its lines
+// under anything but the URL, a row goes red. So does one that takes an item that lists the PR but is not
+// in review for no item, or a plain run that goes on with an unlisted PR.
+func TestRouteLookupAsked(t *testing.T) {
+	const notReview = "a is ready, not review"
+	for _, tc := range []struct {
+		name  string
+		asked string
+		board map[string]string
+		want  RouteFound
+	}{
+		{"no item lists it", "f", nil, RouteFound{Target: routeTestURL, Unlisted: true}},
+		{"only another PR listed", "f", map[string]string{"stories/a.md": routeStory("review", routeTestURL+"0", "e")},
+			RouteFound{Target: routeTestURL, Unlisted: true}},
+		{"a story in ready lists it", "f", map[string]string{"stories/a.md": routeStory("ready", routeTestURL, "e")},
+			RouteFound{Target: "a", Why: notReview}},
+		{"an epic in active lists it", "f", map[string]string{"epics/a.md": routeStory("active", routeTestURL, "")},
+			RouteFound{Target: "a", Why: "a is active, not review"}},
+		{"a story in review lists it", "f", map[string]string{"stories/a.md": routeStory("review", routeTestURL, "e")},
+			RouteFound{Target: "a", Epic: "e"}},
+		{"a plain run, no item lists it", "", nil, RouteFound{Target: routeTestURL, Why: "no story or epic lists " + routeTestURL +
+			" on its prs: line: run swarm.sh review <slug> " + routeTestURL + " first, or pass --board for a board-only PR"}},
+		{"a plain run, a story in ready", "", map[string]string{"stories/a.md": routeStory("ready", routeTestURL, "e")},
+			RouteFound{Target: "a", Why: notReview}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newRouteRig(t, routeCase{board: tc.board}).deps()
+			if got := RouteItem(d, RouteArgs{URL: routeTestURL, Asked: tc.asked}, RoutePR{}); got != tc.want {
+				t.Errorf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
 // routeClaimRig is a story-route merge of routeTestURL over a fresh folder, its claims under dir.
 func routeClaimRig(t *testing.T, c routeCase) (*routeRig, RouteDeps, RouteArgs) {
 	t.Helper()

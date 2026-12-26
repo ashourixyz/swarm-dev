@@ -3,8 +3,8 @@ package main
 // merge_checks.go is merge's checks before its branch, each over its internal/merge Go: the release
 // freeze, the money hold, the pull-forward of a head an earlier run made, the head check, an --asked-file
 // run's check for the plugin's manifest, the story's files and the protected hold, the epic guard, the
-// dropped-lines hold, the grant, --board's and --lead's costs check, the notes, port_unlisted and the
-// draft check.
+// dropped-lines hold, the grant, the costs check of --board, --lead and --asked-file, the notes,
+// port_unlisted and the draft check.
 
 import (
 	"bytes"
@@ -255,10 +255,13 @@ func (m *mergeRun) prHLD() (string, string, bool, error) {
 	return h, held.String(), held.ProtectedPath(), err
 }
 
-// boardCosts is --board's and --lead's costs check on the PR's diff (HoldCostsDiff).
+// boardCosts is the costs check of --board, --lead and an --asked-file run on the PR's diff (HoldCostsDiff).
 func (m *mergeRun) boardCosts(context.Context) (target, refusal, hold string) {
-	r := m.reads
-	v := merge.HoldCostsDiff(merge.HoldDiff{Route: m.a.Only, URL: m.a.URL,
+	r, flag := m.reads, m.a.Only
+	if m.a.Asked != "" {
+		flag = merge.AskedFlag
+	}
+	v := merge.HoldCostsDiff(merge.HoldDiff{Route: flag, URL: m.a.URL,
 		Diff: func() (string, error) { return r.prDiff(m.a.Repo, m.a.N) }, Path: r.costsPath, Lifted: r.costsLifted}, m.target, m.holdOut())
 	return v.Target, v.Refusal, v.Hold
 }
@@ -276,7 +279,7 @@ func (m *mergeRun) boardReady(context.Context) {
 func (m *mergeRun) minorNote(ctx context.Context) {
 	r, f := m.reads, m.c.frame
 	paths, _ := f.boardPaths()
-	merge.HoldMinorNote(merge.HoldMinor{Story: m.item, Board: f.board, Repo: m.a.Repo, Target: m.target, Rel: f.boardRel,
+	merge.HoldMinorNote(merge.HoldMinor{Story: m.item, Unlisted: m.unlisted, Board: f.board, Repo: m.a.Repo, Target: m.target, Rel: f.boardRel,
 		BoardPaths: paths, Text: r.storyText, IsTrue: func(text, _ string) bool { return r.fixOrPort(text) }, Own: r.pluginOwn,
 		Files: func() (string, error) {
 			out, ok := m.pinned(ctx)
