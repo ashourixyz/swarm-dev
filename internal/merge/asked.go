@@ -2,7 +2,8 @@ package merge
 
 // asked.go is what merge makes of the user's own words, which --asked-file names a file of: the words
 // cleaned, and the field that carries them on each of the run's merge lines in events.tsv. It also holds
-// the refusal such a run gives a PR that changes the plugin's manifest (AskedPluginWhy).
+// the refusal such a run gives a PR that changes the plugin's manifest (AskedPluginWhy), and its rule for a
+// PR no story or epic lists (AskedUnlistedWhy).
 
 import (
 	"net/url"
@@ -12,6 +13,9 @@ import (
 
 // AskedStdin is the --asked-file path that reads the words from stdin.
 const AskedStdin = "-"
+
+// AskedFlag is the flag, as HoldDiff.Route names an --asked-file run's.
+const AskedFlag = routeAsked
 
 // askedField starts the field, and askedSep is internal/events' Sep, which this package may not import.
 const (
@@ -72,4 +76,39 @@ func AskedPluginWhy(url, head, files string, ok bool) string {
 		return routeAsked + ": " + url + " changes " + routePluginFile + askedRelease
 	}
 	return ""
+}
+
+// AskedUnlisted is what AskedUnlistedWhy judges about a PR that an --asked-file run found on no prs: line
+// (RouteFound.Unlisted).
+type AskedUnlisted struct {
+	URL     string   // the PR's URL
+	HeadRef string   // the PR's head branch, or - when gh named none
+	Unread  string   // what of the board could not be read, "" when all of it was
+	Listed  []string // each board item whose prs: line names URL in canonical form, as "story <slug>" or "epic <slug>"
+}
+
+// AskedUnlistedWhy is why p may not merge as a PR no story or epic lists, "" when it may. No review agent
+// has read such a PR, so it refuses unless the board says for certain that nothing lists it: a board that
+// could not all be read, an item that lists the PR, a builder's branch (story/<slug>), whose story may
+// have no prs: line yet, and a branch gh did not name, which may be one.
+func AskedUnlistedWhy(p AskedUnlisted) string {
+	pre := routeAsked + ": "
+	slug, builders := strings.CutPrefix(p.HeadRef, leadStoryBranch)
+	switch {
+	case p.Unread != "":
+		return pre + "cannot read " + p.Unread + ", so whether a story or epic lists " + p.URL + " is unknown"
+	case len(p.Listed) > 0:
+		return pre + p.Listed[0] + " lists " + p.URL + " on its prs: line, so it does not merge as unlisted"
+	case builders:
+		return pre + p.URL + " is on " + p.HeadRef + ", a builder's branch: run swarm.sh review " + slug + " " + p.URL + " first"
+	case p.HeadRef == "" || p.HeadRef == routeNoEpic:
+		return pre + "gh named no head branch for " + p.URL + ", so whether it is a builder's is unknown"
+	}
+	return ""
+}
+
+// AskedUnlistedLine is the line merge prints and logs, under the PR's URL, for a PR AskedUnlistedWhy lets
+// go on.
+func AskedUnlistedLine(url string) string {
+	return "asked: no story or epic lists " + url + ", lifted on the user's words"
 }

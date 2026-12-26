@@ -2,7 +2,8 @@ package main
 
 // merge_tail.go is merge's end once the PR has merged, or merged elsewhere, over internal/merge's After
 // Go: the merged-elsewhere end (AfterLanded), the wait for CI on the base (AfterWait), the story
-// route's tail (AfterStory) and the other routes' (AfterRouteTail), each step merge_after_steps.go's.
+// route's tail (AfterStory) and the other routes' (AfterRouteTail), which a PR no story lists takes too,
+// each step merge_after_steps.go's.
 
 import (
 	"context"
@@ -28,7 +29,23 @@ func (m *mergeRun) waitBase(ctx context.Context, _ string, oid string, queued bo
 	return v.Code, v.Why, v.Stop
 }
 
+// tailRoute is the route the steps after the merge go by: --lead's for a PR no story lists, which has no
+// item to reconcile.
+func (m *mergeRun) tailRoute() string {
+	if m.unlisted {
+		return merge.LeadFlag
+	}
+	return m.a.Only
+}
+
+// storyTail is AfterStory, or on an unlisted PR --lead's tail (tailRoute).
 func (m *mergeRun) storyTail(ctx context.Context, oid string, rc int, why string) (int, string) {
+	if m.unlisted {
+		if die := m.routeTail(ctx, m.tailRoute(), oid, rc, why); die != "" {
+			return 1, die
+		}
+		return 0, ""
+	}
 	e := merge.AfterStory(m.afterPR(oid, m.queued), merge.AfterVerdict{Code: rc, Why: why}, m.afterSteps(ctx))
 	return e.Exit, e.Die
 }
@@ -46,7 +63,7 @@ func (m *mergeRun) routeTail(_ context.Context, route, oid string, rc int, why s
 
 // afterPR is the PR as the steps after its merge read it, oid the commit CI on the base is read at.
 func (m *mergeRun) afterPR(oid string, queued bool) merge.AfterPR {
-	return merge.AfterPR{Route: m.a.Only, Queue: queued, Repo: m.a.Repo, N: m.a.N, Base: m.pr.Base, Changed: m.pr.Changed,
+	return merge.AfterPR{Route: m.tailRoute(), Queue: queued, Repo: m.a.Repo, N: m.a.N, Base: m.pr.Base, Changed: m.pr.Changed,
 		Oid: oid, Target: m.target, URL: m.a.URL, Grp: m.epic, QueueBad: m.queue.Bad, Project: m.c.frame.project,
 		CISeconds: m.ciSeconds, Poll: m.poll, Grace: m.grace, PollMax: m.pollMax}
 }

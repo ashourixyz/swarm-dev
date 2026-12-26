@@ -93,6 +93,7 @@ type mergeRun struct {
 	target   string
 	asked    string // the field --asked-file's words go in on each merge line, "" for none
 	item     string // the item in review's file (merge_pr's f), "" for none
+	unlisted bool   // an --asked-file run merges a PR no story or epic lists, so there is no item
 	epic     string // the story's epic for its note, - for none, "" for an epic or another route
 	files    string // the files --board and --release read
 	branch   string // the PR's branch on the story route
