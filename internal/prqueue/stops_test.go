@@ -319,6 +319,24 @@ func TestStopsToldNote(t *testing.T) {
 	}
 }
 
+// If a line for a hold an --asked-file run went past read as a hold, a PR whose run then stopped with no
+// other line would read as one that waits on the user's merge: red.
+func TestStopsAskedLiftLines(t *testing.T) {
+	dir, s := stopsToldTestProject(t)
+	s.Merge = stopsMergeAgent
+	log := events.New(store.Files{}, dir, dir, os.Stderr)
+	for _, line := range []string{merge.AskedMoneyLine("told-review"), merge.AskedProtectedLine("told-review", "hooks/x.sh")} {
+		for outcome, want := range map[string]bool{"held: told-review costs money; the user merges it": true, line: false} {
+			if err := log.Append(s.Now, stopsEventMerge, "told-review", outcome, merge.AskedField("merge it")); err != nil {
+				t.Fatal(err)
+			}
+			if got := s.UserMerges(s.Board + "/stories/told-review.md"); got != want {
+				t.Errorf("%q as the last merge line: UserMerges = %v, want %v", outcome, got, want)
+			}
+		}
+	}
+}
+
 // If the words the user typed for merge --asked-file reached the outcome, a PR the user asked for would
 // read as one that waits on the user's merge: red. Each line goes through the events writer and is read
 // back from the file, and the same words written as the outcome do read so.

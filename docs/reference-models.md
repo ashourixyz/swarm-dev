@@ -141,6 +141,7 @@ Every agent's model and effort come from its role, set in one place: the role ta
 The table in [the guide](method.md) lists every key. The rules the table leaves out:
 
 - `merge` (default `human`): `human`: a green, reviewed PR waits for you. The lead merges one only when the agreed HLD over it grants `merge`, and never a `costs: money` one. Under that grant a story's review agent, `review-<slug>`, may also merge that story's PR (§ Merging). `agent`: each story's review agent merges that story's PR, except a PR `swarm.sh merge` holds for you (§ Merging); the conductor merges no story PR
+  A PR that waits for you for want of a grant, for money or for a protected path also merges when you ask the lead to merge it ([`--asked-file`](reference-merging.md#merging))
 - `stall_minutes` (default `30`): a story's builder that is working this long with no sign of life (no commit in its worktree, no edit there to a file `git status` lists, no update to its PR, no swarm action on its story) is `stalled?`: `wait --stall` returns on it.
   An agent with no story (a conductor or planner) has its own `events.tsv` lines as signs: those naming it, and once it has a start line, those its pane ran, nudges, resumes, resends, incidents and failed tells excepted.
   Any agent with a Claude session, builder or not, also counts its session log (`.jsonl`).

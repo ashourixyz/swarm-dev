@@ -121,3 +121,18 @@ func AskedUnlistedWhy(p AskedUnlisted) string {
 func AskedUnlistedLine(url string) string {
 	return "asked: no story or epic lists " + url + ", lifted on the user's words"
 }
+
+// The start and the end of the line for each hold an --asked-file run goes past. The end never says
+// merged, as a later refusal may still end the run.
+const (
+	askedLine   = "asked: "
+	askedLifted = ", lifted on the user's words"
+)
+
+// AskedMoneyLine is the line for the costs: hold lifted on story slug, whose costs: is any value but none.
+func AskedMoneyLine(slug string) string { return askedLine + slug + " costs money" + askedLifted }
+
+// AskedProtectedLine is the line for target's protected-path hold lifted, path the first one it changes.
+func AskedProtectedLine(target, path string) string {
+	return askedLine + target + " changes " + path + ", a protected path" + askedLifted
+}

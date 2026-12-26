@@ -60,7 +60,8 @@ type ProtectedHoldPR struct {
 	Files     string
 	// Kept says story_files kept the files for the grant's hold (GuardFiles.Grant set): on the story
 	// route and --lead under merge = human, whatever merge_protected says.
-	Kept bool
+	Kept  bool
+	Asked bool // an --asked-file run: the user asked for this PR's merge
 }
 
 // ProtectedHoldIO is what the hold reads and writes, each called in bash's order and only where bash
@@ -91,7 +92,9 @@ type ProtectedHoldOutcome struct {
 // The paths, each line's past its first space (cut -f2-), are read in any case of letters (Protected),
 // and merge_protected lifts those Unlifted drops. A PR whose protected paths are all lifted prints and
 // logs its first one with the setting, and goes on; a PR with one that is not is held, naming the first
-// such path. Each verdict is recorded on the item in review (protectedHoldNote), and a pass drops it.
+// such path. With Asked every path found is lifted, whatever merge_protected says, and AskedProtectedLine
+// is the one line. The two unreadable holds stand, and so does the hold on a path that is protected only
+// because the own-repo read had no answer (protectedHoldOwnNote). Each verdict is recorded on the item in review (protectedHoldNote), and a pass drops it.
 func ProtectedHold(pr ProtectedHoldPR, io ProtectedHoldIO) ProtectedHoldOutcome {
 	if pr.FilesExit != 0 {
 		first, _, _ := strings.Cut(pr.Files, "\n")
@@ -106,9 +109,15 @@ func ProtectedHold(pr ProtectedHoldPR, io ProtectedHoldIO) ProtectedHoldOutcome 
 	}
 	found := Protected(protectedHoldPaths(pr.Files), protectedHoldState(answer), true)
 	held := Unlifted(found, pr.Setting)
+	if pr.Asked {
+		held = slices.DeleteFunc(slices.Clone(held), func(path string) bool { return protectedHoldOwnNote(pr.Repo, path, answer) == "" })
+	}
 	if len(found) > 0 && len(held) == 0 {
 		protectedHoldNote(pr, io, "")
 		line := "protected path: " + found[0] + ", merged under merge_protected = " + pr.Setting
+		if pr.Asked {
+			line = AskedProtectedLine(pr.Target, found[0])
+		}
 		io.Say(line)
 		io.Event([]string{protectedHoldEventKind, pr.Target, line})
 		return ProtectedHoldOutcome{}
@@ -187,10 +196,8 @@ func protectedHoldShort(s string) string {
 	return s[:min(len(s), protectedHoldShortSHA)]
 }
 
-// ProtectedHoldGrantReads are the grant step's reads, and whether the user asked for the merge.
+// ProtectedHoldGrantReads are the grant step's reads.
 type ProtectedHoldGrantReads struct {
-	// Asked is an --asked-file run, which goes past the hold on a PR no grant covers.
-	Asked bool
 	// HLD is the grant read, PRHLD.Find on the PR pinned at its head and base: the one agreed HLD file
 	// over it, or "" for none with Find's Held, its text and whether it is a protected path's
 	// (Held.ProtectedPath). Its error is a *PRHLDMoved for a PR whose head or base moved off the pin;
@@ -205,13 +212,13 @@ type ProtectedHoldGrantReads struct {
 // ProtectedHoldGrant is merge_pr's grant step under merge = human: merge_grant, then the protected hold
 // on the files story_files kept for it (grant_protected), under every merge_protected value, then the
 // money hold. So a protected path the grant read missed, written in another case of letters, waits on
-// the user unless merge_protected lifts it. A PR no grant covers is refused as such
+// the user unless merge_protected or Asked lifts it. A PR no grant covers is refused as such
 // (protectedHoldGrantWhy), with no hold= field, and its protected hold never runs, so it never logs a
 // lifted line. Under Asked such a PR says and logs AskedGrantLine and goes on to the holds after it; one
 // whose head or base moved off the pin is refused all the same.
 func ProtectedHoldGrant(pr ProtectedHoldPR, reads ProtectedHoldGrantReads, io ProtectedHoldIO) ProtectedHoldOutcome {
 	if why, moved := protectedHoldGrantWhy(pr, reads); why != "" {
-		if moved || !reads.Asked {
+		if moved || !pr.Asked {
 			return ProtectedHoldOutcome{Refusal: why}
 		}
 		line := AskedGrantLine(pr.Target)
