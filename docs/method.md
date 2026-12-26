@@ -58,6 +58,7 @@ Three parties do the work, and the plan decides which one does each step, not th
   hand the lead some of that: `epics` and `stories` skip your agreement of its epics and approval of
   their stories; `merge` lets it merge a story or board PR under the HLD, and `release` a release whose
   stories are all under HLDs that grant it, with `swarm.sh merge`. A `costs: money` PR still waits for you.
+  Ask the lead to merge that one PR, and it does, with `swarm.sh merge --asked-file` and your words.
   A story PR opens as a draft, which GitHub will not merge, and goes ready for review only once its review passes, so the story PRs you can merge are the reviewed ones.
   With `codex = off` or `builder_codex = off`, a story PR opens ready, since a review bot may skip a draft.
 - **The lead** is your Claude Code session, the one you run `/swarm-dev:swarm` in. It supervises,

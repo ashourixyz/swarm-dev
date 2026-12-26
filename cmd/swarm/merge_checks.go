@@ -28,12 +28,21 @@ import (
 // mergeChecksStories is the board's stories folder, as merge_pr's ${BOARD}/stories/ test read it.
 const mergeChecksStories = "/stories/"
 
+// mergeChecksAgent is the merge setting under which the money hold runs before the item lookup.
+const mergeChecksAgent = "agent"
+
 // mergeChecksRepoKey is the story's repo: key, which names the repo its worktree is under.
 const mergeChecksRepoKey = "repo"
 
+// moneyHold is the money hold (HoldLifted.Money). Under merge = agent it runs before the item lookup, and
+// the CostsNote step says its lifted line; under merge = human it runs after that step, so it says its own.
 func (m *mergeRun) moneyHold(context.Context) (target, refusal, hold string) {
 	r := m.reads
-	v := m.lifted.Money(merge.HoldMoney{Board: m.c.frame.board, URL: m.a.URL, Held: r.heldRaw, Lifted: r.costsLifted, Value: r.costsValue})
+	v := m.lifted.Money(merge.HoldMoney{Board: m.c.frame.board, URL: m.a.URL, Held: r.heldRaw, Lifted: r.costsLifted, Value: r.costsValue,
+		Asked: m.a.Asked != ""})
+	if m.c.frame.setting(mergeKey) != mergeChecksAgent {
+		m.lifted.Note(m.target, m.holdOut())
+	}
 	return v.Target, v.Refusal, v.Hold
 }
 
@@ -146,7 +155,7 @@ func (m *mergeRun) protectedPR(head string, ok bool, files string, kept bool) me
 		exit = 0
 	}
 	return merge.ProtectedHoldPR{Target: m.target, Repo: m.a.Repo, URL: m.a.URL, Head: head, Base: m.pr.Base, Item: m.item,
-		Setting: m.c.frame.setting(mergeProtKey), FilesExit: exit, Files: files, Kept: kept}
+		Setting: m.c.frame.setting(mergeProtKey), FilesExit: exit, Files: files, Kept: kept, Asked: m.a.Asked != ""}
 }
 
 // protectedIO is the protected hold's reads and writes: own_repo, protected_record, record_event and

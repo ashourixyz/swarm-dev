@@ -149,7 +149,7 @@ A hold from a passing error (three 5xx in a row, a read past the bound, a file c
 When the check itself cannot run, because swarm-dev's binary fails on it, it holds the PR too: `held: <slug> (the protected-path check on its files at <head> exited <n>, so whether it changes a path only the user merges is unknown); the user merges it`.
 `swarm.sh grants` then exits non-zero and names no HLD, so a merge grant does not cover it either.
 `--board` PRs cannot change those paths; a `--release` PR changes `.claude-plugin/plugin.json`, and goes unheld because its route never runs this hold.
-Nothing else lifts a protected-path hold for one PR: you merge it by hand, and the next reconcile finishes the story.
+Nothing else lifts a protected-path hold for one PR but `swarm.sh merge --asked-file` (below): otherwise you merge it by hand, and the next reconcile finishes the story.
 With `merge_protected = on` in `.claude/swarm/config`, `swarm.sh merge` does not hold a story PR that changes a protected path.
 It prints `protected path: <path>, merged under merge_protected = on`, logs that line as a `merge` line, drops the item's `protected:` record and merges the PR as it does any reviewed story PR.
 With `merge_protected = code`, it does so only for a story PR whose protected paths are all under swarm-dev's own Go packages, in any case of letters: `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` and `internal/layers/`.
@@ -167,6 +167,22 @@ So under `merge = human` a story PR that changes a protected path, in any case o
 `status` and `wait --lead` read the record with no gh call.
 They leave it out once a `wait --lead` heads pass made after the hold read the PR at another head (`.swarm/lead/held`); with no such pass, as when no `wait --lead` runs, the hold stands.
 A held PR's review agent leaves it for your merge.
+When you ask the lead to merge one PR, `swarm.sh merge --asked-file` goes past two of these holds for that run, whatever `merge_costs` and `merge_protected` say:
+
+- A story's `costs:`, under either `merge` setting: it prints `asked: <slug> costs money, lifted on the user's words`, for `money` and for any other value but `none`.
+- A protected path, under `merge = agent`, and under `merge = human` once an HLD's grant covers the PR: it prints `asked: <slug> changes <path>, a protected path, lifted on the user's words`, naming the first one, and drops the item's `protected:` record.
+
+It logs each line as a `merge` line under the item it merges.
+The line says `lifted` because a later refusal may still end the run.
+It lifts nothing where it cannot tell what it would lift, so these PRs are held as they are without it:
+
+- A board story it cannot read, or a `costs:` it cannot read.
+- A file list it cannot read.
+- A path held only because swarm-dev's own repository cannot be read from `plugin.json`.
+
+A draft still takes more than one run: the first marks it ready and merges nothing, and a run while the head's checks are pending merges nothing.
+In a repo whose workflows run when a PR is marked ready, a second run made before GitHub has registered those runs reads the checks the draft had, so wait for them with `swarm.sh wait-pr` first.
+
 The conductor merges no story PR: the story's review agent does, and the lead may.
 Every agent, the conductor included, still starts unable to run `gh pr merge`.
 The head a review passed is the `head:` line of the

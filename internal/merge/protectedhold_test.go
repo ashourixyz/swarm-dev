@@ -264,6 +264,57 @@ func TestProtectedHoldCheckErrorHolds(t *testing.T) {
 	}.check(t, l, ProtectedHold(pr, l.io()))
 }
 
+// protectedHoldAsked is pr on an --asked-file run.
+func protectedHoldAsked(pr ProtectedHoldPR) ProtectedHoldPR {
+	pr.Asked = true
+	return pr
+}
+
+// If an --asked-file run holds a protected path, names one after the first, says no line or the setting's,
+// or says one for a PR with no protected path, its case goes red. So does a lift of a file list it could
+// not read, past an own-repo read that failed, or of a path held only as that read had no answer.
+func TestProtectedHoldAsked(t *testing.T) {
+	lifted := func(path string) protectedHoldWant {
+		return protectedHoldWant{calls: []string{"own", "record", "say", "event"}, records: []string{""},
+			lifted: "asked: s changes " + path + ", a protected path, lifted on the user's words"}
+	}
+	for _, c := range []struct {
+		name, setting string
+		exit          int
+		files         string
+		own           int
+		ownErr        error
+		want          protectedHoldWant
+	}{
+		{"off, a hooks/ path", "off", 0, "modified README.md\nmodified hooks/x.sh\nmodified Makefile", 0, nil, lifted("hooks/x.sh")},
+		{"off, an own-repo path", "off", 0, protectedHoldThree("internal/merge/x.go"), 0, nil, lifted("internal/merge/x.go")},
+		{"code, a path it does not lift", "code", 0, protectedHoldThree("internal/merge/x.go"), 0, nil, lifted("internal/merge/x.go")},
+		{"on: the asked line alone", "on", 0, "modified hooks/x.sh", 0, nil, lifted("hooks/x.sh")},
+		{"own answer 2, a hooks/ path", "off", 0, "modified hooks/x.sh", 2, nil, lifted("hooks/x.sh")},
+		{"own answer 2, a code path after a hooks/ one", "off", 0, "modified hooks/x.sh\nmodified internal/merge/x.go", 2, nil, protectedHoldWant{
+			calls: []string{"own", "record"}, records: []string{"internal/merge/x.go"},
+			refusal: protectedHoldHeldFor("internal/merge/x.go", protectedHoldTestNote), hold: ProtectedHoldKind,
+		}},
+		{"own answer 2, a code path merge_protected lifts", "on", 0, "modified internal/merge/x.go", 2, nil, lifted("internal/merge/x.go")},
+		{"no protected path", "off", 0, "modified README.md", 0, nil, protectedHoldWant{calls: []string{"own", "record"}, records: []string{""}}},
+		{"an unreadable list", "on", 1, "gh: HTTP 502", 0, nil, protectedHoldWant{
+			calls: []string{"record"}, records: []string{"unreadable: gh: HTTP 502"}, hold: ProtectedHoldKind,
+			refusal: "held: s (its files at abcdef0 could not be read: gh: HTTP 502, so whether it changes a path only the user merges is unknown); the user merges it",
+		}},
+		{"a failed own-repo read", "on", 0, "modified hooks/x.sh", 0, errors.New("plugin.json: permission denied"), protectedHoldWant{
+			calls: []string{"own", "record"}, records: []string{"unreadable: the protected-path check could not run"}, hold: ProtectedHoldKind,
+			refusal: "held: s (the protected-path check on its files at abcdef0 failed: plugin.json: permission denied, " +
+				"so whether it changes a path only the user merges is unknown); the user merges it",
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pr := protectedHoldAsked(protectedHoldTestPR(c.setting, c.exit, c.files))
+			l := &protectedHoldLog{t: t, pr: pr, own: c.own, ownErr: c.ownErr}
+			c.want.check(t, l, ProtectedHold(pr, l.io()))
+		})
+	}
+}
+
 // If the grant step lets a PR through that merge_grant refuses, words a refusal otherwise, matches a
 // grant by substring (merges), runs the protected hold before merge_grant or on files story_files did not
 // keep, or skips the money hold after a pass, its case goes red. Each protected-path case's HLD read
@@ -316,6 +367,12 @@ func TestProtectedHoldGrant(t *testing.T) {
 		{"off, Hooks/x.sh: held", protectedHoldTestPR("off", 0, "modified Hooks/x.sh"), true, under, protectedHoldWant{
 			calls: []string{"hld", "grants", "own", "record"}, records: []string{"Hooks/x.sh"}, refusal: protectedHoldHeldFor("Hooks/x.sh", ""), hold: ProtectedHoldKind,
 		}},
+		{"off, Hooks/x.sh on an --asked-file run: lifted", protectedHoldAsked(protectedHoldTestPR("off", 0, "modified Hooks/x.sh")), true, under, protectedHoldWant{
+			calls: []string{"hld", "grants", "own", "record", "say", "event", "money"}, records: []string{""},
+			lifted: "asked: s changes Hooks/x.sh, a protected path, lifted on the user's words",
+		}},
+		{"off, hooks/x.sh on an --asked-file run with no grant: still waits", protectedHoldAsked(protectedHoldTestPR("off", 0, two("hooks/x.sh"))), true, findHolds("hooks/x.sh"),
+			waits("the PR changes hooks/x.sh, which only the user merges")},
 		{"on, an unreadable list", protectedHoldTestPR("on", 2, "error the compare took over 60s"), true, under, protectedHoldWant{
 			calls: []string{"hld", "grants", "record"}, records: []string{"unreadable: error the compare took over 60s"},
 			refusal: "held: s (its files at abcdef0 could not be read: error the compare took over 60s, so whether it changes a path only the user merges is unknown); the user merges it",

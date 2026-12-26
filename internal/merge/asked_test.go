@@ -88,3 +88,15 @@ func TestAskedPluginWhy(t *testing.T) {
 		})
 	}
 }
+
+// Each lifted line names what it went past and says lifted, never merged, as a refusal may still follow it.
+func TestAskedLiftLines(t *testing.T) {
+	for want, got := range map[string]string{
+		"asked: s costs money, lifted on the user's words":                          AskedMoneyLine("s"),
+		"asked: s changes hooks/x.sh, a protected path, lifted on the user's words": AskedProtectedLine("s", "hooks/x.sh"),
+	} {
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}

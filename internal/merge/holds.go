@@ -16,6 +16,9 @@ const HoldMoneyKind = "money"
 // holdEvent is the kind of every events.tsv line these write.
 const holdEvent = "merge"
 
+// holdUnreadable is costs_value's answer for a story whose costs: it cannot read.
+const holdUnreadable = "unreadable"
+
 // holdFields is what bash's read splits a line on (IFS's default, less the newline a line never holds).
 const holdFields = " \t"
 
@@ -53,26 +56,35 @@ type HoldMoney struct {
 	Lifted func() bool
 	// Value is costs_value <story file>: the story's costs: value.
 	Value func(story string) string
+	Asked bool // an --asked-file run: the user asked for this PR's merge
 }
 
-// HoldLifted is merge_hold's COSTS_LIFTED over one merge run: the lifted line Money set, which Note
-// says once. Its zero value holds no line.
+// HoldLifted is merge_hold's COSTS_LIFTED over one merge run: the lifted line Money set, under
+// costs_lifted or for an --asked-file run, which Note says once. Its zero value holds no line.
 type HoldLifted struct {
 	line string
 }
 
 // Money is merge_hold: when Held holds the PR, a refusal with hold=money, recorded under the first word
 // of the why (the story's slug, or the URL). Under costs_lifted a why that names a story is no hold: it
-// sets the line Note says, naming the story and its costs: value, and merge goes on. A why that starts
-// with the URL holds under costs_lifted too, so a story that cannot be read is never lifted.
+// sets the line Note says, naming the story and its costs: value, and merge goes on. With Asked it is no
+// hold either, and AskedMoneyLine is the one line, costs_lifted or not, unless the story's costs: reads
+// holdUnreadable, which Asked never lifts. A why that starts with the URL holds under both, so a story
+// that cannot be read is never lifted.
 func (l *HoldLifted) Money(m HoldMoney) HoldVerdict {
 	why := holdLine(m.Held(m.URL))
 	if why == "" {
 		return HoldVerdict{}
 	}
 	slug, _, _ := strings.Cut(why, " ")
-	if slug != m.URL && m.Lifted() {
-		l.line = "costs: " + slug + " has costs: " + holdLine(m.Value(m.Board+"/stories/"+slug+".md")) + ", merged under merge_costs = on"
+	value := func() string { return holdLine(m.Value(m.Board + "/stories/" + slug + ".md")) }
+	switch {
+	case slug == m.URL:
+	case m.Asked && value() != holdUnreadable:
+		l.line = AskedMoneyLine(slug)
+		return HoldVerdict{}
+	case m.Lifted():
+		l.line = "costs: " + slug + " has costs: " + value() + ", merged under merge_costs = on"
 		return HoldVerdict{}
 	}
 	return HoldVerdict{Refusal: "held: " + why + "; the user merges it", Hold: HoldMoneyKind, Target: slug}

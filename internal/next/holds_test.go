@@ -473,3 +473,25 @@ func TestHoldsAskedWords(t *testing.T) {
 		}
 	}
 }
+
+// If a line for a hold an --asked-file run went past read as a refusal, no review agent would own a PR
+// whose run then stopped with no other line: red.
+func TestHoldsAskedLiftLines(t *testing.T) {
+	d := holdsTestProject(t)
+	dir := d.Graph.Reader.ProjectDir
+	log := events.New(store.Files{}, dir, dir, os.Stderr)
+	for _, line := range []string{merge.AskedMoneyLine("asked-1"), merge.AskedProtectedLine("asked-1", "hooks/x.sh")} {
+		for outcome, want := range map[string]bool{"held: asked-1 costs money; the user merges it": true, line: false} {
+			if err := log.Append(time.Unix(0, 0), holdEvMerge, "asked-1", outcome, merge.AskedField("merge it")); err != nil {
+				t.Fatal(err)
+			}
+			got, err := d.MergeRefused("asked-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != want {
+				t.Errorf("%q as the last merge line: MergeRefused = %v, want %v", outcome, got, want)
+			}
+		}
+	}
+}

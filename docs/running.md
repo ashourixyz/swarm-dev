@@ -36,6 +36,7 @@ in the [reference](reference.md).
    With `merge = agent`, the review agent merges it, except a story marked `costs: money` and a story PR
    that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, which wait for you.
    `merge_costs = on` lets it merge the `costs: money` ones, and `merge_protected = on` the others.
+   Or ask the lead to merge one of them, and it does with `swarm.sh merge --asked-file`.
    In that mode no conductor starts until your Claude Code settings allow
    `swarm.sh merge` (step 3 of Getting started names the rule). `swarm.sh conduct` prints the rule
    to add, and so does `swarm.sh next` while it waits on a working conductor. After a merge, main is
@@ -153,6 +154,7 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
   `.claude/`, `.github/`, `hooks/` or a root `Makefile` waits for you to merge it by hand. So does a
   PR whose own merge of the base dropped a line of the base that its head has not put back, or whose
   merges `swarm.sh merge` cannot check.
+  Under `merge = agent`, a PR held only for one of those paths also merges when you ask the lead to merge it (`swarm.sh merge --asked-file`).
 - Under either merge mode, `swarm.sh merge --board` refuses the same epic changes as
   `swarm.sh board-pr open`, and a plain `swarm.sh merge` refuses a story PR that sets an epic
   `active` with no ticket in the same way ([reference-merging.md § Merging](reference-merging.md#merging)).
