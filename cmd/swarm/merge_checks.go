@@ -3,8 +3,8 @@ package main
 // merge_checks.go is merge's checks before its branch, each over its internal/merge Go: the release
 // freeze, the money hold, the pull-forward of a head an earlier run made, the head check, an --asked-file
 // run's check for the plugin's manifest, the story's files and the protected hold, the epic guard, the
-// dropped-lines hold, the grant, --board's and --lead's costs check, the notes, port_unlisted and the
-// draft check.
+// dropped-lines hold, the grant, the costs check of --board, --lead and --asked-file, the notes,
+// port_unlisted and the draft check.
 
 import (
 	"bytes"

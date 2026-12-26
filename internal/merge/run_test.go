@@ -343,8 +343,9 @@ func TestRunRefusalAtEachStep(t *testing.T) {
 }
 
 // If an --asked-file run skips the plugin step or runs it anywhere but between the head check and the
-// story's files, a run with none runs it, or Asked is called before the parse that answers it, its row goes
-// red. So does a refusal there that lets a later step run, carries a hold field or keeps the claim.
+// story's files, skips the costs check or runs it anywhere but right before the method read, a run with none
+// runs either, or Asked is called before the parse that answers it, its row goes red. So does a refusal at
+// the plugin step that lets a later step run, carries a hold field or keeps the claim.
 func TestRunAskedPlugin(t *testing.T) {
 	const why = "no: asked-plugin"
 	for _, c := range runCases {
