@@ -2,20 +2,20 @@
  {
   "Name": "no arguments",
   "Out": "",
-  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>\n",
   "Code": 1,
   "Events": [
-   "merge\t-\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+   "merge\t-\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"
   ],
   "Calls": null
  },
  {
   "Name": "two URLs",
   "Out": "",
-  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>\n",
   "Code": 1,
   "Events": [
-   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"
   ],
   "Calls": null
  },
@@ -32,50 +32,50 @@
  {
   "Name": "upgrade on the story route",
   "Out": "",
-  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>\n",
   "Code": 1,
   "Events": [
-   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"
   ],
   "Calls": null
  },
  {
   "Name": "upgrade with board",
   "Out": "",
-  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>\n",
   "Code": 1,
   "Events": [
-   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"
   ],
   "Calls": null
  },
  {
   "Name": "upgrade with lead",
   "Out": "",
-  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>\n",
   "Code": 1,
   "Events": [
-   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"
   ],
   "Calls": null
  },
  {
   "Name": "an unknown flag",
   "Out": "",
-  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>\n",
   "Code": 1,
   "Events": [
-   "merge\t--bogus\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+   "merge\t--bogus\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"
   ],
   "Calls": null
  },
  {
   "Name": "head with no URL",
   "Out": "",
-  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>\n",
   "Code": 1,
   "Events": [
-   "merge\t-\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+   "merge\t-\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"
   ],
   "Calls": null
  },

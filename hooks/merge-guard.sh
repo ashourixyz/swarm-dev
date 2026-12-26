@@ -16,7 +16,8 @@
 # checkout, switch, restore, reset --hard, stash or clean run in the project's main checkout, a pkill,
 # killall, kill $(pgrep ...) or kill of PID 0 or a negative one, a gh pr checks --watch or loop, a make
 # test with no TESTS= where scripts/select-tests.sh runs, and a git merge or pull of another story's
-# branch that no Stacked line or restack nudge named. In every session it refuses a kill, pkill or
+# branch that no Stacked line or restack nudge named. In an agent's session, in a swarm project or out of
+# one, it exits 2 on any command that holds the word --asked. In every session it refuses a kill, pkill or
 # killall that sends a stop signal. docs/reference-merging.md § Merging has each rule. Each block
 # appends an incident line to the project's .swarm/events.tsv, which the binary writes, leaving out the
 # checkout the tests run from.

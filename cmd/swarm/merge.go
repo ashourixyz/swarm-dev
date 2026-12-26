@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -90,6 +91,7 @@ type mergeRun struct {
 	since    string
 	head     string // the head to merge: the pinned head, then the rounds' newest
 	target   string
+	asked    string // the field --asked-file's words go in on each merge line, "" for none
 	item     string // the item in review's file (merge_pr's f), "" for none
 	epic     string // the story's epic for its note, - for none, "" for an epic or another route
 	files    string // the files --board and --release read
@@ -109,10 +111,10 @@ type mergeRun struct {
 	movedWait                       string
 }
 
-// mergeCmd is `merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>`: merge.Run over the
-// frame, its die line said through the frame's die file and its exit the run's. A TERM, HUP or INT
-// frees the lock and exits 128 plus its number, but in the merge queue's wait, which stops the PR first
-// and refuses as merge_fail did.
+// mergeCmd is `merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>`:
+// merge.Run over the frame, its die line said through the frame's die file and its exit the run's. A
+// TERM, HUP or INT frees the lock and exits 128 plus its number, but in the merge queue's wait, which
+// stops the PR first and refuses as merge_fail did.
 func mergeCmd(c *call) int {
 	m := newMergeRun(c)
 	ctx, catch, stop := signalsMergeCatch(context.Background(), m.freeLock, os.Exit)
@@ -196,10 +198,13 @@ func (m *mergeRun) steps() merge.RunSteps {
 const mergeQueueYes = "yes"
 
 // record is record_event, nothing once a signal has made the run quiet: a log that cannot be written
-// fails nothing.
+// fails nothing. A merge line ends in the --asked-file field once the words were read, never its outcome.
 func (m *mergeRun) record(command, target, outcome string, fields ...string) {
 	if m.catch.Quiet() {
 		return
+	}
+	if command == mergeName && m.asked != "" {
+		fields = append(slices.Clip(fields), m.asked)
 	}
 	_ = m.log.Append(clock.Real(), command, target, outcome, fields...)
 }

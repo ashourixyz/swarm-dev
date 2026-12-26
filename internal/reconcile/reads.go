@@ -3,7 +3,8 @@ package reconcile
 // This file is reconcile's read of the PRs it goes by, rule for rule from bin/lib/board.sh: which PRs
 // and branches the board names (reconcile_reads, with pr_key and repo_nwo), the one gh api graphql call
 // a repo that reads them (pr_batch, pr_batch_read and PR_BATCH_PY), and a PR's state from that answer or
-// from gh pr view (pr_state). cmd/swarm/reconcile.go runs it.
+// from gh pr view (pr_state). cmd/swarm/reconcile.go runs it, through ReadAll in ends.go, which adds the
+// reads of the ended board and release PRs.
 //
 // Where it differs from the bash: each gh call has a deadline, and one GitHub's rate limit refused is a
 // *RateLimitError, which ends the read, where bash took it for an unread PR.
@@ -26,15 +27,17 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/ghrate"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/tidy"
 )
 
 // readsBatchMax is PR_BATCH_MAX: the most PRs and branches one graphql call asks a repo for.
 const readsBatchMax = 50
 
-// The two kinds of Read, as bash's lines name them.
+// The kinds of Read: two as bash's lines name them, and ReadEnd.
 const (
 	ReadPR     = "pr"
 	ReadBranch = "branch"
+	ReadEnd    = "end" // the newest PR, in any state, of the branch Name (ends.go)
 )
 
 const (
@@ -61,15 +64,16 @@ var (
 // and holds the pull. A read GitHub's rate limit refused is a *RateLimitError instead.
 var ErrReadsUnread = errors.New("gh could not read the PR")
 
-// Read is one thing Batch asks GitHub: the PR Name (its number) or the branch story/<Name>, by Kind, in
-// the repo NWO, an <owner>/<repo>.
+// Read is one thing Batch asks GitHub: the PR Name (its number), the branch story/<Name> or the end of the
+// branch Name, by Kind, in the repo NWO, an <owner>/<repo>.
 type Read struct{ NWO, Kind, Name string }
 
 // String is the read as reconcile_reads prints it, the order Batch asks in.
 func (r Read) String() string { return r.NWO + " " + r.Kind + " " + r.Name }
 
 // ReadsDeps is what this file's rules read through. ReposDir is bash's REPOS_DIR, and WorktreeFor is
-// worktree_for. ReadWait bounds each gh call; 0 gives RECONCILE_READ_WAIT. Err is bash's stderr.
+// worktree_for. ReadWait bounds each gh call; 0 gives RECONCILE_READ_WAIT. Err is bash's stderr. nwos is
+// the <owner>/<repo> of each repo read so far, which ReadAll sets so that no repo is named twice.
 type ReadsDeps struct {
 	FM          frontmatter.Reader
 	ReposDir    string
@@ -78,6 +82,7 @@ type ReadsDeps struct {
 	ReadWait    time.Duration
 	WorktreeFor func(repoDir, slug string) string
 	Err         io.Writer
+	nwos        map[string]string
 }
 
 // PRStates is what Batch read, bash's PR_STATES and BRANCH_ASKED. The zero value is a batch that read
@@ -86,6 +91,7 @@ type PRStates struct {
 	prs      map[string]string    // "<owner>/<repo>#<number>": the PR's state
 	branches map[string][2]string // a story's slug: its newest merged PR's URL and head, or readsNone twice
 	asked    map[string]string    // a story's slug: the <owner>/<repo> its branch was asked of
+	ends     map[string]tidy.End  // a branch asked for its end and answered: its newest PR, with no State for none
 }
 
 // Branch is what the batch gave for story/<slug>, as BuildDeps.Branch takes it.
@@ -140,7 +146,9 @@ func (d ReadsDeps) RepoNWO(dir string) (string, error) {
 // readsNoName, which BranchMerged fails as unread. The error is RepoNWO's.
 func (d ReadsDeps) Reads() ([]Read, error) {
 	var reads []Read
-	nwos := map[string]string{}
+	if d.nwos == nil {
+		d.nwos = map[string]string{}
+	}
 	for _, dir := range []string{readsStories, readsEpics} {
 		files, err := graph.BoardFiles(d.FM.Store, d.FM.Board, dir)
 		if err != nil {
@@ -152,7 +160,7 @@ func (d ReadsDeps) Reads() ([]Read, error) {
 			if !branch {
 				continue
 			}
-			nwo, err := d.branchRepo(f, nwos)
+			nwo, err := d.branchRepo(f)
 			if err != nil {
 				return nil, err
 			}
@@ -165,8 +173,8 @@ func (d ReadsDeps) Reads() ([]Read, error) {
 }
 
 // branchRepo is the <owner>/<repo> to ask for the story file's branch, or "" when its repo cannot be
-// found, its worktree is not there, or the repo is not on GitHub. nwos keeps each repo's answer.
-func (d ReadsDeps) branchRepo(file string, nwos map[string]string) (string, error) {
+// found, its worktree is not there, or the repo is not on GitHub.
+func (d ReadsDeps) branchRepo(file string) (string, error) {
 	src, err := base.RepoDir(d.FM.Store, d.FM.ProjectDir, d.ReposDir, d.fm(file, "repo"))
 	if err != nil {
 		return "", nil
@@ -174,11 +182,16 @@ func (d ReadsDeps) branchRepo(file string, nwos map[string]string) (string, erro
 	if _, err := d.FM.Store.Stat(d.WorktreeFor(src, buildSlug(file))); err != nil {
 		return "", nil
 	}
-	if nwo, seen := nwos[src]; seen {
+	return d.nwo(src)
+}
+
+// nwo is RepoNWO, asked once for each repo: nwos keeps the answer.
+func (d ReadsDeps) nwo(dir string) (string, error) {
+	if nwo, seen := d.nwos[dir]; seen {
 		return nwo, nil
 	}
-	nwo, err := d.RepoNWO(src)
-	nwos[src] = nwo
+	nwo, err := d.RepoNWO(dir)
+	d.nwos[dir] = nwo
 	return nwo, err
 }
 
@@ -205,28 +218,32 @@ func (d ReadsDeps) item(file string, story bool) (prs []Read, branch bool) {
 // Batch is pr_batch <reads>: one gh api graphql call for each repo, or each readsBatchMax of its reads.
 // A repo with one PR to read is left to PRState, as gh pr view costs the same one call. A call that
 // fails, or leaves out a PR or branch, adds nothing for it: PRState then reads that PR on its own, and
-// BranchMerged that branch. A branch of the repo readsNoName is noted as asked and not read. The error is
-// a *RateLimitError, and no call is made after it.
+// BranchMerged that branch. A branch of the repo readsNoName is noted as asked and not read. A repo with
+// an end to ask is always read. The error is a *RateLimitError, and no call is made after it; one that
+// refused a call for ends alone is dropped, as those ends hold up no item.
 func (d ReadsDeps) Batch(reads []Read) (PRStates, error) {
-	s := PRStates{prs: map[string]string{}, branches: map[string][2]string{}, asked: map[string]string{}}
-	count, branches := map[string]int{}, map[string]bool{}
+	s := PRStates{prs: map[string]string{}, branches: map[string][2]string{}, asked: map[string]string{}, ends: map[string]tidy.End{}}
+	count, always := map[string]int{}, map[string]bool{}
 	for _, r := range reads {
 		count[r.NWO]++
+		if r.Kind != ReadPR {
+			always[r.NWO] = true
+		}
 		if r.Kind == ReadBranch {
-			branches[r.NWO], s.asked[r.Name] = true, r.NWO
+			s.asked[r.Name] = r.NWO
 		}
 	}
 	// Sorted as sort -u sorts the lines, which keeps a repo's reads together.
 	sorted := slices.SortedFunc(slices.Values(reads), func(a, b Read) int { return cmp.Compare(a.String(), b.String()) })
 	sorted = slices.DeleteFunc(slices.Compact(sorted), func(r Read) bool {
-		return r.NWO == readsNoName || count[r.NWO] == 1 && !branches[r.NWO]
+		return r.NWO == readsNoName || count[r.NWO] == 1 && !always[r.NWO]
 	})
 	for len(sorted) > 0 {
 		nwo, n := sorted[0].NWO, 1
 		for n < len(sorted) && n < readsBatchMax && sorted[n].NWO == nwo {
 			n++
 		}
-		if err := d.batchRead(s, nwo, sorted[:n]); err != nil {
+		if err := d.batchRead(s, nwo, sorted[:n]); err != nil && len(endsAsked(sorted[:n])) < n {
 			return PRStates{}, err
 		}
 		sorted = sorted[n:]
@@ -236,9 +253,16 @@ func (d ReadsDeps) Batch(reads []Read) (PRStates, error) {
 
 // readsFields is the graphql fields for reads, one alias a PR (p<number>) and two a branch, the slug's
 // - written _: its newest merged PR, and a count of its open ones, which no window of merged ones hides.
+// An end has one, e<its place among the ends>, as its branch holds characters an alias may not.
 func readsFields(reads []Read) string {
 	var q strings.Builder
+	for i, branch := range endsAsked(reads) {
+		q.WriteString(endsField(i, branch))
+	}
 	for _, r := range reads {
+		if r.Kind == ReadEnd {
+			continue
+		}
 		if r.Kind == ReadPR {
 			fmt.Fprintf(&q, " %s%s: pullRequest(number: %s) { state }", readsPRAlias, r.Name, r.Name)
 			continue
@@ -252,15 +276,19 @@ func readsFields(reads []Read) string {
 
 // batchRead is pr_batch_read: one graphql read of reads, all in nwo, added to s. GitHub answers a moved
 // repo under its old name too. gh exits non-zero when it could not resolve a field, with the rest in its
-// answer, so that answer is still read; one cut short is not.
+// answer, so that answer is still read, but for its ends; one cut short is not.
 func (d ReadsDeps) batchRead(s PRStates, nwo string, reads []Read) error {
 	owner, name, _ := strings.Cut(nwo, "/")
 	res, err := d.gh("api", "graphql", "-f", fmt.Sprintf(`query=query { repository(owner: "%s", name: "%s") {%s } }`, owner, name, readsFields(reads)))
 	if err != nil {
 		return err
 	}
+	var ends []string
+	if readsOK(res) {
+		ends = endsAsked(reads)
+	}
 	if !res.CutShort {
-		s.add(nwo, res.Stdout)
+		s.add(nwo, ends, res.Stdout)
 	}
 	return nil
 }
@@ -270,15 +298,17 @@ type readsAlias struct {
 	State      string `json:"state"`
 	TotalCount int    `json:"totalCount"`
 	Nodes      []struct {
-		URL  string `json:"url"`
-		Head string `json:"headRefOid"`
+		URL   string `json:"url"`
+		State string `json:"state"`
+		Head  string `json:"headRefOid"`
 	} `json:"nodes"`
 }
 
 // add is PR_BATCH_PY over nwo's answer. A null alias, one gh could not resolve, adds nothing, and nor
 // does an answer that is not graphql's JSON. A merged PR is kept under the repo its own URL names too,
-// which is the repo's name now when it has moved.
-func (s PRStates) add(nwo string, answer []byte) {
+// which is the repo's name now when it has moved. ends is the branches whose ends are read from it, in the
+// order of their aliases; each goes to s.ends alone, never to the PRs or the story branches.
+func (s PRStates) add(nwo string, ends []string, answer []byte) {
 	var got struct {
 		Data struct {
 			Repository map[string]*readsAlias `json:"repository"`
@@ -288,6 +318,11 @@ func (s PRStates) add(nwo string, answer []byte) {
 		return
 	}
 	aliases := got.Data.Repository
+	for i, branch := range ends {
+		if e, ok := endsRow(branch, aliases[endsAlias(i)]); ok {
+			s.ends[branch] = e
+		}
+	}
 	for _, alias := range slices.Sorted(maps.Keys(aliases)) {
 		a := aliases[alias]
 		if a == nil {

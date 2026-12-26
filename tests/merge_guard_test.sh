@@ -9,8 +9,9 @@
 # ;, git checkout over uncommitted changes, git reset --hard, restore or clean dropping work in a swarm
 # project's main checkout and, for a swarm agent, git moving the main checkout, a kill by pattern or
 # of every process, a make test with no TESTS= where scripts/select-tests.sh runs and a merge of another
-# story's branch that its .swarm/stack/<slug> record does not name, and in every session a kill, pkill
-# or killall that sends a stop signal. A block writes
+# story's branch that its .swarm/stack/<slug> record does not name, in every session a kill, pkill
+# or killall that sends a stop signal, and for a swarm agent, in a project or out of one, any command that
+# holds the word --asked. A block writes
 # one incident line to the project's .swarm/events.tsv, with slug= and role= for an agent's call and
 # version= plugin.json's, each left out when it cannot be read, and hooks.json runs the script on Bash
 # and Monitor calls.
@@ -546,8 +547,8 @@ check "with no binary, the lead's kill -STOP 1234 passes" \
 check "with no binary, an agent's pkill -f x is refused, with the cannot-run line and its fix" \
   test "$(SWARMDEV_BIN="${ROOT}/no-binary" said agent "${W}" "pkill -f x")" == "${NO_BIN} an agent's pkill is refused: ${FIX_BIN}"$'\nexit 2'
 # An agent outside every swarm project, whose SWARM_PROJECT names a board (a story in another repo), gets
-# only the story-branch rule: the kill rules stay inside a swarm project, as the other lose-work rules do.
-check "an agent outside every swarm project, whose SWARM_PROJECT is P, passes kill -STOP 1234: only the story-branch rule reads it there" \
+# only the story-branch rule and the one on --asked: the kill rules stay inside a swarm project, as the other lose-work rules do.
+check "an agent outside every swarm project, whose SWARM_PROJECT is P, passes kill -STOP 1234: the kill rules do not read it there" \
   test "$(SWARM_PROJECT="${P}" SWARM_AGENT=b1 call "${OUT}" "kill -STOP 1234")" == 0
 # An agent waits on CI with swarm.sh wait-pr, never a watch or a loop of its own; one read passes.
 for c in "gh pr checks 271 --watch" "until gh pr checks 271; do sleep 30; done" "while ! gh -R o/r pr checks 271; do sleep 30; done"; do
@@ -673,6 +674,35 @@ check "an agent outside every swarm project, whose SWARM_PROJECT is P, with no b
 check "  ... and with SWARM_PROJECT P2, whose record names story/p, passes" \
   test "$(SWARM_PROJECT="${P2}" SWARM_AGENT=b1 call "${SW}" "git merge origin/story/p")" == 0
 rm -rf "${P}/.swarm/stack" "${P2}/.swarm/stack"
+# The word --asked in an agent's command is refused, whatever program it goes to and however it is quoted, in
+# a swarm project and from SW, outside every one, where the board that started the agent takes the line. The
+# lead's commands meet the merge rule alone. If the rule read only commands that run swarm.sh, or the words
+# rather than the text, or did not run outside a project, or refused the lead, a case goes red.
+ASKED_LINE="merge-guard: --asked merges past the user's holds, and only the lead runs it; to write the word, put it in a file (the Write tool, git commit -F, gh --body-file)"
+# shellcheck disable=SC2016 # the variable is the hook's to see
+ASKED_LONE=("swarm.sh merge --asked-file f ${U}" "HERDR_ENV= swarm.sh merge --asked-file f ${U}" "env -u HERDR_ENV swarm.sh merge --asked-file f ${U}"
+  '"$SWARMDEV_BIN" merge --asked-file f '"${U}" "grep -rn -- --asked docs/")
+# shellcheck disable=SC2016 # the substitution is the hook's to see
+ASKED_NESTED=("bash -c 'swarm.sh merge --asked-file f ${U}'" "bash -c \"swarm.sh merge --as''ked-file f ${U}\"" "eval 'swarm.sh merge --as\\ked-file f ${U}'"
+  'echo $(swarm.sh merge --as'"''ked-file f ${U})")
+for c in "${ASKED_LONE[@]}" "${ASKED_NESTED[@]}"; do
+  was="$(lines)"
+  check "an agent's ${c} is refused with the --asked line" test "$(said agent "${W}" "${c}")" == "${ASKED_LINE}"$'\nexit 2'
+  check "  ... and logs merge-blocked: --asked" test "$(($(lines) - was))/$(last "${LOG}" outcome)" == "1/merge-blocked: --asked"
+  was="$(lines)"
+  check "  ... and so it is outside every swarm project, for an agent whose SWARM_PROJECT is P" \
+    test "$(SWARM_PROJECT="${P}" said agent "${SW}" "${c}")" == "${ASKED_LINE}"$'\nexit 2'
+  check "  ... which logs it to P" test "$(($(lines) - was))/$(last "${LOG}" outcome)" == "1/merge-blocked: --asked"
+done
+for c in "${ASKED_LONE[@]}"; do
+  check "the lead's ${c} passes the guard" test "$(said lead "${W}" "${c}")" == $'\nexit 0'
+done
+for c in "${ASKED_NESTED[@]}"; do
+  out="$(said lead "${W}" "${c}")"
+  check "the lead's ${c} is refused by the merge rule's own line" \
+    test "$(tail -1 <<< "${out}")|$(grep -c '^merge-guard: blocked (swarm.sh merge joined to another command' <<< "${out}")|$(grep -c -e '--asked' <<< "${out}")" == "exit 2|1|0"
+done
+check "an agent's lone swarm.sh merge with no --asked passes the guard" as agent "${W}" 0 "swarm.sh merge ${U}"
 
 # A builder's brief tells it to kill by PID, since the guard refuses its pkill and killall. BR is a
 # project with one story, s1, whose brief swarm.sh writes.

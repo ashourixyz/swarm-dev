@@ -333,6 +333,24 @@ func (r *tidyRun) list() ([]tidyTree, bool) {
 	if err != nil || got.Code != 0 || got.TimedOut {
 		return nil, false
 	}
+	return tidyTrees(got.Stdout, r.wtdir, real), true
+}
+
+// TreeBranches is the branch of each worktree that tidyTrees finds in porcelain, in its order, with none
+// for a detached one. reconcile asks GitHub about them.
+func TreeBranches(porcelain, wtdir, real string) []string {
+	var branches []string
+	for _, t := range tidyTrees(porcelain, wtdir, real) {
+		if t.branch != tidyDetached {
+			branches = append(branches, t.branch)
+		}
+	}
+	return branches
+}
+
+// tidyTrees reads git worktree list --porcelain's output: each worktree whose folder is right under
+// wtdir, or under real, the same folder with its symlinks followed.
+func tidyTrees(porcelain, wtdir, real string) []tidyTree {
 	var trees []tidyTree
 	var t *tidyTree
 	emit := func() {
@@ -343,12 +361,12 @@ func (r *tidyRun) list() ([]tidyTree, bool) {
 		if i := strings.LastIndex(up, "/"); i >= 0 {
 			up = up[:i]
 		}
-		if up == r.wtdir || up == real {
+		if up == wtdir || up == real {
 			trees = append(trees, *t)
 		}
 		t = nil
 	}
-	for _, line := range tidyLines(got.Stdout) {
+	for _, line := range tidyLines(porcelain) {
 		switch {
 		case strings.HasPrefix(line, tidyPorcWorktree):
 			emit()
@@ -365,7 +383,7 @@ func (r *tidyRun) list() ([]tidyTree, bool) {
 		}
 	}
 	emit()
-	return trees, true
+	return trees
 }
 
 // keep is the first reason that keeps t, "" for none; ok is false when herdr gave no pane list.

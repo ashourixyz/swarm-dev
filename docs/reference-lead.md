@@ -927,6 +927,8 @@ check by hand, goes to the lead, so its note does get a line.
 So under `merge = agent` each refused merge of a passed PR reaches the lead within one poll, while its conductor runs.
 A refusal the agent sends as a stop note (a head not green twice, a moved head, a base merged in red or conflicting, a PR not marked ready) gives its `stopped:` line on the first poll past the grace.
 A `held:` one (money, a protected path, a protected-path check that could not read the files or run, dropped base lines) gives its `merge:` line on the first poll, and `tests/wait_lead_refused_test.sh` holds each.
+A refusal that ends `run merge --head <sha> <PR URL> again`, an `unconfirmed` merge, or a base red or timed out after the merge may also give a `note:` line for the same PR, from the conductor's note (below).
+The `stopped:` or `merge:` line is the review agent's account and the `note:` line is the conductor's, so the lead acts on the refusal once.
 `review-agent` removes the note when it starts a new agent, so the line goes
 then; a start that fails with no agent running puts the note back. It reads the same herdr list as
 `no-agent:`; a poll whose list failed keeps the `stopped:` lines it saw last.
@@ -1076,6 +1078,7 @@ The lead clears it: it writes a file telling the builder it has sat idle with un
 The line goes once the builder works again.
 
 **A conductor's note to the lead wakes the lead too.** A conductor that needs the lead between its reports writes `.swarm/inbox/to-lead-<epic>-<topic>.md`, as its brief says, since `swarm.sh tell` sends a note only to a conductor.
+A conductor sends a refused merge this way at once, with topic `merge-<slug>` and the refusal as the note's first line, and still names it in its report (docs/reference-merging.md § Merging lists which refusals).
 For each such file, `wait --lead` prints, after the `idle-builder:` lines:
 
 - `note: <file>: <its first non-empty line>, exit: read it, then delete it`
@@ -1583,6 +1586,16 @@ The outcomes:
 - unread: a gh read failed for one of the story's closed PRs, even if another closed PR has no marker.
   The story keeps its status and `prs:`, reconcile logs `reconcile <slug> skipped (combined read failed)`, and the next reconcile reads again.
   Until then reconcile pulls nothing, as it does for a PR it cannot read, since the PR this one was combined into may have merged and deleted the story.
+
+reconcile also keeps `.swarm/pr-ends.tsv`, a list of ended board and release PRs, for `swarm.sh tidy`.
+It asks GitHub for the newest PR of each `board/<name>` and `release/v<x>` branch that has a worktree right under `<repo>-wt/`.
+A branch with any character but letters, digits, `.`, `_` and `-` in `<name>` or `<x>` is not asked about.
+The file has one tab-separated row for each branch whose newest PR merged or closed: branch, state (`MERGED` or `CLOSED`), PR URL and head commit.
+A branch whose newest PR is open, or that has no PR, gets no row.
+reconcile rewrites the whole file each time GitHub answers for every branch it asked about.
+It leaves the file as it was when there is no such worktree, when git cannot list the worktrees, and when the GitHub call fails, times out, hits the rate limit or gives no answer for one of the branches.
+None of these stops the rest of reconcile, except a rate limit on a call that reads stories too.
+The read is part of the call that reads the project's stories, and costs one call of its own when there are none to read.
 
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.

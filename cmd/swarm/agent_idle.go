@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 
@@ -14,26 +15,22 @@ import (
 // agentIdleArgs is how many arguments _agent-idle takes: <state> <resume file> <pane>.
 const agentIdleArgs = 3
 
-// The lines _agent-idle ends its output with: agentIdleEnd after herdr's args, agentIdleShell alone
-// when the hook's own sh path keeps the event.
-const (
-	agentIdleEnd   = "end"
-	agentIdleShell = "sh"
-)
+// agentIdleEnd is the line _agent-idle ends a report with, after herdr's args.
+const agentIdleEnd = "end"
 
 func init() {
-	// hooks/agent-state.sh runs it on its report path, for working, idle and blocked, with no frame.
+	// hooks/agent-state.sh runs it for every state, with no frame.
 	register("_agent-idle", entry{run: agentIdle})
 }
 
 // agentIdle is the _agent-idle entry, `_agent-idle <state> <resume file> <pane>` with the hook's JSON
-// on stdin. It takes the seq from the real clock first, as the hook's python3 printed time.time_ns()
-// before it read its input, then reads stdin and the resume file through the store. For a report it
-// prints herdr's args after `pane` (agentstate.Report), one a line, then agentIdleEnd; when the hook's
-// sh path keeps the event it prints agentIdleShell alone; for no report it prints nothing. Each exits
-// 0. It starts nothing and writes nothing. A stdin or resume file it cannot read fails with one line
-// and 1, and a wrong number of arguments with one line and exitUsage: neither prints agentIdleEnd,
-// so the hook takes its own sh path.
+// on stdin. It takes the seq from the real clock first, before it reads stdin, then reads stdin and
+// the resume file through the store and decides with agentstate.Decide, which writes or removes the
+// /clear marker and moves the resume file through the store, its temp file named by this process's
+// pid. For a report it prints herdr's args after `pane`,
+// one a line, then agentIdleEnd; for no report it prints nothing. Each exits 0. It starts nothing.
+// A stdin or resume file it cannot read fails with one line and 1, and a wrong number of arguments
+// with one line and exitUsage: neither prints agentIdleEnd, so the hook reports nothing.
 func agentIdle(c *call) int {
 	seq := clock.Real().UnixNano()
 	if len(c.args) != agentIdleArgs {
@@ -49,19 +46,13 @@ func agentIdle(c *call) int {
 	if err != nil {
 		return c.die(1, "_agent-idle: "+err.Error())
 	}
-	r := agentstate.Report(agentstate.Input{
+	r := agentstate.Decide(c.store, agentstate.Input{
 		Fields: hookinput.Fields(input), Resume: string(resume), Pane: pane, State: state, Seq: seq,
-	})
-	var out []string
-	switch r.Kind {
-	case agentstate.Herdr:
-		out = append(r.Args, agentIdleEnd)
-	case agentstate.Shell:
-		out = []string{agentIdleShell}
-	default:
+	}, agentstate.DecidePlace{Path: resumeFile, Pid: os.Getpid(), Now: clock.Real()})
+	if r.Kind != agentstate.Herdr {
 		return 0
 	}
-	// A stdout that fails to take the lines leaves the hook no agentIdleEnd, so it takes its sh path.
-	_, _ = fmt.Fprintln(c.stdout, strings.Join(out, "\n"))
+	// A stdout that fails to take the lines leaves the hook no agentIdleEnd, so it reports nothing.
+	_, _ = fmt.Fprintln(c.stdout, strings.Join(append(r.Args, agentIdleEnd), "\n"))
 	return 0
 }

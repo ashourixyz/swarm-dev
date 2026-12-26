@@ -129,17 +129,23 @@ tidy_worktrees_body python3 awk sed perl du
 tidy_board_body python3 awk sed perl
 waiting_agents_body python3
 resend_box_body python3
-hook_idle python3 sed
+hook_idle python3 awk sed perl find cat mv rm
+hook_idle_nested python3 awk sed perl find cat mv rm
+hook_idle_cleared python3 awk sed perl find cat mv rm
 hook_caught_lead python3 awk sed perl cat dirname
 hook_caught_agent python3 awk sed perl cat dirname
 hook_guard_merge python3 awk sed perl curl tr
 hook_guard_ls python3 awk sed perl curl tr
-hook_stop python3 perl mktemp date
-hook_stop_kept python3 perl mktemp date
-hook_stop_kept_blocked python3 perl mktemp date
-hook_stop_board_newer python3 perl mktemp date
-hook_stop_active python3 perl mktemp date
-hook_stop_agent python3 perl mktemp date
+hook_stop python3 perl mktemp date cat
+hook_stop_kept python3 perl mktemp date cat
+hook_stop_kept_blocked python3 perl mktemp date cat
+hook_stop_board_newer python3 perl mktemp date cat
+hook_stop_active python3 perl mktemp date cat
+hook_stop_agent python3 perl mktemp date cat
+hook_stop_step python3 sed perl
+hook_stop_none python3 sed perl
+hook_state_working python3 awk sed perl find cat mv rm
+hook_state_idle python3 awk sed perl find cat mv rm
 next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
 step_up_body python3 awk sed perl curl cat cp head mkdir mktemp mv rm tee wc
@@ -209,6 +215,21 @@ reader_graph_body python3 awk sed perl
 ready_tell_body python3 awk sed perl
 state_body python3 awk sed perl mkdir rmdir mktemp mv rm
 state_drop_body python3 awk sed perl rm
+state_blocked python3 awk sed perl find cat mv rm
+state_end_clear python3 awk sed perl find cat mv rm
+state_end_clear_nested python3 awk sed perl find cat mv rm
+state_start_clear_no_marker python3 awk sed perl find cat mv rm
+state_release_logout python3 awk sed perl find cat mv rm
+state_release_prompt_input_exit python3 awk sed perl find cat mv rm
+state_release_other python3 awk sed perl find cat mv rm
+state_unknown_word python3 awk sed perl find cat mv rm
+state_resume_not_file python3 awk sed perl find cat mv rm
+state_not_json python3 awk sed perl find cat mv rm
+state_resume_no_lf python3 awk sed perl find cat mv rm
+state_padded_id python3 awk sed perl find cat mv rm
+state_padded_event python3 awk sed perl find cat mv rm
+state_padded_source python3 awk sed perl find cat mv rm
+state_padded_reason python3 awk sed perl find cat mv rm
 oosf_body python3 awk sed perl
 unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
 open_story_prs_body python3 awk sed perl curl
