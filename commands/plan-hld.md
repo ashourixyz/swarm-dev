@@ -175,7 +175,9 @@ those epics has work on it.
 Once the board PR is open, log every skeptic, codex and critic finding against it, as `/plan-epic`
 does: `swarm.sh log-finding --reviewer skeptic|codex|critic <kind> <board PR URL> '…'` when the plan
 adopted the finding, and `swarm.sh log-finding --declined <reason> --reviewer skeptic|codex|critic
-<kind> <board PR URL> '…'` when it did not. The kind is a short kebab-case name for the class of
+<kind> <board PR URL> '…'` when it did not.
+A skeptic, codex or critic finding the plan had already fixed when it was raised is logged with `--stale "<why>"` in place of `--declined <reason>`.
+The kind is a short kebab-case name for the class of
 mistake, and `<reason>` is `out-of-scope`, `nit` or `wrong`.
 
 The board PR lands as any board PR does: `swarm.sh merge --board <url>`, or with `merge = human` the

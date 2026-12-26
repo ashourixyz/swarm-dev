@@ -41,12 +41,16 @@ const (
 	boardPRLocalBound = 600 * time.Second
 )
 
+// boardPRName is the entry's name, which the lead file's warning names.
+const boardPRName = "board-pr"
+
 func init() {
-	register("board-pr", entry{needsFrame: true, run: boardPR})
+	register(boardPRName, entry{needsFrame: true, run: boardPR})
 }
 
 // boardPR is `board-pr start|open|done <name> ...`: boardpr's Start, Open or Done over the frame, in
-// bash's order: the step, then what the step itself checks, the name first. start prints the worktree's
+// bash's order: the step, then what the step itself checks, the name first. Between the two it refuses a
+// superseded lead with the superseded: line (boardPRSuperseded). start prints the worktree's
 // path, open the PR's URL and done what it removed. A refusal prints the failing call's stderr, then its
 // die line, which main's board-pr:<step> event keeps, and exits boardPRFailed. A call whose failure has
 // no message of its own gives its stderr and its exit, with no die line. A TERM, HUP or INT kills the git
@@ -55,6 +59,9 @@ func boardPR(c *call) int {
 	step, name := tellArg(c.args, 0), tellArg(c.args, 1)
 	if step != boardPRStart && step != boardPROpen && step != boardPRDone {
 		return c.die(boardPRFailed, boardPRUsage)
+	}
+	if line := boardPRSuperseded(c); line != "" {
+		return c.die(boardPRFailed, line)
 	}
 	return refsStopped(func(stop context.Context) int {
 		d, err := boardPRDeps(c, stop)
@@ -77,6 +84,13 @@ func boardPR(c *call) int {
 		}
 		return boardPREnd(c, out, err)
 	})
+}
+
+// boardPRSuperseded is the superseded: line when this session's lead was superseded, else "": next's
+// check (nextLeadSuperseded), which board-pr, and finish and drop (finishSuperseded), make before
+// boardPRDeps, so a superseded lead starts no board worktree and opens no board PR.
+func boardPRSuperseded(c *call) string {
+	return nextLeadSuperseded(c, boardPRName, nextLeadPs(c))
 }
 
 // boardPREnd prints what a step gave, out on a line of its own on stdout, and ends on err.

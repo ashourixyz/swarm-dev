@@ -333,6 +333,50 @@ func TestRunStoriesOnly(t *testing.T) {
 	}
 }
 
+// The registered rules on a call from outside every swarm project, read through the agent's board. If
+// Run skipped the asked rule there, ran the merge rule, refused the lead or logged anywhere but the
+// board, a case goes red. In a project the asked rule refuses before the merge rule does.
+func TestRunAsked(t *testing.T) {
+	const joined = "cd x && swarm.sh merge --asked-file f https://github.com/o/r/pull/7"
+	refused := func(dir string) RunVerdict {
+		return RunVerdict{Code: RunRefused, Message: askedLine, Outcome: "merge-blocked: --asked", LogDir: dir,
+			Tail: []string{"slug=pg-x"}, Version: "0.48.10"}
+	}
+	for _, c := range []struct {
+		name, agent, cwd, code string
+		want                   RunVerdict
+	}{
+		{"an agent's --asked-file, outside", "pg-x", "/out", "swarm.sh merge --asked-file f https://github.com/o/r/pull/7", refused("/board")},
+		{"the lead's --asked-file, outside", "", "/out", "swarm.sh merge --asked-file f https://github.com/o/r/pull/7", RunVerdict{}},
+		{"an agent's raw merge, outside", "pg-x", "/out", "gh pr merge 1", RunVerdict{}},
+		{"an agent's joined --asked-file, in a project", "pg-x", "/main-wt/sub", joined, refused("/main")},
+	} {
+		deps := runDeps(c.agent, "/board")
+		deps.Env = func(string) (string, bool) { return "", false }
+		deps.UserHome = deps.Env
+		if got := Run(CallRead{Code: c.code, IsCode: true, Cwd: c.cwd}, nil, true, Rules(), deps); !runSame(got, c.want) {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+// Under StoriesOnly an error from a fail-closed rule that runs there ends the run as it does in a
+// project. If Run passed a call that says merge on one, or refused one that does not, a case goes red.
+func TestRunStoriesOnlyError(t *testing.T) {
+	for _, says := range []bool{true, false} {
+		rules := append((&runSpy{}).rules(), Rule{Name: "asks", FailClosed: true, StoriesOnly: true,
+			Check: func(Call) error { return &CallError{Class: "RecursionError"} }})
+		got := Run(CallRead{Code: "git merge x", IsCode: true, Cwd: "/out"}, nil, says, rules, runDeps("pg-x", "/board"))
+		want := RunVerdict{}
+		if says {
+			want = RunVerdict{Code: RunRefused, Message: runFailedLine("RecursionError")}
+		}
+		if !runSame(got, want) {
+			t.Errorf("a rule's error, says merge %t: %+v, want %+v", says, got, want)
+		}
+	}
+}
+
 // The tail keeps each of slug=, role= and version= only when FIELD takes it, Python's \S read as
 // PySpace reads it. If a value with a U+00A0, a U+001C (which Go's unicode.IsSpace lacks) or a LF were
 // kept, an empty one kept, or a field FIELD takes dropped, a case goes red.

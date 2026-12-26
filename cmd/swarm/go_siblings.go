@@ -15,7 +15,7 @@ import (
 // goSiblingsUsage is _go-siblings' usage line.
 const goSiblingsUsage = "_go-siblings takes <slug> [--refs]"
 
-// goSiblingsRefsFlag asks _go-siblings for the refs a build before a push merges.
+// goSiblingsRefsFlag asks _go-siblings for the refs a builder's sibling build merges.
 const goSiblingsRefsFlag = "--refs"
 
 // goSiblingsFailed is _go-siblings' exit when the board, the clone's branches or origin's cannot be

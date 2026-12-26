@@ -1016,8 +1016,9 @@ with no session recorded, and retired panes.
 
 The builder's brief is the story file plus the standing rules (never merge, no real cloud, the
 codex loop through `swarm.sh codex-review <base>`, before it pushes re-read the comments, error text and docs that name each function, flag or error message its diff changes and fix the stale ones, reply with the PR URL when CI is green,
-one order for the first push: start only the tests for the change in the background (`scripts/select-tests.sh --run` when its worktree has it) and leave the full suite to CI, run the codex loop until a round is clean, commit, then push and open the PR without waiting for the run, leaving the run going and saying in the PR body which files had passed, then fix and push if a file fails later;
-a codex skip line (`codex skipped: <why>`, `codex did not review: <why>`) stands in for the clean round, and a fallback's clean round counts as codex's; with `codex = off` or `builder_codex = off` the change's own test files passing, or the run reaching `stall_minutes`, stands in for it;
+one order for the first push: do the mutation proofs and any check the brief asks for before the PR opens, run the codex loop until a round is clean, commit, then push and open the PR at once, with no test, build or check between that round and the push;
+after that push start only the tests for the change in the background (`scripts/select-tests.sh --run` when its worktree has it), leave the full suite to CI, say in the PR body that the run starts after the push, then fix and push if a file fails;
+a codex skip line (`codex skipped: <why>`, `codex did not review: <why>`) stands in for the clean round, and a fallback's clean round counts as codex's; with `codex = off` or `builder_codex = off` the tests start first, and the change's own test files passing, or the run reaching `stall_minutes`, stands in for it;
 after review fixes start the tests again and push once the change's test files pass or the run reaches `stall_minutes`, run a long test run in the background (Bash `run_in_background`) so its end wakes it and act on the result when it ends,
 before it pushes stop any other test run of its own still going (by its background task or its PID, since the guard refuses `pkill` and `killall`; where the worktree has `scripts/select-tests.sh`, a `kill` of the `select-tests.sh` or `make` it started, which `scripts/test.sh` turns into a stop of every job and test of the run),
 after the PR opens push what is ready and put further points in the PR body, and keep any load it starts on purpose within 4 CPUs in all, remove it when the check ends and never poll for it with a `pgrep -f` pattern that matches the poll itself), the epic's `check:` command when it has one
@@ -1032,8 +1033,10 @@ is doing.
 Two stories whose touches name different files in one package do not clash, so they build at once, and a name both declare breaks only once both merge.
 A sibling is another story in review, building (an older swarm.sh's status), held with its PR, or ready with its `story/<slug>` branch made, which neither story depends on, and whose touches name a `.go` file in a folder of the same repo where this story's touches name one.
 The brief reads only the clone's branches, and `--refs` asks origin too, so it also names a sibling whose branch was pushed from another clone.
-Every such brief, with siblings or none, tells the builder to name every Go helper after its file, and before a push to build its branch merged with each ref `swarm.sh _go-siblings <slug> --refs` prints: each sibling's branch on origin as origin has it then, then always `origin/main`, where a sibling that merged has its files.
-Where `scripts/select-tests.sh --run` has the pre-push check (go-siblings-check), it runs that build.
+Every such brief, with siblings or none, tells the builder to name every Go helper after its file, and after a push to build its branch, in the background, merged with each ref `swarm.sh _go-siblings <slug> --refs` prints: each sibling's branch on origin as origin has it then, then always `origin/main`, where a sibling that merged has its files.
+If a build fails, the builder fixes it, commits and pushes again.
+The build holds no push: CI's go-checks and the merge queue catch a clash before the merge.
+Where `scripts/select-tests.sh --run` has the siblings check (go-siblings-check), it builds the last commit that way, so the run started after the push does it.
 `_go-siblings` writes nothing, so it logs no event line.
 When it fails, the brief says so, with its first line.
 

@@ -142,7 +142,7 @@ changes_go_file() {
 # untracked, against its merge base with origin/main), build HEAD merged with each ref
 # `bin/swarm.sh _go-siblings <slug> --refs` prints as the check runs: each open sibling's branch on
 # origin, then origin/main. Two stories adding different files to one Go package do not clash, so a
-# name both declare shows only once both merge; this shows it before the push. It fetches each ref
+# name both declare shows only once both merge; this shows it before the merge. It fetches each ref
 # from origin first, then runs gs_build for it. Which refs is the binary's call. A failed
 # _go-siblings, fetch, merge or build fails it with one line naming the ref and the first error, but a
 # merge whose conflicts are all in list files goes on to the build (gs_union keeps both sides). The

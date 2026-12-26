@@ -21,14 +21,20 @@ const verdictMergeText = "). In a swarm project only `swarm.sh merge <PR URL>`, 
 	"through the Write tool or --body \"$(cat <<'EOF' ... EOF)\"."
 
 // Blocked is the guard's refusal of a merge any way but a lone swarm.sh merge, the hook's Blocked. Its
-// form names the way, such as gh pr merge or a merge written to a file.
-type Blocked struct{ form string }
+// form names the way, such as gh pr merge or a merge written to a file. text is its whole message where
+// its rule gives one, or "" for the hook's.
+type Blocked struct{ form, text string }
 
 // NewBlocked is the refusal of a merge whose way form names.
 func NewBlocked(form string) *Blocked { return &Blocked{form: form} }
 
-// Error is the hook's message for b.
-func (b *Blocked) Error() string { return verdictStart + b.form + verdictMergeText }
+// Error is b's own text, or the hook's message for its form.
+func (b *Blocked) Error() string {
+	if b.text != "" {
+		return b.text
+	}
+	return verdictStart + b.form + verdictMergeText
+}
 
 // Form names the way b merges, as b's events.tsv line names it.
 func (b *Blocked) Form() string { return b.form }

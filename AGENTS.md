@@ -67,6 +67,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   - a `kill`, `pkill` or `killall` that sends a stop signal (`-STOP`, `-TSTP`, `-s STOP` or its number), which freezes an agent and breaks its pane: hold a story with `swarm.sh hold --lead`, or end an agent with `swarm.sh close`;
   - a `git reset --hard`, `restore` or `clean` that would drop uncommitted changes or untracked files in the main checkout.
 - The guard also refuses these for an agent: `git checkout`, `switch`, `restore`, `reset --hard`, `stash` or `clean` in the main checkout; `pkill`; `killall`; `gh pr checks` loops (use `swarm.sh wait-pr`).
+- The guard refuses an agent's command that holds the word `--asked`, in or out of a swarm project: write the word in a file (the Write tool, `git commit -F`, `gh --body-file`).
 - The guard refuses an agent's `make test` with no `TESTS=` where the checkout has `scripts/select-tests.sh`: run the tests mapped to your change.
 
 ### Builders
@@ -202,6 +203,7 @@ Records:
 
 - `swarm.sh intervene lead-hand|user-caught <cause> "<one line>"`: log a time a person had to step in.
 - `swarm.sh log-finding [--declined <reason> | --filed] <kind> <pr> <text>`: log a finding; `outcomes`' recurring block and `swarm.sh retro`'s recurring list name the kinds fixed on 3+ PRs.
+- `swarm.sh log-finding --stale "<why>" <kind> <pr> <text>`: log a finding the code had already fixed when it was raised.
 - `swarm.sh optimise [--file <n>[,<n>...]]`: what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones the lead picks as `later` stories in one board PR.
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
@@ -298,7 +300,7 @@ gofmt -l .                                  # must print nothing
 go vet ./...
 errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change
 go test ./...
-scripts/select-tests.sh --run               # start it in the background before codex; commit after a clean codex round, push without waiting for it; at JOBS=4
+scripts/select-tests.sh --run               # start it in the background after the push; commit and push right after a clean codex round; at JOBS=4
                                             # it never runs the full suite: it names each changed file that would select every test,
                                             # which CI's full run covers, and runs the tests for the rest
 # make test                                # optional, the whole suite: every tests/*_test.sh: in parallel, SLOW files first, SERIAL ones alone
@@ -311,8 +313,9 @@ scripts/select-tests.sh --run               # start it in the background before 
 claude plugin validate .
 ```
 
-Start `scripts/select-tests.sh --run` in the background, then run the codex loop until a round is clean, commit, and push without waiting for the run to end.
-If a file fails later, fix it and push again.
+Do the mutation proofs, then run the codex loop until a round is clean, commit, push and open the draft PR at once, with no test, build or check between that round and the push.
+Then start `scripts/select-tests.sh --run` in the background: it also builds the branch merged with its Go siblings.
+If a file or a build fails, fix it and push again.
 It never runs the full suite, even for a file the
 map does not know.
 When the tests it selects are over half of `tests/*_test.sh`, it runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, names the changed files that pulled in the most, and exits 0.
