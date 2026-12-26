@@ -222,6 +222,7 @@ for ((i = 0; i < ${#KEPT[@]}; i += 3)); do
   check "${name}: the refusal is the last merge line" grep -qF -- "${want}" <<< "$(events | grep '^merge ' | tail -1)"
   rm -rf "${CLAIMS}"
 done
+rm -rf "${W}" "${ROOT}/o" "${ROOT}/r" "${SIGN}" # the rig, so that a later section can make its own
 # The queue's own refusal comes after the enqueue, which is a gh pr merge --auto.
 money; dequeued; merge --asked-file "${TYPED}" "${URL}"
 is "asked, a PR the merge queue drops: exits non-zero, merging nothing" "1|merge s ${MONEY}|merge s dequeued (MERGE_CONFLICT): no red check on the head ${H1:0:7}" \
