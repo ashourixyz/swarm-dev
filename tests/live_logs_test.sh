@@ -102,6 +102,7 @@ cat > "${FX}/hooks_test.sh" <<'FIXTURE'
 #!/usr/bin/env bash
 set -euo pipefail
 source "$1/tests/test_helpers.sh"
+[[ "${2:-}" != unforbid ]] || unset SWARM_FORBID_PROJECT   # the positive control below
 rc=0; printf '{"cwd": "%s", "tool_input": {"command": "gh pr merge 7"}}' "${PWD}" | bash "$1/hooks/merge-guard.sh" 2>/dev/null || rc=$?
 echo "merge-guard exit ${rc}"
 rc=0; out="$(printf '{"hook_event_name": "Stop", "cwd": "%s"}' "$1" | bash "$1/hooks/lead-stop.sh")" || rc=$?
@@ -115,6 +116,15 @@ check "the copy's .swarm/findings.tsv and events.tsv gained no line, and its lea
 [[ ${rc} -eq 0 ]] || { echo "---- make test in the copy: each file's line, then its first FAIL lines"; grep -E "^(ok|FAIL|TIMEOUT) +tests/" "${ROOT}/make.out"; grep "^FAIL" "${ROOT}/make.out" | grep -v " tests/" | head -n 10 || tail -n 20 "${ROOT}/make.out"; }
 [[ "$(state)" == "findings 1|events 1|lead/pid 99999999" ]] \
   || { echo "---- what the copy's logs gained"; tail -n +2 "${COPY}/.swarm/findings.tsv"; tail -n +2 "${COPY}/.swarm/events.tsv" | head -n 20; }
+
+# The positive control: the same run with SWARM_FORBID_PROJECT unset after the prelude writes its
+# lead-stop line to the copy's events.tsv, so the check above that it wrote none means the forbid held,
+# not that the hook did nothing. A short deadline (SWARM_SLEEP_SCALE) bounds its step read, and with
+# no CLAUDE_PROJECT_DIR (a session's, naming its own folder) the hook takes the input's cwd, the copy.
+o="$(cd "${ROOT}/wt" && env -u CLAUDE_PROJECT_DIR SWARM_SLEEP_SCALE=0.05 bash "${FX}/hooks_test.sh" "${COPY}" unforbid 2>&1)" || true
+check "with SWARM_FORBID_PROJECT unset, the same run's lead-stop exits 0, blocking or allowing as the copy's board says" \
+  "$(grep -o '^lead-stop exit [0-9]*' <<< "${o}")" "lead-stop exit 0"
+check "and writes its lead-stop line to the copy's events.tsv" "$(cut -f2 "${COPY}/.swarm/events.tsv" | grep -c '^lead-stop$')" 1
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
