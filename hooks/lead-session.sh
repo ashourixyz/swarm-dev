@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# lead-session.sh — sourced by the hooks that act only in the lead's session (lead-stop.sh,
-# user-caught-reminder.sh), so both tell the lead apart the same way: lead_project "$(session_dir <cwd>)".
+# lead-session.sh — sourced by user-caught-reminder.sh, which acts only in the lead's session, to tell
+# the lead apart: lead_project "$(session_dir <cwd>)". lead-stop.sh's binary (_lead-stop) does the same in-process.
 
 # lead_project <dir> — print the swarm project whose lead's session runs in <dir> (session_dir's folder),
 # or fail. The swarm binary decides (`_lead-project`, internal/leadsession): the lead is no agent (an
@@ -10,8 +10,8 @@
 # at or above <dir> with .claude/swarm/config, as find_project looks. This wrapper hands the binary those
 # three values, so the binary reads none of them. It finds the binary with bin/lib/binary.sh's
 # binary_find from the plugin root above this file, sourcing binary.sh when no swarm.sh lib has, and so
-# never fetches or builds one: with no binary, or one that fails, it fails, so lead-stop.sh allows the
-# stop and user-caught-reminder.sh says nothing. The binary's stderr is dropped, as git's was.
+# never fetches or builds one: with no binary, or one that fails, it fails, so user-caught-reminder.sh says
+# nothing. The binary's stderr is dropped, as git's was.
 lead_project() {
   local here="${BASH_SOURCE[0]%/*}" bin
   [[ "${here}" != "${BASH_SOURCE[0]}" ]] || here=.
@@ -31,7 +31,7 @@ lead_project() {
 # The swarm binary decides (`_session-dir`, internal/leadsession's SessionDir). This wrapper hands it
 # CLAUDE_PROJECT_DIR, CLAUDE_CONFIG_DIR and HOME, so the binary reads none of them, and finds it as
 # lead_project does, never fetching or building one: with no binary, or one that fails, it fails, so
-# lead-stop.sh allows the stop and user-caught-reminder.sh says nothing.
+# user-caught-reminder.sh says nothing.
 session_dir() {
   local here="${BASH_SOURCE[0]%/*}" bin
   [[ "${here}" != "${BASH_SOURCE[0]}" ]] || here=.
