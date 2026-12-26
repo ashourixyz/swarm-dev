@@ -182,6 +182,7 @@ The stall rule skips those lines, because none is a sign of life.
   Its value names what was still running when the wait ran out, comma-joined: `bg` (a background task of the session), `test` (a test suite in its pane), `sign` (work its signer cannot sign), or `none`.
   With progress, the line has no `activity=`.
   A `wait` that times out with no progress writes `sign-blocked` and `sign-clear` too, as it reads `activity=`.
+  With `wake_action_floor` on, a conductor's `wait` logs `wake-held <conductor>` with `reason=wait:busy` when it held a busy end and the hold ran out ([reference-models.md § Settings](reference-models.md#settings)).
 - `wait --lead`: `wait --lead` logs each Enter it sends an unsent brief as `resend <agent>`.
 - `wait --stall`: `wait --stall` writes `sign-blocked` when a builder it would otherwise call stalled, with no sign of life for under 3 times `stall_minutes`, cannot sign its uncommitted work, and `sign-clear` when that builder can sign again.
   Each is written once per change of state ([§ Building](reference-building.md#building)).
@@ -214,7 +215,7 @@ Callers can pass fields of their own, which come before `version=`:
 - `pr-opened` passes `url=`.
 - The reap lines above pass `slug=` and `role=`.
 - `review-finished` passes `round=` and `verdict=`.
-- `wake-held` passes `reason=` (the held line's reason) and `seconds=` (how long the watch held it).
+- `wake-held` passes `reason=` (the held line's reason) and `seconds=` (how long the watch or wait held it).
 
 For a command `main` logs, the fields come from two places, in
 this order: the `EV_FIELDS` that the command's arm in `main` sets before it runs, then the ones the
@@ -520,6 +521,7 @@ A tell behind a wait (`wait --stall --idle <slug> && tell <slug> nudge <file>`) 
 Text a command only writes or never runs, in a heredoc, a comment or quotes (a nudge file's, even beside a `$(...)` in it), is no action; the commands inside a `$(...)` still count.
 Its event-to-action time runs from the wake to that first action.
 Each `wake-held` line goes to its conductor's first `watch` wake in the 2 minutes after it, and that wake adds the held seconds when its reason is the line's `reason=`.
+A `reason=wait:busy` line goes to its conductor's first `wait:busy` wake in the 2 minutes after it instead, and only such a wake takes it, since a conductor's other waits end beside it.
 A `watch` wake for another reason, such as a conflict that ended the hold, takes the line and adds nothing, so no later wake inherits it; a note or a wait's end takes nothing.
 The first table totals the wakes.
 The next gives each reason's wakes, how many acted, the share that did not, the median tokens read and the median and p90 event-to-action seconds.

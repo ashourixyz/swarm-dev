@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: after-ports-tidy
 risk: high
-depends_on: [stage3-exit]
-needs: "stage3-exit: the last port patch is cut, so nothing here merges before it (HLD:484; docs/reference-merging.md:1721)"
+depends_on: []
 touches: ["internal/reconcile/reads.go:Batch", "internal/reconcile/reads.go:readsFields", "internal/reconcile/reads.go:add", "internal/reconcile/ends.go", "internal/reconcile/ends_test.go", "internal/tidy/ends.go", "internal/tidy/ends_test.go", "internal/tidy/tidy.go:list", "cmd/swarm/reconcile.go:run", "tests/reconcile_pr_ends_test.sh", "scripts/test-map.tsv", "docs/reference-lead.md:swarm.sh reconcile pr-ends.tsv", "scripts/allow/stage-<n>/tidy-pr-ends.md"]
 estimate_lines: 250
 easy: false

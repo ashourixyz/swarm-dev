@@ -3,22 +3,22 @@
 # lead is told to log `swarm.sh intervene user-caught` the moment the user finds a problem the swarm
 # missed (commands/swarm.md), but a rule it must remember gets skipped: on 2026-10-25 the user caught
 # three and none was logged until they asked. So each prompt in the lead's session gets one line of
-# context saying so. The lead is found as lead-stop.sh finds it (lead-session.sh's session_dir and lead_project);
-# anywhere else it prints nothing. It never blocks the prompt: it always exits 0, and a hook input
-# it cannot read falls back to the hook's own cwd.
+# context saying so.
+# The hook is a wrapper: the swarm binary's `_user-caught-reminder <pwd>` (cmd/swarm/user_caught.go)
+# reads the hook's JSON on stdin, finds the lead as lead-stop.sh finds it (internal/leadsession), and
+# prints the line in the lead's session alone. The binary is found by bin/lib/binary.sh's binary_find
+# on the plugin root, the folder above this file's, which never fetches or builds one: with no binary
+# the hook prints nothing. It exits 0 whatever the binary exits, with the binary's stderr dropped: a
+# UserPromptSubmit hook's exit 2 drops the prompt, and a Go panic, or a stale binary with no
+# _user-caught-reminder, exits 2. It starts no program but the binary: no python3, cat or dirname.
 set -uo pipefail
 
-input="$(cat)"
-# shellcheck source=hooks/lead-session.sh
-. "$(dirname "$0")/lead-session.sh" || exit 0
-cwd="$(printf '%s' "${input}" | python3 -I -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-except ValueError:
-    d = None
-c = d.get("cwd") if isinstance(d, dict) else None
-print(c if isinstance(c, str) and "\n" not in c else "")' 2>/dev/null)" || cwd=""
-dir="$(session_dir "${cwd:-${PWD}}")" && lead_project "${dir}" > /dev/null || exit 0
-echo 'If this message points out a problem the swarm or the lead missed, log it first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the list in /swarm-dev:swarm; an unknown one fails and lists them.'
+here="${0%/*}"
+[[ "${here}" != "$0" ]] || here=.
+[[ -n "${here}" ]] || here=/
+# shellcheck source=bin/lib/binary.sh
+. "${here}/../bin/lib/binary.sh" 2>/dev/null || exit 0
+bin="$(binary_find "${here}/.." 2>/dev/null)" || exit 0
+[[ "${bin}" == */* ]] || bin="./${bin}"
+"${bin}" _user-caught-reminder "${PWD}" 2>/dev/null
 exit 0

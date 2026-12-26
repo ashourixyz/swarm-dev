@@ -1,9 +1,8 @@
 ---
 kind: docs
-status: blocked
+status: ready
 epic: after-ports-gh-api
-depends_on: [stage3-exit]
-needs: "stage3-exit: the last port patch is cut and stage 3 has exited, so nothing in this epic merges before it (HLD:483)"
+depends_on: []
 touches: ["docs/reference-models.md:the swarm's GitHub reads"]
 estimate_lines: 150
 easy: false

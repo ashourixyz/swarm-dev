@@ -54,6 +54,8 @@ All five carry `risk: high`:
 - `--delete-origin` covers only `board/*` and `release/v*` on origin, the branches of the worktrees this epic tidies (HLD:351), never `story/*`.
 - a `board/plan-*`, `board/scope-*` or `board/stage-v*` worktree is removed only once its PR merged. One that closed unmerged stays for `swarm.sh board-pr done`, which also clears a closed plan's critic.json, after which `next` names the stage again. For those three kinds, the Done when's "merged or closed" is met through board-pr done.
 
+**Folded into v0.49.0 (2026-12-26):** on the user's choice, this epic's stories no longer wait on stage3-exit. They build now beside stage 3's last ports and ship in the one v0.49.0 release, which is cut once they and stage 3 have merged. port-guard is done, so the guard is Go on main. A story's text that says it waits on stage3-exit is out of date.
+
 **Your part:**
 
 - You or the lead: type tidy's flags. The drive never does.

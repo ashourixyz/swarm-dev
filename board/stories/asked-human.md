@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: merge-asked
 risk: high
-depends_on: [stage3-exit, asked-plugin-refusal, asked-guard]
-needs: "asked-plugin-refusal: the plugin.json step, on main before this lift. Through it, asked-flag: RouteArgs' --asked-file path, internal/merge/asked.go, the asked= record and tests/merge_asked_test.sh's `# --- human lift cases` header. asked-guard: internal/guard/asked.go, the guard's refusal in an agent's session, the second check this lift rests on (HLD:428). stage3-exit: the last stage-3 port patch cut, so this feature merges into the minor (docs/reference-merging.md:1723, HLD:484)"
+depends_on: [asked-plugin-refusal, asked-guard]
+needs: "asked-plugin-refusal: the plugin.json step, on main before this lift. Through it, asked-flag: RouteArgs' --asked-file path, internal/merge/asked.go, the asked= record and tests/merge_asked_test.sh's `# --- human lift cases` header. asked-guard: internal/guard/asked.go, the guard's refusal in an agent's session, the second check this lift rests on (HLD:428)"
 touches: ["internal/merge/protectedhold.go:ProtectedHoldGrantReads", "internal/merge/protectedhold.go:ProtectedHoldGrant", "internal/merge/protectedhold_test.go:asked grant cases", "internal/merge/asked.go:grant lift line", "internal/merge/asked_test.go:grant lift line case", "cmd/swarm/merge_checks.go:grant", "internal/prqueue/stops_test.go:asked grant line case", "internal/next/holds_test.go:asked grant line case", "tests/merge_asked_test.sh:human lift cases", "docs/reference-merging.md:merge = human grant --asked-file line", "docs/reference-logs.md:merge asked grant line", "README.md:It merges step you merge each --asked-file line", "README.md:safety list nothing merges --asked-file line", "docs/method.md:Who does what merge PRs --asked-file line"]
 estimate_lines: 170
 easy: false

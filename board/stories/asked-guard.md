@@ -1,10 +1,9 @@
 ---
 kind: code
-status: later
+status: ready
 epic: merge-asked
 risk: high
-depends_on: [stage3-exit]
-needs: "stage3-exit: the last stage-3 port patch cut, so this feature merges into the minor (docs/reference-merging.md:1723, HLD:484); through it, port-guard is done (board/stories/stage3-exit.md:6): pg-switch's hook runs the binary's _guard, pg-call-go's Rule, register and Call.Agent, pg-merge-rules-go's raw, and pg-run-go's Run and StoriesOnly. asked-go's **You:** step: the user confirms this home for the rule before the lead sets this story going"
+depends_on: []
 touches: ["internal/guard/asked.go", "internal/guard/asked_test.go", "internal/guard/rules.go:Rule", "internal/guard/run.go:Run StoriesOnly rules", "internal/guard/run_test.go:asked rule StoriesOnly case", "tests/merge_guard_test.sh:asked cases", "docs/reference-merging.md:merge guard --asked line", "AGENTS.md:Rules guard --asked line"]
 estimate_lines: 160
 easy: false
@@ -12,7 +11,7 @@ easy: false
 
 # The guard refuses the word --asked in an agent's session, in and out of a swarm project
 
-Needs stage3-exit: the last port patch is cut, so this feature merges into the minor.
+port-guard is done (the Go guard shipped in v0.48.11), and the user folded this epic into v0.49.0 on 2026-12-26, so it no longer waits on stage3-exit. The user confirmed the Go guard as the rule's home that day (asked-go's **You:** step).
 Through it, port-guard is done (board/stories/stage3-exit.md:6), so this needs:
 - pg-switch: hooks/merge-guard.sh runs the binary's `_guard`, so a rule registered in internal/guard is the guard;
 - pg-call-go: Rule, register and Call.Agent (SWARM_AGENT in the hook's own environment, which a command cannot clear);

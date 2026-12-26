@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: after-ports-tidy
 risk: high
-depends_on: [stage3-exit]
-needs: "stage3-exit: nothing here merges before the last port patch (HLD:484; docs/reference-merging.md:1721)"
+depends_on: []
 touches: ["internal/tidy/oldlead.go", "internal/tidy/oldlead_test.go", "cmd/swarm/tidy.go:runTidy", "cmd/swarm/tidy.go:tidyCmdDeps", "cmd/swarm/tidy_test.go:TestTidyListsSupersededLead", "internal/optimise/tidy_test.go:TestTidyCandidatesSupersededLead", "tests/tidy_lead_test.sh", "scripts/test-map.tsv", "docs/reference-lead.md:swarm.sh tidy [--yes] superseded lead paragraph", "bin/swarm.sh:usage: tidy [--yes] superseded lead line", "scripts/allow/stage-<n>/tidy-lead-list.md"]
 estimate_lines: 290
 easy: false
