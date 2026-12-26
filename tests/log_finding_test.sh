@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # log_finding_test.sh — `swarm.sh log-finding`: the row it appends (kind, PR, text, outcome, reviewer,
-# a declined row's reason, the round and a declined row's --because), and every argument it refuses. Moved here from lessons_test.sh when
+# a declined row's reason, the round, a declined row's --because and a stale row's why), and every argument it refuses. Moved here from lessons_test.sh when
 # lessons went; outcomes' recurring block is in recurring_kinds_test.sh.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -123,6 +123,14 @@ check "--declined with no reason is refused, naming the reasons" "refused|yes" \
   "$(refused --declined --reviewer codex k o/r#94 t)|$(has "${REASONS}" "$(sw log-finding --declined --reviewer codex k o/r#94 t || true)")"
 check "--declined maybe is refused, naming the reasons" "refused|yes" \
   "$(refused --declined maybe k o/r#94 t)|$(has "${REASONS}" "$(sw log-finding --declined maybe k o/r#94 t || true)")"
+# --stale "<why>" is a finding the code had already fixed: the why is the ninth field, and main's events
+# line names the outcome and keeps <kind> <pr> as its target.
+check "--stale appends its row, the why in field 9" "recorded stale-kind (stale)|$(date +%F)	stale-kind	o/r#98	a line	stale	unknown			the code had it" \
+  "$(sw log-finding --stale "the code had it" stale-kind o/r#98 a line)|$(tail -1 "${F}")"
+check "--stale's events line is log-finding:stale, its target <kind> <pr>" "log-finding:stale	stale-kind o/r#98" \
+  "$(tail -1 "${dir}/.swarm/events.tsv" | cut -f2,3)"
+check "--stale with --declined is refused, naming both flags" "refused|yes" \
+  "$(refused --stale w --declined nit k o/r#98 t)|$(has "--stale and --declined do not go together" "$(sw log-finding --stale w --declined nit k o/r#98 t || true)")"
 check "no --reviewer is logged as unknown" "fixed	unknown" "$(logged rev-kind o/r#93 t)"
 check "a reviewer not in the list is refused" "refused" "$(refused --reviewer bot rev-kind o/r#93 t)"
 check "a bare trailing --reviewer is refused" "refused" "$(refused --reviewer)"
