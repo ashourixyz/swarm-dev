@@ -18,7 +18,7 @@ import (
 var allowedStd = []string{
 	"bufio", "bytes", "cmp", "compress/flate", "compress/gzip", "context", "crypto/sha256", "embed",
 	"encoding/base64", "encoding/csv", "encoding/hex", "encoding/json", "errors", "fmt", "hash", "io",
-	"io/fs", "iter", "maps", "math", "math/bits", "os", "path", "path/filepath", "regexp", "slices",
+	"io/fs", "iter", "maps", "math", "math/bits", "net/url", "os", "path", "path/filepath", "regexp", "slices",
 	"sort", "strconv", "strings", "sync", "sync/atomic", "text/tabwriter", "time", "unicode",
 	"unicode/utf8",
 }

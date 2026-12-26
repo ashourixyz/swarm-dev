@@ -50,7 +50,8 @@ func reviewRulesSwarm(in Input) string {
 }
 
 // reviewRulesFinding is finding_rule's text: every fixed finding feeds the outer loop (outcomes'
-// recurring block); declined ones are logged too, with their reason, and never count toward it. A
+// recurring block); declined ones are logged too, with their reason, and never count toward it, and so
+// is one the code had already fixed when it was raised, as stale with why. A
 // deferred one (held back by the round cap, from in.CapRound, or demote_kinds) that proves real is
 // logged escaped, its text copied from the deferred row in in.FindingsLog, so the two rows match.
 func reviewRulesFinding(in Input) string {
@@ -65,6 +66,8 @@ func reviewRulesFinding(in Input) string {
 		"",
 		"    " + sw + " log-finding --reviewer <who> --round <n> <kind> <PR URL> \"<one line>\"",
 		"    " + sw + " log-finding --declined <reason> --reviewer <who> --round <n> <kind> <PR URL> \"<the finding, and why it was declined>\"",
+		"",
+		"A finding the code had already fixed when it was raised is logged with `--stale \"<why>\"` in place of `--declined <reason>`.",
 		"",
 		"<n> is the review round the finding came from on a story PR: the n-th review of the PR is round n,",
 		"the one that passes included, so a nit the passing review raised and you declined is logged under its",

@@ -7,6 +7,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"strconv"
 	"strings"
@@ -26,10 +29,37 @@ import (
 // fetch of the PR's head and base, and the rounds' Union.
 func mergeFetchWait() string { return mergeOr(os.Getenv(droppedCmdFetchEnv), droppedCmdFetchDefault) }
 
+// parse is RouteParse, then the read of --asked-file's words, before the claim and any gh read.
 func (m *mergeRun) parse(args []string) (route, url, repo, target, refusal string) {
 	a, target, why := merge.RouteParse(args)
 	m.a, m.target = a, target
+	if why == "" && a.Asked != "" {
+		why = m.readAsked()
+	}
 	return a.Only, a.URL, a.Repo, target, why
+}
+
+// readAsked reads the user's words from --asked-file's file, or stdin for -, and keeps the field every
+// merge line of the run carries from now; it gives the refusal of a file that cannot be read or holds no
+// words, or "".
+func (m *mergeRun) readAsked() string {
+	read := func() ([]byte, error) { return m.c.store.ReadFile(m.a.Asked) }
+	if m.a.Asked == merge.AskedStdin {
+		read = func() ([]byte, error) { return io.ReadAll(m.c.stdin) }
+	}
+	text, err := read()
+	if err != nil {
+		var p *fs.PathError
+		if errors.As(err, &p) {
+			err = p.Err // the refusal names the file itself
+		}
+		return merge.AskedUnread(m.a.Asked, err.Error())
+	}
+	words, why := merge.AskedWords(m.a.Asked, string(text))
+	if why == "" {
+		m.asked = merge.AskedField(words)
+	}
+	return why
 }
 
 // start is RouteStart, then the board reads of this PR, which the guard, the grant and the rounds take.
@@ -115,7 +145,7 @@ func (m *mergeRun) caller(url, only string) (string, bool) {
 		return "", false
 	}
 	r := m.reads
-	return merge.CallerWhy(merge.CallerIn{URL: url, Flag: only, HerdrEnv: os.Getenv(mergeHerdrEnv),
+	return merge.CallerWhy(merge.CallerIn{URL: url, Flag: only, Asked: m.a.Asked != "", HerdrEnv: os.Getenv(mergeHerdrEnv),
 		PaneID: os.Getenv("HERDR_PANE_ID"), Merge: m.c.frame.setting(mergeKey), StateDir: state},
 		merge.CallerReads{Store: m.c.store, Agents: r.agents, OwnPanes: r.ownPanes, ReviewPane: r.reviewPane, PRStories: r.prStories}), true
 }

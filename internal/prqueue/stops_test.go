@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/events"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // The files under testdata/stops/. record.sh says what each holds, and writes expected.tsv from the
@@ -314,5 +316,29 @@ func TestStopsToldNote(t *testing.T) {
 	s.Now = noted.Add(stopsToldTestGrace * time.Second)
 	if got := s.StopLines(); !slices.Equal(got, want) {
 		t.Errorf("told notes the first poll at the grace: %q\nwant %q", got, want)
+	}
+}
+
+// If the words the user typed for merge --asked-file reached the outcome, a PR the user asked for would
+// read as one that waits on the user's merge: red. Each line goes through the events writer and is read
+// back from the file, and the same words written as the outcome do read so.
+func TestStopsAskedWords(t *testing.T) {
+	dir, s := stopsToldTestProject(t)
+	s.Merge = stopsMergeAgent
+	story := s.Board + "/stories/told-review.md"
+	log := events.New(store.Files{}, dir, dir, os.Stderr)
+	for _, words := range []string{"the user merges it", "it waits on the user's merge", "check it by hand", "with no ticket"} {
+		if err := log.Append(s.Now, "merge", "told-review", "ok", merge.AskedField(words)); err != nil {
+			t.Fatal(err)
+		}
+		if s.UserMerges(story) {
+			t.Errorf("%q in the asked field: UserMerges = true, want false", words)
+		}
+		if err := log.Append(s.Now, "merge", "told-review", words); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := s.UserMerges(story), stopsUserText.MatchString(words); got != want {
+			t.Errorf("%q as the outcome: UserMerges = %v, want %v", words, got, want)
+		}
 	}
 }

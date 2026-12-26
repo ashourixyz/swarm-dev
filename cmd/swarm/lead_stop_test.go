@@ -56,9 +56,15 @@ const leadStopVersion = "9.9.9"
 var leadStopOld = time.Unix(1577836800, 0) // 2020-01-01
 
 // leadStopFx is one fixture: a plugin root with the stub swarm.sh, a project with a board, and the git
-// and herdr stubs, which log their calls to lookups.
+// and herdr stubs, which log their calls to lookups. The session folder is the project, as
+// CLAUDE_PROJECT_DIR (projectDir) names it, and the hook's pwd is the plugin root, in no project.
 type leadStopFx struct {
 	root, project string
+	home          string   // HOME, with no plugin copy under it
+	projectDir    string   // CLAUDE_PROJECT_DIR, "" for unset
+	pwd           string   // the entry's <pwd> argument
+	herdrBin      string   // HERDR_BIN_PATH, "" for unset
+	herdrRan      []string // the program each herdr agent list ran
 	lookups       []string
 	branch        bool   // git show-ref finds the plan branch
 	past          string // git rev-list's stdout
@@ -71,10 +77,14 @@ type leadStopFx struct {
 }
 
 // leadStopGit is the git stub: show-ref finds the branch when fx.branch, symbolic-ref names
-// origin/main and rev-list prints fx.past.
+// origin/main and rev-list prints fx.past. rev-parse, the lead lookup's worktree read, fails as outside
+// a git checkout, so the session is in no worktree; it is the one call lookups does not log.
 type leadStopGit struct{ fx *leadStopFx }
 
 func (g leadStopGit) Run(call iface.GitCall) (iface.GitResult, error) {
+	if call.Args[0] == "rev-parse" {
+		return iface.GitResult{Code: 128}, nil
+	}
 	g.fx.lookups = append(g.fx.lookups, "git "+call.Args[0])
 	switch call.Args[0] {
 	case "show-ref":
@@ -105,9 +115,13 @@ type leadStopHerdr struct {
 	iface.AgentRunner
 }
 
-func (h leadStopHerdr) Agents(time.Duration) ([]byte, error) {
+func (h leadStopHerdr) AgentsFrom(program string, _ time.Duration) ([]byte, error) {
 	h.fx.lookups = append(h.fx.lookups, "herdr")
+	h.fx.herdrRan = append(h.fx.herdrRan, program)
 	return []byte(h.fx.agents), h.fx.agentsErr
+}
+func (leadStopHerdr) Agents(time.Duration) ([]byte, error) {
+	panic("lead-stop runs the herdr HERDR_BIN_PATH names, never the one on PATH")
 }
 func (leadStopHerdr) Panes(time.Duration) ([]byte, error) { panic("lead-stop lists no panes") }
 func (leadStopHerdr) Workspaces(time.Duration) ([]byte, error) {
@@ -161,7 +175,14 @@ func newLeadStopFx(t *testing.T, step string) *leadStopFx {
 	t.Setenv("SWARM_FORBID_PROJECT", "")
 	t.Setenv("HERDR_PANE_ID", "")
 	t.Setenv("SWARM_SLEEP_SCALE", "")
-	fx := &leadStopFx{root: t.TempDir(), project: t.TempDir(), agents: `{"result": {"agents": []}}`, herdrEnv: "1"}
+	// A lookup that fell back to the process's own folder would find this checkout's project.
+	t.Chdir(t.TempDir())
+	project, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fx := &leadStopFx{root: t.TempDir(), project: project, agents: `{"result": {"agents": []}}`, herdrEnv: "1"}
+	fx.home, fx.projectDir, fx.pwd = t.TempDir(), project, fx.root
 	leadStopWrite(t, fx.root+"/bin/swarm.sh", leadStopStub)
 	if err := os.Chmod(fx.root+"/bin/swarm.sh", 0o755); err != nil {
 		t.Fatal(err)
@@ -188,7 +209,7 @@ func (fx *leadStopFx) run(t *testing.T, stdin string) leadStopResult {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	c := &call{
-		args: []string{fx.root, fx.project}, stdin: strings.NewReader(stdin),
+		args: []string{fx.root, fx.pwd}, stdin: strings.NewReader(stdin),
 		stdout: &stdout, stderr: &stderr, store: store.Files{},
 	}
 	env := func(name string) string {
@@ -197,10 +218,17 @@ func (fx *leadStopFx) run(t *testing.T, stdin string) leadStopResult {
 			return fx.herdrEnv
 		case leadfile.EnvPid:
 			return fx.claudePid
+		case leadStopProjectDirEnv:
+			return fx.projectDir
+		case leadStopHomeEnv:
+			return fx.home
+		case leadStopHerdrBinEnv:
+			return fx.herdrBin
 		}
 		return ""
 	}
-	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: leadStopHerdr{fx: fx}, getenv: env})
+	h := leadStopHerdr{fx: fx}
+	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: h, herdr: h, getenv: env})
 	return leadStopResult{code, stdout.String(), stderr.String()}
 }
 
@@ -539,8 +567,9 @@ func TestLeadStopArguments(t *testing.T) {
 	fx := newLeadStopFx(t, "conduct epic-a")
 	var stdout, stderr bytes.Buffer
 	c := &call{args: []string{fx.root}, stdin: strings.NewReader(leadStopStop), stdout: &stdout, stderr: &stderr, store: store.Files{}}
-	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: leadStopHerdr{fx: fx}, getenv: os.Getenv})
-	if code != leadStopUsageExit || stdout.Len() != 0 || !strings.Contains(stderr.String(), "_lead-stop takes <plugin root> <project>") {
+	h := leadStopHerdr{fx: fx}
+	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: h, herdr: h, getenv: os.Getenv})
+	if code != leadStopUsageExit || stdout.Len() != 0 || !strings.Contains(stderr.String(), "_lead-stop takes <plugin root> <pwd>") {
 		t.Errorf("code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 	if fx.swarmCalls(t) != nil {
@@ -696,5 +725,66 @@ func TestLeadStopSupersededPair(t *testing.T) {
 			}
 			fx.check(t, r, []string{"config lead_stop"}, tc.lookups, []string{leadStopLine("superseded", "allowed")}, "")
 		})
+	}
+}
+
+// The session folder the entry finds the project from: CLAUDE_PROJECT_DIR when it names a folder,
+// else the input's cwd as read -r leaves it, else the pwd, and none in a plugin copy. In each case
+// the sources the rule puts after the one it takes name no project, so if the entry stops reading
+// that source, or reads a later one first, the stop that should block allows with no line, and this
+// goes red. If the plugin-copy refusal goes, the copy's stop runs swarm.sh, and this goes red too.
+func TestLeadStopSessionFolder(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		set  func(t *testing.T, fx *leadStopFx) string // sets fx up and gives the hook's input
+		lead bool
+	}{
+		{"CLAUDE_PROJECT_DIR, past the input's cwd and the pwd", func(*testing.T, *leadStopFx) string {
+			return leadStopStop
+		}, true},
+		{"the input's cwd, its spaces trimmed, when CLAUDE_PROJECT_DIR names no folder", func(_ *testing.T, fx *leadStopFx) string {
+			fx.projectDir = fx.root + "/gone"
+			return `{"session_id": "s1", "cwd": " ` + fx.project + `/board\t", "stop_hook_active": false}`
+		}, true},
+		{"the pwd when the input has no cwd", func(_ *testing.T, fx *leadStopFx) string {
+			fx.projectDir, fx.pwd = "", fx.project+"/board/stories"
+			return `{"session_id": "s1", "stop_hook_active": false}`
+		}, true},
+		{"none when CLAUDE_PROJECT_DIR is a plugin copy", func(t *testing.T, fx *leadStopFx) string {
+			copyDir := fx.home + "/.claude/plugins/cache/swarm-dev/swarm-dev/1.0.0"
+			leadStopWrite(t, copyDir+"/.claude/swarm/config", "")
+			fx.projectDir = copyDir
+			return `{"session_id": "s1", "cwd": "` + fx.project + `", "stop_hook_active": false}`
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newLeadStopFx(t, "hld big")
+			r := fx.run(t, tc.set(t, fx))
+			if !tc.lead {
+				fx.check(t, r, nil, nil, nil, "")
+				return
+			}
+			fx.check(t, r, []string{"config lead_stop", "_step"}, nil,
+				[]string{leadStopLine("hld", "blocked")}, leadStopBlock("hld big"))
+		})
+	}
+}
+
+// herdr's agent list runs from the herdr HERDR_BIN_PATH names, and from herdr when it is unset, as the
+// hook's ${HERDR_BIN_PATH:-herdr}: never through the runner's Agents, the herdr on PATH, which the stub
+// fails on. If the entry runs another herdr, this goes red.
+func TestLeadStopHerdrBinPath(t *testing.T) {
+	for _, tc := range []struct{ set, want string }{
+		{"/opt/herdr/bin/herdr", "/opt/herdr/bin/herdr"},
+		{"", "herdr"},
+	} {
+		fx := newLeadStopFx(t, "conduct epic-a")
+		fx.herdrBin = tc.set
+		r := fx.run(t, leadStopStop)
+		fx.check(t, r, []string{"config lead_stop", "_step"}, []string{"herdr"},
+			[]string{leadStopLine("conduct", "blocked")}, leadStopBlock("conduct epic-a"))
+		if !slices.Equal(fx.herdrRan, []string{tc.want}) {
+			t.Errorf("with HERDR_BIN_PATH %q herdr ran from %q; want %q", tc.set, fx.herdrRan, tc.want)
+		}
 	}
 }

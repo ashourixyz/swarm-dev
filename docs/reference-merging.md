@@ -95,11 +95,13 @@ reconcile first puts each such story in review with its merged PRs on its `prs:`
 So the close of its builder counts nothing, and a reconcile that holds the pull finishes it next time.
 When gh cannot read a story's branch, reconcile holds the pull, as it does for a PR it cannot read.
 reconcile reads every PR and branch it needs in one `gh api graphql` call per repo (50 reads a call), so a board of 100 stories costs a few gh calls.
-A repo with a single PR to read reads it with `gh pr view`, which costs the same.
+The project's call also asks for the newest PR of each board and release branch with a worktree ([`swarm.sh reconcile`](reference-lead.md#commands)).
+A repo with nothing but a single PR to read reads it with `gh pr view`, which costs the same.
 A PR that call leaves out is read on its own with `gh pr view`, and a branch with `gh pr list`.
 Each of these gh calls, and the `gh repo view` that names a repo whose origin is no github.com URL, gets 60 seconds (`SWARM_RECONCILE_READ_WAIT`).
 A call still running then is stopped and counts as unread, so reconcile holds the pull.
 When GitHub's rate limit refuses a call, reconcile stops and says when the limit resets, if GitHub gave a time. Run `swarm.sh reconcile` again after that.
+A refused call that asked only about board and release branches does not stop it.
 Reconciles in one project run one at a time (merges through a merge queue run side by side): one
 waits up to 300 seconds (`SWARM_RECONCILE_WAIT`) for `.swarm/reconcile.lock`, then stops naming it.
 A reconcile lock left by a reconcile that died is removed and taken by the next one, as a board state lock is ([reference-building.md § Building](reference-building.md#building), **Board state.**).
@@ -225,7 +227,9 @@ once, ahead of every other story and whatever its scope, under either merge sett
 fix-main PR opened, so the conductor starts that PR's review agent once the builder replies with its
 URL. A merge that `swarm.sh merge` refused or could not confirm, other than `held:`, a `base merged:`
 line or a moved base (below), ends the review agent with the line in its reply and in a stop note to
-its conductor, which nudges the builder on a dequeue and reports the rest for the lead. The lead merges
+its conductor, which nudges the builder on a dequeue and takes the rest to the lead.
+It sends the lead a to-lead note at once, and names the merge in its report too, for a second refusal that ends `run merge --head <head> <PR URL> again`, an unconfirmed merge, and a base red or timed out after the merge.
+The lead merges
 with `swarm.sh merge`: a one-off story with `merge = agent`. Under `merge = human` it merges a story
 PR or board PR only when the agreed HLD over it lists `merge` in its `grants:` (the HLD
 `swarm.sh grants <PR URL>` prints). It reads that grant once the PR's head is green. With the grant,
@@ -355,6 +359,23 @@ and any gh error or answer it cannot read is a refusal. It merges with the repo'
 when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a head that moved
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
 When GitHub refuses the merge for a required review (gh's output says `REVIEW_REQUIRED` or gives its `--admin` hint, and the PR's `reviewDecision` reads `REVIEW_REQUIRED`), `merge` holds the PR for you with `held: <PR URL> (the repo requires an approving review); the user merges it` and `hold=review`, and never tries again with `--admin`.
+
+**A merge the user asks for.** `swarm.sh merge --asked-file <file> [--head <sha>] <PR URL>` merges a PR the user named, and logs the words they asked with.
+The lead writes those words to `<file>` with its Write tool, and `-` reads them from stdin.
+They never go on the command line, where the shell would run a backtick or a `$( )` in them.
+Merge turns each tab and newline in them, and each ` ~~ `, into a space, and trims the ends.
+Each `merge` line the run writes to `events.tsv` then holds them in its `asked=` field ([the log](reference-logs.md)).
+Merge refuses these before it claims the PR or reads GitHub:
+
+- `--asked-file` with a route flag: `--asked-file does not go with <flag>`, for `--board`, `--lead` and `--release`.
+- An empty path: `--asked-file takes a file, or - for stdin`.
+- A file it cannot read: `--asked-file: cannot read <file>: <why>`.
+- A file with no words in it: `--asked-file: <file> holds no words once tabs, newlines and the field separator are taken out`.
+- A conductor's pane, which may run a plain merge under `merge = agent`: `pane <id> is a conductor's, and --asked-file merges only from the lead's own pane`.
+- A review agent's pane, for its own story's PR too: `review-<slug> merges only story <slug>'s PR, never with --asked-file`.
+- Any other pane this project started, as for a plain merge.
+
+Every refusal and hold of a plain merge still stands, unless a line below says `--asked-file` goes past it.
 
 **A red base.** A story PR does not merge while its base is red, unless it is the fix.
 Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
@@ -791,9 +812,9 @@ finished, so that head is reviewed before it merges. A `base merged, head moved:
 refusal is a moved head: the review agent stops with `head moved:`, and the new head is reviewed the
 same way. On a refusal that ends `run merge --head <head> <PR URL> again`, GitHub did not merge the
 base in and no conflict is known: the review agent nudges nobody and runs that merge once more. A
-second such refusal is one of the others below, which its conductor reports for the lead. Any other refusal, another `base merged, <cause>:` or a merge lock it could not take again
+second such refusal is one of the others below, which its conductor sends the lead at once. Any other refusal, another `base merged, <cause>:` or a merge lock it could not take again
 included, ends the review agent with the line in its reply and in a stop note to its conductor, which
-acts on a dequeue and reports the rest for the lead; with no conductor running, the lead acts on it. On `base merge unchecked:`, the review agent moves its pass aside and reviews the new head in the
+acts on a dequeue and takes the rest to the lead; with no conductor running, the lead acts on it. On `base merge unchecked:`, the review agent moves its pass aside and reviews the new head in the
 same session with `review-agent --next`, which fast-forwards a clean worktree behind that head by
 merges alone, so no builder need be open. It nudges the builder to pull its branch (`git pull --ff-only
 origin story/<slug>`) only when `--next` refuses, and a tell that cannot reach one goes in its stop
@@ -1168,7 +1189,9 @@ alias, passes. A command that only mentions a merge passes too: `echo`, `printf`
 body given as `--body "$(cat <<'EOF' ... EOF)"`. On a refused call the hook exits 2, the session
 sees its reason, and `.swarm/events.tsv` gets an incident line. The guard reads only the command, never
 the session's folder or the call's description. Once the command says merge the guard fails closed: input
-it cannot read, or an error of its own, refuses the call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below).
+it cannot read, or an error of its own, refuses the call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below) and an agent's command that holds `--asked`.
+In an agent's session, in a swarm project or out of one, the guard refuses any command that holds the word `--asked`, however it is quoted, even a `grep` or `echo` that only mentions it.
+An agent that must write the word puts it in a file: the Write tool, `git commit -F` or `gh`'s `--body-file`.
 When a call's folder is in no swarm project, the guard looks for one where a `cd` in the call goes, outside a `$( )`, so a lead whose session sits above its repos is guarded on `cd <main checkout> || exit 1 && git reset --hard` too.
 
 The hook also refuses commands that can lose work. In every session in a swarm project, yours
@@ -1225,7 +1248,7 @@ So does an agent's `make test` in a project with no `scripts/select-tests.sh`.
 It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status` or a restack nudge named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
 It reads past an `if` or loop condition and past `env`, `timeout` or `nohup`, and it follows `git -C`, `--git-dir`, `--work-tree` and a `cd`.
 It reads the record on the board that started the agent (`SWARM_PROJECT`), or failing that, the record of the project the merge runs in.
-For a story built in another repo, whose worktree is in no swarm project, this is the only rule the hook applies, and it reads that board's record.
+For a story built in another repo, whose worktree is in no swarm project, the hook applies only this rule, which reads that board's record, and the refusal of `--asked` above.
 The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
@@ -1308,6 +1331,7 @@ session's moves nothing. Each report has a
 whatever order the calls arrive in. When you quit an agent's session yourself, the hooks hand the
 pane back to herdr (`release-agent`). A session that ends because herdr restarts keeps its resume
 command. Each hook calls herdr in the background, so a herdr that hangs never holds a prompt.
+The swarm binary decides each report, so a plugin with no binary, or one too old to have `_agent-idle`, reports no state.
 
 **Moving a running epic to a new version.** A running agent keeps the plugin version it started
 on. After `swarm.sh update` (or `claude plugin update`) and a restart of your own session, run
