@@ -88,6 +88,7 @@ The stall rule skips those lines, because none is a sign of life.
   otherwise `merge ok`, then `main-ci` with `ok`, `red <checks>`, `timeout (<what it waited on>)` or `error <why>` (a red one followed by `main-red`, target the merge commit, outcome its repo, base and checks; an ok one that clears a red main of that repo and base by `main-green`, outcome its repo, base and the red commit it clears, and a `fix-main` line, outcome `retired: <why>`, for each unstarted fix-main story that retires), then reconcile's lines.
   Under `merge_protected = code`, the protected-path line ends `merged under merge_protected = code` instead.
   A `merge --asked-file` run that goes past a hold gets one `merge asked: <slug> costs money, lifted on the user's words` line, or one `merge asked: <slug> changes <path>, a protected path, lifted on the user's words` line, in place of the setting's line, with no `hold=` field, before the `merge ok` or the refusal that follows it.
+  For a PR that no story or epic lists, the protected-path line is under the PR's URL and names it in place of `<slug>`.
   A story's merge that left its wait to a newer merge (§ Merging) logs `main-ci` with `covered by <short sha> (PR #<n>)`, naming that merge's commit and PR.
   A merge through a merge queue whose own run stands for CI on the base (§ Merging) logs `main-ci` with `ok (queue run on <short sha>)`, a green main.
   Before an ok `main-ci` comes a `flake` line for each run whose rerun went green, outcome `<jobs> <run URL>: <FAIL lines>`, a record that no command reads yet.

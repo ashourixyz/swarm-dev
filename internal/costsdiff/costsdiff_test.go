@@ -108,3 +108,46 @@ func TestPath(t *testing.T) {
 		})
 	}
 }
+
+// deleted is a diff that deletes path, whose costs: line was money.
+func deleted(path string) string {
+	return diffLines("diff --git a/"+path+" b/"+path, "deleted file mode 100644", "index 1111111..0000000",
+		"--- a/"+path, "+++ /dev/null", "@@ -1,3 +0,0 @@", "----", "-costs: money", "----")
+}
+
+// If more than the one deletion is passed over (a file after it or before it, an edit, a deletion of
+// another file, a symlink in the file's place), or the deletion itself is not, a row goes red.
+func TestWithoutDeleted(t *testing.T) {
+	edit := func(path string) string {
+		return changed(path, "@@ -1,3 +1,3 @@", " ---", "-costs: money", "+costs: none", " ---")
+	}
+	link := diffLines("diff --git a/"+story+" b/"+story, "new file mode 120000", "index 0000000..2222222",
+		"--- /dev/null", "+++ b/"+story, "@@ -0,0 +1 @@", "+t.md", `\ No newline at end of file`)
+	quoted := changed("docs/x.md", "@@ -1 +1,4 @@", "+diff --git a/"+story+" b/"+story, "+deleted file mode 100644",
+		"+++ /dev/null", "+costs: money")
+	plain := changed("bin/x", "@@ -1 +1 @@", "-x", "+y")
+	for _, tc := range []struct{ name, diff, want, path string }{
+		{"the deletion alone", deleted(story), "", ""},
+		{"between two files", plain + deleted(story) + plain, plain + plain, ""},
+		{"the last file", plain + deleted(story), strings.TrimSuffix(plain, "\n"), ""},
+		{"then another story's edit", deleted(story) + edit(other), edit(other), other},
+		{"then another story's deletion", deleted(story) + deleted(other), deleted(other), other},
+		{"after another story's edit", edit(other) + deleted(story), strings.TrimSuffix(edit(other), "\n"), other},
+		{"an edit", edit(story), edit(story), story},
+		{"another story's deletion alone", deleted(other), deleted(other), other},
+		{"a file of that name in another folder", deleted("x/" + story), deleted("x/" + story), "x/" + story},
+		{"a symlink in its place", deleted(story) + link, deleted(story) + link, story},
+		{"a hunk that quotes the deletion", quoted, quoted, "docs/x.md"},
+		{"no diff", "", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := WithoutDeleted(tc.diff, story)
+			if got != tc.want {
+				t.Errorf("WithoutDeleted = %q, want %q", got, tc.want)
+			}
+			if p := Path(got); p != tc.path {
+				t.Errorf("Path of it = %q, want %q", p, tc.path)
+			}
+		})
+	}
+}

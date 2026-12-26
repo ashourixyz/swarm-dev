@@ -152,6 +152,38 @@ is "costs: money, merge_costs on, asked: both lines carry the words" "merge s ${
 money "merge_costs = on"; merge "${URL}"
 merges_once "costs: money, merge_costs on, not asked" "costs: s has costs: money, merged under merge_costs = on"
 
+# A builder's PR deletes its own story file, so its diff takes that file's costs: line away.
+# deletes <slug> <costs> — add to the PR's diff the deletion of story <slug>'s file, whose costs: is <costs>.
+deletes() {
+  printf '%s\n' "diff --git a/docs/stories/$1.md b/docs/stories/$1.md" 'deleted file mode 100644' 'index 1111111..0000000' \
+    "--- a/docs/stories/$1.md" '+++ /dev/null' '@@ -1,4 +0,0 @@' '----' '-status: review' "-costs: $2" '----' >> "${FX}/diff"
+}
+# edits <slug> — add to the PR's diff an edit of story <slug>'s costs: line, from money to none.
+edits() {
+  printf '%s\n' "diff --git a/docs/stories/$1.md b/docs/stories/$1.md" 'index 1111111..2222222 100644' \
+    "--- a/docs/stories/$1.md" "+++ b/docs/stories/$1.md" '@@ -2,2 +2,2 @@' ' status: review' '-costs: money' '+costs: none' >> "${FX}/diff"
+}
+money_deleted() { money "$@"; deletes s money; }
+protected_deleted() { protected hooks/x.sh; item s "status: review" "prs: ${URL}" "costs: none"; deletes s none; }
+lift_case "costs: money, its story file deleted" "${MONEY}" "held: s costs money; the user merges it" money_deleted
+lift_case "hooks/x.sh, its costs: none story file deleted" "asked: s changes hooks/x.sh, a protected path, lifted on the user's words" \
+  "held: s changes hooks/x.sh, which only the user merges; the user merges it" protected_deleted
+money_deleted "merge_costs = on"; merge --asked-file "${TYPED}" "${URL}"
+merges_once "costs: money, its story file deleted, merge_costs on, asked" "${MONEY}"
+# diff_held <case> <why> — asked, the PR goes past the money hold, then <why> stops it before any gh pr merge.
+diff_held() {
+  merge --asked-file "${TYPED}" "${URL}"
+  is "asked, $1: the lifted line, then the refusal, and no gh pr merge" "1|0|merge s ${MONEY}|merge s $2" \
+    "${rc}|$(grep -c '^pr merge' "${ROOT}/gh.log" || true)|$(events | grep '^merge ' | paste -sd'|' -)"
+}
+diff_costs() { echo "held: ${URL} changes a costs: line in docs/stories/$1.md; the user merges it"; }
+money_deleted; edits t; diff_held "its story file deleted, then another story's costs: edited" "$(diff_costs t)"
+money_deleted; deletes t money; diff_held "its story file deleted, then another story's" "$(diff_costs t)"
+money; edits s; diff_held "its own costs: edited" "$(diff_costs s)"
+# With the board in o/board, docs/stories/s.md in o/r is no story of the board's.
+money_deleted; echo '{"nameWithOwner":"o/board"}' > "${FX}/origin"; diff_held "a file at its story's path deleted in another repo" "$(diff_costs s)"
+money; rm "${FX}/diff"; diff_held "a diff gh cannot read" "--asked-file: gh cannot read the diff of ${URL}, so whether it changes a costs: line is unknown"
+
 # What merge cannot read, --asked-file does not lift.
 money; item a "status: ready"; chmod 000 "${P}/docs/stories/a.md"; merge --asked-file "${TYPED}" "${URL}"; rm -f "${P}/docs/stories/a.md"
 refused "asked, a story that cannot be read" "held: ${URL} (a story on the board cannot be read, so whether it costs money is unknown); the user merges it"
@@ -382,5 +414,16 @@ check "unlisted, own repo, only a file under tests/: no note" lacks "${NOTE}"
 unlisted "merge = human"; ask
 stopped "unlisted, merge = human" "waits on the user's merge (merge = human, "
 check "unlisted, merge = human: not for want of a listing" lacks "on its prs: line"
+
+# --- unlisted lift cases
+# A PR no story lists goes past the protected hold too, and its lines are under the URL.
+unlisted; changes hooks/x.sh; ask
+is "unlisted, hooks/x.sh: exits 0, gh pr merge once" "0|1" "${rc}|$(grep -c '^pr merge' "${ROOT}/gh.log" || true)"
+is "unlisted, hooks/x.sh: both lifted lines, then merge ok, under the URL" \
+  "merge ${URL} ${LINE}|merge ${URL} asked: ${URL} changes hooks/x.sh, a protected path, lifted on the user's words|merge ${URL} ok" "$(merge_log)"
+unlisted; changes hooks/x.sh; echo "{\"files\":$(cat "${FX}/files")}" > "${FX}/compare.main"; touch "${FX}"/compare.main.{2,3,4}.fail; ask
+stopped "unlisted, files that cannot be read" "held: ${URL} (its files at ${H1:0:7} could not be read: "
+unlisted; deletes t money; ask
+stopped "unlisted, a story file deleted" "${COSTS}"
 
 finish merge_asked

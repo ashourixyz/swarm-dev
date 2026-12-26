@@ -175,6 +175,7 @@ When you ask the lead to merge one PR, `swarm.sh merge --asked-file` goes past t
 - A protected path, under `merge = agent`, and under `merge = human` once an HLD's grant covers the PR: it prints `asked: <slug> changes <path>, a protected path, lifted on the user's words`, naming the first one, and drops the item's `protected:` record.
 
 It logs each line as a `merge` line under the item it merges.
+For a PR that no story or epic lists (below), the protected-path line names the PR's URL in place of `<slug>` and is logged under it.
 The line says `lifted` because a later refusal may still end the run.
 It lifts nothing where it cannot tell what it would lift, so these PRs are held as they are without it:
 
@@ -415,6 +416,8 @@ It runs no reconcile, since the PR has no item on the board.
 
 Every `--asked-file` run also reads the PR's diff, for a listed PR too.
 A diff that changes a `costs:` line is held as a `--board` PR's is, and one that gh cannot read is refused: `--asked-file: gh cannot read the diff of <PR URL>, so whether it changes a costs: line is unknown`.
+The check passes over one change: when a story lists the PR, the deletion of that story's own file, which its builder is told to make when the board is in the PR's repo.
+A change to a `costs:` line in any other file still holds the PR, and so does an edit of the story's own `costs:` line.
 
 **A red base.** A story PR does not merge while its base is red, unless it is the fix.
 Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.

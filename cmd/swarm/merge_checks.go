@@ -19,6 +19,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/costsdiff"
 	"github.com/redscaresu/swarm-dev/internal/epicguard"
 	"github.com/redscaresu/swarm-dev/internal/eventreads"
 	"github.com/redscaresu/swarm-dev/internal/ghrate"
@@ -264,14 +265,37 @@ func (m *mergeRun) prHLD() (string, string, bool, error) {
 }
 
 // boardCosts is the costs check of --board, --lead and an --asked-file run on the PR's diff (HoldCostsDiff).
-func (m *mergeRun) boardCosts(context.Context) (target, refusal, hold string) {
+// It passes over a listed story PR's deletion of its own story file, whose costs: the money hold has judged.
+func (m *mergeRun) boardCosts(ctx context.Context) (target, refusal, hold string) {
 	r, flag := m.reads, m.a.Only
 	if m.a.Asked != "" {
 		flag = merge.AskedFlag
 	}
 	v := merge.HoldCostsDiff(merge.HoldDiff{Route: flag, URL: m.a.URL,
-		Diff: func() (string, error) { return r.prDiff(m.a.Repo, m.a.N) }, Path: r.costsPath, Lifted: r.costsLifted}, m.target, m.holdOut())
+		Diff: func() (string, error) { return r.prDiff(m.a.Repo, m.a.N) }, Lifted: r.costsLifted,
+		Path: func(diff string) string {
+			if r.costsPath(diff) == "" { // most diffs: origin need not be read
+				return ""
+			}
+			return r.costsPath(costsdiff.WithoutDeleted(diff, m.ownStory(ctx)))
+		}}, m.target, m.holdOut())
 	return v.Target, v.Refusal, v.Hold
+}
+
+// ownStory is the path, in the PR's repo, of the file of the story in review that lists the PR. It is ""
+// for an epic's PR, for one no item lists (--board, --lead and an unlisted one), and when the board is not
+// in the PR's repo or origin cannot say so, as droppedCmdOwn has it: a file at that path is then another's.
+func (m *mergeRun) ownStory(ctx context.Context) string {
+	f := m.c.frame
+	file, story := strings.CutPrefix(m.item, f.board+mergeChecksStories)
+	if !story || !f.boardInRepo {
+		return ""
+	}
+	repo, cause := merge.OriginRepo(m.originReads(ctx), f.project, mergeSeconds(m.movedWait))
+	if cause != nil || !strings.EqualFold(repo, m.a.Repo) {
+		return ""
+	}
+	return f.boardRel + strings.TrimPrefix(mergeChecksStories, "/") + file
 }
 
 // boardReady is board_ready --review, kept for the ready tell after a --board merge.

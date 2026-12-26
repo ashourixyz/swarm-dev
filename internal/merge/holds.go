@@ -109,7 +109,8 @@ type HoldDiff struct {
 	// Diff is gh pr diff <n> --repo <repo> --color never under its deadline: the diff, or an error for
 	// a read that failed or timed out.
 	Diff func() (string, error)
-	// Path is costsdiff.Path: the first file whose added or removed lines change a costs: line, or "".
+	// Path is costsdiff.Path: the first file whose added or removed lines change a costs: line, or "". On a
+	// story PR it passes over the deletion of the PR's own story file.
 	Path func(diff string) string
 	// Lifted is costs_lifted, as HoldMoney's.
 	Lifted func() bool
