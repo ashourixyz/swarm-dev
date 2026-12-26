@@ -53,7 +53,7 @@ echo \$! > "${ROOT}/wait.pid"
 wait
 ROOTSH
 before="$(seen_id)"
-(in_new_group bash -c 'exec -a claude bash "$1"' _ "${ROOT}/root.sh") &
+(in_new_group bash -c "exec -a claude bash '${ROOT}/root.sh'") &
 root=$!; group_record "${root}" "${ROOT}/groups"
 must "the wait --lead read the board once" first_read "${before}"
 for ((i = 0; i < 100; i++)); do [[ ! -s "${ROOT}/decoy-child.pid" ]] || break; sleep 0.1; done
