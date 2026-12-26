@@ -26,11 +26,15 @@ check() { # <name> <output> <exact expected output>
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$3") <(echo "$2") || true; fails=$((fails + 1)); fi
 }
 
-# The stub: with STUB_SLEEP, sleeps that long then touches STUB_MARK; with STUB_TRAP, waits on a sleep
-# and exits 7 on TERM; prints its arguments and stdin, exits with STUB_RC.
+# The stub: with STUB_STARTED, makes that file once its TERM trap is set; with STUB_SLEEP, sleeps that
+# long then touches STUB_MARK; with STUB_TRAP, waits on a sleep and exits 7 on TERM; prints its
+# arguments and stdin, exits with STUB_RC.
 mkdir -p "${dir}/stub"
 # shellcheck disable=SC2016 # the stub expands them
-printf '#!/bin/sh\n[ -z "${STUB_SLEEP:-}" ] || { sleep "${STUB_SLEEP}"; touch "${STUB_MARK}"; }\n[ -z "${STUB_TRAP:-}" ] || { trap "exit 7" TERM; sleep 5 & wait $!; }\necho "args: $*"\ncat\nexit "${STUB_RC:-0}"\n' > "${dir}/stub/gh"; chmod +x "${dir}/stub/gh"
+printf '#!/bin/sh\n[ -z "${STUB_TRAP:-}" ] || trap "exit 7" TERM\n[ -z "${STUB_STARTED:-}" ] || : > "${STUB_STARTED}"\n[ -z "${STUB_SLEEP:-}" ] || { sleep "${STUB_SLEEP}"; touch "${STUB_MARK}"; }\n[ -z "${STUB_TRAP:-}" ] || { sleep 5 & wait $!; }\necho "args: $*"\ncat\nexit "${STUB_RC:-0}"\n' > "${dir}/stub/gh"; chmod +x "${dir}/stub/gh"
+# started <file> — wait up to 10 s for the stub to make <file>, so a signal sent next finds the shim
+# past its start, which a fixed sleep cannot promise on a loaded machine.
+started() { local n=0; until [[ -e "$1" ]] || (( n++ > 100 )); do sleep 0.1; done; }
 LOG="${dir}/gh-calls.tsv"
 shim() { PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" SWARM_GH_LOG="${LOG}" SWARM_GH_CALLER=b1 "$@"; }
 
@@ -88,18 +92,18 @@ check "an unwritable log still runs the call, quietly" "${rc} ${out}" "0 args: a
 
 # A TERM to the shim reaches gh, and the shim waits for gh's own exit code (7 from its trap), not the
 # 143 of its cut-short wait. A simple command, not the shim function, so $! is the shim's own PID.
-PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" SWARM_GH_LOG="${LOG}" STUB_TRAP=1 gh pr view 15 < /dev/null > /dev/null 2>&1 &
+PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" SWARM_GH_LOG="${LOG}" STUB_TRAP=1 STUB_STARTED="${dir}/term.started" gh pr view 15 < /dev/null > /dev/null 2>&1 &
 sh_pid=$!
-sleep 1; kill -TERM "${sh_pid}"; rc=0; wait "${sh_pid}" || rc=$?
+started "${dir}/term.started"; kill -TERM "${sh_pid}"; rc=0; wait "${sh_pid}" || rc=$?
 check "a signal to the shim waits for gh's own exit code, and logs it" "${rc}|$(tail -1 "${LOG}" | cut -f4,7)" $'7|pr view\t7'
 
 # An INT (Ctrl-C) to the shim: gh, a background job that ignores INT, gets TERM, and the shim exits
 # 130 and logs 130, as an interrupted gh would. Started through python with INT at its default, as a
 # terminal's foreground command has it (a background job of this test would ignore INT too).
 python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvpe(sys.argv[1], sys.argv[1:], os.environ)' \
-  env PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" SWARM_GH_LOG="${LOG}" STUB_SLEEP=3 STUB_MARK="${dir}/int" gh pr view 16 < /dev/null > /dev/null 2>&1 &
+  env PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" SWARM_GH_LOG="${LOG}" STUB_SLEEP=3 STUB_MARK="${dir}/int" STUB_STARTED="${dir}/int.started" gh pr view 16 < /dev/null > /dev/null 2>&1 &
 int_pid=$!
-sleep 1; kill -INT "${int_pid}"; rc=0; wait "${int_pid}" || rc=$?
+started "${dir}/int.started"; kill -INT "${int_pid}"; rc=0; wait "${int_pid}" || rc=$?
 check "an INT to the shim ends gh and exits 130, as an interrupted gh would, and logs 130" "${rc}|$(tail -1 "${LOG}" | cut -f4,7)" $'130|pr view\t130'
 
 # The signal contract, case by case, against a perl stub (perl reads IGNORE in %SIG for a signal ignored
@@ -195,14 +199,77 @@ printf '#!/bin/sh\necho "depth: ${SWARM_GH_SHIM_DEPTH}"\n' > "${dir}/stub2/gh"; 
 out="$(SWARM_GH_SHIM_DEPTH=2 PATH="${REPO}/bin/gh-shim:${dir}/stub2:${PATH}" timeout -k 1 5 gh pr view 1 < /dev/null 2>&1)"
 check "a shim below the cap runs gh with the depth raised by one" "${out}" "depth: 3"
 
+# With no binary the wrapper runs the real gh alone: no log line, no conditional read, no download and
+# no build. The real gh here logs each call's args to NB_CALLS and says so on stderr, and go logs any
+# build, so a wrapper that fetched (its gh release download) or built shows. Each case checks that
+# stderr is the stub's line alone, so no binary_find line or other leaks into a caller's answer.
+NB="${dir}/nobin"; NB_CALLS="${NB}/calls"; mkdir -p "${NB}/stub" "${NB}/tools"
+# shellcheck disable=SC2016 # the stubs expand them
+printf '#!/bin/sh\necho "$*" >> "${NB_CALLS}"\necho "args: $*"\ncat\necho "stub stderr" >&2\nexit "${STUB_RC:-0}"\n' > "${NB}/stub/gh"
+printf '#!/bin/sh\necho "go $*" >> "%s"\nexit 1\n' "${NB_CALLS}" > "${NB}/tools/go"; chmod +x "${NB}/stub/gh" "${NB}/tools/go"
+# nobin <shim folder> [env argument...] — echo hello | the shim at <folder> running `pr view 7` with the
+# stubs first on PATH, the log named and STUB_RC=5. Sets rc, out and err, and calls to NB_CALLS' lines.
+nobin() {
+  local s="$1"; shift
+  rm -f "${NB_CALLS}" "${NB}/log" "${NB}/err"; rc=0
+  out="$(echo hello | env "$@" PATH="${s}:${NB}/stub:${NB}/tools:${PATH}" SWARM_GH_LOG="${NB}/log" STUB_RC=5 NB_CALLS="${NB_CALLS}" \
+    gh pr view 7 2> "${NB}/err")" || rc=$?
+  err="$(cat "${NB}/err")"; calls="$(cat "${NB_CALLS}" 2>/dev/null || true)"
+}
+nobin "${REPO}/bin/gh-shim" SWARMDEV_BIN="${NB}/no-such-binary"
+check "no binary (SWARMDEV_BIN names no file): the real gh runs with the args, stdin and exit code, its stderr alone, no download or build, no log line" \
+  "${rc}|${out}|${err}|${calls}|$([[ -e "${NB}/log" ]] && echo logged || echo "no log")" "5|$(printf 'args: pr view 7\nhello')|stub stderr|pr view 7|no log"
+# An installed copy before its first fetch: no .git, no <root>/swarm, SWARMDEV_BIN unset.
+mkdir -p "${NB}/copy"; cp -R "${REPO}/bin" "${NB}/copy/"
+nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
+check "no binary (an installed copy before its fetch): the same, with no download or build" \
+  "${rc}|${out}|${err}|${calls}|$([[ -e "${NB}/log" ]] && echo logged || echo "no log")" "5|$(printf 'args: pr view 7\nhello')|stub stderr|pr view 7|no log"
+# A binary at <root>/swarm older than bin/ported/_gh-shim, built before the entry existed: it would say
+# it has no such command and exit 2 on every call, so it is never run. The control: the same stub newer
+# than the marker is run, so the layout reaches the binary.
+printf '#!/bin/sh\necho "binary ran" >> "%s"\necho "swarm: the binary has no command '"'"'_gh-shim'"'"'" >&2\nexit 2\n' "${NB_CALLS}" > "${NB}/copy/swarm"
+chmod +x "${NB}/copy/swarm"; touch -t 200001010000 "${NB}/copy/swarm"
+nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
+check "a binary older than bin/ported/_gh-shim is never run: the real gh runs, as with none" \
+  "${rc}|${out}|${err}|${calls}|$([[ -e "${NB}/log" ]] && echo logged || echo "no log")" "5|$(printf 'args: pr view 7\nhello')|stub stderr|pr view 7|no log"
+touch "${NB}/copy/swarm"; touch -t 200001010000 "${NB}/copy/bin/ported/_gh-shim"
+nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
+check "the control: that binary newer than the marker is run" "${rc}|${calls}" "2|binary ran"
+# A bare SWARMDEV_BIN names the file binary_find checked in the cwd, never a PATH lookup: a namesake
+# first on PATH is never run.
+mkdir -p "${NB}/cwd" "${NB}/namesake"
+# shellcheck disable=SC2016 # the stub expands it
+printf '#!/bin/sh\necho "cwd binary: $1"\n' > "${NB}/cwd/swarmbin"; printf '#!/bin/sh\necho "namesake ran"\n' > "${NB}/namesake/swarmbin"
+chmod +x "${NB}/cwd/swarmbin" "${NB}/namesake/swarmbin"
+out="$(cd "${NB}/cwd" && SWARMDEV_BIN=swarmbin PATH="${NB}/namesake:${REPO}/bin/gh-shim:${NB}/stub:${PATH}" gh pr view 1 < /dev/null 2>&1)"
+check "a bare SWARMDEV_BIN runs the file in the cwd binary_find checked, never a namesake on PATH" "${out}" "cwd binary: _gh-shim"
+# The rules the shim keeps with no binary: the agent variables unset and the depth raised by one ...
+out="$(env PATH="${REPO}/bin/gh-shim:${dir}/envstub:${PATH}" SWARMDEV_BIN="${NB}/no-such-binary" CLAUDECODE=1 CLAUDE_CODE_ENTRYPOINT=cli AI_AGENT=claude gh api user < /dev/null)"
+check "no binary: the real gh runs with CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and AI_AGENT unset" "${out}" "CLAUDECODE=unset CLAUDE_CODE_ENTRYPOINT=unset AI_AGENT=unset"
+out="$(SWARMDEV_BIN="${NB}/no-such-binary" SWARM_GH_SHIM_DEPTH=2 PATH="${REPO}/bin/gh-shim:${dir}/stub2:${PATH}" timeout -k 1 5 gh pr view 1 < /dev/null 2>&1)"
+check "no binary: gh runs with the depth raised by one" "${out}" "depth: 3"
+# ... and its refusals. A copy of the shim beside the tree's bin/lib, in a folder not named gh-shim and
+# twice on PATH, finds itself: with no binary the wrapper refuses, and with the binary the entry does,
+# each naming the folder. Under SWARM_GH_SHIM_DEPTH=4 with no binary it refuses too.
+L="${NB}/lone"; mkdir -p "${L}/bin/copy" "${L}/bin/lib"; cp "${REPO}/bin/gh-shim/gh" "${L}/bin/copy/gh"; cp "${REPO}/bin/lib/binary.sh" "${L}/bin/lib/"
+lone_line="gh: the next gh on PATH, ${L}/bin/copy, is this shim itself (${L}/bin/copy/gh)"
+rc=0; out="$(SWARMDEV_BIN="${NB}/no-such-binary" PATH="${L}/bin/copy:${L}/bin/copy:${NB}/stub:${PATH}" NB_CALLS="${NB_CALLS}" timeout -k 1 5 "${L}/bin/copy/gh" pr view 1 < /dev/null 2>&1)" || rc=$?
+check "no binary: a copy of the shim that finds itself on PATH exits 1 naming the folder" "${rc}|${out%%;*}" "1|${lone_line}"
+if [[ -n "${SWARMDEV_BIN:-}" ]]; then
+  rc=0; out="$(PATH="${L}/bin/copy:${L}/bin/copy:${NB}/stub:${PATH}" NB_CALLS="${NB_CALLS}" timeout -k 1 5 "${L}/bin/copy/gh" pr view 1 < /dev/null 2>&1)" || rc=$?
+  check "with the binary: a copy of the shim that finds itself on PATH exits 1 naming the folder" "${rc}|${out%%;*}" "1|${lone_line}"
+fi
+rc=0; out="$(SWARMDEV_BIN="${NB}/no-such-binary" SWARM_GH_SHIM_DEPTH=4 PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" timeout -k 1 5 gh pr view 1 < /dev/null 2>&1)" || rc=$?
+check "no binary: a shim run 4 shims deep exits 1 and says so" "${rc}|${out%%;*}" "1|gh: shims are running inside one another 4 deep"
+
 # A shim killed outright (a Python caller's timeout sends KILL) takes gh with it: gh never finishes.
 # A simple command, not the shim function, so $! is the shim's own PID.
 # Where a pipe to a process cannot open (a sandbox that refuses /dev/fd), the shim runs without its
 # watcher by design (checked below), so this is skipped there.
 if bash -c 'exec 3> >(cat > /dev/null)' 2>/dev/null; then
-  PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" STUB_SLEEP=3 STUB_MARK="${dir}/late" gh pr view 13 < /dev/null > /dev/null 2>&1 &
+  PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" STUB_SLEEP=3 STUB_MARK="${dir}/late" STUB_STARTED="${dir}/kill.started" gh pr view 13 < /dev/null > /dev/null 2>&1 &
   killed=$!
-  sleep 1; kill -KILL "${killed}"; wait "${killed}" 2>/dev/null || true; sleep 4
+  started "${dir}/kill.started"; kill -KILL "${killed}"; wait "${killed}" 2>/dev/null || true; sleep 4
   check "a shim killed outright ends gh too" "$([[ -e "${dir}/late" ]] && echo "gh finished" || echo "gh ended")" "gh ended"
 else
   echo "ok   a shim killed outright ends gh too (skipped: no pipe to a process here)"

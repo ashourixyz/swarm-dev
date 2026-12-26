@@ -41,6 +41,7 @@ flow_throughput
 flow_merge_ins
 gate_next_cached
 gate_next_fix_true
+gh_shim_pass
 goal_entry
 grants_paths
 flow_gh_calls

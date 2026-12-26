@@ -13,8 +13,8 @@ import (
 // word), as the shim's CLOCK_RE does: a kept output of it would hold an old time or value.
 var condClockRE = regexp.MustCompile(`(^|[^A-Za-z0-9_])(now|env|\$ENV)([^A-Za-z0-9_]|$)`)
 
-// CondArgs reports whether a gh call with args may go conditional, as the shim's cond_args does
-// (bin/gh-shim/gh:124-143), and whether it pages (--paginate). The call is `api`, then one REST path
+// CondArgs reports whether a gh call with args may go conditional, as the bash shim's cond_args did
+// (v0.48.11's bin/gh-shim/gh:124-143), and whether it pages (--paginate). The call is `api`, then one REST path
 // (not graphql, and with no { of an {owner} or {repo} gh would fill from the folder's repo) and only
 // these flags: --paginate, -H/--header with no If- header of the caller's own, -q/--jq with no clock
 // or environment read (condClockRE), -X/--method GET, --hostname and -p/--preview. Any other flag,
@@ -62,8 +62,8 @@ func condFlag(flag, value string) bool {
 	return false
 }
 
-// Key is the kept file's key for a call, as the shim's `printf '%q ' "${GH_HOST:-}" "$@"` writes it
-// (bin/gh-shim/gh:200): each word bash-quoted and followed by a space, so the bash shim and this one
+// Key is the kept file's key for a call, as the bash shim's `printf '%q ' "${GH_HOST:-}" "$@"` wrote it
+// (v0.48.11's bin/gh-shim/gh:200): each word bash-quoted and followed by a space, so the bash shim and this one
 // keep a call in one file. On the ASCII arguments the swarm passes it matches bash 3.2 and 5 alike;
 // another argument (a ~ that starts it, bytes past ASCII) may key differently in one of them, which
 // costs only a plain read.
@@ -76,7 +76,7 @@ func Key(host string, args []string) string {
 	return b.String()
 }
 
-// Checksum is `cksum <<< s` as the shim's checksum gives it (bin/gh-shim/gh:145-150): the CRC and
+// Checksum is `cksum <<< s` as the bash shim's checksum gave it (v0.48.11's bin/gh-shim/gh:145-150): the CRC and
 // length of s and the newline the here-string adds, as <crc>-<length>.
 func Checksum(s string) string {
 	s += "\n"

@@ -64,6 +64,20 @@ reader_nonfix_body python3 awk sed perl curl tr date cat mv rm
 reader_release_body python3 awk sed perl curl tr
 reader_retro_body python3 awk sed perl curl
 release_upgrade_body python3 awk sed perl curl tr
+gh_shim_pass python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_api_id python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_graphql python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_auth_token python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_repo_flag python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_run_watch python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_log_missing python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_trim python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_agent_vars python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_depth python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_etag python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_paged python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_rate python3 awk sed perl cksum date find wc tail mv rm mkdir
+gh_shim_jq_now python3 awk sed perl cksum date find wc tail mv rm mkdir
 grants_body python3 awk sed perl
 guard_bash_c python3 awk sed perl curl tr
 guard_heredoc_sh python3 awk sed perl curl tr
