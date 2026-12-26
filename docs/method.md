@@ -73,8 +73,7 @@ A story is `kind: lead`, never an agent's, when it:
 - changes real cloud, uses credentials, or changes permissions;
 - is hard to undo (deletes data, turns something off, a production change): its **Done when** names your go-ahead;
 - needs a person: a decision, a portal click, another team's approval, a network only you can reach,
-  or the answer to an open question, which the board's **Waiting on you** view then lists. That step
-  is a **You:** line in the story, and the lead does the rest around it.
+  or the answer to an open question, which the board's **Waiting on you** view then lists. That step is a **You:** line in the story, and the lead does the rest around it.
 
 A merge is never a story. A `kind` other than code, docs, chore or lead is never built: `swarm.sh` stops and names it.
 
