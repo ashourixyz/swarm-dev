@@ -1,7 +1,7 @@
 // Package gosiblings decides which stories build beside a story in the same Go package. Two
 // stories whose touches name different files in one package do not clash, so they build at once,
 // and a name both declare shows only once both are merged. Siblings names those stories, and Refs
-// the branches a build before a push must merge to see such a name.
+// the branches a builder's sibling build must merge to see such a name.
 package gosiblings
 
 import (
@@ -48,7 +48,7 @@ const (
 // package, so its names can clash too.
 const goExt = ".go"
 
-// mainRef is the ref a build before a push always merges: a sibling that merged and left the board
+// mainRef is the ref a sibling build always merges: a sibling that merged and left the board
 // has its files there.
 const mainRef = "origin/main"
 
@@ -117,7 +117,7 @@ func Siblings(stories []Story, me string) (sibs []Sibling, ok bool) {
 	return sibs, true
 }
 
-// Refs gives the refs a build before a push merges: origin/story/<slug> for each sibling whose
+// Refs gives the refs a sibling build merges: origin/story/<slug> for each sibling whose
 // branch onOrigin names (by slug), once each in sibs' order, then always origin/main. A sibling with
 // no branch on origin has nothing to merge yet.
 func Refs(sibs []Sibling, onOrigin map[string]bool) []string {

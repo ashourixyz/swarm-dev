@@ -147,7 +147,7 @@ func TestStoryBriefPath(t *testing.T) {
 // the brief reads src alone, the case with select-tests.sh in the worktree only goes red.
 func TestStoryBriefWorktree(t *testing.T) {
 	root, s, _ := storyFixture(t)
-	mapped := "Start the tests mapped to the change (`scripts/select-tests.sh --run`)"
+	mapped := "After the push, start the tests mapped to the change (`scripts/select-tests.sh --run`) in the background (Bash run_in_background)."
 	if got := storyBrief(t, s); strings.Contains(got, mapped) {
 		t.Errorf("with no worktree and no runner in src, the brief names the mapped tests:\n%s", got)
 	}
@@ -176,7 +176,7 @@ func TestStoryBriefTail(t *testing.T) {
 	s.Siblings = func(slug string) (string, bool) { return "sibling " + slug + "-x internal/a\n", true }
 	tail := "These stories build beside you and name a .go file in a Go package where your touches name one, so a name you both declare breaks only once both merge:\n" +
 		"sibling s1-x internal/a\n" +
-		"Name every Go helper after its file, so a story building beside you in the same package never declares the same name. Before you push, build your branch merged with each ref `swarm.sh _go-siblings s1 --refs` prints then (each sibling's branch on origin, then origin/main), and rename a name you both declare. Where `scripts/select-tests.sh --run` has the pre-push check (go-siblings-check), it runs that build for you.\n" +
+		"Name every Go helper after its file, so a story building beside you in the same package never declares the same name. After you push, build your branch merged with each ref `swarm.sh _go-siblings s1 --refs` prints then (each sibling's branch on origin, then origin/main), in the background (Bash run_in_background). If a build fails, fix it (rename a name you both declare), commit and push again. Where `scripts/select-tests.sh --run` has the siblings check (go-siblings-check), it builds your last commit that way, so the run you start after the push does it for you.\n" +
 		"Before you open the PR, also run the epic's check from the worktree root, and make it pass: `make lint`\n" +
 		"End every commit message with these trailers, one per line:\nA-By: a <a@x>\nB-By: b <b@x>\n" +
 		"Sign every commit and merge with -S. If signing fails, stop and report that you are blocked; never commit unsigned.\n" +
@@ -198,7 +198,7 @@ func TestStoryBriefSiblings(t *testing.T) {
 		t.Errorf("with no siblings, the brief lacks the rule or lists siblings:\n%s", got)
 	}
 	s.Siblings = func(string) (string, bool) { return "swarm: _go-siblings: no story s1\nmore\n", false }
-	want := "\nswarm.sh could not list the stories building beside you in the same Go package (swarm: _go-siblings: no story s1): before you push, run `swarm.sh _go-siblings s1 --refs` and build your branch merged with each ref it prints.\n"
+	want := "\nswarm.sh could not list the stories building beside you in the same Go package (swarm: _go-siblings: no story s1): after you push, run `swarm.sh _go-siblings s1 --refs` and build your branch merged with each ref it prints, in the background (Bash run_in_background). If a build fails, fix it, commit and push again.\n"
 	if got := storyBrief(t, s); !strings.Contains(got, want) || strings.Contains(got, rule) {
 		t.Errorf("a failed list: the brief lacks %q or has the rule:\n%s", want, got)
 	}
@@ -207,6 +207,36 @@ func TestStoryBriefSiblings(t *testing.T) {
 	storyWrite(t, filepath.Join(root, "proj"), map[string]string{"docs/stories/s1.md": storyText("touches: [x.sh]")})
 	if got := storyBrief(t, s); called || strings.Contains(got, rule) {
 		t.Errorf("a story with no .go file: Siblings called %v, brief has the rule %v", called, strings.Contains(got, rule))
+	}
+}
+
+// The push order: with codex on, a clean round, the commit and the push come first, then the mapped tests
+// and the sibling build in the background. If a sentence puts a build or a test run back between a clean
+// round and the push, the builder sits on clean work again (the unpushed: line), and this goes red.
+func TestStoryBriefPushesFirst(t *testing.T) {
+	root, s, _ := storyFixture(t)
+	storyWrite(t, filepath.Join(root, "proj"), map[string]string{"docs/stories/s1.md": storyText("touches: [main.go]"), "scripts/select-tests.sh": ""})
+	got := storyBrief(t, s)
+	at := 0
+	for _, want := range []string{
+		"until a round is clean",
+		"commit, then push and open the PR at once: run no test, build or check between that round and the push.",
+		"After the push, start the tests mapped to the change (`scripts/select-tests.sh --run`) in the background",
+		"After you push, build your branch merged with each ref",
+	} {
+		i := strings.Index(got[at:], want)
+		if i < 0 {
+			t.Fatalf("the brief lacks %q, or has it out of order:\n%s", want, got)
+		}
+		at += i + len(want)
+	}
+	s.Siblings = func(string) (string, bool) { return "no list\n", false }
+	for _, text := range []string{got, storyBrief(t, s)} {
+		for _, old := range []string{"in the background before you run codex-review", "Before you push, build your branch", "before you push, run `swarm.sh _go-siblings"} {
+			if strings.Contains(text, old) {
+				t.Errorf("the brief still says %q:\n%s", old, text)
+			}
+		}
 	}
 }
 

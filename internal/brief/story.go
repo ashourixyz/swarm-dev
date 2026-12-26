@@ -123,19 +123,20 @@ func (s Story) storyCleanup(fm frontmatter.Reader, slug, src, epic string, inEpi
 // storySiblings is the brief's lines for a story whose touches name a .go file: the stories building
 // beside it in the same Go package (Siblings), which no clash check holds back, and the rule every Go
 // story gets, siblings or none, since one may start after this brief, or have merged to main. When
-// Siblings fails, its first line, and the command to run before a push.
+// Siblings fails, its first line, and the command to run. The build runs after the push, in the
+// background: CI's go-checks and the merge queue catch a clash before merge, so one costs a second push.
 func (s Story) storySiblings(slug string) string {
 	out, ok := s.Siblings(slug)
 	sibs := storyLine(out)
 	if !ok {
 		first, _, _ := strings.Cut(sibs, "\n")
-		return "swarm.sh could not list the stories building beside you in the same Go package (" + first + "): before you push, run `swarm.sh _go-siblings " + slug + " --refs` and build your branch merged with each ref it prints.\n"
+		return "swarm.sh could not list the stories building beside you in the same Go package (" + first + "): after you push, run `swarm.sh _go-siblings " + slug + " --refs` and build your branch merged with each ref it prints, in the background (Bash run_in_background). If a build fails, fix it, commit and push again.\n"
 	}
 	var b strings.Builder
 	if sibs != "" {
 		b.WriteString("These stories build beside you and name a .go file in a Go package where your touches name one, so a name you both declare breaks only once both merge:\n" + sibs + "\n")
 	}
-	b.WriteString("Name every Go helper after its file, so a story building beside you in the same package never declares the same name. Before you push, build your branch merged with each ref `swarm.sh _go-siblings " + slug + " --refs` prints then (each sibling's branch on origin, then origin/main), and rename a name you both declare. Where `scripts/select-tests.sh --run` has the pre-push check (go-siblings-check), it runs that build for you.\n")
+	b.WriteString("Name every Go helper after its file, so a story building beside you in the same package never declares the same name. After you push, build your branch merged with each ref `swarm.sh _go-siblings " + slug + " --refs` prints then (each sibling's branch on origin, then origin/main), in the background (Bash run_in_background). If a build fails, fix it (rename a name you both declare), commit and push again. Where `scripts/select-tests.sh --run` has the siblings check (go-siblings-check), it builds your last commit that way, so the run you start after the push does it for you.\n")
 	return b.String()
 }
 
