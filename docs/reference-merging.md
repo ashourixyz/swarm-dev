@@ -1168,7 +1168,9 @@ alias, passes. A command that only mentions a merge passes too: `echo`, `printf`
 body given as `--body "$(cat <<'EOF' ... EOF)"`. On a refused call the hook exits 2, the session
 sees its reason, and `.swarm/events.tsv` gets an incident line. The guard reads only the command, never
 the session's folder or the call's description. Once the command says merge the guard fails closed: input
-it cannot read, or an error of its own, refuses the call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below).
+it cannot read, or an error of its own, refuses the call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below) and an agent's command that holds `--asked`.
+In an agent's session, in a swarm project or out of one, the guard refuses any command that holds the word `--asked`, however it is quoted, even a `grep` or `echo` that only mentions it.
+An agent that must write the word puts it in a file: the Write tool, `git commit -F` or `gh`'s `--body-file`.
 When a call's folder is in no swarm project, the guard looks for one where a `cd` in the call goes, outside a `$( )`, so a lead whose session sits above its repos is guarded on `cd <main checkout> || exit 1 && git reset --hard` too.
 
 The hook also refuses commands that can lose work. In every session in a swarm project, yours
@@ -1225,7 +1227,7 @@ So does an agent's `make test` in a project with no `scripts/select-tests.sh`.
 It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status` or a restack nudge named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
 It reads past an `if` or loop condition and past `env`, `timeout` or `nohup`, and it follows `git -C`, `--git-dir`, `--work-tree` and a `cd`.
 It reads the record on the board that started the agent (`SWARM_PROJECT`), or failing that, the record of the project the merge runs in.
-For a story built in another repo, whose worktree is in no swarm project, this is the only rule the hook applies, and it reads that board's record.
+For a story built in another repo, whose worktree is in no swarm project, the hook applies only this rule, which reads that board's record, and the refusal of `--asked` above.
 The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
