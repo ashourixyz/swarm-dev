@@ -3,6 +3,9 @@
 # through unchanged; each call logs one line with its agent, via, subcommand (an API path's numbers as
 # :id, flags anywhere before the subcommand skipped), budget and many marker, and no argument past the
 # subcommand (a token-like one checked); an unwritable log still runs the call; a killed shim ends gh.
+# The signal contract: a gh that dies of TERM or KILL gives 143 or 137; an INT reaches gh as TERM and
+# gives 130; a HUP or INT ignored at start is never sent on; gh always sees INT and QUIT ignored; and
+# the shim exits with gh, though a child of gh still holds its stdout.
 # Then `swarm.sh flow`'s gh_calls section over a fixture log: gh runs per hour by role (agents.tsv's)
 # and by subcommand, each hour's budget under its all row, with many and the share of 5000; what it
 # says with no log or none in the window; and where swarm.sh's own calls are logged.
@@ -98,6 +101,77 @@ python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL)
 int_pid=$!
 sleep 1; kill -INT "${int_pid}"; rc=0; wait "${int_pid}" || rc=$?
 check "an INT to the shim ends gh and exits 130, as an interrupted gh would, and logs 130" "${rc}|$(tail -1 "${LOG}" | cut -f4,7)" $'130|pr view\t130'
+
+# The signal contract, case by case, against a perl stub (perl reads IGNORE in %SIG for a signal ignored
+# at start): it logs to STUB_LOG its INT and QUIT dispositions, then each TERM, INT or HUP it gets, one
+# ignored at start too (so a shim that sends one on shows), and dies of it by the default action. With STUB_SELFKILL it kills itself
+# with KILL; with STUB_CHILD it leaves a sleeping child holding its stdout and writes the child's PID
+# there; else it sleeps STUB_SLEEP seconds, prints done and exits STUB_RC. Each case runs the shim in a
+# child process, started through LAUNCH with INT and QUIT at their default (as a terminal's foreground
+# command has them) and the signals its first argument names ignored, so a signal never reaches the test.
+mkdir -p "${dir}/sigstub"
+cat > "${dir}/sigstub/gh" <<'STUB'  # data: a perl stub
+#!/usr/bin/env perl
+use strict; use warnings;
+sub note { open(my $f, ">>", $ENV{STUB_LOG}) or return; print $f "@_\n"; close $f }
+my $start = "start INT=" . ($SIG{INT} // "DEFAULT") . " QUIT=" . ($SIG{QUIT} // "DEFAULT");
+for my $s (qw(TERM INT HUP)) {
+  $SIG{$s} = sub { note("got $s"); $SIG{$s} = "DEFAULT"; kill $s, $$; sleep 5; exit 99 };
+}
+note($start);   # only once the handlers are set: the test signals the shim when it sees this line
+kill "KILL", $$ if $ENV{STUB_SELFKILL};
+if ($ENV{STUB_CHILD}) {
+  my $c = fork() // die "fork: $!";
+  exec("sleep", "30") if $c == 0;
+  open(my $f, ">", $ENV{STUB_CHILD}) or die; print $f "$c\n"; close $f;
+}
+sleep($ENV{STUB_SLEEP} // 0);
+print "done\n";
+exit($ENV{STUB_RC} // 0);
+STUB
+chmod +x "${dir}/sigstub/gh"
+LAUNCH='import os, signal, sys
+for s in ["SIGINT", "SIGQUIT", "SIGHUP", "SIGTERM"]: signal.signal(getattr(signal, s), signal.SIG_DFL)
+for s in sys.argv[1].split(): signal.signal(getattr(signal, "SIG" + s), signal.SIG_IGN)
+os.execvpe(sys.argv[2], sys.argv[2:], os.environ)'
+SIGLOG="${dir}/sig.log"
+SIGENV=(PATH="${REPO}/bin/gh-shim:${dir}/sigstub:${PATH}" SWARM_GH_LOG="${LOG}" STUB_LOG="${SIGLOG}")
+# sigcase <ignored signals> <signal> <VAR=value>... — the shim (gh pr view 20) in front of the perl stub,
+# started through LAUNCH in the background; once the stub has logged its start, <signal> goes to the
+# shim. Sets rc to the shim's exit code; the stub's log is in SIGLOG.
+sigcase() {
+  local ign="$1" s="$2" n=0
+  shift 2
+  : > "${SIGLOG}"
+  python3 -c "${LAUNCH}" "${ign}" env "${SIGENV[@]}" "$@" gh pr view 20 < /dev/null > /dev/null 2>&1 &
+  local pid=$!
+  until [[ -s "${SIGLOG}" ]] || (( n++ > 100 )); do sleep 0.1; done
+  kill "-${s}" "${pid}" 2>/dev/null || true
+  rc=0; wait "${pid}" || rc=$?
+}
+sigcase "" TERM STUB_SLEEP=5
+check "a TERM to the shim: gh dies of it, and the shim exits 143 and logs 143" "${rc}|$(sed 1d "${SIGLOG}")|$(tail -1 "${LOG}" | cut -f4,7)" \
+  $'143|got TERM|pr view\t143'
+sigcase "" INT STUB_SLEEP=5
+check "an INT to the shim: gh, started with INT and QUIT ignored, gets TERM, and the shim exits 130" "${rc}|$(cat "${SIGLOG}")" \
+  "$(printf '130|start INT=IGNORE QUIT=IGNORE\ngot TERM')"
+sigcase HUP HUP STUB_SLEEP=2 STUB_RC=5
+check "a shim started with HUP ignored: a HUP never reaches gh, which runs to its own exit code" "${rc}|$(sed 1d "${SIGLOG}")|$(tail -1 "${LOG}" | cut -f7)" "5||5"
+sigcase INT INT STUB_SLEEP=2 STUB_RC=5
+check "a shim started with INT ignored: an INT never reaches gh, which runs to its own exit code" "${rc}|$(sed 1d "${SIGLOG}")|$(tail -1 "${LOG}" | cut -f7)" "5||5"
+rc=0; env "${SIGENV[@]}" STUB_SELFKILL=1 gh pr view 20 < /dev/null > /dev/null 2>&1 || rc=$?
+check "a gh that dies of KILL: the shim exits 137 and logs 137" "${rc}|$(tail -1 "${LOG}" | cut -f7)" "137|137"
+# An & job of a script, which bash starts with INT and QUIT ignored; the script starts with both at their default.
+: > "${SIGLOG}"
+python3 -c "${LAUNCH}" "" env "${SIGENV[@]}" bash -c 'gh pr view 20 < /dev/null > /dev/null 2>&1 & wait $!'
+check "a shim started as an & job of a script: gh sees INT and QUIT ignored" "$(cat "${SIGLOG}")" "start INT=IGNORE QUIT=IGNORE"
+# A gh that leaves a sleeping child holding its stdout: the shim exits once gh does, while the child sleeps on.
+rm -f "${dir}/child.pid"
+rc=0; env "${SIGENV[@]}" STUB_CHILD="${dir}/child.pid" STUB_RC=4 gh pr view 20 < /dev/null > "${dir}/child.out" 2>&1 || rc=$?
+child="$(cat "${dir}/child.pid" 2>/dev/null || true)"
+check "a gh that leaves a child holding stdout: the shim exits with gh, its code and output, the child still asleep" \
+  "${rc}|$(cat "${dir}/child.out")|$(ps -p "${child:-0}" > /dev/null 2>&1 && echo asleep || echo gone)" "4|done|asleep"
+[[ -z "${child}" ]] || kill "${child}" 2>/dev/null || true
 
 # Trimming: past SWARM_GH_LOG_KEEP lines, a call (here every one: SWARM_GH_TRIM_EVERY=1) keeps the newest.
 T="${dir}/trim.tsv"; for i in 1 2 3 4 5 6 7 8 9; do printf 'old %s\n' "${i}" >> "${T}"; done
