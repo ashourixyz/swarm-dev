@@ -1311,10 +1311,10 @@ UserPromptSubmit hook (`hooks/user-caught-reminder.sh`) adds this line of contex
 messages to the lead: `If this message points out a problem the swarm or the lead missed, log it
 first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the
 list in /swarm-dev:swarm; an unknown one fails and lists them.` It runs only in the lead's session,
-found as the lead's Stop hook finds it (`hooks/lead-session.sh`): no `SWARM_AGENT` or
+found as the lead's Stop hook finds it (`internal/leadsession`): no `SWARM_AGENT` or
 `SWARM_GH_CALLER` in its environment (every agent has one), a session folder outside any worktree, and a swarm
 project. Anywhere else it prints nothing. It never blocks a message.
-Both hooks ask the swarm binary (`_lead-project`) whether a session is the lead's, so a plugin copy with no binary yet gets no reminder.
+Both hooks ask the swarm binary whether a session is the lead's, so a plugin copy with no binary yet gets no reminder.
 
 ### Pre-answered decisions
 
