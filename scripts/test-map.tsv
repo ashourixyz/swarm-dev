@@ -795,10 +795,10 @@ cmd/swarm/close_build*.go	tests/close_test.sh tests/reconcile_pull_test.sh tests
 # fixtures with python3 stubbed, and live_logs_test.sh runs it from a worktree of a copy. The Go row's tests are its
 # floor, since a path takes this row and not that one.
 internal/leadstop/** cmd/swarm/lead_stop*.go	tests/lead_stop_test.sh tests/diff_run_hooks_test.sh tests/nopy_test.sh tests/live_logs_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# lead_project's _lead-project entry and internal/leadsession, which hooks/lead-session.sh's wrapper runs for both
-# lead hooks and swarm.sh's lead_caller: lead_stop_test.sh and user_caught_reminder_test.sh drive the hooks through
-# them, diff_run_hooks_test.sh runs the hook fixtures, and workspace_labels_test.sh runs lead_rename. The Go row's
-# tests are its floor, since a path takes this row and not that one.
+# lead_project's _lead-project entry, which hooks/lead-session.sh's wrapper runs for swarm.sh's lead_caller and
+# lead_rename, and internal/leadsession, which it and both lead hooks' entries call: lead_stop_test.sh and
+# user_caught_reminder_test.sh drive the hooks through the package, diff_run_hooks_test.sh runs the hook fixtures,
+# and workspace_labels_test.sh runs lead_rename. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/leadsession/** cmd/swarm/lead_project*.go	tests/lead_stop_test.sh tests/user_caught_reminder_test.sh tests/diff_run_hooks_test.sh tests/workspace_labels_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # start_agent's Go: internal/start, the agent and _start-agent entries (cmd/swarm/agent.go), the start's record
 # (cmd/swarm/record_agent.go, internal/agentrecord) and fx_agent_body. The start tests drive every start through it,
@@ -809,11 +809,6 @@ internal/start/** cmd/swarm/agent.go cmd/swarm/agent_test.go tests/diff_fixtures
 # next's and status's lead-bottleneck: line and its _lead-bottleneck entry: lead_bottleneck_test.sh drives next and
 # status through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottleneck_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# session_dir's _session-dir entry, which hooks/lead-session.sh's wrapper runs for both lead hooks before
-# _lead-project: lead_stop_test.sh and user_caught_reminder_test.sh drive the hooks through it, and
-# diff_run_hooks_test.sh runs the hook fixtures. Its rules are internal/leadsession's, mapped above. The Go
-# row's tests are its floor, since a path takes this row and not that one.
-cmd/swarm/session_dir*.go	tests/lead_stop_test.sh tests/user_caught_reminder_test.sh tests/diff_run_hooks_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The reminder's _user-caught-reminder entry, which hooks/user-caught-reminder.sh runs on every prompt:
 # user_caught_reminder_test.sh drives the hook through it, diff_run_hooks_test.sh runs the hook fixtures,
 # nopy_test.sh runs fx_hook_caught_lead and fx_hook_caught_agent with python3, cat and dirname stubbed, and
