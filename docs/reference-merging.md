@@ -225,7 +225,9 @@ once, ahead of every other story and whatever its scope, under either merge sett
 fix-main PR opened, so the conductor starts that PR's review agent once the builder replies with its
 URL. A merge that `swarm.sh merge` refused or could not confirm, other than `held:`, a `base merged:`
 line or a moved base (below), ends the review agent with the line in its reply and in a stop note to
-its conductor, which nudges the builder on a dequeue and reports the rest for the lead. The lead merges
+its conductor, which nudges the builder on a dequeue and takes the rest to the lead.
+It sends the lead a to-lead note at once, and names the merge in its report too, for a second refusal that ends `run merge --head <head> <PR URL> again`, an unconfirmed merge, and a base red or timed out after the merge.
+The lead merges
 with `swarm.sh merge`: a one-off story with `merge = agent`. Under `merge = human` it merges a story
 PR or board PR only when the agreed HLD over it lists `merge` in its `grants:` (the HLD
 `swarm.sh grants <PR URL>` prints). It reads that grant once the PR's head is green. With the grant,
@@ -791,9 +793,9 @@ finished, so that head is reviewed before it merges. A `base merged, head moved:
 refusal is a moved head: the review agent stops with `head moved:`, and the new head is reviewed the
 same way. On a refusal that ends `run merge --head <head> <PR URL> again`, GitHub did not merge the
 base in and no conflict is known: the review agent nudges nobody and runs that merge once more. A
-second such refusal is one of the others below, which its conductor reports for the lead. Any other refusal, another `base merged, <cause>:` or a merge lock it could not take again
+second such refusal is one of the others below, which its conductor sends the lead at once. Any other refusal, another `base merged, <cause>:` or a merge lock it could not take again
 included, ends the review agent with the line in its reply and in a stop note to its conductor, which
-acts on a dequeue and reports the rest for the lead; with no conductor running, the lead acts on it. On `base merge unchecked:`, the review agent moves its pass aside and reviews the new head in the
+acts on a dequeue and takes the rest to the lead; with no conductor running, the lead acts on it. On `base merge unchecked:`, the review agent moves its pass aside and reviews the new head in the
 same session with `review-agent --next`, which fast-forwards a clean worktree behind that head by
 merges alone, so no builder need be open. It nudges the builder to pull its branch (`git pull --ff-only
 origin story/<slug>`) only when `--next` refuses, and a tell that cannot reach one goes in its stop
