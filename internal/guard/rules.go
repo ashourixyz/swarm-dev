@@ -31,7 +31,7 @@ type Call struct {
 	// when it is unset.
 	Board string
 	// StoriesOnly is an agent's call outside every swarm project, read through its Board: only the
-	// story-branch rule runs.
+	// story-branch rule runs, and each fail-closed rule whose Rule sets StoriesOnly.
 	StoriesOnly bool
 	// StopNumbers are this system's stop signal numbers, which StopKill takes.
 	StopNumbers []int
@@ -43,11 +43,13 @@ type Call struct {
 // Rule is one of the guard's rules. Check returns nil when the call passes, a refusal when it does
 // not, and any other error when it cannot tell. FailClosed says what such an error does: a
 // fail-closed rule's refuses a call that says merge, as main() runs check, and a fail-open rule's
-// passes the call, as main() runs guard.
+// passes the call, as main() runs guard. StoriesOnly says that a fail-closed rule runs under the call's
+// StoriesOnly too; a fail-open rule always does, and reads the call's StoriesOnly itself.
 type Rule struct {
-	Name       string
-	FailClosed bool
-	Check      func(Call) error
+	Name        string
+	FailClosed  bool
+	StoriesOnly bool
+	Check       func(Call) error
 }
 
 // rulesRegistered is every rule the rules files have registered, in register's order.

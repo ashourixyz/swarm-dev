@@ -1140,6 +1140,7 @@ reason is `out-of-scope` (outside the story's touches and **Done when**), `nit`,
 `recurring` block counts the fixed and escaped ones, never the declined. `--round <n>` records the
 review round a finding came from: the n-th review of a story PR is round n, the passing one included,
 and a plan or board PR is round 0. The review agent and the conductor pass it on each finding they log, and flow's `reviewers` counts each round's yield from it.
+A finding the code had already fixed when it was raised is logged with `log-finding --stale "<why>" --reviewer <who>`: its outcome is `stale`, the why is the row's ninth field, and no report counts it.
 Before a minor release, `swarm.sh retro` lists each recurring kind that has no check yet
 (§ swarm.sh retro, **recurring**), and you and the lead decide each.
 A check is a story with `checks: <kind>` that adds a test, lint rule, hook or review-prompt line
@@ -1319,13 +1320,14 @@ Log a time a person had to step in: `lead-hand` (the lead acted by hand where a 
 It writes one `incident` line with the field `cause=<cause>`, which `flow`'s `incidents` section counts.
 An unknown cause fails and lists the causes.
 
-**`swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <PR URL> <text>`**
+**`swarm.sh log-finding [--declined <reason> [--because <why>] | --filed | --stale <why>] [--reviewer <who>] [--round <n>] <kind> <PR URL> <text>`**
 Log a review finding by kind.
 
 - `--because "<one line>"` adds the builder's own reason for the decline, which codex sees on the PR's next review; it is refused without `--declined`.
 - `--declined <reason>` records one that was declined (`out-of-scope`, `nit`, `wrong` or `deferred`).
 - `--filed` records that the lead filed a declined out-of-scope or deferred finding as a story, so `swarm.sh next` stops offering it; no report counts a filed row.
 - `--round <n>` records the review round it came from (0 for a plan or board PR).
+- `--stale "<why>"` records one the code had already fixed when it was raised, and why in one line; it is refused beside `--declined` or `--filed`.
 
 The reviewer is codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic (the check on a large epic's split), or escaped for a defect found after its PR merged; a gap in a split that a later plan or build finds is logged `--reviewer escaped split-gap` against the split's board PR.
 

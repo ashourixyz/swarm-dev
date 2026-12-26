@@ -134,12 +134,14 @@ hook_caught_lead python3 awk sed perl cat dirname
 hook_caught_agent python3 awk sed perl cat dirname
 hook_guard_merge python3 awk sed perl curl tr
 hook_guard_ls python3 awk sed perl curl tr
-hook_stop python3 perl mktemp date
-hook_stop_kept python3 perl mktemp date
-hook_stop_kept_blocked python3 perl mktemp date
-hook_stop_board_newer python3 perl mktemp date
-hook_stop_active python3 perl mktemp date
-hook_stop_agent python3 perl mktemp date
+hook_stop python3 perl mktemp date cat
+hook_stop_kept python3 perl mktemp date cat
+hook_stop_kept_blocked python3 perl mktemp date cat
+hook_stop_board_newer python3 perl mktemp date cat
+hook_stop_active python3 perl mktemp date cat
+hook_stop_agent python3 perl mktemp date cat
+hook_stop_step python3 sed perl
+hook_stop_none python3 sed perl
 next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
 step_up_body python3 awk sed perl curl cat cp head mkdir mktemp mv rm tee wc

@@ -219,11 +219,8 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 	items := frontmatter.Writer{Reader: fm, Lock: r.stateLock(waitErr), Wait: wait}
 	return reconcile.BoardDeps{
 		FM: fm, BoardInRepo: r.frame.boardInRepo,
-		Batch: func() error {
-			asked, err := reads.Reads()
-			if err == nil {
-				r.states, err = reads.Batch(asked)
-			}
+		Batch: func() (err error) {
+			r.states, err = reads.ReadAll()
 			return err
 		},
 		ClearBatch: func() { r.states = reconcile.PRStates{} },

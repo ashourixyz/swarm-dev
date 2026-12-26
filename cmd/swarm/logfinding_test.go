@@ -51,6 +51,7 @@ func TestLogFindingFlags(t *testing.T) {
 		"--reviewer codex --declined nit k o/r#1": "declined 4\n",
 		"--filed --round 2 k":                     "filed 3\n",
 		"--declined --reviewer codex k":           "declined 3\n",
+		"--stale why --round 2 k":                 "stale 4\n",
 	} {
 		got := runFixture(t, nil, "", append([]string{"_finding-flags"}, strings.Fields(args)...)...)
 		if got.code != 0 || got.stdout != want || got.stderr != "" {
