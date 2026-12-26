@@ -52,6 +52,10 @@ type RunSteps struct {
 	Merge      string // the merge setting: agent or human (CFG_merge)
 	MergeAdmin string // merge_admin: on runs ci_gate admin in place of the queue read (CFG_merge_admin)
 
+	// Asked says whether the arguments Parse read name an --asked-file, so Run calls it after Parse only.
+	// nil is a run with none.
+	Asked func() bool
+
 	// Record is record_event: the command, the target, the outcome, then each key=value field.
 	Record func(command, target, outcome string, fields ...string)
 	// ReleaseClaim lets go of the claim Start made (merge_release). It takes no context, so it runs
@@ -84,6 +88,9 @@ type RunSteps struct {
 	PullForward func(ctx context.Context)
 	// HeadCheck is head_green: whether the head's checks are all green.
 	HeadCheck func(ctx context.Context) string
+	// AskedPlugin is AskedPluginWhy on the PR's files, on an --asked-file run alone: such a run never
+	// merges a version bump, whatever merge_protected says.
+	AskedPlugin func(ctx context.Context) string
 	// StoryFiles is story_files, on the story route and --lead, with the protected hold under agent.
 	StoryFiles func(ctx context.Context) (target, refusal, hold string)
 	// EpicGuard is epic_guard, on every route but --release. Its file list is its own, gone when it
@@ -190,7 +197,7 @@ func (r *runState) each(ctx context.Context, steps []runStep) runResult {
 }
 
 // steps are merge_pr's steps after the parse up to the method read, each on the routes and settings
-// bash runs it on.
+// bash runs it on, and AskedPlugin, which bash never had, on an --asked-file run.
 func (r *runState) steps() []runStep {
 	s, route := r.s, r.route
 	var out []runStep
@@ -206,6 +213,7 @@ func (r *runState) steps() []runStep {
 	add(true, runNote(s.CostsNote))
 	add(route == "", runNote(s.PullForward))
 	add(true, runWhy(s.HeadCheck))
+	add(s.Asked != nil && s.Asked(), runWhy(s.AskedPlugin))
 	add(route == "" || route == LeadFlag, runHeld(s.StoryFiles))
 	add(route != runRelease, runWhy(s.EpicGuard))
 	add(route != runRelease, runHeld(s.DroppedHold))

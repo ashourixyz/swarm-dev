@@ -373,6 +373,11 @@ Merge refuses these before it claims the PR or reads GitHub:
 
 Every refusal and hold of a plain merge still stands, unless a line below says `--asked-file` goes past it.
 
+A version bump merges only with `swarm.sh merge --release`, so once the head's checks are green merge also refuses these:
+
+- A PR that changes, renames or removes `.claude-plugin/plugin.json`, in any case of letters: `--asked-file: <PR URL> changes .claude-plugin/plugin.json; a version bump merges with swarm.sh merge --release`.
+- A PR whose files it cannot read: `--asked-file: cannot tell whether <PR URL> changes .claude-plugin/plugin.json (its files at <sha> could not be read: <why>); a version bump merges with swarm.sh merge --release`.
+
 **A red base.** A story PR does not merge while its base is red, unless it is the fix.
 Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
 It reads them after every wait, for the lock or for CI on a head the base was merged into (below), so a base that went red meanwhile stops the merge.

@@ -1,10 +1,12 @@
 package merge
 
 // asked.go is what merge makes of the user's own words, which --asked-file names a file of: the words
-// cleaned, and the field that carries them on each of the run's merge lines in events.tsv.
+// cleaned, and the field that carries them on each of the run's merge lines in events.tsv. It also holds
+// the refusal such a run gives a PR that changes the plugin's manifest (AskedPluginWhy).
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -16,6 +18,9 @@ const (
 	askedField = "asked="
 	askedSep   = " ~~ "
 )
+
+// askedRelease ends each of AskedPluginWhy's refusals: the route a version bump merges by.
+const askedRelease = "; a version bump merges with swarm.sh merge --release"
 
 // askedBreaks makes each byte events.tsv makes a space in every column one.
 var askedBreaks = strings.NewReplacer("\t", " ", "\n", " ", "\r", " ")
@@ -52,4 +57,19 @@ func askedName(file string) string {
 // has no whitespace and no control character, and no reader of the outcome sees the words.
 func AskedField(words string) string {
 	return askedField + url.QueryEscape(words)
+}
+
+// AskedPluginWhy is why an --asked-file run may not merge the PR at url, "" when it may: files, the PR's
+// files at head as GuardPinnedFiles gives them (a renamed file's old path on a line of its own), name
+// routePluginFile in any case of letters. With ok false the list could not be read and files is why, so
+// it refuses: whether the PR changes that file is then unknown.
+func AskedPluginWhy(url, head, files string, ok bool) string {
+	if !ok {
+		return routeAsked + ": cannot tell whether " + url + " changes " + routePluginFile + " (its files at " +
+			cutRunes(head, shortSHA) + " could not be read: " + files + ")" + askedRelease
+	}
+	if slices.ContainsFunc(protectedHoldPaths(files), func(path string) bool { return strings.EqualFold(path, routePluginFile) }) {
+		return routeAsked + ": " + url + " changes " + routePluginFile + askedRelease
+	}
+	return ""
 }
