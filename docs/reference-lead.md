@@ -1713,6 +1713,28 @@ The main checkout is never listed.
 Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
 
+Plain `tidy` ends with the processes that still run under a superseded lead, a session that another one took the lead from.
+It only lists them: it stops none.
+`tidy --yes`, which the lead's drive runs, leaves this section out, and so does plain `tidy` when no session was superseded.
+`.swarm/lead/leads.tsv` records each lead session's Claude process by pid and start time.
+For each superseded session, `tidy` looks that process up and prints one line for each process under it:
+
+- `target` is a `swarm.sh wait --lead` or `swarm.sh watch`, or a process one of them started.
+- `keep` is anything else: a running `swarm.sh merge` with all that is under it, a `wait --lead` or `watch` that has a merge under it, one whose start is unknown or before the session's, and every other process.
+
+A line holds the pid, the kind (`wait --lead`, `watch`, `merge` or `other`) and why it is kept, never the command line.
+A session whose process has ended is only counted, and one whose pid or start was not recorded says so.
+A Claude process can serve more than one session, as a background daemon does, and stopping what runs under it would then hit the other session.
+So `tidy` calls the process shared, says why and lists nothing under it when any of these holds:
+
+- where the current lead runs is not known: its pid or start was not recorded, or that process is gone, as after a resume in a new process
+- the current lead has the same pid, or runs under that process or over it
+- another session was recorded with the same pid and start, or with the same pid and no start
+- another `claude` runs under it
+- it is not a `claude` itself
+
+When the lead file or `ps` cannot be read, `tidy` says so in one line and its exit code stays the same.
+
 **`swarm.sh tidy --board`**
 List the stories and epics for the lead to go through with the user.
 It changes no file, makes no gh call and needs no herdr pane.
