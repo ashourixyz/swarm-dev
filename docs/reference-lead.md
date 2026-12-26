@@ -1791,6 +1791,35 @@ Each call is one line, `<day>  <epic>  <text>`, newest day first.
 With no such list on the board, the section is one line that says so.
 To overrule a call, the user changes it in its epic in a board PR.
 
+**`swarm.sh tidy --delete-origin`**
+Delete the board and release branches left on origin after their PRs ended.
+`board-pr done` deletes a board PR's branch, but it is not run for every one, such as a branch whose worktree the drive's tidy removed.
+The user or the lead types it, and the lead's drive never runs it.
+It needs no herdr pane, and it closes no pane and removes no worktree or local branch.
+It takes nothing before or after it, so `tidy --yes --delete-origin` is refused and does neither.
+It also refuses to run in an agent's session.
+
+It reads origin's `board/*` and `release/v*` branches once, and never a `story/*` one.
+A branch is deleted only when all of these hold:
+
+- a PR whose head is the branch's tip merged or closed
+- no PR from the branch is open
+- no open PR has the branch as its base
+- `base_branches` does not name it
+
+A branch with 100 PRs or more is kept, since the read may have missed an open one.
+The delete is a lease on the tip it read, so git refuses it for a branch that has moved since, and the branch stays.
+Each branch gets one line, `deleted <branch> (its PR <state> at tip <commit>)` or `kept <branch>: <why>`.
+A read or delete that fails keeps its branch and names what failed, and the run goes on to the next.
+The last line is `deleted <n> of <m> board and release branches on origin`, or `no board/* or release/v* branch on origin` when there is none.
+
+GitHub's rate limit stops the run at once, with a line that names how many branches it left unread; run it again once the limit resets.
+It deletes nothing when `git ls-remote` fails, or when origin's URL names no GitHub repo.
+Nor does it when origin pushes to another repo than it fetches from (a `pushurl`), as the PRs it reads would not be that repo's.
+It exits 1 in each of those cases, when it is refused, when the rate limit stopped it, or when a branch's read or delete failed.
+Any other run exits 0, whatever it kept.
+It writes no line to `.swarm/events.tsv`.
+
 **`swarm.sh tidy --stop-old-lead`**
 Stop what a superseded lead left running: each process plain `tidy` lists as a `target`.
 The user or the lead types it, and the lead's drive never runs it.

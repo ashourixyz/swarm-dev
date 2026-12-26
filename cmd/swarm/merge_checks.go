@@ -227,15 +227,16 @@ func (m *mergeRun) droppedHold(ctx context.Context, head string) (refusal, hold 
 	return merge.DroppedHoldEnd(got, m.target)
 }
 
-// grant is merge_grant then grant_protected (ProtectedHoldGrant), on the files story_files kept. The
-// money hold after them is Run's own step.
+// grant is merge_grant then grant_protected (ProtectedHoldGrant), on the files story_files kept, a PR no
+// grant covers let past merge_grant on an --asked-file run. The money hold after them is Run's own step.
 func (m *mergeRun) grant(context.Context) (target, refusal, hold string) {
 	g, ok, files := m.guard.Grant, false, ""
 	if g != nil {
 		ok, files = g.OK, g.Out
 	}
 	o := merge.ProtectedHoldGrant(m.protectedPR(m.head, ok, files, g != nil), merge.ProtectedHoldGrantReads{
-		HLD: m.prHLD,
+		Asked: m.a.Asked != "",
+		HLD:   m.prHLD,
 		Grants: func(file string) ([]string, error) {
 			g, err := m.board.Grants(file)
 			if err != nil {

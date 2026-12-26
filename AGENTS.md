@@ -52,6 +52,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - While a check a base requires is red at its head (any check, when it requires none), or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `tests/merge_test.sh`'s red base cases hold this.
 - With `merge = human` (the default), never merge: the user does.
   Two exceptions: a PR whose agreed HLD grants `merge` (`swarm.sh grants <PR URL>`), and the version bump when every story merged since the last tag is under an HLD that grants `release`.
+  A third is the lead's alone: a PR the user asked it to merge in this session, with `swarm.sh merge --asked-file`.
   Otherwise `swarm.sh review <slug> <PR URL>` hands the PR to the user.
 - Never accept the trust prompt for the user: if `swarm.sh` says "Claude Code does not trust <folder> yet", ask them to run `claude` there and accept the prompt. Never accept it for them, and never edit `~/.claude.json`.
 - If `swarm.sh` is missing, the user runs `claude plugin marketplace add ashourixyz/swarm-dev` and `claude plugin install swarm-dev@swarm-dev`, then restarts Claude Code.
@@ -183,6 +184,7 @@ Watching:
 - `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy [--yes]` also removes a board or release worktree, and its local branch, once its PR ended at the worktree's HEAD; a plan, scope or stage PR must have merged ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh tidy --delete-origin`: the user or the lead types it, never the drive, to delete each `board/*` and `release/v*` branch on origin whose PR merged or closed at its tip and that no open PR is stacked on ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.

@@ -269,6 +269,43 @@ head_ci completed success; merge --asked-file "${TYPED}" "${URL}"
 is "asked, a draft marked ready, its head green: merged once" "0|1" "${rc}|$(grep -c '^pr merge' "${ROOT}/gh.log")"
 
 # --- human lift cases
+# merge = human, and no HLD over story s's PR grants merge, so a plain merge waits on the user.
+GRANT="asked: s has no merge grant it could read under merge = human, lifted on the user's words"
+WAITS="${URL} waits on the user's merge (merge = human, and no HLD grants merge for it)"
+# human_merges <what> — the last merge exited 0 and ran gh pr merge once, and its merge lines, each with the
+# words, are the grant line and then ok.
+human_merges() {
+  is "$1: exits 0" 0 "${rc}"
+  is "$1: gh pr merge ran once" 1 "$(grep -c '^pr merge' "${ROOT}/gh.log" || true)"
+  check "$1: says the grant line" said "${GRANT}"
+  is "$1: the grant line, then ok, each with the words" "merge s ${GRANT}|${WORDS}
+merge s ok|${WORDS}" "$(asked_lines)"
+}
+fresh "merge = human"; merge --asked-file "${TYPED}" "${URL}"
+human_merges "merge = human, no HLD, --asked-file"
+fresh "merge = human"; merge "${URL}"
+refused "merge = human, no HLD, no --asked-file" "${WAITS}"
+granted "merge, deploy"; merge --asked-file "${TYPED}" "${URL}"
+human_merges "merge = human, an HLD whose grants: cannot be read, --asked-file"
+granted stories; merge --asked-file "${TYPED}" "${URL}"
+human_merges "merge = human, an HLD that grants no merge, --asked-file"
+granted stories; merge "${URL}"
+refused "merge = human, an HLD that grants no merge, no --asked-file" "${WAITS}"
+
+# The PR moves once the head's checks are read, after merge pinned it.
+fresh "merge = human"; echo "${H2}" > "${FX}/move-head"; merge --asked-file "${TYPED}" "${URL}"
+refused "merge = human, --asked-file, the head moved" "the head of ${URL} is ${H2:0:7}, not ${H1:0:7}, so no grant covers it: review the new head"
+fresh "merge = human"; echo "echo dev > '${FX}/base'" > "${FX}/on-checks"; merge --asked-file "${TYPED}" "${URL}"
+refused "merge = human, --asked-file, the base moved" "the base of ${URL} is dev, not main, so no grant covers it: review it against dev"
+
+# A protected path keeps its own hold after the grant line.
+HELD="held: s changes hooks/x, which only the user merges; the user merges it"
+fresh "merge = human"; echo '[{"filename":"hooks/x","status":"modified"}]' > "${FX}/files"; merge --asked-file "${TYPED}" "${URL}"
+is "merge = human, --asked-file, a PR that changes hooks/x: exits non-zero" 1 "${rc}"
+check "merge = human, --asked-file, a PR that changes hooks/x: no pr merge" not_merged
+is "merge = human, --asked-file, a PR that changes hooks/x: the grant line, then the protected hold" "merge s ${GRANT}
+merge s ${HELD}" "$(events)"
+rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
 # --- unlisted cases
 # A PR no story or epic lists, on a branch that is no builder's.
@@ -410,10 +447,22 @@ check "unlisted, own repo, a file under cmd/: the minor note" said "note: ${OWN}
 own_unlisted tests/x_test.sh
 check "unlisted, own repo, only a file under tests/: no note" lacks "${NOTE}"
 
-# Under merge = human the grant still refuses it, until a story lifts the grant on the user's words.
+# Under merge = human no HLD covers it either, so the words lift that hold too, and the grant line names the
+# PR by its URL. A hold after the grant still stands.
+URL_GRANT="${GRANT/asked: s /asked: ${URL} }"
 unlisted "merge = human"; ask
-stopped "unlisted, merge = human" "waits on the user's merge (merge = human, "
-check "unlisted, merge = human: not for want of a listing" lacks "on its prs: line"
+is "unlisted, merge = human: exits 0" 0 "${rc}"
+is "unlisted, merge = human: gh pr merge ran once" 1 "$(grep -c '^pr merge' "${ROOT}/gh.log" || true)"
+check "unlisted, merge = human: says the unlisted line" said "${LINE}"
+check "unlisted, merge = human: says the grant line" said "${URL_GRANT}"
+is "unlisted, merge = human: the unlisted line, the grant line, then ok, each with the words" "merge ${URL} ${LINE}|${WORDS}
+merge ${URL} ${URL_GRANT}|${WORDS}
+merge ${URL} ok|${WORDS}" "$(asked_lines)"
+unlisted "merge = human"; costs_diff; ask
+is "unlisted, merge = human, a diff that changes a costs: line: exits non-zero" 1 "${rc}"
+check "unlisted, merge = human, a diff that changes a costs: line: no pr merge" not_merged
+is "unlisted, merge = human, a diff that changes a costs: line: both lines, then the money hold" \
+  "merge ${URL} ${LINE}|merge ${URL} ${URL_GRANT}|merge ${URL} ${COSTS}" "$(merge_log)"
 
 # --- unlisted lift cases
 # A PR no story lists goes past the protected hold too, and its lines are under the URL.

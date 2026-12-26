@@ -33,6 +33,7 @@ in the [reference](reference.md).
    `merge base`. A bare file does not clash with a part of that file.
 4. **Merge.** By default you merge each green, reviewed PR yourself. The lead, or the PR's review
    agent, merges one only when the agreed HLD over its work lists `merge` in its `grants:`.
+   The lead also merges one you ask it to, with `swarm.sh merge --asked-file` and your words.
    With `merge = agent`, the review agent merges it, except a story marked `costs: money` and a story PR
    that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, which wait for you.
    `merge_costs = on` lets it merge the `costs: money` ones, and `merge_protected = on` the others.

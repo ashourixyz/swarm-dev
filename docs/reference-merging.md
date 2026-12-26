@@ -165,6 +165,8 @@ With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the gr
 With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
 The grant reads the paths as written, so a path that differs only in case of letters (`Hooks/x.sh`) passes it, and `swarm.sh merge` then holds the path unless `merge_protected` lifts it (`off` lifts none): `held: <slug> changes <path>, which only the user merges; the user merges it`.
 So under `merge = human` a story PR that changes a protected path, in any case of letters, waits on you whatever its HLD grants, unless `merge_protected` lifts that path.
+Under `merge = human`, `swarm.sh merge --asked-file` merges one PR that no HLD grant covers, or whose HLD or `grants:` it cannot read, and prints and logs `asked: <slug> has no merge grant it could read under merge = human, lifted on the user's words`.
+It still refuses a PR whose head or base it reads as moved off the pin, and every hold after the grant stands.
 `swarm.sh merge` records each hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
 `status` and `wait --lead` read the record with no gh call.
 They leave it out once a `wait --lead` heads pass made after the hold read the PR at another head (`.swarm/lead/held`); with no such pass, as when no `wait --lead` runs, the hold stands.
@@ -393,7 +395,7 @@ Merge refuses these before it claims the PR or reads GitHub:
 - A review agent's pane, for its own story's PR too: `review-<slug> merges only story <slug>'s PR, never with --asked-file`.
 - Any other pane this project started, as for a plain merge.
 
-Every refusal and hold of a plain merge still stands, unless a line below says `--asked-file` goes past it.
+Every refusal and hold of a plain merge still stands, unless a line in this section says `--asked-file` goes past it.
 
 A version bump merges only with `swarm.sh merge --release`, so once the head's checks are green merge also refuses these:
 
@@ -402,6 +404,7 @@ A version bump merges only with `swarm.sh merge --release`, so once the head's c
 
 A PR that no story or epic lists merges on the user's words too, though no review agent has read it.
 Merge prints `asked: no story or epic lists <PR URL>, lifted on the user's words`, logs that line under the URL, and then checks the PR as it checks a story PR.
+Under `merge = human` it also prints and logs `asked: <PR URL> has no merge grant it could read under merge = human, lifted on the user's words`.
 It must be able to read the whole board to know that nothing lists the PR, so it refuses these first:
 
 - A board it cannot read in full: `--asked-file: cannot read <path>, so whether a story or epic lists <PR URL> is unknown`.
@@ -1925,6 +1928,7 @@ A second run changes nothing.
 **`swarm.sh merge <PR URL>`**
 Merge a green PR whose story is in review, pinned to the head that passed, then wait for CI on the base branch and take the story off the board.
 With `merge = human` the lead runs it only for a PR whose agreed HLD grants `merge`, and you merge the rest.
+You can also ask the lead to merge one PR that no grant covers, and it runs `swarm.sh merge --asked-file <file> <PR URL>` with your words in `<file>` ([§ Merging](reference-merging.md#merging)).
 `swarm.sh merge --release [--upgrade] <PR URL>` merges the lead's version-bump PR, which changes only `.claude-plugin/plugin.json`; for swarm-dev's own release it updates the plugin, then asks before it moves the running agents onto it (`--upgrade` moves them unasked, and with no terminal it moves none and prints `upgrade not run:`).
 It refuses the bump while the code changed since the last tag and the docs did not, unless its body has a `Docs: none — <reason>` line.
 It refuses a minor with no done retro file for it, and a patch with a change since origin's tag that is not a fix, under either merge mode ([The retro gate](reference-merging.md#the-retro-gate)).

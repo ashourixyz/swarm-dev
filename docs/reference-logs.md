@@ -9,6 +9,7 @@ Only the read-only commands are exempt (`READ_ONLY_COMMANDS` in `bin/swarm.sh`: 
 A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
 A new read-only command goes there, so stories that each add one never edit the shared line in `bin/swarm.sh`.
 `tidy --stop-old-lead` writes no line either, though it sends signals: nothing would read one.
+`tidy --delete-origin` writes none for the same reason, though it deletes branches on origin.
 The exception is `wait`, `wait --lead`, `wait-pr` and a conductor's `watch`, whose lines are below.
 Their `nudge`, `resume`, `resend`, `pr-opened` and `first-green` lines each have the outcome `ok`, with the PR's URL in the field `url=` or the head SHA in `sha=`.
 Builders open their PRs with `gh pr create`, so no `swarm.sh` command runs at that moment to log it.
@@ -84,6 +85,7 @@ The stall rule skips those lines, because none is a sign of life.
   a story PR that changes a protected path, under `merge_protected = on`, gets one `merge protected path: <path>, merged under merge_protected = on` line, with no field, before the `merge ok` or the refusal that follows it;
   a PR whose story, or a story it stacks on, has a `costs:` line, under `merge_costs = on`, gets one `merge costs: <slug> has costs: <value>, merged under merge_costs = on` line under the item merged, never under a stacked parent the line names, with no field, before the `merge ok` or the refusal that follows it;
   a `--board` PR that changes a `costs:` line, under `merge_costs = on`, gets one `merge costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on` line, with no field, in the same place;
+  a PR that no HLD grant covers, on a `merge --asked-file` run under `merge = human`, gets one `merge asked: <slug> has no merge grant it could read under merge = human, lifted on the user's words` line (the PR's URL in place of `<slug>` when no story or epic lists it), with no `hold=` field, before the `merge ok` or the refusal that follows it;
   a PR that `gh pr merge` ran on but that never reads as merged is one `merge unconfirmed (<state>)` line;
   otherwise `merge ok`, then `main-ci` with `ok`, `red <checks>`, `timeout (<what it waited on>)` or `error <why>` (a red one followed by `main-red`, target the merge commit, outcome its repo, base and checks; an ok one that clears a red main of that repo and base by `main-green`, outcome its repo, base and the red commit it clears, and a `fix-main` line, outcome `retired: <why>`, for each unstarted fix-main story that retires), then reconcile's lines.
   Under `merge_protected = code`, the protected-path line ends `merged under merge_protected = code` instead.
