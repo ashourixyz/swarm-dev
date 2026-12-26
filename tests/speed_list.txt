@@ -54,6 +54,7 @@ hook_caught_lead
 hook_stop
 hook_stop_agent
 hook_stop_kept
+hook_stop_step
 ladder_reads
 ladder_step_body
 lead_block_cleared

@@ -13,17 +13,19 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/hookinput"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadfile"
+	"github.com/redscaresu/swarm-dev/internal/leadsession"
 	"github.com/redscaresu/swarm-dev/internal/leadstop"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 )
 
-// leadStopArgs is how many arguments _lead-stop takes: <plugin root> <project>.
+// leadStopArgs is how many arguments _lead-stop takes: <plugin root> <pwd>.
 const leadStopArgs = 2
 
 // leadStopUsageExit is the exit code of a run given the wrong arguments. It is not exitUsage: Claude
@@ -52,10 +54,20 @@ const leadStopScript = "/bin/swarm.sh"
 // leadStopExecBits are the mode bits the hook's [[ -x ]] asks for, any one of them.
 const leadStopExecBits = 0o111
 
-// The hook's live() runs herdr only inside herdr, where HERDR_ENV is 1.
+// The hook's live() runs herdr only inside herdr, where HERDR_ENV is 1, and runs
+// ${HERDR_BIN_PATH:-herdr}.
 const (
-	leadStopHerdrEnv = "HERDR_ENV"
-	leadStopHerdrOn  = "1"
+	leadStopHerdrEnv     = "HERDR_ENV"
+	leadStopHerdrOn      = "1"
+	leadStopHerdrBinEnv  = "HERDR_BIN_PATH"
+	leadStopHerdrProgram = "herdr"
+)
+
+// The environment the session folder is found from, as hooks/lead-session.sh's session_dir read it.
+const (
+	leadStopProjectDirEnv = "CLAUDE_PROJECT_DIR"
+	leadStopConfigDirEnv  = "CLAUDE_CONFIG_DIR"
+	leadStopHomeEnv       = "HOME"
 )
 
 var (
@@ -69,27 +81,31 @@ type leadStopDeps struct {
 	store  iface.StampStore
 	repo   iface.Repo
 	agents iface.AgentRunner
+	herdr  iface.HookHerdr
 	getenv func(string) string
 }
 
 func init() {
 	// hooks/lead-stop.sh runs it, past the hook's gate.
 	register("_lead-stop", entry{run: func(c *call) int {
-		return leadStop(c, leadStopDeps{store: store.Files{}, repo: git.Repo{}, agents: herdr.Runner{}, getenv: os.Getenv})
+		return leadStop(c, leadStopDeps{store: store.Files{}, repo: git.Repo{}, agents: herdr.Runner{},
+			herdr: herdr.Runner{}, getenv: os.Getenv})
 	}})
 }
 
 // leadStop is the _lead-stop entry: hooks/lead-stop.sh's decision from its JSON read to its verdict,
-// run as `_lead-stop <plugin root> <project>` with the hook's JSON on stdin. It needs no frame. The
-// hook runs it once it has found the project, as its lead_project finds it, so the entry reads no
-// cwd. It runs the root's swarm.sh through the bridge, so the frame it makes names the root as its
-// home and the project as its project. The hook's functions these comments name (swarm(), within,
-// allow(), board(), fresh_step, live() and the rest) are the bash hooks/lead-stop.sh of v0.40.0, the
-// last before the hook ran this entry.
+// run as `_lead-stop <plugin root> <pwd>` with the hook's JSON on stdin, <pwd> the hook's folder. It
+// needs no frame. The hook runs it past its agent gate, and the entry finds the project itself
+// (leadStopProject), as the hook's lead_project "$(session_dir <cwd>)" found it. It runs the root's
+// swarm.sh through the bridge, so the frame it makes names the root as its home and the project as its
+// project. The hook's functions these comments name (swarm(), within, allow(), board(), fresh_step,
+// live() and the rest) are the bash hooks/lead-stop.sh of v0.40.0, the last before the hook ran this
+// entry.
 //
 // It does what that hook did, in order:
 //   - stdin as the hook's python3 reads it (hookinput.Fields). An input that python3 would fail
 //     on, or a stop_hook_active of true, allows the stop with no line.
+//   - The project (leadStopProject). A session that is no lead's allows with no line.
 //   - The root's swarm.sh not executable allows with no line.
 //   - The deadline (leadstop.Deadline). A sleep scale bin/swarm.sh refuses gets the 1 s floor, as
 //     the hook's perl read it, and the swarm.sh call after it refuses that scale, which allows,
@@ -110,13 +126,12 @@ func init() {
 //
 // Every swarm.sh, git and herdr call runs under the deadline, and one past it allows. At the deadline
 // the bridge kills swarm.sh's process group, as the hook's within does, so no swarm.sh of a turn
-// end runs on. One part differs from that hook until the herdr adapter catches up: herdr is the one
-// on PATH, where the hook runs ${HERDR_BIN_PATH:-herdr}.
+// end runs on. The project lookup's git runs before the deadline is set, under leadsession's own bound.
 //
 // It exits 0 on every path but wrong arguments, which exit leadStopUsageExit with one line.
 func leadStop(c *call, d leadStopDeps) int {
 	if len(c.args) != leadStopArgs {
-		return c.die(leadStopUsageExit, "_lead-stop takes <plugin root> <project>, and was given "+
+		return c.die(leadStopUsageExit, "_lead-stop takes <plugin root> <pwd>, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	in, err := io.ReadAll(c.stdin)
@@ -127,7 +142,11 @@ func leadStop(c *call, d leadStopDeps) int {
 	if v.Fails(hookinput.KeyCwd) || v.StopHookActive {
 		return 0
 	}
-	r := &leadStopRun{c: c, d: d, root: c.args[0], project: c.args[1], session: v.SessionID}
+	project, ok := leadStopProject(d, hookinput.ShellRead(v.Cwd), c.args[1])
+	if !ok {
+		return 0
+	}
+	r := &leadStopRun{c: c, d: d, root: c.args[0], project: project, session: v.SessionID}
 	if info, err := d.store.Stat(r.root + leadStopScript); err != nil || info.Mode().Perm()&leadStopExecBits == 0 {
 		return 0
 	}
@@ -138,6 +157,24 @@ func leadStop(c *call, d leadStopDeps) int {
 	}
 	r.deadline = deadline
 	return r.decide()
+}
+
+// leadStopProject is the project whose lead's session this is, and true; or "" and false for a
+// session that is no lead's. The session folder is leadsession.SessionDir's: CLAUDE_PROJECT_DIR when it
+// names a folder, else cwd (the input's, as the hook's read -r left it), else pwd, refused in a plugin
+// copy. The project is leadsession.Project's from that folder and the agent, gh caller and project
+// settings.
+func leadStopProject(d leadStopDeps, cwd, pwd string) (string, bool) {
+	if cwd == "" {
+		cwd = pwd
+	}
+	dir, ok := leadsession.SessionDir(d.store, leadsession.Dirs{Cwd: cwd, ProjectDir: d.getenv(leadStopProjectDirEnv),
+		ConfigDir: d.getenv(leadStopConfigDirEnv), Home: d.getenv(leadStopHomeEnv)})
+	if !ok {
+		return "", false
+	}
+	return leadsession.Project(d.repo, d.store, leadsession.Session{Dir: dir, Agent: d.getenv(agentenv.SwarmAgent),
+		GhCaller: d.getenv(agentenv.SwarmGhCaller), Project: d.getenv(agentenv.SwarmProject)})
 }
 
 // leadStopRun is one run of the entry past its gate.
@@ -293,8 +330,8 @@ func (r *leadStopRun) boardNewer(file string) (bool, error) {
 	return leadstop.BoardNewer(r.d.store, b, file), nil
 }
 
-// herdrAgents is herdr's agent list, as the hook's live() reads it: only with HERDR_ENV 1, and under
-// the deadline.
+// herdrAgents is herdr's agent list, as the hook's live() reads it: from ${HERDR_BIN_PATH:-herdr}, only
+// with HERDR_ENV 1, and under the deadline.
 func (r *leadStopRun) herdrAgents() ([]byte, error) {
 	if r.d.getenv(leadStopHerdrEnv) != leadStopHerdrOn {
 		return nil, errLeadStopOutsideHerdr
@@ -303,7 +340,11 @@ func (r *leadStopRun) herdrAgents() ([]byte, error) {
 	if bound <= 0 {
 		return nil, errLeadStopDeadline
 	}
-	return r.d.agents.Agents(bound)
+	program := r.d.getenv(leadStopHerdrBinEnv)
+	if program == "" {
+		program = leadStopHerdrProgram
+	}
+	return r.d.herdr.AgentsFrom(program, bound)
 }
 
 // leadStopFields is the hook's `read -r step subject _ <<< "${line}"` under bash's default IFS: the
