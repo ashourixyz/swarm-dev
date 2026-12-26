@@ -1,9 +1,8 @@
 package merge
 
 // asked.go is what merge makes of the user's own words, which --asked-file names a file of: the words
-// cleaned, and the field that carries them on each of the run's merge lines in events.tsv. It also holds
-// the refusal such a run gives a PR that changes the plugin's manifest (AskedPluginWhy), and its rule for a
-// PR no story or epic lists (AskedUnlistedWhy).
+// cleaned, and the field that carries them on each of the run's merge lines in events.tsv.
+// It also holds the refusal such a run gives a PR that changes the plugin's manifest (AskedPluginWhy).
 
 import (
 	"net/url"

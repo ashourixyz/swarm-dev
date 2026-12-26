@@ -164,8 +164,12 @@ check "unlisted: no money hold, and no field for one" lacks costs
 is "unlisted: no line has a hold= field" "" "$(grep -o 'hold=[a-z-]*' "${P}/.swarm/events.tsv" || true)"
 check "unlisted: no note in a repo that is not the plugin's" lacks "${NOTE}"
 
-# Another run merges it while this one waits for CI on the head that has the base merged in.
+# Another run merges it while this one waits for CI on ${H2}, GitHub's own merge of main (at ${TIP}) into ${H1}.
 unlisted; other; gained 1 bin/x.sh; echo '{}' > "${FX}/update"; echo "${H2}" > "${FX}/update-head"
+printf '{"committer":{"login":"web-flow"},"commit":{"verification":{"verified":true}},"parents":[{"sha":"%s"},{"sha":"%s"}]}\n' "${H1}" "${TIP}" > "${FX}/commit.${H2}"
+printf '{"commit":{"sha":"%s"}}\n' "${TIP}" > "${FX}/basehead"; XF='{"files":[{"filename":"bin/x.sh","status":"modified","sha":"x1"}]}'
+echo "${XF}" > "${FX}/compare.${H1}...${H2}"; echo "${XF}" > "${FX}/compare.${H1}...${TIP}"
+echo '{"files":[{"filename":"bin/pr.sh","status":"modified","sha":"p1"}]}' > "${FX}/compare.${TIP}...${H1}"
 checks "${FX}/${H2}.checks" "$(run test completed success)"; statuses "${FX}/${H2}.status"
 echo "echo MERGED > '${FX}/state'" > "${FX}/on-checks.${H2}"; ask
 is "unlisted, merged elsewhere: exits 0, its last line under the URL" "0|merge ${URL} merged elsewhere" "${rc}|$(events | tail -1)"
