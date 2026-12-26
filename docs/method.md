@@ -60,6 +60,7 @@ Three parties do the work, and the plan decides which one does each step, not th
   stories are all under HLDs that grant it, with `swarm.sh merge`. A `costs: money` PR still waits for you.
   A story PR opens as a draft, which GitHub will not merge, and goes ready for review only once its review passes, so the story PRs you can merge are the reviewed ones.
   With `codex = off` or `builder_codex = off`, a story PR opens ready, since a review bot may skip a draft.
+  Under `merge = human` you can ask the lead to merge one PR that no grant covers: it runs `swarm.sh merge --asked-file` with your words.
 - **The lead** is your Claude Code session, the one you run `/swarm-dev:swarm` in. It supervises,
   reviews and runs `lead` stories, never the agents' work. Its messages to agents go through
   `swarm.sh tell`, never a bare `herdr agent prompt`, and when the board is in the project's repo its
@@ -72,8 +73,7 @@ A story is `kind: lead`, never an agent's, when it:
 - changes real cloud, uses credentials, or changes permissions;
 - is hard to undo (deletes data, turns something off, a production change): its **Done when** names your go-ahead;
 - needs a person: a decision, a portal click, another team's approval, a network only you can reach,
-  or the answer to an open question, which the board's **Waiting on you** view then lists. That step
-  is a **You:** line in the story, and the lead does the rest around it.
+  or the answer to an open question, which the board's **Waiting on you** view then lists. That step is a **You:** line in the story, and the lead does the rest around it.
 
 A merge is never a story. A `kind` other than code, docs, chore or lead is never built: `swarm.sh` stops and names it.
 

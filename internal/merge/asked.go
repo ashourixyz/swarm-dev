@@ -3,6 +3,7 @@ package merge
 // asked.go is what merge makes of the user's own words, which --asked-file names a file of: the words
 // cleaned, and the field that carries them on each of the run's merge lines in events.tsv.
 // It also holds the refusal such a run gives a PR that changes the plugin's manifest (AskedPluginWhy).
+// AskedGrantLine is the line such a run says when it goes past merge = human's no-grant hold.
 
 import (
 	"net/url"
@@ -60,6 +61,15 @@ func askedName(file string) string {
 // has no whitespace and no control character, and no reader of the outcome sees the words.
 func AskedField(words string) string {
 	return askedField + url.QueryEscape(words)
+}
+
+// AskedGrantLine is what an --asked-file run says and logs under target, the item merged or the URL of a PR
+// none lists, when it goes past merge = human's hold on a PR no HLD grant covers, or whose grant could not be
+// read. A refusal may still follow it, so it never says merged, and it holds no words a reader of the log
+// takes for a PR that waits on the user or a refused merge (internal/prqueue's UserMerges, internal/next's
+// MergeRefused).
+func AskedGrantLine(target string) string {
+	return "asked: " + target + " has no merge grant it could read under merge = human, lifted on the user's words"
 }
 
 // AskedPluginWhy is why an --asked-file run may not merge the PR at url, "" when it may: files, the PR's

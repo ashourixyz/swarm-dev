@@ -133,3 +133,10 @@ func TestAskedPluginWhy(t *testing.T) {
 		})
 	}
 }
+
+// If the line changes, docs/reference-merging.md and docs/reference-logs.md, which quote it, go false: red.
+func TestAskedGrantLine(t *testing.T) {
+	if got, want := AskedGrantLine("s"), "asked: s has no merge grant it could read under merge = human, lifted on the user's words"; got != want {
+		t.Errorf("AskedGrantLine = %q, want %q", got, want)
+	}
+}

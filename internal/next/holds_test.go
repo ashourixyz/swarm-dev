@@ -473,3 +473,18 @@ func TestHoldsAskedWords(t *testing.T) {
 		}
 	}
 }
+
+// If merge's line for going past the no-grant hold read as a refused merge, no review agent would own a PR
+// whose last merge line it is: red. It goes through the events writer and is read back from the file.
+func TestHoldsAskedGrantLine(t *testing.T) {
+	d := holdsTestProject(t)
+	dir := d.Graph.Reader.ProjectDir
+	log := events.New(store.Files{}, dir, dir, os.Stderr)
+	line := merge.AskedGrantLine("asked-1")
+	if err := log.Append(time.Unix(0, 0), holdEvMerge, "asked-1", line, merge.AskedField("merge it")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := d.MergeRefused("asked-1"); got || err != nil {
+		t.Errorf("%q as the last merge line: MergeRefused = %v, %v, want false", line, got, err)
+	}
+}
