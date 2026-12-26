@@ -340,12 +340,12 @@ fi
 # builds, so a fixture that reached one before a ported command built it would run the no-binary path
 # on that tree, and the result would depend on fixture order. SWARMDEV_BIN is unset for the build, as
 # binary_path builds nothing while it is set. A tree with no .git keeps PASS_BIN's binary, and a tree
-# with no bin/lib/binary.sh (an old tag) has nothing to build. A failed build stops the run, exit 2,
+# with no bin/lib/binary.sh, go.mod or cmd/swarm (an old tag, a stand-in) has nothing to build. A failed build stops the run, exit 2,
 # naming the tree.
 build_tree_binaries() {
   local t out
   for t in "$@"; do
-    [[ -e "${t}/.git" && -f "${t}/bin/lib/binary.sh" ]] || continue
+    [[ -e "${t}/.git" && -f "${t}/bin/lib/binary.sh" && -f "${t}/go.mod" && -d "${t}/cmd/swarm" ]] || continue
     # shellcheck disable=SC2016 # the child bash expands $1
     out="$(env -u SWARMDEV_BIN bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${t}" 2>&1 > /dev/null)" || {
       echo "BUILD-FAIL tree ${t}: its binary did not build"; printf '%s\n' "${out}" | sed 's/^/  /'; exit 2; }
