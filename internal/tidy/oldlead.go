@@ -79,7 +79,8 @@ type oldleadProc struct {
 }
 
 // oldleadListed is one process under a root: a target, or kept and why. kind is what it runs, or, for
-// a process in a target's or a merge's subtree, what that one runs.
+// a process in a target's or a merge's subtree, what that one runs. A target's why is "" until
+// oldstop.go puts what it did with the target there.
 type oldleadListed struct {
 	oldleadProc
 	kind   string
@@ -118,10 +119,14 @@ func OldLeads(d Deps) {
 		tidySay(d.Out, oldleadNoPs)
 		return
 	}
+	tidySay(d.Out, oldleadHead+oldleadText(oldleadSessions(rows, procs)))
+}
+
+// oldleadText is the sessions' lines, those whose process is gone as one count at the end.
+func oldleadText(sessions []oldleadSession) string {
 	var b strings.Builder
-	b.WriteString(oldleadHead)
 	gone := 0
-	for _, s := range oldleadSessions(rows, procs) {
+	for _, s := range sessions {
 		if s.why == oldleadGone {
 			gone++
 			continue
@@ -131,7 +136,7 @@ func OldLeads(d Deps) {
 	if gone > 0 {
 		b.WriteString("  sessions whose process is gone: " + strconv.Itoa(gone) + "\n")
 	}
-	tidySay(d.Out, b.String())
+	return b.String()
 }
 
 // text is the session's lines.
@@ -151,11 +156,15 @@ func (s oldleadSession) text() string {
 	var b strings.Builder
 	b.WriteString(head + ":\n")
 	for _, p := range s.procs {
+		line := "    keep    "
 		if p.target {
-			b.WriteString("    target  " + strconv.Itoa(p.pid) + "  " + p.kind + "\n")
-			continue
+			line = "    target  "
 		}
-		b.WriteString("    keep    " + strconv.Itoa(p.pid) + "  " + p.kind + "  " + p.why + "\n")
+		line += strconv.Itoa(p.pid) + "  " + p.kind
+		if p.why != "" {
+			line += "  " + p.why
+		}
+		b.WriteString(line + "\n")
 	}
 	return b.String()
 }
@@ -185,11 +194,7 @@ func oldleadRoots(rows []leadfile.Row) []leadfile.Row {
 // a merge, everything under a merge and everything over one are never targets, and a session with no
 // recorded root, a root that is gone and a shared root (table.shared) have none.
 func oldleadSessions(rows []leadfile.Row, procs []oldleadProc) []oldleadSession {
-	t := oldleadTable{procs: map[int]oldleadProc{}, kids: map[int][]int{}}
-	for _, p := range procs {
-		t.procs[p.pid] = p
-		t.kids[p.ppid] = append(t.kids[p.ppid], p.pid)
-	}
+	t := oldleadTabled(procs)
 	var out []oldleadSession
 	for _, r := range oldleadRoots(rows) {
 		s := oldleadSession{id: r.Session}
@@ -218,6 +223,16 @@ func oldleadSessions(rows []leadfile.Row, procs []oldleadProc) []oldleadSession 
 type oldleadTable struct {
 	procs map[int]oldleadProc
 	kids  map[int][]int
+}
+
+// oldleadTabled is the table of ps's lines.
+func oldleadTabled(procs []oldleadProc) oldleadTable {
+	t := oldleadTable{procs: map[int]oldleadProc{}, kids: map[int][]int{}}
+	for _, p := range procs {
+		t.procs[p.pid] = p
+		t.kids[p.ppid] = append(t.kids[p.ppid], p.pid)
+	}
+	return t
 }
 
 // runs reports whether the process that started at start, a time oldleadStart read, still runs as pid.

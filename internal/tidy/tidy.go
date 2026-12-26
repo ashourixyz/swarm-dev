@@ -82,7 +82,8 @@ type Pane struct {
 	Keep                    bool
 }
 
-// Deps are what Panes, Worktrees and OldLeads read, write and run. Out is tidy's stdout and Err its stderr.
+// Deps are what Panes, Worktrees, OldLeads and StopOldLeads read, write and run. Out is tidy's stdout and
+// Err its stderr.
 type Deps struct {
 	Closers
 	Repo     iface.Repo
@@ -103,8 +104,8 @@ type Deps struct {
 	PaneClose func(pane string, bound time.Duration) (stdout, stderr string, err error)
 	// DiskKB is du -sk's number for path; on an error, the number it could count.
 	DiskKB func(path string) (int64, error)
-	// ProcessesWide is ps -A -ww -o columns' stdout (iface.AgentRunner's ProcessesWide). Only OldLeads
-	// calls it, at most once.
+	// ProcessesWide is ps -A -ww -o columns' stdout (iface.AgentRunner's ProcessesWide). Only OldLeads,
+	// at most once, and StopOldLeads call it.
 	ProcessesWide func(columns string, bound time.Duration) (string, error)
 }
 

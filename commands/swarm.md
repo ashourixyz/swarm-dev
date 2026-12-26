@@ -979,6 +979,13 @@ Once you have read the report, run `swarm.sh close <name>`: an open idle pane co
 It takes the lead back from the session that superseded this one, whose next `swarm.sh lead` is then superseded in turn.
 After it the user starts `/loop /swarm-dev:swarm` again in this session, since the superseded line ended its loop.
 
+**A superseded lead's processes.**
+A session that another one took the lead from can leave its `wait --lead` and `watch` runs going.
+Plain `swarm.sh tidy` lists them last, each on a `target` line.
+When it lists one, run `swarm.sh tidy --stop-old-lead` once, and tell the user each line that says `still running`, `could not re-read` or `left:`.
+A running merge is a `keep` line and gets no signal, so let it end.
+The lead's drive never runs `--stop-old-lead`; it runs `swarm.sh tidy --yes` alone.
+
 **Your own story merges.**
 These steps cover every story merge you run yourself: `swarm.sh merge --head <sha> <PR URL>` on the `unmerged:`, `no-agent:` and `no-review:` exits and for a line with more than one PR, and `swarm.sh merge <PR URL>` for a lead story's PR.
 Run the merge in the background (Bash run_in_background) and act on what it prints when it exits.

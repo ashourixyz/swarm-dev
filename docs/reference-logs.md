@@ -8,6 +8,7 @@ Part of [the reference](reference.md), which lists every section and the file th
 Only the read-only commands are exempt (`READ_ONLY_COMMANDS` in `bin/swarm.sh`: `status`, `next`, `config`, `policy`, `grants`, `cost`, `outcomes`, `flow`, `dataset`, `retro`, `review-yield`, `features`, `lessons`, `findings`, `dropped-lines`, `where`, `swarms`, the `wait`, `wait-pr` and `watch` that conductors and the lead run all the time, `base`, and `tidy` without `--yes`), so a new command is logged until someone names it read-only.
 A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
 A new read-only command goes there, so stories that each add one never edit the shared line in `bin/swarm.sh`.
+`tidy --stop-old-lead` writes no line either, though it sends signals: nothing would read one.
 The exception is `wait`, `wait --lead`, `wait-pr` and a conductor's `watch`, whose lines are below.
 Their `nudge`, `resume`, `resend`, `pr-opened` and `first-green` lines each have the outcome `ok`, with the PR's URL in the field `url=` or the head SHA in `sha=`.
 Builders open their PRs with `gh pr create`, so no `swarm.sh` command runs at that moment to log it.
