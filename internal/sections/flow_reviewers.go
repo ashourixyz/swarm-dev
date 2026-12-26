@@ -35,6 +35,7 @@ const (
 const (
 	flowReviewersFixed    = "fixed"
 	flowReviewersDeclined = "declined"
+	flowReviewersStale    = "stale" // a finding the code had already fixed when it was raised
 	flowReviewersDeferred = "deferred"
 	flowReviewersMerged   = "MERGED" // outcomes' pr_state of a merged PR
 	flowReviewersReworked = "1"      // outcomes' rework cell of a PR a later fix reworked
@@ -50,7 +51,7 @@ const (
 const (
 	flowReviewersAll          = "all" // the reviewer or kind of a total
 	flowReviewersNoRate       = "-"   // the decline rate where nothing was raised
-	flowReviewersCountsHeader = "reviewer\tkind\traised\tfixed\tdeclined\tdecline_rate\trework\tdeferred"
+	flowReviewersCountsHeader = "reviewer\tkind\traised\tfixed\tdeclined\tstale\tdecline_rate\trework\tdeferred"
 	flowReviewersRoundsHeader = "\nprs\trounds\trounds_per_pr\tmax_rounds"
 	flowReviewersByRound      = "\nround\treviewer\tfixed\tdeclined\t"
 	flowReviewersShare        = "\tshare_fixed"
@@ -88,7 +89,7 @@ func init() {
 }
 
 // flowReviewers is flow's reviewers section, a port of bin/lib/flow_reviewers.py. It prints, in this
-// order: findings raised, fixed and declined per reviewer and kind, with the decline rate, the
+// order: findings raised, fixed, declined and stale per reviewer and kind, with the decline rate, the
 // reworked PRs among those it raised them on and the declined findings whose reason is deferred;
 // internal/reviewers' split block; review rounds per PR; the yield of each review round and the
 // round each story's review stopped in; with --epic, the PRs counted; the rework-unknown line; and
@@ -136,7 +137,7 @@ type flowReviewersRun struct {
 	since, until, epic, findings, events string
 	rows                                 []map[string]string
 	urls                                 map[string]string // the first URL each PR was written as
-	counted                              map[string]bool   // the PRs the window's findings name
+	counted                              map[string]bool   // the PRs the window's fixed and declined findings name
 	rounded                              map[string]int    // tells_findings per PR in the window
 }
 
@@ -202,15 +203,17 @@ type flowReviewersKey struct {
 	allWho, allKind bool
 }
 
-// flowReviewersCount is one key's counts: by outcome and deferred, and the PRs it was raised on.
+// flowReviewersCount is one key's counts: by outcome and deferred, and the PRs it was raised on (none for a stale row).
 type flowReviewersCount struct {
 	n  map[string]int
 	on map[string]bool
 }
 
-// counts prints the per reviewer and kind table over the window's findings.
+// counts prints the per reviewer and kind table over the window's findings. A stale row counts in the
+// stale column alone: raised, the decline rate, rework and --epic's PR list leave it out.
 func (s *flowReviewersRun) counts() error {
-	rows, err := report.Findings{Store: s.in.Store}.FindingRows(s.findings, nil, flowReviewersReasonWidth)
+	outcomes := []string{flowReviewersFixed, flowReviewersDeclined, flowReviewersStale}
+	rows, err := report.Findings{Store: s.in.Store}.FindingRows(s.findings, outcomes, flowReviewersReasonWidth)
 	if err != nil {
 		return err
 	}
@@ -233,7 +236,10 @@ func (s *flowReviewersRun) counts() error {
 		if _, ok := s.urls[key]; s.epic != "" && !ok {
 			continue
 		}
-		s.counted[key] = true
+		stale := outcome == flowReviewersStale
+		if !stale {
+			s.counted[key] = true
+		}
 		for _, k := range []flowReviewersKey{{who: reviewer, kind: kind}, {who: reviewer, allKind: true},
 			{allWho: true, kind: kind}, {allWho: true, allKind: true}} {
 			got := get(k)
@@ -241,7 +247,9 @@ func (s *flowReviewersRun) counts() error {
 			if outcome == flowReviewersDeclined && reason == flowReviewersDeferred {
 				got.n[flowReviewersDeferred]++
 			}
-			got.on[key] = true
+			if !stale {
+				got.on[key] = true
+			}
 		}
 	}
 	reworked := map[string]bool{}
@@ -274,8 +282,8 @@ func (s *flowReviewersRun) counts() error {
 		if k.allKind {
 			kind = flowReviewersAll
 		}
-		return strings.Join([]string{who, kind, fmt.Sprint(raised), fmt.Sprint(fixed), fmt.Sprint(declined), rate,
-			fmt.Sprint(rework), fmt.Sprint(got.n[flowReviewersDeferred])}, "\t")
+		return strings.Join([]string{who, kind, fmt.Sprint(raised), fmt.Sprint(fixed), fmt.Sprint(declined),
+			fmt.Sprint(got.n[flowReviewersStale]), rate, fmt.Sprint(rework), fmt.Sprint(got.n[flowReviewersDeferred])}, "\t")
 	}
 	kinds := func(allWho bool, who string) []flowReviewersKey {
 		var ks []flowReviewersKey
@@ -569,7 +577,7 @@ func (s *flowReviewersRun) stops(perPR map[string]map[int]int, seen map[string]s
 	return s.write(lines...)
 }
 
-// prs prints, with --epic, the PRs the window's findings and rounds counted, sorted.
+// prs prints, with --epic, the PRs the window's fixed and declined findings and its rounds counted, sorted.
 func (s *flowReviewersRun) prs() error {
 	if s.epic == "" {
 		return nil

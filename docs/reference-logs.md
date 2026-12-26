@@ -918,7 +918,7 @@ Goal 5's first bar, which the lead reads by hand:
 | 5. Nothing waits for the lead unseen | lead queue p90 under 30 minutes | `flow lead_queue: p90_min` |
 
 The `reviewers` section shows what review yields, so the
-reviewers can be tuned. The first block is TSV `reviewer kind raised fixed declined decline_rate rework deferred`,
+reviewers can be tuned. The first block is TSV `reviewer kind raised fixed declined stale decline_rate rework deferred`,
 counted from `findings.tsv` rows dated in the window. Each reviewer gets an `all` row and then
 a row per kind, most declined first. Rows from before the reviewer column count as `unknown`. Then
 come an `all <kind>` row per kind across reviewers and a last `all all` row. The decline rate is
@@ -934,6 +934,11 @@ with its own PR keeps its own. A tell names no reviewer, so rounds are not split
 rounds of builds started in it. `--epic` keeps only the PRs whose builds carry that `epic`
 in `outcomes`, in both blocks, and lists in a third block every PR that either block counted, so you
 can check what was covered.
+
+`stale` counts the findings logged with `log-finding --stale "<why>" --reviewer <who>`: the code had already fixed them when they were raised.
+`raised` and `decline_rate` count fixed and declined findings only.
+A stale row counts in no `rework` and adds no PR to `--epic`'s list.
+A reviewer or kind with only stale rows still gets its row, with `raised` 0 and `decline_rate` `-`.
 
 When a large epic was split, a block between the two is TSV `split critic_fixed critic_declined
 escaped_split_gaps`, one row per split's board PR: the split critic's fixed and declined findings
@@ -1141,7 +1146,7 @@ reason is `out-of-scope` (outside the story's touches and **Done when**), `nit`,
 `recurring` block counts the fixed and escaped ones, never the declined. `--round <n>` records the
 review round a finding came from: the n-th review of a story PR is round n, the passing one included,
 and a plan or board PR is round 0. The review agent and the conductor pass it on each finding they log, and flow's `reviewers` counts each round's yield from it.
-A finding the code had already fixed when it was raised is logged with `log-finding --stale "<why>" --reviewer <who>`: its outcome is `stale`, the why is the row's ninth field, and no report counts it.
+A finding the code had already fixed when it was raised is logged with `log-finding --stale "<why>" --reviewer <who>`: its outcome is `stale`, the why is the row's ninth field, and only flow's `reviewers` counts it, in its `stale` column.
 Before a minor release, `swarm.sh retro` lists each recurring kind that has no check yet
 (§ swarm.sh retro, **recurring**), and you and the lead decide each.
 A check is a story with `checks: <kind>` that adds a test, lint rule, hook or review-prompt line

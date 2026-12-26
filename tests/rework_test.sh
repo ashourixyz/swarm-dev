@@ -76,7 +76,7 @@ printf '%s\n' \
 
 run() { (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/bin:${PATH}" bash "${SWARM}" "$@"); }
 rework() { run outcomes 2>/dev/null | sed '/^$/,$d' | awk -F'\t' 'NR == 1 { for (i = 1; i <= NF; i++) at[$i] = i } { print $at["slug"], $at["pr"], $at["rework"] }'; }
-reviewers() { run flow "$@" 2>/dev/null | awk '/^## / { f = $0 == "## reviewers"; next } f && /^$/ { f = 0 } f' | cut -f1,2,7; }
+reviewers() { run flow "$@" 2>/dev/null | awk '/^## / { f = $0 == "## reviewers"; next } f && /^$/ { f = 0 } f' | cut -f1,2,8; }
 fails=0
 check() { # <name> <output> <exact expected output>
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$3") <(echo "$2") || true; fails=$((fails + 1)); fi

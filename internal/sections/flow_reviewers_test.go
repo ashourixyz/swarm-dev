@@ -81,3 +81,112 @@ func TestFlowReviewersCodexBlockCallsNoGH(t *testing.T) {
 		t.Errorf("the section called gh %d time(s), first %q; want none", len(host.calls), host.calls[0])
 	}
 }
+
+// flowReviewersStaleRun runs the section over findings.tsv's rows and outcomes' rows for the window
+// 2026-10-01 to 2026-10-31, with --epic when epic is not empty, and gives its stdout.
+func flowReviewersStaleRun(t *testing.T, epic string, findings, outcomes []string) string {
+	t.Helper()
+	t.Setenv("SWARM_FINDING_REVIEWERS", "codex lead")
+	rows := append([]string{"date\tslug\tepic\tpr\tpr_state\tmerged_at\tstarted\ttells_findings\trework"}, outcomes...)
+	env := map[string]string{envRows: strings.Join(rows, "\n")}
+	args := make([]string, len(FlowKeys))
+	args[0], args[1], args[2], args[4], args[5] = "2026-10-01", "2026-10-31", epic, "/p/.swarm/events.tsv", "/p/.swarm/findings.tsv"
+	store := flowReviewersStore{eventsStore{fsys: fstest.MapFS{
+		"p/.swarm/events.tsv":   &fstest.MapFile{},
+		"p/.swarm/findings.tsv": &fstest.MapFile{Data: []byte(strings.Join(findings, "\n") + "\n")}}}}
+	var out, errOut bytes.Buffer
+	code := flowReviewers(Input{Name: flowReviewersName, Args: args, Getenv: func(k string) string { return env[k] },
+		Store: store, Host: &flowReviewersHost{}, Stdout: &out, Stderr: &errOut})
+	if code != 0 || errOut.Len() != 0 {
+		t.Fatalf("exit %d, stderr %q; want exit 0 and no stderr", code, errOut.String())
+	}
+	return out.String()
+}
+
+// flowReviewersStaleRow is a findings.tsv row on PR n of o/r, in round 1.
+func flowReviewersStaleRow(kind string, n int, outcome string) string {
+	reason := ""
+	if outcome == "declined" {
+		reason = "nit"
+	}
+	return "2026-10-02\t" + kind + "\to/r#" + strconv.Itoa(n) + "\tt\t" + outcome + "\tcodex\t" + reason + "\t1\twhy"
+}
+
+// flowReviewersStaleOutcome is an outcomes row of a build in epic e whose PR n of o/r was reworked.
+func flowReviewersStaleOutcome(n int) string {
+	return "2026-10-02\ts" + strconv.Itoa(n) + "\te\t" + flowReviewersURL + strconv.Itoa(n) + "\tOPEN\t\t\t0\t1"
+}
+
+// flowReviewersStaleBlock is the block of out that holds the header h, up to the next blank line.
+func flowReviewersStaleBlock(t *testing.T, out, h string) string {
+	t.Helper()
+	for _, b := range strings.Split(out, "\n\n") {
+		if strings.HasPrefix(b, h) {
+			return strings.TrimSuffix(b, "\n")
+		}
+	}
+	t.Fatalf("no block %q in:\n%s", h, out)
+	return ""
+}
+
+// A stale finding counts in its reviewer and kind's stale cell alone. Each PR here is one outcomes
+// shows as reworked, so a stale row that reached the rework cell would show.
+func TestFlowReviewersStaleCounts(t *testing.T) {
+	const header = "reviewer\tkind\traised\tfixed\tdeclined\tstale\tdecline_rate\trework\tdeferred\n"
+	row := flowReviewersStaleRow
+	for _, c := range []struct {
+		name     string
+		findings []string
+		want     string
+	}{
+		// PRs 1 and 2 have fixed and declined rows; PR 3 has a stale row alone.
+		{"two fixed, one declined and three stale", []string{row("k", 1, "fixed"), row("k", 1, "fixed"), row("k", 2, "declined"),
+			row("k", 1, "stale"), row("k", 3, "stale"), row("k", 3, "stale")},
+			"codex\tall\t3\t2\t1\t3\t33%\t2\t0\ncodex\tk\t3\t2\t1\t3\t33%\t2\t0\nall\tk\t3\t2\t1\t3\t33%\t2\t0\nall\tall\t3\t2\t1\t3\t33%\t2\t0"},
+		{"a kind with only stale rows, on a reworked PR", []string{row("k", 1, "stale"), row("k", 1, "stale")},
+			"codex\tall\t0\t0\t0\t2\t-\t0\t0\ncodex\tk\t0\t0\t0\t2\t-\t0\t0\nall\tk\t0\t0\t0\t2\t-\t0\t0\nall\tall\t0\t0\t0\t2\t-\t0\t0"},
+		{"one fixed and one stale on one PR count its rework once", []string{row("k", 1, "stale"), row("k", 1, "fixed")},
+			"codex\tall\t1\t1\t0\t1\t0%\t1\t0\ncodex\tk\t1\t1\t0\t1\t0%\t1\t0\nall\tk\t1\t1\t0\t1\t0%\t1\t0\nall\tall\t1\t1\t0\t1\t0%\t1\t0"},
+		{"a stale-only kind sorts by name among the kinds with no decline", []string{row("b", 1, "stale"), row("c", 1, "fixed"),
+			row("a", 1, "fixed"), row("d", 1, "declined")},
+			"codex\tall\t3\t2\t1\t1\t33%\t1\t0\ncodex\td\t1\t0\t1\t0\t100%\t1\t0\ncodex\ta\t1\t1\t0\t0\t0%\t1\t0\ncodex\tb\t0\t0\t0\t1\t-\t0\t0\ncodex\tc\t1\t1\t0\t0\t0%\t1\t0\n" +
+				"all\td\t1\t0\t1\t0\t100%\t1\t0\nall\ta\t1\t1\t0\t0\t0%\t1\t0\nall\tb\t0\t0\t0\t1\t-\t0\t0\nall\tc\t1\t1\t0\t0\t0%\t1\t0\nall\tall\t3\t2\t1\t1\t33%\t1\t0"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out := flowReviewersStaleRun(t, "", c.findings, []string{flowReviewersStaleOutcome(1), flowReviewersStaleOutcome(2), flowReviewersStaleOutcome(3)})
+			if got := flowReviewersStaleBlock(t, out, "reviewer\t"); got != header+c.want {
+				t.Errorf("counts table:\n%s\nwant:\n%s", got, header+c.want)
+			}
+		})
+	}
+}
+
+// With --epic, a PR whose only rows in the window are stale is not in the PR list: PR 2's build is
+// from before the window, so only a finding could put it there, and PR 4 has no outcomes row at all.
+// PR 3, the same but for a fixed row, is listed.
+func TestFlowReviewersStaleEpicPRs(t *testing.T) {
+	before := func(n int) string {
+		return strings.Replace(flowReviewersStaleOutcome(n), "2026-10-02", "2026-09-02", 1)
+	}
+	out := flowReviewersStaleRun(t, "e", []string{flowReviewersStaleRow("k", 2, "stale"), flowReviewersStaleRow("k", 3, "fixed"),
+		flowReviewersStaleRow("k", 4, "stale")}, []string{flowReviewersStaleOutcome(1), before(2), before(3)})
+	want := "pr\n" + flowReviewersURL + "1\n" + flowReviewersURL + "3"
+	if got := flowReviewersStaleBlock(t, out, "pr\n"); got != want {
+		t.Errorf("--epic's PR list:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A stale row, in a round of its own or in another row's, leaves the by-round table and the stopped
+// rounds as they are without it.
+func TestFlowReviewersStaleByRound(t *testing.T) {
+	outcomes := []string{flowReviewersStaleOutcome(1), flowReviewersStaleOutcome(2)}
+	rows := []string{flowReviewersStaleRow("k", 1, "fixed"), flowReviewersStaleRow("k", 1, "declined")}
+	stale := append(rows[:2:2], flowReviewersStaleRow("k", 1, "stale"), flowReviewersStaleRow("k", 2, "stale"),
+		strings.Replace(flowReviewersStaleRow("k", 1, "stale"), "\t1\twhy", "\t7\twhy", 1))
+	without, with := flowReviewersStaleRun(t, "", rows, outcomes), flowReviewersStaleRun(t, "", stale, outcomes)
+	for _, h := range []string{"round\t", "story\t"} {
+		if a, b := flowReviewersStaleBlock(t, without, h), flowReviewersStaleBlock(t, with, h); a != b {
+			t.Errorf("block %q with stale rows:\n%s\nwant it as without them:\n%s", h, b, a)
+		}
+	}
+}
