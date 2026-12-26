@@ -52,6 +52,7 @@ outside the board changed, and otherwise commits with the brief's trailers, push
 PR's URL. Run it again to push more edits to the same PR. Once the PR has merged or closed, `open`
 refuses, and `swarm.sh board-pr done <name>` removes the worktree and the branch, here and on origin;
 run `start` again for the next edit. `done` also clears a start you abandoned with nothing committed.
+When a `board/*` or `release/v*` branch is still on origin after its PR ended, such as one whose worktree the drive's tidy removed, run `swarm.sh tidy --delete-origin` once, and tell the user what it kept.
 `open` warns, and still opens the PR, for a new code story (`kind: code`, or no `kind:`) that no `/plan-epic` run wrote.
 Plan such work with `/plan-epic`. A fix filed from an issue needs no plan: give it `fix: true`, or link the issue in its body.
 When that fix is to the swarm's own loop (the conductor, the review agent, the guard or the `wait` commands), give it `loop: true` too, so `swarm.sh next` names its patch at once.

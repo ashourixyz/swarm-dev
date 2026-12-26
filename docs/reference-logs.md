@@ -9,6 +9,7 @@ Only the read-only commands are exempt (`READ_ONLY_COMMANDS` in `bin/swarm.sh`: 
 A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
 A new read-only command goes there, so stories that each add one never edit the shared line in `bin/swarm.sh`.
 `tidy --stop-old-lead` writes no line either, though it sends signals: nothing would read one.
+`tidy --delete-origin` writes none for the same reason, though it deletes branches on origin.
 The exception is `wait`, `wait --lead`, `wait-pr` and a conductor's `watch`, whose lines are below.
 Their `nudge`, `resume`, `resend`, `pr-opened` and `first-green` lines each have the outcome `ok`, with the PR's URL in the field `url=` or the head SHA in `sha=`.
 Builders open their PRs with `gh pr create`, so no `swarm.sh` command runs at that moment to log it.

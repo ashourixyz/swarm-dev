@@ -600,6 +600,8 @@ tidy	1	the frame lacks a field its closers need; says which	cmd/swarm/tidy_entry
 tidy	1	--yes with no pane id, or herdr lists unreadable; says why	internal/tidy/tidy.go:Panes	cmd/swarm/tidy_test.go
 tidy	1	git could not list the worktrees, or herdr gave no pane list for them; says why	internal/tidy/tidy.go:Worktrees	none
 tidy	1	--board with anything after it, or git could not read the board's history; says why	cmd/swarm/tidy.go:tidyCmdBoardForm	cmd/swarm/tidy_test.go
+tidy	1	--delete-origin with anything before or after it, or in an agent's session; says which	cmd/swarm/tidy_origin.go:tidyOriginForm	cmd/swarm/tidy_origin_test.go,tests/tidy_origin_test.sh
+tidy	1	--delete-origin could not list origin's branches, or origin names no GitHub repo or pushes to another one, or GitHub's rate limit stopped it, or a branch's read or delete failed; says which	internal/tidy/origin.go:DeleteOrigin	internal/tidy/origin_test.go,tests/tidy_origin_test.sh
 tidy	1	--stop-old-lead with anything before or after it, or in an agent's session; says which	cmd/swarm/tidy_stop.go:tidyStopForm	cmd/swarm/tidy_stop_test.go
 tidy	1	--stop-old-lead could not read the lead file, or its first ps read failed; says which	internal/tidy/oldstop.go:StopOldLeads	cmd/swarm/tidy_stop_test.go
 unblock	0	blocked stories whose parents are done were made ready	cmd/swarm/unblock.go:unblockCmd	tests/backlog_test.sh,tests/board_state_test.sh

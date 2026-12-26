@@ -29,7 +29,8 @@ const tidyCmdBoardDie = "tidy: --board takes nothing after it (swarm.sh tidy --b
 const tidyCmdHerdrBound = 10 * time.Second
 
 // runTidy is `tidy [--yes]` and `tidy --board`, as bin/swarm.sh's tidy branch runs them, and
-// `tidy --stop-old-lead` (tidy_stop.go), which takes any call that holds its flag. --board, with
+// `tidy --stop-old-lead` (tidy_stop.go) and `tidy --delete-origin` (tidy_origin.go), each of which takes
+// any call that holds its flag. --board, with
 // nothing after it, is tidy.Board, and runs no herdr check; anything after it dies. Any other form dies
 // outside herdr with require_herdr's line, then runs tidy.Panes and, unless Panes died, tidy.Worktrees,
 // whose exit is the run's; --yes as the first argument closes and removes, and any other first argument
@@ -39,6 +40,9 @@ const tidyCmdHerdrBound = 10 * time.Second
 func runTidy(c *call, args []string, closers tidy.Closers) int {
 	if tidyStopAsked(args) {
 		return tidyStopForm(c, args)
+	}
+	if tidyOriginAsked(args) {
+		return tidyOriginForm(c, args)
 	}
 	if len(args) > 0 && args[0] == tidyCmdBoard {
 		return tidyCmdBoardForm(c, args)
