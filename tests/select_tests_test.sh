@@ -21,7 +21,7 @@
 # --functions names the bin/ functions and dispatch arms a change reaches,
 # from both sides of the diff, and the functions that run a changed .py; a line in no function, or a
 # .py no function runs, gives full. A Go file under cmd/ selects the Go row's tests, one under internal/merge/
-# or the _poll-cache entry ci_gate_cases_test.sh and poll_cache_lock_test.sh beside them, and a marker under bin/ported/ the tests that read the markers. Last,
+# or the _poll-cache entry ci_gate_cases_test.sh, merge_asked_test.sh and poll_cache_lock_test.sh beside them, and a marker under bin/ported/ the tests that read the markers. Last,
 # --check-map: it names each unmapped path under bin/, scripts/, commands/, hooks/ and docs/, and each
 # unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test, and passes the
 # real repo's ls-files.
@@ -258,12 +258,12 @@ check "a Go file selects doc_check_test.sh, which checks the docs that name Go p
 check "a dropped-lines Go file selects the tests that drive its check (dropped_lines_test.sh, dropped_holds_test.sh, merge_rules_test.sh, merge_rules_gates_test.sh and nopy_test.sh) beside the Go row's, as its row comes first" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/dropped_diff.go; ${commit}")" \
   "$(lines tests/dropped_lines_test.sh tests/dropped_holds_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/nopy_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
-check "a change to ci_gate's Go alone selects ci_gate_cases_test.sh, which runs its case files on the binary, beside the Go floor, and no other" \
+check "a change to ci_gate's Go alone selects ci_gate_cases_test.sh, which runs its case files on the binary, with the merge row's tests, beside the Go floor, and no other" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/cigate.go; ${commit}")" \
-  "$(lines tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
+  "$(lines tests/ci_gate_cases_test.sh tests/merge_asked_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
 check "a change to the _poll-cache entry alone selects poll_cache_lock_test.sh, which runs its command form and lock, with the merge row's tests, and no other" \
   "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/pollcache.go; ${commit}")" \
-  "$(lines tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
+  "$(lines tests/ci_gate_cases_test.sh tests/merge_asked_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
 check "a marker under bin/ported/ selects the tests that read the markers, binary_dispatch_test.sh and the port list tests, and no other" \
   "$(sel "mkdir -p bin/ported && : > bin/ported/x; ${commit}")" \
   "$(lines tests/doc_check_test.sh tests/skill_test.sh tests/port_names_test.sh tests/events_test.sh tests/binary_dispatch_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh)"
