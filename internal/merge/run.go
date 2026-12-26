@@ -198,7 +198,7 @@ func (r *runState) each(ctx context.Context, steps []runStep) runResult {
 }
 
 // steps are merge_pr's steps after the parse up to the method read, each on the routes and settings
-// bash runs it on, and on an --asked-file run, which bash never had, AskedPlugin and BoardCosts too.
+// bash runs it on, and AskedPlugin, which bash never had, on an --asked-file run.
 func (r *runState) steps() []runStep {
 	s, route := r.s, r.route
 	asked := s.Asked != nil && s.Asked()
@@ -215,7 +215,7 @@ func (r *runState) steps() []runStep {
 	add(true, runNote(s.CostsNote))
 	add(route == "", runNote(s.PullForward))
 	add(true, runWhy(s.HeadCheck))
-	add(asked, runWhy(s.AskedPlugin))
+	add(s.Asked != nil && s.Asked(), runWhy(s.AskedPlugin))
 	add(route == "" || route == LeadFlag, runHeld(s.StoryFiles))
 	add(route != runRelease, runWhy(s.EpicGuard))
 	add(route != runRelease, runHeld(s.DroppedHold))

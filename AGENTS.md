@@ -300,7 +300,7 @@ gofmt -l .                                  # must print nothing
 go vet ./...
 errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change
 go test ./...
-scripts/select-tests.sh --run               # start it in the background before codex; commit after a clean codex round, push without waiting for it; at JOBS=4
+scripts/select-tests.sh --run               # start it in the background after the push; commit and push right after a clean codex round; at JOBS=4
                                             # it never runs the full suite: it names each changed file that would select every test,
                                             # which CI's full run covers, and runs the tests for the rest
 # make test                                # optional, the whole suite: every tests/*_test.sh: in parallel, SLOW files first, SERIAL ones alone
@@ -313,8 +313,9 @@ scripts/select-tests.sh --run               # start it in the background before 
 claude plugin validate .
 ```
 
-Start `scripts/select-tests.sh --run` in the background, then run the codex loop until a round is clean, commit, and push without waiting for the run to end.
-If a file fails later, fix it and push again.
+Do the mutation proofs, then run the codex loop until a round is clean, commit, push and open the draft PR at once, with no test, build or check between that round and the push.
+Then start `scripts/select-tests.sh --run` in the background: it also builds the branch merged with its Go siblings.
+If a file or a build fails, fix it and push again.
 It never runs the full suite, even for a file the
 map does not know.
 When the tests it selects are over half of `tests/*_test.sh`, it runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, names the changed files that pulled in the most, and exits 0.

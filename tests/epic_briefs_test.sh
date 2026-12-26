@@ -190,8 +190,8 @@ rm -f "${ROOT}/head"
 # The builder brief (_brief) of f1, whose worktree lacks scripts/select-tests.sh (only svc's own
 # checkout has it), then has it: the brief starts the change's tests in the background
 # (select-tests.sh only where the builder works), and no self-matching pgrep poll.
-selected="Start the tests mapped to the change (\`scripts/select-tests.sh --run\`) in the background before you run codex-review, and let CI run the full suite."
-own="Start the project's own tests for the change in the background before you run codex-review, and let CI run the full suite."
+selected="After the push, start the tests mapped to the change (\`scripts/select-tests.sh --run\`) in the background (Bash run_in_background)."
+own="After the push, start the project's own tests for the change in the background (Bash run_in_background)."
 nopoll="Never poll with a \`pgrep -f\` pattern that matches the poll's own command line or another poll's: such a loop finds itself or its twin and never ends. Poll the PIDs you recorded with \`ps -p <pids>\` (a later step's shell cannot \`wait\` on them), and find load by its \`f1-load\` marker with the bracketed pattern above, keeping the bare marker out of the poll's own command."
 mkdir -p "${ROOT}/svc/scripts"; : > "${ROOT}/svc/scripts/select-tests.sh"
 plain="$(run _brief f1 | tr -s '[:space:]' ' ')"
@@ -202,10 +202,11 @@ check "a worktree without scripts/select-tests.sh (its repo's checkout has one):
 check "a worktree with scripts/select-tests.sh: the brief starts select-tests.sh --run in the background, and not the project's own tests" "yes|no" \
   "$(has "${selected}" "${withsel}")|$(grep -qF "${own}" <<< "${withsel}" && echo yes || echo no)"
 # The builder's push order, in the whole brief of each mode: codex on, codex = off and builder_codex = off,
-# with stall_minutes = 45. Each mode's brief starts the tests, reaches a clean round (codex on) or its
-# stand-in (the change's own test files, or stall_minutes, in the off modes), commits, then pushes, and
-# leaves the run going. If a sentence goes back to holding the first push until the tests pass while
-# codex is on, puts the commit before the clean round, drops a skip's stand-in, or stops naming the
+# with stall_minutes = 45. With codex on the brief reaches a clean round, commits, pushes, then starts the
+# tests; the off modes start them first and wait on the stand-in (the change's own test files, or
+# stall_minutes). Each leaves the run going. If a sentence goes back to starting the tests before the first
+# push, or holding it until they pass, while codex is on, puts the commit before the clean round, drops a
+# skip's stand-in, or stops naming the
 # config's stall_minutes, a builder sits on clean work (the unpushed: line) or pushes unreviewed: this goes red.
 # in_order <text> <phrase>... — "in order" when each phrase is in <text>, each after the one before it.
 in_order() {
@@ -219,9 +220,10 @@ in_order() {
 }
 files45="the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (45 minutes)"
 leave45="Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a file fails later, fix it, commit and push. After review fixes, start the tests mapped to the change (\`scripts/select-tests.sh --run\`) again in the background, and commit and push once ${files45}, leaving the rest of the run going."
+leave45_on="${leave45/which files had passed and that the run was still going/that the run starts after the push}"
 stoprun="Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill the select-tests.sh or make you started by its PID (\`kill <pid>\`, never \`-9\`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
 start_off="Start the tests mapped to the change (\`scripts/select-tests.sh --run\`) in the background, and let CI run the full suite."
-order_on="Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR without waiting for that test run to end."
+order_on="Do the mutation proofs, and any check this brief asks for before the PR opens, before you start a codex round, and let CI run the full suite. Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR at once: run no test, build or check between that round and the push."
 order_off="Go in this order: wait until ${files45}, commit, then push and open the PR without waiting for the rest of the run."
 loop_on="before committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the loop in the PR body."
 skip_on="or \"codex skipped: unreachable\" when codex could not reach its provider. That skip line stands in for the clean round: commit, then push and open the PR."
@@ -235,8 +237,8 @@ printf '%s\n' "stall_minutes = 45" "builder_codex = off" > "${p}/.claude/swarm/c
 mode_bc="$(run _brief f1 | tr -s '[:space:]' ' ')"
 : > "${p}/.claude/swarm/config"
 rm -r "${ROOT}/svc-wt/f1/scripts"
-check "codex on: the brief runs codex before committing, starts the tests, then a clean round, commit and push, leaves the run going and stops only other runs" "in order|no" \
-  "$(in_order "${mode_on}" "${loop_on}" "${skip_on}" "${dnr_on}" "${fb_on}" "${selected}" "${order_on}" "${leave45}" "${stoprun}")|$(grep -qF 'push once they pass' <<< "${mode_on}" && echo yes || echo no)"
+check "codex on: the brief runs codex before committing, then a clean round, commit and push, starts the tests after the push, leaves the run going and stops only other runs" "in order|no" \
+  "$(in_order "${mode_on}" "${loop_on}" "${skip_on}" "${dnr_on}" "${fb_on}" "${order_on}" "${selected}" "${leave45_on}" "${stoprun}")|$(grep -qF 'push once they pass' <<< "${mode_on}" && echo yes || echo no)"
 check "codex on: each skip ending (usage limit, rate limit, timed out, unreachable, did not review) and a fallback's review say what stands in for the clean round, then commit and push" "yes|yes|yes|yes" \
   "$(has "says \"codex skipped: usage limit\", \"codex skipped: rate limit\" or \"codex skipped: timed out\", ${skip_on}" "${mode_on}")|$(has "${dnr_on}" "${mode_on}")|$(has "${fb_on}" "${mode_on}")|$(has "${order_on}" "${mode_on}")"
 check "codex = off: the brief starts the tests, names the change's own tests and stall_minutes (45) as the stand-in, then commit and push, and runs no codex" "in order|0" \
@@ -596,7 +598,7 @@ rm -f "${b}"/stories/r[04]-*.md "${b}"/stories/s4-*.md "${b}/stories/sub1.md" "$
 # the package, but gs2 depends on it) are no siblings. gs7's branch is on origin only, pushed from
 # another clone and never fetched here: the brief, which reads only this clone, leaves it out, and
 # --refs, which asks origin first, names it. --refs names each sibling's origin branch, then
-# origin/main. gs4, a Go story with no sibling, still gets the build-before-push rule; a story whose
+# origin/main. gs4, a Go story with no sibling, still gets the build-after-push rule; a story whose
 # touches name no .go file gets no sibling text. If story_brief drops the lines or the rule, or
 # _go-siblings stops matching by package, by a started build or by origin's branches, this goes red.
 item "${b}" stories/gs1.md "status: ready" "kind: code" "repo: svc" "touches: [internal/x/a.go]"
@@ -616,8 +618,8 @@ check "a Go story's brief names its started sibling in the same package, and no 
 check "_go-siblings --refs names each sibling's origin branch, one this clone never fetched too, then origin/main" "origin/story/gs1 origin/story/gs7 origin/main" \
   "$(run _go-siblings gs2 --refs | tr '\n' ' ' | sed 's/ $//')"
 gs4brief="$(run _brief gs4)"
-check "a Go story with no sibling gets no sibling line, and still the build-before-push rule" "0|yes" \
-  "$(grep -c '^sibling ' <<< "${gs4brief}" || true)|$(has "build your branch merged with each ref \`swarm.sh _go-siblings gs4 --refs\` prints then" "${gs4brief}")"
+check "a Go story with no sibling gets no sibling line, and still the build-after-push rule" "0|yes" \
+  "$(grep -c '^sibling ' <<< "${gs4brief}" || true)|$(has "After you push, build your branch merged with each ref \`swarm.sh _go-siblings gs4 --refs\` prints then" "${gs4brief}")"
 check "a story with no .go file in its touches gets no sibling text" "0" "$(run _brief gs6 | grep -c 'Go package\|_go-siblings' || true)"
 # The building reference has the item as its own paragraph, naming the line form the brief prints: if
 # the item goes, or names another form, this goes red.
