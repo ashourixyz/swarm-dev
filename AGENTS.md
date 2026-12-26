@@ -52,6 +52,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - While a check a base requires is red at its head (any check, when it requires none), or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `tests/merge_test.sh`'s red base cases hold this.
 - With `merge = human` (the default), never merge: the user does.
   Two exceptions: a PR whose agreed HLD grants `merge` (`swarm.sh grants <PR URL>`), and the version bump when every story merged since the last tag is under an HLD that grants `release`.
+  A third is the lead's alone: a PR the user asked it to merge in this session, with `swarm.sh merge --asked-file`.
   Otherwise `swarm.sh review <slug> <PR URL>` hands the PR to the user.
 - Never accept the trust prompt for the user: if `swarm.sh` says "Claude Code does not trust <folder> yet", ask them to run `claude` there and accept the prompt. Never accept it for them, and never edit `~/.claude.json`.
 - If `swarm.sh` is missing, the user runs `claude plugin marketplace add ashourixyz/swarm-dev` and `claude plugin install swarm-dev@swarm-dev`, then restarts Claude Code.

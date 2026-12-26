@@ -187,8 +187,10 @@ func protectedHoldShort(s string) string {
 	return s[:min(len(s), protectedHoldShortSHA)]
 }
 
-// ProtectedHoldGrantReads are the grant step's reads.
+// ProtectedHoldGrantReads are the grant step's reads, and whether the user asked for the merge.
 type ProtectedHoldGrantReads struct {
+	// Asked is an --asked-file run, which goes past the hold on a PR no grant covers.
+	Asked bool
 	// HLD is the grant read, PRHLD.Find on the PR pinned at its head and base: the one agreed HLD file
 	// over it, or "" for none with Find's Held, its text and whether it is a protected path's
 	// (Held.ProtectedPath). Its error is a *PRHLDMoved for a PR whose head or base moved off the pin;
@@ -205,10 +207,16 @@ type ProtectedHoldGrantReads struct {
 // money hold. So a protected path the grant read missed, written in another case of letters, waits on
 // the user unless merge_protected lifts it. A PR no grant covers is refused as such
 // (protectedHoldGrantWhy), with no hold= field, and its protected hold never runs, so it never logs a
-// lifted line.
+// lifted line. Under Asked such a PR says and logs AskedGrantLine and goes on to the holds after it; one
+// whose head or base moved off the pin is refused all the same.
 func ProtectedHoldGrant(pr ProtectedHoldPR, reads ProtectedHoldGrantReads, io ProtectedHoldIO) ProtectedHoldOutcome {
-	if why := protectedHoldGrantWhy(pr, reads); why != "" {
-		return ProtectedHoldOutcome{Refusal: why}
+	if why, moved := protectedHoldGrantWhy(pr, reads); why != "" {
+		if moved || !reads.Asked {
+			return ProtectedHoldOutcome{Refusal: why}
+		}
+		line := AskedGrantLine(pr.Target)
+		io.Say(line)
+		io.Event([]string{protectedHoldEventKind, pr.Target, line})
 	}
 	if pr.Kept {
 		if out := ProtectedHold(pr, io); out.Refusal != "" {
@@ -223,29 +231,29 @@ func ProtectedHoldGrant(pr ProtectedHoldPR, reads ProtectedHoldGrantReads, io Pr
 // HLD over it at the pinned head and base grants merge. A PR whose head or base moved, one whose HLD
 // cannot be told, an HLD whose grants: cannot be read, and an HLD whose grants do not hold the word
 // merge (merges is not it) each wait, saying which. So does a PR under no HLD, naming Find's reason
-// when that is a protected path (protectedHoldWaitsFor).
-func protectedHoldGrantWhy(pr ProtectedHoldPR, reads ProtectedHoldGrantReads) string {
+// when that is a protected path (protectedHoldWaitsFor). moved says why names a moved head or base.
+func protectedHoldGrantWhy(pr ProtectedHoldPR, reads ProtectedHoldGrantReads) (why string, moved bool) {
 	hld, held, protected, err := reads.HLD()
-	var moved *PRHLDMoved
+	var off *PRHLDMoved
 	switch {
-	case errors.As(err, &moved) && moved.Head != pr.Head:
-		return "the head of " + pr.URL + " is " + protectedHoldShort(moved.Head) + ", not " + protectedHoldShort(pr.Head) +
-			", so no grant covers it: review the new head"
-	case errors.As(err, &moved):
-		return "the base of " + pr.URL + " is " + moved.Base + ", not " + pr.Base + ", so no grant covers it: review it against " + moved.Base
+	case errors.As(err, &off) && off.Head != pr.Head:
+		return "the head of " + pr.URL + " is " + protectedHoldShort(off.Head) + ", not " + protectedHoldShort(pr.Head) +
+			", so no grant covers it: review the new head", true
+	case errors.As(err, &off):
+		return "the base of " + pr.URL + " is " + off.Base + ", not " + pr.Base + ", so no grant covers it: review it against " + off.Base, true
 	case err != nil:
-		return "cannot tell which HLD " + pr.URL + " is under, so it waits on the user's merge"
+		return "cannot tell which HLD " + pr.URL + " is under, so it waits on the user's merge", false
 	case hld == "":
-		return protectedHoldWaitsFor(pr.URL, held, protected)
+		return protectedHoldWaitsFor(pr.URL, held, protected), false
 	}
 	grants, err := reads.Grants(hld)
 	if err != nil {
-		return "the grants: of " + hld + " cannot be read, so " + pr.URL + " waits on the user's merge"
+		return "the grants: of " + hld + " cannot be read, so " + pr.URL + " waits on the user's merge", false
 	}
 	if !slices.Contains(grants, protectedHoldGrantMerge) {
-		return protectedHoldWaitsFor(pr.URL, "", false)
+		return protectedHoldWaitsFor(pr.URL, "", false), false
 	}
-	return ""
+	return "", false
 }
 
 // protectedHoldWaitsFor is merge_grant's line for a PR no HLD grant covers: under no HLD for a protected

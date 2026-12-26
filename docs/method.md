@@ -60,6 +60,7 @@ Three parties do the work, and the plan decides which one does each step, not th
   stories are all under HLDs that grant it, with `swarm.sh merge`. A `costs: money` PR still waits for you.
   A story PR opens as a draft, which GitHub will not merge, and goes ready for review only once its review passes, so the story PRs you can merge are the reviewed ones.
   With `codex = off` or `builder_codex = off`, a story PR opens ready, since a review bot may skip a draft.
+  Under `merge = human` you can ask the lead to merge one PR that no grant covers: it runs `swarm.sh merge --asked-file` with your words.
 - **The lead** is your Claude Code session, the one you run `/swarm-dev:swarm` in. It supervises,
   reviews and runs `lead` stories, never the agents' work. Its messages to agents go through
   `swarm.sh tell`, never a bare `herdr agent prompt`, and when the board is in the project's repo its

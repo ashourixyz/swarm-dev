@@ -118,6 +118,43 @@ refused "no --asked-file, a files read that fails" "held: s ${UNREAD}"
 # --- lift cases
 
 # --- human lift cases
+# merge = human, and no HLD over story s's PR grants merge, so a plain merge waits on the user.
+GRANT="asked: s has no merge grant it could read under merge = human, lifted on the user's words"
+WAITS="${URL} waits on the user's merge (merge = human, and no HLD grants merge for it)"
+# human_merges <what> — the last merge exited 0 and ran gh pr merge once, and its merge lines, each with the
+# words, are the grant line and then ok.
+human_merges() {
+  is "$1: exits 0" 0 "${rc}"
+  is "$1: gh pr merge ran once" 1 "$(grep -c '^pr merge' "${ROOT}/gh.log" || true)"
+  check "$1: says the grant line" said "${GRANT}"
+  is "$1: the grant line, then ok, each with the words" "merge s ${GRANT}|${WORDS}
+merge s ok|${WORDS}" "$(asked_lines)"
+}
+fresh "merge = human"; merge --asked-file "${TYPED}" "${URL}"
+human_merges "merge = human, no HLD, --asked-file"
+fresh "merge = human"; merge "${URL}"
+refused "merge = human, no HLD, no --asked-file" "${WAITS}"
+granted "merge, deploy"; merge --asked-file "${TYPED}" "${URL}"
+human_merges "merge = human, an HLD whose grants: cannot be read, --asked-file"
+granted stories; merge --asked-file "${TYPED}" "${URL}"
+human_merges "merge = human, an HLD that grants no merge, --asked-file"
+granted stories; merge "${URL}"
+refused "merge = human, an HLD that grants no merge, no --asked-file" "${WAITS}"
+
+# The PR moves once the head's checks are read, after merge pinned it.
+fresh "merge = human"; echo "${H2}" > "${FX}/move-head"; merge --asked-file "${TYPED}" "${URL}"
+refused "merge = human, --asked-file, the head moved" "the head of ${URL} is ${H2:0:7}, not ${H1:0:7}, so no grant covers it: review the new head"
+fresh "merge = human"; echo "echo dev > '${FX}/base'" > "${FX}/on-checks"; merge --asked-file "${TYPED}" "${URL}"
+refused "merge = human, --asked-file, the base moved" "the base of ${URL} is dev, not main, so no grant covers it: review it against dev"
+
+# A protected path keeps its own hold after the grant line.
+HELD="held: s changes hooks/x, which only the user merges; the user merges it"
+fresh "merge = human"; echo '[{"filename":"hooks/x","status":"modified"}]' > "${FX}/files"; merge --asked-file "${TYPED}" "${URL}"
+is "merge = human, --asked-file, a PR that changes hooks/x: exits non-zero" 1 "${rc}"
+check "merge = human, --asked-file, a PR that changes hooks/x: no pr merge" not_merged
+is "merge = human, --asked-file, a PR that changes hooks/x: the grant line, then the protected hold" "merge s ${GRANT}
+merge s ${HELD}" "$(events)"
+rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
 # --- unlisted cases
 

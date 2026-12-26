@@ -362,6 +362,52 @@ func TestProtectedHoldGrant(t *testing.T) {
 	}
 }
 
+// An --asked-file run. If a no-grant why still refuses, goes on without its line, or skips the protected
+// hold or the money hold after it, its case goes red. So does a head or base that moved off the pin and is
+// let through, or a PR a grant covers that says the line.
+func TestProtectedHoldGrantAsked(t *testing.T) {
+	line := AskedGrantLine("s")
+	lifted := func(reads ...string) protectedHoldWant {
+		return protectedHoldWant{calls: append(reads, "say", "event", "own", "record", "money"), records: []string{""}, lifted: line}
+	}
+	hld := func(grants ...string) func(*protectedHoldLog) {
+		return func(l *protectedHoldLog) { l.hld, l.grants = protectedHoldTestHLD, grants }
+	}
+	fails := func(err error) func(*protectedHoldLog) { return func(l *protectedHoldLog) { l.hldErr = err } }
+	for _, c := range []struct {
+		name, file string
+		reads      func(*protectedHoldLog)
+		want       protectedHoldWant
+	}{
+		{"no HLD", "bin/x.sh", func(*protectedHoldLog) {}, lifted("hld")},
+		{"an HLD it cannot tell", "bin/x.sh", fails(errors.New("grants: a story on the board cannot be read")), lifted("hld")},
+		{"grants it cannot read", "bin/x.sh", func(l *protectedHoldLog) {
+			l.hld, l.grantsErr = protectedHoldTestHLD, errors.New("grants: [merge")
+		}, lifted("hld", "grants")},
+		{"grants epics and stories", "bin/x.sh", hld("epics", "stories"), lifted("hld", "grants")},
+		{"no HLD for a protected path: the line, then its hold", "hooks/x.sh", func(l *protectedHoldLog) {
+			h := prHLDProtectedHeld("o/r", "hooks/x.sh", Own)
+			l.held, l.protected = h.String(), h.ProtectedPath()
+		}, protectedHoldWant{calls: []string{"hld", "say", "event", "own", "record"}, records: []string{"hooks/x.sh"}, lifted: line,
+			refusal: protectedHoldHeldFor("hooks/x.sh", ""), hold: ProtectedHoldKind}},
+		{"the head moved", "bin/x.sh", fails(&PRHLDMoved{Head: "0123456789abcdef0123456789abcdef01234567", Base: "main"}),
+			protectedHoldWant{calls: []string{"hld"}, refusal: "the head of " + protectedHoldTestURL + " is 0123456, not abcdef0, so no grant covers it: review the new head"}},
+		{"the base moved", "bin/x.sh", fails(&PRHLDMoved{Head: protectedHoldTestHead, Base: "release"}),
+			protectedHoldWant{calls: []string{"hld"}, refusal: "the base of " + protectedHoldTestURL + " is release, not main, so no grant covers it: review it against release"}},
+		{"a grant covers it: no line", "bin/x.sh", hld("merge"), protectedHoldWant{calls: []string{"hld", "grants", "own", "record", "money"}, records: []string{""}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pr := protectedHoldTestPR("off", 0, "modified "+c.file)
+			pr.Kept = true
+			l := &protectedHoldLog{t: t, pr: pr}
+			c.reads(l)
+			reads := l.reads()
+			reads.Asked = true
+			c.want.check(t, l, ProtectedHoldGrant(pr, reads, l.io()))
+		})
+	}
+}
+
 // The fix: under merge = human, a PR the grant read, Find itself, puts under no HLD for a protected path
 // is refused naming Find's reason, the one `swarm.sh grants <PR URL>` prints after `held: `, and not
 // "no HLD grants merge for it". If the grant step drops that reason, or Find stops marking it, these go

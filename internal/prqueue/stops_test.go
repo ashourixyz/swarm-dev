@@ -342,3 +342,19 @@ func TestStopsAskedWords(t *testing.T) {
 		}
 	}
 }
+
+// If merge's line for going past the no-grant hold read as one that hands the PR to the user, a PR whose
+// last merge line it is would be left off the lead's list as the user's: red. It goes through the events
+// writer and is read back from the file.
+func TestStopsAskedGrantLine(t *testing.T) {
+	dir, s := stopsToldTestProject(t)
+	s.Merge = stopsMergeAgent
+	log := events.New(store.Files{}, dir, dir, os.Stderr)
+	line := merge.AskedGrantLine("told-review")
+	if err := log.Append(s.Now, "merge", "told-review", line, merge.AskedField("merge it")); err != nil {
+		t.Fatal(err)
+	}
+	if s.UserMerges(s.Board + "/stories/told-review.md") {
+		t.Errorf("%q as the last merge line: UserMerges = true, want false", line)
+	}
+}
