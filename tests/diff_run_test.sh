@@ -30,6 +30,7 @@
 # opened time one second off in b's code is still red.
 # (9) A fixture's build gets <root>/claude-config as CLAUDE_CONFIG_DIR, the caller's HOME and none of the
 # caller's SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR, on both trees.
+# (10) A git-checkout tree's binary is built before its first fixture; a build that fails stops the run.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -409,6 +410,33 @@ if SWARM_GH_CACHE="${ROOT}/gh-cache" CLAUDE_PROJECTS_DIR="${ROOT}/projects" run 
     else bad "a fixture's build gets <root>/claude-config, the caller's HOME and no SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR (${side})" "CLAUDE_CONFIG_DIR '${cfg}' (want '${want_cfg}'), HOME '${home}', SWARM_GH_CACHE '${cache}', CLAUDE_PROJECTS_DIR '${projects}'"; fi
   done
 else bad "a fixture's build gets <root>/claude-config, the caller's HOME and no SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR" "$(cat "${ROOT}/why")"; fi
+
+# (10) A git-checkout tree's binary is built before its first fixture, and a tree with no .git is not:
+# the fixture's command checks <tree>/swarm is an executable file, and prints built or missing. Both
+# trees are a .git folder, binary.sh and a Go module of one empty main, so binary_path builds them;
+# GOFLAGS=-buildvcs=false, as the .git folder is no repository for go to stamp the build from.
+printf 'fx_probe_tree_built() {\n  FX_CMD=(bash -c %q _ "${TREE}")\n}\n' \
+  '[[ -f "$1/swarm" && -x "$1/swarm" ]] && echo built || echo missing' >> "${A}/tests/diff_fixtures_probe.sh"
+mk_git_tree() {
+  mkdir -p "$1/.git" "$1/bin/lib" "$1/cmd/swarm"
+  cp "${REPO}/bin/lib/binary.sh" "$1/bin/lib/"
+  printf 'module probe\n\ngo 1.21\n' > "$1/go.mod"
+  printf 'package main\n\nfunc main() {}\n' > "$1/cmd/swarm/main.go"
+}
+G1="${ROOT}/g1" G2="${ROOT}/copies/g2"
+mk_git_tree "${G1}"; mk_git_tree "${G2}"
+KEEP="${ROOT}/keep-built"
+if GOFLAGS=-buildvcs=false run 0 --keep "${KEEP}" "${G1}" "${G2}" probe_tree_built > "${ROOT}/why"; then
+  for side in a b; do
+    if [[ "$(cat "${KEEP}/probe_tree_built/${side}/stdout")" == built ]]; then ok "a git-checkout tree's binary is built before its first fixture (${side})"
+    else bad "a git-checkout tree's binary is built before its first fixture (${side})" "stdout: $(cat "${KEEP}/probe_tree_built/${side}/stdout")"; fi
+  done
+else bad "a git-checkout tree's binary is built before its first fixture" "$(cat "${ROOT}/why")"; fi
+rm -rf "${KEEP}"
+# A tree whose build fails stops the run, exit 2, naming the tree (by its tail: the run prints the real path).
+printf 'package main\n\nfunc main() { broken }\n' > "${G2}/cmd/swarm/main.go"; rm -f "${G2}/swarm"
+if GOFLAGS=-buildvcs=false run 2 "${G1}" "${G2}" probe_tree_built > "${ROOT}/why" && grep -qF "BUILD-FAIL tree " "${ROOT}/out" && grep -qF "/copies/g2: its binary did not build" "${ROOT}/out"; then ok "a tree whose binary does not build stops the run, naming the tree"
+else bad "a tree whose binary does not build stops the run, naming the tree" "$(cat "${ROOT}/why")"; fi
 
 # The workflow's shard list is 1 to N, each once, N being the one its SHARD names.
 wf="${REPO}/.github/workflows/diff-run.yml"
