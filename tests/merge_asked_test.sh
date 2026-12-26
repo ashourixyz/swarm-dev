@@ -170,12 +170,13 @@ printf '{"committer":{"login":"web-flow"},"commit":{"verification":{"verified":t
 printf '{"commit":{"sha":"%s"}}\n' "${TIP}" > "${FX}/basehead"; XF='{"files":[{"filename":"bin/x.sh","status":"modified","sha":"x1"}]}'
 echo "${XF}" > "${FX}/compare.${H1}...${H2}"; echo "${XF}" > "${FX}/compare.${H1}...${TIP}"
 echo '{"files":[{"filename":"bin/pr.sh","status":"modified","sha":"p1"}]}' > "${FX}/compare.${TIP}...${H1}"
+echo '{"ahead_by":0,"files":[]}' > "${FX}/behind.${H2}"
 checks "${FX}/${H2}.checks" "$(run test completed success)"; statuses "${FX}/${H2}.status"
 echo "echo MERGED > '${FX}/state'" > "${FX}/on-checks.${H2}"; ask
 is "unlisted, merged elsewhere: exits 0, its last line under the URL" "0|merge ${URL} merged elsewhere" "${rc}|$(events | tail -1)"
 check "unlisted, merged elsewhere: no pr merge" not_merged
 check "unlisted, merged elsewhere: no reconcile" no_reconcile
-rm "${P}/docs/stories/t.md"
+rm -f "${P}/docs/stories/t.md"
 
 unlisted; merge "${URL}"
 refused "unlisted, no --asked-file" "no story or epic lists ${URL} on its prs: line"
@@ -233,7 +234,7 @@ unlisted; echo '[{"filename":"docs/epics/e1.md","status":"modified"}]' > "${FX}/
 fx_at e1.md main "status: draft"; fx_at e1.md "${H1}" "status: active"; ask
 stopped "unlisted, sets an epic active with no ticket" "sets e1 active with no ticket"
 unlisted; checks "${FX}/${H1}.checks" "$(run test completed failure)"; ask
-stopped "unlisted, a red head" "test"
+stopped "unlisted, a red head" "the head ${H1:0:7} is not green: "
 unlisted; echo '[{"filename":".claude-plugin/plugin.json","status":"modified"}]' > "${FX}/files"; ask
 stopped "unlisted, changes plugin.json" "${BUMP}"
 unlisted; echo true > "${FX}/draft"; ask
