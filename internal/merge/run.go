@@ -100,7 +100,8 @@ type RunSteps struct {
 	DroppedHold func(ctx context.Context) (target, refusal, hold string)
 	// Grant is merge_grant then grant_protected, under merge = human on every route but --release.
 	Grant func(ctx context.Context) (target, refusal, hold string)
-	// BoardCosts is the costs check on --board and --lead: a diff that changes a costs: line.
+	// BoardCosts is the costs check on --board, --lead and an --asked-file run, whose PR may be a board
+	// one: a diff that changes a costs: line.
 	BoardCosts func(ctx context.Context) (target, refusal, hold string)
 	// Methods is ci_gate methods: the repo's merge method, or none.
 	Methods func(ctx context.Context) (out string, code int)
@@ -197,9 +198,10 @@ func (r *runState) each(ctx context.Context, steps []runStep) runResult {
 }
 
 // steps are merge_pr's steps after the parse up to the method read, each on the routes and settings
-// bash runs it on, and AskedPlugin, which bash never had, on an --asked-file run.
+// bash runs it on, and on an --asked-file run, which bash never had, AskedPlugin and BoardCosts too.
 func (r *runState) steps() []runStep {
 	s, route := r.s, r.route
+	asked := s.Asked != nil && s.Asked()
 	var out []runStep
 	add := func(on bool, f runStep) {
 		if on {
@@ -213,13 +215,13 @@ func (r *runState) steps() []runStep {
 	add(true, runNote(s.CostsNote))
 	add(route == "", runNote(s.PullForward))
 	add(true, runWhy(s.HeadCheck))
-	add(s.Asked != nil && s.Asked(), runWhy(s.AskedPlugin))
+	add(asked, runWhy(s.AskedPlugin))
 	add(route == "" || route == LeadFlag, runHeld(s.StoryFiles))
 	add(route != runRelease, runWhy(s.EpicGuard))
 	add(route != runRelease, runHeld(s.DroppedHold))
 	add(s.Merge == runHuman && route != runRelease, runHeld(s.Grant))
 	add(s.Merge == runHuman && route != runRelease, runHeld(s.MoneyHold))
-	add(route == runBoard || route == LeadFlag, runHeld(s.BoardCosts))
+	add(route == runBoard || route == LeadFlag || asked, runHeld(s.BoardCosts))
 	return append(out, r.finalSteps()...)
 }
 

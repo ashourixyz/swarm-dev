@@ -320,6 +320,7 @@ With `--lead`, for a PR you opened that no story or epic lists, such as a config
 It runs only under `merge = agent`.
 Under `merge = human` it refuses, since no HLD's grant covers a PR outside every story, and you merge it.
 A PR that a story or epic lists on its `prs:` line is refused: merge that one without `--lead`.
+That holds for a `prs:` line that names the PR under the repo's old owner too.
 So is a PR on a `story/<slug>` branch, which is a builder's: run `swarm.sh review <slug> <PR URL>` first.
 Inside herdr it runs only from your own pane, never a conductor's or a review agent's.
 It prints `lead PR: no story or epic lists <PR URL>, so it merges as the lead's own` and logs it as a `merge` line under the URL.
@@ -381,6 +382,23 @@ A version bump merges only with `swarm.sh merge --release`, so once the head's c
 
 - A PR that changes, renames or removes `.claude-plugin/plugin.json`, in any case of letters: `--asked-file: <PR URL> changes .claude-plugin/plugin.json; a version bump merges with swarm.sh merge --release`.
 - A PR whose files it cannot read: `--asked-file: cannot tell whether <PR URL> changes .claude-plugin/plugin.json (its files at <sha> could not be read: <why>); a version bump merges with swarm.sh merge --release`.
+
+A PR that no story or epic lists merges on the user's words too, though no review agent has read it.
+Merge prints `asked: no story or epic lists <PR URL>, lifted on the user's words`, logs that line under the URL, and then checks the PR as it checks a story PR.
+It must be able to read the whole board to know that nothing lists the PR, so it refuses these first:
+
+- A board it cannot read in full: `--asked-file: cannot read <path>, so whether a story or epic lists <PR URL> is unknown`.
+- An item that lists the same PR number under another owner, when gh cannot say which repo that is: `--asked-file: cannot read <path> (gh cannot say which repo <owner/repo> is now), so whether a story or epic lists <PR URL> is unknown`.
+- A PR that a story or epic lists while it is not in review: `<slug> is <status>, not review`.
+- A PR listed in a form a plain merge does not match, such as `[<PR URL>]`, upper case or the repo's old owner: `--asked-file: story <slug> lists <PR URL> on its prs: line, so it does not merge as unlisted` (`epic <slug>` for an epic).
+- A PR on a builder's branch: `--asked-file: <PR URL> is on story/<slug>, a builder's branch: run swarm.sh review <slug> <PR URL> first`.
+- A PR whose branch gh did not give: `--asked-file: gh named no head branch for <PR URL>, so whether it is a builder's is unknown`.
+
+Once the PR has merged, merge waits for CI on the merge commit.
+It runs no reconcile, since the PR has no item on the board.
+
+Every `--asked-file` run also reads the PR's diff, for a listed PR too.
+A diff that changes a `costs:` line is held as a `--board` PR's is, and one that gh cannot read is refused: `--asked-file: gh cannot read the diff of <PR URL>, so whether it changes a costs: line is unknown`.
 
 **A red base.** A story PR does not merge while its base is red, unless it is the fix.
 Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
@@ -1787,6 +1805,7 @@ Once a feature lands, no patch can go out until the next minor, which needs its 
 In swarm-dev's own repo, `swarm.sh merge` warns when it merges a story PR that will force this.
 Before the merge it prints `note: <slug> has no fix: true or port: true, so the next release after it is a minor`, and then merges as before.
 It reads the two keys from the story's front matter as the gate does.
+For a PR that `--asked-file` merges and no story lists, the note is `note: <PR URL> is in no story, so it has no fix: true or port: true, and the next release after it is a minor`.
 It prints no note for a story with either key set to `true`, or for a PR that changes only files under `tests/` and the board.
 There it also refuses, before the merge, the PR of a `port: true` story that changes a `tests/` file its touches do not list, since the gate would refuse the next patch over it ([§ Merging](#merging)).
 A read that fails refuses too, naming it.

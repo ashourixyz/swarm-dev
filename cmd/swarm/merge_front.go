@@ -25,6 +25,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 )
 
+// mergeFrontState is the board-state folder under the project, whose stories/ and epics/ hold the prs: lines
+// swarm.sh writes over the board's own.
+const mergeFrontState = "/.swarm/board-state/"
+
 // mergeFetchWait is DROPPED_FETCH_WAIT unless the test's SWARM_DROPPED_FETCH_WAIT is set: the pin's
 // fetch of the PR's head and base, and the rounds' Union.
 func mergeFetchWait() string { return mergeOr(os.Getenv(droppedCmdFetchEnv), droppedCmdFetchDefault) }
@@ -73,9 +77,13 @@ func (m *mergeRun) start(ctx context.Context) (claimed bool, head, base, refusal
 }
 
 // itemStep is RouteItem: the target merge's lines go under from now, and the item in review, its epic
-// and the files --board and --release read, kept for the steps after it.
+// and the files --board and --release read, kept for the steps after it. A PR an --asked-file run found
+// unlisted goes on only when the whole board says so (mergeFrontUnlisted), with its line said and logged.
 func (m *mergeRun) itemStep(ctx context.Context) (target, refusal string) {
 	found := merge.RouteItem(m.routeDeps(ctx), m.a, m.pr)
+	if found.Unlisted {
+		found.Why = m.mergeFrontUnlisted()
+	}
 	if found.Target != "" {
 		m.target = found.Target
 	}
@@ -83,7 +91,39 @@ func (m *mergeRun) itemStep(ctx context.Context) (target, refusal string) {
 		m.item = ""
 	}
 	m.epic, m.files = found.Epic, found.Files
+	if m.unlisted = found.Unlisted && found.Why == ""; m.unlisted {
+		line := merge.AskedUnlistedLine(m.a.URL)
+		m.say(line)
+		m.record(mergeName, m.target, line)
+	}
 	return found.Target, found.Why
+}
+
+// mergeFrontUnlisted is why the PR may not merge as one no story or epic lists, "" when it may
+// (AskedUnlistedWhy), over a read of the board that fails where the lookup's reads say nothing: each
+// folder of items and of their state listed, then each item's prs: line (leadPRListed).
+func (m *mergeRun) mergeFrontUnlisted() string {
+	f, in := m.c.frame, merge.AskedUnlisted{URL: m.a.URL, HeadRef: m.pr.HeadRef}
+	for _, root := range []string{f.board + "/", f.project + mergeFrontState} {
+		for _, kind := range leadPRFolders {
+			if dir := root + kind[0]; in.Unread == "" && !m.canList(dir) {
+				in.Unread = dir
+			}
+		}
+	}
+	if in.Unread != "" {
+		return merge.AskedUnlistedWhy(in)
+	}
+	listed, err := leadPRListed(m.c, m.a.URL)
+	var item *leadPRUnread
+	switch {
+	case errors.As(err, &item):
+		in.Unread = item.item + " (" + item.err.Error() + ")"
+	case err != nil:
+		in.Unread = "the board (" + err.Error() + ")"
+	}
+	in.Listed = listed
+	return merge.AskedUnlistedWhy(in)
 }
 
 // routeDeps is what the front reads through, under ctx.
@@ -182,10 +222,15 @@ func (m *mergeRun) originReads(ctx context.Context) merge.OriginReads {
 		Keep: func(origin, own string) { redScanKeep(c, origin, own) }}
 }
 
-// canList says a folder is not there, or is there and can be listed, as [[ ! -e d || ( -r d && -x d ) ]].
+// canList says a folder is not there, or is there and can be listed and searched, as
+// [[ ! -e d || ( -r d && -x d ) ]]. A folder whose Stat fails any other way, such as one under a folder
+// this user cannot search, may be there, so it cannot be listed.
 func (m *mergeRun) canList(dir string) bool {
 	if _, err := m.c.store.Stat(dir); err != nil {
-		return true
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	if _, err := m.c.store.Stat(dir + "/."); err != nil { // -x: an item in a folder with none reads as gone
+		return false
 	}
 	_, err := m.c.store.ReadDir(dir)
 	return err == nil

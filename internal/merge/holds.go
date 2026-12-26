@@ -1,10 +1,10 @@
 package merge
 
 // merge's money holds and its minor-release note, rule for rule from bin/lib/merge.sh: merge_hold,
-// costs_note, merge_pr's costs check on a --board or --lead PR, minor_note and port_unlisted. Every
-// read comes in as a func, called in bash's order and only where bash calls it, so this starts no
-// process. A refusal goes back as text with its hold kind, for merge's one refusal path, and each
-// events.tsv line goes to a recorder func. cmd/swarm/merge_reads.go gives the reads, and
+// costs_note, merge_pr's costs check on a --board or --lead PR (and an --asked-file run's), minor_note and
+// port_unlisted. Every read comes in as a func, called in bash's order and only where bash calls it, so
+// this starts no process. A refusal goes back as text with its hold kind, for merge's one refusal path,
+// and each events.tsv line goes to a recorder func. cmd/swarm/merge_reads.go gives the reads, and
 // the binary's merge (cmd/swarm/merge.go) runs it.
 
 import "strings"
@@ -90,9 +90,9 @@ func (l *HoldLifted) Note(target string, out HoldOut) {
 	l.line = ""
 }
 
-// HoldDiff is the --board and --lead costs check's PR and its reads.
+// HoldDiff is the --board, --lead and --asked-file costs check's PR and its reads.
 type HoldDiff struct {
-	Route string // the route's flag, --board or --lead, which starts the unreadable diff's refusal
+	Route string // the run's flag, --board, --lead or --asked-file, which starts the unreadable diff's refusal
 	URL   string // the PR's URL
 	// Diff is gh pr diff <n> --repo <repo> --color never under its deadline: the diff, or an error for
 	// a read that failed or timed out.
@@ -103,9 +103,9 @@ type HoldDiff struct {
 	Lifted func() bool
 }
 
-// HoldCostsDiff is merge_pr's costs check on a --board or --lead PR, which could lift a hold before
-// it merges (costs: money to none, or a story deleted). A diff it cannot read refuses, so it never
-// reads as one with no costs: line. The diff goes to Path as bash's here-string hands it on: its
+// HoldCostsDiff is merge_pr's costs check on a --board or --lead PR, or an --asked-file run's, which could
+// lift a hold before it merges (costs: money to none, or a story deleted). A diff it cannot read refuses,
+// so it never reads as one with no costs: line. The diff goes to Path as bash's here-string hands it on: its
 // trailing newlines cut, then one put back. A costs: line changed is held with hold=money, unless
 // costs_lifted, when it is printed and recorded under target with no hold field, as Note's line is.
 func HoldCostsDiff(d HoldDiff, target string, out HoldOut) HoldVerdict {
@@ -126,12 +126,12 @@ func HoldCostsDiff(d HoldDiff, target string, out HoldOut) HoldVerdict {
 	return HoldVerdict{Refusal: "held: " + d.URL + " changes a costs: line in " + p + "; the user merges it", Hold: HoldMoneyKind}
 }
 
-// HoldMinor is minor_note's story PR and its reads.
+// HoldMinor is minor_note's PR and its reads.
 type HoldMinor struct {
 	Story  string // the item in review's file, merge_pr's f
 	Board  string // the board's folder, BOARD
 	Repo   string // the PR's owner/repo
-	Target string // the story's slug, MERGE_TARGET
+	Target string // the story's slug, MERGE_TARGET, or an Unlisted PR's URL
 	// Rel is board_rel: the board's folder from the project root, ending in /, or "" for a board at the
 	// root, whose own paths (BoardPaths, board_paths) stand in for a folder.
 	Rel        string
@@ -146,41 +146,54 @@ type HoldMinor struct {
 	// Files is pinned_files: the PR's files at the pinned head, a "<status> <path>" line each, or an
 	// error for a read that failed.
 	Files func() (string, error)
+	// Unlisted is an --asked-file run's PR that no story or epic lists: it has no Story.
+	Unlisted bool
 }
 
 // HoldMinorNote is minor_note: before merge merges a story PR in this plugin's own repo, the note that
 // the story has neither fix: true nor port: true, so the retro gate refuses a patch after it and the
 // next release is a minor. It says nothing for an item that is not a story, a story file it cannot
 // read, a story with either key true, a PR in another repo, and a PR whose files are all under tests/
-// or on the board, one under tests/ at least, which the gate ships as a patch too. A failed read of
-// the files still says the note. It never refuses.
+// or on the board, one under tests/ at least, which the gate ships as a patch too. An Unlisted PR has no
+// story to hold either key, so it gets a note of its own, unless its files are all under tests/ or on the
+// board. A failed read of the files still says the note. It never refuses.
 func HoldMinorNote(m HoldMinor, out HoldOut) {
-	if !strings.HasPrefix(m.Story, m.Board+"/stories/") {
-		return
-	}
-	txt, err := m.Text(m.Story)
-	if err != nil {
-		return
-	}
-	for _, k := range []string{"fix", "port"} {
-		if m.IsTrue(txt, k) {
-			return
-		}
-	}
-	if !m.Own(m.Repo) {
+	note := holdMinorText(m)
+	if note == "" || !m.Own(m.Repo) {
 		return
 	}
 	if fl, err := m.Files(); err == nil && holdPatchOnly(m, fl) {
 		return
 	}
-	out.Say("note: " + m.Target + " has no fix: true or port: true, so the next release after it is a minor")
+	out.Say("note: " + m.Target + note)
+}
+
+// holdMinorText is the note's words after its target, or "" for an item the note says nothing of: one
+// that is not a story, a story file it cannot read, or a story with fix: or port: true.
+func holdMinorText(m HoldMinor) string {
+	if m.Unlisted {
+		return " is in no story, so it has no fix: true or port: true, and the next release after it is a minor"
+	}
+	if !strings.HasPrefix(m.Story, m.Board+"/stories/") {
+		return ""
+	}
+	txt, err := m.Text(m.Story)
+	if err != nil {
+		return ""
+	}
+	for _, k := range []string{"fix", "port"} {
+		if m.IsTrue(txt, k) {
+			return ""
+		}
+	}
+	return " has no fix: true or port: true, so the next release after it is a minor"
 }
 
 // holdPatchOnly reports whether every path of fl, pinned_files' lines, is under tests/ or on the board
-// (under Rel, or on BoardPaths for a board at the root), one under tests/ at least. A path anywhere
-// else ends the walk with false.
+// (under Rel, or on BoardPaths for a board at the root), one under tests/ at least unless the PR is
+// Unlisted. A path anywhere else ends the walk with false.
 func holdPatchOnly(m HoldMinor, fl string) bool {
-	tests := false
+	tests := m.Unlisted
 	for line := range strings.SplitSeq(holdLine(fl), "\n") {
 		p := holdPath(line)
 		switch {

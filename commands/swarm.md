@@ -111,8 +111,10 @@ Repeat until a step below says stop:
    it, run `swarm.sh review <slug> <PR URL>`, then `swarm.sh merge <PR URL>` once its checks are green
    and the merge is yours to make. With no such story, under `merge = agent`, run
    `swarm.sh merge --lead <PR URL>` once its checks are green: it merges the PR as yours, under the
-   same holds as a story PR. Under `merge = human`, tell the user the PR waits on them. An
-   `unlisted: not checked: ... (<why>)` line means the check could not run, so such a PR may be missed;
+   same holds as a story PR.
+   Under `merge = human`, tell the user the PR waits on them.
+   If they then ask you to merge it, write their words to a file and run `swarm.sh merge --asked-file <file> <PR URL>` (§ A merge the user asks for).
+   An `unlisted: not checked: ... (<why>)` line means the check could not run, so such a PR may be missed;
    run `swarm.sh next` again later.
    A `not checked: ... (<read> cut at <n> s)` line names a read cut at the deadline and the lines it would have fed, such as one repo's `queued:` lines.
    It is not a PR: send it to no conductor, and run `swarm.sh next` again, which takes the reads that finished from its 90-second cache.

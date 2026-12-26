@@ -25,8 +25,8 @@ import (
 )
 
 // mergeReadsDiffBound bounds merge's gh pr diff read of a --board or --lead PR, which bash's merge_pr
-// ran with no bound. A read cut there is a read that failed, so merge refuses the PR as it does when gh
-// cannot read the diff, never reading it as a diff with no costs: line.
+// ran with no bound, and of an --asked-file run's. A read cut there is a read that failed, so merge
+// refuses the PR as it does when gh cannot read the diff, never reading it as a diff with no costs: line.
 const mergeReadsDiffBound = 60 * time.Second
 
 // mergeReadsExclude starts each of board_excludes' pathspecs.
@@ -37,8 +37,8 @@ const mergeReadsExclude = ":(exclude)"
 const mergeReadsExited = "failed: the swarm binary exited "
 
 // mergeReads is the reads swarm.sh merge's pane check (merge_caller) and holds (merge_hold, the
-// --board and --lead costs check, minor_note and port_unlisted) take from other packages, each built
-// over that package's Go, one copy each. Each method's signature holds only strings, []string, []byte,
+// --board, --lead and --asked-file costs check, minor_note and port_unlisted) take from other packages,
+// each built over that package's Go, one copy each. Each method's signature holds only strings, []string, []byte,
 // ints, bools and error, so the binary's merge (cmd/swarm/merge.go) assigns it to its internal/merge field.
 // diffBound bounds the diff read (prDiff).
 type mergeReads struct {
@@ -123,9 +123,9 @@ func (r mergeReads) costsValue(file string) string {
 	return graph.CostsValue(g.Reader, file)
 }
 
-// prDiff is merge_pr's `gh pr diff <n> --repo <repo> --color never` for its --board and --lead costs
-// check: gh's stdout, with gh's stderr passed on. A gh that could not start, failed, was killed or was
-// cut at diffBound is an error.
+// prDiff is merge_pr's `gh pr diff <n> --repo <repo> --color never` for its --board, --lead and
+// --asked-file costs check: gh's stdout, with gh's stderr passed on. A gh that could not start, failed,
+// was killed or was cut at diffBound is an error.
 func (r mergeReads) prDiff(repo, n string) (string, error) {
 	ctx, cancel := context.WithTimeout(r.c.readCtx(), r.diffBound)
 	defer cancel()
