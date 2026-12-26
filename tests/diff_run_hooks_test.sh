@@ -12,10 +12,10 @@
 # agent-state, one byte of agent-state's herdr argv outside --seq and a --seq of another shape. The
 # copies' merge-guard runs make test's binary (SWARMDEV_BIN, as diff_run.sh hands a tree with no .git
 # on), so a change to the guard's Go in b never runs here: cmd/swarm/guard_test.go holds its event line
-# and the SWARM_FORBID_PROJECT skip. The copies' agent-state takes
-# the binary's report path (diff_run.sh hands a tree with no .git make test's SWARMDEV_BIN), so the
-# two argv cases first send b's hook down its sh path, whose report is the same, then change a byte
-# there. (3) An agent-state fixture with its SWARM_RESUME file removed is red in both
+# and the SWARM_FORBID_PROJECT skip. The copies' agent-state reports
+# through that binary too (diff_run.sh hands a tree with no .git make test's SWARMDEV_BIN), so the
+# two argv cases point b's hook at a wrapper of it that changes its output: one byte after --agent,
+# or a 0 after the seq. (3) An agent-state fixture with its SWARM_RESUME file removed is red in both
 # trees by its missing herdr call (MISSING), though the trees agree. (4) A fixture's FX_TIMEOUT, under
 # --timeout's 300 s: a command that sleeps past it is red as TIMEOUT in both trees, and one that ends
 # within it compares clean.
@@ -155,14 +155,18 @@ mutate "${B}" hooks/merge-guard.sh '"${err}" >&2; exit 2; fi' '"${err}" >&2; exi
 expect "merge-guard's exit code" hook_guard_merge "hook_guard_merge exit;"
 mutate "${B}" hooks/lead-stop.sh '<<< "${input}" 2>/dev/null' '<<< "${input}" 2>/dev/null | sed "s/next says: /next sayz: /"'
 expect "one byte of lead-stop's stdout" hook_stop_step "hook_stop_step stdout;"
-mutate "${B}" hooks/agent-state.sh '"${h}" pane "$@" <' '"${h}" pane extra < /dev/null > /dev/null 2>&1 & "${h}" pane "$@" <'
+H='"${HERDR_BIN_PATH:-herdr}" pane "$@" <'
+mutate "${B}" hooks/agent-state.sh "${H}" "\"\${HERDR_BIN_PATH:-herdr}\" pane extra < /dev/null > /dev/null 2>&1 & ${H}"
 expect_calls "one extra herdr call from agent-state" hook_state_working
-SH_PATH=('    if [ -f "${bin}" ] && [ -x "${bin}" ]' '    if false && [ -x "${bin}" ]')
-mutate "${B}" hooks/agent-state.sh "${SH_PATH[@]}"
-mutate "${B}" hooks/agent-state.sh '--agent claude --state' '--agent claudE --state'
+# mutbin <sed program> — b's hook runs make test's binary through a wrapper whose output the program edits.
+mutbin() {
+  printf '#!/bin/sh\n"%s" "$@" | sed '"'%s'"'\n' "${SWARMDEV_BIN:?make test hands every test the swarm binary}" "$1" > "${ROOT}/mutbin"
+  chmod +x "${ROOT}/mutbin"
+  mutate "${B}" hooks/agent-state.sh 'then bin="${SWARMDEV_BIN}";' "then bin=\"${ROOT}/mutbin\";"
+}
+mutbin '/^--agent$/{n;s/^claude$/claudE/;}'
 expect_calls "one byte of agent-state's herdr argv outside --seq" hook_state_working
-mutate "${B}" hooks/agent-state.sh "${SH_PATH[@]}"
-mutate "${B}" hooks/agent-state.sh '--state "${state}" --seq "${seq}"' '--state "${state}" --seq "${seq}0"'
+mutbin '/^--seq$/{n;s/$/0/;}'
 expect_calls "a --seq of another shape is not masked" hook_state_working
 
 # (3) A fixture of this test's own, in a's checkout (diff_run.sh loads it by its glob): agent-state

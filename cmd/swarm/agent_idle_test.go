@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -38,29 +40,75 @@ func (r *agentIdleReader) Read(p []byte) (int, error) {
 	return r.data.Read(p)
 }
 
-// If the entry stops printing Report's args one a line, drops the end line, prints sh for anything
-// but the sh path, prints anything for no report, or writes a file, a row goes red. The seq is
-// checked apart, below, since it is the clock's.
-func TestAgentIdlePrints(t *testing.T) {
-	resume := agentIdleResume(t)
-	for _, c := range []struct {
-		name, state, input, want string
-	}{
-		{"a Stop in the pane's session", "idle", `{"session_id": "sess-1", "hook_event_name": "Stop"}`,
-			"report-agent\n--source\nswarm\n--agent\nclaude\n--state\nidle\n--seq\nSEQ\n--agent-session-id\nsess-1\npane-7\n--\n" +
-				"claude\n--resume\nsess-1\n--name\nbuild one\nend\n"},
-		{"a SessionStart clear", "idle", `{"session_id": "new-2", "hook_event_name": "SessionStart", "source": "clear"}`, "sh\n"},
-		{"a nested session", "idle", `{"session_id": "nested-9", "hook_event_name": "Stop"}`, ""},
-	} {
-		got := runFixture(t, nil, c.input, "_agent-idle", c.state, resume, "pane-7")
-		stdout := got.stdout
-		if lines := strings.Split(stdout, "\n"); len(lines) > 9 && lines[7] == "--seq" {
-			lines[8] = "SEQ"
-			stdout = strings.Join(lines, "\n")
+// agentIdleMasked is stdout with the line after each --seq line shown as SEQ, since the seq is the
+// clock's and is checked apart, below.
+func agentIdleMasked(stdout string) string {
+	lines := strings.Split(stdout, "\n")
+	for i := 1; i < len(lines); i++ {
+		if lines[i-1] == "--seq" {
+			lines[i] = "SEQ"
 		}
-		if got.code != 0 || stdout != c.want || got.stderr != "" || len(got.writes) != 0 {
+	}
+	return strings.Join(lines, "\n")
+}
+
+// If the entry stops printing Decide's args one a line, drops the end line, prints sh for any event
+// (release and both /clear events included), prints anything for no report, or leaves the /clear
+// marker and move to anyone else, a row goes red. Each row has a resume file of its own, a marker
+// written fresh when it has one, and the resume file and marker as they are after the run.
+func TestAgentIdlePrints(t *testing.T) {
+	const orig = "claude\n--resume\nsess-1\n--name\nbuild one\n"
+	report := func(state, id, argv string) string {
+		return "report-agent\n--source\nswarm\n--agent\nclaude\n--state\n" + state + "\n--seq\nSEQ\n" +
+			"--agent-session-id\n" + id + "\npane-7\n--\n" + argv + "end\n"
+	}
+	for _, c := range []struct {
+		name, state, input, marker, want, argv, left string
+	}{
+		{"a Stop in the pane's session", "idle", `{"session_id": "sess-1", "hook_event_name": "Stop"}`, "",
+			report("idle", "sess-1", orig), orig, ""},
+		{"a nested session", "idle", `{"session_id": "nested-9", "hook_event_name": "Stop"}`, "", "", orig, ""},
+		{"release on logout", "release", `{"session_id": "sess-1", "hook_event_name": "SessionEnd", "reason": "logout"}`, "",
+			"release-agent\n--source\nswarm\n--agent\nclaude\n--seq\nSEQ\npane-7\nend\n", orig, ""},
+		{"release on another reason", "release", `{"session_id": "sess-1", "hook_event_name": "SessionEnd", "reason": "other"}`, "",
+			"", orig, ""},
+		{"the pane's SessionEnd clear", "release", `{"session_id": "sess-1", "hook_event_name": "SessionEnd", "reason": "clear"}`, "",
+			"", orig, "sess-1\n"},
+		{"a SessionStart clear with the marker", "idle", `{"session_id": "new-2", "hook_event_name": "SessionStart", "source": "clear"}`,
+			"sess-1\n", report("idle", "new-2", "claude\n--resume\nnew-2\n--name\nbuild one\n"),
+			"claude\n--resume\nnew-2\n--name\nbuild one\n", ""},
+		{"a SessionStart clear with no marker", "idle", `{"session_id": "new-2", "hook_event_name": "SessionStart", "source": "clear"}`, "",
+			"", orig, ""},
+		{"an empty stdin", "release", "", "", "", orig, ""},
+	} {
+		dir := t.TempDir()
+		resume, marker := filepath.Join(dir, "agent.argv"), filepath.Join(dir, "agent.clearing")
+		if err := os.WriteFile(resume, []byte(orig), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if c.marker != "" {
+			if err := os.WriteFile(marker, []byte(c.marker), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := runFixture(t, nil, c.input, "_agent-idle", c.state, resume, "pane-7")
+		if stdout := agentIdleMasked(got.stdout); got.code != 0 || stdout != c.want || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("%s: code %d, stdout %q, stderr %q, writes %v; want 0 and %q only",
-				c.name, got.code, got.stdout, got.stderr, got.writes, c.want)
+				c.name, got.code, stdout, got.stderr, got.writes, c.want)
+		}
+		if argv, err := os.ReadFile(resume); err != nil || string(argv) != c.argv {
+			t.Errorf("%s: the resume file is %q (%v), want %q", c.name, argv, err, c.argv)
+		}
+		left, err := os.ReadFile(marker)
+		info, serr := os.Stat(marker)
+		switch {
+		case c.left == "" && !errors.Is(err, fs.ErrNotExist):
+			t.Errorf("%s: a marker is left (%q, %v), want none", c.name, left, err)
+		case c.left != "" && (err != nil || string(left) != c.left || serr != nil || info.Mode().Perm() != 0o600):
+			t.Errorf("%s: the marker is %q (%v, %v), want %q at 0600", c.name, left, err, info, c.left)
+		}
+		if files, err := os.ReadDir(dir); err != nil || len(files) > 2 {
+			t.Errorf("%s: the resume file's folder holds %v (%v), want no temp file left", c.name, files, err)
 		}
 	}
 }

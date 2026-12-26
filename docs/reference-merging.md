@@ -1308,6 +1308,7 @@ session's moves nothing. Each report has a
 whatever order the calls arrive in. When you quit an agent's session yourself, the hooks hand the
 pane back to herdr (`release-agent`). A session that ends because herdr restarts keeps its resume
 command. Each hook calls herdr in the background, so a herdr that hangs never holds a prompt.
+The swarm binary decides each report, so a plugin with no binary, or one too old to have `_agent-idle`, reports no state.
 
 **Moving a running epic to a new version.** A running agent keeps the plugin version it started
 on. After `swarm.sh update` (or `claude plugin update`) and a restart of your own session, run

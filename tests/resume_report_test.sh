@@ -23,8 +23,9 @@
 # permission Notification, and release on a quit, each with a --seq taken before it forks, the
 # session's id and its resume command, from the pane's own session only (its input's top-level
 # session_id, the one after --resume, which only the pane's own clear moves), never a nested
-# session's, read by python3 -I so a json.py in the agent's folder stands in for nothing, printing
-# nothing, with herdr in the background so one that hangs holds no prompt. Every start and upgrade runs
+# session's, decided by the swarm binary's _agent-idle, printing nothing, with herdr in the background
+# so one that hangs holds no prompt. With no binary, one SWARMDEV_BIN names that is not there, or a
+# stale one, they report nothing, print nothing and build or fetch none. Every start and upgrade runs
 # bin/swarm.sh from outside, with herdr and claude stubs first on PATH; the herdr stub logs each call's
 # argv, %q-quoted.
 set -euo pipefail
@@ -376,7 +377,7 @@ check "a refused report, before the brief, closes the pane and fails the start" 
 # (SWARM_AGENT, and SWARM_RESUME a copy of the builder's resume command, fresh unless KEEP is set) in
 # herdr pane w:9 (HERDR_PANE_ID), from HOOK_CWD (ROOT), less the variable <unset> names. SWARMDEV_BIN is
 # the binary make test hands every test; with SLOWBIN set, the hook's first run of it takes a second,
-# and with NOBIN set it names no file, so the hook takes its sh path.
+# and with HOOK_BIN set it is that path. With PLUGIN set, CLAUDE_PLUGIN_ROOT is that copy of the plugin.
 # run_hooks does the same without clearing hook.log or waiting. The herdr stub
 # logs its argv to hook.log, prints a result, fails while hookfail exists and sleeps 5 s while
 # hookslow does. A hook's herdr runs in the background, so its line is waited for, up to a second.
@@ -397,14 +398,13 @@ EOF
 chmod +x "${ROOT}/herdr-bin" "${ROOT}/slowbin"
 cp "${ROOT}/a1.argv" "${ROOT}/a1.argv.orig"
 run_hooks() {
-  local cmd v vars=() bin="${REAL_BIN}"
+  local cmd v vars=() bin="${HOOK_BIN:-${REAL_BIN}}"
   [[ -z "${SLOWBIN:-}" ]] || { bin="${ROOT}/slowbin"; touch "${ROOT}/slowbin-once"; }
-  [[ -z "${NOBIN:-}" ]] || bin="${ROOT}/no-such-swarm"
-  for v in CLAUDE_PLUGIN_ROOT="${REPO}" HERDR_BIN_PATH="${ROOT}/herdr-bin" HERDR_PANE_ID=w:9 SWARM_AGENT=a1 SWARM_RESUME="${ROOT}/a1.argv" SWARMDEV_BIN="${bin}"; do
+  for v in CLAUDE_PLUGIN_ROOT="${PLUGIN:-${REPO}}" HERDR_BIN_PATH="${ROOT}/herdr-bin" HERDR_PANE_ID=w:9 SWARM_AGENT=a1 SWARM_RESUME="${ROOT}/a1.argv" SWARMDEV_BIN="${bin}"; do
     [[ "${v%%=*}" == "${4:-}" ]] || vars+=("${v}")
   done
   while IFS= read -r cmd; do
-    printed+="$(cd "${HOOK_CWD:-${ROOT}}" && printf '%s' "${3//@S1@/${S1}}" | env -u SWARM_AGENT -u HERDR_PANE_ID -u SWARM_RESUME "${vars[@]}" sh -c "${cmd}")" || rc=$?
+    printed+="$(cd "${HOOK_CWD:-${ROOT}}" && printf '%s' "${3//@S1@/${S1}}" | env -u SWARM_AGENT -u HERDR_PANE_ID -u SWARM_RESUME -u SWARMDEV_BIN "${vars[@]}" sh -c "${cmd}")" || rc=$?
   done < <(python3 -c '
 import json, re, sys
 for entry in json.load(open(sys.argv[1]))["hooks"].get(sys.argv[2], []):
@@ -484,23 +484,44 @@ hook SessionEnd prompt_input_exit '{"hook_event_name":"SessionEnd","session_id":
 check "SessionEnd on a quit releases the pane" "pane release-agent --source swarm --agent claude --seq N w:9||0" "${got}"
 hook SessionEnd other '{"hook_event_name":"SessionEnd","session_id":"@S1@","reason":"other"}'
 check "SessionEnd as the pane dies (a herdr restart) releases nothing, keeping the resume command" "||0" "${got}"
-mkdir -p "${ROOT}/evil"; printf '%s\n' "open('${ROOT}/json-py-ran', 'w').close()" "raise ImportError('planted')" > "${ROOT}/evil/json.py"
-NOBIN=1 HOOK_CWD="${ROOT}/evil" hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}'
-check "a json.py in the agent's folder never stands in for the stdlib's on the sh path: the hook reports, and it never ran" "$(as idle "${S1}")||0|no" \
-  "${got}|$([[ -e "${ROOT}/json-py-ran" ]] && echo yes || echo no)"
-# A binary from before _agent-idle exits without reading its stdin. With SIGPIPE ignored, the hook's
-# printf into that closed pipe gets a write error, which it must not print: the hook prints nothing.
-# An input past the pipe's 64 KB buffer makes the write fail every run, not only when the binary
-# happens to exit first (the race that made diff_run_test.sh's hook_idle_stale fixture flaky).
-printf '#!/bin/sh\nexit 2\n' > "${ROOT}/stale-bin"; chmod +x "${ROOT}/stale-bin"
+# No binary, or one SWARMDEV_BIN names that is not there: the hook reports nothing, prints nothing on
+# either stream and exits 0. A copy of the plugin with no swarm at its root, SWARMDEV_BIN unset, never
+# builds or fetches one: gh, go and curl stubs first on PATH log any call. Then the copy gets a swarm,
+# which a SWARMDEV_BIN naming no file must not fall back to.
+mkdir -p "${ROOT}/plugin" "${ROOT}/fetch-stubs"
+cp -R "${REPO}/hooks" "${REPO}/bin" "${ROOT}/plugin/"
+for t in gh go curl; do printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit 1\n' "${t}" "${ROOT}/fetch-calls" > "${ROOT}/fetch-stubs/${t}"; done
+chmod +x "${ROOT}/fetch-stubs/"*
+PATH="${ROOT}/fetch-stubs:${PATH}" PLUGIN="${ROOT}/plugin" hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}' SWARMDEV_BIN 2> "${ROOT}/hook.err"
+check "a plugin copy with no binary: the hook reports nothing, prints nothing and builds or fetches none" "||0||" \
+  "${got}|$(cat "${ROOT}/hook.err")|$(cat "${ROOT}/fetch-calls" 2>/dev/null)"
+# A link to the binary that has run already: a new copy can take seconds to start on macOS, past the wait.
+ln -s "${REAL_BIN}" "${ROOT}/plugin/swarm"
+HOOK_BIN="${ROOT}/no-such-swarm" PLUGIN="${ROOT}/plugin" hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}' 2> "${ROOT}/hook.err"
+check "a SWARMDEV_BIN that names no file is no binary, though the plugin has one: the hook reports nothing" "||0|" \
+  "${got}|$(cat "${ROOT}/hook.err")"
+# A binary from before _agent-idle exits without reading its stdin, saying so on stderr. The hook drops
+# that stderr and reports nothing. With SIGPIPE ignored, a write into the closed pipe gets an error,
+# which the hook must not print: an input past the pipe's 64 KB buffer makes the write fail every run,
+# not only when the binary happens to exit first (the race that made diff_run_test.sh's hook_idle_stale
+# fixture flaky). That write is this test's printf, whose own error is dropped, so the hook's exit is
+# read from PIPESTATUS.
+printf '#!/bin/sh\necho "swarm: the binary has no command %s" >&2\nexit 2\n' "'\$1'" > "${ROOT}/stale-bin"; chmod +x "${ROOT}/stale-bin"
 : > "${HOOK_LOG}"; cp "${ROOT}/a1.argv.orig" "${ROOT}/a1.argv"
 pad="$(head -c 70000 /dev/zero | tr '\0' x)"
-stale_err="$( (trap '' PIPE; printf '{"hook_event_name":"Stop","session_id":"%s","pad":"%s"}' "${S1}" "${pad}" \
+stale_out="$( (trap '' PIPE; set +e; printf '{"hook_event_name":"Stop","session_id":"%s","pad":"%s"}' "${S1}" "${pad}" 2> /dev/null \
   | env CLAUDE_PLUGIN_ROOT="${REPO}" HERDR_BIN_PATH="${ROOT}/herdr-bin" HERDR_PANE_ID=w:9 SWARM_AGENT=a1 \
-    SWARM_RESUME="${ROOT}/a1.argv" SWARMDEV_BIN="${ROOT}/stale-bin" sh "${REPO}/hooks/agent-state.sh" idle 2>&1 > /dev/null) )"
+    SWARM_RESUME="${ROOT}/a1.argv" SWARMDEV_BIN="${ROOT}/stale-bin" sh "${REPO}/hooks/agent-state.sh" idle 2>&1 > /dev/null
+  echo "exit ${PIPESTATUS[1]}") )"
 for ((i = 0; i < 10; i++)); do [[ ! -s "${HOOK_LOG}" ]] || break; sleep 0.1; done
-check "a stale binary that reads no stdin, with SIGPIPE ignored: the hook prints nothing on stderr and reports idle on its sh path" \
-  "$(as idle "${S1}")|" "$(sed -E 's/--seq [0-9]+/--seq N/' "${HOOK_LOG}")|${stale_err}"
+check "a stale binary that reads no stdin, with SIGPIPE ignored: the hook reports nothing, prints nothing on stderr and exits 0" \
+  "|exit 0" "$(cat "${HOOK_LOG}")|${stale_out}"
+# An _agent-idle from before the hook lost its sh path prints sh, and exits 0, for a release or a
+# /clear. That is no report: the hook starts no herdr and leaves the resume command as it was.
+printf '#!/bin/sh\necho sh\n' > "${ROOT}/old-bin"; chmod +x "${ROOT}/old-bin"
+HOOK_BIN="${ROOT}/old-bin" hook SessionEnd prompt_input_exit '{"hook_event_name":"SessionEnd","session_id":"@S1@","reason":"prompt_input_exit"}' 2> "${ROOT}/hook.err"
+check "an older _agent-idle that prints sh for a release: the hook reports nothing, prints nothing and keeps the resume command" \
+  "||0||${S1}" "${got}|$(cat "${ROOT}/hook.err")|$(resumes)"
 hook Stop "" '{"hook_event_name":"Stop"}'
 check "a report with no session id reports nothing: it cannot be told from a nested session's" "||0" "${got}"
 hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}' SWARM_RESUME
