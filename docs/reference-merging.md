@@ -95,11 +95,13 @@ reconcile first puts each such story in review with its merged PRs on its `prs:`
 So the close of its builder counts nothing, and a reconcile that holds the pull finishes it next time.
 When gh cannot read a story's branch, reconcile holds the pull, as it does for a PR it cannot read.
 reconcile reads every PR and branch it needs in one `gh api graphql` call per repo (50 reads a call), so a board of 100 stories costs a few gh calls.
-A repo with a single PR to read reads it with `gh pr view`, which costs the same.
+The project's call also asks for the newest PR of each board and release branch with a worktree ([`swarm.sh reconcile`](reference-lead.md#commands)).
+A repo with nothing but a single PR to read reads it with `gh pr view`, which costs the same.
 A PR that call leaves out is read on its own with `gh pr view`, and a branch with `gh pr list`.
 Each of these gh calls, and the `gh repo view` that names a repo whose origin is no github.com URL, gets 60 seconds (`SWARM_RECONCILE_READ_WAIT`).
 A call still running then is stopped and counts as unread, so reconcile holds the pull.
 When GitHub's rate limit refuses a call, reconcile stops and says when the limit resets, if GitHub gave a time. Run `swarm.sh reconcile` again after that.
+A refused call that asked only about board and release branches does not stop it.
 Reconciles in one project run one at a time (merges through a merge queue run side by side): one
 waits up to 300 seconds (`SWARM_RECONCILE_WAIT`) for `.swarm/reconcile.lock`, then stops naming it.
 A reconcile lock left by a reconcile that died is removed and taken by the next one, as a board state lock is ([reference-building.md § Building](reference-building.md#building), **Board state.**).

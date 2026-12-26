@@ -520,7 +520,7 @@ hold	1	bad slug, story not ready, PR closed unmerged, no reason, events.tsv unre
 hold	3	--lead: bad slug, no such story or no reason; --lead or --release: events.tsv unreadable or unwritable	cmd/swarm/hold.go:holdLeadForm cmd/swarm/hold.go:holdReleaseForm	tests/lead_hold_test.sh
 hold	4	--release: the slug is under no lead hold	cmd/swarm/hold.go:holdReleaseForm	tests/lead_hold_test.sh
 hooks/agent-state.sh	0	the hook ran, the binary's _agent-idle (cmd/swarm/agent_idle.go:agentIdle) deciding its report, or none with no binary or a stale one; it never blocks Claude Code	hooks/agent-state.sh:(top level)	tests/resume_report_test.sh
-hooks/lead-stop.sh	0	the hook ran, with or without a block decision on stdout	hooks/lead-stop.sh:(top level)	tests/live_logs_test.sh,tests/lead_stop_test.sh
+hooks/lead-stop.sh	0	the hook ran, with or without a block decision on stdout	hooks/lead-stop.sh:(top level) cmd/swarm/lead_stop.go:leadStop	tests/live_logs_test.sh,tests/lead_stop_test.sh
 hooks/merge-guard.sh	0	the tool call is allowed	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh
 hooks/merge-guard.sh	2	the tool call is refused (a merge, or work-losing command)	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh
 hooks/user-caught-reminder.sh	0	the hook ran, whatever the binary exited; the reminder is printed by cmd/swarm/user_caught.go:userCaught in the lead's session alone	hooks/user-caught-reminder.sh:(top level)	tests/user_caught_reminder_test.sh

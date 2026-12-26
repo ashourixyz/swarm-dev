@@ -153,7 +153,7 @@ rm -rf "${K}"
 # (2) One change to b at a time.
 mutate "${B}" hooks/merge-guard.sh '"${err}" >&2; exit 2; fi' '"${err}" >&2; exit 3; fi'
 expect "merge-guard's exit code" hook_guard_merge "hook_guard_merge exit;"
-mutate "${B}" hooks/lead-stop.sh '<<< "${input}" 2>/dev/null' '<<< "${input}" 2>/dev/null | sed "s/next says: /next sayz: /"'
+mutate "${B}" hooks/lead-stop.sh '"${PWD}" 2>/dev/null' '"${PWD}" 2>/dev/null | sed "s/next says: /next sayz: /"'
 expect "one byte of lead-stop's stdout" hook_stop_step "hook_stop_step stdout;"
 H='"${HERDR_BIN_PATH:-herdr}" pane "$@" <'
 mutate "${B}" hooks/agent-state.sh "${H}" "\"\${HERDR_BIN_PATH:-herdr}\" pane extra < /dev/null > /dev/null 2>&1 & ${H}"
