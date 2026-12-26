@@ -22,9 +22,12 @@ func init() {
 
 // runDrop is `drop <slug> <reason>`: boarditem's Drop, the reason every argument after the slug joined
 // with a space, as bash's drop arm joined "${*:2}". It prints the deleted: or moved: line, a board PR's
-// merge --board line and dropped:. A refusal or a failure dies with its line and exits finishFailed;
-// a TERM, HUP or INT exits as finish's does (refsStopped).
+// merge --board line and dropped:. A refusal or a failure dies with its line and exits finishFailed, and
+// so does a superseded lead's (finishSuperseded); a TERM, HUP or INT exits as finish's does (refsStopped).
 func runDrop(c *call) int {
+	if line := finishSuperseded(c); line != "" {
+		return c.die(finishFailed, line)
+	}
 	slug, reason := "", ""
 	if len(c.args) > 0 {
 		slug, reason = c.args[0], strings.Join(c.args[1:], " ")

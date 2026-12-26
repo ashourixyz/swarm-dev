@@ -59,11 +59,14 @@ func init() {
 
 // runFinish is `finish <slug | hld>`: boarditem's Finish over the frame, which prints the moved: or
 // deleted: line, and for a board PR the merge --board that lands it. A refusal or a failure dies with
-// its line and exits finishFailed; a TERM, HUP or INT kills the git or gh call under way and every
-// later one, and exits 128 plus its number (refsStopped).
+// its line and exits finishFailed, and so does a superseded lead's (finishSuperseded); a TERM, HUP or INT
+// kills the git or gh call under way and every later one, and exits 128 plus its number (refsStopped).
 func runFinish(c *call) int {
 	if len(c.args) != 1 || c.args[0] == "" {
 		return c.die(finishFailed, finishUsage)
+	}
+	if line := finishSuperseded(c); line != "" {
+		return c.die(finishFailed, line)
 	}
 	return refsStopped(func(stop context.Context) int {
 		if err := finishBoard(c, stop).Finish(c.args[0]); err != nil {
@@ -71,6 +74,17 @@ func runFinish(c *call) int {
 		}
 		return 0
 	})
+}
+
+// finishSuperseded is boardPRSuperseded for finish and drop on a board in the repo, where they work
+// through a board PR; on a board outside it, "". Both ask it before anything else, not as the board PR
+// starts: a run that finds an earlier run's worktree starts none, and may remove that worktree and its
+// branch on origin.
+func finishSuperseded(c *call) string {
+	if !c.frame.boardInRepo {
+		return ""
+	}
+	return boardPRSuperseded(c)
 }
 
 // finishBoard is the board finish and drop act on: the frame's store, board, project and TMPDIR, and

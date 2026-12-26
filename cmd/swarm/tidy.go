@@ -32,7 +32,8 @@ const tidyCmdHerdrBound = 10 * time.Second
 // nothing after it, is tidy.Board, and runs no herdr check; anything after it dies. Any other form dies
 // outside herdr with require_herdr's line, then runs tidy.Panes and, unless Panes died, tidy.Worktrees,
 // whose exit is the run's; --yes as the first argument closes and removes, and any other first argument
-// only lists, as bash's [[ $1 != --yes ]] read it. closers reads the open PRs and logs closed panes.
+// only lists, as bash's [[ $1 != --yes ]] read it. The list form alone ends with tidy.OldLeads, whatever
+// Worktrees' exit, so the drive's --yes reads no ps for it. closers reads the open PRs and logs closed panes.
 // tidy_entry.go registers it as the tidy entry, beside its marker, with newTidyClosers.
 func runTidy(c *call, args []string, closers tidy.Closers) int {
 	if len(args) > 0 && args[0] == tidyCmdBoard {
@@ -49,7 +50,11 @@ func runTidy(c *call, args []string, closers tidy.Closers) int {
 	if err := tidy.Panes(d, yes); err != nil {
 		return c.die(1, err.Error())
 	}
-	return tidy.Worktrees(d, yes)
+	code := tidy.Worktrees(d, yes)
+	if !yes {
+		tidy.OldLeads(d)
+	}
+	return code
 }
 
 // tidyCmdBoardForm is `tidy --board`: Board's report on stdout, the reads it went past on stderr, and
@@ -88,10 +93,11 @@ func tidyCmdDeps(c *call, closers tidy.Closers) (tidy.Deps, error) {
 		Closers: closers, Repo: git.Repo{}, Store: c.store, Out: c.stdout, Err: c.stderr,
 		Project: c.frame.project, IsGit: gitErr == nil, Board: c.frame.board, StateDir: state,
 		Branches: c.frame.setting(tidyBasesKey), Me: me,
-		Closable:  func() ([]tidy.Pane, error) { return tidyCmdClosable(c, run, state, me) },
-		PaneList:  run.PaneList,
-		PaneClose: run.PaneClose,
-		DiskKB:    disk.DiskKB,
+		Closable:      func() ([]tidy.Pane, error) { return tidyCmdClosable(c, run, state, me) },
+		PaneList:      run.PaneList,
+		PaneClose:     run.PaneClose,
+		DiskKB:        disk.DiskKB,
+		ProcessesWide: run.ProcessesWide,
 	}, nil
 }
 

@@ -82,7 +82,7 @@ type Pane struct {
 	Keep                    bool
 }
 
-// Deps are what Panes and Worktrees read, write and run. Out is tidy's stdout and Err its stderr.
+// Deps are what Panes, Worktrees and OldLeads read, write and run. Out is tidy's stdout and Err its stderr.
 type Deps struct {
 	Closers
 	Repo     iface.Repo
@@ -103,6 +103,9 @@ type Deps struct {
 	PaneClose func(pane string, bound time.Duration) (stdout, stderr string, err error)
 	// DiskKB is du -sk's number for path; on an error, the number it could count.
 	DiskKB func(path string) (int64, error)
+	// ProcessesWide is ps -A -ww -o columns' stdout (iface.AgentRunner's ProcessesWide). Only OldLeads
+	// calls it, at most once.
+	ProcessesWide func(columns string, bound time.Duration) (string, error)
 }
 
 // Panes is tidy_panes past its herdr reads: each pane Closable gives, listed, then each kept one
@@ -330,6 +333,24 @@ func (r *tidyRun) list() ([]tidyTree, bool) {
 	if err != nil || got.Code != 0 || got.TimedOut {
 		return nil, false
 	}
+	return tidyTrees(got.Stdout, r.wtdir, real), true
+}
+
+// TreeBranches is the branch of each worktree that tidyTrees finds in porcelain, in its order, with none
+// for a detached one. reconcile asks GitHub about them.
+func TreeBranches(porcelain, wtdir, real string) []string {
+	var branches []string
+	for _, t := range tidyTrees(porcelain, wtdir, real) {
+		if t.branch != tidyDetached {
+			branches = append(branches, t.branch)
+		}
+	}
+	return branches
+}
+
+// tidyTrees reads git worktree list --porcelain's output: each worktree whose folder is right under
+// wtdir, or under real, the same folder with its symlinks followed.
+func tidyTrees(porcelain, wtdir, real string) []tidyTree {
 	var trees []tidyTree
 	var t *tidyTree
 	emit := func() {
@@ -340,12 +361,12 @@ func (r *tidyRun) list() ([]tidyTree, bool) {
 		if i := strings.LastIndex(up, "/"); i >= 0 {
 			up = up[:i]
 		}
-		if up == r.wtdir || up == real {
+		if up == wtdir || up == real {
 			trees = append(trees, *t)
 		}
 		t = nil
 	}
-	for _, line := range tidyLines(got.Stdout) {
+	for _, line := range tidyLines(porcelain) {
 		switch {
 		case strings.HasPrefix(line, tidyPorcWorktree):
 			emit()
@@ -362,7 +383,7 @@ func (r *tidyRun) list() ([]tidyTree, bool) {
 		}
 	}
 	emit()
-	return trees, true
+	return trees
 }
 
 // keep is the first reason that keeps t, "" for none; ok is false when herdr gave no pane list.

@@ -17,18 +17,20 @@ import (
 // from round 2, or one of demote_kinds' kinds held back before it.
 var Reasons = []string{"out-of-scope", "nit", "wrong", "deferred"}
 
-// The outcomes a row can carry: fixed by default, declined with --declined, filed with --filed, and
-// escaped for a defect a later fix found (--reviewer escaped).
+// The outcomes a row can carry: fixed by default, declined with --declined, filed with --filed, stale
+// with --stale for a finding the code had already fixed when review raised it, and escaped for a defect
+// a later fix found (--reviewer escaped).
 const (
 	Fixed    = "fixed"
 	Declined = "declined"
 	Filed    = "filed"
+	Stale    = "stale"
 	Escaped  = "escaped"
 )
 
 const (
-	usage   = "usage: swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <pr-url> <one line>"
-	textMax = 200 // the most characters a text or a --because keeps
+	usage   = "usage: swarm.sh log-finding [--declined <reason> [--because <why>] | --filed | --stale <why>] [--reviewer <who>] [--round <n>] <kind> <pr-url> <one line>"
+	textMax = 200 // the most characters a text, a --because or a --stale why keeps
 )
 
 var (
@@ -38,18 +40,21 @@ var (
 	prShort   = regexp.MustCompile(`^[^/#[:space:]]+/[^/#[:space:]]+#[0-9]+$`)
 )
 
-// Flags is what the flags before the kind say. Reviewer, Round and Because are nil when their flag is
-// missing; Skip is how many words the flags took.
+// Flags is what the flags before the kind say. Why is --stale's. Clash is the first --stale beside a
+// --declined or --filed, both flags in the order given, and "" with none. Reviewer, Round and Because
+// are nil when their flag is missing; Skip is how many words the flags took.
 type Flags struct {
 	Outcome, Reason          string
+	Why, Clash               string
 	Reviewer, Round, Because *string
 	Skip                     int
 }
 
-// ParseFlags reads --declined [reason], --filed, --reviewer, --round and --because, in any order, from
-// the front of args, as finding_flags did. A --declined followed by a flag or nothing takes no reason;
-// each other flag takes the next word, or "" when there is none. It checks nothing and never fails, so
-// main reads the events target with it before the command runs.
+// ParseFlags reads --declined [reason], --filed, --stale [why], --reviewer, --round and --because, in
+// any order, from the front of args, as finding_flags did. A --declined or --stale followed by a flag or
+// nothing takes no word; each other flag but --filed takes the next word, or "" when there is none. The
+// last outcome flag wins, and Clash keeps a --stale beside another. It checks nothing and never fails,
+// so main reads the events target with it before the command runs.
 func ParseFlags(args []string) Flags {
 	f := Flags{Outcome: Fixed}
 	for f.Skip < len(args) {
@@ -60,14 +65,21 @@ func ParseFlags(args []string) Flags {
 		}
 		switch flag {
 		case "--filed":
-			f.Outcome, n = Filed, 1
+			f.setOutcome(Filed)
+			n = 1
 		case "--declined":
-			f.Outcome = Declined
+			f.setOutcome(Declined)
 			if n == 2 && strings.HasPrefix(next, "--") {
 				n = 1
 			} else if n == 2 {
 				f.Reason = next
 			}
+		case "--stale":
+			f.setOutcome(Stale)
+			if strings.HasPrefix(next, "--") {
+				next, n = "", 1
+			}
+			f.Why = next
 		case "--round":
 			f.Round = &next
 		case "--because":
@@ -82,6 +94,14 @@ func ParseFlags(args []string) Flags {
 	return f
 }
 
+// setOutcome takes an outcome flag's outcome, and keeps the first clash of --stale with another one.
+func (f *Flags) setOutcome(to string) {
+	if f.Clash == "" && f.Outcome != Fixed && f.Outcome != to && (f.Outcome == Stale || to == Stale) {
+		f.Clash = "--" + f.Outcome + " and --" + to
+	}
+	f.Outcome = to
+}
+
 // Rule is what the frame hands over: the reviewers' list as bash holds it (space-separated), and the
 // finding kind rule, the pattern a kind matches and its most characters.
 type Rule struct {
@@ -93,9 +113,13 @@ type Rule struct {
 // line to print. words are the arguments after the flags: the kind, the PR, then the text's words. A row
 // is today's date, kind, PR, text, outcome and reviewer (unknown with no --reviewer); a declined row
 // adds the reason, --round an eighth field after an empty reason, and --because a ninth after an empty
-// round. The text and --because are cut to 200 characters with tabs, newlines and carriage returns
-// made spaces. The error's text is the line to die with, after "swarm: ".
+// round, where a stale row has its why. The text, --because and the why are cut to 200 characters with
+// tabs, newlines and carriage returns made spaces. A --stale beside --declined or --filed is refused
+// first. The error's text is the line to die with, after "swarm: ".
 func Record(today time.Time, f Flags, words []string, r Rule) (row, recorded string, err error) {
+	if f.Clash != "" {
+		return "", "", errors.New(f.Clash + " do not go together")
+	}
 	kind, pr, text := word(words, 0), word(words, 1), ""
 	if len(words) > 2 {
 		text = strings.Join(words[2:], " ")
@@ -132,7 +156,7 @@ func Record(today time.Time, f Flags, words []string, r Rule) (row, recorded str
 }
 
 // extra is the row's fields past the reviewer, each after a tab: a declined row's reason, --round's
-// round and --because's reason, each earlier one left empty where a later one is set.
+// round and --because's reason or a stale row's why, each earlier one left empty where a later one is set.
 func extra(f Flags, outcome string) (string, error) {
 	reason, round, because := "", "", ""
 	if outcome == Declined {
@@ -140,6 +164,12 @@ func extra(f Flags, outcome string) (string, error) {
 			return "", errors.New("--declined needs a reason, one of: " + strings.Join(Reasons, " "))
 		}
 		reason = "\t" + f.Reason
+	}
+	if outcome == Stale {
+		if blank(f.Why) {
+			return "", errors.New("--stale needs why the finding was already fixed, one line")
+		}
+		reason, because = "\t", "\t"+flat(cut(f.Why))
 	}
 	if f.Round != nil {
 		if !roundForm.MatchString(*f.Round) {
@@ -154,7 +184,10 @@ func extra(f Flags, outcome string) (string, error) {
 		if blank(*f.Because) {
 			return "", errors.New("--because needs the builder's reason, one line")
 		}
-		because, round = "\t"+flat(cut(*f.Because)), round+tabIfEmpty(round)
+		because = "\t" + flat(cut(*f.Because))
+	}
+	if because != "" {
+		round += tabIfEmpty(round)
 	}
 	return reason + round + because, nil
 }

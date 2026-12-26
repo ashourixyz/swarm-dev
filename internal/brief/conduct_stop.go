@@ -61,7 +61,9 @@ func conductStopRule(epic, merge string) string {
 // last one still reviews or once the head has passed; it is never in the loop otherwise: two in it would
 // send findings and count rounds twice. A review agent's stop note hands the story back: on head moved:
 // it starts a new one, on review's held: it waits for the parent's merge, and on the rest it acts as on
-// its own wait on the builder. Its passed on note, a pass swarm.sh merge held for the user, is acted on
+// its own wait on the builder. A refused merge nobody else acts on (run merge again, unconfirmed, a base
+// red or timed out after it) goes to the lead at once, as a to-lead note (conductNotes gives its path),
+// and in the report. Its passed on note, a pass swarm.sh merge held for the user, is acted on
 // as a stop note's held: line is. A second worktree refusal on one head with no base-merged line has the
 // builder pull the PR's head (a worktree at another commit) or commit, push or set aside its changes. A
 // PR review-agent refuses as in another repo than the worktree (reviewagent's AtHead) goes in the report as
@@ -131,12 +133,14 @@ func conductStopReview(home string) string {
 		"new head gets a new review agent as above; for `base merged, red:`, `base merged, conflict:` or a",
 		"moved base that ends `merge origin/<base> in, push, and merge the new head`, the review agent has",
 		"nudged the builder already, so wait on it and start the review agent again on the head it pushes; one",
-		"that ends `run merge --head <sha> <PR URL> again` the review agent has run twice, so it goes in your",
-		"report for the lead; for a `held:` line of `swarm.sh merge` (`costs money`, or one that",
+		"that ends `run merge --head <sha> <PR URL> again` the review agent has run twice, so it goes to the",
+		"lead at once, as below; for a `held:` line of `swarm.sh merge` (`costs money`, or one that",
 		"ends `the user merges it`), the user merges the PR, maybe days later, so close its builder with a",
 		"bare `swarm.sh close <slug>`, which counts nothing for a story in review, and list the PR under",
-		"Waits on the user; an `unconfirmed` merge or a base red or timed out after it goes in your report",
-		"for the lead. A second stop of the story for the same reason, a story held for the lead, a refused",
+		"Waits on the user; an `unconfirmed` merge or a base red or timed out after it goes to the lead at",
+		"once too. For each of these three, write the lead a to-lead note (its path is below) with topic",
+		"`merge-<slug>` and the refusal, <why>, as its first line, and still name it in your report for the",
+		"lead. A second stop of the story for the same reason, a story held for the lead, a refused",
 		"tell or a failed step-up goes in your report for the lead.",
 	}, "\n") + "\n"
 }
