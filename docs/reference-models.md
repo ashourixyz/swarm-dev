@@ -520,7 +520,8 @@ A bucket's share is its remaining points over its limit.
 Close shares keep the form the loop used last, so a loop does not flip from one poll to the next.
 A tie keeps the form in use.
 A bucket with no line in `.swarm/gh-rate`, or whose reset has passed, counts as 100%.
-Today's 2% rule stays: GraphQL under 2% reads by REST whatever REST's share, and REST under 2% is never chosen while GraphQL has more.
+Today's 2% rule stays and comes first: GraphQL under 2% reads by REST whatever REST's share, even when REST is under 2% too, as today.
+Otherwise, with GraphQL at 2% or more, REST is never chosen while its own share is under 2%.
 Watch's REST form costs a list plus a read for each PR and head, which drains REST, so the margin is 10 points and not smaller.
 
 #### The threshold, written before the numbers
