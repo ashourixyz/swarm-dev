@@ -172,10 +172,10 @@ internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # The lead file's rules (internal/leadfile): tidy_lead_test.sh reads them through plain tidy, the Go row's
 # tests are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/leadfile/**	tests/tidy_lead_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# Plain tidy's superseded leads section (internal/tidy/oldlead.go): tidy_lead_test.sh runs it over a real process
-# tree, tidy_worktrees_test.sh runs plain tidy, and the Go row's tests are its floor. It comes before tidy's row,
-# which would take it.
-internal/tidy/oldlead*.go	tests/tidy_lead_test.sh tests/tidy_worktrees_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# Plain tidy's superseded leads section (internal/tidy/oldlead.go) and tidy --stop-old-lead (oldstop.go and its
+# form in cmd/swarm/tidy_stop.go): tidy_lead_test.sh runs both over a real process tree, tidy_worktrees_test.sh
+# runs plain tidy, and the Go row's tests are its floor. It comes before tidy's row, which would take it.
+internal/tidy/oldlead*.go internal/tidy/oldstop*.go cmd/swarm/tidy_stop*.go	tests/tidy_lead_test.sh tests/tidy_worktrees_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # codex-review in Go (internal/codexreview's Review and its rules, and the entry over them): the codex
 # tests run it through swarm.sh codex-review, roles_test.sh reads its fallback's start, and nopy_test.sh
 # runs fx_codex_review_body. The Go row's tests are its floor. It comes before the Go module row, which would take it.

@@ -1,7 +1,8 @@
 // Package tidy is `swarm.sh tidy`, ported from bin/lib/lifecycle.sh. board.go is `tidy --board`
 // (tidy_board). tidy.go is `tidy [--yes]`: tidy_panes' loop over the panes it may close (Panes),
 // tidy_worktrees (Worktrees) and kb_size (KBSize). oldlead.go, which bash never had, is plain tidy's last
-// section, a superseded lead's processes (OldLeads). cmd/swarm/tidy.go's runTidy wires the files to the
+// section, a superseded lead's processes (OldLeads), and oldstop.go is `tidy --stop-old-lead`, which sends
+// them TERM (StopOldLeads). cmd/swarm/tidy.go's runTidy, with tidy_stop.go for that form, wires the files to the
 // adapters and the frame, and cmd/swarm/tidy_entry.go registers it as the tidy entry, with the Closers
 // cmd/swarm/close_panes.go builds.
 package tidy
