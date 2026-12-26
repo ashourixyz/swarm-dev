@@ -74,8 +74,7 @@ type WaitDeps struct {
 
 // WaitingOnUser is `waiting_on_user [holds]`: one row for each board item only the user can move, in
 // this order. First the stories, in board order: a ready story of a kind no agent builds, as
-// "<kind>: <slug>" (an escalated one, IsEscalated, and one whose every **You:** step has a decision
-// are the lead's and left out); a blocked one with its
+// "<kind>: <slug>" (an escalated one, IsEscalated, is the lead's and left out); a blocked one with its
 // reason (Graph.BlockedWhy), or "why it waits could not be read" when it has none; a later one; a
 // review one a close kept (kept:), with its PRs, as not reviewed; and any other review one through
 // MergeRows. Then the epics, in board order: a later one with how it starts, an unasked plan
@@ -129,7 +128,7 @@ func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
 		switch sts[i] {
 		case readyReady:
 			kind := w.r.fm(f, readyKeyKind)
-			if !w.r.agentKind(kind) && !w.escalated(f) && !w.decided(f) {
+			if !w.r.agentKind(kind) && !w.escalated(f) {
 				w.add("  " + kind + ": " + slug)
 			}
 		case waitBlocked:
@@ -200,14 +199,6 @@ func (w *waitRun) escalated(file string) bool {
 	yes, err := w.d.IsEscalated(file)
 	w.r.note(err)
 	return yes
-}
-
-// decided is true for a story whose every **You:** step has a decision (frontmatter.Reader.Decided):
-// the lead's to run, which next's lead line names with its decisions. A read that fails is undecided.
-func (w *waitRun) decided(file string) bool {
-	d, err := w.d.Graph.Reader.Decided(file)
-	w.r.note(err)
-	return d != ""
 }
 
 // staged is StagedDraft over the drafts, none when there are none.

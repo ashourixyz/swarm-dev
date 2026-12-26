@@ -117,10 +117,9 @@ type Finish struct {
 	Granted   bool
 }
 
-// LeadItem is a story or epic on the board whose kind: is lead, its status:, and its decisions when
-// every **You:** step of it has one (frontmatter.Reader.Decided), "" otherwise.
+// LeadItem is a story or epic on the board whose kind: is lead, and its status:.
 type LeadItem struct {
-	Slug, Status, Decided string
+	Slug, Status string
 }
 
 // Inputs is what a tick's plan reads.
@@ -156,8 +155,7 @@ var (
 )
 
 // Plan gives one tick's actions, in the order to run them, and its needs, one line each. A kind:
-// lead story or epic is never acted on: a ready one is an owner's decision, or the lead's to run once
-// every **You:** step of it has a decision, its need line naming them. An epic next names in a finish line is finished only when it
+// lead story or epic is never acted on. An epic next names in a finish line is finished only when it
 // is Granted; otherwise a need line hands it to the lead, who checks its Done when. While load is over max_load the wake and the step-up resume,
 // the actions that start new work, are held and a need says so. A failed step-up is resumed one story
 // a tick and MaxResumes times a story (resumes). One conductor starts a tick (conducts), and none
@@ -167,11 +165,7 @@ func Plan(in Inputs) ([]Action, []string) {
 	var needs []string
 	for _, l := range in.Lead {
 		lead[l.Slug] = true
-		switch {
-		case l.Status != statusReady:
-		case l.Decided != "":
-			needs = append(needs, "lead: "+l.Slug+" is a ready kind: lead story, the lead's to run, "+l.Decided)
-		default:
+		if l.Status == statusReady {
 			needs = append(needs, "lead: "+l.Slug+" is a ready kind: lead story, an owner's decision")
 		}
 	}

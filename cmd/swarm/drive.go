@@ -695,12 +695,8 @@ func (d driveTick) lead() ([]drive.LeadItem, error) {
 			if err != nil {
 				return nil, err
 			}
-			decided, err := r.Decided(p)
-			if err != nil {
-				return nil, err
-			}
 			out = append(out, drive.LeadItem{Slug: strings.TrimSuffix(filepath.Base(p), boardFileExt),
-				Status: strings.TrimSpace(string(status)), Decided: decided})
+				Status: strings.TrimSpace(string(status))})
 		}
 	}
 	return out, nil

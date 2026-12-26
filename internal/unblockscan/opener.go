@@ -46,6 +46,3 @@ func (o *Opener) GetFM(f, key string) (string, error) { return o.s.getValue(f, k
 
 // FMList is fm_list <file> <key>: get_fm's value as SlugList gives it.
 func (o *Opener) FMList(f, key string) (string, error) { return o.s.fmList(f, key) }
-
-// Decided is frontmatter.Reader's Decided for the file f: its decisions, when every **You:** step has one.
-func (o *Opener) Decided(f string) (string, error) { return o.s.b.Reader.Decided(f) }
