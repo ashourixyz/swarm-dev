@@ -130,6 +130,8 @@ tidy_board_body python3 awk sed perl
 waiting_agents_body python3
 resend_box_body python3
 hook_idle python3 sed
+hook_caught_lead python3 awk sed perl cat dirname
+hook_caught_agent python3 awk sed perl cat dirname
 hook_guard_merge python3 awk sed perl curl tr
 hook_guard_ls python3 awk sed perl curl tr
 hook_stop python3 perl mktemp date cat

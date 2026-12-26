@@ -2,8 +2,8 @@
 kind: code
 status: blocked
 epic: after-ports-lead-items
-depends_on: [stage3-exit, log-finding-stale]
-needs: "stage3-exit: the last stage-3 port patch cut, so this report change merges into the minor (docs/reference-merging.md:1721), and scripts/stage-from.txt on stage 4 (its step 11) for the allow entry's folder. log-finding-stale: `swarm.sh log-finding --stale`, which this story's end-to-end case runs, and its outer-loop line in docs/reference-logs.md, which this story rewrites"
+depends_on: [log-finding-stale]
+needs: "log-finding-stale: `swarm.sh log-finding --stale`, which this story's end-to-end case runs, and its outer-loop line in docs/reference-logs.md, which this story rewrites"
 touches: ["internal/sections/flow_reviewers.go:flowReviewersCountsHeader", "internal/sections/flow_reviewers.go:findings outcomes const block", "internal/sections/flow_reviewers.go:counts", "internal/sections/flow_reviewers_test.go:stale count cases", "tests/review_yield_test.sh:counts table expectations", "tests/review_yield_test.sh:stale case through log-finding", "docs/reference-logs.md:§ Flow and features reviewers counts paragraph", "docs/reference-logs.md:§ The outer loop stale line", "scripts/allow/stage-4/flow-stale-count.md"]
 estimate_lines: 130
 easy: false

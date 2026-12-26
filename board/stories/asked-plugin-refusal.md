@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: merge-asked
 risk: high
-depends_on: [stage3-exit, asked-flag]
-needs: "asked-flag: RouteArgs' --asked-file path (internal/merge/route.go:RouteArgs), internal/merge/asked.go, and tests/merge_asked_test.sh's `# --- plugin cases` header. stage3-exit: the last stage-3 port patch cut, so this feature merges into the minor (docs/reference-merging.md:1723, HLD:484)"
+depends_on: [asked-flag]
+needs: "asked-flag: RouteArgs' --asked-file path (internal/merge/route.go:RouteArgs), internal/merge/asked.go, and tests/merge_asked_test.sh's `# --- plugin cases` header"
 touches: ["internal/merge/run.go:RunSteps", "internal/merge/run.go:steps", "internal/merge/run_test.go:asked plugin step cases", "internal/merge/asked.go:plugin refusal", "internal/merge/asked_test.go:plugin refusal cases", "cmd/swarm/merge_checks.go:askedPlugin", "cmd/swarm/merge.go:steps", "tests/merge_asked_test.sh:plugin cases", "docs/reference-merging.md:merge --asked-file plugin line"]
 estimate_lines: 170
 easy: false

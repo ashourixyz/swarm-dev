@@ -523,7 +523,7 @@ hooks/agent-state.sh	0	the hook ran; it never blocks Claude Code	hooks/agent-sta
 hooks/lead-stop.sh	0	the hook ran, with or without a block decision on stdout	hooks/lead-stop.sh:(top level) cmd/swarm/lead_stop.go:leadStop	tests/live_logs_test.sh,tests/lead_stop_test.sh
 hooks/merge-guard.sh	0	the tool call is allowed	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh
 hooks/merge-guard.sh	2	the tool call is refused (a merge, or work-losing command)	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh
-hooks/user-caught-reminder.sh	0	the hook ran; it only prints a reminder	hooks/user-caught-reminder.sh:(top level)	tests/user_caught_reminder_test.sh
+hooks/user-caught-reminder.sh	0	the hook ran, whatever the binary exited; the reminder is printed by cmd/swarm/user_caught.go:userCaught in the lead's session alone	hooks/user-caught-reminder.sh:(top level)	tests/user_caught_reminder_test.sh
 init	0	the board and files were set up	cmd/swarm/init.go:initCmd	cmd/swarm/init_test.go
 init	1	the .swarm/auto-mode-done file could not be written, or a step that sets the project up failed; says why	cmd/swarm/init.go:initCmd	tests/init_test.sh
 init	1	not in a git repo, not at its root, or not at the project's root	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go

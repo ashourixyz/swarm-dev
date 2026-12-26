@@ -76,6 +76,15 @@ type SettleDeps struct {
 	Stalled func(s AgentSettle) (string, bool)
 	// PaneQuiet is pane_quiet with pane_check's pane_at: its `stuck: ...` state.
 	PaneQuiet func(s AgentSettle, at int64) (string, bool)
+	// Floor is wake_action_floor's percent, 0 when it is off or no number: with it on, a busy read at
+	// the deadline asks Conductor, and on a conductor's wait Hold.
+	Floor int
+	// Conductor is the cut name of the conductor whose pane runs this wait, "" for any other wait.
+	Conductor func() string
+	// Hold is the seconds the floor holds that conductor's busy end, given the seconds the wait has run.
+	Hold func(ran int64) int64
+	// Held logs that conductor's hold that ran out: its wake-held line with the seconds held.
+	Held func(conductor string, secs int64)
 }
 
 // Settle is bash's settle: block until the agent settles and give its state and exit code. A Claude
@@ -88,6 +97,9 @@ type SettleDeps struct {
 // after a whole slice, unless the session read busy, waiting or gone between. The last slice runs
 // only to the deadline, where it reads once more, gives that state and fails. On a wait --past, every
 // read, the first and the last too, first asks Pushed. An agent with no session hands over to Herdr.
+// A busy read at the deadline of a conductor's wait, with Floor on, reads on for Hold's seconds more
+// (busyHold): any read but busy ends that hold at once (unknown with exit 1, as at the deadline), and
+// only a hold that runs out is logged through Held.
 func (d SettleDeps) Settle(s AgentSettle) (string, int) {
 	state := d.Session(s.Name)
 	if sha, ok := d.pushed(d.NowMs() + s.Timeout); ok {
@@ -104,8 +116,10 @@ func (d SettleDeps) Settle(s AgentSettle) (string, int) {
 	if d.Idle != nil && !s.Wake && state == settleBusy && d.Idle(s.Name) {
 		return settleIdle, 0
 	}
-	deadline := d.NowMs() + s.Timeout
-	var hold, idleAt int64
+	start := d.NowMs()
+	deadline := start + s.Timeout
+	var hold, idleAt, heldAt int64
+	held := ""
 	if s.Wake {
 		hold = d.NowMs() + d.StallPollMs
 		idleAt = hold
@@ -148,13 +162,37 @@ func (d SettleDeps) Settle(s AgentSettle) (string, int) {
 				return line, 0
 			}
 		}
+		if heldAt != 0 && state != settleBusy {
+			return state, 1 // the deadline had passed: the hold ends at once, and no hold ran out
+		}
 		t0 = d.NowMs()
+		if t0 >= deadline && heldAt == 0 && state == settleBusy {
+			if who, ms := d.busyHold(t0 - start); ms > 0 {
+				held, heldAt, deadline = who, t0, t0+ms
+			}
+		}
 		if t0 >= deadline {
+			if heldAt != 0 {
+				d.Held(held, (t0-heldAt)/agentMsPerSecond)
+			}
 			return state, 1
 		}
 		d.Sleep(end - t0)
 	}
 	return state, 0
+}
+
+// busyHold is the hold of a busy read at the deadline, ran ms into the wait: the conductor whose wait it
+// is and the hold in ms, 0 with Floor off, on any wait but a conductor's, or when Hold gives none.
+func (d SettleDeps) busyHold(ran int64) (string, int64) {
+	if d.Floor <= 0 {
+		return "", 0
+	}
+	who := d.Conductor()
+	if who == "" {
+		return "", 0
+	}
+	return who, d.Hold(ran/agentMsPerSecond) * agentMsPerSecond
 }
 
 // wake is one slice's wake-up for ms: poll_loop, else herdr agent wait for what it left. It gives the

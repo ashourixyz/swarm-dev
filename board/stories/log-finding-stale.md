@@ -1,9 +1,8 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: after-ports-lead-items
-depends_on: [stage3-exit]
-needs: "stage3-exit: the last stage-3 port patch cut, so this feature merges into the minor (docs/reference-merging.md:1721), and scripts/stage-from.txt on stage 4 (its step 11) for the allow entry's folder"
+depends_on: []
 touches: ["internal/logfinding/logfinding.go:outcomes const block", "internal/logfinding/logfinding.go:usage const", "internal/logfinding/logfinding.go:Flags", "internal/logfinding/logfinding.go:ParseFlags", "internal/logfinding/logfinding.go:Record", "internal/logfinding/logfinding.go:extra", "internal/logfinding/logfinding_test.go:stale cases", "tests/log_finding_test.sh:--stale case", "internal/brief/review_rules.go:reviewRulesFinding", "internal/brief/testdata/review_rules/finding.txt", "internal/brief/testdata/review_tail/r1.txt", "internal/brief/testdata/review_tail/r2.txt", "internal/brief/testdata/review_tail/demote-r1.txt", "internal/brief/testdata/review_tail/demote-r2.txt", "internal/brief/testdata/review_tail/codex-off.txt", "internal/brief/testdata/review_tail/builder-codex-off.txt", "commands/plan-epic.md:board PR findings lines", "commands/plan-hld.md:board PR findings lines", "commands/swarm.md:log-finding --filed and escaped lines", "bin/swarm.sh:usage log-finding line", "AGENTS.md:Commands log-finding --stale line", "docs/reference-logs.md:§ The outer loop stale line", "docs/reference-logs.md:§ Commands log-finding entry", "scripts/allow/stage-4/log-finding-stale.md"]
 estimate_lines: 170
 easy: false

@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: after-ports-tidy
 risk: high
-depends_on: [stage3-exit, tidy-lead-list]
-needs: "tidy-lead-list: internal/tidy/oldlead.go's rule, which gives the targets and the kept processes, and tests/tidy_lead_test.sh's real tree; stage3-exit: nothing here merges before the last port patch (HLD:484; docs/reference-merging.md:1721)"
+depends_on: [tidy-lead-list]
+needs: "tidy-lead-list: internal/tidy/oldlead.go's rule, which gives the targets and the kept processes, and tests/tidy_lead_test.sh's real tree docs/reference-merging.md:1721)"
 touches: ["cmd/swarm/tidy.go:runTidy", "cmd/swarm/tidy_stop.go", "cmd/swarm/tidy_stop_test.go", "internal/tidy/oldstop.go", "internal/tidy/oldstop_test.go", "internal/drive/tidy_test.go:TestKindTidyArgs", "tests/tidy_lead_test.sh:stop case", "docs/reference-lead.md:swarm.sh tidy --stop-old-lead", "bin/swarm.sh:usage: tidy --stop-old-lead", "commands/swarm.md:a superseded lead's processes", "AGENTS.md:Commands tidy --stop-old-lead", "docs/port/exit-codes.tsv", "scripts/allow/stage-<n>/tidy-stop-lead.md"]
 estimate_lines: 280
 easy: false
