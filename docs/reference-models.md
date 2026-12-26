@@ -294,9 +294,14 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Its last pause is cut to what is left of the hold, so the line comes within a poll's reads of the hold's end.
   A watch stopped by TERM, INT or HUP stops the watch it was running and prints every line found so far, so no line it marked seen goes unread.
   A line that needs action is never held: an opened PR, a queued head, a finished check (`watch` prints a red one the same as a green one), a step-up, a conflict, `epic-done`, an agent waiting, and a line of no known kind.
-  Nor is any `wait` or `wait-pr` line (a builder done, a review finished, a held or escalated story, an expired login, an API error), a note from the lead or any other prompt: no watch hold sits in front of them.
-  A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to that wake's event-to-action time.
-  A clock that cannot be read holds nothing, and `off` leaves every watch as it was.
+  Nor is any `wait-pr` line or any `wait` line but `busy` (a builder done, a review finished, a held or escalated story, an expired login, an API error), a note from the lead or any other prompt: no watch hold sits in front of them.
+  A conductor's `wait` that reaches its deadline with the agent still at work (`busy`) is held under the same rule, its reason `wait:busy`, with the age the seconds the wait has run.
+  It reads on at its usual slices until the hold ends.
+  Any other read (idle, waiting, gone or unknown, a push on a `--past` wait, the usage limit, an API or model error, a stall or a quiet pane) ends the hold at once with that line, and only a hold that runs out prints `busy`.
+  A wait that is not a conductor's (the lead's, a review agent's, or one run by hand) is never held.
+  A `task` wake, the end of a background task that is no `swarm.sh` wait, cannot be held: Claude Code ends the task and wakes the session itself, and no `swarm.sh` command runs in between to hold it.
+  A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to that wake's event-to-action time; a wait logs only a hold that ran out.
+  A clock that cannot be read holds nothing, and `off` leaves every watch and wait as it was.
   Any other value stops `swarm.sh` with the file and line.
 - `watch_poll` (default `60`): a whole number of seconds from 1: how long `swarm.sh watch` waits between polls.
   One poll reads each watched repo's open PRs with one GraphQL query: up to 100 PRs, each with its head, its mergeable state and its check run counts.
