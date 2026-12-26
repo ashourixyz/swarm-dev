@@ -31,11 +31,9 @@ SERIAL ?= tests/wait_stall_test.sh tests/review_agent_test.sh tests/sleep_scale_
 # (tests/test_shard_test.sh pins both).
 # epic_briefs_test, board_pr_test and nopy_test joined after builders' local runs killed them at the
 # plain limit (TIMEOUT at 600 s) more than any other file outside SLOW.
-# watch_cache_test joined when it set CI's floor: about 380 s, started after its shard's SLOW file, so
-# that shard ran about 520 s where the next slowest ran about 410 s.
 SLOW ?= tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh \
   tests/merge_queue_test.sh tests/queue_test.sh tests/diff_run_test.sh tests/flow_test_runs_test.sh \
-  tests/epic_briefs_test.sh tests/board_pr_test.sh tests/nopy_test.sh tests/watch_cache_test.sh
+  tests/epic_briefs_test.sh tests/board_pr_test.sh tests/nopy_test.sh
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 export SWARM_SLEEP_SCALE ?= 0.01
 # The recipe's shell execs the runner, so make's own child is scripts/test.sh and the TERM make passes
