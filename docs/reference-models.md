@@ -449,7 +449,7 @@ The sites:
 #### Other reads
 
 - `pr checks`, `internal/rung/brief.go:256`: REST is `GET repos/<o>/<r>/commits/<sha>/check-runs` and `/status`, with `bucket` read from `conclusion` and `state`.
-- The reads of up to 50 entries in one query, `internal/reconcile/reads.go:258`: a numbered PR is one `pulls/<n>` read, and a `ReadBranch` entry (the newest merged PR's URL and head, and the count of open PRs for a story branch) is two `pulls?head=<owner>:<branch>` lists, so a REST form costs up to 100 calls (two for each of 50 branch entries) for the query's 1.
+- The reads of up to 50 entries in one query, `internal/reconcile/reads.go:258`: a numbered PR is one `pulls/<n>` read, and a `ReadBranch` entry (the newest merged PR's URL and head, and the count of open PRs for a story branch) is two `pulls?head=<owner>:<branch>` lists, so a REST form costs up to 100 calls in the single-page case (two for each of 50 branch entries), and more pages where a branch has over 100 open PRs or closed-unmerged PRs hide its newest merged one, for the query's 1.
 - The reviews of the last 20 merged PRs, `cmd/swarm/optimise.go:613`: REST is a list of 20 and one `pulls/<n>/reviews` read for each, 21 calls for the query's 1.
 
 #### Reads still in bash
