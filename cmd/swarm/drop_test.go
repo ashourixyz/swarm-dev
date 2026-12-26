@@ -94,3 +94,11 @@ exec `+strconv.Quote(real)+` "$@"
 		t.Errorf("the hung git, pid %d, outlived drop", pid)
 	}
 }
+
+// A superseded lead's drop refuses with the superseded: line and starts no board PR. If drop made no
+// check of its own, this goes red.
+func TestDropSuperseded(t *testing.T) {
+	f, calls := dropSetup(t).boardPRSupersededBy(t, "sess-a", "999")
+	f.finishWant(t, finishFailed, "", "swarm: "+nextLeadTestLine+"\n", nextLeadTestLine+"\n", "drop", "esc", "why")
+	f.boardPRSupersededNone(t, calls)
+}

@@ -646,7 +646,7 @@ func nextCmd(c *call) int {
 		return c.die(exitUsage, "next takes no argument, and was given "+strconv.Itoa(len(c.args))+": "+strconv.Quote(strings.Join(c.args, " ")))
 	}
 	signalsIgnorePipe()
-	if line := nextLeadSuperseded(c, nextLeadPs(c)); line != "" {
+	if line := nextLeadSuperseded(c, "next", nextLeadPs(c)); line != "" {
 		_, _ = fmt.Fprintln(c.stdout, line) // a reader that stopped early is no error of next's
 		return 0
 	}
