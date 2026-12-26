@@ -183,6 +183,7 @@ Watching:
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
 - `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
 - `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on that sha; exit 0 green, 1 red, 2 on an error or a conflict. Every CI wait goes through it.
@@ -301,7 +302,7 @@ gofmt -l .                                  # must print nothing
 go vet ./...
 errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change
 go test ./...
-scripts/select-tests.sh --run               # start it in the background before codex; commit after a clean codex round, push without waiting for it; at JOBS=4
+scripts/select-tests.sh --run               # start it in the background after the push; commit and push right after a clean codex round; at JOBS=4
                                             # it never runs the full suite: it names each changed file that would select every test,
                                             # which CI's full run covers, and runs the tests for the rest
 # make test                                # optional, the whole suite: every tests/*_test.sh: in parallel, SLOW files first, SERIAL ones alone
@@ -314,8 +315,9 @@ scripts/select-tests.sh --run               # start it in the background before 
 claude plugin validate .
 ```
 
-Start `scripts/select-tests.sh --run` in the background, then run the codex loop until a round is clean, commit, and push without waiting for the run to end.
-If a file fails later, fix it and push again.
+Do the mutation proofs, then run the codex loop until a round is clean, commit, push and open the draft PR at once, with no test, build or check between that round and the push.
+Then start `scripts/select-tests.sh --run` in the background: it also builds the branch merged with its Go siblings.
+If a file or a build fails, fix it and push again.
 It never runs the full suite, even for a file the
 map does not know.
 When the tests it selects are over half of `tests/*_test.sh`, it runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, names the changed files that pulled in the most, and exits 0.

@@ -1,9 +1,9 @@
 package merge
 
 // asked.go is what merge makes of the user's own words, which --asked-file names a file of: the words
-// cleaned, and the field that carries them on each of the run's merge lines in events.tsv. It also holds
-// the refusal such a run gives a PR that changes the plugin's manifest (AskedPluginWhy), and the line it
-// says when it goes past merge = human's no-grant hold (AskedGrantLine).
+// cleaned, and the field that carries them on each of the run's merge lines in events.tsv.
+// It also holds the refusal such a run gives a PR that changes the plugin's manifest (AskedPluginWhy).
+// AskedGrantLine is the line such a run says when it goes past merge = human's no-grant hold.
 
 import (
 	"net/url"

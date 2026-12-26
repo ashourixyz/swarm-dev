@@ -1042,7 +1042,7 @@ last.
 
 **A builder that has not pushed after a clean codex round wakes the lead too.** `wait --lead` prints:
 `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`.
-The builder's brief says to commit and push after a clean codex round without waiting for its tests, and a builder can still sit on a slow local test run.
+The builder's brief says to commit and push right after a clean codex round and to start its tests after the push, and a builder can still sit on a slow local run.
 A builder is on it when five things hold.
 The story's last `codex-review` line in `events.tsv` says codex or the fallback reviewed with `findings=0`, `queue_minutes` or more ago.
 The story is ready or in review, and an agent builds it.
@@ -1400,6 +1400,7 @@ For a `check` one, the lead reads the docs lines it names, tells the user whethe
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
+In a session that the lead file marks superseded, `board-pr` refuses with `superseded: another lead took over at <time>, exit: end this session`, and so do `finish` and `drop` on a board in the repo.
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
 `open` also refuses a story the PR adds or changes whose `repo:` and `touches` name two repos, and names both: the story would open a PR in each, and its review agent reviews only its own repo's.
 `open` also refuses a story, epic or HLD the PR adds or changes whose `decisions:` block has a line it cannot read, names a step twice, or names a step that is none of its **You:** steps ([§ Pre-answered decisions](#pre-answered-decisions)).
@@ -1727,7 +1728,7 @@ Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
 
 Plain `tidy` ends with the processes that still run under a superseded lead, a session that another one took the lead from.
-It only lists them: it stops none.
+It only lists them: `swarm.sh tidy --stop-old-lead`, below, stops the ones it calls `target`.
 `tidy --yes`, which the lead's drive runs, leaves this section out, and so does plain `tidy` when no session was superseded.
 `.swarm/lead/leads.tsv` records each lead session's Claude process by pid and start time.
 For each superseded session, `tidy` looks that process up and prints one line for each process under it:
@@ -1772,6 +1773,36 @@ An indented line goes on with the item above it, and any other line, a blank one
 Each call is one line, `<day>  <epic>  <text>`, newest day first.
 With no such list on the board, the section is one line that says so.
 To overrule a call, the user changes it in its epic in a board PR.
+
+**`swarm.sh tidy --stop-old-lead`**
+Stop what a superseded lead left running: each process plain `tidy` lists as a `target`.
+The user or the lead types it, and the lead's drive never runs it.
+It needs no herdr pane, and it closes no pane and removes no worktree.
+It takes nothing before or after it, so `tidy --yes --stop-old-lead` is refused and does neither.
+It also refuses to run in an agent's session.
+
+It finds the targets once, by plain `tidy`'s rule, and signals them children first.
+Right before each signal it reads the lead file and `ps` again.
+It sends TERM only when the target has the same start time, and the same processes over it up to the session's Claude process, as when it was listed.
+It also needs that rule to still call the process a target: a merge may run there by then, the session's process may have become shared, or the session may have taken the lead back.
+TERM is the only signal it sends.
+A process may finish its step before it ends, so about 2 seconds after the last TERM one more `ps` read says which still run.
+
+Each target's line holds its pid, its kind and what became of it:
+
+- `sent TERM`: it has ended.
+- `sent TERM, still running`: it had not ended by that last read.
+- `sent TERM, could not re-read`: that last read failed, so whether it ended is not known.
+- `left: could not re-read`: a read before its signal failed, so it got none.
+- `left: gone before the signal`: it had ended by then.
+- `left: the start of a process over it is unknown`: `ps` gave a start time `tidy` cannot read for a process between it and the session's Claude process, so nothing shows that process is the same one.
+- `left: changed since the list`: the pid is another process now, what runs over it changed, or plain `tidy` would no longer call it a target.
+- `left: the signal could not be sent`: the system refused the signal.
+
+`keep` lines, shared processes and sessions with no process read as they do in plain `tidy`, and none of them gets a signal.
+It exits 1 when it is refused, or when the lead file or the first `ps` read cannot be read, and then it has stopped nothing.
+Any other run exits 0, whatever it left.
+It writes no line to `.swarm/events.tsv`.
 
 **`swarm.sh unblock`, `swarm.sh unblock --startable <epic>|--backlog`**
 Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>` line for each ([reference-merging.md § Merging](reference-merging.md#merging)).

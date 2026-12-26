@@ -186,21 +186,23 @@ func LoadRule(slug string) string {
 }
 
 // ReviewTestsRule is review_tests_rule <dir>: when a builder tests, commits and pushes, in one order.
-// It names scripts/select-tests.sh only when dir, the tree the builder works in, has it; with codex
-// off for builders the change's own test files passing, or stall_minutes, stand in for a clean round.
+// With codex on it pushes straight after a clean round, its proofs done before the round and its tests
+// started after the push, so no local run holds the PR's CI and review. With codex off for builders the
+// change's own test files passing, or stall_minutes, stand in for a clean round, so the tests start first.
+// It names scripts/select-tests.sh only when dir, the tree the builder works in, has it.
 func (r Rules) ReviewTestsRule(dir string) string {
 	tests := "the project's own tests for the change"
 	if rulesIsFile(r.Store, filepath.Join(dir, rulesSelectTests)) {
 		tests = "the tests mapped to the change (`scripts/select-tests.sh --run`)"
 	}
 	files := "the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for `stall_minutes` (" + r.StallMinutes + " minutes)"
-	var text string
+	order := "Do the mutation proofs, and any check this brief asks for before the PR opens, before you start a codex round, and let CI run the full suite. Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR at once: run no test, build or check between that round and the push. After the push, start " + tests + " in the background (Bash run_in_background)."
+	said := "that the run starts after the push"
 	if off, _ := r.rulesCodexOff(); off != "" {
-		text = "Start " + tests + " in the background, and let CI run the full suite. With `" + off + "` no codex round comes, so the change's own tests stand in for it. Go in this order: wait until " + files + ", commit, then push and open the PR without waiting for the rest of the run."
-	} else {
-		text = "Start " + tests + " in the background before you run codex-review, and let CI run the full suite. Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR without waiting for that test run to end."
+		order = "Start " + tests + " in the background, and let CI run the full suite. With `" + off + "` no codex round comes, so the change's own tests stand in for it. Go in this order: wait until " + files + ", commit, then push and open the PR without waiting for the rest of the run."
+		said = "which files had passed and that the run was still going"
 	}
-	return text + " Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a file fails later, fix it, commit and push. After review fixes, start " + tests + " again in the background, and commit and push once " + files + ", leaving the rest of the run going."
+	return order + " Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body " + said + ". If a file fails later, fix it, commit and push. After review fixes, start " + tests + " again in the background, and commit and push once " + files + ", leaving the rest of the run going."
 }
 
 // StopRunRule is stop_run_rule <worktree>: stop every other test run before a push. With
