@@ -57,6 +57,8 @@ Re-checks: none waits on a story outside this gate's reach. Every story-level de
 
 **Opened early (2026-12-25):** on the user's go, the epic and its 13 non-switch port stories no longer wait on port-guard, since each adds Go that nothing runs until a switch lands. The four switch stories (ghshim-switch, hook-reminder-switch, hook-state-switch, hook-stop-switch), hook-session-dir-drop and hook-live-checks keep port-guard in their depends_on, so nothing changes what the live swarm runs before pg-live-check passes on the patch.
 
+**One release (2026-12-26):** on the user's choice, stage 3 cuts no more patches. The switches merge without a patch each, hook-live-checks is off the board, and its four live checks run in stage3-exit's trial on the stage's one release. So the epic is done once its switches and hook-session-dir-drop have merged.
+
 **Your part:**
 - Carve-out (HLD:480-485): none by its wording: the other four hooks and the gh shim are not the guard. You merge every PR that changes hooks/ anyway.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
