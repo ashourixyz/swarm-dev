@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,6 +39,10 @@ const (
 	tidyStoryEnd    = ".md"
 	tidyShortSHA    = 7
 )
+
+// tidyMergedOnly is the board branches a closed PR's row never removes: a plan's, whose critic.json
+// board-pr done clears, and a stage PR's, whose worktree says to next that the stage's PR is still there.
+var tidyMergedOnly = regexp.MustCompile(`^board/(?:plan-|scope-|stage-v)`)
 
 // The lines of git worktree list --porcelain that tidy reads.
 const (
@@ -209,8 +215,8 @@ func tidyFields(line string) []string {
 // tidySay writes s to w; tidy's echo to a stdout that is gone loses the line, not the run.
 func tidySay(w io.Writer, s string) { _, _ = io.WriteString(w, s) }
 
-// tidyTree is one worktree git lists under <repo>-wt/: its folder, HEAD, branch (tidyDetached when
-// detached) and whether git has locked it.
+// tidyTree is one worktree git lists: its folder, HEAD, branch (tidyDetached when detached) and whether
+// git has locked it.
 type tidyTree struct {
 	path, head, branch string
 	locked             bool
@@ -224,7 +230,9 @@ type tidyRun struct {
 	read    bool        // panes was read
 	heads   map[string]bool
 	headsOK HeadsEnd
-	asked   bool // OpenHeads was called
+	asked   bool           // OpenHeads was called
+	every   []tidyTree     // every worktree git listed, the main checkout and those outside wtdir too
+	ends    map[string]End // the rows of .swarm/pr-ends.tsv, by branch
 	base    string
 	fetched bool
 }
@@ -233,12 +241,14 @@ type tidyRun struct {
 // One is removable when, in this order: its folder name is no story on the board; git has not locked
 // it; it is not a board/<name> branch with no origin ref (its board PR is not opened yet); no herdr
 // pane is open in it or under it; its branch has no open PR; git status prints nothing in it; and its
-// HEAD is on origin/<branch> or on origin's base branch, fetched once. A folder removed by hand is
-// skipped. It lists each removable one, then each kept one with the first reason that kept it. With
-// yes it removes each (never --force), runs git worktree prune and prints `removed <n> of <m>
+// HEAD is on origin/<branch> or on origin's base branch, fetched once. A branch with a row in
+// .swarm/pr-ends.tsv (a board/* or release/v* one) skips the origin ref and the HEAD on origin, and
+// ended decides in their place. A folder removed by hand is skipped. It lists each removable one, then
+// each kept one with the first reason that kept it. With yes it removes each (never --force), and the
+// local branch of one its row removed, runs git worktree prune and prints `removed <n> of <m>
 // worktrees, freed <size>`. herdr's pane list, the open PRs and the base are read only once a worktree
-// gets that far, and at most once. It returns tidy_worktrees' exit: 1 when git cannot list the
-// worktrees or herdr gives no pane list, else 0.
+// gets that far, and at most once. Rows that cannot be read are said once on Err and count as none. It
+// returns tidy_worktrees' exit: 1 when git cannot list the worktrees or herdr gives no pane list, else 0.
 func Worktrees(d Deps, yes bool) int {
 	if !d.IsGit {
 		tidySay(d.Out, "worktrees: the project is not a git repo, so none were looked at\n")
@@ -255,6 +265,10 @@ func Worktrees(d Deps, yes bool) int {
 		return 0
 	}
 	tidySay(d.Out, "worktrees under "+r.wtdir+":\n")
+	var err error
+	if r.ends, err = ReadEnds(d.Store, d.Project); err != nil {
+		tidySay(d.Err, "swarm: tidy: cannot read "+d.Project+EndsFile+", so no worktree is judged by its ended PR: "+err.Error()+"\n")
+	}
 	var kept strings.Builder
 	var gone []tidyTree
 	for _, t := range trees {
@@ -275,7 +289,11 @@ func Worktrees(d Deps, yes bool) int {
 		if where == tidyDetached {
 			where = "detached HEAD"
 		}
-		tidySay(d.Out, "  remove  "+tidyBase(t.path)+"  ("+where+": nothing uncommitted, HEAD on origin)\n")
+		safe := "HEAD on origin"
+		if e, ok := r.ends[t.branch]; ok {
+			safe = "its PR " + e.URL + " " + e.State + " at HEAD " + tidyShort(t.head)
+		}
+		tidySay(d.Out, "  remove  "+tidyBase(t.path)+"  ("+where+": nothing uncommitted, "+safe+")\n")
 	}
 	tidySay(d.Out, kept.String())
 	m := strconv.Itoa(len(gone))
@@ -291,8 +309,8 @@ func Worktrees(d Deps, yes bool) int {
 	return 0
 }
 
-// remove is Worktrees' --yes: each worktree removed with no --force, its size counted first, then
-// git worktree prune and the count.
+// remove is Worktrees' --yes: each worktree removed with no --force, its size counted first, and then
+// the local branch of one its PR's row removed; then git worktree prune and the count.
 func (r *tidyRun) remove(gone []tidyTree) {
 	n, freed := 0, int64(0)
 	for _, t := range gone {
@@ -301,14 +319,12 @@ func (r *tidyRun) remove(gone []tidyTree) {
 		if err == nil && got.Code == 0 && !got.TimedOut {
 			n++
 			freed += kb
+			if _, ok := r.ends[t.branch]; ok {
+				r.dropBranch(t)
+			}
 			continue
 		}
-		why := got.Stdout + got.Stderr
-		if err != nil {
-			why = err.Error()
-		}
-		first, _, _ := strings.Cut(strings.TrimRight(why, "\n"), "\n")
-		tidySay(r.d.Out, "could not remove "+tidyBase(t.path)+": "+first+"\n")
+		tidySay(r.d.Out, "could not remove "+tidyBase(t.path)+": "+tidyFirst(got, err)+"\n")
 	}
 	got, err := r.git(r.d.Project, "worktree", "prune")
 	tidySay(r.d.Out, got.Stdout)
@@ -319,8 +335,30 @@ func (r *tidyRun) remove(gone []tidyTree) {
 	tidySay(r.d.Out, "removed "+strconv.Itoa(n)+" of "+strconv.Itoa(len(gone))+" worktrees, freed "+KBSize(freed)+"\n")
 }
 
+// dropBranch deletes t's local branch while it is still at the HEAD keep checked: update-ref refuses one
+// that moved since, which stays with what it gained.
+func (r *tidyRun) dropBranch(t tidyTree) {
+	got, err := r.git(r.d.Project, "update-ref", "-d", tidyHeadsPrefix+t.branch, t.head)
+	if err != nil || got.Code != 0 || got.TimedOut {
+		tidySay(r.d.Out, "could not delete branch "+t.branch+": "+tidyFirst(got, err)+"\n")
+		return
+	}
+	tidySay(r.d.Out, "deleted branch "+t.branch+"\n")
+}
+
+// tidyFirst is the first line of why a git run failed: err, or what git printed.
+func tidyFirst(got iface.GitResult, err error) string {
+	why := got.Stdout + got.Stderr
+	if err != nil {
+		why = err.Error()
+	}
+	first, _, _ := strings.Cut(strings.TrimRight(why, "\n"), "\n")
+	return first
+}
+
 // list is git worktree list --porcelain, each worktree whose folder is right under wtdir, as git
-// names it or through any symlink in the way; ok is false when git fails.
+// names it or through any symlink in the way, with every one git listed kept in r.every; ok is false
+// when git fails.
 func (r *tidyRun) list() ([]tidyTree, bool) {
 	real := r.wtdir
 	if tidyIsDir(r.d.Store, r.wtdir) {
@@ -333,6 +371,7 @@ func (r *tidyRun) list() ([]tidyTree, bool) {
 	if err != nil || got.Code != 0 || got.TimedOut {
 		return nil, false
 	}
+	r.every = tidyEveryTree(got.Stdout)
 	return tidyTrees(got.Stdout, r.wtdir, real), true
 }
 
@@ -351,26 +390,24 @@ func TreeBranches(porcelain, wtdir, real string) []string {
 // tidyTrees reads git worktree list --porcelain's output: each worktree whose folder is right under
 // wtdir, or under real, the same folder with its symlinks followed.
 func tidyTrees(porcelain, wtdir, real string) []tidyTree {
-	var trees []tidyTree
-	var t *tidyTree
-	emit := func() {
-		if t == nil {
-			return
-		}
+	return slices.DeleteFunc(tidyEveryTree(porcelain), func(t tidyTree) bool {
 		up := t.path
 		if i := strings.LastIndex(up, "/"); i >= 0 {
 			up = up[:i]
 		}
-		if up == wtdir || up == real {
-			trees = append(trees, *t)
-		}
-		t = nil
-	}
+		return up != wtdir && up != real
+	})
+}
+
+// tidyEveryTree reads every worktree in git worktree list --porcelain's output, the main checkout first.
+func tidyEveryTree(porcelain string) []tidyTree {
+	var trees []tidyTree
+	var t *tidyTree
 	for _, line := range tidyLines(porcelain) {
 		switch {
 		case strings.HasPrefix(line, tidyPorcWorktree):
-			emit()
-			t = &tidyTree{path: line[len(tidyPorcWorktree):], branch: tidyDetached}
+			trees = append(trees, tidyTree{path: line[len(tidyPorcWorktree):], branch: tidyDetached})
+			t = &trees[len(trees)-1]
 		case t == nil:
 		case strings.HasPrefix(line, tidyPorcHead):
 			if f := tidyFields(line); len(f) > 1 {
@@ -382,19 +419,19 @@ func tidyTrees(porcelain, wtdir, real string) []tidyTree {
 			t.locked = true
 		}
 	}
-	emit()
 	return trees
 }
 
 // keep is the first reason that keeps t, "" for none; ok is false when herdr gave no pane list.
 func (r *tidyRun) keep(t tidyTree) (string, bool) {
 	name := tidyBase(t.path)
+	end, hasEnd := r.ends[t.branch]
 	switch {
 	case r.d.Store.IsFile(r.d.Board + tidyStories + name + tidyStoryEnd):
 		return "its story is on the board", true
 	case t.locked:
 		return "it is locked (git worktree unlock it first)", true
-	case strings.HasPrefix(t.branch, tidyBoardPrefix) && !r.ok(r.d.Project, "show-ref", "-q", "--verify", tidyOriginRefs+t.branch):
+	case !hasEnd && strings.HasPrefix(t.branch, tidyBoardPrefix) && !r.ok(r.d.Project, "show-ref", "-q", "--verify", tidyOriginRefs+t.branch):
 		return "its board PR is not opened yet", true
 	}
 	pane, ok := r.paneIn(t.path, r.wtdir+"/"+name)
@@ -410,8 +447,32 @@ func (r *tidyRun) keep(t tidyTree) (string, bool) {
 		return "git status fails in it", true
 	case strings.TrimRight(got.Stdout, "\n") != "":
 		return "it has uncommitted work", true
+	case hasEnd:
+		return r.ended(t, end), true
 	}
 	return r.onOrigin(t), true
+}
+
+// ended is why t stays though e says its branch's PR ended, "" when it goes: e is a whole row, t's HEAD is
+// exactly that PR's head, the branch is checked out nowhere else, and a plan, scope or stage PR merged.
+func (r *tidyRun) ended(t tidyTree, e End) string {
+	switch {
+	case e.Unreadable:
+		return "its row in " + EndsFile[1:] + " cannot be read, so whether its PR ended at its HEAD is unknown"
+	case !endHead.MatchString(t.head):
+		return "git gave no whole commit for its HEAD (" + strconv.Quote(t.head) + "), so whether its PR " + e.URL + " ended there is unknown"
+	case t.head != e.Head:
+		return "it has unpushed work (its HEAD " + tidyShort(t.head) + " is not " + tidyShort(e.Head) + ", where its PR " + e.URL + " " + e.State + ")"
+	}
+	for _, o := range r.every {
+		if o.branch == t.branch && o.path != t.path {
+			return "its branch " + t.branch + " is checked out at " + o.path + " too"
+		}
+	}
+	if e.State != EndMerged && tidyMergedOnly.MatchString(t.branch) {
+		return "its PR " + e.URL + " closed unmerged; swarm.sh board-pr done " + strings.TrimPrefix(t.branch, tidyBoardPrefix) + " clears it"
+	}
+	return ""
 }
 
 // paneIn names the first herdr pane open in folder a or b or under either, read once; ok is false
@@ -510,7 +571,7 @@ func (r *tidyRun) onOrigin(t tidyTree) string {
 		}
 		r.base = b
 	}
-	short := t.head[:min(len(t.head), tidyShortSHA)]
+	short := tidyShort(t.head)
 	if r.base == "" {
 		return "origin's base branch could not be fetched, so whether its HEAD " + short + " is on origin is unknown"
 	}
@@ -540,6 +601,9 @@ func tidyIsDir(st iface.Store, p string) bool {
 	fi, err := st.Stat(p)
 	return err == nil && fi.IsDir()
 }
+
+// tidyShort is the first tidyShortSHA characters of a commit, all of a shorter one.
+func tidyShort(sha string) string { return sha[:min(len(sha), tidyShortSHA)] }
 
 // tidyBase is ${p##*/}: all after p's last slash.
 func tidyBase(p string) string { return p[strings.LastIndex(p, "/")+1:] }

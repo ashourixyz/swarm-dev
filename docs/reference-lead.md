@@ -1719,11 +1719,27 @@ A worktree is removed only when all of these hold:
 - `git status --porcelain` in it prints nothing
 - its HEAD is on origin: `origin/<its branch>`, as the clone last saw it, or the base branch contains it
 
+A `board/<name>` or `release/v<x>` branch whose PR ended goes by its row in `.swarm/pr-ends.tsv`, which `swarm.sh reconcile` writes.
+These replace its checks on the `origin/board/<name>` ref and on HEAD being on origin, and every other check above still holds:
+
+- its HEAD is exactly the head the PR merged or closed at, so a commit made since keeps it as unpushed work
+- its branch is not checked out in another worktree or in the main checkout
+- for a `board/plan-*`, `board/scope-*` or `board/stage-v*` branch, the PR merged
+
+A plan, scope or stage worktree whose PR closed unmerged stays until the lead runs `swarm.sh board-pr done <name>`.
+Any other board or release worktree goes whether its PR merged or closed.
+A row `tidy` cannot read keeps its worktree.
+When the whole file cannot be read, `tidy` says so once on stderr and judges every worktree by the first list alone.
+`tidy` asks GitHub nothing about these PRs, so one that ended since the last reconcile waits for the next one.
+
 `tidy` lists each one it would remove, then each one it keeps, with the first reason that kept it.
 `tidy --yes` removes them with `git worktree remove` without `--force`, so git refuses one that has gained uncommitted changes since the check, then runs `git worktree prune`.
 It prints `removed <n> of <m> worktrees, freed <size>`.
 The main checkout is never listed.
-Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
+For a board or release worktree removed by its PR's row, `tidy --yes` also deletes the local branch, and prints `deleted branch <branch>`.
+It leaves a branch that moved since the check, and prints `could not delete branch <branch>: ` with git's reason.
+After that, `swarm.sh board-pr done <name>` still deletes `board/<name>` on origin, and refuses, changing nothing, when origin has none either.
+Every other local branch stays, and so do the branches on origin and the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
 
 Plain `tidy` ends with the processes that still run under a superseded lead, a session that another one took the lead from.
