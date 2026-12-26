@@ -1,9 +1,8 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: after-ports-lead-items
-depends_on: [stage3-exit]
-needs: "stage3-exit: the last stage-3 port patch cut, so this refusal merges into the minor (docs/reference-merging.md:1721)"
+depends_on: []
 touches: ["cmd/swarm/next_lead.go:nextLeadSuperseded", "cmd/swarm/next_lead.go:nextLeadWarn", "cmd/swarm/next.go:nextCmd superseded call", "cmd/swarm/next_lead_test.go:TestNextLeadBadFile", "cmd/swarm/board_pr.go:boardPR", "cmd/swarm/board_pr.go:superseded check", "cmd/swarm/finish.go:finishWire.boardPR", "cmd/swarm/board_pr_test.go:superseded cases", "cmd/swarm/finish_test.go:superseded case", "cmd/swarm/drop_test.go:superseded case", "docs/reference-lead.md:board-pr entry"]
 estimate_lines: 120
 easy: true

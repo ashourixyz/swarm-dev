@@ -2,8 +2,8 @@
 kind: lead
 status: blocked
 epic: after-ports-lead-items
-depends_on: [stage3-exit, conductor-merge-note]
-needs: "conductor-merge-note: its merged PR URL, which both comments name. stage3-exit: every story of this epic waits on it"
+depends_on: [conductor-merge-note]
+needs: "conductor-merge-note: its merged PR URL, which both comments name"
 touches: ["board/stories/lead-items-issues.md"]
 estimate_lines: 0
 easy: true

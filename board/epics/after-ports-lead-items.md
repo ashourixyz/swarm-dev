@@ -57,6 +57,8 @@ This board PR also edits board/stories/event-rules-go.md, so its port of the eve
 - No new `tell` form. The to-lead note is the path: the conductor's brief already names its exact file, and wait --lead prints its `note:` line on the next poll (internal/brief/conduct.go:123-125, internal/leadagents/tolead.go). conductor-merge-note sends a refused merge that way.
 - A stale finding shows in flow's reviewers section, in a `stale` column of its own (flow-stale-count). outcomes, retro, the recurring block and the other readers show no stale row.
 
+**Folded into v0.49.0 (2026-12-26):** on the user's choice, this epic's stories no longer wait on stage3-exit. They build now beside stage 3's last ports and ship in the one v0.49.0 release, which is cut once they and stage 3 have merged. port-guard is done, so the guard is Go on main. A story's text that says it waits on stage3-exit is out of date.
+
 **Your part:**
 
 - You: your go of 2026-12-13 covers the carve-out stories here. The plan's board PR lists them.

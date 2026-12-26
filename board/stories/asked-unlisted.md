@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: merge-asked
 risk: high
-depends_on: [stage3-exit, asked-plugin-refusal, asked-guard]
-needs: "asked-plugin-refusal: RunSteps' Asked (internal/merge/run.go:RunSteps), which this story's steps gate on, and the plugin.json step this route runs too. Through it, asked-flag: RouteArgs' --asked-file path, internal/merge/asked.go, the asked= record and tests/merge_asked_test.sh's `# --- unlisted cases` header. asked-guard: internal/guard/asked.go, the guard's refusal in an agent's session, on main before a PR no review agent read can merge on the words (HLD:427-428). stage3-exit: the last stage-3 port patch cut, so this feature merges into the minor (docs/reference-merging.md:1723, HLD:484)"
+depends_on: [asked-plugin-refusal, asked-guard]
+needs: "asked-plugin-refusal: RunSteps' Asked (internal/merge/run.go:RunSteps), which this story's steps gate on, and the plugin.json step this route runs too. Through it, asked-flag: RouteArgs' --asked-file path, internal/merge/asked.go, the asked= record and tests/merge_asked_test.sh's `# --- unlisted cases` header. asked-guard: internal/guard/asked.go, the guard's refusal in an agent's session, on main before a PR no review agent read can merge on the words (HLD:427-428)"
 touches: ["internal/merge/route.go:RouteFound", "internal/merge/route.go:routeLookup", "internal/merge/route_test.go:asked unlisted cases", "internal/merge/run.go:steps", "internal/merge/run_test.go:asked costs step cases", "internal/merge/asked.go:unlisted refusal and line", "internal/merge/asked_test.go:unlisted cases", "internal/merge/holds.go:HoldMinor", "internal/merge/holds.go:HoldMinorNote", "internal/merge/holds_test.go:unlisted minor note cases", "cmd/swarm/merge_front.go:itemStep", "cmd/swarm/merge_checks.go:boardCosts", "cmd/swarm/merge_checks.go:minorNote", "cmd/swarm/merge_tail.go:storyTail", "tests/merge_asked_test.sh:unlisted cases", "docs/reference-merging.md:unlisted --asked-file line", "docs/reference-logs.md:merge asked unlisted line", "commands/swarm.md:unlisted arm"]
 estimate_lines: 260
 easy: false

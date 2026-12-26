@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: after-ports-tidy
 risk: high
-depends_on: [stage3-exit]
-needs: "stage3-exit: nothing here merges before the last port patch (HLD:484; docs/reference-merging.md:1721)"
+depends_on: []
 touches: ["cmd/swarm/tidy.go:runTidy", "cmd/swarm/tidy_origin.go", "cmd/swarm/tidy_origin_test.go", "internal/tidy/origin.go", "internal/tidy/origin_test.go", "internal/boardpr/done.go:donePRs", "internal/drive/tidy_test.go:TestKindTidyArgs", "tests/tidy_origin_test.sh", "scripts/test-map.tsv", "docs/reference-lead.md:swarm.sh tidy --delete-origin", "bin/swarm.sh:usage: tidy --delete-origin", "commands/swarm.md:board-pr done, merged branches on origin", "AGENTS.md:Commands tidy --delete-origin", "docs/port/exit-codes.tsv", "scripts/allow/stage-<n>/tidy-origin-delete.md"]
 estimate_lines: 300
 easy: false

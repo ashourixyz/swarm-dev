@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: merge-asked
 risk: high
-depends_on: [stage3-exit]
-needs: "stage3-exit: the last stage-3 port patch cut, so this feature merges into the minor (docs/reference-merging.md:1723, HLD:484), and its step 11's scripts/stage-from.txt on stage 4, which names this story's allow folder"
+depends_on: []
 touches: ["internal/merge/route.go:RouteParse", "internal/merge/route.go:RouteArgs", "internal/merge/route.go:routeUsage", "internal/merge/route_test.go:asked parse cases", "internal/merge/testdata/route/recorded.json:usage rows", "internal/merge/run_test.go:parse refusal case", "internal/merge/caller.go:CallerIn", "internal/merge/caller.go:CallerWhy", "internal/merge/caller.go:callerReviewWhy", "internal/merge/caller_test.go:asked cases", "internal/merge/asked.go", "internal/merge/asked_test.go", "cmd/swarm/merge_front.go:parse", "cmd/swarm/merge_front.go:caller", "cmd/swarm/merge.go:record", "internal/prqueue/stops_test.go:asked words case", "internal/next/holds_test.go:asked words case", "tests/merge_asked_test.sh", "tests/merge_rules_own_release_test.sh:--upgrade usage cases", "scripts/test-map.tsv:cmd/swarm/merge row", "scripts/test-map.tsv:internal/merge/** row", "scripts/allow/stage-<n>/asked-flag.md", "AGENTS.md:Commands merge --asked-file item", "docs/reference-merging.md:merge --asked-file lines", "docs/reference-logs.md:merge asked= line", "docs/reference-logs.md:merge refusal field sentence", "bin/swarm.sh:merge --asked-file help line", "commands/swarm.md:A merge the user asks for paragraph"]
 estimate_lines: 290
 easy: false
