@@ -1,12 +1,11 @@
 # shellcheck shell=bash
 # diff_fixtures_hook_idle.sh — tests/diff_run.sh's fixtures for hooks/agent-state.sh idle in a
-# builder's pane, run as hooks.json runs it with the event's JSON on stdin. A Stop of the pane's own
-# session reports idle to herdr in the background, from the swarm binary's _agent-idle. A Stop of a
-# nested session reports nothing. A cleared session's SessionStart, with the marker its SessionEnd
-# left, takes the hook's sh path: the argv moves to the new session, which reports idle. Two more run
-# the Stop with no binary and with a stale one (no _agent-idle), which must fall through to the sh
-# path and report as it does. diff_run.sh sources this file by a glob; its header says what a fixture
-# sets.
+# builder's pane, run as hooks.json runs it with the event's JSON on stdin. Each is decided by the
+# swarm binary's _agent-idle. A Stop of the pane's own session reports idle to herdr in the
+# background. A Stop of a nested session reports nothing. A cleared session's SessionStart, with the
+# marker its SessionEnd left, moves the argv to the new session, which reports idle. Two more run the
+# Stop with no binary and with a stale one (no _agent-idle), which report nothing and exit 0.
+# diff_run.sh sources this file by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # idle_agent <json> — a builder's pane whose resume argv names session sess-1, a herdr stub that takes
@@ -42,10 +41,12 @@ fx_hook_idle_cleared() {
   printf 'sess-1\n' > "${ROOT}/resume.clearing"
   FX_CALLS=("herdr pane report-agent")
 }
-fx_hook_idle_no_binary() { fx_hook_idle; FX_ENV+=("SWARMDEV_BIN=${ROOT}/no-such-swarm"); }
+# No binary, or a stale one, reports nothing: fx_hook_idle's report is no call these must make.
+fx_hook_idle_no_binary() { fx_hook_idle; FX_CALLS=(); FX_ENV+=("SWARMDEV_BIN=${ROOT}/no-such-swarm"); }
 # A binary from before _agent-idle: it says so on stderr and exits 2, as cmd/swarm's run does.
 fx_hook_idle_stale() {
   fx_hook_idle
+  FX_CALLS=()
   cat > "${ROOT}/stale-swarm" <<'STALE'
 #!/bin/sh
 echo "swarm: the binary has no command '$1'" >&2

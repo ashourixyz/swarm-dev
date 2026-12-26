@@ -78,11 +78,11 @@ type runRefusal interface {
 // physical, with StoriesOnly set (agent_board). Outside one otherwise, or for a command that is no
 // string, it passes, even a call that says merge.
 //
-// Then Ready: a list that lacks a required rule cannot judge. Then, unless StoriesOnly, each
-// fail-closed rule, and then each fail-open rule, in rules' order. A fail-closed rule's Blocked or
-// Unsafe refuses, and any other error ends the run as readErr does. A fail-open rule's Unsafe refuses,
-// and any other error, Blocked among them, passes the call, as main()'s catch around guard does. A git
-// cut short by gitBound, anywhere from the lookup on, cannot judge.
+// Then Ready: a list that lacks a required rule cannot judge. Then each fail-closed rule, under
+// StoriesOnly only one that sets it, and then each fail-open rule, in rules' order. A fail-closed rule's
+// Blocked or Unsafe refuses, and any other error ends the run as readErr does. A fail-open rule's Unsafe
+// refuses, and any other error, Blocked among them, passes the call, as main()'s catch around guard does.
+// A git cut short by gitBound, anywhere from the lookup on, cannot judge.
 //
 // A refusal's line goes to the project's main checkout, else the project, with AgentFields and the
 // version each kept only when FIELD takes it, as record writes it.
@@ -147,12 +147,12 @@ func runProject(read CallRead, deps RunDeps, cwd string) (string, error) {
 	return "", nil
 }
 
-// runRules runs the fail-closed rules, none under StoriesOnly, then the fail-open ones, and gives the
-// answer of the first that ends the run, or a pass.
+// runRules runs the fail-closed rules, under StoriesOnly only those that set it, then the fail-open
+// ones, and gives the answer of the first that ends the run, or a pass.
 func runRules(c Call, rules []Rule, saysMerge bool) RunVerdict {
 	for _, closed := range []bool{true, false} {
 		for _, r := range rules {
-			if r.FailClosed != closed || (closed && c.StoriesOnly) {
+			if r.FailClosed != closed || (closed && c.StoriesOnly && !r.StoriesOnly) {
 				continue
 			}
 			if v, done := runChecked(r.Check(c), closed, saysMerge); done {

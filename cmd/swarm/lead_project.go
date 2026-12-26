@@ -12,8 +12,8 @@ import (
 const leadProjectUsage = "_lead-project takes <dir> <agent> <gh-caller> <project>, the last three empty in the lead's session"
 
 func init() {
-	// hooks/lead-session.sh's lead_project runs it with no frame: from the two hooks that act only for
-	// the lead, and from swarm.sh's lead_caller and lead_rename.
+	// hooks/lead-session.sh's lead_project runs it with no frame, from swarm.sh's lead_caller and
+	// lead_rename. The two hooks that act only for the lead call internal/leadsession in their own entries.
 	register("_lead-project", entry{run: func(c *call) int { return leadProject(c, git.Repo{}) }})
 }
 

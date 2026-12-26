@@ -166,12 +166,14 @@ PR with the base merged in and the PR's own CI did not, in the same form,
 new head gets a new review agent as above; for `base merged, red:`, `base merged, conflict:` or a
 moved base that ends `merge origin/<base> in, push, and merge the new head`, the review agent has
 nudged the builder already, so wait on it and start the review agent again on the head it pushes; one
-that ends `run merge --head <sha> <PR URL> again` the review agent has run twice, so it goes in your
-report for the lead; for a `held:` line of `swarm.sh merge` (`costs money`, or one that
+that ends `run merge --head <sha> <PR URL> again` the review agent has run twice, so it goes to the
+lead at once, as below; for a `held:` line of `swarm.sh merge` (`costs money`, or one that
 ends `the user merges it`), the user merges the PR, maybe days later, so close its builder with a
 bare `swarm.sh close <slug>`, which counts nothing for a story in review, and list the PR under
-Waits on the user; an `unconfirmed` merge or a base red or timed out after it goes in your report
-for the lead. A second stop of the story for the same reason, a story held for the lead, a refused
+Waits on the user; an `unconfirmed` merge or a base red or timed out after it goes to the lead at
+once too. For each of these three, write the lead a to-lead note (its path is below) with topic
+`merge-<slug>` and the refusal, <why>, as its first line, and still name it in your report for the
+lead. A second stop of the story for the same reason, a story held for the lead, a refused
 tell or a failed step-up goes in your report for the lead.
 
 Never merge a PR, by any route: not `gh pr merge`, not `gh api`, not the web page. A human merges.
