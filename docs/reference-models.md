@@ -368,7 +368,6 @@ A read with no REST form stays GraphQL under every value of a setting, so it giv
 - The merge queue's stop is a mutation, `internal/merge/stop.go:126`: `none`, REST has no dequeue call.
 - Review threads, `internal/review/threads.go:46`: `none`, REST lists review comments but not whether a thread is resolved.
 - `reviewDecision`, `internal/merge/direct.go:264`: `none`, REST would need the reviews and the branch's protection rules, and would not give GitHub's own verdict.
-- `--search`, `internal/release/nonfix.go:422`: `none`, it is `search`'s budget of 30 a minute, which neither GraphQL points nor REST requests count.
 
 #### Reads that already have both forms
 
@@ -435,6 +434,7 @@ The sites that list a repo's open PRs:
 
 The sites that list merged PRs by a search:
 
+- `internal/release/nonfix.go:422` passes `--search merged:>=<day>`: REST is `search/issues` for the list, which spends `search`'s limit of 30 a minute in place of GraphQL points, and one `pulls/<n>` read for each PR's `headRefName` and `mergeCommit` (`merge_commit_sha`).
 - `internal/report/gh.go:171` passes `--search merged:<lo>..<hi>` and reads each PR's `files`: REST is `search/issues` for the list, which spends `search`'s budget as GraphQL's `--search` does, and one `pulls/<n>/files` read for each PR.
 
 #### The repo: `repo view` (REST: `GET repos/<o>/<r>`)
