@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -19,7 +20,17 @@ func tidyStopSetup(t *testing.T) (tidyCmdWorld, *exec.Cmd) {
 	t.Helper()
 	w := tidyCmdSetup(t)
 	child := exec.Command("sleep", "600")
-	if err := child.Start(); err != nil {
+	// A test before this one may have left TERM ignored in this process (ignoreStops), which the child would
+	// inherit. A caught signal is at its default in a child, so TERM is caught while it starts.
+	ignored := signal.Ignored(syscall.SIGTERM)
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGTERM)
+	err := child.Start()
+	signal.Stop(caught)
+	if ignored {
+		signal.Ignore(syscall.SIGTERM)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = child.Process.Kill(); _ = child.Wait() })
