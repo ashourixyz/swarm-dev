@@ -360,6 +360,23 @@ when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a 
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
 When GitHub refuses the merge for a required review (gh's output says `REVIEW_REQUIRED` or gives its `--admin` hint, and the PR's `reviewDecision` reads `REVIEW_REQUIRED`), `merge` holds the PR for you with `held: <PR URL> (the repo requires an approving review); the user merges it` and `hold=review`, and never tries again with `--admin`.
 
+**A merge the user asks for.** `swarm.sh merge --asked-file <file> [--head <sha>] <PR URL>` merges a PR the user named, and logs the words they asked with.
+The lead writes those words to `<file>` with its Write tool, and `-` reads them from stdin.
+They never go on the command line, where the shell would run a backtick or a `$( )` in them.
+Merge turns each tab and newline in them, and each ` ~~ `, into a space, and trims the ends.
+Each `merge` line the run writes to `events.tsv` then holds them in its `asked=` field ([the log](reference-logs.md)).
+Merge refuses these before it claims the PR or reads GitHub:
+
+- `--asked-file` with a route flag: `--asked-file does not go with <flag>`, for `--board`, `--lead` and `--release`.
+- An empty path: `--asked-file takes a file, or - for stdin`.
+- A file it cannot read: `--asked-file: cannot read <file>: <why>`.
+- A file with no words in it: `--asked-file: <file> holds no words once tabs, newlines and the field separator are taken out`.
+- A conductor's pane, which may run a plain merge under `merge = agent`: `pane <id> is a conductor's, and --asked-file merges only from the lead's own pane`.
+- A review agent's pane, for its own story's PR too: `review-<slug> merges only story <slug>'s PR, never with --asked-file`.
+- Any other pane this project started, as for a plain merge.
+
+Every refusal and hold of a plain merge still stands, unless a line below says `--asked-file` goes past it.
+
 **A red base.** A story PR does not merge while its base is red, unless it is the fix.
 Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
 It reads them after every wait, for the lock or for CI on a head the base was merged into (below), so a base that went red meanwhile stops the merge.

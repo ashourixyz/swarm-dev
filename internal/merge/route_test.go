@@ -484,6 +484,54 @@ func TestRouteAsBash(t *testing.T) {
 	}
 }
 
+// If --asked-file's path is not handed on, or --head beside it is lost, red. These cases are Go's own:
+// merge_pr had no --asked-file, so recorded.json has no row for them.
+func TestRouteParseAsked(t *testing.T) {
+	for _, tc := range []struct {
+		args        []string
+		asked, want string
+	}{
+		{[]string{routeAsked, "f", routeTestURL}, "f", ""},
+		{[]string{routeAsked, AskedStdin, routeTestURL}, AskedStdin, ""},
+		{[]string{routeAsked, "f", routeHead, routeTestWant, routeTestURL}, "f", routeTestWant},
+		{[]string{routeHead, routeTestWant, routeAsked, "f", routeTestURL}, "f", routeTestWant},
+		{[]string{routeTestURL}, "", ""},
+	} {
+		a, target, why := RouteParse(tc.args)
+		if why != "" || target != routeTestURL || a.URL != routeTestURL || a.Only != "" || a.Asked != tc.asked || a.Want != tc.want {
+			t.Errorf("RouteParse(%q) = %+v, %q, %q; want path %q, head %q and no refusal", tc.args, a, target, why, tc.asked, tc.want)
+		}
+	}
+}
+
+// If --asked-file goes with a route flag, an empty path passes, or the refusal comes after a read of the
+// PR, its row goes red.
+func TestRouteParseAskedRefused(t *testing.T) {
+	type row struct {
+		args []string
+		want string
+	}
+	rows := []row{
+		{[]string{routeAsked, "", routeTestURL}, "--asked-file takes a file, or - for stdin"},
+		{[]string{routeAsked, routeTestURL}, routeUsage},
+		{[]string{routeAsked, "f", routeUpgrade, routeTestURL}, routeUsage},
+	}
+	for _, flag := range []string{RouteBoard, LeadFlag, RouteRelease} {
+		want := "--asked-file does not go with " + flag
+		rows = append(rows, row{[]string{routeAsked, "f", flag, routeTestURL}, want}, row{[]string{flag, routeAsked, "f", routeTestURL}, want},
+			row{[]string{flag, routeAsked, "", routeTestURL}, want})
+	}
+	for _, r := range rows {
+		got := newRouteRig(t, routeCase{args: r.args}).golang()
+		if got.Err != "swarm: merge: "+r.want+"\n" || got.Code != 1 || len(got.Calls) != 0 {
+			t.Errorf("%q: exit %d, stderr %q, calls %q; want 1, %q and no call", r.args, got.Code, got.Err, got.Calls, r.want)
+		}
+	}
+	if want := "usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"; routeUsage != want {
+		t.Errorf("the usage line is %q, want %q", routeUsage, want)
+	}
+}
+
 // routeClaimRig is a story-route merge of routeTestURL over a fresh folder, its claims under dir.
 func routeClaimRig(t *testing.T, c routeCase) (*routeRig, RouteDeps, RouteArgs) {
 	t.Helper()

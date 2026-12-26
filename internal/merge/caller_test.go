@@ -117,6 +117,7 @@ type callerCase struct {
 	noPane      bool     // no HERDR_PANE_ID
 	merge       string   // the merge setting; "" is agent
 	flag        string   // merge's flag
+	asked       bool     // merge was given --asked-file
 	list        string   // herdr's agent list; "" is a builder's in the pane
 	listFails   bool     // herdr's list fails
 	own         []string // own_panes; nil is w1:p1 and the pane
@@ -199,6 +200,29 @@ func TestCallerWhy(t *testing.T) {
 	}
 }
 
+// If the conductor's check or the review pane's goes on without Asked, an agent merges on words it wrote
+// itself: its asked row goes red. The rows with no --asked-file merge, as TestCallerWhy's do. merge_caller
+// had no --asked-file, so these want what the Go says.
+func TestCallerWhyAsked(t *testing.T) {
+	conductor := callerTestList("conduct-x", callerTestMe)
+	for _, c := range []callerCase{
+		{name: "outside-herdr", asked: true, outside: true, want: "", reads: ""},
+		{name: "not-started", asked: true, own: []string{"w1:p1"}, want: "", reads: "state agents own"},
+		{name: "conductor", asked: true, list: conductor,
+			want: "pane w1:p2 is a conductor's, and --asked-file merges only from the lead's own pane", reads: "state agents own"},
+		{name: "conductor-human", asked: true, list: conductor, merge: "human", want: callerOwnLine, reads: "state agents own review"},
+		{name: "conductor-not-asked", list: conductor, want: "", reads: "state agents own"},
+		{name: "review-on-its-pr", asked: true, review: "x", stories: []string{"x"},
+			want: "review-x merges only story x's PR, never with --asked-file", reads: "state agents own review"},
+		{name: "review-on-its-pr-human", asked: true, review: "x", stories: []string{"x"}, merge: "human",
+			want: "review-x merges only story x's PR, never with --asked-file", reads: "state agents own review"},
+		{name: "review-not-asked", review: "x", stories: []string{"x"}, want: "", reads: "state agents own review stories"},
+		{name: "builder", asked: true, want: callerOwnLine, reads: "state agents own review"},
+	} {
+		t.Run(c.name, func(t *testing.T) { callerTestRun(t, c) })
+	}
+}
+
 // callerTestRun runs c and checks its answer and the reads it made.
 func callerTestRun(t *testing.T, c callerCase) {
 	dir := t.TempDir() + "/state"
@@ -250,7 +274,7 @@ func callerTestRun(t *testing.T, c callerCase) {
 
 // callerTestIn is c's CallerIn with dir for the state dir, and herdr's agent list.
 func callerTestIn(c callerCase, dir string) (CallerIn, string) {
-	in := CallerIn{URL: callerTestURL, Flag: c.flag, HerdrEnv: "1", PaneID: callerTestMe, Merge: c.merge, StateDir: dir}
+	in := CallerIn{URL: callerTestURL, Flag: c.flag, Asked: c.asked, HerdrEnv: "1", PaneID: callerTestMe, Merge: c.merge, StateDir: dir}
 	if c.outside {
 		in.HerdrEnv = ""
 	}
