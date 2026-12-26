@@ -296,9 +296,21 @@ check "unlisted, own repo, a file under cmd/: the minor note" said "note: ${OWN}
 own_unlisted tests/x_test.sh
 check "unlisted, own repo, only a file under tests/: no note" lacks "${NOTE}"
 
-# Under merge = human the grant still refuses it, until a story lifts the grant on the user's words.
+# Under merge = human no HLD covers it either, so the words lift that hold too, and the grant line names the
+# PR by its URL. A hold after the grant still stands.
+URL_GRANT="${GRANT/asked: s /asked: ${URL} }"
 unlisted "merge = human"; ask
-stopped "unlisted, merge = human" "waits on the user's merge (merge = human, "
-check "unlisted, merge = human: not for want of a listing" lacks "on its prs: line"
+is "unlisted, merge = human: exits 0" 0 "${rc}"
+is "unlisted, merge = human: gh pr merge ran once" 1 "$(grep -c '^pr merge' "${ROOT}/gh.log" || true)"
+check "unlisted, merge = human: says the unlisted line" said "${LINE}"
+check "unlisted, merge = human: says the grant line" said "${URL_GRANT}"
+is "unlisted, merge = human: the unlisted line, the grant line, then ok, each with the words" "merge ${URL} ${LINE}|${WORDS}
+merge ${URL} ${URL_GRANT}|${WORDS}
+merge ${URL} ok|${WORDS}" "$(asked_lines)"
+unlisted "merge = human"; costs_diff; ask
+is "unlisted, merge = human, a diff that changes a costs: line: exits non-zero" 1 "${rc}"
+check "unlisted, merge = human, a diff that changes a costs: line: no pr merge" not_merged
+is "unlisted, merge = human, a diff that changes a costs: line: both lines, then the money hold" \
+  "merge ${URL} ${LINE}|merge ${URL} ${URL_GRANT}|merge ${URL} ${COSTS}" "$(merge_log)"
 
 finish merge_asked

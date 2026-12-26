@@ -385,13 +385,9 @@ A version bump merges only with `swarm.sh merge --release`, so once the head's c
 - A PR that changes, renames or removes `.claude-plugin/plugin.json`, in any case of letters: `--asked-file: <PR URL> changes .claude-plugin/plugin.json; a version bump merges with swarm.sh merge --release`.
 - A PR whose files it cannot read: `--asked-file: cannot tell whether <PR URL> changes .claude-plugin/plugin.json (its files at <sha> could not be read: <why>); a version bump merges with swarm.sh merge --release`.
 
-A version bump merges only with `swarm.sh merge --release`, so once the head's checks are green merge also refuses these:
-
-- A PR that changes, renames or removes `.claude-plugin/plugin.json`, in any case of letters: `--asked-file: <PR URL> changes .claude-plugin/plugin.json; a version bump merges with swarm.sh merge --release`.
-- A PR whose files it cannot read: `--asked-file: cannot tell whether <PR URL> changes .claude-plugin/plugin.json (its files at <sha> could not be read: <why>); a version bump merges with swarm.sh merge --release`.
-
 A PR that no story or epic lists merges on the user's words too, though no review agent has read it.
 Merge prints `asked: no story or epic lists <PR URL>, lifted on the user's words`, logs that line under the URL, and then checks the PR as it checks a story PR.
+Under `merge = human` it also prints and logs `asked: <PR URL> has no merge grant it could read under merge = human, lifted on the user's words`.
 It must be able to read the whole board to know that nothing lists the PR, so it refuses these first:
 
 - A board it cannot read in full: `--asked-file: cannot read <path>, so whether a story or epic lists <PR URL> is unknown`.

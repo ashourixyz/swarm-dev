@@ -63,10 +63,11 @@ func AskedField(words string) string {
 	return askedField + url.QueryEscape(words)
 }
 
-// AskedGrantLine is what an --asked-file run says and logs under target, the item merged, when it goes past
-// merge = human's hold on a PR no HLD grant covers, or whose grant could not be read. A refusal may still
-// follow it, so it never says merged, and it holds no words a reader of the log takes for a PR that waits on
-// the user or a refused merge (internal/prqueue's UserMerges, internal/next's MergeRefused).
+// AskedGrantLine is what an --asked-file run says and logs under target, the item merged or the URL of a PR
+// none lists, when it goes past merge = human's hold on a PR no HLD grant covers, or whose grant could not be
+// read. A refusal may still follow it, so it never says merged, and it holds no words a reader of the log
+// takes for a PR that waits on the user or a refused merge (internal/prqueue's UserMerges, internal/next's
+// MergeRefused).
 func AskedGrantLine(target string) string {
 	return "asked: " + target + " has no merge grant it could read under merge = human, lifted on the user's words"
 }
