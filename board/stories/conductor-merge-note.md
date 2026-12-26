@@ -1,9 +1,8 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: after-ports-lead-items
-depends_on: [stage3-exit]
-needs: "stage3-exit: the last stage-3 port patch cut, so this brief change merges into the minor (docs/reference-merging.md:1721), and scripts/stage-from.txt on stage 4 (its step 11) for the allow entry's folder"
+depends_on: []
 touches: ["internal/brief/conduct_stop.go:conductStopReview refused-merge clauses", "internal/brief/conduct_stop_test.go:merge note name case", "internal/brief/testdata/conduct/e-human.txt:review rule", "internal/brief/testdata/conduct/e-agent.txt:review rule", "internal/brief/testdata/conduct/e-goal-sign.txt:review rule", "internal/brief/testdata/conduct/e-ladder.txt:review rule", "internal/brief/testdata/conduct/e-bare.txt:review rule", "internal/brief/testdata/conduct/e-max-load.txt:review rule", "internal/brief/testdata/conduct/backlog-human.txt:review rule", "internal/brief/testdata/conduct/backlog-agent.txt:review rule", "internal/brief/testdata/conduct_stop/review.txt:refused-merge clauses", "tests/epic_layout_test.sh:review paragraph checks", "docs/reference-lead.md:A review agent's stop note refused merge lines", "docs/reference-lead.md:A conductor's note to the lead paragraph", "commands/swarm.md:note: line rule", "scripts/allow/stage-4/conductor-merge-note.md"]
 estimate_lines: 170
 easy: false

@@ -38,6 +38,8 @@ The plan starts with the weighing story as a gate: conditional REST reads agains
 
 **Areas:** internal/merge/stop.go, internal/merge/headgreen.go, internal/merge/poll.go, internal/merge/queue.go, internal/merge/gh.go, internal/release/mergereads.go, internal/reconcile/reads.go, internal/watch/reads.go, internal/waitpr/checks.go, internal/review/threads.go, internal/stalls/read.go, internal/leadqueue/queuedrop.go, internal/ghrate/budget.go, bin/settings/345-gh_api, docs/reference-models.md:settings, docs/method.md:configuring a project, AGENTS.md:Levers, tests
 
+**Folded into v0.49.0 (2026-12-26):** on the user's choice, this epic's stories no longer wait on stage3-exit. They build now beside stage 3's last ports and ship in the one v0.49.0 release, which is cut once they and stage 3 have merged. port-guard is done, so the guard is Go on main. A story's text that says it waits on stage3-exit is out of date.
+
 **Your part:**
 
 - You: your go of 2026-12-13 covers the carve-out stories here. The plan's board PR lists them.

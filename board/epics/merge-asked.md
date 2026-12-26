@@ -63,6 +63,8 @@ Carve-out (HLD:474): the six code stories, asked-flag, asked-plugin-refusal, ask
 
 The guard's home is the lead's default, awaiting your confirmation: the Go guard, after port-guard. asked-go's **You:** step asks it. On (a), the default, the lead sets asked-guard `blocked`, drops this epic's `stage: v0.49.0` and adds `port-guard` to its depends_on, as the constraint above says. On (b), the Python hook as a named exception, the lead rewrites asked-guard to land before pg-switch.
 
+**Folded into v0.49.0 (2026-12-26):** on the user's choice, this epic's stories no longer wait on stage3-exit. They build now beside stage 3's last ports and ship in the one v0.49.0 release, which is cut once they and stage 3 have merged. port-guard is done, so the guard is Go on main. A story's text that says it waits on stage3-exit is out of date.
+
 **Your part:**
 
 - You: decide where the guard's refusal of `--asked` lands (contradiction 10): in the Python hook in place, as a named exception, or after port-guard, which puts `--asked` after v0.49.0.

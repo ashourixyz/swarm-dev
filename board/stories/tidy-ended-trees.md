@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: after-ports-tidy
 risk: high
-depends_on: [stage3-exit, tidy-pr-ends]
-needs: "tidy-pr-ends: .swarm/pr-ends.tsv and its reader in internal/tidy/ends.go, and reconcile as its writer for the end-to-end test; stage3-exit: nothing here merges before the last port patch (HLD:484; docs/reference-merging.md:1721)"
+depends_on: [tidy-pr-ends]
+needs: "tidy-pr-ends: .swarm/pr-ends.tsv and its reader in internal/tidy/ends.go, and reconcile as its writer for the end-to-end test docs/reference-merging.md:1721)"
 touches: ["internal/tidy/tidy.go:keep", "internal/tidy/tidy.go:remove", "internal/tidy/tidy.go:Worktrees", "internal/tidy/tidy_test.go", "cmd/swarm/tidy.go:tidyCmdDeps", "tests/tidy_worktrees_test.sh", "docs/reference-lead.md:swarm.sh tidy [--yes]", "docs/reference-merging.md:stage PR worktree", "docs/reference-models.md:settings: tidy_minutes", "bin/swarm.sh:usage: tidy [--yes]", "AGENTS.md:Commands tidy board and release worktrees line", "scripts/allow/stage-<n>/tidy-ended-trees.md"]
 estimate_lines: 280
 easy: false
