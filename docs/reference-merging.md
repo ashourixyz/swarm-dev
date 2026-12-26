@@ -377,7 +377,7 @@ Merge refuses these before it claims the PR or reads GitHub:
 - A review agent's pane, for its own story's PR too: `review-<slug> merges only story <slug>'s PR, never with --asked-file`.
 - Any other pane this project started, as for a plain merge.
 
-Every refusal and hold of a plain merge still stands, unless a line below says `--asked-file` goes past it.
+Every refusal and hold of a plain merge still stands, unless a line in this section says `--asked-file` goes past it.
 
 A version bump merges only with `swarm.sh merge --release`, so once the head's checks are green merge also refuses these:
 
