@@ -374,8 +374,9 @@ A read with no REST form stays GraphQL under every value of a setting, so it giv
 
 - watch's poll: GraphQL at `internal/watch/reads.go:148`, REST in `internal/watch/reads.go:34-38` (the open list, each head's check runs and each PR's mergeable state).
 - wait-pr's head read: GraphQL at `internal/waitpr/head.go:58`, REST `repos/<repo>/pulls/<n>` at `internal/waitpr/head.go:61`.
-- merge's head read: GraphQL at `internal/merge/poll.go:190`, REST through `internal/merge/gate.go:56` and `:87`.
-- `internal/merge/gate.go:111` counts a base's check runs by GraphQL only when the base has more than one page of them, and `gate.go:56` pages by REST otherwise.
+- merge's and wait-pr's shared poll: GraphQL at `internal/merge/poll.go:190`, REST as wait-pr's PR read (`internal/waitpr/head.go:61`) plus the `head` mode of `internal/waitpr/checks.go`, which runs `internal/merge/head.go`, `reads.go` and `rules.go`.
+  Its endpoints are `commits/<sha>/check-runs`, `commits/<sha>/status` (`reads.go:246`), `actions/runs?head_sha=<sha>` (`rules.go:387`) and the branch's rules and protection (`rules.go:186`, `:201`).
+- `internal/merge/gate.go:111` (the base-commit gate, not the poll) counts a base's check runs by GraphQL only when the base has more than one page of them, and `gate.go:56` pages by REST otherwise.
 
 #### One PR's fields: `pr view` (REST: `GET repos/<o>/<r>/pulls/<n>`)
 
@@ -428,7 +429,8 @@ The sites that list one story's PRs by head:
 The sites that list a repo's open PRs:
 
 - `internal/closepanes/tabs.go:805`, `internal/handover/report.go:288`, `internal/prqueue/repos.go:145`, `cmd/swarm/red_runs.go:101`, `cmd/swarm/drive.go:636` and `cmd/swarm/stalls.go:366`.
-- `cmd/swarm/stalls.go:366` and `cmd/swarm/drive.go:636` also read `statusCheckRollup`, `mergeable` and `isDraft`, so REST costs a check-runs read and a PR read per head on top of the list.
+- `cmd/swarm/drive.go:636` reads only `url`, `headRefName` and `isCrossRepository`, so the list alone gives them (`html_url`, `head.ref`, and `head.repo.full_name` against `base.repo.full_name`).
+- `internal/prqueue/repos.go:145` reads `mergeable` and `statusCheckRollup` too, and `cmd/swarm/stalls.go:366` reads them and `isDraft` only with `--ready`; for both, REST costs a check-runs read, a `commits/<sha>/status` read and a `pulls/<n>` read per head on top of the list.
 - `internal/next/report.go:282` filters `--author @me`, which `pulls` cannot do: REST reads the whole open list and filters on `user.login`.
 
 The sites that list merged PRs by a search:
@@ -489,8 +491,8 @@ The share of conditional reads answered 304 (the 304 rows over the 304 rows plus
 - `swarm.sh watch`: 337 of 7,243, 4.7%.
 - All three: 2,376 of 17,533, 13.6%.
 
-The low shares say a conditional REST read is rarely free on these loops: a head or a check changes between polls, so most REST reads come back with a body and spend the REST budget.
-Over the same window the log holds 20,502 REST `api repos/...` rows and 29,217 GraphQL-budget rows, so REST is no emptier a bucket.
+These shares are floors, so they do not show how often a conditional read is free, and the decision does not rest on them.
+They show only that most of these loops' REST reads were not answered 304, since a head or a check changes between polls.
 
 #### Checked against a real PR
 
@@ -498,6 +500,10 @@ Each form was read once with a read-only `gh api` GET against `ashourixyz/swarm-
 
 - PR 2906 (merged), `gh api repos/ashourixyz/swarm-dev/pulls/2906` against `gh pr view 2906`: `head.sha` and `headRefOid` were both `b5dcc551...`, `changed_files` and `changedFiles` both 23, `base.ref` and `baseRefName` both `main`, `merge_commit_sha` and `mergeCommit.oid` both `4ffde300...`, and `state: closed` with `merged: true` against `MERGED`.
   REST's `mergeable` was `null` where GraphQL gave `UNKNOWN`, as the map says.
+- The workflow runs an expected-workflow judgement reads, same head: `actions/runs?head_sha=b5dcc551...&per_page=100` (`shaRuns`, `internal/merge/rules.go:386`) gave 7 `workflow_runs`, where GraphQL's `checkSuites.workflowRun` gave 7.
+  Run 51946311639 matched field for field: `id` and `databaseId`, `event` `pull_request` on both, `html_url` and `url`, and `path` `.github/workflows/macos.yml` and `file.path`.
+- The branch rules the expected-workflow judgement reads, base `main`: `rules/branches/main?per_page=100` gave 5 rules, with `type` `deletion`, `merge_queue`, `non_fast_forward`, `pull_request` and `required_status_checks`, and `branches/main/protection` gave HTTP 404 `Branch not protected`, so the rules are the ones in force.
+  The GraphQL poll reads neither, so there is no GraphQL field to set beside them: the REST fallback already reads both today.
 - The head's checks, same head: `commits/b5dcc551.../check-runs` gave `total_count` 33 with 33 completed, where GraphQL's `statusCheckRollup` held 33 `CheckRun` nodes.
   `commits/b5dcc551.../status` gave `total_count` 0 with `state: pending`, so a REST form reads a `total_count` of 0 as no status contexts.
 - PR 2909 (open): `pulls/2909` gave `mergeable: true`, `mergeable_state: blocked` and `head.sha` `c7181d30...`, where GraphQL gave `MERGEABLE` and the same `headRefOid`; `head.repo.full_name == base.repo.full_name` agreed with `isCrossRepository: false`.
@@ -524,7 +530,7 @@ At or under that, a GraphQL budget of 5,000 has room for the loops and the 2% fa
 
 The figure is 285.3 points an hour, under 500.
 
-gh_api: dropped: the three poll loops spend 285.3 GraphQL points an hour on average (5.7% of 5,000), under the 500 an hour threshold, and only 13.6% of their conditional REST reads come back 304, so a REST form would spend the REST budget in place of the GraphQL one it saves.
+gh_api: dropped: the three poll loops spend 285.3 GraphQL points an hour on average (5.7% of 5,000), under the 500 an hour threshold, so GraphQL has room for them and the 2% fallback already moves them to REST when it does not.
 
 Were the user to overrule it, the reads beyond the three loops worth a REST form are, by the GraphQL points the same pass counted for each (a floor, 1 point a run): `swarm.sh wait`'s `pr list` reads (1,195 points, 16.4 an hour), `swarm.sh unblock`'s `pr list` reads (1,009, 13.9 an hour), `swarm.sh status`'s `pr list` reads (915, 12.6 an hour) and the `pr view` reads outside any swarm.sh command (944, 13.0 an hour).
 They are the PR-view and PR-list forms above.
