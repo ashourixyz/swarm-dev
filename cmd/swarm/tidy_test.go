@@ -216,3 +216,50 @@ func TestTidyCmdBoardWithoutHerdr(t *testing.T) {
 		t.Errorf("tidy --board with no herdr: code %d, stdout %q, stderr %q; want 0, %q in it, nothing", got.code, got.stdout, got.stderr, listed)
 	}
 }
+
+// Plain tidy ends with what runs under a superseded lead's process, after the worktrees' lines, and
+// keeps Worktrees' exit; --yes prints no such section, and only a superseded row makes tidy read ps. If
+// the section ran under --yes or before Worktrees, or a failed ps changed the exit, a case goes red.
+// The cases share one project, so --yes, which removes its worktree, comes last.
+func TestTidyListsSupersededLead(t *testing.T) {
+	const start = "Sat Dec 26 10:00:00 2026"
+	row := func(session, pid string) string {
+		return "claim\t" + session + "\t" + pid + "\t" + start + "\t2026-12-26T12:00:00Z\n"
+	}
+	both := row("old", "100") + row("new", "900")
+	ps := "echo '100 1 " + start + " claude --resume old'\necho '101 100 " + start + " swarm.sh wait --lead'\necho '900 1 " + start + " claude'\n"
+	const section = "superseded leads' processes (listed only: tidy stops none):\n  session old, pid 100:\n    target  101  wait --lead\n"
+	const failed = "superseded leads: ps could not be read, so none of their processes are listed\n"
+	const listed = "(swarm.sh tidy --yes removes the 1 marked remove)\n"
+	w := tidyCmdSetup(t)
+	head := filepath.Join(w.proj, ".git", "HEAD")
+	noList := "worktrees: git could not list the worktrees of " + w.proj + "\n"
+	if err := os.MkdirAll(filepath.Join(w.proj, ".swarm", "lead"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, rows, ps, head string // head is .git/HEAD: broken, git cannot list the worktrees, and Worktrees exits 1
+		args                 []string
+		code, reads          int
+		end                  string // what stdout ends with, from Worktrees' last line on
+	}{
+		{"plain", both, ps, "ref: refs/heads/main\n", nil, 0, 1, listed + section},
+		{"plain, git failing", both, ps, "broken\n", nil, 1, 1, noList + section},
+		{"plain, ps failing", both, ps + "exit 1\n", "ref: refs/heads/main\n", nil, 0, 1, listed + failed},
+		{"plain, git and ps failing", both, "exit 1\n", "broken\n", nil, 1, 1, noList + failed},
+		{"plain, nobody superseded", row("new", "900"), ps, "ref: refs/heads/main\n", nil, 0, 0, listed},
+		{"--yes", both, ps, "ref: refs/heads/main\n", []string{"--yes"}, 0, 0, "removed 1 of 1 worktrees, freed 2 MB\n"},
+	} {
+		tidyCmdWrite(t, filepath.Join(w.proj, ".swarm", "lead", "leads.tsv"), c.rows, 0o600)
+		tidyCmdWrite(t, filepath.Join(w.bin, "ps"), "#!/bin/sh\necho \"ps $*\" >> "+w.log+"\n"+c.ps, 0o700)
+		tidyCmdWrite(t, head, c.head, 0o600)
+		tidyCmdWrite(t, w.log, "", 0o600)
+		got := tidyCmdRun(tidyCmdFrame(w, "HERDR_ENV=1", "HERDR_PANE_ID=w:1"), &tidyCmdStore{}, &tidyCmdCloses{}, c.args...)
+		if got.code != c.code || !strings.HasSuffix(got.stdout, c.end) {
+			t.Errorf("%s: code %d, stdout %q; want %d, and %q last", c.name, got.code, got.stdout, c.code, c.end)
+		}
+		if n := strings.Count(tidyCmdCalls(t, w), "ps -A -ww"); n != c.reads {
+			t.Errorf("%s: %d ps reads, want %d", c.name, n, c.reads)
+		}
+	}
+}

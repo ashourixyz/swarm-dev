@@ -1,8 +1,13 @@
 package optimise
 
 import (
+	"bytes"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/tidy"
 )
 
 // collects is an events.tsv with a conductor collect every gap minutes, n of them, the last one gap
@@ -83,6 +88,34 @@ func TestTidyCandidates(t *testing.T) {
 		if got := TidyCandidates([]byte(c.list)); got != c.want {
 			t.Errorf("TidyCandidates(%q) = %d, want %d", c.list, got, c.want)
 		}
+	}
+}
+
+// tidyLeadStore is a store that holds a lead file alone, in which session new superseded session old.
+type tidyLeadStore struct{ iface.Store }
+
+const tidyLeadStart = "Sat Dec 26 10:00:00 2026"
+
+func (tidyLeadStore) ReadFile(string) ([]byte, error) {
+	return []byte("claim\told\t100\t" + tidyLeadStart + "\t2026-12-26T12:00:00Z\n" +
+		"claim\tnew\t900\t" + tidyLeadStart + "\t2026-12-26T12:01:00Z\n"), nil
+}
+
+// The superseded leads section plain tidy ends with, as internal/tidy prints it, leaves the count as it
+// is without it: nothing in it is a pane or a worktree to tidy. If one of its lines started as a
+// worktree to remove does, or came before the worktrees, the two counts would differ.
+func TestTidyCandidatesSupersededLead(t *testing.T) {
+	var section bytes.Buffer
+	tidy.OldLeads(tidy.Deps{Store: tidyLeadStore{}, Out: &section, Project: "/p", ProcessesWide: func(string, time.Duration) (string, error) {
+		return "100 1 " + tidyLeadStart + " claude\n101 100 " + tidyLeadStart + " swarm.sh watch\n" +
+			"102 100 " + tidyLeadStart + " swarm.sh merge u\n900 1 " + tidyLeadStart + " claude\n", nil
+	}})
+	if !strings.Contains(section.String(), "target  101") || !strings.Contains(section.String(), "keep    102") {
+		t.Fatalf("the section is %q; want a target and a kept process in it", section.String())
+	}
+	list := tidyList([]string{"  review-a-done  retired  [tabs-1 w1:p2]"}, []string{"  remove  old  (story/old: nothing uncommitted, HEAD on origin)"})
+	if without, with := TidyCandidates([]byte(list)), TidyCandidates([]byte(list+section.String())); without != 2 || with != without {
+		t.Errorf("TidyCandidates = %d with the section and %d without it, want 2 both times", with, without)
 	}
 }
 

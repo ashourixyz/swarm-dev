@@ -82,7 +82,7 @@ type Pane struct {
 	Keep                    bool
 }
 
-// Deps are what Panes and Worktrees read, write and run. Out is tidy's stdout and Err its stderr.
+// Deps are what Panes, Worktrees and OldLeads read, write and run. Out is tidy's stdout and Err its stderr.
 type Deps struct {
 	Closers
 	Repo     iface.Repo
@@ -103,6 +103,9 @@ type Deps struct {
 	PaneClose func(pane string, bound time.Duration) (stdout, stderr string, err error)
 	// DiskKB is du -sk's number for path; on an error, the number it could count.
 	DiskKB func(path string) (int64, error)
+	// ProcessesWide is ps -A -ww -o columns' stdout (iface.AgentRunner's ProcessesWide). Only OldLeads
+	// calls it, at most once.
+	ProcessesWide func(columns string, bound time.Duration) (string, error)
 }
 
 // Panes is tidy_panes past its herdr reads: each pane Closable gives, listed, then each kept one
