@@ -110,10 +110,10 @@ func TestTidyStopWithoutHerdr(t *testing.T) {
 	case err := <-ended:
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGTERM {
-			t.Errorf("the target ended with %v; want it ended by TERM", err)
+			t.Errorf("the target ended with %v; want it ended by TERM. The command printed %q", err, got.stdout)
 		}
 	case <-time.After(30 * time.Second):
-		t.Error("the target still runs 30 s after its TERM")
+		t.Errorf("the target, pid %d, still runs 30 s after the command, which printed %q", child.Process.Pid, got.stdout)
 	}
 }
 
