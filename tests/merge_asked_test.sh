@@ -94,6 +94,26 @@ check "review-s's pane without --asked-file: gh pr merge ran" merged
 rm -f "${P}/.swarm/state/r" "${P}/.swarm/agents.tsv"; printf 'conduct-e w:c\nt w:b\n' > "${ROOT}/agents"
 
 # --- plugin cases
+# o/r is not the plugin's own repo, so no protected hold is what refuses these.
+BUMP="--asked-file: ${URL} changes .claude-plugin/plugin.json; a version bump merges with swarm.sh merge --release"
+# plugin_case <what the PR does> <its one file, as gh lists it> — refused with --asked-file, merged without it.
+plugin_case() {
+  fresh; echo "[$2]" > "${FX}/files"; merge --asked-file "${TYPED}" "${URL}"
+  refused "--asked-file, a PR that $1" "${BUMP}"
+  is "--asked-file, a PR that $1: the refusal carries the words" "merge s ${BUMP}|${WORDS}" "$(asked_lines)"
+  fresh; echo "[$2]" > "${FX}/files"; merge "${URL}"
+  is "no --asked-file, a PR that $1: exits 0" 0 "${rc}"
+  check "no --asked-file, a PR that $1: gh pr merge ran" merged
+}
+plugin_case "changes plugin.json" '{"filename":".claude-plugin/plugin.json","status":"modified"}'
+plugin_case "renames Plugin.json away" '{"filename":"docs/old.json","previous_filename":".CLAUDE-PLUGIN/Plugin.json","status":"renamed"}'
+
+UNREAD="(its files at ${H1:0:7} could not be read: "
+fresh; : > "${FX}/compare.fail"; merge --asked-file "${TYPED}" "${URL}"
+refused "--asked-file, a files read that fails" "--asked-file: cannot tell whether ${URL} changes .claude-plugin/plugin.json ${UNREAD}"
+check "--asked-file, a files read that fails: names --release" said "); a version bump merges with swarm.sh merge --release"
+fresh; : > "${FX}/compare.fail"; merge "${URL}"
+refused "no --asked-file, a files read that fails" "held: s ${UNREAD}"
 
 # --- lift cases
 

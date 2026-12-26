@@ -1042,7 +1042,7 @@ last.
 
 **A builder that has not pushed after a clean codex round wakes the lead too.** `wait --lead` prints:
 `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`.
-The builder's brief says to commit and push after a clean codex round without waiting for its tests, and a builder can still sit on a slow local test run.
+The builder's brief says to commit and push right after a clean codex round and to start its tests after the push, and a builder can still sit on a slow local run.
 A builder is on it when five things hold.
 The story's last `codex-review` line in `events.tsv` says codex or the fallback reviewed with `findings=0`, `queue_minutes` or more ago.
 The story is ready or in review, and an agent builds it.
@@ -1400,6 +1400,7 @@ For a `check` one, the lead reads the docs lines it names, tells the user whethe
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
+In a session that the lead file marks superseded, `board-pr` refuses with `superseded: another lead took over at <time>, exit: end this session`, and so do `finish` and `drop` on a board in the repo.
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
 `open` also refuses a story the PR adds or changes whose `repo:` and `touches` name two repos, and names both: the story would open a PR in each, and its review agent reviews only its own repo's.
 `open` also refuses a story, epic or HLD the PR adds or changes whose `decisions:` block has a line it cannot read, names a step twice, or names a step that is none of its **You:** steps ([§ Pre-answered decisions](#pre-answered-decisions)).

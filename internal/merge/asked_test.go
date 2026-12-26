@@ -57,3 +57,34 @@ func TestAskedFieldEscapes(t *testing.T) {
 		t.Errorf("the value decodes to %q (%v), want %q", got, err, words)
 	}
 }
+
+// If the match minds the case of letters, a rename's old path is not read, or a path that only ends in the
+// manifest's name is taken for it, a row goes red. So does a failed read let through, even one with no why.
+func TestAskedPluginWhy(t *testing.T) {
+	const (
+		changes = "--asked-file: " + runURL + " changes .claude-plugin/plugin.json; a version bump merges with swarm.sh merge --release"
+		unread  = "--asked-file: cannot tell whether " + runURL + " changes .claude-plugin/plugin.json (its files at abcdef0 could not be read: "
+		tail    = "); a version bump merges with swarm.sh merge --release"
+	)
+	for _, tc := range []struct {
+		name, files string
+		ok          bool
+		want        string
+	}{
+		{"changed", "M .claude-plugin/plugin.json", true, changes},
+		{"another case of letters", "M .CLAUDE-PLUGIN/Plugin.json", true, changes},
+		{"renamed away", "renamed docs/old.json\nrenamed .claude-plugin/plugin.json", true, changes},
+		{"among others", "modified a.go\nmodified .claude-plugin/plugin.json\nadded b.go", true, changes},
+		{"no status", " .claude-plugin/plugin.json", true, changes},
+		{"not in the list", "modified a.go\nadded .claude-plugin/marketplace.json", true, ""},
+		{"in another folder", "M docs/.claude-plugin/plugin.json", true, ""},
+		{"a failed read", "gh: HTTP 502", false, unread + "gh: HTTP 502" + tail},
+		{"a failed read with an empty list", "", false, unread + tail},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := AskedPluginWhy(runURL, runHeadA, tc.files, tc.ok); got != tc.want {
+				t.Errorf("AskedPluginWhy(%q, %v) = %q, want %q", tc.files, tc.ok, got, tc.want)
+			}
+		})
+	}
+}

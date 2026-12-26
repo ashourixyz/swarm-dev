@@ -1,9 +1,10 @@
 package main
 
 // merge_checks.go is merge's checks before its branch, each over its internal/merge Go: the release
-// freeze, the money hold, the pull-forward of a head an earlier run made, the head check, the story's
-// files and the protected hold, the epic guard, the dropped-lines hold, the grant, --board's and
-// --lead's costs check, the notes, port_unlisted and the draft check.
+// freeze, the money hold, the pull-forward of a head an earlier run made, the head check, an --asked-file
+// run's check for the plugin's manifest, the story's files and the protected hold, the epic guard, the
+// dropped-lines hold, the grant, --board's and --lead's costs check, the notes, port_unlisted and the
+// draft check.
 
 import (
 	"bytes"
@@ -97,6 +98,13 @@ func (m *mergeRun) headCheck(ctx context.Context) string {
 		File: ghrate.File{Store: c.store, Path: filepath.Join(c.frame.project, rateBackoffFile)}}
 	return merge.HeadGreen(merge.HeadGreenCall{Repo: m.a.Repo, Head: m.head, Base: m.pr.Base, N: m.a.N, Changed: m.pr.Changed,
 		Gate: m.gateDeps(ctx), PollHost: cond, Due: loop.GraphQLDue, Keep: loop.File.KeepGraphQL, Nap: clock.Nap})
+}
+
+// askedPlugin is an --asked-file run's refusal of a PR that changes the plugin's manifest (AskedPluginWhy),
+// on a pinned read of its own: nothing keeps that read, so storyFiles makes it again.
+func (m *mergeRun) askedPlugin(ctx context.Context) string {
+	files, ok := m.pinned(ctx)
+	return merge.AskedPluginWhy(m.a.URL, m.head, files, ok)
 }
 
 // storyFiles is story_files (GuardStoryFiles), its protected hold under merge = agent; the files and

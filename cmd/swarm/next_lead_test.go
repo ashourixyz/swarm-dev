@@ -122,7 +122,8 @@ func TestNextLeadStepUnchanged(t *testing.T) {
 	}
 }
 
-// If a bad row stopped next, or warned more than once or not at all: this goes red.
+// If a bad row stopped next, warned more than once or not at all, or warned in another command's name: this
+// goes red.
 func TestNextLeadBadFile(t *testing.T) {
 	f := newNextLeadTestFx(t)
 	bare, bareErr, _ := f.run(t, nextCmd, "sess-a", "")
@@ -134,7 +135,7 @@ func TestNextLeadBadFile(t *testing.T) {
 	var warned int
 	var rest strings.Builder
 	for _, l := range strings.SplitAfter(errOut, "\n") {
-		if strings.HasPrefix(l, nextLeadWarn) && strings.Contains(l, "line 1: pid") {
+		if strings.HasPrefix(l, "warning: next does not check for a superseded session, as the lead file cannot be read: ") && strings.Contains(l, "line 1: pid") {
 			warned++
 			continue
 		}

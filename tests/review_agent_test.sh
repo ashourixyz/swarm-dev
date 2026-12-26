@@ -259,12 +259,12 @@ check "a PR body whose last codex round raised only declined repeats and a P3 pa
 # gate's nudge stops asking for a fix and another run, a PR passes with a real finding open: this goes red.
 check "a PR body whose last codex round raised a new P2 does not pass the gate: it records no clean run, and the nudge asks for a fix or a decline and another codex run" "yes|yes|yes|yes" \
   "$(has "A new P1 or P2 finding is never cleared this way, even when the body declines it. So a body" "${flat}")|$(has "One whose last round raised a new P1 or P2 records none." "${flat}")|$(has "When the last round raised a new P1 or P2, the nudge asks instead that the builder fix it or decline it with a reason, run codex again, and record the round that comes back clean." "${flat}")|$(has "Fix a new P1 or P2, or decline it with a reason, and run codex-review again." "${bbrief}")"
-# A builder starts its tests in the background, pushes after a clean codex round without waiting for
-# them, and after review fixes pushes once the test files for its change pass, or once its run reaches
+# A builder pushes after a clean codex round, then starts its tests in the background,
+# and after review fixes pushes once the test files for its change pass, or once its run reaches
 # stall_minutes (the config's value, 30 by default), leaving the rest of the run going. If
 # review_tests_rule drops the sentence, or stops reading stall_minutes from the config, builders wait
 # hours on a mapped run again: this goes red.
-pushsoon() { echo "Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a file fails later, fix it, commit and push. After review fixes, start the project's own tests for the change again in the background, and commit and push once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` ($1 minutes), leaving the rest of the run going."; }
+pushsoon() { echo "Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body that the run starts after the push. If a file fails later, fix it, commit and push. After review fixes, start the project's own tests for the change again in the background, and commit and push once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` ($1 minutes), leaving the rest of the run going."; }
 echo "stall_minutes = 45" > "${p}/.claude/swarm/config"
 bbrief45="$(run _brief s1 | tr -s '[:space:]' ' ')"
 : > "${p}/.claude/swarm/config"
