@@ -137,3 +137,23 @@ func TestFinishBaseStories(t *testing.T) {
 		t.Errorf("finishBaseStories with no folder = %q; want none", got)
 	}
 }
+
+// A superseded lead's finish refuses with the superseded: line and starts no board PR, whatever the frame
+// lacks. An unfinished HLD's finish, which removes an earlier run's worktree and branch, leaves both. If
+// only board-pr's own entry made the check, or finish made it once its work began, this goes red.
+func TestFinishSuperseded(t *testing.T) {
+	f, calls := boardPRSetup(t).boardPRSupersededBy(t, "sess-a", "999")
+	for _, fx := range []boardPRFx{f, f.boardPRSupersededNoPaths()} {
+		fx.finishWant(t, finishFailed, "", "swarm: "+nextLeadTestLine+"\n", nextLeadTestLine+"\n", "finish", "a")
+	}
+	f.boardPRSupersededNone(t, calls)
+
+	pullBoardWrite(t, filepath.Join(f.proj, "hld", "h.md"), "---\nstatus: draft\n---\n# h\n")
+	wt := filepath.Join(f.root, "proj-wt", "_board-finish-h")
+	refsGit(t, f.proj, "worktree", "add", "-q", "-b", "board/finish-h", wt)
+	f.finishWant(t, finishFailed, "", "swarm: "+nextLeadTestLine+"\n", nextLeadTestLine+"\n", "finish", "h")
+	if _, err := os.Stat(wt); err != nil {
+		t.Errorf("a superseded lead's finish removed an earlier run's worktree: %v", err)
+	}
+	refsGit(t, f.proj, "rev-parse", "--verify", "board/finish-h")
+}
