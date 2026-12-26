@@ -42,6 +42,31 @@ func TestParseFlags(t *testing.T) {
 	}
 }
 
+// TestStaleParseFlags pins --stale's why and its words, a --stale with no why before a flag or at the end,
+// and that a --stale beside another outcome flag is kept as a clash, in the order given.
+func TestStaleParseFlags(t *testing.T) {
+	cases := []struct {
+		args                []string
+		outcome, why, clash string
+		skip                int
+	}{
+		{[]string{"--stale", "why", "k"}, Stale, "why", "", 2},
+		{[]string{"--stale"}, Stale, "", "", 1},
+		{[]string{"--stale", "--round", "2", "k"}, Stale, "", "", 3},
+		{[]string{"--stale", "a", "--stale", "b", "k"}, Stale, "b", "", 4},
+		{[]string{"--stale", "w", "--declined", "nit", "k"}, Declined, "w", "--stale and --declined", 4},
+		{[]string{"--filed", "--stale", "w", "--declined", "nit", "k"}, Declined, "w", "--filed and --stale", 5},
+		{[]string{"--filed", "--declined", "nit", "k"}, Declined, "", "", 3},
+	}
+	for _, c := range cases {
+		f := ParseFlags(c.args)
+		if f.Outcome != c.outcome || f.Why != c.why || f.Clash != c.clash || f.Skip != c.skip {
+			t.Errorf("ParseFlags(%q) = outcome %q, why %q, clash %q, skip %d; want %q, %q, %q, %d",
+				c.args, f.Outcome, f.Why, f.Clash, f.Skip, c.outcome, c.why, c.clash, c.skip)
+		}
+	}
+}
+
 // TestRecord pins each check's line in record_finding's order, each row's fields and the recorded: line.
 func TestRecord(t *testing.T) {
 	day := time.Date(2026, 12, 16, 23, 0, 0, 0, time.UTC)
@@ -55,6 +80,21 @@ func TestRecord(t *testing.T) {
 		{"filed", "--filed|k|o/r#1|t", "2026-12-16\tk\to/r#1\tt\tfiled\tunknown", ""},
 		{"escaped", "--reviewer|escaped|k|o/r#1|t", "2026-12-16\tk\to/r#1\tt\tescaped\tescaped", ""},
 		{"text cut at 200 characters and flattened", "k|o/r#1|a\tb\nc\r" + long, "2026-12-16\tk\to/r#1\ta b c " + long[:2*194] + "\tfixed\tunknown", ""},
+		{"stale", "--stale|why|k|o/r#1|a|line", "2026-12-16\tk\to/r#1\ta line\tstale\tunknown\t\t\twhy", ""},
+		{"stale with a round", "--stale|why|--round|2|k|o/r#1|t", "2026-12-16\tk\to/r#1\tt\tstale\tunknown\t\t2\twhy", ""},
+		{"a stale why cut at 200 characters and flattened", "--stale|a\tb" + strings.Repeat("x", 247) + "|k|o/r#1|t",
+			"2026-12-16\tk\to/r#1\tt\tstale\tunknown\t\t\ta b" + strings.Repeat("x", 197), ""},
+		{"stale with no word", "--stale", "", usage},
+		{"stale with a blank why", "--stale| \t|k|o/r#1|t", "", "--stale needs why the finding was already fixed, one line"},
+		{"stale before a flag", "--stale|--round|2|k|o/r#1|t", "", "--stale needs why the finding was already fixed, one line"},
+		{"stale then declined", "--stale|w|--declined|nit|k|o/r#1|t", "", "--stale and --declined do not go together"},
+		{"declined then stale", "--declined|nit|--stale|w|k|o/r#1|t", "", "--declined and --stale do not go together"},
+		{"stale then filed", "--stale|w|--filed|k|o/r#1|t", "", "--stale and --filed do not go together"},
+		{"filed then stale", "--filed|--stale|w|k|o/r#1|t", "", "--filed and --stale do not go together"},
+		{"stale with no why then filed", "--stale|--filed|k|o/r#1|t", "", "--stale and --filed do not go together"},
+		{"a clash before the usage", "--stale|--filed", "", "--stale and --filed do not go together"},
+		{"stale and escaped", "--stale|w|--reviewer|escaped|k|o/r#1|t", "", "an escaped defect is fixed, never declined or filed: drop --stale"},
+		{"because with stale", "--stale|w|--because|x|k|o/r#1|t", "", "--because is the builder's reason for a decline: it needs --declined <reason>"},
 		{"no kind", "", "", usage},
 		{"a blank text", "k|o/r#1| \t　", "", usage},
 		{"escaped before the reason", "--declined|--reviewer|escaped|BAD|o/r#1|t", "", "an escaped defect is fixed, never declined or filed: drop --declined"},
@@ -86,7 +126,7 @@ func TestRecord(t *testing.T) {
 		if row != c.row || got != c.err {
 			t.Errorf("%s: got (%q, %q), want (%q, %q)", c.name, row, got, c.row, c.err)
 		}
-		if c.err == "" && !strings.HasPrefix(recorded, "recorded k (") {
+		if c.err == "" && recorded != "recorded k ("+strings.Split(c.row, "\t")[4]+")" {
 			t.Errorf("%s: recorded %q", c.name, recorded)
 		}
 	}

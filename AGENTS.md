@@ -202,6 +202,7 @@ Records:
 
 - `swarm.sh intervene lead-hand|user-caught <cause> "<one line>"`: log a time a person had to step in.
 - `swarm.sh log-finding [--declined <reason> | --filed] <kind> <pr> <text>`: log a finding; `outcomes`' recurring block and `swarm.sh retro`'s recurring list name the kinds fixed on 3+ PRs.
+- `swarm.sh log-finding --stale "<why>" <kind> <pr> <text>`: log a finding the code had already fixed when it was raised.
 - `swarm.sh optimise [--file <n>[,<n>...]]`: what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones the lead picks as `later` stories in one board PR.
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.

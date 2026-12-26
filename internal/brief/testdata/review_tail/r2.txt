@@ -152,6 +152,8 @@ Log each finding that was fixed, and each one declined (rebutted with a reason),
     SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh log-finding --reviewer <who> --round <n> <kind> <PR URL> "<one line>"
     SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh log-finding --declined <reason> --reviewer <who> --round <n> <kind> <PR URL> "<the finding, and why it was declined>"
 
+A finding the code had already fixed when it was raised is logged with `--stale "<why>"` in place of `--declined <reason>`.
+
 <n> is the review round the finding came from on a story PR: the n-th review of the PR is round n,
 the one that passes included, so a nit the passing review raised and you declined is logged under its
 own round. A review started again (head moved, no `## Findings` section, timed out or crashed) is
