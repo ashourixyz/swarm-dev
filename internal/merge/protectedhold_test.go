@@ -111,7 +111,7 @@ func (l *protectedHoldLog) reads() ProtectedHoldGrantReads {
 // lifted line said and logged ("" for none), the warning ("" for none), and the refusal and its hold.
 type protectedHoldWant struct {
 	calls, records []string
-	lifted, warn   string
+	lifted, warn   string // lifted is each lifted line, a newline between two
 	refusal, hold  string
 }
 
@@ -130,7 +130,10 @@ func (want protectedHoldWant) check(t *testing.T, l *protectedHoldLog, out Prote
 	var says []string
 	var events [][]string
 	if want.lifted != "" {
-		says, events = []string{want.lifted}, [][]string{{"merge", "s", want.lifted}}
+		says = strings.Split(want.lifted, "\n")
+		for _, line := range says {
+			events = append(events, []string{"merge", "s", line})
+		}
 	}
 	if !slices.Equal(l.says, says) || !slices.EqualFunc(l.events, events, slices.Equal) {
 		t.Errorf("said %q, logged %q; want %q, %q", l.says, l.events, says, events)
@@ -371,8 +374,6 @@ func TestProtectedHoldGrant(t *testing.T) {
 			calls: []string{"hld", "grants", "own", "record", "say", "event", "money"}, records: []string{""},
 			lifted: "asked: s changes Hooks/x.sh, a protected path, lifted on the user's words",
 		}},
-		{"off, hooks/x.sh on an --asked-file run with no grant: still waits", protectedHoldAsked(protectedHoldTestPR("off", 0, two("hooks/x.sh"))), true, findHolds("hooks/x.sh"),
-			waits("the PR changes hooks/x.sh, which only the user merges")},
 		{"on, an unreadable list", protectedHoldTestPR("on", 2, "error the compare took over 60s"), true, under, protectedHoldWant{
 			calls: []string{"hld", "grants", "record"}, records: []string{"unreadable: error the compare took over 60s"},
 			refusal: "held: s (its files at abcdef0 could not be read: error the compare took over 60s, so whether it changes a path only the user merges is unknown); the user merges it",
@@ -442,11 +443,14 @@ func TestProtectedHoldGrantAsked(t *testing.T) {
 			l.hld, l.grantsErr = protectedHoldTestHLD, errors.New("grants: [merge")
 		}, lifted("hld", "grants")},
 		{"grants epics and stories", "bin/x.sh", hld("epics", "stories"), lifted("hld", "grants")},
-		{"no HLD for a protected path: the line, then its hold", "hooks/x.sh", func(l *protectedHoldLog) {
+		{"no HLD for a protected path: both lines", "hooks/x.sh", func(l *protectedHoldLog) {
 			h := prHLDProtectedHeld("o/r", "hooks/x.sh", Own)
 			l.held, l.protected = h.String(), h.ProtectedPath()
-		}, protectedHoldWant{calls: []string{"hld", "say", "event", "own", "record"}, records: []string{"hooks/x.sh"}, lifted: line,
-			refusal: protectedHoldHeldFor("hooks/x.sh", ""), hold: ProtectedHoldKind}},
+		}, protectedHoldWant{calls: []string{"hld", "say", "event", "own", "record", "say", "event", "money"}, records: []string{""},
+			lifted: line + "\n" + AskedProtectedLine("s", "hooks/x.sh")}},
+		{"no HLD, an own-repo read that failed: the line, then the hold", "bin/x.sh", func(l *protectedHoldLog) { l.ownErr = errors.New("no plugin.json") },
+			protectedHoldWant{calls: []string{"hld", "say", "event", "own", "record"}, records: []string{"unreadable: the protected-path check could not run"}, lifted: line,
+				refusal: "held: s (the protected-path check on its files at abcdef0 failed: no plugin.json, so whether it changes a path only the user merges is unknown); the user merges it", hold: ProtectedHoldKind}},
 		{"the head moved", "bin/x.sh", fails(&PRHLDMoved{Head: "0123456789abcdef0123456789abcdef01234567", Base: "main"}),
 			protectedHoldWant{calls: []string{"hld"}, refusal: "the head of " + protectedHoldTestURL + " is 0123456, not abcdef0, so no grant covers it: review the new head"}},
 		{"the base moved", "bin/x.sh", fails(&PRHLDMoved{Head: protectedHoldTestHead, Base: "release"}),
@@ -454,13 +458,11 @@ func TestProtectedHoldGrantAsked(t *testing.T) {
 		{"a grant covers it: no line", "bin/x.sh", hld("merge"), protectedHoldWant{calls: []string{"hld", "grants", "own", "record", "money"}, records: []string{""}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			pr := protectedHoldTestPR("off", 0, "modified "+c.file)
+			pr := protectedHoldAsked(protectedHoldTestPR("off", 0, "modified "+c.file))
 			pr.Kept = true
 			l := &protectedHoldLog{t: t, pr: pr}
 			c.reads(l)
-			reads := l.reads()
-			reads.Asked = true
-			c.want.check(t, l, ProtectedHoldGrant(pr, reads, l.io()))
+			c.want.check(t, l, ProtectedHoldGrant(pr, l.reads(), l.io()))
 		})
 	}
 }

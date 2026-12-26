@@ -196,10 +196,8 @@ func protectedHoldShort(s string) string {
 	return s[:min(len(s), protectedHoldShortSHA)]
 }
 
-// ProtectedHoldGrantReads are the grant step's reads, and whether the user asked for the merge.
+// ProtectedHoldGrantReads are the grant step's reads.
 type ProtectedHoldGrantReads struct {
-	// Asked is an --asked-file run, which goes past the hold on a PR no grant covers.
-	Asked bool
 	// HLD is the grant read, PRHLD.Find on the PR pinned at its head and base: the one agreed HLD file
 	// over it, or "" for none with Find's Held, its text and whether it is a protected path's
 	// (Held.ProtectedPath). Its error is a *PRHLDMoved for a PR whose head or base moved off the pin;
@@ -220,7 +218,7 @@ type ProtectedHoldGrantReads struct {
 // whose head or base moved off the pin is refused all the same.
 func ProtectedHoldGrant(pr ProtectedHoldPR, reads ProtectedHoldGrantReads, io ProtectedHoldIO) ProtectedHoldOutcome {
 	if why, moved := protectedHoldGrantWhy(pr, reads); why != "" {
-		if moved || !reads.Asked {
+		if moved || !pr.Asked {
 			return ProtectedHoldOutcome{Refusal: why}
 		}
 		line := AskedGrantLine(pr.Target)

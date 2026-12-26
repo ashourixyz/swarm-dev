@@ -235,8 +235,7 @@ func (m *mergeRun) grant(context.Context) (target, refusal, hold string) {
 		ok, files = g.OK, g.Out
 	}
 	o := merge.ProtectedHoldGrant(m.protectedPR(m.head, ok, files, g != nil), merge.ProtectedHoldGrantReads{
-		Asked: m.a.Asked != "",
-		HLD:   m.prHLD,
+		HLD: m.prHLD,
 		Grants: func(file string) ([]string, error) {
 			g, err := m.board.Grants(file)
 			if err != nil {

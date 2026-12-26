@@ -298,13 +298,24 @@ refused "merge = human, --asked-file, the head moved" "the head of ${URL} is ${H
 fresh "merge = human"; echo "echo dev > '${FX}/base'" > "${FX}/on-checks"; merge --asked-file "${TYPED}" "${URL}"
 refused "merge = human, --asked-file, the base moved" "the base of ${URL} is dev, not main, so no grant covers it: review it against dev"
 
-# A protected path keeps its own hold after the grant line.
-HELD="held: s changes hooks/x, which only the user merges; the user merges it"
-fresh "merge = human"; echo '[{"filename":"hooks/x","status":"modified"}]' > "${FX}/files"; merge --asked-file "${TYPED}" "${URL}"
-is "merge = human, --asked-file, a PR that changes hooks/x: exits non-zero" 1 "${rc}"
-check "merge = human, --asked-file, a PR that changes hooks/x: no pr merge" not_merged
-is "merge = human, --asked-file, a PR that changes hooks/x: the grant line, then the protected hold" "merge s ${GRANT}
-merge s ${HELD}" "$(events)"
+# With no grant, the words lift the grant's hold and then a protected path's and a costs: money story's.
+# human_run <what> <exit> <gh pr merge calls> <merge line>... — the merge exits so, and logs the grant line, then each line.
+human_run() {
+  merge --asked-file "${TYPED}" "${URL}"
+  is "merge = human, --asked-file, $1: its exit, its gh pr merge calls and its lines" "$2|$3$(printf '|merge s %s' "${GRANT}" "${@:4}")" \
+    "${rc}|$(grep -c '^pr merge' "${ROOT}/gh.log" || true)|$(events | grep '^merge ' | paste -sd'|' -)"
+}
+PATH_LINE="asked: s changes hooks/x, a protected path, lifted on the user's words"
+human_path() { echo '[{"filename":"hooks/x","status":"modified"}]' > "${FX}/files"; }
+fresh "merge = human"; human_path; human_run "a PR that changes hooks/x" 0 1 "${PATH_LINE}" ok
+money "merge = human"; human_run "a costs: money story" 0 1 "${MONEY}" ok
+money "merge = human"; human_path; deletes s money; human_run "a costs: money story that changes hooks/x, its file deleted" 0 1 "${PATH_LINE}" "${MONEY}" ok
+# A hold neither lifts still stands after the grant line. lead_epics = on, so that no epic check reads the files first.
+fresh "merge = human" "lead_epics = on"; human_path; echo "{\"files\":$(cat "${FX}/files")}" > "${FX}/compare.main"; touch "${FX}"/compare.main.{2,3,4}.fail
+merge --asked-file "${TYPED}" "${URL}"
+is "merge = human, --asked-file, files that cannot be read: exits non-zero, after the grant line" "1|merge s ${GRANT}" "${rc}|$(events | grep '^merge ' | sed '$d')"
+check "merge = human, --asked-file, files that cannot be read: held" said "held: s (its files at ${H1:0:7} could not be read: "
+check "merge = human, --asked-file, files that cannot be read: no gh pr merge" not_merged
 rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
 # --- unlisted cases
@@ -470,6 +481,10 @@ unlisted; changes hooks/x.sh; ask
 is "unlisted, hooks/x.sh: exits 0, gh pr merge once" "0|1" "${rc}|$(grep -c '^pr merge' "${ROOT}/gh.log" || true)"
 is "unlisted, hooks/x.sh: both lifted lines, then merge ok, under the URL" \
   "merge ${URL} ${LINE}|merge ${URL} asked: ${URL} changes hooks/x.sh, a protected path, lifted on the user's words|merge ${URL} ok" "$(merge_log)"
+unlisted "merge = human"; changes hooks/x.sh; ask
+is "unlisted, merge = human, hooks/x.sh: merged once, its three lifted lines and merge ok under the URL" \
+  "0|1|merge ${URL} ${LINE}|merge ${URL} ${URL_GRANT}|merge ${URL} asked: ${URL} changes hooks/x.sh, a protected path, lifted on the user's words|merge ${URL} ok" \
+  "${rc}|$(grep -c '^pr merge' "${ROOT}/gh.log" || true)|$(merge_log)"
 unlisted; changes hooks/x.sh; echo "{\"files\":$(cat "${FX}/files")}" > "${FX}/compare.main"; touch "${FX}"/compare.main.{2,3,4}.fail; ask
 stopped "unlisted, files that cannot be read" "held: ${URL} (its files at ${H1:0:7} could not be read: "
 unlisted; deletes t money; ask

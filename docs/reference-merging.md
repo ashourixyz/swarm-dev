@@ -166,7 +166,7 @@ With `code`, the grant covers only the paths `code` lifts, and a PR that also ch
 The grant reads the paths as written, so a path that differs only in case of letters (`Hooks/x.sh`) passes it, and `swarm.sh merge` then holds the path unless `merge_protected` lifts it (`off` lifts none): `held: <slug> changes <path>, which only the user merges; the user merges it`.
 So under `merge = human` a story PR that changes a protected path, in any case of letters, waits on you whatever its HLD grants, unless `merge_protected` lifts that path.
 Under `merge = human`, `swarm.sh merge --asked-file` merges one PR that no HLD grant covers, or whose HLD or `grants:` it cannot read, and prints and logs `asked: <slug> has no merge grant it could read under merge = human, lifted on the user's words`.
-It still refuses a PR whose head or base it reads as moved off the pin, and every hold after the grant stands.
+It still refuses a PR whose head or base it reads as moved off the pin, and of the holds after the grant it goes past only the two below.
 `swarm.sh merge` records each hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
 `status` and `wait --lead` read the record with no gh call.
 They leave it out once a `wait --lead` heads pass made after the hold read the PR at another head (`.swarm/lead/held`); with no such pass, as when no `wait --lead` runs, the hold stands.
@@ -174,7 +174,7 @@ A held PR's review agent leaves it for your merge.
 When you ask the lead to merge one PR, `swarm.sh merge --asked-file` goes past two of these holds for that run, whatever `merge_costs` and `merge_protected` say:
 
 - A story's `costs:`, under either `merge` setting: it prints `asked: <slug> costs money, lifted on the user's words`, for `money` and for any other value but `none`.
-- A protected path, under `merge = agent`, and under `merge = human` once an HLD's grant covers the PR: it prints `asked: <slug> changes <path>, a protected path, lifted on the user's words`, naming the first one, and drops the item's `protected:` record.
+- A protected path, under either `merge` setting: it prints `asked: <slug> changes <path>, a protected path, lifted on the user's words`, naming the first one, and drops the item's `protected:` record.
 
 It logs each line as a `merge` line under the item it merges.
 For a PR that no story or epic lists (below), the protected-path line names the PR's URL in place of `<slug>` and is logged under it.
