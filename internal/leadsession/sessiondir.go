@@ -10,8 +10,8 @@ import (
 // session runs in: the marketplace clone is swarm-dev's own repo, whose board is no project of the lead's.
 var sessiondirRefused = []string{"/cache/", "/marketplaces/"}
 
-// Dirs is what a hook's session folder is found from. The caller (_lead-stop or
-// _user-caught-reminder) fills each from the hook's input and environment, so this package reads none of it.
+// Dirs is what a hook's session folder is found from. The caller (the wrapper in hooks/lead-session.sh,
+// or _lead-stop) fills each from the hook's input and environment, so this package reads none of it.
 type Dirs struct {
 	Cwd        string // the hook input's cwd, the shell's folder, which moves when the lead cd's elsewhere
 	ProjectDir string // the folder the session started in, which Claude Code sets for each hook; may be empty

@@ -1,6 +1,6 @@
 // Package leadsession tells the lead's session from any other, as hooks/lead-session.sh's lead_project
-// did in bash: swarm.sh's lead_caller asks it through the binary's _lead-project entry, and lead-stop.sh's
-// _lead-stop and user-caught-reminder.sh's _user-caught-reminder call it in-process.
+// did in bash: user-caught-reminder.sh and swarm.sh's lead_caller ask it through the binary's
+// _lead-project entry, and lead-stop.sh through its _lead-stop, which calls it in-process.
 package leadsession
 
 import (
@@ -18,11 +18,10 @@ const leadsessionConfig = "/.claude/swarm/config"
 // milliseconds; the bound only keeps a hung git from holding a hook until Claude Code kills it.
 const leadsessionGitBound = 10 * time.Second
 
-// Session is what the lead is told apart by. The caller (the wrapper in hooks/lead-session.sh,
-// _lead-stop or _user-caught-reminder) fills Agent, GhCaller and Project from the environment, so this
-// package reads none of it.
+// Session is what the lead is told apart by. The caller (the wrapper in hooks/lead-session.sh, or
+// _lead-stop) fills Agent, GhCaller and Project from the environment, so this package reads none of it.
 type Session struct {
-	Dir      string // the folder the session runs in: SessionDir's, or the caller's cwd
+	Dir      string // the folder the session runs in: session_dir's, or the caller's cwd
 	Agent    string // a Claude agent's name (a Claude agent and a `claude -p` it runs have one); empty in the lead's
 	GhCaller string // the agent a gh call is charged to (every agent has one); empty in the lead's
 	Project  string // the project setting, used as given; empty to walk up from Dir

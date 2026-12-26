@@ -1584,6 +1584,16 @@ The outcomes:
   The story keeps its status and `prs:`, reconcile logs `reconcile <slug> skipped (combined read failed)`, and the next reconcile reads again.
   Until then reconcile pulls nothing, as it does for a PR it cannot read, since the PR this one was combined into may have merged and deleted the story.
 
+reconcile also keeps `.swarm/pr-ends.tsv`, a list of ended board and release PRs, for `swarm.sh tidy`.
+It asks GitHub for the newest PR of each `board/<name>` and `release/v<x>` branch that has a worktree right under `<repo>-wt/`.
+A branch with any character but letters, digits, `.`, `_` and `-` in `<name>` or `<x>` is not asked about.
+The file has one tab-separated row for each branch whose newest PR merged or closed: branch, state (`MERGED` or `CLOSED`), PR URL and head commit.
+A branch whose newest PR is open, or that has no PR, gets no row.
+reconcile rewrites the whole file each time GitHub answers for every branch it asked about.
+It leaves the file as it was when there is no such worktree, when git cannot list the worktrees, and when the GitHub call fails, times out, hits the rate limit or gives no answer for one of the branches.
+None of these stops the rest of reconcile, except a rate limit on a call that reads stories too.
+The read is part of the call that reads the project's stories, and costs one call of its own when there are none to read.
+
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.
 It runs on a ready story that has a worktree and whose builder herdr no longer lists, and it uses the same worktree, branch and tab.
