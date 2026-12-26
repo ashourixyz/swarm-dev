@@ -2,7 +2,12 @@ package brief
 
 import (
 	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/leadagents"
 )
 
 // conductStopCase is one recorded run of a bash rule: the _rule name and arguments, and the file under
@@ -47,5 +52,42 @@ func TestConductStopRules(t *testing.T) {
 				t.Errorf("_rule %s %q:\ngot  %q\nwant %q\nwarn %q", c.name, c.args, out, want, warn)
 			}
 		})
+	}
+}
+
+// conductStopBetween is the text of s between the first before and the next after, and fails the test
+// when s lacks either.
+func conductStopBetween(t *testing.T, s, before, after string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(s, before)
+	text, _, end := strings.Cut(rest, after)
+	if !ok || !end {
+		t.Fatalf("the brief has no text between %q and %q", before, after)
+	}
+	return text
+}
+
+// TestConductStopMergeNote follows the brief a conductor gets: a refused merge's note, at the path the
+// to-lead paragraph prints with the topic the review rule gives, is one wait --lead's note: line reads.
+// It goes red if the topic is not merge-<slug>, or the path is not one ToLeadLines looks at.
+func TestConductStopMergeNote(t *testing.T) {
+	const epic, slug, refusal = "e", "wl-x", "merge unconfirmed (OPEN)"
+	in := conductInput(t, conductCase{epic: epic})
+	out, _ := ConductBrief(in, epic, conductInbox(in, epic))
+	path := conductStopBetween(t, out, "To reach the lead between reports, write ", " with\n")
+	topic := conductStopBetween(t, strings.ReplaceAll(out, "\n", " "), "write the lead a to-lead note (its path is below) with topic `", "`")
+	note := strings.NewReplacer("<topic>", strings.ReplaceAll(topic, "<slug>", slug)).Replace(path)
+	if want := in.Project + "/.swarm/inbox/to-lead-e-merge-wl-x.md"; note != want {
+		t.Errorf("the brief's note for a refused merge of %s is %s; want %s", slug, note, want)
+	}
+	if err := os.MkdirAll(filepath.Dir(note), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(note, []byte(refusal+"\nhttps://github.com/o/r/pull/1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"note: " + note + ": " + refusal + ", exit: read it, then delete it"}
+	if got := leadagents.ToLeadLines(in.Store, in.Project); !slices.Equal(got, want) {
+		t.Errorf("ToLeadLines = %q; want %q", got, want)
 	}
 }

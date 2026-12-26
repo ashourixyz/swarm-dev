@@ -573,6 +573,7 @@ Repeat until a step below says stop:
      The line goes once it works again.
      A `note: <file>: <its first non-empty line>, exit: read it, then delete it` line is a conductor's note to you, which it wrote because `swarm.sh tell` sends no note to the lead.
      Read the whole file, act on it as on the same news in the conductor's report, then delete the file.
+     A `note:` line for a refused merge (its file ends `-merge-<slug>.md`) and a `stopped:` or `merge:` line for the same PR are one refusal: act on it once, and delete the note.
      The line comes again only when the note's first line changes or the conductor writes the note again after you deleted it. A
      `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...` line (with `usage_warn_percent`
      set, once a usage week) says the estimate has reached the key. Tell the user, and ask them to check
