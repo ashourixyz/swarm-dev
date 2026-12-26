@@ -3,9 +3,13 @@
 # <repo>-wt/ that hold nothing to lose: a story gone from the board, clean, with its HEAD on origin
 # (origin/<its branch>, or origin/main). It keeps, saying why, a worktree with an unpushed commit, one
 # whose story is on the board, one with an uncommitted file, a board-pr worktree whose PR is open, a
-# fresh board-pr worktree never pushed (its PR not opened yet), one a herdr pane is in and a locked one, and never lists the main checkout. origin is a local bare repo;
+# fresh board-pr worktree never pushed (its PR not opened yet), one a herdr pane is in and a locked one, and never lists the main checkout.
+# In a second project, swarm.sh reconcile writes .swarm/pr-ends.tsv from gh's answers, and tidy then
+# removes the board/* and release/v* worktrees whose PR ended at their HEAD, with their local branches, and
+# keeps each other one, saying why. origin is a local bare repo;
 # herdr and gh are stubs on PATH: herdr answers from ${ROOT}/panes.json, and gh's `pr list` prints the
-# open PRs' heads in ${ROOT}/open-heads, or fails while ${ROOT}/gh.fail exists.
+# open PRs' heads in ${ROOT}/open-heads, or fails while ${ROOT}/gh.fail exists. gh's graphql answers for
+# each branch asked with the state, URL and head in ${ROOT}/prs/<branch>. Each gh call is a line of ${ROOT}/gh.log.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -23,7 +27,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 
 P="${ROOT}/proj"; WTD="${ROOT}/proj-wt"
-mkdir -p "${P}/.claude/swarm" "${P}/board/stories" "${P}/.swarm" "${ROOT}/bin"
+mkdir -p "${P}/.claude/swarm" "${P}/board/stories" "${P}/.swarm" "${ROOT}/bin" "${ROOT}/prs"
 printf 'board_dir = board\n' > "${P}/.claude/swarm/config"
 echo .swarm/ > "${P}/.gitignore"
 echo story > "${P}/board/stories/onboard.md"
@@ -45,8 +49,17 @@ esac
 STUB
 printf '#!/bin/sh\nR="%s"\n' "${ROOT}" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'STUB'
+printf '%s' "$*" | tr '\n' ' ' >> "$R/gh.log"; echo >> "$R/gh.log"
 case "$1 $2" in
   "pr list") [ ! -e "$R/gh.fail" ] || exit 1; cat "$R/open-heads" ;;
+  "repo view") echo o/r ;;
+  "api graphql")
+    sep=""; printf '{"data":{"repository":{'
+    for ask in $(printf '%s' "$*" | grep -oE 'e[0-9]+: pullRequests\(headRefName: "[^"]+"' | tr -d ' "' | sed 's/:pullRequests(headRefName:/=/'); do
+      read -r state url head < "$R/prs/${ask#*=}" || exit 1
+      printf '%s"%s":{"nodes":[{"url":"%s","state":"%s","headRefOid":"%s"}]}' "$sep" "${ask%%=*}" "$url" "$state" "$head"; sep=,
+    done
+    echo '}}}' ;;
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
 esac
 STUB
@@ -124,6 +137,65 @@ tidy
 is "with gh failing, a worktree that reaches the open-PR check is kept, naming gh" \
   "gh could not list the open PRs, so whether story/gone-locked has one is unknown" "$(why gone-locked)"
 is "with gh failing, nothing is listed for removal" "" "$(marked remove)"
+
+# --- The ended PRs of board and release branches: reconcile records them, and tidy goes by its record.
+rm "${ROOT}/gh.fail"
+P="${ROOT}/ended"; WTD="${ROOT}/ended-wt"
+git clone -q "${ROOT}/origin.git" "${P}"
+printf -- '---\nstatus: later\n---\n' > "${P}/board/stories/release-x.md"
+git -C "${P}" add -A
+git -C "${P}" commit -qm "release-x on the board"
+git -C "${P}" push -q origin main
+# pr <branch> <state> — gh's answer for the branch's newest PR: that state, and the branch's commit as its head.
+pr() { mkdir -p "$(dirname "${ROOT}/prs/$1")"; echo "$2 $(url "$1") $(git -C "${P}" rev-parse "$1")" > "${ROOT}/prs/$1"; }
+url() { echo "https://github.com/o/r/pull/$(cksum <<< "$1" | cut -d' ' -f1)"; }
+short() { git -C "${P}" rev-parse --short=7 "$1"; }
+wt _board-x board/x; pr board/x MERGED
+wt release-v9.9.9 release/v9.9.9; pr release/v9.9.9 CLOSED
+wt _board-dirty board/dirty; pr board/dirty MERGED; echo scratch > "${WTD}/_board-dirty/scratch.txt"
+wt _board-past board/past; pr board/past MERGED; PAST="$(short board/past)"
+git -C "${WTD}/_board-past" commit -q --allow-empty -m "past the PR's head"
+wt _board-isopen board/isopen push; pr board/isopen OPEN
+wt _board-pane board/pane; pr board/pane MERGED
+wt _board-reopened board/reopened; pr board/reopened CLOSED
+wt _board-scope-e board/scope-e; pr board/scope-e CLOSED
+wt _board-twice board/twice; pr board/twice MERGED
+git -C "${P}" worktree add -q -f "${ROOT}/elsewhere" board/twice
+wt release-x story/release-x
+printf '%s\n' board/isopen board/reopened > "${ROOT}/open-heads"
+printf '{"result":{"panes":[{"pane_id":"w:0","cwd":"%s"},{"pane_id":"w:9","cwd":"%s/_board-pane"}]}}\n' "${P}" "${WTD}" > "${ROOT}/panes.json"
+ENDED=(_board-dirty _board-isopen _board-pane _board-past _board-reopened _board-scope-e _board-twice _board-x release-v9.9.9 release-x)
+# branches — the local board/*, release/* and story/* branches, sorted, space-separated.
+branches() { git -C "${P}" for-each-ref --format='%(refname:short)' refs/heads/board refs/heads/release refs/heads/story | LC_ALL=C sort | paste -sd' ' -; }
+KEPT="board/dirty board/isopen board/pane board/past board/reopened board/scope-e board/twice"
+XLINE="  remove  _board-x  (board/x: nothing uncommitted, its PR $(url board/x) MERGED at HEAD $(short board/x))"
+RLINE="  remove  release-v9.9.9  (release/v9.9.9: nothing uncommitted, its PR $(url release/v9.9.9) CLOSED at HEAD $(short release/v9.9.9))"
+
+(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" reconcile > "${ROOT}/out" 2>&1) \
+  || { echo "reconcile exited $?:"; cat "${ROOT}/out"; }
+: > "${ROOT}/gh.log"
+tidy
+is "tidy lists the worktrees whose PR ended at their HEAD, each with its branch, PR and state" "${XLINE}"$'\n'"${RLINE}" "$(grep '^  remove ' "${ROOT}/out")"
+is "tidy alone leaves an ended PR's worktree and branch" "${ENDED[*]}|${KEPT} board/x release/v9.9.9 story/release-x" "$(there "${ENDED[@]}")|$(branches)"
+
+tidy --yes
+is "tidy --yes removes the worktrees whose PR ended at their HEAD" \
+  "_board-dirty _board-isopen _board-pane _board-past _board-reopened _board-scope-e _board-twice release-x" "$(there "${ENDED[@]}")"
+is "tidy --yes deletes their local branches, and no other" "${KEPT} story/release-x" "$(branches)"
+is "tidy --yes names each worktree, PR and branch it removed" "${XLINE}"$'\n'"${RLINE}"$'\n'"deleted branch board/x"$'\n'"deleted branch release/v9.9.9" \
+  "$(grep -E '^(  remove |deleted )' "${ROOT}/out")"
+is "an ended PR's worktree with an uncommitted file is kept" "it has uncommitted work" "$(why _board-dirty)"
+is "a worktree with a commit past its PR's head is kept, naming both commits" \
+  "it has unpushed work (its HEAD $(short board/past) is not ${PAST}, where its PR $(url board/past) MERGED)" "$(why _board-past)"
+is "a worktree whose PR is open is kept" "its branch board/isopen has an open PR" "$(why _board-isopen)"
+is "an ended PR's worktree a herdr pane is in is kept" "pane w:9 is open in it" "$(why _board-pane)"
+is "a worktree whose PR was reopened since reconcile ran is kept" "its branch board/reopened has an open PR" "$(why _board-reopened)"
+is "a plan's worktree whose PR closed unmerged is kept, naming what clears it" \
+  "its PR $(url board/scope-e) closed unmerged; swarm.sh board-pr done scope-e clears it" "$(why _board-scope-e)"
+is "a worktree whose branch is checked out elsewhere too is kept" "its branch board/twice is checked out at ${ROOT}/elsewhere too" "$(why _board-twice)"
+is "a release- folder whose story is on the board is kept" "its story is on the board" "$(why release-x)"
+is "tidy's only gh call is its list of the open PRs, once a run" \
+  "pr list -R ${ROOT}/origin.git --state open --limit 1000 --json headRefName --jq .[].headRefName"$'\n'"pr list -R ${ROOT}/origin.git --state open --limit 1000 --json headRefName --jq .[].headRefName" "$(cat "${ROOT}/gh.log")"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

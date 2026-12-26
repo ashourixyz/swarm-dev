@@ -1216,6 +1216,7 @@ open PRs of yours that no story or epic lists (<why>)` in its place, such as `(g
 line names a cut of this read; the `skipped` line keeps naming the reads the step was worked out
 without. A project with no origin has no PR to list, and `next` prints no unlisted line for it.
 With no lead story to list it under, `swarm.sh merge --lead <PR URL>` merges it under `merge = agent`, as yours ([reference-merging.md § Merging](reference-merging.md#merging)).
+When the user asks for it, `swarm.sh merge --asked-file <file> <PR URL>` merges it on their words, under the holds that section lists.
 `status` and `hooks/lead-stop.sh` work out the step without this read, so they make no such
 call.
 
@@ -1720,15 +1721,31 @@ A worktree is removed only when all of these hold:
 - `git status --porcelain` in it prints nothing
 - its HEAD is on origin: `origin/<its branch>`, as the clone last saw it, or the base branch contains it
 
+A `board/<name>` or `release/v<x>` branch whose PR ended goes by its row in `.swarm/pr-ends.tsv`, which `swarm.sh reconcile` writes.
+These replace its checks on the `origin/board/<name>` ref and on HEAD being on origin, and every other check above still holds:
+
+- its HEAD is exactly the head the PR merged or closed at, so a commit made since keeps it as unpushed work
+- its branch is not checked out in another worktree or in the main checkout
+- for a `board/plan-*`, `board/scope-*` or `board/stage-v*` branch, the PR merged
+
+A plan, scope or stage worktree whose PR closed unmerged stays until the lead runs `swarm.sh board-pr done <name>`.
+Any other board or release worktree goes whether its PR merged or closed.
+A row `tidy` cannot read keeps its worktree.
+When the whole file cannot be read, `tidy` says so once on stderr and judges every worktree by the first list alone.
+`tidy` asks GitHub nothing about these PRs, so one that ended since the last reconcile waits for the next one.
+
 `tidy` lists each one it would remove, then each one it keeps, with the first reason that kept it.
 `tidy --yes` removes them with `git worktree remove` without `--force`, so git refuses one that has gained uncommitted changes since the check, then runs `git worktree prune`.
 It prints `removed <n> of <m> worktrees, freed <size>`.
 The main checkout is never listed.
-Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
+For a board or release worktree removed by its PR's row, `tidy --yes` also deletes the local branch, and prints `deleted branch <branch>`.
+It leaves a branch that moved since the check, and prints `could not delete branch <branch>: ` with git's reason.
+After that, `swarm.sh board-pr done <name>` still deletes `board/<name>` on origin, and refuses, changing nothing, when origin has none either.
+Every other local branch stays, and so do the branches on origin and the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
 
 Plain `tidy` ends with the processes that still run under a superseded lead, a session that another one took the lead from.
-It only lists them: it stops none.
+It only lists them: `swarm.sh tidy --stop-old-lead`, below, stops the ones it calls `target`.
 `tidy --yes`, which the lead's drive runs, leaves this section out, and so does plain `tidy` when no session was superseded.
 `.swarm/lead/leads.tsv` records each lead session's Claude process by pid and start time.
 For each superseded session, `tidy` looks that process up and prints one line for each process under it:
@@ -1773,6 +1790,36 @@ An indented line goes on with the item above it, and any other line, a blank one
 Each call is one line, `<day>  <epic>  <text>`, newest day first.
 With no such list on the board, the section is one line that says so.
 To overrule a call, the user changes it in its epic in a board PR.
+
+**`swarm.sh tidy --stop-old-lead`**
+Stop what a superseded lead left running: each process plain `tidy` lists as a `target`.
+The user or the lead types it, and the lead's drive never runs it.
+It needs no herdr pane, and it closes no pane and removes no worktree.
+It takes nothing before or after it, so `tidy --yes --stop-old-lead` is refused and does neither.
+It also refuses to run in an agent's session.
+
+It finds the targets once, by plain `tidy`'s rule, and signals them children first.
+Right before each signal it reads the lead file and `ps` again.
+It sends TERM only when the target has the same start time, and the same processes over it up to the session's Claude process, as when it was listed.
+It also needs that rule to still call the process a target: a merge may run there by then, the session's process may have become shared, or the session may have taken the lead back.
+TERM is the only signal it sends.
+A process may finish its step before it ends, so about 2 seconds after the last TERM one more `ps` read says which still run.
+
+Each target's line holds its pid, its kind and what became of it:
+
+- `sent TERM`: it has ended.
+- `sent TERM, still running`: it had not ended by that last read.
+- `sent TERM, could not re-read`: that last read failed, so whether it ended is not known.
+- `left: could not re-read`: a read before its signal failed, so it got none.
+- `left: gone before the signal`: it had ended by then.
+- `left: the start of a process over it is unknown`: `ps` gave a start time `tidy` cannot read for a process between it and the session's Claude process, so nothing shows that process is the same one.
+- `left: changed since the list`: the pid is another process now, what runs over it changed, or plain `tidy` would no longer call it a target.
+- `left: the signal could not be sent`: the system refused the signal.
+
+`keep` lines, shared processes and sessions with no process read as they do in plain `tidy`, and none of them gets a signal.
+It exits 1 when it is refused, or when the lead file or the first `ps` read cannot be read, and then it has stopped nothing.
+Any other run exits 0, whatever it left.
+It writes no line to `.swarm/events.tsv`.
 
 **`swarm.sh unblock`, `swarm.sh unblock --startable <epic>|--backlog`**
 Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>` line for each ([reference-merging.md § Merging](reference-merging.md#merging)).

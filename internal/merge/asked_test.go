@@ -58,6 +58,51 @@ func TestAskedFieldEscapes(t *testing.T) {
 	}
 }
 
+// If a board not all read, a canonical listing, a builder's branch or an unknown one lets a PR no review
+// agent read go on, its row goes red. So does an order that names a listing no read vouches for, or a
+// refusal of a PR on any other branch.
+func TestAskedUnlistedWhy(t *testing.T) {
+	const pre = "--asked-file: "
+	for _, tc := range []struct {
+		name string
+		p    AskedUnlisted
+		want string
+	}{
+		{"unlisted", AskedUnlisted{HeadRef: "lead/fix"}, ""},
+		{"a branch that holds story/ later on", AskedUnlisted{HeadRef: "docs/story/x"}, ""},
+		{"a branch named storyboard", AskedUnlisted{HeadRef: "storyboard"}, ""},
+		{"an unreadable folder", AskedUnlisted{HeadRef: "lead/fix", Unread: "/p/docs/stories"},
+			pre + "cannot read /p/docs/stories, so whether a story or epic lists " + runURL + " is unknown"},
+		{"an unreadable item before one listing it", AskedUnlisted{HeadRef: "lead/fix", Unread: "/p/docs/epics/e.md", Listed: []string{"story s"}},
+			pre + "cannot read /p/docs/epics/e.md, so whether a story or epic lists " + runURL + " is unknown"},
+		{"a story lists it", AskedUnlisted{HeadRef: "lead/fix", Listed: []string{"story s", "epic e"}},
+			pre + "story s lists " + runURL + " on its prs: line, so it does not merge as unlisted"},
+		{"an epic lists it", AskedUnlisted{HeadRef: "story/s", Listed: []string{"epic e"}},
+			pre + "epic e lists " + runURL + " on its prs: line, so it does not merge as unlisted"},
+		{"a builder's branch", AskedUnlisted{HeadRef: "story/s"},
+			pre + runURL + " is on story/s, a builder's branch: run swarm.sh review s " + runURL + " first"},
+		{"no branch named", AskedUnlisted{HeadRef: "-"},
+			pre + "gh named no head branch for " + runURL + ", so whether it is a builder's is unknown"},
+		{"no branch read", AskedUnlisted{}, pre + "gh named no head branch for " + runURL + ", so whether it is a builder's is unknown"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.p.URL = runURL
+			if got := AskedUnlistedWhy(tc.p); got != tc.want {
+				t.Errorf("got  %q\nwant %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// If the line stops naming the PR or the lift, or starts as a hold, the merge's log no longer says why a PR
+// no review agent read merged: red.
+func TestAskedUnlistedLine(t *testing.T) {
+	want := "asked: no story or epic lists " + runURL + ", lifted on the user's words"
+	if got := AskedUnlistedLine(runURL); got != want {
+		t.Errorf("AskedUnlistedLine = %q, want %q", got, want)
+	}
+}
+
 // Each lifted line names what it went past and says lifted, never merged, as a refusal may still follow it.
 func TestAskedLiftLines(t *testing.T) {
 	for want, got := range map[string]string{

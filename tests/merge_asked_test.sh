@@ -238,5 +238,148 @@ is "asked, a draft marked ready, its head green: merged once" "0|1" "${rc}|$(gre
 # --- human lift cases
 
 # --- unlisted cases
+# A PR no story or epic lists, on a branch that is no builder's.
+LINE="asked: no story or epic lists ${URL}, lifted on the user's words"
+LISTS="lists ${URL} on its prs: line, so it does not merge as unlisted"
+NOTE="is in no story, so it has no fix: true or port: true, and the next release after it is a minor"
+# unlisted [config line]... — fresh, with no story s, and the PR on lead/fix.
+unlisted() { fresh "$@"; rm -f "${S}"; echo lead/fix > "${FX}/headref"; }
+# ask [url] — merge the PR on the user's words.
+ask() { merge --asked-file "${TYPED}" "${1:-${URL}}"; }
+# lacks <text> — the last merge printed no line holding <text>.
+lacks() { ! said "$1"; }
+# merge_log — each merge line of events.tsv, joined by |.
+merge_log() { events | grep '^merge ' | paste -sd'|' - || true; }
+# hold_of — the last merge line's hold= field, or nothing.
+hold_of() { awk -F'\t' '$2 == "merge"' "${P}/.swarm/events.tsv" | tail -1 | grep -o 'hold=[a-z-]*' || true; }
+# stopped <name> <text> — the PR passed as unlisted, and a later check refused it, naming <text>: the
+# unlisted line and the refusal are both under the URL, and no pr merge ran.
+stopped() {
+  is "$1: exits non-zero" 1 "${rc}"
+  check "$1: says ${2}" said "$2"
+  check "$1: no pr merge" not_merged
+  is "$1: two merge lines, the unlisted line first" "2|merge ${URL} ${LINE}" "$(merge_lines)|$(events | awk '/^merge / && !n++')"
+}
+
+# other — story t, whose own PR has merged: any reconcile would finish it.
+other() { item t "status: review" "prs: ${URL%/*}/8"; echo MERGED > "${FX}/state.8"; }
+# no_reconcile — the last merge reconciled nothing: no line says so, and story t is as it was.
+no_reconcile() { ! logged '^reconcile' && lacks reconcile: && [[ -e "${P}/docs/stories/t.md" && ! -e "${P}/.swarm/board-state/stories/t" ]]; }
+
+# The last run before it merged the base in, as events.tsv has it: with no item there is no worktree to pull.
+unlisted; other; printf '2026-12-05T00:00:00Z\tmerge\t%s\t-\tbase-merged %s from %s\n' "${URL}" "${H1}" "${H2}" > "${P}/.swarm/events.tsv"; ask
+is "unlisted: exits 0" 0 "${rc}"
+check "unlisted: gh pr merge ran" merged
+check "unlisted: says so" said "${LINE}"
+is "unlisted: the unlisted line, then merge ok, under the URL" \
+  "merge ${URL} base-merged ${H1} from ${H2}|merge ${URL} ${LINE}|merge ${URL} ok" "$(merge_log)"
+is "unlisted: both lines carry the words" "merge ${URL} ${LINE}|${WORDS}
+merge ${URL} ok|${WORDS}" "$(asked_lines)"
+is "unlisted: a main-ci line follows, and nothing after it" main-ci "$(events | tail -1 | cut -d' ' -f1)"
+check "unlisted: no reconcile" no_reconcile
+check "unlisted: pulls no worktree forward" lacks worktree
+check "unlisted: no money hold, and no field for one" lacks costs
+is "unlisted: no line has a hold= field" "" "$(grep -o 'hold=[a-z-]*' "${P}/.swarm/events.tsv" || true)"
+check "unlisted: no note in a repo that is not the plugin's" lacks "${NOTE}"
+
+# Another run merges it while this one waits for CI on ${H2}, GitHub's own merge of main (at ${TIP}) into ${H1}.
+unlisted; other; gained 1 bin/x.sh; echo '{}' > "${FX}/update"; echo "${H2}" > "${FX}/update-head"
+printf '{"committer":{"login":"web-flow"},"commit":{"verification":{"verified":true}},"parents":[{"sha":"%s"},{"sha":"%s"}]}\n' "${H1}" "${TIP}" > "${FX}/commit.${H2}"
+printf '{"commit":{"sha":"%s"}}\n' "${TIP}" > "${FX}/basehead"; XF='{"files":[{"filename":"bin/x.sh","status":"modified","sha":"x1"}]}'
+echo "${XF}" > "${FX}/compare.${H1}...${H2}"; echo "${XF}" > "${FX}/compare.${H1}...${TIP}"
+echo '{"files":[{"filename":"bin/pr.sh","status":"modified","sha":"p1"}]}' > "${FX}/compare.${TIP}...${H1}"
+echo '{"ahead_by":0,"files":[]}' > "${FX}/behind.${H2}"
+checks "${FX}/${H2}.checks" "$(run test completed success)"; statuses "${FX}/${H2}.status"
+echo "echo MERGED > '${FX}/state'" > "${FX}/on-checks.${H2}"; ask
+is "unlisted, merged elsewhere: exits 0, its last line under the URL" "0|merge ${URL} merged elsewhere" "${rc}|$(events | tail -1)"
+check "unlisted, merged elsewhere: no pr merge" not_merged
+check "unlisted, merged elsewhere: no reconcile" no_reconcile
+rm -f "${P}/docs/stories/t.md"
+
+unlisted; merge "${URL}"
+refused "unlisted, no --asked-file" "no story or epic lists ${URL} on its prs: line"
+
+# A listing, however the prs: line writes it. The lookup itself refuses a bare URL whose item is not in review.
+unlisted; item s "status: ready" "prs: ${URL}"; ask
+refused "listed by a story in ready" "s is ready, not review"
+unlisted; item s "status: ready" "prs: [${URL}]"; ask
+refused "listed as [<url>]" "--asked-file: story s ${LISTS}"
+unlisted; item s "status: ready" "prs: $(tr '[:lower:]' '[:upper:]' <<< "${URL}"),"; ask
+refused "listed in upper case with a comma" "--asked-file: story s ${LISTS}"
+mkdir -p "${P}/docs/epics"
+printf -- '---\nstatus: active\nprs: %s\n---\n\n# e1\n' "${URL}" > "${P}/docs/epics/e1.md"
+unlisted; ask
+refused "listed by an epic in active" "e1 is active, not review"
+printf -- '---\nstatus: active\nprs: [%s]\n---\n\n# e1\n' "${URL}" > "${P}/docs/epics/e1.md"
+unlisted; ask
+refused "listed by an epic as [<url>]" "--asked-file: epic e1 ${LISTS}"
+
+# A board that cannot all be read says nothing for certain. Under merge = agent the money hold already
+# refuses a story file it cannot read, so that case is the epic's, and the story's is under merge = human.
+printf -- '---\nstatus: active\n---\n\n# e1\n' > "${P}/docs/epics/e1.md"
+unlisted; chmod 000 "${P}/docs/epics/e1.md"; ask; chmod 644 "${P}/docs/epics/e1.md"
+refused "an epic that cannot be read" "--asked-file: cannot read ${P}/docs/epics/e1.md ("
+rm -r "${P}/docs/epics"
+unlisted; item s "status: ready" "prs: ${URL}"; chmod 000 "${P}/docs/stories"; ask; chmod 755 "${P}/docs/stories"
+refused "stories/ at mode 000" "--asked-file: cannot read ${P}/docs/stories, so whether a story or epic lists ${URL} is unknown"
+unlisted; item s "status: ready"; chmod 000 "${S}"; ask; chmod 644 "${S}"
+refused "a story that cannot be read" "held: ${URL} (a story on the board cannot be read, so whether it costs money is unknown); the user merges it"
+unlisted "merge = human"; item s "status: ready"; chmod 000 "${S}"; ask; chmod 644 "${S}"
+refused "a story that cannot be read, merge = human" "--asked-file: cannot read ${S} ("
+
+unlisted; item s "status: ready"; echo story/s > "${FX}/headref"; ask
+refused "on story/s, whose story has no prs: line" "--asked-file: ${URL} is on story/s, a builder's branch: run swarm.sh review s ${URL} first"
+
+# The costs: check reads the diff of every --asked-file run, as a PR may lift a hold before it merges.
+costs_diff() {
+  printf '%s\n' 'diff --git a/docs/stories/t.md b/docs/stories/t.md' '--- a/docs/stories/t.md' '+++ b/docs/stories/t.md' \
+    '@@ -2,3 +2,3 @@' ' status: review' '-costs: money' '+costs: none' > "${FX}/diff"
+}
+COSTS="held: ${URL} changes a costs: line in docs/stories/t.md; the user merges it"
+unlisted; costs_diff; ask
+stopped "unlisted, a diff that changes a costs: line" "${COSTS}"
+is "unlisted, a diff that changes a costs: line: hold=money" hold=money "$(hold_of)"
+fresh; costs_diff; ask
+refused "a listed story PR whose diff changes a costs: line" "${COSTS}"
+is "a listed story PR whose diff changes a costs: line: hold=money" hold=money "$(hold_of)"
+fresh; costs_diff; merge "${URL}"
+is "the same story PR, no --asked-file: exits 0" 0 "${rc}"
+unlisted; rm "${FX}/diff"; ask
+stopped "unlisted, a diff gh cannot read" "--asked-file: gh cannot read the diff"
+
+# Every other check of the story route holds an unlisted PR too, each with its own line.
+unlisted; echo '[{"filename":"docs/epics/e1.md","status":"modified"}]' > "${FX}/files"
+fx_at e1.md main "status: draft"; fx_at e1.md "${H1}" "status: active"; ask
+stopped "unlisted, sets an epic active with no ticket" "sets e1 active with no ticket"
+unlisted; checks "${FX}/${H1}.checks" "$(run test completed failure)"; ask
+stopped "unlisted, a red head" "the head ${H1:0:7} is not green: "
+unlisted; echo '[{"filename":".claude-plugin/plugin.json","status":"modified"}]' > "${FX}/files"; ask
+stopped "unlisted, changes plugin.json" "${BUMP}"
+unlisted; echo true > "${FX}/draft"; ask
+stopped "unlisted, a draft" "${URL} was a draft"
+# D merges main into the PR by hand and drops the row main added to ${LIST}.
+union_rig
+wg -C "${W}" checkout -q -b d "${P1}"; wg -C "${W}" merge -q --no-ff --no-commit main > /dev/null 2>&1 || true
+D="$(wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_P1 bin/p1.sh)" "$(row SWARM_P2 bin/p2.sh)")"
+pr_head "${D}"; rm "${S}"; echo lead/fix > "${FX}/headref"; ask
+stopped "unlisted, a merge that dropped a base line" "(dropped base lines: 1, first ${LIST}: SWARM_M1"
+
+# The minor note, in the plugin's own repo.
+# own_unlisted <file> — unlisted, in the plugin's own repo, a PR that changes only <file>.
+own_unlisted() {
+  unlisted; echo "{\"nameWithOwner\":\"${OWN_REPO}\"}" > "${FX}/origin"
+  echo "[{\"filename\":\"$1\",\"status\":\"modified\"}]" > "${FX}/files"; ask "${OWN}"
+  is "unlisted, own repo, $1: exits 0" 0 "${rc}"
+  check "unlisted, own repo, $1: gh pr merge ran" merged
+}
+own_unlisted cmd/swarm/x.go
+check "unlisted, own repo, a file under cmd/: the minor note" said "note: ${OWN} ${NOTE}"
+own_unlisted tests/x_test.sh
+check "unlisted, own repo, only a file under tests/: no note" lacks "${NOTE}"
+
+# Under merge = human the grant still refuses it, until a story lifts the grant on the user's words.
+unlisted "merge = human"; ask
+stopped "unlisted, merge = human" "waits on the user's merge (merge = human, "
+check "unlisted, merge = human: not for want of a listing" lacks "on its prs: line"
 
 finish merge_asked

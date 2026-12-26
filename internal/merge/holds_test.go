@@ -148,6 +148,7 @@ func TestHoldCostsDiff(t *testing.T) {
 			holdTestLog{"diff", fmt.Sprintf("path %q", diff), "lifted", "say: " + lifted, "record: [merge] [" + holdTestURL + "] [" + lifted + "]"}},
 		{"an unreadable diff on --board", "--board", "", p, true, true, HoldVerdict{Refusal: "--board:" + unreadable}, holdTestLog{"diff"}},
 		{"an unreadable diff on --lead", "--lead", "", p, true, true, HoldVerdict{Refusal: "--lead:" + unreadable}, holdTestLog{"diff"}},
+		{"an unreadable diff on --asked-file", AskedFlag, "", p, true, true, HoldVerdict{Refusal: "--asked-file:" + unreadable}, holdTestLog{"diff"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var log holdTestLog
@@ -322,6 +323,42 @@ func TestHoldMinorNoteReadsNoFiles(t *testing.T) {
 				t.Errorf("the files were read %d times, want 0", calls)
 			}
 		})
+	}
+}
+
+// If an --asked-file run's PR no story lists merges in the plugin's own repo with no note, reads a story it
+// does not have, or takes the story's words, a row goes red. So does a note for files the gate ships as a
+// patch or the board alone, or in another repo, on a board at the project root and on one in a folder.
+func TestHoldMinorNoteUnlisted(t *testing.T) {
+	const note = "say: note: " + holdTestURL + " is in no story, so it has no fix: true or port: true, and the next release after it is a minor"
+	for _, root := range []bool{true, false} {
+		b := "board/"
+		if root {
+			b = ""
+		}
+		for _, c := range []struct {
+			name, files   string
+			other, failed bool
+			log           holdTestLog
+		}{
+			{"code", "M cmd/x.go", false, false, holdTestLog{"own o/r", "files", note}},
+			{"tests and code", "M tests/a_test.sh\nM cmd/x.go", false, false, holdTestLog{"own o/r", "files", note}},
+			{"a failed files read", "M tests/a_test.sh", false, true, holdTestLog{"own o/r", "files", note}},
+			{"no files", "", false, false, holdTestLog{"own o/r", "files", note}},
+			{"tests only", "M tests/a_test.sh\nA tests/b_test.sh\n", false, false, holdTestLog{"own o/r", "files"}},
+			{"board only", "D " + b + "stories/s.md\nM " + b + "Board.base", false, false, holdTestLog{"own o/r", "files"}},
+			{"another repo", "M cmd/x.go", true, false, holdTestLog{"own o/r"}},
+		} {
+			t.Run(fmt.Sprintf("%s, a board at the root %v", c.name, root), func(t *testing.T) {
+				var log holdTestLog
+				m := holdTestMinor(&log, "stories/plain.md", root, !c.other, c.files, c.failed)
+				m.Story, m.Target, m.Unlisted = "", holdTestURL, true
+				HoldMinorNote(m, log.out())
+				if !reflect.DeepEqual(log, c.log) {
+					t.Errorf("log:\n got %q\nwant %q", log, c.log)
+				}
+			})
+		}
 	}
 }
 

@@ -28,7 +28,8 @@ const tidyCmdBoardDie = "tidy: --board takes nothing after it (swarm.sh tidy --b
 // herdr runs. Bash ran them with no bound; a list cut at it reads as a herdr that gave no list.
 const tidyCmdHerdrBound = 10 * time.Second
 
-// runTidy is `tidy [--yes]` and `tidy --board`, as bin/swarm.sh's tidy branch runs them. --board, with
+// runTidy is `tidy [--yes]` and `tidy --board`, as bin/swarm.sh's tidy branch runs them, and
+// `tidy --stop-old-lead` (tidy_stop.go), which takes any call that holds its flag. --board, with
 // nothing after it, is tidy.Board, and runs no herdr check; anything after it dies. Any other form dies
 // outside herdr with require_herdr's line, then runs tidy.Panes and, unless Panes died, tidy.Worktrees,
 // whose exit is the run's; --yes as the first argument closes and removes, and any other first argument
@@ -36,6 +37,9 @@ const tidyCmdHerdrBound = 10 * time.Second
 // Worktrees' exit, so the drive's --yes reads no ps for it. closers reads the open PRs and logs closed panes.
 // tidy_entry.go registers it as the tidy entry, beside its marker, with newTidyClosers.
 func runTidy(c *call, args []string, closers tidy.Closers) int {
+	if tidyStopAsked(args) {
+		return tidyStopForm(c, args)
+	}
 	if len(args) > 0 && args[0] == tidyCmdBoard {
 		return tidyCmdBoardForm(c, args)
 	}

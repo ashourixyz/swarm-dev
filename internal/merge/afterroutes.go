@@ -4,7 +4,8 @@ package merge
 // the base has ended: merge_pr's tail on those three routes (bin/lib/merge.sh), rule for rule. The
 // story route's tail is after.go's. The wait has already recorded and printed its main-ci verdict on
 // every route, and on --lead that is all there is: its tail runs no step but the claim's release, so no
-// reconcile and no story note, which only the story route runs. Nothing runs this yet.
+// reconcile and no story note, which only the story route runs. The binary's merge (cmd/swarm/merge_tail.go)
+// runs it, on --lead's route too for a PR an --asked-file run merges that no story or epic lists.
 
 import (
 	"fmt"

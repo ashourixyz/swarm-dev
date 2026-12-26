@@ -149,6 +149,9 @@ type RouteFound struct {
 	Epic   string
 	Files  string
 	Why    string
+	// Unlisted says, on an --asked-file run, that no item's prs: line names the PR as a word. It is no
+	// leave to merge: List and Field drop their read errors, so the caller asks AskedUnlistedWhy first.
+	Unlisted bool
 }
 
 // RouteParse parses args as merge_pr did, and --asked-file: --board, --lead, --release, --head <sha>,
@@ -405,8 +408,9 @@ func RouteItem(d RouteDeps, a RouteArgs, pr RoutePR) RouteFound {
 
 // routeLookup is the story route's lookup: the board's stories, then its epics, the first whose prs:
 // line names the URL as a word, and the first of those in review wins. None listing it refuses under
-// the URL; one listing it but none in review refuses under the first one's slug. The target becomes
-// the slug, and a story's epic (- for none) goes on for its note.
+// the URL, or on an --asked-file run goes on under it as Unlisted; one listing it but none in review
+// refuses under the first one's slug, whatever the run. The target becomes the slug, and a story's epic
+// (- for none) goes on for its note.
 func routeLookup(d RouteDeps, a RouteArgs) RouteFound {
 	items := append(d.List(routeStories), d.List(routeEpics)...)
 	first, found := "", ""
@@ -421,6 +425,9 @@ func routeLookup(d RouteDeps, a RouteArgs) RouteFound {
 			found = p
 			break
 		}
+	}
+	if first == "" && a.Asked != "" {
+		return RouteFound{Target: a.URL, Unlisted: true}
 	}
 	if first == "" {
 		return RouteFound{Target: a.URL, Why: "no story or epic lists " + a.URL +
