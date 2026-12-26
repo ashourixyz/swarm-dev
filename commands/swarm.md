@@ -755,7 +755,6 @@ Repeat until a step below says stop:
      --json url,state`): once it has merged or closed, run `swarm.sh board-pr done finish-<hld>`;
      while it is open, it is the user's under `merge = human`, and yours to merge under `merge = agent`.
    - `finish <epic>: no story left on the board`: a front line for an active epic whose conductor ran, with no story and no child epic left on the board, and no conductor at work.
-     A `kind: lead` story whose `after:` names the epic is a follow-up and does not count: finishing the epic leaves it on the board for you to do.
      Check the epic's **Done when** against what merged.
      When it is met, run `swarm.sh finish <epic>` and land the board PR it opens, as any board PR above.
      When it is not, plan the missing work as a story of the epic, or tell the user what is left.

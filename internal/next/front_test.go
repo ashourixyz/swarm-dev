@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,9 +39,6 @@ func frontRun(t *testing.T, fs frontFiles) []string {
 	o, err := unblockscan.NewOpener(unblockscan.Board{
 		Reader: frontmatter.Reader{Store: st, Board: root + "/docs", ProjectDir: root},
 		Planned: func(e string) (bool, error) {
-			if slices.Contains(strings.Fields(fs[frontPlanned]), e) {
-				return true, nil
-			}
 			t.Errorf("Planned(%q) was called", e)
 			return false, nil
 		},
@@ -72,9 +68,6 @@ const (
 	// frontHeldOnly, as a file in a case, runs Front with HeldOnly set.
 	frontHeldOnly = "held-only"
 	frontEvents   = ".swarm/events.tsv"
-	// frontPlanned, as a file in a case, names the epics Planned (the board's history) holds for; a
-	// call for any other epic fails the case.
-	frontPlanned = "planned"
 	// frontConductedG is events.tsv with an ok conduct line for epic g, whose conductor has run.
 	frontConductedG = "2026-12-10T09:00:00Z\tconduct\tg\t-\tok\n"
 	frontFinishG    = "finish g" + FrontFinishWhy
@@ -239,19 +232,6 @@ func TestFront(t *testing.T) {
 			frontEp + "h.md": frontItem("status: active"),
 			frontSt + "s.md": frontItem("status: done", "kind: code", "epic: g"),
 			frontSt + "l.md": frontItem("status: blocked", "kind: code", "epic: h"),
-			frontEvents:      frontConductedG + "2026-12-10T09:00:00Z\tconduct\th\t-\tok\n",
-		}, nil},
-		{"an epic whose planned stories have all merged gets a finish line though a follow-up (an after: lead story of it) is left", frontFiles{
-			frontEp + "g.md": frontItem("status: active"),
-			frontSt + "f.md": frontItem("status: blocked", "kind: lead", "epic: g", "after: [g]"),
-			frontEvents:      frontConductedG,
-			frontPlanned:     "g",
-		}, []string{frontFinishG}},
-		{"an after: story holds the finish when it is no lead story or its after: names another epic", frontFiles{
-			frontEp + "g.md": frontItem("status: active"),
-			frontEp + "h.md": frontItem("status: active"),
-			frontSt + "c.md": frontItem("status: blocked", "kind: code", "epic: g", "after: g"),
-			frontSt + "o.md": frontItem("status: blocked", "kind: lead", "epic: h", "after: g"),
 			frontEvents:      frontConductedG + "2026-12-10T09:00:00Z\tconduct\th\t-\tok\n",
 		}, nil},
 		{"an epic nobody conducted gets no finish line: it is not planned yet", frontFiles{
