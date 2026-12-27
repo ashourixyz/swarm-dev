@@ -136,6 +136,10 @@ Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a b
 `patch_batch` sets how many fixes since the tag name a patch on their own, 1 by default.
 A `loop: true` fix still names one at once ([reference-models.md § Settings](reference-models.md#settings)).
 
+`go_cache_gb` caps Go's build cache, 30 GB by default, since every build on the machine adds to it and it can fill the disk.
+A run of swarm-dev's own `make test` trims the cache once it is over the cap, or while the disk is nearly full.
+`swarm.sh doctor` prints the cache's size in any project with Go, and trims nothing ([reference-models.md § Settings](reference-models.md#settings)).
+
 `codex_web` sets whether a codex agent started in a pane, such as a planning pass's reviewer, may search the web.
 It is `live` by default, so a plan review can look things up, and `off` turns search off.
 Under `live`, a codex whose provider is Bedrock starts with search off, and the start says so, since Bedrock cannot run it.

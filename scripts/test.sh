@@ -5,7 +5,8 @@
 # it starts, ok or FAIL with its seconds as it ends, and once a phase is over, the log of each file in
 # it that failed. A file passes only on its job's ok result. Under a cap in ~/.swarm/test-cap (below)
 # a run may first wait for a slot, and for the load per core to drop under max_load. Before any file runs, it builds ./cmd/swarm once and hands it to
-# every test in SWARMDEV_BIN (The binary, below), then asks it whether this machine starts processes too
+# every test in SWARMDEV_BIN (The binary, below), then has it trim Go's build cache when that is too
+# large (The Go build cache, below) and asks it whether this machine starts processes too
 # slowly for a local run, and may run the files in docker or with a longer timeout (The slow-machine
 # check, below). Exits 1 when any file failed, or when xargs stopped
 # before every file had run, or before any file runs when the cap file holds no whole number, a slot
@@ -600,6 +601,25 @@ if real_py="$(python3 -c 'import sys; print(sys.executable)' 2> /dev/null)" && [
   q=${real_py//\'/\'\\\'\'}   # single-quoted with each ' as '\'', which any sh reads (printf %q's $'...' is bash's)
   printf "#!/bin/sh\nexec '%s' -B \"\$@\"\n" "${q}" > "${run}/py/python3" && chmod +x "${run}/py/python3" || exit 1
   export PATH="${run}/py:${PATH}"
+fi
+# The Go build cache. Every build and go test on the machine adds to it, and it has filled the disk. So
+# before any file runs, a run asks the binary to trim it: `_go-cache-trim <config>` reads the free disk and
+# the cache's size, and once the cache is over go_cache_gb in the checkout's .claude/swarm/config, or the
+# disk is low, removes the longest unused entries, never one a build going now may be reading. It prints
+# one line when it had cause to trim, saying what it freed, and nothing otherwise. The run prints that line
+# and adds it to the events.tsv beside its runs log as a go-cache-trim line, in append_event's five fields.
+# A trim that fails says why and the run goes on. A nested run and any run started under a run's tests skip
+# it, as they skip the slow-machine check below, and so does a run with no binary.
+if [[ -z "${nested}" && -z "${TEST_SH_SLOW_CHECK:-}" && -n "${SWARMDEV_BIN:-}" ]]; then
+  trim_cfg="$(git rev-parse --show-toplevel 2>/dev/null || echo .)/.claude/swarm/config"
+  start_phase /dev/null "${SWARMDEV_BIN}" _go-cache-trim "${trim_cfg}" > "${run}/trim" ||
+    echo "test.sh: the Go build cache's trim failed (exit $?), so this run goes on without it" >&2
+  trimmed="$(cat "${run}/trim")"
+  if [[ "${trimmed}" == "go cache: "* ]]; then
+    printf '%s\n' "${trimmed}"
+    [[ -z "${TEST_REAP_LOG}" ]] || { mkdir -p "${TEST_REAP_LOG%/*}" && printf '%s\tgo-cache-trim\t-\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      "${HERDR_PANE_ID:--}" "${trimmed//[$'\t\n\r']/ }${TEST_REAP_VERSION:+ ~~ version=${TEST_REAP_VERSION}}" >> "${TEST_REAP_LOG}"; } 2>/dev/null || true
+  fi
 fi
 # The slow-machine check. Where every process start is slow (a virus scanner that checks each one), a
 # local run times out, or outlives the session that started it. So once the binary is built, and before

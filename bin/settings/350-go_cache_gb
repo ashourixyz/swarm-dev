@@ -1,0 +1,3 @@
+default: 30
+check: non-negative
+row: | `go_cache_gb` | `30` | a whole number of GB: the size Go's build cache may reach before a run of swarm-dev's own `make test` trims it to three quarters of that, the longest unused entries first. It also trims while under 10 GB of disk is free, and never removes an entry used in the last 2 hours. `0` trims nothing. `swarm.sh doctor` prints the cache's size beside it in any project (reference-models.md § Settings) |

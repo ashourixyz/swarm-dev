@@ -325,6 +325,17 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   At 1, with no epic carrying `group:`, `next` reads no more than it did before the setting.
   `swarm.sh config patch_batch` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
+- `go_cache_gb` (default `30`): a whole number of GB from 0: the size Go's build cache may reach.
+  Once a run of swarm-dev's own `make test` (`scripts/test.sh`) finds the cache over it, the run removes the longest unused entries before its first test file, until the cache is at three quarters of the setting.
+  While under 10 GB of disk is free, the run removes every entry it may, whatever the cache's size.
+  An entry used in the last 2 hours always stays, since a build going now may be reading it, so a cache in heavy use can stay over the setting.
+  The run prints one line with what it freed and adds it to `.swarm/events.tsv` as a `go-cache-trim` line ([reference-logs.md](reference-logs.md)); with no cause to trim it prints nothing.
+  `0` trims nothing, on a low disk too.
+  The value comes from the `.claude/swarm/config` of the checkout the run starts in; with a config there that cannot be read the run trims nothing, says why and goes on.
+  A `make test` that a test starts inside another run skips the trim.
+  In any other project nothing trims the cache, and `swarm.sh doctor` prints its size beside the setting.
+  `swarm.sh config go_cache_gb` prints the value in force.
+  Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).
   A file in the Makefile's `SLOW` gets three times the limit.

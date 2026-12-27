@@ -473,6 +473,9 @@ internal/doctor/** cmd/swarm/doctor*.go	tests/doctor_test.sh tests/doc_check_tes
 internal/optimise/** cmd/swarm/optimise*.go	tests/optimise_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The slow-machine check and its entry: go test covers its rules; scripts/test.sh runs it before a local run, which select_tests_test.sh drives; the rest are the Go floor.
 internal/slowmachine/** cmd/swarm/slow_machine*.go	tests/select_tests_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# Go's build cache: go test covers its rules; scripts/test.sh trims it before a run, which go_cache_trim_test.sh drives, and
+# doctor prints its size; the rest are the Go floor.
+internal/gocache/** cmd/swarm/go_cache*.go	tests/go_cache_trim_test.sh tests/doctor_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A stacked builder's brief rule and its restack nudge (_stack-text): epic_briefs_test.sh finds the rule in a
 # builder's brief, and stacked_restack_test.sh checks the nudge reconcile sends; the rest are the Go floor.
 # A stacked story's start in Go (internal/stack, stack_start's port), which the story entry runs: its own Go test, over
