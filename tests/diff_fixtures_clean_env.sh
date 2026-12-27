@@ -24,15 +24,19 @@ fx_clean_env_body() {
   start_herdr_stub "${ROOT}/herdr-stub" "${H}"
   echo 1 > "${H}/run-fail"; echo 1 > "${H}/mark-fail"
   FX_HERDR="${ROOT}/herdr-stub"
-  FX_ENV=(FX_TOKEN=fx SWARM_PROJECT=proj SWARM_SLEEP_SCALE=0.01)
+  # The gh shim's variables as swarm.sh's run has them, the shim ahead of diff_run.sh's own: the start writes them
+  # into the agent's files, and a binary from before internal/ghenv takes them from its caller.
+  FX_ENV=(FX_TOKEN=fx SWARM_PROJECT=proj SWARM_SLEEP_SCALE=0.01
+    "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv" "SWARM_GH_VIA=swarm.sh clean-env")
   FX_EXPECT="s: the pane's shell did not take the agent's environment: {\"error\":{\"code\":\"timeout\",\"message\":\"no match before the timeout\"}}"
   FX_CALLS=("herdr pane run w:1" "herdr pane wait-output w:1")
   if [[ ! -f "${TREE}/bin/ported/_clean-env" ]]; then
     # shellcheck disable=SC2016 # the inner bash expands $1 and $2
-    FX_CMD=(bash -c 'PROJECT_DIR="$2"; . "$1/bin/lib/agents.sh" && clean_env w:1 s FX_TOKEN try && printf "%s\n" "${CLEAN_ENV_ERR}"' _ "${TREE}" "${p}")
+    FX_CMD=(bash -c 'PATH="$1/bin/gh-shim:${PATH}"; PROJECT_DIR="$2"; . "$1/bin/lib/agents.sh" && clean_env w:1 s FX_TOKEN try && printf "%s\n" "${CLEAN_ENV_ERR}"' _ "${TREE}" "${p}")
     return 0
   fi
   bin="$(reader_plugin_bin)"
   FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")
-  FX_CMD=("${bin}" _clean-env 4242 w:1 s FX_TOKEN try)
+  # shellcheck disable=SC2016 # the inner bash expands $1, $@ and PATH
+  FX_CMD=(bash -c 'PATH="$1:${PATH}"; shift; exec "$@"' _ "${TREE}/bin/gh-shim" "${bin}" _clean-env 4242 w:1 s FX_TOKEN try)
 }

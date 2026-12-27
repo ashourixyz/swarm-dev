@@ -310,26 +310,10 @@ if [[ -n "${SWARM_FORBID_PROJECT:-}" ]]; then
 fi
 CONFIG_FILE="${PROJECT_DIR}/.claude/swarm/config"
 
-# Every gh call this command makes, and every agent it starts (clean_env's wrapper passes PATH and SWARM_*
-# on), goes through bin/gh-shim, which logs it to this project's .swarm/gh-calls.tsv for flow's
-# gh_calls section, with the agent that ran it (SWARM_GH_CALLER, which clean_env's wrapper sets) and, for
-# this command's own calls, `swarm.sh <command>` as its via: the outermost command's, so what a
-# command runs through another swarm.sh (merge's wait) counts as the command
-# that caused it. clean_env's wrapper drops the via, so an agent's own swarm.sh starts afresh.
-GH_VIA="${1:-}"
-# Set when another swarm.sh runs this one, which passes its SWARM_GH_VIA on (lead_rename reads it).
+# Set when another swarm.sh runs this one: the binary passes its SWARM_GH_VIA on (lead_rename reads it).
+# The binary sets it for all it starts, with the gh log, the workflow-file cache and bin/gh-shim first on
+# PATH (cmd/swarm/main_gh_env.go, internal/ghenv). This script sets none of them.
 NESTED_CALL="${SWARM_GH_VIA:+1}"
-export SWARM_GH_LOG="${PROJECT_DIR}/.swarm/gh-calls.tsv" SWARM_GH_VIA="${SWARM_GH_VIA:-swarm.sh ${GH_VIA//[^a-z-]/}}"
-# The CI gate's workflow-file cache (internal/merge/wfcache.go) keeps each workflow listing and file it
-# reads at a commit in this folder, for every later _ci-gate of this project. A value already set is
-# kept, and set empty the cache is off, as every test sets it (tests/test_helpers.sh).
-export SWARM_WORKFLOW_CACHE="${SWARM_WORKFLOW_CACHE-${PROJECT_DIR}/.swarm/workflow-cache}"
-# First, not just present: a folder with a gh before it would take swarm.sh's calls past the shim.
-GH_SHIM="${SWARM_HOME}/bin/gh-shim"
-if [[ "${PATH}" != "${GH_SHIM}" && "${PATH}" != "${GH_SHIM}:"* ]]; then
-  GH_PATH=":${PATH}:"; GH_PATH="${GH_PATH//:${GH_SHIM}:/:}"; GH_PATH="${GH_PATH#:}"; GH_PATH="${GH_PATH%:}"
-  export PATH="${GH_SHIM}${GH_PATH:+:${GH_PATH}}"
-fi
 
 # Settings: one file per key in bin/settings/, named <NNN>-<key>, so two PRs that each add a setting
 # touch only their own files. Each holds `default: <value>`, `check: <kind>` and `row: <its line in the
@@ -619,7 +603,7 @@ EXEC_PORTED="wait-pr watch dropped-lines merge wait _upgrade-guard upgrade"
 # otherwise make it resume reading the new file mid-line.
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
-# settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
+# settings are resolved above, and SWARM_FORBID_PROJECT already applies. A marked name in
 # EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec), and so does _step-up,
 # ladder_step's read-only step-up: a TERM, HUP or INT to its group then ends the binary alone, which
 # exits STEP_UP_PARTWAY once it closed the old builder. Every other name goes to its arm below.
@@ -628,19 +612,18 @@ dispatch() {
   # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
   # (whose stderr the hook drops, which would hide a refusal) do not.
   [[ "${cmd}" == _* ]] || lead_rename
-  # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
-  # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
+  # status gets its one argument, as its bash arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW
+  # (cmd/swarm/status_cmd.go).
   # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
   # with its marker, the _findings-goal arm below is never reached. merge gets what its release upgrade
   # takes from bash (merge_frame).
   if is_ported "${cmd}"; then
     [[ "${cmd}" != merge ]] || merge_frame
     case "${cmd}" in
-      next) timed next binary_run next "$@" ;;
       _step-up) binary_exec "${cmd}" "$@" ;;
       # codex-review execs too, so main_signal's TERM to its child reaches the binary, which stops codex.
       codex-review) binary_exec "${cmd}" "$@" ;;
-      status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
+      status) binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
       _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
       *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* ]]; then binary_exec "${cmd}" "$@"
          else binary_run "${cmd}" "$@"; fi ;;
@@ -704,7 +687,7 @@ dispatch() {
 # a conductor's watch's `pr-opened <slug>` when it says a story PR opened, and wait-pr's `first-green <slug>`, once per story PR.
 # A conductor's watch also writes `wake-held <conductor>` when wake_action_floor held the line it found.
 # outcomes (and flow and dataset, which run it) also appends to .swarm/outcomes-prs.tsv, its cache of finished stories' PRs.
-# status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
+# status and next each append one row to .swarm/run-times.tsv (cmd/swarm/main.go's mainTimed), which flow's run_times section reads.
 # _step (the binary's) keeps next's step in .swarm/step-cache, under the lock .swarm/step-cache.lock, for its next callers.
 # Every other command is logged (fail closed: a new command is logged until it is named here or in bin/readonly/), and so
 # is tidy --yes; tidy alone, and tidy --board, only list, and tidy --stop-old-lead writes no line, as nothing would
@@ -719,38 +702,6 @@ for _ro in "${SWARM_HOME}"/bin/readonly/*; do
   if [[ -f "${_ro}" && "${_ro##*/}" != *.* ]]; then READ_ONLY_COMMANDS="${READ_ONLY_COMMANDS} ${_ro##*/}"; fi
 done
 unset _ro
-
-# timed <command> <function> [args] — run the function, then log the run's row in RUN_TIMES_LOG (run_time_end).
-# run_time_start <command> — note the run's start, its time and the 1-minute load average then.
-# run_time_end — append the noted run's row, once: its start (UTC), command, seconds and load (- when
-# uptime gives none). Only
-# dispatch's status and next paths call these: _step and wait --lead read the board as next does, and log
-# nothing. A run that fails before its end logs no row, nor does one with no .swarm/ to log in.
-# A clock (now_ms) or a write that fails is skipped, and never fails the run. A run under
-# a timed one is not
-# timed: SWARM_RUN_TIMED, exported by the first, marks it. An agent never inherits it (clean_env's
-# wrapper unsets it), though next starts conductors.
-RUN_TIMES_LOG="${PROJECT_DIR}/.swarm/run-times.tsv"
-RUN_TIME=""
-timed() { run_time_start "$1"; shift; "$@"; run_time_end; }
-run_time_start() {
-  [[ -z "${SWARM_RUN_TIMED:-}" ]] || return 0
-  export SWARM_RUN_TIMED=1
-  local load at ms
-  load="$(LC_ALL=C uptime 2>/dev/null | sed -nE 's/.*load averages?: *([0-9.]+).*/\1/p')" || load=""
-  at="$(date -u +%Y-%m-%dT%H:%M:%SZ)" && ms="$(now_ms 2>/dev/null)" || return 0
-  RUN_TIME="$1 ${at} ${ms} ${load:--}"
-}
-run_time_end() {
-  [[ -n "${RUN_TIME}" ]] || return 0
-  local cmd at ms load now
-  read -r cmd at ms load <<< "${RUN_TIME}"
-  RUN_TIME=""
-  now="$(now_ms 2>/dev/null)" || return 0
-  ms=$((now - ms))
-  [[ -d "${RUN_TIMES_LOG%/*}" ]] || return 0
-  { printf '%s\t%s\t%d.%03d\t%s\n' "${at}" "${cmd}" $((ms / 1000)) $((ms % 1000)) "${load}" >> "${RUN_TIMES_LOG}"; } 2>/dev/null || true
-}
 
 # is_command <name> — true when <name> is a ported command (is_ported) or one of dispatch's arms, read
 # off its case statement.

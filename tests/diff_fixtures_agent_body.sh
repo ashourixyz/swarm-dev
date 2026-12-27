@@ -29,7 +29,10 @@ fx_agent_body() {
   start_herdr_stub "${ROOT}/herdr-stub" "${H}"
   start_claude_stub "${ROOT}/bin"
   FX_CWD="${p}"; FX_HERDR="${ROOT}/herdr-stub"; FX_EXPECT="s w:1 claude:opus:high"
-  FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_WORKSPACE_ID=w SWARM_SLEEP_SCALE=0.01)
+  # The gh shim's variables as swarm.sh's run has them, the shim ahead of diff_run.sh's own: the start writes them
+  # into the agent's files, and a binary from before internal/ghenv takes them from its caller.
+  FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_WORKSPACE_ID=w SWARM_SLEEP_SCALE=0.01
+    "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv" "SWARM_GH_VIA=swarm.sh start-agent")
   FX_CALLS=("herdr pane run w:1" "herdr agent start s --kind claude --pane w:1" "herdr pane report-agent w:1" "herdr agent prompt w:1")
   bin="$(moved_bin)"
   if [[ -f "${TREE}/bin/ported/_start-agent" ]]; then
@@ -42,7 +45,8 @@ fx_agent_body() {
       SWARMDEV_SLOW_PROMPT_TIMEOUT_MS=300000 SWARMDEV_SETTLE_READS=12 SWARMDEV_PROMPT_TIMEOUT_SET=0 SWARMDEV_AGENT_NAME_MAX=32
       "SWARMDEV_AGENT_SHELL=/bin/zsh -f" "SWARMDEV_BUILDER_ROLES=${AGENT_BODY_ROLES}"
       SWARMDEV_CFG_min_model=sonnet SWARMDEV_CFG_risky_effort=xhigh)
-    FX_CMD=("${bin}" _start-agent "" "" "" "" t s "${p}" code "${ROOT}/brief.md")
+    # shellcheck disable=SC2016 # the inner bash expands $1, $@ and PATH
+    FX_CMD=(bash -c 'PATH="$1:${PATH}"; shift; exec "$@"' _ "${TREE}/bin/gh-shim" "${bin}" _start-agent "" "" "" "" t s "${p}" code "${ROOT}/brief.md")
     return 0
   fi
   # bin/swarm.sh's agent_name, and the helpers an older start_agent called that bin/lib/agents.sh does not
@@ -52,7 +56,8 @@ fx_agent_body() {
     sed -n -e '/^STATE_LOCK_WAIT=/p' -e '/^BOARD_LOCK_HELD_EXIT=/p' -e '/^state_lock() {/,/^}/p' -e '/^state_unlock() {/,/^}/p' \
       "${TREE}/bin/lib/board.sh"; } > "${ROOT}/name.sh"
   # shellcheck disable=SC2016 # the program expands its own names
-  FX_CMD=(bash -c 'PROJECT_DIR="$2" BOARD="$2/docs" SWARM_HOME="$1"
+  FX_CMD=(bash -c 'PATH="$1/bin/gh-shim:${PATH}"
+PROJECT_DIR="$2" BOARD="$2/docs" SWARM_HOME="$1"
 source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"; source "$3"
 die() { echo "swarm: $*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; board_rel() { :; }; BOARD_IN_REPO=0
 CONFIG_KEYS="min_model risky_effort" CFG_min_model=sonnet CFG_risky_effort=xhigh SRC_min_model=default SRC_risky_effort=default

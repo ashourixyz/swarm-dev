@@ -459,8 +459,8 @@ check "agent_env naming AWS_BEARER_TOKEN_BEDROCK with the flag on returns it onc
 # environment is env -i's: each listed name, and decoys no agent may get (a codex session's CODEX_SANDBOX
 # and CODEX_THREAD_ID, which make test refuses under; a secret; the lead's own session's names; the
 # handoff names; Bedrock's and Foundry's with their flags off), and every name lists.txt's AGENT_ENV
-# holds, so a name added there shows here. swarm.sh exports its own: SWARM_GH_LOG and SWARM_WORKFLOW_CACHE
-# on every run, SWARM_RESUME for an agent start. The agent's env must be the list exactly, less the names its
+# holds, so a name added there shows here. the binary sets its own: SWARM_GH_LOG and SWARM_WORKFLOW_CACHE
+# on every run with a project, SWARM_RESUME for an agent start. The agent's env must be the list exactly, less the names its
 # shells set themselves (PWD, OLDPWD, SHLVL and _). GPG_TTY is set only from a terminal, which the stub's
 # pane lacks, and HERDR_TAB_ID and HERDR_BIN_PATH only when the pane has them, which the stub's lacks.
 LISTS="${SWARM%/bin/swarm.sh}/internal/agentenv/lists.txt"

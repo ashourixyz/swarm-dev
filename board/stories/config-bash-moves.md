@@ -4,7 +4,7 @@ status: ready
 epic: port-frame
 port: true
 depends_on: []
-touches: [bin/swarm.sh:load_settings, bin/swarm.sh:load_config, bin/lib/config.sh, internal/config/bash_compare_test.go:cut anchors, internal/frontmatter/bash_compare_test.go:writePrelude, docs/port/sites.tsv:load_config rows, docs/port/exit-codes.tsv:load_config rows]
+touches: [bin/swarm.sh:load_settings, bin/swarm.sh:load_config, bin/lib/config.sh, internal/config/bash_compare_test.go:cut anchors, internal/frontmatter/bash_compare_test.go:writePrelude, docs/port/sites.tsv:load_config rows, docs/port/exit-codes.tsv:load_config rows, tests/config_test.sh:arm keys check, tests/removed_test.sh:REMOVED_KEYS lines]
 estimate_lines: 190
 easy: true
 ---

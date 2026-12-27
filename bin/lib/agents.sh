@@ -335,7 +335,7 @@ EVENT_SEP=" ~~ "
 # EVENT_OUTCOME_AWK: an awk function, outcome(s), that returns column 5 without its tail: the text
 # before the first EVENT_SEP, or all of it. Put it in front of an awk program that reads $5. POSIX
 # index and substr only, so macOS's awk and Linux's agree.
-# shellcheck disable=SC2034 # for the awk readers of events.tsv; tests/events_test.sh reads it
+# shellcheck disable=SC2034 # for the awk readers of events.tsv
 EVENT_OUTCOME_AWK="function outcome(s,  i) { i = index(s, \"${EVENT_SEP}\"); return i ? substr(s, 1, i - 1) : s }"
 # EVENT_VERSION: the plugin's version for append_event's version= field, read from
 # ${SWARM_HOME}/.claude-plugin/plugin.json with plugin_version (bin/swarm.sh) at the first append, once per
@@ -555,8 +555,6 @@ session_mtime() {
 # Reads) reads them. With no binary, binary_run's die ends only the subshell, which prints nothing.
 stall_reads() { ( binary_run _stall-reads "$1" "$2" ); }
 
-# now_ms — the time in milliseconds (bash 3.2 has no EPOCHREALTIME).
-now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 # scaled <seconds> — <seconds> times SWARM_SLEEP_SCALE (default 1; make test sets 0.01, and swarm.sh
 # checks it at startup), to the millisecond, but at least a tenth of a second, so no scaled poll (nap,
 # merge's CI reads) comes near a busy one. nap <seconds> — sleep that long.

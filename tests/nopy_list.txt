@@ -43,6 +43,7 @@ merge_money_hold python3 sed perl curl
 merge_elsewhere python3 sed perl curl
 merge_red_main python3 perl curl
 reader_plugin_body python3 awk sed perl
+run_times_body python3 awk sed perl curl uptime date
 version_body python3 awk sed perl curl
 update_body python3 awk sed perl curl
 upgrade_body python3 awk sed perl curl
@@ -58,9 +59,9 @@ close_body_conductor python3 awk sed perl
 storytext_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
 reader_plugin_own_body python3 awk sed perl curl tr
-reader_stage_body python3 awk sed perl curl tr date cat mv rm basename
+reader_stage_body python3 awk sed perl curl tr cat mv rm basename
 reader_hld_body python3 awk sed perl
-reader_nonfix_body python3 awk sed perl curl tr date cat mv rm
+reader_nonfix_body python3 awk sed perl curl tr cat mv rm
 reader_release_body python3 awk sed perl curl tr
 reader_retro_body python3 awk sed perl curl
 release_upgrade_body python3 awk sed perl curl tr
@@ -340,7 +341,7 @@ story_conductor_body python3 awk sed perl curl
 security_story_body python3 awk sed perl grep
 tab_pane_body python3 awk
 brief_body python3 awk sed
-board_pr_body python3 awk sed perl curl paste tr grep head tail basename dirname mktemp cat rm date
+board_pr_body python3 awk sed perl curl paste tr grep head tail basename dirname mktemp cat rm
 role_body python3 awk sed
 goal_preflight_body python3 awk
 conduct_brief_body python3 awk sed perl

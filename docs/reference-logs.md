@@ -245,11 +245,11 @@ unchanged.
 
 **The run-times log.** Each `status` and `next` run appends one row to
 `.swarm/run-times.tsv`: when it started (UTC), the command, the seconds it took (to the millisecond)
-and the 1-minute load average at its start (`-` when `uptime` gives none). Nothing else writes
+and the 1-minute load average at its start (`-` when the system gives none). Nothing else writes
 there: `_step`, which the lead's stop hook runs, and the polls of `wait --lead` read the board as
 `next` does but log no row. A `swarm.sh` run under a timed one logs none, so a run is one row. A run
-that fails logs none, nor does a project with no `.swarm/` yet. A clock or a write that fails never
-fails the command. Rows a log holds from before `dash` was deleted count nowhere. `flow`'s `run_times` section reads it.
+that fails logs none, nor does a project with no `.swarm/` yet. A load read or a write that fails
+never fails the command. Rows a log holds from before `dash` was deleted count nowhere. `flow`'s `run_times` section reads it.
 
 `swarm.sh outcomes [--since YYYY-MM-DD]` joins the logs per build. It prints one TSV row for each
 builder in `.swarm/agents.tsv` with the story's slug, kind and risk, the model and effort, the cost
@@ -604,7 +604,7 @@ kind the section does not know. So a 0 in the other four means none of that kind
 no held line has no row. `--epic` does not narrow either table.
 
 The `gh_calls` section shows how the swarm spends GitHub's two hourly budgets (5000 GraphQL points
-and 5000 REST requests). swarm.sh puts `bin/gh-shim` first on its own PATH and on every agent's, a
+and 5000 REST requests). swarm.sh's binary puts `bin/gh-shim` first on its own PATH and on every agent's, a
 restored agent's too. The lead's own gh calls outside swarm.sh, and a person's, do not go through it
 and are not counted.
 The calls that fetch an installed copy's binary on its first run go to the real `gh`, past the shim, so they are not counted either.

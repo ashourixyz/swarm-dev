@@ -4,12 +4,17 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
 // runMainEnv names the variable that makes TestMain call main() in place of the tests, so a test can
@@ -20,7 +25,7 @@ const runMainEnv = "SWARM_TEST_RUN_MAIN"
 const mainWorkflowCacheVar = "SWARM_WORKFLOW_CACHE"
 
 // TestMain sets mainWorkflowCacheVar empty, so every child a test starts with this process's
-// environment keeps no workflow-file cache. A builder's pane carries the lead's value, and bin/swarm.sh
+// environment keeps no workflow-file cache. A builder's pane carries the lead's value, and mainGhEnv
 // fills an unset one with the project's folder: either way a test's _ci-gate would write its fixture
 // workflows into a real project's cache. A test of the cache passes the variable in its child's env.
 // It sets ghEnvSharedCache empty too, so no test's gh read makes the machine-wide poll cache under the
@@ -102,5 +107,63 @@ func TestMainHandsTheFrameToTheEntry(t *testing.T) {
 		"arg = a\nstdin = in\nmerge = agent    (config)\n"
 	if code != 0 || stdout != want || stderr != "" {
 		t.Errorf("main() wrapper-fixture: code %d, stdout %q, stderr %q; want 0, %q, nothing", code, stdout, stderr, want)
+	}
+}
+
+// TestRunLogsRunTimes: run logs a row for a timed entry over the real store, under the entry's own name, and
+// none for an entry that is not timed or one under a timed run. The entry sees the mark a nested run
+// reads. If run stopped timing, timed every entry, or left the mark unset, a case goes red.
+func TestRunLogsRunTimes(t *testing.T) {
+	const mark = "SWARM_RUN_TIMED"
+	for _, c := range []struct {
+		name, marked string
+		timed        bool
+		row          string // the row's shape, or "" for no log
+		inside       string // the mark the entry sees
+	}{
+		{"timed", "", true, `^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\ta\t\d+\.\d{3}\t(\d+\.\d\d|-)\n$`, "1"},
+		{"not timed", "", false, "", ""},
+		{"nested", "1", true, "", "1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv(mark, c.marked)
+			project := t.TempDir()
+			if err := os.Mkdir(filepath.Join(project, ".swarm"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			inside := "the entry never ran"
+			table := map[string]entry{"a": {timed: c.timed, run: func(*call) int { inside = os.Getenv(mark); return 0 }}}
+			if code := run(table, []string{"a"}, &call{frame: frame{project: project}, store: store.Files{}}); code != 0 {
+				t.Errorf("run = %d; want 0", code)
+			}
+			if inside != c.inside {
+				t.Errorf("the entry saw %s=%q; want %q", mark, inside, c.inside)
+			}
+			data, err := os.ReadFile(filepath.Join(project, ".swarm", "run-times.tsv"))
+			if c.row == "" {
+				if !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("the log holds %q (%v); want none", data, err)
+				}
+				return
+			}
+			if err != nil || !regexp.MustCompile(c.row).Match(data) {
+				t.Errorf("the log holds %q (%v); want one row like %s", data, err, c.row)
+			}
+		})
+	}
+}
+
+// TestTimedEntries: next and status are the timed entries, and no other: _step reads the board as next
+// does and logs nothing. If a register call lost or gained the flag, this goes red.
+func TestTimedEntries(t *testing.T) {
+	var timed []string
+	for name, e := range entries {
+		if e.timed {
+			timed = append(timed, name)
+		}
+	}
+	slices.Sort(timed)
+	if want := []string{"next", "status"}; !slices.Equal(timed, want) {
+		t.Errorf("the timed entries are %q; want %q", timed, want)
 	}
 }
