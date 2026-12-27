@@ -39,21 +39,22 @@ printf '#!/bin/sh\necho "${SWARM_PROJECT} $*" >> "%s"\ncase ":${PATH}:" in *":%s
 [ ! -e "${SWARM_PROJECT}/upgrade.hang" ] || sleep 5
 [ ! -e "${SWARM_PROJECT}/upgrade.busy" ] || { echo "swarm.sh upgrade already runs here (pid 9, log x); this one started nothing"; exit 0; }
 echo "log ${SWARM_PROJECT}/.swarm/upgrade-1.3.0.log"\n' "${ROOT}/upgrade.log" "${HOME_DIR}" "${HOME_DIR}" "${HOME_DIR}" "${HOME_DIR}" "${ROOT}/upgrade.log" > "${NEW}"
-# The release's files, as the release copy's v0.31.8 lists them (gh api
-# repos/redscaresu/swarm-dev-release-spike/releases/tags/v0.31.8, read 2026-11-22).
-FIVE="SHA256SUMS swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64"
+# The release's files: those the release copy's v0.31.8 lists (gh api
+# repos/redscaresu/swarm-dev-release-spike/releases/tags/v0.31.8, read 2026-11-22), and the four ghshim
+# files that scripts/build.sh --list has named since.
+NINE="SHA256SUMS ghshim-darwin-amd64 ghshim-darwin-arm64 ghshim-linux-amd64 ghshim-linux-arm64 swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64"
 # released [<name>:<state>...] — ${FX}/release a published release in the shape that read gave,
-# {"assets":[{"name","state"}...],"draft":false}: these assets, else the five, each uploaded.
+# {"assets":[{"name","state"}...],"draft":false}: these assets, else the nine, each uploaded.
 released() {
   local a l=""
-  [[ $# -gt 0 ]] || for a in ${FIVE}; do set -- "$@" "${a}:uploaded"; done
+  [[ $# -gt 0 ]] || for a in ${NINE}; do set -- "$@" "${a}:uploaded"; done
   for a in "$@"; do l+="${l:+,}{\"name\":\"${a%%:*}\",\"state\":\"${a#*:}\"}"; done
   echo "{\"assets\":[${l}],\"draft\":false}" > "${FX}/release"
 }
-# released_but <file> [<name>:<state>...] — released with the five but <file>, each uploaded, then these.
+# released_but <file> [<name>:<state>...] — released with the nine but <file>, each uploaded, then these.
 released_but() {
   local a l=()
-  for a in ${FIVE}; do [[ "${a}" == "$1" ]] || l+=("${a}:uploaded"); done
+  for a in ${NINE}; do [[ "${a}" == "$1" ]] || l+=("${a}:uploaded"); done
   shift; released "${l[@]}" "$@"
 }
 # preref <sha> — prerelease's ref at <sha>, in the shape the copy's read gave (gh api
@@ -228,7 +229,7 @@ check "--release whose tag is on a branch cut after the merge: warns, and no plu
 # naming what is unmet and the hint, and updates nothing.
 HINT="run swarm.sh update, then ${NEW} upgrade in each project with agents"
 not_updated() { [ ! -e "${ROOT}/claude.log" ] && [ ! -e "${ROOT}/upgrade.log" ]; }
-for f in ${FIVE}; do
+for f in ${NINE}; do
   own_release; released_but "${f}"; merge --release "${OWN}"
   is "--release whose release lacks ${f}: exits 0" 0 "${rc}"
   check "--release whose release lacks ${f}: no plugin update, no upgrade" not_updated
@@ -241,11 +242,11 @@ done
 own_release; released_but swarm-linux-amd64 swarm-linux-amd64.bak:uploaded; merge --release "${OWN}"
 check "--release with swarm-linux-amd64.bak and no swarm-linux-amd64: no plugin update, no upgrade" not_updated
 check "--release with swarm-linux-amd64.bak and no swarm-linux-amd64: warns that swarm-linux-amd64 is missing" said "warning: v1.3.0's GitHub release has no uploaded swarm-linux-amd64, so the plugin was not updated"
-# On the real scripts/build.sh, a release with no assets lacks all five, in --list's order: the parse
+# On the real scripts/build.sh, a release with no assets lacks all nine, in --list's order: the parse
 # takes each name from the field the real --list puts it in.
 own_release; echo '{"assets":[],"draft":false}' > "${FX}/release"; merge --release "${OWN}"
-check "--release whose release has no assets: warns, naming the five from the real --list" said "warning: v1.3.0's GitHub release has no uploaded swarm-darwin-arm64, swarm-darwin-amd64, swarm-linux-arm64, swarm-linux-amd64, SHA256SUMS, so the plugin was not updated: once each is uploaded, ${HINT}"
-# The copy's real v0.31.8 state: the five uploaded, prerelease at v0.31.7's tag commit.
+check "--release whose release has no assets: warns, naming the nine from the real --list" said "warning: v1.3.0's GitHub release has no uploaded swarm-darwin-arm64, swarm-darwin-amd64, swarm-linux-arm64, swarm-linux-amd64, ghshim-darwin-arm64, ghshim-darwin-amd64, ghshim-linux-arm64, ghshim-linux-amd64, SHA256SUMS, so the plugin was not updated: once each is uploaded, ${HINT}"
+# The copy's real v0.31.8 state, with the ghshim files: the nine uploaded, prerelease at v0.31.7's tag commit.
 own_release; preref 097c6ca7ed0f8b4e5f091046fd916fc19fc33bb6; merge --release "${OWN}"
 is "--release with prerelease at another commit (the copy's v0.31.8): exits 0" 0 "${rc}"
 check "--release with prerelease at another commit (the copy's v0.31.8): no plugin update, no upgrade" not_updated
@@ -284,7 +285,7 @@ for how in missing no-asset exit-1; do
   check "--release from a copy whose build.sh is ${how}: warns, naming --list, why and the hint" said "warning: scripts/build.sh --list cannot name the files v1.3.0's release must hold (${why}), so the plugin was not updated: once you have checked that each is uploaded, ${HINT}"
   is "--release from a copy whose build.sh is ${how}: no tag or release read" "0|0" "$(grep -c 'git/ref/tags/v1.3.0' "${ROOT}/gh.log")|$(grep -c 'releases/tags/v1.3.0' "${ROOT}/gh.log")"
 done
-# The files arrive on a later poll: the first read lacks SHA256SUMS, the next has all five. The wait is
+# The files arrive on a later poll: the first read lacks SHA256SUMS, the next has all nine. The wait is
 # long enough for a slow machine's first poll: merge returns on the second, so a pass takes no longer.
 own_release; released_but SHA256SUMS; mv "${FX}/release" "${FX}/release.1"; released; merge SWARM_RELEASE_WAIT=30 --release "${OWN}"
 is "--release whose files arrive on a later poll: updates the marketplace, then the plugin" "plugin marketplace update swarm-dev|plugin update swarm-dev@swarm-dev" "$(paste -sd'|' - < "${ROOT}/claude.log" 2>/dev/null)"

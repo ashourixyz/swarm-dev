@@ -886,7 +886,7 @@ Repeat until a step below says stop:
      - It printed `merged:`, even if it then exited non-zero (red CI on the base also printed `fix-main:`
        and wrote a story; a CI timeout wrote none): tell the user what it printed. For swarm-dev's own
        repo, merge has confirmed the release is done (the tag, the published GitHub release with its
-       five files uploaded, and `prerelease` at the tag's commit), updated the
+       nine files uploaded, and `prerelease` at the tag's commit), updated the
        plugin and, with `--upgrade`, started the agents' upgrade: tell the user its restart line
        (`/exit`, then `claude --continue`), its `upgrade not run:` line and any warning it printed. If CI on the base was not green, merge
        updated nothing and printed a warning naming what to run once the release is published:
@@ -900,7 +900,7 @@ Repeat until a step below says stop:
        it MERGED, merge stopped before it waited for CI on the base or ran the upgrade: look at CI on
        the base yourself, check the tag and the release, and tell the user the plugin update did not
        run. For swarm-dev's own repo the release counts done only once
-       `gh release view v<new> --json assets` lists its five files with state `uploaded` and
+       `gh release view v<new> --json assets` lists its nine files with state `uploaded` and
        `gh api repos/<owner>/<repo>/git/ref/heads/prerelease` is at the tag's commit. Remove the worktree and the branch, and go back to 1.
      - It refused because of the PR: a version not greater than the base's, more changed than the
        version, a fix on it, a missing docs PR or `Docs: none` line, a head that moved, or a PR that is

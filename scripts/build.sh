@@ -1,34 +1,39 @@
 #!/usr/bin/env bash
-# build.sh — build the release binaries of cmd/swarm, one per platform in PLATFORMS, and their checksum
-# file. This script is the release contract: binary-fetch and release-ci read it, through --list, and keep
-# no copy of it.
+# build.sh — build the release binaries of each cmd/<program> in PROGRAMS, one per platform in PLATFORMS,
+# and their checksum file. This script is the release contract: binary-fetch and release-ci read it,
+# through --list, and keep no copy of it.
 #
 #   scripts/build.sh [--out <dir>]   build into <dir> (default dist/ under the repo root; a relative <dir>
 #                                    is taken from the current directory)
 #   scripts/build.sh --list          print the contract, one tab-separated line each, without running go:
-#                                      asset<TAB><os>/<arch><TAB>swarm-<os>-<arch>   for each platform
+#                                      asset<TAB><os>/<arch><TAB><program>-<os>-<arch>
+#                                                      for each program, then each platform; a reader
+#                                                      tells the program by the name up to its first -
 #                                      checksums<TAB>SHA256SUMS<TAB>sha256
 #                                      signer<TAB>.github/workflows/release.yml
 #
 # A build makes <dir> if it is missing and first removes only the files it writes there (each
-# swarm-<os>-<arch> and SHA256SUMS), leaving anything else in <dir>. Each platform is built with
+# <program>-<os>-<arch> and SHA256SUMS), leaving anything else in <dir>. Each binary is built with
 # CGO_ENABLED=0 go build -trimpath. SHA256SUMS is written last, in sha256sum's format, and only when every
 # build passed: a failed build exits non-zero and leaves no SHA256SUMS.
 set -euo pipefail
 
+PROGRAMS="swarm ghshim"   # swarm, and the gh shim's lean binary, which bin/gh-shim/gh runs beside it
 PLATFORMS="darwin/arm64 darwin/amd64 linux/arm64 linux/amd64"
 CHECKSUMS=SHA256SUMS
 SIGNER=.github/workflows/release.yml
 
 usage() { echo "usage: scripts/build.sh [--out <dir>] | --list" >&2; exit 2; }
 
-asset() { # <os>/<arch> -> the binary's file name
-  echo "swarm-${1%/*}-${1#*/}"
+asset() { # <program> <os>/<arch> -> the binary's file name
+  echo "$1-${2%/*}-${2#*/}"
 }
 
 list() {
-  local p
-  for p in ${PLATFORMS}; do printf 'asset\t%s\t%s\n' "${p}" "$(asset "${p}")"; done
+  local c p
+  for c in ${PROGRAMS}; do
+    for p in ${PLATFORMS}; do printf 'asset\t%s\t%s\n' "${p}" "$(asset "${c}" "${p}")"; done
+  done
   printf 'checksums\t%s\tsha256\n' "${CHECKSUMS}"
   printf 'signer\t%s\n' "${SIGNER}"
 }
@@ -39,18 +44,22 @@ sum() {
 }
 
 build() { # <dir>
-  local out="$1" p name names=""
+  local out="$1" c p name names=""
   mkdir -p "${out}"
   rm -f "${out}/${CHECKSUMS}"
-  for p in ${PLATFORMS}; do rm -f "${out}/$(asset "${p}")"; done
-  for p in ${PLATFORMS}; do
-    name="$(asset "${p}")"
-    echo "build: ${p} -> ${out}/${name}" >&2
-    if ! CGO_ENABLED=0 GOOS="${p%/*}" GOARCH="${p#*/}" go build -trimpath -o "${out}/${name}" ./cmd/swarm; then
-      echo "build: ${p} failed; no ${CHECKSUMS} written" >&2
-      return 1
-    fi
-    names="${names} ${name}"
+  for c in ${PROGRAMS}; do
+    for p in ${PLATFORMS}; do rm -f "${out}/$(asset "${c}" "${p}")"; done
+  done
+  for c in ${PROGRAMS}; do
+    for p in ${PLATFORMS}; do
+      name="$(asset "${c}" "${p}")"
+      echo "build: ${c} ${p} -> ${out}/${name}" >&2
+      if ! CGO_ENABLED=0 GOOS="${p%/*}" GOARCH="${p#*/}" go build -trimpath -o "${out}/${name}" "./cmd/${c}"; then
+        echo "build: ${c} ${p} failed; no ${CHECKSUMS} written" >&2
+        return 1
+      fi
+      names="${names} ${name}"
+    done
   done
   # Summed from inside <dir>, so each line names the bare asset and shasum -c runs there. The sums are
   # gathered first and written in one step, so a failed sum leaves no SHA256SUMS and no other file is

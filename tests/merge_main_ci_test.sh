@@ -277,12 +277,12 @@ check "a push-only run pending, then red: polled it twice, then main-ci ok with 
 qcover; echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"; merge "${URL}"
 check "a direct merge, with a queue run on its commit that would cover main: never asks, waits for CI on main" \
   bash -c "[ ${rc} = 0 ] && grep -qx 'main-ci: ok' '${ROOT}/out' && ! grep -qE 'event=merge_group|/activity\\?' '${ROOT}/gh.log'"
-# --release through a covered queue, in the plugin's own repo: its tag v1.3.0 on ${M}, the five files
+# --release through a covered queue, in the plugin's own repo: its tag v1.3.0 on ${M}, the nine files
 # uploaded and prerelease there. release_upgrade sees a green main and updates the plugin.
 release_origin
 release_pr; qcover_fx; echo "{\"nameWithOwner\":\"${OWN_REPO}\"}" > "${FX}/origin"
 printf '{"object":{"sha":"%s"}}' "${M}" > "${FX}/tagref"; printf '{"object":{"sha":"%s"}}' "${M}" > "${FX}/preref"
-l=""; for a in SHA256SUMS swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64; do l+="${l:+,}{\"name\":\"${a}\",\"state\":\"uploaded\"}"; done
+l=""; for a in SHA256SUMS ghshim-darwin-amd64 ghshim-darwin-arm64 ghshim-linux-amd64 ghshim-linux-arm64 swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64; do l+="${l:+,}{\"name\":\"${a}\",\"state\":\"uploaded\"}"; done
 echo "{\"assets\":[${l}],\"draft\":false}" > "${FX}/release"; rm -f "${ROOT}/claude.log"
 merge --release "${OWN}" < /dev/null
 is "a covered --release merge: ${QOK}, then release_upgrade updates the plugin" \

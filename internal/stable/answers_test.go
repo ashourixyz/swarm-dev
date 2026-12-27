@@ -57,8 +57,15 @@ const answersTestContract = "asset\tdarwin/arm64\tswarm-darwin-arm64\n" +
 	"asset\tdarwin/amd64\tswarm-darwin-amd64\n" +
 	"asset\tlinux/arm64\tswarm-linux-arm64\n" +
 	"asset\tlinux/amd64\tswarm-linux-amd64\n" +
+	"asset\tdarwin/arm64\tghshim-darwin-arm64\n" +
+	"asset\tdarwin/amd64\tghshim-darwin-amd64\n" +
+	"asset\tlinux/arm64\tghshim-linux-arm64\n" +
+	"asset\tlinux/amd64\tghshim-linux-amd64\n" +
 	"checksums\tSHA256SUMS\tsha256\n" +
 	"signer\t.github/workflows/release.yml\n"
+
+// answersTestBinaries is how many binaries scripts/build.sh --list names.
+const answersTestBinaries = 8
 
 // The contract's lines, for cases that change one of them.
 const (
@@ -72,6 +79,8 @@ func TestParseContract(t *testing.T) {
 		Assets: []ContractAsset{
 			{"darwin/arm64", "swarm-darwin-arm64"}, {"darwin/amd64", "swarm-darwin-amd64"},
 			{"linux/arm64", "swarm-linux-arm64"}, {"linux/amd64", "swarm-linux-amd64"},
+			{"darwin/arm64", "ghshim-darwin-arm64"}, {"darwin/amd64", "ghshim-darwin-amd64"},
+			{"linux/arm64", "ghshim-linux-arm64"}, {"linux/amd64", "ghshim-linux-amd64"},
 		},
 		Checksums: "SHA256SUMS",
 		Signer:    ".github/workflows/release.yml",
@@ -98,7 +107,7 @@ func TestParseContract(t *testing.T) {
 		{"a checksums line of another algorithm", answersTestAsset + "checksums\tMD5SUMS\tmd5\n" + answersTestSignLn,
 			Contract{}, `line 2 names the algorithm "md5", not sha256`},
 		{"a line of no kind", answersTestContract + "sbom\tswarm.spdx\n", Contract{},
-			`line 7 is of no kind the contract has: "sbom\tswarm.spdx"`},
+			`line 11 is of no kind the contract has: "sbom\tswarm.spdx"`},
 		{"a blank line inside", answersTestAsset + "\n" + answersTestSumsLn + answersTestSignLn, Contract{},
 			`line 2 is of no kind the contract has: ""`},
 		{"an asset line short a field", "asset\tswarm-linux-amd64\n" + answersTestSumsLn + answersTestSignLn,
@@ -115,8 +124,10 @@ func TestParseContract(t *testing.T) {
 			answersTestSignLn, Contract{}, `line 2 names "swarm-linux-amd64", which an earlier line names`},
 		{"checksums named as an asset", answersTestAsset + "checksums\tswarm-linux-amd64\tsha256\n" + answersTestSignLn,
 			Contract{}, `line 2 names "swarm-linux-amd64", which an earlier line names`},
-		{"two assets of one platform", answersTestAsset + "asset\tlinux/amd64\tswarm-2\n" + answersTestSumsLn +
-			answersTestSignLn, Contract{}, `line 2 names the platform "linux/amd64", which an earlier line names`},
+		{"two assets of one program and platform", answersTestAsset + "asset\tlinux/amd64\tswarm-2\n" + answersTestSumsLn +
+			answersTestSignLn, Contract{}, `line 2 names the platform "linux/amd64" for swarm, which an earlier line names`},
+		{"two assets of the second program for one platform", answersTestContract + "asset\tlinux/amd64\tghshim-2\n", Contract{},
+			`line 11 names the platform "linux/amd64" for ghshim, which an earlier line names`},
 		{"a platform with no arch", "asset\tlinux\tswarm-linux\n" + answersTestSumsLn + answersTestSignLn,
 			Contract{}, `line 1 names the platform "linux", not <os>/<arch>`},
 		{"an empty signer", answersTestAsset + answersTestSumsLn + "signer\t\n", Contract{},
@@ -148,7 +159,8 @@ func TestParseContract(t *testing.T) {
 }
 
 // TestParseContractReal reads the contract scripts/build.sh --list prints in this tree, so a change to
-// its form that the parser refuses goes red here. It keeps no name of the contract.
+// its form that the parser refuses goes red here. The count is the binaries a release holds beside its
+// checksum file: swarm and ghshim, each for four platforms.
 func TestParseContractReal(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), answersTestTimeout)
 	defer cancel()
@@ -174,6 +186,9 @@ func TestParseContractReal(t *testing.T) {
 	var got []string
 	for _, a := range c.Assets {
 		got = append(got, a.Name)
+	}
+	if len(got) != answersTestBinaries {
+		t.Errorf("the tree's contract names %d binaries, want %d", len(got), answersTestBinaries)
 	}
 	if !reflect.DeepEqual(got, assets) || c.Signer != signer {
 		t.Fatalf("parsed assets %v and signer %q, the text names %v and %q", got, c.Signer, assets, signer)

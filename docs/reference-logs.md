@@ -608,8 +608,8 @@ and 5000 REST requests). swarm.sh's binary puts `bin/gh-shim` first on its own P
 restored agent's too. The lead's own gh calls outside swarm.sh, and a person's, do not go through it
 and are not counted.
 The calls that fetch an installed copy's binary on its first run go to the real `gh`, past the shim, so they are not counted either.
-`bin/gh-shim/gh` runs the shim as the lean `ghshim` binary, which a git checkout builds beside its `swarm` binary, so a gh call pays none of the swarm binary's start-up.
-Where no `ghshim` is beside it, as in an installed copy, the swarm binary's `_gh-shim` entry runs the same shim, at a few milliseconds more a call.
+`bin/gh-shim/gh` runs the shim as the lean `ghshim` binary beside the `swarm` binary, which a git checkout builds and an installed copy fetches with it, so a gh call pays none of the swarm binary's start-up.
+Where no `ghshim` is beside it, as in an installed copy whose release held none or whose download of it failed a check, the swarm binary's `_gh-shim` entry runs the same shim, at a few milliseconds more a call.
 With no binary (an installed copy before its first fetch, or a git checkout's binary built before `bin/ported/_gh-shim` reached it), the shim runs the real `gh` alone: it logs no line and makes no read conditional, so `gh_calls` counts nothing until the binary is there.
 A shim that finds itself as the next gh on PATH (a copy outside a `gh-shim` folder), or that runs 4 shims deep (`SWARM_GH_SHIM_DEPTH`), prints which gh it found and exits 1 at once, instead of starting itself over and over.
 The shim runs the real `gh` with `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` and `AI_AGENT` unset, so a gh that prints hints for an agent session prints none for a swarm call.

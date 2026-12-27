@@ -1,9 +1,9 @@
 name: Build check
 
-# Builds the four release binaries on a PR that changes .claude-plugin/plugin.json, which is how a
-# release PR looks, so a bump that cannot build is red before it merges. It is a file of its own:
+# Builds the eight release binaries (swarm and ghshim, each for four platforms) on a PR that changes
+# .claude-plugin/plugin.json, which is how a release PR looks, so a bump that cannot build is red before it merges. It is a file of its own:
 # release.yml is the attestation signer (scripts/build.sh --list), and a pull_request run never
-# shares it. No push trigger: go.yml's build-contract step builds the four and checks their sums on
+# shares it. No push trigger: go.yml's build-contract step builds the eight and checks their sums on
 # every push to main.
 on:
   pull_request:
@@ -64,8 +64,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # build.sh stops at the first platform that fails and names it; the error repeats that line.
-      - name: Build the four binaries (scripts/build.sh)
+      # build.sh stops at the first binary that fails and names its program and platform; the error repeats that line.
+      - name: Build the eight binaries (scripts/build.sh)
         if: steps.gate.outputs.build == 'true'
         run: |
           log="${RUNNER_TEMP}/build.log"
