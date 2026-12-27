@@ -11,11 +11,14 @@
 # it checks the file against the release's checksum file. It never writes <root>/swarm. In an installed
 # copy only binary_fetch and binary_build write it: binary_fetch calls binary_download into a folder of
 # its own, checks the build attestation with binary_attest, at the commit of the release's tag, then
-# renames the file over <root>/swarm.
+# renames the file over <root>/swarm. The same download brings the gh shim's lean binary, which
+# binary_shim_install puts at <root>/ghshim (BINARY_SHIM_NAME) through the same checks. Without it gh
+# calls run the swarm binary in its place, so a release with none, or one that fails a check, stops nothing.
 # binary_ensure, which swarm.sh runs on every call (version and update exit 0 when it fails), calls binary_fetch when that
 # file is missing, so the checks run once, at download. The one exception is macOS's quarantine mark
 # (binary_quarantined): binary_download checks the download for it, and binary_present checks the
-# installed binary (BINARY_BUILD_PATH) for it on every call, as a mark can be added after the download.
+# installed binaries (BINARY_BUILD_PATH, BINARY_SHIM_NAME) for it on every call, as a mark can be added
+# after the download.
 # When the download cannot work here (a gh too
 # old to check the attestation, or binary_fetch's BINARY_CANNOT), it builds from the source beside it
 # instead, and says so; a download that fails its checks stops the call.
@@ -25,8 +28,9 @@
 # ignores, and it is outside bin/, which several tests scan file by file.
 BINARY_BUILD_PATH=swarm
 # BINARY_SHIM_NAME: the lean gh shim binary (cmd/ghshim), which bin/gh-shim/gh runs from beside the swarm
-# binary binary_find gives, in a source tree <root>/ghshim, which binary_build builds with the swarm binary
-# from a tree that has cmd/ghshim. .gitignore ignores it as it does BINARY_BUILD_PATH.
+# binary binary_find gives: <root>/ghshim, which binary_build builds with the swarm binary from a tree that
+# has cmd/ghshim, and binary_fetch installs in an installed copy. .gitignore ignores it as it does
+# BINARY_BUILD_PATH. It is also the program part, up to the first -, of the release's asset names for it.
 BINARY_SHIM_NAME=ghshim
 # BINARY_BUILD_TMP: the suffix of the file binary_build builds into beside BINARY_BUILD_PATH, before its
 # rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
@@ -606,19 +610,27 @@ binary_gh_path() {
 
 # binary_present <root> — whether <root>/BINARY_BUILD_PATH, the binary an earlier call fetched, is there
 # to run. swarm.sh asks it on every call in an installed copy.
-#   0: it is an executable file, with no quarantine mark on macOS.
+#   0: it is an executable file, with no quarantine mark on macOS, nor one on the BINARY_SHIM_NAME
+#     beside it, when there is one.
 #   1: there is no executable file there, and it prints nothing.
-#   2: on macOS, binary_quarantined refused it (the mark, or xattr missing or failing), with its one
-#     line on stderr. The caller stops: a fetch would download over a marked file the user should look at.
-# It tells macOS by $OSTYPE, a builtin, so on Linux it starts no process. On macOS it starts one,
-# BINARY_XATTR, on every call: a mark added after the download, by a plugin folder copied through a
-# browser or AirDrop, is caught only there.
+#   2: on macOS, binary_quarantined refused either (the mark, or xattr missing or failing), with its one
+#     line on stderr. The caller stops: a fetch would download over a marked file the user should look at,
+#     and bin/gh-shim/gh, which starts no process before the shim, would run a marked ghshim.
+# It tells macOS by $OSTYPE, a builtin, so on Linux it starts no process. On macOS it starts BINARY_XATTR
+# once for each of the two that is there, on every call: a mark added after the download, by a plugin
+# folder copied through a browser or AirDrop, is caught only there.
 binary_present() {
-  local f="${1%/}/${BINARY_BUILD_PATH}" os=""
+  local f="${1%/}/${BINARY_BUILD_PATH}" shim="${1%/}/${BINARY_SHIM_NAME}" os=""
   [[ -f "${f}" && -x "${f}" ]] || return 1
   [[ "${OSTYPE}" != darwin* ]] || os=darwin
   binary_quarantined "${f}" "${os}" "delete it and run the command again, which downloads and checks a new copy" || return 2
+  [[ -f "${shim}" && -x "${shim}" ]] || return 0
+  binary_quarantined "${shim}" "${os}" "delete it and run the command again: gh calls then run ${f} in its place" || return 2
 }
+
+# binary_is_shim <asset name> — true when a release's asset is the gh shim's binary: the program its name
+# gives, up to the first - (scripts/build.sh's <program>-<os>-<arch>), is exactly BINARY_SHIM_NAME.
+binary_is_shim() { [[ "${1%%-*}" == "${BINARY_SHIM_NAME}" ]]; }
 
 # binary_fetch_stop <pid> — send TERM to <pid> and to every process under it, the deepest first, as one
 # ps listing shows them. binary_fetch's traps call it: gh runs inside a $( ) of binary_download, and the
@@ -638,13 +650,16 @@ binary_fetch_stop() {
 
 # binary_fetch_steps <root> <version> <dir> — binary_fetch's steps, in its subshell, with the PATH it
 # gives: mkdir <dir>; binary_download into it; binary_attest on the asset, with the signer line of
-# `scripts/build.sh --list` and <version>; chmod +x; mv -f over <root>/BINARY_BUILD_PATH. The asset is
-# the one asset name of --list that is a file in <dir>. Returns 0, or prints one `binary: ` line on
-# stderr and returns binary_download's code for its failures, else 1. It never removes <dir>: the
-# subshell's EXIT trap does.
+# `scripts/build.sh --list` and <version>; chmod +x; binary_shim_install; mv -f over
+# <root>/BINARY_BUILD_PATH. The asset is the one asset name of --list, the gh shim's aside, that is a file
+# in <dir>. The swarm binary goes in last: a call cut short before it fetches both again, where one cut
+# after it would leave the copy with no ghshim for good. Returns 0, with binary_shim_install's line on
+# stderr when it refused the shim, or prints one `binary: ` line on stderr and returns binary_download's
+# code for its failures, else 1 (binary_shim_install's line can come before the last mv's). It never
+# removes <dir>: the subshell's EXIT trap does.
 binary_fetch_steps() {
   local root="$1" version="$2" dir="$3" build="$1/scripts/build.sh" target="$1/${BINARY_BUILD_PATH}"
-  local list kind f2 f3 asset="" n_asset=0 signer="" n_signer=0 repo
+  local list kind f2 f3 asset="" n_asset=0 signer="" n_signer=0 repo shim="" shim_os="" sums=""
   # -p: the folder is this call's alone, by its PID, and is no lock. One a KILLed call left under the
   # same PID goes first.
   rm -rf "${dir}" 2>/dev/null
@@ -660,7 +675,9 @@ binary_fetch_steps() {
   while IFS=$'\t' read -r kind f2 f3 _; do
     case "${kind}" in
       asset) [[ "${f3}" =~ ${BINARY_NAME_RE} && -f "${dir}/${f3}" ]] || continue   # loose-match: ok BINARY_NAME_RE is a fixed regex
+        if binary_is_shim "${f3}"; then shim="${f3}"; shim_os="${f2%/*}"; continue; fi
         asset="${dir}/${f3}"; n_asset=$((n_asset + 1)) ;;
+      checksums) [[ "${f3}" != sha256 ]] || sums="${f2}" ;;   # binary_download refused a --list with other than one
       signer) signer="${f2}"; n_signer=$((n_signer + 1)) ;;
     esac
   done <<< "${list}"
@@ -682,14 +699,36 @@ binary_fetch_steps() {
     echo "binary: ${target} is a folder, so the checked binary cannot be installed there: remove it and run the command again" >&2
     return 1
   fi
+  binary_shim_install "${root}" "${version}" "${dir}" "${shim}" "${shim_os}" "${sums}" "${signer}"
   if ! mv -f "${asset}" "${target}" 2>/dev/null; then
     echo "binary: could not move the checked binary to ${target}: check that ${root} is writable, or set SWARMDEV_BIN to a swarm binary" >&2
     return 1
   fi
 }
 
-# binary_fetch <root> <version> — download release v<version>'s binary for this platform, check it, and
-# install it as <root>/BINARY_BUILD_PATH. It returns 0, or prints one `binary: ` line on stderr and
+# binary_shim_install <root> <version> <dir> <asset> <os> <sums> <signer> — install the gh shim's binary,
+# <dir>/<asset>, as <root>/BINARY_SHIM_NAME, once it passes the swarm binary's checks: its line in
+# <dir>/<sums> (binary_sum_check), no quarantine mark (binary_quarantined, for <os>) and its build
+# attestation (binary_attest). It always returns 0, as bin/gh-shim/gh runs the swarm binary where there is
+# no ghshim. An empty <asset>, a release that holds none, says nothing. A failed check, or a move that
+# fails, prints one `binary: ` line on stderr with why. Either way it removes a ghshim that an earlier
+# fetch cut short left at <root>, so none stays beside a swarm binary it was not checked with.
+binary_shim_install() {
+  local root="$1" file="$3/$4" to="$1/${BINARY_SHIM_NAME}" why=""
+  if [[ -n "$4" ]]; then
+    if why="$({ binary_sum_check "$2" "$3" "$4" "$6" && binary_quarantined "${file}" "$5" "it was not installed" &&
+        binary_attest "${file}" "$7" "$2"; } 2>&1)"; then
+      if [[ ! -d "${to}" ]] && chmod +x "${file}" 2>/dev/null && mv -f "${file}" "${to}" 2>/dev/null; then return 0; fi
+      why="could not move the checked binary to ${to}"
+    fi
+    echo "binary: the gh shim's binary, $4, was not installed, so gh calls run ${root}/${BINARY_BUILD_PATH} in its place, a few milliseconds slower each (delete ${root}/${BINARY_BUILD_PATH} to fetch both again): ${why#binary: }" >&2
+  fi
+  rm -f "${to}" 2>/dev/null || true
+}
+
+# binary_fetch <root> <version> — download release v<version>'s binaries for this platform, check them,
+# and install them as <root>/BINARY_BUILD_PATH and <root>/BINARY_SHIM_NAME. It returns 0, with one
+# `binary: ` line on stderr when the second was refused, or prints one `binary: ` line on stderr and
 # returns binary_fetch_steps' code.
 #   The steps (binary_fetch_steps) run in a background subshell, with PATH from binary_gh_path and the
 #     subshell's own EXIT, INT, TERM and HUP trap, which removes their folder, <dir>:
@@ -805,12 +844,13 @@ binary_copy_lists() {
 #     binary_fetch returns BINARY_CANNOT, and on nothing else: binary_fallback then builds from source.
 #     Any other code of binary_fetch's (a wrong checksum, a failed attestation, a broken copy) stops
 #     with binary_fetch's line, whether or not Go is installed.
+#     A fetch that worked but refused the gh shim's binary prints binary_shim_install's line and goes on.
 #   Then SWARMDEV_BIN=<root>/BINARY_BUILD_PATH, exported. When binary_present refuses the file (its 2: a
 #     quarantine mark on macOS) it returns 1 and neither fetches nor builds, so the marked file is neither
 #     run nor written over.
 # binary_fetch's and binary_build's stderr go through a file of mktemp's in TMPDIR, which it removes; a
 # call killed meanwhile leaves it, and a build killed mid-way leaves binary_build's file too.
-# With the binary present it starts no process on Linux, and one xattr on macOS (binary_present). On failure it exports nothing, leaves one `binary: `
+# With the binary present it starts no process on Linux, and an xattr for each binary on macOS (binary_present). On failure it exports nothing, leaves one `binary: `
 # line on stderr (a failed build's with Go's error after it) and returns binary_fetch's code, else 1.
 # It never dies, so its caller can go on.
 binary_ensure() {
@@ -840,8 +880,8 @@ binary_ensure() {
     fi
     if [[ "${rc}" -eq "${BINARY_CANNOT}" ]]; then
       rc=0; binary_fallback "${root}" "${why}" "${tmp}" || rc=1
-    elif [[ "${rc}" -ne 0 ]]; then
-      cat "${tmp}" >&2
+    elif [[ -s "${tmp}" ]]; then
+      cat "${tmp}" >&2   # why it failed, or why it went on with no ghshim
     fi
     rm -f "${tmp}"
     [[ "${rc}" -eq 0 ]] || return "${rc}"
@@ -865,27 +905,58 @@ BINARY_NAME_RE='^[A-Za-z0-9][A-Za-z0-9._-]*$'
 # mode) or a * (binary mode), then the file's name.
 BINARY_SUM_RE='^([^ ]+) [ *](.*)$'
 
-# binary_download <root> <version> <dir> — download release v<version>'s binary for this platform, and
-# its checksum file, from github.com/<binary_repo> into <dir>, an existing folder, and check the
-# binary's SHA-256. On success it prints nothing and returns 0, with both files in <dir>; it does not
-# make the binary executable or move it. On failure it prints one `binary: ` line on stderr that says
+# binary_sum_check <version> <dir> <asset> <sums> — return 0 when the SHA-256 of <dir>/<asset> is the one
+# that <dir>/<sums>, release v<version>'s checksum file, gives it: the one line whose name field is exactly
+# <asset>. No such line, two of them, another sum, or no program to take the sum with prints one
+# `binary: ` line on stderr and returns 1.
+binary_sum_check() {
+  local version="$1" file="$2/$3" asset="$3" sums="$4" line got="" want="" n=0 sum_cmd=() report
+  report="run it again, and if it fails the same way report it at https://github.com/$(binary_repo)/issues"
+  if command -v sha256sum >/dev/null 2>&1; then sum_cmd=(sha256sum)
+  elif command -v shasum >/dev/null 2>&1; then sum_cmd=(shasum -a 256); fi
+  [[ ${#sum_cmd[@]} -eq 0 ]] || got="$("${sum_cmd[@]}" "${file}" 2>/dev/null)" || got=""
+  got="${got%% *}"
+  if ! [[ "${got}" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "binary: could not take the SHA-256 of ${file} (no sha256sum or shasum on PATH, or it failed), so the download cannot be checked: install coreutils, or set SWARMDEV_BIN to a swarm binary" >&2
+    return 1
+  fi
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    [[ "${line}" =~ ${BINARY_SUM_RE} ]] || continue   # loose-match: ok BINARY_SUM_RE is a fixed regex
+    [[ "${BASH_REMATCH[2]}" == "${asset}" ]] || continue
+    n=$((n + 1)); want="${BASH_REMATCH[1]}"
+  done < "$2/${sums}"
+  if [[ "${n}" -eq 0 ]]; then
+    echo "binary: v${version}'s ${sums} has no line naming ${asset}, so the download cannot be checked: ${report}" >&2; return 1
+  elif [[ "${n}" -gt 1 ]]; then
+    echo "binary: v${version}'s ${sums} names ${asset} on ${n} lines, so the download cannot be checked: ${report}" >&2; return 1
+  elif [[ "${got}" != "${want}" ]]; then
+    echo "binary: the SHA-256 of v${version}'s ${asset} does not match its line in ${sums}: ${report}" >&2; return 1
+  fi
+}
+
+# binary_download <root> <version> <dir> — download release v<version>'s swarm binary for this platform,
+# and its checksum file, from github.com/<binary_repo> into <dir>, an existing folder, and check the
+# binary's SHA-256. The same call asks for the gh shim's binary for this platform, when --list names one:
+# it is left in <dir> unchecked, for binary_shim_install, and a release that lacks it is no failure, as gh
+# fails only when no pattern matches. On success it prints nothing and returns 0, with the files in <dir>;
+# it does not make the binary executable or move it. On failure it prints one `binary: ` line on stderr that says
 # what failed and what to do, and returns BINARY_CANNOT or 1 (BINARY_CANNOT's comment says which). A
-# failed check can leave both files in <dir>, and the caller removes <dir>.
-#   The names: the asset line for this platform and the checksums line of `scripts/build.sh --list`
-#     under <root>, the release contract. No copy of them is kept here.
+# failed check can leave the files in <dir>, and the caller removes <dir>.
+#   The names: the asset lines for this platform, one for swarm and one for the shim (binary_is_shim), and
+#     the checksums line of `scripts/build.sh --list` under <root>, the release contract. No copy of them
+#     is kept here.
 #   The platform: uname -s and uname -m, as --list's <os>/<arch>: Darwin darwin, Linux linux, x86_64
 #     amd64, arm64 and aarch64 arm64. Any other value is looked up as it is.
 #   gh: from PATH, with the host named in --repo, so GH_HOST never sends the call to another host. Of
 #     gh's output, only its first non-empty stderr line is ever shown.
-#   The check: the one line of the checksum file whose name field is exactly the asset's name. No such
-#     line, two of them, or another sum fails.
+#   The check: binary_sum_check.
 #   The mark: then binary_quarantined, with the os it mapped from uname -s, so on darwin a quarantine
 #     mark on the asset, or an xattr that is missing or fails, gives its line and returns 1, never
 #     BINARY_CANNOT.
 # It writes only inside <dir>, and runs no python3 or curl.
 binary_download() {
   local root="${1:-}" version="${2:-}" dir="${3:-}" build list s m os arch kind f2 f3 why=""
-  local asset="" n_asset=0 n_all=0 sums="" n_sums=0 repo report err line file got want="" n=0 sum_cmd=()
+  local asset="" n_asset=0 n_all=0 shim="" n_shim=0 sums="" n_sums=0 repo report err line file want=()
   local fix="${BINARY_REINSTALL}"
   if [[ -z "${root}" || -z "${version}" || ! -d "${dir}" ]]; then
     echo "binary: binary_download needs a plugin root, a version and an existing folder; it got '${root}' '${version}' '${dir}'" >&2
@@ -907,6 +978,7 @@ binary_download() {
     case "${kind}" in
       asset) n_all=$((n_all + 1))
         [[ "${f2}" == "${os}/${arch}" ]] || continue
+        if binary_is_shim "${f3}"; then shim="${f3}"; n_shim=$((n_shim + 1)); continue; fi
         asset="${f3}"; n_asset=$((n_asset + 1)) ;;
       checksums) [[ "${f3}" == sha256 ]] || continue
         sums="${f2}"; n_sums=$((n_sums + 1)) ;;
@@ -915,9 +987,12 @@ binary_download() {
   if [[ "${n_sums}" -ne 1 ]]; then why="${build} --list has no one sha256 checksums line"
   elif [[ "${n_all}" -eq 0 ]]; then why="${build} --list has no asset line"
   elif [[ "${n_asset}" -gt 1 ]]; then why="${build} --list has ${n_asset} asset lines for ${os}/${arch}"
+  elif [[ "${n_shim}" -gt 1 ]]; then why="${build} --list has ${n_shim} ${BINARY_SHIM_NAME} asset lines for ${os}/${arch}"
   elif ! [[ "${sums}" =~ ${BINARY_NAME_RE} ]]; then why="${build} --list names '${sums}', which is not a plain file name"   # loose-match: ok BINARY_NAME_RE is a fixed regex
   elif [[ "${n_asset}" -eq 1 ]] && ! [[ "${asset}" =~ ${BINARY_NAME_RE} ]]; then   # loose-match: ok BINARY_NAME_RE is a fixed regex
     why="${build} --list names '${asset}', which is not a plain file name"
+  elif [[ "${n_shim}" -eq 1 ]] && ! [[ "${shim}" =~ ${BINARY_NAME_RE} ]]; then   # loose-match: ok BINARY_NAME_RE is a fixed regex
+    why="${build} --list names '${shim}', which is not a plain file name"
   fi
   if [[ -n "${why}" ]]; then
     echo "binary: cannot tell which release files are this copy's binary: ${why}: ${fix}" >&2; return 1
@@ -932,7 +1007,9 @@ binary_download() {
   fi
   repo="$(binary_repo)"
   report="run it again, and if it fails the same way report it at https://github.com/${repo}/issues"
-  if ! err="$(gh release download "v${version}" --repo "github.com/${repo}" --pattern "${asset}" --pattern "${sums}" \
+  want=(--pattern "${asset}" --pattern "${sums}")
+  [[ -z "${shim}" ]] || want+=(--pattern "${shim}")
+  if ! err="$(gh release download "v${version}" --repo "github.com/${repo}" "${want[@]}" \
       --dir "${dir}" 2>&1 > /dev/null < /dev/null)"; then
     while IFS= read -r line; do [[ "${line}" =~ [^[:space:]] ]] && break; line=""; done <<< "${err}"
     echo "binary: gh release download v${version} --repo github.com/${repo} failed: '${line%$'\r'}': fix what gh says and run again, or set SWARMDEV_BIN to a swarm binary" >&2
@@ -942,27 +1019,7 @@ binary_download() {
   if [[ ! -f "${file}" || ! -f "${dir}/${sums}" ]]; then
     echo "binary: gh release download v${version} left no ${asset} and ${sums} in ${dir}: ${report}" >&2; return 1
   fi
-  if command -v sha256sum >/dev/null 2>&1; then sum_cmd=(sha256sum)
-  elif command -v shasum >/dev/null 2>&1; then sum_cmd=(shasum -a 256); fi
-  got=""
-  [[ ${#sum_cmd[@]} -eq 0 ]] || got="$("${sum_cmd[@]}" "${file}" 2>/dev/null)" || got=""
-  got="${got%% *}"
-  if ! [[ "${got}" =~ ^[0-9a-f]{64}$ ]]; then
-    echo "binary: could not take the SHA-256 of ${file} (no sha256sum or shasum on PATH, or it failed), so the download cannot be checked: install coreutils, or set SWARMDEV_BIN to a swarm binary" >&2
-    return 1
-  fi
-  while IFS= read -r line || [[ -n "${line}" ]]; do
-    [[ "${line}" =~ ${BINARY_SUM_RE} ]] || continue   # loose-match: ok BINARY_SUM_RE is a fixed regex
-    [[ "${BASH_REMATCH[2]}" == "${asset}" ]] || continue
-    n=$((n + 1)); want="${BASH_REMATCH[1]}"
-  done < "${dir}/${sums}"
-  if [[ "${n}" -eq 0 ]]; then
-    echo "binary: v${version}'s ${sums} has no line naming ${asset}, so the download cannot be checked: ${report}" >&2; return 1
-  elif [[ "${n}" -gt 1 ]]; then
-    echo "binary: v${version}'s ${sums} names ${asset} on ${n} lines, so the download cannot be checked: ${report}" >&2; return 1
-  elif [[ "${got}" != "${want}" ]]; then
-    echo "binary: the SHA-256 of v${version}'s ${asset} does not match its line in ${sums}: ${report}" >&2; return 1
-  fi
+  binary_sum_check "${version}" "${dir}" "${asset}" "${sums}" || return 1
   binary_quarantined "${file}" "${os}" "it was not installed: ${report}" || return 1
 }
 

@@ -5,17 +5,23 @@
 # Each case runs a no-.git copy's swarm.sh from a project, with the stubs of tests/binary_fetch_stubs.sh
 # first on PATH, logging wrappers for sha256sum, shasum and git, and go a stub that logs and fails.
 #   The first call: gh logs --version, then the release download (github.com, this version's tag, this
-#     platform's asset and SHA256SUMS, into <copy>/.fetch-<pid>), then the read of the tag's commit, then
+#     platform's asset, SHA256SUMS and the gh shim's asset, into <copy>/.fetch-<pid>), then the read of the tag's commit, then
 #     the attestation of that file with release.yml as signer, at that commit and from main, and no other call. <copy>/swarm is executable and cmp-equal to the fake release, config's output follows, no
 #     .fetch-* folder is left, and git, which find_project runs, sees SWARMDEV_BIN=<copy>/swarm.
 #   A second call starts no gh, uname, shasum or sha256sum, and leaves <copy>/swarm's inode and mtime.
 #   _wrapper-fixture fetches, then prints its two arguments and the frame's project.
 #   A copy whose scripts/build.sh --list names another signer: the attestation call carries it.
+#   The gh shim's lean binary: a release that holds it installs it, checked as the swarm binary is, and
+#     <copy>/bin/gh-shim/gh then runs it. With none in the release, a wrong checksum for it or a failing
+#     attestation of it, there is no <copy>/ghshim, one an earlier fetch left included, and the shim runs
+#     the swarm binary's _gh-shim entry, saying nothing; the fetch exits 0, with one stderr line for a
+#     refused one and none for a missing one.
 #   A wrong checksum, a failing attestation, and an asset attested at another commit than the tag's:
 #     exit 1, one stderr line, no stdout, no <copy>/swarm and no .fetch-* folder, with bin/ported/config
 #     present.
 #   Two calls whose gh downloads meet at a rendezvous before either publishes: both exit 0.
-#   Two calls whose second mv onto <copy>/swarm is held: meanwhile <copy>/swarm runs, and the held mv's
+#   Two calls whose second mv onto <copy>/swarm is held: at the first's mv <copy>/ghshim is in already;
+#     while the second is held <copy>/swarm runs, and the held mv's
 #     source is an executable copy of the release in a .fetch-* folder.
 #   This version's gh-shim and an older one first on PATH, each a failing stub: neither is run, and the
 #     gh stub logs each call once. With real shims there, the fetch ends within TIME_BOUND.
@@ -62,7 +68,7 @@ lines() { # <text>: its number of lines, 0 for none
 case "$(uname -s)" in Darwin) OS=darwin ;; Linux) OS=linux ;; *) OS="" ;; esac
 case "$(uname -m)" in x86_64) ARCH=amd64 ;; arm64|aarch64) ARCH=arm64 ;; *) ARCH="" ;; esac
 [[ -n "${OS}" && -n "${ARCH}" ]] || { echo "FAIL this test runs on darwin or linux, amd64 or arm64"; exit 1; }
-ASSET="swarm-${OS}-${ARCH}"
+ASSET="swarm-${OS}-${ARCH}"; SHIM="ghshim-${OS}-${ARCH}"
 
 F="${ROOT}/fetch"; fetch_stubs "${F}" "${VERSION}" || exit 1
 fetch_release "${F}" "${ASSET}" "${SUMS}" || exit 1
@@ -149,11 +155,28 @@ fetch_dir() {
   d="$(sed -n 's/^.* release download .* --dir \(.*\)$/\1/p' <<< "$1" | head -1)"
   [[ "${d##*/.fetch-}" =~ ^[0-9]+$ && "${d}" == */.fetch-* ]] && echo "${d}"
 }
-# want_calls <dir> [signer] — the four gh lines a good fetch into <dir> logs.
+# shim_state <copy> — "executable, same" when <copy>/ghshim is an executable file cmp-equal to the release's.
+shim_state() {
+  local b="$1/ghshim"
+  [[ -e "${b}" ]] || { echo none; return; }
+  echo "$([[ -f "${b}" && -x "${b}" ]] && echo executable || echo not-executable), $(cmp -s "${b}" "${F}/release/${SHIM}" && echo same || echo differs)"
+}
+# via_shim <copy> — run <copy>/bin/gh-shim/gh pr view 7 in front of a gh that prints `real <args>`, with
+# SWARMDEV_BIN unset. Sets rc, out and err, and logged to how many lines the shim logged: the fake ghshim
+# prints `lean ...` and logs none, the swarm binary's entry logs one, and a shim that runs gh alone, with
+# no binary, logs none.
+via_shim() {
+  rm -f "${ROOT}/shim.log"; rc=0
+  env -u SWARMDEV_BIN SWARM_GH_LOG="${ROOT}/shim.log" PATH="$1/bin/gh-shim:${ROOT}/plain:${PATH}" gh pr view 7 \
+    < /dev/null > "${ROOT}/out" 2> "${ROOT}/err" || rc=$?
+  out="$(cat "${ROOT}/out")"; err="$(cat "${ROOT}/err")"; logged="$(lines "$(cat "${ROOT}/shim.log" 2>/dev/null || true)")"
+}
+mkdir -p "${ROOT}/plain"; printf '#!/bin/sh\necho "real $*"\n' > "${ROOT}/plain/gh"; chmod +x "${ROOT}/plain/gh"
+# want_calls <dir> [signer] — the four gh lines a good fetch into <dir> logs, with no shim in the release.
 want_calls() {
   printf 'GH_HOST=%s --version\n' "${HOST}"
-  printf 'GH_HOST=%s release download v%s --repo github.com/%s --pattern %s --pattern %s --dir %s\n' \
-    "${HOST}" "${VERSION}" "${FETCH_REPO}" "${ASSET}" "${SUMS}" "$1"
+  printf 'GH_HOST=%s release download v%s --repo github.com/%s --pattern %s --pattern %s --pattern %s --dir %s\n' \
+    "${HOST}" "${VERSION}" "${FETCH_REPO}" "${ASSET}" "${SUMS}" "${SHIM}" "$1"
   printf 'GH_HOST=%s api --hostname github.com repos/%s/git/ref/tags/v%s --jq %s\n' \
     "${HOST}" "${FETCH_REPO}" "${VERSION}" "${FETCH_TAG_JQ}"
   printf 'GH_HOST=%s attestation verify %s/%s --hostname github.com --repo %s --signer-workflow %s --source-digest %s --source-ref %s' \
@@ -194,6 +217,51 @@ check "second call: no gh, uname, shasum or sha256sum start" "|||" "$(log gh)|$(
 check "second call: <copy>/swarm's inode and mtime are as they were" "${before}" "$(stamp "${C1}/swarm")"
 check "second call: git still sees SWARMDEV_BIN=<copy>/swarm" "SWARMDEV_BIN=${C1}/swarm" "$(log git | sort -u)"
 
+# --- The gh shim's lean binary. C1's release held none, so its fetch, above, said nothing.
+check "no ghshim in the release: none is installed" none "$(shim_state "${C1}")"
+via_shim "${C1}"
+check "no ghshim in the release: a gh call runs the swarm binary's entry, saying nothing" "0|real pr view 7||1" "${rc}|${out}|${err}|${logged}"
+clear_logs
+CS="${INSTALLS}/cs"; copy "${CS}"
+fetch_release "${F}" "${ASSET}" "${SUMS}" "${SHIM}" || exit 1
+sw "${CS}" -- config
+calls="$(log gh)"; dir="$(fetch_dir "${calls}")" || dir=""
+check "a ghshim in the release: exits 0 with config's output, nothing on stderr" "0|${config}|" "${rc}|${out}|${err}"
+check "a ghshim in the release: both are installed, executable" "executable, same|executable, same" "$(installed "${CS}")|$(shim_state "${CS}")"
+good="$(want_calls "${dir}")"
+check "a ghshim in the release: gh attested it as it did the swarm binary, signer, commit and ref the same" \
+  "${good}"$'\n'"$(tail -2 <<< "${good}" | sed "s|/${ASSET} |/${SHIM} |")" "${calls}"
+via_shim "${CS}"
+check "a ghshim in the release: a gh call runs it" "0|lean ${CS}/bin/gh-shim/gh pr view 7||0" "${rc}|${out}|${err}|${logged}"
+# refused_shim <name> <copy> <why> — the fetch went on without the ghshim, in one line holding <why>.
+refused_shim() {
+  check "$1: the call exits 0 with config's output" "0|${config}" "${rc}|${out}"
+  check "$1: one stderr line, saying the ghshim was not installed and why" "1|yes" \
+    "$(lines "${err}")|$([[ "${err}" == "binary: the gh shim's binary, ${SHIM}, was not installed, so gh calls run $2/swarm in its place"*"$3"* ]] && echo yes || echo "no: ${err}")"
+  check "$1: the swarm binary is installed and no ghshim, nor a .fetch-* folder" "executable, same|none|" "$(installed "$2")|$(shim_state "$2")|$(temps "$2")"
+  via_shim "$2"
+  check "$1: a gh call runs the swarm binary's entry, saying nothing" "0|real pr view 7||1" "${rc}|${out}|${err}|${logged}"
+}
+# Each copy starts with a ghshim, as a fetch cut short between its two moves leaves one.
+stale() { printf '#!/bin/sh\necho stale\n' > "$1/ghshim"; chmod +x "$1/ghshim"; }
+CB="${INSTALLS}/cb"; copy "${CB}"; stale "${CB}"
+printf '%s  %s\n' "$(fetch_sum "${RELEASE}")" "${ASSET}" "$(printf '%064d' 0)" "${SHIM}" > "${F}/release/${SUMS}"
+clear_logs; sw "${CB}" -- config
+check "a ghshim with a wrong checksum: gh was asked to attest the swarm binary alone" 1 "$(grep -c ' attestation verify ' <<< "$(log gh)" || true)"
+refused_shim "a ghshim with a wrong checksum" "${CB}" "the SHA-256 of v${VERSION}'s ${SHIM} does not match its line in ${SUMS}"
+CA="${INSTALLS}/ca"; copy "${CA}"; stale "${CA}"
+fetch_release "${F}" "${ASSET}" "${SUMS}" "${SHIM}" || exit 1
+printf '%s\n' "${SHIM}" > "${F}/stub/attest.fail"
+sw "${CA}" -- config
+refused_shim "a ghshim with a failing attestation" "${CA}" "gh attestation verify failed for ${CA}/.fetch-"
+rm -f "${F}/stub/attest.fail"
+CM="${INSTALLS}/cm"; copy "${CM}"; stale "${CM}"
+fetch_release "${F}" "${ASSET}" "${SUMS}" || exit 1
+sw "${CM}" -- config
+check "no ghshim in the release, one left by an earlier fetch: says nothing and removes it" "0||executable, same|none" \
+  "${rc}|${err}|$(installed "${CM}")|$(shim_state "${CM}")"
+clear_logs
+
 # --- A ported _ entry: fetched first, then run with the frame.
 C2="${INSTALLS}/c2"; copy "${C2}" _wrapper-fixture
 sw "${C2}" -- _wrapper-fixture a 'b c'
@@ -222,12 +290,13 @@ fails_closed() {
   check "$1: exits 1" 1 "${rc}"
   check "$1: exactly one stderr line" 1 "$(lines "${err}")"
   check "$1: nothing on stdout" "" "${out}"
-  check "$1: no <copy>/swarm" none "$(installed "$2")"
+  check "$1: no <copy>/swarm and no <copy>/ghshim" "none|none" "$(installed "$2")|$(shim_state "$2")"
   check "$1: no .fetch-* folder" "" "$(temps "$2")"
 }
 # --- A wrong checksum.
 C4="${INSTALLS}/c4"; copy "${C4}" config
-printf '%064d  %s\n' 0 "${ASSET}" > "${F}/release/${SUMS}"
+fetch_release "${F}" "${ASSET}" "${SUMS}" "${SHIM}" || exit 1   # a good shim, which the swarm binary's failure keeps out
+printf '%s  %s\n' "$(printf '%064d' 0)" "${ASSET}" "$(fetch_sum "${F}/release/${SHIM}")" "${SHIM}" > "${F}/release/${SUMS}"
 sw "${C4}" -- config
 fails_closed "a wrong checksum" "${C4}"
 check "a wrong checksum: the line says so" yes "$([[ "${err}" == "binary: the SHA-256 of v${VERSION}'s ${ASSET} does not match"* ]] && echo yes || echo "no: ${err}")"
@@ -317,6 +386,7 @@ fifo moved 7; fifo held 8
 # hold_pid and hold_src; both are empty when none comes. release <pid> — let that held mv run.
 hold_next() { local l=""; read -r -t "${WAIT_S}" -u 8 l || l=""; hold_pid="${l%% *}"; hold_src="${l#* }"; [[ "${l}" == *" "* ]] || hold_src=""; }
 release() { printf 'go\n' > "${ROOT}/sync/mv-$1"; }
+fetch_release "${F}" "${ASSET}" "${SUMS}" "${SHIM}" || exit 1
 for k in 1 2; do start "${C7}" "mv${k}" PATH="${MVS}:${RV}:${RUN_PATH}" -- config; eval "mv_pid${k}=${started_pid}"; done
 moved="" first="" held="" second=""
 wait_both
@@ -324,6 +394,9 @@ check "held mv: both downloads arrived before either went on" 2 "${met}"
 if [[ "${met}" -eq 2 ]]; then
   printf 'go\n' > "${ROOT}/sync/go-${arrived[0]}"
   hold_next; first="${hold_pid}"
+  # The shim goes in first, so a call cut here fetches both again.
+  check "held mv: at the first mv onto <copy>/swarm, <copy>/ghshim is in and <copy>/swarm is not" "executable, same|none" \
+    "$(shim_state "${C7}")|$(installed "${C7}")"
   if [[ -n "${first}" ]]; then
     release "${first}"
     read -r -t "${WAIT_S}" -u 7 moved || moved=""
@@ -356,6 +429,7 @@ for k in 1 2; do
 done
 check "held mv: the stub held two mv calls onto <copy>/swarm" 2 "$(lines "$(log mv)")"
 check "held mv: <copy>/swarm is the release, and no .fetch-* folder is left" "executable, same|" "$(installed "${C7}")|$(temps "${C7}")"
+fetch_release "${F}" "${ASSET}" "${SUMS}" || exit 1
 clear_logs
 
 # --- gh-shim folders first on PATH. A failing stub as this copy's shim and as an older version's: the

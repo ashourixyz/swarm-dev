@@ -1,6 +1,6 @@
 name: macOS
 
-# Two of the four release binaries are for macOS, and every job in ci.yml runs on Linux. This job runs
+# Four of the eight release binaries are for macOS, and every job in ci.yml runs on Linux. This job runs
 # the Go tests and a small subset of the bash tests on macOS arm64, under macOS's own bash 3.2.
 # The account runs only a few macOS jobs at once, so the real run is on the merge queue and on main,
 # never on a PR push. A PR gets a quick pass on Linux: a PR must pass its required checks to join the

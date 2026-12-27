@@ -7,19 +7,22 @@
 #   fetch_stubs <dir> <version>   the gh and uname stubs in <dir>/bin, each logging one line a call to
 #                                 <dir>/log/<name>; the gh stub serves release v<version> and reports
 #                                 FETCH_GH_MIN as its own version
-#   fetch_release <dir> <asset> <checksums>
+#   fetch_release <dir> <asset> <checksums> [<shim>]
 #                                 the fake release in <dir>/release: <asset>, a copy of SWARMDEV_BIN, not executable as gh writes a download, and
 #                                 <checksums>, the one line `<its SHA-256>  <asset>` as sha256sum writes it;
 #                                 and the two names the gh stub serves. A second call replaces the first.
+#                                 With <shim>, the gh shim's asset, the release holds that too, with its line in
+#                                 <checksums>: a script that prints `lean <arguments>`, so a test sees it ran
 #   fetch_uname <dir> [<s> <m>]   the uname stub prints <s> for -s and <m> for -m; with neither, it runs
 #                                 the real uname, as it does for any other argument
 #   fetch_sum <file>              the SHA-256 of <file>, in hex
 #
 # The gh stub logs `GH_HOST=<its value> <arguments>` for every call, then serves only the --version, tag
 # and attestation forms below and
-#   release download v<version> --repo github.com/<FETCH_REPO> --pattern <asset> --pattern <checksums> --dir <folder>
+#   release download v<version> --repo github.com/<FETCH_REPO> --pattern <asset> --pattern <checksums>
+#     [--pattern ghshim-<...>] --dir <folder>
 # with the arguments in that order and <folder> an existing folder: it copies the release's two files
-# there and exits 0. With <dir>/stub/download.stderr present it prints that file on stderr and exits 1
+# there, and the third when the release holds it, as gh fails only when no pattern matches, and exits 0. With <dir>/stub/download.stderr present it prints that file on stderr and exits 1
 # instead. Any other arguments: one line on stderr, exit 1.
 # The download also adds <folder> to the folders it served. The tag form,
 #   api --hostname github.com repos/<FETCH_REPO>/git/ref/tags/v<version> --jq <FETCH_TAG_JQ>
@@ -30,10 +33,10 @@
 #   attestation verify <file> ... --signer-workflow github.com/<FETCH_REPO>/<signer>
 #     --source-ref <FETCH_SOURCE_REF> --format json --jq <FETCH_ATTESTED_JQ>
 # with <signer> the line of <dir>/stub/signer (fetch_stubs writes FETCH_SIGNER there), and <file> named as the
-# asset, in a folder it served, and cmp-equal to the release's asset. The asset is attested at the line of
+# asset or the shim, in a folder it served, and cmp-equal to the release's. Each is attested at the line of
 # <dir>/stub/attested (fetch_stubs writes FETCH_COMMIT there): the first form exits 0 when <commit> is
 # that line, and the second prints that line and exits 0. With <dir>/stub/attest.fail present both exit
-# 1 instead. The --version form, `--version` alone, prints `gh version <v> (2026-09-15)`,
+# 1 instead, for every file when it is empty, else only for the file whose name is its line. The --version form, `--version` alone, prints `gh version <v> (2026-09-15)`,
 # then its release URL, as gh prints them, and exits 0, with <v> the line of <dir>/stub/gh-version
 # (fetch_stubs writes FETCH_GH_MIN there; a test sets another).
 
@@ -82,12 +85,18 @@ if [ "$#" -eq 1 ] && [ "$1" = --version ]; then
   printf 'gh version %s (2026-09-15)\nhttps://github.com/cli/cli/releases/tag/v%s\n' "$gv" "$gv"
   exit 0
 fi
-if [ "$#" -eq 11 ] && [ "$1" = release ] && [ "$2" = download ] && [ "$3" = "v$v" ] && [ "$4" = --repo ] &&
+h= to=
+if [ "$#" -eq 11 ]; then to="${11}"; elif [ "$#" -eq 13 ] && [ "${10}" = --pattern ]; then h="${11}" to="${13}"; fi
+case "$h" in ''|ghshim-*) ;; *) to= ;; esac
+[ -z "$h" ] || [ "${12}" = --dir ] || to=
+[ -n "$h" ] || [ "${10-}" = --dir ] || to=
+if [ -n "$to" ] && [ "$1" = release ] && [ "$2" = download ] && [ "$3" = "v$v" ] && [ "$4" = --repo ] &&
    [ "$5" = "github.com/$REPO" ] && [ "$6" = --pattern ] && [ -n "$a" ] && [ "$7" = "$a" ] &&
-   [ "$8" = --pattern ] && [ -n "$s" ] && [ "$9" = "$s" ] && [ "${10}" = --dir ] && [ -d "${11}" ]; then
+   [ "$8" = --pattern ] && [ -n "$s" ] && [ "$9" = "$s" ] && [ -d "$to" ]; then
   if [ -f "$D/stub/download.stderr" ]; then "$CAT" "$D/stub/download.stderr" >&2; exit 1; fi
-  "$CP" "$D/release/$a" "$D/release/$s" "${11}/" || exit 1
-  printf '%s\n' "${11%/}" >> "$D/stub/served"
+  "$CP" "$D/release/$a" "$D/release/$s" "$to/" || exit 1
+  if [ -n "$h" ] && [ -f "$D/release/$h" ]; then "$CP" "$D/release/$h" "$to/" || exit 1; fi
+  printf '%s\n' "${to%/}" >> "$D/stub/served"
   exit 0
 fi
 if [ "$#" -eq 6 ] && [ "$1" = api ] && [ "$2" = --hostname ] && [ "$3" = github.com ] &&
@@ -95,13 +104,17 @@ if [ "$#" -eq 6 ] && [ "$1" = api ] && [ "$2" = --hostname ] && [ "$3" = github.
   read -r t < "$D/stub/tag" || exit 1
   printf '%s\n' "$t"; exit 0
 fi
-if [ "$#" -ge 13 ] && [ "$1" = attestation ] && [ "$2" = verify ] && [ -n "$a" ] && [ "${3##*/}" = "$a" ] &&
+if [ "$#" -ge 13 ] && [ "$1" = attestation ] && [ "$2" = verify ] && [ -n "$a" ] &&
    [ "$4" = --hostname ] && [ "$5" = github.com ] && [ "$6" = --repo ] && [ "$7" = "$REPO" ] &&
    [ "$8" = --signer-workflow ] && [ -n "$g" ] && [ "$9" = "github.com/$REPO/$g" ]; then
   served=
   while IFS= read -r f; do [ "$f" != "${3%/*}" ] || served=1; done 2>/dev/null < "$D/stub/served"
-  if [ -n "$served" ] && [ -f "$3" ] && "$CMP" -s "$3" "$D/release/$a"; then
-    [ ! -f "$D/stub/attest.fail" ] || exit 1
+  case "${3##*/}" in "$a"|ghshim-*) ;; *) served= ;; esac
+  if [ -n "$served" ] && [ -f "$3" ] && "$CMP" -s "$3" "$D/release/${3##*/}"; then
+    if [ -f "$D/stub/attest.fail" ]; then
+      only=; read -r only < "$D/stub/attest.fail"
+      [ -n "$only" ] && [ "$only" != "${3##*/}" ] || exit 1
+    fi
     read -r at < "$D/stub/attested" || exit 1
     if [ "$#" -eq 13 ] && [ "${10}" = --source-digest ] && [ "${12}" = --source-ref ] && [ "${13}" = "$SREF" ]; then
       [ "${11}" = "$at" ] || exit 1
@@ -137,6 +150,9 @@ fetch_release() {
   chmod 644 "$1/release/$2" || return 1   # so the stub's cp of it is not executable, as gh's download is not
   printf '%s  %s\n' "$(fetch_sum "$1/release/$2")" "$2" > "$1/release/$3"
   printf '%s\n' "$2" > "$1/stub/asset"; printf '%s\n' "$3" > "$1/stub/checksums"
+  [[ -n "${4:-}" ]] || return 0
+  printf '#!/bin/sh\necho "lean $*"\n' > "$1/release/$4"
+  printf '%s  %s\n' "$(fetch_sum "$1/release/$4")" "$4" >> "$1/release/$3"
 }
 
 fetch_uname() {

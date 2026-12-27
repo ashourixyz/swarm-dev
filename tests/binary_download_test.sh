@@ -5,11 +5,11 @@
 # GH_HOST=ghe.example.com and a PATH of the stubs in tests/binary_fetch_stubs.sh and only the programs the
 # download may start: dirname (for build.sh), uname, and sha256sum or shasum.
 #   A good release returns 0 and says nothing. The gh stub logged one call: the tag, the github.com repo,
-#     this platform's asset and SHA256SUMS as patterns, and the folder. The folder holds the fake release,
-#     and nothing else. Each of uname's mapped values picks its asset, and a binary-mode line passes.
+#     this platform's asset, SHA256SUMS and the gh shim's asset as patterns, and the folder. The folder holds
+#     the fake release, with the shim's asset when the release has one, and nothing else. Each of uname's mapped values picks its asset, and a binary-mode line passes.
 #   A copy whose build.sh --list names other values: gh is asked for those, and the sum is read from SUMS-X.
 #   Return 1 with one stderr line: a wrong sum; a line naming the asset with a suffix, or a prefix, and its
-#     true sum; the asset named twice; no scripts/build.sh; a --list this cannot read; no sum program; no
+#     true sum; the asset named twice; no scripts/build.sh; two ghshim lines for the platform; a --list this cannot read; no sum program; no
 #     folder.
 #   Return BINARY_CANNOT with one stderr line: uname reporting Linux riscv64; no gh on PATH; gh failing,
 #     the line quoting its first non-empty stderr line and not its second.
@@ -66,10 +66,11 @@ listing() { (cd "$1" && find . -print && find . -type f -exec cksum {} +) | LC_A
 # gh_calls / uname_calls: the stub's log since the last read, then emptied.
 gh_calls() { cat "${F}/log/gh" 2>/dev/null || true; rm -f "${F}/log/gh"; }
 uname_calls() { cat "${F}/log/uname" 2>/dev/null || true; rm -f "${F}/log/uname"; }
-# call <asset> <checksums> <dir>: the one gh call a good download makes.
+# call <asset> <checksums> <dir>: the one gh call a good download makes. It asks for the shim's asset, which
+# is <asset>'s name with ghshim for swarm, whether or not the release holds it.
 call() {
-  printf 'GH_HOST=%s release download v%s --repo github.com/%s --pattern %s --pattern %s --dir %s' \
-    "${HOST}" "${VERSION}" "${FETCH_REPO}" "$1" "$2" "$3"
+  printf 'GH_HOST=%s release download v%s --repo github.com/%s --pattern %s --pattern %s --pattern %s --dir %s' \
+    "${HOST}" "${VERSION}" "${FETCH_REPO}" "$1" "$2" "ghshim-${1#swarm-}" "$3"
 }
 
 # NOMARK: an xattr stub that lists no attribute. With uname reporting Darwin, binary_download checks the
@@ -131,6 +132,18 @@ check "a good release: the asset is the fake release" same "$(same_file "${D}/${
 check "a good release: the folder holds the two files and nothing else" "SHA256SUMS ${ASSET}" \
   "$(cd "${D}" && find . ! -name . -print | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
 
+# A release that holds the gh shim's asset too: the same call leaves it beside them, unchecked, as
+# binary_shim_install checks it, so a wrong sum for it fails nothing here.
+SHIM="ghshim-${OS}-${ARCH}"
+fetch_release "${F}" "${ASSET}" SHA256SUMS "${SHIM}" || exit 1
+printf '%s  %s\n' "${SUM}" "${ASSET}" "${ZERO}" "${SHIM}" > "${F}/release/SHA256SUMS"
+dl "a release with the shim's asset" "${STUBS}:${TOOLS}" "${C}"
+check "a release with the shim's asset: returns 0 and says nothing" "0|" "${rc}|${err}"
+check "a release with the shim's asset: gh logged one call" "$(call "${ASSET}" SHA256SUMS "${D}")" "$(gh_calls)"
+check "a release with the shim's asset: the folder holds it, not executable" "same|no" \
+  "$(same_file "${D}/${SHIM}" "${F}/release/${SHIM}")|$([[ -x "${D}/${SHIM}" ]] && echo yes || echo no)"
+fetch_release "${F}" "${ASSET}" SHA256SUMS || exit 1
+
 # A line in sha256sum's binary mode (<hex> *<name>) passes too.
 printf '%s *%s\n' "${SUM}" "${ASSET}" > "${F}/release/SHA256SUMS"
 dl "a binary-mode line" "${STUBS}:${TOOLS}" "${C}"
@@ -148,7 +161,8 @@ fetch_uname "${F}"
 
 # A copy whose build.sh --list names swarm-<os>-<arch>-x and SUMS-X.
 CX="${ROOT}/copy-x"; mkdir -p "${CX}/scripts"
-sed -e 's/^CHECKSUMS=SHA256SUMS$/CHECKSUMS=SUMS-X/' -e 's/^\(  echo "swarm-.*\)"$/\1-x"/' \
+# shellcheck disable=SC2016 # build.sh's own $1
+sed -e 's/^CHECKSUMS=SHA256SUMS$/CHECKSUMS=SUMS-X/' -e 's/^\(  echo "$1-.*\)"$/\1-x"/' \
   "${REPO}/scripts/build.sh" > "${CX}/scripts/build.sh"
 xlist="$(bash "${CX}/scripts/build.sh" --list)"
 check "the SUMS-X copy's --list names ${ASSET}-x and SUMS-X" "asset${T}${OS}/${ARCH}${T}${ASSET}-x|checksums${T}SUMS-X${T}sha256" \
@@ -208,6 +222,11 @@ list_case "--list with a sha512 checksums line" "printf '%s\n' '${A}' 'checksums
 list_case "--list with no asset line" "printf '%s\n' '${S}'" "--list has no asset line"
 list_case "--list with two asset lines for linux/amd64" "printf '%s\n' '${A}' '${A}' '${S}'" \
   "--list has 2 asset lines for linux/amd64"
+list_case "--list with two ghshim asset lines for linux/amd64" \
+  "printf '%s\n' '${A}' 'asset${T}linux/amd64${T}ghshim-linux-amd64' 'asset${T}linux/amd64${T}ghshim-2' '${S}'" \
+  "--list has 2 ghshim asset lines for linux/amd64"
+list_case "--list naming a glob as the shim's asset" "printf '%s\n' '${A}' 'asset${T}linux/amd64${T}ghshim-*' '${S}'" \
+  "--list names 'ghshim-*', which is not a plain file name"
 list_case "--list naming a glob as the asset" "printf '%s\n' 'asset${T}linux/amd64${T}swarm-*' '${S}'" \
   "--list names 'swarm-*', which is not a plain file name"
 list_case "--list naming a glob as the checksum file" "printf '%s\n' '${A}' 'checksums${T}SHA*${T}sha256'" \

@@ -1644,7 +1644,7 @@ changes every project gets on upgrade and names the infrafactory build they were
 none. With `merge = agent` the
 lead merges it with `swarm.sh merge --release` and checks that the tag and the GitHub release
 exist.
-For swarm-dev's own repo, merge also checks that the release has its five files uploaded and that `prerelease` is at the tag's commit.
+For swarm-dev's own repo, merge also checks that the release has its nine files uploaded and that `prerelease` is at the tag's commit.
 With `merge = human` it waits on your merge.
 In swarm-dev's own repo, while main's CI on a release PR's base still runs, the PR's CI gate (`scripts/board-only.sh`) reads it up to 5 times, 4 minutes apart, and skips the PR's jobs only if it turns green while main's tip is still the base; a red check, a failed or slow read, a moved tip or a fifth read still waiting runs every job.
 Each of those reads costs at most two GitHub reads: once the base has more than 100 check runs, the gate judges them by GitHub's count of each state, read in one GraphQL query, and does not page through them.
@@ -1732,7 +1732,7 @@ that warning it updates nothing, and prints `refused: the release ships commits 
 read, so the plugin was not updated`, followed by what to run once they are checked. Otherwise it
 waits up to 10 minutes (`SWARM_RELEASE_WAIT`) for the release to be done.
 A release counts done only when the tag `v<new>` is on the merge commit or a later commit of the base, its GitHub release is published, every file is uploaded and `prerelease` is at the tag's commit.
-The files are the five that `scripts/build.sh --list` names (the four binaries and `SHA256SUMS`), each matched by exact name and in state `uploaded`.
+The files are the nine that `scripts/build.sh --list` names (`swarm` and `ghshim`, each for four platforms, and `SHA256SUMS`), each matched by exact name and in state `uploaded`.
 release.yml moves `prerelease` last, so the branch must be exactly at the tag's commit: a branch past it means a later release has moved it on.
 Then it runs `claude plugin marketplace
 update <marketplace>` and `claude plugin update <plugin>@<marketplace>`, 5 minutes at most each.
@@ -1773,12 +1773,12 @@ next project. Neither these warnings nor the refusal above changes merge's exit 
 ### The build check
 
 In swarm-dev's own repo, the `build-check` job (`.github/workflows/build-check.yml`) runs on every pull request and merge group.
-On a PR that changes `.claude-plugin/plugin.json`, as a release PR does, it runs `scripts/build.sh` to build the four binaries `scripts/build.sh --list` names.
+On a PR that changes `.claude-plugin/plugin.json`, as a release PR does, it runs `scripts/build.sh` to build the eight binaries `scripts/build.sh --list` names.
 It then checks that `dist/` holds exactly those files and `SHA256SUMS`, and that `sha256sum -c SHA256SUMS` passes.
-A platform that fails to build turns it red, and its error names that platform.
+A binary that fails to build turns it red, and its error names the program and the platform.
 On any other PR or merge group it skips its build steps and still reports green, with the log line `build check: skipped: the PR does not change .claude-plugin/plugin.json`.
 It builds when it cannot tell: when the event has no base SHA, or the diff against the base fails or names no file.
-It does not run on a push to `main`, where `go.yml`'s build-contract step already builds the four and checks their sums.
+It does not run on a push to `main`, where `go.yml`'s build-contract step already builds the eight and checks their sums.
 Its only permission is `contents: read`.
 
 ### The speed check
@@ -1848,7 +1848,7 @@ A push with no bump plans `none` and makes no gh call, so it publishes nothing a
 
 The `build` job has only `contents: read`.
 Its token cannot see a draft release, so its plan decides only whether to build.
-When that plan names `attach`, the job builds the four binaries with `scripts/build.sh`.
+When that plan names `attach`, the job builds the eight binaries with `scripts/build.sh`: `swarm`, and `ghshim`, the gh shim's lean binary, each for four platforms.
 It checks that `dist/` holds exactly the files `scripts/build.sh --list` names, that `SHA256SUMS` lists each binary, and that `sha256sum -c` passes.
 It then uploads `dist/` as an artifact kept for one day.
 
@@ -1856,10 +1856,10 @@ The `publish` job runs only when the build job's plan is not `none`.
 It alone has `contents: write`, `id-token: write` and `attestations: write`.
 It runs plan again with its write token and takes only the steps that this plan prints, in this order:
 
-1. With `attach`: download the build job's artifact, check it as the build job did, and attest the four binaries.
+1. With `attach`: download the build job's artifact, check it as the build job did, and attest the eight binaries.
    All three come before the draft, so a bad artifact leaves no draft.
 2. `draft`: `gh release create v<version> --draft --target <commit> --generate-notes`.
-3. `attach`: upload the four binaries and `SHA256SUMS` to the draft with `--clobber`, replacing any file it holds.
+3. `attach`: upload the eight binaries and `SHA256SUMS` to the draft with `--clobber`, replacing any file it holds.
    It fails if the release is no longer a draft.
 4. `publish`: `gh release edit v<version> --draft=false`, which creates the tag `v<version>` on the commit.
    It fails if the tag is not on the commit.

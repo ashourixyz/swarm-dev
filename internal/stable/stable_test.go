@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -69,7 +70,7 @@ var stableTestGoodCert = answersTestCert(answersTestQ(answersTestSigner), answer
 	answersTestQ(answersTestCommit))
 
 // stableTestFacts are a good tag's facts. Each answer is parsed by its parser from text shaped as the
-// real one: the contract as scripts/build.sh --list prints it, a release of its four binaries and
+// real one: the contract as scripts/build.sh --list prints it, a release of its eight binaries and
 // SHA256SUMS, one good attestation per binary, ls-remote with stable behind the tag and prerelease on
 // it, the real repo's four rulesets and a compare of ahead.
 func stableTestFacts(t *testing.T) Facts {
@@ -163,7 +164,8 @@ const (
 
 func TestBefore(t *testing.T) {
 	stableSigner := stableTestWorkflow("release.yml")
-	others := []string{"swarm-darwin-arm64", "swarm-darwin-amd64", "swarm-linux-arm64"}
+	others := []string{"swarm-darwin-arm64", "swarm-darwin-amd64", "swarm-linux-arm64",
+		"ghshim-darwin-arm64", "ghshim-darwin-amd64", "ghshim-linux-arm64", "ghshim-linux-amd64"}
 	cases := []struct {
 		name   string
 		change func(t *testing.T, f *Facts)
@@ -193,6 +195,8 @@ func TestBefore(t *testing.T) {
 			[]Miss{{MissDraft, "the release of v0.47.3 is a draft"}}},
 		{"a binary missing from the release", func(_ *testing.T, f *Facts) { stableTestDrop(f, stableTestBin) },
 			[]Miss{{MissAsset, "the release has no swarm-linux-amd64, the binary the contract names for linux/amd64"}}},
+		{"a ghshim missing from the release", func(_ *testing.T, f *Facts) { stableTestDrop(f, "ghshim-linux-amd64") },
+			[]Miss{{MissAsset, "the release has no ghshim-linux-amd64, the binary the contract names for linux/amd64"}}},
 		{"a binary not uploaded", func(t *testing.T, f *Facts) { stableTestAsset(t, f, stableTestBin).State = "open" },
 			[]Miss{{MissNotUploaded, `swarm-linux-amd64's state is "open", not uploaded`}}},
 		{"no SHA256SUMS in the release", func(_ *testing.T, f *Facts) { stableTestDrop(f, stableTestSums) },
@@ -209,8 +213,8 @@ func TestBefore(t *testing.T) {
 			", but the release's digest is " + stableTestOtherSha}}},
 		{"SHA256SUMS's download that differs from its digest", func(t *testing.T, f *Facts) {
 			stableTestAsset(t, f, stableTestSums).Sha256 = stableTestOtherSha
-		}, []Miss{{MissDigest, "the download of SHA256SUMS has sha256 " + stableTestSha(stableTestSumsText(append(
-			append([]string{}, others...), stableTestBin))) + ", but the release's digest is " + stableTestOtherSha}}},
+		}, []Miss{{MissDigest, "the download of SHA256SUMS has sha256 " + stableTestSha(stableTestSumsText(slices.Insert(
+			slices.Clone(others), 3, stableTestBin))) + ", but the release's digest is " + stableTestOtherSha}}},
 		{"a digest that differs from SHA256SUMS", func(t *testing.T, f *Facts) {
 			stableTestSetSums(t, f, stableTestSumsText(others)+stableTestOtherSha+"  "+stableTestBin+"\n")
 		}, []Miss{{MissSums, "swarm-linux-amd64 has sha256 " + stableTestBinSha(stableTestBin) +
@@ -228,7 +232,7 @@ func TestBefore(t *testing.T) {
 			[]Miss{{MissSumsUnreadable, "SHA256SUMS is empty"}}},
 		{"a SHA256SUMS line with one space", func(t *testing.T, f *Facts) {
 			stableTestSetSums(t, f, stableTestSumsText(others)+stableTestBinSha(stableTestBin)+" "+stableTestBin+"\n")
-		}, []Miss{{MissSumsUnreadable, "SHA256SUMS line 4 is not a sha256sum line: \"" +
+		}, []Miss{{MissSumsUnreadable, "SHA256SUMS line 8 is not a sha256sum line: \"" +
 			stableTestBinSha(stableTestBin) + " " + stableTestBin + "\""}}},
 		{"a SHA256SUMS sum in capitals", func(t *testing.T, f *Facts) {
 			stableTestSetSums(t, f, strings.ToUpper(stableTestBinSha(stableTestBin))+"  "+stableTestBin+"\n")

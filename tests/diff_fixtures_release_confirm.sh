@@ -15,7 +15,7 @@
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, H1 and the rest
 
 # RC_FILES: the files scripts/build.sh --list names, which each release must hold.
-RC_FILES="SHA256SUMS swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64"
+RC_FILES="SHA256SUMS ghshim-darwin-amd64 ghshim-darwin-arm64 ghshim-linux-amd64 ghshim-linux-arm64 swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64"
 
 # rc_release <draft> <name>:<state>... — v1.3.0's GitHub release as gh reads it: a draft or not, with
 # these assets.

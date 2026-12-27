@@ -283,7 +283,7 @@ scripts/              test.sh (the make test runner), select-tests.sh and select
                       through bin/lib/clock.py), pre-commit, board-only.sh
                       lint also fails a comment in bin/ or tests/ shell that holds a ' inside a quoted
                       program or a multi-line $( ) or <( )
-scripts/build.sh      the release contract: builds the four swarm-<os>-<arch> binaries and SHA256SUMS into dist/;
+scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
 tests/                *_test.sh, run by make test; doc_check_test.sh checks the docs name only what swarm.sh has
 docs/method.md        the method; change it when behaviour changes
@@ -530,7 +530,7 @@ Action to a commit SHA, with `persist-credentials: false` and read-only permissi
 the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`; `test` passes when its 14 `test-shard` jobs do (`SHARD=i/N` runs one locally).
 The `shellcheck` job checks only the changed shell files on a PR, and every shell file in the merge queue and on a push to `main`.
 `go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, go test and the Go layer checks.
-`build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the four binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
+`build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs `go test ./...` and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
 The merge queue's run skips `TestBashCompare` (the Go against bash over the whole board, about 4 minutes on macOS) to stay under 3 minutes, and the run on `main` keeps it.
 Nothing is cached: a warm Go build cache did not shorten the run.
@@ -548,7 +548,7 @@ release through `/swarm-dev:swarm`'s release arm and `swarm.sh merge --release`:
 `.claude-plugin/plugin.json` and nothing else. `claude plugin update` fetches nothing while the version is
 unchanged. No story PR bumps it, and a story PR without a bump is not a review finding. Merging a version
 bump to `main` publishes the release and its `v<version>` tag (`.github/workflows/release.yml`).
-The workflow attaches the four binaries and `SHA256SUMS`, then moves `prerelease`.
+The workflow attaches the eight binaries (`swarm` and `ghshim`, each for four platforms) and `SHA256SUMS`, then moves `prerelease`.
 It never moves `stable`; the lead does that when the stage ends.
 A merge without a bump publishes nothing. Before a release, bring AGENTS.md, README.md, docs/ and commands/ in
 line with everything merged since the last tag. `merge --release` refuses the bump while `bin/`,

@@ -219,7 +219,12 @@ Each version fetches its own binary once:
    A binary signed for another release fails this check, even under this release's name with its sum in `SHA256SUMS`.
 4. swarm.sh moves the binary to `swarm` in the plugin folder, then removes the `.fetch-<pid>` folder.
 
-Later calls find `swarm` there and check nothing again, except on macOS, where every call checks it for the quarantine mark.
+The same download fetches `ghshim`, the small binary that swarm-dev's gh-shim runs for each gh call.
+swarm.sh puts it through the same checks and moves it in beside `swarm`.
+When the release has no `ghshim`, or it fails a check, swarm.sh installs `swarm` without it, and gh calls run `swarm` in its place, a few milliseconds slower each.
+A failed check prints one line that starts `binary: the gh shim's binary`, and the command goes on.
+
+Later calls find `swarm` there and check nothing again, except on macOS, where every call checks it, and `ghshim`, for the quarantine mark.
 The fetch runs the real `gh`, past swarm-dev's gh-shim, and needs gh 2.68.0 or newer, logged in.
 A git checkout of swarm-dev never fetches: it builds the binary from its own tree.
 Nor does a copy of the source with no `.git` (one with `go.mod` and `cmd/swarm/`) outside Claude Code's plugin folder, such as a worktree copied to prove a mutation: it builds from its tree too, and rebuilds a `swarm` older than its Go files.
@@ -250,11 +255,13 @@ What each line means:
 - `could not make` or `could not move`: the plugin folder is not writable.
 - `is a folder`: something left a folder named `swarm` in the plugin folder. Remove it.
 - `carries macOS's quarantine mark`: macOS puts this mark on a file that a browser, AirDrop or a mail app writes, and swarm.sh will not run a binary that has it. It checks the download, and on every call it checks the `swarm` file in the plugin folder, as copying the plugin folder can add the mark later. Delete that `swarm` file and run the command again: the call downloads and checks a new copy. If the download itself had the mark, run the command again, and report it if it fails the same way. A line that says `/usr/bin/xattr is not an executable file`, or that it `could not list the extended attributes`, means swarm.sh could not check for the mark, so it did not run the binary.
+  A line that names the `ghshim` file beside it means that file has the mark. Delete it and run the command again: gh calls then run `swarm` in its place.
+- `the gh shim's binary, <name>, was not installed`: the download's `ghshim` failed the check the line names, and the command went on with `swarm` alone. To fetch both again, delete the `swarm` file in the plugin folder and run any `swarm.sh` command.
 
 A fetch stopped by Ctrl-C or a TERM removes its `.fetch-<pid>` folder.
 A KILL leaves the folder with the downloaded files in it, none of them executable.
 No call runs them, the next call fetches again, and you can delete the folder.
-Two calls at once each fetch into a folder of their own, then move a checked binary into place, so both run a whole binary.
+Two calls at once each fetch into a folder of their own, then move their checked binaries into place, so both run a whole binary.
 
 ## Offline
 

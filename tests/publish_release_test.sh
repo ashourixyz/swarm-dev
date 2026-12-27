@@ -8,7 +8,7 @@
 # with no tag, no release and the branch behind writes draft attach publish move and tag=v<version>,
 # with BEFORE all zeros or empty too; with the branch at the pushed commit or past it, the same without
 # move. A release that exists is finished: the tag at the pushed commit and a published release holding
-# the five files scripts/build.sh --list names writes move with the branch behind, and none with it at
+# the nine files scripts/build.sh --list names writes move with the branch behind, and none with it at
 # the commit or past it; no tag and a draft of the pushed commit holding two of them writes attach
 # publish move, on the list's first page or its second. Every refusal prints exactly its one line,
 # writes nothing and exits 1: with no gh call, a version that is not MAJOR.MINOR.PATCH (a newline at its
@@ -80,7 +80,7 @@ TAG_PATH=repos/o/r/git/ref/tags/v1.1.0
 REF_PATH=repos/o/r/git/ref/heads/prerelease
 CMP_PATH="repos/o/r/compare/${BASE}...${BUMP}"
 REL_PATH='repos/o/r/releases?per_page=100'
-# The five files a release holds, one a line, read from scripts/build.sh --list as plan reads them (each
+# The nine files a release holds, one a line, read from scripts/build.sh --list as plan reads them (each
 # asset, then the checksums file), never a copy of it.
 FILES="$("${REPO}/scripts/build.sh" --list | awk -F'\t' '$1 == "asset" { print $3 } $1 == "checksums" { print $2 }')"
 SUMS="${FILES##*$'\n'}"
@@ -201,13 +201,13 @@ refused "a tag at the pushed commit with only a draft refuses" \
   "the tag v1.1.0 is at ${BUMP:0:7} with no published release (a draft), and plan publishes only a release whose tag does not exist yet"
 
 # A release that a failed run left: the tag at the pushed commit, and its published release holding all
-# five files, with the branch behind, at the commit and past it.
-# shellcheck disable=SC2086 # FILES splits into its five names
+# nine files, with the branch behind, at the commit and past it.
+# shellcheck disable=SC2086 # FILES splits into its nine names
 ALL="$(release v1.1.0 false "${BUMP}" ${FILES})"
 fixtures
 tag_at commit "${BUMP}"; on_page 1 "${ALL}"
 plan "${BUMP}"
-planned "the tag at the pushed commit with a published release holding all five files and the branch behind moves" move
+planned "the tag at the pushed commit with a published release holding all nine files and the branch behind moves" move
 echo '{"status": "identical"}' > "$(fx "${CMP_PATH}")"
 plan "${BUMP}"
 planned "the same release with the branch at the pushed commit plans none" none
@@ -217,12 +217,12 @@ planned "the same release with the branch past the pushed commit plans none" non
 
 fixtures
 tag_at commit "${BUMP}"
-# shellcheck disable=SC2086 # FILES splits into its five names, all but the checksums file
+# shellcheck disable=SC2086 # FILES splits into its nine names, all but the checksums file
 on_page 1 "$(release v1.1.0 false "${BUMP}" ${FILES%$'\n'*})"
 plan "${BUMP}"
 refused "a published release missing a file refuses" \
   "v1.1.0's published release lacks ${SUMS}, and plan never writes to a published release"
-# shellcheck disable=SC2086 # FILES splits into its five names, the checksums file last
+# shellcheck disable=SC2086 # FILES splits into its nine names, the checksums file last
 on_page 1 "$(release v1.1.0 false "${BUMP}" ${FILES%$'\n'*} "${SUMS}:open")"
 plan "${BUMP}"
 refused "a published release whose checksums file is not uploaded yet refuses" \
@@ -233,14 +233,14 @@ plan "${BUMP}"
 refused "a published release with no tag refuses" \
   "v1.1.0 has a published release but no tag, and plan never writes to a published release"
 
-# A draft that a failed run left: no tag, and a draft of the pushed commit holding two of the five files.
+# A draft that a failed run left: no tag, and a draft of the pushed commit holding two of the nine files.
 FIRST_TWO="$(head -n 2 <<< "${FILES}")"
 # shellcheck disable=SC2086 # FIRST_TWO splits into its two names
 TWO="$(release v1.1.0 true "${BUMP}" ${FIRST_TWO})"
 fixtures
 on_page 1 "${TWO}"
 plan "${BUMP}"
-planned "no tag and a draft of the pushed commit holding two of the five files attaches, publishes and moves" \
+planned "no tag and a draft of the pushed commit holding two of the nine files attaches, publishes and moves" \
   "attach publish move"
 fixtures
 on_page 2 "${TWO}"

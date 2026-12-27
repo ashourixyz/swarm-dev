@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # binary_quarantine_test.sh — macOS's quarantine mark (com.apple.quarantine) on the swarm binary stops the
 # call in one line and runs nothing: binary_quarantined in bin/lib/binary.sh, which binary_download runs on
-# the asset after its checksum, and binary_present on <root>/swarm on every call on macOS.
+# the asset after its checksum, binary_shim_install on the gh shim's asset, and binary_present on
+# <root>/swarm, and on <root>/ghshim when it is there, on every call on macOS.
 # The lib cases source binary.sh in a new bash, with BINARY_XATTR set after sourcing to a stub that logs
 # each start and lists attribute names as `xattr <file>` does: the mark among others (marked), others
 # only, one a longer name that starts with the mark's (unmarked), or exits 1 as a failed read does
@@ -12,7 +13,10 @@
 #     Reporting Linux, marked returns 0 and starts no xattr.
 #   binary_present, with OSTYPE set in the inner bash: darwin and marked returns 2 with one line; unmarked
 #     0; failing and missing 2 with one line. linux-gnu and marked returns 0, and no file returns 1,
-#     neither starting xattr.
+#     neither starting xattr. With a ghshim beside it, each is checked, and a mark on the ghshim alone
+#     returns 2 with one line naming it.
+#   binary_shim_install on a marked asset with a good sum: one line naming the mark, no <root>/ghshim, and
+#     no attestation asked for.
 #   binary_ensure on a present marked file, OSTYPE darwin: returns 1 with one line, exports no SWARMDEV_BIN,
 #     and the gh stub logs no call.
 # The real-mark cases run a no-.git copy's swarm.sh config from a project, with the stubs first on PATH,
@@ -155,6 +159,28 @@ check "binary_present, linux: no xattr start" "" "$(xlog)"
 lib "${X}/marked" 'OSTYPE=darwin24; binary_present "$1"' "${ROOT}/no-copy"
 check "binary_present, no file: returns 1 and says nothing" "1||" "${rc}|${out}|${err}"
 check "binary_present, no file: no xattr start" "" "$(xlog)"
+# A ghshim beside it, and a stub that lists the mark for a ghshim alone.
+cp "${BUILT}" "${B}/ghshim"
+printf '#!/bin/sh\necho "$*" >> "%s"\ncase "$1" in */ghshim*) echo %s ;; esac\n' "${XLOG}" "${MARK}" > "${X}/shim-marked"; chmod +x "${X}/shim-marked"
+lib "${X}/shim-marked" 'OSTYPE=darwin24; binary_present "$1"' "${B}"
+one_line "binary_present, darwin, a marked ghshim: refused" 2 "${B}/ghshim carries macOS's quarantine mark (${MARK}), so swarm.sh did not run it: delete it and run the command again: gh calls then run ${B}/swarm in its place"
+check "binary_present, darwin, a ghshim: xattr ran once on each" "${B}/swarm|${B}/ghshim" "$(xlog | paste -sd '|' -)"
+lib "${X}/unmarked" 'OSTYPE=darwin24; binary_present "$1"' "${B}"
+check "binary_present, darwin, an unmarked ghshim: returns 0 and says nothing" "0||" "${rc}|${out}|${err}"
+xlog > /dev/null
+lib "${X}/marked" 'OSTYPE=linux-gnu; binary_present "$1"' "${B}"
+check "binary_present, linux, a ghshim: returns 0 and starts no xattr" "0|" "${rc}|$(xlog)"
+rm -f "${B}/ghshim"
+
+# --- binary_shim_install, on a marked asset whose sum is good.
+SD="${ROOT}/shim-dl"; SR="${ROOT}/shim-root"; mkdir -p "${SD}" "${SR}"; rm -f "${F}/log/gh"
+echo shim > "${SD}/ghshim-darwin-arm64"
+printf '%s  ghshim-darwin-arm64\n' "$(fetch_sum "${SD}/ghshim-darwin-arm64")" > "${SD}/${SUMS}"
+lib "${X}/shim-marked" 'binary_shim_install "$@"' "${SR}" "${VERSION}" "${SD}" ghshim-darwin-arm64 darwin "${SUMS}" "${FETCH_SIGNER}"
+one_line "binary_shim_install, darwin, marked" 0 "${SD}/ghshim-darwin-arm64 carries macOS's quarantine mark (${MARK}), so swarm.sh did not run it: it was not installed"
+check "binary_shim_install, darwin, marked: no <root>/ghshim, and no gh call" "none|" \
+  "$([[ -e "${SR}/ghshim" ]] && echo there || echo none)|$(cat "${F}/log/gh" 2>/dev/null || true)"
+xlog > /dev/null
 lib "${X}/marked" 'OSTYPE=darwin24; unset SWARMDEV_BIN; rc=0; binary_ensure "$1" || rc=$?; echo "SWARMDEV_BIN=${SWARMDEV_BIN-unset}"; exit "${rc}"' "${B}"
 check "binary_ensure, darwin, a marked present file: returns 1 and exports no SWARMDEV_BIN" "1|SWARMDEV_BIN=unset" "${rc}|${out}"
 check "binary_ensure, darwin, a marked present file: one stderr line naming the mark" "1|yes" "$(lines "${err}")|$(has "quarantine mark (${MARK})" "${err}")"
@@ -219,7 +245,8 @@ if [ "$1 $2" = "attestation verify" ]; then
 fi
 "$S/gh" "$@" || exit $?
 [ "$1 $2" = "release download" ] || exit 0
-read -r a < "$F/stub/asset" && "$X" -w "$M" "$V" "${11}/$a"
+for d; do :; done   # the folder, the last argument
+read -r a < "$F/stub/asset" && "$X" -w "$M" "$V" "$d/$a"
 MARK_GH
   chmod +x "${W}/gh"
   RUN_PATH="${STUBS}:${PATH}"

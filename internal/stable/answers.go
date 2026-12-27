@@ -122,7 +122,7 @@ var answersWorkflowExts = []string{".yml", ".yaml"}
 // Contract is the release contract scripts/build.sh --list prints. It keeps every name the contract
 // gives, so no name of it is kept in Go.
 type Contract struct {
-	Assets    []ContractAsset // one per platform, in the contract's order; never empty
+	Assets    []ContractAsset // one per program and platform, in the contract's order; never empty
 	Checksums string          // the checksum file's name, a file in sha256sum's format
 	Signer    string          // the workflow that signs each binary's attestation, a path in the repo
 }
@@ -134,22 +134,23 @@ type ContractAsset struct {
 }
 
 // ParseContract reads scripts/build.sh --list. Every line must be one of the three kinds with its
-// fields, and every name a plain file name that no other line names. It is an error when no asset
-// line, or other than one checksums line or one signer line, is there.
+// fields, and every name a plain file name that no other line names. A platform has at most one asset
+// of each program, the part of a name before its first -, as swarm-linux-amd64 and ghshim-linux-amd64
+// have. It is an error when no asset line, or other than one checksums line or one signer line, is there.
 func ParseContract(text []byte) (Contract, error) {
 	if answersEmpty(text) {
 		return Contract{}, answersFail(ContractAnswer, answersWhole+" is empty")
 	}
 	var c Contract
 	sums, signers := 0, 0
-	names, platforms := map[string]bool{}, map[string]bool{}
+	names, builds := map[string]bool{}, map[string]bool{}
 	for n, line := range answersLines(text) {
 		f := strings.Split(line, "\t")
 		where := "line " + strconv.Itoa(n+1)
 		var err error
 		switch f[0] {
 		case answersAssetKind:
-			err = answersContractAsset(&c, f, where, names, platforms)
+			err = answersContractAsset(&c, f, where, names, builds)
 		case answersChecksumsKind:
 			sums++
 			err = answersContractSums(&c, f, where, names)
@@ -197,8 +198,8 @@ func answersName(name, where string, names map[string]bool) error {
 	return nil
 }
 
-// answersContractAsset adds asset line f to c.
-func answersContractAsset(c *Contract, f []string, where string, names, platforms map[string]bool) error {
+// answersContractAsset adds asset line f to c. builds holds each program and platform seen.
+func answersContractAsset(c *Contract, f []string, where string, names, builds map[string]bool) error {
 	if err := answersFields(f, answersAssetFields, where); err != nil {
 		return err
 	}
@@ -207,13 +208,15 @@ func answersContractAsset(c *Contract, f []string, where string, names, platform
 	if !ok || !answersPlainName(goos) || !answersPlainName(goarch) {
 		return answersFail(ContractAnswer, where+" names the platform "+answersShow(platform)+", not <os>/<arch>")
 	}
-	if platforms[platform] {
-		return answersFail(ContractAnswer, where+" names the platform "+answersShow(platform)+", which an earlier line names")
-	}
-	platforms[platform] = true
 	if err := answersName(name, where, names); err != nil {
 		return err
 	}
+	program, _, _ := strings.Cut(name, "-")
+	build := program + " " + platform // a plain name holds no space
+	if builds[build] {
+		return answersFail(ContractAnswer, where+" names the platform "+answersShow(platform)+" for "+program+", which an earlier line names")
+	}
+	builds[build] = true
 	c.Assets = append(c.Assets, ContractAsset{Platform: platform, Name: name})
 	return nil
 }

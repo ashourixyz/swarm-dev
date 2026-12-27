@@ -54,7 +54,7 @@ NEW="${CLAUDE_CONFIG_DIR}/plugins/cache/swarm-dev/swarm-dev/1.3.0/bin/swarm.sh"
 mkdir -p "${NEW%/*}"
 # shellcheck disable=SC2016 # expanded when the stub runs
 printf '#!/bin/sh\necho "${SWARM_PROJECT} $*" >> "%s"\n' "${ROOT}/upgrade.log" > "${NEW}"; chmod +x "${NEW}"
-FIVE="SHA256SUMS swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64"
+NINE="SHA256SUMS ghshim-darwin-amd64 ghshim-darwin-arm64 ghshim-linux-amd64 ghshim-linux-arm64 swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64"
 
 # qread <file> <state> <in queue> <merge commit|-> [reason] — one graphql read of PR <n> in the queue,
 # its head ${H1}; a reason is a removal from the queue a minute from now (after the enqueue).
@@ -80,12 +80,12 @@ queue_release() {
   qread "${FX}/queue.1" OPEN true -; qread "${FX}/queue.2" MERGED false "${M}"
   rm -f "${ROOT}/claude.log" "${ROOT}/upgrade.log" "${ROOT}/at-lock"
 }
-# own_queue_release — queue_release in the plugin's own repo, its tag v1.3.0 on ${M} with the five
+# own_queue_release — queue_release in the plugin's own repo, its tag v1.3.0 on ${M} with the nine
 # files uploaded and prerelease there; a tag on a later commit of main would pass the direct path.
 own_queue_release() {
   queue_release; echo "{\"nameWithOwner\":\"${OWN_REPO}\"}" > "${FX}/origin"
   printf '{"object":{"sha":"%s"}}' "${M}" > "${FX}/tagref"; echo '{"status":"behind"}' > "${FX}/compare.main"
-  local a l=""; for a in ${FIVE}; do l+="${l:+,}{\"name\":\"${a}\",\"state\":\"uploaded\"}"; done
+  local a l=""; for a in ${NINE}; do l+="${l:+,}{\"name\":\"${a}\",\"state\":\"uploaded\"}"; done
   echo "{\"assets\":[${l}],\"draft\":false}" > "${FX}/release"
   printf '{"object":{"sha":"%s"}}' "${M}" > "${FX}/preref"
 }
