@@ -37,12 +37,12 @@ SWARM_FIX_MAIN_LOG_SECONDS	setting	cmd/swarm/fix_main.go cmd/swarm/fix_notes.go 
 SWARM_FLOW_SECTIONS	handoff	internal/flow/flow.go
 SWARM_FORBID_PROJECT	seam	bin/swarm.sh internal/events/events.go internal/frame/build.go internal/frame/testdata/build/frames.txt internal/leadstop/verdict.go
 SWARM_GH_CACHE	setting	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go cmd/swarm/release_reads.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/framefields/fields.go internal/ghcache/files.go
-SWARM_GH_CALLER	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh cmd/swarm/lead_cmd.go cmd/swarm/lead_rename.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/lead-stop.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/nextpane/lead_agents.go
-SWARM_GH_ETAG	handoff	bin/gh-shim/gh bin/lib/merge.sh cmd/swarm/gh_env.go internal/ghshim/testdata/cond/record.sh
+SWARM_GH_CALLER	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh cmd/swarm/lead_cmd.go cmd/swarm/lead_rename.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/lead-stop.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/nextpane/lead_agents.go
+SWARM_GH_ETAG	handoff	bin/lib/merge.sh cmd/ghshim/shim/shim.go cmd/swarm/gh_env.go internal/ghshim/testdata/cond/record.sh
 SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
-SWARM_GH_LOG	handoff	bin/gh-shim/gh bin/lib/agents.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/flow/testdata/context.json
-SWARM_GH_LOG_KEEP	seam	bin/gh-shim/gh
-SWARM_GH_RATE	handoff	bin/gh-shim/gh cmd/swarm/gh_env.go
+SWARM_GH_LOG	handoff	bin/lib/agents.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/flow/testdata/context.json
+SWARM_GH_LOG_KEEP	seam	cmd/ghshim/shim/shim.go
+SWARM_GH_RATE	handoff	cmd/ghshim/shim/shim.go
 SWARM_GH_STATE	handoff	bin/lib/report.py internal/flow/context.go internal/flow/testdata/context.json internal/report/gh.go internal/sections/flow.go
 SWARM_GH_SHIM_DEPTH	handoff	bin/gh-shim/gh cmd/ghshim/shim/shim.go
 SWARM_GH_TRIM_EVERY	seam	cmd/ghshim/shim/shim.go
