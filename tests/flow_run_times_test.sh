@@ -7,7 +7,7 @@
 # from before dash was deleted, counts nowhere. Then status and next each append one row to
 # .swarm/run-times.tsv (start, command, seconds, load) and no events.tsv line, in a small fixture
 # project A (one active epic, one ready story; herdr and gh stubbed to fail). _step and wait --lead 0
-# append none. A run whose clock (now_ms) fails still exits as it would, with no row. TZ is UTC.
+# append none. A run that cannot write its row still exits as it would and says nothing of it. TZ is UTC.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -116,13 +116,12 @@ sw _step
 sw wait --lead 0
 check "_step and wait --lead 0 leave no row" "$(rows "${times_a}")" ""
 
-# A python3 whose clock call (now_ms's) fails: next still exits 0 with its step, and logs no row.
-mkdir -p "${ROOT}/noclock"
-printf '#!/bin/sh\ncase "$*" in *time.time*) exit 1 ;; esac\nexec %q "$@"\n' "$(command -v python3)" > "${ROOT}/noclock/python3"
-chmod +x "${ROOT}/noclock/python3"
-: > "${times_a}"
-rc=0; out="$(cd "${A}" && PATH="${ROOT}/noclock:${PATH}" bash "${SWARM}" next 2>&1)" || rc=$?
-check "with a clock that fails, next exits 0, prints its step and logs no row" "${rc}|$([[ -n "${out}" ]] && echo step)|$(rows "${times_a}")" "0|step|"
+# A log no run can write to (a folder in its place): next still exits 0 with its step, and prints nothing of it.
+sw_out() { (cd "${A}" && bash "${SWARM}" next 2>&1); }
+want="$(sw_out)" || true
+rm -f "${times_a}"; mkdir "${times_a}"
+rc=0; out="$(sw_out)" || rc=$?
+check "with a log it cannot write, next exits 0 and prints what it did before" "${rc}|${out}" "0|${want:-its step, which it did not print before either}"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

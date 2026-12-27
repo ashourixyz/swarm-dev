@@ -390,6 +390,7 @@ func (c *call) eventFields(pairs ...string) {
 type entry struct {
 	needsFrame bool // refuses to run with no frame; an entry a hook calls needs none
 	fixture    bool // for the tests only, so no marker under bin/ported/ names it
+	timed      bool // a run that exits 0 logs its row in .swarm/run-times.tsv (main.go's mainTimed)
 	run        func(c *call) int
 }
 

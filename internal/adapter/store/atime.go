@@ -9,8 +9,9 @@ import (
 )
 
 // atimeFields name the access time in syscall.Stat_t on the OSes the binary is built for: Atim on
-// Linux, Atimespec on darwin. The module holds no per-OS files, whose like-named functions its source
-// scans would read as one package declaring a name twice, so accessTime finds the field by name.
+// Linux, Atimespec on darwin. The module holds no per-OS files that declare a name, as its source scans
+// would read two like-named functions as one package declaring a name twice, so accessTime finds the
+// field by name.
 var atimeFields = []string{"Atim", "Atimespec"}
 
 // errNoAccessTime says a stat gave no access time accessTime can read.
