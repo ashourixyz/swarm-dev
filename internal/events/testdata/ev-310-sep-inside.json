@@ -1,5 +1,5 @@
 {
-  "comment": "tests/events_test.sh:310 (ev): outcome() and fields() read each row exactly: a b with no fields",
+  "comment": "outcome() and fields() read each row exactly: a b with no fields",
   "pane": "w:me",
   "calls": [
     {

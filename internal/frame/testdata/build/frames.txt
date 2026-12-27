@@ -1,0 +1,246 @@
+== a project's root
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== a folder below the root
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== a worktree is its main checkout
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== a project outside git
+project = {root}/plain
+board = {root}/plain/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 0
+board_dir = {root}/plain/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== a folder of a repo with no config
+project = {root}/other/sub
+board = {root}/other/sub/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 0
+board_dir = {root}/other/sub/docs    (default)
+repos_dir = {root}/other    (default)
+exit 0
+== in no project and no repo
+swarm: not in a swarm project: no .claude/swarm/config above here and not in a git repo
+exit 1
+== SWARM_PROJECT through a symlink
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== SWARM_PROJECT relative to the cwd
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== SWARM_PROJECT a worktree is taken as given
+project = {root}/repo-wt/story
+board = {root}/repo-wt/story/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo-wt/story/docs    (default)
+repos_dir = {root}/repo-wt    (default)
+exit 0
+== SWARM_PROJECT a board PR's worktree is not refused
+project = {root}/repo-wt/_board-x
+board = {root}/repo-wt/_board-x/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo-wt/_board-x/docs    (default)
+repos_dir = {root}/repo-wt    (default)
+exit 0
+== SWARM_PROJECT missing
+swarm: SWARM_PROJECT {root}/gone is not a directory
+exit 1
+== SWARM_PROJECT a file
+swarm: SWARM_PROJECT {root}/none/file is not a directory
+exit 1
+== a board at the root
+project = {root}/repo
+board = {root}/repo
+home = {home}
+board_rel = 
+board_in_repo = 1
+board_dir = {root}/repo    ({root}/repo/.claude/swarm/config:1)
+repos_dir = {root}    (default)
+exit 0
+== a board in a subdir
+project = {root}/repo
+board = {root}/repo/sub/deep
+home = {home}
+board_rel = sub/deep/
+board_in_repo = 1
+board_dir = {root}/repo/sub/deep    ({root}/repo/.claude/swarm/config:1)
+repos_dir = {root}    (default)
+exit 0
+== a board outside the repo
+project = {root}/repo
+board = {root}/boards
+home = {home}
+board_rel = {root}/boards/
+board_in_repo = 0
+board_dir = {root}/boards    ({root}/repo/.claude/swarm/config:1)
+repos_dir = {root}    (default)
+exit 0
+== a board beside the repo that starts with its name
+project = {root}/repo
+board = {root}/repo-wt
+home = {home}
+board_rel = {root}/repo-wt/
+board_in_repo = 0
+board_dir = {root}/repo-wt    ({root}/repo/.claude/swarm/config:1)
+repos_dir = {root}    (default)
+exit 0
+== a board through a symlink out of the repo
+project = {root}/repo
+board = {root}/boards
+home = {home}
+board_rel = {root}/boards/
+board_in_repo = 0
+board_dir = {root}/boards    ({root}/repo/.claude/swarm/config:1)
+repos_dir = {root}    (default)
+exit 0
+== a board not made yet
+project = {root}/repo
+board = {root}/repo/new/../later
+home = {home}
+board_rel = new/../later/
+board_in_repo = 1
+board_dir = {root}/repo/new/../later    ({root}/repo/.claude/swarm/config:1)
+repos_dir = {root}    (default)
+exit 0
+== a board under HOME
+project = {root}/repo
+board = {root}/boards
+home = {home}
+board_rel = {root}/boards/
+board_in_repo = 0
+board_dir = {root}/boards    ({root}/repo/.claude/swarm/config:1)
+repos_dir = {root}    (default)
+exit 0
+== repos_dir relative
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}/repo/../boards/..    ({root}/repo/.claude/swarm/config:1)
+exit 0
+== repos_dir absolute
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}/boards    ({root}/repo/.claude/swarm/config:1)
+exit 0
+== settings, a removed key's warning
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+agent_env = MY_KEY OTHER_KEY    ({root}/repo/.claude/swarm/config:4)
+board_dir = {root}/repo/docs    (default)
+escalate_ladder = sonnet,opus    ({root}/repo/.claude/swarm/config:3)
+merge = agent    ({root}/repo/.claude/swarm/config:2)
+repos_dir = {root}    (default)
+swarm: warning: {root}/repo/.claude/swarm/config:1: pr_per was removed and is ignored; delete the line
+exit 0
+== a bad config line, after a warning
+swarm: warning: {root}/repo/.claude/swarm/config:1: pr_per was removed and is ignored; delete the line
+swarm: {root}/repo/.claude/swarm/config:2: merge must be human or agent, not 'maybe'
+exit 1
+== escalate_ladder's unknown model
+swarm: {root}/repo/.claude/swarm/config:1: escalate_ladder: 'gpt' is not one of the models building roles run on (haiku sonnet opus fable)
+exit 1
+== escalate_ladder falling
+swarm: {root}/repo/.claude/swarm/config:1: escalate_ladder: 'sonnet' comes after a model as high or higher; name each model once, from low to high, such as sonnet,opus,fable
+exit 1
+== escalate_ladder naming a model twice
+swarm: {root}/repo/.claude/swarm/config:1: escalate_ladder: 'opus' comes after a model as high or higher; name each model once, from low to high, such as sonnet,opus,fable
+exit 1
+== agent_env's first reserved name
+swarm: warning: {root}/repo/.claude/swarm/config:1: pr_per was removed and is ignored; delete the line
+swarm: {root}/repo/.claude/swarm/config:2: agent_env: HERDR_ENV is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code
+exit 1
+== escalate_ladder is checked before agent_env
+swarm: {root}/repo/.claude/swarm/config:2: escalate_ladder: 'gpt' is not one of the models building roles run on (haiku sonnet opus fable)
+exit 1
+== the forbidden checkout from inside it
+swarm: SWARM_FORBID_PROJECT: {root}/repo is the checkout the tests run from, or a worktree of it; a test cd's into a project of its own, or names one in SWARM_PROJECT
+exit 1
+== the forbidden checkout through symlinks
+swarm: SWARM_FORBID_PROJECT: {root}/repo is the checkout the tests run from, or a worktree of it; a test cd's into a project of its own, or names one in SWARM_PROJECT
+exit 1
+== SWARM_PROJECT a worktree of the forbidden checkout
+swarm: SWARM_FORBID_PROJECT: {root}/repo-wt/story is the checkout the tests run from, or a worktree of it; a test cd's into a project of its own, or names one in SWARM_PROJECT
+exit 1
+== another project than the forbidden one
+project = {root}/plain
+board = {root}/plain/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 0
+board_dir = {root}/plain/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== a forbidden folder that is missing
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== the forbidden checkout is refused before its config
+swarm: SWARM_FORBID_PROJECT: {root}/repo is the checkout the tests run from, or a worktree of it; a test cd's into a project of its own, or names one in SWARM_PROJECT
+exit 1
+== a good sleep scale
+project = {root}/repo
+board = {root}/repo/docs
+home = {home}
+board_rel = docs/
+board_in_repo = 1
+board_dir = {root}/repo/docs    (default)
+repos_dir = {root}    (default)
+exit 0
+== a bad sleep scale is refused before the project
+swarm: SWARM_SLEEP_SCALE: '1e-2' is not a number of at least 0.001
+exit 1

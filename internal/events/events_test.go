@@ -72,6 +72,12 @@ func TestLines(t *testing.T) {
 			want: "s\t%7\tdone" + tail},
 		{name: "outcome ending in the cut after spaces and a Sep", target: "s", outcome: "x ~~  ~~",
 			want: "s\t%7\tx" + tail},
+		{name: "outcome ending in a whole Sep", target: "s", outcome: "die: no story ~~ ",
+			want: "s\t%7\tdie: no story" + tail},
+		{name: "outcome ending in the cut before a field", target: "s", outcome: "die: foo ~~", fields: []string{"round=2"},
+			want: "s\t%7\tdie: foo" + Sep + "round=2 version=" + testVersion},
+		{name: "Seps run together, before two fields", target: "s", outcome: "a ~~ ~~ b ~~  ~~ c", fields: []string{"n=1", "m=two"},
+			want: "s\t%7\ta b  c" + Sep + "n=1 m=two version=" + testVersion},
 		{name: "a tab in the target", target: "a\tb", outcome: "ok",
 			want: "a b\t%7\tok" + tail},
 		{name: "an empty target and outcome", target: "", outcome: "",
@@ -105,21 +111,37 @@ func TestLines(t *testing.T) {
 	}
 }
 
-// TestBadField leaves out a bad field with its warning, cut at its first tab, and still writes the
-// line with the good ones.
+// TestBadField leaves out each bad field with its warning, cut at its first tab, and still writes the
+// line with the good ones, or with the outcome alone when there is none and no version.
 func TestBadField(t *testing.T) {
-	dir, root := project(t, `{"version": "`+testVersion+`"}`)
-	var stderr bytes.Buffer
-	if err := New(store.Files{}, dir, root, &stderr).Append(stamp, "cmd", "s", "ok", "Bad=x", "k=a\tb", "slug=y"); err != nil {
-		t.Fatal(err)
+	cases := []struct {
+		name, version string
+		fields        []string
+		want          string   // the outcome column
+		leftOut       []string // each warning's field, in order
+	}{
+		{name: "beside a good one", version: testVersion, fields: []string{"Bad=x", "k=a\tb", "v=a b", "slug=y", "empty="},
+			want: "ok" + Sep + "slug=y version=" + testVersion, leftOut: []string{"Bad=x", "k=a", "v=a b", "empty="}},
+		{name: "every field bad", fields: []string{"Bad=1"}, want: "ok", leftOut: []string{"Bad=1"}},
 	}
-	if got, want := logOf(t, dir), stampCol+"\tcmd\ts\t%7\tok"+Sep+"slug=y version="+testVersion+"\n"; got != want {
-		t.Errorf("line\n got %q\nwant %q", got, want)
-	}
-	want := "append_event: left out Bad=x: a field is key=value, the key [a-z_]+, the value not empty and with no whitespace\n" +
-		"append_event: left out k=a: a field is key=value, the key [a-z_]+, the value not empty and with no whitespace\n"
-	if stderr.String() != want {
-		t.Errorf("stderr\n got %q\nwant %q", stderr.String(), want)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir, root := project(t, `{"version": "`+c.version+`"}`)
+			var stderr bytes.Buffer
+			if err := New(store.Files{}, dir, root, &stderr).Append(stamp, "cmd", "s", "ok", c.fields...); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := logOf(t, dir), stampCol+"\tcmd\ts\t%7\t"+c.want+"\n"; got != want {
+				t.Errorf("line\n got %q\nwant %q", got, want)
+			}
+			want := ""
+			for _, f := range c.leftOut {
+				want += "append_event: left out " + f + ": a field is key=value, the key [a-z_]+, the value not empty and with no whitespace\n"
+			}
+			if stderr.String() != want {
+				t.Errorf("stderr\n got %q\nwant %q", stderr.String(), want)
+			}
+		})
 	}
 }
 

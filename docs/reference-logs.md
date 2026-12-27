@@ -604,7 +604,7 @@ kind the section does not know. So a 0 in the other four means none of that kind
 no held line has no row. `--epic` does not narrow either table.
 
 The `gh_calls` section shows how the swarm spends GitHub's two hourly budgets (5000 GraphQL points
-and 5000 REST requests). swarm.sh puts `bin/gh-shim` first on its own PATH and on every agent's, a
+and 5000 REST requests). swarm.sh's binary puts `bin/gh-shim` first on its own PATH and on every agent's, a
 restored agent's too. The lead's own gh calls outside swarm.sh, and a person's, do not go through it
 and are not counted.
 The calls that fetch an installed copy's binary on its first run go to the real `gh`, past the shim, so they are not counted either.

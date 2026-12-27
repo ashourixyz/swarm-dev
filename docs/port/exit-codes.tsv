@@ -113,6 +113,9 @@ _close-when-idle	0	the idle-close helper finished	cmd/swarm/close_idle.go:runClo
 _close-when-idle	1	not run inside a herdr pane; says so on stderr	cmd/swarm/close_idle.go:runCloseWhenIdle	cmd/swarm/close_idle_test.go
 _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	internal/idleclose/idleclose.go:Wait	cmd/swarm/close_idle_test.go
 _close-when-idle	2	a frame field the waiter or its closes need is unset, or CLOSE_IDLE_POLL is no number of seconds; says which	cmd/swarm/close_idle_entry.go:closeIdleEntry	none
+_commands	0	printed the name of each entry in the binary's table but the fixtures, sorted, one a line	cmd/swarm/commands.go:commandsRun	cmd/swarm/commands_test.go
+_commands	1	stdout cannot take the list; says so	cmd/swarm/commands.go:commandsRun	none
+_commands	2	given an argument; says so	cmd/swarm/commands.go:commandsRun	cmd/swarm/commands_test.go
 _conduct-epic	0	printed the epic a conductor's name is for: its brief's, the board's, backlog, or the name without conduct-	cmd/swarm/conductor.go:conductorEpicCmd	tests/tell_arms_test.sh
 _conduct-epic	2	not one argument, an empty one, or stdout could not take the epic; says so	cmd/swarm/conductor.go:conductorPrint	none
 _conductor-note	0	noted the group's conductor, or printed why it did not: the ready now: line, or a warning for a herdr that cannot list its agents or a tell that failed	cmd/swarm/conductor_note.go:conductorNoteCmd	tests/merge_note_test.sh

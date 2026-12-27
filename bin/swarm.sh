@@ -310,26 +310,10 @@ if [[ -n "${SWARM_FORBID_PROJECT:-}" ]]; then
 fi
 CONFIG_FILE="${PROJECT_DIR}/.claude/swarm/config"
 
-# Every gh call this command makes, and every agent it starts (clean_env's wrapper passes PATH and SWARM_*
-# on), goes through bin/gh-shim, which logs it to this project's .swarm/gh-calls.tsv for flow's
-# gh_calls section, with the agent that ran it (SWARM_GH_CALLER, which clean_env's wrapper sets) and, for
-# this command's own calls, `swarm.sh <command>` as its via: the outermost command's, so what a
-# command runs through another swarm.sh (merge's wait) counts as the command
-# that caused it. clean_env's wrapper drops the via, so an agent's own swarm.sh starts afresh.
-GH_VIA="${1:-}"
-# Set when another swarm.sh runs this one, which passes its SWARM_GH_VIA on (lead_rename reads it).
+# Set when another swarm.sh runs this one: the binary passes its SWARM_GH_VIA on (lead_rename reads it).
+# The binary sets it for all it starts, with the gh log, the workflow-file cache and bin/gh-shim first on
+# PATH (cmd/swarm/main_gh_env.go, internal/ghenv). This script sets none of them.
 NESTED_CALL="${SWARM_GH_VIA:+1}"
-export SWARM_GH_LOG="${PROJECT_DIR}/.swarm/gh-calls.tsv" SWARM_GH_VIA="${SWARM_GH_VIA:-swarm.sh ${GH_VIA//[^a-z-]/}}"
-# The CI gate's workflow-file cache (internal/merge/wfcache.go) keeps each workflow listing and file it
-# reads at a commit in this folder, for every later _ci-gate of this project. A value already set is
-# kept, and set empty the cache is off, as every test sets it (tests/test_helpers.sh).
-export SWARM_WORKFLOW_CACHE="${SWARM_WORKFLOW_CACHE-${PROJECT_DIR}/.swarm/workflow-cache}"
-# First, not just present: a folder with a gh before it would take swarm.sh's calls past the shim.
-GH_SHIM="${SWARM_HOME}/bin/gh-shim"
-if [[ "${PATH}" != "${GH_SHIM}" && "${PATH}" != "${GH_SHIM}:"* ]]; then
-  GH_PATH=":${PATH}:"; GH_PATH="${GH_PATH//:${GH_SHIM}:/:}"; GH_PATH="${GH_PATH#:}"; GH_PATH="${GH_PATH%:}"
-  export PATH="${GH_SHIM}${GH_PATH:+:${GH_PATH}}"
-fi
 
 # Settings: one file per key in bin/settings/, named <NNN>-<key>, so two PRs that each add a setting
 # touch only their own files. Each holds `default: <value>`, `check: <kind>` and `row: <its line in the
@@ -619,7 +603,7 @@ EXEC_PORTED="wait-pr watch dropped-lines merge wait _upgrade-guard upgrade"
 # otherwise make it resume reading the new file mid-line.
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
-# settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
+# settings are resolved above, and SWARM_FORBID_PROJECT already applies. A marked name in
 # EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec), and so does _step-up,
 # ladder_step's read-only step-up: a TERM, HUP or INT to its group then ends the binary alone, which
 # exits STEP_UP_PARTWAY once it closed the old builder. Every other name goes to its arm below.

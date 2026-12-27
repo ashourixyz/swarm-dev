@@ -12,6 +12,7 @@ import (
 	"go/token"
 	"go/types"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -319,5 +320,39 @@ func TestOutcomeScanFixtures(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings:\n got  %q\n want %q", got, want)
+	}
+}
+
+// TestReaderRows reads each outcome column exactly: the ones append_event writes, with a tail and
+// without, and rows written before the tail existed, an outcome holding = and herdr's JSON among them.
+func TestReaderRows(t *testing.T) {
+	cases := []struct {
+		col, outcome string
+		fields       map[string]string
+	}{
+		{"ok (round 2) ~~ round=2 verdict=pass", "ok (round 2)", map[string]string{"round": "2", "verdict": "pass"}},
+		{"die: no story", "die: no story", nil},
+		{"a b ~~ k=v", "a b", map[string]string{"k": "v"}},
+		{"a b", "a b", nil},
+		{"a b  c ~~ n=1 m=two", "a b  c", map[string]string{"n": "1", "m": "two"}},
+		{"ok ~~ good=1", "ok", map[string]string{"good": "1"}},
+		{"ok", "ok", nil},
+		{"die: foo ~~ round=2", "die: foo", map[string]string{"round": "2"}},
+		{"die: foo", "die: foo", nil},
+		{"ok (round 2)", "ok (round 2)", nil},
+		{"failed: key=value x=1", "failed: key=value x=1", nil},
+		{`{"result":{"agent":{"agent_status":"working","note":"a=b c"}}}`, `{"result":{"agent":{"agent_status":"working","note":"a=b c"}}}`, nil},
+		{"base-merged abc from def ~~ round=3 why=x=y", "base-merged abc from def", map[string]string{"round": "3", "why": "x=y"}},
+	}
+	for _, c := range cases {
+		t.Run(c.col, func(t *testing.T) {
+			row := []string{"2026-10-01T00:00:00Z", "x", "t", "w:me", c.col}
+			if got := Outcome(row); got != c.outcome {
+				t.Errorf("Outcome = %q, want %q", got, c.outcome)
+			}
+			if got := Fields(row); !maps.Equal(got, c.fields) {
+				t.Errorf("Fields = %v, want %v", got, c.fields)
+			}
+		})
 	}
 }

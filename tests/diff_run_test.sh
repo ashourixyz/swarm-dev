@@ -157,9 +157,9 @@ mutate "${B}" bin/swarm.sh "${STATUS_ARM}" '      status) timed statuz binary_ru
 expect "a run-times.tsv row's command column changed" status "status files;"
 mutate "${B}" bin/swarm.sh "${STATUS_ARM}" '      status) binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
 expect "a run-times.tsv row missing" status "status files;"
-# swarm.sh's own gh-shim logs the call to .swarm/gh-calls.tsv, a file a's run does not write.
+# The call is bash's own, so it writes no .swarm/gh-calls.tsv line: only what the binary starts gets the gh shim.
 mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'gh api extra > /dev/null 2>&1 || true')"
-expect "one extra gh call" status "status calls:fg;status files;"
+expect "one extra gh call" status "status calls:fg;"
 mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm '"${HERDR_BIN_PATH}" agent list > /dev/null 2>&1 || true')"
 expect "one extra herdr call" status "status calls:fg;"
 
