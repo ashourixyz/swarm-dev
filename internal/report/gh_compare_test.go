@@ -43,9 +43,6 @@ max=$(cat "$d/max")
 exec /bin/sh "$d/r$n"
 `
 
-// stateVar names the file that hands the spent limit between flow's sections (GH_STATE).
-const stateVar = "SWARM_GH_STATE"
-
 // step is one Call, which report.py was asked for as gh(*args, seconds=seconds, parse=...).
 type step struct {
 	Args    []string
