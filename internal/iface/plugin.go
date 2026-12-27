@@ -53,8 +53,8 @@ const (
 	OutputMerged               // stdout and stderr kept together in StartResult.Output, in the order written
 )
 
-// StartResult is how one run through Plugin.Claude or Plugin.Script ended. At most one of NoStart,
-// Cut, Stop and Signal is set; when none is, the child exited on its own with Exit.
+// StartResult is how one run through Plugin.Claude, Plugin.Script or Restorer.RunAttached ended. At
+// most one of NoStart, Cut, Stop and Signal is set; when none is, the child exited on its own with Exit.
 type StartResult struct {
 	// Output is what Script kept under OutputStdout or OutputMerged, up to its end or its stop; nil
 	// otherwise.
