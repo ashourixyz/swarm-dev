@@ -70,6 +70,34 @@ fx_handover_body copies the log too, as handover copies every record it lists.
 +<time>	-	swarm.sh ci-red-scan	api repos/o/r/commits/:id/status	rest	paginate	0
 ```
 
+## fix_main_body files
+
+```diff
+^
++written <root>/body/.swarm/gh-calls.tsv
+```
+
+## fix_main_body file:<root>/body/.swarm/gh-calls.tsv
+
+```diff
+^
++<time>	-	swarm.sh fix-main	repo view	graphql	-	0
++<time>	-	swarm.sh fix-main	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh fix-main	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh fix-main	api repos/o/r/commits/:id/status	rest	paginate	0
++<time>	-	swarm.sh fix-main	api repos/o/r/commits/:id	rest	paginate	0
++<time>	-	swarm.sh fix-main	api repos/o/r/rules/branches/main	rest	paginate	0
++<time>	-	swarm.sh fix-main	api repos/o/r/branches/main/protection	rest	-	1
++<time>	-	swarm.sh fix-main	api repos/o/r/actions/runs	rest	paginate	0
++<time>	-	swarm.sh fix-main	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh fix-main	api repos/o/r/commits/:id/status	rest	paginate	0
++<time>	-	swarm.sh fix-main	api repos/o/r/rules/branches/main	rest	paginate	0
++<time>	-	swarm.sh fix-main	api repos/o/r/branches/main/protection	rest	-	1
++<time>	-	swarm.sh fix-main	run view	rest	-	0
++<time>	-	swarm.sh fix-main	run view	rest	-	0
++<time>	-	swarm.sh fix-main	repo view	graphql	-	0
+```
+
 ## handover_body files
 
 ```diff
