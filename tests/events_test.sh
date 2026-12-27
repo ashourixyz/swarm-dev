@@ -9,15 +9,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/swarm_commands.sh"
 
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
-LIB="${SWARM%/swarm.sh}/lib"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
 P="${ROOT}/proj"; LOG="${P}/.swarm/events.tsv"
 trap 'stop_test_group; chmod -R u+w "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
-# agents.sh's EVENT_SEP and EVENT_OUTCOME_AWK, read by sourcing it, as swarm.sh does.
-from_agents() { PROJECT_DIR="${ROOT}/src" bash -c 'source "$1/agents.sh"; printf %s "${!2}"' _ "${LIB}" "$1"; }
-SEP="$(from_agents EVENT_SEP)"; EVENT_AWK="$(from_agents EVENT_OUTCOME_AWK)"
+# The log's format, written out here: SEP parts column 5's outcome from its key=value tail, and OUTCOME_AWK
+# is this test's own reader of the outcome, the text before the first SEP.
+SEP=" ~~ "
+OUTCOME_AWK='function outcome(s,  i) { i = index(s, "'"${SEP}"'"); return i ? substr(s, 1, i - 1) : s }'
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # The claude stub goes first on PATH, so no run here reaches the real claude.
 STUB_BIN="${ROOT}/stub-bin"; mkdir -p "${STUB_BIN}"; cp "$(dirname "${BASH_SOURCE[0]}")/claude_stub.sh" "${STUB_BIN}/claude"
@@ -131,10 +131,19 @@ appends "an unknown command logs nothing" 0 - - - bogus
 appends "--help logs nothing" 0 - - - --help
 appends "-h logs nothing" 0 - - - -h
 
-# DIE_FILE and DIE_LEVEL are main's own: ones set in the environment are never used.
-(cd "${P}" || exit 1; DIE_FILE="${ROOT}/planted" DIE_LEVEL=0 SWARM_DIE_FILE="${ROOT}/planted" PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" policy bogus >/dev/null 2>&1) || true
-(cd "${P}" || exit 1; DIE_FILE="${ROOT}/planted" DIE_LEVEL=0 SWARM_DIE_FILE="${ROOT}/planted" PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" story nope >/dev/null 2>&1) || true
-check "a DIE_FILE from the environment is never written" test ! -e "${ROOT}/planted"
+# DIE_FILE and DIE_LEVEL are main's own, and SWARMDEV_DIE_FILE and SWARMDEV_FIELDS_FILE are the ones
+# swarm.sh hands the binary: any set in the environment is never used. policy is read-only and dies in the
+# binary, with no die file of main's; the review keeps fields, and its TMPDIR, which is not there, leaves
+# main no fields file to hand on.
+planted() { # <swarm.sh args...> — run them with each of the four planted, whatever the exit
+  (cd "${P}" || exit 1; DIE_FILE="${ROOT}/planted" DIE_LEVEL=0 SWARM_DIE_FILE="${ROOT}/planted" SWARMDEV_DIE_FILE="${ROOT}/planted" \
+    SWARMDEV_FIELDS_FILE="${ROOT}/planted-fields" HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" >/dev/null 2>&1) || true
+}
+planted policy bogus
+planted story nope
+TMPDIR="${ROOT}/no-tmp" planted review s1 "${U}/9"
+check "a DIE_FILE or SWARMDEV_DIE_FILE from the environment is never written" test ! -e "${ROOT}/planted"
+check "a SWARMDEV_FIELDS_FILE from the environment is never written" test ! -e "${ROOT}/planted-fields"
 
 # Signals, sent to swarm.sh's pid alone (no process group), must stop it at once. A logged command
 # (tell, its stubbed prompt hanging) is logged as interrupted, leaves no temp file, and keeps the
@@ -187,46 +196,39 @@ wait_gone() { ! pgrep -f "sleep 38[.]$$\$" >/dev/null; }
 until_ok 3 wait_gone || true
 check "a TERM to a wait leaves its herdr wait no longer running" wait_gone
 
-# The read-only commands, written out here: READ_ONLY_COMMANDS must be exactly this (with bin/readonly/
-# matching tests/readonly/, below), so a command that changes state (story, say) cannot be declared
-# read-only without this test changing too.
+# The read-only commands, written out here, the ones named in bin/readonly/ aside (tests/readonly/ has
+# those, below). The loop over every command, below, runs each and wants no line from these and one from any
+# other, so a command that changes state (story, say) cannot be declared read-only without this test
+# changing too. It cannot tell for merge, intervene, hold, reconcile and unblock: each writes its own lines
+# whether main logs it or not, so read-only they would lose only main's line for an interrupt or a failure.
 RO_EXPECTED="base cost config dataset dropped-lines flow retro features findings grants review-yield lessons next outcomes policy status where swarms wait wait-pr watch _base _brief _name _conductor _board-rel _role _pane _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _mtime _step-up _step _review-red-scan _ci-red-scan _build-started _base-merged _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _sign-blocked _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
-ro_sorted() { tr ' ' '\n' | grep -v '^$' | sort | tr '\n' ' '; }
 # A new read-only command is a file bin/readonly/<name>, and tests/readonly/<name>, an empty file, is
 # this test's own copy of it. ro_files <dir> — the names of <dir>'s files, one a line; a name holding a
 # dot (a README.md) is no command, as swarm.sh skips it.
 ro_files() { local f; for f in "$1"/*; do if [[ -f "${f}" && "${f##*/}" != *.* ]]; then echo "${f##*/}"; fi; done; }
-# ro_same <checkout> — true when <checkout>'s READ_ONLY_COMMANDS line plus its bin/readonly/ names are
-# exactly RO_EXPECTED plus its tests/readonly/ names.
-ro_same() {
-  [[ "$({ sed -n 's/^READ_ONLY_COMMANDS="\(.*\)"$/\1/p' "$1/bin/swarm.sh"; ro_files "$1/bin/readonly"; } | tr '\n' ' ' | ro_sorted)" \
-     == "$({ echo "${RO_EXPECTED}"; ro_files "$1/tests/readonly"; } | tr '\n' ' ' | ro_sorted)" ]]
-}
+# ro_same <checkout> — true when <checkout>'s bin/readonly/ and tests/readonly/ name the same commands.
+ro_same() { [[ "$(ro_files "$1/bin/readonly")" == "$(ro_files "$1/tests/readonly")" ]]; }
 REPO="${SWARM%/bin/swarm.sh}"
-check "READ_ONLY_COMMANDS and bin/readonly/ are exactly RO_EXPECTED and tests/readonly/" ro_same "${REPO}"
+check "bin/readonly/ and tests/readonly/ name the same commands" ro_same "${REPO}"
 # A copy of the plugin (hooks/ for lead-session.sh, as binary_dispatch_test.sh's), with the test folder.
 RT="${ROOT}/ro-tree"; mkdir -p "${RT}/tests"
 cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/hooks" "${RT}/"; cp -R "${REPO}/tests/readonly" "${RT}/tests/"; copy_lists "${REPO}" "${RT}"
-echo "writes nothing" > "${RT}/bin/readonly/ro-fixture"
-ro_differs() { ! ro_same "$@"; }
-check "a command declared read-only in bin/readonly/ alone, with no tests/readonly/ file, is caught" ro_differs "${RT}"
-: > "${RT}/tests/readonly/ro-fixture"
-check "the same command with its tests/readonly/ file passes" ro_same "${RT}"
-# config, taken off the copy's line: logged, then read-only once bin/readonly/config names it, so the
-# glob in swarm.sh is what makes a command named only there log nothing.
-perl -pi -e 's/^(READ_ONLY_COMMANDS="[^"]*) config /$1 /' "${RT}/bin/swarm.sh"
-ro_lines() { # <tree> — how many lines that tree's swarm.sh config adds to a bare project's log
+# story logs a line, until bin/readonly/story names it: a file there is all that makes a command read-only.
+ro_lines() { # <tree> — how many lines that tree's swarm.sh story adds to a bare project's log
   local d="${ROOT}/ro-proj" n
   rm -rf "${d}"; mkdir -p "${d}/.claude/swarm" "${d}/docs/stories"; : > "${d}/.claude/swarm/config"
-  (cd "${d}" || exit 1; env -u HERDR_ENV PATH="${ROOT}/nobin:${PATH}" bash "$1/bin/swarm.sh" config </dev/null >/dev/null 2>&1) || true
+  (cd "${d}" || exit 1; env -u HERDR_ENV PATH="${ROOT}/nobin:${PATH}" bash "$1/bin/swarm.sh" story </dev/null >/dev/null 2>&1) || true
   n=0; [[ ! -f "${d}/.swarm/events.tsv" ]] || n="$(grep -c . "${d}/.swarm/events.tsv" || true)"; echo "${n}"
 }
-check "the copy's line no longer names config" test "$(grep -c '^READ_ONLY_COMMANDS=.* config ' "${RT}/bin/swarm.sh" || true)" -eq 0
-check "config, named nowhere, logs one line" test "$(ro_lines "${RT}")" -eq 1
-echo "writes nothing: it prints the settings" > "${RT}/bin/readonly/config"
-check "config, named only in bin/readonly/, logs no line" test "$(ro_lines "${RT}")" -eq 0
+check "story, not named in the copy's bin/readonly/, logs one line" test "$(ro_lines "${RT}")" -eq 1
+echo "writes nothing" > "${RT}/bin/readonly/story"
+check "story, named in the copy's bin/readonly/, logs no line" test "$(ro_lines "${RT}")" -eq 0
+ro_differs() { ! ro_same "$@"; }
+check "a command declared read-only in bin/readonly/ alone, with no tests/readonly/ file, is caught" ro_differs "${RT}"
+: > "${RT}/tests/readonly/story"
+check "the same command with its tests/readonly/ file passes" ro_same "${RT}"
 
-# Every command (tests/swarm_commands.sh: dispatch's arms and the ported commands' markers) is read-only
+# Every command (tests/swarm_commands.sh lists them) is read-only
 # (logs nothing) or logged (one line), so a new command can never slip past the log. version and update
 # exit before logging starts, so the loop leaves them out. reconcile and unblock log per item (above); init
 # refuses outside a git root before logging, so a refusal writes nothing (init_test.sh checks both).
@@ -309,9 +311,9 @@ printf '%s\n' '#!/bin/sh' "[ \"\$1 \$2\" = 'pr list' ] && echo '[{\"number\":1,\
 chmod +x "${EB}/herdr" "${EB}/gh"
 run() { (cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me HERDR_WORKSPACE_ID=w PATH="${EB}:${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" >/dev/null 2>&1); }
 logged() { # <command> <target> <outcome> — events.tsv has this line, with an ISO UTC time and the actor;
-  # the outcome compared without its key=value tail (EVENT_OUTCOME_AWK's outcome())
+  # the outcome compared without its key=value tail (OUTCOME_AWK's outcome())
   # shellcheck disable=SC2016 # an awk program
-  awk -F'\t' -v c="$1" -v t="$2" -v o="$3" "${EVENT_AWK}"'$1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/ \
+  awk -F'\t' -v c="$1" -v t="$2" -v o="$3" "${OUTCOME_AWK}"'$1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/ \
     && NF == 5 && $2 == c && $3 == t && $4 == "w:me" && outcome($5) == o { f = 1 } END { exit !f }' "${LOG}"
 }
 item stories/x1.md 'status: ready' 'kind: code' 'attempts: 2'
@@ -358,86 +360,36 @@ check "dialog's outcome is exactly ok (accepted)" logged dialog y1 "ok (accepted
 appends "dialog with no result fails, naming it" 1 dialog y1 "dialog: the result must be accepted or dismissed" dialog y1
 appends "dialog of a missing story fails, naming it" 1 dialog nope "dialog: no story" dialog nope dismissed
 
-# --- The outcome column's key=value tail: append_event writes it after EVENT_SEP, and events_outcome.py
-# (outcome, fields) and EVENT_OUTCOME_AWK's outcome() read it. Each case is a row and its exact reading.
-P="${ROOT}/tail"; LOG="${P}/.swarm/events.tsv"; ERR="${ROOT}/tail.err"
-ev() { PROJECT_DIR="${P}" HERDR_PANE_ID=w:me bash -c 'source "$1/agents.sh"; shift; append_event "$@"' _ "${LIB}" "$@" 2>> "${ERR}"; }
+# --- version cases: a logged command's column 5, read back whole: the outcome, SEP, then the fields, the
+# command's own first and version=, the plugin's version from its .claude-plugin/plugin.json, last. A
+# plugin.json that cannot be read gives no version= and the command still succeeds. Each case runs a command
+# whose line the binary writes (intervene, which has a field) and one whose line main writes (log-finding).
+# internal/events and internal/eventsoutcome test the writer's and the reader's other rules.
 same() { # <got> <want>
   [[ "$1" == "$2" ]] || { diff <(printf '%s\n' "$2") <(printf '%s\n' "$1") || true; return 1; }
 }
-check "EVENT_SEP is events_outcome.SEP" same "${SEP}" \
-  "$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import events_outcome; print(events_outcome.SEP, end="")' "${LIB}")"
-ev x t 'ok (round 2)' round=2 verdict=pass
-check "append_event with fields writes one row of 5 fields" awk -F'\t' 'NF != 5 { bad = 1 } END { exit bad || NR != 1 }' "${LOG}"
-check "its column 5 is the outcome, EVENT_SEP, then the fields" same "$(cut -f5 "${LOG}")" "ok (round 2)${SEP}round=2 verdict=pass"
-ev x t "die: no story${SEP}"
-check "an outcome ending in EVENT_SEP is written without it" same "$(sed -n 2p "${LOG}" | cut -f5)" "die: no story"
-ev x t "a${SEP}b" k=v
-ev x t "a${SEP}b"
-ev x t "a ~~ ~~ b${SEP}${SEP}c" n=1 m=two
-ev x t ok Round=2 'v=a b' good=1 empty=
-check "an invalid pair is left out, the line still written with the valid ones" same "$(sed -n 6p "${LOG}" | cut -f5)" "ok${SEP}good=1"
-ev x t ok Bad=1
-check "a call whose every pair is invalid writes the outcome alone" same "$(sed -n 7p "${LOG}" | cut -f5)" ok
-ev x t 'die: foo ~~' round=2
-check "an outcome ending in EVENT_SEP short of its last space loses it, so the tail starts at its own" \
-  same "$(sed -n 8p "${LOG}" | cut -f5)" "die: foo${SEP}round=2"
-ev x t 'die: foo ~~'
-check "each invalid pair is named on stderr" same "$(cut -d: -f2 "${ERR}")" "$(printf ' left out %s\n' Round=2 'v=a b' empty= Bad=1)"
-# Rows written before the tail: untailed, an outcome holding =, herdr's JSON.
-{ printf '2026-10-01T00:00:00Z\tx\tt\tw:me\t%s\n' 'ok (round 2)' 'failed: key=value x=1' '{"result":{"agent":{"agent_status":"working","note":"a=b c"}}}'
-  printf '2026-10-01T00:00:00Z\tx\tt\tw:me\t%s\n' "base-merged abc from def${SEP}round=3 why=x=y"; } >> "${LOG}"
-read_py() { python3 -c 'import json, sys
-sys.path.insert(0, sys.argv[1])
-from events_outcome import fields, outcome
-for line in open(sys.argv[2]):
-    row = line.rstrip("\n").split("\t")
-    print(outcome(row) + "\t" + json.dumps(fields(row), sort_keys=True))' "${LIB}" "${LOG}"; }
-check "outcome() and fields() read each row exactly" same "$(read_py)" "$(cat <<'WANT'
-ok (round 2)	{"round": "2", "verdict": "pass"}
-die: no story	{}
-a b	{"k": "v"}
-a b	{}
-a b  c	{"m": "two", "n": "1"}
-ok	{"good": "1"}
-ok	{}
-die: foo	{"round": "2"}
-die: foo	{}
-ok (round 2)	{}
-failed: key=value x=1	{}
-{"result":{"agent":{"agent_status":"working","note":"a=b c"}}}	{}
-base-merged abc from def	{"round": "3", "why": "x=y"}
-WANT
-)"
-# shellcheck disable=SC2016 # an awk program
-check "the awk outcome() returns the Python outcome() for each row" same \
-  "$(awk -F'\t' "${EVENT_AWK}"'{ print outcome($5) }' "${LOG}")" "$(read_py | cut -f1)"
-
-# --- version cases: every append_event line ends its tail in version=, the plugin's version from
-# ${SWARM_HOME}/.claude-plugin/plugin.json read once per process, after the caller's fields; a plugin.json
-# that cannot be read gives no version= and the command still succeeds.
 HOME_SRC="${SWARM%/bin/swarm.sh}"
 V="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${HOME_SRC}/.claude-plugin/plugin.json")"
-VH="${ROOT}/vhome"; mkdir -p "${VH}/.claude-plugin"; echo '{"version": "1.2.3"}' > "${VH}/.claude-plugin/plugin.json"
 P="${ROOT}/version"; LOG="${P}/.swarm/events.tsv"
-# evv <args...> — append_event in one process with SWARM_HOME at VH, with swarm.sh's own plugin_version;
-# between the two appends plugin.json changes, which the second must not read.
-# The sed program that finds plugin_version goes in as an argument: bash 3.2 brace-expands it inside "$(...)".
-evv() { PROJECT_DIR="${P}" SWARM_HOME="${VH}" HERDR_PANE_ID=w:me bash -c 'eval "$(sed -n "$3" "$1")"; source "$2/agents.sh"; shift 3
-  append_event "$@"; echo "{\"version\": \"9.9.9\"}" > "${SWARM_HOME}/.claude-plugin/plugin.json"; append_event "$@"' _ "${SWARM}" "${LIB}" '/^plugin_version() {$/,/^}$/p' "$@" 2>> "${ERR}"; }
-evv x t 'ok (round 2)' round=2
-check "version cases: append_event with a field writes that field, then version=, after the outcome; version= is read once per process" \
-  same "$(cut -f5 "${LOG}")" "$(printf 'ok (round 2)%sround=2 version=1.2.3\n' "${SEP}" "${SEP}")"
-check "version cases: outcome() is unchanged" same "$(read_py | cut -f1 | sort -u)/$(awk -F'\t' "${EVENT_AWK}"'{ print outcome($5) }' "${LOG}" | sort -u)" "ok (round 2)/ok (round 2)"
 mkdir -p "${P}/.claude/swarm"; : > "${P}/.claude/swarm/config"; git init -q "${P}"
-# intervene <swarm.sh> — log an intervention with that swarm.sh, printing its exit status and its line's outcome column
-intervene() { local rc=0; (cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me bash "$1" intervene lead-hand other "a line" >/dev/null 2>&1) || rc=$?; echo "${rc} $(tail -1 "${LOG}" | cut -f5)"; }
-check "version cases: a logged command's line has version= equal to plugin.json's" \
-  same "$(intervene "${SWARM}")" "0 lead-hand: a line${SEP}cause=other version=${V}"
-# A copy of the plugin whose plugin.json is a directory, which no read can parse.
-mkdir -p "${ROOT}/badhome/.claude-plugin/plugin.json"; cp -R "${HOME_SRC}/bin" "${ROOT}/badhome/bin"; copy_lists "${HOME_SRC}" "${ROOT}/badhome"
+# plugin_copy <name> — a copy of the plugin at ROOT/<name>, with no plugin.json yet
+plugin_copy() { mkdir -p "${ROOT}/$1/.claude-plugin"; cp -R "${HOME_SRC}/bin" "${ROOT}/$1/bin"; copy_lists "${HOME_SRC}" "${ROOT}/$1"; }
+# column5 <swarm.sh> — run both commands with that swarm.sh, printing each one's exit status and its line's column 5
+column5() {
+  local rc
+  rc=0; column5_run "$1" intervene lead-hand other "a line" || rc=$?; echo "${rc} $(tail -1 "${LOG}" | cut -f5)"
+  rc=0; column5_run "$1" log-finding k "${U}/9" t || rc=$?; echo "${rc} $(tail -1 "${LOG}" | cut -f5)"
+}
+column5_run() { local swarm="$1"; shift; (cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${ROOT}/bin:${PATH}" bash "${swarm}" "$@" >/dev/null 2>&1); }
+check "version cases: a logged command's line ends in version=, plugin.json's, after its own fields" \
+  same "$(column5 "${SWARM}")" "0 lead-hand: a line${SEP}cause=other version=${V}"$'\n'"0 ok${SEP}version=${V}"
+plugin_copy v123; echo '{"version": "1.2.3"}' > "${ROOT}/v123/.claude-plugin/plugin.json"
+check "version cases: a plugin copy at 1.2.3 writes version=1.2.3" \
+  same "$(column5 "${ROOT}/v123/bin/swarm.sh")" "0 lead-hand: a line${SEP}cause=other version=1.2.3"$'\n'"0 ok${SEP}version=1.2.3"
+# A copy whose plugin.json is a directory, which no read can parse.
+plugin_copy badhome; mkdir "${ROOT}/badhome/.claude-plugin/plugin.json"
 check "version cases: with plugin.json unreadable the line has no version= and the command still succeeds" \
-  same "$(intervene "${ROOT}/badhome/bin/swarm.sh")" "0 lead-hand: a line${SEP}cause=other"
+  same "$(column5 "${ROOT}/badhome/bin/swarm.sh")" "0 lead-hand: a line${SEP}cause=other"$'\n'"0 ok"
 
 # --- decline-only cases: a review --head that passes a findings round whose builder pushed nothing (the
 # head is still the one .swarm/reviews/<slug>.head says the round started on) writes decline-only <slug>

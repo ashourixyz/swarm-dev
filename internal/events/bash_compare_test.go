@@ -27,7 +27,7 @@ const (
 // caseDir holds one JSON file per compared case.
 const caseDir = "testdata"
 
-// The first and last lines of plugin_version in bin/swarm.sh, as tests/events_test.sh's evv cuts it.
+// The first and last lines of plugin_version in bin/swarm.sh.
 const (
 	fnFirst = "plugin_version() {"
 	fnLast  = "}"
