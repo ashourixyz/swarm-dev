@@ -83,3 +83,32 @@ After each update, the lead and the user run `swarm.sh version` once before othe
 - `gh pr merge 0`, run in the restarted lead session in /Users/ehsanashouri/Work/swarm-dev, was refused. Its .swarm/events.tsv line: `2026-12-27T10:24:35Z	incident	-	w1:p1	merge-blocked: gh pr merge ~~ version=0.49.0`.
 - The tag's bin/ported/ has a marker for each loop command of this step: wait, wait-pr, watch, merge, review, reconcile, conduct, story, agent, review-agent, codex-review, tell, close, step-up, restart and upgrade. The tag's bin/swarm.sh dispatch has no arm for any of them, wait --lead included. Before the is_ported line (bin/swarm.sh:427) it runs only lead_rename, which labels the workspace for every command not starting with `_`.
 - Trial story: go-cache-trim, chosen by the lead under the user's go (2026-12-26/27, "You pick it"). It and the other three fix: true stories the retro filed (fail-closed-reads, slow-test-caps, queue-dirty-list-union) are set ready in the same board PR, under the grant to start later stories.
+- Also logged before the trial: a second session, also restarted, ran the same check at 10:22:46Z (`merge-blocked: gh pr merge ~~ version=0.49.0`). One Claude Code session on the machine, pid 53283, started 2026-12-21 in the home folder and outside any swarm project, was not restarted. The user was told on 2026-12-27.
+
+**Step 3, the trial story (2026-12-27).** go-cache-trim, https://github.com/ashourixyz/swarm-dev/pull/2980, merged at 2026-12-27T12:17:14Z as c763dc6. Its builder, its review agent and the backlog conductor all started after the restart. The review passed in round 1, and the review agent merged it. The PR closed no other story. Its .swarm/events.tsv lines from start to finish, each with version=0.49.0:
+
+    2026-12-27T10:39:16Z story go-cache-trim ok
+    2026-12-27T11:02:26Z codex-review slug=go-cache-trim codex=reviewed findings=0
+    2026-12-27T11:03:40Z pr-opened go-cache-trim url=https://github.com/ashourixyz/swarm-dev/pull/2980
+    2026-12-27T11:03:55Z review-agent:try go-cache-trim (try 1 of 3) started
+    2026-12-27T11:04:00Z review-agent go-cache-trim ok round=1
+    2026-12-27T11:07:33Z tell:nudge go-cache-trim queued (busy)
+    2026-12-27T11:08:38Z tell:nudge go-cache-trim ok
+    2026-12-27T11:27:26Z first-green go-cache-trim sha=10c85950281b42a8ca010a731f30759037a67e17
+    2026-12-27T11:29:27Z review-agent go-cache-trim still reviewing, nothing started
+    2026-12-27T11:38:24Z review-agent go-cache-trim still reviewing, nothing started
+    2026-12-27T11:39:36Z reap tests/diff_run_test.sh TIMEOUT after 1800s slug=go-cache-trim role=builder
+    2026-12-27T11:48:10Z reap tests/nopy_test.sh TIMEOUT after 1800s slug=go-cache-trim role=builder
+    2026-12-27T12:07:24Z review-agent:next go-cache-trim ok (round 1)
+    2026-12-27T12:07:56Z _red-runs go-cache-trim ok
+    2026-12-27T12:08:04Z _pr-ready go-cache-trim ok
+    2026-12-27T12:08:12Z review-finished go-cache-trim round=1 verdict=pass
+    2026-12-27T12:08:12Z review go-cache-trim ok (https://github.com/ashourixyz/swarm-dev/pull/2980) round=1 verdict=pass
+    2026-12-27T12:17:22Z merge go-cache-trim ok
+    2026-12-27T12:18:35Z main-ci go-cache-trim ok (queue run on c763dc6)
+    2026-12-27T12:18:36Z pane-closed go-cache-trim pane=w7B:p5 role=code
+    2026-12-27T12:18:39Z reconcile go-cache-trim ok (finished by its PR)
+    2026-12-27T12:18:52Z pane-closed review-go-cache-trim-done pane=w7B:p8 role=review
+    2026-12-27T12:18:52Z close-when-idle review-go-cache-trim closed (pane w7B:p8)
+
+The two reaps are slow-test-caps' known caps on the builder's local run (tests/diff_run_test.sh and tests/nopy_test.sh), not failures of the change. CI ran both in full and passed. go-cache-trim is a fix: true story, so the next release after it is a patch. Step 4 cuts it when `swarm.sh next` prints `release` (patch_batch, 2026-12-27: 3 of 5 fixes since v0.49.0), and this file records that tag separately.
