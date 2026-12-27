@@ -11,7 +11,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/codexreview"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadwait"
 )
 
@@ -61,6 +64,9 @@ import (
 //
 // And upgradeSignals, upgrade's catch of TERM, INT and HUP, which sends every one on a channel, and
 // workerStartSignals, under which upgrade_start.go starts the detached worker with INT at its default.
+//
+// And frameStop, the stop of every logged command, as main_signal (bin/swarm.sh) stops one: it ends the
+// run and what it started, or leaves both to the entry's own stop. Nothing runs it until frame-events-go.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -118,7 +124,7 @@ func signalsStopOn(parent context.Context, sigs []os.Signal) (context.Context, c
 	ctx, cancel := context.WithCancelCause(parent)
 	caught := make(chan os.Signal, 1)
 	if len(sigs) > 0 { // Notify with no signals would catch every one
-		signal.Notify(caught, sigs...)
+		frameStopCatch(caught, sigs)
 	}
 	go func() {
 		select {
@@ -138,7 +144,10 @@ func signalsStopOn(parent context.Context, sigs []os.Signal) (context.Context, c
 // ignoreStops runs f with TERM, HUP and INT ignored. They stay ignored after f returns, until the
 // process exits, as stop_pr never undoes its SIG_IGN, so a late signal cannot end the run before it
 // prints what the stop did. A program f starts inherits the ignore, as a gh call under stop_pr does.
+// A frameStop that caught a signal just before the ignore ends the run only once f returns.
 func ignoreStops(f func()) {
+	frameStopHolds.RLock()
+	defer frameStopHolds.RUnlock()
 	signal.Ignore(stopSignals()...)
 	f()
 }
@@ -147,8 +156,10 @@ func ignoreStops(f func()) {
 // each is caught, not acted on, so unblock's state write is never cut half way, and once f returns
 // they are handled as before, at Go's default. The caller then stops on the one it was given, as
 // bash's walk ran its TERM trap once _state-set returned. A signal the process started with ignored
-// is left ignored, and never held.
+// is left ignored, and never held. Under frameStop, which catches them too, the run ends only once f returns.
 func holdStops(f func()) os.Signal {
+	frameStopHolds.RLock()
+	defer frameStopHolds.RUnlock()
 	sigs := signalsNotIgnored()
 	caught := make(chan os.Signal, len(sigs))
 	if len(sigs) > 0 { // Notify with no signals would catch every one
@@ -158,6 +169,7 @@ func holdStops(f func()) os.Signal {
 	signal.Stop(caught)
 	select {
 	case s := <-caught:
+		frameStopSaid() // the caller may exit on it
 		return s
 	default:
 		return nil
@@ -304,7 +316,7 @@ func upgradeSignals() (<-chan os.Signal, func()) {
 	if len(sigs) == 0 { // Notify with no signals would catch every one
 		return caught, func() {}
 	}
-	signal.Notify(caught, sigs...)
+	frameStopCatch(caught, sigs)
 	return caught, func() { signal.Stop(caught) }
 }
 
@@ -502,7 +514,7 @@ func signalsMergeCatch(parent context.Context, cleanup func(), exit func(int)) (
 	ctx, cancel := context.WithCancelCause(parent)
 	m := &signalsMerge{}
 	caught := make(chan os.Signal, 1)
-	signal.Notify(caught, stopSignals()...)
+	frameStopCatch(caught, stopSignals())
 	returned := make(chan struct{}) // closed by the stop: the entry has returned
 	ended := make(chan struct{})    // closed once the catch is over
 	go func() {
@@ -537,4 +549,141 @@ func signalsMergeCatch(parent context.Context, cleanup func(), exit func(int)) (
 		<-ended
 		cancel(nil)
 	}
+}
+
+// frameStopPsBound is how long frameStop's read of the process table may take before ps is killed. A
+// read cut short names no process, so the run ends alone.
+const frameStopPsBound = 5 * time.Second
+
+// frameStopPoll is how often frameStop looks whether the last hold has ended.
+const frameStopPoll = 10 * time.Millisecond
+
+// frameStopRaise is how long frameStop gives the signal it sends itself to end the process before it
+// exits with 128+N: an ignoreStops since the first signal leaves it ignored, and Go cannot undo that.
+const frameStopRaise = time.Second
+
+// frameStopColumns is the table read's columns, as codexreview.Tree reads them.
+const frameStopColumns = "pid=,ppid="
+
+// frameStopOwn is where frameStop sends each signal it catches: on is set once it runs, and to is the
+// channel of each stop the entry has armed (frameStopCatch), never taken off, as such a stop is the
+// entry's to its end.
+var frameStopOwn struct {
+	sync.Mutex
+	on bool
+	to []chan<- os.Signal
+}
+
+// frameStopHolds is read-locked by each hold (ignoreStops, holdStops) and by each arming of an own stop.
+// frameStop takes it to end the run and keeps it, so it cuts no hold, and none starts after.
+var frameStopHolds sync.RWMutex
+
+// frameStopSaid says frameStop's line, once whoever calls it, and returns once it is said. holdStops
+// calls it too, as its caller may exit on the signal it is given. It does nothing outside frameStop.
+var frameStopSaid = func() {}
+
+// frameStopCatch is signal.Notify for a catch that stops its entry's run itself: stopContext's kinds,
+// merge's and upgrade's. Under frameStop, c gets its signals from frameStop alone, once its line is said:
+// so none reaches the one and not the other, and an exit the catch ends in never beats the line. One the
+// process started with ignored then stays ignored, whatever sigs holds. Once frameStop is ending the run,
+// it blocks. The catches of read-only commands (signalsCatchOn, leadSignals, signalsTermExit) do not
+// come here, as main logs none of those commands, and so none is to run under frameStop.
+func frameStopCatch(c chan<- os.Signal, sigs []os.Signal) {
+	frameStopHolds.RLock()
+	defer frameStopHolds.RUnlock()
+	frameStopOwn.Lock()
+	defer frameStopOwn.Unlock()
+	if !frameStopOwn.on {
+		signal.Notify(c, sigs...)
+		return
+	}
+	frameStopOwn.to = append(frameStopOwn.to, c)
+}
+
+// frameStop runs run, a logged command's entry, and gives its code, or stops it on the first TERM, HUP
+// or INT, as main_signal does (bin/swarm.sh). One the process started with ignored stays ignored, as
+// bash cannot trap it: a Notify would undo the ignore, for the programs run starts too. On the first,
+// it calls line once, which logs the run as interrupted. Then one of two:
+//
+//   - An entry that has armed a stop of its own (frameStopCatch: codex-review, merge, upgrade, conduct,
+//     reconcile, restart, step-up) keeps it. frameStop hands it every signal, waits for run and gives its
+//     code, and never ignores or resets a signal, nor sends one to a process.
+//   - For any other, frameStopEnd ends the run and every process under it, and the exit is 128+N. An
+//     entry that has not armed its stop yet has nothing to undo, and ends so too.
+//
+// Which one is read off the catch, not off a list of names: such a list would hold a signal that comes
+// before merge's catch for a merge that never gets it, and would go stale with the next entry to catch.
+func frameStop(run func() int, line func()) int {
+	frameStopSaid = sync.OnceFunc(line)
+	frameStopOwn.Lock()
+	frameStopOwn.on = true
+	frameStopOwn.Unlock()
+	caught := make(chan os.Signal, upgradeSignalsQueue)
+	signal.Notify(caught, signalsNotIgnored()...) // never none: Go reads an inherited ignore of HUP and INT alone
+	done := make(chan int, 1)
+	go func() { done <- run() }()
+	for {
+		select {
+		case s := <-caught:
+			frameStopTake(s)
+		case code := <-done:
+			signal.Stop(caught)
+			select {
+			case s := <-caught: // it came as run returned: main_signal ran on such a one too
+				frameStopTake(s)
+			default:
+			}
+			return code
+		}
+	}
+}
+
+// frameStopTake says frameStop's line, then hands s to each stop the entry has armed, dropping it where
+// one has not read those before, as Notify does. With none armed, it ends the run once no hold is in
+// flight. One armed while it waited for that gets s after all.
+func frameStopTake(s os.Signal) {
+	frameStopSaid()
+	for len(frameStopTo()) == 0 {
+		if !frameStopHolds.TryLock() { // not Lock, whose wait would block a hold inside a hold
+			clock.Sleep(frameStopPoll)
+			continue
+		}
+		if len(frameStopTo()) == 0 { // and none can arm now
+			frameStopEnd(s.(syscall.Signal))
+		}
+		frameStopHolds.Unlock()
+	}
+	for _, c := range frameStopTo() {
+		select {
+		case c <- s:
+		default:
+		}
+	}
+}
+
+// frameStopTo is the channel of each stop the entry has armed so far.
+func frameStopTo() []chan<- os.Signal {
+	frameStopOwn.Lock()
+	defer frameStopOwn.Unlock()
+	return slices.Clone(frameStopOwn.to)
+}
+
+// frameStopEnd ends the process on s, as main_signal ends swarm.sh, and never returns. Its caller has
+// frameStopHolds. It TERMs every process under this one, children first, as kill_tree does. The table
+// is read before the first TERM, since a child whose parent dies leaves the tree. The TERMs come after
+// frameStop's line, right before the end, as run goes on until then and would act on a child's death.
+// Then s goes back to its default and is sent again. Until then a later signal is caught and dropped,
+// not ignored: a program run starts would inherit an ignore, and live through the TERM.
+func frameStopEnd(s syscall.Signal) {
+	self, procs := os.Getpid(), herdr.Runner{}
+	ps, _ := procs.Processes(frameStopColumns, frameStopPsBound)
+	for _, pid := range codexreview.Tree(ps, self) {
+		if pid != self {
+			_ = procs.Signal(pid, iface.ProcTerm) // one that has gone since the read
+		}
+	}
+	signal.Reset(s)
+	_ = syscall.Kill(self, s)
+	clock.Sleep(frameStopRaise)
+	os.Exit(signalsExitBase + int(s))
 }
