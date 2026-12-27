@@ -8,7 +8,8 @@
 # `swarm.sh config` gives them. Its failure line and exit code, or with no line 'failed (exit <n>)', and
 # the fields it writes reach the command's events.tsv line, as a bash command's die and event_fields do.
 # SWARM_FORBID_PROJECT naming the project refuses it before the binary starts. A name holding / or a
-# leading ., and a name with no marker, never start the binary. A caller's SWARMDEV_DIE_FILE,
+# leading ., and a name with no marker, start it once under that name, which has no entry, so it prints
+# the usage (cmd/swarm/usage.txt), exits 2 and logs nothing. A caller's SWARMDEV_DIE_FILE,
 # SWARMDEV_FIELDS_FILE and SWARMDEV_CFG_ names never reach it, a logged command's or a read-only one's
 # (a second copy whose READ_ONLY_COMMANDS names wrapper-fixture). SWARMDEV_BIN a bare name runs the file
 # of that name in the cwd, as binary_find checked it, not one found on PATH. Every swarm.sh call first
@@ -221,13 +222,15 @@ check "forbidden project: fails" 1 "${rc}"
 check "forbidden project: says the refusal" yes "$([[ "${err}" == "swarm: SWARM_FORBID_PROJECT: ${P} is the checkout the tests run from"* ]] && echo yes || echo "no: ${err}")"
 check "forbidden project: the binary never started" "${was}" "$(starts)"
 
-# A name that reaches a marker only through a / or a leading ., or that has no marker, never starts it.
+# A name that reaches a marker only through a / or a leading ., or that has no marker, runs no entry:
+# the binary gets the name as it is, has none for it, and prints the usage.
 check "../ported/wrapper-fixture reaches a marker file" yes "$([[ -f "${T}/bin/ported/../ported/wrapper-fixture" ]] && echo yes)"
 for name in ../ported/wrapper-fixture sub/wrapper-fixture .hidden no-marker; do
-  was="$(starts)"
+  was="$(starts)"; was_events="$(events)"
   sw "${T}" -- "${name}"
-  check "name ${name}: the binary never started" "${was}" "$(starts)"
-  check "name ${name}: falls to the usage text and exit 2" 2 "${rc}"
+  check "name ${name}: the binary started once, under that name" "$((was + 1)) start ${name}" "$(starts) $(tail -1 "${LOGS}/wrap")"
+  check "name ${name}: prints the usage and exits 2" "2|yes|" "${rc}|$([[ "${out}" == "$(cat "${REPO}/cmd/swarm/usage.txt")" ]] && echo yes)|${err}"
+  check "name ${name}: logs nothing" "${was_events}" "$(events)"
 done
 
 # SWARMDEV_BIN a bare name: the file binary_find checked in the cwd runs, not a namesake on PATH.

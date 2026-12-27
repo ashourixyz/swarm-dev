@@ -91,15 +91,17 @@ It sets each of them on every run, empty ones included, so a `swarm.sh` the bina
 `binary_run` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
 When there is no such file, the command stops with `binary_find`'s line.
-In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` into `swarm` at the root when there is none there, or when a `.go` file under `cmd/` or `internal/`, or `go.mod` or `go.sum`, is newer than it.
+In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` into `swarm` at the root when there is none there, or when a `.go` or `.txt` file under `cmd/` or `internal/`, or `go.mod` or `go.sum`, is newer than it.
 It builds into a file of its own beside `swarm` and renames it, so two calls at once never run half a file.
 With no go on PATH it stops in one line, and a failed build stops with Go's error and leaves the old binary unrun.
 `binary_find` itself never builds, so a hook that sources `bin/lib/binary.sh` and calls it starts no build.
 `hooks/agent-state.sh` is sh, so it cannot source that bash file: it carries `binary_find`'s rule written in sh, and a change to the rule changes both.
 With no binary there, or one that prints no `end` line, the hook reports nothing.
 tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree.
-`is_command` counts a marked name as a command, so `main` logs it as it logs a bash arm.
+`is_command` counts only a marked name as a command, so `main` logs it unless it is read-only.
+Each bash arm left is read-only, so `main` logs none of them.
 A name with no marker runs its bash arm, and the check for its marker starts no process.
+A name with neither, and no name, goes to the binary, which has no entry for it and prints the usage (`cmd/swarm/usage.txt`) with exit 2.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run, and adds the arms still in bash, which it lists in `COMMANDS_STILL_BASH`.
 A PR that drops one of those arms drops its name there.
