@@ -59,9 +59,14 @@ func (r Runner) PaneRename(pane, name string) iface.HerdrCall {
 	return panesRun(r, panesWait, "pane", "rename", pane, name)
 }
 
-// TabRename runs herdr tab rename tab label from PATH, killing herdr once panesWait passes.
+// TabRename runs herdr tab rename tab label from PATH, killing herdr once r.PanesWait passes, or
+// panesWait when that is not set.
 func (r Runner) TabRename(tab, label string) iface.HerdrCall {
-	return panesRun(r, panesWait, "tab", "rename", tab, label)
+	bound := panesWait
+	if r.PanesWait > 0 {
+		bound = r.PanesWait
+	}
+	return panesRun(r, bound, "tab", "rename", tab, label)
 }
 
 // TabClose runs herdr tab close tab from PATH, killing herdr once panesWait passes.
