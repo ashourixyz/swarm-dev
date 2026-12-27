@@ -9,11 +9,14 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
 // conductFixture is the child TestConductCatchClosesTheTab runs: this test binary, run as the command
@@ -175,5 +178,73 @@ func TestConductRunRefusals(t *testing.T) {
 				t.Errorf("code %d, stdout %q, stderr %q, writes %v; want 1, nothing, %q and no write", code, stdout.String(), stderr.String(), st.paths, tc.want)
 			}
 		})
+	}
+}
+
+// A conduct whose conductor another process is starting (its start lock names a pid that runs) exits 1
+// saying so, and leaves that lock alone; a lock whose pid is gone does not stop it. If conductRun handed
+// Start no lock, or another path's, this goes red.
+func TestConductRefusedWhileAnotherStarts(t *testing.T) {
+	root := t.TempDir()
+	lock := filepath.Join(root, ".swarm", "locks", "conduct-e")
+	for _, dir := range []string{lock, filepath.Join(root, "docs", "epics")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put := func(path, text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(filepath.Join(root, "docs", "epics", "e.md"), "---\nstatus: active\n---\n")
+	var frame []string
+	for _, kv := range handoff("", "") {
+		frame = append(frame, strings.ReplaceAll(kv, "/proj", root))
+	}
+	// merge = agent with no allow rule in this config dir refuses the start at Start's next check.
+	environ := []string{"HERDR_ENV=1", "HOME=" + root}
+	run := func() (int, string) {
+		var stdout, stderr bytes.Buffer
+		c := &call{args: []string{"e"}, stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, frame: readFrame(frame), store: store.Files{}}
+		return conductRun(c, environ, func(int) {}), stderr.String()
+	}
+	const held = "swarm: conduct: another swarm.sh conduct is starting conduct-e, so this one started none ("
+	put(filepath.Join(lock, "pid"), fmt.Sprintf("%d\n", os.Getpid()))
+	if code, said := run(); code != 1 || !strings.HasPrefix(said, held) {
+		t.Errorf("with the lock held: exit %d, stderr %q; want 1 and %q", code, said, held)
+	}
+	if _, err := os.Stat(lock); err != nil {
+		t.Errorf("the other start's lock is gone: %v", err)
+	}
+	put(filepath.Join(lock, "pid"), "0\n")
+	if code, said := run(); code != 1 || strings.HasPrefix(said, held) || !strings.Contains(said, "swarm.sh merge") {
+		t.Errorf("with a dead holder: exit %d, stderr %q; want 1 and the merge rule's stop", code, said)
+	}
+	if _, err := os.Stat(lock); err == nil {
+		t.Error("the start's own lock is still there once it returned")
+	}
+}
+
+// A signal's exit frees the start lock, once and only when held, so the next start need not find its pid gone.
+func TestConductLockFree(t *testing.T) {
+	l := &conductLock{st: store.Files{}, project: t.TempDir()}
+	l.free()
+	if _, err := l.take("conduct-e"); err != nil {
+		t.Fatal(err)
+	}
+	other := &conductLock{st: store.Files{}, project: l.project}
+	if _, err := other.take("conduct-e"); err == nil {
+		t.Error("a second take of a held lock passed")
+	}
+	other.free()
+	dir := l.project + conductLockPrefix + "conduct-e"
+	if _, err := os.Stat(dir); err != nil {
+		t.Errorf("a refused taker's free removed the holder's lock: %v", err)
+	}
+	l.free()
+	if _, err := os.Stat(dir); err == nil {
+		t.Error("the lock is still there after free")
 	}
 }

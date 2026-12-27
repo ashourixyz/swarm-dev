@@ -157,10 +157,11 @@ fx_clash_conduct_busy() { clash_conduct "${CLASH_E2}" working; FX_CALLS=("herdr 
 # conduct CLASH_E1 while CLASH_E2's conductor sits idle under their cut: refused, and never retired.
 fx_clash_conduct_idle() { clash_conduct "${CLASH_E2}" idle; FX_CALLS=("herdr agent list"); }
 
-# conduct CLASH_E1 while its own earlier conductor sits idle: its full name, read from its tab, is the
-# new one's, so it is retired and the new conductor starts.
+# conduct CLASH_E1 while its own earlier conductor, which has reported, sits idle: its full name, read
+# from its tab, is the new one's, so it is retired and the new conductor starts.
 fx_clash_conduct_own() {
   clash_conduct "${CLASH_E1}" idle
+  echo report > "${P}/.swarm/conduct-${CLASH_E1}.report.md"
   FX_CALLS=("herdr agent rename w:9" "herdr agent start ${CLASH_CONDUCT}")
 }
 
