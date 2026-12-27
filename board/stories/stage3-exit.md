@@ -72,3 +72,14 @@ After each update, the lead and the user run `swarm.sh version` once before othe
 - (8) It quotes the user's go with its date.
 - (9) It has the second Mac's `merge-blocked:` line with version= the tag from before the go. After the stable update and a restart, it has `claude plugin list` showing swarm-dev@swarm-dev at the tag, `swarm.sh version`'s line, a second `merge-blocked:` line with version= the tag, and the story the second Mac ran.
 - (10) Before the finish PR, it records that events.tsv has no unblock line for a stage-4 story, that each is still blocked, and that `swarm.sh next` printed no plan step for a stage-4 epic.
+
+## Records
+
+**Step 2 (2026-12-27).** The retro ran solo under the user's go of 2026-12-26/27 (board/retros/v0.49.0.md, https://github.com/ashourixyz/swarm-dev/pull/2975). The release checks ran on main 29a843d from v0.48.11 (diff-run https://github.com/ashourixyz/swarm-dev/actions/runs/52077625512 success, its 13 allow entries applied in full; speed https://github.com/ashourixyz/swarm-dev/actions/runs/52077627916 success, 152 of 152 rows ok). The tag is v0.49.0, cut by `swarm.sh merge --release --upgrade` from https://github.com/ashourixyz/swarm-dev/pull/2976 on merge commit 51bbaf0e7cf64aeeab3d2343c3ff990fd549b2d9. The tag sits on that commit. Its release has the four swarm binaries, the four ghshim binaries and SHA256SUMS, and swarm-darwin-arm64 passed both `shasum -a 256 -c` and `gh attestation verify`. `git ls-remote` shows prerelease on 51bbaf0 and stable still on f3bef62 (v0.48.7).
+
+**Step 3, before the trial story (2026-12-27).** The plugin updated to 0.49.0 during the release step. The user then restarted every session on the lead's machine, and the restarted lead session took the lead from c95dda88 (pid 38929, since exited).
+- `claude plugin list`: one swarm-dev entry, `swarm-dev@swarm-dev-pre`, Version 0.49.0, Scope user, Status enabled.
+- `swarm.sh version`: `swarm-dev 0.49.0`.
+- `gh pr merge 0`, run in the restarted lead session in /Users/ehsanashouri/Work/swarm-dev, was refused. Its .swarm/events.tsv line: `2026-12-27T10:24:35Z	incident	-	w1:p1	merge-blocked: gh pr merge ~~ version=0.49.0`.
+- The tag's bin/ported/ has a marker for each loop command of this step: wait, wait-pr, watch, merge, review, reconcile, conduct, story, agent, review-agent, codex-review, tell, close, step-up, restart and upgrade. The tag's bin/swarm.sh dispatch has no arm for any of them, wait --lead included. Before the is_ported line (bin/swarm.sh:427) it runs only lead_rename, which labels the workspace for every command not starting with `_`.
+- Trial story: go-cache-trim, chosen by the lead under the user's go (2026-12-26/27, "You pick it"). It and the other three fix: true stories the retro filed (fail-closed-reads, slow-test-caps, queue-dirty-list-union) are set ready in the same board PR, under the grant to start later stories.
