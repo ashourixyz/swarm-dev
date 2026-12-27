@@ -23,12 +23,15 @@ import (
 // guard group (upgrade's) holds each call through herdrStop; it is never set with Group. Grace, when over 0 and Group
 // is not set, has a run's end send herdr TERM in place of the KILL, and KILL it once Grace passes after
 // that, as upgrade_end_group gives a call UPGRADE_KILL_SECONDS; a run returns by then only while
-// Grace is under procsReapBound. Each field is off at its zero value. herdrStop applies the three.
+// Grace is under procsReapBound. PanesWait, when over 0, is TabRename's bound in place of panesWait, for
+// the lead's label, whose bound the user sets. Each field is off at its zero value. herdrStop applies
+// Group, Pgid and Grace.
 type Runner struct {
-	Group bool
-	Ctx   context.Context
-	Pgid  int
-	Grace time.Duration
+	Group     bool
+	Ctx       context.Context
+	Pgid      int
+	Grace     time.Duration
+	PanesWait time.Duration
 }
 
 // parent is r.Ctx, or context.Background() when it is nil.

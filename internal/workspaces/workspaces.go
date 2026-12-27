@@ -1,8 +1,8 @@
 // Package workspaces finds a project's herdr workspaces, as bash's herdr_workspaces, project_label and
 // epic_workspace did (bin/lib/build.sh). The binary's _herdr-workspaces, _project-label and
-// _epic-workspace entries run it for those bash functions, which lead_label calls; the conduct entry
-// (cmd/swarm/conduct.go) calls EpicWorkspace in process, and internal/nextpane calls it for a lead
-// start's workspace. The project's path hash is internal/pathhash's.
+// _epic-workspace entries run it for those bash functions, which have no bash caller left; the conduct
+// entry (cmd/swarm/conduct.go) calls EpicWorkspace in process, internal/nextpane calls it for a lead
+// start's workspace, and internal/leadlabel calls List and ProjectLabel for the lead's label. The project's path hash is internal/pathhash's.
 package workspaces
 
 import (
@@ -38,8 +38,7 @@ func (w Workspace) Line() string {
 }
 
 // ParseLines reads lines as awk -F'\t' read herdr_workspaces' lines: a field a line lacks is "", and
-// the fourth field is others when it is "1". A caller may hand over lines it changed itself, as
-// lead_label does.
+// the fourth field is others when it is "1".
 func ParseLines(text string) []Workspace {
 	var out []Workspace
 	for line := range strings.SplitSeq(text, "\n") {

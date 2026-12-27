@@ -285,7 +285,6 @@ story_conductor() { binary_run _story-conductor "$1"; }
 WORKSPACE_SEP=" · "
 
 # WORKSPACE_WAIT: seconds each herdr call of herdr_workspaces, project_label and epic_workspace may take.
-# A caller that bounds its herdr calls tighter sets it for its own (lead_rename).
 WORKSPACE_WAIT=30
 
 # herdr_workspaces — herdr's workspaces, one "<id>\t<label>\t<cwd>\t<others>" line each. A workspace has no cwd
