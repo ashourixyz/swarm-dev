@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -16,42 +16,27 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 )
 
-// gitPythonBound bounds one run of the Python side, and gitSetupBound one git call that sets a case up.
-const (
-	gitPythonBound = 60 * time.Second
-	gitSetupBound  = 30 * time.Second
-)
+// gitSetupBound bounds one git call that sets a case up.
+const gitSetupBound = 30 * time.Second
 
-// pyGit runs each step of argv[2] through report.py (argv[1] is bin/lib) and prints the results as one
-// JSON list. A step that reads output that is not UTF-8 gives {"error": "not UTF-8"}.
-const pyGit = `import json, subprocess, sys
-sys.path.insert(0, sys.argv[1])
-import report
-out = []
-for s in json.loads(sys.argv[2]):
-    try:
-        if s["op"] == "ssh":
-            out.append(report.batch_ssh(s["root"]))
-        elif s["op"] == "quiet":
-            got = report.quiet_git(s["root"], *s["args"], seconds=s["seconds"])
-            out.append([got.returncode, got.stdout, got.stderr])
-        elif s["op"] == "fetch":
-            out.append(report.git_fetch(s["root"], *s["args"]))
-        elif s["op"] == "config":
-            subprocess.run(["git", "-C", s["root"], "config", *s["args"]], check=True)
-            out.append(None)
-    except UnicodeDecodeError:
-        out.append({"error": "not UTF-8"})
-print(json.dumps(out))
-`
+// gitGolden is testdata/py/git.json: what report.py gave for each compareGit call's steps, by test and
+// case, and every character Python's str.isspace takes and str.splitlines breaks a line at. In a case's
+// answer <tmp> stands for the test's folder, and {"error": "not UTF-8"} for output report.py could not
+// decode.
+type gitGolden struct {
+	Cases      map[string][]any `json:"cases"`
+	Space      []rune           `json:"isspace"`
+	LineBreaks []rune           `json:"splitlines"`
+}
 
-// gitStep is one call a case makes, on both sides: ssh (BatchSSH), quiet (QuietGit), fetch (GitFetch)
-// or config, which sets root's git config to args with the real git and gives null.
+// gitStep is one call a case makes, as report.py made it for the golden: ssh (BatchSSH), quiet
+// (QuietGit), fetch (GitFetch) or config, which sets root's git config to args with the real git and
+// gives null.
 type gitStep struct {
-	Op      string   `json:"op"`
-	Root    string   `json:"root"`
-	Args    []string `json:"args"`
-	Seconds int      `json:"seconds"`
+	Op      string
+	Root    string
+	Args    []string
+	Seconds int
 }
 
 // gitStubScript is a git that answers by its last argument, run as git -C <root> <args>. A config call
@@ -86,40 +71,9 @@ latin) printf 'caf\351\n' >&2; exit 1 ;;
 esac
 `
 
-// runGitPython runs steps through report.py and gives its JSON, decoded. Its stdin carries a line, so a
-// quiet_git that let git read stdin shows it.
-func runGitPython(t *testing.T, steps []gitStep) []any {
-	t.Helper()
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	arg, err := json.Marshal(steps)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), gitPythonBound)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-c", pyGit, lib, string(arg))
-	cmd.Stdin = strings.NewReader("leak\n")
-	out, err := cmd.Output()
-	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
-			t.Fatalf("report.py: %v\n%s", err, exit.Stderr)
-		}
-		t.Fatalf("report.py: %v", err)
-	}
-	var got []any
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatalf("report.py's output %q: %v", out, err)
-	}
-	return got
-}
-
-// runGitGo runs steps through the Go, with a fresh Git, and gives the results as JSON decodes them, so
-// they compare with runGitPython's.
-func runGitGo(t *testing.T, steps []gitStep) []any {
+// runGitGo runs steps through the Go, with a fresh Git, and gives the results as JSON decodes them, with
+// <tmp> for tmp, so they compare with git.json's.
+func runGitGo(t *testing.T, tmp string, steps []gitStep) []any {
 	t.Helper()
 	g := NewGit(git.Repo{})
 	var out []any
@@ -153,7 +107,7 @@ func runGitGo(t *testing.T, steps []gitStep) []any {
 		t.Fatal(err)
 	}
 	var decoded []any
-	if err := json.Unmarshal(b, &decoded); err != nil {
+	if err := json.Unmarshal(bytes.ReplaceAll(b, []byte(tmp), []byte("<tmp>")), &decoded); err != nil {
 		t.Fatal(err)
 	}
 	return decoded
@@ -170,12 +124,17 @@ func realGit(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// compareGit runs steps on both sides and fails on any difference, naming the case.
-func compareGit(t *testing.T, name string, steps []gitStep) {
+// compareGit runs steps, whose files are under tmp, and fails on any difference from what report.py gave
+// for them, naming the case.
+func compareGit(t *testing.T, tmp, name string, steps []gitStep) {
 	t.Helper()
-	py, goes := runGitPython(t, steps), runGitGo(t, steps)
-	t.Logf("%s: %#v", name, py)
-	if !reflect.DeepEqual(py, goes) {
+	var golden gitGolden
+	findingsGolden(t, "git.json", &golden)
+	py, ok := golden.Cases[t.Name()+": "+name]
+	if !ok {
+		t.Fatalf("git.json holds no answer for %q", t.Name()+": "+name)
+	}
+	if goes := runGitGo(t, tmp, steps); !reflect.DeepEqual(py, goes) {
 		t.Errorf("%s: report.py and the Go differ\n  py %#v\n  go %#v", name, py, goes)
 	}
 }
@@ -189,8 +148,8 @@ var gitRepoVars = []string{
 }
 
 // isolateGit keeps the user's and the system's git config and any repository the caller points git at out,
-// and reads text as UTF-8 on both sides, as every UTF-8 locale does. It sets GIT_TERMINAL_PROMPT to 1,
-// so a QuietGit that dropped its own 0 shows.
+// and git's messages in English, as git.json holds them. It sets GIT_TERMINAL_PROMPT to 1, so a QuietGit
+// that dropped its own 0 shows.
 func isolateGit(t *testing.T) {
 	for _, v := range gitRepoVars {
 		t.Setenv(v, "") // puts the caller's value back after the test
@@ -201,13 +160,13 @@ func isolateGit(t *testing.T) {
 	t.Setenv("GIT_TERMINAL_PROMPT", "1")
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("PYTHONUTF8", "1")
+	t.Setenv("LC_ALL", "C")
 	t.Setenv(sshCommand, "")
 	t.Setenv("STUB_SSH", "")
 	t.Setenv("STUB_INHERITED", "from the test") // shows git gets the caller's own environment too
 }
 
-// If report.py's git_fetch gave the first stderr line, the missing remote's would differ. If
+// If GitFetch gave the first stderr line, the missing remote's would differ. If
 // BatchSSH dropped core.sshCommand or its cache, or QuietGit dropped the batch ssh, the ssh steps
 // would differ. Every case runs the real git.
 func TestGitCompareRealRepo(t *testing.T) {
@@ -222,10 +181,10 @@ func TestGitCompareRealRepo(t *testing.T) {
 	}
 	overSSH := []string{"fetch", "-q", "ssh://git@example.invalid/x.git"}
 
-	compareGit(t, "a missing remote", []gitStep{{Op: "fetch", Root: clone, Args: []string{"nosuch"}}})
-	compareGit(t, "a fetch that works", []gitStep{{Op: "fetch", Root: clone, Args: []string{"origin"}}})
-	compareGit(t, "no ssh set", []gitStep{{Op: "ssh", Root: clone}})
-	compareGit(t, "core.sshCommand set, then changed", []gitStep{
+	compareGit(t, tmp, "a missing remote", []gitStep{{Op: "fetch", Root: clone, Args: []string{"nosuch"}}})
+	compareGit(t, tmp, "a fetch that works", []gitStep{{Op: "fetch", Root: clone, Args: []string{"origin"}}})
+	compareGit(t, tmp, "no ssh set", []gitStep{{Op: "ssh", Root: clone}})
+	compareGit(t, tmp, "core.sshCommand set, then changed", []gitStep{
 		{Op: "config", Root: clone, Args: []string{"core.sshCommand", ssh + " -v"}},
 		{Op: "ssh", Root: clone},
 		{Op: "quiet", Root: clone, Args: overSSH, Seconds: FetchSeconds},
@@ -234,7 +193,7 @@ func TestGitCompareRealRepo(t *testing.T) {
 		{Op: "config", Root: clone, Args: []string{"--unset", "core.sshCommand"}},
 	})
 	t.Setenv(sshCommand, ssh+" -x")
-	compareGit(t, "GIT_SSH_COMMAND set", []gitStep{
+	compareGit(t, tmp, "GIT_SSH_COMMAND set", []gitStep{
 		{Op: "ssh", Root: clone},
 		{Op: "quiet", Root: clone, Args: overSSH, Seconds: FetchSeconds},
 		{Op: "fetch", Root: clone, Args: overSSH[2:]},
@@ -260,15 +219,15 @@ func TestGitCompareStub(t *testing.T) {
 	}
 	fetch := func(arg string) gitStep { return gitStep{Op: "fetch", Root: root, Args: []string{arg}} }
 
-	compareGit(t, "no ssh set", []gitStep{quiet("env", FetchSeconds)})
+	compareGit(t, root, "no ssh set", []gitStep{quiet("env", FetchSeconds)})
 	t.Setenv("STUB_SSH", "  cfg-ssh -v ")
-	compareGit(t, "core.sshCommand set", []gitStep{quiet("env", FetchSeconds)})
+	compareGit(t, root, "core.sshCommand set", []gitStep{quiet("env", FetchSeconds)})
 	t.Setenv(sshCommand, "user-ssh -x")
-	compareGit(t, "GIT_SSH_COMMAND set", []gitStep{quiet("env", FetchSeconds)})
-	compareGit(t, "past the bound", []gitStep{quiet("sleep", 1)})
-	compareGit(t, "a child holds the output past the bound", []gitStep{quiet("linger", 2)})
-	compareGit(t, "a child writes after git exits, inside the bound", []gitStep{quiet("late", FetchSeconds)})
-	compareGit(t, "output", []gitStep{
+	compareGit(t, root, "GIT_SSH_COMMAND set", []gitStep{quiet("env", FetchSeconds)})
+	compareGit(t, root, "past the bound", []gitStep{quiet("sleep", 1)})
+	compareGit(t, root, "a child holds the output past the bound", []gitStep{quiet("linger", 2)})
+	compareGit(t, root, "a child writes after git exits, inside the bound", []gitStep{quiet("late", FetchSeconds)})
+	compareGit(t, root, "output", []gitStep{
 		fetch("spaces"), fetch("silent"), fetch("signal"), fetch("latin"), quiet("latin", FetchSeconds),
 	})
 }
@@ -276,20 +235,8 @@ func TestGitCompareStub(t *testing.T) {
 // If gitIsSpace or gitIsLineBreak missed a character Python's str.isspace or str.splitlines takes,
 // or took one it does not, GitFetch's lines would differ from git_fetch's on that character.
 func TestGitComparePythonSpace(t *testing.T) {
-	const script = `import json
-cs = range(0x110000)
-print(json.dumps([[c for c in cs if chr(c).isspace()], [c for c in cs if len(("a" + chr(c) + "b").splitlines()) == 2]]))
-`
-	ctx, cancel := context.WithTimeout(context.Background(), gitPythonBound)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "python3", "-c", script).Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var py [2][]rune
-	if err := json.Unmarshal(out, &py); err != nil {
-		t.Fatal(err)
-	}
+	var py gitGolden
+	findingsGolden(t, "git.json", &py)
 	var space, breaks []rune
 	for r := rune(0); r <= utf8.MaxRune; r++ {
 		if gitIsSpace(r) {
@@ -299,10 +246,10 @@ print(json.dumps([[c for c in cs if chr(c).isspace()], [c for c in cs if len(("a
 			breaks = append(breaks, r)
 		}
 	}
-	if !reflect.DeepEqual(space, py[0]) {
-		t.Errorf("gitIsSpace holds for %U, Python's isspace for %U", space, py[0])
+	if !reflect.DeepEqual(space, py.Space) {
+		t.Errorf("gitIsSpace holds for %U, Python's isspace for %U", space, py.Space)
 	}
-	if !reflect.DeepEqual(breaks, py[1]) {
-		t.Errorf("gitIsLineBreak holds for %U, Python's splitlines breaks at %U", breaks, py[1])
+	if !reflect.DeepEqual(breaks, py.LineBreaks) {
+		t.Errorf("gitIsLineBreak holds for %U, Python's splitlines breaks at %U", breaks, py.LineBreaks)
 	}
 }

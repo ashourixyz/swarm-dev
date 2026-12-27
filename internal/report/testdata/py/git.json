@@ -1,0 +1,89 @@
+{
+ "cases": {
+  "TestGitCompareRealRepo: GIT_SSH_COMMAND set": [
+   "<tmp>/fake-ssh -x -o BatchMode=yes",
+   [
+    128,
+    "",
+    "fake ssh: -x -o BatchMode=yes git@example.invalid git-upload-pack '/x.git'\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
+   ],
+   "and the repository exists."
+  ],
+  "TestGitCompareRealRepo: a fetch that works": [
+   ""
+  ],
+  "TestGitCompareRealRepo: a missing remote": [
+   "and the repository exists."
+  ],
+  "TestGitCompareRealRepo: core.sshCommand set, then changed": [
+   null,
+   "<tmp>/fake-ssh -v -o BatchMode=yes",
+   [
+    128,
+    "",
+    "fake ssh: -v -o BatchMode=yes git@example.invalid git-upload-pack '/x.git'\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
+   ],
+   null,
+   "<tmp>/fake-ssh -v -o BatchMode=yes",
+   null
+  ],
+  "TestGitCompareRealRepo: no ssh set": [
+   "ssh -o BatchMode=yes"
+  ],
+  "TestGitCompareStub: GIT_SSH_COMMAND set": [
+   [
+    0,
+    "args: [-C] [<tmp>] [env]\nstdin: none\nset GIT_TERMINAL_PROMPT=0\nset GIT_SSH_COMMAND=user-ssh -x -o BatchMode=yes\nset STUB_INHERITED=from the test\n",
+    "crlf\nlone\nend"
+   ]
+  ],
+  "TestGitCompareStub: a child holds the output past the bound": [
+   [
+    124,
+    "",
+    "over 2 s"
+   ]
+  ],
+  "TestGitCompareStub: a child writes after git exits, inside the bound": [
+   [
+    0,
+    "late\n",
+    ""
+   ]
+  ],
+  "TestGitCompareStub: core.sshCommand set": [
+   [
+    0,
+    "args: [-C] [<tmp>] [env]\nstdin: none\nset GIT_TERMINAL_PROMPT=0\nset GIT_SSH_COMMAND=cfg-ssh -v -o BatchMode=yes\nset STUB_INHERITED=from the test\n",
+    "crlf\nlone\nend"
+   ]
+  ],
+  "TestGitCompareStub: no ssh set": [
+   [
+    0,
+    "args: [-C] [<tmp>] [env]\nstdin: none\nset GIT_TERMINAL_PROMPT=0\nset GIT_SSH_COMMAND=ssh -o BatchMode=yes\nset STUB_INHERITED=from the test\n",
+    "crlf\nlone\nend"
+   ]
+  ],
+  "TestGitCompareStub: output": [
+   "third",
+   "exit 3",
+   "exit -15",
+   {
+    "error": "not UTF-8"
+   },
+   {
+    "error": "not UTF-8"
+   }
+  ],
+  "TestGitCompareStub: past the bound": [
+   [
+    124,
+    "",
+    "over 1 s"
+   ]
+  ]
+ },
+ "isspace": [9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288],
+ "splitlines": [10, 11, 12, 13, 28, 29, 30, 133, 8232, 8233]
+}
