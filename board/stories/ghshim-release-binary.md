@@ -4,7 +4,7 @@ status: blocked
 epic: port-hooks
 depends_on: [ghshim-switch]
 needs: "ghshim-switch: cmd/ghshim/, the lean shim binary, and bin/gh-shim/gh running it when it is there"
-touches: ["scripts/build.sh:the ghshim binaries and the --list assets", ".github/workflows/release.yml:the ghshim assets", "bin/lib/binary.sh:the ghshim download and its checksum", "internal/stable:the release's asset list", "tests/build_release_test.sh:ghshim asset cases", "docs/reference-merging.md:release assets lines"]
+touches: ["scripts/build.sh:the ghshim binaries and the --list assets", ".github/workflows/release.yml:the ghshim assets", "bin/lib/binary.sh:the ghshim download and its checksum", "internal/stable:the release's asset list", "tests/build_release_test.sh:ghshim asset cases", "tests/binary_download_test.sh:ghshim asset cases", "tests/binary_fetch_stubs.sh:ghshim asset stubs", "tests/binary_fetch_test.sh:ghshim asset cases", "tests/binary_quarantine_test.sh:ghshim asset cases", "tests/build_test.sh:ghshim asset cases", "tests/diff_fixtures_release_confirm.sh:ghshim asset fixtures", "tests/merge_main_ci_test.sh:ghshim asset cases", "tests/merge_release_queue_test.sh:ghshim asset cases", "tests/merge_rules_own_release_test.sh:ghshim asset cases", "tests/publish_release_test.sh:ghshim asset cases", "docs/reference-merging.md:release assets lines"]
 estimate_lines: 200
 easy: false
 port: true
