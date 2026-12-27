@@ -121,8 +121,7 @@ sw_out() { (cd "${A}" && bash "${SWARM}" next 2>&1); }
 want="$(sw_out)" || true
 rm -f "${times_a}"; mkdir "${times_a}"
 rc=0; out="$(sw_out)" || rc=$?
-check "with a log it cannot write, next exits 0 and prints what it did before" "${rc}|${out}" "0|${want}"
-check "and the step it printed is there" "$([[ -n "${want}" ]] && echo step)" step
+check "with a log it cannot write, next exits 0 and prints what it did before" "${rc}|${out}" "0|${want:-its step, which it did not print before either}"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
