@@ -4,7 +4,7 @@ status: blocked
 epic: loop-exit
 risk: high
 port: true
-depends_on: [readers-exit, port-wait-agent, port-wait-pr, port-agent-starts, port-board-pr, port-board-writers, port-release, port-tell, port-story, port-close, port-merge-base, port-reconcile, port-review-agent, port-conduct, port-step-up, port-merge, port-lead-wait, port-upgrade, lead-wait-fixes, port-guard, port-hooks]
+depends_on: [ghshim-release-binary, readers-exit, port-wait-agent, port-wait-pr, port-agent-starts, port-board-pr, port-board-writers, port-release, port-tell, port-story, port-close, port-merge-base, port-reconcile, port-review-agent, port-conduct, port-step-up, port-merge, port-lead-wait, port-upgrade, lead-wait-fixes, port-guard, port-hooks]
 needs: the epics this one waits on (readers-exit, port-wait-agent, port-wait-pr, port-agent-starts, port-board-pr, port-board-writers, port-release, port-tell, port-story, port-close, port-merge-base, port-reconcile, port-review-agent, port-conduct, port-step-up, port-merge, port-lead-wait, port-upgrade, lead-wait-fixes, port-guard, port-hooks): this epic is planned ahead of them, so every story waits until they land
 touches: [board/stories/stage3-exit.md]
 estimate_lines: 0
