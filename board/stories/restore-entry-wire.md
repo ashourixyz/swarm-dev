@@ -4,8 +4,8 @@ status: blocked
 epic: bash-retired
 risk: high
 port: true
-depends_on: [restore-env-go, restore-runner-adapter, store-start-methods, loop-exit, port-frame]
-needs: restore-env-go: RestoreData, DecodeRestore, RestoreEnv and ZdotFiles. restore-runner-adapter: RunAttached and TTYName. store-start-methods: MakePrivateDir, RemoveAll and WritePrivate.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [restore-env-go, restore-runner-adapter, store-start-methods]
+needs: restore-env-go: RestoreData, DecodeRestore, RestoreEnv and ZdotFiles. restore-runner-adapter: RunAttached and TTYName. store-start-methods: MakePrivateDir, RemoveAll and WritePrivate.
 touches: [cmd/swarm/restore_run.go, tests/restore_entry_test.sh, docs/port/exit-codes.tsv:_restore rows, scripts/test-map.tsv:cmd/swarm/restore_run row]
 estimate_lines: 240
 easy: false

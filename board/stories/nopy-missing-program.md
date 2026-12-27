@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 port: true
-depends_on: [nopy-expect, loop-exit, port-frame]
-needs: nopy-expect: the wrapper fixture's started mark and the self fixtures.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [nopy-expect]
+needs: nopy-expect: the wrapper fixture's started mark and the self fixtures.
 touches: [tests/nopy_test.sh:nopy_wrap, tests/nopy_test.sh:self fixtures missing program]
 estimate_lines: 60
 easy: true

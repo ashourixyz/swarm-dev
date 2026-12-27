@@ -4,8 +4,8 @@ status: blocked
 epic: bash-retired
 risk: high
 fix: true
-depends_on: [restore-env-go, restart-session-go, agent-projects-go, loop-exit, port-frame]
-needs: restore-env-go: DecodeRestore. restart-session-go: internal/restart's Session. agent-projects-go: internal/release's AgentProjects.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [restore-env-go, restart-session-go, agent-projects-go]
+needs: restore-env-go: DecodeRestore. restart-session-go: internal/restart's Session. agent-projects-go: internal/release's AgentProjects.
 touches: [internal/restart/session.go:Session, internal/restart/session_test.go:binary form cases, internal/upgradeclosed/closed.go:resumed, internal/upgradeclosed/closed_test.go:binary form cases, internal/release/agents.go:AgentProjects, internal/release/agents_test.go:restore data cases, internal/release/testdata/agents.json:restore data cases]
 estimate_lines: 180
 easy: false

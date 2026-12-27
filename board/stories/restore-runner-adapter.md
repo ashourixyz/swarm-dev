@@ -1,11 +1,11 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 risk: high
 port: true
-depends_on: [plugin-starts-go, loop-exit, port-frame]
-needs: plugin-starts-go: StartResult and the Plugin interface's place on the herdr adapter.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [plugin-starts-go]
+needs: plugin-starts-go: StartResult and the Plugin interface's place on the herdr adapter.
 touches: [internal/iface/restore.go, internal/adapter/herdr/restore.go, internal/adapter/herdr/restore_test.go]
 estimate_lines: 200
 easy: false
