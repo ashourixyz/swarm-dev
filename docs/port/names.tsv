@@ -6,9 +6,9 @@
 # Flags are not listed.
 #
 # The kinds, and what the test checks for each:
-#   command: still one of swarm.sh's commands as tests/swarm_commands.sh reads them: an arm of
-#     bin/swarm.sh's dispatch or of the early case that runs before it, or a ported command's marker
-#     under bin/ported/. 67 rows: 65 dispatch arms, 18 of them internal `_` arms, plus version and
+#   command: still one of swarm.sh's commands as tests/swarm_commands.sh reads them: an
+#     entry of the binary's table, as its _commands entry prints it, or an arm of bin/swarm.sh's
+#     dispatch that is still bash. 67 rows: 65 dispatch arms, 18 of them internal `_` arms, plus version and
 #     update. v0.31.3's dash row was dropped on 2026-11-20: the user chose to delete the terminal
 #     dashboard in stage 1 rather than port it (story delete-dash).
 #   setting: a key of CONFIG_KEYS. 25 rows. `swarm.sh config` in a stand-in project prints a

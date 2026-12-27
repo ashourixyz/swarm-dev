@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # doc_check_test.sh — the docs name only what swarm.sh has. In README.md, docs/*.md, commands/*.md,
 # skills/ and templates/ (not AGENTS.md, the lead's, nor llms.txt), every `swarm.sh <command>` in
-# code must be one of swarm.sh's commands (tests/swarm_commands.sh: dispatch's arms, version and update,
-# which run before it, and the ported commands' markers under bin/ported/), every key in a
+# code must be one of swarm.sh's commands (tests/swarm_commands.sh: the binary's own table, as its
+# _commands entry prints it, and the arms still in bash), every key in a
 # setting table (header `| Key |`) or after `swarm.sh config` a setting, one of bin/settings/' files
 # (<NNN>-<key>, which bin/swarm.sh and internal/config both read), and every repo path
 # in code or a markdown link must exist; a docs/ path may instead be one templates/docs gives a board,

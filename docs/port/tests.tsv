@@ -72,7 +72,7 @@ tests/diff_run_hooks_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/diff_run_order_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/diff_run_skip_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/diff_run_test.sh	lib	rewrite-from-outside		helpers-shared
-tests/doc_check_test.sh	text	rewrite-from-outside	doc_check reads the command and setting names from the Go dispatch table and settings list as well as the bash, and fails when it finds none; the settings half goes to board-store with the Go config package, the command half to port-frame with the Go dispatch table, and the bin/ported markers stand in for the table until then (agreed by the user on 2026-11-22)	board-store
+tests/doc_check_test.sh	text	rewrite-from-outside	doc_check reads the command and setting names from the Go dispatch table and settings list as well as the bash, and fails when it finds none; the settings half goes to board-store with the Go config package, and the command half reads the Go table through the binary's _commands entry (agreed by the user on 2026-11-22, moved by commands-entry)	board-store
 tests/doctor_test.sh	python3-stub	rewrite-from-outside		bash-retired
 tests/dropped_lines_test.sh		rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside		port-status
@@ -156,7 +156,7 @@ tests/poll_cache_lock_test.sh		rewrite-from-outside		helpers-ci-gate-switch
 tests/port_copies_test.sh	text	rewrite-from-outside	retired-with: readers-exit	readers-exit
 tests/port_fields_test.sh	text	rewrite-from-outside	the same test finds the story and epic fields the Go code reads	port-inventory
 tests/port_locks_test.sh	text	rewrite-from-outside	the same test finds a lock the Go code takes	port-inventory
-tests/port_names_test.sh	text	rewrite-from-outside	the test reads command names from the ported commands' markers and the Go dispatch table as well as the bash arms; the Go-table read moves to port-frame, and the markers stand in for the table until then (agreed by the user on 2026-11-22)	port-frame
+tests/port_names_test.sh	text	rewrite-from-outside	the test reads command names from the Go table, through the binary's _commands entry, as well as the arms still in bash (agreed by the user on 2026-11-22, moved by commands-entry)	port-frame
 tests/port_sites_test.sh	text	rewrite-from-outside	retired-with: helpers-panes	helpers-panes
 tests/port_swarm_names_test.sh	text	rewrite-from-outside	the same test finds a SWARM_ name the Go code reads	port-inventory
 tests/port_tests_list_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
@@ -184,7 +184,7 @@ tests/review_test.sh	lib,python3-stub	rewrite-from-outside		port-agent-starts
 tests/review_yield_test.sh	py,text	rewrite-from-outside	a Go test shows flow's merged-without-codex block makes no gh call, in place of the cut copy of flow_reviewers.py	helpers-flow-reviews
 tests/roles_test.sh	text	rewrite-from-outside	TestRolesCheckEveryRoleStarted in cmd/swarm/roles_check_test.go fails a role in the Go role table that no command file's agent line and no Go start call passes	port-board-readers
 tests/select_tests_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
-tests/skill_test.sh	text	rewrite-from-outside	skill_test reads the command names from the Go dispatch table as well as the bash, and fails when it finds none; the Go-table read moves to port-frame, and the markers stand in for the table until then (agreed by the user on 2026-11-22)	port-frame
+tests/skill_test.sh	text	rewrite-from-outside	skill_test reads the command names from the Go table, through the binary's _commands entry, as well as the arms still in bash, and fails when it finds none (agreed by the user on 2026-11-22, moved by commands-entry)	port-frame
 tests/sleep_scale_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/speed_run_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/stacked_test.sh		rewrite-from-outside		port-status

@@ -100,7 +100,10 @@ With no binary there, or one that prints no `end` line, the hook reports nothing
 tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree.
 `is_command` counts a marked name as a command, so `main` logs it as it logs a bash arm.
 A name with no marker runs its bash arm, and the check for its marker starts no process.
-tests/swarm_commands.sh reads each marker as a command name for doc_check, skill_test, port_names and events_test.
+The binary's `_commands` entry prints every name in its table but the fixtures'.
+tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run, and adds the arms still in bash, which it lists in `COMMANDS_STILL_BASH`.
+A PR that drops one of those arms drops its name there.
+For a tree with no `bin/ported/_commands`, such as an older release tag, it reads dispatch's arms, the early case and the markers.
 A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.
