@@ -44,7 +44,7 @@ var judgedNames = map[string][]string{
 // bridgeDetached starts its detached copy from, as binary_exec gives the process argv[0] swarm.sh.
 // And os.Getppid, the swarm.sh whose $$ close_when_idle wrote to the waiter's pid file, which
 // cmd/swarm's close_idle.go removes only while it holds that pid.
-// And os.Unsetenv and os.File, with which cmd/swarm's gh_shim.go drops the agent variables from the
+// And os.Unsetenv and os.File, with which the gh shim's wiring (cmd/ghshim/shim) drops the agent variables from the
 // environment gh inherits and hands gh a temp file the store opened as its stdout and stderr.
 var wiringNames = map[string][]string{
 	"os": {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Signal", "Getpid", "Setenv", "Executable",

@@ -247,6 +247,8 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
                       trusted.go, the _require-trusted helper entry that bash's require_trusted runs, and
                       wrapper-fixture in frame.go is for the wrapper's tests
                       bridge.go runs a form still in bash as `bash bin/swarm.sh _<name>`
+cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
+                      wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
                       the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid

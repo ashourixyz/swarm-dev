@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# gh, as swarm.sh puts it first on its own PATH and every agent's. It is a wrapper: the shim is the swarm
-# binary's `_gh-shim` entry (cmd/swarm/gh_shim.go, its rules in internal/ghshim), which runs the real gh
-# (the next gh on PATH outside any gh-shim folder) with the same arguments, stdin and exit code, makes
-# wait-pr's and watch's REST reads conditional, and logs each call for flow's gh_calls.
+# gh, as swarm.sh puts it first on its own PATH and every agent's. It is a wrapper: the shim is
+# cmd/ghshim/shim's Run (its rules in internal/ghshim), which runs the real gh (the next gh on PATH
+# outside any gh-shim folder) with the same arguments, stdin and exit code, makes wait-pr's and watch's
+# REST reads conditional, and logs each call for flow's gh_calls. The lean ghshim binary (cmd/ghshim)
+# runs it, and so does the swarm binary's `_gh-shim` entry (cmd/swarm/gh_shim.go), whose start costs
+# several milliseconds more of package inits.
 #
-# The wrapper finds the binary with bin/lib/binary.sh's binary_find on its own root, the folder above
-# bin/, with its stderr dropped, and never fetches or builds one. It execs the entry with its own path
-# and gh's arguments, so the binary is the process the caller started, with its stdin, and gets its
-# signals. It starts no process before the binary. A binary at <root>/swarm older than
-# bin/ported/_gh-shim was built before that entry existed and would fail every call with exit 2, so it
-# counts as none; one SWARMDEV_BIN names is taken as it is, as a copied tree's marker is newer than it.
+# The wrapper finds the swarm binary with bin/lib/binary.sh's binary_find on its own root, the folder
+# above bin/, with its stderr dropped, and never fetches or builds one. It execs the ghshim binary
+# beside it (BINARY_SHIM_NAME), or with none there the swarm binary's entry, with its own path and gh's
+# arguments, so the shim is the process the caller started, with its stdin, and gets its signals. It
+# starts no process before the shim. A binary older than bin/ported/_gh-shim was built before the
+# switch (a swarm binary then had no _gh-shim entry and would fail every call with exit 2), so it counts
+# as none; one SWARMDEV_BIN names, and the ghshim beside it, are taken as they are, as a copied tree's
+# marker is newer than them.
 #
 # With no binary it runs the real gh alone, with the caller's PATH: no log line, no conditional read, no
 # download and no build. It keeps the shim's two rules there, in builtins. gh runs with CLAUDECODE,
@@ -31,6 +35,11 @@ if [[ -f "${root}/bin/lib/binary.sh" ]] && source "${root}/bin/lib/binary.sh" 2>
   && bin="$(binary_find "${root}" 2>/dev/null)" \
   && { [[ -n "${SWARMDEV_BIN+set}" ]] || ! [[ "${root}/bin/ported/_gh-shim" -nt "${bin}" ]]; }; then
   [[ "${bin}" == */* ]] || bin="./${bin}"   # a bare SWARMDEV_BIN is the file binary_find checked here, never a PATH lookup
+  lean="${bin%/*}/${BINARY_SHIM_NAME}"
+  if [[ -f "${lean}" && -x "${lean}" ]] \
+    && { [[ -n "${SWARMDEV_BIN+set}" ]] || ! [[ "${root}/bin/ported/_gh-shim" -nt "${lean}" ]]; }; then
+    exec "${lean}" "${self}" "$@"
+  fi
   exec "${bin}" _gh-shim "${self}" "$@"
 fi
 

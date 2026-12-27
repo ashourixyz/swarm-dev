@@ -235,6 +235,18 @@ check "a binary older than bin/ported/_gh-shim is never run: the real gh runs, a
 touch "${NB}/copy/swarm"; touch -t 200001010000 "${NB}/copy/bin/ported/_gh-shim"
 nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
 check "the control: that binary newer than the marker is run" "${rc}|${calls}" "2|binary ran"
+# The lean ghshim binary beside the swarm binary runs in its entry's place, given the shim's path and gh's
+# args; one older than bin/ported/_gh-shim is never run, and the swarm binary's entry runs instead. Each
+# stub logs which ran and with what.
+printf '#!/bin/sh\necho "ghshim $*" >> "%s"\n' "${NB_CALLS}" > "${NB}/copy/ghshim"
+printf '#!/bin/sh\necho "swarm $*" >> "%s"\n' "${NB_CALLS}" > "${NB}/copy/swarm"
+chmod +x "${NB}/copy/ghshim" "${NB}/copy/swarm"; touch "${NB}/copy/bin/ported/_gh-shim"; touch -t 203001010000 "${NB}/copy/swarm" "${NB}/copy/ghshim"
+nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
+check "the ghshim beside the swarm binary runs, given the shim's path and gh's args" "${calls}" "ghshim ${NB}/copy/bin/gh-shim/gh pr view 7"
+touch -t 200001010000 "${NB}/copy/ghshim"
+nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
+check "a ghshim older than bin/ported/_gh-shim is never run: the swarm binary's entry runs" "${calls}" "swarm _gh-shim ${NB}/copy/bin/gh-shim/gh pr view 7"
+rm -f "${NB}/copy/ghshim" "${NB}/copy/swarm"
 # A bare SWARMDEV_BIN names the file binary_find checked in the cwd, never a PATH lookup: a namesake
 # first on PATH is never run.
 mkdir -p "${NB}/cwd" "${NB}/namesake"

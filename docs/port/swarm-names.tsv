@@ -38,14 +38,14 @@ SWARM_FLOW_SECTIONS	handoff	internal/flow/flow.go
 SWARM_FORBID_PROJECT	seam	bin/swarm.sh internal/events/events.go internal/leadstop/verdict.go
 SWARM_GH_CACHE	setting	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go cmd/swarm/release_reads.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_CALLER	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/lead-stop.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/nextpane/lead_agents.go
-SWARM_GH_ETAG	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/ghshim/testdata/cond/record.sh
+SWARM_GH_ETAG	handoff	bin/lib/merge.sh cmd/ghshim/shim/shim.go cmd/swarm/gh_env.go internal/ghshim/testdata/cond/record.sh
 SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_LOG	handoff	bin/lib/agents.sh bin/swarm.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/flow/testdata/context.json
-SWARM_GH_LOG_KEEP	seam	cmd/swarm/gh_shim.go
-SWARM_GH_RATE	handoff	cmd/swarm/gh_env.go
+SWARM_GH_LOG_KEEP	seam	cmd/ghshim/shim/shim.go
+SWARM_GH_RATE	handoff	cmd/ghshim/shim/shim.go
 SWARM_GH_STATE	handoff	bin/lib/report.py internal/flow/context.go internal/flow/testdata/context.json internal/report/gh.go internal/sections/flow.go
-SWARM_GH_SHIM_DEPTH	handoff	bin/gh-shim/gh cmd/swarm/gh_shim.go
-SWARM_GH_TRIM_EVERY	seam	cmd/swarm/gh_shim.go
+SWARM_GH_SHIM_DEPTH	handoff	bin/gh-shim/gh cmd/ghshim/shim/shim.go
+SWARM_GH_TRIM_EVERY	seam	cmd/ghshim/shim/shim.go
 SWARM_GH_VIA	handoff	bin/lib/agents.sh bin/swarm.sh cmd/swarm/bridge.go internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/flow/testdata/context.json
 SWARM_GOAL	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
 SWARM_HANDOVER_WAIT	setting	cmd/swarm/handover.go

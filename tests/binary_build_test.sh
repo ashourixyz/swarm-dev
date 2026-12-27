@@ -7,8 +7,11 @@
 # than the binary rebuilds it; a call with nothing newer builds nothing and leaves the binary's inode and
 # mtime as they were, and so does a newer file under .swarm/ or docs/ alone. SWARMDEV_BIN set runs the
 # file it names and builds nothing. A main.go that does not compile exits non-zero with Go's error, prints
-# no word and leaves the old binary as it was. With no go on PATH the call exits 1 in one line and bash's
-# config does not run. A copy with no .git, with go.mod and cmd/swarm/ and outside the plugin cache, builds
+# no word and leaves the old binary as it was. A tree with cmd/ghshim builds the gh shim's lean binary
+# beside the swarm binary, a fresh swarm binary with no ghshim beside it builds both again, so does one
+# beside a ghshim older than its source, and a ghshim that does not compile fails the call and leaves
+# both binaries as they were. With no go on PATH the call exits 1 in one line and bash's config does not
+# run. A copy with no .git, with go.mod and cmd/swarm/ and outside the plugin cache, builds
 # from its tree on its first call with no gh or curl call (stubs that log each call), rebuilds a binary
 # older than a touched .go file, and with no go names a copy with no .git. A copy with no go.mod tries no
 # build: its swarm.sh fetches the binary first (binary_ensure), and its copy has no scripts/build.sh, so
@@ -153,6 +156,29 @@ check "syntax error: no word printed" "" "${out}"
 check "syntax error: the old binary keeps its inode and mtime" "${was}" "$(stamp "${B}")"
 check "syntax error: no build file is left" "" "$(cd "${C}" && find . -maxdepth 1 -name 'swarm.build-*')"
 main_go "${C}" two
+
+# The gh shim's lean binary. A tree with cmd/ghshim builds it beside the swarm binary, and a call that finds
+# the swarm binary fresh but no ghshim beside it builds both. A ghshim that does not compile fails the call
+# and leaves both binaries as they were, so a fresh swarm binary never sits beside an older ghshim.
+G="${C}/ghshim"
+mkdir -p "${C}/cmd/ghshim"; printf 'package main\n\nfunc main() {}\n' > "${C}/cmd/ghshim/main.go"; touch -t "${OLD}" "${C}/cmd/ghshim/main.go"
+n="$(builds)"; sw "${C}" "${GOPATH_RUN}"
+check "cmd/ghshim: the call builds both, swarm then ghshim, and prints two" "0|two|$((n + 2))|yes" "${rc}|${out}|$(builds)|$([[ -x "${G}" ]] && echo yes || echo no)"
+rm -f "${G}"; n="$(builds)"; sw "${C}" "${GOPATH_RUN}"
+check "no ghshim beside a fresh swarm binary: the call builds both again" "0|two|$((n + 2))|yes" "${rc}|${out}|$(builds)|$([[ -x "${G}" ]] && echo yes || echo no)"
+# A swarm binary rebuilt by hand, newer than a shim source that changed after the ghshim was built: the
+# call rebuilds both, as the ghshim is stale.
+touch -t "${OLD}" "${G}"; touch -t 202501010000 "${C}/cmd/ghshim/main.go"; touch -t "${NEW}" "${B}"
+n="$(builds)"; sw "${C}" "${GOPATH_RUN}"
+check "a ghshim older than its source, beside a newer swarm binary: the call builds both" "0|two|$((n + 2))" "${rc}|${out}|$(builds)"
+touch -t "${OLD}" "${B}" "${G}"; was="$(stamp "${B}")|$(stamp "${G}")"
+printf 'package main\n\nfunc main() { x }\n' > "${C}/cmd/ghshim/main.go"
+sw "${C}" "${GOPATH_RUN}"
+check "ghshim syntax error: exits 1, saying the shim's build failed" \
+  "1|swarm: binary: go build ./cmd/ghshim failed in ${C}, so the ported command did not run:" "${rc}|$(head -1 <<< "${err}")"
+check "ghshim syntax error: both binaries keep their inode and mtime, and no build file is left" "${was}|" \
+  "$(stamp "${B}")|$(stamp "${G}")|$(cd "${C}" && find . -maxdepth 1 -name '*.build-*')"
+rm -rf "${C}/cmd/ghshim" "${G}"
 
 # No go on PATH: one line, and bash's config does not run. Each PATH directory holding go is replaced by
 # one with links to everything in it but go.

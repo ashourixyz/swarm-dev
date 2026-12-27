@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/redscaresu/swarm-dev/cmd/ghshim/shim"
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/watch"
@@ -14,11 +15,12 @@ import (
 
 // The variables wait-pr and watch hand gh and the poll cache, as bash's wait_pr and queued_line set
 // them (bin/lib/merge.sh), and the wait-pr and watch entries (wait_pr.go, watch.go) through ghEnvHosts
-// and ghEnvPollGetenv. They live here, in the wiring, so no rules package names them: bin/gh-shim/gh
-// reads the first two, and the poll cache the other three.
+// and ghEnvPollGetenv. They live in the wiring, so no rules package names them. The first two are the
+// gh shim's, which reads them (cmd/ghshim/shim names them, so the lean ghshim binary has them too), and
+// the poll cache reads the other three.
 const (
-	ghEnvEtag        = "SWARM_GH_ETAG"            // the file that makes gh-shim's REST reads conditional
-	ghEnvRate        = "SWARM_GH_RATE"            // the file gh-shim leaves the REST budget in
+	ghEnvEtag        = shim.EnvEtag               // the folder that makes the gh shim's REST reads conditional
+	ghEnvRate        = shim.EnvRate               // the file the gh shim leaves the REST budget in
 	ghEnvPollCache   = "SWARM_POLL_CACHE"         // the poll cache's folder; "" is off
 	ghEnvPollSeconds = "SWARM_POLL_CACHE_SECONDS" // the oldest entry a reader takes, in whole seconds; 0 is off
 	ghEnvPollAge     = "SWARM_POLL_CACHE_AGE"     // the file a reader that took an entry writes its age to
