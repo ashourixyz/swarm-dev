@@ -44,7 +44,7 @@ its turn ends, so do not tell it again` and exits 0, and its queue's check sends
 builder's turn has ended (a findings tell counts its round then, not before). After a queued tell,
 wait for the builder as above, then for the delivery, with this one command in the background
 (Bash run_in_background), waiting for it to exit, never a loop of your own:
-`for i in $(seq 90); do ls /work/proj/.swarm/tells/head-story.findings* 2>/dev/null | grep -qv -e '\.sent$' -e undelivered || break; [ -e /work/proj/.swarm/tells/head-story.findings.undelivered.md ] && break; sleep 10; done; ls /work/proj/.swarm/tells/`
+`for i in $(seq 90); do ls /work/proj/.swarm/tells/ 2>/dev/null | grep '^head-story\.findings' | grep -qv -e '\.sent$' -e undelivered || break; [ -e /work/proj/.swarm/tells/head-story.findings.undelivered.md ] && break; sleep 10; done; ls /work/proj/.swarm/tells/`
 (for a queued nudge, `nudge` in place of `findings`, in both places). The tell is
 /work/proj/.swarm/tells/head-story.<kind> while queued, then a `.sending.<token>` and a
 `.claimed.<token>` mark of that name while on its way (the check looks once a minute). The
