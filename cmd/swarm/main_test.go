@@ -78,13 +78,11 @@ func runMain(t *testing.T, env []string, stdin string, args ...string) (int, str
 	return 0, "", ""
 }
 
-// If main() drops run()'s code, or writes anything on stdout for a name with no entry, this goes red.
+// If main() drops run()'s code, or the usage of a name with no entry misses stdout, this goes red.
 func TestMainExitsWithRunsCode(t *testing.T) {
 	code, stdout, stderr := runMain(t, nil, "", "no-such-command")
-	// Written out here, not taken from main.go, so a change there goes red.
-	want := "swarm: the binary has no command 'no-such-command'\n"
-	if code != 2 || stdout != "" || stderr != want {
-		t.Errorf("main() no-such-command: code %d, stdout %q, stderr %q; want 2, nothing, %q", code, stdout, stderr, want)
+	if code != 2 || stdout != usageText || stderr != "" {
+		t.Errorf("main() no-such-command: code %d, stdout %.80q, stderr %q; want 2, the usage, nothing", code, stdout, stderr)
 	}
 }
 

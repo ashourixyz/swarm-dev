@@ -28,8 +28,8 @@ func main() {
 }
 
 // run runs the entry of table that args[0] names, with the rest of args as its arguments, and returns
-// its exit code. A name with no entry, and an entry that needs the frame when c has none, fail with one
-// line and exitUsage.
+// its exit code. A name with no entry, and no name, print the usage and exit exitUsage. An entry that
+// needs the frame when c has none fails with one line and exitUsage.
 func run(table map[string]entry, args []string, c *call) int {
 	name := ""
 	if len(args) > 0 {
@@ -37,7 +37,7 @@ func run(table map[string]entry, args []string, c *call) int {
 	}
 	e, ok := table[name]
 	if !ok {
-		return c.die(exitUsage, "the binary has no command '"+name+"'")
+		return usagePrint(c)
 	}
 	if e.needsFrame && c.frame.project == "" {
 		return c.die(exitUsage, name+" needs the frame bin/swarm.sh sets up: run it through bin/swarm.sh")

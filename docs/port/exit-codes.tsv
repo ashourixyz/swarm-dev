@@ -11,7 +11,7 @@
 # pinned by: tests/*_test.sh that run the command and assert its exit status on that path (a test that checks only the message does not count), or `none`. A row with several sites is pinned
 # when a test asserts some of them, not necessarily all.
 (other)	0	a known command ran and finished	bin/swarm.sh:main	none
-(other)	2	no command or an unknown one; prints the usage header	bin/swarm.sh:dispatch	tests/flow_test.sh
+(other)	2	no command or an unknown one; prints the usage	cmd/swarm/usage.go:usagePrint	tests/binary_dispatch_test.sh,cmd/swarm/usage_test.go
 _agent-env-names	0	printed agent_env's names this session has, and the ones Foundry's and Bedrock's flags add, on one line; warned on stderr of each it lacks	cmd/swarm/story_env.go:storyEnvAgentNames	cmd/swarm/story_env_test.go
 _agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
 _agent-info	0	printed herdr agent get's status and completion_seq, - for each it lacks	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go

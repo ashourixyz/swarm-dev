@@ -157,12 +157,11 @@ func TestFixtureWritesFields(t *testing.T) {
 	}
 }
 
-// If a name with no entry runs anything, or says more than one line, this goes red.
+// If a name with no entry runs anything, or says anything but the usage on stdout, this goes red.
 func TestUnknownNameExits2(t *testing.T) {
 	r := runFixture(t, handoff("", ""), "", "no-such-command", "x")
-	want := "swarm: the binary has no command 'no-such-command'\n"
-	if r.code != 2 || r.stdout != "" || r.stderr != want {
-		t.Errorf("an unknown name: code %d, stdout %q, stderr %q; want 2, nothing, %q", r.code, r.stdout, r.stderr, want)
+	if r.code != 2 || r.stdout != usageText || r.stderr != "" {
+		t.Errorf("an unknown name: code %d, stdout %.80q, stderr %q; want 2, the usage, nothing", r.code, r.stdout, r.stderr)
 	}
 }
 

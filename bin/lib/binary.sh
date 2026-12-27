@@ -257,7 +257,8 @@ binary_attest() {
 }
 
 # binary_stale <root> <binary> — true when a file the binary is built from is newer than <binary>: a .go
-# file under <root>/cmd or <root>/internal (each when it exists), or <root>/go.mod or go.sum. It looks
+# file, or a .txt one it embeds (cmd/swarm/usage.txt, internal/agentenv/lists.txt), under <root>/cmd or
+# <root>/internal (each when it exists), or <root>/go.mod or go.sum. It looks
 # nowhere else under the root, whose .swarm/ can hold hundreds of MB. find's -newer and -print -quit
 # are BSD's and GNU's both.
 binary_stale() {
@@ -265,7 +266,7 @@ binary_stale() {
   [[ "${root}/go.mod" -nt "${bin}" || "${root}/go.sum" -nt "${bin}" ]] && return 0
   for d in cmd internal; do [[ -d "${root}/${d}" ]] && dirs+=("${root}/${d}"); done
   [[ ${#dirs[@]} -gt 0 ]] || return 1
-  [[ -n "$(find "${dirs[@]}" -type f -name '*.go' -newer "${bin}" -print -quit 2>/dev/null)" ]]
+  [[ -n "$(find "${dirs[@]}" -type f \( -name '*.go' -o -name '*.txt' \) -newer "${bin}" -print -quit 2>/dev/null)" ]]
 }
 
 # binary_go_want <root> — print the Go version <root>/go.mod's `go` line names (1.27.1), read with
