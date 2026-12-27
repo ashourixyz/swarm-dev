@@ -61,6 +61,19 @@ This is loop-exit's one story: no PR of its own, no after: line, no stage: line,
 To roll back after step 9, move stable back to the commit step 9 recorded and restart the sessions on each machine that follows stable. That rolls the hooks back too (board/hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md:203-205).
 After each update, the lead and the user run `swarm.sh version` once before other work, so the guard has its binary.
 
+## Record
+
+**Step 2.** The tag is v0.49.0, cut on 2026-12-27 with `swarm.sh merge --release --upgrade` (https://github.com/ashourixyz/swarm-dev/pull/2976, merge commit 51bbaf0e7). The lead ran its retro alone on the user's grant (https://github.com/ashourixyz/swarm-dev/pull/2975). It has the four swarm binaries, the four ghshim binaries and SHA256SUMS. On swarm-darwin-arm64 the checksum matches and `gh attestation verify` exits 0. `prerelease` is on 51bbaf0e7. `stable` is on f3bef6204 (v0.48.7).
+
+**Step 3, before the trial story started.** The user said on 2026-12-27, about 10:22Z, that they had restarted. One Claude Code session from 2026-12-21 (pid 53283, in the home folder, outside any swarm project) was still running then.
+- `claude plugin list`: `swarm-dev@swarm-dev-pre`, Version 0.49.0, Scope user, enabled, and no other swarm-dev entry.
+- `swarm.sh version`: `swarm-dev 0.49.0`.
+- `gh pr merge 0` in the restarted lead session was refused. The message shown came from the user's own hook, ~/.claude/hooks/block-red-pr-merge.sh, which runs beside the guard. The guard refused it too, by its line: `2026-12-27T10:22:46Z incident - w1:p1 merge-blocked: gh pr merge ~~ version=0.49.0`.
+- The tag's bin/ported/ has a marker for each of wait, wait-pr, watch, merge, review, reconcile, conduct, story, agent, review-agent, codex-review, tell, close, step-up, restart and upgrade. Its `dispatch` has no arm for any of them and no line ahead of `if is_ported`, wait --lead included.
+- Trial story: fail-closed-reads, the lead's pick on the user's grant.
+
+**Step 12, known now.** Its check that no stage-4 story was unblocked cannot hold: the user chose to open port-frame's 14 non-wire stories early (https://github.com/ashourixyz/swarm-dev/pull/2941), and they landed before v0.49.0. Its wire stories, bash-retired and retire-exit still wait on loop-exit.
+
 **Done when:**
 - - (1) Step 4's tag has four binaries, SHA256SUMS and an attestation, and `git ls-remote origin stable prerelease` shows both refs on it.
 - (2) On that tag, bin/ported/ has a marker for each of the 49 public names in docs/port/names.tsv, for doctor, optimise, stalls and stable, and for _lead-stop, _agent-state, _user-caught-reminder, _gh-shim, _lead-project and _fix-main. This file names each of the five hooks and bin/gh-shim/gh with the entry it runs, hooks/merge-guard.sh's being `_guard`.
