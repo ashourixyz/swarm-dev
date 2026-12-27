@@ -6,7 +6,6 @@ touches: ["internal/resumestart/resumestart.go:Upgrade", "internal/resumestart/r
 estimate_lines: 80
 easy: true
 fix: true
-loop: true
 ---
 
 # Upgrade retries an agent's start when herdr still holds its name
