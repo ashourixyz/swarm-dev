@@ -20,7 +20,7 @@ const (
 // runHolds are the hold kinds the steps that hold give with a refusal.
 var runHolds = map[string]string{
 	"money": "money", "story-files": "protected", "dropped": "dropped-lines", "grant": "protected",
-	"board-costs": "money", "direct": "review",
+	"board-costs": "money", "direct": "review", "queue": "dropped-lines",
 }
 
 // runStub is a RunSteps whose every step records its name in calls and refuses, lands or answers as the
@@ -151,9 +151,13 @@ func (b *runStub) steps() RunSteps {
 			b.call("draft")
 			return b.draftOut, !b.draftFails
 		},
-		Queue: func(context.Context) (string, string, string, int) {
+		Queue: func(context.Context) (string, string, string, string, int) {
 			landed, why := b.branch("queue", b.route != runRelease)
-			return b.oid, landed, why, b.pushStop
+			hold := ""
+			if why != "" {
+				hold = runHolds["queue"]
+			}
+			return b.oid, landed, why, hold, b.pushStop
 		},
 		Direct: func(_ context.Context, method string) (string, string, string, string) {
 			b.methods = append(b.methods, "direct "+method)

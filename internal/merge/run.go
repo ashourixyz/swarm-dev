@@ -122,7 +122,7 @@ type RunSteps struct {
 	// Queue is the queue branch, for a base with a merge queue (QueueEnqueue): its look, the lock, the
 	// red-base step, the release's checks, the enqueue and its wait. oid is the commit CI on the base is
 	// read at, "" for none; stop, not 0 when ci_gate pushed failed and set -e ends merge, its exit.
-	Queue func(ctx context.Context) (oid, landed, refusal string, stop int)
+	Queue func(ctx context.Context) (oid, landed, refusal, hold string, stop int)
 	// Direct is the direct branch with the method (DirectMerge): the lock, the route's checks under it
 	// (the rounds and the red-base step among them), gh pr merge and the read back. oid is the merge
 	// commit.
@@ -249,9 +249,9 @@ func (r *runState) finalSteps() []runStep {
 func (r *runState) branch(ctx context.Context) runResult {
 	r.branched = true
 	if r.queued {
-		oid, landed, why, stop := r.s.Queue(ctx)
+		oid, landed, why, hold, stop := r.s.Queue(ctx)
 		r.oid = oid
-		return runResult{why: why, landed: landed, stop: stop}
+		return runResult{why: why, hold: hold, landed: landed, stop: stop}
 	}
 	oid, landed, why, hold := r.s.Direct(ctx, r.method)
 	r.oid = oid

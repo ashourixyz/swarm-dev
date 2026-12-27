@@ -145,8 +145,7 @@ func directRounded(s DirectSteps, a DirectArgs, rd DirectRounds) (DirectResult, 
 	case rd.Why != "":
 		return DirectResult{Why: rd.Why, Hold: rd.Hold}, true
 	case rd.BaseLanded:
-		return DirectResult{Landed: "already merged: " + a.URL + " merged while this run waited on " + droppedShort(rd.Head) +
-			", by another swarm.sh merge or by hand; reconciling"}, true
+		return DirectResult{Landed: roundsLanded(a.URL, rd.Head)}, true
 	}
 	// --admin skips every rule on the base, and ci_gate admin read the head before the base merged in.
 	if rd.Head != a.Head && a.Admin {

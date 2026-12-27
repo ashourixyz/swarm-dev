@@ -481,12 +481,13 @@ var mergedRead = recorded{args: readArgs("12"), result: answered(`{"data": {"rep
 	`"headRefOid": "` + qHead + `", "isInMergeQueue": false, "mergeCommit": {"oid": "M1"}, "mergeQueueEntry": null}}}}`)}
 
 // What PR 1633 read for 26 minutes: auto-merge on, no queue entry, DIRTY. If queued waited on it as
-// auto-merge waiting for checks, or refused without turning auto-merge off, or worded the refusal
-// so it no longer ends with the merge-in the review agent sends the builder, this goes red.
+// auto-merge waiting for checks, or refused without turning auto-merge off, or gave it another exit
+// than the one merge resolves a conflict on, or worded the refusal so it no longer ends with the
+// merge-in the review agent sends the builder, this goes red.
 func TestQueuedStopsAtOnceOnAConflictTheQueueNeverTakes(t *testing.T) {
 	host := &seqHost{t: t, answers: append([]recorded{queueRead(autoOutOfQueue(dirty))}, stopSteps...)}
 	got := runQueuedAt(host)
-	checkQueued(t, host, got, printed{queuedOut, "#12 conflicts with main (GitHub reads it DIRTY), and the merge queue never takes a PR " +
+	checkQueued(t, host, got, printed{queuedConflict, "#12 conflicts with main (GitHub reads it DIRTY), and the merge queue never takes a PR " +
 		"that conflicts (auto-merge is off), which only the builder can resolve: merge origin/main in, push, and merge the new head\n", ""},
 		"read", "autoOff")
 }
@@ -583,15 +584,31 @@ func TestQueuedRemovalForMergedStillOpenIsADequeue(t *testing.T) {
 }
 
 // A removal for any other reason is a dequeue on the read that first shows it, as it always was. If
-// the wait for the merge took in other reasons too, the run would read the PR again: this goes red.
+// the wait for the merge took in other reasons too, the run would read the PR again; if a conflict had
+// any other dequeue's exit, merge would not try to resolve it: either goes red.
 func TestQueuedRemovalForAnotherReasonIsADequeueAtOnce(t *testing.T) {
-	for _, reason := range []string{"failed_checks", "MERGE_CONFLICT"} {
+	for reason, code := range map[string]int{"failed_checks": queuedOut, "MERGE_CONFLICT": queuedConflict, "merge_conflict": queuedConflict} {
 		t.Run(reason, func(t *testing.T) {
 			checks, kinds := queuedGroupChecks()
 			host := &seqHost{t: t, answers: append([]recorded{queuedInGroup, queuedRemovedFor(reason)}, checks...)}
 			got := runQueuedAt(host)
-			checkQueued(t, host, got, printed{queuedOut, "dequeued (" + reason + "): no red check on the merge group's commit group01\n", ""},
+			checkQueued(t, host, got, printed{code, "dequeued (" + reason + "): no red check on the merge group's commit group01\n", ""},
 				append([]string{"read", "read"}, kinds...)...)
 		})
 	}
+}
+
+// A dequeue for a conflict whose auto-merge will not turn off is no conflict merge may resolve: the head
+// it would push could merge before its CI and the dropped-lines hold. If it gave the conflict exit
+// whatever the stop did, this goes red.
+func TestQueuedConflictDequeueWithAutoMergeStillOnIsADequeue(t *testing.T) {
+	checks, kinds := queuedGroupChecks()
+	removed := queueRead(`, "isInMergeQueue": false, "autoMergeRequest": {"enabledAt": "x"}, "mergeQueueEntry": null, ` +
+		`"timelineItems": {"nodes": [{"reason": "merge_conflict", "createdAt": "` + after + `"}]}`)
+	answers := append([]recorded{queuedInGroup, removed}, checks...)
+	host := &seqHost{t: t, answers: append(answers, mutation(autoOff, failed(1, "HTTP 502: Bad Gateway\n")))}
+	got := runQueuedAt(host)
+	checkQueued(t, host, got, printed{queuedOut, "dequeued (merge_conflict): no red check on the merge group's commit group01; " +
+		"disablePullRequestAutoMerge failed (gh api graphql -f id=PR_1 -f " + autoOff + ": HTTP 502: Bad Gateway): " + byHand + "\n", ""},
+		append(append([]string{"read", "read"}, kinds...), "autoOff")...)
 }

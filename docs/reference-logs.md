@@ -97,6 +97,7 @@ The stall rule skips those lines, because none is a sign of life.
   Through a merge queue (§ Merging) it is the same `merge ok`, `main-ci` and reconcile lines, or a single line: `merge dequeued (<reason>): <checks>`, `merge closed while queued`, `merge the head is <sha>, not <sha>, the head that was checked; ...`, `merge gh pr merge --auto failed: <error>`, `merge could not read whether <base> has a merge queue: <error>`, or `merge unconfirmed (<why>)` for a timeout (`timeout (<what it waited on>)`), an error, a PR never read as queued, or a merge with no merge commit.
   A dequeue that was a flake (§ Merging) logs `merge requeued (flake: <tests>)` first, then the lines of its second run through the queue.
   A PR that conflicts with its base while it has no queue entry logs `merge #<pr> conflicts with <base> (GitHub reads it DIRTY), ...`, the refusal that has the builder merge the base in.
+  When `merge` resolves that conflict, or one the queue dropped the PR for, it logs the `merge base-resolved` and `merge base-merged` lines in its place, then the lines of the new head's run through the queue.
   A merge at a head other than the checked one is `merge merged at head <sha>, not <sha>, ...` and then reconcile's lines.
   A `--release` that finds other PRs in the queue logs one line, `merge --release: the merge queue on <base> holds #<n>, so #<pr> was not enqueued: ...`, under the PR's URL.
   Each `merge` line of a `merge --asked-file` run ends in an `asked=` field: `asked=<the user's words, query-escaped>`.
