@@ -29,8 +29,9 @@
 # runs python3 and whose command does not is green; python3 named on one fixture's line is the real one
 # in another's command; a gh stub's own python3 is not counted; and a command diff_run.sh cut short
 # (TIMEOUT, RUNAWAY, or STUCK past --bound) is named, since its empty log proves nothing; and a fixture
-# whose command never started (its FX_CWD missing) is not counted as run. When the list is empty, they are
-# all that runs, and the test says so.
+# whose command never started (its FX_CWD missing, or its program missing from PATH: the launcher finds the
+# program first, and exits 127 before it writes the started mark) is not counted as run and is red, named.
+# When the list is empty, they are all that runs, and the test says so.
 #
 # A fixture may set FX_EXPECT, one line its command's stdout must hold, so a command that exits early under
 # the stubs, before its body, is not taken for one that did its work. The wrapper fixture records it in
@@ -68,14 +69,15 @@ export NOPY_BASH
 # nopy_wrap <stub dir> <cmd file> <roots file> <started file> — in a wrapper fixture's build, after
 # fx_<name>: write the command as the fixture set it to <cmd file> and the fixture root (diff_run.sh's
 # ROOT) to <roots file>, then run the command through a launcher that puts <stub dir> first on PATH and
-# appends a line to <started file> just before it execs the command. Only that line shows the command
-# started: diff_run.sh can fail before it (a missing FX_CWD, an unreadable FX_STDIN) once the build is done.
+# appends a line to <started file> just before it execs the command, once the command's program is found
+# on that PATH (else it says so and exits 127, with no line). Only that line shows the command started:
+# diff_run.sh can fail before it (a missing FX_CWD, an unreadable FX_STDIN) once the build is done.
 nopy_wrap() {
   local q=""
   printf -v q ' %q' "${FX_CMD[@]}"; printf '%s\n' "${q# }" > "$2"
   printf '%s\n' "${ROOT}" >> "$3"
   # shellcheck disable=SC2016 # the launcher's own $1, $2, $PATH and $@
-  FX_CMD=("${NOPY_BASH}" -c 'PATH="$1:${PATH}"; export PATH; printf "started\n" >> "$2"; shift 2; exec "$@"' nopy-launcher "$1" "$4" "${FX_CMD[@]}")
+  FX_CMD=("${NOPY_BASH}" -c 'PATH="$1:${PATH}"; export PATH; s=$2; shift 2; command -v "$1" > /dev/null || { echo "nopy: $1 is not found, so the command did not start" >&2; exit 127; }; printf "started\n" >> "$s"; exec "$@"' nopy-launcher "$1" "$4" "${FX_CMD[@]}")
 }
 export -f nopy_wrap
 
@@ -150,7 +152,11 @@ fx_nopy_self_nocwd() { FX_CWD="${ROOT}/missing"; FX_CMD=(true); }
 fx_nopy_self_expect() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo before; echo did its work'); }
 # shellcheck disable=SC2034
 fx_nopy_self_expect_bad() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo stopped early; exit 1'); }
+# A command whose program is on no PATH, so the launcher cannot start it.
+# shellcheck disable=SC2034
+fx_nopy_self_missing() { FX_CMD=(nopy-no-such-program); }
 export -f fx_nopy_self_starts fx_nopy_self_quiet fx_nopy_self_other fx_nopy_self_gh fx_nopy_self_stuck fx_nopy_self_nocwd
+export -f fx_nopy_self_missing
 export -f fx_nopy_self_expect fx_nopy_self_expect_bad
 if [[ ${PART} -eq 1 ]]; then
   add self nopy_self_starts python3
@@ -159,6 +165,7 @@ if [[ ${PART} -eq 1 ]]; then
   add self nopy_self_gh python3
   add self nopy_self_stuck python3
   add self nopy_self_nocwd python3
+  add self nopy_self_missing python3
   add self nopy_self_expect python3
   add self nopy_self_expect_bad python3
 fi
@@ -225,6 +232,15 @@ unmet() {
   grep -qxF -- "${want}" "${keep}/stdout" 2>/dev/null || echo "its stdout holds no line '${want}', its FX_EXPECT"
 }
 
+# verdict <fixture> — one line for each way a listed fixture is red; nothing when it is green.
+verdict() {
+  local c
+  if ! ran "$1"; then echo "its command never ran under the stubs: a program it names is missing, or its run did not reach the command"; return 0; fi
+  c="$(cut "$1")"
+  [[ -z "${c}" ]] || { while IFS= read -r c; do echo "diff_run.sh cut its run short, so its log proves nothing: ${c}"; done <<< "${c}"; return 0; }
+  reds "$1"; unmet "$1"
+}
+
 if [[ ${PART} -eq 1 ]]; then   # the harness checks, on this test's own fixtures
 # (1) A swallowed python3 call is red, naming the command and the call, as a listed fixture's FAIL
 # line below does.
@@ -258,6 +274,13 @@ if [[ -s "${ROOT}/cmd/nopy_self_nocwd" ]] && ! ran nopy_self_nocwd && ran nopy_s
   ok "a fixture whose build ended but whose command never started is not counted as run"
 else bad "self nocwd" "its build wrote '$(cat "${ROOT}/cmd/nopy_self_nocwd" 2>/dev/null)', and it counts as run"; fi
 
+# A command whose program is missing never starts: no started mark, and the fixture is red, named.
+want="its command never ran under the stubs: a program it names is missing, or its run did not reach the command"
+got="$(verdict nopy_self_missing)"
+if [[ "${got}" == "${want}" && ! -s "${ROOT}/started/nopy_self_missing" ]] && grep -q 'nopy-no-such-program' "${ROOT}/cmd/nopy_self_missing"; then
+  ok "a fixture whose command names a missing program is red, not counted as run"
+else bad "self missing" "got '${got}', not '${want}'"; fi
+
 # A fixture whose command meets its FX_EXPECT is green, and one that misses both parts is named for each.
 got="$(ran nopy_self_expect && unmet nopy_self_expect)" || got="never ran"
 if [[ -s "${ROOT}/expect/nopy_self_expect" && -z "${got}" ]]; then ok "a command that prints its FX_EXPECT line and exits 0 meets it"
@@ -271,13 +294,7 @@ fi
 
 # Each listed fixture: green when it ran to its end, its stubs logged nothing and it met its FX_EXPECT.
 for fx in ${listed[@]+"${listed[@]}"}; do
-  if ! ran "${fx}"; then bad "${fx}" "its command never ran under the stubs"; continue; fi
-  got="$(cut "${fx}")"
-  if [[ -n "${got}" ]]; then
-    while IFS= read -r c; do bad "${fx}" "diff_run.sh cut its run short, so its log proves nothing: ${c}"; done <<< "${got}"
-    continue
-  fi
-  got="$(reds "${fx}"; unmet "${fx}")"
+  got="$(verdict "${fx}")"
   if [[ -z "${got}" ]]; then
     if [[ -s "${ROOT}/expect/${fx}" ]]; then ok "${fx} starts no program its line bars, and meets its FX_EXPECT"
     else ok "${fx} starts no program its line bars"; fi
