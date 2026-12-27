@@ -217,7 +217,9 @@ check "1 merge's moved-head refusal in the pass step writes head moved: and send
 # went into that command bare, a project path with a space would split the mv, the pass would stay where
 # it is, and a wait on the agent or a review-agent start would read it as a finished review meanwhile.
 # The hand-off is the brief's, with its swarm.sh named as the hand-off's text is matched below.
-sbrief="$(flat "$(rbrief "" s1 "${ROOT}/a b/s1.md" 1)")"; sbrief="${sbrief//"${SWQ}"/swarm.sh}"
+# perl names it, as macOS's bash 3.2 takes minutes for ${sbrief//"${SWQ}"/swarm.sh} on a brief this long.
+# shellcheck disable=SC2016 # perl's own variable
+sbrief="$(flat "$(rbrief "" s1 "${ROOT}/a b/s1.md" 1)" | SWQ="${SWQ}" perl -pe 's/\Q$ENV{SWQ}\E/swarm.sh/g')"
 check "1 the move of a refused pass quotes both paths for the shell, so a path with a space does not split it" yes \
   "$(has "with \`mv ${ROOT}/a\\ b/s1.md ${ROOT}/a\\ b/s1.md.prev\`, so no review file is there while you follow" "${sbrief}")"
 # A pass closes the story's red runs before review, which can tell the conductor its last story is done.

@@ -622,10 +622,17 @@ if [[ -n "${DIFF_RUN_SHIM:-}" ]]; then
 fi
 export DIFF_RUN_SHIM="${TOOL}"
 # One write a call, so calls made at once never mix within a line.
-q=""
+# Each argument is labelled a line at a time: given a whole brief (herdr agent prompt), macOS's bash 3.2
+# takes time cubic in the text before each path it finds, and the call hung past --timeout.
+labels=() paths=() q=""
+while IFS=$'\t' read -r label p; do labels+=("${label}"); paths+=("${p}"); done < "${PATHS}"
 for a in "$@"; do
-  while IFS=$'\t' read -r label p; do a="${a//"${p}"/${label}}"; done < "${PATHS}"
-  printf -v q '%s %q' "${q}" "${a}"
+  text=""
+  while IFS= read -r line; do
+    for ((i = 0; i < ${#paths[@]}; i++)); do line="${line//"${paths[i]}"/${labels[i]}}"; done
+    text+="${line}"$'\n'
+  done <<< "${a}"
+  printf -v q '%s %q' "${q}" "${text%$'\n'}"   # less the newline <<< adds
 done
 q="${q//\\<tree\\>/<tree>}"; q="${q//\\<root\\>/<root>}"; q="${q//\\<run\\>/<run>}"   # %q escapes the labels' < and >
 printf '%s\t%s%s\n' "${place}" "${TOOL}" "${q}" >> "${LOG}"

@@ -9,6 +9,7 @@
 #          bin/swarm.sh's dispatch arms, and the tests that name one of them or a reached arm's command;
 #          and, as named, the tests that name the changed file
 # A test's text, for named and reach, takes in each helper under tests/ it names (a fixture it sources), tests/test_helpers.sh aside.
+# A test split into parts brings its tests/<name>_part<k>_test.sh files along, so a row names its first file alone.
 # A row with `named` or `self` and test files selects both: the files are its floor, the tests that
 # read every file the row covers through a glob or a directory, which name none of them. A path no
 # row matches selects every test, and so does a `named` that finds none. tests/select_tests_test.sh

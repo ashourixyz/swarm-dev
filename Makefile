@@ -22,7 +22,7 @@ TESTS ?= tests/*_test.sh
 SERIAL ?= tests/wait_stall_test.sh tests/review_agent_test.sh tests/sleep_scale_test.sh
 # SLOW: the files that start first, each on a CI shard of its own: queue, merge_test, three files
 # split from merge_test's cases (merge_rules, merge_rules_own_release, merge_queue; all on
-# tests/merge_fixture.sh), and diff_run_test, which runs every differential fixture on two trees.
+# tests/merge_fixture.sh), and diff_run_test, which checks the differential run on two trees.
 # CI's SHARD=i/N split gives each SLOW and SERIAL file a shard of its own, so ci.yml's shard count is
 # at least the two lists' length (tests/test_shard_test.sh), and a SLOW file has three times the
 # TEST_FILE_TIMEOUT. A file joins SLOW when the shard it shares runs longer than the
@@ -31,6 +31,8 @@ SERIAL ?= tests/wait_stall_test.sh tests/review_agent_test.sh tests/sleep_scale_
 # (tests/test_shard_test.sh pins both).
 # epic_briefs_test, board_pr_test and nopy_test joined after builders' local runs killed them at the
 # plain limit (TIMEOUT at 600 s) more than any other file outside SLOW.
+# diff_run_test and nopy_test then hit three times the limit too, so each is split: its first part stays
+# here, and the others (tests/<name>_part<k>_test.sh) run an equal share of its fixtures each, inside the plain limit.
 # watch_cache_test joined when it set CI's floor: about 380 s, started after its shard's SLOW file, so
 # that shard ran about 520 s where the next slowest ran about 410 s.
 SLOW ?= tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh \

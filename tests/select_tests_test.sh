@@ -26,6 +26,7 @@
 # unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test, and passes the
 # real repo's ls-files.
 # A helper under tests/ that only a fixture names selects the tests that source the fixture.
+# A test split into parts (x_part<k>_test.sh) selects its parts, and the selector reads each test once a run.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -80,6 +81,8 @@ echo 'cp scripts/board-only.sh .' > "${G}/tests/names_gate_test.sh"
 echo 'bin/gh-shim/gh api' > "${G}/tests/names_shim_test.sh"
 echo 'cat commands/renamed.md' > "${G}/tests/names_renamed_test.sh"
 echo 'source tests/helper.sh' > "${G}/tests/names_helper_test.sh"
+# A test split into parts.
+for t in split split_part2 split_part10; do echo 'echo part' > "${G}/tests/${t}_test.sh"; done
 # A stub only a fixture names: the test that sources the fixture names the stub through it.
 echo base > "${G}/tests/stub.sh"; echo 'cp tests/stub.sh x' > "${G}/tests/via_fixture.sh"
 echo 'source tests/via_fixture.sh' > "${G}/tests/names_fixture_test.sh"
@@ -248,6 +251,25 @@ check "a test helper selects the test that names it, removed_test.sh, which grep
   "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh)"
 check "a stub only a fixture names selects the test that sources the fixture, beside the helper row's floor" \
   "$(sel "echo 1 >> tests/stub.sh; ${commit}")" "$(lines tests/names_fixture_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh)"
+check "a test split into parts selects its parts too" "$(sel "echo 1 >> tests/split_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/split_test.sh tests/split_part2_test.sh tests/split_part10_test.sh)"
+check "a part selects itself, not the rest of its test" "$(sel "echo 1 >> tests/split_part2_test.sh; ${commit}")" "$(lines "${TEST_FLOOR[@]}" tests/split_part2_test.sh)"
+# Each changed path asks for every test's text. Reading them again for each took most of a run, and this
+# file past its 600 s cap: if test_text stops keeping them, or lists the helpers for each test, this goes red.
+once="$(python3 -B - "${REPO}/scripts" "${G}" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import select_tests as s
+root, reads, globs, read, find = sys.argv[2], [], [], s.read, s.glob.glob
+s.read = lambda r, p: (reads.append(p), read(r, p))[1]
+tests = s.all_tests(root)
+s.glob.glob = lambda p: (globs.append(p), find(p))[1]
+for path in ("commands/swarm.md", "docs/method.md"):
+    s.naming(root, tests, path)
+print(len(reads) - len(set(t for t in reads if t.endswith("_test.sh"))) < len(tests), len(globs))
+PY
+)"
+check "two changed paths read each test once and list the helpers once" "${once}" "True 1"
 check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, diff_run_hooks_test.sh, which runs the hook ones, removed_test.sh, port_tests_list_test.sh and port_copies_test.sh" \
   "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh)"
 check "an allow list entry selects diff_allow_test.sh, which parses every entry on disk" \

@@ -18,7 +18,13 @@
 # It catches only a program found on PATH: one started by its absolute path (/usr/bin/python3) is out
 # of its reach.
 #
-# The test's own fixtures, fx_nopy_self_*, run in the same diff_run.sh call and check the harness:
+# The list runs in PARTS parts, as one file running it all took over 20 minutes on a loaded machine: this
+# file is part 1, and tests/nopy_part<k>_test.sh, which sets TEST_PART and sources this one, is part k. Part k
+# runs every PARTS-th line of the list from the k-th. With TEST_PART_LIST set, a part prints its fixtures and
+# runs none: tests/test_shard_test.sh checks so that the parts run each line once. scripts/select_tests.py
+# picks the parts wherever it picks this file. To add a part, raise PARTS and add its file.
+#
+# The test's own fixtures, fx_nopy_self_*, run in part 1's diff_run.sh call and check the harness:
 # a command that runs python3 -c 1 || true is red, naming the command and the program; one whose build
 # runs python3 and whose command does not is green; python3 named on one fixture's line is the real one
 # in another's command; a gh stub's own python3 is not counted; and a command diff_run.sh cut short
@@ -38,6 +44,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 LIST="${REPO}/tests/nopy_list.txt"
+PARTS=12
+PART="${TEST_PART:-1}"
+[[ ${PART} -ge 1 && ${PART} -le ${PARTS} ]] || { echo "TEST_PART=${PART} is not 1 to ${PARTS}" >&2; exit 1; }
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
@@ -101,7 +110,6 @@ add() {
   local where="$1" fx="$2" p; shift 2
   [[ "${fx}" =~ ^[A-Za-z0-9_]+$ ]] || { bad "${where}" "'${fx}' is not a fixture name"; return 0; }
   [[ $# -gt 0 ]] || { bad "${where}" "${fx} names no program"; return 0; }
-  [[ ! -d "${ROOT}/stubs/${fx}" ]] || { bad "${where}" "${fx} is listed twice"; return 0; }
   mkdir -p "${ROOT}/stubs/${fx}"
   for p in "$@"; do
     [[ "${p}" =~ ^[A-Za-z0-9._+-]+$ ]] || { bad "${where}" "'${p}' is not a program name"; return 0; }
@@ -144,26 +152,34 @@ fx_nopy_self_expect() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo before; 
 fx_nopy_self_expect_bad() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo stopped early; exit 1'); }
 export -f fx_nopy_self_starts fx_nopy_self_quiet fx_nopy_self_other fx_nopy_self_gh fx_nopy_self_stuck fx_nopy_self_nocwd
 export -f fx_nopy_self_expect fx_nopy_self_expect_bad
-add self nopy_self_starts python3
-add self nopy_self_quiet python3
-add self nopy_self_other awk
-add self nopy_self_gh python3
-add self nopy_self_stuck python3
-add self nopy_self_nocwd python3
-add self nopy_self_expect python3
-add self nopy_self_expect_bad python3
+if [[ ${PART} -eq 1 ]]; then
+  add self nopy_self_starts python3
+  add self nopy_self_quiet python3
+  add self nopy_self_other awk
+  add self nopy_self_gh python3
+  add self nopy_self_stuck python3
+  add self nopy_self_nocwd python3
+  add self nopy_self_expect python3
+  add self nopy_self_expect_bad python3
+fi
 
-listed=()
-n=0
+listed=() seen=" " n=0 k=0
 while IFS= read -r line || [[ -n "${line}" ]]; do
   n=$((n + 1))
   [[ -n "${line//[[:space:]]/}" && "${line}" != \#* ]] || continue
   read -r -a words <<< "${line}"
   [[ "${words[0]}" != nopy_self_* ]] || { bad "nopy_list.txt:${n}" "${words[0]} is a name of this test's own"; continue; }
+  [[ "${seen}" != *" ${words[0]} "* ]] || { bad "nopy_list.txt:${n}" "${words[0]} is listed twice"; continue; }
+  seen+="${words[0]} "
+  ((k++ % PARTS == PART - 1)) || continue
+  [[ -z "${TEST_PART_LIST:-}" ]] || { echo "${words[0]}"; continue; }
   add "nopy_list.txt:${n}" "${words[@]}"
   listed+=("${words[0]}")
 done < "${LIST}"
-[[ ${#listed[@]} -gt 0 ]] || echo "note tests/nopy_list.txt lists no fixture yet: only this test's own fixtures run"
+[[ -z "${TEST_PART_LIST:-}" ]] || exit 0
+[[ ${#listed[@]} -gt 0 ]] || echo "note tests/nopy_list.txt lists no fixture for part ${PART} of ${PARTS}: only this test's own fixtures run, in part 1"
+# diff_run.sh given no fixture would run them all.
+[[ ${#WRAPPERS[@]} -gt 0 ]] || { [[ ${fails} -eq 0 ]] || exit 1; echo "all passed"; exit 0; }
 
 rc=0
 bash "${REPO}/tests/diff_run.sh" --keep "${ROOT}/keep" "${REPO}" "${REPO}" "${WRAPPERS[@]}" > "${ROOT}/out" 2>&1 &
@@ -209,6 +225,7 @@ unmet() {
   grep -qxF -- "${want}" "${keep}/stdout" 2>/dev/null || echo "its stdout holds no line '${want}', its FX_EXPECT"
 }
 
+if [[ ${PART} -eq 1 ]]; then   # the harness checks, on this test's own fixtures
 # (1) A swallowed python3 call is red, naming the command and the call, as a listed fixture's FAIL
 # line below does.
 printf -v want ' %q' bash -c 'python3 -c 1 || true; echo swallowed'
@@ -250,6 +267,7 @@ its stdout holds no line 'did its work', its FX_EXPECT"
 got="$(ran nopy_self_expect_bad && unmet nopy_self_expect_bad)" || got="never ran"
 if [[ "${got}" == "${want}" ]]; then ok "a command that exits 1 without its FX_EXPECT line is red on both, each named"
 else bad "self expect bad" "got '${got}', not '${want}'"; fi
+fi
 
 # Each listed fixture: green when it ran to its end, its stubs logged nothing and it met its FX_EXPECT.
 for fx in ${listed[@]+"${listed[@]}"}; do
