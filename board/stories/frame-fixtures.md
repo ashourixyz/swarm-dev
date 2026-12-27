@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [loop-exit]
-needs: the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
+depends_on: []
 touches: [tests/diff_fixtures_frame.sh, tests/speed_list.txt:frame line]
 estimate_lines: 160
 easy: true

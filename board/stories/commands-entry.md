@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [version-switch, update-switch, loop-exit]
+depends_on: [version-switch, update-switch]
 needs: version-switch: the version entry. update-switch: the update entry.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [cmd/swarm/commands.go, cmd/swarm/commands_test.go, bin/ported/_commands, tests/swarm_commands.sh, tests/doc_check_test.sh:header comment, tests/skill_test.sh:header comment, tests/port_names_test.sh:header comment, docs/port/tests.tsv:doc_check_test.sh, port_names_test.sh and skill_test.sh rows, docs/port/exit-codes.tsv:_commands row, scripts/test-map.tsv:cmd/swarm/commands row, tests/diff_run_skip_test.sh:stand-in trees]
 estimate_lines: 130

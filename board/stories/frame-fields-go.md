@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [frame-board-fields, frame-report-fields, frame-start-fields, writer-frame-fields, story-frame-fields, close-frame-fields, merge-frame-fields, ladder-go, restart-go, conduct-brief-go, loop-exit]
+depends_on: [frame-board-fields, frame-report-fields, frame-start-fields, writer-frame-fields, story-frame-fields, close-frame-fields, merge-frame-fields, ladder-go, restart-go, conduct-brief-go]
 needs: frame-board-fields, frame-report-fields, frame-start-fields, writer-frame-fields, story-frame-fields, close-frame-fields, merge-frame-fields, ladder-go, restart-go, conduct-brief-go: each one's SWARMDEV_ names, accessors and bash rules.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/framefields/fields.go, internal/framefields/fields_test.go, docs/port/swarm-names.tsv:rows of the overrides Fields reads, scripts/test-map.tsv:internal/framefields row]
 estimate_lines: 230

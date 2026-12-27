@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [retro-reads-go, story-env-go, board-worktree-guard, loop-exit]
+depends_on: [retro-reads-go, story-env-go, board-worktree-guard]
 needs: retro-reads-go: retro.MainCheckout. story-env-go: internal/agentenv's reserved-name check. board-worktree-guard: its _board-* worktree refusal in find_project.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/frame/build.go, internal/frame/build_test.go, internal/frame/testdata/build/, docs/port/swarm-names.tsv:SWARM_PROJECT row, docs/port/swarm-names.tsv:SWARM_FORBID_PROJECT row, docs/port/swarm-names.tsv:SWARM_SLEEP_SCALE row, scripts/test-map.tsv:internal/frame row]
 estimate_lines: 290

@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [wait-agent-rules-go, tell-findings-go, review-rounds-go, wait-agent-sign-held, lq-go-no-agent, lqa-noagent-lines-go, loop-exit]
+depends_on: [wait-agent-rules-go, tell-findings-go, review-rounds-go, wait-agent-sign-held, lq-go-no-agent, lqa-noagent-lines-go]
 needs: wait-agent-rules-go: internal/waitagent's login incident read. tell-findings-go: internal/tellrounds. review-rounds-go: internal/review.Rounds. wait-agent-sign-held: internal/stall's held read. lq-go-no-agent: internal/leadqueue. lqa-noagent-lines-go: internal/noagent's lines.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/events_tail_test.sh, tests/events_tail_agents_test.sh, internal/waitagent/rules_test.go:tail case, internal/tellrounds/rounds_test.go:tail case, internal/review/rounds_test.go:tail case, internal/stall/held_test.go:tail case, internal/leadqueue/noagent_test.go:tail case, internal/noagent/lines_test.go:tail case, internal/events/events_test.go:tail read back case, docs/port/tests.tsv:events_tail_test.sh and events_tail_agents_test.sh rows, scripts/test-map.tsv:events_tail_test.sh and events_tail_agents_test.sh rows]
 estimate_lines: 250
