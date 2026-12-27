@@ -25,6 +25,10 @@ func (h *workspacesTestHerdr) WorkspaceCreate(label, _ string, _ time.Duration) 
 	return iface.HerdrCall{Stdout: `{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}`, Stderr: "note: made\n"}
 }
 
+func (h *workspacesTestHerdr) WorkspaceRename(string, string, time.Duration) iface.HerdrCall {
+	return iface.HerdrCall{}
+}
+
 // workspacesTestRun runs entry with args and stdin, and gives its exit code, stdout and stderr.
 func workspacesTestRun(entry func(*call, iface.Workspaces) int, h iface.Workspaces, stdin string, args ...string) (int, string, string) {
 	var out, errOut bytes.Buffer
