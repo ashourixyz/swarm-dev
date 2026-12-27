@@ -170,5 +170,12 @@ out="$(run "${A_DIR}" conduct --backlog || echo "exit $?")"
 check "a new conduct --backlog removes the report its earlier run left" "no|gone" \
   "$(hasnt "exit" "${out}")|$(cat "${ROOT}/${A_DIR}/.swarm/conduct-backlog.report.md" 2>/dev/null || echo gone)"
 
+# Seconds later its conductor sits idle in its pane with no report: a second start is refused and says
+# why, and the first keeps its name. Before the fix it was renamed ${A}-done and a second one started.
+n="$(grep -c '^agent start' "${ROOT}/herdr.log")"
+out="$(run "${A_DIR}" conduct --backlog || echo "exit $?")"
+check "a second conduct --backlog while the first runs starts none, says why and renames nothing" "yes|yes|${n}|0" \
+  "$(has "exit 1" "${out}")|$(has "conduct: ${A} runs already in pane " "${out}")|$(grep -c '^agent start' "${ROOT}/herdr.log")|$(grep -c '^agent rename' "${ROOT}/herdr.log" || true)"
+
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
