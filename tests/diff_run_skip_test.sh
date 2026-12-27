@@ -8,11 +8,17 @@
 # (tests/diff_fixtures_stacked_git.sh's); a command naming a directory both trees have; and x inside a
 # bash -c string. (3) fx_broke, which tree a fails to build and whose b command is x, is a BUILD-FAIL
 # (exit 2), not a skip. (4) fx_x under --base runs and is red, with no skipped line. (5) A tree a whose
-# bin/swarm.sh has no dispatch arms exits 2 naming it, and no fixture runs.
+# bin/swarm.sh has no dispatch arms exits 2 naming it, and no fixture runs. The stand-ins have no
+# bin/ported/_commands, as a release tag from before that entry, so (1) to (5) hold tests/swarm_commands.sh's
+# read of a tree's bash. (6) holds its other half: this checkout's list is what its bash and markers give,
+# a git checkout with the marker is read through its own binary and not SWARMDEV_BIN's, and a binary that
+# lists nothing, or none at all, fails.
 # shellcheck disable=SC2016 # the trees' scripts, expanded when a run runs them
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
+# shellcheck source=tests/swarm_commands.sh
+source "$(dirname "${BASH_SOURCE[0]}")/swarm_commands.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
@@ -102,6 +108,26 @@ N="${ROOT}/no-arms"
 mkdir -p "${N}/bin"; printf 'case "${1:-}" in\n  version) echo 1 ;;\nesac\n' > "${N}/bin/swarm.sh"
 expect "a tree a with no dispatch arms exits 2, naming it" 2 "diff_run: the commands of tree a, $(cd "${N}" && pwd -P), cannot be read, so the stage run cannot tell which it lacks" --stage 1 "${N}" "${B}" x
 lacks "with tree a unread, no fixture runs and none is skipped" '^(skipped|a: )'
+
+# (6) The read through the binary. eq <name> <want> <got> prints the difference on a FAIL.
+eq() { if diff <(echo "$2") <(echo "$3") > "${ROOT}/out"; then ok "$1"; else bad "$1" "want (<) and got (>) differ"; fi; }
+# reads <tree> — swarm_commands' list of <tree>, or what it said when it failed.
+reads() { swarm_commands "$1" 2>&1 || echo "failed"; }
+eq "this checkout's list is its dispatch arms, early case and markers" "$(swarm_commands_bash "${REPO}")" "$(reads "${REPO}")"
+# lister <file> <name> — a stand-in binary whose _commands prints <name>.
+lister() { printf '#!/bin/sh\n[ "$1" = _commands ] || exit 2\necho %s\n' "$2" > "$1"; chmod +x "$1"; }
+G="${ROOT}/tag"   # a git checkout of the source, whose binary_path gives a stand-in of its own
+mkdir -p "${G}/.git" "${G}/bin/ported" "${G}/bin/lib" "${G}/cmd/swarm"; : > "${G}/bin/ported/_commands"; : > "${G}/go.mod"
+echo 'binary_path() { [[ -z "${SWARMDEV_BIN+set}" ]] || return 1; echo "$1/own"; }' > "${G}/bin/lib/binary.sh"
+lister "${G}/own" tag-only; lister "${ROOT}/other" this-only
+eq "a git checkout with the marker is read through its own binary" "$(tr ' ' '\n' <<< "${COMMANDS_STILL_BASH} tag-only" | LC_ALL=C sort)" "$(SWARMDEV_BIN="${ROOT}/other" reads "${G}")"
+C="${ROOT}/copy"; mkdir -p "${C}/bin/ported"; : > "${C}/bin/ported/_commands"
+eq "SWARMDEV_BIN naming a bare file runs the one in the cwd" "$(tr ' ' '\n' <<< "${COMMANDS_STILL_BASH} this-only" | LC_ALL=C sort)" "$(cd "${ROOT}" && SWARMDEV_BIN=other reads "${C}")"
+printf '#!/bin/sh\n' > "${ROOT}/empty"; chmod +x "${ROOT}/empty"
+eq "a binary whose _commands prints nothing fails" "FAIL swarm_commands: ${ROOT}/empty _commands printed no command
+failed" "$(SWARMDEV_BIN="${ROOT}/empty" reads "${C}")"
+eq "no binary to run fails, naming SWARMDEV_BIN" "FAIL swarm_commands: SWARMDEV_BIN names '', which is no swarm binary to run for ${C}: make test sets it
+failed" "$(SWARMDEV_BIN="" reads "${C}")"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

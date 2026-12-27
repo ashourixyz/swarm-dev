@@ -335,7 +335,7 @@ EVENT_SEP=" ~~ "
 # EVENT_OUTCOME_AWK: an awk function, outcome(s), that returns column 5 without its tail: the text
 # before the first EVENT_SEP, or all of it. Put it in front of an awk program that reads $5. POSIX
 # index and substr only, so macOS's awk and Linux's agree.
-# shellcheck disable=SC2034 # for the awk readers of events.tsv; tests/events_test.sh reads it
+# shellcheck disable=SC2034 # for the awk readers of events.tsv
 EVENT_OUTCOME_AWK="function outcome(s,  i) { i = index(s, \"${EVENT_SEP}\"); return i ? substr(s, 1, i - 1) : s }"
 # EVENT_VERSION: the plugin's version for append_event's version= field, read from
 # ${SWARM_HOME}/.claude-plugin/plugin.json with plugin_version (bin/swarm.sh) at the first append, once per

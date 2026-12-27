@@ -191,6 +191,7 @@ else bad "a stray file added on a copy is red" "exit ${rc}"; fi
 # the hunk must name by the line before it), the exit code, the files (one new, one
 # empty, one deleted, and one whose last line, with no newline on either side, changed) and the gh
 # calls; and status calls gh once more (its line in dispatch's ported path, which stays in bash).
+# That call is bash's own, so no gh-calls.tsv line: only what the binary starts gets the gh shim.
 probe 'printf "head\nkeep\nold\nx\nx\nend\n"; printf "a\nx\nb\nx\n" >&2; printf "k1\nk2" > kept; echo gone > gone; exit 0' \
   'printf "first\nhead\nkeep\nnew\nx\nend"; printf "a\nx\nb\n" >&2; printf "k1\nK2" > kept; echo n > made; : > empty; gh api extra > /dev/null 2>&1; exit 3'
 STATUS_ARM='      status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
@@ -200,7 +201,7 @@ grep -qF 'gh api extra' "${B}/bin/swarm.sh" || { echo "FAIL status's dispatch li
 if run 1 --draft "${A}" "${B}" probe status > "${ROOT}/why"; then
   awk '/^DIFF /{p=0} /^## /{p=1} p' "${ROOT}/out" > "${ROOT}/draft"
   got="$(sed -n 's/^DIFF //p' "${ROOT}/out" | LC_ALL=C sort | tr '\n' ';')"
-  want="probe calls:fg;probe exit;probe file:<root>/empty;probe file:<root>/gone;probe file:<root>/kept;probe file:<root>/made;probe files;probe stderr;probe stdout;status calls:fg;status file:<root>/proj/.swarm/gh-calls.tsv;status files;"
+  want="probe calls:fg;probe exit;probe file:<root>/empty;probe file:<root>/gone;probe file:<root>/kept;probe file:<root>/made;probe files;probe stderr;probe stdout;status calls:fg;"
   if [[ "${got}" == "${want}" ]]; then ok "--draft names each difference"; else bad "--draft names each difference" "DIFF lines '${got}', not '${want}'"; fi
   entry 1 drafted 7 "$(cat "${ROOT}/draft")"
   expect "--draft's hunks, as an entry, cover every difference" 0 "same status" --stage 1 "${A}" "${B}" probe status

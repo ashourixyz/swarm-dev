@@ -17,6 +17,8 @@ import (
 const exitUsage = 2
 
 func main() {
+	// Before readFrame, so the frame's copy of the environment holds what the run's children get.
+	mainGhEnv(os.Args[1:])
 	c := &call{
 		stdin:  os.Stdin,
 		stdout: os.Stdout,

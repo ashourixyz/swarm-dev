@@ -102,7 +102,10 @@ tests/binary_build_test.sh drives the build in a git checkout of a copy of the t
 Each bash arm left is read-only, so `main` logs none of them.
 A name with no marker runs its bash arm, and the check for its marker starts no process.
 A name with neither, and no name, goes to the binary, which has no entry for it and prints the usage (`cmd/swarm/usage.txt`) with exit 2.
-tests/swarm_commands.sh reads each marker as a command name for doc_check, skill_test, port_names and events_test.
+The binary's `_commands` entry prints every name in its table but the fixtures'.
+tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run, and adds the arms still in bash, which it lists in `COMMANDS_STILL_BASH`.
+A PR that drops one of those arms drops its name there.
+For a tree with no `bin/ported/_commands`, such as an older release tag, it reads dispatch's arms, the early case and the markers.
 A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.
@@ -120,7 +123,7 @@ No marker routes by flag.
 When a command's first port leaves one of its forms in bash, that form moves to a dispatch arm named `_<name>`.
 The Go runs it through `bridge` in `cmd/swarm/bridge.go`, as `bash <SWARMDEV_HOME>/bin/swarm.sh _<name> <args>`.
 It sets `SWARM_PROJECT` to the frame's project, so the nested `swarm.sh` finds the same project from any cwd.
-It passes `SWARM_GH_VIA` on as the binary got it, so the nested call logs its gh calls under the same via.
+It passes on the `SWARM_GH_VIA` that `cmd/swarm/main_gh_env.go` set before the entry ran, so the nested call logs its gh calls under the same via.
 stdin, stdout, stderr and the exit code pass through unchanged.
 `bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
 `signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.

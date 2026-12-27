@@ -20,7 +20,7 @@ const runMainEnv = "SWARM_TEST_RUN_MAIN"
 const mainWorkflowCacheVar = "SWARM_WORKFLOW_CACHE"
 
 // TestMain sets mainWorkflowCacheVar empty, so every child a test starts with this process's
-// environment keeps no workflow-file cache. A builder's pane carries the lead's value, and bin/swarm.sh
+// environment keeps no workflow-file cache. A builder's pane carries the lead's value, and mainGhEnv
 // fills an unset one with the project's folder: either way a test's _ci-gate would write its fixture
 // workflows into a real project's cache. A test of the cache passes the variable in its child's env.
 // It sets ghEnvSharedCache empty too, so no test's gh read makes the machine-wide poll cache under the

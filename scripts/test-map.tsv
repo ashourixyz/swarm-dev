@@ -57,8 +57,8 @@ internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/mer
 # bin/lib/events_outcome.py among them.
 # The gh shim runs the port list tests too, as they scan bin/ (above).
 bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
-# A ported command's marker: the tests that read the markers as command names (doc_check, skill_test,
-# port_names and events_test, through tests/swarm_commands.sh), the dispatch to the binary, and the port
+# A ported command's marker: the tests that read the command names (doc_check, skill_test, port_names and
+# events_test, through tests/swarm_commands.sh and the binary's table), the dispatch to the binary, and the port
 # list tests. CI's go-checks job runs cmd/swarm's check that the markers match the Go table.
 bin/readonly/*	tests/events_test.sh
 bin/ported/*	tests/doc_check_test.sh tests/skill_test.sh tests/port_names_test.sh tests/events_test.sh tests/binary_dispatch_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh
@@ -335,6 +335,9 @@ cmd/swarm/reader_release.go cmd/swarm/reader_release_test.go	tests/merge_rules_t
 # patch gate's cache, and merge_rules_gates_test.sh drives port-unlisted through merge. It comes before
 # the _reader row, which would take reader_nonfix.go, reader_stage.go and reader_retro.go. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/release/** cmd/swarm/release_reads*.go cmd/swarm/reader_nonfix*.go cmd/swarm/reader_stage*.go cmd/swarm/reader_retro*.go	tests/next_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/non_fix_cache_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The frame in Go (internal/frame): no entry runs it until frame-build-wire, so its own Go tests check it
+# and the Go row's tests are its floor.
+internal/frame/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # find_project's walk in Go (internal/project), which the _release-upgrade entry runs on each agent's
 # cwd: merge_rules_own_release_test.sh drives the upgrade in each project herdr runs an agent in.
 # It comes before the Go module row, which would take it, and that row's tests are its floor.
@@ -1199,6 +1202,10 @@ internal/reportwindow/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh 
 # internal/status, status's sections in Go, has no caller yet: CI's go-checks job runs its Go tests, which hold
 # it to the bash's recorded outputs. A story that wires a caller adds that caller's tests here.
 internal/status/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/ghenv, the gh shim's variables and the workflow-file cache's, which cmd/swarm's main sets before each
+# entry: gh_calls_test.sh, env_allowlist_test.sh, workspace_labels_test.sh and wait_pr_expected_test.sh drive them
+# through swarm.sh, and diff_run_test.sh loads fx_gh_env. The rest are the Go floor.
+internal/ghenv/** cmd/swarm/main_gh_env.go	tests/gh_calls_test.sh tests/env_allowlist_test.sh tests/workspace_labels_test.sh tests/wait_pr_expected_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/ghshim, bin/gh-shim/gh's rules in Go, has no caller yet: CI's go-checks job runs its Go tests,
 # which hold it to the lines the bash shim wrote, recorded in its testdata. A story that wires a caller adds that caller's tests here.
 internal/ghshim/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -1320,6 +1327,9 @@ cmd/swarm/step_up_note*.go	tests/escalate_ladder_test.sh tests/doc_check_test.sh
 # start fixtures' herdr, claude and gh stubs and a stub swarm.sh, and the bash tests that run a step-up through
 # swarm.sh, with nopy_test.sh's fx_step_up_body and the step lock's and signals' tests.
 cmd/swarm/step_up.go cmd/swarm/step_up_test.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_up_slow_start_test.sh tests/step_up_signal_test.sh tests/step_lock_mixed_test.sh tests/no_agent_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The binary's command list: the tests that read it through tests/swarm_commands.sh, and diff_run_skip_test.sh,
+# which checks that reader. The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/commands*.go	tests/port_names_test.sh tests/skill_test.sh tests/events_test.sh tests/diff_run_skip_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The frame's values worked out in Go (internal/framefields), which nothing runs until frame-build-wire: its own Go
 # test compares them with what bin/swarm.sh hands its binary. The Go row's tests are its floor.
 internal/framefields/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
