@@ -1002,7 +1002,7 @@ Where a step starts a review agent, read the new head's diff yourself, then run 
 - `base merged: <PR URL> is now <new> ...`: GitHub merged the base in.
   The new head needs no review, since its only new content is the base's.
   Leave merge running until it exits.
-- `resolved: <PR URL>'s conflict with <base> was only in <files> ...`: GitHub would not merge the base in, so merge did, keeping both sides of rows added to list files, in a signed commit it pushed.
+- `resolved: <PR URL>'s conflict with <base> was only in <files> ...`: GitHub would not merge the base in, or its merge queue would not take the PR for the conflict, so merge did, keeping both sides of rows added to list files, in a signed commit it pushed.
   Its `base merged:` line follows: act on that line as above.
 - `not resolved: <PR URL>'s conflict with <base>: <why>`: merge could not resolve the conflict itself.
   The conflict refusal after it goes to the builder, as the next step says.

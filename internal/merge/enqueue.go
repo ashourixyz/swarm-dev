@@ -14,6 +14,7 @@ package merge
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -88,22 +89,28 @@ type QueueEnqueueSteps struct {
 	QueueEmpty func(repo, base, pr, command string) error
 	// MergedState is merged_state on <pr> <repo>: the PR's state and merge commit as it reads them.
 	MergedState func(pr, repo string) (state, oid string)
-	BoardPaths  func() string                         // board_paths, one a line, as $(board_paths) gives them
-	Record      func(command, target, outcome string) // record_event's fields, in order
-	gate        func(d Deps, args []string) int       // CIGate; a test's stub modes
+	// Resolve is BaseResolve on head, a story PR's the queue will not take for a conflict: the new head it
+	// pushed, or false, its line saying why printed.
+	Resolve func(head string) (next string, ok bool)
+	// Rounds are the direct branch's steps, for a head Resolve made: its worktree pull, CI wait, lock and
+	// dropped-lines hold.
+	Rounds     RoundSteps
+	BoardPaths func() string                         // board_paths, one a line, as $(board_paths) gives them
+	Record     func(command, target, outcome string) // record_event's fields, in order
+	gate       func(d Deps, args []string) int       // CIGate; a test's stub modes
 }
 
-// QueueEnqueueOut is how the queue branch ended. With Refusal set, merge refuses with it (merge_fail),
-// then frees Lock when it is set. With Landed set, the PR merged meanwhile (merge_landed's line), and no
+// QueueEnqueueOut is how the queue branch ended. With Refusal set, merge refuses with it (merge_fail)
+// and Hold, its hold kind or "", then frees Lock when it is set. With Landed set, the PR merged meanwhile (merge_landed's line), and no
 // lock is held. With Exit set, ci_gate pushed failed with that status, and set -e ends merge there,
 // saying nothing. Otherwise the PR merged through the queue: Own is its merge commit (moid), Exact the
 // commit a release's tag names (RELEASE_EXACT), Oid the batch's commit CI on the base is waited for
 // on (none when Bad is set), and Bad, when set, is QUEUE_BAD: a merge at another head, which merge
 // reconciles for and then fails on.
 type QueueEnqueueOut struct {
-	Lock, Refusal, Landed string
-	Exit                  int
-	Own, Exact, Oid, Bad  string
+	Lock, Refusal, Hold, Landed string
+	Exit                        int
+	Own, Exact, Oid, Bad        string
 }
 
 // queueEnqueueRun is one run of the branch: what bash's globals hold between its steps.
@@ -115,6 +122,7 @@ type queueEnqueueRun struct {
 	free string // QUEUE_FREE: the lock to free once enqueued; none on a release, which keeps it
 	left string // MERGE_LEFT: the seconds the whole wait has left, when all digits
 	oid  string // QUEUE_OID
+	made int    // the heads this run made by resolving a conflict (resolve)
 }
 
 // QueueEnqueue is merge_pr's queue branch. It says the PR goes through the queue, looks at the PR, takes
@@ -321,6 +329,18 @@ func (q *queueEnqueueRun) exit(rc int, why string, ran bool, err string, requeue
 		}
 		q.refuse(why)
 		return
+	case queuedConflict:
+		if q.resolve() {
+			if !q.done() {
+				q.merge(requeued)
+			}
+			return
+		}
+		if q.made > 0 {
+			why += "; " + PullFirst
+		}
+		q.refuse(why)
+		return
 	case queuedNever:
 		if !ran {
 			q.refuse("gh pr merge --auto failed: " + err + "; " + rest)
@@ -385,6 +405,53 @@ func (q *queueEnqueueRun) flake(why string) bool {
 	q.say("requeued: #%s at %s, once: the merge queue's run failed only on %s, %s", n, cutRunes(q.in.Head, shortSHA), tests, how)
 	if q.take() {
 		q.free = q.out.Lock
+	}
+	return true
+}
+
+// resolve is the direct branch's answer to a conflict, for a story PR the queue will not take or has
+// dropped for one, its auto-merge off: Resolve merges the base in when only list files conflict, and the
+// new head then passes what the direct branch asks of one before the merge. Rounds waits for its CI with
+// no lock held, takes the lock and reads the PR again; then come the dropped-lines hold and the red-base
+// step. It asks nothing of a base that moved since, as the queue tests the head on the base it lands on.
+// It reports whether there is a new head, which may have ended the run (q.done), and makes RoundsMax at
+// most. Any other route's conflict is never resolved, as on the direct branch.
+func (q *queueEnqueueRun) resolve() bool {
+	if q.in.Only != "" {
+		return false
+	}
+	if q.made == RoundsMax {
+		q.say("not resolved: %s's conflict with %s: this run has resolved %d already", q.in.URL, q.in.Base, RoundsMax)
+		return false
+	}
+	old := q.in.Head
+	next, ok := q.s.Resolve(old)
+	if !ok {
+		return false
+	}
+	q.made++
+	q.in.Head = next
+	s := q.s.Rounds
+	s.PullForward(old, next)
+	s.Merged = func(string) bool { return true }
+	s.MergedFrom = func(string) string { return old }
+	s.Moved = func(string, bool) (string, string) { return "", "" }
+	o := Rounds(RoundArgs{Head: next, Base: q.in.Base, URL: q.in.URL}, s)
+	q.out.Lock, q.free = o.Lock, o.Lock
+	switch {
+	case o.Refusal != "":
+		q.out.Refusal, q.out.Hold = o.Refusal, o.Hold
+	case o.LandedLine != "":
+		q.out.Landed = o.LandedLine
+	case o.Landed:
+		q.s.Free(o.Lock)
+		q.out.Lock, q.out.Landed = "", roundsLanded(q.in.URL, next)
+	default:
+		if why, hold := s.Dropped(next); why != "" || hold != "" {
+			q.out.Refusal, q.out.Hold = cmp.Or(why, roundNoWhy), hold
+			return true
+		}
+		q.refuse(q.s.RedBase(q.in.Repo, q.in.Base))
 	}
 	return true
 }

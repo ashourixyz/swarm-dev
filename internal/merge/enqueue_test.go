@@ -60,6 +60,9 @@ type queueEnqueueFake struct {
 	cancel       context.CancelCauseFunc
 	only         string
 	upgrade      bool
+	resolved     []string // each head Resolve makes, in turn; past the last, it makes none
+	ci, prNow    string   // the refusals of a resolved head's CI wait and of the PR's read after it; prNow landed: it merged
+	dropped      string   // the dropped-lines hold's refusal
 }
 
 func (f *queueEnqueueFake) log(format string, a ...any) {
@@ -190,6 +193,12 @@ func (f *queueEnqueueFake) steps() QueueEnqueueSteps {
 			f.log("merged_state %s %s", pr, repo)
 			return cmp.Or(f.state, "OPEN"), cmp.Or(f.oid, "-")
 		},
+		Resolve: func(head string) (string, bool) {
+			f.log("resolve %s", head)
+			next := queueEnqueuePop(&f.resolved, "")
+			return next, next != ""
+		},
+		Rounds:     f.rounds(),
 		BoardPaths: func() string { f.log("board_paths"); return "board" },
 		Record:     func(command, target, outcome string) { f.log("record %s %s %s", command, target, outcome) },
 		gate:       f.gate,
@@ -213,6 +222,9 @@ func (f *queueEnqueueFake) run(t *testing.T) string {
 	switch {
 	case out.Refusal != "":
 		got += "REFUSED: " + out.Refusal + "\nexit 1\n"
+		if out.Hold != "" {
+			got += "hold=" + out.Hold + "\n"
+		}
 		if out.Lock != "" { // the refusal path frees the lock, as bash's EXIT trap does
 			f.log("free %s", out.Lock)
 		}

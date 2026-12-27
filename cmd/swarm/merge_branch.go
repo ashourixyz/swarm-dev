@@ -26,20 +26,21 @@ var mergeBranchLook = regexp.MustCompile(`^[1-9][0-9]*$`)
 // is held for the queue's wait, which stops the PR on it (signalsMerge's Hold). The hold ends once
 // the wait has dequeued the PR: the requeue's reads (its first step reads the board's paths) and its
 // lock wait run unheld, as queue_flake's ran with queue_merge's traps gone, so a signal there frees
-// the lock and ends merge; its enqueue is held again.
-func (m *mergeRun) queueBranch(ctx context.Context) (oid, landed, refusal string, stop int) {
+// the lock and ends merge; its enqueue is held again. The resolve of a conflict and the wait for its
+// head's CI run unheld too, as auto-merge is off by then.
+func (m *mergeRun) queueBranch(ctx context.Context) (oid, landed, refusal, hold string, stop int) {
 	d := m.gateDeps(ctx)
 	out := merge.QueueEnqueue(d, merge.QueueEnqueueIn{Repo: m.a.Repo, N: m.a.N, Head: m.head, Base: m.pr.Base, URL: m.a.URL,
 		Target: m.target, Only: m.a.Only, Upgrade: m.a.Upgrade, CISeconds: m.ciSeconds, Poll: m.poll, ReadWait: m.readWait},
 		m.queueSteps(ctx, d))
 	m.catch.Hold(false)
 	m.queue = out
-	return out.Oid, out.Landed, out.Refusal, out.Exit
+	return out.Oid, out.Landed, out.Refusal, out.Hold, out.Exit
 }
 
-// queueSteps are the queue branch's steps under ctx, ci_gate's reads through d. A take, and the
-// requeue's first step, end the hold; a take on --board or --lead, a red-base step that passes and a
-// release's empty queue each start it, as the enqueue comes next.
+// queueSteps are the queue branch's steps under ctx, ci_gate's reads through d. A take, the resolve of a
+// conflict and the requeue's first step end the hold; a take on --board or --lead, a red-base step that
+// passes and a release's empty queue each start it, as the enqueue comes next.
 func (m *mergeRun) queueSteps(ctx context.Context, d merge.Deps) merge.QueueEnqueueSteps {
 	only := m.a.Only
 	hold := func() { m.catch.Hold(true) }
@@ -72,6 +73,15 @@ func (m *mergeRun) queueSteps(ctx context.Context, d merge.Deps) merge.QueueEnqu
 		MergedState: func(pr, repo string) (string, string) {
 			return merge.MergedState(d, pr, repo, mergeSeconds(m.readWait))
 		},
+		Resolve: func(head string) (string, bool) {
+			m.catch.Hold(false)
+			next, ok := merge.BaseResolve(m.baseUpdateDeps(ctx), m.baseUpdateArgs(ctx, head))
+			if ok {
+				m.head = next
+			}
+			return next, ok
+		},
+		Rounds: m.roundSteps(ctx),
 		BoardPaths: func() string {
 			m.catch.Hold(false)
 			paths, _ := m.c.frame.boardPaths()
@@ -201,14 +211,32 @@ func (m *mergeRun) baseMoved(ctx context.Context, head string, merged bool) (str
 // baseUpdate is merge_base_update (BaseUpdate, Union as its resolver): its lines printed as they
 // come, then the new head and whether merge's Union made it, or the refusal.
 func (m *mergeRun) baseUpdate(ctx context.Context, head, behind string, merged bool) (string, bool, string) {
+	args := m.baseUpdateArgs(ctx, head)
+	args.Behind, _ = strconv.Atoi(behind)
+	args.Merged = merged
+	next, resolved, err := merge.BaseUpdate(m.baseUpdateDeps(ctx), args)
+	if err != nil {
+		return "", false, err.Error()
+	}
+	return next, resolved, ""
+}
+
+// baseUpdateDeps is ci_gate's Deps over ctx, with the host the base merge's reads go through.
+func (m *mergeRun) baseUpdateDeps(ctx context.Context) merge.Deps {
+	d := m.gateDeps(ctx)
+	d.Host = baseUpdateHost
+	return d
+}
+
+// baseUpdateArgs is the merge of the PR's base into head, with Union as its resolver.
+func (m *mergeRun) baseUpdateArgs(ctx context.Context, head string) merge.BaseUpdateArgs {
 	c := m.c
-	n, _ := strconv.Atoi(behind)
 	spec := mergeFetchWait()
 	fetch, _ := reportwindow.Bound(spec, clock.Real())
 	brief, _ := c.frame.projectBrief()
 	trailers := briefTrailersText(c, brief)
-	args := merge.BaseUpdateArgs{Repo: m.a.Repo, N: m.a.N, URL: m.a.URL, Head: head, Base: m.pr.Base, Branch: m.branch, Behind: n,
-		Merged: merged, CISeconds: m.ciSeconds, Wait: mergeSeconds(m.movedWait), ReadWait: mergeSeconds(m.readWait),
+	return merge.BaseUpdateArgs{Repo: m.a.Repo, N: m.a.N, URL: m.a.URL, Head: head, Base: m.pr.Base, Branch: m.branch,
+		CISeconds: m.ciSeconds, Wait: mergeSeconds(m.movedWait), ReadWait: mergeSeconds(m.readWait),
 		Record: func(outcome string) { m.record(mergeName, m.target, outcome) },
 		Resolve: func() (string, []string, string, bool) {
 			got, err := merge.Union(baseUnionDeps(c, prFetchRepo, baseUpdateHost, ctx), merge.UnionArgs{Repo: m.a.Repo, N: m.a.N,
@@ -219,13 +247,6 @@ func (m *mergeRun) baseUpdate(ctx context.Context, head, behind string, merged b
 			}
 			return got.Commit, got.Files, "", true
 		}}
-	d := m.gateDeps(ctx)
-	d.Host = baseUpdateHost
-	next, resolved, err := merge.BaseUpdate(d, args)
-	if err != nil {
-		return "", false, err.Error()
-	}
-	return next, resolved, ""
 }
 
 // baseCI is base_ci <old> <head> (BaseCI): wait-pr --head <head> in process, under merge's catch,

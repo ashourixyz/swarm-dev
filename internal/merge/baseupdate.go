@@ -126,22 +126,34 @@ func baseupdateAsk(d Deps, a BaseUpdateArgs, w baseupdateText) (string, bool, er
 	return baseupdateResolve(d, a, w, out)
 }
 
-// baseupdateResolve is base_union_try: a.Resolve's merge of a conflict GitHub would not merge in,
-// with out, GitHub's 422 message, for the refusal when it gives none. base-resolved goes first, so a
-// reader of a slug's last merge line (internal/next's MergeRefused) still finds base-merged. A try
-// that says ok with no commit SHA is no merge, as bash's needs a `union: <sha>` line.
+// baseupdateResolve is BaseResolve on a conflict GitHub would not merge in, with out, GitHub's 422
+// message, for the refusal when it gives no head.
 func baseupdateResolve(d Deps, a BaseUpdateArgs, w baseupdateText, out string) (string, bool, error) {
+	head, ok := BaseResolve(d, a)
+	if !ok {
+		return "", false, fmt.Errorf("%s, and GitHub cannot merge it in, a conflict (HTTP 422: %s), which only the builder can resolve: %s", w.why, out, w.fix)
+	}
+	return head, true, nil
+}
+
+// BaseResolve is base_union_try: a.Resolve's merge of a.Base into a.Head, on a conflict GitHub will not
+// merge itself. It records base-resolved then base-merged and prints the resolved and base merged lines,
+// and gives the new head, whose CI the caller then waits for; or it prints why not and gives false, for
+// the caller to refuse. base-resolved goes first, so a reader of a slug's last merge line
+// (internal/next's MergeRefused) still finds base-merged. A try that says ok with no commit SHA is no
+// merge, as bash's needs a `union: <sha>` line.
+func BaseResolve(d Deps, a BaseUpdateArgs) (string, bool) {
 	head, files, why, ok := a.Resolve()
 	if !ok || !basecheckSHA.MatchString(head) {
 		_, _ = fmt.Fprintf(d.Stdout, "not resolved: %s's conflict with %s: %s\n", a.URL, a.Base, baseupdateWhy(why))
-		return "", false, fmt.Errorf("%s, and GitHub cannot merge it in, a conflict (HTTP 422: %s), which only the builder can resolve: %s", w.why, out, w.fix)
+		return "", false
 	}
 	a.Record("base-resolved " + head)
 	a.Record("base-merged " + head + " from " + a.Head)
 	_, _ = fmt.Fprintf(d.Stdout, "resolved: %s's conflict with %s was only in %s, where both sides only added lines: merge kept both sides (ours, then theirs) in %s, a signed commit it pushed to %s\n",
 		a.URL, a.Base, strings.Join(files, ", "), cutRunes(head, shortSHA), a.Branch)
 	baseupdateMerged(d, a, head)
-	return head, true, nil
+	return head, true
 }
 
 // baseupdatePoll reads the head until it moves from a.Head, as GitHub merges in the background: the

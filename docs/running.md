@@ -80,7 +80,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | "API Error: Can't reach the API server (ENOTFOUND)" or another network error on an agent | nothing: once the network answers, `wait --lead` resumes it once per stop |
 | `swarm.sh merge` refuses with "the read failed on the network after 3 tries" | run `swarm.sh merge <url>` again: the head was never read as red |
 | `swarm.sh merge` stopped a PR while GitHub's budget was spent, and its line ends `turn auto-merge off by hand` | wait for the reset `gh api rate_limit` names, then turn auto-merge off and take the PR out of the merge queue on GitHub |
-| a reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`) | pull, merge origin/main into its branch, keep both sides of the list, push |
+| a reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`) | nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself. After `not resolved:`, pull, merge origin/main into its branch, keep both sides of the list, push |
 | the guard refuses a merge as "joined to another command" or "written to a file" | run `swarm.sh merge <url>` alone in its Bash call, and write text that quotes a merge with the Write tool |
 | an agent waiting on a prompt or a dialog, or in manual mode | answer the prompt in the pane the lead names, or turn manual mode off there. The lead hears of most within a poll. Manual mode turned on, or a dialog opened, at an idle box can take up to 5 minutes, and a slow pane read ahead of it can add a poll. A ready story's builder in manual mode it handles itself: it closes the pane, then restarts or holds the story |
 | an agent stuck | read its pane (`herdr agent read <agent>`), then type into it or close it (`swarm.sh close <agent>` keeps its open PR and puts the story in review with it; add `--drop` to close the PR and build the story again) |
@@ -169,6 +169,7 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
   ([reference-merging.md § Merging](reference-merging.md#merging)).
   A conflict that is only rows both sides added to an append-only list file, such as `docs/port/*.tsv`, is the exception.
   `swarm.sh merge` keeps both sides itself, in a signed commit it pushes, and goes on as after GitHub's merge.
+  It does this for a story PR the merge queue will not take for such a conflict too, and enqueues the new head once its CI is green.
 - Only a plan or agreement board PR gets a codex review. A board PR that edits a story's scope,
   holds a story or finishes an item lands on green CI alone. `swarm.sh board-pr open` prints the
   PR's kind ([reference-lead.md § The lead](reference-lead.md#the-lead)).

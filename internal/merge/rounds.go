@@ -4,7 +4,8 @@ package merge
 // for a story PR on the direct path. While the base has code the head lacks, GitHub merges the base
 // in, the head becomes that merge, and merge waits for its CI with merge's lock freed, then takes the
 // lock again. The binary's merge (cmd/swarm/merge.go) fills RoundSteps with each step's Go and
-// calls Rounds from its direct branch.
+// calls Rounds from its direct branch. The queue branch (enqueue.go's resolve) calls it too, for the
+// wait on a head merge made by resolving a conflict.
 
 import (
 	"strconv"
@@ -73,6 +74,12 @@ type roundRun struct {
 	s       RoundSteps
 	out     RoundsOut
 	ungreen bool
+}
+
+// roundsLanded is merge_landed's line for rounds that ended Landed on head: the PR merged elsewhere.
+func roundsLanded(url, head string) string {
+	return "already merged: " + url + " merged while this run waited on " + droppedShort(head) +
+		", by another swarm.sh merge or by hand; reconciling"
 }
 
 // Rounds is base_rounds. A head an earlier run made (Merged) is waited on first. Then each round reads

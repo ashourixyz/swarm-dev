@@ -740,6 +740,7 @@ the base check's own refusals, with a compare that fails, say the builder pulls 
 **Base merge conflicts in list files.**
 Most Go-port PRs add rows to the same few list files, so two of them often conflict there and nowhere else.
 When GitHub answers 422 and the head has not moved (a conflict), `merge` first tries to resolve the conflict itself.
+It does the same for a story PR that the merge queue will not take, or drops, for a conflict (**Merge queue**, below).
 It fetches the PR's head and the base into the repo's clone, as the dropped-lines check does, and has `git merge-tree` merge them with diff3 conflict markers, which touches no branch, worktree or index.
 It resolves the conflict only when every conflicted file is an append-only list file: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 The clash rule reads the same set, from `internal/listfile`, so two stories that both name a list file build at once ([reference-building.md](reference-building.md), § Pick the wave).
@@ -974,10 +975,17 @@ A board-only PR, whose every file is on the board's paths and none a `README.md`
 `merge` then logs `merge requeued (flake: <tests>)`, takes the merge lock again and enqueues the same head, and a second dequeue fails as the first would have.
 When the check finds no flake, `merge` prints `not requeued: <why>` and fails as before, and so does any other dequeue, without that line.
 A release never requeues: it joins only an empty queue.
-A PR with no queue entry that GitHub reads as DIRTY (a conflict with the base) never joins the queue, so the first read that shows it ends the wait.
-`merge` turns auto-merge off and refuses with `#<pr> conflicts with <base> (GitHub reads it DIRTY), and the merge queue never takes a PR that conflicts (<what the stop did>), which only the builder can resolve: merge origin/<base> in, push, and merge the new head`.
+A PR with no queue entry that GitHub reads as DIRTY (a conflict with the base) never joins the queue, so the first read that shows it ends the wait, and `merge` turns auto-merge off.
+A dequeue whose reason is `merge_conflict` is a conflict too.
+On either, for a story PR, `merge` first tries to resolve the conflict itself, as § Merging says under **Base merge conflicts in list files**.
+When it can, it waits for the new head's CI with the merge lock free, takes the lock again, reads the PR again, runs the dropped-lines check and the red-base check, and enqueues the new head.
+It does not ask whether the base has moved since, as the queue tests the head on the base it lands on.
+It resolves 3 conflicts at most in one run; at the next it prints `not resolved: <PR URL>'s conflict with <base>: this run has resolved 3 already`.
+A refusal after a resolved conflict also says the builder pulls its branch before it pushes.
+When it cannot, it prints the `not resolved:` line, then refuses: a dequeue with its `merge dequeued (merge_conflict): <checks>` line, and a DIRTY PR with `#<pr> conflicts with <base> (GitHub reads it DIRTY), and the merge queue never takes a PR that conflicts (<what the stop did>), which only the builder can resolve: merge origin/<base> in, push, and merge the new head`.
 The review agent nudges the builder, as it does for any refusal with that ending.
-When `merge` cannot turn auto-merge off, a push could merge unreviewed, so it logs the conflict as unconfirmed instead, with what is left to do by hand, and asks for no push.
+When `merge` cannot turn auto-merge off, a push could merge unreviewed, so it resolves nothing.
+It then logs a DIRTY PR's conflict as unconfirmed instead, with what is left to do by hand, and asks for no push; a dequeue's line ends with what is left to do by hand.
 GitHub normally adds a PR waiting for auto-merge within seconds when it reads CLEAN, HAS_HOOKS or UNSTABLE, as nothing holds it back.
 If such a PR reads so, with no queue entry, for 5 minutes in a row, `merge` turns auto-merge off and logs it as unconfirmed: `error auto-merge is on and GitHub reads #<pr> as <state>, but has not added it to the merge queue in 300 seconds`.
 In any other state (BLOCKED, say) it waits up to the bound above.

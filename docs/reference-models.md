@@ -365,11 +365,11 @@ The groups below name all 92 `file:line` sites, and a few are named again in a n
 
 A read with no REST form stays GraphQL under every value of a setting, so it gives one answer.
 
-- The merge queue's state: `internal/merge/queue.go:94`, `internal/merge/stop.go:89`, `internal/merge/queued.go:192`, `internal/release/mergereads.go:64`, `internal/leadqueue/queuedrop.go:121` and `cmd/swarm/optimise.go:361`.
+- The merge queue's state: `internal/merge/queue.go:94`, `internal/merge/stop.go:89`, `internal/merge/queued.go:193`, `internal/release/mergereads.go:64`, `internal/leadqueue/queuedrop.go:121` and `cmd/swarm/optimise.go:361`.
   REST has no merge-queue endpoint.
 - The merge queue's stop is a mutation, `internal/merge/stop.go:126`: `none`, REST has no dequeue call.
 - Review threads, `internal/review/threads.go:46`: `none`, REST lists review comments but not whether a thread is resolved.
-- `reviewDecision`, `internal/merge/direct.go:264`: `none`, REST would need the reviews and the branch's protection rules, and would not give GitHub's own verdict.
+- `reviewDecision`, `internal/merge/direct.go:263`: `none`, REST would need the reviews and the branch's protection rules, and would not give GitHub's own verdict.
 
 #### Reads that already have both forms
 
@@ -393,7 +393,7 @@ The field map:
 The sites, by the fields they read:
 
 - `state` alone: `internal/reconcile/reads.go:327`, `internal/merge/waiter_ends.go:264` and `internal/finish/finish.go:71`.
-- `headRefOid` alone: `internal/merge/enqueue.go:290`, `internal/merge/baseupdate.go:180`, `internal/reviewagent/athead.go:228`, `internal/redscan/review.go:28` and `cmd/swarm/dropped_hold.go:120`.
+- `headRefOid` alone: `internal/merge/enqueue.go:298`, `internal/merge/baseupdate.go:192`, `internal/reviewagent/athead.go:228`, `internal/redscan/review.go:28` and `cmd/swarm/dropped_hold.go:120`.
 - `headRefOid` with `state`: `internal/merge/baseci.go:149`.
 - `headRefOid` with `baseRefName`: `internal/reviewagent/faillines.go:99`, `internal/findings/findings.go:300` and `cmd/swarm/fail_lines.go:166`.
 - `headRefOid`, `changedFiles` and `baseRefName`: `internal/merge/prhld.go:257`.
@@ -402,7 +402,7 @@ The sites, by the fields they read:
 - `headRefName` alone: `internal/reviewers/splits.go:240`.
 - `body`: `internal/merge/dropped_stack.go:108`, `internal/reviewagent/faillines.go:50`, `internal/release/check.go:359` and `cmd/swarm/red_runs.go:110`.
 - `body` and `url`: `internal/findings/findings.go:262`.
-- `state` and `mergeCommit`: `internal/merge/dropped_stack.go:138` and `internal/merge/direct.go:215`.
+- `state` and `mergeCommit`: `internal/merge/dropped_stack.go:138` and `internal/merge/direct.go:214`.
 - `state`, `isDraft` and `headRefOid`: `internal/review/ready.go:285`; and `state`, `headRefOid` and `mergeable`: `cmd/swarm/drive_review.go:180`.
 - `url`, `state`, `headRefName` and `createdAt`: `internal/unblock/parent_branch.go:125`.
 - `isCrossRepository`: `internal/merge/union.go:117`.

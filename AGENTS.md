@@ -225,7 +225,7 @@ If you see this, do that. Each entry is as the code stands at the base of this P
 - **"API rate limit exceeded" (HTTP 403):** wait for the reset time `gh api rate_limit` names. If REST is spent, use the GraphQL budget for a PR create. The `gh-limit-backoff` and `gh-graphql-polls` stories slow and move the polls.
 - **"Your computer went to sleep mid-response":** resume the agent with `swarm.sh tell <agent> resume <file>`. The `sleep-resume` story makes `wait --lead` do it.
 - **`swarm.sh merge` refuses with "the read failed on the network after 3 tries":** run `swarm.sh merge <url>` again. Merge already retried the read 3 times and never calls the head red on a network failure.
-- **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`):** pull, merge origin/main into the branch, keep both sides of the list, push.
+- **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`):** do nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself, with or without a merge queue. After `not resolved:`, pull, merge origin/main into the branch, keep both sides of the list, push.
 - **The guard refuses a merge as "joined to another command" or "written to a file":** run `swarm.sh merge <url>` alone in its Bash call. Write text that quotes a merge with the Write tool and pass it with `--body-file`.
 
 For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-to-do).
