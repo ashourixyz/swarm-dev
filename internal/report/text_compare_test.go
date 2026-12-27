@@ -1,14 +1,8 @@
 package report
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,62 +10,28 @@ import (
 	"time"
 )
 
-// The zone both sides read local days in: UTC+14, so a time late in a UTC day falls on the next local
-// day. A POSIX TZ string, so python3 needs no zone files, and a fixed zone in Go.
+// The zone local days are read in: UTC+14, so a time late in a UTC day falls on the next local day.
+// report.py ran under localTZ, a POSIX TZ string, and the Go runs in a fixed zone.
 const (
 	localTZ     = "<+14>-14"
 	localOffset = 14 * 60 * 60
 )
 
-// pythonSeconds bounds the python3 run.
-const pythonSeconds = 60
-
-// textDriver runs report.py's text rules over the cases on stdin (JSON, textCases' fields) and prints
-// what each gives as JSON. argv[1] is bin/lib. A merge time prints as its microseconds since the epoch,
-// its offset in seconds and its local day; None prints as null.
-const textDriver = `
-import datetime, json, sys
-sys.path.insert(0, sys.argv[1])
-import report
-c = json.load(sys.stdin)
-EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
-def when(t):
-    d = report.merge_time(t)
-    if d is None:
-        return None
-    us = (d - EPOCH) // datetime.timedelta(microseconds=1)
-    return "%d %d %s" % (us, d.utcoffset() // datetime.timedelta(seconds=1), report.local_day(d).isoformat())
-def step(r):
-    m = report.STEP_UP.fullmatch(r)
-    return None if m is None else list(m.groups())
-json.dump({
-    "version": sys.version.split()[0],
-    "agent_name_max": report.AGENT_NAME_MAX,
-    "phases": list(report.PHASES),
-    "pr_key": [report.pr_key(x) for x in c["pr_key"]],
-    "agent_name": [report.agent_name(x) for x in c["agent_name"]],
-    "cut_records": [report.cut_records(x) for x in c["cut_records"]],
-    "step_up": [step(r) for r, _ in c["escalate"]],
-    "escalate": [report.escalate_build(r, m) for r, m in c["escalate"]],
-    "control": [report.CONTROL.sub("", x) for x in c["control"]],
-    "merge_time": [when(t) for t in c["merge_time"]],
-}, sys.stdout)
-`
-
-// textCases are the inputs both sides read. No Python test calls these functions alone, so the
-// malformed cases are here.
+// textCases are the inputs text.json holds report.py's answers for. No Python test called these
+// functions alone, so the malformed cases are here.
 type textCases struct {
-	PRKey      []string    `json:"pr_key"`
-	AgentName  []string    `json:"agent_name"`
-	CutRecords [][]string  `json:"cut_records"`
-	Escalate   [][2]string `json:"escalate"` // an escalate line and the escalate role's model
-	Control    []string    `json:"control"`
-	MergeTime  []string    `json:"merge_time"`
+	PRKey      []string
+	AgentName  []string
+	CutRecords [][]string
+	Escalate   [][2]string // an escalate line and the escalate role's model
+	Control    []string
+	MergeTime  []string
 }
 
-// textResults is what textDriver prints.
+// textResults is testdata/py/text.json: what report.py's text rules gave for each of cases, in their
+// order. A merge time is its microseconds since the epoch, its offset in seconds and its local day;
+// Python's None is null.
 type textResults struct {
-	Version      string               `json:"version"` // python3's, for a failure's log
 	AgentNameMax int                  `json:"agent_name_max"`
 	Phases       []string             `json:"phases"`
 	PRKey        []string             `json:"pr_key"`
@@ -198,39 +158,6 @@ var cases = textCases{
 	},
 }
 
-// runPython runs textDriver over cases under the python3 on PATH, with python3 -I so no
-// PYTHONPATH or user site reaches it, and local days in localTZ.
-func runPython(t *testing.T, in textCases) textResults {
-	t.Helper()
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(lib, "report.py")); err != nil {
-		t.Fatalf("report.py is not where the test looks: %v", err)
-	}
-	stdin, err := json.Marshal(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), pythonSeconds*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", textDriver, lib)
-	cmd.Env = append(os.Environ(), "TZ="+localTZ)
-	cmd.Stdin = bytes.NewReader(stdin)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 -I over report.py: %v\n%s", err, stderr.String())
-	}
-	var got textResults
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatalf("python3's output is not the results: %v\n%s", err, out)
-	}
-	return got
-}
-
 // same fails each place the Python and the Go differ, naming the part and the input.
 func same[T comparable](t *testing.T, part string, inputs []string, py, goes []T) {
 	t.Helper()
@@ -245,7 +172,7 @@ func same[T comparable](t *testing.T, part string, inputs []string, py, goes []T
 	}
 }
 
-// goMergeTime is MergeTime's result as textDriver prints merge_time's.
+// goMergeTime is MergeTime's result as text.json holds merge_time's.
 func goMergeTime(s string) string {
 	d, ok := MergeTime(s)
 	if !ok {
@@ -255,20 +182,19 @@ func goMergeTime(s string) string {
 	return fmt.Sprintf("%d %d %s", d.UnixMicro(), offset, LocalDay(d).Format(time.DateOnly))
 }
 
-// If any rule here drifted from report.py, or report.py's from it, a row below would differ: for
-// example, PRKey keeping the repo's case, AgentName working per byte, MergeTime taking a time with no
-// offset, or a change to report.py's pr_key alone.
+// If any rule here drifted from report.py, a row below would differ: for example, PRKey keeping the
+// repo's case, AgentName working per byte, or MergeTime taking a time with no offset.
 func TestTextMatchesPython(t *testing.T) {
 	saved := time.Local
 	time.Local = time.FixedZone(localTZ, localOffset)
 	t.Cleanup(func() { time.Local = saved })
 
-	py := runPython(t, cases)
-	t.Cleanup(func() {
-		if t.Failed() {
-			t.Logf("python3 is %s", py.Version)
-		}
-	})
+	var py textResults
+	findingsGolden(t, "text.json", &py)
+	if len(py.CutRecords) != len(cases.CutRecords) || len(py.StepUp) != len(cases.Escalate) || len(py.MergeTime) != len(cases.MergeTime) {
+		t.Fatalf("text.json holds %d cut_records, %d step_up and %d merge_time answers for %d, %d and %d cases",
+			len(py.CutRecords), len(py.StepUp), len(py.MergeTime), len(cases.CutRecords), len(cases.Escalate), len(cases.MergeTime))
+	}
 
 	if py.AgentNameMax != AgentNameMax {
 		t.Errorf("AGENT_NAME_MAX is %d in report.py and AgentNameMax %d", py.AgentNameMax, AgentNameMax)

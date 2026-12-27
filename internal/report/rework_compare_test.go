@@ -1,12 +1,7 @@
 package report
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"fmt"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,45 +9,12 @@ import (
 	"time"
 )
 
-// reworkDriver runs report.py's rework rules over the cases on stdin (JSON, reworkInput's fields) and
-// prints one line for each, as reworkLines prints the Go's. argv[1] is bin/lib. Each case sets TZ
-// first, so its local days are its zone's; rework_of's stderr prints after its line.
-const reworkDriver = `
-import contextlib, io, json, os, sys, time
-sys.path.insert(0, sys.argv[1])
-import report
-c = json.load(sys.stdin)
-def zone(tz):
-    os.environ["TZ"] = tz
-    time.tzset()
-w = sys.stdout.write
-w("days %d\n" % report.REWORK_DAYS)
-w("release %s\n" % " ".join(report.RELEASE_FILES))
-for tz in c["zones"]:
-    zone(tz)
-    w("settled %s: %s\n" % (tz, report.rework_settled()))
-for k in c["of"]:
-    zone(k["tz"])
-    merged = {m["key"]: (m["at"], m["text"], m["files"]) for m in k["merged"]}
-    judged = None if k["judged"] is None else set(k["judged"])
-    err = io.StringIO()
-    with contextlib.redirect_stderr(err):
-        got = report.rework_of(merged, k["findings"], judged)
-    w("of %s: %s\n%s" % (k["name"], " ".join(sorted(got)), err.getvalue()))
-for s in c["from"]:
-    d = report.rework_from(s)
-    w("from %s: %s\n" % (s, None if d is None else d.isoformat()))
-for k in c["unknown"]:
-    zone(k["tz"])
-    w("unknown %s: %s\n" % (k["name"], report.rework_unknown(k["rows"], k["since"])))
-`
-
-// now is SWARM_DASH_NOW for both sides: 2026-10-20 12:00 UTC, so rework_settled is 2026-10-13 in UTC
-// and UTC-7, and 2026-10-14 at UTC+14.
+// now is SWARM_DASH_NOW, for the Go as it was for report.py: 2026-10-20 12:00 UTC, so rework_settled is
+// 2026-10-13 in UTC and UTC-7, and 2026-10-14 at UTC+14.
 var now = time.Date(2026, time.October, 20, 12, 0, 0, 0, time.UTC)
 
-// zone is a local zone both sides read: a POSIX TZ string, so python3 needs no zone files, and its
-// offset east of UTC for Go's fixed zone.
+// zone is a local zone: the POSIX TZ string report.py ran under, and its offset east of UTC for Go's
+// fixed zone.
 type zone struct {
 	TZ     string
 	offset int
@@ -71,22 +33,21 @@ func (z zone) local(t *testing.T) {
 	t.Cleanup(func() { time.Local = saved })
 }
 
-// merged is one merged PR as the driver reads it; files nil is Python's None.
+// merged is one merged PR; Files nil is Python's None.
 type merged struct {
-	Key   string   `json:"key"`
-	At    string   `json:"at"`
-	Text  string   `json:"text"`
-	Files []string `json:"files"`
+	Key   string
+	At    string
+	Text  string
+	Files []string
 }
 
 // ofCase is one rework_of call. judged nil is judged=None. want is the sorted keys and stderr both
 // sides must give, so a case that stops testing what its name says fails too.
 type ofCase struct {
-	Name     string     `json:"name"`
-	TZ       string     `json:"tz"`
-	Merged   []merged   `json:"merged"`
-	Findings [][]string `json:"findings"`
-	Judged   []string   `json:"judged"`
+	Name     string
+	Merged   []merged
+	Findings [][]string
+	Judged   []string
 	zone     zone
 	want     string
 	wantErr  string
@@ -94,24 +55,15 @@ type ofCase struct {
 
 // unknownCase is one rework_unknown call.
 type unknownCase struct {
-	Name  string              `json:"name"`
-	TZ    string              `json:"tz"`
-	Rows  []map[string]string `json:"rows"`
-	Since string              `json:"since"`
+	Name  string
+	Rows  []map[string]string
+	Since string
 	zone  zone
 	want  bool
 }
 
 // fromCase is one rework_from call and the day both must give, "None" for none.
 type fromCase struct{ since, want string }
-
-// reworkInput is what the driver reads.
-type reworkInput struct {
-	Zones   []string      `json:"zones"`
-	Of      []ofCase      `json:"of"`
-	From    []string      `json:"from"`
-	Unknown []unknownCase `json:"unknown"`
-}
 
 // The PRs most cases use: the one judged, merged 2026-10-01 10:00 UTC, and a later one in its repo.
 const (
@@ -285,31 +237,6 @@ var zones = []struct {
 	want string
 }{{utc, "2026-10-13"}, {west, "2026-10-13"}, {east, "2026-10-14"}}
 
-// runRework runs reworkDriver over in under the python3 on PATH, with python3 -I so no PYTHONPATH or
-// user site reaches it, and SWARM_DASH_NOW from the test's environment.
-func runRework(t *testing.T, in reworkInput) string {
-	t.Helper()
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdin, err := json.Marshal(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), pythonSeconds*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", reworkDriver, lib)
-	cmd.Stdin = bytes.NewReader(stdin)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 -I over report.py's rework rules: %v\n%s", err, stderr.String())
-	}
-	return string(out)
-}
-
 // toMerged is a case's PRs as ReworkOf takes them.
 func toMerged(ms []merged) []MergedPR {
 	var out []MergedPR
@@ -331,7 +258,7 @@ func toJudge(judged []string) Judge {
 	return Judge{Keys: keys}
 }
 
-// sortedKeys is a set's keys, sorted and joined by spaces as the driver joins them.
+// sortedKeys is a set's keys, sorted and joined by spaces.
 func sortedKeys(set map[string]bool) string {
 	var keys []string
 	for k := range set {
@@ -354,9 +281,9 @@ func pyBool(b bool) string {
 	return map[bool]string{true: "True", false: "False"}[b]
 }
 
-// reworkLines is what the Go gives for in, as reworkDriver prints report.py's, and fails each case
-// whose result is not its want.
-func reworkLines(t *testing.T, in reworkInput) string {
+// reworkLines is what the Go gives for every case, a line per result with rework_of's stderr after its
+// line, as report.py's answers were recorded, and fails each case whose result is not its want.
+func reworkLines(t *testing.T) string {
 	t.Helper()
 	var b strings.Builder
 	fmt.Fprintf(&b, "days %d\nrelease %s\n", ReworkDays, strings.Join(ReleaseFiles(), " "))
@@ -403,40 +330,14 @@ func reworkLines(t *testing.T, in reworkInput) string {
 	return b.String()
 }
 
-// If any rework rule here drifted from report.py, or report.py's from it, a line would differ: for
-// example ReworkOf counting a fix on day 8, letting a release PR fix, or reading days in UTC, or
-// report.py's rework_of alone counting an escaped row on day -1.
+// If any rework rule here drifted from report.py, a line would differ from rework.json's, the lines
+// report.py gave: for example ReworkOf counting a fix on day 8, letting a release PR fix, or reading
+// days in UTC.
 func TestReworkMatchesPython(t *testing.T) {
 	t.Setenv("SWARM_DASH_NOW", strconv.FormatInt(now.Unix(), 10))
-	in := reworkInput{From: []string{}}
-	for _, z := range zones {
-		in.Zones = append(in.Zones, z.z.TZ)
-	}
-	for _, c := range ofCases {
-		c.TZ = c.zone.TZ
-		if c.Findings == nil {
-			c.Findings = [][]string{}
-		}
-		in.Of = append(in.Of, c)
-	}
-	for _, c := range fromCases {
-		in.From = append(in.From, c.since)
-	}
-	for _, c := range unknownCases {
-		c.TZ = c.zone.TZ
-		if c.Rows == nil {
-			c.Rows = []map[string]string{}
-		}
-		in.Unknown = append(in.Unknown, c)
-	}
-	py := runRework(t, in)
-	goes := reworkLines(t, in)
-	if py == goes {
-		t.Logf("%d rework_of, %d rework_from and %d rework_unknown cases: report.py and the Go print the same",
-			len(ofCases), len(fromCases), len(unknownCases))
-		return
-	}
-	pyLines, goLines := strings.Split(py, "\n"), strings.Split(goes, "\n")
+	var pyLines []string
+	findingsGolden(t, "rework.json", &pyLines)
+	goLines := strings.Split(strings.TrimSuffix(reworkLines(t), "\n"), "\n")
 	for i := 0; i < max(len(pyLines), len(goLines)); i++ {
 		p, g := "", ""
 		if i < len(pyLines) {
@@ -449,5 +350,5 @@ func TestReworkMatchesPython(t *testing.T) {
 			t.Errorf("line %d: python3 %q, the Go %q", i+1, p, g)
 		}
 	}
-	t.Errorf("report.py and the Go differ:\npython3:\n%sgo:\n%s", py, goes)
+	t.Logf("%d rework_of, %d rework_from and %d rework_unknown cases", len(ofCases), len(fromCases), len(unknownCases))
 }
