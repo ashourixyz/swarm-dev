@@ -829,8 +829,9 @@ check "the brief's delivery wait ends within 30 s of the delivery, exit 0, listi
   "${rc}|$(has "f1.findings.sent" "$(cat "${ROOT}/delivery-f1.out")")|$(grep -qE 'f1\.findings(\.sending|\.claimed|$)' "${ROOT}/delivery-f1.out" && echo yes || echo no)"
 check "once f1's builder is idle, its queue's check delivers the tell: logged tell:findings f1 ok, round=1 verdict=findings, from the review agent, the queue left with its sent mark" "tell:findings	f1	ok ~~ round=1 verdict=findings|yes|f1.findings.sent" \
   "$(awk -F'\t' '$2 ~ /^tell/ && $3 == "f1" { l = $2 "\t" $3 "\t" $5 } END { print l }' "${p}/.swarm/events.tsv" | no_version)|$(has "From the review agent:" "$(cat "${ROOT}/prompted-w-900" 2>/dev/null)")|$(compgen -G "${p}/.swarm/tells/f1.findings*" | sed 's#.*/##' | tr '\n' ' ' | sed 's/ $//')"
+# Through a pipe: bash 3.2 can close a <( )'s descriptor before diff opens it, which reads as a difference.
 check "and f1's builder receives the round file" "yes" \
-  "$(diff <(tail -n +3 "${ROOT}/prompted-w-900") "${p}/.swarm/reviews/f1.round.md" >/dev/null 2>&1 && echo yes || echo no)"
+  "$(tail -n +3 "${ROOT}/prompted-w-900" | diff - "${p}/.swarm/reviews/f1.round.md" 2>&1 && echo yes)"
 # The brief's delivery wait on a mark renamed as it looks: its ls runs once the shell has read the command's
 # names, so this ls claims the mark first, then lists. The mark goes at the first look after a (cut short) sleep.
 RACE="${ROOT}/race"; RQ="${RACE}/.swarm/tells"; mkdir -p "${RACE}/bin" "${RQ}"
