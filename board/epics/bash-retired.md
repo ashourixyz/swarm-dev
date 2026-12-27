@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [loop-exit, port-frame, reread-bash-retired]
+depends_on: [reread-bash-retired]
 ---
 
 # Goal 1
@@ -63,6 +63,8 @@ Re-checks in this gate's scope. The lead reads each story against main once its 
 - the restored command names the binary by its path in the plugin version's folder (<plugin root>/swarm: BINARY_BUILD_PATH, bin/lib/binary.sh:25,38-39), since herdr stores an absolute path. A pane restored after that folder is removed does not start. Old version folders stayed on this machine (0.32.0 to 0.38.0 in the plugin cache on 2026-12-07), but nothing promises they stay. Recommended: keep the versioned path. restore-wrapper-binary tests that `swarm.sh restart <slug>` still starts such an agent, and docs/running.md lists the stop. Otherwise the start copies the binary to a stable path under RESUME_DIR, one copy per version, which costs disk and code.
 - internal/plugin/bash_compare_test.go stays, though docs/port/tests.tsv:22 marks it retired-with: bash-retired. It compares the Go plugin version with bin/swarm.sh's plugin_version, which frame-go-wire keeps as the wrapper's own rule (HLD exception 2). Deleting it leaves two live copies unchecked. The plan keeps it, and retired-bin-lib-gone corrects its tests.tsv row. The Done when names only fm, load_config and append_event.
 - docs/port/tests.tsv marks tests/binary_attest, binary_download, binary_find, binary_quarantine, binary_source and update_test.sh 'lib, rewrite-from-outside', owner bash-retired. They source binary.sh, which stays bash as the wrapper's own code, so nothing they reach is deleted. The plan reads the mark as moot and only repoints their source lines (retired-binary-home). Otherwise each needs a tests-only story to drive bin/swarm.sh from outside, about six more stories.
+
+**Opened early (2026-12-27):** on the user's call for maximum concurrency, the epic and 12 of its stories no longer wait on loop-exit and port-frame: nopy-missing-program, restore-env-go, restore-runner-adapter, restore-tests-any-form, retired-py-goldens, retired-report-goldens, retired-touchesrows-goldens, retired-py-test-readers, retired-report-test-readers, restore-entry-wire, restore-readers, retired-report-gh-goldens. Each changes tests or adds Go that nothing stores or calls yet, but for restore-readers, which also accepts a form nothing writes yet. Every other story keeps both gates, retired-lib-readers among them, since it drops checks on bin/lib while that bash is live.
 
 **Your part:**
 - Carve-out (HLD:480-485): none expected. A story that edits hooks/merge-guard.sh is listed.

@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 port: true
-depends_on: [resume-report-outside, clean-env-go, upg-switch, loop-exit, port-frame]
-needs: resume-report-outside: resume_report_test.sh driven from outside. clean-env-go: env_allowlist_test.sh's zdotdir check. upg-switch: upgrade_test.sh as it leaves it.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [resume-report-outside, clean-env-go, upg-switch]
+needs: resume-report-outside: resume_report_test.sh driven from outside. clean-env-go: env_allowlist_test.sh's zdotdir check. upg-switch: upgrade_test.sh as it leaves it.
 touches: [tests/resume_report_test.sh:restore checks, tests/upgrade_test.sh:resume command checks, tests/env_allowlist_test.sh:restored-wrapper checks, docs/port/tests.tsv:rows of the three restore tests]
 estimate_lines: 200
 easy: false

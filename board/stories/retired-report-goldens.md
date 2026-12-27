@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 port: true
-depends_on: [loop-exit, port-frame]
-needs: the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: []
 touches: [internal/report/findings_compare_test.go:Python runner, internal/report/fixes_compare_test.go:Python runner, internal/report/git_compare_test.go:Python runner, internal/report/logs_compare_test.go:Python runner, internal/report/merged_compare_test.go:Python runner, internal/report/testdata/py/findings.json, internal/report/testdata/py/fixes.json, internal/report/testdata/py/git.json, internal/report/testdata/py/logs.json, internal/report/testdata/py/merged.json]
 estimate_lines: 240
 easy: false

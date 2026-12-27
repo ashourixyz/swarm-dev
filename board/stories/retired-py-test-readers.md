@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 port: true
-depends_on: [next-switch, loop-exit, port-frame]
-needs: next-switch: next's idle lines in Go.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [next-switch]
+needs: next-switch: next's idle lines in Go.
 touches: [tests/codex_rate_limit_test.sh:incidents, tests/codex_retry_test.sh:lines, tests/escalate_triggers_test.sh:inputs, tests/reconcile_pull_test.sh:incidents, tests/test_file_timeout_test.sh:events reader, tests/test_file_timeout_test.sh:reap_line, tests/wait_pr_deadline_test.sh:events reader, tests/agent_liveness_test.sh:outcomes, tests/codex_test.sh:reaps and ended, tests/codex_unavailable_fixture.sh:events and ended, tests/events_tail_flow_test.sh:SEP and ok_events, tests/fallback_reviewer_test.sh:incidents and ended, tests/incidents_test.sh:incident_fields, tests/intervene_test.sh:last_line, tests/merge_rules_gates_test.sh:hold_fields, tests/watch_opened_test.sh:ev_rows, docs/port/copies.tsv:rows of the fifteen tests, docs/port/tests.tsv:rows of the fifteen tests]
 estimate_lines: 240
 easy: false

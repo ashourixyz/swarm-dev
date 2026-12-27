@@ -1,11 +1,11 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 risk: high
 port: true
-depends_on: [restore-wrapper-go, agentenv-go, loop-exit, port-frame]
-needs: restore-wrapper-go: Keep and RestoreText, the wrapper whose answers it records. agentenv-go: the lists, ZDOT values and names.go constants.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [restore-wrapper-go, agentenv-go]
+needs: restore-wrapper-go: Keep and RestoreText, the wrapper whose answers it records. agentenv-go: the lists, ZDOT values and names.go constants.
 touches: [internal/agentenv/restore_env.go, internal/agentenv/restore_env_test.go, internal/agentenv/testdata/restore_env.json]
 estimate_lines: 260
 easy: false

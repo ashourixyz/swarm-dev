@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 port: true
-depends_on: [flowr-tests-model-fit, log-finding-port, flow-port, loop-exit, port-frame]
-needs: flowr-tests-model-fit: model_fit_test.sh's flow-driven section checks and the fixes() it keeps. log-finding-port: log_finding_test.sh as it leaves it. flow-port: flow_test.sh as it leaves it.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [flowr-tests-model-fit, log-finding-port, flow-port]
+needs: flowr-tests-model-fit: model_fit_test.sh's flow-driven section checks and the fixes() it keeps. log-finding-port: log_finding_test.sh as it leaves it. flow-port: flow_test.sh as it leaves it.
 touches: [tests/model_fit_test.sh:fixes, tests/log_finding_test.sh:finding_rows checks, tests/flow_test.sh:gh cache check, internal/report/moved_checks_test.go, internal/ghcache/moved_checks_test.go, docs/port/tests.tsv:rows of the three report tests, docs/port/copies.tsv:rows of the three report tests]
 estimate_lines: 220
 easy: false
