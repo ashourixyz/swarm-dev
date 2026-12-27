@@ -26,7 +26,17 @@
   {"session": "w-tabs", "text": "env.update(SWARM_PROJECT='\\t{root}/p1\\t')\n"},
   {"session": "w-plain", "text": "env.update(SWARM_PROJECT='{root}/plain')\n"},
   {"session": "w-name", "text": "env.update(SWARM_PROJECT='{root}/n\\N{BULLET}')\n"},
-  {"session": "42", "text": "env.update(SWARM_PROJECT='{root}/p2')\n"}
+  {"session": "42", "text": "env.update(SWARM_PROJECT='{root}/p2')\n"},
+  {"session": "d-both", "text": "env.update(SWARM_PROJECT='{root}/p1')\n"},
+  {"session": "d-bad", "text": "env.update(SWARM_PROJECT='{root}/p1')\n"},
+  {"session": "d-unread", "text": "env.update(SWARM_PROJECT='{root}/p1')\n"}
+ ],
+ "restores": [
+  {"session": "d-alone", "project": "{root}/it's"},
+  {"session": "d-both", "project": "{root}/p2"},
+  {"session": "d-bad", "text": "{\"project\": \"{root}/p1\"}"},
+  {"session": "d-unread", "folder": true},
+  {"session": "d.dot", "project": "{root}/p1"}
  ],
  "cases": [
   {
@@ -249,6 +259,37 @@
    "want": ["{root}/self"],
    "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n",
    "contradiction": "Python decodes \\N{BULLET} and counts {root}/n\u2022; the Go holds no Unicode name table (the port-release epic's contradiction)"
+  },
+  {
+   "name": "a restore data file names the project, and the agent's cwd is not read",
+   "agents": [{"agent_session": {"value": "d-alone"}, "cwd": "{root}/p1"}],
+   "want": ["{root}/it's"]
+  },
+  {
+   "name": "a restore data file is read in place of the wrapper beside it",
+   "agents": [{"agent_session": {"value": "d-both"}}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "a restore data file that does not decode ends the read, whatever the wrapper beside it says",
+   "agents": [{"agent_session": {"value": "w-double"}}, {"agent_session": {"value": "d-bad"}, "cwd": "{root}/p1"}, {"agent_session": {"value": "w-single"}}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "a restore data file that does not decode, first, leaves no project, and the warning says the list could not be read",
+   "agents": [{"agent_session": {"value": "d-bad"}, "cwd": "{root}/p1"}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a restore data file that exists and cannot be read is no match, so the cwd counts and not the wrapper",
+   "agents": [{"agent_session": {"value": "d-unread"}, "cwd": "{root}/p2/sub"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "a session id with a dot names no restore data file, so the cwd counts",
+   "agents": [{"agent_session": {"value": "d.dot"}, "cwd": "{root}/p2"}],
+   "want": ["{root}/p2"]
   }
  ]
 }
