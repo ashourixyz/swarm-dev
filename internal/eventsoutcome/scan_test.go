@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/constant"
 	"go/importer"
 	"go/parser"
@@ -15,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,7 +58,9 @@ type target struct {
 	files []*ast.File
 }
 
-// parseTarget parses every non-test .go file in dir, with comments.
+// parseTarget parses every non-test .go file in dir that this platform builds, with comments. go/types
+// cannot check another platform's file, such as one calling a syscall only darwin has: the scan's run on
+// that platform reads it (macos-tests runs this package's tests on darwin).
 // The files are named by their absolute paths, so a finding can name its file relative to the root.
 func parseTarget(fset *token.FileSet, path, dir string) (target, error) {
 	t := target{path: path}
@@ -72,6 +76,13 @@ func parseTarget(fset *token.FileSet, path, dir string) (target, error) {
 		name := e.Name()
 		if !e.Type().IsRegular() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") ||
 			strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+			continue
+		}
+		built, err := build.Default.MatchFile(dir, name)
+		if err != nil {
+			return t, err
+		}
+		if !built {
 			continue
 		}
 		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.ParseComments)
@@ -281,6 +292,30 @@ func TestOutcomeScanModule(t *testing.T) {
 	for _, line := range got {
 		t.Errorf("%s: reads events.tsv's outcome column raw; call eventsoutcome.Outcome or Fields, "+
 			"or end the line with // outcome-scan: ok <reason>, naming the file it reads", line)
+	}
+}
+
+// TestOutcomeScanPlatform: of a package's per-OS files, parseTarget reads this platform's and leaves the
+// others, which go/types could not check here. If it read every file, or left this platform's out, the
+// count goes red.
+func TestOutcomeScanPlatform(t *testing.T) {
+	dir := t.TempDir()
+	for _, system := range []string{"darwin", "linux", "windows"} {
+		if err := os.WriteFile(filepath.Join(dir, "a_"+system+".go"), []byte("package a\n\nconst system = \""+system+"\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fset := token.NewFileSet()
+	tg, err := parseTarget(fset, "a", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read []string
+	for _, f := range tg.files {
+		read = append(read, filepath.Base(fset.Position(f.Pos()).Filename))
+	}
+	if want := []string{"a_" + runtime.GOOS + ".go"}; !slices.Equal(read, want) {
+		t.Errorf("parseTarget read %q; want %q", read, want)
 	}
 }
 
