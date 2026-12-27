@@ -2,76 +2,50 @@ package touchesrows
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
-	"path/filepath"
+	"os"
 	"sort"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"github.com/redscaresu/swarm-dev/internal/listfile"
 )
 
-// pyLib is bin/lib from this package's folder, where go test runs the test.
-var pyLib = filepath.Join("..", "..", "bin", "lib")
+// The recorded answers: what bin/lib/touches_rows.py printed for each case, one json.dumps(sort_keys=True)
+// value a case, taken once at main e5fff8637 under Python 3.9.6. No test runs the Python any more, so a
+// new case, or a change to a rule or to listfile.Set, writes its answer here by hand.
+const (
+	pyText  = "testdata/py/text.json"  // cases()' answers, in its order
+	pyFiles = "testdata/py/files.json" // the file-reader cases, each with its answer
+)
 
-// pyWait bounds the one python3 run.
-const pyWait = 60 * time.Second
+// pyLoad reads a recorded file into out, with each @ROOT@ in it replaced by root.
+func pyLoad(t *testing.T, path, root string, out any) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = bytes.ReplaceAll(data, []byte("@ROOT@"), []byte(strings.Trim(pyString(root), `"`)))
+	if err := json.Unmarshal(data, out); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+}
 
-// pyDriver runs each case on stdin through touches_rows.py and prints its result as one line of
-// json.dumps(sort_keys=True). -I keeps PYTHONPATH and the current folder off sys.path, and -B
-// writes no __pycache__ into bin/lib.
-const pyDriver = `
-import json, sys
-sys.path.insert(0, sys.argv[1])
-import touches_rows as t
-
-def run(c):
-    op = c["op"]
-    if op == "pairs":
-        out = dict(c["pre"] or {})
-        t.pairs(c["lines"] or [], out, c["stop"])
-        return out
-    if op == "front":
-        return t.front_text(c["text"])
-    if op == "words":
-        return t.part_words(c["part"])
-    if op == "split":
-        return c["text"].split()
-    if op == "overlap":
-        return t.overlap(tuple(c["a"]), tuple(c["b"]))
-    if op == "deps":
-        return sorted(t.deps(c["fm"] or {}))
-    if op == "skip":
-        return sorted(t.SKIP_WORDS)
-    if op == "listfile":
-        return t.list_file(c["part"])
-    if op == "listset":
-        return [sorted(t.LIST_NAMES), sorted(list(d) for d in t.LIST_DIRS)]
-    raise SystemExit("unknown op " + op)
-
-for c in json.load(sys.stdin):
-    print(json.dumps(run(c), sort_keys=True))
-`
-
-// tcase is one input both sides run. Op names the rule: pairs (Lines, Stop, with Pre already in
+// tcase is one input the Python was run on and the Go is. Op names the rule: pairs (Lines, Stop, with Pre already in
 // out), front (Text), words (Part), split (Text, as Python's str.split()), overlap (A, B), deps
 // (FM), skip (SkipWords itself), listfile (Part, a path) and listset (listfile.Set itself).
 type tcase struct {
-	Name  string            `json:"name"`
-	Op    string            `json:"op"`
-	Lines []string          `json:"lines"`
-	Stop  *string           `json:"stop"`
-	Pre   map[string]string `json:"pre"`
-	Text  string            `json:"text"`
-	Part  string            `json:"part"`
-	A     []string          `json:"a"`
-	B     []string          `json:"b"`
-	FM    map[string]string `json:"fm"`
+	Name, Op string
+	Lines    []string
+	Stop     *string
+	Pre      map[string]string
+	Text     string
+	Part     string
+	A, B     []string
+	FM       map[string]string
 }
 
 func str(s string) *string { return &s }
@@ -288,7 +262,7 @@ func goRun(t *testing.T, c tcase) string {
 	return ""
 }
 
-// listSet is listfile.Set as the listset op's Python prints its copy: the sorted names, then the
+// listSet is listfile.Set as the listset op's Python printed its copy: the sorted names, then the
 // sorted [folder, suffix] pairs.
 func listSet() string {
 	names := append([]string(nil), listfile.Set.Names...)
@@ -359,40 +333,42 @@ func clip(s string) string {
 	return s
 }
 
-// TestTextMatchesPython runs every case through touches_rows.py and through the Go, and wants the
-// two outputs the same, byte for byte. With no python3, or a driver that fails, it fails: a skip
-// would pass a Go copy nothing checked.
+// TestTextMatchesPython runs every case through the Go and wants what touches_rows.py printed for it,
+// byte for byte. str.split()'s answer over every code point is recorded as the code points it split
+// at, which gave its words back when they were recorded.
 func TestTextMatchesPython(t *testing.T) {
+	var recorded []struct {
+		Name, Op string
+		Want     json.RawMessage
+	}
+	pyLoad(t, pyText, "", &recorded)
 	cs := cases()
-	in, err := json.Marshal(cs)
-	if err != nil {
-		t.Fatal(err)
+	if len(recorded) != len(cs) {
+		t.Fatalf("%s holds %d answers for %d cases", pyText, len(recorded), len(cs))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), pyWait)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-B", "-c", pyDriver, pyLib)
-	cmd.Stdin = bytes.NewReader(in)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	py, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 over touches_rows.py: %v\n%s", err, stderr.String())
-	}
-
-	var goOut strings.Builder
-	for _, c := range cs {
-		goOut.WriteString(goRun(t, c) + "\n")
-	}
-	if string(py) == goOut.String() {
-		return
-	}
-	pyLines, goLines := strings.Split(string(py), "\n"), strings.Split(goOut.String(), "\n")
-	if len(pyLines) != len(goLines) {
-		t.Errorf("python3 printed %d lines, the Go %d", len(pyLines), len(goLines))
-	}
+	t.Logf("%d cases", len(cs))
 	for i, c := range cs {
-		if i < len(pyLines) && i < len(goLines) && pyLines[i] != goLines[i] {
-			t.Errorf("case %q (%s): python %s, go %s", c.Name, c.Op, clip(pyLines[i]), clip(goLines[i]))
+		r := recorded[i]
+		if r.Name != c.Name || r.Op != c.Op {
+			t.Fatalf("%s: answer %d is for %q (%s), the case is %q (%s)", pyText, i, r.Name, r.Op, c.Name, c.Op)
+		}
+		want := string(r.Want)
+		if c.Op == "split" {
+			want = pySplit(t, c.Text, r.Want)
+		}
+		if g := goRun(t, c); g != want {
+			t.Errorf("case %q (%s): python %s, go %s", c.Name, c.Op, clip(want), clip(g))
 		}
 	}
+}
+
+// pySplit is str.split()'s answer over text, from the recorded code points it splits at.
+func pySplit(t *testing.T, text string, recorded json.RawMessage) string {
+	t.Helper()
+	var at []string
+	if err := json.Unmarshal(recorded, &at); err != nil {
+		t.Fatal(err)
+	}
+	spaces := strings.Join(at, "")
+	return pyList(strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune(spaces, r) }))
 }

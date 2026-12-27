@@ -1,99 +1,70 @@
 package ghcache
 
 import (
-	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
 
-// pyTimeout bounds the one python3 run the comparison makes.
-const pyTimeout = 60 * time.Second
-
-// nowEpoch pins clock.UTCNow and clock.py's utc_now (SWARM_DASH_NOW) to 2026-12-04T12:00:00Z, so
-// a save's keep days cut at 2026-11-04 for 30 days.
+// nowEpoch pins clock.UTCNow (SWARM_DASH_NOW) to 2026-12-04T12:00:00Z, as clock.py's utc_now was for
+// the recording, so a save's keep days cut at 2026-11-04 for 30 days.
 const nowEpoch = "1796385600"
 
-// cacheScript runs gh_cache.py over the cases on stdin, with the cache under argv[2], and prints
-// one line an op: the case, the op and what it gave. It then prints what get reads of each .json
-// file under its own folder (py) and the Go's (go, argv[3]).
-const cacheScript = `import json, os, sys
-sys.path.insert(0, sys.argv[1])
-import gh_cache
-root, other = sys.argv[2], sys.argv[3]
-RULES = {"run": (lambda v: isinstance(v, dict) and isinstance(v.get("createdAt"), str), lambda v: v["createdAt"][:10]),
-         "merged": (lambda v: isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v), lambda v: v[0][:10])}
-def env(base, fresh):
-    os.environ["SWARM_GH_CACHE"] = base
-    if fresh:
-        os.environ["SWARM_GH_FRESH"] = "1"
-    else:
-        os.environ.pop("SWARM_GH_FRESH", None)
-for case in json.load(sys.stdin):
-    env("" if case["nocache"] else root, case["fresh"])
-    for rel, body in case["files"] or []:
-        p = os.path.join(root, rel)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "wb") as f:
-            f.write(bytes.fromhex(body))
-    L, day = None, None
-    for op, *a in case["ops"]:
-        r = ""
-        try:
-            if op == "put":
-                gh_cache.put(a[0], a[1], json.loads(a[2]))
-            elif op == "get":
-                r = json.dumps(gh_cache.get(a[0], a[1]))
-            elif op == "path":
-                p = gh_cache.path(a[0], a[1])
-                r = p[len(root):] if root and p.startswith(root) else p
-            elif op == "listing":
-                valid, day = RULES[a[3]]
-                L = gh_cache.Listing(a[0], a[1], a[2], valid)
-                r = json.dumps(L.fresh)
-            elif op == "since":
-                r = L.since(int(a[0]))
-            elif op == "hole_in":
-                r = json.dumps(L.hole_in(a[0]))
-            elif op == "left_out":
-                L.left_out(a[0], a[1])
-            elif op == "set":
-                L.items[a[0]] = json.loads(a[1])
-            elif op == "pop":
-                L.items.pop(a[0], None)
-            elif op == "drop_hole":
-                L.state.pop("hole", None)
-            elif op == "next":
-                r = L.state["next"]
-            elif op == "save":
-                L.save(a[0], day, int(a[1]) or None)
-            elif op == "state":
-                r = json.dumps(L.state)
-            else:
-                sys.exit("unknown op " + op)
-        except (ValueError, OverflowError):
-            r = "error"
-        print(case["name"], op, r)
-for tag, base in (("py", root), ("go", other)):
-    env(base, False)
-    rels = sorted(os.path.relpath(os.path.join(d, f), base) for d, _, fs in os.walk(base) for f in fs if f.endswith(".json"))
-    for rel in rels:
-        repo, name = rel.split("/", 1)
-        print("read", tag, rel, json.dumps(gh_cache.get(repo, name[:-len(".json")])))
-`
+// compareRecorded is a file of testdata/py/: what bin/lib/gh_cache.py gave for a test's cases under
+// python3 (the version the file names), recorded before the Python was retired. Lines is what it
+// printed, a line an op, and Files the files it left under its cache folder, HexFiles those whose
+// bytes are not UTF-8, in hex.
+type compareRecorded struct {
+	Lines    []string          `json:"lines"`
+	Files    map[string]string `json:"files"`
+	HexFiles map[string]string `json:"hex_files"`
+}
+
+// compareLoad reads testdata/py/<name>.json, with HexFiles decoded into Files.
+func compareLoad(t *testing.T, name string) compareRecorded {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "py", name+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec compareRecorded
+	if err := json.Unmarshal(data, &rec); err != nil {
+		t.Fatal(err)
+	}
+	for rel, body := range rec.HexFiles {
+		raw, err := hex.DecodeString(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.Files[rel] = string(raw)
+	}
+	return rec
+}
+
+// compareWrite writes the files under root, for the Go's Get to read.
+func compareWrite(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for rel, body := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
 
 // cacheCase is one run of ops over the cache: files it writes first (path under the cache, body),
 // with no cache (NoCache) or under SWARM_GH_FRESH (Fresh).
@@ -354,7 +325,7 @@ var cacheCases = []cacheCase{
 	}},
 }
 
-// goValid and goDay are the Go side of cacheScript's RULES.
+// goValid and goDay are the listing rules a case names: which records are valid, and a record's day.
 var goValid = map[string]func(any) bool{
 	"run": func(v any) bool {
 		o, ok := v.(pyjson.Object)
@@ -409,7 +380,7 @@ func decodeArg(t *testing.T, s string) any {
 	return v
 }
 
-// env points the cache at base, fresh or not, as cacheScript's env does.
+// env points the cache at base, fresh or not.
 func env(t *testing.T, base string, fresh bool) {
 	t.Setenv(rootVar, base)
 	if fresh {
@@ -449,7 +420,7 @@ func goCase(t *testing.T, c Cache, root string, cc cacheCase) []string {
 	return lines
 }
 
-// goOp runs one op, as cacheScript's loop does, and returns what it gave.
+// goOp runs one op and returns what it gave, as the recording's lines show it.
 func goOp(t *testing.T, c Cache, root string, o []string, l **Listing, day *func(any) string) string {
 	a := o[1:]
 	switch o[0] {
@@ -525,7 +496,8 @@ func jsonFiles(t *testing.T, base string) []string {
 	return rels
 }
 
-// goReads is what the Go's Get reads of each .json file under each folder, as cacheScript prints it.
+// goReads is what the Go's Get reads of each .json file under each folder, as the recording's read
+// lines show it.
 func goReads(t *testing.T, c Cache, folders [][2]string) []string {
 	var lines []string
 	for _, f := range folders {
@@ -556,32 +528,9 @@ func tree(t *testing.T, base string) map[string]string {
 	return files
 }
 
-// runPython runs cacheScript with the cases on stdin.
-func runPython(t *testing.T, pyRoot, goRoot string, stdin []byte) []string {
-	t.Helper()
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), pyTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", cacheScript, lib, pyRoot, goRoot)
-	cmd.Stdin = strings.NewReader(string(stdin))
-	cmd.Env = append(os.Environ(), "SWARM_DASH_NOW="+nowEpoch)
-	out, err := cmd.Output()
-	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
-			t.Fatalf("python3: %v\n%s", err, exit.Stderr)
-		}
-		t.Fatalf("python3: %v", err)
-	}
-	return strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-}
-
-// TestCacheMatchesPython runs gh_cache.py and the Go over the same cases, each in its own copy of
-// one cache folder: every op gives the same, the two folders hold the same files byte for byte,
-// and each side's Get reads every file of both folders as the other's does.
+// TestCacheMatchesPython runs the Go over the cases and compares it with what gh_cache.py gave for them
+// (testdata/py/cache.json): every op gives the same, the cache folder holds the same files byte for
+// byte, and the Go's Get reads every file of both folders as gh_cache.py's get did.
 func TestCacheMatchesPython(t *testing.T) {
 	t.Setenv("SWARM_DASH_NOW", nowEpoch)
 	tmp := t.TempDir()
@@ -591,11 +540,9 @@ func TestCacheMatchesPython(t *testing.T) {
 	for _, cc := range cacheCases {
 		goLines = append(goLines, goCase(t, c, goRoot, cc)...)
 	}
-	stdin, err := json.Marshal(cacheCases)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pyLines := runPython(t, pyRoot, goRoot, stdin)
+	rec := compareLoad(t, "cache")
+	compareWrite(t, pyRoot, rec.Files)
+	pyLines := rec.Lines
 	goLines = append(goLines, goReads(t, c, [][2]string{{"py", pyRoot}, {"go", goRoot}})...)
 
 	for i := 0; i < len(pyLines) || i < len(goLines); i++ {
@@ -610,7 +557,7 @@ func TestCacheMatchesPython(t *testing.T) {
 			t.Errorf("line %d:\n python: %s\n     go: %s", i+1, py, golang)
 		}
 	}
-	pyFiles, goFiles := tree(t, pyRoot), tree(t, goRoot)
+	pyFiles, goFiles := rec.Files, tree(t, goRoot)
 	for rel, body := range pyFiles {
 		if got, ok := goFiles[rel]; !ok {
 			t.Errorf("%s: gh_cache.py wrote it, the Go did not:\n%s", rel, body)

@@ -1,25 +1,9 @@
 package report
 
 import (
-	"context"
-	"encoding/json"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
-
-// pyTimeout bounds the one python3 run the comparison makes.
-const pyTimeout = 60 * time.Second
-
-// fixesPy runs report.py's fixes_pr over each case's text, key and by, and prints True or False a line.
-const fixesPy = `import json, sys
-sys.path.insert(0, sys.argv[1])
-import report
-for text, key, by in json.load(sys.stdin):
-    print(report.fixes_pr(text, key, by))
-`
 
 // fixCase is one fixes_pr call. want is what both sides must say, so a case that stops testing what
 // its name says fails too.
@@ -126,57 +110,22 @@ var fixCases = []fixCase{
 	{"rework_test: a PR that fixes nothing", "a\n", key1, "o/r#3", false},
 }
 
-// pyFixes is report.py's fixes_pr over every case, one True or False a line.
-func pyFixes(t *testing.T, cases []fixCase) string {
-	t.Helper()
-	args := make([][3]string, len(cases))
-	for i, c := range cases {
-		args[i] = [3]string{c.text, c.key, c.by}
-	}
-	in, err := json.Marshal(args)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), pyTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", fixesPy, lib)
-	cmd.Stdin = strings.NewReader(string(in))
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 report.fixes_pr: %v\n%s", err, stderr.String())
-	}
-	return string(out)
-}
-
-// TestFixesPRMatchesPython fails when FixesPR and report.py's fixes_pr say different things about
-// any case, byte for byte, or either says other than the case's want.
+// TestFixesPRMatchesPython fails when FixesPR says other than report.py's fixes_pr said, recorded in
+// testdata/py/fixes.json, about any case, or either says other than the case's want.
 func TestFixesPRMatchesPython(t *testing.T) {
-	var goOut strings.Builder
+	var golden map[string]bool
+	findingsGolden(t, "fixes.json", &golden)
+	if len(golden) != len(fixCases) {
+		t.Fatalf("fixes.json holds %d answers for %d cases", len(golden), len(fixCases))
+	}
 	for _, c := range fixCases {
-		goOut.WriteString(map[bool]string{true: "True", false: "False"}[FixesPR(c.text, c.key, c.by)] + "\n")
-	}
-	py := pyFixes(t, fixCases)
-	if py == goOut.String() {
-		t.Logf("%d cases: report.py and the Go print the same", len(fixCases))
-	}
-	pyLines, goLines := strings.Split(py, "\n"), strings.Split(goOut.String(), "\n")
-	for i, c := range fixCases {
-		want := map[bool]string{true: "True", false: "False"}[c.want]
-		p, g := "", goLines[i]
-		if i < len(pyLines) {
-			p = pyLines[i]
+		py, ok := golden[c.name]
+		if !ok {
+			t.Errorf("%s: fixes.json holds no answer", c.name)
+			continue
 		}
-		if p != g || g != want {
-			t.Errorf("%s: %q key %s by %s: python %s, go %s, want %s", c.name, c.text, c.key, c.by, p, g, want)
+		if g := FixesPR(c.text, c.key, c.by); py != g || g != c.want {
+			t.Errorf("%s: %q key %s by %s: python %t, go %t, want %t", c.name, c.text, c.key, c.by, py, g, c.want)
 		}
-	}
-	if py != goOut.String() {
-		t.Errorf("report.py and the Go differ:\npython:\n%sgo:\n%s", py, goOut.String())
 	}
 }

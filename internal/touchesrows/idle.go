@@ -2,8 +2,8 @@ package touchesrows
 
 // The blocked and ready stories' idle: lines, and the active epics' order-only lines, that next, wait
 // --lead and status print: the binary's next runs Idle for them (cmd/swarm/next.go's idleRows). They
-// began as bin/lib/touches_rows.py's --idle mode, which is gone; idle_compare_test.go ran both over
-// the same boards and now skips.
+// began as bin/lib/touches_rows.py's --idle mode, which is gone; TestIdle keeps the
+// lines it printed.
 
 import (
 	"sort"
