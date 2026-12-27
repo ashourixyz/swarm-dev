@@ -170,6 +170,13 @@ func (f *tabsFake) deps() TabsDeps {
 // tabsGitSlow is the origin a repo has when git's read of it runs past its bound.
 const tabsGitSlow = "slow"
 
+// tabsGitNoStart is the origin a repo has when git cannot start, and tabsGitFails when git fails on it
+// with an exit that does not say it has no origin.
+const (
+	tabsGitNoStart = "no start"
+	tabsGitFails   = "fails"
+)
+
 // tabsFakeRepo answers git remote get-url origin from the fixture's origins.
 type tabsFakeRepo struct{ f *tabsFake }
 
@@ -177,6 +184,12 @@ func (r tabsFakeRepo) Run(c iface.GitCall) (iface.GitResult, error) {
 	r.f.reads["git"]++
 	if r.f.origins[c.Dir] == tabsGitSlow {
 		return iface.GitResult{Code: -9, TimedOut: true}, nil
+	}
+	if r.f.origins[c.Dir] == tabsGitNoStart {
+		return iface.GitResult{}, errors.New("exec: \"git\": executable file not found in $PATH")
+	}
+	if r.f.origins[c.Dir] == tabsGitFails {
+		return iface.GitResult{Code: 128, Stderr: "fatal: not a git repository\n"}, nil
 	}
 	if url, ok := r.f.origins[c.Dir]; ok && strings.Join(c.Args, " ") == "remote get-url origin" {
 		return iface.GitResult{Stdout: url + "\n"}, nil
@@ -419,9 +432,26 @@ func TestLiveAgentsNoRepo(t *testing.T) {
 	tabsEq(t, "swarm: cb1: no repo at "+f.dir+"/repos/nosuch, so no PR of its was looked for\n", f.err.String())
 }
 
-// close_heads' two failures, and its one read per repo: no origin is 1 with no gh call, gh failing
-// is 2, and a second ask of any repo calls nothing. A git read its bound cut short is 2, not 1: it
-// says nothing of the origin, so the tab is kept.
+// If a git that could not start, failed or was cut short read as no origin, a close would close the tab
+// of a finished agent whose story's PR may still be open: this goes red. Each keeps the tab, saying git
+// could not read the origin, and not that gh failed; a repo with no origin keeps nothing.
+func TestCloseTabOriginUnread(t *testing.T) {
+	for _, git := range []string{tabsGitSlow, tabsGitNoStart, tabsGitFails} {
+		f := newTabsFake(t)
+		f.origins[f.dir] = git
+		f.closeCE(false)
+		tabsEq(t, keptLine("cb1", "git could not read its repo's origin"), f.out.String(), "git: "+git)
+		tabsEq(t, 0, len(f.closed), "git: "+git)
+	}
+	f := newTabsFake(t)
+	delete(f.origins, f.dir)
+	f.closeCE(false)
+	tabsEq(t, "closed ce\n", f.out.String(), "no origin")
+}
+
+// close_heads' two failures, git's own, and its one read per repo: no origin is 1 with no gh call, gh failing
+// is 2, and a second ask of any repo calls nothing. A git that cannot start, that fails, or that its
+// bound cut short is 3, not 1: it says nothing of the origin, so the tab is kept.
 func TestOpenHeads(t *testing.T) {
 	f := newTabsFake(t)
 	f.heads[tabsTestOrigin] = "story/a\n\n  \nstory/b\n"
@@ -439,13 +469,17 @@ func TestOpenHeads(t *testing.T) {
 	tabsEq(t, OpenHeadsUnread, code)
 
 	f.origins[none+"3"] = tabsGitSlow
-	_, code = l.OpenHeads(none + "3")
-	tabsEq(t, OpenHeadsUnread, code, "a git read cut short")
+	f.origins[none+"4"] = tabsGitNoStart
+	f.origins[none+"5"] = tabsGitFails
+	for _, src := range []string{none + "3", none + "4", none + "5"} {
+		_, code = l.OpenHeads(src)
+		tabsEq(t, OpenHeadsOriginUnread, code, "git: "+f.origins[src])
+	}
 
-	for _, src := range []string{f.dir, none, none + "2", none + "3"} {
+	for _, src := range []string{f.dir, none, none + "2", none + "3", none + "4", none + "5"} {
 		l.OpenHeads(src)
 	}
-	tabsEq(t, 4, f.reads["git"], "one origin read per repo")
+	tabsEq(t, 6, f.reads["git"], "one origin read per repo")
 	tabsEq(t, 2, f.reads["gh"], "one gh read per repo with an origin")
 }
 

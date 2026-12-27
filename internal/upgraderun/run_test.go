@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -153,7 +152,7 @@ func (f *runFake) command(int) (string, error) {
 	defer f.mu.Unlock()
 	f.cmdReads++
 	if f.cmdReads == 1 {
-		return "", errors.New("no such process")
+		return "", nil
 	}
 	return runTestUpgrade, nil
 }
@@ -323,7 +322,7 @@ func runTestDeps(t *testing.T, f *runFake, project string, c runTestCase) Deps {
 			d.Lock.Command = func(int) (string, error) { return runTestUpgrade, nil }
 		}
 	} else {
-		d.Lock.Command = func(int) (string, error) { return "", errors.New("no such process") }
+		d.Lock.Command = func(int) (string, error) { return "", nil }
 	}
 	return d
 }
@@ -343,7 +342,7 @@ func TestRunStopsWithinOneReadOfAClockJump(t *testing.T) {
 	f := runTestFake()
 	f.block, f.rc = true, 1
 	d := f.deps(t, project)
-	d.Lock.Command = func(int) (string, error) { return "", errors.New("no such process") }
+	d.Lock.Command = func(int) (string, error) { return "", nil }
 	res := runTestGo(d, Input{Args: []string{"--foreground"}, Board: board, Project: project, Tmp: t.TempDir()})
 	<-f.workStarted
 	jumped := f.monoNow()
@@ -366,7 +365,7 @@ func TestRunSecondStopCutsTheUnwind(t *testing.T) {
 	f := runTestFake()
 	f.block, f.blockUnwind = true, true
 	d := f.deps(t, project)
-	d.Lock.Command = func(int) (string, error) { return "", errors.New("no such process") }
+	d.Lock.Command = func(int) (string, error) { return "", nil }
 	res := runTestGo(d, Input{Args: []string{"--foreground"}, Board: board, Project: project, Tmp: t.TempDir()})
 	<-f.workStarted
 	f.stops <- struct{}{}
@@ -389,11 +388,50 @@ func TestRunLockErrorIsADie(t *testing.T) {
 	blocker := project + "/.swarm/x"
 	runTestMust(t, os.WriteFile(blocker, nil, 0o644))
 	d.PidFile = blocker + "/upgrade.pid" // under a file, so the take cannot write its temp file
-	d.Lock.Command = func(int) (string, error) { return "", errors.New("no such process") }
+	d.Lock.Command = func(int) (string, error) { return "", nil }
 	code, err := Run(d, Input{Args: []string{"--foreground"}, Board: board, Project: project, Tmp: t.TempDir()})
 	runTestEqual(t, 1, code)
 	runTestEqual(t, "cannot write "+d.PidFile+"."+strconv.Itoa(runTestPid), fmt.Sprint(err))
 	runTestEqual(t, "", f.out.String())
+}
+
+// TestRunRefusesWhenPsFails: while the pid file names an upgrade ps cannot read, the run starts nothing,
+// detached or not, dies with a line of its own and leaves the file, whether the read fails at the run's
+// own check or only at the take. A run that read it as none running would move agents a live upgrade moves.
+func TestRunRefusesWhenPsFails(t *testing.T) {
+	const holds = "4242 - /x/upgrade.log\n"
+	for _, c := range []struct {
+		name string
+		args []string
+		fine int // how many command reads answer, naming no upgrade, before they fail
+	}{
+		{"detached", nil, 0},
+		{"foreground", []string{"--foreground"}, 0},
+		{"at the take", []string{"--foreground"}, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			project, board := runTestProject(t)
+			f := runTestFake()
+			d := f.deps(t, project) // its Detach fails the test
+			d.Work = func(context.Context, Plan) Rounds { t.Error("the rounds ran"); return Rounds{} }
+			runTestMust(t, os.WriteFile(d.PidFile, []byte(holds), 0o644))
+			reads := 0
+			d.Lock.Command = func(int) (string, error) {
+				if reads++; reads <= c.fine {
+					return "", nil
+				}
+				return "", context.DeadlineExceeded
+			}
+			code, err := Run(d, Input{Args: c.args, Board: board, Project: project, Tmp: t.TempDir()})
+			runTestEqual(t, 1, code)
+			runTestEqual(t, "upgrade: ps could not say whether pid 4242 in "+d.PidFile+" still runs an upgrade ("+
+				context.DeadlineExceeded.Error()+"), so nothing was started: run it again, or remove that file if none runs", fmt.Sprint(err))
+			runTestEqual(t, "", f.out.String())
+			left, err := os.ReadFile(d.PidFile)
+			runTestMust(t, err)
+			runTestEqual(t, holds, string(left))
+		})
+	}
 }
 
 // TestRunDetachesUnlessForeground: a run neither --foreground nor the worker gives Detach's exit, with
@@ -402,7 +440,7 @@ func TestRunDetachesUnlessForeground(t *testing.T) {
 	project, board := runTestProject(t)
 	f := runTestFake()
 	d := f.deps(t, project)
-	d.Lock.Command = func(int) (string, error) { return "", errors.New("no such process") }
+	d.Lock.Command = func(int) (string, error) { return "", nil }
 	var got []string
 	d.Detach = func(log, epic string) (int, error) { got = []string{log, epic}; return 4, nil }
 	code, err := Run(d, Input{Args: []string{"e1"}, Board: board, Project: project})

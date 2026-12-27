@@ -180,7 +180,7 @@ func (f *pidlockFake) moveNew(oldpath, newpath string) error {
 func (f *pidlockFake) command(pid int) (string, error) {
 	cmd, ok := f.procs[pid]
 	if !ok {
-		return "", errors.New("ps: no such process")
+		return "", nil // ps lists no such pid
 	}
 	if f.cutReads[pid] {
 		return cmd, errors.New("ps: cut at its bound")
@@ -230,7 +230,7 @@ func TestTakeReportsHeldAndLeavesALiveHoldersFile(t *testing.T) {
 	f := pidlockTestFake()
 	f.plant(pidlockTestFile, "4242\n")
 	f.procs[pidlockTestEarlier] = pidlockTestLeadCmd
-	held, err := Take(f.deps(), pidlockTestFile, "7777", LeadHolder)
+	held, err := Take(f.deps(), pidlockTestFile, "7777", holdersLeadTake)
 	if !held || err != nil {
 		t.Fatalf("Take over a live lead holder = held %v, %v; want held", held, err)
 	}
@@ -245,7 +245,7 @@ func TestTakeReportsHeldAndLeavesALiveHoldersFile(t *testing.T) {
 func TestTakeReclaimsADeadHoldersFile(t *testing.T) {
 	f := pidlockTestFake()
 	f.plant(pidlockTestFile, "999\n")
-	held, err := Take(f.deps(), pidlockTestFile, "7777", LeadHolder)
+	held, err := Take(f.deps(), pidlockTestFile, "7777", holdersLeadTake)
 	if held || err != nil {
 		t.Fatalf("Take over a dead holder = held %v, %v; want taken", held, err)
 	}
@@ -267,7 +267,7 @@ func TestTakeLeavesAFileAnotherRunRelinkedBeforeTheReclaim(t *testing.T) {
 			f.plant(pidlockTestFile, "5151\n")
 		}
 	}
-	held, err := Take(f.deps(), pidlockTestFile, "7777", LeadHolder)
+	held, err := Take(f.deps(), pidlockTestFile, "7777", holdersLeadTake)
 	if !held || err != nil {
 		t.Fatalf("Take after another run relinked = held %v, %v; want held", held, err)
 	}
@@ -280,7 +280,7 @@ func TestTakeGivesUpOnAHeldReclaimFolderAfter50Tries(t *testing.T) {
 	f := pidlockTestFake()
 	f.plant(pidlockTestFile, "999\n")
 	f.dirs[pidlockTestFile+".reclaim"] = true
-	held, err := Take(f.deps(), pidlockTestFile, "7777", LeadHolder)
+	held, err := Take(f.deps(), pidlockTestFile, "7777", holdersLeadTake)
 	want := "/p/.swarm/lead/pid.reclaim stays; remove it if nothing holds /p/.swarm/lead/pid"
 	if held || err == nil || err.Error() != want {
 		t.Fatalf("Take with the reclaim folder held = held %v, %v; want the error %q", held, err, want)
@@ -297,7 +297,7 @@ func TestTakeInAnUnwritableFolderIsAnErrorNotHeld(t *testing.T) {
 	f := pidlockTestFake()
 	f.dirs["/p/.swarm/lead"] = true
 	f.unwritable["/p/.swarm/lead"] = true
-	held, err := Take(f.deps(), pidlockTestFile, "7777", LeadHolder)
+	held, err := Take(f.deps(), pidlockTestFile, "7777", holdersLeadTake)
 	if want := "cannot write " + pidlockTestTmp; held || err == nil || err.Error() != want {
 		t.Fatalf("Take in an unwritable folder = held %v, %v; want the error %q", held, err, want)
 	}
@@ -312,22 +312,44 @@ func TestTakeCountsALinkWhoseTempRemovalFailedAsTaken(t *testing.T) {
 	f := pidlockTestFake()
 	f.procs[pidlockTestPid] = pidlockTestLeadCmd // this run: its own line would read as a live holder
 	f.failRemove[pidlockTestTmp] = 1
-	held, err := Take(f.deps(), pidlockTestFile, "7777", LeadHolder)
+	held, err := Take(f.deps(), pidlockTestFile, "7777", holdersLeadTake)
 	if held || err != nil {
 		t.Fatalf("Take whose temp removal failed = held %v, %v; want taken", held, err)
 	}
 	pidlockTestHolds(t, f, pidlockTestFile, "7777\n")
 }
 
-// If a process read that failed, such as one cut at its bound, named a holder, a hung ps would keep
-// the lock held for ever: this goes red.
+// If a process read that failed, such as one cut at its bound, read as no upgrade, a second upgrade
+// would take a live one's pid file, and two would move the same agents: this goes red. Take gives the
+// read's error, never held or taken, and leaves the file, with no temp file and no reclaim.
+func TestTakeRefusesWhenTheUpgradeHoldersReadFails(t *testing.T) {
+	f := pidlockTestFake()
+	const holds = "4242 - /p/.swarm/upgrade.log\n"
+	f.procs[pidlockTestEarlier] = pidlockTestUpgradeCmd
+	f.cutReads[pidlockTestEarlier] = true
+	f.plant(pidlockTestFile, holds)
+	held, err := Take(f.deps(), pidlockTestFile, "7777 - /p/.swarm/upgrade.log", UpgradeHolder)
+	want := "upgrade: ps could not say whether pid 4242 in " + pidlockTestFile + " still runs an upgrade (ps: cut at its bound), " +
+		"so nothing was started: run it again, or remove that file if none runs"
+	if held || err == nil || err.Error() != want {
+		t.Errorf("Take with the holder's read cut = held %v, %v; want the error %q", held, err, want)
+	}
+	pidlockTestHolds(t, f, pidlockTestFile, holds)
+	if len(f.makeDirs) != 0 {
+		t.Errorf("Take made %q, want no reclaim", f.makeDirs)
+	}
+}
+
+// If a process read that failed, such as one cut at its bound, named a wait --lead, a hung ps would keep
+// the lead's lock held for ever; if UpgradeHolder gave no error for it, upgrade could not refuse: this
+// goes red.
 func TestAFailedProcessReadNamesNoHolder(t *testing.T) {
 	f := pidlockTestFake()
 	f.procs[pidlockTestEarlier] = pidlockTestUpgradeCmd + " " + pidlockTestLeadCmd
 	f.cutReads[pidlockTestEarlier] = true
 	f.plant(pidlockTestFile, "4242 - /p/.swarm/upgrade.log\n")
-	if got := UpgradeHolder(f.deps(), pidlockTestFile); got != "" {
-		t.Errorf("UpgradeHolder with the read cut = %q, want none", got)
+	if got, err := UpgradeHolder(f.deps(), pidlockTestFile); got != "" || err == nil {
+		t.Errorf("UpgradeHolder with the read cut = %q, %v; want none and an error", got, err)
 	}
 	f.plant(pidlockTestFile, "4242\n")
 	if got := LeadHolder(f.deps(), pidlockTestFile); got != "" {
@@ -355,15 +377,15 @@ func TestUpgradeHolderMatchesTheBashLine(t *testing.T) {
 		f := pidlockTestFake()
 		f.procs[pidlockTestEarlier] = pidlockTestUpgradeCmd
 		f.plant(pidlockTestFile, c.file)
-		if got := UpgradeHolder(f.deps(), pidlockTestFile); got != c.want {
-			t.Errorf("UpgradeHolder of %q = %q, want %q", c.file, got, c.want)
+		if got, err := UpgradeHolder(f.deps(), pidlockTestFile); got != c.want || err != nil {
+			t.Errorf("UpgradeHolder of %q = %q, %v; want %q", c.file, got, err, c.want)
 		}
 	}
 	f := pidlockTestFake()
 	f.procs[pidlockTestEarlier] = pidlockTestLeadCmd
 	f.plant(pidlockTestFile, "4242 - /x.log\n")
-	if got := UpgradeHolder(f.deps(), pidlockTestFile); got != "" {
-		t.Errorf("UpgradeHolder of a pid that runs wait --lead = %q, want none", got)
+	if got, err := UpgradeHolder(f.deps(), pidlockTestFile); got != "" || err != nil {
+		t.Errorf("UpgradeHolder of a pid that runs wait --lead = %q, %v; want none", got, err)
 	}
 }
 

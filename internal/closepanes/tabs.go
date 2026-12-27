@@ -67,6 +67,7 @@ const (
 	tabsWhyState    = "state "
 	tabsWhyPR       = "PR open"
 	tabsWhyGh       = "gh could not list its PRs"
+	tabsWhyGit      = "git could not read its repo's origin"
 )
 
 // The lines close_tabs and close_tab print, each with its own args.
@@ -79,19 +80,23 @@ const (
 	tabsNoRepoLine   = "swarm: %s: %s, so no PR of its was looked for\n"
 )
 
-// The codes OpenHeads gives besides 0, as close_heads returns them.
+// The codes OpenHeads gives besides 0: close_heads' 1 and 2, and the Go's own 3.
 const (
-	OpenHeadsNoOrigin = 1 // the repo has no origin, so it has no PR
-	OpenHeadsUnread   = 2 // gh could not list the open PRs, or git's read of the origin ran past its bound
+	OpenHeadsNoOrigin     = 1 // the repo has no origin, so it has no PR
+	OpenHeadsUnread       = 2 // gh could not list the open PRs
+	OpenHeadsOriginUnread = 3 // git could not start, failed or ran past its bound, so the origin is not known
 )
+
+// GitNoRemote is git remote get-url's exit for a remote the repo does not have (git 2.30 and later;
+// an older git's 128 is also its exit for a repo it cannot read, so it reads as unread).
+const GitNoRemote = 2
 
 // tabsHeadsLimit is how many open PRs close_heads asks gh for.
 // ponytail: 1000 open PRs per repo, as close_heads; page through gh api if a repo ever holds more.
 const tabsHeadsLimit = "1000"
 
 // close_heads ran git and gh with no bound; these are the bounds the Go gives them, as
-// internal/merge's origin read and gh reads have. A read either bound cuts short is OpenHeadsUnread,
-// so the tab is kept.
+// internal/merge's origin read and gh reads have. A read either bound cuts short keeps the tab.
 const (
 	tabsGitBound = 30 * time.Second
 	tabsGhBound  = 60 * time.Second
@@ -665,8 +670,9 @@ func (l *Lists) tabsState(st, who string) (string, bool) {
 }
 
 // tabsPR is why live_agents keeps a finished agent's tab for its story name's PR, and whether it does:
-// the PR open on story/<name>, or gh could not list the repo's open PRs. A name that is no story's,
-// or a story whose repo is not found (said on Err) or has no origin, keeps nothing.
+// the PR open on story/<name>, gh could not list the repo's open PRs, or git could not read its origin.
+// A name that is no story's, or a story whose repo is not found (said on Err) or has no origin, keeps
+// nothing.
 func (l *Lists) tabsPR(name string) (string, bool) {
 	f := l.d.Board + "/stories/" + name + tabsStoryExt
 	if !tabsSlug.MatchString(name) || !l.d.Store.IsFile(f) {
@@ -684,6 +690,8 @@ func (l *Lists) tabsPR(name string) (string, bool) {
 		return tabsWhyPR, true
 	case code == OpenHeadsUnread:
 		return tabsWhyGh, true
+	case code == OpenHeadsOriginUnread:
+		return tabsWhyGit, true
 	}
 	return "", false
 }
@@ -774,9 +782,9 @@ func (l *Lists) CutNames() []string {
 }
 
 // OpenHeads is close_heads: the heads of the open PRs on the origin of the repo at src, read once per
-// repo per close, and 0; OpenHeadsNoOrigin when git gives no origin, which has no PR, and
-// OpenHeadsUnread when gh could not list them, or git's read ran past its bound, which says nothing
-// of the origin.
+// repo per close, and 0; OpenHeadsNoOrigin when git says the repo has no origin, which has no PR;
+// OpenHeadsUnread when gh could not list them; and OpenHeadsOriginUnread when git's read could not
+// start, failed or ran past its bound, which says nothing of the origin.
 func (l *Lists) OpenHeads(src string) ([]string, int) {
 	if h, ok := l.heads[src]; ok {
 		return h.heads, h.code
@@ -793,12 +801,11 @@ func (l *Lists) OpenHeads(src string) ([]string, int) {
 // open PRs' heads, each line that holds a word.
 func (l *Lists) tabsReadHeads(src string) tabsHeads {
 	got, err := l.d.Repo.Run(iface.GitCall{Dir: src, Bound: tabsGitBound, Args: []string{"remote", "get-url", "origin"}})
-	if err == nil && got.TimedOut {
-		return tabsHeads{code: OpenHeadsUnread}
-	}
-	// A git that cannot start, or that fails, is no origin: bash's rc=1, kept as it is in this port.
-	if err != nil || got.Code != 0 {
+	switch {
+	case err == nil && !got.TimedOut && got.Code == GitNoRemote:
 		return tabsHeads{code: OpenHeadsNoOrigin}
+	case err != nil || got.TimedOut || got.Code != 0:
+		return tabsHeads{code: OpenHeadsOriginUnread}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), tabsGhBound)
 	defer cancel()

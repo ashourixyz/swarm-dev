@@ -22,10 +22,9 @@ func pidLockReads(c *call) pidlock.Deps {
 
 // pidLockCommand is the command line of process pid, from `ps -A -ww -o pid=,command=` (the herdr
 // adapter's ProcessesWide) within pidLockPsBound, and "" for a pid ps does not list. The error is ps's:
-// one that could not start, failed or ran past the bound, which names no holder, as bash's lead_holder
-// and upgrade_holder read a ps that failed. So a ps cut off at the bound lets a take reclaim the file of
-// a live upgrade, as of a live wait --lead (lw-ps-bounds' rule), where upgrade_holder's ps -p had no
-// bound, and the no-agent and prompt: lines read no upgrade running.
+// one that could not start, failed or ran past the bound. On it upgrade refuses, as the upgrade its pid
+// file names may still run; a wait --lead takes the file over all the same (lw-ps-bounds' rule), and the
+// no-agent and prompt: lines and status read no upgrade running.
 func pidLockCommand(c *call, pid int) (string, error) {
 	ps, err := herdr.Runner{Ctx: c.ctx}.ProcessesWide(noAgentPsColumns, pidLockPsBound)
 	if err != nil {

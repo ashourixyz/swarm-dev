@@ -177,7 +177,8 @@ func Args(d Deps, in Input) (epic string, foreground bool, err error) {
 }
 
 // Run is upgrade_agents: it reads the arguments, checks herdr, and names an upgrade already running
-// here (Busy), which ends it, 0 when that one covers this one and 1 when not. Unless foreground, it
+// here (Busy), which ends it, 0 when that one covers this one and 1 when not; a pid file whose upgrade ps
+// could not read is a die. Unless foreground, it
 // gives Detach's exit. Else it takes the lock (Lock), makes its record folder, prints its start line,
 // and runs the rounds until they end, a stop comes, or the halt (the plan's End plus the stop time)
 // has passed on the wall clock, read every TickSeconds, so a machine that slept stops when it wakes.
@@ -197,10 +198,12 @@ func Run(d Deps, in Input) (int, error) {
 		return 1, err
 	}
 	log := in.Project + "/.swarm/upgrade-" + version + ".log"
-	switch Busy(d, epic) {
-	case BusyCovers:
+	switch code, err := Busy(d, epic); {
+	case err != nil:
+		return 1, err
+	case code == BusyCovers:
 		return 0, nil
-	case BusyOther:
+	case code == BusyOther:
 		return 1, nil
 	}
 	if !foreground {

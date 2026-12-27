@@ -499,7 +499,7 @@ func (x *noAgentWire) reviewPass(slug, head string) bool {
 // upgrade is upgrade_holder, in-process: pidlock.UpgradeHolder over the project's upgrade.pid, its
 // line, and false when no upgrade runs. A ps read that fails names none, as upgrade_holder's did.
 func (x *noAgentWire) upgrade() (string, bool) {
-	line := pidlock.UpgradeHolder(pidLockReads(x.c), x.c.frame.project+noAgentUpgradePID)
+	line, _ := pidlock.UpgradeHolder(pidLockReads(x.c), x.c.frame.project+noAgentUpgradePID)
 	return line, line != ""
 }
 

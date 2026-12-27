@@ -39,8 +39,8 @@ type Deps struct {
 	// MoveNew is iface.Mover's: it links its first path at its second, failing with an error wrapping
 	// fs.ErrExist while anything is there, then removes the first.
 	MoveNew func(oldpath, newpath string) error
-	// Command reads the command line of one process. Its error is for a read that failed or was cut
-	// short, which names no holder, as a failed ps does in the bash.
+	// Command reads the command line of one process, "" for one that is gone. Its error is for a read
+	// that failed or was cut short: LeadHolder names no holder on it, and UpgradeHolder gives it back.
 	Command func(pid int) (string, error)
 	// Usr1 and Kill send USR1 and KILL to one pid. Lead ignores their errors, as bash's kill ... || true.
 	Usr1 func(pid int) error
@@ -53,8 +53,9 @@ type Deps struct {
 	Pid int
 }
 
-// Holder names the live holder of file, or gives "" when none holds it: LeadHolder or UpgradeHolder.
-type Holder func(d Deps, file string) string
+// Holder names the live holder of file, or gives "" when none holds it: UpgradeHolder, or LeadHolder
+// through holdersLeadTake. Its error says that it could not tell.
+type Holder func(d Deps, file string) (string, error)
 
 // Take links a file holding line and a newline into file, as pid_lock does. It gives held, with file
 // left as it is, while holder names a live holder. A dead holder's file is removed under
@@ -62,7 +63,8 @@ type Holder func(d Deps, file string) string
 // holder was found dead: another run may have reclaimed it and linked its own in between, and that one
 // is never removed. The reclaim folder is tried pidlockTries times, pidlockPause apart. An error is
 // never held: `cannot write <tmp>` when the folder or the temp file cannot be made, `cannot write
-// <file>` when the link fails with nothing at file, and `<file>.reclaim stays; remove it if nothing
+// <file>` when the link fails with nothing at file, holder's own when it cannot tell, with file left as
+// it is, and `<file>.reclaim stays; remove it if nothing
 // holds <file>` once the tries run out. The temp file, <file>.<Pid>, is removed on every path.
 func Take(d Deps, file, line string, holder Holder) (held bool, err error) {
 	tmp := file + "." + strconv.Itoa(d.Pid)
@@ -79,8 +81,8 @@ func Take(d Deps, file, line string, holder Holder) (held bool, err error) {
 			return false, errors.New("cannot write " + file)
 		}
 		stale := pidlockRead(d, file)
-		if holder(d, file) != "" {
-			return true, nil
+		if h, err := holder(d, file); err != nil || h != "" {
+			return err == nil, err
 		}
 		if d.Store.MakeDir(reclaim) == nil {
 			if stale != "" && pidlockRead(d, file) == stale {
@@ -131,7 +133,7 @@ func pidlockRead(d Deps, file string) string {
 // Take's own errors come back as they are.
 func Lead(d Deps, file string) error {
 	for {
-		held, err := Take(d, file, strconv.Itoa(d.Pid), LeadHolder)
+		held, err := Take(d, file, strconv.Itoa(d.Pid), holdersLeadTake)
 		if err != nil || !held {
 			return err
 		}

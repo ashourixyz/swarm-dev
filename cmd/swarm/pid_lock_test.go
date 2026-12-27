@@ -42,7 +42,10 @@ func TestPidLockHolder(t *testing.T) {
 	pidLockTestPS(t)
 	dir := t.TempDir()
 	lead, upgrade := filepath.Join(dir, "pid"), filepath.Join(dir, "upgrade.pid")
-	holders := map[string]pidlock.Holder{"lead": pidlock.LeadHolder, "upgrade": pidlock.UpgradeHolder}
+	holders := map[string]pidlock.Holder{
+		"lead":    func(d pidlock.Deps, file string) (string, error) { return pidlock.LeadHolder(d, file), nil },
+		"upgrade": pidlock.UpgradeHolder,
+	}
 	for _, tc := range []struct {
 		kind, file, text, want string
 	}{
@@ -56,16 +59,17 @@ func TestPidLockHolder(t *testing.T) {
 		if tc.text != "" {
 			nextTestWrite(t, tc.file, tc.text)
 		}
-		if got := holders[tc.kind](pidLockReads(pidLockTestCall()), tc.file); got != tc.want {
-			t.Errorf("%s holder of %q: %q; want %q", tc.kind, tc.text, got, tc.want)
+		if got, err := holders[tc.kind](pidLockReads(pidLockTestCall()), tc.file); got != tc.want || err != nil {
+			t.Errorf("%s holder of %q: %q, %v; want %q", tc.kind, tc.text, got, err, tc.want)
 		}
 	}
 }
 
 // If the holder's ps read had no bound, a hung ps would hold each holder read (wait --lead's take,
-// status's Upgrade lines) for ever; if a read cut at its bound named a holder, a dead run's file could
-// never be taken: this goes red. With ps hanging and the bound at 200 ms, the read names no holder
-// within 5 s.
+// status's Upgrade lines) for ever; if a read cut at its bound named a wait --lead, a dead run's file
+// could never be taken; if it gave no error for an upgrade, a second upgrade would take a live one's pid
+// file: this goes red. With ps hanging and the bound at 200 ms, each read names no holder within 5 s,
+// and the upgrade's gives an error.
 func TestPidLockHungPs(t *testing.T) {
 	bin := t.TempDir()
 	nextTestWrite(t, filepath.Join(bin, "ps"), "#!/bin/sh\nexec sleep 30\n")
@@ -83,5 +87,12 @@ func TestPidLockHungPs(t *testing.T) {
 	got := pidlock.LeadHolder(pidLockReads(pidLockTestCall()), file)
 	if took := time.Since(start); got != "" || took > 5*time.Second {
 		t.Errorf("holder under a hung ps: %q, took %v; want nothing within 5 s", got, took)
+	}
+
+	nextTestWrite(t, file, pidLockTestUpgrade+" - /x/upgrade.log\n")
+	start = time.Now()
+	got, err := pidlock.UpgradeHolder(pidLockReads(pidLockTestCall()), file)
+	if took := time.Since(start); got != "" || err == nil || took > 5*time.Second {
+		t.Errorf("upgrade holder under a hung ps: %q, %v, took %v; want an error within 5 s", got, err, took)
 	}
 }

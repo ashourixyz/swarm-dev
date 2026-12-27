@@ -265,24 +265,28 @@ func TestIdleClosers(t *testing.T) {
 	}
 }
 
-// If tidy's OpenHeads took a gh that failed, or a repo with no origin, for a read with no open PR, or
+// If tidy's OpenHeads took a gh that failed, or a repo with no origin or that git cannot read, for a read with no open PR, or
 // read a repo twice, or its PaneClosed wrote another line, a check goes red: tidy would remove the
 // worktree of a branch whose PR is open.
 func TestTidyClosers(t *testing.T) {
 	for _, tc := range []struct {
 		name, gh string
+		repo     bool
 		origin   bool
 		heads    string
 		want     tidy.HeadsEnd
 		ghCalls  int
 	}{
-		{"two open PRs", "printf 'story/a\\nstory/b\\n'", true, "story/a story/b", tidy.HeadsRead, 1},
-		{"a gh that fails", "exit 1", true, "", tidy.HeadsUnknown, 1},
-		{"a repo with no origin", "exit 1", false, "", tidy.HeadsNoOrigin, 0},
+		{"two open PRs", "printf 'story/a\\nstory/b\\n'", true, true, "story/a story/b", tidy.HeadsRead, 1},
+		{"a gh that fails", "exit 1", true, true, "", tidy.HeadsUnknown, 1},
+		{"a repo with no origin", "exit 1", true, false, "", tidy.HeadsNoOrigin, 0},
+		{"a folder git cannot read", "exit 1", false, false, "", tidy.HeadsOriginUnread, 0},
 	} {
 		f := closePanesTestSetup(t, "", nil)
 		writeExecutable(t, filepath.Join(filepath.Dir(f.log), "bin", "gh"), "#!/bin/sh\necho \"gh $*\" >> '"+f.log+"'\n"+tc.gh+"\n")
-		refsGit(t, f.project, "init", "-q")
+		if tc.repo {
+			refsGit(t, f.project, "init", "-q")
+		}
 		if tc.origin {
 			refsGit(t, f.project, "remote", "add", "origin", "https://github.com/o/r")
 		}

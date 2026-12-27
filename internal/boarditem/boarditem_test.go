@@ -26,6 +26,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // boardItemRecordFile holds what bash did in each case, recorded with -boarditem-record.
@@ -78,6 +79,7 @@ type boardItemCase struct {
 	lock      bool              // the board PR's start leaves its index locked, so git rm fails
 	openFails bool              // the board PR's open fails
 	fix       bool              // the fix-main story is one no build started
+	repo      iface.Repo        // the git the Go runs; nil is the real one
 }
 
 var boardItemCases = []boardItemCase{
@@ -262,9 +264,12 @@ func boardItemGo(t *testing.T, f boardItemFx, c boardItemCase) boardItemRun {
 	t.Helper()
 	var out, errs bytes.Buffer
 	var calls []string
+	if c.repo == nil {
+		c.repo = git.Repo{}
+	}
 	b := Board{
 		Reader: frontmatter.Reader{Store: store.Files{}, Board: f.board, ProjectDir: f.project},
-		InRepo: !c.outside, Repo: git.Repo{}, Bound: boardItemBound, TmpDir: f.tmp, Out: &out, Err: &errs,
+		InRepo: !c.outside, Repo: c.repo, Bound: boardItemBound, TmpDir: f.tmp, Out: &out, Err: &errs,
 		DeleteItem: func(file string) (string, error) {
 			calls = append(calls, "delete_item "+file)
 			return "deleted: " + file, nil
@@ -354,6 +359,82 @@ func TestBoardItem(t *testing.T) {
 				t.Errorf("the Go did\n%s\nbash did\n%s", g, w)
 			}
 		})
+	}
+}
+
+// boardItemFailing is the real git, but for the one read whose arguments are args, which gives res and err.
+type boardItemFailing struct {
+	git.Repo
+	args string
+	res  iface.GitResult
+	err  error
+}
+
+func (r boardItemFailing) Run(c iface.GitCall) (iface.GitResult, error) {
+	if strings.Join(c.Args, " ") == r.args {
+		return r.res, r.err
+	}
+	return r.Repo.Run(c)
+}
+
+// If a git read of the HLD or its epics on origin's base that failed, was cut short or could not start
+// read as no epics, finish would open a PR that deletes an HLD with an epic still on the base: this goes
+// red. Each refuses with its own line and opens no PR. A worktree this run started is gone after, and an
+// earlier run's worktree and branch are left, since the read says nothing of its PR.
+func TestHLDOnBaseUnread(t *testing.T) {
+	boardItemGitEnv(t)
+	c := boardItemCase{op: verbFinish, slug: "h", base: map[string]string{"hld/h.md": boardItemHLD, "epics/f.md": boardItemEpicOther}}
+	const (
+		hldThere  = "ls-tree --name-only origin/main -- docs/hld/h.md"
+		hldShow   = "show origin/main:docs/hld/h.md"
+		epicsList = "ls-tree --name-only origin/main -- docs/epics/"
+		epicShow  = "show origin/main:docs/epics/f.md"
+	)
+	exit128 := iface.GitResult{Code: 128}
+	for _, tc := range []struct {
+		name string
+		fail boardItemFailing
+		tree bool // an earlier run's worktree and pushed branch are there
+	}{
+		{"the HLD's ls-tree fails", boardItemFailing{args: hldThere, res: exit128}, false},
+		{"the HLD's ls-tree fails after an earlier run", boardItemFailing{args: hldThere, res: exit128}, true},
+		{"the HLD's show fails", boardItemFailing{args: hldShow, res: exit128}, false},
+		{"the epics' ls-tree fails", boardItemFailing{args: epicsList, res: exit128}, false},
+		{"the epics' ls-tree is cut short", boardItemFailing{args: epicsList, res: iface.GitResult{TimedOut: true}}, false},
+		{"the epics' ls-tree cannot start", boardItemFailing{args: epicsList, err: errors.New("no git")}, false},
+		{"an epic's show fails", boardItemFailing{args: epicShow, res: exit128}, false},
+		{"an epic's show is cut short after an earlier run", boardItemFailing{args: epicShow, res: iface.GitResult{TimedOut: true}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := c
+			c.repo, c.tree, c.pushed = tc.fail, tc.tree, tc.tree
+			got := boardItemGo(t, boardItemBuild(t, c), c)
+			want := "swarm: finish: cannot tell whether the HLD h is finished on origin/main, so it stays: git " + tc.fail.args + " failed or timed out\n"
+			if got.RC != 1 || got.Stdout != "" || got.Stderr != want {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 1, none and %q", got.RC, got.Stdout, got.Stderr, want)
+			}
+			if slices.ContainsFunc(got.Calls, func(s string) bool { return strings.HasPrefix(s, "board_pr open") }) {
+				t.Errorf("calls %q; want no board PR opened", got.Calls)
+			}
+			kept := strconv.FormatBool(tc.tree)
+			if after := got.After[:3]; !slices.Equal(after, []string{"worktree: " + kept, "branch: " + kept, "origin: " + kept}) {
+				t.Errorf("after: %q; want each %s", after, kept)
+			}
+		})
+	}
+}
+
+// If an epic file that cannot be read counted as no epic of the HLD's, finish would take an HLD with
+// epics left off a board outside the repo at once: this goes red. A folder by an epic's name is one.
+func TestFinishHLDEpicUnread(t *testing.T) {
+	boardItemGitEnv(t)
+	c := boardItemCase{op: verbFinish, slug: "h", outside: true, base: map[string]string{"hld/h.md": boardItemHLD}}
+	f := boardItemBuild(t, c)
+	boardItemMkdir(t, f.board+"/epics/e.md")
+	got := boardItemGo(t, f, c)
+	want := "swarm: finish: cannot tell whether the HLD h still has epics on the board, so it stays: "
+	if got.RC != 1 || !strings.HasPrefix(got.Stderr, want) || len(got.Calls) != 0 {
+		t.Errorf("exit %d, stderr %q, calls %q; want 1, %q and no delete", got.RC, got.Stderr, got.Calls, want)
 	}
 }
 

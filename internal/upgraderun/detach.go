@@ -90,7 +90,8 @@ func Detach(d DetachDeps, log, epic string) (int, error) {
 	}
 	held := " pid " + strconv.Itoa(pid) + ", "
 	for range DetachReads {
-		if strings.Contains(pidlock.UpgradeHolder(d.Lock, d.PidFile), held) {
+		// A ps that failed names no holder yet: the next read asks again.
+		if h, _ := pidlock.UpgradeHolder(d.Lock, d.PidFile); strings.Contains(h, held) {
 			_, _ = fmt.Fprintf(d.Out, detachLine, pid, log)
 			DetachList(d, log, from, pid)
 			return 0, nil

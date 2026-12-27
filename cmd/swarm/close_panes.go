@@ -123,6 +123,8 @@ func closePanesHeadsEnd(code int) tidy.HeadsEnd {
 		return tidy.HeadsRead
 	case closepanes.OpenHeadsNoOrigin:
 		return tidy.HeadsNoOrigin
+	case closepanes.OpenHeadsOriginUnread:
+		return tidy.HeadsOriginUnread
 	}
 	return tidy.HeadsUnknown
 }

@@ -81,8 +81,8 @@ const keepGhBound = report.GHSeconds * time.Second
 // is session_state of a name; Herdr is the name's status in herdr's agent list, and whether herdr gave
 // a list (CLOSE_AGENTS_OK); APIStopped is api_stopped of the name and its pane (agent_field); Between
 // is between_turns of the name and the status Herdr gave; Epic is conduct_epic. Merge is the merge
-// setting, BoardInRepo BOARD_IN_REPO, Origin `git remote get-url origin` (an error for none), and Gh
-// runs gh for the Finish PR read.
+// setting, BoardInRepo BOARD_IN_REPO, Origin `git remote get-url origin` ("" for none,
+// an error when git could not say), and Gh runs gh for the Finish PR read.
 type KeepDeps struct {
 	Writer      frontmatter.Writer
 	Money       graph.MoneyBoard
@@ -264,7 +264,8 @@ type keepPR struct {
 
 // finishOpen is conductor_busy's Finish PR read: only with merge = agent, for a conductor of an epic
 // (not the backlog) on a board in the project's repo with an origin, is gh asked for the PRs on
-// board/finish-<epic>. An open one is busy; a list gh could not give is busy too.
+// board/finish-<epic>. An open one is busy; an origin git could not read, or a list gh could not give,
+// is busy too.
 func (d KeepDeps) finishOpen(name string) (string, bool) {
 	if d.Merge != keepMergeOn {
 		return "", false
@@ -273,11 +274,14 @@ func (d KeepDeps) finishOpen(name string) (string, bool) {
 	if epic == keepBacklog || !d.BoardInRepo {
 		return "", false
 	}
+	head := keepFinish + epic
 	origin, err := d.Origin()
 	if err != nil {
+		return "could not have its Finish PR read (git could not read the project's origin, for the PRs on " + head + "), so whether a swarm.sh merge --board of it still runs in its pane is not known", true
+	}
+	if origin == "" {
 		return "", false
 	}
-	head := keepFinish + epic
 	ctx, cancel := context.WithTimeout(context.Background(), keepGhBound)
 	defer cancel()
 	res := d.Gh.Run(ctx, "pr", "list", "-R", origin, "--head", head, "--state", "all", "--json", "url,state,headRefName")
