@@ -3,72 +3,65 @@ package report
 import (
 	"bytes"
 	"compress/gzip"
-	"context"
-	"encoding/json"
+	"crypto/sha256"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
 
-// logsDriver runs report.py's session log readers over the input on stdin (logsInput, as JSON) and
-// prints what each gives, a line per result, in the form logsGo prints. argv[1] is bin/lib and
-// argv[2] the fixture's root, which each path prints without. Counts print %.17g and dollars %.9f,
-// and a float in a record as "float <%.17g>".
-const logsDriver = `
-import json, sys
-sys.path.insert(0, sys.argv[1])
-import report
-root = sys.argv[2]
-c = json.load(sys.stdin)
-def rel(p):
-    return p[len(root) + 1:] if p.startswith(root + "/") else p
-def nums(t):
-    return " ".join("%.17g" % x for x in t)
-def floats(v):
-    # A float as "float <%.17g>", which pyjson.Encode cannot write unless it is whole.
-    if isinstance(v, float):
-        return "float %.17g" % v
-    if isinstance(v, dict):
-        return {k: floats(x) for k, x in v.items()}
-    if isinstance(v, list):
-        return [floats(x) for x in v]
-    return v
-def usage(tag, p, seen):
-    tok, usd, models = report.session_usage(p, seen)
-    print("%s %s: %s %.9f %s" % (tag, rel(p), nums(tok), usd, json.dumps(sorted(models))))
-for k, v in report.PRICES.items():
-    print("price %s: %s" % (k, nums(v)))
-paths = []
-for s in c["sessions"]:
-    p = report.session_log(c["projects"], s, c["archive"])
-    print("log %s: %s" % (json.dumps(s), rel(p)))
-    if p:
-        paths.append(p)
-for p in paths + c["paths"]:
-    print("lines %s: %s" % (rel(p), json.dumps(list(report.log_lines(p)))))
-    for d, model, t, cost in report.turns(p, set()):
-        print("turn %s: %s %s %.9f %s" % (rel(p), json.dumps(model), nums(t), cost, json.dumps(floats(d))))
-    usage("usage", p, set())
-seen = set()
-for p in paths:
-    usage("shared", p, seen)
-`
+// logsLong is the longest text, in bytes, a golden holds whole.
+const logsLong = 8000
 
-// logsInput is what both sides read: the projects and archive folders, the sessions to find in them,
+// logsGolden is testdata/py/logs.json: x-s-whole.jsonl.gz's bytes, and what report.py's session log
+// readers gave for the fixture, as logsEntries cuts it. The .gz is frozen, not written by the test: two
+// logs are cut from its middle, and the lines a cut leaves depend on the Go release that compressed it.
+// It holds 2000 usageLine lines, b0 to b1999, of i, 2i, 3i and 4i tokens on claude-opus-5-5.
+type logsGolden struct {
+	BigGz  []byte   `json:"big_gz"`
+	Output []string `json:"output"`
+}
+
+// logsCut is s, or for one over logsLong its start, its length and its SHA-256, so a golden stays small
+// and still differs when any byte of s does.
+func logsCut(s string) string {
+	if len(s) <= logsLong {
+		return s
+	}
+	return fmt.Sprintf("%.200s... (%d bytes, sha256 %x)", s, len(s), sha256.Sum256([]byte(s)))
+}
+
+// logsEntries is out by line, with each run of turn lines as one entry, and each entry cut by logsCut.
+func logsEntries(out string) []string {
+	var entries []string
+	inTurns := false
+	for _, line := range strings.Split(out, "\n") {
+		turn := strings.HasPrefix(line, "turn ")
+		if turn && inTurns {
+			entries[len(entries)-1] += "\n" + line
+		} else {
+			entries = append(entries, line)
+		}
+		inTurns = turn
+	}
+	for i, e := range entries {
+		entries[i] = logsCut(e)
+	}
+	return entries
+}
+
+// logsInput is what the readers read: the projects and archive folders, the sessions to find in them,
 // and more paths to read as logs.
 type logsInput struct {
-	Projects string   `json:"projects"`
-	Archive  string   `json:"archive"`
-	Sessions []string `json:"sessions"`
-	Paths    []string `json:"paths"`
+	Projects string
+	Archive  string
+	Sessions []string
+	Paths    []string
 }
 
 // usageLine is a log line of one turn, in Claude Code's shape.
@@ -156,18 +149,14 @@ func writeLogs(t *testing.T, root string, files map[string][]byte) {
 	}
 }
 
-// logsFixture writes the fixture under a new root and returns the root and what both sides read.
+// logsFixture writes the fixture, with bigGz in it, under a new root and returns the root and what the
+// readers read.
 // The projects and archive folders are named with [ and *, beside decoys their names match as
 // patterns, so a reader that takes either folder as a pattern reads a decoy's log.
-func logsFixture(t *testing.T) (string, logsInput) {
+func logsFixture(t *testing.T, bigGz []byte) (string, logsInput) {
 	t.Helper()
 	root := t.TempDir()
 	const projects, archive = "proj[x]*", "arch[v]*"
-	var big strings.Builder
-	for i := range 2000 {
-		big.WriteString(usageLine(fmt.Sprintf("b%d", i), "claude-opus-5-5", i, 2*i, 3*i, 4*i))
-	}
-	bigGz := gz(t, big.String())
 	crc := slices.Clone(gz(t, usageLine("c1", "claude-opus-5-5", 1, 0, 0, 0)))
 	crc[len(crc)-8] ^= 0xff
 	logs := map[string][]byte{
@@ -226,35 +215,8 @@ func logsFixture(t *testing.T) (string, logsInput) {
 	}
 }
 
-// logsPython is logsDriver's output under the python3 on PATH, with python3 -I so no PYTHONPATH or
-// user site reaches it.
-func logsPython(t *testing.T, root string, in logsInput) string {
-	t.Helper()
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(lib, "report.py")); err != nil {
-		t.Fatalf("report.py is not where the test looks: %v", err)
-	}
-	stdin, err := json.Marshal(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), pythonSeconds*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", logsDriver, lib, root)
-	cmd.Stdin = bytes.NewReader(stdin)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 -I over report.py: %v\n%s", err, stderr.String())
-	}
-	return string(out)
-}
-
-// floats is v with each float64 in it as logsDriver's floats writes it.
+// floats is v with each float64 in it as "float <%.17g>", which pyjson.Encode cannot write unless it is
+// whole.
 func floats(v any) any {
 	switch v := v.(type) {
 	case float64:
@@ -275,7 +237,8 @@ func floats(v any) any {
 	return v
 }
 
-// logsGo is what the Go gives for the same input, printed as logsDriver prints it.
+// logsGo is what the Go gives for the fixture, a line per result, in the form report.py's answers were
+// recorded in. Each path prints without root, counts print %.17g and dollars %.9f.
 func logsGo(t *testing.T, root string, in logsInput) string {
 	t.Helper()
 	l := Logs{Store: store.Files{}}
@@ -338,7 +301,7 @@ func logsGo(t *testing.T, root string, in logsInput) string {
 	return b.String()
 }
 
-// The fixture's lines that pin what each side must give, so two sides that both broke cannot agree:
+// The fixture's lines that pin what report.py gave, so a golden recorded again from a broken side fails:
 // the duplicate m1 counted once at opus's prices, close's copy read only when no live log is there,
 // both folders and the session read literally, a cut .gz keeping its whole lines and losing the line
 // a held-back \r ends, corrupt deflate data losing its member, and zero padding skipped.
@@ -361,13 +324,14 @@ var logsPinned = []string{
 	`lines arch[v]*/x-s-plain.jsonl.gz: []`,
 }
 
-// If SessionLog read a folder as a pattern, Turns or report.py's turns counted an id twice, or
-// LogLines read a damaged .gz, a bad byte or a line end differently from report.py, a line here would
-// differ between the two sides.
+// If SessionLog read a folder as a pattern, Turns counted an id twice, or LogLines read a damaged .gz, a
+// bad byte or a line end differently from report.py, an entry here would differ from the one report.py
+// gave.
 func TestLogsMatchPython(t *testing.T) {
-	root, in := logsFixture(t)
-	py, goes := logsPython(t, root, in), logsGo(t, root, in)
-	pl, gl := strings.Split(py, "\n"), strings.Split(goes, "\n")
+	var golden logsGolden
+	findingsGolden(t, "logs.json", &golden)
+	root, in := logsFixture(t, golden.BigGz)
+	pl, gl := golden.Output, logsEntries(logsGo(t, root, in))
 	for i := range max(len(pl), len(gl)) {
 		var p, g string
 		if i < len(pl) {
@@ -377,7 +341,7 @@ func TestLogsMatchPython(t *testing.T) {
 			g = gl[i]
 		}
 		if p != g {
-			t.Errorf("line %d differs:\npython3: %s\nGo:      %s", i+1, p, g)
+			t.Errorf("entry %d differs:\npython3: %s\nGo:      %s", i+1, p, g)
 		}
 	}
 	for _, want := range logsPinned {
@@ -386,7 +350,7 @@ func TestLogsMatchPython(t *testing.T) {
 		}
 	}
 	for _, want := range []string{"lines arch[v]*/x-s-half.jsonl.gz: [", "lines arch[v]*/x-s-last.jsonl.gz: ["} {
-		if !strings.Contains(py, want+`"{`) {
+		if !slices.ContainsFunc(pl, func(e string) bool { return strings.HasPrefix(e, want+`"{`) }) {
 			t.Errorf("python3 read no whole line from the cut log %q", want)
 		}
 	}
