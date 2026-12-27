@@ -47,10 +47,9 @@ pgrep -f "^${marker}\$" > /dev/null && left=found || left=$?   # 1: no match; 2 
 check "nothing it started is left running" "${left}" 1
 
 # One reap line: UTC time, reap, the file, the pane (HERDR_PANE_ID, or - when unset), TIMEOUT after <n>s
-# as its outcome(), the outcome column without its key=value tail.
-EVENT_AWK="$(PROJECT_DIR="${ROOT}" bash -c 'source "$1/bin/lib/agents.sh"; printf %s "${EVENT_OUTCOME_AWK}"' _ "${REPO}")"
+# as its outcome: column 5 up to its first " ~~ ", where its key=value tail starts.
 reap_line() { # <file> <pane>
-  awk -F'\t' -v f="$1" -v pane="$2" "${EVENT_AWK}"'$2 == "reap" && $3 == f { print (NF == 5 && $1 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$/ && $4 == pane && outcome($5) ~ /^TIMEOUT after [0-9]+s$/) ? "ok" : "bad: " $0 }' "${EVENTS}"
+  awk -F'\t' -v f="$1" -v pane="$2" '$2 == "reap" && $3 == f { o = $5; sub(/ ~~ .*/, "", o); print (NF == 5 && $1 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$/ && $4 == pane && o ~ /^TIMEOUT after [0-9]+s$/) ? "ok" : "bad: " $0 }' "${EVENTS}"
 }
 check "the file past the limit wrote one five-field reap line naming it" "$(reap_line "${ROOT}/hang_test.sh" w1:p7)" ok
 check "and nothing else is in events.tsv" "$(wc -l < "${EVENTS}" | tr -d ' ')" 1
@@ -66,14 +65,13 @@ mkdir -p "${ROOT}/cwd"
 (cd "${ROOT}/cwd" && TEST_RUNS_LOG='' TEST_FILE_TIMEOUT=2 bash "${REPO}/scripts/test.sh" "${ROOT}/hang_test.sh" > /dev/null 2>&1) && rc=0 || rc=$?
 check "a nested run's timeout still fails and writes no reap line" "${rc}/$(wc -l < "${EVENTS}" | tr -d ' ')/$(find "${ROOT}/cwd" "${ROOT}/log" -name events.tsv | wc -l | tr -d ' ')" "1/2/1"
 
-# last_reap [n] — the n-th newest reap line's (1, the newest, by default) outcome() (TIMEOUT after <n>s read as <n>) and fields(), as
-# events_outcome reads them: "outcome|k=v ...", keys sorted.
+# last_reap [n] — the n-th newest reap line (1, the newest, by default) as "outcome|k=v ...": column 5 up
+# to its first " ~~ " (TIMEOUT after <n>s for any whole n), then the fields after it, sorted.
 last_reap() {
-  python3 -c 'import re, sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields, outcome
-r = [l.rstrip("\n").split("\t") for l in open(sys.argv[2]) if l.split("\t")[1] == "reap"][-int(sys.argv[3])]
-print(re.sub(r"^TIMEOUT after [0-9]+s$", "TIMEOUT after <n>s", outcome(r)) + "|" + " ".join("%s=%s" % kv for kv in sorted(fields(r).items())))' \
-    "${REPO}/bin/lib" "${EVENTS}" "${1:-1}"
+  local col tail=""
+  col="$(awk -F'\t' '$2 == "reap" { print $5 }' "${EVENTS}" | tail -n "${1:-1}" | sed -n 1p)"
+  [[ "${col}" != *" ~~ "* ]] || tail="$(tr ' ' '\n' <<< "${col#* ~~ }" | LC_ALL=C sort | paste -sd ' ' -)"
+  sed -E 's/^TIMEOUT after [0-9]+s\|/TIMEOUT after <n>s|/' <<< "${col%% ~~ *}|${tail}"
 }
 # A run from a checkout on branch story/abc writes slug=abc role=builder; one on another branch, neither.
 # Both write version=, the version in this checkout's plugin.json.
