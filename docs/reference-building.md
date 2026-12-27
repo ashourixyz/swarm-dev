@@ -114,6 +114,9 @@ still the step, and logs a `conduct` line in `events.tsv` as `swarm.sh conduct` 
 fails prints a warning, logs its error as that line's outcome, and changes neither command's exit
 status. The warning says to run the `swarm.sh conduct` yourself, or, when an agent's own board merge
 started it with only that agent's environment, that the lead's `swarm.sh next` starts it. `/epic` reads next's step with `swarm.sh _step`, which starts nothing.
+Two of these can run at once, such as the ends of two board merges.
+The later start of a conductor is refused, and its warning quotes why: the conductor `runs already`, or `another swarm.sh conduct is starting` it.
+That conductor is working, so there is nothing to run.
 
 **Workspace labels.** herdr's workspaces span every project on the machine, so each label swarm.sh
 gives one carries the project's label, joined to the rest by ` · `:
@@ -1257,6 +1260,11 @@ The container runs on the machine's own CPU type (arm64 on an Apple Silicon Mac)
 Start a fresh conductor for one epic.
 `swarm.sh conduct --backlog` starts one for the ready stories that have no epic.
 `watch --backlog` follows their PRs.
+It refuses, exits 1 and starts none while that conductor is in its pane with no report, whatever its state: `conduct: <conductor> runs already in pane <pane> and has not reported, so no second one was started; to replace it, run swarm.sh close <conductor> first`.
+So a live conductor is never renamed `<conductor>-done`; only one that has reported and gone idle is.
+It holds `.swarm/locks/<conductor>` from its first check to its end, so a second start in that time is refused too: `conduct: another swarm.sh conduct is starting <conductor>, so this one started none (<lock>: still held)`.
+A lock whose holder was killed is taken over.
+When herdr could not list its agents it starts none, since what runs is then not known.
 Under `merge = agent` it refuses while Claude Code's settings have no allow rule for `swarm.sh merge` (§ Merging, the conduct preflight).
 
 **`swarm.sh fail-lines <body-file>`**
