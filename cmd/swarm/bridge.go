@@ -19,8 +19,8 @@ import (
 // leaves in bash moves to a dispatch arm _<name>, and the Go runs `bash <SWARMDEV_HOME>/bin/swarm.sh
 // _<name> <args>` with SWARM_PROJECT set to the frame's project, so the nested swarm.sh resolves this
 // project from any cwd. Every other variable passes as the binary got it, but those the call adds
-// (bridgeEnv) or drops (bridgeUnset). SWARM_GH_VIA is among them: bin/swarm.sh exports it before it runs
-// the binary, so the nested call logs its gh calls under the same via and knows it is nested. stdin,
+// (bridgeEnv) or drops (bridgeUnset). SWARM_GH_VIA is among them: main sets it before the entry
+// runs (mainGhEnv), so the nested call logs its gh calls under the same via and knows it is nested. stdin,
 // stdout and stderr are the call's own, and the exit code is the nested call's. A Go entry that drives a
 // public command still in bash, as optimise --file drives board-pr, runs it the same way through swarm.
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
