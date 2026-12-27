@@ -635,3 +635,41 @@ func loopTestHas(t *testing.T, got, want string) {
 		t.Errorf("want %q in %q", want, got)
 	}
 }
+
+// A story filed after the watch started is watched from the next poll, and one removed is not: the heads
+// are read again at the start of each poll. If the per-poll Rescope read goes, the first case says no
+// opened line and the second still says one.
+func TestLoopRescopesHeadsEachPoll(t *testing.T) {
+	row := loopTestGQL(loopTestRow(Mergeable, 1, 1))
+	for _, c := range []struct {
+		name  string
+		heads [][]string // the heads each poll's read gives, the last one for every poll after
+		lists []GraphQLList
+		out   string
+	}{
+		{name: "a story added mid-run", heads: [][]string{{"-"}, {"-", "story/y"}},
+			lists: []GraphQLList{row, row}, out: "o/svc #2 story/y opened\n"},
+		{name: "a story removed mid-run", heads: [][]string{{"-", "story/y"}, {"-"}},
+			lists: []GraphQLList{loopTestGQL(), row}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := loopTestNew(t)
+			g.workFor = true
+			g.l.Heads, g.l.Scope = []string{"-"}, "-"
+			polls := 0
+			g.l.Rescope = func() []string {
+				polls++
+				return c.heads[min(polls, len(c.heads))-1]
+			}
+			g.reads.gql = c.lists
+			g.stop = 2
+			err := g.run()
+			if c.out != "" {
+				loopTestOK(t, err)
+				loopTestNone(t, g.sleeps[1:], "the poll that said a line paused")
+			}
+			loopTestIs(t, c.out, g.out.String())
+			loopTestIs(t, 2, polls)
+		})
+	}
+}

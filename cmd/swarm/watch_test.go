@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"syscall"
@@ -327,4 +328,40 @@ func TestWatchEndsOnAnAlarm(t *testing.T) {
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() != signalsExitBase+int(syscall.SIGALRM) {
 		t.Errorf("exit = %v, want %d; stderr:\n%s", err, signalsExitBase+int(syscall.SIGALRM), stderr.String())
 	}
+}
+
+// The scope's heads are read from the board's files on each call: a story filed after the first read joins
+// the backlog's or the epic's heads on the next, a fix-main story (no epic) joins both, and a removed one leaves.
+// If watchRescope reads once and keeps its answer, every row after the first goes red.
+func TestWatchRescopeScopeReadPerPoll(t *testing.T) {
+	root := t.TempDir()
+	board := filepath.Join(root, "docs")
+	if err := os.MkdirAll(filepath.Join(board, "stories"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	set := func(slug, text string) {
+		if err := os.WriteFile(filepath.Join(board, "stories", slug+".md"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := &call{store: store.Files{}, frame: frame{project: root, board: board}}
+	backlog := (&watchWire{sc: watchScope{scope: watchBacklog}}).watchRescope
+	epic := (&watchWire{sc: watchScope{scope: "fin"}}).watchRescope
+
+	want := func(got []string, heads ...string) {
+		t.Helper()
+		if !reflect.DeepEqual(got, heads) {
+			t.Errorf("heads %q, want %q", got, heads)
+		}
+	}
+	want(backlog(c), "-")
+	set("a", "---\nstatus: later\n---\n")
+	set("y", "---\nstatus: ready\nepic: fin\n---\n")
+	set("fix-main-x", "---\nstatus: ready\n---\n")
+	want(backlog(c), "-", "story/a", "story/fix-main-x")
+	want(epic(c), "-", "story/fix-main-x", "story/y")
+	if err := os.Remove(filepath.Join(board, "stories", "a.md")); err != nil {
+		t.Fatal(err)
+	}
+	want(backlog(c), "-", "story/fix-main-x")
 }

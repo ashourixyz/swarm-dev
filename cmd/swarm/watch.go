@@ -295,6 +295,27 @@ func watchScopeOf(c *call) (watchScope, string) {
 	return sc, ""
 }
 
+// watchHeadsOf is WATCH_HEADS: "-" first, then each story file's story/<slug> branch.
+func watchHeadsOf(stories []string) []string {
+	heads := []string{watchBacklog}
+	for _, f := range stories {
+		heads = append(heads, watchBranch+watchSlug(f))
+	}
+	return heads
+}
+
+// watchRescope is the heads of the watch's scope read from the board's files again, so a story filed
+// after the watch started joins on the next poll and one removed leaves. It reads file names and front
+// matter only, as watchScopeOf did: no gh call.
+func (w *watchWire) watchRescope(c *call) []string {
+	epic := w.sc.scope
+	if epic == watchBacklog {
+		epic = ""
+	}
+	stories, _ := c.store.Glob(c.frame.board+watchStories, "*"+watchItemExt)
+	return watchHeadsOf(watchEpicStories(c, stories, epic))
+}
+
 // watchEpicStories is the story files of files (README.md left out) whose epic: is epic, and for an
 // epic each fix-main story's too: no epic, but every conductor builds and merges one.
 func watchEpicStories(c *call, files []string, epic string) []string {
@@ -388,6 +409,9 @@ func (w *watchWire) loop(out io.Writer, until *int64) *watch.Loop {
 		Now:    clock.Real,
 		Stdout: out,
 		Stderr: c.stderr,
+	}
+	if w.sc.heads != nil {
+		l.Rescope = func() []string { return w.watchRescope(&c) }
 	}
 	if c.frame.setting(redScanLadderKey) != "" {
 		l.Home = func(slug string) (string, bool) {

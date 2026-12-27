@@ -57,9 +57,12 @@ type Loop struct {
 	// Heads is WATCH_HEADS' words: "-" first for a watch with --epic or --backlog, then each of its
 	// story/<slug> branches; empty for the lead's bare watch, which watches every story/* PR.
 	Heads []string
-	Scope string // the epic's slug, or - for the backlog: merged records are keyed by it
-	Epic  string // the epic of a `watch --epic` given no repos, which may say epic-done; "" otherwise
-	Poll  int    // WATCH_POLL, in seconds: a GraphQL read's bound, and the pause before it is scaled
+	// Rescope is the Heads read again, from the board's files: asked at the start of each poll, so a story
+	// filed mid-run is watched from that poll and a story removed no longer is. Nil keeps Heads as given.
+	Rescope func() []string
+	Scope   string // the epic's slug, or - for the backlog: merged records are keyed by it
+	Epic    string // the epic of a `watch --epic` given no repos, which may say epic-done; "" otherwise
+	Poll    int    // WATCH_POLL, in seconds: a GraphQL read's bound, and the pause before it is scaled
 	// Until is WATCH_UNTIL's epoch second, nil when unset: the first poll past it ends the watch with
 	// no line, and no pause runs past it.
 	Until *int64
@@ -102,6 +105,7 @@ type Loop struct {
 // loopState is what a watch keeps from one poll to the next, and what one poll has found.
 type loopState struct {
 	homes    map[string]string // the ladder's story homes: slug to owner/name
+	homed    map[string]bool   // the slugs whose home was asked, once each
 	gqlSaid  map[string]bool   // the repos whose failed GraphQL read is said, until one succeeds
 	unlisted map[string]bool   // the repos whose failed list is said, until one succeeds
 	unread   map[string]bool   // the PRs (<repo>#<n>) whose failed check-runs read is said, likewise
@@ -132,23 +136,33 @@ func (l *Loop) Run(ctx context.Context) error {
 
 // loopStart resolves the ladder's homes, once, and makes watch-seen's folder where there is none.
 func (l *Loop) loopStart() *loopState {
-	s := &loopState{homes: map[string]string{}, gqlSaid: map[string]bool{}, unlisted: map[string]bool{}, unread: map[string]bool{},
+	s := &loopState{homes: map[string]string{}, homed: map[string]bool{}, gqlSaid: map[string]bool{}, unlisted: map[string]bool{}, unread: map[string]bool{},
 		epic: epicState{known: map[string]bool{}, said: map[string]bool{}}}
 	for _, name := range l.Names {
 		s.epic.known[name] = true
 	}
-	if l.Home != nil && l.loopScoped() {
-		for _, h := range l.Heads[1:] {
-			slug := strings.TrimPrefix(h, mergedBranchPrefix)
-			if home, ok := l.Home(slug); ok {
-				s.homes[slug] = home
-			}
-		}
-	}
+	l.loopHomes(s)
 	// bash's touch is left out: every read of watch-seen takes a missing file as empty, and its first
 	// record makes it.
 	_ = l.Store.MkdirAll(path.Dir(l.Seen))
 	return s
+}
+
+// loopHomes asks the ladder's home of each head not asked yet.
+func (l *Loop) loopHomes(s *loopState) {
+	if l.Home == nil || !l.loopScoped() {
+		return
+	}
+	for _, h := range l.Heads[1:] {
+		slug := strings.TrimPrefix(h, mergedBranchPrefix)
+		if s.homed[slug] {
+			continue
+		}
+		s.homed[slug] = true
+		if home, ok := l.Home(slug); ok {
+			s.homes[slug] = home
+		}
+	}
 }
 
 // loopScoped is a watch with --epic or --backlog: one with heads.
@@ -158,6 +172,10 @@ func (l *Loop) loopScoped() bool { return len(l.Heads) > 0 }
 // when it said a line or a red scan stepped up.
 func (l *Loop) loopPoll(ctx context.Context, s *loopState) (bool, error) {
 	s.warned, s.listed, s.epicOpen, s.gql, s.rest = false, true, false, false, false
+	if l.Rescope != nil {
+		l.Heads = l.Rescope()
+		l.loopHomes(s)
+	}
 	for _, repo := range l.Repos {
 		if err := ctx.Err(); err != nil {
 			return true, err
