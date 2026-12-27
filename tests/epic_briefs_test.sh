@@ -283,6 +283,13 @@ check "with commit_trailers set, a builder's brief names each trailer for every 
   $'End every commit message with these trailers, one per line:\nCo-Authored-By: Ann <a@x.io>\nSigned-off-by: Bo <b@x.io>' \
   "$(grep -A2 '^End every commit message' "${p}/.swarm/briefs/t1.md")"
 check "without commit_trailers, a brief names none" "no" "$(grep -q '^End every commit message' "${p}/.swarm/briefs/g1.md" && echo yes || echo no)"
+# conduct_again <epic>|--backlog — a new conductor over the last run's, for a brief under another config:
+# the last one is still in its pane, so it reports first, as conduct refuses to replace one that has not.
+conduct_again() {
+  local e="$1"; [[ "${e}" != --backlog ]] || e=backlog
+  echo report > "${p}/.swarm/conduct-${e}.report.md"
+  run conduct "$1" >/dev/null || true
+}
 # Why: an org that requires every commit and merge GPG-signed sets sign_commits = true.
 # Boards outside swarm-dev and infrafactory set this key, so checking those two configs is not
 # enough to remove it.
@@ -295,7 +302,7 @@ run conduct f >/dev/null || true
 check "with sign_commits = true, a builder's and a conductor's brief carry the sign rule" "yes|yes" \
   "$(has "${SIGN}" "$(cat "${p}/.swarm/briefs/s1.md")")|$(has "${SIGN}" "$(cat "${p}/.swarm/briefs/conduct-f.md")")"
 : > "${p}/.claude/swarm/config"
-run conduct f >/dev/null || true
+conduct_again f
 check "without sign_commits, neither a builder's nor a conductor's brief says to sign" "no|no" \
   "$(grep -qF -- "-S" "${p}/.swarm/briefs/g1.md" && echo yes || echo no)|$(grep -qF -- "-S" "${p}/.swarm/briefs/conduct-f.md" && echo yes || echo no)"
 check "the builder's brief says what to do on wait-pr's other exit 2s, ending with a report, never a loop" "yes|yes" \
@@ -402,9 +409,9 @@ docs="$(cd "$(dirname "${SWARM}")/../docs" && cat method.md reference*.md | tr -
 check "method.md and docs/reference*.md § Building give the clash rule, the merge-base-in rule and the pass rule" "2|2|2|0|1" \
   "$(grep -oF "Two stories clash only when their \`touches\` name the same file in the same repo and the same part (\`file:part\`) or a part and a longer one that starts with its words, or when both name the bare file. A bare file does not clash with a part of it. A part's words are compared past a leading \`§\`, \`#\`, \"the\", \"a\" or \"an\", so \`x.md:merge queue\` and \`x.md:merge base\` do not clash. Otherwise both build at once" <<< "${docs}" | wc -l | tr -d ' ')|$(grep -oF "A builder whose PR conflicts with its base merges its base in, resolves it, reruns the tests and pushes; a conflict never sends a story back to \`ready\`" <<< "${docs}" | wc -l | tr -d ' ')|$(grep -oF "whose findings are all declined is a pass" <<< "${docs}" | wc -l | tr -d ' ')|$(grep -oF "round 4" <<< "${docs}" | wc -l | tr -d ' ')|$(grep -oF "logged with \`log-finding --declined <reason> --reviewer <who>\`: \`nit\` for a nit, an edge case or a low-value point, \`out-of-scope\` or \`wrong\` where they apply" <<< "${docs}" | wc -l | tr -d ' ')"
 cfg="$(cat "${p}/.claude/swarm/config")"; printf '%s\n' "merge = agent" > "${p}/.claude/swarm/config"
-run conduct f >/dev/null || true
+conduct_again f
 brief="$(tr -s '[:space:]' ' ' < "${p}/.swarm/briefs/conduct-f.md")"
-run conduct --backlog >/dev/null || true
+conduct_again --backlog
 check "with merge = agent, neither the epic's nor the backlog's conductor brief has a wait-pr step, a green rule, a merge or a close after a review" "${HANDS_OFF}|${HANDS_OFF}" \
   "$(hands_off "${brief}")|$(hands_off "$(cat "${p}/.swarm/briefs/conduct-backlog.md")")"
 check "with merge = agent, both conductor briefs leave the merge to the review agent and start every startable story after each inbox pass" "yes|yes|yes|yes" \
@@ -428,14 +435,14 @@ check "with merge = agent, the epic conductor's report rules stop it on a broken
 check "the brief makes no claim about the block-red-pr-merge hook, which never sees swarm.sh's own gh calls" "no" \
   "$(grep -qF "block-red-pr-merge" <<< "${brief}" && echo yes || echo no)"
 printf '%s\n' "escalate_after = 0" > "${p}/.claude/swarm/config"
-run conduct f >/dev/null || true
+conduct_again f
 brief="$(cat "${p}/.swarm/briefs/conduct-f.md")"
 check "with escalate_after = 0, the conductor stops retrying a story that failed twice and reports it to the lead" "yes|yes|no" \
   "$(has "model: escalation is off (escalate_after = 0), so once a story has failed twice" "${brief}")|$(has "do not start it again: report it to the lead." "${brief}")|$(grep -q "picks Fable for build" <<< "${brief}" && echo yes || echo no)"
 # With the ladder on, a failed step-up is the lead's through wait --lead: the conductor leaves it out of
 # its report. If the brief again says to list it for the lead, this goes red.
 printf '%s\n' "escalate_ladder = sonnet,opus,fable" > "${p}/.claude/swarm/config"
-run conduct f >/dev/null || true
+conduct_again f
 para="$(awk -v RS= '/step-up failed: <slug>/' "${p}/.swarm/briefs/conduct-f.md" | tr -s '[:space:]' ' ')"
 check "with escalate_ladder set, a failed step-up is left alone and out of the report: wait --lead tells the lead" "yes|no" \
   "$(has "A \`step-up failed: <slug>\` line means the step-up stopped after closing the builder. Leave that story alone: \`wait --lead\` tells the lead, so it does not go in your report." "${para}")|$(grep -qiE "list[^.]*for the lead" <<< "${para}" && echo yes || echo no)"

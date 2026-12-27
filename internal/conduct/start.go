@@ -13,6 +13,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
+	"github.com/redscaresu/swarm-dev/internal/dirlock"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -50,7 +51,7 @@ var startSlugRe = regexp.MustCompile(`^[a-z0-9-]+$`)
 
 // StartDeps is what Start reads and runs through. FM is set_fm's writer, with its lock and CheckKeys,
 // over the board (BOARD) and the project (PROJECT_DIR); its Reader reads the epic and EpicEnv's stories.
-// Names is free_agent_name's herdr reads, its Max AGENT_NAME_MAX. Kinds is AGENT_KINDS and Sep
+// Names is free_agent_name's herdr reads, its Max AGENT_NAME_MAX and its List empty when herdr's call failed. Kinds is AGENT_KINDS and Sep
 // WORKSPACE_SEP. Out and Err are bash's stdout and stderr. Each func is a step another package holds,
 // named for the bash it stands in for; an error one gives is its die line without "swarm: ".
 type StartDeps struct {
@@ -60,6 +61,9 @@ type StartDeps struct {
 	Sep      string
 	Out, Err io.Writer
 
+	// Lock takes the start lock of the conductor named name, once, and gives its release; an error wrapping
+	// dirlock.ErrHeld says another start of it is under way.
+	Lock func(name string) (release func(), err error)
 	// Stop is merge_rule_stop: allowrule's Reader.Stop under the merge setting.
 	Stop func() (string, bool)
 	// Claude is require_claude (startcheck.RequireClaude).
@@ -85,18 +89,33 @@ type startRun struct {
 	epic, file, label   string
 	name, names, prompt string
 	backlog             bool
+	unread              bool // herdr's agent list could not be read (running)
 }
 
 // Start is start_conductor <epic>|--backlog: a conductor for one epic, or for the ready stories with no
 // epic, started in its workspace. Its error is the die line without "swarm: ". In bash's order: the
 // argument, the backlog's name, the epic file and its parent: (the workspace's label); the merge-rule
-// stop, Claude Code, the epic's env: names and the name's freeing with its clash check (startChecks),
+// stop, Claude Code, the epic's env: names and the name's freeing with its clash check (checks),
 // before any file is touched, so a refusal changes nothing; then the brief and the old report
-// (startFiles), the workspace, whose placeholder tab is closed on every return, the start, the inbox's
-// old notes, the workspace line, and a later epic set active.
+// (files), the workspace, whose placeholder tab is closed on every return, the start, the inbox's
+// old notes, the workspace line, and a later epic set active. From the argument to the return it holds
+// the conductor's start lock, which bash had not: a second start meanwhile, or once this one's conductor
+// runs (running), is refused and never retires it.
 func Start(d StartDeps, arg string) error {
 	r := &startRun{d: d}
-	for _, step := range []func() error{func() error { return r.args(arg) }, r.checks, r.files} {
+	if err := r.args(arg); err != nil {
+		return err
+	}
+	r.name = conductor.Name(d.FM.ProjectDir, r.epic)
+	release, err := d.Lock(r.name)
+	if errors.Is(err, dirlock.ErrHeld) {
+		return errors.New(startCommand + ": another swarm.sh conduct is starting " + r.name + ", so this one started none (" + err.Error() + ")")
+	}
+	if err != nil {
+		return err
+	}
+	defer release()
+	for _, step := range []func() error{r.checks, r.files} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -109,6 +128,9 @@ func Start(d StartDeps, arg string) error {
 	ws, wslabel, placeholder := startFields(line)
 	if placeholder != "" {
 		defer d.TabClose(placeholder) // bash's EXIT trap: a conductor that fails to start left the tab empty
+	}
+	if r.unread { // start_agent frees the name again on a read of its own, and would retire a live conductor
+		return errors.New(startCommand + ": herdr could not list its agents, so whether " + r.name + " runs is not known; none was started")
 	}
 	if err := r.start(ws); err != nil {
 		return err
@@ -168,7 +190,8 @@ func (r *startRun) parent() error {
 
 // checks is merge_rule_stop, require_claude, epic_env (the backlog's: the stories with no epic) and
 // free_agent_name <name> conduct <full>, which refuses a clash before it would retire another epic's
-// idle conductor whose name cuts to this one, on the same read of herdr.
+// idle conductor whose name cuts to this one, on the same read of herdr. Between the two it refuses this
+// epic's own conductor while it runs (running), so only one that has reported is ever retired.
 func (r *startRun) checks() error {
 	if why, stop := r.d.Stop(); stop {
 		return errors.New(why)
@@ -185,19 +208,57 @@ func (r *startRun) checks() error {
 		return err
 	}
 	project := r.d.FM.ProjectDir
-	r.names, r.name = names, conductor.Name(project, r.epic)
+	r.names = names
 	full := startPrefix + r.epic
 	if r.backlog {
 		full = r.name // never cut, but a longer name can cut to it
 	}
 	s := agentnames.Start{Command: startCommand, Name: full, Max: r.d.Names.Max}
 	c := agentnames.Conductors{Board: r.d.FM.Board, Backlog: conductor.Name(project, conductor.Backlog)}
-	return agentnames.FreeNameUnclashed(r.d.Names, r.name, s, c)
+	list := r.d.Names.List()
+	if err := r.running(list, s, c); err != nil {
+		return err
+	}
+	return agentnames.FreeNameUnclashed(startListed(r.d.Names, list), r.name, s, c)
+}
+
+// running refuses the start while this project's conductor of the name is in list, herdr's agent list,
+// with no report: it runs, whatever its state says, as one is idle between its wakes and its brief's
+// first turn. A clash (NameClash) is left for FreeNameUnclashed to name. An empty list, which Names' List
+// gives when herdr's call failed, is marked unread, and Start then starts no agent.
+func (r *startRun) running(list []byte, s agentnames.Start, c agentnames.Conductors) error {
+	st, state := r.d.FM.Store, r.d.Names.State
+	r.unread = len(list) == 0
+	pane, _ := agentnames.Field(list, agentnames.OwnPanes(st, state), agentnames.Query{Name: r.name, Field: agentnames.FieldPane})
+	if pane == "" || st.IsFile(r.report()) || agentnames.NameClash(s, agentnames.Holder(st, state, list, r.name, c)) != "" {
+		return nil
+	}
+	return errors.New(startCommand + ": " + r.name + " runs already in pane " + pane +
+		" and has not reported, so no second one was started; to replace it, run swarm.sh close " + r.name + " first")
+}
+
+// startListed is d whose first read of herdr's agent list is list, already read, so the check in running
+// adds no herdr call.
+func startListed(d agentnames.Deps, list []byte) agentnames.Deps {
+	read, more := false, d.List
+	d.List = func() []byte {
+		if read {
+			return more()
+		}
+		read = true
+		return list
+	}
+	return d
+}
+
+// report is where the epic's conductor writes its report, its last act.
+func (r *startRun) report() string {
+	return r.d.FM.ProjectDir + startSwarm + startPrefix + r.epic + startReport
 }
 
 // files writes the brief to .swarm/briefs/conduct-<epic>.md, then logs an old report's `report` line
 // with its UTC mtime, when that run ended (outcomes' held_min ends there), and removes it: it is not
-// this run's.
+// this run's. With herdr's list unread, no agent will start, so the old report is left.
 func (r *startRun) files() error {
 	st, project := r.d.FM.Store, r.d.FM.ProjectDir
 	r.prompt = project + startBriefs + startPrefix + r.epic + startMD
@@ -211,7 +272,10 @@ func (r *startRun) files() error {
 	if err := st.WriteFile(r.prompt, []byte(text)); err != nil {
 		return err
 	}
-	report := project + startSwarm + startPrefix + r.epic + startReport
+	if r.unread {
+		return nil // Start starts no agent, so the old report, which the lead may not have read, stays
+	}
+	report := r.report()
 	if info, err := st.Stat(report); err == nil && info.Mode().IsRegular() {
 		r.d.Event(startEvent, r.epic, "ok ("+info.ModTime().UTC().Format(startStamp)+")")
 	}

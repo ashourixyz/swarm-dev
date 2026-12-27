@@ -305,14 +305,15 @@ run conduct e >/dev/null || true
 rm "${ROOT}/idle"
 check "a conductor that fails to start still closes the placeholder tab" "yes" "$(has "tab close t0" "$(log)")"
 echo "goal = 5" > "${p}/.claude/swarm/config"
+run close conduct-e >/dev/null   # it sits in its pane with no brief, and conduct never replaces one there
 run conduct e >/dev/null || true
 check "with goal = 5, the story-mode conductor reads why a builder stopped and closes it with that cause" \
   "${GOAL_ON}" "$(goal_on "$(cat "${p}/.swarm/briefs/conduct-e.md")")"
-# A second conduct e, refused while conduct-e's session is busy, leaves the live conductor's notes.
+# A second conduct e, refused while conduct-e runs, leaves the live conductor's notes.
 mkdir -p "${p}/.swarm/inbox"; echo "a note for the live conductor" | tee "${p}/.swarm/inbox/conduct-e.md" > "${p}/.swarm/inbox/conduct-e.reading.md"
 out="$(CLAUDE_STUB_AGENTS="${ROOT}/started.json" run conduct e || true)"
 check "a refused second conduct leaves the live conductor's inbox and reading copy" "yes|yes|yes" \
-  "$(has "still working" "${out}")|$([[ -e "${p}/.swarm/inbox/conduct-e.md" ]] && echo yes || echo no)|$([[ -e "${p}/.swarm/inbox/conduct-e.reading.md" ]] && echo yes || echo no)"
+  "$(has "runs already in pane" "${out}")|$([[ -e "${p}/.swarm/inbox/conduct-e.md" ]] && echo yes || echo no)|$([[ -e "${p}/.swarm/inbox/conduct-e.reading.md" ]] && echo yes || echo no)"
 rm -f "${p}/.swarm/inbox/conduct-e.md" "${p}/.swarm/inbox/conduct-e.reading.md"
 run close conduct-e >/dev/null; : > "${p}/.claude/swarm/config"
 
