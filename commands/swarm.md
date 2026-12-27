@@ -267,7 +267,9 @@ Repeat until a step below says stop:
      `merge = agent`, no allow rule for `swarm.sh merge` (the user adds the rule the line names). The backlog's can also say its report lists a story under `not started:` whose worktree
      is still there, so that build died: clear it first, as the line says. A `warning: ... failed`
      line means the start failed: run the `swarm.sh conduct` it names yourself once the cause is
-     fixed. `warning: herdr cannot list its agents ...` means none was started because which
+     fixed. When it says the conductor `runs already`, or that `another swarm.sh conduct is starting`
+     it, a start at the same moment won: run nothing, and `wait --until-report` that conductor.
+     `warning: herdr cannot list its agents ...` means none was started because which
      conductors run is not known: check that herdr is running, then run `swarm.sh next` again. Delete a conductor's
      report yourself only when its pane is gone and you have read it, as `no conductor started:
      <conductor> is gone, and nobody collected <report>` says; `collect` closes the others.
