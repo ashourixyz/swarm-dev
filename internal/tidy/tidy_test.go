@@ -248,6 +248,15 @@ func TestWorktreesGhUnknown(t *testing.T) {
 `, r.text())
 }
 
+// A git that could not read the origin keeps each branch's worktree as a failed gh does, with its own line.
+func TestWorktreesOriginUnread(t *testing.T) {
+	r := tidyTestNew(t)
+	r.heads = HeadsOriginUnread
+	tidyTestEqual(t, 0, Worktrees(r.deps(""), true))
+	tidyTestContains(t, true, r.text(), "  keep    merged  git could not read the repo's origin, so whether story/merged has an open PR is unknown\n", "merged's line")
+	tidyTestExists(t, true, r.root+"/proj-wt/merged")
+}
+
 func TestWorktreesNoBase(t *testing.T) {
 	r := tidyTestNew(t)
 	r.heads = HeadsNoOrigin

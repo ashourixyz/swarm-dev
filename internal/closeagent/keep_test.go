@@ -20,9 +20,10 @@ import (
 
 // keepTestURL is the PR the kept builds have open, and keepTestToday the date the close runs on.
 const (
-	keepTestURL   = "https://github.com/o/r/pull/1"
-	keepTestToday = "2026-12-19"
-	keepTestFin   = "https://github.com/o/r/pull/9"
+	keepTestURL    = "https://github.com/o/r/pull/1"
+	keepTestToday  = "2026-12-19"
+	keepTestFin    = "https://github.com/o/r/pull/9"
+	keepTestOrigin = "https://github.com/o/r"
 )
 
 // keepFake answers each rule KeepDeps calls as its fields say, and logs each call in order.
@@ -41,6 +42,7 @@ type keepFake struct {
 	stopped   bool
 	between   bool
 	epic      string
+	origin    string // "" for a project with none
 	originErr error
 	gh        iface.GhResult
 }
@@ -91,7 +93,7 @@ func (f *keepFake) deps(dir, merge string, out, errOut *bytes.Buffer) KeepDeps {
 		Epic:        func(n string) string { f.log("epic %s", n); return f.epic },
 		Merge:       merge,
 		BoardInRepo: true,
-		Origin:      func() (string, error) { f.log("origin"); return "https://github.com/o/r", f.originErr },
+		Origin:      func() (string, error) { f.log("origin"); return f.origin, f.originErr },
 		Gh:          f,
 		Out:         out,
 		Err:         errOut,
@@ -311,7 +313,7 @@ func TestBusy(t *testing.T) {
 func TestBusyFinish(t *testing.T) {
 	const n = "conduct-e"
 	list := []string{"session " + n, "epic " + n, "origin",
-		"gh pr list -R https://github.com/o/r --head board/finish-e --state all --json url,state,headRefName"}
+		"gh pr list -R " + keepTestOrigin + " --head board/finish-e --state all --json url,state,headRefName"}
 	fin := func(state, head string) string {
 		return `[{"url":"` + keepTestFin + `","state":"` + state + `","headRefName":"` + head + `"}]`
 	}
@@ -327,22 +329,26 @@ func TestBusyFinish(t *testing.T) {
 		// If Busy asks gh under merge = human, this goes red.
 		{"merge = human: gh not asked", "human", keepFake{session: "idle", epic: "e"}, "", false, []string{"session " + n}},
 		// If Busy lets a close kill a running merge --board, this goes red.
-		{"Finish PR open: refused", "agent", keepFake{session: "idle", epic: "e", gh: iface.GhResult{Stdout: []byte(fin("OPEN", "board/finish-e"))}},
+		{"Finish PR open: refused", "agent", keepFake{session: "idle", epic: "e", origin: keepTestOrigin, gh: iface.GhResult{Stdout: []byte(fin("OPEN", "board/finish-e"))}},
 			"has its Finish PR " + keepTestFin + " open, and the swarm.sh merge --board that lands it may be running in its pane", true, list},
 		// If Busy reads a closed or merged Finish PR as open, this goes red.
-		{"Finish PR closed: passes", "agent", keepFake{session: "idle", epic: "e", gh: iface.GhResult{Stdout: []byte(fin("MERGED", "board/finish-e"))}},
+		{"Finish PR closed: passes", "agent", keepFake{session: "idle", epic: "e", origin: keepTestOrigin, gh: iface.GhResult{Stdout: []byte(fin("MERGED", "board/finish-e"))}},
 			"", false, list},
 		// If Busy stops checking the head gh gave, this goes red.
-		{"an open PR on another head: passes", "agent", keepFake{session: "idle", epic: "e", gh: iface.GhResult{Stdout: []byte(fin("OPEN", "board/finish-e2"))}},
+		{"an open PR on another head: passes", "agent", keepFake{session: "idle", epic: "e", origin: keepTestOrigin, gh: iface.GhResult{Stdout: []byte(fin("OPEN", "board/finish-e2"))}},
 			"", false, list},
 		// If Busy reads a failed gh as no PR (fail open), this goes red.
-		{"gh failing: refused", "agent", keepFake{session: "idle", epic: "e", gh: iface.GhResult{Exit: 1}}, readWhy, true, list},
-		{"gh cut short: refused", "agent", keepFake{session: "idle", epic: "e", gh: iface.GhResult{Exit: -1, CutShort: true}}, readWhy, true, list},
-		{"gh not JSON: refused", "agent", keepFake{session: "idle", epic: "e", gh: iface.GhResult{Stdout: []byte("oops")}}, readWhy, true, list},
+		{"gh failing: refused", "agent", keepFake{session: "idle", epic: "e", origin: keepTestOrigin, gh: iface.GhResult{Exit: 1}}, readWhy, true, list},
+		{"gh cut short: refused", "agent", keepFake{session: "idle", epic: "e", origin: keepTestOrigin, gh: iface.GhResult{Exit: -1, CutShort: true}}, readWhy, true, list},
+		{"gh not JSON: refused", "agent", keepFake{session: "idle", epic: "e", origin: keepTestOrigin, gh: iface.GhResult{Stdout: []byte("oops")}}, readWhy, true, list},
 		// If Busy asks gh for the backlog conductor, or with no origin, this goes red.
 		{"the backlog conductor: gh not asked", "agent", keepFake{session: "idle", epic: "backlog"}, "", false,
 			[]string{"session " + n, "epic " + n}},
-		{"no origin: gh not asked", "agent", keepFake{session: "idle", epic: "e", originErr: errors.New("no origin")}, "", false,
+		{"no origin: gh not asked", "agent", keepFake{session: "idle", epic: "e"}, "", false,
+			[]string{"session " + n, "epic " + n, "origin"}},
+		// If Busy reads an origin git could not read as no Finish PR (fail open), this goes red.
+		{"the origin unread: refused", "agent", keepFake{session: "idle", epic: "e", originErr: errors.New("git timed out")},
+			"could not have its Finish PR read (git could not read the project's origin, for the PRs on board/finish-e), so whether a swarm.sh merge --board of it still runs in its pane is not known", true,
 			[]string{"session " + n, "epic " + n, "origin"}},
 		// If Busy asks gh before the state passes, this goes red.
 		{"a working conductor: gh not asked", "agent", keepFake{session: "unknown", epic: "e"}, keepWhyNoSession, true,

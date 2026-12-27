@@ -458,3 +458,26 @@ func TestCloseCauseTellsACause(t *testing.T) {
 		}
 	}
 }
+
+// If the close read a git that failed or could not start as a project with no origin, it would skip the
+// Finish PR read and close a conductor whose merge --board may be running: this goes red. Only git's own
+// word that there is no origin is none.
+func TestCloseWireOrigin(t *testing.T) {
+	dir := t.TempDir()
+	w := &closeWire{c: &call{frame: frame{project: dir}}}
+	if got, err := w.origin(); got != "" || err == nil {
+		t.Errorf("origin of a folder that is no repo: %q, %v; want an error", got, err)
+	}
+	refsGit(t, dir, "init", "-q")
+	if got, err := w.origin(); got != "" || err != nil {
+		t.Errorf("origin of a repo with none: %q, %v; want none and no error", got, err)
+	}
+	refsGit(t, dir, "remote", "add", "origin", "https://github.com/o/r")
+	if got, err := w.origin(); got != "https://github.com/o/r" || err != nil {
+		t.Errorf("origin: %q, %v; want https://github.com/o/r", got, err)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if got, err := w.origin(); got != "" || err == nil {
+		t.Errorf("origin with no git on PATH: %q, %v; want an error", got, err)
+	}
+}

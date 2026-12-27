@@ -261,7 +261,11 @@ func promptLinesBedrockOn(getenv func(string) string) bool {
 // here, read in-process (pidlock.UpgradeHolder). A ps read that fails names none, as upgrade_holder's did.
 func (x *promptLinesWire) upgrading() bool {
 	file := x.c.frame.project + noAgentUpgradePID
-	return x.c.store.IsFile(file) && pidlock.UpgradeHolder(pidLockReads(x.c), file) != ""
+	if !x.c.store.IsFile(file) {
+		return false
+	}
+	h, _ := pidlock.UpgradeHolder(pidLockReads(x.c), file)
+	return h != ""
 }
 
 // rows is the candidates: _stuck-rows' run over the agent list, in-process. A list that could not be

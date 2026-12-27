@@ -34,16 +34,20 @@ const lockAll = "-"
 // Busy says which upgrade runs in this project, as upgrade_busy does: pidlock's UpgradeHolder over
 // d.PidFile. It writes its line to d.Out and gives BusyCovers when that upgrade moves epic's agents
 // too (its scope is - or epic, - for an empty epic), BusyOther with the other line when it does not,
-// and BusyNone, writing nothing, when none runs.
-func Busy(d Deps, epic string) int {
-	h := pidlock.UpgradeHolder(d.Lock, d.PidFile)
+// and BusyNone, writing nothing, when none runs. The error is UpgradeHolder's, for the run to die with:
+// ps could not say whether the upgrade the file names still runs, so the code says nothing.
+func Busy(d Deps, epic string) (int, error) {
+	h, err := pidlock.UpgradeHolder(d.Lock, d.PidFile)
+	if err != nil {
+		return BusyNone, err
+	}
 	if h == "" {
-		return BusyNone
+		return BusyNone, nil
 	}
 	scope, rest, _ := strings.Cut(h, " ")
 	if scope == lockAll || scope == lockScope(epic) {
 		_, _ = fmt.Fprintf(d.Out, "swarm.sh upgrade already runs here (%s); this one started nothing\n", rest)
-		return BusyCovers
+		return BusyCovers, nil
 	}
 	whole := epic
 	if whole == "" {
@@ -51,14 +55,14 @@ func Busy(d Deps, epic string) int {
 	}
 	_, _ = fmt.Fprintf(d.Out, "swarm.sh upgrade already runs here for %s (%s): %s was not moved; run it again once the running one ends\n",
 		scope, rest, whole)
-	return BusyOther
+	return BusyOther, nil
 }
 
 // Lock takes this project's upgrade, as upgrade_lock does: pidlock's Take links the line `<pid>
 // <scope> <log>` into d.PidFile, the pid d.Lock.Pid's and the scope epic, - for every agent. It gives
 // LockTaken once taken. While another upgrade holds it, Busy names that one: LockOther when it does not
-// cover epic, else LockCovered. Take's error is never a held lock: it comes back as it is, for the run
-// to die with, as pid_lock exits with the entry's die.
+// cover epic, else LockCovered. Take's error, or Busy's, is never a held lock: it comes back as it is,
+// for the run to die with, as pid_lock exits with the entry's die.
 func Lock(d Deps, log, epic string) (int, error) {
 	line := strconv.Itoa(d.Lock.Pid) + " " + lockScope(epic) + " " + log
 	held, err := pidlock.Take(d.Lock, d.PidFile, line, pidlock.UpgradeHolder)
@@ -68,10 +72,11 @@ func Lock(d Deps, log, epic string) (int, error) {
 	if !held {
 		return LockTaken, nil
 	}
-	if Busy(d, epic) == BusyOther {
+	code, err := Busy(d, epic)
+	if code == BusyOther {
 		return LockOther, nil
 	}
-	return LockCovered, nil
+	return LockCovered, err
 }
 
 // Unlock lets this project's upgrade go while this run still holds it, as upgrade_unlock does: it

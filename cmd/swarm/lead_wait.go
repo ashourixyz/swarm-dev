@@ -473,8 +473,11 @@ func (w *leadWaitWire) resend(reads leadwait.Reads, ps *leadwait.Procs) error {
 		Store: c.store, Events: w.log, Project: c.frame.project, Agents: w.list, AgentsOK: w.listed,
 		Own: strings.Join(w.own(), "\n"), Backlog: w.backlog, NameMax: w.nameMax, Projects: c.frame.claudeProjects,
 		Slack: w.slack, Reads: reads.Dir, Deadline: reads.Deadline, Pid: os.Getpid(), Now: clock.Real,
-		Upgrade: func() string { return pidlock.UpgradeHolder(w.pid, c.frame.project+leadWaitUpgradePid) },
-		PS:      ps.List,
+		Upgrade: func() string {
+			h, _ := pidlock.UpgradeHolder(w.pid, c.frame.project+leadWaitUpgradePid) // a ps that fails names none
+			return h
+		},
+		PS: ps.List,
 		Busy: func(list, name string, backlog bool) bool {
 			return noagent.Procs{PS: []byte(list), Asks: strings.Fields(leadWaitAsks), NameMax: w.nameMax}.ResendBusy(name, backlog)
 		},

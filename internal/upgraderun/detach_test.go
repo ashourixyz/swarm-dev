@@ -71,7 +71,7 @@ func (f *detachFake) deps(pidFile string, out *bytes.Buffer) DetachDeps {
 			Store: store.Files{},
 			Command: func(int) (string, error) {
 				if !f.at(f.c.HoldAt) {
-					return "", errors.New("no such process")
+					return "", nil
 				}
 				return "bash /x/bin/swarm.sh upgrade", nil
 			},

@@ -150,12 +150,12 @@ board_reset() {
   done
   "${REAL_GIT}" -C "${P}" worktree prune
 }
-both "finish: remove_item's cat-file and unstart's branch -D" "${P}" board_reset \
-  "1 git cat-file -e origin/main:docs/hld/h.md
+both "finish: remove_item's ls-tree of the HLD and unstart's branch -D" "${P}" board_reset \
+  "1 git ls-tree --name-only origin/main -- docs/hld/h.md
 1 git branch -q -D board/finish-h" finish h
-both "finish: remove_item's ls-tree and show" "${P}" board_reset \
-  "1 git ls-tree --name-only origin/main
-1 git show origin/main:docs/hld/h.md" finish h
+both "finish: remove_item's show" "${P}" board_reset "1 git show origin/main:docs/hld/h.md" finish h
+both "finish: remove_item's ls-tree of the epics" "${P}" board_reset \
+  "1 git ls-tree --name-only origin/main -- docs/epics/" finish h
 both "finish: remove_item's git rm and unstart's worktree remove" "${P}" board_reset \
   "1 git rm -q -- docs/stories/done-one.md
 1 git worktree remove --force" finish done-one

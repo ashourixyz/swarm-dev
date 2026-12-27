@@ -517,7 +517,7 @@ findings	1	unknown repo, bad PR number, no GitHub origin, or gh cannot read the 
 findings	1	a run's notes, the alerts or the PR body cannot be read	internal/findings/findings.go:Run	internal/findings/findings_test.go
 findings	1	a missing or empty <repo> or <pr>	cmd/swarm/findings.go:findingsRun	fx_findings_bad,cmd/swarm/findings_test.go
 finish	0	the finished story, epic or HLD was taken off the board	cmd/swarm/finish.go:runFinish	tests/board_pr_kinds_test.sh,tests/pr_removes_story_test.sh
-finish	1	no slug or more than one, a bad slug, no such item, an HLD that is not finished, or an epic with an open story PR; says why	internal/boarditem/boarditem.go:Finish	tests/pr_removes_story_test.sh cmd/swarm/finish_test.go
+finish	1	no slug or more than one, a bad slug, no such item, an HLD that is not finished or whose epics could not be read, or an epic with an open story PR; says why	internal/boarditem/boarditem.go:Finish	tests/pr_removes_story_test.sh cmd/swarm/finish_test.go
 finish	143	a TERM (129 a HUP, 130 an INT) stopped it: the git or gh call under way is killed with what it started, and every later one	cmd/swarm/refs.go:refsStopped	cmd/swarm/finish_test.go
 flow	0	the report printed	cmd/swarm/flow.go:flowCmd	tests/review_yield_test.sh
 flow	1	bad flag or date, outcomes failed, or a section raised an error; says why	internal/flow/flow.go:Report	tests/flow_sections_test.sh,cmd/swarm/flow_test.go
@@ -623,7 +623,7 @@ update	143	a TERM (129 a HUP, 130 an INT) stopped the claude or the new copy it 
 upgrade	0	every agent moved to the new version	internal/upgraderun/run.go:Run	tests/upgrade_test.sh
 upgrade	1	not run inside a herdr pane; says so on stderr	cmd/swarm/upgrade.go:upgradeEntry	none
 upgrade	1	there is no swarm binary to run; says why, and no agent is touched	bin/lib/binary.sh:binary_frame	tests/upgrade_test.sh
-upgrade	1	bad argument, unknown epic, or an agent was left on the old version	internal/upgraderun/run.go:Run	tests/upgrade_test.sh
+upgrade	1	bad argument, unknown epic, a pid file whose upgrade ps could not read, or an agent was left on the old version	internal/upgraderun/run.go:Run	tests/upgrade_test.sh
 upgrade	143	TERM stops the worker; it logs what moved and what is left	internal/upgraderun/run.go:Run	none
 version	0	printed the version, and a warning if a newer one is out; with no binary, or a lookup that fails or passes 5 s, the version line alone	cmd/swarm/version.go:versionCmd	tests/config_test.sh cmd/swarm/version_test.go
 version	1	the binary's warning could not be written	cmd/swarm/version.go:versionCmd	none

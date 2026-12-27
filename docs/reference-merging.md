@@ -1394,7 +1394,8 @@ project. A second one, while the first runs, prints the running one's pid and lo
 nothing. It exits 0 when the running one moves its agents too (the same epic, or every agent), and
 1 when it does not: `<epic> was not moved; run it again once the running one ends`. A pid file
 whose process is no longer a `swarm.sh upgrade` counts as none running.
-So does one whose `ps` read fails or takes over 10 seconds, and a second upgrade then takes the pid file over.
+When the `ps` read of that process fails or takes over 10 seconds, `upgrade` starts nothing, leaves the pid file as it is and exits 1: `ps could not say whether pid <pid> in <file> still runs an upgrade`.
+Run it again, or remove that file if no upgrade runs.
 While it runs, `swarm.sh
 status` names it, its epic, and that epic's agents not yet on the version it moves them to.
 upgrade first checks the
@@ -1559,12 +1560,12 @@ clears them on a `ready` story, one in review, or a held child (`blocked` with `
 is open (§ Model and effort); on any other story it prints `not dropped:`.
 `swarm.sh close conduct-<epic>` closes the epic's tabs. herdr closes a tab without asking, so close
 first checks each tab's panes. It keeps a tab that holds an agent that is working or waiting, or
-whose story has an open PR, and it keeps one when it cannot read an agent's state or gh cannot list
-its PRs. It also keeps the tab that holds the pane the command runs in, unless that pane is the one
-being closed, so a step-up or reconcile run from an idle review agent's pane leaves that pane open.
+whose story has an open PR, and it keeps one when it cannot read an agent's state, gh cannot list
+its PRs or git cannot read its repo's origin.
+It also keeps the tab that holds the pane the command runs in, unless that pane is the one being closed, so a step-up or reconcile run from an idle review agent's pane leaves that pane open.
 It prints each of those agents as `kept`, and still closes the conductor's own pane. It refuses,
 closing nothing, while the conductor is in any state but idle or done, and, with `merge = agent`,
-while its epic's Finish PR (`board/finish-<epic>`) is open or gh cannot list that PR, since the PR's
+while its epic's Finish PR (`board/finish-<epic>`) is open, git cannot read the project's origin or gh cannot list that PR, since the PR's
 `swarm.sh merge --board` may run in the conductor's pane ([reference-building.md](reference-building.md)).
 `swarm.sh close <name> [cause] [--drop] --all` closes the kept tabs as well.
 close takes the full recorded name, or its cut as below. It closes only what `.swarm/state` records under exactly the

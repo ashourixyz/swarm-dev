@@ -74,7 +74,7 @@ Collect's `swarm.sh close conduct-<epic>` refuses, closing nothing and naming th
 conductor is in any state but idle or done: working, waiting on a prompt, herdr's blocked, or a
 state that cannot be read (Claude Code's list or herdr's failed). With `merge = agent` it also
 refuses while its epic's Finish PR (`swarm.sh finish <epic>`, on `board/finish-<epic>`) is open, or
-when gh cannot list that PR. Closing the conductor then could kill the `swarm.sh merge --board`
+when git cannot read the project's origin or gh cannot list that PR. Closing the conductor then could kill the `swarm.sh merge --board`
 running in its pane. With `merge = human` no conductor's pane merges a board PR, so that PR waits on
 you and the close goes ahead. Wait for the conductor to go idle (and, with `merge = agent`, the PR to
 merge), then close it again. An idle conductor with no Finish PR open closes as before. A `swarm.sh merge

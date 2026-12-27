@@ -1427,6 +1427,8 @@ Take a merged story or epic (or, with `drop`, an escalated story) off the board.
 It takes that one off in place, as a retired fix-main story goes: git ignores fix-main stories in the main checkout, so no board PR could delete one.
 On a board in the repo it deletes any other file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
 Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
+For an HLD, a git read of it or of its epics on origin's base that fails or runs out of time refuses the delete: `cannot tell whether the HLD <slug> is finished on origin/<base>, so it stays`.
+So does an epic file on the board that cannot be read: `cannot tell whether the HLD <slug> still has epics on the board, so it stays`.
 `finish` takes one slug, and refuses a call with none or with more.
 A Ctrl-C, or a TERM or HUP, kills the git or gh call `finish` has under way and ends it, with exit 130, 143 or 129.
 `drop` ends the same way on each of them.

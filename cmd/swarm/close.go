@@ -375,14 +375,17 @@ func (w *closeWire) between(name, status string) bool {
 // conductEpic is conduct_epic (conductorEpic): the epic a conductor is for, backlog for the backlog's.
 func (w *closeWire) conductEpic(name string) string { return conductorEpic(w.c, name) }
 
-// origin is `git -C <project> remote get-url origin`, an error for none.
+// origin is `git -C <project> remote get-url origin`, "" when git says there is none, and an error when
+// git could not start, failed or ran past its bound.
 func (w *closeWire) origin() (string, error) {
 	res, err := git.Repo{}.Run(iface.GitCall{Dir: w.c.frame.project, Bound: closeGitBound, Args: []string{"remote", "get-url", "origin"}})
-	if err == nil && (res.TimedOut || res.Code != 0) {
-		err = errors.New("git gave no origin")
-	}
-	if err != nil {
+	switch {
+	case err != nil:
 		return "", err
+	case !res.TimedOut && res.Code == closepanes.GitNoRemote:
+		return "", nil
+	case res.TimedOut || res.Code != 0:
+		return "", errors.New("git could not read the origin")
 	}
 	return strings.TrimRight(res.Stdout, "\n"), nil
 }

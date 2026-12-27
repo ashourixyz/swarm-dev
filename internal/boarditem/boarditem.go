@@ -135,7 +135,8 @@ func ItemFile(st iface.Store, board, slug string) (file, msg string) {
 // Finish is `finish <slug>`: it takes a merged story or epic off the board, or a finished HLD
 // (<board>/hld/<slug>.md, when no story or epic has the slug), through RemoveItem. An HLD HLDUnfinished
 // names a reason for is refused before any board PR starts, and an earlier run's finish worktree and
-// branch go with it (Unstart), closing a PR that would still delete it. On a board outside the repo,
+// branch go with it (Unstart), closing a PR that would still delete it. An epic file on the board that
+// cannot be read refuses the HLD too, as it may be one of the HLD's. On a board outside the repo,
 // an epic one of whose story PRs is open is refused (OpenPRs); on one in it, RemoveItem checks that.
 func (b Board) Finish(slug string) error {
 	if !Slug.MatchString(slug) {
@@ -156,7 +157,9 @@ func (b Board) Finish(slug string) error {
 		return b.RemoveItem(verbFinish, slug, file, "")
 	}
 	epics, err := hld.PlanBoard{Reader: b.Reader, InRepo: b.InRepo}.Epics(slug, false)
-	b.warn(err)
+	if err != nil { // an epic that cannot be read may be one of the HLD's
+		return errors.New(verbFinish + ": cannot tell whether the HLD " + slug + " still has epics on the board, so it stays: " + err.Error())
+	}
 	left := ""
 	for _, e := range epics {
 		left += " " + itemSlug(e)
@@ -235,8 +238,9 @@ func HLDUnfinished(name string, text []byte, epics string) string {
 // merge --board that lands it. A file that is not on origin's base (an unmerged board PR adds it) is
 // refused, and so is an HLD HLDUnfinished names a reason for as origin's base has it, or an epic one of
 // whose story PRs is open as the base's stories have it; either refusal also clears away an earlier
-// run's worktree and branch, closing its PR. Any other run that fails clears away the worktree and
-// branch it started (Unstart), so the next run starts clean.
+// run's worktree and branch, closing its PR. A git read of the HLD or its epics there that fails is
+// refused too, as it says nothing of them, and an earlier run's PR is then left. Any other run that
+// fails clears away the worktree and branch it started (Unstart), so the next run starts clean.
 func (b Board) RemoveItem(verb, slug, file, why string) error {
 	if !b.InRepo {
 		return b.deleteItem(file)
@@ -259,7 +263,7 @@ func (b Board) RemoveItem(verb, slug, file, why string) error {
 		}
 	}
 	if b.under(file, hldDir) {
-		if err := b.hldOnBase(verb, slug, rel, name); err != nil {
+		if err := b.hldOnBase(verb, slug, rel, fresh); err != nil {
 			return err
 		}
 	}
@@ -292,19 +296,36 @@ func (b Board) RemoveItem(verb, slug, file, why string) error {
 // or the HLD changed there, and not yet pulled, refuses it. It reads origin/<base> itself with git
 // show, never the worktree (an earlier run may have started it before such a merge) nor git archive
 // (export-ignore hides files). A refusal unstarts an earlier run's worktree too: its PR would still
-// delete the HLD.
-func (b Board) hldOnBase(verb, slug, rel, name string) error {
+// delete the HLD. A read that fails or runs past Bound refuses with its own line, and unstarts only a
+// worktree this run started (fresh), since it says nothing of an earlier run's PR.
+func (b Board) hldOnBase(verb, slug, rel string, fresh bool) error {
+	name := verb + "-" + slug
 	base, err := b.Base()
 	if err != nil {
 		return err
 	}
 	ref := originRef + base
-	if _, ok := b.git(b.Reader.ProjectDir, "cat-file", "-e", ref+":"+rel); !ok {
+	unread := func(err error) error {
+		b.unstartFresh(fresh, name)
+		return errors.New(verb + ": cannot tell whether the HLD " + slug + " is finished on " + ref + ", so it stays: " + err.Error())
+	}
+	there, err := b.read("ls-tree", "--name-only", ref, "--", rel)
+	if err != nil {
+		return unread(err)
+	}
+	if there == "" {
 		b.Unstart(name)
 		return errors.New(verb + ": " + rel + " is already gone from " + ref + "; " + boardPRBranch + name + " and its worktree are removed")
 	}
-	text := b.show(ref + ":" + rel)
-	if why := HLDUnfinished(slug, []byte(text), b.baseEpics(ref, rel, slug)); why != "" {
+	text, err := b.read("show", ref+":"+rel)
+	if err != nil {
+		return unread(err)
+	}
+	epics, err := b.baseEpics(ref, rel, slug)
+	if err != nil {
+		return unread(err)
+	}
+	if why := HLDUnfinished(slug, []byte(text), epics); why != "" {
 		b.Unstart(name)
 		return errors.New(verb + ": on " + ref + ", " + why + "; " + boardPRBranch + name +
 			" and its worktree are removed (an open PR on it closes), pull first")
@@ -314,21 +335,27 @@ func (b Board) hldOnBase(verb, slug, rel, name string) error {
 
 // baseEpics is the slugs, each after a space, of the epics on ref, in the epics folder beside the
 // HLD's (rel's), whose hld: (graph.SlugList of it) is slug: ls-tree's .md files there, their README
-// aside, each read with git show.
-func (b Board) baseEpics(ref, rel, slug string) string {
-	res, _ := b.git(b.Reader.ProjectDir, "ls-tree", "--name-only", ref, "--", cutLast(rel, hldDir)+epicsDir)
-	b.passOn(res)
+// aside, each read with git show. The error is the first of those reads that failed.
+func (b Board) baseEpics(ref, rel, slug string) (string, error) {
+	files, err := b.read("ls-tree", "--name-only", ref, "--", cutLast(rel, hldDir)+epicsDir)
+	if err != nil {
+		return "", err
+	}
 	left := ""
-	for _, p := range readLines(res.Stdout) {
+	for _, p := range readLines(files) {
 		if !strings.HasSuffix(p, itemExt) || path.Base(p) == readme {
 			continue
 		}
-		hld := strings.TrimRight(graph.SlugList(fmText([]byte(b.show(ref+":"+p)), keyHLD)), "\n")
+		text, err := b.read("show", ref+":"+p)
+		if err != nil {
+			return "", err
+		}
+		hld := strings.TrimRight(graph.SlugList(fmText([]byte(text), keyHLD)), "\n")
 		if hld == slug {
 			left += " " + itemSlug(p)
 		}
 	}
-	return left
+	return left, nil
 }
 
 // open is remove_item's end: it writes the board PR's body to a file of its own under TmpDir, opens
@@ -429,11 +456,15 @@ func (b Board) git(dir string, args ...string) (iface.GitResult, bool) {
 	return res, !res.TimedOut && res.Code == 0
 }
 
-// show is $(git show <object>) in the project: what it printed, whether or not it failed.
-func (b Board) show(object string) string {
-	res, _ := b.git(b.Reader.ProjectDir, "show", object)
+// read runs git args in the project and gives what it printed, its stderr passed on. The error names
+// the read: git could not start, failed or ran past Bound.
+func (b Board) read(args ...string) (string, error) {
+	res, ok := b.git(b.Reader.ProjectDir, args...)
 	b.passOn(res)
-	return res.Stdout
+	if !ok {
+		return "", errors.New("git " + strings.Join(args, " ") + " failed or timed out")
+	}
+	return res.Stdout, nil
 }
 
 // passOn writes git's stderr to Err, as bash left it on the terminal.

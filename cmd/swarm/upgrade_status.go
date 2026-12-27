@@ -46,7 +46,7 @@ func init() {
 // upgrade runs here (pidlock.UpgradeHolder over the project's upgrade.pid), an empty line,
 // `Upgrade[ of <scope>] running (pid <pid>, log <log>)` and `  still on an old version:` with each
 // agent in its scope (upgrade.Want) that upgrade.List reads as old against the version in the log's
-// name, or ` none`. With no upgrade running it prints nothing. With the argument `-`, herdr's agent
+// name, or ` none`. With no upgrade running, or a ps read of it that fails, it prints nothing. With the argument `-`, herdr's agent
 // list is its stdin, the one its caller holds (bash's upgrade_status pipes the _next-reads arm's, as
 // upgrade_list read it); with none it is read within UPGRADE_READ_MS. A read that fails or is cut off,
 // or an empty stdin, gives no agents, so the line says none, as upgrade_list gives no lines then. It
@@ -65,7 +65,7 @@ func upgradeStatus(c *call) int {
 	if err != nil {
 		return c.die(1, err.Error())
 	}
-	h := pidlock.UpgradeHolder(pidLockReads(c), path.Join(c.frame.project, upgradeStatusPid))
+	h, _ := pidlock.UpgradeHolder(pidLockReads(c), path.Join(c.frame.project, upgradeStatusPid))
 	if h == "" {
 		return 0
 	}

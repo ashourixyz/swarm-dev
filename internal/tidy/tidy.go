@@ -68,6 +68,8 @@ const (
 	HeadsNoOrigin
 	// HeadsUnknown is its 2: gh could not tell.
 	HeadsUnknown
+	// HeadsOriginUnread is its 3: git could not read the repo's origin.
+	HeadsOriginUnread
 )
 
 // Closers is what tidy reads open PRs and logs closed panes with, as cmd/swarm/close_panes.go's
@@ -554,6 +556,8 @@ func (r *tidyRun) openPR(branch string) string {
 		return "its branch " + branch + " has an open PR"
 	case r.headsOK == HeadsUnknown:
 		return "gh could not list the open PRs, so whether " + branch + " has one is unknown"
+	case r.headsOK == HeadsOriginUnread:
+		return "git could not read the repo's origin, so whether " + branch + " has an open PR is unknown"
 	}
 	return ""
 }
