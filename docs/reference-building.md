@@ -186,7 +186,9 @@ waits up to 5 seconds for it. When herdr gives no workspace list, or one without
 workspace (herdr restarting), or a call is cut off, nothing is recorded and the next command tries
 again. When herdr refuses a rename, swarm.sh says so once, on stderr, naming the workspace or the
 tab alone, and records it, so it does not try again there; the message names
-`.swarm/lead/workspace`, which you delete to try again. A lead opened in a workspace swarm.sh
+`.swarm/lead/workspace`, which you delete to try again.
+When `SWARM_LEAD_HERDR_WAIT` is no number of seconds, swarm.sh says so on stderr and labels nothing.
+A lead opened in a workspace swarm.sh
 labelled for a conductor or its agents (`<project> · <label>`, or an older swarm.sh's bare `backlog`
 or `<epic>`) leaves it that label, says so once and records it as `kept`, so the next `conduct`
 still finds it. The same goes for a workspace another project's lead labelled, `swarm-lead · <name>`
