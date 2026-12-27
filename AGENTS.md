@@ -519,8 +519,17 @@ When the file does not lead its group, such as a file run by hand from a shell w
 A group the test makes itself with `in_new_group` is stopped by `stop_group`, or by `stop_groups` in the trap.
 `tests/test_helpers_test.sh` checks it.
 
+Three tests too long for their time cap on a loaded machine run in parts: `tests/diff_run_test.sh`, `tests/nopy_test.sh` and `tests/review_agent_test.sh`.
+`tests/<name>_test.sh` is part 1 and says in `PARTS` how many there are; `tests/<name>_part<k>_test.sh` sets `TEST_PART` and sources it.
+`scripts/test-map.tsv` names `tests/<name>_test.sh` alone, and `scripts/select-tests.sh` adds its parts.
+To run the whole test by hand, name them all: `make test TESTS="tests/nopy_test.sh tests/nopy_part*_test.sh"`.
+`tests/test_shard_test.sh` fails when a part has no file, or when the parts of `diff_run_test.sh` or `nopy_test.sh` do not run each fixture once.
+
+In a test, never replace a variable's text in a whole brief with `${brief//"${x}"/}`: macOS's bash 3.2 takes minutes on one of 60 KB.
+Pipe the brief through `perl -pe`, or replace a line at a time.
+
 `tests/nopy_list.txt` lists the differential run's fixtures whose command must not start a program: one line per fixture, its name and then each program.
-`tests/nopy_test.sh` runs each listed fixture through `tests/diff_run.sh` with those programs replaced on PATH by a stub that logs its call and exits 1.
+`tests/nopy_test.sh` and its parts run each listed fixture through `tests/diff_run.sh` with those programs replaced on PATH by a stub that logs its call and exits 1.
 It fails when the command starts one of them, even when the command swallows the failure.
 The fixture's build and the gh and herdr stubs keep the real programs.
 A program started by its absolute path is out of its reach.

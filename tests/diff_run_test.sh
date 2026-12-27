@@ -4,7 +4,12 @@
 # run-times.tsv rows included, and resend_backlog compares clean while a swarm.sh conduct --backlog runs.
 # The set is usage, next and status, and the first fx_ function each tests/diff_fixtures_<area>.sh file
 # defines. The diff-run job (.github/workflows/diff-run.yml) runs every fixture, base against head, on
-# each PR, so this test does not run them all again. (2) With copy b changed, the run exits 1 naming the fixture and stream
+# each PR, so this test does not run them all again. That set runs in PARTS parts, as one file running it
+# took over 20 minutes on a loaded machine: this file is part 1, which runs usage, next and status and all
+# of (2) to (10), and tests/diff_run_part<k>_test.sh, which sets TEST_PART and sources this one, is part k,
+# which runs its share of the first fixtures alone. With TEST_PART_LIST set, a part prints its fixtures and
+# runs none: tests/test_shard_test.sh checks so that the parts run each one once. scripts/select_tests.py
+# picks the parts wherever it picks this file. To add a part, raise PARTS and add its file. (2) With copy b changed, the run exits 1 naming the fixture and stream
 # for one byte of stdout, a stdout line moved to stderr, a changed exit code, an extra file, one byte of
 # a file both write, a written file deleted, a built file deleted, a run-times.tsv row's command
 # column, that row missing, an extra gh call and an extra herdr call. (3) A time stamp is masked, but a
@@ -37,6 +42,9 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PARTS=12
+PART="${TEST_PART:-1}"
+[[ ${PART} -ge 1 && ${PART} -le ${PARTS} ]] || { echo "TEST_PART=${PART} is not 1 to ${PARTS}" >&2; exit 1; }
 ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${ROOT}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 # A diff_run.sh still running gets a TERM and is waited on first: its own EXIT trap kills the fixture
@@ -48,6 +56,21 @@ export HOME="${ROOT}/home"; mkdir -p "${HOME}"
 fails=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1)); }
+
+# The set (1) compares clean: usage, next and status, then the first fx_ function each
+# tests/diff_fixtures_<area>.sh file defines at the start of a line, in the files' sorted order; a file
+# that defines none adds none. So one fixture of each file builds and runs in the copies below, which hold
+# few of the other test files. Part 1 runs the first three, and parts 2 to PARTS deal the rest out.
+clean_fx=() picked=0
+[[ ${PART} -ne 1 ]] || clean_fx=(usage next status)
+for f in "${REPO}"/tests/diff_fixtures_*.sh; do
+  first="$(awk 'match($0, /^fx_[A-Za-z0-9_]+ *\(\)/) { s = substr($0, 4, RLENGTH - 3); sub(/[ (].*/, "", s); print s; exit }' "${f}")"
+  [[ -n "${first}" ]] || continue
+  picked=$((picked + 1))
+  [[ " usage next status " != *" ${first} "* ]] || continue
+  ((picked % (PARTS - 1) != PART - 2)) || clean_fx+=("${first}")
+done
+[[ -z "${TEST_PART_LIST:-}" ]] || { printf '%s\n' "${clean_fx[@]}"; exit 0; }
 
 # Two copies at paths of different lengths, of what the fixtures run: bin/, hooks/, templates/, the
 # plugin manifest and the harness with its fixtures. A copy of the whole tree takes a minute on a Mac
@@ -98,23 +121,17 @@ expect() {
   restore
 }
 
-# (1) Clean, on a fixed set, with the rows next and status log compared as masked. The set is usage,
-# next and status, then the first fx_ function each tests/diff_fixtures_<area>.sh file defines at the
-# start of a line, in the files' sorted order; a file that defines none adds none. So one fixture of
-# each file builds and runs in these copies, which hold few of the other test files.
-clean_fx=(usage next status) picked=0
-for f in "${A}"/tests/diff_fixtures_*.sh; do
-  first="$(awk 'match($0, /^fx_[A-Za-z0-9_]+ *\(\)/) { s = substr($0, 4, RLENGTH - 3); sub(/[ (].*/, "", s); print s; exit }' "${f}")"
-  [[ -n "${first}" ]] || continue
-  picked=$((picked + 1))
-  [[ " ${clean_fx[*]} " == *" ${first} "* ]] || clean_fx+=("${first}")
-done
-if [[ ${picked} -gt 0 ]]; then ok "a first fixture picked from ${picked} fixture files"; else bad "a first fixture picked from each fixture file" "none picked from ${A}/tests"; fi
+# (1) Clean, on this part's fixtures, with the rows next and status log compared as masked.
+if [[ ${picked} -gt 0 ]]; then ok "a first fixture picked from ${picked} fixture files"; else bad "a first fixture picked from each fixture file" "none picked from ${REPO}/tests"; fi
 KEEP="${ROOT}/keep"
 if run 0 --keep "${KEEP}" "${A}" "${B}" "${clean_fx[@]}" > "${ROOT}/why"; then ok "two copies compare clean"; else bad "two copies compare clean" "$(cat "${ROOT}/why")"; fi
 missed=""
 for fx in "${clean_fx[@]}"; do grep -qxF "same ${fx}" "${ROOT}/out" || missed+=" ${fx}"; done
 if [[ -z "${missed}" ]]; then ok "each of the set's ${#clean_fx[@]} fixtures ran"; else bad "each of the set's ${#clean_fx[@]} fixtures ran" "no 'same' line for:${missed}"; fi
+if [[ ${PART} -ne 1 ]]; then   # the rest is part 1's
+  [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
+  echo "all passed"; exit 0
+fi
 for fx in usage next status; do
   if grep -qxF "same ${fx}" "${ROOT}/out"; then ok "${fx} ran"; else bad "${fx} ran" "no 'same ${fx}' line"; fi
 done
@@ -317,6 +334,24 @@ mv "${B}" "${ROOT}/copies/b c"; B="${ROOT}/copies/b c"
 for t in "${A}" "${B}"; do printf 'gh api "$(cd "$(dirname "$0")" && pwd -P)/result" "$(pwd -P)/x"\n' > "${t}/path.sh"; done
 if run 0 "${A}" "${B}" probe_path > "${ROOT}/why"; then ok "a tree path with a space is replaced in a logged call"
 else bad "a tree path with a space is replaced in a logged call" "$(cat "${ROOT}/why")"; fi
+
+# Three gh arguments as long as a long brief, 110 KB each with 100 paths under the tree (Linux takes 128 KB at
+# most in one), and one that ends in a newline: the shim logs each, each path replaced. If it goes back to
+# replacing them in the whole text at once, macOS's bash 3.2 takes over 40 s, or minutes in a UTF-8 locale, the
+# call passes the 30 s here, and this goes red there (bash 5 is fast at it).
+for t in "${A}" "${B}"; do
+  cat > "${t}/path.sh" <<'BRIEF'
+t="$(cd "$(dirname "$0")" && pwd -P)"
+b="$(for i in $(seq 100); do echo "run \`${t}/bin/swarm.sh\`"; printf 'a line of the brief that names no path, as most do: %s\n' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; done)"
+gh api "${b}" "${b}" "${b}" $'end\n'
+BRIEF
+done
+K="${ROOT}/keep"
+if run 0 --timeout 30 --keep "${K}" "${A}" "${B}" probe_path > "${ROOT}/why" \
+  && [[ "$(grep -o '<tree>/bin/swarm\.sh' "${K}/probe_path/a/calls:fg" | wc -l | tr -d ' ')" == 300 ]] && grep -qF " \$'end\\n'" "${K}/probe_path/a/calls:fg"; then
+  ok "a logged call with arguments as long as a brief has each tree path replaced, in time"
+else bad "a logged call with arguments as long as a brief has each tree path replaced, in time" "$(cat "${ROOT}/why")"; fi
+rm -rf "${K}"
 
 # The run's own paths that reach the command (the shims, GH_CONFIG_DIR) differ by side; a file that
 # records them compares clean.

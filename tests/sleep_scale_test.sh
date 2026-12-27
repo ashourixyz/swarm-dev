@@ -33,10 +33,13 @@ rooted() {
   from="$(sed -nE "s/^$2=\"\\\$\(cd \"\\\$\{([A-Za-z_]+)\}\".*/\1/p" "$1" | head -1)"
   [[ -n "${from}" ]] && grep -qE "^${from}=\"\\\$\(mktemp " "$1"
 }
+# A part of a split test exports nothing itself: the test it sources, <name>_test.sh, does, so that is read for it.
 unrooted=""
-for t in "${REPO}"/tests/*_test.sh; do
+for f in "${REPO}"/tests/*_test.sh; do
+  t="${f}" of="$(sed -nE 's/^source .*\/([A-Za-z0-9_]+_test\.sh)"$/\1/p' "${f}")"
+  [[ -z "${of}" ]] || t="${REPO}/tests/${of}"
   v="$(sed -nE 's/^export (HOME|CLAUDE_CONFIG_DIR)="\$\{([A-Za-z_]+)\}.*/\2/p' "${t}" | head -1)"
-  [[ -n "${v}" ]] && rooted "${t}" "${v}" || unrooted+="${t##*/} "
+  [[ -n "${v}" ]] && rooted "${t}" "${v}" || unrooted+="${f##*/} "
 done
 check "every tests/*_test.sh exports HOME or CLAUDE_CONFIG_DIR under its own mktemp root" "" "${unrooted}"
 

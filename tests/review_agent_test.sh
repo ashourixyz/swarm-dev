@@ -6,6 +6,9 @@
 # timeout. The claude stub lists their sessions busy until then, idle after. gh's PR head is the
 # file ${ROOT}/head, and its check runs on any commit the file ${ROOT}/checks. review-agent --next runs
 # a later round in review-<slug>'s own session, and --recheck passes a wording fix on its diff alone.
+# It runs in two parts, to stay well under its 600 s cap on a loaded machine: this file is part 1, and
+# tests/review_agent_part2_test.sh, which sets TEST_PART and sources this one, runs the rounds, rechecks and
+# hand-offs after it. scripts/select_tests.py picks part 2 wherever it picks this file.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -20,6 +23,9 @@ export CLAUDE_STUB_AGENTS="${ROOT}/claude.json"
 STUB_BIN="${ROOT}/stub-bin"; mkdir -p "${STUB_BIN}"; cp "$(dirname "${BASH_SOURCE[0]}")/claude_stub.sh" "${STUB_BIN}/claude"
 GIT=(git -c user.name=t -c user.email=t@t -c init.defaultBranch=main)
 fails=0
+PARTS=2
+PART="${TEST_PART:-1}"
+[[ ${PART} -ge 1 && ${PART} -le ${PARTS} ]] || { echo "TEST_PART=${PART} is not 1 to ${PARTS}" >&2; exit 1; }
 
 check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
@@ -171,6 +177,10 @@ working() { # the agents herdr lists, with their status, but <except>
 print("|".join(a["name"] + " " + a["agent_status"] for a in json.load(sys.stdin)["result"]["agents"] if a["name"] != sys.argv[1]))' "${1:-}"
 }
 
+# reviews_now — every file under .swarm/reviews with its checksum, so a refusal is seen to change none.
+reviews_now() { (cd "${p}/.swarm/reviews" && cksum -- * | sort); }
+
+if [[ ${PART} -eq 1 ]]; then   # part 1, up to its fi
 # --- Refusals that start nothing. A story named review-s1 would share s1's review agent's name; no
 # review agent runs yet, so only the refusal can stop it. A worktree not at the PR's head is not
 # the commit the PR asks to review.
@@ -233,7 +243,9 @@ FOLLOW="run the green step above on the new head, waiting with \`${sw} wait-pr -
 # codex runs once per story, in the builder, never again on the PR: the review agent's brief names no
 # codex-review call. Its one codex-review left is finding_rule's name for where a codex finding came
 # from, which is no call. If the brief's codex-review line comes back, this goes red.
-nocodex="${brief//${SWARM}/}"; nocodex="${nocodex//\`swarm.sh codex-review\`/}"
+# perl cuts the two, as macOS's bash 3.2 took over 5 minutes for ${brief//${SWARM}/} on a brief this long.
+# shellcheck disable=SC2016 # perl's own variable, and the brief's backticks
+nocodex="$(SW="${SWARM}" perl -pe 's/\Q$ENV{SW}\E//g; s/`swarm\.sh codex-review`//g' <<< "${brief}")"
 check "the brief names no codex-review call: its only codex-review is finding_rule's name for codex's findings" "0|1" \
   "$(grep -c 'codex-review' <<< "${nocodex}" || true)|$(grep -cF "\`swarm.sh codex-review\`" <<< "${brief}" || true)"
 # The builder's codex loop is the PR's one codex review, so the review agent checks the PR body records
@@ -686,8 +698,6 @@ check "a review written while its brief is delivered survives the start, and the
 rm "${ROOT}/quick"
 
 # --- review-agent --next: review-n1's next round, run from its own pane in the same session.
-# reviews_now — every file under .swarm/reviews with its checksum, so a refusal is seen to change none.
-reviews_now() { (cd "${p}/.swarm/reviews" && cksum -- * | sort); }
 for s in n1 n2; do
   sed "s/s4/${s}/g" "${b}/stories/s4.md" > "${b}/stories/${s}.md"
   "${GIT[@]}" -C "${ROOT}/svc" worktree add -q -b "story/${s}" "${ROOT}/svc-wt/${s}" origin/main
@@ -784,6 +794,11 @@ check "after findings to a new build with no review-agent start in it, --next re
   "$(set +e; o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")"; echo "$?|$(has "review-n1 is from an earlier build" "${o}")")|$([[ "$(reviews_now)" == "${was}" ]] && echo yes || echo no)"
 echo "${HEAD_SHA}" > "${ROOT}/head"   # gh's head back to the one every later story's worktree starts at
 
+[[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
+echo "all passed"; exit 0
+fi
+
+# --- Part 2.
 # --- A findings round run as the brief writes it: review-f1's wait, tell and --next commands, taken
 # from its brief and run from its pane, in f1's worktree. f1's builder, in pane w:900 of f1's tab, has
 # a Claude session that is busy until done/f1 exists.

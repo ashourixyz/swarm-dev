@@ -13,6 +13,8 @@
 # file's top level, the catch-all arm, a call by a name built at run time ("cmd_${x}", eval), a test
 # that runs swarm.sh and names no arm's command, or a function no test reaches.
 # A test's text, for both, takes in each helper under tests/ it names (test_text), test_helpers.sh aside.
+# A test split into parts (tests/x_test.sh with tests/x_part<k>_test.sh) is picked whole: the parts come
+# with tests/x_test.sh, so a map row names that file alone.
 # select_tests.py --known prints the tests the map selects for the paths it is sure of, and for each
 # path that would select every test only its row's floor: it names that path on stderr, and why, as
 # one CI's full run covers. A git command that fails leaves every path out. It prints nothing when no
@@ -36,6 +38,7 @@
 # The default mode, --known and --check-map read the map and tests/ of the git checkout the current directory
 # is in, and exit 2 on a map that does not parse or lists a test file that is not there; --functions
 # reads no map.
+import functools
 import glob
 import io
 import os
@@ -46,6 +49,7 @@ import tokenize
 
 MAP = "scripts/test-map.tsv"
 TESTS = "tests/*_test.sh"
+PART = re.compile(r"_part\d+_test\.sh\Z")   # a part's file name after its test's
 BASE = "origin/main"
 KEYWORDS = ("named", "self", "all", "none", "reach")
 ALONE = ("all", "none")
@@ -118,23 +122,37 @@ def all_tests(root):
     return sorted(os.path.relpath(p, root) for p in glob.glob(os.path.join(root, TESTS)))
 
 
+# with_parts(tests, picked) — the picked tests, sorted, with each part of one that is split: a part,
+# tests/x_part<k>_test.sh, runs a share of tests/x_test.sh's cases.
+def with_parts(tests, picked):
+    return sorted(picked | {t for t in tests if PART.sub("_test.sh", t) in picked})
+
+
 # HELPERS: the files under tests/ a test can source or copy, the *_test.sh files and test_helpers.sh
 # aside. Every test sources test_helpers.sh, so its text would make each path it names select every test.
 HELPERS = "tests/*.sh"
 SHARED_HELPER = "tests/test_helpers.sh"
 
 
+# helpers(root) — each helper's path (HELPERS), its name and the regex that finds that name in a test. Listed
+# once a run: listed again for each test and each changed path, they took most of a run's time.
+@functools.lru_cache(maxsize=None)
+def helpers(root):
+    found = sorted(os.path.relpath(p, root) for p in glob.glob(os.path.join(root, HELPERS)))
+    return [(h, os.path.basename(h), re.compile(BEFORE + re.escape(os.path.basename(h)) + AFTER)) for h in found
+            if not h.endswith("_test.sh") and h != SHARED_HELPER]
+
+
 # test_text(root, t) — a test's text, then the text of each helper under tests/ it names (HELPERS), as
 # port_tests_list_test.sh takes a helper's reach: a fixture file the test sources holds its stubs, the
 # files it copies and the swarm.sh commands it runs. One level: a helper's own helpers are not read.
+# Read once a run, as each changed path asks for every test's.
+@functools.lru_cache(maxsize=None)
 def test_text(root, t):
     text = read(root, t) or ""
-    for h in sorted(glob.glob(os.path.join(root, HELPERS))):
-        rel = os.path.relpath(h, root)
-        if rel.endswith("_test.sh") or rel == SHARED_HELPER:
-            continue
-        if re.search(BEFORE + re.escape(os.path.basename(rel)) + AFTER, text):
-            text += "\n" + (read(root, rel) or "")
+    for h, name, word in helpers(root):
+        if name in text and word.search(text):   # `in` first: a search for each of the 300 is slow
+            text += "\n" + (read(root, h) or "")
     return text
 
 
@@ -194,13 +212,13 @@ def select(root, rows, paths, base, known=False):
         else:
             picked |= found
     if not reach:
-        return sorted(picked), gaps
+        return with_parts(tests, picked), gaps
     found, why = reaching(root, base, list(reach))
     if not why:
         picked |= found
         for floor in reach.values():
             picked |= floor
-        return sorted(picked), gaps
+        return with_parts(tests, picked), gaps
     if not known:
         return None, [(list(reach)[0], why)]
     for path, floor in reach.items():
@@ -210,7 +228,7 @@ def select(root, rows, paths, base, known=False):
         else:
             picked |= found
         picked |= floor
-    return sorted(picked), gaps
+    return with_parts(tests, picked), gaps
 
 
 def git(root, *args):
@@ -760,7 +778,7 @@ def pulls(root, rows, paths, base):
         if "reach" in targets:
             reached, why = reaching(root, base, [path])
             found = found | (set() if why else reached)
-        got.append((len(found), path))
+        got.append((len(with_parts(tests, found)), path))
     return sorted(got, key=lambda c: (-c[0], c[1]))
 
 
