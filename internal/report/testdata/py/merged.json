@@ -1,0 +1,157 @@
+[
+ {
+  "name": "cold, warm, a window before the cache's start, and --no-cache",
+  "calls": [
+   {
+    "result": "{\"oldest\": {}, \"prs\": [[\"o/r#1\", \"2026-11-05T10:00:00Z\", \"Fix #2, listed twice\\nb1\", [\"c\"]], [\"o/r#7\", \"\", \"\\nx\", [\"\"]], [\"o/r#4\", \"2026-11-15T23:30:00-05:00\", \"late in the day\\nb4\", [\"z\"]], [\"o/r#8\", \"\", \"\\n\", []]]}",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "o--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-15\", \"items\": {\"o/r#1\": [\"2026-11-05T10:00:00Z\", \"Fix #2, listed twice\\nb1\", [\"c\"]], \"o/r#7\": [\"\", \"\\nx\", [\"\"]], \"o/r#4\": [\"2026-11-15T23:30:00-05:00\", \"late in the day\\nb4\", [\"z\"]], \"o/r#8\": [\"\", \"\\n\", []]}}"
+    }
+   },
+   {
+    "result": "{\"oldest\": {}, \"prs\": [[\"o/r#1\", \"2026-11-05T10:00:00Z\", \"Fix #2, listed twice\\nb1\", [\"c\"]], [\"o/r#7\", \"\", \"\\nx\", [\"\"]], [\"o/r#4\", \"2026-11-15T23:30:00-05:00\", \"late\\nb4\", []], [\"o/r#8\", \"\", \"\\n\", []], [\"o/r#10\", \"2026-11-24T08:00:00Z\", \"new\\nb10\", []], [\"a/b#9\", \"2026-11-21T01:00:00+01:00\", \"a/b's\\nb9\", []]]}",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "a--b/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-21\", \"items\": {\"a/b#9\": [\"2026-11-21T01:00:00+01:00\", \"a/b's\\nb9\", []]}}",
+     "o--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-24\", \"items\": {\"o/r#1\": [\"2026-11-05T10:00:00Z\", \"Fix #2, listed twice\\nb1\", [\"c\"]], \"o/r#7\": [\"\", \"\\nx\", [\"\"]], \"o/r#4\": [\"2026-11-15T23:30:00-05:00\", \"late\\nb4\", []], \"o/r#8\": [\"\", \"\\n\", []], \"o/r#10\": [\"2026-11-24T08:00:00Z\", \"new\\nb10\", []]}}"
+    }
+   },
+   {
+    "result": "{\"oldest\": {}, \"prs\": [[\"o/r#20\", \"2020-03-01T00:00:00Z\", \"merged in 2020\\nb20\", []]]}",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "a--b/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-21\", \"items\": {\"a/b#9\": [\"2026-11-21T01:00:00+01:00\", \"a/b's\\nb9\", []]}}",
+     "o--r/merged.json": "{\"from\": \"2020-01-01\", \"next\": \"2020-03-01\", \"items\": {\"o/r#20\": [\"2020-03-01T00:00:00Z\", \"merged in 2020\\nb20\", []]}}"
+    }
+   },
+   {
+    "result": "{\"oldest\": {}, \"prs\": [[\"o/r#11\", \"2026-11-23T00:00:00Z\", \"fresh\\nb11\", []]]}",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "a--b/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-23\", \"items\": {\"o/r#11\": [\"2026-11-23T00:00:00Z\", \"fresh\\nb11\", []]}}",
+     "o--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-23\", \"items\": {\"o/r#11\": [\"2026-11-23T00:00:00Z\", \"fresh\\nb11\", []]}}"
+    }
+   }
+  ],
+  "gh": "[pr][list][-R][O/R][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][a/b][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][O/R][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-14..2026-11-25]\n[pr][list][-R][a/b][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-25]\n[pr][list][-R][O/R][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2020-01-01..2026-11-25]\n[pr][list][-R][a/b][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2020-01-01..2026-11-25]\n[pr][list][-R][O/R][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-25]\n[pr][list][-R][a/b][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-25]\n"
+ },
+ {
+  "name": "a list GHLimit long leaves a hole, searched again next time",
+  "calls": [
+   {
+    "result": "{\"oldest\": {\"o/r\": \"2026-11-10 05:00:00.250000+05:00\"}, \"prs\": [[\"o/r#1\", \"2026-11-10T05:00:00.250+05:00\", \"PR 1\\nb1\", [\"f\"]], [\"o/r#2\", \"no time\", \"PR 2\\nb2\", [\"f\"]], [\"o/r#3\", \"2026-11-13T12:00:00Z\"... (59739 bytes, sha256 a4c12c072e950d06852929f476a08edf0e1ed8a254bf511efedee6a68c6cdc91)",
+    "raised": "",
+    "stderr": "rework: gh listed 1000 merged PRs of o/r, its limit, so rework is unknown for its PRs merged before 2026-11-10 05:00:00.250000+05:00.\n",
+    "cache": {
+     "o--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-19\", \"items\": {\"o/r#1\": [\"2026-11-10T05:00:00.250+05:00\", \"PR 1\\nb1\", [\"f\"]], \"o/r#2\": [\"no time\", \"PR 2\\nb2\", [\"f\"]], \"o/r#3\": [\"2026-11-13T12:00:00Z\", \"PR 3\\n... (59768 bytes, sha256 e2d4c37519ba84657a4a66acf933c6f613e812cd15cc21735e9b11619b9a873d)"
+    }
+   },
+   {
+    "result": "{\"oldest\": {}, \"prs\": [[\"o/r#1\", \"2026-11-10T05:00:00.250+05:00\", \"PR 1\\nb1\", [\"f\"]], [\"o/r#2\", \"no time\", \"PR 2\\nb2\", [\"f\"]], [\"o/r#3\", \"2026-11-13T12:00:00Z\", \"PR 3\\nb3\", [\"f\"]], [\"o/r#4\", \"2026-11-... (59762 bytes, sha256 84a2011e6c63c4fc7bf8384b0a2aab5848f5428b1929155b516fc052a7804cc5)",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "o--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-19\", \"items\": {\"o/r#1\": [\"2026-11-10T05:00:00.250+05:00\", \"PR 1\\nb1\", [\"f\"]], \"o/r#2\": [\"no time\", \"PR 2\\nb2\", [\"f\"]], \"o/r#3\": [\"2026-11-13T12:00:00Z\", \"PR 3\\n... (59794 bytes, sha256 11c4dab89c81e5e0d561241773691104cc0bd054ecc61218fa632b0bf948d5b1)"
+    }
+   },
+   {
+    "result": "{\"oldest\": {}, \"prs\": [[\"o/r#1\", \"2026-11-10T05:00:00.250+05:00\", \"PR 1\\nb1\", [\"f\"]], [\"o/r#2\", \"no time\", \"PR 2\\nb2\", [\"f\"]], [\"o/r#3\", \"2026-11-13T12:00:00Z\", \"PR 3\\nb3\", [\"f\"]], [\"o/r#4\", \"2026-11-... (59762 bytes, sha256 84a2011e6c63c4fc7bf8384b0a2aab5848f5428b1929155b516fc052a7804cc5)",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "o--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-19\", \"items\": {\"o/r#1\": [\"2026-11-10T05:00:00.250+05:00\", \"PR 1\\nb1\", [\"f\"]], \"o/r#2\": [\"no time\", \"PR 2\\nb2\", [\"f\"]], \"o/r#3\": [\"2026-11-13T12:00:00Z\", \"PR 3\\n... (59794 bytes, sha256 11c4dab89c81e5e0d561241773691104cc0bd054ecc61218fa632b0bf948d5b1)"
+    }
+   }
+  ],
+  "gh": "[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-10]\n[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-18..2026-11-25]\n[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-18..2026-11-25]\n"
+ },
+ {
+  "name": "a list GHLimit long with no mergedAt, by two spellings of one repo",
+  "calls": [
+   {
+    "result": "{\"oldest\": {\"q/r\": null}, \"prs\": [[\"q/r#1\", \"\", \"PR 1\\nb1\", [\"f\"]], [\"q/r#2\", \"\", \"PR 2\\nb2\", [\"f\"]], [\"q/r#3\", \"\", \"PR 3\\nb3\", [\"f\"]], [\"q/r#4\", \"\", \"PR 4\\nb4\", [\"f\"]], [\"q/r#5\", \"\", \"PR 5\\nb5\", [\"f\"... (39713 bytes, sha256 76bf39fa3a2263fe7ef6b2ec83cd7ed0b93ae5495af2342789a9d26b5c9f2e19)",
+    "raised": "",
+    "stderr": "rework: gh listed 1000 merged PRs of Q/R, its limit, so rework is unknown for its PRs merged before None.\nrework: gh listed 1000 merged PRs of q/r, its limit, so rework is unknown for its PRs merged before None.\n",
+    "cache": {
+     "q--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-01\", \"items\": {\"q/r#1\": [\"\", \"PR 1\\nb1\", [\"f\"]], \"q/r#2\": [\"\", \"PR 2\\nb2\", [\"f\"]], \"q/r#3\": [\"\", \"PR 3\\nb3\", [\"f\"]], \"q/r#4\": [\"\", \"PR 4\\nb4\", [\"f\"]], \"q/r#5\": ... (39734 bytes, sha256 ad8a0e0d56b44ce6bb1c8aa445a1870f2e37f2d76065f55f71b91ea614ebda82)"
+    }
+   }
+  ],
+  "gh": "[pr][list][-R][Q/R][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][q/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][q/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n"
+ },
+ {
+  "name": "a hole searched twice in one run raises",
+  "calls": [
+   {
+    "result": "{\"oldest\": {\"o/r\": null}, \"prs\": [[\"o/r#1\", \"\", \"PR 1\\nb1\", [\"f\"]], [\"o/r#2\", \"\", \"PR 2\\nb2\", [\"f\"]], [\"o/r#3\", \"\", \"PR 3\\nb3\", [\"f\"]], [\"o/r#4\", \"\", \"PR 4\\nb4\", [\"f\"]], [\"o/r#5\", \"\", \"PR 5\\nb5\", [\"f\"... (39713 bytes, sha256 f358cd340bbc6331cad5c07662d6d459ddce50dd69c3966679b2e4b4332df43d)",
+    "raised": "",
+    "stderr": "rework: gh listed 1000 merged PRs of o/r, its limit, so rework is unknown for its PRs merged before None.\n",
+    "cache": {
+     "o--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-01\", \"items\": {\"o/r#1\": [\"\", \"PR 1\\nb1\", [\"f\"]], \"o/r#2\": [\"\", \"PR 2\\nb2\", [\"f\"]], \"o/r#3\": [\"\", \"PR 3\\nb3\", [\"f\"]], \"o/r#4\": [\"\", \"PR 4\\nb4\", [\"f\"]], \"o/r#5\": ... (39772 bytes, sha256 93e73b6257dbfbfec8410ecef0d57d886ad7e696a2159b5d6c996604d1bcbfca)"
+    }
+   },
+   {
+    "result": "null",
+    "raised": "KeyError",
+    "stderr": "",
+    "cache": {
+     "o--r/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-01\", \"items\": {\"o/r#1\": [\"\", \"PR 1\\nb1\", [\"f\"]], \"o/r#2\": [\"\", \"PR 2\\nb2\", [\"f\"]], \"o/r#3\": [\"\", \"PR 3\\nb3\", [\"f\"]], \"o/r#4\": [\"\", \"PR 4\\nb4\", [\"f\"]], \"o/r#5\": ... (39772 bytes, sha256 93e73b6257dbfbfec8410ecef0d57d886ad7e696a2159b5d6c996604d1bcbfca)"
+    }
+   }
+  ],
+  "gh": "[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n"
+ },
+ {
+  "name": "gh fails on the second repo, and after a hole's search",
+  "calls": [
+   {
+    "result": "null",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "a--b/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-02\", \"items\": {\"a/b#1\": [\"2026-11-02T00:00:00Z\", \"kept\\nb1\", []]}}",
+     "c--d/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-10\", \"items\": {}, \"hole\": [\"2026-11-01\", \"2026-11-05\"]}"
+    }
+   },
+   {
+    "result": "null",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "a--b/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-02\", \"items\": {\"a/b#1\": [\"2026-11-02T00:00:00Z\", \"kept\\nb1\", []]}}",
+     "c--d/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-10\", \"items\": {}, \"hole\": [\"2026-11-01\", \"2026-11-05\"]}"
+    }
+   }
+  ],
+  "gh": "[pr][list][-R][a/b][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][b/b][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n[pr][list][-R][c/d][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-05]\n[pr][list][-R][c/d][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-09..2026-11-20]\n"
+ },
+ {
+  "name": "a cache that is not a listing, and one whose next is no day",
+  "calls": [
+   {
+    "result": "{\"oldest\": {}, \"prs\": [[\"e/f#2\", \"2026-11-02T00:00:00Z\", \"rebuilt\\nb2\", []]]}",
+    "raised": "",
+    "stderr": "",
+    "cache": {
+     "e--f/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-02\", \"items\": {\"e/f#2\": [\"2026-11-02T00:00:00Z\", \"rebuilt\\nb2\", []]}}",
+     "g--h/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-02-30\", \"items\": {}}"
+    }
+   },
+   {
+    "result": "null",
+    "raised": "ValueError",
+    "stderr": "",
+    "cache": {
+     "e--f/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-02\", \"items\": {\"e/f#2\": [\"2026-11-02T00:00:00Z\", \"rebuilt\\nb2\", []]}}",
+     "g--h/merged.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-02-30\", \"items\": {}}"
+    }
+   }
+  ],
+  "gh": "[pr][list][-R][e/f][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-20]\n"
+ }
+]

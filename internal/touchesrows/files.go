@@ -2,7 +2,7 @@ package touchesrows
 
 // The file readers of bin/lib/touches_rows.py: a story's front matter under its state file (front),
 // its touches entries (entries) and events.tsv's ok lines (ok_events). Each reads through the store,
-// and files_compare_test.go runs both copies over the same board and events files.
+// and files_compare_test.go checks them against the answers the Python gave over the same files.
 
 import (
 	"errors"

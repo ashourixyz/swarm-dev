@@ -1,17 +1,12 @@
 package report
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -19,58 +14,23 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
 
-// The variables merged_prs' cache reads, and the clock both sides' keep days cut by.
+// The variables merged_prs' cache reads, and the clock its keep days cut by.
 const (
 	cacheVar = "SWARM_GH_CACHE"
 	freshVar = "SWARM_GH_FRESH"
 	nowVar   = "SWARM_DASH_NOW"
 )
 
-// mergedNow pins clock.UTCNow and clock.py's utc_now to 2026-12-04T12:00:00Z, so MergedDays cuts the
-// cache at 2026-08-06.
+// mergedNow pins clock.UTCNow to 2026-12-04T12:00:00Z, as it pinned report.py's clock for merged.json, so
+// MergedDays cuts the cache at 2026-08-06.
 const mergedNow = "1796385600"
-
-// mergedPythonSeconds bounds the python3 run: its cases start a few dozen stub gh processes.
-const mergedPythonSeconds = 300
-
-// mergedDriver runs report.py's merged_prs over the cases on stdin (mergedCase's fields) and prints,
-// for each call, its result, the exception it raised and its stderr. After each call it copies the
-// case's cache folder to <snaps>/<call>, for the Go to compare its own with. argv[1] is bin/lib.
-const mergedDriver = `
-import contextlib, io, json, os, shutil, sys
-sys.path.insert(0, sys.argv[1])
-import report
-out = []
-for case in json.load(sys.stdin):
-    os.environ["` + stubDirVar + `"] = case["dir"]
-    os.environ["` + cacheVar + `"] = case["cache"]
-    calls = []
-    for i, call in enumerate(case["calls"]):
-        os.environ["` + freshVar + `"] = "1" if call["fresh"] else ""
-        err, got, raised = io.StringIO(), None, ""
-        with contextlib.redirect_stderr(err):
-            try:
-                got = report.merged_prs(call["urls"], call["start"], call["end"])
-            except Exception as e:
-                raised = type(e).__name__
-        result = None if got is None else {"prs": [[k, *v] for k, v in got[0].items()],
-                                           "oldest": {k: None if v is None else str(v) for k, v in got[1].items()}}
-        calls.append({"result": json.dumps(result, sort_keys=True), "raised": raised, "stderr": err.getvalue()})
-        snap = os.path.join(case["snaps"], str(i))
-        if os.path.isdir(case["cache"]):
-            shutil.copytree(case["cache"], snap)
-        else:
-            os.makedirs(snap)
-    out.append(calls)
-json.dump(out, sys.stdout)
-`
 
 // mergedCall is one merged_prs(urls, start, end), with SWARM_GH_FRESH set when Fresh is.
 type mergedCall struct {
-	URLs  []string `json:"urls"`
-	Start string   `json:"start"`
-	End   string   `json:"end"`
-	Fresh bool     `json:"fresh"`
+	URLs  []string
+	Start string
+	End   string
+	Fresh bool
 }
 
 // mergedCase is a run of merged_prs calls against one scripted gh and one cache folder: answers[n] is
@@ -80,17 +40,25 @@ type mergedCase struct {
 	name    string
 	answers []string
 	seeds   map[string]string
-	Calls   []mergedCall `json:"calls"`
-	Dir     string       `json:"dir"`
-	Cache   string       `json:"cache"`
-	Snaps   string       `json:"snaps"`
+	Calls   []mergedCall
 }
 
-// callResult is what the driver prints of one call.
+// callResult is what one call gave: its result as JSON, the exception it raised and its stderr.
 type callResult struct {
 	Result string `json:"result"`
 	Raised string `json:"raised"`
 	Stderr string `json:"stderr"`
+}
+
+// mergedGolden is a case of testdata/py/merged.json: what report.py's merged_prs gave for each call, with
+// every cache file after it, and the gh calls the stub logged. logsCut cuts each result and cache file.
+type mergedGolden struct {
+	Name  string `json:"name"`
+	Calls []struct {
+		callResult
+		Cache map[string]string `json:"cache"`
+	} `json:"calls"`
+	Gh string `json:"gh"`
 }
 
 // The windows the cases list. A day is UTC, as gh's merged: search reads it.
@@ -227,35 +195,6 @@ func mergedCases(t *testing.T, dir string) []*mergedCase {
 	}
 }
 
-// runMergedDriver runs mergedDriver over cases under python3 -I, with path as PATH.
-func runMergedDriver(t *testing.T, cases []*mergedCase, path string) [][]callResult {
-	t.Helper()
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdin, err := json.Marshal(cases)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), mergedPythonSeconds*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", mergedDriver, lib)
-	cmd.Env = append(os.Environ(), "PATH="+path, nowVar+"="+mergedNow)
-	cmd.Stdin = bytes.NewReader(stdin)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 -I over report.py's merged_prs: %v\n%s", err, stderr.String())
-	}
-	var got [][]callResult
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatalf("python3's output is not the results: %v\n%s", err, out)
-	}
-	return got
-}
-
 // seed writes c's seeds under root.
 func seed(t *testing.T, c *mergedCase, root string) {
 	t.Helper()
@@ -270,7 +209,7 @@ func seed(t *testing.T, c *mergedCase, root string) {
 	}
 }
 
-// cacheTree is every file under root, by its path under root, and its bytes.
+// cacheTree is every file under root, by its path under root, and its bytes as logsCut cuts them.
 func cacheTree(t *testing.T, root string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -289,7 +228,7 @@ func cacheTree(t *testing.T, root string) map[string]string {
 			return err
 		}
 		rel, err := filepath.Rel(root, p)
-		out[rel] = string(b)
+		out[rel] = logsCut(string(b))
 		return err
 	})
 	if err != nil {
@@ -298,7 +237,7 @@ func cacheTree(t *testing.T, root string) map[string]string {
 	return out
 }
 
-// goResult is a MergedPRs answer as the driver prints merged_prs': {"oldest": ..., "prs": ...} with
+// goResult is a MergedPRs answer as merged.json holds merged_prs': {"oldest": ..., "prs": ...} with
 // its keys sorted, or null when gh failed or it raised.
 func goResult(t *testing.T, m Merged, ok bool, err error) callResult {
 	t.Helper()
@@ -330,7 +269,7 @@ func goResult(t *testing.T, m Merged, ok bool, err error) callResult {
 		oldest = append(oldest, pyjson.Member{Key: k, Value: v})
 	}
 	sortMembers(oldest)
-	return callResult{Result: dumps(t, pyjson.Object{{Key: "oldest", Value: oldest}, {Key: "prs", Value: prs}}), Stderr: notes}
+	return callResult{Result: logsCut(dumps(t, pyjson.Object{{Key: "oldest", Value: oldest}, {Key: "prs", Value: prs}})), Stderr: notes}
 }
 
 // sortMembers sorts o's keys as json.dumps(sort_keys=True) does: by code point, which for UTF-8 is
@@ -343,34 +282,32 @@ func sortMembers(o pyjson.Object) {
 	}
 }
 
-// If MergedPRs drifted from report.py's merged_prs, or merged_prs from it, a row here would differ:
-// for example MergedPRs not searching a hole again, not keeping a hole after a list GHLimit long,
-// dropping a PR whose mergedAt is no date, or searching from next rather than the day before, or
-// merged_prs alone doing one of those. Each case runs against its own copy of one scripted gh and its
-// own cache folder, once for report.py and once for the Go; each call's result, its stderr and
-// whether it raised must match, and so must the gh calls the stub logged and every cache file, byte
-// for byte, after each call.
+// If MergedPRs drifted from report.py's merged_prs, a row here would differ: for example MergedPRs not
+// searching a hole again, not keeping a hole after a list GHLimit long, dropping a PR whose mergedAt is
+// no date, or searching from next rather than the day before. Each case runs against its own scripted gh
+// and its own cache folder, as it did for report.py; each call's result, its stderr and whether it
+// raised must match merged.json, and so must the gh calls the stub logged and every cache file, byte for
+// byte, after each call.
 func TestMergedPRsMatchesPython(t *testing.T) {
-	path := ghStubPath(t)
+	var golden []mergedGolden
+	findingsGolden(t, "merged.json", &golden)
 	cases := mergedCases(t, t.TempDir())
-	py := make([]*mergedCase, len(cases))
-	for i, c := range cases {
-		pc := *c
-		pc.Dir, pc.Cache, pc.Snaps = caseDir(t, c.answers), filepath.Join(t.TempDir(), "cache"), t.TempDir()
-		seed(t, &pc, pc.Cache)
-		py[i] = &pc
-		c.Dir, c.Cache = caseDir(t, c.answers), filepath.Join(t.TempDir(), "cache")
-		seed(t, c, c.Cache)
+	if len(golden) != len(cases) {
+		t.Fatalf("merged.json holds %d answers for %d cases", len(golden), len(cases))
 	}
-	got := runMergedDriver(t, py, path)
-
-	t.Setenv("PATH", path)
+	t.Setenv("PATH", ghStubPath(t))
 	t.Setenv(nowVar, mergedNow)
 	g := &GH{Host: gh.Host{}}
 	cache := ghcache.Cache{Store: store.Files{}}
 	for i, c := range cases {
-		t.Setenv(stubDirVar, c.Dir)
-		t.Setenv(cacheVar, c.Cache)
+		py := golden[i]
+		if py.Name != c.name || len(py.Calls) != len(c.Calls) {
+			t.Fatalf("merged.json's case %d is %q with %d calls, not %q with %d", i+1, py.Name, len(py.Calls), c.name, len(c.Calls))
+		}
+		stub, folder := caseDir(t, c.answers), filepath.Join(t.TempDir(), "cache")
+		seed(t, c, folder)
+		t.Setenv(stubDirVar, stub)
+		t.Setenv(cacheVar, folder)
 		for j, call := range c.Calls {
 			fresh := ""
 			if call.Fresh {
@@ -378,11 +315,11 @@ func TestMergedPRsMatchesPython(t *testing.T) {
 			}
 			t.Setenv(freshVar, fresh)
 			m, ok, err := g.MergedPRs(cache, call.URLs, Window{Start: call.Start, End: call.End})
-			want, have := got[i][j], goResult(t, m, ok, err)
+			want, have := py.Calls[j].callResult, goResult(t, m, ok, err)
 			if want.Result != have.Result || want.Stderr != have.Stderr || (want.Raised == "") != (have.Raised == "") {
 				t.Errorf("%s, call %d: python3 gives\n%+v\nand the Go\n%+v", c.name, j+1, want, have)
 			}
-			pyTree, goTree := cacheTree(t, filepath.Join(py[i].Snaps, fmt.Sprint(j))), cacheTree(t, c.Cache)
+			pyTree, goTree := py.Calls[j].Cache, cacheTree(t, folder)
 			for rel, body := range pyTree {
 				if goTree[rel] != body {
 					t.Errorf("%s, call %d: %s is\n%.400q\nfrom python3 and\n%.400q\nfrom the Go", c.name, j+1, rel, body, goTree[rel])
@@ -394,8 +331,8 @@ func TestMergedPRsMatchesPython(t *testing.T) {
 				}
 			}
 		}
-		if pyCalls, goCalls := callsLog(t, py[i].Dir), callsLog(t, c.Dir); pyCalls != goCalls {
-			t.Errorf("%s: merged_prs called gh\n%s\nand the Go\n%s", c.name, pyCalls, goCalls)
+		if goCalls := callsLog(t, stub); py.Gh != goCalls {
+			t.Errorf("%s: merged_prs called gh\n%s\nand the Go\n%s", c.name, py.Gh, goCalls)
 		}
 	}
 }

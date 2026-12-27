@@ -158,9 +158,10 @@ check "the proxy, CA, git ssh and gpg settings reach it" "$(printf '%s|' "${NET[
   "$(for v in "${NET[@]}"; do printf '%s=%s|' "${v%%=*}" "$(var conduct-plain "${v%%=*}")"; done)"
 check "swarm.sh's own SWARM_* settings and CLAUDE_PROJECTS_DIR reach it" "7|${ROOT}/projects" \
   "$(var conduct-plain SWARM_MERGE_CI_SECONDS)|$(var conduct-plain CLAUDE_PROJECTS_DIR)"
-# zdot <agent> — its ZDOTDIR's mode and the files in it.
+# zdot_dir <folder> — its mode and the files in it; zdot <agent> — the same of the agent's ZDOTDIR.
 # shellcheck disable=SC2012 # one directory, a path swarm.sh made; ls -ld's mode string reads the same on macOS and Linux
-zdot() { local d; d="$(var "$1" ZDOTDIR)"; printf '%s|%s' "$(ls -ld "${d}" | cut -c1-10)" "$(find "${d}" -mindepth 1 2>&1 | sed 's#.*/##' | sort | tr '\n' ' ')"; }
+zdot_dir() { printf '%s|%s' "$(ls -ld "$1" | cut -c1-10)" "$(find "$1" -mindepth 1 2>&1 | sed 's#.*/##' | sort | tr '\n' ' ')"; }
+zdot() { zdot_dir "$(var "$1" ZDOTDIR)"; }
 ZDOT_FILES="drwx------|.zprofile .zshenv "
 check "its ZDOTDIR is its own 0700 directory under .swarm, holding only swarm.sh's .zshenv and .zprofile" \
   "${p}/.swarm/zdotdir/conduct-plain|${ZDOT_FILES}" "$(var conduct-plain ZDOTDIR)|$(zdot conduct-plain)"
@@ -388,12 +389,30 @@ check "and it reaches a builder whose story names no env:" "provider-key" "$(var
 check "the lead's SWARMDEV_BIN and SWARMDEV_ handoff names do not reach a builder's pane" "" \
   "$(grep '^SWARMDEV_' "${ROOT}/agent-env-p1" || true)"
 session="$(awk -F'\t' '$3 == "co-author" { s = $7 } END { print s }' "${p}/.swarm/agents.tsv")"
-check "its restart wrapper keeps it from the restored pane, and still drops a name nothing gave it" "PROVIDER_KEY=restored|" \
-  "$(env -i PATH=/usr/bin:/bin PROVIDER_KEY=restored FAKE_SECRET=restored python3 -I "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/${session}.py" env | grep -E '^(PROVIDER_KEY|FAKE_SECRET)=' | paste -sd'|' -)|"
-check "its restart wrapper drops a timed run's SWARM_RUN_TIMED, and keeps the other SWARM_* settings" "SWARM_MERGE_CI_SECONDS=7|" \
-  "$(env -i PATH=/usr/bin:/bin SWARM_MERGE_CI_SECONDS=7 SWARM_RUN_TIMED=1 python3 -I "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/${session}.py" env | grep -E '^(SWARM_MERGE_CI_SECONDS|SWARM_RUN_TIMED)=' | paste -sd'|' -)|"
-check "its restart wrapper drops SWARMDEV_BIN and the SWARMDEV_ handoff names, and keeps a SWARM_* setting" "SWARM_MERGE_CI_SECONDS=7|" \
-  "$(env -i PATH=/usr/bin:/bin SWARM_MERGE_CI_SECONDS=7 SWARMDEV_BIN=/b SWARMDEV_PROJECT=/p SWARMDEV_DIE_FILE=/d python3 -I "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/${session}.py" env | grep -E '^(SWARM_MERGE_CI_SECONDS|SWARMDEV_[A-Z_]*)=' | paste -sd'|' -)|"
+# restored <NAME=value>... — run the co-author's stored resume command as herdr would after a restart, in an
+# environment of those alone, with a claude stub on PATH that keeps its arguments in restored.argv, prints
+# its environment and exits 5. Whatever program the command names, claude must start.
+STORED="${CLAUDE_CONFIG_DIR}/swarm-dev/resume/${session}.argv"; mkdir -p "${ROOT}/restore-bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"; env; exit 5\n' "${ROOT}/restored.argv" > "${ROOT}/restore-bin/claude"
+chmod +x "${ROOT}/restore-bin/claude"
+restored() {
+  local a args=(); while IFS= read -r a; do args+=("${a}"); done < "${STORED}"
+  env -i PATH="${ROOT}/restore-bin:/usr/bin:/bin" "$@" "${args[@]}"
+}
+check "restored, it keeps the name from its pane, and still drops a name nothing gave it" "PROVIDER_KEY=restored|" \
+  "$(restored PROVIDER_KEY=restored FAKE_SECRET=restored | grep -E '^(PROVIDER_KEY|FAKE_SECRET)=' | paste -sd'|' -)|"
+check "restored, it drops a timed run's SWARM_RUN_TIMED, and keeps the other SWARM_* settings" "SWARM_MERGE_CI_SECONDS=7|" \
+  "$(restored SWARM_MERGE_CI_SECONDS=7 SWARM_RUN_TIMED=1 | grep -E '^(SWARM_MERGE_CI_SECONDS|SWARM_RUN_TIMED)=' | paste -sd'|' -)|"
+check "restored, it drops SWARMDEV_BIN and the SWARMDEV_ handoff names, and keeps a SWARM_* setting" "SWARM_MERGE_CI_SECONDS=7|" \
+  "$(restored SWARM_MERGE_CI_SECONDS=7 SWARMDEV_BIN=/b SWARMDEV_PROJECT=/p SWARMDEV_DIE_FILE=/d | grep -E '^(SWARM_MERGE_CI_SECONDS|SWARMDEV_[A-Z_]*)=' | paste -sd'|' -)|"
+# A stray file and a folder planted in its ZDOTDIR, opened to 0755, then one more restore.
+zd="${STORED%.argv}.zdotdir"; mkdir -p "${zd}/stray-dir"; : > "${zd}/stray-dir/x"; echo "export PLANTED=1" > "${zd}/.zshrc"; chmod 755 "${zd}"
+rc=0; o="$(restored)" || rc=$?
+check "restored, its ZDOTDIR is 0700 again with only .zshenv and .zprofile: a stray file and folder are gone" "${zd}|${ZDOT_FILES}" \
+  "$(sed -n 's/^ZDOTDIR=//p' <<< "${o}")|$(zdot_dir "${zd}")"
+check "restored, claude starts with --resume and the flags the stored command ends in, and the command exits with claude's code" \
+  "--resume ${session}|same|5" "$(head -2 "${ROOT}/restored.argv" | paste -sd' ' -)|$(
+  [[ "$(sed '1,/^claude$/d' "${STORED}")" == "$(cat "${ROOT}/restored.argv")" ]] && echo same || echo differs)|${rc}"
 # config_refused <agent_env value> <the refusal's text> — the config stops swarm.sh, naming its line, before any pane opens.
 config_refused() {
   local n o

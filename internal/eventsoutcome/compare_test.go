@@ -1,47 +1,28 @@
 package eventsoutcome
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
-	"os/exec"
-	"path/filepath"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
-// pythonTimeout bounds the one python3 run of the comparison test.
-const pythonTimeout = time.Minute
+// compareRecorded is testdata/py/outcome.json: what bin/lib/events_outcome.py read from compareRows
+// under python3 (the version the file names), recorded before the Python was retired. Its first line
+// is SEP alone, then a line a row: the outcome, then each field's key and value in key order, every
+// string in the format put gives.
+type compareRecorded struct {
+	Lines []string `json:"lines"`
+}
 
-// libDir is bin/lib, where events_outcome.py lives, relative to this package's directory.
-const libDir = "../../bin/lib"
-
-// pyReader prints what events_outcome.py reads from each row of the JSON list on stdin, in the
-// format put describes. Its first line is SEP alone. argv[1] is bin/lib, put first on sys.path.
-const pyReader = `import json, sys
-sys.path.insert(0, sys.argv[1])
-import events_outcome as eo
-
-def put(s):
-    b = s.encode("utf-8")
-    return str(len(b)).encode() + b":" + b
-
-lines = [put(eo.SEP)]
-for row in json.loads(sys.stdin.buffer.read()):
-    f = eo.fields(row)
-    lines.append(b" ".join([put(eo.outcome(row))] + [put(x) for k in sorted(f) for x in (k, f[k])]))
-sys.stdout.buffer.write(b"".join(line + b"\n" for line in lines))
-`
-
-// put is one string as both sides print it: its length in UTF-8 bytes, a colon, then the bytes, so
+// put is one string as the recording holds it: its length in UTF-8 bytes, a colon, then the bytes, so
 // no value can pass for a separator.
 func put(s string) string { return strconv.Itoa(len(s)) + ":" + s }
 
-// goReader prints what the Go reads from each row, in the format pyReader prints.
-func goReader(rows [][]string) string {
+// goReader prints what the Go reads from each row, a line each, as compareRecorded has them.
+func goReader(rows [][]string) []string {
 	lines := []string{put(Sep)}
 	for _, row := range rows {
 		f := Fields(row)
@@ -56,13 +37,13 @@ func goReader(rows [][]string) string {
 		}
 		lines = append(lines, strings.Join(parts, " "))
 	}
-	return strings.Join(lines, "\n") + "\n"
+	return lines
 }
 
 // row is an events.tsv row of five columns whose outcome column is col.
 func row(col string) []string { return []string{"2026-10-01T00:00:00Z", "x", "t", "w:me", col} }
 
-// compareRows are the rows both sides read.
+// compareRows are the rows both sides read; a new one needs its line in the recording.
 var compareRows = [][]string{
 	// The columns TestReaderRows reads, malformed cases among them.
 	row("ok (round 2) ~~ round=2 verdict=pass"),
@@ -108,34 +89,21 @@ var compareRows = [][]string{
 	row("日本 ~~ 鍵=値 鍵=後 🙂=☃"),
 }
 
-// TestCompareWithPython runs events_outcome.py and the Go over the same rows and compares what they
-// print byte for byte. It fails, rather than skips, when python3 cannot run.
+// TestCompareWithPython compares what the Go prints for the rows, byte for byte, with what
+// events_outcome.py printed for them.
 func TestCompareWithPython(t *testing.T) {
-	python, err := exec.LookPath("python3")
+	data, err := os.ReadFile("testdata/py/outcome.json")
 	if err != nil {
-		t.Fatalf("the comparison test needs python3 on PATH: %v", err)
+		t.Fatal(err)
 	}
-	lib, err := filepath.Abs(libDir)
-	if err != nil {
-		t.Fatalf("bin/lib: %v", err)
+	var rec compareRecorded
+	if err := json.Unmarshal(data, &rec); err != nil {
+		t.Fatal(err)
 	}
-	input, err := json.Marshal(compareRows)
-	if err != nil {
-		t.Fatalf("the rows as JSON: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), pythonTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, python, "-I", "-c", pyReader, lib)
-	cmd.Stdin = bytes.NewReader(input)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	got, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 events_outcome: %v\n%s", err, stderr.String())
-	}
-	py, want := strings.Split(string(got), "\n"), strings.Split(goReader(compareRows), "\n")
+	py, want := rec.Lines, goReader(compareRows)
 	if len(py) != len(want) {
-		t.Fatalf("python3 printed %d lines, the Go %d:\npython3:\n%s\nGo:\n%s", len(py), len(want), got, goReader(compareRows))
+		t.Fatalf("python3 printed %d lines, the Go %d:\npython3:\n%s\nGo:\n%s",
+			len(py), len(want), strings.Join(py, "\n"), strings.Join(want, "\n"))
 	}
 	for i := range py {
 		if py[i] == want[i] {
