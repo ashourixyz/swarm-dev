@@ -1,6 +1,6 @@
 // Package eventsoutcome reads events.tsv's outcome column (row[4]), which may end in a key=value
-// tail. It is the Go copy of bin/lib/events_outcome.py, and compare_test.go runs both over the same
-// rows until the Python copy's last importer is ported.
+// tail. It is the Go copy of bin/lib/events_outcome.py, and compare_test.go compares it with
+// what the Python gave for the same rows, recorded in testdata/py/.
 //
 // append_event (bin/lib/agents.sh) writes the outcome, then Sep and the fields, space-separated,
 // when it has any. It strips Sep from the outcome first, so the first Sep in the column starts the
@@ -10,7 +10,7 @@ package eventsoutcome
 import "strings"
 
 // Sep starts the outcome column's tail. It must equal agents.sh's EVENT_SEP and
-// events_outcome.py's SEP; compare_test.go pins the Python's, and
+// events_outcome.py's SEP; compare_test.go pins the Python's as recorded, and
 // internal/events' bash_compare_test.go the bash's, through that package's Sep.
 const Sep = " ~~ "
 
