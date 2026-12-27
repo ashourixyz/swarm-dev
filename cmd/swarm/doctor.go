@@ -97,6 +97,10 @@ func doctorCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.Agent
 	}
 	f.UserSettings = userSettings()
 	f.MergeAllowed = doctor.MergeAllowed(mergeSettings(c, f.UserSettings), f.Origin)
+	f.Go, f.GoCacheLimit = on("go"), settingOf(c, goCacheSetting)
+	if f.Go {
+		f.GoCacheDir, f.GoCacheBytes, f.GoCacheErr = goCacheSize(c.store)
+	}
 	results := doctor.Checks(f)
 	for _, r := range results {
 		_, _ = fmt.Fprintln(c.stdout, r.Line())

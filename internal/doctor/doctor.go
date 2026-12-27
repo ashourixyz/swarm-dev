@@ -11,6 +11,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/codexstart"
 	"github.com/redscaresu/swarm-dev/internal/startcheck"
+	"github.com/redscaresu/swarm-dev/internal/tidy"
 )
 
 // Platform is the package manager the install lines are written for.
@@ -53,6 +54,12 @@ const (
 	settingAgent = "agent"
 )
 
+// The bytes in a KB and a GB.
+const (
+	bytesPerKB = 1 << 10
+	bytesPerGB = 1 << 30
+)
+
 // Found is what the probes found. A program's field is true when it is on PATH.
 type Found struct {
 	Platform Platform
@@ -85,6 +92,12 @@ type Found struct {
 	MergeSetting string // the project's merge setting
 	MergeAllowed bool   // MergeAllowed over the settings files
 	UserSettings string // the user's Claude Code settings file, where the fix adds MergeRule
+
+	Go           bool
+	GoCacheDir   string // the folder of go's build cache
+	GoCacheBytes int64  // its entries' size on disk
+	GoCacheErr   string // why the cache could not be read, empty when it could
+	GoCacheLimit string // the project's go_cache_gb setting
 }
 
 // Status is how a check came out.
@@ -128,6 +141,7 @@ func Checks(f Found) []Result {
 		checkPython(f), checkSha(f), checkBash(f),
 		checkCodex(f),
 		checkBinary(), checkMergeRule(f),
+		checkGoCache(f),
 	}
 }
 
@@ -381,6 +395,31 @@ func checkMergeRule(f Found) Result {
 			"add \""+MergeRule+"\" to permissions.allow in "+f.UserSettings)
 	}
 	return ok(name, "permissions.allow lets swarm.sh merge run")
+}
+
+// checkGoCache is the line on go's build cache, which grows with every build and can fill the disk. It
+// never fails doctor: a large cache is a thing to know, and only swarm-dev's own make test trims it.
+func checkGoCache(f Found) Result {
+	const name = "go cache"
+	switch {
+	case !f.Go:
+		return Result{Name: name, Status: NotNeeded, Detail: "go is not on PATH"}
+	case f.GoCacheErr != "":
+		return ok(name, "size not known, as the cache could not be read: "+f.GoCacheErr)
+	case f.GoCacheBytes == 0:
+		return ok(name, "no build cached yet in "+f.GoCacheDir)
+	}
+	detail := tidy.KBSize(f.GoCacheBytes/bytesPerKB) + " in " + f.GoCacheDir
+	limit, _ := strconv.ParseInt(f.GoCacheLimit, 10, 64)
+	switch {
+	case f.GoCacheLimit == "0":
+		detail += ", never trimmed (go_cache_gb = 0)"
+	case limit > 0 && float64(f.GoCacheBytes)/bytesPerGB > float64(limit):
+		detail += ", over go_cache_gb = " + f.GoCacheLimit + "; with no build running, go clean -cache empties it"
+	default:
+		detail += ", within go_cache_gb = " + f.GoCacheLimit
+	}
+	return ok(name, detail)
 }
 
 // firstLine is s up to its first newline, with surrounding blanks trimmed.

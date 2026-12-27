@@ -158,6 +158,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `lead_stop`: `off` lets the lead's turns end at once. It suits a lead that waits on `wait --lead`, whose drive does the steps a `/loop` did, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
 - `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `go_cache_gb`: in swarm-dev's own repo, how large Go's build cache may grow before `make test` trims it, 30 GB by default. A lower number keeps more disk free and makes builds compile again what was trimmed; `0` trims nothing. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `tidy_minutes`: how often, in minutes, the lead's drive is to tidy panes and worktrees on its own. A lower number tidies sooner and costs more tidy runs. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ## Commands
@@ -265,6 +266,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       move.go's Mover moves a file to a new name only where nothing is, as mv -n does, through a hard link
                       owner.go's OwnerStore is the store with one more method: it says whether this user owns a path, without following a last symlink
                       output.go's OutputStore is the store with one more method: it opens a file for a detached run's output, as a shell's > or >> does
+                      gocache.go's GoCacheStore is the store with three more methods: it finds Go's build cache folder without starting go, lists its entries with their size and last use, and reads the free disk
                       load.go's LoadStore is the store with one more method: it reads the 1-minute load average from the kernel, starting no process
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
@@ -340,6 +342,8 @@ On a branch with merges of `origin/main` that origin does not have yet, `scripts
 It also runs shellcheck over the shell files those merges changed, of the ones CI's shellcheck job checks, and fails on a `scripts/test-map.tsv` row that names a plain path the tree lacks, naming the row.
 A path that `origin/main`'s map names too, and `origin/main` lacks too, passes, as main maps some files it may yet gain, such as `go.sum`.
 On a branch whose only commits since origin last had it are merges of `origin/main` that git made clean, with nothing uncommitted, `scripts/select-tests.sh --run` runs no test file and says why: push the merge at once and let CI test it.
+Before its first test file, `make test` trims Go's build cache once it is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free: the longest unused entries go first, and any used in the last 2 hours stay.
+It prints what it freed and adds a `go-cache-trim` line to `.swarm/events.tsv`; `tests/go_cache_trim_test.sh` holds it.
 On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
 Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.

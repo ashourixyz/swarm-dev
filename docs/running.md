@@ -198,11 +198,13 @@ It prints one line per check, in this order:
     It ends by saying that `codex exec review` never searches.
 - The swarm binary: swarm.sh fetches or builds it before any command runs, so doctor runs in it. A fetch that fails stops swarm.sh with its `binary:` line first, as [First run](#first-run) says.
 - The merge rule: with `merge = agent`, Claude Code's settings allow `swarm.sh merge`, as `swarm.sh init` checks it.
+- Go's build cache, with `go` on PATH: its size and folder, and whether it is over `go_cache_gb`. A large cache can fill the disk, but it is never `missing:`, and doctor trims nothing.
+  Only swarm-dev's own `make test` trims it ([Test tooling](#test-tooling)). In another project, `go clean -cache` empties it; run that with no build going, as it can fail one.
 
 Each line is `ok: <check>: <what it found>` or `missing: <check>: <what it is for>. Fix: <command>`.
 The fix command fits the machine: brew's when `brew` is on PATH, else apt's when `apt-get` is, else the project's own install link.
 Where apt has no package, the line gives the project's own install command or page, such as herdr's install script.
-An optional check says it is not needed: `ok: codex: not needed (codex = off)` with `codex = off`, and the merge rule's line under `merge = human`.
+An optional check says it is not needed: `ok: codex: not needed (codex = off)` with `codex = off`, the merge rule's line under `merge = human`, and the Go cache's with no `go` on PATH.
 doctor exits 0 when no line is `missing:`, and 1 otherwise.
 It installs nothing, and never changes Claude Code's settings or trust.
 It writes no file; the gh shim logs its `gh auth status` call in `.swarm/gh-calls.tsv`, as it logs every gh call.
@@ -396,6 +398,9 @@ claude plugin update swarm-dev@swarm-dev-pre
 - `make test` stops a test file that runs past `TEST_FILE_TIMEOUT` seconds (600 unless set, three times that for the files in `SLOW`) and fails it as
   `TIMEOUT <file> after <n>s`, with the file's last 20 lines of output. It also adds a `reap` line naming the file to `.swarm/events.tsv`, beside `test-runs.tsv`; `codex-review` writes one too when it stops a codex that ran past `codex_minutes`.
 - In swarm-dev's own repo, `make test` first times a few process starts. Where the median is over 0.5 s, such as while a virus scanner checks each start, it prints that, then runs the same files through `make test-docker` when docker answers. With no docker it gives each file three times its `TEST_FILE_TIMEOUT`. `SWARM_SLOW_CHECK=off` skips the check.
+- In swarm-dev's own repo, `make test` checks the free disk and Go's build cache before its first test file. Once the cache is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free, it removes the longest unused entries and prints what it freed:
+  `go cache: 41.2 GB in <folder>, over go_cache_gb = 30: freed 18.7 GB (210334 entries, the longest unused first), leaving 22.5 GB`.
+  It adds that line to `.swarm/events.tsv` as a `go-cache-trim` line. An entry used in the last 2 hours stays, since a build going now may be reading it.
 - `make test` and `scripts/test.sh` refuse to run under codex, where `CODEX_SANDBOX` or
   `CODEX_THREAD_ID` is set.
 - Each `make test` run adds a start line and an end line to the main checkout's `.swarm/test-runs.tsv`: its times, `JOBS`, filter, branch, load, CPUs, the other runs going (load, CPUs and runs read again at the end) and its exit status. A run killed with KILL writes no end line, so the next run writes one for it: status 137, with `-` for the end time, seconds, load, CPUs and other runs, which nobody measured. `swarm.sh flow` leaves it out, as it does every run with a status of 128 or more. `flow` reads the file in its `test_runs` section: the full runs by how many ran at once, and the median and p90 seconds of builders' runs on `story/*` branches. The section's `timeouts` column counts the test files that ran past `TEST_FILE_TIMEOUT` in the window, from `make test`'s `reap` lines (not `codex-review`'s).

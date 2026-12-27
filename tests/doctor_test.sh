@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # doctor_test.sh — swarm.sh doctor on a stand-in machine. PATH holds every program of the real one but
-# those doctor checks (claude, herdr, gh, codex, python3, sha256sum, shasum, git, bash, brew, apt-get),
+# those doctor checks (claude, herdr, gh, codex, python3, sha256sum, shasum, git, bash, brew, apt-get, go),
 # and each case adds those back, as stubs or links to the real ones, leaving out the one it tests.
 # With everything there, every line is ok and doctor exits 0. With one piece missing, doctor prints that
 # check's missing: line, with its install or fix command, and exits 1. Each check has its case. With
 # codex = off and no codex, doctor exits 0 and prints codex as not needed. The install lines follow the
-# package manager on PATH: brew, else apt-get, else a link. doctor writes nothing in the home or the
-# project.
+# package manager on PATH: brew, else apt-get, else a link. The go cache line gives the size of the build
+# cache GOCACHE names, and none with no go. doctor writes nothing in the home or the project.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -28,7 +28,7 @@ has() {
 # want — W is stdin, less its last newline (bash 3.2 misparses a heredoc with a quote inside $(...)).
 want() { IFS= read -r -d '' W || true; W="${W%$'\n'}"; }
 
-CHECKED="claude herdr gh codex python3 sha256sum shasum git bash brew apt-get"
+CHECKED="claude herdr gh codex python3 sha256sum shasum git bash brew apt-get go"
 
 # The stand-in system: a link to the first of each program on PATH, but those doctor checks and the
 # gh shim's folders.
@@ -57,9 +57,9 @@ printf '#!/bin/sh\n[ "$*" = --version ] && { cat "%s/python-version"; exit 0; }\
 printf '#!/bin/sh\n[ "$*" = --version ] && { cat "%s/herdr-version"; exit 0; }\nexit 1\n' "${ROOT}" > "${PIECES}/herdr"
 # shellcheck disable=SC2016 # the stub's own $(...), which runs when the stub does
 printf '#!/bin/sh\n[ "$*" = "auth status" ] && exit "$(cat "%s/gh-auth")"\nexit 1\n' "${ROOT}" > "${PIECES}/gh"
-for n in claude codex brew apt-get; do printf '#!/bin/sh\nexit 0\n' > "${PIECES}/${n}"; done
+for n in claude codex brew apt-get go; do printf '#!/bin/sh\nexit 0\n' > "${PIECES}/${n}"; done
 # Only the stubs: a chmod through a link would reach the real program, which the test does not own.
-for n in python3 herdr gh claude codex brew apt-get; do chmod +x "${PIECES}/${n}"; done
+for n in python3 herdr gh claude codex brew apt-get go; do chmod +x "${PIECES}/${n}"; done
 
 # The home: Claude Code's config, which trusts the project, and its user settings, which hold the merge
 # rule. The project: a git repo whose origin is on GitHub, with .swarm/ there so the gh shim's log is real.
@@ -89,7 +89,7 @@ doc() {
     ln -s "${PIECES}/${n}" "${bin}/${n}"
   done
   rc=0
-  (cd "${P}" && env -u SWARM_PROJECT -u CODEX_HOME HERDR_ENV="${IN_HERDR-1}" HOME="${H}" CLAUDE_CONFIG_DIR="${CC}" PATH="${bin}:${SYS}" \
+  (cd "${P}" && env -u SWARM_PROJECT -u CODEX_HOME HERDR_ENV="${IN_HERDR-1}" HOME="${H}" CLAUDE_CONFIG_DIR="${CC}" GOCACHE="${ROOT}/gocache" PATH="${bin}:${SYS}" \
     "${BASH_BIN}" "${SWARM}" doctor > "${ROOT}/out" 2> "${ROOT}/err") || rc=$?
 }
 
@@ -120,6 +120,7 @@ ok: bash: on PATH
 ok: codex: provider not set in config.toml (codex's default), codex_web live: live (a pane codex's search; codex exec review never searches)
 ok: swarm binary: fetched or built; doctor runs in it
 ok: merge rule: permissions.allow lets swarm.sh merge run
+ok: go cache: no build cached yet in ${ROOT}/gocache
 WANT
 is "with every piece there, every line is ok" "${W}" "$(cat "${ROOT}/out")"
 is "and doctor exits 0, with nothing on stderr" "0|" "${rc}|$(cat "${ROOT}/err")"
@@ -172,6 +173,19 @@ printf 'codex = off\n' > "${P}/.claude/swarm/config"; rule ''
 doc apt-get codex
 has "with codex = off, codex is not needed" "ok: codex: not needed (codex = off)"
 has "with merge = human, the merge rule is not needed" "ok: merge rule: not needed (merge = human; an HLD that grants merge needs it)"
+is "and doctor exits 0" 0 "${rc}"
+reset
+
+# The go cache line: a 1 MB entry against the go_cache_gb default, then the setting at 0, then no go.
+mkdir -p "${ROOT}/gocache/0a"
+dd if=/dev/zero of="${ROOT}/gocache/0a/x-d" bs=1024 count=1024 2>/dev/null
+doc apt-get
+has "the go cache line gives the cache's size and folder beside go_cache_gb" "ok: go cache: 1 MB in ${ROOT}/gocache, within go_cache_gb = 30"
+printf 'codex = on\nmerge = agent\ngo_cache_gb = 0\n' > "${P}/.claude/swarm/config"
+doc apt-get
+has "with go_cache_gb = 0 it says nothing trims the cache" "ok: go cache: 1 MB in ${ROOT}/gocache, never trimmed (go_cache_gb = 0)"
+doc apt-get go
+has "with no go, the go cache is not needed" "ok: go cache: not needed (go is not on PATH)"
 is "and doctor exits 0" 0 "${rc}"
 reset
 

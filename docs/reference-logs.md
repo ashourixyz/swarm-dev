@@ -49,6 +49,10 @@ The stall rule skips those lines, because none is a sign of life.
   A conductor start writes target `conduct`, with `on=<epic>`, and `swarm.sh conduct` writes its own `conduct` line too.
   The merge that follows a held review pass's review writes a line with target `merge` too; when that review failed, the merge does not run and writes none.
   The step's own `swarm.sh` command (`close`, `tell`, `finish`, `review`, `step-up`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
+- `go-cache-trim`: `make test` in swarm-dev's own repo writes one when Go's build cache was over `go_cache_gb`, or the disk nearly full ([reference-models.md § Settings](reference-models.md#settings)).
+  Its target is `-`, and its outcome is the line the run printed: the cache's size and folder, why it trimmed, and how much it freed or that nothing could go.
+  It goes to the events.tsv beside the run's `test-runs.tsv`, and its tail is `version=` alone, the one in the checkout's `.claude-plugin/plugin.json`.
+  A run that had no cause to trim, and a nested run, write none.
 - `hold`: `swarm.sh hold <slug> <why>`, a conductor's, writes one `hold` line, target the slug, outcome `ok (<why>)`.
   `hold --lead <slug> <why>` writes one with outcome `lead (<why>)`, and `hold --release <slug>` one with outcome `released`.
   A story is under the lead's hold while its last `lead` or `released` line is a `lead` one, so a conductor's `ok` line never lifts it.
