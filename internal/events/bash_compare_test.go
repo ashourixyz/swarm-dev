@@ -17,7 +17,7 @@ import (
 )
 
 // The bash this test runs beside the Go, from this package's folder: append_event's file, the
-// swarm.sh that plugin_version lives in, and the sample tests/events_tail_agents_test.sh writes back.
+// swarm.sh that plugin_version lives in, and the sample whose rows both sides write.
 const (
 	agentsSh   = "../../bin/lib/agents.sh"
 	swarmSh    = "../../bin/swarm.sh"
@@ -68,7 +68,7 @@ while [[ -e "${dir}/args.${n}" ]]; do
   printf '%s\n' "${rc}" > "${dir}/rc.${n}"; n=$((n + 1))
 done`
 
-// sampleRunner is tests/events_tail_agents_test.sh's writer over the sample in $3, after
+// sampleRunner writes the sample in $3 through append_event, after
 // plugin_version from $1 and agents.sh from $2: each row's command, target and outcome, and k=v. Each
 // call's exit status is a line on stdout.
 const sampleRunner = `set -uo pipefail

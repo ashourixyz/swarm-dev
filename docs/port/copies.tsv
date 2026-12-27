@@ -23,7 +23,6 @@ events_outcome	tests/codex_retry_test.sh	test
 events_outcome	tests/codex_test.sh	test
 events_outcome	tests/codex_unavailable_fixture.sh	test
 events_outcome	tests/escalate_triggers_test.sh	test
-events_outcome	tests/events_tail_agents_test.sh	test
 events_outcome	tests/events_tail_flow_test.sh	test
 events_outcome	tests/events_test.sh	test
 events_outcome	tests/fallback_reviewer_test.sh	test

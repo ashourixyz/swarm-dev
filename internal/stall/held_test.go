@@ -18,7 +18,7 @@ import (
 
 // The values these tests expect are what bin/lib/agents.sh's story_work_time and sign_held gave over
 // the same worktrees and events.tsv rows, with repo_dir, worktree_for and sign_blocked stubbed; the
-// sign_held polls are the SIGNS_SH cases tests/events_tail_agents_test.sh held before they moved here.
+// sign_held polls are the SIGNS_SH cases a bash test held before they moved here.
 
 const (
 	heldTestCommit   = 1700000000               // the epoch every fixture commit is made at
@@ -128,7 +128,7 @@ func heldTestIncidents(t *testing.T, dir, name string) []string {
 	return out
 }
 
-// heldTestEvents writes events_tail_agents_test.sh's sign rows to events.tsv under dir, among others
+// heldTestEvents writes the polls' sign rows to events.tsv under dir, among others
 // of other kinds and targets, each with the tail when tailed.
 func heldTestEvents(t *testing.T, dir string, tailed bool) {
 	t.Helper()

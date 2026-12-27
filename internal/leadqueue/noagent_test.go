@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	_ "time/tzdata" // the recorded zone, wherever the test runs
@@ -127,6 +128,56 @@ func TestNoAgentMatchesPython(t *testing.T) {
 	for _, want := range noAgentStoryCases {
 		if !slices.Contains(names, want) {
 			t.Errorf("noagent.json has no case %q", want)
+		}
+	}
+}
+
+// noAgentTailRows are the rows added to the v0.29.1 events.tsv sample: zzlqa, whose review agent's start
+// failed, waits on a no-agent line, and zzlqb's wait ends at a findings tell.
+const noAgentTailRows = "2026-10-29T02:00:01Z\tstory\tzzlqa\twa:pa\tok\n" +
+	"2026-10-29T02:00:02Z\treview-agent\tzzlqa\twa:pa\treview-agent: review-zzlqa did not start\n" +
+	"2026-10-29T02:00:03Z\tno-agent\tzzlqa\twa:pa\tok\n" +
+	"2026-10-29T02:00:04Z\tstory\tzzlqb\twa:pa\tok\n" +
+	"2026-10-29T02:00:05Z\tno-agent\tzzlqb\twa:pa\tok\n" +
+	"2026-10-29T02:00:06Z\ttell:findings\tzzlqb\twa:pa\tok\n"
+
+// noAgentTailLines is the no-agent table over the sample and those rows: zzep, closed at 12:14:42 and
+// named to the lead at 12:21:12, then zzlqa, still waiting an hour on.
+var noAgentTailLines = []string{
+	noAgentHeader,
+	"2026-10-27\t1\t6\t6\t0\t-",
+	"2026-10-29\t1\t60\t60\t0\tno-agent:zzlqa",
+}
+
+// If ParseEvents keeps the outcome's key=value tail, so a lead-woken line no longer names its kind,
+// this goes red: the no-agent table must be the same plain and tailed.
+func TestNoAgentTails(t *testing.T) {
+	saved := time.Local
+	time.Local = time.UTC
+	t.Cleanup(func() { time.Local = saved })
+	data, err := os.ReadFile("../../tests/fixtures/events/v0.29.1-sample.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := noAgentCase{Kinds: []string{"code"}, Stories: []string{"zzcl", "zzep", "zzlqa", "zzlqb"},
+		Alert: map[string]bool{}, Epic: map[string]string{}}
+	for line := range strings.Lines(string(data) + noAgentTailRows) {
+		slug := strings.Split(line, "\t")[2]
+		c.Alert[slug], c.Epic[slug] = slug == "zzlqa" || slug == "zzlqb", ""
+	}
+	for _, tail := range []string{"", " ~~ k=v"} {
+		lines, err := NoAgent(NoAgentInput{
+			Rows:   ParseEvents(strings.ReplaceAll(string(data)+noAgentTailRows, "\n", tail+"\n")),
+			Starts: []string{"story", "escalate", "agent", "step-up", "_step-up", "restart", "review-agent"},
+			Kinds:  c.Kinds, Since: "2026-10-01", Until: "2026-10-31",
+			Stop:  float64(time.Date(2026, 10, 29, 3, 0, 0, 0, time.UTC).Unix()),
+			Board: noAgentFakeBoard{c}, Name: noAgentFakeName,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(lines, noAgentTailLines) {
+			t.Errorf("tail %q: lines\n%q\nwant\n%q", tail, lines, noAgentTailLines)
 		}
 	}
 }

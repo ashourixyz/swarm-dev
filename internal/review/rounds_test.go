@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -163,6 +164,33 @@ func TestDeclineOnlyRoundRecorded(t *testing.T) {
 		}
 		if got != c.Want || code != c.Code {
 			t.Errorf("%s: DeclineOnlyRound gave %q exit %d, bash %q exit %d", c.Name, got, code, c.Want, c.Code)
+		}
+	}
+}
+
+// roundsTailWant is Rounds' "<round> <started>" for each target of the v0.29.1 events.tsv sample whose
+// PR is past round 1 with a review started. Every other target is on round 1 or has no review started.
+var roundsTailWant = map[string]string{"zzau": "2 2", "zzcl": "2 2", "zzep": "2 2"}
+
+// If Rounds reads the outcome with its key=value tail, so an ok findings tell no longer counts, this
+// goes red: the sample's targets past round 1 must be the same plain and tailed.
+func TestRoundsTails(t *testing.T) {
+	data, err := os.ReadFile("../../tests/fixtures/events/v0.29.1-sample.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tail := range []string{"", " ~~ k=v"} {
+		log := strings.ReplaceAll(string(data), "\n", tail+"\n")
+		st := roundsStore{files: map[string][]byte{roundsTestEvents: []byte(log)}}
+		got := map[string]string{}
+		for line := range strings.Lines(log) {
+			slug := strings.Split(line, "\t")[2]
+			if round, started := Rounds(st, roundsTestEvents, slug); round > 1 && started > 0 {
+				got[slug] = fmt.Sprintf("%d %d", round, started)
+			}
+		}
+		if !maps.Equal(got, roundsTailWant) {
+			t.Errorf("tail %q: Rounds gave %v, want %v", tail, got, roundsTailWant)
 		}
 	}
 }

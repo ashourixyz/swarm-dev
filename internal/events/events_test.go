@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 )
 
 // stamp is the time every test appends at, in a zone an hour east of UTC, so a line that kept the
@@ -370,5 +372,37 @@ func TestForbiddenWorktreeAppend(t *testing.T) {
 	}
 	if got, want := logOf(t, c.otherWorktree), stampCol+"\tcmd\ts\t%7\tok"+Sep+"version="+testVersion+"\n"; got != want {
 		t.Errorf("line\n got %q\nwant %q", got, want)
+	}
+}
+
+// If Append writes a tail that eventsoutcome does not read back, or a reader takes the tail for part of
+// the outcome, this goes red: each outcome of the v0.29.1 sample, written with k=v, must read back as
+// itself and {k: v}.
+func TestEventsReadBack(t *testing.T) {
+	dir, _ := project(t, `{}`)
+	sample := strings.Split(strings.TrimSuffix(string(readFile(t, sampleFile)), "\n"), "\n")
+	var stderr bytes.Buffer
+	a := NewVersioned(store.Files{}, dir, "", &stderr)
+	for _, line := range sample {
+		row := strings.Split(line, "\t")
+		if err := a.Append(stamp, row[1], row[2], row[4], "k=v"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("stderr %q, want nothing", stderr.String())
+	}
+	wrote := strings.Split(strings.TrimSuffix(logOf(t, dir), "\n"), "\n")
+	if len(wrote) != len(sample) {
+		t.Fatalf("%d lines written, want %d", len(wrote), len(sample))
+	}
+	for i, line := range wrote {
+		row, want := strings.Split(line, "\t"), strings.Split(sample[i], "\t")[4]
+		if got := eventsoutcome.Outcome(row); got != want {
+			t.Errorf("line %d: outcome %q, want %q", i+1, got, want)
+		}
+		if got := eventsoutcome.Fields(row); !maps.Equal(got, map[string]string{"k": "v"}) {
+			t.Errorf("line %d: fields %v, want k=v alone", i+1, got)
+		}
 	}
 }

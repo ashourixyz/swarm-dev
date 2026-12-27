@@ -17,8 +17,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/events"
 )
 
-// roundsTestTails is the fixture: tests/fixtures/events/v0.29.1-sample.tsv, then the rows
-// tests/events_tail_agents_test.sh adds to it, then rows for each kind of findings tell findings_told
+// roundsTestTails is the fixture: tests/fixtures/events/v0.29.1-sample.tsv, then a few
+// rows a bash test added to it, then rows for each kind of findings tell findings_told
 // tells apart (zztold), a slug with no build start (zznostart) and one stepped up (zzstepped).
 const roundsTestTails = "testdata/tails.tsv"
 
