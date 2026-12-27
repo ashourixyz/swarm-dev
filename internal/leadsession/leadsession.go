@@ -1,6 +1,6 @@
 // Package leadsession tells the lead's session from any other, as hooks/lead-session.sh's lead_project
-// did in bash: swarm.sh's lead_caller asks it through the binary's _lead-project entry, and lead-stop.sh's
-// _lead-stop and user-caught-reminder.sh's _user-caught-reminder call it in-process.
+// did in bash: swarm.sh's lead_caller asks it through the binary's _lead-project entry, and lead_rename's
+// _lead-rename, lead-stop.sh's _lead-stop and user-caught-reminder.sh's _user-caught-reminder call it in-process.
 package leadsession
 
 import (

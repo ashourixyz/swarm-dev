@@ -4,7 +4,7 @@ status: ready
 epic: port-frame
 port: true
 depends_on: []
-touches: [cmd/swarm/usage.go, cmd/swarm/usage.txt, cmd/swarm/usage_test.go, cmd/swarm/main.go:no-entry line, cmd/swarm/frame_test.go:TestUnknownNameExits2, bin/swarm.sh:usage header, bin/swarm.sh:dispatch fallback arm, tests/diff_fixtures_cmds.sh:unknown command fixtures]
+touches: [cmd/swarm/usage.go, cmd/swarm/usage.txt, cmd/swarm/usage_test.go, cmd/swarm/main.go:no-entry line, cmd/swarm/frame_test.go:TestUnknownNameExits2, bin/swarm.sh:usage header, bin/swarm.sh:dispatch fallback arm, tests/diff_fixtures_cmds.sh:unknown command fixtures, tests/binary_build_test.sh:usage.txt rebuild case, tests/binary_dispatch_test.sh:names with no entry, tests/diff_fixtures_unknown.sh]
 estimate_lines: 130
 easy: true
 ---

@@ -413,6 +413,8 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ignores SIGQUIT for `_clean-env` when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
   `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
+  `signals.go` also ignores SIGQUIT for `_lead-rename` when it starts with SIGINT ignored, for the same reason.
+  `_lead-rename` runs `signalsWaitCatch` too, so a TERM, HUP or INT kills its herdr call in flight and records nothing; `TestLeadRenameSignal` in `cmd/swarm/lead_rename_test.go` holds it.
   `signals.go` also ignores SIGQUIT for `agent` and `_start-agent` when they start with SIGINT ignored, once the start's Claude Code check has run, so each herdr a start runs from a background job (codex-review's fallback reviewer) holds the signals it held under bash.
   `signals.go` also ignores SIGQUIT for `review-agent` from its start when it starts with SIGINT ignored, so each program a review start runs from wait --lead's restart holds both ignored, as under bash.
   `signals.go` also holds this system's numbers for the four signals that stop a process, which `_kill-check` refuses a kill to send.
@@ -425,6 +427,7 @@ Development rules for anyone, agent or person, working in this repository:
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
   `signals.go` also gives `bridge.go`'s detached start (`bridgeStart`) a session of its own (`signalsSessionAttr`), as `setsid` does, so a fix-main or review-agent run outlives the wait --lead that started it; the store opens the file that gets its output.
   `signals.go` also holds upgrade's stops and its worker's start: `upgradeSignals` sends every TERM, INT and HUP on a channel, but leaves one the run started with ignored ignored, and the detached worker (`cmd/swarm/upgrade_start.go`) starts under `workerStartSignals`, with INT at its default.
+  `signals.go` also holds `frameStop`, which ends a logged command and every process under it on TERM, HUP or INT, as bash's `main_signal` does; an entry that armed its own stop gets the signals instead, and nothing runs `frameStop` until the `frame-events-go` story.
   Nor does wiring import `crypto/rand`, except `cmd/swarm/agent.go`, which mints a Claude agent's session id.
   Nor does it import `os/user`, except `cmd/swarm/guard.go`, which looks up a user's home folder for the guard's rules.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
