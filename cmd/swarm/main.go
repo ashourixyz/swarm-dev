@@ -10,6 +10,10 @@ import (
 	"os"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/runtimes"
 )
 
 // exitUsage is the exit code of a run that does nothing: a name with no entry, or an entry that needs
@@ -29,7 +33,7 @@ func main() {
 
 // run runs the entry of table that args[0] names, with the rest of args as its arguments, and returns
 // its exit code. A name with no entry, and an entry that needs the frame when c has none, fail with one
-// line and exitUsage.
+// line and exitUsage. A timed entry's run that exits 0 logs its run-times row (mainTimed).
 func run(table map[string]entry, args []string, c *call) int {
 	name := ""
 	if len(args) > 0 {
@@ -42,5 +46,23 @@ func run(table map[string]entry, args []string, c *call) int {
 	if e.needsFrame && c.frame.project == "" {
 		return c.die(exitUsage, name+" needs the frame bin/swarm.sh sets up: run it through bin/swarm.sh")
 	}
+	if e.timed {
+		return mainTimed(name, e, c)
+	}
 	return e.run(c)
+}
+
+// mainTimed runs e, the entry named name, and logs its row in the project's .swarm/run-times.tsv
+// (internal/runtimes). It marks this process's environment first, so a status or next that anything
+// under this run starts logs no row of its own; an agent's start drops the mark (internal/agentenv).
+// A store that cannot read the load runs e with no row, as no timing ever fails a run.
+func mainTimed(name string, e entry, c *call) int {
+	nested := os.Getenv(agentenv.SwarmRunTimed) != ""
+	_ = os.Setenv(agentenv.SwarmRunTimed, "1") // fails only for a name no system takes
+	st, ok := c.store.(iface.LoadStore)
+	if !ok {
+		return e.run(c)
+	}
+	return runtimes.Run(name, c.frame.project, runtimes.Deps{Nested: nested, Store: st, Now: clock.Real},
+		func() int { return e.run(c) })
 }

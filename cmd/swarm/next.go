@@ -92,7 +92,7 @@ const (
 )
 
 func init() {
-	register("next", entry{needsFrame: true, run: nextCmd})
+	register("next", entry{needsFrame: true, timed: true, run: nextCmd})
 }
 
 // nextSnap is the store next's readers read through: each story, epic and HLD file under the board,

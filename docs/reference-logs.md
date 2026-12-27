@@ -245,11 +245,11 @@ unchanged.
 
 **The run-times log.** Each `status` and `next` run appends one row to
 `.swarm/run-times.tsv`: when it started (UTC), the command, the seconds it took (to the millisecond)
-and the 1-minute load average at its start (`-` when `uptime` gives none). Nothing else writes
+and the 1-minute load average at its start (`-` when the system gives none). Nothing else writes
 there: `_step`, which the lead's stop hook runs, and the polls of `wait --lead` read the board as
 `next` does but log no row. A `swarm.sh` run under a timed one logs none, so a run is one row. A run
-that fails logs none, nor does a project with no `.swarm/` yet. A clock or a write that fails never
-fails the command. Rows a log holds from before `dash` was deleted count nowhere. `flow`'s `run_times` section reads it.
+that fails logs none, nor does a project with no `.swarm/` yet. A load read or a write that fails
+never fails the command. Rows a log holds from before `dash` was deleted count nowhere. `flow`'s `run_times` section reads it.
 
 `swarm.sh outcomes [--since YYYY-MM-DD]` joins the logs per build. It prints one TSV row for each
 builder in `.swarm/agents.tsv` with the story's slug, kind and risk, the model and effort, the cost

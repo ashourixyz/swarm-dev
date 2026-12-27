@@ -555,8 +555,6 @@ session_mtime() {
 # Reads) reads them. With no binary, binary_run's die ends only the subshell, which prints nothing.
 stall_reads() { ( binary_run _stall-reads "$1" "$2" ); }
 
-# now_ms — the time in milliseconds (bash 3.2 has no EPOCHREALTIME).
-now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 # scaled <seconds> — <seconds> times SWARM_SLEEP_SCALE (default 1; make test sets 0.01, and swarm.sh
 # checks it at startup), to the millisecond, but at least a tenth of a second, so no scaled poll (nap,
 # merge's CI reads) comes near a busy one. nap <seconds> — sleep that long.

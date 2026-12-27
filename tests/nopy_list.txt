@@ -43,6 +43,7 @@ merge_money_hold python3 sed perl curl
 merge_elsewhere python3 sed perl curl
 merge_red_main python3 perl curl
 reader_plugin_body python3 awk sed perl
+run_times_body python3 awk sed perl curl uptime date
 version_body python3 awk sed perl curl
 update_body python3 awk sed perl curl
 upgrade_body python3 awk sed perl curl

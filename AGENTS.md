@@ -262,6 +262,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       move.go's Mover moves a file to a new name only where nothing is, as mv -n does, through a hard link
                       owner.go's OwnerStore is the store with one more method: it says whether this user owns a path, without following a last symlink
                       output.go's OutputStore is the store with one more method: it opens a file for a detached run's output, as a shell's > or >> does
+                      load.go's LoadStore is the store with one more method: it reads the 1-minute load average from the kernel, starting no process
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
