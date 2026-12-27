@@ -1762,7 +1762,9 @@ Each upgrade starts with no `SWARMDEV_` variable, so it runs the new version's b
 An agent's project is the `SWARM_PROJECT`
 its restore wrapper sets, so a builder of an external board counts; with no wrapper, it is the
 project its folder is in, and with no agent in herdr's list, or a list it can't read, this project,
-with a warning saying why. Last, moved or not, it asks you to restart the lead session (`/exit`,
+with a warning saying why.
+A session with a restore data file (`<session>.restore`) has its project read from there, in place of the wrapper.
+Last, moved or not, it asks you to restart the lead session (`/exit`,
 then `claude --continue`) in this project and in every project it found. The update is global, Claude Code loads
 a plugin's hooks only at startup, and until a lead restarts, the `swarm.sh` on its PATH is the old
 one. When CI on the base is not green, the release can't be confirmed or the update fails, it prints

@@ -16,6 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 	"github.com/redscaresu/swarm-dev/internal/report"
+	"github.com/redscaresu/swarm-dev/internal/restart"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 	"github.com/redscaresu/swarm-dev/internal/upgradestate"
 )
@@ -35,20 +36,6 @@ const backlogEpic = "backlog"
 
 // conductorPrefix starts a conductor's name, before its epic.
 const conductorPrefix = "conduct-"
-
-// The resume command's lines, as resume_file writes them: python3 -I <dir>/<session>.py, then
-// claude --resume <session>, one word a line, and the place of each word restart_session reads.
-const (
-	resumeLines   = 6
-	resumePython  = "python3 -I"
-	resumeClaude  = "claude --resume"
-	resumeArgv    = ".argv"
-	resumeScript  = ".py"
-	resumeProgram = 0 // python3, then -I
-	resumeFile    = 2 // <dir>/<session>.py
-	resumeCommand = 3 // claude, then --resume
-	resumeSession = 5
-)
 
 // Input names what the check reads. Paths are files bash wrote or keeps; Claude is "" when bash's
 // read of `claude agents --json` failed or ran past its deadline, so no session reads gone.
@@ -200,38 +187,8 @@ func (c *check) sid(name, pane string) (sid, rec string) {
 	return upgradestate.SidOf(c.herdr[pane], rec, c.resumed), rec
 }
 
-// resumed is restart_session: the session rec's resume command (<ResumeDir>/<rec>.argv) resumes, when
-// its lines are resume_file's shape. Lines are read as bash's read loop reads them: a last one with
-// no newline is not read. The script's path is compared as bash spells it, ResumeDir and a slash
-// joined as text, never cleaned: a ResumeDir that ends in a slash gives a // that resume_file writes too.
-func (c *check) resumed(rec string) (string, bool) {
-	base := c.in.ResumeDir + "/" + rec
-	data, err := c.st.ReadFile(base + resumeArgv)
-	if err != nil {
-		return "", false
-	}
-	a := strings.Split(strings.ReplaceAll(string(data), "\x00", ""), "\n")
-	a = a[:len(a)-1]
-	if len(a) < resumeLines || a[resumeProgram]+" "+a[resumeProgram+1] != resumePython ||
-		a[resumeFile] != base+resumeScript || a[resumeCommand]+" "+a[resumeCommand+1] != resumeClaude || // outcome-scan: ok it reads a resume command's <session>.argv, not events.tsv
-		!sessionWord(a[resumeSession]) {
-		return "", false
-	}
-	return a[resumeSession], true
-}
-
-// sessionWord reports whether s matches ^[A-Za-z0-9-]+$.
-func sessionWord(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if !alnum(s[i]) && s[i] != '-' {
-			return false
-		}
-	}
-	return true
-}
+// resumed is restart_session: the session rec's resume command (<ResumeDir>/<rec>.argv) resumes.
+func (c *check) resumed(rec string) (string, bool) { return restart.Session(c.st, c.in.ResumeDir, rec) }
 
 // alnum reports whether b is an ASCII letter or digit.
 func alnum(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' }
