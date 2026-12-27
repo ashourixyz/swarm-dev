@@ -94,6 +94,9 @@ type RouteArgs struct {
 type RouteDeps struct {
 	// Caller is merge_caller: why this pane may not merge, "" when it may; ok false when it failed.
 	Caller func(url, only string) (why string, ok bool)
+	// Superseded is the line to refuse with when another lead took over from this session, "" when none
+	// did. RouteStart calls it once Caller passes, before the claim; nil checks nothing.
+	Superseded func() string
 	// Waiter, Pid and Command are the claim's: the PR is claimed for Pid (bash's $$), naming Command,
 	// merge's own command line, or routeCommand when it is "".
 	Waiter  Waiter
@@ -210,12 +213,16 @@ parse:
 	return a, target, ""
 }
 
-// RouteStart is merge_pr's front after the parse, up to the money hold: merge_caller, then the claim,
-// so a pane refused claims nothing, then the PR read, then the pin. Each refusal ends it.
+// RouteStart is merge_pr's front after the parse, up to the money hold: merge_caller, then Superseded,
+// which bash never had, then the claim, so a pane or a superseded lead refused claims nothing on any
+// route, then the PR read, then the pin. Each refusal ends it.
 func RouteStart(d RouteDeps, a RouteArgs) RouteStarted {
 	why, ok := d.Caller(a.URL, a.Only)
 	if !ok {
 		why = "cannot tell whose pane this is"
+	}
+	if why == "" && d.Superseded != nil {
+		why = d.Superseded()
 	}
 	if why != "" {
 		return RouteStarted{Since: routeNoTarget, Why: why}

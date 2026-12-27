@@ -132,6 +132,7 @@ func (m *mergeRun) routeDeps(ctx context.Context) merge.RouteDeps {
 	paths, _ := f.boardPaths()
 	return merge.RouteDeps{
 		Caller: m.caller, Waiter: m.wait, Pid: m.ppid, Command: os.Getenv(stateCallLineVar),
+		Superseded: func() string { return nextLeadSuperseded(c, mergeName, nextLeadPs(c)) },
 		Gh: func(args ...string) ([]byte, bool) {
 			r := mergeHost.Run(ctx, args...)
 			_, _ = c.stderr.Write(r.Stderr)
