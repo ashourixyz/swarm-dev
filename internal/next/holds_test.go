@@ -14,11 +14,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/base"
+	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/hold"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // The folders and files under testdata/holds/. record.sh says how the project is built from them, and
@@ -441,5 +443,70 @@ func TestWorkLeftLeadOnly(t *testing.T) {
 		if n != want {
 			t.Errorf("%s: AgentWorkCount %d, want %d", epic, n, want)
 		}
+	}
+}
+
+// If a line for a hold an --asked-file run went past read as a refusal, no review agent would own a PR
+// whose run then stopped with no other line: red.
+func TestHoldsAskedLiftLines(t *testing.T) {
+	d := holdsTestProject(t)
+	dir := d.Graph.Reader.ProjectDir
+	log := events.New(store.Files{}, dir, dir, os.Stderr)
+	for _, line := range []string{merge.AskedMoneyLine("asked-1"), merge.AskedProtectedLine("asked-1", "hooks/x.sh")} {
+		for outcome, want := range map[string]bool{"held: asked-1 costs money; the user merges it": true, line: false} {
+			if err := log.Append(time.Unix(0, 0), holdEvMerge, "asked-1", outcome, merge.AskedField("merge it")); err != nil {
+				t.Fatal(err)
+			}
+			got, err := d.MergeRefused("asked-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != want {
+				t.Errorf("%q as the last merge line: MergeRefused = %v, want %v", outcome, got, want)
+			}
+		}
+	}
+}
+
+// If the words the user typed for merge --asked-file reached the outcome, a PR the user asked for would
+// read as a refused merge, and no review agent would own it: red. Each line goes through the events
+// writer and is read back from the file, and the same words written as the outcome do read so.
+func TestHoldsAskedWords(t *testing.T) {
+	d := holdsTestProject(t)
+	dir := d.Graph.Reader.ProjectDir
+	log := events.New(store.Files{}, dir, dir, os.Stderr)
+	refused := func(fields ...string) bool {
+		t.Helper()
+		if err := log.Append(time.Unix(0, 0), holdEvMerge, "asked-1", fields[0], fields[1:]...); err != nil {
+			t.Fatal(err)
+		}
+		got, err := d.MergeRefused("asked-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	for _, words := range []string{"the user merges it", "it waits on the user's merge", "check it by hand", "an epic with no ticket"} {
+		if refused(holdEvOK, merge.AskedField(words)) {
+			t.Errorf("%q in the asked field: MergeRefused = true, want false", words)
+		}
+		if !refused(words) {
+			t.Errorf("%q as the outcome: MergeRefused = false, want true", words)
+		}
+	}
+}
+
+// If merge's line for going past the no-grant hold read as a refused merge, no review agent would own a PR
+// whose last merge line it is: red. It goes through the events writer and is read back from the file.
+func TestHoldsAskedGrantLine(t *testing.T) {
+	d := holdsTestProject(t)
+	dir := d.Graph.Reader.ProjectDir
+	log := events.New(store.Files{}, dir, dir, os.Stderr)
+	line := merge.AskedGrantLine("asked-1")
+	if err := log.Append(time.Unix(0, 0), holdEvMerge, "asked-1", line, merge.AskedField("merge it")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := d.MergeRefused("asked-1"); got || err != nil {
+		t.Errorf("%q as the last merge line: MergeRefused = %v, %v, want false", line, got, err)
 	}
 }

@@ -60,7 +60,8 @@ type ProtectedHoldPR struct {
 	Files     string
 	// Kept says story_files kept the files for the grant's hold (GuardFiles.Grant set): on the story
 	// route and --lead under merge = human, whatever merge_protected says.
-	Kept bool
+	Kept  bool
+	Asked bool // an --asked-file run: the user asked for this PR's merge
 }
 
 // ProtectedHoldIO is what the hold reads and writes, each called in bash's order and only where bash
@@ -91,7 +92,9 @@ type ProtectedHoldOutcome struct {
 // The paths, each line's past its first space (cut -f2-), are read in any case of letters (Protected),
 // and merge_protected lifts those Unlifted drops. A PR whose protected paths are all lifted prints and
 // logs its first one with the setting, and goes on; a PR with one that is not is held, naming the first
-// such path. Each verdict is recorded on the item in review (protectedHoldNote), and a pass drops it.
+// such path. With Asked every path found is lifted, whatever merge_protected says, and AskedProtectedLine
+// is the one line. The two unreadable holds stand, and so does the hold on a path that is protected only
+// because the own-repo read had no answer (protectedHoldOwnNote). Each verdict is recorded on the item in review (protectedHoldNote), and a pass drops it.
 func ProtectedHold(pr ProtectedHoldPR, io ProtectedHoldIO) ProtectedHoldOutcome {
 	if pr.FilesExit != 0 {
 		first, _, _ := strings.Cut(pr.Files, "\n")
@@ -106,9 +109,15 @@ func ProtectedHold(pr ProtectedHoldPR, io ProtectedHoldIO) ProtectedHoldOutcome 
 	}
 	found := Protected(protectedHoldPaths(pr.Files), protectedHoldState(answer), true)
 	held := Unlifted(found, pr.Setting)
+	if pr.Asked {
+		held = slices.DeleteFunc(slices.Clone(held), func(path string) bool { return protectedHoldOwnNote(pr.Repo, path, answer) == "" })
+	}
 	if len(found) > 0 && len(held) == 0 {
 		protectedHoldNote(pr, io, "")
 		line := "protected path: " + found[0] + ", merged under merge_protected = " + pr.Setting
+		if pr.Asked {
+			line = AskedProtectedLine(pr.Target, found[0])
+		}
 		io.Say(line)
 		io.Event([]string{protectedHoldEventKind, pr.Target, line})
 		return ProtectedHoldOutcome{}
@@ -203,12 +212,18 @@ type ProtectedHoldGrantReads struct {
 // ProtectedHoldGrant is merge_pr's grant step under merge = human: merge_grant, then the protected hold
 // on the files story_files kept for it (grant_protected), under every merge_protected value, then the
 // money hold. So a protected path the grant read missed, written in another case of letters, waits on
-// the user unless merge_protected lifts it. A PR no grant covers is refused as such
+// the user unless merge_protected or Asked lifts it. A PR no grant covers is refused as such
 // (protectedHoldGrantWhy), with no hold= field, and its protected hold never runs, so it never logs a
-// lifted line.
+// lifted line. Under Asked such a PR says and logs AskedGrantLine and goes on to the holds after it; one
+// whose head or base moved off the pin is refused all the same.
 func ProtectedHoldGrant(pr ProtectedHoldPR, reads ProtectedHoldGrantReads, io ProtectedHoldIO) ProtectedHoldOutcome {
-	if why := protectedHoldGrantWhy(pr, reads); why != "" {
-		return ProtectedHoldOutcome{Refusal: why}
+	if why, moved := protectedHoldGrantWhy(pr, reads); why != "" {
+		if moved || !pr.Asked {
+			return ProtectedHoldOutcome{Refusal: why}
+		}
+		line := AskedGrantLine(pr.Target)
+		io.Say(line)
+		io.Event([]string{protectedHoldEventKind, pr.Target, line})
 	}
 	if pr.Kept {
 		if out := ProtectedHold(pr, io); out.Refusal != "" {
@@ -223,29 +238,29 @@ func ProtectedHoldGrant(pr ProtectedHoldPR, reads ProtectedHoldGrantReads, io Pr
 // HLD over it at the pinned head and base grants merge. A PR whose head or base moved, one whose HLD
 // cannot be told, an HLD whose grants: cannot be read, and an HLD whose grants do not hold the word
 // merge (merges is not it) each wait, saying which. So does a PR under no HLD, naming Find's reason
-// when that is a protected path (protectedHoldWaitsFor).
-func protectedHoldGrantWhy(pr ProtectedHoldPR, reads ProtectedHoldGrantReads) string {
+// when that is a protected path (protectedHoldWaitsFor). moved says why names a moved head or base.
+func protectedHoldGrantWhy(pr ProtectedHoldPR, reads ProtectedHoldGrantReads) (why string, moved bool) {
 	hld, held, protected, err := reads.HLD()
-	var moved *PRHLDMoved
+	var off *PRHLDMoved
 	switch {
-	case errors.As(err, &moved) && moved.Head != pr.Head:
-		return "the head of " + pr.URL + " is " + protectedHoldShort(moved.Head) + ", not " + protectedHoldShort(pr.Head) +
-			", so no grant covers it: review the new head"
-	case errors.As(err, &moved):
-		return "the base of " + pr.URL + " is " + moved.Base + ", not " + pr.Base + ", so no grant covers it: review it against " + moved.Base
+	case errors.As(err, &off) && off.Head != pr.Head:
+		return "the head of " + pr.URL + " is " + protectedHoldShort(off.Head) + ", not " + protectedHoldShort(pr.Head) +
+			", so no grant covers it: review the new head", true
+	case errors.As(err, &off):
+		return "the base of " + pr.URL + " is " + off.Base + ", not " + pr.Base + ", so no grant covers it: review it against " + off.Base, true
 	case err != nil:
-		return "cannot tell which HLD " + pr.URL + " is under, so it waits on the user's merge"
+		return "cannot tell which HLD " + pr.URL + " is under, so it waits on the user's merge", false
 	case hld == "":
-		return protectedHoldWaitsFor(pr.URL, held, protected)
+		return protectedHoldWaitsFor(pr.URL, held, protected), false
 	}
 	grants, err := reads.Grants(hld)
 	if err != nil {
-		return "the grants: of " + hld + " cannot be read, so " + pr.URL + " waits on the user's merge"
+		return "the grants: of " + hld + " cannot be read, so " + pr.URL + " waits on the user's merge", false
 	}
 	if !slices.Contains(grants, protectedHoldGrantMerge) {
-		return protectedHoldWaitsFor(pr.URL, "", false)
+		return protectedHoldWaitsFor(pr.URL, "", false), false
 	}
-	return ""
+	return "", false
 }
 
 // protectedHoldWaitsFor is merge_grant's line for a PR no HLD grant covers: under no HLD for a protected

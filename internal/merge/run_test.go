@@ -29,6 +29,7 @@ var runHolds = map[string]string{
 // as it merges, and an enqueue as it enqueues, but a release's.
 type runStub struct {
 	route, merge, admin, queue string
+	asked                      func() bool
 	refuse, landed             map[string]string
 	draftOut                   string
 	draftFails, refuseClaimed  bool
@@ -90,7 +91,7 @@ func (b *runStub) branch(name string, free bool) (landed, why string) {
 
 func (b *runStub) steps() RunSteps {
 	return RunSteps{
-		Merge: b.merge, MergeAdmin: b.admin,
+		Merge: b.merge, MergeAdmin: b.admin, Asked: b.asked,
 		Record: func(command, target, outcome string, fields ...string) {
 			b.records = append(b.records, append([]string{command, target, outcome}, fields...))
 		},
@@ -120,6 +121,7 @@ func (b *runStub) steps() RunSteps {
 		CostsNote:    b.note("costs-note"),
 		PullForward:  b.note("pull-forward"),
 		HeadCheck:    b.refuser("head"),
+		AskedPlugin:  b.refuser("asked-plugin"),
 		StoryFiles:   b.holder("story-files"),
 		EpicGuard:    b.refuser("epic-guard"),
 		DroppedHold:  b.holder("dropped"),
@@ -336,6 +338,75 @@ func TestRunRefusalAtEachStep(t *testing.T) {
 					t.Errorf("got exit %d, die %q, lock held %v; want 1, %q, freed", code, die, b.locked, "merge: "+why)
 				}
 			})
+		}
+	}
+}
+
+// If an --asked-file run skips the plugin step or runs it anywhere but between the head check and the
+// story's files, skips the costs check or runs it anywhere but right before the method read, a run with none
+// runs either, or Asked is called before the parse that answers it, its row goes red. So does a refusal at
+// the plugin step that lets a later step run, carries a hold field or keeps the claim.
+func TestRunAskedPlugin(t *testing.T) {
+	const why = "no: asked-plugin"
+	for _, c := range runCases {
+		if c.route != "" {
+			continue // RouteParse takes --asked-file on the story route alone
+		}
+		with := strings.Replace(c.want, " head ", " head asked-plugin ", 1)
+		with = strings.Replace(with, " methods ", " board-costs methods ", 1)
+		b := c.stub()
+		parsed := func() bool { return slices.Contains(b.calls, "parse") }
+		for _, a := range []struct {
+			name  string
+			asked func() bool
+			want  string
+		}{
+			{"asked", parsed, with},
+			{"not asked", func() bool { return false }, c.want},
+			{"nil Asked", nil, c.want},
+		} {
+			t.Run(c.name+" "+a.name, func(t *testing.T) {
+				b = c.stub()
+				b.asked = a.asked
+				b.run()
+				if got := strings.Join(b.calls, " "); got != a.want {
+					t.Errorf("calls:\n got  %s\n want %s", got, a.want)
+				}
+			})
+		}
+		t.Run(c.name+" refused", func(t *testing.T) {
+			b = c.stub()
+			b.asked, b.refuse["asked-plugin"] = parsed, why
+			code, die := b.run()
+			before, _, _ := strings.Cut(with, " story-files")
+			if got, want := strings.Join(b.calls, " "), before+" release-claim"; got != want {
+				t.Errorf("calls:\n got  %s\n want %s", got, want)
+			}
+			if want := [][]string{{"merge", runSlug, why}}; !reflect.DeepEqual(b.records, want) || code != 1 || die != "merge: "+why {
+				t.Errorf("got records %q, exit %d, die %q; want %q, 1", b.records, code, die, want)
+			}
+		})
+	}
+}
+
+// If an --asked-file run lets a PR whose diff changes a costs: line go on to the merge, or records the
+// refusal with no hold=money, its row goes red. If its steps drop port_unlisted, the first check does.
+func TestRunAskedCosts(t *testing.T) {
+	for _, merge := range []string{"agent", "human"} {
+		b := newRunStub("", merge, "off", "no")
+		b.asked, b.refuse["board-costs"] = func() bool { return true }, "held: it changes a costs: line"
+		code, die := b.run()
+		if slices.Contains(b.calls, "methods") || slices.Contains(b.calls, "direct") {
+			t.Errorf("merge = %s: calls %q go on past the costs check", merge, b.calls)
+		}
+		if want := [][]string{{"merge", runSlug, "held: it changes a costs: line", "hold=money"}}; !reflect.DeepEqual(b.records, want) || code != 1 || die == "" {
+			t.Errorf("merge = %s: got records %q, exit %d, die %q; want %q, 1", merge, b.records, code, die, want)
+		}
+		b = newRunStub("", merge, "off", "no")
+		b.asked = func() bool { return true }
+		b.run()
+		if !slices.Contains(b.calls, "board-costs") || !slices.Contains(b.calls, "port-unlisted") {
+			t.Errorf("merge = %s: calls %q lack the costs check or port_unlisted", merge, b.calls)
 		}
 	}
 }

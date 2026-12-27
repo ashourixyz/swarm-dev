@@ -8,6 +8,8 @@ Part of [the reference](reference.md), which lists every section and the file th
 Only the read-only commands are exempt (`READ_ONLY_COMMANDS` in `bin/swarm.sh`: `status`, `next`, `config`, `policy`, `grants`, `cost`, `outcomes`, `flow`, `dataset`, `retro`, `review-yield`, `features`, `lessons`, `findings`, `dropped-lines`, `where`, `swarms`, the `wait`, `wait-pr` and `watch` that conductors and the lead run all the time, `base`, and `tidy` without `--yes`), so a new command is logged until someone names it read-only.
 A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
 A new read-only command goes there, so stories that each add one never edit the shared line in `bin/swarm.sh`.
+`tidy --stop-old-lead` writes no line either, though it sends signals: nothing would read one.
+`tidy --delete-origin` writes none for the same reason, though it deletes branches on origin.
 The exception is `wait`, `wait --lead`, `wait-pr` and a conductor's `watch`, whose lines are below.
 Their `nudge`, `resume`, `resend`, `pr-opened` and `first-green` lines each have the outcome `ok`, with the PR's URL in the field `url=` or the head SHA in `sha=`.
 Builders open their PRs with `gh pr create`, so no `swarm.sh` command runs at that moment to log it.
@@ -74,17 +76,21 @@ The stall rule skips those lines, because none is a sign of life.
 - `lead-stop`: The lead's Stop hook (`hooks/lead-stop.sh`) writes a `lead-stop` line for each verdict, target the step `next` named and outcome `blocked` or `allowed`, with `role=lead` and `version=`.
   In a session the lead file marks superseded, the target is `superseded` and the outcome `allowed` ([the lead](reference-lead.md#the-lead)).
 - `merge`: `merge` writes all its own lines, under the story's or epic's slug (the PR URL with `--board` or `--lead`, or before it knows the item):
-  a refusal is one `merge` line saying why, and nothing else (a hold for the user, `held: ...`, ends in a `hold=` field: `hold=protected` for a protected path, `hold=money` for a `costs:` line, and `hold=dropped-lines` when the PR's own merges of the base dropped base lines or could not be checked for them; no other refusal has a field);
+  a refusal is one `merge` line saying why, and nothing else (a hold for the user, `held: ...`, ends in a `hold=` field: `hold=protected` for a protected path, `hold=money` for a `costs:` line, and `hold=dropped-lines` when the PR's own merges of the base dropped base lines or could not be checked for them; no other refusal has a `hold=` field);
   a hold for a review the repo requires ends in `hold=review` (§ Merging);
   each merge of the base into the PR's branch is one `merge base-merged <new head> from <old head>` line, before the `merge ok` or the refusal that follows it, or `merge merged elsewhere` when the PR merged during the wait, by another `swarm.sh merge` or by hand (§ Merging);
   a merge of the base that `merge` made itself, keeping both sides of a list-file conflict, has a `merge base-resolved <new head>` line just before its `base-merged` line;
   a `--lead` PR gets one `merge lead PR: no story or epic lists <PR URL>, so it merges as the lead's own` line, with no field, before its holds' lines and `merge ok`;
+  a `--asked-file` PR that no story or epic lists gets one `merge asked: no story or epic lists <PR URL>, lifted on the user's words` line, under the URL and with no `hold=` field, before its holds' lines and `merge ok`;
   a story PR that changes a protected path, under `merge_protected = on`, gets one `merge protected path: <path>, merged under merge_protected = on` line, with no field, before the `merge ok` or the refusal that follows it;
   a PR whose story, or a story it stacks on, has a `costs:` line, under `merge_costs = on`, gets one `merge costs: <slug> has costs: <value>, merged under merge_costs = on` line under the item merged, never under a stacked parent the line names, with no field, before the `merge ok` or the refusal that follows it;
   a `--board` PR that changes a `costs:` line, under `merge_costs = on`, gets one `merge costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on` line, with no field, in the same place;
+  a PR that no HLD grant covers, on a `merge --asked-file` run under `merge = human`, gets one `merge asked: <slug> has no merge grant it could read under merge = human, lifted on the user's words` line (the PR's URL in place of `<slug>` when no story or epic lists it), with no `hold=` field, before the `merge ok` or the refusal that follows it;
   a PR that `gh pr merge` ran on but that never reads as merged is one `merge unconfirmed (<state>)` line;
   otherwise `merge ok`, then `main-ci` with `ok`, `red <checks>`, `timeout (<what it waited on>)` or `error <why>` (a red one followed by `main-red`, target the merge commit, outcome its repo, base and checks; an ok one that clears a red main of that repo and base by `main-green`, outcome its repo, base and the red commit it clears, and a `fix-main` line, outcome `retired: <why>`, for each unstarted fix-main story that retires), then reconcile's lines.
   Under `merge_protected = code`, the protected-path line ends `merged under merge_protected = code` instead.
+  A `merge --asked-file` run that goes past a hold gets one `merge asked: <slug> costs money, lifted on the user's words` line, or one `merge asked: <slug> changes <path>, a protected path, lifted on the user's words` line, in place of the setting's line, with no `hold=` field, before the `merge ok` or the refusal that follows it.
+  For a PR that no story or epic lists, the protected-path line is under the PR's URL and names it in place of `<slug>`.
   A story's merge that left its wait to a newer merge (§ Merging) logs `main-ci` with `covered by <short sha> (PR #<n>)`, naming that merge's commit and PR.
   A merge through a merge queue whose own run stands for CI on the base (§ Merging) logs `main-ci` with `ok (queue run on <short sha>)`, a green main.
   Before an ok `main-ci` comes a `flake` line for each run whose rerun went green, outcome `<jobs> <run URL>: <FAIL lines>`, a record that no command reads yet.
@@ -93,6 +99,7 @@ The stall rule skips those lines, because none is a sign of life.
   A PR that conflicts with its base while it has no queue entry logs `merge #<pr> conflicts with <base> (GitHub reads it DIRTY), ...`, the refusal that has the builder merge the base in.
   A merge at a head other than the checked one is `merge merged at head <sha>, not <sha>, ...` and then reconcile's lines.
   A `--release` that finds other PRs in the queue logs one line, `merge --release: the merge queue on <base> holds #<n>, so #<pr> was not enqueued: ...`, under the PR's URL.
+  Each `merge` line of a `merge --asked-file` run ends in an `asked=` field: `asked=<the user's words, query-escaped>`.
 - merge guard: The plugin's merge guard (§ Merging) writes an `incident` line, target `-` and outcome `merge-blocked: <form>` or `guard-blocked: <form>`, for each call it blocks.
   A swarm agent's call (`SWARM_AGENT` set) adds the fields `slug=` and `role=`.
   The role comes from `.swarm/agents.tsv`.
@@ -182,6 +189,7 @@ The stall rule skips those lines, because none is a sign of life.
   Its value names what was still running when the wait ran out, comma-joined: `bg` (a background task of the session), `test` (a test suite in its pane), `sign` (work its signer cannot sign), or `none`.
   With progress, the line has no `activity=`.
   A `wait` that times out with no progress writes `sign-blocked` and `sign-clear` too, as it reads `activity=`.
+  With `wake_action_floor` on, a conductor's `wait` logs `wake-held <conductor>` with `reason=wait:busy` when it held a busy end and the hold ran out ([reference-models.md § Settings](reference-models.md#settings)).
 - `wait --lead`: `wait --lead` logs each Enter it sends an unsent brief as `resend <agent>`.
 - `wait --stall`: `wait --stall` writes `sign-blocked` when a builder it would otherwise call stalled, with no sign of life for under 3 times `stall_minutes`, cannot sign its uncommitted work, and `sign-clear` when that builder can sign again.
   Each is written once per change of state ([§ Building](reference-building.md#building)).
@@ -195,6 +203,7 @@ The stall rule skips those lines, because none is a sign of life.
 
 The log is local to the machine and append-only, holds names and paths but never a brief's or a message's contents, and a write that fails never fails the command.
 The outcome field is the one place free text gets in: the reason given to a `reset` or `drop`, the answer given to `dialog`, the PR URLs a `review` names (`ok (<PR URLs>)`), and the first line of a failed command's error.
+`merge --asked-file` is the one exception to both: its `asked=` field holds the words the user typed, query-escaped.
 
 The outcome field can end in a tail of `key=value` fields, for example
 `ok (round 2) ~~ round=2 verdict=pass`. The separator is ` ~~ ` (a space, two tildes, a space),
@@ -210,11 +219,12 @@ Callers can pass fields of their own, which come before `version=`:
 - The incident lines above pass `slug=` and `role=`.
 - `intervene` passes `cause=`.
 - `merge` passes `hold=` on its held lines.
+- `merge` passes `asked=` on every `merge` line of a `--asked-file` run, after any `hold=`.
 - `pane-closed` passes `pane=`, `slug=` and `role=`.
 - `pr-opened` passes `url=`.
 - The reap lines above pass `slug=` and `role=`.
 - `review-finished` passes `round=` and `verdict=`.
-- `wake-held` passes `reason=` (the held line's reason) and `seconds=` (how long the watch held it).
+- `wake-held` passes `reason=` (the held line's reason) and `seconds=` (how long the watch or wait held it).
 
 For a command `main` logs, the fields come from two places, in
 this order: the `EV_FIELDS` that the command's arm in `main` sets before it runs, then the ones the
@@ -520,6 +530,7 @@ A tell behind a wait (`wait --stall --idle <slug> && tell <slug> nudge <file>`) 
 Text a command only writes or never runs, in a heredoc, a comment or quotes (a nudge file's, even beside a `$(...)` in it), is no action; the commands inside a `$(...)` still count.
 Its event-to-action time runs from the wake to that first action.
 Each `wake-held` line goes to its conductor's first `watch` wake in the 2 minutes after it, and that wake adds the held seconds when its reason is the line's `reason=`.
+A `reason=wait:busy` line goes to its conductor's first `wait:busy` wake in the 2 minutes after it instead, and only such a wake takes it, since a conductor's other waits end beside it.
 A `watch` wake for another reason, such as a conflict that ended the hold, takes the line and adds nothing, so no later wake inherits it; a note or a wait's end takes nothing.
 The first table totals the wakes.
 The next gives each reason's wakes, how many acted, the share that did not, the median tokens read and the median and p90 event-to-action seconds.
@@ -914,7 +925,7 @@ Goal 5's first bar, which the lead reads by hand:
 | 5. Nothing waits for the lead unseen | lead queue p90 under 30 minutes | `flow lead_queue: p90_min` |
 
 The `reviewers` section shows what review yields, so the
-reviewers can be tuned. The first block is TSV `reviewer kind raised fixed declined decline_rate rework deferred`,
+reviewers can be tuned. The first block is TSV `reviewer kind raised fixed declined stale decline_rate rework deferred`,
 counted from `findings.tsv` rows dated in the window. Each reviewer gets an `all` row and then
 a row per kind, most declined first. Rows from before the reviewer column count as `unknown`. Then
 come an `all <kind>` row per kind across reviewers and a last `all all` row. The decline rate is
@@ -930,6 +941,11 @@ with its own PR keeps its own. A tell names no reviewer, so rounds are not split
 rounds of builds started in it. `--epic` keeps only the PRs whose builds carry that `epic`
 in `outcomes`, in both blocks, and lists in a third block every PR that either block counted, so you
 can check what was covered.
+
+`stale` counts the findings logged with `log-finding --stale "<why>" --reviewer <who>`: the code had already fixed them when they were raised.
+`raised` and `decline_rate` count fixed and declined findings only.
+A stale row counts in no `rework` and adds no PR to `--epic`'s list.
+A reviewer or kind with only stale rows still gets its row, with `raised` 0 and `decline_rate` `-`.
 
 When a large epic was split, a block between the two is TSV `split critic_fixed critic_declined
 escaped_split_gaps`, one row per split's board PR: the split critic's fixed and declined findings
@@ -1137,6 +1153,7 @@ reason is `out-of-scope` (outside the story's touches and **Done when**), `nit`,
 `recurring` block counts the fixed and escaped ones, never the declined. `--round <n>` records the
 review round a finding came from: the n-th review of a story PR is round n, the passing one included,
 and a plan or board PR is round 0. The review agent and the conductor pass it on each finding they log, and flow's `reviewers` counts each round's yield from it.
+A finding the code had already fixed when it was raised is logged with `log-finding --stale "<why>" --reviewer <who>`: its outcome is `stale`, the why is the row's ninth field, and only flow's `reviewers` counts it, in its `stale` column.
 Before a minor release, `swarm.sh retro` lists each recurring kind that has no check yet
 (§ swarm.sh retro, **recurring**), and you and the lead decide each.
 A check is a story with `checks: <kind>` that adds a test, lint rule, hook or review-prompt line
@@ -1316,13 +1333,14 @@ Log a time a person had to step in: `lead-hand` (the lead acted by hand where a 
 It writes one `incident` line with the field `cause=<cause>`, which `flow`'s `incidents` section counts.
 An unknown cause fails and lists the causes.
 
-**`swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <PR URL> <text>`**
+**`swarm.sh log-finding [--declined <reason> [--because <why>] | --filed | --stale <why>] [--reviewer <who>] [--round <n>] <kind> <PR URL> <text>`**
 Log a review finding by kind.
 
 - `--because "<one line>"` adds the builder's own reason for the decline, which codex sees on the PR's next review; it is refused without `--declined`.
 - `--declined <reason>` records one that was declined (`out-of-scope`, `nit`, `wrong` or `deferred`).
 - `--filed` records that the lead filed a declined out-of-scope or deferred finding as a story, so `swarm.sh next` stops offering it; no report counts a filed row.
 - `--round <n>` records the review round it came from (0 for a plan or board PR).
+- `--stale "<why>"` records one the code had already fixed when it was raised, and why in one line; it is refused beside `--declined` or `--filed`.
 
 The reviewer is codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic (the check on a large epic's split), or escaped for a defect found after its PR merged; a gap in a split that a later plan or build finds is logged `--reviewer escaped split-gap` against the split's board PR.
 

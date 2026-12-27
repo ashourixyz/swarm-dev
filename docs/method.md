@@ -55,11 +55,12 @@ Three parties do the work, and the plan decides which one does each step, not th
 
 - **You** agree each HLD and epic, approve the stories, merge PRs (with `merge = human`), say go
   before each `lead` story, and do its **You:** steps. An agreed HLD's `grants:`, which only you set,
-  hand the lead some of that: `epics` and `stories` skip your agreement of its epics and approval of
-  their stories; `merge` lets it merge a story or board PR under the HLD, and `release` a release whose
+  hand the lead some of that: `epics` and `stories` skip your agreement of its epics and approval of their stories; `merge` lets it merge a story or board PR under the HLD, and `release` a release whose
   stories are all under HLDs that grant it, with `swarm.sh merge`. A `costs: money` PR still waits for you.
+  Ask the lead to merge that one PR, and it does, with `swarm.sh merge --asked-file` and your words.
   A story PR opens as a draft, which GitHub will not merge, and goes ready for review only once its review passes, so the story PRs you can merge are the reviewed ones.
   With `codex = off` or `builder_codex = off`, a story PR opens ready, since a review bot may skip a draft.
+  Under `merge = human` you can ask the lead to merge one PR that no grant covers: it runs `swarm.sh merge --asked-file` with your words.
 - **The lead** is your Claude Code session, the one you run `/swarm-dev:swarm` in. It supervises,
   reviews and runs `lead` stories, never the agents' work. Its messages to agents go through
   `swarm.sh tell`, never a bare `herdr agent prompt`, and when the board is in the project's repo its
@@ -72,8 +73,7 @@ A story is `kind: lead`, never an agent's, when it:
 - changes real cloud, uses credentials, or changes permissions;
 - is hard to undo (deletes data, turns something off, a production change): its **Done when** names your go-ahead;
 - needs a person: a decision, a portal click, another team's approval, a network only you can reach,
-  or the answer to an open question, which the board's **Waiting on you** view then lists. That step
-  is a **You:** line in the story, and the lead does the rest around it.
+  or the answer to an open question, which the board's **Waiting on you** view then lists. That step is a **You:** line in the story, and the lead does the rest around it.
 
 A merge is never a story. A `kind` other than code, docs, chore or lead is never built: `swarm.sh` stops and names it.
 
@@ -119,7 +119,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 `swarm.sh config --table` prints the table of every setting: its key, its default and what it does.
 Each setting is one file in the plugin's [`bin/settings/`](../bin/settings/), and [`settings.go`](../bin/settings/settings.go) there gives its form.
 So two PRs that each add a setting change no shared line.
-`wake_action_floor`, off by default, lets a conductor's watch hold a `no-checks` line that rarely leads to action until the repo's median CI time has passed since the PR last changed; `swarm.sh flow`'s `conductor_wakes` section shows each reason's share, to read before you set one ([reference-models.md § Settings](reference-models.md#settings)).
+`wake_action_floor`, off by default, lets a conductor's watch hold a `no-checks` line, or its wait a `busy` end, that rarely leads to action until the repo's median CI time has passed since the PR last changed; `swarm.sh flow`'s `conductor_wakes` section shows each reason's share, to read before you set one ([reference-models.md § Settings](reference-models.md#settings)).
 
 `max_load` keeps new builds off a busy machine.
 While the 1-minute load average per core is over it, `swarm.sh story --strict` refuses to start a build and names the load.

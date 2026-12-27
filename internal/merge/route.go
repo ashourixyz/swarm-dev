@@ -14,16 +14,18 @@ import (
 	"strings"
 )
 
-// The route flags. Any two of them clash; --upgrade goes only with --release.
+// The route flags. Any two of them clash; --upgrade goes only with --release, and --asked-file with none
+// of --board, --lead and --release.
 const (
 	RouteBoard   = "--board"
 	RouteRelease = "--release"
 	routeHead    = "--head"
 	routeUpgrade = "--upgrade"
+	routeAsked   = "--asked-file"
 )
 
 // routeUsage is the refusal for any other command line.
-const routeUsage = "usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+const routeUsage = "usage: swarm.sh merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>"
 
 // routeNoTarget is the target merge's line goes under before the command line names a URL.
 const routeNoTarget = "-"
@@ -81,6 +83,7 @@ type RouteArgs struct {
 	Only    string // RouteBoard, LeadFlag or RouteRelease; "" for the story route
 	Want    string // --head's SHA; "" for none
 	Upgrade bool
+	Asked   string // --asked-file's path, - for stdin; "" for none
 	URL     string
 	Repo    string // owner/repo, as the URL spells it
 	N       string // the PR's number, the URL's digits
@@ -146,15 +149,19 @@ type RouteFound struct {
 	Epic   string
 	Files  string
 	Why    string
+	// Unlisted says, on an --asked-file run, that no item's prs: line names the PR as a word. It is no
+	// leave to merge: List and Field drop their read errors, so the caller asks AskedUnlistedWhy first.
+	Unlisted bool
 }
 
-// RouteParse parses args as merge_pr does: --board, --lead, --release, --head <sha> and --upgrade
-// before the URL, the last argument never read as a flag. It gives the target merge's line goes under
-// (the URL, or - when there is none) and the refusal, "" when there is none: a clash of two route flags
-// (the last two named), then the usage line, then a URL that is not a PR's, then a --head that is not a
-// full SHA. An empty --head is none.
+// RouteParse parses args as merge_pr did, and --asked-file: --board, --lead, --release, --head <sha>,
+// --upgrade and --asked-file <file> before the URL, the last argument never read as a flag. It gives the
+// target merge's line goes under (the URL, or - when there is none) and the refusal, "" when there is
+// none: a clash of two route flags (the last two named), then --asked-file with a route flag, then the
+// usage line, then an empty --asked-file, then a URL that is not a PR's, then a --head that is not a full
+// SHA. An empty --head is none.
 func RouteParse(args []string) (a RouteArgs, target, why string) {
-	clash := ""
+	clash, asked := "", false
 parse:
 	for len(args) > 1 {
 		switch args[0] {
@@ -167,6 +174,8 @@ parse:
 			a.Want, args = args[1], args[2:]
 		case routeUpgrade:
 			a.Upgrade, args = true, args[1:]
+		case routeAsked:
+			asked, a.Asked, args = true, args[1], args[2:]
 		default:
 			break parse
 		}
@@ -181,8 +190,14 @@ parse:
 	if clash != "" {
 		return a, target, clash + " do not go together"
 	}
+	if asked && a.Only != "" {
+		return a, target, routeAsked + " does not go with " + a.Only
+	}
 	if len(args) != 1 || a.Upgrade && a.Only != RouteRelease {
 		return a, target, routeUsage
+	}
+	if asked && a.Asked == "" {
+		return a, target, routeAsked + " takes a file, or - for stdin"
 	}
 	m := routeURL.FindStringSubmatch(a.URL)
 	if m == nil {
@@ -393,8 +408,9 @@ func RouteItem(d RouteDeps, a RouteArgs, pr RoutePR) RouteFound {
 
 // routeLookup is the story route's lookup: the board's stories, then its epics, the first whose prs:
 // line names the URL as a word, and the first of those in review wins. None listing it refuses under
-// the URL; one listing it but none in review refuses under the first one's slug. The target becomes
-// the slug, and a story's epic (- for none) goes on for its note.
+// the URL, or on an --asked-file run goes on under it as Unlisted; one listing it but none in review
+// refuses under the first one's slug, whatever the run. The target becomes the slug, and a story's epic
+// (- for none) goes on for its note.
 func routeLookup(d RouteDeps, a RouteArgs) RouteFound {
 	items := append(d.List(routeStories), d.List(routeEpics)...)
 	first, found := "", ""
@@ -409,6 +425,9 @@ func routeLookup(d RouteDeps, a RouteArgs) RouteFound {
 			found = p
 			break
 		}
+	}
+	if first == "" && a.Asked != "" {
+		return RouteFound{Target: a.URL, Unlisted: true}
 	}
 	if first == "" {
 		return RouteFound{Target: a.URL, Why: "no story or epic lists " + a.URL +

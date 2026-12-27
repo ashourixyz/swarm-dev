@@ -141,6 +141,7 @@ Every agent's model and effort come from its role, set in one place: the role ta
 The table in [the guide](method.md) lists every key. The rules the table leaves out:
 
 - `merge` (default `human`): `human`: a green, reviewed PR waits for you. The lead merges one only when the agreed HLD over it grants `merge`, and never a `costs: money` one. Under that grant a story's review agent, `review-<slug>`, may also merge that story's PR (§ Merging). `agent`: each story's review agent merges that story's PR, except a PR `swarm.sh merge` holds for you (§ Merging); the conductor merges no story PR
+  A PR that waits for you for want of a grant, for money or for a protected path also merges when you ask the lead to merge it ([`--asked-file`](reference-merging.md#merging))
 - `stall_minutes` (default `30`): a story's builder that is working this long with no sign of life (no commit in its worktree, no edit there to a file `git status` lists, no update to its PR, no swarm action on its story) is `stalled?`: `wait --stall` returns on it.
   An agent with no story (a conductor or planner) has its own `events.tsv` lines as signs: those naming it, and once it has a start line, those its pane ran, nudges, resumes, resends, incidents and failed tells excepted.
   Any agent with a Claude session, builder or not, also counts its session log (`.jsonl`).
@@ -281,6 +282,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
   Any other value stops `swarm.sh` with the file and line.
 - `tidy_minutes` (default `30`): a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy` (empty and retired panes, and worktrees whose story left the board with nothing to lose), and the interval `swarm.sh optimise` is to check the last tidy against.
+  The drive's tidy also removes the board and release worktrees whose PR ended, with their local branches ([`swarm.sh tidy`](reference-lead.md#commands)).
   `swarm.sh optimise` reads it, and so does the drive on each tick ([reference-lead.md § The lead](reference-lead.md#the-lead)).
   `swarm.sh config tidy_minutes` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
@@ -294,9 +296,14 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Its last pause is cut to what is left of the hold, so the line comes within a poll's reads of the hold's end.
   A watch stopped by TERM, INT or HUP stops the watch it was running and prints every line found so far, so no line it marked seen goes unread.
   A line that needs action is never held: an opened PR, a queued head, a finished check (`watch` prints a red one the same as a green one), a step-up, a conflict, `epic-done`, an agent waiting, and a line of no known kind.
-  Nor is any `wait` or `wait-pr` line (a builder done, a review finished, a held or escalated story, an expired login, an API error), a note from the lead or any other prompt: no watch hold sits in front of them.
-  A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to that wake's event-to-action time.
-  A clock that cannot be read holds nothing, and `off` leaves every watch as it was.
+  Nor is any `wait-pr` line or any `wait` line but `busy` (a builder done, a review finished, a held or escalated story, an expired login, an API error), a note from the lead or any other prompt: no watch hold sits in front of them.
+  A conductor's `wait` that reaches its deadline with the agent still at work (`busy`) is held under the same rule, its reason `wait:busy`, with the age the seconds the wait has run.
+  It reads on at its usual slices until the hold ends.
+  Any other read (idle, waiting, gone or unknown, a push on a `--past` wait, the usage limit, an API or model error, a stall or a quiet pane) ends the hold at once with that line, and only a hold that runs out prints `busy`.
+  A wait that is not a conductor's (the lead's, a review agent's, or one run by hand) is never held.
+  A `task` wake, the end of a background task that is no `swarm.sh` wait, cannot be held: Claude Code ends the task and wakes the session itself, and no `swarm.sh` command runs in between to hold it.
+  A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to that wake's event-to-action time; a wait logs only a hold that ran out.
+  A clock that cannot be read holds nothing, and `off` leaves every watch and wait as it was.
   Any other value stops `swarm.sh` with the file and line.
 - `watch_poll` (default `60`): a whole number of seconds from 1: how long `swarm.sh watch` waits between polls.
   One poll reads each watched repo's open PRs with one GraphQL query: up to 100 PRs, each with its head, its mergeable state and its check run counts.
@@ -332,6 +339,204 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `tests/test_helpers.sh` points git at `/dev/null` for its global config, with no system config and no `GIT_CONFIG_COUNT` or `GIT_CONFIG_PARAMETERS`, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths under `/nonexistent`, so a test's commits and tags sign nothing and no passphrase prompt opens.
   `SWARM_FORBID_PROJECT` (set by `test.sh` and by `tests/test_helpers.sh` to the checkout the tests run from, its main checkout from a worktree) names a project `swarm.sh` refuses to act on, named directly or through a worktree of it, with `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`, so such a `swarm.sh` call stops before it writes.
   The hooks that write event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
+
+### The swarm's GitHub reads
+
+This section weighs the `gh_api` setting (HLD goal 22, open question 5) against conditional REST reads, and lists each read of the swarm's own that spends GraphQL with the REST form it would take.
+It changes no code.
+
+The sites come from one grep, run at this PR's head (`d493fd070`) from the repo root:
+
+```
+grep -rnE '"api", "graphql"|"pr", "(view|list|status|checks)"|"repo", "view"|"issue"|graphql\(' internal cmd --include='*.go' | grep -v -e '_test\.go' -e '/testdata/'
+```
+
+It prints 92 lines.
+The groups below name all 92 `file:line` sites, and a few are named again in a note on their fields, so the two counts match.
+`gh pr view`, `pr list`, `pr checks` and `repo view` all run a GraphQL query inside gh, so each costs GraphQL points.
+`internal/waitpr/checks.go` prints no line: its GraphQL pass runs merge's `poll.go:190`.
+
+#### Not a read of GitHub
+
+- `internal/ghshim/log.go:42` is the shim's table of command groups, and `internal/merge/gh.go:172` and `internal/merge/gh.go:173` define the `graphql` helper, whose callers are named below.
+- `cmd/swarm/scar_review.go:101` and `cmd/swarm/scar_review.go:139` match `"issue"`, which is a `scar-review` subcommand, not `gh issue`.
+
+#### Reads with no REST form
+
+A read with no REST form stays GraphQL under every value of a setting, so it gives one answer.
+
+- The merge queue's state: `internal/merge/queue.go:94`, `internal/merge/stop.go:89`, `internal/merge/queued.go:192`, `internal/release/mergereads.go:64`, `internal/leadqueue/queuedrop.go:121` and `cmd/swarm/optimise.go:361`.
+  REST has no merge-queue endpoint.
+- The merge queue's stop is a mutation, `internal/merge/stop.go:126`: `none`, REST has no dequeue call.
+- Review threads, `internal/review/threads.go:46`: `none`, REST lists review comments but not whether a thread is resolved.
+- `reviewDecision`, `internal/merge/direct.go:264`: `none`, REST would need the reviews and the branch's protection rules, and would not give GitHub's own verdict.
+
+#### Reads that already have both forms
+
+- watch's poll: GraphQL at `internal/watch/reads.go:148`, REST in `internal/watch/reads.go:34-38` (the open list, each head's check runs and each PR's mergeable state).
+- wait-pr's head read: GraphQL at `internal/waitpr/head.go:58`, REST `repos/<repo>/pulls/<n>` at `internal/waitpr/head.go:61`.
+- merge's and wait-pr's shared poll: GraphQL at `internal/merge/poll.go:190`, REST as wait-pr's PR read (`internal/waitpr/head.go:61`) plus the `head` mode of `internal/waitpr/checks.go`, which runs `internal/merge/head.go`, `reads.go` and `rules.go`.
+  Its endpoints are `commits/<sha>/check-runs`, `commits/<sha>/status` (`reads.go:246`), `actions/runs?head_sha=<sha>` (`rules.go:387`) and the branch's rules and protection (`rules.go:186`, `:201`).
+- `internal/merge/gate.go:111` (the base-commit gate, not the poll) counts a base's check runs by GraphQL only when the base has more than one page of them, and `gate.go:56` pages by REST otherwise.
+
+#### One PR's fields: `pr view` (REST: `GET repos/<o>/<r>/pulls/<n>`)
+
+The field map:
+
+- `state` is `MERGED` when REST's `state` is `closed` and `merged` is true, and `CLOSED` when it is closed and `merged` is false.
+- `headRefOid` is `head.sha`, `headRefName` is `head.ref`, `baseRefName` is `base.ref`, `changedFiles` is `changed_files`, `body` is `body`, `url` is `html_url`, `createdAt` is `created_at`, `updatedAt` is `updated_at` and `isDraft` is `draft`.
+- `isCrossRepository` is `head.repo.full_name != base.repo.full_name`, and `head.repo` is null when the fork was deleted.
+- `mergeable` is `MERGEABLE`, `CONFLICTING` or `UNKNOWN` for true, false or null, as `internal/watch/reads.go:40` maps it.
+- `mergeCommit.oid` is `merge_commit_sha` only once the PR is merged: before a merge, GraphQL's `mergeCommit` is null where REST's `merge_commit_sha` is the test merge.
+- `commits` is a second read, `GET repos/<o>/<r>/pulls/<n>/commits`.
+
+The sites, by the fields they read:
+
+- `state` alone: `internal/reconcile/reads.go:327`, `internal/merge/waiter_ends.go:264` and `internal/finish/finish.go:71`.
+- `headRefOid` alone: `internal/merge/enqueue.go:290`, `internal/merge/baseupdate.go:180`, `internal/reviewagent/athead.go:228`, `internal/redscan/review.go:28` and `cmd/swarm/dropped_hold.go:120`.
+- `headRefOid` with `state`: `internal/merge/baseci.go:149`.
+- `headRefOid` with `baseRefName`: `internal/reviewagent/faillines.go:99`, `internal/findings/findings.go:300` and `cmd/swarm/fail_lines.go:166`.
+- `headRefOid`, `changedFiles` and `baseRefName`: `internal/merge/prhld.go:257`.
+- With `state` too: `internal/prqueue/heads.go:131`; and with `headRefName`: `internal/merge/route.go:264`.
+- `baseRefName` and `changedFiles`: `internal/reviewagent/recheck.go:179` and `internal/review/heads.go:294`.
+- `headRefName` alone: `internal/reviewers/splits.go:240`.
+- `body`: `internal/merge/dropped_stack.go:108`, `internal/reviewagent/faillines.go:50`, `internal/release/check.go:359` and `cmd/swarm/red_runs.go:110`.
+- `body` and `url`: `internal/findings/findings.go:262`.
+- `state` and `mergeCommit`: `internal/merge/dropped_stack.go:138` and `internal/merge/direct.go:215`.
+- `state`, `isDraft` and `headRefOid`: `internal/review/ready.go:285`; and `state`, `headRefOid` and `mergeable`: `cmd/swarm/drive_review.go:180`.
+- `url`, `state`, `headRefName` and `createdAt`: `internal/unblock/parent_branch.go:125`.
+- `isCrossRepository`: `internal/merge/union.go:117`.
+- `createdAt`: `internal/sections/flow_throughput.go:381`; `updatedAt`: `internal/stall/stalled.go:217`.
+- `commits`: `cmd/swarm/merge_tail.go:101`.
+- `internal/review/heads.go:261` reads `headRefOid` and `internal/waitagent/past.go:115` reads it for a branch name, not a number.
+  The second needs a list by head (below), since REST's pull endpoint takes only a number.
+
+#### A PR list: `pr list` (REST: `GET repos/<o>/<r>/pulls?state=<s>&head=<owner>:<branch>&per_page=100`)
+
+The field map is the one above, with `state=closed` and `merged_at` not null for `--state merged`, and `state=all` for `--state all`.
+Two differences hold for every list:
+
+- REST's `head=<owner>:<branch>` matches no fork, where gh's `--head <branch>` does.
+- `state=closed&per_page=<k>` counts closed PRs that were never merged, so a merged count needs `merged_at` read on each row.
+
+The sites that list one story's PRs by head:
+
+- `--state open`: `internal/review/heads.go:183`, `internal/unblock/unblock.go:474`, `internal/oldbuild/oldbuild.go:205`, `internal/finish/finish.go:58` and `cmd/swarm/restart.go:204`.
+- `--state all`: `internal/reconcile/build.go:168`, `internal/boardpr/done.go:125`, `internal/boardpr/publish.go:59`, `internal/closebuild/decide.go:187`, `internal/waitagent/rules.go:80`, `internal/closeagent/keep.go:283`, `internal/stepup/story.go:147`, `internal/outcomes/meta.go:272`, `cmd/swarm/stacked.go:237` and `internal/rung/brief.go:288` (with `state=closed` and a count of merged rows).
+- `--state merged`: `internal/dataset/report.go:186` and `internal/release/grant.go:196`.
+- `internal/outcomes/meta.go:272` reads `statusCheckRollup` too, which REST gives only by a check-runs read and a `commits/<sha>/status` read of each head, since the rollup holds both check runs and legacy status contexts (`.conclusion // .state`).
+- `internal/closebuild/decide.go:187` reads `autoMergeRequest`, which is REST's `auto_merge`.
+
+The sites that list a repo's open PRs:
+
+- `internal/closepanes/tabs.go:805`, `internal/handover/report.go:288`, `internal/prqueue/repos.go:145`, `cmd/swarm/red_runs.go:101`, `cmd/swarm/drive.go:636` and `cmd/swarm/stalls.go:366`.
+- `cmd/swarm/drive.go:636` reads only `url`, `headRefName` and `isCrossRepository`, so the list alone gives them (`html_url`, `head.ref`, and `head.repo.full_name` against `base.repo.full_name`).
+- `internal/prqueue/repos.go:145` reads `mergeable` and `statusCheckRollup` too, and `cmd/swarm/stalls.go:366` reads them and `isDraft` only with `--ready`; for both, REST costs a check-runs read, a `commits/<sha>/status` read and a `pulls/<n>` read per head on top of the list.
+- `internal/next/report.go:282` filters `--author @me`, which `pulls` cannot do: REST reads the whole open list and filters on `user.login`.
+
+The sites that list merged PRs by a search:
+
+- `internal/release/nonfix.go:422` passes `--search merged:>=<day>`: REST is `search/issues` for the list, which spends `search`'s limit of 30 a minute in place of GraphQL points, and one `pulls/<n>` read for each PR's `headRefName` and `mergeCommit` (`merge_commit_sha`).
+- `internal/report/gh.go:171` passes `--search merged:<lo>..<hi>` and reads each PR's `files`: REST is `search/issues` for the list, which spends `search`'s budget as GraphQL's `--search` does, and one `pulls/<n>/files` read for each PR.
+
+#### The repo: `repo view` (REST: `GET repos/<o>/<r>`)
+
+The field map: `nameWithOwner` is `full_name`, `squashMergeAllowed` is `allow_squash_merge`, `mergeCommitAllowed` is `allow_merge_commit`, `rebaseMergeAllowed` is `allow_rebase_merge`, and `defaultBranchRef.name` is `default_branch`.
+The sites:
+
+- `nameWithOwner`: `internal/fixmain/reds.go:360`, `internal/reconcile/reads.go:118`, `internal/merge/origin.go:78`, `internal/release/fixes.go:203`, `internal/prqueue/repos.go:105`, `internal/findings/findings.go:97`, `internal/review/heads.go:208`, `cmd/swarm/reader_prhld.go:154` and `cmd/swarm/red_scan.go:260`.
+- The merge methods: `internal/merge/methods.go:70`.
+- `defaultBranchRef`: `cmd/swarm/optimise.go:258`.
+
+#### Other reads
+
+- `pr checks`, `internal/rung/brief.go:256`: REST is `GET repos/<o>/<r>/commits/<sha>/check-runs` and `/status`, with `bucket` read from `conclusion` and `state`.
+- The reads of up to 50 entries in one query, `internal/reconcile/reads.go:258`: a numbered PR is one `pulls/<n>` read, and a `ReadBranch` entry (the newest merged PR's URL and head, and the count of open PRs for a story branch) is two `pulls?head=<owner>:<branch>` lists, so a REST form costs up to 100 calls in the single-page case (two for each of 50 branch entries), and more pages where a branch has over 100 open PRs or closed-unmerged PRs hide its newest merged one, for the query's 1.
+- The reviews of the last 20 merged PRs, `cmd/swarm/optimise.go:613`: REST is a list of 20 and one `pulls/<n>/reviews` read for each, 21 calls for the query's 1.
+
+#### Reads still in bash
+
+Checked at this head.
+`bin/lib/binary.sh:181` is REST already and is not counted.
+
+- `bin/lib/merge.sh:711` and `:720` (`repo_slug_read`, `origin_read`: `gh repo view`), `:783` (`queued_prs`: `gh pr list` of open PRs with `mergeable`) and `:421` (the wrapper `report_read` runs `gh` through): the port story is `retired-bin-lib-gone`, which deletes `bin/lib`.
+  The Go reads already exist at `internal/prqueue/repos.go:105` and `:145`.
+- `bin/lib/lifecycle.sh:385` (`stacked_pr`: `gh pr list --head story/<child>`): `no port planned` beyond `retired-bin-lib-gone` deleting the file.
+- `bin/lib/report.py:244` and `:304` (`gh pr list --state merged`, with `files`): the port story is `retired-python-gone`.
+  The Go read already exists at `internal/report/gh.go:171`.
+- `bin/lib/gh_cache.py:60` (`gh api repos/<repo>/pulls/<n>`): REST already, deleted by `retired-python-gone`.
+
+#### The weighing
+
+Conditional REST reads cost nothing against either budget on a 304, and GraphQL has no conditional form (docs/reference-merging.md:1972 and :1977).
+The shim makes a call conditional only through `internal/ghshim/cond.go:23-48` (`CondArgs`): `api`, one REST path, and only `--paginate`, `-H`, `-q`, `-X GET`, `--hostname` and `-p`.
+It refuses `-f` and `-F` fields, a `{owner}` placeholder and a `graphql` path (`cond.go:47`, with `bin/gh-shim/gh:124-143` the bash it ports; `ghshim-switch` retires the bash).
+So only a REST read with no body can be conditional, and the three poll loops already have one.
+
+The numbers come from one pass over `.swarm/gh-calls.tsv`, run once after `gh api rate_limit` (GraphQL 4,937 of 5,000 left, REST 4,943 of 5,000).
+The command was one `awk` program (quoted in the PR) over the file's 53,687 lines from `2026-12-23T12:01:25Z` to `2026-12-26T12:43:06Z`, which is 72.69 hours.
+It summed `api graphql` rows by the `via` column, 2 points for each `swarm.sh watch` run (`rateLimit(dryRun: true) { cost }` on watch's query gave 2) and 1 for each other (it gave 1 on the poll query merge and wait-pr share).
+No record holds how long GraphQL sat under 2%, so this section gives no such number.
+
+GraphQL points an hour, by loop:
+
+- `swarm.sh wait-pr`: 10,427 runs and points, 143.4 an hour.
+- `swarm.sh merge`: 5,919 runs and points, 81.4 an hour.
+  This is a ceiling for the head read, since merge's queue and gate reads are `api graphql` rows under `merge` too.
+- `swarm.sh watch`: 2,195 runs, 4,390 points, 60.4 an hour.
+- The three together: 20,736 points, 285.3 an hour, 5.7% of 5,000. The busiest clock hour (2026-12-24T12 UTC) spent 1,382.
+
+The share of conditional reads answered 304 (the 304 rows over the 304 rows plus the REST `api repos/...` rows of the same `via`, so a floor: some REST rows of `merge` were never conditional):
+
+- `swarm.sh wait-pr`: 1,608 of 4,603, 34.9%.
+- `swarm.sh merge`: 431 of 5,687, 7.5%.
+- `swarm.sh watch`: 337 of 7,243, 4.7%.
+- All three: 2,376 of 17,533, 13.6%.
+
+These shares are floors, so they do not show how often a conditional read is free, and the decision does not rest on them.
+They show only that most of these loops' REST reads were not answered 304, since a head or a check changes between polls.
+
+#### Checked against a real PR
+
+Each form was read once with a read-only `gh api` GET against `ashourixyz/swarm-dev`, and set beside the GraphQL read of the same PR.
+
+- PR 2906 (merged), `gh api repos/ashourixyz/swarm-dev/pulls/2906` against `gh pr view 2906`: `head.sha` and `headRefOid` were both `b5dcc551...`, `changed_files` and `changedFiles` both 23, `base.ref` and `baseRefName` both `main`, `merge_commit_sha` and `mergeCommit.oid` both `4ffde300...`, and `state: closed` with `merged: true` against `MERGED`.
+  REST's `mergeable` was `null` where GraphQL gave `UNKNOWN`, as the map says.
+- The workflow runs an expected-workflow judgement reads, same head: `actions/runs?head_sha=b5dcc551...&per_page=100` (`shaRuns`, `internal/merge/rules.go:386`) gave 7 `workflow_runs`, where GraphQL's `checkSuites.workflowRun` gave 7.
+  Run 51946311639 matched field for field: `id` and `databaseId`, `event` `pull_request` on both, `html_url` and `url`, and `path` `.github/workflows/macos.yml` and `file.path`.
+- The branch rules the expected-workflow judgement reads, base `main`: `rules/branches/main?per_page=100` gave 5 rules, with `type` `deletion`, `merge_queue`, `non_fast_forward`, `pull_request` and `required_status_checks`, and `branches/main/protection` gave HTTP 404 `Branch not protected`, so the rules are the ones in force.
+  The GraphQL poll reads neither, so there is no GraphQL field to set beside them: the REST fallback already reads both today.
+- The head's checks, same head: `commits/b5dcc551.../check-runs` gave `total_count` 33 with 33 completed, where GraphQL's `statusCheckRollup` held 33 `CheckRun` nodes.
+  `commits/b5dcc551.../status` gave `total_count` 0 with `state: pending`, so a REST form reads a `total_count` of 0 as no status contexts.
+- PR 2909 (open): `pulls/2909` gave `mergeable: true`, `mergeable_state: blocked` and `head.sha` `c7181d30...`, where GraphQL gave `MERGEABLE` and the same `headRefOid`; `head.repo.full_name == base.repo.full_name` agreed with `isCrossRepository: false`.
+- The open list for watch: `pulls?state=open&per_page=100&sort=updated&direction=desc` gave 2908, 2909 and 2907 with the same `head.sha` and `head.ref` as `gh pr list --state open`'s `headRefOid` and `headRefName`.
+- A list by head, for the lists and the merged-count reads: `pulls?head=ashourixyz:board/fold-into-v049&state=closed` gave #2906 with `merged_at` set and `merge_commit_sha` `4ffde300...`, as `gh pr list --head board/fold-into-v049 --state merged` gave `mergeCommit.oid`.
+  `pulls?head=ashourixyz:story/gh-api-weigh&state=all` and gh's `--head` both gave an empty list, as this PR was not open yet.
+- `repos/ashourixyz/swarm-dev` gave `full_name`, `allow_squash_merge`, `allow_merge_commit` and `allow_rebase_merge` as `ashourixyz/swarm-dev`, true, true and true, as `gh repo view` gave `nameWithOwner`, `squashMergeAllowed`, `mergeCommitAllowed` and `rebaseMergeAllowed`.
+
+#### If the setting is kept: `auto`'s rule
+
+The rule reads only `.swarm/gh-rate`, so it adds no gh call.
+A bucket's share is its remaining points over its limit.
+`auto` starts a loop on GraphQL and switches to REST only when REST's share is at least 10 points above GraphQL's, and back only when GraphQL's is at least 10 points above REST's.
+Close shares keep the form the loop used last, so a loop does not flip from one poll to the next.
+A tie keeps the form in use.
+A bucket with no line in `.swarm/gh-rate`, or whose reset has passed, counts as 100%.
+Today's 2% rule stays and comes first: GraphQL under 2% reads by REST whatever REST's share, even when REST is under 2% too, as today.
+Otherwise, with GraphQL at 2% or more, REST is never chosen while its own share is under 2%.
+Watch's REST form costs a list plus a read for each PR and head, which drains REST, so the margin is 10 points and not smaller.
+
+#### The threshold, written before the numbers
+
+Written on 2026-12-26 before any number above was read: keep `gh_api` only if the three poll loops spend more than 500 GraphQL points an hour (10% of the 5,000 limit) on average over the window.
+At or under that, a GraphQL budget of 5,000 has room for the loops and the 2% fallback already moves them to REST when it does not.
+
+The figure is 285.3 points an hour, under 500.
+
+gh_api: dropped: the three poll loops spend 285.3 GraphQL points an hour on average (5.7% of 5,000), under the 500 an hour threshold, so GraphQL has room for them and the 2% fallback already moves them to REST when it does not.
+
+Were the user to overrule it, the reads beyond the three loops worth a REST form are, by the GraphQL points the same pass counted for each (a floor, 1 point a run): `swarm.sh wait`'s `pr list` reads (1,195 points, 16.4 an hour), `swarm.sh unblock`'s `pr list` reads (1,009, 13.9 an hour), `swarm.sh status`'s `pr list` reads (915, 12.6 an hour) and the `pr view` reads outside any swarm.sh command (944, 13.0 an hour).
+They are the PR-view and PR-list forms above.
 
 ## Cleanup, escalation and session logs
 

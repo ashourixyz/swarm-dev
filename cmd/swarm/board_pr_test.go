@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -205,5 +206,103 @@ func TestBoardPRDeps(t *testing.T) {
 		if _, err := boardPRDeps(build(less), context.Background()); err == nil || !strings.HasPrefix(err.Error(), field+" is unset") {
 			t.Errorf("a frame with no %s gives %v; want it refused by name", field, err)
 		}
+	}
+}
+
+// boardPRSupersededBy writes the lead file, in which sess-b superseded sess-a, and stubs of git, gh and
+// ps that log each call before the real git, the fixture's gh, or ps's one row, sess-b's process. It
+// gives f run as the session id with CLAUDE_PID pid, and the log's path.
+func (f boardPRFx) boardPRSupersededBy(t *testing.T, id, pid string) (boardPRFx, string) {
+	t.Helper()
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pullBoardWrite(t, filepath.Join(f.proj, ".swarm", "lead", "leads.tsv"), nextLeadTestRows)
+	bin, calls := filepath.Join(f.root, "bin"), filepath.Join(f.root, "calls")
+	if err := os.Rename(filepath.Join(bin, "gh"), filepath.Join(bin, "gh-fixture")); err != nil {
+		t.Fatal(err)
+	}
+	for name, then := range map[string]string{
+		"git": "exec " + strconv.Quote(real) + ` "$@"`,
+		"gh":  "exec " + strconv.Quote(filepath.Join(bin, "gh-fixture")) + ` "$@"`,
+		"ps":  "echo ' 4343 " + nextLeadTestStartB + "'",
+	} {
+		writeExecutable(t, filepath.Join(bin, name), "#!/bin/sh\necho \""+name+" $*\" >> "+strconv.Quote(calls)+"\n"+then+"\n")
+	}
+	f.env = append(f.env, "CLAUDE_CODE_SESSION_ID="+id, "CLAUDE_PID="+pid)
+	return f, calls
+}
+
+// boardPRSupersededNone fails the test when a refused command called git or gh, or left a worktree.
+func (f boardPRFx) boardPRSupersededNone(t *testing.T, calls string) {
+	t.Helper()
+	if got, err := os.ReadFile(calls); !os.IsNotExist(err) {
+		t.Errorf("a superseded lead's command called %q (%v); want no git and no gh call", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "proj-wt")); !os.IsNotExist(err) {
+		t.Errorf("a superseded lead's command left %s/proj-wt (%v); want no worktree", f.root, err)
+	}
+}
+
+// boardPRSupersededNoPaths is f with no board paths in its frame, which boardPRDeps refuses: a check
+// made after it would give that refusal in place of the superseded: line.
+func (f boardPRFx) boardPRSupersededNoPaths() boardPRFx {
+	f.env = slices.DeleteFunc(slices.Clone(f.env), func(kv string) bool { return strings.HasPrefix(kv, frameEnvBoardPaths+"=") })
+	return f
+}
+
+// Each step in a superseded session refuses with the superseded: line, before the name, the frame, git
+// or gh is looked at. If a step ran, or the check came after boardPRDeps, this goes red.
+func TestBoardPRSuperseded(t *testing.T) {
+	f, calls := boardPRSetup(t).boardPRSupersededBy(t, "sess-a", "999")
+	for _, args := range [][]string{{"start", "x"}, {"open", "x", "T", filepath.Join(f.root, "body.md")}, {"done", "x"}, {"start", "Bad"}} {
+		f.boardPRWant(t, 1, "", "swarm: "+nextLeadTestLine+"\n", nextLeadTestLine+"\n", args...)
+	}
+	f.boardPRSupersededNoPaths().boardPRWant(t, 1, "", "swarm: "+nextLeadTestLine+"\n", nextLeadTestLine+"\n", "start", "x")
+	f.boardPRSupersededNone(t, calls)
+}
+
+// board-pr, finish and drop run as before for the lead's own process under its old id, an id the file
+// does not mark, no id, and no lead file. A lead file that cannot be read warns once in each command,
+// naming board-pr, and stops none. If any were refused, or finish or drop warned again as its board PR
+// opened, a row goes red.
+func TestBoardPRNotSuperseded(t *testing.T) {
+	warning := "warning: board-pr does not check for a superseded session, as the lead file cannot be read: " +
+		"<root>/proj/.swarm/lead/leads.tsv: line 1: pid \"bad\" is not a number\n"
+	cases := []struct{ name, id, pid, rows, warn string }{
+		{"the lead's own process", "sess-a", "4343", nextLeadTestRows, ""},
+		{"an id not marked", "sess-c", "999", nextLeadTestRows, ""},
+		{"no id", "", "999", nextLeadTestRows, ""},
+		{"no lead file", "sess-a", "999", "", ""},
+		{"an unreadable lead file", "sess-a", "999", "claim\tsess-a\tbad\t-\t2026-12-13T10:00:00Z\n", warning},
+	}
+	// One fixture serves every case: case n has the stories done<n> and esc<n> of its own.
+	f := boardPRSetup(t)
+	for n := range cases {
+		pullBoardWrite(t, filepath.Join(f.proj, "stories", "done"+strconv.Itoa(n)+".md"), "done\n")
+		pullBoardWrite(t, filepath.Join(f.proj, "stories", "esc"+strconv.Itoa(n)+".md"), dropTestEscalated)
+	}
+	refsGit(t, f.proj, "add", "-A")
+	refsGit(t, f.proj, "commit", "-q", "-m", "stories")
+	refsGit(t, f.proj, "push", "-q", "origin", "main")
+	f, _ = f.boardPRSupersededBy(t, "", "")
+	leads := filepath.Join(f.proj, ".swarm", "lead", "leads.tsv")
+	landed := " in the board PR " + boardPRTestURL + "\nland it: swarm.sh merge --board " + boardPRTestURL + "\n"
+	for n, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f, x, done, esc := f, "x"+strconv.Itoa(n), "done"+strconv.Itoa(n), "esc"+strconv.Itoa(n)
+			f.env = append(slices.Clone(f.env), "CLAUDE_CODE_SESSION_ID="+tc.id, "CLAUDE_PID="+tc.pid)
+			if tc.rows != "" {
+				pullBoardWrite(t, leads, tc.rows)
+			} else if err := os.Remove(leads); err != nil {
+				t.Fatal(err)
+			}
+			f.boardPRWant(t, 0, "<root>/proj-wt/_board-"+x+"\n", tc.warn, "gone", "start", x)
+			f.finishWant(t, 0, "deleted: stories/"+done+".md"+landed, tc.warn+"board-pr: finish-"+done+" is a finish PR: no codex-review\n",
+				"gone", "finish", done)
+			f.finishWant(t, 0, "deleted: stories/"+esc+".md"+landed+"dropped: "+esc+"\n",
+				tc.warn+"board-pr: drop-"+esc+" is a finish PR: no codex-review\n", "gone", "drop", esc, "why")
+		})
 	}
 }

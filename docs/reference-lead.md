@@ -927,6 +927,8 @@ check by hand, goes to the lead, so its note does get a line.
 So under `merge = agent` each refused merge of a passed PR reaches the lead within one poll, while its conductor runs.
 A refusal the agent sends as a stop note (a head not green twice, a moved head, a base merged in red or conflicting, a PR not marked ready) gives its `stopped:` line on the first poll past the grace.
 A `held:` one (money, a protected path, a protected-path check that could not read the files or run, dropped base lines) gives its `merge:` line on the first poll, and `tests/wait_lead_refused_test.sh` holds each.
+A refusal that ends `run merge --head <sha> <PR URL> again`, an `unconfirmed` merge, or a base red or timed out after the merge may also give a `note:` line for the same PR, from the conductor's note (below).
+The `stopped:` or `merge:` line is the review agent's account and the `note:` line is the conductor's, so the lead acts on the refusal once.
 `review-agent` removes the note when it starts a new agent, so the line goes
 then; a start that fails with no agent running puts the note back. It reads the same herdr list as
 `no-agent:`; a poll whose list failed keeps the `stopped:` lines it saw last.
@@ -1040,7 +1042,7 @@ last.
 
 **A builder that has not pushed after a clean codex round wakes the lead too.** `wait --lead` prints:
 `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`.
-The builder's brief says to commit and push after a clean codex round without waiting for its tests, and a builder can still sit on a slow local test run.
+The builder's brief says to commit and push right after a clean codex round and to start its tests after the push, and a builder can still sit on a slow local run.
 A builder is on it when five things hold.
 The story's last `codex-review` line in `events.tsv` says codex or the fallback reviewed with `findings=0`, `queue_minutes` or more ago.
 The story is ready or in review, and an agent builds it.
@@ -1076,6 +1078,7 @@ The lead clears it: it writes a file telling the builder it has sat idle with un
 The line goes once the builder works again.
 
 **A conductor's note to the lead wakes the lead too.** A conductor that needs the lead between its reports writes `.swarm/inbox/to-lead-<epic>-<topic>.md`, as its brief says, since `swarm.sh tell` sends a note only to a conductor.
+A conductor sends a refused merge this way at once, with topic `merge-<slug>` and the refusal as the note's first line, and still names it in its report (docs/reference-merging.md § Merging lists which refusals).
 For each such file, `wait --lead` prints, after the `idle-builder:` lines:
 
 - `note: <file>: <its first non-empty line>, exit: read it, then delete it`
@@ -1213,6 +1216,7 @@ open PRs of yours that no story or epic lists (<why>)` in its place, such as `(g
 line names a cut of this read; the `skipped` line keeps naming the reads the step was worked out
 without. A project with no origin has no PR to list, and `next` prints no unlisted line for it.
 With no lead story to list it under, `swarm.sh merge --lead <PR URL>` merges it under `merge = agent`, as yours ([reference-merging.md § Merging](reference-merging.md#merging)).
+When the user asks for it, `swarm.sh merge --asked-file <file> <PR URL>` merges it on their words, under the holds that section lists.
 `status` and `hooks/lead-stop.sh` work out the step without this read, so they make no such
 call.
 
@@ -1311,10 +1315,10 @@ UserPromptSubmit hook (`hooks/user-caught-reminder.sh`) adds this line of contex
 messages to the lead: `If this message points out a problem the swarm or the lead missed, log it
 first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the
 list in /swarm-dev:swarm; an unknown one fails and lists them.` It runs only in the lead's session,
-found as the lead's Stop hook finds it (`hooks/lead-session.sh`): no `SWARM_AGENT` or
+found as the lead's Stop hook finds it (`internal/leadsession`): no `SWARM_AGENT` or
 `SWARM_GH_CALLER` in its environment (every agent has one), a session folder outside any worktree, and a swarm
 project. Anywhere else it prints nothing. It never blocks a message.
-Both hooks ask the swarm binary (`_lead-project`) whether a session is the lead's, so a plugin copy with no binary yet gets no reminder.
+Both hooks ask the swarm binary whether a session is the lead's, so a plugin copy with no binary yet gets no reminder.
 
 ### Pre-answered decisions
 
@@ -1397,6 +1401,7 @@ For a `check` one, the lead reads the docs lines it names, tells the user whethe
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
+In a session that the lead file marks superseded, `board-pr` refuses with `superseded: another lead took over at <time>, exit: end this session`, and so do `finish` and `drop` on a board in the repo.
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
 `open` also refuses a story the PR adds or changes whose `repo:` and `touches` name two repos, and names both: the story would open a PR in each, and its review agent reviews only its own repo's.
 `open` also refuses a story, epic or HLD the PR adds or changes whose `decisions:` block has a line it cannot read, names a step twice, or names a step that is none of its **You:** steps ([§ Pre-answered decisions](#pre-answered-decisions)).
@@ -1584,6 +1589,16 @@ The outcomes:
   The story keeps its status and `prs:`, reconcile logs `reconcile <slug> skipped (combined read failed)`, and the next reconcile reads again.
   Until then reconcile pulls nothing, as it does for a PR it cannot read, since the PR this one was combined into may have merged and deleted the story.
 
+reconcile also keeps `.swarm/pr-ends.tsv`, a list of ended board and release PRs, for `swarm.sh tidy`.
+It asks GitHub for the newest PR of each `board/<name>` and `release/v<x>` branch that has a worktree right under `<repo>-wt/`.
+A branch with any character but letters, digits, `.`, `_` and `-` in `<name>` or `<x>` is not asked about.
+The file has one tab-separated row for each branch whose newest PR merged or closed: branch, state (`MERGED` or `CLOSED`), PR URL and head commit.
+A branch whose newest PR is open, or that has no PR, gets no row.
+reconcile rewrites the whole file each time GitHub answers for every branch it asked about.
+It leaves the file as it was when there is no such worktree, when git cannot list the worktrees, and when the GitHub call fails, times out, hits the rate limit or gives no answer for one of the branches.
+None of these stops the rest of reconcile, except a rate limit on a call that reads stories too.
+The read is part of the call that reads the project's stories, and costs one call of its own when there are none to read.
+
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.
 It runs on a ready story that has a worktree and whose builder herdr no longer lists, and it uses the same worktree, branch and tab.
@@ -1706,12 +1721,50 @@ A worktree is removed only when all of these hold:
 - `git status --porcelain` in it prints nothing
 - its HEAD is on origin: `origin/<its branch>`, as the clone last saw it, or the base branch contains it
 
+A `board/<name>` or `release/v<x>` branch whose PR ended goes by its row in `.swarm/pr-ends.tsv`, which `swarm.sh reconcile` writes.
+These replace its checks on the `origin/board/<name>` ref and on HEAD being on origin, and every other check above still holds:
+
+- its HEAD is exactly the head the PR merged or closed at, so a commit made since keeps it as unpushed work
+- its branch is not checked out in another worktree or in the main checkout
+- for a `board/plan-*`, `board/scope-*` or `board/stage-v*` branch, the PR merged
+
+A plan, scope or stage worktree whose PR closed unmerged stays until the lead runs `swarm.sh board-pr done <name>`.
+Any other board or release worktree goes whether its PR merged or closed.
+A row `tidy` cannot read keeps its worktree.
+When the whole file cannot be read, `tidy` says so once on stderr and judges every worktree by the first list alone.
+`tidy` asks GitHub nothing about these PRs, so one that ended since the last reconcile waits for the next one.
+
 `tidy` lists each one it would remove, then each one it keeps, with the first reason that kept it.
 `tidy --yes` removes them with `git worktree remove` without `--force`, so git refuses one that has gained uncommitted changes since the check, then runs `git worktree prune`.
 It prints `removed <n> of <m> worktrees, freed <size>`.
 The main checkout is never listed.
-Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
+For a board or release worktree removed by its PR's row, `tidy --yes` also deletes the local branch, and prints `deleted branch <branch>`.
+It leaves a branch that moved since the check, and prints `could not delete branch <branch>: ` with git's reason.
+After that, `swarm.sh board-pr done <name>` still deletes `board/<name>` on origin, and refuses, changing nothing, when origin has none either.
+Every other local branch stays, and so do the branches on origin and the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
+
+Plain `tidy` ends with the processes that still run under a superseded lead, a session that another one took the lead from.
+It only lists them: `swarm.sh tidy --stop-old-lead`, below, stops the ones it calls `target`.
+`tidy --yes`, which the lead's drive runs, leaves this section out, and so does plain `tidy` when no session was superseded.
+`.swarm/lead/leads.tsv` records each lead session's Claude process by pid and start time.
+For each superseded session, `tidy` looks that process up and prints one line for each process under it:
+
+- `target` is a `swarm.sh wait --lead` or `swarm.sh watch`, or a process one of them started.
+- `keep` is anything else: a running `swarm.sh merge` with all that is under it, a `wait --lead` or `watch` that has a merge under it, one whose start is unknown or before the session's, and every other process.
+
+A line holds the pid, the kind (`wait --lead`, `watch`, `merge` or `other`) and why it is kept, never the command line.
+A session whose process has ended is only counted, and one whose pid or start was not recorded says so.
+A Claude process can serve more than one session, as a background daemon does, and stopping what runs under it would then hit the other session.
+So `tidy` calls the process shared, says why and lists nothing under it when any of these holds:
+
+- where the current lead runs is not known: its pid or start was not recorded, or that process is gone, as after a resume in a new process
+- the current lead has the same pid, or runs under that process or over it
+- another session was recorded with the same pid and start, or with the same pid and no start
+- another `claude` runs under it
+- it is not a `claude` itself
+
+When the lead file or `ps` cannot be read, `tidy` says so in one line and its exit code stays the same.
 
 **`swarm.sh tidy --board`**
 List the stories and epics for the lead to go through with the user.
@@ -1737,6 +1790,65 @@ An indented line goes on with the item above it, and any other line, a blank one
 Each call is one line, `<day>  <epic>  <text>`, newest day first.
 With no such list on the board, the section is one line that says so.
 To overrule a call, the user changes it in its epic in a board PR.
+
+**`swarm.sh tidy --delete-origin`**
+Delete the board and release branches left on origin after their PRs ended.
+`board-pr done` deletes a board PR's branch, but it is not run for every one, such as a branch whose worktree the drive's tidy removed.
+The user or the lead types it, and the lead's drive never runs it.
+It needs no herdr pane, and it closes no pane and removes no worktree or local branch.
+It takes nothing before or after it, so `tidy --yes --delete-origin` is refused and does neither.
+It also refuses to run in an agent's session.
+
+It reads origin's `board/*` and `release/v*` branches once, and never a `story/*` one.
+A branch is deleted only when all of these hold:
+
+- a PR whose head is the branch's tip merged or closed
+- no PR from the branch is open
+- no open PR has the branch as its base
+- `base_branches` does not name it
+
+A branch with 100 PRs or more is kept, since the read may have missed an open one.
+The delete is a lease on the tip it read, so git refuses it for a branch that has moved since, and the branch stays.
+Each branch gets one line, `deleted <branch> (its PR <state> at tip <commit>)` or `kept <branch>: <why>`.
+A read or delete that fails keeps its branch and names what failed, and the run goes on to the next.
+The last line is `deleted <n> of <m> board and release branches on origin`, or `no board/* or release/v* branch on origin` when there is none.
+
+GitHub's rate limit stops the run at once, with a line that names how many branches it left unread; run it again once the limit resets.
+It deletes nothing when `git ls-remote` fails, or when origin's URL names no GitHub repo.
+Nor does it when origin pushes to another repo than it fetches from (a `pushurl`), as the PRs it reads would not be that repo's.
+It exits 1 in each of those cases, when it is refused, when the rate limit stopped it, or when a branch's read or delete failed.
+Any other run exits 0, whatever it kept.
+It writes no line to `.swarm/events.tsv`.
+
+**`swarm.sh tidy --stop-old-lead`**
+Stop what a superseded lead left running: each process plain `tidy` lists as a `target`.
+The user or the lead types it, and the lead's drive never runs it.
+It needs no herdr pane, and it closes no pane and removes no worktree.
+It takes nothing before or after it, so `tidy --yes --stop-old-lead` is refused and does neither.
+It also refuses to run in an agent's session.
+
+It finds the targets once, by plain `tidy`'s rule, and signals them children first.
+Right before each signal it reads the lead file and `ps` again.
+It sends TERM only when the target has the same start time, and the same processes over it up to the session's Claude process, as when it was listed.
+It also needs that rule to still call the process a target: a merge may run there by then, the session's process may have become shared, or the session may have taken the lead back.
+TERM is the only signal it sends.
+A process may finish its step before it ends, so about 2 seconds after the last TERM one more `ps` read says which still run.
+
+Each target's line holds its pid, its kind and what became of it:
+
+- `sent TERM`: it has ended.
+- `sent TERM, still running`: it had not ended by that last read.
+- `sent TERM, could not re-read`: that last read failed, so whether it ended is not known.
+- `left: could not re-read`: a read before its signal failed, so it got none.
+- `left: gone before the signal`: it had ended by then.
+- `left: the start of a process over it is unknown`: `ps` gave a start time `tidy` cannot read for a process between it and the session's Claude process, so nothing shows that process is the same one.
+- `left: changed since the list`: the pid is another process now, what runs over it changed, or plain `tidy` would no longer call it a target.
+- `left: the signal could not be sent`: the system refused the signal.
+
+`keep` lines, shared processes and sessions with no process read as they do in plain `tidy`, and none of them gets a signal.
+It exits 1 when it is refused, or when the lead file or the first `ps` read cannot be read, and then it has stopped nothing.
+Any other run exits 0, whatever it left.
+It writes no line to `.swarm/events.tsv`.
 
 **`swarm.sh unblock`, `swarm.sh unblock --startable <epic>|--backlog`**
 Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>` line for each ([reference-merging.md § Merging](reference-merging.md#merging)).

@@ -44,6 +44,7 @@ the board's `hld/`, except the plan PR in the shape § Decomposing an HLD gives 
 A PR that touches `.claude/`, `.github/`, `hooks/` or a root makefile waits for you under either
 merge mode: under `merge = agent`, `swarm.sh merge` holds a story PR that touches one, in any case
 of letters, and you merge it by hand (§ Merging).
+A PR held for `costs: money` or for one of those paths also merges when you ask the lead to merge it ([`--asked-file`](reference-merging.md#merging)).
 In swarm-dev's own repo, `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` and `.claude-plugin/` are protected the same way.
 So is `internal/layers/`, whose Go checks keep the rules of those four packages inside them.
 `lead_epics = on` (§ Settings) lets the lead set any epic active with no HLD at all; with it `off`,

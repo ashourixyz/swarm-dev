@@ -84,6 +84,47 @@ func TestHoldMoney(t *testing.T) {
 	}
 }
 
+// If an --asked-file run is held for a story's costs:, says no line or a second one under merge_costs = on,
+// or lifts a why that starts with the URL or a costs: that reads unreadable, a row goes red.
+func TestHoldMoneyAsked(t *testing.T) {
+	const asked = "asked: s1 costs money, lifted on the user's words"
+	const setting = "costs: s1 has costs: unreadable, merged under merge_costs = on"
+	unread := holdTestURL + " (a story on the board cannot be read, so whether it costs money is unknown)"
+	note := func(line string) holdTestLog {
+		return holdTestLog{"say: " + line, "record: [merge] [item] [" + line + "]"}
+	}
+	for _, c := range []struct {
+		name, held, value string
+		lifted            bool
+		want              HoldVerdict
+		log               holdTestLog
+	}{
+		{"no hold", "", "", false, HoldVerdict{}, nil},
+		{"costs: money", "s1 costs money", "money", false, HoldVerdict{}, note(asked)},
+		{"costs: money, merge_costs on: one line", "s1 costs money", "money", true, HoldVerdict{}, note(asked)},
+		{"another value", "s1 has costs: maybe, not money or none", "maybe", false, HoldVerdict{}, note(asked)},
+		{"a costs: it cannot read", "s1 has costs: unreadable, not money or none", "unreadable", false,
+			HoldVerdict{Refusal: "held: s1 has costs: unreadable, not money or none; the user merges it", Hold: "money", Target: "s1"}, nil},
+		{"a costs: it cannot read, merge_costs on: the setting's lift", "s1 has costs: unreadable, not money or none", "unreadable", true, HoldVerdict{}, note(setting)},
+		{"a story it cannot read", unread, "money", false, HoldVerdict{Refusal: "held: " + unread + "; the user merges it", Hold: "money", Target: holdTestURL}, nil},
+		{"a story it cannot read, merge_costs on", unread, "money", true, HoldVerdict{Refusal: "held: " + unread + "; the user merges it", Hold: "money", Target: holdTestURL}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var log holdTestLog
+			var l HoldLifted
+			got := l.Money(HoldMoney{
+				Board: "/b", URL: holdTestURL, Asked: true,
+				Held:   func(string) string { return c.held + "\n" },
+				Lifted: func() bool { return c.lifted },
+				Value:  func(string) string { return c.value + "\n" },
+			})
+			l.Note("item", log.out())
+			l.Note("item", log.out())
+			holdTestCheck(t, got, c.want, log, c.log)
+		})
+	}
+}
+
 // If the --board or --lead costs check reads an unreadable diff as one with no costs: line, names
 // the wrong route, asks costs_lifted with no costs: line changed, holds a lifted line, records one
 // with a hold field, or hands Path the diff other than bash's here-string does, a row goes red.
@@ -107,6 +148,7 @@ func TestHoldCostsDiff(t *testing.T) {
 			holdTestLog{"diff", fmt.Sprintf("path %q", diff), "lifted", "say: " + lifted, "record: [merge] [" + holdTestURL + "] [" + lifted + "]"}},
 		{"an unreadable diff on --board", "--board", "", p, true, true, HoldVerdict{Refusal: "--board:" + unreadable}, holdTestLog{"diff"}},
 		{"an unreadable diff on --lead", "--lead", "", p, true, true, HoldVerdict{Refusal: "--lead:" + unreadable}, holdTestLog{"diff"}},
+		{"an unreadable diff on --asked-file", AskedFlag, "", p, true, true, HoldVerdict{Refusal: "--asked-file:" + unreadable}, holdTestLog{"diff"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var log holdTestLog
@@ -281,6 +323,42 @@ func TestHoldMinorNoteReadsNoFiles(t *testing.T) {
 				t.Errorf("the files were read %d times, want 0", calls)
 			}
 		})
+	}
+}
+
+// If an --asked-file run's PR no story lists merges in the plugin's own repo with no note, reads a story it
+// does not have, or takes the story's words, a row goes red. So does a note for files the gate ships as a
+// patch or the board alone, or in another repo, on a board at the project root and on one in a folder.
+func TestHoldMinorNoteUnlisted(t *testing.T) {
+	const note = "say: note: " + holdTestURL + " is in no story, so it has no fix: true or port: true, and the next release after it is a minor"
+	for _, root := range []bool{true, false} {
+		b := "board/"
+		if root {
+			b = ""
+		}
+		for _, c := range []struct {
+			name, files   string
+			other, failed bool
+			log           holdTestLog
+		}{
+			{"code", "M cmd/x.go", false, false, holdTestLog{"own o/r", "files", note}},
+			{"tests and code", "M tests/a_test.sh\nM cmd/x.go", false, false, holdTestLog{"own o/r", "files", note}},
+			{"a failed files read", "M tests/a_test.sh", false, true, holdTestLog{"own o/r", "files", note}},
+			{"no files", "", false, false, holdTestLog{"own o/r", "files", note}},
+			{"tests only", "M tests/a_test.sh\nA tests/b_test.sh\n", false, false, holdTestLog{"own o/r", "files"}},
+			{"board only", "D " + b + "stories/s.md\nM " + b + "Board.base", false, false, holdTestLog{"own o/r", "files"}},
+			{"another repo", "M cmd/x.go", true, false, holdTestLog{"own o/r"}},
+		} {
+			t.Run(fmt.Sprintf("%s, a board at the root %v", c.name, root), func(t *testing.T) {
+				var log holdTestLog
+				m := holdTestMinor(&log, "stories/plain.md", root, !c.other, c.files, c.failed)
+				m.Story, m.Target, m.Unlisted = "", holdTestURL, true
+				HoldMinorNote(m, log.out())
+				if !reflect.DeepEqual(log, c.log) {
+					t.Errorf("log:\n got %q\nwant %q", log, c.log)
+				}
+			})
+		}
 	}
 }
 

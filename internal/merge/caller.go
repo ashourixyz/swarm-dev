@@ -12,7 +12,8 @@ import (
 // builder merging through swarm.sh. Outside herdr it is the lead's own session. Inside herdr the pane
 // must be one this project did not start (the lead's); with merge = agent and no --lead, a
 // conductor's; or, under either setting, review-<slug>'s for a PR on story <slug>'s prs: line, with no
-// flag. A pane it cannot identify may not merge. The binary's merge (cmd/swarm/merge.go) fills CallerReads.
+// flag. --asked-file merges from neither of those two. A pane it cannot identify may not merge. The
+// binary's merge (cmd/swarm/merge.go) fills CallerReads.
 
 // callerMergeAgent is the merge setting under which a conductor's pane may merge.
 const callerMergeAgent = "agent"
@@ -29,6 +30,7 @@ const (
 type CallerIn struct {
 	URL      string // the PR's URL, as merge was given it
 	Flag     string // merge's route flag: "", --board, --lead or --release
+	Asked    bool   // merge was given --asked-file, which goes with no route flag
 	HerdrEnv string // HERDR_ENV
 	PaneID   string // HERDR_PANE_ID
 	Merge    string // the merge setting
@@ -50,8 +52,9 @@ type CallerReads struct {
 //   - with no HERDR_PANE_ID, a state dir it cannot read or a failed agent list, whose pane this is is
 //     unknown, so it may not;
 //   - a pane this project did not start may;
-//   - under merge = agent with no --lead, a conductor's pane may (callerConductor);
-//   - a review pane may only for its story's PR, with no flag (callerReviewWhy);
+//   - under merge = agent with no --lead, a conductor's pane may (callerConductor), but not with
+//     --asked-file, which has a line of its own;
+//   - a review pane may only for its story's PR, with no flag and no --asked-file (callerReviewWhy);
 //   - any other pane this project started may not, --lead's with its own line.
 func CallerWhy(in CallerIn, r CallerReads) string {
 	if in.HerdrEnv == "" {
@@ -71,6 +74,9 @@ func CallerWhy(in CallerIn, r CallerReads) string {
 		return ""
 	}
 	if in.Merge == callerMergeAgent && in.Flag != LeadFlag && callerConductor(agents, in.PaneID) {
+		if in.Asked {
+			return "pane " + in.PaneID + " is a conductor's, and " + routeAsked + " merges only from the lead's own pane"
+		}
 		return ""
 	}
 	if slug := r.ReviewPane(agents); slug != "" {
@@ -156,11 +162,15 @@ func callerGet(v any, key string) (any, bool) {
 	return o.Get(key)
 }
 
-// callerReviewWhy is why review-<slug>'s pane may not merge in.URL, or "": it merges with no flag, and
-// only a PR on story <slug>'s prs: line. stories is read only past the flag.
+// callerReviewWhy is why review-<slug>'s pane may not merge in.URL, or "": it merges with no flag,
+// --asked-file included, and only a PR on story <slug>'s prs: line. stories is read only past the flag.
 func callerReviewWhy(in CallerIn, slug string, stories func(string) ([]string, error)) string {
-	if in.Flag != "" {
-		return "review-" + slug + " merges only story " + slug + "'s PR, never with " + in.Flag
+	flag := in.Flag
+	if in.Asked {
+		flag = routeAsked
+	}
+	if flag != "" {
+		return "review-" + slug + " merges only story " + slug + "'s PR, never with " + flag
 	}
 	s, err := stories(in.URL)
 	if err != nil {

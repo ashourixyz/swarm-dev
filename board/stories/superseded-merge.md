@@ -1,10 +1,9 @@
 ---
 kind: code
-status: later
+status: ready
 epic: after-ports-lead-items
 risk: high
-depends_on: [stage3-exit]
-needs: "stage3-exit: the last stage-3 port patch cut, so this refusal merges into the minor (docs/reference-merging.md:1721)"
+depends_on: []
 touches: ["internal/merge/route.go:RouteDeps", "internal/merge/route.go:RouteStart", "internal/merge/route_test.go:superseded cases", "cmd/swarm/merge_front.go:routeDeps", "cmd/swarm/merge_test.go:superseded cases", "cmd/swarm/next_lead.go:nextLeadSuperseded", "cmd/swarm/next_lead.go:nextLeadWarn", "cmd/swarm/next_lead.go:nextLeadSameProcess", "cmd/swarm/next.go:nextCmd superseded call", "cmd/swarm/next_lead_test.go:TestNextLeadBadFile", "cmd/swarm/next_lead_test.go:ps fails cases", "docs/reference-merging.md:merge refusals paragraph", "docs/reference-lead.md:next superseded paragraph ps line"]
 estimate_lines: 150
 easy: false

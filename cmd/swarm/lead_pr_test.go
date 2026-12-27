@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -103,6 +104,32 @@ func TestLeadPRArguments(t *testing.T) {
 		line := "swarm: _lead-pr takes <pr-url> <head branch>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != line {
 			t.Errorf("_lead-pr %q: code %d, stdout %q, stderr %q; want %d, nothing, %q", args, got.code, got.stdout, got.stderr, exitUsage, line)
+		}
+	}
+}
+
+// If leadPRListed matched a prs: URL by its text alone, a story that lists the PR under the repo's old
+// owner would not count, and the PR would merge as the lead's own. If it read a gh that cannot name the
+// repo as another repo, so would one whose repo it does not know. GitHub names old/r o/r, and fork/r itself.
+func TestLeadPRMovedRepo(t *testing.T) {
+	bin := t.TempDir()
+	writeExecutable(t, filepath.Join(bin, "gh"), `#!/bin/sh
+case "$2" in repos/old/r|repos/o/r) echo O/r ;; repos/fork/r) echo fork/r ;; *) exit 1 ;; esac
+`)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, c := range []struct {
+		owner          string
+		code           int
+		stdout, stderr string
+	}{
+		{"old", leadPRRefused, "--lead: story s lists " + leadPRURL, ""},
+		{"fork", 0, "lead PR: no story or epic lists " + leadPRURL, ""},
+		{"gone", 1, "", "gh cannot say which repo gone/r is now"},
+	} {
+		proj := leadBoard(t, "https://github.com/"+c.owner+"/r/pull/7")
+		got := runFixture(t, ruleFrame(proj, "agent"), "", "_lead-pr", leadPRURL, "lead/x")
+		if got.code != c.code || !strings.HasPrefix(got.stdout, c.stdout) || !strings.Contains(got.stderr, c.stderr) {
+			t.Errorf("%s/r: code %d, stdout %q, stderr %q; want %d, %q, %q", c.owner, got.code, got.stdout, got.stderr, c.code, c.stdout, c.stderr)
 		}
 	}
 }

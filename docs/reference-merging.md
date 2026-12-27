@@ -95,11 +95,13 @@ reconcile first puts each such story in review with its merged PRs on its `prs:`
 So the close of its builder counts nothing, and a reconcile that holds the pull finishes it next time.
 When gh cannot read a story's branch, reconcile holds the pull, as it does for a PR it cannot read.
 reconcile reads every PR and branch it needs in one `gh api graphql` call per repo (50 reads a call), so a board of 100 stories costs a few gh calls.
-A repo with a single PR to read reads it with `gh pr view`, which costs the same.
+The project's call also asks for the newest PR of each board and release branch with a worktree ([`swarm.sh reconcile`](reference-lead.md#commands)).
+A repo with nothing but a single PR to read reads it with `gh pr view`, which costs the same.
 A PR that call leaves out is read on its own with `gh pr view`, and a branch with `gh pr list`.
 Each of these gh calls, and the `gh repo view` that names a repo whose origin is no github.com URL, gets 60 seconds (`SWARM_RECONCILE_READ_WAIT`).
 A call still running then is stopped and counts as unread, so reconcile holds the pull.
 When GitHub's rate limit refuses a call, reconcile stops and says when the limit resets, if GitHub gave a time. Run `swarm.sh reconcile` again after that.
+A refused call that asked only about board and release branches does not stop it.
 Reconciles in one project run one at a time (merges through a merge queue run side by side): one
 waits up to 300 seconds (`SWARM_RECONCILE_WAIT`) for `.swarm/reconcile.lock`, then stops naming it.
 A reconcile lock left by a reconcile that died is removed and taken by the next one, as a board state lock is ([reference-building.md § Building](reference-building.md#building), **Board state.**).
@@ -149,7 +151,7 @@ A hold from a passing error (three 5xx in a row, a read past the bound, a file c
 When the check itself cannot run, because swarm-dev's binary fails on it, it holds the PR too: `held: <slug> (the protected-path check on its files at <head> exited <n>, so whether it changes a path only the user merges is unknown); the user merges it`.
 `swarm.sh grants` then exits non-zero and names no HLD, so a merge grant does not cover it either.
 `--board` PRs cannot change those paths; a `--release` PR changes `.claude-plugin/plugin.json`, and goes unheld because its route never runs this hold.
-Nothing else lifts a protected-path hold for one PR: you merge it by hand, and the next reconcile finishes the story.
+Nothing else lifts a protected-path hold for one PR but `swarm.sh merge --asked-file` (below): otherwise you merge it by hand, and the next reconcile finishes the story.
 With `merge_protected = on` in `.claude/swarm/config`, `swarm.sh merge` does not hold a story PR that changes a protected path.
 It prints `protected path: <path>, merged under merge_protected = on`, logs that line as a `merge` line, drops the item's `protected:` record and merges the PR as it does any reviewed story PR.
 With `merge_protected = code`, it does so only for a story PR whose protected paths are all under swarm-dev's own Go packages, in any case of letters: `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` and `internal/layers/`.
@@ -163,10 +165,29 @@ With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the gr
 With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
 The grant reads the paths as written, so a path that differs only in case of letters (`Hooks/x.sh`) passes it, and `swarm.sh merge` then holds the path unless `merge_protected` lifts it (`off` lifts none): `held: <slug> changes <path>, which only the user merges; the user merges it`.
 So under `merge = human` a story PR that changes a protected path, in any case of letters, waits on you whatever its HLD grants, unless `merge_protected` lifts that path.
+Under `merge = human`, `swarm.sh merge --asked-file` merges one PR that no HLD grant covers, or whose HLD or `grants:` it cannot read, and prints and logs `asked: <slug> has no merge grant it could read under merge = human, lifted on the user's words`.
+It still refuses a PR whose head or base it reads as moved off the pin, and of the holds after the grant it goes past only the two below.
 `swarm.sh merge` records each hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
 `status` and `wait --lead` read the record with no gh call.
 They leave it out once a `wait --lead` heads pass made after the hold read the PR at another head (`.swarm/lead/held`); with no such pass, as when no `wait --lead` runs, the hold stands.
 A held PR's review agent leaves it for your merge.
+When you ask the lead to merge one PR, `swarm.sh merge --asked-file` goes past two of these holds for that run, whatever `merge_costs` and `merge_protected` say:
+
+- A story's `costs:`, under either `merge` setting: it prints `asked: <slug> costs money, lifted on the user's words`, for `money` and for any other value but `none`.
+- A protected path, under either `merge` setting: it prints `asked: <slug> changes <path>, a protected path, lifted on the user's words`, naming the first one, and drops the item's `protected:` record.
+
+It logs each line as a `merge` line under the item it merges.
+For a PR that no story or epic lists (below), the protected-path line names the PR's URL in place of `<slug>` and is logged under it.
+The line says `lifted` because a later refusal may still end the run.
+It lifts nothing where it cannot tell what it would lift, so these PRs are held as they are without it:
+
+- A board story it cannot read, or a `costs:` it cannot read.
+- A file list it cannot read.
+- A path held only because swarm-dev's own repository cannot be read from `plugin.json`.
+
+A draft still takes more than one run: the first marks it ready and merges nothing, and a run while the head's checks are pending merges nothing.
+In a repo whose workflows run when a PR is marked ready, a second run made before GitHub has registered those runs reads the checks the draft had, so wait for them with `swarm.sh wait-pr` first.
+
 The conductor merges no story PR: the story's review agent does, and the lead may.
 Every agent, the conductor included, still starts unable to run `gh pr merge`.
 The head a review passed is the `head:` line of the
@@ -225,7 +246,9 @@ once, ahead of every other story and whatever its scope, under either merge sett
 fix-main PR opened, so the conductor starts that PR's review agent once the builder replies with its
 URL. A merge that `swarm.sh merge` refused or could not confirm, other than `held:`, a `base merged:`
 line or a moved base (below), ends the review agent with the line in its reply and in a stop note to
-its conductor, which nudges the builder on a dequeue and reports the rest for the lead. The lead merges
+its conductor, which nudges the builder on a dequeue and takes the rest to the lead.
+It sends the lead a to-lead note at once, and names the merge in its report too, for a second refusal that ends `run merge --head <head> <PR URL> again`, an unconfirmed merge, and a base red or timed out after the merge.
+The lead merges
 with `swarm.sh merge`: a one-off story with `merge = agent`. Under `merge = human` it merges a story
 PR or board PR only when the agreed HLD over it lists `merge` in its `grants:` (the HLD
 `swarm.sh grants <PR URL>` prints). It reads that grant once the PR's head is green. With the grant,
@@ -316,6 +339,7 @@ With `--lead`, for a PR you opened that no story or epic lists, such as a config
 It runs only under `merge = agent`.
 Under `merge = human` it refuses, since no HLD's grant covers a PR outside every story, and you merge it.
 A PR that a story or epic lists on its `prs:` line is refused: merge that one without `--lead`.
+That holds for a `prs:` line that names the PR under the repo's old owner too.
 So is a PR on a `story/<slug>` branch, which is a builder's: run `swarm.sh review <slug> <PR URL>` first.
 Inside herdr it runs only from your own pane, never a conductor's or a review agent's.
 It prints `lead PR: no story or epic lists <PR URL>, so it merges as the lead's own` and logs it as a `merge` line under the URL.
@@ -355,6 +379,48 @@ and any gh error or answer it cannot read is a refusal. It merges with the repo'
 when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a head that moved
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
 When GitHub refuses the merge for a required review (gh's output says `REVIEW_REQUIRED` or gives its `--admin` hint, and the PR's `reviewDecision` reads `REVIEW_REQUIRED`), `merge` holds the PR for you with `held: <PR URL> (the repo requires an approving review); the user merges it` and `hold=review`, and never tries again with `--admin`.
+
+**A merge the user asks for.** `swarm.sh merge --asked-file <file> [--head <sha>] <PR URL>` merges a PR the user named, and logs the words they asked with.
+The lead writes those words to `<file>` with its Write tool, and `-` reads them from stdin.
+They never go on the command line, where the shell would run a backtick or a `$( )` in them.
+Merge turns each tab and newline in them, and each ` ~~ `, into a space, and trims the ends.
+Each `merge` line the run writes to `events.tsv` then holds them in its `asked=` field ([the log](reference-logs.md)).
+Merge refuses these before it claims the PR or reads GitHub:
+
+- `--asked-file` with a route flag: `--asked-file does not go with <flag>`, for `--board`, `--lead` and `--release`.
+- An empty path: `--asked-file takes a file, or - for stdin`.
+- A file it cannot read: `--asked-file: cannot read <file>: <why>`.
+- A file with no words in it: `--asked-file: <file> holds no words once tabs, newlines and the field separator are taken out`.
+- A conductor's pane, which may run a plain merge under `merge = agent`: `pane <id> is a conductor's, and --asked-file merges only from the lead's own pane`.
+- A review agent's pane, for its own story's PR too: `review-<slug> merges only story <slug>'s PR, never with --asked-file`.
+- Any other pane this project started, as for a plain merge.
+
+Every refusal and hold of a plain merge still stands, unless a line in this section says `--asked-file` goes past it.
+
+A version bump merges only with `swarm.sh merge --release`, so once the head's checks are green merge also refuses these:
+
+- A PR that changes, renames or removes `.claude-plugin/plugin.json`, in any case of letters: `--asked-file: <PR URL> changes .claude-plugin/plugin.json; a version bump merges with swarm.sh merge --release`.
+- A PR whose files it cannot read: `--asked-file: cannot tell whether <PR URL> changes .claude-plugin/plugin.json (its files at <sha> could not be read: <why>); a version bump merges with swarm.sh merge --release`.
+
+A PR that no story or epic lists merges on the user's words too, though no review agent has read it.
+Merge prints `asked: no story or epic lists <PR URL>, lifted on the user's words`, logs that line under the URL, and then checks the PR as it checks a story PR.
+Under `merge = human` it also prints and logs `asked: <PR URL> has no merge grant it could read under merge = human, lifted on the user's words`.
+It must be able to read the whole board to know that nothing lists the PR, so it refuses these first:
+
+- A board it cannot read in full: `--asked-file: cannot read <path>, so whether a story or epic lists <PR URL> is unknown`.
+- An item that lists the same PR number under another owner, when gh cannot say which repo that is: `--asked-file: cannot read <path> (gh cannot say which repo <owner/repo> is now), so whether a story or epic lists <PR URL> is unknown`.
+- A PR that a story or epic lists while it is not in review: `<slug> is <status>, not review`.
+- A PR listed in a form a plain merge does not match, such as `[<PR URL>]`, upper case or the repo's old owner: `--asked-file: story <slug> lists <PR URL> on its prs: line, so it does not merge as unlisted` (`epic <slug>` for an epic).
+- A PR on a builder's branch: `--asked-file: <PR URL> is on story/<slug>, a builder's branch: run swarm.sh review <slug> <PR URL> first`.
+- A PR whose branch gh did not give: `--asked-file: gh named no head branch for <PR URL>, so whether it is a builder's is unknown`.
+
+Once the PR has merged, merge waits for CI on the merge commit.
+It runs no reconcile, since the PR has no item on the board.
+
+Every `--asked-file` run also reads the PR's diff, for a listed PR too.
+A diff that changes a `costs:` line is held as a `--board` PR's is, and one that gh cannot read is refused: `--asked-file: gh cannot read the diff of <PR URL>, so whether it changes a costs: line is unknown`.
+The check passes over one change: when a story lists the PR, the deletion of that story's own file, which its builder is told to make when the board is in the PR's repo.
+A change to a `costs:` line in any other file still holds the PR, and so does an edit of the story's own `costs:` line.
 
 **A red base.** A story PR does not merge while its base is red, unless it is the fix.
 Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
@@ -791,9 +857,9 @@ finished, so that head is reviewed before it merges. A `base merged, head moved:
 refusal is a moved head: the review agent stops with `head moved:`, and the new head is reviewed the
 same way. On a refusal that ends `run merge --head <head> <PR URL> again`, GitHub did not merge the
 base in and no conflict is known: the review agent nudges nobody and runs that merge once more. A
-second such refusal is one of the others below, which its conductor reports for the lead. Any other refusal, another `base merged, <cause>:` or a merge lock it could not take again
+second such refusal is one of the others below, which its conductor sends the lead at once. Any other refusal, another `base merged, <cause>:` or a merge lock it could not take again
 included, ends the review agent with the line in its reply and in a stop note to its conductor, which
-acts on a dequeue and reports the rest for the lead; with no conductor running, the lead acts on it. On `base merge unchecked:`, the review agent moves its pass aside and reviews the new head in the
+acts on a dequeue and takes the rest to the lead; with no conductor running, the lead acts on it. On `base merge unchecked:`, the review agent moves its pass aside and reviews the new head in the
 same session with `review-agent --next`, which fast-forwards a clean worktree behind that head by
 merges alone, so no builder need be open. It nudges the builder to pull its branch (`git pull --ff-only
 origin story/<slug>`) only when `--next` refuses, and a tell that cannot reach one goes in its stop
@@ -1168,7 +1234,9 @@ alias, passes. A command that only mentions a merge passes too: `echo`, `printf`
 body given as `--body "$(cat <<'EOF' ... EOF)"`. On a refused call the hook exits 2, the session
 sees its reason, and `.swarm/events.tsv` gets an incident line. The guard reads only the command, never
 the session's folder or the call's description. Once the command says merge the guard fails closed: input
-it cannot read, or an error of its own, refuses the call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below).
+it cannot read, or an error of its own, refuses the call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below) and an agent's command that holds `--asked`.
+In an agent's session, in a swarm project or out of one, the guard refuses any command that holds the word `--asked`, however it is quoted, even a `grep` or `echo` that only mentions it.
+An agent that must write the word puts it in a file: the Write tool, `git commit -F` or `gh`'s `--body-file`.
 When a call's folder is in no swarm project, the guard looks for one where a `cd` in the call goes, outside a `$( )`, so a lead whose session sits above its repos is guarded on `cd <main checkout> || exit 1 && git reset --hard` too.
 
 The hook also refuses commands that can lose work. In every session in a swarm project, yours
@@ -1225,7 +1293,7 @@ So does an agent's `make test` in a project with no `scripts/select-tests.sh`.
 It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status` or a restack nudge named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
 It reads past an `if` or loop condition and past `env`, `timeout` or `nohup`, and it follows `git -C`, `--git-dir`, `--work-tree` and a `cd`.
 It reads the record on the board that started the agent (`SWARM_PROJECT`), or failing that, the record of the project the merge runs in.
-For a story built in another repo, whose worktree is in no swarm project, this is the only rule the hook applies, and it reads that board's record.
+For a story built in another repo, whose worktree is in no swarm project, the hook applies only this rule, which reads that board's record, and the refusal of `--asked` above.
 The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
@@ -1308,6 +1376,7 @@ session's moves nothing. Each report has a
 whatever order the calls arrive in. When you quit an agent's session yourself, the hooks hand the
 pane back to herdr (`release-agent`). A session that ends because herdr restarts keeps its resume
 command. Each hook calls herdr in the background, so a herdr that hangs never holds a prompt.
+The swarm binary decides each report, so a plugin with no binary, or one too old to have `_agent-idle`, reports no state.
 
 **Moving a running epic to a new version.** A running agent keeps the plugin version it started
 on. After `swarm.sh update` (or `claude plugin update`) and a restart of your own session, run
@@ -1635,10 +1704,11 @@ nothing else. It lands it with `swarm.sh merge --board` when `merge = agent` or 
 `merge`. Otherwise you merge it: the `epics` grant covers setting the epics active, not the merge.
 While that PR's worktree (`<repo>-wt/_board-stage-v<x-y-z>`) exists, `next` goes on to the steps
 after `stage`, and the gate and `status` list `stage PR awaiting merge: v<T>`, whether its
-epics are still drafts or the merge has made them active. The lead removes the worktree with
-`swarm.sh board-pr done stage-v<x-y-z>` once the PR has merged or closed. Under `merge = agent` or a
-`merge` grant, the lead waits for an open stage PR's checks from that row and lands it once they are
-green. Under `merge = human` with no `merge` grant, you say not yet by leaving the PR unmerged:
+epics are still drafts or the merge has made them active.
+Once the PR has merged, the drive's `swarm.sh tidy --yes` removes the worktree and its local branch.
+Once it has closed unmerged, tidy keeps the worktree, and the lead removes it with `swarm.sh board-pr done stage-v<x-y-z>`.
+Under `merge = agent` or a `merge` grant, the lead waits for an open stage PR's checks from that row and lands it once they are green.
+Under `merge = human` with no `merge` grant, you say not yet by leaving the PR unmerged:
 `next` names no new stage PR while it is open. Closing it unmerged is not a no: the lead removes its
 worktree, `next` names the stage again and a new PR opens. To take an epic out of its stage, drop
 its `stage:` or `hld:`; it is then a plain draft, agreed through `/epic`. `hooks/lead-stop.sh` does not
@@ -1757,6 +1827,7 @@ Once a feature lands, no patch can go out until the next minor, which needs its 
 In swarm-dev's own repo, `swarm.sh merge` warns when it merges a story PR that will force this.
 Before the merge it prints `note: <slug> has no fix: true or port: true, so the next release after it is a minor`, and then merges as before.
 It reads the two keys from the story's front matter as the gate does.
+For a PR that `--asked-file` merges and no story lists, the note is `note: <PR URL> is in no story, so it has no fix: true or port: true, and the next release after it is a minor`.
 It prints no note for a story with either key set to `true`, or for a PR that changes only files under `tests/` and the board.
 There it also refuses, before the merge, the PR of a `port: true` story that changes a `tests/` file its touches do not list, since the gate would refuse the next patch over it ([§ Merging](#merging)).
 A read that fails refuses too, naming it.
@@ -1857,6 +1928,7 @@ A second run changes nothing.
 **`swarm.sh merge <PR URL>`**
 Merge a green PR whose story is in review, pinned to the head that passed, then wait for CI on the base branch and take the story off the board.
 With `merge = human` the lead runs it only for a PR whose agreed HLD grants `merge`, and you merge the rest.
+You can also ask the lead to merge one PR that no grant covers, and it runs `swarm.sh merge --asked-file <file> <PR URL>` with your words in `<file>` ([§ Merging](reference-merging.md#merging)).
 `swarm.sh merge --release [--upgrade] <PR URL>` merges the lead's version-bump PR, which changes only `.claude-plugin/plugin.json`; for swarm-dev's own release it updates the plugin, then asks before it moves the running agents onto it (`--upgrade` moves them unasked, and with no terminal it moves none and prints `upgrade not run:`).
 It refuses the bump while the code changed since the last tag and the docs did not, unless its body has a `Docs: none — <reason>` line.
 It refuses a minor with no done retro file for it, and a patch with a change since origin's tag that is not a fix, under either merge mode ([The retro gate](reference-merging.md#the-retro-gate)).

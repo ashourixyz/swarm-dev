@@ -2,8 +2,8 @@
 kind: lead
 status: blocked
 epic: after-ports-lead-items
-depends_on: [stage3-exit, conductor-merge-note]
-needs: "conductor-merge-note: its merged PR URL, which both comments name. stage3-exit: every story of this epic waits on it"
+depends_on: [conductor-merge-note]
+needs: "conductor-merge-note: its merged PR URL, which both comments name"
 touches: ["board/stories/lead-items-issues.md"]
 estimate_lines: 0
 easy: true
@@ -27,3 +27,8 @@ This is the epic's Your part step. No builder runs it.
 - 2032's comment names the four asks that stay open: a second stop, a lead hold, a refused tell and a failed step-up.
 - This file records both comment URLs, read back with `gh api`.
 - 2032 is closed only with the user's yes quoted here; 2033 stays closed.
+
+**Done (2026-12-27, the lead):** conductor-merge-note merged as https://github.com/ashourixyz/swarm-dev/pull/2911 (2026-12-26T14:35:42Z).
+- The user's answer on step 2 (2026-12-26): "Post both, keep #2032 open". #2032 stays open for the four asks still unshipped.
+- #2032's comment, read back with `gh api`: https://github.com/ashourixyz/swarm-dev/issues/2032#issuecomment-8107833620, created 2026-12-27T00:46:36Z. It names #2911 and the four open asks: a second stop, a lead hold, a refused tell and a failed step-up.
+- #2033's comment, read back with `gh api`: https://github.com/ashourixyz/swarm-dev/issues/2033#issuecomment-8107833998, created 2026-12-27T00:46:37Z. It names #2911, and the issue stays closed.

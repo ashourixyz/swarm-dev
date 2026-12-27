@@ -60,6 +60,26 @@ func Path(diff string) string {
 	return ""
 }
 
+// WithoutDeleted returns diff less the section that deletes the file path whole, for a check that passes
+// over that one deletion. It returns diff as it is when the file is only edited, when path is another
+// file's, and when a second section names path too, as where a symlink takes the file's place. A section
+// runs from its "diff --git " line to the next "diff " line: no line of a hunk starts so, as each starts
+// with a space, + or -.
+func WithoutDeleted(diff, path string) string {
+	whole := "\n" + diff
+	head := "\ndiff --git a/" + path + " b/" + path + "\n"
+	before, section, _ := strings.Cut(whole, head)
+	section, after, more := strings.Cut(section, "\ndiff ")
+	header, _, _ := strings.Cut(section, "\n@@")
+	if strings.Count(whole, head) != 1 || !strings.HasPrefix(header, "deleted file mode ") || !strings.HasSuffix(header, "\n+++ "+devNull) {
+		return diff
+	}
+	if more {
+		before += "\ndiff " + after
+	}
+	return strings.TrimPrefix(before, "\n")
+}
+
 // side returns the file once a --- or +++ header has been read: awk's $2, the first run of
 // non-blank text past the marker, less prefix, or file as it was when that is /dev/null.
 func side(line, file, prefix string) string {

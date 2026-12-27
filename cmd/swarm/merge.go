@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -90,7 +91,9 @@ type mergeRun struct {
 	since    string
 	head     string // the head to merge: the pinned head, then the rounds' newest
 	target   string
+	asked    string // the field --asked-file's words go in on each merge line, "" for none
 	item     string // the item in review's file (merge_pr's f), "" for none
+	unlisted bool   // an --asked-file run merges a PR no story or epic lists, so there is no item
 	epic     string // the story's epic for its note, - for none, "" for an epic or another route
 	files    string // the files --board and --release read
 	branch   string // the PR's branch on the story route
@@ -109,10 +112,10 @@ type mergeRun struct {
 	movedWait                       string
 }
 
-// mergeCmd is `merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>`: merge.Run over the
-// frame, its die line said through the frame's die file and its exit the run's. A TERM, HUP or INT
-// frees the lock and exits 128 plus its number, but in the merge queue's wait, which stops the PR first
-// and refuses as merge_fail did.
+// mergeCmd is `merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>`:
+// merge.Run over the frame, its die line said through the frame's die file and its exit the run's. A
+// TERM, HUP or INT frees the lock and exits 128 plus its number, but in the merge queue's wait, which
+// stops the PR first and refuses as merge_fail did.
 func mergeCmd(c *call) int {
 	m := newMergeRun(c)
 	ctx, catch, stop := signalsMergeCatch(context.Background(), m.freeLock, os.Exit)
@@ -155,12 +158,12 @@ func newMergeRun(c *call) *mergeRun {
 func (m *mergeRun) steps() merge.RunSteps {
 	f := m.c.frame
 	return merge.RunSteps{
-		Merge: f.setting(mergeKey), MergeAdmin: f.setting(mergeAdminKey),
+		Merge: f.setting(mergeKey), MergeAdmin: f.setting(mergeAdminKey), Asked: func() bool { return m.a.Asked != "" },
 		Record: m.record, ReleaseClaim: m.releaseClaim, FreeLock: m.freeLock,
 		Parse: m.releaseFreeze, Start: m.start, MoneyHold: m.moneyHold, Item: m.itemStep,
 		ReleaseCheck: func(context.Context) string { return m.releaseCheck(false, m.head) },
 		CostsNote:    func(context.Context) { m.lifted.Note(m.target, m.holdOut()) },
-		PullForward:  m.pullFirst, HeadCheck: m.headCheck, StoryFiles: m.storyFiles, EpicGuard: m.epicGuard,
+		PullForward:  m.pullFirst, HeadCheck: m.headCheck, AskedPlugin: m.askedPlugin, StoryFiles: m.storyFiles, EpicGuard: m.epicGuard,
 		DroppedHold: func(ctx context.Context) (string, string, string) {
 			why, hold := m.droppedHold(ctx, m.head)
 			return "", why, hold
@@ -196,10 +199,13 @@ func (m *mergeRun) steps() merge.RunSteps {
 const mergeQueueYes = "yes"
 
 // record is record_event, nothing once a signal has made the run quiet: a log that cannot be written
-// fails nothing.
+// fails nothing. A merge line ends in the --asked-file field once the words were read, never its outcome.
 func (m *mergeRun) record(command, target, outcome string, fields ...string) {
 	if m.catch.Quiet() {
 		return
+	}
+	if command == mergeName && m.asked != "" {
+		fields = append(slices.Clip(fields), m.asked)
 	}
 	_ = m.log.Append(clock.Real(), command, target, outcome, fields...)
 }

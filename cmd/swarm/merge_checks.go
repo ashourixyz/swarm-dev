@@ -1,9 +1,10 @@
 package main
 
 // merge_checks.go is merge's checks before its branch, each over its internal/merge Go: the release
-// freeze, the money hold, the pull-forward of a head an earlier run made, the head check, the story's
-// files and the protected hold, the epic guard, the dropped-lines hold, the grant, --board's and
-// --lead's costs check, the notes, port_unlisted and the draft check.
+// freeze, the money hold, the pull-forward of a head an earlier run made, the head check, an --asked-file
+// run's check for the plugin's manifest, the story's files and the protected hold, the epic guard, the
+// dropped-lines hold, the grant, the costs check of --board, --lead and --asked-file, the notes,
+// port_unlisted and the draft check.
 
 import (
 	"bytes"
@@ -18,6 +19,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/costsdiff"
 	"github.com/redscaresu/swarm-dev/internal/epicguard"
 	"github.com/redscaresu/swarm-dev/internal/eventreads"
 	"github.com/redscaresu/swarm-dev/internal/ghrate"
@@ -27,12 +29,21 @@ import (
 // mergeChecksStories is the board's stories folder, as merge_pr's ${BOARD}/stories/ test read it.
 const mergeChecksStories = "/stories/"
 
+// mergeChecksAgent is the merge setting under which the money hold runs before the item lookup.
+const mergeChecksAgent = "agent"
+
 // mergeChecksRepoKey is the story's repo: key, which names the repo its worktree is under.
 const mergeChecksRepoKey = "repo"
 
+// moneyHold is the money hold (HoldLifted.Money). Under merge = agent it runs before the item lookup, and
+// the CostsNote step says its lifted line; under merge = human it runs after that step, so it says its own.
 func (m *mergeRun) moneyHold(context.Context) (target, refusal, hold string) {
 	r := m.reads
-	v := m.lifted.Money(merge.HoldMoney{Board: m.c.frame.board, URL: m.a.URL, Held: r.heldRaw, Lifted: r.costsLifted, Value: r.costsValue})
+	v := m.lifted.Money(merge.HoldMoney{Board: m.c.frame.board, URL: m.a.URL, Held: r.heldRaw, Lifted: r.costsLifted, Value: r.costsValue,
+		Asked: m.a.Asked != ""})
+	if m.c.frame.setting(mergeKey) != mergeChecksAgent {
+		m.lifted.Note(m.target, m.holdOut())
+	}
 	return v.Target, v.Refusal, v.Hold
 }
 
@@ -99,6 +110,13 @@ func (m *mergeRun) headCheck(ctx context.Context) string {
 		Gate: m.gateDeps(ctx), PollHost: cond, Due: loop.GraphQLDue, Keep: loop.File.KeepGraphQL, Nap: clock.Nap})
 }
 
+// askedPlugin is an --asked-file run's refusal of a PR that changes the plugin's manifest (AskedPluginWhy),
+// on a pinned read of its own: nothing keeps that read, so storyFiles makes it again.
+func (m *mergeRun) askedPlugin(ctx context.Context) string {
+	files, ok := m.pinned(ctx)
+	return merge.AskedPluginWhy(m.a.URL, m.head, files, ok)
+}
+
 // storyFiles is story_files (GuardStoryFiles), its protected hold under merge = agent; the files and
 // the grant's read are kept for the guard and the grant.
 func (m *mergeRun) storyFiles(ctx context.Context) (target, refusal, hold string) {
@@ -138,7 +156,7 @@ func (m *mergeRun) protectedPR(head string, ok bool, files string, kept bool) me
 		exit = 0
 	}
 	return merge.ProtectedHoldPR{Target: m.target, Repo: m.a.Repo, URL: m.a.URL, Head: head, Base: m.pr.Base, Item: m.item,
-		Setting: m.c.frame.setting(mergeProtKey), FilesExit: exit, Files: files, Kept: kept}
+		Setting: m.c.frame.setting(mergeProtKey), FilesExit: exit, Files: files, Kept: kept, Asked: m.a.Asked != ""}
 }
 
 // protectedIO is the protected hold's reads and writes: own_repo, protected_record, record_event and
@@ -209,8 +227,8 @@ func (m *mergeRun) droppedHold(ctx context.Context, head string) (refusal, hold 
 	return merge.DroppedHoldEnd(got, m.target)
 }
 
-// grant is merge_grant then grant_protected (ProtectedHoldGrant), on the files story_files kept. The
-// money hold after them is Run's own step.
+// grant is merge_grant then grant_protected (ProtectedHoldGrant), on the files story_files kept, a PR no
+// grant covers let past merge_grant on an --asked-file run. The money hold after them is Run's own step.
 func (m *mergeRun) grant(context.Context) (target, refusal, hold string) {
 	g, ok, files := m.guard.Grant, false, ""
 	if g != nil {
@@ -246,12 +264,38 @@ func (m *mergeRun) prHLD() (string, string, bool, error) {
 	return h, held.String(), held.ProtectedPath(), err
 }
 
-// boardCosts is --board's and --lead's costs check on the PR's diff (HoldCostsDiff).
-func (m *mergeRun) boardCosts(context.Context) (target, refusal, hold string) {
-	r := m.reads
-	v := merge.HoldCostsDiff(merge.HoldDiff{Route: m.a.Only, URL: m.a.URL,
-		Diff: func() (string, error) { return r.prDiff(m.a.Repo, m.a.N) }, Path: r.costsPath, Lifted: r.costsLifted}, m.target, m.holdOut())
+// boardCosts is the costs check of --board, --lead and an --asked-file run on the PR's diff (HoldCostsDiff).
+// It passes over a listed story PR's deletion of its own story file, whose costs: the money hold has judged.
+func (m *mergeRun) boardCosts(ctx context.Context) (target, refusal, hold string) {
+	r, flag := m.reads, m.a.Only
+	if m.a.Asked != "" {
+		flag = merge.AskedFlag
+	}
+	v := merge.HoldCostsDiff(merge.HoldDiff{Route: flag, URL: m.a.URL,
+		Diff: func() (string, error) { return r.prDiff(m.a.Repo, m.a.N) }, Lifted: r.costsLifted,
+		Path: func(diff string) string {
+			if r.costsPath(diff) == "" { // most diffs: origin need not be read
+				return ""
+			}
+			return r.costsPath(costsdiff.WithoutDeleted(diff, m.ownStory(ctx)))
+		}}, m.target, m.holdOut())
 	return v.Target, v.Refusal, v.Hold
+}
+
+// ownStory is the path, in the PR's repo, of the file of the story in review that lists the PR. It is ""
+// for an epic's PR, for one no item lists (--board, --lead and an unlisted one), and when the board is not
+// in the PR's repo or origin cannot say so, as droppedCmdOwn has it: a file at that path is then another's.
+func (m *mergeRun) ownStory(ctx context.Context) string {
+	f := m.c.frame
+	file, story := strings.CutPrefix(m.item, f.board+mergeChecksStories)
+	if !story || !f.boardInRepo {
+		return ""
+	}
+	repo, cause := merge.OriginRepo(m.originReads(ctx), f.project, mergeSeconds(m.movedWait))
+	if cause != nil || !strings.EqualFold(repo, m.a.Repo) {
+		return ""
+	}
+	return f.boardRel + strings.TrimPrefix(mergeChecksStories, "/") + file
 }
 
 // boardReady is board_ready --review, kept for the ready tell after a --board merge.
@@ -267,7 +311,7 @@ func (m *mergeRun) boardReady(context.Context) {
 func (m *mergeRun) minorNote(ctx context.Context) {
 	r, f := m.reads, m.c.frame
 	paths, _ := f.boardPaths()
-	merge.HoldMinorNote(merge.HoldMinor{Story: m.item, Board: f.board, Repo: m.a.Repo, Target: m.target, Rel: f.boardRel,
+	merge.HoldMinorNote(merge.HoldMinor{Story: m.item, Unlisted: m.unlisted, Board: f.board, Repo: m.a.Repo, Target: m.target, Rel: f.boardRel,
 		BoardPaths: paths, Text: r.storyText, IsTrue: func(text, _ string) bool { return r.fixOrPort(text) }, Own: r.pluginOwn,
 		Files: func() (string, error) {
 			out, ok := m.pinned(ctx)

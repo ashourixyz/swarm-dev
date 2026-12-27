@@ -303,6 +303,156 @@ func TestWorktreesNone(t *testing.T) {
 	tidyTestEqual(t, "worktrees: git could not list the worktrees of <root>/missing\n", r.text())
 }
 
+const tidyTestPR = "https://github.com/o/r/pull/7"
+
+// tidyTestEnded is a run over a project with no origin and one worktree, proj-wt/w, on branch, whose one
+// commit is on no other branch; head is that commit.
+func tidyTestEnded(t *testing.T, branch string) (r *tidyTestRun, head string) {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	tidyTestNoErr(t, err)
+	p, wt := root+"/proj", root+"/proj-wt/w"
+	tidyTestGit(t, root, "init", "-q", "proj")
+	tidyTestGit(t, p, "commit", "-q", "--allow-empty", "-m", "start")
+	tidyTestGit(t, p, "worktree", "add", "-q", "-b", branch, wt)
+	tidyTestGit(t, wt, "commit", "-q", "--allow-empty", "-m", "work")
+	return &tidyTestRun{root: root}, strings.TrimSpace(tidyTestGit(t, wt, "rev-parse", "HEAD"))
+}
+
+// ended runs Worktrees with yes over the project with rows as its pr-ends.tsv, through repo, and gives its
+// stdout past the first line.
+func (r *tidyTestRun) ended(t *testing.T, repo iface.Repo, rows string) string {
+	t.Helper()
+	tidyTestWrite(t, r.root+"/proj"+EndsFile, rows)
+	d := r.deps("")
+	d.Repo = repo
+	tidyTestEqual(t, 0, Worktrees(d, true))
+	_, rest, _ := strings.Cut(r.text(), "\n")
+	return rest
+}
+
+// tidyTestHook is git.Repo with worktree list's output passed through list, and then called after a
+// worktree remove; nil leaves each as it is.
+type tidyTestHook struct {
+	git.Repo
+	list func(string) string
+	then func()
+}
+
+func (h tidyTestHook) Run(call iface.GitCall) (iface.GitResult, error) {
+	got, err := h.Repo.Run(call)
+	switch args := strings.Join(call.Args, " "); {
+	case args == "worktree list --porcelain" && h.list != nil:
+		got.Stdout = h.list(got.Stdout)
+	case strings.HasPrefix(args, "worktree remove ") && h.then != nil:
+		h.then()
+	}
+	return got, err
+}
+
+// If a closed row removed a plan, scope or stage worktree, its critic.json or next's marker would lose the
+// one command that clears it; if it kept any other, tidy would leave what this rule is for. Either goes red.
+func TestWorktreesEndedKinds(t *testing.T) {
+	for _, tc := range []struct {
+		branch, state string
+		goes          bool
+	}{
+		{"board/x", EndMerged, true},
+		{"board/x", EndClosed, true},
+		{"release/v1.2.3", EndMerged, true},
+		{"release/v1.2.3", EndClosed, true},
+		{"board/stage-v1-2-3", EndMerged, true},
+		{"board/stage-v1-2-3", EndClosed, false},
+		{"board/plan-h", EndMerged, true},
+		{"board/plan-h", EndClosed, false},
+		{"board/scope-e", EndMerged, true},
+		{"board/scope-e", EndClosed, false},
+	} {
+		t.Run(tc.branch+" "+tc.state, func(t *testing.T) {
+			r, head := tidyTestEnded(t, tc.branch)
+			got := r.ended(t, git.Repo{}, End{Branch: tc.branch, State: tc.state, URL: tidyTestPR, Head: head}.Line())
+			want := "  keep    w  its PR " + tidyTestPR + " closed unmerged; swarm.sh board-pr done " +
+				strings.TrimPrefix(tc.branch, "board/") + " clears it\nno worktree to remove\n"
+			if tc.goes {
+				want = "  remove  w  (" + tc.branch + ": nothing uncommitted, its PR " + tidyTestPR + " " + tc.state + " at HEAD " + head[:7] + ")\n" +
+					"deleted branch " + tc.branch + "\nremoved 1 of 1 worktrees, freed 300 KB\n"
+			}
+			tidyTestEqual(t, want, got)
+			tidyTestExists(t, !tc.goes, r.root+"/proj-wt/w")
+			tidyTestEqual(t, !tc.goes, tidyTestGit(t, r.root+"/proj", "branch", "--list", tc.branch) != "", "the branch is there")
+		})
+	}
+}
+
+// If a HEAD past the PR's head, two heads that are both empty, or a HEAD that is no whole commit counted as a
+// match, tidy would remove work that no PR held; this goes red.
+func TestWorktreesEndedOtherHead(t *testing.T) {
+	other := strings.Repeat("a", 40)
+	const unreadable = "its row in .swarm/pr-ends.tsv cannot be read, so whether its PR ended at its HEAD is unknown"
+	noWhole := func(head string) string {
+		return "git gave no whole commit for its HEAD (" + strconv.Quote(head) + "), so whether its PR " + tidyTestPR + " ended there is unknown"
+	}
+	for _, tc := range []struct {
+		name      string
+		row, tree func(head string) string // the row's head and the worktree's, from its real HEAD
+		why       func(head string) string
+	}{
+		{name: "the row's head is another commit", row: func(string) string { return other }, why: func(h string) string {
+			return "it has unpushed work (its HEAD " + h[:7] + " is not aaaaaaa, where its PR " + tidyTestPR + " MERGED)"
+		}},
+		{name: "the row's head is empty", row: func(string) string { return "" }, why: func(string) string { return unreadable }},
+		{name: "both are empty", row: func(string) string { return "" }, tree: func(string) string { return "" }, why: func(string) string { return unreadable }},
+		{name: "the worktree's HEAD is empty", tree: func(string) string { return "" }, why: func(string) string { return noWhole("") }},
+		{name: "the worktree's HEAD is short", tree: func(h string) string { return h[:39] }, why: func(h string) string { return noWhole(h[:39]) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, head := tidyTestEnded(t, "board/x")
+			row, hook := head, tidyTestHook{}
+			if tc.row != nil {
+				row = tc.row(head)
+			}
+			if tc.tree != nil {
+				hook.list = func(s string) string { return strings.ReplaceAll(s, "HEAD "+head+"\n", "HEAD "+tc.tree(head)+"\n") }
+			}
+			got := r.ended(t, hook, End{Branch: "board/x", State: EndMerged, URL: tidyTestPR, Head: row}.Line())
+			tidyTestEqual(t, "  keep    w  "+tc.why(head)+"\nno worktree to remove\n", got)
+			tidyTestExists(t, true, r.root+"/proj-wt/w")
+		})
+	}
+}
+
+// If tidy deleted a branch by name alone, a commit it gained since the check would be lost; this goes red.
+func TestWorktreesEndedBranchMoved(t *testing.T) {
+	r, head := tidyTestEnded(t, "board/x")
+	p := r.root + "/proj"
+	moved := strings.TrimSpace(tidyTestGit(t, p, "commit-tree", "-p", head, "-m", "later", head+"^{tree}"))
+	hook := tidyTestHook{then: func() { tidyTestGit(t, p, "update-ref", "refs/heads/board/x", moved) }}
+	got := r.ended(t, hook, End{Branch: "board/x", State: EndMerged, URL: tidyTestPR, Head: head}.Line())
+	tidyTestContains(t, true, got, "\ncould not delete branch board/x: error: ")
+	tidyTestContains(t, false, got, "deleted branch")
+	tidyTestContains(t, true, got, "\nremoved 1 of 1 worktrees, freed 300 KB\n")
+	tidyTestEqual(t, moved, strings.TrimSpace(tidyTestGit(t, p, "rev-parse", "board/x")), "the branch stays where it moved to")
+}
+
+// If tidy looked for the branch only among the worktrees it tidies, it would delete the one the main
+// checkout is on; this goes red.
+func TestWorktreesEndedInMainCheckout(t *testing.T) {
+	r, head := tidyTestEnded(t, "board/x")
+	tidyTestGit(t, r.root+"/proj", "checkout", "-q", "--ignore-other-worktrees", "board/x")
+	got := r.ended(t, git.Repo{}, End{Branch: "board/x", State: EndMerged, URL: tidyTestPR, Head: head}.Line())
+	tidyTestEqual(t, "  keep    w  its branch board/x is checked out at <root>/proj too\nno worktree to remove\n", got)
+}
+
+// If rows that cannot be read stopped tidy, or were read as rows, the other rules would no longer decide;
+// if tidy said nothing, nobody would know why its ended worktrees stay. Either way this goes red.
+func TestWorktreesEndsUnread(t *testing.T) {
+	r := tidyTestNew(t)
+	tidyTestNoErr(t, os.MkdirAll(r.root+"/proj"+EndsFile, 0o755)) // a folder, which no read reads
+	tidyTestEqual(t, 0, Worktrees(r.deps(""), false))
+	tidyTestEqual(t, tidyTestList+"(swarm.sh tidy --yes removes the 5 marked remove)\n", r.text())
+	tidyTestEqual(t, 1, strings.Count(r.err.String(), "swarm: tidy: cannot read "+r.root+"/proj/.swarm/pr-ends.tsv, so no worktree is judged by its ended PR: "))
+}
+
 // tidyTestPick is a _tidy-panes pick: a retired agent, a done agent, an empty pane, and one it keeps.
 var tidyTestPick = []Pane{
 	{Pane: "w:1", Name: "a-done", Reason: "retired", Tab: "t1"},

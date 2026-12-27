@@ -521,11 +521,11 @@ hold	0	the hold, the lead's hold or its release was logged	cmd/swarm/hold.go:hol
 hold	1	bad slug, story not ready, PR closed unmerged, no reason, events.tsv unreadable or unwritable, or --release with other than one slug	internal/hold/hold.go:Hold	tests/hold_test.sh,internal/hold/hold_test.go
 hold	3	--lead: bad slug, no such story or no reason; --lead or --release: events.tsv unreadable or unwritable	cmd/swarm/hold.go:holdLeadForm cmd/swarm/hold.go:holdReleaseForm	tests/lead_hold_test.sh
 hold	4	--release: the slug is under no lead hold	cmd/swarm/hold.go:holdReleaseForm	tests/lead_hold_test.sh
-hooks/agent-state.sh	0	the hook ran; it never blocks Claude Code	hooks/agent-state.sh:(top level)	tests/resume_report_test.sh
-hooks/lead-stop.sh	0	the hook ran, with or without a block decision on stdout	hooks/lead-stop.sh:(top level)	tests/live_logs_test.sh,tests/lead_stop_test.sh
+hooks/agent-state.sh	0	the hook ran, the binary's _agent-idle (cmd/swarm/agent_idle.go:agentIdle) deciding its report, or none with no binary or a stale one; it never blocks Claude Code	hooks/agent-state.sh:(top level)	tests/resume_report_test.sh
+hooks/lead-stop.sh	0	the hook ran, with or without a block decision on stdout	hooks/lead-stop.sh:(top level) cmd/swarm/lead_stop.go:leadStop	tests/live_logs_test.sh,tests/lead_stop_test.sh
 hooks/merge-guard.sh	0	the tool call is allowed	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh
 hooks/merge-guard.sh	2	the tool call is refused (a merge, or work-losing command)	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh
-hooks/user-caught-reminder.sh	0	the hook ran; it only prints a reminder	hooks/user-caught-reminder.sh:(top level)	tests/user_caught_reminder_test.sh
+hooks/user-caught-reminder.sh	0	the hook ran, whatever the binary exited; the reminder is printed by cmd/swarm/user_caught.go:userCaught in the lead's session alone	hooks/user-caught-reminder.sh:(top level)	tests/user_caught_reminder_test.sh
 init	0	the board and files were set up	cmd/swarm/init.go:initCmd	cmd/swarm/init_test.go
 init	1	the .swarm/auto-mode-done file could not be written, or a step that sets the project up failed; says why	cmd/swarm/init.go:initCmd	tests/init_test.sh
 init	1	not in a git repo, not at its root, or not at the project's root	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
@@ -602,6 +602,10 @@ tidy	1	the frame lacks a field its closers need; says which	cmd/swarm/tidy_entry
 tidy	1	--yes with no pane id, or herdr lists unreadable; says why	internal/tidy/tidy.go:Panes	cmd/swarm/tidy_test.go
 tidy	1	git could not list the worktrees, or herdr gave no pane list for them; says why	internal/tidy/tidy.go:Worktrees	none
 tidy	1	--board with anything after it, or git could not read the board's history; says why	cmd/swarm/tidy.go:tidyCmdBoardForm	cmd/swarm/tidy_test.go
+tidy	1	--delete-origin with anything before or after it, or in an agent's session; says which	cmd/swarm/tidy_origin.go:tidyOriginForm	cmd/swarm/tidy_origin_test.go,tests/tidy_origin_test.sh
+tidy	1	--delete-origin could not list origin's branches, or origin names no GitHub repo or pushes to another one, or GitHub's rate limit stopped it, or a branch's read or delete failed; says which	internal/tidy/origin.go:DeleteOrigin	internal/tidy/origin_test.go,tests/tidy_origin_test.sh
+tidy	1	--stop-old-lead with anything before or after it, or in an agent's session; says which	cmd/swarm/tidy_stop.go:tidyStopForm	cmd/swarm/tidy_stop_test.go
+tidy	1	--stop-old-lead could not read the lead file, or its first ps read failed; says which	internal/tidy/oldstop.go:StopOldLeads	cmd/swarm/tidy_stop_test.go
 unblock	0	blocked stories whose parents are done were made ready	cmd/swarm/unblock.go:unblockCmd	tests/backlog_test.sh,tests/board_state_test.sh
 unblock	1	bad --startable scope or an unknown argument, a bad deadline, a read or write that failed, or the walk stopped at its deadline	cmd/swarm/unblock.go:unblockCmd	cmd/swarm/unblock_test.go,tests/board_lock_test.sh
 update	0	the plugin update ran, then the new version's swarm.sh version, or a line saying why not; or a warning, with no binary or no one install recorded	cmd/swarm/update.go:updateRun	tests/update_test.sh cmd/swarm/update_test.go

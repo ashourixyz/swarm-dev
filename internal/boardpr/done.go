@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"strconv"
 	"strings"
+
+	"github.com/redscaresu/swarm-dev/internal/tidy"
 )
 
 // The PR states done reads: an open PR stops it, and a closed one, with none merged, is a plan's
@@ -118,9 +120,9 @@ func (d Deps) doneTips(b string) (tip, rtip string, err error) {
 	return tip, rtip, nil
 }
 
-// donePRs is what bash's json read of gh pr list gave: OPEN when any PR on the branch is open, else
-// the states of the PRs on tip, joined by spaces (an earlier use of the name leaves its PR behind). An
-// open PR refuses; so does gh failing, or output that is no JSON list of PRs.
+// donePRs is what bash's json read of gh pr list gave: the states of the PRs on tip, by the rule tidy
+// --delete-origin shares (tidy.OriginStates). An open PR on the branch refuses; so does gh failing, or
+// output that is no JSON list of PRs.
 func (d Deps) donePRs(url, b, tip string) (string, error) {
 	got := d.gh(d.NetBound, "pr", "list", "-R", url, "--head", b, "--state", "all", "--json", "state,headRefOid")
 	var prs *[]donePR
@@ -128,16 +130,15 @@ func (d Deps) donePRs(url, b, tip string) (string, error) {
 		return "", Refusal{Text: "board-pr: gh cannot list the PRs on " + b, Stderr: string(got.Stderr)}
 	}
 	_, _ = d.Stderr.Write(got.Stderr)
-	var states []string
-	for _, p := range *prs {
-		if p.State == doneOpen {
-			return "", Refusal{Text: "board-pr: the PR on " + b + " is still open"}
-		}
-		if p.HeadRefOid == tip {
-			states = append(states, p.State)
-		}
+	on := make([]tidy.OriginPR, len(*prs))
+	for i, p := range *prs {
+		on[i] = tidy.OriginPR(p)
 	}
-	return doneTrim(strings.Join(states, " ")), nil
+	states := tidy.OriginStates(on, tip)
+	if states == doneOpen {
+		return "", Refusal{Text: "board-pr: the PR on " + b + " is still open"}
+	}
+	return doneTrim(states), nil
 }
 
 // donePast refuses a branch with no PR on its tip unless it has nothing past the base: a start that was

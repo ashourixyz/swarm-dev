@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# lead_stop_test.sh — hooks/lead-stop.sh against stubs. The hook (and lead-session.sh, which it
-# sources) is copied beside a bin/swarm.sh stub that prints $STUB_NEXT for _step (next's step) and
+# lead_stop_test.sh — hooks/lead-stop.sh against stubs. The hook, alone in its hooks/ (it sources
+# nothing), is copied beside a bin/swarm.sh stub that prints $STUB_NEXT for _step (next's step) and
 # $STUB_BOARD for config board_dir (_step sleeps $STUB_SLEEP first, or exits 1 after with STUB_FAIL, and
 # writes the file $STUB_WRITE when set; config board_dir sleeps $STUB_CONFIG_SLEEP, or fails with
 # STUB_CONFIG_FAIL). config lead_stop prints on, or with STUB_REAL_CONFIG runs the real swarm.sh, so the
 # project's config sets it. And a
-# herdr stub, first on PATH and named by HERDR_BIN_PATH, whose agent list is $STUB_AGENTS: the hook's
-# binary (make test's SWARMDEV_BIN) runs the herdr on PATH. `agents` writes the project's
+# herdr stub named by HERDR_BIN_PATH, whose agent list is $STUB_AGENTS, which the hook's binary (make
+# test's SWARMDEV_BIN) runs; the herdr first on PATH logs path-herdr and fails. `agents` writes the project's
 # .swarm/state panes and STUB_AGENTS together. Each stub records the command it ran; every case
 # checks the hook's stdout and, in run, the events.tsv line it left, read for its outcome (its
 # role= and version= tail aside). The copy's plugin.json is the repo's.
@@ -22,10 +22,10 @@ trap 'rm -rf "${root}"' EXIT
 root="$(cd "${root}" && pwd -P)"   # as git prints it, so paths compare
 export CLAUDE_CONFIG_DIR="${root}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 project="${root}/project"
-mkdir -p "${root}/plugin/hooks" "${root}/plugin/bin/lib" "${root}/plugin/.claude-plugin" "${root}/herdr-bin" "${project}/.claude/swarm" "${project}/docs/stories" "${project}/docs/epics"
+mkdir -p "${root}/plugin/hooks" "${root}/plugin/bin/lib" "${root}/plugin/.claude-plugin" "${root}/herdr-bin" "${root}/path-bin" "${project}/.claude/swarm" "${project}/docs/stories" "${project}/docs/epics"
 : > "${project}/.claude/swarm/config"
-cp "${HOOK}" "$(dirname "${HOOK}")/lead-session.sh" "${root}/plugin/hooks/"
-cp "${LIB}/binary.sh" "${root}/plugin/bin/lib/"   # lead-session.sh's lead_project finds the binary with its binary_find
+cp "${HOOK}" "${root}/plugin/hooks/"
+cp "${LIB}/binary.sh" "${root}/plugin/bin/lib/"   # so a hook that fetched or built through binary.sh shows in the no-binary case
 cp "${PLUGIN_JSON}" "${root}/plugin/.claude-plugin/"
 cat > "${root}/plugin/bin/swarm.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -48,10 +48,15 @@ echo herdr >> "${STUB_RAN}"
 [[ -z "${STUB_HERDR_FAIL:-}" ]] || exit 1
 printf '{"result":{"agents":%s}}\n' "${STUB_AGENTS:-[]}"
 EOF
-chmod +x "${root}/plugin/bin/swarm.sh" "${root}/herdr-bin/herdr"
+cat > "${root}/path-bin/herdr" <<'EOF'
+#!/bin/sh
+echo path-herdr >> "${STUB_RAN}"
+exit 1
+EOF
+chmod +x "${root}/plugin/bin/swarm.sh" "${root}/herdr-bin/herdr" "${root}/path-bin/herdr"
 # A total deadline of 45 x 0.05 = 2.25 seconds.
 export STUB_RAN="${root}/ran" STUB_BOARD="${project}/docs" SWARM_SLEEP_SCALE=0.05 HERDR_ENV=1 HERDR_BIN_PATH="${root}/herdr-bin/herdr"
-export PATH="${root}/herdr-bin:${PATH}" SWARMDEV_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
+export PATH="${root}/path-bin:${PATH}" SWARMDEV_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
 unset SWARM_AGENT SWARM_GH_CALLER SWARM_PROJECT CLAUDE_PROJECT_DIR CLAUDE_PID   # a hook's, or a builder's for make test
 fails=0 cases=0
 
@@ -112,6 +117,8 @@ blocked() {
 
 STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
 check "plan-epic with no agent blocks, naming the line" blocked "plan-epic X"
+herdrs="$(tr ' ' '\n' <<< "${ran}" | grep herdr | tr '\n' ' ')" || herdrs=""
+check "and lists the agents from the herdr HERDR_BIN_PATH names, not the one on PATH" [ "${herdrs}" = "herdr " ]
 check "its line's fields are role=lead and version=, plugin.json's" [ "${fields}" = "role=lead version=${VERSION}" ]
 mv "${root}/plugin/.claude-plugin/plugin.json" "${root}/plugin.json.off"
 STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
@@ -515,8 +522,8 @@ SESSION=sess-b STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
 check "the lead's stop on a step that has not started still blocks" blocked "plan-epic X"
 rm -f "${project}/.swarm/lead/leads.tsv"
 
-# With no binary found (SWARMDEV_BIN unset, and no swarm in the plugin copy), lead_project fails, so the
-# stop is allowed before anything runs. The copy is made a source tree (go.mod, cmd/swarm/) that can
+# With no binary found (SWARMDEV_BIN unset, and no swarm in the plugin copy), the stop is allowed
+# before anything runs. The copy is made a source tree (go.mod, cmd/swarm/) that can
 # also fetch (scripts/build.sh), and a go and a gh that log their calls go first on PATH, so a wrapper
 # that built or fetched a binary shows here.
 mkdir -p "${root}/plugin/cmd/swarm" "${root}/plugin/scripts" "${root}/nobin-stubs"; : > "${root}/plugin/go.mod"
@@ -528,6 +535,22 @@ PATH="${root}/nobin-stubs:${PATH}" STUB_NEXT="plan-epic X" run ""
 export SWARMDEV_BIN="${bin_saved}"
 check "with no binary found the stop is allowed, running no swarm.sh" [ -z "${out}" -a -z "${ran}" ]
 check "and no binary is built or fetched for it" [ ! -e "${root}/nobin-calls" -a ! -e "${root}/plugin/swarm" ]
+
+# A stale binary, older than _lead-stop: it prints the no-command line and exits 2, which Claude Code
+# reads as a block. The hook drops its stderr and exits 0, so the stop is allowed. If the hook passes
+# the binary's exit code or its stderr on, this goes red.
+cat > "${root}/stale-swarm" <<'EOF'
+#!/bin/sh
+echo "$1" >> "${STUB_RAN}"
+echo "swarm: the binary has no command '$1'" >&2
+exit 2
+EOF
+chmod +x "${root}/stale-swarm"
+rm -f "${STUB_RAN}"
+rc=0; got="$(printf '{"hook_event_name":"Stop","cwd":"%s","stop_hook_active":false}' "${project}" \
+  | SWARMDEV_BIN="${root}/stale-swarm" "${root}/plugin/hooks/lead-stop.sh" 2>&1)" || rc=$?
+check "with a stale binary that exits 2 the hook exits 0, printing nothing" [ "${rc}" = 0 -a -z "${got}" ]
+check "and the hook ran that binary on _lead-stop" [ "$(cat "${STUB_RAN}" 2>/dev/null)" = _lead-stop ]
 rm -rf "${root}/plugin/cmd" "${root}/plugin/scripts" "${root}/plugin/go.mod"
 
 [ "${fails}" -eq 0 ] || { echo "${fails} failed"; exit 1; }

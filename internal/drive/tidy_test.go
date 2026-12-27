@@ -2,6 +2,7 @@ package drive
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -224,5 +225,13 @@ func TestBacklogConductor(t *testing.T) {
 		if got := BacklogConductor(c.project); got != c.want {
 			t.Errorf("BacklogConductor(%q) = %q, want %q", c.project, got, c.want)
 		}
+	}
+}
+
+// The drive's tidy is `tidy --yes` and nothing more. If KindTidy's Args gained tidy --stop-old-lead or
+// --delete-origin, which only a person types, or lost --yes, this goes red.
+func TestKindTidyArgs(t *testing.T) {
+	if got := (Action{Kind: KindTidy}).Args(); !slices.Equal(got, []string{"tidy", "--yes"}) {
+		t.Errorf("KindTidy's Args = %q, want [tidy --yes]", got)
 	}
 }

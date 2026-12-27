@@ -248,3 +248,46 @@ func TestMergeQueueHoldEndsAtTheRequeue(t *testing.T) {
 	}
 	s.Free(lock)
 }
+
+// If mergeFrontUnlisted took a folder or an item it could not read as one that lists nothing, an
+// --asked-file run would merge a PR a story may list. Each row's mode is put on one path of a board that
+// lists nothing, and want is what the refusal names after "cannot read ", "" for a PR that may go on.
+func TestMergeFrontUnlisted(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a folder of mode 000")
+	}
+	const state = ".swarm/board-state"
+	for _, c := range []struct {
+		name, path string
+		mode       os.FileMode
+		want       string
+	}{
+		{"a board that reads", "docs/stories", 0o700, ""},
+		{"no state folder", state, 0, ""},
+		{"stories/ cannot be opened", "docs/stories", 0, "docs/stories,"},
+		{"epics/ lists, but its items cannot be reached", "docs/epics", 0o400, "docs/epics,"},
+		{"the stories' state cannot be opened", state + "/stories", 0, state + "/stories,"},
+		{"the state's folder cannot be searched", state, 0o600, state + "/stories,"},
+		{"an epic cannot be read", "docs/epics/e.md", 0, "docs/epics/e.md ("},
+	} {
+		proj := leadBoard(t, "")
+		p := filepath.Join(proj, c.path)
+		if strings.HasPrefix(c.path, state) && c.want != "" {
+			if err := os.MkdirAll(filepath.Join(proj, state, "stories"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := os.Stat(p); err == nil {
+			if err := os.Chmod(p, c.mode); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(p, 0o700) }) // so TempDir can remove it
+		}
+		m := &mergeRun{c: &call{store: store.Files{}, frame: frame{project: proj, board: proj + "/docs"}},
+			a: merge.RouteArgs{URL: leadPRURL}, pr: merge.RoutePR{HeadRef: "lead/x"}}
+		got := m.mergeFrontUnlisted()
+		if c.want == "" && got != "" || c.want != "" && !strings.Contains(got, "cannot read "+proj+"/"+c.want) {
+			t.Errorf("%s: %q; want one that names %q", c.name, got, c.want)
+		}
+	}
+}
