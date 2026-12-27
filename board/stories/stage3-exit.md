@@ -48,29 +48,210 @@ This is loop-exit's one story: no PR of its own, no after: line, no stage: line,
    - the 15 folded and deferred items by slug, each with its merged PR URL and the PR URL of the port it follows.
 5. Lead: a change in stdout, stderr, exit code, files written, the order of calls, or a new or dropped call holds the exit, except a call the run names on a `moved:` line and a fixture on the `skipped (no such command in tree a):` line. Any of these holds the exit and the stable move too: a difference marked not explained, a stale allow entry, a slower command, a missing marker, an arm named in step 4's `_` item, a folded item not merged, or a run that did not run in full. Each becomes a story of its own: fix: true where it changes behaviour, port: true where it only moves code to Go. Once they merge, go back to step 2 for a new tag and read step 4 again on it.
    The user may instead waive, by name in the dated go, a measured item: a difference, a stale allow entry, a slower command, a missing marker or an arm. A run that errored, timed out, was cancelled, ran on another commit, left a broken fixture or a BUILD-FAIL or red row, or did not count process starts is never waived: the lead fixes the cause and dispatches it again.
-6. **You:** switch the second Mac to swarm-dev@swarm-dev-pre (docs/lead-by-hand.md § Switching to the prerelease): add the pre-marketplace if it is missing, install swarm-dev@swarm-dev-pre, uninstall swarm-dev@swarm-dev, restart its sessions, run `swarm.sh version`.
-7. **You:** run the tag on both Macs. On the second Mac, after the restart, check that `claude plugin list` shows only swarm-dev@swarm-dev-pre, at the tag. In a session opened inside a swarm project, ask it to run `gh pr merge 0`. Check that the guard refuses it, and paste here the `merge-blocked:` line from that project's .swarm/events.tsv, whose version= is the tag. Read step 4's figures. Agree scripts/allow/stage-3/. Name each item of step 5 you waive. Then say go.
-8. **You:** right after the go and before stable moves, switch the second Mac back: install swarm-dev@swarm-dev, uninstall swarm-dev@swarm-dev-pre, restart its sessions. That installs the old stable, so step 10 is a real update.
+6. Dropped (one machine, below).
+7. Lead: give the user step 4's figures, scripts/allow/stage-3/ and each item step 5 lets them waive, in one message.
+   **You:** agree the allow list, name each item you waive, and say go.
+8. Lead: before stable moves, make an empty folder and, with `CLAUDE_CONFIG_DIR` set to it, add the stable marketplace and install swarm-dev@swarm-dev. Record `claude plugin list` there, which shows the old stable's version, so the check after the move is a real update.
 9. Lead: run `git ls-remote origin stable prerelease` and record stable's commit here, since a rollback moves stable back to it. Run `swarm.sh stable <step 4's tag>` and record its output.
    **You:** run the three commands it prints, in order: they turn the locked ruleset off, push stable and turn the ruleset back on.
    Lead: run `swarm.sh stable --after <step 4's tag>` and record its exit, which checks both refs are on the tag.
-10. **You:** update the second Mac with no other step (`claude plugin update swarm-dev@swarm-dev`). Then restart its sessions so they load it, and run `swarm.sh version`. Check that `claude plugin list` shows swarm-dev@swarm-dev at the tag, and repeat step 7's guard check, pasting its line here. Then run one story there and name it here. If the update fails, the exit stays open and the fix is a fix: true story.
+10. Lead: in the same throwaway config, run `claude plugin marketplace update swarm-dev` and `claude plugin update swarm-dev@swarm-dev`. `claude plugin list` there must show the tag. Run that copy's `bin/swarm.sh version`, which must print the tag, and record both here. Then remove the folder. If the update fails, the exit stays open and the fix is a fix: true story.
 11. Lead: a PR sets scripts/stage-from.txt to `4 <the tag stable moved to>`, so stage 4's tag runs start there.
 12. Lead: quote the user's go with its date here. Record that .swarm/events.tsv has no unblock line for a stage-4 story (one whose epic's depends_on names loop-exit: port-frame, bash-retired, retire-exit), that each such story is still blocked, and that `swarm.sh next` prints no plan step for a stage-4 epic. Then `swarm.sh finish stage3-exit`, a board PR.
 13. Lead: after it merges, `swarm.sh finish loop-exit`, a board PR whose body says the same of events.tsv and next up to then. After that PR merges, run `swarm.sh reconcile`, `swarm.sh unblock` and `swarm.sh next`, and add their output to that PR's body. unblock readies only the stage-4 stories whose own and epic's depends_on have no open slug left, the rest stay blocked, and next's step names stage-4 work: a plan step for a stage-4 epic with no stories, or a story unblock readied. This step comes after this story has left the board, so it checks the epic's Done when, not this story's.
 To roll back after step 9, move stable back to the commit step 9 recorded and restart the sessions on each machine that follows stable. That rolls the hooks back too (board/hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md:203-205).
 After each update, the lead and the user run `swarm.sh version` once before other work, so the guard has its binary.
 
+**Step 4, static facts.** Read from release/v0.49.1's tree (03b535c81, main c67d10e22 plus the version bump).
+
+**Counts.**
+- Bash: 6159 lines in bin/swarm.sh (658), bin/lib/*.sh (5147) and hooks/*.sh (354). bin/gh-shim/gh: 65 more.
+- Python: 687 lines in 5 files: clock.py 21, events_outcome.py 31, gh_cache.py 148, report.py 330, touches_rows.py 157.
+- Lines naming python3 outside comments in bin/ and hooks/: 4. bin/swarm.sh:370 (`json`), bin/lib/lifecycle.sh:169 (`close_when_idle`), :315 (`stacked_pr`) and :568 (`wait_lead_resume`).
+
+**Markers.** All 49 public names of docs/port/names.tsv, and doctor, optimise, stalls and stable, have a marker in bin/ported/. So do _lead-stop, _user-caught-reminder, _gh-shim, _lead-project and _fix-main. **Missing: `_agent-state`.** hook-state-switch (https://github.com/ashourixyz/swarm-dev/pull/2912) added no such entry: the hook runs `_agent-idle`, which has a marker. Done when (2) names an entry that does not exist.
+
+**Hooks.**
+- hooks/merge-guard.sh runs `_guard`.
+- hooks/lead-stop.sh runs `_lead-stop`.
+- hooks/agent-state.sh runs `_agent-idle`, then herdr with the arguments it prints.
+- hooks/user-caught-reminder.sh runs `_user-caught-reminder`.
+- hooks/lead-session.sh runs `_lead-project`.
+- bin/gh-shim/gh runs the lean ghshim binary where it is there, else `_gh-shim`; with neither, the real gh.
+
+**`_` arms left in dispatch: 15.**
+
+Live bash that Go starts, with no marker. **Eight arms hold the exit unless fixed or waived by name:**
+| Arm | Go callers | On the story's list of seven |
+|---|---|---|
+| `_record-incident` | cmd/swarm/close.go:271, tell.go:630 | yes |
+| `_api-stopped` | cmd/swarm/close.go:364, tell.go:243, tell_check.go:193 | yes |
+| `_next-reads` | cmd/swarm/next.go:401,410, status.go:278, status_arms.go:54, where.go:45, note_wake.go:159 | yes |
+| `_lead-reads` | cmd/swarm/lead_bases.go:237, lead_heads.go:169, lead_lines.go:305, lead_stuck.go:179 | yes |
+| `_lead-starts` (sleep-exit) | cmd/swarm/no_agent.go:315, from prompt_lines.go:391 | yes |
+| `_restack-children` | cmd/swarm/reconcile_arms.go:12, from reconcile.go:251 | no |
+| `_close-idle-start` | cmd/swarm/reconcile_arms.go:24, from reconcile.go:338, review.go:144, merge_after_steps.go:165 | no |
+| `_epic-planned` | cmd/swarm/unblock_scan.go:60, from next_front.go:57, drive.go:869 | no |
+
+The other two of the seven, `_conductor-report` and `_report-collected`, are gone from the dispatch.
+
+The other seven arms:
+- `_findings-goal` has a marker, so its arm is unreachable. The is_ported branch still goes through bash's `findings_goal`, which runs the binary (caller: cmd/swarm/tell.go:734).
+- `_name` and `_board-rel` have no marker. Their only Go caller is the wrapper-fixture test entry (cmd/swarm/frame.go:457).
+- `_target` has no marker and no caller in code. The conductor's brief tells agents to run it (internal/brief/conduct_rules.go:151).
+- `_mtime`, `_trusted` and `_pane` have no marker and no caller in cmd/, internal/, hooks/ or bin/gh-shim/: test hooks.
+
+No other board story names the eight arms. board/stories/frame-go-wire.md:23 says a bash-only bridge arm stops that story for the lead.
+
+**The 15 folded and deferred items.** 14 merged. lead-stop-wakes did not: the user dropped it on 2026-12-26.
+- merge-refuse-red-base: https://github.com/ashourixyz/swarm-dev/pull/2665, after merge-switch (https://github.com/ashourixyz/swarm-dev/pull/2662)
+- protected-hold-grant: https://github.com/ashourixyz/swarm-dev/pull/2663, after merge-switch (https://github.com/ashourixyz/swarm-dev/pull/2662)
+- next-origin-tags: https://github.com/ashourixyz/swarm-dev/pull/1923, after next-switch (https://github.com/ashourixyz/swarm-dev/pull/1920)
+- next-starts-gaps: https://github.com/ashourixyz/swarm-dev/pull/1922, after next-switch (https://github.com/ashourixyz/swarm-dev/pull/1920)
+- board-worktree-guard: https://github.com/ashourixyz/swarm-dev/pull/2590, after story-port (https://github.com/ashourixyz/swarm-dev/pull/2589)
+- lead-stop-wakes: not merged, dropped by the user, after lw-switch (https://github.com/ashourixyz/swarm-dev/pull/2776)
+- lead-queue-failed-read: https://github.com/ashourixyz/swarm-dev/pull/2798, after lw-switch (https://github.com/ashourixyz/swarm-dev/pull/2776)
+- lead-conflict-settle: https://github.com/ashourixyz/swarm-dev/pull/2808, after lw-switch (https://github.com/ashourixyz/swarm-dev/pull/2776)
+- lead-idle-builder: https://github.com/ashourixyz/swarm-dev/pull/2832, after lw-switch (https://github.com/ashourixyz/swarm-dev/pull/2776)
+- name-clash-all-starts: https://github.com/ashourixyz/swarm-dev/pull/2366, after start-agent-go (https://github.com/ashourixyz/swarm-dev/pull/2364)
+- calls-with-deadlines: https://github.com/ashourixyz/swarm-dev/pull/2706, after start-agent-go (https://github.com/ashourixyz/swarm-dev/pull/2364)
+- note-sender-header: https://github.com/ashourixyz/swarm-dev/pull/2426, after tell-switch (https://github.com/ashourixyz/swarm-dev/pull/2424)
+- retro-local-day: https://github.com/ashourixyz/swarm-dev/pull/1877, after retro-port (https://github.com/ashourixyz/swarm-dev/pull/1875)
+- fail-line-check: https://github.com/ashourixyz/swarm-dev/pull/2627, after review-agent-go (https://github.com/ashourixyz/swarm-dev/pull/2625)
+- review-start-ahead: https://github.com/ashourixyz/swarm-dev/pull/2628, after review-agent-go (https://github.com/ashourixyz/swarm-dev/pull/2625)
+
+**scripts/allow/stage-3/: 116 entries, each with its merged PR.** The story's own list of 20 is out of date.
+- agent-field-go: https://github.com/ashourixyz/swarm-dev/pull/2312
+- asked-flag: https://github.com/ashourixyz/swarm-dev/pull/2917
+- base-ci-switch: https://github.com/ashourixyz/swarm-dev/pull/2421
+- base-merge-pull-head: https://github.com/ashourixyz/swarm-dev/pull/2210
+- base-update-switch: https://github.com/ashourixyz/swarm-dev/pull/2427
+- board-pr-bounds: https://github.com/ashourixyz/swarm-dev/pull/2278
+- board-pr-switch: https://github.com/ashourixyz/swarm-dev/pull/2553
+- board-worktree-guard: https://github.com/ashourixyz/swarm-dev/pull/2590
+- brief-push-after-codex: https://github.com/ashourixyz/swarm-dev/pull/2123
+- build-exists-origin: https://github.com/ashourixyz/swarm-dev/pull/2163
+- close-switch: https://github.com/ashourixyz/swarm-dev/pull/2538
+- collect-exit-steps: https://github.com/ashourixyz/swarm-dev/pull/2083
+- conduct-go: https://github.com/ashourixyz/swarm-dev/pull/2701
+- conductor-merge-note: https://github.com/ashourixyz/swarm-dev/pull/2911
+- dataset-pr-cache: https://github.com/ashourixyz/swarm-dev/pull/2122
+- done-status-on-move: https://github.com/ashourixyz/swarm-dev/pull/2109
+- dropped-own-delete: https://github.com/ashourixyz/swarm-dev/pull/2500
+- dropped-switch: https://github.com/ashourixyz/swarm-dev/pull/2428
+- escalate-hold-switch: https://github.com/ashourixyz/swarm-dev/pull/2718
+- fail-line-check: https://github.com/ashourixyz/swarm-dev/pull/2627
+- finish-port: https://github.com/ashourixyz/swarm-dev/pull/2569
+- fix-notes-switch: https://github.com/ashourixyz/swarm-dev/pull/2533
+- flow-stale-count: https://github.com/ashourixyz/swarm-dev/pull/2926
+- free-name-go: https://github.com/ashourixyz/swarm-dev/pull/2336
+- gh-env-go: https://github.com/ashourixyz/swarm-dev/pull/2960
+- go-cache-trim: https://github.com/ashourixyz/swarm-dev/pull/2980
+- grants-held-lines: https://github.com/ashourixyz/swarm-dev/pull/2149
+- grants-money-hold: https://github.com/ashourixyz/swarm-dev/pull/2156
+- guard-cd-line-prompts: https://github.com/ashourixyz/swarm-dev/pull/2131
+- guard-watch-monitor: https://github.com/ashourixyz/swarm-dev/pull/2495
+- hook-state-switch: https://github.com/ashourixyz/swarm-dev/pull/2912
+- impossible-hold-switch: https://github.com/ashourixyz/swarm-dev/pull/2720
+- intervene-port: https://github.com/ashourixyz/swarm-dev/pull/2289
+- ladder-step-switch: https://github.com/ashourixyz/swarm-dev/pull/2728
+- lead-claim-cmd: https://github.com/ashourixyz/swarm-dev/pull/2190
+- lead-conflict-settle: https://github.com/ashourixyz/swarm-dev/pull/2808
+- lead-idle-builder: https://github.com/ashourixyz/swarm-dev/pull/2832
+- lead-queue-failed-read: https://github.com/ashourixyz/swarm-dev/pull/2798
+- lead-queue-merge-costs: https://github.com/ashourixyz/swarm-dev/pull/2065
+- lead-take-back: https://github.com/ashourixyz/swarm-dev/pull/2196
+- log-finding-stale: https://github.com/ashourixyz/swarm-dev/pull/2916
+- main-red-stuck-write: https://github.com/ashourixyz/swarm-dev/pull/2874
+- mainfix-switch: https://github.com/ashourixyz/swarm-dev/pull/2548
+- merge-lists-tests: https://github.com/ashourixyz/swarm-dev/pull/2525
+- merge-rate-limit-wait: https://github.com/ashourixyz/swarm-dev/pull/2066
+- merge-red-base-bash: https://github.com/ashourixyz/swarm-dev/pull/2099
+- merge-rows-go: https://github.com/ashourixyz/swarm-dev/pull/2661
+- merge-switch: https://github.com/ashourixyz/swarm-dev/pull/2662
+- name-clash-all-starts: https://github.com/ashourixyz/swarm-dev/pull/2366
+- note-sender-header: https://github.com/ashourixyz/swarm-dev/pull/2426
+- outcomes-merge-fields: https://github.com/ashourixyz/swarm-dev/pull/2081
+- outcomes-pr-cache-widen: https://github.com/ashourixyz/swarm-dev/pull/2062
+- patch-gate-accept: https://github.com/ashourixyz/swarm-dev/pull/2555
+- patch-hold: https://github.com/ashourixyz/swarm-dev/pull/2142
+- patch-revert-cancels: https://github.com/ashourixyz/swarm-dev/pull/2873
+- pg-nopy-refusals: https://github.com/ashourixyz/swarm-dev/pull/2862
+- pg-switch: https://github.com/ashourixyz/swarm-dev/pull/2864
+- pr-url-renamed-repo: https://github.com/ashourixyz/swarm-dev/pull/2186
+- protected-hold-grant: https://github.com/ashourixyz/swarm-dev/pull/2663
+- push-after-codex: https://github.com/ashourixyz/swarm-dev/pull/2923
+- queue-dirty-list-union: https://github.com/ashourixyz/swarm-dev/pull/2981
+- reconcile-read-bounds: https://github.com/ashourixyz/swarm-dev/pull/2544
+- reconcile-switch: https://github.com/ashourixyz/swarm-dev/pull/2565
+- red-main-story-repo: https://github.com/ashourixyz/swarm-dev/pull/2134
+- red-scan-switch: https://github.com/ashourixyz/swarm-dev/pull/2299
+- release-check-switch: https://github.com/ashourixyz/swarm-dev/pull/2365
+- release-confirm-switch: https://github.com/ashourixyz/swarm-dev/pull/2344
+- release-docs-switch: https://github.com/ashourixyz/swarm-dev/pull/2346
+- release-grant-switch: https://github.com/ashourixyz/swarm-dev/pull/2361
+- release-reads-switch: https://github.com/ashourixyz/swarm-dev/pull/2359
+- restart-switch: https://github.com/ashourixyz/swarm-dev/pull/2735
+- resume-starts-go: https://github.com/ashourixyz/swarm-dev/pull/2340
+- review-agent-go: https://github.com/ashourixyz/swarm-dev/pull/2625
+- review-base-merge-pull: https://github.com/ashourixyz/swarm-dev/pull/2135
+- review-brief-held-reason: https://github.com/ashourixyz/swarm-dev/pull/2161
+- review-brief-switch: https://github.com/ashourixyz/swarm-dev/pull/2622
+- review-delivery-wait-flake: https://github.com/ashourixyz/swarm-dev/pull/2970
+- review-pass-open-thread: https://github.com/ashourixyz/swarm-dev/pull/2211
+- review-required-handoff: https://github.com/ashourixyz/swarm-dev/pull/2158
+- review-skip-hold: https://github.com/ashourixyz/swarm-dev/pull/2574
+- review-switch: https://github.com/ashourixyz/swarm-dev/pull/2623
+- review-thread-merge-line: https://github.com/ashourixyz/swarm-dev/pull/2151
+- review-wait-section: https://github.com/ashourixyz/swarm-dev/pull/2136
+- review-wait-spans: https://github.com/ashourixyz/swarm-dev/pull/2117
+- run-times-go: https://github.com/ashourixyz/swarm-dev/pull/2954
+- split-critic-seconds: https://github.com/ashourixyz/swarm-dev/pull/2261
+- stable-command: https://github.com/ashourixyz/swarm-dev/pull/2153
+- stacked-fetch-window: https://github.com/ashourixyz/swarm-dev/pull/2606
+- step-up-switch: https://github.com/ashourixyz/swarm-dev/pull/2734
+- stepped-up-since-go: https://github.com/ashourixyz/swarm-dev/pull/2733
+- stopped-line-told: https://github.com/ashourixyz/swarm-dev/pull/2094
+- tell-switch: https://github.com/ashourixyz/swarm-dev/pull/2424
+- test-cap-load-gate: https://github.com/ashourixyz/swarm-dev/pull/2113
+- tidy-ended-trees: https://github.com/ashourixyz/swarm-dev/pull/2927
+- tidy-keeps-new-board: https://github.com/ashourixyz/swarm-dev/pull/2419
+- tidy-lead-list: https://github.com/ashourixyz/swarm-dev/pull/2919
+- tidy-minutes-30: https://github.com/ashourixyz/swarm-dev/pull/2084
+- tidy-origin-delete: https://github.com/ashourixyz/swarm-dev/pull/2930
+- tidy-stop-lead: https://github.com/ashourixyz/swarm-dev/pull/2924
+- tidy-switch: https://github.com/ashourixyz/swarm-dev/pull/2492
+- tidy-watcher-close: https://github.com/ashourixyz/swarm-dev/pull/2121
+- to-lead-notes: https://github.com/ashourixyz/swarm-dev/pull/2130
+- top-rung-go: https://github.com/ashourixyz/swarm-dev/pull/2727
+- top-rung-hold-switch: https://github.com/ashourixyz/swarm-dev/pull/2732
+- top-rung-since-go: https://github.com/ashourixyz/swarm-dev/pull/2730
+- undecided-input-stop: https://github.com/ashourixyz/swarm-dev/pull/2106
+- union-switch: https://github.com/ashourixyz/swarm-dev/pull/2423
+- upg-switch: https://github.com/ashourixyz/swarm-dev/pull/2825
+- upg-tell-fills: https://github.com/ashourixyz/swarm-dev/pull/2819
+- upgrade-conductor-merge-hold: https://github.com/ashourixyz/swarm-dev/pull/2111
+- version-update-need-binary: https://github.com/ashourixyz/swarm-dev/pull/2251
+- wait-agent-pane-wire: https://github.com/ashourixyz/swarm-dev/pull/2483
+- wait-agent-switch: https://github.com/ashourixyz/swarm-dev/pull/2725
+- wait-pr-switch: https://github.com/ashourixyz/swarm-dev/pull/2369
+- watch-switch: https://github.com/ashourixyz/swarm-dev/pull/2367
+- workspaces-go: https://github.com/ashourixyz/swarm-dev/pull/2290
+
+**The eight arms.** The user can waive each by name in the go (step 5). Each has a story in port-frame that ports it before frame-go-wire: arm-incident-stops-go, arm-restack-go, arm-close-idle-go, arm-epic-planned-go, arm-lead-starts-go, arm-lead-reads-go, arm-next-agents-go, arm-next-board-go.
+
+**One machine (2026-12-27):** the user said swarm-dev is developed on this machine only, so no exit step uses a second Mac. The lead checks the stable update here instead, in a throwaway `CLAUDE_CONFIG_DIR`: it installs swarm-dev@swarm-dev at the old stable before the move, updates it after, and reads the version.
+
 **Done when:**
 - - (1) Step 4's tag has four binaries, SHA256SUMS and an attestation, and `git ls-remote origin stable prerelease` shows both refs on it.
-- (2) On that tag, bin/ported/ has a marker for each of the 49 public names in docs/port/names.tsv, for doctor, optimise, stalls and stable, and for _lead-stop, _agent-state, _user-caught-reminder, _gh-shim, _lead-project and _fix-main. This file names each of the five hooks and bin/gh-shim/gh with the entry it runs, hooks/merge-guard.sh's being `_guard`.
+- (2) On that tag, bin/ported/ has a marker for each of the 49 public names in docs/port/names.tsv, for doctor, optimise, stalls and stable, and for _lead-stop, _agent-idle (the entry hooks/agent-state.sh runs, #2912), _user-caught-reminder, _gh-shim, _lead-project and _fix-main. This file names each of the five hooks and bin/gh-shim/gh with the entry it runs, hooks/merge-guard.sh's being `_guard`.
 - (3) On that tag, bin/swarm.sh's dispatch has no arm, and no line ahead of the is_ported line, for any loop command of step 3, wait --lead included.
 - (4) This file lists every `_` arm left in the tag's bin/swarm.sh dispatch, with its callers. No arm that a Go entry or a hook starts lacks a marker in bin/ported/, the seven bridge arms the scope names included, unless the user's dated go waives it by name.
-- (5) It lists the 15 folded and deferred items by slug, each with its merged PR URL and that of the port it follows, and each entry of scripts/allow/stage-3/ with its merged story, the set the go agrees.
+- (5) It lists the 15 folded and deferred items by slug, each with its merged PR URL (lead-stop-wakes aside, which the user dropped on 2026-12-26) and that of the port it follows, and each entry of scripts/allow/stage-3/ with its merged story, the set the go agrees.
 - (6) It records both runs by URL, each on the tag's commit and each run in full: every fx_ fixture ran on both trees with none broken, or is on the `skipped (no such command in tree a):` line, and every speed row has both trees' wall time and process starts, with no BUILD-FAIL or red row. A fixture left out any other way, one broken, and one not explained still hold the exit. It records the speed rows, the process starts the gh shim and the guard add per call, and the three counts. Each run's conclusion is success, or the go waives each differing fixture and each slower command by name. No difference is marked not explained without such a waiver, and no run that did not run in full is waived.
 - (7) It names the trial story by slug and PR URL, merged on the lead's machine with that story's events.tsv lines from start to merge. Before it started, after the sessions restarted, it records `claude plugin list` showing only swarm-dev@swarm-dev-pre at the trial tag (step 2's), `swarm.sh version` printing the trial tag, and the lead session's `merge-blocked:` line for `gh pr merge 0` with version= the trial tag. When the trial's fix: true story makes step 4 cut a newer release, the story records that release tag separately, and the later checks name it.
 - (8) It quotes the user's go with its date.
-- (9) It has the second Mac's `merge-blocked:` line with version= the tag from before the go. After the stable update and a restart, it has `claude plugin list` showing swarm-dev@swarm-dev at the tag, `swarm.sh version`'s line, a second `merge-blocked:` line with version= the tag, and the story the second Mac ran.
+- (9) It has step 8's and step 10's `claude plugin list` lines from the throwaway config, the old stable before the move and the tag after it, and that copy's `swarm.sh version` line, which prints the tag.
 - (10) Before the finish PR, it records that events.tsv has no unblock line for a stage-4 story, that each is still blocked, and that `swarm.sh next` printed no plan step for a stage-4 epic.
 
 ## Records

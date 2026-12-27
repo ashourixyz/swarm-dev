@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: bash-retired
 port: true
-depends_on: [retired-py-test-readers, retired-report-test-readers, loop-exit, port-frame]
-needs: retired-py-test-readers: no test reads a bin/lib .py or sources agents.sh among its eight. retired-report-test-readers: model_fit, log_finding and flow import no bin/lib .py.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [retired-py-test-readers, py-test-readers-more, retired-report-test-readers, loop-exit, port-frame]
+needs: py-test-readers-more: nine more tests import no bin/lib .py. retired-py-test-readers: no test reads a bin/lib .py or sources agents.sh among its eight. retired-report-test-readers: model_fit, log_finding and flow import no bin/lib .py.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/port_tests_list_test.sh:lib_names, tests/port_tests_list_test.sh:lib and py kinds, tests/port_tests_list_test.sh:samples, tests/port_tests_list_test.sh:header, docs/port/tests.tsv:tests/port_tests_list_test.sh row, tests/loose_match_test.sh:bin/lib scan, tests/timeouts_test.sh:bin/lib scan, tests/removed_test.sh:bin/lib scan, tests/command_names_test.sh:bin/lib scan, tests/outcome_scan_test.sh:bin/lib scan, tests/roles_test.sh:bin/lib scan, tests/events_fixture_test.sh:bin/lib scan, tests/agent_state_test.sh:bin/lib scan, tests/port_swarm_names_test.sh:bin/lib scan, tests/port_locks_test.sh:bin/lib scan, tests/port_fields_test.sh:bin/lib scan, tests/lib_path_test.sh:bin/lib scan, tests/port_sites_test.sh:bin/lib scan]
 estimate_lines: 260
 easy: false

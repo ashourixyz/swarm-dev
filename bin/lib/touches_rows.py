@@ -116,7 +116,7 @@ def parts_clash(x, y):
 
 # The append-only list files, the Python copy of internal/listfile's Set (swarm.sh merge's union
 # rule): each path in LIST_NAMES, and each file right under a LIST_DIRS folder ending in its suffix.
-# internal/touchesrows' comparison test fails when the two copies differ.
+# No test compares the two copies: only tests run this one.
 LIST_NAMES = ("tests/nopy_list.txt", "tests/speed_list.txt", "scripts/test-map.tsv")
 LIST_DIRS = (("docs/port/", ".tsv"),)
 

@@ -14,8 +14,8 @@ import (
 )
 
 // The fixtures: testdata/idle/cases.json, one board per case, each want the lines touches_rows.py
-// --idle printed for it. idle_compare_test.go checks the wants against the Python while it has the
-// mode; this test checks the Go against them alone, through a stand-in git, so it outlives the mode.
+// --idle printed for it before the mode went. This test checks the Go against them through a
+// stand-in git.
 const (
 	idleTestCases    = "testdata/idle/cases.json"
 	idleTestProject  = "proj"
