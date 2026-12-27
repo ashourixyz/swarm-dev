@@ -169,6 +169,9 @@ internal/costsdiff/** cmd/swarm/costs_diff*.go tests/diff_fixtures_costs_diff.sh
 # Review wait's causes from events.tsv (internal/reviewwait): no bash test drives it yet, and go-checks
 # runs its Go tests, so its tests are the Go module row's. It comes before that row, which would take it.
 internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# Each command's events.tsv line (internal/cmdevent): nothing runs it yet, and go-checks runs its Go tests, so
+# its tests are the Go module row's. It comes before that row, which would take it.
+internal/cmdevent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The lead file's rules (internal/leadfile): tidy_lead_test.sh reads them through plain tidy, the Go row's
 # tests are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/leadfile/**	tests/tidy_lead_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
