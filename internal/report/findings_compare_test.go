@@ -1,52 +1,17 @@
 package report
 
 import (
-	"bufio"
-	"bytes"
-	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
-
-// pythonFindings reads one JSON case per line on stdin and writes, for each, what report.py's
-// finding_rows or fixed_rows gave: the row count and the hex of the UTF-8 of the rows, columns joined
-// by tab and rows by LF, or the name of the exception it raised. argv[1] is bin/lib.
-const pythonFindings = `import json, os, sys
-sys.path.insert(0, sys.argv[1])
-from report import finding_rows, fixed_rows
-for line in sys.stdin:
-    c = json.loads(line)
-    os.environ.pop("SWARM_FINDING_REVIEWERS", None)
-    if c["env"] is not None:
-        os.environ["SWARM_FINDING_REVIEWERS"] = c["env"]
-    kw = {}
-    if c["outcomes"] is not None:
-        kw["outcomes"] = tuple(c["outcomes"])
-    if c["width"]:
-        kw["width"] = c["width"]
-    try:
-        rows = fixed_rows(c["path"]) if c["fixed"] else finding_rows(c["path"], **kw)
-        text = "\n".join("\t".join(f) for f in rows)
-        sys.stdout.write("%d:%s\n" % (len(rows), text.encode("utf-8").hex()))
-    except KeyError:
-        sys.stdout.write("KeyError\n")
-    except OSError:
-        sys.stdout.write("OSError\n")
-`
-
-// pythonTimeout bounds the one python3 run, which reads every case.
-const pythonTimeout = 2 * time.Minute
 
 // day is the date every fixture row carries; the readers never parse it.
 const day = "2026-10-01"
@@ -66,15 +31,6 @@ type findingsCase struct {
 	fixed    bool
 	outcomes []string
 	width    int
-}
-
-// wire is one case as the Python reads it.
-type wire struct {
-	Path     string   `json:"path"`
-	Env      *string  `json:"env"`
-	Fixed    bool     `json:"fixed"`
-	Outcomes []string `json:"outcomes"`
-	Width    int      `json:"width"`
 }
 
 // rows joins tab-separated columns into LF-ended rows dated day.
@@ -195,7 +151,8 @@ func findingsCases() []findingsCase {
 	)
 }
 
-// encode is what pythonFindings writes for rows, or for err.
+// encode is rows, or err, as testdata/py/findings.json holds it: the row count and the rows, columns
+// joined by tab and rows by LF, or the name of the exception report.py raised.
 func encode(got [][]string, err error) string {
 	switch {
 	case errors.Is(err, ErrNoReviewers):
@@ -207,7 +164,7 @@ func encode(got [][]string, err error) string {
 	for i, f := range got {
 		joined[i] = strings.Join(f, "\t")
 	}
-	return strconv.Itoa(len(got)) + ":" + hex.EncodeToString([]byte(strings.Join(joined, "\n")))
+	return strconv.Itoa(len(got)) + ":" + strings.Join(joined, "\n")
 }
 
 // readGo is what FindingRows or FixedRows gives for c, read through the real store.
@@ -232,11 +189,10 @@ func readGo(t *testing.T, c findingsCase, path string) string {
 	return encode(r.FindingRows(path, c.outcomes, width))
 }
 
-// writeCases writes each case's file under dir and returns its path and the Python's input.
-func writeCases(t *testing.T, dir string, cs []findingsCase) ([]string, []byte) {
+// writeCases writes each case's file under dir and returns its path.
+func writeCases(t *testing.T, dir string, cs []findingsCase) []string {
 	t.Helper()
 	paths := make([]string, len(cs))
-	var in bytes.Buffer
 	for i, c := range cs {
 		paths[i] = filepath.Join(dir, fmt.Sprintf("%d.tsv", i))
 		switch {
@@ -249,62 +205,42 @@ func writeCases(t *testing.T, dir string, cs []findingsCase) ([]string, []byte) 
 				t.Fatal(err)
 			}
 		}
-		line, err := json.Marshal(wire{Path: paths[i], Env: c.env, Fixed: c.fixed, Outcomes: c.outcomes, Width: c.width})
-		if err != nil {
-			t.Fatal(err)
-		}
-		in.Write(append(line, '\n'))
 	}
-	return paths, in.Bytes()
+	return paths
 }
 
-// runFindingsPython reads every case with report.py, under python3 -I so no PYTHONPATH or user site
-// reaches it, and returns one result line per case.
-func runFindingsPython(t *testing.T, in []byte) []string {
+// findingsGolden reads testdata/py/<name>, the answers bin/lib/report.py gave for a compare test's
+// cases, into v. They were recorded once, before bin/lib's Python was to go, so a new case has no answer
+// there: it goes in a test that states its want.
+func findingsGolden(t *testing.T, name string, v any) {
 	t.Helper()
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Fatalf("the comparison needs python3 on PATH, as report.py does: %v", err)
-	}
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
+	b, err := os.ReadFile(filepath.Join("testdata", "py", name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), pythonTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", pythonFindings, lib)
-	cmd.Stdin = bytes.NewReader(in)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 -I over report.py: %v\n%s", err, stderr.String())
+	if err := json.Unmarshal(b, v); err != nil {
+		t.Fatalf("%s: %v", name, err)
 	}
-	var lines []string
-	sc := bufio.NewScanner(bytes.NewReader(out))
-	sc.Buffer(nil, 1<<20)
-	for sc.Scan() {
-		lines = append(lines, sc.Text())
-	}
-	return lines
 }
 
-// TestFindingsMatchPython checks FindingRows and FixedRows against report.py's finding_rows and
-// fixed_rows, byte for byte, on every case: if a Go rule drifts from the Python (a default, the
+// TestFindingsMatchPython checks FindingRows and FixedRows against what report.py's finding_rows and
+// fixed_rows gave, byte for byte, on every case: if a Go rule drifts from the Python (a default, the
 // column cut, the decode, the reviewer list), this goes red.
 func TestFindingsMatchPython(t *testing.T) {
 	cs := findingsCases()
-	paths, in := writeCases(t, t.TempDir(), cs)
-	want := runFindingsPython(t, in)
-	if len(want) != len(cs) {
-		t.Fatalf("python3 gave %d results for %d cases", len(want), len(cs))
+	paths := writeCases(t, t.TempDir(), cs)
+	var golden map[string]string
+	findingsGolden(t, "findings.json", &golden)
+	if len(golden) != len(cs) {
+		t.Fatalf("findings.json holds %d answers for %d cases", len(golden), len(cs))
 	}
 	kept := 0
 	for i, c := range cs {
-		got := readGo(t, c, paths[i])
-		if got != want[i] {
-			t.Errorf("%s:\n  go     %s\n  python %s", c.name, got, want[i])
+		want, ok := golden[c.name]
+		if got := readGo(t, c, paths[i]); !ok || got != want {
+			t.Errorf("%s:\n  go     %q\n  python %q", c.name, got, want)
 		}
-		if !strings.HasPrefix(want[i], "0:") && strings.Contains(want[i], ":") {
+		if !strings.HasPrefix(want, "0:") && strings.Contains(want, ":") {
 			kept++
 		}
 	}
