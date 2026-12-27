@@ -64,8 +64,7 @@ func row(col string) []string { return []string{"2026-10-01T00:00:00Z", "x", "t"
 
 // compareRows are the rows both sides read.
 var compareRows = [][]string{
-	// What tests/events_test.sh's tail cases write (as append_event wrote them) and read back with
-	// read_py (:326), malformed cases among them.
+	// The columns TestReaderRows reads, malformed cases among them.
 	row("ok (round 2) ~~ round=2 verdict=pass"),
 	row("die: no story"),
 	row("a b ~~ k=v"),
