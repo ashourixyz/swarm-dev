@@ -24,3 +24,9 @@ func (r Runner) PaneList(bound time.Duration) ([]byte, error) {
 func (r Runner) WorkspaceCreate(label, cwd string, bound time.Duration) iface.HerdrCall {
 	return panesRun(r, bound, "workspace", "create", "--label", label, "--cwd", cwd, "--no-focus")
 }
+
+// WorkspaceRename runs herdr workspace rename workspace label from PATH, stdin closed, and gives its
+// streams and exit apart, killing herdr once bound passes.
+func (r Runner) WorkspaceRename(workspace, label string, bound time.Duration) iface.HerdrCall {
+	return panesRun(r, bound, "workspace", "rename", workspace, label)
+}
