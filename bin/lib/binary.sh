@@ -28,9 +28,8 @@
 # ignores, and it is outside bin/, which several tests scan file by file.
 BINARY_BUILD_PATH=swarm
 # BINARY_SHIM_NAME: the lean gh shim binary (cmd/ghshim), which bin/gh-shim/gh runs from beside the swarm
-# binary binary_find gives: <root>/ghshim, which binary_build builds with the swarm binary from a tree that
-# has cmd/ghshim, and binary_fetch installs in an installed copy. .gitignore ignores it as it does
-# BINARY_BUILD_PATH. It is also the program part, up to the first -, of the release's asset names for it.
+# binary binary_find gives, in a source tree <root>/ghshim, which binary_build builds with the swarm binary
+# from a tree that has cmd/ghshim. .gitignore ignores it as it does BINARY_BUILD_PATH.
 BINARY_SHIM_NAME=ghshim
 # BINARY_BUILD_TMP: the suffix of the file binary_build builds into beside BINARY_BUILD_PATH, before its
 # rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
@@ -404,7 +403,7 @@ PORTED_NAME_RE='^[a-z_][a-z0-9_-]*$'
 # every command, and a command with no marker must start no more processes than before.
 is_ported() { [[ "$1" =~ ${PORTED_NAME_RE} && -f "${SWARM_HOME}/bin/ported/$1" ]]; }   # loose-match: ok PORTED_NAME_RE is a fixed regex
 
-# BINARY_EXE_PATH: the file binary_exe gave bin/swarm.sh's load_settings, which every call runs first, so
+# BINARY_EXE_PATH: the file binary_exe gave load_settings (bin/lib/config.sh), which every call runs first, so
 # the call checks the binary (and in a source tree builds it) once, not again at each binary_run. It is
 # kept only when absolute, as a cd would break a path relative to the cwd. Never exported: a nested
 # swarm.sh checks for itself. Empty in a hook that sources this file.

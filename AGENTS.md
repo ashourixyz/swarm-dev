@@ -233,10 +233,11 @@ For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-
 ## Working on this repository
 
 ```
-bin/swarm.sh          the entry point: usage, settings, the command dispatch
+bin/swarm.sh          the entry point: usage, the command dispatch
 bin/lib/*.sh          the commands by group (agents, board, build, lifecycle, merge, reports)
 bin/lib/*.py          the Python helpers the commands run
 bin/lib/binary.sh     finds, fetches, checks and builds the swarm binary an installed copy runs
+bin/lib/config.sh     reads the settings and the project's config, as bin/swarm.sh sources it
 bin/settings/         one file per setting, <NNN>-<key>: its default, its check and its table row;
                       swarm.sh reads them, and internal/config embeds them through settings.go
 bin/ported/           one marker file per command the binary runs in place of bash, inside bash's frame

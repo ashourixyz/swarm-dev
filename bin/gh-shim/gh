@@ -9,9 +9,8 @@
 # The wrapper finds the swarm binary with bin/lib/binary.sh's binary_find on its own root, the folder
 # above bin/, with its stderr dropped, and never fetches or builds one. It execs the ghshim binary
 # beside it (BINARY_SHIM_NAME), or with none there the swarm binary's entry, with its own path and gh's
-# arguments, so the shim is the process the caller started, with its stdin, and gets its signals. An
-# installed copy has no ghshim when its release held none or the download failed a check, as binary.sh
-# then installs none. It starts no process before the shim. A binary older than bin/ported/_gh-shim was built before the
+# arguments, so the shim is the process the caller started, with its stdin, and gets its signals. It
+# starts no process before the shim. A binary older than bin/ported/_gh-shim was built before the
 # switch (a swarm binary then had no _gh-shim entry and would fail every call with exit 2), so it counts
 # as none; one SWARMDEV_BIN names, and the ghshim beside it, are taken as they are, as a copied tree's
 # marker is newer than them.

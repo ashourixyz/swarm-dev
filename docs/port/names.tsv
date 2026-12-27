@@ -113,11 +113,11 @@ setting	lead_epics	CONFIG_KEYS, bin/swarm.sh:262
 setting	commit_trailers	CONFIG_KEYS, bin/swarm.sh:262
 setting	agent_env	CONFIG_KEYS, bin/swarm.sh:262
 setting	usage_warn_percent	CONFIG_KEYS, bin/swarm.sh:262
-removed-setting	pr_per	REMOVED_KEYS, bin/swarm.sh:265
-removed-setting	finished	REMOVED_KEYS, bin/swarm.sh:265
-removed-setting	review_bot	REMOVED_KEYS, bin/swarm.sh:265
-removed-setting	keep_panes	REMOVED_KEYS, bin/swarm.sh:265
-removed-setting	lessons_file	load_config, bin/swarm.sh:283
+removed-setting	pr_per	REMOVED_KEYS, bin/swarm.sh:265; moved to bin/lib/config.sh
+removed-setting	finished	REMOVED_KEYS, bin/swarm.sh:265; moved to bin/lib/config.sh
+removed-setting	review_bot	REMOVED_KEYS, bin/swarm.sh:265; moved to bin/lib/config.sh
+removed-setting	keep_panes	REMOVED_KEYS, bin/swarm.sh:265; moved to bin/lib/config.sh
+removed-setting	lessons_file	load_config, bin/swarm.sh:283; moved to bin/lib/config.sh
 hook	PreToolUse hooks/merge-guard.sh	hooks/hooks.json
 hook	UserPromptSubmit hooks/agent-state.sh working	hooks/hooks.json
 hook	UserPromptSubmit hooks/user-caught-reminder.sh	hooks/hooks.json

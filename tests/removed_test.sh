@@ -29,10 +29,10 @@ files=("${REPO}/bin/swarm.sh" "${REPO}"/bin/lib/*.sh "${REPO}"/bin/lib/*.py)
 for f in "${REPO}"/tests/*.sh; do [[ "${f}" == "${SELF}" ]] || files+=("${f}"); done
 # Every Go file under cmd/ and internal/, testdata included: a loop bash 3.2 runs (no mapfile, no globstar).
 while IFS= read -r f; do files+=("${f}"); done < <(find "${REPO}/cmd" "${REPO}/internal" -type f -name '*.go' | sort)
-# bin/swarm.sh's REMOVED_KEYS line, and the removedKeys line that is its Go copy in internal/config/keys.go,
+# bin/lib/config.sh's REMOVED_KEYS line, and the removedKeys line that is its Go copy in internal/config/keys.go,
 # name the removed keys a config may still set, to warn on them.
 found="$(grep -nE "${GONE}" "${files[@]}" \
-  | grep -vE '^[^:]*/bin/swarm\.sh:[0-9]+:REMOVED_KEYS="|^[^:]*/internal/config/keys\.go:[0-9]+:var removedKeys = ' || true)"
+  | grep -vE '^[^:]*/bin/lib/config\.sh:[0-9]+:REMOVED_KEYS="|^[^:]*/internal/config/keys\.go:[0-9]+:var removedKeys = ' || true)"
 if [[ -n "${found}" ]]; then
   echo "FAIL a removed name is back:"; echo "${found}"; fails=$((fails + 1))
 else echo "ok   no removed name in bin/swarm.sh, bin/lib/*.sh, bin/lib/*.py, tests/*.sh or the .go files under cmd/ and internal/ but REMOVED_KEYS and its Go copy"; fi
