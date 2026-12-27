@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [loop-exit, reread-port-frame]
+depends_on: [reread-port-frame]
 ---
 
 # What runs around every command is Go: the project lookup, the settings, the shim on PATH, the workspace label, the dispatch, the usage text and the outcome line
@@ -68,6 +68,8 @@ Re-checks. This gate waits on loop-exit, so every upstream story will have merge
 - the Done when says the frame starts nothing outside the binary. In a git checkout, binary_path runs find on every call and go build when the binary is stale (bin/lib/binary.sh:244-316); on macOS binary_present runs xattr (:420-434); an installed copy with no binary runs the fetch's programs. Dropping them would leave a dev checkout on a stale binary or an unchecked download. frame-go-wire keeps them and drops only dirname; with SWARMDEV_BIN set, as make test sets it, the wrapper starts nothing. Agree, or name which to drop.
 - board-worktree-guard (board/stories/board-worktree-guard.md:8,15,18) asks for a Constraints line here naming the other board-reading commands that get its _board-* worktree check when find_project moves. The epic has no such line. frame-build-go carries the check exactly as bash's find_project has it at its base. Reaching more commands would change behaviour, so it would be its own fix: true story, which the plan does not include. Say which commands should get it, if any.
 - store-forbid-worktree (status later, no epic) wants the Go events Appender to refuse a worktree of SWARM_FORBID_PROJECT. The Done when's 'refused with the same line, named directly and through a worktree' is the frame's check, which frame-build-go and frame-build-wire carry for every run, a handed frame included. So the plan leaves that story at later. Agree, or pull it in as a fix: true story.
+
+**Opened early (2026-12-27):** on the user's go, the epic and its 14 stories that waited only on loop-exit no longer wait on it, since each adds Go that nothing runs until a wire lands. frame-build-wire, frame-label-wire, frame-go-wire, frame-events-go and marker-readers keep loop-exit, so the live frame changes nothing before stage3-exit's v0.49.0 trial.
 
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.

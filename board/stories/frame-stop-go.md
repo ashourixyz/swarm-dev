@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 risk: high
 port: true
-depends_on: [codex-stop-go, panes-runner-methods, upg-signals, bridge-deadline, codex-review-go, lw-signals-starts, status-signals-go, merge-switch, loop-exit]
+depends_on: [codex-stop-go, panes-runner-methods, upg-signals, bridge-deadline, codex-review-go, lw-signals-starts, status-signals-go, merge-switch]
 needs: codex-stop-go: internal/codexreview's Tree and iface Procs' Signal. panes-runner-methods: AgentRunner.Processes. upg-signals: upgradeSignals, and its docs/port/README.md stops line. bridge-deadline, codex-review-go, lw-signals-starts, status-signals-go, merge-switch: AGENTS.md's signals.go sentence as each leaves it.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [cmd/swarm/signals.go:frameStop, cmd/swarm/signals_test.go:frame stop cases, AGENTS.md:Go layers frameStop line, docs/port/README.md:frame stops line]
 estimate_lines: 230

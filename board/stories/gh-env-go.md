@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [loop-exit]
-needs: the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
+depends_on: []
 touches: [internal/ghenv/ghenv.go, internal/ghenv/ghenv_test.go, cmd/swarm/main.go:gh shim env, bin/swarm.sh:gh shim block, tests/diff_fixtures_gh_env.sh, docs/port/swarm-names.tsv:SWARM_GH_LOG row, docs/port/swarm-names.tsv:SWARM_GH_VIA row, docs/port/swarm-names.tsv:SWARM_WORKFLOW_CACHE row, scripts/test-map.tsv:internal/ghenv row]
 estimate_lines: 160
 easy: true

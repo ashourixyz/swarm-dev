@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [mainfix-switch, loop-exit]
+depends_on: [mainfix-switch]
 needs: mainfix-switch: the `_fix-main` entry.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [cmd/swarm/readonly.go, cmd/swarm/readonly_test.go]
 estimate_lines: 150

@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [loop-exit]
-needs: the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
+depends_on: []
 touches: [tests/events_test.sh:sourced agents.sh values, tests/events_test.sh:READ_ONLY_COMMANDS check, tests/events_test.sh:bin/readonly checks, tests/events_test.sh:command loop comment, tests/events_test.sh:outcome tail cases, tests/events_test.sh:version cases, tests/events_test.sh:planted DIE_FILE check, internal/events/events_test.go:writer cases, internal/eventsoutcome/scan_test.go:reader rows, docs/port/tests.tsv:tests/events_test.sh row]
 estimate_lines: 250
 easy: false

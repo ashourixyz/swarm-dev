@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [lead-project-go, workspaces-go, runner-calls-go, loop-exit]
+depends_on: [lead-project-go, workspaces-go, runner-calls-go]
 needs: lead-project-go: internal/leadsession.LeadProject. workspaces-go: iface.Workspaces and internal/workspaces' List and ProjectLabel. runner-calls-go: iface.Panes' TabRename.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/leadlabel/label.go, internal/leadlabel/label_test.go, cmd/swarm/lead_rename.go, cmd/swarm/lead_rename_test.go, bin/ported/_lead-rename, internal/iface/workspaces.go:WorkspaceRename, internal/adapter/herdr/workspaces.go:WorkspaceRename, internal/adapter/herdr/workspaces_test.go:rename case, bin/lib/lifecycle.sh:lead_rename, bin/lib/lifecycle.sh:lead_label, tests/diff_fixtures_lead_label.sh, tests/nopy_list.txt:lead_label_body line, docs/port/swarm-names.tsv:SWARM_LEAD_HERDR_WAIT row, docs/port/exit-codes.tsv:_lead-rename row, scripts/test-map.tsv:internal/leadlabel row]
 estimate_lines: 290

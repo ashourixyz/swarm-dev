@@ -1,9 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [log-finding-port, review-rounds-go, stepped-up-since-go, tell-switch, close-agent-go, close-fields-go, bridge-starts, loop-exit]
+depends_on: [log-finding-port, review-rounds-go, stepped-up-since-go, tell-switch, close-agent-go, close-fields-go, bridge-starts]
 needs: log-finding-port: internal/logfinding.Flags. review-rounds-go: internal/review.Round. stepped-up-since-go: internal/eventreads.SteppedUpSince. tell-switch: the Go tell kinds. close-agent-go: the Go close causes. close-fields-go: internal/agentnames.Cut. bridge-starts: frame.go's outcome line form.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/cmdevent/cmdevent.go, internal/cmdevent/cmdevent_test.go, docs/port/swarm-names.tsv:SWARM_UPGRADE_WORKER row, scripts/test-map.tsv:internal/cmdevent row]
 estimate_lines: 290
