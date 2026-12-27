@@ -96,7 +96,7 @@ type SettingsReader interface {
 	ReadFile(path string) ([]byte, error)
 }
 
-// ReadSettings reads every setting file in dir, as bin/swarm.sh's load_settings once read them in
+// ReadSettings reads every setting file in dir, as bin/lib/config.sh's load_settings once read them in
 // bash, and returns what load_settings sets for each (SettingsLines). An error names the file and
 // what is wrong with it, as load_settings' die did.
 func ReadSettings(st SettingsReader, dir string) (string, error) {

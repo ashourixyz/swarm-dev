@@ -14,16 +14,16 @@ import (
 	"time"
 )
 
-// This file runs bin/swarm.sh's own load_config, cut from the file, over every fixture in testdata/
-// and checks that Parse prints the same bytes. It reaches inside bin/swarm.sh, so the port deletes it
+// This file runs bin/lib/config.sh's own load_config, cut from the file, over every fixture in testdata/
+// and checks that Parse prints the same bytes. It reaches inside the bash, so the port deletes it
 // with the bash (docs/port/tests.tsv).
 //
 // A fixture is one file: its first line is a comment, `# <where the text comes from>; loads` or
 // `# <where>; site: <site>`, and the rest of the file is the config text.
 
-// swarmScript is bin/swarm.sh from this package's directory. The test reads it with os.ReadFile, so
-// go test's cache keys on it.
-var swarmScript = filepath.Join("..", "..", "bin", "swarm.sh")
+// configScript is bin/lib/config.sh from this package's directory. The test reads it with os.ReadFile,
+// so go test's cache keys on it.
+var configScript = filepath.Join("..", "..", "bin", "lib", "config.sh")
 
 const (
 	fixtureDir = "testdata"
@@ -35,16 +35,18 @@ const (
 	bashTimeout = 2 * time.Minute
 )
 
-// The cut's anchors in bin/swarm.sh: die and the two variables it reads, and the settings block
-// (whose load_settings runs the binary's _settings-load over bin/settings/ under SWARM_HOME) through
-// load_config's closing brace.
+// The cut's anchors in bin/lib/config.sh: the settings block (whose load_settings runs the binary's
+// _settings-load over bin/settings/ under SWARM_HOME) through load_config's closing brace.
 const (
-	dieStart        = "\ndie() {\n"
-	dieEnd          = "\nDIE_LEVEL=-1\n"
 	settingsStart   = "\nSETTINGS_DIR=\"${SWARM_HOME}/bin/settings\"\n"
 	loadConfigStart = "\nload_config() {\n"
 	functionEnd     = "\n}\n"
 )
+
+// compareDie is die for the driver: it prints and exits as bash's die does outside a logged command. It
+// is the test's own, so the test reads nothing of bin/swarm.sh.
+const compareDie = `die() { echo "swarm: $*" >&2; exit 1; }
+`
 
 // compareDriver runs load_config once per config path it is given, each in a subshell so a die ends
 // only that case. For each it prints what load_config printed on stderr, each key's CFG_ and SRC_ in
@@ -150,29 +152,29 @@ func cut(t *testing.T, text, start, end string) string {
 	t.Helper()
 	i := strings.Index(text, start)
 	if i < 0 {
-		t.Fatalf("%s has no %q: the cut's anchor moved", swarmScript, strings.TrimSpace(start))
+		t.Fatalf("%s has no %q: the cut's anchor moved", configScript, strings.TrimSpace(start))
 	}
 	j := strings.Index(text[i:], end)
 	if j < 0 {
-		t.Fatalf("%s: nothing ends %q after %q", swarmScript, strings.TrimSpace(end), strings.TrimSpace(start))
+		t.Fatalf("%s: nothing ends %q after %q", configScript, strings.TrimSpace(end), strings.TrimSpace(start))
 	}
 	return text[i+1 : i+j+len(end)]
 }
 
-// loadConfigText is load_config's definition in bin/swarm.sh, from its first line to its closing brace.
+// loadConfigText is load_config's definition in bin/lib/config.sh, from its first line to its closing brace.
 func loadConfigText(t *testing.T, script string) string {
 	t.Helper()
 	return cut(t, script, loadConfigStart, functionEnd)
 }
 
-// compareScript is the bash that runs load_config: die as bin/swarm.sh has it, SWARM_HOME as this
-// checkout, a binary_exe that names stub, the settings block and load_config, then the driver. It
-// never sources the whole of bin/swarm.sh, whose top level looks for a project.
+// compareScript is the bash that runs load_config: compareDie, SWARM_HOME as this checkout, a
+// binary_exe that names stub, the settings block and load_config, then the driver. It never sources
+// the whole of bin/lib/config.sh, whose last line runs load_config.
 func compareScript(t *testing.T, script, stub string) string {
 	t.Helper()
 	// From the settings block's first line through load_config's closing brace.
 	settings := cut(t, script, settingsStart, loadConfigText(t, script))
-	return "set -euo pipefail\n" + cut(t, script, dieStart, dieEnd) + "SWARM_HOME='" + checkoutHome(t) + "'\n" +
+	return "set -euo pipefail\n" + compareDie + "SWARM_HOME='" + checkoutHome(t) + "'\n" +
 		"binary_exe() { printf '%s\\n' '" + stub + "'; }\n" + settings + compareDriver
 }
 
@@ -307,7 +309,7 @@ func firstLine(s string) string {
 // fixture and both outputs. It also goes red when a die or warning site is added to load_config, or a
 // fixture's comment names a site its output does not reach.
 func TestLoadConfigMatchesBash(t *testing.T) {
-	data, err := os.ReadFile(swarmScript)
+	data, err := os.ReadFile(configScript)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +393,7 @@ var removedKeysRE = regexp.MustCompile(`(?m)^REMOVED_KEYS="([^"]*)"$`)
 // the other way round), this goes red with both lists. CONFIG_KEYS needs no such check: both sides
 // read it from bin/settings/, and TestLoadConfigMatchesBash compares each key in bash's order.
 func TestKeyListsMatchBash(t *testing.T) {
-	data, err := os.ReadFile(swarmScript)
+	data, err := os.ReadFile(configScript)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,11 +406,11 @@ func TestKeyListsMatchBash(t *testing.T) {
 	} {
 		m := c.re.FindAllSubmatch(data, -1)
 		if len(m) != 1 {
-			t.Errorf("%s sets %s on %d lines; want 1", swarmScript, c.name, len(m))
+			t.Errorf("%s sets %s on %d lines; want 1", configScript, c.name, len(m))
 			continue
 		}
 		if want := strings.Fields(string(m[0][1])); !slices.Equal(c.got, want) {
-			t.Errorf("the Go list for %s:\n%q\nbin/swarm.sh's:\n%q", c.name, c.got, want)
+			t.Errorf("the Go list for %s:\n%q\nbin/lib/config.sh's:\n%q", c.name, c.got, want)
 		}
 	}
 }

@@ -380,7 +380,7 @@ PORTED_NAME_RE='^[a-z_][a-z0-9_-]*$'
 # every command, and a command with no marker must start no more processes than before.
 is_ported() { [[ "$1" =~ ${PORTED_NAME_RE} && -f "${SWARM_HOME}/bin/ported/$1" ]]; }   # loose-match: ok PORTED_NAME_RE is a fixed regex
 
-# BINARY_EXE_PATH: the file binary_exe gave bin/swarm.sh's load_settings, which every call runs first, so
+# BINARY_EXE_PATH: the file binary_exe gave load_settings (bin/lib/config.sh), which every call runs first, so
 # the call checks the binary (and in a source tree builds it) once, not again at each binary_run. It is
 # kept only when absolute, as a cd would break a path relative to the cwd. Never exported: a nested
 # swarm.sh checks for itself. Empty in a hook that sources this file.

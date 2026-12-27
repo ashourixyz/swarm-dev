@@ -17,7 +17,7 @@ func init() {
 	register("_settings-load", entry{needsFrame: false, run: settingsLoad})
 }
 
-// settingsLoad is the _settings-load entry, which bash's load_settings (bin/swarm.sh) runs as
+// settingsLoad is the _settings-load entry, which bash's load_settings (bin/lib/config.sh) runs as
 // `<binary> _settings-load <settings dir>`. It reads every <NNN>-<key> file in the folder through the
 // store and prints four lines a setting, in name order: its key, its default, its check and its row,
 // which load_settings sets as CONFIG_KEYS and CFG_, SRC_, CHECK_ and ROW_. On a bad file it prints

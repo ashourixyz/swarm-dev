@@ -1,4 +1,4 @@
-// Package config reads a project's .claude/swarm/config as bin/swarm.sh's load_config reads it:
+// Package config reads a project's .claude/swarm/config as bin/lib/config.sh's load_config reads it:
 // `key = value` lines, parsed and never sourced, with the same keys, defaults, rules and messages.
 // It reads no file: the caller reads it, and takes Defaults when there is no regular file to read.
 package config

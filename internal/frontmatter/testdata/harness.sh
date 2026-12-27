@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # harness.sh <prelude> <binary.sh> <board.sh> <spec> <progress> — bash_compare_test.go's one bash
-# process. It sources <prelude> (die and board_rel, as bin/swarm.sh has them), <binary.sh> (binary_run,
+# process. It sources <prelude> (the test's own die and board_rel), <binary.sh> (binary_run,
 # which board.sh's readers of lists start the binary with: board_snapshot's index reads after: so) and
 # <board.sh>, then runs <spec>'s lines in order,
 # each tab-separated, and writes "<op> <first field> <SECONDS>" to <progress> as each line but a pair
