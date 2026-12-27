@@ -770,6 +770,8 @@ With no repo left, it exits with `watch: no repo to watch`.
 A conductor's `watch --epic` or `--backlog` also returns `merged: <slug> <PR URL>`, exit 0, when a story PR of its own has merged since a watch of the same epic, or of the backlog, saw it open.
 It prints one such line for each PR that merged.
 So a conductor whose next story waits on that merge wakes for it.
+A conductor's `watch --epic` or `--backlog` reads its scope's story files again on each poll, so a story filed after the watch started is watched from the next poll, and one removed from the board no longer is.
+The read takes file names and front matter only, with no extra `gh` call.
 The watch records each of its PRs it lists as `open <repo>#<n> <slug> <epic, or - for the backlog>` in `watch-seen`, so it also catches a merge made while no watch ran, even after the merge deleted the story file.
 It reads a recorded PR's state once, with one `gh api` call, when the PR leaves the open list.
 That call is a REST read, so it counts toward the pause after the poll as watch's other REST reads do.
