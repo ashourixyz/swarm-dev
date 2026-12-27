@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/constant"
 	"go/importer"
 	"go/parser"
@@ -56,7 +57,7 @@ type target struct {
 	files []*ast.File
 }
 
-// parseTarget parses every non-test .go file in dir, with comments.
+// parseTarget parses every non-test .go file in dir that this platform builds, with comments.
 // The files are named by their absolute paths, so a finding can name its file relative to the root.
 func parseTarget(fset *token.FileSet, path, dir string) (target, error) {
 	t := target{path: path}
@@ -72,6 +73,14 @@ func parseTarget(fset *token.FileSet, path, dir string) (target, error) {
 		name := e.Name()
 		if !e.Type().IsRegular() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") ||
 			strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+			continue
+		}
+		// Only the files this platform builds, by their //go:build line and _<os> suffix, as two files
+		// that each declare a name for one platform would not type-check together.
+		if ok, err := build.Default.MatchFile(dir, name); err != nil || !ok {
+			if err != nil {
+				return t, err
+			}
 			continue
 		}
 		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.ParseComments)
