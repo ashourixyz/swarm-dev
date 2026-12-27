@@ -2,8 +2,9 @@
 // only add rows to. Two rules read it. swarm.sh merge resolves a base conflict in one by keeping both
 // sides (internal/merge's Union, which the binary's _base-update runs as its resolver). The clash rule
 // (touchesrows.Overlap) lets two stories that both name one build at once, as merge keeps both
-// sides of what they add. Both read Set, so the two cannot drift. bin/lib/touches_rows.py keeps a
-// Python copy of Set while it is what runs, and touchesrows' comparison test keeps the copies the same.
+// sides of what they add. Both read Set, so the two cannot drift. touchesrows' comparison
+// test holds Set to its recorded answer in internal/touchesrows/testdata/py/text.json, which a change
+// to Set changes too. bin/lib/touches_rows.py's Python copy is run by tests alone.
 package listfile
 
 import "strings"
