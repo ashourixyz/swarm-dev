@@ -107,6 +107,7 @@ check "a failed build still leaves the SHA256SUMS.tmp it did not write" [ -f "${
 # A build that fails on ghshim, after every swarm binary built.
 echo stale > "${out}/SHA256SUMS"
 rc=0; GO_FAIL_PKG=./cmd/ghshim bash "${BUILD}" --out "${out}" 2> "${tmp}/shim.err" || rc=$?
+# shellcheck disable=SC2016 # $1 and $2 are the inner shell's
 check "a failed ghshim build exits non-zero, naming it" bash -c '[ "$1" != 0 ] && grep -qx "build: ghshim darwin/arm64 failed; no SHA256SUMS written" "$2"' _ "${rc}" "${tmp}/shim.err"
 check "a failed ghshim build leaves no SHA256SUMS" [ ! -e "${out}/SHA256SUMS" ]
 
