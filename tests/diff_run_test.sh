@@ -135,9 +135,10 @@ else bad "resend_backlog compares clean while a swarm.sh conduct --backlog runs"
 kill "${DECOY}" 2>/dev/null || true; wait "${DECOY}" 2>/dev/null || true
 
 # (2) One change to b at a time.
-# Each change is to status's line in dispatch's ported path, which stays in bash with its run-times row.
-STATUS_ARM='      status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
-arm() { printf '      status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}"; %s ;;' "$1"; }
+# Each change is to status's line in dispatch's ported path, which stays in bash. The binary writes the
+# run-times row, so a change to that row edits the log after the run (rows <sed script>).
+STATUS_ARM='      status) binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
+arm() { printf '      status) binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}"; %s ;;' "$1"; }
 mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'printf x')"
 expect "one byte of stdout" status "status stdout;"
 mutate "${A}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo moved')"
@@ -147,15 +148,16 @@ mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'exit 3')"
 expect "a changed exit code" status "status exit;"
 mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm ': > "${PROJECT_DIR}/.swarm/extra"')"
 expect "one extra file" status "status files;"
-mutate "${B}" bin/swarm.sh "'%s\t%s\t%d.%03d\t%s\n'" "'%s\t%s\t%d,%03d\t%s\n'"
+rows() { arm "f=\"\${PROJECT_DIR}/.swarm/run-times.tsv\"; sed '$1' \"\${f}\" > \"\${f}.new\"; mv \"\${f}.new\" \"\${f}\""; }
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(rows 's/\./,/')"
 expect "one byte of a file both write (run-times.tsv's seconds, past their mask's shape)" status "status files;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'rm -f "${RUN_TIMES_LOG}"')"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'rm -f "${PROJECT_DIR}/.swarm/run-times.tsv"')"
 expect "a written file deleted" status "status files;"
 mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'rm -f "${CONFIG_FILE}"')"
 expect "a built file deleted" status "status files;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" '      status) timed statuz binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(rows 's/status/statuz/')"
 expect "a run-times.tsv row's command column changed" status "status files;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" '      status) binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(rows d)"
 expect "a run-times.tsv row missing" status "status files;"
 # The call is bash's own, so it writes no .swarm/gh-calls.tsv line: only what the binary starts gets the gh shim.
 mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'gh api extra > /dev/null 2>&1 || true')"

@@ -103,7 +103,7 @@ SWARM_RESTART_READ_WAIT	setting	cmd/swarm/restart.go internal/restart/testdata/r
 SWARM_RESUME	handoff	bin/lib/agents.sh hooks/agent-state.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/restart/start.go internal/start/start.go
 SWARM_REWORK_SINCE	handoff	cmd/swarm/outcomes.go cmd/swarm/outcomesjoin.go internal/outcomes/report.go internal/outcomesjoin/join.go
 SWARM_ROWS	handoff	cmd/swarm/dataset.go cmd/swarm/outcomesjoin.go internal/dataset/dataset.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow.go
-SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json
+SWARM_RUN_TIMED	handoff	bin/lib/agents.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json
 SWARM_SESSIONS	handoff	cmd/swarm/panes_env.go
 SWARM_SESSION_PIN	seam	cmd/swarm/agent.go
 SWARM_SHARED_CACHE	setting	cmd/swarm/gh_env.go
