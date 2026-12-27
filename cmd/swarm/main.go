@@ -34,9 +34,9 @@ func main() {
 }
 
 // run runs the entry of table that args[0] names, with the rest of args as its arguments, and returns
-// its exit code. A name with no entry, and no name, print the usage and exit exitUsage. An entry that
-// needs the frame when c has none fails with one line and exitUsage. A timed entry's run that exits 0
-// logs its run-times row (mainTimed).
+// its exit code. A name with no entry, and no name, print the usage and exit exitUsage.
+// An entry that needs the frame when c has none fails with one
+// line and exitUsage. A timed entry's run that exits 0 logs its run-times row (mainTimed).
 func run(table map[string]entry, args []string, c *call) int {
 	name := ""
 	if len(args) > 0 {
