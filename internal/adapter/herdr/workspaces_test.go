@@ -30,7 +30,7 @@ func TestWorkspacesListsGiveHerdrOutput(t *testing.T) {
 	}
 }
 
-// If a list or the create ran herdr without its bound, a hung herdr would hang lead_rename and every
+// If a list or the create ran herdr without its bound, a hung herdr would hang the lead's label and every
 // conductor start; if it gave the cut as a plain failure, nothing could tell the two apart.
 func TestWorkspacesCutAtBound(t *testing.T) {
 	stub(t, "herdr", "exec sleep "+sleepSecs)
@@ -46,6 +46,19 @@ func TestWorkspacesCutAtBound(t *testing.T) {
 			t.Errorf("WorkspaceCreate() past its bound = %+v; want a cut", c)
 		}
 	})
+	timed(t, "WorkspaceRename", func() {
+		if c := (Runner{}).WorkspaceRename("w1", "swarm-lead · app", cutBound); !errors.Is(c.Err, context.DeadlineExceeded) {
+			t.Errorf("WorkspaceRename() past its bound = %+v; want a cut", c)
+		}
+	})
+	// panesWait past the time timed allows, so only PanesWait can cut the call.
+	defer func(was time.Duration) { panesWait = was }(panesWait)
+	panesWait = time.Minute
+	timed(t, "TabRename", func() {
+		if c := (Runner{PanesWait: cutBound}).TabRename("w1:t1", "swarm-lead · app"); !errors.Is(c.Err, context.DeadlineExceeded) {
+			t.Errorf("TabRename() past PanesWait = %+v; want a cut", c)
+		}
+	})
 }
 
 // If WorkspaceCreate dropped --no-focus, split the label at its spaces or lost stdout, the conductor's
@@ -55,5 +68,15 @@ func TestWorkspaceCreateArgs(t *testing.T) {
 	c := Runner{}.WorkspaceCreate("app · e1", "/a b", runBound)
 	if want := "[workspace][create][--label][app · e1][--cwd][/a b][--no-focus]\n"; c.Stdout != want || c.Exit != 3 {
 		t.Errorf("WorkspaceCreate() = %q, exit %d; want %q, exit 3", c.Stdout, c.Exit, want)
+	}
+}
+
+// If WorkspaceRename swapped its arguments, split the label at its spaces or lost stderr or the exit, the
+// lead's workspace would be labelled wrong, or a refusal would be said with no reason.
+func TestWorkspaceRenameArgs(t *testing.T) {
+	stub(t, "herdr", `for a in "$@"; do printf '[%s]' "$a"; done; echo no such workspace >&2; exit 3`)
+	c := Runner{}.WorkspaceRename("w1", "swarm-lead · app", runBound)
+	if want := "[workspace][rename][w1][swarm-lead · app]"; c.Stdout != want || c.Stderr != "no such workspace\n" || c.Exit != 3 || c.Err == nil {
+		t.Errorf("WorkspaceRename() = %+v; want %q, its stderr and exit 3", c, want)
 	}
 }

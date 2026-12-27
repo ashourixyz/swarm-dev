@@ -52,6 +52,13 @@ const (
 	checksBoardPaths = ", "
 )
 
+// checksReservedPrefixes start a slug that is another agent's name form, and checksReservedKinds says
+// whose.
+var (
+	checksReservedPrefixes = []string{"conduct-", "review-"}
+	checksReservedKinds    = map[string]string{"conduct-": "conductor", "review-": "review"}
+)
+
 // ChecksIn is what Checks reads beside Deps: the board PR's name, the base branch open fetched to
 // origin/<base>, the body file, and what the epic guard and the story repo check read from the frame
 // (hld's Grants, the lead_epics setting and repos_dir).
@@ -77,6 +84,9 @@ func (d Deps) Checks(in ChecksIn) (split, changes string, err error) {
 		return "", "", err
 	}
 	if err := d.checksFixMain(wt, in.Base); err != nil {
+		return "", "", err
+	}
+	if err := d.checksReserved(wt, in.Base); err != nil {
 		return "", "", err
 	}
 	files := checksFiles(changes)
@@ -185,10 +195,36 @@ func (d Deps) checksIndexed(wt, idx, stdin string, args ...string) (iface.GitRes
 // change list would not show it. One the base tracks is left alone, and a name that does not stat (a
 // dangling symlink) is skipped, as [[ -e ]] skipped it.
 func (d Deps) checksFixMain(wt, base string) error {
-	dir := d.BoardRel + checksStories
-	found, err := d.Store.Glob(wt+"/"+dir, checksFixMain)
-	if err != nil {
+	name := d.checksNewStory(wt, base, checksFixMain)
+	if name == "" {
 		return nil
+	}
+	return Refusal{Text: "board-pr: " + fixmain.Why(strings.TrimSuffix(name, storyExt))}
+}
+
+// checksReserved refuses a new story whose slug starts with conduct- or review-: its builder takes the
+// slug as its agent name, and those are a conductor's (conduct-<epic>) and a review agent's
+// (review-<slug>) name forms, which commands read as such. A story the base has is left alone.
+func (d Deps) checksReserved(wt, base string) error {
+	for _, prefix := range checksReservedPrefixes {
+		name := d.checksNewStory(wt, base, prefix+"*"+storyExt)
+		if name == "" {
+			continue
+		}
+		slug := strings.TrimSuffix(name, storyExt)
+		return Refusal{Text: "board-pr: " + slug + " starts with " + prefix + ", which names a " + checksReservedKinds[prefix] +
+			" agent, and its builder's agent name would clash with it; name the story " + strings.TrimPrefix(slug, prefix) + " or similar, without the prefix"}
+	}
+	return nil
+}
+
+// checksNewStory is the first story file in the worktree matching pattern that origin/<base> does not
+// have, or "". A name that does not stat (a dangling symlink) is skipped.
+func (d Deps) checksNewStory(wt, base, pattern string) string {
+	dir := d.BoardRel + checksStories
+	found, err := d.Store.Glob(wt+"/"+dir, pattern)
+	if err != nil {
+		return ""
 	}
 	for _, f := range found {
 		if _, err := d.Store.Stat(f); err != nil {
@@ -198,9 +234,9 @@ func (d Deps) checksFixMain(wt, base string) error {
 		if d.git(d.LocalBound, wt, "cat-file", "-e", startFrom+base+":"+dir+name).Code == 0 {
 			continue
 		}
-		return Refusal{Text: "board-pr: " + fixmain.Why(strings.TrimSuffix(name, storyExt))}
+		return name
 	}
-	return nil
+	return ""
 }
 
 // checksFiles is each path changes names, one a line: a line's path, a copy's new path, and a
