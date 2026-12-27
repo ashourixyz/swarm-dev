@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_gh_env.sh — tests/diff_run.sh's fixture for the variables a run hands every gh it starts
-# (cmd/swarm/main.go's mainGhEnv, internal/ghenv; bin/swarm.sh's exports before them). fx_gh_env's gh
+# (mainGhEnv in cmd/swarm/main_gh_env.go, internal/ghenv; bin/swarm.sh's exports before them). fx_gh_env's gh
 # stub appends what it sees to a file: PATH's first entry, how many entries are the tree's gh-shim,
 # SWARM_GH_LOG, SWARM_GH_VIA and SWARM_WORKFLOW_CACHE, each `unset` when it is. The command prints that
 # line after each run's exit code:

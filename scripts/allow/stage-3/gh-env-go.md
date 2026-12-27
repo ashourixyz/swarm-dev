@@ -5,7 +5,7 @@ kind: stage
 
 # The binary sets the gh shim's variables
 
-The binary now puts bin/gh-shim first on PATH and sets SWARM_GH_LOG, SWARM_GH_VIA and SWARM_WORKFLOW_CACHE for all it starts (cmd/swarm/main.go's mainGhEnv, internal/ghenv), where bin/swarm.sh exported them before it ran the binary.
+The binary now puts bin/gh-shim first on PATH and sets SWARM_GH_LOG, SWARM_GH_VIA and SWARM_WORKFLOW_CACHE for all it starts (mainGhEnv in cmd/swarm/main_gh_env.go, internal/ghenv), where bin/swarm.sh exported them before it ran the binary.
 A run through swarm.sh sees the same values on both trees, as fx_gh_env shows.
 
 The fixtures here run the binary straight, or with a frame of their own, with SWARMDEV_PROJECT set and none of the four.

@@ -7,11 +7,9 @@
 package main
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
-	"github.com/redscaresu/swarm-dev/internal/ghenv"
 )
 
 // exitUsage is the exit code of a run that does nothing: a name with no entry, or an entry that needs
@@ -20,10 +18,7 @@ const exitUsage = 2
 
 func main() {
 	// Before readFrame, so the frame's copy of the environment holds what the run's children get.
-	if err := mainGhEnv(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "swarm: "+err.Error())
-		os.Exit(1)
-	}
+	mainGhEnv(os.Args[1:])
 	c := &call{
 		stdin:  os.Stdin,
 		stdout: os.Stdout,
@@ -32,22 +27,6 @@ func main() {
 		store:  store.Files{},
 	}
 	os.Exit(run(entries, os.Args[1:], c))
-}
-
-// mainGhEnv sets the gh shim's and the workflow-file cache's variables (internal/ghenv) in this process,
-// from the frame's home and project and the command args[0] names, so every gh, agent and nested swarm.sh
-// the entry starts gets them. With no project in the frame it sets none.
-func mainGhEnv(args []string) error {
-	command := ""
-	if len(args) > 0 {
-		command = args[0]
-	}
-	for name, value := range ghenv.Vars(os.Getenv(envHome), os.Getenv(envProject), command, os.LookupEnv) {
-		if err := os.Setenv(name, value); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // run runs the entry of table that args[0] names, with the rest of args as its arguments, and returns

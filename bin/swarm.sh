@@ -312,7 +312,7 @@ CONFIG_FILE="${PROJECT_DIR}/.claude/swarm/config"
 
 # Set when another swarm.sh runs this one: the binary passes its SWARM_GH_VIA on (lead_rename reads it).
 # The binary sets it for all it starts, with the gh log, the workflow-file cache and bin/gh-shim first on
-# PATH (cmd/swarm/main.go's mainGhEnv, internal/ghenv). This script sets none of them.
+# PATH (cmd/swarm/main_gh_env.go, internal/ghenv). This script sets none of them.
 NESTED_CALL="${SWARM_GH_VIA:+1}"
 
 # Settings: one file per key in bin/settings/, named <NNN>-<key>, so two PRs that each add a setting

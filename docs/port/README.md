@@ -118,7 +118,7 @@ No marker routes by flag.
 When a command's first port leaves one of its forms in bash, that form moves to a dispatch arm named `_<name>`.
 The Go runs it through `bridge` in `cmd/swarm/bridge.go`, as `bash <SWARMDEV_HOME>/bin/swarm.sh _<name> <args>`.
 It sets `SWARM_PROJECT` to the frame's project, so the nested `swarm.sh` finds the same project from any cwd.
-It passes on the `SWARM_GH_VIA` that `cmd/swarm/main.go` set before the entry ran, so the nested call logs its gh calls under the same via.
+It passes on the `SWARM_GH_VIA` that `cmd/swarm/main_gh_env.go` set before the entry ran, so the nested call logs its gh calls under the same via.
 stdin, stdout, stderr and the exit code pass through unchanged.
 `bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
 `signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.
