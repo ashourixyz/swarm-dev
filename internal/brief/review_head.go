@@ -121,6 +121,8 @@ func reviewHeadWait(in ReviewHeadInput) string {
 }
 
 // reviewHeadTell is a queued tell to a busy builder: the wait for its delivery and what that delivery did.
+// The wait lists the folder and greps the names. With a glob, ls looks for each name after the shell has
+// read it, so a mark renamed in between (.sending to .claimed) prints nothing and reads as delivered.
 func reviewHeadTell(in ReviewHeadInput) string {
 	tells := in.Project + "/.swarm/tells/"
 	past := "`" + in.Swarm + " wait --stall --past <HEAD before the delivery> " + in.Slug + "`, as above."
@@ -130,7 +132,7 @@ func reviewHeadTell(in ReviewHeadInput) string {
 		"builder's turn has ended (a findings tell counts its round then, not before). After a queued tell,",
 		"wait for the builder as above, then for the delivery, with this one command in the background",
 		"(Bash run_in_background), waiting for it to exit, never a loop of your own:",
-		"`for i in $(seq 90); do ls " + tells + in.Agent + ".findings* 2>/dev/null | grep -qv -e '\\.sent$' -e undelivered || break; [ -e " + tells + in.Agent + ".findings.undelivered.md ] && break; sleep 10; done; ls " + tells + "`",
+		"`for i in $(seq 90); do ls " + tells + " 2>/dev/null | grep '^" + in.Agent + "\\.findings' | grep -qv -e '\\.sent$' -e undelivered || break; [ -e " + tells + in.Agent + ".findings.undelivered.md ] && break; sleep 10; done; ls " + tells + "`",
 		"(for a queued nudge, `nudge` in place of `findings`, in both places). The tell is",
 		tells + in.Agent + ".<kind> while queued, then a `.sending.<token>` and a",
 		"`.claimed.<token>` mark of that name while on its way (the check looks once a minute). The",
