@@ -15,6 +15,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
+	"github.com/redscaresu/swarm-dev/internal/dirlock"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/start"
 )
@@ -147,6 +148,7 @@ func (f *startFake) deps(out, errw *bytes.Buffer) StartDeps {
 		State:    swarm + "/state", Panes: swarm + "/panes", Retired: swarm + "/retired.tsv", Agents: swarm + "/agents.tsv", Max: 32}
 	return StartDeps{FM: frontmatter.Writer{Reader: r, Lock: lock, CheckKeys: true}, Names: names, Kinds: envKinds,
 		Sep: " · ", Out: out, Err: errw,
+		Lock:   func(string) (func(), error) { return func() {}, nil },
 		Stop:   func() (string, bool) { return f.c["stop"], f.c["stop"] != "" },
 		Claude: func() error { return f.err("claude") },
 		StoryEnv: func(string) (string, error) {
@@ -328,5 +330,124 @@ func TestStartClashOneRead(t *testing.T) {
 	}
 	if held.lists != alone.lists || len(held.renames) != 0 {
 		t.Errorf("herdr list reads %d, renames %q: want FreeName's alone, %d, and no rename", held.lists, held.renames, alone.lists)
+	}
+}
+
+// startTwice is a project with epic e and a herdr that keeps what starts there: each start opens pane
+// w:<n>, records it as a conductor's in tab e, and lists conduct-e there, idle. during, when set, runs
+// inside a start, before its agent is listed.
+func startTwice(t *testing.T) (f *startFake, d StartDeps, during *func()) {
+	t.Helper()
+	f = &startFake{c: map[string]string{"arg": "e", "epic": "status: active", "agents": "[]"}}
+	f.setup(t)
+	d = f.deps(&bytes.Buffer{}, &bytes.Buffer{})
+	d.Names.Names = startRenamer{f}
+	d.Lock = func(name string) (func(), error) {
+		dir := f.proj + "/.swarm/locks/" + name
+		if err := dirlock.TakePid(store.Files{}, dir, os.Getpid()); err != nil {
+			return nil, err
+		}
+		return func() { _ = dirlock.ReleasePid(store.Files{}, dir) }, nil
+	}
+	during = new(func())
+	starts := 0
+	d.Start = func(q start.Request) error {
+		if *during != nil {
+			(*during)()
+		}
+		starts++
+		pane := "w:" + strconv.Itoa(starts)
+		f.call("start_agent", q.Name)
+		startWrite(t, f.proj+"/.swarm/state/e", pane+" "+q.PaneName+"\n")
+		f.c["agents"] = `[{"name":"` + q.Name + `","pane_id":"` + pane + `","agent_status":"idle"}]`
+		return nil
+	}
+	return f, d, during
+}
+
+// startCount is how many agents f started.
+func (f *startFake) startCount() int {
+	return strings.Count(startLines(f.calls), "start_agent ")
+}
+
+// TestStartSecondWhileFirstRuns: a second start seconds after the first, whose conductor herdr reads
+// idle and which has not reported, starts none, says why, and leaves the first its name and its brief.
+// Once the first has reported, a start retires it and starts a new one, as does a start once its pane is
+// gone with no report. Without the check in running, the second start retires the first: it goes red.
+func TestStartSecondWhileFirstRuns(t *testing.T) {
+	f, d, _ := startTwice(t)
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("first Start = %v", err)
+	}
+	startWrite(t, f.proj+"/.swarm/briefs/conduct-e.md", "the first's brief\n")
+	err := Start(d, "e")
+	want := "conduct: conduct-e runs already in pane w:1 and has not reported, so no second one was started; to replace it, run swarm.sh close conduct-e first"
+	if err == nil || err.Error() != want {
+		t.Errorf("second Start = %v, want %q", err, want)
+	}
+	if n := f.startCount(); n != 1 || len(f.renames) != 0 {
+		t.Errorf("%d conductors started, renames %q; want one and none", n, f.renames)
+	}
+	if b, _ := os.ReadFile(f.proj + "/.swarm/briefs/conduct-e.md"); string(b) != "the first's brief\n" {
+		t.Errorf("the first's brief is now %q", b)
+	}
+
+	report := f.proj + "/.swarm/conduct-e.report.md"
+	startWrite(t, report, "done\n")
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("Start once the first has reported = %v", err)
+	}
+	if _, err := os.Stat(report); err == nil || f.startCount() != 2 || strings.Join(f.renames, ",") != "w:1 conduct-e-done" {
+		t.Errorf("%d started, renames %q, report there %v; want 2, the first retired and its report gone", f.startCount(), f.renames, err == nil)
+	}
+
+	f.c["agents"] = "[]"
+	if err := Start(d, "e"); err != nil || f.startCount() != 3 {
+		t.Errorf("Start once the conductor's pane is gone = %v, %d started; want nil and 3", err, f.startCount())
+	}
+}
+
+// startRenamer is f's rename with herdr's list following it.
+type startRenamer struct{ f *startFake }
+
+func (r startRenamer) RenameAgent(pane, name string, wait time.Duration) error {
+	r.f.c["agents"] = strings.ReplaceAll(r.f.c["agents"], `"conduct-e"`, `"`+name+`"`)
+	return r.f.RenameAgent(pane, name, wait)
+}
+
+// TestStartSecondWhileFirstStarts: a second start before the first's agent is in herdr's list starts
+// none and says so, and the first goes on; a failed start lets the lock go. If Start took no lock, or
+// kept it, this goes red.
+func TestStartSecondWhileFirstStarts(t *testing.T) {
+	f, d, during := startTwice(t)
+	var second error
+	*during = func() { *during = nil; second = Start(d, "e") }
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("first Start = %v", err)
+	}
+	if second == nil || !strings.HasPrefix(second.Error(), "conduct: another swarm.sh conduct is starting conduct-e, so this one started none (") {
+		t.Errorf("a Start during the first's = %v, want the refusal of a start under way", second)
+	}
+	if n := f.startCount(); n != 1 {
+		t.Errorf("%d conductors started, want 1", n)
+	}
+	if _, err := os.Stat(f.proj + "/.swarm/locks/conduct-e"); err == nil {
+		t.Error("the start lock is still there once the start returned")
+	}
+}
+
+// TestStartUnreadList: with herdr's agent list unreadable, what runs is not known, so no agent starts
+// though herdr opens the workspace, and an old report, which nobody may have read, is kept.
+func TestStartUnreadList(t *testing.T) {
+	f, d, _ := startTwice(t)
+	d.Names.List = func() []byte { return nil }
+	report := f.proj + "/.swarm/conduct-e.report.md"
+	startWrite(t, report, "old report\n")
+	want := "conduct: herdr could not list its agents, so whether conduct-e runs is not known; none was started"
+	if err := Start(d, "e"); err == nil || err.Error() != want || f.startCount() != 0 {
+		t.Errorf("Start = %v, %d started; want %q and none", err, f.startCount(), want)
+	}
+	if b, _ := os.ReadFile(report); string(b) != "old report\n" || len(f.events) != 0 {
+		t.Errorf("the old report is now %q, events %q; want it kept and none", b, f.events)
 	}
 }

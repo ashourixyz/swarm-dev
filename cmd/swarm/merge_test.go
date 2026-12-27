@@ -291,3 +291,104 @@ func TestMergeFrontUnlisted(t *testing.T) {
 		}
 	}
 }
+
+// mergeSuperseded is a project whose lead file says sess-b, pid 4343, superseded sess-a, with stubs of gh
+// and ps that log each call. gh also logs the claims there as it runs, then fails, which ends the merge.
+type mergeSuperseded struct {
+	project, bin, calls string
+}
+
+func newMergeSuperseded(t *testing.T, rows, ps string) mergeSuperseded {
+	t.Helper()
+	dir := t.TempDir()
+	f := mergeSuperseded{project: filepath.Join(dir, "p"), bin: filepath.Join(dir, "bin"), calls: filepath.Join(dir, "calls")}
+	nextTestWrite(t, filepath.Join(f.project, ".swarm", "lead", "leads.tsv"), rows)
+	nextTestWrite(t, filepath.Join(f.project, "docs", "stories", "README.md"), "# Stories\n")
+	if err := os.MkdirAll(f.bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logged := "#!/bin/sh\necho \"$(basename \"$0\") $1\" >> '" + f.calls + "'\n"
+	writeExecutable(t, filepath.Join(f.bin, "gh"), logged+
+		"(cd '"+f.project+"/"+mergeWaiterDir+"' && find . -type f | sed 's/^/claim /') >> '"+f.calls+"'\nexit 1\n")
+	writeExecutable(t, filepath.Join(f.bin, "ps"), logged+ps+"\n")
+	return f
+}
+
+// run is the merge entry on args, outside herdr, as the session id with CLAUDE_PID pid: its exit, stdout,
+// stderr, the calls the stubs logged and events.tsv's lines from their command on (command, target, the
+// pane, - for none, then the outcome).
+func (f mergeSuperseded) run(t *testing.T, id, pid string, args ...string) (code int, stdout, stderr, calls, events string) {
+	t.Helper()
+	code, stdout, stderr = runMain(t, []string{"PATH=" + f.bin + ":/usr/bin:/bin", "HERDR_ENV=", "HERDR_PANE_ID=", "SWARM_FORBID_PROJECT=",
+		"CLAUDE_CODE_SESSION_ID=" + id, "CLAUDE_PID=" + pid, "SWARMDEV_PROJECT=" + f.project,
+		"SWARMDEV_BOARD=" + filepath.Join(f.project, "docs"), "SWARMDEV_HOME=" + filepath.Dir(f.project),
+		"SWARMDEV_STATE_DIR=" + filepath.Join(f.project, ".swarm", "state")}, "", append([]string{mergeName}, args...)...)
+	read := func(path string) string {
+		b, err := os.ReadFile(path)
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	for l := range strings.Lines(read(filepath.Join(f.project, ".swarm", "events.tsv"))) {
+		if at := strings.Index(l, "\tmerge\t"); at >= 0 {
+			l = l[at+1:]
+		}
+		events += l
+	}
+	return code, stdout, stderr, read(f.calls), events
+}
+
+// If a superseded lead's merge went on on any route, claimed the PR, ran gh or ps, or logged anything but
+// its one refusal, its route goes red. merge_front.go's routeDeps not setting Superseded turns all four red.
+func TestMergeSuperseded(t *testing.T) {
+	for _, flag := range []string{"", merge.RouteBoard, merge.LeadFlag, merge.RouteRelease} {
+		t.Run("route "+flag, func(t *testing.T) {
+			t.Parallel()
+			f := newMergeSuperseded(t, nextLeadTestRows, "exit 1")
+			args := []string{mergeTestURL}
+			if flag != "" {
+				args = append([]string{flag}, args...)
+			}
+			code, stdout, stderr, calls, events := f.run(t, "sess-a", "999", args...)
+			if code != runRefusedTest || stdout != "" || stderr != "swarm: merge: "+nextLeadTestLine+"\n" {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 1 and only swarm: merge: %s", code, stdout, stderr, nextLeadTestLine)
+			}
+			if want := "merge\t" + mergeTestURL + "\t-\t" + nextLeadTestLine + "\n"; events != want || calls != "" {
+				t.Errorf("events.tsv holds %q, calls %q; want %q and no call", events, calls, want)
+			}
+			if _, err := os.Stat(filepath.Join(f.project, mergeWaiterDir)); !os.IsNotExist(err) {
+				t.Errorf("%s is there (%v); want no claim", mergeWaiterDir, err)
+			}
+		})
+	}
+}
+
+// If the check refused the lead, its process under an old id with a ps that answers or fails, or a session
+// the file does not mark, or if a lead file that cannot be read stopped the merge or did not warn once in
+// merge's name, a row goes red: each merge claims the PR, then reads it through gh.
+func TestMergeNotSuperseded(t *testing.T) {
+	const lead = "echo ' 4343 " + nextLeadTestStartB + "'"
+	for _, tc := range []struct{ name, rows, ps, id, pid, psCall, warn string }{
+		{"the lead", nextLeadTestRows, lead, "sess-b", "4343", "", ""},
+		{"the lead's process under its old id", nextLeadTestRows, lead, "sess-a", "4343", "ps -A\n", ""},
+		{"the lead's process, a ps that fails", nextLeadTestRows, "exit 1", "sess-a", "4343", "ps -A\n", ""},
+		{"an id not marked", nextLeadTestRows, lead, "sess-c", "999", "", ""},
+		{"a lead file that cannot be read", "claim\tsess-a\tbad\t-\t2026-12-13T10:00:00Z\n", lead, "sess-a", "999", "",
+			"warning: merge does not check for a superseded session, as the lead file cannot be read: <p>/.swarm/lead/leads.tsv: line 1: pid \"bad\" is not a number\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newMergeSuperseded(t, tc.rows, tc.ps)
+			code, stdout, stderr, calls, events := f.run(t, tc.id, tc.pid, mergeTestURL)
+			want := "gh cannot read " + mergeTestURL
+			stderr = strings.ReplaceAll(stderr, f.project, "<p>")
+			if code != runRefusedTest || stdout != "" || stderr != tc.warn+"swarm: merge: "+want+"\n" {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 1 and %q", code, stdout, stderr, tc.warn+"swarm: merge: "+want+"\n")
+			}
+			if wantCalls := tc.psCall + "gh pr\nclaim ./o/r/7\n"; calls != wantCalls || events != "merge\t"+mergeTestURL+"\t-\t"+want+"\n" {
+				t.Errorf("calls %q, events.tsv %q; want %q and one line, %s", calls, events, wantCalls, want)
+			}
+		})
+	}
+}

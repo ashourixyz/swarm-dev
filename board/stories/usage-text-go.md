@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [loop-exit]
-needs: the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
+depends_on: []
 touches: [cmd/swarm/usage.go, cmd/swarm/usage.txt, cmd/swarm/usage_test.go, cmd/swarm/main.go:no-entry line, cmd/swarm/frame_test.go:TestUnknownNameExits2, bin/swarm.sh:usage header, bin/swarm.sh:dispatch fallback arm, tests/diff_fixtures_cmds.sh:unknown command fixtures]
 estimate_lines: 130
 easy: true

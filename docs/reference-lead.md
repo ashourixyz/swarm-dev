@@ -180,6 +180,7 @@ In a session that the lead file (`.swarm/lead/leads.tsv`) marks superseded, `nex
 It prints no front lines, no step and no `no-wait:` line, starts no conductor and reads nothing else.
 A session is its `CLAUDE_CODE_SESSION_ID` and its `CLAUDE_PID` with that process's start: an id the file marks superseded is still the lead when its `CLAUDE_PID` and start are the current lead row's, as after a `/clear`.
 `next` reads ps for that only when the id is marked, so with no id, no lead file or an id not marked it starts no process and prints what it printed before.
+When that `ps` read fails or takes over 5 seconds, a session whose `CLAUDE_PID` is the lead row's pid is still the lead; `board-pr`, `finish`, `drop` and `merge` read it the same way.
 A lead file that cannot be read gives one `warning:` line on stderr, and `next` goes on as before.
 `next` never writes the lead file, and `swarm.sh _step` never prints the line, since its kept step is the same for every session.
 Inside herdr, after any step, `next` also starts the conductor of an active epic, or of the backlog, that has a story in review a review agent has still to act on and no conductor running.

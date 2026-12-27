@@ -169,6 +169,9 @@ internal/costsdiff/** cmd/swarm/costs_diff*.go tests/diff_fixtures_costs_diff.sh
 # Review wait's causes from events.tsv (internal/reviewwait): no bash test drives it yet, and go-checks
 # runs its Go tests, so its tests are the Go module row's. It comes before that row, which would take it.
 internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# Each command's events.tsv line (internal/cmdevent): nothing runs it yet, and go-checks runs its Go tests, so
+# its tests are the Go module row's. It comes before that row, which would take it.
+internal/cmdevent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The lead file's rules (internal/leadfile): tidy_lead_test.sh reads them through plain tidy, the Go row's
 # tests are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/leadfile/**	tests/tidy_lead_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -1317,6 +1320,9 @@ cmd/swarm/step_up_note*.go	tests/escalate_ladder_test.sh tests/doc_check_test.sh
 # start fixtures' herdr, claude and gh stubs and a stub swarm.sh, and the bash tests that run a step-up through
 # swarm.sh, with nopy_test.sh's fx_step_up_body and the step lock's and signals' tests.
 cmd/swarm/step_up.go cmd/swarm/step_up_test.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_up_slow_start_test.sh tests/step_up_signal_test.sh tests/step_lock_mixed_test.sh tests/no_agent_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The frame's values worked out in Go (internal/framefields), which nothing runs until frame-build-wire: its own Go
+# test compares them with what bin/swarm.sh hands its binary. The Go row's tests are its floor.
+internal/framefields/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.

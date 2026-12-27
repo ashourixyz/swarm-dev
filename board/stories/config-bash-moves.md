@@ -1,10 +1,9 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 port: true
-depends_on: [loop-exit]
-needs: the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
+depends_on: []
 touches: [bin/swarm.sh:load_settings, bin/swarm.sh:load_config, bin/lib/config.sh, internal/config/bash_compare_test.go:cut anchors, internal/frontmatter/bash_compare_test.go:writePrelude, docs/port/sites.tsv:load_config rows, docs/port/exit-codes.tsv:load_config rows]
 estimate_lines: 190
 easy: true

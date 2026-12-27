@@ -323,6 +323,8 @@ While the file is there, every `swarm.sh merge` but `--release` refuses before i
 Story, `--lead`, `--board` and fix-main merges all refuse with `held: release freeze for v<version> since <time>; rerun this merge after the lead lifts it` and exit 1.
 A file whose first line is not those two words holds too, and the refusal says `held: release freeze file .swarm/release-freeze cannot be read; rerun this merge after the lead lifts it`.
 A review agent stops on that line as on any `held:` refusal, its passed head recorded, and the conductor or the lead runs `swarm.sh merge --head <passed head> <PR URL>` once the file is gone.
+In a session that the lead file marks superseded, `swarm.sh merge` refuses with `superseded: another lead took over at <time>, exit: end this session` on every route, before it claims the PR or reads GitHub ([the lead](reference-lead.md#the-lead)).
+A lead file it cannot read gives one `warning:` line on stderr, and the merge goes on.
 The board's own paths
 (`stories/`, `epics/`, `hld/`, `Board.base`, `.obsidian/` and the retro files `retros/*.md`) are not
 docs, even when the board is `docs/`; the rest of `docs/` is. It compares against origin's tag by its
