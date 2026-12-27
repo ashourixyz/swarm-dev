@@ -4,7 +4,7 @@ status: ready
 epic: port-frame
 port: true
 depends_on: []
-touches: [internal/ghenv/ghenv.go, internal/ghenv/ghenv_test.go, cmd/swarm/main.go:gh shim env, bin/swarm.sh:gh shim block, tests/diff_fixtures_gh_env.sh, docs/port/swarm-names.tsv:SWARM_GH_LOG row, docs/port/swarm-names.tsv:SWARM_GH_VIA row, docs/port/swarm-names.tsv:SWARM_WORKFLOW_CACHE row, scripts/test-map.tsv:internal/ghenv row]
+touches: [internal/ghenv/ghenv.go, internal/ghenv/ghenv_test.go, cmd/swarm/main.go:gh shim env, bin/swarm.sh:gh shim block, tests/diff_fixtures_gh_env.sh, docs/port/swarm-names.tsv:SWARM_GH_LOG row, docs/port/swarm-names.tsv:SWARM_GH_VIA row, docs/port/swarm-names.tsv:SWARM_WORKFLOW_CACHE row, scripts/test-map.tsv:internal/ghenv row, tests/diff_run_test.sh:extra gh call case, tests/diff_allow_test.sh:extra gh call case, tests/diff_fixtures_agent_body.sh:gh shim variables, tests/diff_fixtures_clean_env.sh:gh shim variables, tests/env_allowlist_test.sh:own names comment, tests/nopy_list.txt:date dropped lines]
 estimate_lines: 160
 easy: true
 ---

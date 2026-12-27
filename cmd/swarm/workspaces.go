@@ -20,7 +20,7 @@ func init() {
 	// bash's herdr_workspaces, project_label and epic_workspace (bin/lib/build.sh) run them with no
 	// frame, each handing over PROJECT_DIR, WORKSPACE_SEP and WORKSPACE_WAIT as arguments.
 	// No Group: herdr stays in the caller's process group, as conduct's herdr was under bash, so a
-	// Ctrl-C or a TERM to the group reaches it. A cut kills herdr alone, where lead_rename's and
+	// Ctrl-C or a TERM to the group reaches it. A cut kills herdr alone, where
 	// next_pane's within killed a group of its own: a child herdr leaves outlives the cut.
 	h := herdr.Runner{}
 	register("_herdr-workspaces", entry{run: func(c *call) int { return workspacesList(c, h) }})

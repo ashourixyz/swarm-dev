@@ -93,6 +93,10 @@ func (h *testHerdr) WorkspaceCreate(label, _ string, _ time.Duration) iface.Herd
 	return iface.HerdrCall{Stdout: `{"result":{"workspace":{"workspace_id":"L"},"tab":{"tab_id":"L:t"}}}`}
 }
 
+func (h *testHerdr) WorkspaceRename(string, string, time.Duration) iface.HerdrCall {
+	return iface.HerdrCall{}
+}
+
 // testScene is a project dir, its request for tab t in workspace w, and the deps over h.
 func testScene(t *testing.T, h *testHerdr) (Deps, Request, *bytes.Buffer) {
 	t.Helper()
