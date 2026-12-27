@@ -87,12 +87,10 @@ tests/escalate_ladder_test.sh	lib	rewrite-from-outside		port-step-up
 tests/escalate_triggers_test.sh	py	rewrite-from-outside		helpers-shared
 tests/escalated_block_test.sh		rewrite-from-outside		port-next
 tests/events_fixture_test.sh	text	rewrite-from-outside	redact.py also takes its words from the Go source under cmd/ and internal/, so a word only Go code uses stays allowed in the fixture	board-store
-tests/events_tail_agents_test.sh	lib,py,text	becomes-a-Go-test	retired-with: port-frame	port-frame
 tests/events_tail_flow_test.sh	py	rewrite-from-outside		helpers-shared
 tests/events_tail_lead_test.sh	lib	rewrite-from-outside	still reached inside, through with_lib: stepped_up_since	port-lead-wait
 tests/events_tail_merge_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/events_tail_stall_test.sh	py	rewrite-from-outside		helpers-panes
-tests/events_tail_test.sh	text	rewrite-from-outside	retired-with: port-frame	port-frame
 tests/events_test.sh	text	rewrite-from-outside	a Go test reads the read-only command set from the Go dispatch table and fails a name that is not a command; moved to port-frame, since READ_ONLY_COMMANDS stays in bash until then (agreed by the user on 2026-11-22)	port-frame
 tests/fail_lines_test.sh		rewrite-from-outside		port-story
 tests/fallback_reviewer_test.sh	py	rewrite-from-outside		helpers-shared

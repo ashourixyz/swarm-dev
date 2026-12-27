@@ -161,7 +161,7 @@ var rulesLoginOpen = []string{
 	"zzlogin-sign-clear", "zzlogin-stalled",
 }
 
-// rulesLoginRows is the events.tsv sample tests/events_tail_agents_test.sh reads, then login_rows.tsv's
+// rulesLoginRows is tests/fixtures/events' v0.29.1 events.tsv sample, then login_rows.tsv's
 // rows for what it lacks: one target per way a login episode ends or stays open. tail goes on every row.
 func rulesLoginRows(t *testing.T, tail string) string {
 	t.Helper()

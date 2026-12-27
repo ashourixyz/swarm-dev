@@ -516,7 +516,7 @@ func linesGreenFake(t *testing.T, c linesGreenCase) *linesFake {
 // the other filters' stories get none. A try cut off mid-start keeps the review case's line, whose
 // exit checks for a pane first, and no green line beside it. A findings tell to the builder since a
 // poll first saw the head is a round on that head, which the stuck: line watches: it gives none, and
-// one told before that head gives the line.
+// one told before that head gives the line. A key=value tail on that tell's row changes nothing.
 func TestLinesGreenPRWithNoReview(t *testing.T) {
 	starts, kinds := linesWords(t, "starts"), linesWords(t, "kinds")
 	passed := "2026-12-13T10:10:00Z\treview-agent\tg1\t-\tok\n2026-12-13T10:20:00Z\tclose\treview-g1\t-\tok\n"
@@ -544,6 +544,7 @@ func TestLinesGreenPRWithNoReview(t *testing.T) {
 			want: "no-review: g1 " + linesGreenURL + " (try 2 of 3 was cut off mid-start and may have sent the brief), exit: check that no pane holds " +
 				"review-g1 (swarm.sh status, then swarm.sh tidy for an empty one), then swarm.sh review-agent g1 " + linesGreenURL + ", or the fallback reviewer"},
 		{name: "findings-told-on-head", seenAgo: 40, events: linesGreenTell(30)},
+		{name: "findings-told-on-head-tailed", seenAgo: 40, events: strings.TrimSuffix(linesGreenTell(30), "\n") + " ~~ k=v\n"},
 		{name: "findings-told-before-head", seenAgo: 40, events: linesGreenTell(50), want: linesGreenLine},
 		{name: "head-moved-after-pass", seenAgo: 40, events: passed, pass: linesGreenOld,
 			findings: "head: " + linesGreenOld + "\n## Findings\nnone\n", want: linesGreenLine},
@@ -573,5 +574,61 @@ func TestGreenLine(t *testing.T) {
 	other := "no-review: r1 https://github.com/o/r/pull/2, exit: swarm.sh review-agent r1 https://github.com/o/r/pull/2, or the fallback reviewer"
 	if _, _, ok := GreenLine(other); ok {
 		t.Errorf("GreenLine(%q) is true; want false for the review case's line", other)
+	}
+}
+
+// linesTailRows are the rows added to the v0.29.1 events.tsv sample: zzlqa's and zzlqb's builders
+// started and their review agents did not, and zzlqb then got a findings tell.
+const linesTailRows = "2026-10-29T02:00:01Z\tstory\tzzlqa\twa:pa\tok\n" +
+	"2026-10-29T02:00:02Z\treview-agent\tzzlqa\twa:pa\treview-agent: review-zzlqa did not start\n" +
+	"2026-10-29T02:00:03Z\tstory\tzzlqb\twa:pa\tok\n" +
+	"2026-10-29T02:00:04Z\treview-agent\tzzlqb\twa:pa\treview-agent: review-zzlqb did not start\n" +
+	"2026-10-29T02:00:05Z\ttell:findings\tzzlqb\twa:pa\tok\n"
+
+// linesTailWant is Lines' answer over them: a no-agent: line for zzcl and zzep, which the sample
+// started and closed, a no-review: line for zzlqa, and none for zzlqb, whose findings tell means a
+// round is under way.
+const linesTailWant = "no-agent: zzcl, exit: stub exit for zzcl\n" +
+	"no-agent: zzep, exit: stub exit for zzep\n" +
+	"no-review: zzlqa https://github.com/o/r/pull/40, exit: swarm.sh review-agent zzlqa https://github.com/o/r/pull/40" + linesFallback
+
+// If Events or ReviewEvents reads the outcome with its key=value tail, so zzlqb's ok tell no longer
+// counts, this goes red: the lines must be the same plain and tailed.
+func TestLinesTails(t *testing.T) {
+	data, err := os.ReadFile("../../tests/fixtures/events/v0.29.1-sample.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	starts, kinds := linesWords(t, "starts"), linesWords(t, "kinds")
+	const pr = "https://github.com/o/r/pull/"
+	for _, tail := range []string{"", " ~~ k=v"} {
+		root := t.TempDir()
+		files := map[string]string{
+			".swarm/events.tsv":      strings.ReplaceAll(string(data)+linesTailRows, "\n", tail+"\n"),
+			"board/stories/zzcl.md":  "---\nstatus: ready\nkind: code\n---\n",
+			"board/stories/zzep.md":  "---\nstatus: ready\nkind: code\n---\n",
+			"board/stories/zzlqa.md": "---\nstatus: ready\nkind: code\nprs: [" + pr + "40]\n---\n",
+			"board/stories/zzlqb.md": "---\nstatus: ready\nkind: code\nprs: [" + pr + "41]\n---\n",
+			"agents.json": `{"result":{"agents":[{"name":"zzlqa","agent_status":"working","pane_id":"w1:p1"},` +
+				`{"name":"zzlqb","agent_status":"working","pane_id":"w1:p2"}]}}`,
+		}
+		for p, body := range files {
+			full := filepath.Join(root, p)
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f := &linesFake{root: root, stub: []string{"pane w1:p1", "pane w1:p2", "built zzcl 1", "built zzep 1",
+			"reviewpr zzlqa " + pr + "40", "reviewpr zzlqb " + pr + "41"}}
+		res, err := Lines(f.deps(t, starts, kinds), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(res.Lines, "\n"); got != linesTailWant {
+			t.Errorf("tail %q: lines:\n got %q\nwant %q", tail, got, linesTailWant)
+		}
 	}
 }
