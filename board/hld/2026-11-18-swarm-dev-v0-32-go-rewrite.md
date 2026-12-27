@@ -72,7 +72,8 @@ and over), so they say nothing about bash against Go.
 4. The lead's machine runs each port from the prerelease ref. Every other machine gets the ports
    when a stage ends. For each stage's trial the user's second Mac switches to
    `swarm-dev@swarm-dev-pre`, and back to `swarm-dev@swarm-dev` once the stable ref moves, which
-   also checks that stable updates work.
+   also checks that stable updates work. Overridden on 2026-12-27: the user develops swarm-dev on one machine, so
+   the lead checks the stable update there, in a throwaway config (board/epics/loop-exit.md).
 5. A user installs and updates as today. Go is needed on a user's machine only as the fallback.
    The wrapper checks the binary's checksum and its build attestation before it runs it.
 6. The 12 folded stories and 3 of the 4 deferred items land, each after the port of its command.
