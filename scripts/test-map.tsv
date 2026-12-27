@@ -805,8 +805,8 @@ cmd/swarm/close_build*.go	tests/close_test.sh tests/reconcile_pull_test.sh tests
 # fixtures with python3 stubbed, and live_logs_test.sh runs it from a worktree of a copy. The Go row's tests are its
 # floor, since a path takes this row and not that one.
 internal/leadstop/** cmd/swarm/lead_stop*.go	tests/lead_stop_test.sh tests/diff_run_hooks_test.sh tests/nopy_test.sh tests/live_logs_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# lead_project's _lead-project entry, which hooks/lead-session.sh's wrapper runs for swarm.sh's lead_caller and
-# lead_rename, and internal/leadsession, which it and both lead hooks' entries call: lead_stop_test.sh and
+# lead_project's _lead-project entry, which hooks/lead-session.sh's wrapper runs for swarm.sh's lead_caller,
+# and internal/leadsession, which it, _lead-rename and both lead hooks' entries call: lead_stop_test.sh and
 # user_caught_reminder_test.sh drive the hooks through the package, diff_run_hooks_test.sh runs the hook fixtures,
 # and workspace_labels_test.sh runs lead_rename. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/leadsession/** cmd/swarm/lead_project*.go	tests/lead_stop_test.sh tests/user_caught_reminder_test.sh tests/diff_run_hooks_test.sh tests/workspace_labels_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -982,10 +982,15 @@ internal/pathhash/** cmd/swarm/pathhash*.go	tests/binary_dispatch_test.sh tests/
 # herdr_workspaces, project_label and epic_workspace's entries (internal/workspaces, its herdr adapter and
 # interface): workspace_labels_test.sh drives all three through conduct, lead_rename and next_pane, incidents_test.sh
 # and review_handoff_gaps_test.sh start conductors through epic_workspace, swarms_test.sh reads the same lists,
-# herdr_big_lists_test.sh runs lead_rename's herdr_workspaces on a pane list past ARG_MAX, and
+# herdr_big_lists_test.sh runs lead_rename's read of the same lists on a pane list past ARG_MAX, and
 # nopy_test.sh runs fx_workspaces_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 internal/workspaces/** cmd/swarm/workspaces*.go internal/iface/workspaces.go internal/adapter/herdr/workspaces*.go	tests/workspace_labels_test.sh tests/incidents_test.sh tests/review_handoff_gaps_test.sh tests/swarms_test.sh tests/herdr_big_lists_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# lead_rename's _lead-rename entry (internal/leadlabel): workspace_labels_test.sh drives every label, refusal and
+# cut through swarm.sh, swarms_test.sh reads the lead's label, herdr_big_lists_test.sh runs it on a pane list past
+# ARG_MAX, start_deadlines_test.sh bounds its list, and nopy_test.sh runs fx_lead_label_body with python3, awk, sed,
+# perl, curl, mktemp, mv and rm stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/leadlabel/** cmd/swarm/lead_rename*.go	tests/workspace_labels_test.sh tests/swarms_test.sh tests/herdr_big_lists_test.sh tests/start_deadlines_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # next_pane's _next-pane entry (internal/nextpane, with its lead-agents workspace and the dirlock it takes):
 # workspace_labels_test.sh drives the lead-agents workspace through swarm.sh agent and _pane, epic_layout_test.sh
 # the tab layout, agent_start_retry_test.sh a start's fresh pane, swarms_test.sh reads the lead-agents record,

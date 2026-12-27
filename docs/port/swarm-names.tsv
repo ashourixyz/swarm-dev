@@ -55,7 +55,7 @@ SWARM_LADDER	handoff	internal/flow/context.go internal/flow/testdata/context.jso
 SWARM_LATEST_URL	seam	bin/swarm.sh
 SWARM_LEAD_DRIVE	setting	cmd/swarm/lead_env.go internal/leadwait/loop.go
 SWARM_LEAD_HEADS_EVERY	setting	cmd/swarm/lead_env.go internal/leadwait/loop.go
-SWARM_LEAD_HERDR_WAIT	setting	bin/lib/lifecycle.sh
+SWARM_LEAD_HERDR_WAIT	setting	cmd/swarm/lead_rename.go
 SWARM_LEAD_LIST_WAIT	setting	cmd/swarm/lead_env.go cmd/swarm/next.go
 SWARM_LEAD_POLL	setting	cmd/swarm/lead_env.go internal/leadwait/loop.go
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/close.go cmd/swarm/lead_env.go
