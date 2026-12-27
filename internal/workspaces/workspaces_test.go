@@ -59,6 +59,10 @@ func (h *testHerdr) WorkspaceCreate(label, cwd string, _ time.Duration) iface.He
 	return iface.HerdrCall{Stdout: h.create + "\n"}
 }
 
+func (h *testHerdr) WorkspaceRename(string, string, time.Duration) iface.HerdrCall {
+	return iface.HerdrCall{}
+}
+
 // testCase is one case: its cases.tsv row and its expected.tsv row, each output unquoted.
 type testCase struct {
 	name, dir, label, ws, panes, create string
@@ -206,4 +210,8 @@ func (h *testCreateHerdr) PaneList(time.Duration) ([]byte, error) {
 
 func (h *testCreateHerdr) WorkspaceCreate(string, string, time.Duration) iface.HerdrCall {
 	return h.call
+}
+
+func (h *testCreateHerdr) WorkspaceRename(string, string, time.Duration) iface.HerdrCall {
+	return iface.HerdrCall{}
 }
