@@ -668,3 +668,74 @@ func TestRouteClaimAfterTheCaller(t *testing.T) {
 		})
 	}
 }
+
+// routeTestSuperseded is a superseded: line as RouteDeps.Superseded gives it.
+const routeTestSuperseded = "superseded: another lead took over at 2026-12-13T11:00:00Z, exit: end this session"
+
+// routeSuperseded runs RouteStart on routeTestURL with flag, "" for the story route, and superseded as the
+// check. It gives the start, the calls it made and whether anything was written where the claims go.
+func routeSuperseded(t *testing.T, flag string, c routeCase, superseded func() string) (s RouteStarted, calls string, claims bool) {
+	t.Helper()
+	args := []string{routeTestURL}
+	if flag != "" {
+		args = append([]string{flag}, args...)
+	}
+	a, _, why := RouteParse(args)
+	if why != "" {
+		t.Fatal(why)
+	}
+	r := newRouteRig(t, c)
+	d := r.deps()
+	d.Superseded = superseded
+	s = RouteStart(d, a)
+	_, err := os.Stat(r.root + "/waiters")
+	return s, strings.Join(r.calls, "\n"), !errors.Is(err, os.ErrNotExist)
+}
+
+// If a superseded lead's merge claimed the PR or read it through gh on any route, or went on there, its
+// route goes red. merge_pr had no such check, so these cases are outside routeCases and recorded.json.
+func TestRouteStartSuperseded(t *testing.T) {
+	for _, flag := range []string{"", RouteBoard, LeadFlag, RouteRelease} {
+		s, calls, claims := routeSuperseded(t, flag, routeCase{}, func() string { return routeTestSuperseded })
+		if want := (RouteStarted{Since: routeNoTarget, Why: routeTestSuperseded}); s != want {
+			t.Errorf("route %q: got %+v, want %+v", flag, s, want)
+		}
+		if want := "caller " + routeTestURL + " " + flag; calls != want || claims {
+			t.Errorf("route %q: calls %q, a claim written %v; want only %q and no claim", flag, calls, claims, want)
+		}
+	}
+}
+
+// If a check that gives "", or none at all, stopped a merge, or kept it from its claim or its PR read,
+// its route goes red.
+func TestRouteStartNotSuperseded(t *testing.T) {
+	for _, flag := range []string{"", RouteBoard, LeadFlag, RouteRelease} {
+		for name, superseded := range map[string]func() string{"none": nil, "one that gives no line": func() string { return "" }} {
+			s, calls, claims := routeSuperseded(t, flag, routeCase{}, superseded)
+			if s.Why != "" || !s.Claimed || s.PR.Head != routeTestHead || !claims {
+				t.Errorf("route %q, check %s: got %+v, a claim written %v; want the PR read and claimed", flag, name, s, claims)
+			}
+			if want := "caller " + routeTestURL + " " + flag + "\ngh pr view 7 --repo o/r --json " + routeViewFields; calls != want {
+				t.Errorf("route %q, check %s: calls %q, want %q", flag, name, calls, want)
+			}
+		}
+	}
+}
+
+// If a pane that may not merge were told it is superseded in place of Caller's own words, or the check ran
+// after Caller refused, its row goes red.
+func TestRouteStartCallerBeforeSuperseded(t *testing.T) {
+	for _, tc := range []struct {
+		c    routeCase
+		want string
+	}{
+		{routeCase{caller: "pane w1:p9 is a builder's"}, "pane w1:p9 is a builder's"},
+		{routeCase{callerFails: true}, "cannot tell whose pane this is"},
+	} {
+		asked := 0
+		s, _, claims := routeSuperseded(t, "", tc.c, func() string { asked++; return routeTestSuperseded })
+		if s.Why != tc.want || asked != 0 || claims {
+			t.Errorf("refusal %q, the superseded check run %d times, a claim written %v; want %q, none and none", s.Why, asked, claims, tc.want)
+		}
+	}
+}

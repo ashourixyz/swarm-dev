@@ -2,13 +2,16 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/leadfile"
 	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
@@ -187,5 +190,49 @@ func TestNextLeadPair(t *testing.T) {
 	nextTestWrite(t, f.psOut, "")
 	if out, _, _ := f.run(t, nextCmd, "sess-a", "4343"); out != nextLeadTestLine+"\n" {
 		t.Errorf("(c) sess-a's next with an empty ps = %q; want only %q", out, nextLeadTestLine)
+	}
+}
+
+// The ps rule next, board-pr and merge share: only a ps that answers can show the lead row's pid was
+// reused. If a ps that failed or was cut at its bound made a marked id on that pid superseded, if a ps that
+// answered with another start or without the pid did not, or if another pid read ps at all, a row goes red.
+func TestNextLeadPsFails(t *testing.T) {
+	bin := t.TempDir()
+	writeExecutable(t, filepath.Join(bin, "ps"), "#!/bin/sh\nexec sleep 30\n")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	_, cut := herdr.Runner{}.Processes(leadfile.PsColumns, 50*time.Millisecond) // the error nextLeadPs gives past its bound
+	if cut == nil {
+		t.Fatal("a ps cut at its bound gave no error")
+	}
+	noStart := "claim\tsess-a\t4242\t-\t2026-12-13T10:00:00Z\nclaim\tsess-b\t4343\t-\t2026-12-13T11:00:00Z\n"
+	for _, tc := range []struct {
+		name, rows, pid, out string
+		err                  error
+		want                 string
+		reads                int
+	}{
+		{"the lead's pid, a ps that fails", nextLeadTestRows, "4343", "", errors.New("exit status 1"), "", 1},
+		{"the lead's pid, a ps cut at its bound", nextLeadTestRows, "4343", "", cut, "", 1},
+		{"the lead's pid with no recorded start, a ps that fails", noStart, "4343", "", errors.New("exit status 1"), "", 1},
+		{"the lead's pid at its start", nextLeadTestRows, "4343", " 4343 " + nextLeadTestStartB + "\n", nil, "", 1},
+		{"the lead's pid at another start", nextLeadTestRows, "4343", " 4343 " + nextLeadTestStartA + "\n", nil, nextLeadTestLine, 1},
+		{"the lead's pid not listed", nextLeadTestRows, "4343", " 43430 " + nextLeadTestStartB + "\n", nil, nextLeadTestLine, 1},
+		{"the lead's pid with no recorded start, at any start", noStart, "4343", " 4343 " + nextLeadTestStartB + "\n", nil, nextLeadTestLine, 1},
+		{"another pid, a ps that fails", nextLeadTestRows, "4242", "", errors.New("exit status 1"), nextLeadTestLine, 0},
+		{"no pid, a ps that fails", nextLeadTestRows, "", "", errors.New("exit status 1"), nextLeadTestLine, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			project := t.TempDir()
+			nextTestWrite(t, filepath.Join(project, ".swarm", "lead", "leads.tsv"), tc.rows)
+			nextLeadTestEnv(t, "CLAUDE_CODE_SESSION_ID", "sess-a")
+			nextLeadTestEnv(t, "CLAUDE_PID", tc.pid)
+			var errb bytes.Buffer
+			reads := 0
+			got := nextLeadSuperseded(&call{stderr: &errb, store: store.Files{}, frame: frame{project: project}}, "merge",
+				func() (string, error) { reads++; return tc.out, tc.err })
+			if got != tc.want || reads != tc.reads || errb.Len() != 0 {
+				t.Errorf("got %q, %d ps reads, stderr %q; want %q, %d and nothing", got, reads, errb.String(), tc.want, tc.reads)
+			}
+		})
 	}
 }
