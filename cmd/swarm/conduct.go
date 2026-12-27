@@ -23,8 +23,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/conduct"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
+	"github.com/redscaresu/swarm-dev/internal/dirlock"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/notes"
 	"github.com/redscaresu/swarm-dev/internal/start"
 	"github.com/redscaresu/swarm-dev/internal/startcheck"
@@ -39,7 +41,8 @@ const (
 	conductConfigVar  = "CLAUDE_CONFIG_DIR"
 	conductHomeVar    = "HOME"
 	conductClaudeDir  = "/.claude"
-	conductPlaceField = 2 // the placeholder tab's field in epic_workspace's line
+	conductPlaceField = 2                // the placeholder tab's field in epic_workspace's line
+	conductLockPrefix = "/.swarm/locks/" // a conductor's start lock is this and its agent name, under the project
 )
 
 // conductWorkspaceWait bounds each herdr call of epic_workspace's: bash's WORKSPACE_WAIT.
@@ -65,11 +68,13 @@ func conductRun(c *call, environ []string, exit func(int)) int {
 		return c.die(1, conductNoEpic)
 	}
 	tab := &conductTab{shut: func(id string) { _ = herdr.Runner{}.TabClose(id) }} // its failure ignored, as the trap's || true did
-	defer conductCatch(tab, exit)()
+	lock := &conductLock{st: c.store, project: c.frame.project}
+	defer conductCatch(tab, func(code int) { lock.free(); exit(code) })()
 	d, err := conductDeps(c, environ, tab)
 	if err != nil {
 		return c.die(exitUsage, conductEntry+": "+err.Error())
 	}
+	d.Lock = lock.take
 	switch err := conduct.Start(d, c.args[0]); {
 	case err == nil:
 		return 0
@@ -78,6 +83,39 @@ func conductRun(c *call, environ []string, exit func(int)) int {
 	default:
 		return c.die(1, err.Error())
 	}
+}
+
+// conductLock is the conductor's start lock, .swarm/locks/<its agent name>, held by this process from
+// Start's first check to its return, so of two starts at once one runs. A signal's exit frees it too
+// (conductRun's catch), and a killed start's is taken over once its pid is gone (dirlock.TakePid).
+type conductLock struct {
+	st      iface.Store
+	project string
+	mu      sync.Mutex
+	dir     string // the lock held, "" for none
+}
+
+// take takes the lock for the conductor named name, trying once, and gives its release.
+func (l *conductLock) take(name string) (func(), error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	dir := l.project + conductLockPrefix + name
+	if err := dirlock.TakePid(l.st, dir, os.Getpid()); err != nil {
+		return nil, err
+	}
+	l.dir = dir
+	return l.free, nil
+}
+
+// free lets the lock go, unless none is held.
+func (l *conductLock) free() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.dir == "" {
+		return
+	}
+	_ = dirlock.ReleasePid(l.st, l.dir) // one left behind names a pid that is soon gone
+	l.dir = ""
 }
 
 // conductTab is the placeholder tab epic_workspace made, once it has: Start's own close, on its way
@@ -166,6 +204,13 @@ func conductDeps(c *call, environ []string, tab *conductTab) (conduct.StartDeps,
 		Lock: tab.lockWith(c.stateLockAs(waitErr, holder)), Wait: wait, CheckKeys: true}
 	env := agentEnvMap(environ)
 	h := herdr.Runner{}
+	names.List = func() []byte {
+		out, err := h.Agents(freeNameWait)
+		if err != nil {
+			return nil // a list cut short could leave out a conductor that runs
+		}
+		return out
+	}
 	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
 	return conduct.StartDeps{FM: fm, Names: names, Kinds: strings.Fields(c.frame.agentKinds), Sep: swarmsSep, Out: c.stdout, Err: c.stderr,
 		Stop:     func() (string, bool) { return conductStop(c, env) },
