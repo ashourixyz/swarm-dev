@@ -45,6 +45,21 @@ export CLAUDE_CONFIG_DIR="${H}/claude-config" CLAUDE_PROJECTS_DIR="${H}/claude-c
 printf '[{"name":"v%s","commit":{"sha":"tnew"}},{"name":"v0.21.0","commit":{"sha":"told"}}]\n' "${NEW}" > "${H}/gh/tags"
 python3 -c 'import json, sys; print(json.dumps([{"html_url": "https://github.com/o/r/pull/9", "merge_commit_sha": "tnew",
   "body": "Release.\n\n## What every project gets on upgrade\n\n- upgrade prints what changed\n\n## Docs\n\nnone\n"}]))' > "${H}/gh/pulls-tnew"
+# restored <session> — run <session>.argv, its stored resume command, as herdr would after a restart, with
+# PROVIDER_KEY (agent_env's name) set to restored-key in its pane and a claude stub on PATH that keeps its
+# arguments and environment and exits 5. Prints claude's arguments, SWARM_RESUME, PROVIDER_KEY and the
+# command's exit code. Whatever program the command names, claude must start.
+mkdir -p "${H}/restore-bin"
+printf '#!/bin/sh\necho "$*" > "%s"; env > "%s"; exit 5\n' "${H}/restored.argv" "${H}/restored.env" > "${H}/restore-bin/claude"
+chmod +x "${H}/restore-bin/claude"
+restored() {
+  local a args=() code=0; rm -f "${H}/restored.argv" "${H}/restored.env"
+  while IFS= read -r a; do args+=("${a}"); done < "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/$1.argv"
+  (cd "${H}" && env -i PATH="${H}/restore-bin:/usr/bin:/bin" HOME="${H}" PROVIDER_KEY=restored-key ${args[@]+"${args[@]}"}) || code=$?
+  echo "claude $(cat "${H}/restored.argv")|$(grep '^SWARM_RESUME=' "${H}/restored.env")|$(grep '^PROVIDER_KEY=' "${H}/restored.env")|${code}"
+}
+# reported <pane> — its report to herdr, the words before claude that start the restore shown as <starter>.
+reported() { calls "pane report-agent $1" | sed -E 's/ -- .* claude --resume / -- <starter> claude --resume /'; }
 upgrade e
 check "upgrade e succeeds" "0" "${rc}"
 # If upgrade stops printing what changed since its agents' version, or prints it after it moved one,
@@ -75,15 +90,19 @@ check "the resume command is this version's, with --resume" "yes" \
 check "herdr gets each restarted agent's resume command, as at its start" "yes" \
   "$(has "pane report-agent w:b1 --source swarm --agent claude --state idle --seq" "$(calls 'pane report-agent w:b1')")"
 check "and that command resumes its session with its flags" "yes" \
-  "$(has "--agent-session-id s1 -- python3 -I ${CLAUDE_CONFIG_DIR}/swarm-dev/resume/s1.py claude --resume s1 --model sonnet" "$(calls 'pane report-agent w:b1')")"
+  "$(has "--agent-session-id s1 -- <starter> claude --resume s1 --model sonnet" "$(reported w:b1)")"
+ran="$(restored s1)"
+check "run as herdr would, s1.argv starts claude with --resume and b1's launch flags, names itself, and exits with claude's code" \
+  "claude --resume s1 --model sonnet --effort high --permission-mode auto --disallowedTools Bash(gh pr merge:*) --settings {\"env\":{\"SWARM_AGENT\":\"b1\"}}|SWARM_RESUME=${CLAUDE_CONFIG_DIR}/swarm-dev/resume/s1.argv|PROVIDER_KEY=restored-key|5" \
+  "${ran}"
 check "each restarted agent is told its background commands, subagents and monitors were stopped" "3" "$(calls 'agent prompt' | grep -c 'stopped any background command, subagent or monitor')"
 # Why agent_env exists: agents on Azure Foundry (or another provider) need its endpoint, key and
 # model names (ANTHROPIC_FOUNDRY_RESOURCE, ANTHROPIC_FOUNDRY_API_KEY, ANTHROPIC_DEFAULT_*_MODEL) in
 # every pane, not only builders'; without them every agent stops at its start. Boards outside
 # swarm-dev and infrafactory set it, so finding it unset in those two configs is no reason to remove it.
 # An upgrade restart must keep them, or a Foundry agent stops when swarm.sh upgrade restarts it.
-check "agent_env's names reach the restarted agent, and its restart wrapper keeps them" "yes|yes" \
-  "$(has "export PROVIDER_KEY=provider-key" "$(cat "${H}/launch-w:b1")")|$(has "'PROVIDER_KEY'" "$(cat "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/s1.py")")"
+check "agent_env's names reach the restarted agent, and its stored resume command keeps them" "yes|yes" \
+  "$(has "export PROVIDER_KEY=provider-key" "$(cat "${H}/launch-w:b1")")|$(has "|PROVIDER_KEY=restored-key|" "${ran}")"
 check "SWARM_RESUME reaches the restarted agent" "yes" "$(has "export SWARM_RESUME=$(printf %q "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/s1.argv")" "$(cat "${H}/launch-w:b1")")"
 check "it prints each agent's old and new version" "b1: 0.21.0 -> ${NEW}|b2: 0.21.0 -> ${NEW}|conduct-e: 0.21.0 -> ${NEW}" \
   "$(grep -- ' -> ' "${H}/out" | paste -sd'|' -)"
@@ -390,6 +409,7 @@ rm -f "${H}/onhandover"
 # its launch flags, the output says where the id came from, and the files keep agents.tsv's name, s0.
 RD="${CLAUDE_CONFIG_DIR}/swarm-dev/resume"; mkdir -p "${RD}"
 with_session() { sed -i.bak "s/]\$/,{\"sessionId\":\"$1\",\"status\":\"$2\"}]/" "${H}/claude.json"; }   # <id> <status>
+# An old-form command, as text the upgrade reads: nothing runs it.
 printf '%s\n' python3 -I "${RD}/s0.py" claude --resume s7 --model sonnet > "${RD}/s0.argv"
 for n in conduct-e b2 b4; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
 echo 0.21.0 > "${P}/.swarm/versions/b1"; claude_list idle idle idle; with_session s7 busy
@@ -403,8 +423,11 @@ check "with no session from herdr, b1 restarts with --resume of the session a /c
   "${rc}|$(has 'agent start b1 --kind claude --pane w:b1 --timeout 60000 -- --resume s7 --model sonnet --effort high --permission-mode auto' "$(calls 'agent start b1')")"
 check "it says where the session came from, and b1 moved" "yes|yes" \
   "$(has 'b1: herdr lists no session for it; resuming s7, which a /clear moved agents.tsv'"'"'s s0 to' "$(cat "${H}/out")")|$(has "b1: 0.21.0 -> ${NEW}" "$(cat "${H}/out")")"
-check "the report to herdr carries s7 under s0's wrapper, s0.argv (the file the hooks move) says s7, and no s7.argv is made" "yes|yes|no" \
-  "$(has "--agent-session-id s7 -- python3 -I ${RD}/s0.py claude --resume s7 --model sonnet" "$(calls 'pane report-agent w:b1')")|$(has $'claude\n--resume\ns7\n--model' "$(cat "${RD}/s0.argv")")|$([[ -e "${RD}/s7.argv" ]] && echo yes || echo no)"
+check "the report to herdr carries s7, s0.argv (the file the hooks move) says s7, and no s7.argv is made" "yes|yes|no" \
+  "$(has "--agent-session-id s7 -- <starter> claude --resume s7 --model sonnet" "$(reported w:b1)")|$(has $'claude\n--resume\ns7\n--model' "$(cat "${RD}/s0.argv")")|$([[ -e "${RD}/s7.argv" ]] && echo yes || echo no)"
+ran="$(restored s0)"
+check "run as herdr would, s0.argv's command resumes s7 and still names s0.argv as its own" "yes|yes" \
+  "$(has 'claude --resume s7 --model sonnet' "${ran}")|$(has "|SWARM_RESUME=${RD}/s0.argv|" "${ran}")"
 check "SWARM_RESUME names s0.argv, the file a later /clear moves" "yes" \
   "$(has "export SWARM_RESUME=$(printf %q "${RD}/s0.argv")" "$(cat "${H}/launch-w:b1")")"
 
