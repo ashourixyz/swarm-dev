@@ -49,7 +49,7 @@ const statusUsage = "takes <all> <asks> <starts per review>"
 type statusCatch func(parent context.Context, cleanup func(), exit func(int)) (context.Context, func())
 
 func init() {
-	register(statusEntry, entry{needsFrame: true, run: func(c *call) int {
+	register(statusEntry, entry{needsFrame: true, timed: true, run: func(c *call) int {
 		// A reader that stops early makes a write fail, where Go would end the run with SIGPIPE before
 		// the report removed its files: the report goes on to its end and its cleanup.
 		signalsIgnorePipe()
