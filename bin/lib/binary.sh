@@ -28,8 +28,9 @@
 # ignores, and it is outside bin/, which several tests scan file by file.
 BINARY_BUILD_PATH=swarm
 # BINARY_SHIM_NAME: the lean gh shim binary (cmd/ghshim), which bin/gh-shim/gh runs from beside the swarm
-# binary binary_find gives, in a source tree <root>/ghshim, which binary_build builds with the swarm binary
-# from a tree that has cmd/ghshim. .gitignore ignores it as it does BINARY_BUILD_PATH.
+# binary binary_find gives: <root>/ghshim, which binary_build builds with the swarm binary from a tree that
+# has cmd/ghshim, and binary_fetch installs in an installed copy. .gitignore ignores it as it does
+# BINARY_BUILD_PATH. It is also the program part, up to the first -, of the release's asset names for it.
 BINARY_SHIM_NAME=ghshim
 # BINARY_BUILD_TMP: the suffix of the file binary_build builds into beside BINARY_BUILD_PATH, before its
 # rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
