@@ -10,7 +10,8 @@ package eventsoutcome
 import "strings"
 
 // Sep starts the outcome column's tail. It must equal agents.sh's EVENT_SEP and
-// events_outcome.py's SEP; tests/events_test.sh pins the Python's, and compare_test.go the Go's.
+// events_outcome.py's SEP; compare_test.go pins the Python's, and
+// internal/events' bash_compare_test.go the bash's, through that package's Sep.
 const Sep = " ~~ "
 
 // outcomeCol is the index of the outcome column in an events.tsv row.
