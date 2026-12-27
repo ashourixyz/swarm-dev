@@ -58,7 +58,7 @@ const (
 const (
 	ghShimNoGh      = 127 // no real gh on PATH besides a gh-shim folder's
 	ghShimRefused   = 1   // the gh found is this shim, or shims run too deep
-	ghShimCannotRun = 126 // the sh that starts gh could not start
+	ghShimCannotRun = 126 // gh, or the sh that starts it (not on Linux), could not start
 )
 
 // The salts of the two draws, so a call that prunes is not always one that trims.
@@ -238,7 +238,7 @@ func ghShimOpen(d ghShimDeps, path string) (*os.File, error) {
 	return f, nil
 }
 
-// ghShimRun runs gh through Through with files. An sh that could not start gives ghShimCannotRun and
+// ghShimRun runs gh through Through with files. A gh, or an sh, that could not start gives ghShimCannotRun and
 // its error on stderr.
 func ghShimRun(d ghShimDeps, ghPath string, args []string, files iface.GhFiles) iface.GhExit {
 	ran, err := d.through.Through(ghPath, args, files)
