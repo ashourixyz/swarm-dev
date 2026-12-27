@@ -176,7 +176,7 @@ rm -f "${B}/ghshim"
 SD="${ROOT}/shim-dl"; SR="${ROOT}/shim-root"; mkdir -p "${SD}" "${SR}"; ASKED="${ROOT}/shim-asked"
 echo shim > "${SD}/ghshim-darwin-arm64"
 printf '%s  ghshim-darwin-arm64\n' "$(fetch_sum "${SD}/ghshim-darwin-arm64")" > "${SD}/${SUMS}"
-# A binary_attest that logs its call and passes: without the mark's check, the file would go in.
+# A binary_attest that logs its call and passes: without the mark's check, the log would hold a line.
 lib "${X}/shim-marked" 'asked="$1"; shift; binary_attest() { echo asked >> "${asked}"; }; binary_shim_install "$@"' "${ASKED}" "${SR}" "${VERSION}" "${SD}" ghshim-darwin-arm64 darwin "${SUMS}" "${FETCH_SIGNER}"
 one_line "binary_shim_install, darwin, marked" 0 "${SD}/ghshim-darwin-arm64 carries macOS's quarantine mark (${MARK}), so swarm.sh did not run it: it was not installed"
 check "binary_shim_install, darwin, marked: no <root>/ghshim, and no attestation asked for" "none|" \
