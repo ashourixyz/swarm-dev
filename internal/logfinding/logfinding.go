@@ -195,7 +195,7 @@ func extra(f Flags, outcome string) (string, error) {
 // kindOK is whether kind matches the frame's kind pattern and is no longer than its most characters. A
 // pattern that does not compile matches nothing, as bash's =~ fails on it.
 func kindOK(kind string, r Rule) bool {
-	re, err := regexp.Compile(r.KindRE) // loose-match: ok the frame's FINDING_KIND_RE, bin/swarm.sh's fixed pattern
+	re, err := regexp.Compile(r.KindRE) // loose-match: ok the frame's FINDING_KIND_RE, bin/lib/config.sh's fixed pattern
 	return err == nil && re.MatchString(kind) && len([]rune(kind)) <= r.KindMax
 }
 

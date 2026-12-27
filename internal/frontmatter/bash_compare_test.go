@@ -45,7 +45,7 @@ const (
 	overSlug = "fx-over"
 	// overRewritten is the line that state file then holds.
 	overRewritten = "status: done"
-	// dieExit is die's status (bin/swarm.sh's exit 1), the Go's for any error but ErrGone.
+	// dieExit is die's status (comparePrelude's exit 1), the Go's for any error but ErrGone.
 	dieExit = 1
 	// The passes: plain reads, reads after board_snapshot, and reads after the state rewrite.
 	plainPass    = "plain"
@@ -59,8 +59,6 @@ var errHarnessTimeout = errors.New("ran past its timeout")
 var (
 	setFMKeysLine = regexp.MustCompile(`(?m)^SET_FM_KEYS="([^"]*)"$`)
 	itemGoneLine  = regexp.MustCompile(`(?m)^ITEM_GONE=([0-9]+)$`)
-	dieFunc       = regexp.MustCompile(`(?ms)^die\(\) \{$.*?^\}$`)
-	boardRelFunc  = regexp.MustCompile(`(?m)^board_rel\(\) \{.*\}$`)
 	keyLine       = regexp.MustCompile(`(?m)^([a-z_]+):`)
 	absentLine    = regexp.MustCompile(`(?m)^` + absentKey + `:`)
 )
@@ -117,7 +115,7 @@ func TestBashCompare(t *testing.T) {
 	boardSh := filepath.Join(root, "bin", "lib", "board.sh")
 	gone := checkBoardSh(t, boardSh)
 	tmp := t.TempDir()
-	prelude := writePrelude(t, root, tmp)
+	prelude := writePrelude(t, tmp)
 	bin := bashCompareBuild(t, root, tmp)
 
 	var manifest []string
@@ -214,29 +212,24 @@ func checkBoardSh(t *testing.T, path string) int {
 	return gone
 }
 
-// writePrelude writes die and board_rel, as bin/swarm.sh has them, with DIE_FILE and DIE_LEVEL as
-// swarm.sh sets them outside a logged command, for the harness to source. bin/lib/binary.sh's
-// binary_run needs board_rel, BOARD_IN_REPO (0, as swarm.sh sets it for a project that is no git
-// checkout, as each temp project is) and CONFIG_KEYS (none: the readers it starts read no setting).
-func writePrelude(t *testing.T, root, tmp string) string {
+// comparePrelude is what the harness sources before the bash: a die that prints and exits as bash's
+// does outside a logged command, and what bin/lib/binary.sh's binary_run needs, board_rel (as
+// bin/swarm.sh has it), BOARD_IN_REPO (0, as swarm.sh sets it for a project that is no git checkout, as
+// each temp project is) and CONFIG_KEYS (none: the readers it starts read no setting). It is the test's
+// own, so the test reads nothing of bin/swarm.sh.
+const comparePrelude = `die() { echo "swarm: $*" >&2; exit 1; }
+board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }
+DIE_FILE=""
+DIE_LEVEL=-1
+BOARD_IN_REPO=0
+CONFIG_KEYS=""
+`
+
+// writePrelude writes comparePrelude into tmp and returns its path.
+func writePrelude(t *testing.T, tmp string) string {
 	t.Helper()
-	src, err := os.ReadFile(filepath.Join(root, "bin", "swarm.sh"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	die := dieFunc.Find(src)
-	if die == nil {
-		t.Fatal("bin/swarm.sh has no die() { ... } at the start of a line")
-	}
-	boardRel := boardRelFunc.Find(src)
-	if boardRel == nil {
-		t.Fatal("bin/swarm.sh has no one-line board_rel() { ... } at the start of a line")
-	}
 	p := filepath.Join(tmp, "prelude.sh")
-	text := string(die) + "\n" + string(boardRel) + "\nDIE_FILE=\"\"\nDIE_LEVEL=-1\nBOARD_IN_REPO=0\nCONFIG_KEYS=\"\"\n"
-	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeFile(t, p, []byte(comparePrelude))
 	return p
 }
 

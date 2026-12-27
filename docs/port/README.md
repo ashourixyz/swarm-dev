@@ -144,7 +144,7 @@ For `release_check`, `release_moved` and `release_confirmed`, which pass `--fail
 `release_queue_empty` passes `--failed-line` too, and refuses the enqueue with that line.
 `release_parent` passes none: for a binary that died, it warns `the swarm binary exited <code>, so whether it ships commits the release check never read is unknown`.
 For `release-due` and `release-stage` it adds nothing, so `next` names no release.
-`load_settings` in `bin/swarm.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
+`load_settings` in `bin/lib/config.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
 Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.
 It keeps that path in `BINARY_EXE_PATH` when it is absolute, so a later `binary_run` in the same call checks and builds nothing again while the file is there.
 A site that runs under `within`, which execs what it is given, passes the binary's path instead: `gate_bin` in `bin/lib/merge.sh` prints it, and ci_gate's sites run `"$(gate_bin)" _ci-gate <args>`.
