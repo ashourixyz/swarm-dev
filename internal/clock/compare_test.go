@@ -1,11 +1,9 @@
 package clock
 
 import (
-	"context"
+	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,72 +12,42 @@ import (
 // failed is the one token either side prints for a call that fails, whatever the error.
 const failed = "error"
 
-// pythonTimeout bounds one python3 run, so a hung interpreter fails the test instead of stalling it.
-const pythonTimeout = 30 * time.Second
+// compareRecorded is testdata/py/clock.json: what bin/lib/clock.py gave under python3 (the version the
+// file names) for each zone and SWARM_DASH_NOW pin, recorded before the Python was retired. A line is
+// now() as "%.9f", today() as an ISO date and utc_now() with its microseconds and offset, tabs
+// between them, each field the failed token when its call raised.
+type compareRecorded struct {
+	Zones map[string]map[string]string `json:"zones"`
+}
 
-// comparedPython prints, for each pin in argv[2:], one line: now() as "%.9f", today() as an ISO date
-// and utc_now() with its microseconds and offset, each field the failed token when its call raises.
-// argv[1] is bin/lib, since -I leaves the script's directory off sys.path.
-const comparedPython = `import os, sys
-sys.path.insert(0, sys.argv[1])
-import clock
-
-def field(call, show):
-    try:
-        return show(call())
-    except Exception:
-        return "` + failed + `"
-
-for pin in sys.argv[2:]:
-    os.environ["SWARM_DASH_NOW"] = pin
-    print("\t".join([
-        field(clock.now, lambda x: "%.9f" % x),
-        field(clock.today, lambda d: d.isoformat()),
-        field(clock.utc_now, lambda d: d.strftime("%Y-%m-%dT%H:%M:%S.%f%z")),
-    ]))
-`
-
-// todayPython prints today() alone, with the pin unset.
-const todayPython = `import sys
-sys.path.insert(0, sys.argv[1])
-import clock
-print(clock.today().isoformat())
-`
-
-// utcLayout is the Go layout of comparedPython's utc_now() format. Go truncates to the microsecond
+// utcLayout is the Go layout of the recorded utc_now() format. Go truncates to the microsecond
 // where Python rounds; no pin here has a fraction finer than that.
 const utcLayout = "2006-01-02T15:04:05.000000-0700"
 
-// pythonClock runs script with python3 -I under the zone, SWARM_DASH_NOW taken out of its
-// environment, and returns what it printed.
-func pythonClock(t *testing.T, zone, script string, pins ...string) string {
+// pythonClock is what clock.py printed under the zone for the pins, a line each, from the recording. It
+// fails unless the recording holds exactly these pins.
+func pythonClock(t *testing.T, zone string, pins ...string) string {
 	t.Helper()
-	py, err := exec.LookPath("python3")
-	if err != nil {
-		t.Fatalf("python3 is not on PATH, so clock.py cannot be compared: %v", err)
-	}
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
+	data, err := os.ReadFile("testdata/py/clock.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(lib, "clock.py")); err != nil {
-		t.Fatalf("no clock.py to compare against: %v", err)
+	var rec compareRecorded
+	if err := json.Unmarshal(data, &rec); err != nil {
+		t.Fatal(err)
 	}
-	env := []string{"TZ=" + zone}
-	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, pinVar+"=") && !strings.HasPrefix(kv, "TZ=") {
-			env = append(env, kv)
+	if len(rec.Zones[zone]) != len(pins) {
+		t.Fatalf("testdata/py/clock.json holds %d pins under TZ=%s, the test has %d", len(rec.Zones[zone]), zone, len(pins))
+	}
+	var b strings.Builder
+	for _, pin := range pins {
+		line, ok := rec.Zones[zone][pin]
+		if !ok {
+			t.Fatalf("testdata/py/clock.json has no answer for %s=%q under TZ=%s", pinVar, pin, zone)
 		}
+		b.WriteString(line + "\n")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), pythonTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, py, append([]string{"-I", "-c", script, lib}, pins...)...)
-	cmd.Env = env
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 under TZ=%s failed: %v", zone, err)
-	}
-	return string(out)
+	return b.String()
 }
 
 // epochSeconds is t as signed epoch seconds to the nanosecond, the digits Python's "%.9f" prints for
@@ -93,7 +61,7 @@ func epochSeconds(t time.Time) string {
 	return fmt.Sprintf("%s%d.%09d", sign, ns/int64(time.Second), ns%int64(time.Second))
 }
 
-// goClock is comparedPython's output for the pins, from Now, Today and UTCNow in time.Local.
+// goClock is what Now, Today and UTCNow give for the pins in time.Local, in the recording's lines.
 func goClock(t *testing.T, pins ...string) string {
 	t.Helper()
 	var b strings.Builder
@@ -150,7 +118,7 @@ func TestCompareParsedPins(t *testing.T) {
 		t.Fatal(err)
 	}
 	withLocal(t, loc)
-	sameLines(t, zone, pins, goClock(t, pins...), pythonClock(t, zone, comparedPython, pins...))
+	sameLines(t, zone, pins, goClock(t, pins...), pythonClock(t, zone, pins...))
 }
 
 // If Today or today() took the UTC day, or either moved a day across a DST change, a line here
@@ -175,35 +143,36 @@ func TestCompareDaysAcrossDST(t *testing.T) {
 			t.Fatal(err)
 		}
 		withLocal(t, loc)
-		sameLines(t, c.zone, c.pins, goClock(t, c.pins...), pythonClock(t, c.zone, comparedPython, c.pins...))
+		sameLines(t, c.zone, c.pins, goClock(t, c.pins...), pythonClock(t, c.zone, c.pins...))
 	}
 }
 
-// If Today or today() dropped the real clock's local day with the pin unset, the days here differ.
-// The real clock moves, so the day alone is compared, and Go's day is read before and after Python's
-// in case the run crosses midnight.
-func TestCompareUnsetToday(t *testing.T) {
-	const zone = "Etc/GMT-14"
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		t.Fatal(err)
-	}
-	withLocal(t, loc)
-	t.Setenv(pinVar, "")
+// If Today took the UTC day, or a pin outlived its unsetting, a day here differs. With no pin, Today is
+// the real clock's day in the local zone, which no recorded date can stand in for. The two zones put
+// the local time an hour before and an hour after one midnight, whenever the test runs, so their days
+// differ and at most one of them is the UTC day.
+func TestUnsetTodayAcrossMidnight(t *testing.T) {
+	t.Setenv(pinVar, "1700000000") // a pin to drop, and what puts the variable back after the test
 	if err := os.Unsetenv(pinVar); err != nil {
 		t.Fatal(err)
 	}
-	day := func() string {
-		d, err := Today()
+	now := time.Now().UTC()
+	midnight := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		local time.Time // what the zone's clocks read at now
+		want  time.Time // their day
+	}{
+		{midnight.Add(-time.Hour), midnight.AddDate(0, 0, -1)},
+		{midnight.Add(time.Hour), midnight},
+	} {
+		withLocal(t, time.FixedZone("local", int(c.local.Sub(now).Seconds())))
+		today, err := Today()
 		if err != nil {
 			t.Fatalf("with %s unset, Today() failed: %v", pinVar, err)
 		}
-		return d.Format(time.DateOnly)
-	}
-	before := day()
-	py := strings.TrimSuffix(pythonClock(t, zone, todayPython), "\n")
-	after := day()
-	if py != before && py != after {
-		t.Errorf("with %s unset under TZ=%s, today() = %q; Today() was %q before it and %q after", pinVar, zone, py, before, after)
+		if !today.Equal(c.want) {
+			t.Errorf("with %s unset at %s local time, Today() = %s; want %s",
+				pinVar, c.local.Format(time.DateTime), today.Format(time.DateOnly), c.want.Format(time.DateOnly))
+		}
 	}
 }

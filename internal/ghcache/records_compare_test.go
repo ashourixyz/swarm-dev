@@ -1,12 +1,9 @@
 package ghcache
 
 import (
-	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,67 +11,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
-
-// recordsScript runs gh_cache.py's record helpers over the cases on stdin, with the cache under
-// argv[2] and gh a function that answers from each case's table, and prints one line an op: the
-// case, the op, what it gave and the gh calls it made. runs is flow_ci_health's head_runs cache.
-const recordsScript = `import json, os, sys
-sys.path.insert(0, sys.argv[1])
-import gh_cache
-root = sys.argv[2]
-for case in json.load(sys.stdin):
-    os.environ["SWARM_GH_CACHE"] = "" if case["nocache"] else root
-    os.environ.pop("SWARM_GH_FRESH", None)
-    for rel, body in case["files"] or []:
-        p = os.path.join(root, rel)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        if rel.endswith("/"):
-            continue
-        with open(p, "wb") as f:
-            f.write(bytes.fromhex(body))
-    table, calls, prs, pages = dict(case["gh"] or []), [], {}, {}
-    def gh(*args):
-        calls.append(" ".join(args))
-        answer = table.get(" ".join(args))
-        return None if answer is None else json.loads(answer)
-    for op, *a in case["ops"]:
-        calls.clear()
-        r = ""
-        try:
-            if op == "answer":
-                table[a[0]] = a[1] if len(a) > 1 else None
-            elif op == "fresh":
-                os.environ["SWARM_GH_FRESH"] = a[0]
-            elif op == "pull":
-                prs[a[1]] = gh_cache.pull(a[0], a[1], gh)
-                r = json.dumps(prs[a[1]])
-            elif op == "commits":
-                pr = json.loads(a[2]) if len(a) > 2 else prs.get(a[1])
-                pages[a[1]] = gh_cache.commits(a[0], a[1], pr, gh)
-                r = json.dumps(pages[a[1]])
-            elif op == "runs":
-                repo, n, branch = a
-                pr, got = prs.get(n), pages.get(n)
-                shas = [c.get("sha") for page in got if isinstance(page, list) for c in page if isinstance(c, dict)] if isinstance(got, list) else []
-                mine = lambda runs: [r for r in runs if isinstance(r, dict) and r.get("headSha") in shas]
-                runs = gh_cache.cached(repo, f"runs/{gh_cache.as_of(n, pr)}", lambda: gh("run", "list", "-R", repo, "--branch", branch),
-                                       lambda runs: gh_cache.closed(pr) and isinstance(runs, list) and mine(runs) != [] and all(r.get("status") == "completed" for r in mine(runs)),
-                                       mine)
-                gh_cache.forget(repo, "runs", n, pr)
-                r = json.dumps(runs)
-            elif op == "forget":
-                gh_cache.forget(a[0], a[1], a[2], json.loads(a[3]))
-            elif op == "as_of":
-                r = gh_cache.as_of(a[0], json.loads(a[1]))
-            elif op == "files":
-                base = os.path.join(root, a[0])
-                r = " ".join(sorted(os.path.relpath(os.path.join(d, f), base) for d, _, fs in os.walk(base) for f in fs if f.endswith(".json")))
-            else:
-                sys.exit("unknown op " + op)
-        except AttributeError:
-            r = "error"
-        print(case["name"], op, r, "|", "; ".join(calls))
-`
 
 // recordsCase is one run of ops over the cache with gh answering from GH (its arguments joined by
 // spaces, its JSON; a missing or null answer is a gh that failed). A file whose path ends in / is a
@@ -284,7 +220,7 @@ var recordsCases = []recordsCase{
 	}},
 }
 
-// recordsRun is one case's state on the Go side, as recordsScript keeps it.
+// recordsRun is one case's state.
 type recordsRun struct {
 	t          *testing.T
 	c          Cache
@@ -366,7 +302,7 @@ func contains(list []any, v any) bool {
 	return false
 }
 
-// op runs one op and returns what it gave, as recordsScript's loop does.
+// op runs one op and returns what it gave, as the recording's lines show it.
 func (r *recordsRun) op(o []string) string {
 	a := o[1:]
 	switch o[0] {
@@ -450,44 +386,18 @@ func goRecords(t *testing.T, c Cache, root string, cc recordsCase) []string {
 	return lines
 }
 
-// runRecordsPython runs recordsScript with the cases on stdin.
-func runRecordsPython(t *testing.T, root string, stdin []byte) []string {
-	t.Helper()
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), pyTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", recordsScript, lib, root)
-	cmd.Stdin = strings.NewReader(string(stdin))
-	out, err := cmd.Output()
-	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
-			t.Fatalf("python3: %v\n%s", err, exit.Stderr)
-		}
-		t.Fatalf("python3: %v", err)
-	}
-	return strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-}
-
-// TestRecordsMatchPython runs gh_cache.py's record helpers and the Go over the same cases and
-// scripted gh, each in its own copy of one cache folder: every op gives the same and makes the same
-// gh calls, and the two folders hold the same files byte for byte.
+// TestRecordsMatchPython runs the Go's record helpers over the cases with a scripted gh and compares
+// them with what gh_cache.py gave (testdata/py/records.json): every op gives the same and makes the
+// same gh calls, and the cache folder holds the same files byte for byte.
 func TestRecordsMatchPython(t *testing.T) {
-	tmp := t.TempDir()
-	pyRoot, goRoot := filepath.Join(tmp, "py"), filepath.Join(tmp, "go")
+	root := t.TempDir()
 	c := Cache{Store: store.Files{}}
 	var goLines []string
 	for _, cc := range recordsCases {
-		goLines = append(goLines, goRecords(t, c, goRoot, cc)...)
+		goLines = append(goLines, goRecords(t, c, root, cc)...)
 	}
-	stdin, err := json.Marshal(recordsCases)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pyLines := runRecordsPython(t, pyRoot, stdin)
+	rec := compareLoad(t, "records")
+	pyLines := rec.Lines
 	for i := 0; i < len(pyLines) || i < len(goLines); i++ {
 		var py, golang string
 		if i < len(pyLines) {
@@ -500,7 +410,7 @@ func TestRecordsMatchPython(t *testing.T) {
 			t.Errorf("line %d:\n python: %s\n     go: %s", i+1, py, golang)
 		}
 	}
-	pyFiles, goFiles := tree(t, pyRoot), tree(t, goRoot)
+	pyFiles, goFiles := rec.Files, tree(t, root)
 	for rel, body := range pyFiles {
 		if got, ok := goFiles[rel]; !ok {
 			t.Errorf("%s: gh_cache.py left it, the Go did not:\n%s", rel, body)

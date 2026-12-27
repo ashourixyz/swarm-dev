@@ -6,7 +6,7 @@ written before the tail existed have none and read back whole.
   outcome(row) -> the outcome text without the tail (row[4] for a row with none; '' for a short row).
   fields(row)  -> the tail's fields as a dict ({} for a row with none); a later key wins.
 SEP must equal agents.sh's EVENT_SEP. The Go's Sep pins both: internal/eventsoutcome's compare_test.go this
-one, and internal/events' bash_compare_test.go the bash's.
+one as recorded in its testdata/py/, and internal/events' bash_compare_test.go the bash's.
 """
 
 SEP = " ~~ "
