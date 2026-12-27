@@ -16,33 +16,6 @@ type Shim struct{}
 
 var _ iface.GhThrough = Shim{}
 
-// throughShell starts gh, as Go cannot start a child with a signal ignored that it catches itself.
-const throughShell = "/bin/sh"
-
-// throughScript ignores INT and QUIT, as bash's & starts a job, so a terminal's Ctrl-C reaches gh
-// only as the shim's TERM. With $1 throughWatch it starts the watcher, a background subshell holding
-// fd 3, the read end of a pipe whose write end only the shim holds: when the pipe ends without
-// Through's ok line (the shim killed outright, which nothing can catch), it sends gh a TERM. $$ is
-// still this sh's pid in the subshell, and gh's once the sh execs it. The sh closes fd 3, so gh never
-// holds the pipe, then execs gh ($2) with its args.
-const throughScript = `trap '' INT QUIT
-if [ "$1" = ` + throughWatch + ` ]; then
-  (read -r ok <&3 || ok=; [ -n "$ok" ] || kill -TERM $$) </dev/null >/dev/null 2>&1 &
-  exec 3<&-
-fi
-shift
-exec "$@"`
-
-// throughWatch and throughNoWatch are throughScript's $1: start the watcher, or run gh with none,
-// when the pipe could not be made.
-const (
-	throughWatch   = "watch"
-	throughNoWatch = "-"
-)
-
-// throughOK is the line Through writes the watcher once gh has ended, so it leaves gh alone.
-const throughOK = "ok\n"
-
 // throughCaught names each signal Through catches as bash's trap does, and gives the signal gh is
 // sent for it: INT goes as TERM, since gh runs with INT ignored.
 var throughCaught = map[os.Signal]struct {
@@ -58,30 +31,23 @@ var throughCaught = map[os.Signal]struct {
 // Through gives in place of 143 when an INT came and gh died on the TERM it was sent.
 const throughInterrupted = 130
 
-// Through runs the gh at path as iface.GhThrough says. A signal that lands before gh starts is
-// caught and sent once the sh has started, so it never leaves gh running past a shim it ended. One
-// that reaches the sh before its exec of gh ends the sh, and the run ends as a gh killed by it would,
-// as bash's kill of a job not yet past its exec does. ponytail: Go reads a signal ignored at its start only for INT and
-// HUP (signal.Ignored), so a TERM ignored there is caught and forwarded still; read it from the
-// parent's disposition if a caller ever starts the shim with TERM ignored.
+// Through runs the gh at path as iface.GhThrough says, started by throughStart: on Linux gh itself,
+// elsewhere through one sh (through_linux.go, through_sh.go). A signal that lands before gh starts is
+// caught and sent once gh has started, so it never leaves gh running past a shim it ended. ponytail:
+// Go reads a signal ignored at its start only for INT and HUP (signal.Ignored), so a TERM ignored there
+// is caught and forwarded still; read it from the parent's disposition if a caller ever starts the shim
+// with TERM ignored.
 func (Shim) Through(path string, args []string, files iface.GhFiles) (iface.GhExit, error) {
+	sigs := throughSignals()
 	caught := make(chan os.Signal, len(throughCaught))
-	signal.Notify(caught, throughSignals()...)
+	signal.Notify(caught, sigs...)
 	defer signal.Stop(caught)
-	watch, toWatcher := throughWatcher()
-	cmd := exec.Command(throughShell, append([]string{"-c", throughScript, "sh", watch, path}, args...)...) // no-timeout: the shim is gh to its caller, which bounds the call
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = files.Stdin, files.Stdout, files.Stderr
-	if toWatcher != nil {
-		cmd.ExtraFiles = []*os.File{toWatcher.read}
-	}
-	err := cmd.Start()
-	toWatcher.closeRead()
+	cmd, done, err := throughStart(path, args, files, caught, sigs)
 	if err != nil {
-		toWatcher.closeWrite()
 		return iface.GhExit{}, err
 	}
 	sig := throughForward(cmd, caught)
-	toWatcher.ok()
+	done()
 	return iface.GhExit{Code: throughCode(cmd.ProcessState, sig), Signal: sig}, nil
 }
 
@@ -130,43 +96,4 @@ func throughCode(state *os.ProcessState, sig string) int {
 		return throughInterrupted
 	}
 	return 128 + int(status.Signal())
-}
-
-// throughPipe is the watcher's pipe: the read end goes to the sh, and the write end, close-on-exec as
-// every file Go opens is, stays here alone.
-type throughPipe struct {
-	read, write *os.File
-}
-
-// throughWatcher makes the watcher's pipe and gives throughScript's $1 for it. A pipe that cannot be
-// made gives throughNoWatch and a nil pipe, so gh runs on without a watcher, quietly.
-func throughWatcher() (string, *throughPipe) {
-	r, w, err := os.Pipe()
-	if err != nil {
-		return throughNoWatch, nil
-	}
-	return throughWatch, &throughPipe{read: r, write: w}
-}
-
-// closeRead closes the read end, which the sh holds its own copy of once it has started.
-func (p *throughPipe) closeRead() {
-	if p != nil {
-		_ = p.read.Close() // a pipe end closes once; nothing is lost here
-	}
-}
-
-// closeWrite closes the write end, which ends the pipe.
-func (p *throughPipe) closeWrite() {
-	if p != nil {
-		_ = p.write.Close() // a pipe end closes once; nothing is lost here
-	}
-}
-
-// ok tells the watcher gh has ended, so it sends no TERM, and ends the pipe.
-func (p *throughPipe) ok() {
-	if p == nil {
-		return
-	}
-	_, _ = p.write.WriteString(throughOK) // fails only with EPIPE, for a watcher already gone
-	p.closeWrite()
 }

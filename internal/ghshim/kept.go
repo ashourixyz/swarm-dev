@@ -28,8 +28,8 @@ func KeptPath(dir, key string) string {
 	return filepath.Join(dir, Checksum(key)+".etag")
 }
 
-// KeptRead reads the kept file of the call whose Key is key, whole, as the shim does
-// (bin/gh-shim/gh:204-209): its key, its ETag and its output's checksum, a line each, then the
+// KeptRead reads the kept file of the call whose Key is key, whole, as the bash shim did
+// (v0.48.11's bin/gh-shim/gh:204-209): its key, its ETag and its output's checksum, a line each, then the
 // output. It trusts the file only when the key is key, the ETag is empty or of keptETagRE's form,
 // and the output is the checksum the file names. A file that is missing, unreadable, short of its
 // three lines, holding a NUL byte (which the bash's read stops at) or not trusted gives false: the
@@ -50,7 +50,7 @@ func KeptRead(store iface.Store, dir, key string) (Kept, bool) {
 	return Kept{ETag: etag, Output: output}, true
 }
 
-// KeptWrite keeps a call's answer, as the shim's keep_answer does (bin/gh-shim/gh:155-159): its key,
+// KeptWrite keeps a call's answer, as the bash shim's keep_answer did (v0.48.11's bin/gh-shim/gh:155-159): its key,
 // the ETag, the output's checksum and the output, written to <dir>/.<pid>.new.tmp and renamed over
 // the kept file, so a reader never pairs one call's ETag with another's output. A step that fails
 // removes the temp file and returns the os error, which the caller may ignore: a file not written
@@ -69,8 +69,8 @@ func KeptWrite(store iface.Store, dir string, pid int, key string, kept Kept) er
 }
 
 // KeptPrune deletes each regular file under dir, at any depth, named *.etag or *.tmp (a temp file a
-// killed shim left) and older than KeptMinutes at now, as the shim's `find -mmin +1440 -delete` does
-// (bin/gh-shim/gh:160-161), which rounds the age up to a whole minute, so a file goes once it is past
+// killed shim left) and older than KeptMinutes at now, as the bash shim's `find -mmin +1440 -delete` did
+// (v0.48.11's bin/gh-shim/gh:160-161), which rounds the age up to a whole minute, so a file goes once it is past
 // 1440 minutes. Best effort: a folder or file it cannot read or delete is left. The caller draws
 // the one-in-every chance of a prune.
 func KeptPrune(store iface.Store, dir string, now time.Time) {

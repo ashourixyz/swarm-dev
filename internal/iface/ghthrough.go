@@ -11,9 +11,9 @@ type GhThrough interface {
 	// a file. It has no bound: the shim is gh to its caller, which bounds the call. It catches TERM,
 	// INT and HUP while gh runs and forwards each, INT as TERM; one ignored when the process started
 	// stays ignored. gh starts with INT and QUIT ignored, as bash's & starts a job, and is ended when
-	// this process is killed outright. The error is for the sh that starts gh, which could not start.
-	// A gh at path that cannot run gives sh's code, 127 or 126, and its line on stderr, as bash's run of
-	// it does.
+	// this process is killed outright. On Linux it starts gh itself, and the error is for a gh that
+	// could not start. Elsewhere one sh starts gh, and the error is for that sh: a gh at path the sh
+	// cannot run gives its code, 127 or 126, and its line on stderr, as bash's run of it does.
 	Through(path string, args []string, files GhFiles) (GhExit, error)
 }
 

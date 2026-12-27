@@ -13,7 +13,10 @@ board/.obsidian/*
 __pycache__/
 
 # Go build outputs: go build ./... at the root writes ./swarm, scripts/build.sh writes dist/, and a git
-# checkout's ported command builds into ./swarm.build-<pid> and renames it to ./swarm (bin/lib/binary.sh).
+# checkout's ported command builds into ./swarm.build-<pid> and renames it to ./swarm (bin/lib/binary.sh),
+# and the gh shim's lean binary into ./ghshim the same way.
 /swarm
 /swarm.build-*
+/ghshim
+/ghshim.build-*
 /dist/

@@ -24,6 +24,10 @@
 # the plugin root. It is the file `go build ./cmd/swarm` writes at the root, which .gitignore already
 # ignores, and it is outside bin/, which several tests scan file by file.
 BINARY_BUILD_PATH=swarm
+# BINARY_SHIM_NAME: the lean gh shim binary (cmd/ghshim), which bin/gh-shim/gh runs from beside the swarm
+# binary binary_find gives, in a source tree <root>/ghshim, which binary_build builds with the swarm binary
+# from a tree that has cmd/ghshim. .gitignore ignores it as it does BINARY_BUILD_PATH.
+BINARY_SHIM_NAME=ghshim
 # BINARY_BUILD_TMP: the suffix of the file binary_build builds into beside BINARY_BUILD_PATH, before its
 # rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
 # untracked file.
@@ -295,11 +299,13 @@ binary_go_older() {
   return 1
 }
 
-# binary_build <root> — build ./cmd/swarm from the source at <root> into <root>/BINARY_BUILD_PATH and
-# return 0, printing nothing. <root> may be a source tree or an installed copy with no .git. go builds
-# into a file of its own beside the binary, <root>/swarm.build-<pid> (BINARY_BUILD_PATH, BINARY_BUILD_TMP
-# and the caller's PID), which is then renamed over it, so a call started at the same time never runs
-# half a file. A KILL mid-build leaves that file, which no call runs.
+# binary_build <root> — build ./cmd/swarm from the source at <root> into <root>/BINARY_BUILD_PATH, and
+# ./cmd/ghshim into <root>/BINARY_SHIM_NAME when the root has cmd/ghshim, and return 0, printing
+# nothing. <root> may be a source tree or an installed copy with no .git. go builds into a file of its
+# own beside the binary, <root>/swarm.build-<pid> (BINARY_BUILD_PATH, BINARY_BUILD_TMP and the caller's
+# PID), which is then renamed over it, so a call started at the same time never runs half a file. The
+# shim builds the same way once the swarm binary has built, and is renamed first, so a build of either
+# that fails leaves both as they were. A KILL mid-build leaves that file, which no call runs.
 # Each stop prints one `binary: ` line on stderr (a failed build's then has Go's error after it), returns
 # 1 and leaves any old binary as it was:
 #   <root> has no go.mod or no cmd/swarm (an installed 0.31.x has no source);
@@ -311,7 +317,7 @@ binary_go_older() {
 # binary_path calls it in a source tree, and binary_ensure in an installed copy whose download cannot
 # work.
 binary_build() {
-  local root="${1%/}" built tmp out want have
+  local root="${1%/}" built tmp out want have shim stmp
   built="${root}/${BINARY_BUILD_PATH}"
   if [[ ! -f "${root}/go.mod" ]]; then
     echo "binary: ${root} has no go.mod, so it holds no source to build the swarm binary from" >&2; return 1
@@ -336,6 +342,17 @@ binary_build() {
     fi
     return 1
   fi
+  if [[ -d "${root}/cmd/ghshim" ]]; then
+    shim="${root}/${BINARY_SHIM_NAME}"; stmp="${shim}${BINARY_BUILD_TMP}$$"
+    if ! out="$(cd "${root}" && go build -o "${stmp}" ./cmd/ghshim 2>&1)"; then
+      rm -f "${tmp}" "${stmp}"
+      printf 'binary: go build ./cmd/ghshim failed in %s, so the ported command did not run:\n%s\n' "${root}" "${out}" >&2
+      return 1
+    fi
+    # The shim first: a call cut short between the two leaves the swarm binary stale, so the next call
+    # builds both again, and a fresh swarm binary never sits beside an older shim.
+    mv -f "${stmp}" "${shim}" || { rm -f "${tmp}" "${stmp}"; echo "binary: could not move the build to ${shim}" >&2; return 1; }
+  fi
   mv -f "${tmp}" "${built}" || { rm -f "${tmp}"; echo "binary: could not move the build to ${built}" >&2; return 1; }
 }
 
@@ -345,8 +362,9 @@ binary_build() {
 #   SWARMDEV_BIN set, or the root no source tree (an installed copy): binary_find's answer, unchanged.
 #     It builds nothing.
 #   A source tree, a git checkout or a copy of one with no .git: binary_build builds ./cmd/swarm into
-#     <root>/BINARY_BUILD_PATH when there is no executable file there, or when binary_stale says the tree
-#     is newer. With no go on PATH it stops in one line of its own, naming which of the two the root is
+#     <root>/BINARY_BUILD_PATH, and ./cmd/ghshim beside it, when there is no executable file there, when
+#     the tree has cmd/ghshim and no executable <root>/BINARY_SHIM_NAME, or when binary_stale says the tree
+#     is newer than the older of the two (a swarm binary built by hand beside an old ghshim rebuilds both). With no go on PATH it stops in one line of its own, naming which of the two the root is
 #     and SWARMDEV_BIN, before binary_build runs. A failed build stops with
 #     binary_build's line and Go's error, and leaves the old binary as it was; the caller never runs
 #     the old one.
@@ -354,12 +372,14 @@ binary_build() {
 # require_trusted runs _require-trusted), so no other command starts a find. A
 # hook that needs the binary uses binary_find, which never builds.
 binary_path() {
-  local root="${1:-}" built kind
+  local root="${1:-}" built kind shim older
   if [[ -n "${SWARMDEV_BIN+set}" || -z "${root}" ]] || ! binary_source_tree "${root}"; then
     binary_find "${root}"; return
   fi
-  root="${root%/}"; built="${root}/${BINARY_BUILD_PATH}"
-  if [[ -f "${built}" && -x "${built}" ]] && ! binary_stale "${root}" "${built}"; then
+  root="${root%/}"; built="${root}/${BINARY_BUILD_PATH}"; shim="${root}/${BINARY_SHIM_NAME}"; older="${built}"
+  [[ ! -d "${root}/cmd/ghshim" || ! "${shim}" -ot "${built}" ]] || older="${shim}"   # the older of the two, so either stale rebuilds both
+  if [[ -f "${built}" && -x "${built}" ]] && { [[ ! -d "${root}/cmd/ghshim" ]] || [[ -f "${shim}" && -x "${shim}" ]]; } \
+    && ! binary_stale "${root}" "${older}"; then
     printf '%s\n' "${built}"; return 0
   fi
   if ! command -v go >/dev/null 2>&1; then

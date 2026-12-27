@@ -469,10 +469,12 @@ base	1	origin cannot be listed or fetched, or has no wanted branch; says why	int
 base	1	the repo could not be found; prints why	cmd/swarm/base.go:baseByName	none
 base	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	none
 base	2	more than one repo name	cmd/swarm/base.go:baseByName	none
-bin/gh-shim/gh	0	the real gh succeeded (the shim passes its code on), or GitHub answered a conditional read 304 Not Modified	bin/gh-shim/gh:(top level)	tests/gh_calls_test.sh tests/gh_conditional_test.sh
-bin/gh-shim/gh	1-255	the real gh failed; the shim exits with the code gh gave, and logs it; 127 and 130 below are the shim's own	bin/gh-shim/gh:(top level)	tests/gh_calls_test.sh
-bin/gh-shim/gh	127	no real gh on PATH besides the shim	bin/gh-shim/gh:(top level)	none
-bin/gh-shim/gh	130	an interrupt (INT) ended the shim and gh	bin/gh-shim/gh:(top level)	tests/gh_calls_test.sh
+bin/gh-shim/gh	0	the real gh succeeded (the shim passes its code on), or GitHub answered a conditional read 304 Not Modified	cmd/ghshim/shim/shim.go:ghShim	tests/gh_calls_test.sh tests/gh_conditional_test.sh
+bin/gh-shim/gh	1	the gh found is the shim itself, or shims run 4 deep (SWARM_GH_SHIM_DEPTH); says so, and with no binary the wrapper says the same	internal/ghshim/realgh.go:Refuse	tests/gh_calls_test.sh
+bin/gh-shim/gh	1-255	the real gh failed; the shim exits with the code gh gave, and logs it; with no binary the wrapper execs gh, whose code it is; 1, 126, 127 and 130 may be the shim's own, as its rows say	cmd/ghshim/shim/shim.go:ghShim	tests/gh_calls_test.sh
+bin/gh-shim/gh	126	gh, or the sh that starts it where it is not Linux, could not start; says so	cmd/ghshim/shim/shim.go:ghShimRun	none
+bin/gh-shim/gh	127	no real gh on PATH besides the shim; says so, and with no binary the wrapper says the same	internal/ghshim/realgh.go:RealGh	none
+bin/gh-shim/gh	130	an interrupt (INT) ended the shim and gh: gh got it as TERM	internal/adapter/gh/through.go:throughCode	tests/gh_calls_test.sh
 board-pr	0	start, open or done finished its step	cmd/swarm/board_pr.go:boardPR	tests/board_pr_test.sh
 board-pr	1	bad argument or a failed check; says why on stderr	cmd/swarm/board_pr.go:boardPREnd	tests/board_pr_test.sh
 board-pr	142	a git call whose failure has no message of its own (remote get-url, add -A, reflog, worktree list, worktree prune, branch -D) ran past its wait; no message. One that fails passes its own exit on	cmd/swarm/board_pr.go:boardPREnd	tests/board_pr_bounds_test.sh

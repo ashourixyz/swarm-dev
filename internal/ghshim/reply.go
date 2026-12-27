@@ -1,7 +1,7 @@
 package ghshim
 
-// gh -i's reply to a conditional read, and what the shim does with it: bin/gh-shim/gh's read of its
-// output (:222-238) and the choice after it (:239-251), rule for rule.
+// gh -i's reply to a conditional read, and what the shim does with it: the bash shim's read of its
+// output (v0.48.11's bin/gh-shim/gh:222-238) and the choice after it (:239-251), rule for rule.
 
 import (
 	"bytes"
