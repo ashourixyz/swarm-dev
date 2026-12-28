@@ -57,8 +57,10 @@ func init() {
 // codexReviewRun is `codex-review <base>`: Review under signals.go's kept stop context, so a TERM or HUP
 // (and an INT, unless the run started with it ignored, as bash starts the dispatch subshell) stops codex
 // or the fallback and exits 143. With INT ignored it ignores QUIT too (signalsJobQuit), so codex and each
-// program the fallback's start runs hold both ignored, as under bash. A frame it cannot read exits exitUsage.
+// program the fallback's start runs hold both ignored, as under bash. Its stop ends codex's tree itself
+// (frameStopOwnTree). A frame it cannot read exits exitUsage.
 func codexReviewRun(c *call) int {
+	frameStopOwnTree()
 	ctx, release := signalsKeptStopContext(c.readCtx())
 	defer release()
 	signalsJobQuit()

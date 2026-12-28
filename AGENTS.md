@@ -439,6 +439,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also holds `frameStop`, which `mainLogged` (`cmd/swarm/main.go`) runs each logged command under.
   On a TERM, HUP or INT it writes the command's `interrupted` line, ends the command with every process under it and exits 128+N.
   An entry that armed its own stop gets each signal instead and ends itself; `tests/events_test.sh` holds both.
+  Once such an entry has the first signal, the processes that were under it get a TERM, but for `codex-review`, `upgrade` and `conduct`, whose stops end their own (`frameStopOwnTree`).
   Nor does wiring import `crypto/rand`, except `cmd/swarm/agent.go`, which mints a Claude agent's session id.
   Nor does it import `os/user`, except `cmd/swarm/guard.go`, which looks up a user's home folder for the guard's rules.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.

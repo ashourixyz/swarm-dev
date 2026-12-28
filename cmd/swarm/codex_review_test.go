@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 
@@ -40,4 +41,15 @@ func TestCodexReviewEnd(t *testing.T) {
 			}
 		})
 	}
+}
+
+// If codex-review does not say its stop ends codex's tree itself, frameStop's TERM breaks up the tree that
+// stop reads codex's processes off, and this goes red.
+func TestCodexReviewStopsItsOwnTree(t *testing.T) {
+	frameStopOwn.tree = false
+	codexReviewRun(&call{stderr: io.Discard}) // no frame, so it ends there
+	if frameStopTakeTree() {
+		t.Error("codex-review leaves its processes to frameStop")
+	}
+	frameStopOwn.tree = false
 }

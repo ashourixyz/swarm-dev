@@ -69,7 +69,7 @@ import (
 // workerStartSignals, under which upgrade_start.go starts the detached worker with INT at its default.
 //
 // And frameStop, the stop of every logged command, under which main.go's mainLogged runs its entry: it
-// ends the run and what it started, or leaves both to the entry's own stop.
+// ends the run and what it started, or leaves the run to the entry's own stop.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -322,6 +322,7 @@ func upgradeSignals() (<-chan os.Signal, func()) {
 	if len(sigs) == 0 { // Notify with no signals would catch every one
 		return caught, func() {}
 	}
+	frameStopOwnTree()
 	frameStopCatch(caught, sigs)
 	return caught, func() { signal.Stop(caught) }
 }
@@ -575,11 +576,32 @@ const frameStopColumns = "pid=,ppid="
 
 // frameStopOwn is where frameStop sends each signal it catches: on is set once it runs, and to is the
 // channel of each stop the entry has armed (frameStopCatch), never taken off, as such a stop is the
-// entry's to its end.
+// entry's to its end. tree is set once frameStop has no processes to end: the entry's stop ends them
+// (frameStopOwnTree), or they have had their TERM.
 var frameStopOwn struct {
 	sync.Mutex
-	on bool
-	to []chan<- os.Signal
+	on, tree bool
+	to       []chan<- os.Signal
+}
+
+// frameStopOwnTree says the entry's own stop ends the processes it started, in an order of its own, so
+// frameStop sends them nothing. codex-review, upgrade and conduct say so before they arm that stop.
+// codex-review's reads codex's processes off the tree, which a TERM breaks up. An upgrade's start cut
+// before its stop leaves that builder as failed, not stopped. conduct's exits at once (frameStopExit).
+func frameStopOwnTree() {
+	frameStopOwn.Lock()
+	defer frameStopOwn.Unlock()
+	frameStopOwn.tree = true
+}
+
+// frameStopTakeTree says whether the processes under the run are frameStop's to end: once, for an entry
+// that never called frameStopOwnTree.
+func frameStopTakeTree() bool {
+	frameStopOwn.Lock()
+	defer frameStopOwn.Unlock()
+	mine := !frameStopOwn.tree
+	frameStopOwn.tree = true
+	return mine
 }
 
 // frameStopEnds says whether a signal now would have frameStop end the run: it runs, and the entry has
@@ -623,7 +645,9 @@ func frameStopCatch(c chan<- os.Signal, sigs []os.Signal) {
 //
 //   - An entry that has armed a stop of its own (frameStopCatch: codex-review, merge, upgrade, conduct,
 //     reconcile, restart, step-up) keeps it. frameStop hands it every signal, waits for run and gives its
-//     code, and never ignores or resets a signal, nor sends one to a process.
+//     code, and never ignores or resets a signal. Once it has handed over the first, it TERMs every
+//     process that was under this one, as not each of them runs under the stop's context, unless the stop
+//     ends them itself (frameStopOwnTree).
 //   - For any other, frameStopEnd ends the run and every process under it, and the exit is 128+N. An
 //     entry that has not armed its stop yet has nothing to undo, and ends so too.
 //
@@ -655,7 +679,10 @@ func frameStop(run func() int, line func()) int {
 }
 
 // frameStopTake says frameStop's line, then hands s to each stop the entry has armed, dropping it where
-// one has not read those before, as Notify does. With none armed, it ends the run once no hold is in
+// one has not read those before, as Notify does. On the first, it then TERMs the processes under the run
+// (frameStopTakeTree): after, so that a run whose call dies finds itself stopped and starts no other, and
+// only those there before, so that a call the stop makes, such as the one that takes a PR out of the merge
+// queue, runs on. With none armed, it ends the run once no hold is in
 // flight. One armed while it waited for that gets s after all.
 func frameStopTake(s os.Signal) {
 	frameStopSaid()
@@ -669,12 +696,17 @@ func frameStopTake(s os.Signal) {
 		}
 		frameStopHolds.Unlock()
 	}
+	var under []int
+	if frameStopTakeTree() {
+		under = frameStopTree()
+	}
 	for _, c := range frameStopTo() {
 		select {
 		case c <- s:
 		default:
 		}
 	}
+	frameStopTerm(under)
 }
 
 // frameStopTo is the channel of each stop the entry has armed so far.
@@ -685,21 +717,36 @@ func frameStopTo() []chan<- os.Signal {
 }
 
 // frameStopEnd ends the process on s, as main_signal ended swarm.sh, and never returns. Its caller has
-// frameStopHolds. It TERMs every process under this one, children first. The table
-// is read before the first TERM, since a child whose parent dies leaves the tree. The TERMs come after
+// frameStopHolds. It TERMs every process under this one. The TERMs come after
 // frameStop's line, right before the end, as run goes on until then and would act on a child's death.
 // Then s goes back to its default and is sent again. Until then a later signal is caught and dropped,
 // not ignored: a program run starts would inherit an ignore, and live through the TERM.
 func frameStopEnd(s syscall.Signal) {
-	self, procs := os.Getpid(), herdr.Runner{}
-	ps, _ := procs.Processes(frameStopColumns, frameStopPsBound)
-	for _, pid := range codexreview.Tree(ps, self) {
-		if pid != self {
-			_ = procs.Signal(pid, iface.ProcTerm) // one that has gone since the read
-		}
-	}
+	frameStopTerm(frameStopTree())
 	signal.Reset(s)
-	_ = syscall.Kill(self, s)
+	_ = syscall.Kill(os.Getpid(), s)
 	clock.Sleep(frameStopRaise)
 	os.Exit(signalsExitBase + int(s))
+}
+
+// frameStopExit is os.Exit for a stop that exits while its run is still going, as conduct's does: every
+// process under this one gets a TERM first, right before the end, as in frameStopEnd.
+func frameStopExit(code int) {
+	frameStopTerm(frameStopTree())
+	os.Exit(code)
+}
+
+// frameStopTree is every process under this one, children first, as bash's kill_tree went.
+func frameStopTree() []int {
+	self := os.Getpid()
+	ps, _ := herdr.Runner{}.Processes(frameStopColumns, frameStopPsBound)
+	return slices.DeleteFunc(codexreview.Tree(ps, self), func(pid int) bool { return pid == self })
+}
+
+// frameStopTerm TERMs pids, all read by frameStopTree before the first TERM, since a child whose parent
+// dies leaves the tree.
+func frameStopTerm(pids []int) {
+	for _, pid := range pids {
+		_ = herdr.Runner{}.Signal(pid, iface.ProcTerm) // one that has gone since the read
+	}
 }
