@@ -13,15 +13,9 @@
 # that drops an arm drops its name here, and the last one takes the list with it. diff_run_skip_test.sh
 # fails when this and _commands together differ from what this checkout's bash and markers give.
 COMMANDS_STILL_BASH="_api-stopped
-_board-rel
 _lead-reads
-_mtime
-_name
 _next-reads
-_pane
-_record-incident
-_target
-_trusted"
+_record-incident"
 
 # swarm_commands <tree> — every command <tree>'s bin/swarm.sh runs, one a line, sorted. For a tree whose
 # binary has _commands (its marker, bin/ported/_commands), that is what _commands prints and

@@ -434,13 +434,7 @@ dispatch() {
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
-    _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
-    _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
-    _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by
-    _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads
-    _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
-    _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
     _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
     *) binary_run "${cmd}" ;;                                     # no command or an unknown one: the binary prints the usage and exits 2
   esac

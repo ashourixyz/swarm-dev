@@ -17,15 +17,9 @@ const readOnlyHome = "../.."
 // it gains its entry or is deleted, and frame-go-wire needs it empty.
 var readOnlyBashArms = []string{
 	"_api-stopped",
-	"_board-rel",
 	"_lead-reads",
-	"_mtime",
-	"_name",
 	"_next-reads",
-	"_pane",
 	"_record-incident",
-	"_target",
-	"_trusted",
 }
 
 // readOnlyBad lists, sorted, each of names that is a fixture of table, or has no entry there and is not in
