@@ -17,35 +17,27 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The bridge hands a form of a ported command that is still bash back to bin/swarm.sh: a form a port
-// leaves in bash moves to a dispatch arm _<name>, and the Go runs `bash <SWARMDEV_HOME>/bin/swarm.sh
-// _<name> <args>` with SWARM_PROJECT set to the frame's project, so the nested swarm.sh resolves this
-// project from any cwd. Every other variable passes as the binary got it, but those the call adds
-// (bridgeEnv) or drops (bridgeUnset). SWARM_GH_VIA is among them: main sets it before the entry
-// runs (mainGhEnv), so the nested call logs its gh calls under the same via and knows it is nested. stdin,
-// stdout and stderr are the call's own, and the exit code is the nested call's. A Go entry that drives a
-// public command still in bash, as optimise --file drives board-pr, runs it the same way through swarm.
+// The bridge runs another swarm.sh command as a process of its own: `bash <SWARMDEV_HOME>/bin/swarm.sh
+// <name> <args>` with SWARM_PROJECT set to the frame's project, so the nested run resolves this project
+// from any cwd. Every other variable passes as the binary got it, but those the call adds (bridgeEnv) or
+// drops (bridgeUnset), and the SWARMDEV_ names, which swarm.sh sets itself. SWARM_GH_VIA passes:
+// main sets it before the entry runs (mainGhEnv), so the nested call logs its gh calls under the same via
+// and knows it is nested. stdin, stdout and stderr are the call's own, and the exit code is the nested call's.
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
 // (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
 // and waits on (bridgeChild). wait --lead's detached starts go through bridgeStart too. The waiter
 // that closes a finished pane starts through bridgeOrphan.
 //
-// This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile). It goes when
-// the last bash form does.
+// This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile).
 
-// envSwarmProject names the project for the nested swarm.sh, as bin/swarm.sh's find_project reads it.
+// envSwarmProject names the project for the nested swarm.sh, as the binary's frame reads it (internal/frame).
 const envSwarmProject = "SWARM_PROJECT"
 
-// bridge runs the bash form _<name> with args and returns its exit code. A frame with no home fails
-// with exitUsage, since the script would be a path relative to the cwd. A bash that cannot start, or a
-// run a signal ends (it has no exit code), fails as die() does, with exit 1.
-func (c *call) bridge(name string, args ...string) int {
-	return c.swarm(c.stdout, "_"+name, args...)
-}
-
-// swarm runs bin/swarm.sh's command name with args, its stdout to stdout, and returns its exit code, as
-// bridge does for a _ form. A call with a context of its own (status's signal catch) runs it through
-// bridgeWithin under that context, so the context's end kills bash and all it started.
+// swarm runs bin/swarm.sh's command name with args, its stdout to stdout, and returns its exit code. A
+// frame with no home fails with exitUsage, since the script would be a path relative to the cwd. A bash that
+// cannot start, or a run a signal ends (it has no exit code), fails as die() does, with exit 1. A call with a
+// context of its own (status's signal catch) runs it through bridgeWithin under that context, so the
+// context's end kills bash and all it started.
 func (c *call) swarm(stdout io.Writer, name string, args ...string) int {
 	if c.ctx != nil {
 		return c.bridgeWithin(c.ctx, stdout, name, args...)
@@ -398,7 +390,7 @@ func (c *call) bridgeExit(err error, script, name string) int {
 // prints after that goes to stdout and stderr still, so a caller cut there must not read them. args
 // start with the entry's name; none fails with exitUsage. A copy that cannot start, or that a signal
 // ends, fails as die() does, with exit 1. It lives here, as this is the one file of cmd/ that may
-// start a program; when the last bash form goes, it needs a file with that leave.
+// start a program.
 func (c *call) bridgeDetached(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		return c.die(exitUsage, "bridgeDetached: no command to run")

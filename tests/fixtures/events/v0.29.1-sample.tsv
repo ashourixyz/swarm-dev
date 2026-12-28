@@ -24,7 +24,7 @@
 2026-10-25T11:19:10Z	review-agent	zzd	wb:pb	review-agent: zzd's worktree has uncommitted changes, so it is not the PR's head 0000000000000000000000000000000000000001; nothing was started: wait for its builder to commit and push, then start the review again
 2026-10-25T11:19:35Z	stacked	zzm	wb:pb	ok (on zzd)
 2026-10-25T11:26:41Z	review-agent	zzd	wb:pb	ok
-2026-10-25T11:27:05Z	incident	review-zzd	wb:pb	api-error: API Error: Must zzn one of the `zzo` or `zzp` arguments, or the
+2026-10-25T11:27:05Z	incident	review-zzd	wb:pb	api-error: API Error: zzi zzn one of the `zzo` or `zzp` arguments, or the
 2026-10-25T11:27:18Z	resume	review-zzd	wb:pb	ok
 2026-10-25T11:32:26Z	log-finding:declined	zzq https://github.com/o/r/pull/2	wb:pb	ok
 2026-10-25T11:32:33Z	review	zzd	wb:pb	ok (https://github.com/o/r/pull/2)

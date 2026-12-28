@@ -1,6 +1,5 @@
-// Package settings carries this folder's setting files into the Go binary. bin/swarm.sh reads the
-// same files from disk, through the binary's _settings-load, so a setting is added once, in a file of
-// its own, and two PRs that each add one touch no shared line.
+// Package settings carries this folder's setting files into the Go binary, so a setting is added once,
+// in a file of its own, and two PRs that each add one touch no shared line.
 //
 // Each setting is a file named <NNN>-<key>, read in name order: that order is the order
 // `swarm.sh config` prints the settings in. A new setting takes a number that puts it where it

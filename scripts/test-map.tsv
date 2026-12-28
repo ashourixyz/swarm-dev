@@ -58,11 +58,7 @@ internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/mer
 # bin/lib/events_outcome.py among them.
 # The gh shim runs the port list tests too, as they scan bin/ (above).
 bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
-# A ported command's marker: the tests that read the command names (doc_check, skill_test, port_names and
-# events_test, through tests/swarm_commands.sh and the binary's table), the dispatch to the binary, and the port
-# list tests. CI's go-checks job runs cmd/swarm's check that the markers match the Go table.
 bin/readonly/*	tests/events_test.sh
-bin/ported/*	tests/doc_check_test.sh tests/skill_test.sh tests/port_names_test.sh tests/events_test.sh tests/binary_dispatch_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh
 # test.sh sets every test's environment, and the Makefile runs it.
 scripts/test.sh Makefile	all
 # The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
@@ -525,7 +521,7 @@ internal/guard/** cmd/swarm/stack_allow*.go	tests/merge_guard_test.sh tests/guar
 # upgrade_detached_test.sh and upgrade_mixed_test.sh read them through status, status_old_version_test.sh runs
 # them, and events_test.sh checks its bin/readonly/ file; the rest are the Go floor.
 cmd/swarm/upgrade_status*.go	tests/upgrade_detached_test.sh tests/upgrade_mixed_test.sh tests/status_old_version_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The upgrade entry (cmd/swarm/upgrade.go) and the names it reads (upgrade_env.go), which bin/ported/upgrade runs:
+# The upgrade entry (cmd/swarm/upgrade.go) and the names it reads (upgrade_env.go):
 # the upgrade tests drive it through swarm.sh upgrade, its own Go tests over tests/upgrade_fixture.sh, nopy_test.sh runs its binary
 # straight in tests/diff_fixtures_upgrade_body.sh's fixtures with every program the bash started stubbed, and the floor reads its names and text.
 cmd/swarm/upgrade.go cmd/swarm/upgrade_test.go cmd/swarm/upgrade_env*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/upgrade_reads_test.sh tests/upgrade_merge_hold_test.sh tests/upgrade_mixed_test.sh tests/pid_lock_mixed_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -901,7 +897,7 @@ internal/upgraderound/** cmd/swarm/upgrade_round*.go	tests/upgrade_reads_test.sh
 # go-checks runs, replay bash's recorded cases; upgrade_detached_test.sh drives it through swarm.sh upgrade.
 # The Go row's tests are its floor.
 internal/upgraderun/detach*.go internal/upgraderun/testdata/detach.json	tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# upgrade's _upgrade-path entry, the release's PATH, which bash's upgrade_path runs for merge_frame:
+# upgrade's _upgrade-path entry, the release's PATH, which bash's upgrade_path runs:
 # merge_rules_own_release_test.sh holds that PATH, and events_test.sh its bin/readonly/ file
 cmd/swarm/upgrade_path*.go	tests/merge_rules_own_release_test.sh tests/events_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's run in Go (internal/upgraderun: its arguments, lock, time limit and stop): the upgrade tests drive

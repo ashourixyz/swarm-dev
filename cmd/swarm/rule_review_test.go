@@ -20,8 +20,8 @@ func TestRuleReviewFrame(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ name, capRound, stderr string }{
-		{"CAP_ROUND unset", "", "swarm: _rule: SWARMDEV_CAP_ROUND is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh\n"},
-		{"CAP_ROUND no number", "SWARMDEV_CAP_ROUND=x", "swarm: _rule: SWARMDEV_CAP_ROUND is \"x\", not a whole number: bin/lib/binary.sh's binary_run hands it over as bash holds it\n"},
+		{"CAP_ROUND unset", "", "swarm: _rule: SWARMDEV_CAP_ROUND is unset: every frame sets it, so run this entry through bin/swarm.sh\n"},
+		{"CAP_ROUND no number", "SWARMDEV_CAP_ROUND=x", "swarm: _rule: SWARMDEV_CAP_ROUND is \"x\", not a whole number, in the frame handed over\n"},
 	} {
 		e := env
 		if c.capRound != "" {

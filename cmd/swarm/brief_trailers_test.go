@@ -35,7 +35,7 @@ func TestBriefTrailersEntry(t *testing.T) {
 			"swarm: could not read " + locked + ": open " + locked + ": permission denied\n"},
 		{"an argument", brief(md), []string{"x"}, exitUsage, "", "swarm: _brief-trailers takes no argument, and was given 1\n"},
 		{"no project brief field", base, nil, exitUsage, "",
-			"swarm: _brief-trailers: SWARMDEV_PROJECT_BRIEF is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh\n"},
+			"swarm: _brief-trailers: SWARMDEV_PROJECT_BRIEF is unset: every frame sets it, so run this entry through bin/swarm.sh\n"},
 	} {
 		if c.name == "a brief it cannot read" && os.Geteuid() == 0 {
 			continue // root reads any file

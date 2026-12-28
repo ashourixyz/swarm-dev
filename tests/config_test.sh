@@ -310,38 +310,6 @@ arm_keys="$(sed -n '/^load_config() {/,/^}/p' "${REPO}/bin/lib/config.sh" | sed 
 check "the setting files were read" "yes" "$([[ $(wc -l <<< "${file_keys}") -gt 20 && -n "${code_keys}" ]] && echo yes || echo no)"
 check "load_config's case arms are the check: code keys" "$(sort <<< "${code_keys%$'\n'}")" "${arm_keys}"
 
-# --- A setting added as a file of its own, in a copy of the plugin: swarm.sh lists it where its
-# number puts it, two files with one number go in their keys' order, and its check: is applied. The
-# files take 999, the last number there is, so a setting added later still comes before them.
-H="${ROOT}/home"; mkdir -p "${H}"; cp -R "${REPO}/bin" "${H}/bin"; copy_lists "${REPO}" "${H}"
-# shellcheck disable=SC2016 # the backticks are the row's
-printf '%s\n' 'default: b' 'check: one of a b' 'row: | `zz_new` | `b` | a new setting |' > "${H}/bin/settings/999-zz_new"
-# shellcheck disable=SC2016 # the backticks are the row's
-printf '%s\n' 'default:' 'check: positive' 'row: | `aa_new` | empty | another |' > "${H}/bin/settings/999-aa_new"
-hrun() { (cd "$1" && shift && env -u HERDR_ENV -u SWARM_PROJECT bash "${H}/bin/swarm.sh" "$@" 2>&1); }
-check "a new setting file is listed where its number puts it, its key's order within it" \
-  $'aa_new =     (default)\nzz_new = b    (default)' "$(hrun "${p}" config | tail -2)"
-# shellcheck disable=SC2016 # the backticks are the row's
-printf '%s\n' 'default: x' 'check: code' 'row: | `first_new` | `x` | first |' > "${H}/bin/settings/000-first_new"
-check "a setting file numbered 000 comes before every other" "first_new = x    (default)" "$(hrun "${p}" config | sed -n 2p)"
-rm -f "${H}/bin/settings/000-first_new"
-check "a new setting file's row ends the table" "| \`zz_new\` | \`b\` | a new setting |" "$(hrun "${p}" config --table | tail -1)"
-project "${p}" "zz_new = a"
-check "a new setting's value is read" "a" "$(hrun "${p}" config zz_new)"
-project "${p}" "zz_new = c"
-check "a new setting's one of check refuses another value" "yes" "$(fails_with "config:1: zz_new must be a or b, not 'c'" hrun "${p}" config)"
-project "${p}" "aa_new = 0"
-check "a new setting's positive check refuses 0" "yes" "$(fails_with "config:1: aa_new must be a positive whole number, not '0'" hrun "${p}" config)"
-# shellcheck disable=SC2016 # the backticks are the row's
-printf '%s\n' 'default: x' 'check: maybe' 'row: | `zz_new` | `x` | x |' > "${H}/bin/settings/999-zz_new"
-check "a setting file with an unknown check stops swarm.sh, naming the file" "yes" \
-  "$(fails_with "999-zz_new: check must be positive, non-negative, one of <words> or code, not 'maybe'" hrun "${p}" config)"
-# shellcheck disable=SC2016 # the backticks are the row's
-printf '%s\n' 'default: x' 'check: code' 'row: | `other` | `x` | x |' > "${H}/bin/settings/999-zz_new"
-check "a setting file whose row names another key stops swarm.sh" "yes" "$(fails_with "999-zz_new: its row must be the table's line for zz_new" hrun "${p}" config)"
-rm -f "${H}/bin/settings/999-zz_new"; cp "${H}/bin/settings/010-board_dir" "${H}/bin/settings/316-board_dir"
-check "two files for one key stop swarm.sh" "yes" "$(fails_with "316-board_dir: board_dir has another file" hrun "${p}" config)"
-
 # --- A non-git project whose board is outside it, and repos in repos_dir.
 remote "${ROOT}/svc.git" main main dev
 "${GIT[@]}" clone -q "${ROOT}/svc.git" "${ROOT}/repos/svc"

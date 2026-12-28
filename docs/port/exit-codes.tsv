@@ -1,6 +1,6 @@
 # docs/port/exit-codes.tsv: the exit codes of each swarm.sh command, hook script and the gh shim, as of v0.31.3.
 # Created: 2026-11-20. Columns (tab-separated): command, code, when, returned by, pinned by.
-# Commands are the arms of bin/swarm.sh's dispatch (`(other)` is its `*` arm: an unknown command), the early case (version, update),
+# Commands are the entries of the swarm binary (`(other)` is any other name: an unknown command), version and update among them,
 # each script in hooks/hooks.json and bin/gh-shim/gh. A name starting with _ is a hook the plugin and the tests call.
 # One row per code on the command's own path: each literal `exit N` and `return N` (N not 0) in the arm's case body and in each
 # function that body names, a named code by its value, `die` as 1, 0, and each code AGENTS.md or docs/ state for it.
@@ -23,7 +23,7 @@ _agent-fields	0	printed the agent's slug= and role= fields, or an empty line for
 _agent-fields	1	stdout cannot take the fields; says so	cmd/swarm/close_records.go:runAgentFields	none
 _agent-fields	2	other than one or two arguments, or a frame without the backlog conductor's name; says so	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_entries_test.go
 _archive	0	the agent's session log was copied, was copied before, or could not be, which stderr says	cmd/swarm/close_records.go:runArchive	cmd/swarm/close_records_test.go
-_archive	1	there is no swarm binary to run; says why	bin/lib/binary.sh:binary_frame	tests/lib_path_test.sh
+_archive	1	there is no swarm binary to run; says why	bin/swarm.sh:no_binary	tests/lib_path_test.sh
 _archive	2	not one argument; says so	cmd/swarm/close_records.go:runArchive	cmd/swarm/close_entries_test.go
 _base	0	printed the repo's base branch	cmd/swarm/base.go:basePrint	none
 _base	1	origin cannot be listed or fetched, or has no wanted branch; says why	internal/base/base.go:Pick	none
@@ -452,11 +452,11 @@ _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUns
 _unsent-lines	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentUnsentCmd	none
 _unsent-lines	2	not one argument, or a <listed> that is not 1, 0 or empty; says so	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
 _upgrade-guard	0	a TERM ended it, or its parent was no longer the worker and it led no group to KILL	cmd/swarm/upgrade_guard.go:upgradeGuard	cmd/swarm/upgrade_guard_test.go
-_upgrade-guard	1	there is no swarm binary to run; says why	bin/lib/binary.sh:binary_frame	none
+_upgrade-guard	1	there is no swarm binary to run; says why	bin/swarm.sh:no_binary	none
 _upgrade-guard	2	not one argument, or one that is no pid; says so	cmd/swarm/upgrade_guard.go:upgradeGuard	cmd/swarm/upgrade_guard_test.go
 _upgrade-guard	137	its parent was no longer the worker that started it: it KILLed the process group it leads, itself in it	cmd/swarm/upgrade_guard.go:upgradeGuard	none
 _upgrade-path	0	printed PATH with <home>'s bin first and every plugin root's bin dropped	cmd/swarm/upgrade_path.go:upgradePath	cmd/swarm/upgrade_path_test.go
-_upgrade-path	1	there is no swarm binary to run, or its line could not be written; says why	bin/lib/binary.sh:binary_frame	none
+_upgrade-path	1	there is no swarm binary to run, or its line could not be written; says why	bin/swarm.sh:no_binary	none
 _upgrade-path	2	not one argument; says so	cmd/swarm/upgrade_path.go:upgradePath	cmd/swarm/upgrade_path_test.go
 _upgrade-status	0	printed the running upgrade's three lines (its scope, pid and log, and the agents in its scope not on the log's version, or none), or nothing when no upgrade runs	cmd/swarm/upgrade_status.go:upgradeStatus	cmd/swarm/upgrade_status_test.go
 _upgrade-status	1	the frame lacks the state or versions folder; says so	cmd/swarm/upgrade_status.go:upgradeStatus	none
@@ -517,7 +517,7 @@ dropped-lines	0	no line of the base was dropped, or the head was checked clean	i
 dropped-lines	1	a merge dropped a line of the base; prints each line	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
 dropped-lines	2	bad argument, git too old, or the PR head moved; says why	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
 dropped-lines	2	a SWARM_BASE_MOVED_WAIT that is no whole number, or a TERM, HUP or INT, which kills its reads' groups and deletes the refs	cmd/swarm/dropped_cmd.go:droppedCmdEntry	cmd/swarm/dropped_cmd_test.go
-dropped-lines	2	any stop before the binary runs, such as not in a swarm project	bin/swarm.sh:EXIT trap	tests/dropped_lines_test.sh
+dropped-lines	2	any stop before the binary runs, such as not in a swarm project	cmd/swarm/main.go:mainFrameExit	tests/dropped_lines_test.sh
 dropped-lines	2	the same stop in the binary, run with no frame or with one it refuses	cmd/swarm/main.go:mainFrame	cmd/swarm/main_test.go
 features	0	prints that features moved into flow's features section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 findings	0	the PR's findings were printed	cmd/swarm/findings.go:findingsRun	tests/fail_lines_test.sh
@@ -630,7 +630,7 @@ update	127	claude could not start	cmd/swarm/update.go:updateExit	none
 update	143	a TERM (129 a HUP, 130 an INT) stopped the claude or the new copy it ran, and that child's group is gone	cmd/swarm/refs.go:refsStopped	cmd/swarm/update_test.go
 upgrade	0	every agent moved to the new version	internal/upgraderun/run.go:Run	tests/upgrade_test.sh
 upgrade	1	not run inside a herdr pane; says so on stderr	cmd/swarm/upgrade.go:upgradeEntry	none
-upgrade	1	there is no swarm binary to run; says why, and no agent is touched	bin/lib/binary.sh:binary_frame	tests/upgrade_test.sh
+upgrade	1	there is no swarm binary to run; says why, and no agent is touched	bin/swarm.sh:no_binary	tests/upgrade_test.sh
 upgrade	1	bad argument, unknown epic, a pid file whose upgrade ps could not read, or an agent was left on the old version	internal/upgraderun/run.go:Run	tests/upgrade_test.sh
 upgrade	143	TERM stops the worker; it logs what moved and what is left	internal/upgraderun/run.go:Run	none
 version	0	printed the version, and a warning if a newer one is out; with no binary, or a lookup that fails or passes 5 s, the version line alone	cmd/swarm/version.go:versionCmd	tests/config_test.sh cmd/swarm/version_test.go
@@ -655,7 +655,7 @@ wait	143	wait --lead got USR1 or TERM, such as a newer run taking over	internal/
 wait-pr	0	every check on the head is green	cmd/swarm/wait_pr.go:waitPrRun	tests/wait_pr_test.sh
 wait-pr	1	a check on the head is red	cmd/swarm/wait_pr.go:waitPrRun	tests/wait_pr_test.sh
 wait-pr	2	any stop that is no red check, such as a gh error or timeout (internal/waitpr's Loop)	cmd/swarm/wait_pr.go:waitPrRun	tests/wait_pr_test.sh
-wait-pr	2	a die before dispatch execs the binary, such as a bad config line	bin/swarm.sh:EXIT trap	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_frame_die
+wait-pr	2	a die before dispatch execs the binary, such as a bad config line	cmd/swarm/main.go:mainFrameExit	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_frame_die
 wait-pr	2	the same stop in the binary, run with no frame or with one it refuses	cmd/swarm/main.go:mainFrame	cmd/swarm/main_test.go
 wait-pr	129	a HUP to swarm.sh's pid or to its process group: the reads in flight, the pause and the red scan end, with no gh call after and its temp files gone (signals.go's signalsReportCatch)	cmd/swarm/wait_pr.go:waitPrRun	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_hup_pid,fx_wait_pr_hup_group
 wait-pr	130	an INT to swarm.sh's pid or to its process group, as a HUP (bash finished the pause on an INT to its pid alone, read again and exited 0)	cmd/swarm/wait_pr.go:waitPrRun	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_int_pid,fx_wait_pr_int_group

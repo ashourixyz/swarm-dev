@@ -24,6 +24,7 @@ board_rel() { echo docs/; }
 agent_name() { printf %s "$1"; }
 DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; BOARD_IN_REPO=1
 export SWARMDEV_BIN="$3"
+declare -F binary_run > /dev/null || binary_run() { SWARM_PROJECT="${PROJECT_DIR}" SWARMDEV_HOME="${SWARM_HOME}" "${SWARMDEV_BIN}" "$@"; }   # the binary builds its frame
 want() { # <case> <text> <function> [args]
   local got name="$1" text="$2"; shift 2
   got="$("$@")" || { echo "${name}: $1 failed" >&2; exit 1; }

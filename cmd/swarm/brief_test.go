@@ -92,7 +92,7 @@ func TestBriefEntryUsage(t *testing.T) {
 		{"no arguments", env, nil, "swarm: _brief takes <slug> [<src> <base>], and was given 0 argument(s)\n"},
 		{"two arguments", env, []string{"s1", proj}, "swarm: _brief takes <slug> [<src> <base>], and was given 2 argument(s)\n"},
 		{"no project brief field", env[:len(env)-1], []string{"s1", proj, "main"},
-			"swarm: _brief: SWARMDEV_PROJECT_BRIEF is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh\n"},
+			"swarm: _brief: SWARMDEV_PROJECT_BRIEF is unset: every frame sets it, so run this entry through bin/swarm.sh\n"},
 	} {
 		got := runFixture(t, c.env, "", append([]string{"_brief"}, c.args...)...)
 		if got.code != exitUsage || got.stdout != "" || got.stderr != c.want {

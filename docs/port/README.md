@@ -77,55 +77,49 @@ Every `SWARM_*` variable in a session's environment reaches an agent (`bin/lib/a
 So the set of names is open at runtime.
 swarm-names.tsv lists only the names the code mentions.
 
-## The markers
+## How swarm.sh runs a command
 
-A ported command has a marker: an empty file `bin/ported/<name>`, named for its dispatch name.
-Names that start with `_` get markers too.
-Each name has a file of its own, so two port PRs never edit the same line.
-`bin/swarm.sh`'s dispatch checks for a marker before its case statement, after the frame is set up.
-It sends a marked name to the binary through `binary_run` in `bin/lib/binary.sh`.
-A marked name in `EXEC_PORTED` (`wait-pr` and `watch`) goes through `binary_exec` instead, which execs the binary in place of `swarm.sh`'s own process, so a signal to its pid or group reaches the binary and the binary's exit code is final.
-It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [args]` as it showed the bash run, and the readers that find a running `swarm.sh wait` or `wait-pr` by its ps line (resend_busy, no_agent_busy, the lead's `wait --lead` checks) find it too.
-Only a name that matches `^[a-z_][a-z0-9_-]*$` can reach a marker, so `/`, `..` and dotfiles never do.
-`binary_run` hands the binary the frame `cmd/swarm/frame.go` reads, in `SWARMDEV_` variables.
-It sets each of them on every run, empty ones included, so a `swarm.sh` the binary runs never inherits its parent's die file.
-Run with no `SWARMDEV_PROJECT`, the binary builds the same frame itself for an entry with `needsFrame` (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`), and needs only `SWARMDEV_HOME`.
-A frame handed over is still held to two of bash's checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
-Either stop prints bash's line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
-`binary_run` takes the binary from `binary_path`.
+`bin/swarm.sh` finds the swarm binary and execs it, and holds no command of its own.
+It sources only `bin/lib/binary.sh`.
+`version` and `update` come first, as each must say something in a copy that has no binary yet.
+For any other command, `binary_ensure` first fetches an installed copy's binary when it has none, and `binary_exe` then gives the file to run.
+With no binary the call prints why and exits 1, or 2 for `wait-pr` and `dropped-lines`, whose exit 1 is an answer.
+It unsets every `SWARMDEV_` name a caller left but `SWARMDEV_BIN` and `SWARMDEV_REPORT_BUDGET`, so a `swarm.sh` the binary runs never takes its parent's frame.
+Then it sets `SWARMDEV_HOME` to its own root and `SWARMDEV_DISPATCHED` to 1.
+For `merge` it also sets what the release upgrade needs: the plugin's ID, its marketplace, whether the copy is in the plugin cache (`plugin_id` reads all three from the root's path), and whether stdin and stderr are terminals.
+The exec keeps the process, so a signal to swarm.sh's pid or group reaches the binary, and its exit code is final.
+It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [args]`.
+The readers that find a running command by its ps line need that: the lead's `wait --lead` checks, `next`'s, and the busy checks of the no-agent stop.
+The binary then builds the frame, which is the project, the board and the settings (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`).
+The Go names that hold it are in `cmd/swarm/frame.go`.
+A frame handed over instead, as the differential run's body fixtures do, is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
+Either stop prints one line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
+`binary_exe` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
 When there is no such file, the command stops with `binary_find`'s line.
 In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` into `swarm` at the root when there is none there, or when a `.go` or `.txt` file under `cmd/` or `internal/`, or `go.mod` or `go.sum`, is newer than it.
+It runs one `find` for that on each call.
 It builds into a file of its own beside `swarm` and renames it, so two calls at once never run half a file.
 With no go on PATH it stops in one line, and a failed build stops with Go's error and leaves the old binary unrun.
 `binary_find` itself never builds, so a hook that sources `bin/lib/binary.sh` and calls it starts no build.
 `hooks/agent-state.sh` is sh, so it cannot source that bash file: it carries `binary_find`'s rule written in sh, and a change to the rule changes both.
 With no binary there, or one that prints no `end` line, the hook reports nothing.
-tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree.
-`is_command` counts only a marked name as a command, so `main` logs it unless it is read-only.
-Each bash arm left is read-only, so `main` logs none of them.
-A name with no marker runs its bash arm, and the check for its marker starts no process.
-A name with neither, and no name, goes to the binary, which has no entry for it and prints the usage (`cmd/swarm/usage.txt`) with exit 2.
+tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree, and tests/binary_dispatch_test.sh the rest of the wrapper.
+A name the binary has no entry for, and no name, print the usage (`cmd/swarm/usage.txt`) and exit 2.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
-tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run, and adds the arms still in bash, which it lists in `COMMANDS_STILL_BASH`.
-A PR that drops one of those arms drops its name there.
-For a tree with no `bin/ported/_commands`, such as an older release tag, it reads dispatch's arms, the early case and the markers.
-A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
+tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run.
+For a tree whose `bin/swarm.sh` still has a `dispatch()`, such as an older release tag, it reads that bash instead: dispatch's arms, the early case and the files under the tree's `bin/ported/`.
+A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.
 retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
-The `_section` entry, with its marker `bin/ported/_section`, runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the differential run's body fixtures use.
+The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the differential run's body fixtures use.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
-`cmd/swarm`'s `TestTableMatchesMarkers` fails when the Go table and the markers name different commands.
-A fixture entry, such as `wrapper-fixture`, has no marker in the tree.
-tests/binary_dispatch_test.sh adds that marker in a copy of the tree to drive the wrapper.
 
-## Two forms
+## Running another command
 
-No marker routes by flag.
-When a command's first port leaves one of its forms in bash, that form moves to a dispatch arm named `_<name>`.
-The Go runs it through `bridge` in `cmd/swarm/bridge.go`, as `bash <SWARMDEV_HOME>/bin/swarm.sh _<name> <args>`.
+An entry that needs another command as a process of its own runs `bash <SWARMDEV_HOME>/bin/swarm.sh <name> <args>` through `cmd/swarm/bridge.go`.
 It sets `SWARM_PROJECT` to the frame's project, so the nested `swarm.sh` finds the same project from any cwd.
 It passes on the `SWARM_GH_VIA` that `cmd/swarm/main_gh_env.go` set before the entry ran, so the nested call logs its gh calls under the same via.
 stdin, stdout, stderr and the exit code pass through unchanged.
@@ -141,40 +135,15 @@ wait --lead's loop gets USR1, TERM, INT and HUP from `signals.go`'s `leadSignals
 upgrade's stops come from `signals.go`'s `upgradeSignals`, which sends every TERM, INT and HUP the run did not start with ignored, and its worker starts under `workerStartSignals`, with INT at its default and HUP and QUIT ignored, as the python3 start left them.
 `signals.go`'s `frameStop` takes `main_signal`'s place once the `frame-events-go` story runs it: an entry whose catch goes through `frameStopCatch` gets each signal from it and stops itself, and any other ends with the processes under it, after any write that `ignoreStops` or `holdStops` covers.
 `internal/sections` is the one package that may import `runtime/debug`, which its section runner needs to print a recovered panic's stack, and `internal/layers` names it too.
-The reverse needs no bridge.
-Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
-`binary_run` is a subshell that execs the binary with the frame handed over, and it starts no nested `swarm.sh`.
-In an installed copy, or with `SWARMDEV_BIN` set, that is one process start, as python3's was.
-For an entry that `BINARY_BACKLOG_ENTRIES` in `bin/lib/binary.sh` names, `binary_run` also works out the backlog conductor's name, which starts four more: basename, two tr and the binary's `_path-hash`.
-A git checkout also runs one `find`, once a call, to see whether the binary is older than its Go source.
-`require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
-`release_reader` in `bin/lib/board.sh` runs the release gates' `_reader` forms that way too, inside a command substitution.
-With no binary, `binary_run` dies, which ends only that subshell.
-For `release_check`, `release_moved` and `release_confirmed`, which pass `--failed-line`, `release_reader` then adds the last line `failed: the swarm binary exited <code>`, so `merge --release` says why it could not answer.
-`release_queue_empty` passes `--failed-line` too, and refuses the enqueue with that line.
-`release_parent` passes none: for a binary that died, it warns `the swarm binary exited <code>, so whether it ships commits the release check never read is unknown`.
-For `release-due` and `release-stage` it adds nothing, so `next` names no release.
-`load_settings` in `bin/lib/config.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
-Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.
-It keeps that path in `BINARY_EXE_PATH` when it is absolute, so a later `binary_run` in the same call checks and builds nothing again while the file is there.
-A site that runs under `within`, which execs what it is given, passes the binary's path instead: `gate_bin` in `bin/lib/merge.sh` prints it, and ci_gate's sites run `"$(gate_bin)" _ci-gate <args>`.
-`queue_merge` runs `_ci-gate queued` from that path in the background too, so its PID is the binary's and a signal its trap passes on reaches it.
-The `ci_gate` wrapper uses `gate_bin` as well: with no binary it prints `error <why>` and exits 3, as a failed read does, where `binary_run`'s die would exit 1, which head and main read as red.
-`usage_line` in `bin/lib/lifecycle.sh` runs `"$(binary_exe)" _usage-estimate <args>` under `within` the same way.
-`binary_exe` in `bin/lib/binary.sh` prints the path, and `binary_run` takes its path from it too.
-Unlike `binary_run`, `within` hands over no frame, so `_usage-estimate` registers with `needsFrame` false and reads only its arguments.
-A `_` entry has a marker, so `swarm.sh _<name>` run by hand reaches it through the dispatch too.
-`wrapper-fixture`'s first argument `name` or `board-rel` is its bash form, which runs `_name` or `_board-rel`.
-`_wrapper-fixture` is the `_` entry tests/binary_dispatch_test.sh runs through `swarm.sh`.
 
 ## Porting a helper
 
 A helper is a `bin/lib` program, such as a Python file, that a command's bash starts.
 `_require-trusted` set the pattern: it replaced the Python helper that `require_trusted` in `bin/lib/agents.sh` ran.
 An inline Python site ports the same way: `_non-fix-cache` replaced the one in bash's `non_fix_cache`, before the patch gate itself moved to Go.
-The entry's name is `_` and the helper's file name with each `_` as `-`, and its marker is `bin/ported/_<name>`.
+The entry's name is `_` and the helper's file name with each `_` as `-`.
 A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes, and an empty file `tests/readonly/_<name>`.
-Bash calls `binary_run _<name>` with the helper's arguments, and keeps the helper's exit codes and die texts.
+The entry takes the helper's arguments, and keeps the helper's exit codes and die texts.
 The rule goes in a rules package under `internal/`, named for what it decides.
 When the Go would take the port past the 300-line cap, that package lands first, in a PR of its own with no caller.
 The entry goes in `cmd/swarm/<name>.go`, and it reads files through `iface.Store`.

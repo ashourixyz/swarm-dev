@@ -2,7 +2,7 @@
 # binary_fallback_test.sh — an installed copy of the plugin (no .git) whose download cannot work builds
 # its binary from the source beside it on its first swarm.sh call, says so, and runs the command
 # (binary_ensure, binary_gh_unfit and binary_fallback in bin/lib/binary.sh). Each case runs a new copy's
-# swarm.sh config from a project. The copy holds the marker bin/ported/config and a cmd/swarm/main.go of
+# swarm.sh config from a project. The copy holds a cmd/swarm/main.go of
 # the test's own that prints a word, and the stubs of tests/binary_fetch_stubs.sh come first on PATH.
 # The ways the download cannot work: the gh stub's release download fails with an offline error, with
 # gh's own not-logged-in text, or with what the real gh, logged out, says for v0.31.3 (no assets); a
@@ -110,14 +110,13 @@ printf 'board_dir = board\n' > "${P}/.claude/swarm/config"
 # INSTALLS: where each copy goes, laid out as Claude Code's plugin cache (<dir>/plugins/cache/<marketplace>/
 # <plugin>/<version>), as an install with go.mod and cmd/swarm/ fetches only there (binary_source_tree).
 INSTALLS="${ROOT}/plugins/cache/swarm-dev/swarm-dev"
-# copy <dir> — a copy of the plugin as an install leaves it, with no .git: bin/ with the config marker,
+# copy <dir> — a copy of the plugin as an install leaves it, with no .git: bin/,
 # scripts/build.sh, .claude-plugin/, go.mod, and a cmd/swarm/main.go that prints WORD.
 copy() {
   mkdir -p "$1/scripts" "$1/cmd/swarm"
   cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/go.mod" "$1/"; copy_lists "${REPO}" "$1"
   cp "${REPO}/scripts/build.sh" "$1/scripts/"
-  mkdir -p "$1/bin/ported"; : > "$1/bin/ported/config"
-  stub_main_go "${WORD}" "${SWARMDEV_BIN}" > "$1/cmd/swarm/main.go"
+  stub_main_go "${WORD}" > "$1/cmd/swarm/main.go"
 }
 # sw <copy> <path> — run <copy>'s swarm.sh config from the project with PATH <path>, and SWARMDEV_BIN and
 # GH_HOST unset (an exported GH_HOST would reach the gh stub's log). Sets out, err and rc.

@@ -27,7 +27,7 @@ func TestRuleConductFrame(t *testing.T) {
 		}
 	}
 	got = runFixture(t, env, "", args...)
-	want := "swarm: _rule: SWARMDEV_PROJECT_BRIEF is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh\n"
+	want := "swarm: _rule: SWARMDEV_PROJECT_BRIEF is unset: every frame sets it, so run this entry through bin/swarm.sh\n"
 	if got.code != exitUsage || got.stdout != "" || got.stderr != want || len(got.writes) != 0 {
 		t.Errorf("PROJECT_BRIEF unset: code %d, stdout %q, stderr %q, writes %v; want %d, nothing, %q and no write",
 			got.code, got.stdout, got.stderr, got.writes, exitUsage, want)

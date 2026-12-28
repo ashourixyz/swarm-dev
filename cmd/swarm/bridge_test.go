@@ -65,10 +65,12 @@ func TestBridgeHandsTheFormToSwarmSh(t *testing.T) {
 	t.Chdir(cwd)
 	t.Setenv("SWARM_GH_VIA", "swarm.sh wrapper-fixture")
 	t.Setenv("SWARM_PROJECT", "/a/stale/project")
-	r := runFixture(t, withHome(home), "in one\nin two\n", "wrapper-fixture", "name", "a", "b c", "")
-	if r.code != 7 || r.stdout != "the stub's stdout\n" || r.stderr != "the stub's stderr\n" {
-		t.Errorf("the bash form: code %d, stdout %q, stderr %q; want 7, %q, %q",
-			r.code, r.stdout, r.stderr, "the stub's stdout\n", "the stub's stderr\n")
+	var out, errs bytes.Buffer
+	c := bridgeCall(home, &out)
+	c.stdin, c.stderr = strings.NewReader("in one\nin two\n"), &errs
+	if code := c.swarm(c.stdout, "_name", "a", "b c", ""); code != 7 || out.String() != "the stub's stdout\n" || errs.String() != "the stub's stderr\n" {
+		t.Errorf("the nested run: code %d, stdout %q, stderr %q; want 7, %q, %q",
+			code, &out, &errs, "the stub's stdout\n", "the stub's stderr\n")
 	}
 	realCwd, err := filepath.EvalSymlinks(cwd)
 	if err != nil {
@@ -92,10 +94,13 @@ func TestBridgeHandsTheFormToSwarmSh(t *testing.T) {
 func TestBridgeRefusesWithNoHome(t *testing.T) {
 	cwd := stubHome(t)
 	t.Chdir(cwd)
-	r := runFixture(t, withHome(""), "", "wrapper-fixture", "board-rel")
+	var out, errs bytes.Buffer
+	c := bridgeCall("", &out)
+	c.stderr = &errs
+	code := c.swarm(c.stdout, "_board-rel")
 	want := "swarm: _board-rel: the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run\n"
-	if r.code != exitUsage || r.stdout != "" || r.stderr != want {
-		t.Errorf("no home: code %d, stdout %q, stderr %q; want %d, nothing, %q", r.code, r.stdout, r.stderr, exitUsage, want)
+	if code != exitUsage || out.Len() != 0 || errs.String() != want {
+		t.Errorf("no home: code %d, stdout %q, stderr %q; want %d, nothing, %q", code, &out, &errs, exitUsage, want)
 	}
 	if _, err := os.Stat(filepath.Join(cwd, "bin", "record")); err == nil {
 		t.Errorf("no home: the cwd's bin/swarm.sh ran")

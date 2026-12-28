@@ -158,7 +158,7 @@ func TestHandoverNeedsBoardPaths(t *testing.T) {
 	}
 	out := filepath.Join(root, "h")
 	got := runFixture(t, frame, "", "handover", out)
-	want := "swarm: SWARMDEV_BOARD_PATHS is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh\n"
+	want := "swarm: SWARMDEV_BOARD_PATHS is unset: every frame sets it, so run this entry through bin/swarm.sh\n"
 	if _, err := os.Stat(out); got.code != 1 || got.stderr != want || err == nil {
 		t.Errorf("handover: code %d, stderr %q, out folder stat %v; want 1, %q, none", got.code, got.stderr, err, want)
 	}

@@ -1,10 +1,9 @@
 # shellcheck shell=bash
-# binary.sh — find the swarm binary a command runs, run it, and fetch an installed copy's binary. A hook
-# sources it on its own, and bin/swarm.sh before its version case, not with its other libs: it needs no
-# other bin/lib file, sets no shell option and starts no process when sourced, and binary_find,
-# binary_gh_path and is_ported start none either, nor does binary_present on Linux (on macOS it starts
-# one xattr). binary_path, binary_run, binary_fetch
-# and binary_ensure are swarm.sh's alone: binary_ensure reads the version with swarm.sh's plugin_version.
+# binary.sh — find the swarm binary a command runs, and fetch or build one. A hook sources it on its own,
+# and bin/swarm.sh sources no other lib: it needs no other bin/lib file, sets no shell option and starts no
+# process when sourced. binary_find and binary_gh_path start none either, nor does binary_present on Linux
+# (on macOS it starts one xattr). binary_path, binary_exe, binary_fetch and binary_ensure are swarm.sh's
+# alone: binary_ensure reads the version with swarm.sh's plugin_version.
 # Only binary_build builds: binary_path calls it in a source tree (binary_source_tree: a git checkout, or a
 # copy of the source outside the plugin cache), and binary_ensure in an installed copy whose download
 # cannot work. Only binary_download downloads: with gh, into a folder its caller gives, and
@@ -373,9 +372,7 @@ binary_build() {
 #     and SWARMDEV_BIN, before binary_build runs. A failed build stops with
 #     binary_build's line and Go's error, and leaves the old binary as it was; the caller never runs
 #     the old one.
-# Only binary_exe calls it, for binary_run and binary_exec (a marked command, or a helper entry a command's bash runs:
-# require_trusted runs _require-trusted), so no other command starts a find. A
-# hook that needs the binary uses binary_find, which never builds.
+# Only binary_exe calls it, for swarm.sh. A hook that needs the binary uses binary_find, which never builds.
 binary_path() {
   local root="${1:-}" built kind shim older
   if [[ -n "${SWARMDEV_BIN+set}" || -z "${root}" ]] || ! binary_source_tree "${root}"; then
@@ -396,193 +393,14 @@ binary_path() {
   printf '%s\n' "${built}"
 }
 
-# PORTED_NAME_RE: the dispatch names a marker can send to the binary. It holds no / and no leading .,
-# so no name reaches a file outside bin/ported/ or a dotfile in it.
-PORTED_NAME_RE='^[a-z_][a-z0-9_-]*$'
-
-# is_ported <name> — true when <name> is a ported command: it matches PORTED_NAME_RE and its marker, an
-# empty file bin/ported/<name> under SWARM_HOME, exists. Builtins only, no fork: dispatch asks it of
-# every command, and a command with no marker must start no more processes than before.
-is_ported() { [[ "$1" =~ ${PORTED_NAME_RE} && -f "${SWARM_HOME}/bin/ported/$1" ]]; }   # loose-match: ok PORTED_NAME_RE is a fixed regex
-
-# BINARY_EXE_PATH: the file binary_exe gave load_settings (bin/lib/config.sh), which every call runs first, so
-# the call checks the binary (and in a source tree builds it) once, not again at each binary_run. It is
-# kept only when absolute, as a cd would break a path relative to the cwd. Never exported: a nested
-# swarm.sh checks for itself. Empty in a hook that sources this file.
-BINARY_EXE_PATH=""
-
 # binary_exe — the file the binary runs from, for SWARM_HOME: binary_path's answer on stdout, with ./
 # before a bare name (SWARMDEV_BIN=swarm is the file binary_find checked in the cwd, never a PATH
-# lookup), and 0. Or binary_path's why on stderr and 1. binary_run runs it, and so does a caller that
-# needs the file itself. Such a run gets no frame. Once BINARY_EXE_PATH is set, it
-# prints that while the file is still executable (a builtin test) and checks nothing else; a binary gone
-# since is looked for again, so the call stops with binary_find's line.
+# lookup), and 0. Or binary_path's why on stderr and 1. bin/swarm.sh execs it.
 binary_exe() {
   local bin
-  if [[ -n "${BINARY_EXE_PATH}" && -x "${BINARY_EXE_PATH}" ]]; then printf '%s\n' "${BINARY_EXE_PATH}"; return 0; fi
   bin="$(binary_path "${SWARM_HOME}")" || return 1
   [[ "${bin}" == */* ]] || bin="./${bin}"
   printf '%s\n' "${bin}"
-}
-
-# BINARY_BACKLOG_ENTRIES: the entries binary_run hands the backlog conductor's name, as
-# SWARMDEV_BACKLOG_CONDUCTOR. conductor_name backlog starts the binary's _conductor once,
-# so binary_run works it out only for these, on each of their runs; every other entry runs with the name
-# unset, and cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's
-# callers run it in $(...), which drops any variable it sets.
-BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy reconcile _close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields _story-conductor _review-brief review-agent step-up _step-up"
-
-# BINARY_RELAY_ENTRIES: the entries binary_run starts in the background and waits for, sending each TERM,
-# HUP and INT swarm.sh gets on to the binary (binary_relay). status catches them itself: its
-# report catch (cmd/swarm/signals.go) kills its reads, removes its files and exits 128+N. Run in the
-# foreground, a signal to swarm.sh alone ends bash and leaves the binary running, its files in place.
-# _close-when-idle catches none, and ends on one: its pid file holds swarm.sh's pid, so a kill of that pid
-# must end the waiter, as it ended the bash one, not leave it to close a pane up to 40 minutes later.
-BINARY_RELAY_ENTRIES="status _close-when-idle"
-
-# binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
-# names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
-# and return its exit code. stdin passes through. It hands over the frame (cmd/swarm/frame.go): SWARMDEV_HOME,
-# SWARMDEV_PROJECT, SWARMDEV_BOARD, SWARMDEV_BOARD_REL (board_rel's output: the board's path from the
-# project root with a trailing /, empty for a board at the root, its full path for one outside) and
-# SWARMDEV_BOARD_IN_REPO (BOARD_IN_REPO: 1 or 0), and each CONFIG_KEYS key as SWARMDEV_CFG_<key> and SWARMDEV_SRC_<key>,
-# valued as `swarm.sh config` shows them (board_dir and repos_dir resolved). The die file and the fields
-# file pass only at the command's own level, as die() and event_fields keep them. It hands over the
-# report constants and log paths too, each as SWARMDEV_<its name>: CLAUDE_PROJECTS, AGENTS_LOG,
-# EVENTS_LOG, SESSIONS_DIR, FINDINGS_LOG (<project>/.swarm/<FINDINGS_LOG_NAME>), FINDING_REVIEWERS,
-# BUILDER_ROLES, AGENT_KINDS, NO_AGENT_STARTS, AGENT_NAME_MAX and GH_CACHE. So too the paths and limits an
-# agent start reads: STATE_DIR, PANE_DIR, LEAD_DIR, RESUME_DIR, VERSIONS_DIR, RETIRED_LOG, PANES_PER_TAB,
-# HERDR_START_MS, ENV_READY_MS, PROMPT_TIMEOUT_MS, SLOW_PROMPT_TIMEOUT_MS, SETTLE_READS (its default,
-# DEFAULT_SETTLE_READS, whatever SETTLE_READS a caller holds), PROMPT_TIMEOUT_SET and AGENT_SHELL, and as
-# SWARMDEV_CLAUDE_JSON the .claude.json require_trusted reads, worked out at each run as it does. So too
-# the finding kind rule log-finding reads, FINDING_KIND_RE and FINDING_KIND_MAX, and what a story's start
-# and review brief read: PROJECT_BRIEF (its path, whether or not the file exists), STARTS_PER_REVIEW and
-# CAP_ROUND. So too the constants close and step-up keep in bash: CLOSE_IDLE_SECONDS, CLOSE_CMD_SECONDS,
-# CLOSE_IDLE_POLL, CLOSING_DIR, STEP_UP_PARTWAY and STEP_UP_BUSY. So too what restart reads, which bash
-# keeps for manual_mark and the release's list read: LEAD_MANUAL and HERDR_LIST_WAIT. Each is empty where bash
-# has not set it, which only a test that sources this file alone leaves so. Every name is set on
-# each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
-# swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BOARD_PATHS is
-# board_paths' lines (bin/lib/merge.sh), which handover reads, empty for a board outside the repo; it is
-# unset where board_paths is not defined (a run before merge.sh is sourced, or a test that sources this
-# file alone), never a parent's. SWARMDEV_BACKLOG_CONDUCTOR
-# (conductor_name backlog) is set only for an entry BINARY_BACKLOG_ENTRIES names, and unset for every
-# other, so it never passes on from a parent either. Only swarm.sh calls it: its
-# dispatch for a marked command, and a command's bash for a helper entry (require_trusted in
-# bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
-# settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. An entry BINARY_RELAY_ENTRIES
-# names runs in a background job instead (binary_relay). binary_exec is its form with no subshell.
-# It sets its own IFS, as it splits its lists on spaces: under bash 3.2 a caller's
-# `IFS=$'\t' read ... <<< "$(binary_run ...)"` keeps the tab for the $( ) too.
-binary_run() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
-  binary_frame "${1-}"
-  if [[ " ${BINARY_RELAY_ENTRIES} " == *" ${1-} "* ]]; then binary_relay "${bin}" "$@"; return; fi
-  ( binary_frame_exec "${bin}" "$@" )
-}
-
-# binary_exec <name> [args] — binary_run with no subshell: the binary replaces the process that runs it,
-# swarm.sh's own for dispatch's EXEC_PORTED names (bin/swarm.sh), so a signal to swarm.sh's pid, or to
-# its group, reaches the binary alone, and its exit code is swarm.sh's: no bash trap runs after the exec.
-# A die before the exec (no binary) still runs the frame's EXIT trap. It never returns. The binary runs
-# with argv[0] swarm.sh (BINARY_EXEC_NAME), so ps shows `swarm.sh <name> [args]` as it showed the bash
-# run, and the readers that find a running swarm.sh command by its ps line find this one too: _resend-busy
-# and _prompt-lines' wait check (internal/noagent's procsIsSwarm), no_agent_busy's wait-pr check, the
-# lead's `swarm.sh wait --lead` checks (internal/pidlock's LeadHolder, internal/next's NoWaitCommand) and upgrade's
-# (internal/pidlock's UpgradeHolder).
-binary_exec() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
-  binary_frame "${1-}"
-  binary_frame_exec -a "${BINARY_EXEC_NAME}" "${bin}" "$@"
-}
-
-# BINARY_EXEC_NAME: the argv[0] binary_exec gives the binary: the name every ps reader matches.
-BINARY_EXEC_NAME=swarm.sh
-
-# binary_frame <name> — binary_run's and binary_exec's checks, before the binary starts: it sets their
-# locals bin (binary_exe's file, or a die with its line), rel, die_file, fields_file, backlog and
-# backlog_set, and dies when the backlog conductor's name cannot be worked out.
-binary_frame() {
-  bin="$(binary_exe 2>&1)" || die "${bin}"
-  rel="$(board_rel)"
-  for v in ${BINARY_BACKLOG_ENTRIES}; do
-    [[ "${1}" == "${v}" ]] || continue
-    backlog="$(conductor_name backlog)" || die "binary: could not work out the backlog conductor's name for $1"
-    backlog_set=1
-  done
-  if [[ -n "${DIE_FILE}" && "${BASH_SUBSHELL}" == "${DIE_LEVEL}" ]]; then
-    die_file="${DIE_FILE}"
-    [[ -z "${EV_FIELDS_FILE}" || "${DIE_FILE}" != "${EV_ERR}" ]] || fields_file="${EV_FIELDS_FILE}"
-  fi
-}
-
-# binary_frame_exec [-a <argv0>] <binary> <name> [args] — binary_run's frame, exported, then exec <binary>
-# <name> [args], with argv[0] <argv0> when -a gives one (binary_exec's swarm.sh), else <binary>.
-# It replaces the process it runs in, binary_run's subshell, binary_relay's background job or binary_exec's
-# caller, and reads binary_frame's locals (rel, die_file, fields_file, backlog, backlog_set).
-binary_frame_exec() {
-  local argv0=""
-  if [[ "${1-}" == -a ]]; then argv0="$2"; shift 2; fi
-  for n in $(compgen -e); do
-    case "${n}" in SWARMDEV_CFG_*|SWARMDEV_SRC_*) unset "${n}" ;; esac
-  done
-  export SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" \
-    SWARMDEV_BOARD_REL="${rel}" SWARMDEV_BOARD_IN_REPO="${BOARD_IN_REPO}" \
-    SWARMDEV_DIE_FILE="${die_file}" SWARMDEV_FIELDS_FILE="${fields_file}"
-  export SWARMDEV_CLAUDE_PROJECTS="${CLAUDE_PROJECTS-}" SWARMDEV_AGENTS_LOG="${AGENTS_LOG-}" \
-    SWARMDEV_EVENTS_LOG="${EVENTS_LOG-}" SWARMDEV_SESSIONS_DIR="${SESSIONS_DIR-}" \
-    SWARMDEV_FINDINGS_LOG="${FINDINGS_LOG_NAME:+${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}}" \
-    SWARMDEV_FINDING_REVIEWERS="${FINDING_REVIEWERS-}" SWARMDEV_BUILDER_ROLES="${BUILDER_ROLES-}" \
-    SWARMDEV_AGENT_KINDS="${AGENT_KINDS-}" SWARMDEV_NO_AGENT_STARTS="${NO_AGENT_STARTS-}" \
-    SWARMDEV_AGENT_NAME_MAX="${AGENT_NAME_MAX-}" SWARMDEV_GH_CACHE="${GH_CACHE-}"
-  export SWARMDEV_STATE_DIR="${STATE_DIR-}" SWARMDEV_PANE_DIR="${PANE_DIR-}" SWARMDEV_LEAD_DIR="${LEAD_DIR-}" \
-    SWARMDEV_RESUME_DIR="${RESUME_DIR-}" SWARMDEV_VERSIONS_DIR="${VERSIONS_DIR-}" \
-    SWARMDEV_RETIRED_LOG="${RETIRED_LOG-}" SWARMDEV_PANES_PER_TAB="${PANES_PER_TAB-}" \
-    SWARMDEV_HERDR_START_MS="${HERDR_START_MS-}" SWARMDEV_ENV_READY_MS="${ENV_READY_MS-}" \
-    SWARMDEV_PROMPT_TIMEOUT_MS="${PROMPT_TIMEOUT_MS-}" SWARMDEV_SLOW_PROMPT_TIMEOUT_MS="${SLOW_PROMPT_TIMEOUT_MS-}" \
-    SWARMDEV_SETTLE_READS="${DEFAULT_SETTLE_READS-}" SWARMDEV_PROMPT_TIMEOUT_SET="${PROMPT_TIMEOUT_SET-}" \
-    SWARMDEV_AGENT_SHELL="${AGENT_SHELL-}" SWARMDEV_CLAUDE_JSON="${CLAUDE_CONFIG_DIR:-${HOME-}}/.claude.json"
-  export SWARMDEV_FINDING_KIND_RE="${FINDING_KIND_RE-}" SWARMDEV_FINDING_KIND_MAX="${FINDING_KIND_MAX-}"
-  export SWARMDEV_PROJECT_BRIEF="${PROJECT_BRIEF-}" SWARMDEV_STARTS_PER_REVIEW="${STARTS_PER_REVIEW-}" \
-    SWARMDEV_CAP_ROUND="${CAP_ROUND-}"
-  export SWARMDEV_MERGE_CI_SECONDS="${MERGE_CI_SECONDS-}" SWARMDEV_MERGE_BASE_ROUNDS="${MERGE_BASE_ROUNDS-}"
-  export SWARMDEV_CLOSE_IDLE_SECONDS="${CLOSE_IDLE_SECONDS-}" SWARMDEV_CLOSE_CMD_SECONDS="${CLOSE_CMD_SECONDS-}" \
-    SWARMDEV_CLOSE_IDLE_POLL="${CLOSE_IDLE_POLL-}" SWARMDEV_CLOSING_DIR="${CLOSING_DIR-}" \
-    SWARMDEV_STEP_UP_PARTWAY="${STEP_UP_PARTWAY-}" SWARMDEV_STEP_UP_BUSY="${STEP_UP_BUSY-}"
-  export SWARMDEV_LEAD_MANUAL="${LEAD_MANUAL-}" SWARMDEV_HERDR_LIST_WAIT="${HERDR_LIST_WAIT-}"
-  unset SWARMDEV_BOARD_PATHS
-  if declare -F board_paths > /dev/null; then SWARMDEV_BOARD_PATHS="$(board_paths)"; export SWARMDEV_BOARD_PATHS; fi
-  unset SWARMDEV_BACKLOG_CONDUCTOR
-  [[ -z "${backlog_set}" ]] || export SWARMDEV_BACKLOG_CONDUCTOR="${backlog}"
-  for key in ${CONFIG_KEYS}; do
-    # As `swarm.sh config` shows them.
-    case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; *) v="CFG_${key}" ;; esac
-    export "SWARMDEV_CFG_${key}=${!v}"
-    v="SRC_${key}"; export "SWARMDEV_SRC_${key}=${!v}"
-  done
-  if [[ -n "${argv0}" ]]; then exec -a "${argv0}" "$@"; fi
-  exec "$@"
-}
-
-# binary_relay <binary> <name> [args] — binary_frame_exec in the background, stdin kept, while this shell
-# waits, each TERM, HUP or INT it gets sent on to the binary; the exit code is the binary's. A trapped
-# signal ends bash's wait at once, so it waits again while the binary runs: the exit code is then the
-# binary's own, 128+N from its catch. The three traps go back to their defaults after, as dispatch,
-# its one caller, sets none.
-binary_relay() {
-  local pid rc=0
-  binary_frame_exec "$@" <&0 &
-  pid=$!
-  # shellcheck disable=SC2064 # the pid is fixed when each trap is set
-  trap "kill -TERM ${pid} 2>/dev/null || true" TERM
-  # shellcheck disable=SC2064
-  trap "kill -HUP ${pid} 2>/dev/null || true" HUP
-  # shellcheck disable=SC2064
-  trap "kill -INT ${pid} 2>/dev/null || true" INT
-  wait "${pid}" || rc=$?
-  while (( rc > 128 )) && kill -0 "${pid}" 2>/dev/null; do rc=0; wait "${pid}" || rc=$?; done
-  trap - TERM HUP INT
-  return "${rc}"
 }
 
 # BINARY_FETCH_TMP: the prefix of the folder binary_fetch downloads into, in the plugin root; the PID of
@@ -832,11 +650,11 @@ binary_copy_lists() {
 }
 
 # binary_ensure <root> — make sure the plugin copy at <root> has its binary, and export SWARMDEV_BIN
-# naming it, so a ported command, and a helper entry that a command's bash calls, finds it. swarm.sh
+# naming it, so binary_exe finds it. swarm.sh
 # runs it on every call, before it looks for a project; when it fails, version and update exit 0 after it.
 #   SWARMDEV_BIN set, even empty: nothing; binary_find runs that file.
 #   A source tree (binary_source_tree: a git checkout, or a copy of the source with no .git outside the
-#     plugin cache): nothing, and no download; binary_path builds from the tree for a ported command, and
+#     plugin cache): nothing, and no download; binary_path builds from the tree, and
 #     rebuilds a binary older than the tree.
 #   Otherwise (an installed copy, or a root with no source): binary_present, else, for the version in
 #     <root>/.claude-plugin/plugin.json, binary_gh_unfit, then binary_fetch when gh is fit or missing.

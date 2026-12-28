@@ -14,7 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	framebuild "github.com/redscaresu/swarm-dev/internal/frame"
+	"github.com/redscaresu/swarm-dev/internal/framefields"
 	"github.com/redscaresu/swarm-dev/internal/rung"
 	"github.com/redscaresu/swarm-dev/internal/stepup"
 )
@@ -42,23 +45,16 @@ fi
 exec "$R/herdr-stub" "$@"
 `
 
-// stepUpTestFrameBin is the swarm binary bin/swarm.sh runs for the frame: _shut-agent writes the
-// frame it was handed to $STEP_UP_FRAME, NUL-separated; every other entry is this test binary's.
-const stepUpTestFrameBin = `#!/bin/sh
-if [ "$1" = _shut-agent ]; then env -0 > "$STEP_UP_FRAME"; exit 0; fi
-exec "$STEP_UP_REAL_BIN" "$@"
-`
-
 // stepUpRig is tests/diff_fixtures_start_callers.sh's project for a step-up (fx_start_step_up's): story s
 // of epic e, kind code, ready, its worktree <root>/proj-wt/s and its code build on sonnet, with
 // escalate_ladder sonnet,opus,fable and goal off, so the rung is code on opus; herdr, claude and gh are
-// the start fixtures' stubs. The call runs in-process in the frame bin/swarm.sh hands its binary, with
+// the start fixtures' stubs. The call runs in-process in the frame the binary builds under bin/swarm.sh, with
 // the plugin root a copy whose swarm.sh is stepUpTestSwarm.
 type stepUpRig struct {
 	root, proj     string
 	stdout, stderr *bytes.Buffer
 	out            io.Writer // the run's stdout: stdout, unless a test puts a writer of its own over it
-	frameVars      []string  // the SWARMDEV_ names bin/swarm.sh handed over
+	frameVars      []string  // that frame's SWARMDEV_ names
 }
 
 func stepUpNew(t *testing.T) *stepUpRig {
@@ -78,7 +74,6 @@ callers_project ready code "escalate_ladder = sonnet,opus,fable" "goal = off"; c
 	}
 	stepUpWrite(t, filepath.Join(root, "bin", "herdr"), stepUpTestHerdr)
 	stepUpWrite(t, filepath.Join(root, "bin", "gh"), "#!/bin/sh\nexec \""+root+"/gh-stub\" \"$@\"\n")
-	stepUpWrite(t, filepath.Join(root, "frame-bin"), stepUpTestFrameBin)
 	home := stubHome(t)
 	stepUpWrite(t, filepath.Join(home, "bin", "swarm.sh"), stepUpTestSwarm)
 	for _, f := range []string{"rules.md", ".claude-plugin/plugin.json"} {
@@ -98,32 +93,30 @@ callers_project ready code "escalate_ladder = sonnet,opus,fable" "goal = off"; c
 		"STEP_UP_TEST_ROOT": root, "TMPDIR": root} {
 		t.Setenv(k, v)
 	}
-	r.frameVars = r.bashFrame(t, repo, home)
+	r.frameVars = r.frame(t, repo, home)
 	return r
 }
 
-// bashFrame is the frame bin/swarm.sh hands a backlog entry's binary in the project, with home as the
-// plugin root and the rig's die file: its SWARMDEV_ names.
-func (r *stepUpRig) bashFrame(t *testing.T, repo, home string) []string {
+// frame is the frame mainBuild gives a step-up in the project, with home as the plugin root and the
+// rig's die file: its SWARMDEV_ names.
+func (r *stepUpRig) frame(t *testing.T, repo, home string) []string {
 	t.Helper()
-	out := filepath.Join(r.root, "frame")
-	cmd := exec.Command("bash", filepath.Join(repo, "bin", "swarm.sh"), "_shut-agent", "probe")
-	cmd.Dir = r.proj
-	cmd.Env = append(os.Environ(), "SWARM_PROJECT="+r.proj, "SWARMDEV_BIN="+filepath.Join(r.root, "frame-bin"),
-		"STEP_UP_REAL_BIN="+os.Args[0], runMainEnv+"=1", "STEP_UP_FRAME="+out)
-	if got, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("reading the frame bin/swarm.sh hands over: %v: %s", err, got)
-	}
-	data, err := os.ReadFile(out)
-	stepUpMust(t, err)
-	var vars []string
-	for _, kv := range strings.Split(string(data), "\x00") {
-		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "SWARMDEV_") && name != envHome && name != envDieFile && name != envFieldsFile && name != "SWARMDEV_BIN" {
-			vars = append(vars, kv)
+	env := map[string]string{"SWARM_PROJECT": r.proj}
+	for _, kv := range os.Environ() {
+		if k, v, _ := strings.Cut(kv, "="); k != "SWARM_PROJECT" {
+			env[k] = v
 		}
 	}
-	return append(vars, envHome+"="+home, envDieFile+"="+filepath.Join(r.root, "die"))
+	f, _, err := framebuild.Build(framebuild.BuildIn{Cwd: r.proj, Env: env, Home: repo, Repo: git.Repo{}, Store: store.Files{}})
+	stepUpMust(t, err)
+	values, err := framefields.Fields(framefields.FieldsIn{Entry: "step-up", Project: f.Project, Board: f.Board,
+		ProjectIsGit: f.ProjectIsGit, Config: f.Config, Env: env})
+	stepUpMust(t, err)
+	vars := []string{envHome + "=" + home, envDieFile + "=" + filepath.Join(r.root, "die")}
+	for k, v := range values {
+		vars = append(vars, k+"="+v)
+	}
+	return vars
 }
 
 // call is a run of args in the rig's frame and the process environment as it stands, read as the

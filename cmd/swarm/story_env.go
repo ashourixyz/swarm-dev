@@ -11,8 +11,7 @@ import (
 )
 
 func init() {
-	// bash's story_env and agent_env_names (bin/lib/agents.sh) run _story-env and _agent-env-names, and
-	// bin/swarm.sh's check of agent_env runs _reserved-env once over all its names, only when it is set.
+	// bash's story_env and agent_env_names (bin/lib/agents.sh) run _story-env and _agent-env-names.
 	register("_story-env", entry{needsFrame: true, run: func(c *call) int { return storyEnvCmd(c, os.Environ()) }})
 	register("_reserved-env", entry{needsFrame: true, run: storyEnvReserved})
 	register("_agent-env-names", entry{needsFrame: true, run: func(c *call) int { return storyEnvAgentNames(c, os.Environ()) }})

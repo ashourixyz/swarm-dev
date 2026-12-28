@@ -12,45 +12,25 @@ import (
 // readOnlyHome is the plugin's folder from this package's directory, where go test runs.
 const readOnlyHome = "../.."
 
-// readOnlyBashArms is the read-only names that are still arms of bin/swarm.sh's dispatch, with no entry. The
-// lead allowed these by name on 2026-12-27 (board PR #2945). The list only shrinks: a name leaves it when
-// it gains its entry or is deleted, and frame-go-wire needs it empty.
-var readOnlyBashArms = []string{
-	"_api-stopped",
-	"_lead-reads",
-	"_next-reads",
-	"_record-incident",
-}
-
-// readOnlyBad lists, sorted, each of names that is a fixture of table, or has no entry there and is not in
-// arms, and each of arms that has an entry or is not in names.
-func readOnlyBad(names []string, table map[string]entry, arms []string) []string {
+// readOnlyBad lists, sorted, each of names that is a fixture of table or has no entry there.
+func readOnlyBad(names []string, table map[string]entry) []string {
 	var bad []string
 	for _, name := range names {
 		e, held := table[name]
 		if e.fixture {
 			bad = append(bad, name+" is a fixture, not a command")
 		}
-		if !held && !slices.Contains(arms, name) {
+		if !held {
 			bad = append(bad, name+" has no entry in the table")
-		}
-	}
-	for _, name := range arms {
-		if _, held := table[name]; held {
-			bad = append(bad, name+" has an entry now: take it off readOnlyBashArms")
-		}
-		if !slices.Contains(names, name) {
-			bad = append(bad, name+" is not read-only: take it off readOnlyBashArms")
 		}
 	}
 	slices.Sort(bad)
 	return bad
 }
 
-// If readOnly or bin/readonly/ names a command the binary lacks or a fixture, or a bash arm gains its entry
-// and stays on the list, this goes red. So it does when bin/readonly/ is left unread, as some arms are there.
+// If readOnly or bin/readonly/ names a command the binary lacks or a fixture, this goes red.
 func TestReadOnlyNamesAreEntries(t *testing.T) {
-	for _, bad := range readOnlyBad(readOnlyNames(store.Files{}, readOnlyHome), entries, readOnlyBashArms) {
+	for _, bad := range readOnlyBad(readOnlyNames(store.Files{}, readOnlyHome), entries) {
 		t.Error(bad)
 	}
 }
@@ -59,19 +39,15 @@ func TestReadOnlyNamesAreEntries(t *testing.T) {
 func TestReadOnlyCheckCatchesEachCase(t *testing.T) {
 	table := map[string]entry{"real": {}, "fix": {fixture: true}}
 	for _, tc := range []struct {
-		name        string
-		names, arms []string
-		want        []string
+		name  string
+		names []string
+		want  []string
 	}{
-		{"an entry and a listed arm", []string{"real", "arm"}, []string{"arm"}, nil},
-		{"a name with no entry", []string{"real", "gone"}, nil, []string{"gone has no entry in the table"}},
-		{"a fixture", []string{"fix"}, nil, []string{"fix is a fixture, not a command"}},
-		{"an arm with an entry", []string{"real"}, []string{"real"},
-			[]string{"real has an entry now: take it off readOnlyBashArms"}},
-		{"an arm that is not read-only", []string{"real"}, []string{"arm"},
-			[]string{"arm is not read-only: take it off readOnlyBashArms"}},
+		{"an entry", []string{"real"}, nil},
+		{"a name with no entry", []string{"real", "gone"}, []string{"gone has no entry in the table"}},
+		{"a fixture", []string{"fix"}, []string{"fix is a fixture, not a command"}},
 	} {
-		if got := readOnlyBad(tc.names, table, tc.arms); !slices.Equal(got, tc.want) {
+		if got := readOnlyBad(tc.names, table); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: readOnlyBad = %q, want %q", tc.name, got, tc.want)
 		}
 	}

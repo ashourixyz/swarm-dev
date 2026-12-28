@@ -397,7 +397,7 @@ Each section is written in Go and has a marker, an empty file named `<name>` in 
 A section that fails prints `error: <name>: <message>` under its heading, or `error: <name>: exit <code>` when it fails with no message; the other sections still run, and `flow` exits 1.
 Once one section spends gh's hourly rate limit, no section after it makes a gh call.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
-So `flow` needs the swarm binary, as every ported command does; without one, it stops before any section runs.
+So `flow` needs the swarm binary, as every command but `version` and `update` does; without one, it stops before any section runs.
 Before it reads anything, `flow` reads GitHub's two budgets with one `gh api rate_limit`.
 When either has under half its limit left, or the read fails, `flow` exits 1 and makes no other gh call; its line names the budget, what is left and the time it resets, or why the read failed.
 The `outcomes` run inside `flow` reads the budget no more, and neither do the report reads of `next` and `status` or the `_flow-sections` and `_retro-sections` helper entries.
@@ -615,7 +615,7 @@ and are not counted.
 The calls that fetch an installed copy's binary on its first run go to the real `gh`, past the shim, so they are not counted either.
 `bin/gh-shim/gh` runs the shim as the lean `ghshim` binary beside the `swarm` binary, which a git checkout builds and an installed copy fetches with it, so a gh call pays none of the swarm binary's start-up.
 Where no `ghshim` is beside it, as in an installed copy whose release held none or whose download of it failed a check, the swarm binary's `_gh-shim` entry runs the same shim, at a few milliseconds more a call.
-With no binary (an installed copy before its first fetch, or a git checkout's binary built before `bin/ported/_gh-shim` reached it), the shim runs the real `gh` alone: it logs no line and makes no read conditional, so `gh_calls` counts nothing until the binary is there.
+With no binary (an installed copy before its first fetch, or a git checkout before its first build), the shim runs the real `gh` alone: it logs no line and makes no read conditional, so `gh_calls` counts nothing until the binary is there.
 A shim that finds itself as the next gh on PATH (a copy outside a `gh-shim` folder), or that runs 4 shims deep (`SWARM_GH_SHIM_DEPTH`), prints which gh it found and exits 1 at once, instead of starting itself over and over.
 The shim runs the real `gh` with `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` and `AI_AGENT` unset, so a gh that prints hints for an agent session prints none for a swarm call.
 A conditional read (wait-pr's and watch's, below) differs: the shim adds `-i` and, once it holds an ETag, `If-None-Match`, and on a 304 prints the kept output and exits 0, so the caller sees what a plain call prints.

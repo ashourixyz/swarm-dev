@@ -461,16 +461,12 @@ check "with CLAUDE_CODE_USE_BEDROCK=0 and no Foundry flag, neither the key nor a
   "$(var bedrock-off AWS_BEARER_TOKEN_BEDROCK)|$(var bedrock-off ANTHROPIC_DEFAULT_OPUS_MODEL)|$(var bedrock-off ANTHROPIC_DEFAULT_SONNET_MODEL)|$(var bedrock-off ANTHROPIC_DEFAULT_HAIKU_MODEL)|"
 PROVIDER=("${SAVED[@]}")
 # agent_env naming the key as well as the flag being on: the final environment collapses repeats, so
-# count the names agent_env_names itself returns. If someone drops its duplicate check, this goes red.
-# agent_env_names runs the binary's _agent-env-names (cmd/swarm/story_env.go), so agents.sh, sourced
-# alone, gets binary_run's frame as swarm.sh sets it (bin/lib/binary.sh, die, the paths, board_rel and
-# BOARD_IN_REPO), with agent_env its one setting (CONFIG_KEYS), which binary_run hands over.
-# shellcheck disable=SC2016 # the child shell expands $1
-names="$(cd "${p}" && env -u ANTHROPIC_DEFAULT_SONNET_MODEL -u ANTHROPIC_DEFAULT_HAIKU_MODEL AWS_BEARER_TOKEN_BEDROCK=bkey CLAUDE_CODE_USE_BEDROCK=1 CLAUDE_CODE_USE_FOUNDRY=0 ANTHROPIC_DEFAULT_OPUS_MODEL=op-b \
-  bash -c '. "$1/lib/agents.sh"; . "$1/lib/binary.sh"
-    SWARM_HOME="${1%/bin}"; PROJECT_DIR="${PWD}"; BOARD="${PWD}/docs"; BOARD_IN_REPO=0; board_rel() { :; }
-    die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1
-    CONFIG_KEYS=agent_env; CFG_agent_env="AWS_BEARER_TOKEN_BEDROCK"; SRC_agent_env=config; agent_env_names' _ "${SWARM%/*}" 2>&1)"
+# count the names themselves. If someone drops its duplicate check, this goes red.
+# _agent-env-names (cmd/swarm/story_env.go) prints them.
+printf 'agent_env = AWS_BEARER_TOKEN_BEDROCK\n' > "${p}/.claude/swarm/config"
+names="$(cd "${p}" && env -u SWARM_PROJECT -u ANTHROPIC_DEFAULT_SONNET_MODEL -u ANTHROPIC_DEFAULT_HAIKU_MODEL AWS_BEARER_TOKEN_BEDROCK=bkey CLAUDE_CODE_USE_BEDROCK=1 CLAUDE_CODE_USE_FOUNDRY=0 ANTHROPIC_DEFAULT_OPUS_MODEL=op-b \
+  bash "${SWARM}" _agent-env-names 2>&1)"
+: > "${p}/.claude/swarm/config"
 check "agent_env naming AWS_BEARER_TOKEN_BEDROCK with the flag on returns it once, beside the model pin" "1|1" \
   "$(tr ' ' '\n' <<< "${names}" | grep -cx AWS_BEARER_TOKEN_BEDROCK)|$(tr ' ' '\n' <<< "${names}" | grep -cx ANTHROPIC_DEFAULT_OPUS_MODEL)"
 

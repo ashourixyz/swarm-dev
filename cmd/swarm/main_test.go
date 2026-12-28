@@ -227,7 +227,7 @@ func mainRunIn(t *testing.T, dir string, env []string, argv ...string) string {
 	return fmt.Sprintf("%s%sexit %d\n", stdout.String(), stderr.String(), cmd.ProcessState.ExitCode())
 }
 
-// mainPlugin is a plugin folder whose swarm.sh is this tree's, with a marker for wrapper-fixture alone.
+// mainPlugin is a plugin folder whose swarm.sh is this tree's, over this tree's bin/ and no binary.
 func mainPlugin(t *testing.T) string {
 	t.Helper()
 	plugin, err := filepath.EvalSymlinks(t.TempDir())
@@ -238,10 +238,7 @@ func mainPlugin(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(plugin+"/bin/ported", 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(plugin+"/bin/ported/wrapper-fixture", nil, 0o644); err != nil {
+	if err := os.Mkdir(plugin+"/bin", 0o755); err != nil {
 		t.Fatal(err)
 	}
 	des, err := os.ReadDir(bin)
@@ -249,9 +246,6 @@ func mainPlugin(t *testing.T) string {
 		t.Fatal(err)
 	}
 	for _, de := range des {
-		if de.Name() == "ported" {
-			continue
-		}
 		if err := os.Symlink(bin+"/"+de.Name(), plugin+"/bin/"+de.Name()); err != nil {
 			t.Fatal(err)
 		}
@@ -260,9 +254,9 @@ func mainPlugin(t *testing.T) string {
 }
 
 // A direct run of wrapper-fixture prints the frame `swarm.sh wrapper-fixture` prints in the same folder,
-// every form of it, from a parent's leftovers too. If the built frame lost a value, or one differed from
-// what bash hands over, its case goes red.
-func TestMainBuildsBashsFrame(t *testing.T) {
+// every form of it, from a parent's leftovers too. If swarm.sh passed on a
+// SWARMDEV_ name it was given, or set no SWARMDEV_HOME, a case goes red.
+func TestMainBuildsTheFrameUnderSwarmSh(t *testing.T) {
 	root, plugin := mainFixture(t), mainPlugin(t)
 	bash := mainEnv(root, "SWARMDEV_BIN="+os.Args[0])
 	direct := mainEnv(root, "SWARMDEV_HOME="+plugin, "SWARMDEV_BOARD=/stale", "SWARMDEV_CFG_stale=x",
