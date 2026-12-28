@@ -202,8 +202,6 @@ _lead-queue	2	wrong arguments; says so	cmd/swarm/lead_queue.go:leadQueue	cmd/swa
 _lead-merged	0	printed the merged slugs	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
-_lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
-_lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor, claude agents --json, herdr pane process-info) or ran past its bound; says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
 _main-key	0	printed the key a red main is logged under: the repo lower-cased, then the base	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
 _main-key	1	stdout could not take the key; says so	cmd/swarm/fix_reads.go:fixReadsPrint	none
 _main-key	2	not two arguments; says so	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
