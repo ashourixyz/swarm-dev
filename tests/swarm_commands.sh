@@ -17,7 +17,6 @@ _board-rel
 _lead-reads
 _mtime
 _name
-_next-reads
 _pane
 _record-incident
 _restack-children
