@@ -4,7 +4,7 @@ status: ready
 epic: port-frame
 port: true
 depends_on: []
-touches: [cmd/swarm/close.go:record-incident call, cmd/swarm/close.go:api-stopped call, cmd/swarm/tell.go:record-incident call, cmd/swarm/tell.go:api-stopped call, cmd/swarm/tell_check.go:api-stopped call, bin/swarm.sh:dispatch _record-incident, bin/swarm.sh:dispatch _api-stopped, bin/lib/agents.sh:record_incident, bin/lib/agents.sh:api_stopped]
+touches: [cmd/swarm/close.go:record-incident call, cmd/swarm/close.go:api-stopped call, cmd/swarm/tell.go:record-incident call, cmd/swarm/tell.go:api-stopped call, cmd/swarm/tell_check.go:api-stopped call, bin/swarm.sh:dispatch _record-incident, bin/swarm.sh:dispatch _api-stopped, bin/lib/agents.sh:record_incident, bin/lib/agents.sh:api_stopped, "tests/close_arms_test.sh:arm-incident-stops-go cases", "tests/diff_fixtures_close.sh:arm-incident-stops-go cases", "tests/diff_fixtures_tell.sh:arm-incident-stops-go cases", "tests/incidents_test.sh:arm-incident-stops-go cases", "tests/readonly/_api-stopped:arm-incident-stops-go cases", "tests/readonly/_record-incident:arm-incident-stops-go cases", "tests/swarm_commands.sh:arm-incident-stops-go cases", "tests/tell_arms_test.sh:arm-incident-stops-go cases"]
 estimate_lines: 140
 easy: false
 ---

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # events_tail_flow_test.sh — flow's, outcomes' and dataset's events.tsv readers read the outcome
-# through events_outcome.outcome(), so a key=value tail (events_outcome.SEP, then k=v) on every row's
+# without its tail, so a key=value tail (" ~~ ", then k=v) on every row's
 # outcome changes nothing they print. Over the committed fixture (events_tail_helpers.sh), with
 # synthetic events rows for what it lacks and a synthetic agents.tsv, board, session logs,
 # findings.tsv, features.tsv and gh stub, TZ=UTC: flow (every section with a marker in bin/sections/flow/),
@@ -8,7 +8,8 @@
 # reader prints a data row there: cost's per-rung row, features' uses, holds, idle_slots, incidents
 # (a kind with no detail, and its stop under the epic an ok conduct line names), lead_queue and its
 # no-agent table, merges, review_loops' rounds, throughput's builds, outcomes' findings, close cause,
-# ready wait and held columns, dataset's escalations, and touches_rows.ok_events, called alone. An inline `reconcile <slug> ok (reopened)` row (no live log
+# ready wait and held columns, and dataset's escalations. OkEvents, which no command prints, has its
+# check in internal/touchesrows/ok_events_test.go. An inline `reconcile <slug> ok (reopened)` row (no live log
 # holds one) drops lead_queue's no-agent item, and does the same with a tail on it. None of
 # these readers is a predicate: each prints, or returns, what it read.
 set -euo pipefail
@@ -17,7 +18,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 export TZ=UTC
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SWARM="${HERE}/../bin/swarm.sh"; LIB="${HERE}/../bin/lib"
+SWARM="${HERE}/../bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
@@ -25,7 +26,7 @@ trap 'rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=tests/events_tail_helpers.sh
 . "${HERE}/events_tail_helpers.sh"
-SEP="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import events_outcome; print(events_outcome.SEP, end="")' "${LIB}")"
+SEP=" ~~ "   # internal/eventsoutcome's Sep
 TAIL="${SEP}k=v"
 fails=0
 
@@ -92,8 +93,6 @@ swarm() { env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${S
 flow() { swarm flow --since 2026-10-01 --until 2026-10-28; }
 lead_queue() { SWARM_FLOW_SECTIONS=lead_queue flow; }
 dataset() { swarm dataset >/dev/null && cat .swarm/dataset.jsonl; }
-ok_events() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import touches_rows
-for k, v in sorted(touches_rows.ok_events(sys.argv[2]).items()): print(*k, *v, sep="\t")' "${LIB}" .swarm/events.tsv; }
 section() { awk -v h="## $2" '$0 == h { on = 1; next } /^## / { on = 0 } on' <<< "$1"; }
 column() { # <outcomes output> <slug> <column> — that column of the slug's first row
   awk -F'\t' -v s="$2" -v c="$3" 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == c) n = i; next } $2 == s { print $n; exit }' <<< "$1"
@@ -117,7 +116,6 @@ check "the tailed copy ends every row's outcome in ${SEP}k=v" \
 check "flow prints the same over the fixture and its tailed copy" same_output "${P}" "${Q}" flow
 check "outcomes prints the same over the fixture and its tailed copy" same_output "${P}" "${Q}" swarm outcomes
 check "dataset writes the same over the fixture and its tailed copy" same_output "${P}" "${Q}" dataset
-check "touches_rows.ok_events reads the same over the fixture and its tailed copy" same_output "${P}" "${Q}" ok_events
 
 # Each reader prints a row the plain fixture's outcomes make (so the same above is no two empty runs).
 out="$(cd "${P}" && flow)"; rows="$(cd "${P}" && swarm outcomes 2>/dev/null)"
@@ -145,8 +143,6 @@ check "outcomes: zzau's ready wait from its unblock, held 0 after the backlog's 
 check "dataset: zzak's step-up" has "$(cd "${P}" && dataset | python3 -c 'import json, sys
 for l in sys.stdin: print(json.loads(l)["slug"], json.dumps(json.loads(l)["results"]["escalations"]))')" \
   'zzak [{"at": "2026-10-25T23:45:23Z", "from": "opus", "to": "fable", "trigger": "stalled"}]'
-check "ok_events: the hold and report lines, whose outcomes are ok (...)" \
-  test "$(cd "${P}" && ok_events | cut -f1,2 | grep -E '^(hold|report)'$'\t')" = $'hold\tzzan\nreport\tbacklog'
 
 # An inline reconcile <slug> ok (reopened) after zzep's builder closed: the no-agent item its wake
 # would close is dropped, with and without a tail on that row alone (a tail on every row would also

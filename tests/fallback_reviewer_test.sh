@@ -116,22 +116,21 @@ review() {
   rc=0; wait "${pid}" || rc=$?
   took=$((SECONDS - t0)); out="$(cat "${ROOT}/out")"
 }
-# incidents [fields] — the incident lines as "target|outcome" (events_outcome's, without the tail), or
-# with fields, each one's fields() as sorted k=v words.
+# incidents [fields] — the incident lines as "target|outcome" (column 5 up to its first " ~~ "), or
+# with fields, the k=v words after it, sorted.
 incidents() {
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields, outcome
-for r in (l.rstrip("\n").split("\t") for l in open(sys.argv[2])):
+  python3 -c 'import sys
+for r in (l.rstrip("\n").split("\t") for l in open(sys.argv[1])):
     if r[1] == "incident":
-        print(" ".join("%s=%s" % kv for kv in sorted(fields(r).items())) if sys.argv[3] else r[2] + "|" + outcome(r))' \
-    "${SWARM%/*}/lib" "${p}/.swarm/events.tsv" "${1:-}" | no_version
+        outcome, _, tail = r[4].partition(" ~~ ")
+        print(" ".join(sorted(tail.split())) if sys.argv[2] else r[2] + "|" + outcome)' \
+    "${p}/.swarm/events.tsv" "${1:-}" | no_version
 }
 # ended [key] — the last codex-review line's codex= field (codexreview's Review's), how the run ended, or its <key>= field.
 ended() {
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields
-r = [l.rstrip("\n").split("\t") for l in open(sys.argv[2]) if l.split("\t")[1:2] == ["codex-review"]][-1]
-print(fields(r).get(sys.argv[3], "-"))' "${SWARM%/*}/lib" "${p}/.swarm/events.tsv" "${1:-codex}"
+  python3 -c 'import sys
+r = [l.rstrip("\n").split("\t") for l in open(sys.argv[1]) if l.split("\t")[1:2] == ["codex-review"]][-1]
+print(dict(w.partition("=")[::2] for w in r[4].partition(" ~~ ")[2].split()).get(sys.argv[2], "-"))' "${p}/.swarm/events.tsv" "${1:-codex}"
 }
 closed() { if grep -qE '^(pane|tab) close' "${ROOT}/herdr.log"; then echo yes; else echo no; fi; }
 live() { awk '{ print $1 }' "${ROOT}/agents" | tr '\n' ' '; }

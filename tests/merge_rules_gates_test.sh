@@ -282,12 +282,12 @@ refused "dropped lines: the same head as a --board PR" \
   "merge: held: ${URL} (dropped base lines: 1, first docs/stories/s.md: fix: true); ${HELD_TAIL}"
 
 # --- Hold fields: each hold for the user writes its kind as the merge line's hold= field, which flow's
-# merges section counts by; a refusal that is no hold has no field. fields() is events_outcome.py's reader.
-# hold_fields — the key=value fields of the last merge line in events.tsv, space-separated, sorted.
+# merges section counts by; a refusal that is no hold has no field.
+# hold_fields — the key=value fields of the last merge line in events.tsv, the words after column 5's
+# first " ~~ ", space-separated, sorted.
 hold_fields() {
-  awk -F'\t' '$2 == "merge"' "${P}/.swarm/events.tsv" | tail -1 | python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields
-print(" ".join(sorted(k + "=" + v for k, v in fields(sys.stdin.readline().rstrip("\n").split("\t")).items())))' "${SWARM%/*}/lib" | no_version
+  awk -F'\t' '$2 == "merge"' "${P}/.swarm/events.tsv" | tail -1 | python3 -c 'import sys
+print(" ".join(sorted(sys.stdin.readline().rstrip("\n").split("\t")[4].partition(" ~~ ")[2].split())))' | no_version
 }
 fresh; echo '[{"filename":"hooks/x.sh","status":"modified"}]' > "${FX}/files"; merge "${URL}"
 refused "hold field: a protected path" "held: s changes hooks/x.sh, which only the user merges"

@@ -45,19 +45,18 @@ lib_frame() {
   source "${REPO}/bin/lib/binary.sh"
   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
 }
-# incident_fields <events.tsv> [key...] — the fields() of each incident line of events.tsv, as `<outcome kind>
-# <k=v>...` (keys sorted), one line each, keeping only the keys named, else
-# every key but version= (the plugin's own version, on every line swarm.sh writes).
+# incident_fields <events.tsv> [key...] — each incident line of events.tsv as `<outcome kind> <k=v>...`: the
+# outcome is column 5 up to its first " ~~ ", and the k=v words after it are sorted. It keeps only the
+# keys named, else every key but version= (the plugin's own version, on every line swarm.sh writes).
 incident_fields() {
-  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields, outcome
-keep = sys.argv[3:]
-for line in open(sys.argv[2]):
+  python3 -I -c 'import sys
+keep = sys.argv[2:]
+for line in open(sys.argv[1]):
     row = line.rstrip("\n").split("\t")
     if row[1] == "incident":
-        kv = sorted((k, v) for k, v in fields(row).items() if (k in keep if keep else k != "version"))
-        print(" ".join([outcome(row).split(":")[0]] + ["%s=%s" % p for p in kv]))' \
-    "${REPO}/bin/lib" "$@"
+        outcome, _, tail = row[4].partition(" ~~ ")
+        kv = [w for w in sorted(tail.split()) if (w.split("=")[0] in keep if keep else not w.startswith("version="))]
+        print(" ".join([outcome.split(":")[0]] + kv))' "$@"
 }
 
 # --- swarm.sh wait, driven from outside. herdr and claude (tests/claude_stub.sh) are stubs on PATH.

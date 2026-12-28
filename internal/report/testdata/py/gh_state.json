@@ -1,0 +1,34 @@
+[
+ {
+  "name": "report.py's gh then the Go GH",
+  "before": {
+   "state": "",
+   "gh": ""
+  },
+  "result": {
+   "result": "null",
+   "error": "gh api first: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+   "limit": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID."
+  },
+  "after": {
+   "state": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.\n",
+   "gh": "[api][first]\n"
+  }
+ },
+ {
+  "name": "the Go GH then report.py's gh",
+  "before": {
+   "state": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.\n",
+   "gh": "[api][first]\n"
+  },
+  "result": {
+   "result": "null",
+   "error": "gh api second: not tried: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+   "limit": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID."
+  },
+  "after": {
+   "state": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.\n",
+   "gh": "[api][first]\n"
+  }
+ }
+]

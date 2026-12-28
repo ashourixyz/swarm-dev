@@ -12,7 +12,8 @@ import (
 // If Session took an argv of another shape, dropped a check of one of its words, or read its lines
 // otherwise than bash's read loop did, a case here would go red. Each want is what bash's
 // restart_session printed for the same file on macOS's bash 3.2 ({dir} the resume folder), and ok
-// its exit status 0.
+// its exit status 0. The binary form's cases, from "the binary's form" on, have no recording: no bash
+// read that form.
 func TestSession(t *testing.T) {
 	for _, c := range []struct {
 		name, argv, want string
@@ -21,7 +22,7 @@ func TestSession(t *testing.T) {
 		{"resume_file's shape", "python3\n-I\n{dir}/s0.py\nclaude\n--resume\ns1\n--model\nsonnet\n", "s1", true},
 		{"six lines", "python3\n-I\n{dir}/s0.py\nclaude\n--resume\nab-12-CD\n", "ab-12-CD", true},
 		// Recorded on macOS's bash 3.2 but this one: 3.2's read cut the line at the NUL (s), where bash 5's
-		// drops it, and Session, as upgradeclosed's read of the same file, follows bash 5.
+		// drops it, and Session, which upgradeclosed runs too, follows bash 5.
 		{"a NUL dropped", "python3\n-I\n{dir}/s0.py\nclaude\n--resume\ns\x00x\n", "sx", true},
 		{"too short", "python3\n-I\n{dir}/s0.py\nclaude\n--resume\n", "", false},
 		{"another program", "python3\n-E\n{dir}/s0.py\nclaude\n--resume\ns1\n", "", false},
@@ -30,6 +31,17 @@ func TestSession(t *testing.T) {
 		{"an id with a slash", "python3\n-I\n{dir}/s0.py\nclaude\n--resume\ns/1\n", "", false},
 		{"an empty id", "python3\n-I\n{dir}/s0.py\nclaude\n--resume\n\n", "", false},
 		{"no last newline", "python3\n-I\n{dir}/s0.py\nclaude\n--resume\ns1", "", false},
+		{"the binary's form", "/plug/swarm\n_restore\n{dir}/s0.restore\nclaude\n--resume\ns1\n--model\nsonnet\n", "s1", true},
+		{"the binary's form in six lines", "/a b/swarm\n_restore\n{dir}/s0.restore\nclaude\n--resume\nab-12-CD\n", "ab-12-CD", true},
+		{"the binary's form with another entry", "/plug/swarm\n_resume-file\n{dir}/s0.restore\nclaude\n--resume\ns1\n", "", false},
+		{"the binary's form with a relative binary", "swarm\n_restore\n{dir}/s0.restore\nclaude\n--resume\ns1\n", "", false},
+		{"the binary's form with a data file elsewhere", "/plug/swarm\n_restore\n/elsewhere/s0.restore\nclaude\n--resume\ns1\n", "", false},
+		{"the binary's form with another session's data file", "/plug/swarm\n_restore\n{dir}/s9.restore\nclaude\n--resume\ns1\n", "", false},
+		{"the binary's form with a .py", "/plug/swarm\n_restore\n{dir}/s0.py\nclaude\n--resume\ns1\n", "", false},
+		{"python3 with a data file", "python3\n-I\n{dir}/s0.restore\nclaude\n--resume\ns1\n", "", false},
+		{"the binary's form with another command", "/plug/swarm\n_restore\n{dir}/s0.restore\nclaude\n--continue\ns1\n", "", false},
+		{"the binary's form with an id with a slash", "/plug/swarm\n_restore\n{dir}/s0.restore\nclaude\n--resume\ns/1\n", "", false},
+		{"the binary's form too short", "/plug/swarm\n_restore\n{dir}/s0.restore\nclaude\n--resume\n", "", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()

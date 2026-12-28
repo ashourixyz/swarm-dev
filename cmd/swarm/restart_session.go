@@ -7,8 +7,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/restart"
 )
 
-// restartSessionNone is _restart-session's exit code for a resume command that is missing or not the
-// shape resume_file writes.
+// restartSessionNone is _restart-session's exit code for a resume command that is missing or in
+// neither form restart.Session reads.
 const restartSessionNone = 1
 
 func init() {
@@ -20,8 +20,8 @@ func init() {
 // restartSessionCmd is the _restart-session entry, which bash's restart_session runs as `binary_run
 // _restart-session <session>`. It prints the --resume id of session's resume command in the frame's
 // RESUME_DIR (restart.Session) and exits 0, or prints nothing and exits restartSessionNone when that
-// file is missing or not resume_file's shape. It writes nothing. With any other number of arguments, or
-// no RESUME_DIR in the frame, it exits exitUsage with one line.
+// file is missing or in neither form Session reads. It writes nothing. With any other number of
+// arguments, or no RESUME_DIR in the frame, it exits exitUsage with one line.
 func restartSessionCmd(c *call) int {
 	if len(c.args) != 1 {
 		return c.die(exitUsage, "_restart-session takes <session>, and was given "+

@@ -1,0 +1,190 @@
+{
+ "agent_name_max": 32,
+ "phases": [
+  "building",
+  "ci",
+  "review_wait",
+  "fixing",
+  "merge_wait"
+ ],
+ "pr_key": [
+  "owner/repo#12",
+  "owner/repo#12",
+  "c/d#7",
+  "a/b#5",
+  "o/r#١٢",
+  "o/r#12٣4",
+  "github.com/a/b/c/pull/1",
+  "github.com/A B/C/pull/1",
+  "github.com/A\u00a0B/C/pull/1",
+  "github.com/A/B/pull",
+  "owner/repo#34",
+  "owner/repo#34",
+  "owner/repo#34",
+  "owner/repo#٣٤",
+  "Owner/Repo #34",
+  "owner/repo#34",
+  "a/b#c#1",
+  "#1",
+  "https://example.com/x",
+  "https://example.com/x",
+  "x ",
+  "plain",
+  "plain",
+  "",
+  "i\u0307stanbul/repo#1",
+  "οδος/ρς#2",
+  "ασα/b#3",
+  "α'ς/b#3",
+  "α'σ'α/b#3",
+  "σ/b#3",
+  "k/r#4",
+  "ǆungla/repo#5"
+ ],
+ "agent_name": [
+  "go-report-text",
+  "go_report",
+  "caf-",
+  "i-nci",
+  "kelvin",
+  "s123abc",
+  "s",
+  "s-x",
+  "s_x",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "s-------------------------------",
+  "s-bc",
+  "a-b-c",
+  "x-",
+  "s-go",
+  "s----",
+  "abababababababababababababababi-"
+ ],
+ "cut_records": [
+  {
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+   "short": "short"
+  },
+  {
+   "s-": null
+  },
+  {
+   "i-": null
+  },
+  {
+   "k": null
+  },
+  {
+   "abc": null,
+   "other": "other"
+  },
+  {
+   "x": "x"
+  },
+  {}
+ ],
+ "step_up": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  [
+   "stalled",
+   "sonnet",
+   "opus"
+  ],
+  [
+   "stalled",
+   "opus",
+   "sonnet"
+  ],
+  [
+   "findings-3",
+   "a",
+   "b)"
+  ],
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  [
+   "ci-red-2",
+   "é",
+   "ü"
+  ],
+  null
+ ],
+ "escalate": [
+  true,
+  true,
+  false,
+  false,
+  false,
+  true,
+  false,
+  true,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  true,
+  false
+ ],
+ "control": [
+  "plain",
+  "tabhere",
+  "nulusdelc1end\u00a0nbsp",
+  "é\u200bzw",
+  ""
+ ],
+ "merge_time": [
+  "1795514400000000 0 2026-11-25",
+  "1795516200000000 0 2026-11-25",
+  "1795494600000000 19800 2026-11-24",
+  "1795554000000000 -39600 2026-11-25",
+  "1795514400000000 0 2026-11-25",
+  null,
+  null,
+  "1795514400000000 0 2026-11-25",
+  "1795514400000000 0 2026-11-25",
+  "1795510800123000 3600 2026-11-24",
+  "1795525200123456 -10800 2026-11-25",
+  "1795428001000000 86399 2026-11-24",
+  null,
+  "1795510770000000 3630 2026-11-24",
+  "1795518000000000 -3600 2026-11-25",
+  "1795514400000000 0 2026-11-25",
+  "1709200800000000 0 2024-03-01",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ]
+}
