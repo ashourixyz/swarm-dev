@@ -537,6 +537,340 @@ So each fixture that starts, resumes or upgrades a Claude agent writes a `.resto
 \ No newline at end of file
 ```
 
+## clash_agent_own files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_agent_own file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_agent_own file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"clash-start-with-a-slug-past-the","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## clash_agent_own calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"clash-start-with-a-slug-past-the\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"clash-start-with-a-slug-past-the\"\}\}
+```
+
+## clash_conduct_own files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_conduct_own file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_conduct_own file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"conduct-clash-epic-past-the-cut-","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## clash_restart_apart files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_restart_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_restart_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"clash-start-with-a-slug-past-the","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## clash_resume_apart files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_resume_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_resume_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"clash-start-with-a-slug-past-the","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## clash_review_agent_apart files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_review_agent_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_review_agent_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"review-clash-start-with-a-slug-p","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## clash_step_up_apart files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_step_up_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_step_up_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"clash-start-with-a-slug-past-the","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## clash_story_apart files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_story_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## clash_story_apart file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"clash-start-with-a-slug-past-the","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## close_stepped_up files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## close_stepped_up file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## close_stepped_up file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"su","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## close_stepped_up file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## close_stepped_up calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model fable --effort xhigh --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"su\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model fable --effort xhigh --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"su\"\}\}
+```
+
+## codex_fallback_project_brief files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## codex_fallback_project_brief file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## codex_fallback_project_brief file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"fallback-s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## codex_fallback_project_brief file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## codex_fallback_project_brief calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"fallback-s\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"fallback-s\"\}\}
+```
+
+## codex_review_fallback_findings files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## codex_review_fallback_findings file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## codex_review_fallback_findings file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"fallback-s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## codex_review_fallback_findings file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## codex_review_fallback_findings calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"fallback-s\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"fallback-s\"\}\}
+```
+
 ## conduct_body files
 
 ```diff
@@ -904,6 +1238,220 @@ So each fixture that starts, resumes or upgrades a Claude agent writes a `.resto
 ```diff
 -herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id 00000000-0000-4000-8000-0000000000a1 -- python3 -I <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000a1.py claude --resume 00000000-0000-4000-8000-0000000000a1 --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"review-s\"\}\}
 +herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id 00000000-0000-4000-8000-0000000000a1 -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000a1.restore claude --resume 00000000-0000-4000-8000-0000000000a1 --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"review-s\"\}\}
+```
+
+## next_report_in_review files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.py
++written <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.restore
+```
+
+## next_report_in_review file:<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.restore
+```
+
+## next_report_in_review file:<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"conduct-e","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## next_report_in_review calls:fg
+
+```diff
+-herdr pane report-agent w:new --source swarm --agent claude --state idle --seq <seq> --agent-session-id 00000000-0000-4000-8000-0000000000f1 -- python3 -I <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.py claude --resume 00000000-0000-4000-8000-0000000000f1 --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"conduct-e\"\}\}
++herdr pane report-agent w:new --source swarm --agent claude --state idle --seq <seq> --agent-session-id 00000000-0000-4000-8000-0000000000f1 -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.restore claude --resume 00000000-0000-4000-8000-0000000000f1 --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"conduct-e\"\}\}
+```
+
+## next_report_started files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.py
++written <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.restore
+```
+
+## next_report_started file:<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.restore
+```
+
+## next_report_started file:<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"conduct-f","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## next_report_started calls:fg
+
+```diff
+-herdr pane report-agent w:new --source swarm --agent claude --state idle --seq <seq> --agent-session-id 00000000-0000-4000-8000-0000000000f1 -- python3 -I <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.py claude --resume 00000000-0000-4000-8000-0000000000f1 --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"conduct-f\"\}\}
++herdr pane report-agent w:new --source swarm --agent claude --state idle --seq <seq> --agent-session-id 00000000-0000-4000-8000-0000000000f1 -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-0000000000f1.restore claude --resume 00000000-0000-4000-8000-0000000000f1 --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"conduct-f\"\}\}
+```
+
+## overlap_plain_warns files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## overlap_plain_warns file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## overlap_plain_warns file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## overlap_strict_pass files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## overlap_strict_pass file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## overlap_strict_pass file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## project_rules_fallback files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## project_rules_fallback file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## project_rules_fallback file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"fallback-s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## project_rules_fallback file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## project_rules_fallback calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"fallback-s\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"fallback-s\"\}\}
+```
+
+## project_rules_fallback_no_rules files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## project_rules_fallback_no_rules file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## project_rules_fallback_no_rules file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"fallback-s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<root>/norules/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## project_rules_fallback_no_rules file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## project_rules_fallback_no_rules calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"fallback-s\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"fallback-s\"\}\}
 ```
 
 ## restart_body files
@@ -1376,6 +1924,190 @@ So each fixture that starts, resumes or upgrades a Claude agent writes a `.resto
 ```diff
 -herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"review-s\"\}\}
 +herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"review-s\"\}\}
+```
+
+## stall_reads files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## stall_reads file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
+```
+
+## stall_reads_bg files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_bg file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_bg file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## stall_reads_bg file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_bg calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
+```
+
+## stall_reads_sign files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_sign file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_sign file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## stall_reads_sign file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_sign calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
+```
+
+## stall_reads_test files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_test file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_test file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## stall_reads_test file:<root>/h/log
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## stall_reads_test calls:fg
+
+```diff
+-herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
++herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
 ```
 
 ## start_conduct files
@@ -2194,6 +2926,60 @@ So each fixture that starts, resumes or upgrades a Claude agent writes a `.resto
 +herdr pane report-agent w:1 --source swarm --agent claude --state idle --seq <seq> --agent-session-id 00000000-0000-4000-8000-000000000001 -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/00000000-0000-4000-8000-000000000001.restore claude --resume 00000000-0000-4000-8000-000000000001 --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"gl1\"\}\}
 ```
 
+## story_refuse_retry_pane files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## story_refuse_retry_pane file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## story_refuse_retry_pane file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
+## story_refuse_retry_unlisted files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## story_refuse_retry_unlisted file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## story_refuse_retry_unlisted file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
+```
+
 ## story_stacked_body files
 
 ```diff
@@ -2401,6 +3187,33 @@ So each fixture that starts, resumes or upgrades a Claude agent writes a `.resto
 ```diff
 -herdr pane report-agent w:2 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- python3 -I <root>/claude-config/swarm-dev/resume/<uuid-1>.py claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
 +herdr pane report-agent w:2 --source swarm --agent claude --state idle --seq <seq> --agent-session-id <uuid-1> -- env <tree>/swarm _restore <root>/claude-config/swarm-dev/resume/<uuid-1>.restore claude --resume <uuid-1> --model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings \{\"env\":\{\"SWARM_AGENT\":\"s\"\}\}
+```
+
+## story_strict_body files
+
+```diff
+-written <root>/claude-config/swarm-dev/resume/<uuid-1>.py
++written <root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## story_strict_body file:<root>/claude-config/swarm-dev/resume/<uuid-1>.argv
+
+```diff
+-python3
+--I
+-<root>/claude-config/swarm-dev/resume/<uuid-1>.py
++env
++<tree>/swarm
++_restore
++<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+```
+
+## story_strict_body file:<root>/claude-config/swarm-dev/resume/<uuid-1>.restore
+
+```diff
+^
++{"keep":["ANTHROPIC_MODEL","ANTHROPIC_SMALL_FAST_MODEL","ANTHROPIC_VERTEX_PROJECT_ID","AWS_PROFILE","AWS_REGION","CLAUDE_CODE_USE_BEDROCK","CLAUDE_CODE_USE_FOUNDRY","CLAUDE_CODE_USE_VERTEX","CLAUDE_CONFIG_DIR","CLAUDE_PROJECTS_DIR","CLOUD_ML_REGION","CODEX_HOME","DBUS_SESSION_BUS_ADDRESS","FX_TOKEN","GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","GIT_SSH_COMMAND","GNUPGHOME","HERDR_BIN_PATH","HERDR_ENV","HERDR_PANE_ID","HERDR_SOCKET_PATH","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HOME","HTTPS_PROXY","HTTP_PROXY","LANG","LOGNAME","NODE_EXTRA_CA_CERTS","NO_PROXY","PATH","SSH_AUTH_SOCK","SSL_CERT_FILE","TERM","TMPDIR","USER","http_proxy","https_proxy","no_proxy"],"prefixes":["LC_","SWARM_","XDG_"],"pane":["HERDR_PANE_ID","HERDR_TAB_ID","HERDR_WORKSPACE_ID","HERDR_SOCKET_PATH","HERDR_BIN_PATH"],"project":"<root>/proj","resume":"<root>/claude-config/swarm-dev/resume/<uuid-1>.argv","shell":"/bin/zsh","zdotdir":"<root>/claude-config/swarm-dev/resume/<uuid-1>.zdotdir","zshenv":"__swarm_path=\"${PATH}\"","zprofile":"[[ -z \"${__swarm_path}\" ]] || export PATH=\"${__swarm_path}\"","gh_caller":"s","gh_log":"<root>/proj/.swarm/gh-calls.tsv","gh_shim":"<tree>/bin/gh-shim"}
+\ No newline at end of file
 ```
 
 ## tell_ladder_step_up files
