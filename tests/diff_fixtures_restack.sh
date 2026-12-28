@@ -148,7 +148,7 @@ fx_restack_body() {
   rst_project
   rst_child a 11 "Merge after ${RCN_URL}/1"
   rst_push
-  FX_EXPECT="restack: a ${RCN_URL}/11 (parent p merged) has no builder to tell"
+  FX_EXPECT="restack: a ${RCN_URL}/11 (parent p merged) has no builder to tell, so wait --lead lists it"
   FX_CALLS=("gh pr list" "herdr agent list")
   [[ -f "${TREE}/bin/ported/reconcile" ]] || return 0
   oc_frame "${ROOT}/restack-frame.env" reconcile
