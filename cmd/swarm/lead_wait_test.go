@@ -564,6 +564,9 @@ func TestLeadWaitOtherForms(t *testing.T) {
 // nohup ... & gave it: this goes red.
 func TestLeadWaitFixRunStarts(t *testing.T) {
 	f := newLeadWaitTestFix(t)
+	// The fix run reads the process list through ps on PATH, and waits while any process on the machine
+	// runs a swarm.sh merge of an o/r PR, as other tests' do: a ps of the test's own shows no merge.
+	writeExecutable(t, filepath.Join(f.bin, "ps"), "#!/bin/sh\necho '1 /sbin/launchd'\n")
 	sha := strings.Repeat("a", 40)
 	nextTestWrite(t, f.path(".swarm/lead/bases"), "o/r main "+sha+" red 100\n")
 	w, _, _, _ := f.deps(t, nil)
