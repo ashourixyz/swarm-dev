@@ -47,7 +47,7 @@ const (
 	promptPaneThen = "herdr pane close "
 )
 
-// SleepStop is what lead_sleep_exit takes for a sleep or outage stop.
+// SleepStop is what lead_sleep_exit (internal/leadstart's SleepExit) takes for a sleep or outage stop.
 type SleepStop struct {
 	Name     string // the agent
 	Stop     string // the time of its newest own work: its key past the status

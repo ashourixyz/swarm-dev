@@ -81,7 +81,7 @@ func (e *RateLimitError) Error() string {
 // The rest are the closes other packages own. CloseBuilder is close_agent <slug>: kept is
 // CLOSE_PANE_KEPT, and the error its die. ClearBuild is clear_build <slug> <why> <prs>. Shut is
 // shut_agent, its error a die of close_panes'. Archive is archive_session. CloseWhenIdle starts
-// close_when_idle's waiter and gives its exit code. Out and Err are bash's stdout and stderr.
+// the waiter that closes the pane (idleclose.Start) and gives the start's exit code. Out and Err are bash's stdout and stderr.
 type BuildDeps struct {
 	FM                  frontmatter.Reader
 	ReposDir            string

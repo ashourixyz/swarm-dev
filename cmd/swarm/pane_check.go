@@ -40,7 +40,8 @@ const (
 )
 
 func init() {
-	// bash's pane_check, stop_kind, pane_stop and stop_id (bin/lib/agents.sh) run them.
+	// bash's stop_kind (bin/lib/agents.sh) runs _stop-kind. The other three have no bash caller left (status,
+	// the wait and wait --lead's resume run their code in process), and their tests and fixtures run them.
 	register("_pane-check", entry{needsFrame: true, run: paneCheckCaught(paneCheckRun)})
 	register("_stop-kind", entry{needsFrame: true, run: paneCheckCaught(paneCheckStopKind)})
 	register("_pane-stop", entry{run: paneCheckStop})
@@ -65,7 +66,11 @@ func paneCheckCaught(run func(c *call) int) func(c *call) int {
 // pane_line, each empty for none, and exits 0. It writes the pane's record and logs a new stop's
 // incident. Bad arguments, a waitEnvStarted that is no time or a frame it cannot read exits
 // exitUsage with one line, before any read.
-func paneCheckRun(c *call) int {
+func paneCheckRun(c *call) int { return paneCheckRunWith(c, os.LookupEnv) }
+
+// paneCheckRunWith is paneCheckRun with the agent list's file, the report's deadline and its skip file
+// read through lookup: status (status_arms.go) hands it its own run's.
+func paneCheckRunWith(c *call, lookup lookupEnv) int {
 	n := len(c.args)
 	if n < paneCheckMin || n > paneCheckMax {
 		return c.die(exitUsage, "_pane-check takes <name> <pane> [<sum> [<seen> <seen sum>]], and was given "+strconv.Itoa(n)+" argument(s)")
@@ -73,7 +78,7 @@ func paneCheckRun(c *call) int {
 	a := make([]string, paneCheckMax)
 	copy(a, c.args)
 	r := panecheck.Read{Name: a[0], Target: a[1], ResumedSum: a[2], SeenSum: a[4]} // outcome-scan: ok the entry's arguments, not a file's columns
-	d, err := paneCheckDeps(c, os.LookupEnv)
+	d, err := paneCheckDeps(c, lookup)
 	if err == nil {
 		r.Seen, err = paneCheckEpoch("<seen>", a[3])
 	}
@@ -95,11 +100,15 @@ func paneCheckRun(c *call) int {
 // model-error and exits 0 when the agent's turn ended on that `API Error` line (panecheck's StopKind),
 // else prints nothing and exits paneCheckNone. It writes nothing but a report's skip file. Bad arguments,
 // or a frame it cannot read, exits exitUsage with one line.
-func paneCheckStopKind(c *call) int {
+func paneCheckStopKind(c *call) int { return paneCheckStopKindWith(c, os.LookupEnv) }
+
+// paneCheckStopKindWith is paneCheckStopKind with the report read through lookup, as paneCheckRunWith
+// reads it: next's stop (next.go) hands it its own run's.
+func paneCheckStopKindWith(c *call, lookup lookupEnv) int {
 	if len(c.args) != paneCheckKindArgs {
 		return c.die(exitUsage, "_stop-kind takes <name> <pane>, and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	d, err := paneCheckDeps(c, os.LookupEnv)
+	d, err := paneCheckDeps(c, lookup)
 	if err != nil {
 		return c.die(exitUsage, "_stop-kind: "+err.Error())
 	}
@@ -166,8 +175,8 @@ func paneCheckDeps(c *call, lookup lookupEnv) (panecheck.Deps, error) {
 	}, nil
 }
 
-// paneCheckReport is herdr as bash's _next-reads arm wraps it for its readers: the agent list is the one
-// list the report read, and a pane read runs until the report's deadline.
+// paneCheckReport is herdr as next and status read a pane in a report: the agent list is the one list
+// the report read, and a pane read runs until the report's deadline.
 type paneCheckReport struct {
 	iface.AgentRunner
 	store  iface.Store
@@ -176,8 +185,9 @@ type paneCheckReport struct {
 	window reportwindow.Window
 }
 
-// paneCheckHerdr is herdr itself, each call in a process group its cut kills whole, or, in a run the _next-reads arm started, which hands it the list's
-// file and the deadline in the variables it was given, herdr through paneCheckReport.
+// paneCheckHerdr is herdr itself, each call in a process group its cut kills whole, or, where lookup
+// names the list's file and the deadline (next's and status's own reads, or a run whose environment
+// holds them), herdr through paneCheckReport.
 func paneCheckHerdr(c *call, lookup lookupEnv) iface.AgentRunner {
 	h := paneCheckReport{AgentRunner: herdr.Runner{Group: true, Ctx: c.readCtx()}, store: c.store}
 	h.agents, h.listed = lookup(nextArmsAgentsEnv)

@@ -9,6 +9,11 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/restack"
 	"github.com/redscaresu/swarm-dev/internal/tell"
 )
+import "github.com/redscaresu/swarm-dev/internal/idleclose"
+
+// The rules reconcile's and review's Go call and do not own: the restack, a dispatch arm of bin/swarm.sh
+// run through bridge(), and the pull and the close waiter's start, which are Go now. What each prints goes
+// to the call's stdout and stderr, and a func gives its exit code. The arm goes when its rule is Go.
 
 // What reconcile's and review's Go call that was a dispatch arm of bin/swarm.sh. The restack and the pull
 // run in this process. The close's start is a bash rule still, run through bridge(): what its arm prints
@@ -47,9 +52,25 @@ func reconcileArmsRestack(r *reconcileRun, d restack.Deps) restack.Deps {
 // printed here.
 func reconcileArmsPull(c *call) (code int, why string) { return pullBoard(c) }
 
-// reconcileArmsCloseIdleStart is close_when_idle <name> <pane> <pid> (bin/lib/lifecycle.sh): it starts
-// the waiter that closes pane once pid has exited and name's turn has ended. pid is the process the
-// waiter waits on, the command that runs now, never the arm's own swarm.sh, which exits at once.
+// reconcileArmsCloseIdleStart starts the waiter that closes pane once pid has exited and name's turn has
+// ended (idleclose.Start), from the project's root, never this command's folder: a merge run in the
+// story's worktree removes that worktree (internal/clearbuild) right after, and from a deleted folder
+// `claude agents` fails, so every poll would read unknown and the pane would never close. A call whose
+// context has ended starts nothing. A frame without the close fields exits exitUsage.
 func reconcileArmsCloseIdleStart(c *call, name, pane string, pid int) int {
-	return c.bridge("close-idle-start", name, pane, strconv.Itoa(pid))
+	if c.readCtx().Err() != nil {
+		return bridgeCutExit
+	}
+	dir, err := c.frame.closingDir()
+	if err != nil {
+		return c.die(exitUsage, err.Error())
+	}
+	secs, err := c.frame.frameStartField(frameEnvCloseIdleSeconds)
+	if err != nil {
+		return c.die(exitUsage, err.Error())
+	}
+	return idleclose.Start(idleclose.StartDeps{Store: c.store, Out: c.stdout, Err: c.stderr, Dir: dir, IdleSecs: secs,
+		Run: func(log string, args ...string) (int, error) {
+			return c.bridgeOrphan(log, c.frame.project, "_close-when-idle", args...)
+		}}, name, pane, pid)
 }

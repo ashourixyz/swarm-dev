@@ -15,12 +15,12 @@ const oldVersionArgs = 5
 const oldVersionIndent = "  "
 
 func init() {
-	// bash's upgrade_status (bin/lib/lifecycle.sh), which swarm.sh status runs, runs it.
+	// status runs it in process (status_arms.go), and its fixtures run the entry.
 	register("_old-version", entry{needsFrame: true, run: oldVersion})
 }
 
-// oldVersion is the _old-version entry, which upgrade_status runs as
-// `binary_run _old-version <state> <events.tsv> <agents> <agents.tsv> <sessions>`. <agents> is
+// oldVersion is the _old-version entry,
+// `_old-version <state> <events.tsv> <agents> <agents.tsv> <sessions>`. <agents> is
 // herdr's agent list and <sessions> the text of `claude agents --json`, as status read them, "" for
 // a failed read. It prints oldversion.Lines over the frame's plugin root, each indented under the
 // Agents rows, and exits 0; with none it prints nothing. It writes nothing. When Lines fails it prints

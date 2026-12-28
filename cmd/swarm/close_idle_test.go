@@ -160,7 +160,7 @@ func (r *closeIdleRig) pidFile(name string) bool {
 }
 
 // A retired review pane whose session reads idle is closed, and the waiter's pid file goes only when
-// it holds the parent's pid (the swarm.sh close_when_idle wrote $$ of): if the waiter compares it with
+// it holds the parent's pid (the swarm.sh whose pid idleclose's Start wrote): if the waiter compares it with
 // its own pid, or closes nothing, this goes red.
 func TestCloseIdleClosesRetiredPane(t *testing.T) {
 	for _, c := range []struct {

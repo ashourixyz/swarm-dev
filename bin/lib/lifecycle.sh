@@ -133,7 +133,9 @@ pane_closed() { binary_run _pane-closed "$@"; }
 # LabelRecord) reads it.
 label_record() { binary_run _label-record "$1" "$2"; }
 
-# CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
+# What the waiter that closes a finished pane reads (cmd/swarm's reconcileArmsCloseIdleStart starts it as
+# swarm.sh _close-when-idle, and internal/idleclose holds both), which binary_run hands the binary.
+# CLOSE_IDLE_SECONDS: how long it waits for a retired review agent's turn to end
 # (a conductor's, and the lead's collect of it) once the command that started the wait has exited,
 # before it leaves the pane open (under 30 minutes, so a stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
 # first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
@@ -142,35 +144,6 @@ CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
 CLOSE_CMD_SECONDS=1200
 CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
 CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
-
-# close_when_idle <name> <pane> [pid] — close <pane> once the command running now has exited, where closing
-# it now would kill that command, and once <name>'s turn has ended. <name> is either herdr's name for
-# review-<slug>, which reconcile or review's hand-over just retired because that command (a swarm.sh
-# merge in its pane, or its reconcile; or the swarm.sh review that hands the PR to the user) runs
-# there, or a conductor, conduct-<epic>, whose Finish PR a swarm.sh merge
-# --board just landed (cmd/swarm/merge.go), maybe from the conductor's own pane. So it starts the waiter,
-# swarm.sh _close-when-idle (the binary's, internal/idleclose), detached: nohup, in a
-# session of its own (setsid), so closing the pane does not end it, pinned to this project, and given
-# [pid], the process of the command running now, or $$, this swarm.sh's, without one: the Go gives its
-# own swarm.sh's pid through the _close-idle-start arm, whose $$ exits at once. It runs from PROJECT_DIR, not this command's cwd: a merge run
-# in the story's worktree removes that worktree (internal/clearbuild) right after, and from a deleted
-# directory `claude agents` fails, so every poll would read unknown and the pane would never close.
-# Its output goes to CLOSING_DIR/<name>.log, never to this
-# command's, so the agent's Bash call does not wait on it; its pid goes to CLOSING_DIR/<name>.pid.
-# What it will do is said; a CLOSING_DIR it cannot make is said, and the pane stays open.
-close_when_idle() {
-  local how="close it with swarm.sh tidy --yes once it is done" when=" and its turn has ended"
-  if [[ "$1" == conduct-* ]]; then
-    how="close it with swarm.sh close $1 once it is idle"
-    when=", its turn has ended and the lead has collected it (collect's swarm.sh close $1, refused or not)"
-  fi
-  mkdir -p "${CLOSING_DIR}" 2>/dev/null \
-    || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; ${how}"; return 0; }
-  SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.chdir(os.environ["SWARM_PROJECT"]); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "${3:-$$}" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
-  echo "$!" > "${CLOSING_DIR}/$1.pid"
-  echo "$1 closes once this command has exited${when}; if that has not happened ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
-}
 
 # init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
 # project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
@@ -422,145 +395,9 @@ manual_slug() {
 # comes back in manual mode, and drops the mark. binary_run hands it to the binary.
 LEAD_MANUAL="${LEAD_DIR}/manual"
 
-# LEAD_RESUME: wait --lead's resumes of agents whose turn the machine's sleep cut off (wait_lead_resume),
-# one set of files an agent: <agent>.md, the text its tell sends; <agent>.out, that tell's output;
-# <agent>.pid, its pid, the stop it resumes and the pane read's sleep_sum; and <agent>.lock, held
-# while a resume is started.
-LEAD_RESUME="${LEAD_DIR}/resume"
-# SLEEP_RESUME_MSG: what wait_lead_resume tells the agent.
-SLEEP_RESUME_MSG="wait --lead: the machine this swarm runs on went to sleep mid-response, which cut your last turn off, so what it printed may be incomplete. Before you repeat any step, check again the state you were acting on (the files, the branch, the PR and its checks), then carry on from where you stopped."
-# OUTAGE_RESUME_MSG: what it tells an agent whose turn ended on a network error (the outage kind).
-OUTAGE_RESUME_MSG="wait --lead: your last turn ended on a network error, as the machine this swarm runs on could not reach the API; it answers again now. Before you repeat any step, check again the state you were acting on (the files, the branch, the PR and its checks), then carry on from where you stopped."
-# wait_lead_resume <agent> <stop> <sum> [<kind>] — _prompt-lines' resume of <agent>, whose turn ended on Claude
-# Code's "API Error: Your computer went to sleep mid-response" (its sleep kind), or on a network error
-# once the network answers (<kind> outage), <stop> the time of its
-# newest own work (its .swarm/lead/stuck key past the status) and <sum> the pane read's sleep_sum: write
-# SLEEP_RESUME_MSG (OUTAGE_RESUME_MSG for an outage) and the time to LEAD_RESUME/<agent>.md and run
-# `swarm.sh tell <agent> resume` with it, detached in a session of its own, so the poll never
-# waits on it. The tell logs its own tell:resume line. Under <agent>'s lock (mkdir, tried once), as two
-# polls overlap while a new wait --lead takes over: while the last such tell still runs (its pid alive),
-# it starts none, and succeeds only when that tell was for <stop>. One that has ended succeeds too, starting
-# none, when it was for <stop> and the same stop (same_sleep): a poll that overlapped it read the same
-# stop. A new stop after a resume ends the turn that resume's prompt began, so its sum differs even when
-# that turn wrote no own work. False, starting nothing, when the lock
-# is held, a tell for an earlier stop still runs, or the file cannot be written: the lead's line then
-# names the tell to run.
-wait_lead_resume() {
-  local f="${LEAD_RESUME}/$1" lock="${LEAD_RESUME}/$1.lock" pid="" stop="" psum="" rc=1 msg="${SLEEP_RESUME_MSG}"
-  [[ "${4:-}" != outage ]] || msg="${OUTAGE_RESUME_MSG}"
-  mkdir -p "${LEAD_RESUME}" 2>/dev/null || return 1
-  perl -e 'mkdir shift or exit 1' "${lock}" 2>/dev/null || return 1
-  read -r pid stop psum 2>/dev/null < "${f}.pid" || { pid=""; stop=""; psum=""; }
-  if [[ "${pid}" =~ ^[0-9]+$ ]] && kill -0 "${pid}" 2>/dev/null; then [[ "${stop}" != "$2" ]] || rc=0
-  elif [[ "${pid}" =~ ^[0-9]+$ && "${stop}" == "$2" ]] && same_sleep "${psum}" "$3"; then rc=0
-  elif printf '%s (%s)\n' "${msg}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${f}.md" 2>/dev/null; then
-    SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-      "${BASH}" "${SWARM_HOME}/bin/swarm.sh" tell "$1" resume "${f}.md" </dev/null > "${f}.out" 2>&1 &
-    echo "$! $2 $3" > "${f}.pid" 2>/dev/null || true
-    rc=0
-  fi
-  rmdir "${lock}" 2>/dev/null || true
-  return "${rc}"
-}
-# sleep_sum <file> <pane> — the sleep stop a pane read shows, as <pane>/<stop_id>: stop_id's checksums of
-# the turn, from the last prompt above the stop (pane_stop) to the stop, and of the stop's line. Neither
-# the input box and footer under it, whose text changes with no new turn, nor lines that scroll off above
-# that prompt count. A stop in a new pane (the agent started again) is a new one, and so is one after a
-# resume, whose prompt starts a new turn and carries the resume's time. Fails, printing nothing, when the
-# read shows no stop.
-sleep_sum() {
-  local n k p line
-  IFS=$'\t' read -r n k p line <<< "$(pane_stop < "$1" 2>/dev/null)" || return 1
-  [[ "${n}" =~ ^[1-9][0-9]*$ && "${p}" =~ ^[0-9]+$ ]] || return 1
-  printf '%s/%s\n' "$2" "$(stop_id "$(cat "$1")" "${n}" "${p}" "${line}")"
-}
-# same_sleep <recorded> <current> — true when two sleep_sum values name the same stop, as pane_check
-# tells one stop from the next: the same pane, and the same turn or, with no prompt in either read (its
-# turn is -, the window scrolled), the same stop line. True when either is empty: a sum that could not
-# be read is no sign of a new stop.
-same_sleep() {
-  [[ -n "$1" && -n "$2" ]] || return 0
-  local rpane="${1%%/*}" cpane="${2%%/*}" rturn rline cturn cline
-  rturn="${1#*/}"; rline="${rturn#*/}"; rturn="${rturn%%/*}"
-  cturn="${2#*/}"; cline="${cturn#*/}"; cturn="${cturn%%/*}"
-  [[ "${rpane}" == "${cpane}" ]] || return 1
-  if [[ "${cturn}" != - && "${rturn}" != - ]]; then [[ "${cturn}" == "${rturn}" ]]; else [[ "${cline}" == "${rline}" ]]; fi
-}
-# wait_lead_resumed <agent> <stop> <sum> — 0 when wait_lead_resume's last tell to <agent> was for
-# <stop> and the same stop as <sum> (same_sleep); 2 when it was for <stop> but another stop; else 1.
-wait_lead_resumed() {
-  local pid="" stop="" psum=""
-  read -r pid stop psum 2>/dev/null < "${LEAD_RESUME}/$1.pid" || return 1
-  [[ "${pid}" =~ ^[0-9]+$ && "${stop}" == "$2" ]] || return 1
-  same_sleep "${psum}" "$3" || return 2
-}
-# wait_lead_resume_outcome <agent> — once wait_lead_resume's last tell to <agent> has ended (its pid gone),
-# print what its output says of the resume: nothing when it sent or queued it (tell's `told <agent>`, a
-# `queued:` line the queue sends, a `replaced:` line for a newer tell of its kind, or deliver_prompt's
-# warning that herdr sent it); unsure when it failed after herdr may have sent it (sent_note's "herdr sent
-# it the brief" or "herdr's reply to the brief could not be read", or "may or may not have the brief");
-# failed for any other end, which sent nothing. Nothing while it runs, or with no pid on record.
-wait_lead_resume_outcome() {
-  local f="${LEAD_RESUME}/$1" pid=""
-  read -r pid _ 2>/dev/null < "${f}.pid" || return 0
-  [[ "${pid}" =~ ^[0-9]+$ ]] || return 0
-  ! kill -0 "${pid}" 2>/dev/null || return 0
-  if grep -qxF "told $1" "${f}.out" 2>/dev/null || grep -qE "^(queued|replaced|warning): " "${f}.out" 2>/dev/null; then return 0; fi
-  if grep -qE "herdr sent it the brief|herdr's reply to the brief could not be read|may or may not have the brief" "${f}.out" 2>/dev/null; then echo unsure
-  else echo failed; fi
-}
-# lead_sleep_exit <agent> <stop> <read file> <pane> <new> <last kind> <kind> — _prompt-lines' exit for
-# <agent>'s sleep or outage stop (<kind>) in <pane>, <stop> the time of its newest own work, <read file>
-# the pane read it was found in, <new> 1 when the stop is new to the lead's queue (else 0) and <last kind>
-# the kind its last record had. Prints `<new> <exit>`: <new> 1 when the stop is new, now also when a resume
-# is on record for this own-work time but another stop (a resumed turn that hit the error again before any
-# work of its own), and <exit> the line's exit.
-# Resumed once per stop: one with no resume on record for it (wait_lead_resumed: the same own-work time
-# and the same pane and stop, sleep_sum; a new stop after a resume ends a turn that resume started, and a
-# stop a running wait hid has none) is resumed now (wait_lead_resume). The line is rebuilt from that record
-# each poll, so for the same stop it reads the same and wakes the lead once; once the resume's tell has
-# ended without saying it sent it (wait_lead_resume_outcome), it names the tell, or, when herdr may have
-# sent it, the pane read.
-lead_sleep_exit() {
-  local name="$1" stop="$2" readf="$3" pane="$4" new="" lkind="$6" kind="$7" sum had rc out
-  [[ "$5" != 1 ]] || new=1
-  sum="$(sleep_sum "${readf}" "${pane}")" || sum=""
-  had=""; rc=0; [[ -n "${new}" || "${lkind}" != "${kind}" ]] || wait_lead_resumed "${name}" "${stop}" "${sum}" || rc=$?
-  if [[ -z "${new}" && "${lkind}" == "${kind}" ]]; then [[ ${rc} -ne 0 ]] || had=1; [[ ${rc} -ne 2 ]] || new=1; fi
-  if [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == failed ]]; then
-    out="swarm.sh tell ${name} resume <file>, since wait --lead's resume did not go (${LEAD_RESUME}/${name}.out)"
-  elif [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == unsure ]]; then
-    out="herdr agent read ${name}, then swarm.sh tell ${name} resume <file> only if it is still on the ${kind} stop, since wait --lead's resume may have reached it (${LEAD_RESUME}/${name}.out)"
-  elif [[ -n "${had}" ]] || wait_lead_resume "${name}" "${stop}" "${sum}" "${kind}"; then out="none, wait --lead resumed it (swarm.sh tell ${name} resume <file>)"
-  else out="swarm.sh tell ${name} resume <file>, which wait --lead could not start"; fi
-  printf '%s %s\n' "${new:-0}" "${out}"
-}
-# lead_bridge_starts <kind> [arg...] — the _lead-starts arm: the start the lead's poll makes that stays in
-# bash, the resume of an agent whose turn a sleep or outage stop cut off, which the binary's wiring
-# leaves to bash with the rest of _prompt-lines' bridge reads. It answers the binary in one bash start,
-# with one `<kind><TAB><value>` record (cmd/swarm/lead_starts.go reads it). Its one kind:
-#   sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>  `sleep-exit <new> <exit>`: what
-#                             lead_sleep_exit prints, its two fields parted by a tab.
-# A resume's tell logs its tell:resume line, as in the poll; the arm logs no line of its own
-# (bin/readonly/_lead-starts). Dies on an unknown kind or a wrong count of arguments.
-lead_bridge_starts() {
-  local kind="${1:-}" line
-  shift || true
-  case "${kind}" in
-    sleep-exit)
-      [[ $# -eq 7 ]] || die "_lead-starts sleep-exit: takes <agent> <stop> <read file> <pane> <new> <last kind> <kind>, got $#"
-      line="$(lead_sleep_exit "$@")"
-      printf 'sleep-exit\t%s\t%s\n' "${line%% *}" "${line#* }" ;;
-    *) die "_lead-starts: takes sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>, not '${kind}'" ;;
-  esac
-}
-
-# LEAD_AGENTS: a `herdr agent list` this shell has read, for no_agent_lines and builder_state; LEAD_AGENTS_OK
-# is set when herdr answered, and LEAD_AGENTS_READ once the list is read. _next-reads (next_bridge_reads)
-# sets them from the list the binary hands it.
+# LEAD_AGENTS: a `herdr agent list` this shell has read, for no_agent_lines; LEAD_AGENTS_OK
+# is set when herdr answered. _next-reads (next_bridge_reads) sets them from the list the binary hands it.
 LEAD_AGENTS=""; LEAD_AGENTS_OK=""
-# shellcheck disable=SC2034 # board.sh's builder_state reads it
-LEAD_AGENTS_READ=""
 
 # NO_AGENT_STARTS: the commands whose ok line starts an agent on a story, and whose failed line is a start
 # that failed. NO_AGENT_ASKS: the commands that, while one runs for a slug, may start or answer its agent
@@ -686,8 +523,7 @@ granted_merge() {
 # and one ps itself, upgrade_holder in-process (internal/pidlock's UpgradeHolder), and under record restarts
 # a review agent whose start was cut short in-process too (internal/leadstart's Restart). It asks bash only for
 # builder_model and review_pass (_lead-reads), each only when a line needs it. No gh. A caller that holds herdr's list
-# (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK with LEAD_AGENTS_READ set, so it
-# runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
+# (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK, so it runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
 # (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those bash reads
 # failed. Returns 0 once it has checked, with or without lines.
 no_agent_lines() { binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ${1:+"$1"} <<< "${LEAD_AGENTS}"; }
@@ -696,18 +532,6 @@ no_agent_lines() { binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_pane
 # (status), so herdr is not asked again, with its exit (2: could not check). Read-only (no
 # record). An empty list is one herdr did not give.
 no_agent_from() { binary_run _no-agent-lines "${1:+1}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" <<< "$1"; }
-
-# upgrade_status — status's lines on agents' versions. First, under the Agents rows, one line per
-# running agent on an older plugin than this one: the binary's _old-version entry
-# (cmd/swarm/old_version.go) over its caller's `agents` and `sessions` (the _next-reads arm's), herdr's agent list and
-# Claude Code's as it read them, which this reads as its caller's locals. Then, while an upgrade runs
-# here, its scope, pid and log, and the agents in its scope not yet on the version it moves them to:
-# the binary's _upgrade-status entry (cmd/swarm/upgrade_status.go), over the herdr list the arm holds.
-upgrade_status() {
-  # In a subshell, so with no binary binary_run's die ends only it, and status goes on.
-  ( binary_run _old-version "${STATE_DIR}" "${EVENTS_LOG}" "${agents:-}" "${AGENTS_LOG}" "${sessions:-}" ) || true
-  herdr agent list 2>/dev/null | ( binary_run _upgrade-status - ) || true
-}
 
 # upgrade_path [<root>] — PATH with <root>'s bin first (this copy's, SWARM_HOME, by default) and every
 # other plugin root's bin (a folder with swarm.sh beside a .claude-plugin/plugin.json: an older

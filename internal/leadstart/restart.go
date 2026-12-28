@@ -78,15 +78,20 @@ func Restart(d RestartDeps, slug, url string, try int) bool {
 	return true
 }
 
-// restartAlive is bash's `[[ pid =~ ^[0-9]+$ ]] && kill -0 pid` over the file's text, its trailing
-// newlines cut as $(cat) cuts them. Store.Alive is false for pid 0, where kill -0 0 names the group.
+// restartAlive is pidAlive for the text of the file at path, its trailing newlines cut as $(cat) cuts
+// them.
 func restartAlive(st iface.Store, path string) bool {
 	data, err := st.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	s := strings.TrimRight(string(data), "\n")
-	if s == "" || strings.Trim(s, "0123456789") != "" {
+	return err == nil && pidAlive(st, strings.TrimRight(string(data), "\n"))
+}
+
+// pidDigits is bash's `[[ s =~ ^[0-9]+$ ]]`.
+func pidDigits(s string) bool { return s != "" && strings.Trim(s, "0123456789") == "" }
+
+// pidAlive is bash's `[[ s =~ ^[0-9]+$ ]] && kill -0 s`. Store.Alive is false for pid 0, where kill -0 0
+// names the group.
+func pidAlive(st iface.Store, s string) bool {
+	if !pidDigits(s) {
 		return false
 	}
 	pid, err := strconv.Atoi(s)

@@ -3,8 +3,8 @@
 # (cmd/swarm/where.go). It is for tests/nopy_test.sh, which bars python3, awk, sed and perl for it. It
 # runs the tree's binary straight, with the frame the tree's swarm.sh hands that entry, never through
 # swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub
-# plugin root whose swarm.sh answers `_next-reads report` with the fixture's own panes, as the real arm
-# gives them, starts no program, and fails every other call. herdr is fx_where's stub (where_project, in
+# plugin root whose swarm.sh fails every call but the `_next-reads report` a base tree's binary makes, which it
+# answers with the fixture's own panes, as that arm gave them; it starts no program. herdr is fx_where's stub (where_project, in
 # tests/diff_fixtures_where.sh), so the entry prints fx_where's line, which FX_EXPECT names. A tree with
 # no marker for the entry (bin/ported/where) runs fx_where itself, through swarm.sh, so a --base run
 # against a tree from before the switch prints the same line and makes the same herdr calls.
