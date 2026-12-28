@@ -460,29 +460,13 @@ session_took() {
 }
 
 # PANE_DIR: per agent, a file kept by a pane check (internal/panecheck's Check, which status and wait
-# run): its pane's checksum, when status or wait first saw the pane so (epoch seconds), and the id of the logged stop its turn ended on (stop_id). It
+# run): its pane's checksum, when status or wait first saw the pane so (epoch seconds), and the id of the logged stop its turn ended on (internal/screen's StopID). It
 # moves with the agent when it retires (retire_agent), so its renamed pane logs nothing again, and goes
 # when a new agent takes its name.
 # shellcheck disable=SC2034 # binary_run (bin/lib/binary.sh) hands it to the binary, and lifecycle.sh reads it
 PANE_DIR="${PROJECT_DIR}/.swarm/panes"
 
-# pane_stop — read pane text on stdin and print "<line number>\t<kind>\t<prompt>\t<line>" for the stop
-# its last turn ended on, nothing for none: no reply (⏺ or ●) and no submitted prompt (`> text`) after
-# it. <prompt> is the line number of the last submitted prompt above it, 0 for none. The stop is Claude
-# Code's own `API Error:` line (or `API Error (<model>):`), after ⏺ or ● at the margin (api-error), or
-# the tool result Claude Code gives for a denial, `Error: Permission for this action was denied by the
-# Claude Code auto mode classifier.` (auto-denied). An API error whose status is 400 or 404 and whose
-# text names the model is model-error: the provider refused the model the session asks for, so a resume
-# in that session fails the same way. The input box at the bottom is not read. The binary's _pane-stop
-# entry (cmd/swarm/pane_check.go, internal/screen's Stop) answers.
-pane_stop() { binary_run _pane-stop; }
-
-# stop_id <text> <n> <prompt> <line> — a stop's id, <turn>/<line>: the checksum of <text>'s lines from
-# the prompt above the stop to the stop (n), `-` with no prompt (0), and the checksum of its line. The
-# binary's _stop-id entry (cmd/swarm/pane_check.go, internal/screen's StopID) answers.
-stop_id() { binary_run _stop-id "$2" "$3" "$4" <<< "$1"; }
-
-# stop_kind <name> <target> — print pane_stop's api-error or model-error when <name>'s turn ended
+# stop_kind <name> <target> — print internal/screen's Stop's api-error or model-error when <name>'s turn ended
 # (herdr says done or idle, though background shells it left open can keep its session busy) on that
 # `API Error` line; else print nothing and fail. api_stopped succeeds on either.
 # They only read, for _api-stopped; a pane check logs the stop. The binary's

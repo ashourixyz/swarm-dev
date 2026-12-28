@@ -11,6 +11,7 @@
 # pinned by: tests/*_test.sh that run the command and assert its exit status on that path (a test that checks only the message does not count), or `none`. A row with several sites is pinned
 # when a test asserts some of them, not necessarily all.
 (other)	0	a known command ran and finished	bin/swarm.sh:main	none
+(other)	1	an entry that needs the frame has none it may run in: no project, a bad setting or sleep scale, no plugin root, or the checkout the tests run from, handed over too; says why (wait-pr and dropped-lines exit 2)	cmd/swarm/main.go:mainFrame	cmd/swarm/main_test.go
 (other)	2	no command or an unknown one; prints the usage	cmd/swarm/usage.go:usagePrint	tests/binary_dispatch_test.sh,cmd/swarm/usage_test.go
 _agent-env-names	0	printed agent_env's names this session has, and the ones Foundry's and Bedrock's flags add, on one line; warned on stderr of each it lacks	cmd/swarm/story_env.go:storyEnvAgentNames	cmd/swarm/story_env_test.go
 _agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
@@ -203,8 +204,10 @@ _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	n
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
 _lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor, claude agents --json, herdr pane process-info) or ran past its bound; says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
-_lead-starts	0	printed the start's record	bin/swarm.sh:main	tests/lead_starts_test.sh
-_lead-starts	1	an unknown kind (review-restart among them, which the binary runs in-process now) or a wrong count of arguments; says why	bin/lib/lifecycle.sh:lead_bridge_starts	tests/lead_starts_test.sh
+_lead-rename	0	labelled and recorded the lead's workspace, or did nothing: not this project's lead, no list from herdr, a call cut short, or a SWARM_LEAD_HERDR_WAIT that is no number, which it says	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
+_lead-rename	1	SWARMDEV_LEAD_DIR is unset; says so	cmd/swarm/lead_rename.go:leadRename	none
+_lead-rename	2	given an argument; says so	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
+_lead-rename	143	a TERM (129 a HUP, 130 an INT) ended it: herdr's group is killed, as within's was, and nothing is recorded	cmd/swarm/signals.go:signalsCatchOn	cmd/swarm/lead_rename_test.go
 _main-key	0	printed the key a red main is logged under: the repo lower-cased, then the base	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
 _main-key	1	stdout could not take the key; says so	cmd/swarm/fix_reads.go:fixReadsPrint	none
 _main-key	2	not two arguments; says so	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
@@ -510,6 +513,7 @@ dropped-lines	1	a merge dropped a line of the base; prints each line	internal/me
 dropped-lines	2	bad argument, git too old, or the PR head moved; says why	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
 dropped-lines	2	a SWARM_BASE_MOVED_WAIT that is no whole number, or a TERM, HUP or INT, which kills its reads' groups and deletes the refs	cmd/swarm/dropped_cmd.go:droppedCmdEntry	cmd/swarm/dropped_cmd_test.go
 dropped-lines	2	any stop before the binary runs, such as not in a swarm project	bin/swarm.sh:EXIT trap	tests/dropped_lines_test.sh
+dropped-lines	2	the same stop in the binary, run with no frame or with one it refuses	cmd/swarm/main.go:mainFrame	cmd/swarm/main_test.go
 features	0	prints that features moved into flow's features section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 findings	0	the PR's findings were printed	cmd/swarm/findings.go:findingsRun	tests/fail_lines_test.sh
 findings	1	unknown repo, bad PR number, no GitHub origin, or gh cannot read the PR	internal/findings/findings.go:Run	fx_findings_bad,internal/findings/findings_test.go
@@ -647,6 +651,7 @@ wait-pr	0	every check on the head is green	cmd/swarm/wait_pr.go:waitPrRun	tests/
 wait-pr	1	a check on the head is red	cmd/swarm/wait_pr.go:waitPrRun	tests/wait_pr_test.sh
 wait-pr	2	any stop that is no red check, such as a gh error or timeout (internal/waitpr's Loop)	cmd/swarm/wait_pr.go:waitPrRun	tests/wait_pr_test.sh
 wait-pr	2	a die before dispatch execs the binary, such as a bad config line	bin/swarm.sh:EXIT trap	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_frame_die
+wait-pr	2	the same stop in the binary, run with no frame or with one it refuses	cmd/swarm/main.go:mainFrame	cmd/swarm/main_test.go
 wait-pr	129	a HUP to swarm.sh's pid or to its process group: the reads in flight, the pause and the red scan end, with no gh call after and its temp files gone (signals.go's signalsReportCatch)	cmd/swarm/wait_pr.go:waitPrRun	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_hup_pid,fx_wait_pr_hup_group
 wait-pr	130	an INT to swarm.sh's pid or to its process group, as a HUP (bash finished the pause on an INT to its pid alone, read again and exited 0)	cmd/swarm/wait_pr.go:waitPrRun	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_int_pid,fx_wait_pr_int_group
 wait-pr	143	a TERM to swarm.sh's pid or to its process group, as a HUP	cmd/swarm/wait_pr.go:waitPrRun	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_term_pid,fx_wait_pr_term_group

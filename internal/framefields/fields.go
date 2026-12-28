@@ -1,6 +1,6 @@
 // Package framefields computes the values of the frame bin/swarm.sh hands the binary (cmd/swarm/frame.go)
-// from the project, the board and the settings, by the rules of the bash that sets them today. Nothing
-// runs it yet: port-frame's frame-build-wire gives its values to the frame's accessors.
+// from the project, the board and the settings, by the rules of the bash that sets them too.
+// cmd/swarm's main gives its values to the frame's accessors when no frame was handed over.
 package framefields
 
 import (

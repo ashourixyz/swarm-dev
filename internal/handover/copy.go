@@ -108,7 +108,7 @@ func keep() []KeepEntry {
 			`usage-pending|usage-warned|stop-step|fix-main-[0-9a-f]+\.log|review-`+slugName+`\.restart)\z`), "lead"),
 		// LEAD_MANUAL (lifecycle.sh).
 		at(regexp.MustCompile(`\A(?:`+slugName+`)\z`), "lead", "manual"),
-		// wait_lead_resume (lifecycle.sh).
+		// wait --lead's resumes (internal/leadstart's resume.go).
 		at(regexp.MustCompile(`\A(?:`+slugName+`\.(md|out))\z`), "lead", "resume"),
 		// PANE_DIR (agents.sh).
 		at(regexp.MustCompile(`\A(?:`+slugName+`)\z`), "panes"),

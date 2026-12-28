@@ -35,9 +35,8 @@ item() { # <board> <path> <front-matter line>... — a fresh item: its file, and
   mkdir -p "$(dirname "${path}")"
   { echo ---; printf '%s\n' "$@"; echo ---; echo; echo "# ${title}"; } > "${path}"
 }
-# val <slug> <key> — <key> of a story on ${b} as swarm.sh reads it: board.sh's own get_fm.
-# shellcheck source=/dev/null
-val() { (export BOARD="${b}" PROJECT_DIR="${p}"; . "${SWARM%/*}/lib/board.sh"; get_fm "${b}/stories/$1.md" "$2"); }
+# val <slug> <key> — <key> of a story on ${b} as swarm.sh reads it: the binary's _reader fm-list, its state file first.
+val() { SWARMDEV_PROJECT="${p}" SWARMDEV_BOARD="${b}" "${SWARMDEV_BIN}" _reader fm-list "$2" "${b}/stories/$1.md"; }
 
 # goal_story <board> <slug> <front-matter line>... — a story with a Done when and a From review block,
 # and a From the spike block that is not part of a goal.
