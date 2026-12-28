@@ -141,7 +141,7 @@ func signalsStopOn(parent context.Context, sigs []os.Signal) (context.Context, c
 	}()
 	return ctx, func() {
 		cancel(nil)
-		signal.Stop(caught)
+		frameStopUncatch(caught)
 	}
 }
 
@@ -578,9 +578,10 @@ const frameStopRaise = time.Second
 const frameStopColumns = "pid=,ppid="
 
 // frameStopOwn is where frameStop sends each signal it catches: on is set while it runs, and to is the
-// channel of each stop the entry has armed (frameStopCatch), never taken off, as such a stop is the
-// entry's to its end. tree is set once frameStop has no processes to end: the entry's stop ends them
-// (frameStopOwnTree), or they have had their TERM. handed is set once it has handed a signal on.
+// channel of each stop the entry has armed (frameStopCatch) and not let go of (frameStopUncatch). merge's
+// and upgrade's stay to the end, as those entries end with them. tree is set once frameStop has no
+// processes to end: the entry's stop ends them (frameStopOwnTree), or they have had their TERM. handed is
+// set once it has handed a signal on.
 var frameStopOwn struct {
 	sync.Mutex
 	on, tree, handed bool
@@ -615,9 +616,9 @@ func frameStopFirst() bool {
 	return frameStopOwn.on && !frameStopOwn.handed
 }
 
-// frameStopHolds is read-locked by each hold (ignoreStops, holdStops) and by each arming of an own stop.
-// frameStop takes it to act on a signal, so it cuts no hold, and keeps it once it ends the run, so none
-// starts after.
+// frameStopHolds is read-locked by each hold (ignoreStops, holdStops) and by each arming and release of an
+// own stop. frameStop takes it to act on a signal, so it cuts no hold, and keeps it once it ends the run, so
+// none starts after.
 var frameStopHolds sync.RWMutex
 
 // frameStopRest returns at once, or never once frameStop is ending the run. Its TERMs come just before the
@@ -650,16 +651,30 @@ func frameStopCatch(c chan<- os.Signal, sigs []os.Signal) {
 	frameStopOwn.to = append(frameStopOwn.to, c)
 }
 
+// frameStopUncatch is signal.Stop for a catch frameStopCatch made, for an entry that may go on after it, as
+// _ready-tell does after its reconcile: a signal then ends the run, as it does one that armed no stop. Once
+// a signal is handed on, c stays, as the run is ending on that one and a second must not cut it.
+func frameStopUncatch(c chan<- os.Signal) {
+	signal.Stop(c)
+	frameStopHolds.RLock()
+	defer frameStopHolds.RUnlock()
+	frameStopOwn.Lock()
+	defer frameStopOwn.Unlock()
+	if !frameStopOwn.handed {
+		frameStopOwn.to = slices.DeleteFunc(frameStopOwn.to, func(to chan<- os.Signal) bool { return to == c })
+	}
+}
+
 // frameStop runs run, a logged command's entry, and gives its code, or stops it on the first TERM, HUP
 // or INT, as bash's main_signal did. One the process started with ignored stays ignored, as
 // bash cannot trap it: a Notify would undo the ignore, for the programs run starts too. On the first,
 // it calls line once, which logs the run as interrupted. Then one of two:
 //
 //   - An entry that has armed a stop of its own (frameStopCatch: codex-review, merge, upgrade, conduct,
-//     reconcile, restart, step-up) keeps it. frameStop hands it every signal, waits for run and gives its
-//     code, and never ignores or resets a signal. Once it has handed over the first, it TERMs every
-//     process that was under this one, as not each of them runs under the stop's context, unless the stop
-//     ends them itself (frameStopOwnTree).
+//     reconcile, restart, step-up) keeps it until its release (frameStopUncatch). frameStop hands it every
+//     signal, waits for run and gives its code, and never ignores or resets a signal. Once it has handed
+//     over the first, it TERMs every process that was under this one, as not each of them runs under the
+//     stop's context, unless the stop ends them itself (frameStopOwnTree).
 //   - For any other, frameStopEnd ends the run and every process under it, and the exit is 128+N. An
 //     entry that has not armed its stop yet has nothing to undo, and ends so too.
 //
