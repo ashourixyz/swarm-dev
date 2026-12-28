@@ -304,7 +304,10 @@ done
 check "swarm.sh config prints each setting file's default, in the files' order" "${want_config}" "$(run "${p}" config)"
 check "swarm.sh config --table prints the header and each setting file's row, in the files' order" "${want_table}" "$(run "${p}" config --table)"
 check "each row's Default is its file's default" "" "${bad_default% }"
-check "the setting files were read" "yes" "$([[ $(wc -l <<< "${file_keys}") -gt 20 ]] && echo yes || echo no)"
+# The arms of load_config's case for code keys, from its first line to its esac.
+arm_keys="$(sed -n '/^load_config() {/,/^}/p' "${REPO}/bin/lib/config.sh" | sed -n '/ != code ]] || case /,/^    esac$/p' | sed -n 's/^      \([a-z_|]*\)).*/\1/p' | tr '|' '\n' | sort)"
+check "the setting files were read" "yes" "$([[ $(wc -l <<< "${file_keys}") -gt 20 && -n "${code_keys}" ]] && echo yes || echo no)"
+check "load_config's case arms are the check: code keys" "$(sort <<< "${code_keys%$'\n'}")" "${arm_keys}"
 
 # --- A non-git project whose board is outside it, and repos in repos_dir.
 remote "${ROOT}/svc.git" main main dev
