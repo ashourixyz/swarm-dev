@@ -5,7 +5,7 @@ epic: port-frame
 port: true
 depends_on: [frame-build-go, frame-fields-go, wait-pr-switch, dropped-switch]
 needs: frame-build-go: internal/frame.Build and Refuse. frame-fields-go: internal/framefields.Fields. wait-pr-switch: wait-pr's exit-2 rule for a frame die. dropped-switch: dropped-lines' exit-2 rule.
-touches: [cmd/swarm/main.go:frame build before the entry, cmd/swarm/main_test.go:built frame cases, cmd/swarm/frame.go:readFrame and accessors, cmd/swarm/frame_test.go:TestFixtureRefusesWithoutTheFrame, docs/port/exit-codes.tsv:frame die rows]
+touches: [cmd/swarm/main.go:frame build before the entry, cmd/swarm/main_test.go:built frame cases, cmd/swarm/frame.go:readFrame and accessors, cmd/swarm/frame_test.go:TestFixtureRefusesWithoutTheFrame, docs/port/exit-codes.tsv:frame die rows, tests/doc_check_test.sh:frame-build-wire cases]
 estimate_lines: 260
 easy: false
 ---
