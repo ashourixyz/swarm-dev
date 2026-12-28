@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# restore_entry_test.sh — the binary's `_restore <data file> claude <arg>...`, what herdr will run in a
+# restore_entry_test.sh — the binary's `_restore <data file> claude <arg>...`, what herdr runs in a
 # restored pane to bring a Claude agent back, driven over a data file this test writes, with a stub
 # claude that prints its environment, arguments and stdin and exits 7. The stub gets exactly the kept
 # names with the pane's values and the data file's own, its arguments and its stdin, and its code is
 # _restore's. A TERM to _restore alone reaches the stub, and _restore exits 143. The ZDOTDIR is made
 # afresh: a stray file, folder and link are gone, the link's target kept, and .zshenv and .zprofile
-# are there at 0600 in a folder at 0700. A ZDOTDIR that is a link is refused in the wrapper's words with
+# are there at 0600 in a folder at 0700. A ZDOTDIR that is a link is refused by name with
 # exit 1, a bad data file with exit 1, and a program other than claude or too few arguments with exit
 # 2, and none of them starts anything. python3, awk, sed, perl and curl stand first on the pane's PATH
 # as stubs that log and fail, and no run starts one. cmd/swarm/restore_run_test.go has the cases a

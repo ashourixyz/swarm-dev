@@ -40,9 +40,8 @@ const (
 	onePane = "pane_id"
 	// oneSwarm starts each line die and the EXIT trap print on stderr.
 	oneSwarm = "swarm: "
-	// oneArgv and oneScript end a resume command's two files, <RESUME_DIR>/<key>.argv and .py.
-	oneArgv   = ".argv"
-	oneScript = ".py"
+	// oneArgv ends a resume command's file, <RESUME_DIR>/<key>.argv.
+	oneArgv = ".argv"
 	// onePath is the variable the restarted claude's environment is given anew, beside agentenv.SwarmResume.
 	onePath = "PATH"
 )
@@ -69,6 +68,7 @@ type Deps struct {
 	Store       iface.Store
 	AgentsLog   string    // AGENTS_LOG
 	ResumeDir   string    // RESUME_DIR
+	Binary      string    // the running swarm binary's absolute path, which the resume command starts
 	VersionsDir string    // VERSIONS_DIR
 	Home        string    // the plugin root of the version moved to, whose bin/swarm.sh Told names
 	AgentEnv    string    // the agent_env setting
@@ -93,7 +93,7 @@ type Deps struct {
 	Env     func(name, role string) (string, error) // upgrade_env: the env: names; its error is story_env's text
 	Fresh   Fresh
 
-	// ResumeFile is cmd/swarm/restore.go's writer of <key>.argv and <key>.py in ResumeDir (resume_file).
+	// ResumeFile is start.WriteResume's <key>.argv and <key>.restore in ResumeDir (resume_file).
 	// Its error's text is the die line, name first; the os error's own line is the writer's to print.
 	ResumeFile func(name, key, names string, argv []string) error
 	Clean      startenv.Deps
@@ -266,9 +266,9 @@ func (r *oneRun) oneChecks() string {
 	return ""
 }
 
-// oneResume is the resume command: python3 -I <RESUME_DIR>/<key>.py claude --resume <session> <flags>.
+// oneResume is the resume command: agentenv's ResumeArgv over the key's restore data.
 func (r *oneRun) oneResume() []string {
-	return append([]string{"python3", "-I", r.ResumeDir + "/" + r.key + oneScript, "claude", "--resume", r.session}, r.flags...)
+	return agentenv.ResumeArgv(r.Binary, agentenv.RestoreFile(r.ResumeDir, r.key), r.session, r.flags)
 }
 
 // oneStop writes the resume command (resume path), then the hint, then sends ctrl+c ctrl+c up to

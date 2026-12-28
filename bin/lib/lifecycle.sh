@@ -93,7 +93,7 @@ restart_build() { binary_run _restart-check "$1"; }
 
 # restart_session <session> — the session <session>'s resume command (resume_file's .argv) resumes: its
 # --resume argument, which hooks/agent-state.sh moves to the new session after a /clear. Fails when the
-# file is in neither the python3 form resume_file writes nor the binary's _restore form. The binary's
+# file is in neither the binary's _restore form resume_file writes nor the older python3 form. The binary's
 # _restart-session entry (cmd/swarm/restart_session.go, internal/restart's Session) reads it.
 restart_session() { binary_run _restart-session "$1"; }
 

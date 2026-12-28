@@ -1235,7 +1235,7 @@ project (a `.claude/swarm/` folder at or above the session's folder, or above it
 the session is in a git worktree) it refuses a call that does one of four things: runs gh's merge
 subcommand, `gh pr merge`, however its words are quoted; makes the REST or GraphQL merge call, `gh api`
 on `pulls/<n>/merge` or a `mergePullRequest` or `enablePullRequestAutoMerge` mutation; holds either
-of those in text handed to a shell or an interpreter (`bash -c`, `eval`, `python3 -c`, `node -e`, or a
+of those in text handed to a shell or an interpreter (`bash -c`, `eval`, `python -c`, `node -e`, or a
 heredoc, here-string or pipe into one, with a code flag or without) or written to a file; or chains
 `swarm.sh merge` to another command with `;`, `&`, `&&`, `||`, `|`, a newline, `$( )` or backticks.
 It guards against careless commands, not deliberate evasion: a merge reached any other way, such as
@@ -1314,7 +1314,7 @@ A git call that runs past the guard's 10-second bound is the exception: the guar
 
 The guard runs in swarm-dev's binary, as its `_guard` entry, and the hook is a wrapper that runs it on every call.
 It finds the binary as `swarm.sh` does: `SWARMDEV_BIN` when that is set, else the `swarm` file at the plugin's root.
-It never downloads or builds one, and it needs no `python3`.
+It never downloads or builds one.
 When the guard cannot run, the hook has no parser left, so it refuses by word.
 That is when there is no binary, when the binary cannot run (macOS's quarantine mark is on it, or it fails to start), when it exits with anything but 0 or a refusal of its own, and when it cannot judge the call (a rule missing from it, a git cut short, a panic).
 Anywhere, it refuses a call that says merge.
@@ -1358,17 +1358,24 @@ When herdr restarts, it reopens each agent's pane and resumes the session. On it
 `claude --resume <id>` with none of those flags, in the pane's whole environment. So as soon as herdr
 has started a Claude agent, before its brief, swarm.sh gives herdr the command to resume it with
 (`herdr pane report-agent --source swarm`, with the session id), so a pane whose brief is never
-taken up has it too: `python3 -I <wrapper> claude --resume <id>` and
-every flag the agent started with. The wrapper, and the command it starts with, are the session's
+taken up has it too: `env <binary> _restore <session>.restore claude --resume <id>` and
+every flag the agent started with.
+`env` comes first because herdr refuses a command that starts with a path.
+`<binary>` is the `swarm` binary of the plugin version that started the agent, or that `swarm.sh upgrade` last moved it to, by its full path.
+Claude Code removes an old version's folder some time after an update, and a pane restored after that finds no binary and starts no agent.
+`swarm.sh restart <slug>` reopens a builder's session then ([every stop](running.md#every-stop-and-what-to-do)).
+The data file, `<session>.restore`, and the command itself, `<session>.argv`, are the session's
 own, under `~/.claude/swarm-dev/resume/` (`$CLAUDE_CONFIG_DIR/swarm-dev/resume/` when that is set),
 so the project's path is never in the command and a later agent of the same name never changes
-them. The wrapper keeps only the allowlist the agent started with (§ Building, **The agents'
+them. `_restore` keeps only the allowlist the agent started with (§ Building, **The agents'
 environment**) and its story's `env:` names, with the restored pane's own values, so no value is
-written to disk or put on a command line. It is Python, not bash, so a `BASH_ENV` or an exported
+written to disk or put on a command line. Neither `env` nor the binary is a bash script, so a `BASH_ENV` or an exported
 shell function in that pane never runs. It also makes the session's own `ZDOTDIR` afresh, as the
 first start makes the agent's, so nothing written there since runs in the restored agent's shells,
-and restoring one session never touches another's. herdr refuses a resume command over 64 arguments or 8 KiB
-(joined), or with an apostrophe or a control character in it, so swarm.sh checks those before a pane
+and restoring one session never touches another's.
+An agent that an older version started keeps its older command, a Python script run by the machine's own Python, until `swarm.sh upgrade` or a fresh start replaces it.
+herdr refuses a resume command over 64 arguments or 8 KiB
+(joined), one that starts with a path, or one with an apostrophe or a control character in it, so swarm.sh checks those before a pane
 opens and stops the start, saying which.
 It also stops on a herdr older than 0.9.2, which takes the
 command and drops it. If herdr refuses the report itself, the agent has not had its brief yet, so
@@ -1760,10 +1767,9 @@ each one gets 2 minutes to start its worker. The old version's `bin/` is taken o
 PATH, so each agent it restarts finds the new `swarm.sh`.
 Each upgrade starts with no `SWARMDEV_` variable, so it runs the new version's binary, not the one the old merge found.
 An agent's project is the `SWARM_PROJECT`
-its restore wrapper sets, so a builder of an external board counts; with no wrapper, it is the
+its restore data file (`<session>.restore`, or an older version's Python script) sets, so a builder of an external board counts; with neither, it is the
 project its folder is in, and with no agent in herdr's list, or a list it can't read, this project,
 with a warning saying why.
-A session with a restore data file (`<session>.restore`) has its project read from there, in place of the wrapper.
 Last, moved or not, it asks you to restart the lead session (`/exit`,
 then `claude --continue`) in this project and in every project it found. The update is global, Claude Code loads
 a plugin's hooks only at startup, and until a lead restarts, the `swarm.sh` on its PATH is the old

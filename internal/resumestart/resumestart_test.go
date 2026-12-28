@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,7 +47,7 @@ func refused(msg string) iface.HerdrCall {
 	return iface.HerdrCall{Stderr: msg + "\n", Exit: 1, Err: errors.New("exit status 1")}
 }
 
-var argv = []string{"python3", "-I", "/r/s.py", "claude", "--resume", "old", "--model", "opus"}
+var argv = []string{"env", "/plug/swarm", "_restore", "/r/s.restore", "claude", "--resume", "old", "--model", "opus"}
 
 const seq = 1765900000123456789
 
@@ -62,8 +63,24 @@ func run(form func(Deps, Reopen) error, h *fakeHerdr) ([]float64, []string, erro
 
 const (
 	startLine  = "start b1 claude w:2 1m0s [--resume new --model opus]"
-	reportLine = "report w:2 swarm claude idle 1765900000123456789 new [python3 -I /r/s.py claude --resume old --model opus]"
+	reportLine = "report w:2 swarm claude idle 1765900000123456789 new [env /plug/swarm _restore /r/s.restore claude --resume old --model opus]"
 )
+
+// If the flags were read at a fixed place, an older version's python3 form, a word shorter before claude,
+// would lose one, and a command with none would gain a word.
+func TestStartFlags(t *testing.T) {
+	for _, c := range []struct{ argv, want string }{
+		{"python3 -I /r/s.py claude --resume old --model opus", "[--resume new --model opus]"},
+		{"env /plug/swarm _restore /r/s.restore claude --resume old", "[--resume new]"},
+		{"claude --model opus", "[--resume new]"},
+	} {
+		h := &fakeHerdr{}
+		start(Deps{Starts: h}, Reopen{Name: "b1", Pane: "w:2", Session: "new", Timeout: time.Minute, Argv: strings.Fields(c.argv)})
+		if want := []string{"start b1 claude w:2 1m0s " + c.want}; !reflect.DeepEqual(h.log, want) {
+			t.Errorf("start with %q: calls %q, want %q", c.argv, h.log, want)
+		}
+	}
+}
 
 // If restart dropped its second try or its nap, a start herdr fails once would end the restart.
 func TestRestartRetriesOnce(t *testing.T) {

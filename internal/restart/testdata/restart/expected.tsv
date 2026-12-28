@@ -41,7 +41,7 @@ fresh-no-resume-command	0	herdr agent list\nfresh rs-a | ep | ROOT/project | bui
 no-epic-tab	0	herdr agent list\nfresh rs-a | rs-a | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
 resumed	0	herdr agent list\nresume rs-a | ep | ROOT/project-wt/rs-a | sess-1 sess-2 | A B\nevent restart rs-a ok (resumed session sess-2)\nrestarted: rs-a, its session sess-2 reopened in ROOT/project-wt/rs-a\nlock: free\nmark: gone\n
 resumed-no-prompt	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
-bad-resume-command	1	herdr agent list\nrestart: ROOT/resume/sess-1.argv is not a resume command swarm.sh wrote (python3 -I <wrapper> claude --resume <session> ...); nothing was started\nlock: free\nmark: gone\n
+bad-resume-command	1	herdr agent list\nrestart: ROOT/resume/sess-1.argv is not a resume command swarm.sh wrote (env <binary> _restore <data file> claude --resume <session> ...); nothing was started\nlock: free\nmark: gone\n
 codex-builder	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
 session-dash	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus  | A B | pr=\nlock: free\nmark: gone\n
 manual-this-session	0	herdr agent list\nfresh rs-a | ep | ROOT/project | builder opus manual | A B | pr=\nlock: free\nmark: gone\n
