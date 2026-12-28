@@ -5,7 +5,7 @@
 # paths), from scripts/test-map.tsv. It fails toward more: a path no row matches, a `named` row that
 # finds no test, a `self` test that is gone or a git command that fails selects every
 # tests/*_test.sh, which scripts/test.sh logs as `all`, and says why on stderr; an empty selection
-# says so on stderr too. An `all` row (bin/swarm.sh and bin/lib/ have one) selects every test as well.
+# says so on stderr too. An `all` row (bin/swarm.sh, bin/binary.sh and bin/lib/ have one) selects every test as well.
 # stdout is the list alone.
 # A test's text, for a `named` row, takes in each helper under tests/ it names (test_text), test_helpers.sh aside.
 # A test split into parts (tests/x_test.sh with tests/x_part<k>_test.sh) is picked whole: the parts come

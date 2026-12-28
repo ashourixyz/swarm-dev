@@ -22,14 +22,14 @@
 # appends an incident line to the project's .swarm/events.tsv, which the binary writes, leaving out the
 # checkout the tests run from.
 #
-# The wrapper finds the binary with bin/lib/binary.sh's binary_find on its own root, the folder above this
+# The wrapper finds the binary with bin/binary.sh's binary_find on its own root, the folder above this
 # file's, and never fetches or builds one: SWARMDEV_BIN when it is set (a bare name is a file in the cwd,
 # never a PATH lookup), else <root>/swarm. With SWARMDEV_BIN unset it then asks binary_present, whose 2
 # (macOS's quarantine mark) counts as a binary that cannot run. It runs `<binary> _guard <says> <root>` on
 # the call, says being merge when the command says merge (MERGE, below) and other otherwise. Exit 0 passes
 # the call. Exit 2 whose first stderr line starts `merge-guard: ` is the guard's answer: the wrapper prints
 # that stderr and exits 2. Every other outcome means the guard cannot run here, and the wrapper refuses by
-# word (cannot_run): no bin/lib/binary.sh, no binary, a quarantine mark, exit 126 or 127, a signal, exit 1,
+# word (cannot_run): no bin/binary.sh, no binary, a quarantine mark, exit 126 or 127, a signal, exit 1,
 # an exit 2 without that line (a Go runtime fault, or an older binary with no _guard) and exit 3, the
 # binary's cannot judge (a rule missing, a git cut short, a recovered panic). It starts no python3, sed,
 # tr, awk or perl: cat to read the call, the binary, and on macOS binary_present's xattr.
@@ -192,8 +192,8 @@ here="${0%/*}"
 [[ "${here}" != "$0" ]] || here=.
 [[ -n "${here}" ]] || here=/
 root="$(cd "${here}/.." 2>/dev/null && pwd)"
-lib="${root}/bin/lib/binary.sh"
-# shellcheck source=bin/lib/binary.sh
+lib="${root}/bin/binary.sh"
+# shellcheck source=bin/binary.sh
 if [[ ! -f ${lib} ]] || ! . "${lib}" 2>/dev/null; then
   cannot_run "${lib} cannot be read" "reinstall swarm-dev"
 fi

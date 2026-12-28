@@ -7,7 +7,7 @@
 # the column itself or wrapped in .strip() or .lower(). A reader goes through the helper instead:
 # outcome($5) (EVENT_OUTCOME_AWK in bin/lib/agents.sh) or events_outcome.outcome(row)
 # (bin/lib/events_outcome.py, which the scan skips).
-# It scans bin/swarm.sh, bin/lib/*.sh and bin/lib/*.py: the awk and perl programs in the shell by line,
+# It scans bin/swarm.sh, bin/binary.sh, bin/lib/*.sh and bin/lib/*.py: the awk and perl programs in the shell by line,
 # the Python (the .py files, and python3 heredocs and -c strings in the shell) by its syntax tree.
 # Heredoc text that is no Python, awk or perl program is data (a brief), and is skipped; a heredoc that
 # never ends fails. A Python row rebuilt as f[:4] + [outcome(f)] (or + [o], o bound from outcome()),
@@ -315,11 +315,11 @@ print("\n".join(OUT), end="\n" if OUT else "")
 EOF
 }
 
-# scan_files <repo> — what the scan reads under <repo>: bin/swarm.sh, bin/lib/*.sh and bin/lib/*.py,
-# less the helper bin/lib/events_outcome.py.
+# scan_files <repo> — what the scan reads under <repo>: bin/swarm.sh, bin/binary.sh, bin/lib/*.sh and
+# bin/lib/*.py, less the helper bin/lib/events_outcome.py.
 scan_files() {
   local f
-  for f in "$1"/bin/swarm.sh "$1"/bin/lib/*.sh "$1"/bin/lib/*.py; do
+  for f in "$1"/bin/swarm.sh "$1"/bin/binary.sh "$1"/bin/lib/*.sh "$1"/bin/lib/*.py; do
     [[ -f "${f}" && "${f}" != "$1/bin/lib/events_outcome.py" ]] && echo "${f#"$1"/}"
   done
   return 0
@@ -555,13 +555,13 @@ else
 fi
 
 mkdir -p "${tmp}/repo/bin/lib"
-: > "${tmp}/repo/bin/swarm.sh"; : > "${tmp}/repo/bin/lib/a.sh"; : > "${tmp}/repo/bin/lib/b.py"
+: > "${tmp}/repo/bin/swarm.sh"; : > "${tmp}/repo/bin/binary.sh"; : > "${tmp}/repo/bin/lib/a.sh"; : > "${tmp}/repo/bin/lib/b.py"
 : > "${tmp}/repo/bin/lib/events_outcome.py"; : > "${tmp}/repo/bin/c.sh"; : > "${tmp}/repo/bin/lib/d.txt"
 got="$(scan_files "${tmp}/repo")"
-if [[ "${got}" == $'bin/swarm.sh\nbin/lib/a.sh\nbin/lib/b.py' ]]; then
-  echo "ok   the scan reads bin/swarm.sh and every bin/lib/*.sh and *.py but the helper"
+if [[ "${got}" == $'bin/swarm.sh\nbin/binary.sh\nbin/lib/a.sh\nbin/lib/b.py' ]]; then
+  echo "ok   the scan reads bin/swarm.sh, bin/binary.sh and every bin/lib/*.sh and *.py but the helper"
 else
-  echo "FAIL the scan's file list: want bin/swarm.sh, bin/lib/a.sh, bin/lib/b.py, got:"; echo "${got}"; fails=$((fails + 1))
+  echo "FAIL the scan's file list: want bin/swarm.sh, bin/binary.sh, bin/lib/a.sh, bin/lib/b.py, got:"; echo "${got}"; fails=$((fails + 1))
 fi
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }

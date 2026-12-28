@@ -140,7 +140,7 @@ FIN_RUN
   # The tree's binary is built here, where a git checkout builds it, so the command does not spend its
   # time on the build.
   # shellcheck disable=SC2016 # the inner bash expands $1
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_GH="${ROOT}/gh-stub"; FX_CWD="${ROOT}"; FX_ENV=("${BPF_GIT_ENV[@]}")
   FX_CALLS=("gh repo view" "gh pr list" "gh pr create")
   FX_CMD=(bash "${ROOT}/run.sh")
@@ -162,7 +162,7 @@ fx_finish_body() {
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$3" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$4"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }
       escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
-      . "$1/bin/lib/binary.sh" && . "$1/bin/lib/board.sh" && finish_item s' _ "${TREE}" "${q}" "${b}" "${bin}")
+      . "$5" && . "$1/bin/lib/board.sh" && finish_item s' _ "${TREE}" "${q}" "${b}" "${bin}" "$(tree_binary_sh "${TREE}")")
     return 0
   fi
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${q}" "SWARMDEV_BOARD=${b}")

@@ -42,7 +42,7 @@ lpl_bin() {
   local drop=()
   [[ ! -e "${TREE}/.git" ]] || drop=(-u SWARMDEV_BIN)
   # shellcheck disable=SC2016 # the inner bash expands $1
-  env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}"
+  env ${drop[@]+"${drop[@]}"} bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")"
 }
 
 # lpl_item <dir> <slug> <front-matter line>... — a story or epic file in the board's <dir>.

@@ -39,7 +39,7 @@ fx_moved() {
 # Run in the fixture's build, which keeps the real programs.
 # shellcheck disable=SC2016 # the inner bash expands $1
 moved_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
 }
 
 # MOVED_BODY_CMD: fx_moved_body's run: $1 is how a name runs (swarm.sh or the binary), then the

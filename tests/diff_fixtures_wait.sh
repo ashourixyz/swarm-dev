@@ -76,7 +76,7 @@ EOF
   chmod +x "${ROOT}/bin/claude" "${ROOT}/gh-stub" "${ROOT}/herdr-stub" "${ROOT}/norm/herdr" "${ROOT}/run.sh"
   # The tree's binary is built here, where a git checkout builds it, so the command does not spend its
   # time, or a line on stderr, on the build.
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_CWD="${P}" FX_GH="${ROOT}/gh-stub" FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead "CLAUDE_PROJECTS_DIR=${ROOT}/projects"
     SWARM_STALL_POLL_MS=200)
@@ -186,7 +186,7 @@ wa_stall() {
   : > "${ROOT}/gitconfig"
   FX_HERDR="${SCENE_BIN}/herdr" FX_CWD="${SCENE_PROJ}"
   FX_ENV=("${SCENE_ENV[@]}" "PATH=${SCENE_BIN}:${PATH}" "GIT_CONFIG_GLOBAL=${ROOT}/gitconfig" GIT_CONFIG_NOSYSTEM=1)
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   cat > "${ROOT}/wait.sh" <<'WAIT'
 #!/usr/bin/env bash
 [[ -z "$2" ]] || { mkdir -p "$2"; echo "$$" > "$2/pid"; }

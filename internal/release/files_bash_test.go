@@ -1,6 +1,6 @@
 package release
 
-// This file holds confirmBinaryName, Files' copy of bin/lib/binary.sh's BINARY_NAME_RE, to the bash's:
+// This file holds confirmBinaryName, Files' copy of bin/binary.sh's BINARY_NAME_RE, to the bash's:
 // binary_download keeps its copy until bash-retired. It reaches inside the bash, so docs/port/tests.tsv
 // lists it, and bash-retired deletes it.
 
@@ -16,7 +16,7 @@ import (
 )
 
 // filesBashSh is the bash that BINARY_NAME_RE lives in, from this package's folder.
-const filesBashSh = "../../bin/lib/binary.sh"
+const filesBashSh = "../../bin/binary.sh"
 
 // filesBashTimeout bounds the one bash run.
 const filesBashTimeout = time.Minute

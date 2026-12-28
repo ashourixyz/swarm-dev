@@ -165,10 +165,10 @@ check "  ... a builder named s1abc, story s1abc or 1abc, logs no slug=" \
   test "$(SWARM_AGENT=s1abc logged "" "gh pr merge 7")" == "2/1/merge-blocked: gh pr merge/role=code version=${VERSION}"
 # A field the guard cannot read is left out, and the block still exits 2 and logs: were the reads to fail
 # the guard, the wrapper would let through a call that does not say merge. plugin <dir> [<plugin.json
-# text>] copies the hook into <dir>/hooks and bin/lib/binary.sh into <dir>/bin/lib, beside a plugin.json
+# text>] copies the hook into <dir>/hooks and bin/binary.sh into <dir>/bin, beside a plugin.json
 # holding the text, or none, and prints the command that runs it.
 plugin() {
-  mkdir -p "$1/hooks" "$1/bin/lib" "$1/.claude-plugin" && cp "${HOOK}" "$1/hooks/" && cp "${REPO}/bin/lib/binary.sh" "$1/bin/lib/"
+  mkdir -p "$1/hooks" "$1/bin" "$1/.claude-plugin" && cp "${HOOK}" "$1/hooks/" && cp "${REPO}/bin/binary.sh" "$1/bin/"
   [[ $# -lt 2 ]] || printf '%s' "$2" > "$1/.claude-plugin/plugin.json"
   echo "bash '$1/hooks/merge-guard.sh'"
 }
@@ -226,7 +226,7 @@ for d in "${NOB}" "${NOG}" "${NOQ}"; do plugin "${d}" '{"version": "1.2.3"}' > /
 git -C "${NOG}" init -q
 printf '#!/bin/sh\nexit 0\n' > "${NOQ}/swarm" && chmod +x "${NOQ}/swarm"
 QLINE="${NOQ}/swarm carries macOS's quarantine mark (com.apple.quarantine), so swarm.sh did not run it: delete it"
-printf 'binary_present() { echo "binary: %s" >&2; return 2; }\n' "${QLINE}" >> "${NOQ}/bin/lib/binary.sh"
+printf 'binary_present() { echo "binary: %s" >&2; return 2; }\n' "${QLINE}" >> "${NOQ}/bin/binary.sh"
 # stub <name> <sh body> — ${ROOT}/stub-<name>, a binary that runs <body>.
 stub() { printf '#!/bin/sh\n%s\n' "$2" > "${ROOT}/stub-$1" && chmod +x "${ROOT}/stub-$1"; }
 stub exit1 'exit 1'

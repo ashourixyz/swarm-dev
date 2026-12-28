@@ -50,7 +50,7 @@ func answersShow(v string) string {
 }
 
 // answersCommitLen is a commit's length as GitHub's API, a signing certificate and git ls-remote
-// give it: 40 hex digits, as bin/lib/binary.sh's BINARY_COMMIT_RE has it.
+// give it: 40 hex digits, as bin/binary.sh's BINARY_COMMIT_RE has it.
 const answersCommitLen = 40
 
 // answersCommit reports whether s is a commit: answersCommitLen lowercase hex digits.
@@ -68,7 +68,7 @@ func answersLowerHex(s string) bool {
 	return true
 }
 
-// answersPlainName reports whether s is a plain file name, as bin/lib/binary.sh's BINARY_NAME_RE
+// answersPlainName reports whether s is a plain file name, as bin/binary.sh's BINARY_NAME_RE
 // has it: a letter or digit, then letters, digits, '.', '_' or '-'. gh's --pattern is a glob, so a
 // name with *, ? or [ could fetch more than one file, and a / could name a file outside the folder.
 func answersPlainName(s string) bool {
@@ -114,7 +114,7 @@ const answersSumAlgorithm = "sha256"
 
 // A signer is a workflow file: GitHub runs only those directly under answersWorkflowDir that end in
 // one of answersWorkflowExts. A shorter signer would be a prefix every workflow in the repo matches
-// on a gh before 2.102.0 (bin/lib/binary.sh's BINARY_GH_MIN comment).
+// on a gh before 2.102.0 (bin/binary.sh's BINARY_GH_MIN comment).
 const answersWorkflowDir = ".github/workflows/"
 
 var answersWorkflowExts = []string{".yml", ".yaml"}
@@ -443,7 +443,7 @@ func answersAsset(o answersObj, at string) (Asset, error) {
 // --- The attestations --------------------------------------------------------------------------
 
 // The path to each attestation's signing certificate in gh attestation verify --format json, as
-// bin/lib/binary.sh's BINARY_ATTESTED_JQ reads it, and the certificate's keys the rules read.
+// bin/binary.sh's BINARY_ATTESTED_JQ reads it, and the certificate's keys the rules read.
 const (
 	answersResultKey      = "verificationResult"
 	answersSignatureKey   = "signature"

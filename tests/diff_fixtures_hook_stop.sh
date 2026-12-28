@@ -24,7 +24,7 @@
 stop_lead() {
   local bin="" p="${ROOT}/plugin" agents=""
   if tree_runs "${TREE}" _lead-stop; then
-    bin="$( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )"
+    bin="$( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )"
   fi
   mkdir -p "${p}/hooks" "${p}/bin" "${p}/.claude-plugin" "${ROOT}/proj/.claude/swarm" "${ROOT}/proj/.swarm/state" \
     "${ROOT}/proj/docs/stories" "${ROOT}/proj/docs/epics"

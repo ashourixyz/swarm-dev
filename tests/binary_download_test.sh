@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# binary_download_test.sh — bin/lib/binary.sh's binary_download fetches release v<version>'s binary for
+# binary_download_test.sh — bin/binary.sh's binary_download fetches release v<version>'s binary for
 # this platform and its checksum file with gh, into the folder it is given, and checks the SHA-256. Each
 # case sources the lib in a new bash, run from <copy> (a folder holding a copy of scripts/build.sh), with
 # GH_HOST=ghe.example.com and a PATH of the stubs in tests/binary_fetch_stubs.sh and only the programs the
@@ -22,7 +22,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/binary_fetch_stubs.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LIB="${REPO}/bin/lib/binary.sh"
+LIB="${REPO}/bin/binary.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [[ -d "${tmp}" ]] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"

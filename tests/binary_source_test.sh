@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# binary_source_test.sh — bin/lib/binary.sh's binary_build builds the swarm binary from the source beside
+# binary_source_test.sh — bin/binary.sh's binary_build builds the swarm binary from the source beside
 # it, on a copy with no .git, into a file of its own that it renames over <root>/swarm. Each case runs
 # binary_build in a new bash that sources the lib, with a PATH the case sets. Real go behind a logging
 # stub builds a main.go that prints a word, and leaves no swarm.build-* file. A copy with no go.mod or no
@@ -14,7 +14,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LIB="${REPO}/bin/lib/binary.sh"
+LIB="${REPO}/bin/binary.sh"
 REAL_GO="$(command -v go)" || { echo "FAIL go is not on PATH, and make test needs it"; exit 1; }
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [[ -d "${tmp}" ]] || { echo "mktemp -d failed" >&2; exit 1; }

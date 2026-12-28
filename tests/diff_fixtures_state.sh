@@ -35,9 +35,10 @@ fx_state_body() {
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }
-      . "$1/bin/lib/binary.sh" && . "$1/bin/lib/board.sh" &&
+      . "$7" && . "$1/bin/lib/board.sh" &&
       set_fm "$4" status ready && state_set "$4" prs "" kind lead && state_write "$4" "$5" "$6" && cat "$5"' \
-      _ "${TREE}" "${p}" "$(reader_plugin_bin)" "${item}" "${p}/.swarm/board-state/stories/s" "${pairs}")
+      _ "${TREE}" "${p}" "$(reader_plugin_bin)" "${item}" "${p}/.swarm/board-state/stories/s" "${pairs}" \
+      "$(tree_binary_sh "${TREE}")")
     return 0
   fi
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")

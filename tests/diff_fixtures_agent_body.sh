@@ -6,7 +6,7 @@
 # bin/ported/_start-agent runs its binary straight, with the frame set here, never through swarm.sh, whose
 # own start runs awk, so tests/nopy_list.txt can bar python3, awk, sed and perl for it; the stubs run
 # under diff_run.sh's shim, which the bar leaves alone. An older tree runs its own bash start_agent,
-# sourced from bin/lib/agents.sh and bin/lib/binary.sh, with bin/swarm.sh's agent_name, json and
+# sourced from bin/lib/agents.sh and its binary.sh, with bin/swarm.sh's agent_name, json and
 # plugin_version, bin/lib/board.sh's state lock, and the frame's globals as bin/swarm.sh sets them. Once the entry is on main every base has the marker, so that side
 # runs only on the PR that ported it. diff_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
@@ -58,9 +58,10 @@ fx_agent_body() {
   # shellcheck disable=SC2016 # the program expands its own names
   FX_CMD=(bash -c 'PATH="$1/bin/gh-shim:${PATH}"
 PROJECT_DIR="$2" BOARD="$2/docs" SWARM_HOME="$1"
-source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"; source "$3"
+source "$1/bin/lib/agents.sh"; source "$6"; source "$3"
 die() { echo "swarm: $*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; board_rel() { :; }; BOARD_IN_REPO=0
 CONFIG_KEYS="min_model risky_effort" CFG_min_model=sonnet CFG_risky_effort=xhigh SRC_min_model=default SRC_risky_effort=default
 STATE_DIR="$2/.swarm/state" LEAD_DIR="$2/.swarm/lead" PANES_PER_TAB=4 WORKSPACE_SEP=" · " AGENT_NAME_MAX=32 BUILDER_ROLES="$5"
-start_agent t s "$2" code "$4"' _ "${TREE}" "${p}" "${ROOT}/name.sh" "${ROOT}/brief.md" "${AGENT_BODY_ROLES}")
+start_agent t s "$2" code "$4"' _ "${TREE}" "${p}" "${ROOT}/name.sh" "${ROOT}/brief.md" "${AGENT_BODY_ROLES}" \
+    "$(tree_binary_sh "${TREE}")")
 }

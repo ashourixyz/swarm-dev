@@ -70,7 +70,7 @@ tell_project() {
   printf 'Fix the flaky test: seed 1234567890123456789 failed.\n' > "${ROOT}/msg"
   cp "${TELL_CLAUDE}" "${ROOT}/bin/claude"; chmod +x "${ROOT}/bin/claude"
   tell_herdr_stub
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) \
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" ) \
     > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_ENV=1 "CLAUDE_STUB_AGENTS=${H}/claude.json" "CLAUDE_STUB_LOG=${H}/claude.log"

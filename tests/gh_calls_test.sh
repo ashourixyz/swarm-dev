@@ -248,10 +248,10 @@ out="$(env PATH="${REPO}/bin/gh-shim:${dir}/envstub:${PATH}" SWARMDEV_BIN="${NB}
 check "no binary: the real gh runs with CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and AI_AGENT unset" "${out}" "CLAUDECODE=unset CLAUDE_CODE_ENTRYPOINT=unset AI_AGENT=unset"
 out="$(SWARMDEV_BIN="${NB}/no-such-binary" SWARM_GH_SHIM_DEPTH=2 PATH="${REPO}/bin/gh-shim:${dir}/stub2:${PATH}" timeout -k 1 5 gh pr view 1 < /dev/null 2>&1)"
 check "no binary: gh runs with the depth raised by one" "${out}" "depth: 3"
-# ... and its refusals. A copy of the shim beside the tree's bin/lib, in a folder not named gh-shim and
+# ... and its refusals. A copy of the shim beside the tree's bin/binary.sh, in a folder not named gh-shim and
 # twice on PATH, finds itself: with no binary the wrapper refuses, and with the binary the entry does,
 # each naming the folder. Under SWARM_GH_SHIM_DEPTH=4 with no binary it refuses too.
-L="${NB}/lone"; mkdir -p "${L}/bin/copy" "${L}/bin/lib"; cp "${REPO}/bin/gh-shim/gh" "${L}/bin/copy/gh"; cp "${REPO}/bin/lib/binary.sh" "${L}/bin/lib/"
+L="${NB}/lone"; mkdir -p "${L}/bin/copy"; cp "${REPO}/bin/gh-shim/gh" "${L}/bin/copy/gh"; cp "${REPO}/bin/binary.sh" "${L}/bin/"
 lone_line="gh: the next gh on PATH, ${L}/bin/copy, is this shim itself (${L}/bin/copy/gh)"
 rc=0; out="$(SWARMDEV_BIN="${NB}/no-such-binary" PATH="${L}/bin/copy:${L}/bin/copy:${NB}/stub:${PATH}" NB_CALLS="${NB_CALLS}" timeout -k 1 5 "${L}/bin/copy/gh" pr view 1 < /dev/null 2>&1)" || rc=$?
 check "no binary: a copy of the shim that finds itself on PATH exits 1 naming the folder" "${rc}|${out%%;*}" "1|${lone_line}"

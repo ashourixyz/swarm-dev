@@ -58,7 +58,7 @@ longest_project() {
   longest_stubs "${stubs}"
   # shellcheck disable=SC2016 # the inner bash expands $1
   ! tree_runs "${TREE}" _longest-child \
-    || bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+    || bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${stubs}:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:me SWARM_STALL_POLL_MS=1000
     "SWARM_WAIT_STARTED=$(( $(date +%s) - 7200 ))" "CLAUDE_PROJECTS_DIR=${ROOT}/claude-config/projects"
@@ -147,7 +147,7 @@ fx_longest_child_body() {
   FX_ENV=("PATH=${ROOT}/stub-bin:${PATH}" "PS_TREE=${ROOT}/ps.tree")
   if tree_runs "${TREE}" _longest-child; then
     # shellcheck disable=SC2016 # the inner bash expands $1
-    bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+    bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
     # shellcheck disable=SC2016 # the inner bash expands $1 and $2
     FX_CMD=(bash -c 'bash "$1/bin/swarm.sh" _longest-child "$2" "" > /dev/null 2>&1; exit 0' _ "${TREE}" \
       '{"result":{"process_info":{"pane_id":"w:7","shell_pid":100}}}')

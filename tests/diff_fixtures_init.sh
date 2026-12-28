@@ -167,7 +167,7 @@ fx_init_body() {
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }
       board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }
-      . "$1/bin/lib/binary.sh" && . "$1/bin/lib/merge.sh" && . "$1/bin/lib/lifecycle.sh" && init_project' _ "${TREE}" "${p}" "${bin}")
+      . "$4" && . "$1/bin/lib/merge.sh" && . "$1/bin/lib/lifecycle.sh" && init_project' _ "${TREE}" "${p}" "${bin}" "$(tree_binary_sh "${TREE}")")
     return 0
   fi
   FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")

@@ -110,7 +110,7 @@ STUB
 # one with no .git takes make test's.
 # shellcheck disable=SC2016 # the inner bash expands $1
 start_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) \
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" ) \
     > /dev/null 2>&1 || true
 }
 

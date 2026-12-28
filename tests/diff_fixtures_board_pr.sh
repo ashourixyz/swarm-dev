@@ -97,7 +97,7 @@ BPF_RUN
   # The tree's binary is built here, where a git checkout builds it, so the command does not spend its
   # time on the build.
   # shellcheck disable=SC2016 # the inner bash expands $1
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_GH="${ROOT}/gh-stub"; FX_CWD="${p}"; FX_ENV=("${BPF_GIT_ENV[@]}")
   FX_CMD=(bash "${ROOT}/run.sh")
 }

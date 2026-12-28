@@ -14,12 +14,12 @@
 # runs binary_path: a git checkout builds <tree>/swarm, which its hook finds itself, and a tree with no
 # .git only checks make test's SWARMDEV_BIN, which the hook is then handed in FX_ENV, since speed_run.sh
 # passes on none. A build that fails fails the fixture. An older tree (a base from before the marker, or
-# v0.31.2, the stage run's, which has no bin/lib/binary.sh) builds nothing: its hook has no Go path.
+# v0.31.2, the stage run's, which has no binary.sh) builds nothing: its hook has no Go path.
 # FX_TIMEOUT is hooks.json's 30 s for agent-state.sh.
 idle_agent() {
   local bin=""
   if tree_runs "${TREE}" _agent-idle; then
-    bin="$( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )"
+    bin="$( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )"
   fi
   printf 'claude\n--resume\nsess-1\n--name\nbuilder a\n' > "${ROOT}/resume.argv"
   printf '#!/bin/sh\nexit 0\n' > "${ROOT}/herdr-stub"; chmod +x "${ROOT}/herdr-stub"

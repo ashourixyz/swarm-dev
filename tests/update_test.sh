@@ -222,7 +222,7 @@ one_line "sleeping wrapper"
 # command writes its pid, then sleeps in its own process group.
 N="${ROOT}/nested/swarm-dev/4.0.0"; mkdir -p "${N}/bin"
 cat > "${N}/bin/swarm.sh" <<STUB
-source "${REPO}/bin/lib/binary.sh"
+source "${REPO}/bin/binary.sh"
 binary_within 60 sh -c 'echo \$\$ > "${ROOT}/inner.pid"; exec sleep 60'
 STUB
 entries swarm-dev@swarm-dev "${N}"
@@ -244,7 +244,7 @@ check "nested binary_within: the inner command ran and is gone once update retur
 # update's binary_within must wait for its whole group, the inner perl too, not only for that bash.
 D="${ROOT}/deaf/swarm-dev/5.0.0"; mkdir -p "${D}/bin"
 cat > "${D}/bin/swarm.sh" <<STUB
-source "${REPO}/bin/lib/binary.sh"
+source "${REPO}/bin/binary.sh"
 BINARY_WITHIN_GRACE=1
 binary_within 60 sh -c 'trap "" TERM; echo \$\$ > "${ROOT}/inner-deaf.pid"; exec sleep 60'
 STUB

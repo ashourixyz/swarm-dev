@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # roles_test.sh — every role swarm.sh policy knows is started by something: a `swarm.sh agent` line in
 # commands/*.md that passes it literally, a role `x` in a command file whose agent line takes
-# <role>, a start_agent call in bin/swarm.sh or bin/lib/*.sh that passes it literally, a start.Request
+# <role>, a start_agent call in bin/swarm.sh, bin/binary.sh or bin/lib/*.sh that passes it literally, a start.Request
 # in the module's Go (cmd/swarm and internal/) that names it (Role: "<role>"), or
 # `swarm.sh _role` for a fixture story. A role the policy knows that nothing starts is dead weight, or a missing caller.
 # And every role one of those starts is one the policy knows, or its start dies.
@@ -36,7 +36,7 @@ for f in "${REPO}"/commands/*.md; do
     reached+=$'\n'"$(grep -o 'role `[a-z-]*`' <<< "${md}" | sed 's/role `\(.*\)`/\1/' || true)"
   fi
 done
-reached+=$'\n'"$(cat "${SWARM}" "${REPO}"/bin/lib/*.sh | grep -v '^[[:space:]]*#' | sed 's/[[:space:]]#.*$//' \
+reached+=$'\n'"$(cat "${SWARM}" "${REPO}/bin/binary.sh" "${REPO}"/bin/lib/*.sh | grep -v '^[[:space:]]*#' | sed 's/[[:space:]]#.*$//' \
   | sed -n 's/.*start_agent \([^ ]*\) \([^ ]*\) \([^ ]*\) \([a-z-]*\)\( .*\)\{0,1\}$/\4/p')"
 # The Go's start calls: a start.Request literal in cmd/swarm's or internal/'s Go (their tests left out) that
 # names its role, as internal/reviewagent's start does.

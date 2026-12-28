@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# binary_attest_test.sh — bin/lib/binary.sh's binary_attest verifies a downloaded binary's build
+# binary_attest_test.sh — bin/binary.sh's binary_attest verifies a downloaded binary's build
 # attestation as release v<version>'s. It reads the commit v<version>'s tag is at with one call,
 # `gh api --hostname github.com repos/<repo>/git/ref/tags/v<version> --jq <BINARY_TAG_JQ>`, then verifies
 # with one call, `gh attestation verify <file> --hostname github.com --repo <repo> --signer-workflow
@@ -26,7 +26,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LIB="${REPO}/bin/lib/binary.sh"
+LIB="${REPO}/bin/binary.sh"
 ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [[ -d "${ROOT}" ]] || { echo "mktemp -d failed" >&2; exit 1; }
 # The hanging stub runs in binary_within's process group, which stop_test_group does not reach, so the
@@ -46,7 +46,7 @@ GH_REPO=ashourixyz/swarm-dev
 SIGNER=.github/workflows/release.yml
 ASSET=swarm-linux-amd64
 VERSION=0.31.91
-# Copied from bin/lib/binary.sh's BINARY_SOURCE_REF, BINARY_TAG_JQ and BINARY_ATTESTED_JQ, so a change
+# Copied from bin/binary.sh's BINARY_SOURCE_REF, BINARY_TAG_JQ and BINARY_ATTESTED_JQ, so a change
 # there is a change to this test too.
 SOURCE_REF=refs/heads/main
 TAG_JQ='.object.type + " " + .object.sha'

@@ -469,7 +469,7 @@ The sites:
 #### Reads still in bash
 
 Checked at this head.
-`bin/lib/binary.sh:181` is REST already and is not counted.
+`bin/binary.sh:188` is REST already and is not counted.
 
 - `bin/lib/report.py:244` and `:304` (`gh pr list --state merged`, with `files`): the port story is `retired-python-gone`.
   The Go read already exists at `internal/report/gh.go:171`.

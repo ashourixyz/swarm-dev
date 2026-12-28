@@ -456,8 +456,8 @@ else bad "a fixture's build gets <root>/claude-config, the caller's HOME and no 
 printf 'fx_probe_tree_built() {\n  FX_CMD=(bash -c %q _ "${TREE}")\n}\n' \
   '[[ -f "$1/swarm" && -x "$1/swarm" ]] && echo built || echo missing' >> "${A}/tests/diff_fixtures_probe.sh"
 mk_git_tree() {
-  mkdir -p "$1/.git" "$1/bin/lib" "$1/cmd/swarm"
-  cp "${REPO}/bin/lib/binary.sh" "$1/bin/lib/"
+  mkdir -p "$1/.git" "$1/bin" "$1/cmd/swarm"
+  cp "${REPO}/bin/binary.sh" "$1/bin/"
   printf 'module probe\n\ngo 1.21\n' > "$1/go.mod"
   printf 'package main\n\nfunc main() {}\n' > "$1/cmd/swarm/main.go"
 }

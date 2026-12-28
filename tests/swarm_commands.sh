@@ -2,7 +2,8 @@
 # swarm_commands.sh — the one reader of the command names bin/swarm.sh runs, for the tests that check a
 # name against them: doc_check_test.sh, skill_test.sh, port_names_test.sh and events_test.sh; and for
 # tests/diff_run.sh, whose stage run skips the compare of a fixture whose command tree a lacks. It also has
-# tree_runs, by which a fixture picks what it runs, for diff_run.sh and speed_run.sh, which build the fixtures.
+# tree_runs, by which a fixture picks what it runs, and tree_binary_sh, by which it finds the tree's binary.sh,
+# for diff_run.sh and speed_run.sh, which build the fixtures.
 # Only they and diff_run_skip_test.sh, which checks it, source it. A test takes the reach of each helper it names
 # (tests/port_tests_list_test.sh), so this reader in tests/test_helpers.sh, which every test sources,
 # would give every test text reach.
@@ -30,10 +31,10 @@ swarm_commands() {
 # sets. Fails, naming SWARMDEV_BIN, when that is no executable file.
 swarm_commands_bin() {
   local here; here="$(dirname "${BASH_SOURCE[0]}")/.."
-  if [[ -e "$1/.git" && -f "$1/bin/lib/binary.sh" && -f "$1/go.mod" && -d "$1/cmd/swarm" ]] \
+  if [[ -e "$1/.git" && -f "$(tree_binary_sh "$1")" && -f "$1/go.mod" && -d "$1/cmd/swarm" ]] \
      && ! [[ -n "${SWARMDEV_BIN:-}" && "$1" -ef "${here}" ]]; then
     # shellcheck disable=SC2016 # the child bash expands $1
-    env -u SWARMDEV_BIN bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "$1"
+    env -u SWARMDEV_BIN bash -c 'source "$2" && binary_path "$1"' _ "$1" "$(tree_binary_sh "$1")"
     return
   fi
   [[ -f "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || {
@@ -71,6 +72,13 @@ swarm_commands_bash() {
   printf '%s\n%s\n%s' "${arms}" "${early}" "${marks}" | grep -v '^$' | LC_ALL=C sort -u
 }
 
+# tree_binary_sh <tree> — the path of the file that defines binary_path in <tree>: bin/binary.sh, or in a tree
+# from before it moved there, such as the tag a stage run or a PR's tag run starts from, bin/lib/binary.sh.
+# It prints that second path for a tree with neither, so a caller that must tell checks the file is there.
+tree_binary_sh() {
+  if [[ -f "$1/bin/binary.sh" ]]; then printf '%s\n' "$1/bin/binary.sh"; else printf '%s\n' "$1/bin/lib/binary.sh"; fi
+}
+
 # tree_names <tree> — each name the tree's binary runs, one a line, as its _commands entry prints them. The
 # binary is the one a body fixture runs (nxf_bin): the tree's own for a git checkout, else SWARMDEV_BIN's
 # when it is set. It prints nothing for a tree with no binary or one from before _commands, whose markers
@@ -79,9 +87,9 @@ swarm_commands_bash() {
 tree_names() {
   local bin="" list="" drop=()
   [[ ! -e "$1/.git" ]] || drop=(-u SWARMDEV_BIN)
-  if [[ -f "$1/bin/lib/binary.sh" ]]; then
+  if [[ -f "$(tree_binary_sh "$1")" ]]; then
     # shellcheck disable=SC2016 # the child bash expands $1
-    bin="$(env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "$1" 2>/dev/null)" || bin=""
+    bin="$(env ${drop[@]+"${drop[@]}"} bash -c 'source "$2" && binary_path "$1"' _ "$1" "$(tree_binary_sh "$1")" 2>/dev/null)" || bin=""
   fi
   [[ -z "${bin}" || "${bin}" == */* ]] || bin="./${bin}"   # never a PATH lookup, as binary_exe
   [[ -z "${bin}" ]] || list="$("${bin}" _commands 2>/dev/null)" || list=""

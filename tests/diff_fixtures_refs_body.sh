@@ -44,7 +44,7 @@ rf_git() { git -c user.name=t -c user.email=t@t -c commit.gpgsign=false "$@"; }
 # checkout builds its own, as diff_run.sh passes it no SWARMDEV_BIN; one with no .git takes make test's.
 # shellcheck disable=SC2016 # the inner bash expands $1
 rf_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
 }
 
 # rf_fn <name> — function <name>'s lines out of the tree's bin/lib/merge.sh: its one line, or its lines
