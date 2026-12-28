@@ -5,7 +5,7 @@ epic: port-frame
 port: true
 depends_on: [arm-next-agents-go]
 needs: arm-next-agents-go: next_bridge_reads with its agent kinds gone, so this deletes the function and its arm.
-touches: [cmd/swarm/next.go:next-reads board kinds, cmd/swarm/next_reads_rows.go, bin/swarm.sh:dispatch _next-reads, bin/lib/merge.sh:next_bridge_reads, bin/lib/merge.sh:next_bridge_queued]
+touches: [cmd/swarm/next.go:next-reads board kinds, cmd/swarm/next_reads_rows.go, bin/swarm.sh:dispatch _next-reads, bin/lib/merge.sh:next_bridge_reads, bin/lib/merge.sh:next_bridge_queued, "tests/agent_state_test.sh:arm-next-board-go cases", "tests/diff_fixtures_lead_heads.sh:arm-next-board-go cases", "tests/diff_fixtures_lead_wait_body.sh:arm-next-board-go cases", "tests/diff_fixtures_next.sh:arm-next-board-go cases", "tests/diff_fixtures_notes.sh:arm-next-board-go cases", "tests/diff_fixtures_ready_tell.sh:arm-next-board-go cases", "tests/diff_fixtures_review_brief.sh:arm-next-board-go cases", "tests/diff_fixtures_stacked.sh:arm-next-board-go cases", "tests/diff_fixtures_status_body.sh:arm-next-board-go cases", "tests/diff_fixtures_status.sh:arm-next-board-go cases", "tests/diff_fixtures_where_body.sh:arm-next-board-go cases", "tests/next_reads_parallel_test.sh:arm-next-board-go cases", "tests/nopy_list.txt:arm-next-board-go cases", "tests/report_deadline_test.sh:arm-next-board-go cases", "tests/status_section_budget_test.sh:arm-next-board-go cases", "tests/swarm_commands.sh:arm-next-board-go cases"]
 estimate_lines: 260
 easy: false
 ---
