@@ -1,4 +1,4 @@
-// Package frontmatter reads a board item's front-matter values as bin/lib/board.sh's fm, get_fm,
+// Package frontmatter reads a board item's front-matter values as bash's fm, get_fm,
 // get_fm_or_gone and `get_fm - <key>` print them: the item's state file first (state_value), then the
 // file. It reads only through iface.Store, at each call: it has no report snapshot (board_snap_read).
 // Its Writer (writer.go, protected.go) writes an item's state file as state_set, state_write and
@@ -23,13 +23,13 @@ import (
 // path nor a symlink at it is there, as when a merge deleted it after the board was listed.
 var ErrGone = errors.New("frontmatter: the item is gone")
 
-// setFMKeys is bin/lib/board.sh's SET_FM_KEYS, in its order: the keys swarm.sh writes to an item's
+// setFMKeys is bash's SET_FM_KEYS, in its order: the keys swarm.sh writes to an item's
 // state file, and the only keys whose state line is read.
 var setFMKeys = []string{
 	"attempts", "kind", "escalated_from", "held_for", "held_by", "kept", "status", "prs", "protected", "unasked_plan", "stacked_on",
 }
 
-// SetFMKeys returns a copy of bin/lib/board.sh's SET_FM_KEYS, in its order.
+// SetFMKeys returns a copy of bash's SET_FM_KEYS, in its order.
 func SetFMKeys() []string { return slices.Clone(setFMKeys) }
 
 // The parts of a state file's path: PROJECT_DIR/.swarm/board-state/<stories|epics>/<slug>.
