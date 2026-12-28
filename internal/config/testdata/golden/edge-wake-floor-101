@@ -1,0 +1,2 @@
+swarm: edge-wake-floor-101:1: wake_action_floor must be off or a whole number from 1 to 100, not '101'
+exit 1

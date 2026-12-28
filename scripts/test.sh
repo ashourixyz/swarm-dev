@@ -270,7 +270,7 @@ trap 'exit 141' PIPE   # untrapped, bash runs the EXIT trap with the last comman
 # changes, and has no time limit either. The load is the 1-minute load average from uptime over
 # getconf's online CPUs, as log_run reads them; internal/loadhold also counts recent build starts,
 # which this runner, started before the binary is built, cannot read. The config is read with a plain
-# parse on every pass, its last max_load line winning, as swarm.sh's load_config reads it, and never
+# parse on every pass, its last max_load line winning, as internal/config reads it, and never
 # through swarm.sh. No line, or off, gates nothing; a value that is no positive number gates nothing,
 # and the run says so once; so does a load or CPU count it cannot read. With no cap, and for a nested
 # run, there is no slot to wait for, and a run inside make test-docker's container (SWARM_IN_DOCKER)

@@ -1,0 +1,2 @@
+swarm: config_test-206-subagent-model-quote:1: builder_subagent_model must be a model name such as haiku, not 'haiku"}'
+exit 1

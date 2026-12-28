@@ -1,0 +1,3 @@
+CFG_goal=10
+SRC_goal=config_test-147-goal-10:1
+exit 0

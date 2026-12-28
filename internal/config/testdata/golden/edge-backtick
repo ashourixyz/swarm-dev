@@ -1,0 +1,2 @@
+swarm: edge-backtick:1: goal: $ and backticks are not expanded; write the value out
+exit 1

@@ -1,0 +1,2 @@
+swarm: config_test-214-fallback-reviewer-space:1: fallback_reviewer must be a model name such as haiku, not 'son net'
+exit 1

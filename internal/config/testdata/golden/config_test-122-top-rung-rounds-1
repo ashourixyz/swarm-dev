@@ -1,0 +1,2 @@
+swarm: config_test-122-top-rung-rounds-1:1: top_rung_rounds must be a whole number of 2 or more, not '1': at 1, every findings round after the lead lifts a top-rung hold would hold it again
+exit 1

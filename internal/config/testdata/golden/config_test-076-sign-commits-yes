@@ -1,0 +1,2 @@
+swarm: config_test-076-sign-commits-yes:1: sign_commits must be true or false, not 'yes'
+exit 1

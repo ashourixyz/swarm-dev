@@ -1,0 +1,3 @@
+CFG_base_branches=nope
+SRC_base_branches=config_test-357-base-branches-nope:1
+exit 0

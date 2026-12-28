@@ -1,0 +1,2 @@
+swarm: config_test-202-demote-kinds-spaces:1: demote_kinds: 'Duplicate Code' is not a finding kind; name kinds separated by commas, each short kebab-case (32 characters at most), such as duplicate-code,efficiency, not 'Duplicate Code'
+exit 1

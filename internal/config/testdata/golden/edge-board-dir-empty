@@ -1,0 +1,2 @@
+swarm: edge-board-dir-empty:1: board_dir is empty
+exit 1

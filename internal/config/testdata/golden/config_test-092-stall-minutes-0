@@ -1,0 +1,2 @@
+swarm: config_test-092-stall-minutes-0:1: stall_minutes must be a positive whole number, not '0'
+exit 1

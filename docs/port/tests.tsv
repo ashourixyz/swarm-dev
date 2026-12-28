@@ -26,7 +26,7 @@ internal/boardpull/keys_test.go	lib,text	rewrite-from-outside	retired-with: port
 internal/boardpull/pull_test.go	lib,text	rewrite-from-outside	retired-with: port-board-pr	port-board-pr
 internal/boardstate/epic_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/boardstate/story_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
-internal/config/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/config/golden_test.go	text	rewrite-from-outside	Parse, Defaults and RemovedKeys give what bash's load_config gave for each fixture, recorded in internal/config/testdata/golden/	bash-retired
 internal/epicguard/reader_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/epicguard/stagegate_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/events/golden_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired

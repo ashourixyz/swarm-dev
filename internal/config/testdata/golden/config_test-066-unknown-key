@@ -1,0 +1,2 @@
+swarm: config_test-066-unknown-key:2: unknown key 'boardd' (known: <keys>)
+exit 1
