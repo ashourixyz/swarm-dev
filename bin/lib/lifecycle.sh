@@ -83,11 +83,6 @@ restart_session() { binary_run _restart-session "$1"; }
 # The binary's _builder-model (cmd/swarm/builder_model.go, internal/ladder's BuilderModel).
 builder_model() { binary_run _builder-model "$1"; }
 
-# stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>. main's close epilogue
-# runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
-# SteppedUpSince) does it.
-stepped_up_since() { binary_run _stepped-up-since "$@"; }
-
 # close_pane <pane> <name> [tab-record] [alone] — close <pane> and drop it from its tab record (found
 # when not given), or close that record's own tab when it is the record's last pane, unless alone is
 # given. Returns 1 when no tab record has it. A pane or tab that could not be closed, or an exit that

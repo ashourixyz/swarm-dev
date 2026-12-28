@@ -622,7 +622,7 @@ func (w *nextWire) front() {
 	var out bytes.Buffer
 	sub := *w.c
 	sub.stdout, sub.stderr, sub.args = &out, io.Discard, nil
-	sub.frame.dieFile = ""
+	sub.kept = nil
 	if w.redMain() != nil {
 		sub.args = []string{nextFrontHeldOnly}
 	}
