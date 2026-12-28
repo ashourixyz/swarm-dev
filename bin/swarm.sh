@@ -4,7 +4,7 @@
 # This file finds the swarm binary for the copy of the plugin it sits in and execs it. The commands, the
 # project, its settings and the usage (cmd/swarm/usage.txt) are the binary's: cmd/swarm. Only version and
 # update do more here, as each must say something in a copy that has no binary yet. It starts no program
-# itself: bin/binary.sh starts find and go build in a git checkout, xattr on macOS, and what a fetch
+# itself: bin/lib/binary.sh starts find and go build in a git checkout, xattr on macOS, and what a fetch
 # needs in an installed copy with no binary. It must run on macOS's bash 3.2.
 set -euo pipefail
 
@@ -107,8 +107,8 @@ plugin_version() {
 
 # The binary's lib comes first: binary_ensure, below, in the version and update arms, runs before a
 # project is looked for. It starts no process when sourced.
-# shellcheck source=bin/binary.sh
-source "${SWARM_HOME}/bin/binary.sh"
+# shellcheck source=bin/lib/binary.sh
+source "${SWARM_HOME}/bin/lib/binary.sh"
 
 # Neither needs a project: they run before one is looked for. update runs in this copy's binary, as
 # every other ported call does: with none, after binary_ensure's or binary_exe's line, it names the two

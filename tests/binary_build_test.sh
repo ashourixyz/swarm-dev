@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # binary_build_test.sh — in a git checkout of the plugin with SWARMDEV_BIN unset, swarm.sh runs a
-# binary built from the checkout's tree (binary_path in bin/binary.sh). Each case runs swarm.sh
+# binary built from the checkout's tree (binary_path in bin/lib/binary.sh). Each case runs swarm.sh
 # config from a copy of the tree with git init and one commit, holding
 # a cmd/swarm/main.go of the test's own that prints a word, with a go wrapper first on PATH that logs each
 # call. The first call builds and prints the word; a .go or .txt file under cmd/ or internal/, a

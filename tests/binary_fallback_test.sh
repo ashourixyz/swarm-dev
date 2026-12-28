@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # binary_fallback_test.sh — an installed copy of the plugin (no .git) whose download cannot work builds
 # its binary from the source beside it on its first swarm.sh call, says so, and runs the command
-# (binary_ensure, binary_gh_unfit and binary_fallback in bin/binary.sh). Each case runs a new copy's
+# (binary_ensure, binary_gh_unfit and binary_fallback in bin/lib/binary.sh). Each case runs a new copy's
 # swarm.sh config from a project. The copy holds a cmd/swarm/main.go of
 # the test's own that prints a word, and the stubs of tests/binary_fetch_stubs.sh come first on PATH.
 # The ways the download cannot work: the gh stub's release download fails with an offline error, with
