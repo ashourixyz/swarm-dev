@@ -547,7 +547,7 @@ epic_has_after() {
   return 1
 }
 
-# NO_AGENT_NOW: the no_agent_lines status read, which next_lines hands the binary's step on stdin, so
+# NO_AGENT_NOW: the no-agent lines status read, which next_lines hands the binary's step on stdin, so
 # it asks herdr and ps nothing more.
 NO_AGENT_NOW=""
 
@@ -568,50 +568,6 @@ running_conductors() { herdr agent list 2>/dev/null | binary_run _next-form runn
 # else nothing. The binary's _next-form conductor-stop (internal/next's ConductorStop) decides.
 # shellcheck disable=SC2329 # no bash calls it now; it stays a one-line form, as the others
 conductor_stop() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _next-form conductor-stop "$1"; }
-
-# queued_prefetch <conductors> — read, through report_prefetch, what queued_lines will read for these
-# conductors (one a line), each read once, all in one round: for each repo their watches cover, its
-# open PRs (queued_read), and first its origin (origin_read) when .swarm/repo-names keeps no name for
-# that origin (repo_name). That chain is one line, the two reads joined by --then and the list's repo
-# given as {}, which the binary fills in with the origin's answer (internal/reportcache), so a repo's
-# list waits only for its own origin. A repo whose name is kept has no origin read: repo_slug prints
-# that name with no gh call. next's unlisted read is not among them: next waits for these, and its
-# conductor starts' reads come after them, so a stalled list of the user's own PRs would cut them. The
-# _next-reads queued kind (next_bridge_reads) runs it in the background while it works the lines out.
-# A repo whose scope, dir or origin cannot be read is left to queued_lines, which says so. With the
-# report cache off (REPORT_CACHE_RUN empty) it reads nothing, as its answers would not be kept.
-queued_prefetch() {
-  local c names="" name src origin r
-  [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || return 0
-  while IFS= read -r c; do
-    [[ -z "${c}" ]] || names+="$(queued_lines "${c}" names)"$'\n'
-  done <<< "$1"
-  names="$(awk 'NF && !seen[$0]++' <<< "${names}")"
-  while IFS= read -r name; do
-    [[ -n "${name}" ]] || continue
-    src="$(repo_dir "${name}")" && origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" \
-      && [[ -n "${origin}" ]] || continue
-    if r="$(repo_name get "${origin}")"; then queued_read "${r}"
-    else printf '%s\t--then\t%s\n' "$(origin_read "${origin}")" "$(queued_read '{}')"; fi
-  done <<< "${names}" | report_prefetch
-}
-
-# queued_lines <conductor> [names] — queued_prs's lines for the PRs the conductor's watch covers (its
-# epic's, or the backlog's), once per repo (watch_repos: one that cannot be resolved is warned of,
-# or named on a not checked: line, and skipped); with names, only the repos watch_scope names for it,
-# one a line. Nothing when the scope cannot be read (watch_scope dies): next goes on.
-queued_lines() {
-  local e scope r
-  e="$(conduct_epic "$1")"
-  if [[ "${e}" == backlog ]]; then scope=(--backlog); else scope=(--epic "${e}"); fi
-  (
-    watch_scope "${scope[@]}"
-    if [[ "${2:-}" == names ]]; then printf '%s\n' "${WATCH_NAMES[@]}"; exit 0; fi
-    watch_repos
-    # Guarded: bash 3.2's set -u calls an empty array unbound, and no repo may have resolved.
-    for r in ${WATCH_REPOS[@]+"${WATCH_REPOS[@]}"}; do queued_prs "${r}" "${WATCH_HEADS}"; done
-  ) || true
-}
 
 # plan_pr_open <epic> — true while the epic's plan board PR's worktree (<repo>-wt/_board-scope-<epic>,
 # which board-pr start scope-<epic> makes) exists: its stories are in that PR, so its plan is running.
@@ -643,7 +599,7 @@ lead_bottleneck() {
 }
 
 # agent_work_left <epic> — true while a story of <epic> (- for the stories with no epic, the backlog's),
-# of a kind an agent builds (agent_kind), is still an agent's: ready (to start, building, or with its PR
+# of a kind an agent builds (AGENT_KINDS), is still an agent's: ready (to start, building, or with its PR
 # open and not yet in review), unless reconcile reopened it after its PR closed unmerged (the lead's)
 # or it is under the lead's hold (hold --lead, until hold --release);
 # blocked but not held for the lead (it waits on the lead, as one under hold --lead does); or in review with a review agent still to
@@ -694,7 +650,7 @@ plannable_epics() { binary_run _next-form plannable-epics; }
 # walk over the repo from its root: the board's folder (board_rel), or for a board at the root its own
 # paths (board_paths), since an empty :(exclude) would exclude every path; nothing for a board outside
 # the repo. release_reader hands its lines to the binary, whose release forms read them (release.Deps'
-# Excludes: the release count and the patch gate's walk; next reads them through _next-reads step), so all agree on what is a board file.
+# Excludes: the release count and the patch gate's walk; next reads them by cmd/swarm/merge_reads.go's mergeReadsExcludes), so all agree on what is a board file.
 board_excludes() {
   local rel q
   rel="$(board_rel)"
@@ -941,31 +897,6 @@ money_walk() { (binary_run _reader money-walk "$@") || { graph_failed money "$@"
 # Both fail when their form did, after graph_failed's hold lines, so prs_held can hold the PR itself.
 money_why() { (binary_run _reader money-why "$@") || { graph_failed money "$@"; return 1; }; }
 
-# costs_tag <item-file> — " (costs money)" when a PR the item lists waits for the user's merge
-# (pr_held), else nothing: costs_tags for that one item.
-costs_tag() { local t; t="$(costs_tags "$1")"; printf '%s' "${t}"; }
-
-# costs_tags <item-file>... — for each item, one line: costs_tag's tag. Every PR of every item goes to
-# one prs_held, so waiting_on_user's review rows start the binary once, however many there are. A PR
-# prs_held gave no line for costs money.
-costs_tags() {
-  local f u urls=() at=() held=() line i=0 j=0
-  for f in "$@"; do
-    held[i]=""
-    for u in $(fm "${f}" prs); do urls+=("${u}"); at+=("${i}"); done
-    i=$((i + 1))
-  done
-  if [[ ${#urls[@]} -gt 0 ]]; then
-    while IFS= read -r line; do [[ -z "${line}" ]] || held[at[j]]=1; j=$((j + 1)); done < <(prs_held - "${urls[@]}")
-  fi
-  for ((; j < ${#urls[@]}; j++)); do
-    held[at[j]]=1
-  done
-  for ((j = 0; j < i; j++)); do
-    if [[ -n "${held[j]}" ]]; then echo " (costs money)"; else echo; fi
-  done
-}
-
 # protected_holds [urls] — `<PR URL> <what>` per PR that swarm.sh merge holds for the user under
 # protected_hold: <what> is the protected path it changes, or `unreadable: <why>` when its files could not
 # be read. It reads the protected: line in the board-state file of each story and epic on the board,
@@ -994,8 +925,7 @@ dropped_lines_what() { [[ "$1" == "dropped base lines: "* || "$1" == "dropped ba
 # is protected_holds' output when the caller has read it already, so its rows and its own lines agree.
 # A blocked story with no reason (its read failed) is `blocked: <slug> (why it waits could not be
 # read)`, never an empty reason. The binary's _next-form waiting-on-user (internal/next's
-# WaitingOnUser) reads the board, and asks bash's _next-reads rows for the review items' merge rows,
-# which the binary's _reader merge-rows prints.
+# WaitingOnUser) reads the board, the review items' merge rows too.
 waiting_on_user() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _next-form waiting-on-user "$@"; }
 
 # The graph readers below run the binary's _reader forms (cmd/swarm/reader_graph.go, the rules in

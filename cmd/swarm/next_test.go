@@ -1,15 +1,13 @@
 package main
 
-// These tests cover next.go's own wiring: the board snapshot every reader reads through, the bash
-// kinds it parses (beside next_arms_test.go's, which run the arm itself), and the report cache's
-// setting. The shell tests drive next, _step and the forms through swarm.sh.
+// These tests cover next.go's own wiring: the board snapshot every reader reads through and the
+// report cache's setting. The shell tests drive next, _step and the forms through swarm.sh.
 
 import (
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -79,51 +77,6 @@ func TestNextSnapReadsTheBoardAsItWas(t *testing.T) {
 	}
 }
 
-// If a kind's answer were read past a record it does not print, or a short or missing one were taken
-// for an answer, a broken bash read would pass as a real one (a queued read for another conductor, a
-// records read with no yes or no): this goes red.
-func TestNextArmsKinds(t *testing.T) {
-	queued, err := nextArmsQueuedRead(nextArmsCanned("name\ta\nqueued\tq1\nqueued\tq2\nname\tb\n", 0), []string{"a", "b"})
-	if err != nil || len(queued) != 2 || !slices.Equal(queued[0], []string{"q1", "q2"}) || len(queued[1]) != 0 {
-		t.Errorf("queued = %q, %v", queued, err)
-	}
-	records, err := nextArmsRecordsRead(nextArmsCanned("records\tscope-e\tyes\nrecords\tscope-f\tno\n", 0), []string{"scope-e", "scope-f"})
-	if err != nil || !slices.Equal(records, []bool{true, false}) {
-		t.Errorf("records = %v, %v", records, err)
-	}
-	costs, err := nextArmsCostsRead(nextArmsCanned("costs\t/a.md\t (costs money)\ncosts\t/b.md\t\n", 0), []string{"/a.md", "/b.md"})
-	if err != nil || !slices.Equal(costs, []string{" (costs money)", ""}) {
-		t.Errorf("costs = %q, %v", costs, err)
-	}
-	red, err := nextArmsRedRead(nextArmsCanned("red\tabc\to/r\tmain\tci\nno-agent-exit\t2\nexclude\t:(exclude)docs/\n", 0))
-	if err != nil || red.Red == nil || red.Red.Sha != "abc" || red.NoAgentExit != 2 || !slices.Equal(red.Excludes, []string{":(exclude)docs/"}) {
-		t.Errorf("red = %+v, %v", red, err)
-	}
-	refusals := map[string]error{
-		"a queued for another name": func() error { _, err := nextArmsQueuedRead(nextArmsCanned("name\tb\n", 0), []string{"a"}); return err }(),
-		"a queued line before a name": func() error {
-			_, err := nextArmsQueuedRead(nextArmsCanned("queued\tq\nname\ta\n", 0), []string{"a"})
-			return err
-		}(),
-		"a records of maybe": func() error {
-			_, err := nextArmsRecordsRead(nextArmsCanned("records\tx\tmaybe\n", 0), []string{"x"})
-			return err
-		}(),
-		"a costs for another file": func() error {
-			_, err := nextArmsCostsRead(nextArmsCanned("costs\t/b.md\t\n", 0), []string{"/a.md"})
-			return err
-		}(),
-	}
-	for name, err := range refusals {
-		if err == nil {
-			t.Errorf("%s: no error", name)
-		}
-	}
-	if _, err := nextArmsQueuedRead(nextArmsCanned("", bridgeCutExit), []string{"a"}); !errors.Is(err, errNextArmsCut) {
-		t.Errorf("a cut queued: %v; want errNextArmsCut", err)
-	}
-}
-
 // If the report cache's setting were read another way than bash's REPORT_CACHE_SECONDS (90 unless a
 // whole number, 0 off), next would keep answers bash would not, or read every repo again where bash
 // kept one: this goes red.
@@ -143,25 +96,21 @@ func TestNextReportCacheSetting(t *testing.T) {
 	}
 }
 
-// If a queued read that gave no answer left the count conduct_ready's cut check reads as it was, or one
-// the deadline cut were not named in the skip file, this goes red. The pane and claude reads a start
+// If a whole queued read the deadline cut left the count conduct_ready's cut check reads as it was, or were
+// not named in the skip file, a conductor could start on a read that hid a stopped one: this goes red. The pane and claude reads a start
 // rests on are next_agents_test.go's.
 func TestNextFailedReadsMoveTheCuts(t *testing.T) {
 	skip := filepath.Join(t.TempDir(), "skip")
-	w := nextGreenWire(skip, "", 1)
+	w := nextGreenWire(skip)
 	if n, err := w.cuts(); err != nil || n != 0 {
 		t.Fatalf("cuts before = %d, %v; want 0", n, err)
 	}
-	w.conductorsQueued()
-	if n, err := w.cuts(); err != nil || n != 1 {
-		t.Errorf("cuts after a failed queued read = %d, %v; want 1", n, err)
-	}
-	w = nextGreenWire(skip, "", bridgeCutExit)
+	w.window.End = nextBoardPast
 	w.conductorsQueued()
 	if n, err := w.cuts(); err != nil || n != 2 {
 		t.Errorf("cuts after a cut queued read = %d, %v; want 2 (its name, and the failed read)", n, err)
 	}
-	if got, err := os.ReadFile(skip); err != nil || string(got) != "_next-reads queued\n" {
+	if got, err := os.ReadFile(skip); err != nil || string(got) != "queued: lines\n" {
 		t.Errorf("skip file = %q, %v; want the cut read named", got, err)
 	}
 }

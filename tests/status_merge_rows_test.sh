@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# status_merge_rows_test.sh — status's awaiting-your-merge rows (the binary's _reader merge-rows): a
+# status_merge_rows_test.sh — status's awaiting-your-merge rows (cmd/swarm/next_reads_rows.go): a
 # reviewed story's one PR that its review agent merges gets no row, under merge = agent, and under
 # merge = human with an agreed HLD that grants merge. An epic's PR, and a story's two, keep their row:
 # no review agent merges them. A PR the user does merge still gets its row and tag: one held for a

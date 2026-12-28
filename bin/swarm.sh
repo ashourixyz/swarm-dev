@@ -55,7 +55,7 @@ if [[ "${1:-}" == wait-pr || "${1:-}" == dropped-lines ]]; then
   trap 'rc=$?; [[ ${rc} -eq 0 ]] || exit 2' EXIT
 fi
 
-# SWARM_SLEEP_SCALE multiplies the fixed sleeps (nap; default 1, make test sets 0.01). It is checked
+# SWARM_SLEEP_SCALE multiplies the fixed sleeps (default 1, make test sets 0.01). It is checked
 # here, before anything runs: a bad one found at its first sleep would stop a command halfway, after a
 # merge, a started agent or a started codex. At least 0.001, so the shortest of them (1 s) still
 # sleeps a millisecond: 0, or a scale that rounds to it, would make a poll loop a busy one.
@@ -446,7 +446,6 @@ dispatch() {
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
-    _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
     _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by
     _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads

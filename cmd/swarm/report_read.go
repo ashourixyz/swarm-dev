@@ -16,7 +16,7 @@ import (
 )
 
 func init() {
-	// next's cached_read (bin/lib/merge.sh) runs it under the report's deadline, and _report-reads
+	// next's queued: lines (next_queued.go) run it under the report's deadline, and _report-reads
 	// runs its detached form for each read of next's prefetch. Its cache folder comes as an argument,
 	// so it reads nothing of the frame.
 	register("_report-read", entry{run: reportRead})

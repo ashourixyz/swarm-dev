@@ -7,8 +7,7 @@
 # never run, its heading saying so. The last line names each cut or skipped read once, in order, as
 # the binary names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
 # Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
-# Inside, from bin/lib/merge.sh: report_read keeping what a cut read printed, and with no deadline, and a HUP, INT or TERM to within, which
-# end the read under it too.
+# Inside, from bin/lib/merge.sh: a HUP, INT or TERM to within, which ends the read under it too.
 # swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads as status does,
 # and never a read that finished in time.
 # The timing checks hold on a loaded machine: a cut is never early (an alarm cannot fire before its
@@ -178,14 +177,6 @@ Next: skipped (over ${REPORT_SECONDS} s)" "$(grep -E '^(Stacked|Waiting on you|N
 is "the skipped line names each skipped read once, in order" \
   "skipped (over ${REPORT_SECONDS} s): herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" "${cut_last}"
 is "the skipped line leaves no file behind" "" "$(files)"
-
-# --- report_read itself: a cut read ends 142 and keeps what it printed.
-rc=0; REPORT_END="$(perl -MTime::HiRes=time -e 'printf "%.3f", time + 2')" report_read partial perl -e '$| = 1; print "partial\n"; sleep 30' > "${ROOT}/partial" || rc=$?
-is "a cut read: 142, keeping what it printed" "142|partial" "${rc}|$(cat "${ROOT}/partial")"
-
-# --- A read with no report deadline ends the shell it runs in rather than run unbounded.
-rc=0; ( unset REPORT_END; report_read orphan true; echo "not reached" ) > "${ROOT}/orphan" 2>/dev/null || rc=$?
-is "report_read with no deadline ends its shell" "1|" "${rc}|$(cat "${ROOT}/orphan")"
 
 # --- A HUP, INT or TERM to within's perl KILLs the read under it, and within exits 128+N. The read
 # writes its pid, and within's perl is its parent.

@@ -50,7 +50,7 @@ import (
 // And signalsWaitCatch, the same catch for the wait entry (wait.go), which leaves a signal the process
 // started with ignored ignored: a TERM, HUP or INT kills the herdr wait in flight, as wait_stoppable's
 // traps killed it, drops the wait --stall's claim and exits 128+N. _lead-rename (lead_rename.go) runs it
-// too, for the herdr calls bash's within killed.
+// too, for the herdr calls bash's within killed, and so do next's live reads (next_board.go).
 //
 // And signalsKeptStopContext, under which reconcile (reconcile.go) holds its lock, so a signal kills its read
 // in flight and the lock is freed, and codex-review (codex_review.go) stops codex or its fallback.

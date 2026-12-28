@@ -18,6 +18,7 @@
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, URL and the rest
 
 # nr_project — the project, with nr-gh as gh. ${ROOT}/mine is the user's open PRs: none at first.
+# With ${ROOT}/open.sleep, gh's list of the repo's open PRs first sleeps that many seconds.
 # With ${ROOT}/mine.sleep, the read first sleeps that many seconds; with ${ROOT}/mine.fail it fails as a
 # 502; with ${ROOT}/mine.edit it first runs that file once, as sh.
 nr_project() {
@@ -34,6 +35,7 @@ case " $* " in
     [ ! -e "${R}/mine.sleep" ] || sleep "$(cat "${R}/mine.sleep")"
     [ ! -e "${R}/mine.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; }
     cat "${R}/mine"; exit 0 ;;
+  *" --state open "*) [ ! -e "${R}/open.sleep" ] || sleep "$(cat "${R}/open.sleep")" ;;
 esac
 exec "${R}/gh-jq" "$@"
 GH
@@ -65,6 +67,25 @@ fx_next_report_queued() {
   item b "status: blocked" "kind: code" "epic: e" "depends_on: [l]"
   diff_ci_gate_calls "${H1}"
   FX_CALLS+=("herdr agent list")
+}
+
+# The same board, whose head a watch or a tell sent conduct-e before: no queued: line, and no read of its CI.
+fx_next_report_queued_seen() {
+  fx_next_report_queued
+  printf 'queued %s\n' "${H1:0:7}" > "${P}/.swarm/state/watch-seen"
+  FX_CALLS=("herdr agent list" "gh pr list")
+}
+# gh cannot list the repo's open PRs: a warning on stderr, and no line.
+fx_next_report_queued_fails() {
+  fx_next_report_queued
+  : > "${FX}/prlist.fail"
+  FX_CALLS=("herdr agent list" "gh pr list")
+}
+# The list outlives the report: a not checked: line, and gh pr list on the skipped line.
+fx_next_report_queued_cut() {
+  fx_next_report_queued
+  echo 60 > "${ROOT}/open.sleep"; FX_ENV+=(SWARM_REPORT_SECONDS=20)
+  FX_CALLS=("herdr agent list" "gh pr list")
 }
 
 # --- conduct_ready's lines: epic f is active with story u ready and no conductor, while conduct-e works.
@@ -245,6 +266,9 @@ fx_next_report_in_review_user() {
 # _step on fx_next_report_in_review's board: the step alone, which starts no conductor.
 fx_next_report_in_review_step() { nr_in_review; FX_CMD=(bash "${TREE}/bin/swarm.sh" _step); FX_CALLS=("herdr agent list"); }
 
+# s costs money: its merge is the user's under merge = agent, so no conductor starts for it.
+fx_next_report_in_review_costs() { nr_in_review; item s "status: review" "prs: ${URL}" "epic: e" "kind: code" "costs: money"; }
+
 # --- unlisted_prs' lines, the last read.
 
 # The user's open PRs: #8, which epic e lists; #9, which nothing lists; and #10, on a story branch.
@@ -322,6 +346,8 @@ fx_next_report_idle_epic_plan() {
   rm -f "${P}/.swarm/state/e"; : > "${ROOT}/agents"
   nr_item epics g1 "status: active"; nr_item epics g2 "status: active"
 }
+# The same board while an agent scopes g2: its tab record stands for it, so no idle: line.
+fx_next_report_idle_epic_scoping() { fx_next_report_idle_epic_plan; printf 'w:s scope-g2\n' > "${P}/.swarm/state/scope-g2"; }
 # Outside herdr with only a later story on the board: the gate, then the open out-of-scope finding to
 # file as a one-off.
 fx_next_report_idle_findings() {

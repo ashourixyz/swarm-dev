@@ -171,16 +171,10 @@ func TestNextTookOverPrintWarnsOnce(t *testing.T) {
 	}
 }
 
-// nextTookOverTestRun runs nextCmd on project's board, its bash reads answered as on an empty board,
-// and gives its stdout and stderr.
+// nextTookOverTestRun runs nextCmd on project's board, and gives its stdout and stderr.
 func nextTookOverTestRun(t *testing.T, project string) (string, string) {
 	t.Helper()
-	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, "bin"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeExecutable(t, filepath.Join(home, "bin", "swarm.sh"), nextNowaitTestReads)
-	return nextNowaitTestRun(t, project, home, nextCmd)
+	return nextNowaitTestRun(t, project, nextCmd)
 }
 
 // nextTookOverTestProcStart is this test's own pid and ps's start for it, the old lead's stand-in.

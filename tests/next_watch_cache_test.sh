@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # next_watch_cache_test.sh — `swarm.sh next`'s queued: lines take the CI reads a watch kept in the poll
-# cache (SWARM_POLL_CACHE on queued_line's ci_gate age call, which next_queued runs through report_read).
+# cache (the age read of cmd/swarm/next_queued.go, which reads that cache).
 # A conductor's watch --epic polls once and queues PR #3's head, green 40 minutes; next then runs within
 # the cache's max age (59 s, at sleep scale 1) and reads none of that head's check runs or status from
 # GitHub, printing the queued: line it prints with the cache off. With the cache off (a sleep scale

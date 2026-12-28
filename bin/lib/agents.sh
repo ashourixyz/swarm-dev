@@ -516,12 +516,6 @@ session_mtime() {
 # Reads) reads them. With no binary, binary_run's die ends only the subshell, which prints nothing.
 stall_reads() { ( binary_run _stall-reads "$1" "$2" ); }
 
-# scaled <seconds> — <seconds> times SWARM_SLEEP_SCALE (default 1; make test sets 0.01, and swarm.sh
-# checks it at startup), to the millisecond, but at least a tenth of a second, so no scaled poll (nap,
-# merge's CI reads) comes near a busy one. nap <seconds> — sleep that long.
-scaled() { awk -v s="$1" -v k="${SWARM_SLEEP_SCALE:-1}" 'BEGIN { t = s * k; printf "%.3f\n", (t < 0.1 ? 0.1 : t) }'; }
-nap() { sleep "$(scaled "$1")"; }
-
 # wait_conductor <agent> <timeout-ms> [report] — codex_fallback's wait on its fallback review agent: the
 # binary's _wait-conductor (cmd/swarm/wait.go, internal/waitagent's Conductor), which waits on until
 # <report> (else the conductor's own report) exists, the agent is waiting on a prompt or gone, its login

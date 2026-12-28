@@ -55,8 +55,7 @@ case "$1 $2" in
 esac
 `
 
-// leadWaitTestSwarm is the plugin root's swarm.sh, which the bridges run: the rows read gives each file's
-// rows from rows/<file's name>, a _fix-main run logs its two variables too, and so does a review-agent run, each
+// leadWaitTestSwarm is the plugin root's swarm.sh, which the bridges run: a _fix-main run logs its two variables too, and so does a review-agent run, each
 // only once it has sent itself HUP, INT and QUIT, so only a run that started with all three ignored, as
 // bash's nohup ... & started it, logs them; the holds read answers none (exiting 4 while holds.fail exists),
 // review-pass answers no pass, and every other call answers nothing. Each call is logged to swarm.log.
@@ -66,8 +65,6 @@ case "$1" in _fix-main|review-agent) kill -HUP $$; kill -INT $$; kill -QUIT $$ ;
 [ "$1" != _fix-main ] || echo "fix-env $SWARM_PROJECT $SWARM_FIX_MAIN_LOG_SECONDS" >> "$LEADWAIT_ROOT/swarm.log"
 [ "$1" != review-agent ] || echo "restart-env $SWARM_PROJECT $SWARM_START_TRY" >> "$LEADWAIT_ROOT/swarm.log"
 case "$1 $2" in
-  "_next-reads rows") shift 2; [ "$1" != --holds ] || shift 2
-    for f in "$@"; do printf 'item\t%s\n' "$f"; cat "$LEADWAIT_ROOT/rows/${f##*/}" 2>/dev/null; done ;;
   "_lead-reads holds") [ ! -e "$LEADWAIT_ROOT/holds.fail" ] || exit 4 ;;
   "_lead-reads review-pass") shift 2
     while [ $# -gt 0 ]; do printf 'review-pass\t%s\t%s\t1\n' "$1" "$2"; shift 2; done ;;
@@ -101,7 +98,7 @@ func newLeadWaitTestFix(t *testing.T) *leadWaitTestFix {
 		t.Fatal(err)
 	}
 	f := &leadWaitTestFix{root: root, proj: filepath.Join(root, "proj"), home: filepath.Join(root, "home"), bin: filepath.Join(root, "bin")}
-	for _, d := range []string{filepath.Join(root, "rows"), filepath.Join(f.proj, "docs", "stories"), filepath.Join(f.proj, ".swarm", "state"), filepath.Join(f.home, "bin"), f.bin} {
+	for _, d := range []string{filepath.Join(f.proj, "docs", "stories"), filepath.Join(f.proj, ".swarm", "state"), filepath.Join(f.home, "bin"), f.bin} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -247,12 +244,10 @@ func (f *leadWaitTestFix) write(t *testing.T, rel, text string) {
 	nextTestWrite(t, filepath.Join(f.root, rel), text)
 }
 
-// review puts story slug in review with its PR, and the rows waiting_on_user's read gives it: a PR that
-// waits on the user's merge.
+// review puts story slug in review with its PR, which waits on the user's merge.
 func (f *leadWaitTestFix) review(t *testing.T, slug string) {
 	t.Helper()
 	f.story(t, slug, "status: review\nprs: "+leadWaitTestURL+"\n")
-	f.write(t, "rows/"+slug+".md", "row\t  awaiting your merge: "+slug+" "+leadWaitTestURL+"\n")
 }
 
 // If the heads pass did not run its _lead-heads in-process over the waiting PRs, or a pass whose gh read

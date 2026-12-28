@@ -69,7 +69,7 @@ REVIEW_BRIEF_STACK_LINE="This story is stacked on p: their branches (origin/stor
 # record started, under codex = off with escalate_ladder set, so its stack note, bot gate, ladder lines and
 # conductor (the backlog's, which Conductor names for a fix-main story with no owner on record) are each the
 # branch off the default. fx_review_brief_fix_main covers an owner on record: its agent fields are read
-# through the bash bridge (_next-reads), which starts awk. A tree with bin/ported/_review-brief runs its binary
+# through herdr's list. A tree with bin/ported/_review-brief runs its binary
 # straight, with the frame set here, never through swarm.sh, whose own start runs awk, so
 # tests/nopy_list.txt can bar python3, awk, sed, perl and curl for it. An older tree runs its own bash
 # review_brief, sourced from bin/lib with bin/swarm.sh's agent_name and story_items, the same frame as bash globals and
