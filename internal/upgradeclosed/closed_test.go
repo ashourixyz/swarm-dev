@@ -116,7 +116,26 @@ func TestResumeDirSpelling(t *testing.T) {
 	}
 }
 
-// If a resume file not in resume_file's shape, or one whose last line has no newline, still moved the
+// If the check stopped following a /clear through a resume command in either of its forms, python3's or
+// the binary's, a case here would go red: agents.tsv's session, which Claude Code no longer lists, would
+// stand, and the live agent would read as gone.
+func TestResumeForms(t *testing.T) {
+	for name, start := range map[string]string{
+		"python3's":    "python3\n-I\n{dir}/s0.py\n",
+		"the binary's": "/plug/swarm\n_restore\n{dir}/s0.restore\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newScene(t, agentsTSV("code a claude s0"), "a\tw:a\tcode\told\n", herdrList("a w:a -"),
+				`[{"sessionId":"s1","status":"idle"}]`)
+			s.write("resume/s0.argv", strings.ReplaceAll(start, "{dir}", s.in.ResumeDir)+"claude\n--resume\ns1\n--model\nsonnet\n")
+			if got, err := s.check(); err != nil || len(got) != 0 {
+				t.Errorf("Check = %v, %v, want none", got, err)
+			}
+		})
+	}
+}
+
+// If a resume file in neither of the resume command's forms, or one whose last line has no newline, still moved the
 // session the check reads, a case here would go red: agents.tsv's own session, which Claude Code
 // lists, would be swapped for one it does not.
 func TestResumeShape(t *testing.T) {
@@ -125,6 +144,9 @@ func TestResumeShape(t *testing.T) {
 		"no newline":     "python3\n-I\n{dir}/s0.py\nclaude\n--resume\ns1",
 		"a bad session":  "python3\n-I\n{dir}/s0.py\nclaude\n--resume\ns 1\n",
 		"too short":      "python3\n-I\n{dir}/s0.py\nclaude\n--resume\n",
+
+		"the binary's form, a data file elsewhere": "/plug/swarm\n_restore\n/elsewhere/s0.restore\nclaude\n--resume\ns1\n",
+		"the binary's form, a slash in the id":     "/plug/swarm\n_restore\n{dir}/s0.restore\nclaude\n--resume\ns/1\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newScene(t, agentsTSV("code a claude s0"), "a\tw:a\tcode\told\n", herdrList("a w:a -"),

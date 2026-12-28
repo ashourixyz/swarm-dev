@@ -103,14 +103,10 @@ review() {
   rc=0; wait "${pid}" || rc=$?
   out="$(cat "${ROOT}/out")"
 }
-# incidents — the incident lines as "target|outcome" (events_outcome's, without the tail).
+# incidents — the incident lines as "target|outcome", the outcome being column 5 up to its first " ~~ ".
 incidents() {
   [[ -f "${p}/.swarm/events.tsv" ]] || return 0
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import outcome
-for r in (l.rstrip("\n").split("\t") for l in open(sys.argv[2])):
-    if r[1] == "incident":
-        print(r[2] + "|" + outcome(r))' "${SWARM%/*}/lib" "${p}/.swarm/events.tsv"
+  awk -F'\t' '$2 == "incident" { sub(/ ~~ .*/, "", $5); print $3 "|" $5 }' "${p}/.swarm/events.tsv"
 }
 count() { incidents | wc -l | tr -d ' '; }
 

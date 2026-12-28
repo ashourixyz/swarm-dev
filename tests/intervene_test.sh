@@ -31,8 +31,13 @@ P="${ROOT}/p"; mkdir -p "${P}/.swarm" "${P}/docs/stories"; git -C "${P}" init -q
 EV="${P}/.swarm/events.tsv"
 sw() { (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" "$@"); }
 lines() { if [[ -f "${EV}" ]]; then wc -l < "${EV}" | tr -d ' '; else echo 0; fi; }
-# outcome() and fields() of events.tsv's last line, read by bin/lib/events_outcome.py.
-last_line() { python3 -c 'import csv, sys; sys.path.insert(0, sys.argv[1]); import events_outcome as e; row = list(csv.reader(open(sys.argv[2]), delimiter="\t"))[-1]; print(e.outcome(row)); print(" ".join("%s=%s" % kv for kv in sorted(e.fields(row).items())))' "${REPO}/bin/lib" "${EV}" | no_version; }
+# last_line — events.tsv's last line: its outcome, column 5 up to the first " ~~ ", then the k=v words
+# after it, sorted, on a line of their own.
+last_line() {
+  python3 -c 'import sys
+outcome, _, tail = open(sys.argv[1]).read().splitlines()[-1].split("\t")[4].partition(" ~~ ")
+print(outcome); print(" ".join(sorted(tail.split())))' "${EV}" | no_version
+}
 
 # The kinds and the causes, read from the lists intervene's refusals give, so this test counts what
 # intervene accepts.
@@ -53,7 +58,7 @@ check "intervene with a cause and no line fails and logs nothing" "${rc} $(lines
 sw intervene lead-hand flaky-test "typed into a stalled conductor's pane" >/dev/null
 check "a valid intervene adds one events.tsv line" "$(lines)" 1
 check "the line is an incident, target -" "$(cut -f2,3 "${EV}")" $'incident\t-'
-check "its outcome() is <kind>: <line> and its fields() cause=<cause>" "$(last_line)" \
+check "its outcome is <kind>: <line> and its fields cause=<cause>" "$(last_line)" \
   "lead-hand: typed into a stalled conductor's pane"$'\n'"cause=flaky-test"
 # The old form, now that hooks/user-caught-reminder.sh names the new one: its line is no cause, so it
 # fails, logs nothing, and its error lists the causes and the form.

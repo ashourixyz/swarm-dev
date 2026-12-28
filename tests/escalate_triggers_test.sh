@@ -143,20 +143,16 @@ review_open() {
 heads() { local h; for h in "$@"; do echo "${h}" > "${ROOT}/head"; run watch --backlog >/dev/null || true; done; }
 attempts() { sed -n 's/^attempts: *//p' "${P}/.swarm/board-state/stories/s1" 2>/dev/null || true; }
 escalates() { awk -F'\t' '$2 == "escalate" { sub(/ ~~ .*/, "", $5); print $5 }' "${P}/.swarm/events.tsv" | paste -sd, -; }
-# inputs <command> — the bg, test and sign fields (events_outcome's fields()) of each <command> line in
-# events.tsv, for incident only the stalled ones, as `bg=<x> test=<y> sign=<z>`, comma-separated.
+# inputs <command> — the bg, test and sign fields (of the key=value words after column 5's first " ~~ ")
+# of each <command> line in events.tsv, for incident only the stalled ones, as `bg=<x> test=<y> sign=<z>`,
+# - for a missing one, comma-separated.
 inputs() {
-  python3 -I -c '
-import sys
-sys.path.insert(0, sys.argv[1])
-from events_outcome import fields, outcome
-out = []
-for l in open(sys.argv[2]):
-    f = l.rstrip("\n").split("\t")
-    if len(f) == 5 and f[1] == sys.argv[3] and (f[1] != "incident" or outcome(f).startswith("stalled:")):
-        kv = fields(f)
-        out.append(" ".join(k + "=" + kv.get(k, "-") for k in ("bg", "test", "sign")))
-print(",".join(out))' "${SWARM%/*}/lib" "${P}/.swarm/events.tsv" "$1"
+  awk -F'\t' -v c="$1" '
+    function field(k) { return match(tail, " " k "=[^ ]*") ? substr(tail, RSTART + 1, RLENGTH - 1) : k "=-" }
+    NF == 5 && $2 == c && (c != "incident" || $5 ~ /^stalled:/) {
+      i = index($5, " ~~ "); tail = i ? " " substr($5, i + 4) : ""
+      print field("bg") " " field("test") " " field("sign")
+    }' "${P}/.swarm/events.tsv" | paste -sd, -
 }
 # bg_live — s1's session log holds a background task launched an hour ago and not ended: older than
 # stall_minutes (30), so no sign of life, but under 3 times it, so bg_running reads it live.
