@@ -1,16 +1,13 @@
 package report
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -21,8 +18,7 @@ import (
 // stubDirVar names the folder of the case the stub gh answers: its answers, its count and its calls.
 const stubDirVar = "GH_STUB_DIR"
 
-// sleepScale is the scale both sides' retry sleeps run at, so a case that retries takes well under a
-// second on each side.
+// sleepScale is the scale the retry sleeps run at, so a case that retries takes well under a second.
 const (
 	scaleVar   = "SWARM_SLEEP_SCALE"
 	sleepScale = "0.01"
@@ -31,10 +27,6 @@ const (
 // shortBound is the bound of the case whose gh outlives it, in seconds: long enough for the stub to
 // start and log its call on a loaded machine, where one process start can take two seconds.
 const shortBound = 5
-
-// ghPythonSeconds bounds the python3 run. Its cases start a few hundred processes, which can take
-// half a minute on a slow machine.
-const ghPythonSeconds = 300
 
 // stubGh answers its nth call in $GH_STUB_DIR with the script rN, or the last one once n passes max.
 // It first logs the call's arguments, each in brackets, as one line of calls, with shell builtins
@@ -51,50 +43,11 @@ max=$(cat "$d/max")
 exec /bin/sh "$d/r$n"
 `
 
-// stateVar names the file that hands the spent limit between flow's sections (GH_STATE).
-const stateVar = "SWARM_GH_STATE"
-
-// ghDriver runs report.py's gh and search_merged over the cases on stdin (ghCases' fields) and prints
-// ghResults as JSON. argv[1] is bin/lib. Each call case starts with ERROR and LIMIT empty, and its
-// steps share them, as one flow run's calls do. A case with a state file runs with SWARM_GH_STATE
-// naming it, and one without runs with it unset.
-const ghDriver = `
-import json, os, sys
-sys.path.insert(0, sys.argv[1])
-import report
-c = json.load(sys.stdin)
-calls = []
-for case in c["calls"]:
-    os.environ["` + stubDirVar + `"] = case["dir"]
-    os.environ.pop("` + stateVar + `", None)
-    if case["state"]:
-        os.environ["` + stateVar + `"] = case["state"]
-    report.ERROR[0], report.LIMIT[0] = "", ""
-    steps = []
-    for st in case["steps"]:
-        r = report.gh(*st["args"], seconds=st["seconds"], parse=str if st["text"] else json.loads)
-        steps.append({"result": json.dumps(r), "error": report.ERROR[0], "limit": report.LIMIT[0]})
-    calls.append(steps)
-searches = []
-for case in c["searches"]:
-    os.environ["` + stubDirVar + `"] = case["dir"]
-    searches.append(json.dumps(report.search_merged(*case["search"])))
-json.dump({
-    "version": sys.version.split()[0],
-    "gh_seconds": report.GH_SECONDS,
-    "gh_limit": report.GH_LIMIT,
-    "passes": [report.PASSES.search(p) is not None for p in c["probes"]],
-    "spent": [report.SPENT.search(p) is not None for p in c["probes"]],
-    "calls": calls,
-    "searches": searches,
-}, sys.stdout)
-`
-
-// step is one Call, which the driver makes as report.py's gh(*args, seconds=seconds, parse=...).
+// step is one Call, which report.py was asked for as gh(*args, seconds=seconds, parse=...).
 type step struct {
-	Args    []string `json:"args"`
-	Seconds int      `json:"seconds"`
-	Text    bool     `json:"text"` // parse=str, else json.loads
+	Args    []string
+	Seconds int
+	Text    bool // parse=str, else json.loads
 }
 
 // callCase is a run of gh calls against one scripted gh: answers[n] is the script its nth call runs,
@@ -102,23 +55,19 @@ type step struct {
 type callCase struct {
 	name    string
 	answers []string
-	Steps   []step `json:"steps"`
-	Dir     string `json:"dir"`
-	State   string `json:"state"` // the case's SWARM_GH_STATE file, or "" for none
+	Steps   []step
 }
 
 // searchCase is one search_merged against one scripted gh.
 type searchCase struct {
 	name    string
 	answers []string
-	Search  [3]string `json:"search"` // repo, lo, hi
-	Dir     string    `json:"dir"`
 }
 
 type ghCases struct {
-	Calls    []*callCase   `json:"calls"`
-	Searches []*searchCase `json:"searches"`
-	Probes   []string      `json:"probes"`
+	Calls    []*callCase
+	Searches []*searchCase
+	Probes   []string
 }
 
 // stepResult is one Call's answer as json.dumps writes it, and Error and Limit after it.
@@ -128,14 +77,25 @@ type stepResult struct {
 	Limit  string `json:"limit"`
 }
 
-type ghResults struct {
-	Version   string         `json:"version"` // python3's, for a failure's log
-	GHSeconds int            `json:"gh_seconds"`
-	GHLimit   int            `json:"gh_limit"`
-	Passes    []bool         `json:"passes"`
-	Spent     []bool         `json:"spent"`
-	Calls     [][]stepResult `json:"calls"`
-	Searches  []string       `json:"searches"`
+// ghGolden is testdata/py/gh.json: what report.py's gh and search_merged gave for each of ghCaseList's
+// cases, with the calls the stub logged. A probe's two answers are whether PASSES and SPENT search
+// it. The answers were the same with and without a state file, so state, what an empty one held after
+// the case, is all that a run with one adds.
+type ghGolden struct {
+	GHSeconds int                `json:"gh_seconds"`
+	GHLimit   int                `json:"gh_limit"`
+	Probes    map[string][2]bool `json:"probes"`
+	Calls     []struct {
+		Name  string       `json:"name"`
+		Steps []stepResult `json:"steps"`
+		Gh    string       `json:"gh"`
+		State string       `json:"state"`
+	} `json:"calls"`
+	Searches []struct {
+		Name   string `json:"name"`
+		Result string `json:"result"`
+		Gh     string `json:"gh"`
+	} `json:"searches"`
 }
 
 // The scripts a stub gh answer runs. \377 and \376 are bytes that are not UTF-8.
@@ -243,36 +203,7 @@ func callsLog(t *testing.T, dir string) string {
 	return string(b)
 }
 
-// runGhDriver runs ghDriver over cases under python3 -I, with path as PATH.
-func runGhDriver(t *testing.T, cases ghCases, path string) ghResults {
-	t.Helper()
-	lib, err := filepath.Abs(filepath.Join("..", "..", "bin", "lib"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdin, err := json.Marshal(cases)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), ghPythonSeconds*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", ghDriver, lib)
-	cmd.Env = append(os.Environ(), "PATH="+path, scaleVar+"="+sleepScale)
-	cmd.Stdin = bytes.NewReader(stdin)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("python3 -I over report.py's gh: %v\n%s", err, stderr.String())
-	}
-	var got ghResults
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatalf("python3's output is not the results: %v\n%s", err, out)
-	}
-	return got
-}
-
-// dumps is v as json.dumps writes it, the way the driver prints report.py's answers.
+// dumps is v as json.dumps writes it, the way report.py's answers were recorded.
 func dumps(t *testing.T, v any) string {
 	t.Helper()
 	b, err := pyjson.Encode(v)
@@ -282,12 +213,11 @@ func dumps(t *testing.T, v any) string {
 	return string(b)
 }
 
-// If GH or SearchMerged drifted from report.py's gh and search_merged, or theirs from it, a row here
-// would differ: for example GH trying a 404 again, calling gh once the hourly limit is spent, or
-// reading text without turning CR into LF, or report.py's gh alone keeping CR. Each case runs against
-// its own copy of one scripted gh, once for report.py and once for the Go, and the answers, Error,
-// Limit and the calls the stub logged must match byte for byte. It runs with no state file, as
-// outside flow, and with an empty one for each side of each call case, as in flow, whose contents
+// If GH or SearchMerged drifted from report.py's gh and search_merged, a row here would differ: for
+// example GH trying a 404 again, calling gh once the hourly limit is spent, or reading text without
+// turning CR into LF. Each case runs against its own scripted gh, as it did for report.py, and the
+// answers, Error, Limit and the calls the stub logged must match gh.json byte for byte. It runs with no
+// state file, as outside flow, and with an empty one for each call case, as in flow, whose contents
 // after the case must match too.
 func TestGHMatchesPython(t *testing.T) {
 	t.Run("no state file", func(t *testing.T) { compareGH(t, false) })
@@ -316,77 +246,70 @@ func readState(t *testing.T, path string) string {
 
 // compareGH is TestGHMatchesPython with or without a state file for each call case.
 func compareGH(t *testing.T, withState bool) {
-	path := ghStubPath(t)
-	py, goes := ghCaseList, ghCases{Probes: ghCaseList.Probes}
-	py.Calls, py.Searches = nil, nil
-	for _, c := range ghCaseList.Calls {
-		pc, gc := *c, *c
-		pc.Dir, gc.Dir = caseDir(t, c.answers), caseDir(t, c.answers)
-		if withState {
-			pc.State, gc.State = emptyState(t, pc.Dir), emptyState(t, gc.Dir)
-		}
-		py.Calls, goes.Calls = append(py.Calls, &pc), append(goes.Calls, &gc)
+	var py ghGolden
+	findingsGolden(t, "gh.json", &py)
+	if len(py.Calls) != len(ghCaseList.Calls) || len(py.Searches) != len(ghCaseList.Searches) || len(py.Probes) != len(ghCaseList.Probes) {
+		t.Fatalf("gh.json holds %d calls, %d searches and %d probes for %d, %d and %d cases",
+			len(py.Calls), len(py.Searches), len(py.Probes), len(ghCaseList.Calls), len(ghCaseList.Searches), len(ghCaseList.Probes))
 	}
-	for _, c := range ghCaseList.Searches {
-		pc, gc := *c, *c
-		pc.Search = [3]string{"Owner/Repo", "2026-11-01", "2026-11-24"}
-		gc.Search = pc.Search
-		pc.Dir, gc.Dir = caseDir(t, c.answers), caseDir(t, c.answers)
-		py.Searches, goes.Searches = append(py.Searches, &pc), append(goes.Searches, &gc)
+	if py.GHSeconds != GHSeconds || py.GHLimit != GHLimit {
+		t.Errorf("GH_SECONDS, GH_LIMIT are %d, %d in report.py and GHSeconds, GHLimit %d, %d", py.GHSeconds, py.GHLimit, GHSeconds, GHLimit)
 	}
-
-	got := runGhDriver(t, py, path)
-	t.Cleanup(func() {
-		if t.Failed() {
-			t.Logf("python3 is %s", got.Version)
-		}
-	})
-	if got.GHSeconds != GHSeconds || got.GHLimit != GHLimit {
-		t.Errorf("GH_SECONDS, GH_LIMIT are %d, %d in report.py and GHSeconds, GHLimit %d, %d", got.GHSeconds, got.GHLimit, GHSeconds, GHLimit)
-	}
-	for i, p := range ghCaseList.Probes {
-		if Passes.MatchString(p) != got.Passes[i] || Spent.MatchString(p) != got.Spent[i] {
-			t.Errorf("probe %q: PASSES, SPENT search %v, %v in report.py and Passes, Spent match %v, %v",
-				p, got.Passes[i], got.Spent[i], Passes.MatchString(p), Spent.MatchString(p))
+	for _, p := range ghCaseList.Probes {
+		want, ok := py.Probes[p]
+		if have := [2]bool{Passes.MatchString(p), Spent.MatchString(p)}; !ok || have != want {
+			t.Errorf("probe %q: PASSES, SPENT search %v in report.py and Passes, Spent match %v (recorded: %v)", p, want, have, ok)
 		}
 	}
 
-	t.Setenv("PATH", path)
+	t.Setenv("PATH", ghStubPath(t))
 	t.Setenv(scaleVar, sleepScale)
-	for i, c := range goes.Calls {
-		t.Setenv(stubDirVar, c.Dir)
-		g := &GH{Host: gh.Host{}, Store: store.Files{}, State: c.State}
+	for i, c := range ghCaseList.Calls {
+		want := py.Calls[i]
+		if want.Name != c.name || len(want.Steps) != len(c.Steps) {
+			t.Fatalf("gh.json's call case %d is %q with %d steps, not %q with %d", i+1, want.Name, len(want.Steps), c.name, len(c.Steps))
+		}
+		dir, state := caseDir(t, c.answers), ""
+		if withState {
+			state = emptyState(t, dir)
+		}
+		t.Setenv(stubDirVar, dir)
+		g := &GH{Host: gh.Host{}, Store: store.Files{}, State: state}
 		for j, s := range c.Steps {
 			parse := JSON
 			if s.Text {
 				parse = Text
 			}
-			want, have := got.Calls[i][j], stepResult{dumps(t, g.Call(s.Seconds, parse, s.Args...)), g.Error, g.Limit}
-			if have != want {
-				t.Errorf("%s, call %d (%q): python3 gives %#v, the Go %#v", c.name, j+1, s.Args, want, have)
+			if have := (stepResult{dumps(t, g.Call(s.Seconds, parse, s.Args...)), g.Error, g.Limit}); have != want.Steps[j] {
+				t.Errorf("%s, call %d (%q): python3 gives %#v, the Go %#v", c.name, j+1, s.Args, want.Steps[j], have)
 			}
 		}
-		if pyCalls, goCalls := callsLog(t, py.Calls[i].Dir), callsLog(t, c.Dir); pyCalls != goCalls {
-			t.Errorf("%s: report.py's gh called\n%s\nand the Go\n%s", c.name, pyCalls, goCalls)
+		if goCalls := callsLog(t, dir); want.Gh != goCalls {
+			t.Errorf("%s: report.py's gh called\n%s\nand the Go\n%s", c.name, want.Gh, goCalls)
 		}
 		if withState {
-			if pyState, goState := readState(t, py.Calls[i].State), readState(t, c.State); pyState != goState {
-				t.Errorf("%s: report.py's gh left the state file %q and the Go %q", c.name, pyState, goState)
+			if goState := readState(t, state); want.State != goState {
+				t.Errorf("%s: report.py's gh left the state file %q and the Go %q", c.name, want.State, goState)
 			}
 		}
 	}
-	for i, c := range goes.Searches {
-		t.Setenv(stubDirVar, c.Dir)
-		prs, ok := (&GH{Host: gh.Host{}}).SearchMerged(c.Search[0], c.Search[1], c.Search[2])
+	for i, c := range ghCaseList.Searches {
+		want := py.Searches[i]
+		if want.Name != c.name {
+			t.Fatalf("gh.json's search %d is %q, not %q", i+1, want.Name, c.name)
+		}
+		dir := caseDir(t, c.answers)
+		t.Setenv(stubDirVar, dir)
+		prs, ok := (&GH{Host: gh.Host{}}).SearchMerged("Owner/Repo", "2026-11-01", "2026-11-24")
 		have := "null"
 		if ok {
 			have = dumps(t, prs)
 		}
-		if have != got.Searches[i] {
-			t.Errorf("search %s: python3 gives %s, the Go %s", c.name, got.Searches[i], have)
+		if have != want.Result {
+			t.Errorf("search %s: python3 gives %s, the Go %s", c.name, want.Result, have)
 		}
-		if pyCalls, goCalls := callsLog(t, py.Searches[i].Dir), callsLog(t, c.Dir); pyCalls != goCalls {
-			t.Errorf("search %s: search_merged called\n%s\nand the Go\n%s", c.name, pyCalls, goCalls)
+		if goCalls := callsLog(t, dir); want.Gh != goCalls {
+			t.Errorf("search %s: search_merged called\n%s\nand the Go\n%s", c.name, want.Gh, goCalls)
 		}
 	}
 }
@@ -396,7 +319,7 @@ type fixedHost struct{ result iface.GhResult }
 
 func (f fixedHost) Run(context.Context, ...string) iface.GhResult { return f.result }
 
-// report.py's gh raises FileNotFoundError for a gh it cannot start, which no python3 run can compare,
+// report.py's gh raises FileNotFoundError for a gh it cannot start, which gh.json has no answer for,
 // and search_merged gives None for it and for a bound that passed. If Call tries a gh that cannot start
 // again or leaves Error stale, or SearchMerged passes either on as a list, this goes red.
 func TestGHFailuresPythonCannotCompare(t *testing.T) {

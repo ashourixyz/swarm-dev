@@ -4,7 +4,7 @@ status: ready
 epic: port-frame
 port: true
 depends_on: []
-touches: [cmd/swarm/next.go:next-reads agent kinds, cmd/swarm/status.go:next-reads call, cmd/swarm/status_arms.go:next-reads call, cmd/swarm/where.go:next-reads call, cmd/swarm/note_wake.go:next-reads call, bin/lib/merge.sh:next_bridge_reads agent kinds]
+touches: [cmd/swarm/next.go:next-reads agent kinds, cmd/swarm/status.go:next-reads call, cmd/swarm/status_arms.go:next-reads call, cmd/swarm/where.go:next-reads call, cmd/swarm/note_wake.go:next-reads call, bin/lib/merge.sh:next_bridge_reads agent kinds, "tests/agent_state_test.sh:arm-next-agents-go cases", "tests/diff_fixtures_next.sh:arm-next-agents-go cases", "tests/diff_fixtures_notes.sh:arm-next-agents-go cases", "tests/diff_fixtures_ready_tell.sh:arm-next-agents-go cases", "tests/diff_fixtures_stacked.sh:arm-next-agents-go cases", "tests/diff_fixtures_status.sh:arm-next-agents-go cases", "tests/diff_fixtures_status_body.sh:arm-next-agents-go cases", "tests/diff_fixtures_where_body.sh:arm-next-agents-go cases", "tests/nopy_list.txt:arm-next-agents-go cases", "tests/report_deadline_test.sh:arm-next-agents-go cases", "tests/status_section_budget_test.sh:arm-next-agents-go cases"]
 estimate_lines: 240
 easy: false
 ---

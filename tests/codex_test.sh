@@ -100,25 +100,23 @@ left() {
   pkill -KILL -f "${BIN}/" 2>/dev/null || true
   [[ -z "${2:-}" ]] || check "$1 ends with its orphan KILLed" "yes" "$(gone)"
 }
-# reaps [fields] — the reap lines in the project's events.tsv, "target|outcome" (events_outcome's,
-# without the tail), one per line, or with fields, each one's fields() as sorted k=v words; nothing
-# before any.
+# reaps [fields] — the reap lines in the project's events.tsv, "target|outcome" (column 5 up to its
+# first " ~~ "), one per line, or with fields, the k=v words after it, sorted; nothing before any.
 reaps() {
-  python3 -c 'import os, sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields, outcome
-rows = [l.rstrip("\n").split("\t") for l in open(sys.argv[2])] if os.path.exists(sys.argv[2]) else []
+  python3 -c 'import os, sys
+rows = [l.rstrip("\n").split("\t") for l in open(sys.argv[1])] if os.path.exists(sys.argv[1]) else []
 for r in (r for r in rows if r[1] == "reap"):
-    print(" ".join("%s=%s" % kv for kv in sorted(fields(r).items())) if sys.argv[3] else r[2] + "|" + outcome(r))' \
-    "${SWARM%/*}/lib" "${P}/.swarm/events.tsv" "${1:-}" | no_version
+    outcome, _, tail = r[4].partition(" ~~ ")
+    print(" ".join(sorted(tail.split())) if sys.argv[2] else r[2] + "|" + outcome)' \
+    "${P}/.swarm/events.tsv" "${1:-}" | no_version
 }
 # last_event — the last codex-review line's "target|outcome", without its tail; ended — that line's tail
 # (the slug=, role= and codex= that codexreview's Review ends with) as sorted k=v words, version= left out.
 last_event() { awk -F'\t' '$2 == "codex-review" { o = $5; sub(/ ~~ .*/, "", o); o = $3 "|" o } END { print o }' "${P}/.swarm/events.tsv"; }
 ended() {
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields
-r = [l.rstrip("\n").split("\t") for l in open(sys.argv[2]) if l.split("\t")[1:2] == ["codex-review"]][-1]
-print(" ".join("%s=%s" % kv for kv in sorted(fields(r).items()) if kv[0] != "version"))' "${SWARM%/*}/lib" "${P}/.swarm/events.tsv"
+  python3 -c 'import sys
+r = [l.rstrip("\n").split("\t") for l in open(sys.argv[1]) if l.split("\t")[1:2] == ["codex-review"]][-1]
+print(" ".join(w for w in sorted(r[4].partition(" ~~ ")[2].split()) if not w.startswith("version=")))' "${P}/.swarm/events.tsv"
 }
 
 # --- A codex that sleeps past the limit is stopped, with its child, and named.

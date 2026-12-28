@@ -1,0 +1,377 @@
+{
+ "gh_seconds": 30,
+ "gh_limit": 1000,
+ "probes": {
+  "connection reset": [true, false],
+  "Connection Reset by peer": [true, false],
+  "connectİon reset": [true, false],
+  "connectıon reset": [true, false],
+  "connection reſet": [true, false],
+  "unexpected EOF": [true, false],
+  "unexpected eof": [true, false],
+  "i/o timeout": [true, false],
+  "I/O TIMEOUT": [true, false],
+  "ı/o tımeout": [true, false],
+  "TLS handshake timeout": [true, false],
+  "TLS handshaKe timeout": [true, false],
+  "HTTP 500": [true, false],
+  "http 599": [true, false],
+  "HTTP 5٠٠": [true, false],
+  "HTTP 5x0": [false, false],
+  "HTTP 50": [false, false],
+  "HTTP 404": [false, false],
+  "HTTP 5000": [true, false],
+  "connection refused": [false, false],
+  "API rate limit exceeded": [false, true],
+  "API rate limit already exceeded": [false, true],
+  "api rate limit exceeded": [false, false],
+  "API rate limit  exceeded": [false, false],
+  "secondary rate limit": [false, false],
+  "": [false, false]
+ },
+ "calls": [
+  {
+   "name": "JSON, key order kept",
+   "steps": [
+    {
+     "result": "{\"b\": 1, \"a\": [true, null, \"x\\u00e9\", -2, 12345678901234567890]}",
+     "error": "gh api repos/o/r/pulls/1: an answer it could not read",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][repos/o/r/pulls/1]\n",
+   "state": ""
+  },
+  {
+   "name": "the call text stops at --json",
+   "steps": [
+    {
+     "result": "[]",
+     "error": "gh run list -R o/r: an answer it could not read",
+     "limit": ""
+    }
+   ],
+   "gh": "[run][list][-R][o/r][--json][a,b][--limit][5]\n",
+   "state": ""
+  },
+  {
+   "name": "not JSON",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: an answer that is not JSON",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "JSON null",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: an answer it could not read",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "empty answer",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: an answer that is not JSON",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "JSON with a raw CR in a string",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: an answer that is not JSON",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "bad UTF-8 as JSON",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: an answer that is not JSON",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "bad UTF-8 as text",
+   "steps": [
+    {
+     "result": "\"a\\ufffdb\\nc\\nd\\n\"",
+     "error": "gh run view 1 --log-failed: an answer it could not read",
+     "limit": ""
+    }
+   ],
+   "gh": "[run][view][1][--log-failed]\n",
+   "state": ""
+  },
+  {
+   "name": "text keeps nothing but LF",
+   "steps": [
+    {
+     "result": "\"one\\ntwo\\nthree\\n\\n\"",
+     "error": "gh run view 1: an answer it could not read",
+     "limit": ""
+    }
+   ],
+   "gh": "[run][view][1]\n",
+   "state": ""
+  },
+  {
+   "name": "exit 1 with stderr, a 404",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api repos/o/r: HTTP 404: Not Found (https://api.github.com/repos/o/r)",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][repos/o/r]\n",
+   "state": ""
+  },
+  {
+   "name": "exit 3, no stderr",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: exit 3",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "stderr of only spaces",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: exit 4",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "bad UTF-8 on stderr",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: bad � byte",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "Python's other line breaks",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: three",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "a TERM death",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: exit -15",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "a 502 then JSON",
+   "steps": [
+    {
+     "result": "{\"ok\": 1}",
+     "error": "gh api x: an answer it could not read",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "a reset three times",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: read tcp 1.2.3.4:5->6.7.8.9:443: read: connection reset by peer",
+     "limit": ""
+    },
+    {
+     "result": "null",
+     "error": "gh api y: read tcp 1.2.3.4:5->6.7.8.9:443: read: connection reset by peer",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n[api][x]\n[api][x]\n[api][y]\n[api][y]\n[api][y]\n",
+   "state": ""
+  },
+  {
+   "name": "a dotless-i timeout then JSON",
+   "steps": [
+    {
+     "result": "{\"ok\": 1}",
+     "error": "gh api x: an answer it could not read",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n[api][x]\n",
+   "state": ""
+  },
+  {
+   "name": "a 5xx in the call's own words",
+   "steps": [
+    {
+     "result": "{\"ok\": 1}",
+     "error": "gh api HTTP 503: an answer it could not read",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][HTTP 503]\n[api][HTTP 503]\n",
+   "state": ""
+  },
+  {
+   "name": "a secondary rate limit",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: You have exceeded a secondary rate limit",
+     "limit": ""
+    },
+    {
+     "result": "null",
+     "error": "gh api y: You have exceeded a secondary rate limit",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][x]\n[api][y]\n",
+   "state": ""
+  },
+  {
+   "name": "the rate limit then another call",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+     "limit": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID."
+    },
+    {
+     "result": "null",
+     "error": "gh api y: not tried: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+     "limit": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID."
+    },
+    {
+     "result": "null",
+     "error": "gh run view: not tried: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+     "limit": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID."
+    }
+   ],
+   "gh": "[api][x]\n",
+   "state": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.\n"
+  },
+  {
+   "name": "the limit after a 5xx",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api x: API rate limit already exceeded",
+     "limit": "API rate limit already exceeded"
+    },
+    {
+     "result": "null",
+     "error": "gh api y: not tried: API rate limit already exceeded",
+     "limit": "API rate limit already exceeded"
+    }
+   ],
+   "gh": "[api][x]\n[api][x]\n",
+   "state": "API rate limit already exceeded\n"
+  },
+  {
+   "name": "a sleep past a short bound",
+   "steps": [
+    {
+     "result": "null",
+     "error": "gh api slow: over 5 s",
+     "limit": ""
+    }
+   ],
+   "gh": "[api][slow]\n",
+   "state": ""
+  }
+ ],
+ "searches": [
+  {
+   "name": "a list",
+   "result": "[{\"url\": \"https://github.com/o/r/pull/1\", \"mergedAt\": \"2026-11-01T00:00:00Z\", \"title\": \"T\\u00e9\", \"body\": null, \"files\": [{\"path\": \"a\"}]}]",
+   "gh": "[pr][list][-R][Owner/Repo][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-24]\n"
+  },
+  {
+   "name": "an empty list",
+   "result": "[]",
+   "gh": "[pr][list][-R][Owner/Repo][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-24]\n"
+  },
+  {
+   "name": "an object",
+   "result": "null",
+   "gh": "[pr][list][-R][Owner/Repo][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-24]\n"
+  },
+  {
+   "name": "not JSON",
+   "result": "null",
+   "gh": "[pr][list][-R][Owner/Repo][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-24]\n"
+  },
+  {
+   "name": "exit 1",
+   "result": "null",
+   "gh": "[pr][list][-R][Owner/Repo][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-24]\n"
+  },
+  {
+   "name": "bad UTF-8 on stdout",
+   "result": "null",
+   "gh": "[pr][list][-R][Owner/Repo][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-24]\n"
+  },
+  {
+   "name": "bad UTF-8 on stderr, exit 0",
+   "result": "null",
+   "gh": "[pr][list][-R][Owner/Repo][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-24]\n"
+  },
+  {
+   "name": "a 502, not tried again",
+   "result": "null",
+   "gh": "[pr][list][-R][Owner/Repo][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-01..2026-11-24]\n"
+  }
+ ]
+}

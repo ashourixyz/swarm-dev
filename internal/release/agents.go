@@ -2,8 +2,10 @@ package release
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 )
@@ -30,7 +33,7 @@ var (
 	agentsWhyNone   = "herdr lists no agent in a swarm project"
 )
 
-// The two kinds of row the Python printed: an agent's project from its restore wrapper, or its cwd.
+// The two kinds of row the Python printed: an agent's project from its restore files, or its cwd.
 const (
 	agentsKindProject = "project"
 	agentsKindCwd     = "cwd"
@@ -54,12 +57,17 @@ const agentsConfig = "/.claude/swarm/config"
 // agentsWrapperExt ends a restore wrapper's name: <session>.py.
 const agentsWrapperExt = ".py"
 
+// agentsDataExt ends the name of a restore's data file, which the binary's own restore reads in place
+// of a wrapper: <session>.restore.
+const agentsDataExt = ".restore"
+
 // AgentsIn is what AgentProjects reads beside Deps' Store and ProjectDir.
 type AgentsIn struct {
 	// Herdr is where herdr's agent list is read.
 	Herdr iface.AgentRunner
-	// ResumeDir is RESUME_DIR (bin/lib/agents.sh), which holds each agent's restore wrapper,
-	// <session>.py. bin/lib/agents.sh keeps its one copy, so the caller hands it in.
+	// ResumeDir is RESUME_DIR (bin/lib/agents.sh), which holds each agent's restore data file,
+	// <session>.restore, or its restore wrapper, <session>.py. bin/lib/agents.sh keeps its one copy, so
+	// the caller hands it in.
 	ResumeDir string
 	// Find is the project an agent's cwd is in, as find_project finds it from there with the project
 	// setting empty, and false for none: project.Find, which this package may not import.
@@ -70,9 +78,9 @@ type AgentsIn struct {
 
 // AgentProjects is agent_projects (bin/lib/merge.sh): each swarm project (one with a
 // .claude/swarm/config) where herdr runs an agent, once each, in herdr's order. An agent's project is
-// the SWARM_PROJECT its restore wrapper sets, else in.Find of its cwd. With none, it writes a warning
-// on in.Stderr saying why (herdr's list failed, could not be read, or names no agent in a swarm
-// project) and gives d.ProjectDir alone.
+// the SWARM_PROJECT its restore sets (agentsRestore), else in.Find of its cwd. With none, it writes a
+// warning on in.Stderr saying why (herdr's list failed, could not be read, or names no agent in a
+// swarm project) and gives d.ProjectDir alone.
 //
 // The rows come as the bash had them: the Python's stdout (agentsPrint), read a line at a time by
 // `IFS=$'\t' read -r kind dir` (agentsFields), so a newline or a tab inside a path splits or trims it
@@ -127,7 +135,7 @@ func agentsFields(line string) (kind, dir string) {
 }
 
 // agentsPrint is what the Python printed for list, herdr's agent list: a row for each agent in turn,
-// "project\t<SWARM_PROJECT>" when its restore wrapper sets one, else "cwd\t<cwd>" when it has a cwd.
+// "project\t<SWARM_PROJECT>" when its restore sets one, else "cwd\t<cwd>" when it has a cwd.
 // ok is false where the Python raised: list is not UTF-8, is not JSON, or has no result.agents to
 // walk; or an agent's row raised (agentsRow). The rows printed before that are kept, and no later
 // agent is read.
@@ -178,9 +186,9 @@ func agentsList(text string) (agents []any, ok bool) {
 }
 
 // agentsRow is the Python's row for agent a, "" for none. ok is false where it raised: a is no
-// object; its agent_session is truthy and no object; its restore wrapper is read and is not UTF-8 or
-// its literal does not decode (agentsWrapper); or, with no project from the wrapper, its cwd is
-// truthy and no string, or holds a lone surrogate, which print cannot encode.
+// object; its agent_session is truthy and no object; its restore data file or wrapper is read and does
+// not decode (agentsRestore); or, with no project from either, its cwd is truthy and no string, or
+// holds a lone surrogate, which print cannot encode.
 func agentsRow(store iface.Store, resumeDir string, a any) (string, bool) {
 	o, isObject := a.(*merge.Object)
 	if !isObject {
@@ -190,7 +198,7 @@ func agentsRow(store iface.Store, resumeDir string, a any) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	project, found, ok := agentsWrapper(store, resumeDir, session)
+	project, found, ok := agentsRestore(store, resumeDir, session)
 	if !ok {
 		return "", false
 	}
@@ -247,15 +255,31 @@ func agentsTruthy(v any) bool {
 	return true
 }
 
-// agentsWrapper is the project session's restore wrapper sets: found is true when the session id is
-// word characters and - (agentsSessionID), <resumeDir>/<session>.py can be read, and its text has
-// SWARM_PROJECT= then one quoted literal (agentsSearch). A read that fails, as an OSError did, finds
-// none. ok is false where the Python raised: the file is not UTF-8, or the literal does not decode
-// (agentsLiteral).
-func agentsWrapper(store iface.Store, resumeDir, session string) (project string, found, ok bool) {
+// agentsRestore is the project session's restore sets, from <resumeDir>/<session>.restore when that
+// file exists, else from the wrapper beside it (agentsWrapper). A session id that is not word characters
+// and - (agentsSessionID) names neither, and a data file that cannot be read finds none, as a wrapper
+// that cannot be read does. ok is false for a data file that does not decode, as for a wrapper's bad
+// literal.
+func agentsRestore(store iface.Store, resumeDir, session string) (project string, found, ok bool) {
 	if !agentsSessionID(session) {
 		return "", false, true
 	}
+	b, err := store.ReadFile(agentsJoin(resumeDir, session+agentsDataExt))
+	if errors.Is(err, fs.ErrNotExist) {
+		return agentsWrapper(store, resumeDir, session)
+	}
+	if err != nil {
+		return "", false, true
+	}
+	data, err := agentenv.DecodeRestore(b)
+	return data.Project, true, err == nil
+}
+
+// agentsWrapper is the project session's restore wrapper sets: found is true when
+// <resumeDir>/<session>.py can be read and its text has SWARM_PROJECT= then one quoted literal
+// (agentsSearch). A read that fails, as an OSError did, finds none. ok is false where the Python
+// raised: the file is not UTF-8, or the literal does not decode (agentsLiteral).
+func agentsWrapper(store iface.Store, resumeDir, session string) (project string, found, ok bool) {
 	b, err := store.ReadFile(agentsJoin(resumeDir, session+agentsWrapperExt))
 	if err != nil {
 		return "", false, true
