@@ -7,7 +7,7 @@ import (
 )
 
 // dialogEntry is `swarm.sh dialog <slug> <accepted|dismissed>`, which bin/swarm.sh's dispatch runs in
-// the binary through its marker bin/ported/dialog. main's event logic stays bash: it logs
+// the binary through its marker bin/ported/dialog. mainLogged logs it as
 // `dialog <slug>` with `ok (<result>)`.
 const dialogEntry = "dialog"
 

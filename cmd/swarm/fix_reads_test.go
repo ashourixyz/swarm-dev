@@ -122,7 +122,7 @@ func TestFixReadsRefuseWrongArguments(t *testing.T) {
 		{"_key-reds"}, {"_key-reds", "o/r main", "all"}, {"_key-reds", "o/r main", "live", "x"}, {"_red-mains", "x"}, {"_main-red", "x"},
 		{"_main-key", "o/r"}, {"_main-key", "o/r", "main", "x"}, {"_ci-data", "x"}, {"_red-names-only"}, {"_red-names-only", "a", "b"},
 	} {
-		got := runFixture(t, handoff("", ""), "", args...)
+		got := runFixture(t, handoff(), "", args...)
 		if got.code != exitUsage || got.stdout != "" || !strings.HasPrefix(got.stderr, "swarm: "+args[0]+" takes ") {
 			t.Errorf("%q: exit %d, stdout %q, stderr %q; want %d and what it takes", args, got.code, got.stdout, got.stderr, exitUsage)
 		}

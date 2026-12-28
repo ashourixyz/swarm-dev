@@ -8,7 +8,7 @@ package main
 // func of this binary called here. Two run as processes of their own: the guard of each process group
 // (upgrade_guard.go), as a KILL to this one must not end it too, and the fresh start's swarm.sh restart,
 // in the rounds' guard's group, as bash ran it. bin/ported/upgrade marks it, and bin/swarm.sh's
-// dispatch execs it (EXEC_PORTED), so its parent is the swarm.sh whose pid the lock writes.
+// dispatch execs it, so it is the swarm.sh whose pid the lock writes.
 
 import (
 	"bytes"
@@ -157,8 +157,8 @@ type upgradeWire struct {
 	workDone, unwindDone chan struct{}
 }
 
-// newUpgradeWire reads the frame's folders and the lists, and makes the lock's Deps: its pid the
-// entry's parent, the dispatching swarm.sh, whose command line holds swarm.sh upgrade.
+// newUpgradeWire reads the frame's folders and the lists, and makes the lock's Deps: its pid this
+// process's, whose command line holds swarm.sh upgrade.
 func newUpgradeWire(c *call, env upgradeEnv) (*upgradeWire, error) {
 	w := &upgradeWire{c: c, env: env, bound: time.Duration(env.readMs) * time.Millisecond,
 		backlog:  conductor.Name(c.frame.project, upgraderound.BacklogEpic),
@@ -181,7 +181,7 @@ func newUpgradeWire(c *call, env upgradeEnv) (*upgradeWire, error) {
 		return nil, errors.New("the store cannot move a file only where nothing is (iface.Mover)")
 	}
 	w.lock = pidLockReads(c)
-	w.lock.MoveNew, w.lock.Sleep, w.lock.Stderr, w.lock.Pid = mover.MoveNew, clock.Sleep, c.stderr, os.Getppid()
+	w.lock.MoveNew, w.lock.Sleep, w.lock.Stderr, w.lock.Pid = mover.MoveNew, clock.Sleep, c.stderr, os.Getpid()
 	return w, nil
 }
 
@@ -524,14 +524,14 @@ func (h upgradeWireHost) Run(ctx context.Context, args ...string) iface.GhResult
 	return gh.Host{}.Run(ctx, args...)
 }
 
-// sub is the call for an entry the bash ran nested: its arguments and streams, no die or fields file,
-// and the stop context. The worker's variable, read once, reaches no run its bridge starts, as bash's
+// sub is the call for an entry the bash ran nested: its arguments and streams, no die line or
+// fields kept, and the stop context. The worker's variable, read once, reaches no run its bridge starts, as bash's
 // unset kept it from them; the detached start (detach) is the one call that sets it.
 func (w *upgradeWire) sub(stdin io.Reader, stdout, stderr io.Writer, args ...string) *call {
 	s := *w.c
 	s.args, s.stdin, s.stdout, s.stderr = args, stdin, stdout, stderr
 	s.bridgeUnset = append(slices.Clone(s.bridgeUnset), upgradeEnvWorker)
-	s.frame.dieFile, s.frame.fieldsFile = "", ""
+	s.kept = nil
 	s.ctx = w.ctx()
 	return &s
 }

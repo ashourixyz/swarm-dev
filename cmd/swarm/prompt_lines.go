@@ -177,7 +177,7 @@ func promptLinesArgsRead(args []string) (promptLinesQuery, error) {
 // promptLinesWire is one _prompt-lines run's reads: the call its inner runs copy, the query, the
 // process list once read, each bridge answer kept for the run, and the warnings for stderr.
 type promptLinesWire struct {
-	c         *call // the run, its die and fields files cleared, so an inner run that fails writes neither
+	c         *call // the run, keeping no die line or fields, so an inner run that fails leaves neither
 	q         promptLinesQuery
 	nameMax   int
 	agents    []byte
@@ -192,7 +192,7 @@ type promptLinesWire struct {
 // newPromptLinesWire sets a run's reads up over c.
 func newPromptLinesWire(c *call, q promptLinesQuery, nameMax int, agents []byte) *promptLinesWire {
 	sub := *c
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	return &promptLinesWire{c: &sub, q: q, nameMax: nameMax, agents: agents, start: clock.Real(),
 		slugs: map[string]leadReadsManual{}}
 }

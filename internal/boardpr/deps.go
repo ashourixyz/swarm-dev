@@ -52,7 +52,7 @@ type Refusal struct {
 func (r Refusal) Error() string { return r.Text }
 
 // Bare is a step that stopped as set -e stops bash: Stderr is all the failing call wrote there, and
-// Code the exit it ends with. There is no die line, so main's event line keeps no reason.
+// Code the exit it ends with. There is no die line, so the event line keeps no reason.
 type Bare struct {
 	Stderr string
 	Code   int

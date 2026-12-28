@@ -12,7 +12,7 @@ import (
 // the wrong count, or let an empty one through to the hold, a row goes red.
 func TestTopRungHoldUsage(t *testing.T) {
 	for _, args := range [][]string{nil, {"s1", "f.md"}, {"s1", "f.md", "2", "x"}, {"", "f.md", "2"}, {"s1", "", "2"}, {"s1", "f.md", ""}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{topRungHoldName}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{topRungHoldName}, args...)...)
 		if got.code != exitUsage || !strings.Contains(got.stderr, topRungHoldUsage) || got.stdout != "" || len(got.writes) != 0 {
 			t.Errorf("_top-rung-hold %q: code %d, stdout %q, stderr %q, writes %v; want %d and the usage line only",
 				args, got.code, got.stdout, got.stderr, got.writes, exitUsage)

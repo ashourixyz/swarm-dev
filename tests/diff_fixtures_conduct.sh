@@ -59,8 +59,8 @@ fx_conduct_state_unwritable() {
   if [[ -w "${P}/.swarm/board-state/epics" ]]; then FX_CMD=(echo "root writes a read-only folder: no case"); FX_CALLS=(); fi
 }
 
-# A TERM to the conductor's own process as its agent starts, as main_signal's kill_tree sends one to
-# each process of the dispatch's tree: the binary's conduct, or in a tree without it the dispatch
+# A TERM to the conductor's own process as its agent starts, as a stop of its whole tree sends one to
+# each process: the binary's conduct, or in a tree without it the dispatch
 # subshell that runs bash's start_conductor, the child of the top swarm.sh. The herdr stub's agent
 # start sends it, and a TERM to its own caller too (bash's _start-agent, or the $( ) an older bash
 # start_agent ran herdr in; the binary's start is in process), waits for that caller to end, and fails.

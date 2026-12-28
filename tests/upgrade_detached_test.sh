@@ -50,7 +50,7 @@ spid=$!
 for _ in $(seq 150); do [[ -s "${P}/.swarm/upgrade.pid" ]] && grep -q '^will move:' "${H}/starter.out" 2>/dev/null && break; sleep 0.2; done
 UPID="$(sed -n 's/.*: pid \([0-9]*\), log .*/\1/p' "${H}/starter.out")"
 check "it prints the detached run's pid and log" "yes" "$(has "swarm.sh upgrade runs detached until every agent is moved: pid ${UPID}, log ${ULOG}" "$(cat "${H}/starter.out")")"
-# The pid .swarm/upgrade.pid names is the worker's swarm.sh, whose child the binary replaces (EXEC_PORTED),
+# The pid .swarm/upgrade.pid names is the worker's swarm.sh, which the binary replaces (binary_exec),
 # so ps names it `swarm.sh upgrade`, as internal/pidlock's UpgradeHolder reads it. If the lock named a pid
 # ps shows under another name (the binary's own, say), a second upgrade, status and the lead's no-agent
 # lines would read no upgrade running: this goes red.
@@ -269,17 +269,15 @@ check "a KILL to the worker's process group ends the rounds' group too, the hung
 hang_clean
 rm -f "${P}/.swarm/upgrade.pid" "${P}/.swarm/inbox/conduct-e.upgrade"   # a KILLed run leaves both, as the docs say
 
-# --- A KILL to the executing worker alone (the one child of the run's pid, which runs the rounds:
-# bash's dispatch child) runs no trap either, yet the rounds' group ends within a few seconds, the hung
-# call's included: its guard sees its parent gone. Only the rounds' groups are read: the worker's alarm
-# shares the run's own group and waits out its time, which hang_clean then KILLs. Without the guard the
-# rounds would run on, the hung call with them.
+# --- A KILL to the worker alone, the run's pid, runs no trap either, yet the rounds' group ends within a
+# few seconds, the hung call's included: its guard sees its parent gone. Only the rounds' groups are read:
+# the worker's alarm shares the run's own group and waits out its time, which hang_clean then KILLs.
+# Without the guard the rounds would run on, the hung call with them.
 hang_start
-worker="$(pgrep -P "${UPID:-1}" | paste -sd' ' -)" || worker=""
 all="${pgids}"; pgids="$(tr , '\n' <<< "${all}" | grep -vx "${UPID:-1}" | paste -sd, -)" || pgids=""
-hang_wait 30 -KILL "${worker:-none}"   # never 0: the test's own group
-check "a KILL to the executing worker alone ends the rounds' group too, the hung call's included" "1|1|yes|yes|||yes" \
-  "${started}|$(wc -w <<< "${worker}" | tr -d ' ')|$([[ -n "${pgids}" ]] && echo yes || echo "no rounds group seen")|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15)) && echo yes || echo "no, ${took}s")"
+hang_wait 30 -KILL "${UPID:-none}"   # never 0: the test's own group
+check "a KILL to the worker alone ends the rounds' group too, the hung call's included" "1|yes|yes|||yes" \
+  "${started}|$([[ -n "${pgids}" ]] && echo yes || echo "no rounds group seen")|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15)) && echo yes || echo "no, ${took}s")"
 pgids="${all}"
 hang_clean
 rm -f "${P}/.swarm/upgrade.pid" "${P}/.swarm/inbox/conduct-e.upgrade"

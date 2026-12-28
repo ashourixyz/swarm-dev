@@ -38,12 +38,12 @@ check() { # <name> <output> <exact expected output>
 export AGENT_NAME_MAX=32 BUILDER_ROLES="code code-risky code-sonnet docs chore escalate verify" CFG_stall_minutes=30
 # swarm.sh's agent_name, for the same.
 agent_name() { local n; n=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-'); [[ "${n}" =~ ^[a-z] ]] || n="s${n}"; printf '%s' "${n:0:32}"; }
-# lib_frame — binary_run's frame as swarm.sh sets it (binary.sh, die, the die file and the settings), for a
+# lib_frame — binary_run's frame as swarm.sh sets it (binary.sh, die and the settings), for a
 # harness below whose bin/lib call may run the binary. BOARD is the harness's own.
 lib_frame() {
   # shellcheck source=bin/lib/binary.sh
   source "${REPO}/bin/lib/binary.sh"
-  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
+  die() { echo "$*" >&2; exit 1; }; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
 }
 # incident_fields <events.tsv> [key...] — each incident line of events.tsv as `<outcome kind> <k=v>...`: the
 # outcome is column 5 up to its first " ~~ ", and the k=v words after it are sorted. It keeps only the

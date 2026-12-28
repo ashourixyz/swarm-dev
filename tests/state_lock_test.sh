@@ -37,11 +37,11 @@ check() { # <name> <want> <got>
 # item <slug> <front matter line>... — a story file on ${P}'s board, with status blocked first.
 item() { local s="$1"; shift; { echo ---; echo "status: blocked"; printf '%s\n' "$@"; printf -- '---\n\n# %s\n' "${s}"; } > "${S}/${s}.md"; }
 # bs <function> <arg>... — a board.sh function on ${P}'s board, in a subshell, with what binary_run
-# reads as swarm.sh sets it: the plugin root, no config keys and no die file (make test's SWARMDEV_BIN
+# reads as swarm.sh sets it: the plugin root and no config keys (make test's SWARMDEV_BIN
 # is the binary). Its $$ is this test's, so a lock one bs takes another lets go of.
 # shellcheck source=/dev/null disable=SC2317,SC2329,SC2034   # die is board.sh's, called from there; binary_run reads the rest
 bs() { (export BOARD="${P}/docs" PROJECT_DIR="${P}"; die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
+  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
   . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
 # key <slug> <key> — the key's line in the story's state file, without its key, or none.
 key() { sed -n "s/^$2: //p" "${ST}/$1" 2>/dev/null || true; }
@@ -64,7 +64,7 @@ check "set_fm on a lock bash's state_lock holds: waits, writes nothing, then wri
 # --- The reverse: set_fm's _state-set holds b's lock, stopped. merge's protected: writer, which waits on
 # the same lock, is Go now: cmd/swarm's TestProtectedRecordHoldsTheItemsLockWhileItWrites and
 # TestProtectedRecordWaitsOnAHeldLockThenFailsNamingIt hold it beside a writer that holds the lock.
-# CALL: the swarm.sh command the write runs for (CALL_LINE, which main sets), which the holder file names.
+# CALL: the swarm.sh command the write runs for (CALL_LINE, which dispatch sets), which the holder file names.
 CALL="review b ${U}"
 # held_write — set_fm on b for CALL, as a swarm.sh running it would.
 # shellcheck disable=SC2317,SC2329,SC2034 # bs calls it, and set_fm reads CALL_LINE

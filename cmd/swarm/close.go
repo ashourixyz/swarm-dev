@@ -1,10 +1,9 @@
 package main
 
-// This file holds the binary's close, _close-agent and _close-cause forms (runClose, runCloseAgent and
-// runCloseCause), with closeagent's Close, Keep and Busy deps filled. close_entries.go registers them.
+// This file holds the binary's close and _close-agent forms (runClose and runCloseAgent), with closeagent's Close, Keep and Busy deps filled. close_entries.go registers them.
 //
 // The rules of a close still in bash run through their arms (bin/swarm.sh), each as under set -e: a
-// failure ends the close with the arm's exit code, its die already on stderr becoming the die file's line. Board state is written under state_lock (frontmatter.Writer over stateLockAs).
+// failure ends the close with the arm's exit code, its die already on stderr becoming the close's die line. Board state is written under state_lock (frontmatter.Writer over stateLockAs).
 
 import (
 	"errors"
@@ -55,12 +54,9 @@ const (
 	closeGitBound     = 10 * time.Second
 	closeHerdrBound   = 10 * time.Second
 	closeDied         = 1 // die()'s exit
-	closeNotCause     = 1 // _close-cause's exit for a word that is no cause
 	closeAgentMaxArgs = 2 // _close-agent <name> [cause]
-	closeCauseArgs    = 1 // _close-cause <word>
 	closeCommand      = "close"
 	closeAgentName    = "_close-agent"
-	closeCauseName    = "_close-cause"
 )
 
 // closeOpener gives one close's panes: closeagent.Panes with all (close --all) bound in and one read of
@@ -133,18 +129,6 @@ func runCloseAgent(c *call, panes closeOpener, builds closeagent.Builds) int {
 	return closepanes.ExitClosed
 }
 
-// runCloseCause is `_close-cause <word>`, which main runs to log a close with its cause: 0 for a cause close takes, else
-// closeNotCause. With any other number of arguments it exits exitUsage.
-func runCloseCause(c *call) int {
-	if len(c.args) != closeCauseArgs {
-		return c.die(exitUsage, closeCauseName+" takes <word>, and was given "+strconv.Itoa(len(c.args))+" argument(s)")
-	}
-	if closeagent.IsCause(c.args[0]) {
-		return 0
-	}
-	return closeNotCause
-}
-
 // closeStrip is args less a last argument that is flag, as the close arm's "${*: -1}" test drops it,
 // and whether it was there.
 func closeStrip(args []string, flag string) ([]string, bool) {
@@ -165,7 +149,6 @@ func closeFlagAt(args []string, i int) bool {
 func closeCutName(c *call, name string) (string, int) {
 	rec, err := closeCutRecords(c)
 	if err != nil {
-		_, _ = fmt.Fprintln(c.stderr, "swarm: _close-cut: "+err.Error())
 		return "", c.die(closeDied, fmt.Sprintf(closeUnread, name))
 	}
 	res := closeagent.Cut(name, rec)
@@ -192,8 +175,8 @@ func (e *closeArmError) Error() string {
 	return "a bash rule of close's failed (exit " + strconv.Itoa(e.code) + ")"
 }
 
-// closeDie ends a close on err: an arm's failure with its exit code, its die (already on stderr) as the
-// die file's line; any other as die() ends it, after a failed write's own cause.
+// closeDie ends a close on err: an arm's failure with its exit code, its die (already on stderr)
+// kept as the close's; any other as die() ends it, after a failed write's own cause.
 func closeDie(c *call, err error) int {
 	var arm *closeArmError
 	if errors.As(err, &arm) {

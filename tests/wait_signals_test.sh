@@ -2,7 +2,7 @@
 # wait_signals_test.sh — three things `swarm.sh wait` does on the bash, which its port must keep.
 # (a) Signals: TERM, HUP and INT, sent to the pid of a running `wait <agent>` whose herdr agent wait
 #     hangs, or to its whole process group, end it at once with 143, 129 and 130, and leave nothing of
-#     the run going (wait_stoppable's traps end the herdr wait it started), an INT to the group aside.
+#     the run going: the binary's catch ends the herdr wait it started.
 # (b) The herdr refusal: outside a herdr pane (HERDR_ENV unset, or 0) every wait form but --lead prints
 #     require_herdr's line and exits 1 before it calls herdr. `wait --past <sha> <slug> --until-report`
 #     prints its own refusal first, as wait_command checks it before wait_body runs require_herdr.
@@ -91,11 +91,7 @@ for to in pid group; do
     read -r code took hang <<< "$(signal_wait "${s%:*}" "${to}")"
     check "a ${s%:*} to the ${to} of a hanging wait ends it with ${s#*:}" "${s#*:}" "${code}"
     check "a ${s%:*} to the ${to} of a hanging wait ends it at once (${took} s, at most ${AT_ONCE})" yes "$([[ ${took} -le ${AT_ONCE} ]] && echo yes || echo no)"
-    # Not an INT to the group: within's perl takes that INT too, KILLs the herdr wait and exits 130, and
-    # the wait's subshell, which ignores INT (bash starts each & job so), starts its next herdr wait
-    # while wait_signal's kill_tree is still walking the tree, so that one is left to run out its step.
-    # Ending it is a behaviour change, for a fix story of its own.
-    [[ "${s}${to}" == INT:130group ]] || check "a ${s%:*} to the ${to} of a hanging wait leaves its herdr wait no longer running" no "${hang}"
+    check "a ${s%:*} to the ${to} of a hanging wait leaves its herdr wait no longer running" no "${hang}"
   done
 done
 

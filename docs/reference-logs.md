@@ -5,9 +5,9 @@ Part of [the reference](reference.md), which lists every section and the file th
 ## Logs and outcomes
 
 **The audit log.** Every `swarm.sh` command appends one line to `.swarm/events.tsv`: the time, the command, its target, the herdr pane that ran it, and how it ended: `ok`, `interrupted`, the first line of the error that stopped it, or `failed (exit N)` when the error came from a nested step, whose message a caller may have handled (it still reaches the terminal).
-Only the read-only commands are exempt (`READ_ONLY_COMMANDS` in `bin/swarm.sh`: `status`, `next`, `config`, `policy`, `grants`, `cost`, `outcomes`, `flow`, `dataset`, `retro`, `review-yield`, `features`, `lessons`, `findings`, `dropped-lines`, `where`, `swarms`, the `wait`, `wait-pr` and `watch` that conductors and the lead run all the time, `base`, and `tidy` without `--yes`), so a new command is logged until someone names it read-only.
+Only the read-only commands are exempt (`readOnly` in `cmd/swarm/readonly.go`: `status`, `next`, `config`, `policy`, `grants`, `cost`, `outcomes`, `flow`, `dataset`, `retro`, `review-yield`, `features`, `lessons`, `findings`, `dropped-lines`, `where`, `swarms`, the `wait`, `wait-pr` and `watch` that conductors and the lead run all the time, `base`, and `tidy` without `--yes`), so a new command is logged until someone names it read-only.
 A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
-A new read-only command goes there, so stories that each add one never edit the shared line in `bin/swarm.sh`.
+A new read-only command goes there, so stories that each add one never edit the shared list.
 `tidy --stop-old-lead` writes no line either, though it sends signals: nothing would read one.
 `tidy --delete-origin` writes none for the same reason, though it deletes branches on origin.
 The exception is `wait`, `wait --lead`, `wait-pr` and a conductor's `watch`, whose lines are below.
@@ -231,14 +231,12 @@ Callers can pass fields of their own, which come before `version=`:
 - `review-finished` passes `round=` and `verdict=`.
 - `wake-held` passes `reason=` (the held line's reason) and `seconds=` (how long the watch or wait held it).
 
-For a command `main` logs, the fields come from two places, in
-this order: the `EV_FIELDS` that the command's arm in `main` sets before it runs, then the ones the
-command keeps with `event_fields <key=value>...` while it runs. `event_fields` is in `bin/swarm.sh`,
-beside `die`. Like a die's line, it keeps nothing from a nested `$(...)`. It turns whitespace in a
-value into `_`, and an empty value into `-`. The two hooks that write events.tsv themselves, the merge
-guard and the lead's Stop hook, write the same tail. `append_event` first takes every separator out of the
-outcome text: each
-one becomes a space. It also drops a trailing ` ~~`, which the tail's separator would complete, and
+A logged command's fields come from two places, in this order: the ones its command line gives before
+it runs (`internal/cmdevent`), then the ones it keeps while it runs (`eventFields` in
+`cmd/swarm/frame.go`). `eventFields` turns whitespace in a value into `_`, and an empty value into `-`.
+The two hooks that write events.tsv themselves, the merge guard and the lead's Stop hook, write the same
+tail. The appender (`internal/events`) first takes every separator out of the outcome text: each one
+becomes a space. It also drops a trailing ` ~~`, which the tail's separator would complete, and
 then any trailing spaces. That way the first separator in the field is always where the tail starts,
 and an outcome that ends in one is written without it. Fields are separated by spaces. A key is
 lowercase letters and `_`. A value is not empty and holds no whitespace.

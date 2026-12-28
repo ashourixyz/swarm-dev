@@ -145,7 +145,7 @@ func closePanesShut(o closepanes.Outcome) (closeagent.ShutResult, error) {
 
 // runShutAgent is `_shut-agent <name> [all]`: shut_agent, printing what it prints. It exits with
 // closepanes' codes: ExitClosed, ExitKept, ExitRefused, or ExitDieKept with the die's line on stderr
-// and in the die file. Other arguments, or a frame without the close's fields, exit exitUsage.
+// and kept. Other arguments, or a frame without the close's fields, exit exitUsage.
 func runShutAgent(c *call) int {
 	n := len(c.args)
 	if n < 1 || n > 2 || c.args[0] == "" || n == 2 && c.args[1] != closePanesAll {

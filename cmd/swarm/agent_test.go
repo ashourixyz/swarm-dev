@@ -8,7 +8,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// agentTestRun runs entry run over args, with no die file, and gives its exit code and stderr.
+// agentTestRun runs entry run over args, keeping no die line, and gives its exit code and stderr.
 func agentTestRun(run func(*call) int, args ...string) (int, string) {
 	var stdout, stderr bytes.Buffer
 	c := &call{args: args, stdout: &stdout, stderr: &stderr, store: store.Files{}}

@@ -1204,7 +1204,7 @@ BOARD_LOCK_HELD=""
 
 # state_lock <dir> — take the lock <dir> for this swarm.sh: the binary's _board-lock take makes it with
 # mkdir(2), so one writer holds it (macOS has no flock), and writes the holder's pid and start time in
-# it, with this swarm.sh's command (CALL_LINE, which main sets), so a lock its holder left names who.
+# it, with this swarm.sh's command (CALL_LINE, which dispatch sets), so a lock its holder left names who.
 # The holder is $$, which every subshell shares (bash 3.2 has no BASHPID), so the lock counts as held
 # while this swarm.sh runs. It tries every 0.1s, and dies naming it after SWARM_LOCK_WAIT, else STATE_LOCK_WAIT, seconds. A
 # lock whose holder no longer runs, or one with no holder file older than that wait, is broken and

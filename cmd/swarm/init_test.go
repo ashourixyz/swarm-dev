@@ -87,22 +87,22 @@ func TestInitArguments(t *testing.T) {
 	}
 }
 
-// If _init-check let init run from a subdirectory, or for another project, main would log the run and
-// init would write there.
+// If main let init run from a subdirectory, or for another project, it would log the run and init would
+// write there: a refused init leaves .swarm as it was.
 func TestInitCheck(t *testing.T) {
 	proj, home := initProjectDir(t)
 	for _, tc := range []struct{ name, dir, project, want string }{
-		{"the root", proj, proj, ""},
 		{"a subdirectory", proj + "/sub", proj, "swarm: init: run it from the root of the git repo, " + proj + "\n"},
 		{"another project", proj, home, "swarm: init: the project is " + home + "; run init there\n"},
 		{"outside git", home, home, "swarm: init: not in a git repo; run it from your project's root\n"},
 	} {
-		code := 0
-		if tc.want != "" {
-			code = initFailed
+		t.Chdir(tc.dir)
+		code, stdout, stderr := runMain(t, []string{envDispatched + "=1", envProject + "=" + tc.project, envBoard + "=" + tc.project + "/docs"}, "", initEntry)
+		if code != initFailed || stdout != "" || stderr != tc.want {
+			t.Errorf("%s: init: code %d, stdout %q, stderr %q; want %d, nothing and %q", tc.name, code, stdout, stderr, initFailed, tc.want)
 		}
-		if got := initRun(t, tc.dir, tc.project, "_init-check"); got.code != code || got.stdout != "" || got.stderr != tc.want {
-			t.Errorf("%s: _init-check = %+v, want exit %d and stderr %q", tc.name, got, code, tc.want)
+		if _, err := os.Stat(filepath.Join(tc.project, ".swarm")); err == nil {
+			t.Errorf("%s: a refused init left %s/.swarm", tc.name, tc.project)
 		}
 	}
 }

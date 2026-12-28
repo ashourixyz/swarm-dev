@@ -1331,7 +1331,7 @@ flow_after() { awk '/^moved$/ { n = 0; delete l; next } { l[++n] = $0 } END { fo
 no_pass_on_h1() {
   (set +u; BOARD="${b}"; PROJECT_DIR="${p}"; for f in build merge board binary; do . "${SWARM%/*}/lib/${f}.sh"; done
    SWARM_HOME="${SWARM%/bin/swarm.sh}"; EVENTS_LOG="${p}/.swarm/events.tsv"
-   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
+   die() { echo "$*" >&2; exit 1; }; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
    if review_pass "$1" "${HEAD_SHA}"; then echo "a pass of H1"; else echo none; fi)
 }
 # reviews_of <slug> — the ok review lines events.tsv has for <slug>: each one a story put in review.

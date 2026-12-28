@@ -86,7 +86,7 @@ KEYS="$(awk -F'\t' '$2 == "main-red" || $2 == "main-green" { split($5, w, " "); 
 # with the bin/lib files the readers need sourced in swarm.sh's order, and swarm.sh's agent_name
 # stubbed: the conductor names here are already herdr's. All but last_event and reset_at run
 # the binary (binary.sh's binary_run, make test's SWARMDEV_BIN), so lib also sets what binary_run reads from
-# swarm.sh: its die, no die file, no config keys, and the board.
+# swarm.sh: its die, no config keys, and the board.
 # shellcheck disable=SC2034 # the sourced files read these
 lib() {
   (
@@ -99,7 +99,7 @@ lib() {
     die() { echo "swarm: $*" >&2; exit 1; }
     # shellcheck disable=SC2317,SC2329 # binary_run calls it
     board_rel() { echo docs/; }
-    DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; BOARD_IN_REPO=1
+    CONFIG_KEYS=""; BOARD_IN_REPO=1
     # shellcheck disable=SC2317,SC2329 # conduct_epic calls it
     agent_name() { printf '%s' "$1"; }
     "$@"

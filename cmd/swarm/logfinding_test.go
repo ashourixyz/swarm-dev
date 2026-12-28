@@ -42,20 +42,3 @@ func TestLogFinding(t *testing.T) {
 		t.Errorf("no kind most in the frame: code %d, stderr %q; want 1 and the unset line", got.code, got.stderr)
 	}
 }
-
-// If _finding-flags prints anything but the outcome and the words the flags took, main's events line
-// takes the wrong command or target: this goes red. It needs no frame.
-func TestLogFindingFlags(t *testing.T) {
-	for args, want := range map[string]string{
-		"k o/r#1 t": "fixed 0\n",
-		"--reviewer codex --declined nit k o/r#1": "declined 4\n",
-		"--filed --round 2 k":                     "filed 3\n",
-		"--declined --reviewer codex k":           "declined 3\n",
-		"--stale why --round 2 k":                 "stale 4\n",
-	} {
-		got := runFixture(t, nil, "", append([]string{"_finding-flags"}, strings.Fields(args)...)...)
-		if got.code != 0 || got.stdout != want || got.stderr != "" {
-			t.Errorf("_finding-flags %s: code %d, stdout %q, stderr %q; want 0 and %q", args, got.code, got.stdout, got.stderr, want)
-		}
-	}
-}

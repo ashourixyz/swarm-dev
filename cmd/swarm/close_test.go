@@ -405,7 +405,7 @@ func TestCloseLadderPartwayAndBusyDie(t *testing.T) {
 		f.prs, f.found = closeTestClosedPRs, closeagent.FailedBuild
 		f.ladder(tc.code)
 		if tc.held {
-			closeTestWrite(t, filepath.Join(ladder.LockDir(f.proj, "s"), "pid"), strconv.Itoa(os.Getppid())+"\n")
+			closeTestWrite(t, filepath.Join(ladder.LockDir(f.proj, "s"), "pid"), strconv.Itoa(os.Getpid())+"\n")
 		}
 		if code := f.close("s"); code != closeDied || f.err.String() != "swarm: "+tc.why+"\n" || len(f.shuts) != 0 {
 			t.Errorf("step-up exit %s, lock held %v: close exited %d, said %q, shut %v; want %d, %q, nothing", tc.code, tc.held, code, f.err.String(), f.shuts, closeDied, tc.why)
@@ -446,16 +446,6 @@ func TestCloseIncidentPassesTheSlug(t *testing.T) {
 	want := "_record-incident|" + name + "|idle-no-pr: closed (no cause) with no open or merged PR on story/" + name + "|" + name + "\n"
 	if !strings.HasPrefix(f.calls(), want) {
 		t.Errorf("swarm.sh was given:\n%s\nwant it to start %q", f.calls(), want)
-	}
-}
-
-// _close-cause passes a cause close takes and fails any other word.
-func TestCloseCauseTellsACause(t *testing.T) {
-	for word, want := range map[string]int{"met": 0, "done": closeNotCause, "": closeNotCause} {
-		c := &call{args: []string{word}, stderr: &bytes.Buffer{}}
-		if got := runCloseCause(c); got != want {
-			t.Errorf("_close-cause %q exited %d; want %d", word, got, want)
-		}
 	}
 }
 

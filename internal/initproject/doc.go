@@ -1,5 +1,5 @@
 // Package initproject holds the rules of swarm.sh init, rule for rule from bin/lib/lifecycle.sh's
-// init_project and its helpers. cmd/swarm's init and _init-check entries run it.
+// init_project and its helpers. cmd/swarm's init entry runs it, after main's root check.
 //
 // project.go has the whole run, Project: every step below in init_project's order. repo.go has the git
 // and CI steps: the root check, origin's default branch, CI, its gate, the hook and the commit step.

@@ -41,7 +41,7 @@ func movedLessons(c *call) int {
 // movedCmd is swarm.sh cost, features and review-yield, as bash's moved() was, and lessons once
 // movedLessons has checked its arguments: it prints the one line
 // `swarm.sh <name> is now <where>: swarm.sh <run>` and exits 0, whatever its arguments. It writes no
-// file but the die file; a stdout that fails to take the line exits 1.
+// file; a stdout that fails to take the line exits 1.
 func movedCmd(c *call, name string, t movedTarget) int {
 	if _, err := c.stdout.Write([]byte("swarm.sh " + name + " is now " + t.where + ": swarm.sh " + t.run + "\n")); err != nil {
 		return c.die(1, name+": writing the line: "+err.Error())

@@ -267,7 +267,7 @@ func (m *mergeRun) baseCI(ctx context.Context, old, head, left string) (bool, st
 	out := &baseCIOut{to: c.stdout}
 	wc := *c
 	wc.args, wc.stdout, wc.stderr = baseCIWaitArgs(w, left, env), out, out
-	wc.frame.dieFile, wc.frame.fieldsFile = "", ""
+	wc.kept = nil
 	catch := func(context.Context, func(), func(int)) (context.Context, func()) { return ctx, func() {} }
 	w.Exit = waitPrRun(&wc, env, catch, func(int) {})
 	w.Out = out.kept.String()

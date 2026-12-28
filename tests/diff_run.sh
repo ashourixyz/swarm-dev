@@ -95,6 +95,8 @@
 # runs ci_gate, which a base from before the cache never wrote.
 # SWARM_SHARED_CACHE= goes in beside it, and build exports it empty too, so a fixture whose FX_ENV
 # sets GH_CONFIG_DIR still makes no machine-wide poll cache under the runner's home.
+# SWARMDEV_DISPATCHED= goes in after FX_ENV: a body fixture replays the frame swarm.sh handed the binary, which
+# says so of a dispatched command, and a binary run straight logs no events.tsv line of its own on either tree.
 #
 # Each call is placed on the foreground path or in one background step, by where it starts, never by
 # when: bash and sh start each `&` job with SIGINT and SIGQUIT ignored, and the shim reads that from
@@ -994,7 +996,7 @@ run_one() {
   envs+=(SWARM_WORKFLOW_CACHE=)   # before FX_ENV too (the header says why)
   envs+=(SWARM_SHARED_CACHE=)     # before FX_ENV too (the header says why)
   envs+=("TMPDIR=${root}/tmp" "CLAUDE_CONFIG_DIR=${root}/claude-config" "CLAUDE_PLUGIN_ROOT=${tree}" ${FX_ENV[@]+"${FX_ENV[@]}"}
-    "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr"
+    "SWARMDEV_DISPATCHED=" "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr"
     "DIFF_RUN_MARK=${dir}:" "BASH_ENV=${meta}/bash-env" "DIFF_RUN_STARTS=${meta}/starts")
   snapshot "${root}" > "${meta}/before"
   # The UUIDs the fixture wrote, which the UUID mask leaves alone (normalize).

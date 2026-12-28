@@ -29,7 +29,7 @@ func TestSessionLogPrintsThePath(t *testing.T) {
 		{"no session", projects, "-", ""},
 		{"a projects folder that is not there", filepath.Join(projects, "none"), "s1", ""},
 	} {
-		got := runFixture(t, handoff("", ""), "", "_session-log", c.projects, c.session)
+		got := runFixture(t, handoff(), "", "_session-log", c.projects, c.session)
 		if got.code != 0 || got.stdout != c.want+"\n" || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("%s: _session-log %s %s: code %d, stdout %q, stderr %q, writes %v; want 0 and %q",
 				c.name, c.projects, c.session, got.code, got.stdout, got.stderr, got.writes, c.want+"\n")
@@ -41,7 +41,7 @@ func TestSessionLogPrintsThePath(t *testing.T) {
 // than guess: dropping the check, or printing an answer in its place, goes red.
 func TestSessionLogArgumentCount(t *testing.T) {
 	for _, args := range [][]string{{}, {"/p"}, {"/p", "s1", "extra"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_session-log"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_session-log"}, args...)...)
 		// Written out here, not taken from session_log.go, so a change there goes red.
 		want := "swarm: _session-log takes <projects> <session>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != want {

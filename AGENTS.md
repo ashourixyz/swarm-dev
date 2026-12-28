@@ -244,15 +244,15 @@ bin/settings/         one file per setting, <NNN>-<key>: its default, its check 
 bin/ported/           one marker file per command the binary runs in place of bash, inside bash's frame
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
-cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame bash hands
-                      over (frame.go); each entry registers into the table from an init in its own file, such as
+cmd/swarm/            the Go command, the wiring layer: the table of entries by name, the frame bash hands
+                      over (frame.go) and the events.tsv line of each logged command (main.go); each entry registers into the table from an init in its own file, such as
                       trusted.go, the _require-trusted helper entry that bash's require_trusted runs, and
                       wrapper-fixture in frame.go is for the wrapper's tests
                       bridge.go runs a form still in bash as `bash bin/swarm.sh _<name>`
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
                       wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
-                      the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
+                      the store's methods for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
                       the store also makes a folder only where none is, as mkdir(2) does
                       the store also writes a file whole and renames a file over another
@@ -270,8 +270,8 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       load.go's LoadStore is the store with one more method: it reads the 1-minute load average from the kernel, starting no process
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
-                      and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
-                      bash names, such as .claude.json)
+                      and store/ (.swarm/, the board's files, and a file bash names,
+                      such as .claude.json)
 internal/clock/       the one package that may read the time
 internal/layers/      the Go checks over the module's code, in tests only
 internal/<name>/      every other package is a rules package: a bin/lib helper or a command moved to Go, and
@@ -428,7 +428,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ends the watch entry on SIGALRM with 142, as the system's default action ends a process, where Go's runtime catches it and does nothing.
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
-  `status` (`cmd/swarm/status_cmd.go`) runs it, and `bin/lib/binary.sh`'s `binary_run` sends each TERM, HUP and INT `swarm.sh` gets on to that binary (`BINARY_RELAY_ENTRIES`); `tests/report_deadline_test.sh`'s TERM checks hold both.
+  `status` (`cmd/swarm/status_cmd.go`) runs it; `tests/report_deadline_test.sh`'s TERM checks hold it.
   `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
@@ -436,7 +436,9 @@ Development rules for anyone, agent or person, working in this repository:
   `bridge.go`'s `bridgeOrphan` starts the waiter that closes a finished pane, in a session apart from the command's too, through an `sh` that exits at once.
   So the waiter is no child of that command, and the TERM that ends an interrupted merge and every process under it never reaches the waiter; `TestReconcileArmsCloseIdleStartDetaches` in `cmd/swarm/reconcile_arms_test.go` holds it.
   `signals.go` also holds upgrade's stops and its worker's start: `upgradeSignals` sends every TERM, INT and HUP on a channel, but leaves one the run started with ignored ignored, and the detached worker (`cmd/swarm/upgrade_start.go`) starts under `workerStartSignals`, with INT at its default.
-  `signals.go` also holds `frameStop`, which ends a logged command and every process under it on TERM, HUP or INT, as bash's `main_signal` does; an entry that armed its own stop gets the signals instead, and nothing runs `frameStop` until the `frame-events-go` story.
+  `signals.go` also holds `frameStop`, which `mainLogged` (`cmd/swarm/main.go`) runs each logged command under.
+  On a TERM, HUP or INT it writes the command's `interrupted` line, ends the command with every process under it and exits 128+N.
+  An entry that armed its own stop gets each signal instead and ends itself; `tests/events_test.sh` holds both.
   Nor does wiring import `crypto/rand`, except `cmd/swarm/agent.go`, which mints a Claude agent's session id.
   Nor does it import `os/user`, except `cmd/swarm/guard.go`, which looks up a user's home folder for the guard's rules.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.

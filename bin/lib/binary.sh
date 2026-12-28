@@ -432,22 +432,15 @@ binary_exe() {
 # callers run it in $(...), which drops any variable it sets.
 BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy reconcile _close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields _story-conductor _review-brief review-agent step-up _step-up"
 
-# BINARY_RELAY_ENTRIES: the entries binary_run starts in the background and waits for, sending each TERM,
-# HUP and INT swarm.sh gets on to the binary (binary_relay). status catches them itself: its
-# report catch (cmd/swarm/signals.go) kills its reads, removes its files and exits 128+N. Run in the
-# foreground, a signal to swarm.sh alone ends bash and leaves the binary running, its files in place.
-# _close-when-idle catches none, and ends on one: its pid file holds swarm.sh's pid, so a kill of that pid
-# must end the waiter, as it ended the bash one, not leave it to close a pane up to 40 minutes later.
-BINARY_RELAY_ENTRIES="status _close-when-idle"
-
-# binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
+# binary_run <name> [args] — a helper entry for a command still in bash: run the file binary_exe
 # names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
 # and return its exit code. stdin passes through. It hands over the frame (cmd/swarm/frame.go): SWARMDEV_HOME,
 # SWARMDEV_PROJECT, SWARMDEV_BOARD, SWARMDEV_BOARD_REL (board_rel's output: the board's path from the
 # project root with a trailing /, empty for a board at the root, its full path for one outside) and
 # SWARMDEV_BOARD_IN_REPO (BOARD_IN_REPO: 1 or 0), and each CONFIG_KEYS key as SWARMDEV_CFG_<key> and SWARMDEV_SRC_<key>,
-# valued as `swarm.sh config` shows them (board_dir and repos_dir resolved). The die file and the fields
-# file pass only at the command's own level, as die() and event_fields keep them. It hands over the
+# valued as `swarm.sh config` shows them (board_dir and repos_dir resolved). SWARMDEV_DISPATCHED is 1 only
+# from binary_exec, for the command swarm.sh was given, which the binary logs in events.tsv, and empty here,
+# as a helper's run logs no line. It hands over the
 # report constants and log paths too, each as SWARMDEV_<its name>: CLAUDE_PROJECTS, AGENTS_LOG,
 # EVENTS_LOG, SESSIONS_DIR, FINDINGS_LOG (<project>/.swarm/<FINDINGS_LOG_NAME>), FINDING_REVIEWERS,
 # BUILDER_ROLES, AGENT_KINDS, NO_AGENT_STARTS, AGENT_NAME_MAX and GH_CACHE. So too the paths and limits an
@@ -462,27 +455,25 @@ BINARY_RELAY_ENTRIES="status _close-when-idle"
 # keeps for manual_mark and the release's list read: LEAD_MANUAL and HERDR_LIST_WAIT. Each is empty where bash
 # has not set it, which only a test that sources this file alone leaves so. Every name is set on
 # each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
-# swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BOARD_PATHS is
+# swarm.sh the binary runs never takes its parent's settings. SWARMDEV_BOARD_PATHS is
 # board_paths' lines (bin/lib/merge.sh), which handover reads, empty for a board outside the repo; it is
 # unset where board_paths is not defined (a run before merge.sh is sourced, or a test that sources this
 # file alone), never a parent's. SWARMDEV_BACKLOG_CONDUCTOR
 # (conductor_name backlog) is set only for an entry BINARY_BACKLOG_ENTRIES names, and unset for every
-# other, so it never passes on from a parent either. Only swarm.sh calls it: its
-# dispatch for a marked command, and a command's bash for a helper entry (require_trusted in
-# bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
-# settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. An entry BINARY_RELAY_ENTRIES
-# names runs in a background job instead (binary_relay). binary_exec is its form with no subshell.
+# other, so it never passes on from a parent either. Only swarm.sh calls it: a
+# command's bash for a helper entry (require_trusted in bin/lib/agents.sh runs _require-trusted), and its
+# dispatch for a name with no arm. It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
+# settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. binary_exec is its form with no subshell.
 # It sets its own IFS, as it splits its lists on spaces: under bash 3.2 a caller's
 # `IFS=$'\t' read ... <<< "$(binary_run ...)"` keeps the tab for the $( ) too.
 binary_run() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
+  local bin dispatched="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"
-  if [[ " ${BINARY_RELAY_ENTRIES} " == *" ${1-} "* ]]; then binary_relay "${bin}" "$@"; return; fi
   ( binary_frame_exec "${bin}" "$@" )
 }
 
 # binary_exec <name> [args] — binary_run with no subshell: the binary replaces the process that runs it,
-# swarm.sh's own for dispatch's EXEC_PORTED names (bin/swarm.sh), so a signal to swarm.sh's pid, or to
+# swarm.sh's own for every command dispatch hands it (bin/swarm.sh), so a signal to swarm.sh's pid, or to
 # its group, reaches the binary alone, and its exit code is swarm.sh's: no bash trap runs after the exec.
 # A die before the exec (no binary) still runs the frame's EXIT trap. It never returns. The binary runs
 # with argv[0] swarm.sh (BINARY_EXEC_NAME), so ps shows `swarm.sh <name> [args]` as it showed the bash
@@ -491,7 +482,7 @@ binary_run() {
 # lead's `swarm.sh wait --lead` checks (internal/pidlock's LeadHolder, internal/next's NoWaitCommand) and upgrade's
 # (internal/pidlock's UpgradeHolder).
 binary_exec() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
+  local bin dispatched=1 key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"
   binary_frame_exec -a "${BINARY_EXEC_NAME}" "${bin}" "$@"
 }
@@ -500,7 +491,7 @@ binary_exec() {
 BINARY_EXEC_NAME=swarm.sh
 
 # binary_frame <name> — binary_run's and binary_exec's checks, before the binary starts: it sets their
-# locals bin (binary_exe's file, or a die with its line), rel, die_file, fields_file, backlog and
+# locals bin (binary_exe's file, or a die with its line), rel, backlog and
 # backlog_set, and dies when the backlog conductor's name cannot be worked out.
 binary_frame() {
   bin="$(binary_exe 2>&1)" || die "${bin}"
@@ -510,16 +501,12 @@ binary_frame() {
     backlog="$(conductor_name backlog)" || die "binary: could not work out the backlog conductor's name for $1"
     backlog_set=1
   done
-  if [[ -n "${DIE_FILE}" && "${BASH_SUBSHELL}" == "${DIE_LEVEL}" ]]; then
-    die_file="${DIE_FILE}"
-    [[ -z "${EV_FIELDS_FILE}" || "${DIE_FILE}" != "${EV_ERR}" ]] || fields_file="${EV_FIELDS_FILE}"
-  fi
 }
 
 # binary_frame_exec [-a <argv0>] <binary> <name> [args] — binary_run's frame, exported, then exec <binary>
 # <name> [args], with argv[0] <argv0> when -a gives one (binary_exec's swarm.sh), else <binary>.
-# It replaces the process it runs in, binary_run's subshell, binary_relay's background job or binary_exec's
-# caller, and reads binary_frame's locals (rel, die_file, fields_file, backlog, backlog_set).
+# It replaces the process it runs in, binary_run's subshell or binary_exec's caller, and reads their
+# locals (dispatched, rel, backlog, backlog_set).
 binary_frame_exec() {
   local argv0=""
   if [[ "${1-}" == -a ]]; then argv0="$2"; shift 2; fi
@@ -528,7 +515,7 @@ binary_frame_exec() {
   done
   export SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" \
     SWARMDEV_BOARD_REL="${rel}" SWARMDEV_BOARD_IN_REPO="${BOARD_IN_REPO}" \
-    SWARMDEV_DIE_FILE="${die_file}" SWARMDEV_FIELDS_FILE="${fields_file}"
+    SWARMDEV_DISPATCHED="${dispatched}"
   export SWARMDEV_CLAUDE_PROJECTS="${CLAUDE_PROJECTS-}" SWARMDEV_AGENTS_LOG="${AGENTS_LOG-}" \
     SWARMDEV_EVENTS_LOG="${EVENTS_LOG-}" SWARMDEV_SESSIONS_DIR="${SESSIONS_DIR-}" \
     SWARMDEV_FINDINGS_LOG="${FINDINGS_LOG_NAME:+${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}}" \
@@ -562,27 +549,6 @@ binary_frame_exec() {
   done
   if [[ -n "${argv0}" ]]; then exec -a "${argv0}" "$@"; fi
   exec "$@"
-}
-
-# binary_relay <binary> <name> [args] — binary_frame_exec in the background, stdin kept, while this shell
-# waits, each TERM, HUP or INT it gets sent on to the binary; the exit code is the binary's. A trapped
-# signal ends bash's wait at once, so it waits again while the binary runs: the exit code is then the
-# binary's own, 128+N from its catch. The three traps go back to their defaults after, as dispatch,
-# its one caller, sets none.
-binary_relay() {
-  local pid rc=0
-  binary_frame_exec "$@" <&0 &
-  pid=$!
-  # shellcheck disable=SC2064 # the pid is fixed when each trap is set
-  trap "kill -TERM ${pid} 2>/dev/null || true" TERM
-  # shellcheck disable=SC2064
-  trap "kill -HUP ${pid} 2>/dev/null || true" HUP
-  # shellcheck disable=SC2064
-  trap "kill -INT ${pid} 2>/dev/null || true" INT
-  wait "${pid}" || rc=$?
-  while (( rc > 128 )) && kill -0 "${pid}" 2>/dev/null; do rc=0; wait "${pid}" || rc=$?; done
-  trap - TERM HUP INT
-  return "${rc}"
 }
 
 # BINARY_FETCH_TMP: the prefix of the folder binary_fetch downloads into, in the plugin root; the PID of

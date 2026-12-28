@@ -84,7 +84,7 @@ check "a new stop on the same line logs one more event" test "$(incidents | grep
   die() { echo "$*" >&2; exit 1; }; agent_name() { printf "%s" "$1"; }
   json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
   source "$1/../bin/lib/agents.sh"; source "$1/../bin/lib/binary.sh"
-  DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
+  CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
   retire_agent s-err > /dev/null' _ "${HERE}")
 check "a retired agent's pane record goes with it" test -s "${P}/.swarm/panes/s-err-done" -a ! -e "${P}/.swarm/panes/s-err"
 ERR_NAME=s-err-done status
@@ -451,8 +451,8 @@ check "a Task subagent's 5-minute-old tool call is a sign of life" test "${rc}:$
 # the prompt goes, then on every later one (busy, idle, or gone: not listed). SLOG=1 has the prompt
 # appear in the session's log when it is sent.
 # dp's herdr and claude are stubs on PATH, so the binary's _deliver-prompt, which deliver_prompt runs,
-# reaches them as bash did. Its die line lands in ${D}/died through the die file (DIE_FILE, at
-# DIE_LEVEL 0), as the stand-in die writes it. nth <n> <words> is the nth word, the last from then on.
+# reaches them as bash did. Its die line is the `swarm: ` line on stderr, as the stand-in die writes it.
+# nth <n> <words> is the nth word, the last from then on.
 DPBIN="${ROOT}/dpbin"; mkdir -p "${DPBIN}"
 cat > "${DPBIN}/herdr" <<'EOF'
 #!/bin/sh
@@ -493,10 +493,10 @@ dp() {
   fi
   PATH="${DPBIN}:${PATH}" PROJECT_DIR="${D}" BOARD="${D}/docs" SWARM_HOME="${HERE}/.." CLAUDE_PROJECTS_DIR="${D}/projects" SWARM_SLEEP_SCALE=0.01 SWARM_PROMPT_TIMEOUT_MS="${PTO:-15000}" bash -c 'source "$1/../bin/lib/agents.sh"
     source "$1/../bin/lib/binary.sh"   # binary_run, which a session read that runs the binary needs
-    die() { echo "$*" > "${PROJECT_DIR}/died"; exit 1; }; DIE_FILE="${PROJECT_DIR}/died"; DIE_LEVEL=0; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
+    die() { echo "swarm: $*" >&2; exit 1; }; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
     [[ -z "${POSIX:-}" ]] || set -o posix
     echo brief > "${PROJECT_DIR}/brief"; deliver_prompt a "${PROJECT_DIR}/brief" w:1' _ "${HERE}" 2> "${D}/err" && rc=0 || rc=$?
-  echo "${rc}|$(wc -l < "${D}/prompts" | tr -d ' ')|$(wc -l < "${D}/gets" | tr -d ' ')|$(cat "${D}/died" 2>/dev/null)"
+  echo "${rc}|$(wc -l < "${D}/prompts" | tr -d ' ')|$(wc -l < "${D}/gets" | tr -d ' ')|$(sed -n 's/^swarm: //p' "${D}/err")"
 }
 # dpwarn — the warning the last dp left, that herdr sent the brief and did not show the turn start.
 dpwarn() { grep "^warning: a: " "${ROOT}/dp/err" || true; }

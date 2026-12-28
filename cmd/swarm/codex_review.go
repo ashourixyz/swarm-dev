@@ -2,9 +2,9 @@ package main
 
 // codex_review.go is the codex-review entry (marker bin/ported/codex-review), in place of bin/swarm.sh's
 // codex_review: internal/codexreview's Review over the frame. It is the one file that hands codexreview
-// the herdr Codex adapter (internal/layers' codex-exec check). bin/swarm.sh's dispatch execs the binary
-// in place of its logged subshell, so main_signal's TERM to that child reaches the binary, which stops
-// codex's tree (or the fallback) and exits 143 before main logs the run as interrupted.
+// the herdr Codex adapter (internal/layers' codex-exec check). Its own stop (codexReviewRun) gets a TERM
+// from frameStop, once the run is logged as interrupted, and stops codex's tree (or the fallback)
+// before it exits 143.
 
 import (
 	"bytes"
@@ -69,7 +69,7 @@ func codexReviewRun(c *call) int {
 	return codexReviewEnd(c, codexreview.Review(ctx, w.deps(), w.input()))
 }
 
-// codexReviewEnd prints the end's stdout, keeps its fields for main's line, and says its line, as a die
+// codexReviewEnd prints the end's stdout, keeps its fields for the command's events.tsv line, and says its line, as a die
 // when it is one.
 func codexReviewEnd(c *call, e codexreview.ReviewEnd) int {
 	_, _ = io.WriteString(c.stdout, e.Out) // as bash's echo and cat, a stdout that fails changes no exit
@@ -219,7 +219,7 @@ func (w *codexReviewWire) start(ctx context.Context, r start.Request) (string, i
 	var said strings.Builder
 	sub := *w.c
 	sub.args, sub.stdin, sub.stdout, sub.stderr, sub.ctx = nil, nil, io.Discard, &said, ctx
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	was := os.Getenv(stateCallLineVar)
 	_ = os.Setenv(stateCallLineVar, w.holder) // a name and a value Go accepts, so it cannot fail
 	defer func() { _ = os.Setenv(stateCallLineVar, was) }()
@@ -233,7 +233,7 @@ func (w *codexReviewWire) wait(ctx context.Context, name string, ms int, report 
 	var said bytes.Buffer
 	sub := *w.c
 	sub.args, sub.stdin, sub.stdout, sub.stderr, sub.ctx = nil, nil, io.Discard, &said, ctx
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	ww := &waitWire{c: &sub}
 	if err := ww.fill(ctx); err != nil {
 		return waitagent.CommandResult{Out: "swarm: _wait-conductor: " + err.Error() + "\n", Code: exitUsage}

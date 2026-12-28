@@ -165,10 +165,9 @@ func (t *conductTab) lockWith(base frontmatter.Lock) frontmatter.Lock {
 	}
 }
 
-// conductCatch catches TERM, HUP and INT (signalsKeptStopContext: one the run started with ignored,
-// as bash starts the dispatch subshell with INT, stays ignored, for the programs it starts too). main's
-// main_signal TERMs the dispatch child's tree, and bash ran start_conductor's EXIT trap on it, which
-// closed the placeholder tab; a Go defer runs on no signal. So on the first, the tab is closed, once
+// conductCatch catches TERM, HUP and INT (signalsKeptStopContext: one the run started with ignored
+// stays ignored, for the programs it starts too). bash ran start_conductor's EXIT trap on a signal, which
+// closed the placeholder tab; a Go defer runs on none. So on the first, the tab is closed, once
 // made (conductTab), and exit gets 128+N, as bash died of it: at once, but past a board-state write in
 // flight (lockWith). The release it returns, which the entry defers, ends the catch.
 func conductCatch(tab *conductTab, exit func(int)) func() {

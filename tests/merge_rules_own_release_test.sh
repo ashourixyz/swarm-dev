@@ -358,7 +358,7 @@ own_gate() (
   die() { echo "$*" >&2; exit 1; }
   # shellcheck disable=SC2329
   board_rel() { echo docs/; }
-  DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; BOARD_IN_REPO=1
+  CONFIG_KEYS=""; BOARD_IN_REPO=1
   [[ -z "${2:-}" ]] || export SWARMDEV_BIN="$2"
   if plugin_own "$1" 2> /dev/null; then echo own; else echo foreign; fi
 )

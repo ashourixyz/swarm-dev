@@ -75,10 +75,10 @@ lead() { sw HERDR_ENV=1 HERDR_PANE_ID=w:me "$@"; }
 clean() { git -C "${P}" status --porcelain; }
 # bs <function> <arg>... — a board.sh function on ${P}'s board, with the stubs on PATH, as swarm.sh runs it.
 # A state write takes its lock through the binary (binary.sh's binary_run, make test's SWARMDEV_BIN), so
-# bs sets what binary_run reads: the plugin root, no config keys and no die file.
+# bs sets what binary_run reads: the plugin root and no config keys.
 # shellcheck source=/dev/null disable=SC2317,SC2329,SC2034   # die is board.sh's, called from there; binary_run reads the rest
 bs() { (export PATH="${ROOT}/bin:${PATH}" BOARD="${P}/board" PROJECT_DIR="${P}"; die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${SWARM%/bin/swarm.sh}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
+  SWARM_HOME="${SWARM%/bin/swarm.sh}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
   . "${SWARM%/*}/lib/binary.sh"; . "${SWARM%/*}/lib/board.sh"; "$@"); }
 v() { bs get_fm "${P}/board/stories/$1.md" "$2"; }   # <slug> <key>: as swarm.sh reads it
 

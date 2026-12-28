@@ -50,7 +50,7 @@ type AfterSteps struct {
 	// FixMain is `_fix-main-story --target <target> <repo> <sha> <base> <checks> <note>`.
 	FixMain func(target, repo, sha, base, checks, note string) int
 	CIData  func(text string) string // ci_data, given text as bash's <<< gives it, less its newline
-	// Reconcile is `reconcile --pid <pid>`: its exit, and the first line of its own die file ("" for none).
+	// Reconcile is `reconcile --pid <pid>`: its exit, and the first line it died with ("" for none).
 	Reconcile func() (int, string)
 	StoryNote func(url, target, grp, caveat string) int // _story-note
 	Release   func()                                    // merge_release: let go of the claim on the PR

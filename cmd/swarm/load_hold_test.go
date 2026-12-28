@@ -31,9 +31,9 @@ func loadStubs(t *testing.T, load, cores string) string {
 }
 
 // loadFrame is handoff's frame with events.tsv at log.
-func loadFrame(die, log string) []string {
+func loadFrame(log string) []string {
 	var env []string
-	for _, kv := range handoff(die, "") {
+	for _, kv := range handoff() {
 		if !strings.HasPrefix(kv, frameEnvEventsLog+"=") {
 			env = append(env, kv)
 		}
@@ -57,21 +57,19 @@ func writeLog(t *testing.T, text string) string {
 
 // If the entry stops counting the project's recent starts from events.tsv, a start one recent build
 // takes over max_load goes ahead and this goes red; if it counts an old start, the second case goes
-// red. The refusal is the die line, as bash's die wrote it.
+// red. The refusal is the die line the call keeps.
 func TestLoadHoldCountsRecentStarts(t *testing.T) {
 	loadStubs(t, "4.00", "4")
-	die := filepath.Join(t.TempDir(), "die")
-	got := runFixture(t, loadFrame(die, writeLog(t, startLine(10*time.Second, "a"))), "", "_load-hold", "la", "1.5")
+	got := runFixture(t, loadFrame(writeLog(t, startLine(10*time.Second, "a"))), "", "_load-hold", "la", "1.5")
 	line := "la: the machine's 1-minute load is 4.00 on 4 cores, plus 5 for the 1 build of this project started in the last 60 seconds: 2.25 a core, over max_load 1.5: hold it and start it once the load drops; builds already running go on"
-	data, _ := os.ReadFile(die)
-	if got.code != loadHoldExit || got.stderr != "swarm: "+line+"\n" || string(data) != line+"\n" {
-		t.Errorf("a recent start: code %d, stderr %q, die file %q; want %d and %q", got.code, got.stderr, data, loadHoldExit, line)
+	if got.code != loadHoldExit || got.stderr != "swarm: "+line+"\n" || got.die != line {
+		t.Errorf("a recent start: code %d, stderr %q, kept %q; want %d and %q", got.code, got.stderr, got.die, loadHoldExit, line)
 	}
-	got = runFixture(t, loadFrame("", writeLog(t, startLine(2*time.Minute, "a"))), "", "_load-hold", "la", "1.5")
+	got = runFixture(t, loadFrame(writeLog(t, startLine(2*time.Minute, "a"))), "", "_load-hold", "la", "1.5")
 	if got.code != 0 || got.stderr != "" || got.stdout != "" {
 		t.Errorf("a start 2 minutes ago: code %d, stdout %q, stderr %q; want 0 and nothing", got.code, got.stdout, got.stderr)
 	}
-	got = runFixture(t, loadFrame("", filepath.Join(t.TempDir(), "none.tsv")), "", "_load-hold", "la", "1.5")
+	got = runFixture(t, loadFrame(filepath.Join(t.TempDir(), "none.tsv")), "", "_load-hold", "la", "1.5")
 	if got.code != 0 || got.stderr != "" {
 		t.Errorf("no events.tsv: code %d, stderr %q; want 0 and nothing", got.code, got.stderr)
 	}
@@ -88,7 +86,7 @@ func TestLoadHoldReadsPastAFullTail(t *testing.T) {
 	for b.Len() <= loadTailBytes+len(filler) {
 		b.WriteString(filler)
 	}
-	got := runFixture(t, loadFrame("", writeLog(t, b.String())), "", "_load-hold", "la", "2")
+	got := runFixture(t, loadFrame(writeLog(t, b.String())), "", "_load-hold", "la", "2")
 	if got.code != loadHoldExit || !strings.Contains(got.stderr, "plus 10 for the 2 builds of this project started in the last 60 seconds: 2.50 a core") {
 		t.Errorf("two starts before a full tail: code %d, stderr %q; want %d, naming the 2 builds", got.code, got.stderr, loadHoldExit)
 	}
@@ -98,12 +96,12 @@ func TestLoadHoldReadsPastAFullTail(t *testing.T) {
 // of arguments that does not stop in one line with exitUsage.
 func TestLoadHoldOffAndUsage(t *testing.T) {
 	ran := loadStubs(t, "100000.00", "1")
-	got := runFixture(t, loadFrame("", writeLog(t, startLine(time.Second, "a"))), "", "_load-hold", "la", "off")
+	got := runFixture(t, loadFrame(writeLog(t, startLine(time.Second, "a"))), "", "_load-hold", "la", "off")
 	if _, err := os.Stat(ran); got.code != 0 || got.stderr != "" || err == nil {
 		t.Errorf("max_load off: code %d, stderr %q, a program ran: %v; want 0, nothing, none", got.code, got.stderr, err == nil)
 	}
 	for _, args := range [][]string{{}, {"la"}, {"la", "1.5", "x"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_load-hold"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_load-hold"}, args...)...)
 		want := "swarm: _load-hold takes <slug> <max_load>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stderr != want {
 			t.Errorf("_load-hold %q: code %d, stderr %q; want %d, %q", args, got.code, got.stderr, exitUsage, want)

@@ -460,7 +460,7 @@ check "a findings tell herdr sent but not seen taken up counts toward round 3; o
 # _start-unclear entry; BOARD is the harness's own.
 unclear_reads() {
   PROJECT_DIR="${ROOT}/p-unclear" BOARD="${ROOT}/p-unclear/docs" SWARM_HOME="${SWARM%/bin/swarm.sh}" bash -c 'source "$1/bin/lib/build.sh"
-    source "$1/bin/lib/binary.sh"; die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
+    source "$1/bin/lib/binary.sh"; die() { echo "$*" >&2; exit 1; }; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
     if start_unclear "$2"; then echo yes; else echo no; fi' _ "${SWARM%/bin/swarm.sh}" "$1"
 }
 check "start_unclear takes herdr's unread reply to the brief as maybe sent" "yes" \

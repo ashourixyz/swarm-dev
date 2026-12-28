@@ -12,7 +12,7 @@ func TestMovedEntriesPrintTheirPointer(t *testing.T) {
 			"swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>]\n"},
 	} {
 		for _, args := range [][]string{{}, {"--since", "2026-01-01"}, {"anything", ""}} {
-			got := runFixture(t, handoff("", ""), "", append([]string{c.name}, args...)...)
+			got := runFixture(t, handoff(), "", append([]string{c.name}, args...)...)
 			if got.code != 0 || got.stdout != c.want || got.stderr != "" || len(got.writes) != 0 {
 				t.Errorf("%s %q: code %d, stdout %q, stderr %q, writes %q; want 0, %q, nothing and none",
 					c.name, args, got.code, got.stdout, got.stderr, got.writes, c.want)
@@ -29,14 +29,14 @@ func TestMovedEntriesPrintTheirPointer(t *testing.T) {
 func TestMovedLessonsPointsOrRefuses(t *testing.T) {
 	want := "swarm.sh lessons is now outcomes' recurring block: swarm.sh outcomes [--since YYYY-MM-DD]\n"
 	for _, args := range [][]string{{}, {"--all"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"lessons"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"lessons"}, args...)...)
 		if got.code != 0 || got.stdout != want || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("lessons %q: code %d, stdout %q, stderr %q, writes %q; want 0, %q, nothing and none",
 				args, got.code, got.stdout, got.stderr, got.writes, want)
 		}
 	}
 	for _, args := range [][]string{{"x"}, {""}, {"--all", "--all"}, {"--since", "2026-01-01"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"lessons"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"lessons"}, args...)...)
 		if got.code != 1 || got.stdout != "" || got.stderr != "swarm: usage: swarm.sh lessons [--all]\n" {
 			t.Errorf("lessons %q: code %d, stdout %q, stderr %q; want 1, nothing and the usage line",
 				args, got.code, got.stdout, got.stderr)

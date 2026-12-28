@@ -59,7 +59,7 @@ func trustedTrees(t *testing.T) string {
 // If the entry stops finding the root from <cwd> (a worktree keyed on itself, a git root whose
 // ancestor covers it, a folder outside git no ancestor covers), stops reading <config> through the
 // store, or changes its refusal line, a row goes red. A run that goes ahead prints nothing and writes
-// no file; a refusal prints the line and the die file takes it, as die() wrote it.
+// no file; a refusal prints the line and keeps it for the log.
 func TestRequireTrustedDecides(t *testing.T) {
 	base := trustedTrees(t)
 	repo, plain := filepath.Join(base, "repo"), filepath.Join(base, "plain")
@@ -78,20 +78,14 @@ func TestRequireTrustedDecides(t *testing.T) {
 		{"not JSON: the start goes ahead", plain, writeConfig(t, `{"projects": {`), ""},
 		{"projects not an object: refused", plain, writeConfig(t, `{"projects": []}`), plain},
 	} {
-		die := filepath.Join(t.TempDir(), "die")
-		got := runFixture(t, handoff(die, ""), "", "_require-trusted", c.cwd, c.config)
-		want, stderr, writes := 0, "", 0
+		got := runFixture(t, handoff(), "", "_require-trusted", c.cwd, c.config)
+		want, stderr, die := 0, "", ""
 		if c.refused != "" {
-			want, stderr, writes = 1, "swarm: "+trustedRefusal(c.refused)+"\n", 1
+			want, stderr, die = 1, "swarm: "+trustedRefusal(c.refused)+"\n", trustedRefusal(c.refused)
 		}
-		if got.code != want || got.stdout != "" || got.stderr != stderr || len(got.writes) != writes {
-			t.Errorf("%s: _require-trusted %s %s: code %d, stdout %q, stderr %q, writes %v; want %d, nothing, %q, %d write(s)",
-				c.name, c.cwd, c.config, got.code, got.stdout, got.stderr, got.writes, want, stderr, writes)
-		}
-		if c.refused != "" {
-			if b, err := os.ReadFile(die); err != nil || string(b) != trustedRefusal(c.refused)+"\n" {
-				t.Errorf("%s: the die file holds %q (%v); want the refusal line", c.name, b, err)
-			}
+		if got.code != want || got.stdout != "" || got.stderr != stderr || got.die != die || len(got.writes) != 0 {
+			t.Errorf("%s: _require-trusted %s %s: code %d, stdout %q, stderr %q, kept %q, writes %v; want %d, nothing, %q, %q, none",
+				c.name, c.cwd, c.config, got.code, got.stdout, got.stderr, got.die, got.writes, want, stderr, die)
 		}
 	}
 }
@@ -101,7 +95,7 @@ func TestRequireTrustedDecides(t *testing.T) {
 func TestRequireTrustedMissingFolder(t *testing.T) {
 	base := trustedTrees(t)
 	gone := filepath.Join(base, "gone")
-	got := runFixture(t, handoff("", ""), "", "_require-trusted", gone, writeConfig(t, `{"projects": {}}`))
+	got := runFixture(t, handoff(), "", "_require-trusted", gone, writeConfig(t, `{"projects": {}}`))
 	want := "swarm: cannot find the folder Claude Code would trust for " + gone + ": " + gone + ": not a folder\n"
 	if got.code != 1 || got.stdout != "" || got.stderr != want {
 		t.Errorf("_require-trusted %s: code %d, stdout %q, stderr %q; want 1, nothing, %q", gone, got.code, got.stdout, got.stderr, want)
@@ -110,20 +104,16 @@ func TestRequireTrustedMissingFolder(t *testing.T) {
 
 // If the entry runs with a wrong number of arguments (bash calling it wrong, or a by-hand run), it
 // must stop in one line with exitUsage rather than guess: dropping the check, or exiting 0 or 1 in its
-// place, goes red. The die file takes the line, as die() writes it.
+// place, goes red. The call keeps the line.
 func TestRequireTrustedArgumentCount(t *testing.T) {
-	die := filepath.Join(t.TempDir(), "die")
 	config := writeConfig(t, `{"projects": {}}`)
 	for _, args := range [][]string{{}, {"/w"}, {"/w", config, ""}} {
-		got := runFixture(t, handoff(die, ""), "", append([]string{"_require-trusted"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_require-trusted"}, args...)...)
 		// Written out here, not taken from trusted.go, so a change there goes red.
 		line := "_require-trusted takes <cwd> <config>, and was given " + strconv.Itoa(len(args)) + " argument(s)"
-		if got.code != exitUsage || got.stdout != "" || got.stderr != "swarm: "+line+"\n" {
-			t.Errorf("_require-trusted %q: code %d, stdout %q, stderr %q; want %d, nothing, %q",
-				args, got.code, got.stdout, got.stderr, exitUsage, "swarm: "+line+"\n")
-		}
-		if b, err := os.ReadFile(die); err != nil || string(b) != line+"\n" {
-			t.Errorf("_require-trusted %q: the die file holds %q (%v); want %q", args, b, err, line+"\n")
+		if got.code != exitUsage || got.stdout != "" || got.stderr != "swarm: "+line+"\n" || got.die != line {
+			t.Errorf("_require-trusted %q: code %d, stdout %q, stderr %q, kept %q; want %d, nothing, %q and the line",
+				args, got.code, got.stdout, got.stderr, got.die, exitUsage, "swarm: "+line+"\n")
 		}
 	}
 }

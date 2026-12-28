@@ -221,8 +221,8 @@ is "status: a slow claude read and the reads after it are named" \
   "$(tail -n 1 "${ROOT}/wrap.out")"
 
 # --- A TERM to status during the herdr agent list it makes itself ends it with 143, leaving no skip
-# file. The TERM reaches swarm.sh alone, not the stub: swarm.sh sends it on to the binary
-# (bin/lib/binary.sh's binary_relay), whose catch (cmd/swarm/signals.go) cancels the read, killing the
+# file. The TERM reaches the binary alone, which runs in swarm.sh's place, not the stub: its
+# catch (cmd/swarm/signals.go) cancels the read, killing the
 # stub's process group at once, removes the report's files and exits 143. So the stub is gone by the
 # deadline, and status ends within 2 s of it. The stub's note is after the report's start, so the
 # deadline is at or before its start time + TERM_SECONDS.

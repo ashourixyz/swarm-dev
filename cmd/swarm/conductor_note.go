@@ -103,6 +103,6 @@ func conductorNoteWorkLeft(c *call, group string) bool {
 // a background job: stdin on /dev/null, and its die and its event fields its own, never the command's.
 func conductorNoteTell(c *call, name, file string, bound time.Duration) int {
 	t := *c
-	t.stdin, t.frame.dieFile, t.frame.fieldsFile = nil, "", ""
+	t.stdin, t.kept = nil, nil
 	return (&tellWire{c: &t, wait: bound}).run([]string{name, conductorNoteKind, file})
 }

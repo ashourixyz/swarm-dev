@@ -1,7 +1,7 @@
-// Package cmdevent decides the events.tsv line a swarm.sh command gets, rule for rule from main in
-// bin/swarm.sh: whether it gets one (Logged), its command and target before it runs (Start), and its
+// Package cmdevent decides the events.tsv line a swarm.sh command gets, rule for rule from the
+// main bin/swarm.sh had: whether it gets one (Logged), its command and target before it runs (Start), and its
 // outcome when it ends (Event.End) or a signal stops it (Event.Interrupted). It writes nothing: its
-// caller appends the line. Nothing runs it yet: the binary's own run does once main moves there.
+// caller, cmd/swarm's mainLogged, appends the line.
 package cmdevent
 
 import (
@@ -21,7 +21,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/tell"
 )
 
-// The targets that stand for how a command logs, as main's EV_TARGET holds them.
+// The targets that stand for how a command logs, as bash's main held them.
 const (
 	cmdeventPerItem = "+" // the command logs a line per item itself: main logs only its failure
 	cmdeventOwn     = "!" // the command logs every line itself: main logs only an interrupt
@@ -197,8 +197,8 @@ func (e Event) startClose(d Deps) (Event, error) {
 	return e, nil
 }
 
-// End is the line of a command that exited with code, and false when it gets none. die is the text of
-// its die file: the line it died with, or the queued: or replaced: line of a tell that sent nothing.
+// End is the line of a command that exited with code, and false when it gets none. die is what the
+// call kept: the line it died with, or the queued: or replaced: line of a tell that sent nothing.
 func (e Event) End(d Deps, code int, die string) (Line, bool) {
 	why, _, _ := strings.Cut(die, "\n")
 	line := Line{Command: e.Command, Target: e.target, Outcome: e.ok, Fields: e.fields}

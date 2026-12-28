@@ -279,7 +279,7 @@ func fieldsBashSource(t *testing.T) string {
 }
 
 // fieldsCallerNames are the frame's names Fields leaves out, as its comment says.
-var fieldsCallerNames = []string{"SWARMDEV_HOME", "SWARMDEV_DIE_FILE", "SWARMDEV_FIELDS_FILE", "SWARMDEV_BIN"}
+var fieldsCallerNames = []string{"SWARMDEV_HOME", "SWARMDEV_DISPATCHED", "SWARMDEV_BIN"}
 
 // TestFieldsMatchesBash compares Fields with the frame bin/swarm.sh hands its binary for the same
 // project, name by name, while bash still hands one. With -v it prints the two side by side.

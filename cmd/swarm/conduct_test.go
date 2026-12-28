@@ -171,7 +171,7 @@ func TestConductRunRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			st := &recordingStore{}
-			c := &call{args: tc.args, stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, frame: readFrame(handoff("", "")), store: st}
+			c := &call{args: tc.args, stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, frame: readFrame(handoff()), store: st}
 			exited := false
 			code := conductRun(c, tc.environ, func(int) { exited = true })
 			if code != 1 || stdout.Len() != 0 || stderr.String() != tc.want || len(st.paths) != 0 || exited {
@@ -200,7 +200,7 @@ func TestConductRefusedWhileAnotherStarts(t *testing.T) {
 	}
 	put(filepath.Join(root, "docs", "epics", "e.md"), "---\nstatus: active\n---\n")
 	var frame []string
-	for _, kv := range handoff("", "") {
+	for _, kv := range handoff() {
 		frame = append(frame, strings.ReplaceAll(kv, "/proj", root))
 	}
 	// merge = agent with no allow rule in this config dir refuses the start at Start's next check.

@@ -9,7 +9,7 @@ import (
 // builderModelFrame is a frame whose AGENTS_LOG is log and whose AGENT_NAME_MAX is max.
 func builderModelFrame(dir, log, max string) []string {
 	return []string{"PATH=/usr/bin", "SWARMDEV_HOME=" + dir, "SWARMDEV_PROJECT=" + dir, "SWARMDEV_BOARD=" + dir + "/docs",
-		"SWARMDEV_DIE_FILE=", "SWARMDEV_FIELDS_FILE=", "SWARMDEV_AGENTS_LOG=" + log, "SWARMDEV_AGENT_NAME_MAX=" + max}
+		"SWARMDEV_AGENTS_LOG=" + log, "SWARMDEV_AGENT_NAME_MAX=" + max}
 }
 
 // If _builder-model prints other than builder_model's model and a newline (an empty line for none or a

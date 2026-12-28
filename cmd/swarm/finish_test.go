@@ -14,20 +14,36 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// finishWant runs the binary with args over board-pr's fixture (boardPRSetup: a board in the repo at
-// its root, the story a on origin's main) and fails the test unless it gives code, stdout, stderr and
-// the die file's line ("gone" for none), each with the fixture's root written <root>.
+// finishWant runs the binary as swarm.sh's dispatch does with args over board-pr's fixture (boardPRSetup:
+// a board in the repo at its root, the story a on origin's main) and fails the test unless it gives code,
+// stdout, stderr and die, each with the fixture's root written <root>. die is what its events.tsv line
+// says ("gone" for ok, or failed with the exit); a run a signal ended is logged as interrupted.
 func (f boardPRFx) finishWant(t *testing.T, code int, stdout, stderr, die string, args ...string) {
 	t.Helper()
-	if err := os.RemoveAll(f.die); err != nil {
+	log := filepath.Join(f.proj, ".swarm", "events.tsv")
+	if err := os.RemoveAll(log); err != nil {
 		t.Fatal(err)
 	}
 	gotCode, out, errs := runMain(t, f.env, "", args...)
 	tag := func(s string) string { return strings.ReplaceAll(s, f.root, "<root>") }
 	out, errs = tag(out), tag(errs)
-	if gotDie := tag(pullBoardRead(t, f.die)); gotCode != code || out != stdout || errs != stderr || gotDie != die {
-		t.Errorf("%q: exit %d, stdout %q, stderr %q, die file %q; want %d, %q, %q, %q",
-			args, gotCode, out, errs, gotDie, code, stdout, stderr, die)
+	want := strings.TrimSuffix(die, "\n")
+	switch {
+	case code > 128:
+		want = "interrupted"
+	case die == "gone" && code == 0:
+		want = "ok"
+	case die == "gone":
+		want = "failed (exit " + strconv.Itoa(code) + ")"
+	}
+	cols := strings.Split(strings.TrimSpace(tag(pullBoardRead(t, log))), "\t")
+	got := tellVersion.ReplaceAllString(cols[len(cols)-1], "")
+	if code == 0 {
+		got, _, _ = strings.Cut(got, " (") // drop's ok names its reason too
+	}
+	if gotCode != code || out != stdout || errs != stderr || got != want {
+		t.Errorf("%q: exit %d, stdout %q, stderr %q, logged %q; want %d, %q, %q, %q",
+			args, gotCode, out, errs, got, code, stdout, stderr, want)
 	}
 }
 

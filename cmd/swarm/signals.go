@@ -68,8 +68,8 @@ import (
 // And upgradeSignals, upgrade's catch of TERM, INT and HUP, which sends every one on a channel, and
 // workerStartSignals, under which upgrade_start.go starts the detached worker with INT at its default.
 //
-// And frameStop, the stop of every logged command, as main_signal (bin/swarm.sh) stops one: it ends the
-// run and what it started, or leaves both to the entry's own stop. Nothing runs it until frame-events-go.
+// And frameStop, the stop of every logged command, under which main.go's mainLogged runs its entry: it
+// ends the run and what it started, or leaves both to the entry's own stop.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -147,11 +147,14 @@ func signalsStopOn(parent context.Context, sigs []os.Signal) (context.Context, c
 // ignoreStops runs f with TERM, HUP and INT ignored. They stay ignored after f returns, until the
 // process exits, as stop_pr never undoes its SIG_IGN, so a late signal cannot end the run before it
 // prints what the stop did. A program f starts inherits the ignore, as a gh call under stop_pr does.
-// A frameStop that caught a signal just before the ignore ends the run only once f returns.
+// Under a frameStop that ends the run itself they stay caught: an ignore would drop one that comes while
+// reset waits for a story's lock, say, and log the run as ok. It ends the run only once f returns.
 func ignoreStops(f func()) {
 	frameStopHolds.RLock()
 	defer frameStopHolds.RUnlock()
-	signal.Ignore(stopSignals()...)
+	if !frameStopEnds() {
+		signal.Ignore(stopSignals()...)
+	}
 	f()
 }
 
@@ -564,7 +567,7 @@ const frameStopPsBound = 5 * time.Second
 const frameStopPoll = 10 * time.Millisecond
 
 // frameStopRaise is how long frameStop gives the signal it sends itself to end the process before it
-// exits with 128+N: an ignoreStops since the first signal leaves it ignored, and Go cannot undo that.
+// exits with 128+N.
 const frameStopRaise = time.Second
 
 // frameStopColumns is the table read's columns, as codexreview.Tree reads them.
@@ -577,6 +580,14 @@ var frameStopOwn struct {
 	sync.Mutex
 	on bool
 	to []chan<- os.Signal
+}
+
+// frameStopEnds says whether a signal now would have frameStop end the run: it runs, and the entry has
+// armed no stop of its own.
+func frameStopEnds() bool {
+	frameStopOwn.Lock()
+	defer frameStopOwn.Unlock()
+	return frameStopOwn.on && len(frameStopOwn.to) == 0
 }
 
 // frameStopHolds is read-locked by each hold (ignoreStops, holdStops) and by each arming of an own stop.
@@ -606,7 +617,7 @@ func frameStopCatch(c chan<- os.Signal, sigs []os.Signal) {
 }
 
 // frameStop runs run, a logged command's entry, and gives its code, or stops it on the first TERM, HUP
-// or INT, as main_signal does (bin/swarm.sh). One the process started with ignored stays ignored, as
+// or INT, as bash's main_signal did. One the process started with ignored stays ignored, as
 // bash cannot trap it: a Notify would undo the ignore, for the programs run starts too. On the first,
 // it calls line once, which logs the run as interrupted. Then one of two:
 //
@@ -634,7 +645,7 @@ func frameStop(run func() int, line func()) int {
 		case code := <-done:
 			signal.Stop(caught)
 			select {
-			case s := <-caught: // it came as run returned: main_signal ran on such a one too
+			case s := <-caught: // it came as run returned: it stops such a one too
 				frameStopTake(s)
 			default:
 			}
@@ -673,8 +684,8 @@ func frameStopTo() []chan<- os.Signal {
 	return slices.Clone(frameStopOwn.to)
 }
 
-// frameStopEnd ends the process on s, as main_signal ends swarm.sh, and never returns. Its caller has
-// frameStopHolds. It TERMs every process under this one, children first, as kill_tree does. The table
+// frameStopEnd ends the process on s, as main_signal ended swarm.sh, and never returns. Its caller has
+// frameStopHolds. It TERMs every process under this one, children first. The table
 // is read before the first TERM, since a child whose parent dies leaves the tree. The TERMs come after
 // frameStop's line, right before the end, as run goes on until then and would act on a child's death.
 // Then s goes back to its default and is sent again. Until then a later signal is caught and dropped,

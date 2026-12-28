@@ -10,8 +10,8 @@ import (
 //go:embed usage.txt
 var usageText string
 
-// usagePrint answers a name with no entry, and no name: the usage on stdout and exitUsage. It writes no
-// die file, so nothing is logged.
+// usagePrint answers a name with no entry, and no name: the usage on stdout and exitUsage. Nothing
+// is logged, as it is no command.
 func usagePrint(c *call) int {
 	// A stdout that fails to take the text cannot change what the run is: one that did nothing.
 	_, _ = io.WriteString(c.stdout, usageText)

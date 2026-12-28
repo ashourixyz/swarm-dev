@@ -164,7 +164,6 @@ hook_state_idle python3 awk sed perl find cat mv rm
 next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
 step_up_body python3 awk sed perl curl cat cp head mkdir mktemp mv rm tee wc
-stepped_up_since_body python3 awk sed perl curl
 status_body python3 awk sed perl
 pr_lines_body python3 awk sed perl curl
 pr_words_body python3 awk sed perl

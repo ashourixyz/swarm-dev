@@ -87,7 +87,7 @@ func signalsFixtureRun(c *call) int {
 		return signalsLeadFixture(in, say, c.args[0])
 	case "upgrade":
 		return signalsUpgradeFixture(in, say)
-	case "frame-tree", "frame-own", "frame-hold", "frame-ignore", "frame-merge", "frame-conduct", "frame-late":
+	case "frame-tree", "frame-own", "frame-hold", "frame-ignore", "frame-ignoring", "frame-merge", "frame-conduct", "frame-late":
 		return frameStopFixture(in, say, c.args[0])
 	}
 	if len(c.args) == 4 && c.args[0] == "upgrade-start" {
@@ -666,6 +666,7 @@ const frameStopOwnCode = 7
 //	frame-hold     run prints "inside" in holdStops, waits for a line on stdin and prints "written".
 //	frame-ignore   run prints "armed", and once line has been called does the same in ignoreStops. line
 //	               prints "line" and returns once run is in there.
+//	frame-ignoring run prints "inside" in ignoreStops, as frame-hold's does in holdStops.
 //	frame-late     run prints "ready", and arms upgradeSignals only once line has been called, then
 //	               prints "caught <n>" and gives frameStopOwnCode. line returns once it is armed.
 //	frame-merge, frame-conduct
@@ -688,6 +689,8 @@ func frameStopFixture(in *bufio.Scanner, say func(string), mode string) int {
 		said, inside := make(chan struct{}), make(chan struct{})
 		line = func() { say("line"); close(said); <-inside }
 		run = func() int { say("armed"); <-said; ignoreStops(func() { close(inside); write() }); return idle() }
+	case "frame-ignoring":
+		run = func() int { ignoreStops(write); return idle() }
 	case "frame-late":
 		said, armed := make(chan struct{}), make(chan struct{})
 		line = func() { say("line"); close(said); <-armed }
@@ -902,13 +905,15 @@ func TestFrameStopLeavesAnIgnoredHup(t *testing.T) {
 }
 
 // If frameStop ends the run while a hold's write is in flight, an item's state is left half written or
-// its lock held, and this goes red. So it does if an ignoreStops since the signal leaves the run going.
+// its lock held, and this goes red. So it does if an ignoreStops leaves the run going, or drops a signal that
+// comes inside it, as reset's does while it waits for a story's lock: the log would then say ok.
 func TestFrameStopWaitsForAHold(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		mode string
 		step []string // what the child prints up to its write, the signal sent after the first
-	}{{"frame-hold", []string{"inside", "line"}}, {"frame-ignore", []string{"armed", "line", "inside"}}} {
+	}{{"frame-hold", []string{"inside", "line"}}, {"frame-ignore", []string{"armed", "line", "inside"}},
+		{"frame-ignoring", []string{"inside", "line"}}} {
 		t.Run(tc.mode, func(t *testing.T) {
 			t.Parallel()
 			c := startLeadChild(t, tc.mode, "")

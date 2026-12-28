@@ -170,12 +170,12 @@ func leadStuckMinutes(v string) (int, error) {
 func leadStuckSeconds(bound time.Duration) int { return int(bound / time.Second) }
 
 // leadStuckQuiet is the runner for the claude and process-info reads: leadLinesReads' bridge, with the
-// arm's stderr dropped and no die file, so a read that fails or hangs says nothing and records no
+// arm's stderr dropped and nothing kept, so a read that fails or hangs says nothing and records no
 // outcome, as bash's `2>/dev/null` reads did.
 func leadStuckQuiet(c *call) leadReadsRunner {
 	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
 		rc := *c
-		rc.stdin, rc.stderr, rc.frame.dieFile = stdin, io.Discard, ""
+		rc.stdin, rc.stderr, rc.kept = stdin, io.Discard, nil
 		return rc.swarm(stdout, leadLinesReadsArm, args...)
 	}
 }

@@ -227,13 +227,13 @@ func leadBasesPrint(c *call, name string, m prqueue.Memory, out []byte) int {
 }
 
 // leadBasesRunner starts `_lead-reads <args...>` through the bridge, with its own stdin and stdout,
-// as lead_reads.go's funcs ask it: the call's frame, with no die or fields file, which are the
-// entry's own, so a read that fails leaves no outcome line for the run.
+// as lead_reads.go's funcs ask it: the call's frame, keeping no die line or fields, which are the
+// entry's own, so a read that fails leaves no outcome for the run.
 func leadBasesRunner(c *call) leadReadsRunner {
 	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
 		sub := *c
 		sub.args, sub.stdin = nil, stdin
-		sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+		sub.kept = nil
 		return sub.swarm(stdout, leadBasesReadsForm, args...)
 	}
 }

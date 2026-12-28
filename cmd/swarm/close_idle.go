@@ -28,10 +28,9 @@ const closeIdleWait = 30 * time.Second
 // runCloseWhenIdle is `_close-when-idle <name> <pane> <pid>`, the waiter idleclose.Start starts
 // (reconcile_arms.go): require_herdr's die outside a herdr pane, then idleclose.Wait over args,
 // each missing one empty and any past the third ignored, closing with closers. Its log is stdout, as
-// Start sends the waiter's to CLOSING_DIR/<name>.log. The pid the waiter's pid file must
-// hold is its parent's: binary_run runs the binary as a job of the swarm.sh whose pid Start
-// wrote there, and sends it each TERM, HUP and INT that pid gets (BINARY_RELAY_ENTRIES in
-// bin/lib/binary.sh). Wait's usage die, and a die in ClosePane, exit 1 as die() does; a frame
+// Start sends the waiter's to CLOSING_DIR/<name>.log. The pid the waiter's pid file must hold is its
+// own: Start wrote there the pid of the swarm.sh it started, which execs into the binary, so a TERM, HUP
+// or INT to that pid ends the waiter. Wait's usage die, and a die in ClosePane, exit 1 as die() does; a frame
 // without the close fields exits exitUsage.
 func runCloseWhenIdle(c *call, args []string, closers idleclose.Closers) int {
 	if c.frame.env["HERDR_ENV"] != "1" {
@@ -63,7 +62,7 @@ func closeIdleDeps(c *call, closers idleclose.Closers) (idleclose.Deps, error) {
 	collect := next.ConductDeps{Store: c.store, EventsLog: c.frame.eventsLog}
 	epic := func(name string) string { return closeIdleConductEpic(c, name) }
 	d.Closers, d.Store, d.Out, d.AgentsLog = closers, c.store, c.stdout, c.frame.agentsLog
-	d.Now, d.Sleep, d.Self = clock.Real, clock.Sleep, os.Getppid()
+	d.Now, d.Sleep, d.Self = clock.Real, clock.Sleep, os.Getpid()
 	d.ClaudeAgents = func() ([]byte, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), closeIdleWait)
 		defer cancel()

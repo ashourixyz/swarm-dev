@@ -461,7 +461,7 @@ func TestChecksFiles(t *testing.T) {
 // sources the loader, and reads the base as the case's main, as the caller hands Checks the base it
 // fetched. It records board_changes' list for the worktree, then has board_pr write its split folder
 // where the checks end, before the gh call, and runs board_pr open in the frame main gives a command
-// (its die file and level, set -e) in a subshell, as main's dispatch runs.
+// (its die file and level, set -e) in a subshell, as main's dispatch ran.
 const checksStubs = `mkdir -p "${FX_BIN}" || exit 9
 printf '#!/bin/bash\nexit 1\n' > "${FX_BIN}/gh" && chmod +x "${FX_BIN}/gh" || exit 9
 PATH="${FX_BIN}:${PATH}"

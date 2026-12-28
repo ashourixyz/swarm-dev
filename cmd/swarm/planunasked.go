@@ -26,9 +26,9 @@ func init() {
 
 // planUnaskedRun is the plan-unasked entry: planunasked.PlanUnasked over the frame's board and project,
 // with clock.Today as `date +%F` gives it. Its Set is set_fm's: SET_FM_KEYS checked, under the item's
-// lock, whose holder file names the command, with TERM, HUP and INT ignored as _state-set's write
-// ignores them. It prints the line, or exits planUnaskedFailed with its die text, after the step's own
-// error when the write failed (stateCause).
+// lock, whose holder file names the command, and no TERM, HUP or INT cuts the waits and writes
+// (ignoreStops): one that comes ends the run once they are done. It prints the line, or exits
+// planUnaskedFailed with its die text, after the step's own error when the write failed (stateCause).
 func planUnaskedRun(c *call) int {
 	today, err := clock.Today()
 	if err != nil {

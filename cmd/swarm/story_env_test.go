@@ -115,7 +115,7 @@ func TestStoryEnvReservedEntry(t *testing.T) {
 		{[]string{"FX_A", "AWS_BEARER_TOKEN_BEDROCK"}, "", 0},
 		{nil, "", 0},
 	} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_reserved-env"}, c.args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_reserved-env"}, c.args...)...)
 		if got.stdout != c.out || got.code != c.code || got.stderr != "" {
 			t.Errorf("_reserved-env %q: stdout %q, stderr %q, exit %d; want %q, nothing, %d", c.args, got.stdout, got.stderr, got.code, c.out, c.code)
 		}
@@ -127,7 +127,7 @@ func TestStoryEnvReservedEntry(t *testing.T) {
 func TestStoryEnvAgentNamesEntry(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	c := &call{stdout: &stdout, stderr: &stderr, store: &recordingStore{},
-		frame: readFrame(append(handoff("", ""), "SWARMDEV_CFG_agent_env=FX_A FX_GONE", "SWARMDEV_SRC_agent_env=config"))}
+		frame: readFrame(append(handoff(), "SWARMDEV_CFG_agent_env=FX_A FX_GONE", "SWARMDEV_SRC_agent_env=config"))}
 	code := storyEnvAgentNames(c, []string{"FX_A=a", "AWS_BEARER_TOKEN_BEDROCK=b"})
 	want := "swarm: warning: agent_env: FX_GONE is not set here, so the agent starts without it\n"
 	if stdout.String() != "FX_A" || stderr.String() != want || code != 0 {

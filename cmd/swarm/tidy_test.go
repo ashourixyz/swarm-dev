@@ -79,7 +79,7 @@ func tidyCmdWrite(t *testing.T, path, body string, mode os.FileMode) {
 
 // tidyCmdFrame is handoff's frame for w's project, with extra NAME=value pairs after it.
 func tidyCmdFrame(w tidyCmdWorld, extra ...string) []string {
-	env := append(handoff("", ""), "SWARMDEV_PROJECT="+w.proj, "SWARMDEV_BOARD="+filepath.Join(w.proj, "docs"),
+	env := append(handoff(), "SWARMDEV_PROJECT="+w.proj, "SWARMDEV_BOARD="+filepath.Join(w.proj, "docs"),
 		"SWARMDEV_STATE_DIR="+w.state, "SWARMDEV_CFG_base_branches=main", "SWARMDEV_SRC_base_branches=default")
 	return append(env, extra...)
 }

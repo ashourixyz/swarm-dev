@@ -41,7 +41,7 @@ func TestDatasetEntryEdges(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "dataset.jsonl")
 	for _, n := range []int{0, 6, 8} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_dataset"}, make([]string, n)...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_dataset"}, make([]string, n)...)...)
 		// Written out here, not taken from dataset.go, so a change there goes red.
 		line := "swarm: _dataset takes <board> <agents> <events> <findings> <projects> <archive> <out>, and was given " +
 			strconv.Itoa(n) + " argument(s)\n"
@@ -54,7 +54,7 @@ func TestDatasetEntryEdges(t *testing.T) {
 	if err := os.Unsetenv("SWARM_ROWS"); err != nil {
 		t.Fatal(err)
 	}
-	got := runFixture(t, handoff("", ""), "", "_dataset", dir, dir, dir, dir+"/.swarm/findings.tsv", dir, dir, out)
+	got := runFixture(t, handoff(), "", "_dataset", dir, dir, dir, dir+"/.swarm/findings.tsv", dir, dir, out)
 	if want := "swarm: _dataset: SWARM_ROWS is not set\n"; got.code != datasetFailed || got.stdout != "" || got.stderr != want {
 		t.Errorf("_dataset with SWARM_ROWS unset: code %d, stdout %q, stderr %q; want %d, nothing, %q",
 			got.code, got.stdout, got.stderr, datasetFailed, want)
@@ -90,7 +90,7 @@ func TestDatasetEntryArgs(t *testing.T) {
 		"2026-09-02\tb\tsonnet\t0.5\t0\t0\thttps://github.com/o/r/pull/2\t2026-09-02T09:00:00Z\n")
 	t.Setenv("SWARM_PRS", "a\t\thttps://github.com/o/r/pull/1\t2026-09-02T12:00:00Z\t\t\n"+
 		"b\t\thttps://github.com/o/r/pull/2\t2026-09-02T11:00:00Z\t\t\n")
-	got := runFixture(t, handoff("", ""), "", "_dataset", board, filepath.Join(dir, "agents.tsv"), filepath.Join(dir, "events.tsv"),
+	got := runFixture(t, handoff(), "", "_dataset", board, filepath.Join(dir, "agents.tsv"), filepath.Join(dir, "events.tsv"),
 		filepath.Join(proj, ".swarm", "findings.tsv"), filepath.Join(dir, "projects"), filepath.Join(dir, "archive"), out)
 	wantOut := "wrote 3 stories to " + out + " (1 kept from the last run)\n"
 	if got.code != 0 || got.stdout != wantOut {

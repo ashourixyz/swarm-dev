@@ -81,7 +81,8 @@ var fieldsBacklogEntries = []string{
 // Fields is every value of the frame, keyed by its SWARMDEV_ name: the settings' values and sources too.
 // A value that is empty is in the map, as an accessor fails on a missing name. SWARMDEV_BACKLOG_CONDUCTOR
 // alone may be missing (fieldsBacklogEntries). It leaves out the three a caller already has:
-// SWARMDEV_HOME, the plugin's folder, and the die and fields files, which each run makes for itself.
+// SWARMDEV_HOME, the plugin's folder, SWARMDEV_BIN, the binary, and SWARMDEV_DISPATCHED, which says
+// swarm.sh's dispatch started the run.
 //
 // It fails where bash stops as it loads: with neither HOME nor CLAUDE_CONFIG_DIR, and with a prompt
 // timeout that is no whole number.

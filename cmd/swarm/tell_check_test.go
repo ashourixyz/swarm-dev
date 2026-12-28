@@ -69,7 +69,7 @@ func tellCheckTestSetup(t *testing.T, swarm string) tellCheckTestWorld {
 		"SWARMDEV_PANE_DIR":        filepath.Join(w.project, ".swarm", "panes"),
 		"SWARMDEV_RETIRED_LOG":     filepath.Join(w.project, ".swarm", "retired.tsv"),
 	}
-	for _, kv := range handoff("", "") {
+	for _, kv := range handoff() {
 		name, _, _ := strings.Cut(kv, "=")
 		if v, ok := over[name]; ok {
 			kv = name + "=" + v

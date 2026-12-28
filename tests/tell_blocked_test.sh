@@ -189,7 +189,7 @@ check "a permission prompt raised just after the pane read: its blocked outranks
   "$(said "${REFUSED}; it was sent again after its pane read clear and it was reported idle to herdr" "${out}")"
 check "a permission prompt raised just after the pane read: no keys" 0 "$(keys)"
 
-# A refusal on the state tell read logs that state as state= on its one tell:nudge line (event_fields),
+# A refusal on the state tell read logs that state as state= on its one tell:nudge line,
 # its outcome still the die's first line; a tell refused before it read one, sent, or queued has none.
 # logged — the tell:nudge lines' count, then the last one's state= and outcome (TAIL_AWK's tail and
 # outcome), as "<count>|<state, or - with none>|<outcome>".
@@ -233,7 +233,7 @@ check "a queued tell: one queued: line, no state=" "1|-|queued: b1 (busy); deliv
 rm -f "${p}/.swarm/tells/b1.nudge"
 for ((i = 0; i < 100; i++)); do [[ -e "${p}/.swarm/tells/b1.later" ]] || break; sleep 0.2; done
 
-# main makes event_fields' file with mktemp in TMPDIR, as it makes its die file, and removes both.
+# The run keeps the outcome and the fields in the binary, so it needs no file of theirs in TMPDIR.
 mkdir -p "${ROOT}/ftmp"
 setup idle idle idle empty-box.txt; echo '[]' > "${ROOT}/claude.json"
 out="$(TMPDIR="${ROOT}/ftmp" tell)"

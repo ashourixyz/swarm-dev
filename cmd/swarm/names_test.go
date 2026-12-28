@@ -11,7 +11,7 @@ import (
 func TestNameSlugEntry(t *testing.T) {
 	const cut = "conduct-claude-security-everywhe"
 	board := "/proj/docs/epics/other.md\n/proj/docs/epics/claude-security-everywhere.md\n"
-	if got := runFixture(t, handoff("", ""), board, "_name-slug", cut, "conduct-"); got.code != 0 ||
+	if got := runFixture(t, handoff(), board, "_name-slug", cut, "conduct-"); got.code != 0 ||
 		got.stdout != "claude-security-everywhere\n" || got.stderr != "" {
 		t.Errorf("_name-slug over board files: code %d, stdout %q, stderr %q; want 0 and the long epic",
 			got.code, got.stdout, got.stderr)
@@ -21,14 +21,14 @@ func TestNameSlugEntry(t *testing.T) {
 		t.Errorf("_name-slug over bare slugs, with no frame: code %d, stdout %q; want 0 and e1", got.code, got.stdout)
 	}
 	for _, stdin := range []string{"", "e10\n", "claude-security-everywhere\nclaude-security-everywhere-two\n"} {
-		if got := runFixture(t, handoff("", ""), stdin, "_name-slug", cut, "conduct-"); got.code != nameSlugNone ||
+		if got := runFixture(t, handoff(), stdin, "_name-slug", cut, "conduct-"); got.code != nameSlugNone ||
 			got.stdout != "" || got.stderr != "" {
 			t.Errorf("_name-slug over %q: code %d, stdout %q, stderr %q; want %d and nothing", stdin, got.code,
 				got.stdout, got.stderr, nameSlugNone)
 		}
 	}
 	for _, args := range [][]string{{}, {cut}, {cut, "conduct-", "extra"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_name-slug"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_name-slug"}, args...)...)
 		// Written out here, not taken from names.go, so a change there goes red.
 		line := "swarm: _name-slug takes <name> <prefix>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != line {
