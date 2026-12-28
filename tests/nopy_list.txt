@@ -202,20 +202,20 @@ pane_clear_body python3 awk sed perl curl
 usage_limit_body python3 awk sed perl curl
 herdr_events_body python3 awk sed perl curl
 held_story_body python3 awk sed perl curl date mkdir
-sign_blocked_body python3
-status_agents_body python3
-dataset_cmd_body python3 awk sed perl
-dataset_body python3
-flow_run_times_body python3
-flow_time_in_state_body python3
+sign_blocked_body python3 awk sed perl curl
+status_agents_body python3 awk sed perl curl
+dataset_cmd_body python3 awk sed perl curl
+dataset_body python3 awk sed perl curl
+flow_run_times_body python3 awk sed perl curl
+flow_time_in_state_body python3 awk sed perl curl
 frame python3 awk sed perl curl dirname
 frame_forbid python3 awk sed perl curl dirname
 frame_stops python3 awk sed perl curl dirname
 frame_version python3 awk sed perl curl dirname
 frame_update python3 awk sed perl curl dirname
-flow_ci_health_body python3
-flow_epic_totals_body python3
-codex_web_body awk
+flow_ci_health_body python3 awk sed perl curl
+flow_epic_totals_body python3 awk sed perl curl
+codex_web_body python3 awk sed perl curl
 codex_review_body python3 awk sed perl curl pgrep ps tee mktemp tail cut date basename sleep
 policy_body python3 awk sed perl curl
 flow_features_body python3 awk sed perl curl
