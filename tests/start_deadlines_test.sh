@@ -108,7 +108,7 @@ hung listed "claude agents --json" 1 30
 # name_clash's list (30 s), which reads as none, then require_claude's (10 s), which skips the session
 # check; the later lists answer, and the stub's refusal of tab create ends the start.
 hung clash "agent list" 2 40
-# The lead's own start: lead_rename's list in swarm.sh's frame (LEAD_HERDR_WAIT, 5 s), then the
+# The lead's own start: its workspace label's list, before the entry (SWARM_LEAD_HERDR_WAIT, 5 s), then the
 # lead-agents workspace's (5 s), so the pane opens in w instead; the stub's refusal of tab create ends
 # the start.
 hung leadstart "workspace list" 2 10 HERDR_SOCKET_PATH="${ROOT}/sock"

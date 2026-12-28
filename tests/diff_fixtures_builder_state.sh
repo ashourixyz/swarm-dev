@@ -73,7 +73,7 @@ fx_builder_state_body() {
   bin="$(bs_bin)"
   FX_CALLS=("herdr agent list"); FX_EXPECT="${BS_DONE}"
   FX_ENV=("BS_BIN=${bin}" "STATE_DIR=${p}/.swarm/state" HERDR_ENV=1)
-  if [[ -f "${TREE}/bin/ported/_builder-state" ]]; then
+  if tree_runs "${TREE}" _builder-state; then
     FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/
       SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE= "SWARMDEV_STATE_DIR=${p}/.swarm/state"
       SWARMDEV_AGENT_NAME_MAX=32)

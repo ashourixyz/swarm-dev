@@ -12,13 +12,13 @@ import (
 const leadProjectUsage = "_lead-project takes <dir> <agent> <gh-caller> <project>, the last three empty in the lead's session"
 
 func init() {
-	// hooks/lead-session.sh's lead_project runs it with no frame, from swarm.sh's lead_caller. The two
-	// hooks that act only for the lead, and _lead-rename, call internal/leadsession in their own entries.
+	// It needs no frame. No bash runs it: the two hooks that act only for the lead, and the lead's
+	// workspace label (lead_rename.go), call internal/leadsession in-process.
 	register("_lead-project", entry{run: func(c *call) int { return leadProject(c, git.Repo{}) }})
 }
 
 // leadProject is the _lead-project entry: _lead-project <dir> <agent> <gh-caller> <project>, the
-// session's folder and the three values the wrapper reads from its environment, any of them empty.
+// session's folder and leadsession.Session's other three fields, any of them empty.
 // It prints the project whose lead's session runs in <dir> and exits 0 (leadsession.Project), or
 // prints nothing and exits 1. Any other number of arguments dies with exitUsage. It writes no file.
 func leadProject(c *call, repo iface.Repo) int {

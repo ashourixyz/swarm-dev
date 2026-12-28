@@ -637,6 +637,8 @@ if [[ "${out}" == *"no conductor for epic e2 started: no story or epic changed a
   echo "FAIL next with an epic's report newer than the board: '${out}', herdr: $(grep '^agent start' "${dir}/agents.log")"; fails=$((fails + 1)); fi
 # unblock readies s6 (its dependency is gone) in .swarm/board-state, not in its file: a board change
 # after the report all the same, so next starts e2's conductor. The report is put back for below.
+# next compares a state file with the report in whole seconds, so the write waits for the next second.
+sleep 1
 (cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" unblock >/dev/null 2>&1)
 out="$(nextb)"
 if [[ "${out}" != *"no conductor for epic e2 started"* ]] && grep -q '^agent start conduct-e2 ' "${dir}/agents.log"; then

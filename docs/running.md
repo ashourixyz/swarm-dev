@@ -82,6 +82,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | `swarm.sh merge` stopped a PR while GitHub's budget was spent, and its line ends `turn auto-merge off by hand` | wait for the reset `gh api rate_limit` names, then turn auto-merge off and take the PR out of the merge queue on GitHub |
 | a reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`) | nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself. After `not resolved:`, pull, merge origin/main into its branch, keep both sides of the list, push |
 | the guard refuses a merge as "joined to another command" or "written to a file" | run `swarm.sh merge <url>` alone in its Bash call, and write text that quotes a merge with the Write tool |
+| a restored pane with no agent, whose shell says the `swarm` binary its command starts is not there | run `swarm.sh restart <slug>`: it reopens the builder's session in a new pane. Claude Code has removed the plugin version that started the builder, so run `swarm.sh upgrade` too, or the next herdr restart ends the same way |
 | an agent waiting on a prompt or a dialog, or in manual mode | answer the prompt in the pane the lead names, or turn manual mode off there. The lead hears of most within a poll. Manual mode turned on, or a dialog opened, at an idle box can take up to 5 minutes, and a slow pane read ahead of it can add a poll. A ready story's builder in manual mode it handles itself: it closes the pane, then restarts or holds the story |
 | an agent stuck | read its pane (`herdr agent read <agent>`), then type into it or close it (`swarm.sh close <agent>` keeps its open PR and puts the story in review with it; add `--drop` to close the PR and build the story again) |
 
@@ -112,6 +113,7 @@ labelled with its project:
 
 - `swarm-lead · <project>`: the lead's own workspace and tab, relabelled by the first swarm.sh
   command the lead runs there after `swarm.sh init` (any but `version` and `update`).
+  The swarm binary does it just before it runs that command.
 - `<project> · <epic>`: an epic's conductor and its builders.
 - `<project> · backlog`: the backlog conductor and the one-off stories it builds.
 - `<project> · lead-agents`: the agents the lead starts itself, such as the HLD co-author or a
@@ -410,21 +412,13 @@ claude plugin update swarm-dev@swarm-dev-pre
   In swarm-dev's own repo, a run waits for the load too: while the load per core is over the checkout's `max_load`, it takes no slot, and prints the load and `max_load` each time either changes, with no time limit.
 - `scripts/select-tests.sh` prints the test files that cover this branch's changes against `origin/main`,
   using `scripts/test-map.tsv`. When a changed file has no row in the map, or its row finds no test, it
-  prints every test file. A change under `bin/` selects by function: the tests that name a changed
-  function, one of its callers up to `bin/swarm.sh`'s dispatch arms, or the command of an arm on that
-  path, plus the tests that name the changed file or read all of `bin/`'s code as text. When it cannot follow the calls (a change
-  outside any function, a call by a name built at run time, or a test that runs `swarm.sh` with no
-  command in its text), it prints every test file. `--run` runs the list through `make test`, four files at a time,
+  prints every test file. A change to `bin/swarm.sh` or `bin/lib/` prints every test file too,
+  since every command starts through them. `--run` runs the list through `make test`, four files at a time,
   and never runs every test file. When a changed file would put every test file on the list, `--run` prints a line
   naming that file and saying CI's full run covers it. It still runs the tests that file's own row lists, and the
   tests for the other changed files. When none of them has a test, it runs nothing and exits 0. `--known` prints the list `--run` runs.
   When that list is over half of the `tests/*_test.sh` files, `--run` runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, then the three changed files that pulled in the most, and exits 0.
   The environment variable `SELECT_TESTS_LOCAL_LIMIT_PCT` sets the percent, which a test uses. To run every test file locally, run `make test`.
   A test's text, for these matches, takes in the text of each helper under `tests/` it names, such as a fixture it sources; `tests/test_helpers.sh`, which every test sources, is left out.
-  `--functions` prints, instead, the functions the branch changed in `bin/swarm.sh` and `bin/lib/*.sh`:
-  `<file>:<function>`, or `bin/swarm.sh:arm <command>` for a dispatch arm. For a changed `bin/lib/*.py`
-  it prints the functions that run it. It prints `full` when a changed line in those files is outside
-  any function, when no function runs the `.py`, or when a hook, script or test runs it. It prints
-  nothing when the branch changes none of those files, or only blank lines outside their functions.
 - On Bedrock, Vertex or Foundry, agents take the provider and model settings from your session;
   see [reference-building.md § Building](reference-building.md#building).

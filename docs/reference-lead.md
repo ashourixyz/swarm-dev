@@ -849,7 +849,7 @@ It makes no gh read: a head no poll has seen yet has no age, and waits for the n
 `next` prints it after its `queued:` lines, unless a `queued:` line names the same story and head.
 
 `next`'s own `queued: <repo> #<n> <branch> green <m>m with no review on <sha7> (<conductor>)` line comes for each running conductor with no report, idle or working, for an open, mergeable PR its watch covers that has been green by `ci_gate` for `queue_minutes` with no review on its head and was not sent to it before ([reference-building.md](reference-building.md#building)).
-A read of them that the deadline cuts gives a `not checked:` line in their place, and a cut of the whole read is named `_next-reads queued` on the skipped line.
+A read of them that the deadline cuts gives a `not checked:` line in their place, and a cut of the whole read is named `queued: lines` on the skipped line.
 
 **`wait --lead` starts a review agent again when its start was cut short.** `review-agent` makes up
 to 3 starts itself, and logs each try as it begins, before the brief goes out, as
@@ -985,8 +985,8 @@ worktree does not hold this line back, so an in-repo HLD plan, which runs with i
 from the start, gets it too. A split critic can be named only while that worktree, its reference,
 exists. A poll
 whose herdr list failed keeps the `plan-missing:` lines it saw last. Both lines read the tab
-records, the start marks, the board and `.swarm` files, with one `python3` for the JSON, one for
-the poll's herdr list and one for each idle agent's session log, and make no gh or herdr call of their own. Both are alerts, so a run's first
+records, the start marks, the board, `.swarm` files, the poll's herdr list and each idle agent's
+session log, and make no gh or herdr call of their own. Both are alerts, so a run's first
 read prints them.
 
 An agent that stays in one turn and writes nothing gets a line too:

@@ -441,6 +441,7 @@ The sites that list one story's PRs by head:
 The sites that list a repo's open PRs:
 
 - `internal/closepanes/tabs.go:805`, `internal/handover/report.go:288`, `internal/prqueue/repos.go:145`, `cmd/swarm/red_runs.go:101`, `cmd/swarm/drive.go:636` and `cmd/swarm/stalls.go:366`.
+- `cmd/swarm/next_queued.go:263` reads `mergeable` too, so REST costs a `pulls/<n>` read per story PR on top of the list.
 - `cmd/swarm/drive.go:636` reads only `url`, `headRefName` and `isCrossRepository`, so the list alone gives them (`html_url`, `head.ref`, and `head.repo.full_name` against `base.repo.full_name`).
 - `internal/prqueue/repos.go:145` reads `mergeable` and `statusCheckRollup` too, and `cmd/swarm/stalls.go:366` reads them and `isDraft` only with `--ready`; for both, REST costs a check-runs read, a `commits/<sha>/status` read and a `pulls/<n>` read per head on top of the list.
 - `internal/next/report.go:282` filters `--author @me`, which `pulls` cannot do: REST reads the whole open list and filters on `user.login`.
@@ -455,7 +456,7 @@ The sites that list merged PRs by a search:
 The field map: `nameWithOwner` is `full_name`, `squashMergeAllowed` is `allow_squash_merge`, `mergeCommitAllowed` is `allow_merge_commit`, `rebaseMergeAllowed` is `allow_rebase_merge`, and `defaultBranchRef.name` is `default_branch`.
 The sites:
 
-- `nameWithOwner`: `internal/fixmain/reds.go:360`, `internal/reconcile/reads.go:118`, `internal/merge/origin.go:78`, `internal/release/fixes.go:203`, `internal/prqueue/repos.go:105`, `internal/findings/findings.go:97`, `internal/review/heads.go:208`, `cmd/swarm/reader_prhld.go:154` and `cmd/swarm/red_scan.go:260`.
+- `nameWithOwner`: `internal/fixmain/reds.go:360`, `internal/reconcile/reads.go:118`, `internal/merge/origin.go:78`, `internal/release/fixes.go:203`, `internal/prqueue/repos.go:105`, `internal/findings/findings.go:97`, `internal/review/heads.go:208`, `cmd/swarm/reader_prhld.go:154` and `cmd/swarm/red_scan.go:277`.
 - The merge methods: `internal/merge/methods.go:70`.
 - `defaultBranchRef`: `cmd/swarm/optimise.go:258`.
 
@@ -470,8 +471,7 @@ The sites:
 Checked at this head.
 `bin/lib/binary.sh:181` is REST already and is not counted.
 
-- `bin/lib/merge.sh:711` and `:720` (`repo_slug_read`, `origin_read`: `gh repo view`), `:783` (`queued_prs`: `gh pr list` of open PRs with `mergeable`) and `:421` (the wrapper `report_read` runs `gh` through): the port story is `retired-bin-lib-gone`, which deletes `bin/lib`.
-  The Go reads already exist at `internal/prqueue/repos.go:105` and `:145`.
+- `bin/lib/lifecycle.sh:385` (`stacked_pr`: `gh pr list --head story/<child>`): `no port planned` beyond `retired-bin-lib-gone` deleting the file.
 - `bin/lib/report.py:244` and `:304` (`gh pr list --state merged`, with `files`): the port story is `retired-python-gone`.
   The Go read already exists at `internal/report/gh.go:171`.
 - `bin/lib/gh_cache.py:60` (`gh api repos/<repo>/pulls/<n>`): REST already, deleted by `retired-python-gone`.

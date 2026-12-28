@@ -176,7 +176,7 @@ story_env() { binary_run _story-env "$1"; }
 agent_env_names() { binary_run _agent-env-names; }
 
 # ZDOT_ENV, ZDOT_PROFILE: the .zshenv and .zprofile in an agent's own ZDOTDIR (clean_env), written
-# again whenever a restart restores the agent (resume_file's wrapper). agent_lists sets both from
+# again whenever a restart restores the agent (the binary's _restore). agent_lists sets both from
 # internal/agentenv/lists.txt.
 
 # clean_env <pane> <name> <names> [keep] — before an agent starts in <pane>, its shell swaps itself through
@@ -197,9 +197,9 @@ clean_env() {
 }
 
 # resume_refusal <arg>... — when herdr would refuse <arg>... as a resume command, print why and
-# succeed: more than 64 arguments or 8 KiB (the command joined, a separator between arguments), or
-# an argument with an apostrophe or a control character (herdr's rules; its first word, python3, is a
-# plain command name). The binary's _resume-refusal decides (internal/agentenv's ResumeRefusal): exit 0
+# succeed: more than 64 arguments or 8 KiB (the command joined, a separator between arguments), a
+# first word that is a path (so env comes before the binary's), or an argument with an apostrophe or a
+# control character (herdr's rules). The binary's _resume-refusal decides (internal/agentenv's ResumeRefusal): exit 0
 # when herdr would take it, the reason and exit 3 when it would refuse. Any other exit fails closed:
 # bash's upgrade_one ran it in a $(...), where a die would end only that subshell and its && would go on to
 # start the agent, so it prints that it could not check as the reason and succeeds, and the caller dies.
@@ -222,29 +222,29 @@ RESUME_DIR="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/swarm-dev/resume"
 # resume_file <name> <session> <names> <arg>... — what herdr runs to resume agent <name> (Claude
 # session <session>) after a restart, in RESUME_DIR: <session>.argv, its resume command <arg>... one
 # argument a line, whose --resume the plugin's hooks keep at the pane's own session and attach to
-# each report (SWARM_RESUME); and <session>.py, the wrapper that command starts with (python3 -I
-# <wrapper> claude --resume ...). A restored pane's shell holds the user's whole environment, so the
-# wrapper keeps only the variables clean_env's agent starts with (AGENT_ENV, AGENT_PREFIXES', herdr's
+# each report (SWARM_RESUME); and <session>.restore, the data that command reads (env <binary>
+# _restore <data file> claude --resume ...). A restored pane's shell holds the user's whole environment, so
+# _restore (cmd/swarm/restore_run.go) keeps only the variables clean_env's agent starts with (AGENT_ENV, AGENT_PREFIXES', herdr's
 # and <names>), with the restored pane's own values, so no value is written down or put on a command
 # line; sets AGENT_SET as clean_env's wrapper does, with SWARM_PROJECT, SWARM_RESUME and gh-shim's
 # SWARM_GH_LOG and SWARM_GH_CALLER (its folder first on PATH, so the agent's gh calls log; no
-# SWARM_GH_VIA, and no SWARM_RUN_TIMED, as clean_env's wrapper); and execs its arguments. Python, not bash, so neither a BASH_ENV nor an exported
+# SWARM_GH_VIA, and no SWARM_RUN_TIMED, as clean_env's wrapper); and runs claude. A binary, not bash, so neither a BASH_ENV nor an exported
 # function in that environment runs before the scrub or changes it, as none can on a first start through env -i. It also makes the
 # session's own ZDOTDIR (<session>.zdotdir) afresh at 0700 with clean_env's two files, so nothing
 # written there since runs in the restored agent's shells; it empties the folder rather than
 # removing it, so two restores at once both finish, and a folder that is not this user's, or holds
 # anything else once made, stops the restore before claude starts. Both files 0600,
 # and like that folder a session's own, so a later agent of the same name, or its restore, never
-# changes them. The binary's _resume-file writes both (cmd/swarm/restore.go), the wrapper's text
-# internal/agentenv's RestoreText, each 0600 whatever the umask; the wrapper is still Python that the
-# restore runs. A file it cannot write dies, naming the agent and RESUME_DIR.
+# changes them. The binary's _resume-file writes both (cmd/swarm/restore.go, internal/start's
+# WriteResume), each 0600 whatever the umask. A file it cannot write dies, naming the agent and
+# RESUME_DIR.
 resume_file() {
   binary_run _resume-file "$1" "$2" "$3" "${SWARM_GH_LOG:-}" "${@:4}" || exit 1
 }
 
 # start_agent <tab> <name> <cwd> <role> <prompt-file> [pane-name] [env-names] [model] — an agent in a
 # fresh pane with a clean environment, plus the variables <env-names> names, which its caller has checked
-# with story_env, and agent_env's, which its restart wrapper keeps too: the binary's _start-agent
+# with story_env, and agent_env's, which its restore keeps too: the binary's _start-agent
 # (cmd/swarm/agent.go, internal/start), handed CLAUDE_CHECKED, HERDR_CHECKED, OUTER_START_RETRY and
 # PANE_WORKSPACE as its caller holds them, and CALL_LINE for the agents.tsv lock's holder file. [model]
 # runs <role> on another model than its policy's, at its policy's effort (restart_fresh's last model). It prints
@@ -375,21 +375,6 @@ append_event() {
 # when no slug matches or two share the cut. The binary's _name-slug entry (cmd/swarm/names.go) decides.
 name_to_slug() { binary_run _name-slug "$1" "$2"; }
 
-# agent_fields <name> [slug] — the fields an incident or reap line on agent <name> carries, on one line
-# for append_event's tail: slug=<slug> role=<role>. A field it cannot know is left out, never empty.
-# [slug] is the slug when the call site has it; <name> - or empty is no agent, so only [slug] is given.
-# The binary's _agent-fields (cmd/swarm/close_records.go, internal/agentnames' Fields) reads the rest
-# from agents.tsv and the board.
-agent_fields() { binary_run _agent-fields "$@"; }
-
-# record_incident <name> <outcome> [slug] [key=value...] — record_event's incident line on agent <name>,
-# with agent_fields' slug= and role= in its tail, then any key=value fields given.
-record_incident() {
-  local kv=()
-  read -r -a kv <<< "$(agent_fields "$1" "${3:-}")"
-  record_event incident "$1" "$2" "${kv[@]+"${kv[@]}"}" "${@:4}"
-}
-
 # story_text <slug> — the story file on the board or, once a merge deleted it, its last version in
 # the board's git history; nothing when neither has it, or when git fails. The binary's _story-text
 # entry reads it (internal/storytext), bounding each git run.
@@ -466,15 +451,6 @@ session_took() {
 # shellcheck disable=SC2034 # binary_run (bin/lib/binary.sh) hands it to the binary, and lifecycle.sh reads it
 PANE_DIR="${PROJECT_DIR}/.swarm/panes"
 
-# stop_kind <name> <target> — print internal/screen's Stop's api-error or model-error when <name>'s turn ended
-# (herdr says done or idle, though background shells it left open can keep its session busy) on that
-# `API Error` line; else print nothing and fail. api_stopped succeeds on either.
-# They only read, for _api-stopped; a pane check logs the stop. The binary's
-# _stop-kind entry (cmd/swarm/pane_check.go, internal/panecheck's StopKind) answers, reading herdr as
-# _pane-check does. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
-stop_kind() { ( binary_run _stop-kind "$1" "$2" ); }
-api_stopped() { stop_kind "$1" "$2" > /dev/null; }
-
 # is_builder <name> — succeed when <name>'s newest agents.tsv line has a building role (BUILDER_ROLES).
 # The binary's _is-builder entry (cmd/swarm/is_builder.go, internal/waitagent's IsBuilder) answers.
 is_builder() {
@@ -499,12 +475,6 @@ session_mtime() {
 # not asked, so no gh call. The binary's _stall-reads entry (cmd/swarm/stall_reads.go, internal/stall's
 # Reads) reads them. With no binary, binary_run's die ends only the subshell, which prints nothing.
 stall_reads() { ( binary_run _stall-reads "$1" "$2" ); }
-
-# scaled <seconds> — <seconds> times SWARM_SLEEP_SCALE (default 1; make test sets 0.01, and swarm.sh
-# checks it at startup), to the millisecond, but at least a tenth of a second, so no scaled poll (nap,
-# merge's CI reads) comes near a busy one. nap <seconds> — sleep that long.
-scaled() { awk -v s="$1" -v k="${SWARM_SLEEP_SCALE:-1}" 'BEGIN { t = s * k; printf "%.3f\n", (t < 0.1 ? 0.1 : t) }'; }
-nap() { sleep "$(scaled "$1")"; }
 
 # wait_conductor <agent> <timeout-ms> [report] — codex_fallback's wait on its fallback review agent: the
 # binary's _wait-conductor (cmd/swarm/wait.go, internal/waitagent's Conductor), which waits on until

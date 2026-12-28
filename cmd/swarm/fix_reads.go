@@ -5,7 +5,6 @@ package main
 // MainKey, CIData and RedNamesOnly, one entry each. None writes a file or calls gh.
 
 import (
-	"context"
 	"io"
 	"strings"
 
@@ -78,13 +77,13 @@ func fixReadsRedMains(c *call) int {
 	return fixReadsPrint(c, fixReadsRedMainsName, lines, err)
 }
 
-// fixReadsMainRed is the _main-red entry, which main_red runs: MainRed's line, or nothing. A read that
+// fixReadsMainRed is the _main-red entry: MainRed's line, or nothing. A read that
 // failed exits fixReadsFailed, after the line when another red gave one.
 func fixReadsMainRed(c *call) int {
 	if len(c.args) != 0 {
 		return fixMainUsage(c, fixReadsMainRedName+" takes no argument")
 	}
-	f, err := newFixMain(c, context.Background(), fixReadsMainRedName)
+	f, err := newFixMain(c, c.readCtx(), fixReadsMainRedName)
 	if err != nil {
 		return c.die(fixReadsFailed, fixReadsMainRedName+": "+err.Error())
 	}

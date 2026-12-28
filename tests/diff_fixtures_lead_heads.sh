@@ -9,7 +9,7 @@
 # gh is the script's own stub, first on PATH: `pr view` gives PR 7's head, and every other call fails. So
 # no call goes through diff_run.sh's shims, and a ci_gate read fails as an error, which reads as unread.
 # SWARMDEV_HOME names a stub plugin root whose bin/swarm.sh answers the bridge's reads (_lead-reads holds
-# and dropped-what, _next-reads rows) with fixed lines. Neither stub starts a program.
+# and dropped-what, and the rows arm a base tree's binary asks) with fixed lines. Neither stub starts a program.
 # The real bridges keep their cover in tests/diff_fixtures_lead_prs.sh, which runs wait --lead.
 # A tree with no marker for the entry, such as one from before these entries, prints the FX_EXPECT line
 # alone. So both trees match, and the run shows only whether the head's entries start a program they must not.
@@ -105,7 +105,7 @@ lhb_body() {
   lhb_world
   FX_CALLS=()
   FX_EXPECT="$1 did its work"
-  if [[ ! -f "${TREE}/bin/ported/$1" ]]; then FX_CMD=(printf '%s\n' "${FX_EXPECT}"); return 0; fi
+  if ! tree_runs "${TREE}" "$1"; then FX_CMD=(printf '%s\n' "${FX_EXPECT}"); return 0; fi
   FX_CMD=(bash "${ROOT}/body.sh" "$(lhb_bin)" "$1" "${ROOT}" "${LHB_URL}" "${LHB_H}" "${LHB_SHOWN}" "${LHB_WHAT}")
 }
 fx_lead_events_body() { lhb_body _lead-events; }

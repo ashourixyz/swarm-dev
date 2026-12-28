@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # next_reads_parallel_test.sh — `swarm.sh next` on a board whose stories span many repos. A working
 # conductor's epic has a story in each of ten repos, plus the project itself, and gh's list of each
-# repo's open PRs (queued_prs' read) takes PR_SLEEP seconds. next reads every repo's list at once, so
+# repo's open PRs (next's queued: lines read it) takes PR_SLEEP seconds. next reads every repo's list at once, so
 # under the default 30 s deadline it cuts none of them, where one after another would take over 50 s.
 # It keeps each repo's answer in .swarm/report-cache for 90 s: a second next at once makes no list
 # call, and one after the answers are made 91 s old reads every repo again. A list cut at the deadline
@@ -116,7 +116,7 @@ nextrun() {
     PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" next 2> "${ROOT}/next.err")" || true
   TOOK=$(( $(date +%s) - start ))
 }
-# lists — the repos whose open PR list (queued_prs' read) gh was asked for this run, each with how
+# lists — the repos whose open PR list (the queued: lines' read) gh was asked for this run, each with how
 # many times, sorted: "o/r1 1,o/r2 1,...".
 lists() {
   awk '$1 == "pr" && $2 == "list" && $3 == "-R" && $0 !~ /--author/ { n[$4]++ } END { for (r in n) print r, n[r] }' \

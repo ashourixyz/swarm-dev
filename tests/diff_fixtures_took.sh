@@ -133,7 +133,7 @@ took_body() {
   FX_CALLS=()
   printf '%s\n' "${TOOK_IDLE}" > "${ROOT}/listing"
   FX_STDIN="${ROOT}/listing"
-  if [[ ! -f "${TREE}/bin/ported/${entry}" ]]; then FX_CMD=(true); return; fi
+  if ! tree_runs "${TREE}" "${entry}"; then FX_CMD=(true); return; fi
   # Built here, where the real programs are, so the command's own run finds it built.
   bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
   # shellcheck disable=SC2016 # the inner sh expands "$@"

@@ -18,7 +18,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-trap 'chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
+trap 'chmod -R u+rwx "${ROOT}" 2>/dev/null || true; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
@@ -30,7 +30,7 @@ printf '#!/usr/bin/env bash\nURL="%s"; FIXTURE="%s"; R="%s"\n' "${URL}" "${ROOT}
 cat >> "${ROOT}/bin/gh" <<'STUB'
 # It logs the call first, as the fixture's stub does, so a check that no board PR opened can see one.
 [ "$1 $2" != "pr create" ] || { echo "$*" >> "${R}/gh.log"; echo "${URL}"; exit 0; }
-# repo_slug's read of the origin, which the fixture answers with JSON and no -q.
+# The binary's read of the origin's name, which the fixture answers with JSON and no -q.
 case "$*" in "repo view "*"-q .nameWithOwner"*) echo o/r; exit 0 ;; esac
 # A story's prs: PR, read for its state: ${R}/pr<n>.state.
 case "$*" in "pr view https://github.com/o/r/pull/"*" --json state") cat "${R}/pr${3##*/}.state"; exit 0 ;; esac

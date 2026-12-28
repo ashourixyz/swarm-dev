@@ -17,8 +17,6 @@ _agent-env-names	0	printed agent_env's names this session has, and the ones Foun
 _agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
 _agent-info	0	printed herdr agent get's status and completion_seq, - for each it lacks	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
 _agent-info	2	not one argument; says so	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
-_api-stopped	0	the agent's turn ended on an API Error (api-error or model-error) and herdr reads it done or idle	bin/lib/agents.sh:api_stopped	tests/tell_arms_test.sh
-_api-stopped	1	no such stop on its pane, or herdr reads the agent busy	bin/lib/agents.sh:stop_kind	tests/tell_arms_test.sh
 _agent-fields	0	printed the agent's slug= and role= fields, or an empty line for neither	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_records_test.go
 _agent-fields	1	stdout cannot take the fields; says so	cmd/swarm/close_records.go:runAgentFields	none
 _agent-fields	2	other than one or two arguments, or a frame without the backlog conductor's name; says so	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_entries_test.go
@@ -204,10 +202,6 @@ _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	n
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
 _lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor, claude agents --json, herdr pane process-info) or ran past its bound; says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
-_lead-rename	0	labelled and recorded the lead's workspace, or did nothing: not this project's lead, no list from herdr, a call cut short, or a SWARM_LEAD_HERDR_WAIT that is no number, which it says	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
-_lead-rename	1	SWARMDEV_LEAD_DIR is unset; says so	cmd/swarm/lead_rename.go:leadRename	none
-_lead-rename	2	given an argument; says so	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
-_lead-rename	143	a TERM (129 a HUP, 130 an INT) ended it: herdr's group is killed, as within's was, and nothing is recorded	cmd/swarm/signals.go:signalsCatchOn	cmd/swarm/lead_rename_test.go
 _main-key	0	printed the key a red main is logged under: the repo lower-cased, then the base	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
 _main-key	1	stdout could not take the key; says so	cmd/swarm/fix_reads.go:fixReadsPrint	none
 _main-key	2	not two arguments; says so	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
@@ -231,8 +225,6 @@ _net-read	143	a TERM (129 a HUP, 130 an INT) stopped the read: gh's group is kil
 _next-form	0	printed the form's lines, or the form's yes	cmd/swarm/next_forms.go:nextForm	none
 _next-form	1	the form's no (buildable, one-off-started, report-collected, agent-work-left, plan-pr-open), a conductor start that failed (conduct-ready), a failed idle check (idle-warned) or a step that failed (next-lines)	cmd/swarm/next_forms.go:nextForm	none
 _next-form	2	no form, an unknown one, or the wrong arguments; says so	cmd/swarm/next_forms.go:nextForm	none
-_next-reads	0	printed the reads' records	bin/swarm.sh:main	none
-_next-reads	1	an unknown kind, or a SWARM_REPORT_END that is not epoch seconds; says why	bin/lib/merge.sh:next_bridge_reads	cmd/swarm/next_arms_test.go
 _no-agent-granted	0	the agreed HLD over the story grants merge	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-granted	1	it grants no merge, or its grants: cannot be read	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-granted	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
@@ -289,7 +281,6 @@ _ready-tell	0	told each running conductor of the stories the board PR made ready
 _ready-tell	1	a note could not be written to the temp folder; says so, and that note was not sent	cmd/swarm/ready_tell.go:readyTellCmd	none
 _ready-tell	2	not [--pid <pid>] <url> <oid> <files> <before> <prev>, one of <url>, <oid> or <prev> empty, or a frame it cannot read; says so and runs no reconcile	cmd/swarm/ready_tell.go:readyTellCmd	cmd/swarm/ready_tell_test.go
 _ready-tell	143	a TERM (129 a HUP, 130 an INT) stopped its reconcile, which freed its lock; nothing more is told	cmd/swarm/ready_tell.go:readyTellCmd	none
-_record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
 _red-mains	0	printed each base events.tsv says is red, oldest first; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
 _red-mains	1	events.tsv is there and cannot be read, or stdout could not take the lines; says why	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
 _red-mains	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go

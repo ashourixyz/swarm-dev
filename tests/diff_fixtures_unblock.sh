@@ -27,7 +27,7 @@ fx_unblock_body() {
   bw_unblock_board
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_EXPECT="ready: free"
-  if [[ -f "${TREE}/bin/ported/unblock" ]]; then
+  if tree_runs "${TREE}" unblock; then
     FX_ENV=("SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv" "SWARM_GH_VIA=swarm.sh unblock"
       "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
       "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_DIE_FILE=" "SWARMDEV_FIELDS_FILE=" "SWARMDEV_CFG_repos_dir=${ROOT}")

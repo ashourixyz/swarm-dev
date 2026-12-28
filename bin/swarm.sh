@@ -55,7 +55,7 @@ if [[ "${1:-}" == wait-pr || "${1:-}" == dropped-lines ]]; then
   trap 'rc=$?; [[ ${rc} -eq 0 ]] || exit 2' EXIT
 fi
 
-# SWARM_SLEEP_SCALE multiplies the fixed sleeps (nap; default 1, make test sets 0.01). It is checked
+# SWARM_SLEEP_SCALE multiplies the fixed sleeps (default 1, make test sets 0.01). It is checked
 # here, before anything runs: a bad one found at its first sleep would stop a command halfway, after a
 # merge, a started agent or a started codex. At least 0.001, so the shortest of them (1 s) still
 # sleeps a millisecond: 0, or a scale that rounds to it, would make a poll loop a busy one.
@@ -240,11 +240,6 @@ if [[ -n "${SWARM_FORBID_PROJECT:-}" ]]; then
 fi
 CONFIG_FILE="${PROJECT_DIR}/.claude/swarm/config"
 
-# Set when another swarm.sh runs this one: the binary passes its SWARM_GH_VIA on (lead_rename reads it).
-# The binary sets it for all it starts, with the gh log, the workflow-file cache and bin/gh-shim first on
-# PATH (cmd/swarm/main_gh_env.go, internal/ghenv). This script sets none of them.
-NESTED_CALL="${SWARM_GH_VIA:+1}"
-
 # Settings and the project's config: load_settings and load_config, which run as the file is sourced.
 # shellcheck source=bin/lib/config.sh
 source "${SWARM_HOME}/bin/lib/config.sh"
@@ -407,9 +402,6 @@ EXEC_PORTED="wait-pr watch dropped-lines merge wait _upgrade-guard upgrade"
 # no arm, or no name, to the binary, which prints the usage.
 dispatch() {
   cmd="${1:-}"; shift || true
-  # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
-  # (whose stderr the hook drops, which would hide a refusal) do not.
-  [[ "${cmd}" == _* ]] || lead_rename
   # status gets its one argument, as its bash arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW
   # (cmd/swarm/status_cmd.go).
   # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
@@ -429,13 +421,11 @@ dispatch() {
     return
   fi
   case "${cmd}" in
-    # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
-    # findings_goal and record_incident it ran bare, under set -e.
+    # tell's _findings-goal (cmd/swarm/tell.go), which its bash ran bare, under set -e.
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
-    _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
-    _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
+    # reconcile's (cmd/swarm/reconcile_arms.go): it runs bare, as its bash caller ran it, with no stdin.
+    _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
-    _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
     _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by
     _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads

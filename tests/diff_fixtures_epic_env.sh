@@ -31,7 +31,7 @@ fx_epic_env_body() {
   epic_env_item e-blocked "status: blocked" "epic: e" "env: [FX_BLOCKED, FX_TWO]"
   epic_env_item f-backlog "status: ready" "kind: code" "env: [FX_BACKLOG]"
   FX_CWD="${p}"; FX_CALLS=(); FX_EXPECT="${EPIC_ENV_NAMES}"
-  if [[ ! -f "${TREE}/bin/ported/_epic-env" ]]; then FX_CMD=(printf '%s' "${EPIC_ENV_NAMES}"); return 0; fi
+  if ! tree_runs "${TREE}" _epic-env; then FX_CMD=(printf '%s' "${EPIC_ENV_NAMES}"); return 0; fi
   bin="$(config_bin)"
   # AGENT_KINDS as bin/lib/build.sh sets it, which binary_run hands over as SWARMDEV_AGENT_KINDS.
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_AGENT_KINDS=code docs chore"

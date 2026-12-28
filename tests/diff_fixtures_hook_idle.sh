@@ -18,7 +18,7 @@
 # FX_TIMEOUT is hooks.json's 30 s for agent-state.sh.
 idle_agent() {
   local bin=""
-  if [[ -f "${TREE}/bin/ported/_agent-idle" ]]; then
+  if tree_runs "${TREE}" _agent-idle; then
     bin="$( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )"
   fi
   printf 'claude\n--resume\nsess-1\n--name\nbuilder a\n' > "${ROOT}/resume.argv"

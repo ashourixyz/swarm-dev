@@ -134,7 +134,7 @@ fx_stuck_kinds_body() {
   # shellcheck disable=SC2059
   printf "${PL_MANUAL_PROMPT}" > "${P}/reads/@2"
   FX_CWD="${P}"; FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/_stuck-kinds" ]]; then
+  if tree_runs "${TREE}" _stuck-kinds; then
     # shellcheck disable=SC2016 # the inner bash expands $@
     FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _stuck-kinds "${P}/reads/@1" "${P}/reads/@2")
   else

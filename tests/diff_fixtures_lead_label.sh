@@ -1,11 +1,11 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_label.sh — tests/diff_run.sh's fixtures for the lead's first command in a herdr
-# workspace, which labels that workspace and its tab and records it: bash's lead_rename (bin/lib/lifecycle.sh)
-# guards it, and the binary's _lead-rename (cmd/swarm/lead_rename.go, internal/leadlabel) does it. Each runs
+# workspace, which labels that workspace and its tab and records it: the binary does it before the command's
+# entry (cmd/swarm/lead_rename.go, internal/leadlabel). Each runs
 # `swarm.sh config board_dir` in project ROOT/proj from the lead's pane in workspace w1, tab w1:t1, with a
 # herdr stub that logs nothing of its own: diff_run.sh compares the calls, the stderr and the record,
-# .swarm/lead/workspace. fx_lead_label_body is tests/nopy_test.sh's: it runs _lead-rename straight, with the
-# frame set here, never through swarm.sh, whose own start runs awk. diff_run.sh sources this file, and every
+# .swarm/lead/workspace. fx_lead_label_body is tests/nopy_test.sh's: it runs the binary's config straight,
+# with the frame set here, never through swarm.sh, whose own start runs awk. diff_run.sh sources this file, and every
 # other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
@@ -87,10 +87,11 @@ fx_lead_label_recorded() {
 
 # The body, a case at a time, each case's exit code and record printed, then LEADLABEL_DONE, which FX_EXPECT
 # names: a fresh label beside a record with a workspace herdr dropped and one it lists, a conductor's
-# label, another lead's, a refused rename and a refused tab. A tree with bin/ported/_lead-rename runs its
-# binary; an older one runs `swarm.sh config board_dir`, which labels first, its stdout dropped.
+# label, another lead's, a refused rename and a refused tab. The command is
+# `config board_dir`, its stdout dropped. An older tree, with bin/ported/_lead-rename, labels in that entry of
+# its binary alone (v0.49.0 to v0.49.1), so it runs that one.
 fx_lead_label_body() {
-  local c cases=(fresh conductor other refused tab)
+  local entry="config board_dir" cases=(fresh conductor other refused tab)
   leadlabel_case fresh mine "swarm-lead · proj" "${ROOT}/fresh/proj/docs"
   mkdir -p "${ROOT}/fresh/proj/.swarm/lead"
   printf 'w9\tswarm-lead · proj\nw2\tswarm-lead · proj\n' > "${ROOT}/fresh/proj/.swarm/lead/workspace"
@@ -101,17 +102,13 @@ fx_lead_label_body() {
   leadlabel_env
   FX_EXPECT="${LEADLABEL_DONE}"
   FX_CALLS=("${LEADLABEL_WS}" "${LEADLABEL_TAB}")
-  if [[ -f "${TREE}/bin/ported/_lead-rename" ]]; then
-    FX_ENV+=("LEADLABEL_BIN=$(moved_bin)" "SWARMDEV_HOME=${TREE}")
-    # shellcheck disable=SC2016 # the program expands its own names
-    c='leadlabel_label() { SWARMDEV_PROJECT="$1" SWARMDEV_BOARD="$1/docs" SWARMDEV_LEAD_DIR="$1/.swarm/lead" "${LEADLABEL_BIN}" _lead-rename; }'
-  else
-    FX_ENV+=("LEADLABEL_TREE=${TREE}")
-    # shellcheck disable=SC2016 # the program expands its own names
-    c='leadlabel_label() { bash "${LEADLABEL_TREE}/bin/swarm.sh" config board_dir > /dev/null; }'
-  fi
+  ! tree_runs "${TREE}" _lead-rename || entry=_lead-rename
+  FX_ENV+=("LEADLABEL_BIN=$(moved_bin)" "SWARMDEV_HOME=${TREE}" SWARMDEV_CFG_board_dir=docs "LEADLABEL_ENTRY=${entry}")
   # shellcheck disable=SC2016 # the program expands its own names
-  FX_CMD=(bash -c "${c}"'
+  FX_CMD=(bash -c 'leadlabel_label() {
+  # shellcheck disable=SC2086 # split on purpose: an entry and its argument
+  SWARMDEV_PROJECT="$1" SWARMDEV_BOARD="$1/docs" SWARMDEV_LEAD_DIR="$1/.swarm/lead" "${LEADLABEL_BIN}" ${LEADLABEL_ENTRY} > /dev/null
+}
 done_line="$1"; shift
 for c in "$@"; do
   cd "${LEADLABEL_ROOT}/${c}/proj" || exit 1

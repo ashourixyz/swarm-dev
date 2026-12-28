@@ -29,9 +29,6 @@ const (
 	lockWait = 20 * time.Second
 	// lockStale is the age past which a lock a killed start left is cleared, as find -mmin +1 did.
 	lockStale = time.Minute
-	// leadHook is the hook, under the plugin root, that tells the lead's session apart: a copy of bin/
-	// alone (a test's stand-in plugin) has none, so no lead.
-	leadHook = "/hooks/lead-session.sh"
 )
 
 // LeadEnv is what LeadStarts reads, from the command's environment: HERDR_ENV, HERDR_SOCKET_PATH, the
@@ -42,14 +39,14 @@ type LeadEnv struct {
 }
 
 // LeadStarts says whether the lead's own session asks for the pane inside herdr, as bash's
-// lead_starts_pane did: HERDR_ENV is 1, HERDR_SOCKET_PATH is a socket, the plugin has its lead hook,
-// and leadsession.Project finds the session the lead's (lead_caller).
+// lead_starts_pane did: HERDR_ENV is 1, HERDR_SOCKET_PATH is a socket, the plugin has its hooks
+// (leadsession.PluginHooks), and leadsession.Project finds the session the lead's.
 func LeadStarts(repo iface.Repo, st iface.Store, e LeadEnv) bool {
 	if e.HerdrEnv != "1" || e.Socket == "" {
 		return false
 	}
 	info, err := st.Stat(e.Socket)
-	if err != nil || info.Mode()&fs.ModeSocket == 0 || !st.IsFile(e.Home+leadHook) {
+	if err != nil || info.Mode()&fs.ModeSocket == 0 || !st.IsFile(e.Home+leadsession.PluginHooks) {
 		return false
 	}
 	_, ok := leadsession.Project(repo, st, leadsession.Session{

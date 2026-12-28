@@ -81,7 +81,9 @@ TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 # STEP_UP_PARTWAY: step-up's exit status when it failed after closing the builder, and only then.
 # STEP_UP_BUSY: the ladder step's (internal/stepup's LadderStep) when another step-up of the story, or a restart, holds its lock: it may be
 # starting the next builder, so the caller touches nothing.
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 STEP_UP_PARTWAY=4
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 STEP_UP_BUSY=5
 
 # restart_build <slug> check — the check bash's upgrade_one ran before it stopped a builder with no session to
@@ -93,7 +95,7 @@ restart_build() { binary_run _restart-check "$1"; }
 
 # restart_session <session> — the session <session>'s resume command (resume_file's .argv) resumes: its
 # --resume argument, which hooks/agent-state.sh moves to the new session after a /clear. Fails when the
-# file is in neither the python3 form resume_file writes nor the binary's _restore form. The binary's
+# file is in neither the binary's _restore form resume_file writes nor the older python3 form. The binary's
 # _restart-session entry (cmd/swarm/restart_session.go, internal/restart's Session) reads it.
 restart_session() { binary_run _restart-session "$1"; }
 
@@ -105,10 +107,6 @@ builder_model() { binary_run _builder-model "$1"; }
 # runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
 # SteppedUpSince) does it.
 stepped_up_since() { binary_run _stepped-up-since "$@"; }
-
-# has_records <label> — a tab record of <label>, or of its numbered overflow, is in .swarm/state. The
-# binary's _has-records (internal/panes' HasRecords) reads it.
-has_records() { binary_run _has-records "$1"; }
 
 # close_pane <pane> <name> [tab-record] [alone] — close <pane> and drop it from its tab record (found
 # when not given), or close that record's own tab when it is the record's last pane, unless alone is
@@ -140,9 +138,13 @@ label_record() { binary_run _label-record "$1" "$2"; }
 # before it leaves the pane open (under 30 minutes, so a stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
 # first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
 # CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_CMD_SECONDS=1200
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 
 # init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
@@ -150,43 +152,11 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 # The rule is the binary's (internal/initproject's Repo.Check, through cmd/swarm/init.go).
 init_check() { binary_run _init-check; }
 
-# wait --lead's own files and lead_rename's record, kept out of STATE_DIR, whose files close reads
-# as tab records.
+# wait --lead's own files and the lead's labelled workspaces (.swarm/lead/workspace, cmd/swarm/lead_rename.go),
+# kept out of STATE_DIR, whose files close reads as tab records.
 LEAD_DIR="${PROJECT_DIR}/.swarm/lead"
 # shellcheck disable=SC2034 # board.sh reads it
 LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protected hold names, read by the last heads pass (_lead-heads)
-LEAD_WORKSPACE="${LEAD_DIR}/workspace"   # "<herdr workspace id>\t<its label, refused or kept>[\t<note>]" per line (lead_rename)
-
-# The plugin ships hooks/ beside bin/; a copy of bin/ alone (a test's stand-in plugin) has no lead.
-# shellcheck source=hooks/lead-session.sh
-[[ ! -f "${SWARM_HOME}/hooks/lead-session.sh" ]] || source "${SWARM_HOME}/hooks/lead-session.sh"
-
-# lead_caller — true when the lead's own session runs this command, as hooks/lead-session.sh's
-# lead_project tells it: no agent's environment (SWARM_AGENT, SWARM_GH_CALLER), a cwd outside any
-# worktree, and a swarm project. False without the hook. No bash calls it any more: _lead-rename asks in Go.
-lead_caller() { declare -F lead_project > /dev/null && lead_project "${PWD}" > /dev/null; }
-
-# lead_rename — the lead's first command in a herdr workspace labels that workspace and its tab
-# `swarm-lead · <project_label>` and adds the workspace to LEAD_WORKSPACE, so a later command from any
-# workspace there sends herdr nothing. It sends nothing outside herdr, without herdr's socket
-# (HERDR_SOCKET_PATH, which the tests drop), from a swarm.sh another one runs (NESTED_CALL: a release's
-# merge runs upgrade for each project with agents), or with stderr going to /dev/null (the Stop hook's
-# calls, through within: a refusal said there is lost). It runs before every command, so these guards
-# start no process, and the record is read before the binary runs. The binary's _lead-rename
-# (cmd/swarm/lead_rename.go, internal/leadlabel) does the rest: it acts only for this project's lead,
-# picks the label, sends herdr the renames and writes the record. A label is no part of the user's
-# command, so a binary that fails here stops nothing; one a signal ended (128+N) stops the command.
-lead_rename() {
-  local ws="${HERDR_WORKSPACE_ID:-}" id
-  [[ "${HERDR_ENV:-}" == 1 && -n "${ws}" && -z "${NESTED_CALL}" && -S "${HERDR_SOCKET_PATH:-}" ]] || return 0
-  [[ ! /dev/stderr -ef /dev/null ]] || return 0
-  if [[ -f "${LEAD_WORKSPACE}" ]]; then
-    while IFS=$'\t' read -r id _; do
-      [[ "${id}" != "${ws}" ]] || return 0
-    done < "${LEAD_WORKSPACE}"
-  fi
-  binary_run _lead-rename || { id=$?; (( id <= 128 )) || exit "${id}"; }
-}
 
 # The heads pass and the lead queue's review items run the binary (cmd/swarm/lead_heads.go, the rules in
 # internal/prqueue). Each function below is one of its entries under its bash name. wait --lead runs them
@@ -393,17 +363,14 @@ manual_slug() {
 # line and drops it once a read finds the agent's pane out of manual mode; swarm.sh restart
 # starts a marked builder in a fresh session (internal/restart's ManualMarked), since a resumed one
 # comes back in manual mode, and drops the mark. binary_run hands it to the binary.
+# shellcheck disable=SC2034 # as above
 LEAD_MANUAL="${LEAD_DIR}/manual"
-
-# LEAD_AGENTS: a `herdr agent list` this shell has read, for no_agent_lines; LEAD_AGENTS_OK
-# is set when herdr answered. _next-reads (next_bridge_reads) sets them from the list the binary hands it.
-LEAD_AGENTS=""; LEAD_AGENTS_OK=""
 
 # NO_AGENT_STARTS: the commands whose ok line starts an agent on a story, and whose failed line is a start
 # that failed. NO_AGENT_ASKS: the commands that, while one runs for a slug, may start or answer its agent
 # (a tell pending). Each answers with its own events.tsv line, written when it exits, but _note-wake: a
 # note's later wake, which a tell starts detached and main does not log, so _resend-busy still sees it
-# pending. The binary reads NO_AGENT_STARTS from its frame, and no_agent_lines hands it NO_AGENT_ASKS.
+# pending. The binary reads NO_AGENT_STARTS from its frame, and status hands it NO_AGENT_ASKS.
 # shellcheck disable=SC2034 # binary_run hands it to the binary as SWARMDEV_NO_AGENT_STARTS
 NO_AGENT_STARTS="story escalate agent step-up _step-up restart review-agent"
 NO_AGENT_ASKS="tell story review-agent step-up _step-up restart agent _note-wake"
@@ -475,62 +442,15 @@ stories_fm() {
 }
 
 # no_agent_granted <slug> — true when the agreed HLD over the story grants merge: the binary's
-# _no-agent-granted (cmd/swarm/no_agent.go), over the item-grants reader granted_merge runs. Under
+# _no-agent-granted (cmd/swarm/no_agent.go), over the _reader item-grants form. Under
 # merge = human the lead, not the user, merges its PR once it is reviewed, so a review agent gone
 # leaves it unreviewed with no one to act. A grants: that cannot be read grants nothing.
 no_agent_granted() { binary_run _no-agent-granted "$1"; }
 
-# granted_merge <slug>... — each of these stories whose agreed HLD (item_hld) grants merge
-# (hld_grants), one slug a line in their order: the binary's _reader item-grants, started once for
-# them all, so a loop over stories asks it once. Board files only, no gh; a grants: that cannot be
-# read grants nothing, and so does a binary that cannot run.
-granted_merge() {
-  local s g i=0 slugs=() files=()
-  for s in "$@"; do slugs+=("${s}"); files+=("${BOARD}/stories/${s}.md"); done
-  [[ ${#files[@]} -gt 0 ]] || return 0
-  while IFS= read -r g && [[ ${i} -lt ${#slugs[@]} ]]; do
-    [[ " ${g} " != *" merge "* ]] || echo "${slugs[i]}"
-    i=$((i + 1))
-  done < <(binary_run _reader item-grants "${files[@]}" 2> /dev/null)
-}
-
-# no_agent_lines [record] — `no-agent: <slug>, exit: <exit>` (internal/noagent's Exit) for each started story that
-# no agent works on and that is not the user's to move: status ready, or review under merge = agent;
-# of a kind an agent builds, so never kind: lead, held or escalated; not kept: or costs: money
-# (waiting_on_user hands those to the user); with a build record (an ok builder start no close ended,
-# or, for a slug with a start line, its worktree, story/<slug> or origin/story/<slug>, build_exists); not in the
-# scope of an upgrade running here (internal/pidlock's UpgradeHolder), which stops and restarts agents; no pane this
-# project opened (own_panes) listed under its builder's or review-<slug>'s name; no tell pending and no
-# wait-pr or merge on its PR in ps; and, for a ready story, no .swarm/briefs/<slug>.step-up
-# marker. It prints one only when an event in events.tsv explains the agent's absence; with record
-# set, a story with none gets a `no-agent <slug>` events.tsv line, so the next poll prints it, and
-# its no-review: line may start a review agent again (leadstart's Restart, for a start cut short). A hold
-# line answers the alert until a new event: the next poll writes one. A ready story with a .step-up
-# marker gets `step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>` instead, unless its
-# step-up still runs (the pid its marker names), or a pane is listed under its builder's name while the
-# marker does not say the old builder was closed (its `closed` line). Each story with a build record,
-# whether its builder is listed or not, also gets `no-review: <slug> <pr>, exit: swarm.sh review-agent
-# <slug> <pr>, or the fallback reviewer` when its review agent never started or started and went: a
-# build a close cleared has no PR to review.
-# Under merge = human, a story in review whose HLD grants merge (no_agent_granted's read, made once for
-# every such story, after the cheaper checks) gets that no-review: line only once its builder's build ended (an ok
-# close after its newest start): its builder's close after the handover (swarm.sh review, then close)
-# is the normal path, and the lead's merge: item covers the PR. A builder started again since, to fix
-# a later review's findings, and gone with no close still gets its no-agent: line.
-# The binary's _no-agent-lines entry prints them (cmd/swarm/no_agent.go; the rules are internal/noagent's
-# lines.go), with the herdr list its caller read (LEAD_AGENTS, _next-reads' list) on stdin and
-# LEAD_AGENTS_OK, own_panes, NO_AGENT_ASKS and STARTS_PER_REVIEW as arguments. It reads the board, events.tsv
-# and one ps itself, upgrade_holder in-process (internal/pidlock's UpgradeHolder), and under record restarts
-# a review agent whose start was cut short in-process too (internal/leadstart's Restart). It asks bash only for
-# builder_model and review_pass (_lead-reads), each only when a line needs it. No gh. A caller that holds herdr's list
-# (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK, so it runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
-# (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those bash reads
-# failed. Returns 0 once it has checked, with or without lines.
-no_agent_lines() { binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ${1:+"$1"} <<< "${LEAD_AGENTS}"; }
-
-# no_agent_from <herdr agent list JSON> — no_agent_lines read from a list the caller already holds
-# (status), so herdr is not asked again, with its exit (2: could not check). Read-only (no
-# record). An empty list is one herdr did not give.
+# no_agent_from <herdr agent list JSON> — the no-agent:, step-up failed: and no-review: lines of the
+# stories no agent works on, from a list the caller already holds, so herdr is not asked again: the
+# binary's _no-agent-lines (cmd/swarm/no_agent.go; the rules are internal/noagent's lines.go). It returns 2
+# when it could not check. Read-only. An empty list is one herdr did not give.
 no_agent_from() { binary_run _no-agent-lines "${1:+1}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" <<< "$1"; }
 
 # upgrade_path [<root>] — PATH with <root>'s bin first (this copy's, SWARM_HOME, by default) and every

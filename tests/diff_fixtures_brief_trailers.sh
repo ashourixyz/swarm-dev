@@ -32,7 +32,7 @@ fx_brief_trailers_body() {
     'Never the template Co-Authored-By: <who> <email>, nor Acked-by: Team: Bot <team@example.com>.' \
     > "${p}/.claude/swarm/brief.md"
   FX_EXPECT='Reviewed-by: Ticked Bot <ticked@example.com>'
-  if [[ -f "${TREE}/bin/ported/_brief-trailers" ]]; then
+  if tree_runs "${TREE}" _brief-trailers; then
     FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs"
       "SWARMDEV_PROJECT_BRIEF=${p}/.claude/swarm/brief.md" "SWARMDEV_CFG_commit_trailers=${BRIEF_TRAILERS_CONFIG}")
     FX_CMD=("$(reader_plugin_bin)" _brief-trailers)

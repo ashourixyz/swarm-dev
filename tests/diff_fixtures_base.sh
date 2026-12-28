@@ -71,7 +71,7 @@ fx_base_pick_missing() { base_world; base_cmd nosuch; }
 fx_base_body() {
   local p r
   base_world
-  if [[ ! -f "${TREE}/bin/ported/_base" ]]; then FX_CMD=(true); return 0; fi
+  if ! tree_runs "${TREE}" _base; then FX_CMD=(true); return 0; fi
   p="$(cd "${ROOT}/proj" && pwd -P)"; r="$(cd "${ROOT}" && pwd -P)"
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_CFG_repos_dir=${r}")
   # shellcheck disable=SC2016 # the inner bash expands $1, d and b

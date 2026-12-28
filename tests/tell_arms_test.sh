@@ -2,9 +2,8 @@
 # tell_arms_test.sh — the dispatch arms the Go tell bridges for bash rules other epics own: each is one
 # call of its function, printing and exiting as it does, and none is logged. _conduct-epic (a
 # cut conductor name, the backlog's), _review-round, _top-rung, _top-rung-since, _top-rung-hold (taken,
-# and refused on escalated_from:), _findings-goal (the /goal sent to TELL_PANE), _record-incident (slug=
-# and role=), _restart-session (resume_file's shape and not), _api-stopped, _stall-reads (a pane that runs
-# a test suite and one that does not), and _ladder-step with a findings file, which reaches _step-up's
+# and refused on escalated_from:), _findings-goal (the /goal sent to TELL_PANE), _restart-session (resume_file's
+# shape and not), _stall-reads (a pane that runs a test suite and one that does not), and _ladder-step with a findings file, which reaches _step-up's
 # brief, and STEP_UP_BUSY under a held lock.
 # herdr, gh, ps and claude (tests/claude_stub.sh) are stubs on PATH.
 set -euo pipefail
@@ -128,13 +127,7 @@ check "_top-rung of a build with a rung above it exits 1" "|1" "$(arm _top-rung 
 check "_top-rung-since prints the lead's reset after the build started" "2026-10-18T11:00:00Z|0" "$(arm _top-rung-since t1)"
 check "_top-rung-since with no reset prints the build's start" "2026-10-18T09:00:00Z|0" "$(arm _top-rung-since s1)"
 
-# _record-incident: an incident line with agent_fields' slug= and role=.
-printf '2026-10-18\treview\treview-s1\tclaude\topus\thigh\tsess-r\n' >> "${P}/.swarm/agents.tsv"
 before="$(lines)"
-check "_record-incident prints nothing and exits 0" "|0" "$(arm _record-incident review-s1 "wait-timeout: quiet")"
-check "_record-incident writes one incident line with slug= and role=, and no line of its own" \
-  "$((before + 1))|incident|review-s1|wait-timeout: quiet ~~ slug=s1 role=review" \
-  "$(lines)|$(tail -1 "${P}/.swarm/events.tsv" | awk -F'\t' '{ print $2 "|" $3 "|" $5 }' | no_version)"
 
 # _restart-session: the --resume argument of resume_file's argv, and a failure for any other shape.
 rd="${CLAUDE_CONFIG_DIR}/swarm-dev/resume"; mkdir -p "${rd}"
@@ -142,14 +135,6 @@ printf '%s\n' python3 -I "${rd}/sess-1.py" claude --resume sess-2 > "${rd}/sess-
 check "_restart-session of resume_file's argv prints its --resume session" "sess-2|0" "$(arm _restart-session sess-1)"
 printf '%s\n' python3 "${rd}/sess-3.py" claude --resume sess-4 > "${rd}/sess-3.argv"
 check "_restart-session of an argv of another shape prints nothing and exits 1" "|1" "$(arm _restart-session sess-3)"
-
-# _api-stopped: the pane's turn ended on an API Error, and herdr reads the agent idle.
-echo "s1 w:1 sess-1 idle" > "${ROOT}/agents"
-printf '%s\n' '> fix it' '⏺ API Error: 500 {"type":"error","error":{"type":"api_error"}}' > "${ROOT}/screen-w:1"
-check "_api-stopped of a turn ended on an API Error exits 0" "|0" "$(arm _api-stopped s1 w:1)"
-printf '%s\n' '> fix it' '⏺ Done.' > "${ROOT}/screen-w:1"
-check "_api-stopped of a turn that ended on a reply exits 1" "|1" "$(arm _api-stopped s1 w:1)"
-rm -f "${ROOT}/screen-w:1"
 
 # _stall-reads: stall_reads' line. Pane w:1's shell 4242 has a make test under it; pane w:2's shell 5555
 # has none. s1's session has no log (bg=0) and its worktree's signer is off (sign=0).
@@ -161,7 +146,7 @@ check "_stall-reads of a pane that runs a test suite prints test=1" "bg=0 test=1
 check "_stall-reads of a pane that runs none prints test=0" "bg=0 test=0 sign=0|0" "$(arm _stall-reads s1 w:2)"
 rm -f "${ROOT}/ps-tree" "${ROOT}/pi-w:1" "${ROOT}/pi-w:2"
 check "_stall-reads logs no line of its own" "0" "$(awk -F'\t' '$2 == "_stall-reads"' "${P}/.swarm/events.tsv" | wc -l | tr -d ' ')"
-check "no arm above logged a line of its own" "$((before + 1))" "$(lines)"
+check "no arm above logged a line of its own" "${before}" "$(lines)"
 
 # _findings-goal: with goal on, the /goal naming the review agent's findings goes to TELL_PANE, and the
 # session log shows it set.

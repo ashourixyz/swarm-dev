@@ -110,6 +110,7 @@ The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run, and adds the arms still in bash, which it lists in `COMMANDS_STILL_BASH`.
 A PR that drops one of those arms drops its name there.
 For a tree with no `bin/ported/_commands`, such as an older release tag, it reads dispatch's arms, the early case and the markers.
+A differential run fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never the marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.
@@ -157,12 +158,8 @@ For `release-due` and `release-stage` it adds nothing, so `next` names no releas
 `load_settings` in `bin/lib/config.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
 Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.
 It keeps that path in `BINARY_EXE_PATH` when it is absolute, so a later `binary_run` in the same call checks and builds nothing again while the file is there.
-A site that runs under `within`, which execs what it is given, passes the binary's path instead: `gate_bin` in `bin/lib/merge.sh` prints it, and ci_gate's sites run `"$(gate_bin)" _ci-gate <args>`.
-`queue_merge` runs `_ci-gate queued` from that path in the background too, so its PID is the binary's and a signal its trap passes on reaches it.
-The `ci_gate` wrapper uses `gate_bin` as well: with no binary it prints `error <why>` and exits 3, as a failed read does, where `binary_run`'s die would exit 1, which head and main read as red.
-`usage_line` in `bin/lib/lifecycle.sh` runs `"$(binary_exe)" _usage-estimate <args>` under `within` the same way.
 `binary_exe` in `bin/lib/binary.sh` prints the path, and `binary_run` takes its path from it too.
-Unlike `binary_run`, `within` hands over no frame, so `_usage-estimate` registers with `needsFrame` false and reads only its arguments.
+`_usage-estimate` registers with `needsFrame` false, as it reads only its arguments.
 A `_` entry has a marker, so `swarm.sh _<name>` run by hand reaches it through the dispatch too.
 `wrapper-fixture`'s first argument `name` or `board-rel` is its bash form, which runs `_name` or `_board-rel`.
 `_wrapper-fixture` is the `_` entry tests/binary_dispatch_test.sh runs through `swarm.sh`.

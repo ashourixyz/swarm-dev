@@ -55,7 +55,7 @@ fx_versions_body() {
   FX_HERDR="${ROOT}/herdr"; FX_EXPECT="${VB_DONE}"
   FX_CALLS=("herdr --version" "herdr agent list")
   FX_ENV=("PATH=${ROOT}/bin:/usr/bin:/bin" "VB_BIN=$(moved_bin)")
-  if [[ -f "${TREE}/bin/ported/_require-claude" ]]; then
+  if tree_runs "${TREE}" _require-claude; then
     # shellcheck disable=SC2016 # the program expands VB_BIN
     FX_CMD=(bash -c 'chk_claude() { "${VB_BIN}" _require-claude; }
 chk_herdr() { "${VB_BIN}" _require-herdr-version; }

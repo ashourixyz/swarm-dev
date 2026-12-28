@@ -23,13 +23,12 @@ const (
 )
 
 func init() {
-	// Nothing runs it yet: restore-wrapper-binary makes it the command herdr stores for an agent.
+	// herdr runs it: it starts the resume command each start and upgrade stores (agentenv's ResumeArgv).
 	register("_restore", entry{run: func(c *call) int { return restoreRun(c, herdr.Runner{}, os.Environ()) }})
 }
 
-// restoreRun is the _restore <data file> claude <arg>... entry, the Go of the wrapper agentenv's
-// RestoreText writes: what herdr runs in a restored pane, whose environment is environ, to bring a
-// Claude agent back. It reads the file's RestoreData, makes the agent's ZDOTDIR afresh (restoreRunZdot)
+// restoreRun is the _restore <data file> claude <arg>... entry: what herdr runs in a restored pane,
+// whose environment is environ, to bring a Claude agent back. It reads the file's RestoreData, makes the agent's ZDOTDIR afresh (restoreRunZdot)
 // and runs claude with <arg>... under RestoreEnv's environment alone, on the pane's terminal. It exits
 // with claude's code, or 128+N when signal N ended it. A data file it cannot read, a ZDOTDIR it will
 // not use and a claude that does not start each die with 1. Fewer than two arguments, or a program
@@ -63,7 +62,7 @@ func restoreRun(c *call, claude iface.Restorer, environ []string) int {
 	return res.Exit
 }
 
-// restoreRunZdot makes d.Zdotdir afresh, as the wrapper does: a folder of this user's at 0700
+// restoreRunZdot makes d.Zdotdir afresh: a folder of this user's at 0700
 // (restoreRunOwn), emptied, then given ZdotFiles' files at 0600. It fails when anything else is there
 // at the end, such as an entry that could not be removed, with agentenv's ZdotHoldsMore.
 func restoreRunZdot(s iface.Store, d agentenv.RestoreData) error {
@@ -127,8 +126,7 @@ func restoreRunOwn(st iface.OwnerStore, zdotdir string) error {
 }
 
 // restoreRunWrite is WritePrivate, tried again when another restore of the same session made path
-// between its removal and its create, which O_EXCL refuses: restores at once all start claude, as the
-// wrapper's open, which had no O_EXCL, let them.
+// between its removal and its create, which O_EXCL refuses: restores at once all start claude.
 func restoreRunWrite(st iface.Store, path string, text []byte) (err error) {
 	for range restoreRunTries {
 		if err = st.WritePrivate(path, text); !errors.Is(err, fs.ErrExist) {

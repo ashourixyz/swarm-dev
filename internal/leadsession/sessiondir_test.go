@@ -10,7 +10,7 @@ import (
 )
 
 // TestSessionDir runs SessionDir over the real store on sessiondirBuild's fixture. Each want is what
-// bash's session_dir (hooks/lead-session.sh before this port) printed on the same fixture, with the
+// bash's session_dir, which this ported, printed on the same fixture, with the
 // project dir, config dir and home set as the case gives them. If the project dir stops winning over
 // the cwd, or wins when it names no folder, or a folder is compared without resolving it, or the
 // cache or marketplaces refusal goes, or the config dir stops replacing <home>/.claude, a case goes red.

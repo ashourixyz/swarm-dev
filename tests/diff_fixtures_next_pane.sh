@@ -25,7 +25,7 @@ np_case() {
 
 # NP_CHECK: the body's program, after np_pane <project> <tab> <cwd> <name>, the tree's way of opening a
 # pane. Its words are NP_DONE, then one <case>|<lead>|<cwd> word a case: <lead> 1 runs it as the lead's
-# own start (HERDR_SOCKET_PATH set, and no HERDR_WORKSPACE_ID, so the older tree's lead_rename sends
+# own start (HERDR_SOCKET_PATH set, and no HERDR_WORKSPACE_ID, so the older tree's lead label sends
 # herdr nothing), and <cwd> is the pane's folder, the project's when empty. Each case runs from its
 # project, as tab t and agent a.
 # shellcheck disable=SC2016 # the program's own $1 and names
@@ -68,7 +68,7 @@ fx_next_pane_body() {
   FX_ENV=(HERDR_ENV=1 HERDR_WORKSPACE_ID=w "NP_ROOT=${ROOT}")
   FX_CALLS=("herdr tab create --workspace w --cwd <root>/stale/proj --label t-2" "herdr pane split w:9 --direction right"
     "herdr workspace create" "herdr tab rename L:t lead-agents" "herdr tab close L:t")
-  if [[ -f "${TREE}/bin/ported/_next-pane" ]]; then
+  if tree_runs "${TREE}" _next-pane; then
     FX_ENV+=("NP_BIN=$(moved_bin)" "SWARMDEV_HOME=${TREE}")
     # shellcheck disable=SC2016 # the program expands NP_BIN
     FX_CMD=(bash -c 'np_pane() { "${NP_BIN}" _next-pane "$1" "$1/.swarm/state" "$1/.swarm/lead" " · " 4 "" "${@:2}"; }
