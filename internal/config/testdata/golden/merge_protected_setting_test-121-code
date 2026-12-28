@@ -1,0 +1,5 @@
+CFG_merge=agent
+SRC_merge=merge_protected_setting_test-121-code:1
+CFG_merge_protected=code
+SRC_merge_protected=merge_protected_setting_test-121-code:2
+exit 0

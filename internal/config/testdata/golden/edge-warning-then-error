@@ -1,0 +1,3 @@
+swarm: warning: edge-warning-then-error:1: keep_panes was removed and is ignored; delete the line
+swarm: edge-warning-then-error:2: merge must be human or agent, not 'maybe'
+exit 1

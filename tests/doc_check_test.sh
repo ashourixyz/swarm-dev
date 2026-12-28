@@ -4,7 +4,7 @@
 # code must be one of swarm.sh's commands (tests/swarm_commands.sh: the binary's own table, as its
 # _commands entry prints it, and the arms still in bash), every key in a
 # setting table (header `| Key |`) or after `swarm.sh config` a setting, one of bin/settings/' files
-# (<NNN>-<key>, which bin/swarm.sh and internal/config both read), and every repo path
+# (<NNN>-<key>, which internal/config reads), and every repo path
 # in code or a markdown link must exist; a docs/ path may instead be one templates/docs gives a board,
 # and .github/swarm-board-only.sh the gate init writes from templates/ci/board-only.sh. The repo paths
 # include the Go tree, cmd/ and internal/, and every go.mod in code, bare or under a directory (go.sum

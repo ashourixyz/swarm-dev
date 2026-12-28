@@ -995,7 +995,7 @@ const nextPatchBatchKey = "patch_batch"
 
 // release is next_step's release arm (next.Release) over the release reads, with board_excludes'
 // lines and the patch gate's cache in bash's GH_CACHE, as release_reader hands it.
-// The patch rule's batch is the patch_batch setting, which swarm.sh's load_config has checked is a
+// The patch rule's batch is the patch_batch setting, which internal/config has checked is a
 // whole number from 1; a value the binary cannot read is the default, 1.
 func (w *nextWire) release() ([]string, string, error) {
 	excludes, err := mergeReadsExcludes(w.c.frame)

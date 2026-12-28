@@ -49,9 +49,8 @@ var keyNameRE = regexp.MustCompile(`^[a-z_]+$`)
 
 // keys returns every built-in setting, in bin/settings/' name order, which is CONFIG_KEYS' order.
 // It parses them on its first call, not when the package loads, so a bad file in a checkout's
-// bin/settings/ (which a rebuilt binary embeds) leaves _settings-load, which reads the files on disk
-// and never calls this, free to name the file in one line, where a panic at load would stop every
-// entry of the binary first.
+// bin/settings/ (which a rebuilt binary embeds) stops only the entries that read a setting, where a
+// panic at load would stop every entry of the binary.
 var keys = sync.OnceValue(func() []key { return mustParseKeys(settings.Files) })
 
 // mustParseKeys is parseKeys, stopping the program when the files are bad: they are built in, so a
@@ -96,9 +95,8 @@ type SettingsReader interface {
 	ReadFile(path string) ([]byte, error)
 }
 
-// ReadSettings reads every setting file in dir, as bin/lib/config.sh's load_settings once read them in
-// bash, and returns what load_settings sets for each (SettingsLines). An error names the file and
-// what is wrong with it, as load_settings' die did.
+// ReadSettings reads every setting file in dir and returns its lines (settingsLines), which
+// `swarm.sh config` lists the settings from. An error names the file and what is wrong with it.
 func ReadSettings(st SettingsReader, dir string) (string, error) {
 	paths, err := st.Glob(dir, SettingGlob)
 	if err != nil {
@@ -121,7 +119,7 @@ func ReadSettings(st SettingsReader, dir string) (string, error) {
 	return settingsLines(ks), nil
 }
 
-// settingsLines is what _settings-load prints for bash: four lines a setting, in name order, its
+// settingsLines is what ReadSettings gives: four lines a setting, in name order, its
 // name, its default, its check and its row. None of them can hold a newline, since each comes from
 // one line of its file.
 func settingsLines(ks []key) string {

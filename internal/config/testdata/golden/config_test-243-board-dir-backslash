@@ -1,0 +1,2 @@
+swarm: config_test-243-board-dir-backslash:1: board_dir: " and \ are refused; name a plain path
+exit 1

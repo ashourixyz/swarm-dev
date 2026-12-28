@@ -1,0 +1,3 @@
+CFG_wake_action_floor=100
+SRC_wake_action_floor=edge-wake-floor-100:1
+exit 0

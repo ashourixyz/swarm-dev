@@ -3,12 +3,15 @@ package config
 import (
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/redscaresu/swarm-dev/bin/settings"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
 // path is the config path every test parses under; each message names it.
@@ -119,7 +122,7 @@ func TestUnknownKeyListsKeysInOrder(t *testing.T) {
 // If a removed key stops warning, warns with other words or another line, or stops the load, this
 // goes red. Each value would fail a live key's arm, a $ and a backtick among them, so a key that lost
 // its removed status fails too. The names come from RemovedKeys: tests/removed_test.sh allows them in
-// keys.go's list alone, and config-compare's test checks that list against REMOVED_KEYS.
+// keys.go's list alone, and TestRemovedKeysMatchGolden checks that list against bash's REMOVED_KEYS.
 func TestRemovedKeysWarnAndLoadOn(t *testing.T) {
 	removed := RemovedKeys()
 	if len(removed) == 0 {
@@ -317,7 +320,7 @@ func TestParseKeysOrder(t *testing.T) {
 	}
 }
 
-// If the setting files' reader stops refusing a bad file, or reads one other than load_settings did,
+// If the setting files' reader stops refusing a bad file, or reads one other than bash's load_settings did,
 // this goes red naming the case.
 func TestParseKeys(t *testing.T) {
 	good := "default: on\ncheck: one of off on\nrow: | `a` | `on` | x |\n"
@@ -354,5 +357,54 @@ func TestParseKeys(t *testing.T) {
 		if _, err := parseKeys(c.files); err == nil || !strings.Contains(err.Error(), c.msg) {
 			t.Errorf("%s: parseKeys gave %v, want an error with %q", name, err, c.msg)
 		}
+	}
+}
+
+// If ReadSettings stops giving four lines a setting in the files' name order, reads a file that is no
+// setting, takes a folder for a setting file, or names another folder than the one it was given in an
+// error, this goes red naming the case. `swarm.sh config` prints its list from it.
+func TestReadSettings(t *testing.T) {
+	good := map[string]string{
+		"020-b_key": "default:\ncheck: code\nrow: | `b_key` | empty | b |",
+		"010-a":     "default: on\ncheck: one of off on\nrow: | `a` | `on` | a \\ b |\n",
+		"README.md": "not a setting",
+	}
+	for _, c := range []struct {
+		name, extra, text string // extra is one more entry: a file holding text, or a folder when text is empty
+		want, msg         string // msg is the error after the folder's path
+	}{
+		{name: "in name order", want: "a\non\none of off on\n| `a` | `on` | a \\ b |\nb_key\n\ncode\n| `b_key` | empty | b |\n"},
+		{name: "a bad check", extra: "030-c", text: "check: maybe\nrow: | `c` | x |\n",
+			msg: "/030-c: check must be positive, non-negative, one of <words> or code, not 'maybe'"},
+		{name: "a key's folder", extra: "040-d", msg: ": no settings: each is a file <NNN>-<key>"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, text := range good {
+				readSettingsWrite(t, filepath.Join(dir, name), text)
+			}
+			if c.text != "" {
+				readSettingsWrite(t, filepath.Join(dir, c.extra), c.text)
+			} else if c.extra != "" {
+				if err := os.Mkdir(filepath.Join(dir, c.extra), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := ReadSettings(store.Files{}, dir)
+			if got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+			if c.msg == "" && err != nil || c.msg != "" && (err == nil || err.Error() != dir+c.msg) {
+				t.Errorf("got error %v, want %q", err, c.msg)
+			}
+		})
+	}
+}
+
+// readSettingsWrite writes text to the file at path.
+func readSettingsWrite(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
