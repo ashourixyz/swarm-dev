@@ -14,8 +14,10 @@
 # an uncommitted file, a branch origin never had or one rewound past origin's copy runs the tests. On a slow machine (a git whose --version sleeps 0.6 s),
 # --run and make test send the file to test-docker.sh when docker answers, or triple its timeout when not;
 # a nested run, one inside docker, one with SWARM_SLOW_CHECK=off and one under a run's tests skip the check.
-# A Go file under cmd/ selects the Go row's tests, one under internal/merge/
-# or the _poll-cache entry ci_gate_cases_test.sh, merge_asked_test.sh and poll_cache_lock_test.sh beside them, and a marker under bin/ported/ the tests that read the markers. Last,
+# --functions names the bin/ functions and dispatch arms a change reaches,
+# from both sides of the diff, and the functions that run a changed .py; a line in no function, or a
+# .py no function runs, gives full. A Go file under cmd/ selects the Go row's tests, one under internal/merge/
+# or the _poll-cache entry ci_gate_cases_test.sh, merge_asked_test.sh and poll_cache_lock_test.sh beside them. Last,
 # --check-map: it names each unmapped path under bin/, scripts/, commands/, hooks/ and docs/, and each
 # unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test or has a `reach`
 # row, naming the line, and passes the real repo's ls-files.
@@ -157,9 +159,6 @@ check "a change to ci_gate's Go alone selects ci_gate_cases_test.sh, which runs 
 check "a change to the _poll-cache entry alone selects poll_cache_lock_test.sh, which runs its command form and lock, with the merge row's tests, and no other" \
   "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/pollcache.go; ${commit}")" \
   "$(lines tests/ci_gate_cases_test.sh tests/merge_asked_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
-check "a marker under bin/ported/ selects the tests that read the markers, binary_dispatch_test.sh and the port list tests, and no other" \
-  "$(sel "mkdir -p bin/ported && : > bin/ported/x; ${commit}")" \
-  "$(lines tests/doc_check_test.sh tests/skill_test.sh tests/port_names_test.sh tests/events_test.sh tests/binary_dispatch_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh)"
 check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
 check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
   tests/board_readme_test.sh

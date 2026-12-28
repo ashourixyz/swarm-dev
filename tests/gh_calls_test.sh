@@ -224,29 +224,17 @@ mkdir -p "${NB}/copy"; cp -R "${REPO}/bin" "${NB}/copy/"
 nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
 check "no binary (an installed copy before its fetch): the same, with no download or build" \
   "${rc}|${out}|${err}|${calls}|$([[ -e "${NB}/log" ]] && echo logged || echo "no log")" "5|$(printf 'args: pr view 7\nhello')|stub stderr|pr view 7|no log"
-# A binary at <root>/swarm older than bin/ported/_gh-shim, built before the entry existed: it would say
-# it has no such command and exit 2 on every call, so it is never run. The control: the same stub newer
-# than the marker is run, so the layout reaches the binary.
-printf '#!/bin/sh\necho "binary ran" >> "%s"\necho "swarm: the binary has no command '"'"'_gh-shim'"'"'" >&2\nexit 2\n' "${NB_CALLS}" > "${NB}/copy/swarm"
-chmod +x "${NB}/copy/swarm"; touch -t 200001010000 "${NB}/copy/swarm"
-nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
-check "a binary older than bin/ported/_gh-shim is never run: the real gh runs, as with none" \
-  "${rc}|${out}|${err}|${calls}|$([[ -e "${NB}/log" ]] && echo logged || echo "no log")" "5|$(printf 'args: pr view 7\nhello')|stub stderr|pr view 7|no log"
-touch "${NB}/copy/swarm"; touch -t 200001010000 "${NB}/copy/bin/ported/_gh-shim"
-nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
-check "the control: that binary newer than the marker is run" "${rc}|${calls}" "2|binary ran"
 # The lean ghshim binary beside the swarm binary runs in its entry's place, given the shim's path and gh's
-# args; one older than bin/ported/_gh-shim is never run, and the swarm binary's entry runs instead. Each
-# stub logs which ran and with what.
+# args; with none there the swarm binary's entry runs. Each stub logs which ran and with what.
 printf '#!/bin/sh\necho "ghshim $*" >> "%s"\n' "${NB_CALLS}" > "${NB}/copy/ghshim"
 printf '#!/bin/sh\necho "swarm $*" >> "%s"\n' "${NB_CALLS}" > "${NB}/copy/swarm"
-chmod +x "${NB}/copy/ghshim" "${NB}/copy/swarm"; touch "${NB}/copy/bin/ported/_gh-shim"; touch -t 203001010000 "${NB}/copy/swarm" "${NB}/copy/ghshim"
+chmod +x "${NB}/copy/ghshim" "${NB}/copy/swarm"
 nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
 check "the ghshim beside the swarm binary runs, given the shim's path and gh's args" "${calls}" "ghshim ${NB}/copy/bin/gh-shim/gh pr view 7"
-touch -t 200001010000 "${NB}/copy/ghshim"
+rm -f "${NB}/copy/ghshim"
 nobin "${NB}/copy/bin/gh-shim" -u SWARMDEV_BIN
-check "a ghshim older than bin/ported/_gh-shim is never run: the swarm binary's entry runs" "${calls}" "swarm _gh-shim ${NB}/copy/bin/gh-shim/gh pr view 7"
-rm -f "${NB}/copy/ghshim" "${NB}/copy/swarm"
+check "with no ghshim beside it, the swarm binary's entry runs" "${calls}" "swarm _gh-shim ${NB}/copy/bin/gh-shim/gh pr view 7"
+rm -f "${NB}/copy/swarm"
 # A bare SWARMDEV_BIN names the file binary_find checked in the cwd, never a PATH lookup: a namesake
 # first on PATH is never run.
 mkdir -p "${NB}/cwd" "${NB}/namesake"

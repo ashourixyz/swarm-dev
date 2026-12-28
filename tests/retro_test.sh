@@ -158,8 +158,6 @@ withbin="$(retro_c)" && rc=0 || rc=$?
 check "with no fixture marker and every section passing, retro exits 0" "${rc}" 0
 check "and it runs every list, each a Go section, in name order" "$(grep '^## ' <<< "${withbin}" | tr '\n' ' ')" \
   "## findings ## incidents ## memories ## reaped ## recurring "
-# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for retro.
-load_only_bin "${missing}"
 nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
 check "a missing binary prints only the binary's line, as retro runs in the binary" "${nobin}" \
   "swarm: binary: SWARMDEV_BIN names '${missing}', which is not a file"

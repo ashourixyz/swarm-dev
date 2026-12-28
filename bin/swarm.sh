@@ -1,36 +1,16 @@
 #!/usr/bin/env bash
 # swarm.sh — run agents in herdr panes so every one can be watched.
-# Its usage is cmd/swarm/usage.txt, which the binary prints for no command or an unknown one.
 #
-# The project is, first match wins: $SWARM_PROJECT; the nearest directory up from here with
-# .claude/swarm/config (mapped to the main checkout when it is in a git worktree); the main checkout
-# of the git repo you are in. With SWARM_FORBID_PROJECT naming a directory (the test runner and
-# tests/test_helpers.sh name the checkout the tests run from), that project and its worktrees are refused.
-# Settings live in .claude/swarm/config (see config below). Must run
-# inside herdr (HERDR_ENV=1). An epic gets a tab named for it: the conductor's pane, then a pane per
-# story, each named. A story outside any epic gets its own tab. Tabs hold at most four panes (a 2x2
-# grid); a fifth agent opens "<tab>-2", and so on, so no pane gets too small to follow.
+# This file finds the swarm binary for the copy of the plugin it sits in and execs it. The commands, the
+# project, its settings and the usage (cmd/swarm/usage.txt) are the binary's: cmd/swarm. Only version and
+# update do more here, as each must say something in a copy that has no binary yet. It starts no program
+# itself: bin/lib/binary.sh starts find and go build in a git checkout, xattr on macOS, and what a fetch
+# needs in an installed copy with no binary. It must run on macOS's bash 3.2.
 set -euo pipefail
 
-# die <message> — stop. No event is logged for it: the binary logs each command it runs (cmd/swarm's mainLogged).
-die() { echo "swarm: $*" >&2; exit 1; }
-
-# wait-pr's exit 1 means a check is red, and dropped-lines' that base lines were dropped, so a die before
-# dispatch execs the binary, such as a bad config line, no binary or no swarm project,
-# exits 2. The binary's own exit code is final: no trap runs after the exec.
-if [[ "${1:-}" == wait-pr || "${1:-}" == dropped-lines ]]; then
-  trap 'rc=$?; [[ ${rc} -eq 0 ]] || exit 2' EXIT
-fi
-
-# SWARM_SLEEP_SCALE multiplies the fixed sleeps (default 1, make test sets 0.01). It is checked
-# here, before anything runs: a bad one found at its first sleep would stop a command halfway, after a
-# merge, a started agent or a started codex. At least 0.001, so the shortest of them (1 s) still
-# sleeps a millisecond: 0, or a scale that rounds to it, would make a poll loop a busy one.
-awk -v k="${SWARM_SLEEP_SCALE:-1}" 'BEGIN { exit !(k ~ /^[0-9]*\.?[0-9]+$/ && k + 0 >= 0.001) }' \
-  || die "SWARM_SLEEP_SCALE: '${SWARM_SLEEP_SCALE}' is not a number of at least 0.001"
-
-# The framework itself: this script's repo, whose docs/method.md the briefs point at.
-SWARM_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# The plugin's root: the folder above this file's.
+case "${BASH_SOURCE[0]}" in */*) SWARM_HOME="${BASH_SOURCE[0]%/*}/.." ;; *) SWARM_HOME=.. ;; esac
+SWARM_HOME="$(cd "${SWARM_HOME}" && pwd)"
 
 # plugin_id <plugin root> — set PLUGIN, the plugin's ID in Claude Code (<plugin>@<marketplace>), and
 # MARKETPLACE, the marketplace it was installed from, from <root>'s path. Claude Code installs a plugin
@@ -158,182 +138,34 @@ case "${1:-}" in
     exec "${update_bin}" update "${PLUGIN}" "${MARKETPLACE}" "${PLUGIN_CACHED}" "${SWARM_UPDATE_WAIT:-}" ;;
 esac
 
-# Every other call, inside a project or not, first makes sure an installed copy has its checked binary
-# (binary_ensure). When it cannot, its one line is the call's last: no command's bash runs.
-binary_ensure "${SWARM_HOME}" || exit 1
+# no_binary — what a call exits with when there is no binary to run. wait-pr's exit 1 says a check is red,
+# and dropped-lines' that base lines were dropped, so those two exit 2.
+no_binary=1
+case "${1:-}" in wait-pr|dropped-lines) no_binary=2 ;; esac
 
-# main_checkout <dir> — <dir> as it sits in its repo's main checkout, so a worktree resolves to the
-# same project as the checkout it came from. Fails when <dir> is not in a git repo.
-main_checkout() {
-  local common top rel
-  common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 1
-  top="$(git -C "$1" rev-parse --show-toplevel)"
-  rel="${1#"${top}"}"
-  echo "$(dirname "${common}")${rel}"
-}
+# An installed copy first gets its checked binary, whose one line is the call's last when it cannot.
+binary_ensure "${SWARM_HOME}" || exit "${no_binary}"
+bin="$(binary_exe 2>&1)" || { echo "swarm: ${bin}" >&2; exit "${no_binary}"; }
 
-find_project() {
-  local d
-  if [[ -n "${SWARM_PROJECT:-}" ]]; then
-    (cd "${SWARM_PROJECT}" 2>/dev/null && pwd -P) || die "SWARM_PROJECT ${SWARM_PROJECT} is not a directory"
-    return
-  fi
-  d="$(pwd -P)"
-  while [[ "${d}" != / ]]; do
-    if [[ -f "${d}/.claude/swarm/config" ]]; then
-      main_checkout "${d}" || echo "${d}"
-      return
-    fi
-    d="$(dirname "${d}")"
-  done
-  main_checkout "$(pwd -P)" || die "not in a swarm project: no .claude/swarm/config above here and not in a git repo"
-}
-
-PROJECT_DIR="$(find_project)"
-# A test names the checkout it runs from in SWARM_FORBID_PROJECT (scripts/test.sh and tests/test_helpers.sh
-# set it to the main checkout): swarm.sh refuses to act on that project, named directly (a cd into it,
-# SWARM_PROJECT) or through a worktree of it (SWARM_PROJECT naming the worktree, which find_project
-# takes as given, so its main checkout is compared too). The hooks' own event lines (hooks/merge-guard.sh
-# through the binary's _guard, hooks/lead-stop.sh through its _lead-stop) are not swarm.sh calls; each entry
-# checks it itself and writes no line there.
-if [[ -n "${SWARM_FORBID_PROJECT:-}" ]]; then
-  forbid_dir="$(cd "${SWARM_FORBID_PROJECT}" 2>/dev/null && pwd -P)" || forbid_dir=""
-  forbid_main="$(main_checkout "${PROJECT_DIR}" 2>/dev/null)" || forbid_main=""
-  [[ -z "${forbid_main}" ]] || forbid_main="$(cd "${forbid_main}" 2>/dev/null && pwd -P)" || forbid_main=""
-  if [[ -n "${forbid_dir}" ]] && [[ "$(cd "${PROJECT_DIR}" && pwd -P)" == "${forbid_dir}" || "${forbid_main}" == "${forbid_dir}" ]]; then
-    die "SWARM_FORBID_PROJECT: ${PROJECT_DIR} is the checkout the tests run from, or a worktree of it; a test cd's into a project of its own, or names one in SWARM_PROJECT"
-  fi
-  unset forbid_dir forbid_main
-fi
-CONFIG_FILE="${PROJECT_DIR}/.claude/swarm/config"
-
-# Settings and the project's config: load_settings and load_config, which run as the file is sourced.
-# shellcheck source=bin/lib/config.sh
-source "${SWARM_HOME}/bin/lib/config.sh"
-
-# abs_path <path> — <path>, relative to the project dir unless it is absolute.
-abs_path() { if [[ "$1" == /* ]]; then echo "$1"; else echo "${PROJECT_DIR}/$1"; fi; }
-# board_rel — the board's path from the project root with a trailing /, empty for a board at the root
-# (a board outside the repo gives its full path, with the /).
-board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }
-# shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
-BOARD="$(abs_path "${CFG_board_dir}")"
-[[ -d "${BOARD}" ]] && BOARD="$(cd "${BOARD}" && pwd -P)"   # so a board_dir with .. is compared as the real path
-# shellcheck disable=SC2034 # binary_run hands it to the binary as the repos_dir setting (bin/lib/binary.sh)
-{ REPOS_DIR="$(dirname "${PROJECT_DIR}")"; [[ -z "${CFG_repos_dir}" ]] || REPOS_DIR="$(abs_path "${CFG_repos_dir}")"; }
-PROJECT_IS_GIT=0; [[ -e "${PROJECT_DIR}/.git" ]] && PROJECT_IS_GIT=1
-# A builder can change the board in its own PR only when the board is in the project's repo.
-BOARD_IN_REPO=0; [[ ${PROJECT_IS_GIT} == 1 && "${BOARD}/" == "${PROJECT_DIR}/"* ]] && BOARD_IN_REPO=1
-
-STATE_DIR="${PROJECT_DIR}/.swarm/state"
-# Project rules every builder gets after the standard ones: commit trailers, secrets, ADR rules.
-PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
-PANES_PER_TAB=4
-
-# worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
-# shellcheck disable=SC2329 # hld_pr_open calls it
-worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
-
-# ROLE_GROUPS: every role, by group, as internal/policy's table lists them; the binary's policy entry
-# gives each role's model and effort (`binary_run policy <role>`). internal/policy's tests pin the two
-# lists, and its ladder to LADDER_MODELS below, by running bash over this line.
-ROLE_GROUPS="design:epic,epic-review,hld,hld-review,hld-lead planning:survey,lead,skeptic,critic,codex building:code,code-risky,code-sonnet,docs,chore,escalate conducting:conduct,review,review-fallback"
-# BUILDER_ROLES: the building group, the roles that build a story (outcomes, builder_subagent_model),
-# plus LEGACY_BUILDER_ROLES: roles nothing starts now, kept so agents.tsv's past builds still count.
-# They are in neither policy nor the ladder.
-LEGACY_BUILDER_ROLES="verify"
-BUILDER_ROLES="${ROLE_GROUPS#*building:}"; BUILDER_ROLES="${BUILDER_ROLES%% *}"; BUILDER_ROLES="${BUILDER_ROLES//,/ } ${LEGACY_BUILDER_ROLES}"
-
-# LADDER_MODELS: the models a building role runs on, low to high (the policy's). escalate_ladder names
-# some of them, each once and rising, so a step-up never steps down or back; a build on a model below
-# the ladder's first rung (a chore on haiku) steps to it.
-LADDER_MODELS="haiku sonnet opus fable"
-# model_rank <model> — how many of LADDER_MODELS come before <model>; fails for any other model.
-model_rank() {
-  local p=" ${LADDER_MODELS} " w
-  [[ "${p}" == *" $1 "* ]] || return 1
-  read -r -a w <<< "${p%%" $1 "*}"
-  echo "${#w[@]}"
-}
-_rank=-1
-# shellcheck disable=SC2154 # load_config assigns CFG_escalate_ladder and SRC_escalate_ladder with printf -v
-for _m in ${CFG_escalate_ladder//,/ }; do
-  _r="$(model_rank "${_m}")" \
-    || die "${SRC_escalate_ladder}: escalate_ladder: '${_m}' is not one of the models building roles run on (${LADDER_MODELS})"
-  (( _r > _rank )) \
-    || die "${SRC_escalate_ladder}: escalate_ladder: '${_m}' comes after a model as high or higher; name each model once, from low to high, such as sonnet,opus,fable"
-  _rank=${_r}
+# The binary builds its own frame, the project, the board and the settings, from SWARMDEV_HOME
+# (cmd/swarm/main.go's mainBuild). So every SWARMDEV_ name a caller left, such as the frame of a swarm
+# binary that runs this file, goes first. Two stay: SWARMDEV_BIN, the binary a test or a make test names,
+# and SWARMDEV_REPORT_BUDGET, which tests/test_helpers.sh sets for the reports.
+for name in "${!SWARMDEV_@}"; do
+  case "${name}" in SWARMDEV_BIN|SWARMDEV_REPORT_BUDGET) ;; *) unset "${name}" ;; esac
 done
-
-# agent_name <name> — the herdr agent name for anything started or waited on. start_agent and
-# `wait` both map through here, so every caller agrees: lowercase, [a-z0-9_-], starting with a letter, at most AGENT_NAME_MAX characters.
-AGENT_NAME_MAX=32
-agent_name() {
-  local n
-  n=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-')
-  [[ "${n}" =~ ^[a-z] ]] || n="s${n}"
-  printf '%s' "${n:0:${AGENT_NAME_MAX}}"
-}
-
-# shellcheck source=bin/lib/agents.sh
-source "${SWARM_HOME}/bin/lib/agents.sh"
-# shellcheck source=bin/lib/reports.sh
-source "${SWARM_HOME}/bin/lib/reports.sh"
-# shellcheck source=bin/lib/build.sh
-source "${SWARM_HOME}/bin/lib/build.sh"
-# shellcheck source=bin/lib/board.sh
-source "${SWARM_HOME}/bin/lib/board.sh"
-# shellcheck source=bin/lib/merge.sh
-source "${SWARM_HOME}/bin/lib/merge.sh"
-# shellcheck source=bin/lib/lifecycle.sh
-source "${SWARM_HOME}/bin/lib/lifecycle.sh"
-# agent_env's names, each checked for its form by load_config: the binary's _reserved-env
-# (cmd/swarm/story_env.go) names the first reserved one, in one call over them all, made only when
-# agent_env is set, so a board without it starts no binary here.
-# shellcheck disable=SC2154 # load_config assigns both with printf -v
-if [[ -n "${CFG_agent_env}" ]]; then
-  # shellcheck disable=SC2086 # split on purpose: load_config took each name as [A-Z_][A-Z0-9_]*, which globs nothing
-  _key="$(binary_run _reserved-env ${CFG_agent_env})" \
-    || die "${SRC_agent_env}: agent_env: ${_key} is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code"
+# SWARMDEV_DISPATCHED tells the binary this is the command swarm.sh was given, which events.tsv logs.
+export SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_DISPATCHED=1
+# merge's release upgrade (cmd/swarm/merge_tail.go) reads the install plugin_id found, and whether stdin
+# and stderr are terminals, which no Go file may ask.
+if [[ "${1:-}" == merge ]]; then
+  export SWARMDEV_PLUGIN="${PLUGIN}" SWARMDEV_MARKETPLACE="${MARKETPLACE}" SWARMDEV_PLUGIN_CACHED="${PLUGIN_CACHED}" \
+    SWARMDEV_STDIN_TTY="" SWARMDEV_STDERR_TTY=""
+  [[ ! -t 0 ]] || SWARMDEV_STDIN_TTY=1
+  [[ ! -t 2 ]] || SWARMDEV_STDERR_TTY=1
 fi
 
-# Everything runs from dispatch, called on the last line with `exit` beside it: bash reads a
-# script as it executes, so a `git pull` that rewrites this file while an arm below runs would
-# otherwise make it resume reading the new file mid-line.
-# dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
-# (is_ported), runs in the binary in place of this process (binary_exec), inside this frame: the project,
-# the board and the settings are resolved above, and SWARM_FORBID_PROJECT already applies. So a TERM, HUP or
-# INT to swarm.sh's pid or group reaches the binary, its exit code is final, its pid is the one a lock
-# or a ps line names as swarm.sh's (BINARY_EXEC_NAME), and it logs the command's line in events.tsv
-# (cmd/swarm/main.go's mainLogged). Every other name goes to its arm below, and one with no arm, or no
-# name, to the binary, which prints the usage.
-dispatch() {
-  cmd="${1:-}"; shift || true
-  if is_ported "${cmd}"; then
-    case "${cmd}" in
-      # status gets its one argument, NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
-      status) binary_exec status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
-      # tell's (cmd/swarm/findings_goal.go), with the reply the goal asks for.
-      _findings-goal) binary_exec _findings-goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" "$(reply_sentence)" ;;
-      merge) merge_frame ;;   # what its release upgrade takes from bash
-    esac
-    binary_exec "${cmd}" "$@"
-  fi
-  case "${cmd}" in
-    _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
-    _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
-    _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by
-    _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads
-    _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
-    _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
-    *) binary_run "${cmd}" ;;                                     # no command or an unknown one: the binary prints the usage and exits 2
-  esac
-}
-
-# story_items <story file> <heading> — the items under a story's bold **<heading>** line: any text on
-# that line, then the non-blank lines under it, up to the next bold line or markdown heading. The
-# binary's _story-items entry (cmd/swarm/story_readers.go, internal/brief's Items) prints them.
-# shellcheck disable=SC2329 # no bash caller left; tests/diff_fixtures_review_brief.sh reads it from this file
-story_items() { binary_run _story-items "$1" "$2"; }
-
-dispatch "$@"; exit
+# The exec leaves one process, so a signal to swarm.sh's pid or group reaches the binary, and its exit code
+# is final. It runs as swarm.sh, the name every reader of a ps line looks for: the lead's holder check
+# (internal/pidlock's LeadHolder), next's NoWaitCommand and the no-agent busy checks (internal/noagent).
+exec -a swarm.sh "${bin}" "$@"

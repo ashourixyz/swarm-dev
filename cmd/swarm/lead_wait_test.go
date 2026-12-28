@@ -624,9 +624,9 @@ func TestLeadWaitReviewRestartStarts(t *testing.T) {
 	}
 }
 
-// If the form read the backlog conductor's name only from a frame bash's binary_run filled, wait would
-// need BINARY_BACKLOG_ENTRIES to name it, a binary start on every wait; and if it worked the name out
-// other than conductor_name backlog does, its lines would name another agent: this goes red.
+// If the form read the backlog conductor's name only from its frame, wait would need
+// internal/framefields' fieldsBacklogEntries to name it; and if it worked the name out other than
+// `_conductor backlog` does, its lines would name another agent: this goes red.
 func TestLeadWaitBacklogName(t *testing.T) {
 	f := newLeadWaitTestFix(t)
 	f.env = slices.DeleteFunc(f.env, func(kv string) bool { return strings.HasPrefix(kv, frameEnvBacklogConductor+"=") })

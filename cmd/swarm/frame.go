@@ -7,7 +7,6 @@ import (
 	"io"
 	"maps"
 	"math"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,9 +15,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// bin/swarm.sh resolves the project, the board and the settings, then hands them to the binary in these
-// variables, set only for the binary's run. Run with no project handed over, the binary works out the
-// same values itself, under the same names (main.go's mainBuild). Each setting <key> comes as
+// The frame is the project, the board, the settings and what derives from them, by these names. The binary
+// works it out from SWARMDEV_HOME, which bin/swarm.sh sets (main.go's mainBuild), or takes it from its
+// environment when that names a project, as a test that runs the binary alone does. Each setting <key> comes as
 // SWARMDEV_CFG_<key> (its value) and SWARMDEV_SRC_<key> (where the value came from). The binary keeps
 // no list of the keys: it reads every SWARMDEV_CFG_ name it finds.
 const (
@@ -32,10 +31,9 @@ const (
 	envSrcPrefix   = "SWARMDEV_SRC_"
 )
 
-// The report constants and log paths bash holds, handed over in these variables so a ported report reads
-// bash's one copy and derives none of them. Each is set on every run, empty values included, but the
-// backlog conductor's name, which binary_run sets only for the entries bin/lib/binary.sh's
-// BINARY_BACKLOG_ENTRIES names.
+// The report constants and log paths, so a report derives none of them. Every frame sets each, empty values
+// included, but the backlog conductor's name, which only the entries internal/framefields'
+// fieldsBacklogEntries names get.
 const (
 	frameEnvClaudeProjects   = "SWARMDEV_CLAUDE_PROJECTS"   // bin/lib/agents.sh's CLAUDE_PROJECTS
 	frameEnvAgentsLog        = "SWARMDEV_AGENTS_LOG"        // agents.sh's AGENTS_LOG
@@ -51,9 +49,8 @@ const (
 	frameEnvBacklogConductor = "SWARMDEV_BACKLOG_CONDUCTOR" // build.sh's conductor_name backlog
 )
 
-// The paths and limits an agent start reads, as bash holds them, so the Go derives none of them. binary_run
-// sets each on every run, empty values included; read each through its accessor, which fails when the name
-// is unset, as only a run of the binary outside binary_run leaves it.
+// The paths and limits an agent start reads. Every frame sets each, empty values included; read each through
+// its accessor, which fails when the name is unset, as only a frame a test hands over leaves it.
 const (
 	frameEnvStateDir            = "SWARMDEV_STATE_DIR"              // bin/swarm.sh's STATE_DIR
 	frameEnvPaneDir             = "SWARMDEV_PANE_DIR"               // bin/lib/agents.sh's PANE_DIR
@@ -73,9 +70,8 @@ const (
 )
 
 // What the board's writers read, as bash holds it: handover reads the board's paths, and log-finding the
-// finding kind rule. binary_run sets the kind rule on every run, empty values included, and the board's
-// paths wherever bash's board_paths is defined; read each through its accessor, which fails when the name
-// is unset.
+// finding kind rule. Every frame sets them, empty values included; read each through its accessor, which
+// fails when the name is unset.
 const (
 	frameEnvBoardPaths     = "SWARMDEV_BOARD_PATHS"      // bin/lib/merge.sh's board_paths, its lines; empty for a board outside the repo
 	frameEnvFindingKindRE  = "SWARMDEV_FINDING_KIND_RE"  // bin/lib/config.sh's FINDING_KIND_RE
@@ -83,7 +79,7 @@ const (
 )
 
 // What a story's start and its review brief read, as bash holds it (bin/swarm.sh and bin/lib/build.sh):
-// binary_run sets each on every run, empty values included; read each
+// every frame sets each, empty values included; read each
 // through its accessor, which fails when the name is unset, and for the two numbers when the value is no
 // whole number.
 const (
@@ -93,7 +89,7 @@ const (
 )
 
 // The two merge numbers the review brief quotes (internal/brief's Handoff), as bash holds the bare constants: never
-// SWARM_MERGE_CI_SECONDS, which is merge's own wait. binary_run sets each on every run, empty values
+// SWARM_MERGE_CI_SECONDS, which is merge's own wait. Every frame sets each, empty values
 // included; read each through its accessor, which fails when the name is unset or the value is no whole number.
 const (
 	frameEnvMergeCISeconds  = "SWARMDEV_MERGE_CI_SECONDS"  // bin/lib/merge.sh's MERGE_CI_SECONDS
@@ -101,7 +97,7 @@ const (
 )
 
 // What close and step-up read, as bash holds it and keeps it (the close waiter, its start and step-up's exit
-// statuses): binary_run sets each on every run, empty values included; read each through its accessor, which
+// statuses): every frame sets each, empty values included; read each through its accessor, which
 // fails when the name is unset, for CLOSE_IDLE_POLL when the value is no number of seconds, and for the other
 // four numbers when it is no whole number.
 const (
@@ -114,7 +110,7 @@ const (
 )
 
 // What restart reads, as bash holds it and keeps it (manual_mark writes the marks, and the release reads
-// herdr's list within the wait): binary_run sets each on every run, empty values included; read each
+// herdr's list within the wait): every frame sets each, empty values included; read each
 // through its accessor, which fails when the name is unset, and for HERDR_LIST_WAIT when the value is no
 // whole number.
 const (
@@ -130,8 +126,8 @@ type setting struct {
 	key, value, source string
 }
 
-// frame is what bin/swarm.sh hands the binary, or what main.go's mainBuild built. project is empty when
-// no frame was handed over and the entry needs none.
+// frame is what main.go's mainBuild built, or what a test handed over. project is empty when the entry
+// needs none and none was handed over.
 type frame struct {
 	home, project, board string
 	boardRel             string    // the board's path from the project root, with a trailing /; empty for a board at the root, the full path for one outside the repo
@@ -142,32 +138,31 @@ type frame struct {
 	findingReviewers, builderRoles, agentKinds, noAgentStarts      string
 	agentNameMax, ghCache                                          string
 	backlog                                                        string            // read it through backlogConductor
-	backlogSet                                                     bool              // binary_run set SWARMDEV_BACKLOG_CONDUCTOR, even empty
+	backlogSet                                                     bool              // the frame sets SWARMDEV_BACKLOG_CONDUCTOR, even empty
 	env                                                            map[string]string // the environment with the frame's values in it, which the start fields' accessors read
 }
 
 // backlogConductor is the backlog conductor's agent name, as bash's conductor_name backlog gives it.
-// Working it out starts one more binary run (_conductor backlog), so binary_run does it only for the entries
-// BINARY_BACKLOG_ENTRIES in bin/lib/binary.sh names, and leaves it unset for every other entry. It
+// Only the entries internal/framefields' fieldsBacklogEntries names get it, and it is unset for every other. It
 // fails when the name is unset, so an entry that reads it and is missing from that list dies at once,
 // in place of reading an empty name.
 func (f frame) backlogConductor() (string, error) {
 	if !f.backlogSet {
-		return "", errors.New(frameEnvBacklogConductor + " is unset: bin/lib/binary.sh's binary_run sets it only for the entries BINARY_BACKLOG_ENTRIES names, so add this entry there")
+		return "", errors.New(frameEnvBacklogConductor + " is unset: internal/framefields sets it only for the entries fieldsBacklogEntries names, so add this entry there")
 	}
 	return f.backlog, nil
 }
 
-// frameStartField is the frame field name as binary_run set it, empty included, or an error when it is unset.
+// frameStartField is the frame field name as the frame sets it, empty included, or an error when it is unset.
 func (f frame) frameStartField(name string) (string, error) {
 	v, ok := f.env[name]
 	if !ok {
-		return "", errors.New(name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh")
+		return "", errors.New(name + " is unset: every frame sets it, so run this entry through bin/swarm.sh")
 	}
 	return v, nil
 }
 
-// Each start field's accessor: its value as bash holds it, or an error when binary_run did not set it.
+// Each start field's accessor: its value, or an error when the frame does not set it.
 func (f frame) stateDir() (string, error)        { return f.frameStartField(frameEnvStateDir) }
 func (f frame) paneDir() (string, error)         { return f.frameStartField(frameEnvPaneDir) }
 func (f frame) leadDir() (string, error)         { return f.frameStartField(frameEnvLeadDir) }
@@ -256,7 +251,7 @@ func (f frame) frameWholeField(name string) (int, error) {
 	}
 	n, ok := wholeNumber(v, math.MaxInt)
 	if !ok {
-		return 0, errors.New(name + " is " + strconv.Quote(v) + ", not a whole number: bin/lib/binary.sh's binary_run hands it over as bash holds it")
+		return 0, errors.New(name + " is " + strconv.Quote(v) + ", not a whole number, in the frame handed over")
 	}
 	return n, nil
 }
@@ -408,14 +403,13 @@ func (c *call) eventFields(pairs ...string) {
 // entry is one command the binary runs.
 type entry struct {
 	needsFrame bool // main gives it a frame, built when none was handed over; an entry a hook calls needs none
-	fixture    bool // for the tests only, so no marker under bin/ported/ names it
+	fixture    bool // for the tests only, so _commands leaves it out
 	timed      bool // a run that exits 0 logs its row in .swarm/run-times.tsv (main.go's mainTimed)
 	run        func(c *call) int
 }
 
 // entries is the binary's table, by dispatch name. register fills it, each entry from an init in its
-// own file, so a port adds a file and edits no shared line. Each entry but a fixture has a marker file
-// bin/ported/<name>, which sends bin/swarm.sh's dispatch to the binary.
+// own file, so a port adds a file and edits no shared line.
 var entries = map[string]entry{}
 
 // register adds e to the table as name. It panics when the table already holds name: two files that
@@ -432,11 +426,6 @@ func init() {
 	// The reverse of the bridge: bash runs a _ entry of the binary as it runs one of its own _ arms.
 	register("_wrapper-fixture", entry{needsFrame: true, fixture: true, run: wrapperFixture})
 }
-
-// fixtureBashForms are wrapper-fixture's forms still in bash: a first argument naming one hands the
-// rest to that read-only _ arm of bin/swarm.sh's dispatch through the bridge, as a port hands a form it
-// leaves in bash.
-var fixtureBashForms = []string{"name", "board-rel"}
 
 // fixtureStartForm is wrapper-fixture's first argument that prints the start fields alone (fixtureStartFields).
 const fixtureStartForm = "start-fields"
@@ -456,8 +445,8 @@ const fixtureRestartForm = "restart-fields"
 // fixtureMergeForm is wrapper-fixture's first argument that prints the merge fields alone (fixtureMergeFields).
 const fixtureMergeForm = "merge-fields"
 
-// wrapperFixture is the wrapper's test entry. With a first argument in fixtureBashForms it runs that
-// form in bash (bridge), with fixtureStartForm it prints the start fields alone (fixtureStartFields), and
+// wrapperFixture is the wrapper's test entry. With fixtureStartForm as its first argument it prints the start
+// fields alone (fixtureStartFields), and
 // with fixtureWriterForm the writers' fields alone (fixtureWriterFields), and with fixtureStoryForm the
 // story fields alone (fixtureStoryFields), and with fixtureCloseForm the close fields alone (fixtureCloseFields),
 // and with fixtureMergeForm the merge fields alone (fixtureMergeFields), and with fixtureRestartForm the
@@ -472,9 +461,6 @@ const fixtureMergeForm = "merge-fields"
 //	--fail <code>           exit with code; with --line, fail as die() does
 //	--line <line>           the failure's line
 func wrapperFixture(c *call) int {
-	if len(c.args) > 0 && slices.Contains(fixtureBashForms, c.args[0]) {
-		return c.bridge(c.args[0], c.args[1:]...)
-	}
 	if len(c.args) > 0 && c.args[0] == fixtureStartForm {
 		return fixtureStartFields(c)
 	}
@@ -526,7 +512,7 @@ func wrapperFixture(c *call) int {
 }
 
 // fixtureStartFields prints each start field through its accessor, one `<name> = <value>` line each in
-// binary_run's order, or `<name> unset` where the accessor fails; prompt_timeout_set prints as 1 or 0.
+// this order, or `<name> unset` where the accessor fails; prompt_timeout_set prints as 1 or 0.
 func fixtureStartFields(c *call) int {
 	f := c.frame
 	set, err := f.promptTimeoutSet()

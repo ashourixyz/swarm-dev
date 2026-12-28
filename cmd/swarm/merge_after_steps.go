@@ -59,7 +59,8 @@ func (s mergeAfterSteps) sub(args ...string) *call {
 // Reconcile is `reconcile --pid <pid>` in this process, <pid> the command a retired review agent's pane
 // waits on. It gives reconcile's exit code and its die's first line, "" when it said none, so merge logs
 // reconcile's own line and never takes it for its outcome (readyTellReconcile). Its closes get the
-// backlog conductor's name, which binary_run hands reconcile (BINARY_BACKLOG_ENTRIES) and may not hand merge.
+// backlog conductor's name, which reconcile's frame holds and merge's does not (internal/framefields'
+// fieldsBacklogEntries).
 func (s mergeAfterSteps) Reconcile(pid int) (code int, die string) {
 	args := []string{reconcilePidFlag, strconv.Itoa(pid)}
 	r := *s.c

@@ -32,8 +32,6 @@ run() { (cd "${R}" && env -u HERDR_ENV CLAUDE_PROJECTS_DIR="${C}" bash "${SWARM}
 
 # No binary: _archive runs in it, so the command dies with binary_find's line and copies nothing. A close or a
 # handover goes on past a failing _archive all the same (archive_session; conductor_close_test.sh).
-# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the rest of the call.
-load_only_bin "${dir}/no-such-binary"
 code=0; out="$(SWARMDEV_BIN="${dir}/no-such-binary" run _archive story-a 2>&1)" || code=$?
 check "_archive with no binary fails, naming it" "1|swarm: binary: SWARMDEV_BIN names '${dir}/no-such-binary', which is not a file" "${code}|${out}"
 check "_archive with no binary copies nothing" 0 "$(find "${R}/.swarm" -name '*.jsonl.gz' | wc -l | tr -d ' ')"

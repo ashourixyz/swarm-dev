@@ -338,8 +338,7 @@ check "with a findings log it cannot read, codex gets the prompt with no decline
   "${rc}|$([[ "$(cat "${BIN}/args")" == "${plain}" ]] && echo same || echo differs)|$(has "swarm: cannot read ${P}/.swarm/findings.tsv" "${out}")"
 # The story's items and the security pass are read by the binary too, so with no binary at all the
 # prompt cannot be built: codex-review fails, codex never runs, and the output names the missing
-# binary. load_only_bin's stand-in answers load_settings, which every call runs first, then is gone.
-load_only_bin "${ROOT}/no-such-swarm"
+# binary.
 rm -f "${BIN}/args"
 SWARMDEV_BIN="${ROOT}/no-such-swarm" STORY=s1 PR="${U}" review
 check "with no binary, codex-review fails, codex never runs, and the output has the binary's line" "fails|no|yes" \

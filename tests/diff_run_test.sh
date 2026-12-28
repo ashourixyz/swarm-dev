@@ -152,44 +152,45 @@ else bad "resend_backlog compares clean while a swarm.sh conduct --backlog runs"
 kill "${DECOY}" 2>/dev/null || true; wait "${DECOY}" 2>/dev/null || true
 
 # (2) One change to b at a time.
-# Each change is to status's line in dispatch, which runs the binary in a subshell here, so the change comes
-# after it. The binary writes the run-times row, so a change to that row edits the log after the run
-# (rows <sed script>).
-STATUS_ARM='      status) binary_exec status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
-arm() { printf '      status) ( binary_exec status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ) || exit $?; %s; exit ;;' "$1"; }
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'printf x')"
+# Each change is to the wrapper's exec line: for one command, after <command> <code> runs the binary in a
+# subshell, then <code>, then exits as the binary did. The binary writes the run-times row, so a change to that
+# row edits the log after the run (rows <sed script>).
+EXEC_LINE='exec -a swarm.sh "${bin}" "$@"'
+after() { printf '[[ "${1:-}" != %s ]] || { rc=0; ( %s ) || rc=$?; %s; exit "${rc}"; }; %s' "$1" "${EXEC_LINE}" "$2" "${EXEC_LINE}"; }
+arm() { after status "$1"; }
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'printf x')"
 expect "one byte of stdout" status "status stdout;"
-mutate "${A}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo moved')"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo moved >&2')"
+mutate "${A}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'echo moved')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'echo moved >&2')"
 expect "a stdout line moved to stderr" status "status stderr;status stdout;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'exit 3')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'exit 3')"
 expect "a changed exit code" status "status exit;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm ': > "${PROJECT_DIR}/.swarm/extra"')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm ': > .swarm/extra')"
 expect "one extra file" status "status files;"
-rows() { arm "f=\"\${PROJECT_DIR}/.swarm/run-times.tsv\"; sed '$1' \"\${f}\" > \"\${f}.new\"; mv \"\${f}.new\" \"\${f}\""; }
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(rows 's/\./,/')"
+rows() { arm "f=.swarm/run-times.tsv; sed '$1' \"\${f}\" > \"\${f}.new\"; mv \"\${f}.new\" \"\${f}\""; }
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(rows 's/\./,/')"
 expect "one byte of a file both write (run-times.tsv's seconds, past their mask's shape)" status "status files;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'rm -f "${PROJECT_DIR}/.swarm/run-times.tsv"')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'rm -f .swarm/run-times.tsv')"
 expect "a written file deleted" status "status files;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'rm -f "${CONFIG_FILE}"')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'rm -f .claude/swarm/config')"
 expect "a built file deleted" status "status files;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(rows 's/status/statuz/')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(rows 's/status/statuz/')"
 expect "a run-times.tsv row's command column changed" status "status files;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(rows d)"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(rows d)"
 expect "a run-times.tsv row missing" status "status files;"
 # The call is bash's own, so it writes no .swarm/gh-calls.tsv line: only what the binary starts gets the gh shim.
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'gh api extra > /dev/null 2>&1 || true')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'gh api extra > /dev/null 2>&1 || true')"
 expect "one extra gh call" status "status calls:fg;"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm '"${HERDR_BIN_PATH}" agent list > /dev/null 2>&1 || true')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm '"${HERDR_BIN_PATH}" agent list > /dev/null 2>&1 || true')"
 expect "one extra herdr call" status "status calls:fg;"
 
 # (3) Two different time stamps on one stderr line compare clean; one byte more on that line is red.
-mutate "${A}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo "at 2026-01-01T00:00:00Z: x" >&2')"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo "at 2027-12-31T23:59:59Z: x" >&2')"
+mutate "${A}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'echo "at 2026-01-01T00:00:00Z: x" >&2')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'echo "at 2027-12-31T23:59:59Z: x" >&2')"
 if run 0 "${A}" "${B}" status > "${ROOT}/why"; then ok "a time stamp is masked"; else bad "a time stamp is masked" "$(cat "${ROOT}/why")"; fi
 restore
-mutate "${A}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo "at 2026-01-01T00:00:00Z: x" >&2')"
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo "at 2027-12-31T23:59:59Z: y" >&2')"
+mutate "${A}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'echo "at 2026-01-01T00:00:00Z: x" >&2')"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'echo "at 2027-12-31T23:59:59Z: y" >&2')"
 expect "a one-byte change on a masked time stamp's line" status "status stderr;"
 
 # Fixtures of this test's own, in a's checkout: diff_run.sh loads them by its glob.
@@ -362,7 +363,7 @@ else bad "the run's own paths in a written file compare clean" "$(cat "${ROOT}/w
 # A copy whose swarm.sh status starts 300 sleeps: the run kills its group once it passes --max-procs,
 # and names it. The sleeps' pids are in ${B}/pids, so this checks each is gone, and kills any left
 # (they are in the command's own group, which the EXIT trap's stop_test_group does not reach).
-mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm "for i in \$(seq 300); do sleep 31.5 & echo \$! >> '${B}/pids'; done; wait")"
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm "for i in \$(seq 300); do sleep 31.5 & echo \$! >> '${B}/pids'; done; wait")"
 if run 1 --max-procs 100 "${A}" "${B}" status > "${ROOT}/why" \
   && grep -qE '^RUNAWAY status \(b\): more than 100 processes in its group; killed; it ran: .*sleep 31.5' "${ROOT}/out"; then
   ok "a copy's swarm.sh that forks past --max-procs is killed and named"
@@ -425,11 +426,10 @@ if run 0 "${A}" "${B}" probe_lead_apart > "${ROOT}/why" && grep -qxF "same probe
   if [[ -n "$(opened a)" && -n "$(opened b)" && "$(opened a)" != "$(opened b)" ]]; then ok "fx_test_running_lead compares clean with its sides a second or more apart"
   else bad "fx_test_running_lead compares clean with its sides a second or more apart" "the sides did not start apart: opened '$(opened a)' and '$(opened b)'"; fi
 else bad "fx_test_running_lead compares clean with its sides a second or more apart" "$(cat "${ROOT}/why")"; fi
-# The opened second is the binary's (wait --lead's open story PRs read), which both trees run, so b's dispatch runs
-# wait in a subshell, logged as a's is, then adds a second to each `+` row of .swarm/lead/prs, as a later createdAt would.
-LEAD_LIST='    binary_exec "${cmd}" "$@"'
-# shellcheck disable=SC2016 # b's own bash expands the wrapper's variables
-mutate "${B}" bin/swarm.sh "${LEAD_LIST}" '    if [[ "${cmd}" == wait ]]; then rc=0; ( binary_exec wait "$@" ) || rc=$?; [[ ! -f .swarm/lead/prs ]] || perl -pi -e "s/^(\+ .* )(\d+)\$/\$1 . (\$2 + 1)/e" .swarm/lead/prs; exit "${rc}"; fi; '"${LEAD_LIST}"
+# The opened second is the binary's (wait --lead's open story PRs read), which both trees run, so b's wrapper runs
+# wait in a subshell, then adds a second to each `+` row of .swarm/lead/prs, as a later createdAt would.
+# shellcheck disable=SC2016 # b's own bash expands it
+mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(after wait '[[ ! -f .swarm/lead/prs ]] || perl -pi -e "s/^(\+ .* )(\d+)\$/\$1 . (\$2 + 1)/e" .swarm/lead/prs')"
 expect "fx_test_running_lead with b's PR opened a second later" test_running_lead "test_running_lead files;"
 
 # (9) A fixture's build runs with the command's CLAUDE_CONFIG_DIR and HOME and none of the caller's

@@ -17,8 +17,7 @@
 #     the swarm binary's _gh-shim entry, saying nothing; the fetch exits 0, with one stderr line for a
 #     refused one and none for a missing one.
 #   A wrong checksum, a failing attestation, and an asset attested at another commit than the tag's:
-#     exit 1, one stderr line, no stdout, no <copy>/swarm and no .fetch-* folder, with bin/ported/config
-#     present.
+#     exit 1, one stderr line, no stdout, no <copy>/swarm and no .fetch-* folder.
 #   Two calls whose gh downloads meet at a rendezvous before either publishes: both exit 0.
 #   Two calls whose second mv onto <copy>/swarm is held: at the first's mv <copy>/ghshim is in already;
 #     while the second is held <copy>/swarm runs, and the held mv's
@@ -96,15 +95,13 @@ printf 'board_dir = board\n' > "${P}/.claude/swarm/config"
 # INSTALLS: where each copy goes, laid out as Claude Code's plugin cache (<dir>/plugins/cache/<marketplace>/
 # <plugin>/<version>), as an install with go.mod and cmd/swarm/ fetches only there (binary_source_tree).
 INSTALLS="${ROOT}/plugins/cache/swarm-dev/swarm-dev"
-# copy <dir> [marker...] — a copy of the plugin as an install leaves it: bin/, scripts/build.sh,
-# .claude-plugin/, go.mod, cmd/ and internal/, with no .git; each marker an empty bin/ported/<name>.
+# copy <dir> — a copy of the plugin as an install leaves it: bin/, scripts/build.sh,
+# .claude-plugin/, go.mod, cmd/ and internal/, with no .git.
 copy() {
-  local d="$1" m; shift
+  local d="$1"
   mkdir -p "${d}/scripts"
   cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/go.mod" "${REPO}/cmd" "${REPO}/internal" "${d}/"
   cp "${REPO}/scripts/build.sh" "${d}/scripts/"
-  mkdir -p "${d}/bin/ported"
-  for m in "$@"; do : > "${d}/bin/ported/${m}"; done
 }
 # sw <copy> [NAME=value...] -- <swarm args...> — run <copy>'s swarm.sh from the project, with PATH
 # RUN_PATH (or a PATH= among the names), GH_HOST set and SWARMDEV_BIN unset. Sets out, err and rc.
@@ -263,7 +260,7 @@ check "no ghshim in the release, one left by an earlier fetch: says nothing and 
 clear_logs
 
 # --- A ported _ entry: fetched first, then run with the frame.
-C2="${INSTALLS}/c2"; copy "${C2}" _wrapper-fixture
+C2="${INSTALLS}/c2"; copy "${C2}"
 sw "${C2}" -- _wrapper-fixture a 'b c'
 check "_wrapper-fixture: exits 0, nothing on stderr" "0|" "${rc}|${err}"
 check "_wrapper-fixture: fetched first" yes "$([[ "$(log gh)" == *" release download "* ]] && echo yes || echo no)"
@@ -294,7 +291,7 @@ fails_closed() {
   check "$1: no .fetch-* folder" "" "$(temps "$2")"
 }
 # --- A wrong checksum.
-C4="${INSTALLS}/c4"; copy "${C4}" config
+C4="${INSTALLS}/c4"; copy "${C4}"
 fetch_release "${F}" "${ASSET}" "${SUMS}" "${SHIM}" || exit 1   # a good shim, which the swarm binary's failure keeps out
 printf '%s  %s\n' "$(printf '%064d' 0)" "${ASSET}" "$(fetch_sum "${F}/release/${SHIM}")" "${SHIM}" > "${F}/release/${SUMS}"
 sw "${C4}" -- config
@@ -303,7 +300,7 @@ check "a wrong checksum: the line says so" yes "$([[ "${err}" == "binary: the SH
 check "a wrong checksum: no attestation was asked for" 0 "$(grep -c ' attestation ' <<< "$(log gh)" || true)"
 fetch_release "${F}" "${ASSET}" "${SUMS}"
 # --- A failing attestation.
-C5="${INSTALLS}/c5"; copy "${C5}" config
+C5="${INSTALLS}/c5"; copy "${C5}"
 : > "${F}/stub/attest.fail"
 sw "${C5}" -- config
 fails_closed "a failing attestation" "${C5}"
@@ -314,7 +311,7 @@ clear_logs
 # --- An asset attested at another commit than the tag's: another release's signed binary under this
 # release's name, its sum in SHA256SUMS, as the real-release check uploaded one.
 OTHER_COMMIT=e8ffb92e936e0b82d23fd821f88a6a7889ceed04
-C_OTHER="${INSTALLS}/c-at"; copy "${C_OTHER}" config
+C_OTHER="${INSTALLS}/c-at"; copy "${C_OTHER}"
 printf '%s\n' "${OTHER_COMMIT}" > "${F}/stub/attested"
 sw "${C_OTHER}" -- config
 fails_closed "attested at another commit" "${C_OTHER}"

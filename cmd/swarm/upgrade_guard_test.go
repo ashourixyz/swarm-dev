@@ -23,7 +23,7 @@ const upgradeGuardWorker = "upgrade-guard-worker"
 const upgradeGuardBinVar = "UPGRADE_GUARD_TEST_BIN"
 
 // upgradeGuardStub is a bin/swarm.sh that execs the test binary in its own process with its
-// arguments, as dispatch does, so the guard's parent is the worker that started it.
+// arguments, as the real one does, so the guard's parent is the worker that started it.
 const upgradeGuardStub = "#!/bin/sh\nexec \"$" + upgradeGuardBinVar + "\" \"$@\"\n"
 
 // upgradeGuardSettle is how long a test waits for a guard it started to be past Go's start, with its
@@ -235,7 +235,7 @@ func TestUpgradeGuardThroughSwarmShHasTheWorkerAsItsParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = signalsKillGroup(guard) })
-	// binary_exec runs the binary with argv[0] swarm.sh (BINARY_EXEC_NAME), where bash's own line names bash.
+	// bin/swarm.sh's exec runs the binary with argv[0] swarm.sh, where bash's own line names bash.
 	upgradeGuardRuns(t, guard, "swarm.sh "+upgradeGuardName+" "+strconv.Itoa(os.Getpid()))
 	if ppid := upgradeGuardPs(guard, "ppid"); ppid != strconv.Itoa(os.Getpid()) {
 		t.Errorf("the guard's parent is %q; want the worker, %d", ppid, os.Getpid())

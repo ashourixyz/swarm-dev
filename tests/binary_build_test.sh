@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# binary_build_test.sh — in a git checkout of the plugin with SWARMDEV_BIN unset, a ported command runs a
+# binary_build_test.sh — in a git checkout of the plugin with SWARMDEV_BIN unset, swarm.sh runs a
 # binary built from the checkout's tree (binary_path in bin/lib/binary.sh). Each case runs swarm.sh
-# config from a copy of the tree with git init and one commit, holding the marker bin/ported/config and
+# config from a copy of the tree with git init and one commit, holding
 # a cmd/swarm/main.go of the test's own that prints a word, with a go wrapper first on PATH that logs each
-# call. The first call builds and prints the word; a .go or .txt file under cmd/ or internal/, or go.mod,
-# newer than the binary rebuilds it; a call with nothing newer builds nothing and leaves the binary's inode and
+# call. The first call builds and prints the word; a .go or .txt file under cmd/ or internal/, a
+# setting file in bin/settings/, or go.mod, newer than the binary rebuilds it; a call with nothing newer builds nothing and leaves the binary's inode and
 # mtime as they were, and so does a newer file under .swarm/ or docs/ alone. SWARMDEV_BIN set runs the
 # file it names and builds nothing. A main.go that does not compile exits non-zero with Go's error, prints
 # no word and leaves the old binary as it was. A tree with cmd/ghshim builds the gh shim's lean binary
@@ -53,20 +53,19 @@ main_go() {
   local f="$1/cmd/swarm/main.go"
   case "$2" in
     raw:*) printf '%s\n' "${2#raw:}" > "${f}" ;;
-    *) stub_main_go "$2" "${SWARMDEV_BIN}" > "${f}" ;;
+    *) stub_main_go "$2" > "${f}" ;;
   esac
 }
-# checkout <dir> <word> — a copy of the plugin with the config marker, a main.go printing <word>, a .go
+# checkout <dir> <word> — a copy of the plugin with a main.go printing <word>, a .go
 # file under internal/, files under docs/ and .swarm/, git init and one commit, its sources dated OLD.
 checkout() {
   local d="$1"
   mkdir -p "${d}/cmd/swarm" "${d}/internal/stub" "${d}/docs" "${d}/.swarm"
   cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/.gitignore" "${REPO}/go.mod" "${d}/"; copy_lists "${REPO}" "${d}"
-  mkdir -p "${d}/bin/ported"; : > "${d}/bin/ported/config"
   main_go "${d}" "$2"
   printf 'package stub\n' > "${d}/internal/stub/stub.go"; echo usage > "${d}/cmd/swarm/usage.txt"
   echo note > "${d}/docs/note.md"; echo log > "${d}/.swarm/x.log"
-  touch -t "${OLD}" "${d}/go.mod" "${d}/cmd/swarm/main.go" "${d}/cmd/swarm/usage.txt" "${d}/internal/stub/stub.go"
+  touch -t "${OLD}" "${d}/go.mod" "${d}/cmd/swarm/main.go" "${d}/cmd/swarm/usage.txt" "${d}/internal/stub/stub.go" "${d}"/bin/settings/*
   git init -q "${d}"
   git -C "${d}" add -A
   git -C "${d}" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m init
@@ -120,9 +119,10 @@ check "newer .swarm/ and docs/ files: prints two" "0|two" "${rc}|${out}"
 check "newer .swarm/ and docs/ files: no build" 2 "$(builds)"
 check "newer .swarm/ and docs/ files: the binary is unchanged" "${was}" "$(stamp "${B}")"
 
-# A newer .go file under internal/, a newer .txt under cmd/ (the usage it embeds), or a newer go.mod, rebuilds.
+# A newer .go file under internal/, a newer .txt under cmd/ (the usage it embeds), a newer setting file (it
+# embeds those too), or a newer go.mod, rebuilds.
 n=2
-for f in internal/stub/stub.go cmd/swarm/usage.txt go.mod; do
+for f in internal/stub/stub.go cmd/swarm/usage.txt bin/settings/010-board_dir go.mod; do
   touch -t "${NEW}" "${C}/${f}"
   sw "${C}" "${GOPATH_RUN}"
   n=$((n + 1))
@@ -132,9 +132,7 @@ for f in internal/stub/stub.go cmd/swarm/usage.txt go.mod; do
 done
 
 # SWARMDEV_BIN set in the checkout, with a newer .go file: the named binary runs, and nothing builds.
-# It hands load_settings' _settings-load to make test's binary, as stub_main_go's stub does.
-# shellcheck disable=SC2016 # the $1 and $@ are the stand-in script's own
-printf '#!/bin/sh\n[ "$1" = _settings-load ] && exec "%s" "$@"\necho named\n' "${SWARMDEV_BIN}" > "${ROOT}/named"; chmod +x "${ROOT}/named"
+printf '#!/bin/sh\necho named\n' > "${ROOT}/named"; chmod +x "${ROOT}/named"
 touch -t "${NEW}" "${C}/cmd/swarm/main.go"
 sw "${C}" "${GOPATH_RUN}" "SWARMDEV_BIN=${ROOT}/named"
 check "SWARMDEV_BIN set: the named binary runs" "0|named" "${rc}|${out}"

@@ -1,22 +1,13 @@
 package policy
 
 import (
-	"context"
 	"errors"
-	"os/exec"
-	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
-	"time"
 )
 
 // policyDefaults are the settings as bin/settings/ ships them: min_model sonnet, risky_effort xhigh,
 // fallback_reviewer empty.
 var policyDefaults = Settings{MinModel: "sonnet", RiskyEffort: "xhigh"}
-
-// policyBashTimeout bounds the one bash run TestRolesMatchBash makes.
-const policyBashTimeout = 30 * time.Second
 
 // If a role's program, model or effort changes, or a role is dropped or added without its line here,
 // this goes red. The lines are written out here, not read from the table, so a change there shows.
@@ -95,38 +86,5 @@ func TestLineRefusals(t *testing.T) {
 			err.Error() != "min_model is '"+m+"', not one of haiku sonnet opus fable" {
 			t.Errorf("Line(code) with min_model %q = %q, %v; want no line and the min_model error", m, line, err)
 		}
-	}
-}
-
-// If the Go role list and bin/swarm.sh's ROLE_GROUPS (which BUILDER_ROLES comes from) part, in name
-// or order, or the Go ladder and LADDER_MODELS do, this goes red. bash itself evaluates the two lines
-// and drops each group's name, so the lists compared are the values bash holds.
-func TestRolesMatchBash(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("no bash")
-	}
-	script, err := filepath.Abs(filepath.Join("..", "..", "bin", "swarm.sh"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), policyBashTimeout)
-	defer cancel()
-	// Each is one line of bin/swarm.sh: a split one fails the eval or leaves its variable unset.
-	cmd := exec.CommandContext(ctx, "bash", "-c", `set -eu
-eval "$(grep -E '^(ROLE_GROUPS|LADDER_MODELS)=' "$1")"
-r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; echo "${r//,/ }"; echo "${LADDER_MODELS}"`, "_", script)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("bash over %s: %v\n%s", script, err, out)
-	}
-	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("bash printed %d lines, want the roles and LADDER_MODELS: %q", len(lines), out)
-	}
-	if bash := strings.Fields(lines[0]); !slices.Equal(Roles(), bash) {
-		t.Errorf("the Go roles:\n%q\nbin/swarm.sh's ROLE_GROUPS:\n%q", Roles(), bash)
-	}
-	if bash := strings.Fields(lines[1]); !slices.Equal(ladder, bash) {
-		t.Errorf("the Go ladder:\n%q\nbin/swarm.sh's LADDER_MODELS:\n%q", ladder, bash)
 	}
 }

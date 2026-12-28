@@ -194,9 +194,9 @@ func newLeadWaitWire(c *call, sigs <-chan leadwait.Signal) (*leadWaitWire, error
 	if w.state, err = c.frame.stateDir(); err != nil {
 		return nil, err
 	}
-	// binary_run hands the backlog conductor's name only to BINARY_BACKLOG_ENTRIES, and every wait form
-	// would pay a binary start for it there: so the form works it out itself (conductor_name backlog's rule),
-	// for its own steps and the entries it runs in-process.
+	// The frame holds the backlog conductor's name only for internal/framefields' fieldsBacklogEntries,
+	// which wait is not among: so the form works it out itself (conductor_name backlog's rule), for its own
+	// steps and the entries it runs in-process.
 	if !c.frame.backlogSet {
 		c.frame.backlog, c.frame.backlogSet = conductor.Name(c.frame.project, leadWaitBacklog), true
 	}

@@ -85,7 +85,7 @@ fx_frame_forbid() {
 # Every other stop, each on config, wait-pr and dropped-lines, as those two exit 2 on a frame die (their
 # EXIT trap) and the rest exit 1: a SWARM_SLEEP_SCALE that is no number, a folder that is no project,
 # SWARM_PROJECT naming no folder, and a config line with no =. Then an unknown command outside a project,
-# which stops there and prints no usage, and version, which checks the scale before it looks anything up.
+# which stops there and prints no usage, and version, which needs no project, with a scale no wait takes.
 # shellcheck disable=SC2016 # the inner bash expands them
 fx_frame_stops() {
   frame_project proj "merge = agent"

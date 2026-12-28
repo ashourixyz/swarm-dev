@@ -11,10 +11,7 @@
 # beside it (BINARY_SHIM_NAME), or with none there the swarm binary's entry, with its own path and gh's
 # arguments, so the shim is the process the caller started, with its stdin, and gets its signals. An
 # installed copy has no ghshim when its release held none or the download failed a check, as binary.sh
-# then installs none. It starts no process before the shim. A binary older than bin/ported/_gh-shim was built before the
-# switch (a swarm binary then had no _gh-shim entry and would fail every call with exit 2), so it counts
-# as none; one SWARMDEV_BIN names, and the ghshim beside it, are taken as they are, as a copied tree's
-# marker is newer than them.
+# then installs none. It starts no process before the shim.
 #
 # With no binary it runs the real gh alone, with the caller's PATH: no log line, no conditional read, no
 # download and no build. It keeps the shim's two rules there, in builtins. gh runs with CLAUDECODE,
@@ -33,12 +30,10 @@ root="${here}/../.."
 bin=""
 # shellcheck source=bin/lib/binary.sh
 if [[ -f "${root}/bin/lib/binary.sh" ]] && source "${root}/bin/lib/binary.sh" 2>/dev/null \
-  && bin="$(binary_find "${root}" 2>/dev/null)" \
-  && { [[ -n "${SWARMDEV_BIN+set}" ]] || ! [[ "${root}/bin/ported/_gh-shim" -nt "${bin}" ]]; }; then
+  && bin="$(binary_find "${root}" 2>/dev/null)"; then
   [[ "${bin}" == */* ]] || bin="./${bin}"   # a bare SWARMDEV_BIN is the file binary_find checked here, never a PATH lookup
   lean="${bin%/*}/${BINARY_SHIM_NAME}"
-  if [[ -f "${lean}" && -x "${lean}" ]] \
-    && { [[ -n "${SWARMDEV_BIN+set}" ]] || ! [[ "${root}/bin/ported/_gh-shim" -nt "${lean}" ]]; }; then
+  if [[ -f "${lean}" && -x "${lean}" ]]; then
     exec "${lean}" "${self}" "$@"
   fi
   exec "${bin}" _gh-shim "${self}" "$@"

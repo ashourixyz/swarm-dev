@@ -147,18 +147,6 @@ rate_backoff() {
   RATE_TIMES=${times} RATE_WAIT=${wait} RATE_SAID=${said}
 }
 
-# merge_frame — export what merge's release upgrade (cmd/swarm/merge.go, the binary's _release-upgrade
-# in process) takes from bash, for the binary that dispatch execs: the install plugin_id read (PLUGIN,
-# MARKETPLACE and PLUGIN_CACHED), upgrade_path's PATH, and 1 or empty for [[ -t 0 ]] and [[ -t 2 ]],
-# which no Go file may ask.
-merge_frame() {
-  export SWARMDEV_PLUGIN="${PLUGIN}" SWARMDEV_MARKETPLACE="${MARKETPLACE}" SWARMDEV_PLUGIN_CACHED="${PLUGIN_CACHED}" \
-    SWARMDEV_STDIN_TTY="" SWARMDEV_STDERR_TTY="" SWARMDEV_UPGRADE_PATH
-  SWARMDEV_UPGRADE_PATH="$(upgrade_path)"
-  [[ ! -t 0 ]] || SWARMDEV_STDIN_TTY=1
-  [[ ! -t 2 ]] || SWARMDEV_STDERR_TTY=1
-}
-
 # plugin_repo — this plugin's GitHub repo, owner/name in lower case, from plugin.json's repository: a
 # string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git. The
 # binary's _reader plugin-repo reads it (cmd/swarm/reader_plugin.go, the rules in internal/plugin's

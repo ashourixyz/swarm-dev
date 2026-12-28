@@ -213,16 +213,10 @@ func checkBoardSh(t *testing.T, path string) int {
 }
 
 // comparePrelude is what the harness sources before the bash: a die that prints and exits as bash's
-// does outside a logged command, and what bin/lib/binary.sh's binary_run needs, board_rel (as
-// bin/swarm.sh has it), BOARD_IN_REPO (0, as swarm.sh sets it for a project that is no git checkout, as
-// each temp project is) and CONFIG_KEYS (none: the readers it starts read no setting). It is the test's
-// own, so the test reads nothing of bin/swarm.sh.
+// does outside a logged command, and binary_run, with which board.sh's readers start the binary in the
+// frame's project and board. It is the test's own, so the test reads nothing of bin/swarm.sh.
 const comparePrelude = `die() { echo "swarm: $*" >&2; exit 1; }
-board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }
-DIE_FILE=""
-DIE_LEVEL=-1
-BOARD_IN_REPO=0
-CONFIG_KEYS=""
+binary_run() { SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" "${SWARMDEV_BIN}" "$@"; }
 `
 
 // writePrelude writes comparePrelude into tmp and returns its path.
@@ -499,8 +493,8 @@ func goAnswer(gone int) func(out []byte, printed bool, err error) answer {
 }
 
 // runHarness runs the spec in one bash process (harnessRun), stopped at harnessBudget so go test's
-// own deadline does not fire first, and logs how long each pass took. The harness sources root's
-// bin/lib/binary.sh, whose binary_run starts bin (SWARMDEV_BIN), with SWARM_HOME root.
+// own deadline does not fire first, and logs how long each pass took. The prelude's binary_run starts
+// bin (SWARMDEV_BIN), with SWARM_HOME root.
 func runHarness(t *testing.T, bash, root, bin, prelude, boardSh, spec, tmp string) {
 	t.Helper()
 	// The test reads the harness and runs that copy, so go test's cache keys on it: bash's own reads
@@ -513,8 +507,7 @@ func runHarness(t *testing.T, bash, root, bin, prelude, boardSh, spec, tmp strin
 	writeFile(t, harness, text)
 	progress := filepath.Join(tmp, "progress")
 	d, ok := t.Deadline()
-	binarySh := filepath.Join(root, "bin", "lib", "binary.sh")
-	h := harnessRun{bash: bash, args: []string{harness, prelude, binarySh, boardSh, spec, progress}, tmp: tmp,
+	h := harnessRun{bash: bash, args: []string{harness, prelude, boardSh, spec, progress}, tmp: tmp,
 		env:     []string{"SWARM_HOME=" + root, "SWARMDEV_BIN=" + bin},
 		timeout: harnessBudget(time.Until(d), ok), waitDelay: harnessWaitDelay}
 	start := time.Now()

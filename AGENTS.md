@@ -234,21 +234,21 @@ For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-
 ## Working on this repository
 
 ```
-bin/swarm.sh          the entry point: usage, the command dispatch
-bin/lib/*.sh          the commands by group (agents, board, build, lifecycle, merge, reports)
-bin/lib/*.py          the Python helpers the commands run
+bin/swarm.sh          the entry point: finds the swarm binary and execs it, as swarm.sh; version and update first say what they
+                      can in a copy with no binary
+bin/lib/*.sh          the bash the commands were before the Go port; nothing runs it but tests, and bash-retired deletes it
+bin/lib/*.py          the Python helpers that bash ran
 bin/lib/binary.sh     finds, fetches, checks and builds the swarm binary an installed copy runs
-bin/lib/config.sh     reads the settings and the project's config, as bin/swarm.sh sources it
 bin/settings/         one file per setting, <NNN>-<key>: its default, its check and its table row;
-                      swarm.sh reads them, and internal/config embeds them through settings.go
-bin/ported/           one marker file per command the binary runs in place of bash, inside bash's frame
+                      internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
-cmd/swarm/            the Go command, the wiring layer: the table of entries by name, the frame bash hands
-                      over (frame.go) and the events.tsv line of each logged command (main.go); each entry registers into the table from an init in its own file, such as
-                      trusted.go, the _require-trusted helper entry that bash's require_trusted runs, and
+cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame each runs in
+                      (frame.go), which main.go builds from the project swarm.sh was called in; each entry
+                      registers into the table from an init in its own file, such as trusted.go;
+                      main.go writes the events.tsv line of each logged command, and
                       wrapper-fixture in frame.go is for the wrapper's tests
-                      bridge.go runs a form still in bash as `bash bin/swarm.sh _<name>`
+                      bridge.go runs another command as a process of its own, `bash bin/swarm.sh <name>`
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
                       wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
@@ -393,7 +393,7 @@ Development rules for anyone, agent or person, working in this repository:
   Two PRs that each extend one line conflict, and two stories that name it in `touches` clash and wait for each other.
   The settings are one: a new setting is a file `bin/settings/<NNN>-<key>`, and [settings.go](bin/settings/settings.go) there gives its form.
 - While the port to Go runs, new commands and new logic land in Go, not in more bash or Python.
-  A new command is a binary entry (its own file under `cmd/swarm/` and a marker in `bin/ported/`), with its rules in a rules package under `internal/`.
+  A new command is a binary entry (its own file under `cmd/swarm/`), with its rules in a rules package under `internal/`.
   New logic in an area the port already has in Go goes in that Go package.
   A fix to bash or Python not yet ported goes into the PR that ports that code.
   That PR gives the fix its own test and a stage allow entry that names each line the fix changes.
@@ -402,7 +402,7 @@ Development rules for anyone, agent or person, working in this repository:
   A second exception: a one-sentence change to an agent's brief may land in place.
 - Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the four adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
-  Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.
+  Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which runs another command through `bin/swarm.sh`.
   `bridge.go` also starts the binary's own detached form (`_report-read --fill`) in a process group of its own, so a report read cut at `next`'s deadline still lands in the cache.
   Nor does it import `os/signal` or `syscall`, except `cmd/swarm/signals.go`, which catches TERM, HUP and INT while ci_gate's queued waits and ignores them while its stop runs.
   `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
@@ -431,7 +431,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ends the watch entry on SIGALRM with 142, as the system's default action ends a process, where Go's runtime catches it and does nothing.
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
-  `status` (`cmd/swarm/status_cmd.go`) runs it; `tests/report_deadline_test.sh`'s TERM checks hold it.
+  `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `tests/report_deadline_test.sh`'s TERM checks hold both.
   `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.

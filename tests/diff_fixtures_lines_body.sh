@@ -133,7 +133,8 @@ lal_frame() {
   cp -Rp "${W}" "${P}"
   env -u CLAUDE_PROJECTS_DIR -u SWARM_GH_CACHE CLAUDE_CONFIG_DIR="${ROOT}/claude-config" \
     SWARMDEV_BIN="${ROOT}/frame-dump" SWARM_PROJECT="${P}" bash "${TREE}/bin/swarm.sh" _reported-lines < /dev/null > /dev/null
-  FX_ENV=("SWARMDEV_HOME=${ROOT}/stub-home")
+  # A binary that builds its own frame takes P from SWARM_PROJECT; an older tree hands it over in the frame.
+  FX_ENV=("SWARM_PROJECT=${P}" "SWARMDEV_HOME=${ROOT}/stub-home")
   while IFS= read -r line; do
     case "${line}" in SWARMDEV_BIN=*|SWARMDEV_HOME=*) ;; SWARMDEV_*) FX_ENV+=("${line}") ;; esac
   done < "${ROOT}/frame.env"

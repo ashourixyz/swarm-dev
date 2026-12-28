@@ -2,10 +2,8 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,9 +12,6 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
-
-// portedDir is bin/ported/ from this package's directory, where go test runs.
-const portedDir = "../../bin/ported"
 
 // recordingStore is the real store, with each path it is asked to write recorded.
 type recordingStore struct {
@@ -190,41 +185,6 @@ func TestUnknownNameExits2(t *testing.T) {
 	}
 }
 
-// markerMismatch lists each entry of table, fixtures aside, with no marker file in dir, and each
-// marker with no entry. A missing dir has no markers.
-func markerMismatch(table map[string]entry, dir string) ([]string, error) {
-	des, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	markers := map[string]bool{}
-	for _, de := range des {
-		markers[de.Name()] = true
-	}
-	var bad []string
-	for name, e := range table {
-		if !e.fixture && !markers[name] {
-			bad = append(bad, "the entry "+name+" has no marker "+filepath.Join(dir, name))
-		}
-	}
-	for name := range markers {
-		if _, ok := table[name]; !ok {
-			bad = append(bad, "the marker "+filepath.Join(dir, name)+" names no entry of the table")
-		}
-	}
-	slices.Sort(bad)
-	return bad, nil
-}
-
-// If the table and bin/ported/ name different entries, bin/swarm.sh sends a name to a binary that
-// lacks it, or keeps a ported one in bash: this goes red.
-func TestTableMatchesMarkers(t *testing.T) {
-	bad, err := markerMismatch(entries, portedDir)
-	if err != nil || len(bad) != 0 {
-		t.Errorf("the table and %s differ (%v):\n%s", portedDir, err, strings.Join(bad, "\n"))
-	}
-}
-
 // If register stops refusing a name the table already holds, a second file that claims a name silently
 // replaces the first file's entry: this goes red. It registers into a copy of the real table, so the
 // real one stays as the inits left it.
@@ -244,35 +204,6 @@ func TestRegisterPanicsOnAHeldName(t *testing.T) {
 	}()
 	register(held, entry{run: func(*call) int { return 0 }})
 	t.Errorf("register of the held name %s returned, want a panic", held)
-}
-
-// If the check stops catching an entry with no marker or a marker with no entry, or counts a fixture
-// or a missing directory against the table, this goes red.
-func TestMarkerCheckCatchesEachSide(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "marked"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	noop := func(*call) int { return 0 }
-	cases := []struct {
-		name  string
-		table map[string]entry
-		dir   string
-		want  []string
-	}{
-		{"matched", map[string]entry{"marked": {run: noop}, "fix": {fixture: true, run: noop}}, dir, nil},
-		{"entry with no marker", map[string]entry{"marked": {run: noop}, "new": {run: noop}}, dir,
-			[]string{"the entry new has no marker " + filepath.Join(dir, "new")}},
-		{"marker with no entry", map[string]entry{}, dir,
-			[]string{"the marker " + filepath.Join(dir, "marked") + " names no entry of the table"}},
-		{"missing dir", map[string]entry{"fix": {fixture: true, run: noop}}, filepath.Join(dir, "none"), nil},
-	}
-	for _, tc := range cases {
-		bad, err := markerMismatch(tc.table, tc.dir)
-		if err != nil || !slices.Equal(bad, tc.want) {
-			t.Errorf("%s: markerMismatch = %q (%v), want %q", tc.name, bad, err, tc.want)
-		}
-	}
 }
 
 // If readFrame ignores SWARMDEV_BOARD_REL or SWARMDEV_BOARD_IN_REPO, or reads an empty rel as unset or
@@ -295,7 +226,7 @@ func TestFrameReadsTheBoardFields(t *testing.T) {
 }
 
 // If readFrame drops or swaps any of the report constants and log paths, reads an empty one as anything
-// but empty, or the backlog accessor fails on a name binary_run set, this goes red.
+// but empty, or the backlog accessor fails on a name the frame sets, this goes red.
 func TestFrameReadsTheReportFields(t *testing.T) {
 	f := readFrame(handoff())
 	got := []string{f.claudeProjects, f.agentsLog, f.eventsLog, f.sessionsDir, f.findingsLog,
@@ -316,13 +247,13 @@ func TestFrameReadsTheReportFields(t *testing.T) {
 	}
 }
 
-// If the backlog accessor stops failing when binary_run left SWARMDEV_BACKLOG_CONDUCTOR unset, an entry
-// missing from BINARY_BACKLOG_ENTRIES reads an empty name and goes on: this goes red. So does a
+// If the backlog accessor stops failing when the frame leaves SWARMDEV_BACKLOG_CONDUCTOR unset, an entry
+// missing from fieldsBacklogEntries reads an empty name and goes on: this goes red. So does a
 // fixture that stops saying so.
 func TestFrameBacklogConductorFailsUnset(t *testing.T) {
 	env := slices.DeleteFunc(handoff(), func(kv string) bool { return strings.HasPrefix(kv, frameEnvBacklogConductor+"=") })
 	name, err := readFrame(env).backlogConductor()
-	wantErr := "SWARMDEV_BACKLOG_CONDUCTOR is unset: bin/lib/binary.sh's binary_run sets it only for the entries BINARY_BACKLOG_ENTRIES names, so add this entry there"
+	wantErr := "SWARMDEV_BACKLOG_CONDUCTOR is unset: internal/framefields sets it only for the entries fieldsBacklogEntries names, so add this entry there"
 	if err == nil || err.Error() != wantErr || name != "" {
 		t.Errorf("backlogConductor() with the name unset = %q, %v; want nothing and %q", name, err, wantErr)
 	}
@@ -354,7 +285,7 @@ var frameStartFieldReads = []struct {
 	{frameEnvClaudeJSON, frame.claudeJSON, "/claude/.claude.json"},
 }
 
-// frameWithout is handoff with name taken out, as a run outside binary_run leaves it.
+// frameWithout is handoff with name taken out, as a frame that lacks it.
 func frameWithout(name string) []string {
 	return slices.DeleteFunc(handoff(), func(kv string) bool { return strings.HasPrefix(kv, name+"=") })
 }
@@ -382,12 +313,12 @@ func TestFrameReadsTheStartFields(t *testing.T) {
 	}
 }
 
-// If any accessor stops failing on its field unset, an entry run outside binary_run reads an empty path or
+// If any accessor stops failing on its field unset, an entry handed no such field reads an empty path or
 // limit and goes on: this goes red.
 func TestFrameStartFieldsFailUnset(t *testing.T) {
 	for _, r := range frameStartFieldReads {
 		got, err := r.read(readFrame(frameWithout(r.name)))
-		want := r.name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+		want := r.name + " is unset: every frame sets it, so run this entry through bin/swarm.sh"
 		if err == nil || err.Error() != want || got != "" {
 			t.Errorf("the accessor for %s with it unset = %q, %v; want nothing and %q", r.name, got, err, want)
 		}
@@ -397,7 +328,7 @@ func TestFrameStartFieldsFailUnset(t *testing.T) {
 	}
 }
 
-// If wrapper-fixture's start-fields form drops a field, prints it out of binary_run's order, or prints an
+// If wrapper-fixture's start-fields form drops a field, prints it out of the frame's order, or prints an
 // unset one as empty, the dispatch check reads the wrong lines: this goes red.
 func TestFixturePrintsTheStartFields(t *testing.T) {
 	r := runFixture(t, handoff(), "", "wrapper-fixture", fixtureStartForm)
@@ -436,8 +367,8 @@ func TestFrameReadsTheWriterFields(t *testing.T) {
 	}
 }
 
-// If any writer field's accessor stops failing on its field unset, handover or log-finding run outside
-// binary_run reads no board paths or no kind rule and goes on: this goes red.
+// If any writer field's accessor stops failing on its field unset, handover or log-finding in a
+// frame without them reads no board paths or no kind rule and goes on: this goes red.
 func TestFrameWriterFieldsFailUnset(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -448,7 +379,7 @@ func TestFrameWriterFieldsFailUnset(t *testing.T) {
 		{frameEnvFindingKindMax, frame.findingKindMax},
 	} {
 		got, err := tc.read(readFrame(frameWithout(tc.name)))
-		want := tc.name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+		want := tc.name + " is unset: every frame sets it, so run this entry through bin/swarm.sh"
 		if err == nil || err.Error() != want || got != "" {
 			t.Errorf("the accessor for %s with it unset = %q, %v; want nothing and %q", tc.name, got, err, want)
 		}
@@ -470,7 +401,7 @@ func TestFixturePrintsTheWriterFields(t *testing.T) {
 	}
 }
 
-// frameStoryHandoff is handoff with the story fields, as binary_run hands them over, and name taken out
+// frameStoryHandoff is handoff with the story fields, and name taken out
 // when it is not empty.
 func frameStoryHandoff(name string) []string {
 	env := append(handoff(), frameEnvProjectBrief+"=/proj/.claude/swarm/brief.md",
@@ -511,11 +442,11 @@ func TestFrameReadsTheStoryFields(t *testing.T) {
 }
 
 // If any story field's accessor stops failing on its field unset, or a number's on a value that is no whole
-// number, an entry run outside binary_run, or handed a bad value, reads an empty path or a 0 and goes on:
+// number, an entry handed no such field, or handed a bad value, reads an empty path or a 0 and goes on:
 // this goes red.
 func TestFrameStoryFieldsFail(t *testing.T) {
 	unset := func(name string) string {
-		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+		return name + " is unset: every frame sets it, so run this entry through bin/swarm.sh"
 	}
 	if got, err := readFrame(frameStoryHandoff(frameEnvProjectBrief)).projectBrief(); err == nil || err.Error() != unset(frameEnvProjectBrief) || got != "" {
 		t.Errorf("projectBrief() with it unset = %q, %v; want nothing and %q", got, err, unset(frameEnvProjectBrief))
@@ -526,7 +457,7 @@ func TestFrameStoryFieldsFail(t *testing.T) {
 		}
 		for _, v := range []string{"2x", "", "-1", "+2", " 2"} {
 			env := append(frameStoryHandoff(r.name), r.name+"="+v)
-			want := r.name + " is " + strconv.Quote(v) + ", not a whole number: bin/lib/binary.sh's binary_run hands it over as bash holds it"
+			want := r.name + " is " + strconv.Quote(v) + ", not a whole number, in the frame handed over"
 			if got, err := r.read(readFrame(env)); err == nil || err.Error() != want || got != 0 {
 				t.Errorf("the accessor for %s set to %q = %d, %v; want 0 and %q", r.name, v, got, err, want)
 			}
@@ -557,7 +488,7 @@ func TestFixturePrintsTheStoryFields(t *testing.T) {
 	}
 }
 
-// frameCloseHandoff is handoff with the close fields, as binary_run hands them over, and name taken out
+// frameCloseHandoff is handoff with the close fields, and name taken out
 // when it is not empty.
 func frameCloseHandoff(name string) []string {
 	env := append(handoff(), frameEnvCloseIdleSeconds+"=1200", frameEnvCloseCmdSeconds+"=1200",
@@ -593,10 +524,10 @@ func TestFrameReadsTheCloseFields(t *testing.T) {
 }
 
 // If any close field's accessor stops failing on its field unset, or a number's on a value that is no whole
-// number, an entry run outside binary_run reads an empty path or a 0 and goes on: this goes red.
+// number, an entry handed no such field reads an empty path or a 0 and goes on: this goes red.
 func TestFrameCloseFieldsFail(t *testing.T) {
 	unset := func(name string) string {
-		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+		return name + " is unset: every frame sets it, so run this entry through bin/swarm.sh"
 	}
 	if got, err := readFrame(frameCloseHandoff(frameEnvClosingDir)).closingDir(); err == nil || err.Error() != unset(frameEnvClosingDir) || got != "" {
 		t.Errorf("closingDir() with it unset = %q, %v; want nothing and %q", got, err, unset(frameEnvClosingDir))
@@ -646,7 +577,7 @@ func TestFixturePrintsTheCloseFields(t *testing.T) {
 	}
 }
 
-// frameRestartHandoff is handoff with the restart fields, as binary_run hands them over, and name taken
+// frameRestartHandoff is handoff with the restart fields, and name taken
 // out when it is not empty.
 func frameRestartHandoff(name string) []string {
 	env := append(handoff(), frameEnvLeadManual+"=/proj/.swarm/lead/manual", frameEnvHerdrListWait+"=30")
@@ -654,7 +585,7 @@ func frameRestartHandoff(name string) []string {
 }
 
 // The restart fields case: if either accessor reads another field, drops its value, or stops failing on
-// its field unset (or herdrListWait on a value that is no whole number), an entry run outside binary_run
+// its field unset (or herdrListWait on a value that is no whole number), an entry handed no such field
 // reads an empty folder or a 0-second wait and goes on: this goes red.
 func TestFrameRestartFields(t *testing.T) {
 	f := readFrame(frameRestartHandoff(""))
@@ -665,7 +596,7 @@ func TestFrameRestartFields(t *testing.T) {
 		t.Errorf("herdrListWait() = %d, %v; want 30, no error", got, err)
 	}
 	unset := func(name string) string {
-		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+		return name + " is unset: every frame sets it, so run this entry through bin/swarm.sh"
 	}
 	if got, err := readFrame(frameRestartHandoff(frameEnvLeadManual)).leadManual(); err == nil || err.Error() != unset(frameEnvLeadManual) || got != "" {
 		t.Errorf("leadManual() with it unset = %q, %v; want nothing and %q", got, err, unset(frameEnvLeadManual))
@@ -690,7 +621,7 @@ func TestFrameRestartFields(t *testing.T) {
 	}
 }
 
-// frameMergeHandoff is handoff with the merge fields, as binary_run hands them over, and name taken out
+// frameMergeHandoff is handoff with the merge fields, and name taken out
 // when it is not empty.
 func frameMergeHandoff(name string) []string {
 	env := append(handoff(), frameEnvMergeCISeconds+"=1800", frameEnvMergeBaseRounds+"=3")
@@ -711,7 +642,7 @@ var frameMergeWholeReads = []struct {
 // on a value that is no whole number, the review brief quotes a wrong or empty wait: this goes red.
 func TestFrameMergeFields(t *testing.T) {
 	unset := func(name string) string {
-		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+		return name + " is unset: every frame sets it, so run this entry through bin/swarm.sh"
 	}
 	for _, r := range frameMergeWholeReads {
 		if got, err := r.read(readFrame(frameMergeHandoff(""))); err != nil || got != r.want {
@@ -720,7 +651,7 @@ func TestFrameMergeFields(t *testing.T) {
 		if got, err := r.read(readFrame(frameMergeHandoff(r.name))); err == nil || err.Error() != unset(r.name) || got != 0 {
 			t.Errorf("the accessor for %s with it unset = %d, %v; want 0 and %q", r.name, got, err, unset(r.name))
 		}
-		want := r.name + ` is "2x", not a whole number: bin/lib/binary.sh's binary_run hands it over as bash holds it`
+		want := r.name + ` is "2x", not a whole number, in the frame handed over`
 		if got, err := r.read(readFrame(append(frameMergeHandoff(r.name), r.name+"=2x"))); err == nil || err.Error() != want || got != 0 {
 			t.Errorf("the accessor for %s set to 2x = %d, %v; want 0 and %q", r.name, got, err, want)
 		}

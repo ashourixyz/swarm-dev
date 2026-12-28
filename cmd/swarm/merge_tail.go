@@ -101,7 +101,7 @@ func (m *mergeRun) routeSteps() merge.AfterRouteSteps {
 			resume, _ := m.c.frame.resumeDir()
 			s.ReleaseUpgrade([]string{repo, commit, version, strconv.Itoa(rc), base, parent, upgrade, m.queue.Exact,
 				os.Getenv(mergeReleaseWait), os.Getenv(mergeUpgradeWait), m.poll, os.Getenv(mergeEnvPlugin), os.Getenv(mergeEnvMarket),
-				os.Getenv(mergeEnvCached), resume, os.Getenv(mergeEnvPath), os.Getenv(mergeEnvStdinTTY), os.Getenv(mergeEnvErrTTY)})
+				os.Getenv(mergeEnvCached), resume, upgradePathFrom(m.c, m.c.frame.home), os.Getenv(mergeEnvStdinTTY), os.Getenv(mergeEnvErrTTY)})
 		},
 		CIData:  fixmain.CIData,
 		Release: m.releaseClaim,

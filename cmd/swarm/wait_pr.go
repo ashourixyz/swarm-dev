@@ -22,7 +22,7 @@ import (
 )
 
 // The wait-pr entry is swarm.sh wait-pr: bash's wait_pr (bin/lib/merge.sh), wired to internal/waitpr's
-// loop. dispatch execs it, so a TERM, HUP or INT to swarm.sh's pid or group reaches it,
+// loop. swarm.sh execs the binary, so a TERM, HUP or INT to swarm.sh's pid or group reaches it,
 // and its exit code is final: 0 green, 1 red, 2 for anything else. The _base-ci entry (base_ci.go), which
 // merge's base_ci runs, runs it in process, with WAIT_PR_FRESH and merge's own grace in its getenv.
 

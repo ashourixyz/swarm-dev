@@ -5,7 +5,7 @@ package main
 // `step-up --resume <slug>`, and runStepUpAuto is `_step-up`, ladder_step's form, whose failure
 // partway exits STEP_UP_PARTWAY. The steps the story entry shares (trust, the /goal's preflight and
 // send, env:, the base and the builder's brief) run through its storyWire (story.go). Both entries
-// register here, beside their markers bin/ported/step-up and bin/ported/_step-up, with newStepUpNote
+// register here, with newStepUpNote
 // (step_up_note.go) as their note.
 
 import (

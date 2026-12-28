@@ -7,8 +7,8 @@ package main
 // /clear moved to, the resume start, the pid lock, what changed and the scar review) is a package or a
 // func of this binary called here. Two run as processes of their own: the guard of each process group
 // (upgrade_guard.go), as a KILL to this one must not end it too, and the fresh start's swarm.sh restart,
-// in the rounds' guard's group, as bash ran it. bin/ported/upgrade marks it, and bin/swarm.sh's
-// dispatch execs it, so it is the swarm.sh whose pid the lock writes.
+// in the rounds' guard's group, as bash ran it. bin/swarm.sh execs
+// the binary, so it is the swarm.sh whose pid the lock writes.
 
 import (
 	"bytes"

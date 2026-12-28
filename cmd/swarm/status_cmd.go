@@ -1,14 +1,11 @@
 package main
 
-// status_cmd.go is swarm.sh status's entry, which bin/swarm.sh's dispatch runs in the binary through
-// its marker bin/ported/status, as
+// status_cmd.go is swarm.sh status's entry:
 //
-//	status <all> <asks> <starts per review>
+//	status [--all]
 //
-// <all> is status's own argument: --all lists the blocked rows, and anything else, "" included, counts
-// them, as status_report read its "${1:-}". <asks> and <starts per review> are the two bash constants
-// no_agent_from handed _no-agent-lines, NO_AGENT_ASKS and STARTS_PER_REVIEW, which dispatch passes, as
-// lead_queue passes them to _lead-queue. The entry runs internal/status.Report over statusDeps
+// --all lists the blocked rows, and anything else, no argument included, counts them, as status_report
+// read its "${1:-}". Any more arguments are ignored. The entry runs internal/status.Report over statusDeps
 // (status.go), the Stacked section through stackedDeps (stacked.go), under the report's window, and
 // reads SWARM_REPORT_TIMES itself (nextReportTimes).
 //
@@ -23,14 +20,12 @@ package main
 // a signal to swarm.sh's pid is the entry's.
 //
 // It exits 0 once the report is printed, 1 when the report's deadline cannot start or next's step cannot
-// be worked out, and exitUsage when it is not given its three arguments.
+// be worked out, and exitUsage when the frame's STARTS_PER_REVIEW is unset or no whole number.
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/status"
@@ -38,12 +33,6 @@ import (
 
 // statusEntry is the entry's name.
 const statusEntry = "status"
-
-// statusArgs is how many arguments the entry takes: <all> <asks> <starts per review>.
-const statusArgs = 3
-
-// statusUsage names the entry's arguments in its usage line.
-const statusUsage = "takes <all> <asks> <starts per review>"
 
 // statusCatch is signalsReportCatch's form: a test swaps in an exit that returns.
 type statusCatch func(parent context.Context, cleanup func(), exit func(int)) (context.Context, func())
@@ -59,7 +48,7 @@ func init() {
 
 // statusRun is the status entry over c, its signals caught by catch, which calls exit with 128+N.
 func statusRun(c *call, catch statusCatch, exit func(int)) int {
-	in, err := statusArgsIn(c.args)
+	in, err := statusArgsIn(c)
 	if err != nil {
 		return c.die(exitUsage, statusEntry+": "+err.Error())
 	}
@@ -81,16 +70,18 @@ func statusRun(c *call, catch statusCatch, exit func(int)) int {
 	return 0
 }
 
-// statusArgsIn is the entry's arguments as what status reads, or an error naming what it was given.
-func statusArgsIn(args []string) (statusIn, error) {
-	if len(args) != statusArgs {
-		return statusIn{}, errors.New(statusUsage + ", and was given " + strconv.Quote(strings.Join(args, " ")))
+// statusArgsIn is what status reads: the entry's first argument, the commands that may start an agent
+// (leadWaitAsks) and the frame's starts per review, or an error when the frame has none.
+func statusArgsIn(c *call) (statusIn, error) {
+	n, err := c.frame.startsPerReview()
+	if err != nil {
+		return statusIn{}, err
 	}
-	n, err := strconv.Atoi(args[2])
-	if err != nil || n < 0 {
-		return statusIn{}, errors.New("<starts per review> is a whole number, not " + strconv.Quote(args[2]))
+	in := statusIn{asks: strings.Fields(leadWaitAsks), perReview: n}
+	if len(c.args) > 0 {
+		in.all = c.args[0]
 	}
-	return statusIn{all: args[0], asks: strings.Fields(args[1]), perReview: n}, nil
+	return in, nil
 }
 
 // statusMuted writes to w until ctx ends, then takes each write and drops it: once a signal has

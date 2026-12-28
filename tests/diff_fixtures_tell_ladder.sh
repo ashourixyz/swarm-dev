@@ -119,8 +119,9 @@ tlf_body() {
     bin="$(nxf_bin)"
     printf '#!/bin/sh\n[ "$1" = tell ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"
     chmod +x "${ROOT}/frame-dump"
+    # tell_project's prompt limit, as the run has it: an older tree's swarm.sh hands it over in the frame.
     (cd "${P}" && env -u CLAUDE_PROJECTS_DIR -u SWARM_GH_CACHE CLAUDE_CONFIG_DIR="${ROOT}/claude-config" \
-      SWARMDEV_BIN="${ROOT}/frame-dump" SWARM_PROJECT="${P}" bash "${TREE}/bin/swarm.sh" tell b1 nudge "${ROOT}/msg" > /dev/null)
+      SWARM_PROMPT_TIMEOUT_MS=5000 SWARMDEV_BIN="${ROOT}/frame-dump" SWARM_PROJECT="${P}" bash "${TREE}/bin/swarm.sh" tell b1 nudge "${ROOT}/msg" > /dev/null)
     while IFS= read -r line; do
       case "${line}" in SWARMDEV_BIN=*) ;; SWARMDEV_*|SWARM_GH_LOG=*|SWARM_GH_VIA=*) FX_ENV+=("${line}") ;; esac
     done < "${ROOT}/frame.env"

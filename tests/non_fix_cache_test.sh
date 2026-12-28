@@ -221,11 +221,9 @@ gate_next "${ROOT}/c-bin"; WITH_BIN="${OUT}"
 check "next with the binary names s9's change, worked out" yes "$(grep -qF -- "${S9}" <<< "${WITH_BIN}" && echo yes || echo "no: ${WITH_BIN}")"
 CACHE="${ROOT}/c-bin"
 check "next with the binary caches its answer in the one file" "${GATE_FILE}|\"${S9}\"" "$(files)|$(cat "${CACHE}/${GATE_FILE}" 2>&1)"
-# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the rest of the call.
-load_only_bin "${ROOT}/no-such-binary"
 gate_next "${ROOT}/c-none" SWARMDEV_BIN="${ROOT}/no-such-binary"
 # next is the binary, so with the binary gone for the whole call next itself cannot run: it exits 1,
-# as binary_run's die does, and names no release.
+# as swarm.sh's no_binary does, and names no release.
 check "next with SWARMDEV_BIN naming a missing file fails and offers no patch" "exit 1|no" \
   "$([[ "${OUT}" == "exit "* ]] && echo "${OUT%%:*}" || echo ran)|$(offers_patch "${OUT}")"
 CACHE="${ROOT}/c-none"

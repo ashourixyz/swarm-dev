@@ -23,7 +23,7 @@
 # and a real `xattr -w com.apple.quarantine`. They run on macOS, and on any other platform say they are
 # skipped. On macOS they always run, so this file passing there means they passed:
 #   the download marked by a gh wrapper ahead of the stub, which runs the stub and then marks the file it
-#     wrote, with bin/ported/config present: exit 1, one stderr line naming the mark, no stdout, no
+#     wrote: exit 1, one stderr line naming the mark, no stdout, no
 #     <copy>/swarm, no .fetch-* folder and no attestation asked for;
 #   a present <copy>/swarm with the mark: exit 1, one stderr line naming the mark, no gh call; an
 #     unmarked one, the real binary, which is never marked: config runs and prints the project's board.
@@ -210,14 +210,12 @@ else
   # INSTALLS: where each copy goes, laid out as Claude Code's plugin cache (<dir>/plugins/cache/<marketplace>/
   # <plugin>/<version>), as an install with go.mod and cmd/swarm/ fetches only there (binary_source_tree).
   INSTALLS="${ROOT}/plugins/cache/swarm-dev/swarm-dev"
-  # copy <dir> [marker...] — an installed copy: no .git; each marker an empty bin/ported/<name>.
+  # copy <dir> — an installed copy: no .git.
   copy() {
-    local d="$1" m; shift
+    local d="$1"
     mkdir -p "${d}/scripts"
     cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/go.mod" "${REPO}/cmd" "${REPO}/internal" "${d}/"
     cp "${REPO}/scripts/build.sh" "${d}/scripts/"
-    mkdir -p "${d}/bin/ported"
-    for m in "$@"; do : > "${d}/bin/ported/${m}"; done
   }
   # sw <copy> <path> — <copy>'s swarm.sh config from the project, PATH <path>, KILLed with its whole group
   # after CALL_BOUND seconds (exit 142) by the lib's binary_within, so no call can hang the file. Sets rc,
@@ -252,7 +250,7 @@ MARK_GH
   chmod +x "${W}/gh"
   RUN_PATH="${STUBS}:${PATH}"
 
-  C1="${INSTALLS}/c1"; copy "${C1}" config
+  C1="${INSTALLS}/c1"; copy "${C1}"
   sw "${C1}" "${W}:${RUN_PATH}"
   calls="$(cat "${F}/log/gh" 2>/dev/null || true)"; rm -f "${F}/log/gh"
   check "real mark, download: exits 1" 1 "${rc}"
