@@ -1,0 +1,4 @@
+call 0: exit 0, stderr ""
+d .swarm
+f .swarm/events.tsv
+  "2026-01-01T00:00:00Z\tx\tt\tw:me\tdie: no story\n"

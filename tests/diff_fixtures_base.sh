@@ -34,7 +34,7 @@ base_world() {
 base_cmd() { FX_CMD=(bash "${TREE}/bin/swarm.sh" base "$@"); }
 
 # base_branches = dev main, and origin has both: dev, fetched.
-fx_base_pick() { base_world "base_branches = dev main"; base_cmd svc; }
+fx_base_pick() { base_world "base_branches = dev main"; base_cmd svc; FX_EXPECT=dev; }
 # origin lacks the first listed branch: the next one, main.
 fx_base_pick_next() { base_world "base_branches = nope main"; base_cmd svc; }
 # origin has none of them: stopped, naming the list as the config gives it.

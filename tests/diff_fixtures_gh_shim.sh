@@ -138,6 +138,7 @@ fx_gh_shim_agent_vars() {
   FX_ENV=(CLAUDECODE=1 CLAUDE_CODE_ENTRYPOINT=cli AI_AGENT=claude SWARM_GH_SHIM_DEPTH=2)
   ghshim_run 1 api user
   FX_CALLS=("gh api user")
+  FX_EXPECT="env: CLAUDECODE=unset CLAUDE_CODE_ENTRYPOINT=unset AI_AGENT=unset SWARM_GH_SHIM_DEPTH=3"
 }
 
 # 4 shims deep the shim refuses: exit 1 and its line on stderr, no gh call and no log line.
