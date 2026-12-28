@@ -210,8 +210,8 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # own diff_run rows, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/waitagent/** cmd/swarm/wait.go cmd/swarm/wait_test.go cmd/swarm/wait_env*.go tests/diff_fixtures_wait.sh tests/diff_fixtures_wait_forms.sh	tests/epic_wait_test.sh tests/epic_wait_session_test.sh tests/wait_past_test.sh tests/nudge_idle_test.sh tests/wait_stall_test.sh tests/api_model_error_test.sh tests/escalate_triggers_test.sh tests/incidents_test.sh tests/agent_liveness_test.sh tests/wait_lead_test.sh tests/wait_signals_test.sh tests/wait_locks_mixed_test.sh tests/wait_bounds_test.sh tests/wait_poll_loop_test.sh tests/events_test.sh tests/agent_state_test.sh tests/fallback_reviewer_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait's reads of an agent's pane (internal/panecheck, and cmd/swarm/pane_check.go's _pane-check, _stop-kind, _pane-stop
-# and _stop-id entries, of which bash's stop_kind runs _stop-kind): the tests drive them through
-# swarm.sh's wait, status, next, tell and upgrade, report_deadline_test.sh cuts a read at a report's deadline, and nopy_test.sh
+# and _stop-id entries): the tests drive them through
+# swarm.sh's wait, status, next, tell, close and upgrade, report_deadline_test.sh cuts a read at a report's deadline, and nopy_test.sh
 # runs fx_pane_stop_body. The Go row's tests are its floor, since a path takes this row and not that one.
 # It comes before the Go module row,
 # which would take it.

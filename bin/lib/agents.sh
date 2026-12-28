@@ -451,14 +451,6 @@ session_took() {
 # shellcheck disable=SC2034 # binary_run (bin/lib/binary.sh) hands it to the binary, and lifecycle.sh reads it
 PANE_DIR="${PROJECT_DIR}/.swarm/panes"
 
-# stop_kind <name> <target> — print internal/screen's Stop's api-error or model-error when <name>'s turn ended
-# (herdr says done or idle, though background shells it left open can keep its session busy) on that
-# `API Error` line; else print nothing and fail. api_stopped succeeds on either.
-# They only read, for _api-stopped; a pane check logs the stop. The binary's
-# _stop-kind entry (cmd/swarm/pane_check.go, internal/panecheck's StopKind) answers, reading herdr as
-# _pane-check does. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
-stop_kind() { ( binary_run _stop-kind "$1" "$2" ); }
-
 # is_builder <name> — succeed when <name>'s newest agents.tsv line has a building role (BUILDER_ROLES).
 # The binary's _is-builder entry (cmd/swarm/is_builder.go, internal/waitagent's IsBuilder) answers.
 is_builder() {

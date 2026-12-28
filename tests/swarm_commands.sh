@@ -12,14 +12,12 @@
 # COMMANDS_STILL_BASH: dispatch's arms the binary has no entry for, so _commands cannot name them. A PR
 # that drops an arm drops its name here, and the last one takes the list with it. diff_run_skip_test.sh
 # fails when this and _commands together differ from what this checkout's bash and markers give.
-COMMANDS_STILL_BASH="_api-stopped
-_board-rel
+COMMANDS_STILL_BASH="_board-rel
 _lead-reads
 _mtime
 _name
 _next-reads
 _pane
-_record-incident
 _restack-children
 _target
 _trusted"
