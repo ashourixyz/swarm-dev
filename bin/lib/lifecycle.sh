@@ -129,7 +129,9 @@ pane_closed() { binary_run _pane-closed "$@"; }
 # LabelRecord) reads it.
 label_record() { binary_run _label-record "$1" "$2"; }
 
-# CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
+# What the waiter that closes a finished pane reads (cmd/swarm's reconcileArmsCloseIdleStart starts it as
+# swarm.sh _close-when-idle, and internal/idleclose holds both), which binary_run hands the binary.
+# CLOSE_IDLE_SECONDS: how long it waits for a retired review agent's turn to end
 # (a conductor's, and the lead's collect of it) once the command that started the wait has exited,
 # before it leaves the pane open (under 30 minutes, so a stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
 # first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
@@ -138,35 +140,6 @@ CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
 CLOSE_CMD_SECONDS=1200
 CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
 CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
-
-# close_when_idle <name> <pane> [pid] — close <pane> once the command running now has exited, where closing
-# it now would kill that command, and once <name>'s turn has ended. <name> is either herdr's name for
-# review-<slug>, which reconcile or review's hand-over just retired because that command (a swarm.sh
-# merge in its pane, or its reconcile; or the swarm.sh review that hands the PR to the user) runs
-# there, or a conductor, conduct-<epic>, whose Finish PR a swarm.sh merge
-# --board just landed (cmd/swarm/merge.go), maybe from the conductor's own pane. So it starts the waiter,
-# swarm.sh _close-when-idle (the binary's, internal/idleclose), detached: nohup, in a
-# session of its own (setsid), so closing the pane does not end it, pinned to this project, and given
-# [pid], the process of the command running now, or $$, this swarm.sh's, without one: the Go gives its
-# own swarm.sh's pid through the _close-idle-start arm, whose $$ exits at once. It runs from PROJECT_DIR, not this command's cwd: a merge run
-# in the story's worktree removes that worktree (internal/clearbuild) right after, and from a deleted
-# directory `claude agents` fails, so every poll would read unknown and the pane would never close.
-# Its output goes to CLOSING_DIR/<name>.log, never to this
-# command's, so the agent's Bash call does not wait on it; its pid goes to CLOSING_DIR/<name>.pid.
-# What it will do is said; a CLOSING_DIR it cannot make is said, and the pane stays open.
-close_when_idle() {
-  local how="close it with swarm.sh tidy --yes once it is done" when=" and its turn has ended"
-  if [[ "$1" == conduct-* ]]; then
-    how="close it with swarm.sh close $1 once it is idle"
-    when=", its turn has ended and the lead has collected it (collect's swarm.sh close $1, refused or not)"
-  fi
-  mkdir -p "${CLOSING_DIR}" 2>/dev/null \
-    || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; ${how}"; return 0; }
-  SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.chdir(os.environ["SWARM_PROJECT"]); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "${3:-$$}" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
-  echo "$!" > "${CLOSING_DIR}/$1.pid"
-  echo "$1 closes once this command has exited${when}; if that has not happened ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
-}
 
 # init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
 # project found from a subdirectory is that subdirectory, and a refused run must write nothing there.

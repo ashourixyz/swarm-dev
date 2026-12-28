@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,7 +27,8 @@ import (
 // public command still in bash, as optimise --file drives board-pr, runs it the same way through swarm.
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
 // (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
-// and waits on (bridgeChild). wait --lead's detached starts are to go through bridgeStart too.
+// and waits on (bridgeChild). wait --lead's detached starts are to go through bridgeStart too. The waiter
+// that closes a finished pane starts through bridgeOrphan.
 //
 // This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile). It goes when
 // the last bash form does.
@@ -337,6 +340,34 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 		}
 	}()
 	return cmd.Process.Pid, nil
+}
+
+// bridgeOrphanForm is the sh program bridgeOrphan runs bash through: it ignores HUP, INT and QUIT, as
+// bridgeNohup does, starts the run in the background with both streams in the file its first argument
+// names, prints the run's pid and exits. The run opens the file itself, so one that cannot be opened is
+// said on sh's stderr by a run that has a pid and ends there, as bash's `> file 2>&1 &` ended.
+const bridgeOrphanForm = `trap '' HUP INT QUIT; log=$1; shift; "$@" > "$log" 2>&1 & echo "$!"`
+
+// bridgeOrphan starts `bash <home>/bin/swarm.sh <command> <args>` detached in folder dir, as
+// close_when_idle's `nohup python3 ... os.setsid()` start did (bin/lib/lifecycle.sh): in a session apart
+// from this process's, HUP, INT and QUIT ignored, stdin on /dev/null and log emptied and given both its
+// streams. It gives the run's pid. The run is no child of this process, where bridgeStart's is: the sh
+// that forks it exits at once, as the swarm.sh that ran close_when_idle did. So the TERM bin/swarm.sh's
+// kill_tree sends every process under an interrupted command never reaches it. The session's id is the
+// sh's pid, not the run's. An error means nothing runs: the frame names no home, or sh could not start it.
+func (c *call) bridgeOrphan(log, dir, command string, args ...string) (int, error) {
+	if c.frame.home == "" {
+		return 0, errors.New(command + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
+	}
+	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
+	cmd := exec.Command("sh", append([]string{"-c", bridgeOrphanForm, "sh", log, "bash", script, command}, args...)...) // no-timeout: sh forks the run and exits
+	var pid bytes.Buffer
+	c.bridgeWire(cmd, &pid)
+	cmd.Stdin, cmd.Dir, cmd.SysProcAttr = nil, dir, signalsSessionAttr()
+	if err := cmd.Run(); err != nil {
+		return 0, errors.New(command + ": sh could not start " + script + ": " + err.Error())
+	}
+	return strconv.Atoi(strings.TrimSpace(pid.String()))
 }
 
 // bridgeExit is the exit code for bash's Run error err: 0, the nested call's own code, or for a bash

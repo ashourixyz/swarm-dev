@@ -2,8 +2,8 @@ package main
 
 // merge_after_steps.go is the steps merge starts once a PR has merged (merge_pr's tail and merge_landed in
 // bin/lib/merge.sh), each over its own package's Go: in this process where bash runs the binary, and
-// through the bridge where bash runs a swarm.sh of its own (close_when_idle's starter, which stays bash,
-// and the tell to a builder). the binary's merge (cmd/swarm/merge.go) fills
+// through the bridge where bash runs a swarm.sh of its own (the waiter that closes a finished pane, and
+// the tell to a builder). the binary's merge (cmd/swarm/merge.go) fills
 // merge's Steps from it, a method value or one closure each. Each method's signature holds only strings,
 // []string, ints and error, so internal/merge takes them with no type of this file. fixmain.MainKey and
 // fixmain.CIData have that shape already (CIData is ci_data as $( ) gives it), so merge takes them
@@ -158,9 +158,8 @@ func (s mergeAfterSteps) AgentPane(name string) string {
 	return pane
 }
 
-// CloseIdleStart is close_when_idle <name> <pane> <pid> through the `_close-idle-start` arm: the waiter
-// that closes a Finish PR's conductor once <pid>, this merge, has exited. Its line goes to merge's stdout.
-// It gives the arm's exit code.
+// CloseIdleStart starts the waiter that closes a Finish PR's conductor once <pid>, this merge, has exited
+// (reconcileArmsCloseIdleStart). Its line goes to merge's stdout. It gives the start's exit code.
 func (s mergeAfterSteps) CloseIdleStart(name, pane string, pid int) int {
 	return reconcileArmsCloseIdleStart(s.c, name, pane, pid)
 }
