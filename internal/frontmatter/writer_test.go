@@ -16,10 +16,15 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// writerCases is where record.sh left bash's state_set over each case folder.
+// writerCases holds a folder per case, with what bash's state_set left over it, recorded before the bash
+// went. A case holds item.md, the item; where, its folder under the board (stories, epics or hld);
+// pairs, one `<key><tab><value>` line per pair; fm, when set_fm was run instead; state, when there is
+// one, the state file before; and readonly, when the state file's folder is set to 0555 first. The
+// recorded answer is want.state (the state file after, none when it left none), want.err (its stderr)
+// and want.rc (its exit status).
 const writerCases = "testdata/writer"
 
-// writerRootMark is what record.sh wrote in place of its temp project's path.
+// writerRootMark stands in want.err for the temp project's path.
 const writerRootMark = "ROOT"
 
 // writerMemLock is an in-memory Lock: one holder per path, a take trying every millisecond until its
@@ -121,7 +126,7 @@ func writerReadCase(t *testing.T, dir string) map[string]string {
 	return files
 }
 
-// writerPairsOf reads a case's pairs file as record.sh hands it to bash: one key and value per line.
+// writerPairsOf reads a case's pairs file as bash was handed it: one key and value per line.
 func writerPairsOf(text string) []Pair {
 	var pairs []Pair
 	for _, l := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {

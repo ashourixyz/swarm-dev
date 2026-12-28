@@ -20,7 +20,7 @@ var errWriterNoLock = errors.New("frontmatter: Set has no Lock")
 // Lock takes the lock folder path, waiting up to wait while another holds it and trying at least
 // once, and returns the unlock that lets go of it, which can fail. Its error wraps ErrLockHeld when
 // the lock is still held once wait has passed. The caller gives it, as bash's state_lock and
-// state_unlock (bin/lib/board.sh) are the binary's _board-lock.
+// state_unlock are the binary's _board-lock.
 type Lock func(path string, wait time.Duration) (unlock func() error, err error)
 
 // Pair is one key and the value Set or Write gives it: an empty value clears the key.
@@ -29,7 +29,7 @@ type Pair struct {
 	Value string
 }
 
-// Writer writes an item's board state as bin/lib/board.sh's state_set, state_write and
+// Writer writes an item's board state as bash's state_set, state_write and
 // protected_record do, through the Reader's Store, Board and ProjectDir. Lock takes the item's lock,
 // waiting up to Wait. With CheckKeys, Set refuses a key not in SET_FM_KEYS first, as set_fm does.
 type Writer struct {
