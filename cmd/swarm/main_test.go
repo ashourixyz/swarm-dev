@@ -230,11 +230,20 @@ func TestMainLogsTheDispatchedCommand(t *testing.T) {
 // its pid, then sleeps, and waits for it.
 const mainStopEntry = "main-stop"
 
+// mainPipeEntry is a fixture that starts a sh which sends itself a SIGPIPE, and dies of how it ended.
+const mainPipeEntry = "main-pipe"
+
 func init() {
 	register(mainStopEntry, entry{fixture: true, needsFrame: true, run: func(c *call) int {
 		sh := exec.Command("sh", "-c", `echo "${`+envDispatched+`-unset} $$"; exec sleep 300`)
 		sh.Stdout = c.stdout
 		if err := sh.Run(); err != nil {
+			return c.die(1, "the child ended: "+err.Error())
+		}
+		return 0
+	}})
+	register(mainPipeEntry, entry{fixture: true, needsFrame: true, run: func(c *call) int {
+		if err := exec.Command("sh", "-c", "kill -PIPE $$").Run(); err != nil {
 			return c.die(1, "the child ended: "+err.Error())
 		}
 		return 0
@@ -277,6 +286,39 @@ func TestMainLogsASignal(t *testing.T) {
 	if pid > 0 {
 		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 		frameStopGone(t, "the child", pid)
+	}
+}
+
+// TestMainLogsPastAClosedPipe: a logged command whose stdout or stderr has no reader left runs to its end
+// and logs it, and what it starts still ends on a SIGPIPE. If the write ended the process, as Go's default
+// does, no line would be logged; if the signal were ignored, the child would live through its own.
+func TestMainLogsPastAClosedPipe(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		args []string
+		code int
+		want string
+	}{
+		{name: "stdout", args: []string{"wrapper-fixture", "t1"}, want: "wrapper-fixture|t1|ok"},
+		{name: "stderr", args: []string{"wrapper-fixture", "t2", "--fail", "3", "--line", "it broke"}, code: 3, want: "wrapper-fixture|t2|it broke"},
+		{name: "a child", args: []string{mainPipeEntry, "t3"}, code: 1, want: mainPipeEntry + "|t3|the child ended: signal: broken pipe"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			project, env := mainLogProject(t)
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = r.Close() // no reader is left
+			defer func() { _ = w.Close() }()
+			cmd := exec.Command(os.Args[0], c.args...)
+			cmd.Env = append(append(os.Environ(), runMainEnv+"=1"), env...)
+			cmd.Stdout, cmd.Stderr = w, w
+			_ = cmd.Run() // its exit is read below
+			if got := mainLoggedLines(t, project); cmd.ProcessState.ExitCode() != c.code || !slices.Equal(got, []string{c.want}) {
+				t.Errorf("%s, logged %q; want exit %d, %q", cmd.ProcessState, got, c.code, c.want)
+			}
+		})
 	}
 }
 

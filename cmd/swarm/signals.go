@@ -653,7 +653,12 @@ func frameStopCatch(c chan<- os.Signal, sigs []os.Signal) {
 //
 // Which one is read off the catch, not off a list of names: such a list would hold a signal that comes
 // before merge's catch for a merge that never gets it, and would go stale with the next entry to catch.
+//
+// It also catches SIGPIPE and drops it, so a write to a stdout or stderr whose reader has gone fails, and
+// run goes on to its end and its line. Go would end the process there, with no bash left to log it. A
+// catch and not signalsIgnorePipe's ignore, which the programs run starts would inherit.
 func frameStop(run func() int, line func()) int {
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	frameStopSaid = sync.OnceFunc(line)
 	frameStopOwn.Lock()
 	frameStopOwn.on = true

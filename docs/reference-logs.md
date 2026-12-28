@@ -5,6 +5,7 @@ Part of [the reference](reference.md), which lists every section and the file th
 ## Logs and outcomes
 
 **The audit log.** Every `swarm.sh` command appends one line to `.swarm/events.tsv`: the time, the command, its target, the herdr pane that ran it, and how it ended: `ok`, `interrupted`, the first line of the error that stopped it, or `failed (exit N)` when the error came from a nested step, whose message a caller may have handled (it still reaches the terminal).
+A logged command whose output nobody reads any more, as in `swarm.sh close <agent> | head -1`, runs to its end and logs how it ended.
 Only the read-only commands are exempt (`readOnly` in `cmd/swarm/readonly.go`: `status`, `next`, `config`, `policy`, `grants`, `cost`, `outcomes`, `flow`, `dataset`, `retro`, `review-yield`, `features`, `lessons`, `findings`, `dropped-lines`, `where`, `swarms`, the `wait`, `wait-pr` and `watch` that conductors and the lead run all the time, `base`, and `tidy` without `--yes`), so a new command is logged until someone names it read-only.
 A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
 A new read-only command goes there, so stories that each add one never edit the shared list.
