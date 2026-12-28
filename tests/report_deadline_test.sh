@@ -7,10 +7,9 @@
 # never run, its heading saying so. The last line names each cut or skipped read once, in order, as
 # the binary names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
 # Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
-# A HUP, INT or TERM to within, the bound on the read `swarm.sh _lead-reads claude-agents` makes, ends
-# the read under it too.
-# Inside, from bin/lib/merge.sh, as no command shows either: report_read keeping what a cut read printed,
-# and with no deadline. Its callers are the _next-reads arm's (report_wrappers' gh and cached_read).
+# Inside, from bin/lib/merge.sh, as no command shows them: report_read keeping what a cut read printed,
+# and with no deadline; and within, the bound on its reads: a HUP, INT or TERM to it ends the read under it
+# too, and a read with no time left still gets a second. Its callers are the _next-reads arm's (report_wrappers' gh and cached_read).
 # swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads as status does,
 # and never a read that finished in time.
 # The timing checks hold on a loaded machine: a cut is never early (an alarm cannot fire before its
@@ -191,17 +190,22 @@ no_deadline() { unset REPORT_END; report_read orphan true; echo "not reached"; }
 rc=0; merge_lib no_deadline > "${ROOT}/orphan" 2>/dev/null || rc=$?
 is "report_read with no deadline ends its shell" "1|" "${rc}|$(cat "${ROOT}/orphan")"
 
-# --- A HUP, INT or TERM to within's perl KILLs the read under it, and within exits 128+N, which
-# _lead-reads claude-agents names in its die line. claude's stub is the read: it notes its pid, and
-# within's perl is its parent.
-# signalled <signal> <exit> — swarm.sh _lead-reads claude-agents 30, its perl sent <signal> once claude runs.
+# --- A read with no time left still gets within's 1 s floor: perl would take -1 for a switch.
+rc=0; merge_lib within -1 echo ran > "${ROOT}/floor" 2>&1 || rc=$?
+is "within -1 runs the command: exits 0 with its output" "0|ran" "${rc}|$(cat "${ROOT}/floor")"
+rc=0; merge_lib within -1 sleep 30 || rc=$?
+is "within -1 a command that hangs: the 1 s floor kills it" 142 "${rc}"
+
+# --- A HUP, INT or TERM to within's perl KILLs the read under it, and within exits 128+N. The read
+# notes its pid, and within's perl is its parent.
+# signalled <signal> <exit> — a within read of 30 s, its perl sent <signal> once the read runs.
 signalled() {
   local bg child="" parent rc=0 alive _
   rm -f "${NOTES:?}"/*
-  ( cd "${SP}" || exit 1 && exec env -u SWARM_PROJECT PATH="${SB}:${PATH}" STUB_NOTES="${NOTES}" CLAUDE_SLOW=1 \
-      bash "${REPO}/bin/swarm.sh" _lead-reads claude-agents 30 > /dev/null 2> "${ROOT}/sig-$1.err" ) &
+  # shellcheck disable=SC2016 # the read's own $$ and $1
+  merge_lib within 30 sh -c 'echo "$$ 0" > "$1"; exec sleep 30' sh "${NOTES}/read" &
   bg=$!
-  read -r child _ <<< "$(noted "${NOTES}/claude")"
+  read -r child _ <<< "$(noted "${NOTES}/read")"
   parent="$(ps -o ppid= -p "${child}" 2>/dev/null | tr -d ' ')" || parent=""
   [[ -z "${parent}" ]] || kill "-$1" "${parent}" 2>/dev/null || true
   wait "${bg}" || rc=$?
@@ -209,8 +213,7 @@ signalled() {
   for _ in $(seq 1 50); do kill -0 "${child}" 2>/dev/null || break; sleep 0.1; done
   alive="$(kill -0 "${child}" 2>/dev/null && echo yes || echo no)"
   [[ "${child}" == 0 ]] || kill -KILL "${child}" 2>/dev/null || true
-  is "SIG$1 to within ends the read under it, exiting $2" \
-    "1|swarm: _lead-reads claude-agents: claude agents --json exited $2|no" "${rc}|$(cat "${ROOT}/sig-$1.err")|${alive}"
+  is "SIG$1 to within ends the read under it, exiting $2" "$2|no" "${rc}|${alive}"
 }
 signalled INT 130
 signalled TERM 143
