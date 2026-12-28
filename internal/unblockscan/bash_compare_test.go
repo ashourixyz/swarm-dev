@@ -28,7 +28,7 @@ const compareTimeout = 10 * time.Minute
 // readyPrefix starts each line unblock prints for a story it readies.
 const readyPrefix = "ready: "
 
-// builtBinary is where bin/swarm.sh builds the binary in a git checkout, bin/binary.sh's
+// builtBinary is where bin/swarm.sh builds the binary in a git checkout, bin/lib/binary.sh's
 // BINARY_BUILD_PATH under the checkout.
 const builtBinary = "swarm"
 
