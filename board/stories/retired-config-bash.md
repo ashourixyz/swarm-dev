@@ -5,7 +5,7 @@ epic: bash-retired
 port: true
 depends_on: [config-bash-moves, frame-go-wire]
 needs: config-bash-moves: bin/lib/config.sh and the compare test's die prelude. frame-go-wire: bin/swarm.sh no longer sources config.sh.
-touches: [bin/lib/config.sh, internal/config/bash_compare_test.go, internal/config/golden_test.go, internal/config/testdata/golden/, docs/port/sites.tsv:load_config rows, docs/port/exit-codes.tsv:load_config rows, docs/port/tests.tsv:internal/config row, cmd/swarm/settings_load.go, cmd/swarm/settings_load_test.go, internal/config/keys.go:settingsLines, internal/framefields/fields_test.go:_settings-load case, docs/port/exit-codes.tsv:_settings-load rows]
+touches: [bin/lib/config.sh, internal/config/bash_compare_test.go, internal/config/golden_test.go, internal/config/testdata/golden/, docs/port/sites.tsv:load_config rows, docs/port/exit-codes.tsv:load_config rows, docs/port/tests.tsv:internal/config row, cmd/swarm/settings_load.go, cmd/swarm/settings_load_test.go, internal/config/keys.go:settingsLines, internal/framefields/fields_test.go:_settings-load case, docs/port/exit-codes.tsv:_settings-load rows, tests/config_test.sh:load_config arms check, tests/removed_test.sh:config.sh REMOVED_KEYS line, tests/doc_check_test.sh:config.sh comment]
 estimate_lines: 160
 easy: false
 ---
