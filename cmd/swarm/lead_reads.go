@@ -23,10 +23,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
-// leadReadsRunner starts one bash arm with args and stdin as its stdin, its stdout to stdout, and returns
-// its exit code. No read here takes one: lead_starts.go's sleep-exit start is what still does.
-type leadReadsRunner func(stdin io.Reader, stdout io.Writer, args ...string) int
-
 // leadReadsManual is leadReadsManualSlug's answer: the ready story whose builder the agent is (bash's
 // manual_slug), empty for none, and whether the agent is a builder at all (is_builder).
 type leadReadsManual struct {

@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -20,27 +19,6 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
-
-// leadReadsStub is a runner that records the args and stdin of its one run, prints out and exits code.
-type leadReadsStub struct {
-	out   string
-	code  int
-	runs  int
-	args  []string
-	stdin string
-}
-
-// run is the stub's leadReadsRunner.
-func (s *leadReadsStub) run(stdin io.Reader, stdout io.Writer, args ...string) int {
-	s.runs++
-	s.args = args
-	if stdin != nil {
-		b, _ := io.ReadAll(stdin)
-		s.stdin = string(b)
-	}
-	_, _ = io.WriteString(stdout, s.out)
-	return s.code
-}
 
 // leadReadsTestURL is the PR of the fixtures below.
 const leadReadsTestURL = "https://github.com/o/svc/pull/8"

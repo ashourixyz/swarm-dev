@@ -14,7 +14,6 @@
 # fails when this and _commands together differ from what this checkout's bash and markers give.
 COMMANDS_STILL_BASH="_api-stopped
 _board-rel
-_lead-reads
 _mtime
 _name
 _next-reads

@@ -301,7 +301,7 @@ func newNoAgentWire(c *call) (*noAgentWire, error) {
 	return &noAgentWire{c: c, w: w, money: m, models: map[string]string{}}, nil
 }
 
-// fail keeps the run's first bridge error.
+// fail keeps the run's first builder_model error.
 func (x *noAgentWire) fail(err error) {
 	if x.err == nil {
 		x.err = err

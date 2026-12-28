@@ -1321,9 +1321,9 @@ m_start() {
 }
 # flow_after <head> — the flow log from its last move line on, with <head> as H2 and the first head as H1.
 flow_after() { awk '/^moved$/ { n = 0; delete l; next } { l[++n] = $0 } END { for (i = 1; i <= n; i++) print l[i] }' "${FLOWLOG}" | sed -e "s/$1/H2/g" -e "s/${HEAD_SHA}/H1/g" | awk '!s[$0]++' | paste -sd'|' -; }
-# no_pass_on_h1 <slug> — "none" when <slug>'s review file is no pass of the first head as review_pass
+# no_pass_on_h1 <slug> — "none" when <slug>'s review file is no pass of the first head as _review-pass
 # (watch's and next's test) reads it, "a pass of H1" when it is, else the exit and output of
-# swarm.sh _review-pass, the entry review_pass runs, which prints nothing for either answer.
+# swarm.sh _review-pass, which prints nothing for either answer.
 no_pass_on_h1() {
   local out rc=0
   out="$(cd "${ROOT}/svc" && env -u SWARM_PROJECT SWARM_PROJECT="${p}" bash "${SWARM}" _review-pass "$1" "${HEAD_SHA}" 2>&1)" || rc=$?

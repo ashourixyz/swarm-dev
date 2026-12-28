@@ -15,12 +15,11 @@ package main
 //     needs it, and each pane read through its ReadPane, within RESEND_HERDR_WAIT;
 //   - upgrade_holder in-process (internal/pidlock's UpgradeHolder, its ps read pid_lock.go's), only
 //     while .swarm/upgrade.pid is a file;
-//   - manual_slug with is_builder through the _lead-reads bridge, asked only when a line needs it;
+//   - manual_slug with is_builder in-process (leadReadsManualSlug), asked only when a line needs it;
 //   - lead_sleep_exit in-process, with the resume it starts (lead_starts.go).
 //
-// One of those two that fails gives the answer that hands the stop to a person, never one that closes a
-// pane or restarts an agent, and says so on stderr: no manual-slug answer is a builder of no ready
-// story.
+// A manual_slug read that fails gives the answer that hands the stop to a person, never one that closes a
+// pane or restarts an agent, and says so on stderr: no answer is a builder of no ready story.
 
 import (
 	"bytes"

@@ -1238,9 +1238,10 @@ cmd/swarm/tell.go cmd/swarm/tell_test.go	tests/tell_queue_test.sh tests/tell_que
 # test, which replays testdata/ that agents.sh's swarms recorded, and swarms_test.sh drives swarm.sh swarms
 # through it. The floor is the tests that read every Go file by a glob.
 internal/swarms/**	tests/swarms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The _lead-reads bridge's funcs (lead_reads.go), which nothing runs yet: their Go tests, which go-checks runs,
-# run the arm, and lead_reads_test.sh drives it from outside. The Go row's tests are its floor.
-cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The reads the lead's lines share (lead_reads.go): holds, a review's pass, conductors, clearing a red, a manual
+# pane's story, and claude's and herdr's reads, each through the wait --lead test that drives it. The Go row's tests
+# are its floor.
+cmd/swarm/lead_reads*.go	tests/wait_lead_agents_test.sh tests/wait_lead_heads_test.sh tests/unmerged_conflict_test.sh tests/protected_hold_queue_test.sh tests/plan_lines_test.sh tests/no_agent_test.sh tests/stuck_work_watch_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The wiring of wait --lead's resume of a sleep or outage stop (lead_starts.go), whose rules are internal/leadstart's:
 # wait_lead_test.sh and wait_lead_outage_test.sh drive it through wait --lead, and nopy_test.sh runs its body
 # fixture. The Go row's tests are its floor.

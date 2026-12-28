@@ -124,11 +124,6 @@ close_pane() {
 # writes it, as it does for each pane a close closes.
 pane_closed() { binary_run _pane-closed "$@"; }
 
-# label_record <tab-record> <label> — succeed when the record is <label>'s own or its numbered
-# overflow's (<label>-2 ...), never a longer label's. The binary's _label-record (internal/panes'
-# LabelRecord) reads it.
-label_record() { binary_run _label-record "$1" "$2"; }
-
 # What the waiter that closes a finished pane reads (cmd/swarm's reconcileArmsCloseIdleStart starts it as
 # swarm.sh _close-when-idle, and internal/idleclose holds both), which binary_run hands the binary.
 # CLOSE_IDLE_SECONDS: how long it waits for a retired review agent's turn to end
@@ -511,10 +506,10 @@ granted_merge() {
 # lines.go), with the herdr list its caller read (LEAD_AGENTS, _next-reads' list) on stdin and
 # LEAD_AGENTS_OK, own_panes, NO_AGENT_ASKS and STARTS_PER_REVIEW as arguments. It reads the board, events.tsv
 # and one ps itself, upgrade_holder in-process (internal/pidlock's UpgradeHolder), and under record restarts
-# a review agent whose start was cut short in-process too (internal/leadstart's Restart). It asks bash only for
-# builder_model and review_pass (_lead-reads), each only when a line needs it. No gh. A caller that holds herdr's list
+# a review agent whose start was cut short in-process too (internal/leadstart's Restart). It reads the
+# builder's model and the review file only when a line needs one. No gh. A caller that holds herdr's list
 # (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK, so it runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
-# (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those bash reads
+# (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those reads
 # failed. Returns 0 once it has checked, with or without lines.
 no_agent_lines() { binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ${1:+"$1"} <<< "${LEAD_AGENTS}"; }
 

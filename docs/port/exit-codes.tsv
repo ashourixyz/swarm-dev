@@ -401,7 +401,7 @@ _stop-kind	1	no such stop on its pane, or herdr reads the agent busy; prints not
 _stop-kind	2	not two arguments, or a frame it cannot read; says so	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
 _stop-kind	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and all it started are killed	cmd/swarm/pane_check.go:paneCheckCaught	none
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
-_stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
+_stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its _story-conductor read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _story-conductor	0	printed the conductor the story's review agent tells when it stops, and said on stderr each read it went on without	cmd/swarm/story_conductor.go:storyConductorCmd	none
 _story-conductor	1	the frame has no backlog conductor's name, or its store cannot make a temp file; says so	cmd/swarm/story_conductor.go:storyConductorCmd	none

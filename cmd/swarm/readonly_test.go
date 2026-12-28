@@ -18,7 +18,6 @@ const readOnlyHome = "../.."
 var readOnlyBashArms = []string{
 	"_api-stopped",
 	"_board-rel",
-	"_lead-reads",
 	"_mtime",
 	"_name",
 	"_next-reads",
