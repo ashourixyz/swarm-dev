@@ -23,8 +23,7 @@ of three of them minutes later worked first time.
 - After the last try, today's `herdr could not start it again (...)` line and the `not started again` hint stay as they are.
 - An upgrade stopped (TERM) during a nap still ends within seconds and names the agent, as today.
 
-## Done when
-
+**Done when:**
 - A test where herdr answers `agent_name_taken` on the agent's own pane once, then starts it, passes with the agent moved, and fails with the retry removed.
 - A test shows a name held by another pane is tried once.
 - A test shows the bound: a name never freed ends in today's line after the last try.
