@@ -433,6 +433,8 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
   `signals.go` also gives `bridge.go`'s detached start (`bridgeStart`) a session of its own (`signalsSessionAttr`), as `setsid` does, so a fix-main or review-agent run outlives the wait --lead that started it; the store opens the file that gets its output.
+  `bridge.go`'s `bridgeOrphan` starts the waiter that closes a finished pane, in a session apart from the command's too, through an `sh` that exits at once.
+  So the waiter is no child of that command, and the TERM that ends an interrupted merge and every process under it never reaches the waiter; `TestReconcileArmsCloseIdleStartDetaches` in `cmd/swarm/reconcile_arms_test.go` holds it.
   `signals.go` also holds upgrade's stops and its worker's start: `upgradeSignals` sends every TERM, INT and HUP on a channel, but leaves one the run started with ignored ignored, and the detached worker (`cmd/swarm/upgrade_start.go`) starts under `workerStartSignals`, with INT at its default.
   `signals.go` also holds `frameStop`, which ends a logged command and every process under it on TERM, HUP or INT, as bash's `main_signal` does; an entry that armed its own stop gets the signals instead, and nothing runs `frameStop` until the `frame-events-go` story.
   Nor does wiring import `crypto/rand`, except `cmd/swarm/agent.go`, which mints a Claude agent's session id.
