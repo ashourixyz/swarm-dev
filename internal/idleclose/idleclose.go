@@ -1,7 +1,8 @@
-// Package idleclose is the waiter close_when_idle (bin/lib/lifecycle.sh) starts detached as `swarm.sh _close-when-idle <name> <pane> <pid>`. Once <pid> has exited it closes a
+// Package idleclose is the waiter that runs detached as `swarm.sh _close-when-idle <name> <pane> <pid>` (Wait), and its start (Start). Once <pid> has exited it closes a
 // retired review agent's pane, or a conductor whose Finish PR merged, when the agent's turn has ended
 // and, for a conductor, the lead has collected its report. cmd/swarm's runCloseWhenIdle wires Wait
-// to the adapters and the frame.
+// to the adapters and the frame, and its
+// reconcileArmsCloseIdleStart wires Start.
 package idleclose
 
 import (
@@ -80,7 +81,7 @@ type Closers struct {
 }
 
 // Deps are a wait's reads, writes and clock. StateDir is STATE_DIR, ClosingDir CLOSING_DIR and
-// AgentsLog AGENTS_LOG. Self is the pid close_when_idle wrote to <name>.pid: the parent swarm.sh's.
+// AgentsLog AGENTS_LOG. Self is the pid Start wrote to <name>.pid: the parent swarm.sh's.
 // IdleSecs, CmdSecs and Poll are CLOSE_IDLE_SECONDS, CLOSE_CMD_SECONDS and CLOSE_IDLE_POLL, from the
 // frame. Now and Sleep are the clock (clock.Real, and clock.Sleep: bash's poll is a plain sleep, not
 // nap, so the sleep scale does not reach it). Out is the waiter's log.

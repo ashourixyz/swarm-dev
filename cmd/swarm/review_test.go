@@ -84,7 +84,7 @@ func TestReviewMarkState(t *testing.T) {
 	}
 }
 
-// The hand-over's waiter waits on this process, the review entry, as close_when_idle's starter is given
+// The hand-over's waiter waits on this process, the review entry, as its start is given
 // it: if it were given another pid (the parent's, os.Getppid), this goes red.
 func TestReviewHandOverWaitsOnThisProcess(t *testing.T) {
 	c, _, _ := reviewTestCall(t, "ready")

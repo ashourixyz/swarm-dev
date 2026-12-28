@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_close_idle.sh — tests/diff_run.sh's fixtures for the idle waiter (internal/idleclose),
-# `swarm.sh _close-when-idle <name> <pane> <pid>`: close_when_idle's waiter, which closes a retired
+# `swarm.sh _close-when-idle <name> <pane> <pid>`, which closes a retired
 # review agent's pane, or a reported conductor, once <pid> has exited and the agent is done. Each
 # fixture runs it from the lead's pane with a <pid> that has already exited, so it reads the agent at
 # once, and with SWARM_CLOSE_IDLE_SECONDS=0, so an agent that is not done is left open after that one

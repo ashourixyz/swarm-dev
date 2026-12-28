@@ -697,7 +697,7 @@ panes_in() {
 }
 # closes <stub dir> <pane> <tab> — the herdr calls that closed <pane>, or its tab <tab>, one per line.
 closes() { grep -x -e "pane close $2" -e "tab close $3" "$1/h/calls" 2>/dev/null || true; }
-# waiting <project> <name> — running while <name>'s close_when_idle waiter (its pid file) is alive, else none.
+# waiting <project> <name> — running while <name>'s close waiter (its pid file) is alive, else none.
 waiting() {
   local pid
   pid="$(cat "$1/.swarm/closing/$2.pid" 2>/dev/null)" || { echo none; return 0; }
@@ -714,7 +714,7 @@ polled() {
   done
   echo no
 }
-# waiter <project> <name> — wait up to 30 s for <name>'s close_when_idle waiter to end (it removes its
+# waiter <project> <name> — wait up to 30 s for <name>'s close waiter to end (it removes its
 # pid file): ended, or, still running then, stopped, killed by its pid, so it never outlives the test.
 waiter() {
   local f="$1/.swarm/closing/$2.pid" i pid
