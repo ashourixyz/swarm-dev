@@ -19,7 +19,6 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
-TEST_PATH="${PATH}"   # the test's own PATH, for st: read here, before bs exports one in its subshell
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
@@ -73,14 +72,8 @@ sw() {
 }
 lead() { sw HERDR_ENV=1 HERDR_PANE_ID=w:me "$@"; }
 clean() { git -C "${P}" status --porcelain; }
-# bs <function> <arg>... — a board.sh function on ${P}'s board, with the stubs on PATH, as swarm.sh runs it.
-# A state write takes its lock through the binary (binary.sh's binary_run, make test's SWARMDEV_BIN), so
-# bs sets what binary_run reads: the plugin root, no config keys and no die file.
-# shellcheck source=/dev/null disable=SC2317,SC2329,SC2034   # die is board.sh's, called from there; binary_run reads the rest
-bs() { (export PATH="${ROOT}/bin:${PATH}" BOARD="${P}/board" PROJECT_DIR="${P}"; die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${SWARM%/bin/swarm.sh}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
-  . "${SWARM%/*}/lib/binary.sh"; . "${SWARM%/*}/lib/board.sh"; "$@"); }
-v() { bs get_fm "${P}/board/stories/$1.md" "$2"; }   # <slug> <key>: as swarm.sh reads it
+# v <slug> <key> — <key> of a story on ${P}'s board as swarm.sh reads it: the binary's _reader fm-list, its state file first.
+v() { SWARMDEV_PROJECT="${P}" SWARMDEV_BOARD="${P}/board" "${SWARMDEV_BIN}" _reader fm-list "$2" "${P}/board/stories/$1.md"; }
 
 fails=0
 check() { local name="$1"; shift; if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi; }
@@ -204,7 +197,7 @@ story sib "repo: sib"; story own "repo: E"
 "${G[@]}" -C "${E}" add -A; "${G[@]}" -C "${E}" commit -qm init; "${G[@]}" -C "${E}" push -q origin main
 story fx   # untracked, as fix_main writes one
 # st <slug> — swarm.sh story <slug> from E's main checkout, in herdr, with a Claude config that trusts every folder (no .claude.json); sets rc and ${ROOT}/out.
-st() { rc=0; (cd "${E}" && env -u SWARM_PROJECT CLAUDE_CONFIG_DIR="${ROOT}/start-config" HERDR_ENV=1 HERDR_WORKSPACE_ID=w PATH="${SB}:${TEST_PATH}" \
+st() { rc=0; (cd "${E}" && env -u SWARM_PROJECT CLAUDE_CONFIG_DIR="${ROOT}/start-config" HERDR_ENV=1 HERDR_WORKSPACE_ID=w PATH="${SB}:${PATH}" \
   bash "${SWARM}" story "$1" > "${ROOT}/out" 2>&1) || rc=$?; }
 # built <repo> <slug> — "built" when story/<slug> or its worktree exists, else "none".
 built() { if "${G[@]}" -C "${ROOT}/$1" rev-parse -q --verify "refs/heads/story/$2" >/dev/null || [[ -e "${ROOT}/$1-wt/$2" ]]; then echo built; else echo none; fi; }

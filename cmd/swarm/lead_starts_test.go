@@ -1,120 +1,94 @@
 package main
 
-// These tests hand each _lead-starts func a stub runner (lead_reads_test.go's leadReadsStub), which
-// records what it was asked and prints a canned answer, and check the parse and every refusal. One test
-// runs the real arm (bin/swarm.sh's _lead-starts) on a fixture project, on cases that start nothing, so
-// the stubs' records are the ones bash prints.
+// These tests check the wiring of the prompt: lines' resume of a sleep or outage stop, through the
+// _prompt-lines entry, over a stub swarm.sh that stands for the tell. Its rules are internal/leadstart's,
+// whose tests hold each; tests/wait_lead_test.sh and tests/wait_lead_outage_test.sh drive it through wait
+// --lead, and tests/diff_fixtures_prompt_stops.sh compares it with the bash it replaced.
 
 import (
-	"bytes"
-	"context"
-	"errors"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 )
 
-// leadStartsResumed is the exit lead_sleep_exit gives agent a for a stop already resumed.
-const leadStartsResumed = "none, wait --lead resumed it (swarm.sh tell a resume <file>)"
+// leadStartsTestWait is how long a test waits for the detached tell to end.
+const leadStartsTestWait = 30 * time.Second
 
-// If a func misparses a record, or asks the arm with the wrong args, this goes red.
-func TestLeadStartsParse(t *testing.T) {
-	s := &leadReadsStub{out: "sleep-exit\t0\t" + leadStartsResumed + "\n"}
-	q := leadStartsSleep{Agent: "a", Stop: "1700", Read: "/r/@1", Pane: "w:p8", LastKind: "sleep", Kind: "sleep"}
-	isNew, exit, err := leadStartsSleepExit(s.run, q)
-	if err != nil || isNew || exit != leadStartsResumed || !slices.Equal(s.args, []string{"sleep-exit", "a", "1700", "/r/@1", "w:p8", "0", "sleep", "sleep"}) {
-		t.Errorf("sleep-exit %v, %q, %v, args %q", isNew, exit, err, s.args)
+// leadStartsTestPoll is a project whose one agent, plq in w:p3, sits on a sleep stop, and a run of
+// _prompt-lines over it with the plugin root home: what it printed and said.
+func leadStartsTestPoll(t *testing.T, root, home, list string) (string, string) {
+	t.Helper()
+	c, out, errs := promptLinesTestCall(root, home, list, promptLinesTestArgs(root, "w:p3", "20", promptLinesTestPS(t, root, ""))...)
+	if code := promptLinesCmd(c); code != 0 {
+		t.Errorf("exit %d, want 0", code)
 	}
-	s = &leadReadsStub{out: "sleep-exit\t1\tswarm.sh tell a resume <file>, which wait --lead could not start\n"}
-	q.New, q.LastKind, q.Kind = true, "-", "outage"
-	isNew, exit, err = leadStartsSleepExit(s.run, q)
-	if err != nil || !isNew || exit != "swarm.sh tell a resume <file>, which wait --lead could not start" || s.args[5] != "1" || s.args[7] != "outage" {
-		t.Errorf("a new outage stop %v, %q, %v, args %q", isNew, exit, err, s.args)
+	return out.String(), errs.String()
+}
+
+func leadStartsTestProject(t *testing.T) (root, list, resume string) {
+	t.Helper()
+	root, list = promptLinesTestPoll(t,
+		promptLinesTestAgent{name: "plq", pane: "w:p3", status: "idle", screen: promptLinesTestSleep, session: "s-q"})
+	return root, list, filepath.Join(root, ".swarm", "lead", "resume", "plq")
+}
+
+// If the resume's tell took its arguments at the wrong places, ran on another project, lost its output, was
+// not detached from the signals bash's nohup ... & ignored, or was waited on, a sleep stop would be resumed
+// nowhere or the poll would hang on it: this goes red. The stub sends itself HUP, INT and QUIT, which
+// end it unless they are ignored, then waits for the go file, made once the poll has returned, and logs its
+// run; its record names its pid.
+func TestLeadStartsResume(t *testing.T) {
+	root, list, resume := leadStartsTestProject(t)
+	home := leadLinesTestHome(t, `kill -HUP $$; kill -INT $$; kill -QUIT $$
+i=0; while [ ! -e "`+filepath.Join(root, "go")+`" ] && [ $i -lt 100 ]; do i=$((i + 1)); sleep 0.1; done
+echo "$* in ${SWARM_PROJECT}"; echo "to stderr" >&2`)
+	nextTestWrite(t, resume+".out", "an earlier tell's output\n")
+	out, errs := leadStartsTestPoll(t, root, home, list)
+	if want := "prompt: plq (sleep), exit: none, wait --lead resumed it (swarm.sh tell plq resume <file>)\n"; out != want || errs != "" {
+		t.Errorf("printed %q and said %q; want %q and nothing", out, errs, want)
+	}
+	if b, err := os.ReadFile(resume + ".out"); err != nil || len(b) != 0 {
+		t.Errorf("the tell's output as the poll returned is %q (%v), want it emptied: the poll does not wait on the tell", b, err)
+	}
+	nextTestWrite(t, filepath.Join(root, "go"), "")
+	want := "tell plq resume " + resume + ".md in " + root + "\nto stderr\n"
+	got := ""
+	for end := time.Now().Add(leadStartsTestWait); got != want && time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		b, _ := os.ReadFile(resume + ".out")
+		got = string(b)
+	}
+	if got != want {
+		t.Errorf("the tell's output is %q, want %q", got, want)
+	}
+	rec, _ := os.ReadFile(resume + ".pid")
+	if pid, _, _ := strings.Cut(string(rec), " "); !leadStartsTestPid(pid) {
+		t.Errorf("the record is %q, want the tell's pid first", rec)
 	}
 }
 
-// If a func takes a failed or cut run, no record, two records, another kind's record or a bad answer
-// as an answer, or starts bash for a kind it does not resume, this goes red.
-func TestLeadStartsRefusals(t *testing.T) {
-	canned := func(out string) leadReadsRunner { return (&leadReadsStub{out: out}).run }
-	sleep := leadStartsSleep{Agent: "a", Stop: "1", Pane: "w:p", LastKind: "sleep", Kind: "sleep"}
-	sleepErr := func(run leadReadsRunner) error { _, _, err := leadStartsSleepExit(run, sleep); return err }
-	cases := map[string]error{
-		"a failed sleep-exit":           sleepErr((&leadReadsStub{out: "sleep-exit\t0\tnone\n", code: 1}).run),
-		"no record":                     sleepErr(canned("")),
-		"a record with no newline":      sleepErr(canned("sleep-exit\t0\tnone")),
-		"two records":                   sleepErr(canned("sleep-exit\t0\tnone\nsleep-exit\t0\tnone\n")),
-		"another kind's record":         sleepErr(canned("review-restart\t0\n")),
-		"a line with no tab":            sleepErr(canned("sleep-exit 0 none\n")),
-		"a sleep-exit with no exit":     sleepErr(canned("sleep-exit\t0\n")),
-		"a sleep-exit with empty exit":  sleepErr(canned("sleep-exit\t0\t\n")),
-		"a new flag that is not 0 or 1": sleepErr(canned("sleep-exit\tyes\tnone\n")),
-	}
-	for name, err := range cases {
-		if err == nil {
-			t.Errorf("%s: no error", name)
-		}
-	}
-	cut := (&leadReadsStub{out: "sleep-exit\t0\tnone\n", code: bridgeCutExit}).run
-	if err := sleepErr(cut); !errors.Is(err, errLeadStartsCut) {
-		t.Errorf("a cut run: %v; want errLeadStartsCut", err)
-	}
-	s := &leadReadsStub{out: "sleep-exit\t0\tnone\n"}
-	other := sleep
-	other.Kind = "prompt"
-	if _, _, err := leadStartsSleepExit(s.run, other); err == nil || s.runs != 0 {
-		t.Errorf("a prompt stop: %v, %d runs; want an error and no run", err, s.runs)
-	}
+func leadStartsTestPid(s string) bool {
+	n, err := strconv.Atoi(s)
+	return err == nil && n > 1
 }
 
-// leadStartsArmRunner is a runner that starts the real _lead-starts arm in fx's project.
-func leadStartsArmRunner(t *testing.T, fx nextArmsFx) leadReadsRunner {
-	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
-		ctx, cancel := context.WithTimeout(context.Background(), nextArmsTimeout)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "bash", append([]string{fx.swarm, "_lead-starts"}, args...)...)
-		var errb bytes.Buffer
-		cmd.Dir, cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = fx.proj, nextArmsEnv(fx), stdin, stdout, &errb
-		err := cmd.Run()
-		if errb.Len() > 0 {
-			t.Logf("_lead-starts %q stderr:\n%s", args, errb.String())
-		}
-		var exitErr *exec.ExitError
-		switch {
-		case err == nil:
-			return 0
-		case errors.As(err, &exitErr):
-			return exitErr.ExitCode()
-		}
-		t.Fatalf("_lead-starts %q: %v", args, err)
-		return 1
+// If a tell that could not start went unsaid, or its record named a live process, the agent would wait on a
+// resume that never went: this goes red. The tell's output file is a folder, so nothing starts: stderr says
+// why, and the next poll, whose stop is not new, gives the lead the tell.
+func TestLeadStartsResumeNotStarted(t *testing.T) {
+	root, list, resume := leadStartsTestProject(t)
+	if err := os.MkdirAll(resume+".out", 0o755); err != nil {
+		t.Fatal(err)
 	}
-}
-
-// If the arm's records drift from what the funcs parse, it takes a wrong count of arguments, or it
-// still answers the review-restart kind the binary now runs in-process, this goes red. No case starts
-// anything: the resume on record for the stop is a live pid's (this test's own).
-func TestLeadStartsArm(t *testing.T) {
-	fx := nextArmsSetup(t)
-	run := leadStartsArmRunner(t, fx)
-	if v, err := leadStartsRecord(run, "review-restart", "s1", "https://github.com/o/svc/pull/8", "2"); err == nil {
-		t.Errorf("review-restart answered %q; want the arm to refuse a kind it no longer has", v)
+	home := leadLinesTestHome(t, "exit 1")
+	if _, errs := leadStartsTestPoll(t, root, home, list); !strings.Contains(errs, promptLinesEntry+": plq's resume did not start: ") {
+		t.Errorf("stderr %q does not say the resume did not start", errs)
 	}
-	if _, err := os.Stat(filepath.Join(fx.proj, ".swarm", "lead", "review-s1.restart.pid")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("review-restart left a restart pid: %v", err)
-	}
-	nextArmsWrite(t, filepath.Join(fx.proj, ".swarm", "lead", "resume", "a.pid"), strconv.Itoa(os.Getpid())+" 1700\n")
-	// A read that shows no stop has no sum, which is no sign of a new stop (same_sleep).
-	nextArmsWrite(t, filepath.Join(fx.root, "read"), "⏺ Running the tests.\n")
-	q := leadStartsSleep{Agent: "a", Stop: "1700", Read: filepath.Join(fx.root, "read"), Pane: "w:p8", LastKind: "sleep", Kind: "sleep"}
-	if isNew, exit, err := leadStartsSleepExit(run, q); err != nil || isNew || exit != leadStartsResumed {
-		t.Errorf("sleep-exit for a resumed stop %v, %q, %v; want not new, %q", isNew, exit, err, leadStartsResumed)
-	}
-	if _, err := leadStartsRecord(run, leadStartsSleepExitKind, "a"); err == nil {
-		t.Error("sleep-exit with one argument: no error")
+	out, errs := leadStartsTestPoll(t, root, home, list)
+	want := "prompt: plq (sleep), exit: swarm.sh tell plq resume <file>, since wait --lead's resume did not go (" + resume + ".out)\n"
+	if out != want || errs != "" {
+		t.Errorf("the next poll printed %q and said %q; want %q and nothing", out, errs, want)
 	}
 }

@@ -45,17 +45,12 @@ case "$4" in
   *) exit 1 ;;
 esac`
 
-// stackedSwarmStub is bin/swarm.sh's _next-reads builder-state: c2's builder is gone and every other
-// is open. It logs what it read on stdin and the deadline it was handed.
-const stackedSwarmStub = `printf 'stdin=%s end=%s\n' "$(cat)" "$SWARM_REPORT_END" >> "$` + stackedLogEnv + `"
-shift 2
-for s; do
-  st=open; [ "$s" = c2 ] && st=none
-  printf 'builder\t%s\t%s\n' "$s" "$st"
-done`
+// stackedAgents is herdr's agent list with c1's builder open in this project's pane w1:p1, and c2's name
+// in another project's.
+const stackedAgents = `{"result":{"agents":[{"name":"c1","pane_id":"w1:p1"},{"name":"c2","pane_id":"w9:p9"}]}}`
 
 // stackedWorld is a project whose stories c1 and c2 build in repo svc, each stacked on parents, with
-// stubs for gh, git and swarm.sh that log each call.
+// stubs for gh and git that log each call.
 type stackedWorld struct {
 	root, svc, log string
 	c              *call
@@ -93,7 +88,6 @@ func stackedSetup(t *testing.T, gitBody, ghBody string) stackedWorld {
 	stubs := filepath.Join(root, "stubs")
 	stackedScript(t, filepath.Join(stubs, "git"), "git", gitBody)
 	stackedScript(t, filepath.Join(stubs, "gh"), "gh", ghBody)
-	stackedScript(t, filepath.Join(root, "home", "bin", "swarm.sh"), "swarm", stackedSwarmStub)
 	t.Setenv("PATH", stubs+":"+os.Getenv("PATH"))
 	t.Setenv(stackedLogEnv, w.log)
 	t.Setenv(nextEnvHerdr, nextHerdrOn)
@@ -110,8 +104,11 @@ func stackedSetup(t *testing.T, gitBody, ghBody string) stackedWorld {
 		events += "2026-12-12T00:00:00Z\tstacked\t" + r[0] + "\t-\tok (on " + r[1] + ")\n"
 	}
 	stackedWrite(t, root+"/events.tsv", events)
+	state := proj + "/.swarm/state"
+	stackedWrite(t, state+"/tab", "w1:p1 c1\n")
 	w.c = &call{stdin: strings.NewReader("the caller's stdin\n"), stdout: &strings.Builder{}, stderr: &strings.Builder{},
 		store: store.Files{}, frame: frame{home: root + "/home", project: proj, board: board, eventsLog: root + "/events.tsv",
+			agentNameMax: "32", env: map[string]string{nextEnvHerdr: nextHerdrOn, frameEnvStateDir: state},
 			settings: []setting{{key: reposDirKey, value: root + "/repos", source: "default"}}}}
 	return w
 }
@@ -157,13 +154,13 @@ func stackedSkipped(t *testing.T, win reportwindow.Window) string {
 }
 
 // If the wiring stopped giving stacked_lines' lines (a parent to merge, a parent merged into the base
-// line, a parent lost), read the base once per child, ran the builder-state bridge per child or
-// outside its one run, handed the bridge the caller's stdin, or ran gh outside the repo's folder, this
-// goes red.
+// line, a parent lost), read the base once per child, called an open builder gone, took another
+// project's agent for a builder, called a builder gone when herdr gave no list, started a swarm.sh, or
+// ran gh outside the repo's folder, this goes red.
 func TestStackedDepsLines(t *testing.T) {
 	w := stackedSetup(t, stackedGitStub, stackedGhStub)
 	win := stackedWindow(w.root, 60)
-	got := stacked.Lines(stackedDeps(w.c, win, ""))
+	got := stacked.Lines(stackedDeps(w.c, win, stackedAgents))
 	want := []string{
 		"c1: merge origin/story/p-open",
 		"c1: merge origin/main (p-merged merged)",
@@ -177,19 +174,18 @@ func TestStackedDepsLines(t *testing.T) {
 	if n := stackedCount(log, "git -C "+w.svc+" symbolic-ref"); n != 1 {
 		t.Errorf("the base was read %d times for two children in one repo, want once; calls:\n%s", n, strings.Join(log, "\n"))
 	}
-	if n := stackedCount(log, "swarm _next-reads builder-state c1 c2"); n != 1 || stackedCount(log, "swarm ") != 1 {
-		t.Errorf("the builder-state bridge ran %d times for c1 c2, and the bridge %d times; want once each; calls:\n%s",
-			n, stackedCount(log, "swarm "), strings.Join(log, "\n"))
-	}
-	if n := stackedCount(log, "stdin= end="+win.End); n != 1 {
-		t.Errorf("the bridge read stdin or missed the deadline %s; calls:\n%s", win.End, strings.Join(log, "\n"))
-	}
 	real, err := filepath.EvalSymlinks(w.svc)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n, all := stackedCount(log, real), stackedCount(log, "gh "); n != all || all != 4 {
 		t.Errorf("gh ran %d times, %d in %s; want 4, all there; calls:\n%s", all, n, real, strings.Join(log, "\n"))
+	}
+	for i := range want {
+		want[i] = strings.TrimSuffix(want[i], " (no builder)")
+	}
+	if got := stacked.Lines(stackedDeps(w.c, win, "")); !slices.Equal(got, want) {
+		t.Errorf("with no agent list, lines = %q\nwant no builder called gone: %q", got, want)
 	}
 }
 
@@ -219,7 +215,7 @@ exec sh -c "git ${last#git-}"`)
 			t.Fatal(err)
 		}
 		c := &call{store: store.Files{}, frame: frame{project: w.proj}}
-		d := stackedDepsWith(c, stackedWindow(t.TempDir(), 60), nil)
+		d := stackedDeps(c, stackedWindow(t.TempDir(), 60), "")
 		if got := d.FetchBranch(w.svc, "story/c"); got != stacked.RefYes {
 			t.Errorf("%s: FetchBranch = %d, want %d (fetched)", tc.name, got, stacked.RefYes)
 		}
@@ -240,7 +236,7 @@ func TestStackedDepsDeadline(t *testing.T) {
 	t.Run("a fetch that uses up the window", func(t *testing.T) {
 		w := stackedSetup(t, `shift 2; case "$1" in fetch) exec sleep 30 ;; esac; exit 2`, "")
 		win := stackedWindow(w.root, 1)
-		if got := stackedDepsWith(w.c, win, nil).FetchBranch(w.svc, "story/c1"); got != stacked.RefCut {
+		if got := stackedDeps(w.c, win, "").FetchBranch(w.svc, "story/c1"); got != stacked.RefCut {
 			t.Errorf("FetchBranch = %d, want %d (cut)", got, stacked.RefCut)
 		}
 		if got := stackedSkipped(t, win); got != "git fetch\ngit ls-remote\n" {
@@ -255,7 +251,7 @@ func TestStackedDepsDeadline(t *testing.T) {
 		w := stackedSetup(t, `shift 2; case "$1" in fetch) sleep `+strconv.Itoa(fetchSecs)+`; exit 1 ;; ls-remote) exec sleep 30 ;; esac; exit 9`, "")
 		win := stackedWindow(w.root, secs)
 		start := clock.Real()
-		got := stackedDepsWith(w.c, win, nil).FetchBranch(w.svc, "story/c1")
+		got := stackedDeps(w.c, win, "").FetchBranch(w.svc, "story/c1")
 		if took := clock.Real().Sub(start); took > secs*time.Second+stackedLateBy {
 			t.Errorf("FetchBranch took %s in a %d s window; ls-remote got more than the time left", took, secs)
 		}
@@ -269,14 +265,14 @@ func TestStackedDepsDeadline(t *testing.T) {
 	t.Run("a fetch that fails with time left is a failure, not a cut", func(t *testing.T) {
 		w := stackedSetup(t, `shift 2; exit 1`, "")
 		win := stackedWindow(w.root, 30)
-		if got := stackedDepsWith(w.c, win, nil).FetchBranch(w.svc, "story/c1"); got != stacked.RefNo {
+		if got := stackedDeps(w.c, win, "").FetchBranch(w.svc, "story/c1"); got != stacked.RefNo {
 			t.Errorf("FetchBranch = %d, want %d (failed)", got, stacked.RefNo)
 		}
 	})
 	t.Run("a gh cut at the deadline", func(t *testing.T) {
 		w := stackedSetup(t, stackedGitStub, "exec sleep 30")
 		win := stackedWindow(w.root, 1)
-		if _, err := stackedDepsWith(w.c, win, nil).PRList(w.svc, "p-open"); err == nil {
+		if _, err := stackedDeps(w.c, win, "").PRList(w.svc, "p-open"); err == nil {
 			t.Error("PRList past the deadline gave no error")
 		}
 		if got := stackedSkipped(t, win); got != "gh pr list\n" {
@@ -289,7 +285,7 @@ func TestStackedDepsDeadline(t *testing.T) {
 // line from nothing, or the time-limit line over a ref the repo has, and this goes red.
 func TestStackedDepsHasRef(t *testing.T) {
 	w := baseSetup(t)
-	d := stackedDepsWith(&call{store: store.Files{}, frame: frame{project: w.proj}}, stackedWindow(t.TempDir(), 60), nil)
+	d := stackedDeps(&call{store: store.Files{}, frame: frame{project: w.proj}}, stackedWindow(t.TempDir(), 60), "")
 	if !d.HasRef(w.svc, "HEAD") {
 		t.Error("HasRef(HEAD) = false, want true")
 	}

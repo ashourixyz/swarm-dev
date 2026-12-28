@@ -21,16 +21,16 @@ const builderStateListFlag = "--list"
 var errBuilderStateNoList = errors.New("the caller's agent list failed")
 
 func init() {
-	// bash's builder_state (bin/lib/board.sh) runs it, in place of its herdr read and json.
+	// bash's builder_state (bin/lib/board.sh) runs it with no list; status's Stacked section runs it in
+	// process with the report's (stacked.go).
 	register("_builder-state", entry{needsFrame: true, run: builderStateCmd})
 }
 
 // builderStateCmd is the _builder-state entry, which builder_state runs as `binary_run _builder-state
-// <slug> [--list <ok>]`. It prints agentnames.BuilderState for <slug>'s builder, named as agent_name
+// <slug>`. It prints agentnames.BuilderState for <slug>'s builder, named as agent_name
 // names it (cut at the frame's AGENT_NAME_MAX), with the frame's STATE_DIR's tab records: open, none or
-// unknown. Only with HERDR_ENV 1 is a list read. With --list it is stdin, the list the caller's shell
-// read already (lead_agents' LEAD_AGENTS, which _next-reads sets from its caller's one list), failed
-// unless <ok> is 1; without, it is herdr's, read once under builderStateBound. It exits 0, 1 when
+// unknown. Only with HERDR_ENV 1 is a list read. With `--list <ok>` after the slug it is stdin, the list the
+// caller read already (stacked.go's), failed unless <ok> is 1; without, it is herdr's, read once under builderStateBound. It exits 0, 1 when
 // stdout fails, and exitUsage with one line for other arguments or a frame AGENT_NAME_MAX or STATE_DIR
 // it cannot use.
 func builderStateCmd(c *call) int {

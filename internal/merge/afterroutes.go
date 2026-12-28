@@ -58,7 +58,7 @@ type AfterRouteSteps struct {
 	ReadyTell func(url, commit, files, ready, prev string) int
 	Conductor func(epic string) string // conductor_name: the conductor of epic
 	PaneID    func(name string) string // agent_field <name> pane_id: its pane, or "" when herdr lists none
-	// CloseWhenIdle is close_when_idle <name> <pane>, which starts the waiter and prints what it does.
+	// CloseWhenIdle starts the waiter that closes the conductor's pane, and prints what it does (idleclose.Start).
 	CloseWhenIdle func(name, pane string)
 	// ReleaseParent is _reader release-parent <repo> <commit> <base> with the base the release check
 	// read: 0 when the commit's first parent is that base; else its exit, with the why of its failed:

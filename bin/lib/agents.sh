@@ -444,75 +444,20 @@ session_took() {
     | binary_run _session-took "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "$3" "${4:-}" 2>/dev/null
 }
 
-# PANE_DIR: per agent, a file kept by pane_check: its pane's checksum, when status or
-# wait first saw the pane so (epoch seconds), and the id of the logged stop its turn ended on (stop_id). It
+# PANE_DIR: per agent, a file kept by a pane check (internal/panecheck's Check, which status and wait
+# run): its pane's checksum, when status or wait first saw the pane so (epoch seconds), and the id of the logged stop its turn ended on (internal/screen's StopID). It
 # moves with the agent when it retires (retire_agent), so its renamed pane logs nothing again, and goes
 # when a new agent takes its name.
 # shellcheck disable=SC2034 # binary_run (bin/lib/binary.sh) hands it to the binary, and lifecycle.sh reads it
 PANE_DIR="${PROJECT_DIR}/.swarm/panes"
 
-# pane_stop — read pane text on stdin and print "<line number>\t<kind>\t<prompt>\t<line>" for the stop
-# its last turn ended on, nothing for none: no reply (⏺ or ●) and no submitted prompt (`> text`) after
-# it. <prompt> is the line number of the last submitted prompt above it, 0 for none. The stop is Claude
-# Code's own `API Error:` line (or `API Error (<model>):`), after ⏺ or ● at the margin (api-error), or
-# the tool result Claude Code gives for a denial, `Error: Permission for this action was denied by the
-# Claude Code auto mode classifier.` (auto-denied). An API error whose status is 400 or 404 and whose
-# text names the model is model-error: the provider refused the model the session asks for, so a resume
-# in that session fails the same way. The input box at the bottom is not read. The binary's _pane-stop
-# entry (cmd/swarm/pane_check.go, internal/screen's Stop) answers.
-pane_stop() { binary_run _pane-stop; }
-
-# stop_id <text> <n> <prompt> <line> — a stop's id, <turn>/<line>: the checksum of <text>'s lines from
-# the prompt above the stop to the stop (n), `-` with no prompt (0), and the checksum of its line. The
-# binary's _stop-id entry (cmd/swarm/pane_check.go, internal/screen's StopID) answers.
-stop_id() { binary_run _stop-id "$2" "$3" "$4" <<< "$1"; }
-
-# pane_check <name> <target> — read <target>'s pane once, keep PANE_DIR/<name>, and log a new stop its
-# turn ended on (pane_stop, once herdr says <name> is done or idle) as an incident for <name>, with
-# <name>'s slug= and role=. The binary's _pane-check entry (cmd/swarm/pane_check.go, internal/panecheck's
-# Check) does it all, under PANE_DIR/<name>.lock, so of concurrent readers one logs. It reads herdr itself,
-# within 10 s (paneCheckBound), or in the _next-reads arm within the report's deadline and over its one agent
-# list. Only the _next-reads arm calls it: the wait runs the same Check in process (cmd/swarm/wait.go). In a
-# subshell, so a die in binary_run (no binary) ends only it.
-pane_check() {
-  [[ -n "$1" ]] || return 0
-  ( binary_run _pane-check "$1" "$2" ) > /dev/null || true
-}
-
-# stop_kind <name> <target> — print pane_stop's api-error or model-error when <name>'s turn ended
+# stop_kind <name> <target> — print internal/screen's Stop's api-error or model-error when <name>'s turn ended
 # (herdr says done or idle, though background shells it left open can keep its session busy) on that
-# `API Error` line; else print nothing and fail.
-# It only reads, for next; wait reads through pane_check, which logs the stop. The binary's
+# `API Error` line; else print nothing and fail. api_stopped succeeds on either.
+# They only read, for _api-stopped; a pane check logs the stop. The binary's
 # _stop-kind entry (cmd/swarm/pane_check.go, internal/panecheck's StopKind) answers, reading herdr as
 # _pane-check does. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
 stop_kind() { ( binary_run _stop-kind "$1" "$2" ); }
-
-# between_turns <name> [<herdr status> [<session>]] — succeed when <name> is between turns, though
-# Claude Code may read its session busy: herdr's status for it (<herdr status>, else agent_status) is
-# done or idle, its session's log shows its turn ended (only a check-in on a background task, which
-# ends nothing, may follow), and every background task still live there is a swarm.sh wait, watch or
-# wait-pr (with shell glue), which returns on its own; a background swarm.sh merge keeps it busy. A conductor that ended its turn
-# on its own watch reads so, where internal/bgtasks' Running counts the watch at any age (issue 1502). The session is
-# <session>, one the caller read, else herdr's for the agent's pane, else agents.tsv's followed to where a
-# /clear moved it (the binary's, restart's RecordedCurrent). A status other than done or idle fails before
-# anything more is read. Inside a report (status, next: REPORT_END set), a probe due at or past its
-# deadline is not run and fails, named `between_turns <name>` in the report's skipped line (report_due).
-# The binary's `_bg-running --between` (cmd/swarm/bg_running.go, internal/bgtasks' Between) answers;
-# any other live task keeps the agent busy, and so does a session with no log to read. tell-switch
-# moves tell's caller to Go. In a subshell, so a die in binary_run (no binary) ends only it, and fails:
-# busy.
-between_turns() {
-  local st="${2:-}" sid="${3:-}" pane
-  [[ -n "${st}" ]] || st="$(agent_status "$1")"
-  [[ "${st}" =~ ^(done|idle)$ ]] || return 1
-  [[ -z "${REPORT_END:-}" ]] || report_due "between_turns $1" || return 1
-  if [[ -z "${sid}" ]]; then
-    pane="$(agent_field "$1" pane_id)"
-    # The pane reaches json's program through the environment, never in its text: one with a quote in it is a value there.
-    sid="$(herdr agent list </dev/null 2>/dev/null | PANE_ID="${pane}" json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')==e['PANE_ID']),'')" 2>/dev/null)" || sid=""
-  fi
-  ( binary_run _bg-running --between "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" "${sid}" ) >/dev/null
-}
 
 # is_builder <name> — succeed when <name>'s newest agents.tsv line has a building role (BUILDER_ROLES).
 # The binary's _is-builder entry (cmd/swarm/is_builder.go, internal/waitagent's IsBuilder) answers.
@@ -573,17 +518,13 @@ free_agent_name() { binary_run _free-agent-name "$@" || exit 1; }
 
 # agent_field <name> <field> [any] — <field> (agent_status, pane_id) of this project's agent called
 # <name> (its pane is one own_panes recorded), or nothing. With "any", of whichever project's agent
-# holds the name: herdr names are unique across all workspaces. bash reads herdr's list, so a herdr
-# wrapped as a function (report_wrappers) answers it.
+# holds the name: herdr names are unique across all workspaces.
 agent_field() { herdr agent list 2>/dev/null | list_field "$@" || true; }
 
 # list_field <name> <field> [any] — agent_field over herdr's agent list on stdin, read once by a caller
 # that must tell a failed read from an agent that is gone. The binary's _agent-field
 # entry (cmd/swarm/agentnames.go, internal/agentnames' Field) reads it.
 list_field() { ( binary_run _agent-field "${STATE_DIR}" "$@" ) 2>/dev/null || true; }
-
-# agent_status <name> — herdr's status for this project's agent called <name>, or nothing if there is none.
-agent_status() { agent_field "$1" agent_status; }
 
 # own_target <name> — the pane of this project's agent called <name>, to address herdr by: a name
 # alone could reach another project's agent, since herdr names span workspaces.

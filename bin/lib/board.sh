@@ -343,8 +343,8 @@ board() {
 # and after: (slug_list) names its own epic, alone or in a list. Such a story waits on the epic, so it
 # does not count in it (the epic goes, and reads as done, without it); it stays on the board and is
 # listed with the lead's stories. An after: that does not name its own epic is ignored. after_story
-# reads a story file with it. epic_planned reads one through counts_in_epic, and
-# stories_finished, epic_deleted_here and epic_story_gone read a deleted one through it.
+# reads a story file with it, and stories_finished, epic_deleted_here and epic_story_gone read a deleted
+# one through it.
 # An after: that is one bare word is its own slug (bare_word), so it starts no binary.
 # It exits 0 when the story waits, 1 when it does not, and 2 when slug_list fails (the binary gone or
 # broken), so whether it waits is not known. A caller that asks what is still open in an epic reads
@@ -426,26 +426,6 @@ epic_has_stories() {
   return 1
 }
 
-# epic_planned <epic> — true once code stories were planned for <epic>: one counts in it on the board
-# (its epic:, and counts_in_epic, done ones too), one of them finished and left the board
-# (stories_finished, from its repo's history) or was deleted and not committed yet (epic_deleted_here,
-# as finish does on a board outside the repo), or the board has no history to read (not in git, or no
-# commit yet), which never reads as unplanned. A story whose after: could not be read counts nothing
-# here: _unblock-scan and _next-front ask this of an epic whose open stories are all after: ones, and a
-# yes reads that epic as done.
-epic_planned() {
-  local s list
-  # Taken whole first, as epic_stories takes it: a return inside the loop would close board's pipe.
-  list="$(board stories)"
-  while IFS= read -r s; do
-    [[ -n "${s}" && "$(fm "${s}" epic)" == "$1" ]] || continue
-    if counts_in_epic "$(get_fm "${s}" kind)" "$(get_fm "${s}" after)" "$1"; then return 0; fi
-  done <<< "${list}"
-  git -C "${BOARD}" rev-parse -q --verify HEAD >/dev/null 2>&1 || return 0
-  stories_finished | awk -F'\t' -v e="$1" '$2 == e && $3 > 0 { f = 1 } END { exit !f }' && return 0
-  epic_deleted_here "$1"
-}
-
 # epic_deleted_here <epic> — true when a story file that counted in <epic> (its committed front matter:
 # epic, and counts_in_epic: not an after: story, nor one whose after: could not be read) is deleted
 # from the board but the deletion is not committed.
@@ -503,8 +483,8 @@ FINISHED_NOW=""; FINISHED_SET=""
 # naming it was deleted, by a merge or a board-only drop, since the epic's file was last added
 # (epic_story_gone over that range, for a file HEAD has); or one was deleted and not committed yet
 # (epic_deleted_here). So a new epic that takes a finished epic's slug is planned, until a story of
-# its own is dropped from the board. Unlike epic_planned, false on a board with no history to read
-# (not in git, or no commit yet), so a never-planned epic there is planned as before. plannable_epics
+# its own is dropped from the board. Unlike the binary's EpicPlanned (internal/graph), false on a board
+# with no history to read (not in git, or no commit yet), so a never-planned epic there is planned as before. plannable_epics
 # leaves it out, and next's step sends it to conduct while its report is missing or stale
 # (internal/boardstate's EpicReportStale).
 epic_built() {
@@ -551,8 +531,8 @@ epic_story_gone() {
 
 # epic_after_only <epic-file> — true when the epic is active, its open stories are all after_story
 # ones, it has an after_story on the board (open or done: epic_has_after), and code stories were
-# planned for it (epic_planned): it counts as done (open_item), so what depends on it goes ahead,
-# and it is not planned again. A draft or later epic,
+# planned for it (the binary's EpicPlanned, internal/graph): it counts as done (open_item), so what
+# depends on it goes ahead, and it is not planned again. A draft or later epic,
 # or one whose only story ever was an after: one, never does. A failed read is not: the epic stays open.
 epic_after_only() { [[ "$(binary_run _reader epic-after-only "$1")" == yes ]]; }
 
@@ -1273,6 +1253,5 @@ get_fm_or_gone() {
 # builder_state <slug> — open when this project's builder for <slug> is open in herdr, none when it is
 # not, unknown when herdr cannot list its agents. Outside herdr (HERDR_ENV unset) it is none, and herdr
 # is never called. The binary's _builder-state entry (cmd/swarm/builder_state.go, internal/agentnames'
-# BuilderState) reads herdr's list once, bounded; where this shell has read its one list already
-# (LEAD_AGENTS_READ: _next-reads' list), it hands that list on stdin, as no_agent_lines does.
-builder_state() { binary_run _builder-state "$1" ${LEAD_AGENTS_READ:+--list "${LEAD_AGENTS_OK:-0}"} <<< "${LEAD_AGENTS-}"; }
+# BuilderState) reads herdr's list once, bounded.
+builder_state() { binary_run _builder-state "$1" </dev/null; }
