@@ -4,7 +4,7 @@ status: ready
 epic: port-frame
 port: true
 depends_on: []
-touches: [cmd/swarm/lead_starts.go, cmd/swarm/lead_starts_test.go, cmd/swarm/no_agent.go:lead-starts call, bin/swarm.sh:dispatch _lead-starts, bin/readonly/_lead-starts, tests/readonly/_lead-starts, bin/lib/lifecycle.sh:lead_bridge_starts, bin/lib/lifecycle.sh:lead_sleep_exit]
+touches: [cmd/swarm/lead_starts.go, cmd/swarm/lead_starts_test.go, cmd/swarm/no_agent.go:lead-starts call, bin/swarm.sh:dispatch _lead-starts, bin/readonly/_lead-starts, tests/readonly/_lead-starts, bin/lib/lifecycle.sh:lead_bridge_starts, bin/lib/lifecycle.sh:lead_sleep_exit, "tests/diff_fixtures_lead_wait_body.sh:arm-lead-starts-go cases", "tests/diff_fixtures_lines_body.sh:arm-lead-starts-go cases", "tests/diff_fixtures_pane_stop.sh:arm-lead-starts-go cases", "tests/diff_fixtures_prompt_body.sh:arm-lead-starts-go cases", "tests/diff_fixtures_prompt_stops.sh:arm-lead-starts-go cases", "tests/lead_starts_test.sh:arm-lead-starts-go cases", "tests/swarm_commands.sh:arm-lead-starts-go cases"]
 estimate_lines: 130
 easy: false
 ---
