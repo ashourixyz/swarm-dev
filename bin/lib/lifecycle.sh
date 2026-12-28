@@ -230,117 +230,123 @@ lead_bases() {
   lead_exchange none _lead-bases "$(red_mains)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" "${BASE_HEAD_WAIT}" "${BASE_CI_WAIT}" "${LEAD_BASES}"
 }
 
-# Stacked children: what a parent's merge sends the stories stacked on it.
-# RESTACK_DIR holds one file per child a parent's merge reached (restack_children), a line per merge:
-# `<parent> <parent PR URL> <child PR URL> <child's head> <told|lead|pushed> <epoch written>`. A merge already
-# in the file is not handled again. A `lead` line is wait --lead's restack: line until the restack: lines see the
-# child's PR on a new head and appends a `pushed` line for that parent PR.
-RESTACK_DIR="${PROJECT_DIR}/.swarm/restack"
+# lead_bridge_reads <kind> [arg...] — the _lead-reads arm: the reads the lead's PR and agent lines make
+# of bash functions that other epics port, answered for the binary in one bash start, one
+# `<key><TAB><value>` record a line (cmd/swarm/lead_reads.go reads them). Kinds:
+#   holds                     `hold <PR URL> <what>` for each line protected_holds prints.
+#   dropped-what <entry>...   `dropped-what <exit>` for each entry: dropped_lines_what's exit, 0 for a
+#                             dropped-lines entry and 1 for any other.
+#   review-pass <slug> <head>...  `review-pass <slug> <head> <exit>` for each pair: review_pass's exit, 0
+#                             for a pass.
+#   conductor <slug>...       `conductor <slug> <name>` for each slug: story_conductor's name.
+#   label-record <label> <file>...  `label-record <file> <exit>` for each file: label_record's exit, 0
+#                             when the record is the label's own or its numbered overflow's.
+#   red-checks                `red-checks <checks>` for each line of stdin: red_names_only, then ci_data.
+#   ci-data                   `ci-data <line>` for each line of stdin, through ci_data.
+#   clear-red <key> <head> <why>  `clear-red <exit>`: clear_red_main's exit. It takes the fix-main lock and
+#                             logs main-green itself; its output is dropped, as the heads pass drops it.
+#   claude-agents <seconds>   `claude-agents <line>` for each line `claude agents --json` prints, read
+#                             within <seconds> (the stuck: lines' read, cmd/swarm/lead_stuck.go).
+#   process-info <pane> <seconds>  `process-info <line>` for each line `herdr pane process-info --pane
+#                             <pane>` prints, read within <seconds> (the stuck: lines' test-run read).
+#   builder-model <slug>...   `builder-model <slug> <model>` for each slug: builder_model's model, empty
+#                             with no builder on record.
+#   build-exists <repo dir> <slug>...  `build-exists <slug> <exit>` for each slug: build_exists' exit, 0
+#                             while the story's worktree, branch or origin's branch is there.
+#   manual-slug <agent>...    `manual-slug <agent> <slug> <exit>` for each agent: manual_slug's slug, or -
+#                             for none, and is_builder's exit, 0 for a builder.
+#   pr-held <PR URL>...       `pr-held <PR URL> <why>` for each URL: pr_held's why, or - for none; a PR
+#                             a story that cannot be read lists gets prs_held's fail-closed why.
+# A read that fails (protected_holds, story_conductor, claude agents, herdr's process info) or hangs past
+# its bound dies naming it, so the binary never takes an empty answer for a failed one. It writes
+# nothing but what clear-red writes. Dies on an unknown kind or a wrong count of arguments.
+lead_bridge_reads() {
+  local kind="${1:-}" line rc s m
+  shift || true
+  case "${kind}" in
+    holds)
+      [[ $# -eq 0 ]] || die "_lead-reads holds: takes no arguments"
+      line="$(protected_holds)" || die "_lead-reads holds: protected_holds failed"
+      while IFS= read -r s; do [[ -z "${s}" ]] || printf 'hold\t%s\n' "${s}"; done <<< "${line}" ;;
+    dropped-what)
+      for s in "$@"; do rc=0; dropped_lines_what "${s}" || rc=$?; printf 'dropped-what\t%s\n' "${rc}"; done ;;
+    review-pass)
+      (( $# % 2 == 0 )) || die "_lead-reads review-pass: takes <slug> <head> pairs, not $# words"
+      while [[ $# -gt 0 ]]; do
+        rc=0; review_pass "$1" "$2" || rc=$?
+        printf 'review-pass\t%s\t%s\t%s\n' "$1" "$2" "${rc}"
+        shift 2
+      done ;;
+    conductor)
+      for s in "$@"; do
+        line="$(story_conductor "${s}")" || die "_lead-reads conductor: story_conductor ${s} failed"
+        printf 'conductor\t%s\t%s\n' "${s}" "${line}"
+      done ;;
+    label-record)
+      [[ $# -gt 0 ]] || die "_lead-reads label-record: takes <label> <file>..."
+      s="$1"; shift
+      for line in "$@"; do rc=0; label_record "${line}" "${s}" || rc=$?; printf 'label-record\t%s\t%s\n' "${line}" "${rc}"; done ;;
+    red-checks|ci-data)
+      [[ $# -eq 0 ]] || die "_lead-reads ${kind}: reads its lines on stdin and takes no arguments"
+      while IFS= read -r line || [[ -n "${line}" ]]; do
+        if [[ "${kind}" == red-checks ]]; then s="$(red_names_only "${line}" | ci_data)"; else s="$(ci_data <<< "${line}")"; fi
+        printf '%s\t%s\n' "${kind}" "${s}"
+      done ;;
+    clear-red)
+      [[ $# -eq 3 ]] || die "_lead-reads clear-red: takes <key> <head> <why>"
+      rc=0; clear_red_main "$1" "$2" "$3" </dev/null >/dev/null 2>&1 || rc=$?
+      printf 'clear-red\t%s\n' "${rc}" ;;
+    claude-agents)
+      [[ $# -eq 1 && "$1" =~ ^[0-9]+$ ]] || die "_lead-reads claude-agents: takes <seconds>, a whole number"
+      lead_bridge_text claude-agents "$1" claude agents --json ;;
+    process-info)
+      [[ $# -eq 2 && -n "$1" && "$2" =~ ^[0-9]+$ ]] || die "_lead-reads process-info: takes <pane> <seconds>, a whole number"
+      lead_bridge_text process-info "$2" herdr pane process-info --pane "$1" ;;
+    builder-model)
+      for s in "$@"; do printf 'builder-model\t%s\t%s\n' "${s}" "$(builder_model "${s}")"; done ;;
+    build-exists)
+      [[ $# -gt 0 ]] || die "_lead-reads build-exists: takes <repo dir> <slug>..."
+      line="$1"; shift
+      for s in "$@"; do rc=0; build_exists "${line}" "${s}" || rc=$?; printf 'build-exists\t%s\t%s\n' "${s}" "${rc}"; done ;;
+    manual-slug)
+      for s in "$@"; do
+        m="$(manual_slug "${s}")"; rc=0; is_builder "${s}" || rc=$?
+        printf 'manual-slug\t%s\t%s\t%s\n' "${s}" "${m:--}" "${rc}"
+      done ;;
+    pr-held)
+      [[ $# -gt 0 ]] || return 0
+      # One prs_held for every URL, so one money_walk reads their stories; the x keeps its last empty line.
+      line="$(prs_held - "$@"; echo x)"; line="${line%x}"
+      for s in "$@"; do
+        [[ "${line}" == *$'\n'* ]] || die "_lead-reads pr-held: prs_held gave no line for ${s}"
+        m="${line%%$'\n'*}"; line="${line#*$'\n'}"
+        printf 'pr-held\t%s\t%s\n' "${s}" "${m:--}"
+      done ;;
+    *) die "_lead-reads: takes holds, dropped-what <entry>..., review-pass <slug> <head>..., conductor <slug>..., label-record <label> <file>..., red-checks, ci-data, clear-red <key> <head> <why>, claude-agents <seconds>, process-info <pane> <seconds>, builder-model <slug>..., build-exists <repo dir> <slug>..., upgrade, manual-slug <agent>... or pr-held <PR URL>..., not '${kind}'" ;;
+  esac
+}
 
-# stacked_pr <child> <repo-dir> <parent PR URL>... — `<PR URL> <head> <parent PR URL>` for the child's open
-# PR on story/<child> from the repo itself, never a fork's, when a line of its body says `Merge after` one of
-# the parent's PR URLs, matched as a whole word (backticks, brackets, commas and a closing full stop around it
-# dropped); nothing when no PR says so. Fails when the repo has no origin or gh cannot list the PRs.
-stacked_pr() {
-  local child="$1" src="$2" origin prs
+# lead_bridge_text <kind> <seconds> <command>... — for lead_bridge_reads: `<kind> <line>` for each line
+# the command prints, run within <seconds> with no stdin and its stderr dropped. A command that fails, or
+# that runs past <seconds> (within's 142), dies naming it, printing no record.
+lead_bridge_text() {
+  local kind="$1" secs="$2" out rc=0 l
   shift 2
-  origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || return 1
-  prs="$(gh pr list -R "${origin}" --head "story/${child}" --state open --json url,body,headRefOid,isCrossRepository </dev/null 2>/dev/null)" || return 1
-  python3 -I -c '
-import json, sys
-want = set(sys.argv[1:])
-prs = json.load(sys.stdin)
-for p in prs if isinstance(prs, list) else []:
-    # A fork PR whose branch is named story/<child> does not belong to the story.
-    if p.get("isCrossRepository"):
-        continue
-    for line in (p.get("body") or "").splitlines():
-        i = line.find("Merge after")
-        if i < 0:
-            continue
-        for w in line[i + len("Merge after"):].replace(",", " ").split():
-            w = w.strip("`\"()[]<>.;:*")
-            if w in want:
-                print(p["url"], p["headRefOid"], w)
-                sys.exit(0)
-' "$@" <<< "${prs}"
+  out="$(within "${secs}" "$@" </dev/null 2>/dev/null)" || rc=$?
+  [[ ${rc} -ne 142 ]] || die "_lead-reads ${kind}: $* gave no answer within ${secs} s"
+  [[ ${rc} -eq 0 ]] || die "_lead-reads ${kind}: $* exited ${rc}"
+  [[ -z "${out}" ]] || while IFS= read -r l; do printf '%s\t%s\n' "${kind}" "${l}"; done <<< "${out}"
 }
 
-# restack_nudge <child> <parent> <parent PR URL> <child PR URL> <base> — the nudge a stacked child's builder
-# gets once its parent merged: pull its branch, fetch and merge origin/<base> in, keep its own changes,
-# build and vet the Go in a repo with a go.mod, push. The binary's _stack-text restack
-# (cmd/swarm/stack_text.go, internal/stacktext) writes it. In a subshell, so a binary that cannot run
-# fails only this call, and restack_children says the nudge could not be written.
-restack_nudge() { ( binary_run _stack-text restack "$@" ); }
-
-# restack_children <parent> <parent PR URL>... — once reconcile has seen every PR of the story <parent>
-# merged: each story on the board, ready, blocked or in review, whose depends_on names <parent> and whose
-# open PR says `Merge after` one of those URLs (stacked_pr) is restacked once per merge. With its builder
-# open, the parent's story/<parent> goes in the child's .swarm/stack/<child> when it has one (`_stack-allow
-# add`, which the guard reads; a failed write says so), and the builder is told restack_nudge's text as a nudge (tell_agent: the binary's _tell, in a background
-# subshell, so a refusal fails only that tell). Only a tell that went or was queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
-# was replaced, the child gets a `lead` line in RESTACK_DIR, which wait --lead prints as restack:. Each
-# one prints what it did, and a PR it could not read says so: the child's Stacked line in swarm.sh
-# status still names what to do. Those stories' story_deps are read in one start of the binary; when
-# that read fails (list_lines) it says no child was told, and tells none.
-restack_children() {
-  local parent="$1" f child src row url head purl base nudge out how why told rc i kids=() kdeps=()
-  shift
-  [[ $# -gt 0 ]] || return 0
-  while IFS= read -r f; do
-    child="$(basename "${f}" .md)"
-    [[ "${child}" != "${parent}" && "${child}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
-    case "$(fm "${f}" status)" in ready|blocked|review) kids+=("${f}") ;; esac
-  done < <(board stories)
-  [[ ${#kids[@]} -gt 0 ]] || return 0
-  if ! list_lines story_deps "${kids[@]}"; then
-    echo "restack: could not read which stories depend on ${parent}, so none was told that it merged; each one's Stacked line in swarm.sh status says what to do"
-    return 0
-  fi
-  kdeps=("${LIST_LINES[@]}")
-  for i in "${!kids[@]}"; do
-    f="${kids[i]}"; child="$(basename "${f}" .md)"
-    [[ " ${kdeps[i]-} " == *" ${parent} "* ]] || continue
-    src="$(repo_dir "$(fm "${f}" repo)")" || continue
-    if ! row="$(stacked_pr "${child}" "${src}" "$@")"; then
-      echo "restack: could not read ${child}'s open PR, so it was not told that ${parent} merged; its Stacked line in swarm.sh status says what to do"
-      continue
-    fi
-    [[ -n "${row}" ]] || continue
-    read -r url head purl <<< "${row}"
-    ! awk -v u="${purl}" '$2 == u { f = 1 } END { exit !f }' "${RESTACK_DIR}/${child}" 2>/dev/null || continue
-    mkdir -p "${RESTACK_DIR}" || { echo "restack: cannot create ${RESTACK_DIR}, so ${child} was not restacked"; continue; }
-    how=lead; why=""
-    nudge="${RESTACK_DIR}/${child}.nudge.md"; told="${RESTACK_DIR}/${child}.tell.out"
-    if [[ "$(builder_state "${child}")" != open ]]; then
-      why="has no builder to tell"
-    elif ! base="$(base_for "${src}" 2>/dev/null)"; then
-      why="has a builder, but its base could not be read, so it was not told"
-    elif ! restack_nudge "${child}" "${parent}" "${purl}" "${url}" "${base}" > "${nudge}"; then
-      why="has a builder, but ${nudge} could not be written, so it was not told"
-    else
-      # Beside the nudge, the parent's branch goes in the child's .swarm/stack/<child>, which the guard
-      # (hooks/merge-guard.sh) reads: a merge of it is the builder's to make once the nudge names its parent.
-      # A child with no record, a build from before the guard, is left with none.
-      ( binary_run _stack-allow add "${child}" "story/${parent}" ) > /dev/null 2>&1 \
-        || echo "restack: could not record story/${parent} in .swarm/stack/${child}, so the guard refuses ${child}'s builder a merge of it"
-      # In the background, as reconcile clears its green mains, its output kept for the line it ends on.
-      ( set -e; tell_agent "${child}" nudge "${nudge}" ) > "${told}" 2>&1 &
-      rc=0; wait $! || rc=$?
-      out="$(awk 'NF { l = $0 } END { print l }' "${told}" 2>/dev/null)" || out=""; rm -f "${told}"
-      # The tell also ends 0 on `replaced: ...; not sent`, a tell that never went: only told and queued count.
-      if (( rc == 0 )) && [[ "${out}" == "told "* || "${out}" == "queued: "* ]]; then
-        how=told; echo "restacked: ${child} ${url} (parent ${parent} merged): ${out}"
-      else
-        why="has a builder, but it was not told (${out:-exit ${rc}})"
-      fi
-    fi
-    printf '%s %s %s %s %s %s\n' "${parent}" "${purl}" "${url}" "${head}" "${how}" "$(date +%s)" >> "${RESTACK_DIR}/${child}" \
-      || echo "restack: cannot write ${RESTACK_DIR}/${child}, so ${child} may be restacked again"
-    [[ -z "${why}" ]] || echo "restack: ${child} ${url} (parent ${parent} merged) ${why}, so wait --lead lists it"
-  done
+# manual_slug <agent> — the story of a ready story's builder, the one full name its cut agent name maps
+# to (cut_record, none when two share it); nothing for any other agent.
+manual_slug() {
+  local slug
+  is_builder "$1" || return 0
+  slug="$(cut_record "$1")" || return 0
+  [[ -f "${BOARD}/stories/${slug}.md" && "$(fm "${BOARD}/stories/${slug}.md" status)" == ready ]] && echo "${slug}"
+  return 0
 }
-
 # LEAD_MANUAL: one file per ready story's builder whose pane wait --lead last read in manual mode, named
 # for the agent and holding the session agents.tsv's newest line for it records. .swarm/lead/stuck
 # cannot carry it: each poll rebuilds that from the agents herdr lists, so it loses the builder once

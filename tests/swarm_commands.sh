@@ -17,7 +17,6 @@ COMMANDS_STILL_BASH="_board-rel
 _mtime
 _name
 _pane
-_restack-children
 _target
 _trusted"
 

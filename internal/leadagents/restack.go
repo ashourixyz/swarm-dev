@@ -1,7 +1,7 @@
 package leadagents
 
 // restack.go is wait --lead's restack: line, from restack_lines in bin/lib/lifecycle.sh. When a
-// parent PR merges, restack_children writes `<parent> <parent PR URL> <PR URL> <head> <how> <epoch>`
+// parent PR merges, internal/restack writes `<parent> <parent PR URL> <PR URL> <head> <how> <epoch>`
 // to .swarm/restack/<child> for each stacked child. A `lead` line is one no builder was told, so the
 // lead must start one. The _restack-lines entry runs it (cmd/swarm/lead_agent_lines.go).
 
@@ -14,8 +14,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// restackSlug is the name a child's file must have: a story slug. It leaves out the .nudge.md and
-// .tell.out files beside it.
+// restackSlug is the name a child's file must have: a story slug. It leaves out the .nudge.md files
+// beside it, and the .tell.out files an older swarm.sh left.
 var restackSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 // The words of a restack file's line and of a heads pass's PR line the rule reads.
@@ -29,7 +29,7 @@ const (
 // RestackDeps is what RestackLines reads.
 type RestackDeps struct {
 	Store   iface.Store
-	Dir     string // RESTACK_DIR: .swarm/restack
+	Dir     string // .swarm/restack
 	Board   string // the board folder; a child's story is <Board>/stories/<child>.md
 	LeadPRs string // LEAD_PRS: the open story PRs the last heads pass read
 	PRsAt   int64  // LEAD_PRS_AT: the epoch second that pass started; 0 when none ran this run

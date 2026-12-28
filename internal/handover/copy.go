@@ -122,7 +122,7 @@ func keep() []KeepEntry {
 		at(regexp.MustCompile(`\A(?:[A-Za-z0-9.-]+\.tail)\z`), "codex"),
 		// escalated_file (lifecycle.sh).
 		at(regexp.MustCompile(`\A(?:`+slugName+`)\z`), "escalated"),
-		// RESTACK_DIR (lifecycle.sh).
+		// internal/restack's record and nudge; an older swarm.sh left the .tell.out.
 		at(regexp.MustCompile(`\A(?:`+slugName+`(\.nudge\.md|\.tell\.out)?)\z`), "restack"),
 		// VERSIONS_DIR (agents.sh, lifecycle.sh).
 		at(regexp.MustCompile(`\A(?:`+slugName+`)\z`), "versions"),

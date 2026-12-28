@@ -41,7 +41,7 @@ const (
 	leadAgentLinesRestackEntry  = "_restack-lines"
 )
 
-// leadAgentLinesRestackDir is bash's RESTACK_DIR under the project: one file a stacked child.
+// leadAgentLinesRestackDir is where internal/restack keeps its records under the project: one file a stacked child.
 const leadAgentLinesRestackDir = "/.swarm/restack"
 
 // leadAgentLinesRepoKey is the story key sign_blocked_lines read with fm for the story's repo.

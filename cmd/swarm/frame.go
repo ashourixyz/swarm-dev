@@ -328,7 +328,7 @@ type call struct {
 	// so they reach that run alone: next hands the bash reads its report's deadline and agent list so.
 	bridgeEnv []string
 	// bridgeUnset is names the bridge drops from the bash it starts, as tell keeps its queued delivery's
-	// variable from every start it makes (bin/lib/agents.sh's tell_agent).
+	// variable from every start it makes (tell.go).
 	bridgeUnset []string
 	// bridgeBashPath starts the bridge's bash with argv[0] its path on PATH, as bash's "${BASH}" starts a
 	// swarm.sh of its own: the ladder step's _step-up (ladder_step.go) keeps the ps line ladder_step gave it.
