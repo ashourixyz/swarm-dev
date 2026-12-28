@@ -328,6 +328,10 @@ _restart-check	143	a TERM (129 a HUP, 130 an INT it did not start ignoring) stop
 _restart-session	0	printed the --resume session of the session's resume command	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
 _restart-session	1	the resume command is missing or in neither form restart.Session reads	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
 _restart-session	2	not one argument, or no RESUME_DIR in the frame; says so	cmd/swarm/restart_session.go:restartSessionCmd	cmd/swarm/restart_session_test.go
+_restore	0-255	claude ran, and this is its own exit code, so 1, 2 and 143 may be claude's too	cmd/swarm/restore_run.go:restoreRun	tests/restore_entry_test.sh cmd/swarm/restore_run_test.go
+_restore	1	refused, claude never started: the data file cannot be read, the ZDOTDIR is no folder of this user's or holds more than its two files, or no claude could start; says why	cmd/swarm/restore_run.go:restoreRun	tests/restore_entry_test.sh cmd/swarm/restore_run_test.go
+_restore	2	fewer than two arguments, or a program other than claude; says so	cmd/swarm/restore_run.go:restoreRun	tests/restore_entry_test.sh
+_restore	143	a TERM (129 a HUP, 130 an INT) ended claude: one sent to _restore is passed on to it	cmd/swarm/restore_run.go:restoreRun	tests/restore_entry_test.sh cmd/swarm/restore_run_test.go
 _review-brief	0	printed the review agent's brief, and on stderr what its reads went on without	cmd/swarm/review_brief.go:reviewBriefCmd	cmd/swarm/review_brief_test.go
 _review-brief	2	an argument short, too many or empty, a round or codex_minutes (with codex off for builders) that is no whole number, or a frame field missing; says so	cmd/swarm/review_brief.go:reviewBriefCmd	cmd/swarm/review_brief_test.go
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
