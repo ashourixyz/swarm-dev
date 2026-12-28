@@ -123,6 +123,26 @@ fx_tell_delivered() {
   FX_CALLS+=("herdr agent prompt w:9")
 }
 
+# TELL_API_STOP: a pane whose last turn ended on an API error.
+TELL_API_STOP='⏺ Running the tests.
+⏺ API Error: 529 Overloaded'
+# A builder Claude Code reads busy, whose turn ended on an API error with herdr reading it idle: told at once.
+fx_tell_api_stopped() {
+  tell_project idle busy; echo "${TELL_API_STOP}" > "${H}/screen"
+  tell_cmd nudge; FX_CALLS+=("herdr agent read w:9" "herdr agent prompt w:9")
+}
+# The queue's check on that builder, with a nudge queued for it: it finds the stop at its first look and
+# delivers the nudge. It runs in the foreground, as _stop-kind, which a base with the _api-stopped arm runs,
+# gives herdr SIGINT back in a background run, and diff_run.sh then cannot place the check's calls.
+fx_tell_check_api_stopped() {
+  tell_project idle busy; echo "${TELL_API_STOP}" > "${H}/screen"
+  mkdir -p "${P}/.swarm/tells"
+  printf 'b1 w:9 lead 1700000000000000000\nFix the flaky test.\n' > "${P}/.swarm/tells/b1.nudge"
+  echo "1 7.7 -" > "${P}/.swarm/tells/b1.later"
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" _tell-queue-check b1 7.7)
+  FX_CALLS+=("herdr agent read w:9" "herdr agent prompt w:9")
+}
+
 # tell_refused <b1's status> <sb's status> — a nudge refused on the state it read, with no prompt.
 tell_refused() { tell_project "$1" "$2"; tell_cmd nudge; }
 # No agent of this project holds b1: herdr lists only the conductor.
