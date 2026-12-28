@@ -482,9 +482,6 @@ stall_reads() { ( binary_run _stall-reads "$1" "$2" ); }
 # expired, or <timeout-ms> has passed. It prints the state it ended on and returns its exit code.
 wait_conductor() { binary_run _wait-conductor "$1" "$2" "${3:-}"; }
 
-# is_tell_kind <word> — true for a kind tell takes: findings, nudge, resume or note.
-is_tell_kind() { case "$1" in findings|nudge|resume|note) return 0 ;; esac; return 1; }
-
 # free_agent_name <name> — herdr refuses a name already in use (agent_name_taken), so a second run
 # reusing a name still held (a second epic's `lead`) would fail and leave an empty pane. herdr's holder decides first: with none, the name is free,
 # whatever an old session says. A holder this project started is retired only when it has finished

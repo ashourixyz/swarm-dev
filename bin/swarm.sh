@@ -366,8 +366,6 @@ dispatch() {
     binary_exec "${cmd}" "$@"
   fi
   case "${cmd}" in
-    # tell's _findings-goal (cmd/swarm/tell.go), which its bash ran bare, under set -e.
-    _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
     _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by

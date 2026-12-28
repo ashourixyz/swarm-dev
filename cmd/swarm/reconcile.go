@@ -80,7 +80,7 @@ type reconcileRun struct {
 // to ready one whose PR closed unmerged, and pulls the main checkout (reconcile.Board). It exits 0, or
 // reconcileDied with one line for a lock it could not take, a step that failed, and a read GitHub's rate
 // limit refused, whose line names the reset. <pid> is the command a retired agent's pane waits for before
-// it closes, such as a merge's swarm.sh; without it, that is the shell that runs this binary. A TERM, HUP
+// it closes, such as the merge that runs this; without it, that is this process. A TERM, HUP
 // or INT kills the read in flight, lets a write, a tell, a close waiter's start or the clear of a build end, frees the lock
 // and exits 128 plus the signal's number. Any other argument is ignored.
 func reconcileCmd(c *call) int {
