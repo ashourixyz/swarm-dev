@@ -307,10 +307,12 @@ internal/hld/** cmd/swarm/reader_hld*.go	tests/grants_test.sh tests/merge_rules_
 # The list readers' forms (slug_list's, fm_list's and story_deps' Go) and the rules they run: reader_lists_test.sh
 # counts next's binary starts on graph-fixtures' board, next_test.sh, status_states_test.sh, sleep_scale_test.sh,
 # merge_rules_test.sh and build_test.sh drive the commands that read the lists, and nopy_test.sh runs
-# fx_reader_lists_body with python3, awk, sed and perl stubbed. It goes before the _reader row, whose
+# fx_reader_lists_body with python3, awk, sed and perl stubbed. board_state_test.sh, epic_layout_test.sh,
+# epic_reconcile_test.sh, escalate_ladder_test.sh, reconcile_combined_test.sh, reconcile_pull_test.sh,
+# review_agent_test.sh and review_test.sh read an item's keys through fm-list. It goes before the _reader row, whose
 # cmd/swarm/reader*.go would take these files. The Go row's tests are its floor, since a path takes this row
 # and not that one.
-internal/graph/lists*.go internal/graph/testdata/lists/** cmd/swarm/reader_lists*.go	tests/reader_lists_test.sh tests/next_test.sh tests/status_states_test.sh tests/sleep_scale_test.sh tests/merge_rules_test.sh tests/build_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/graph/lists*.go internal/graph/testdata/lists/** cmd/swarm/reader_lists*.go	tests/reader_lists_test.sh tests/board_state_test.sh tests/epic_layout_test.sh tests/epic_reconcile_test.sh tests/escalate_ladder_test.sh tests/reconcile_combined_test.sh tests/reconcile_pull_test.sh tests/review_agent_test.sh tests/review_test.sh tests/next_test.sh tests/status_states_test.sh tests/sleep_scale_test.sh tests/merge_rules_test.sh tests/build_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The gh shim (cmd/ghshim, its lean binary and its wiring, and cmd/swarm/gh_shim.go, the swarm binary's
 # _gh-shim entry), which bin/gh-shim/gh execs on every gh call: gh_calls_test.sh,
 # gh_conditional_test.sh and gh_rate_backoff_test.sh run it through the wrapper, binary_fetch_test.sh runs the
@@ -341,9 +343,9 @@ cmd/swarm/reader_release.go cmd/swarm/reader_release_test.go	tests/merge_rules_t
 # patch gate's cache, and merge_rules_gates_test.sh drives port-unlisted through merge. It comes before
 # the _reader row, which would take reader_nonfix.go, reader_stage.go and reader_retro.go. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/release/** cmd/swarm/release_reads*.go cmd/swarm/reader_nonfix*.go cmd/swarm/reader_stage*.go cmd/swarm/reader_retro*.go	tests/next_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/non_fix_cache_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The frame in Go (internal/frame): no entry runs it until frame-build-wire, so its own Go tests check it
-# and the Go row's tests are its floor.
-internal/frame/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The frame in Go (internal/frame), which cmd/swarm's main runs: its own Go tests and cmd/swarm's check it, and
+# live_logs_test.sh its refusal of the forbidden checkout. The Go row's tests are its floor.
+internal/frame/**	tests/live_logs_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # find_project's walk in Go (internal/project), which the _release-upgrade entry runs on each agent's
 # cwd: merge_rules_own_release_test.sh drives the upgrade in each project herdr runs an agent in.
 # It comes before the Go module row, which would take it, and that row's tests are its floor.
@@ -853,9 +855,10 @@ cmd/swarm/agent_idle*.go	tests/resume_report_test.sh tests/diff_run_hooks_test.s
 # read (cmd/swarm/combined_into.go). These tests drive it, from the command, a merge or a board PR. The Go row's tests
 # are its floor, since a path takes this row and not that one.
 internal/reconcile/** cmd/swarm/reconcile.go cmd/swarm/reconcile_test.go cmd/swarm/combined_into*.go	tests/reconcile_lock_test.sh tests/reconcile_pr_ends_test.sh tests/tidy_worktrees_test.sh tests/reconcile_pull_test.sh tests/reconcile_read_bounds_test.sh tests/reconcile_combined_test.sh tests/reconcile_arms_test.sh tests/epic_reconcile_test.sh tests/epic_finish_test.sh tests/close_test.sh tests/close_arms_test.sh tests/conductor_close_test.sh tests/merge_queue_test.sh tests/merge_note_test.sh tests/merge_board_note_test.sh tests/stacked_restack_test.sh tests/agent_state_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The Go funcs over reconcile's bridge arms, and its pull's: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
+# The Go funcs over reconcile's bridge arm, its pull and the close waiter's start: reconcile_arms_test.sh drives the arm and the pull
+# through swarm.sh, and conductor_close_test.sh, review_test.sh and reconcile_pull_test.sh the start, from its three callers. The Go
 # row's tests are its floor, since a path takes this row and not that one.
-cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/conductor_close_test.sh tests/review_test.sh tests/reconcile_pull_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/finishsafe, which _state-drop --item's DeleteItem runs to move a finished item's file into done/ on a board outside the repo:
 # finish_test.sh drives finish, next and unblock through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/finishsafe/**	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -1345,7 +1348,7 @@ cmd/swarm/step_up.go cmd/swarm/step_up_test.go	tests/escalate_ladder_test.sh tes
 # The binary's command list: the tests that read it through tests/swarm_commands.sh, and diff_run_skip_test.sh,
 # which checks that reader. The Go row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/commands*.go	tests/port_names_test.sh tests/skill_test.sh tests/events_test.sh tests/diff_run_skip_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The frame's values worked out in Go (internal/framefields), which nothing runs until frame-build-wire: its own Go
+# The frame's values worked out in Go (internal/framefields), which cmd/swarm's main runs with no frame handed over: its own Go
 # test compares them with what bin/swarm.sh hands its binary. The Go row's tests are its floor.
 internal/framefields/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

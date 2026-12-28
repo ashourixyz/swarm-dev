@@ -320,7 +320,7 @@ func reviewHandOver(c *call, slug string, start func(c *call, name, pane string,
 
 // reviewHandOverDeps is HandedReview's deps: its herdr calls bounded by the note's wait
 // (conductorNoteWaitEnv), as bound_herdr bounded bash's, the session archived by _archive in this
-// process, and start, close_when_idle's starter, given this process's pid, so the waiter closes the pane
+// process, and start, the close waiter's (reconcileArmsCloseIdleStart), given this process's pid, so the waiter closes the pane
 // once the review has exited.
 func reviewHandOverDeps(c *call, start func(c *call, name, pane string, pid int) int) (reconcile.BuildDeps, error) {
 	names, err := freeNameDeps(c)

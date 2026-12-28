@@ -1,6 +1,6 @@
 // Package frame builds what bin/swarm.sh sets up before it runs a command: the project, the settings
-// and the board, each found by bash's rule and refused with bash's line. Nothing runs it until
-// frame-build-wire: bash still hands the binary its frame.
+// and the board, each found by bash's rule and refused with bash's line. cmd/swarm's main runs
+// it for a run with no frame handed over, and Refuse on a frame bash hands over.
 package frame
 
 import (

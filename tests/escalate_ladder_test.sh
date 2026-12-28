@@ -150,9 +150,8 @@ starts() { grep -c '^agent start' "${ROOT}/herdr.log" 2>/dev/null || true; }
 newest() { awk -F'\t' -v n="$1" '$3 == n { l = $2 " " $5 " " $6 } END { print l }' "${P}/.swarm/agents.tsv"; }
 # failed_lines <slug> — the outcomes of <slug>'s step-up:failed events.tsv lines, comma-separated.
 failed_lines() { awk -F'\t' -v s="$1" '$2 == "step-up:failed" && $3 == s { print $5 }' "${P}/.swarm/events.tsv" | no_version | paste -sd, -; }
-# attempts — s1's attempts: as swarm.sh reads it (board.sh's get_fm: its state file, then its file).
-# shellcheck source=/dev/null
-attempts() { (export BOARD="${P}/docs" PROJECT_DIR="${P}"; . "${SWARM%/*}/lib/board.sh"; get_fm "${BOARD}/stories/s1.md" attempts) 2>/dev/null || true; }
+# attempts — s1's attempts: as swarm.sh reads it (the binary's _reader fm-list, its state file first).
+attempts() { SWARMDEV_PROJECT="${P}" SWARMDEV_BOARD="${P}/docs" "${SWARMDEV_BIN}" _reader fm-list attempts "${P}/docs/stories/s1.md" 2>/dev/null || true; }
 
 # With herdr unable to close s1's builder (its tab, then its pane), the step-up is refused: no rung
 # starts in the worktree beside it, no escalation is logged, and no step-up marker is left.
@@ -456,12 +455,12 @@ check "a findings tell herdr sent but not seen taken up counts toward round 3; o
 # Which start errors say the brief may have gone out. Only herdr's reply to the brief, in sent_note's words,
 # does: another thing that could not be read (its pane, origin's default branch) says nothing about it.
 # unclear_reads <err> — yes when start_unclear takes start_agent's stderr <err> as a brief that may have gone
-# out. binary.sh, die and the settings are binary_run's frame, as swarm.sh sets it, for start_unclear's
-# _start-unclear entry; BOARD is the harness's own.
+# out, no when it does not, else the exit and output of the binary's _start-unclear, the entry start_unclear
+# runs, which prints nothing for either answer.
 unclear_reads() {
-  PROJECT_DIR="${ROOT}/p-unclear" BOARD="${ROOT}/p-unclear/docs" SWARM_HOME="${SWARM%/bin/swarm.sh}" bash -c 'source "$1/bin/lib/build.sh"
-    source "$1/bin/lib/binary.sh"; die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-    if start_unclear "$2"; then echo yes; else echo no; fi' _ "${SWARM%/bin/swarm.sh}" "$1"
+  local out rc=0
+  out="$("${SWARMDEV_BIN}" _start-unclear "$1" 2>&1)" || rc=$?
+  case "${rc}|${out}" in "0|") echo yes ;; "1|") echo no ;; *) echo "exit ${rc}: ${out}" ;; esac
 }
 check "start_unclear takes herdr's unread reply to the brief as maybe sent" "yes" \
   "$(unclear_reads "u1: herdr's reply to the brief could not be read once, then could not send it again (agent_not_found); see herdr agent read u1")"

@@ -210,8 +210,8 @@ func TestMergeAfterStepsFixMainThenClear(t *testing.T) {
 	w.noLock(t)
 }
 
-// A Finish PR's conductor is named, its pane read from herdr, and its close started through the bridge
-// with merge's pid: if the bridge call were skipped, nothing would wait to close it, and this goes red.
+// A Finish PR's conductor is named, its pane read from herdr, and its close waiter started with merge's
+// pid: if the start were skipped, nothing would wait to close it, and this goes red.
 func TestMergeAfterStepsFinishClose(t *testing.T) {
 	s, out, bin := mergeAfterStepsTestStub(t)
 	name := s.Conductor("e")
@@ -221,12 +221,13 @@ func TestMergeAfterStepsFinishClose(t *testing.T) {
 	if pane := s.AgentPane("conduct-f"); pane != "" {
 		t.Errorf("conduct-f, which herdr does not list, in pane %q; want none", pane)
 	}
-	if code := s.CloseIdleStart(name, "w:7", mergeAfterStepsTestPid); code != 0 || out.String() != "stub said _close-idle-start\n" {
-		t.Errorf("exit %d, stdout %q; want 0 and the arm's line", code, out)
+	s.c.frame.env[frameEnvClosingDir], s.c.frame.env[frameEnvCloseIdleSeconds] = t.TempDir(), "1200"
+	if code := s.CloseIdleStart(name, "w:7", mergeAfterStepsTestPid); code != 0 || !strings.HasPrefix(out.String(), "conduct-e closes once this command has exited, ") {
+		t.Errorf("exit %d, stdout %q; want 0 and conduct-e's line", code, out)
 	}
-	want := "args [_close-idle-start conduct-e w:7 " + strconv.Itoa(mergeAfterStepsTestPid) + "]\nproject [" + s.c.frame.project + "]\nstdin [in]\n"
-	if got := readyTellTestRead(filepath.Join(bin, "record")); got != want {
-		t.Errorf("the arm ran with %q; want %q", got, want)
+	want := "args [_close-when-idle conduct-e w:7 " + strconv.Itoa(mergeAfterStepsTestPid) + "]\nproject [" + s.c.frame.project + "]\nstdin []\n"
+	if got := reconcileArmsWaiterLog(filepath.Join(bin, "record"), want); got != want {
+		t.Errorf("the waiter ran with %q; want %q", got, want)
 	}
 }
 
