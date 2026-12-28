@@ -23,18 +23,16 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/status"
 )
 
-// statusTestHerdr is the herdr stub: it logs each call, `bridged` first when a bridged bash read made
-// it (SWARM_REPORT_AGENTS_FILE is set there), answers the four lists, and answers a pane read from
-// pane-<pane>.txt, sleeping first for a bridged one while herdr.sleep exists.
+// statusTestHerdr is the herdr stub: it logs each call, answers the four lists, and answers a pane
+// read from pane-<pane>.txt, sleeping first while herdr.sleep exists.
 const statusTestHerdr = `#!/bin/sh
-b=""; [ -z "$SWARM_REPORT_AGENTS_FILE" ] || b="bridged "
-echo "herdr $b$*" >> "$NEXT_ARMS_ROOT/calls.log"
+echo "herdr $*" >> "$NEXT_ARMS_ROOT/calls.log"
 case "$1 $2" in
   "agent list") cat "$NEXT_ARMS_ROOT/agents.json" ;;
   "pane list") echo '{"result":{"panes":[]}}' ;;
   "workspace list") echo '{"result":{"workspaces":[{"workspace_id":"w","label":"ws-one"}]}}' ;;
   "tab list") echo '{"result":{"tabs":[]}}' ;;
-  "agent read") [ -z "$b" ] || [ ! -e "$NEXT_ARMS_ROOT/herdr.sleep" ] || sleep "$NEXT_ARMS_GH_SLEEP"
+  "agent read") [ ! -e "$NEXT_ARMS_ROOT/herdr.sleep" ] || sleep "$NEXT_ARMS_GH_SLEEP"
     cat "$NEXT_ARMS_ROOT/pane-$3.txt" 2>/dev/null ;;
   *) exit 1 ;;
 esac
@@ -140,7 +138,7 @@ func (fx statusTestFx) run(t *testing.T) statusTestRun {
 	}
 	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{},
 		frame: frame{home: checkout, project: fx.proj, board: fx.proj + "/docs", boardInRepo: true,
-			agentKinds: "code docs chore", noAgentStarts: noAgentTestStarts, backlog: "conduct-backlog", backlogSet: true,
+			agentNameMax: "32", env: statusArmsFrameEnv(fx.nextArmsFx), agentKinds: "code docs chore", noAgentStarts: noAgentTestStarts, backlog: "conduct-backlog", backlogSet: true,
 			agentsLog: fx.proj + "/.swarm/agents.tsv", eventsLog: fx.proj + "/.swarm/events.tsv",
 			claudeProjects: fx.root + "/claude/projects",
 			settings:       []setting{{key: "merge", value: "human"}, {key: "question_minutes", value: "10"}, {key: "queue_minutes", value: "30"}}}}
@@ -243,24 +241,24 @@ func TestStatusDepsInsideHerdr(t *testing.T) {
 		"Waiting on you\n  nothing\n\nNext\n  story s1\n  s1 is ready and belongs to no epic\n"; r.out != want {
 		t.Errorf("status inside herdr printed\n%s\nwant\n%s", r.out, want)
 	}
-	if n := r.count("herdr agent list"); n != 1 || r.at("herdr bridged agent list", -1) >= 0 {
-		t.Errorf("herdr's agent list was read %d times by status, and bridged %v; want once, and never bridged", n, r.at("herdr bridged agent list", -1) >= 0)
+	if n := r.count("herdr agent list"); n != 1 {
+		t.Errorf("herdr's agent list was read %d times; want once", n)
 	}
 	var checked []string
 	for _, c := range r.calls {
-		if p, ok := strings.CutPrefix(c, "herdr bridged agent read "); ok {
+		if p, ok := strings.CutPrefix(c, "herdr agent read "); ok {
 			checked = append(checked, strings.Fields(p)[0])
 		}
 	}
 	if want := []string{"w:p1", "w:p2"}; !slices.Equal(checked, want) {
-		t.Errorf("the pane checks read %q; want this project's panes %q, in one bridge", checked, want)
+		t.Errorf("the pane checks read %q; want this project's panes %q, once each", checked, want)
 	}
 	for _, l := range []string{"herdr workspace list", "herdr tab list", "herdr pane list", "claude agents --json"} {
 		if n := r.count(l); n != 1 {
 			t.Errorf("%q ran %d times; want once", l, n)
 		}
 	}
-	lastCheck, rowsAt := r.last("herdr bridged agent read"), r.at("-- rows", -1)
+	lastCheck, rowsAt := r.last("herdr agent read"), r.at("-- rows", -1)
 	ws, tabs := r.at("herdr workspace list", -1), r.at("herdr tab list", -1)
 	if rowsAt < 0 || r.at("claude agents", rowsAt) < 0 || lastCheck < r.at("claude agents", rowsAt) {
 		t.Errorf("claude agents was not read for the Agents rows before the pane checks")
@@ -320,15 +318,15 @@ func statusTestAlive(pid int) bool {
 	return err == nil && !strings.HasPrefix(strings.TrimSpace(string(out)), "Z")
 }
 
-// If a bridged read is not handed the report's deadline and skip file, a pane check that runs past
-// the deadline is not cut and named there, the reads after it are not named either, or the skip file
-// is left after the end, this goes red: each bridged pane read sleeps far past the deadline.
+// If a pane check is not given the report's deadline and skip file, so one that runs past the deadline
+// is not cut and named there, the reads after it are not named either, or the skip file
+// is left after the end, this goes red: each pane read sleeps far past the deadline.
 func TestStatusDepsDeadline(t *testing.T) {
 	fx := statusTestSetup(t, true, "8")
 	nextArmsWrite(t, fx.root+"/herdr.sleep", "")
 	r := fx.run(t)
 	if r.took >= 30*time.Second {
-		t.Errorf("status took %v, past the pane read's sleep: the bridged read was not cut", r.took)
+		t.Errorf("status took %v, past the pane read's sleep: the read was not cut", r.took)
 	}
 	// The last line is the skip file's names, in the order they were cut.
 	if want := "\nskipped (over 8 s): herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next\n"; !strings.HasSuffix(r.out, want) {

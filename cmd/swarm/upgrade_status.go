@@ -38,16 +38,16 @@ const upgradeStatusLeadPane = "HERDR_PANE_ID"
 const upgradeStatusStdin = "-"
 
 func init() {
-	// bash's upgrade_status (bin/lib/lifecycle.sh) runs it, for status's _next-reads status-agents arm.
+	// status runs it in process (status_arms.go), and its fixtures run the entry.
 	register("_upgrade-status", entry{needsFrame: true, run: upgradeStatus})
 }
 
-// upgradeStatus is the _upgrade-status entry, the second part of bash's upgrade_status: while an
+// upgradeStatus is the _upgrade-status entry, the second part of status's Upgrade block: while an
 // upgrade runs here (pidlock.UpgradeHolder over the project's upgrade.pid), an empty line,
 // `Upgrade[ of <scope>] running (pid <pid>, log <log>)` and `  still on an old version:` with each
 // agent in its scope (upgrade.Want) that upgrade.List reads as old against the version in the log's
 // name, or ` none`. With no upgrade running, or a ps read of it that fails, it prints nothing. With the argument `-`, herdr's agent
-// list is its stdin, the one its caller holds (bash's upgrade_status pipes the _next-reads arm's, as
+// list is its stdin, the one its caller holds (status's, as
 // upgrade_list read it); with none it is read within UPGRADE_READ_MS. A read that fails or is cut off,
 // or an empty stdin, gives no agents, so the line says none, as upgrade_list gives no lines then. It
 // writes nothing and exits 0; 1 with one line when the frame lacks the state or versions folder;
