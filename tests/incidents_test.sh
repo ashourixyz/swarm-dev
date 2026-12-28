@@ -34,17 +34,6 @@ check() { # <name> <output> <exact expected output>
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$3") <(echo "$2") || true; fails=$((fails + 1)); fi
 }
 
-# As swarm.sh sets them, for the libraries sourced alone below.
-export AGENT_NAME_MAX=32 BUILDER_ROLES="code code-risky code-sonnet docs chore escalate verify" CFG_stall_minutes=30
-# swarm.sh's agent_name, for the same.
-agent_name() { local n; n=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-'); [[ "${n}" =~ ^[a-z] ]] || n="s${n}"; printf '%s' "${n:0:32}"; }
-# lib_frame — binary_run's frame as swarm.sh sets it (binary.sh, die, the die file and the settings), for a
-# harness below whose bin/lib call may run the binary. BOARD is the harness's own.
-lib_frame() {
-  # shellcheck source=bin/lib/binary.sh
-  source "${REPO}/bin/lib/binary.sh"
-  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-}
 # incident_fields <events.tsv> [key...] — each incident line of events.tsv as `<outcome kind> <k=v>...`: the
 # outcome is column 5 up to its first " ~~ ", and the k=v words after it are sorted. It keeps only the
 # keys named, else every key but version= (the plugin's own version, on every line swarm.sh writes).
@@ -345,19 +334,15 @@ check "stall_reads with nothing running reads all 0" "$(reads none)" "bg=0 test=
 check "a stuck builder, waited on twice (nudged) and closed, writes one idle-no-pr line, the close's" "$(sites stuck)" \
   $'incident\ta\tidle-no-pr: closed (met) with no open or merged PR on story/a'
 check "the close's idle-no-pr line carries the story's slug and the builder's role" "$(incident_fields "${P}/.swarm/events.tsv")" "idle-no-pr role=code slug=a"
-# fields_for <name> [slug] — agent_fields over a fixture agents.tsv and a board holding stories b9 and 7-fix, with
-# build.sh's conductor_name loaded; fields_for --backlog prints the backlog conductor's name instead. It
-# runs the binary's _conductor, so it gets binary_run's frame.
+# fields_for <name> [slug] — agent_fields, through `swarm.sh _agent-fields`, over a fixture agents.tsv and a
+# board holding stories b9 and 7-fix; fields_for --backlog prints the backlog conductor's name instead.
 fields_for() (
-  PROJECT_DIR="${ROOT}/p-fields"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/build.sh
-  source "${REPO}/bin/lib/build.sh"
-  lib_frame
-  if [[ "$1" == --backlog ]]; then conductor_name backlog; else agent_fields "$@"; fi
+  cd "${ROOT}/p-fields" || exit 1
+  if [[ "$1" == --backlog ]]; then set -- _conductor backlog; else set -- _agent-fields "$@"; fi
+  env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" "$@"
 )
-mkdir -p "${ROOT}/p-fields/.swarm" "${ROOT}/p-fields/board/stories"; : > "${ROOT}/p-fields/board/stories/b9.md"; : > "${ROOT}/p-fields/board/stories/7-fix.md"
+mkdir -p "${ROOT}/p-fields/.swarm" "${ROOT}/p-fields/.claude/swarm" "${ROOT}/p-fields/docs/stories"
+: > "${ROOT}/p-fields/.claude/swarm/config"; : > "${ROOT}/p-fields/docs/stories/b9.md"; : > "${ROOT}/p-fields/docs/stories/7-fix.md"
 cut32="a-story-slug-that-is-cut-at-32ch"  # 32 characters: agent_name's cut of a longer slug
 backlog="$(fields_for --backlog)"
 for l in "review review-s1" "conduct conduct-e1" "code b2" "code s7-fix" "code s123-fix" "code ${cut32}" "critic critic-e1" "conduct ${backlog}" "code mark-done" \
@@ -452,8 +437,9 @@ check "false stalls count stalled incidents with an input at 1 and lead-hand or 
 # A builder of epic e1 whose review agent's name is cut at 32 characters, and that review agent retired
 # to its cut -done name, stops once; escalate lines that are no stalled step-up (another trigger, a
 # retry, a failed step-up) count nowhere, and the stalled step-up counts as a stall.
-R="${ROOT}/rows"; long="a-story-slug-of-thirty-chars-x"; review="$(agent_name "review-${long}")"
+R="${ROOT}/rows"; long="a-story-slug-of-thirty-chars-x"
 mkdir -p "${R}/.swarm" "${R}/docs/stories"; git -C "${R}" init -q
+review="$(cd "${R}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _name "review-${long}")"
 printf -- '---\nepic: e1\n---\n' > "${R}/docs/stories/${long}.md"
 printf '2026-10-02\tcode\t%s\tclaude\topus\thigh\t-\n' "${long}" > "${R}/.swarm/agents.tsv"
 printf '%s\n' "2026-10-02T12:00:00Z"$'\t'"story"$'\t'"${long}"$'\tw:1\tok' \
