@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: bash-retired
 port: true
-depends_on: [frame-go-wire, loop-exit, port-frame]
-needs: frame-go-wire: dispatch gone, and the marker case gone from select_tests_test.sh.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [frame-go-wire]
+needs: frame-go-wire: dispatch gone, and the marker case gone from select_tests_test.sh.
 touches: [scripts/select_tests.py:reach, scripts/select_tests.py:--functions, scripts/select_tests.py:call graph, scripts/select_tests.py:header, scripts/select-tests.sh:--functions, scripts/select-tests.sh:header, tests/select_tests_test.sh:reach cases, tests/select_tests_test.sh:--functions cases, tests/select_tests_test.sh:bin fixture, tests/select_tests_test.sh:header, scripts/test-map.tsv:bin/swarm.sh row, scripts/test-map.tsv:bin row header comments, docs/running.md:select-tests --functions lines, docs/port/tests.tsv:tests/select_tests_test.sh row]
 estimate_lines: 280
 easy: false

@@ -60,6 +60,13 @@ BOARD="${tmp}/board"
 # shellcheck source=/dev/null
 source "${root}/bin/lib/board.sh"
 eval "$(sed -n '/^AGENT_KINDS=/,/^}/p' "${root}/bin/lib/build.sh")"
+# The functions ported to Go since, whose bash is deleted: each is read from a tag that has it, over this
+# tree's helpers.
+for gone in "v0.43.0 lead_blocked" "v0.43.0 by_hand_blocked" "v0.49.1 epic_planned"; do
+  body="$(git -C "${root}" show "${gone% *}:bin/lib/board.sh" | sed -n "/^${gone#* }() {/,/^}/p")"
+  [[ "${body}" == *"}" ]] || { echo "record.sh: no ${gone#* } at tag ${gone% *}: fetch the tag" >&2; exit 1; }
+  eval "${body}"
+done
 
 # q <text> — <text> Go-quoted without its quotes.
 q() {

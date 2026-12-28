@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: bash-retired
 port: true
-depends_on: [retired-nopy-fixtures, nopy-missing-program, commands-entry, nopy-expect, loop-exit, port-frame]
-needs: retired-nopy-fixtures: the full credited fixture set. nopy-missing-program: nopy_wrap's start record. commands-entry: `_commands`. nopy-expect: FX_EXPECT's check.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [retired-nopy-fixtures, nopy-missing-program, commands-entry, nopy-expect]
+needs: retired-nopy-fixtures: the full credited fixture set. nopy-missing-program: nopy_wrap's start record. commands-entry: `_commands`. nopy-expect: FX_EXPECT's check.
 touches: [tests/nopy_test.sh:coverage check, tests/nopy_test.sh:header, tests/nopy_list.txt:header comment, AGENTS.md:tests/nopy_list.txt paragraph]
 estimate_lines: 180
 easy: false

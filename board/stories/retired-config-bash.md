@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: bash-retired
 port: true
-depends_on: [config-bash-moves, frame-go-wire, loop-exit, port-frame]
-needs: config-bash-moves: bin/lib/config.sh and the compare test's die prelude. frame-go-wire: bin/swarm.sh no longer sources config.sh.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [config-bash-moves, frame-go-wire]
+needs: config-bash-moves: bin/lib/config.sh and the compare test's die prelude. frame-go-wire: bin/swarm.sh no longer sources config.sh.
 touches: [bin/lib/config.sh, internal/config/bash_compare_test.go, internal/config/golden_test.go, internal/config/testdata/golden/, docs/port/sites.tsv:load_config rows, docs/port/exit-codes.tsv:load_config rows, docs/port/tests.tsv:internal/config row]
 estimate_lines: 160
 easy: false
