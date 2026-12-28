@@ -139,7 +139,7 @@ start_project() {
 # A claude builder of story s, whose env: names FX_TOKEN: the launch wrapper exports it, the session id
 # goes to agent start's --session-id and the resume command's --resume, and stdout ends with
 # `s w:1 claude:opus:high`.
-fx_agent_claude_builder() { start_project code; }
+fx_agent_claude_builder() { start_project code; FX_EXPECT="s w:1 claude:opus:high"; }
 
 # A codex agent in tab t: a read-only sandbox, with the project's repo trusted for the session (-c), no
 # session id, and stdout ending with `x w:1 codex:default:high`.

@@ -92,7 +92,7 @@ TELL_UNTIL_GONE='for i in $(seq 100); do [ -e "$q/b1.later" ] || break; sleep 0.
 
 # An idle builder is told findings, a nudge and a resume.
 fx_tell_findings() { tell_project idle idle; tell_cmd findings; FX_CALLS+=("herdr agent prompt w:9"); }
-fx_tell_nudge() { tell_project idle idle; tell_cmd nudge; FX_CALLS+=("herdr agent prompt w:9"); }
+fx_tell_nudge() { tell_project idle idle; tell_cmd nudge; FX_CALLS+=("herdr agent prompt w:9"); FX_EXPECT="told b1"; }
 fx_tell_resume() { tell_project idle idle; tell_cmd resume; FX_CALLS+=("herdr agent prompt w:9"); }
 # With goal on, findings are followed by their /goal, which sb's log shows set.
 fx_tell_goal() {

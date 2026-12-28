@@ -44,12 +44,14 @@ rl_origin() {
 }
 
 # rl_run — retro over the project, with the memory folder ROOT/memory. Its second line names the
-# tree's commit, which differs between two trees, so a sed masks it as <writer>; pipefail keeps
-# retro's exit. stderr is retro's own.
+# tree's commit, which differs between two trees, so a loop in builtins masks it as <writer>;
+# pipefail keeps retro's exit. stderr is retro's own.
 rl_run() {
   FX_ENV=(TZ=UTC "SWARM_DASH_NOW=${RL_NOW}")
   # shellcheck disable=SC2016 # the inner bash expands $1 and $2
-  FX_CMD=(bash -c 'set -o pipefail; bash "$1" retro --memory "$2" | sed "2s/^\(written by swarm.sh at \).*/\1<writer>/"' \
+  FX_CMD=(bash -c 'set -o pipefail; w="written by swarm.sh at " n=0
+    bash "$1" retro --memory "$2" | while IFS= read -r l || [[ -n "${l}" ]]; do
+      n=$((n + 1)); [[ ${n} -ne 2 || "${l}" != "${w}"* ]] || l="${w}<writer>"; printf "%s\n" "${l}"; done' \
     _ "${TREE}/bin/swarm.sh" "${ROOT}/memory")
 }
 
