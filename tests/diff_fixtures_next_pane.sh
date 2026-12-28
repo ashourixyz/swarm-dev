@@ -25,7 +25,7 @@ np_case() {
 
 # NP_CHECK: the body's program, after np_pane <project> <tab> <cwd> <name>, the tree's way of opening a
 # pane. Its words are NP_DONE, then one <case>|<lead>|<cwd> word a case: <lead> 1 runs it as the lead's
-# own start (HERDR_SOCKET_PATH set, and no HERDR_WORKSPACE_ID, so the older tree's lead_rename sends
+# own start (HERDR_SOCKET_PATH set, and no HERDR_WORKSPACE_ID, so the older tree's lead label sends
 # herdr nothing), and <cwd> is the pane's folder, the project's when empty. Each case runs from its
 # project, as tab t and agent a.
 # shellcheck disable=SC2016 # the program's own $1 and names

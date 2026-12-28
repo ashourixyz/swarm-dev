@@ -18,7 +18,7 @@ const userCaughtUsage = "_user-caught-reminder takes <pwd>, the hook's own folde
 // userCaughtReminder is the line of context the lead's prompt gets.
 const userCaughtReminder = `If this message points out a problem the swarm or the lead missed, log it first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the list in /swarm-dev:swarm; an unknown one fails and lists them.`
 
-// The variables the session folder is found from, as hooks/lead-session.sh's session_dir handed them on.
+// The variables the session folder is found from (leadsession.SessionDir).
 const (
 	userCaughtProjectDirEnv = "CLAUDE_PROJECT_DIR"
 	userCaughtConfigDirEnv  = "CLAUDE_CONFIG_DIR"
