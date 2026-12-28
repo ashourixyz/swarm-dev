@@ -1,9 +1,9 @@
 package main
 
 // This file is the binary's reconcile: internal/reconcile's Board over the frame and the adapters, one at
-// a time per project, under .swarm/reconcile.lock. The start of a finished pane's close runs through
-// swarm.sh's arm (reconcile_arms.go). The restack, the pull, the closes and the clear of the red mains
-// are in process.
+// a time per project, under .swarm/reconcile.lock. The closes and the clear of the red mains are in
+// process, and so are the restack, the pull and the start of the waiter that closes a finished pane
+// (reconcile_arms.go).
 
 import (
 	"context"
@@ -81,7 +81,7 @@ type reconcileRun struct {
 // reconcileDied with one line for a lock it could not take, a step that failed, and a read GitHub's rate
 // limit refused, whose line names the reset. <pid> is the command a retired agent's pane waits for before
 // it closes, such as a merge's swarm.sh; without it, that is the shell that runs this binary. A TERM, HUP
-// or INT kills the read in flight, lets a write, a bash arm or the clear of a build end, frees the lock
+// or INT kills the read in flight, lets a write, a tell, a close waiter's start or the clear of a build end, frees the lock
 // and exits 128 plus the signal's number. Any other argument is ignored.
 func reconcileCmd(c *call) int {
 	signalsKeepBackground() // before a signal is caught: it reads whether INT is ignored
@@ -281,9 +281,9 @@ func reconcileGreenMains(c *call) int {
 	return fixMainDo(&g, fixMainGreenName, fixMain.GreenMains)
 }
 
-// step runs a close, the restack, the pull, the clear of the red mains or a bash arm (reconcile_arms.go)
-// between two looks for a signal. An arm changes things, so it is let end: it gets the command's own call,
-// not one under ctx. A signal to swarm.sh still reaches it, as swarm.sh ends its whole process tree. The
+// step runs a close, the clear of a build, an archive, a close waiter's start, the restack, the pull or the clear of
+// the red mains between two looks for a signal. The last four make their changes on the command's own call, not one
+// under ctx, so it cuts none of them. A signal to swarm.sh still reaches them, as swarm.sh ends its process tree. The
 // restack ends at its first read after the signal, a tell already on its way let end. The pull and the
 // clear catch the signal too: the pull puts back what it changed, and the clear stops its reads.
 func (r *reconcileRun) step(run func() int) int {
