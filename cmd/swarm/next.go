@@ -517,8 +517,10 @@ func (w *nextWire) running() []string {
 	return next.RunningConductors(listing, w.ownPanes)
 }
 
-// conductEpic is conduct_epic <agent>, "" for no name.
+// conductEpic is conduct_epic <agent>, "" for no name. It reads herdr's agent list first when no read
+// has yet, though the epic needs none: the bash read it replaced did, and each herdr call stays.
 func (w *nextWire) conductEpic(name string) string {
+	w.agentList()
 	if name == "" {
 		return ""
 	}
@@ -954,8 +956,8 @@ func (w *nextWire) conduct() next.ConductDeps {
 		},
 		OwnPanes:      w.ownPanes,
 		ClaudeAgents:  w.claudeAgents,
-		AgentField:    func(name, field string) string { return w.agentField(name, field, false) },
-		NameHeld:      func(name string) bool { return w.agentField(name, agentnames.FieldStatus, true) != "" },
+		AgentField:    func(name, field string) string { return w.conductField(name, field, false) },
+		NameHeld:      func(name string) bool { return w.conductField(name, agentnames.FieldStatus, true) != "" },
 		StopKind:      w.stop,
 		ConductorName: w.conductorName,
 		ConductEpic:   w.conductEpic,
@@ -966,6 +968,14 @@ func (w *nextWire) conduct() next.ConductDeps {
 		Cuts:          w.cuts,
 		Start:         w.start,
 	}
+}
+
+// conductField is agentField for conduct_ready, once the stories in review are read (reviewStories,
+// once a run). The bash read it replaced was handed their conductors' names, so a costs: that cannot be
+// read keeps its line on stderr though the step fails before conduct_ready reads them itself.
+func (w *nextWire) conductField(name, field string, anyPane bool) string {
+	_, _ = w.reviewStories()
+	return w.agentField(name, field, anyPane)
 }
 
 // conductorName is conductor_name <epic>|backlog.
