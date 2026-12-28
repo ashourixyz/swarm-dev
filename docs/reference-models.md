@@ -472,7 +472,6 @@ Checked at this head.
 
 - `bin/lib/merge.sh:711` and `:720` (`repo_slug_read`, `origin_read`: `gh repo view`), `:783` (`queued_prs`: `gh pr list` of open PRs with `mergeable`) and `:421` (the wrapper `report_read` runs `gh` through): the port story is `retired-bin-lib-gone`, which deletes `bin/lib`.
   The Go reads already exist at `internal/prqueue/repos.go:105` and `:145`.
-- `bin/lib/lifecycle.sh:385` (`stacked_pr`: `gh pr list --head story/<child>`): `no port planned` beyond `retired-bin-lib-gone` deleting the file.
 - `bin/lib/report.py:244` and `:304` (`gh pr list --state merged`, with `files`): the port story is `retired-python-gone`.
   The Go read already exists at `internal/report/gh.go:171`.
 - `bin/lib/gh_cache.py:60` (`gh api repos/<repo>/pulls/<n>`): REST already, deleted by `retired-python-gone`.

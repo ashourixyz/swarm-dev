@@ -1,8 +1,9 @@
 package main
 
 // This file is the binary's reconcile: internal/reconcile's Board over the frame and the adapters, one at
-// a time per project, under .swarm/reconcile.lock. The restack runs through swarm.sh's arm
-// (reconcile_arms.go). The pull, the closes and the clear of the red mains are in process.
+// a time per project, under .swarm/reconcile.lock. The start of a finished pane's close runs through
+// swarm.sh's arm (reconcile_arms.go). The restack, the pull, the closes and the clear of the red mains
+// are in process.
 
 import (
 	"context"
@@ -25,6 +26,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/reconcile"
+	"github.com/redscaresu/swarm-dev/internal/restack"
 )
 
 const (
@@ -217,6 +219,12 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 		MergedBuild: build.MergedBuild, Event: event, Out: r.stdout, Err: r.stderr}
 	wait, waitErr := stateLockWait()
 	items := frontmatter.Writer{Reader: fm, Lock: r.stateLock(waitErr), Wait: wait}
+	builderState := func(slug string) string {
+		return agentnames.BuilderState(r.store, agentnames.Builder{InHerdr: build.InHerdr,
+			List: func() ([]byte, error) { return build.Herdr(builderStateBound) }, State: names.State, Name: agentnames.Cut(slug, names.Max)})
+	}
+	stacked := reconcileArmsRestack(r, restack.Deps{FM: fm, ReposDir: reads.ReposDir, Repo: repo, Host: host,
+		ReadWait: r.readWait, BuilderState: builderState})
 	return reconcile.BoardDeps{
 		FM: fm, BoardInRepo: r.frame.boardInRepo,
 		Batch: func() (err error) {
@@ -225,12 +233,8 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 		},
 		ClearBatch: func() { r.states = reconcile.PRStates{} },
 		PRState:    state, BranchMerged: build.BranchMerged, KeptBuild: build.KeptBuild,
-		Combined: func(url string) (reconcile.Result, error) { return combinedInto(r.stderr, host, url) },
-		BuilderState: func(slug string) string {
-			return agentnames.BuilderState(r.store, agentnames.Builder{InHerdr: build.InHerdr,
-				List: func() ([]byte, error) { return build.Herdr(builderStateBound) }, State: names.State, Name: agentnames.Cut(slug, names.Max)})
-		},
-		ClearBuild: build.ClearBuild, MergedBuild: build.MergedBuild,
+		Combined:     func(url string) (reconcile.Result, error) { return combinedInto(r.stderr, host, url) },
+		BuilderState: builderState, ClearBuild: build.ClearBuild, MergedBuild: build.MergedBuild,
 		Set: func(item string, pairs []frontmatter.Pair) error {
 			r.here()
 			err := items.Set(item, pairs)
@@ -248,7 +252,7 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 		},
 		Event: event,
 		Restack: func(slug string, urls []string) int {
-			return r.step(func() int { return reconcileArmsRestack(r.call, slug, urls) })
+			return r.step(func() int { restack.Children(stacked, slug, urls); return 0 })
 		},
 		HasUpstream: build.HasUpstream, BehindUpstream: build.BehindUpstream,
 		Pull: func() error {
@@ -277,10 +281,11 @@ func reconcileGreenMains(c *call) int {
 	return fixMainDo(&g, fixMainGreenName, fixMain.GreenMains)
 }
 
-// step runs a close, the pull, the clear of the red mains or a bash arm (reconcile_arms.go) between two
-// looks for a signal. An arm changes things, so it is let end: it gets the command's own call, not one
-// under ctx. A signal to swarm.sh still reaches it, as swarm.sh ends its whole process tree. The pull and
-// the clear catch the signal too: the pull puts back what it changed, and the clear stops its reads.
+// step runs a close, the restack, the pull, the clear of the red mains or a bash arm (reconcile_arms.go)
+// between two looks for a signal. An arm changes things, so it is let end: it gets the command's own call,
+// not one under ctx. A signal to swarm.sh still reaches it, as swarm.sh ends its whole process tree. The
+// restack ends at its first read after the signal, a tell already on its way let end. The pull and the
+// clear catch the signal too: the pull puts back what it changed, and the clear stops its reads.
 func (r *reconcileRun) step(run func() int) int {
 	r.here()
 	code := run()

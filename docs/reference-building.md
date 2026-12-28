@@ -578,7 +578,7 @@ In a repo with a `go.mod`, the nudge also has the builder run `go build ./... &&
 Reconcile prints `restacked: <slug> <PR URL> (parent <p> merged): told <slug>`, and the conductor's review rule then starts the review on the new head.
 With no builder open, a base it cannot read, or a tell that failed or that a newer nudge replaced, reconcile prints why, and `wait --lead` lists the child as `restack: <slug> <PR URL> (parent <p> merged), exit: ...` ([reference-lead.md § The lead](reference-lead.md#the-lead)).
 `.swarm/restack/<slug>` records each merge handled, so a reconcile that sees the same merge again does nothing.
-A PR that gh cannot read is skipped with a line saying so, and the child's Stacked line still says what to do.
+A PR that gh cannot read, or not within 60 seconds (`SWARM_RECONCILE_READ_WAIT`), is skipped with a line saying so, and the child's Stacked line still says what to do.
 A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
 Every builder's brief says to merge no other story's branch, not even a parent's its branch starts on, unless a Stacked line or a restack nudge names it.
 A parent's code reaches the child through the parent's own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges.

@@ -277,13 +277,6 @@ repo_dir() { binary_run _reader repo-dir "$1"; }
 # shellcheck disable=SC2329 # hld_pr_open calls it
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
 
-# base_for <repo-dir> — the branch a story starts from and merges into, fetched: the first
-# base_branches entry origin has, or origin's default branch when the list is empty. Each is asked
-# of origin itself, not the clone's cached refs, which a single-branch clone or a changed default
-# would get wrong. A listed branch origin has but that will not fetch stops it, never falling back
-# to the next. Never a guess. The rule is the binary's (internal/base's Pick, through cmd/swarm/base.go).
-base_for() { binary_run _base "$1"; }
-
 # ROLE_GROUPS: every role, by group, as internal/policy's table lists them; the binary's policy entry
 # gives each role's model and effort (`binary_run policy <role>`). internal/policy's tests pin the two
 # lists, and its ladder to LADDER_MODELS below, by running bash over this line.
@@ -445,7 +438,6 @@ dispatch() {
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
     # reconcile's and review's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
-    _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
