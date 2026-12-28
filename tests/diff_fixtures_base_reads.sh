@@ -106,7 +106,7 @@ fx_base_reads_body() {
   br_row "${ev}" base-accepted s "2222222 from bbbbbbb${BR_TAIL}"
   br_row "${ev}" merge s "base-resolved 3333333"
   FX_CWD="${ROOT}/proj"
-  if [[ -f "${TREE}/bin/ported/_base-merged-from" ]]; then
+  if tree_runs "${TREE}" _base-merged-from; then
     FX_CMD=(bash -c "${BR_BODY}" _ "$(ll_bin)" "${ROOT}/proj" "${ev}")
   else
     FX_CMD=(true)

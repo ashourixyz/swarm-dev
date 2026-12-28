@@ -107,7 +107,7 @@ on=0; run _review-on-head s "${h}" || on=$?
 # rp_body — the body's command on RP_SHA, for a tree with the entries' markers, else true.
 rp_body() {
   FX_CWD="${ROOT}/proj"
-  if [[ -f "${TREE}/bin/ported/_review-pass" ]]; then
+  if tree_runs "${TREE}" _review-pass; then
     FX_CMD=(bash -c "${RP_BODY}" _ "$(ll_bin)" "${ROOT}/proj" "${RP_SHA}")
   else
     FX_CMD=(true)

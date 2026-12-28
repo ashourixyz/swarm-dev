@@ -87,7 +87,7 @@ fx_archive_body() {
   archive_log "${ROOT}/claude-config/projects" s1
   FX_CALLS=()
   FX_EXPECT="${ARCHIVE_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_archive" ]]; then FX_CMD=(echo "${ARCHIVE_BODY_LINE}"); return 0; fi
+  if ! tree_runs "${TREE}" _archive; then FX_CMD=(echo "${ARCHIVE_BODY_LINE}"); return 0; fi
   bin="$(nxf_bin)"
   # shellcheck disable=SC2016 # the stand-in expands $1 and $@
   printf '#!/bin/sh\n[ "$1" = _archive ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"

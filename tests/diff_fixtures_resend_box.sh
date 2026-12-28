@@ -69,7 +69,7 @@ fx_resend_box_body() {
   resend_project
   resend_agent rbb w:p1 idle "${RESEND_PASTE}"
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/_resend-box" ]]; then
+  if tree_runs "${TREE}" _resend-box; then
     FX_STDIN="${ROOT}/panes/p1.txt"
     # shellcheck disable=SC2016 # the inner bash expands $@
     FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _resend-box \

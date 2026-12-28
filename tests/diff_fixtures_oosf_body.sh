@@ -71,7 +71,7 @@ fx_oosf_body() {
   oosf_row 2026-11-15 k o/r#8 "" declined codex deferred
   FX_EXPECT="$(printf 'out-of-scope\t2026-11-14 k2 https://github.com/o/r/pull/7: the follow-up')"
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/_out-of-scope-findings" ]]; then
+  if tree_runs "${TREE}" _out-of-scope-findings; then
     bin="$(oosf_bin)"
     FX_ENV=("SWARMDEV_PROJECT=${P}" "SWARMDEV_BOARD=${P}/board")
     FX_CMD=("${bin}" _out-of-scope-findings "${P}/.swarm/findings.tsv" "${OOSF_DAY}")

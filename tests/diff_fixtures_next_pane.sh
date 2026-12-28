@@ -68,7 +68,7 @@ fx_next_pane_body() {
   FX_ENV=(HERDR_ENV=1 HERDR_WORKSPACE_ID=w "NP_ROOT=${ROOT}")
   FX_CALLS=("herdr tab create --workspace w --cwd <root>/stale/proj --label t-2" "herdr pane split w:9 --direction right"
     "herdr workspace create" "herdr tab rename L:t lead-agents" "herdr tab close L:t")
-  if [[ -f "${TREE}/bin/ported/_next-pane" ]]; then
+  if tree_runs "${TREE}" _next-pane; then
     FX_ENV+=("NP_BIN=$(moved_bin)" "SWARMDEV_HOME=${TREE}")
     # shellcheck disable=SC2016 # the program expands NP_BIN
     FX_CMD=(bash -c 'np_pane() { "${NP_BIN}" _next-pane "$1" "$1/.swarm/state" "$1/.swarm/lead" " · " 4 "" "${@:2}"; }

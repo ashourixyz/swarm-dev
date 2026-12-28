@@ -127,7 +127,7 @@ fx_dataset_cmd_body() {
   dataset_scene
   # As nopy_test.sh reads the kept stdout, where diff_run.sh writes the fixture root as <root>.
   FX_EXPECT="wrote 5 stories to <root>/proj/.swarm/dataset.jsonl"
-  if [[ -f "${TREE}/bin/ported/dataset" ]]; then
+  if tree_runs "${TREE}" dataset; then
     oc_frame "${ROOT}/dataset-frame.env" dataset
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/dataset-frame.env"
     rm -f "${ROOT}/dataset-frame.env"

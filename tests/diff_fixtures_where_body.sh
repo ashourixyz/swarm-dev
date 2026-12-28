@@ -27,7 +27,7 @@ fx_where_body() {
   local bin line home="${ROOT}/stub-home"
   where_project "${WHERE_AGENTS}" "${WHERE_PANES}" "${WHERE_WS}" "${WHERE_TABS}"
   FX_EXPECT="${WB_LINE}"
-  [[ -f "${TREE}/bin/ported/where" ]] || return 0
+  tree_runs "${TREE}" where || return 0
   bin="$(where_bin)"
   mkdir -p "${home}/bin"
   # shellcheck disable=SC2016 # the stub's own bash expands $1, $2, $# and $*

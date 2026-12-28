@@ -138,7 +138,7 @@ fx_brief_no_rules() { brief_project; rm "${ROOT}/plugin/rules.md"; brief_cmd; }
 fx_brief_body() {
   local bin line args=()
   fx_brief_epic_check
-  [[ -f "${TREE}/bin/ported/_brief" ]] || { FX_CMD=(true); FX_ENV=(); return 0; }
+  tree_runs "${TREE}" _brief || { FX_CMD=(true); FX_ENV=(); return 0; }
   bin="$(reader_plugin_bin)"
   # The stand-in writes the frame's own names alone, never the rest of the build's environment, which
   # holds the caller's: a token exported there must not land in a file.

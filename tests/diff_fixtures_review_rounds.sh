@@ -139,7 +139,7 @@ fx_review_rounds_body() {
   printf 'aaa1\n' > "${rv}/d.head"; printf 'head: ccc3\n' > "${rv}/d.round.md"
   printf 'aaa1\n' > "${rv}/f.head"; printf 'aaa1\n' > "${rv}/g.head"
   FX_EXPECT="${RR_DONE}"
-  if [[ -f "${TREE}/bin/ported/_review-rounds" ]]; then
+  if tree_runs "${TREE}" _review-rounds; then
     FX_CMD=(bash -c "${RR_BODY}" _ bin "$(moved_bin)" "${ROOT}/proj" "${RR_DONE}")
   else
     local fns="${ROOT}/rounds.sh"

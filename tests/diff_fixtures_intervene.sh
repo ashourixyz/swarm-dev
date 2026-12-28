@@ -46,7 +46,7 @@ fx_intervene_body() {
   bw_project
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_EXPECT="logged: lead-hand: a line (cause=other)"
-  if [[ ! -f "${TREE}/bin/ported/intervene" ]]; then
+  if ! tree_runs "${TREE}" intervene; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; die() { echo "swarm: $*" >&2; exit 1; }
       . "$1/bin/lib/agents.sh" && eval "$(sed -n -e "/^INTERVENE_KINDS=/p" -e "/^INTERVENE_CAUSES=/p" \

@@ -55,7 +55,7 @@ fx_config_show() {
 fx_config_body() {
   config_project body "merge = agent"
   FX_CWD="${ROOT}/body"
-  if [[ -f "${TREE}/bin/ported/config" ]]; then
+  if tree_runs "${TREE}" config; then
     local bin; bin="$(config_bin)"
     FX_CMD=(bash -c 'out="$(env -i PATH="$PATH" SWARMDEV_HOME="$2" SWARMDEV_PROJECT="$3" SWARMDEV_BOARD="$3/docs" \
       SWARMDEV_CFG_board_dir="$3/docs" SWARMDEV_SRC_board_dir=default SWARMDEV_CFG_repos_dir="$3/.." SWARMDEV_SRC_repos_dir=default \

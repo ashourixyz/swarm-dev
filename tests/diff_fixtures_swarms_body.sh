@@ -22,7 +22,7 @@ fx_swarms_body() {
   local bin line
   fx_swarms
   FX_EXPECT="  app · e1: conduct-e1, s1"
-  [[ -f "${TREE}/bin/ported/swarms" ]] || return 0
+  tree_runs "${TREE}" swarms || return 0
   bin="$(sw_bin)"
   # The stand-in writes the frame's own names alone, never the rest of the build's environment, which
   # holds the caller's: a token exported there must not land in a file.

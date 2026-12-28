@@ -59,7 +59,7 @@ fx_policy_body() {
   local bin
   diff_empty_project
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/policy" ]]; then
+  if tree_runs "${TREE}" policy; then
     bin="$(policy_bin)"
     FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${ROOT}/proj" "SWARMDEV_BOARD=${ROOT}/proj/docs"
       SWARMDEV_CFG_min_model=sonnet SWARMDEV_CFG_risky_effort=xhigh SWARMDEV_CFG_fallback_reviewer=)

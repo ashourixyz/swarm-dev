@@ -85,7 +85,7 @@ fx_finished_crlf() {
 # and the run shows only whether the entry starts a program it must not.
 fx_finished_body() {
   fin_project; fin_merge "Merge pull request #1 from o/story/s"
-  if [[ -f "${TREE}/bin/ported/_finished" ]]; then
+  if tree_runs "${TREE}" _finished; then
     # shellcheck disable=SC2016 # the inner bash expands $1 to $3
     FX_CMD=(bash -c 'bash "$1" _finished "$2" docs/ HEAD "$3" > /dev/null 2>&1; exit 0' _ \
       "${TREE}/bin/swarm.sh" "${P}/docs" "${P}/.swarm/events.tsv")

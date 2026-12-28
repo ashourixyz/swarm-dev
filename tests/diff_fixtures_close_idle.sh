@@ -175,7 +175,7 @@ fx_close_idle_body() {
   fx_close_idle_herdr
   pid="${FX_CMD[${#FX_CMD[@]}-1]}"
   FX_EXPECT="${CI_CLOSED}"
-  if [[ ! -f "${TREE}/bin/ported/_close-when-idle" ]]; then return 0; fi
+  if ! tree_runs "${TREE}" _close-when-idle; then return 0; fi
   FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_STATE_DIR=${p}/.swarm/state"
     "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv"
     "SWARMDEV_RETIRED_LOG=${p}/.swarm/retired.tsv" "SWARMDEV_SESSIONS_DIR=${p}/.swarm/sessions"
