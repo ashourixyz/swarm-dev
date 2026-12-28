@@ -299,6 +299,24 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
+// If the setting files stop being read in the order of their numbers, files with one number in the order of
+// their keys, `swarm.sh config` lists the settings in another order and this goes red.
+func TestParseKeysOrder(t *testing.T) {
+	files := fstest.MapFS{}
+	for _, name := range []string{"999-zz_new", "999-aa_new", "010-m", "000-z_first"} {
+		_, key, _ := strings.Cut(name, "-")
+		files[name] = &fstest.MapFile{Data: []byte("check: code\nrow: | `" + key + "` | x | x |\n")}
+	}
+	ks, err := parseKeys(files)
+	var got []string
+	for _, k := range ks {
+		got = append(got, k.name)
+	}
+	if want := []string{"z_first", "m", "aa_new", "zz_new"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("parseKeys: got %q, %v; want %q", got, err, want)
+	}
+}
+
 // If the setting files' reader stops refusing a bad file, or reads one other than load_settings did,
 // this goes red naming the case.
 func TestParseKeys(t *testing.T) {
