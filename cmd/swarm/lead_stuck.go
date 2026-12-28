@@ -12,15 +12,12 @@ package main
 //     (agentnames.Cut), the builder's pane and herdr status in the poll's list (list_field over
 //     own_panes), session_state (internal/sessions), bg_running (lead_plans.go's leadPlansBgRunning)
 //     and the test run under the builder's pane (internal/testrun);
-//   - review_pass, `claude agents --json` and `herdr pane process-info` through the _lead-reads bridge
-//     (lead_reads.go). review_pass is asked of every open PR in one bash start, at the first question.
-//     The claude read is made once a poll (leadStuckClaude), which the queue shares with its idle-builder:
-//     lines, and the process info once for each pane, each only when a candidate gets that far.
+//   - in-process too, through lead_reads.go: review_pass, `claude agents --json` and `herdr pane
+//     process-info`. The claude read is made once a poll (leadStuckClaude), which the queue shares with its
+//     idle-builder: lines, and the process info once for each pane, each only when a candidate gets that far.
 //
-// A review_pass read that fails fails the entry with exit 1, and it prints no line. So the queue fails
-// as a die inside the bash's stuck_lines did, and wait --lead keeps LEAD_SEEN as the last good poll left it. A claude or
-// process-info read that fails or runs past its bound reads as no answer and says nothing, as bash's
-// reads did with their stderr dropped.
+// A claude or process-info read that fails or runs past its bound reads as no answer and says nothing,
+// as bash's reads did with their stderr dropped.
 
 import (
 	"errors"
@@ -74,8 +71,8 @@ func init() {
 }
 
 // leadStuck is the _stuck-lines entry: `_stuck-lines [--agents-ok]`, leadagents.StuckLines' lines, one
-// a line, and exit 0. It exits 1 with one line when stdin cannot be read, SWARM_STUCK_MINUTES is not a
-// whole number, or its review_pass read fails; exitUsage with any other argument.
+// a line, and exit 0. It exits 1 with one line when stdin cannot be read or SWARM_STUCK_MINUTES is not a
+// whole number; exitUsage with any other argument.
 func leadStuck(c *call) int {
 	agentsOK := false
 	switch {
@@ -109,8 +106,8 @@ func leadStuck(c *call) int {
 // the poll's herdr list (list, which reads only when agentsOK) and next's wiring w, which asks herdr for
 // no list, with prsAt as LEAD_PRS_AT. It gives the lines and their PR URLs (STUCK_PRS, for the PR lines
 // to skip) and the conflicts no earlier heads pass read (for the PR lines to hold back), or an error,
-// with no lines, when SWARM_STUCK_MINUTES is not a whole number or the review_pass read failed.
-// StuckLines has rewritten pr-heads by then, as bash's stuck_lines did on every poll.
+// with no lines, when SWARM_STUCK_MINUTES is not a whole number. StuckLines rewrites pr-heads, as bash's
+// stuck_lines did on every poll.
 // The claude read is claude's, which the queue shares with its idle-builder: lines.
 func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool, prsAt int64, claude *leadStuckClaude) (leadagents.Stuck, error) {
 	minutes, err := leadStuckMinutes(os.Getenv(leadStuckMinutesEnv))
@@ -128,16 +125,15 @@ func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool, prsAt int64,
 		}
 		return stories
 	}
-	passes := &leadLinesPasses{run: leadLinesReads(c), pairs: func() []leadReadsPair { return leadLinesPairs(c, prs, board()) }}
 	agents := &leadStuckList{list: list, own: w.ownPanes}
-	stuck := leadagents.StuckLines(leadagents.StuckDeps{
+	return leadagents.StuckLines(leadagents.StuckDeps{
 		Store: c.store, EventsLog: c.frame.eventsLog, LeadPRs: prs, PRHeads: dir + leadStuckHeadsFile,
 		LeadSeen: dir + leadLinesSeenFile, Now: clock.Real().Unix(), Minutes: minutes, AgentsOK: agentsOK, PRsAt: prsAt,
 		Rows: func() []string {
 			data, _ := c.store.ReadFile(prs)
 			return prqueue.StoryPRRows(board(), string(data), c.frame.agentKinds)
 		},
-		ReviewPass:   passes.pass,
+		ReviewPass:   func(slug, head string) bool { return leadReadsReviewPass(c, slug, head) },
 		Name:         func(slug string) string { return agentnames.Cut(slug, report.AgentNameMax) },
 		Pane:         agents.pane,
 		ClaudeAgents: claude.read,
@@ -145,11 +141,7 @@ func leadStuckRun(c *call, w *nextWire, list []byte, agentsOK bool, prsAt int64,
 		AgentStatus:  agents.status,
 		BgRunning:    func(name string) bool { return leadPlansBgRunning(c, name) },
 		TestRun:      leadStuckTestRun(c),
-	})
-	if passes.err != nil {
-		return leadagents.Stuck{}, passes.err
-	}
-	return stuck, nil
+	}), nil
 }
 
 // leadStuckMinutes is the threshold from SWARM_STUCK_MINUTES's value v: leadStuckMinutesDefault when v
@@ -166,47 +158,34 @@ func leadStuckMinutes(v string) (int, error) {
 	return n, nil
 }
 
-// leadStuckSeconds is a read's bound as the whole seconds the bridge's within takes.
-func leadStuckSeconds(bound time.Duration) int { return int(bound / time.Second) }
-
-// leadStuckQuiet is the runner for the claude and process-info reads: leadLinesReads' bridge, with the
-// arm's stderr dropped and nothing kept, so a read that fails or hangs says nothing and records no
-// outcome, as bash's `2>/dev/null` reads did.
-func leadStuckQuiet(c *call) leadReadsRunner {
-	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
-		rc := *c
-		rc.stdin, rc.stderr, rc.kept = stdin, io.Discard, nil
-		return rc.swarm(stdout, leadLinesReadsArm, args...)
-	}
-}
-
-// leadStuckClaude is the poll's one `claude agents --json` read through run, made at the first ask
-// within that ask's bound and kept for every later ask, whatever its bound.
+// leadStuckClaude is the poll's one `claude agents --json` read, ask, made at the first ask within that
+// ask's bound and kept for every later ask, whatever its bound.
 type leadStuckClaude struct {
-	run  leadReadsRunner
+	ask  func(bound time.Duration) (string, error)
 	out  string
 	err  error
 	done bool
 }
 
-// leadStuckNewClaude is a claude read not yet made, through leadStuckQuiet's runner.
-func leadStuckNewClaude(c *call) *leadStuckClaude { return &leadStuckClaude{run: leadStuckQuiet(c)} }
+// leadStuckNewClaude is a claude read not yet made, leadReadsClaudeAgents'.
+func leadStuckNewClaude(c *call) *leadStuckClaude {
+	return &leadStuckClaude{ask: func(bound time.Duration) (string, error) { return leadReadsClaudeAgents(c, bound) }}
+}
 
 // read is the claude read's output and error, the read made on the first call.
 func (l *leadStuckClaude) read(bound time.Duration) (string, error) {
 	if !l.done {
 		l.done = true
-		l.out, l.err = leadReadsClaudeAgents(l.run, leadStuckSeconds(bound))
+		l.out, l.err = l.ask(bound)
 	}
 	return l.out, l.err
 }
 
-// leadStuckTestRun is stuck_test_run over leadStuckQuiet's runner: whether a test suite runs under
+// leadStuckTestRun is stuck_test_run: whether a test suite runs under
 // pane's shell, with herdr's process info read within bound; a read that fails or hangs sees no run.
 func leadStuckTestRun(c *call) func(pane string, bound time.Duration) bool {
-	quiet := leadStuckQuiet(c)
 	return func(pane string, bound time.Duration) bool {
-		info, err := leadReadsProcessInfo(quiet, pane, leadStuckSeconds(bound))
+		info, err := leadReadsProcessInfo(c, pane, bound)
 		return err == nil && testrun.Running(info, herdr.Runner{})
 	}
 }

@@ -102,20 +102,8 @@ func (leadBasesTestRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error)
 func (leadBasesTestRepo) LookPath(string) (string, error)                { panic(doubleRanSigner) }
 func (leadBasesTestRepo) Probe(iface.Probe, time.Duration) (bool, error) { panic(doubleRanSigner) }
 
-// leadBasesTestReads is the stand-in plugin root's swarm.sh: it answers `_lead-reads red-checks` with one
-// cut line per line of stdin, and `_lead-reads clear-red` with exit 0, writing its arguments to the file
-// cleared beside the script. With a file reds.fail beside it, red-checks fails.
-const leadBasesTestReads = `d="$(dirname "$0")"
-case "$1 $2" in
-  "_lead-reads red-checks") [ ! -e "$d/reds.fail" ] || exit 1
-                            while IFS= read -r l; do printf 'red-checks\tcut: %s\n' "$l"; done ;;
-  "_lead-reads clear-red") shift 2; printf '%s|' "$@" > "$d/cleared"; printf 'clear-red\t0\n' ;;
-  *) echo "stand-in swarm.sh: no answer for $*" >&2; exit 1 ;;
-esac
-`
-
-// leadBasesTestFx is a project, o/proj, a git checkout with its board's lead folder, and a stand-in
-// plugin root whose swarm.sh answers the bridge's reads.
+// leadBasesTestFx is a project, o/proj, a git checkout with its board's lead folder, and a plugin root with
+// no swarm.sh: an entry that asks bash fails.
 type leadBasesTestFx struct {
 	proj, home, bases string
 }
@@ -129,9 +117,6 @@ func leadBasesTestSetup(t *testing.T) leadBasesTestFx {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if err := os.WriteFile(filepath.Join(fx.home, "bin", "swarm.sh"), []byte(leadBasesTestReads), 0o644); err != nil {
-		t.Fatal(err)
 	}
 	return fx
 }
@@ -315,9 +300,8 @@ func TestLeadBasesHungHead(t *testing.T) {
 	}
 }
 
-// If a red line's checks came from anywhere but the bridge's red-checks read, or a failed read let the
-// pass's file land with no checks, or printed a memory bash would keep, this goes red. The pass also
-// clears the red main it holds, through the bridge, with this pass's head.
+// If a red line's checks kept their URLs, or a control character CI printed, the lead's main-red: line and
+// the fix-main story would quote them: this goes red.
 func TestLeadBasesRedChecks(t *testing.T) {
 	fx := leadBasesTestSetup(t)
 	reds := leadBasesTestSHA + " o/proj main test"
@@ -327,31 +311,50 @@ func TestLeadBasesRedChecks(t *testing.T) {
 	f := strings.Fields(string(got))
 	own, m, ok := leadBasesTestBack(out)
 	if code != 0 || !ok || own != "" || len(f) < 6 || strings.Join(f[:4], " ") != "o/proj main "+leadBasesTestSHA+" red" ||
-		!strings.HasSuffix(string(got), " cut: test (failure) https://github.com/o/proj/runs/3\n") {
-		t.Fatalf("exit %d, own output %q, bases %q (stderr %q); want the red line with the bridge's checks", code, own, got, errs)
+		!strings.HasSuffix(string(got), " test (failure)\n") {
+		t.Fatalf("exit %d, own output %q, bases %q (stderr %q); want the red line with its checks, no URL", code, own, got, errs)
 	}
 	if m.Repos != ". o/proj\n" || m.BaseOf != "o/proj main\n" {
 		t.Errorf("memory back %+v; want the repo and its base", m)
 	}
-	cleared, _ := os.ReadFile(filepath.Join(fx.home, "bin", "cleared"))
-	if want := "o/proj main|" + leadBasesTestSHA + "|CI on main is green at aaaaaaa|"; string(cleared) != want {
-		t.Errorf("clear-red got %q; want %q", cleared, want)
+	if got := leadBasesRedChecks("te\x01st (failure) https://u/1; lint (cancelled) https://u/2"); got != "test (failure); lint (cancelled)" {
+		t.Errorf("leadBasesRedChecks = %q; want each URL and the control character taken off", got)
 	}
+}
 
-	if err := os.WriteFile(filepath.Join(fx.home, "bin", "reds.fail"), nil, 0o644); err != nil {
+// leadBasesTestGreenGh is a gh that says main is at fixMainTestGreen, and asks the next gh on PATH, which it
+// is given, for the rest.
+const leadBasesTestGreenGh = `case "$*" in
+  "api --jq .sha "*/commits/main) echo ` + fixMainTestGreen + ` ;;
+  *) exec "%s" "$@" ;;
+esac`
+
+// If a pass that read a base green did not clear the red main it holds, or cleared another key's, the red's
+// fix-main story would stay to be built: this goes red.
+func TestLeadBasesClearsRed(t *testing.T) {
+	w := fixMainTestSetup(t)
+	if code, _, errs := w.run(t, fixMainRunName, ".", "main", fixMainTestRed); code != 0 {
+		t.Fatalf("_fix-main: exit %d, stderr %q", code, errs)
+	}
+	leadReadsTestStub(t, "gh", strings.Replace(leadBasesTestGreenGh, "%s", filepath.Join(w.root, "stub", "gh"), 1))
+	bases := filepath.Join(w.proj, ".swarm", "lead", "bases")
+	if err := os.MkdirAll(filepath.Dir(bases), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// An old green line at another head, so this pass reads its head red afresh and asks for the checks.
-	before := "o/proj main " + strings.Repeat("b", 40) + " green 1790000000\n"
-	if err := os.WriteFile(fx.bases, []byte(before), 0o644); err != nil {
-		t.Fatal(err)
+	var out, errs bytes.Buffer
+	c := &call{args: []string{"30", "3", "30", "60", bases}, stdout: &out, stderr: &errs, frame: readFrame(w.env), store: store.Files{},
+		stdin: strings.NewReader(leadBasesTestMemory(prqueue.Memory{Repos: ". o/r\n", BaseOf: fixMainTestKey + "\n"}, fixMainTestRed+" "+fixMainTestKey+" test (failure)"))}
+	if code := entries["_lead-bases"].run(c); code != 0 {
+		t.Fatalf("_lead-bases: exit %d, stderr %q", code, errs.String())
 	}
-	code, out, errs = leadBasesTestRun(t, fx, host, leadBasesBases, leadBasesTestMemory(prqueue.Memory{}, ""), "30", "3", "30", "60", fx.bases)
-	got, _ = os.ReadFile(fx.bases)
-	if _, err := os.Stat(fx.bases + ".new"); code != 1 || out != "" || string(got) != before || err == nil ||
-		!strings.Contains(errs, "stands as the last pass left it") {
-		t.Errorf("a failed red-checks read: exit %d, out %q, bases %q, .new left %v, stderr %q; want 1, nothing, the old file, no .new",
-			code, out, got, err == nil, errs)
+	if got := refsRead(t, bases); !strings.HasPrefix(got, fixMainTestKey+" "+fixMainTestGreen+" green ") {
+		t.Errorf("bases %q; want main green at %s (stderr %q)", got, fixMainTestGreen, errs.String())
+	}
+	if want := "main-green " + fixMainTestGreen; !strings.Contains(w.logged(t), want) {
+		t.Errorf("events.tsv holds %q; want a %s line", w.logged(t), want)
+	}
+	if _, err := os.Stat(w.story); err == nil {
+		t.Error("the cleared red's story is still on the board")
 	}
 }
 

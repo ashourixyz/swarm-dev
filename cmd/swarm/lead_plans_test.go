@@ -1,19 +1,23 @@
 package main
 
 // These tests check the wiring of _stop-lines and _plan-lines: the stop grace read from the
-// environment, the one bridge read of story_conductor and of label_record a run makes, the herdr list
-// on stdin (an empty stdin is a poll with no list), prs_held for costs_tag, and that a failed bridge
-// read fails the entry with no line. The rules themselves are internal/prqueue's, whose tests replay
+// environment, story_conductor read for every note at once and label_record, the herdr list on stdin (an
+// empty stdin is a poll with no list), prs_held for costs_tag, and that a failed story_conductor read
+// fails the entry with no line. The rules themselves are internal/prqueue's, whose tests replay
 // what bash printed; tests/plan_lines_test.sh, tests/review_handoff_gaps_test.sh and
 // tests/events_tail_lead_test.sh drive the entries through wait --lead.
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/drive"
 )
 
 // leadPlansTestNote is a stop note's line, and leadPlansTestURL a PR of the stories below.
@@ -75,70 +79,38 @@ func TestLeadPlansStopGrace(t *testing.T) {
 	}
 }
 
-// If StopLines' story_conductor questions each started a bash, a poll with many stop notes would
-// start one bash a note; if a failed read were taken for an answer, a stopped: line would name no
-// conductor: this goes red. The first question reads every slug at once, a slug the first read did
-// not have is asked alone, and a failed read answers "", keeps its error and asks no more.
+// If StopLines' story_conductor questions were read a note at a time, a poll with many stop notes would
+// say a warning of the reads between its own lines; if a failed read were taken for an answer, a stopped:
+// line would name no conductor: this goes red. The first question reads every slug at once, a slug the
+// first read did not have is asked alone, and a failed read answers "", keeps its error and asks no more.
 func TestLeadPlansConductorReadOnce(t *testing.T) {
-	r := &leadLinesTestRunner{answers: []string{
-		"conductor\ta\tconduct-e\nconductor\tb\tconduct-backlog\n",
-		"conductor\tc\tconduct-f\n",
+	var asked [][]string
+	failed := errors.New("made to fail")
+	q := &leadPlansReads{slugs: func() []string { return []string{"a", "b"} }, read: func(slugs []string) ([]string, error) {
+		asked = append(asked, slugs)
+		var names []string
+		for _, s := range slugs {
+			if s == "d" {
+				return nil, failed
+			}
+			names = append(names, "conduct-"+s)
+		}
+		return names, nil
 	}}
-	q := &leadPlansReads{run: r.run, slugs: func() []string { return []string{"a", "b"} }}
-	if q.conductor("b") != "conduct-backlog" || q.conductor("a") != "conduct-e" {
-		t.Errorf("conductors of a and b = %q; want conduct-e and conduct-backlog", q.got)
+	if b, a, c := q.conductor("b"), q.conductor("a"), q.conductor("c"); a != "conduct-a" || b != "conduct-b" || c != "conduct-c" {
+		t.Errorf("conductors = %q, %q, %q; want conduct-a, conduct-b and conduct-c", a, b, c)
 	}
-	if len(r.runs) != 1 || !slices.Equal(r.runs[0], []string{leadReadsConductorKind, "a", "b"}) {
-		t.Errorf("runs %q; want one, asking for both slugs", r.runs)
-	}
-	if q.conductor("c") != "conduct-f" || len(r.runs) != 2 || !slices.Equal(r.runs[1], []string{leadReadsConductorKind, "c"}) {
-		t.Errorf("a slug the first read did not have: runs %q; want a second asking for it alone", r.runs)
-	}
-	if q.conductor("d") != "" || q.err == nil {
+	if q.conductor("d") != "" || !errors.Is(q.err, failed) {
 		t.Errorf("a failed read answered, or kept no error (%v)", q.err)
 	}
 	q.conductor("e")
-	if len(r.runs) != 3 {
-		t.Errorf("after a failed read the conductors ran %d times; want no more than 3", len(r.runs))
+	if want := [][]string{{"a", "b"}, {"c"}, {"d"}}; !slices.EqualFunc(asked, want, slices.Equal[[]string]) {
+		t.Errorf("reads %q; want %q", asked, want)
 	}
 }
 
-// If PlanLines' label_record questions each started a bash, a plan swarm with overflow tabs would
-// start one bash a record; if the first read asked about another label's records (scope-ex for
-// scope-e) or a folder, it would read files PlanLines never asks about; if a failed read were taken
-// for an answer, a record would be read or left out on a read that said nothing: this goes red.
-func TestLeadPlansRecordsReadOnce(t *testing.T) {
-	st := "/p/.swarm/state"
-	r := &leadLinesTestRunner{answers: []string{
-		"label-record\t" + st + "/scope-e\t0\nlabel-record\t" + st + "/scope-e-2\t0\nlabel-record\t" + st + "/scope-e-x\t1\n",
-		"label-record\t" + st + "/scope-e-9\t0\n",
-	}}
-	dir := st + "/scope-e-dir"
-	q := &leadPlansRecords{run: r.run, state: st, file: func(p string) bool { return p != dir },
-		list: func() []string {
-			return []string{st + "/plan-h", st + "/scope-e", st + "/scope-e-2", dir, st + "/scope-e-x", st + "/scope-ex"}
-		}}
-	if !q.of(st+"/scope-e-2", "scope-e") || q.of(st+"/scope-e-x", "scope-e") || !q.of(st+"/scope-e", "scope-e") {
-		t.Errorf("records of scope-e = %v; want scope-e and scope-e-2 its own, scope-e-x not", q.got)
-	}
-	want := []string{leadReadsLabelRecordKind, "scope-e", st + "/scope-e", st + "/scope-e-2", st + "/scope-e-x"}
-	if len(r.runs) != 1 || !slices.Equal(r.runs[0], want) {
-		t.Errorf("runs %q; want one: %q", r.runs, want)
-	}
-	if !q.of(st+"/scope-e-9", "scope-e") || len(r.runs) != 2 || !slices.Equal(r.runs[1], []string{leadReadsLabelRecordKind, "scope-e", st + "/scope-e-9"}) {
-		t.Errorf("a file the first read did not have: runs %q; want a second asking for it alone", r.runs)
-	}
-	if q.of(st+"/plan-h", "plan-h") || q.err == nil {
-		t.Errorf("a failed read answered, or kept no error (%v)", q.err)
-	}
-	q.of(st+"/scope-f", "scope-f")
-	if len(r.runs) != 3 {
-		t.Errorf("after a failed read the records ran %d times; want no more than 3", len(r.runs))
-	}
-}
-
-// leadPlansTestStops writes a project under root with two ready stories, a and b, each with a stop
-// note past any grace, and a seen file whose one stopped: line is for c.
+// leadPlansTestStops writes a project under root with two ready stories, a of no epic and b of epic b, each
+// with a stop note past any grace, and a seen file whose one stopped: line is for c.
 func leadPlansTestStops(t *testing.T, root string) {
 	t.Helper()
 	for _, s := range []string{"a", "b"} {
@@ -147,7 +119,21 @@ func leadPlansTestStops(t *testing.T, root string) {
 		nextTestWrite(t, note, leadPlansTestNote+"\r\n")
 		leadPlansTestAge(t, note)
 	}
+	nextTestWrite(t, filepath.Join(root, "docs", "epics", "b.md"), "---\nstatus: active\n---\n")
+	nextTestWrite(t, filepath.Join(root, "docs", "stories", "b.md"), "---\nstatus: ready\nkind: code\nepic: b\n---\n")
 	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "seen"), "held: z (why)\nstopped: c (old), exit: x\n")
+}
+
+// leadPlansTestDotNote is the real store with one more stop note in its lists, whose story has no name: the
+// one note story_conductor's read fails on.
+type leadPlansTestDotNote struct{ store.Files }
+
+func (s leadPlansTestDotNote) Glob(dir, pattern string) ([]string, error) {
+	got, err := s.Files.Glob(dir, pattern)
+	if pattern == leadPlansNoteGlob {
+		got = append(got, filepath.Join(dir, leadPlansNoteTail))
+	}
+	return got, err
 }
 
 // leadPlansTestStopLine is a's or b's stopped: line under root, its conductor cond.
@@ -159,40 +145,36 @@ func leadPlansTestStopLine(root, slug, cond string) string {
 
 // If _stop-lines read an empty stdin as an empty herdr list, a poll with no list would report every
 // note again in place of keeping the lines it had; if it read a list as no list, a note would never
-// be reported; if it asked story_conductor a bash a note, or printed its lines after a failed read,
-// lead_queue would take a queue missing them for a good one: this goes red. Each line names its
-// conductor, read in one bash start.
+// be reported; if it printed its lines after a failed story_conductor read, lead_queue would take a queue
+// missing them for a good one: this goes red. Each line names its conductor.
 func TestLeadPlansStopsEntry(t *testing.T) {
 	t.Setenv(leadPlansStopGraceEnv, "")
 	root := t.TempDir()
 	leadPlansTestStops(t, root)
-	home, log := leadPlansTestLog(t, `[ "$1 $2" = "_lead-reads conductor" ] || exit 1
-shift 2; for s; do printf 'conductor\t%s\tconduct-%s\n' "${s}" "${s}"; done
-`)
-	c, out, errs := leadLinesTestCall(root, home, "\n")
-	want := leadPlansTestStopLine(root, "a", "conduct-a") + "\n" + leadPlansTestStopLine(root, "b", "conduct-b") + "\n"
+	c, out, errs := leadLinesTestCall(root, "", "\n")
+	want := leadPlansTestStopLine(root, "a", drive.BacklogConductor(root)) + "\n" + leadPlansTestStopLine(root, "b", "conduct-b") + "\n"
 	if code := leadPlansStops(c); code != 0 || out.String() != want {
 		t.Errorf("_stop-lines: exit %d, stdout %q, stderr %q; want exit 0 and %q", code, out.String(), errs.String(), want)
 	}
-	if calls := leadPlansTestCalls(t, log); !slices.Equal(calls, []string{"_lead-reads conductor a b"}) {
-		t.Errorf("bridge calls %q; want one for both notes", calls)
-	}
-	c, out, _ = leadLinesTestCall(root, home, "")
+	c, out, _ = leadLinesTestCall(root, "", "")
 	if code := leadPlansStops(c); code != 0 || out.String() != "stopped: c (old), exit: x\n" {
 		t.Errorf("_stop-lines with no list: exit %d, stdout %q; want the seen file's stopped: line", code, out.String())
 	}
 	t.Setenv(leadPlansStopGraceEnv, "1e9")
-	c, out, errs = leadLinesTestCall(root, home, "\n")
+	c, out, errs = leadLinesTestCall(root, "", "\n")
 	if code := leadPlansStops(c); code != 1 || out.Len() != 0 || !strings.Contains(errs.String(), leadPlansStopGraceEnv) {
 		t.Errorf("_stop-lines with a grace that is no number: exit %d, stdout %q, stderr %q; want exit 1, no line", code, out.String(), errs.String())
 	}
 	t.Setenv(leadPlansStopGraceEnv, "")
-	home = leadLinesTestHome(t, "echo 'stub: made to fail' >&2; exit 1\n")
-	c, out, errs = leadLinesTestCall(root, home, "\n")
-	if code := leadPlansStops(c); code != 1 || out.Len() != 0 || !strings.Contains(errs.String(), "_lead-reads conductor exited 1") {
+	nextTestWrite(t, filepath.Join(root, "docs", "stories", ".md"), "---\nstatus: ready\nkind: code\n---\n")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "reviews", leadPlansNoteTail), leadPlansTestNote+"\n")
+	leadPlansTestAge(t, filepath.Join(root, ".swarm", "reviews", leadPlansNoteTail))
+	c, out, errs = leadLinesTestCall(root, "", "\n")
+	c.store = leadPlansTestDotNote{}
+	if code := leadPlansStops(c); code != 1 || out.Len() != 0 || !strings.Contains(errs.String(), "story_conductor  exited 2") {
 		t.Errorf("_stop-lines with a failing read: exit %d, stdout %q, stderr %q; want exit 1, no line, and why", code, out.String(), errs.String())
 	}
-	c, _, _ = leadLinesTestCall(root, home, "\n", "x")
+	c, _, _ = leadLinesTestCall(root, "", "\n", "x")
 	if code := leadPlansStops(c); code != exitUsage {
 		t.Errorf("_stop-lines with an argument: exit %d; want %d", code, exitUsage)
 	}
@@ -200,10 +182,9 @@ shift 2; for s; do printf 'conductor\t%s\tconduct-%s\n' "${s}" "${s}"; done
 
 // If _stop-lines' wire asked herdr for its agent list again, where bash's stop_lines read the poll's
 // one list, a poll would call herdr twice; if it still hid a note whose tell reached a running
-// conductor, the lead would hear nothing while that conductor sat on it; if it took a failed read for
-// an answer, a line would name no conductor: this goes red. Note a's tell reached conduct-e, which
-// herdr's list on stdin shows in this project's pane, and a still gets the line an untold note gets,
-// its conductor from one _lead-reads conductor read and no read of conduct-e's fields.
+// conductor, the lead would hear nothing while that conductor sat on it: this goes red. Note a's tell
+// reached conduct-e, which herdr's list on stdin shows in this project's pane, and a still gets the line an
+// untold note gets, with no read of conduct-e's fields through bash.
 func TestLeadPlansStopsTold(t *testing.T) {
 	t.Setenv(leadPlansStopGraceEnv, "")
 	root := t.TempDir()
@@ -224,26 +205,19 @@ func TestLeadPlansStopsTold(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(nextEnvHerdr, nextHerdrOn)
 	list := `{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:c"}]}}` + "\n"
-	home, log := leadPlansTestLog(t, `case "$1 $2" in
-"_lead-reads conductor") shift 2; for s; do printf 'conductor\t%s\tconduct-e\n' "${s}"; done ;;
-*) exit 1 ;;
-esac
-`)
+	nextTestWrite(t, filepath.Join(root, "docs", "epics", "e.md"), "---\nstatus: active\n---\n")
+	nextTestWrite(t, filepath.Join(root, "docs", "stories", "a.md"), "---\nstatus: ready\nkind: code\nepic: e\n---\n")
+	home, log := leadPlansTestLog(t, "exit 1\n")
 	c, out, errs := leadLinesTestCall(root, home, list)
 	want := leadPlansTestStopLine(root, "a", "conduct-e") + "\n"
 	if code := leadPlansStops(c); code != 0 || out.String() != want {
 		t.Errorf("_stop-lines with a told conductor: exit %d, stdout %q, stderr %q; want exit 0 and %q", code, out.String(), errs.String(), want)
 	}
-	if calls := leadPlansTestCalls(t, log); !slices.Equal(calls, []string{"_lead-reads conductor a"}) {
-		t.Errorf("bridge calls %q; want one conductor read of a", calls)
+	if calls := leadPlansTestCalls(t, log); calls != nil {
+		t.Errorf("bash was asked %q; want nothing", calls)
 	}
 	if calls := leadPlansTestCalls(t, herdrLog); calls != nil {
 		t.Errorf("herdr was called %q; want no call: the poll's list came on stdin", calls)
-	}
-	home = leadLinesTestHome(t, "exit 1\n")
-	c, out, _ = leadLinesTestCall(root, home, list)
-	if code := leadPlansStops(c); code != 1 || out.Len() != 0 {
-		t.Errorf("_stop-lines with a failing story_conductor read: exit %d, stdout %q; want exit 1 and no line", code, out.String())
 	}
 }
 
@@ -295,8 +269,8 @@ func leadPlansTestPlan(t *testing.T, root string) {
 }
 
 // If _plan-lines took a missing or bad --start-grace for 0, a plan agent would be called ended the
-// moment its mark was written; if it asked label_record a bash a record, or printed its lines after a
-// failed read, lead_queue would take a queue missing them for a good one: this goes red.
+// moment its mark was written; if label_record took another label's record for scope-e's, or left its
+// overflow's out, the plan would wait on agents that are not its own, or miss its own: this goes red.
 func TestLeadPlansPlansEntry(t *testing.T) {
 	root := t.TempDir()
 	leadPlansTestPlan(t, root)
@@ -306,20 +280,25 @@ func TestLeadPlansPlansEntry(t *testing.T) {
 			t.Errorf("_plan-lines %q: exit %d, stdout %q; want %d and no line", args, code, out.String(), exitUsage)
 		}
 	}
-	home, log := leadPlansTestLog(t, `[ "$1 $2" = "_lead-reads label-record" ] || exit 1
-shift 3; for f; do printf 'label-record\t%s\t0\n' "${f}"; done
-`)
-	c, out, errs := leadLinesTestCall(root, home, "\n", leadPlansGraceFlag, "600")
+	c, out, errs := leadLinesTestCall(root, "", "\n", leadPlansGraceFlag, "600")
 	want := "planned: e (survey, critic done), exit: /swarm-dev:plan-epic e\n"
 	if code := leadPlansPlans(c); code != 0 || out.String() != want {
 		t.Errorf("_plan-lines: exit %d, stdout %q, stderr %q; want exit 0 and %q", code, out.String(), errs.String(), want)
 	}
-	if calls := leadPlansTestCalls(t, log); !slices.Equal(calls, []string{"_lead-reads label-record scope-e " + filepath.Join(root, ".swarm", "state", "scope-e")}) {
-		t.Errorf("bridge calls %q; want one for scope-e's record", calls)
+	// scope-e-x is epic e-x's, whose agent reads no output of e's; scope-e-2 is e's own overflow.
+	other := filepath.Join(root, ".swarm", "state", "scope-e-x")
+	nextTestWrite(t, other, "w:p3 build-e\n")
+	leadPlansTestAge(t, other)
+	c, out, _ = leadLinesTestCall(root, "", "\n", leadPlansGraceFlag, "600")
+	if code := leadPlansPlans(c); code != 0 || out.String() != want {
+		t.Errorf("_plan-lines with another label's record: exit %d, stdout %q; want %q", code, out.String(), want)
 	}
-	home = leadLinesTestHome(t, "echo 'stub: made to fail' >&2; exit 1\n")
-	c, out, errs = leadLinesTestCall(root, home, "\n", leadPlansGraceFlag, "600")
-	if code := leadPlansPlans(c); code != 1 || out.Len() != 0 || !strings.Contains(errs.String(), "_lead-reads label-record exited 1") {
-		t.Errorf("_plan-lines with a failing read: exit %d, stdout %q, stderr %q; want exit 1, no line, and why", code, out.String(), errs.String())
+	overflow := filepath.Join(root, ".swarm", "state", "scope-e-2")
+	if err := os.Rename(other, overflow); err != nil {
+		t.Fatal(err)
+	}
+	c, out, _ = leadLinesTestCall(root, "", "\n", leadPlansGraceFlag, "600")
+	if code := leadPlansPlans(c); code != 0 || out.String() == want {
+		t.Errorf("_plan-lines with its overflow's record: exit %d, stdout %q; want build-e's output waited for", code, out.String())
 	}
 }

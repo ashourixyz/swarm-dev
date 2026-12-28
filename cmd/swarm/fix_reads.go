@@ -1,7 +1,7 @@
 package main
 
 // fix_reads.go is the entries bash's readers of the red-main log, and the three helpers they quote CI
-// output with, run through binary_run (bin/lib/merge.sh): internal/fixmain's KeyReds, RedMains, MainRed,
+// output with, run through binary_run (bin/lib/merge.sh) but for _red-names-only: internal/fixmain's KeyReds, RedMains, MainRed,
 // MainKey, CIData and RedNamesOnly, one entry each. None writes a file or calls gh.
 
 import (
@@ -103,7 +103,7 @@ func fixReadsMainKey(c *call) int {
 	return fixReadsPrint(c, fixReadsMainKeyName, []string{fixmain.MainKey(c.args[0], c.args[1])}, nil)
 }
 
-// fixReadsCIData is the _ci-data entry, CI output on stdin, which ci_data runs: CIData's text and a
+// fixReadsCIData is the _ci-data entry, CI output on stdin: CIData's text and a
 // newline, or nothing for an empty stdin. A stdin that cannot be read prints nothing and exits fixReadsFailed.
 func fixReadsCIData(c *call) int {
 	if len(c.args) != 0 {
@@ -116,7 +116,7 @@ func fixReadsCIData(c *call) int {
 	return fixReadsPrint(c, fixReadsCIDataName, []string{fixmain.CIData(string(text))}, nil)
 }
 
-// fixReadsNames is the _red-names-only entry, `<red checks>`, which red_names_only runs: RedNamesOnly's line.
+// fixReadsNames is the _red-names-only entry, `<red checks>`: RedNamesOnly's line. No bash runs it.
 func fixReadsNames(c *call) int {
 	if len(c.args) != 1 {
 		return fixMainUsage(c, fixReadsNamesName+" takes <red checks>")

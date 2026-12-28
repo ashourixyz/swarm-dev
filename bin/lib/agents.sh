@@ -291,13 +291,9 @@ recorded_session() {
   ( binary_run _session-id "${AGENTS_LOG}" "$1" ) 2>/dev/null || true
 }
 
-# claude_agents [err-file] [seconds] — Claude Code's own list of its sessions, as JSON; fails when it
-# cannot be read. Its errors go to <err-file>, else nowhere. With <seconds>, the read runs within them
-# (within, bin/lib/merge.sh), and a read the deadline cuts off fails with within's 142.
-# shellcheck disable=SC2120 # another file's callers pass them
-claude_agents() {
-  if [[ -n "${2:-}" ]]; then within "$2" claude agents --json 2>"${1:-/dev/null}"; else claude agents --json 2>"${1:-/dev/null}"; fi
-}
+# claude_agents — Claude Code's own list of its sessions, as JSON; fails when it cannot be read. Its
+# errors go nowhere.
+claude_agents() { claude agents --json 2>/dev/null; }
 
 # session_state <name> [listing] — the state Claude Code reports for <name>'s session (the binary's
 # _session-state entry, cmd/swarm/session_state.go, over one claude_agents call, its listing on stdin,
@@ -450,12 +446,6 @@ session_took() {
 # when a new agent takes its name.
 # shellcheck disable=SC2034 # binary_run (bin/lib/binary.sh) hands it to the binary, and lifecycle.sh reads it
 PANE_DIR="${PROJECT_DIR}/.swarm/panes"
-
-# is_builder <name> — succeed when <name>'s newest agents.tsv line has a building role (BUILDER_ROLES).
-# The binary's _is-builder entry (cmd/swarm/is_builder.go, internal/waitagent's IsBuilder) answers.
-is_builder() {
-  binary_run _is-builder "$1"
-}
 
 # session_mtime <name> — the epoch of the newest entry in <name>'s Claude session log (its agents.tsv
 # session id, report.py's session_log) that is its own work: an assistant message, a tool call or a

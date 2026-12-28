@@ -3,9 +3,10 @@
 # (cmd/swarm/lead_queue.go), the lead queue that bash's lead_queue runs. It is for tests/nopy_test.sh,
 # which bars python3, awk, sed, perl and curl for it. It runs the tree's binary straight, with the frame
 # the tree's swarm.sh hands that entry, never through swarm.sh, whose own start runs awk (bin/swarm.sh's
-# SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub plugin root whose swarm.sh answers _lead-reads
-# holds (none), builder-model (every builder on opus), review-pass (no pass) and ci-data (each line as
-# it is), starts no program, and fails every other call. ps on PATH prints no
+# SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub plugin root whose swarm.sh starts no program and
+# fails every call, but for the _lead-reads reads an older tree's binary asks: holds (none), builder-model
+# (every builder on opus), review-pass (no pass) and ci-data (each line as it is). This tree's makes them in
+# process, off the world's files. ps on PATH prints no
 # process. The body runs the entry on non-empty work, checks its exit, what it printed, the restack file
 # it appends to and the events.tsv line it writes, then prints QB_DONE, which its FX_EXPECT names. A tree
 # with no marker for the entry (bin/ported/_lead-queue) prints QB_DONE alone, so a --base run against a
@@ -70,7 +71,7 @@ qb_ev() { printf '2026-12-01T00:00:00Z\t%s\t%s\t-\t%s\n' "$1" "$2" "$3" >> "${W}
 # holds none).
 #   held: and escalated:  qb-h is a lead story held for the user, qb-x one escalated with no hold.
 #   no-agent:             qb-r is ready in epic e, its builder closed with its worktree beside the
-#                         project: the restart exit, through the stub's builder-model. qb-e is ready, its
+#                         project, and agents.tsv has it on opus: the restart exit. qb-e is ready, its
 #                         builder started and gone with no event that says why: the entry writes its
 #                         no-agent events.tsv line.
 #   reported:             epic e is active and its conductor wrote its report, with qb-r still an agent's.
@@ -92,6 +93,7 @@ qb_project() {
   echo "# report" > "${W}/.swarm/conduct-e.report.md"
   qb_item stories qb-r "kind: code" "status: ready" "epic: e"
   qb_ev story qb-r ok; qb_ev close qb-r ok
+  printf '2026-12-01\tcode\tqb-r\tclaude\topus\thigh\ts-qb-r\n' > "${W}/.swarm/agents.tsv"
   qb_item stories qb-e "kind: code" "status: ready" "epic: e"
   qb_ev story qb-e ok
   qb_item stories qb-k "kind: code" "status: ready" "epic: e" "depends_on: [qb-p]"

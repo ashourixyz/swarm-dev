@@ -14,10 +14,10 @@ package main
 //   - in-process: no_agent_granted (the item-grants reader), prs_held for costs_tag (pr_stories' and
 //     money_walk's Go), plan_pr_open (internal/next) and bg_running (internal/bgtasks over the agent's
 //     session log);
-//   - story_conductor and label_record through the _lead-reads bridge (lead_reads.go): each asked only
-//     when a line needs it, and each kind asked for every slug or file it may need in one bash start.
+//   - in-process too: story_conductor (leadReadsConductor), asked only when a line needs it, then for
+//     every slug it may need, and label_record (panes.LabelRecord).
 //
-// A bridge read that fails fails the entry with exit 1, and it prints no line. So the queue fails as
+// A story_conductor read that fails fails the entry with exit 1, and it prints no line. So the queue fails as
 // a die inside the bash's lead_queue did, and wait --lead keeps LEAD_SEEN as the last good poll left it.
 
 import (
@@ -36,6 +36,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/graph"
+	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
@@ -67,7 +68,6 @@ const (
 	leadPlansReviewsDir = "/.swarm/reviews"
 	leadPlansNoteGlob   = "*.stop.md"
 	leadPlansNoteTail   = ".stop.md"
-	leadPlansAll        = "*"
 )
 
 // The readers bash ran for prs_held, which name themselves on stderr when a read fails.
@@ -102,7 +102,10 @@ func leadPlansStops(c *call) int {
 		return c.die(1, leadPlansStopEntry+": "+err.Error())
 	}
 	defer w.close(false)
-	reads := &leadPlansReads{run: leadLinesReads(c), slugs: func() []string { return leadPlansNoteSlugs(c) }}
+	reads := &leadPlansReads{
+		read:  func(slugs []string) ([]string, error) { return leadReadsConductor(c, slugs) },
+		slugs: func() []string { return leadPlansNoteSlugs(c) },
+	}
 	holds := w.holds()
 	s := prqueue.Stops{
 		Store: c.store, Project: c.frame.project, Board: c.frame.board, EventsLog: c.frame.eventsLog,
@@ -125,8 +128,8 @@ func leadPlansStops(c *call) int {
 }
 
 // leadPlansPlans is the _plan-lines entry: `_plan-lines --start-grace <seconds>`, prqueue.PlanLines'
-// lines, with herdr's list on stdin, and exit 0. It exits 1 with one line when stdin cannot be read or
-// its label_record read fails; exitUsage with other arguments, or a grace that is not a whole number.
+// lines, with herdr's list on stdin, and exit 0. It exits 1 with one line when stdin cannot be read;
+// exitUsage with other arguments, or a grace that is not a whole number.
 func leadPlansPlans(c *call) int {
 	if len(c.args) != leadPlansGraceArgs || c.args[0] != leadPlansGraceFlag {
 		return c.die(exitUsage, leadPlansPlanEntry+" takes "+leadPlansGraceFlag+" <seconds>, and was given "+strconv.Quote(strings.Join(c.args, " ")))
@@ -145,22 +148,15 @@ func leadPlansPlans(c *call) int {
 	}
 	defer w.close(false)
 	state := c.frame.project + leadPlansStateDir
-	records := &leadPlansRecords{run: leadLinesReads(c), state: state, file: c.store.IsFile, list: func() []string {
-		names, _ := c.store.Glob(state, leadPlansAll)
-		return names
-	}}
 	lines := prqueue.PlanLines(prqueue.PlanReads{
 		Store: c.store, Project: c.frame.project, Board: c.frame.board, BoardInRepo: c.frame.boardInRepo,
 		StateDir: state, Seen: c.frame.project + leadLinesDir + leadLinesSeenFile,
 		Agents: list, AgentsOK: len(list) > 0, StartGrace: grace, Now: clock.Real,
 		PlanPROpen:  w.idle().PlanPROpen,
-		LabelRecord: records.of,
+		LabelRecord: func(file, label string) bool { return panes.LabelRecord(state, file, label) },
 		BgRunning:   func(name string) bool { return leadPlansBgRunning(c, name) },
 	})
 	w.flush()
-	if records.err != nil {
-		return c.die(1, leadPlansPlanEntry+": "+records.err.Error())
-	}
 	return leadLinesPrint(c, lines)
 }
 
@@ -202,22 +198,15 @@ func leadPlansNoteSlugs(c *call) []string {
 	return out
 }
 
-// leadPlansReads is story_conductor for StopLines through the bridge, and the first error of any of
-// the entry's bridge reads. The first question reads every slug slugs gives, and the question itself,
-// in one _lead-reads conductor; a later question reads that answer, or asks the bridge alone for a
-// slug the first read did not have. A read that fails answers "", and its error stays in err.
+// leadPlansReads is story_conductor for StopLines (leadReadsConductor), and the first error of its reads.
+// The first question reads every slug slugs gives, and the question itself; a later question reads that
+// answer, or asks for a slug the first read did not have. A read that fails answers "", and its error
+// stays in err.
 type leadPlansReads struct {
-	run   leadReadsRunner
+	read  func(slugs []string) ([]string, error)
 	slugs func() []string
 	got   map[string]string
 	err   error
-}
-
-// fail keeps the entry's first bridge error.
-func (r *leadPlansReads) fail(err error) {
-	if r.err == nil {
-		r.err = err
-	}
 }
 
 // conductor is story_conductor <slug>.
@@ -233,9 +222,9 @@ func (r *leadPlansReads) conductor(slug string) string {
 			ask = append(all, slug)
 		}
 	}
-	answers, err := leadReadsConductor(r.run, ask)
+	answers, err := r.read(ask)
 	if err != nil {
-		r.fail(err)
+		r.err = err
 		return ""
 	}
 	if r.got == nil {
@@ -245,59 +234,6 @@ func (r *leadPlansReads) conductor(slug string) string {
 		r.got[s] = answers[i]
 	}
 	return r.got[slug]
-}
-
-// leadPlansRecords is label_record for PlanLines through the bridge. The first question about a label
-// reads every file PlanLines may ask about for it in one _lead-reads label-record: each regular file
-// in the tab records' folder named <label> or <label>-<anything>, and the question's own. A later
-// question reads that answer, or asks the bridge alone for a file the first read did not have. A read
-// that fails answers false, and its error stays in err.
-type leadPlansRecords struct {
-	run   leadReadsRunner
-	state string          // the tab records' folder
-	list  func() []string // the paths under it
-	file  func(p string) bool
-	got   map[string]map[string]bool
-	err   error
-}
-
-// of is label_record <file> <label>.
-func (r *leadPlansRecords) of(file, label string) bool {
-	if r.err != nil {
-		return false
-	}
-	if v, ok := r.got[label][file]; ok {
-		return v
-	}
-	ask := []string{file}
-	if _, asked := r.got[label]; !asked {
-		own := r.state + "/" + label
-		var all []string
-		for _, f := range r.list() {
-			if (f == own || strings.HasPrefix(f, own+"-")) && r.file(f) {
-				all = append(all, f)
-			}
-		}
-		if !slices.Contains(all, file) {
-			all = append(all, file)
-		}
-		ask = all
-	}
-	answers, err := leadReadsLabelRecord(r.run, label, ask)
-	if err != nil {
-		r.err = err
-		return false
-	}
-	if r.got == nil {
-		r.got = map[string]map[string]bool{}
-	}
-	if r.got[label] == nil {
-		r.got[label] = map[string]bool{}
-	}
-	for i, f := range ask {
-		r.got[label][f] = answers[i]
-	}
-	return r.got[label][file]
 }
 
 // leadPlansHeld is `prs_held - <url>...` for costs_tag: for each URL, why its PR waits for the user's

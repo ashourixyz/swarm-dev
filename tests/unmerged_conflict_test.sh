@@ -281,25 +281,5 @@ check "a story/<slug> PR in another repo than its story's gives no line" none "c
 check "the project's repo still gives its lines" has "${UA}" "${out}"
 check "one gh pr list per repo a heads pass, for two repos" test "$(grep -c "${LISTS}" "${ROOT}/gh.log")" -eq 2
 
-# A PR lines read that fails is no empty list of PRs. The PR lines run inside the binary's _lead-queue, and
-# ask bash whether each due PR's review passed on its head (_lead-reads review-pass): a copy of the plugin
-# whose lead_bridge_reads fails that read alone makes them fail with 1. wait --lead then ends with that
-# status, never the 1 of a poll with nothing new alone, since the seen file stays as the last good poll left
-# it, its unmerged: and conflict: lines in place. A lead queue that swallowed the failure would end 1 too, but
-# write the queue without them.
-FAILP="${ROOT}/plugin-fail"; mkdir -p "${FAILP}"
-cp -R "${HOME_DIR}/bin" "${HOME_DIR}/.claude-plugin" "${FAILP}/"; copy_lists "${HOME_DIR}" "${FAILP}"
-# shellcheck disable=SC2016 # the appended bash expands its own $1 and $@
-printf '\neval "real_$(declare -f lead_bridge_reads)"\nlead_bridge_reads() { [[ "${1:-}" != review-pass ]] || die "_lead-reads review-pass: made to fail"; real_lead_bridge_reads "$@"; }\n' \
-  >> "${FAILP}/bin/lib/lifecycle.sh"
-board agent review; lead >/dev/null
-cp "${P}/.swarm/lead/seen" "${ROOT}/seen.good"
-rc=0; (cd "${P}" && env -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" HERDR_ENV=1 SWARM_LEAD_PRS_WAIT=600 \
-  bash "${FAILP}/bin/swarm.sh" wait --lead 0 > "${ROOT}/fail.out" 2>&1) || rc=$?
-check "a PR lines read that fails ends wait --lead with its status, and says so" \
-  test "${rc}|$(grep -c '^wait-failed: exit 1, ' "${ROOT}/fail.out")" = "1|1"
-check "and leaves the seen file as the last good poll left it" cmp -s "${ROOT}/seen.good" "${P}/.swarm/lead/seen"
-check "which holds the PR lines that poll printed" has "${UA}" "$(cat "${ROOT}/seen.good")"
-
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

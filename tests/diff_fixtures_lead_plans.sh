@@ -5,8 +5,9 @@
 # tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for them. Each runs the tree's binary
 # straight, with the frame the tree's swarm.sh hands that entry, never through swarm.sh, whose own start
 # runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). Its stdin is a herdr agent list. SWARMDEV_HOME names a
-# stub plugin root whose swarm.sh answers _lead-reads conductor (conduct-backlog for every story) and
-# label-record (every record its label's), starts no program, and fails every other call. Each fixture
+# stub plugin root whose swarm.sh starts no program and fails every call, but for the two an older tree's
+# binary asks, _lead-reads conductor (conduct-e for every story) and label-record (every record its
+# label's): this tree's reads both in process, off the project's own files. Each fixture
 # runs its entry on non-empty work, checks its exit and that its output is the lines it must print there,
 # then prints LPL_DONE, which its FX_EXPECT names. A tree with no marker for the entry (bin/ported/<entry>)
 # prints LPL_DONE alone, so a --base run against a tree from before the switch matches;
@@ -58,7 +59,7 @@ lpl_project() {
   : > "${P}/.swarm/lead/seen"
   # shellcheck disable=SC2016 # the stub's own $1, $2, $# and $*
   printf '%s\n' 'case "$1 $2" in' \
-    '  "_lead-reads conductor") shift 2; for s in "$@"; do printf "conductor\t%s\tconduct-backlog\n" "${s}"; done; exit 0 ;;' \
+    '  "_lead-reads conductor") shift 2; for s in "$@"; do printf "conductor\t%s\tconduct-e\n" "${s}"; done; exit 0 ;;' \
     '  "_lead-reads label-record") shift 3; for f in "$@"; do printf "label-record\t%s\t0\n" "${f}"; done; exit 0 ;;' \
     'esac' \
     'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1' > "${ROOT}/stub-home/bin/swarm.sh"
@@ -100,24 +101,25 @@ lpl_body() {
   FX_CMD=(bash -c "${LPL_CHECK}" _ "${bin}" "${entry}" "${want}" "${LPL_DONE}" "$@")
 }
 
-# lpl_stop_line <slug> — the stopped: line of <slug>'s stop note, which conduct-backlog has not.
+# lpl_stop_line <slug> — the stopped: line of <slug>'s stop note, which conduct-e has not.
 lpl_stop_line() {
-  printf 'stopped: %s (%s), exit: act on its why as conduct-backlog'"'"'s review rule says, or start a conductor for the story and send it the note with swarm.sh tell <conductor> note %s' \
+  printf 'stopped: %s (%s), exit: act on its why as conduct-e'"'"'s review rule says, or start a conductor for the story and send it the note with swarm.sh tell <conductor> note %s' \
     "$1" "the review of $1 stopped" "${P}/.swarm/reviews/$1.stop.md"
 }
 
 # _stop-lines under merge = agent, with herdr listing no agent: five review agents' stop notes. lpl-a's
 # story is ready and lpl-t's in review with a PR that waits on nothing: their stopped: lines. lpl-m's PR
 # costs money and lpl-h's merge was held for the user, so both wait on the user's merge, and lpl-n's note
-# is inside the grace: no line for those. Its story_conductor read asks the stub.
+# is inside the grace: no line for those. Every story is in epic e.
 fx_stop_lines_body() {
   local s
   lpl_project "merge = agent"
-  lpl_item stories lpl-a "kind: code" "status: ready"
-  lpl_item stories lpl-t "kind: code" "status: review" "prs: ${LPL_URL1}"
-  lpl_item stories lpl-m "kind: code" "status: review" "prs: ${LPL_URL2}" "costs: money"
-  lpl_item stories lpl-h "kind: code" "status: review"
-  lpl_item stories lpl-n "kind: code" "status: ready"
+  lpl_item epics e "status: active"
+  lpl_item stories lpl-a "kind: code" "status: ready" "epic: e"
+  lpl_item stories lpl-t "kind: code" "status: review" "epic: e" "prs: ${LPL_URL1}"
+  lpl_item stories lpl-m "kind: code" "status: review" "epic: e" "prs: ${LPL_URL2}" "costs: money"
+  lpl_item stories lpl-h "kind: code" "status: review" "epic: e"
+  lpl_item stories lpl-n "kind: code" "status: ready" "epic: e"
   for s in lpl-a lpl-t lpl-m lpl-h lpl-n; do echo "the review of ${s} stopped" > "${P}/.swarm/reviews/${s}.stop.md"; done
   touch -t "${LPL_OLD}" "${P}/.swarm/reviews"/lpl-[athm].stop.md
   printf '2026-12-01T00:00:00Z\tmerge\tlpl-h\t-\theld: the user merges it\n' > "${P}/.swarm/events.tsv"
@@ -130,7 +132,7 @@ $(lpl_stop_line lpl-t)"
 # _plan-lines: epic e's plan swarm, its scope-e record listing survey-e, critic-e and skeptic-e, each marked
 # long ago. survey wrote its output; herdr lists critic-e idle with no session (so no background task),
 # which ended without its output, and skeptic-e working with nothing written since its mark, so stalled.
-# Epic f's swarm wrote every output: its planned: line. Its label_record read asks the stub.
+# Epic f's swarm wrote every output: its planned: line.
 fx_plan_lines_body() {
   local e
   lpl_project

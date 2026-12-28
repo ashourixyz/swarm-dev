@@ -25,8 +25,8 @@ const (
 )
 
 func init() {
-	// bash's review_pass (bin/lib/build.sh) runs _review-pass for _lead-reads review-pass, and close's Go
-	// runs it through the bridge.
+	// close's Go runs _review-pass through the bridge, and the lead's PR, stuck: and no-agent: lines run it in
+	// process (leadReadsReviewPass). No bash runs either.
 	register("_review-pass", entry{needsFrame: true, run: reviewPassCmd})
 	register("_review-on-head", entry{needsFrame: true, run: reviewPassOnHeadCmd})
 }

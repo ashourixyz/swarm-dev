@@ -483,7 +483,7 @@ poll; poll
 check "review-nr-s listed after an ok start is silent" never_woke nr-s
 listed nr-s; printf 'head: %s\n\n## Findings\n\nNone.\n' "${H}" > "${P}/.swarm/reviews/nr-s.md"
 poll; poll
-check "review-nr-s gone, its findings file a pass on its head (review_pass), is silent" never_woke nr-s
+check "review-nr-s gone, its findings file a pass on its head (_review-pass), is silent" never_woke nr-s
 # The builder fixing what it was told: a review start refused meanwhile is no alert.
 ev tell:findings nr-s; ev review-agent nr-s "review-agent: nr-s's worktree has uncommitted changes, so it is not the PR's head"
 poll; poll
@@ -496,7 +496,7 @@ check "review-nr-s gone after a start that follows the tell in the same second, 
 # An empty seen file, so a line still there would print again.
 ev tell:findings nr-s; : > "${P}/.swarm/lead/seen"; poll
 check "a tell after that start, with still no findings file, is a round under way: silent" silent
-# A review that stopped on a moved head is no review: review_pass rejects it.
+# A review that stopped on a moved head is no review: _review-pass rejects it.
 # The tell before it, likely in the same second, is the last round's: events.tsv's order says so.
 fresh; story nr-m "kind: code" "status: ready"; ev story nr-m; built nr-m; listed nr-m
 rbrief nr-m "${URL}"; ev tell:findings nr-m; ev review-agent nr-m; rhead nr-m

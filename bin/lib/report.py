@@ -29,7 +29,7 @@ def agent_name(n):
     return (n if re.match(r"[a-z]", n) else "s" + n)[:AGENT_NAME_MAX]
 
 def cut_records(names):
-    # bash cut_record over many names at once: each agent name -> the one full name in <names> that
+    # Many names at once: each agent name -> the one full name in <names> that
     # agent_name gives it, or None when two or more share it, since herdr's name then never says whose
     # it is. A name AGENT_NAME_MAX long may be a cut, so <names> are only names known to be full.
     by = {}

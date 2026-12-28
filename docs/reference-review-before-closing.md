@@ -267,7 +267,7 @@ How each kind of stop reaches an owner:
   or moved still matches. When gh cannot read one, `review-agent` refuses and starts nothing. It records the PR in `.swarm/unreviewed/<slug>`, under the story's epic, and the
   copy of the conductor's report the lead's drive keeps names it under `## PRs no review agent reviewed`.
   The conductor starts nothing for that PR and names it in its report as not reviewed.
-- A passed head. `review-agent` refuses a head its findings file already passes (as `review_pass`
+- A passed head. `review-agent` refuses a head its findings file already passes (as `_review-pass`
   reads it) once the story has left `ready`, so a `checks finished` line after a pass never starts a
   second review that could send findings to a PR its merge is landing. A story still `ready` never
   got its hand-off (`review --head` failed), so a new review is how it goes on. The lead moves the

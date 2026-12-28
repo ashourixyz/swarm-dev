@@ -4,10 +4,10 @@
 # (resend_busy). It is for tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for it. It runs
 # the tree's binary straight, with the frame the tree's swarm.sh hands _prompt-lines, never through
 # swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub
-# plugin root whose swarm.sh answers _lead-reads manual-slug (pbm builds ready story pbm; no other agent
-# is a builder) and builder-model (opus), logs the resume's `tell` of pbs, starts no program, and fails every
-# other call. It also answers _lead-starts sleep-exit (resumed, a new stop), the arm a tree from before
-# internal/leadstart's SleepExit asks for the resume. The process list is a file handed in, as resend_pass's read, so
+# plugin root whose swarm.sh logs the resume's `tell` of pbs, starts no program, and fails every other call.
+# It also answers the arms an older tree's binary asks: _lead-reads manual-slug (pbm builds ready story pbm;
+# no other agent is a builder) and builder-model (opus), which this tree reads in process, off agents.tsv and
+# the board, and _lead-starts sleep-exit (resumed, a new stop), which internal/leadstart's SleepExit does. The process list is a file handed in, as resend_pass's read, so
 # no ps runs.
 # Six agents, all in panes the project opened: pba blocked on a permission prompt, pbm in manual mode,
 # pbs on a sleep stop (each read by resend_pass, in the reads folder), pbq on a prompt but with a tell to

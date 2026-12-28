@@ -19,16 +19,15 @@ package main
 //     money_walk and prs_held (lead_plans.go's), the HLD's grants (the item-grants reader), and the
 //     no-agent events.tsv line (internal/events);
 //   - in-process too: upgrade_holder (internal/pidlock's UpgradeHolder, its ps read pid_lock.go's);
-//   - builder_model and review_pass through the _lead-reads bridge (lead_reads.go): each asked only when
-//     a line needs it, and each answer kept for the run;
+//   - builder_model and review_pass in-process (lead_reads.go): each asked only when a line needs it, and
+//     each builder's model kept for the run;
 //   - review_restart in-process (internal/leadstart's Restart), its review-agent run started detached in a
 //     session of its own through the bridge (bridgeStart), as the --lead form starts a fix-main run.
 //
-// A bridge read that fails makes _no-agent-lines a run that could not check: it prints no line, says
+// A builder_model read that fails makes _no-agent-lines a run that could not check: it prints no line, says
 // which read failed on stderr and exits 2, as it does when herdr's list or ps failed. The exit, and so
-// _unsent-lines, reads a failed bridge read as no value, as bash read a function that printed nothing:
-// no builder model gives the hold-only exit and no review pass the review-agent exit, never a restart
-// or a merge. They say on stderr which read failed.
+// _unsent-lines, reads one as no value, as bash read a function that printed nothing: no builder model
+// gives the hold-only exit, never a restart. They say on stderr which read failed.
 
 import (
 	"bytes"
@@ -75,7 +74,7 @@ const (
 )
 
 // noAgentUnchecked is _no-agent-lines' exit when it could not check: no herdr list, a list it cannot
-// read, a ps or a bridge read that failed. It is no_agent_lines' return 2.
+// read, a ps or a builder_model read that failed. It is no_agent_lines' return 2.
 const noAgentUnchecked = 2
 
 // noAgentNotGranted is _no-agent-granted's exit for a story whose HLD grants no merge.
@@ -185,7 +184,7 @@ func noAgentListedArg(v string) (bool, error) {
 
 // noAgentLines is no_agent_lines over q: noagent.Lines' lines. It writes stderr as bash did, stories_fm's
 // warnings first and then those of the reads after it, and gives an error when it could not check:
-// noagent.ErrUnchecked from Lines, or the first bridge read that failed, and then no line.
+// noagent.ErrUnchecked from Lines, or the first builder_model read that failed, and then no line.
 func noAgentLines(c *call, q noAgentQuery) ([]string, error) {
 	var later bytes.Buffer
 	rc := *c
@@ -280,15 +279,13 @@ func noAgentUnsentCmd(c *call) int {
 	return leadLinesPrint(c, lines)
 }
 
-// noAgentWire is one run's reads: next's wiring for the board and its warnings, the bridge, the
-// answers it gave, and the first bridge read that failed.
+// noAgentWire is one run's reads: next's wiring for the board and its warnings, the builders' models read
+// so far, and the first of those reads that failed.
 type noAgentWire struct {
 	c       *call
 	w       *nextWire
-	reads   leadReadsRunner // _lead-reads
 	money   graph.MoneyBoard
 	models  map[string]string
-	passes  map[leadReadsPair]bool
 	board   *unblock.Board
 	boardOK bool
 	err     error
@@ -301,19 +298,18 @@ func newNoAgentWire(c *call) (*noAgentWire, error) {
 		return nil, err
 	}
 	_, m := readerGraphBoards(c, git.Repo{})
-	return &noAgentWire{c: c, w: w, reads: leadLinesReads(c), money: m,
-		models: map[string]string{}, passes: map[leadReadsPair]bool{}}, nil
+	return &noAgentWire{c: c, w: w, money: m, models: map[string]string{}}, nil
 }
 
-// fail keeps the run's first bridge error.
+// fail keeps the run's first builder_model error.
 func (x *noAgentWire) fail(err error) {
 	if x.err == nil {
 		x.err = err
 	}
 }
 
-// flush writes the run's warnings, then, for an entry that reads a failed bridge read as no value, the
-// bridge error.
+// flush writes the run's warnings, then, for an entry that reads a failed builder_model read as no value,
+// that error.
 func (x *noAgentWire) flush(entry string) {
 	x.w.flush()
 	if x.err != nil {
@@ -454,36 +450,23 @@ func noAgentProcs(p noagent.Procs, ps []byte) noagent.Procs {
 	return p
 }
 
-// builderModel is builder_model <slug> through the bridge, each slug asked once a run. A read that
+// builderModel is builder_model <slug> (leadReadsBuilderModel), each slug asked once a run. A read that
 // fails answers "" and keeps its error.
 func (x *noAgentWire) builderModel(slug string) string {
 	if m, ok := x.models[slug]; ok || x.err != nil {
 		return m
 	}
-	got, err := leadReadsBuilderModel(x.reads, []string{slug})
+	got, err := leadReadsBuilderModel(x.c, slug)
 	if err != nil {
 		x.fail(err)
 		return ""
 	}
-	x.models[slug] = got[0]
-	return got[0]
+	x.models[slug] = got
+	return got
 }
 
-// reviewPass is review_pass <slug> <head> through the bridge, each pair asked once a run. A read that
-// fails answers no pass and keeps its error.
-func (x *noAgentWire) reviewPass(slug, head string) bool {
-	p := leadReadsPair{Slug: slug, Head: head}
-	if v, ok := x.passes[p]; ok || x.err != nil {
-		return v
-	}
-	got, err := leadReadsReviewPass(x.reads, []leadReadsPair{p})
-	if err != nil {
-		x.fail(err)
-		return false
-	}
-	x.passes[p] = got[0]
-	return got[0]
-}
+// reviewPass is review_pass <slug> <head>.
+func (x *noAgentWire) reviewPass(slug, head string) bool { return leadReadsReviewPass(x.c, slug, head) }
 
 // upgrade is upgrade_holder, in-process: pidlock.UpgradeHolder over the project's upgrade.pid, its
 // line, and false when no upgrade runs. A ps read that fails names none, as upgrade_holder's did.
