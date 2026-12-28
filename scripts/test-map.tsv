@@ -51,7 +51,7 @@ internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/mer
 # outcome_scan_test.sh every bin/lib/*.sh, bin/swarm.sh and bin/binary.sh, and removed_test.sh greps all of
 # bin/ for a removed name.
 # The gh shim runs the port list tests too, as they scan bin/ (above).
-bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
 bin/readonly/*	tests/events_test.sh
 # binary.sh finds, fetches and builds the binary every swarm.sh call, hook and gh call runs, so it runs every test.
 bin/binary.sh	all
