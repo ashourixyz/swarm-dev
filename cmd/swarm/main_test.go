@@ -115,13 +115,15 @@ func TestMainHandsTheFrameToTheEntry(t *testing.T) {
 // output and exit code alone. If main() read SWARM_GH_VIA after mainGhEnv sets it, every run would count
 // as one another swarm.sh runs and none would label; if it did not read it, a release's merge would label
 // this workspace for each project it upgrades. If it labelled with stderr on /dev/null, a refused rename
-// said on one of the Stop hook's calls would be lost.
+// said on one of the Stop hook's calls would be lost. If it labelled before mainFrame, a run that builds its
+// own frame would have no project yet, and label nothing.
 func TestMainLabelsTheLeadsWorkspace(t *testing.T) {
 	for _, c := range []struct {
 		name, entry, via, want string
-		dropped                bool
+		dropped, built         bool
 	}{
 		{name: "a command", entry: "wrapper-fixture", want: leadRenameTestLabelled},
+		{name: "a command that builds its own frame", entry: "wrapper-fixture", want: leadRenameTestLabelled, built: true},
 		{name: "one another swarm.sh runs", entry: "wrapper-fixture", via: "swarm.sh merge"},
 		{name: "a _ entry", entry: "_wrapper-fixture"},
 		{name: "a command with stderr on /dev/null", entry: "wrapper-fixture", dropped: true},
@@ -133,6 +135,9 @@ func TestMainLabelsTheLeadsWorkspace(t *testing.T) {
 				"SWARMDEV_BOARD=" + root + "/app/docs", "SWARMDEV_LEAD_DIR=" + root + "/app/.swarm/lead"}
 			for k, v := range leadRenameTestEnv(t, root, "app", log) {
 				env = append(env, k+"="+v)
+			}
+			if c.built {
+				env = append(env, "SWARMDEV_PROJECT=", "SWARM_PROJECT="+root+"/app")
 			}
 			args := []string{c.entry, "--fail", "3"}
 			if c.dropped {
