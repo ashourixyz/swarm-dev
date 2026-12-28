@@ -30,8 +30,8 @@ internal/config/bash_compare_test.go	text	rewrite-from-outside	retired-with: bas
 internal/epicguard/reader_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/epicguard/stagegate_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/events/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
-internal/framefields/fields_test.go	text	becomes-a-Go-test	runs no bash: TestFields, TestFieldsSettings, TestFieldsBacklogConductor and TestFieldsStops hold the Go to the values bash gave, in place of TestFieldsMatchesBash, TestFieldsBacklogEntries and TestFieldsStopsWhereBashDoes	port-frame
-internal/frontmatter/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/framefields/fields_test.go	text	rewrite-from-outside	retired-with: port-frame	port-frame
+internal/frontmatter/golden_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/initproject/repo_test.go	lib,text	rewrite-from-outside	retired-with: port-board-pr	port-board-pr
 internal/merge/protected_bash_test.go	text	rewrite-from-outside	retired-with: port-board-readers	port-board-readers
 internal/plugin/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
