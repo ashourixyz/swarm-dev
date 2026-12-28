@@ -285,18 +285,17 @@ func (failing) WriteAtomic(string, []byte) error      { return errFailing }
 func (failing) Remove(string) error                   { return errFailing }
 
 // The store's newer methods fail too, or say no.
-func (failing) CreateExclusive(string, []byte) error        { return errFailing }
-func (failing) RemoveDir(string) error                      { return errFailing }
-func (failing) MakeDir(string) error                        { return errFailing }
-func (failing) Alive(int) bool                              { return false }
-func (failing) WriteFile(string, []byte) error              { return errFailing }
-func (failing) Rename(string, string) error                 { return errFailing }
-func (failing) PythonVersion(time.Duration) (string, error) { return "", errFailing }
-func (failing) MachineLoad(time.Duration) (string, string)  { return "", "" }
-func (failing) KeepMeta(string, string) error               { return errFailing }
-func (failing) ReadDir(string) ([]fs.DirEntry, error)       { return nil, errFailing }
-func (failing) Chmod(string, fs.FileMode) error             { return errFailing }
-func (failing) MkdirTemp(string, string) (string, error)    { return "", errFailing }
+func (failing) CreateExclusive(string, []byte) error       { return errFailing }
+func (failing) RemoveDir(string) error                     { return errFailing }
+func (failing) MakeDir(string) error                       { return errFailing }
+func (failing) Alive(int) bool                             { return false }
+func (failing) WriteFile(string, []byte) error             { return errFailing }
+func (failing) Rename(string, string) error                { return errFailing }
+func (failing) MachineLoad(time.Duration) (string, string) { return "", "" }
+func (failing) KeepMeta(string, string) error              { return errFailing }
+func (failing) ReadDir(string) ([]fs.DirEntry, error)      { return nil, errFailing }
+func (failing) Chmod(string, fs.FileMode) error            { return errFailing }
+func (failing) MkdirTemp(string, string) (string, error)   { return "", errFailing }
 
 // init's writes fail too, and its make check says no.
 func (failing) WriteFilePerm(string, []byte, fs.FileMode) error  { return errFailing }

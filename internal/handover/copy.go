@@ -116,7 +116,7 @@ func keep() []KeepEntry {
 		at(regexp.MustCompile(`\A(?:`+slugName+`\.(findings|nudge|resume)(\.sent|\.undelivered|\.undelivered\.md)?)\z`), "tells"),
 		// conductor_inbox (build.sh, agents.sh).
 		at(regexp.MustCompile(`\A(?:conduct-`+slugName+`(\.md|\.reading\.md|\.woke|\.upgrade))\z`), "inbox"),
-		// close_when_idle (lifecycle.sh): a review pane or a conductor.
+		// The close waiter's log (idleclose's Start): a review pane or a conductor.
 		at(regexp.MustCompile(`\A(?:(review|conduct)-`+slugName+`\.log)\z`), "closing"),
 		// codex_keep_tail (swarm.sh): a slug, or the base it names.
 		at(regexp.MustCompile(`\A(?:[A-Za-z0-9.-]+\.tail)\z`), "codex"),

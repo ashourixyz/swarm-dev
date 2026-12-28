@@ -6,8 +6,7 @@ import (
 )
 
 // If the version compare stops reading a version part by part as numbers (so 0.10.0 sorts before
-// 0.9.2), or starts passing a text that names no version, an old herdr or Python passes and this goes
-// red.
+// 0.9.2), or starts passing a text that names no version, an old herdr passes and this goes red.
 func TestAtLeast(t *testing.T) {
 	for _, c := range []struct {
 		text, min string
@@ -19,10 +18,7 @@ func TestAtLeast(t *testing.T) {
 		{"1.0", MinHerdr, true},
 		{"0.9.1", MinHerdr, false},
 		{"0.9", MinHerdr, false},
-		{"3.9.6", MinPython, true},
-		{"3.14.7", MinPython, true},
-		{"3.8.10", MinPython, false},
-		{"2.7.18", MinPython, false},
+		{"0.9.5", "1.2", false},
 		{"warning: 0.9.5", MinHerdr, false},
 		{"", MinHerdr, false},
 	} {
@@ -110,18 +106,6 @@ func TestOrigin(t *testing.T) {
 		if !strings.HasPrefix(got, want) || strings.Contains(got, "s3cret") {
 			t.Errorf("origin %q: %q, want it to start %q and hold no secret", origin, got, want)
 		}
-	}
-}
-
-// If an old python3 on apt gets the missing-package line again, the user runs sudo apt install python3,
-// which keeps the release's old Python, and doctor fails the same way; this goes red.
-func TestOldPythonOnApt(t *testing.T) {
-	got := checkPython(Found{Platform: Apt, Python: true, PythonVersion: "Python 3.8.10"}).Line()
-	if strings.Contains(got, "sudo apt install python3") || !strings.HasSuffix(got, "https://www.python.org/downloads/ and put it first on PATH as python3") {
-		t.Errorf("old python3 on apt: %q", got)
-	}
-	if got := checkPython(Found{Platform: Apt}).Line(); !strings.HasSuffix(got, "Fix: sudo apt install python3") {
-		t.Errorf("no python3 on apt: %q", got)
 	}
 }
 
