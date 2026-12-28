@@ -3,21 +3,16 @@ package main
 import (
 	"bytes"
 	"io"
-	"strconv"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/idleclose"
 	"github.com/redscaresu/swarm-dev/internal/restack"
 	"github.com/redscaresu/swarm-dev/internal/tell"
 )
-import "github.com/redscaresu/swarm-dev/internal/idleclose"
 
-// The rules reconcile's and review's Go call and do not own: the restack, a dispatch arm of bin/swarm.sh
-// run through bridge(), and the pull and the close waiter's start, which are Go now. What each prints goes
-// to the call's stdout and stderr, and a func gives its exit code. The arm goes when its rule is Go.
-
-// What reconcile's and review's Go call that was a dispatch arm of bin/swarm.sh. The restack and the pull
-// run in this process. The close's start is a bash rule still, run through bridge(): what its arm prints
-// goes to the call's stdout and stderr, and its func gives the arm's exit code.
+// What reconcile's and review's Go call that was a dispatch arm of bin/swarm.sh: the restack, the pull and
+// the close waiter's start. Each runs in this process; what the pull and the start print goes to the call's
+// stdout and stderr, and each gives its exit code.
 
 // reconcileArmsRestack is d, the reads r's rules share, with the rest of what restack.Children needs. The
 // guard's record is `_stack-allow add` and the tell `_tell <child> nudge <file>`, each in this process

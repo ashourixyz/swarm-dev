@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_builder_state.sh — tests/diff_run.sh's body fixture for the binary's _builder-state entry
-# (cmd/swarm/builder_state.go), which bash's builder_state (bin/lib/board.sh) runs. It is for
+# (cmd/swarm/builder_state.go), which bash's builder_state (bin/lib/board.sh) ran. It is for
 # tests/nopy_test.sh, which bars python3 and awk for it. A tree with the entry's marker
 # (bin/ported/_builder-state) runs its binary straight, as `<binary> _builder-state <slug>` with the frame
 # binary_run hands it set here, never through swarm.sh, whose own start runs awk. An older tree runs its

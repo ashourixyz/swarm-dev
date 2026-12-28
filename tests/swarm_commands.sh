@@ -20,7 +20,6 @@ _name
 _next-reads
 _pane
 _record-incident
-_restack-children
 _target
 _trusted"
 

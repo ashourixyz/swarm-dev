@@ -1,19 +1,9 @@
 #!/usr/bin/env bash
 # reconcile_arms_test.sh — the commands reconcile and review once ran as arms of bin/swarm.sh: each
 # prints and exits as its rule does, and none is logged: events.tsv gets only the rule's own lines.
-# _pull-board-repo (a pull that goes, and one that fails with its why on stderr) and _close-idle-start,
-# an arm still (the waiter given the pid, and swarm.sh's own with none). Last, reconcile clears a red
-# main whose base is green now in its own process. herdr, gh and claude are stubs on PATH: herdr lists
-# the agents in ${ROOT}/agents (`<name> <pane> <status>`), and gh has every head's checks green. The
-# remote is a bare repo.
-# reconcile_arms_test.sh — the dispatch arms the Go of reconcile and review bridges for bash
-# rules it does not own: each is one call of its function, printing and exiting as it does, and none is
-# logged: events.tsv gets only the function's own lines. _restack-children (a stacked child whose builder
-# is open, and a story with no child) and _pull-board-repo (a pull that goes, and one that fails with its
-# why on stderr). Last, reconcile clears a red main whose base is green now in its own process, where an
-# arm did it once. herdr, gh and claude are stubs on PATH: herdr lists
-# the agents in ${ROOT}/agents (`<name> <pane> <status>`) and logs each prompt to ${ROOT}/prompts, and
-# gh lists c1's open PR and has every head's checks green. The remote is a bare repo.
+# _pull-board-repo (a pull that goes, and one that fails with its why on stderr). Last, reconcile clears
+# a red main whose base is green now in its own process. herdr, gh and claude are stubs on PATH: herdr
+# lists no agent, and gh has every head's checks green. The remote is a bare repo.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -70,7 +60,7 @@ story() { printf '%s\n' --- "${@:2}" --- "" "# $1" > "${P}/docs/stories/$1.md"; 
 story p "status: review" "kind: code" "prs: ${U}/1"
 "${GIT[@]}" -C "${P}" add -A && "${GIT[@]}" -C "${P}" commit -qm init && "${GIT[@]}" -C "${P}" push -q origin HEAD:main
 "${GIT[@]}" clone -q "${ROOT}/origin.git" "${ROOT}/up"
-echo 'review-a w:r working' > "${ROOT}/agents"
+: > "${ROOT}/agents"
 EV="${P}/.swarm/events.tsv"
 printf '2026-12-01T00:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${R}" > "${EV}"
 

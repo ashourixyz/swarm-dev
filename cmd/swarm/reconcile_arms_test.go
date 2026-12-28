@@ -3,11 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-	"time"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,23 +24,6 @@ echo "an earlier line" >&2
 echo "the last line" >&2
 exit 3
 `
-
-// If the bridge func runs another arm, drops, reorders or joins an argument, changes the arm's exit code
-// or loses what it prints, this goes red. The pull has no arm: pull_board_test.go tests it.
-func TestReconcileArmsRunTheirArm(t *testing.T) {
-	const argv, whole = "[_close-idle-start][review-a][w:1][4321]", "an earlier line\nthe last line\n"
-	home := bridgeStub(t, reconcileArmsStub)
-	var out, errs bytes.Buffer
-	c := bridgeCall(home, &out)
-	c.stderr = &errs
-	if code := reconcileArmsCloseIdleStart(c, "review-a", "w:1", 4321); code != 3 || out.String() != "said\n" || errs.String() != whole {
-		t.Errorf("code %d, stdout %q, stderr %q; want 3, %q, %q", code, out.String(), errs.String(), "said\n", whole)
-	}
-	got, err := os.ReadFile(filepath.Join(home, "bin", "record"))
-	if err != nil || string(got) != argv {
-		t.Errorf("the stub was given %s (%v), want %s", got, err, argv)
-	}
-}
 
 const (
 	reconcileArmsPR = "https://github.com/o/r/pull/"
@@ -174,17 +152,6 @@ func TestReconcileArmsRestackSignal(t *testing.T) {
 	for _, tc := range []struct{ name, status, hold, record string }{
 		{"the tell failed", "exited", "agent list", ""},
 		{"the tell went", "idle", "agent prompt", " aaa told "},
-// If the restack runs another arm, drops, reorders or joins an argument, changes the arm's exit code or
-// loses what it prints, this goes red. The pull has no arm: pull_board_test.go tests it.
-func TestReconcileArmsRunTheirArm(t *testing.T) {
-	const whole = "an earlier line\nthe last line\n"
-	for _, tc := range []struct {
-		name, argv string
-		run        func(c *call) int
-	}{
-		{"restack", "[_restack-children][p][https://u/1][https://u/2]", func(c *call) int {
-			return reconcileArmsRestack(c, "p", []string{"https://u/1", "https://u/2"})
-		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, stopped := reconcileArmsRestacked(t, tc.status, tc.hold)

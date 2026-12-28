@@ -861,13 +861,10 @@ internal/reconcile/** cmd/swarm/reconcile.go cmd/swarm/reconcile_test.go cmd/swa
 # What a parent's merge sends the stories stacked on it (internal/restack), which reconcile runs: go-checks runs its Go
 # tests, and stacked_restack_test.sh drives it through reconcile and wait --lead. The Go row's tests are its floor.
 internal/restack/**	tests/stacked_restack_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The Go funcs over reconcile's bridge arm, and its restack's and its pull's: reconcile_arms_test.sh drives the arm and the pull
-# through swarm.sh, and stacked_restack_test.sh the restack. The Go row's tests are its floor, since a path takes this row and not that one.
-cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The Go funcs over reconcile's bridge arm, its pull and the close waiter's start: reconcile_arms_test.sh drives the arm and the pull
-# through swarm.sh, and conductor_close_test.sh, review_test.sh and reconcile_pull_test.sh the start, from its three callers. The Go
-# row's tests are its floor, since a path takes this row and not that one.
-cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/conductor_close_test.sh tests/review_test.sh tests/reconcile_pull_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# What reconcile's and review's Go runs that was a bash arm: reconcile_arms_test.sh drives the pull through swarm.sh,
+# stacked_restack_test.sh the restack, and conductor_close_test.sh, review_test.sh and reconcile_pull_test.sh the close
+# waiter's start, from its three callers. The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/stacked_restack_test.sh tests/conductor_close_test.sh tests/review_test.sh tests/reconcile_pull_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/finishsafe, which _state-drop --item's DeleteItem runs to move a finished item's file into done/ on a board outside the repo:
 # finish_test.sh drives finish, next and unblock through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/finishsafe/**	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

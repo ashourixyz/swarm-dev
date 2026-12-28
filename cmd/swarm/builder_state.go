@@ -21,13 +21,12 @@ const builderStateListFlag = "--list"
 var errBuilderStateNoList = errors.New("the caller's agent list failed")
 
 func init() {
-	// bash's builder_state (bin/lib/board.sh) runs it with no list; status's Stacked section runs it in
+	// No command runs it with no list since bash's builder_state went; status's Stacked section runs it in
 	// process with the report's (stacked.go).
 	register("_builder-state", entry{needsFrame: true, run: builderStateCmd})
 }
 
-// builderStateCmd is the _builder-state entry, which builder_state runs as `binary_run _builder-state
-// <slug>`. It prints agentnames.BuilderState for <slug>'s builder, named as agent_name
+// builderStateCmd is the _builder-state entry, `_builder-state <slug>`. It prints agentnames.BuilderState for <slug>'s builder, named as agent_name
 // names it (cut at the frame's AGENT_NAME_MAX), with the frame's STATE_DIR's tab records: open, none or
 // unknown. Only with HERDR_ENV 1 is a list read. With `--list <ok>` after the slug it is stdin, the list the
 // caller read already (stacked.go's), failed unless <ok> is 1; without, it is herdr's, read once under builderStateBound. It exits 0, 1 when
