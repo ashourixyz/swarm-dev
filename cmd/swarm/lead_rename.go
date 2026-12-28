@@ -21,8 +21,8 @@ const (
 )
 
 // leadRename labels the herdr workspace and tab the lead runs a command in (leadlabel.Label) and records
-// the workspace, so a later command from any workspace there sends herdr nothing. main calls it before
-// the entry args names, unless another swarm.sh runs this one or its stderr is dropped
+// the workspace, so a later command from any workspace there sends herdr nothing. main has run call it
+// before the entry args names (call.label), unless another swarm.sh runs this one or its stderr is dropped
 // (leadRenameDropped). It does nothing for an entry whose name starts with _, with no project in the
 // frame, outside herdr (leadRenameHerdr), in a workspace the record holds, or for anyone but this
 // project's lead (leadRenameOwn). It checks them in that order, so only a command in a workspace the
@@ -33,8 +33,10 @@ const (
 // so nothing herdr does fails it. Each herdr runs in a process group of its own, which a cut kills whole.
 // A TERM, HUP or INT kills it too, records nothing and ends the run through exit with 128+N. One the run
 // started with ignored stays ignored (signalsWaitCatch), but for status: there all three are
-// caught (signalsReportCatch), as status catches them. Started with SIGINT ignored, the run ignores
-// SIGQUIT too from here on (signalsJobQuit), so herdr runs as in a background job of bash's.
+// caught (signalsReportCatch), as status catches them. In a command that logs an events.tsv line,
+// frameStop catches them, and ends herdr and the run once its line is written: a catch here could exit
+// before it. Started with SIGINT ignored, the run ignores SIGQUIT too from here on (signalsJobQuit), so
+// herdr runs as in a background job of bash's.
 func leadRename(c *call, args []string, repo iface.Repo, exit func(int)) {
 	command := ""
 	if len(args) > 0 {
@@ -62,12 +64,16 @@ func leadRename(c *call, args []string, repo iface.Repo, exit func(int)) {
 		_, _ = fmt.Fprintf(c.stderr, "swarm: %s is %s, not a number of seconds, so the lead's workspace is not labelled\n", leadRenameWaitEnv, strconv.Quote(wait))
 		return
 	}
-	catch := signalsWaitCatch
-	if command == statusEntry {
-		catch = signalsReportCatch
+	ctx := c.readCtx()
+	if !frameStopEnds() {
+		catch := signalsWaitCatch
+		if command == statusEntry {
+			catch = signalsReportCatch
+		}
+		var stop func()
+		ctx, stop = catch(ctx, func() {}, exit)
+		defer stop()
 	}
-	ctx, stop := catch(c.readCtx(), func() {}, exit)
-	defer stop()
 	h := herdr.Runner{Group: true, Ctx: ctx, PanesWait: bound}
 	leadlabel.Label(leadlabel.Deps{Store: c.store, Workspaces: h, Panes: h, Stderr: c.stderr},
 		leadlabel.Lead{Workspace: workspace, Tab: os.Getenv("HERDR_TAB_ID"),

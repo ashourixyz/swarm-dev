@@ -329,6 +329,8 @@ type call struct {
 	// dispatched is whether this run is the swarm.sh command the user or an agent ran, which gets an
 	// events.tsv line (main.go's mainLogged), and not a helper bash or another entry runs.
 	dispatched bool
+	// label is main's label of the lead's workspace, which run runs before the entry; nil for none.
+	label func()
 	// kept is what the run keeps for that line, nil for a run that keeps nothing: one no line is logged
 	// for, or one inside another's process, whose die and fields must not become that command's.
 	kept *frameKept

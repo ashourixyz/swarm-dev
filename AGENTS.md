@@ -421,6 +421,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
   `signals.go` also ignores SIGQUIT for the lead's workspace label (`cmd/swarm/lead_rename.go`) when the command starts with SIGINT ignored, for the same reason.
   That label runs `signalsWaitCatch` too, or `signalsReportCatch` before `status`, so a TERM, HUP or INT kills its herdr call in flight and records nothing; `TestLeadRenameSignal` in `cmd/swarm/lead_rename_test.go` holds it.
+  In a command that logs an `events.tsv` line, the label runs under `frameStop` in their place, so the signal is logged as `interrupted` too; `TestMainLogsASignalInTheLabel` in `cmd/swarm/main_test.go` holds it.
   `next` and `_step` run `signalsWaitCatch` around each stop read (`nextWire.stop`), so a TERM, HUP or INT kills the herdr or claude in flight; `TestNextAgentsSignal` in `cmd/swarm/next_agents_test.go` holds it.
   `next` runs it around each read of the board and of the `queued:` lines too (`nextWire.live`), so the signal kills the git or gh in flight.
   `signals.go` also ignores SIGQUIT for `agent` and `_start-agent` when they start with SIGINT ignored, once the start's Claude Code check has run, so each herdr a start runs from a background job (codex-review's fallback reviewer) holds the signals it held under bash.

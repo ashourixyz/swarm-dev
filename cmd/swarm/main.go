@@ -56,8 +56,10 @@ func main() {
 			os.Exit(code)
 		}
 	}
-	if !nested && !leadRenameDropped(c.store) {
-		leadRename(c, args, git.Repo{}, os.Exit)
+	c.label = func() {
+		if !nested && !leadRenameDropped(c.store) {
+			leadRename(c, args, git.Repo{}, os.Exit)
+		}
 	}
 	os.Exit(run(entries, args, c))
 }
@@ -136,27 +138,36 @@ func mainFrameExit(name string) int {
 // its exit code. A name with no entry, and no name, print the usage and exit exitUsage.
 // c's frame is ready: main makes it first (mainFrame). A timed entry's run that exits 0 logs its
 // run-times row (mainTimed). The command swarm.sh dispatched logs its events.tsv line (mainLogged),
-// unless cmdevent.Logged says it gets none.
+// unless cmdevent.Logged says it gets none. The lead's workspace is labelled first (c.labelled), inside
+// mainLogged for a command it runs, so a signal that stops the label is logged too.
 func run(table map[string]entry, args []string, c *call) int {
 	name := ""
 	if len(args) > 0 {
 		name, c.args = args[0], args[1:]
 	}
 	e, ok := table[name]
+	if ok && !e.timed && c.dispatched && cmdevent.Logged(name, c.args, isReadOnly(c.store, c.frame.home, name), os.Environ()) {
+		return mainLogged(name, e, c)
+	}
+	c.labelled()
 	if !ok {
 		return usagePrint(c)
 	}
 	if e.timed {
 		return mainTimed(name, e, c)
 	}
-	if c.dispatched && cmdevent.Logged(name, c.args, isReadOnly(c.store, c.frame.home, name), os.Environ()) {
-		return mainLogged(name, e, c)
-	}
 	return e.run(c)
 }
 
-// mainLogged runs e, the entry named name, under frameStop and appends its events.tsv line (internal/
-// cmdevent): the outcome and fields the call kept once it ends, or interrupted as soon as a signal stops
+// labelled runs the label main gave c, if any.
+func (c *call) labelled() {
+	if c.label != nil {
+		c.label()
+	}
+}
+
+// mainLogged runs e, the entry named name, after the label, under frameStop and appends its events.tsv
+// line (internal/cmdevent): the outcome and fields the call kept once it ends, or interrupted as soon as a signal stops
 // it. A close by herdr's cut of a name runs with the full name, and says so on stderr. One whose
 // recorded names cannot be read dies here, and logs nothing.
 func mainLogged(name string, e entry, c *call) int {
@@ -178,7 +189,7 @@ func mainLogged(name string, e entry, c *call) int {
 	}
 	c.args, c.kept = ev.Args, &frameKept{}
 	stopped := false
-	code := frameStop(func() int { return e.run(c) }, func() { stopped = true; add(ev.Interrupted()) })
+	code := frameStop(func() int { c.labelled(); return e.run(c) }, func() { stopped = true; add(ev.Interrupted()) })
 	if line, ok := ev.End(d, code, c.kept.die); ok && !stopped {
 		add(line, c.kept.fields...)
 	}

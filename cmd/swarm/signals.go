@@ -411,7 +411,8 @@ func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) 
 // signalsWaitCatch is signalsReportCatch for the wait entry (wait.go), over the three signals the
 // process did not start with ignored: one a background job started with ignored stays ignored, as
 // bash's wait could not trap it, and every program the wait starts inherits that. The lead's
-// workspace label (lead_rename.go), for every command but status, and next's stop read (next.go) run it too.
+// workspace label (lead_rename.go), before every command that logs no line but status, and next's stop
+// read (next.go) run it too.
 func signalsWaitCatch(parent context.Context, cleanup func(), exit func(int)) (context.Context, func()) {
 	return signalsCatchOn(parent, signalsNotIgnored(), cleanup, exit)
 }
@@ -575,7 +576,7 @@ const frameStopRaise = time.Second
 // frameStopColumns is the table read's columns, as codexreview.Tree reads them.
 const frameStopColumns = "pid=,ppid="
 
-// frameStopOwn is where frameStop sends each signal it catches: on is set once it runs, and to is the
+// frameStopOwn is where frameStop sends each signal it catches: on is set while it runs, and to is the
 // channel of each stop the entry has armed (frameStopCatch), never taken off, as such a stop is the
 // entry's to its end. tree is set once frameStop has no processes to end: the entry's stop ends them
 // (frameStopOwnTree), or they have had their TERM.
@@ -661,9 +662,8 @@ func frameStopCatch(c chan<- os.Signal, sigs []os.Signal) {
 func frameStop(run func() int, line func()) int {
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	frameStopSaid = sync.OnceFunc(line)
-	frameStopOwn.Lock()
-	frameStopOwn.on = true
-	frameStopOwn.Unlock()
+	frameStopSet(true)
+	defer frameStopSet(false)
 	caught := make(chan os.Signal, upgradeSignalsQueue)
 	signal.Notify(caught, signalsNotIgnored()...) // never none: Go reads an inherited ignore of HUP and INT alone
 	done := make(chan int, 1)
@@ -682,6 +682,13 @@ func frameStop(run func() int, line func()) int {
 			return code
 		}
 	}
+}
+
+// frameStopSet says whether frameStop runs.
+func frameStopSet(on bool) {
+	frameStopOwn.Lock()
+	defer frameStopOwn.Unlock()
+	frameStopOwn.on = on
 }
 
 // frameStopTake says frameStop's line, then hands s to each stop the entry has armed, dropping it where

@@ -62,8 +62,7 @@ func leadReadsTestNames(t *testing.T, read string, err error, what string) {
 }
 
 // If a hold were lost or changed, or a board-state file that cannot be read gave the holds before it, or
-// none, in place of an error, the lead would be told to merge a PR swarm.sh merge holds: this goes red. The
-// failed read writes no die file, which is the run's own outcome.
+// none, in place of an error, the lead would be told to merge a PR swarm.sh merge holds: this goes red.
 func TestLeadReadsHolds(t *testing.T) {
 	root := t.TempDir()
 	nextTestWrite(t, filepath.Join(root, "docs", "stories", "s1.md"), "---\nstatus: review\nkind: code\n---\n")
@@ -80,8 +79,8 @@ func TestLeadReadsHolds(t *testing.T) {
 	c, errs := leadReadsTestCall(root)
 	got, err := leadReadsHolds(c)
 	leadReadsTestNames(t, "holds over a state file with no read permission", err, "protected_holds")
-	if got != "" || !strings.Contains(errs.String(), state) || c.kept.die != "" {
-		t.Errorf("failed holds = %q, stderr %q, kept die line %q; want none, the file named, none", got, errs.String(), c.kept.die)
+	if got != "" || !strings.Contains(errs.String(), state) {
+		t.Errorf("failed holds = %q, stderr %q; want none, the file named", got, errs.String())
 	}
 }
 
@@ -98,6 +97,7 @@ func TestLeadReadsReviewPass(t *testing.T) {
 
 // If a story's conductor were another's, a story with no epic had none in a frame that names no backlog
 // conductor, or a failed read gave an empty name, a stopped: line would send the lead to no one: this goes red.
+// So it does if a failed read keeps its die line in the caller's call, which would log it as the run's own outcome.
 func TestLeadReadsConductor(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "proj")
 	nextTestWrite(t, filepath.Join(root, "docs", "epics", "e.md"), "---\nstatus: active\n---\n")
@@ -115,6 +115,9 @@ func TestLeadReadsConductor(t *testing.T) {
 	leadReadsTestNames(t, "a conductor of no slug", err, "story_conductor  exited 2")
 	if got != nil {
 		t.Errorf("failed conductors = %q; want none", got)
+	}
+	if c.kept.die != "" {
+		t.Errorf("the run kept the failed read's die line %q; want none", c.kept.die)
 	}
 }
 

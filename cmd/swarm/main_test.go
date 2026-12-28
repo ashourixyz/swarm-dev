@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
@@ -248,6 +249,45 @@ func init() {
 		}
 		return 0
 	}})
+}
+
+// TestMainLogsASignalInTheLabel: a TERM while herdr hangs on the lead's label, before the command's own work,
+// ends a logged command with its interrupted line, records no label, leaves no herdr running and never runs the
+// entry. If the label ran outside the log, the command would end with no line: this goes red.
+func TestMainLogsASignalInTheLabel(t *testing.T) {
+	root := leadRenameTestRoot(t)
+	project, child := root+"/app", filepath.Join(t.TempDir(), "child")
+	cmd := exec.Command(os.Args[0], "wrapper-fixture", "t1")
+	cmd.Env = append(os.Environ(), runMainEnv+"=1", envDispatched+"=1", "SWARM_GH_VIA=", envHome+"="+root+"/plugin", envProject+"="+project,
+		envBoard+"="+project+"/docs", "SWARMDEV_LEAD_DIR="+project+"/.swarm/lead", frameEnvEventsLog+"="+project+"/.swarm/events.tsv")
+	for k, v := range leadRenameTestEnv(t, root, "app", filepath.Join(t.TempDir(), "log")) {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	cmd.Env = append(cmd.Env, leadRenameWaitEnv+"=60", "LR_HANG="+child)
+	var out, errs bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errs
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if data, err := os.ReadFile(child); err == nil && len(data) > 0 {
+			break // the stub writes the file once its rename hangs
+		}
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait() // it ends on the TERM, as below
+	if st, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !st.Signaled() || st.Signal() != syscall.SIGTERM || out.Len()+errs.Len() != 0 {
+		t.Errorf("the command ended %s, stdout %q, stderr %q; want a TERM's end and nothing said", cmd.ProcessState, out.String(), errs.String())
+	}
+	if got, want := mainLoggedLines(t, project), []string{"wrapper-fixture|t1|interrupted"}; !slices.Equal(got, want) {
+		t.Errorf("logged %q; want %q", got, want)
+	}
+	if rec, err := os.ReadFile(project + "/.swarm/lead/workspace"); err == nil {
+		t.Errorf("the label was recorded as %q; want no record", rec)
+	}
+	leadRenameTestGone(t, child)
 }
 
 // TestMainLogsASignal: a TERM to a logged command ends it at once as the signal does, 143 to a shell, with
