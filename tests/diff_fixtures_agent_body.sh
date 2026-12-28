@@ -35,7 +35,7 @@ fx_agent_body() {
     "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv" "SWARM_GH_VIA=swarm.sh start-agent")
   FX_CALLS=("herdr pane run w:1" "herdr agent start s --kind claude --pane w:1" "herdr pane report-agent w:1" "herdr agent prompt w:1")
   bin="$(moved_bin)"
-  if [[ -f "${TREE}/bin/ported/_start-agent" ]]; then
+  if tree_runs "${TREE}" _start-agent; then
     FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs"
       "SWARMDEV_STATE_DIR=${p}/.swarm/state" "SWARMDEV_PANE_DIR=${p}/.swarm/panes" "SWARMDEV_LEAD_DIR=${p}/.swarm/lead"
       "SWARMDEV_RESUME_DIR=${c}/swarm-dev/resume" "SWARMDEV_VERSIONS_DIR=${p}/.swarm/versions"

@@ -28,7 +28,7 @@ fx_goal_preflight_body() {
   FX_EXPECT="Every item under **Done when:** and **From review**, if any, in <root>/proj/docs/stories/s.md (your brief's story, already in this session) holds and is shown in this session. ${reply} If the story cannot be done, reply \`IMPOSSIBLE: <why>\` and stop; that reply meets this goal. The goal is met once all of the above holds and you have replied, or stop after 3 more turns."
   FX_CALLS=("herdr agent list")
   bin="$(moved_bin)"
-  if [[ -f "${TREE}/bin/ported/_goal-preflight" ]]; then
+  if tree_runs "${TREE}" _goal-preflight; then
     FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_IN_REPO=0
       SWARMDEV_CFG_goal=3 SWARMDEV_SRC_goal=config)
     FX_CMD=("${bin}" _goal-preflight "" s "${p}/docs/stories/s.md" "${reply}")

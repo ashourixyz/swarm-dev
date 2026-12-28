@@ -12,7 +12,10 @@
 # bin/ported/_commands, as a release tag from before that entry, so (1) to (5) hold tests/swarm_commands.sh's
 # read of a tree's bash. (6) holds its other half: this checkout's list is what its bash and markers give,
 # a git checkout with the marker is read through its own binary and not SWARMDEV_BIN's, and a binary that
-# lists nothing, or none at all, fails.
+# lists nothing, or none at all, fails. (7) tree_runs, by which a body fixture picks what it runs: true for a
+# name the tree's own binary lists with no marker, and for one that only a marker names in a tree with no
+# binary; false for a name neither has, or that only SWARMDEV_BIN's binary lists for a git checkout. A tree
+# whose source has _commands and whose binary lists nothing stops the run.
 # shellcheck disable=SC2016 # the trees' scripts, expanded when a run runs them
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -79,6 +82,11 @@ fx_number() { printf 'bash "$1" same; echo "$2"\n' > "${ROOT}/poll.sh"; FX_CMD=(
 fx_after() { printf 'bash "$1" same; echo "$3"\n' > "${ROOT}/run.sh"; FX_CMD=(bash "${ROOT}/run.sh" "${TREE}/bin/swarm.sh" "${ROOT}" count); }
 fx_dir() { FX_CMD=(ls "${TREE}/bin/gh-shim"); }
 fx_inline() { FX_CMD=(bash -c 'bash "$1/bin/swarm.sh" x; bash "$1/bin/swarm.sh" same' _ "${TREE}"); }
+fx_gate() {
+  local n said=""
+  for n in tag-only this-only; do if tree_runs "${TREE}" "${n}"; then said+="${n} runs. "; else said+="${n} does not. "; fi; done
+  FX_CMD=(echo "${said}")
+}
 fx_broke() { [[ -e "${TREE}/bin/y.sh" ]] || return 1; FX_CMD=(bash "${TREE}/bin/swarm.sh" x); }
 FX
 
@@ -128,6 +136,16 @@ eq "a binary whose _commands prints nothing fails" "FAIL swarm_commands: ${ROOT}
 failed" "$(SWARMDEV_BIN="${ROOT}/empty" reads "${C}")"
 eq "no binary to run fails, naming SWARMDEV_BIN" "FAIL swarm_commands: SWARMDEV_BIN names '', which is no swarm binary to run for ${C}: make test sets it
 failed" "$(SWARMDEV_BIN="" reads "${C}")"
+
+# (7) tree_runs. Tree a is a copy with no binary and the marker alone; tree b is G, whose own binary lists the name.
+: > "${C}/bin/ported/tag-only"
+export SWARMDEV_BIN="${ROOT}/other"
+gate="tag-only runs. this-only does not. "
+if run 0 --keep "${ROOT}/kept" "${C}" "${G}" gate > "${ROOT}/why"; then ok "tree_runs' run exits 0"; else bad "tree_runs' run exits 0" "$(cat "${ROOT}/why")"; fi
+eq "tree_runs reads the marker of a tree with no binary" "${gate}" "$(cat "${ROOT}/kept/gate/a/stdout")"
+eq "tree_runs reads a git checkout's own binary, with no marker" "${gate}" "$(cat "${ROOT}/kept/gate/b/stdout")"
+: > "${G}/cmd/swarm/commands.go"; cp "${ROOT}/empty" "${G}/own"
+expect "a tree whose _commands lists nothing stops the run" 2 "BUILD-FAIL tree $(cd "${G}" && pwd -P): its binary's _commands gave no name" "${C}" "${G}" gate
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

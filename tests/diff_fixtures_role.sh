@@ -69,7 +69,7 @@ fx_role_body() {
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_CALLS=()
   FX_EXPECT="${ROLE_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_role" ]]; then
+  if ! tree_runs "${TREE}" _role; then
     FX_CMD=(echo "${ROLE_BODY_LINE}")
     return 0
   fi

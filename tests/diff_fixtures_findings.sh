@@ -223,7 +223,7 @@ fx_findings_body() {
   findings_project
   FX_EXPECT="o/r#7 at ${FINDINGS_SHA:0:7}"
   FX_CALLS=("${FINDINGS_CALLS[@]}" 'gh pr diff 7 --repo o/r')
-  if [[ ! -f "${TREE}/bin/ported/findings" ]]; then FX_CMD=(bash "${TREE}/bin/swarm.sh" findings proj 7); return 0; fi
+  if ! tree_runs "${TREE}" findings; then FX_CMD=(bash "${TREE}/bin/swarm.sh" findings proj 7); return 0; fi
   p="$(cd "${ROOT}/proj" && pwd -P)"; r="$(cd "${ROOT}" && pwd -P)"
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
     "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_CFG_repos_dir=${r}" "SWARM_GH_VIA=swarm.sh findings")

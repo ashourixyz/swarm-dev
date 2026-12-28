@@ -31,7 +31,7 @@ EOF
   FX_CWD="${p}"
   FX_CALLS=()
   FX_EXPECT="${MAIN_NOTES_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_main-notes" ]]; then
+  if ! tree_runs "${TREE}" _main-notes; then
     FX_CMD=(echo "${MAIN_NOTES_BODY_LINE}")
     return 0
   fi

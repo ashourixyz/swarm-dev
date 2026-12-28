@@ -72,7 +72,7 @@ STUB
   FX_CALLS=("herdr agent prompt w:1" "herdr agent get w:2" "herdr agent prompt w:4")
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" SWARM_PROMPT_TIMEOUT_MS=5000 SWARM_SLEEP_SCALE=0.01 "DELIVER_DONE=${DELIVER_DONE}")
   bin="$(moved_bin)"
-  if [[ -f "${TREE}/bin/ported/_deliver-prompt" ]]; then
+  if tree_runs "${TREE}" _deliver-prompt; then
     FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv"
       "SWARMDEV_CLAUDE_PROJECTS=${ROOT}/claude-config/projects" SWARMDEV_PROMPT_TIMEOUT_MS=5000)
     # shellcheck disable=SC2016 # the program expands its own names

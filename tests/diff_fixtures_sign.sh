@@ -157,7 +157,7 @@ fx_sign_hang() { sg_scene; sg_gpg stub - P; echo "${SG_HANG}" > "${SG}/stub/gpg-
 fx_sign_blocked_body() {
   fx_sign_uncached
   FX_EXPECT="sign-blocked body: blocked"
-  if [[ -f "${TREE}/bin/ported/_sign-blocked" ]]; then
+  if tree_runs "${TREE}" _sign-blocked; then
     # shellcheck disable=SC2016 # the bash -c program expands them, not this shell
     FX_CMD=(bash -c 'rc=0; out="$("${@:2}" 2> /dev/null)" || rc=$?; rm -f "$1"/log/*
 [ "${rc}:${out}" = 0:blocked ] && echo "sign-blocked body: blocked"' _ "${SG}" bash "${TREE}/bin/swarm.sh" _sign-blocked "${SCENE_WT}")

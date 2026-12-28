@@ -59,7 +59,7 @@ fx_costs_diff_body() {
   local fn
   costs_diff_cases
   FX_CALLS=(); FX_EXPECT="${COSTS_DIFF_DONE}"
-  if [[ -f "${TREE}/bin/ported/_costs-diff" ]]; then
+  if tree_runs "${TREE}" _costs-diff; then
     FX_ENV=("COSTS_DIFF_BIN=$(config_bin)")
     # shellcheck disable=SC2016 # the program expands COSTS_DIFF_BIN
     fn='costs_diff_path() { "${COSTS_DIFF_BIN}" _costs-diff; }'

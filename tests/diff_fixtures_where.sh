@@ -37,7 +37,7 @@ if [ "$2" = list ] && [ -f "${L}/$1" ]; then cat "${L}/$1"; else echo '{"result"
 STUB
   } > "${ROOT}/herdr-stub"
   chmod +x "${ROOT}/herdr-stub"
-  [[ ! -f "${TREE}/bin/ported/_agent-where" && ! -f "${TREE}/bin/ported/where" ]] || where_bin > /dev/null 2>&1 || true
+  ! tree_runs "${TREE}" _agent-where && ! tree_runs "${TREE}" where || where_bin > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" where s1)
   FX_CALLS=("herdr agent list" "herdr pane list" "herdr workspace list" "herdr tab list")
@@ -123,7 +123,7 @@ fx_where_other_records() {
 fx_agent_where_body() {
   where_project "${WHERE_AGENTS}" "${WHERE_PANES}" "${WHERE_WS}" "${WHERE_TABS}"
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/_agent-where" ]]; then
+  if tree_runs "${TREE}" _agent-where; then
     FX_ENV=("SWARM_TABS=${WHERE_TABS}")
     # shellcheck disable=SC2016 # the inner bash expands $@
     FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _agent-where s1 \

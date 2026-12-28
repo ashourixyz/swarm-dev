@@ -61,7 +61,7 @@ fx_agentnames_body() {
   FX_HERDR="${ROOT}/herdr"; FX_EXPECT="${AN_DONE}"
   FX_CALLS=("herdr agent list")
   FX_ENV=("AN_STATE=${s}" "AN_LIST=${AN_LIST}" "AN_HOLDER=${AN_HOLDER}" "AN_CLASH=${AN_CLASH}")
-  if [[ -f "${TREE}/bin/ported/_agent-field" ]]; then
+  if tree_runs "${TREE}" _agent-field; then
     FX_ENV+=("AN_BIN=$(moved_bin)" "SWARMDEV_PROJECT=${ROOT}/proj" "SWARMDEV_AGENT_NAME_MAX=32")
     # shellcheck disable=SC2016 # the program expands AN_BIN and AN_STATE
     FX_CMD=(bash -c 'own_p() { "${AN_BIN}" _own-panes "${AN_STATE}"; }

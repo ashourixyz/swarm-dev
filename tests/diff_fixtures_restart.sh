@@ -129,7 +129,7 @@ esac
 STUB
   } > "${ROOT}/gh-stub"
   chmod +x "${stubs}/claude" "${stubs}/python3" "${ROOT}/herdr-stub" "${ROOT}/gh-stub"
-  [[ ! -f "${TREE}/bin/ported/_restart-took" ]] || restart_bin > /dev/null 2>&1 || true
+  ! tree_runs "${TREE}" _restart-took || restart_bin > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"; FX_GH="${ROOT}/gh-stub"
   FX_ENV=("PATH=${stubs}:${PATH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:lead TZ=UTC
     "SWARM_SESSION_PIN=${RESTART_NEW}")
@@ -158,7 +158,7 @@ fx_restart_took_body() {
   restart_project "${RESTART_SUMMARY}" "${RESTART_BRIEF}"
   # No python3 pin on PATH: it runs the real python3 by its path, which nopy_test.sh's stub cannot see.
   FX_CALLS=(); FX_ENV=()
-  if [[ -f "${TREE}/bin/ported/_restart-took" ]]; then
+  if tree_runs "${TREE}" _restart-took; then
     # shellcheck disable=SC2016 # the inner bash expands $@
     FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _restart-took \
       "${ROOT}/claude-config/projects" sess-s1)
@@ -302,7 +302,7 @@ fx_restart_read_wait() {
 fx_restart_body() {
   local line
   FX_EXPECT="restarted: s1, a fresh code builder on sonnet in <root>/proj-wt/s1"
-  if [[ ! -f "${TREE}/bin/ported/restart" ]]; then FX_CMD=(true); return 0; fi
+  if ! tree_runs "${TREE}" restart; then FX_CMD=(true); return 0; fi
   restart_project "${RESTART_SUMMARY}" "${RESTART_SIDECHAIN}"
   oc_frame "${ROOT}/restart-frame.env" restart
   while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/restart-frame.env"

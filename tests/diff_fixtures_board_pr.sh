@@ -317,7 +317,7 @@ fx_board_pr_body() {
   mkdir -p "${p}/board/epics"
   printf -- '---\nstatus: active\nagreed: 2026-01-01\n---\n\n# big\n' > "${p}/board/epics/big.md"
   bpf_project 'board_dir = board' "commit_trailers = ${trailer}"
-  if [[ -f "${TREE}/bin/ported/board-pr" ]]; then
+  if tree_runs "${TREE}" board-pr; then
     FX_ENV+=(SWARMDEV_HOME="${TREE}" SWARMDEV_PROJECT="${p}" SWARMDEV_BOARD="${p}/board" SWARMDEV_BOARD_REL=board/
       SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_BOARD_PATHS=board/stories/ SWARMDEV_PROJECT_BRIEF="${p}/.claude/swarm/brief.md"
       "SWARMDEV_CFG_commit_trailers=${trailer}")

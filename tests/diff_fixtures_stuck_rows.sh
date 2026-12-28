@@ -173,7 +173,7 @@ fx_stuck_rows_body() {
   stuck_agent sry w:p2 blocked "$(stuck_prompt)"
   printf '{"result":{"agents":[%s]}}\n' "${STUCK_LIST}" > "${ROOT}/list.json"
   FX_STDIN="${ROOT}/list.json"; FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/_stuck-rows" ]]; then
+  if tree_runs "${TREE}" _stuck-rows; then
     # shellcheck disable=SC2016 # the inner bash expands $1 to $6
     FX_CMD=(bash -c 'bash "$1" _stuck-rows "$2" "$3" "$4" "$5" "$6" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh"
       "${P}/.swarm/agents.tsv" "${ROOT}/claude-config/projects" "${P}/.swarm/lead/stuck" "w:p1 w:p2" "hld epic")

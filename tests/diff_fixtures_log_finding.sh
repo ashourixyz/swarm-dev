@@ -52,7 +52,7 @@ fx_log_finding_body() {
   bw_project
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_EXPECT="recorded vacuous-test (declined)"
-  if [[ ! -f "${TREE}/bin/ported/log-finding" ]]; then
+  if ! tree_runs "${TREE}" log-finding; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; die() { echo "swarm: $*" >&2; exit 1; }
       . "$1/bin/lib/reports.sh" && eval "$(sed -n -e "/^FINDING_KIND_RE=/p" -e "/^FINDING_KIND_MAX=/p" "$1/bin/swarm.sh")" &&

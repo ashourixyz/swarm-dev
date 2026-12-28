@@ -23,7 +23,7 @@ fx_restart_session_body() {
   FX_CWD="${p}"
   FX_CALLS=()
   FX_EXPECT="${RESTART_SESSION_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_restart-session" ]]; then
+  if ! tree_runs "${TREE}" _restart-session; then
     FX_CMD=(echo "${RESTART_SESSION_BODY_LINE}")
     return 0
   fi
