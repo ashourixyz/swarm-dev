@@ -87,7 +87,7 @@ if [[ "${1:-}" == --one ]]; then
   # the cwd (a test runs test.sh from its TMPDIR): swarm.sh refuses to act on it.
   if forbid="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then SWARM_FORBID_PROJECT="$(dirname "${forbid}")"; export SWARM_FORBID_PROJECT; fi
   log="${run}/logs/$(printf '%s' "${f}" | tr '/' '_')"
-  trap '[[ -z "${wd}" ]] || kill -KILL -- "-${wd}" 2>/dev/null; [[ -z "${pid}" ]] || stop_group "${pid}" 2; rm -rf "${tmp:-}" "${run}/jobs/$$"; exit 1' TERM INT HUP
+  trap '[[ -z "${wd}" ]] || { kill -KILL -- "-${wd}"; wait "${wd}"; } 2>/dev/null; [[ -z "${pid}" ]] || stop_group "${pid}" 2; rm -rf "${tmp:-}" "${run}/jobs/$$"; exit 1' TERM INT HUP
   : > "${run}/jobs/$$"   # first, so the cleanup can find this job before its test starts
   echo "run  ${f}"
   # Inside the run dir, so it goes with it even if this job is KILLed.
