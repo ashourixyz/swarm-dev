@@ -233,7 +233,7 @@ check "make check fails on a .py file that calls date.today(), naming its line" 
 # it, while the copy's own bin/lib/clock.py, the one file that may, passes.
 C="${tmp}/clock_repo"; mkdir -p "${C}/bin/lib" "${C}/scripts" "${C}/tests"
 cp "${REPO}/Makefile" "${C}/"; cp "${LINT}" "${C}/scripts/"; cp "${good}" "${C}/tests/"
-cp "${REPO}/bin/lib/clock.py" "${C}/bin/lib/"; echo 'late = datetime.date.today()' >> "${C}/bin/lib/clock.py"
+printf 'import datetime\nlate = datetime.date.today()\n' > "${C}/bin/lib/clock.py"
 cp "${tmp}/today.py" "${C}/bin/lib/planted.py"
 rc=0; out="$(make -s -C "${C}" check 2>&1)" || rc=$?
 check "make check reads every bin/lib/*.py but clock.py by default" [ "${rc}|$(grep -c ': python-clock: ' <<< "${out}")|$(grep -c '^bin/lib/planted.py:2: python-clock: ' <<< "${out}")" = "2|1|1" ]

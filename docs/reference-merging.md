@@ -487,7 +487,7 @@ A stacked build's merge of the base can hold one addition on both sides: the bui
 Such a copy is owed once, however many of the parent's commits the build merged, when the squash made the same change to the file as one of those commits, with the same 3 lines of context.
 A copy the parent's branch moved before its squash, or that either side moved since, is still owed by each side, and so is one whose 3 lines of context the file holds twice.
 The merge still owes at least as many copies as either side holds.
-Counting these copies twice held [#1276](https://github.com/ashourixyz/swarm-dev/pull/1276) on 2026-12-06 on `else`, `fi`, `done` and `}` in `bin/lib/reports.sh`, though its head had as many copies of each as the base.
+Counting these copies twice held [#1276](https://github.com/ashourixyz/swarm-dev/pull/1276) on 2026-12-06 on `else`, `fi`, `done` and `}` in one shell file, though its head had as many copies of each as the base.
 A line the base itself no longer has does not count: when the base's file has
 no copy of it at the base's tip, or at the PR's merge base with the base, the line is not printed.
 A file the base has deleted since the merge counts no line either: when the base's tip has no such file under any name git finds, no line of it is printed.

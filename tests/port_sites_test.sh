@@ -2,9 +2,9 @@
 # port_sites_test.sh — docs/port/sites.tsv lists every inline Python site that imports a bin/lib helper,
 # so the helper epics know which sites they rewrite. A site is a python3 run whose code sits in a file
 # under bin/ or hooks/ that is not a .py file, as `-c '...'`, `-c "..."` or a `python3 - <<` heredoc,
-# and that imports a module named like a bin/lib/*.py file (`from X import` or `import X`), however
-# sys.path is set. The test finds every site by that rule and fails on a (file, function, module) with
-# no row, or with more sites than its row's n, naming the row to add. A row with fewer sites, or none,
+# and that imports a module bin/lib had (MODULES; `from X import` or `import X`), however sys.path is
+# set. Of bin/lib it reads binary.sh alone, as bash-retired deletes the rest. The test finds every
+# site by that rule and fails on a (file, function, module) with no row, or with more sites than its row's n, naming the row to add. A row with fewer sites, or none,
 # passes: a helper port removes sites, and readers-exit checks that none is left. It also fails on a
 # bin/lib import in such a file that sits in no site it can read (code in a variable, say), and on a
 # row it cannot read. Files are listed by a walk of the folders, not git, so it runs the same on a copy without .git.
@@ -28,9 +28,10 @@ root = sys.argv[1]
 files = sorted(os.path.relpath(os.path.join(d, f), root)
                for top in ("bin", "hooks") for d, sub, names in os.walk(os.path.join(root, top))
                if "__pycache__" not in d.split(os.sep) for f in names if not f.endswith((".py", ".pyc")))
+files = [f for f in files if not f.startswith("bin/lib/") or f == "bin/lib/binary.sh"]
 LIST = "docs/port/sites.tsv"
 EPICS = ("helpers-shared", "helpers-panes")
-modules = {f[:-3] for f in os.listdir(os.path.join(root, "bin/lib")) if f.endswith(".py")}
+MODULES = {"clock", "events_outcome", "gh_cache", "panes", "recurring", "report", "stall", "touches_rows"}
 
 # A python3 word that is a command, then its flags, then -c and a quoted body or - and a heredoc.
 RUN = re.compile(r"(?<![\w./-])python3((?:[ \t]+-[A-Za-z]+)*)[ \t]+(-c[ \t]+|-(?=[ \t]))")
@@ -68,7 +69,7 @@ def loose(text):
     got = []
     for m in re.finditer(r"\bfrom[ \t]+([\w.]+)[ \t]+import\b|\bimport[ \t]+([\w., \t]+)", text):
         got += [m.group(1)] if m.group(1) else [p.split()[0] for p in m.group(2).split(",") if p.split()]
-    return [g.split(".")[0] for g in got if g.split(".")[0] in modules]
+    return [g.split(".")[0] for g in got if g.split(".")[0] in MODULES]
 
 
 def imports(body):
@@ -80,7 +81,7 @@ def imports(body):
         return loose(body)
     got = [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
     got += [n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and not n.level]
-    return [g.split(".")[0] for g in got if g.split(".")[0] in modules]
+    return [g.split(".")[0] for g in got if g.split(".")[0] in MODULES]
 
 
 def functions(text, skip):
@@ -172,7 +173,6 @@ dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${dir}"' EXIT
 export CLAUDE_CONFIG_DIR="${dir}/claude-config"   # under its own root, as every test's: it runs no claude
 mkdir -p "${dir}/bin/lib" "${dir}/hooks" "${dir}/docs/port"
-touch "${dir}/bin/lib/report.py" "${dir}/bin/lib/gh_cache.py" "${dir}/bin/lib/panes.py"   # its own helpers: a port deletes the real ones
 # A row whose module a port has deleted, and whose sites are gone with it, still reads.
 printf '# file\tfunction\timports\tn\tepic\nbin/lib/gone.sh\tgone_site\tgone_helper\t1\thelpers-panes\n' > "${dir}/docs/port/sites.tsv"
 # shellcheck disable=SC2016 # the fixture is bash source text, written as it is
@@ -193,12 +193,13 @@ if True: import report' \"\$1\"" \
   'from panes import *' \
   '}' \
   'PY' \
-  '}' > "${dir}/bin/lib/fixture.sh"
+  '}' > "${dir}/bin/fixture.sh"
+cp "${dir}/bin/fixture.sh" "${dir}/bin/lib/gone.sh"   # bin/lib's own files are not read
 check "the scanner names each site of a fixture: two -c sites in one function, an argument path, an import inside an if, a heredoc" \
-  "bin/lib/fixture.sh one: 1 site(s) import gh_cache, and docs/port/sites.tsv has no row for it; add the row 'bin/lib/fixture.sh\tone\tgh_cache\t1\t<epic>'
-bin/lib/fixture.sh one: 2 site(s) import report, and docs/port/sites.tsv has no row for it; add the row 'bin/lib/fixture.sh\tone\treport\t2\t<epic>'
-bin/lib/fixture.sh two: 1 site(s) import panes, and docs/port/sites.tsv has no row for it; add the row 'bin/lib/fixture.sh\ttwo\tpanes\t1\t<epic>'
-bin/lib/fixture.sh two: 1 site(s) import report, and docs/port/sites.tsv has no row for it; add the row 'bin/lib/fixture.sh\ttwo\treport\t1\t<epic>'" \
+  "bin/fixture.sh one: 1 site(s) import gh_cache, and docs/port/sites.tsv has no row for it; add the row 'bin/fixture.sh\tone\tgh_cache\t1\t<epic>'
+bin/fixture.sh one: 2 site(s) import report, and docs/port/sites.tsv has no row for it; add the row 'bin/fixture.sh\tone\treport\t2\t<epic>'
+bin/fixture.sh two: 1 site(s) import panes, and docs/port/sites.tsv has no row for it; add the row 'bin/fixture.sh\ttwo\tpanes\t1\t<epic>'
+bin/fixture.sh two: 1 site(s) import report, and docs/port/sites.tsv has no row for it; add the row 'bin/fixture.sh\ttwo\treport\t1\t<epic>'" \
   "$(scan "${dir}")"
 
 [[ ${fails} -eq 0 ]] || exit 1

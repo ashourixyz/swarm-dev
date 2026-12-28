@@ -18,32 +18,31 @@ const rolesCheckRoot = "../.."
 // A command file's agent line passes its role as the fourth word after `swarm.sh agent`; a file whose
 // agent line takes <role> names each role it starts as role `x`.
 var (
-	rolesCheckAgentLine  = regexp.MustCompile(`swarm\.sh agent [^ \x60]* [^ \x60]* [^ \x60]* ([a-z-]+)(?:[ \x60]|$)`)
-	rolesCheckRoleArg    = regexp.MustCompile(`swarm\.sh agent .*<role>`)
-	rolesCheckRoleNamed  = regexp.MustCompile("role `([a-z-]+)`")
-	rolesCheckMDComment  = regexp.MustCompile(`(?s)<!--.*?-->`)
-	rolesCheckStartLit   = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* ([a-z-]+)(?: |$)`)
-	rolesCheckStartRole  = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* "\$\{role\}"`)
-	rolesCheckAgentKinds = regexp.MustCompile(`(?m)^AGENT_KINDS="([a-z ]*)"$`)
-	rolesCheckBashNote   = regexp.MustCompile(`(?:^|\s)#.*$`)
-	rolesCheckGoStart    = regexp.MustCompile(`start\.Request\{[^}]*\bRole: "([a-z-]+)"`)
+	rolesCheckAgentLine = regexp.MustCompile(`swarm\.sh agent [^ \x60]* [^ \x60]* [^ \x60]* ([a-z-]+)(?:[ \x60]|$)`)
+	rolesCheckRoleArg   = regexp.MustCompile(`swarm\.sh agent .*<role>`)
+	rolesCheckRoleNamed = regexp.MustCompile("role `([a-z-]+)`")
+	rolesCheckMDComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+	rolesCheckGoStart   = regexp.MustCompile(`start\.Request\{[^}]*\bRole: "([a-z-]+)"`)
 	// rolesCheckGoStory is internal/story's start of a story's build, whose role is the one story_role
-	// gives (b.role), as bash's start_agent "${role}" passed it.
+	// gives (b.role).
 	rolesCheckGoStory = regexp.MustCompile(`start\.Request\{[^}]*\bRole: b\.role\b`)
+	// rolesCheckBuildKinds is the arm of Build's kind step that lets a story's kind build, and
+	// rolesCheckConst a constant the arm names.
+	rolesCheckBuildKinds = regexp.MustCompile(`(?m)^\tcase "", (RoleCode[^:]*):$`)
+	rolesCheckConst      = regexp.MustCompile(`(?m)^\t(\w+) += "([a-z-]+)"`)
 )
 
 // TestRolesCheckEveryRoleStarted fails a role in internal/policy's table that nothing starts: no
-// command file's agent line passes it, and no start call does. The start calls read here are bash's
-// start_agent calls in bin/swarm.sh and bin/lib/*.sh, and the Go's start.Request literals in
-// cmd/swarm that name a role (rolesCheckGo).
+// command file's agent line passes it (rolesCheckCommands), internal/story starts no build with it
+// (rolesCheckStory), and no start.Request literal names it (rolesCheckGo).
 func TestRolesCheckEveryRoleStarted(t *testing.T) {
 	started := map[string]bool{}
-	for _, r := range append(append(rolesCheckCommands(t), rolesCheckBash(t)...), rolesCheckGo(t)...) {
+	for _, r := range append(append(rolesCheckCommands(t), rolesCheckStory(t)...), rolesCheckGo(t)...) {
 		started[r] = true
 	}
 	for _, r := range policy.Roles() {
 		if !started[r] {
-			t.Errorf("role %s: no command file's agent line and no start_agent call starts it", r)
+			t.Errorf("role %s: no command file's agent line and no Go start call starts it", r)
 		}
 	}
 }
@@ -68,53 +67,35 @@ func rolesCheckCommands(t *testing.T) []string {
 	return roles
 }
 
-// rolesCheckBash is every role bash's start_agent calls pass, their comments left out: a literal
-// role, and for a call that passes "${role}", or with internal/story's start of a story's build
-// (rolesCheckStoryStart), every role story_role gives a story (story.Roles, and the kinds in
-// AGENT_KINDS).
-func rolesCheckBash(t *testing.T) []string {
-	t.Helper()
-	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "bin", "lib", "*.sh"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no bash files under %s/bin/lib: %v", rolesCheckRoot, err)
-	}
-	var src strings.Builder
-	for _, f := range append(files, filepath.Join(rolesCheckRoot, "bin", "swarm.sh")) {
-		for _, line := range strings.Split(rolesCheckRead(t, f), "\n") {
-			src.WriteString(rolesCheckBashNote.ReplaceAllString(line, "") + "\n")
-		}
-	}
-	bash := src.String()
-	var roles []string
-	for _, line := range strings.Split(bash, "\n") {
-		roles = append(roles, rolesCheckGroups(rolesCheckStartLit, line)...)
-	}
-	if !rolesCheckStartRole.MatchString(bash) && !rolesCheckStoryStart(t) {
-		return roles
-	}
-	// story_role runs the binary's _role: its fixed roles are internal/story's, and its kind arm gives
-	// a story's own kind, of which an agent builds the kinds in AGENT_KINDS.
-	roles = append(roles, story.Roles()...)
-	for _, kinds := range rolesCheckGroups(rolesCheckAgentKinds, bash) {
-		roles = append(roles, strings.Fields(kinds)...)
-	}
-	return roles
-}
-
-// rolesCheckStoryStart reports whether a Go file of internal/story, its tests left out, starts a story's
-// build with the role story_role gives (rolesCheckGoStory).
-func rolesCheckStoryStart(t *testing.T) bool {
+// rolesCheckStory is every role internal/story starts a story's build with, its tests left out: the
+// roles story_role gives a code story (story.Roles), and each kind Build does not refuse, which is its
+// own role. It is none when no start passes that role (rolesCheckGoStory).
+func rolesCheckStory(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "internal", "story", "*.go"))
-	if err != nil {
-		t.Fatalf("glob %s/internal/story: %v", rolesCheckRoot, err)
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no Go files under %s/internal/story: %v", rolesCheckRoot, err)
 	}
+	var src strings.Builder
 	for _, f := range files {
-		if !strings.HasSuffix(f, "_test.go") && rolesCheckGoStory.MatchString(rolesCheckRead(t, f)) {
-			return true
+		if !strings.HasSuffix(f, "_test.go") {
+			src.WriteString(rolesCheckRead(t, f))
 		}
 	}
-	return false
+	if !rolesCheckGoStory.MatchString(src.String()) {
+		return nil
+	}
+	value := map[string]string{}
+	for _, m := range rolesCheckConst.FindAllStringSubmatch(src.String(), -1) {
+		value[m[1]] = m[2]
+	}
+	roles := story.Roles()
+	for _, names := range rolesCheckGroups(rolesCheckBuildKinds, src.String()) {
+		for _, name := range strings.Split(names, ", ") {
+			roles = append(roles, value[name])
+		}
+	}
+	return roles
 }
 
 // rolesCheckGo is every role a start.Request literal in the module's Go names (Role: "<role>"):

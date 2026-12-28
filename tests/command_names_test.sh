@@ -35,7 +35,7 @@ fi
 # grep exits 1 when nothing matches, the pass; 2 is an error, such as a path that is gone.
 rc=0
 bare="$(grep -rnE '(^|[^A-Za-z0-9_./-])/swarm([^A-Za-z0-9_./:-]|$)' \
-  commands skills README.md docs/method.md docs/reference*.md docs/assets bin/swarm.sh bin/lib/*.sh \
+  commands skills README.md docs/method.md docs/reference*.md docs/assets bin/swarm.sh bin/lib/binary.sh \
   "${go_files[@]}")" || rc=$?
 if (( rc > 1 )); then
   echo "FAIL the bare /swarm scan's grep exited ${rc}"; exit 1
