@@ -83,21 +83,29 @@ func statusCmdGone(pid int) bool {
 	return false
 }
 
-// If the entry takes other than its three arguments, or a <starts per review> that is no whole number,
-// and runs the report all the same, this goes red.
+// If the entry runs the report with a frame whose starts per review is unset or no whole number, reads
+// other than its first argument, or stops taking NO_AGENT_ASKS's commands, this goes red.
 func TestStatusCmdArgs(t *testing.T) {
-	for _, args := range [][]string{nil, {"--all"}, {"", "tell", "3", "x"}, {"", "tell", "three"}, {"", "tell", "-1"}} {
+	for _, env := range []map[string]string{nil, {frameEnvStartsPerReview: "three"}, {frameEnvStartsPerReview: "-1"}} {
 		var errs bytes.Buffer
-		c := &call{args: args, stdout: io.Discard, stderr: &errs, store: store.Files{}}
-		if code := statusRun(c, (&statusCmdCatch{}).catch, func(int) {}); code != exitUsage || !strings.HasPrefix(errs.String(), "swarm: status: ") {
-			t.Errorf("status %q exited %d, stderr %q; want %d and a status: line", args, code, errs.String(), exitUsage)
+		c := &call{stdout: io.Discard, stderr: &errs, store: store.Files{}, frame: frame{env: env}}
+		if code := statusRun(c, (&statusCmdCatch{}).catch, func(int) {}); code != exitUsage || !strings.HasPrefix(errs.String(), "swarm: status: "+frameEnvStartsPerReview) {
+			t.Errorf("status over %q exited %d, stderr %q; want %d and a status: line naming %s", env, code, errs.String(), exitUsage, frameEnvStartsPerReview)
 		}
 	}
-	in, err := statusArgsIn([]string{"--all", "tell story", "3"})
-	if err != nil || in.all != "--all" || strings.Join(in.asks, ",") != "tell,story" || in.perReview != 3 {
-		t.Errorf("statusArgsIn = %+v, %v; want --all, [tell story], 3", in, err)
+	for all, args := range map[string][]string{"": nil, "--all": {"--all"}, "x": {"x", "tell", "9"}} {
+		in, err := statusArgsIn(&call{args: args, frame: frame{env: statusCmdStarts()}})
+		if err != nil || in.all != all || strings.Join(in.asks, " ") != statusCmdAsks || in.perReview != 3 {
+			t.Errorf("status %q: %+v, %v; want %q, NO_AGENT_ASKS's commands and 3", args, in, err, all)
+		}
 	}
 }
+
+// statusCmdAsks is bin/lib/lifecycle.sh's NO_AGENT_ASKS, written out here so a change to leadWaitAsks goes red.
+const statusCmdAsks = "tell story review-agent step-up _step-up restart agent _note-wake"
+
+// statusCmdStarts is a frame's environment with STARTS_PER_REVIEW as bash holds it.
+func statusCmdStarts() map[string]string { return map[string]string{frameEnvStartsPerReview: "3"} }
 
 // If the signal's cancel does not reach the herdr agent list status reads itself, the read runs on;
 // if the report goes on printing what its cancelled reads give, or leaves a file in TMPDIR, or the
@@ -110,11 +118,11 @@ func TestStatusCmdSignalEndsRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &call{args: []string{"", noAgentTestAsks, "3"}, stdin: strings.NewReader(""), stdout: &out, stderr: &errs,
+	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errs,
 		store: store.Files{}, frame: frame{home: checkout, project: fx.proj, board: fx.proj + "/docs", boardInRepo: true,
 			agentKinds: "code docs chore", noAgentStarts: noAgentTestStarts, backlog: "conduct-backlog", backlogSet: true,
 			agentsLog: fx.proj + "/.swarm/agents.tsv", eventsLog: fx.proj + "/.swarm/events.tsv",
-			claudeProjects: fx.root + "/claude/projects"}}
+			claudeProjects: fx.root + "/claude/projects", env: statusCmdStarts()}}
 	f := &statusCmdCatch{exit: -1}
 	done := make(chan int, 1)
 	go func() { done <- statusRun(c, f.catch, func(code int) { f.exit = code }) }()
@@ -184,11 +192,11 @@ func TestStatusCmdStepFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &call{args: []string{"", noAgentTestAsks, "3"}, stdin: strings.NewReader(""), stdout: &out, stderr: &errs,
+	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errs,
 		store: store.Files{}, frame: frame{home: checkout, project: fx.proj, board: fx.proj + "/docs", boardInRepo: true,
 			agentKinds: "code docs chore", noAgentStarts: noAgentTestStarts, backlog: "conduct-backlog", backlogSet: true,
 			agentsLog: fx.proj + "/.swarm/agents.tsv", eventsLog: fx.proj + "/.swarm/events.tsv",
-			claudeProjects: fx.root + "/claude/projects"}}
+			claudeProjects: fx.root + "/claude/projects", env: statusCmdStarts()}}
 	code := statusRun(c, (&statusCmdCatch{}).catch, func(int) {})
 	if code != 1 || strings.Contains(out.String(), "\nNext\n") || !strings.Contains(errs.String(), "the step could not be worked out") {
 		t.Errorf("status with an unreadable story exited %d, printed\n%s\nstderr\n%s\nwant exit 1, no Next section, and the step's warning", code, out.String(), errs.String())

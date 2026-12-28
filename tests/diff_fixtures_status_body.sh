@@ -17,9 +17,9 @@
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
-# STATUS_BODY_ASKS and STATUS_BODY_STARTS: the <asks> and <starts per review> dispatch passes the
-# entry, bin/lib/lifecycle.sh's NO_AGENT_ASKS and bin/lib/build.sh's STARTS_PER_REVIEW. With no story
-# started, the no-agent lines read neither.
+# STATUS_BODY_ASKS and STATUS_BODY_STARTS: the <asks> and <starts per review> an older tree's dispatch
+# passes the entry, bin/lib/lifecycle.sh's NO_AGENT_ASKS and bin/lib/build.sh's STARTS_PER_REVIEW. A tree
+# whose entry reads both itself ignores them. With no story started, the no-agent lines read neither.
 STATUS_BODY_ASKS="tell story review-agent step-up _step-up restart agent"
 STATUS_BODY_STARTS=3
 # STATUS_BODY_SEEN: when the pane check first saw a1's pane (SWARM_WAIT_STARTED, epoch seconds).

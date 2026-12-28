@@ -54,14 +54,12 @@ const (
 	mergeGhCacheFresh2 = "GH_FRESH"                 // the fresh run release_reader also read
 )
 
-// What bin/swarm.sh's dispatch hands merge's release upgrade, as bash's release_upgrade read it: the
-// plugin's install (plugin_id), upgrade_path's PATH, and 1 or empty for [[ -t 0 ]] and [[ -t 2 ]],
-// which no Go file may ask.
+// What bin/swarm.sh hands merge's release upgrade: the plugin's install (plugin_id), and 1 or empty for
+// [[ -t 0 ]] and [[ -t 2 ]], which no Go file may ask.
 const (
 	mergeEnvPlugin   = "SWARMDEV_PLUGIN"
 	mergeEnvMarket   = "SWARMDEV_MARKETPLACE"
 	mergeEnvCached   = "SWARMDEV_PLUGIN_CACHED"
-	mergeEnvPath     = "SWARMDEV_UPGRADE_PATH"
 	mergeEnvStdinTTY = "SWARMDEV_STDIN_TTY"
 	mergeEnvErrTTY   = "SWARMDEV_STDERR_TTY"
 )

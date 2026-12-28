@@ -58,9 +58,8 @@ const (
 // errStatusCut is a read the deadline cut, or that would have started past it.
 var errStatusCut = errors.New("the report's deadline passed")
 
-// statusIn is what status reads beyond the frame: its argument (--all lists the blocked rows), and
-// the two bash constants no_agent_from hands _no-agent-lines, NO_AGENT_ASKS and STARTS_PER_REVIEW,
-// which the entry is given, as _lead-queue is.
+// statusIn is what status reads beyond the report: its argument (--all lists the blocked rows), the
+// commands that may start an agent while they run (leadWaitAsks), and the frame's STARTS_PER_REVIEW.
 type statusIn struct {
 	all       string
 	asks      []string
