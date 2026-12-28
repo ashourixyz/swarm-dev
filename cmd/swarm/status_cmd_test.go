@@ -149,7 +149,7 @@ func TestStatusCmdBridgeCancel(t *testing.T) {
 	defer cancel()
 	c := &call{ctx: ctx, stdout: io.Discard, stderr: io.Discard, frame: frame{home: home, project: home}}
 	done := make(chan int, 1)
-	go func() { done <- c.swarm(io.Discard, "_lead-reads", home+"/read.pid") }()
+	go func() { done <- c.swarm(io.Discard, "_step", home+"/read.pid") }()
 	pid := statusCmdPid(t, home+"/read.pid")
 	cancel()
 	select {

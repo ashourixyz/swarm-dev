@@ -27,7 +27,6 @@ func TestNextBoardStep(t *testing.T) {
 	var errs bytes.Buffer
 	fx, _, _, w := nextAgentsWire(t, "120", &errs)
 	defer func() { t.Logf("stderr:\n%s", errs.String()) }()
-	w.c.frame.home = nextBoardHome(fx)
 	w.c.frame.agentKinds, w.c.frame.noAgentStarts = "code docs chore", noAgentTestStarts
 	sha := "abc1234def5678abc1234def5678abc1234def56"
 	nextArmsEvent(t, fx, "main-red", sha, "o/svc main test (failure)\a https://ci/1")
@@ -72,9 +71,6 @@ func TestNextBoardStep(t *testing.T) {
 		t.Errorf("no herdr list: %q, checked %v; want no line, unchecked", lines, ok)
 	}
 }
-
-// nextBoardHome is the plugin's own root, whose swarm.sh answers the no-agent rule's _lead-reads bridge.
-func nextBoardHome(fx nextArmsFx) string { return strings.TrimSuffix(fx.swarm, "/bin/swarm.sh") }
 
 // If the rows lose a protected hold's tag, tag an unheld PR, name an epic's rows without `epic` or read
 // holds the caller gave, or a costs_tag loses a costs: money story's tag, gives one to another or is read
