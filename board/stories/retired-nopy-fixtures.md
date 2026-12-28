@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: bash-retired
 port: true
-depends_on: [retired-doctor-no-python, commands-entry, nopy-expect, frame-go-wire, pg-switch, hook-state-switch, hook-stop-switch, hook-reminder-switch, ghshim-switch, frame-fixtures, loop-exit, port-frame]
-needs: retired-doctor-no-python: doctor starts no python3. commands-entry: `_commands`. nopy-expect: FX_EXPECT. frame-go-wire: the frame fixtures' lines. pg-switch, hook-state-switch, hook-stop-switch, hook-reminder-switch: the hooks' lines. ghshim-switch: the shim's lines. frame-fixtures: tests/diff_fixtures_frame.sh.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [retired-doctor-no-python, commands-entry, nopy-expect, frame-go-wire, pg-switch, hook-state-switch, hook-stop-switch, hook-reminder-switch, ghshim-switch, frame-fixtures]
+needs: retired-doctor-no-python: doctor starts no python3. commands-entry: `_commands`. nopy-expect: FX_EXPECT. frame-go-wire: the frame fixtures' lines. pg-switch, hook-state-switch, hook-stop-switch, hook-reminder-switch: the hooks' lines. ghshim-switch: the shim's lines. frame-fixtures: tests/diff_fixtures_frame.sh.
 touches: [tests/nopy_list.txt, tests/diff_fixtures_retired.sh, tests/diff_fixtures_frame.sh:FX_EXPECT lines, tests/diff_fixtures_hook_stop.sh:FX_EXPECT lines]
 estimate_lines: 250
 easy: false

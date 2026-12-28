@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: bash-retired
 port: true
-depends_on: [frame-events-go, frame-go-wire, loop-exit, port-frame]
-needs: frame-events-go: event lines written by the Go. frame-go-wire: bin/swarm.sh sources no agents.sh.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [frame-events-go, frame-go-wire]
+needs: frame-events-go: event lines written by the Go. frame-go-wire: bin/swarm.sh sources no agents.sh.
 touches: [internal/events/bash_compare_test.go, internal/events/golden_test.go, internal/events/testdata/golden/, docs/port/tests.tsv:internal/events row]
 estimate_lines: 160
 easy: false
