@@ -105,7 +105,6 @@ _close-agent	4	the pane may be another agent's that shares the name's cut, so no
 _close-cause	0	the word is a cause close takes	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_test.go
 _close-cause	1	it is not	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_test.go
 _close-cause	2	not one argument; says so	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_entries_test.go
-_close-idle-start	0	the waiter was started on the pid given, or on this swarm.sh with none, or .swarm/closing could not be made and the pane stays open; says which	bin/lib/lifecycle.sh:close_when_idle	tests/reconcile_arms_test.sh
 _close-pane	0	the pane closed, or was gone	cmd/swarm/close_panes.go:runClosePane	cmd/swarm/close_panes_test.go
 _close-pane	1	no tab record holds the pane	cmd/swarm/close_panes.go:runClosePane	tests/close_test.sh
 _close-pane	2	other than two to four arguments, or a record not under .swarm/state; says so	cmd/swarm/close_panes.go:runClosePane	cmd/swarm/close_panes_test.go

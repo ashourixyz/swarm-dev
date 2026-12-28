@@ -101,7 +101,7 @@ const (
 	frameEnvMergeBaseRounds = "SWARMDEV_MERGE_BASE_ROUNDS" // merge.sh's MERGE_BASE_ROUNDS
 )
 
-// What close and step-up read, as bash holds it and keeps it (close_when_idle, its waiter and step-up's exit
+// What close and step-up read, as bash holds it and keeps it (the close waiter, its start and step-up's exit
 // statuses): binary_run sets each on every run, empty values included; read each through its accessor, which
 // fails when the name is unset, for CLOSE_IDLE_POLL when the value is no number of seconds, and for the other
 // four numbers when it is no whole number.
@@ -216,7 +216,7 @@ func (f frame) mergeCISeconds() (int, error) { return f.frameWholeField(frameEnv
 // mergeBaseRounds is how many rounds of merging a moved base in merge takes before it refuses.
 func (f frame) mergeBaseRounds() (int, error) { return f.frameWholeField(frameEnvMergeBaseRounds) }
 
-// closeIdleSeconds is how long close_when_idle's waiter waits for a retired review agent's turn to end.
+// closeIdleSeconds is how long the close waiter (_close-when-idle) waits for a retired review agent's turn to end.
 func (f frame) closeIdleSeconds() (int, error) { return f.frameWholeField(frameEnvCloseIdleSeconds) }
 
 // closeCmdSeconds is how long that waiter waits for the command that retired the agent to exit.

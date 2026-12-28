@@ -467,7 +467,7 @@ check "cap round: finding_rule prints the round cap bash holds, CAP_ROUND set to
   "0|it back (from review round 3) or demote_kinds did (a kind it lists, before that round)." \
   "${rc}|$(grep -F 'it back (from review round' <<< "${out}" || true)"
 
-# The close fields: close_when_idle's waits and dir, and step-up's two exit statuses, as bash holds them
+# The close fields: the close waiter's waits and dir, and step-up's two exit statuses, as bash holds them
 # (bin/lib/lifecycle.sh); SWARM_CLOSE_IDLE_SECONDS and SWARM_CLOSE_IDLE_POLL change the first and the third.
 CLOSE_RE='^(close_idle_seconds|close_cmd_seconds|close_idle_poll|closing_dir|step_up_partway|step_up_busy)'
 sw "${T}" -- wrapper-fixture close-fields
