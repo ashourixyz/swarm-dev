@@ -16,8 +16,7 @@ func init() {
 }
 
 // commandsRun is the _commands entry: it prints the name of each entry of the table but the fixtures,
-// sorted by byte, one a line, and exits 0. A command that is still an arm of bin/swarm.sh's dispatch
-// alone has no entry, so it is not in the list. A stdout that cannot take the list exits
+// sorted by byte, one a line, and exits 0. A stdout that cannot take the list exits
 // commandsWriteFailed, and any argument exits exitUsage, each with one line.
 func commandsRun(c *call) int {
 	if len(c.args) != 0 {

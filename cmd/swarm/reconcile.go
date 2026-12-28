@@ -48,7 +48,7 @@ const (
 )
 
 func init() {
-	// bin/swarm.sh's dispatch runs it for `swarm.sh reconcile`, merge_pr (bin/lib/merge.sh) for a story's
+	// `swarm.sh reconcile`, which merge also does in its own process (merge_after_steps.go) for a story's
 	// merge, and _ready-tell (ready_tell.go) in its own process for a board PR's.
 	register(reconcileName, entry{needsFrame: true, run: reconcileCmd})
 	// A test hook now: _ready-tell asks reconcileUpstream in its own process.

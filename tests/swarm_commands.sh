@@ -11,20 +11,9 @@
 # whose bin/swarm.sh still has a dispatch(), such as the release tag a stage run starts from, is read from
 # its bash.
 
-# COMMANDS_STILL_BASH: dispatch's arms the binary has no entry for, so _commands cannot name them. A PR
-# that drops an arm drops its name here, and the last one takes the list with it. diff_run_skip_test.sh
-# fails when this and _commands together differ from what this checkout's bash and markers give.
-COMMANDS_STILL_BASH="_board-rel
-_mtime
-_name
-_pane
-_target
-_trusted"
-
-# swarm_commands <tree> — every command <tree>'s bin/swarm.sh runs, one a line, sorted. For a tree whose
-# binary has _commands (its marker, bin/ported/_commands), that is what _commands prints and
-# COMMANDS_STILL_BASH; for any other, swarm_commands_bash's read. Fails, with a FAIL line on stderr, when
-# there is no binary to run or _commands fails or prints nothing.
+# swarm_commands <tree> — every command <tree>'s bin/swarm.sh runs, one a line, sorted: what its binary's
+# _commands prints, or swarm_commands_bash's read for a tree with a dispatch() or no bin/swarm.sh. Fails,
+# with a FAIL line on stderr, when there is no binary to run or _commands fails or prints nothing.
 swarm_commands() {
   local src="$1/bin/swarm.sh" bin names
   if [[ ! -f "${src}" ]] || awk '/^dispatch\(\) \{/ { d = 1 }

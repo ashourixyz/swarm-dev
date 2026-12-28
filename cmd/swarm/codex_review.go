@@ -1,6 +1,6 @@
 package main
 
-// codex_review.go is the codex-review entry (marker bin/ported/codex-review), in place of bin/swarm.sh's
+// codex_review.go is the codex-review entry, in place of bash's
 // codex_review: internal/codexreview's Review over the frame. It is the one file that hands codexreview
 // the herdr Codex adapter (internal/layers' codex-exec check). Its own stop (codexReviewRun) gets a TERM
 // from frameStop, once the run is logged as interrupted, and stops codex's tree (or the fallback)
@@ -190,7 +190,7 @@ func (w *codexReviewWire) declines() []byte {
 // fallbackDeps is Fallback's deps over the frame.
 func (w *codexReviewWire) fallbackDeps() codexreview.FallbackDeps {
 	c := w.c
-	pb, _ := c.frame.projectBrief() // binary_run sets it on every run
+	pb, _ := c.frame.projectBrief() // every frame holds it
 	return codexreview.FallbackDeps{Store: c.store,
 		Rules:  brief.Input{Store: c.store, Home: c.frame.home, Project: c.frame.project, Board: c.frame.board, ProjectBrief: pb},
 		Holder: w.paneHolder, FreeName: w.freeName, Start: w.start, Wait: w.wait,

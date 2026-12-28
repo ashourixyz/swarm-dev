@@ -14,8 +14,7 @@ var findingsGoalWords = []string{"slug", "since", "goal file", "from"}
 const findingsGoalSetting = "goal"
 
 func init() {
-	// tell's `swarm.sh _findings-goal` runs it through bin/swarm.sh's dispatch, which adds reply_sentence
-	// as <reply>.
+	// tell runs it, as `swarm.sh _findings-goal` (tell.go).
 	register("_findings-goal", entry{needsFrame: true, run: func(c *call) int {
 		signalsKeepBackground()
 		return findingsGoal(c)

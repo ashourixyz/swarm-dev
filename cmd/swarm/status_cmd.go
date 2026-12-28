@@ -1,7 +1,6 @@
 package main
 
-// status_cmd.go is swarm.sh status's entry, which bin/swarm.sh's dispatch runs in the binary through
-// its marker bin/ported/status, as
+// status_cmd.go is swarm.sh status's entry:
 //
 //	status [--all]
 //

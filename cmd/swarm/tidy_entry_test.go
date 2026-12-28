@@ -45,8 +45,8 @@ func TestTidyEntryReadsPRsAndLogsPanes(t *testing.T) {
 	}
 }
 
-// With no backlog conductor's name in the frame, as binary_run leaves it for an entry
-// BINARY_BACKLOG_ENTRIES does not name, tidy dies before it runs herdr, gh or a removal. If it went on
+// With no backlog conductor's name in the frame, as for an entry internal/framefields'
+// fieldsBacklogEntries does not name, tidy dies before it runs herdr, gh or a removal. If it went on
 // with closers it could not build, it would close panes it then could not log.
 func TestTidyEntryNeedsItsFrame(t *testing.T) {
 	w := tidyCmdSetup(t)

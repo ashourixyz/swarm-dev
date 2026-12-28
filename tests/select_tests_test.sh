@@ -14,8 +14,10 @@
 # an uncommitted file, a branch origin never had or one rewound past origin's copy runs the tests. On a slow machine (a git whose --version sleeps 0.6 s),
 # --run and make test send the file to test-docker.sh when docker answers, or triple its timeout when not;
 # a nested run, one inside docker, one with SWARM_SLOW_CHECK=off and one under a run's tests skip the check.
-# A Go file under cmd/ selects the Go row's tests, one under internal/merge/
-# or the _poll-cache entry ci_gate_cases_test.sh, merge_asked_test.sh and poll_cache_lock_test.sh beside them, and a marker under bin/ported/ the tests that read the markers. Last,
+# --functions names the bin/ functions and dispatch arms a change reaches,
+# from both sides of the diff, and the functions that run a changed .py; a line in no function, or a
+# .py no function runs, gives full. A Go file under cmd/ selects the Go row's tests, one under internal/merge/
+# or the _poll-cache entry ci_gate_cases_test.sh, merge_asked_test.sh and poll_cache_lock_test.sh beside them. Last,
 # --check-map: it names each unmapped path under bin/, scripts/, commands/, hooks/ and docs/, and each
 # unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test or has a `reach`
 # row, naming the line, and passes the real repo's ls-files.

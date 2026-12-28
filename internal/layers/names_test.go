@@ -41,7 +41,7 @@ var judgedNames = map[string][]string{
 // It also holds os.Signal, the type of the signals cmd/swarm's signals.go catches, and os.Setenv, with
 // which cmd/swarm's flow.go sets the environment for the sections it runs in its own process, as bash
 // set it on the runner's process. And os.Executable, the file the process runs from, which bridge.go's
-// bridgeDetached starts its detached copy from, as binary_exec gives the process argv[0] swarm.sh.
+// bridgeDetached starts its detached copy from, as bin/swarm.sh gives the process argv[0] swarm.sh.
 // And os.Getppid, with which cmd/swarm's upgrade_guard.go tells that the worker that started it is gone.
 // And os.Unsetenv and os.File, with which the gh shim's wiring (cmd/ghshim/shim) drops the agent variables from the
 // environment gh inherits and hands gh a temp file the store opened as its stdout and stderr.

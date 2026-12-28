@@ -57,7 +57,8 @@ func leadReadsReviewPass(c *call, slug, head string) bool {
 
 // leadReadsConductor is story_conductor for each slug, in their order: the conductor its review agent
 // tells. The first read that fails is an error naming its slug, and no slug after it is read. The backlog
-// conductor's name is worked out here for an entry binary_run hands none (BINARY_BACKLOG_ENTRIES).
+// conductor's name is worked out here for an entry whose frame has none (internal/framefields'
+// fieldsBacklogEntries).
 func leadReadsConductor(c *call, slugs []string) ([]string, error) {
 	var out bytes.Buffer
 	sub := leadReadsSub(c, &out)

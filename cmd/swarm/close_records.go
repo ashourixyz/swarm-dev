@@ -121,8 +121,8 @@ func closeRecordsExit(yes bool) int {
 }
 
 // closeRecordsFields is agentnames.FieldsDeps over the frame, and the backlog conductor's name it holds.
-// The name comes through backlogConductor, so the entry must be in bin/lib/binary.sh's
-// BINARY_BACKLOG_ENTRIES; it is an error otherwise, as is an AGENT_NAME_MAX that is no whole number.
+// The name comes through backlogConductor, so the entry must be in
+// internal/framefields' fieldsBacklogEntries; it is an error otherwise, as is an AGENT_NAME_MAX that is no whole number.
 func closeRecordsFields(c *call) (agentnames.FieldsDeps, string, error) {
 	backlog, err := c.frame.backlogConductor()
 	if err != nil {

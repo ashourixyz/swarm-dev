@@ -243,9 +243,10 @@ bin/settings/         one file per setting, <NNN>-<key>: its default, its check 
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
-cmd/swarm/            the Go command, the wiring layer: the table of entries by name, the frame bash hands
-                      over (frame.go) and the events.tsv line of each logged command (main.go); each entry registers into the table from an init in its own file, such as
-                      trusted.go, the _require-trusted helper entry that bash's require_trusted runs, and
+cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame each runs in
+                      (frame.go), which main.go builds from the project swarm.sh was called in; each entry
+                      registers into the table from an init in its own file, such as trusted.go;
+                      main.go writes the events.tsv line of each logged command, and
                       wrapper-fixture in frame.go is for the wrapper's tests
                       bridge.go runs another command as a process of its own, `bash bin/swarm.sh <name>`
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
@@ -430,7 +431,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ends the watch entry on SIGALRM with 142, as the system's default action ends a process, where Go's runtime catches it and does nothing.
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
-  `status` (`cmd/swarm/status_cmd.go`) runs it; `tests/report_deadline_test.sh`'s TERM checks hold it.
+  `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `tests/report_deadline_test.sh`'s TERM checks hold both.
   `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.

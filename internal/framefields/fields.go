@@ -70,8 +70,7 @@ var fieldsConstants = map[string]string{
 	"SWARMDEV_HERDR_LIST_WAIT":        "30",
 }
 
-// fieldsBacklogEntries are the entries given the backlog conductor's name (BINARY_BACKLOG_ENTRIES in
-// bin/lib/binary.sh). The accessor fails for any other, so an entry that reads the name is listed there.
+// fieldsBacklogEntries are the entries given the backlog conductor's name. The accessor fails for any other, so an entry that reads the name is listed there.
 var fieldsBacklogEntries = []string{
 	"outcomes", "dataset", "flow", "next", "_step", "_next-form", "_lead-queue", "status", "tidy", "reconcile",
 	"_close-when-idle", "close", "_close-agent", "_shut-agent", "_close-pane", "_pane-closed", "_agent-fields",
@@ -82,7 +81,7 @@ var fieldsBacklogEntries = []string{
 // A value that is empty is in the map, as an accessor fails on a missing name. SWARMDEV_BACKLOG_CONDUCTOR
 // alone may be missing (fieldsBacklogEntries). It leaves out the three a caller already has:
 // SWARMDEV_HOME, the plugin's folder, SWARMDEV_BIN, the binary, and SWARMDEV_DISPATCHED, which says
-// swarm.sh's dispatch started the run.
+// swarm.sh was asked for this command.
 //
 // It fails where bash stops as it loads: with neither HOME nor CLAUDE_CONFIG_DIR, and with a prompt
 // timeout that is no whole number.
@@ -151,9 +150,7 @@ func fieldsFindingsLog(swarm, name string) string {
 }
 
 // fieldsBoard is the project, the board and where the board sits in the project's repo. The board's paths
-// are always given, and empty for a board outside the repo. bash leaves them unset where board_paths is not
-// defined, which no swarm.sh run reaches: bin/swarm.sh sources bin/lib/merge.sh before its first binary_run.
-// Only a test that sources bin/lib/binary.sh alone does.
+// are always given, and empty for a board outside the repo.
 func fieldsBoard(in FieldsIn) map[string]string {
 	rel := ""
 	if in.Board != in.Project {

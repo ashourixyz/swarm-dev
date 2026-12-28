@@ -36,8 +36,8 @@ func init() {
 // signal's number, as the signal ended bash's ready_tell.
 func readyTellCmd(c *call, exit func(int)) int {
 	signalsKeepBackground()
-	// The backlog conductor's name, which binary_run hands only the entries BINARY_BACKLOG_ENTRIES names:
-	// worked out here, for reconcile's closes and conduct_ready's backlog checks, as each got it in its own run.
+	// The backlog conductor's name, which this entry's frame has none of (internal/framefields'
+	// fieldsBacklogEntries): worked out here, for reconcile's closes and conduct_ready's backlog checks, as each got it in its own run.
 	if !c.frame.backlogSet {
 		c.frame.backlog, c.frame.backlogSet = drive.BacklogConductor(c.frame.project), true
 	}

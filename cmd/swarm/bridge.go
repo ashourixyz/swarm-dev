@@ -405,7 +405,7 @@ func (c *call) bridgeDetached(ctx context.Context, args []string, stdout, stderr
 	if len(args) == 0 {
 		return c.die(exitUsage, "bridgeDetached: no command to run")
 	}
-	// The file this binary runs from, never os.Args[0]: binary_exec (bin/lib/binary.sh) starts it with
+	// The file this binary runs from, never os.Args[0]: bin/swarm.sh's exec starts it with
 	// argv[0] swarm.sh, which names no file here.
 	self, err := os.Executable()
 	if err != nil {

@@ -8,10 +8,10 @@
 # (tests/diff_fixtures_stacked_git.sh's); a command naming a directory both trees have; and x inside a
 # bash -c string. (3) fx_broke, which tree a fails to build and whose b command is x, is a BUILD-FAIL
 # (exit 2), not a skip. (4) fx_x under --base runs and is red, with no skipped line. (5) A tree a whose
-# bin/swarm.sh has no dispatch arms exits 2 naming it, and no fixture runs. The stand-ins have no
-# bin/ported/_commands, as a release tag from before that entry, so (1) to (5) hold tests/swarm_commands.sh's
-# read of a tree's bash. (6) holds its other half: this checkout's list is what its bash and markers give,
-# a git checkout with the marker is read through its own binary and not SWARMDEV_BIN's, and a binary that
+# bin/swarm.sh has a dispatch() with no arm exits 2 naming it, and no fixture runs. The stand-ins have a
+# dispatch(), as a release tag from before the thin bin/swarm.sh, so (1) to (5) hold tests/swarm_commands.sh's
+# read of a tree's bash. (6) holds its other half: this checkout's list is its binary's,
+# a git checkout with no dispatch() is read through its own binary and not SWARMDEV_BIN's, and a binary that
 # lists nothing, or none at all, fails. (7) tree_runs, by which a body fixture picks what it runs: true for a
 # name the tree's own binary lists with no marker, and for one that only a marker names in a tree with no
 # binary; false for a name neither has, or that only SWARMDEV_BIN's binary lists for a git checkout. A tree

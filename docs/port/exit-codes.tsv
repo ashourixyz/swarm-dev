@@ -67,7 +67,7 @@ _base-update	0	GitHub merged the base in, or merge resolved a list-file conflict
 _base-update	1	a refusal, printed on its last line for merge_fail: a request that fails or runs past the wait, a conflict merge cannot resolve, a head that never moves, or one NewHeadCheck refuses	internal/merge/baseupdate.go:BaseUpdate	cmd/swarm/base_update_test.go internal/merge/baseupdate_test.go
 _base-update	1	not eleven or twelve arguments, a <pr> or <count> that is not digits, a <compare wait> that is no whole number, a <read wait> that is no seconds, or a <fetch wait> that is an @<epoch> deadline; says so on stderr	cmd/swarm/base_update.go:baseUpdateEntry	cmd/swarm/base_update_test.go
 _base-update	143	a TERM (129 a HUP, 130 an INT) stopped a read, the request, the union's commit or its push: git's or gh's group is killed and the union's refs deleted	cmd/swarm/refs.go:refsStopped	none
-_board-rel	0	printed the board's path from the project root	bin/swarm.sh:dispatch	none
+_board-rel	0	printed the board's path from the project root, or nothing for a board at the root	cmd/swarm/frame_arms.go:frameArmBoardRel	cmd/swarm/frame_arms_test.go
 _brief	0	printed the story's builder brief, and on stderr what it said meanwhile	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
 _brief	1	given the slug alone, the story's repo could not be found; prints why	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
 _brief	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	cmd/swarm/brief_test.go
@@ -209,8 +209,11 @@ _main-red	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsMainRed	cm
 _main-red-lines	0	printed the main-red: lines	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	1	stdin could not be read; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
-_mtime	0	printed the age of the story's session log	bin/swarm.sh:dispatch	none
-_name	0	printed the agent name, cut to the length limit	bin/swarm.sh:dispatch	none
+_mtime	0	printed the second of the agent's newest own work, or an empty line for none	cmd/swarm/frame_arms.go:frameArmMtime	cmd/swarm/frame_arms_test.go
+_mtime	1	no agent name; says so	cmd/swarm/frame_arms.go:frameArmArg	cmd/swarm/frame_arms_test.go
+_name	0	printed the agent name, cut to the length limit	cmd/swarm/frame_arms.go:frameArmName	cmd/swarm/frame_arms_test.go
+_name	1	no slug; says so	cmd/swarm/frame_arms.go:frameArmArg	cmd/swarm/frame_arms_test.go
+_name	2	a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/frame_arms.go:frameArmCut	cmd/swarm/frame_arms_test.go
 _net-read	0	the last try of gh or ci_gate exited 0; prints its stdout, then its stderr on stderr	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
 _net-read	1	bad arguments, or a nap the sleep scale cannot scale; says so on stderr	cmd/swarm/net_read.go:netReadEntry	cmd/swarm/net_read_test.go
 _net-read	5	every one of its 3 tries failed on the network; prints the read failed on the network after 3 tries: <line> alone	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
@@ -246,7 +249,8 @@ _pr-lines	1	queue_minutes is not a whole number; prints no line and says why	cmd
 _pr-words	0	printed the URLs of the prs: value on stdin on one line, nothing when it has none	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
 _pr-words	1	stdin could not be read, or stdout could not take the URLs; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
 _pr-words	2	given an argument; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
-_pane	0	printed the pane for the agent name	bin/swarm.sh:dispatch	none
+_pane	0	opened a pane and printed it	cmd/swarm/frame_arms.go:frameArmPane	cmd/swarm/frame_arms_test.go
+_pane	1	not run inside a herdr pane (HERDR_ENV is not 1), or no tab or cwd; says so	cmd/swarm/frame_arms.go:frameArmPane	cmd/swarm/frame_arms_test.go
 _pane	1	herdr could not open a pane in the tab; says so on stderr	cmd/swarm/next_pane.go:nextPaneRun	none
 _pane	2	a frame without the state folder, the lead folder or the panes a tab holds; says so	cmd/swarm/frame_arms.go:frameArmPane	cmd/swarm/frame_arms_test.go
 _pane-closed	0	the pane-closed line was written, or could not be, which stderr says	cmd/swarm/close_records.go:runPaneClosed	cmd/swarm/close_records_test.go
@@ -402,8 +406,9 @@ _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRow
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
 _stuck-lines	1	stdin could not be read, or SWARM_STUCK_MINUTES is not a whole number; prints no line and says why	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go tests/bg_running_test.sh
 _stuck-lines	2	an argument other than --agents-ok; says so	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
-_target	0	printed the agent's herdr target	bin/swarm.sh:dispatch	none
-_target	1	no agent of this project holds that name now; says why	bin/lib/agents.sh:own_target	none
+_target	0	printed the agent's herdr pane	cmd/swarm/frame_arms.go:frameArmTarget	cmd/swarm/frame_arms_test.go
+_target	1	no agent name, or no agent of this project holds that name now; says why	cmd/swarm/frame_arms.go:frameArmTarget	cmd/swarm/frame_arms_test.go
+_target	2	a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/frame_arms.go:frameArmCut	cmd/swarm/frame_arms_test.go
 _tell	0	the findings, nudge or resume was sent, queued, or replaced by a newer one (its queued: or replaced: line is its events.tsv outcome too), or the note left	cmd/swarm/tell.go:tellInnerRun	tests/merge_note_test.sh,cmd/swarm/tell_test.go
 _tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellInnerRun	cmd/swarm/tell_test.go
 _tell	2	no slug, or a --herdr-wait under 1 or no whole number; says so	cmd/swarm/tell.go:tellInnerRun	none
@@ -422,8 +427,9 @@ _top-rung-hold	143	a TERM (129 a HUP, 130 an INT) came during the block's write 
 _top-rung-since	0	printed when top-rung findings rounds count from, an empty line for neither a build nor a reset	cmd/swarm/top_rung_since.go:topRungSinceRun	tests/tell_arms_test.sh
 _top-rung-since	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/top_rung_since.go:topRungSinceRun	none
 _top-rung-since	2	other than one argument	cmd/swarm/top_rung_since.go:topRungSinceRun	none
-_trusted	0	Claude Code trusts the folder	bin/swarm.sh:dispatch	none
-_trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/agents.sh:require_trusted	none
+_trusted	0	Claude Code trusts the folder	cmd/swarm/frame_arms.go:frameArmTrust	cmd/swarm/frame_arms_test.go
+_trusted	1	no folder named, or Claude Code does not trust it yet; says so	cmd/swarm/frame_arms.go:frameArmTrust	cmd/swarm/frame_arms_test.go
+_trusted	2	a frame without the .claude.json; says so	cmd/swarm/frame_arms.go:frameArmTrust	cmd/swarm/frame_arms_test.go
 _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
 _unsent-lines	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentUnsentCmd	none
 _unsent-lines	2	not one argument, or a <listed> that is not 1, 0 or empty; says so	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go

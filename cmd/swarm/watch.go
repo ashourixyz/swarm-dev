@@ -31,7 +31,7 @@ import (
 )
 
 // The watch entry is swarm.sh watch: bash's conductor_watch and watch_prs (bin/lib/merge.sh), with
-// watch_scope --cloned and watch_repos die, wired to internal/watch's loop. dispatch execs it,
+// watch_scope --cloned and watch_repos die, wired to internal/watch's loop. swarm.sh execs the binary,
 // so a TERM, HUP or INT to swarm.sh's pid or group reaches it.
 
 // The flags that scope a watch to an epic's stories or the backlog's.

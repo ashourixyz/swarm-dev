@@ -65,22 +65,27 @@ func main() {
 }
 
 // mainFrame makes c's frame ready for the entry of table that args[0] names, and returns 0, or dies
-// with bash's line and returns mainFrameExit's code. An entry that needs no frame, such as version and
-// each one a hook runs, and a name with no entry, keep what the environment gave. With no project handed
+// with one line and returns mainFrameExit's code. A command swarm.sh dispatched always gets a frame, and so
+// is refused outside a project, a name with no entry included. Any other entry that needs no frame, such as
+// each one a hook runs, keeps what the environment gave. With no project handed
 // over, the frame is built here (mainBuild); a frame handed over is held to framebuild.Refuse's two
 // checks, so it cannot name the checkout the tests run from.
 func mainFrame(table map[string]entry, args []string, c *call) int {
-	if len(args) == 0 || !table[args[0]].needsFrame {
+	name := ""
+	if len(args) > 0 {
+		name = args[0]
+	}
+	if !c.dispatched && !table[name].needsFrame {
 		return 0
 	}
 	var err error
 	if c.frame.project == "" {
-		err = mainBuild(args[0], c)
+		err = mainBuild(name, c)
 	} else {
 		err = framebuild.Refuse(mainBuildIn(c), c.frame.project)
 	}
 	if err != nil {
-		return c.die(mainFrameExit(args[0]), err.Error())
+		return c.die(mainFrameExit(name), err.Error())
 	}
 	return 0
 }
@@ -126,7 +131,7 @@ func mainBuildIn(c *call) framebuild.BuildIn {
 var mainOneIsAnswer = []string{"wait-pr", "dropped-lines"}
 
 // mainFrameExit is the exit code when the entry name has no frame to run in: die's 1, and 2 for
-// mainOneIsAnswer's, as their EXIT trap in bin/swarm.sh gives.
+// mainOneIsAnswer's.
 func mainFrameExit(name string) int {
 	if slices.Contains(mainOneIsAnswer, name) {
 		return 2

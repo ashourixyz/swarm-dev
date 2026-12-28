@@ -97,28 +97,26 @@ callers_project ready code "escalate_ladder = sonnet,opus,fable" "goal = off"; c
 	return r
 }
 
-// bashFrame is the frame bin/swarm.sh hands a backlog entry's binary in the project, with home as the
-// plugin root: its SWARMDEV_ names.
-func (r *stepUpRig) bashFrame(t *testing.T, repo, home string) []string {
+// frame is the frame mainBuild gives a step-up in the project, with home as the plugin root: its
+// SWARMDEV_ names.
+func (r *stepUpRig) frame(t *testing.T, repo, home string) []string {
 	t.Helper()
-	out := filepath.Join(r.root, "frame")
-	cmd := exec.Command("bash", filepath.Join(repo, "bin", "swarm.sh"), "_shut-agent", "probe")
-	cmd.Dir = r.proj
-	cmd.Env = append(os.Environ(), "SWARM_PROJECT="+r.proj, "SWARMDEV_BIN="+filepath.Join(r.root, "frame-bin"),
-		"STEP_UP_REAL_BIN="+os.Args[0], runMainEnv+"=1", "STEP_UP_FRAME="+out)
-	if got, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("reading the frame bin/swarm.sh hands over: %v: %s", err, got)
-	}
-	data, err := os.ReadFile(out)
-	stepUpMust(t, err)
-	var vars []string
-	for _, kv := range strings.Split(string(data), "\x00") {
-		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "SWARMDEV_") && name != envHome && name != envDispatched && name != "SWARMDEV_BIN" {
-			vars = append(vars, kv)
+	env := map[string]string{"SWARM_PROJECT": r.proj}
+	for _, kv := range os.Environ() {
+		if k, v, _ := strings.Cut(kv, "="); k != "SWARM_PROJECT" {
+			env[k] = v
 		}
 	}
-	return append(vars, envHome+"="+home)
+	f, _, err := framebuild.Build(framebuild.BuildIn{Cwd: r.proj, Env: env, Home: repo, Repo: git.Repo{}, Store: store.Files{}})
+	stepUpMust(t, err)
+	values, err := framefields.Fields(framefields.FieldsIn{Entry: "step-up", Project: f.Project, Board: f.Board,
+		ProjectIsGit: f.ProjectIsGit, Config: f.Config, Env: env})
+	stepUpMust(t, err)
+	vars := []string{envHome + "=" + home}
+	for k, v := range values {
+		vars = append(vars, k+"="+v)
+	}
+	return vars
 }
 
 // call is a run of args in the rig's frame and the process environment as it stands, read as the
@@ -246,7 +244,7 @@ func TestStepUpFindingsStartsTheRung(t *testing.T) {
 	}
 }
 
-// If a _step-up's marker names its parent's pid, where dispatch's binary_exec makes this process the
+// If a _step-up's marker names its parent's pid, where bin/swarm.sh's exec makes this process the
 // swarm.sh _step-up the lead's poll looks for, this goes red.
 func TestStepUpAutoMarkerNamesItsOwnPid(t *testing.T) {
 	r := stepUpNew(t)
