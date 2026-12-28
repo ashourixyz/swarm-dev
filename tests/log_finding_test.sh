@@ -60,16 +60,12 @@ check "--declined with no reason and --reviewer escaped says escaped is never de
 check "--declined nit appends a 7-field row ending declined, codex, nit" "7|declined	codex	nit" \
   "$(sw log-finding --declined nit --reviewer codex k o/r#94 t >/dev/null; tail -1 "${F}" | awk -F'\t' '{print NF}')|$(tail -1 "${F}" | cut -f5-)"
 check "a fixed row stays at 6 fields" "6" "$(sw log-finding --reviewer codex k o/r#94 t >/dev/null; tail -1 "${F}" | awk -F'\t' '{print NF}')"
-# --round <n> is an 8th field, after the reason (empty on a fixed row); a row without it still reads,
-# as round unknown.
+# --round <n> is an 8th field, after the reason (empty on a fixed row); a row without it still reads, as
+# round unknown (internal/report/moved_checks_test.go).
 check "--round 2 on a fixed row appends 8 fields: an empty reason, then 2" "8|fixed	codex		2" \
   "$(sw log-finding --reviewer codex --round 2 k o/r#94 t >/dev/null; tail -1 "${F}" | awk -F'\t' '{print NF}')|$(tail -1 "${F}" | cut -f5-)"
 check "--round 1 after --declined nit keeps the reason in field 7" "declined	codex	nit	1" \
   "$(sw log-finding --round 1 --declined nit --reviewer codex k o/r#94 t >/dev/null; tail -1 "${F}" | cut -f5-)"
-check "a row without --round and one with it both read, the first as round unknown" "('fixed', '')|('fixed', '2')" \
-  "$(SWARM_FINDING_REVIEWERS=codex python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from report import finding_rows
-print("|".join(str((f[4], f[7])) for f in finding_rows(sys.argv[2], width=8) if f[2] == "o/r#94" and f[4] == "fixed"))' \
-    "$(dirname "${SWARM}")/lib" "${F}")"
 for r in "" x -1 1.5 1000; do
   check "--round '${r}' is refused" "refused" "$(refused --round "${r}" k o/r#94 t)"
 done
@@ -91,14 +87,8 @@ long="$(printf 'b%.0s' {1..250})"
 sw log-finding --declined wrong --because "$(printf 'one\ttwo\nthree\r')${long}" --round 1 k o/r#94 t >/dev/null
 check "a --because with tabs, newlines and 250 more characters stores 9 fields, flattened and cut at 200" \
   "9|$(printf 'one two three %s' "${long:0:186}")" "$(tail -1 "${F}" | awk -F'\t' '{print NF "|" $9}')"
-# A 9-field row reads exactly as its 8-field twin: finding_rows and next's idle block stop at 8.
-check "finding_rows reads a 9-field row as its 8-field twin" "True|('fixed', 'declined')" \
-  "$(SWARM_FINDING_REVIEWERS=codex python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from report import finding_rows
-a = sys.argv[2].split("\t"); b = a + ["the builder says so"]
-open(sys.argv[3] + "/8.tsv", "w").write("\t".join(a) + "\n"); open(sys.argv[3] + "/9.tsv", "w").write("\t".join(b) + "\n")
-r8, r9 = (finding_rows(sys.argv[3] + p, width=w) for p, w in (("/8.tsv", 8), ("/9.tsv", 8)))
-print(str(len(a) == 8 and r8 == r9 and len(r8) == 1 and finding_rows(sys.argv[3] + "/8.tsv") == finding_rows(sys.argv[3] + "/9.tsv")) + "|" + str(("fixed", r9[0][4])))' \
-    "$(dirname "${SWARM}")/lib" "$(date +%F)"$'\tk\to/r#96\tt\tdeclined\tcodex\tnit\t2' "${dir}")"
+# A 9-field row reads exactly as its 8-field twin: next's idle block stops at 8, and so does the findings
+# reader (internal/report/moved_checks_test.go).
 # oosf <dir> — the finding lines of `swarm.sh next` for a project at <dir>, whose board has no story, so
 # next prints its idle block. gh and herdr fail, as the project has no origin to read.
 mkdir -p "${dir}/stub"; printf '#!/bin/sh\nexit 1\n' > "${dir}/stub/gh"; cp "${dir}/stub/gh" "${dir}/stub/herdr"

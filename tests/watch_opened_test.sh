@@ -80,15 +80,17 @@ prs() {
 }
 prs
 seen="${p}/.swarm/state/watch-seen"; EV="${p}/.swarm/events.tsv"
-# ev_rows <command> <key> — each events.tsv line for <command>: its target, outcome() and the field <key>,
-# |-separated, read with bin/lib/events_outcome.py.
+# ev_rows <command> <key> — each events.tsv line for <command>: its target, its outcome (column 5 up
+# to its first " ~~ ") and the field <key> of the k=v words after it, |-separated.
 ev_rows() {
   python3 -I -c '
-import sys; sys.path.insert(0, sys.argv[1]); from events_outcome import fields, outcome
-for l in open(sys.argv[2], encoding="utf-8"):
+import sys
+for l in open(sys.argv[1], encoding="utf-8"):
     r = l.rstrip("\n").split("\t")
-    if len(r) == 5 and r[1] == sys.argv[3]: print("|".join([r[2], outcome(r), fields(r).get(sys.argv[4], "")]))' \
-    "${SWARM%/*}/lib" "${EV}" "$1" "$2" 2>/dev/null || true
+    if len(r) == 5 and r[1] == sys.argv[2]:
+        outcome, _, tail = r[4].partition(" ~~ ")
+        print("|".join([r[2], outcome, dict(w.partition("=")[::2] for w in tail.split()).get(sys.argv[3], "")]))' \
+    "${EV}" "$1" "$2" 2>/dev/null || true
 }
 opened_events() { ev_rows pr-opened url; }
 # unsee <n> — drop watch-seen's opened line for PR #<n>, which only a wrong earlier watch wrote, so the

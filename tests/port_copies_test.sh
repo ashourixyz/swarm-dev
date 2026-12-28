@@ -14,12 +14,15 @@
 #           file and tests/port_sites_test.sh are left out: their sites are scanner fixtures that import
 #           the stand-in modules of trees of their own. A .py file a test writes is not read, and a test
 #           that only copies or reads a module's file (lint_test.sh copies clock.py) is not counted.
+#   kept    a module no py, site, script or test importer needs, whose file stays because Go compare tests
+#           still run it. The importer is the slug of the story that deletes the file.
 # A site or script line in a comment, or inside another heredoc's body (text written to a file, such as
 # outcome_scan_test.sh's fixtures for its scanner), is not counted: nothing runs it there.
 # A module's own file is no importer of it; what a module imports in turn is that module's own py row.
 # It fails, naming the module and the importer, on an importer with no row, on a row whose importer no
-# longer imports its module, on each row of a module whose bin/lib/<module>.py is gone, and on a module
-# file with no row left. It fails on a row it cannot read too. Files are listed by a walk of the
+# longer imports its module (a kept row names no importer), on each row of a module whose
+# bin/lib/<module>.py is gone, and on a module file with no row left. It fails on a row it cannot read
+# too. Files are listed by a walk of the
 # folders, not git, so it runs the same on a copy without .git.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -40,7 +43,7 @@ import ast, os, re, sys
 root = sys.argv[1]
 LIST = "docs/port/copies.tsv"
 MODULES = ("clock", "events_outcome", "report", "touches_rows", "gh_cache")
-KINDS = ("py", "site", "script", "test")
+KINDS = ("py", "site", "script", "test", "kept")
 FIXTURES = ("tests/port_copies_test.sh", "tests/port_sites_test.sh")
 
 # A python3 word that is a command, then its flags, then -c and a quoted body or - and a heredoc. The
@@ -198,7 +201,7 @@ if read(LIST) is None:
 for mod, imp, kind in sorted(found - set(rows)):
     problems.append(f"{imp} imports {mod} ({kind}), and {LIST} has no row for it; add the row {mod + chr(9) + imp + chr(9) + kind!r}")
 for (mod, imp, kind), n in sorted(rows.items(), key=lambda r: r[1]):
-    if (mod, imp, kind) not in found:
+    if kind != "kept" and (mod, imp, kind) not in found:
         problems.append(f"{LIST}:{n}: {imp} no longer imports {mod} ({kind}); delete the row")
 for (mod, imp, kind), n in sorted(rows.items(), key=lambda r: r[1]):
     if not os.path.isfile(os.path.join(lib, mod + ".py")):
@@ -256,6 +259,12 @@ touch "${t}/bin/lib/clock.py"
 printf "${HEAD_ROW}" > "${t}/docs/port/copies.tsv"
 check "a module file left with no importer and no row is named" \
   "bin/lib/clock.py has no row in docs/port/copies.tsv, so nothing is left importing it; delete the copy, or add the row of what still imports it" \
+  "$(scan "${t}")"
+printf 'clock\tsome-story\tkept\n' >> "${t}/docs/port/copies.tsv"
+check "a kept row, naming the story that deletes the file, stands for a module with no importer" "" "$(scan "${t}")"
+rm "${t}/bin/lib/clock.py"
+check "a kept row whose module's file is gone is named" \
+  "docs/port/copies.tsv:2: bin/lib/clock.py is gone, but its row for some-story (kept) remains; port that importer before the copy goes" \
   "$(scan "${t}")"
 
 [[ ${fails} -eq 0 ]] || exit 1
