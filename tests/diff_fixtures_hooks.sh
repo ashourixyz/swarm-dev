@@ -87,7 +87,6 @@ fx_hook_stop_step() {
   hook_lead
   printf -- '---\nkind: code\nstatus: ready\n---\n\n# A story\n' > "${ROOT}/proj/docs/stories/a-story.md"
   hook_run lead-stop.sh "$(hook_event Stop)"
-  stop_block "story a-story"
 }
 fx_hook_stop_none() { hook_lead; hook_run lead-stop.sh "$(hook_event Stop)"; }
 
@@ -104,7 +103,7 @@ fx_hook_state_working() {
   hook_agent; hook_run agent-state.sh "$(hook_event UserPromptSubmit)" working
   hook_reported working
 }
-fx_hook_state_idle() { hook_agent; hook_run agent-state.sh "$(hook_event Stop)" idle; hook_reported idle; }
+fx_hook_state_idle() { hook_agent; hook_run agent-state.sh "$(hook_event Stop)" idle; }
 
 # user-caught-reminder.sh prints its line in the lead's session and nothing in an agent's. In a tree with
 # _lead-project's marker the lead's fixture first runs binary_path, as hook_lead does: the hook

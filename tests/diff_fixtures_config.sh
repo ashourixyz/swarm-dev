@@ -58,10 +58,10 @@ fx_config_body() {
   FX_EXPECT="merge = agent    (config)"
   if tree_runs "${TREE}" config; then
     local bin; bin="$(config_bin)"
-    FX_CMD=(bash -c 'out="$(env -i PATH="$PATH" SWARMDEV_HOME="$1" SWARMDEV_PROJECT="$2" SWARMDEV_BOARD="$2/docs" \
-      SWARMDEV_CFG_board_dir="$2/docs" SWARMDEV_SRC_board_dir=default SWARMDEV_CFG_repos_dir="$2/.." SWARMDEV_SRC_repos_dir=default \
-      SWARMDEV_CFG_merge=agent SWARMDEV_SRC_merge=config "${@:3}" 2> /dev/null)" || exit 1
-      while IFS= read -r l; do [[ "${l}" != "merge = "* ]] || printf "%s\n" "${l}"; done <<< "${out}"' _ "${TREE}" "${ROOT}/body" "${bin}" config)
+    FX_CMD=(bash -c 'out="$(env -i PATH="$PATH" SWARMDEV_HOME="$2" SWARMDEV_PROJECT="$3" SWARMDEV_BOARD="$3/docs" \
+      SWARMDEV_CFG_board_dir="$3/docs" SWARMDEV_SRC_board_dir=default SWARMDEV_CFG_repos_dir="$3/.." SWARMDEV_SRC_repos_dir=default \
+      SWARMDEV_CFG_merge=agent SWARMDEV_SRC_merge=config "$1" config 2> /dev/null)" || exit 1
+      while IFS= read -r l; do [[ "${l}" != "merge = "* ]] || printf "%s\n" "${l}"; done <<< "${out}"' _ "${bin}" "${TREE}" "${ROOT}/body")
   else
     FX_CMD=(printf '%s\n' "${FX_EXPECT}")
   fi
