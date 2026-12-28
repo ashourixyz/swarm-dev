@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// restoreEnvRecord is testdata/restore_env.json: what the .py RestoreText writes did, run once by
+// restoreEnvRecord is testdata/restore_env.json: what the .py an agent's restore ran before _restore did, run once by
 // python3 -I (3.9, macOS) before the port with /usr/bin/env -0 as its program, over lists.txt's lines
-// as they were then. Each case has the Restore RestoreText was given, the pane's environment, the
+// as they were then. Each case has the Restore that .py was made from, the pane's environment, the
 // terminal on stdin ("" for /dev/null) and the environment env printed, sorted. Every case sets a
 // UTF-8 LANG, as python3 adds an LC_CTYPE of its own in a C locale. Files is what the run of the case
 // with Zdotdir as its own left there. NotOwned and HoldsMore are its stderr, exit 1 each, with a symlink

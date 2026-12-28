@@ -107,7 +107,7 @@ func (s *scene) deps() Deps {
 	versions := filepath.Join(s.dir, "versions")
 	return Deps{
 		Store: store.Files{}, AgentsLog: filepath.Join(s.dir, "agents.tsv"), ResumeDir: filepath.Join(s.dir, "resume"),
-		VersionsDir: versions, Home: "/plugin/2", Stderr: &s.stderr,
+		Binary: "/plugin/2/swarm", VersionsDir: versions, Home: "/plugin/2", Stderr: &s.stderr,
 		Now:    func() time.Time { return s.now },
 		Nap:    func(sec float64) error { s.now = s.now.Add(time.Duration(sec * float64(time.Second))); return nil },
 		Scaled: func(sec float64) (time.Duration, error) { return time.Duration(sec * float64(time.Second)), nil },
@@ -300,7 +300,7 @@ func TestOneRecordedSession(t *testing.T) {
 			o := s.one()
 			eq(t, "why", "", o.Why)
 			eq(t, "stderr", c.line, s.stderr.String())
-			eq(t, "resume file", 1, s.count("resume-file a r-1 FOO python3 -I "+s.dir+"/resume/r-1.py claude --resume "+c.session+" --model opus"))
+			eq(t, "resume file", 1, s.count("resume-file a r-1 FOO env /plugin/2/swarm _restore "+s.dir+"/resume/r-1.restore claude --resume "+c.session+" --model opus"))
 			eq(t, "start", 1, s.count("start a w:1 60000 --resume "+c.session+" --model opus"))
 		})
 	}
@@ -437,7 +437,7 @@ func TestOneResumes(t *testing.T) {
 	o := s.one()
 	eq(t, "outcome", Outcome{}, o)
 	want := []string{
-		"resume-file a s-1 FOO python3 -I " + s.dir + "/resume/s-1.py claude --resume s-1 --model opus",
+		"resume-file a s-1 FOO env /plugin/2/swarm _restore " + s.dir + "/resume/s-1.restore claude --resume s-1 --model opus",
 		"hint a " + resumeHint, "keys w:1", "clean-env w:1", "start a w:1 60000 --resume s-1 --model opus",
 		"report w:1 s-1", "hint a ",
 	}
@@ -535,8 +535,8 @@ func TestOneFailuresAfterTheHint(t *testing.T) {
 		name, why, hint string
 		set             func(s *scene)
 	}{
-		{"resume file", "a: could not write its restore wrapper in /r", "",
-			func(s *scene) { s.fileErr = errors.New("a: could not write its restore wrapper in /r") }},
+		{"resume file", "a: could not write its resume files in /r", "",
+			func(s *scene) { s.fileErr = errors.New("a: could not write its resume files in /r") }},
 		{"clean env", "a: the pane's shell did not take the agent's environment: no pane w:1", resumeHint,
 			func(s *scene) { s.cleanOut = "no pane w:1" }},
 		{"start", "a: herdr could not start it again (pane gone", resumeHint,

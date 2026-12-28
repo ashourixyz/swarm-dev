@@ -1,76 +1,11 @@
 package agentenv
 
 import (
-	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 )
 
-// restoreCase is one wrapper bash's resume_file wrote, recorded in testdata/restore.json with the
-// values it was given.
-type restoreCase struct {
-	Case    string `json:"case"`
-	Names   string `json:"names"`
-	Project string `json:"project"`
-	Resume  string `json:"resume"`
-	Shell   string `json:"shell"`
-	Zdotdir string `json:"zdotdir"`
-	Name    string `json:"name"`
-	GhLog   string `json:"gh_log"`
-	GhShim  string `json:"gh_shim"`
-	Want    string `json:"want"`
-}
-
-// TestRestoreTextIsResumeFiles: testdata/restore.json holds the .py bash's resume_file wrote (its
-// Python's f-string, before the port), with lists.txt's lines as they were then, for a plain case; a
-// path with both quote kinds, a backslash, a space and a non-ASCII letter, a name with a dot and no
-// story names; and a path with an apostrophe alone (repr's other quote), control characters, and
-// printable and unprintable non-ASCII. RestoreText gives each byte for byte.
-func TestRestoreTextIsResumeFiles(t *testing.T) {
-	raw, err := os.ReadFile("testdata/restore.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rec struct {
-		Lists string        `json:"lists"`
-		Cases []restoreCase `json:"cases"`
-	}
-	if err := json.Unmarshal(raw, &rec); err != nil {
-		t.Fatal(err)
-	}
-	l, err := agentenvParse(rec.Lists)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rec.Cases) != 3 {
-		t.Fatalf("testdata/restore.json holds %d cases, want 3", len(rec.Cases))
-	}
-	for _, c := range rec.Cases {
-		got := l.RestoreText(Restore{Names: c.Names, Project: c.Project, Resume: c.Resume, Shell: c.Shell,
-			Zdotdir: c.Zdotdir, Name: c.Name, GhLog: c.GhLog, GhShim: c.GhShim})
-		if got == c.Want {
-			continue
-		}
-		g, w := strings.Split(got, "\n"), strings.Split(c.Want, "\n")
-		for i := range max(len(g), len(w)) {
-			if i >= len(g) || i >= len(w) || g[i] != w[i] {
-				t.Errorf("%s: line %d is\n%q\nwant\n%q", c.Case, i+1, restoreLine(g, i), restoreLine(w, i))
-				break
-			}
-		}
-	}
-}
-
-// restoreLine is lines[i], or a note that there is none.
-func restoreLine(lines []string, i int) string {
-	if i < len(lines) {
-		return lines[i]
-	}
-	return "(no such line)"
-}
-
-// TestKeep: the names a wrapper keeps are HERDR_ENV, the pane's, AGENT_ENV's and the story's, sorted,
+// TestKeep: the names a restore keeps are HERDR_ENV, the pane's, AGENT_ENV's and the story's, sorted,
 // each once, and its prefixes AGENT_PREFIXES'.
 func TestKeep(t *testing.T) {
 	l := Lists{AgentEnv: []string{"PATH", "HOME"}, AgentPrefixes: []string{"LC_", "SWARM_"}, HerdrPaneEnv: []string{"HERDR_PANE_ID"}}
@@ -80,18 +15,6 @@ func TestKeep(t *testing.T) {
 	}
 	if strings.Join(prefixes, " ") != "LC_ SWARM_" {
 		t.Errorf("Keep's prefixes = %q, want LC_ SWARM_", prefixes)
-	}
-}
-
-// TestRestoreTuple: a tuple of none, one and two items, as Python's repr writes each.
-func TestRestoreTuple(t *testing.T) {
-	for _, c := range []struct {
-		items []string
-		want  string
-	}{{nil, "()"}, {[]string{"LC_"}, "('LC_',)"}, {[]string{"LC_", "it's"}, `('LC_', "it's")`}} {
-		if got := restoreTuple(c.items); got != c.want {
-			t.Errorf("restoreTuple(%q) = %s, want %s", c.items, got, c.want)
-		}
 	}
 }
 
@@ -117,6 +40,9 @@ func TestResumeRefusal(t *testing.T) {
 		{"a DEL after an option", []string{"python3", "--model", "a\x7f"}, "--model has a control character"},
 		{"a C1 control", []string{"python3", "--x", "a\u0085"}, "--x has a control character"},
 		{"the first rule broken wins", []string{"python3", "--a", "b\x01", "c'"}, "--a has a control character"},
+		{"a path first", []string{"/plug/swarm", "_restore"}, "/plug/swarm is a path, and the first word must be a plain command name"},
+		{"a relative path first", []string{"./swarm"}, "./swarm is a path, and the first word must be a plain command name"},
+		{"a path second", []string{"env", "/plug/swarm"}, ""},
 		{"printable non-ASCII is taken", []string{"python3", "/r/é 日本/s.py", "--model", "opus"}, ""},
 	} {
 		if got := ResumeRefusal(c.args); got != c.want {

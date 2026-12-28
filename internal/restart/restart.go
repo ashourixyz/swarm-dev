@@ -395,7 +395,7 @@ func (d Deps) start(ctx context.Context, slug string, b restartBuilder) error {
 	if argv := d.ResumeDir + "/" + b.session + restartArgv; !manual && b.kind == restartClaude && b.session != restartNoSession && d.FM.Store.IsFile(argv) {
 		id, ok := Session(d.FM.Store, d.ResumeDir, b.session)
 		if !ok {
-			return errors.New(restartDie + argv + " is not a resume command swarm.sh wrote (python3 -I <wrapper> claude --resume <session> ...)" + restartNothing)
+			return errors.New(restartDie + argv + " is not a resume command swarm.sh wrote (env <binary> _restore <data file> claude --resume <session> ...)" + restartNothing)
 		}
 		if d.Took(id) {
 			resume = id

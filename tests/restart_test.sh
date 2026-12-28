@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # restart_test.sh — swarm.sh restart <slug>: for a started story whose builder herdr no longer lists, it
 # starts one builder in the story's worktree, on its branch, in its tab (the epic's, or a one-off's own).
-# With a resume command recorded for the builder's last Claude session it reopens that session; with
+# With a resume command recorded for the builder's last Claude session, in the binary's form or the older
+# python3 one, it reopens that session, though the binary it names is gone; with
 # none it starts a fresh builder on the last model with a handover brief. It refuses, starting nothing
 # and saying why, while the builder is listed, with no worktree, with a .step-up marker, for kind:
 # lead, once its PR merged, off its branch, and when herdr refuses its resume command. Its restart line moves neither build_started nor review_round, and the lead's next poll after
@@ -87,7 +88,7 @@ for s in e1 o1 k1 u1 l1 m1 b1 r1 c1 w1 y1 g1 h1 k3 m3 pf pr mm1 ms1; do printf '
 # e1's build: started, a findings round sent, its review agent closed, its builder's pane gone.
 printf '%s\n' $'2026-10-01T09:00:00Z\tstory\te1\tw:1\tok' $'2026-10-01T09:30:00Z\ttell:findings\te1\tw:1\tok' \
   $'2026-10-01T09:40:00Z\tclose\te1\tw:1\tok' $'2026-10-01T09:00:00Z\tstory\to1\tw:1\tok' > "${P}/.swarm/events.tsv"
-# e1's last session left the resume command resume_file writes; o1's left none.
+# e1's last session left a resume command in the older python3 form, which restart still reads; o1's left none.
 R="${CLAUDE_CONFIG_DIR}/swarm-dev/resume"; mkdir -p "${R}"
 # c1's builder ran /clear: hooks/agent-state.sh moved its command's --resume to the new session sess-c1b.
 # w1's session never took its brief: its command is on file, its log holds no prompt.
@@ -151,6 +152,28 @@ out="$(run restart c1)" && rc=0 || rc=$?
 check "restart c1 succeeds" "0" "${rc}"
 check "it reopens the session /clear moved it to" "yes|restart c1 ok (resumed session sess-c1b)" \
   "$(has "--resume sess-c1b --model sonnet" "$(grep '^agent start c1' "${ROOT}/herdr.log")" | cut -c1-3)|$(last_event)"
+
+# --- a session whose resume command is in the binary's form: found and reopened by it, then with the binary
+# it names gone, as when Claude Code has removed that plugin version. herdr's restore of that pane
+# fails, and restart is the way back.
+story bf1 "kind: code"
+"${GIT[@]}" -C "${P}" add -A && "${GIT[@]}" -C "${P}" commit -qm bf1 && "${GIT[@]}" -C "${P}" push -q origin main
+"${GIT[@]}" -C "${P}" worktree add -q -b story/bf1 "${ROOT}/proj-wt/bf1" origin/main
+printf '2026-10-01\tcode\tbf1\tclaude\tsonnet\thigh\tsess-bf1\n' >> "${P}/.swarm/agents.tsv"
+echo '{"type":"user","message":{"role":"user","content":"Implement the story."}}' > "${CLAUDE_PROJECTS_DIR}/p/sess-bf1.jsonl"
+OLD_BIN="${ROOT}/plugin-old/swarm"; mkdir -p "${ROOT}/plugin-old"; printf '#!/bin/sh\nexit 1\n' > "${OLD_BIN}"; chmod +x "${OLD_BIN}"
+printf '%s\n' env "${OLD_BIN}" _restore "${R}/sess-bf1.restore" claude --resume sess-bf1 --model sonnet --effort high --permission-mode auto > "${R}/sess-bf1.argv"
+for state in "" ", its binary gone"; do
+  [[ -z "${state}" ]] || rm -r "${ROOT}/plugin-old"
+  sed -i.bak '/^bf1 /d' "${ROOT}/agents" && rm "${ROOT}/agents.bak"   # its pane is gone (again)
+  : > "${ROOT}/herdr.log"
+  out="$(run restart bf1)" && rc=0 || rc=$?
+  check "restart of a builder whose command is in the binary's form${state}: its session is reopened with its flags" \
+    "0|--resume sess-bf1 --model sonnet --effort high --permission-mode auto|restart bf1 ok (resumed session sess-bf1)" \
+    "${rc}|$(sed -n 's/^agent start bf1 .* -- //p' "${ROOT}/herdr.log")|$(last_event)"
+  check "and its command is reported to herdr as it stands${state}" "yes" \
+    "$(has "--agent-session-id sess-bf1 -- env ${OLD_BIN} _restore ${R}/sess-bf1.restore claude --resume sess-bf1 --model sonnet" "$(cat "${ROOT}/herdr.log")")"
+done
 
 # --- a session whose brief never landed: a fresh builder, with the brief.
 : > "${ROOT}/herdr.log"

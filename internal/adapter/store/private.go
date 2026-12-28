@@ -23,8 +23,8 @@ var privateGap = func(string) {}
 var privateDirGap = func(string) {}
 
 // MakePrivateDir makes the folder path at 0700, then sets it to 0700, so a umask that takes the
-// owner's bits (0277) leaves it 0700 too, as os.mkdir(z, 0o700) and os.chmod do in agents.sh's
-// restore wrapper. A real folder already at path is kept and set to 0700, as mkdir -p keeps one.
+// owner's bits (0277) leaves it 0700 too, as os.mkdir(z, 0o700) and os.chmod did in agents.sh's
+// old restore wrapper. A real folder already at path is kept and set to 0700, as mkdir -p keeps one.
 // It makes no parent. It fails with the os error when the parent is missing, and with an error
 // wrapping fs.ErrExist when a file or symlink is at path, which it leaves as it was.
 // A umask that takes the owner's read bit (0400) fails the open below with the os error; no
