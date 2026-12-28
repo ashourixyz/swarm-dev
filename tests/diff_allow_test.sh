@@ -190,13 +190,13 @@ else bad "a stray file added on a copy is red" "exit ${rc}"; fi
 # start, one removed, the last line's newline dropped), stderr (the second of two x lines removed, which
 # the hunk must name by the line before it), the exit code, the files (one new, one
 # empty, one deleted, and one whose last line, with no newline on either side, changed) and the gh
-# calls; and status calls gh once more (its line in dispatch's ported path, which stays in bash).
+# calls; and status calls gh once more (its line in dispatch, before the binary takes swarm.sh's place).
 # That call is bash's own, so no gh-calls.tsv line: only what the binary starts gets the gh shim.
 probe 'printf "head\nkeep\nold\nx\nx\nend\n"; printf "a\nx\nb\nx\n" >&2; printf "k1\nk2" > kept; echo gone > gone; exit 0' \
   'printf "first\nhead\nkeep\nnew\nx\nend"; printf "a\nx\nb\n" >&2; printf "k1\nK2" > kept; echo n > made; : > empty; gh api extra > /dev/null 2>&1; exit 3'
-STATUS_ARM='      status) binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
+STATUS_ARM='      status) binary_exec status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
 cp "${B}/bin/swarm.sh" "${ROOT}/swarm.sh.orig"
-DR_OLD="${STATUS_ARM}" DR_NEW="${STATUS_ARM% ;;}; gh api extra > /dev/null 2>&1 || true ;;" perl -pi -e 's/\Q$ENV{DR_OLD}\E/$ENV{DR_NEW}/' "${B}/bin/swarm.sh"
+DR_OLD="${STATUS_ARM}" DR_NEW="      status) gh api extra > /dev/null 2>&1 || true; ${STATUS_ARM#*) }" perl -pi -e 's/\Q$ENV{DR_OLD}\E/$ENV{DR_NEW}/' "${B}/bin/swarm.sh"
 grep -qF 'gh api extra' "${B}/bin/swarm.sh" || { echo "FAIL status's dispatch line is not in bin/swarm.sh"; exit 1; }
 if run 1 --draft "${A}" "${B}" probe status > "${ROOT}/why"; then
   awk '/^DIFF /{p=0} /^## /{p=1} p' "${ROOT}/out" > "${ROOT}/draft"

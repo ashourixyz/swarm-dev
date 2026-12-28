@@ -14,8 +14,8 @@ const findingsGoalArgs = 5
 const findingsGoalSetting = "goal"
 
 func init() {
-	// bash's findings_goal (bin/lib/build.sh), which tell's `swarm.sh _findings-goal` runs through
-	// bin/swarm.sh's dispatch, runs it with reply_sentence as <reply>.
+	// tell's `swarm.sh _findings-goal` runs it through bin/swarm.sh's dispatch, which adds reply_sentence
+	// as <reply>.
 	register("_findings-goal", entry{needsFrame: true, run: func(c *call) int {
 		signalsKeepBackground()
 		return findingsGoal(c)

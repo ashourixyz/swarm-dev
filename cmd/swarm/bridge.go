@@ -196,8 +196,8 @@ func (c *call) bridgeWith(v bridgeVars) *call {
 // bridgeLast runs run on a copy of c whose stderr also goes to a buffer, and gives run's exit code and
 // the last line of that stderr that starts "swarm: ", less the prefix, as tell_queue_send reads its
 // child's why (bin/lib/agents.sh); empty with none. run is a bridge form (swarm, bridgeFor) on the
-// call it is given, so a bridged rule's die comes back for the caller to make its own die-file line
-// (dieQuiet), since the nested swarm.sh writes no die file of this run. stderr still passes through.
+// call it is given, so a bridged rule's die comes back for the caller to keep as its own die line
+// (dieQuiet), since the nested swarm.sh keeps none for this run. stderr still passes through.
 func (c *call) bridgeLast(run func(*call) int) (int, string) {
 	tail := &bridgeTail{}
 	w := *c
@@ -242,7 +242,7 @@ func (t *bridgeTail) last() string {
 
 // bridgeDetach is how bridgeStart starts a run: where its stdout and stderr go, and whether it gets a
 // session or a process group of its own. The zero value is tell_queue_later's &: both streams on
-// /dev/null, no session and no group of its own.
+// /dev/null, no session and no group of its own, INT and QUIT ignored.
 type bridgeDetach struct {
 	out     string // the file both streams go to, as `> out 2>&1`; empty is /dev/null
 	replace bool   // out is emptied first, as > does; else it is appended to, as >> does
@@ -278,6 +278,10 @@ func bridgeExited(pid int) (int, bool) {
 // catch of them.
 const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 
+// bridgeJob is the same for a start with neither a session nor a group of its own: INT and QUIT ignored, as
+// tell_queue_later's & left them, so a Ctrl-C that ends the tell leaves the queue's check running.
+const bridgeJob = `trap '' INT QUIT; exec "$@"`
+
 // bridgeStart starts `bash <home>/bin/swarm.sh <command> <args>` detached, as tell_queue_later's & does
 // (bin/lib/agents.sh), and with d's file and session as main_red_fix's and review_restart's `nohup
 // python3 ... os.setsid()` starts do (bin/lib/lifecycle.sh). It is wired as bridgeWire wires a run, with
@@ -289,7 +293,8 @@ const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 // cannot start, and then nothing runs. With d.group it is its group's id. A goroutine of its own
 // waits for it, so it leaves no zombie, and with d.exit keeps its exit code (bridgeExited).
 // With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
-// (bridgeNohup), or with the signals d.nohup leaves it; without, it holds the signals this process has.
+// (bridgeNohup), or with the signals d.nohup leaves it. With d.group alone it holds the signals this process
+// has, and with neither it has INT and QUIT ignored (bridgeJob).
 // It starts in d.dir, or in this process's folder when d.dir is empty. The call's bridgeBashPath names bash
 // by its path on PATH here too, as bridgeWire does.
 func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
@@ -298,11 +303,16 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 	}
 	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
 	cmd := exec.Command("bash", append([]string{script, command}, args...)...)
-	if d.session {
-		form := bridgeNohup
-		if d.nohup != "" {
-			form = d.nohup
-		}
+	form := ""
+	switch {
+	case d.session && d.nohup != "":
+		form = d.nohup
+	case d.session:
+		form = bridgeNohup
+	case !d.group:
+		form = bridgeJob
+	}
+	if form != "" {
 		bash := "bash"
 		if p, err := exec.LookPath(bash); c.bridgeBashPath && err == nil {
 			bash = p
@@ -357,8 +367,8 @@ const bridgeOrphanForm = `trap '' HUP INT QUIT; log=$1; shift; "$@" > "$log" 2>&
 // close_when_idle's `nohup python3 ... os.setsid()` start did (bin/lib/lifecycle.sh): in a session apart
 // from this process's, HUP, INT and QUIT ignored, stdin on /dev/null and log emptied and given both its
 // streams. It gives the run's pid. The run is no child of this process, where bridgeStart's is: the sh
-// that forks it exits at once, as the swarm.sh that ran close_when_idle did. So the TERM bin/swarm.sh's
-// kill_tree sends every process under an interrupted command never reaches it. The session's id is the
+// that forks it exits at once, as the swarm.sh that ran close_when_idle did. So the TERM frameStop
+// (signals.go) sends every process under an interrupted command never reaches it. The session's id is the
 // sh's pid, not the run's. An error means nothing runs: the frame names no home, or sh could not start it.
 func (c *call) bridgeOrphan(log, dir, command string, args ...string) (int, error) {
 	if c.frame.home == "" {

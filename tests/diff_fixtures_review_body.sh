@@ -6,7 +6,7 @@
 # binary_run hands it, never through swarm.sh, whose own start runs awk (bin/swarm.sh's
 # SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar every program the bash review started. An
 # older tree runs bash's mark_review with its libraries sourced and binary_run's frame set as swarm.sh
-# sets it. Neither logs an events.tsv line, which swarm.sh's main writes. Its FX_EXPECT is the review:
+# sets it. Neither logs an events.tsv line, as a run through swarm.sh does. Its FX_EXPECT is the review:
 # line, which only a review that ran prints. diff_fixtures_review.sh's fixtures run review through
 # swarm.sh. reader_plugin_bin (diff_fixtures_plugin.sh) finds the tree's binary. diff_run.sh sources this
 # file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.

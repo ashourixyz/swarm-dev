@@ -8,7 +8,7 @@ package main
 // each pane read and Enter within resend.HerdrWait, the usage estimate within leadWaitUsageWait. The lock
 // is pidlock.Lead, and the signals come from leadSignals, never waitRun's signalsWaitCatch. The heads
 // pass's run memory (prqueue.Memory) is a Go value held for the run's life. swarm.sh execs the binary for
-// every wait (EXEC_PORTED), so the run holds .swarm/lead/pid under swarm.sh's own pid and name. The
+// every wait, so the run holds .swarm/lead/pid under swarm.sh's own pid and name. The
 // no-agent lines' review restart runs in-process too (no_agent.go, leadstart's Restart).
 
 import (
@@ -292,13 +292,13 @@ func (w *leadWaitWire) sleepsEnd() {
 }
 
 // entry runs an entry's run in-process, as its wrapper ran it in a $(...): with args and stdin, its
-// stdout kept, and its stderr to stderr, or the run's own when stderr is nil. The die and fields files
-// are the run's own, so a step that dies writes neither. It gives the stdout and the exit code.
+// stdout kept, and its stderr to stderr, or the run's own when stderr is nil. The die line and fields
+// are the run's own, so a step that dies keeps neither. It gives the stdout and the exit code.
 func (w *leadWaitWire) entry(run func(*call) int, stdin string, stderr io.Writer, args ...string) (string, int) {
 	var out bytes.Buffer
 	sub := *w.c
 	sub.args, sub.stdin, sub.stdout = args, strings.NewReader(stdin), &out
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	if stderr != nil {
 		sub.stderr = stderr
 	}
@@ -338,7 +338,7 @@ func (w *leadWaitWire) tick(held bool) int {
 	}
 	sub := *w.c
 	sub.args = args
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	return driveCmd(&sub, gh.Host{}, git.Repo{}, herdr.Runner{})
 }
 

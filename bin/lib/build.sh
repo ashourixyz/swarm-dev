@@ -1,16 +1,5 @@
 # shellcheck shell=bash
 
-# findings_goal <slug> <since> <goal-file> <from> — send the builder a fresh /goal mid-turn, once its findings
-# are taken up, so the goal drives the fix (sent after the turn, the judge would find it met at once): the
-# findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
-# once and costs one extra short turn, as a story's start does. send_goal's rules confirm it from entries newer
-# than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
-# <from> is who sent the tell, review or conductor, as tell read it for the header: the goal names the
-# review agent's findings, or the conductor's review findings, to match. The binary's _findings-goal
-# entry (cmd/swarm/findings_goal.go, internal/goal's Findings and Send) writes the goal file and sends it;
-# reply_sentence passes as its <reply>. bin/swarm.sh's dispatch runs this for `swarm.sh _findings-goal`.
-findings_goal() { binary_run _findings-goal "$1" "$2" "$3" "$4" "$(reply_sentence)"; }
-
 # guard_rule <waits> — the command forms hooks/merge-guard.sh passes, and a delete auto mode ran for a
 # builder with no permission prompt, for the review and conductor briefs; the builder's brief has it
 # through internal/brief's MergeRule. <waits> is the brief's own wait commands, with swarm.sh as the brief
@@ -126,7 +115,7 @@ goal_entry() {
 # mid-turn (findings_goal). It fails with nothing sent if it reads waiting (a dialog, where Enter could
 # approve what auto mode flagged) or neither. Each failure says the brief or the findings were
 # delivered, so they are not sent again. The binary's _send-goal entry (cmd/swarm/send_goal.go,
-# internal/goal's Send) does it all; its failure exits as die did, its line on stderr and in the die file.
+# internal/goal's Send) does it all; its failure exits as die does, its line on stderr.
 send_goal() {
   binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" || exit 1
 }
@@ -210,19 +199,15 @@ start_unclear() { binary_run _start-unclear "$1"; }
 # (cmd/swarm/start_retryable.go, internal/startretry's Retryable) decides.
 start_retryable() { binary_run _start-retryable "$@"; }
 
-# review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
-# build since the story's last build start (its `story` event), counted as the ladder counts them: a
+# review_rounds <slug> — "<round> <started>". <round> is the review round a story's PR is on: one more than the
+# findings rounds of its build since the story's last build start (its `story` event), counted as the ladder counts them: a
 # findings tell that is ok or that herdr sent (internal/tellrounds' FindingsTold), and a findings step-up (escalate's
 # `ok (findings-N: ...)`), whose brief carried the findings in place of a tell, and, which the ladder does
-# not count, a wording recheck refused with a full round due (review_rounds). A step-up or a
+# not count, a wording recheck refused with a full round due. A step-up or a
 # restarted builder (escalate, agent) keeps the same PR, so neither starts the count again, and nor
-# does a build started after a kept close (review_rounds). The binary's _review-round entry
-# (cmd/swarm/review_rounds.go, internal/review's Round) decides.
-review_round() { binary_run _review-round "$1"; }
-
-# review_rounds <slug> — "<round> <started>": review_round's round, and the round the newest review start
-# since the story's last build start began (an ok review-agent or review-agent:next line, each on the round
-# review_round gave then), or 0 with none. A review-agent:recheck refused with a full round due counts as
+# does a build started after a kept close. <started> is the round the newest review start
+# since the story's last build start began (an ok review-agent or review-agent:next line, each on the
+# <round> of then), or 0 with none. A review-agent:recheck refused with a full round due counts as
 # the findings round its wording nudge was not, once per round started (none counted since that start), so
 # the brief's --next after it runs. A story start that follows a kept close (close's kept line, then
 # that close's own line), with no later ok close, reset or drop line of the slug and no reconcile that

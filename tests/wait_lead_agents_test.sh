@@ -169,7 +169,7 @@ cutshort() {
   while [[ $# -gt 1 ]]; do printf '2026-10-29T00:01:00Z\t%s\t%s\t-\t%s\n' "$1" "${slug}" "$2" >> "${P}/.swarm/events.tsv"; shift 2; done
 }
 # Started again: a start that ran nothing on try 1; a command cut off in its nap after that try
-# (main_signal's interrupted line), whose PR comes from the brief though prs: still names an older one;
+# (its interrupted line), whose PR comes from the brief though prs: still names an older one;
 # a restart killed before its command logged a line, which still spends try 2.
 cutshort wlr-one review-agent:try "$(began 1)" review-agent "$(ran wlr-one 1)"
 cutshort wlr-cut prs=https://github.com/wl-owner/wlr-cut/pull/6 review-agent:try "$(began 1)" review-agent "$(ran wlr-cut 1)" review-agent interrupted

@@ -6,7 +6,7 @@
 # bin/swarm.sh's binary_run hands it, never through swarm.sh, whose own start runs awk (bin/swarm.sh's
 # SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar every program the bash reset and its writes
 # started. An older tree runs bash's reset_story with its libraries sourced and binary_run's frame set as
-# swarm.sh sets it. Neither logs an events.tsv line, which swarm.sh's main writes. Its FX_EXPECT is
+# swarm.sh sets it. Neither logs an events.tsv line, as a run through swarm.sh does. Its FX_EXPECT is
 # reset's line, which only a reset that ran prints. reader_plugin_bin (diff_fixtures_plugin.sh) finds the
 # tree's binary. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.

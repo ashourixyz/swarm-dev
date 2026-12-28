@@ -251,6 +251,7 @@ fx_close_conductor_unlisted() {
 # swarm.sh hands it (oc_frame, tests/diff_fixtures_outcomes_cmd.sh) and swarm.sh's gh shim first on its
 # PATH, its stderr and exit dropped and its stdout kept, so tests/nopy_list.txt can read its FX_EXPECT
 # line; on a tree without the marker, nothing, so two such trees match, as fx_pane_clear_body does.
+# A tree whose bash logs each command logs the frame's own swarm.sh close here, so that line is dropped.
 cl_body() {
   local runs="" bin="" line
   FX_CALLS=()
@@ -259,7 +260,7 @@ cl_body() {
     bin="$(moved_bin)"
     oc_frame "${ROOT}/close-frame.env" close
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/close-frame.env"
-    rm -f "${ROOT}/close-frame.env"
+    rm -f "${ROOT}/close-frame.env" "${P}/.swarm/events.tsv"
   fi
   # shellcheck disable=SC2016 # the inner bash expands its own arguments
   FX_CMD=(bash -c '[ -n "$1" ] || exit 0; PATH="$2/bin/gh-shim:${PATH}"; shift 2

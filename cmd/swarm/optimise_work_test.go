@@ -83,7 +83,7 @@ func TestOptimiseLeadShare(t *testing.T) {
 func TestOptimiseFileNoFix(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	st := &recordingStore{}
-	c := &call{stdout: &stdout, stderr: &stderr, frame: readFrame(handoff("", "")), store: st}
+	c := &call{stdout: &stdout, stderr: &stderr, frame: readFrame(handoff()), store: st}
 	found := []optimise.Finding{{Kind: optimise.KindLeadShare, What: "the lead worked 10 min"}}
 	if code := optFile(c, found, []int{1}, time.Now()); code != exitUsage || len(st.paths) != 0 ||
 		!strings.Contains(stderr.String(), "finding 1 has no fix to file") {

@@ -86,8 +86,8 @@ func TestReadOnlyIsSorted(t *testing.T) {
 	}
 }
 
-// If isReadOnly leaves bin/readonly/ unread, or takes a name there that bin/swarm.sh's glob does not, this
-// goes red.
+// If isReadOnly leaves bin/readonly/ unread, or takes a folder, a dot name or a README there for a command,
+// this goes red.
 func TestIsReadOnly(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, "bin", "readonly")

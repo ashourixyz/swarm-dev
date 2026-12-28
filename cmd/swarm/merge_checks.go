@@ -334,7 +334,7 @@ func (m *mergeRun) draft(context.Context) (string, bool) {
 	var out bytes.Buffer
 	sub := *m.c
 	sub.args, sub.stdout = []string{prReadyMerge, m.head, m.a.URL}, &out
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	code := prReady(&sub, mergeHost)
 	return strings.TrimRight(out.String(), "\n"), code == 0
 }

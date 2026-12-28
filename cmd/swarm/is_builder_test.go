@@ -9,7 +9,7 @@ import (
 // isBuilderFrame is a frame whose AGENTS_LOG is log and whose BUILDER_ROLES are bin/swarm.sh's.
 func isBuilderFrame(dir, log string) []string {
 	return []string{"PATH=/usr/bin", "SWARMDEV_HOME=" + dir, "SWARMDEV_PROJECT=" + dir, "SWARMDEV_BOARD=" + dir + "/docs",
-		"SWARMDEV_DIE_FILE=", "SWARMDEV_FIELDS_FILE=", "SWARMDEV_AGENTS_LOG=" + log,
+		"SWARMDEV_AGENTS_LOG=" + log,
 		"SWARMDEV_BUILDER_ROLES=code code-risky code-sonnet docs chore escalate verify"}
 }
 

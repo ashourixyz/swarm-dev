@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # binary_dispatch_test.sh — bin/swarm.sh's dispatch runs the binary for a command with a marker
-# bin/ported/<name> (is_ported, binary_run in bin/lib/binary.sh), inside the bash frame. It runs swarm.sh
+# bin/ported/<name> (is_ported, binary_exec in bin/lib/binary.sh), inside the bash frame. It runs swarm.sh
 # from a copy of the plugin with no .git, holding the marker bin/ported/wrapper-fixture, with SWARMDEV_BIN
 # naming a wrapper that logs each start and then runs make test's binary, and gh and go stubs first on
 # PATH that log any call and exit 1. From a project whose config sets board_dir and two other keys,
 # wrapper-fixture prints the project and the board, stdin, and each key's value and source as
-# `swarm.sh config` gives them. Its failure line and exit code, or with no line 'failed (exit <n>)', and
-# the fields it writes reach the command's events.tsv line, as a bash command's die and event_fields do.
+# `swarm.sh config` gives them, and it logs its events.tsv line (cmd/swarm/main_test.go has the rest of the
+# log's cases). A helper bash runs through binary_run logs none.
 # SWARM_FORBID_PROJECT naming the project refuses it before the binary starts. A name holding / or a
 # leading ., and a name with no marker, start it once under that name, which has no entry, so it prints
-# the usage (cmd/swarm/usage.txt), exits 2 and logs nothing. A caller's SWARMDEV_DIE_FILE,
-# SWARMDEV_FIELDS_FILE and SWARMDEV_CFG_ names never reach it, a logged command's or a read-only one's
-# (a second copy whose READ_ONLY_COMMANDS names wrapper-fixture). SWARMDEV_BIN a bare name runs the file
+# the usage (cmd/swarm/usage.txt), exits 2 and logs nothing. A caller's
+# SWARMDEV_CFG_ names never reach it. SWARMDEV_BIN a bare name runs the file
 # of that name in the cwd, as binary_find checked it, not one found on PATH. Every swarm.sh call first
 # starts the binary once as `_settings-load <copy>/bin/settings` (load_settings), before the dispatch;
 # the counts of the dispatch's starts leave that one out. With no binary to run, the command dies with
-# binary_find's line in load_settings, before main logs it, and with a binary that prints no settings it
+# binary_find's line in load_settings, before it can log a line, and with a binary that prints no settings it
 # dies naming that binary. Both stub logs stay empty.
 # Two forms: wrapper-fixture's Go form gets exactly its arguments, and its bash forms (a first argument
 # name or board-rel) reach the _name and _board-rel arms through the bridge (cmd/swarm/bridge.go), from
@@ -53,11 +52,11 @@
 # them, with SWARM_RESTART_READ_WAIT set too; never a caller's.
 # The merge fields: wrapper-fixture merge-fields prints MERGE_CI_SECONDS and MERGE_BASE_ROUNDS as bash holds
 # the bare constants, with SWARM_MERGE_CI_SECONDS set too; never a caller's.
-# The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
+# The exec in place: with a marker, wait-pr and watch run a stand-in binary in swarm.sh's
 # own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
 # and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
 # as they are. A die before the exec still runs that trap: wait-pr with no binary exits 2.
-# The exec'd run's name: with wait added to a copy's EXEC_PORTED, wait, wait-pr and watch run a Go
+# The exec'd run's name: wait, wait-pr and watch run a Go
 # stand-in whose ps line reads `swarm.sh <command> <arg>`, and _resend-busy over that ps list finds the
 # exec'd swarm.sh wait naming its agent and none for another. A binary run as swarm.sh, with no swarm.sh on
 # PATH, still starts _report-read's detached copy of itself (bridgeDetached) and prints its read.
@@ -103,11 +102,6 @@ mkdir -p "${T}/bin/ported/sub"
 : > "${T}/bin/ported/wrapper-fixture"; : > "${T}/bin/ported/sub/wrapper-fixture"; : > "${T}/bin/ported/.hidden"
 : > "${T}/bin/ported/_wrapper-fixture"
 check "the copy has no .git" no "$([[ -e "${T}/.git" ]] && echo yes || echo no)"
-# The same copy, but with wrapper-fixture read-only, so main runs it with no die file of its own.
-T2="${ROOT}/tree-ro"; cp -R "${T}" "${T2}"
-perl -pi -e 's/^READ_ONLY_COMMANDS="/READ_ONLY_COMMANDS="wrapper-fixture /' "${T2}/bin/swarm.sh"
-check "the read-only copy's READ_ONLY_COMMANDS names wrapper-fixture" 1 \
-  "$(grep -c '^READ_ONLY_COMMANDS="wrapper-fixture ' "${T2}/bin/swarm.sh" || true)"
 
 # The project: not a git repo, with board_dir and two other keys set.
 P="${ROOT}/proj"; mkdir -p "${P}/.claude/swarm" "${P}/board"
@@ -132,12 +126,11 @@ LOAD_START="start _settings-load"
 CONFIG_START="start config"
 starts() { if [[ -f "${LOGS}/wrap" ]]; then grep -cvx -e "${LOAD_START}" -e "${CONFIG_START}" "${LOGS}/wrap" || true; else echo 0; fi; }
 events() { if [[ -f "${EVENTS}" ]]; then grep -c '' "${EVENTS}"; else echo 0; fi; }
-# last_event <field> — the last events.tsv line's command (2), target (3), or its outcome's text (out)
-# and tail (tail), split at agents.sh's EVENT_SEP.
+# last_event <field> — the last events.tsv line's command (2), target (3), or its outcome's text (out).
 last_event() {
   local c t o
   IFS=$'\t' read -r _ c t _ o <<< "$(tail -1 "${EVENTS}")"
-  case "$1" in 2) echo "${c}" ;; 3) echo "${t}" ;; out) echo "${o%% ~~ *}" ;; tail) echo "${o#* ~~ }" ;; esac
+  case "$1" in 2) echo "${c}" ;; 3) echo "${t}" ;; out) echo "${o%% ~~ *}" ;; esac
 }
 : > "${ROOT}/stdin"
 
@@ -167,17 +160,6 @@ check "wrapper-fixture: each key's value and source, as config gives them" \
   "$(grep -v '^project = ' <<< "${config}" | LC_ALL=C sort)" "$(LC_ALL=C sort <<< "${settings}")"
 check "wrapper-fixture: the config's own lines are among them" 3 "$(grep -c "(${P}/.claude/swarm/config:[123])\$" <<< "${settings}" || true)"
 check "wrapper-fixture: logged as a command, ok" "wrapper-fixture|t1|ok" "$(last_event 2)|$(last_event 3)|$(last_event out)"
-
-# A failure with a line, and fields: the line is the outcome, and the fields follow it.
-n="$(events)"
-sw "${T}" -- wrapper-fixture t2 --field k=v --field two=a_b --fail 3 --line "it broke here"
-check "a failure with a line: exits 3" 3 "${rc}"
-check "a failure with a line: one events.tsv line" $((n + 1)) "$(events)"
-check "a failure with a line: the line is the outcome" "wrapper-fixture|t2|it broke here" "$(last_event 2)|$(last_event 3)|$(last_event out)"
-check "a failure with a line: the fields reach the line" "k=v two=a_b" "$(last_event tail | sed 's/ version=.*//')"
-sw "${T}" -- wrapper-fixture t3 --fail 3
-check "a failure with no line: exits 3" 3 "${rc}"
-check "a failure with no line: the outcome says the exit code" "t3|failed (exit 3)" "$(last_event 3)|$(last_event out)"
 
 # The board's place in the repo, as bash computes it (board_rel and BOARD_IN_REPO) and binary_run hands it
 # over: a board at the root (empty path, in the repo), in a subdirectory (docs/, in the repo) and outside
@@ -245,12 +227,12 @@ check "SWARMDEV_BIN a bare name: the cwd's file ran, for load_settings and the d
 rm -f "${P}/swarm" "${STUBS}/swarm"
 
 # No binary to run: the command dies with binary_find's line on stderr, in load_settings, which runs
-# before main logs a command, so events.tsv gains no line.
+# before the binary that logs a command, so events.tsv gains no line.
 n="$(events)"
 sw "${T}" "SWARMDEV_BIN=${ROOT}/none" -- wrapper-fixture t8
 check "no binary: fails" 1 "${rc}"
 check "no binary: says binary_find's line" "swarm: binary: SWARMDEV_BIN names '${ROOT}/none', which is not a file" "${err}"
-check "no binary: stops before main logs the command" "${n}" "$(events)"
+check "no binary: stops before the command is logged" "${n}" "$(events)"
 
 # A binary that is not this copy's, which prints one word for _settings-load: load_settings stops, naming it.
 printf '#!/bin/sh\necho hello\n' > "${ROOT}/wrap/other"; chmod +x "${ROOT}/wrap/other"
@@ -258,25 +240,10 @@ sw "${T}" "SWARMDEV_BIN=${ROOT}/wrap/other" -- config
 check "a binary that prints no settings: load_settings' line, exit 1" \
   "1|swarm: ${ROOT}/wrap/other _settings-load printed no settings: it is not this copy's swarm binary" "${rc}|${err}"
 
-# A caller's SWARMDEV_ names: its die file and fields file stay as they were, and its settings never
-# reach the binary, whether main logs the command or not.
-printf 'kept\n' > "${ROOT}/die"; printf 'kept=1\n' > "${ROOT}/fields"
-inherited=("SWARMDEV_DIE_FILE=${ROOT}/die" "SWARMDEV_FIELDS_FILE=${ROOT}/fields" SWARMDEV_CFG_stray=x SWARMDEV_SRC_stray=x
-  SWARMDEV_CFG_merge=stale SWARMDEV_SRC_merge=stale)
-n="$(events)"
-sw "${T}" "${inherited[@]}" -- wrapper-fixture t5 --field k=v --fail 3 --line "logged line"
-check "inherited, logged: exits 3" 3 "${rc}"
-check "inherited, logged: the line goes to events.tsv" "$((n + 1))|t5|logged line" "$(events)|$(last_event 3)|$(last_event out)"
-check "inherited, logged: the caller's die file is as it was" kept "$(cat "${ROOT}/die")"
-check "inherited, logged: the caller's fields file is as it was" kept=1 "$(cat "${ROOT}/fields")"
-check "inherited, logged: no stray setting reaches the binary" "" "$(grep 'stray' <<< "${out}" || true)"
-check "inherited, logged: merge is the config's" "$(grep '^merge = ' <<< "${config}")" "$(grep '^merge = ' <<< "${out}")"
-n="$(events)"
-sw "${T2}" "${inherited[@]}" -- wrapper-fixture t6 --field k=v --fail 3 --line "read-only line"
-check "inherited, read-only: exits 3" 3 "${rc}"
-check "inherited, read-only: nothing logged" "${n}" "$(events)"
-check "inherited, read-only: the caller's die file is as it was" kept "$(cat "${ROOT}/die")"
-check "inherited, read-only: the caller's fields file is as it was" kept=1 "$(cat "${ROOT}/fields")"
+# A caller's SWARMDEV_ names never reach the binary.
+sw "${T}" SWARMDEV_CFG_stray=x SWARMDEV_SRC_stray=x SWARMDEV_CFG_merge=stale SWARMDEV_SRC_merge=stale -- wrapper-fixture t5
+check "inherited: no stray setting reaches the binary" "0|" "${rc}|$(grep 'stray' <<< "${out}" || true)"
+check "inherited: merge is the config's" "$(grep '^merge = ' <<< "${config}")" "$(grep '^merge = ' <<< "${out}")"
 
 # Two forms. The Go form gets exactly its arguments, an empty last one too.
 sw "${T}" -- wrapper-fixture a 'b c' ''
@@ -522,7 +489,9 @@ sw "${T}" -- wrapper-fixture t-count
 check "backlog count: a binary_run of wrapper-fixture, outside the list, runs 0 _conductor, 0 _path-hash and starts 0 cksum" "0|0|0|0" \
   "${rc}|$(counts)"
 mark
+e="$(events)"
 sw "${T}" -- _frame-twice
+check "a helper bash runs through binary_run logs no events.tsv line, twice in one command here" "${e}" "$(events)"
 check "backlog count: two binary_runs of wrapper-fixture, each in its own \$(...), run 0 _conductor, 0 _path-hash and start 0 cksum" "0|0|0|0" \
   "${rc}|$(counts)"
 check "backlog count: both runs reached the binary, each with the name unset" "arg = one|arg = two|2" \
@@ -557,7 +526,7 @@ check "_path-hash: prints cksum's hash of the path and no newline, exits 0 and s
 check "_path-hash: logs no events.tsv line" "${e}" "$(events)"
 rm -f "${STUBS}/cksum"
 
-# The exec in place (binary_exec, EXEC_PORTED): with a marker, wait-pr and watch run a stand-in binary
+# The exec in place (binary_exec): with a marker, wait-pr and watch run a stand-in binary
 # that writes its pid, then waits until INT, TERM or HUP ends it with 71, 72 or 73. Every other entry
 # (load_settings' _settings-load) goes on to make test's binary. swarm.sh runs as the leader of a group of
 # its own (in_new_group), so its pid is the group's id.
@@ -613,7 +582,7 @@ rm -f "${T}/bin/ported/wait-pr"
 # `swarm.sh <command> [args]` as the readers that find a running swarm.sh command expect. A script
 # stand-in loses argv[0] to the kernel's #! handling, so this one is a Go program: for wait, wait-pr and
 # watch it writes its pid and waits for a TERM (exit 72); any other entry goes on to make test's binary.
-# A copy of the tree with the three markers runs all three; its EXEC_PORTED names wait twice, which changes nothing.
+# A copy of the tree with the three markers runs all three.
 NAME_SRC="${ROOT}/standin/main.go"; NAME_BIN="${ROOT}/wrap/standin"; mkdir -p "${ROOT}/standin"
 cat > "${NAME_SRC}" <<'EOF'
 package main
@@ -647,11 +616,10 @@ func main() {
 	}
 }
 EOF
-# A stand-in that does not build, or a copy whose EXEC_PORTED lacks wait, turns the cases below red.
+# A stand-in that does not build turns the cases below red.
 (cd "${ROOT}/standin" || exit 1 && go build -ldflags "-X main.real=${REAL_BIN} -X main.pidFile=${EXEC_PID}" -o "${NAME_BIN}" main.go) \
   || echo "exec name: the Go stand-in did not build"
 T3="${ROOT}/tree-wait"; cp -R "${T}" "${T3}"
-perl -pi -e 's/^EXEC_PORTED="/EXEC_PORTED="wait /' "${T3}/bin/swarm.sh"
 : > "${T3}/bin/ported/wait"; : > "${T3}/bin/ported/wait-pr"; : > "${T3}/bin/ported/watch"
 # name_start <command> <arg> — exec_start's form for the copy and the Go stand-in. Sets epid and spid.
 name_start() {

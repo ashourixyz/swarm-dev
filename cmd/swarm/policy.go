@@ -21,8 +21,8 @@ func init() {
 // policyCmd is swarm.sh policy <role>: it prints the role's "<cli> <model> <effort>" line
 // (policy.Line, over the frame's min_model, risky_effort and fallback_reviewer) and exits 0. An
 // unknown role, or a min_model the frame gives that is not a ladder model, dies with exit 1, the
-// first naming every role. No role, an empty one or more than one exits exitUsage. It writes no file
-// but the die file; a stdout that fails to take the line exits 1.
+// first naming every role. No role, an empty one or more than one exits exitUsage. It writes no file;
+// a stdout that fails to take the line exits 1.
 func policyCmd(c *call) int {
 	if len(c.args) != 1 || c.args[0] == "" {
 		return c.die(exitUsage, policyUsage)

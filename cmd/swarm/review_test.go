@@ -16,16 +16,15 @@ import (
 const reviewTestURL = "https://github.com/o/proj/pull/5"
 
 // reviewTestCall is a run of the binary over a project whose board holds story s1, which depends on p1,
-// and p1 with status p1Status. Its die file is die, under the project.
+// and p1 with status p1Status.
 func reviewTestCall(t *testing.T, p1Status string) (c *call, out, errs *bytes.Buffer) {
 	t.Helper()
 	proj := t.TempDir()
 	reviewTestWrite(t, proj+"/docs/stories/s1.md", "---\nstatus: ready\nkind: code\ndepends_on: [p1]\n---\n\n# s1\n")
 	reviewTestWrite(t, proj+"/docs/stories/p1.md", "---\nstatus: "+p1Status+"\nkind: code\n---\n\n# p1\n")
-	reviewTestWrite(t, proj+"/.swarm/die", "")
 	out, errs = &bytes.Buffer{}, &bytes.Buffer{}
-	c = &call{stdout: out, stderr: errs, store: store.Files{}, frame: frame{
-		project: proj, board: proj + "/docs", eventsLog: proj + "/.swarm/events.tsv", dieFile: proj + "/.swarm/die",
+	c = &call{stdout: out, stderr: errs, store: store.Files{}, kept: &frameKept{}, frame: frame{
+		project: proj, board: proj + "/docs", eventsLog: proj + "/.swarm/events.tsv",
 		agentNameMax: "32", env: map[string]string{frameEnvStateDir: proj + "/.swarm/state", frameEnvPaneDir: proj + "/.swarm/panes",
 			frameEnvRetiredLog: proj + "/.swarm/retired.tsv"},
 	}}
@@ -106,7 +105,7 @@ func TestReviewHandOverWaitsOnThisProcess(t *testing.T) {
 }
 
 // A review with no slug, or a slug with no story or epic, dies as bash did inside $( ): its line on
-// stderr, exit 1, and no die line, so main logs failed (exit 1). If either wrote the die file, this goes red.
+// stderr, exit 1, and no die line kept, so the log says failed (exit 1). If either kept one, this goes red.
 func TestReviewNestedDiesLeaveNoDieLine(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -120,10 +119,9 @@ func TestReviewNestedDiesLeaveNoDieLine(t *testing.T) {
 			c, _, errs := reviewTestCall(t, "ready")
 			c.args = tc.args
 			code := reviewCmd(c)
-			die, _ := os.ReadFile(c.frame.dieFile)
 			want := strings.ReplaceAll(tc.want, "<board>", c.frame.board)
-			if code != 1 || errs.String() != want || len(die) != 0 {
-				t.Errorf("review %v: exit %d, stderr %q, die file %q; want 1, %q, empty", tc.args, code, errs.String(), die, want)
+			if code != 1 || errs.String() != want || c.kept.die != "" {
+				t.Errorf("review %v: exit %d, stderr %q, kept %q; want 1, %q, nothing", tc.args, code, errs.String(), c.kept.die, want)
 			}
 		})
 	}

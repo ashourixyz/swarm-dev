@@ -146,7 +146,7 @@ check "a differential-run fixture file selects diff_run_test.sh, which loads eve
 check "an allow list entry selects diff_allow_test.sh, which parses every entry on disk" \
   "$(sel "mkdir -p scripts/allow/stage-1 && echo x > scripts/allow/stage-1/a.md; ${commit}")" tests/diff_allow_test.sh
 check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, the port tests that scan Go, command_names_test.sh, which greps it for a bare /swarm, binary_dispatch_test.sh, which runs the binary, removed_test.sh, which greps it for a removed name, and events_fixture_test.sh, whose redact.py takes its words from it, and no other" \
-  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/x.go; ${commit}")" \
   "$(lines tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
 check "a dropped-lines Go file selects the tests that drive its check (dropped_lines_test.sh, dropped_holds_test.sh, merge_rules_test.sh, merge_rules_gates_test.sh and nopy_test.sh) beside the Go row's, as its row comes first" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/dropped_diff.go; ${commit}")" \

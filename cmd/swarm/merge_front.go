@@ -131,7 +131,7 @@ func (m *mergeRun) routeDeps(ctx context.Context) merge.RouteDeps {
 	c, f := m.c, m.c.frame
 	paths, _ := f.boardPaths()
 	return merge.RouteDeps{
-		Caller: m.caller, Waiter: m.wait, Pid: m.ppid, Command: os.Getenv(stateCallLineVar),
+		Caller: m.caller, Waiter: m.wait, Pid: m.pid, Command: os.Getenv(stateCallLineVar),
 		Superseded: func() string { return nextLeadSuperseded(c, mergeName, nextLeadPs(c)) },
 		Gh: func(args ...string) ([]byte, bool) {
 			r := mergeHost.Run(ctx, args...)
@@ -242,7 +242,7 @@ func (m *mergeRun) leadPR(url, headRef string) (string, int) {
 	var out bytes.Buffer
 	sub := *m.c
 	sub.args, sub.stdout, sub.stderr = []string{url, headRef}, &out, &out
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	code := leadPR(&sub)
 	return strings.TrimRight(out.String(), "\n"), code
 }
@@ -285,7 +285,7 @@ func (m *mergeRun) releaseIn(head string) (release.Deps, release.CheckIn, error)
 	sub.args = append([]string{os.Getenv(nextNonFixWait), releaseReadsNoDeadline,
 		strconv.Itoa(reportwindow.Seconds(os.Getenv(nextEnvSeconds))), releaseReadsSeparator}, ex...)
 	sub.stdin = strings.NewReader("")
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	d, _, err := releaseDeps(&sub)
 	if err != nil {
 		return release.Deps{}, release.CheckIn{}, err

@@ -16,16 +16,16 @@ import (
 // reconcileTestFx is one reconcile over a project outside git, whose story s is in review with one PR, with
 // a gh stub on PATH.
 type reconcileTestFx struct {
-	proj, dieFile string
-	out, err      bytes.Buffer
-	c             *call
+	proj     string
+	out, err bytes.Buffer
+	c        *call
 }
 
 // reconcileTestSetup makes the fixture: gh is the body of its case over "$1 $2", and a call with no arm fails.
 func reconcileTestSetup(t *testing.T, gh string, args ...string) *reconcileTestFx {
 	t.Helper()
 	root := t.TempDir()
-	f := &reconcileTestFx{proj: filepath.Join(root, "proj"), dieFile: filepath.Join(root, "die")}
+	f := &reconcileTestFx{proj: filepath.Join(root, "proj")}
 	bin := filepath.Join(root, "bin")
 	for _, d := range []string{bin, f.proj + "/docs/stories", f.proj + "/.swarm/state"} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -41,8 +41,8 @@ func reconcileTestSetup(t *testing.T, gh string, args ...string) *reconcileTestF
 	t.Setenv(stateCallLineVar, "reconcile") // set already, so the entry sets nothing for the tests after this one
 	t.Setenv(reconcileWaitVar, "")
 	t.Setenv(reconcileReadWaitVar, "")
-	f.c = &call{args: args, stdin: strings.NewReader(""), stdout: &f.out, stderr: &f.err, store: store.Files{}, frame: frame{
-		home: root, project: f.proj, board: f.proj + "/docs", agentNameMax: "32", dieFile: f.dieFile,
+	f.c = &call{args: args, stdin: strings.NewReader(""), stdout: &f.out, stderr: &f.err, store: store.Files{}, kept: &frameKept{}, frame: frame{
+		home: root, project: f.proj, board: f.proj + "/docs", agentNameMax: "32",
 		env: map[string]string{frameEnvStateDir: f.proj + "/.swarm/state", frameEnvPaneDir: f.proj + "/.swarm/panes",
 			frameEnvRetiredLog: f.proj + "/.swarm/retired.tsv"},
 	}}
@@ -79,8 +79,8 @@ func TestReconcileStopsOnARateLimitedRead(t *testing.T) {
 			if code != reconcileDied || f.err.String() != "swarm: "+line+"\n" || f.out.String() != "" {
 				t.Errorf("exit %d, stdout %q, stderr %q; want %d, none and %q", code, f.out.String(), f.err.String(), reconcileDied, line)
 			}
-			if die, err := os.ReadFile(f.dieFile); err != nil || string(die) != line+"\n" {
-				t.Errorf("the die file holds %q (%v); want %q", die, err, line)
+			if f.c.kept.die != line {
+				t.Errorf("it kept %q; want %q", f.c.kept.die, line)
 			}
 			if f.held() {
 				t.Error("the reconcile lock is still there")

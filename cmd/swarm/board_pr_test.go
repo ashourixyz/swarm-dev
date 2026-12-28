@@ -20,8 +20,8 @@ const boardPRTestURL = "https://github.com/o/r/pull/9"
 // boardPRFx is a project cloned from a bare origin, its board at the repo's root, and env, the frame and
 // the git config every run of the entry gets.
 type boardPRFx struct {
-	root, proj, die string
-	env             []string
+	root, proj string
+	env        []string
 }
 
 // boardPRSetup makes the fixture: commit_trailers names one trailer, the project's brief another, and a
@@ -32,7 +32,7 @@ func boardPRSetup(t *testing.T) boardPRFx {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := boardPRFx{root: root, proj: filepath.Join(root, "proj"), die: filepath.Join(root, "die")}
+	f := boardPRFx{root: root, proj: filepath.Join(root, "proj")}
 	cfg := filepath.Join(root, "gitconfig")
 	pullBoardWrite(t, cfg, "[user]\n\tname = t\n\temail = t@t\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n")
 	for name, value := range map[string]string{"GIT_CONFIG_GLOBAL": cfg, "GIT_CONFIG_NOSYSTEM": "1", boardPRNetVar: "", boardPRLocalVar: ""} {
@@ -58,26 +58,16 @@ case "$1 $2" in
 esac
 `)
 	f.env = []string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),
-		envProject + "=" + f.proj, envBoard + "=" + f.proj, envBoardRel + "=", envBoardInRepo + "=1", envDieFile + "=" + f.die,
+		envProject + "=" + f.proj, envBoard + "=" + f.proj, envBoardRel + "=", envBoardInRepo + "=1", envDispatched + "=1",
 		frameEnvBoardPaths + "=stories/\nepics/", frameEnvProjectBrief + "=" + filepath.Join(root, "brief.md"),
 		envCfgPrefix + briefTrailersKey + "=A-By: a <a@x>"}
 	return f
 }
 
-// boardPRWant runs the binary's board-pr with args and fails the test unless it gives code, stdout,
-// stderr and the die file's line ("gone" for none), each with the fixture's root written <root>.
+// boardPRWant is finishWant for board-pr with args.
 func (f boardPRFx) boardPRWant(t *testing.T, code int, stdout, stderr, die string, args ...string) {
 	t.Helper()
-	if err := os.RemoveAll(f.die); err != nil {
-		t.Fatal(err)
-	}
-	gotCode, out, errs := runMain(t, f.env, "", append([]string{"board-pr"}, args...)...)
-	tag := func(s string) string { return strings.ReplaceAll(s, f.root, "<root>") }
-	out, errs = tag(out), tag(errs)
-	if gotDie := tag(pullBoardRead(t, f.die)); gotCode != code || out != stdout || errs != stderr || gotDie != die {
-		t.Errorf("board-pr %q: exit %d, stdout %q, stderr %q, die file %q; want %d, %q, %q, %q",
-			args, gotCode, out, errs, gotDie, code, stdout, stderr, die)
-	}
+	f.finishWant(t, code, stdout, stderr, die, append([]string{"board-pr"}, args...)...)
 }
 
 // The three steps in turn on a board at the repo's root. If the entry handed over no board paths, no
@@ -104,9 +94,9 @@ func TestBoardPRSteps(t *testing.T) {
 	f.boardPRWant(t, 0, "removed <root>/proj-wt/_board-x and board/x\n", "", "gone", "done", "x")
 }
 
-// The step is checked before the name, and the name before open's arguments. A refusal exits 1 with its
-// die line in the die file; a base read that fails, which bash ran bare, exits with no die line. If the
-// entry took extra arguments for open, or wrote a die line for a bare stop, a row goes red.
+// The step is checked before the name, and the name before open's arguments. A refusal exits 1 and logs
+// its die line; a base read that fails, which bash ran bare, exits with no die line. If the
+// entry took extra arguments for open, or logged a line for a bare stop, a row goes red.
 func TestBoardPRRefusals(t *testing.T) {
 	f := boardPRSetup(t)
 	body := filepath.Join(f.root, "body.md")
@@ -128,16 +118,16 @@ func TestBoardPRRefusals(t *testing.T) {
 	f.boardPRWant(t, 1, "", "swarm: <root>/proj: origin has none of base_branches (nope)\n", "gone", "start", "x")
 }
 
-// An INT while open's push or done's gh runs ends that call at once, with whatever it started, and the
-// binary exits 130. If the entry left git and gh on no stop, each in a group of its own the signal never
-// reaches, the call would sleep on past the binary or hold it to its bound. The stub sends the INT to
+// A TERM while open's push or done's gh runs ends that call at once, with whatever it started, and the
+// binary exits 143. If the entry left git and gh on no stop, each in a group of its own the signal never
+// reaches, the call would sleep on past the binary or hold it to its bound. The stub sends the TERM to
 // the binary, its parent.
 func TestBoardPRStops(t *testing.T) {
 	real, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal(err)
 	}
-	hang := `echo $$ > "$(dirname "$0")/hung"; kill -INT $PPID; exec sleep 60`
+	hang := `echo $$ > "$(dirname "$0")/hung"; kill -TERM $PPID; exec sleep 60`
 	for _, tc := range []struct{ name, git, gh, step, want string }{
 		{"git", `case " $* " in *" push "*) ` + hang + ` ;; esac`, "echo '[]'", "open", "board-pr: cannot push board/x"},
 		{"gh", "", hang, "done", "board-pr: gh cannot list the PRs on board/x"},
@@ -151,9 +141,9 @@ func TestBoardPRStops(t *testing.T) {
 			writeExecutable(t, filepath.Join(bin, "gh"), "#!/bin/sh\n"+tc.gh+"\n")
 			args := map[string][]string{"open": {"open", "x", "T", filepath.Join(f.root, "body.md")}, "done": {"done", "x"}}[tc.step]
 			start := time.Now()
-			f.boardPRWant(t, 128+int(syscall.SIGINT), "", "swarm: "+tc.want+"\n", tc.want+"\n", args...)
+			f.boardPRWant(t, 128+int(syscall.SIGTERM), "", "swarm: "+tc.want+"\n", tc.want+"\n", args...)
 			if took := time.Since(start); took > 30*time.Second {
-				t.Errorf("board-pr ended %v after its start; want it stopped at the INT", took)
+				t.Errorf("board-pr ended %v after its start; want it stopped at the TERM", took)
 			}
 			pid, err := strconv.Atoi(strings.TrimSpace(pullBoardRead(t, filepath.Join(bin, "hung"))))
 			if err != nil {

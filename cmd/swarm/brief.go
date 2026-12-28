@@ -83,12 +83,12 @@ func briefEntry(c *call) int {
 
 // briefSiblings runs the _go-siblings entry for slug in this process, as story_brief's
 // `binary_run _go-siblings <slug> 2>&1` ran it: what it printed, stdout and stderr together, and
-// whether it exited 0. It runs with no die or fields file, as a binary_run inside $( ) got none.
+// whether it exited 0. It keeps no die line or fields, as a binary_run inside $( ) got none.
 func briefSiblings(c *call, slug string) (string, bool) {
 	var out bytes.Buffer
 	sub := *c
 	sub.args, sub.stdin, sub.stdout, sub.stderr = []string{slug}, nil, &out, &out
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	ok := goSiblings(&sub, git.Repo{Stop: c.ctx}) == 0
 	return out.String(), ok
 }

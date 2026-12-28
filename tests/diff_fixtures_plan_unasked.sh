@@ -3,7 +3,7 @@
 # (cmd/swarm/planunasked.go, internal/planunasked): later epic lt marked planned unasked, so its
 # status read and its unasked_plan: write run. It is for tests/nopy_test.sh, which bars every program
 # the bash plan_unasked and its write started. It runs without swarm.sh, whose own start runs awk
-# (bin/swarm.sh's SWARM_SLEEP_SCALE check), and so without main's events.tsv line, which stays bash and
+# (bin/swarm.sh's SWARM_SLEEP_SCALE check), and so without the run's own events.tsv line,
 # which diff_fixtures_board_writers.sh's fx_plan_unasked compares: a tree with bin/ported/plan-unasked
 # runs the tree's binary directly with the frame bin/swarm.sh's binary_run hands it, and an older tree
 # runs bash's plan_unasked with its libraries sourced and binary_run's frame set as swarm.sh sets it.

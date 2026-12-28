@@ -87,7 +87,7 @@ func signalsFixtureRun(c *call) int {
 		return signalsLeadFixture(in, say, c.args[0])
 	case "upgrade":
 		return signalsUpgradeFixture(in, say)
-	case "frame-tree", "frame-own", "frame-hold", "frame-ignore", "frame-merge", "frame-conduct", "frame-late":
+	case "frame-tree", "frame-released", "frame-own", "frame-hold", "frame-ignore", "frame-ignoring", "frame-merge", "frame-conduct", "frame-conduct-tree", "frame-stop-tree", "frame-stop-ignoring", "frame-merge-call", "frame-late":
 		return frameStopFixture(in, say, c.args[0])
 	}
 	if len(c.args) == 4 && c.args[0] == "upgrade-start" {
@@ -660,26 +660,46 @@ const frameStopOwnCode = 7
 //
 //	frame-tree     run starts a sh with a sleep under it, prints "tree <sh's pid> <sleep's pid>" and
 //	               waits. line prints "line", then waits for a line on stdin.
+//	frame-released run arms stopContext and releases it, then does as frame-tree's. line is the same.
 //	frame-own      run arms upgradeSignals, starts a sleep and prints "armed", then "caught <n>" for each
 //	               of two signals. A line on stdin makes it kill the sleep, print how it ended and give
 //	               frameStopOwnCode. line prints "line".
 //	frame-hold     run prints "inside" in holdStops, waits for a line on stdin and prints "written".
 //	frame-ignore   run prints "armed", and once line has been called does the same in ignoreStops. line
 //	               prints "line" and returns once run is in there.
+//	frame-ignoring run prints "inside" in ignoreStops, as frame-hold's does in holdStops.
 //	frame-late     run prints "ready", and arms upgradeSignals only once line has been called, then
 //	               prints "caught <n>" and gives frameStopOwnCode. line returns once it is armed.
 //	frame-merge, frame-conduct
 //	               run arms merge's or conduct's catch, whose exit is os.Exit, and prints "armed". line
 //	               takes settle, then prints "line".
+//	frame-conduct-tree, frame-stop-tree
+//	               run arms conduct's catch as conduct does, or stopContext, starts frame-tree's processes
+//	               outside its context and waits for them. It then gives frameStopOwnCode, or 1 when the
+//	               context is not cancelled yet. line prints "line".
+//	frame-stop-ignoring
+//	               run arms stopContext, starts a sleep in ignoreStops, as step-up's failure note runs its
+//	               tell, and prints "inside". A line on stdin makes it kill the sleep, print how it ended
+//	               and give frameStopOwnCode, or 1 when the context is not cancelled soon after.
+//	frame-merge-call
+//	               run arms merge's catch in its queue's hold, prints "armed", and once stopped starts a
+//	               sleep, as the call that takes the PR out of the queue, and prints "calling". A line on
+//	               stdin makes it kill the sleep, print how it ended and give frameStopOwnCode.
 func frameStopFixture(in *bufio.Scanner, say func(string), mode string) int {
 	line := func() { say("line") }
 	var run func() int
 	write := func() { say("inside"); in.Scan(); say("written") }
 	idle := func() int { time.Sleep(childWait); return 1 }
 	switch mode {
-	case "frame-tree":
+	case "frame-tree", "frame-released":
 		line = func() { say("line"); in.Scan() }
-		run = func() int { return frameStopTree(say, idle) }
+		run = func() int {
+			if mode == "frame-released" {
+				_, release := stopContext(context.Background())
+				release()
+			}
+			return frameStopFixtureTree(say, func(*exec.Cmd) int { return idle() })
+		}
 	case "frame-own":
 		run = func() int { return frameStopOwnRun(in, say) }
 	case "frame-hold":
@@ -688,6 +708,8 @@ func frameStopFixture(in *bufio.Scanner, say func(string), mode string) int {
 		said, inside := make(chan struct{}), make(chan struct{})
 		line = func() { say("line"); close(said); <-inside }
 		run = func() int { say("armed"); <-said; ignoreStops(func() { close(inside); write() }); return idle() }
+	case "frame-ignoring":
+		run = func() int { ignoreStops(write); return idle() }
 	case "frame-late":
 		said, armed := make(chan struct{}), make(chan struct{})
 		line = func() { say("line"); close(said); <-armed }
@@ -716,12 +738,51 @@ func frameStopFixture(in *bufio.Scanner, say func(string), mode string) int {
 			say("armed")
 			return idle()
 		}
+	case "frame-conduct-tree":
+		run = func() int {
+			defer conductCatch(&conductTab{}, frameStopExit)()
+			return frameStopFixtureTree(say, func(sh *exec.Cmd) int { _ = sh.Wait(); return idle() })
+		}
+	case "frame-stop-tree":
+		run = func() int {
+			ctx, release := stopContext(context.Background())
+			defer release()
+			return frameStopFixtureTree(say, func(sh *exec.Cmd) int {
+				_ = sh.Wait()
+				if ctx.Err() == nil {
+					return 1
+				}
+				return frameStopOwnCode
+			})
+		}
+	case "frame-stop-ignoring":
+		run = func() int {
+			ctx, release := stopContext(context.Background())
+			defer release()
+			code := 1
+			ignoreStops(func() { code = frameStopSleep(in, say, "inside") })
+			select {
+			case <-ctx.Done():
+				return code
+			case <-time.After(childWait):
+				return 1
+			}
+		}
+	case "frame-merge-call":
+		run = func() int {
+			ctx, m, stop := signalsMergeCatch(context.Background(), func() {}, os.Exit)
+			defer stop()
+			m.Hold(true)
+			say("armed")
+			<-ctx.Done()
+			return frameStopSleep(in, say, "calling")
+		}
 	}
 	return frameStop(run, line)
 }
 
-// frameStopTree starts a sh with a sleep under it, says both pids and then waits in idle.
-func frameStopTree(say func(string), idle func() int) int {
+// frameStopFixtureTree starts a sh with a sleep under it, says both pids and then waits in wait.
+func frameStopFixtureTree(say func(string), wait func(sh *exec.Cmd) int) int {
 	sh := exec.Command("sh", "-c", "sleep "+signalsReadSeconds+" & echo $!; wait")
 	out, err := sh.StdoutPipe()
 	if err != nil {
@@ -735,20 +796,26 @@ func frameStopTree(say func(string), idle func() int) int {
 		return 1
 	}
 	say(fmt.Sprintf("tree %d %s", sh.Process.Pid, strings.TrimSpace(kid)))
-	return idle()
+	return wait(sh)
 }
 
 // frameStopOwnRun is a run with a stop of its own that counts two signals, as upgrade's does.
 func frameStopOwnRun(in *bufio.Scanner, say func(string)) int {
 	sigs, stop := upgradeSignals()
 	defer stop()
+	return frameStopSleep(in, say, "armed", sigs, sigs)
+}
+
+// frameStopSleep starts a sleep and says started, then "caught <n>" for a signal off each of sigs. A line
+// on stdin makes it kill the sleep, say how it ended and give frameStopOwnCode.
+func frameStopSleep(in *bufio.Scanner, say func(string), started string, sigs ...<-chan os.Signal) int {
 	kid := exec.Command("sleep", signalsReadSeconds)
 	if err := kid.Start(); err != nil {
 		return 1
 	}
-	say("armed")
-	for range 2 {
-		say(fmt.Sprintf("caught %d", <-sigs))
+	say(started)
+	for _, c := range sigs {
+		say(fmt.Sprintf("caught %d", <-c))
 	}
 	if !in.Scan() {
 		return 1
@@ -810,21 +877,73 @@ func TestFrameStopEndsTheTree(t *testing.T) {
 	for _, tc := range signalsReportCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			c := startLeadChild(t, "frame-tree", "")
+			frameStopEnds(t, "frame-tree", tc.sig, tc.code)
+		})
+	}
+}
+
+// If an entry that goes on once its own stop is released, as _ready-tell does after its reconcile, runs on
+// through a TERM though the log says it was interrupted, this goes red.
+func TestFrameStopEndsARunWhoseStopIsReleased(t *testing.T) {
+	t.Parallel()
+	frameStopEnds(t, "frame-released", syscall.SIGTERM, 143)
+}
+
+// frameStopEnds sends a mode child with a tree sig, and fails the test unless it says line once, ends by
+// sig, whose exit is code, and leaves nothing of its tree running.
+func frameStopEnds(t *testing.T, mode string, sig syscall.Signal, code int) {
+	t.Helper()
+	c := startLeadChild(t, mode, "")
+	pids := frameStopPids(c)
+	c.send(sig)
+	c.expect("line")
+	c.survive(allStops...)
+	c.next()
+	c.done(childWait)
+	ws, ok := c.ends().Sys().(syscall.WaitStatus)
+	if !ok || !ws.Signaled() || signalsExitBase+int(ws.Signal()) != code {
+		t.Errorf("the child ended %s, want it ended by %s, exit %d", c.state(), sig, code)
+	}
+	frameStopGone(t, "child", pids[0])
+	frameStopGone(t, "child's child", pids[1])
+}
+
+// If the processes an entry with its own stop started outlive it, conduct's, which exits at once, or one
+// that runs them outside its context, this goes red. So it does if they end before the entry has the signal,
+// as it would then go on as if its call had failed.
+func TestFrameStopEndsAnOwnStopsTree(t *testing.T) {
+	t.Parallel()
+	for mode, code := range map[string]int{"frame-conduct-tree": 143, "frame-stop-tree": frameStopOwnCode} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			c := startLeadChild(t, mode, "")
 			pids := frameStopPids(c)
-			c.send(tc.sig)
+			c.send(syscall.SIGTERM)
 			c.expect("line")
-			c.survive(allStops...)
-			c.next()
 			c.done(childWait)
-			ws, ok := c.ends().Sys().(syscall.WaitStatus)
-			if !ok || !ws.Signaled() || signalsExitBase+int(ws.Signal()) != tc.code {
-				t.Errorf("the child ended %s, want it ended by %s, exit %d", c.state(), tc.name, tc.code)
+			if st := c.ends(); st.ExitCode() != code {
+				t.Errorf("the child ended %s, want exit %d", c.state(), code)
 			}
 			frameStopGone(t, "child", pids[0])
 			frameStopGone(t, "child's child", pids[1])
 		})
 	}
+}
+
+// If a second TERM ends the call a stop has made since the first, such as merge's that takes the PR out of
+// the queue, this goes red.
+func TestFrameStopLeavesACallTheStopMade(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "frame-merge-call", "")
+	c.expect("armed")
+	c.send(syscall.SIGTERM)
+	c.expect("line")
+	c.expect("calling")
+	c.send(syscall.SIGTERM)
+	time.Sleep(settle) // a TERM sent on in error has this long to land
+	c.next()
+	c.expect("child signal: killed")
+	c.done(childWait)
 }
 
 // If frameStop ignores or takes the second of two TERMs, stops the child of an entry that stops its own,
@@ -902,13 +1021,15 @@ func TestFrameStopLeavesAnIgnoredHup(t *testing.T) {
 }
 
 // If frameStop ends the run while a hold's write is in flight, an item's state is left half written or
-// its lock held, and this goes red. So it does if an ignoreStops since the signal leaves the run going.
+// its lock held, and this goes red. So it does if an ignoreStops leaves the run going, or drops a signal that
+// comes inside it, as reset's does while it waits for a story's lock: the log would then say ok.
 func TestFrameStopWaitsForAHold(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		mode string
 		step []string // what the child prints up to its write, the signal sent after the first
-	}{{"frame-hold", []string{"inside", "line"}}, {"frame-ignore", []string{"armed", "line", "inside"}}} {
+	}{{"frame-hold", []string{"inside", "line"}}, {"frame-ignore", []string{"armed", "line", "inside"}},
+		{"frame-ignoring", []string{"inside", "line"}}} {
 		t.Run(tc.mode, func(t *testing.T) {
 			t.Parallel()
 			c := startLeadChild(t, tc.mode, "")
@@ -931,6 +1052,24 @@ func TestFrameStopWaitsForAHold(t *testing.T) {
 				t.Errorf("the child ended %s, want 143", c.state())
 			}
 		})
+	}
+}
+
+// If a first TERM is dropped while an entry with its own stop runs an ignoreStops of its own accord, as
+// step-up's failure note and merge's stop at the wait's limit do, the log never says it was interrupted,
+// and this goes red. So it does if that TERM ends the call made in there, or never reaches the entry's stop.
+func TestFrameStopSaysItsLineInAnOwnStopsHold(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "frame-stop-ignoring", "")
+	c.expect("inside")
+	c.send(syscall.SIGTERM)
+	c.expect("line")
+	time.Sleep(settle) // a TERM sent on in error has this long to land
+	c.next()
+	c.expect("child signal: killed")
+	c.done(childWait)
+	if st := c.ends(); st.ExitCode() != frameStopOwnCode {
+		t.Errorf("the child ended %s, want exit %d", c.state(), frameStopOwnCode)
 	}
 }
 

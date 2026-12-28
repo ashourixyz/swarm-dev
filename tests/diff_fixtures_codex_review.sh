@@ -206,13 +206,14 @@ CR_BODY_FINDING="- [P2] the body's one finding — bin/a.sh:1"
 # fx_codex_review_body — the binary's codex-review entry, run straight with the SWARMDEV_ frame set here and
 # never through swarm.sh, whose frame starts awk, on base main with no story: its codex, a stub of the
 # body's own that prints a review with CR_BODY_FINDING and exits 0, reviews, so the entry prints codex's
-# output and keeps codex=reviewed and findings=1 in its fields file. The command checks both, removes the
-# file (so a tree without the entry, which prints the line alone, writes the same files) and prints
-# CR_BODY_LINE. It starts no program but the stub: no tee, mktemp, sleep, ps or pgrep, as bash's did.
+# output and keeps codex=reviewed and findings=1: in its events.tsv line, as it is run as swarm.sh runs a
+# dispatched command, or, on a tree whose binary logs none, in its fields file. The command checks both,
+# removes the file (so a tree without the entry, which prints the line alone, writes the same files) and
+# prints CR_BODY_LINE. It starts no program but the stub: no tee, mktemp, sleep, ps or pgrep, as bash's did.
 # shellcheck disable=SC2016 # the inner bash expands $1 to $6
 fx_codex_review_body() {
   local p bin
-  mkdir -p "${ROOT}/body/docs" "${ROOT}/body-bin"
+  mkdir -p "${ROOT}/body/docs" "${ROOT}/body/.swarm" "${ROOT}/body-bin"
   p="$(cd "${ROOT}/body" && pwd -P)"
   { echo '#!/bin/bash'; printf 'printf "%%s\\n" "Review comment:" %q\n' "${CR_BODY_FINDING}"; } > "${ROOT}/body-bin/codex"
   chmod +x "${ROOT}/body-bin/codex"
@@ -223,9 +224,12 @@ fx_codex_review_body() {
   fi
   bin="$(moved_bin)"
   FX_CMD=(bash -c 'export PATH="$1:${PATH}" SWARMDEV_HOME="$3" SWARMDEV_PROJECT="$4" SWARMDEV_BOARD="$4/docs" \
-      SWARMDEV_FIELDS_FILE="$4/fields" SWARMDEV_AGENT_NAME_MAX=32 SWARMDEV_CFG_codex_minutes=10
+      SWARMDEV_FIELDS_FILE="$4/fields" SWARMDEV_DISPATCHED=1 SWARMDEV_EVENTS_LOG="$4/.swarm/events.tsv" \
+      SWARMDEV_AGENT_NAME_MAX=32 SWARMDEV_CFG_codex_minutes=10
     out="$("$2" codex-review main)" || exit 1
-    f=""; while IFS= read -r l; do f+="${l} "; done < "$4/fields"; rm -f "$4/fields"
-    [[ "${out}" == *"$6"* && "${f}" == "codex=reviewed findings=1 " ]] || exit 1
+    f=""; for kept in "$4/fields" "$4/.swarm/events.tsv"; do
+      [[ ! -e "${kept}" ]] || while IFS= read -r l; do f+="${l} "; done < "${kept}"; rm -f "${kept}"
+    done
+    [[ "${out}" == *"$6"* && "${f}" == *"codex=reviewed findings=1 "* ]] || exit 1
     echo "$5"' _ "${ROOT}/body-bin" "${bin}" "${TREE}" "${p}" "${CR_BODY_LINE}" "${CR_BODY_FINDING}")
 }

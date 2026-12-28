@@ -1,9 +1,8 @@
 # shellcheck shell=bash
-# diff_fixtures_close_cut.sh — tests/diff_run.sh's fixtures for close_cut (bin/lib/lifecycle.sh): the
-# name `swarm.sh close <name>` acts on, as given or the one recorded name its 32-character cut stands
-# for, and the refusal of a cut two recorded names share. A base whose close_cut reads the records in
-# bash and a head that runs the binary's _close-cut entry must print the same lines, exit the same way,
-# write the same files and make the same herdr calls. Each fixture runs close in diff_fixtures_cmds.sh's
+# diff_fixtures_close_cut.sh — tests/diff_run.sh's fixtures for the name `swarm.sh close <name>` acts
+# on (cmd/swarm/close_cut.go; close_cut in an older tree's bin/lib/lifecycle.sh), as given or the one
+# recorded name its 32-character cut stands for, and the refusal of a cut two recorded names share. Two
+# trees must print the same lines, exit the same way, write the same files and make the same herdr calls. Each fixture runs close in diff_fixtures_cmds.sh's
 # empty project, with a scope tab whose record names its panes, a herdr stub that lists the fixture's
 # agents and records each close, a gh stub that lists no PR and a claude stub that fails.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says

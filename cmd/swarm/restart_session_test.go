@@ -21,7 +21,7 @@ func TestRestartSessionPrintsTheID(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	env := append(handoff("", ""), "SWARMDEV_RESUME_DIR="+dir)
+	env := append(handoff(), "SWARMDEV_RESUME_DIR="+dir)
 	for _, c := range []struct {
 		session, stdout string
 		code            int
@@ -42,7 +42,7 @@ func TestRestartSessionPrintsTheID(t *testing.T) {
 // in one line with exitUsage rather than guess: dropping either check goes red.
 func TestRestartSessionUsage(t *testing.T) {
 	for _, args := range [][]string{{}, {"s1", "extra"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_restart-session"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_restart-session"}, args...)...)
 		// Written out here, not taken from restart_session.go, so a change there goes red.
 		want := "swarm: _restart-session takes <session>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != want {
@@ -51,7 +51,7 @@ func TestRestartSessionUsage(t *testing.T) {
 		}
 	}
 	var env []string
-	for _, e := range handoff("", "") {
+	for _, e := range handoff() {
 		if !strings.HasPrefix(e, "SWARMDEV_RESUME_DIR=") {
 			env = append(env, e)
 		}

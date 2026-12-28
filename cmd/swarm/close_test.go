@@ -434,7 +434,7 @@ func TestCloseLadderPartwayAndBusyDie(t *testing.T) {
 		f.prs, f.found = closeTestClosedPRs, closeagent.FailedBuild
 		f.ladder(tc.code)
 		if tc.held {
-			closeTestWrite(t, filepath.Join(ladder.LockDir(f.proj, "s"), "pid"), strconv.Itoa(os.Getppid())+"\n")
+			closeTestWrite(t, filepath.Join(ladder.LockDir(f.proj, "s"), "pid"), strconv.Itoa(os.Getpid())+"\n")
 		}
 		if code := f.close("s"); code != closeDied || f.err.String() != "swarm: "+tc.why+"\n" || len(f.shuts) != 0 {
 			t.Errorf("step-up exit %s, lock held %v: close exited %d, said %q, shut %v; want %d, %q, nothing", tc.code, tc.held, code, f.err.String(), f.shuts, closeDied, tc.why)
@@ -473,16 +473,6 @@ func TestCloseIncidentPassesTheSlug(t *testing.T) {
 		t.Fatalf("close exited %d; stderr %q", code, f.err.String())
 	}
 	f.wantIncident(name, "idle-no-pr: closed (no cause) with no open or merged PR on story/"+name)
-}
-
-// _close-cause passes a cause close takes and fails any other word.
-func TestCloseCauseTellsACause(t *testing.T) {
-	for word, want := range map[string]int{"met": 0, "done": closeNotCause, "": closeNotCause} {
-		c := &call{args: []string{word}, stderr: &bytes.Buffer{}}
-		if got := runCloseCause(c); got != want {
-			t.Errorf("_close-cause %q exited %d; want %d", word, got, want)
-		}
-	}
 }
 
 // If the close read a git that failed or could not start as a project with no origin, it would skip the

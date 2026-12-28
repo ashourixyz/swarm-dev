@@ -49,14 +49,14 @@ func mergeAfterStepsTestStub(t *testing.T) (mergeAfterSteps, *bytes.Buffer, stri
 	return s, out, bin
 }
 
-// mergeAfterStepsTestDie is the steps over storyNoteTestNew's project with merge's own die file, which it
-// gives last, and the stdout of reconcile and the ready tell, which print there, second.
-func mergeAfterStepsTestDie(t *testing.T) (mergeAfterSteps, *bytes.Buffer, string) {
+// mergeAfterStepsTestDie is the steps over storyNoteTestNew's project with a merge that keeps its die
+// line, and the stdout of reconcile and the ready tell, which print there.
+func mergeAfterStepsTestDie(t *testing.T) (mergeAfterSteps, *bytes.Buffer) {
 	t.Helper()
 	p := storyNoteTestNew(t, map[string]string{"epics/e": "status: active"})
 	s, out, _ := mergeAfterStepsTestOn(p.env)
-	s.c.frame.dieFile = filepath.Join(t.TempDir(), "die")
-	return s, out, s.c.frame.dieFile
+	s.c.kept = &frameKept{}
+	return s, out
 }
 
 // mergeAfterStepsTestTemp sets TMPDIR to a folder of its own, and gives it.
@@ -75,13 +75,13 @@ func mergeAfterStepsTestLeft(t *testing.T, tmp string) {
 	}
 }
 
-// reconcile's die line comes back from a die file of its own, never merge's: if it were not read, merge
-// would log `reconcile - failed (exit 1)` in place of reconcile's line, and if it went to merge's die
-// file, reconcile's line would become the merge's outcome. A passing reconcile gives 0 and no line, so
+// reconcile's die line comes back on its own, never kept as merge's: if it were lost, merge
+// would log `reconcile - failed (exit 1)` in place of reconcile's line, and if merge's call kept
+// it, reconcile's line would become the merge's outcome. A passing reconcile gives 0 and no line, so
 // merge logs nothing for it. Each goes red here.
 func TestMergeAfterStepsReconcile(t *testing.T) {
 	tmp := mergeAfterStepsTestTemp(t)
-	s, errs, die := mergeAfterStepsTestDie(t)
+	s, errs := mergeAfterStepsTestDie(t)
 	if code, line := s.Reconcile(mergeAfterStepsTestPid); code != 0 || line != "" {
 		t.Errorf("a reconcile with nothing to do: exit %d, line %q; want 0 and none (stderr %q)", code, line, errs)
 	}
@@ -90,8 +90,8 @@ func TestMergeAfterStepsReconcile(t *testing.T) {
 	if code, line := s.Reconcile(mergeAfterStepsTestPid); code != reconcileDied || line != want {
 		t.Errorf("a reconcile that dies: exit %d, line %q; want %d and %q", code, line, reconcileDied, want)
 	}
-	if got := readyTellTestRead(die); got != "" {
-		t.Errorf("merge's die file holds %q; want nothing", got)
+	if s.c.kept.die != "" {
+		t.Errorf("merge kept %q; want nothing", s.c.kept.die)
 	}
 	mergeAfterStepsTestLeft(t, tmp)
 }
@@ -166,14 +166,14 @@ func TestMergeAfterStepsStoryNote(t *testing.T) {
 // The ready tell runs with merge's URL and says on merge's stdout why it told no conductor: here, a
 // checkout with no upstream to pull the board from.
 func TestMergeAfterStepsReadyTell(t *testing.T) {
-	s, out, die := mergeAfterStepsTestDie(t)
+	s, out := mergeAfterStepsTestDie(t)
 	code := s.ReadyTell(mergeAfterStepsTestPid, storyNoteTestURL, fixMainTestRed, "docs/stories/a.md", "", fixMainTestRed+"^1")
 	want := "no conductor started for " + storyNoteTestURL + ": the board's checkout has no upstream to pull it from; pull the board, then run swarm.sh next\n"
 	if code != 0 || out.String() != want {
 		t.Errorf("exit %d, stdout %q; want 0 and %q", code, out, want)
 	}
-	if got := readyTellTestRead(die); got != "" {
-		t.Errorf("merge's die file holds %q; want nothing", got)
+	if s.c.kept.die != "" {
+		t.Errorf("merge kept %q; want nothing", s.c.kept.die)
 	}
 }
 

@@ -171,7 +171,7 @@ func TestConductRunRefusals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			st := &recordingStore{}
-			c := &call{args: tc.args, stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, frame: readFrame(handoff("", "")), store: st}
+			c := &call{args: tc.args, stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, frame: readFrame(handoff()), store: st}
 			exited := false
 			code := conductRun(c, tc.environ, func(int) { exited = true })
 			if code != 1 || stdout.Len() != 0 || stderr.String() != tc.want || len(st.paths) != 0 || exited {
@@ -200,7 +200,7 @@ func TestConductRefusedWhileAnotherStarts(t *testing.T) {
 	}
 	put(filepath.Join(root, "docs", "epics", "e.md"), "---\nstatus: active\n---\n")
 	var frame []string
-	for _, kv := range handoff("", "") {
+	for _, kv := range handoff() {
 		frame = append(frame, strings.ReplaceAll(kv, "/proj", root))
 	}
 	// merge = agent with no allow rule in this config dir refuses the start at Start's next check.
@@ -247,4 +247,36 @@ func TestConductLockFree(t *testing.T) {
 	if _, err := os.Stat(dir); err == nil {
 		t.Error("the lock is still there after free")
 	}
+}
+
+// A TERM to a start whose herdr call hangs ends the call too, and the exit is the signal's. If the entry
+// exits as os.Exit does, the call outlives it and this goes red.
+func TestConductLeavesNoHerdrCall(t *testing.T) {
+	root := mainFixture(t)
+	stub := "#!/bin/sh\necho $$ > \"$HOME/held.new\" && mv \"$HOME/held.new\" \"$HOME/held\"\nexec sleep " + signalsReadSeconds + "\n"
+	for path, text := range map[string]string{"boards/epics/e.md": "---\nstatus: active\n---\n", "bin/herdr": stub,
+		"bin/claude": "#!/bin/sh\necho 9.9.9\n"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, path), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(os.Args[0], conductEntry, "e")
+	cmd.Dir = root + "/plain" // whose config leaves the merge to the user, so it needs no allow rule
+	cmd.Env = mainEnv(root, envHome+"=/plugin", envDispatched+"=1", agentHerdrEnv+"=1", "PATH="+root+"/bin:"+os.Getenv("PATH"))
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := watchTestPid(t, root+"/held")
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait() // it ends on the TERM, as below
+	if got := cmd.ProcessState.ExitCode(); got != 143 {
+		t.Errorf("exit %d (%s); want 143", got, cmd.ProcessState)
+	}
+	frameStopGone(t, "herdr call", pid)
 }

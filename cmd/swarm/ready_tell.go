@@ -55,12 +55,12 @@ func readyTellCmd(c *call, exit func(int)) int {
 		return c.die(exitUsage, "_ready-tell: "+err.Error())
 	}
 	defer w.close(false)
-	d, err := newReadyTell(c, w, func(dieFile string) int {
-		code := readyTellReconcile(c, pid, dieFile)
+	d, err := newReadyTell(c, w, func() (int, string) {
+		code, die := readyTellReconcile(c, pid)
 		if code > signalsExitBase {
 			exit(code)
 		}
-		return code
+		return code, die
 	})
 	if err != nil {
 		return c.die(exitUsage, "_ready-tell: "+err.Error())
@@ -82,17 +82,18 @@ func readyTellMerged(args []string) (conductornote.BoardMerged, bool) {
 	return m, url != "" && oid != "" && prev != ""
 }
 
-// readyTellReconcile is reconcile [--pid <pid>] in this process, with dieFile its die file, "" for none, and
-// no event fields: its die line must not become the merge's outcome. It gives reconcile's exit code.
-func readyTellReconcile(c *call, pid []string, dieFile string) int {
+// readyTellReconcile is reconcile [--pid <pid>] in this process, keeping its own die line and fields: its
+// die line must not become the merge's outcome. It gives reconcile's exit code and that line, "" with none.
+func readyTellReconcile(c *call, pid []string) (code int, die string) {
 	r := *c
-	r.args, r.stdin, r.frame.dieFile, r.frame.fieldsFile = pid, nil, dieFile, ""
-	return reconcileCmd(&r)
+	r.args, r.stdin, r.kept = pid, nil, &frameKept{}
+	code = reconcileCmd(&r)
+	return code, r.kept.die
 }
 
 // newReadyTell is ReadyTell's Deps for the run c, with reconcile its Reconcile: w's reads of the board as
 // it is once reconcile has pulled it, herdr from PATH, and the notes in this process.
-func newReadyTell(c *call, w *nextWire, reconcile func(dieFile string) int) (conductornote.ReadyTellDeps, error) {
+func newReadyTell(c *call, w *nextWire, reconcile func() (int, string)) (conductornote.ReadyTellDeps, error) {
 	note, err := newConductorNote(c)
 	if err != nil {
 		return conductornote.ReadyTellDeps{}, err

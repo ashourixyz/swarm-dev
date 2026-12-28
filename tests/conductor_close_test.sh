@@ -215,16 +215,17 @@ merge_fails=0
     "${rc}|$(waiter)|$(closes "${ROOT}")|$(events | grep '^close-when-idle ' || true)"
   rm -f "${ROOT}/h/garbage"
 
-  # The pid in the waiter's pid file is swarm.sh's, which runs the binary as its child: a kill of that pid
-  # ends the binary too, so nothing is left to close conduct-e later.
+  # The pid in the waiter's pid file is swarm.sh's, which the binary replaced (binary_exec), so ps shows it as
+  # swarm.sh _close-when-idle: a kill of that pid ends the waiter whole, and no process of its command line, which
+  # ends in the merge's pid, is left to close conduct-e later. A swarm.sh with the binary as its child goes red.
   board_finish; merge HERDR_ENV=1 HERDR_PANE_ID=w:lead --board "${URL}"; : > "${ROOT}/h/calls"; seen="$(polled)"
-  pid="$(cat "${P}/.swarm/closing/conduct-e.pid")"; kid="$(ps -axo pid=,ppid= | awk -v p="${pid}" '$2 == p { print $1 }')"
+  pid="$(cat "${P}/.swarm/closing/conduct-e.pid")"; run="$(ps -ww -o args= -p "${pid}")" || run=""
   stop_waiter "${P}"
-  # gone <pid> — wait up to 10 s for <pid> to end: gone, or left (and killed, so it never outlives the test);
-  # none when it is not one pid.
-  gone() { local i; [[ "$1" =~ ^[0-9]+$ ]] || { echo none; return 0; }; for ((i = 0; i < 100; i++)); do kill -0 "$1" 2>/dev/null || { echo gone; return 0; }; sleep 0.1; done; kill "$1" 2>/dev/null || true; echo left; }
-  is "a kill of the pid in the waiter's pid file, conduct-e working, ends swarm.sh and the binary it runs" \
-    "0|yes|gone|gone" "${rc}|${seen}|$(gone "${pid}")|$(gone "${kid}")"
+  # gone <pid> — wait up to 10 s for <pid> to end: gone, or left (and killed, so it never outlives the test).
+  gone() { local i; for ((i = 0; i < 100; i++)); do kill -0 "$1" 2>/dev/null || { echo gone; return 0; }; sleep 0.1; done; kill "$1" 2>/dev/null || true; echo left; }
+  is "a kill of the pid in the waiter's pid file, conduct-e working, ends the waiter, which that pid is" \
+    "0|yes|swarm.sh _close-when-idle conduct-e w:c|gone|0" \
+    "${rc}|${seen}|${run% *}|$(gone "${pid}")|$(grep -cF -- "${run#* }" <<< "$(ps -axww -o args=)" || true)"
   rm -f "${P}/.swarm/closing/conduct-e.pid"
 
   # A long epic: herdr holds its conductor cut at 32 characters, and the lead's collect close names it

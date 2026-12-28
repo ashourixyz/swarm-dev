@@ -157,6 +157,9 @@ check "_findings-goal sends the /goal to TELL_PANE and exits 0" "|0|1" \
   "$(arm _findings-goal s1 "$(date +%s)" "${ROOT}/goal.md" review)|$(grep -c "^agent prompt w:7 /goal The goal: the review agent's findings, sent to you just before this goal, are addressed" "${ROOT}/herdr.log")"
 ARM_ENV=()
 check "_findings-goal writes its goal file" "1" "$(grep -c 'It is met once both hold, or stop after 4 more turns.' "${ROOT}/goal.md")"
+# dispatch hands the entry the reply the goal waits for, its one argument beyond the caller's.
+reply="$(arm _rule reply-sentence)"; reply="${reply%|0}"
+check "_findings-goal's goal quotes the reply sentence" "yes|1" "$([[ -n "${reply}" ]] && echo yes || echo no)|$(grep -cF -- "${reply}" "${ROOT}/goal.md")"
 
 # _top-rung-hold: t1-like s1 on opus, its 2nd findings round held for the lead; refused once held.
 fresh opus

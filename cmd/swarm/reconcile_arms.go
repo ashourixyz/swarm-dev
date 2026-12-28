@@ -16,14 +16,14 @@ import (
 
 // reconcileArmsRestack is d, the reads r's rules share, with the rest of what restack.Children needs. The
 // guard's record is `_stack-allow add` and the tell `_tell <child> nudge <file>`, each in this process
-// with no stdin and no die or fields file, so a refusal ends that one alone and never becomes reconcile's
-// outcome. The record's own line is dropped, as Children says one. A signal does not cut a tell, so one
+// with no stdin and no die line or fields kept, so a refusal ends that one alone and never becomes
+// reconcile's outcome. The record's own line is dropped, as Children says one. A signal does not cut a tell, so one
 // that went is recorded and is not sent again. One that failed after a signal ends the run with no
 // record, and the next reconcile tells the child.
 func reconcileArmsRestack(r *reconcileRun, d restack.Deps) restack.Deps {
 	quiet := func(out io.Writer) *call {
 		c := *r.call
-		c.stdin, c.stdout, c.stderr, c.frame.dieFile, c.frame.fieldsFile = nil, out, out, "", ""
+		c.stdin, c.stdout, c.stderr, c.kept = nil, out, out, nil
 		return &c
 	}
 	d.Branches = r.frame.setting(baseBranchesKey)

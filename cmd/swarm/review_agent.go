@@ -158,13 +158,13 @@ func (w *reviewAgentWire) end(out string, err error) int {
 }
 
 // sub is the call for an entry bash ran through its own binary_run: its arguments and streams, no stdin,
-// and the die and fields files only where bash ran it at the command's own level (die), not in a $( ),
+// and the die line and fields kept only where bash ran it at the command's own level (die), not in a $( ),
 // a pipe or a subshell.
 func (w *reviewAgentWire) sub(stdout, stderr io.Writer, die bool, args ...string) *call {
 	s := *w.c
 	s.args, s.stdin, s.stdout, s.stderr = args, nil, stdout, stderr
 	if !die {
-		s.frame.dieFile, s.frame.fieldsFile = "", ""
+		s.kept = nil
 	}
 	return &s
 }

@@ -22,7 +22,6 @@ const (
 	readyNoEpic    = "-"          // board_ready's epic column for a story with no epic, the backlog's
 	readyBacklog   = "backlog"    // conduct_epic's word for the backlog's conductor
 	readyNoteTemp  = "swarm-note" // the note is <Tmp>/swarm-note.<random>
-	readyDieTemp   = "swarm-die"  // reconcile's die file is <Tmp>/swarm-die.<random>
 	readyStories   = "stories/"
 	readyEpics     = "epics/"
 	readySuffix    = ".md"
@@ -50,9 +49,9 @@ type ReadyTellDeps struct {
 
 	// HasUpstream is has_upstream: the main checkout has an upstream to pull the board from.
 	HasUpstream func() bool
-	// Reconcile runs reconcile and gives its exit code. Its die line goes to dieFile, or nowhere when
-	// that is "", and never to the merge's own die file, as it must not become the merge's outcome.
-	Reconcile func(dieFile string) int
+	// Reconcile runs reconcile and gives its exit code and its die line, "" with none, which must not
+	// become the merge's outcome.
+	Reconcile func() (code int, die string)
 	// Record is record_event <command> <target> <outcome>.
 	Record func(command, target, outcome string)
 
@@ -132,7 +131,7 @@ func ReadyTell(d ReadyTellDeps, m BoardMerged) error {
 		d.Say("no conductor started for " + m.URL + ": the board's checkout has no upstream to pull it from; pull the board, then run swarm.sh next")
 		return nil
 	}
-	if code, die := d.readyReconcile(); code != 0 {
+	if code, die := d.Reconcile(); code != 0 {
 		d.readyFailed(m.URL, code, die)
 		return nil
 	}
@@ -160,21 +159,6 @@ func ReadyTell(d ReadyTellDeps, m BoardMerged) error {
 	d.readyEpicLines(files)
 	d.ConductReady(groups)
 	return nil
-}
-
-// readyReconcile runs reconcile with a die file of its own, and gives its exit code and its die line. With
-// no temp file to be had it runs with none.
-func (d ReadyTellDeps) readyReconcile() (code int, die string) {
-	file, err := d.Store.CreateTemp(d.Tmp+"/"+readyDieTemp, nil)
-	if err != nil {
-		return d.Reconcile(""), ""
-	}
-	defer func() { _ = d.Store.Remove(file) }()
-	if code = d.Reconcile(file); code != 0 {
-		text, _ := d.Store.ReadFile(file)
-		die, _, _ = strings.Cut(string(text), "\n")
-	}
-	return code, die
 }
 
 // readyFailed logs the failed reconcile as merge logs one, says it, and notes every running conductor

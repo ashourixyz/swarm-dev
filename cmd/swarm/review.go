@@ -57,8 +57,8 @@ func reviewMergesArgs() []string {
 // exit that is neither red nor not finished, so the head reads as unread.
 const reviewCutExit = 142
 
-// errReviewSaid is a die already said on stderr inside what bash ran in $( ), so main logs no line of it
-// but its exit, as bash's item_file in f="$(...)" left no die file.
+// errReviewSaid is a die already said on stderr inside what bash ran in $( ), so the log gets no line of
+// it but its exit, as bash's item_file in f="$(...)" left none.
 var errReviewSaid = errors.New("said")
 
 // reviewStop is a TERM, HUP or INT that came while the item's state was written: the write ran to its
@@ -71,10 +71,10 @@ func init() {
 	register("review", entry{needsFrame: true, run: reviewCmd})
 }
 
-// reviewCmd is the review entry: review.Mark over reviewMarkDeps. Its die goes through the frame's die
-// file, so main logs the review line as it did for bash, with round= and verdict= from the fields file.
-// A die bash made inside $( ) (no slug, or a slug with no item) is said with no die line, so main logs
-// failed (exit 1) for it, as before. A signal during the state's write exits 128 plus its number once
+// reviewCmd is the review entry: review.Mark over reviewMarkDeps. Its die is kept by the
+// call, so mainLogged logs the review line as main did for bash, with round= and verdict= as its fields.
+// A die bash made inside $( ) (no slug, or a slug with no item) is said with no die line kept, so the log
+// says failed (exit 1) for it, as before. A signal during the state's write exits 128 plus its number once
 // the write is done.
 func reviewCmd(c *call) int {
 	if len(c.args) == 0 {
@@ -220,12 +220,12 @@ func reviewHeads(c *call, file, want string, urls []string) ([]string, []review.
 // reviewMergesOnly is base_merges_only <repo> <n> <reviewed> <head> <base>, the _base-merges-only entry in
 // this process with its stdout and stderr as one, as bash read them through 2>&1: its line on a pass is
 // the merges or carried, and on a fail its last line says why, a die's after its swarm: (an error, as
-// Heads reads a die). Its die writes no die file, as it ran inside $( ).
+// Heads reads a die). Its die is not the review's, as it ran inside $( ).
 func reviewMergesOnly(c *call, repo, n, reviewed, head, base string) (merge.MergesOnlyResult, error) {
 	var out bytes.Buffer
 	m := *c
 	m.args = append([]string{repo, n, reviewed, head, base}, reviewMergesArgs()...)
-	m.stdin, m.stdout, m.stderr, m.frame.dieFile, m.frame.fieldsFile = nil, &out, &out, "", ""
+	m.stdin, m.stdout, m.stderr, m.kept = nil, &out, &out, nil
 	code := mergesOnlyEntry(&m, prFetchRepo, prFetchHost)
 	text := strings.TrimRight(out.String(), "\n")
 	last := text[strings.LastIndex(text, "\n")+1:]
@@ -335,7 +335,7 @@ func reviewHandOverDeps(c *call, start func(c *call, name, pane string, pid int)
 		Names:     names,
 		Archive: func(name string) {
 			a := *c
-			a.args, a.stdin, a.frame.dieFile, a.frame.fieldsFile = []string{name}, nil, "", ""
+			a.args, a.stdin, a.kept = []string{name}, nil, nil
 			runArchive(&a)
 		},
 		CloseWhenIdle: func(name, pane string) int { return start(c, name, pane, os.Getpid()) },

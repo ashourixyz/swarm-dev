@@ -216,10 +216,10 @@ fx_review_agent_no_herdr() {
 # swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar python3, awk, sed, perl and curl for
 # it. The frame comes from the tree's swarm.sh review-agent run in the build, from FX_CWD with FX_ENV,
 # with SWARMDEV_BIN a wrapper that writes its environment for `review-agent` and runs the tree's binary
-# for every other entry (main's review_round among them), as story_body's does (diff_fixtures_story.sh);
+# for every other entry, as story_body's does (diff_fixtures_story.sh);
 # that run's .swarm/ is put back as it was. An older tree runs `swarm.sh review-agent <arg>...`, the
-# bash, then drops main's events.tsv line, its last (and the file, left empty where it had none): main
-# logs the command's outcome, and the binary run alone never does. So stdout, stderr, exit, files and
+# bash, then drops bash main's events.tsv line, its last (and the file, left empty where it had none):
+# swarm.sh logs the command's outcome, and the binary run straight never does. So stdout, stderr, exit, files and
 # calls are all compared, with events.tsv holding the lines review-agent itself wrote.
 # shellcheck disable=SC2016 # the wrapper's and the inner bash's own shells expand their variables
 review_body_run() {
@@ -247,7 +247,7 @@ review_body_run() {
   rm -f "${wrap}"
   [[ -s "${out}" ]] || { echo "review body: ${TREE}/bin/swarm.sh review-agent $* never ran the binary's review-agent" >&2; return 1; }
   while IFS= read -r line; do FX_ENV+=("${line}"); done < <(grep -E '^(SWARMDEV_|SWARM_GH_)' "${out}" \
-    | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='; printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=)
+    | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE|DISPATCHED)='; printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=)
   rm -f "${out}"
   REVIEW_BODY_RUN=(bash -c 'PATH="$1:${PATH}"; b=$2; shift 2; exec "${b}" review-agent "$@"' _ "${TREE}/bin/gh-shim" "${bin}" "$@")
 }

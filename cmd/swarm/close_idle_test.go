@@ -104,7 +104,7 @@ func (r *closeIdleRig) write(rel, text string) {
 // the waiter's limits at 0 so one poll decides.
 func (r *closeIdleRig) env(herdr bool) []string {
 	swarm := filepath.Join(r.project, ".swarm")
-	env := slices.DeleteFunc(handoff("", ""), func(kv string) bool {
+	env := slices.DeleteFunc(handoff(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SWARMDEV_HOME=") || strings.HasPrefix(kv, "SWARMDEV_PROJECT=") ||
 			strings.HasPrefix(kv, "SWARMDEV_STATE_DIR=") || strings.HasPrefix(kv, "SWARMDEV_AGENTS_LOG=") ||
 			strings.HasPrefix(kv, "SWARMDEV_EVENTS_LOG=") || strings.HasPrefix(kv, "SWARMDEV_CLAUDE_PROJECTS=")
@@ -160,13 +160,13 @@ func (r *closeIdleRig) pidFile(name string) bool {
 }
 
 // A retired review pane whose session reads idle is closed, and the waiter's pid file goes only when
-// it holds the parent's pid (the swarm.sh whose pid idleclose's Start wrote): if the waiter compares it with
-// its own pid, or closes nothing, this goes red.
+// it holds the waiter's own (idleclose's Start wrote the pid of the swarm.sh that execs into it): if the
+// waiter compares it with its parent's pid, or closes nothing, this goes red.
 func TestCloseIdleClosesRetiredPane(t *testing.T) {
 	for _, c := range []struct {
 		pid  int
 		gone bool
-	}{{os.Getppid(), true}, {os.Getpid(), false}, {1, false}} {
+	}{{os.Getpid(), true}, {os.Getppid(), false}, {1, false}} {
 		r := newCloseIdleRig(t, closeIdleIdle)
 		r.write(".swarm/closing/review-a.pid", strconv.Itoa(c.pid)+"\n")
 		if code := r.run(true, "review-a", "w:r", closeIdleDead); code != 0 {
@@ -179,7 +179,7 @@ func TestCloseIdleClosesRetiredPane(t *testing.T) {
 			t.Errorf("pid file %d: events %q", c.pid, got)
 		}
 		if r.pidFile("review-a") == c.gone {
-			t.Errorf("pid file holding %d (parent %d): removed %v, want %v", c.pid, os.Getppid(), !r.pidFile("review-a"), c.gone)
+			t.Errorf("pid file holding %d (its own %d): removed %v, want %v", c.pid, os.Getpid(), !r.pidFile("review-a"), c.gone)
 		}
 		if r.stdout.String() != "read idle\n" {
 			t.Errorf("pid file %d: the log says %q", c.pid, r.stdout.String())
@@ -221,7 +221,7 @@ func TestCloseIdleConductorWaitsForCollect(t *testing.T) {
 // waiter reads herdr first, or closes a busy agent, this goes red.
 func TestCloseIdleBusySessionClosesNothing(t *testing.T) {
 	r := newCloseIdleRig(t, closeIdleBusy)
-	r.write(".swarm/closing/review-a.pid", strconv.Itoa(os.Getppid())+"\n")
+	r.write(".swarm/closing/review-a.pid", strconv.Itoa(os.Getpid())+"\n")
 	if code := r.run(true, "review-a", "w:r", closeIdleDead); code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, r.stderr.String())
 	}
@@ -304,7 +304,7 @@ func TestCloseIdleRefusals(t *testing.T) {
 		{true, []string{"review-a", "w:r"}, "swarm: usage: swarm.sh _close-when-idle <name> <pane> <pid>\n"},
 	} {
 		r := newCloseIdleRig(t, closeIdleIdle)
-		r.write(".swarm/closing/review-a.pid", strconv.Itoa(os.Getppid())+"\n")
+		r.write(".swarm/closing/review-a.pid", strconv.Itoa(os.Getpid())+"\n")
 		if code := r.run(c.herdr, c.args...); code != 1 || r.stderr.String() != c.want {
 			t.Errorf("%q in herdr %v: exit %d, stderr %q; want 1, %q", c.args, c.herdr, code, r.stderr.String(), c.want)
 		}

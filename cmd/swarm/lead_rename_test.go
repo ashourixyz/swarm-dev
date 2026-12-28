@@ -17,12 +17,14 @@ import (
 )
 
 // leadRenameTestStub is a herdr with workspace w1, mine, that logs each rename to $LR_LOG, and hangs on
-// the tab's when LR_HANG is set, waiting on a child whose pid it writes to that file.
+// the tab's when LR_HANG is set, waiting on a child whose pid it writes to that file. With LR_TERM set, the
+// tab's dies of a TERM.
 const leadRenameTestStub = `#!/bin/sh
 case "$1 $2" in
   "workspace list") echo '{"result":{"workspaces":[{"workspace_id":"w1","label":"mine"}]}}' ;;
   "pane list") echo '{"result":{"panes":[]}}' ;;
-  "tab rename") [ -z "$LR_HANG" ] || { sleep 60 & echo $! > "$LR_HANG"; }
+  "tab rename") [ -z "$LR_TERM" ] || kill -TERM $$
+    [ -z "$LR_HANG" ] || { sleep 60 & echo $! > "$LR_HANG"; }
     echo "$*" >> "$LR_LOG"; wait ;;
   *) echo "$*" >> "$LR_LOG" ;;
 esac
@@ -197,6 +199,32 @@ func TestLeadRenameSignal(t *testing.T) {
 			}
 			leadRenameTestGone(t, child)
 		})
+	}
+}
+
+// If the label took a herdr that frameStop's TERM ended for one that refused, a stopped command would say the
+// tab was refused and record it, and no later command would label it: this goes red. The test holds the lock
+// frameStopEnd holds between its TERMs and the run's end, so that gap lasts.
+func TestLeadRenameKeepsQuietOnceTheRunEnds(t *testing.T) {
+	root := leadRenameTestRoot(t)
+	said := make(chan string, 1)
+	frameStopHolds.Lock()
+	go func() {
+		_, out, _, _ := leadRenameTestRun(t, root, "app", map[string]string{"LR_TERM": "1"}, "config")
+		said <- out
+	}()
+	select {
+	case out := <-said:
+		t.Errorf("the label went on once the run was ending, and said %q", out)
+		said <- out
+	case <-time.After(2 * settle):
+	}
+	if rec, err := os.ReadFile(root + "/app/.swarm/lead/workspace"); err == nil {
+		t.Errorf("the label was recorded as %q; want no record", rec)
+	}
+	frameStopHolds.Unlock()
+	if out := <-said; !strings.Contains(out, "would not label its tab") {
+		t.Errorf("with no stop, the label said %q; want the tab's refusal, or this test checks nothing", out)
 	}
 }
 

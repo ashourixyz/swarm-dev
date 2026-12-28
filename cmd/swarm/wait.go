@@ -6,7 +6,7 @@ package main
 // filled here from the frame, the stall and pane reads' wiring (stall_reads.go, pane_check.go) and the
 // adapters. Every herdr, gh and git call keeps the bound bash's wait gave it: paneCheckBound for herdr
 // (on top of herdr agent wait's own --timeout), stallReadsGHBound for gh and stallReadsGitBound for git.
-// wait runs exec'd in swarm.sh's place (EXEC_PORTED), so a TERM, HUP or INT reaches it; its catch
+// wait runs exec'd in swarm.sh's place, so a TERM, HUP or INT reaches it; its catch
 // (signalsWaitCatch) kills the calls in flight, drops a wait --stall's claim and exits 128+N.
 
 import (
@@ -650,7 +650,7 @@ func (w *waitWire) isBuilder(name string) bool {
 // listing that cannot be read is unknown.
 func (w *waitWire) sessionState(name string) string {
 	c := w.c
-	// In a process group of its own, which the bound and the signal catch kill whole, as kill_tree did.
+	// In a process group of its own, which the bound and the signal catch kill whole.
 	r := w.runner.ClaudeAgentsWithin(waitClaudeBound)
 	listing := ""
 	if r.Err == nil && r.Exit == 0 {

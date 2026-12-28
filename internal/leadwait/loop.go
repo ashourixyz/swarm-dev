@@ -70,7 +70,7 @@ type Deps struct {
 	Signals <-chan Signal
 	// Rate is the budget file's loop, named "wait --lead", whose Backoff stretches each pause.
 	Rate *ghrate.Loop
-	// Die says a die's message (`swarm: <msg>` on stderr, and the die file); the run then exits 1.
+	// Die says a die's message (`swarm: <msg>` on stderr, and kept for the log); the run then exits 1.
 	Die func(msg string)
 	// Lock makes this run the one wait --lead (lead_lock); its error is a die. Release frees the lock
 	// while it still names this run, on every exit.

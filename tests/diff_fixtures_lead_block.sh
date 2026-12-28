@@ -116,7 +116,8 @@ lbk_body() {
 
 # lbk_frame <file> <arm> <args>... — oc_frame (tests/diff_fixtures_outcomes_cmd.sh) for an arm that takes
 # arguments: `swarm.sh <arm> <args>` run from the project with a wrapper as its binary, which saves the
-# SWARMDEV_ and SWARM_GH_ settings swarm.sh hands it to <file>, the die and fields files emptied.
+# SWARMDEV_ and SWARM_GH_ settings swarm.sh hands it to <file>, the die and fields files emptied, less
+# SWARMDEV_DISPATCHED.
 lbk_frame() {
   local file="$1" wrap="${ROOT}/lbk-frame"; shift
   # shellcheck disable=SC2016 # the wrapper's own shell expands its variables
@@ -125,7 +126,7 @@ lbk_frame() {
   (cd "${P}" && dataset_build_env SWARMDEV_BIN="${wrap}" LBK_REAL="$(moved_bin)" LBK_OUT="${ROOT}/lbk-env" LBK_CMD="$1" \
     bash "${TREE}/bin/swarm.sh" "$@") > /dev/null 2>&1 || true
   rm -f "${wrap}"
-  { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/lbk-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='
+  { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/lbk-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE|DISPATCHED)='
     printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=; } > "${file}"
   rm -f "${ROOT}/lbk-env"
 }

@@ -14,7 +14,7 @@ func TestUnionFileAnswers(t *testing.T) {
 		"docs/port/names.tsv": 0, "tests/nopy_list.txt": 0, "tests/speed_list.txt": 0, "scripts/test-map.tsv": 0,
 		"docs/port/x/a.tsv": unionFileNo, "bin/y.sh": unionFileNo, "tests/other_list.txt": unionFileNo,
 	} {
-		got := runFixture(t, handoff("", ""), "", "_union-file", path)
+		got := runFixture(t, handoff(), "", "_union-file", path)
 		if got.code != want || got.stdout != "" || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("_union-file %s: code %d, stdout %q, stderr %q, writes %v; want %d and nothing else",
 				path, got.code, got.stdout, got.stderr, got.writes, want)
@@ -26,7 +26,7 @@ func TestUnionFileAnswers(t *testing.T) {
 // exitUsage rather than answer: exiting 0 there would let merge keep both sides of any file.
 func TestUnionFileUsage(t *testing.T) {
 	for _, args := range [][]string{{}, {"a", "b"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_union-file"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_union-file"}, args...)...)
 		if got.code != exitUsage || got.stdout != "" || got.stderr == "" {
 			t.Errorf("_union-file %v: code %d, stdout %q, stderr %q; want %d and one line on stderr", args, got.code, got.stdout, got.stderr, exitUsage)
 		}
@@ -50,7 +50,7 @@ func TestUnionAndClashFollowOneSet(t *testing.T) {
 		{"x/new_list.txt", 0, false},
 		{"tests/nopy_list.txt", unionFileNo, true},
 	} {
-		if got := runFixture(t, handoff("", ""), "", "_union-file", c.file); got.code != c.union {
+		if got := runFixture(t, handoff(), "", "_union-file", c.file); got.code != c.union {
 			t.Errorf("with Set changed, _union-file %s exits %d, want %d", c.file, got.code, c.union)
 		}
 		if got := touchesrows.Overlap(both(c.file), both(c.file)); got != c.clash {

@@ -58,8 +58,8 @@ func init() {
 // errReconcileStopped is a run that a TERM, HUP or INT stopped.
 var errReconcileStopped = errors.New("stopped by a signal")
 
-// reconcileSaid is a close or a clear that died with this exit code, its line already on stderr and in
-// the die file.
+// reconcileSaid is a close or a clear that died with this exit code, its line already on stderr and
+// kept as the call's.
 type reconcileSaid struct{ code int }
 
 func (e *reconcileSaid) Error() string { return fmt.Sprintf("a close failed (exit %d)", e.code) }
@@ -80,12 +80,12 @@ type reconcileRun struct {
 // to ready one whose PR closed unmerged, and pulls the main checkout (reconcile.Board). It exits 0, or
 // reconcileDied with one line for a lock it could not take, a step that failed, and a read GitHub's rate
 // limit refused, whose line names the reset. <pid> is the command a retired agent's pane waits for before
-// it closes, such as a merge's swarm.sh; without it, that is the shell that runs this binary. A TERM, HUP
+// it closes, such as the merge that runs this; without it, that is this process. A TERM, HUP
 // or INT kills the read in flight, lets a write, a tell, a close waiter's start or the clear of a build end, frees the lock
 // and exits 128 plus the signal's number. Any other argument is ignored.
 func reconcileCmd(c *call) int {
 	signalsKeepBackground() // before a signal is caught: it reads whether INT is ignored
-	r := &reconcileRun{call: c, pid: os.Getppid()}
+	r := &reconcileRun{call: c, pid: os.Getpid()}
 	if len(c.args) > 1 && c.args[0] == reconcilePidFlag {
 		pid, ok := wholeNumber(c.args[1], math.MaxInt32)
 		if !ok || pid == 0 {
@@ -125,7 +125,7 @@ func reconcileSeconds(name string, def, least int) (time.Duration, error) {
 	return time.Duration(s) * time.Second, nil
 }
 
-// end is the run's exit for err. A stopped run writes no die file, as its swarm.sh may be gone already.
+// end is the run's exit for err. A stopped run says no die line, as its line is logged as interrupted.
 func (r *reconcileRun) end(err error) int {
 	var said *reconcileSaid
 	var limit *reconcile.RateLimitError
@@ -277,7 +277,7 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 // went. Its die and its event fields are its own, never reconcile's, as that bash's swarm.sh's were.
 func reconcileGreenMains(c *call) int {
 	g := *c
-	g.args, g.stdin, g.frame.dieFile, g.frame.fieldsFile = nil, nil, "", ""
+	g.args, g.stdin, g.kept = nil, nil, nil
 	return fixMainDo(&g, fixMainGreenName, fixMain.GreenMains)
 }
 

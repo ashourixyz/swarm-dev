@@ -24,7 +24,7 @@ import (
 
 // driveStub is the bin/swarm.sh the drive's tests run each form through. It logs each call's
 // arguments, one line a call, to bin/log beside it. A close then logs each kept report it finds
-// under .swarm/drive/reports/ as `kept <file>`, and writes the ok close line swarm.sh's main writes
+// under .swarm/drive/reports/ as `kept <file>`, and writes the ok close line a logged close writes
 // to events.tsv. A form named on a line of bin/block waits there until bin/release exists. A call
 // whose first two arguments are a line of bin/fail exits 1. A grants <slug>, a read, logs nothing: it
 // prints bin/grants-<slug>, or none when there is none, and exits 1 while bin/grants-fails is there.

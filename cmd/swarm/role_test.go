@@ -10,7 +10,7 @@ import (
 // _role reads, escalate_after given as after.
 func roleTestFrame(dir, after string) []string {
 	return []string{"PATH=/usr/bin", "SWARMDEV_HOME=" + dir, "SWARMDEV_PROJECT=" + dir, "SWARMDEV_BOARD=" + dir + "/docs",
-		"SWARMDEV_DIE_FILE=", "SWARMDEV_FIELDS_FILE=", "SWARMDEV_AGENTS_LOG=" + dir + "/agents.tsv",
+		"SWARMDEV_AGENTS_LOG=" + dir + "/agents.tsv",
 		"SWARMDEV_AGENT_KINDS=code docs chore", "SWARMDEV_AGENT_NAME_MAX=32",
 		"SWARMDEV_CFG_escalate_after=" + after, "SWARMDEV_CFG_sonnet_share=0"}
 }

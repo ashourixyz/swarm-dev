@@ -1,6 +1,6 @@
 package main
 
-// dropped_cmd.go is the dropped-lines command: bin/swarm.sh execs the binary for it (EXEC_PORTED, its
+// dropped_cmd.go is the dropped-lines command: bin/swarm.sh execs the binary for it (its
 // marker bin/ported/dropped-lines), so internal/merge's DroppedCmd is the one copy of the rules bash's
 // dropped_lines and merged_parent held, the check run in-process. The _dropped-hold entry
 // (dropped_hold.go) runs the same command for merge's hold.

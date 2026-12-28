@@ -14,8 +14,7 @@ const rateBackoffReset = 4102444800
 
 // rateBackoffFrame is a frame whose project is dir.
 func rateBackoffFrame(dir string) []string {
-	return []string{"PATH=/usr/bin", "SWARMDEV_HOME=" + dir, "SWARMDEV_PROJECT=" + dir, "SWARMDEV_BOARD=" + dir + "/docs",
-		"SWARMDEV_DIE_FILE=", "SWARMDEV_FIELDS_FILE="}
+	return []string{"PATH=/usr/bin", "SWARMDEV_HOME=" + dir, "SWARMDEV_PROJECT=" + dir, "SWARMDEV_BOARD=" + dir + "/docs"}
 }
 
 // rateBackoffBudget writes dir's .swarm/gh-rate as data, or removes it for "".

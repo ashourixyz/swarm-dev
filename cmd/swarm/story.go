@@ -194,12 +194,12 @@ func storyDeps(c *call, slug string, environ []string) (story.BuildDeps, error) 
 	}, nil
 }
 
-// sub is the call for an entry the bash ran nested, in a $( ): its arguments and streams, and no die or
-// fields file, as binary_run gave a nested run none.
+// sub is the call for an entry the bash ran nested, in a $( ): its arguments and streams, and it keeps no
+// die line or fields, as binary_run gave a nested run none.
 func (w storyWire) sub(stdout, stderr io.Writer, args ...string) *call {
 	s := *w.c
 	s.args, s.stdin, s.stdout, s.stderr = args, nil, stdout, stderr
-	s.frame.dieFile, s.frame.fieldsFile = "", ""
+	s.kept = nil
 	return &s
 }
 

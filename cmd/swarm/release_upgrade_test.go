@@ -183,7 +183,7 @@ func TestReleaseUpgradeSignalStopsProjectDiscovery(t *testing.T) {
 // If the entry runs with other than its eighteen arguments, which bash's release_upgrade never passes,
 // it must refuse with one line and run nothing.
 func TestReleaseUpgradeRefusesOtherArguments(t *testing.T) {
-	got := runFixture(t, handoff("", ""), "", "_release-upgrade", "o/r")
+	got := runFixture(t, handoff(), "", "_release-upgrade", "o/r")
 	if got.code != exitUsage || got.stdout != "" || !strings.Contains(got.stderr, "_release-upgrade takes <owner/repo>") ||
 		!strings.Contains(got.stderr, "was given 1 argument(s)") || len(got.writes) != 0 {
 		t.Errorf("one argument: code %d, stdout %q, stderr %q, writes %q; want %d, the usage line on stderr and nothing else",

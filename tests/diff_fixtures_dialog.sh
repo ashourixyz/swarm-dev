@@ -2,7 +2,7 @@
 # diff_fixtures_dialog.sh — tests/diff_run.sh's body fixture for `swarm.sh dialog <slug> <result>`'s Go
 # (cmd/swarm/dialog.go, internal/dialog). It is for tests/nopy_test.sh, which bars python3, awk, sed and
 # perl for it. It runs the check without swarm.sh, whose own start runs awk (bin/swarm.sh's
-# SWARM_SLEEP_SCALE check), and so without main's events.tsv line, which stays bash and which
+# SWARM_SLEEP_SCALE check), and so without the run's own events.tsv line, which
 # diff_fixtures_board_writers.sh's fx_dialog compares: a tree with bin/ported/dialog runs the tree's
 # binary directly with the frame set here, and a tree without it runs bash's dialog_answered with
 # board.sh sourced and the BOARD swarm.sh sets. Either prints the logged: line, which its FX_EXPECT

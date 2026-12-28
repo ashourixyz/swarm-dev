@@ -103,12 +103,12 @@ fx_story_goal() { goal_project set; echo "goal = 3" > "${ROOT}/proj/.claude/swar
 # awk, so tests/nopy_list.txt can bar python3, awk, sed and perl for it. The frame comes from the
 # tree's swarm.sh story run in the build, from FX_CWD with FX_ENV, with SWARMDEV_BIN a wrapper that
 # writes its environment for `story` and runs the tree's binary for every other entry: the SWARMDEV_
-# frame (its die and fields files empty, as at a nested level) and the gh shim's SWARM_GH_ settings.
-# That run's .swarm/ (main's events.tsv line, and the folder itself in a fresh project, which lets the
+# frame (its die and fields files empty, as at a nested level, less SWARMDEV_DISPATCHED) and the gh shim's SWARM_GH_ settings.
+# That run's .swarm/ (bash main's events.tsv line, and the folder itself in a fresh project, which lets the
 # gh shim log) is put back as it was, so the command starts on the project the build made.
-# An older tree runs `swarm.sh story <arg>...`, the bash, then drops main's events.tsv line, its last
-# (and the file, left empty where it had none): main logs story's outcome, and the binary run alone
-# never does. So stdout, stderr, exit, files and calls are all compared, on this tree and on the one
+# An older tree runs `swarm.sh story <arg>...`, the bash, then drops bash main's events.tsv line, its last
+# (and the file, left empty where it had none): swarm.sh logs story's outcome, and the binary run
+# straight never does. So stdout, stderr, exit, files and calls are all compared, on this tree and on the one
 # that ports story, with events.tsv holding the lines story itself wrote.
 # shellcheck disable=SC2016 # the wrapper's and the inner bash's own shells expand their variables
 story_body() {
@@ -133,7 +133,7 @@ story_body() {
   rm -f "${wrap}"
   [[ -s "${out}" ]] || { echo "story body: ${TREE}/bin/swarm.sh story $* never ran the binary's story" >&2; return 1; }
   while IFS= read -r line; do FX_ENV+=("${line}"); done < <(grep -E '^(SWARMDEV_|SWARM_GH_)' "${out}" \
-    | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='; printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=)
+    | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE|DISPATCHED)='; printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=)
   rm -f "${out}"
   FX_CMD=(bash -c 'PATH="$1:${PATH}"; b=$2; shift 2; exec "${b}" story "$@"' _ "${TREE}/bin/gh-shim" "${bin}" "$@")
 }

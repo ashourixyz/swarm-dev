@@ -2,8 +2,8 @@
 # reconcile_lock_test.sh — reconcile holds .swarm/reconcile.lock, taken as bash takes a board lock: a mkdir with a
 # holder file naming a running pid. While a mkdir of this test's holds it, the binary's reconcile reads nothing,
 # and goes on once it is freed; past SWARM_RECONCILE_WAIT it dies with the lock's line. Two reconciles at once run
-# one at a time. A TERM to the one that holds it, or to the swarm.sh that runs it, kills its gh read and frees the
-# lock, so the next takes it at once, with no stale lock to break.
+# one at a time. A TERM to the one that holds it kills its gh read and frees the lock, so the next takes it at
+# once, with no stale lock to break.
 # gh is a stub on PATH: the project's one story is in review with an open PR, so each reconcile reads it once.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -66,7 +66,7 @@ dead() { ! kill -0 "$1"; }
 : > "${ROOT}/reads"
 mkdir "${LOCK}"; echo "$$ 2026-12-08T09:08:00Z" > "${LOCK}/holder"
 start waits
-check "with the lock held by a mkdir, the binary's reconcile starts" yes "$(until_true pgrep -g "${PID}" -f 'swarm reconcile')"
+check "with the lock held by a mkdir, the binary's reconcile starts" yes "$(until_true pgrep -g "${PID}" -f '^swarm[.]sh reconcile')"
 sleep 1
 check "  ... waits, and reads nothing" "running||$$" \
   "$(kill -0 "${PID}" 2>/dev/null && echo running || echo ended)|$(reads)|$(cut -d' ' -f1 "${LOCK}/holder")"
@@ -91,27 +91,19 @@ start one; one="${PID}"; start two
 ended "${one}"; one="${RC}"; ended "${PID}"
 check "two reconciles at once both run, one at a time" "0|0|start,end,start,end" "${one}|${RC}|$(reads)"
 
-# --- A TERM while it holds the lock, in a gh read that hangs: to the binary, then to the swarm.sh that runs it.
+# --- A TERM while it holds the lock, in a gh read that hangs.
 # The next reconcile waits for no lock (SWARM_RECONCILE_WAIT=0) and finds no stale one.
-for to in "the binary" "its swarm.sh"; do
-  : > "${ROOT}/reads"; : > "${ROOT}/hang"; rm -f "${ROOT}/hung"
-  start stopped
-  check "a reconcile in a gh read holds the lock (TERM to ${to})" "yes|yes" "$(until_true test -s "${ROOT}/hung")|$([[ -s "${LOCK}/holder" ]] && echo yes)"
-  if [[ "${to}" == "the binary" ]]; then
-    kill -TERM "$(cut -d' ' -f1 "${LOCK}/holder")"; want="143|1"
-  else
-    kill -TERM "${PID}"; want="143|-"
-  fi
-  ended "${PID}"
-  # A swarm.sh that was stopped is gone before its reconcile has said so.
-  said="$(grep -c '^swarm: reconcile: stopped by SIGTERM$' "${ROOT}/stopped" || true)"; [[ "${to}" == "the binary" ]] || said=-
-  check "  ... a TERM to ${to} stops it, frees the lock and kills the gh read" "${want}|yes|yes" \
-    "${RC}|${said}|$(until_true gone "${LOCK}")|$(until_true dead "$(cat "${ROOT}/hung")")"
-  rm "${ROOT}/hang"; : > "${ROOT}/reads"
-  start next SWARM_RECONCILE_WAIT=0; ended "${PID}"
-  check "  ... and the next runs at once, with no stale lock to break" "0|start,end|0" \
-    "${RC}|$(reads)|$(grep -c 'board-lock' "${ROOT}/next" || true)"
-done
+: > "${ROOT}/reads"; : > "${ROOT}/hang"
+start stopped
+check "a reconcile in a gh read holds the lock, by swarm.sh's own pid" "yes|${PID}" \
+  "$(until_true test -s "${ROOT}/hung")|$(cut -d' ' -f1 "${LOCK}/holder")"
+kill -TERM "${PID}"; ended "${PID}"
+check "  ... a TERM stops it, frees the lock and kills the gh read" "143|1|yes|yes" \
+  "${RC}|$(grep -c '^swarm: reconcile: stopped by SIGTERM$' "${ROOT}/stopped" || true)|$(until_true gone "${LOCK}")|$(until_true dead "$(cat "${ROOT}/hung")")"
+rm "${ROOT}/hang"; : > "${ROOT}/reads"
+start next SWARM_RECONCILE_WAIT=0; ended "${PID}"
+check "  ... and the next runs at once, with no stale lock to break" "0|start,end|0" \
+  "${RC}|$(reads)|$(grep -c 'board-lock' "${ROOT}/next" || true)"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

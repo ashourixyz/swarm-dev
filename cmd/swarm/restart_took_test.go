@@ -37,7 +37,7 @@ func TestRestartTookExitsOnThePrompt(t *testing.T) {
 		{"-", 1, true},
 		{"raise", 1, false},
 	} {
-		got := runFixture(t, handoff("", ""), "", "_restart-took", projects, c.session)
+		got := runFixture(t, handoff(), "", "_restart-took", projects, c.session)
 		if got.code != c.code || got.stdout != "" || (got.stderr == "") != c.noStderr || len(got.writes) != 0 {
 			t.Errorf("_restart-took %s: code %d, stdout %q, stderr %q, writes %v; want %d, nothing on stdout, stderr empty %v",
 				c.session, got.code, got.stdout, got.stderr, got.writes, c.code, c.noStderr)
@@ -49,7 +49,7 @@ func TestRestartTookExitsOnThePrompt(t *testing.T) {
 // than guess: dropping the check goes red.
 func TestRestartTookArgumentCount(t *testing.T) {
 	for _, args := range [][]string{{}, {"/p"}, {"/p", "s1", "extra"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_restart-took"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_restart-took"}, args...)...)
 		// Written out here, not taken from restart_took.go, so a change there goes red.
 		want := "swarm: _restart-took takes <projects> <session>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != want {

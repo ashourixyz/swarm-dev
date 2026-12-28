@@ -103,7 +103,7 @@ callers_project ready code "escalate_ladder = sonnet,opus,fable" "goal = off"; c
 }
 
 // bashFrame is the frame bin/swarm.sh hands a backlog entry's binary in the project, with home as the
-// plugin root and the rig's die file: its SWARMDEV_ names.
+// plugin root: its SWARMDEV_ names.
 func (r *stepUpRig) bashFrame(t *testing.T, repo, home string) []string {
 	t.Helper()
 	out := filepath.Join(r.root, "frame")
@@ -119,11 +119,11 @@ func (r *stepUpRig) bashFrame(t *testing.T, repo, home string) []string {
 	var vars []string
 	for _, kv := range strings.Split(string(data), "\x00") {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "SWARMDEV_") && name != envHome && name != envDieFile && name != envFieldsFile && name != "SWARMDEV_BIN" {
+		if strings.HasPrefix(name, "SWARMDEV_") && name != envHome && name != envDispatched && name != "SWARMDEV_BIN" {
 			vars = append(vars, kv)
 		}
 	}
-	return append(vars, envHome+"="+home, envDieFile+"="+filepath.Join(r.root, "die"))
+	return append(vars, envHome+"="+home)
 }
 
 // call is a run of args in the rig's frame and the process environment as it stands, read as the
@@ -216,7 +216,7 @@ func stepUpMust(t *testing.T, err error) {
 const stepUpPartwayLine = "step-up failed: s stopped after its builder was closed. wait --lead tells the lead, whose exit is swarm.sh step-up --resume s once the cause is fixed; leave s alone: do not close, retry, tell or list it\n"
 
 // If a findings step-up drops the findings from the rung's brief, writes a marker of another form or
-// with the binary's own pid in place of the dispatching swarm.sh's, logs no escalate line, says
+// with its parent's pid in place of its own, logs no escalate line, says
 // another last line, or passes SWARM_STALL_READS to the rung, this goes red.
 func TestStepUpFindingsStartsTheRung(t *testing.T) {
 	r := stepUpNew(t)
@@ -226,9 +226,9 @@ func TestStepUpFindingsStartsTheRung(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("step-up exited %d; stdout %q, stderr %q", code, r.stdout, r.stderr)
 	}
-	want := "findings-3 sonnet opus code\npid " + strconv.Itoa(os.Getppid()) + "\nclosed\n"
+	want := "findings-3 sonnet opus code\npid " + strconv.Itoa(os.Getpid()) + "\nclosed\n"
 	if got := r.read("marker-at-start"); got != want {
-		t.Errorf("the marker as the rung started: %q, want %q (the pid the dispatching swarm.sh's, not %d)", got, want, os.Getpid())
+		t.Errorf("the marker as the rung started: %q, want %q (its own pid, not its parent's %d)", got, want, os.Getppid())
 	}
 	brief := r.read("proj/.swarm/briefs/s.md")
 	if !strings.Contains(brief, "These findings were being sent to the last builder when it was stepped up:\n\n- a.sh: the loop never ends (su finding)\n") ||
@@ -308,7 +308,7 @@ func TestStepUpPartwayThenResume(t *testing.T) {
 	if !strings.HasSuffix(r.stdout.String(), "stepped up: s from sonnet to opus (code), in "+r.root+"/proj-wt/s\n") {
 		t.Errorf("the resume's stdout %q; want it to end on the stepped up line", r.stdout)
 	}
-	if want := "no-pr sonnet opus code\npid " + strconv.Itoa(os.Getppid()) + "\nclosed\n"; r.read("marker-at-start") != want {
+	if want := "no-pr sonnet opus code\npid " + strconv.Itoa(os.Getpid()) + "\nclosed\n"; r.read("marker-at-start") != want {
 		t.Errorf("the marker the resume started under %q, want %q", r.read("marker-at-start"), want)
 	}
 	if _, err := os.Stat(filepath.Join(r.proj, ".swarm", "locks", "step-up-s")); !errors.Is(err, os.ErrNotExist) {
@@ -536,7 +536,7 @@ func TestStepUpStopDuringAGhRead(t *testing.T) {
 // so does a line that names another caller than the one that ran it (the step-up, or restart), and an
 // <err> that says the brief did not go out, or was refused, exiting other than 1 with nothing said.
 func TestStepUpLateFrameAndClearErr(t *testing.T) {
-	env := handoff("", "")
+	env := handoff()
 	without := func(drop string) []string {
 		return slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, drop+"=") })
 	}

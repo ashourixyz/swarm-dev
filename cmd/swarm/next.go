@@ -535,7 +535,7 @@ func nextEntry(c *call, run func(*call) int, stdin string, args ...string) (stri
 	var out bytes.Buffer
 	sub := *c
 	sub.args, sub.stdin, sub.stdout = args, strings.NewReader(stdin), &out
-	sub.frame.dieFile = ""
+	sub.kept = nil
 	code := run(&sub)
 	return out.String(), code
 }
@@ -622,7 +622,7 @@ func (w *nextWire) front() {
 	var out bytes.Buffer
 	sub := *w.c
 	sub.stdout, sub.stderr, sub.args = &out, io.Discard, nil
-	sub.frame.dieFile = ""
+	sub.kept = nil
 	if w.redMain() != nil {
 		sub.args = []string{nextFrontHeldOnly}
 	}
@@ -892,7 +892,7 @@ func (w *nextWire) start(arg string) (int, string) {
 	var out bytes.Buffer
 	sub := *w.c
 	sub.stdout, sub.stderr, sub.bridgeEnv = &out, &out, nil
-	sub.frame.dieFile = ""
+	sub.kept = nil
 	code := sub.swarm(&out, nextConductCmd, arg)
 	if w.snap != nil {
 		w.snap.drop()
@@ -1148,7 +1148,7 @@ func (w *nextWire) holdLines() []string {
 	var out bytes.Buffer
 	sub := *w.c
 	sub.stdout, sub.stderr, sub.args = &out, io.Discard, []string{holdList}
-	sub.frame.dieFile = ""
+	sub.kept = nil
 	if code := holdCmd(&sub); code != 0 {
 		w.warnNow("warning: the lead's holds could not be read (exit " + strconv.Itoa(code) + "), so no lead-hold: line is shown")
 		return nil

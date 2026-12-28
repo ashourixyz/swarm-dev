@@ -9,25 +9,10 @@ import (
 )
 
 // logFindingEntry is `swarm.sh log-finding [flags] <kind> <pr> <text>`, which bin/swarm.sh's dispatch
-// runs in the binary through its marker bin/ported/log-finding. logFindingFlagsEntry is
-// `_finding-flags <args>`, which main's log-finding arm runs for the events line's command and target:
-// it prints the outcome and how many words the flags took.
-const (
-	logFindingEntry      = "log-finding"
-	logFindingFlagsEntry = "_finding-flags"
-)
+// runs in the binary through its marker bin/ported/log-finding.
+const logFindingEntry = "log-finding"
 
-func init() {
-	register(logFindingEntry, entry{needsFrame: true, run: logFindingRun})
-	register(logFindingFlagsEntry, entry{run: logFindingFlags})
-}
-
-// logFindingFlags prints logfinding.ParseFlags' outcome and skip, and never fails.
-func logFindingFlags(c *call) int {
-	f := logfinding.ParseFlags(c.args)
-	_, _ = io.WriteString(c.stdout, f.Outcome+" "+strconv.Itoa(f.Skip)+"\n")
-	return 0
-}
+func init() { register(logFindingEntry, entry{needsFrame: true, run: logFindingRun}) }
 
 // logFindingRun checks the finding through logfinding.Record with the frame's reviewers and kind rule,
 // appends its row to the frame's findings log and prints the recorded: line, or dies with exit 1 and

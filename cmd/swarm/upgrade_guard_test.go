@@ -23,7 +23,7 @@ const upgradeGuardWorker = "upgrade-guard-worker"
 const upgradeGuardBinVar = "UPGRADE_GUARD_TEST_BIN"
 
 // upgradeGuardStub is a bin/swarm.sh that execs the test binary in its own process with its
-// arguments, as dispatch's EXEC_PORTED does, so the guard's parent is the worker that started it.
+// arguments, as dispatch does, so the guard's parent is the worker that started it.
 const upgradeGuardStub = "#!/bin/sh\nexec \"$" + upgradeGuardBinVar + "\" \"$@\"\n"
 
 // upgradeGuardSettle is how long a test waits for a guard it started to be past Go's start, with its
@@ -211,7 +211,7 @@ func upgradeGuardRuns(t *testing.T, pid int, want string) {
 	}
 }
 
-// If bin/swarm.sh runs _upgrade-guard in a subshell, not in its own process (EXEC_PORTED), the guard's
+// If bin/swarm.sh runs _upgrade-guard in a subshell, not in its own process, the guard's
 // parent is that swarm.sh, not the worker: the pid the start gives never runs the guard, and this goes red.
 func TestUpgradeGuardThroughSwarmShHasTheWorkerAsItsParent(t *testing.T) {
 	t.Parallel()

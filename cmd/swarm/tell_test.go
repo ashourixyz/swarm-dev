@@ -1,8 +1,7 @@
 package main
 
 // The tell and _tell entries' tests. Most run the Go entry alone, over a stub swarm.sh whose arms log
-// their calls; TestTellEventLineKeepsNoNestedField and TestTellQueuedGoesPastAHungTask run swarm.sh's
-// tell, through a copy of the plugin.
+// their calls; TestTellQueuedGoesPastAHungTask runs swarm.sh's tell, through a copy of the plugin.
 
 import (
 	"bytes"
@@ -160,8 +159,8 @@ func tellEnv(root string, extra ...string) []string {
 	return append(env, extra...)
 }
 
-// tellDone is one tell's end: its exit code, what it printed, and its events.tsv line (command,
-// target and outcome, its version field cut).
+// tellDone is one tell's end: its exit code, what it printed, and its events.tsv line's
+// outcome and fields, its version field cut.
 type tellDone struct {
 	code           int
 	stdout, stderr string
@@ -265,17 +264,14 @@ func tellRunMain(t *testing.T, env []string, args ...string) (tellDone, time.Dur
 }
 
 // tellRunGo runs the Go entry with args in a frame of f's project over the stub swarm.sh, settings
-// cfg (key=value) and extra variables, and gives its end with the die file and fields file in place of
-// main's line, and how long it took. What the tell started detached has ended too (tellRunMain).
+// cfg (key=value) and extra variables, and gives its end and how long it
+// took. What the tell started detached has ended too (tellRunMain).
 func tellRunGo(t *testing.T, f tellFx, cfg, extra []string, args ...string) (tellDone, time.Duration) {
 	t.Helper()
 	home := bridgeStub(t, tellTestSwarm)
-	die, fields := filepath.Join(f.root, "die"), filepath.Join(f.root, "fields")
-	_ = os.Remove(die)
-	_ = os.Remove(fields)
 	s := filepath.Join(f.proj, ".swarm")
 	env := append(tellEnv(f.root), "TELL_TEST_ROOT="+f.root, envHome+"="+home, envProject+"="+f.proj,
-		envBoard+"="+filepath.Join(f.proj, "docs"), envDieFile+"="+die, envFieldsFile+"="+fields,
+		envBoard+"="+filepath.Join(f.proj, "docs"), envDispatched+"=1",
 		frameEnvAgentsLog+"="+filepath.Join(s, "agents.tsv"), frameEnvEventsLog+"="+filepath.Join(s, "events.tsv"),
 		frameEnvClaudeProjects+"="+filepath.Join(f.root, "claude-config", "projects"), frameEnvAgentNameMax+"=32",
 		frameEnvStateDir+"="+filepath.Join(s, "state"), frameEnvPaneDir+"="+filepath.Join(s, "panes"),
@@ -289,9 +285,12 @@ func tellRunGo(t *testing.T, f tellFx, cfg, extra []string, args ...string) (tel
 	// back.
 	env = append(env, "HERDR_ENV=")
 	d, took := tellRunMain(t, append(env, extra...), args...)
-	dieLine, _ := os.ReadFile(die)
-	fieldLines, _ := os.ReadFile(fields)
-	d.logged = strings.TrimSpace(string(dieLine)) + "|" + strings.Join(strings.Fields(string(fieldLines)), " ")
+	log, _ := os.ReadFile(filepath.Join(s, "events.tsv"))
+	for l := range strings.Lines(string(log)) {
+		if c := strings.Split(strings.TrimSpace(l), "\t"); len(c) == 5 && strings.HasPrefix(c[1], args[0]) {
+			d.logged = tellVersion.ReplaceAllString(c[4], "")
+		}
+	}
 	return d, took
 }
 
@@ -301,7 +300,7 @@ func TestTellNeedsHerdrEnvAndInnerDoesNot(t *testing.T) {
 	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
 	msg := filepath.Join(f.root, "msg")
 	d, _ := tellRunGo(t, f, nil, nil, "tell", "b1", "nudge", msg)
-	want := tellDone{code: 1, stderr: "swarm: " + tellNoHerdr + "\n", logged: tellNoHerdr + "|"}
+	want := tellDone{code: 1, stderr: "swarm: " + tellNoHerdr + "\n", logged: tellNoHerdr}
 	if d != want {
 		t.Errorf("tell with no HERDR_ENV ended %+v, want %+v", d, want)
 	}
@@ -373,22 +372,23 @@ func TestTellHerdrWaitCutsTheNote(t *testing.T) {
 	}
 }
 
-// If --outcome-file stops taking the queued: line, or the queue check is not given --herdr-wait, this
-// goes red.
-func TestTellOutcomeFileTakesTheQueuedLine(t *testing.T) {
+// If a tell that queued its text logs ok, or the queue check is not given --herdr-wait, this goes red.
+func TestTellLogsTheQueuedLine(t *testing.T) {
 	t.Parallel()
 	f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "working"})
-	out := filepath.Join(f.root, "caller-die")
 	// Nothing here hangs, so the wait is long enough for a loaded machine to list the agents in.
-	d, _ := tellRunGo(t, f, nil, nil, "_tell", "--outcome-file", out, "--herdr-wait", "30", "b1", "nudge", filepath.Join(f.root, "msg"))
+	d, _ := tellRunGo(t, f, nil, nil, "_tell", "--herdr-wait", "30", "b1", "nudge", filepath.Join(f.root, "msg"))
 	line := "queued: b1 (busy); delivered when its turn ends, so do not tell it again"
-	got, _ := os.ReadFile(out)
-	if d.code != 0 || d.stdout != line+"\n" || d.logged != line+"|" || string(got) != line+"\n" {
-		t.Errorf("_tell --outcome-file ended %+v with %q in the file, want %q on stdout, in the die file and in the file", d, got, line)
+	if d.code != 0 || d.stdout != line+"\n" {
+		t.Errorf("_tell --herdr-wait ended %+v, want %q on stdout", d, line)
 	}
 	check := regexp.MustCompile(`(?m)^_tell-queue-check --herdr-wait 30 b1 \S+$`)
 	if arms := tellArms(t, f, check); !check.MatchString(arms) {
 		t.Errorf("the arms ran %q, want a _tell-queue-check given --herdr-wait 30", arms)
+	}
+	d, _ = tellRunGo(t, f, nil, []string{"HERDR_ENV=1"}, "tell", "b1", "nudge", filepath.Join(f.root, "msg"))
+	if d.code != 0 || d.stdout != line+"\n" || d.logged != line {
+		t.Errorf("tell of a busy b1 ended %+v, want %q on stdout and logged", d, line)
 	}
 }
 
@@ -437,54 +437,12 @@ func TestTellLadderArmsOnlyWithALadder(t *testing.T) {
 		cfg := []string{"escalate_ladder=" + set, "step_up_findings=1", "top_rung_rounds=2", "goal=off"}
 		d, _ := tellRunGo(t, f, cfg, []string{frameEnvStepUpBusy + "=5"}, "_tell", "b1", "findings", filepath.Join(f.root, "msg"))
 		arms := tellArms(t, f, nil)
-		if d.stdout != "told b1\n" || d.logged != "|round=2 verdict=findings" || !strings.Contains(arms, "_review-round b1\n") {
+		if d.stdout != "told b1\n" || d.logged != "ok ~~ round=2 verdict=findings" || !strings.Contains(arms, "_review-round b1\n") {
 			t.Errorf("escalate_ladder=%q: the findings tell ended %+v with arms %q, want it told with round=2", set, d, arms)
 		}
 		if ran := ladder.MatchString(arms); ran != (set != "") {
 			t.Errorf("escalate_ladder=%q: the arms ran %q; a ladder arm ran: %v, want %v", set, arms, ran, set != "")
 		}
-	}
-}
-
-// tests/tell_blocked_test.sh's go_check: main logs an arm's EV_FIELDS and then the Go tell's own fields
-// on its line, and nothing a bridged arm's nested event_fields wrote (findings_goal, here made to write
-// one).
-func TestTellEventLineKeepsNoNestedField(t *testing.T) {
-	t.Parallel()
-	plugin := tellPlugin(t)
-	sh := filepath.Join(plugin, "bin", "swarm.sh")
-	body, err := os.ReadFile(sh)
-	tellMust(t, err)
-	arm := regexp.MustCompile(`(?m)^(\s+tell\) )EV_TARGET=`)
-	if !arm.Match(body) {
-		t.Fatal("the copy's tell arm was not found")
-	}
-	tellWrite(t, sh, arm.ReplaceAllString(string(body), `${1}EV_FIELDS="arm=set"; EV_TARGET=`))
-	build := filepath.Join(plugin, "bin", "lib", "build.sh")
-	body, err = os.ReadFile(build)
-	tellMust(t, err)
-	tellWrite(t, build, string(body)+"findings_goal() { event_fields nested=yes; echo ran > \"${PROJECT_DIR}/goal-ran\"; }\n")
-	root := t.TempDir()
-	f := tellSetup(t, root, tellCase{session: "idle", status: "idle"})
-	tellWrite(t, filepath.Join(f.proj, ".claude", "swarm", "config"), "goal = 3\n")
-	cmd := exec.Command("bash", sh, "tell", "b1", "findings", filepath.Join(root, "msg"))
-	cmd.Dir, cmd.Env = f.proj, tellEnv(root)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("the findings to b1 failed: %v: %s", err, out)
-	}
-	if _, err := os.Stat(filepath.Join(f.proj, "goal-ran")); err != nil {
-		t.Fatalf("the bridged findings_goal never ran: %v", err)
-	}
-	data, _ := os.ReadFile(filepath.Join(f.proj, ".swarm", "events.tsv"))
-	var got []string
-	for l := range strings.SplitSeq(string(data), "\n") {
-		if c := strings.Split(l, "\t"); len(c) == 5 && c[1] == "tell:findings" {
-			_, fields, _ := strings.Cut(c[4], " ~~ ")
-			got = append(got, tellVersion.ReplaceAllString(" "+fields, ""))
-		}
-	}
-	if want := []string{" arm=set round=1 verdict=findings"}; !slices.Equal(got, want) {
-		t.Errorf("the logged tell:findings lines' fields are %q, want %q (events %q)", got, want, data)
 	}
 }
 

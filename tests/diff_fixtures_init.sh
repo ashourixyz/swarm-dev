@@ -154,7 +154,7 @@ fx_init_refused() {
 # SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar every program the bash init started. A tree
 # with bin/ported/init runs its binary's init entry directly, with the frame binary_run hands it; an older
 # tree runs bash's init_project with merge.sh's within, binary.sh's binary_run and lifecycle.sh sourced.
-# Neither logs an events.tsv line, as swarm.sh's main would. Its FX_EXPECT is init's last line, with ROOT
+# Neither logs an events.tsv line, as a run through swarm.sh does. Its FX_EXPECT is init's last line, with ROOT
 # as diff_run.sh prints it.
 fx_init_body() {
   local p bin

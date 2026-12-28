@@ -46,9 +46,9 @@ const (
 // tellConductRetired is a retired conductor's name: conduct-<epic>-done, or -done<N>.
 var tellConductRetired = regexp.MustCompile(`-done[0-9]*$`)
 
-// Result is how a tell ends. Line goes to stdout; with Outcome it is tell_outcome's line, which the
-// die file also takes, so main logs it in place of ok. Die is the refusal the tell fails with, and
-// Fields are the key=value pairs main's line takes (event_fields).
+// Result is how a tell ends. Line goes to stdout; with Outcome it is tell_outcome's line, which
+// the call also keeps, so the log says it in place of ok. Die is the refusal the tell fails with, and
+// Fields are the key=value pairs the events.tsv line takes.
 type Result struct {
 	Line    string
 	Outcome bool

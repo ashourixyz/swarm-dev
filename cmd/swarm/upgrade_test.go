@@ -202,35 +202,6 @@ func upgradeEntryTestPs() map[int][2]string {
 	return ps
 }
 
-// upgradeEntryTestExecName is how ps names the entry: bin/swarm.sh execs it (EXEC_PORTED) with
-// argv[0] swarm.sh, bin/lib/binary.sh's BINARY_EXEC_NAME.
-const upgradeEntryTestExecName = "swarm.sh " + upgradeWireEntry + " "
-
-// entry is the pid of the upgrade entry under r, the test binary's process below its swarm.sh, and
-// its parent's.
-func (r *upgradeEntryTestRunning) entry(t *testing.T) (pid, parent int) {
-	t.Helper()
-	for range 100 {
-		ps := upgradeEntryTestPs()
-		for p, v := range ps {
-			if !strings.HasPrefix(v[1], upgradeEntryTestExecName) {
-				continue
-			}
-			for up := p; up > 1; {
-				n, _ := strconv.Atoi(ps[up][0])
-				if n == r.cmd.Process.Pid {
-					parent, _ = strconv.Atoi(v[0])
-					return p, parent
-				}
-				up = n
-			}
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	t.Fatal("no upgrade entry runs under the swarm.sh the test started")
-	return 0, 0
-}
-
 // upgradeEntryTestStubs is each process whose command line holds the fixture's stubs' folder.
 func upgradeEntryTestStubs(f upgradeEntryTestFx) []int {
 	var out []int
@@ -332,34 +303,33 @@ func TestUpgradeEntrySkipsAgentsWhoseStoryIsGone(t *testing.T) {
 }
 
 // upgradeEntryTestHang starts upgrade e with b1's start hung (hangstart: it ignores a TERM) and waits
-// for that start, then gives the run and its entry's pid and parent.
-func upgradeEntryTestHang(t *testing.T) (upgradeEntryTestFx, *upgradeEntryTestRunning, int, int) {
+// for that start, then gives the run and its pid: swarm.sh's, which the binary runs in place of.
+func upgradeEntryTestHang(t *testing.T) (upgradeEntryTestFx, *upgradeEntryTestRunning, int) {
 	t.Helper()
 	f := upgradeEntryTestSetup(t, `touch "${H}/hangstart"`)
 	r := f.start(t, "e")
 	f.waitLog(t, "agent start b1 ", "")
-	pid, parent := r.entry(t)
-	return f, r, pid, parent
+	return f, r, r.cmd.Process.Pid
 }
 
 // upgradeEntryTestStopped is the tally of a run a TERM stopped with no agent moved.
 const upgradeEntryTestStopped = "upgrade stopped: 0 moved, 3 left (exit 143); not moved: b1 b2 conduct-e"
 
-// If the pid file named the entry in place of the swarm.sh that dispatched it, a second run would not
-// see the first (its command line holds no swarm.sh upgrade): the pid check goes red. If a second run
+// If the pid file did not name the run, or ps named it other than swarm.sh upgrade, a second run would not
+// see the first: the pid check or the second run goes red. If a second run
 // started anything, or the TERM did not end the hung start, the run would not end within 15 s with no
 // stub left. If the stop did not end the rounds where it found them (the runner's Ctx left off), they
 // would go on to leave b1 for its failed start, where bash's stop leaves it as stopped with its hint:
 // each goes red.
 func TestUpgradeEntryTermEndsAHungStart(t *testing.T) {
 	t.Parallel()
-	f, r, pid, parent := upgradeEntryTestHang(t)
+	f, r, pid := upgradeEntryTestHang(t)
 	held, _ := os.ReadFile(filepath.Join(f.p, upgradeWirePid))
-	if w := strings.Fields(string(held)); len(w) == 0 || w[0] != strconv.Itoa(parent) {
-		t.Errorf(".swarm/upgrade.pid holds %q; want the entry's parent %d first", held, parent)
+	if w := strings.Fields(string(held)); len(w) == 0 || w[0] != strconv.Itoa(pid) {
+		t.Errorf(".swarm/upgrade.pid holds %q; want the run's pid %d first", held, pid)
 	}
 	rc, out := f.run(t, "e")
-	if want := "swarm.sh upgrade already runs here (pid " + strconv.Itoa(parent) + ", log "; rc != 0 || !strings.Contains(out, want) || !strings.Contains(out, "this one started nothing") {
+	if want := "swarm.sh upgrade already runs here (pid " + strconv.Itoa(pid) + ", log "; rc != 0 || !strings.Contains(out, want) || !strings.Contains(out, "this one started nothing") {
 		t.Errorf("a second run: exit %d, %q; want 0 and %q ... this one started nothing", rc, out, want)
 	}
 	tellMust(t, syscall.Kill(pid, syscall.SIGTERM))
@@ -382,7 +352,7 @@ func TestUpgradeEntryTermEndsAHungStart(t *testing.T) {
 // the conductor's pause marker behind, or printed no tally.
 func TestUpgradeEntrySecondTermEndsTheUnwind(t *testing.T) {
 	t.Parallel()
-	f, r, pid, _ := upgradeEntryTestHang(t)
+	f, r, pid := upgradeEntryTestHang(t)
 	tellWrite(t, filepath.Join(f.h, "hangprompt"), "")
 	tellMust(t, syscall.Kill(pid, syscall.SIGTERM))
 	f.waitLog(t, "agent prompt w:c ", "was stopped before it moved you")
@@ -410,11 +380,27 @@ func TestUpgradeEntrySecondTermEndsTheUnwind(t *testing.T) {
 // to the entry, which runs no stop, would leave it running, and this goes red.
 func TestUpgradeEntryKillLeavesNoStub(t *testing.T) {
 	t.Parallel()
-	f, r, pid, _ := upgradeEntryTestHang(t)
+	f, r, pid := upgradeEntryTestHang(t)
 	tellMust(t, syscall.Kill(pid, syscall.SIGKILL))
 	_, _ = r.wait(t, 30*time.Second)
 	if left := f.stubsGone(5 * time.Second); len(left) > 0 {
 		t.Errorf("stub processes %v still run 5s after the entry was KILLed", left)
+	}
+}
+
+// If the binary set a HUP the run started with ignored back to its default, or stopped on it, an upgrade
+// started under nohup would end with its terminal: this goes red. b1's start is slow, so the HUP lands
+// while the rounds run.
+func TestUpgradeEntryRunsOnThroughAnIgnoredHUP(t *testing.T) {
+	t.Parallel()
+	f := upgradeEntryTestSetup(t, `touch "${H}/slowstart"`)
+	r := f.startUnder(t, []string{"perl", "-e", `$SIG{HUP} = "IGNORE"; exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"`}, "e")
+	f.waitLog(t, "agent start b1 ", "")
+	tellMust(t, r.cmd.Process.Signal(syscall.SIGHUP))
+	tellMust(t, os.Remove(filepath.Join(f.h, "slowstart")))
+	rc, out := r.wait(t, upgradeEntryTestRun)
+	if got, want := upgradeEntryTestLast(out), "upgrade done: 3 moved, 0 left (exit 0)"; rc != 0 || got != want {
+		t.Errorf("after the HUP: exit %d, last line %q; want 0, %q\n%s", rc, got, want, out)
 	}
 }
 
@@ -498,7 +484,7 @@ func TestUpgradeEntryStartsAFreshBuilder(t *testing.T) {
 
 // upgradeEntryTestTermRace makes herdr's agent start of b1 a tree a TERM to it ends at once: a sleep it
 // waits for, whose end ends the start, and beside it a deeper tree of shells, which a TERM sent child
-// first (bash's kill_tree) walks after the sleep and before the start and the entry. Each sleep's time
+// first (frameStopEnd) walks after the sleep and before the start and the entry. Each sleep's time
 // is upgradeEntryTestRaceSleep, so none of the run outlives the test unseen.
 const upgradeEntryTestTermRace = `cat > "${H}/race" <<'RACE'
 if [ "$1 $2 $3" = "agent start b1" ]; then
@@ -512,18 +498,18 @@ cat "${H}/herdr.race" > "${H}/bin/herdr"`
 
 // upgradeEntryTestStopsDefault execs its arguments with TERM, INT and HUP at their default: another
 // test's stop run in this process (signals.go's stopContext, leadQuiet) can leave them ignored here,
-// and a bash started with a signal ignored cannot trap it, so swarm.sh would never stop on the TERM.
+// and the upgrade leaves a signal it started with ignored ignored, so it would never stop on the TERM.
 var upgradeEntryTestStopsDefault = []string{"perl", "-e", `$SIG{$_} = "DEFAULT" for qw(TERM INT HUP); exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"`}
 
 // upgradeEntryTestRaceSleep is the time of the term race's sleeps, unique to this test.
 const upgradeEntryTestRaceSleep = "30.2468"
 
-// If swarm.sh sent its TERM to the upgrade's whole tree, children first (kill_tree), and not to the
-// entry alone, b1's start would end before the entry heard of the stop, and the rounds would leave b1 for
+// If frameStop ended the upgrade's whole tree, children first, and did not hand the TERM to the entry's own
+// catch, b1's start would end before the entry heard of the stop, and the rounds would leave b1 for
 // its failed start (herdr could not start it again) and go on, where the stop leaves it as stopped, with
-// how to resume it: this goes red. The TERM goes to swarm.sh, as tests/upgrade_detached_test.sh's TERM
-// while a restart is under way case sends it, and herdr no longer lists b1, as there.
-func TestUpgradeEntryTermToSwarmLeavesTheCutStartStopped(t *testing.T) {
+// how to resume it: this goes red. herdr no longer lists b1, as in tests/upgrade_detached_test.sh's TERM
+// while a restart is under way case.
+func TestUpgradeEntryTermLeavesTheCutStartStopped(t *testing.T) {
 	t.Parallel()
 	f := upgradeEntryTestSetup(t, upgradeEntryTestTermRace)
 	r := f.startUnder(t, upgradeEntryTestStopsDefault, "e")
@@ -534,11 +520,11 @@ func TestUpgradeEntryTermToSwarmLeavesTheCutStartStopped(t *testing.T) {
 	kept := slices.DeleteFunc(strings.SplitAfter(string(data), "\n"), func(l string) bool { return strings.HasPrefix(l, "b1 ") })
 	tellMust(t, os.WriteFile(agents, []byte(strings.Join(kept, "")), 0o644))
 	tellMust(t, syscall.Kill(r.cmd.Process.Pid, syscall.SIGTERM))
-	_, out := r.wait(t, 30*time.Second) // swarm.sh dies of the TERM it got, so it has no exit code
+	rc, out := r.wait(t, 30*time.Second)
 	b1 := "b1: left on 0.21.0: the upgrade was stopped; not started again; if pane w:b1 shows a shell, claude --resume s1, run in " +
 		f.h + "/wt w:b1, brings the session back"
-	if got := upgradeEntryTestLast(out); got != upgradeEntryTestStopped || !slices.Contains(strings.Split(out, "\n"), b1) {
-		t.Errorf("after the TERM to swarm.sh: last line %q; want %q and the line %q, in:\n%s", got, upgradeEntryTestStopped, b1, out)
+	if got := upgradeEntryTestLast(out); rc != 143 || got != upgradeEntryTestStopped || !slices.Contains(strings.Split(out, "\n"), b1) {
+		t.Errorf("after the TERM: exit %d, last line %q; want 143, %q and the line %q, in:\n%s", rc, got, upgradeEntryTestStopped, b1, out)
 	}
 	for end := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
 		var left []int

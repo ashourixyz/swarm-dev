@@ -246,10 +246,10 @@ resume_file() {
 # fresh pane with a clean environment, plus the variables <env-names> names, which its caller has checked
 # with story_env, and agent_env's, which its restore keeps too: the binary's _start-agent
 # (cmd/swarm/agent.go, internal/start), handed CLAUDE_CHECKED, HERDR_CHECKED, OUTER_START_RETRY and
-# PANE_WORKSPACE as its caller holds them, and CALL_LINE for the agents.tsv lock's holder file. [model]
+# PANE_WORKSPACE as its caller holds them. [model]
 # runs <role> on another model than its policy's, at its policy's effort (restart_fresh's last model). It prints
 # `<name> <pane> <kind>:<model>:<effort>`, and a failure exits as die does.
-start_agent() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _start-agent "${CLAUDE_CHECKED}" "${HERDR_CHECKED}" "${OUTER_START_RETRY}" "${PANE_WORKSPACE}" "$@" || exit 1; }
+start_agent() { binary_run _start-agent "${CLAUDE_CHECKED}" "${HERDR_CHECKED}" "${OUTER_START_RETRY}" "${PANE_WORKSPACE}" "$@" || exit 1; }
 
 # codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
 # then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry
@@ -414,7 +414,7 @@ SLOW_PROMPT_TIMEOUT_MS=300000
 # The binary's _deliver-prompt entry (cmd/swarm/deliver_prompt.go, internal/prompt's Deliver) does it
 # all, with the pane (<pane>, else TELL_PANE, else own_target's, whose die stops it under set -e as
 # before) and the caller's DELIVER_LINE, SETTLE_READS and BRIEF_RETRIES passed on. Its failure exits
-# as die did, its line on stderr and in the die file.
+# as die does, its line on stderr.
 deliver_prompt() {
   local target="${3:-}"
   [[ -n "${target}" ]] || target="${TELL_PANE:-$(own_target "$1")}"
@@ -471,9 +471,6 @@ stall_reads() { ( binary_run _stall-reads "$1" "$2" ); }
 # <report> (else the conductor's own report) exists, the agent is waiting on a prompt or gone, its login
 # expired, or <timeout-ms> has passed. It prints the state it ended on and returns its exit code.
 wait_conductor() { binary_run _wait-conductor "$1" "$2" "${3:-}"; }
-
-# is_tell_kind <word> — true for a kind tell takes: findings, nudge, resume or note.
-is_tell_kind() { case "$1" in findings|nudge|resume|note) return 0 ;; esac; return 1; }
 
 # free_agent_name <name> — herdr refuses a name already in use (agent_name_taken), so a second run
 # reusing a name still held (a second epic's `lead`) would fail and leave an empty pane. herdr's holder decides first: with none, the name is free,

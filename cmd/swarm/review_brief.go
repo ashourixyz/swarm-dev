@@ -109,12 +109,12 @@ func reviewBriefInput(c *call) (brief.ReviewBriefIn, int, string) {
 
 // reviewBriefConductor runs the _story-conductor entry for slug in this process, as the bash brief's
 // `cond="$(story_conductor <slug>)"` ran it: the name it printed, and its exit code. What it says goes
-// on stderr as it comes. It runs with no die or fields file, as a binary_run inside $( ) got none.
+// on stderr as it comes. It keeps no die line or fields, as a binary_run inside $( ) got none.
 func reviewBriefConductor(c *call, slug string) (string, int) {
 	var out bytes.Buffer
 	sub := *c
 	sub.args, sub.stdin, sub.stdout = []string{slug}, nil, &out
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	code := storyConductorCmd(&sub)
 	return strings.TrimRight(out.String(), "\n"), code
 }

@@ -32,7 +32,7 @@ type nextBoardRed struct {
 // is false once that context ended, and then what read gave is not taken.
 func (w *nextWire) live(read func(c *call)) bool {
 	c := *w.c
-	c.store, c.frame.dieFile, c.bridgeEnv = w.base, "", w.bridgeEnv()
+	c.store, c.kept, c.bridgeEnv = w.base, nil, w.bridgeEnv()
 	if !w.bounded {
 		read(&c)
 		return true

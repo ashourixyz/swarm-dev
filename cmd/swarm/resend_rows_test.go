@@ -55,7 +55,7 @@ func TestResendRowsPrintsAndRemoves(t *testing.T) {
 	args := resendDir(t, "T1\tstory\talpha\tw1:p0\tok\nT1\tconduct\t--backlog\tw1:p0\tok\n",
 		"alpha\tT0\tstory\t1\n", map[string]string{
 			"alpha.unsent": "alpha w1:p1 builder\npid 1\n", "beta.unsent": "beta w1:p2 builder\npid 1\n", ".x.unsent": "beta w1:p2\n"})
-	got := runFixture(t, handoff("", ""), resendList, append([]string{"_resend-rows"}, args...)...)
+	got := runFixture(t, handoff(), resendList, append([]string{"_resend-rows"}, args...)...)
 	want := "w1:p1\talpha\tT1\tstory\t1\talpha\tbuilder\tnew\talpha\n"
 	if got.code != 0 || got.stdout != want || got.stderr != "" || len(got.writes) != 0 {
 		t.Errorf("_resend-rows: code %d, stdout %q, stderr %q, writes %v; want 0, %q, nothing else", got.code, got.stdout, got.stderr, got.writes, want)
@@ -71,7 +71,7 @@ func TestResendRowsPrintsAndRemoves(t *testing.T) {
 func TestResendRowsFailsAsAWhole(t *testing.T) {
 	args := resendDir(t, "T1\tstory\talpha\tw1:p0\tok\n", "", map[string]string{
 		"a.unsent": "ghost w1:p1\n", "b.unsent": "alpha w1:p1 \xff\n"})
-	got := runFixture(t, handoff("", ""), resendList, append([]string{"_resend-rows"}, args...)...)
+	got := runFixture(t, handoff(), resendList, append([]string{"_resend-rows"}, args...)...)
 	want := "swarm: _resend-rows: resend: not UTF-8: " + filepath.Join(args[2], "b.unsent") + "\n"
 	if got.code != 1 || got.stdout != "" || got.stderr != want {
 		t.Errorf("a marker that is not UTF-8: code %d, stdout %q, stderr %q; want 1, nothing, %q", got.code, got.stdout, got.stderr, want)
@@ -79,7 +79,7 @@ func TestResendRowsFailsAsAWhole(t *testing.T) {
 	if l := left(t, args[2]); !slices.Equal(l, []string{"b.unsent"}) {
 		t.Errorf("a marker that is not UTF-8: left %q, want only b.unsent", l)
 	}
-	got = runFixture(t, handoff("", ""), "herdr: no server", append([]string{"_resend-rows"}, args...)...)
+	got = runFixture(t, handoff(), "herdr: no server", append([]string{"_resend-rows"}, args...)...)
 	if got.code != 1 || got.stdout != "" {
 		t.Errorf("a list that is not JSON: code %d, stdout %q; want 1 and no row", got.code, got.stdout)
 	}
@@ -98,7 +98,7 @@ func TestResendRowsUsage(t *testing.T) {
 		{append(slices.Clone(args[:5]), "-1"), "_resend-rows: <name-max> takes a whole number, not '-1'"},
 		{append(slices.Clone(args[:5]), "3x"), "_resend-rows: <name-max> takes a whole number, not '3x'"},
 	} {
-		got := runFixture(t, handoff("", ""), resendList, append([]string{"_resend-rows"}, c.args...)...)
+		got := runFixture(t, handoff(), resendList, append([]string{"_resend-rows"}, c.args...)...)
 		if got.code != exitUsage || got.stdout != "" || got.stderr != "swarm: "+c.line+"\n" {
 			t.Errorf("_resend-rows with %s argument(s): code %d, stdout %q, stderr %q; want %d, nothing, %q",
 				strconv.Itoa(len(c.args)), got.code, got.stdout, got.stderr, exitUsage, "swarm: "+c.line+"\n")

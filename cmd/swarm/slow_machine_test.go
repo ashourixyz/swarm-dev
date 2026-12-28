@@ -89,7 +89,7 @@ func TestSlowMachineSlow(t *testing.T) {
 		{"1", []string{"run make test with TEST_FILE_TIMEOUT=2700, 3 times 900", "let CI gate: tests/a_test.sh tests/b_test.sh"}, "timeout 2700"},
 	} {
 		gitLog, dockerLog := slowMachineStubs(t, "0.6", c.dockerExit)
-		got := runFixture(t, handoff("", ""), "", "_slow-machine", "--timeout", "900", "tests/a_test.sh", "tests/b_test.sh")
+		got := runFixture(t, handoff(), "", "_slow-machine", "--timeout", "900", "tests/a_test.sh", "tests/b_test.sh")
 		lines := strings.Split(strings.TrimSuffix(got.stdout, "\n"), "\n")
 		if got.code != 0 || len(lines) < 2 || lines[0] != c.verdict ||
 			!slowMachineTook(lines[1]) || strings.Join(lines[2:], "\n") != strings.Join(c.want, "\n") {
@@ -110,7 +110,7 @@ func TestSlowMachineSlow(t *testing.T) {
 func TestSlowMachineArguments(t *testing.T) {
 	gitLog, _ := slowMachineStubs(t, "", "0")
 	for _, args := range [][]string{{"--timeout"}, {"--timeout", "0"}, {"--timeout", "ten"}, {"--timout", "60"}, {"tests/a_test.sh", "--timeout", "60"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_slow-machine"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_slow-machine"}, args...)...)
 		if got.code != exitUsage || got.stdout != "" || !strings.Contains(got.stderr, slowMachineUsage) {
 			t.Errorf("_slow-machine %q: code %d, stdout %q, stderr %q; want %d and the usage", args, got.code, got.stdout, got.stderr, exitUsage)
 		}

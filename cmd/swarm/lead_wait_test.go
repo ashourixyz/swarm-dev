@@ -110,7 +110,7 @@ func newLeadWaitTestFix(t *testing.T) *leadWaitTestFix {
 	f.env = []string{
 		"PATH=" + f.bin + ":/usr/bin:/bin", "LEADWAIT_ROOT=" + root, "HOME=" + root, "GH_CONFIG_DIR=" + root,
 		envHome + "=" + f.home, envProject + "=" + f.proj, envBoard + "=" + filepath.Join(f.proj, "docs"),
-		envBoardRel + "=docs/", envBoardInRepo + "=1", envDieFile + "=", envFieldsFile + "=",
+		envBoardRel + "=docs/", envBoardInRepo + "=1",
 		frameEnvEventsLog + "=" + filepath.Join(f.proj, ".swarm", "events.tsv"),
 		frameEnvAgentsLog + "=" + filepath.Join(f.proj, ".swarm", "agents.tsv"),
 		frameEnvClaudeProjects + "=" + filepath.Join(root, "claude"),

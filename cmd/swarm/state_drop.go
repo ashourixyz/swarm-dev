@@ -28,7 +28,7 @@ const (
 
 func init() {
 	// state_drop and delete_item (bin/lib/board.sh) run it, so dropping an item's board state has one
-	// copy, internal/frontmatter's Drop. It stays out of READ_ONLY_COMMANDS: run by hand, it deletes.
+	// copy, internal/frontmatter's Drop. It is not read-only (readonly.go): run by hand, it deletes.
 	register(stateDropName, entry{needsFrame: true, run: func(c *call) int { return stateDrop(c, git.Repo{}) }})
 }
 

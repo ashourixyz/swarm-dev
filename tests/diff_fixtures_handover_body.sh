@@ -11,7 +11,7 @@
 # tree with bin/ported/handover runs its binary's handover entry directly, with the frame binary_run
 # hands it (the board's paths as board_paths gives them for docs/); an older tree runs bash's
 # handover_report, sourced with merge.sh's within and board_paths, binary.sh's binary_run and swarm.sh's
-# main_checkout and board_rel. Neither logs an events.tsv line, as swarm.sh's main would. Its FX_EXPECT
+# main_checkout and board_rel. Neither logs an events.tsv line, as a run through swarm.sh does. Its FX_EXPECT
 # is fx_handover's.
 fx_handover_body() {
   local p

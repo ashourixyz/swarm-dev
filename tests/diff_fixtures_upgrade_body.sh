@@ -10,8 +10,10 @@
 # The stubs go first on the command's own PATH, past diff_run.sh's shims, so no call goes through them.
 # SWARMDEV_HOME is a stub plugin root: its plugin.json is the tree's, and its bin/swarm.sh runs the binary
 # for the two forms the entry starts through swarm.sh, the guard of each process group (_upgrade-guard)
-# and the detached worker (upgrade). For the worker it runs the binary as a child, so the pid the starter
-# waits for is a process whose command line holds swarm.sh upgrade, as the real one's does.
+# and the detached worker (upgrade). For the worker it execs the binary under the name swarm.sh, as the
+# tree's own swarm.sh does, so the pid the starter waits for is a process whose command line holds
+# swarm.sh upgrade. On a tree whose swarm.sh still has EXEC_PORTED it runs the binary as a child, as that
+# tree's upgrade writes its parent's pid in the lock.
 # The project lives in a folder of its own outside the fixture root, so no stream holds it.
 # upb_script's body.sh runs the entry, checks its exit, its lines, herdr's log and the version files with
 # bash's own tests, removes that folder, and prints the fixture's FX_EXPECT line only when every check held.
@@ -27,7 +29,7 @@ UPB_FIXTURE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/upgrade_fixture.sh"
 # answers (a release of the tree's version, and one 0.21.0 already had), the sh herdr stub, and the stub
 # plugin root at ${H}/home.
 upb_world() {
-  local f p REPO="${TREE}" SWARM="${TREE}/bin/swarm.sh"
+  local f p worker REPO="${TREE}" SWARM="${TREE}/bin/swarm.sh"
   H="$(mktemp -d)" && H="$(cd "${H}" && pwd -P)"
   export CLAUDE_CONFIG_DIR="${H}/claude-config" CLAUDE_PROJECTS_DIR="${H}/claude-config/projects"
   # shellcheck source=tests/upgrade_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
@@ -65,7 +67,11 @@ STUB
   mkdir -p "${H}/home/bin" "${H}/home/.claude-plugin" "${H}/home-dir"
   cp "${TREE}/.claude-plugin/plugin.json" "${H}/home/.claude-plugin/plugin.json"
   # shellcheck disable=SC2016 # the stub's own bash expands these
-  printf '%s\n' '#!/bin/bash' 'case "$1" in' '  _upgrade-guard) exec "${UPB_BIN}" "$@" ;;' '  upgrade) "${UPB_BIN}" "$@"; exit ;;' 'esac' \
+  worker='exec -a swarm.sh "${UPB_BIN}" "$@"'
+  # shellcheck disable=SC2016
+  ! grep -q '^EXEC_PORTED=' "${SWARM}" || worker='"${UPB_BIN}" "$@"; exit'
+  # shellcheck disable=SC2016
+  printf '%s\n' '#!/bin/bash' 'case "$1" in' '  _upgrade-guard) exec "${UPB_BIN}" "$@" ;;' "  upgrade) ${worker} ;;" 'esac' \
     'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1' > "${H}/home/bin/swarm.sh"
   chmod +x "${H}/home/bin/swarm.sh"
 }

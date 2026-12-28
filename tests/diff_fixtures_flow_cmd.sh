@@ -100,7 +100,7 @@ fx_flow_no_cache() {
 
 # flow_cmd_frame <out> — write to <out> the environment bash's binary_run hands `flow` on this tree,
 # one NAME=value line each: the SWARMDEV_ frame (its die and fields files empty, as at a nested
-# level), the backlog conductor's name among it, and the gh shim's SWARM_GH_ settings. It runs the
+# level, and less the word that says swarm.sh dispatched it), the backlog conductor's name among it, and the gh shim's SWARM_GH_ settings. It runs the
 # tree's swarm.sh flow in the fixture's build, with SWARMDEV_BIN a wrapper that writes its environment
 # for `flow` and runs the tree's binary for every other entry (swarm.sh's own start runs a few), so the
 # run reads and writes nothing of the scene's. dataset_build_env (tests/diff_fixtures_dataset.sh)
@@ -114,7 +114,7 @@ flow_cmd_frame() {
   (cd "${P}" && dataset_build_env SWARMDEV_BIN="${wrap}" FLOW_CMD_REAL="$(moved_bin)" FLOW_CMD_OUT="${ROOT}/flow-cmd-env" \
     bash "${TREE}/bin/swarm.sh" flow)
   rm -f "${wrap}"
-  { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/flow-cmd-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='
+  { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/flow-cmd-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE|DISPATCHED)='
     printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=; } > "$1"
   rm -f "${ROOT}/flow-cmd-env"
 }

@@ -12,44 +12,11 @@
 # grid); a fifth agent opens "<tab>-2", and so on, so no pane gets too small to follow.
 set -euo pipefail
 
-# die <message> — stop. Inside a logged command (main), a die at the command's own level (not in a
-# nested $(...), which may be tolerated) also records its first line as the command's outcome.
-die() {
-  echo "swarm: $*" >&2
-  if [[ -n "${DIE_FILE}" && "${BASH_SUBSHELL}" == "${DIE_LEVEL}" ]]; then
-    local m="$*"
-    { printf '%s\n' "${m%%$'\n'*}" > "${DIE_FILE}"; } 2>/dev/null || true
-  fi
-  exit 1
-}
-# Set only by main, in the subshell a logged command runs in; never taken from the environment.
-DIE_FILE=""
-DIE_LEVEL=-1
-# CALL_LINE: this swarm.sh's command and its arguments, as main was given them, which a board lock's
-# holder file names (state_lock); set only by main.
-CALL_LINE=""
-
-# event_fields <key=value>... — fields for the logged command's line, which main appends after its
-# outcome (append_event's tail). Like die's line, they are kept only at the command's own level, and
-# only while DIE_FILE is main's own (EV_ERR): a nested $(...), or a subshell with a die file of its
-# own, keeps none. Each value's whitespace becomes _ and an empty value is -,
-# so append_event never leaves a pair out for its value. No bash command keeps fields now: the binary writes
-# the fields file itself (cmd/swarm/frame.go's eventFields), and port-frame removes this one.
-# shellcheck disable=SC2329 # no caller left; kept beside main's fields file until port-frame
-event_fields() {
-  local x v
-  [[ -n "${EV_FIELDS_FILE}" && "${DIE_FILE}" == "${EV_ERR}" && "${BASH_SUBSHELL}" == "${DIE_LEVEL}" ]] || return 0
-  for x in "$@"; do
-    v="${x#*=}"; v="${v//[[:space:]]/_}"
-    { printf '%s=%s\n' "${x%%=*}" "${v:--}" >> "${EV_FIELDS_FILE}"; } 2>/dev/null || true
-  done
-}
-# Set only by main, in the subshell a logged command runs in, to a file main made with mktemp (EV_FLD),
-# as it makes DIE_FILE's; never taken from the environment.
-EV_FIELDS_FILE=""
+# die <message> — stop. No event is logged for it: the binary logs each command it runs (cmd/swarm's mainLogged).
+die() { echo "swarm: $*" >&2; exit 1; }
 
 # wait-pr's exit 1 means a check is red, and dropped-lines' that base lines were dropped, so a die before
-# dispatch execs the binary (EXEC_PORTED), such as a bad config line, no binary or no swarm project,
+# dispatch execs the binary, such as a bad config line, no binary or no swarm project,
 # exits 2. The binary's own exit code is final: no trap runs after the exec.
 if [[ "${1:-}" == wait-pr || "${1:-}" == dropped-lines ]]; then
   trap 'rc=$?; [[ ${rc} -eq 0 ]] || exit 2' EXIT
@@ -330,52 +297,29 @@ if [[ -n "${CFG_agent_env}" ]]; then
     || die "${SRC_agent_env}: agent_env: ${_key} is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code"
 fi
 
-# EXEC_PORTED: the long-running read-only commands that, once marked, run in the binary in place of
-# swarm.sh's own process (binary_exec), so a TERM, HUP or INT to swarm.sh's pid or group reaches the
-# binary, and its exit code is final: wait-pr's and dropped-lines' EXIT trap does not run after the exec. main runs them
-# with nothing after dispatch, so the exec skips nothing. merge runs so too, in main's logged subshell:
-# main_signal waits for it while it frees its lock and stops a queued PR. wait --lead runs so too, every form of
-# wait being the binary's (cmd/swarm/wait.go, lead_wait.go): it holds .swarm/lead/pid under swarm.sh's name
-# (BINARY_EXEC_NAME), which internal/pidlock's LeadHolder and next's NoWaitCommand match.
-# _upgrade-guard runs so too, so its parent is the upgrade worker that started it, which it watches
-# (cmd/swarm/upgrade_guard.go): in a subshell its parent would be this swarm.sh.
-# upgrade runs so too, in main's logged child, so the Go's parent is the swarm.sh whose pid it writes in
-# .swarm/upgrade.pid, and a TERM to that child reaches the Go, which tells each conductor it paused to carry on.
-EXEC_PORTED="wait-pr watch dropped-lines merge wait _upgrade-guard upgrade"
-
-# Everything runs from main, called on the last line with `exit` beside it: bash reads a
-# script as it executes, so a `git pull` that rewrites this file during a long `wait` would
+# Everything runs from dispatch, called on the last line with `exit` beside it: bash reads a
+# script as it executes, so a `git pull` that rewrites this file while an arm below runs would
 # otherwise make it resume reading the new file mid-line.
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
-# (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
-# settings are resolved above, and SWARM_FORBID_PROJECT already applies. A marked name in
-# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec), and so does _step-up,
-# ladder_step's read-only step-up: a TERM, HUP or INT to its group then ends the binary alone, which
-# exits STEP_UP_PARTWAY once it closed the old builder. Every other name goes to its arm below, and one with
-# no arm, or no name, to the binary, which prints the usage.
+# (is_ported), runs in the binary in place of this process (binary_exec), inside this frame: the project,
+# the board and the settings are resolved above, and SWARM_FORBID_PROJECT already applies. So a TERM, HUP or
+# INT to swarm.sh's pid or group reaches the binary, its exit code is final, its pid is the one a lock
+# or a ps line names as swarm.sh's (BINARY_EXEC_NAME), and it logs the command's line in events.tsv
+# (cmd/swarm/main.go's mainLogged). Every other name goes to its arm below, and one with no arm, or no
+# name, to the binary, which prints the usage.
 dispatch() {
   cmd="${1:-}"; shift || true
-  # status gets its one argument, as its bash arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW
-  # (cmd/swarm/status_cmd.go).
-  # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
-  # with its marker, the _findings-goal arm below is never reached. merge gets what its release upgrade
-  # takes from bash (merge_frame).
   if is_ported "${cmd}"; then
-    [[ "${cmd}" != merge ]] || merge_frame
     case "${cmd}" in
-      _step-up) binary_exec "${cmd}" "$@" ;;
-      # codex-review execs too, so main_signal's TERM to its child reaches the binary, which stops codex.
-      codex-review) binary_exec "${cmd}" "$@" ;;
-      status) binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
-      _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
-      *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* ]]; then binary_exec "${cmd}" "$@"
-         else binary_run "${cmd}" "$@"; fi ;;
+      # status gets its one argument, NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
+      status) binary_exec status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
+      # tell's (cmd/swarm/findings_goal.go), with the reply the goal asks for.
+      _findings-goal) binary_exec _findings-goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" "$(reply_sentence)" ;;
+      merge) merge_frame ;;   # what its release upgrade takes from bash
     esac
-    return
+    binary_exec "${cmd}" "$@"
   fi
   case "${cmd}" in
-    # tell's _findings-goal (cmd/swarm/tell.go), which its bash ran bare, under set -e.
-    _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
     _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by
@@ -386,197 +330,10 @@ dispatch() {
   esac
 }
 
-# READ_ONLY_COMMANDS change nothing, so they are not logged: the readers, the waits conductors run
-# all the time (wait, wait-pr, watch), and the test hooks (_name ...; _pane opens a pane for a layout test only).
-# _require-trusted is the binary's helper entry that require_trusted runs: it reads .claude.json and writes nothing.
-# _declines reads findings.tsv and writes nothing.
-# _session-id and _session-state are the binary's helper entries that recorded_session and session_state run: each reads agents.tsv (and the session list on stdin) and writes nothing.
-# _session-log is the binary's helper entry that finds a session's log, as close's archive of it does: it writes nothing.
-# _finished is the one stories_finished runs: it reads the board's history through git and writes nothing.
-# _tidy-panes is the binary's pick of the panes tidy closes, run alone: it reads the tab records and the herdr lists it is given, and writes nothing.
-# _waiting-agents is the binary's helper entry with watch's waiting-agents lines (the watch entry reads them in process): it reads herdr's list on stdin and agents.tsv, and writes nothing.
-# _session-mark and _session-took are the ones session_mark and session_took run: each reads a session's log and writes nothing.
-# _session-mtime is the binary's helper entry that session_mtime runs: it reads a session's logs and writes nothing.
-# _stuck-rows is the binary's helper entry that _prompt-lines runs in-process: it reads herdr's list, agents.tsv, .swarm/lead/stuck and session logs, and writes nothing.
-# _goal-entry is the binary's helper entry that goal_entry runs: it reads a builder's session log and writes nothing.
-# _restart-took reads a session's log and writes nothing: restart reads it in process (cmd/swarm/restart.go).
-# _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.
-# _usage-limit reads a pane's screen on its stdin and writes nothing: the wait reads it in Go (internal/screen's UsageLimit).
-# _pane-clear reads a pane's screen on its stdin and writes nothing: tell reads it in Go (internal/tells' PaneClear).
-# _clashes reads the board's stories and writes nothing.
-# _dropped-lines is the dropped-lines check, which the dropped-lines command runs in-process: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
-# _fix-main writes a fix-main story, and logs its own main-red line, as merge's _fix-main-story does.
-# _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (the binary's, internal/idleclose).
-# optimise writes nothing; with --file, the board-pr steps it runs log their own lines.
-# doctor writes nothing: it reads files and runs version and login probes.
-# stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
-# _herdr-events reads herdr's event stream and writes nothing: the wait reads it in Go (internal/herdrwait's Wait).
-# _test-running reads ps and writes nothing: the wait and the stall reads ask it in Go (internal/testrun's Running).
-# _sign-blocked is the binary's signer probe, which the signer fixtures run alone (the stall reads ask it in process): it reads git and the signer programs and writes nothing.
-# _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join the binary's outcomes runs in-process.
-# The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
-# a conductor's watch's `pr-opened <slug>` when it says a story PR opened, and wait-pr's `first-green <slug>`, once per story PR.
-# A conductor's watch also writes `wake-held <conductor>` when wake_action_floor held the line it found.
-# outcomes (and flow and dataset, which run it) also appends to .swarm/outcomes-prs.tsv, its cache of finished stories' PRs.
-# status and next each append one row to .swarm/run-times.tsv (cmd/swarm/main.go's mainTimed), which flow's run_times section reads.
-# _step (the binary's) keeps next's step in .swarm/step-cache, under the lock .swarm/step-cache.lock, for its next callers.
-# Every other command is logged (fail closed: a new command is logged until it is named here or in bin/readonly/), and so
-# is tidy --yes; tidy alone, and tidy --board, only list, and tidy --stop-old-lead writes no line, as nothing would
-# read it, and nor does tidy --delete-origin. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _ci-red-scan _build-started _base-merged _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan stalls _resend-box _test-running _sign-blocked _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
-# A new read-only command goes in bin/readonly/ instead, so stories that each add one never extend the
-# line above: a file named after the command, whose one line says what it writes, if anything. Each
-# file's name joins READ_ONLY_COMMANDS once, as swarm.sh loads, through a glob, so no process starts.
-# A name holding a dot (the folder's README.md) is no command. tests/events_test.sh wants an empty file
-# of the same name in tests/readonly/. This read stays in bash until the frame moves to Go.
-for _ro in "${SWARM_HOME}"/bin/readonly/*; do
-  if [[ -f "${_ro}" && "${_ro##*/}" != *.* ]]; then READ_ONLY_COMMANDS="${READ_ONLY_COMMANDS} ${_ro##*/}"; fi
-done
-unset _ro
-
-# is_command <name> — true when <name> is a ported command (is_ported). Each arm left in dispatch's case
-# is in READ_ONLY_COMMANDS, which main checks first; tests/events_test.sh fails on an arm that is not.
-is_command() { is_ported "$1"; }
-
-# kill_tree <pid> — TERM a process and everything under it, children first, so nothing is orphaned.
-# shellcheck disable=SC2317,SC2329 # called from main_signal
-kill_tree() {
-  local c
-  for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "${c}"; done
-  kill -TERM "$1" 2>/dev/null || true
-}
-
 # story_items <story file> <heading> — the items under a story's bold **<heading>** line: any text on
 # that line, then the non-blank lines under it, up to the next bold line or markdown heading. The
 # binary's _story-items entry (cmd/swarm/story_readers.go, internal/brief's Items) prints them.
 # shellcheck disable=SC2329 # no bash caller left; tests/diff_fixtures_review_brief.sh reads it from this file
 story_items() { binary_run _story-items "$1" "$2"; }
 
-# main_signal <INT|TERM|HUP> — stop the logged command at once (it runs in the background, so this
-# trap runs as soon as the signal lands; codex-review is waited for while it stops codex, upgrade while
-# it stops its rounds, and merge while it takes a queued PR out of the queue), log it as
-# interrupted, remove the temp file, and die of the same signal, so the exit status stays 128+N.
-# shellcheck disable=SC2317,SC2329 # invoked by the signal traps
-main_signal() {
-  if [[ -n "${EV_CHILD:-}" && ( "${EV_CMD}" == codex-review || "${EV_CMD}" == upgrade ) ]]; then
-    # Each stops its own tree: codex-review stops codex, and upgrade ends its rounds' calls once its stop
-    # has cut the rounds (internal/upgraderun's stop), then tells each conductor it paused to carry on.
-    # So it alone gets the TERM, and swarm.sh exits only once it is done. A TERM to the tree would end
-    # an upgrade's herdr start before the stop, which then leaves its builder as failed, not stopped.
-    # dispatch execs both, so the child is the binary. frame-stop-go's policy (a) carries this to Go.
-    kill -TERM "${EV_CHILD}" 2>/dev/null || true; wait "${EV_CHILD}" || true
-  elif [[ -n "${EV_CHILD:-}" ]]; then
-    kill_tree "${EV_CHILD}"
-    # A merge waiting on a merge queue stops the PR first (cmd/swarm/merge.go), so it is waited for.
-    [[ "${EV_CMD}" != merge ]] || wait "${EV_CHILD}" || true
-  fi
-  record_event "${EV_CMD}" "${EV_TARGET#[+!]}" interrupted
-  [[ "${EV_ERR}" == /dev/null ]] || rm -f "${EV_ERR}"
-  [[ -z "${EV_FLD}" ]] || rm -f "${EV_FLD}"
-  trap - "$1"
-  kill -"$1" "$$"
-}
-
-# main <command> [args] — dispatch, and log each command that is not read-only to EVENTS_LOG with its
-# outcome: ok, interrupted, the first line of a die at the command's own level, or failed (exit N).
-# A die inside a nested $(...) gives only failed (exit N): a caller may have tolerated it, so its
-# message could name the wrong failure; it was printed to stderr all the same. reconcile and unblock
-# log one line per item themselves, and merge, intervene and hold (target !) every line they write, so main logs none
-# for them but an interrupt. A tell's command is tell:<kind>, a close's close:<cause> and a
-# board-pr's board-pr:<step>, a review-agent --next's review-agent:next with ok (round <n>) and a --recheck's
-# review-agent:recheck, so the target
-# stays the slug (a board-pr's name). A reset or drop
-# that succeeds logs ok (<reason>), and a review ok (<PR URLs>), so outcomes can tell which PRs an
-# epic's review handed over (the binary's review writes a review's decline-only and review-finished lines); a
-# reset that lifts a hold (held_for:) logs as reset:held. A tell that sent
-# nothing, queued for a busy agent or replaced by a newer one (on its way, or sent or queued since it
-# read the agent's state), logs the queued: or replaced: line the binary's tell leaves in the die file, so
-# it counts as no round. Its closing line carries key=value fields after the outcome (append_event's
-# tail): first EV_FIELDS, space-separated, which an arm below may set before dispatch, then those the
-# command kept with event_fields while it ran.
-main() {
-  local rc why a n f fields=()
-  CALL_LINE="$*"
-  [[ "${1:-}" != init ]] || init_check
-  EV_CMD="${1:-}"; EV_TARGET=""; EV_OK=""; EV_ERR=/dev/null; EV_CHILD=""; EV_FIELDS=""; EV_FLD=""
-  # upgrade's starter only detaches its worker (SWARM_UPGRADE_WORKER), which logs the run's one event.
-  if [[ -z "${EV_CMD}" || " ${READ_ONLY_COMMANDS} " == *" ${EV_CMD} "* || ( "${EV_CMD}" == tidy && "${2:-}" != --yes ) ]] \
-     || [[ "${EV_CMD}" == upgrade && "${SWARM_UPGRADE_WORKER:-}" != 1 && " $* " != *" --foreground "* ]] \
-     || ! is_command "${EV_CMD}"; then
-    dispatch "$@"; return
-  fi
-  case "${EV_CMD}" in
-    agent) [[ -z "${3:-}" ]] || EV_TARGET="$(agent_name "$3")" ;;
-    # A decline is logged as log-finding:declined (a filed one as log-finding:filed, a stale one as log-finding:stale), so its target stays <kind> <pr>, as for a fix; the
-    # flags are skipped as the binary's log-finding skips them (its _finding-flags prints the outcome and the words they took).
-    log-finding) read -r FINDING_OUTCOME FINDING_SKIP <<< "$(binary_run _finding-flags "${@:2}")"
-                 [[ "${FINDING_OUTCOME}" == fixed ]] || EV_CMD="log-finding:${FINDING_OUTCOME}"
-                 EV_TARGET="${*:$((FINDING_SKIP + 2)):2}" ;;
-    reconcile|unblock) EV_TARGET=+ ;;
-    merge|intervene|hold) EV_TARGET='!' ;;
-    tidy) EV_TARGET=- ;;
-    # The slug, which the stall rule reads; the kind goes with the command, and only a real one (the
-    # old form, tell <slug> <file>, would put a path there).
-    tell) EV_TARGET="${2:-}"; if is_tell_kind "${3:-}"; then EV_CMD="tell:$3"; fi ;;
-    # Likewise a close's cause, and only a real one.
-    # A cut herdr printed stands for the one full name under it (close_cut), here, so the close,
-    # its line and stepped_up_since all take the full name.
-    close) if [[ $# -ge 2 ]]; then close_cut "$2"; set -- "$1" "${CLOSE_NAME}" "${@:3}"; fi
-           EV_TARGET="${2:-}"; if binary_run _close-cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
-    upgrade) EV_TARGET=""; for a in "${@:2}"; do [[ "${a}" == --* ]] || EV_TARGET="${a}"; done ;;   # its epic, not --foreground
-    reset|drop) EV_TARGET="${2:-}"; EV_OK="ok (${*:3})"
-                # Lifting a hold is not the story's one reset, so reset_at must not read it.
-                if [[ "${EV_CMD}" == reset && "${2:-}" =~ ^[a-z0-9-]+$ && -f "${BOARD}/stories/$2.md" \
-                      && -n "$(get_fm "${BOARD}/stories/$2.md" held_for)" ]]; then EV_CMD="reset:held"; fi ;;
-    dialog) EV_TARGET="${2:-}"; EV_OK="ok (${3:-})" ;;
-    # --head <sha> is no PR URL: the outcome lists the URLs alone, as without it.
-    review) EV_TARGET="${2:-}"; if [[ "${3:-}" == --head ]]; then EV_OK="ok (${*:5})"; else EV_OK="ok (${*:3})"; fi ;;
-    board-pr) EV_TARGET="${3:-}"; case "${2:-}" in start|open|done) EV_CMD="board-pr:$2" ;; esac ;;
-    story) EV_TARGET="${2:-}"; [[ "${EV_TARGET}" != --strict ]] || EV_TARGET="${3:-}" ;;
-    step-up) EV_TARGET="${2:-}"; if [[ "${EV_TARGET}" == --resume ]]; then EV_CMD="step-up:resume"; EV_TARGET="${3:-}"; fi ;;
-    # A --next round or a --recheck is no review start, so flow's review-agent starts and review_wait never
-    # read it; a recheck that passes counts no round, and one refused with a full round due counts the
-    # round its wording nudge did not (review_rounds). A start's and a --next's line carry round=, the
-    # round review_round gives before it runs: the round it starts.
-    review-agent) EV_TARGET="${2:-}"
-            case "${EV_TARGET}" in
-              --next) EV_CMD="review-agent:next"; EV_TARGET="${3:-}"; n="$(review_round "${3:-}")"; EV_OK="ok (round ${n})"; EV_FIELDS="round=${n}" ;;
-              --recheck) EV_CMD="review-agent:recheck"; EV_TARGET="${3:-}" ;;
-              *) EV_FIELDS="round=$(review_round "${EV_TARGET}")" ;;
-            esac ;;
-    *) EV_TARGET="${2:-}" ;;
-  esac
-  EV_ERR="$(mktemp "${TMPDIR:-/tmp}/swarm-die.XXXXXX" 2>/dev/null)" || EV_ERR=/dev/null
-  # event_fields' file, made before dispatch as the die file is, never a name built from it.
-  [[ "${EV_ERR}" == /dev/null ]] || EV_FLD="$(mktemp "${TMPDIR:-/tmp}/swarm-fields.XXXXXX" 2>/dev/null)" || EV_FLD=""
-  EV_START="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  trap 'main_signal INT' INT; trap 'main_signal TERM' TERM; trap 'main_signal HUP' HUP
-  # In the background, with stdin kept, so `wait` returns the moment a signal lands.
-  set +e
-  (DIE_FILE="${EV_ERR}"; DIE_LEVEL="${BASH_SUBSHELL}"; EV_FIELDS_FILE="${EV_FLD}"; set -e; dispatch "$@") <&0 &
-  EV_CHILD=$!
-  wait "${EV_CHILD}"; rc=$?
-  set -e
-  trap - INT TERM HUP
-  read -ra fields <<< "${EV_FIELDS}"
-  if [[ -n "${EV_FLD}" && -f "${EV_FLD}" ]]; then while IFS= read -r f; do fields+=("${f}"); done < "${EV_FLD}"; fi
-  if [[ "${EV_TARGET}" == '!' ]]; then
-    :
-  elif [[ ${rc} -ne 0 ]]; then
-    why="$(head -1 "${EV_ERR}" 2>/dev/null || true)"
-    record_event "${EV_CMD}" "${EV_TARGET#+}" "${why:-failed (exit ${rc})}" ${fields[@]+"${fields[@]}"}
-  elif [[ "${EV_CMD}" == close* ]] && stepped_up_since "${EV_TARGET}" "${EV_START}"; then
-    :   # a step-up took the close's place (internal/closeagent's Close): its escalate line ends that build
-  elif [[ "${EV_CMD}" == restart ]]; then
-    :   # restart (cmd/swarm/restart.go) logged its own ok line, naming how it started the builder
-  elif [[ "${EV_CMD}" == tell:* ]] && why="$(head -1 "${EV_ERR}" 2>/dev/null)" && [[ "${why}" == queued:* || "${why}" == replaced:* ]]; then
-    record_event "${EV_CMD}" "${EV_TARGET}" "${why}" ${fields[@]+"${fields[@]}"}   # the tell's outcome: nothing sent, so not ok
-  elif [[ "${EV_TARGET}" != + ]]; then
-    record_event "${EV_CMD}" "${EV_TARGET}" "${EV_OK}" ${fields[@]+"${fields[@]}"}
-  fi
-  [[ "${EV_ERR}" == /dev/null ]] || rm -f "${EV_ERR}"
-  [[ -z "${EV_FLD}" ]] || rm -f "${EV_FLD}"
-  return "${rc}"
-}
-
-main "$@"; exit
+dispatch "$@"; exit

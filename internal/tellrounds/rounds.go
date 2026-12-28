@@ -1,5 +1,5 @@
 // Package tellrounds is tell_agent's findings rounds (bin/lib/agents.sh, until tell-switch), rule for
-// rule: which findings tells count as rounds (findings_told), the fields main's line keeps when a tell
+// rule: which findings tells count as rounds (findings_told), the fields the tell's line keeps when a tell
 // counts as one (tell_round_fields), the ladder's two gates on a findings tell, the top-rung hold and
 // the step-up, in tell_agent's order, and its goal step. The binary's tell entry (cmd/swarm/tell.go)
 // fills Deps, its Rules through tell-arms' swarm.sh arms (_review-round, which the binary's
@@ -126,7 +126,7 @@ func roundsCol(row []string, i int) string {
 	return ""
 }
 
-// RoundFields is tell_round_fields: round=<round> and verdict=findings for main's line when round is
+// RoundFields is tell_round_fields: round=<round> and verdict=findings for the tell's line when round is
 // set, none when it is "".
 func RoundFields(round string) []string {
 	if round == "" {
@@ -140,7 +140,7 @@ type Gate struct {
 	// Round is TELL_ROUND: ReviewRound's for a findings tell, read before the tell counts; "" for any
 	// other kind.
 	Round string
-	// Stop says the tell is not sent: it dies with Die, and main's line keeps Fields.
+	// Stop says the tell is not sent: it dies with Die, and the tell's line keeps Fields.
 	Stop   bool
 	Die    string
 	Fields []string
@@ -214,7 +214,7 @@ type GoalStep struct {
 // (an earlier tell's goal may share the second), then the findings go, then FindingsGoal sends the
 // goal. The findings reached the builder once Deliver returns nil, so when the goal fails the
 // delivery is logged as an ok tell with round= and verdict=findings (outcomes and the stall rule
-// count only ok ones), before main's line for the failure, which the caller writes. That line goes in
+// count only ok ones), before the tell's line for the failure, which the caller writes. That line goes in
 // as record_event's does: an append that fails is let go.
 func (d Deps) Goal(s GoalStep) error {
 	since := roundsSince(d.Now())

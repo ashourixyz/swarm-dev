@@ -103,7 +103,7 @@ func TestStallsReadsPRsWithinTheBudget(t *testing.T) {
 
 // If stalls starts taking an argument, so a typo reads as an option it never has, this goes red.
 func TestStallsArguments(t *testing.T) {
-	got := runFixture(t, handoff("", ""), "", "stalls", "--all")
+	got := runFixture(t, handoff(), "", "stalls", "--all")
 	if got.code != exitUsage || got.stdout != "" || len(got.writes) != 0 {
 		t.Errorf("stalls --all: code %d, stdout %q, writes %v; want %d and nothing", got.code, got.stdout, got.writes, exitUsage)
 	}

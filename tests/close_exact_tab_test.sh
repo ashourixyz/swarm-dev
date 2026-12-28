@@ -69,7 +69,7 @@ fails=0
 is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi; }
 
 # refused <name> [arg]... — close <name> as a refusal reads: its exit, what it closed, the refusal
-# naming herdr's cut, any not closed: line, and main's log line for it (ok, or the refusal).
+# naming herdr's cut, any not closed: line, and its events.tsv line (ok, or the refusal).
 refused() {
   local rc=0; close "$@" || rc=$?
   echo "${rc}|$(closed)|$(grep -cF "swarm: close: nothing in .swarm/state is recorded as $1, and herdr lists $(name "$1"), its first 32 characters" "${ROOT}/close.out")|$(grep -c '^not closed:' "${ROOT}/close.out")|$(grep -c $'\tw:me\tok' "${P}/.swarm/events.tsv")|$(grep -cF $'\tw:me\tclose: no pane was closed for '"$1" "${P}/.swarm/events.tsv")"

@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -11,7 +9,7 @@ import (
 
 // If the story entry stops refusing a run outside herdr first, or reads its arguments other than the
 // story arm did (three of them, an unknown second one, no slug, or an empty slug before --strict, which
-// goes on to Build's "no story"), each with exit 1, its line on stderr and as the die file's one line,
+// goes on to Build's "no story"), each with exit 1, its line on stderr and kept,
 // and nothing on stdout, this goes red.
 func TestStoryRefusals(t *testing.T) {
 	inHerdr := []string{"HERDR_ENV=1"}
@@ -31,17 +29,16 @@ func TestStoryRefusals(t *testing.T) {
 		{"an empty slug before --strict", inHerdr, []string{"", "--strict"}, "no story /proj/docs/stories/.md"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			die := filepath.Join(t.TempDir(), "die")
 			var stdout, stderr bytes.Buffer
 			call := &call{args: c.args, stdout: &stdout, stderr: &stderr, store: store.Files{},
-				frame: readFrame(append(handoff(die, ""), "SWARMDEV_STARTS_PER_REVIEW=3"))}
+				frame: readFrame(append(handoff(), "SWARMDEV_STARTS_PER_REVIEW=3")), kept: &frameKept{}}
 			code := storyRun(call, c.environ)
 			if code != 1 || stdout.String() != "" || stderr.String() != "swarm: "+c.want+"\n" {
 				t.Errorf("story %q: code %d, stdout %q, stderr %q; want 1, nothing and %q", c.args, code, stdout.String(), stderr.String(),
 					"swarm: "+c.want+"\n")
 			}
-			if data, err := os.ReadFile(die); err != nil || string(data) != c.want+"\n" {
-				t.Errorf("story %q's die file: %q, %v; want %q", c.args, data, err, c.want+"\n")
+			if call.kept.die != c.want {
+				t.Errorf("story %q kept %q; want %q", c.args, call.kept.die, c.want)
 			}
 		})
 	}
