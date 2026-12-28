@@ -210,7 +210,7 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # own diff_run rows, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/waitagent/** cmd/swarm/wait.go cmd/swarm/wait_test.go cmd/swarm/wait_env*.go tests/diff_fixtures_wait.sh tests/diff_fixtures_wait_forms.sh	tests/epic_wait_test.sh tests/epic_wait_session_test.sh tests/wait_past_test.sh tests/nudge_idle_test.sh tests/wait_stall_test.sh tests/api_model_error_test.sh tests/escalate_triggers_test.sh tests/incidents_test.sh tests/agent_liveness_test.sh tests/wait_lead_test.sh tests/wait_signals_test.sh tests/wait_locks_mixed_test.sh tests/wait_bounds_test.sh tests/wait_poll_loop_test.sh tests/events_test.sh tests/agent_state_test.sh tests/fallback_reviewer_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait's reads of an agent's pane (internal/panecheck, and cmd/swarm/pane_check.go's _pane-check, _stop-kind, _pane-stop
-# and _stop-id entries, which bash's pane_check, stop_kind, pane_stop and stop_id run): the tests drive them through
+# and _stop-id entries, the first two of which bash's pane_check and stop_kind run): the tests drive them through
 # swarm.sh's wait, status, next, tell and upgrade, report_deadline_test.sh cuts a read at a report's deadline, and nopy_test.sh
 # runs fx_pane_stop_body. The Go row's tests are its floor, since a path takes this row and not that one.
 # It comes before the Go module row,
@@ -681,7 +681,7 @@ cmd/swarm/lead_stuck*.go internal/leadagents/stuck*.go	tests/wait_lead_heads_tes
 # _unsent-lines (no_agent.go): the rules in internal/noagent and internal/leadagents' unsent.go, and the recordings
 # their Go tests replay. The tests drive them through those commands, review's handover and the body fixtures
 # nopy_test.sh runs. The Go row's tests are its floor.
-cmd/swarm/no_agent*.go internal/noagent/** internal/leadagents/unsent*.go	tests/no_agent_test.sh tests/wait_lead_test.sh tests/wait_lead_lines_test.sh tests/wait_lead_agents_test.sh tests/wait_lead_review_test.sh tests/unsent_brief_test.sh tests/events_tail_lead_test.sh tests/next_test.sh tests/stuck_work_watch_test.sh tests/review_handoff_gaps_test.sh tests/lead_starts_test.sh tests/escalate_ladder_test.sh tests/review_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/no_agent*.go internal/noagent/** internal/leadagents/unsent*.go	tests/no_agent_test.sh tests/wait_lead_test.sh tests/wait_lead_lines_test.sh tests/wait_lead_agents_test.sh tests/wait_lead_review_test.sh tests/unsent_brief_test.sh tests/events_tail_lead_test.sh tests/next_test.sh tests/stuck_work_watch_test.sh tests/review_handoff_gaps_test.sh tests/escalate_ladder_test.sh tests/review_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait --lead's note: lines, the conductors' notes to the lead, which the lead queue's _lead-queue reads in-process
 # (lead_queue.go's toLead): the rules in internal/leadagents' tolead.go. wait_lead_agents_test.sh drives them
 # through wait --lead. The Go row's tests are its floor.
@@ -700,9 +700,10 @@ internal/leadwait/**	tests/wait_lead_test.sh tests/wait_lead_agents_test.sh test
 cmd/swarm/lead_wait*.go cmd/swarm/lead_env*.go	tests/wait_lead_test.sh tests/wait_lead_agents_test.sh tests/wait_lead_heads_test.sh tests/wait_lead_review_test.sh tests/wait_lead_lines_test.sh tests/wait_lead_drive_test.sh tests/wait_lead_outage_test.sh tests/wait_lead_refused_test.sh tests/lead_handler_test.sh tests/unsent_brief_test.sh tests/lead_queue_wait_test.sh tests/usage_estimate_test.sh tests/bg_running_test.sh tests/lead_ps_bounds_test.sh tests/pid_lock_mixed_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The runs wait --lead starts on its own, in Go (internal/leadstart): the --lead form starts the fix-main runs,
 # which wait_lead_heads_test.sh and lead_ps_bounds_test.sh drive, and the no-agent lines the review restart, whose
-# lock pid_lock_mixed_test.sh holds; their own Go tests, over testdata/ that the bash recorded, go-checks runs.
+# lock pid_lock_mixed_test.sh holds; wait_lead_test.sh and wait_lead_outage_test.sh drive the prompt: lines' resumes.
+# Their own Go tests, over testdata/ that the bash recorded, go-checks runs.
 # The Go row's tests are its floor.
-internal/leadstart/**	tests/wait_lead_heads_test.sh tests/lead_ps_bounds_test.sh tests/pid_lock_mixed_test.sh tests/wait_lead_review_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/leadstart/**	tests/wait_lead_test.sh tests/wait_lead_outage_test.sh tests/wait_lead_heads_test.sh tests/lead_ps_bounds_test.sh tests/pid_lock_mixed_test.sh tests/wait_lead_review_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait --lead's prompt: lines and the resend pass's busy check, which wait --lead runs in-process, and the
 # binary's _prompt-lines and _resend-busy (prompt_lines.go): the rules in internal/leadprompt and the recordings its Go test replays. The
 # tests drive them through wait --lead and status, and the body fixtures nopy_test.sh runs. The Go row's tests are its floor.
@@ -1235,9 +1236,10 @@ internal/swarms/**	tests/swarms_test.sh tests/doc_check_test.sh tests/port_swarm
 # The _lead-reads bridge's funcs (lead_reads.go), which nothing runs yet: their Go tests, which go-checks runs,
 # run the arm, and lead_reads_test.sh drives it from outside. The Go row's tests are its floor.
 cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The _lead-starts bridge's funcs (lead_starts.go), which nothing runs yet: their Go tests run the arm, and
-# lead_starts_test.sh drives it from outside. The Go row's tests are its floor.
-cmd/swarm/lead_starts*.go	tests/lead_starts_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The wiring of wait --lead's resume of a sleep or outage stop (lead_starts.go), whose rules are internal/leadstart's:
+# wait_lead_test.sh and wait_lead_outage_test.sh drive it through wait --lead, and nopy_test.sh runs its body
+# fixture. The Go row's tests are its floor.
+cmd/swarm/lead_starts*.go	tests/wait_lead_test.sh tests/wait_lead_outage_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # boundEnv (bound_env.go), which reads a SWARM_*_WAIT as bash's within reads its seconds: its Go tests,
 # which go-checks runs, hold it to perl's reading. The pull's bounds (pull_board.go) go through it, which pull_bounds_test.sh drives. The Go row's tests are its floor.
 cmd/swarm/bound_env*.go	tests/pull_bounds_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

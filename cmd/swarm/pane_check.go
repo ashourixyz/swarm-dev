@@ -40,7 +40,8 @@ const (
 )
 
 func init() {
-	// bash's pane_check, stop_kind, pane_stop and stop_id (bin/lib/agents.sh) run them.
+	// bash's pane_check and stop_kind (bin/lib/agents.sh) run the first two. Only the tests run the last
+	// two, since wait --lead's resume reads internal/screen in process (internal/leadstart's resume.go).
 	register("_pane-check", entry{needsFrame: true, run: paneCheckCaught(paneCheckRun)})
 	register("_stop-kind", entry{needsFrame: true, run: paneCheckCaught(paneCheckStopKind)})
 	register("_pane-stop", entry{run: paneCheckStop})
