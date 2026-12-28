@@ -52,7 +52,7 @@ fx_session_body() {
   FX_HERDR="${ROOT}/herdr"
   FX_CALLS=("herdr agent list")
   FX_EXPECT="w:1=s-one exit=0"
-  if [[ -f "${TREE}/bin/ported/_session-for-pane" ]]; then
+  if tree_runs "${TREE}" _session-for-pane; then
     local bin; bin="$(session_bin)"
     FX_CMD=(bash -c "${SESSION_LOOKUPS}" _ "${bin}" _session-for-pane)
   else

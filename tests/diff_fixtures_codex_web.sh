@@ -80,7 +80,7 @@ fx_codex_web_body() {
   local bin
   fx_codex_web
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/_codex-web" ]]; then
+  if tree_runs "${TREE}" _codex-web; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     bin="$( ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) 2>/dev/null)"
     # shellcheck disable=SC2016 # the inner bash expands $@

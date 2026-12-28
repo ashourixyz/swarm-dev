@@ -33,10 +33,9 @@ item() { # <board> <path> <front-matter line>... — a fresh item: its file, and
   mkdir -p "$(dirname "${path}")"
   { echo ---; printf '%s\n' "$@"; echo ---; echo; echo "# ${title}"; } > "${path}"
 }
-# val <item file> <key> — <key> as swarm.sh reads it: board.sh's own get_fm, with the item's board as
-# BOARD, in the project that holds it.
-# shellcheck source=/dev/null
-val() { local d="${1%/*}"; (export BOARD="${d%/*}"; export PROJECT_DIR="${BOARD%/*}"; . "${SWARM%/*}/lib/board.sh"; get_fm "$1" "$2"); }
+# val <item file> <key> — <key> as swarm.sh reads it: the binary's _reader fm-list, its state file first,
+# with the item's board, in the project that holds it.
+val() { local b="${1%/*/*}"; SWARMDEV_PROJECT="${b%/*}" SWARMDEV_BOARD="${b}" "${SWARMDEV_BIN}" _reader fm-list "$2" "$1"; }
 
 # Stubs. gh answers from fixture files; herdr accepts everything and logs its arguments.
 mkdir -p "${ROOT}/bin" "${ROOT}/gh"

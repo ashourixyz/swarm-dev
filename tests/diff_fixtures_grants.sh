@@ -238,7 +238,7 @@ fx_grants_body() {
   echo '{"files":[{"filename":"bin/x.sh","status":"modified"},{"filename":"docs/stories/s.md","status":"modified"}]}' \
     > "${FX}/repos_o_r_compare_main...${GRANTS_HEAD}"
   FX_CALLS=()
-  if [[ ! -f "${TREE}/bin/ported/grants" ]]; then FX_CMD=(true); return 0; fi
+  if ! tree_runs "${TREE}" grants; then FX_CMD=(true); return 0; fi
   p="$(cd "${P}" && pwd -P)"
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1)
   # shellcheck disable=SC2016 # the inner bash expands its arguments

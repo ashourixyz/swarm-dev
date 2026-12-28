@@ -18,7 +18,7 @@ fx_reconcile_body() {
   rcn_answer repos.o.r.issues.1 '{"closed_by":null}'
   FX_EXPECT="back to ready: c (closed without merging: ${RCN_URL}/1)"
   FX_CALLS=("gh api graphql" "gh api repos/o/r/issues/1")
-  [[ -f "${TREE}/bin/ported/reconcile" ]] || return 0
+  tree_runs "${TREE}" reconcile || return 0
   oc_frame "${ROOT}/reconcile-frame.env" reconcile
   while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/reconcile-frame.env"
   rm -f "${ROOT}/reconcile-frame.env"

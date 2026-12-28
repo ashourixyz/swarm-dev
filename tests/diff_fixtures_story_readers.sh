@@ -36,7 +36,7 @@ fx_story_items_body() {
   local bin
   story_readers_project
   FX_EXPECT="${STORY_ITEMS_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_story-items" ]]; then FX_CMD=(echo "${STORY_ITEMS_BODY_LINE}"); return 0; fi
+  if ! tree_runs "${TREE}" _story-items; then FX_CMD=(echo "${STORY_ITEMS_BODY_LINE}"); return 0; fi
   bin="$(config_bin)"
   # shellcheck disable=SC2016 # the inner bash expands $1 to $5
   FX_CMD=(bash -c 'export SWARMDEV_HOME="$2" SWARMDEV_PROJECT="$3" SWARMDEV_BOARD="$3/docs"
@@ -51,7 +51,7 @@ fx_security_story_body() {
   local bin
   story_readers_project
   FX_EXPECT="${SECURITY_STORY_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_security-story" ]]; then FX_CMD=(echo "${SECURITY_STORY_BODY_LINE}"); return 0; fi
+  if ! tree_runs "${TREE}" _security-story; then FX_CMD=(echo "${SECURITY_STORY_BODY_LINE}"); return 0; fi
   bin="$(config_bin)"
   # shellcheck disable=SC2016 # the inner bash expands $1 to $4
   FX_CMD=(bash -c 'export SWARMDEV_HOME="$2" SWARMDEV_PROJECT="$3" SWARMDEV_BOARD="$3/docs"

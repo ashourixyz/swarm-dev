@@ -92,16 +92,16 @@ STUB
   FX_CALLS+=("gh pr list" "herdr agent start su")
 }
 
-# lbk_body <arm> <args>... — a body fixture's command, after its scene: on a tree with the arm's marker
-# (bin/ported/<arm>), the tree's binary run straight as `<arm> <args>`, with the frame that tree's
-# swarm.sh hands it (lbk_frame) and swarm.sh's gh shim first on its PATH; on a tree without the marker,
-# `swarm.sh <arm> <args>`, bash's arm. The marker's path is a word of the first command, so a stage or tag
-# run against a tree that lacks the marker skips the fixture (diff_run.sh's missing-command skip), as that
-# tree may predate the bash arm too.
+# lbk_body <arm> <args>... — a body fixture's command, after its scene: on a tree whose binary runs the arm
+# (tree_runs), the tree's binary run straight as `<arm> <args>`, with the frame that tree's
+# swarm.sh hands it (lbk_frame) and swarm.sh's gh shim first on its PATH; on a tree whose binary lacks it,
+# `swarm.sh <arm> <args>`, bash's arm. The first command names swarm.sh and the arm, words it does not
+# read, so a stage or tag run against a tree with no such command skips the fixture (diff_run.sh's
+# missing-command skip).
 lbk_body() {
   local arm="$1" bin="" line
   FX_CALLS=()
-  if [[ ! -f "${TREE}/bin/ported/${arm}" ]]; then
+  if ! tree_runs "${TREE}" "${arm}"; then
     FX_CMD=(bash "${TREE}/bin/swarm.sh" "$@")
     return 0
   fi
@@ -110,8 +110,8 @@ lbk_body() {
   while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/arm-frame.env"
   rm -f "${ROOT}/arm-frame.env"
   # shellcheck disable=SC2016 # the inner bash expands its own arguments
-  FX_CMD=(bash -c '[ -e "$1" ] || exit 0; PATH="$2/bin/gh-shim:${PATH}"; shift 2
-(exec -a swarm.sh "$@")' _ "${TREE}/bin/ported/${arm}" "${TREE}" "${bin}" "$@")
+  FX_CMD=(bash -c 'PATH="$3/bin/gh-shim:${PATH}"; shift 3
+(exec -a swarm.sh "$@")' _ "${TREE}/bin/swarm.sh" "${arm}" "${TREE}" "${bin}" "$@")
 }
 
 # lbk_frame <file> <arm> <args>... — oc_frame (tests/diff_fixtures_outcomes_cmd.sh) for an arm that takes

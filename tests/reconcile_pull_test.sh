@@ -120,9 +120,9 @@ item() { # <file> <front-matter line>...
 at() { local d="${ROOT}/$1"; shift; (cd "${d}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
 # in_herdr <name> <args> — at, inside herdr: the herdr stub answers.
 in_herdr() { local d="${ROOT}/$1"; shift; (cd "${d}" && env -u SWARM_PROJECT -u HERDR_PANE_ID HERDR_ENV=1 PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
-# val <item file> <key> — <key> as swarm.sh reads it: board.sh's own get_fm, in the project that holds it.
-# shellcheck source=/dev/null
-val() { local d="${1%/*}"; (export BOARD="${d%/*}"; export PROJECT_DIR="${BOARD%/*}"; . "${SWARM%/*}/lib/board.sh"; get_fm "$1" "$2"); }
+# val <item file> <key> — <key> as swarm.sh reads it: the binary's _reader fm-list, its state file first,
+# in the project that holds the item.
+val() { local b="${1%/*/*}"; SWARMDEV_PROJECT="${b%/*}" SWARMDEV_BOARD="${b}" "${SWARMDEV_BIN}" _reader fm-list "$2" "$1"; }
 
 # setup <name> — a bare origin whose board has stories a, d and e, with .swarm/ ignored; its main checkout <name>, with a in
 # review (its PR merged), e in review (its PR open), and d escalated to the lead (its state and block
@@ -697,7 +697,7 @@ panes_in() {
 }
 # closes <stub dir> <pane> <tab> — the herdr calls that closed <pane>, or its tab <tab>, one per line.
 closes() { grep -x -e "pane close $2" -e "tab close $3" "$1/h/calls" 2>/dev/null || true; }
-# waiting <project> <name> — running while <name>'s close_when_idle waiter (its pid file) is alive, else none.
+# waiting <project> <name> — running while <name>'s close waiter (its pid file) is alive, else none.
 waiting() {
   local pid
   pid="$(cat "$1/.swarm/closing/$2.pid" 2>/dev/null)" || { echo none; return 0; }
@@ -714,7 +714,7 @@ polled() {
   done
   echo no
 }
-# waiter <project> <name> — wait up to 30 s for <name>'s close_when_idle waiter to end (it removes its
+# waiter <project> <name> — wait up to 30 s for <name>'s close waiter to end (it removes its
 # pid file): ended, or, still running then, stopped, killed by its pid, so it never outlives the test.
 waiter() {
   local f="$1/.swarm/closing/$2.pid" i pid

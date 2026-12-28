@@ -43,7 +43,7 @@ ph_bin() {
 fx_path_hash_body() {
   local bin fn
   FX_CALLS=(); FX_EXPECT="${PH_DONE}"
-  if [[ -f "${TREE}/bin/ported/_path-hash" ]]; then
+  if tree_runs "${TREE}" _path-hash; then
     bin="$(ph_bin)"
     FX_ENV=("PH_BIN=${bin}")
     # shellcheck disable=SC2016 # the program expands PH_BIN

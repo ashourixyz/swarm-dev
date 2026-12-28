@@ -441,10 +441,8 @@ dispatch() {
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
-    # reconcile's and review's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
-    # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
+    # reconcile's (cmd/swarm/reconcile_arms.go): it runs bare, as its bash caller ran it, with no stdin.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
-    _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
@@ -453,7 +451,6 @@ dispatch() {
     _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
     _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
     _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
-    _lead-starts) lead_bridge_starts "$@" ;;                     # the binary's detached starts the lead's poll leaves to bash (lead_bridge_starts)
     *) binary_run "${cmd}" ;;                                     # no command or an unknown one: the binary prints the usage and exits 2
   esac
 }

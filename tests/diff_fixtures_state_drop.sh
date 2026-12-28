@@ -81,7 +81,7 @@ fx_state_drop_body() {
   # shellcheck disable=SC2016 # the inner bash expands its arguments
   list='for f in "$1"/*; do echo "left: ${f##*/}"; done
     [[ -e "$1/s" || -e "$1/s.lock" || -e "$2/.swarm/escalated/s" ]] || echo "$3"'
-  if [[ ! -f "${TREE}/bin/ported/_state-drop" ]]; then
+  if ! tree_runs "${TREE}" _state-drop; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }

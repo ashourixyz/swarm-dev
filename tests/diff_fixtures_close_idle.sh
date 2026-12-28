@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_close_idle.sh — tests/diff_run.sh's fixtures for the idle waiter (internal/idleclose),
-# `swarm.sh _close-when-idle <name> <pane> <pid>`: close_when_idle's waiter, which closes a retired
+# `swarm.sh _close-when-idle <name> <pane> <pid>`, which closes a retired
 # review agent's pane, or a reported conductor, once <pid> has exited and the agent is done. Each
 # fixture runs it from the lead's pane with a <pid> that has already exited, so it reads the agent at
 # once, and with SWARM_CLOSE_IDLE_SECONDS=0, so an agent that is not done is left open after that one
@@ -175,7 +175,7 @@ fx_close_idle_body() {
   fx_close_idle_herdr
   pid="${FX_CMD[${#FX_CMD[@]}-1]}"
   FX_EXPECT="${CI_CLOSED}"
-  if [[ ! -f "${TREE}/bin/ported/_close-when-idle" ]]; then return 0; fi
+  if ! tree_runs "${TREE}" _close-when-idle; then return 0; fi
   FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_STATE_DIR=${p}/.swarm/state"
     "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv"
     "SWARMDEV_RETIRED_LOG=${p}/.swarm/retired.tsv" "SWARMDEV_SESSIONS_DIR=${p}/.swarm/sessions"

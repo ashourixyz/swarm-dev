@@ -136,7 +136,7 @@ fx_herdr_events_busy() { he_wait busy 1500; FX_CALLS=(); }
 # reads that the entry starts no python3.
 fx_herdr_events_body() {
   he_project
-  if [[ -f "${TREE}/bin/ported/_herdr-events" ]]; then
+  if tree_runs "${TREE}" _herdr-events; then
     # shellcheck disable=SC2016 # the inner bash's own $1 and HERDR_SOCKET_PATH
     FX_CMD=(bash "${ROOT}/run.sh" "$(command -v python3)" "${ROOT}/server.py" blocked
       bash -c 'bash "$1" _herdr-events "${HERDR_SOCKET_PATH}" w:7 20000 > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh")

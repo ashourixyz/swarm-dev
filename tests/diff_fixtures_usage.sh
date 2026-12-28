@@ -104,7 +104,7 @@ fx_usage_estimate_warned() {
 # runs nothing, so both trees match; tests/nopy_test.sh reads that the entry starts no python3.
 fx_usage_estimate_body() {
   ue_project 25; ue_log; ue_reading
-  if [[ -f "${TREE}/bin/ported/_usage-estimate" ]]; then
+  if tree_runs "${TREE}" _usage-estimate; then
     FX_CWD="${ROOT}"
     FX_CMD=(bash -c 'cp -R proj run && cd run && "$@" > /dev/null 2>&1; cd .. && rm -rf run; exit 0' _
       bash "${TREE}/bin/swarm.sh" _usage-estimate "${ROOT}/usage-projects" --warn 25 --state .swarm/lead --every 0
