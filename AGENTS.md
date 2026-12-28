@@ -544,7 +544,8 @@ Pipe the brief through `perl -pe`, or replace a line at a time.
 It fails when the command starts one of them, even when the command swallows the failure.
 The fixture's build and the gh and herdr stubs keep the real programs.
 A program started by its absolute path is out of its reach.
-A port epic adds a fixture's line once its command starts none of the programs the port removes, and adds a program to a line once the port drops it: python3 at stage 1, then awk, sed, perl and curl.
+Every line names python3, awk, sed, perl and curl, the programs the port removes, and may name others after them.
+A story that ports a command adds a fixture's line once its command starts none of the five.
 
 Before the PR opens, run the humanizer skill (`humanizer:humanizer`) over the prose it changes for people to
 read: README.md, docs/, epics, the text in commands/ that the user sees, and the PR description. Say
