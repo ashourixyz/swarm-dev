@@ -5,10 +5,7 @@
 #   self   the path itself, a test file
 #   all    every test (alone)
 #   none   no test (alone)
-#   reach  the tests that reach the bin/ functions the change touches: each function's callers up to
-#          bin/swarm.sh's dispatch arms, and the tests that name one of them or a reached arm's command;
-#          and, as named, the tests that name the changed file
-# A test's text, for named and reach, takes in each helper under tests/ it names (a fixture it sources), tests/test_helpers.sh aside.
+# A test's text, for named, takes in each helper under tests/ it names (a fixture it sources), tests/test_helpers.sh aside.
 # A test split into parts brings its tests/<name>_part<k>_test.sh files along, so a row names its first file alone.
 # A row with `named` or `self` and test files selects both: the files are its floor, the tests that
 # read every file the row covers through a glob or a directory, which name none of them. A path no
@@ -16,12 +13,10 @@
 # fails on a tracked file under bin/, scripts/, commands/, hooks/ or docs/, or a tracked Go file, go.mod
 # or go.sum anywhere, that no row matches.
 
-# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
-# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
-# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
-# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# bin/swarm.sh and bin/lib/ (their row is below the handover row): every command starts through the wrapper,
+# so a change to it selects every test.
 # The port list tests (port_sites, port_copies, port_swarm_names, port_locks, port_names, port_fields) read bin/ and
-# hooks/ by a glob or a fixed path, so they name no file; each bin row and the shim and hooks rows has them.
+# hooks/ by a glob or a fixed path, so they name no file; the shim and hooks rows have them.
 # handover_brief's Go (internal/rung's Brief and Diff): the step-up's rung (cmd/swarm/step_up.go, in process) and
 # restart's fresh start (cmd/swarm/restart.go, in process) run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and restart_test.sh drive
 # through swarm.sh, and nopy_test.sh runs fx_step_up_body with the programs the bash ran stubbed.
@@ -31,7 +26,7 @@ internal/rung/brief*.go internal/rung/diff*.go	tests/escalate_ladder_test.sh tes
 # bash started stubbed, and writer_bounds_test.sh runs it with its git, gh and herdr calls hung, to check
 # each is bounded. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/handover/** cmd/swarm/handover*.go	tests/handover_test.sh tests/nopy_test.sh tests/writer_bounds_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_tail_stall_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	all
 # The settings, one file each: bin/swarm.sh and internal/config read them all by a glob, so no function names one.
 # config_test.sh checks what swarm.sh prints from them, and doc_check_test.sh takes the docs' keys from them.
 bin/settings/*	tests/config_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/removed_test.sh tests/port_names_test.sh
@@ -54,8 +49,7 @@ tests/dropped_holds_cases/**	tests/dropped_holds_test.sh
 internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
 # outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
-# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
-# bin/lib/events_outcome.py among them.
+# bin/ for a removed name.
 # The gh shim runs the port list tests too, as they scan bin/ (above).
 bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
 # A ported command's marker: the tests that read the command names (doc_check, skill_test, port_names and
