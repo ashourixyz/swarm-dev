@@ -188,7 +188,6 @@ It prints one line per check, in this order:
 - `herdr` is on PATH at 0.9.2 or later, and this shell is inside herdr (`HERDR_ENV=1`).
 - `gh` is on PATH, and `gh auth status` passes.
 - `git` is on PATH, and `origin` is a GitHub repo.
-- `python3` is on PATH at 3.9 or later.
 - `sha256sum` or `shasum` is on PATH.
 - `bash` is on PATH.
 - `codex` is on PATH, with `codex = on`.

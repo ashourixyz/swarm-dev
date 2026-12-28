@@ -5,10 +5,9 @@ package main
 // detached (cmd/swarm/tell.go's noteDeps).
 
 import (
+	"context"
 	"fmt"
-	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -29,9 +28,7 @@ const (
 	noteWakeSecsEnv     = "SWARM_NOTE_WAKE_SECS"
 	noteWakeSecsDefault = 60
 	// noteWakeListWait bounds herdr's agent list with no --herdr-wait: TELL_LIST_WAIT's value.
-	noteWakeListWait   = 30 * time.Second
-	noteWakeTmp        = "swarm-wake-*"
-	noteWakeAgentsFile = "agents"
+	noteWakeListWait = 30 * time.Second
 )
 
 func init() {
@@ -82,8 +79,8 @@ func noteWakeCmd(c *call) int {
 	return 0
 }
 
-// deps are Run's reads and writes: the real clock, tells' note_lock, herdr, the conductor's state read
-// in process, and tell-arms' bash arms.
+// deps are Run's reads and writes: the real clock, tells' note_lock, herdr, and the conductor's state and turn
+// read in process.
 func (w noteWakeWire) deps(secs int) notes.Deps {
 	dir := tells.Dir{Store: w.c.store, Now: clock.Real, Sleep: clock.Sleep}
 	return notes.Deps{
@@ -102,15 +99,6 @@ func (w noteWakeWire) list() ([]byte, error) {
 		bound = noteWakeListWait
 	}
 	return herdr.Runner{Group: true}.Agents(bound)
-}
-
-// arm runs the bash arm name with args on c, its stdout to stdout, and gives its exit code: bounded at
-// --herdr-wait when there is one, so a cut gives bridgeCutExit.
-func (w noteWakeWire) arm(c *call, stdout io.Writer, name string, args ...string) int {
-	if w.wait == 0 {
-		return c.swarm(stdout, name, args...)
-	}
-	return c.bridgeFor(w.wait, stdout, name, args...)
 }
 
 // pane is agent_field <name> pane_id: the pane of this project's that holds name now, "" for none or a
@@ -138,27 +126,26 @@ func (w noteWakeWire) upgradeState(name, pane string) (string, bool) {
 	return tellState(w.c, list, w.wait, name, pane)
 }
 
-// between is between_turns <name>, through `_next-reads between` over a list the Go read, as next asks
-// it. A list that cannot be read or handed over, a failed or cut run, is not between turns.
+// between is between_turns <name> in process (nextBetween), over a list read for it. A list that cannot
+// be read, or a read --herdr-wait cuts, is not between turns.
 func (w noteWakeWire) between(name string) bool {
 	list, err := w.list()
 	if err != nil {
 		return false
 	}
-	dir, err := w.c.store.MkdirTemp("", noteWakeTmp)
-	if err != nil {
+	own := agentnames.OwnPanes(w.c.store, w.state)
+	status, _ := agentnames.Field(list, own, agentnames.Query{Name: name, Field: agentnames.FieldStatus})
+	if !nextTurnEnded(status) {
 		return false
 	}
-	defer func() { _ = w.c.store.RemoveAll(dir) }()
-	f := filepath.Join(dir, noteWakeAgentsFile)
-	if w.c.store.WriteFile(f, list) != nil {
-		return false
+	pane, _ := agentnames.Field(list, own, agentnames.Query{Name: name, Field: agentnames.FieldPane})
+	ctx := w.c.readCtx()
+	if w.wait > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, w.wait)
+		defer cancel()
 	}
-	c := w.c.bridgeWith(bridgeVars{set: []string{nextArmsAgentsEnv + "=" + f, envReportEnd + "=", envReportSkip + "="}})
-	yes, err := nextArmsBetweenRead(func(stdout io.Writer, args ...string) int {
-		return w.arm(c, stdout, "_"+nextReadsForm, args...)
-	}, name)
-	return err == nil && yes
+	return nextBetween(w.c, herdr.Runner{Ctx: ctx}, list, name, pane, status)
 }
 
 // conductEpic is conduct_epic (conductorEpic): the epic the conductor is for, backlog for the backlog's.
