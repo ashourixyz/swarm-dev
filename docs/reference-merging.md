@@ -1481,7 +1481,10 @@ A builder whose name two stories' slugs share (an agent name keeps 32 characters
 Any other agent with neither is left on its old version, and its line names both sources. A list
 herdr cannot answer resumes nothing: the agent is left as it is. Once claude is back, upgrade gives herdr the resume command, as a first start does, so a herdr
 restart keeps its guards. If process-info cannot be read, the agent is left as it is. A resumed session keeps its
-context, so only the plugin root changes. Each restarted agent is told the new `swarm.sh` path,
+context, so only the plugin root changes.
+When herdr refuses to start claude again because it still holds the agent's name for that same pane (`agent_name_taken`), upgrade tries again 3 seconds later, 5 tries in all.
+Any other failed start, and a name another pane holds, fails on the first try.
+Each restarted agent is told the new `swarm.sh` path,
 since its brief names the old one, and that the restart stopped its background commands, subagents and monitors (a
 `wait-pr`, a `codex-review`), to start again. The conductor goes last, told which builders were
 restarted, which were left and which were skipped as closed: restarted and told to carry on, or, if it was already on the new
