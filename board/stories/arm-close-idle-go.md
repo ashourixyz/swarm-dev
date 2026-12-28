@@ -5,7 +5,7 @@ epic: port-frame
 port: true
 risk: high
 depends_on: []
-touches: [cmd/swarm/reconcile_arms.go:close-idle-start, cmd/swarm/reconcile.go:close-idle call, cmd/swarm/review.go:close-idle call, cmd/swarm/merge_after_steps.go:close-idle call, bin/swarm.sh:dispatch _close-idle-start, bin/lib/lifecycle.sh:close_when_idle]
+touches: [cmd/swarm/reconcile_arms.go:close-idle-start, cmd/swarm/reconcile.go:close-idle call, cmd/swarm/review.go:close-idle call, cmd/swarm/merge_after_steps.go:close-idle call, bin/swarm.sh:dispatch _close-idle-start, bin/lib/lifecycle.sh:close_when_idle, "tests/binary_dispatch_test.sh:arm-close-idle-go cases", "tests/conductor_close_test.sh:arm-close-idle-go cases", "tests/diff_fixtures_close_idle.sh:arm-close-idle-go cases", "tests/diff_fixtures_close_idle_start.sh:arm-close-idle-go cases", "tests/nopy_list.txt:arm-close-idle-go cases", "tests/readonly/_close-idle-start:arm-close-idle-go cases", "tests/reconcile_arms_test.sh:arm-close-idle-go cases", "tests/reconcile_pull_test.sh:arm-close-idle-go cases", "tests/swarm_commands.sh:arm-close-idle-go cases"]
 estimate_lines: 160
 easy: false
 ---
