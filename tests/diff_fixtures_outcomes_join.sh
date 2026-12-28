@@ -50,7 +50,7 @@ fx_outcomes_join_body() {
   FX_CALLS=("gh pr list -R o/r --state merged --limit 1000")
   FX_EXPECT="${OJ_HEADER}"
   local args=("${P}/.swarm/findings.tsv" "${P}/docs" "${P}/.swarm/events.tsv")
-  if [[ -f "${TREE}/bin/ported/_outcomes-join" ]]; then
+  if tree_runs "${TREE}" _outcomes-join; then
     FX_CMD=(bash "${TREE}/bin/swarm.sh" _outcomes-join "${args[@]}")
   else
     # shellcheck disable=SC2016 # the inner bash expands its own arguments

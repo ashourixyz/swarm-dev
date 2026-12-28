@@ -162,7 +162,7 @@ POLL
 fx_test_running_body() {
   tr_project
   tr_ps "${TR_SHELL}"
-  if [[ -f "${TREE}/bin/ported/_test-running" ]]; then
+  if tree_runs "${TREE}" _test-running; then
     FX_CMD=(bash -c '"$@" > /dev/null 2>&1; exit 0' _ bash "${TREE}/bin/swarm.sh" _test-running "${TR_INFO}")
   else
     FX_CMD=(true)

@@ -1,30 +1,19 @@
 #!/usr/bin/env bash
 # report_snapshot_test.sh — a report reads the board's files once, at its start, and answers from that
-# read: bash's board_snapshot, which fm and get_fm answer from, and the binary's own for status and next.
-# From outside, as a user runs swarm.sh (status --all, next, grants), on copies of the fixture boards:
-# - status --all and next, the binary, print the same with bash's snapshot read failed, as each reads its
-#   own, and print what the state rules give: a key set in state, a @base the item no longer matches, two
-#   names that differ only in - and _2d, an epic's status in state, an epic: in state that swarm.sh does
-#   not write, and an HLD's state, never read. A value with $( ) in it is never run.
+# read, as a user runs swarm.sh (status --all, next, grants), on fixture boards:
+# - status --all, next and grants print what the state rules give: a key set in state, a @base the item
+#   no longer matches, two names that differ only in - and _2d, an epic's status in state, an epic: in
+#   state that swarm.sh does not write, and an HLD's state, never read. A value with $( ) in it is never run.
+#   status --all and next print the same with bash's snapshot read failed, as each reads its own.
 # - A story made mid-report (by a herdr stub's agent list, after the report's start) is read from its
 #   file, in its epic too, and one gone since is no open depends_on. On a board of names the snapshot
 #   leaves out, status leaves its caller's stdin to the caller.
 # - status --all's idle epics follow the story-to-epic index's rules.
 # - The Waiting on you lines of the graph's readers: blocked_why's each reason, open_deps on done, open
 #   and hand-step slugs, and costs_tag's (costs money).
-# Inside, with board.sh sourced, as no command has a route to these:
-# - fm, get_fm and get_fm_or_gone give the same output for every key of every story, epic and HLD file
-#   of the fixture with the snapshot as without it, and the values the rules give, keys no command
-#   prints included; made again and again, those reads start no process the PATH wrapper counts.
-# - A state_set made in a $( ) subshell during the report is seen by the next fm in the parent shell; no
-#   report writes board state, so none runs one. A story gone since the snapshot reads as gone through
-#   fm and get_fm_or_gone; every command checks the file is there first. A board of names the snapshot
-#   leaves out holds no value.
-# - epic_stories gives the same stories in the same order for every epic with the snapshot as without
-#   it, from its index (board_snap_index), with no fm read and no counted process. A state_set of kind:
-#   in a $( ) subshell during the report drops the index, and the next epic_stories reads it.
 # - During one `status` (outside herdr) on fixture boards of 20 stories in 5 epics and 60 in 15, the
 #   basename, sed, awk and head runs grow per added story by at most GROWTH_BOUND.
+# The snapshot itself is the binary's (internal/boardsnap), and its Go tests hold what it reads.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -159,162 +148,8 @@ project "${ROOT}/odd-out"
 left="$({ sw "${ROOT}/odd-out" status --all > /dev/null; IFS= read -r l || true; printf '%s' "${l}"; } <<< "left for the caller")"
 is "status on a board of names the snapshot leaves out leaves the caller's stdin to it" "left for the caller" "${left}"
 
-# bs <command>... — <command> in a shell with board.sh loaded on E's board, the counting wrappers first
-# on PATH. A state write takes its lock through the binary (binary.sh's binary_run, make test's
-# SWARMDEV_BIN), so bs sets what binary_run reads: the plugin root, no config keys and no die file.
-# shellcheck source=/dev/null disable=SC2030,SC2317,SC2329,SC2034 # die is board.sh's, called from there; binary_run reads the rest
-bs() { (export PATH="${ROOT}/count:${ROOT}/bin:${PATH}" BOARD="${B}" PROJECT_DIR="${E}"
-  die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
-  . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
-
-# KEYS — every key named in a line of the fixture's files, those swarm.sh writes, and one no file has.
-KEYS="missing $(cat "${B}"/*/*.md "${ST}"/*/* | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)\(@base\)*:.*/\1/p' | sort -u | tr '\n' ' ')"
-# reads [held] — every key (KEYS and SET_FM_KEYS) of every story, epic and HLD file through fm, get_fm
-# and get_fm_or_gone: "<file> <key> F=<fm> G=<get_fm> O=<get_fm_or_gone>:<status>" lines. With held,
-# only the files the snapshot holds: not odd name.md, which it leaves out, so its reads run sed and awk.
-reads() {
-  local f k o rc
-  for f in "${B}"/stories/*.md "${B}"/epics/*.md "${B}"/hld/*.md; do
-    [[ -z "${1:-}" || "${f}" != *" "* ]] || continue
-    for k in ${KEYS} ${SET_FM_KEYS}; do
-      rc=0; o="$(get_fm_or_gone "${f}" "${k}")" || rc=$?
-      printf '%s %s F=%s G=%s O=%s:%s\n' "${f#"${B}/"}" "${k}" "$(fm "${f}" "${k}")" "$(get_fm "${f}" "${k}")" "${o}" "${rc}"
-    done
-  done
-}
-# equal — reads without the snapshot, then with it, into plain and snap; the held files' reads twice
-# more with it, the counted runs logged to $1; then the values the rules give, with the snapshot.
-equal() {
-  reads > "${ROOT}/plain"
-  board_snapshot "${ROOT}/mark" || { echo "board_snapshot failed" >&2; return 1; }
-  reads > "${ROOT}/snap"
-  COUNT_LOG="$1" reads held > "${ROOT}/held"
-  COUNT_LOG="$1" reads held > "${ROOT}/held2"
-  [[ -n "${BOARD_SNAP}" ]] || echo "the snapshot was dropped" >&2
-  local s="${B}/stories"
-  printf '%s|' "$(fm "${s}/a.md" status)" "$(get_fm "${s}/a.md" prs)" "$(fm "${s}/a.md" epic)" "$(fm "${s}/a.md" owner)" \
-    "$(get_fm "${s}/a.md" owner)" "$(fm "${s}/b.md" status)" "$(fm "${s}/b.md" held_by)" "$(get_fm "${s}/b.md" kind)" \
-    "$(fm "${s}/b.md" title)" "$(fm "${s}/c.md" status)" "$(get_fm "${s}/c.md" status)" "$(get_fm "${s}/d.md" kind)" \
-    "$(fm "${s}/d.md" epic)" "$(fm "${s}/x-y.md" note)" "$(fm "${s}/x_2dy.md" status)" "$(fm "${B}/epics/a.md" status)" \
-    "$(get_fm "${B}/hld/h.md" status)"
-}
-: > "${ROOT}/snap-count"
-vals="$(bs equal "${ROOT}/snap-count")"
-is "with the snapshot, fm, get_fm and get_fm_or_gone give every key of every file as without it" \
-  "$(cat "${ROOT}/plain")" "$(cat "${ROOT}/snap")"
-is "read twice more with the snapshot, the held files give the same as without it" \
-  "$(grep -v '^stories/odd name.md ' "${ROOT}/plain")|$(grep -v '^stories/odd name.md ' "${ROOT}/plain")" \
-  "$(cat "${ROOT}/held")|$(cat "${ROOT}/held2")"
-is "the reads give the values the rules give: state over the file, a stale @base and the file wins, a key only in a body, a cleared key" \
-  "review|https://github.com/o/r/pull/1|e|body-only||ready||code|spaced   |loose|||later|it's \$(touch ${ROOT}/pwned) a=b|blocked|done|agreed|" \
-  "${vals}"
-is "a value is never run as a command" "" "$(ls "${ROOT}/pwned" 2>/dev/null || true)"
-is "the reads of the files the snapshot holds, $(( $(wc -l < "${ROOT}/held") * 6 )) of them, start no counted process (${COUNTED}) with the snapshot" \
-  "" "$(sort "${ROOT}/snap-count" | uniq -c | tr -s ' \n' '  ')"
-
-# --- Inside, as no command has a route to it: a write during the report, a file gone since the
-# snapshot, and the variables the snapshot holds. No report writes board state, so a state_set during
-# one runs only here; every command checks that a file is there before it reads it, so none reads a
-# gone one through the snapshot. A story made after the snapshot, and the caller's stdin, are checked
-# from outside above.
-# shellcheck disable=SC2329 # run through bs
-after() {
-  local s="${B}/stories" out
-  board_snapshot "${ROOT}/mark2" || return 1
-  out="$(state_set "${s}/a.md" status 'done')"
-  printf '%s|' "${out}" "$(fm "${s}/a.md" status)" "$(get_fm "${s}/a.md" status)"
-  board_snapshot "${ROOT}/mark3" || return 1
-  rm -f "${s}/c.md"
-  local rc=0; get_fm_or_gone "${s}/c.md" status > /dev/null || rc=$?
-  printf '%s|' "$(fm "${s}/c.md" status)" "${rc}"
-}
-# odd — a board with only a name the snapshot leaves out: the snapshot holds no variable.
-# shellcheck disable=SC2329 # run through bs
-odd() {
-  mkdir -p "${ROOT}/odd/stories"; printf -- '---\nstatus: ready\n---\n' > "${ROOT}/odd/stories/a b.md"
-  BOARD="${ROOT}/odd"
-  board_snapshot "${ROOT}/mark4" < /dev/null
-  printf '%s|' "$(compgen -v _BS_ | wc -l | tr -d ' ')"
-}
-is "a board of names the snapshot leaves out: no value is held" "0|" "$(bs odd)"
-is "a state_set in a \$( ) subshell is seen by the parent's next fm and get_fm; a story gone since the snapshot reads as gone" \
-  "|done|done||3|" "$(bs after)"
-
-# --- epic_stories from the snapshot's story-to-epic index (board_snap_index).
-# W: epics w1 and w2; in board order a code story of each, an after: lead story of w1 (waits on it, so
-# counts in none), a lead story whose after: names another epic (counts in w1), a story with no epic, a
-# story whose kind: lead is in state (after: w2, so it counts in none), and one whose epic: is only in
-# its body (fm's rule: it counts in w2).
-W="${ROOT}/w"
-mkdir -p "${W}/docs/stories" "${W}/docs/epics" "${W}/.swarm/board-state/stories"
-wput() { printf '%s\n' "${@:2}" > "${W}/docs/$1"; }
-wput epics/w1.md --- 'status: active' ---
-wput epics/w2.md --- 'status: active' ---
-wput stories/a1.md --- 'kind: code' 'epic: w1' 'status: ready' ---
-wput stories/a2.md --- 'kind: code' 'epic: w2' 'status: ready' ---
-wput stories/b-after.md --- 'kind: lead' 'epic: w1' 'after: w1' 'status: ready' ---
-wput stories/c_other.md --- 'kind: lead' 'epic: w1' 'after: [w2]' 'status: ready' ---
-wput stories/d.md --- 'kind: code' 'status: ready' ---
-wput stories/e.md --- 'kind: code' 'epic: w2' 'after: w2' 'status: ready' ---
-printf 'kind: lead\nkind@base: code\n' > "${W}/.swarm/board-state/stories/e"
-wput stories/f.md --- 'kind: code' 'status: ready' --- '' 'epic: w2'
-wput stories/README.md '# stories'
-# ws <command>... — bs on board W.
-# shellcheck source=/dev/null disable=SC2030,SC2031,SC2317,SC2329,SC2034 # die is board.sh's, called from there; binary_run reads the rest
-ws() { (export PATH="${ROOT}/count:${ROOT}/bin:${PATH}" BOARD="${W}/docs" PROJECT_DIR="${W}"
-  die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
-  . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
-# walks — epic_stories for every epic of W, one with none and "": "<epic>: <names>" lines.
-walks() {
-  local e
-  for e in w1 w2 none ""; do printf '%s: %s\n' "${e}" "$(epic_stories "${e}" | sed 's|.*/||' | tr '\n' ' ')"; done
-}
-# shellcheck disable=SC2329 # run through ws
-index_walks() {
-  walks > "${ROOT}/walk-plain"
-  board_snapshot "${ROOT}/wmark" || return 1
-  local e
-  # The lookups alone counted, and fm's calls in them: the index answers with no fm read (sed in walks
-  # names the files, after the count). The walk it replaced runs no counted process either, as
-  # board names its files with no basename, but it calls fm on every story.
-  eval "fm_real() $(declare -f fm | sed 1d)"
-  fm() { [[ -z "${FM_LOG:-}" ]] || echo "fm $1" >> "${FM_LOG}"; fm_real "$@"; }
-  for e in w1 w2 none; do COUNT_LOG="${ROOT}/walk-count" FM_LOG="${ROOT}/walk-fm" epic_stories "${e}" > /dev/null; done
-  walks > "${ROOT}/walk-snap"
-}
-: > "${ROOT}/walk-count"; : > "${ROOT}/walk-fm"
-ws index_walks
-is "epic_stories gives every epic's stories in board order: an after: lead story of its own epic counts in none, one naming another epic counts, kind: lead in state holds one back" \
-  "w1: a1.md c_other.md |w2: a2.md f.md |none: |: d.md |" "$(tr '\n' '|' < "${ROOT}/walk-plain")"
-is "epic_stories gives the same stories in the same order for every epic with the snapshot as without it" \
-  "$(cat "${ROOT}/walk-plain")" "$(cat "${ROOT}/walk-snap")"
-is "with the snapshot, epic_stories for each epic starts no counted process (${COUNTED})" \
-  "" "$(sort "${ROOT}/walk-count" | uniq -c | tr -s ' \n' '  ')"
-is "with the snapshot, epic_stories answers from the index: no fm read of a story" \
-  0 "$(grep -c '/stories/' "${ROOT}/walk-fm" || true)"
-
-# A state_set of kind: during the report, in a $( ) subshell as a report makes it: a1 becomes an
-# after: lead story of w1 (its after: is in the file), so it no longer counts in w1. Then a story made
-# after the snapshot is read from its file, while the snapshot holds.
-# shellcheck disable=SC2329 # run through ws
-index_write() {
-  local out
-  wput stories/a1.md --- 'kind: code' 'epic: w1' 'after: w1' 'status: ready' ---
-  board_snapshot "${ROOT}/wmark2" || return 1
-  printf '%s|' "$(epic_stories w1 | sed 's|.*/||' | tr '\n' ' ')"
-  out="$(state_set "${W}/docs/stories/a1.md" kind lead)"
-  printf '%s|%s|' "${out}" "$(epic_stories w1 | sed 's|.*/||' | tr '\n' ' ')"
-  board_snapshot "${ROOT}/wmark3" || return 1
-  wput stories/g.md --- 'kind: code' 'epic: w1' ---
-  printf '%s|%s|' "$(epic_stories w1 | sed 's|.*/||' | tr '\n' ' ')" "${BOARD_SNAP:+held}"
-}
-is "a state_set of kind: during the report drops the index, and the next epic_stories reads the new kind; a story made after the snapshot is read from its file" \
-  "a1.md c_other.md ||c_other.md |c_other.md g.md |held|" "$(ws index_write)"
-
 # --- From outside: the index through status --all's idle lines, which name each active epic no story
-# counts in. V has one epic per rule of W's: va's only story is an after: lead story of its own, vb's a
+# counts in. V has one epic per rule: va's only story is an after: lead story of its own, vb's a
 # lead story whose after: names ve, vc's one whose kind: lead is in state (after: vc), vd's one whose
 # epic: is only in its body, and ve has a ready code story.
 V="${ROOT}/v"

@@ -22,7 +22,7 @@ fx_tab_pane_body() {
   start_herdr_stub "${ROOT}/herdr-stub" "${h}"
   FX_HERDR="${ROOT}/herdr-stub"; FX_CWD="${p}"; FX_EXPECT="w:2"
   FX_CALLS=("herdr pane list")
-  if [[ -f "${TREE}/bin/ported/_tab-pane" ]]; then
+  if tree_runs "${TREE}" _tab-pane; then
     FX_ENV=("SWARMDEV_STATE_DIR=${p}/.swarm/state")
     FX_CMD=("$(moved_bin)" _tab-pane t s)
     return 0

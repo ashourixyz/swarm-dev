@@ -46,7 +46,7 @@ fx_touches_rows_body() {
   printf 'status: review\n' > "${st}/statefirst"
   rows_story other "status: ready" "epic: e2" "touches: [r: x.sh]"
   printf '# the board\n' > "${P}/board/stories/README.md"
-  if [[ -f "${TREE}/bin/ported/_touches-rows" ]]; then
+  if tree_runs "${TREE}" _touches-rows; then
     bin="$(rows_bin)"
     FX_ENV=("SWARMDEV_PROJECT=${P}" "SWARMDEV_BOARD=${P}/board" "SWARMDEV_CFG_repos_dir=${P}/repos")
     FX_CMD=("${bin}" _touches-rows me)

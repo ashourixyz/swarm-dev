@@ -81,7 +81,7 @@ STUB
   } > "${ROOT}/herdr-stub"
   cp "${BASH_SOURCE[0]%/*}/claude_stub.sh" "${ROOT}/bin/claude"
   chmod +x "${ROOT}/herdr-stub" "${ROOT}/bin/claude"
-  [[ ! -f "${TREE}/bin/ported/_status-agents" ]] || sa_bin > /dev/null 2>&1 || true
+  ! tree_runs "${TREE}" _status-agents || sa_bin > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" "CLAUDE_PROJECTS_DIR=${ROOT}/projects" "CLAUDE_STUB_AGENTS=${ROOT}/sessions.json"
     HERDR_ENV=1 HERDR_PANE_ID=w1:lead SWARM_REPORT_SECONDS=3600 "SWARM_WAIT_STARTED=${SA_SEEN}")
@@ -110,7 +110,7 @@ fx_status_agents_body() {
   printf '{"result":{"agents":[%s]}}\n' "$(sa_agent w1:p3 sc idle)" > "${ROOT}/lists/agent"
   agents="$(cat "${ROOT}/lists/agent")"; panes="$(cat "${ROOT}/lists/pane")"
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/_status-agents" ]]; then
+  if tree_runs "${TREE}" _status-agents; then
     sa_bin > /dev/null 2>&1 || true
     # A deadline long past: the waiting agent's pane read never starts, so the run calls no herdr, as the
     # base makes no call, and with no skip file it records nothing.

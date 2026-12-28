@@ -70,7 +70,7 @@ NET_BODY_GH
   chmod +x "${ROOT}/net-body/gh"
   FX_CALLS=()
   FX_EXPECT="${NET_READ_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_net-read" ]]; then
+  if ! tree_runs "${TREE}" _net-read; then
     FX_CMD=(echo "${NET_READ_BODY_LINE}")
     return 0
   fi

@@ -63,7 +63,7 @@ fx_stacked_parents_body() {
   # shellcheck disable=SC2059 # SP_LOG is the format
   printf "${SP_LOG}" > "${proj}/.swarm/events.tsv"
   FX_CALLS=(); FX_EXPECT="${SP_DONE}"
-  if [[ -f "${TREE}/bin/ported/_stacked-parents" ]]; then
+  if tree_runs "${TREE}" _stacked-parents; then
     bin="$(sp_bin)"
     FX_ENV=("SP_BIN=${bin}")
     # shellcheck disable=SC2016 # the program expands SP_BIN

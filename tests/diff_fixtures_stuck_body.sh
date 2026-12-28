@@ -131,7 +131,7 @@ sb_project() {
 fx_stuck_lines_body() {
   local bin line want heads="" s n=0
   FX_CALLS=(); FX_EXPECT="${SB_DONE}"
-  if [[ ! -f "${TREE}/bin/ported/_stuck-lines" ]]; then
+  if ! tree_runs "${TREE}" _stuck-lines; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'printf "%s\n" "$1"' _ "${SB_DONE}")
     return 0

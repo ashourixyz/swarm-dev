@@ -107,7 +107,7 @@ lhb_body() {
   lhb_world
   FX_CALLS=()
   FX_EXPECT="$1 did its work"
-  if [[ ! -f "${TREE}/bin/ported/$1" ]]; then FX_CMD=(printf '%s\n' "${FX_EXPECT}"); return 0; fi
+  if ! tree_runs "${TREE}" "$1"; then FX_CMD=(printf '%s\n' "${FX_EXPECT}"); return 0; fi
   FX_CMD=(bash "${ROOT}/body.sh" "$(lhb_bin)" "$1" "${ROOT}" "${LHB_URL}" "${LHB_H}" "${LHB_SHOWN}" "${LHB_WHAT}")
 }
 fx_lead_events_body() { lhb_body _lead-events; }

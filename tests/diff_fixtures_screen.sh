@@ -100,10 +100,12 @@ fx_screen_wait_clear() { screen_wait empty-box.txt; }
 # stdout, stderr and exit dropped, for tests/nopy_list.txt to bar python3 from. A tree with no
 # bin/ported/<entry> runs nothing, since its swarm.sh has no such command, so the two trees match.
 screen_body() {
+  local runs=""
   screen_project "$2"
   FX_STDIN="${ROOT}/screen"
-  # shellcheck disable=SC2016 # the inner bash expands $1 and $2
-  FX_CMD=(bash -c '[ -e "$1/bin/ported/$2" ] || exit 0; bash "$1/bin/swarm.sh" "$2" > /dev/null 2>&1; exit 0' _ "${TREE}" "$1")
+  ! tree_runs "${TREE}" "$1" || runs=yes
+  # shellcheck disable=SC2016 # the inner bash expands $1 to $3
+  FX_CMD=(bash -c '[ -n "$1" ] || exit 0; bash "$2/bin/swarm.sh" "$3" > /dev/null 2>&1; exit 0' _ "${runs}" "${TREE}" "$1")
   FX_CALLS=()
 }
 fx_pane_clear_body() { screen_body _pane-clear typed-box.txt; }

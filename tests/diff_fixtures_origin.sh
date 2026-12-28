@@ -30,7 +30,7 @@ EOF
   FX_CWD="${p}"
   FX_CALLS=()
   FX_EXPECT="${ORIGIN_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_origin-repo" ]]; then
+  if ! tree_runs "${TREE}" _origin-repo; then
     FX_CMD=(echo "${ORIGIN_BODY_LINE}")
     return 0
   fi

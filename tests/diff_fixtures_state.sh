@@ -31,7 +31,7 @@ fx_state_body() {
   item="${p}/docs/stories/s.md"
   printf -- '---\nstatus: blocked\nkind: code\nprs: https://github.com/o/r/pull/1\n---\n\n# s\n' > "${item}"
   FX_EXPECT="${STATE_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_state-set" ]]; then
+  if ! tree_runs "${TREE}" _state-set; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }

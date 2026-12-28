@@ -79,7 +79,7 @@ lpl_body() {
   local entry="$1" want="$2" bin line
   shift 2
   FX_CALLS=(); FX_EXPECT="${LPL_DONE}"
-  if [[ ! -f "${TREE}/bin/ported/${entry}" ]]; then
+  if ! tree_runs "${TREE}" "${entry}"; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'printf "%s\n" "$1"' _ "${LPL_DONE}")
     return 0

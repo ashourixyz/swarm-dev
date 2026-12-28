@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # review_handoff_gaps_test.sh — every way a review agent stops reaches an owner, and a new head is never
-# left unreviewed (bin/lib/build.sh's review_rule, the binary's _story-conductor, reviewagent's Start and AtHead;
+# left unreviewed (the review rule and the story's conductor, through _rule and _story-conductor;
+# reviewagent's Start and AtHead;
 # the review brief, internal/brief's ReviewBrief and its pass step Handoff; cmd/swarm/lead_plans.go's _stop-lines):
 # 1. a stop on a moved head sends the conductor a stop note, and the conductor starts a new review on it;
 #    merge's held: refusal sends none, but a passed on note the conductor acts on as a held: stop note;
@@ -15,7 +16,7 @@
 # 9. review_verify: round 1 may run tests only under full, and later rounds (review-agent --next) trust CI;
 # 10. a decline the builder gave a reason for is logged with --because;
 # 11. the round cap: from round 2 (CAP_ROUND) the brief and review-agent --next send only regressions and
-#     false lines and defer the rest, and finding_rule logs a deferred finding proved real as escaped.
+#     false lines and defer the rest, and the finding rule logs a deferred finding proved real as escaped.
 # 12. the pass step closes the story's red runs (the binary's _red-runs), then marks the draft PR ready
 #     (the binary's _pr-ready) before review hands it on, its checks in section 1.
 # 13. undecided input: a PR that says an input it needs is undecided, with no story it depends on to
@@ -23,8 +24,7 @@
 # The review agent's brief, its hand-off and its round line are read from swarm.sh _review-brief, and its
 # start, its refusals and --next from swarm.sh review-agent, each run from outside (sw) with gh, herdr,
 # claude and sleep stubs on PATH, s1's repo svc and its worktree real ones, and so is the held review
-# of section 4; the conductor's brief is the one `swarm.sh conduct e` writes, and a
-# stop note's conductor by swarm.sh _story-conductor. review_rule and finding_rule are still called through the lib harness.
+# of section 4; the conductor's brief is the one `swarm.sh conduct e` writes.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -66,9 +66,8 @@ URL=https://github.com/o/svc/pull/7
 mkdir -p "${P}/.swarm/reviews"
 F="${P}/.swarm/reviews/s1.md"
 
-# The stubs swarm.sh runs from outside, in ${SB}: gh answers every call with HB (the PR's head, as the
-# lib harness's gh did); sleep logs each 3-second nap of review-agent's start (0.150 s at SWARM_SLEEP_SCALE
-# 0.05) in ${H}/naps; claude answers --version, and lists review-s1's session (its agents.tsv line's)
+# The stubs swarm.sh runs from outside, in ${SB}: gh answers every call with HB (the PR's head);
+# sleep logs each 3-second nap of review-agent's start (0.150 s at SWARM_SLEEP_SCALE 0.05) in ${H}/naps; claude answers --version, and lists review-s1's session (its agents.tsv line's)
 # with the status ${H}/session holds, or none. herdr opens each pane as ${H}/pane (w:p7 by default),
 # lists the panes in ${H}/live and the agents its agent start recorded in ${H}/agents, each but those in
 # ${H}/closed, and logs a pane close there. With N in ${H}/fails, the first N calls of the step in
@@ -154,7 +153,7 @@ stubs
 
 # sw <config> <swarm.sh args...> — swarm.sh run from outside in the project, from herdr pane ${PANE}
 # (w:lead unless set), with the stubs first on PATH. The config holds merge = agent, goal = off and
-# codex_minutes = 10 (the lib harness's settings), then <config>'s lines; it is removed after. Claude
+# codex_minutes = 10, then <config>'s lines; it is removed after. Claude
 # Code's .claude.json is ${TRUST}, or one that trusts s1's worktree: wait --lead's polls run the real
 # claude, which writes one that trusts nothing. Prints what swarm.sh printed on stdout and stderr, and
 # exits as it did.
@@ -178,29 +177,6 @@ rline() { awk '/^This is review round / { on = 1 } on && !NF { exit } on' <<< "$
 
 # SWQ: the brief's swarm.sh, with SWARM_PROJECT, as every call in it names it.
 SWQ="$(printf 'SWARM_PROJECT=%q %q' "${P}" "${SWARM}")"
-
-# lib <code> — <code> run with swarm.sh's libraries loaded for the project; die as swarm.sh's, and the
-# PR's head, the story's repo and its worktree stubbed: gh answers HB, the repo is svc, the worktree wt.
-# It runs with binary_run's frame (die, DIE_FILE, DIE_LEVEL, CONFIG_KEYS, BOARD and
-# PROJECT_BRIEF) as swarm.sh sets it, since the rules print through the binary.
-lib() {
-  # shellcheck disable=SC1090,SC1091 # the libraries, from the repo under test
-  PROJECT_DIR="${P}" BOARD="${B}" SWARM_HOME="${REPO}" STATE_DIR="${P}/.swarm/state" HB="${HB}" SRC="${SRC}" WT="${WT}" bash -c '
-    CFG_merge=agent; CFG_goal=off; CFG_codex_minutes=10
-    DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
-    AGENT_NAME_MAX=32   # bin/swarm.sh'"'"'s, which the binary'"'"'s _close-pane needs in its frame
-    die() { echo "swarm: $*" >&2; exit 1; }
-    event_fields() { :; }   # bin/swarm.sh'"'"'s, which this harness does not source
-    agent_name() { printf "%s" "$1"; }
-    board_rel() { echo docs/; }   # bin/swarm.sh'"'"'s too: binary_run hands it to the binary, which item_file runs
-    story_items() { sed -n "/^\*\*$2:\*\*/,/^\$/p" "$1"; }
-    for f in agents reports build board merge lifecycle binary; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done
-    name_clash() { :; }   # build.sh'"'"'s, whose binary reads herdr: no other agent holds a name here
-    gh() { echo "${HB}"; }
-    repo_dir() { echo "${SRC}"; }
-    worktree_for() { echo "${WT}"; }
-    eval "$1"' _ "$1" 2>&1
-}
 
 # --- 1. A stop on a moved head sends the conductor a stop note, which starts a new review.
 brief="$(flat "$(rbrief "" s1 "${F}" 1)")"
@@ -261,7 +237,7 @@ check "1 a merge refused after merge marked the draft waits on the head the refu
 check "1 merge's base merge unchecked: refusal runs review-agent --next first, and nudges the builder to pull only when --next refuses" yes \
   "$(has 'When merge refuses with `base merge unchecked:`, GitHub merged the base into the PR'"'"'s branch, but merge could not check that new head, so it merged nothing. Move your pass of '"${HB}"' aside with `mv '"${ROOT}"'/a\ b/s1.md '"${ROOT}"'/a\ b/s1.md.prev`, then run `swarm.sh review-agent --next s1 '"${URL}"'` at once, with no nudge first: it fast-forwards a clean worktree that is behind a head adding only merges, so it needs no builder open. When it prints a round, run the green step above on the new head, waiting with `swarm.sh wait-pr --head <that head, from git rev-parse HEAD> '"${URL}"'`, and do that round in this session, as following a moved head says above. Nudge the builder only when it refuses because the worktree has uncommitted changes or is not at the PR'"'"'s head: nudge it ('"${ROOT}"'/a b/s1.nudge.md, then `swarm.sh tell s1 nudge '"${ROOT}"'/a b/s1.nudge.md`) to pull its branch (`git pull --ff-only origin story/s1`) and change nothing else, then review the new head in this session: run the green step above on the new head, waiting with `swarm.sh wait-pr --head <that head, from git rev-parse HEAD> '"${URL}"'`, then run `swarm.sh review-agent --next s1 '"${URL}"'` and do the round it prints in this session, as following a moved head says above. When that tell refuses with `could not reach`, no builder is open to pull: send the conductor the stop note, as for any other refusal below, naming both refusals, and stop. When --next refuses any other way, stop with what it printed, as above.' "${sbrief}")"
 check "1 the stop note goes to s1's epic conductor" yes "$(has 'tell conduct-e note '"${F%.md}"'.stop.md`' "${brief}")"
-rule="$(flat "$(lib review_rule)")"
+rule="$(flat "$(sw "" _rule review-rule)")"
 # merge's held: refusal (a required review among them) comes after a pass: a stop note there reads as a
 # review that stopped before one, so the agent writes none and sends the conductor a passed on note,
 # which it acts on as a held: stop note's line, closing the builder. If the brief sends the stop note
@@ -364,7 +340,7 @@ check "4 the new head after the parent's merge gets its review" yes \
 # --- 5. A fix-main story's stop note goes to the conductor that started its build.
 : > "${P}/.swarm/events.tsv"
 check "5 with no start on record, a story with no epic goes to the backlog conductor" yes \
-  "$(lib 'c="$(binary_run _story-conductor fix-main-abc1234)"; [[ "${c}" == "$(conductor_name backlog)" ]] && echo yes || echo "no: ${c}"')"
+  "$(c="$(sw "" _story-conductor fix-main-abc1234)"; [[ -n "${c}" && "${c}" == "$(sw "" _conductor backlog)" ]] && echo yes || echo "no: ${c}")"
 # The epic's conductor, in pane w:p3 by its tab record, ran swarm.sh story for it.
 echo "w:p3 conduct-e" > "${P}/.swarm/state/conduct-tab"
 printf '2026-10-28T10:00:00Z\tstory\tfix-main-abc1234\tw:p3\tok\n' > "${P}/.swarm/events.tsv"
@@ -477,8 +453,8 @@ check "6 an unclear start whose agent runs drops the earlier agent's note" "yes|
 echo "${NOTE}" > "${STOP}"
 stubs
 sw "" review-agent s1 "${URL}" > /dev/null
-# The polls below read events.tsv and agents.tsv, which these starts wrote to and the lib harness's
-# calls they replace never did: each goes back to what the polls had then.
+# The polls below read events.tsv and agents.tsv, which these starts wrote to: each goes
+# back to what the polls had then.
 stubs; rm -f "${P}/.swarm/state/e" "${P}/.swarm/agents.tsv"; : > "${P}/.swarm/events.tsv"
 check "6 a review-agent start removes the earlier agent's note" "no|no" "$( [[ -f "${STOP}" ]] && echo yes || echo no)|$( [[ -f "${STOP}.prev" ]] && echo yes || echo no)"
 fresh_lead
@@ -667,7 +643,7 @@ for r in 2 3; do
   check "11 round ${r}'s brief carries the cap line and the capped fix rule, not the fix-every-finding line" "yes|yes|no" \
     "$(has "${CAP}" "${b}")|$(has "${FIX_CAP}" "${b}")|$(has "${FIX_ALL}" "${b}")"
 done
-check "11 finding_rule has a deferred finding proved real logged as escaped against its PR, its line copied exactly from the deferred row" yes \
+check "11 the finding rule has a deferred finding proved real logged as escaped against its PR, its line copied exactly from the deferred row" yes \
   "$(has 'A finding declined as deferred that a later round or a fix finds real, and fixes, is logged as escaped too, against the PR it was deferred on, never as declined (an escaped row is always fixed), and its one line copied exactly from the deferred row'"'"'s text, so the two rows match:' "$(vbrief "" 1)")"
 o="$(nextr "")"
 check "11 review-agent --next's round 2 carries the cap line, exactly as review_round_line sets it" "yes|yes|yes" \
@@ -698,8 +674,8 @@ check "12 set, round 1's brief has the demote line and the demoted fix rule, not
 b="$(flat "$(rbrief "${DK}" s1 "${F}" 2)")"
 check "12 set, round 2's brief keeps the capped fix rule and no demote line" "yes|no|no" \
   "$(has "${FIX_CAP}" "${b}")|$(has "${FIX_DEMOTE}" "${b}")|$(has 'Demoted kinds' "${b}")"
-check "12 finding_rule names deferred for both the round cap and demote_kinds" yes \
-  "$(has 'deferred when the round cap held it back (from review round 2) or demote_kinds did (a kind it lists, before that round).' "$(flat "$(lib finding_rule)")")"
+check "12 the finding rule names deferred for both the round cap and demote_kinds" yes \
+  "$(has 'deferred when the round cap held it back (from review round 2) or demote_kinds did (a kind it lists, before that round).' "$(flat "$(sw "" _rule finding-rule)")")"
 # The brief `conduct e` writes, from outside, with the stubs on PATH but a herdr that answers nothing:
 # conduct writes the brief, then dies at its workspace.
 NH="${ROOT}/no-herdr"; mkdir -p "${NH}"; printf '#!/bin/sh\nexit 1\n' > "${NH}/herdr"; chmod +x "${NH}/herdr"

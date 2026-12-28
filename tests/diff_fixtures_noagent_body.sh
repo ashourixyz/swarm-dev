@@ -110,7 +110,7 @@ nab_body() {
   local entry="$1" want="$2" log="$3" line="$4" bin env_line
   shift 4
   FX_CALLS=(); FX_EXPECT="${NAB_DONE}"
-  if [[ ! -f "${TREE}/bin/ported/${entry}" ]]; then
+  if ! tree_runs "${TREE}" "${entry}"; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'printf "%s\n" "$1"' _ "${NAB_DONE}")
     return 0

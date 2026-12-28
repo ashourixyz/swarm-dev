@@ -146,7 +146,7 @@ fx_lead_agent_lines_body() {
   local e bin
   FX_CALLS=(); FX_EXPECT="${LAL_DONE}"
   for e in _reported-lines _sign-blocked-lines _restack-lines; do
-    if [[ ! -f "${TREE}/bin/ported/${e}" ]]; then
+    if ! tree_runs "${TREE}" "${e}"; then
       # shellcheck disable=SC2016 # the inner bash expands $1
       FX_CMD=(bash -c 'printf "%s\n" "$1"' _ "${LAL_DONE}")
       return 0
