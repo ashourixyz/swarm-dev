@@ -142,11 +142,13 @@ label_record() { binary_run _label-record "$1" "$2"; }
 # before it leaves the pane open (under 30 minutes, so a stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
 # first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
 # CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
 # shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_CMD_SECONDS=1200
 # shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 
 # init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
