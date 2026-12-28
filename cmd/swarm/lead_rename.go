@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -35,7 +36,7 @@ const (
 // started with ignored stays ignored (signalsWaitCatch), but for status: there all three are
 // caught (signalsReportCatch), as status catches them. In a command that logs an events.tsv line,
 // frameStop catches them, and ends herdr and the run once its line is written: a catch here could exit
-// before it. Started with SIGINT ignored, the run ignores SIGQUIT too from here on (signalsJobQuit), so
+// before it. A rename frameStop ended says and records nothing (leadRenameRunner). Started with SIGINT ignored, the run ignores SIGQUIT too from here on (signalsJobQuit), so
 // herdr runs as in a background job of bash's.
 func leadRename(c *call, args []string, repo iface.Repo, exit func(int)) {
 	command := ""
@@ -75,9 +76,24 @@ func leadRename(c *call, args []string, repo iface.Repo, exit func(int)) {
 		defer stop()
 	}
 	h := herdr.Runner{Group: true, Ctx: ctx, PanesWait: bound}
-	leadlabel.Label(leadlabel.Deps{Store: c.store, Workspaces: h, Panes: h, Stderr: c.stderr},
+	r := leadRenameRunner{h}
+	leadlabel.Label(leadlabel.Deps{Store: c.store, Workspaces: r, Panes: r, Stderr: c.stderr},
 		leadlabel.Lead{Workspace: workspace, Tab: os.Getenv("HERDR_TAB_ID"),
 			Project: c.frame.project, Board: c.frame.board, LeadDir: leadDir, Sep: swarmsSep, Bound: bound})
+}
+
+// leadRenameRunner is herdr for the label, whose renames never return once frameStop is ending the run: one
+// its TERM ended would read as refused, and be said and recorded so.
+type leadRenameRunner struct{ herdr.Runner }
+
+func (r leadRenameRunner) WorkspaceRename(workspace, label string, bound time.Duration) iface.HerdrCall {
+	defer frameStopRest()
+	return r.Runner.WorkspaceRename(workspace, label, bound)
+}
+
+func (r leadRenameRunner) TabRename(tab, label string) iface.HerdrCall {
+	defer frameStopRest()
+	return r.Runner.TabRename(tab, label)
 }
 
 // leadRenameHerdr says whether the run is inside herdr: HERDR_ENV is 1, with herdr's socket at

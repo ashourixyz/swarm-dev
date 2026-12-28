@@ -620,6 +620,14 @@ func frameStopFirst() bool {
 // starts after.
 var frameStopHolds sync.RWMutex
 
+// frameStopRest returns at once, or never once frameStop is ending the run. Its TERMs come just before the
+// run's end, so a call one of them ended comes back while the run still goes on, and reads as a failure. A
+// step that would write or start something on that calls this first.
+func frameStopRest() {
+	frameStopHolds.RLock()
+	defer frameStopHolds.RUnlock()
+}
+
 // frameStopSaid says frameStop's line, once whoever calls it, and returns once it is said. holdStops
 // calls it too, as its caller may exit on the signal it is given. It does nothing outside frameStop.
 var frameStopSaid = func() {}
@@ -730,7 +738,8 @@ func frameStopTo() []chan<- os.Signal {
 
 // frameStopEnd ends the process on s, as main_signal ended swarm.sh, and never returns. Its caller has
 // frameStopHolds. It TERMs every process under this one. The TERMs come after
-// frameStop's line, right before the end, as run goes on until then and would act on a child's death.
+// frameStop's line, right before the end, as run goes on until then and would act on a child's death: a
+// hold waits then, and so does frameStopRest.
 // Then s goes back to its default and is sent again. Until then a later signal is caught and dropped,
 // not ignored: a program run starts would inherit an ignore, and live through the TERM.
 func frameStopEnd(s syscall.Signal) {

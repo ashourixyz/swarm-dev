@@ -167,9 +167,10 @@ func (c *call) labelled() {
 }
 
 // mainLogged runs e, the entry named name, after the label, under frameStop and appends its events.tsv
-// line (internal/cmdevent): the outcome and fields the call kept once it ends, or interrupted as soon as a signal stops
-// it. A close by herdr's cut of a name runs with the full name, and says so on stderr. One whose
-// recorded names cannot be read dies here, and logs nothing.
+// line (internal/cmdevent): the outcome and fields the call kept once it ends, or interrupted as soon as a
+// signal stops it. One that stops the label never starts e (frameStopRest). A close by herdr's cut of a name
+// runs with the full name, and says so on stderr. One whose recorded names cannot be read dies here, and
+// logs nothing.
 func mainLogged(name string, e entry, c *call) int {
 	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
 	add := func(l cmdevent.Line, kept ...string) { // as record_event: a line that cannot be written fails nothing
@@ -189,7 +190,7 @@ func mainLogged(name string, e entry, c *call) int {
 	}
 	c.args, c.kept = ev.Args, &frameKept{}
 	stopped := false
-	code := frameStop(func() int { c.labelled(); return e.run(c) }, func() { stopped = true; add(ev.Interrupted()) })
+	code := frameStop(func() int { c.labelled(); frameStopRest(); return e.run(c) }, func() { stopped = true; add(ev.Interrupted()) })
 	if line, ok := ev.End(d, code, c.kept.die); ok && !stopped {
 		add(line, c.kept.fields...)
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -288,6 +289,27 @@ func TestMainLogsASignalInTheLabel(t *testing.T) {
 		t.Errorf("the label was recorded as %q; want no record", rec)
 	}
 	leadRenameTestGone(t, child)
+}
+
+// TestMainStartsNoEntryOnceTheRunEnds: a label cut by the stop returns, and the command it ran before does not
+// start then. The label holds the lock frameStopEnd holds between its TERMs and the run's end, so that gap
+// lasts. If the entry ran in it, a stopped command would begin its work: this goes red.
+func TestMainStartsNoEntryOnceTheRunEnds(t *testing.T) {
+	project := t.TempDir()
+	ran, ended := make(chan struct{}, 1), make(chan struct{})
+	table := map[string]entry{"e": {run: func(*call) int { ran <- struct{}{}; return 0 }}}
+	c := &call{stdout: io.Discard, stderr: io.Discard, store: store.Files{}, dispatched: true, label: func() { frameStopHolds.Lock() },
+		frame: frame{home: t.TempDir(), project: project, board: project + "/docs", eventsLog: project + "/.swarm/events.tsv"}}
+	go func() { defer close(ended); run(table, []string{"e"}, c) }()
+	select {
+	case <-ran:
+		t.Error("the command started once the run was ending")
+		ran <- struct{}{}
+	case <-time.After(2 * settle):
+	}
+	frameStopHolds.Unlock()
+	<-ran
+	<-ended
 }
 
 // TestMainLogsASignal: a TERM to a logged command ends it at once as the signal does, 143 to a shell, with
