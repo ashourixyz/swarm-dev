@@ -166,11 +166,11 @@ func TestNoAgentLinesStderrOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o644) })
-	c, out, errs := noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
+	c, out, _ := noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
 	if code := noAgentLinesCmd(c); code != 0 || out.String() != "no-agent: nat-b, exit: swarm.sh hold nat-b <reason>\n" {
 		t.Errorf("exit %d, printed %q; want 0 and nat-b's hold exit", code, out.String())
 	}
-	c, _, errs = noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
+	c, _, errs := noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
 	c.frame.agentNameMax = "x"
 	if code := noAgentLinesCmd(c); code != noAgentUnchecked {
 		t.Errorf("a failed builder-model read: exit %d; want %d", code, noAgentUnchecked)
