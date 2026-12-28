@@ -21,7 +21,6 @@ var readOnlyBashArms = []string{
 	"_mtime",
 	"_name",
 	"_pane",
-	"_restack-children",
 	"_target",
 	"_trusted",
 }

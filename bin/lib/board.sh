@@ -1179,9 +1179,3 @@ get_fm_or_gone() {
   state_value "$1" "$2" || item_read "$1" awk -v k="$2" '/^---$/ && ++n == 2 { exit }
     n == 1 && index($0, k ":") == 1 { v = substr($0, length(k) + 2); sub(/^ +/, "", v); print v; exit }' "$1"
 }
-
-# builder_state <slug> — open when this project's builder for <slug> is open in herdr, none when it is
-# not, unknown when herdr cannot list its agents. Outside herdr (HERDR_ENV unset) it is none, and herdr
-# is never called. The binary's _builder-state entry (cmd/swarm/builder_state.go, internal/agentnames'
-# BuilderState) reads herdr's list once, bounded.
-builder_state() { binary_run _builder-state "$1" </dev/null; }

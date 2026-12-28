@@ -47,10 +47,10 @@ const (
 // itself as None, and a *RateLimitError its only error. BuilderState is builder_state, one of agentnames'
 // words. MergedBuild is merged_build, kept its CLOSE_PANE_KEPT. Set is state_set, Drop state_drop, and
 // DeleteItem delete_item with the line it prints. Event is record_event reconcile <slug> <outcome>. Tracked
-// is whether git tracks the item's file in the main checkout. Restack (restack_children) and GreenMains
-// (green_mains) give their exit code, and the error of Pull (pull_board_repo) is PULL_WHY. An error of
-// Batch, ClearBuild, MergedBuild, Set, Drop, DeleteItem or DropGone is a die, which ends Board. Out and Err
-// are bash's stdout and stderr.
+// is whether git tracks the item's file in the main checkout. Restack (internal/restack's Children) and
+// GreenMains (green_mains) give their exit code, and the error of Pull (pull_board_repo) is PULL_WHY. An
+// error of Batch, ClearBuild, MergedBuild, Set, Drop, DeleteItem or DropGone is a die, which ends Board.
+// Out and Err are bash's stdout and stderr.
 type BoardDeps struct {
 	FM          frontmatter.Reader
 	BoardInRepo bool

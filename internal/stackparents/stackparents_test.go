@@ -33,3 +33,12 @@ func TestParents(t *testing.T) {
 		}
 	}
 }
+
+// If Words drops a word that is not a PR URL, keeps one before the marker, joins two that a comma parts,
+// or leaves a backtick or full stop on one, this goes red, and a parent's merge misses a stacked story.
+func TestWords(t *testing.T) {
+	body := "Does it.\r\nSo, Merge after (`" + p1 + "`,x). Merge after\nMerge after\nMerge after " + p2 + ".\r\n"
+	if got, want := Words(body), []string{p1, "x", "Merge", "after", p2}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Words(%q) = %q, want %q", body, got, want)
+	}
+}

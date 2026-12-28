@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# reconcile_arms_test.sh — the dispatch arms the Go of reconcile and review bridges for bash
-# rules it does not own: each is one call of its function, printing and exiting as it does, and none is
-# logged: events.tsv gets only the function's own lines. _restack-children (a stacked child whose builder
-# is open, and a story with no child) and _pull-board-repo (a pull that goes, and one that fails with its
-# why on stderr). Last, reconcile clears a red main whose base is green now in its own process, where an
-# arm did it once. herdr, gh and claude are stubs on PATH: herdr lists
-# the agents in ${ROOT}/agents (`<name> <pane> <status>`) and logs each prompt to ${ROOT}/prompts, and
-# gh lists c1's open PR and has every head's checks green. The remote is a bare repo.
+# reconcile_arms_test.sh — the commands reconcile and review once ran as arms of bin/swarm.sh: each
+# prints and exits as its rule does, and none is logged: events.tsv gets only the rule's own lines.
+# _pull-board-repo (a pull that goes, and one that fails with its why on stderr). Last, reconcile clears
+# a red main whose base is green now in its own process. herdr, gh and claude are stubs on PATH: herdr
+# lists no agent, and gh has every head's checks green. The remote is a bare repo.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -26,10 +23,7 @@ case "$1 $2" in
   "agent list") awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
                      { printf "%s{\"name\":\"%s\",\"agent_status\":\"%s\",\"pane_id\":\"%s\"}", (NR > 1 ? "," : ""), $1, $3, $2 }
                      END { print "]}}" }' "$H/agents" ;;
-  "agent get") echo '{"result":{"agent":{"agent_status":"idle"}}}' ;;
   "agent wait") echo '{"result":{"agent":{"agent_status":"done"}}}' ;;
-  "agent read") echo 'Working on the story.' ;;
-  "agent prompt") echo "$3" >> "$H/prompts"; echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
   "pane list") echo '{"result":{"panes":[]}}' ;;
   "tab list") echo '{"result":{"tabs":[]}}' ;;
 esac
@@ -38,7 +32,6 @@ G=2222222222222222222222222222222222222222; R=3333333333333333333333333333333333
 U=https://github.com/o/r/pull
 cat >> "${ROOT}/bin/gh" <<STUB
 case "\$*" in
-  "pr list"*"--head story/c1 "*) echo '[{"url":"${U}/11","headRefOid":"aaa1","body":"Merge after ${U}/1","isCrossRepository":false}]' ;;
   "pr list"*) echo '[]' ;;
   "repo view"*) echo o/r ;;
   *check-runs*) echo '{"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","completed_at":"2020-01-01T00:00:00Z","html_url":"u"}]}' ;;
@@ -58,20 +51,16 @@ check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
 }
 
-# The project, a clone of a bare origin: c1 depends on p and has its builder open in w:1, and z is
-# nobody's parent. .swarm/ is ignored, and events.tsv holds one line, a red o/r main.
+# The project, a clone of a bare origin. .swarm/ is ignored, and events.tsv holds one line, a red o/r main.
 "${GIT[@]}" init -q --bare "${ROOT}/origin.git"
 "${GIT[@]}" clone -q "${ROOT}/origin.git" "${P}" 2>/dev/null
 mkdir -p "${P}/docs/stories" "${P}/docs/epics" "${P}/.claude/swarm" "${P}/.swarm/state"
 : > "${P}/.claude/swarm/config"; echo ".swarm/" > "${P}/.gitignore"
 story() { printf '%s\n' --- "${@:2}" --- "" "# $1" > "${P}/docs/stories/$1.md"; }
 story p "status: review" "kind: code" "prs: ${U}/1"
-story z "status: review" "kind: code" "prs: ${U}/9"
-story c1 "status: blocked" "kind: code" "depends_on: [p]" "held_by: p" "prs: ${U}/11"
 "${GIT[@]}" -C "${P}" add -A && "${GIT[@]}" -C "${P}" commit -qm init && "${GIT[@]}" -C "${P}" push -q origin HEAD:main
 "${GIT[@]}" clone -q "${ROOT}/origin.git" "${ROOT}/up"
-printf 'c1 w:1 idle\nreview-a w:r working\n' > "${ROOT}/agents"
-echo "w:1 c1" > "${P}/.swarm/state/c1"
+: > "${ROOT}/agents"
 EV="${P}/.swarm/events.tsv"
 printf '2026-12-01T00:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${R}" > "${EV}"
 
@@ -84,14 +73,6 @@ arm() {
 }
 # logged — the commands of events.tsv's lines, in order.
 logged() { cut -f2 "${EV}" | paste -sd, -; }
-
-# _restack-children: the child is told in its pane; a parent of none says nothing. Neither logs a line.
-check "_restack-children of a story with no stacked child prints nothing, exits 0 and logs nothing" "||0|main-red|no" \
-  "$(arm _restack-children z "${U}/9")|$(logged)|$([[ -e "${ROOT}/prompts" ]] && echo yes || echo no)"
-got="$(arm _restack-children p "${U}/9" "${U}/1")"
-check "_restack-children tells the stacked child's builder, says so and exits 0" "yes|0|w:1|p ${U}/1 ${U}/11 aaa1 told" \
-  "$([[ "${got}" == "restacked: c1 ${U}/11 (parent p merged): told c1"* ]] && echo yes || echo "${got}")|${got##*|}|$(cat "${ROOT}/prompts" 2>/dev/null)|$(cut -d' ' -f1-5 "${P}/.swarm/restack/c1" 2>/dev/null)"
-check "  ... and logs nothing" "main-red" "$(logged)"
 
 # _pull-board-repo: a commit on origin comes in, then a fetch that fails.
 echo more > "${ROOT}/up/more"; "${GIT[@]}" -C "${ROOT}/up" add more
@@ -107,7 +88,7 @@ mv "${ROOT}/gone.git" "${ROOT}/origin.git"
 
 # reconcile's clear of the red mains, in its own process: with every story done it reads no PR, and
 # main's head is green, so the red is cleared, with its main-green line alone.
-for s in p z c1; do story "${s}" "status: done" "kind: code"; done
+story p "status: done" "kind: code"
 check "reconcile clears the red main whose base is green, prints nothing and exits 0" "||0" "$(arm reconcile)"
 check "  ... and logs only its main-green line" "${before},main-green|${G}|o/r main ${R}" \
   "$(logged)|$(tail -1 "${EV}" | cut -f3)|$(tail -1 "${EV}" | cut -f5 | no_version)"
