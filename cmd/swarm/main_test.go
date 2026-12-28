@@ -577,8 +577,9 @@ func TestMainBuildsTheFrameUnderSwarmSh(t *testing.T) {
 
 // What main does before the entry: a frame that cannot be built, or one handed over that names the
 // checkout the tests run from, stops with bash's line, exit 2 for wait-pr and dropped-lines and 1 for the
-// rest; an entry that needs no frame gets none. If Refuse were skipped on a handed frame, the gate read
-// the name's _ and not needsFrame, or one of the two exited 1, a case goes red.
+// rest; an entry that needs no frame gets none, but the name swarm.sh was given always does, one with no
+// entry too. If Refuse were skipped on a handed frame, the gate read the name's _ and not needsFrame, a
+// dispatched name went by needsFrame, or one of the two exited 1, a case goes red.
 func TestMainFrameStops(t *testing.T) {
 	root := mainFixture(t)
 	const noProject = "swarm: not in a swarm project: no .claude/swarm/config above here and not in a git repo\n"
@@ -586,7 +587,7 @@ func TestMainFrameStops(t *testing.T) {
 	forbidden := func(dir string) string {
 		return "swarm: SWARM_FORBID_PROJECT: " + dir + " is the checkout the tests run from, or a worktree of it; a test cd's into a project of its own, or names one in SWARM_PROJECT\n"
 	}
-	home, forbid := "SWARMDEV_HOME=/plugin", "SWARM_FORBID_PROJECT="+root+"/repo"
+	home, forbid, dispatched := "SWARMDEV_HOME=/plugin", "SWARM_FORBID_PROJECT="+root+"/repo", envDispatched+"=1"
 	badConfig := root + "/bad/.claude/swarm/config"
 	for _, c := range []struct {
 		name, dir string
@@ -600,6 +601,9 @@ func TestMainFrameStops(t *testing.T) {
 		{"no project, a _ entry that needs none", "none", []string{home}, []string{"_name-slug"}, "swarm: _name-slug takes <name> <prefix>, and was given 0 argument(s)\nexit 2\n"},
 		{"no project, version", "none", nil, []string{"version", "/plugin", "swarm-dev", "file://" + root + "/gone"}, "exit 0\n"},
 		{"no project, no such entry", "none", nil, []string{"no-such-command"}, usageText + "exit 2\n"},
+		{"no project, dispatched, no such entry", "none", []string{home, dispatched}, []string{"no-such-command"}, noProject + "exit 1\n"},
+		{"no project, dispatched, no name", "none", []string{home, dispatched}, nil, noProject + "exit 1\n"},
+		{"no project, dispatched, an entry that needs none", "none", []string{home, dispatched}, []string{"_name-slug"}, noProject + "exit 1\n"},
 		{"no plugin root", "repo", nil, []string{"config"}, "swarm: SWARMDEV_HOME is not set, so the plugin's folder is not known: run config through bin/swarm.sh\nexit 1\n"},
 		{"a bad config, after its warning", "bad", []string{home}, []string{"config"},
 			"swarm: warning: " + badConfig + ":1: " + config.RemovedKeys()[0] + " was removed and is ignored; delete the line\nswarm: " + badConfig + ":2: merge must be human or agent, not 'maybe'\nexit 1\n"},
