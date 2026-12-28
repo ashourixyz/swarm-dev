@@ -112,6 +112,7 @@ labelled with its project:
 
 - `swarm-lead · <project>`: the lead's own workspace and tab, relabelled by the first swarm.sh
   command the lead runs there after `swarm.sh init` (any but `version` and `update`).
+  The swarm binary does it just before it runs that command.
 - `<project> · <epic>`: an epic's conductor and its builders.
 - `<project> · backlog`: the backlog conductor and the one-off stories it builds.
 - `<project> · lead-agents`: the agents the lead starts itself, such as the HLD co-author or a

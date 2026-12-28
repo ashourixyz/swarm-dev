@@ -367,7 +367,7 @@ check "a list without the lead's workspace sends no rename and records nothing; 
 # nothing. not_lead <what> <folder> [VAR=value...] <command>... runs it from <folder>, in a new
 # workspace of its own: it must send no rename, and the workspace and its tab keep their labels. The
 # nested swarm.sh runs from the board folder outside any project, as from a lead kept there, where
-# only NESTED_CALL stops it.
+# only the inherited SWARM_GH_VIA stops it.
 not_lead() {
   local what="$1" dir="$2" n ws
   shift 2

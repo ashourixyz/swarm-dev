@@ -278,9 +278,8 @@ internal/<name>/      every other package is a rules package: a bin/lib helper o
                       named for it (trust/ decides whether Claude Code trusts a folder)
 commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
 hooks/                hooks.json; merge-guard.sh (runs the binary's guard on merges and commands that lose work), agent-state.sh
-                      (an agent's state for herdr), lead-stop.sh (the lead's turn ends only when next allows),
-                      lead-session.sh (sourced: tells the lead's session from an agent's) and
-                      user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
+                      (an agent's state for herdr), lead-stop.sh (the lead's turn ends only when next allows)
+                      and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
 scripts/              test.sh (the make test runner), select-tests.sh and select_tests.py (the tests a branch's
                       changes map to), test-map.tsv (that map), lint (make check: JSON a test feeds must
                       parse, no test pipes into grep -q, and bin/lib's Python reads now and today only
@@ -420,8 +419,8 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ignores SIGQUIT for `_clean-env` when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
   `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
-  `signals.go` also ignores SIGQUIT for `_lead-rename` when it starts with SIGINT ignored, for the same reason.
-  `_lead-rename` runs `signalsWaitCatch` too, so a TERM, HUP or INT kills its herdr call in flight and records nothing; `TestLeadRenameSignal` in `cmd/swarm/lead_rename_test.go` holds it.
+  `signals.go` also ignores SIGQUIT for the lead's workspace label (`cmd/swarm/lead_rename.go`) when the command starts with SIGINT ignored, for the same reason.
+  That label runs `signalsWaitCatch` too, or `signalsReportCatch` before `status`, so a TERM, HUP or INT kills its herdr call in flight and records nothing; `TestLeadRenameSignal` in `cmd/swarm/lead_rename_test.go` holds it.
   `next` and `_step` run `signalsWaitCatch` around each stop read (`nextWire.stop`), so a TERM, HUP or INT kills the herdr or claude in flight; `TestNextAgentsSignal` in `cmd/swarm/next_agents_test.go` holds it.
   `next` runs it around each read of the board and of the `queued:` lines too (`nextWire.live`), so the signal kills the git or gh in flight.
   `signals.go` also ignores SIGQUIT for `agent` and `_start-agent` when they start with SIGINT ignored, once the start's Claude Code check has run, so each herdr a start runs from a background job (codex-review's fallback reviewer) holds the signals it held under bash.

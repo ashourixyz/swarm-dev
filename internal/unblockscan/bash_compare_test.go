@@ -38,7 +38,7 @@ const builtBinary = "swarm"
 const noScan = "#!/bin/sh\n[ \"$1\" != _unblock-scan ] || exit 2\nexec '%s' \"$@\"\n"
 
 // bashEnv is the test's environment without any SWARM_, SWARMDEV_ or HERDR_ setting, so the run
-// reaches only the fixture project, never the herdr the test runs in (lead_rename would label its
+// reaches only the fixture project, never the herdr the test runs in (the binary would label its
 // workspace), with SWARM_PROJECT naming the project and extra after.
 func bashEnv(project string, extra ...string) []string {
 	var env []string
