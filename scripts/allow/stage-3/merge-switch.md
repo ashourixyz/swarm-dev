@@ -10,6 +10,75 @@ Bash read the PR through a pipeline into its json helper, `gh pr view ... | json
 The gh in such a pipeline is not the youngest child its shell waits on, so the run gives it a background step of its own, labelled by the gh shim.
 The Go starts gh and waits on it, so the same calls are on the foreground, in their place.
 Each hunk below takes a call out of the shim's step and puts it on `calls:fg`; no call is added or dropped, and stdout, stderr, the exit and the files are as before.
+The close_start_merge and close_start_no_dir_conductor fixtures (tests/diff_fixtures_close_idle_start.sh, added after this story merged) make the same two moved reads, so the tag run against a tag before this story covers them here.
+
+## close_start_merge calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName] gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+
+```diff
+^
+-gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+```
+
+## close_start_merge calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,mergeCommit] gh pr view 7 --repo o/r --json state\,mergeCommit
+
+```diff
+^
+-gh pr view 7 --repo o/r --json state\,mergeCommit
+```
+
+## close_start_merge calls:fg
+
+```diff
+ herdr agent list
++gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+ gh repo view <root>/origin.git --json nameWithOwner
+ gh api --paginate repos/o/r/pulls/7/files\?per_page=100
+ gh api graphql -f o=o -f r=r -F n=7 -f h=1111111111111111111111111111111111111111 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+```
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
+ gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+ gh pr merge 7 --repo o/r --squash --match-head-commit 1111111111111111111111111111111111111111
++gh pr view 7 --repo o/r --json state\,mergeCommit
+ gh api --paginate repos/o/r/rules/branches/main\?per_page=100
+ gh api repos/o/r/branches/main/protection
+ gh api repos/o/r/contents/.github/workflows\?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+```
+
+## close_start_no_dir_conductor calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName] gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+
+```diff
+^
+-gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+```
+
+## close_start_no_dir_conductor calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,mergeCommit] gh pr view 7 --repo o/r --json state\,mergeCommit
+
+```diff
+^
+-gh pr view 7 --repo o/r --json state\,mergeCommit
+```
+
+## close_start_no_dir_conductor calls:fg
+
+```diff
+ herdr agent list
++gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+ gh repo view <root>/origin.git --json nameWithOwner
+ gh api --paginate repos/o/r/pulls/7/files\?per_page=100
+ gh api graphql -f o=o -f r=r -F n=7 -f h=1111111111111111111111111111111111111111 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+```
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
+ gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+ gh pr merge 7 --repo o/r --squash --match-head-commit 1111111111111111111111111111111111111111
++gh pr view 7 --repo o/r --json state\,mergeCommit
+ gh api --paginate repos/o/r/rules/branches/main\?per_page=100
+ gh api repos/o/r/branches/main/protection
+ gh api repos/o/r/contents/.github/workflows\?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+```
 
 ## dropped_merge_head_clean calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName] gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
 

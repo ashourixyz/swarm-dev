@@ -15,6 +15,7 @@ merge_flaky and merge_board_flaky (tests/diff_fixtures_fix_main.sh, added after 
 So do the merge_*reconcile_fail fixtures (tests/diff_fixtures_merge_after.sh, added after this story merged).
 The review fixtures (tests/diff_fixtures_review.sh, added after this story merged) make the same read at each review --head that reaches it, so the tag run against a tag before this story covers it here; in review_head, the open bot thread and the threads that cannot be read now refuse the review (exit 1, no board-state file, the refusal's review line in events.tsv), where the tag passed both.
 The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this story merged) cross the same change, so the tag run against a tag before this story covers it here.
+The close_start_merge and close_start_no_dir_conductor fixtures (tests/diff_fixtures_close_idle_start.sh, added after this story merged) make the same one read, so the tag run against a tag before this story covers it here.
 
 ## ci_gate_review_head file:<root>/gh.log
 
@@ -34,6 +35,50 @@ The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this
 
 ```diff
  gh api repos/o/r/contents/.github/workflows\?ref=3ca465c2b1b594823a4cb53f1b1c8e858c77b772
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## close_start_merge file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## close_start_merge file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## close_start_merge calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## close_start_no_dir_conductor file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## close_start_no_dir_conductor file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## close_start_no_dir_conductor calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
 +gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
 ```
 
