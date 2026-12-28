@@ -189,6 +189,18 @@ fx_status_idle() {
   rm -f "${P}/.swarm/state/e"
   lp_epic e active; lp_epic f active
 }
+# The user's merges: a plain story's PR, one held for a protected path, one that costs money, a story with two
+# PRs and an epic's own PR, each an awaiting your merge row.
+fx_status_merge_rows() {
+  sf_project
+  lp_review sf-m1 https://github.com/o/r/pull/1
+  lp_review sf-m2 https://github.com/o/r/pull/2
+  lp_review sf-m3 https://github.com/o/r/pull/3 "costs: money"
+  lp_review sf-m4 https://github.com/o/r/pull/4 https://github.com/o/r/pull/5
+  lp_epic f review "prs: https://github.com/o/r/pull/6"
+  mkdir -p "${P}/.swarm/board-state/stories"
+  echo "protected: https://github.com/o/r/pull/2 abc1234 1796119200 bin/swarm.sh" > "${P}/.swarm/board-state/stories/sf-m2"
+}
 # A ready backlog story with no build, an hour on the board, while the backlog conductor runs (its ok conduct
 # --backlog line in events.tsv): its idle: line's exit is a note to that conductor, named as idle_warned's
 # backlog argument gives it, which status.sh writes as <backlog>.

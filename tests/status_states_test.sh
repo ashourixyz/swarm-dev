@@ -79,11 +79,11 @@ check "next's why for that conductor says it is still working" grep -qF "the con
 
 # status --all's graph reads start the binary once a loop, however big the board. Its waiting rows and
 # its next lines are the binary's _next-form forms, which read the blocked stories' reasons and the
-# active epics' after-only and open answers in their own process; the merge rows of the stories in
-# review, costs tags and all, are the binary's merge-rows form, one start for them all. A SWARMDEV_BIN that logs each run's form, then runs
-# the real binary, counts them on a board with one blocked story, one such epic and one costs hold, and on
-# one with five, two and two. If a loop went back to a binary start per item, the bigger board starts
-# more, and this goes red. Outside herdr, so no agent is read.
+# active epics' after-only and open answers in their own process, and status reads the merge rows of the
+# stories in review, costs tags and all, in its own too. A SWARMDEV_BIN that logs each run's form, then
+# runs the real binary, finds none of them on a board with one blocked story, one such epic and one costs
+# hold, nor on one with five, two and two. If a loop went back to a binary start, this goes red. Outside
+# herdr, so no agent is read.
 REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
 # shellcheck disable=SC2016 # the wrapper expands $1, $2 and GRAPH_LOG when it runs
 printf '#!/bin/sh\necho "$1 $2" >> "${GRAPH_LOG}"\nexec "%s" "$@"\n' "${REAL_BIN}" > "${ROOT}/bin/swarm-logged"
@@ -104,16 +104,16 @@ graph_forms() {
   grep -E '^_reader (blocked-why|open-deps|open-parents|open-item|has-child-epics|epic-after-only|money-walk|money-why|costs-money|costs-value|merge-rows)$' "${ROOT}/graph-$1$2$3.log" | sort || true
 }
 graph_one="$(graph_forms 1 1 1)"
-check "status --all on one blocked story, epic and costs hold runs merge-rows once, and the other graph forms in-process" \
-  [ "${graph_one}" == "_reader merge-rows" ]
+check "status --all on one blocked story, epic and costs hold runs every graph form in-process" \
+  [ -z "${graph_one}" ]
 check "status --all on five blocked stories, two epics and two costs holds starts the binary's graph forms no more often" \
   [ "$(graph_forms 5 2 2)" == "${graph_one}" ]
 
-# A form that fails holds the most back: no merge row for the user to act on. A SWARMDEV_BIN whose
-# blocked-why and merge-rows exit 1 (crashed), or that takes its own execute bit away on the first of
-# them, so binary_run dies on every run after it (gone), lists a story in review with costs: none as one
-# whose merge rows could not be read; the real binary lists it untagged. If a rows read that failed read
-# as no rows, or as a merge row, a row goes red.
+# status reads the merge rows and why a story is blocked in its own process, so a binary whose reader
+# forms fail changes neither. A SWARMDEV_BIN whose blocked-why and merge-rows exit 1 (crashed), or that
+# takes its own execute bit away on the first of them (gone), lists a story in review with costs: none
+# untagged, as the real binary does. If either read went back to a start of its own, a row goes red.
+# TestNextBoardRows holds a rows read that failed: the story reads as one whose rows could not be read.
 # graph_failing <crashed|gone|real> — status --all's awaiting or unread row for rev-none, on a board with
 # it and a story blocked on it. It keeps the whole of status's stdout in gf-<how>.out.
 graph_failing() {
@@ -132,11 +132,9 @@ graph_failing() {
   (cd "${g}" || exit 1; env -u HERDR_ENV SWARMDEV_BIN="${bin}" bash "${SWARM}" status --all 2>/dev/null || true) > "${ROOT}/gf-$1.out"
   grep -E '^  (awaiting your merge|review: rev-none)' "${ROOT}/gf-$1.out" || true
 }
-check "status --all with the real binary: rev-none, costs: none, is not tagged" \
-  [ "$(graph_failing real)" == "  awaiting your merge: rev-none https://github.com/o/r/pull/1" ]
-for how in crashed gone; do
-  check "status --all with the merge-rows form ${how}: rev-none's merge rows read as unread" \
-    [ "$(graph_failing "${how}")" == "  review: rev-none (its merge rows could not be read)" ]
+for how in real crashed gone; do
+  check "status --all with the graph forms ${how}: rev-none, costs: none, awaits the user's merge untagged" \
+    [ "$(graph_failing "${how}")" == "  awaiting your merge: rev-none https://github.com/o/r/pull/1" ]
 done
 # The blocked row of the same three runs, which graph_failing kept in gf-<how>.out. The waiting rows are
 # the binary's waiting-on-user form, which reads blk-1's reason in its own process, so the stand-in's

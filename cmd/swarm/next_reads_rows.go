@@ -14,11 +14,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
 )
 
-// The forms: protected-holds is what bash's protected_holds runs, and merge-rows what the
-// `_next-reads rows` arm (bin/lib/merge.sh) runs.
+// protected-holds is the form bash's protected_holds runs.
 const (
 	nextReadsRowsHoldsForm = "protected-holds"
-	nextReadsRowsMergeForm = "merge-rows"
 	nextReadsRowsURLs      = "urls"  // protected-holds' one argument: each hold's PR URL alone
 	nextReadsRowsAgent     = "agent" // the merge setting under which the swarm merges every reviewed PR
 	nextReadsRowsEpics     = "/epics/"
@@ -31,7 +29,6 @@ const (
 
 func init() {
 	registerReader(nextReadsRowsHoldsForm, readerForm{run: nextReadsRowsHolds})
-	registerReader(nextReadsRowsMergeForm, readerForm{run: nextReadsRowsMerge})
 }
 
 // nextReadsRowsHolds is `_reader protected-holds [urls]`: next.ProtectedHolds' lines, with the lead's
@@ -55,36 +52,41 @@ func nextReadsRowsHolds(c *call) int {
 	return 0
 }
 
-// nextReadsRowsMerge is `_reader merge-rows [--holds <holds>] <file>...`: for each item file in review,
-// `item <file>`, then `row <line>` for each line of next.MergeRows' rows. holds is next.ProtectedHolds'
-// text as the caller read it, else read here; a read that fails says why on stderr and gives the lines
-// before it, as `$(protected_holds)` did. Each item's tag is costs_tags': " (costs money)" when a PR
-// it lists waits for the user's merge (nextReadsRowsWhys). The swarm merges a one-PR story's PR under
-// merge = agent, or when the agreed HLD over it grants merge (nextReadsRowsSelf). A story's rows name its slug, an
-// epic's `epic <slug>`. It exits 0; a frame with no board exits exitUsage.
-func nextReadsRowsMerge(c *call) int {
-	files, holds, given := c.args, "", false
-	if len(files) > 0 && files[0] == nextArmsRowsHolds {
-		given, files = true, files[1:]
-		if len(files) > 0 {
-			holds, files = files[0], files[1:]
-		}
-	}
-	r, ok := readerStoryPRsReader(c, nextReadsRowsMergeForm)
-	if !ok {
-		return exitUsage
-	}
+// nextReadsRowsMerge is merge_rows for each item file in review: the lines of next.MergeRows' rows, joined
+// by newlines, "" for none. holds is next.ProtectedHolds' text as the caller read it, nil to read it here;
+// a read that fails says why on stderr and gives the lines before it. Each item's tag is costs_tag's
+// (nextReadsRowsTags). The swarm merges a one-PR story's PR under merge = agent, or when the agreed HLD
+// over it grants merge (nextReadsRowsSelf). A story's rows name its slug, an epic's `epic <slug>`.
+func nextReadsRowsMerge(c *call, files []string, holds *string) []string {
 	if len(files) == 0 {
-		return 0
+		return nil
 	}
-	if !given {
+	if holds == nil {
 		h, err := next.ProtectedHolds(nextReadsRowsDeps(c), false)
 		if err != nil {
 			readerStoryPRsSay(c, err)
 		}
-		holds = strings.TrimRight(h, "\n")
+		h = strings.TrimRight(h, "\n")
+		holds = &h
 	}
-	prs := make([]string, len(files))
+	r := nextReadsRowsReader(c)
+	prs, tags := nextReadsRowsTags(c, r, files)
+	out := make([]string, len(files))
+	for i, f := range files {
+		out[i] = strings.Join(next.MergeRows(prs[i], nextReadsRowsName(c, f), *holds, tags[i], nextReadsRowsSelf(c, r, f)), "\n")
+	}
+	return out
+}
+
+// nextReadsRowsReader reads front matter on the frame's board.
+func nextReadsRowsReader(c *call) frontmatter.Reader {
+	return frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
+}
+
+// nextReadsRowsTags is each item file's prs: value and its costs_tag: " (costs money)" when a PR it lists
+// waits for the user's merge, with the one read of the board nextReadsRowsWhys makes for them all.
+func nextReadsRowsTags(c *call, r frontmatter.Reader, files []string) (prs, tags []string) {
+	prs, tags = make([]string, len(files)), make([]string, len(files))
 	var urls []string
 	for i, f := range files {
 		v, _, err := r.FM(f, nextReadsRowsPRsKey)
@@ -95,19 +97,10 @@ func nextReadsRowsMerge(c *call) int {
 		urls = append(urls, strings.FieldsFunc(prs[i], nextReadsRowsSpace)...)
 	}
 	whys := nextReadsRowsWhys(c, r, urls)
-	var b strings.Builder
-	for i, f := range files {
-		b.WriteString(nextArmsItem + "\t" + f + "\n")
-		for _, row := range next.MergeRows(prs[i], nextReadsRowsName(c, f), holds, nextReadsRowsTag(prs[i], whys), nextReadsRowsSelf(c, r, f)) {
-			for _, l := range strings.Split(row, "\n") {
-				b.WriteString(nextArmsRow + "\t" + l + "\n")
-			}
-		}
+	for i := range files {
+		tags[i] = nextReadsRowsTag(prs[i], whys)
 	}
-	if _, err := io.WriteString(c.stdout, b.String()); err != nil {
-		return c.die(1, "_reader merge-rows: cannot print: "+err.Error())
-	}
-	return 0
+	return prs, tags
 }
 
 // nextReadsRowsDeps is ProtectedHolds' reads over the frame's board and project.
@@ -171,8 +164,10 @@ func nextReadsRowsSelf(c *call, r frontmatter.Reader, f string) bool {
 // cannot be read, a why that says so. When one walk fails, every walked PR gets a why, as prs_held's
 // one money_walk for them all did. Each read that fails says why on stderr.
 func nextReadsRowsWhys(c *call, r frontmatter.Reader, urls []string) map[string]string {
-	_, m := readerGraphBoards(c, git.Repo{})
-	same := storyprsRepo(c, gh.Host{}, git.Repo{})
+	// Under a context each program has a group of its own, so the context's end kills what it started too.
+	repo := git.Repo{Group: c.ctx != nil, Stop: c.readCtx()}
+	_, m := readerGraphBoards(c, repo)
+	same := storyprsRepo(c, watchHost{host: gh.Host{Group: c.ctx != nil}, ctx: c.readCtx()}, repo)
 	out := map[string]string{}
 	var walked []string
 	failed := false

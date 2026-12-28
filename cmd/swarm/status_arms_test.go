@@ -46,11 +46,11 @@ cat "$NEXT_ARMS_ROOT/sessions.json"
 // names it as upgrade_holder looks for: it waits on its stdin, and ends once the test closes it.
 const statusArmsUpgrader = "read -r -t 60 _ || true\n"
 
-// statusArmsFrameEnv is the folders swarm.sh hands the binary for fx's project, inside herdr.
+// statusArmsFrameEnv is the folders, board paths and starts a review swarm.sh hands the binary for fx's project, inside herdr.
 func statusArmsFrameEnv(fx nextArmsFx) map[string]string {
 	return map[string]string{nextEnvHerdr: nextHerdrOn, frameEnvStateDir: fx.proj + "/.swarm/state",
 		frameEnvPaneDir: fx.proj + "/.swarm/panes", frameEnvVersionsDir: fx.proj + "/.swarm/versions",
-		frameEnvResumeDir: fx.root + "/resume"}
+		frameEnvResumeDir: fx.root + "/resume", frameEnvBoardPaths: "docs/stories/\ndocs/epics/", frameEnvStartsPerReview: "3"}
 }
 
 // statusArmsWire is a started status run in fx over agents, one a `name status pane` triple, in a report

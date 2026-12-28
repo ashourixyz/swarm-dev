@@ -948,7 +948,7 @@ PATH="${GH_LOG}:${PATH}" expect "a red main whose fix has started is resumed, no
 PATH="${GH_LOG}:${PATH}" expect "a red main whose fix is in review is not named" "gate" "${RED}" \
   "item stories/fix-main-aaaaaaa.md 'status: review' 'kind: code' 'prs: https://github.com/o/r/pull/9'"
 
-# A started story whose builder's pane is gone (no_agent_lines' no-agent: line) comes before a working
+# A started story whose builder's pane is gone (a no-agent: line) comes before a working
 # conductor's wait, which would hide it, with the line's exit as its why, once; fix-main still comes
 # first. herdr lists the conductor, and the builder too while ${dir}/builder exists; its agent list
 # fails while ${dir}/agents.fail exists, its pane list while ${dir}/panes.fail does. gh logs each call

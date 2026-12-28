@@ -17,7 +17,6 @@ COMMANDS_STILL_BASH="_board-rel
 _lead-reads
 _mtime
 _name
-_next-reads
 _pane
 _restack-children
 _target

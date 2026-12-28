@@ -64,7 +64,7 @@ func newPaneCheckRig(t *testing.T) paneCheckRig {
 	r.put("status", "idle")
 	t.Setenv("PATH", r.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("HERDR_PANE_ID", "")
-	for _, name := range []string{nextArmsAgentsEnv, envReportEnd, envReportSkip, waitEnvStarted} {
+	for _, name := range []string{nextAgentsEnv, envReportEnd, envReportSkip, waitEnvStarted} {
 		t.Setenv(name, "") // so the test's end puts the caller's back
 		paneCheckMust(t, os.Unsetenv(name))
 	}
@@ -191,9 +191,9 @@ func TestPaneCheckUnderAReport(t *testing.T) {
 	}
 	t.Setenv(envReportSkip, skip)
 	t.Setenv(envReportEnd, end(time.Minute))
-	t.Setenv(nextArmsAgentsEnv, list)
+	t.Setenv(nextAgentsEnv, list)
 	r.want("the report's list says working", r.run("_stop-kind", "s", "w:7"), paneCheckNone, "")
-	t.Setenv(nextArmsAgentsEnv, "")
+	t.Setenv(nextAgentsEnv, "")
 	r.want("the report's list failed", r.run("_stop-kind", "s", "w:7"), paneCheckNone, "")
 	if got := r.read(r.bin + "/calls"); strings.Contains(got, "agent list") || r.read(skip) != "" {
 		t.Errorf("herdr's calls are %q and the skip file %q; want no agent list and no cut", got, r.read(skip))

@@ -134,16 +134,11 @@ story_brief() { binary_run _brief "$1" "$2" "$3"; }
 # binary's `_rule project-rules` (internal/brief's ProjectRules). A missing rules.md is said on stderr.
 project_rules() { binary_run _rule project-rules "${PROJECT_BRIEF}"; }
 
-# agent_kind — true for a kind a swarm agent may build (AGENT_KINDS); an empty kind means code.
-# Anything else, lead or a typo, stays with the lead, so an unknown kind can never reach an agent.
-# touches_rows.py --idle reads AGENT_KINDS as SWARM_AGENT_KINDS.
+# AGENT_KINDS: the kinds a swarm agent may build; an empty kind means code. Anything else, lead or a typo,
+# stays with the lead, so an unknown kind can never reach an agent.
+# touches_rows.py --idle reads it as SWARM_AGENT_KINDS.
+# shellcheck disable=SC2034 # binary_run hands it to the binary as SWARMDEV_AGENT_KINDS
 AGENT_KINDS="code docs chore"
-agent_kind() {
-  local k
-  [[ -n "$1" ]] || return 0
-  for k in ${AGENT_KINDS}; do [[ "$1" == "${k}" ]] && return 0; done
-  return 1
-}
 
 # goal_preflight <slug> <src> — before a builder starts: with goal off, require_claude and an empty
 # PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition (internal/goal's Condition: its
@@ -246,14 +241,6 @@ tab_pane() { ( binary_run _tab-pane "$@" ) 2>/dev/null || true; }
 # passes when that head does, since its only new content is the base's, followed back ten heads at most.
 # The binary's _review-pass (cmd/swarm/review_pass.go, internal/review's Pass).
 review_pass() { binary_run _review-pass "$@"; }
-
-# review_on_head <slug> <sha> — true while <sha> has a review agent's review, for watch and next
-# (queued_line): its findings file for <sha> is a pass, <sha> is a head merge made from a head that
-# passed (review_pass), or, with no file for <sha> yet, a review agent
-# started on it (.swarm/reviews/<slug>.head) and review-<slug> is still open in a pane this project
-# opened. One that crashed, was closed or tidied, or that herdr cannot list, is no review. The binary's
-# _review-on-head (cmd/swarm/review_pass.go, internal/review's OnHead).
-review_on_head() { binary_run _review-on-head "$1" "$2"; }
 
 # review_checklist [story file] — the checks the lead learned by hand, one line each, for the fallback
 # reviewer's brief alone (a review agent reads no diff, so ReviewBrief carries none); with a story file,
