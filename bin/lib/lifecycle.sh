@@ -639,12 +639,9 @@ lead_bridge_starts() {
   esac
 }
 
-# LEAD_AGENTS: a `herdr agent list` this shell has read, for no_agent_lines and builder_state; LEAD_AGENTS_OK
-# is set when herdr answered, and LEAD_AGENTS_READ once the list is read. _next-reads (next_bridge_reads)
-# sets them from the list the binary hands it.
+# LEAD_AGENTS: a `herdr agent list` this shell has read, for no_agent_lines; LEAD_AGENTS_OK
+# is set when herdr answered. _next-reads (next_bridge_reads) sets them from the list the binary hands it.
 LEAD_AGENTS=""; LEAD_AGENTS_OK=""
-# shellcheck disable=SC2034 # board.sh's builder_state reads it
-LEAD_AGENTS_READ=""
 
 # NO_AGENT_STARTS: the commands whose ok line starts an agent on a story, and whose failed line is a start
 # that failed. NO_AGENT_ASKS: the commands that, while one runs for a slug, may start or answer its agent
@@ -770,8 +767,7 @@ granted_merge() {
 # and one ps itself, upgrade_holder in-process (internal/pidlock's UpgradeHolder), and under record restarts
 # a review agent whose start was cut short in-process too (internal/leadstart's Restart). It asks bash only for
 # builder_model and review_pass (_lead-reads), each only when a line needs it. No gh. A caller that holds herdr's list
-# (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK with LEAD_AGENTS_READ set, so it
-# runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
+# (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK, so it runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
 # (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those bash reads
 # failed. Returns 0 once it has checked, with or without lines.
 no_agent_lines() { binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ${1:+"$1"} <<< "${LEAD_AGENTS}"; }
@@ -780,18 +776,6 @@ no_agent_lines() { binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_pane
 # (status), so herdr is not asked again, with its exit (2: could not check). Read-only (no
 # record). An empty list is one herdr did not give.
 no_agent_from() { binary_run _no-agent-lines "${1:+1}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" <<< "$1"; }
-
-# upgrade_status — status's lines on agents' versions. First, under the Agents rows, one line per
-# running agent on an older plugin than this one: the binary's _old-version entry
-# (cmd/swarm/old_version.go) over its caller's `agents` and `sessions` (the _next-reads arm's), herdr's agent list and
-# Claude Code's as it read them, which this reads as its caller's locals. Then, while an upgrade runs
-# here, its scope, pid and log, and the agents in its scope not yet on the version it moves them to:
-# the binary's _upgrade-status entry (cmd/swarm/upgrade_status.go), over the herdr list the arm holds.
-upgrade_status() {
-  # In a subshell, so with no binary binary_run's die ends only it, and status goes on.
-  ( binary_run _old-version "${STATE_DIR}" "${EVENTS_LOG}" "${agents:-}" "${AGENTS_LOG}" "${sessions:-}" ) || true
-  herdr agent list 2>/dev/null | ( binary_run _upgrade-status - ) || true
-}
 
 # upgrade_path [<root>] — PATH with <root>'s bin first (this copy's, SWARM_HOME, by default) and every
 # other plugin root's bin (a folder with swarm.sh beside a .claude-plugin/plugin.json: an older

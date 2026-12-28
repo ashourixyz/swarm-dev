@@ -48,12 +48,12 @@ fx_ready_tell_body() {
   "${g[@]}" remote add origin "${ROOT}/origin.git"
   "${g[@]}" push -q -u origin main
   echo "w:7 conduct-e" > "${p}/.swarm/state/e"
-  # The stub's reads: conduct-e's epic, and conduct_ready's fields of each name (working in w:7, for e)
-  # and stop of conduct-e (none). A tell reads conduct-e busy in process, through notes_claude's claude.
+  # The stub's reads: conduct-e's epic; and for a base tree's binary, conduct_ready's fields of each name
+  # (working in w:7, for e) and stop of conduct-e (none, after the pane read the head makes in process). A tell reads conduct-e busy in process, through notes_claude's claude.
   # shellcheck disable=SC2016 # the stub's own bash expands $1, $n and $*
   printf '%s\n' 'case "$1 $2" in "_conduct-epic "*) echo e ;;' \
     '  "_next-reads fields") shift 2; for n in "$@"; do printf "name\t%s\npane\tw:7\nstatus\tworking\nepic\te\n" "${n}"; done ;;' \
-    '  "_next-reads stop") printf "stop\t\nclaude-exit\t0\n" ;;' \
+    '  "_next-reads stop") herdr agent read "$4" --source recent-unwrapped > /dev/null 2>&1; printf "stop\t\nclaude-exit\t0\n" ;;' \
     '  *) echo "stub swarm.sh: no answer for $*" >&2; exit 1 ;; esac' > "${home}/bin/swarm.sh"
   # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2
   printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "agent list" ] || exit 1' \

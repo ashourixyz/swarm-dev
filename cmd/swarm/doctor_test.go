@@ -24,7 +24,7 @@ func TestOnPath(t *testing.T) {
 		filepath.Join(shim, "gh"):          0o755,
 		filepath.Join(plain, "noexec"):     0o644,
 		filepath.Join(later, "herdr"):      0o755,
-		filepath.Join(later, "python3"):    0o700,
+		filepath.Join(later, "codex"):      0o700,
 		filepath.Join(later, "notthere-x"): 0o755,
 	} {
 		if err := os.WriteFile(path, []byte("#!/bin/sh\n"), mode); err != nil {
@@ -32,7 +32,7 @@ func TestOnPath(t *testing.T) {
 		}
 	}
 	path := strings.Join([]string{"", shim, plain, later}, string(os.PathListSeparator))
-	for name, want := range map[string]bool{"gh": false, "noexec": false, "adir": false, "herdr": true, "python3": true, "claude": false} {
+	for name, want := range map[string]bool{"gh": false, "noexec": false, "adir": false, "herdr": true, "codex": true, "claude": false} {
 		if got := onPath(store.Files{}, path, name); got != want {
 			t.Errorf("onPath(%q) = %v, want %v", name, got, want)
 		}

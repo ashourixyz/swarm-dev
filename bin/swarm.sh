@@ -362,8 +362,6 @@ cut_names() {
   done
 }
 
-json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-
 # shellcheck source=bin/lib/agents.sh
 source "${SWARM_HOME}/bin/lib/agents.sh"
 # shellcheck source=bin/lib/reports.sh

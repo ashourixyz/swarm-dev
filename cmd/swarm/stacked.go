@@ -16,12 +16,12 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/base"
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
@@ -33,15 +33,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/stacked"
 )
 
-// The board folder the stories are in, a story file's name after its slug, and the front-matter keys
-// and statuses children reads, as stacked.Child reads them.
+// The board folder the stories are in, and a story file's name after its slug.
 const (
 	stackedStoriesDir = "stories"
 	stackedStoryExt   = ".md"
-	stackedStatusKey  = "status"
-	stackedRepoKey    = "repo"
-	stackedReady      = "ready"
-	stackedBlocked    = "blocked"
 )
 
 // stackedPRRead is the name a cut gh pr list gets in the skip file: report_wrappers names a gh call
@@ -75,12 +70,13 @@ func (r stackedRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 	return r.Repo.Run(call)
 }
 
-// stackedWire is one Stacked section's reads: the call's frame and store, the report's window, the
-// _next-reads runner the builder states go through, and what it has read once for the whole section.
+// stackedWire is one Stacked section's reads: the call's frame and store, the report's window, herdr's
+// agent list as the report read it ("" when herdr gave none), and what it has read once for the whole
+// section.
 type stackedWire struct {
 	c      *call
 	window reportwindow.Window
-	run    nextArmsRunner
+	list   string
 	herdr  bool
 	repo   stackedRepo
 	reader frontmatter.Reader
@@ -89,26 +85,16 @@ type stackedWire struct {
 	storiesRead bool
 	rows        [][]string
 	rowsRead    bool
-	states      map[string]string
-	statesRead  bool
 }
 
 // stackedDeps is internal/stacked's Deps for status's Stacked section under window, its builder states
-// read through the _next-reads arm with herdr's agent list from the file agents names. The arm runs
-// with no stdin, and only inside herdr (HERDR_ENV=1).
-func stackedDeps(c *call, window reportwindow.Window, agents string) stacked.Deps {
-	quiet := *c
-	quiet.stdin = nil // exec gives a nil stdin /dev/null
-	return stackedDepsWith(c, window, statusArmsRunner(&quiet, agents, window.End, window.SkipFile))
-}
-
-// stackedDepsWith is stackedDeps with the arm's runner given.
-func stackedDepsWith(c *call, window reportwindow.Window, run nextArmsRunner) stacked.Deps {
+// read from list, herdr's agent list as the report read it, "" when herdr gave none.
+func stackedDeps(c *call, window reportwindow.Window, list string) stacked.Deps {
 	ssh := os.Getenv(stackedSSHEnv)
 	if ssh == "" {
 		ssh = stackedSSHDefault
 	}
-	w := &stackedWire{c: c, window: window, run: run, herdr: os.Getenv(nextEnvHerdr) == nextHerdrOn,
+	w := &stackedWire{c: c, window: window, list: list, herdr: os.Getenv(nextEnvHerdr) == nextHerdrOn,
 		repo:   stackedRepo{Repo: git.Repo{Group: true, Stop: c.ctx}, env: []string{stackedNoPrompt, stackedSSHEnv + "=" + ssh + stackedSSHBatch}},
 		reader: frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}}
 	return stacked.Deps{
@@ -178,43 +164,15 @@ func (w *stackedWire) parents(child, mode string) string {
 	return stacked.Parents(w.rows, child, stacked.ParentsMode(mode))
 }
 
-// builder is builder_state for child. The first call reads every child's state in one run of the arm,
-// for the children that reach this read (children); a child the arm did not answer, or a run
-// that failed, is unknown, so no line claims its builder is gone.
+// builder is builder_state for child (the _builder-state entry's) over the report's one agent list. A
+// list herdr did not give ("", which is no JSON), or a frame the entry cannot use, is unknown, so no
+// line claims its builder is gone.
 func (w *stackedWire) builder(child string) string {
-	if !w.statesRead {
-		w.statesRead = true
-		w.states = map[string]string{}
-		slugs := w.children()
-		if got, err := statusArmsBuilderState(w.run, slugs); err == nil {
-			for i, s := range slugs {
-				w.states[s] = got[i]
-			}
-		}
+	out, code := nextEntry(w.c, builderStateCmd, w.list, child, builderStateListFlag, "1")
+	if code != 0 {
+		return agentnames.BuilderUnknown
 	}
-	if s, ok := w.states[child]; ok {
-		return s
-	}
-	return statusArmsUnknown
-}
-
-// children is the slugs stacked.Child reads the builder state of: each ready or blocked story with a
-// repo folder, a worktree and parents merged in, in board order.
-func (w *stackedWire) children() []string {
-	var out []string
-	for _, story := range w.storyFiles() {
-		switch w.field(story, stackedStatusKey) {
-		case stackedReady, stackedBlocked:
-		default:
-			continue
-		}
-		child := strings.TrimSuffix(filepath.Base(story), stackedStoryExt)
-		dir, err := w.repoDir(w.field(story, stackedRepoKey))
-		if err == nil && w.hasWorktree(dir, child) && w.parents(child, stacked.ModeOn) != "" {
-			out = append(out, child)
-		}
-	}
-	return out
+	return strings.TrimRight(out, "\n")
 }
 
 // left is the time the window has left now, and whether a read may start.
