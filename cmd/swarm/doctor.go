@@ -20,7 +20,7 @@ import (
 // The bounds of doctor's probes.
 const (
 	doctorGhBound      = 30 * time.Second // gh auth status, which may ask GitHub
-	doctorVersionBound = 10 * time.Second // herdr --version and python3 --version
+	doctorVersionBound = 10 * time.Second // herdr --version
 	doctorGitBound     = 10 * time.Second
 )
 
@@ -70,7 +70,6 @@ func doctorCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.Agent
 		InHerdr:      os.Getenv(envHerdr) == "1",
 		Gh:           on("gh"),
 		Git:          on("git"),
-		Python:       on("python3"),
 		Sha:          on("sha256sum") || on("shasum"),
 		Bash:         on("bash"),
 		Codex:        on("codex"),
@@ -85,9 +84,6 @@ func doctorCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.Agent
 	f.Trusted = trust.Decide(config, err, f.Root, inGit) == 0
 	if f.Herdr {
 		f.HerdrVersion = versionOrNone(runner.Version(doctorVersionBound))
-	}
-	if f.Python {
-		f.PythonVersion = versionOrNone(c.store.PythonVersion(doctorVersionBound))
 	}
 	if f.Gh {
 		f.GhAuthed = ghAuthed(host)

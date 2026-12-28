@@ -36,13 +36,8 @@ func PlatformOf(brew, apt bool) Platform {
 	return Other
 }
 
-// The versions swarm-dev needs. MinHerdr is internal/startcheck's, the oldest herdr that keeps the
-// resume command an agent reports. MinPython is the oldest Python bin/lib's helpers run on: they
-// use str.removeprefix, which came in 3.9.
-const (
-	MinHerdr  = startcheck.MinHerdr
-	MinPython = "3.9"
-)
+// MinHerdr is internal/startcheck's, the oldest herdr that keeps the resume command an agent reports.
+const MinHerdr = startcheck.MinHerdr
 
 // MergeRule is the Claude Code permissions.allow rule that lets an agent run swarm.sh merge, as
 // bin/lib/lifecycle.sh's MERGE_RULE writes it.
@@ -77,9 +72,6 @@ type Found struct {
 
 	Git    bool
 	Origin string // git remote get-url origin, empty when there is none
-
-	Python        bool
-	PythonVersion string // python3 --version's output
 
 	Sha  bool // sha256sum or shasum
 	Bash bool
@@ -138,7 +130,7 @@ func Checks(f Found) []Result {
 		checkHerdr(f), checkInHerdr(f),
 		checkGh(f), checkGhAuth(f),
 		checkGit(f), checkOrigin(f),
-		checkPython(f), checkSha(f), checkBash(f),
+		checkSha(f), checkBash(f),
 		checkCodex(f),
 		checkBinary(), checkMergeRule(f),
 		checkGoCache(f),
@@ -177,14 +169,7 @@ var (
 		apt:  "add GitHub's apt repository, then sudo apt install gh: see https://github.com/cli/cli/blob/trunk/docs/install_linux.md",
 		link: "see https://cli.github.com",
 	}
-	installGit    = install{brew: "brew install git", apt: "sudo apt install git", link: "see https://git-scm.com/downloads"}
-	installPython = install{brew: "brew install python", apt: "sudo apt install python3", link: "see https://www.python.org/downloads/"}
-	// An old python3 on apt is the release's own, and apt install leaves it old: the fix is a newer Python.
-	upgradePython = install{
-		brew: "brew install python",
-		apt:  "this release's apt python3 is older; install Python " + MinPython + " or later from https://www.python.org/downloads/ and put it first on PATH as python3",
-		link: "see https://www.python.org/downloads/",
-	}
+	installGit   = install{brew: "brew install git", apt: "sudo apt install git", link: "see https://git-scm.com/downloads"}
 	installSha   = install{brew: "brew install coreutils", apt: "sudo apt install coreutils", link: "install sha256sum (GNU coreutils) or shasum (Perl)"}
 	installBash  = install{brew: "brew install bash", apt: "sudo apt install bash", link: "see https://www.gnu.org/software/bash/"}
 	installCodex = install{
@@ -304,19 +289,6 @@ func checkOrigin(f Found) Result {
 			"git remote set-url origin https://github.com/<owner>/<repo>.git")
 	}
 	return ok(name, "github.com/"+owner+"/"+repo)
-}
-
-func checkPython(f Found) Result {
-	const name = "python3"
-	switch {
-	case !f.Python:
-		return missing(name, "python3 is not on PATH; swarm.sh's helpers in bin/lib need Python "+MinPython+" or later",
-			installPython.on(f.Platform))
-	case !AtLeast(strings.TrimPrefix(firstLine(f.PythonVersion), "Python "), MinPython):
-		return missing(name, "python3 --version says '"+firstLine(f.PythonVersion)+"', and swarm.sh's helpers in bin/lib need "+
-			MinPython+" or later", upgradePython.on(f.Platform))
-	}
-	return ok(name, firstLine(f.PythonVersion))
 }
 
 func checkSha(f Found) Result {
