@@ -392,7 +392,6 @@ dispatch() {
     _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
     _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
     _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
-    _lead-starts) lead_bridge_starts "$@" ;;                     # the binary's detached starts the lead's poll leaves to bash (lead_bridge_starts)
     *) binary_run "${cmd}" ;;                                     # no command or an unknown one: the binary prints the usage and exits 2
   esac
 }

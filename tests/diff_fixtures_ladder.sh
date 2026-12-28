@@ -154,7 +154,7 @@ echo "$2 $3: ${out:+${out} }exit=${rc}"'
 lf_body() {
   local want="$1" entry="$2" bin line; shift 2
   FX_CALLS=()
-  if [[ ! -f "${TREE}/bin/ported/${entry}" ]]; then FX_CMD=(true); return 0; fi
+  if ! tree_runs "${TREE}" "${entry}"; then FX_CMD=(true); return 0; fi
   bin="$(moved_bin)"
   printf '#!/bin/sh\n[ "$1" = %s ] || exec %q "$@"\nenv > %q\n' "${entry}" "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"
   chmod +x "${ROOT}/frame-dump"

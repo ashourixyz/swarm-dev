@@ -1,88 +1,32 @@
 package main
 
-// The lead's poll makes one start that stays in bash: the resume of an agent whose turn a sleep or
-// outage stop cut off (lead_sleep_exit, which runs wait_lead_resume). The binary asks bash for it
-// through its own arm, `_lead-starts <kind> [args...]` (bin/lib/lifecycle.sh's lead_bridge_starts), in
-// one bash start, and the resume keeps its mkdir lock in bash. The review restart runs in-process
-// (no_agent.go, internal/leadstart's Restart). This file has one func per kind. Each takes the runner
-// lead_reads.go's funcs take, here one that starts `_lead-starts`, and parses the arm's one record: its
-// kind, a tab, then its value. A run that fails, or a record that does not parse, is an error, never an
-// answer.
+// lead_starts.go wires the one start the lead's prompt: lines make: the resume of an agent whose turn a
+// sleep or outage stop cut off (internal/leadstart's SleepExit). prompt_lines.go asks for it when a line
+// needs it. Its tell runs detached in a session of its own through the bridge, as the review restart's run
+// does (no_agent.go), and logs its own tell:resume line.
 
 import (
-	"bytes"
 	"errors"
-	"fmt"
-	"strings"
+
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/leadprompt"
+	"github.com/redscaresu/swarm-dev/internal/leadstart"
 )
 
-// leadStartsSleepExitKind is the arm's kind, its first argument, which is also the key of its record.
-const leadStartsSleepExitKind = "sleep-exit"
-
-// The <new> flag sleep-exit takes and gives: 1 for a stop new to the lead's queue, 0 for one it has had.
-const (
-	leadStartsNew = "1"
-	leadStartsOld = "0"
-)
-
-// The stop kinds sleep-exit answers for: prompt_lines' sleep and outage kinds, the stops wait --lead
-// resumes.
-const (
-	leadStartsSleepKind  = "sleep"
-	leadStartsOutageKind = "outage"
-)
-
-// errLeadStartsCut is the error for a run the runner cut at its deadline (bridgeCutExit): what it
-// printed is not read.
-var errLeadStartsCut = errors.New("_lead-starts was cut at its deadline")
-
-// leadStartsSleep is one sleep-exit question: the exit for Agent's sleep or outage stop (Kind) in Pane,
-// Stop the time of its newest own work, Read the pane read the stop was found in, New whether the stop
-// is new to the lead's queue and LastKind the kind its last record had.
-type leadStartsSleep struct {
-	Agent, Stop, Read, Pane string
-	New                     bool
-	LastKind, Kind          string
-}
-
-// leadStartsRecord runs the arm's kind with args and gives the value of the one record it printed,
-// whose key must be kind. A run that exits other than 0 is an error, errLeadStartsCut for one cut at
-// its deadline, and so is output that is not one line, or a line with no tab or another key.
-func leadStartsRecord(run leadReadsRunner, kind string, args ...string) (string, error) {
-	var out bytes.Buffer
-	switch code := run(nil, &out, append([]string{kind}, args...)...); code {
-	case 0:
-	case bridgeCutExit:
-		return "", errLeadStartsCut
-	default:
-		return "", fmt.Errorf("_lead-starts %s exited %d", kind, code)
-	}
-	line, ended := strings.CutSuffix(out.String(), "\n")
-	k, v, tab := strings.Cut(line, "\t")
-	if !ended || strings.Contains(line, "\n") || !tab || k != kind {
-		return "", fmt.Errorf("_lead-starts %s printed %q, not one %s record", kind, out.String(), kind)
-	}
-	return v, nil
-}
-
-// leadStartsSleepExit is the sleep-exit kind: lead_sleep_exit for q, which resumes the agent when no
-// resume is on record for its stop. It gives whether the stop is new to the lead's queue and the
-// line's exit. A kind other than sleep or outage is an error before any start.
-func leadStartsSleepExit(run leadReadsRunner, q leadStartsSleep) (bool, string, error) {
-	if q.Kind != leadStartsSleepKind && q.Kind != leadStartsOutageKind {
-		return false, "", fmt.Errorf("_lead-starts sleep-exit: kind %q is not %s or %s", q.Kind, leadStartsSleepKind, leadStartsOutageKind)
-	}
-	isNew := leadStartsOld
-	if q.New {
-		isNew = leadStartsNew
-	}
-	v, err := leadStartsRecord(run, leadStartsSleepExitKind, q.Agent, q.Stop, q.Read, q.Pane, isNew, q.LastKind, q.Kind)
-	if err != nil {
-		return false, "", err
-	}
-	flag, exit, ok := strings.Cut(v, "\t")
-	if !ok || exit == "" || (flag != leadStartsNew && flag != leadStartsOld) {
-		return false, "", fmt.Errorf("_lead-starts sleep-exit answered %q, not <new> <exit>", v)
-	}
-	return flag == leadStartsNew, exit, nil
+// leadStartsSleepExit is leadstart.SleepExit for s in c's project: whether the stop is new to the lead's
+// queue, and the line's exit. A tell that could not start is told to warn, with why.
+func leadStartsSleepExit(c *call, warn func(error), s leadprompt.SleepStop) (bool, string) {
+	tell := *c
+	tell.bridgeBashPath = true // ps shows the tell as bash's "${BASH}" started it
+	return leadstart.SleepExit(leadstart.ResumeDeps{
+		Store: c.store, Now: clock.Real, Project: c.frame.project,
+		Start: func(agent, file, out string) int {
+			pid, err := tell.bridgeStart(bridgeDetach{out: out, replace: true, session: true}, "tell", agent, "resume", file)
+			if err != nil {
+				warn(errors.New(agent + "'s resume did not start: " + err.Error()))
+				return 0
+			}
+			return pid
+		},
+	}, s)
 }

@@ -23,7 +23,7 @@ fx_review_body() {
   printf -- '---\nstatus: ready\nkind: code\n---\n\n# s\n' > "${p}/docs/stories/s.md"
   : > "${p}/.swarm/events.tsv"
   FX_EXPECT="review: s ${REVIEW_BODY_URL}"
-  if [[ ! -f "${TREE}/bin/ported/review" ]]; then
+  if ! tree_runs "${TREE}" review; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS=merge CFG_merge=agent SRC_merge=fixture
       BOARD_IN_REPO=1 DIE_FILE="" DIE_LEVEL=-1 EVENTS_LOG="$2/.swarm/events.tsv" CALL_LINE="review s $4"

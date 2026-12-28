@@ -134,7 +134,7 @@ func TestRequireTrustedThroughMain(t *testing.T) {
 	}{
 		{"trusted", frame, filepath.Join(base, "repo-wt"), 0, ""},
 		{"refused", frame, plain, 1, "swarm: " + trustedRefusal(plain) + "\n"},
-		{"no frame", nil, repo, exitUsage, "swarm: _require-trusted needs the frame bin/swarm.sh sets up: run it through bin/swarm.sh\n"},
+		{"no frame and no plugin root", nil, repo, 1, "swarm: SWARMDEV_HOME is not set, so the plugin's folder is not known: run _require-trusted through bin/swarm.sh\n"},
 	} {
 		code, stdout, stderr := runMain(t, c.env, "", "_require-trusted", c.cwd, config)
 		if code != c.code || stdout != "" || stderr != c.stderr {

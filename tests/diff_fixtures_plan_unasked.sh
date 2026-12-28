@@ -19,7 +19,7 @@ fx_plan_unasked_body() {
   bw_epics
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_EXPECT="plan-unasked: lt, planned unasked on <today>"
-  if [[ ! -f "${TREE}/bin/ported/plan-unasked" ]]; then
+  if ! tree_runs "${TREE}" plan-unasked; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       EVENTS_LOG="$2/.swarm/events.tsv" CALL_LINE="plan-unasked lt"

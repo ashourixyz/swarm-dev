@@ -110,13 +110,34 @@ func TestFixturePrintsTheFrame(t *testing.T) {
 	}
 }
 
-// If an entry that needs the frame runs without it, or says more than one line, this goes red.
-func TestFixtureRefusesWithoutTheFrame(t *testing.T) {
-	env := slices.DeleteFunc(handoff(), func(kv string) bool { return strings.HasPrefix(kv, envProject+"=") })
-	r := runFixture(t, env, "", "wrapper-fixture")
-	want := "swarm: wrapper-fixture needs the frame bin/swarm.sh sets up: run it through bin/swarm.sh\n"
-	if r.code != 2 || r.stdout != "" || r.stderr != want {
-		t.Errorf("wrapper-fixture with no project: code %d, stdout %q, stderr %q; want 2, nothing, %q", r.code, r.stdout, r.stderr, want)
+// With no project handed over, main builds the frame: the accessors read the built values, and none a
+// parent run left (handoff's are all of /proj's). If a value of the parent's stays, or the gh shim's
+// variables miss the built project, in the frame or for the run's children, this goes red.
+func TestFixtureBuildsTheFrame(t *testing.T) {
+	root := mainFixture(t)
+	for _, name := range []string{"PATH", "SWARM_GH_LOG", "SWARM_GH_VIA", mainWorkflowCacheVar} {
+		t.Setenv(name, os.Getenv(name)) // mainGhEnv sets them in this process: the test's end puts them back
+	}
+	t.Setenv("SWARM_SLEEP_SCALE", "")
+	env := slices.DeleteFunc(handoff(root+"/parent-die", root+"/parent-fields"), func(kv string) bool { return strings.HasPrefix(kv, envProject+"=") })
+	var stderr bytes.Buffer
+	c := &call{stderr: &stderr, store: store.Files{}, frame: readFrame(append(env, "HOME="+root, "SWARM_PROJECT="+root+"/repo"))}
+	if code := mainFrame(entries, []string{"wrapper-fixture"}, c); code != 0 || stderr.String() != "" {
+		t.Fatalf("mainFrame = %d, stderr %q; want 0, nothing", code, stderr.String())
+	}
+	mainGhEnv([]string{"wrapper-fixture"}, c.frame)
+	f := c.frame
+	state, err := f.stateDir()
+	if f.home != "/plugin" || f.project != root+"/repo" || f.board != root+"/repo/board" || state != root+"/repo/.swarm/state" || err != nil {
+		t.Errorf("the built frame: home %q, project %q, board %q, state dir %q (%v); want /plugin and %s/repo's", f.home, f.project, f.board, state, err, root)
+	}
+	if f.dieFile != "" || f.fieldsFile != "" || f.backlogSet || f.setting("zz_new_key") != "" || f.setting("merge") != "agent" {
+		t.Errorf("the built frame keeps a parent's value: die file %q, fields file %q, backlog name set %v, zz_new_key %q, merge %q",
+			f.dieFile, f.fieldsFile, f.backlogSet, f.setting("zz_new_key"), f.setting("merge"))
+	}
+	const ghLog = "SWARM_GH_LOG"
+	if want := root + "/repo/.swarm/gh-calls.tsv"; f.env[ghLog] != want || os.Getenv(ghLog) != want {
+		t.Errorf("%s is %q in the frame and %q for the run's children; want %q", ghLog, f.env[ghLog], os.Getenv(ghLog), want)
 	}
 }
 

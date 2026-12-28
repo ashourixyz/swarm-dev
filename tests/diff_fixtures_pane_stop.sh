@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_pane_stop.sh — tests/diff_run.sh's fixtures for the stop a pane's last turn ended on:
-# pane_check, stop_kind, pane_stop and stop_id (bin/lib/agents.sh), which the binary's _pane-check,
-# _stop-kind, _pane-stop and _stop-id entries (cmd/swarm/pane_check.go) run. Each is a public command,
+# pane_check, stop_kind, pane_stop and stop_id as bin/lib/agents.sh had them, which the binary's _pane-check,
+# _stop-kind, _pane-stop and _stop-id entries (cmd/swarm/pane_check.go) answer. Each is a public command,
 # the same on both trees: `swarm.sh wait` with goal on, so no stop is resumed and each wait reads the
 # stop once, and `swarm.sh next` over a conductor that stopped. They build on diff_fixtures_wait.sh's
 # wa_project and wa_wait and on diff_fixtures_next_report.sh's nr_ready and nr_screen, which diff_run.sh
@@ -77,7 +77,7 @@ fx_pane_stop_body() {
   wa_project busy '> build it' '⏺ Running the tests.' '⏺ API Error: 529 Overloaded'
   FX_EXPECT="${PANE_STOP_LINE}"
   FX_CALLS=("herdr agent read w:7 --source recent-unwrapped" "herdr agent list")
-  if [[ ! -f "${TREE}/bin/ported/_pane-check" ]]; then
+  if ! tree_runs "${TREE}" _pane-check; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'for _ in 1 2; do herdr agent read w:7 --source recent-unwrapped; herdr agent list; done > /dev/null
 printf "%s\n" "$1"' _ "${PANE_STOP_LINES}")

@@ -5,11 +5,11 @@
 # ` ~~ k=v` on every row, and same_output compares the two:
 #   - over the v0.29.1 fixture plus six synthetic merge and review rows, for every target of a line these
 #     readers read (story, escalate, agent, reset*, review, merge; any other target reads as none): build_started
-#     and top_rung_since by what swarm.sh's _build-started and _top-rung-since print. Untailed, each prints a
-#     time for some target. Whether a story's PR waits on the user's merge is read from outside, as swarm.sh
-#     wait --lead decides it: each target is a story in review with a stop note, and a `stopped:` line is
-#     missing exactly when the user merges it. Untailed, it is missing for one target and comes for another.
-#     The binary's read of a step-up since a time, which close makes, is internal/eventreads' TestSteppedUpRecorded.
+#     and top_rung_since by what swarm.sh's _build-started and _top-rung-since print, and stepped_up_since by
+#     the exit status of its _stepped-up-since. Untailed, each text reader prints a
+#     time for some target, and the predicate succeeds for one target and fails for another. Whether a story's PR
+#     waits on the user's merge is read from outside, as swarm.sh wait --lead decides it: each target is a story
+#     in review with a stop note, and a `stopped:` line is missing exactly when the user merges it.
 #   - over rows no live log holds, read from outside: swarm.sh status shows the no-agent: line (a reconcile
 #     `ok (reopened)`) and the no-review: line (a reopen, a findings tell, the exact mktemp failure, and the
 #     cut-short starts `(try N of M) started`, `started (try N of M)`), and `swarm.sh wait --lead 0` the
@@ -35,6 +35,14 @@ fails=0
 check() { # <name> <test...>
   local name="$1"; shift
   if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi
+}
+
+# step_status <slug> <time> — stepped_up_since's answer in the project in the cwd: the exit status of `swarm.sh
+# _stepped-up-since`, 0 for a step-up at or after <time> and 1 for none.
+step_status() {
+  local rc=0
+  env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _stepped-up-since "$1" "$2" > /dev/null || rc=$?
+  echo "${rc}"
 }
 
 # pair <name> <events file> — the projects ${ROOT}/plain/<name> and ${ROOT}/tailed/<name>, the second with the
@@ -63,15 +71,17 @@ fixture_targets() {
 }
 
 # fixture_reads — `<reader>\t<target>\t<result>` for each reader and every target of a line it reads in the
-# project's events.tsv: build_started's and top_rung_since's output, read from outside through
-# `swarm.sh _build-started` and `swarm.sh _top-rung-since` (both read-only, so neither logs a line). Each
-# target costs two swarm.sh runs, so a target no such line names, for which both print nothing whatever the
-# tail, is skipped.
+# project's events.tsv: a text reader's output, a predicate's exit status. Each is read from outside, through
+# `swarm.sh _build-started`, `_top-rung-since` and `_stepped-up-since` (step_status). The last is no read-only
+# command, so each run of it logs a line under its own name, which no reader here reads. Each target costs
+# three swarm.sh runs, so a target no such line names, for which every reader gives nothing or fails
+# whatever the tail, is skipped.
 fixture_reads() (
   local t
   while IFS= read -r t; do
     printf 'build_started\t%s\t%s\n' "${t}" "$(env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _build-started "${t}")"
     printf 'top_rung_since\t%s\t%s\n' "${t}" "$(env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _top-rung-since "${t}")"
+    printf 'stepped_up_since\t%s\t%s\n' "${t}" "$(step_status "${t}" 2000-01-01T00:00:00Z)"
   done < <(fixture_targets)
 )
 
@@ -126,6 +136,10 @@ check "a stopped: line comes for zzsc, whose unconfirmed merge names the user's 
   test "$(grep -E $'^user_waits\tzzsc\t' <<< "${out}" | cut -f3)" = 1
 check "a stopped: line comes for zzau, zzcl and zzep, whose merge was ok and whose build started again" \
   test "$(grep -E $'^user_waits\tzz(au|cl|ep)\t' <<< "${out}" | cut -f3 | paste -sd' ' -)" = "1 1 1"
+check "stepped_up_since succeeds for zzak, stepped up, before its escalate line and fails after it" \
+  test "$(cd "${PLAIN}" && step_status zzak 2000-01-01T00:00:00Z) $(cd "${PLAIN}" && step_status zzak 2099-01-01T00:00:00Z)" = "0 1"
+check "stepped_up_since fails for zzsd, whose escalate line failed" \
+  test "$(cd "${PLAIN}" && step_status zzsd 2000-01-01T00:00:00Z)" = 1
 
 # --- inline rows: forms no live log holds, read from outside. Two stand-in projects hold them, each plain and
 # tailed: a status read (no record, so nothing starts) for the no-agent: and no-review: lines, whose restart

@@ -18,8 +18,8 @@ func TestMovedEntriesPrintTheirPointer(t *testing.T) {
 					c.name, args, got.code, got.stdout, got.stderr, got.writes, c.want)
 			}
 		}
-		if got := runFixture(t, []string{"PATH=/usr/bin"}, "", c.name); got.code != exitUsage || got.stdout != "" {
-			t.Errorf("%s with no frame: code %d, stdout %q; want %d and nothing", c.name, got.code, got.stdout, exitUsage)
+		if !entries[c.name].needsFrame {
+			t.Errorf("%s needs no frame; want one, so it stops outside a project", c.name)
 		}
 	}
 }
@@ -42,7 +42,7 @@ func TestMovedLessonsPointsOrRefuses(t *testing.T) {
 				args, got.code, got.stdout, got.stderr)
 		}
 	}
-	if got := runFixture(t, []string{"PATH=/usr/bin"}, "", "lessons"); got.code != exitUsage || got.stdout != "" {
-		t.Errorf("lessons with no frame: code %d, stdout %q; want %d and nothing", got.code, got.stdout, exitUsage)
+	if !entries["lessons"].needsFrame {
+		t.Error("lessons needs no frame; want one, so it stops outside a project")
 	}
 }

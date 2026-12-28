@@ -102,8 +102,15 @@ fx_lead_label_body() {
   leadlabel_env
   FX_EXPECT="${LEADLABEL_DONE}"
   FX_CALLS=("${LEADLABEL_WS}" "${LEADLABEL_TAB}")
-  [[ ! -f "${TREE}/bin/ported/_lead-rename" ]] || entry=_lead-rename
-  FX_ENV+=("LEADLABEL_BIN=$(moved_bin)" "SWARMDEV_HOME=${TREE}" SWARMDEV_CFG_board_dir=docs "LEADLABEL_ENTRY=${entry}")
+  if tree_runs "${TREE}" _lead-rename; then
+    FX_ENV+=("LEADLABEL_BIN=$(moved_bin)" "SWARMDEV_HOME=${TREE}")
+    # shellcheck disable=SC2016 # the program expands its own names
+    c='leadlabel_label() { SWARMDEV_PROJECT="$1" SWARMDEV_BOARD="$1/docs" SWARMDEV_LEAD_DIR="$1/.swarm/lead" "${LEADLABEL_BIN}" _lead-rename; }'
+  else
+    FX_ENV+=("LEADLABEL_TREE=${TREE}")
+    # shellcheck disable=SC2016 # the program expands its own names
+    c='leadlabel_label() { bash "${LEADLABEL_TREE}/bin/swarm.sh" config board_dir > /dev/null; }'
+  fi
   # shellcheck disable=SC2016 # the program expands its own names
   FX_CMD=(bash -c 'leadlabel_label() {
   # shellcheck disable=SC2086 # split on purpose: an entry and its argument

@@ -132,7 +132,7 @@ fx_flow_body() {
   flow_rows_scene
   FX_ENV+=(SWARM_FLOW_SECTIONS=time_in_state)
   FX_EXPECT="## time_in_state"
-  if [[ -f "${TREE}/bin/ported/flow" ]]; then
+  if tree_runs "${TREE}" flow; then
     flow_cmd_frame "${ROOT}/flow-cmd-frame.env"
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/flow-cmd-frame.env"
     rm -f "${ROOT}/flow-cmd-frame.env"

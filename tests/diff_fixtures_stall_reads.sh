@@ -83,7 +83,7 @@ fx_stall_reads_body() {
   FX_EXPECT="${SR_BODY_LINE}"
   sr_project test
   FX_CALLS=("herdr pane process-info --pane ''")
-  if [[ ! -f "${TREE}/bin/ported/_stall-reads" ]]; then
+  if ! tree_runs "${TREE}" _stall-reads; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'herdr pane process-info --pane "" > /dev/null 2>&1; echo "$1"' _ "${SR_BODY_LINE}")
     return 0

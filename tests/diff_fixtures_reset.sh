@@ -26,7 +26,7 @@ fx_reset_body() {
   printf 'the escalated block\n' > "${p}/.swarm/escalated/s1"
   : > "${p}/.swarm/events.tsv"
   FX_EXPECT="${RESET_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/reset" ]]; then
+  if ! tree_runs "${TREE}" reset; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       EVENTS_LOG="$2/.swarm/events.tsv" CALL_LINE="reset s1 split in two"

@@ -182,7 +182,7 @@ fx_outcomes_body() {
   local line
   outcomes_scene
   FX_EXPECT="${OJ_HEADER}"
-  if [[ -f "${TREE}/bin/ported/outcomes" ]]; then
+  if tree_runs "${TREE}" outcomes; then
     oc_frame "${ROOT}/oc-frame.env"
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/oc-frame.env"
     rm -f "${ROOT}/oc-frame.env"

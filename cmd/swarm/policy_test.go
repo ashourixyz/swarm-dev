@@ -51,8 +51,8 @@ func TestPolicyEntryRefusals(t *testing.T) {
 				got.stdout, got.stderr, exitUsage)
 		}
 	}
-	if got := runFixture(t, []string{"PATH=/usr/bin"}, "", "policy", "code"); got.code != exitUsage || got.stdout != "" {
-		t.Errorf("policy code with no frame: code %d, stdout %q; want %d and nothing", got.code, got.stdout, exitUsage)
+	if !entries["policy"].needsFrame {
+		t.Error("policy needs no frame; want one, as it reads min_model")
 	}
 	if got := runFixture(t, policyFrame("", "xhigh", ""), "", "policy", "code"); got.code != 1 || got.stdout != "" ||
 		got.stderr != "swarm: min_model is '', not one of haiku sonnet opus fable\n" {

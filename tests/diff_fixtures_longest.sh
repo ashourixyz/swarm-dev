@@ -57,7 +57,7 @@ longest_project() {
   printf '[{"sessionId":"%s","status":"busy"}]' "${LONGEST_SESSION}" > "${ROOT}/agents.json"
   longest_stubs "${stubs}"
   # shellcheck disable=SC2016 # the inner bash expands $1
-  [[ ! -f "${TREE}/bin/ported/_longest-child" ]] \
+  ! tree_runs "${TREE}" _longest-child \
     || bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${stubs}:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:me SWARM_STALL_POLL_MS=1000
@@ -145,7 +145,7 @@ fx_longest_child_body() {
   longest_tree "  300   200     45:03 ${LONGEST_SNAP} 'make test'" '  310   300     45:02 make test' \
     '  320   310     45:01 bash scripts/test.sh' '  400   320     45:00 sleep 2700'
   FX_ENV=("PATH=${ROOT}/stub-bin:${PATH}" "PS_TREE=${ROOT}/ps.tree")
-  if [[ -f "${TREE}/bin/ported/_longest-child" ]]; then
+  if tree_runs "${TREE}" _longest-child; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
     # shellcheck disable=SC2016 # the inner bash expands $1 and $2

@@ -163,7 +163,7 @@ fx_init_body() {
   bin="$(merge_rule_bin)"
   FX_CWD="${ROOT}/body"
   FX_EXPECT="Last step: run claude once in <root>/body and accept the folder trust prompt. Agents won't start until it is trusted."
-  if [[ ! -f "${TREE}/bin/ported/init" ]]; then
+  if ! tree_runs "${TREE}" init; then
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }
       board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }

@@ -17,7 +17,7 @@ fx_dialog_body() {
   bw_item "${ROOT}/proj/docs/stories" s1 "status: ready"
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_EXPECT="logged: dialog s1 accepted"
-  if [[ ! -f "${TREE}/bin/ported/dialog" ]]; then
+  if ! tree_runs "${TREE}" dialog; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'BOARD="$2/docs"; die() { echo "swarm: $*" >&2; exit 1; }
       . "$1/bin/lib/board.sh" && dialog_answered s1 accepted' _ "${TREE}" "${p}")

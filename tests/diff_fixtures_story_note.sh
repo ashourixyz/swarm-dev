@@ -47,7 +47,7 @@ fx_story_note_body() {
   notes_claude
   chmod +x "${ROOT}/herdr-stub"
   FX_CWD="${p}"; FX_HERDR="${ROOT}/herdr-stub"; FX_CALLS=("herdr agent list"); FX_EXPECT="${SN_READY}"
-  if [[ ! -f "${TREE}/bin/ported/_story-note" ]]; then
+  if ! tree_runs "${TREE}" _story-note; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'for _ in 1 2 3 4 5 6 7 8 9 10 11; do herdr agent list; done > /dev/null
 printf "%s\n" "$1"' _ "${SN_LINES}")

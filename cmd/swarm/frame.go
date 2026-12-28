@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -15,8 +16,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The frame stays bash: bin/swarm.sh resolves the project, the board and the settings, then hands
-// them to the binary in these variables, set only for the binary's run. Each setting <key> comes as
+// bin/swarm.sh resolves the project, the board and the settings, then hands them to the binary in these
+// variables, set only for the binary's run. Run with no project handed over, the binary works out the
+// same values itself, under the same names (main.go's mainBuild). Each setting <key> comes as
 // SWARMDEV_CFG_<key> (its value) and SWARMDEV_SRC_<key> (where the value came from). The binary keeps
 // no list of the keys: it reads every SWARMDEV_CFG_ name it finds.
 const (
@@ -128,7 +130,8 @@ type setting struct {
 	key, value, source string
 }
 
-// frame is what bin/swarm.sh hands the binary. project is empty when no frame was handed over.
+// frame is what bin/swarm.sh hands the binary, or what main.go's mainBuild built. project is empty when
+// no frame was handed over and the entry needs none.
 type frame struct {
 	home, project, board string
 	boardRel             string    // the board's path from the project root, with a trailing /; empty for a board at the root, the full path for one outside the repo
@@ -140,7 +143,7 @@ type frame struct {
 	agentNameMax, ghCache                                          string
 	backlog                                                        string            // read it through backlogConductor
 	backlogSet                                                     bool              // binary_run set SWARMDEV_BACKLOG_CONDUCTOR, even empty
-	env                                                            map[string]string // the environment, which the start fields' accessors read
+	env                                                            map[string]string // the environment with the frame's values in it, which the start fields' accessors read
 }
 
 // backlogConductor is the backlog conductor's agent name, as bash's conductor_name backlog gives it.
@@ -272,6 +275,24 @@ func readFrame(environ []string) frame {
 			env[k] = v
 		}
 	}
+	return frameOf(env)
+}
+
+// frameFill is f with values, by their SWARMDEV_ names, over what the environment gave. The names values
+// may leave out, the settings', the die and fields files' and the backlog conductor's, go first, so none
+// a parent run left stays.
+func (f frame) frameFill(values map[string]string) frame {
+	env := maps.Clone(f.env)
+	maps.DeleteFunc(env, func(name, _ string) bool {
+		return strings.HasPrefix(name, envCfgPrefix) || strings.HasPrefix(name, envSrcPrefix) ||
+			name == envDieFile || name == envFieldsFile || name == frameEnvBacklogConductor
+	})
+	maps.Copy(env, values)
+	return frameOf(env)
+}
+
+// frameOf is the frame env holds, by name.
+func frameOf(env map[string]string) frame {
 	f := frame{
 		home: env[envHome], project: env[envProject], board: env[envBoard],
 		boardRel: env[envBoardRel], boardInRepo: env[envBoardInRepo] == "1",
@@ -385,7 +406,7 @@ func (c *call) eventFields(pairs ...string) {
 
 // entry is one command the binary runs.
 type entry struct {
-	needsFrame bool // refuses to run with no frame; an entry a hook calls needs none
+	needsFrame bool // main gives it a frame, built when none was handed over; an entry a hook calls needs none
 	fixture    bool // for the tests only, so no marker under bin/ported/ names it
 	timed      bool // a run that exits 0 logs its row in .swarm/run-times.tsv (main.go's mainTimed)
 	run        func(c *call) int

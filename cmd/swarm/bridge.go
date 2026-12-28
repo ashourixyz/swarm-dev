@@ -27,7 +27,7 @@ import (
 // public command still in bash, as optimise --file drives board-pr, runs it the same way through swarm.
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
 // (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
-// and waits on (bridgeChild). wait --lead's detached starts are to go through bridgeStart too. The waiter
+// and waits on (bridgeChild). wait --lead's detached starts go through bridgeStart too. The waiter
 // that closes a finished pane starts through bridgeOrphan.
 //
 // This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile). It goes when
@@ -293,26 +293,25 @@ const bridgeJob = `trap '' INT QUIT; exec "$@"`
 // cannot start, and then nothing runs. With d.group it is its group's id. A goroutine of its own
 // waits for it, so it leaves no zombie, and with d.exit keeps its exit code (bridgeExited).
 // With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
-// (bridgeNohup), or with the signals d.nohup leaves it. With d.group alone it holds the signals this process
-// has, and with neither it has INT and QUIT ignored (bridgeJob).
-// It starts in d.dir, or in this process's folder when d.dir is empty.
+// (bridgeNohup), or with the signals d.nohup leaves it; without, it holds the signals this process has.
+// It starts in d.dir, or in this process's folder when d.dir is empty. The call's bridgeBashPath names bash
+// by its path on PATH here too, as bridgeWire does.
 func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
 	if c.frame.home == "" {
 		return 0, errors.New(command + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
 	}
 	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
 	cmd := exec.Command("bash", append([]string{script, command}, args...)...)
-	form := ""
-	switch {
-	case d.session && d.nohup != "":
-		form = d.nohup
-	case d.session:
-		form = bridgeNohup
-	case !d.group:
-		form = bridgeJob
-	}
-	if form != "" {
-		cmd = exec.Command("sh", append([]string{"-c", form, "sh", "bash", script, command}, args...)...) // no-timeout: a detached run, which nothing waits on
+	if d.session {
+		form := bridgeNohup
+		if d.nohup != "" {
+			form = d.nohup
+		}
+		bash := "bash"
+		if p, err := exec.LookPath(bash); c.bridgeBashPath && err == nil {
+			bash = p
+		}
+		cmd = exec.Command("sh", append([]string{"-c", form, "sh", bash, script, command}, args...)...) // no-timeout: a detached run, which nothing waits on
 	}
 	c.bridgeWire(cmd, nil)
 	// nil is /dev/null to exec.

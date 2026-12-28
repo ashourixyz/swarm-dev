@@ -30,7 +30,7 @@ fx_conduct_body() {
   callers_project ready code
   conduct_cmd
   FX_EXPECT="${CONDUCT_LINE}"
-  [[ -f "${TREE}/bin/ported/conduct" ]] || return 0
+  tree_runs "${TREE}" conduct || return 0
   oc_frame "${ROOT}/conduct-frame.env" conduct
   while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/conduct-frame.env"
   rm -f "${ROOT}/conduct-frame.env"

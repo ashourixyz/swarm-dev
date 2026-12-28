@@ -146,8 +146,8 @@ func TestDroppedLinesThroughMain(t *testing.T) {
 		{"a dropped line", frame, []string{dir, "main", m}, 1, m[:7] + " f: three\n", ""},
 		{"another merge's SHA given: nothing scanned", frame, []string{dir, "main", m, strings.Repeat("0", 40)}, 0, "", ""},
 		{"two arguments: the usage stop", frame, []string{dir, "main"}, 2, usage, ""},
-		{"no frame", nil, []string{dir, "main", m}, exitUsage, "",
-			"swarm: _dropped-lines needs the frame bin/swarm.sh sets up: run it through bin/swarm.sh\n"},
+		{"no frame and no plugin root", nil, []string{dir, "main", m}, 1, "",
+			"swarm: SWARMDEV_HOME is not set, so the plugin's folder is not known: run _dropped-lines through bin/swarm.sh\n"},
 	} {
 		code, stdout, stderr := runMain(t, c.env, "", append([]string{"_dropped-lines"}, c.args...)...)
 		if code != c.code || stdout != c.stdout || stderr != c.stderr {

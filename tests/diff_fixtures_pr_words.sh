@@ -32,7 +32,7 @@ fx_pr_words_body() {
   FX_CALLS=(); FX_EXPECT="${PR_WORDS_DONE}"
   fn="$(sed -n -e '/^pr_words() {.*}$/p' -e '/^pr_words() {$/,/^}/p' "${TREE}/bin/lib/lifecycle.sh")"
   [[ -n "${fn}" ]] || { echo "pr words body: no pr_words() in ${TREE}/bin/lib/lifecycle.sh" >&2; return 1; }
-  if [[ -f "${TREE}/bin/ported/_pr-words" ]]; then
+  if tree_runs "${TREE}" _pr-words; then
     FX_ENV=("PR_WORDS_BIN=$(config_bin)")
     # shellcheck disable=SC2016 # the program expands PR_WORDS_BIN and $@
     fn+=$'\n''binary_run() { "${PR_WORDS_BIN}" "$@"; }'

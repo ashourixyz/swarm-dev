@@ -90,7 +90,7 @@ fx_project_rules_body() {
   project_rules_files "${ROOT}/proj"
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_EXPECT='- the nested rule <!-- lesson: pr-nested -->'
-  if [[ ! -f "${TREE}/bin/ported/_rule" ]]; then
+  if ! tree_runs "${TREE}" _rule; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; PROJECT_BRIEF="$2/.claude/swarm/brief.md"
       . "$1/bin/lib/build.sh" && project_rules' _ "${TREE}" "${p}")

@@ -5,7 +5,7 @@
 # another project's) and prints ${ROOT}/pane-<pane> for `agent read`. Then `swarm.sh wait`, with goal on,
 # reads the same way through stops a status run does not meet (scrolls, resumes, eight waits at once).
 # Then flow counts both kinds per
-# epic. Then deliver_prompt reads an agent's own status when the prompt's reply can't be read, and
+# epic. Then swarm.sh _deliver-prompt reads an agent's own status when the prompt's reply can't be read, and
 # sends the brief again only to an agent idle or done there. Last, the signer probe, with the signer
 # stubbed, reached only through wait --stall on stall_scene's builder (tests/diff_fixtures_stall_scene.sh).
 set -euo pipefail
@@ -75,17 +75,10 @@ printf '%s\ttell:findings\ts-err\tw:me\tok\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >
 printf '%s\n' '⏺ API Error: Connection error (ECONNRESET)' >> "${ROOT}/pane-w:1"
 status; status
 check "a new stop on the same line logs one more event" test "$(incidents | grep -c 's-err')" = 2
-# Retired (retire_agent renames it s-err-done and moves its pane record), the same stopped pane logs
+# Retired (swarm.sh _retire-agent renames it s-err-done and moves its pane record), the same stopped pane logs
 # nothing more, the tell to s-err notwithstanding. Then a new agent in the same pane
 # id logs its own stop there.
-# agent_field and retire_agent run the binary's _agent-field and _retire-agent, so the run gets
-# binary_run's frame, with swarm.sh's AGENT_NAME_MAX, which _retire-agent cuts the name to.
-(cd "${P}" && PROJECT_DIR="${P}" BOARD="${P}/docs" SWARM_HOME="${HERE}/.." STATE_DIR="${P}/.swarm/state" AGENT_NAME_MAX=32 PATH="${ROOT}/bin:${PATH}" bash -c '
-  die() { echo "$*" >&2; exit 1; }; agent_name() { printf "%s" "$1"; }
-  json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-  source "$1/../bin/lib/agents.sh"; source "$1/../bin/lib/binary.sh"
-  CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-  retire_agent s-err > /dev/null' _ "${HERE}")
+(cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" _retire-agent s-err > /dev/null)
 check "a retired agent's pane record goes with it" test -s "${P}/.swarm/panes/s-err-done" -a ! -e "${P}/.swarm/panes/s-err"
 ERR_NAME=s-err-done status
 check "a retired agent's stop is not logged again" test "$(incidents | grep -c 's-err')" = 2
@@ -437,26 +430,25 @@ printf 'other\t%s\n' "$(date +%s)" > "${H}/.swarm/panes/s-hung"
 if out="$(hung_wait)"; then rc=0; else rc=$?; fi
 check "a Task subagent's 5-minute-old tool call is a sign of life" test "${rc}:${out}" = "1:busy"
 
-# deliver_prompt with a stub herdr. The nth `agent prompt` answers the nth word of ${PROMPT_REPLY}
+# swarm.sh _deliver-prompt with a stub herdr. The nth `agent prompt` answers the nth word of ${PROMPT_REPLY}
 # (its last word from then on): a status, junk (an unreadable reply, exit 0), fail (plain text, exit
 # 1: herdr down), or err:<code> (herdr's error on stderr, exit 1); warn:<word> prints a warning line on
 # stderr first. The nth `agent get` answers the nth word of ${OWN} the same way, in herdr 0.9.5's shape
 # (`herdr agent list` on live agents: done ones carry completion_seq equal to state_change_seq, working
 # ones have no completion_seq key): done@<n> is done with both n; any other status has no
-# completion_seq; - is no answer. SWARM_PROMPT_TIMEOUT_MS is ${PTO:-15000}, so prompt_settle reads 3
-# times by default. With POSIX=1 deliver_prompt runs under set -o posix. dp prints "<rc>|<prompts
-# sent>|<own reads>|<die message>", and leaves deliver_prompt's stderr in ${ROOT}/dp/err (dpwarn).
+# completion_seq; - is no answer. dp hands it a settle of 3 reads, no not-found retry and a back-off of
+# 3 s, as a tell does. dp prints "<rc>|<prompts sent>|<own reads>|<die message>", the last from
+# its `swarm: ` line, and leaves its stderr in ${ROOT}/dp/err (dpwarn).
 # Unless ${SESS} is set, the agent has no Claude session on record, so herdr alone answers. SESS is
 # "<before> <after>": the status Claude Code lists for its session (sess-a) on the first listing, before
 # the prompt goes, then on every later one (busy, idle, or gone: not listed). SLOG=1 has the prompt
 # appear in the session's log when it is sent.
-# dp's herdr and claude are stubs on PATH, so the binary's _deliver-prompt, which deliver_prompt runs,
-# reaches them as bash did. Its die line is the `swarm: ` line on stderr, as the stand-in die writes it.
-# nth <n> <words> is the nth word, the last from then on.
+# dp's herdr and claude are stubs on PATH, keeping their counts in DP_DIR, dp's own project. nth <n>
+# <words> is the nth word, the last from then on.
 DPBIN="${ROOT}/dpbin"; mkdir -p "${DPBIN}"
 cat > "${DPBIN}/herdr" <<'EOF'
 #!/bin/sh
-D="${PROJECT_DIR}"
+D="${DP_DIR}"
 nth() { echo $2 | awk -v n="$1" '{ print (n <= NF ? $n : $NF) }'; }
 case "$1 $2" in
   "agent prompt") echo x >> "${D}/prompts"
@@ -480,23 +472,21 @@ esac
 EOF
 cat > "${DPBIN}/claude" <<'EOF'
 #!/bin/sh
-echo x >> "${PROJECT_DIR}/lists"; n="$(wc -l < "${PROJECT_DIR}/lists" | tr -d " ")"
+echo x >> "${DP_DIR}/lists"; n="$(wc -l < "${DP_DIR}/lists" | tr -d " ")"
 w="$(echo ${SESS} | awk -v n="${n}" '{ print (n <= NF ? $n : $NF) }')"
 if [ "${w}" = gone ]; then echo "[]"; else echo "[{\"sessionId\":\"sess-a\",\"status\":\"${w}\"}]"; fi
 EOF
 chmod +x "${DPBIN}/herdr" "${DPBIN}/claude"
 dp() {
-  local D="${ROOT}/dp"; rm -rf "${D}"; mkdir -p "${D}"; : > "${D}/prompts"; : > "${D}/gets"; : > "${D}/lists"
+  local D="${ROOT}/dp"; rm -rf "${D}"; mkdir -p "${D}/.claude/swarm" "${D}/docs/stories"; : > "${D}/.claude/swarm/config"; : > "${D}/prompts"; : > "${D}/gets"; : > "${D}/lists"
   if [[ -n "${SESS:-}" ]]; then
     mkdir -p "${D}/.swarm" "${D}/projects/p"; : > "${D}/projects/p/sess-a.jsonl"
     printf '2026-10-25\treview\ta\tclaude\topus\thigh\tsess-a\n' > "${D}/.swarm/agents.tsv"
   fi
-  PATH="${DPBIN}:${PATH}" PROJECT_DIR="${D}" BOARD="${D}/docs" SWARM_HOME="${HERE}/.." CLAUDE_PROJECTS_DIR="${D}/projects" SWARM_SLEEP_SCALE=0.01 SWARM_PROMPT_TIMEOUT_MS="${PTO:-15000}" bash -c 'source "$1/../bin/lib/agents.sh"
-    source "$1/../bin/lib/binary.sh"   # binary_run, which a session read that runs the binary needs
-    die() { echo "swarm: $*" >&2; exit 1; }; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-    [[ -z "${POSIX:-}" ]] || set -o posix
-    echo brief > "${PROJECT_DIR}/brief"; deliver_prompt a "${PROJECT_DIR}/brief" w:1' _ "${HERE}" 2> "${D}/err" && rc=0 || rc=$?
-  echo "${rc}|$(wc -l < "${D}/prompts" | tr -d ' ')|$(wc -l < "${D}/gets" | tr -d ' ')|$(sed -n 's/^swarm: //p' "${D}/err")"
+  echo brief > "${D}/brief"
+  (cd "${D}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${DPBIN}:${PATH}" DP_DIR="${D}" CLAUDE_PROJECTS_DIR="${D}/projects" \
+    SWARM_SLEEP_SCALE=0.01 bash "${SWARM}" _deliver-prompt a "${D}/brief" w:1 "" "" 3 0 3) 2> "${D}/err" && rc=0 || rc=$?
+  echo "${rc}|$(wc -l < "${D}/prompts" | tr -d ' ')|$(wc -l < "${D}/gets" | tr -d ' ')|$(sed -n "s/^swarm: //p" "${D}/err")"
 }
 # dpwarn — the warning the last dp left, that herdr sent the brief and did not show the turn start.
 dpwarn() { grep "^warning: a: " "${ROOT}/dp/err" || true; }
@@ -504,11 +494,10 @@ see="see herdr agent read a"
 unsure="a: it may or may not have the brief:"
 notagain="it was not sent again, ${see}"
 nobase="with nothing from before the prompt to compare it with; ${notagain}"
-idle2="a: the brief was not taken up: herdr's reply to the brief could not be read twice, and herdr reads it idle with no turn finished since; ${see}"
 unseen="warning: a: herdr sent it the brief once, and herdr did not show the turn start (it reads it"
 # The binary reads its baseline through the herdr stub: an agent done@3 before and after the prompt is
 # read as no turn since (a warning, not unsure).
-check "deliver_prompt's baseline comes through the herdr stub: done@3 before, done@3 after is no turn since" \
+check "_deliver-prompt's baseline comes through the herdr stub: done@3 before, done@3 after is no turn since" \
   test "$(PROMPT_REPLY=junk OWN=done@3 dp)|$(grep -c "it reads it done with no turn finished since" "${ROOT}/dp/err")" = "0|1|4||1"
 check "a prompt reply of working sends one prompt and reads no own status after it" test "$(PROMPT_REPLY=working OWN=idle dp)" = "0|1|1|"
 check "an unreadable prompt reply from an agent working on its own read is one prompt, and success" \
@@ -576,9 +565,6 @@ check "server_unavailable (no herdr server: nothing sent) fails at once, naming 
   test "$(PROMPT_REPLY=err:server_unavailable OWN=- dp)" = "1|1|1|a: herdr did not send it the brief (server_unavailable); ${see}"
 check "a prompt whose reply could not be read, then agent_not_found, says so" \
   test "$(PROMPT_REPLY='fail err:agent_not_found' OWN=idle dp)" = "1|2|4|a: herdr's reply to the brief could not be read once, then could not send it again (agent_not_found); ${see}"
-check "prompt_settle reads for SWARM_PROMPT_TIMEOUT_MS: 10 s is 2 reads a try" \
-  test "$(PTO=10000 PROMPT_REPLY=fail OWN=idle dp)" = "1|2|5|${idle2}"
-check "under set -o posix the failure still counts the prompts in words" test "$(POSIX=1 PROMPT_REPLY=fail OWN=idle dp)" = "1|2|7|${idle2}"
 # A review agent's brief, read through its Claude session. herdr reads a new agent unclear or idle through
 # its turn, and Claude Code does not list its session until the turn starts (gone before the prompt).
 # With no state from before the prompt, only its log counts: a new session is busy on its own start-up.

@@ -86,10 +86,12 @@ Each name has a file of its own, so two port PRs never edit the same line.
 It sends a marked name to the binary through `binary_exec` in `bin/lib/binary.sh`, which execs the binary in place of `swarm.sh`'s own process, so a signal to its pid or group reaches the binary and the binary's exit code is final.
 It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [args]` as it showed the bash run, and the readers that find a running `swarm.sh wait` or `wait-pr` by its ps line (resend_busy, no_agent_busy, the lead's `wait --lead` checks) find it too.
 Only a name that matches `^[a-z_][a-z0-9_-]*$` can reach a marker, so `/`, `..` and dotfiles never do.
-`binary_exec` hands the binary the frame `cmd/swarm/frame.go` reads, in `SWARMDEV_` variables, and so does `binary_run`, which bash's own calls of an entry use.
-Both set each of them on every run, empty ones included, so a `swarm.sh` the binary runs never inherits its parent's.
-`SWARMDEV_DISPATCHED` is `1` from `binary_exec` and empty from `binary_run`: the binary logs only a command `swarm.sh` was asked for, never an entry bash calls on its way.
-Both take the binary from `binary_path`.
+`binary_run` hands the binary the frame `cmd/swarm/frame.go` reads, in `SWARMDEV_` variables.
+It sets each of them on every run, empty ones included, so a `swarm.sh` the binary runs never inherits its parent's die file.
+Run with no `SWARMDEV_PROJECT`, the binary builds the same frame itself for an entry with `needsFrame` (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`), and needs only `SWARMDEV_HOME`.
+A frame handed over is still held to two of bash's checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
+Either stop prints bash's line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
+`binary_run` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
 When there is no such file, the command stops with `binary_find`'s line.
 In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` into `swarm` at the root when there is none there, or when a `.go` or `.txt` file under `cmd/` or `internal/`, or `go.mod` or `go.sum`, is newer than it.
@@ -107,6 +109,7 @@ The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run, and adds the arms still in bash, which it lists in `COMMANDS_STILL_BASH`.
 A PR that drops one of those arms drops its name there.
 For a tree with no `bin/ported/_commands`, such as an older release tag, it reads dispatch's arms, the early case and the markers.
+A differential run fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never the marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.

@@ -112,9 +112,10 @@ bash "$1" tell b1 findings "$2"' _ "${TREE}/bin/swarm.sh" "${ROOT}/msg" "${H}")
 # before the marker, a body adds the tell's herdr calls and the files it writes, which the switch's
 # allow entry names, as scripts/allow/stage-3/red-scan-switch.md does for its bodies.
 tlf_body() {
-  local bin="" line
+  local runs="" bin="" line
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/tell" ]]; then
+  if tree_runs "${TREE}" tell; then
+    runs=yes
     bin="$(nxf_bin)"
     printf '#!/bin/sh\n[ "$1" = tell ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"
     chmod +x "${ROOT}/frame-dump"
@@ -124,8 +125,8 @@ tlf_body() {
       case "${line}" in SWARMDEV_BIN=*) ;; SWARMDEV_*|SWARM_GH_LOG=*|SWARM_GH_VIA=*) FX_ENV+=("${line}") ;; esac
     done < "${ROOT}/frame.env"
   fi
-  FX_CMD=(bash -c '[ -e "$1/bin/ported/tell" ] || exit 0; '"${1:-:}"'
-PATH="$1/bin/gh-shim:${PATH}"; shift; (exec -a swarm.sh "$@") > /dev/null 2>&1; exit 0' _ "${TREE}" "${bin}" tell b1 nudge "${ROOT}/msg")
+  FX_CMD=(bash -c '[ -n "$1" ] || exit 0; '"${1:-:}"'
+PATH="$2/bin/gh-shim:${PATH}"; shift 2; (exec -a swarm.sh "$@") > /dev/null 2>&1; exit 0' _ "${runs}" "${TREE}" "${bin}" tell b1 nudge "${ROOT}/msg")
 }
 
 # A nudge to an idle builder, as fx_tell_nudge.

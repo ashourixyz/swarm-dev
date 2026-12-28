@@ -226,7 +226,7 @@ review_body_run() {
   local slug="$1"; shift
   local wrap="${ROOT}/review-frame" out="${ROOT}/review-frame.env" sw="${FX_CWD:?review_body_run needs FX_CWD}/.swarm"
   local kept="${ROOT}/review-frame.swarm" bin line
-  if [[ ! -f "${TREE}/bin/ported/review-agent" ]]; then
+  if ! tree_runs "${TREE}" review-agent; then
     REVIEW_BODY_RUN=(bash -c 'ev=$1 slug=$2; shift 2; had=; t="$(printf "\t")"; [ -e "${ev}" ] && had=1; bash "$@"; rc=$?
       case "$(tail -n 1 "${ev}" 2>/dev/null)" in
         *"${t}review-agent${t}${slug}${t}"*|*"${t}review-agent:next${t}${slug}${t}"*|*"${t}review-agent:recheck${t}${slug}${t}"*)

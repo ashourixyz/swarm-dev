@@ -593,8 +593,8 @@ func TestLeadWaitFixRunStarts(t *testing.T) {
 }
 
 // If the no-agent lines' review restart took Restart's argv at the wrong places, dropped its two
-// variables, its output file or its pid file, started its run with HUP, INT or QUIT not ignored, or still
-// asked bash's _lead-starts for it, a review agent whose start was cut short would start nowhere, in the
+// variables, its output file or its pid file, started its run with HUP, INT or QUIT not ignored, or
+// asked a bash arm for it, a review agent whose start was cut short would start nowhere, in the
 // wrong project or at the wrong try, or with other signals than bash's nohup ... & gave it: this goes red.
 func TestLeadWaitReviewRestartStarts(t *testing.T) {
 	f := newLeadWaitTestFix(t)
@@ -611,8 +611,8 @@ func TestLeadWaitReviewRestartStarts(t *testing.T) {
 	want, env := "review-agent s1 "+leadWaitTestURL+"\n", "restart-env "+f.proj+" 2\n"
 	leadWaitTestLogged(f.root, env)
 	got := leadWaitTestLog(f.root, "swarm.log")
-	if !strings.Contains(got, want) || !strings.Contains(got, env) || strings.Contains(got, "_lead-starts") {
-		t.Errorf("swarm.log = %q, want the run %q with %q and no _lead-starts", got, want, env)
+	if !strings.Contains(got, want) || !strings.Contains(got, env) || strings.Contains(got, "review-restart") {
+		t.Errorf("swarm.log = %q, want the run %q with %q and no review-restart arm", got, want, env)
 	}
 	if pid := strings.TrimSpace(f.read(".swarm/lead/review-s1.restart.pid")); pid == "" || strings.Trim(pid, "0123456789") != "" {
 		t.Errorf("the restart's pid file = %q, want its pid", pid)

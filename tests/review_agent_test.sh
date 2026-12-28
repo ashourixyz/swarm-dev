@@ -1161,9 +1161,8 @@ from_pane() {
   (cd "${ROOT}/svc-wt/$1" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID="${pane}" PATH="${MGH}:${STUB_BIN}:${PATH}" \
     SWARM_AGENT="review-$1" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 SWARM_MERGE_CI_GRACE=0 SWARM_MERGE_CI_SECONDS=5 bash -c "$2" 2>&1)
 }
-# fm_of <slug> <key> — <key> of the story as swarm.sh reads it: its state over its front matter.
-# shellcheck source=/dev/null
-fm_of() { (export BOARD="${b}" PROJECT_DIR="${p}"; . "${SWARM%/*}/lib/board.sh"; get_fm "${b}/stories/$1.md" "$2"); }
+# fm_of <slug> <key> — <key> of the story as swarm.sh reads it: the binary's _reader fm-list, its state file first.
+fm_of() { SWARMDEV_PROJECT="${p}" SWARMDEV_BOARD="${b}" "${SWARMDEV_BIN}" _reader fm-list "$2" "${b}/stories/$1.md"; }
 : > "${p}/.claude/swarm/config"
 echo bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > "${FXH}/head"
 check "merge = human: the brief's review --head on a PR whose head moved exits non-zero, names review-agent --next, and leaves h2 ready" "1|yes|ready" \
@@ -1323,16 +1322,12 @@ m_start() {
 # flow_after <head> — the flow log from its last move line on, with <head> as H2 and the first head as H1.
 flow_after() { awk '/^moved$/ { n = 0; delete l; next } { l[++n] = $0 } END { for (i = 1; i <= n; i++) print l[i] }' "${FLOWLOG}" | sed -e "s/$1/H2/g" -e "s/${HEAD_SHA}/H1/g" | awk '!s[$0]++' | paste -sd'|' -; }
 # no_pass_on_h1 <slug> — "none" when <slug>'s review file is no pass of the first head as review_pass
-# (watch's and next's test) reads it, "a pass of H1" when it is. Its libraries load only with set +u.
-# binary.sh, die and the settings are binary_run's frame, as swarm.sh sets it, for review_pass's
-# _review-pass entry; EVENTS_LOG is the project's, which the entry's base reads take.
-# shellcheck disable=SC1090 # swarm.sh's libraries, in this subshell alone
-# shellcheck disable=SC2034,SC2329 # the frame's names and functions, which the sourced binary_run reads
+# (watch's and next's test) reads it, "a pass of H1" when it is, else the exit and output of
+# swarm.sh _review-pass, the entry review_pass runs, which prints nothing for either answer.
 no_pass_on_h1() {
-  (set +u; BOARD="${b}"; PROJECT_DIR="${p}"; for f in build merge board binary; do . "${SWARM%/*}/lib/${f}.sh"; done
-   SWARM_HOME="${SWARM%/bin/swarm.sh}"; EVENTS_LOG="${p}/.swarm/events.tsv"
-   die() { echo "$*" >&2; exit 1; }; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-   if review_pass "$1" "${HEAD_SHA}"; then echo "a pass of H1"; else echo none; fi)
+  local out rc=0
+  out="$(cd "${ROOT}/svc" && env -u SWARM_PROJECT SWARM_PROJECT="${p}" bash "${SWARM}" _review-pass "$1" "${HEAD_SHA}" 2>&1)" || rc=$?
+  case "${rc}|${out}" in "0|") echo "a pass of H1" ;; "1|") echo none ;; *) echo "exit ${rc}: ${out}" ;; esac
 }
 # reviews_of <slug> — the ok review lines events.tsv has for <slug>: each one a story put in review.
 reviews_of() { awk -F'\t' -v s="$1" '$2 == "review" && $3 == s && $5 ~ /^ok/' "${p}/.swarm/events.tsv" | wc -l | tr -d ' '; }

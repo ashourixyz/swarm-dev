@@ -357,6 +357,10 @@ build_tree_binaries() {
 }
 build_tree_binaries "${TREE_A}" "${TREE_B}"
 
+# What each tree's binary runs, for the fixtures' tree_runs (tests/swarm_commands.sh).
+NAMES_A="$(tree_names "${TREE_A}")"
+NAMES_B="$(tree_names "${TREE_B}")"
+
 WORK="$(mktemp -d)"; WORK="$(cd "${WORK}" && pwd -P)"
 # marked <mark> — the pid of each process whose environment holds DIFF_RUN_MARK=<mark>, a run's
 # marker ("<run dir>:") or the start of every run's ("${WORK}/"). Read from /proc where there is one,

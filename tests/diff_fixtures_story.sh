@@ -113,7 +113,7 @@ fx_story_goal() { goal_project set; echo "goal = 3" > "${ROOT}/proj/.claude/swar
 # shellcheck disable=SC2016 # the wrapper's and the inner bash's own shells expand their variables
 story_body() {
   local wrap="${ROOT}/story-frame" out="${ROOT}/story-frame.env" sw="${FX_CWD:?story_body needs FX_CWD}/.swarm" kept="${ROOT}/story-frame.swarm" bin line
-  if [[ ! -f "${TREE}/bin/ported/story" ]]; then
+  if ! tree_runs "${TREE}" story; then
     FX_CMD=(bash -c 'ev=$1; shift; had=; t="$(printf "\t")"; [ -e "${ev}" ] && had=1; bash "$@"; rc=$?
       case "$(tail -n 1 "${ev}" 2>/dev/null)" in
         *"${t}story${t}${!#}${t}"*) sed "\$d" "${ev}" > "${ev}.tmp" && mv "${ev}.tmp" "${ev}"
