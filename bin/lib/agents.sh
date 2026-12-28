@@ -460,7 +460,7 @@ session_took() {
 }
 
 # PANE_DIR: per agent, a file kept by a pane check (internal/panecheck's Check, which status and wait
-# run): its pane's checksum, when status or wait first saw the pane so (epoch seconds), and the id of the logged stop its turn ended on (stop_id). It
+# run): its pane's checksum, when status or wait first saw the pane so (epoch seconds), and the id of the logged stop its turn ended on (internal/screen's StopID). It
 # moves with the agent when it retires (retire_agent), so its renamed pane logs nothing again, and goes
 # when a new agent takes its name.
 # shellcheck disable=SC2034 # binary_run (bin/lib/binary.sh) hands it to the binary, and lifecycle.sh reads it
