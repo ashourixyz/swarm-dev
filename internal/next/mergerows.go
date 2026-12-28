@@ -1,7 +1,7 @@
 package next
 
 // mergerows.go is status's awaiting-your-merge rows: bin/lib/board.sh's protected_holds,
-// dropped_lines_what and merge_rows, which _reader's protected-holds and merge-rows forms run
+// dropped_lines_what and merge_rows, which _reader's protected-holds form and next's rows read run
 // (cmd/swarm/next_reads_rows.go). merge_rows printed a row for every PR of an item in review; MergeRows
 // leaves out the PRs the swarm merges itself.
 

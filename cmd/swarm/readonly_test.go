@@ -20,7 +20,6 @@ var readOnlyBashArms = []string{
 	"_lead-reads",
 	"_mtime",
 	"_name",
-	"_next-reads",
 	"_pane",
 	"_restack-children",
 	"_target",

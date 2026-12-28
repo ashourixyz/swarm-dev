@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 # diff_fixtures_fix_reads.sh — tests/diff_run.sh's body fixture for bash's readers of the red-main log
-# (key_reds, red_mains and main_red) and the helpers CI output goes through (main_key, ci_data and
-# red_names_only), all in bin/lib/merge.sh, which run the binary's _key-reds, _red-mains, _main-red,
-# _main-key, _ci-data and _red-names-only (cmd/swarm/fix_reads.go). fx_fix_reads_body sources each tree's own
-# bin/lib and calls the six functions, so a tree whose functions are still bash is compared on every case, and
+# (key_reds, red_mains, and main_red where the tree still has it) and the helpers CI output goes through
+# (main_key, ci_data and red_names_only), all in bin/lib/merge.sh, which run the binary's _key-reds,
+# _red-mains, _main-red, _main-key, _ci-data and _red-names-only (cmd/swarm/fix_reads.go).
+# fx_fix_reads_body sources each tree's own bin/lib and calls the six functions, main_red's entry itself in a
+# tree without main_red, so a tree whose functions are still bash is compared on every case, and
 # tests/nopy_test.sh runs the binary_run lines themselves. It never runs swarm.sh, whose own start runs awk.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what
 # a fixture sets.
@@ -21,6 +22,7 @@ PROJECT_DIR="$2"; SWARM_HOME="$1"; BOARD="$2/docs"; STATE_DIR="$2/.swarm/state";
 for l in agents build board merge binary; do . "$1/bin/lib/$l.sh"; done
 die() { echo "swarm: $*" >&2; exit 1; }
 board_rel() { echo docs/; }
+declare -F main_red > /dev/null || main_red() { binary_run _main-red; }
 agent_name() { printf %s "$1"; }
 DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; BOARD_IN_REPO=1
 export SWARMDEV_BIN="$3"

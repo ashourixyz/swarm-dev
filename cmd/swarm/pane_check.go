@@ -227,7 +227,7 @@ type paneCheckReport struct {
 // holds them), herdr through paneCheckReport.
 func paneCheckHerdr(c *call, lookup lookupEnv) iface.AgentRunner {
 	h := paneCheckReport{AgentRunner: herdr.Runner{Group: true, Ctx: c.readCtx()}, store: c.store}
-	h.agents, h.listed = lookup(nextArmsAgentsEnv)
+	h.agents, h.listed = lookup(nextAgentsEnv)
 	h.window.End, _ = lookup(envReportEnd)
 	h.window.SkipFile, _ = lookup(envReportSkip)
 	return h
