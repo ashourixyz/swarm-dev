@@ -98,7 +98,7 @@ Either stop prints one line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
 `binary_exe` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
 When there is no such file, the command stops with `binary_find`'s line.
-In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` into `swarm` at the root when there is none there, or when a `.go` or `.txt` file under `cmd/` or `internal/`, or `go.mod` or `go.sum`, is newer than it.
+In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` into `swarm` at the root when there is none there, or when a `.go` or `.txt` file under `cmd/` or `internal/`, a setting file in `bin/settings/`, or `go.mod` or `go.sum`, is newer than it.
 It runs one `find` for that on each call.
 It builds into a file of its own beside `swarm` and renames it, so two calls at once never run half a file.
 With no go on PATH it stops in one line, and a failed build stops with Go's error and leaves the old binary unrun.
