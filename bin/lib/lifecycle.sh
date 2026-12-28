@@ -126,6 +126,11 @@ CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
 # shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 
+# init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
+# project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
+# The rule is the binary's (internal/initproject's Repo.Check, through cmd/swarm/init.go).
+init_check() { binary_run _init-check; }
+
 # wait --lead's own files and the lead's labelled workspaces (.swarm/lead/workspace, cmd/swarm/lead_rename.go),
 # kept out of STATE_DIR, whose files close reads as tab records.
 LEAD_DIR="${PROJECT_DIR}/.swarm/lead"

@@ -367,6 +367,11 @@ fi
 dispatch() {
   CALL_LINE="$*"
   cmd="${1:-}"; shift || true
+  # status gets its one argument, as its bash arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW
+  # (cmd/swarm/status_cmd.go).
+  # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
+  # with its marker, the _findings-goal arm below is never reached. merge gets what its release upgrade
+  # takes from bash (merge_frame).
   if is_ported "${cmd}"; then
     case "${cmd}" in
       # status gets its one argument, NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
@@ -378,10 +383,8 @@ dispatch() {
     binary_exec "${cmd}" "$@"
   fi
   case "${cmd}" in
-    # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
-    # record_incident it ran bare, under set -e.
-    _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
-    _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
+    # tell's _findings-goal (cmd/swarm/tell.go), which its bash ran bare, under set -e.
+    _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     # reconcile's (cmd/swarm/reconcile_arms.go): it runs bare, as its bash caller ran it, with no stdin.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug

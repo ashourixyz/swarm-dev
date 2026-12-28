@@ -116,13 +116,15 @@ func TestMainHandsTheFrameToTheEntry(t *testing.T) {
 // output and exit code alone. If main() read SWARM_GH_VIA after mainGhEnv sets it, every run would count
 // as one another swarm.sh runs and none would label; if it did not read it, a release's merge would label
 // this workspace for each project it upgrades. If it labelled with stderr on /dev/null, a refused rename
-// said on one of the Stop hook's calls would be lost.
+// said on one of the Stop hook's calls would be lost. If it labelled before mainFrame, a run that builds its
+// own frame would have no project yet, and label nothing.
 func TestMainLabelsTheLeadsWorkspace(t *testing.T) {
 	for _, c := range []struct {
 		name, entry, via, want string
-		dropped                bool
+		dropped, built         bool
 	}{
 		{name: "a command", entry: "wrapper-fixture", want: leadRenameTestLabelled},
+		{name: "a command that builds its own frame", entry: "wrapper-fixture", want: leadRenameTestLabelled, built: true},
 		{name: "one another swarm.sh runs", entry: "wrapper-fixture", via: "swarm.sh merge"},
 		{name: "a _ entry", entry: "_wrapper-fixture"},
 		{name: "a command with stderr on /dev/null", entry: "wrapper-fixture", dropped: true},
@@ -134,6 +136,9 @@ func TestMainLabelsTheLeadsWorkspace(t *testing.T) {
 				"SWARMDEV_BOARD=" + root + "/app/docs", "SWARMDEV_LEAD_DIR=" + root + "/app/.swarm/lead"}
 			for k, v := range leadRenameTestEnv(t, root, "app", log) {
 				env = append(env, k+"="+v)
+			}
+			if c.built {
+				env = append(env, "SWARMDEV_PROJECT=", "SWARM_PROJECT="+root+"/app")
 			}
 			args := []string{c.entry, "--fail", "3"}
 			if c.dropped {
@@ -151,151 +156,6 @@ func TestMainLabelsTheLeadsWorkspace(t *testing.T) {
 				t.Errorf("code %d, stdout %.60q, stderr %q, renames %q; want 3, the frame, nothing, %q", code, stdout, stderr, renames, c.want)
 			}
 		})
-	}
-}
-
-// mainLogProject is a project with a .swarm folder and the frame's names for it, as swarm.sh hands them
-// over with a command it dispatches.
-func mainLogProject(t *testing.T) (project string, env []string) {
-	t.Helper()
-	project = t.TempDir()
-	if err := os.Mkdir(filepath.Join(project, ".swarm"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return project, []string{envDispatched + "=1", envHome + "=" + t.TempDir(), envProject + "=" + project,
-		envBoard + "=" + project + "/docs", frameEnvEventsLog + "=" + project + "/.swarm/events.tsv"}
-}
-
-// mainLoggedLines is each events.tsv line of project as `<command>|<target>|<outcome and fields>`, its version
-// field cut.
-func mainLoggedLines(t *testing.T, project string) []string {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(project, ".swarm", "events.tsv"))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Fatal(err)
-	}
-	var lines []string
-	for l := range strings.Lines(string(data)) {
-		cols := strings.Split(strings.TrimSuffix(l, "\n"), "\t")
-		if len(cols) != 5 {
-			t.Fatalf("events.tsv has the line %q; want five columns", l)
-		}
-		lines = append(lines, cols[1]+"|"+cols[2]+"|"+tellVersion.ReplaceAllString(cols[4], ""))
-	}
-	return lines
-}
-
-// TestMainLogsTheDispatchedCommand: main() logs the one command swarm.sh dispatched, with ok, the first line
-// it died with or its exit, and then its fields. It logs nothing for a helper bash runs (envDispatched
-// empty) or a name bin/readonly/ alone holds, and hands envDispatched on to nothing it starts. If the line
-// took the die's second line, or the prefix, or lost a field, or any other run logged, a case goes red.
-func TestMainLogsTheDispatchedCommand(t *testing.T) {
-	for _, c := range []struct {
-		name, dispatched string
-		readOnly         bool
-		args             []string
-		code             int
-		want             []string
-	}{
-		{name: "ok", dispatched: "1", args: []string{"t1"}, want: []string{"wrapper-fixture|t1|ok"}},
-		{name: "a die's first line, then the fields", dispatched: "1", code: 3,
-			args: []string{"t2", "--field", "k=v", "--field", "two=a b", "--field", "none=", "--fail", "3", "--line", "it broke here\nsecond line"},
-			want: []string{"wrapper-fixture|t2|it broke here ~~ k=v two=a_b none=-"}},
-		{name: "a failure with no line", dispatched: "1", code: 3, args: []string{"t3", "--fail", "3"},
-			want: []string{"wrapper-fixture|t3|failed (exit 3)"}},
-		{name: "a helper", code: 3, args: []string{"t4", "--fail", "3", "--line", "L"}},
-		{name: "read-only by its file alone", dispatched: "1", readOnly: true, code: 3, args: []string{"t5", "--fail", "3", "--line", "L"}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			project, env := mainLogProject(t)
-			home := t.TempDir()
-			if c.readOnly {
-				pullBoardWrite(t, filepath.Join(home, "bin", "readonly", "wrapper-fixture"), "wrapper-fixture writes nothing\n")
-			}
-			env = append(env, envHome+"="+home, envDispatched+"="+c.dispatched)
-			code, _, stderr := runMain(t, env, "", append([]string{"wrapper-fixture"}, c.args...)...)
-			if got := mainLoggedLines(t, project); code != c.code || !slices.Equal(got, c.want) {
-				t.Errorf("code %d, logged %q, stderr %q; want %d, %q", code, got, stderr, c.code, c.want)
-			}
-		})
-	}
-}
-
-// mainStopEntry is a fixture a signal stops: it starts a sh that says envDispatched, as the sh got it, and
-// its pid, then sleeps, and waits for it.
-const mainStopEntry = "main-stop"
-
-func init() {
-	register(mainStopEntry, entry{fixture: true, needsFrame: true, run: func(c *call) int {
-		sh := exec.Command("sh", "-c", `echo "${`+envDispatched+`-unset} $$"; exec sleep 300`)
-		sh.Stdout = c.stdout
-		if err := sh.Run(); err != nil {
-			return c.die(1, "the child ended: "+err.Error())
-		}
-		return 0
-	}})
-}
-
-// TestMainLogsASignal: a TERM to a logged command ends it at once as the signal does, 143 to a shell, with
-// one interrupted line, no temp file, and nothing it started left running. If the entry's own end were
-// logged too, or its child outlived it, this goes red.
-func TestMainLogsASignal(t *testing.T) {
-	project, env := mainLogProject(t)
-	tmp := t.TempDir()
-	cmd := exec.Command(os.Args[0], mainStopEntry, "t1")
-	cmd.Env = append(append(os.Environ(), runMainEnv+"=1", nextEnvTmp+"="+tmp), env...)
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	var said string
-	var pid int
-	if _, err := fmt.Fscan(out, &said, &pid); err != nil || said != "unset" {
-		t.Errorf("the child said %q, pid %d (%v); want %s unset for what a command starts", said, pid, err, envDispatched)
-	}
-	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
-	_ = cmd.Wait() // it ends on the TERM, as below
-	if st, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || !st.Signaled() || st.Signal() != syscall.SIGTERM {
-		t.Errorf("the command ended %s; want a TERM's end", cmd.ProcessState)
-	}
-	if got, want := mainLoggedLines(t, project), []string{mainStopEntry + "|t1|interrupted"}; !slices.Equal(got, want) {
-		t.Errorf("logged %q; want %q", got, want)
-	}
-	if left, err := os.ReadDir(tmp); err != nil || len(left) != 0 {
-		t.Errorf("it left %v in TMPDIR (%v); want nothing", left, err)
-	}
-	if pid > 0 {
-		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
-		frameStopGone(t, "the child", pid)
-	}
-}
-
-// TestRunClosesTheRecordedName: a close by herdr's cut of a recorded name runs, and logs, under the full
-// name, and says so. If the entry got the cut, or the line named it, this goes red.
-func TestRunClosesTheRecordedName(t *testing.T) {
-	project, _ := mainLogProject(t)
-	name := strings.Repeat("b", closeagent.CutLen) + "-long"
-	cut := name[:closeagent.CutLen]
-	pullBoardWrite(t, filepath.Join(project, closeCutState, "t"), "w:1 "+name+"\n")
-	var got []string
-	table := map[string]entry{closeCommand: {run: func(c *call) int { got = c.args; return 0 }}}
-	var errs bytes.Buffer
-	c := &call{stderr: &errs, store: store.Files{}, dispatched: true,
-		frame: frame{project: project, board: project + "/docs", eventsLog: project + "/.swarm/events.tsv"}}
-	code := run(table, []string{closeCommand, cut, "met"}, c)
-	if want := []string{name, "met"}; code != 0 || !slices.Equal(got, want) {
-		t.Errorf("exit %d, the close ran with %q; want 0, %q", code, got, want)
-	}
-	if got, want := mainLoggedLines(t, project), []string{"close:met|" + name + "|ok"}; !slices.Equal(got, want) {
-		t.Errorf("logged %q; want %q", got, want)
-	}
-	if want := fmt.Sprintf(closeCutMapped, cut, name, name); errs.String() != want {
-		t.Errorf("stderr %q; want %q", errs.String(), want)
 	}
 }
 

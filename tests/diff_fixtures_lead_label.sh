@@ -88,7 +88,7 @@ fx_lead_label_recorded() {
 # The body, a case at a time, each case's exit code and record printed, then LEADLABEL_DONE, which FX_EXPECT
 # names: a fresh label beside a record with a workspace herdr dropped and one it lists, a conductor's
 # label, another lead's, a refused rename and a refused tab. The command is
-# `config board_dir`, its stdout dropped. An older tree, whose binary runs _lead-rename, labels in that entry of
+# `config board_dir`, its stdout dropped. An older tree, with bin/ported/_lead-rename, labels in that entry of
 # its binary alone (v0.49.0 to v0.49.1), so it runs that one.
 fx_lead_label_body() {
   local entry="config board_dir" cases=(fresh conductor other refused tab)

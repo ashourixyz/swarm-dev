@@ -20,8 +20,8 @@ import (
 
 // closeTestSwarm is a bin/swarm.sh that logs each call to calls beside it, its arguments joined by |,
 // then answers as the arm would: _step-up exits the number in ladder (1, a refusal, with none),
-// _review-pass fails (not reviewed), _api-stopped passes (a turn stopped on an API error), and
-// _conduct-epic prints the name without conduct-. Every other arm prints nothing and exits 0.
+// _review-pass fails (not reviewed), and _conduct-epic prints the name without conduct-. Every other arm
+// prints nothing and exits 0.
 const closeTestSwarm = `#!/usr/bin/env bash
 d="$(dirname "$0")"
 (IFS='|'; printf '%s\n' "$*") >> "$d/calls"
@@ -33,10 +33,14 @@ esac
 exit 0
 `
 
-// closeTestHerdr is a herdr whose agent list holds conduct-x on pane w1:p1; every other call fails.
+// closeTestHerdr is a herdr whose agent list holds conduct-x, done, on pane w1:p1, which it reads as
+// ended on an API error; it logs each pane read to reads beside it, and every other call fails.
 const closeTestHerdr = `#!/usr/bin/env bash
-[[ "$1 $2" == "agent list" ]] || exit 1
-echo '{"result":{"agents":[{"name":"conduct-x","pane_id":"w1:p1","agent_status":"working"}]}}'
+case "$1 $2" in
+  "agent list") echo '{"result":{"agents":[{"name":"conduct-x","pane_id":"w1:p1","agent_status":"done"}]}}' ;;
+  "agent read") echo "$3" >> "$(dirname "$0")/reads"; [[ "$3" != w1:p1 ]] || echo '⏺ API Error: 529 Overloaded' ;;
+  *) exit 1 ;;
+esac
 `
 
 // closeTestGh is a gh that fails every call, so heads_green reads no head.
@@ -54,6 +58,7 @@ const (
 type closeTestFx struct {
 	t          *testing.T
 	proj, home string
+	bin        string // the herdr and gh stubs' folder
 	out, err   bytes.Buffer
 	c          *call
 	// What the fakes answer.
@@ -74,6 +79,7 @@ func closeTestSetup(t *testing.T) *closeTestFx {
 	t.Helper()
 	f := &closeTestFx{t: t, proj: t.TempDir(), home: t.TempDir()}
 	bin := t.TempDir()
+	f.bin = bin
 	closeTestWrite(t, filepath.Join(f.home, "bin", "swarm.sh"), closeTestSwarm)
 	closeTestWrite(t, filepath.Join(bin, "herdr"), closeTestHerdr)
 	closeTestWrite(t, filepath.Join(bin, "gh"), closeTestGh)
@@ -84,7 +90,8 @@ func closeTestSetup(t *testing.T) *closeTestFx {
 		agentsLog: f.proj + "/.swarm/agents.tsv", claudeProjects: f.proj + "/claude", agentNameMax: "32",
 		settings: []setting{{key: closeGoalKey, value: closeGoalOff}},
 		env: map[string]string{agentHerdrEnv: "1", frameEnvStepUpPartway: "4", frameEnvStepUpBusy: "5",
-			frameEnvLeadDir: f.proj + "/.swarm/lead"},
+			frameEnvLeadDir: f.proj + "/.swarm/lead", frameEnvStateDir: f.proj + "/.swarm/state",
+			frameEnvPaneDir: f.proj + "/.swarm/panes"},
 	}}
 	return f
 }
@@ -139,6 +146,21 @@ func (f *closeTestFx) builds() closeagent.Builds {
 			}
 			return nil
 		},
+	}
+}
+
+// wantIncident fails the test unless events.tsv holds one incident line, on slug with outcome and slug=.
+func (f *closeTestFx) wantIncident(slug, outcome string) {
+	f.t.Helper()
+	log, _ := os.ReadFile(f.c.frame.eventsLog)
+	var got []string
+	for line := range strings.Lines(string(log)) {
+		if cols := strings.Split(strings.TrimSuffix(line, "\n"), "\t"); len(cols) == 5 && cols[1] == "incident" {
+			got = append(got, cols[2]+"|"+cols[4])
+		}
+	}
+	if want := slug + "|" + outcome + " ~~ slug=" + slug; len(got) != 1 || got[0] != want {
+		f.t.Errorf("events.tsv's incidents are %q; want only %q", got, want)
 	}
 }
 
@@ -250,11 +272,9 @@ func TestCloseCountsAndClearsAFailedBuild(t *testing.T) {
 	if code := f.close("s", "met"); code != 0 {
 		t.Fatalf("close s met exited %d; stderr %q", code, f.err.String())
 	}
-	want := strings.Join([]string{
-		"_record-incident|s|idle-no-pr: closed (met) with no open or merged PR on story/s|s",
-	}, "\n") + "\n"
-	if f.calls() != want {
-		t.Errorf("swarm.sh was given:\n%s\nwant:\n%s", f.calls(), want)
+	f.wantIncident("s", "idle-no-pr: closed (met) with no open or merged PR on story/s")
+	if f.calls() != "" {
+		t.Errorf("swarm.sh was given:\n%s\nwant nothing", f.calls())
 	}
 	if len(f.clears) != 1 || f.clears[0] != "attempt 1 at s failed" {
 		t.Errorf("close s met cleared %q; want [attempt 1 at s failed]", f.clears)
@@ -333,9 +353,9 @@ func TestCloseAllReachesThePanes(t *testing.T) {
 }
 
 // A conductor's close reads its state (Busy) and shuts its pane over one panes call. Idle, it closes;
-// busy, its pane from herdr's list goes to `_api-stopped`, whose stop lets it close too.
+// busy, its pane from herdr's list is read, and the API error its turn ended on lets it close too.
 func TestCloseConductorReadsThePanesOnce(t *testing.T) {
-	for _, state := range []string{"idle", "busy"} {
+	for state, want := range map[string]string{"idle": "", "busy": "w1:p1\n"} {
 		f := closeTestSetup(t)
 		f.session = state
 		closeTestWrite(t, f.proj+"/.swarm/state/x", "w1:p1 conduct-x\n")
@@ -345,10 +365,19 @@ func TestCloseConductorReadsThePanesOnce(t *testing.T) {
 		if len(f.alls) != 1 || len(f.sessions) != 1 || len(f.shuts) != 1 {
 			t.Errorf("%s: panes called %d times, Session %v, Shut %v; want once each", state, len(f.alls), f.sessions, f.shuts)
 		}
-		stopped := strings.Contains(f.calls(), "_api-stopped|conduct-x|w1:p1\n")
-		if stopped != (state == "busy") {
-			t.Errorf("%s: swarm.sh was given %q; want _api-stopped with herdr's pane only when busy", state, f.calls())
+		if reads, _ := os.ReadFile(f.bin + "/reads"); string(reads) != want {
+			t.Errorf("%s: herdr read the panes %q; want %q", state, reads, want)
 		}
+	}
+}
+
+// If a close took a busy conductor herdr does not list as stopped on an API error, or read a pane for it,
+// this goes red.
+func TestCloseBusyConductorWithNoPaneIsNotStopped(t *testing.T) {
+	f := closeTestSetup(t)
+	stopped := (&closeWire{c: f.c}).apiStopped("conduct-y")
+	if reads, _ := os.ReadFile(f.bin + "/reads"); stopped || len(reads) != 0 || f.err.Len() != 0 {
+		t.Errorf("apiStopped = %v after pane reads %q, stderr %q; want false, no read and nothing", stopped, reads, f.err.String())
 	}
 }
 
@@ -443,10 +472,7 @@ func TestCloseIncidentPassesTheSlug(t *testing.T) {
 	if code := f.close(name); code != 0 {
 		t.Fatalf("close exited %d; stderr %q", code, f.err.String())
 	}
-	want := "_record-incident|" + name + "|idle-no-pr: closed (no cause) with no open or merged PR on story/" + name + "|" + name + "\n"
-	if !strings.HasPrefix(f.calls(), want) {
-		t.Errorf("swarm.sh was given:\n%s\nwant it to start %q", f.calls(), want)
-	}
+	f.wantIncident(name, "idle-no-pr: closed (no cause) with no open or merged PR on story/"+name)
 }
 
 // If the close read a git that failed or could not start as a project with no origin, it would skip the

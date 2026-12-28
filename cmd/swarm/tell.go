@@ -233,7 +233,7 @@ func (w *tellWire) reads(list []byte, pane string) tells.Reads {
 		},
 		// Bounded at TELL_HERDR_WAIT; a run cut there reads as no stop, as pane_text's empty text gives.
 		APIStopped: func(name, pane string) bool {
-			return c.bridgeFor(tells.HerdrWait, io.Discard, "_api-stopped", name, pane) == 0
+			return paneCheckAPIStopped(c, tells.HerdrWait, name, pane)
 		},
 		Session: func(name string) string { return s.SessionID(c.frame.agentsLog, name) },
 		// turn_over: the session's log (no archive) ends on a reply that ended the turn.
@@ -618,10 +618,8 @@ func (w *tellWire) send(d tell.Delivery) error {
 			}
 			return id, nil
 		},
-		Report: w.runner.ReportAgentWithin,
-		Incident: func(name, outcome string) {
-			_ = c.swarm(c.stdout, "_record-incident", name, outcome)
-		},
+		Report:      w.runner.ReportAgentWithin,
+		Incident:    func(name, outcome string) { paneCheckIncident(c, name, outcome, "") },
 		RoundFields: func() { w.fields = append(w.fields, tellrounds.RoundFields(w.round)...) },
 	}
 	return telldeliver.Deliver(deps, telldeliver.Args{Name: d.Name, Kind: d.Kind, Pane: d.Pane, Target: d.QPane})

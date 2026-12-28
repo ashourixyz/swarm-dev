@@ -165,6 +165,25 @@ func TestTellCheckDeliversOnceIdle(t *testing.T) {
 	}
 }
 
+// If the check stops reading a busy builder whose turn ended on an API error as idle, its tell is never
+// sent, and this goes red at the run's bound.
+func TestTellCheckDeliversOnAnAPIStop(t *testing.T) {
+	w := tellCheckTestSetup(t, tellCheckTestTell)
+	stubs := filepath.Join(filepath.Dir(w.home), "stubs")
+	writeExecutable(t, filepath.Join(stubs, "herdr"), "#!/bin/sh\ncase \"$1 $2\" in\n  'agent list') echo '"+tellCheckTestList+
+		"' ;;\n  'agent read') echo '⏺ API Error: 529 Overloaded' ;;\n  *) exit 1 ;;\nesac\n")
+	writeExecutable(t, filepath.Join(stubs, "claude"), "#!/bin/sh\necho '[{\"sessionId\":\"sess-x\",\"status\":\"busy\"}]'\n")
+	tellCheckTestMust(t, os.WriteFile(filepath.Join(w.project, ".swarm", "agents.tsv"),
+		[]byte("2026-10-18\tcode\tbuild-x\tclaude\topus\thigh\tsess-x\n"), 0o600), "agents.tsv")
+	w.queueNudge(t, "77.1")
+	if code, _, stderr := w.run(t, tellCheckEntry, "build-x", "77.1"); code != 0 {
+		t.Fatalf("the check exited %d: %q", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(w.home, "bin", "record")); err != nil {
+		t.Errorf("the check sent no tell: %v", err)
+	}
+}
+
 // tellCheckTestRefused is a swarm.sh whose tell counts its runs and fails before it claims the tell,
 // with two swarm: lines on stderr.
 const tellCheckTestRefused = `#!/usr/bin/env bash

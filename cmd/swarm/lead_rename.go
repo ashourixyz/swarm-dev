@@ -32,7 +32,8 @@ const (
 // no number of seconds is said on stderr and labels nothing. The label is no part of the user's command,
 // so nothing herdr does fails it. Each herdr runs in a process group of its own, which a cut kills whole.
 // A TERM, HUP or INT kills it too, records nothing and ends the run through exit with 128+N. One the run
-// started with ignored stays ignored (signalsWaitCatch), but for status: there all three are
+// started with ignored stays ignored (signalsWaitCatch), but for status, which bin/lib/binary.sh's
+// binary_relay starts as a background job, INT ignored, and sends each INT on to: there all three are
 // caught (signalsReportCatch), as status catches them. Started with SIGINT ignored, the run ignores
 // SIGQUIT too from here on (signalsJobQuit), so herdr runs as in a background job of bash's.
 func leadRename(c *call, args []string, repo iface.Repo, exit func(int)) {

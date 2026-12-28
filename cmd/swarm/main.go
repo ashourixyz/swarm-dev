@@ -48,14 +48,10 @@ func main() {
 	if code := mainFrame(entries, args, c); code != 0 {
 		os.Exit(code)
 	}
+	// Read before mainGhEnv sets it: one already set says another swarm.sh runs this one, such as the
+	// upgrade a release's merge runs for each project with agents.
+	nested := os.Getenv(agentenv.SwarmGhVia) != ""
 	mainGhEnv(args, c.frame)
-	// Before the label and the log, as a project found from a subdirectory is that subdirectory, and a
-	// refused init must write nothing there.
-	if len(args) > 0 && args[0] == initEntry && c.frame.project != "" {
-		if code := initCheck(c); code != 0 {
-			os.Exit(code)
-		}
-	}
 	if !nested && !leadRenameDropped(c.store) {
 		leadRename(c, args, git.Repo{}, os.Exit)
 	}

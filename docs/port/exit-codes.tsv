@@ -18,8 +18,6 @@ _agent-env-names	0	printed agent_env's names this session has, and the ones Foun
 _agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
 _agent-info	0	printed herdr agent get's status and completion_seq, - for each it lacks	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
 _agent-info	2	not one argument; says so	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
-_api-stopped	0	the agent's turn ended on an API Error (api-error or model-error) and herdr reads it done or idle	bin/lib/agents.sh:api_stopped	tests/tell_arms_test.sh
-_api-stopped	1	no such stop on its pane, or herdr reads the agent busy	bin/lib/agents.sh:stop_kind	tests/tell_arms_test.sh
 _agent-fields	0	printed the agent's slug= and role= fields, or an empty line for neither	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_records_test.go
 _agent-fields	1	stdout cannot take the fields; says so	cmd/swarm/close_records.go:runAgentFields	none
 _agent-fields	2	other than one or two arguments, or a frame without the backlog conductor's name; says so	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_entries_test.go
@@ -281,7 +279,6 @@ _ready-tell	0	told each running conductor of the stories the board PR made ready
 _ready-tell	1	a note could not be written to the temp folder; says so, and that note was not sent	cmd/swarm/ready_tell.go:readyTellCmd	none
 _ready-tell	2	not [--pid <pid>] <url> <oid> <files> <before> <prev>, one of <url>, <oid> or <prev> empty, or a frame it cannot read; says so and runs no reconcile	cmd/swarm/ready_tell.go:readyTellCmd	cmd/swarm/ready_tell_test.go
 _ready-tell	143	a TERM (129 a HUP, 130 an INT) stopped its reconcile, which freed its lock; nothing more is told	cmd/swarm/ready_tell.go:readyTellCmd	none
-_record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
 _red-mains	0	printed each base events.tsv says is red, oldest first; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
 _red-mains	1	events.tsv is there and cannot be read, or stdout could not take the lines; says why	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
 _red-mains	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go

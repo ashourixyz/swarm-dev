@@ -13,7 +13,7 @@
 # escalate_ladder set. Then, with swarm.sh close run for real and gh a stub too, a close that ends a stuck builder's build with no open or
 # merged PR writes one idle-no-pr line (its waits none), and none for a stalled, paused, cleared-on-error or
 # impossible close or a build with an open PR. The close's and the login's lines carry the builder's
-# slug= and role= (agent_fields, whose cases come next: a review agent, a conductor, a retired -done2
+# slug= and role= (_agent-fields, whose cases come next: a review agent, a conductor, a retired -done2
 # name, a name with no agents.tsv line and one cut at 32 characters). With escalate_ladder set, a wait --stall that
 # steps a stalled builder up for real prints step-up's lines, then the longest-running line with its PID
 # warning, and one while another step-up holds the story's lock prints the busy line, then that line as read. Then flow's incidents section over

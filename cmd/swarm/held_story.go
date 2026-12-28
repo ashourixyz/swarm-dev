@@ -66,7 +66,7 @@ func heldStoryRun(c *call) int {
 // heldStoryHold is leadblock.Held over w, its held line in c's events.tsv and the line it gives on
 // c.stdout. It runs with TERM, HUP and INT held (holdStops), so a signal never leaves kind: lead
 // without escalated_from: or held_for:. One that came then ends the run once the hold is done: it gives a
-// closeArmError with no line and exit 128+N, which close ends on as on an arm's exit. Held's error it
+// closeArmError with exit 128+N, which close ends on. Held's error it
 // gives as it is.
 func heldStoryHold(c *call, w frontmatter.Writer, slug, cause, prs string) error {
 	// record_event never fails the hold.
