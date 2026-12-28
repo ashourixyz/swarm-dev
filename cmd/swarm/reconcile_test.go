@@ -215,15 +215,16 @@ func TestReconcileGivesTheWaiterThePid(t *testing.T) {
 `)
 	f.c.frame.agentsLog = f.proj + "/.swarm/agents.tsv"
 	f.c.frame.env[agentHerdrEnv], f.c.frame.env[closePanesPaneVar] = "1", "w:1"
+	f.c.frame.env[frameEnvClosingDir], f.c.frame.env[frameEnvCloseIdleSeconds] = f.proj+"/.swarm/closing", "1200"
 	for name, text := range map[string]string{"agents.tsv": "2026-12-01\treview\treview-s\tclaude\tsonnet\thigh\t-\n", "state/s": "w:1 review-s\n"} {
 		if err := os.WriteFile(f.proj+"/.swarm/"+name, []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	code := reconcileCmd(f.c)
-	calls, err := os.ReadFile(filepath.Join(bin, "calls"))
-	if want := "_close-idle-start review-s w:1 4321\n"; code != 0 || err != nil || !strings.Contains(string(calls), want) {
-		t.Errorf("exit %d, swarm.sh calls %q (%v), stderr %q; want 0 and the call %q", code, calls, err, f.err.String(), want)
+	const want = "_close-when-idle review-s w:1 4321\n"
+	if calls := reconcileArmsWaiterLog(filepath.Join(bin, "calls"), want); code != 0 || !strings.Contains(calls, want) {
+		t.Errorf("exit %d, swarm.sh calls %q, stderr %q; want 0 and the call %q", code, calls, f.err.String(), want)
 	}
 }
 

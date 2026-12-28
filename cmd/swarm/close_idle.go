@@ -25,11 +25,11 @@ const closeIdleDone = "done"
 // HERDR_LIST_WAIT (bin/lib/merge.sh) bounds a list; bash's waiter read both with no bound.
 const closeIdleWait = 30 * time.Second
 
-// runCloseWhenIdle is `_close-when-idle <name> <pane> <pid>`, close_when_idle's waiter
-// (bin/lib/lifecycle.sh): require_herdr's die outside a herdr pane, then idleclose.Wait over args,
+// runCloseWhenIdle is `_close-when-idle <name> <pane> <pid>`, the waiter idleclose.Start starts
+// (reconcile_arms.go): require_herdr's die outside a herdr pane, then idleclose.Wait over args,
 // each missing one empty and any past the third ignored, closing with closers. Its log is stdout, as
-// close_when_idle sends the waiter's to CLOSING_DIR/<name>.log. The pid the waiter's pid file must
-// hold is its parent's: binary_run runs the binary as a job of the swarm.sh whose pid close_when_idle
+// Start sends the waiter's to CLOSING_DIR/<name>.log. The pid the waiter's pid file must
+// hold is its parent's: binary_run runs the binary as a job of the swarm.sh whose pid Start
 // wrote there, and sends it each TERM, HUP and INT that pid gets (BINARY_RELAY_ENTRIES in
 // bin/lib/binary.sh). Wait's usage die, and a die in ClosePane, exit 1 as die() does; a frame
 // without the close fields exits exitUsage.

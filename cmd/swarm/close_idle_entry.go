@@ -1,7 +1,7 @@
 package main
 
 func init() {
-	// bash's close_when_idle (bin/lib/lifecycle.sh) starts it detached, through bin/swarm.sh.
+	// reconcileArmsCloseIdleStart (reconcile_arms.go) starts it detached, through bin/swarm.sh.
 	register("_close-when-idle", entry{needsFrame: true, run: closeIdleEntry})
 }
 
