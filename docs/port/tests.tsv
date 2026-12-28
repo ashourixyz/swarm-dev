@@ -100,7 +100,7 @@ tests/finished_test.sh	py	rewrite-from-outside		helpers-panes
 tests/flow_review_loops_test.sh	py	rewrite-from-outside		helpers-flow-reviews
 tests/flow_run_times_test.sh	python3-stub	rewrite-from-outside		bash-retired
 tests/flow_sections_test.sh	text	rewrite-from-outside	a Go test shows a section dropped in with no .py file runs under its heading, in name order, in place of diffing a copy of bin/	helpers-shared
-tests/flow_test.sh	py	rewrite-from-outside		helpers-shared
+tests/flow_test.sh		rewrite-from-outside		helpers-shared
 tests/flow_totals_test.sh	py	rewrite-from-outside		helpers-flow-reviews
 tests/gh_calls_test.sh		rewrite-from-outside		port-reports
 tests/guard_binary_there_test.sh	lib	rewrite-from-outside		bash-retired
@@ -115,7 +115,7 @@ tests/lead_queue_wait_test.sh	lib	rewrite-from-outside		port-step-up
 tests/lead_stop_test.sh	text	rewrite-from-outside	TestName in internal/leadstop/name_test.go runs the name drift check case for case, each name recorded from v0.40.0's hook's name(), in place of the one the test pulled out of hooks/lead-stop.sh	port-hooks
 tests/lib_path_test.sh	py,text	rewrite-from-outside	retired-with: helpers-panes	helpers-panes
 tests/lint_test.sh	py,text	rewrite-from-outside	go-layers' CI check fails any package but the clock reading the time, as scripts/lint's python-clock rule does for bin/lib/*.py	go-layers
-tests/log_finding_test.sh	py	rewrite-from-outside		helpers-shared
+tests/log_finding_test.sh		rewrite-from-outside		helpers-shared
 tests/loose_match_test.sh	text	rewrite-from-outside	a Go check fails a regexp built from a variable that is not passed through regexp.QuoteMeta	first-port
 tests/merge_admin_test.sh		rewrite-from-outside		port-merge
 tests/merge_base_accept_test.sh		rewrite-from-outside		port-merge
@@ -143,7 +143,7 @@ tests/merge_rules_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-shar
 tests/merge_rules_who_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/merge_test.sh		rewrite-from-outside	a Go test checks the release-grant refusal's message (readerReleaseNoGrant in cmd/swarm/reader_release_test.go); the test drives that refusal through swarm.sh merge --release, no longer grepping internal/release/check.go	port-merge
 tests/merge_waiter_test.sh		rewrite-from-outside		port-merge
-tests/model_fit_test.sh	py	rewrite-from-outside		helpers-shared
+tests/model_fit_test.sh		rewrite-from-outside		helpers-shared
 tests/next_agents_test.sh		rewrite-from-outside		port-story
 tests/next_release_test.sh	text	rewrite-from-outside	nothing to keep: the file it reads is .claude-plugin/plugin.json, through ${SWARM%/bin/swarm.sh}, not one under bin/	port-story
 tests/next_test.sh	text	rewrite-from-outside	nothing to keep: it reads commands/*.md, not a file under bin/, since its reply-sentence check moved to tests/next_agents_test.sh in #1374	port-story

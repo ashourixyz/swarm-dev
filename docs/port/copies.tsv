@@ -8,6 +8,8 @@
 #   script  bash that runs bin/lib/<module>.py by its path with python3. <file>:<function>.
 #   test    a tests/*.sh with an inline python3 -c or heredoc site that imports it, or that runs
 #           bin/lib/<module>.py by its path with python3. The file.
+#   kept    none of those is left, but Go compare tests still run the module, so its file stays. The slug of
+#           the story that deletes it.
 # An import is `import X` or `from X import`, as Python's parser finds it. A module's own imports are its own py rows.
 # A site or script line in a comment, or inside another heredoc's body (text written to a file), is not counted.
 # tests/port_copies_test.sh states the rule in full and fails on an importer with no row, a row whose
@@ -27,9 +29,6 @@ events_outcome	tests/intervene_test.sh	test
 events_outcome	tests/merge_rules_gates_test.sh	test
 events_outcome	tests/watch_opened_test.sh	test
 gh_cache	bin/lib/report.py	py
-gh_cache	tests/flow_test.sh	test
-report	tests/flow_test.sh	test
-report	tests/log_finding_test.sh	test
-report	tests/model_fit_test.sh	test
+report	retired-python-gone	kept
 touches_rows	tests/diff_fixtures_touches_rows.sh	test
 touches_rows	tests/events_tail_flow_test.sh	test
