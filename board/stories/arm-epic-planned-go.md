@@ -4,7 +4,7 @@ status: ready
 epic: port-frame
 port: true
 depends_on: []
-touches: [cmd/swarm/unblock_scan.go:epic-planned, internal/boardstate/planned.go, internal/boardstate/planned_test.go, bin/swarm.sh:dispatch _epic-planned, bin/lib/board.sh:epic_planned]
+touches: [cmd/swarm/unblock_scan.go:epic-planned, internal/boardstate/planned.go, internal/boardstate/planned_test.go, bin/swarm.sh:dispatch _epic-planned, bin/lib/board.sh:epic_planned, "tests/after_key_test.sh:arm-epic-planned-go cases", "tests/diff_fixtures_unblock_scan.sh:arm-epic-planned-go cases", "tests/events_test.sh:arm-epic-planned-go cases", "tests/swarm_commands.sh:arm-epic-planned-go cases"]
 estimate_lines: 160
 easy: false
 ---

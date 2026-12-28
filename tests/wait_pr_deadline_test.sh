@@ -195,17 +195,15 @@ check "wait-pr logs nothing" test ! -s "${P}/.swarm/events.tsv"
 
 # --- first-green: the first green wait on a story PR logs `first-green <slug>` with the head SHA, once per PR.
 EV="${P}/.swarm/events.tsv"
-# ev_rows <command> <key> — each events.tsv line for <command>: its target, outcome() and the field <key>,
-# |-separated, read with bin/lib/events_outcome.py.
-ev_rows() {
-  python3 -I -c '
-import sys; sys.path.insert(0, sys.argv[1]); from events_outcome import fields, outcome
-for l in open(sys.argv[2], encoding="utf-8"):
-    r = l.rstrip("\n").split("\t")
-    if len(r) == 5 and r[1] == sys.argv[3]: print("|".join([r[2], outcome(r), fields(r).get(sys.argv[4], "")]))' \
-    "${SWARM%/*}/lib" "${EV}" "$1" "$2" 2>/dev/null || true
+# greens — each first-green line in events.tsv as "target|outcome|sha": column 5 up to its first " ~~ ",
+# then the sha= field after it. Nothing when events.tsv cannot be read.
+greens() {
+  awk -F'\t' 'NF == 5 && $2 == "first-green" {
+    i = index($5, " ~~ "); tail = i ? " " substr($5, i + 4) : ""
+    sub(/ ~~ .*/, "", $5)
+    print $3 "|" $5 "|" (match(tail, / sha=[^ ]*/) ? substr(tail, RSTART + 5, RLENGTH - 5) : "")
+  }' "${EV}" 2>/dev/null || true
 }
-greens() { ev_rows first-green sha; }
 fresh; echo story/s1 > "${FX}/ref"; checks "${FX}/checks" "$(run test completed failure)"; wait_pr
 is "a red wait on a story PR: exits 1" 1 "${rc}"
 is "a red wait on a story PR: logs no first-green" "" "$(greens)"
