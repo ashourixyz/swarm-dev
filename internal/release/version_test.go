@@ -7,19 +7,15 @@ import (
 )
 
 // versionJSON holds version_gt's and stage_of's cases, each want recorded from bin/lib/board.sh
-// under bash 3.2 with swarm.sh's set -euo pipefail. bash_compare_test.go checks every want against
-// the bash while the bash is there; this test needs none.
+// under bash 3.2 with swarm.sh's set -euo pipefail.
 const versionJSON = "testdata/version.json"
 
-// versionCase is one VersionGT case: a above b gives want. Bash, when set, is the one bash version
-// whose version_gt gives want; the others answer otherwise, so bash_compare_test.go passes the case
-// over on them.
+// versionCase is one VersionGT case: a above b gives want.
 type versionCase struct {
 	A    string `json:"a"`
 	B    string `json:"b"`
 	Want bool   `json:"want"`
 	Why  string `json:"why"`
-	Bash string `json:"bash,omitempty"`
 }
 
 // stageCase is one StageOf case: in gives want.
