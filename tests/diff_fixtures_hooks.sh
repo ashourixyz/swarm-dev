@@ -82,8 +82,8 @@ fx_hook_state_working() { hook_agent; hook_run agent-state.sh "$(hook_event User
 fx_hook_state_idle() { hook_agent; hook_run agent-state.sh "$(hook_event Stop)" idle; }
 
 # user-caught-reminder.sh prints its line in the lead's session and nothing in an agent's. In a tree with
-# _lead-project's marker the lead's fixture first runs binary_path, as hook_lead does: lead-session.sh's
-# lead_project asks the binary, a git checkout's <tree>/swarm or the SWARMDEV_BIN diff_run.sh passes on.
+# _lead-project's marker the lead's fixture first runs binary_path, as hook_lead does: the hook
+# asks the binary, a git checkout's <tree>/swarm or the SWARMDEV_BIN diff_run.sh passes on.
 fx_hook_caught_lead() {
   hook_project
   if tree_runs "${TREE}" _lead-project; then

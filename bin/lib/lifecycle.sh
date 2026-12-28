@@ -81,7 +81,9 @@ TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 # STEP_UP_PARTWAY: step-up's exit status when it failed after closing the builder, and only then.
 # STEP_UP_BUSY: the ladder step's (internal/stepup's LadderStep) when another step-up of the story, or a restart, holds its lock: it may be
 # starting the next builder, so the caller touches nothing.
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 STEP_UP_PARTWAY=4
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 STEP_UP_BUSY=5
 
 # restart_build <slug> check — the check bash's upgrade_one ran before it stopped a builder with no session to
@@ -131,9 +133,13 @@ pane_closed() { binary_run _pane-closed "$@"; }
 # before it leaves the pane open (under 30 minutes, so a stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
 # first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
 # CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_CMD_SECONDS=1200
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+# shellcheck disable=SC2034 # binary_run hands it to the binary
 CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 
 # init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
@@ -141,43 +147,11 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 # The rule is the binary's (internal/initproject's Repo.Check, through cmd/swarm/init.go).
 init_check() { binary_run _init-check; }
 
-# wait --lead's own files and lead_rename's record, kept out of STATE_DIR, whose files close reads
-# as tab records.
+# wait --lead's own files and the lead's labelled workspaces (.swarm/lead/workspace, cmd/swarm/lead_rename.go),
+# kept out of STATE_DIR, whose files close reads as tab records.
 LEAD_DIR="${PROJECT_DIR}/.swarm/lead"
 # shellcheck disable=SC2034 # board.sh reads it
 LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protected hold names, read by the last heads pass (_lead-heads)
-LEAD_WORKSPACE="${LEAD_DIR}/workspace"   # "<herdr workspace id>\t<its label, refused or kept>[\t<note>]" per line (lead_rename)
-
-# The plugin ships hooks/ beside bin/; a copy of bin/ alone (a test's stand-in plugin) has no lead.
-# shellcheck source=hooks/lead-session.sh
-[[ ! -f "${SWARM_HOME}/hooks/lead-session.sh" ]] || source "${SWARM_HOME}/hooks/lead-session.sh"
-
-# lead_caller — true when the lead's own session runs this command, as hooks/lead-session.sh's
-# lead_project tells it: no agent's environment (SWARM_AGENT, SWARM_GH_CALLER), a cwd outside any
-# worktree, and a swarm project. False without the hook. No bash calls it any more: _lead-rename asks in Go.
-lead_caller() { declare -F lead_project > /dev/null && lead_project "${PWD}" > /dev/null; }
-
-# lead_rename — the lead's first command in a herdr workspace labels that workspace and its tab
-# `swarm-lead · <project_label>` and adds the workspace to LEAD_WORKSPACE, so a later command from any
-# workspace there sends herdr nothing. It sends nothing outside herdr, without herdr's socket
-# (HERDR_SOCKET_PATH, which the tests drop), from a swarm.sh another one runs (NESTED_CALL: a release's
-# merge runs upgrade for each project with agents), or with stderr going to /dev/null (the Stop hook's
-# calls, through within: a refusal said there is lost). It runs before every command, so these guards
-# start no process, and the record is read before the binary runs. The binary's _lead-rename
-# (cmd/swarm/lead_rename.go, internal/leadlabel) does the rest: it acts only for this project's lead,
-# picks the label, sends herdr the renames and writes the record. A label is no part of the user's
-# command, so a binary that fails here stops nothing; one a signal ended (128+N) stops the command.
-lead_rename() {
-  local ws="${HERDR_WORKSPACE_ID:-}" id
-  [[ "${HERDR_ENV:-}" == 1 && -n "${ws}" && -z "${NESTED_CALL}" && -S "${HERDR_SOCKET_PATH:-}" ]] || return 0
-  [[ ! /dev/stderr -ef /dev/null ]] || return 0
-  if [[ -f "${LEAD_WORKSPACE}" ]]; then
-    while IFS=$'\t' read -r id _; do
-      [[ "${id}" != "${ws}" ]] || return 0
-    done < "${LEAD_WORKSPACE}"
-  fi
-  binary_run _lead-rename || { id=$?; (( id <= 128 )) || exit "${id}"; }
-}
 
 # The heads pass and the lead queue's review items run the binary (cmd/swarm/lead_heads.go, the rules in
 # internal/prqueue). Each function below is one of its entries under its bash name. wait --lead runs them
@@ -378,6 +352,7 @@ restack_children() {
 # line and drops it once a read finds the agent's pane out of manual mode; swarm.sh restart
 # starts a marked builder in a fresh session (internal/restart's ManualMarked), since a resumed one
 # comes back in manual mode, and drops the mark. binary_run hands it to the binary.
+# shellcheck disable=SC2034 # as above
 LEAD_MANUAL="${LEAD_DIR}/manual"
 
 # LEAD_AGENTS: a `herdr agent list` this shell has read, for no_agent_lines; LEAD_AGENTS_OK

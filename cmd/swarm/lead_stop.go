@@ -63,7 +63,7 @@ const (
 	leadStopHerdrProgram = "herdr"
 )
 
-// The environment the session folder is found from, as hooks/lead-session.sh's session_dir read it.
+// The environment the session folder is found from (leadsession.SessionDir).
 const (
 	leadStopProjectDirEnv = "CLAUDE_PROJECT_DIR"
 	leadStopConfigDirEnv  = "CLAUDE_CONFIG_DIR"
