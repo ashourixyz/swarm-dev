@@ -405,7 +405,7 @@ func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) 
 // signalsWaitCatch is signalsReportCatch for the wait entry (wait.go), over the three signals the
 // process did not start with ignored: one a background job started with ignored stays ignored, as
 // bash's wait could not trap it, and every program the wait starts inherits that. _lead-rename
-// (lead_rename.go) runs it too.
+// (lead_rename.go) and next's stop read (next.go) run it too.
 func signalsWaitCatch(parent context.Context, cleanup func(), exit func(int)) (context.Context, func()) {
 	return signalsCatchOn(parent, signalsNotIgnored(), cleanup, exit)
 }

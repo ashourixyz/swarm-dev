@@ -115,12 +115,79 @@ func TestRestartRefusedReportClosesPane(t *testing.T) {
 	}
 }
 
-// If upgrade retried, or reported after a failed start, an upgrade's start would run past its --timeout.
+// If upgrade retried a start that failed for any reason but its own name, or reported after it, a pane
+// that cannot start an agent would hold the round for every try.
 func TestUpgradeStartFails(t *testing.T) {
 	h := &fakeHerdr{starts: []iface.HerdrCall{refused("not ready")}}
 	naps, _, err := run(Upgrade, h)
 	if err == nil || err.Error() != "b1: herdr could not start it again (not ready)" || len(h.log) != 1 || len(naps) != 0 {
 		t.Errorf("Upgrade = %v, calls %q, naps %v; want one start and its die line", err, h.log, naps)
+	}
+}
+
+// upgradeTaken is herdr 0.9.5's refusal of b1's start while the agent in each of panes holds its name.
+func upgradeTaken(panes ...string) iface.HerdrCall {
+	msg := "agent name b1 is already used; candidates:"
+	for _, p := range panes {
+		msg += " terminal_id=term_663a48c0198894b9 pane_id=" + p + " workspace_id=w tab_id=w:t2 cwd=/w/b1 status=Idle"
+	}
+	return refused(`{"error":{"code":"agent_name_taken","message":"` + msg + `"},"id":"cli:agent:start"}`)
+}
+
+// If upgrade gave up on a name herdr still held for the agent's own pane, a loaded herdr would strand
+// the agent with its claude gone.
+func TestUpgradeRetriesOwnName(t *testing.T) {
+	h := &fakeHerdr{starts: []iface.HerdrCall{upgradeTaken("w:2")}}
+	naps, warns, err := run(Upgrade, h)
+	want := []string{startLine, startLine, reportLine}
+	wantWarn := "swarm: b1: herdr still held its name for its own pane; started on try 2"
+	if err != nil || !reflect.DeepEqual(h.log, want) || !reflect.DeepEqual(naps, []float64{upgradeNap}) || !reflect.DeepEqual(warns, []string{wantWarn}) {
+		t.Errorf("Upgrade = %v, calls %q, naps %v, warnings %q; want nil, %q, one nap and %q", err, h.log, naps, warns, want, wantWarn)
+	}
+}
+
+// If upgrade retried a name another pane holds, or one herdr names no holder of, it would wait on an
+// agent that is not going away.
+func TestUpgradeOtherHolderTriedOnce(t *testing.T) {
+	for name, call := range map[string]iface.HerdrCall{
+		"another pane":      upgradeTaken("w:3"),
+		"a longer pane id":  upgradeTaken("w:22"),
+		"own and another":   upgradeTaken("w:2", "w:3"),
+		"no holder":         upgradeTaken(),
+		"another code":      refused(`{"error":{"code":"pane_busy","message":"pane_id=w:2 is busy"}}`),
+		"not herdr's error": refused("agent_name_taken pane_id=w:2"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := &fakeHerdr{starts: []iface.HerdrCall{call}}
+			naps, _, err := run(Upgrade, h)
+			wantErr := "b1: herdr could not start it again (" + Out(call) + ")"
+			if err == nil || err.Error() != wantErr || !reflect.DeepEqual(h.log, []string{startLine}) || len(naps) != 0 {
+				t.Errorf("Upgrade = %v, calls %q, naps %v; want one start and %q", err, h.log, naps, wantErr)
+			}
+		})
+	}
+}
+
+// If upgrade's tries had no bound, a name herdr never frees would hold the round until the run's end.
+func TestUpgradeOwnNameNeverFreed(t *testing.T) {
+	h := &fakeHerdr{}
+	for range upgradeTries + 1 {
+		h.starts = append(h.starts, upgradeTaken("w:2"))
+	}
+	naps, warns, err := run(Upgrade, h)
+	wantErr := "b1: herdr could not start it again (" + Out(upgradeTaken("w:2")) + ")"
+	if err == nil || err.Error() != wantErr || len(h.log) != upgradeTries || len(naps) != upgradeTries-1 || len(warns) != 0 {
+		t.Errorf("Upgrade = %v, calls %q, naps %v, warnings %q; want %d starts and %q", err, h.log, naps, warns, upgradeTries, wantErr)
+	}
+}
+
+// If upgrade went on past a nap the stop cut short, a stopped upgrade would start the agent again.
+func TestUpgradeCutNapEndsTries(t *testing.T) {
+	h := &fakeHerdr{starts: []iface.HerdrCall{upgradeTaken("w:2")}}
+	d := Deps{Starts: h, Panes: h, Now: time.Now, Nap: func(float64) error { return context.Canceled }, Warn: func(string) {}}
+	err := Upgrade(d, Reopen{Name: "b1", Pane: "w:2", Session: "new", Timeout: time.Minute, Argv: argv})
+	if err == nil || !reflect.DeepEqual(h.log, []string{startLine}) {
+		t.Errorf("Upgrade = %v, calls %q; want its die line after one start", err, h.log)
 	}
 }
 

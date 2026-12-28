@@ -210,7 +210,7 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # own diff_run rows, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/waitagent/** cmd/swarm/wait.go cmd/swarm/wait_test.go cmd/swarm/wait_env*.go tests/diff_fixtures_wait.sh tests/diff_fixtures_wait_forms.sh	tests/epic_wait_test.sh tests/epic_wait_session_test.sh tests/wait_past_test.sh tests/nudge_idle_test.sh tests/wait_stall_test.sh tests/api_model_error_test.sh tests/escalate_triggers_test.sh tests/incidents_test.sh tests/agent_liveness_test.sh tests/wait_lead_test.sh tests/wait_signals_test.sh tests/wait_locks_mixed_test.sh tests/wait_bounds_test.sh tests/wait_poll_loop_test.sh tests/events_test.sh tests/agent_state_test.sh tests/fallback_reviewer_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait's reads of an agent's pane (internal/panecheck, and cmd/swarm/pane_check.go's _pane-check, _stop-kind, _pane-stop
-# and _stop-id entries, which bash's pane_check, stop_kind, pane_stop and stop_id run): the tests drive them through
+# and _stop-id entries, the last three of which bash's stop_kind, pane_stop and stop_id run): the tests drive them through
 # swarm.sh's wait, status, next, tell and upgrade, report_deadline_test.sh cuts a read at a report's deadline, and nopy_test.sh
 # runs fx_pane_stop_body. The Go row's tests are its floor, since a path takes this row and not that one.
 # It comes before the Go module row,
@@ -518,9 +518,9 @@ internal/resumestart/**	tests/restart_test.sh tests/upgrade_test.sh tests/resume
 # runs the hook as an agent, and stacked_test.sh and stacked_restack_test.sh find the record a stacked start and a
 # restack nudge write; the rest are the Go floor.
 internal/guard/** cmd/swarm/stack_allow*.go	tests/merge_guard_test.sh tests/guard_forms_test.sh tests/guard_lose_forms_test.sh tests/stacked_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# upgrade's _upgrade-status entry, status's lines while an upgrade runs, which bash's upgrade_status runs:
+# upgrade's _upgrade-status entry, status's lines while an upgrade runs, which status_arms.go runs in process:
 # upgrade_detached_test.sh and upgrade_mixed_test.sh read them through status, status_old_version_test.sh runs
-# the function, and events_test.sh checks its bin/readonly/ file; the rest are the Go floor.
+# them, and events_test.sh checks its bin/readonly/ file; the rest are the Go floor.
 cmd/swarm/upgrade_status*.go	tests/upgrade_detached_test.sh tests/upgrade_mixed_test.sh tests/status_old_version_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The upgrade entry (cmd/swarm/upgrade.go) and the names it reads (upgrade_env.go), which bin/ported/upgrade runs:
 # the upgrade tests drive it through swarm.sh upgrade, its own Go tests over tests/upgrade_fixture.sh, nopy_test.sh runs its binary
@@ -547,7 +547,7 @@ internal/stacked/parents*.go internal/stacked/testdata/parents/**	tests/stacked_
 # The Go row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/stacked_parents*.go	tests/stacked_test.sh tests/events_tail_merge_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/guard_forms_test.sh tests/review_handoff_gaps_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The wiring that fills status's Stacked reads (cmd/swarm/stacked.go's stackedDeps): its own Go test, over stubbed
-# gh, git and swarm.sh and a fake ssh, which go-checks runs, and the status tests whose boards have a stacked
+# gh and git and a fake ssh, which go-checks runs, and the status tests whose boards have a stacked
 # build, which drive swarm.sh status through it. The Go row's tests are its floor.
 cmd/swarm/stacked*.go	tests/stacked_test.sh tests/stacked_status_test.sh tests/status_section_budget_test.sh tests/status_section_times_test.sh tests/status_time_limit_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The clash check's rows and their entry (touches_rows' Go): story --strict reads them, which
@@ -589,9 +589,8 @@ cmd/swarm/tidy_panes*.go	tests/herdr_big_lists_test.sh tests/agent_state_test.sh
 # status_section_budget_test.sh drive status through it, and nopy_test.sh runs fx_status_agents_body with python3
 # stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/statusagents/** cmd/swarm/status_agents*.go	tests/herdr_big_lists_test.sh tests/status_states_test.sh tests/status_time_limit_test.sh tests/status_section_budget_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# status's reads through next's _next-reads arm (status_arms.go): its own Go tests run the arm on fixture
-# projects, and no bash test reaches it until status's Go does. The Go row's tests are its floor, since a path
-# takes this row and not that one.
+# status's pane checks and version lines (status_arms.go): its own Go tests run them on fixture projects.
+# The Go row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/status_arms*.go	tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # status's wiring (status.go, which fills internal/status's Deps) and the status entry that calls it
 # (status_cmd.go): their Go tests run the wiring on fixture projects, the status tests drive swarm.sh status

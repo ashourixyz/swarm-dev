@@ -396,33 +396,17 @@ report_prefetch() {
 # as cached_read's caller splits it back (IFS=$'\t' read -r -a), so both make the same read.
 read_args() { local IFS=$'\t'; printf '%s\n' "$*"; }
 
-# report_due <name> — succeed while the report's deadline (REPORT_END) is ahead. At or past it, add
-# <name> to the skip file, after the reads already cut there, and fail, so the caller makes none of
-# that read. Only between_turns calls it, under the _next-reads arm's deadline.
-report_due() {
-  perl -MTime::HiRes=time -e 'exit(time < shift ? 0 : 1)' -- "${REPORT_END:?report_due: no report deadline}" && return 0
-  [[ -z "${REPORT_SKIP_FILE:-}" ]] || echo "$1" >> "${REPORT_SKIP_FILE}"
-  return 1
-}
-
-# report_wrappers — define herdr, gh and claude as functions, one set the _next-reads arm (next_bridge_reads)
-# sets under a report's deadline, next's or status's, so every report names a cut read the same way. Each runs
-# its program through report_read with stdin from /dev/null, since within runs it in a process group of
+# report_wrappers — define gh as a function, which the _next-reads arm (next_bridge_reads) sets under a
+# report's deadline, next's or status's, so every report names a cut read the same way. It runs gh
+# through report_read with stdin from /dev/null, since within runs it in a process group of
 # its own, where a read of the terminal would stop it until the deadline (and a read inside a while-read
 # loop must not eat the loop's input). A read is named for the program and its first two words
-# (`herdr agent list`, `gh pr list`), claude for one (`claude agents`), and any gh api read `gh api`
-# alone: its path differs per call, and each would be named. Safe under set -u with fewer words. The arm
-# adds its answer to herdr agent list on top, whose other reads go on to report_herdr. unset -f herdr gh
-# claude removes them.
-# shellcheck disable=SC2329 # the readers status and next run call these functions by name
+# (`gh pr list`), and any gh api read `gh api` alone: its path differs per call, and each would be named.
+# Safe under set -u with fewer words. unset -f gh removes it.
+# shellcheck disable=SC2329 # the readers next runs call it by name
 report_wrappers() {
-  herdr() { report_herdr "$@"; }
-  claude() { report_read "claude ${1:-}" claude "$@" </dev/null; }
   gh() { if [[ "${1:-}" == api ]]; then report_read "gh api" gh "$@" </dev/null; else report_read "gh ${*:1:2}" gh "$@" </dev/null; fi; }
 }
-
-# report_herdr <args>... — herdr <args> through report_read, as report_wrappers' herdr runs it.
-report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 
 # next_bridge_reads <kind> [arg...] — the _next-reads arm: reads next makes that other epics port,
 # answered for the binary in one bash start, one `<key><TAB><value>` record a line. Kinds:
@@ -432,11 +416,6 @@ report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 #                     `exclude <line>` for each of board_excludes' lines, which the release arm reads.
 #   red               the step kind's records with no read of no_agent_lines (its exit 2, as when it could
 #                     not check): next reads it for its front lines, before herdr's list.
-#   report <name>...  `own <pane>` for each of own_panes' panes, once; then for each agent name
-#                     `name <name>`, `pane <agent_field pane_id>`, `status <agent_field agent_status any>`,
-#                     `stop <stop_kind on that pane, none with no pane>`, `epic <conduct_epic>` (an empty value for none),
-#                     and `queued <line>` for each line queued_lines prints, in next_bridge_queued's poll-cache
-#                     context (WATCH_SHARE set, and ci_gate cut at the deadline).
 #   holds <slug>...   `hold <slug> <yes|no> <yes|no>` for each: no_agent_granted, then has_records.
 #   rows [--holds <holds>] <file>...  for each item file in review, `item <file>`, then `row <line>` for
 #                     each of its awaiting-your-merge rows, with protected_holds (or the <holds> the caller
@@ -444,36 +423,19 @@ report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 #                     binary's _reader merge-rows (cmd/swarm/next_reads_rows.go). A story's rows name its
 #                     slug, an epic's `epic <slug>`. An item whose PRs the swarm merges (merge = agent, or
 #                     an HLD merge grant) has rows only for the PRs held for the user.
-#   fields <name>...  the report kind's `own` lines, then each name's `name`, `pane`, `status` and `epic`
-#                     records: what it reads from herdr's one list and the board, with no pane read and
-#                     no gh call.
-#   stop <name> <pane>  `stop <stop_kind <name> <pane>>`, an empty value for none: one pane read, as
-#                     conductor_stop makes it, even for an empty pane; then, as conductor_stop's
-#                     session_state reads it next, `claude <line>` for each line of claude_agents' listing
-#                     and `claude-exit <its exit>`.
-#   between <name>    `between yes` when between_turns says the agent is between turns, else `between no`.
 #   queued <name>...  for each conductor `name <name>`, then `queued <line>` for each line queued_lines
 #                     prints, in next_bridge_queued's context, with queued_prefetch's reads first when
 #                     the report cache is on.
 #   records <label>... `records <label> <yes|no>` for each: has_records.
 #   costs <file>...   `costs <file> <tag>` for each item: costs_tags' tag, an empty value for none.
-#   builder-state <slug>...  `builder <slug> <open|none|unknown>` for each: builder_state.
-#   status-agents <name> <pane>...  status's Agents reads, in one bash start and in status_report's
-#                     order: `claude <line>` for each line of claude_agents' listing (none when it
-#                     failed) and `claude-exit <its exit>`; then pane_check for each name and pane
-#                     pair, its output dropped as status drops it, and `checked <name>`: it keeps
-#                     PANE_DIR/<name> and logs a stop it finds, as status's pane reads do; then
-#                     `upgrade <line>` for each line upgrade_status prints, blank ones too, over herdr's
-#                     one list and that listing (a failed claude read gives it none).
-# herdr's agent list is the file SWARM_REPORT_AGENTS_FILE names: the one list the caller read, so every
-# reader here sees the same agents and none asks herdr for it again. With no file, or one that cannot
-# be read, the list failed, and every reader fails alike, as an empty LEAD_AGENTS_OK says. With
-# SWARM_REPORT_END set (the report's deadline, epoch seconds to the millisecond, as REPORT_END), herdr's
-# other reads, gh and claude are report_wrappers', so each read is cut at that deadline and named in
+# herdr's agent list is the file SWARM_REPORT_AGENTS_FILE names: the one list the caller read, so
+# no_agent_lines sees the same agents and never asks herdr for it again. With no file, or one that cannot
+# be read, the list failed, as an empty LEAD_AGENTS_OK says. With
+# SWARM_REPORT_END set (the report's deadline, epoch seconds to the millisecond, as REPORT_END), gh is
+# report_wrappers', so each read is cut at that deadline and named in
 # SWARM_REPORT_SKIP_FILE, and queued_lines' gh reads go through the report cache (report_cache_on). It
-# writes nothing but those caches and the skip file, as next writes them, and status-agents' pane files and
-# incident lines, as status writes them. Dies on an unknown kind, a status-agents with an odd number
-# of arguments, or a deadline that is not epoch seconds.
+# writes nothing but those caches and the skip file, as next writes them. Dies on an unknown kind, or a
+# deadline that is not epoch seconds.
 # next_bridge_queued <conductor> — queued_lines' lines for the conductor, in next's queued lines'
 # poll-cache context: WATCH_SHARE set as watch sets it, and under a report's deadline ci_gate run through
 # report_read, as its gh calls are the binary's, which report_wrappers' gh never sees. The arm runs it
@@ -486,15 +448,15 @@ next_bridge_queued() {
   queued_lines "$1"
 }
 
-# shellcheck disable=SC2329 # herdr and ci_gate are called by the readers it runs
 next_bridge_reads() {
-  local kind="${1:-}" file="${SWARM_REPORT_AGENTS_FILE:-}" line rc sha repo base checks n pane k f slug granted=" "
+  local kind="${1:-}" file="${SWARM_REPORT_AGENTS_FILE:-}" line rc sha repo base checks n k f slug granted=" "
   shift || true
   # next ran these readers inside its command substitutions, where errexit is off: so they run here, and
   # a reader's own failed test (queued_prefetch's last && chain, under pipefail) ends no reader early.
   set +e
-  # shellcheck disable=SC2034 # the readers below (no_agent_lines, herdr) read them
-  local LEAD_AGENTS="" LEAD_AGENTS_OK="" LEAD_AGENTS_READ=1
+  # shellcheck disable=SC2034 # no_agent_lines reads them
+  local LEAD_AGENTS="" LEAD_AGENTS_OK=""
+  # shellcheck disable=SC2034 # as above
   if [[ -n "${file}" ]] && LEAD_AGENTS="$(cat "${file}" 2>/dev/null)"; then LEAD_AGENTS_OK=1; else LEAD_AGENTS=""; fi
   if [[ -n "${SWARM_REPORT_END:-}" ]]; then
     [[ "${SWARM_REPORT_END}" =~ ^[0-9]+(\.[0-9]+)?$ ]] \
@@ -502,13 +464,6 @@ next_bridge_reads() {
     REPORT_END="${SWARM_REPORT_END}"; REPORT_SKIP_FILE="${SWARM_REPORT_SKIP_FILE:-}"
     report_wrappers; report_cache_on
   fi
-  herdr() {
-    if [[ "$*" == "agent list" ]]; then
-      [[ -n "${LEAD_AGENTS_OK}" ]] || return 1
-      printf '%s\n' "${LEAD_AGENTS}"; return 0
-    fi
-    if [[ -n "${REPORT_END:-}" ]]; then report_herdr "$@"; else command herdr "$@"; fi
-  }
   case "${kind}" in
     step|red)
       read -r sha repo base checks <<< "$(main_red)" || true
@@ -518,28 +473,6 @@ next_bridge_reads() {
       while IFS= read -r n; do [[ -z "${n}" ]] || printf 'no-agent\t%s\n' "${n}"; done <<< "${line}"
       printf 'no-agent-exit\t%s\n' "${rc}"
       while IFS= read -r line; do printf 'exclude\t%s\n' "${line}"; done < <(board_excludes) ;;
-    report|fields)
-      while IFS= read -r pane; do [[ -z "${pane}" ]] || printf 'own\t%s\n' "${pane}"; done < <(own_panes)
-      for n in "$@"; do
-        pane="$(agent_field "${n}" pane_id)"
-        printf 'name\t%s\npane\t%s\nstatus\t%s\n' "${n}" "${pane}" "$(agent_field "${n}" agent_status any)"
-        if [[ "${kind}" == report ]]; then
-          # With no pane of this project, no pane text is read: stop_kind would find no stop in none.
-          k=""; [[ -z "${pane}" ]] || k="$(stop_kind "${n}" "${pane}")" || k=""
-          printf 'stop\t%s\n' "${k}"
-        fi
-        printf 'epic\t%s\n' "$(conduct_epic "${n}")"
-        [[ "${kind}" == report ]] || continue
-        while IFS= read -r line; do [[ -z "${line}" ]] || printf 'queued\t%s\n' "${line}"; done < <(next_bridge_queued "${n}")
-      done ;;
-    stop)
-      k="$(stop_kind "${1:-}" "${2:-}")" || k=""
-      printf 'stop\t%s\n' "${k}"
-      rc=0; line="$(claude_agents)" || rc=$?
-      while IFS= read -r n; do printf 'claude\t%s\n' "${n}"; done <<< "${line}"
-      printf 'claude-exit\t%s\n' "${rc}" ;;
-    between)
-      if between_turns "${1:-}"; then printf 'between\tyes\n'; else printf 'between\tno\n'; fi ;;
     queued)
       # The prefetch reads every repo the conductors' watches cover at once in the
       # background while the lines are worked out, and is waited for before the arm returns.
@@ -572,23 +505,7 @@ next_bridge_reads() {
       done ;;
     rows)
       binary_run _reader merge-rows "$@" ;;
-    builder-state)
-      for slug in "$@"; do printf 'builder\t%s\t%s\n' "${slug}" "$(builder_state "${slug}" </dev/null)"; done ;;
-    status-agents)
-      (( $# % 2 == 0 )) || die "_next-reads: status-agents takes <name> <pane> pairs, and was given $# argument(s)"
-      # upgrade_status reads agents and sessions as its caller's locals.
-      # shellcheck disable=SC2034 # upgrade_status reads them
-      local agents="${LEAD_AGENTS}" sessions=""
-      rc=0; sessions="$(claude_agents)" || rc=$?
-      (( rc == 0 )) || sessions=""
-      [[ -z "${sessions}" ]] || while IFS= read -r line; do printf 'claude\t%s\n' "${line}"; done <<< "${sessions}"
-      printf 'claude-exit\t%s\n' "${rc}"
-      while [[ $# -gt 0 ]]; do
-        pane_check "$1" "$2" > /dev/null
-        printf 'checked\t%s\n' "$1"; shift 2
-      done
-      while IFS= read -r line; do printf 'upgrade\t%s\n' "${line}"; done < <(upgrade_status) ;;
-    *) die "_next-reads: takes step, red, report <name>..., fields <name>..., stop <name> <pane>, between <name>, queued <name>..., records <label>..., costs <file>..., holds <slug>..., rows [--holds <holds>] <file>..., builder-state <slug>... or status-agents <name> <pane>..., not '${kind}'" ;;
+    *) die "_next-reads: takes step, red, queued <name>..., records <label>..., costs <file>..., holds <slug>... or rows [--holds <holds>] <file>..., not '${kind}'" ;;
   esac
 }
 

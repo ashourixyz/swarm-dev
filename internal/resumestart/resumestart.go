@@ -4,8 +4,10 @@
 package resumestart
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +17,14 @@ import (
 const (
 	// retryNap is the nap, in seconds, between restart's two starts.
 	retryNap = 3
+	// upgradeTries is how many times Upgrade tries a start herdr refuses as the agent's own pane still
+	// holds its name, and upgradeNap the nap, in seconds, between two of them.
+	upgradeTries = 5
+	upgradeNap   = 3
+	// upgradeNameTaken is herdr's error code for a name an agent holds, and upgradeHolder starts the word
+	// of its message that names the holder's pane.
+	upgradeNameTaken = "agent_name_taken"
+	upgradeHolder    = "pane_id="
 	// closeBound is how long herdr's pane close may take before it is killed and read as failed.
 	closeBound = 10 * time.Second
 	// resumeFlag comes before the session in a resume command, and the claude flags come after both. The
@@ -67,16 +77,48 @@ func Restart(d Deps, r Reopen) error {
 	return nil
 }
 
-// Upgrade is upgrade_one's start: herdr agent start with --resume once, its die line on a failure, then
+// Upgrade is upgrade_one's start: herdr agent start with --resume, its die line on a failure, then
 // Report, whose refusal only warns, as the hooks report the same command on the agent's next prompt.
+// Claude has left the pane by now, but a loaded herdr can still hold the agent's name for it, so a start
+// refused for that alone is tried again after a nap, upgradeTries times in all; a nap cut short ends it.
 func Upgrade(d Deps, r Reopen) error {
-	if call := start(d, r); call.Err != nil {
-		return errors.New(r.Name + ": herdr could not start it again (" + Out(call) + ")")
+	for try := 1; ; try++ {
+		call := start(d, r)
+		if call.Err == nil {
+			if try > 1 {
+				d.Warn("swarm: " + r.Name + ": herdr still held its name for its own pane; started on try " + strconv.Itoa(try))
+			}
+			break
+		}
+		if try == upgradeTries || !upgradeHeldByOwn(call, r.Pane) || d.Nap(upgradeNap) != nil {
+			return errors.New(r.Name + ": herdr could not start it again (" + Out(call) + ")")
+		}
 	}
 	if call := Report(d.Starts, d.Now, r.Pane, r.Session, r.Argv); call.Err != nil {
 		d.Warn("swarm: " + r.Name + ": herdr did not take its resume command; its next prompt's hook reports it")
 	}
 	return nil
+}
+
+// upgradeHeldByOwn says whether herdr refused the start as the name is taken, and every holder its
+// message names ("candidates: terminal_id=<id> pane_id=<pane> workspace_id=<id> ...") is pane.
+func upgradeHeldByOwn(call iface.HerdrCall, pane string) bool {
+	var answer struct {
+		Error struct{ Code, Message string }
+	}
+	if json.Unmarshal([]byte(Out(call)), &answer) != nil || answer.Error.Code != upgradeNameTaken {
+		return false
+	}
+	own := false
+	for _, word := range strings.Fields(answer.Error.Message) {
+		if holder, ok := strings.CutPrefix(word, upgradeHolder); ok {
+			if holder != pane {
+				return false
+			}
+			own = true
+		}
+	}
+	return own
 }
 
 // start runs herdr agent start <name> --kind claude --pane <pane> --timeout <ms> -- --resume <session>

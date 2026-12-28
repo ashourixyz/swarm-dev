@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,22 +36,9 @@ func (h whereTestHerdr) Panes(b time.Duration) ([]byte, error)      { return h.r
 func (h whereTestHerdr) Workspaces(b time.Duration) ([]byte, error) { return h.read("workspace", b) }
 func (h whereTestHerdr) Tabs(b time.Duration) ([]byte, error)       { return h.read("tab", b) }
 
-// whereTestOwn is a `_next-reads report` arm that prints an own record for each pane and exits code.
-func whereTestOwn(code int, panes ...string) nextArmsRunner {
-	return func(stdout io.Writer, args ...string) int {
-		if !slices.Equal(args, []string{nextArmsReportKind}) {
-			return 9
-		}
-		for _, p := range panes {
-			_, _ = io.WriteString(stdout, nextArmsOwn+"\t"+p+"\n")
-		}
-		return code
-	}
-}
-
 // whereTestRun runs whereRun with args in a project whose tab record t1 holds w1:p1, and gives the
 // exit code, stdout, stderr and the herdr reads it made.
-func whereTestRun(t *testing.T, lists map[string]string, own nextArmsRunner, env map[string]string, args ...string) (int, string, string, []string) {
+func whereTestRun(t *testing.T, lists map[string]string, env map[string]string, args ...string) (int, string, string, []string) {
 	t.Helper()
 	root := t.TempDir()
 	state := filepath.Join(root, ".swarm", "state")
@@ -67,7 +53,7 @@ func whereTestRun(t *testing.T, lists map[string]string, own nextArmsRunner, env
 	c := &call{args: args, stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{},
 		frame: frame{project: root}}
 	lookup := func(k string) (string, bool) { v, ok := env[k]; return v, ok }
-	code := whereRun(c, whereTestHerdr{lists: lists, reads: &reads}, own, lookup)
+	code := whereRun(c, whereTestHerdr{lists: lists, reads: &reads}, lookup)
 	return code, out.String(), errs.String(), reads
 }
 
@@ -86,7 +72,7 @@ func whereTestLists() map[string]string {
 // prints the name as given, S1 prints S1. If it takes another project's agent of the name, the pane is
 // w2:p1. If it reads a list twice, or out of order, the reads differ.
 func TestWhereLine(t *testing.T) {
-	code, out, errs, reads := whereTestRun(t, whereTestLists(), whereTestOwn(0, "w1:p1"), nil, "S1")
+	code, out, errs, reads := whereTestRun(t, whereTestLists(), nil, "S1")
 	if code != 0 || out != "s1: pane w1:p1, workspace proj · e1, tab e1\n" || errs != "" {
 		t.Errorf("where S1 = %d, %q, %q; want 0 and s1's line", code, out, errs)
 	}
@@ -102,7 +88,7 @@ func TestWhereLine(t *testing.T) {
 func TestWhereNameBytes(t *testing.T) {
 	lists := whereTestLists()
 	lists["agent"] = `{"result":{"agents":[{"name":"caf--1","pane_id":"w1:p1","tab_id":"w1:t1"}]}}`
-	code, out, errs, _ := whereTestRun(t, lists, whereTestOwn(0, "w1:p1"), nil, "Café1")
+	code, out, errs, _ := whereTestRun(t, lists, nil, "Café1")
 	if code != 0 || out != "caf--1: pane w1:p1, workspace proj · e1, tab e1\n" {
 		t.Errorf("where Café1 = %d, %q, %q; want 0 and caf--1's line", code, out, errs)
 	}
@@ -113,7 +99,7 @@ func TestWhereNameBytes(t *testing.T) {
 // of them, it exits 1.
 func TestWhereFailedLists(t *testing.T) {
 	lists := map[string]string{"agent": whereTestAgents}
-	code, out, _, _ := whereTestRun(t, lists, whereTestOwn(0, "w1:p1"), nil, "s1")
+	code, out, _, _ := whereTestRun(t, lists, nil, "s1")
 	if code != 0 || out != "s1: pane w1:p1, workspace -, tab t1 (w1:t1)\n" {
 		t.Errorf("where with only the agent list = %d, %q; want 0 and the record's tab", code, out)
 	}
@@ -124,7 +110,7 @@ func TestWhereFailedLists(t *testing.T) {
 // word, those read under it.
 func TestWhereBound(t *testing.T) {
 	for v, want := range map[string]string{"3": "3s", "12": "12s", "0": "10s", "03": "10s", "x": "10s", "-1": "10s", "": "10s"} {
-		_, _, _, reads := whereTestRun(t, whereTestLists(), whereTestOwn(0, "w1:p1"),
+		_, _, _, reads := whereTestRun(t, whereTestLists(),
 			map[string]string{whereWaitEnv: v}, "s1")
 		if len(reads) != 4 || reads[0] != "agent "+want || reads[3] != "tab "+want {
 			t.Errorf("SWARM_WHERE_HERDR_WAIT=%q: reads %q; want each under %s", v, reads, want)
@@ -133,32 +119,29 @@ func TestWhereBound(t *testing.T) {
 }
 
 // TestWhereFails pins where's dies, each with exit 1 after reading the agent list alone: if where
-// reads another list before it knows the agent is this project's, the reads differ; if it takes own
-// panes that could not be read as none, the own case says no agent called s1.
+// reads another list before it knows the agent is this project's, the reads differ; if it takes
+// another project's pane for its own, that case prints s1's line.
 func TestWhereFails(t *testing.T) {
 	notObjects := map[string]string{"agent": `{"result":{"agents":[7]}}`}
 	cases := []struct {
 		name  string
 		lists map[string]string
-		own   nextArmsRunner
 		args  []string
 		want  string
 		reads int
 	}{
-		{"no agent", whereTestLists(), whereTestOwn(0, "w1:p1"), nil, "swarm: where: " + whereUsage, 0},
-		{"two agents", whereTestLists(), whereTestOwn(0, "w1:p1"), []string{"a", "b"}, "swarm: where: " + whereUsage, 0},
-		{"no agent list", map[string]string{}, whereTestOwn(0, "w1:p1"), []string{"s1"}, "swarm: where: herdr gave no agent list", 1},
-		{"not JSON", map[string]string{"agent": "nope"}, whereTestOwn(0, "w1:p1"), []string{"s1"},
+		{"no agent", whereTestLists(), nil, "swarm: where: " + whereUsage, 0},
+		{"two agents", whereTestLists(), []string{"a", "b"}, "swarm: where: " + whereUsage, 0},
+		{"no agent list", map[string]string{}, []string{"s1"}, "swarm: where: herdr gave no agent list", 1},
+		{"not JSON", map[string]string{"agent": "nope"}, []string{"s1"},
 			"swarm: where: herdr gave an agent list that is not JSON", 1},
-		{"another project's", whereTestLists(), whereTestOwn(0, "w9:p9"), []string{"s1"},
+		{"another project's", map[string]string{"agent": `{"result":{"agents":[{"name":"s1","pane_id":"w2:p1"}]}}`}, []string{"s1"},
 			"swarm: where: herdr lists no agent called s1 in this project's panes", 1},
-		{"no list of objects", notObjects, whereTestOwn(0, "w1:p1"), []string{"s1"},
+		{"no list of objects", notObjects, []string{"s1"},
 			"swarm: where: herdr gave a list swarm.sh could not read", 1},
-		{"own unread", whereTestLists(), whereTestOwn(1, "w1:p1"), []string{"s1"},
-			"swarm: where: " + whereOwnUnset + "_next-reads report exited 1", 1},
 	}
 	for _, tc := range cases {
-		code, out, errs, reads := whereTestRun(t, tc.lists, tc.own, nil, tc.args...)
+		code, out, errs, reads := whereTestRun(t, tc.lists, nil, tc.args...)
 		if code != 1 || out != "" || errs != tc.want+"\n" || len(reads) != tc.reads {
 			t.Errorf("%s: where = %d, %q, %q, reads %q; want 1, nothing, %q and %d read(s)",
 				tc.name, code, out, errs, reads, tc.want, tc.reads)

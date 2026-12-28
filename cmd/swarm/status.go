@@ -9,23 +9,23 @@ package main
 // file TMPDIR/swarm-report.<pid>.<end>, made by the first read the deadline cuts) and reads the board
 // once into a snapshot, as report_start did. Every read after it goes through that one wire, in
 // status_report's order:
-//   - herdr's agent list, once, under the deadline, kept in the agents file the bridged reads answer
-//     `herdr agent list` from;
+//   - herdr's agent list, once, under the deadline, kept in the agents file the pane checks and the
+//     bridged reads answer `herdr agent list` from;
 //   - the no-agent lines over that list (no_agent.go), with no second list, and a ps read only when a
 //     story may have lost its agent;
-//   - herdr's pane list; then, for the Agents rows, this project's panes once, and in one bash start
-//     (the _next-reads status-agents kind) claude agents once, pane_check on each of those panes the
-//     agent list names and the Upgrade block's lines, given that listing; then herdr's workspace and
+//   - herdr's pane list; then, for the Agents rows, this project's panes once, claude agents once, a
+//     pane check on each of those panes the agent list names and the Upgrade block's lines, given that
+//     listing (status_arms.go); then herdr's workspace and
 //     tab lists, each once, and statusagents' rows in process;
-//   - the Upgrade block, the lines that bash start gave;
+//   - the Upgrade block, the lines worked out before the Agents rows;
 //   - Waiting on you: next's waiting_on_user rows, then questionwaits' question: rows;
 //   - Next: next's lines, handed status's no-agent lines so its step reads neither herdr's list nor ps
 //     again, then the idle: lines and the bottleneck line given the step.
 //
 // Each herdr list is bounded by the time the report has left: one the deadline cuts, or that would
-// start past it, is named in the skip file, as report_read named it. The bridged bash reads get the
-// deadline, the skip file and the agents file through next's bridgeEnv, and cut their own reads at the
-// deadline, the claude read too, which bash's report_read names in the skip file. The report's end
+// start past it, is named in the skip file, as report_read named it. The claude read and the pane
+// checks are cut at the deadline and named there too. The bridged bash reads get the deadline, the skip
+// file and the agents file through next's bridgeEnv, and cut their own reads at the deadline. The report's end
 // removes the agents file and the skip file, and ends the snapshot. The entry's signal catch removes
 // the same two files (remove), from a goroutine of its own, so the wire sets each of their names under
 // its lock.
@@ -33,7 +33,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,8 +71,8 @@ type statusIn struct {
 var errStatusEnded = errors.New("the report was ended before it started")
 
 // statusWire is one status run: the call, what status was given, next's wire once the report starts,
-// herdr's agent list's file ("" until read, and when the read failed), and the Upgrade block the Agents
-// rows' bash start gave. mu guards w, the file name and removed, which remove reads from the signal
+// herdr's agent list's file ("" until read, and when the read failed), and the Upgrade block rows
+// worked out. mu guards w, the file name and removed, which remove reads from the signal
 // catch's goroutine. stepErr is next's step that could not be worked out, and halt, when the entry sets
 // it, stops what the report prints from there on.
 type statusWire struct {
@@ -197,18 +196,17 @@ func (s *statusWire) paneList() (string, error) {
 	return s.list(statusPaneListName, herdr.Runner{Ctx: s.c.ctx}.Panes)
 }
 
-// rows is the Agents rows: claude agents' listing, the pane checks and the Upgrade block's lines in one
-// bash start, herdr's workspace and tab lists, then statusagents' rows over them all. Rows that cannot
+// rows is the Agents rows: claude agents' listing, the pane checks and the Upgrade block's lines,
+// herdr's workspace and tab lists, then statusagents' rows over them all. Rows that cannot
 // be drawn say why on stderr and give none, where _status-agents' die stopped bash's status.
 func (s *statusWire) rows(agents, panes string) string {
 	own := s.w.ownPanes()
-	// A run that fails gives no listing, which reads as a failed claude call, as bash's || sessions=""
-	// did, and no Upgrade block, and leaves the pane files as they were, as status_report dropped the
-	// pane checks' output.
-	reads, err := statusArmsAgentsRead(s.reads, statusOwnAgents(agents, own))
-	if err == nil && len(reads.Upgrade) > 0 {
-		s.upgrades = strings.Join(reads.Upgrade, "\n") + "\n"
+	sessions, err := s.w.claudeRead(s.c)
+	if err != nil {
+		sessions = ""
 	}
+	s.checkPanes(statusOwnAgents(agents, own))
+	s.upgrades = s.upgradeLines(sessions)
 	// The workspace and tab lists only label the rows, so they come after the pane checks.
 	workspaces, err := s.list(statusWorkspaceListName, herdr.Runner{Ctx: s.c.ctx}.Workspaces)
 	if err != nil {
@@ -226,7 +224,7 @@ func (s *statusWire) rows(agents, panes string) string {
 		State: s.c.frame.project + nextTabRecords, All: s.in.all == statusagents.AllFlag,
 		Log: s.c.frame.agentsLog, Projects: s.c.frame.claudeProjects, Own: ownSet,
 		Agents: agents, Panes: panes, Workspaces: workspaces, Tabs: tabs,
-		Sessions: reads.Claude, HasList: true, // a failed claude read is handed over as "", as bash's || sessions="" did
+		Sessions: sessions, HasList: true, // a failed claude read is handed over as "", as bash's || sessions="" did
 		End: s.w.window.End, SkipFile: s.w.window.SkipFile,
 	}
 	text, err := statusagents.Report(statusagents.Deps{Store: s.c.store, Runner: herdr.Runner{Ctx: s.c.ctx}, Now: clock.Real}, in)
@@ -270,23 +268,16 @@ func statusOwnAgents(agents string, own []string) []statusArmsPane {
 	return out
 }
 
-// reads is the runner status's bash reads go through: `_next-reads <args...>` with next's bridgeEnv
-// (the agents file, the report's deadline and its skip file). The bridge sets no deadline of its own:
-// the bash cuts each read it makes at the report's.
-func (s *statusWire) reads(stdout io.Writer, args ...string) int {
-	s.w.c.bridgeEnv = s.w.bridgeEnv()
-	return s.w.c.swarm(stdout, "_"+nextReadsForm, args...)
-}
-
-// upgrade is upgrade_status' block, as the Agents rows' bash start gave it: rows runs first.
+// upgrade is the Upgrade block, as rows worked it out: rows runs first.
 func (s *statusWire) upgrade(string) string {
 	return s.upgrades
 }
 
 // stacked is stacked_lines: internal/stacked's lines over stackedDeps, through the run's wire (the
-// snapshot), under the report's window, the builder states read with herdr's one list from its file.
+// snapshot), under the report's window, the builder states read from herdr's one list.
 func (s *statusWire) stacked() string {
-	return strings.Join(stacked.Lines(stackedDeps(s.w.c, s.w.window, s.w.agents)), "\n")
+	list, _ := s.agentList() // "" on a failed read, which leaves every builder unknown
+	return strings.Join(stacked.Lines(stackedDeps(s.w.c, s.w.window, list)), "\n")
 }
 
 // waiting is waiting_on_user's rows over the snapshot, its read errors on stderr.
