@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: bash-retired
 port: true
-depends_on: [frame-go-wire, config-bash-moves, loop-exit, port-frame]
-needs: frame-go-wire: no bash runs fm. config-bash-moves: writePrelude's own die prelude, which this deletes.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [frame-go-wire, config-bash-moves]
+needs: frame-go-wire: no bash runs fm. config-bash-moves: writePrelude's own die prelude, which this deletes.
 touches: [internal/frontmatter/bash_compare_test.go, internal/frontmatter/golden_test.go, internal/frontmatter/testdata/harness.sh, internal/frontmatter/testdata/golden/, docs/port/tests.tsv:internal/frontmatter row]
 estimate_lines: 200
 easy: false
