@@ -74,7 +74,7 @@ func check(t *testing.T, name string, out []byte, printed bool, err error, want 
 
 // TestStateFile: the state file's line answers for a SET_FM_KEYS key of a story or epic on the
 // board, unless its @base is stale, its folder is not exactly BOARD/stories or BOARD/epics, or the
-// key is not one swarm.sh writes. Each want is what bin/lib/board.sh printed on the same files
+// key is not one swarm.sh writes. Each want is what bash's reads printed on the same files
 // (bash 3.2, macOS, 2026-11-24).
 func TestStateFile(t *testing.T) {
 	rows := []struct {
