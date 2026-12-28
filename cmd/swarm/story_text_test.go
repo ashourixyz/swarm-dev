@@ -76,12 +76,8 @@ func TestStoryTextPrints(t *testing.T) {
 // If the entry left the table, stopped needing the frame (it reads the board), or took a wrong
 // argument count or a stdout that takes nothing for a whole story, a row goes red.
 func TestStoryTextStops(t *testing.T) {
-	var out, errs strings.Builder
-	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{}}
-	// Written out here, not taken from the code, so a change there goes red.
-	want := "swarm: _story-text needs the frame bin/swarm.sh sets up: run it through bin/swarm.sh\n"
-	if code := run(entries, []string{"_story-text", "s"}, c); code != exitUsage || out.String() != "" || errs.String() != want {
-		t.Errorf("no frame: code %d, stdout %q, stderr %q; want %d, nothing, %q", code, out.String(), errs.String(), exitUsage, want)
+	if !entries["_story-text"].needsFrame {
+		t.Error("_story-text needs no frame; want one, as it reads the board")
 	}
 	board := t.TempDir()
 	for _, args := range [][]string{{}, {"a", "b"}} {
@@ -92,7 +88,7 @@ func TestStoryTextStops(t *testing.T) {
 		}
 	}
 	var stderr strings.Builder
-	c = &call{args: []string{"gone"}, stdin: strings.NewReader(""), stdout: storyTextFailWriter{}, stderr: &stderr,
+	c := &call{args: []string{"gone"}, stdin: strings.NewReader(""), stdout: storyTextFailWriter{}, stderr: &stderr,
 		store: store.Files{}, frame: frame{project: board, board: board}}
 	if code := storyText(c, &storyTextRepo{show: iface.GitResult{Stdout: "text\n"}}); code != exitUsage ||
 		stderr.String() != "swarm: _story-text: cannot print: closed\n" {

@@ -40,8 +40,8 @@ const (
 )
 
 func init() {
-	// bash's stop_kind, pane_stop and stop_id (bin/lib/agents.sh) run the last three; _pane-check has no
-	// bash caller left (status and the wait run it in process), and its tests and fixtures run it.
+	// bash's stop_kind (bin/lib/agents.sh) runs _stop-kind. The other three have no bash caller left (status,
+	// the wait and wait --lead's resume run their code in process), and their tests and fixtures run them.
 	register("_pane-check", entry{needsFrame: true, run: paneCheckCaught(paneCheckRun)})
 	register("_stop-kind", entry{needsFrame: true, run: paneCheckCaught(paneCheckStopKind)})
 	register("_pane-stop", entry{run: paneCheckStop})

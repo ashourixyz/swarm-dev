@@ -183,25 +183,23 @@ esac`)
 	}
 }
 
-// If a bridge read that fails gave an exit that acts (a pane closed, a restart, a resume taken as gone),
-// or said nothing, a broken bash would have the lead close panes or resume agents twice unseen: this
-// goes red. Every read fails here: the manual builder's mode is the user's to turn off, the Bedrock
-// login goes to the user, the sleep stop has the lead read the pane first, and stderr names each read.
+// If a bridge read that fails gave an exit that acts (a pane closed, a restart), or said nothing, a
+// broken bash would have the lead close panes unseen: this goes red. Every read fails here: the manual
+// builder's mode is the user's to turn off, the Bedrock login goes to the user, and stderr names each
+// read.
 func TestPromptLinesBridgeFails(t *testing.T) {
 	root, list := promptLinesTestPoll(t,
 		promptLinesTestAgent{name: "plm", pane: "w:p1", status: "idle", screen: promptLinesTestManual, session: "s-m"},
-		promptLinesTestAgent{name: "pll", pane: "w:p2", status: "idle", screen: promptLinesTestLogin, session: "s-l"},
-		promptLinesTestAgent{name: "plq", pane: "w:p3", status: "idle", screen: promptLinesTestSleep, session: "s-q"})
+		promptLinesTestAgent{name: "pll", pane: "w:p2", status: "idle", screen: promptLinesTestLogin, session: "s-l"})
 	t.Setenv(promptLinesBedrock, "1")
-	c, out, errs := promptLinesTestCall(root, leadLinesTestHome(t, "exit 1"), list, promptLinesTestArgs(root, "w:p1 w:p2 w:p3", "20", promptLinesTestPS(t, root, ""))...)
+	c, out, errs := promptLinesTestCall(root, leadLinesTestHome(t, "exit 1"), list, promptLinesTestArgs(root, "w:p1 w:p2", "20", promptLinesTestPS(t, root, ""))...)
 	want := "prompt: plm (manual), exit: the user turns manual mode off in pane w:p1\n" +
-		"prompt: pll (login), exit: tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready\n" +
-		"prompt: plq (sleep), exit: herdr agent read plq, then swarm.sh tell plq resume <file> only if it is still on the sleep stop, since wait --lead could not tell whether its resume went\n"
+		"prompt: pll (login), exit: tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready\n"
 	if code := promptLinesCmd(c); code != 0 || out.String() != want {
 		t.Errorf("exit %d, printed\n%s\nwant 0 and\n%s", code, out.String(), want)
 	}
 	for _, w := range []string{"_lead-reads manual-slug exited 1, so plm was taken for a builder of no ready story",
-		"_lead-reads manual-slug exited 1, so pll was taken", "_lead-starts sleep-exit exited 1, so whether plq's resume went is not known"} {
+		"_lead-reads manual-slug exited 1, so pll was taken"} {
 		if !strings.Contains(errs.String(), w) {
 			t.Errorf("stderr %q does not say %q", errs.String(), w)
 		}
