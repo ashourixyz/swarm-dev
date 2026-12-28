@@ -7,12 +7,13 @@ package main
 // A next run reads the board once at its start into a snapshot (nextSnap), as report_start's
 // board_snapshot did, and every reader here reads through it. It sets the report's deadline
 // (internal/reportwindow), reads herdr's agent list once, under that deadline, and hands that one list
-// to every reader: the Go ones and the bash ones the bridge still runs. An agent's pane, status, epic,
-// stop and turn are read here in process, over that list. The board reads other epics port stay
-// in bash, and the binary asks for them through `_next-reads <kind>` (next_arms.go), one bash start for
-// each, made where next_step made the read, so each gh call it makes comes in the same order.
-// Under a report each read is cut at the deadline and named in the skip file, and the
-// bridge's run is bounded at the deadline plus nextBridgeGrace.
+// to every reader: the Go ones and the bash ones a reader's own bridge still runs. An agent's pane,
+// status, epic, stop and turn are read here in process, over that list. The red base, the no-agent lines,
+// the costs, the tab records, the review items' rows and the queued: lines are read over the board as it
+// is now, not the snapshot (next_board.go, next_queued.go), each where next_step made the read, so the
+// gh calls come in the same order.
+// Under a report each read is cut at the deadline and named in the skip file, and a read of the live
+// board is bounded at the deadline plus nextLiveGrace.
 //
 // _step is the step alone, with no deadline and no report lines, as the lead's Stop hook and /epic and
 // /hld read it (step_cache.go keeps its answer).
@@ -68,14 +69,16 @@ const (
 	nextClaudeName   = "claude agents"    // and claude agents --json's
 	nextBetweenName  = "between_turns "   // and a between read's that is due past it, before the agent's name
 	nextAgentsTemp   = "/swarm-next-agents"
-	nextReadsForm    = "next-reads" // bin/swarm.sh's _next-reads arm
 	nextDefaultTmp   = "/tmp"
 	nextStepListWait = 30 * time.Second // lead_agents' bound on herdr's list, HERDR_LIST_WAIT
 	nextListWaitEnv  = leadEnvListWait  // sets that bound in seconds, as lead_agents reads it
-	// nextBridgeGrace is how long past the report's deadline a bash read may run: the bash cuts its own
-	// herdr and gh reads at the deadline, and this bounds what is left (its local reads). A between
-	// read's lsof is a local read, and has it too.
-	nextBridgeGrace = 20 * time.Second
+	// nextLiveGrace is how long past the report's deadline a read of the live board may run: its gh reads
+	// are cut at the deadline, and this bounds what is left (its local reads). A between read's lsof is a
+	// local read, and has it too.
+	nextLiveGrace = 20 * time.Second
+	// nextAgentsEnv names the file that holds herdr's agent list, the one list the run read: a bash read
+	// answers every herdr agent list from it, and with no file every reader fails as a failed list does.
+	nextAgentsEnv = "SWARM_REPORT_AGENTS_FILE"
 )
 
 // The board's folders the snapshot reads, and where their state files are under the project.
@@ -222,22 +225,22 @@ type nextWire struct {
 	graph      graph.Graph
 	board      *boardstate.Board
 
-	steps      *nextArmsStepReads
-	stepsErr   error
-	red        *nextArmsStepReads // the red kind's answer: no no-agent lines
-	redErr     error
-	own        []string
-	ownRead    bool
-	given      *[]string      // the no-agent lines the caller read (status), nil when it read none
-	failures   int            // the queued reads that gave no answer
-	run        nextArmsRunner // the bash reads' runner in place of arms, for a test; nil runs arms
-	reviewRead bool           // the stories in review were read (reviewStories)
-	review     []string
-	reviewErr  error
-	claude     *nextClaude
-	costs      map[string]string
-	warnings   []string               // the stderr lines bash would have printed, in their order
-	tags       *release.OriginTagRead // origin's tags, read once a run (originTags)
+	red         *nextBoardRed // main_red's line (redMain), nil for none
+	redRead     bool
+	noAgentGot  []string // no_agent_lines' lines, and whether it checked (noAgentLines)
+	noAgentOK   bool
+	noAgentRead bool
+	own         []string
+	ownRead     bool
+	given       *[]string // the no-agent lines the caller read (status), nil when it read none
+	failures    int       // the queued reads that gave no answer
+	reviewRead  bool      // the stories in review were read (reviewStories)
+	review      []string
+	reviewErr   error
+	claude      *nextClaude
+	costs       map[string]string
+	warnings    []string               // the stderr lines bash would have printed, in their order
+	tags        *release.OriginTagRead // origin's tags, read once a run (originTags)
 }
 
 // nextClaude is claude_agents' listing, as the last stop read took it.
@@ -318,9 +321,9 @@ func nextWindow(handed bool) reportwindow.Window {
 // under a report, empty otherwise, so a deadline the caller's environment holds never reaches them.
 func (w *nextWire) bridgeEnv() []string {
 	if !w.bounded {
-		return []string{nextArmsAgentsEnv + "=" + w.agents, envReportEnd + "=", envReportSkip + "="}
+		return []string{nextAgentsEnv + "=" + w.agents, envReportEnd + "=", envReportSkip + "="}
 	}
-	return []string{nextArmsAgentsEnv + "=" + w.agents, envReportEnd + "=" + w.window.End, envReportSkip + "=" + w.window.SkipFile}
+	return []string{nextAgentsEnv + "=" + w.agents, envReportEnd + "=" + w.window.End, envReportSkip + "=" + w.window.SkipFile}
 }
 
 // agentList is herdr's agent list and whether herdr gave one, read on the first call.
@@ -385,81 +388,6 @@ func (w *nextWire) close(handed bool) {
 	}
 }
 
-// reads is the runner the wire's bash reads go through: arms, or in a test a stand-in for it.
-func (w *nextWire) reads(stdout io.Writer, args ...string) int {
-	if w.run != nil {
-		return w.run(stdout, args...)
-	}
-	return w.arms(stdout, args...)
-}
-
-// arms runs `_next-reads <args...>`, its stdout to stdout: under the deadline, bounded at it plus
-// nextBridgeGrace, else as bash ran the read, unbounded.
-func (w *nextWire) arms(stdout io.Writer, args ...string) int {
-	if len(args) > 0 && nextArmsListKinds[args[0]] {
-		w.agentList()
-	}
-	w.c.bridgeEnv = w.bridgeEnv()
-	if !w.bounded {
-		return w.c.swarm(stdout, "_"+nextReadsForm, args...)
-	}
-	end, err := strconv.ParseFloat(w.window.End, 64)
-	if err != nil {
-		return bridgeCutExit
-	}
-	at := time.Unix(0, int64(end*float64(time.Second))).Add(nextBridgeGrace)
-	ctx, cancel := context.WithDeadline(w.c.readCtx(), at)
-	defer cancel()
-	return w.c.bridgeWithin(ctx, stdout, "_"+nextReadsForm, args...)
-}
-
-// nextArmsListKinds are the kinds whose bash reads ask herdr for its agent list, which they answer
-// from the one list the run read: every other kind reads none, and no list is read for it.
-var nextArmsListKinds = map[string]bool{
-	nextArmsStepKind: true, nextArmsQueuedKind: true,
-}
-
-// redReads is main_red's line and board_excludes' lines: the step kind's answer when it has been
-// read, else the red kind's, read once, which reads no herdr list: next reads it for its front lines,
-// before any read of herdr or gh.
-func (w *nextWire) redReads() (nextArmsStepReads, error) {
-	if w.steps != nil || w.stepsErr != nil {
-		return w.stepReads()
-	}
-	if w.red == nil && w.redErr == nil {
-		s, err := nextArmsRedRead(w.reads)
-		w.red, w.redErr = &s, err
-	}
-	if w.redErr != nil {
-		return nextArmsStepReads{}, w.redErr
-	}
-	return *w.red, nil
-}
-
-// mainRed is the step's read of main_red: inside herdr, where the no-agent read follows it, the step
-// kind's answer, so one bash start gives both; else, or once next's front lines read it, redReads'.
-func (w *nextWire) mainRed() (nextArmsStepReads, error) {
-	if w.red == nil && w.redErr == nil && w.given == nil {
-		if _, ok := w.agentList(); ok {
-			return w.stepReads()
-		}
-	}
-	return w.redReads()
-}
-
-// stepReads is the step kind's answer, read once: main_red's line, no_agent_lines' and
-// board_excludes'.
-func (w *nextWire) stepReads() (nextArmsStepReads, error) {
-	if w.steps == nil && w.stepsErr == nil {
-		s, err := nextArmsStepRead(w.reads)
-		w.steps, w.stepsErr = &s, err
-	}
-	if w.stepsErr != nil {
-		return nextArmsStepReads{}, w.stepsErr
-	}
-	return *w.steps, nil
-}
-
 // agentField is agent_field <name> <field> [any] over the one agent list, read first when no read has
 // needed it yet: "" when herdr gave none, or lists no such agent in this project's panes (with
 // anyPane, in any project's).
@@ -473,16 +401,7 @@ func (w *nextWire) agentField(name, field string, anyPane bool) string {
 	return v
 }
 
-// readFailed counts a bash read that gave no answer, so conduct_ready's cut check sees it and starts no
-// conductor. One the deadline cut is named in the skip file too, as the bash names the reads it cuts.
-func (w *nextWire) readFailed(kind string, err error) {
-	w.failures++
-	if errors.Is(err, errNextArmsCut) {
-		w.cut("_" + nextReadsForm + " " + kind)
-	}
-}
-
-// cuts is report_cuts, and every bash read that gave no answer: conduct_ready starts no conductor once
+// cuts is report_cuts, and every queued read that gave no answer: conduct_ready starts no conductor once
 // it moves, as a read that was cut or failed could hide a stopped one.
 func (w *nextWire) cuts() (int, error) {
 	n, err := w.window.Cuts(w.base)
@@ -588,7 +507,7 @@ func (w *nextWire) between(name string) bool {
 			return false
 		}
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, left+nextBridgeGrace)
+		ctx, cancel = context.WithTimeout(ctx, left+nextLiveGrace)
 		defer cancel()
 	}
 	c := *w.c
@@ -640,26 +559,6 @@ func (w *nextWire) claudeAgents() (string, error) {
 		return "", errors.New("no claude_agents listing was read")
 	}
 	return w.claude.listing, w.claude.err
-}
-
-// costsTag is costs_tag <file>, through the bash read, each file's read once: a read that failed
-// costs money, as a PR prs_held gave no line for does.
-func (w *nextWire) costsTag(file string) (string, error) {
-	if t, ok := w.costs[file]; ok {
-		return t, nil
-	}
-	tags, err := nextArmsCostsRead(w.reads, []string{file})
-	if err != nil || len(tags) != 1 {
-		return boardstate.CostsMoneyTag, err
-	}
-	w.costs[file] = tags[0]
-	return tags[0], nil
-}
-
-// hasRecords is has_records <label>, through the bash read: false when it failed.
-func (w *nextWire) hasRecords(label string) bool {
-	yes, err := nextArmsRecordsRead(w.reads, []string{label})
-	return err == nil && len(yes) == 1 && yes[0]
 }
 
 // warn keeps a line for stderr, written once the run's lines are worked out, as bash's readers printed
@@ -724,7 +623,7 @@ func (w *nextWire) front() {
 	sub := *w.c
 	sub.stdout, sub.stderr, sub.args = &out, io.Discard, nil
 	sub.frame.dieFile = ""
-	if s, err := w.redReads(); err == nil && s.Red != nil {
+	if w.redMain() != nil {
 		sub.args = []string{nextFrontHeldOnly}
 	}
 	if code := nextFront(&sub); code != 0 {
@@ -887,24 +786,6 @@ func (w *nextWire) wait() next.WaitDeps {
 	}
 }
 
-// mergeRows is merge_rows for every review item, through the bash rows read: each item's rows joined
-// by newlines, "" for one the read gave none.
-func (w *nextWire) mergeRows(files []string, holds string, given bool) ([]string, error) {
-	var h *string
-	if given {
-		h = &holds
-	}
-	items, err := nextArmsRowsWith(w.reads, h, files)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, len(items))
-	for i, it := range items {
-		out[i] = strings.Join(it.Rows, "\n")
-	}
-	return out, nil
-}
-
 // idle is the idle rules over the snapshot.
 func (w *nextWire) idle() next.IdleDeps {
 	r := w.ready()
@@ -1033,11 +914,10 @@ func (w *nextWire) stepDeps() next.StepDeps {
 		FM:      w.fm,
 		GetFM:   w.getFM,
 		MainRed: func() (string, string) {
-			s, err := w.mainRed()
-			if err != nil || s.Red == nil {
-				return "", ""
+			if red := w.mainRed(); red != nil {
+				return red.Sha, red.Checks
 			}
-			return s.Red.Sha, s.Red.Checks
+			return "", ""
 		},
 		NoAgent:           w.noAgent,
 		Seen:              w.seen,
@@ -1074,20 +954,16 @@ func (w *nextWire) stepDeps() next.StepDeps {
 }
 
 // noAgent is no_agent_lines' lines and whether it checked: the lines a caller handed in, else the
-// step kind's.
+// run's own read (noAgentLines).
 func (w *nextWire) noAgent() ([]string, bool) {
 	if w.given != nil {
 		return *w.given, true
 	}
-	// With no agent list no_agent_lines cannot check, and returns at once: no bash start for it.
+	// With no agent list no_agent_lines cannot check.
 	if _, ok := w.agentList(); !ok {
 		return nil, false
 	}
-	s, err := w.stepReads()
-	if err != nil || s.NoAgentExit != 0 {
-		return nil, false
-	}
-	return s.NoAgent, true
+	return w.noAgentLines()
 }
 
 // seen is .swarm/lead/next-seen's lines, none when it is not there.
@@ -1118,11 +994,11 @@ func (w *nextWire) hldsDue() ([]next.StepHLD, error) {
 const nextPatchBatchKey = "patch_batch"
 
 // release is next_step's release arm (next.Release) over the release reads, with board_excludes'
-// lines from the step kind and the patch gate's cache in bash's GH_CACHE, as release_reader hands it.
+// lines and the patch gate's cache in bash's GH_CACHE, as release_reader hands it.
 // The patch rule's batch is the patch_batch setting, which swarm.sh's load_config has checked is a
 // whole number from 1; a value the binary cannot read is the default, 1.
 func (w *nextWire) release() ([]string, string, error) {
-	s, err := w.redReads()
+	excludes, err := mergeReadsExcludes(w.c.frame)
 	if err != nil {
 		return nil, "", err
 	}
@@ -1130,7 +1006,7 @@ func (w *nextWire) release() ([]string, string, error) {
 	if err != nil {
 		batch = 1
 	}
-	st := next.Release(w.releaseDeps(s.Excludes), batch)
+	st := next.Release(w.releaseDeps(excludes), batch)
 	return st.Lines, st.Held, nil
 }
 
@@ -1200,7 +1076,7 @@ func (w *nextWire) reviewStories() ([]string, error) {
 }
 
 // queued is next_queued: inside herdr, each working conductor's (running, with no report) queued_lines,
-// each line ending in (<conductor>), read in one bash start as conductors_queued read them, then
+// each line ending in (<conductor>), then
 // greenNoReview's lines. A queued read that fails is counted as a failed read, and one the deadline cut
 // is named on the skipped line, so a cut never reads as no PR waiting.
 func (w *nextWire) queued() []string {
@@ -1222,9 +1098,10 @@ func (w *nextWire) conductorsQueued() []string {
 	if len(cs) == 0 {
 		return nil
 	}
-	got, err := nextArmsQueuedRead(w.reads, cs)
-	if err != nil {
-		w.readFailed(nextArmsQueuedKind, err)
+	w.agentList()
+	var got [][]string
+	if !w.live(func(c *call) { got = nextQueuedLines(w, c, cs) }) {
+		w.readFailed(nextQueuedName)
 		return nil
 	}
 	var out []string
@@ -1400,13 +1277,13 @@ type nextCachedHost struct {
 // the run is cut short here, and the copy reads on until the read ends or the cache's max age passes,
 // keeping an answer that exits 0, so the next report finds it.
 func (h nextCachedHost) Run(ctx context.Context, args ...string) iface.GhResult {
-	var out bytes.Buffer
-	code := reportReadStart(ctx, h.c, append([]string{h.dir, h.age, pollSeparator, nextGhProgram}, args...), &out, nil)
+	var out, errs bytes.Buffer
+	code := reportReadStart(ctx, h.c, append([]string{h.dir, h.age, pollSeparator, nextGhProgram}, args...), &out, &errs)
 	if ctx.Err() != nil {
-		// The copy may still write to out, so it is not read.
+		// The copy may still write to both, so neither is read.
 		return iface.GhResult{CutShort: true}
 	}
-	return iface.GhResult{Exit: code, Stdout: out.Bytes()}
+	return iface.GhResult{Exit: code, Stdout: out.Bytes(), Stderr: errs.Bytes()}
 }
 
 // nextStepWork is next_step alone, as _step prints it: the step and its why (and any lines after them),

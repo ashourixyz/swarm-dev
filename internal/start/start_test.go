@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/agentrecord"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -141,7 +143,7 @@ func startTestWith(t *testing.T, f *startFake, line string, r Request, conductor
 		}
 	}
 	c := Config{Project: run.p, StateDir: st, LeadDir: run.p + "/.swarm/lead", PaneDir: run.p + "/.swarm/panes",
-		ResumeDir: run.p + "/resume", Shell: "/bin/sh -f", ClaudeJSON: run.p + "/none.json", CodexConfig: run.p + "/none.toml",
+		ResumeDir: run.p + "/resume", Binary: "/plug/swarm", Shell: "/bin/sh -f", ClaudeJSON: run.p + "/none.json", CodexConfig: run.p + "/none.toml",
 		Sep: " · ", Pid: "42", HerdrWorkspace: "w", PerTab: 4, NameMax: 32, SettleReads: 1, HerdrStart: time.Minute,
 		Timeouts: prompt.Timeouts{PromptMs: 1000, SlowMs: 3000}, Env: []string{"PATH=/bin", "SWARM_RESUME=old"},
 		Conductors: conductors}
@@ -187,22 +189,106 @@ func TestStartClaude(t *testing.T) {
 	}
 	resume := run.p + "/resume/" + startSession
 	want := []string{"open w:1 t", "start s claude w:1 --session-id " + startSession + " --model opus --effort high",
-		"report w:1 " + startSession + " python3 -I " + resume + ".py claude --resume " + startSession + " --model opus --effort high", "prompt w:1"}
+		"report w:1 " + startSession + " env /plug/swarm _restore " + resume + ".restore claude --resume " + startSession + " --model opus --effort high", "prompt w:1"}
 	for i, w := range want {
 		if i >= len(f.log) || !strings.HasPrefix(f.log[i], w) {
 			t.Fatalf("herdr call %d: want one starting %q, got %q", i, w, f.log)
 		}
 	}
-	for _, ext := range []string{".argv", ".py"} {
-		if _, err := os.Stat(resume + ext); err != nil {
-			t.Errorf("resume file %s: %v", ext, err)
-		}
+	if got := startResumeNames(t, run.p+"/resume"); got != startSession+".argv "+startSession+".restore" {
+		t.Errorf("the resume folder holds %q, want the session's .argv and .restore alone", got)
 	}
 	if len(f.env) != 1 || !strings.Contains(f.env[0], "SWARM_RESUME="+resume+".argv") || strings.Contains(f.env[0], "SWARM_RESUME=old") {
 		t.Errorf("launch wrapper should set SWARM_RESUME to %s.argv alone, got %q", resume, f.env)
 	}
 	if wantRec := (agentrecord.Agent{Role: "code", Name: "s", Kind: "claude", Model: "opus", Effort: "high", Session: startSession}); !slices.Equal(run.records, []agentrecord.Agent{wantRec}) {
 		t.Errorf("records %v, want %v", run.records, wantRec)
+	}
+}
+
+// startResumeNames is dir's entries, sorted and joined with a space; "" for no folder.
+func startResumeNames(t *testing.T, dir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return strings.Join(names, " ")
+}
+
+// WriteResume, which a start, upgrade and _resume-file share, writes two files at 0600 and no .py: the
+// command one argument a line, and the data its _restore decodes to the agent's own values.
+func TestWriteResume(t *testing.T) {
+	lists, err := agentenv.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "a", "resume")
+	base := dir + "/s-1"
+	f := ResumeFiles{Name: "a1", Session: "s-1", Names: "FX_TOKEN", GhLog: "/l/gh.tsv", Dir: dir, Project: `/p/it's "q"`,
+		Shell: "/bin/sh -f", GhShim: "/plug/bin/gh-shim", Argv: []string{"env", "/plug/swarm", "_restore", base + ".restore", "claude"}}
+	if err := WriteResume(store.Files{}, lists, f); err != nil {
+		t.Fatal(err)
+	}
+	if got := startResumeNames(t, dir); got != "s-1.argv s-1.restore" {
+		t.Fatalf("the resume folder holds %q, want s-1.argv and s-1.restore alone", got)
+	}
+	texts := map[string][]byte{}
+	for _, ext := range []string{".argv", ".restore"} {
+		info, err := os.Stat(base + ext)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o600 {
+			t.Errorf("%s is at %o, want 600", ext, info.Mode().Perm())
+		}
+		if texts[ext], err = os.ReadFile(base + ext); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := string(texts[".argv"]), "env\n/plug/swarm\n_restore\n"+base+".restore\nclaude\n"; got != want {
+		t.Errorf(".argv is %q, want %q", got, want)
+	}
+	got, err := agentenv.DecodeRestore(texts[".restore"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := lists.RestoreData(agentenv.Restore{Names: "FX_TOKEN", Project: f.Project, Resume: base + ".argv", Shell: f.Shell,
+		Zdotdir: base + ".zdotdir", Name: "a1", GhLog: f.GhLog, GhShim: f.GhShim}); !reflect.DeepEqual(got, want) {
+		t.Errorf(".restore decodes to %+v, want %+v", got, want)
+	}
+}
+
+// startRefuseData is the real store, but its write of a restore data file fails.
+type startRefuseData struct{ store.Files }
+
+func (s startRefuseData) WritePrivate(path string, data []byte) error {
+	if strings.HasSuffix(path, ".restore") {
+		return os.ErrPermission
+	}
+	return s.Files.WritePrivate(path, data)
+}
+
+// Restore data that cannot be written, or a project path the data cannot hold, fails WriteResume with no
+// new .argv: one that named a data file which is not there would restore nothing.
+func TestWriteResumeNoArgvWithoutData(t *testing.T) {
+	lists, err := agentenv.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, project string
+		store         iface.Store
+	}{{"a failed write", "/p", startRefuseData{}}, {"a path that is not UTF-8", "/p/\xff", store.Files{}}} {
+		dir := t.TempDir()
+		err := WriteResume(c.store, lists, ResumeFiles{Name: "a1", Session: "s-1", Dir: dir, Project: c.project, Argv: []string{"x"}})
+		if got := startResumeNames(t, dir); err == nil || got != "" {
+			t.Errorf("%s: error %v and the folder holds %q, want an error and nothing written", c.name, err, got)
+		}
 	}
 }
 

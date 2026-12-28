@@ -12,17 +12,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
-// nextNowaitTestReads is a swarm.sh that answers the bash reads next still makes (_next-reads) as on
-// an empty board: no red main, and no no-agent read.
-const nextNowaitTestReads = "#!/bin/sh\ncase \"$1 $2\" in \"_next-reads red\"|\"_next-reads step\") printf 'no-agent-exit\\t2\\n' ;; esac\n"
-
-// nextNowaitTestRun runs entry (nextCmd or nextStepWork) on project's empty board, its bash reads
-// answered by home's swarm.sh, and gives its stdout and stderr.
-func nextNowaitTestRun(t *testing.T, project, home string, entry func(*call) int) (string, string) {
+// nextNowaitTestRun runs entry (nextCmd or nextStepWork) on project's empty board, and gives its stdout and
+// stderr.
+func nextNowaitTestRun(t *testing.T, project string, entry func(*call) int) (string, string) {
 	t.Helper()
 	var out, errb bytes.Buffer
 	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errb, store: store.Files{},
-		frame: frame{project: project, board: filepath.Join(project, "docs"), home: home}}
+		frame: frame{project: project, board: filepath.Join(project, "docs"), env: statusArmsFrameEnv(nextArmsFx{proj: project})}}
 	if code := entry(c); code != 0 {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errb.String())
 	}
@@ -41,14 +37,9 @@ func TestNextNowaitAfterTheStep(t *testing.T) {
 	seen := filepath.Join(project, ".swarm", "lead", "seen") // the file wait --lead rewrites, spelled out, not the wiring's constant
 
 	nextTestWrite(t, seen, "\n")
-	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, "bin"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeExecutable(t, filepath.Join(home, "bin", "swarm.sh"), nextNowaitTestReads)
 
-	freshStep, _ := nextNowaitTestRun(t, project, home, nextStepWork)
-	freshNext, _ := nextNowaitTestRun(t, project, home, nextCmd)
+	freshStep, _ := nextNowaitTestRun(t, project, nextStepWork)
+	freshNext, _ := nextNowaitTestRun(t, project, nextCmd)
 	if strings.Contains(freshNext, "no-wait:") {
 		t.Errorf("next with a fresh seen file printed the line: %q", freshNext)
 	}
@@ -57,11 +48,11 @@ func TestNextNowaitAfterTheStep(t *testing.T) {
 	if err := os.Chtimes(seen, old, old); err != nil {
 		t.Fatal(err)
 	}
-	staleStep, _ := nextNowaitTestRun(t, project, home, nextStepWork)
+	staleStep, _ := nextNowaitTestRun(t, project, nextStepWork)
 	if staleStep != freshStep || strings.Contains(staleStep, "no-wait:") {
 		t.Errorf("_step with a stale seen file = %q; want it as with a fresh one, %q", staleStep, freshStep)
 	}
-	staleNext, _ := nextNowaitTestRun(t, project, home, nextCmd)
+	staleNext, _ := nextNowaitTestRun(t, project, nextCmd)
 	lines := strings.Split(strings.TrimRight(staleNext, "\n"), "\n")
 	freshLines := strings.Split(strings.TrimRight(freshNext, "\n"), "\n")
 	want := "no-wait: no swarm.sh wait --lead has run for 16 min, exit: swarm.sh wait --lead, in the background"

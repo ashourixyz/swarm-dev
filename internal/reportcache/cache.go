@@ -19,7 +19,7 @@ const (
 	FillFlag = "--fill"
 	// Separator ends the cache's own arguments, before the reads, as the poll cache's command form has it.
 	Separator = "--"
-	// Then joins two reads of one chain. bin/lib/board.sh's queued_prefetch writes the same word.
+	// Then joins two reads of one chain. next's prefetch (cmd/swarm/next_queued.go) writes it too.
 	Then = "--then"
 	// Answer is the word of a later read that the read before it's answer stands in for.
 	Answer = "{}"

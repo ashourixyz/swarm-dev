@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// RestoreData is what RestoreText bakes into a session's <session>.py, as data: the values a restore
+// RestoreData is what a session's restore data file, <session>.restore, holds: the values a restore
 // needs beside the restored pane's own environment. No value of the pane's is in it.
 type RestoreData struct {
 	Keep     []string `json:"keep"`      // the names kept of the pane's environment (Lists.Keep)
@@ -27,7 +27,7 @@ type RestoreData struct {
 	GhShim   string   `json:"gh_shim"`   // gh-shim's folder, first on PATH
 }
 
-// RestoreData is x as the data RestoreText bakes in for it.
+// RestoreData is x as the data a restore of it reads.
 func (l Lists) RestoreData(x Restore) RestoreData {
 	keep, prefixes := l.Keep(x.Names)
 	shell, _, _ := strings.Cut(x.Shell, " ")
@@ -39,8 +39,8 @@ func (l Lists) RestoreData(x Restore) RestoreData {
 // EncodeRestore is d as one JSON object, which DecodeRestore reads back as it was. It refuses what
 // DecodeRestore would refuse, so a start fails and not the restore after it.
 //
-// ponytail: it refuses a value that is not UTF-8 too, which JSON cannot hold and RestoreText could; a
-// byte escape of our own if a project's path ever holds one.
+// ponytail: it refuses a value that is not UTF-8 too, which JSON cannot hold, so an agent of a project
+// whose path is not UTF-8 does not start; a byte escape of our own if a path ever holds one.
 func EncodeRestore(d RestoreData) ([]byte, error) {
 	for _, s := range slices.Concat(d.Keep, d.Prefixes, d.Pane, []string{d.Project, d.Resume, d.Shell, d.Zdotdir,
 		d.Zshenv, d.Zprofile, d.GhCaller, d.GhLog, d.GhShim}) {
@@ -98,15 +98,12 @@ func DecodeRestore(text []byte) (RestoreData, error) {
 	return d, nil
 }
 
-// RestoreEnv is the environment RestoreText's wrapper gives claude in a pane whose environment is
+// RestoreEnv is the environment a restore gives claude in a pane whose environment is
 // environ, as NAME=value strings sorted. It keeps d.Keep's names and d.Prefixes', with the pane's
 // values, the first entry for a name as Python reads it; sets SwarmProject, SwarmResume, SHELL,
 // ZDOTDIR, SwarmGhLog and SwarmGhCaller to d's; puts d.GhShim first on PATH, with no colon when either
 // is empty; drops SwarmGhVia and SwarmRunTimed, the starting command's; sets GPG_TTY to tty, the
 // pane's terminal, when it has one; and drops each d.Pane name whose value is empty.
-//
-// One thing the wrapper does that this does not: in a pane whose locale is C, python3 itself adds
-// LC_CTYPE to its environment (PEP 538), and the LC_ prefix keeps it. LaunchText's agent has none either.
 func RestoreEnv(environ []string, d RestoreData, tty string) []string {
 	env := map[string]string{}
 	for _, kv := range environ {

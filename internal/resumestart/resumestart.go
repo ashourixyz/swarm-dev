@@ -6,6 +6,7 @@ package resumestart
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,9 +27,9 @@ const (
 	upgradeHolder    = "pane_id="
 	// closeBound is how long herdr's pane close may take before it is killed and read as failed.
 	closeBound = 10 * time.Second
-	// flagsAt is where the claude flags start in a resume command:
-	// python3 -I <wrapper> claude --resume <session> <flags...>.
-	flagsAt = 6
+	// resumeFlag comes before the session in a resume command, and the claude flags come after both. The
+	// words before it differ by form (agentenv's ResumeArgv, or an older version's python3 -I <wrapper>).
+	resumeFlag = "--resume"
 )
 
 // Deps is what Restart and Upgrade need: herdr's starts and pane close, the scaled nap, the real clock
@@ -123,9 +124,9 @@ func upgradeHeldByOwn(call iface.HerdrCall, pane string) bool {
 // start runs herdr agent start <name> --kind claude --pane <pane> --timeout <ms> -- --resume <session>
 // <flags...>.
 func start(d Deps, r Reopen) iface.HerdrCall {
-	args := []string{"--resume", r.Session}
-	if len(r.Argv) > flagsAt {
-		args = append(args, r.Argv[flagsAt:]...)
+	args := []string{resumeFlag, r.Session}
+	if at := slices.Index(r.Argv, resumeFlag) + 2; at > 1 && at < len(r.Argv) {
+		args = append(args, r.Argv[at:]...)
 	}
 	return d.Starts.AgentStart(iface.AgentStartArgs{Name: r.Name, Kind: "claude", Pane: r.Pane, Timeout: r.Timeout, Args: args})
 }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -190,7 +189,7 @@ func tellCheckReads(c *call, runner herdr.Runner, list []byte, pane string) tell
 		},
 		// A run cut at the bound reads as no stop, as pane_text's empty text gives.
 		APIStopped: func(name, pane string) bool {
-			return c.bridgeFor(tells.HerdrWait, io.Discard, "_api-stopped", name, pane) == 0
+			return paneCheckAPIStopped(c, tells.HerdrWait, name, pane)
 		},
 		Session: func(name string) string { return s.SessionID(c.frame.agentsLog, name) },
 		// turn_over: the session's log (no archive) ends on a reply that ended the turn.

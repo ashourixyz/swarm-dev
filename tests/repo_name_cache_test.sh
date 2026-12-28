@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # repo_name_cache_test.sh — swarm.sh watch keeps each repo's GitHub owner/name in .swarm/repo-names
-# (repo_name, under repo_slug), one line per origin URL, so a repo costs one gh repo view while its origin
+# (redScan's resolve), one line per origin URL, so a repo costs one gh repo view while its origin
 # URL is unchanged. Two watch --epic runs over the same repo make one gh repo view between them. A changed
 # origin URL makes the next watch ask gh again. Under next with its report cache on, a repo whose name is
 # kept costs no gh repo view, and its open PRs are still listed. Under next, a gh repo view cut at the
 # report's deadline leaves no line for its URL, so the next watch asks gh again.
 # If someone drops the cache read, the first case goes red; if they key it by anything that outlives a
-# changed URL, the second does; if next's prefetch (queued_prefetch) reads the origin of a repo whose
+# changed URL, the second does; if next's prefetch reads the origin of a repo whose
 # name is kept, the third does; if they keep a cut read's answer, the fourth does.
 # gh, herdr and claude are stubs on PATH. gh logs "<caller> <args>" to gh.log, the caller being w for a
 # watch and n for next (WATCHER). With ${ROOT}/slow, its repo view prints the name and then sleeps past

@@ -7,9 +7,8 @@
 # never run, its heading saying so. The last line names each cut or skipped read once, in order, as
 # the binary names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
 # Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
-# Inside, from bin/lib/merge.sh, as no command shows them: report_read keeping what a cut read printed,
-# and with no deadline; and within, the bound on its reads: a HUP, INT or TERM to it ends the read under it
-# too, and a read with no time left still gets a second. Its callers are the _next-reads arm's (report_wrappers' gh and cached_read).
+# A HUP, INT or TERM to within, the bound on the read `swarm.sh _lead-reads claude-agents` makes, ends
+# the read under it too.
 # swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads as status does,
 # and never a read that finished in time.
 # The timing checks hold on a loaded machine: a cut is never early (an alarm cannot fire before its
@@ -40,12 +39,6 @@ holds() {
 now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
 # files — the skip files left in TMPDIR, or nothing.
 files() { find "${TMPDIR}" -name 'swarm-report.*' | sort | paste -sd' ' -; }
-
-# merge_lib <function> <arg>... — a merge.sh function, in a shell of its own that sources it. A merge.sh
-# that does not load ends the test here, as a check that wants a failed exit could pass without it.
-# shellcheck source=/dev/null disable=SC2034 # merge.sh reads PROJECT_DIR as it loads
-merge_lib() ( PROJECT_DIR="${ROOT}"; . "${REPO}/bin/lib/merge.sh" || exit 1; "$@" )
-merge_lib declare -F report_read > /dev/null || { echo "FAIL bin/lib/merge.sh loads and has report_read"; exit 1; }
 
 # --- status's project and stubs. Inside herdr, one agent a1 in this project's pane w:1, an empty board.
 # Each stub logs its call to scalls.log. herdr answers each list at once: its agent list after
@@ -181,24 +174,10 @@ is "the skipped line names each skipped read once, in order" \
   "skipped (over ${REPORT_SECONDS} s): herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" "${cut_last}"
 is "the skipped line leaves no file behind" "" "$(files)"
 
-# --- report_read itself: a cut read ends 142 and keeps what it printed.
-rc=0; REPORT_END="$(perl -MTime::HiRes=time -e 'printf "%.3f", time + 2')" merge_lib report_read partial perl -e '$| = 1; print "partial\n"; sleep 30' > "${ROOT}/partial" || rc=$?
-is "a cut read: 142, keeping what it printed" "142|partial" "${rc}|$(cat "${ROOT}/partial")"
-
-# --- A read with no report deadline ends the shell it runs in rather than run unbounded.
-no_deadline() { unset REPORT_END; report_read orphan true; echo "not reached"; }
-rc=0; merge_lib no_deadline > "${ROOT}/orphan" 2>/dev/null || rc=$?
-is "report_read with no deadline ends its shell" "1|" "${rc}|$(cat "${ROOT}/orphan")"
-
-# --- A read with no time left still gets within's 1 s floor: perl would take -1 for a switch.
-rc=0; merge_lib within -1 echo ran > "${ROOT}/floor" 2>&1 || rc=$?
-is "within -1 runs the command: exits 0 with its output" "0|ran" "${rc}|$(cat "${ROOT}/floor")"
-rc=0; merge_lib within -1 sleep 30 || rc=$?
-is "within -1 a command that hangs: the 1 s floor kills it" 142 "${rc}"
-
-# --- A HUP, INT or TERM to within's perl KILLs the read under it, and within exits 128+N. The read
-# notes its pid, and within's perl is its parent.
-# signalled <signal> <exit> — a within read of 30 s, its perl sent <signal> once the read runs.
+# --- A HUP, INT or TERM to within's perl KILLs the read under it, and within exits 128+N, which
+# _lead-reads claude-agents names in its die line. claude's stub is the read: it notes its pid, and
+# within's perl is its parent.
+# signalled <signal> <exit> — swarm.sh _lead-reads claude-agents 30, its perl sent <signal> once claude runs.
 signalled() {
   local bg child="" parent rc=0 alive _
   rm -f "${NOTES:?}"/*

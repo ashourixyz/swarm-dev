@@ -72,10 +72,11 @@ func TestArgsSettingsMatchesBash(t *testing.T) {
 	}
 }
 
-// If the resume command loses the restore wrapper, the session or a flag, this goes red.
+// If the resume command starts with a path, which herdr refuses, or loses the binary's _restore, the data file, the session (which a /clear moves off
+// the data file's name) or a flag, this goes red.
 func TestResumeArgv(t *testing.T) {
-	got := ResumeArgv("/c/swarm-dev/resume", "u-1", []string{"--model", "opus"})
-	want := []string{"python3", "-I", "/c/swarm-dev/resume/u-1.py", "claude", "--resume", "u-1", "--model", "opus"}
+	got := ResumeArgv("/plug/swarm", RestoreFile("/c/swarm-dev/resume", "u-1"), "u-2", []string{"--model", "opus"})
+	want := []string{"env", "/plug/swarm", "_restore", "/c/swarm-dev/resume/u-1.restore", "claude", "--resume", "u-2", "--model", "opus"}
 	if !slices.Equal(got, want) {
 		t.Errorf("ResumeArgv = %q, want %q", got, want)
 	}

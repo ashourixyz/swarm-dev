@@ -6,9 +6,9 @@
 # herdr (FX_HERDR) lists one idle agent, a1, in this project's pane w:1, so every section's Go runs:
 # the agent list, the no-agent lines, the pane, workspace and tab lists, a1's pane read and its row.
 # tests/claude_stub.sh, first on PATH, lists no session. This file's stub swarm.sh in the plugin root
-# answers the one bash read status makes here (`_next-reads red`) with fixed lines, and those a base
-# tree's binary makes for the agents (status-agents; or pane-check, upgrade-status and `_lead-reads
-# claude-agents`) with fixed lines and the pane check's own read and file, which the head makes in
+# answers with fixed lines the one bash read a base tree's binary makes for the board (`_next-reads red`),
+# and those it makes for the agents (status-agents; or pane-check, upgrade-status and `_lead-reads
+# claude-agents`) with fixed lines and the pane check's own read and file, all of which the head makes in
 # process; it fails any other with a line on stderr. So the run starts no swarm.sh of the tree's own: what it starts is
 # the binary's. FX_EXPECT is the Next section's step line, so a run that stops before its body is red.
 # It names no FX_CALLS, as next's body fixtures name none: a tree whose binary has no status entry

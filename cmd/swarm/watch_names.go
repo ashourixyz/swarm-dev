@@ -20,12 +20,10 @@ const (
 const watchNamesStorySuffix = ".md"
 
 func init() {
-	// watch_scope (bin/lib/merge.sh) runs it, for next's queued: lines.
 	register("_watch-names", entry{needsFrame: true, run: watchNames})
 }
 
-// watchNames is the _watch-names entry, which bash runs as
-// `binary_run _watch-names [--agent] [--cloned] [<story file>...]`. It prints, on one line, the repo
+// watchNames is the _watch-names entry, `_watch-names [--agent] [--cloned] [<story file>...]`. It prints, on one line, the repo
 // names a watch's default list holds (watch.Names): the project's own name when the project is a git
 // repo, then each repo the story files name. With --agent it leaves out each story an agent does not
 // build, so a scoped watch never needs a lead story's repo. With --cloned it leaves out each repo that

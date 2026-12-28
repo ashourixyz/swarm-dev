@@ -1,7 +1,5 @@
 # shellcheck shell=bash
 
-# CFG_watch_poll is set from bin/settings/ by load_settings; a caller that sources this file without it (a test) polls at the default, the watch_poll file's.
-WATCH_POLL="${CFG_watch_poll:-60}"  # seconds between watch's polls, scaled (nap); the watch_poll setting; its poll-cache max age, which next's queued: lines share, is one under it
 # What GitHub concludes a check run, commit status or workflow run with: what follows a check's name
 # in ci_gate's lines, " (<conclusion>)". A name may hold parentheses of its own ("test (linux)").
 # shellcheck disable=SC2034 # internal/fixmain's and internal/prqueue's recorders read it from here
@@ -10,137 +8,17 @@ CI_CONCLUSIONS='failure|cancelled|timed_out|action_required|startup_failure|stal
 BASE_HEAD_WAIT=30       # how long a read of a base's head commit may take (lead_bases); cmd/swarm/fix_main.go keeps reconcile's green mains' copy, internal/merge/redbase.go merge's red base step's
 # shellcheck disable=SC2034 # read in bin/lib/lifecycle.sh
 HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by default: a restart's and the lead's; cmd/swarm/conductor_note.go keeps a note's copy
-# REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
+# REPORT_SECONDS: how long a report (status, next) may spend on reads that can block:
 # SWARM_REPORT_SECONDS when it is a whole number above 0, else 30. A 0, a negative or a word would put
 # the deadline at the start, so every read would be skipped unrun.
 REPORT_SECONDS="${SWARM_REPORT_SECONDS:-30}"
 [[ "${REPORT_SECONDS}" =~ ^[1-9][0-9]*$ ]] || REPORT_SECONDS=30
 # shellcheck disable=SC2034 # read in bin/lib/lifecycle.sh
-BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases); cmd/swarm/fix_main.go keeps _clear-red-main's copy, internal/merge/redbase.go merge's red base step's
-CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (internal/merge's ciError), and with no binary
+BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases); cmd/swarm/fix_main.go keeps clear_red_main's copy, internal/merge/redbase.go merge's red base step's
 # shellcheck disable=SC2034 # binary_frame_exec (bin/lib/binary.sh) reads it
 MERGE_CI_SECONDS=1800   # how long merge waits for CI on the merge commit, and on a head it merged the base into, which the review brief quotes (binary_frame_exec hands it on; cmd/swarm/merge.go reads SWARM_MERGE_CI_SECONDS in its place, for tests)
 # shellcheck disable=SC2034 # binary_frame_exec (bin/lib/binary.sh) reads it
 MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the new head's CI before merge refuses (internal/merge's Rounds; at most 3), which the review brief quotes
-
-# ci_gate head <owner/repo> <sha> — succeed when <sha> is green: at least one check run, every
-# run completed as success, skipped or neutral, and every commit status success, printing each check.
-# Else print which checks and fail (1 red, 2 pending; "no check runs" when there are none). It is the
-# block-red-pr-merge hook's rule, which never sees a gh call made inside swarm.sh, and it fails
-# closed: every page is read, and a gh error, unreadable JSON or fewer items than total_count is 3.
-# ci_gate head <owner/repo> <sha> <base> <pr> <changed> [<memo file>] — the same, and, when no check is
-# red, each workflow whose on: pull_request covers <base> and the files PR <pr> changes at <sha> (ci_gate
-# files) is pending while it has no pull_request run on <sha> ("<path> (no run on <short sha>)") or its
-# newest one has not finished, and red when that run finished other than success, skipped or neutral.
-# The workflows are read at the PR's merge commit (refs/pull/<pr>/merge), which GitHub runs them from,
-# once it merges <sha>, else at <sha> (a base push since <sha> that adds or widens a pull_request
-# workflow is waited on, though it never ran); Actions' disabled workflows are left out. A workflow whose
-# triggers it cannot read is not waited on, and a second line names it: "not waited on: <path>
-# (triggers not read: <why>)". <memo file> keeps the workflows read, so later reads of <sha> skip them.
-# ci_gate fixed <owner/repo> <sha> <base> <red sha> <board paths> <check>... — succeed when <sha>
-# shows the red main at <red sha> of <base> fixed, judged at the newest commit from <sha> back (first
-# parents) that changes a file outside <board paths> (a board-only commit's CI may skip its tests),
-# and holds <red sha> in its history (a green merge that landed before the red one fixes nothing):
-# every check run, status and workflow run on it is green (no check run needed, as main; once each
-# check <base> requires has a run there, as ci_gate main judges, only those), and each
-# named <check> (one that went red) has one of its own that passed, or <base> requires checks and
-# each of those passed (the fix renamed or dropped the job). A check a path filter skipped and
-# <base> does not require has no run that passed, so it does not count.
-# ci_gate base <owner/repo> <sha> — head's rule for a base's head (lead_bases), with no check run needed: a
-# commit status alone counts, as on main. With neither a check run nor a status it is pending (2). When
-# red it prints the red checks alone, not those still running.
-# ci_gate required <owner/repo> <base> — the checks <base> requires (its rulesets and branch protection), one name a
-# line, none when it requires none (merge's red base step and _fix-main, in process). An error (3) when any part cannot be read.
-# ci_gate age <owner/repo> <sha> — head's rule; when green, print the whole minutes since its last check
-# run or commit status finished (queued_line). Exits as head does.
-# ci_gate main <owner/repo> <sha> <base> <pr> <changed> <seconds> <poll> <grace> [<poll cap> [<waits dir>]] — wait,
-# reading every <poll> seconds at first, twice as long after each read that finds no run started or
-# ended, up to <poll cap> (<poll> when empty), until the merge commit <sha> is green as above (with no check run needed of its own,
-# though with no workflow expected not before <grace> seconds),
-# every workflow whose `on: push` covers <base> and the files PR <pr> changes (read from
-# .github/workflows at <sha>) has a run on <sha>, and every workflow run on <sha> is green. A failed
-# read is a missed poll; three in a row end it. When <base> requires checks (its rulesets and branch
-# protection, read once, each bound to its app; when any part cannot be read, every check counts, said
-# on stderr), only those are red: another red waits until each required check has a run on <sha> (a
-# timeout names those with none, and once every expected workflow has finished, every check counts),
-# and once each has finished green nothing else is waited on. A required check that passed in one
-# Actions run (the merge queue's) has not finished while a newer run of the same workflow on <sha> (the
-# push run, whose test job waits on its shards) is still going. A transient gh error on a rerun is a
-# missed poll. A red whose every check is an Actions job
-# has those runs' failed jobs rerun, once a run (gh run rerun --failed), once the runs have finished
-# (a red whose run, or rerun, outlasts the wait is red), and the wait starts again. Prints ok (0), then
-# a "warning: <check> is red on <base>, which does not require it" line for each such check and a
-# "flaky <run id> <attempt that failed> <its checks>" line for each run whose rerun went green;
-# red <checks> (1), with a second line "note: <why>" when a rerun failed too, was refused
-# or is under way; timeout (<what it waited on>) (2) or error <why> (3); YAML it does not read is an
-# error, never a skipped workflow. With <waits dir>, the wait keeps a record there, with the workflows
-# it expects, while it runs; and once another live wait's record there, on the same repo and base,
-# names a commit that holds <sha> (a compare read once per commit) and expects every workflow this
-# one does, it ends: covered <that sha> <its PR> (4), as that wait covers this one.
-# ci_gate admin <owner/repo> <base> <sha> <method> — for merge_admin, since --admin skips every rule on
-# <base>, not just the approving review: succeed when <sha> has every status check <base>'s rulesets
-# and branch protection require, is up to date with <base> when they say strict, and <base> has no
-# rule --admin would skip besides the review (merge queue, required workflows, signatures, the
-# review's thread resolution, a merge method other than <method>, any classic field not known to be
-# safe, ...). Else print why and fail (1); a read that fails is a failure too, and a 404 from branch
-# protection is unprotected only when GitHub says "Branch not protected".
-# ci_gate files <owner/repo> <pr> <changed> — every path the PR changes, a renamed file's old path
-# too; fails (3) unless there are <changed> of them. ci_gate files-status: the same, each line
-# "<status> <path>", the status as GitHub gives it (added, removed, modified, renamed, copied, changed
-# or unchanged), empty when it gives none. Either with <base> <head> after them: the files of
-# <base>...<head> instead, the PR's at that head (300 at most, else it fails as above). With <wait>
-# after those, merge's read of the files at its pinned head: a transient gh error is read again up to READ_TRIES times, <wait>
-# seconds apart, and a list the compare cannot give fails saying why (over 300 files, no file, a cut list).
-# ci_gate behind <owner/repo> <sha> <base> <board paths> <wait> — the number of commits <base> has that
-# <sha> lacks (compare <sha>...<base>), then each path they change outside <board paths> (internal/merge's
-# OnBoard rule, but a README.md there counts as outside; a renamed file's old path too), one a line. A transient
-# gh error is read again, three reads in all, <wait> apart. A read that fails otherwise fails (3); a
-# compare listing 300 files or more (GitHub lists no more), or no file for its commits, fails
-# 4 (internal/merge's unlistedExit), which merging the base in clears.
-# ci_gate merged <owner/repo> <head> <new> <second> — succeed when every file <new>, a merge of <second>
-# into <head>, changes is <second>'s version of a file the PR left alone: compare <head>...<new> lists
-# the files compare <head>...<second> does, each with the same status, old path and blob, and none that
-# compare <second>...<head> (the PR's own changes) lists. Else print those paths (five, then how many
-# more) and fail (1); a read that fails, or a list of 300 files or more, fails (3).
-# ci_gate methods <owner/repo> — the method merge uses: squash when the repo allows it, else merge, else
-# rebase, else an empty line. A read that fails on the network (internal/merge's NetError) is made again as
-# internal/merge's NetRead makes one, 3 reads 2 s and then 5 s apart, scaled; when the last fails there too it prints NetRead's
-# "the read failed on the network after <n> tries: <line>" and exits 5. Any other failure is 3.
-# ci_gate queue<owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
-# protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
-# ci_gate queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll> — wait for the PR enqueued at
-# <head> (<since>, epoch seconds before the enqueue), for six times <seconds> while it waits its turn, and
-# for WaitLimit (internal/merge/waiter_ends.go) from when its own merge group starts, since GitHub drops a
-# group whose checks take too long itself: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit>, closed,
-# or a conflict with no queue entry, which ends in the merge-in the builder makes (1), timeout (2), error
-# (3), never read as queued (4), an open PR at a head that is not <head> (5), a merge at such a head (6),
-# or a TERM, HUP or INT (7). On 2, 3, 4, 5 and 7 it has turned auto-merge off and taken the PR out of
-# the queue first, and its second line says so. Error (3) includes auto-merge that GitHub has not
-# enqueued while nothing held the PR back, read after read, for 5 minutes.
-# ci_gate pushed <owner/repo> <base> <commit> <wait> — the base's head once it holds <commit> (a merge
-# queue pushes a batch at its last commit), else <commit>.
-# ci_gate stop <owner/repo> <pr> — turn the PR's auto-merge off and take it out of the queue, saying
-# what it did: for a signal that lands before ci_gate queued can do it.
-# The binary's _ci-gate entry (cmd/swarm/cigate.go, the modes in internal/merge) runs every form. With
-# no binary (gate_bin), ci_gate prints `error <why>` and exits CI_GATE_ERROR, as a read that fails does:
-# binary_run's die would exit 1, which head and main read as red.
-ci_gate() {
-  local bin
-  bin="$(gate_bin 2>&1)" || { echo "error ${bin%%$'\n'*}"; return "${CI_GATE_ERROR}"; }
-  "${bin}" _ci-gate "$@"
-}
-
-# gate_bin — print the swarm binary's path, for a run of its _ci-gate or _poll-cache entry that within
-# execs: binary_path's answer,
-# ./<name> for a bare name, as binary_run runs it. Neither entry reads the frame binary_run hands over.
-# With no binary it prints nothing and fails, with binary_path's line on stderr, so a site that runs
-# "$(gate_bin)" starts no program: within's exec fails with 127.
-gate_bin() {
-  local bin
-  bin="$(binary_path "${SWARM_HOME}")" || return 1
-  [[ "${bin}" == */* ]] || bin="./${bin}"
-  printf '%s\n' "${bin}"
-}
 
 # pr_contents <owner/repo> <ref> <path> [wait] — <path> at <ref> (a branch or a SHA), its bytes on stdout,
 # through gh's contents API, both URL-quoted, read by the binary's _reader contents
@@ -154,31 +32,6 @@ gate_bin() {
 pr_contents() {
   local rc=0 absent=3   # _reader contents' exit for an absent file (readerContentsExitAbsent)
   ( binary_run _reader contents "$@" ) || rc=$?; [[ ${rc} -eq 0 ]] || { [[ ${rc} -eq ${absent} ]] && return 1; return 2; }
-}
-
-# repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and the binary's _origin-repo
-# have read (_origin-repo through its copy, cmd/swarm/red_scan.go's redScanKept and redScanKeep),
-# kept in .swarm/repo-names as "<origin URL> <owner/name>" lines, the name as gh gave it. get prints the
-# name of that URL's last line and fails when it has none. So a repo's name is read from gh once, and
-# again only once its origin URL changes, as internal/release's OriginNWO keeps the project's. put appends one
-# line in one short write, so two runs that add a repo each at once keep both lines, where a rewrite of
-# the file would keep only the later one. A line still being written has no newline yet, and get never
-# reads a last line with none. put writes nothing for a name that is not owner/name, a URL with a space
-# in it, or a project with no .swarm folder. Nor does it for an empty URL, a repo with no origin, and
-# it never fails. Callers put only an answer gh gave in full: a cut or failed
-# read is never kept, so the next call asks gh again.
-repo_name() {
-  local f="${PROJECT_DIR}/.swarm/repo-names" url own got=""
-  if [[ "$1" == get ]]; then
-    [[ -n "$2" && "$2" != *[[:space:]]* && -r "${f}" ]] || return 1
-    while read -r url own; do
-      if [[ "${url}" == "$2" && "${own}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then got="${own}"; fi
-    done < "${f}"
-    [[ -n "${got}" ]] || return 1
-    echo "${got}"; return 0
-  fi
-  [[ -n "$2" && "$2" != *[[:space:]]* && "${3:-}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && -d "${f%/*}" ]] || return 0
-  { printf '%s %s\n' "$2" "$3" >> "${f}"; } 2>/dev/null || true
 }
 
 # base_merged <slug> <sha> — succeed when events.tsv records <sha> as a head merge made by merging the
@@ -271,17 +124,16 @@ board_paths() {
   printf '%s\n' "${rel}stories/" "${rel}epics/" "${rel}hld/" "${rel}Board.base" "${rel}.obsidian/" "${rel}retros/*.md"
 }
 
-# main_red — "<sha> <owner/repo> <base> <checks>" for the newest red main whose fix-main story is on the
-# board and buildable, with no build, or nothing: the binary's _main-red (cmd/swarm/fix_reads.go,
-# internal/fixmain's MainRed). It reads the board and events.tsv alone, never gh: next's step runs it on every status
-# and next, and reconcile's clear of its green mains and wait --lead's heads pass (lead_bases) are what clear a base gone green.
-main_red() { binary_run _main-red; }
+# clear_red_main <key> <sha> <why> — CI is green at <sha> for <key>: the binary's _clear-red-main
+# (cmd/swarm/fix_main.go, internal/fixmain's ClearRed) logs main-green and retires <key>'s unstarted fixes,
+# under the fix-main lock _fix-main-story takes, when <sha> shows the key's red fixed. A CI read that fails clears nothing.
+clear_red_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _clear-red-main "$@"; }
 
 # within <seconds> <command>... — the command in its own process group, the group KILLed after
 # <seconds> (at least 1) with exit 142: gh, a Go program, ignores SIGALRM, and ci_gate's gh calls are
 # its children. Else the command's own status (128+N for a signal). <seconds> is often a deadline's time
 # left, below 0 once a read ran past it: -- keeps perl from taking -1 for a switch of its own (exit 25).
-# @<epoch> in place of <seconds> is a deadline to the millisecond (report_read's), with no floor: under
+# @<epoch> in place of <seconds> is a deadline to the millisecond, with no floor: under
 # a millisecond before it the command never runs, and within exits 142 at once. A HUP, INT or TERM to
 # within KILLs the command too, exiting 128+N: in a group of its own, it would run on with no alarm.
 within() {
@@ -298,205 +150,6 @@ within() {
     $SIG{ALRM} = sub { kill "KILL", -$p, $p; exit 142 };
     Time::HiRes::alarm($t); waitpid $p, 0;
     exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' -- "$@"
-}
-
-# report_read <name> <command>... — a read that can block (a herdr list or read, a gh call, a git
-# fetch), run within the time the report has left, with its output and status. One cut off there
-# (142, keeping what it printed), or that would start at or past the deadline (142 at once, not run),
-# is named <name> in the skip file (REPORT_SKIP_FILE), which the binary's report reads for its skipped
-# line. Reads only: no write and no agent start goes through it.
-# With no deadline (REPORT_END unset) it ends the shell it runs in (bash's ${:?}), which a caller's ||
-# cannot catch.
-# <command> must be a program: within runs it with perl's exec, so a shell function (a gh or herdr
-# wrapper of swarm.sh's), a builtin or a pipeline is not found, exits 127 and is never named as
-# skipped. Pass the program itself (gh, herdr, git), or `bash -c '<script>' bash <args>` with what the
-# script needs inside it: a function it calls is defined or sourced there.
-# A cut read is named only while the shell that runs it ($$, which a $( ) subshell shares) is still
-# running. A TERM, HUP or INT can end that shell while a $( ) waits on a read: bash 5 exits at once,
-# and the subshell would make the skip file afresh at the deadline, after the report removed it.
-# macOS's bash 3.2 waits for the $( ) first.
-report_read() {
-  local name="$1" rc=0; shift
-  within "@${REPORT_END:?report_read: no report deadline}" "$@" || rc=$?
-  (( rc != 142 )) || [[ -z "${REPORT_SKIP_FILE:-}" ]] || ! kill -0 "$$" 2>/dev/null || echo "${name}" >> "${REPORT_SKIP_FILE}"
-  return "${rc}"
-}
-
-# REPORT_CACHE_SECONDS: how long next keeps a repo's answer to the reads it makes once per repo (its
-# origin's gh repo view, its open PRs' gh pr list, next's unlisted read), in REPORT_CACHE_DIR under the
-# project, so the next report within it asks GitHub nothing for that repo: SWARM_REPORT_CACHE_SECONDS
-# when it is a whole number, else 90. 0 turns the cache off, and next makes those reads one after
-# another, as the tests whose gh stub changes between runs need (tests/test_helpers.sh sets it).
-# REPORT_CACHE_RUN is the command form that reads through it (the binary's _report-read), set by
-# report_cache_on, and empty outside next, with the cache off or with no binary: cached_read then runs
-# gh as it is.
-REPORT_CACHE_SECONDS="${SWARM_REPORT_CACHE_SECONDS:-90}"
-[[ "${REPORT_CACHE_SECONDS}" =~ ^[0-9]+$ ]] || REPORT_CACHE_SECONDS=90
-REPORT_CACHE_DIR=".swarm/report-cache"
-REPORT_CACHE_RUN=()
-
-# report_cache_on — set REPORT_CACHE_RUN for the rest of this report, unless the cache is off
-# (REPORT_CACHE_SECONDS 0). next_bridge_reads calls it under next's deadline.
-report_cache_on() {
-  local bin
-  (( REPORT_CACHE_SECONDS > 0 )) || return 0
-  bin="$(gate_bin 2>/dev/null)" || return 0
-  REPORT_CACHE_RUN=("${bin}" _report-read "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" --)
-}
-
-# cached_read gh <args>... — gh <args>, its answer from the report cache when one under
-# REPORT_CACHE_SECONDS old is there (kept_read), even at or past the deadline, as it costs no read;
-# else read and kept, through report_read, named as report_wrappers names it, so a read cut at the
-# deadline exits 142 and is named. The binary's _report-read makes that read in a detached copy of
-# itself, which the deadline's kill does not reach: a cut read runs on until it ends or
-# REPORT_CACHE_SECONDS pass (REPORT_SECONDS, when that is longer), and its answer is kept as one that
-# finished in time is, so the next report finds it. With REPORT_CACHE_RUN empty (watch's repo_slug) it
-# runs gh, the caller's function or the program, as it is.
-cached_read() {
-  if [[ ${#REPORT_CACHE_RUN[@]} -eq 0 ]]; then "$@"; return; fi
-  kept_read "$@" || report_read "gh ${*:2:2}" "${REPORT_CACHE_RUN[@]}" "$@" </dev/null
-}
-
-# kept_read gh <args>... — print the report cache's answer to gh <args> and succeed, when it keeps one
-# under REPORT_CACHE_SECONDS old: the binary's _report-reads kept form, which never starts gh. Fails
-# with nothing otherwise, and with REPORT_CACHE_RUN empty. It never waits on another reader's lock of
-# the same read: that is a miss too. KEPT_SECONDS bounds it all the same, as a process start on a
-# loaded machine.
-KEPT_SECONDS=2
-kept_read() {
-  [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || return 1
-  within "${KEPT_SECONDS}" "${REPORT_CACHE_RUN[0]}" _report-reads "${PROJECT_DIR}/${REPORT_CACHE_DIR}" \
-    "${REPORT_CACHE_SECONDS}" -- "$@" </dev/null 2>/dev/null
-}
-
-# report_prefetch — run the gh reads on stdin (one a line, its words split by tabs, as read_args
-# prints them, a line's reads of one chain joined by --then) all at once, through the binary's
-# _report-reads, into the report cache: so a board of many repos waits about its slowest read, not their
-# sum. Within the report's deadline; a read cut there runs on in a detached copy of the binary and is
-# kept when it ends, as one that finished is, and a failed one is not kept: the caller's own
-# cached_read of it then reads again, or is cut and named.
-# Prints nothing and returns 0. With REPORT_CACHE_RUN empty it reads nothing.
-report_prefetch() {
-  [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || { cat > /dev/null; return 0; }
-  within "@${REPORT_END:?report_prefetch: no report deadline}" "${REPORT_CACHE_RUN[0]}" _report-reads \
-    "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" >/dev/null 2>&1 || true
-}
-
-# read_args <word>... — the words joined by tabs on one line: a read as report_prefetch takes it, and
-# as cached_read's caller splits it back (IFS=$'\t' read -r -a), so both make the same read.
-read_args() { local IFS=$'\t'; printf '%s\n' "$*"; }
-
-# report_wrappers — define gh as a function, which the _next-reads arm (next_bridge_reads) sets under a
-# report's deadline, next's or status's, so every report names a cut read the same way. It runs gh
-# through report_read with stdin from /dev/null, since within runs it in a process group of
-# its own, where a read of the terminal would stop it until the deadline (and a read inside a while-read
-# loop must not eat the loop's input). A read is named for the program and its first two words
-# (`gh pr list`), and any gh api read `gh api` alone: its path differs per call, and each would be named.
-# Safe under set -u with fewer words. unset -f gh removes it.
-# shellcheck disable=SC2329 # the readers next runs call it by name
-report_wrappers() {
-  gh() { if [[ "${1:-}" == api ]]; then report_read "gh api" gh "$@" </dev/null; else report_read "gh ${*:1:2}" gh "$@" </dev/null; fi; }
-}
-
-# next_bridge_reads <kind> [arg...] — the _next-reads arm: reads next makes that other epics port,
-# answered for the binary in one bash start, one `<key><TAB><value>` record a line. Kinds:
-#   step              main_red's line as `red <sha> <owner/repo> <base> <checks>` (tab-separated, its
-#                     checks as ci_data makes them), when it has one; then `no-agent <line>` for each line
-#                     no_agent_lines prints, and `no-agent-exit <its exit>` (2: it could not check); then
-#                     `exclude <line>` for each of board_excludes' lines, which the release arm reads.
-#   red               the step kind's records with no read of no_agent_lines (its exit 2, as when it could
-#                     not check): next reads it for its front lines, before herdr's list.
-#   holds <slug>...   `hold <slug> <yes|no> <yes|no>` for each: no_agent_granted, then has_records.
-#   rows [--holds <holds>] <file>...  for each item file in review, `item <file>`, then `row <line>` for
-#                     each of its awaiting-your-merge rows, with the protected-path holds (or the <holds> the caller
-#                     read) and costs_tags read once for them all, as waiting_on_user reads them: the
-#                     binary's _reader merge-rows (cmd/swarm/next_reads_rows.go). A story's rows name its
-#                     slug, an epic's `epic <slug>`. An item whose PRs the swarm merges (merge = agent, or
-#                     an HLD merge grant) has rows only for the PRs held for the user.
-#   queued <name>...  for each conductor `name <name>`, then `queued <line>` for each line queued_lines
-#                     prints, in next_bridge_queued's context, with queued_prefetch's reads first when
-#                     the report cache is on.
-#   records <label>... `records <label> <yes|no>` for each: has_records.
-#   costs <file>...   `costs <file> <tag>` for each item: costs_tags' tag, an empty value for none.
-# herdr's agent list is the file SWARM_REPORT_AGENTS_FILE names: the one list the caller read, so
-# no_agent_lines sees the same agents and never asks herdr for it again. With no file, or one that cannot
-# be read, the list failed, as an empty LEAD_AGENTS_OK says. With
-# SWARM_REPORT_END set (the report's deadline, epoch seconds to the millisecond, as REPORT_END), gh is
-# report_wrappers', so each read is cut at that deadline and named in
-# SWARM_REPORT_SKIP_FILE, and queued_lines' gh reads go through the report cache (report_cache_on). It
-# writes nothing but those caches and the skip file, as next writes them. Dies on an unknown kind, or a
-# deadline that is not epoch seconds.
-# next_bridge_queued <conductor> — queued_lines' lines for the conductor, in next's queued lines'
-# poll-cache context: WATCH_SHARE set as watch sets it, and under a report's deadline ci_gate run through
-# report_read, as its gh calls are the binary's, which report_wrappers' gh never sees. The arm runs it
-# in a process substitution, so both end with it.
-# shellcheck disable=SC2329 # queued_line calls ci_gate
-next_bridge_queued() {
-  # shellcheck disable=SC2034 # queued_line reads it
-  local WATCH_SHARE; WATCH_SHARE="$(watch_share)"
-  [[ -z "${REPORT_END:-}" ]] || ci_gate() { report_read "ci_gate $1" "$(gate_bin)" _ci-gate "$@" </dev/null; }
-  queued_lines "$1"
-}
-
-next_bridge_reads() {
-  local kind="${1:-}" file="${SWARM_REPORT_AGENTS_FILE:-}" line rc sha repo base checks n k f slug granted=" "
-  shift || true
-  # next ran these readers inside its command substitutions, where errexit is off: so they run here, and
-  # a reader's own failed test (queued_prefetch's last && chain, under pipefail) ends no reader early.
-  set +e
-  # shellcheck disable=SC2034 # no_agent_lines reads them
-  local LEAD_AGENTS="" LEAD_AGENTS_OK=""
-  # shellcheck disable=SC2034 # as above
-  if [[ -n "${file}" ]] && LEAD_AGENTS="$(cat "${file}" 2>/dev/null)"; then LEAD_AGENTS_OK=1; else LEAD_AGENTS=""; fi
-  if [[ -n "${SWARM_REPORT_END:-}" ]]; then
-    [[ "${SWARM_REPORT_END}" =~ ^[0-9]+(\.[0-9]+)?$ ]] \
-      || die "_next-reads: SWARM_REPORT_END is '${SWARM_REPORT_END}', not epoch seconds"
-    REPORT_END="${SWARM_REPORT_END}"; REPORT_SKIP_FILE="${SWARM_REPORT_SKIP_FILE:-}"
-    report_wrappers; report_cache_on
-  fi
-  case "${kind}" in
-    step|red)
-      read -r sha repo base checks <<< "$(main_red)" || true
-      [[ -z "${sha}" ]] || printf 'red\t%s\t%s\t%s\t%s\n' "${sha}" "${repo}" "${base}" "$(ci_data <<< "${checks}")"
-      rc=2; line=""
-      if [[ "${kind}" == step ]]; then rc=0; line="$(no_agent_lines)" || rc=$?; fi
-      while IFS= read -r n; do [[ -z "${n}" ]] || printf 'no-agent\t%s\n' "${n}"; done <<< "${line}"
-      printf 'no-agent-exit\t%s\n' "${rc}"
-      while IFS= read -r line; do printf 'exclude\t%s\n' "${line}"; done < <(board_excludes) ;;
-    queued)
-      # The prefetch reads every repo the conductors' watches cover at once in the
-      # background while the lines are worked out, and is waited for before the arm returns.
-      local pre="" cs=""
-      for n in "$@"; do cs+="${n}"$'\n'; done
-      if [[ -n "${cs}" && ${#REPORT_CACHE_RUN[@]} -gt 0 ]]; then
-        queued_prefetch "${cs}" </dev/null >/dev/null 2>&1 & pre=$!
-      fi
-      for n in "$@"; do
-        printf 'name\t%s\n' "${n}"
-        while IFS= read -r line; do [[ -z "${line}" ]] || printf 'queued\t%s\n' "${line}"; done < <(next_bridge_queued "${n}")
-      done
-      [[ -z "${pre}" ]] || wait "${pre}" 2>/dev/null || true ;;
-    records)
-      for slug in "$@"; do
-        k="no"; if has_records "${slug}"; then k="yes"; fi
-        printf 'records\t%s\t%s\n' "${slug}" "${k}"
-      done ;;
-    costs)
-      [[ $# -gt 0 ]] || return 0
-      local i=0 tags=()
-      while IFS= read -r line; do tags+=("${line}"); done < <(costs_tags "$@")
-      for f in "$@"; do printf 'costs\t%s\t%s\n' "${f}" "${tags[i]-}"; i=$((i + 1)); done ;;
-    holds)
-      if [[ $# -gt 0 ]]; then granted+="$(granted_merge "$@" | tr '\n' ' ')"; fi
-      for slug in "$@"; do
-        line="no"; [[ "${granted}" != *" ${slug} "* ]] || line="yes"
-        k="no"; if has_records "${slug}"; then k="yes"; fi
-        printf 'hold\t%s\t%s\t%s\n' "${slug}" "${line}" "${k}"
-      done ;;
-    rows)
-      binary_run _reader merge-rows "$@" ;;
-    *) die "_next-reads: takes step, red, queued <name>..., records <label>..., costs <file>..., holds <slug>... or rows [--holds <holds>] <file>..., not '${kind}'" ;;
-  esac
 }
 
 # RATE_SAID: the reset rate_backoff last said a wait for, so a loop says each wait once.
@@ -551,151 +204,6 @@ plugin_repo() { binary_run _reader plugin-repo; }
 # fails closed to the rule every repo has.
 plugin_own() { [[ "$(release_reader plugin-own "$1")" == own ]]; }
 
-# watch_scope [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for next's queued: lines
-# (queued_lines), as the watch entry (cmd/swarm/watch.go) scopes a watch. With
-# --epic, only that epic's stories' story/<slug> heads count, and the fix-main stories' (no epic, but
-# every conductor builds and merges one), and with --backlog only those of stories with no epic
-# (WATCH_HEADS empty: every story/* head); the default repos are then those stories' repos: a
-# conductor must not wake for another epic's PR on the same board. WATCH_NAMES holds each
-# repo as the board names it (repo_slug resolves one). The binary's _watch-names builds the default
-# list: a scoped watch leaves out the repo of a story no agent builds (a lead story's, which can name
-# a board kept outside any repo). Dies with no repo to watch.
-watch_scope() {
-  local epic="" stories=("${BOARD}"/stories/*.md) f opts=() names
-  WATCH_HEADS=""
-  if [[ "${1:-}" == --epic || "${1:-}" == --backlog ]]; then
-    # The backlog's stories are those whose epic: is empty; heads stays non-empty, so no other PR counts.
-    if [[ "$1" == --epic ]]; then
-      epic="${2:?watch --epic needs an epic slug}"; shift 2
-      [[ -f "${BOARD}/epics/${epic}.md" ]] || die "watch: no epic ${BOARD}/epics/${epic}.md"
-    else shift; fi
-    stories=(); WATCH_HEADS="-"; opts+=(--agent)
-    for f in "${BOARD}"/stories/*.md; do
-      [[ -f "${f}" && "$(basename "${f}")" != README.md ]] || continue
-      [[ "$(fm "${f}" epic)" == "${epic}" || ( -n "${epic}" && "$(basename "${f}")" == fix-main-*.md ) ]] || continue
-      stories+=("${f}"); WATCH_HEADS="${WATCH_HEADS} story/$(basename "${f}" .md)"
-    done
-  fi
-  WATCH_NAMES=("$@")
-  # Default: the project (when it is a repo) plus every repo a story names, so a new repo needs no edit here.
-  if [[ ${#WATCH_NAMES[@]} -eq 0 ]]; then
-    names="$(binary_run _watch-names ${opts[@]+"${opts[@]}"} ${stories[@]+"${stories[@]}"})" \
-      || die "watch: cannot read the repos the board's stories name"
-    read -r -a WATCH_NAMES <<< "${names}"
-  fi
-  # With nothing to poll, there are no queued: lines to read.
-  [[ ${#WATCH_NAMES[@]} -gt 0 ]] || die "watch: no repo to watch${epic:+ for epic ${epic}}"
-}
-
-# repo_slug <name> — the repo's owner/name, from its own origin: repos on one board need not share an
-# owner. Under next the read of a repo with an origin goes through the report cache (cached_read). Prints why and fails when
-# there is no such repo or it has no GitHub origin; when the read was cut at a report's deadline
-# (report_read's 142, under next's deadline), which says nothing of the origin, it says so and
-# returns 142.
-# The name gh gives is kept (repo_name) while that origin URL is unchanged, and a kept name is printed
-# with no read at all, so each next does not ask gh again (the watch entry reads and keeps the same
-# names, cmd/swarm/red_scan.go's redScanRepoSlug). A read that failed or was cut keeps
-# no name, and nor does a repo with no origin URL to keep it under.
-repo_slug() {
-  local src rc=0 argv origin own
-  src="$(repo_dir "$1")" || { echo "watch $1: ${src}"; return 1; }
-  origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || origin=""
-  if own="$(repo_name get "${origin}")"; then echo "${own}"; return 0; fi
-  own="$(repo_slug_read)" || rc=$?
-  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 142; }
-  (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
-  repo_name put "${origin}" "${own}"
-  echo "${own}"
-}
-
-# repo_slug_read — repo_slug's read of gh, for its caller's origin (repo_slug's locals origin, argv and
-# rc): what gh printed, with the read's status. repo_slug runs it in a command substitution, to keep
-# the name it prints.
-repo_slug_read() {
-  if [[ -z "${origin}" ]]; then
-    # An empty origin would drop out of origin_read's split, leaving gh repo view to read the working
-    # folder's repo: gh is asked of "" itself, uncached, as before the cache.
-    gh repo view "" --json nameWithOwner -q .nameWithOwner || rc=$?
-  else
-    IFS=$'\t' read -r -a argv <<< "$(origin_read "${origin}")"
-    cached_read "${argv[@]}" || rc=$?
-  fi
-  return "${rc}"
-}
-
-# origin_read <origin URL> — repo_slug's read of the origin, as read_args prints it.
-origin_read() { read_args gh repo view "$1" --json nameWithOwner -q .nameWithOwner; }
-
-# watch_repos — set WATCH_REPOS to WATCH_NAMES resolved (repo_slug), each owner/name once, for next's
-# queued: lines: a story's repo: can name the project's own repo. One that cannot be resolved is left
-# out: warned of on stderr, or, when its read was cut at the deadline, named on a `not checked:` line on
-# stdout, in place of its queued: lines.
-watch_repos() {
-  local name r rc
-  WATCH_REPOS=()
-  for name in "${WATCH_NAMES[@]}"; do
-    rc=0
-    r="$(repo_slug "${name}" 2>/dev/null)" || rc=$?
-    if (( rc == 142 )); then
-      echo "not checked: ${name}'s open PRs waiting for a review (gh repo view cut at ${REPORT_SECONDS} s)"; continue
-    elif (( rc != 0 )); then echo "warning: ${r}, so its PRs waiting for a review are unknown" >&2; continue; fi
-    [[ " ${WATCH_REPOS[*]-} " == *" ${r} "* ]] || WATCH_REPOS+=("${r}")
-  done
-}
-
-# queued_line <owner/repo> <n> <sha> <branch> — "queued: <repo> #<n> <branch> green <m>m with no review
-# on <sha7>" for an open, mergeable PR (the caller's to check; an open PR has not merged) whose story an
-# agent builds (agent_kind: a lead story's PR is the lead's), with no review agent's review on <sha>
-# (review_on_head, which counts a head merge made from a reviewed head), and
-# green by ci_gate's rule for queue_minutes or more (ci_gate age). The file
-# checks come first, so a reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell,
-# but a `not checked:` line naming the PR when next's ci_gate age was cut at the deadline (142).
-# With WATCH_SHARE set (next_bridge_queued, for next's queued: lines), ci_gate age's check-runs and
-# status reads go through the poll cache, so next shares them with concurrent watches, whose queued line
-# the watch entry (cmd/swarm/watch.go) reads in process by the same rule and cache.
-queued_line() {
-  local slug="${4#story/}" m share_dir=""
-  if [[ -f "${BOARD}/stories/${slug}.md" ]] && ! agent_kind "$(fm "${BOARD}/stories/${slug}.md" kind)"; then return 0; fi
-  if review_on_head "${slug}" "$3"; then return 0; fi
-  if (( ${WATCH_SHARE:-0} > 0 )); then share_dir="${PROJECT_DIR}/.swarm/poll-cache"; fi
-  m="$(SWARM_POLL_CACHE="${share_dir}" SWARM_POLL_CACHE_SECONDS="${WATCH_SHARE:-0}" SWARM_GH_ETAG="" \
-    ci_gate age "$1" "$3" 2>/dev/null)" || {
-    [[ $? != 142 ]] || echo "not checked: whether $1 #$2 $4 waits for a review (ci_gate age cut at ${REPORT_SECONDS} s)"
-    return 0; }
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${m}" =~ ^[0-9]+$ ]] && (( m >= CFG_queue_minutes )); then echo "queued: $1 #$2 $4 green ${m}m with no review on ${3:0:7}"; fi
-}
-
-# queued_prs <owner/repo> <heads> — queued_line for each open, mergeable story/* PR in <heads> (empty:
-# every one), leaving out heads already sent to their conductor (watch-seen's queued <sha7>, from
-# watch or a tell's note: internal/notes' QueuedSent). next's lines. Its list (queued_read) goes
-# through the report cache, so it can be up to REPORT_CACHE_SECONDS old. It warns on stderr when gh cannot list the PRs, and prints a
-# `not checked:` line in place of the repo's lines when the list was cut at the deadline.
-queued_prs() {
-  local rows n sha br argv rc=0
-  IFS=$'\t' read -r -a argv <<< "$(queued_read "$1")"
-  rows="$(cached_read "${argv[@]}")" || rc=$?
-  if (( rc == 142 )); then echo "not checked: $1's open PRs waiting for a review (gh pr list cut at ${REPORT_SECONDS} s)"; return 0
-  elif (( rc != 0 )); then echo "warning: gh cannot list $1's open PRs, so which of them wait for a review is unknown" >&2; return 0; fi
-  while read -r n sha br; do
-    [[ -n "${n}" && ( -z "$2" || " $2 " == *" ${br} "* ) ]] || continue
-    if grep -qx "queued ${sha:0:7}" "${STATE_DIR}/watch-seen" 2>/dev/null; then continue; fi
-    queued_line "$1" "${n}" "${sha}" "${br}"
-  done <<< "${rows}"
-}
-
-# queued_read <owner/repo> — queued_prs' list of the repo's open, mergeable story/* PRs, as read_args
-# prints it.
-queued_read() {
-  read_args gh pr list -R "$1" --state open --json number,headRefOid,headRefName,mergeable \
-    -q '.[] | select((.headRefName | startswith("story/")) and .mergeable == "MERGEABLE") | "\(.number) \(.headRefOid) \(.headRefName)"'
-}
-
-# watch_share — the poll cache's max age, in whole seconds, for next's queued: lines (WATCH_SHARE), as the
-# watch entry's reads take it: one under a poll (WATCH_POLL, scaled as nap: 59 s), 0 (off) for a scaled
-# poll under 2 s.
-watch_share() { awk -v s="$(scaled "${WATCH_POLL}")" 'BEGIN { n = int(s) - 1; print (n > 0 ? n : 0) }'; }
-
 # ref_in <repo-dir> <ref> <branch> — 0 when <ref>'s head is in <branch>, 1 when it is not, 2 when
 # git cannot tell (a missing ref, or a merge-base cut at its bound), and 128 plus the signal when a TERM,
 # HUP or INT stopped it. The binary's _ref-in answers (internal/base's RefIn), with merge-base bound at
@@ -709,7 +217,7 @@ ref_in() { binary_run _ref-in "$1" "$2" "$3" </dev/null; }
 # each run within RefReadWait (60 s). A fetch cut there still asks ls-remote, as any failed fetch does, so
 # a hung origin holds it at most twice the bound. Under a report, each runs within the time left before
 # REPORT_END, handed down as SWARM_REPORT_END, and a read cut there, or due at or past it, is named in
-# REPORT_SKIP_FILE (SWARM_REPORT_SKIP_FILE), as report_read names a cut read. git runs in a
+# REPORT_SKIP_FILE (SWARM_REPORT_SKIP_FILE), which the report's skipped line lists. git runs in a
 # process group of its own, which a cut, or a signal that stops the binary, kills whole, ssh and all. A
 # fetch KILLed mid-update can leave a <ref>.lock behind. Its callers then
 # fail closed (merge --release refuses), and git's error on the next fetch by hand names the lock file,

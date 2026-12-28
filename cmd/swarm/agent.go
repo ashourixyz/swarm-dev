@@ -212,7 +212,7 @@ func agentConfig(c *call, r start.Request, environ []string) (start.Config, erro
 	for _, s := range []struct {
 		to  *string
 		get func() (string, error)
-	}{{&cfg.StateDir, f.stateDir}, {&cfg.LeadDir, f.leadDir}, {&cfg.PaneDir, f.paneDir}, {&cfg.ResumeDir, f.resumeDir},
+	}{{&cfg.StateDir, f.stateDir}, {&cfg.LeadDir, f.leadDir}, {&cfg.PaneDir, f.paneDir}, {&cfg.ResumeDir, f.resumeDir}, {&cfg.Binary, os.Executable},
 		{&cfg.Shell, f.agentShell}, {&cfg.ClaudeJSON, f.claudeJSON}} {
 		if *s.to, err = s.get(); err != nil {
 			return cfg, err

@@ -50,8 +50,7 @@ func newNextLeadTestFx(t *testing.T) nextLeadTestFx {
 		t.Fatal(err)
 	}
 	logCall := "echo \"$(basename \"$0\") $*\" >> " + f.calls + "\n"
-	writeExecutable(t, filepath.Join(bin, "swarm.sh"), "#!/bin/sh\n"+logCall+
-		"case \"$1 $2\" in \"_next-reads red\"|\"_next-reads step\") printf 'no-agent-exit\\t2\\n' ;; esac\n")
+	writeExecutable(t, filepath.Join(bin, "swarm.sh"), "#!/bin/sh\n"+logCall)
 	writeExecutable(t, filepath.Join(bin, "herdr"), "#!/bin/sh\n"+logCall+"echo '{\"result\":{\"agents\":[]}}'\n")
 	writeExecutable(t, filepath.Join(bin, "ps"), "#!/bin/sh\n"+logCall+"cat "+f.psOut+" 2>/dev/null\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -68,7 +67,7 @@ func (f nextLeadTestFx) run(t *testing.T, entry func(*call) int, id, pid string)
 	nextLeadTestEnv(t, "CLAUDE_PID", pid)
 	var out, errb bytes.Buffer
 	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errb, store: store.Files{},
-		frame: frame{project: f.project, board: filepath.Join(f.project, "docs"), home: f.home}}
+		frame: frame{project: f.project, board: filepath.Join(f.project, "docs"), home: f.home, env: statusArmsFrameEnv(nextArmsFx{proj: f.project})}}
 	if code := entry(c); code != 0 {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errb.String())
 	}
@@ -91,9 +90,8 @@ func nextLeadTestEnv(t *testing.T, name, value string) {
 func TestNextLeadSuperseded(t *testing.T) {
 	f := newNextLeadTestFx(t)
 	bare, _, bareCalls := f.run(t, nextCmd, "", "")
-	if !strings.Contains(bare, "no-wait:") || !strings.Contains(bareCalls, "swarm.sh _next-reads") ||
-		!strings.Contains(bareCalls, "herdr agent list") {
-		t.Fatalf("the fixture's next = %q, calls %q; want the no-wait: line, a swarm.sh read and herdr's list", bare, bareCalls)
+	if !strings.Contains(bare, "no-wait:") || !strings.Contains(bareCalls, "herdr agent list") {
+		t.Fatalf("the fixture's next = %q, calls %q; want the no-wait: line and herdr's list", bare, bareCalls)
 	}
 	nextTestWrite(t, f.leads, nextLeadTestRows)
 

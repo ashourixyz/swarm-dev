@@ -147,6 +147,17 @@ fx_next_step_fix_main() {
   item epics/e1.md 'status: active'; item stories/s.md 'status: ready' 'kind: code' 'epic: e1'
   nxf_run
 }
+# The same red, its checks in the line holding control characters, on the older of two red bases: the newer
+# one's fix-main is in review, so the step is the older's fix, its checks quoted as data.
+fx_next_step_fix_main_older() {
+  nxf_project
+  mkdir -p .swarm
+  printf '2026-10-18T10:0%s:00Z\tmain-red\t%s\t-\to/%s main %s (failure)\n' \
+    0 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa r $'e2\033[31me' 1 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb s lint > .swarm/events.tsv
+  item stories/fix-main-aaaaaaa.md 'status: ready' 'kind: code'
+  item stories/fix-main-bbbbbbb.md 'status: review' 'kind: code'
+  nxf_run
+}
 # no-agent: a started story with no agent, ahead of the conductor's wait; next then adds its line to
 # .swarm/lead/next-seen.
 fx_next_step_no_agent() { nxf_project; nxf_no_agent; nxf_run herdr; }
@@ -378,10 +389,11 @@ fx_next_step_wait_between_herdr() {
 }
 # The bodies: next's and _step's Go, run as the tree's binary with the frame its swarm.sh hands it,
 # never through swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check), so
-# tests/nopy_list.txt can bar python3, awk, sed, perl and curl for them. Each ends at the bridge:
-# SWARMDEV_HOME names a stub plugin root, whose swarm.sh answers the one read the binary asks for on
-# this board with the lines the real `_next-reads red` gives there (main green, no no-agent line with
-# HERDR_ENV unset, the board's own folder excluded), starts no program, and fails every other call. The real reads keep
+# tests/nopy_list.txt can bar python3, awk, sed, perl and curl for them.
+# SWARMDEV_HOME names a stub plugin root, whose swarm.sh answers the one read a base tree's binary asks
+# for on this board with the lines its `_next-reads red` gives there (main green, no no-agent line with
+# HERDR_ENV unset, the board's own folder excluded), starts no program, and fails every other call. The
+# head makes that read in process and calls no swarm.sh. The real reads keep
 # their own cover: their output in the fx_next_step_* fixtures above, and their deadline in
 # tests/next_time_limit_test.sh. The board is fx_next_step_story's: a ready one-off a.
 
