@@ -89,6 +89,9 @@ It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [arg
 Only a name that matches `^[a-z_][a-z0-9_-]*$` can reach a marker, so `/`, `..` and dotfiles never do.
 `binary_run` hands the binary the frame `cmd/swarm/frame.go` reads, in `SWARMDEV_` variables.
 It sets each of them on every run, empty ones included, so a `swarm.sh` the binary runs never inherits its parent's die file.
+Run with no `SWARMDEV_PROJECT`, the binary builds the same frame itself for an entry with `needsFrame` (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`), and needs only `SWARMDEV_HOME`.
+A frame handed over is still held to two of bash's checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
+Either stop prints bash's line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
 `binary_run` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
 When there is no such file, the command stops with `binary_find`'s line.

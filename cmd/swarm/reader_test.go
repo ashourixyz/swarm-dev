@@ -63,16 +63,12 @@ func TestReaderPluginRepo(t *testing.T) {
 }
 
 // If a run with an argument after the form, or a frame with no home, read a plugin.json (the cwd's,
-// for an empty home), or if _reader ran with no frame, a row goes red: each must stop in one line
-// with exitUsage and print nothing on stdout.
+// for an empty home), a row goes red: each must stop in one line with exitUsage and print nothing on
+// stdout. So does an _reader that stops needing the frame.
 func TestReaderRefusals(t *testing.T) {
 	home := readerHome(t, `{"repository": "https://github.com/o/r"}`)
-	var noFrame, noFrameErr strings.Builder
-	c := &call{stdin: strings.NewReader(""), stdout: &noFrame, stderr: &noFrameErr, store: store.Files{}}
-	code := run(entries, []string{"_reader", "plugin-repo"}, c)
-	// Written out here, not taken from the code, so a change there goes red.
-	if want := "swarm: _reader needs the frame bin/swarm.sh sets up: run it through bin/swarm.sh\n"; code != exitUsage || noFrame.String() != "" || noFrameErr.String() != want {
-		t.Errorf("no frame: code %d, stdout %q, stderr %q; want %d, nothing, %q", code, noFrame.String(), noFrameErr.String(), exitUsage, want)
+	if !entries["_reader"].needsFrame {
+		t.Error("_reader needs no frame; want one, as it reads the frame's home")
 	}
 	// The forms the two lines list are the table's, each form registered from its own file, so a new
 	// form edits no line here. They must be its names, sorted, joined by ", ".

@@ -31,8 +31,9 @@ KNOWN="${REPO}/tests/doc_check_known.txt"
 LINE_CAP=150   # under the shortest line a replay of the docs' conflicts found hot (155 words)
 COMMANDS="$(swarm_commands "${REPO}")" || exit 1
 # OWN_DIRS: the own-repo protected directories, one a line, each with its trailing slash, from the
-# binary make test hands every test (internal/merge's list), run with a frame of its own.
-OWN_DIRS="$(SWARMDEV_PROJECT="${REPO}" SWARMDEV_BOARD="${REPO}/board" \
+# binary make test hands every test (internal/merge's list), run with a frame of its own. The list reads
+# no project, so the frame names /: the binary refuses one that names this checkout under make test.
+OWN_DIRS="$(SWARMDEV_PROJECT=/ \
   "${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}" _reader own-dir --list)" || exit 1
 
 # doc_check <docs root> [<repo>] — one `file<TAB>text` line per stale reference in the docs under
