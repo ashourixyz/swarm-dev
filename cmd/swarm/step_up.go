@@ -89,7 +89,7 @@ type stepUpWire struct {
 	partway    int
 	slug       string
 	entry      string
-	holder     string   // CALL_LINE: the command and its arguments
+	holder     string   // the command and its arguments
 	environ    []string // swarm.sh's environment for the rung: less stepUpReadsVar and stateCallLineVar
 	story      storyWire
 	log        *events.Appender

@@ -1103,7 +1103,7 @@ SET_FM_KEYS="attempts kind escalated_from held_for held_by kept status prs prote
 # (cmd/swarm/state.go) refuses any other first.
 set_fm() {
   board_snap_written
-  SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _state-set --fm "$1" "$2" "${3:-}" || exit 1
+  binary_run _state-set --fm "$1" "$2" "${3:-}" || exit 1
 }
 
 # state_set <file> <key> <value> [<key> <value>]... — in one write to the item's state file
@@ -1112,14 +1112,13 @@ set_fm() {
 # the file's reads again; so do the lines of any key whose base <file> no longer has. A state file
 # left with no line goes. The binary's _state-set (cmd/swarm/state.go, internal/frontmatter's Writer)
 # writes it, holding the item's lock from its read to its write, taken as state_lock takes it, so two
-# writers to one item, bash or Go, keep each other's keys. Its holder file names this swarm.sh's
-# command (CALL_LINE, handed over as SWARM_CALL_LINE), as state_lock's does. It dies naming the state file when any step
+# writers to one item, bash or Go, keep each other's keys. It dies naming the state file when any step
 # fails, and the shell exits 1 then, in any context, as after die. During a report it first ends the
 # board's snapshot (board_snap_written), in every shell that holds it, so the next read of the item
 # sees the write; a write the binary refuses ends it too.
 state_set() {
   board_snap_written
-  SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _state-set "$@" || exit 1
+  binary_run _state-set "$@" || exit 1
 }
 
 # STATE_LOCK_WAIT: seconds state_lock waits for an item's lock (SWARM_LOCK_WAIT).
@@ -1134,7 +1133,7 @@ BOARD_LOCK_HELD=""
 
 # state_lock <dir> — take the lock <dir> for this swarm.sh: the binary's _board-lock take makes it with
 # mkdir(2), so one writer holds it (macOS has no flock), and writes the holder's pid and start time in
-# it, with this swarm.sh's command (CALL_LINE, which dispatch sets), so a lock its holder left names who.
+# it, with no command.
 # The holder is $$, which every subshell shares (bash 3.2 has no BASHPID), so the lock counts as held
 # while this swarm.sh runs. It tries every 0.1s, and dies naming it after SWARM_LOCK_WAIT, else STATE_LOCK_WAIT, seconds. A
 # lock whose holder no longer runs, or one with no holder file older than that wait, is broken and
@@ -1143,7 +1142,7 @@ BOARD_LOCK_HELD=""
 state_lock() {
   local wait="${SWARM_LOCK_WAIT:-${STATE_LOCK_WAIT}}" rc=0
   BOARD_LOCK_HELD="$1"
-  binary_run _board-lock take "$1" "${wait}" "$$" "${CALL_LINE:-}" || rc=$?
+  binary_run _board-lock take "$1" "${wait}" "$$" "" || rc=$?
   [[ ${rc} -ne 0 ]] || return 0
   BOARD_LOCK_HELD=""
   [[ ${rc} -ne ${BOARD_LOCK_HELD_EXIT} ]] || die "board state: ${1%.lock} is locked (${1} is still there after ${wait}s); if no swarm.sh is writing it, remove ${1} and run this again"

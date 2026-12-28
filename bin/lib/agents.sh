@@ -246,10 +246,10 @@ resume_file() {
 # fresh pane with a clean environment, plus the variables <env-names> names, which its caller has checked
 # with story_env, and agent_env's, which its restore keeps too: the binary's _start-agent
 # (cmd/swarm/agent.go, internal/start), handed CLAUDE_CHECKED, HERDR_CHECKED, OUTER_START_RETRY and
-# PANE_WORKSPACE as its caller holds them, and CALL_LINE for the agents.tsv lock's holder file. [model]
+# PANE_WORKSPACE as its caller holds them. [model]
 # runs <role> on another model than its policy's, at its policy's effort (restart_fresh's last model). It prints
 # `<name> <pane> <kind>:<model>:<effort>`, and a failure exits as die does.
-start_agent() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _start-agent "${CLAUDE_CHECKED}" "${HERDR_CHECKED}" "${OUTER_START_RETRY}" "${PANE_WORKSPACE}" "$@" || exit 1; }
+start_agent() { binary_run _start-agent "${CLAUDE_CHECKED}" "${HERDR_CHECKED}" "${OUTER_START_RETRY}" "${PANE_WORKSPACE}" "$@" || exit 1; }
 
 # codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
 # then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry

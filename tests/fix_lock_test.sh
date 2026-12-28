@@ -4,8 +4,6 @@
 # _fix-main and _clear-red-main, waits while another process holds it, made here with mkdir and a holder
 # file that names this test's pid, and does its work once it is freed. Two takers at once hold it one at a
 # time: each judges which red is newer under the lock, through a git here that logs the read's start and end.
-# The clear _lead-reads runs in bash (clear_red_main) names that swarm.sh command in the lock's holder file,
-# as dispatch was given it (CALL_LINE).
 # Every case drives swarm.sh. gh is a stub; git is the real one behind that wrapper.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -90,22 +88,6 @@ is "_clear-red-main waits while another holds the lock, with nothing cleared" "w
 rm -r "${LOCK}"; rc=0; wait "${pid}" || rc=$?
 is "_clear-red-main logs main-green and retires the fix once the lock is freed, and lets go" \
   "0||main-red ${A},main-green ${B},fix-main fix-main-${A:0:7}|no" "${rc}|$(on_board)|$(logged)|$([[ -e "${LOCK}" ]] && echo yes || echo no)"
-
-# The lead's clear, still bash's clear_red_main: its holder file is read by spinning on builtins while it
-# runs. The fix's body is long, so the hold lasts long enough to catch, and a round that missed it runs again.
-# If dispatch leaves CALL_LINE unset, a lock it left behind names no command of the lead's: this goes red.
-CATCH_ROUNDS=20 HELD=""
-for ((round = 1; round <= CATCH_ROUNDS; round++)); do
-  fresh; red "${A}"
-  awk 'BEGIN { for (i = 0; i < 20000; i++) print "a line of the body, so a read of it takes a moment" }' >> "${P}/docs/stories/fix-main-${A:0:7}.md"
-  swarm "${ROOT}/out" STUB_CI=success _lead-reads clear-red "o/r main" "${B}" "CI on main is green"; pid=$!
-  until read -r _ _ HELD 2>/dev/null < "${LOCK}/holder" || ! kill -0 "${pid}" 2>/dev/null; do :; done
-  rc=0; wait "${pid}" || rc=$?
-  [[ -z "${HELD}" ]] || break
-done
-is "_lead-reads clear-red holds the lock under its own swarm.sh command, and clears the red" \
-  "0|clear-red 0|_lead-reads clear-red o/r main ${B} CI on main is green||no" \
-  "${rc}|$(tr '\t' ' ' < "${ROOT}/out")|${HELD}|$(on_board)|$([[ -e "${LOCK}" ]] && echo yes || echo no)"
 
 # Two at once, A's red and B's, beside O's. The lock is held until both wait on it.
 fresh; red "${O}"; hold

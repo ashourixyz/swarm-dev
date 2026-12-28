@@ -42,7 +42,7 @@ const fallbackCdRule = "Write `cd <dir> || exit 1 && <command>`, never `cd <dir>
 
 const (
 	fallbackPrefix  = "fallback-"
-	fallbackCommand = "codex-review" // the command a start's clash refusal names, CALL_LINE's first word
+	fallbackCommand = "codex-review" // the command a start's clash refusal names, the call line's first word
 	fallbackHerdr   = "1"            // HERDR_ENV inside a herdr pane
 	fallbackSwarm   = "swarm: "      // die's start, which a refusal line loses
 	fallbackReviews = ".swarm/reviews/fallback"

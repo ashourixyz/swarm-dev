@@ -14,9 +14,6 @@ set -euo pipefail
 
 # die <message> — stop. No event is logged for it: the binary logs each command it runs (cmd/swarm's mainLogged).
 die() { echo "swarm: $*" >&2; exit 1; }
-# CALL_LINE: this swarm.sh's command and its arguments, as dispatch was given them, which a board lock's
-# holder file names (state_lock); set only by dispatch.
-CALL_LINE=""
 
 # wait-pr's exit 1 means a check is red, and dropped-lines' that base lines were dropped, so a die before
 # dispatch execs the binary, such as a bad config line, no binary or no swarm project,
@@ -353,7 +350,6 @@ fi
 # (cmd/swarm/main.go's mainLogged). Every other name goes to its arm below, and one with no arm, or no
 # name, to the binary, which prints the usage.
 dispatch() {
-  CALL_LINE="$*"
   cmd="${1:-}"; shift || true
   if is_ported "${cmd}"; then
     case "${cmd}" in

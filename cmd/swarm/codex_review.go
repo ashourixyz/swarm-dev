@@ -93,7 +93,7 @@ type codexReviewWire struct {
 	c        *call
 	nameMax  int
 	minutes  int
-	holder   string   // CALL_LINE: the command and its arguments, which the agents.tsv lock names
+	holder   string   // the command and its arguments, which the agents.tsv lock names
 	environ  []string // swarm.sh's environment
 	log      *events.Appender
 	stateDir string // STATE_DIR, "" when the frame lacks it (the fallback's start then dies on it)
