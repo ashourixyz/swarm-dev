@@ -165,3 +165,189 @@ func TestTimedEntries(t *testing.T) {
 		t.Errorf("the timed entries are %q; want %q", timed, want)
 	}
 }
+
+// mainFixture makes a swarm project in git at {root}/repo, with settings and a board of its own, and gives
+// root, its symlinks resolved. Beside it are repo-wt/a, a worktree of it; plain, a project outside git
+// whose board is outside it; bad, one whose config warns and then stops; and none, which is in no project.
+func mainFixture(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, text := range map[string]string{
+		"repo/.claude/swarm/config":  "board_dir = board\nmerge = agent\nrepos_dir = ..\n",
+		"repo/board/stories/a.md":    "---\nstatus: ready\n---\n",
+		"plain/.claude/swarm/config": "board_dir = ../boards\n",
+		"bad/.claude/swarm/config":   "pr_per = story\nmerge = maybe\n",
+		"boards/x":                   "",
+		"none/x":                     "",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, path), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{
+		{"init", "-q"}, {"add", "-A"},
+		{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "one"},
+		{"worktree", "add", "-q", root + "/repo-wt/a"},
+	} {
+		cmd := exec.Command("git", append([]string{"-C", root + "/repo"}, args...)...)
+		cmd.Env = mainEnv(root)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %q: %v\n%s", args, err, out)
+		}
+	}
+	return root
+}
+
+// mainEnv is the whole environment of a run in mainFixture's root, env added: nothing of this process's
+// but its PATH, and no git config of the user's. The run is the command itself (TestMain).
+func mainEnv(root string, env ...string) []string {
+	return append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + root, "TMPDIR=" + root, runMainEnv + "=1",
+		"GIT_CEILING_DIRECTORIES=" + root, "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"}, env...)
+}
+
+// mainRunIn runs argv in dir with env as its whole environment, and gives its stdout, its stderr and its
+// exit code as one text.
+func mainRunIn(t *testing.T, dir string, env []string, argv ...string) string {
+	t.Helper()
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir, cmd.Env = dir, env
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var exit *exec.ExitError
+	if err := cmd.Run(); err != nil && !errors.As(err, &exit) {
+		t.Fatalf("running %q: %v", argv, err)
+	}
+	return fmt.Sprintf("%s%sexit %d\n", stdout.String(), stderr.String(), cmd.ProcessState.ExitCode())
+}
+
+// mainPlugin is a plugin folder whose swarm.sh is this tree's, with a marker for wrapper-fixture alone.
+func mainPlugin(t *testing.T) string {
+	t.Helper()
+	plugin, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin, err := filepath.Abs("../../bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(plugin+"/bin/ported", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(plugin+"/bin/ported/wrapper-fixture", nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	des, err := os.ReadDir(bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, de := range des {
+		if de.Name() == "ported" {
+			continue
+		}
+		if err := os.Symlink(bin+"/"+de.Name(), plugin+"/bin/"+de.Name()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return plugin
+}
+
+// A direct run of wrapper-fixture prints the frame `swarm.sh wrapper-fixture` prints in the same folder,
+// every form of it, from a parent's leftovers too. If the built frame lost a value, or one differed from
+// what bash hands over, its case goes red.
+func TestMainBuildsBashsFrame(t *testing.T) {
+	root, plugin := mainFixture(t), mainPlugin(t)
+	bash := mainEnv(root, "SWARMDEV_BIN="+os.Args[0])
+	direct := mainEnv(root, "SWARMDEV_HOME="+plugin, "SWARMDEV_BOARD=/stale", "SWARMDEV_CFG_stale=x",
+		"SWARMDEV_BACKLOG_CONDUCTOR=stale", "SWARMDEV_STATE_DIR=/stale")
+	for _, dir := range []string{"repo/board", "repo-wt/a", "plain"} {
+		for _, form := range []string{"arg", fixtureStartForm, fixtureWriterForm, fixtureStoryForm, fixtureCloseForm, fixtureMergeForm, fixtureRestartForm} {
+			t.Run(dir+" "+form, func(t *testing.T) {
+				want := mainRunIn(t, root+"/"+dir, bash, "bash", plugin+"/bin/swarm.sh", "wrapper-fixture", form)
+				if !strings.HasSuffix(want, "exit 0\n") {
+					t.Fatalf("swarm.sh wrapper-fixture %s:\n%s", form, want)
+				}
+				if got := mainRunIn(t, root+"/"+dir, direct, os.Args[0], "wrapper-fixture", form); got != want {
+					t.Errorf("the binary alone:\n%s\nswarm.sh:\n%s", got, want)
+				}
+			})
+		}
+	}
+}
+
+// What main does before the entry: a frame that cannot be built, or one handed over that names the
+// checkout the tests run from, stops with bash's line, exit 2 for wait-pr and dropped-lines and 1 for the
+// rest; an entry that needs no frame gets none. If Refuse were skipped on a handed frame, the gate read
+// the name's _ and not needsFrame, or one of the two exited 1, a case goes red.
+func TestMainFrameStops(t *testing.T) {
+	root := mainFixture(t)
+	const noProject = "swarm: not in a swarm project: no .claude/swarm/config above here and not in a git repo\n"
+	const scale = "swarm: SWARM_SLEEP_SCALE: 'fast' is not a number of at least 0.001\n"
+	forbidden := func(dir string) string {
+		return "swarm: SWARM_FORBID_PROJECT: " + dir + " is the checkout the tests run from, or a worktree of it; a test cd's into a project of its own, or names one in SWARM_PROJECT\n"
+	}
+	home, forbid := "SWARMDEV_HOME=/plugin", "SWARM_FORBID_PROJECT="+root+"/repo"
+	badConfig := root + "/bad/.claude/swarm/config"
+	for _, c := range []struct {
+		name, dir string
+		env, args []string
+		want      string
+	}{
+		{"no project", "none", []string{home}, []string{"config"}, noProject + "exit 1\n"},
+		{"no project, wait-pr", "none", []string{home}, []string{"wait-pr", "u"}, noProject + "exit 2\n"},
+		{"no project, dropped-lines", "none", []string{home}, []string{"dropped-lines", "u"}, noProject + "exit 2\n"},
+		{"no project, a _ entry that needs the frame", "none", []string{home}, []string{"_wrapper-fixture"}, noProject + "exit 1\n"},
+		{"no project, a _ entry that needs none", "none", []string{home}, []string{"_name-slug"}, "swarm: _name-slug takes <name> <prefix>, and was given 0 argument(s)\nexit 2\n"},
+		{"no project, version", "none", nil, []string{"version", "/plugin", "swarm-dev", "file://" + root + "/gone"}, "exit 0\n"},
+		{"no project, no such entry", "none", nil, []string{"no-such-command"}, usageText + "exit 2\n"},
+		{"no plugin root", "repo", nil, []string{"config"}, "swarm: SWARMDEV_HOME is not set, so the plugin's folder is not known: run config through bin/swarm.sh\nexit 1\n"},
+		{"a bad config, after its warning", "bad", []string{home}, []string{"config"},
+			"swarm: warning: " + badConfig + ":1: pr_per was removed and is ignored; delete the line\nswarm: " + badConfig + ":2: merge must be human or agent, not 'maybe'\nexit 1\n"},
+		{"the forbidden checkout, built", "repo", []string{home, forbid}, []string{"config"}, forbidden(root+"/repo") + "exit 1\n"},
+		{"the forbidden checkout, handed over", "none", []string{home, forbid, "SWARMDEV_PROJECT=" + root + "/repo"}, []string{"wrapper-fixture"}, forbidden(root+"/repo") + "exit 1\n"},
+		{"a worktree of it, handed over", "none", []string{home, forbid, "SWARMDEV_PROJECT=" + root + "/repo-wt/a"}, []string{"wrapper-fixture"}, forbidden(root+"/repo-wt/a") + "exit 1\n"},
+		{"a worktree of it, handed to wait-pr", "none", []string{home, forbid, "SWARMDEV_PROJECT=" + root + "/repo-wt/a"}, []string{"wait-pr", "u"}, forbidden(root+"/repo-wt/a") + "exit 2\n"},
+		{"a bad sleep scale, handed over", "none", []string{home, "SWARM_SLEEP_SCALE=fast", "SWARMDEV_PROJECT=" + root + "/repo"}, []string{"wrapper-fixture"}, scale + "exit 1\n"},
+		{"another project, handed over", "none", []string{home, forbid, "SWARMDEV_PROJECT=" + root + "/plain"}, []string{"wrapper-fixture", fixtureStoryForm},
+			"project_brief unset\nstarts_per_review unset\ncap_round unset\nexit 0\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := mainRunIn(t, root+"/"+c.dir, mainEnv(root, c.env...), append([]string{os.Args[0]}, c.args...)...); got != c.want {
+				t.Errorf("%q:\n%s\nwant:\n%s", c.args, got, c.want)
+			}
+		})
+	}
+}
+
+// A run whose cwd is gone, as an agent's worktree can be, still has the project the environment names by
+// its full path; a relative name is refused, never taken from another folder. If a missing cwd stopped
+// the run, or a relative name resolved, this goes red.
+func TestMainFrameWithoutACwd(t *testing.T) {
+	root := mainFixture(t)
+	gone := root + "/gone"
+	if err := os.Mkdir(gone, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(gone)
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SWARM_SLEEP_SCALE", "")
+	for named, want := range map[string]string{
+		root + "/repo": "",
+		"repo":         "swarm: SWARM_PROJECT repo is not a directory\n",
+	} {
+		var stderr bytes.Buffer
+		c := &call{stderr: &stderr, store: store.Files{}, frame: readFrame([]string{"HOME=" + root, "SWARMDEV_HOME=/plugin", "SWARM_PROJECT=" + named})}
+		code := mainFrame(entries, []string{"config"}, c)
+		if stderr.String() != want || (code == 0) != (want == "") || (code == 0 && c.frame.project != named) {
+			t.Errorf("SWARM_PROJECT %q: code %d, project %q, stderr %q; want stderr %q", named, code, c.frame.project, stderr.String(), want)
+		}
+	}
+}
