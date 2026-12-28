@@ -1,30 +1,24 @@
 #!/usr/bin/env bash
 # select_tests_test.sh — scripts/select-tests.sh on a fixture git repo that carries the real
 # scripts/test-map.tsv and a stand-in for every test file that map names (read from it, so a new row needs no edit here): each named path's change selects the test that names it
-# plus its row's floor and no other, a doc adds the doc floor, scripts/test.sh, the Makefile and
-# a bin/lib top-level line select every test, a test selects itself, a board story nothing, a board README its
+# plus its row's floor and no other, a doc adds the doc floor, scripts/test.sh, the Makefile,
+# bin/swarm.sh and bin/lib/ select every test, a test selects itself, a board story nothing, a board README its
 # template test, and a rename both paths' tests; committed, staged, unstaged and untracked changes
 # all count, and a test adds the four tests that read every test file. Any doubt selects every test: a path no row matches, a `named` path no test names (the
 # selector's own test, whose fixture names real paths, never counts as naming one), no origin/main.
-# An empty selection says so on stderr. bin/ goes by reach: a change to a function the go arm reaches
-# selects the tests that run that arm (directly, through a wrapper function or a hook), a test that
-# sources the lib and calls a caller, and the bin floor, not a test that runs only the stop arm; a
-# call by a built name, a test that runs swarm.sh with no command word and a function no test reaches
-# each select every test, and say why. --known keeps only the row's floor of each path that would select every
-# test and names it (a bin/ path alone, when the bin/ paths together would), or every path when git fails.
+# An empty selection says so on stderr. --known keeps only the row's floor of each path that would select every
+# test and names it (none, for a bin/ path's `all` row), or every path when git fails.
 # --run hands --known's list to a stub make with JOBS=4, naming the paths it leaves to CI, or runs
 # nothing and says so; it never runs every test. On a branch whose only new commit is a clean merge of the
 # base it runs nothing and says why; a commit of its own, a resolved conflict, a merge of another branch,
 # an uncommitted file, a branch origin never had or one rewound past origin's copy runs the tests. On a slow machine (a git whose --version sleeps 0.6 s),
 # --run and make test send the file to test-docker.sh when docker answers, or triple its timeout when not;
 # a nested run, one inside docker, one with SWARM_SLOW_CHECK=off and one under a run's tests skip the check.
-# --functions names the bin/ functions and dispatch arms a change reaches,
-# from both sides of the diff, and the functions that run a changed .py; a line in no function, or a
-# .py no function runs, gives full. A Go file under cmd/ selects the Go row's tests, one under internal/merge/
+# A Go file under cmd/ selects the Go row's tests, one under internal/merge/
 # or the _poll-cache entry ci_gate_cases_test.sh, merge_asked_test.sh and poll_cache_lock_test.sh beside them, and a marker under bin/ported/ the tests that read the markers. Last,
 # --check-map: it names each unmapped path under bin/, scripts/, commands/, hooks/ and docs/, and each
-# unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test, and passes the
-# real repo's ls-files.
+# unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test or has a `reach`
+# row, naming the line, and passes the real repo's ls-files.
 # A helper under tests/ that only a fixture names selects the tests that source the fixture.
 # A test split into parts (x_part<k>_test.sh) selects its parts, and the selector reads each test once a run.
 set -euo pipefail
@@ -56,19 +50,18 @@ lines() { printf '%s\n' "$@" | LC_ALL=C sort -u; }
 DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade_backlog; do DOC_FLOOR+=("tests/${t}_test.sh"); done
 CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
 SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
-BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_flow events_tail_lead events_tail_merge events_tail_stall events lib_path loose_match outcome_scan removed roles skill timeouts port_sites port_copies port_swarm_names port_locks port_names port_fields; do BIN_FLOOR+=("tests/${t}_test.sh"); done
 HOOK_FLOOR=("${SHELL_FLOOR[@]}" tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
 SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
 RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
 TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh)
 git init -q -b main "${G}"
 mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
-for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+for f in bin/swarm.sh bin/lib/x.sh bin/lib/x.py bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
   hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
 cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
 # A stand-in for every test file the real map names, read from the map itself, so a row added to
 # scripts/test-map.tsv needs no edit here. The floors the cases expect come first, in case a row drops one.
-for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}"; do echo 'echo floor' > "${G}/${t}"; done
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${RULES_FLOOR[@]}"; do echo 'echo floor' > "${G}/${t}"; done
 while IFS= read -r t; do
   [[ -e "${G}/${t}" ]] || echo 'echo floor' > "${G}/${t}"
 done < <(awk -F'\t' '!/^#/ && NF > 1 { n = split($2, w, " "); for (i = 1; i <= n; i++) if (w[i] ~ /^tests\/[^\/]+_test\.sh$/) print w[i] }' "${REPO}/scripts/test-map.tsv" | sort -u)
@@ -88,132 +81,6 @@ echo base > "${G}/tests/stub.sh"; echo 'cp tests/stub.sh x' > "${G}/tests/via_fi
 echo 'source tests/via_fixture.sh' > "${G}/tests/names_fixture_test.sh"
 echo 'cat rules.md' > "${G}/tests/names_rules_test.sh"
 echo 'echo plan-swarm.md old-board-only.sh merge-guard.shx' > "${G}/tests/x_test.sh"   # near misses
-# --functions' fixture: a dispatch case in bin/swarm.sh, and functions of both forms in bin/lib/x.sh,
-# one of which runs named.py, which imports helper.py, which imports util.py; another imports
-# inline.py after a ;. lone.py is named only in a top-level comment, quiet.py only in a comment in a
-# function. named.py mentions solo.py only in a comment and aside.py only in its docstring. noted is a
-# one-liner with a comment.
-cat > "${G}/bin/swarm.sh" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-
-# go_to — what the go arm runs.
-go_to() {
-  echo go $(( 1 << 2 ))
-  uses_step
-}
-
-dispatch() {
-  cmd="${1:-}"; shift || true
-  case "${cmd}" in
-    go) go_to ;;
-    # halt: stop's old name
-    stop|halt) echo stop
-               echo stopped ;;
-    *) exit 2 ;;
-  esac
-}
-
-dispatch "$@"
-EOF
-cat > "${G}/bin/lib/x.sh" <<'EOF'
-# x.sh — the fixture's helpers; it names named.py, and lone.py only here.
-LIB_SETTING=1
-
-run_named() {
-  python3 bin/lib/named.py
-}
-
-sub_two() (
-  # quiet.py is not run here
-  echo two
-)
-gone() { echo gone; }
-run_inline() {
-  python3 -c 'import sys; sys.path.insert(0, "bin/lib"); from inline import X'
-}
-noted() { echo noted; }  # a one-liner with a comment
-after() {
-  echo after
-}
-
-step_one() {
-  echo one
-}
-
-uses_step() {
-  step_one
-}
-
-run_go_py() {
-  python3 bin/lib/runs_go.py
-}
-
-by_var() {
-  local fn="step_one"
-  "$fn"
-}
-EOF
-cat > "${G}/bin/lib/handle.sh" <<'EOF'
-# handle.sh — functions that run the go arm through a name set outside them.
-SW="bin/swarm.sh"
-by_file_name() {
-  "$SW" go
-}
-by_self() {
-  "$0" go
-}
-by_swarm_var() {
-  "$SWARM" go
-}
-EOF
-cat > "${G}/bin/lib/top.sh" <<'EOF'
-# top.sh — the fixture's calls at a file's top level, inside "$(...)".
-top_dir() { echo d; }
-top_abs() { echo "$1"; }
-TOP_DIR="$(top_dir)"
-TOP_ABS="$(top_abs "${TOP_DIR}")"
-EOF
-# reach's fixture: tests that run the go arm (directly, by a wrapper function, by a hook, by a script
-# whose path to swarm.sh is unquoted, by a hook that runs it through PATH, by a hook whose function
-# passes "$@" on, by a hook that passes "$@" on and names go, by a .py a function runs and the test
-# runs itself), run only the stop arm, source the lib to call step_one's caller (by name, or by a
-# quoted name in a variable), call step_one itself, read x.sh as text, call top.sh's functions, and
-# call handle.sh's, which run the go arm through a file-level name, $0 or $SWARM.
-# shellcheck disable=SC2016 # the hook's text, expanded when it runs
-printf '#!/usr/bin/env bash\n"$(dirname "$0")/../bin/swarm.sh" go\n' > "${G}/hooks/runs-go.sh"
-echo 'bash bin/swarm.sh go' > "${G}/tests/runs_go_test.sh"
-echo 'bash bin/swarm.sh stop' > "${G}/tests/runs_stop_test.sh"
-printf 'going() { bash bin/swarm.sh go "$@"; }\ngoing --fast\n' > "${G}/tests/wrapper_test.sh"
-echo 'bash hooks/runs-go.sh' > "${G}/tests/hook_test.sh"
-echo 'bash bin/swarm.sh go' > "${G}/scripts/start.sh"
-echo 'bash scripts/start.sh' > "${G}/tests/script_test.sh"
-echo 'swarm.sh go' > "${G}/hooks/bare.sh"
-echo 'bash hooks/bare.sh' > "${G}/tests/bare_hook_test.sh"
-printf 'source bin/lib/x.sh\nstep_one\n' > "${G}/tests/names_step_test.sh"
-# shellcheck disable=SC2016 # fixture text, expanded when it runs
-echo 'bash bin/swarm.sh "$@"   # go' > "${G}/hooks/fwd.sh"
-# shellcheck disable=SC2016 # fixture text, expanded when it runs
-echo 'bash hooks/fwd.sh "$1"' > "${G}/tests/fwd_test.sh"
-printf 'f() { bash bin/swarm.sh "$@"; }\nf go\n' > "${G}/hooks/fn-fwd.sh"
-echo 'bash hooks/fn-fwd.sh' > "${G}/tests/fn_fwd_test.sh"
-printf 'source bin/lib/x.sh\nuses_step\n' > "${G}/tests/sources_lib_test.sh"
-# shellcheck disable=SC2016 # fixture text, expanded when it runs
-printf 'for f in bin/lib/*.sh; do source "$f"; done\nby_var\n' > "${G}/tests/by_var_test.sh"
-echo 'wc -l bin/lib/x.sh' > "${G}/tests/reads_x_test.sh"
-for f in by_file_name by_self by_swarm_var; do printf 'source bin/lib/handle.sh\n%s\n' "${f}" > "${G}/tests/${f}_test.sh"; done
-printf 'source bin/lib/top.sh\ntop_dir\ntop_abs x\n' > "${G}/tests/top_test.sh"
-printf 'import subprocess\nsubprocess.run(["bash", "bin/swarm.sh", "go"])\n' > "${G}/bin/lib/runs_go.py"
-echo 'python3 bin/lib/runs_go.py' > "${G}/tests/py_go_test.sh"
-printf '"""Prints helper.X; aside.py is only mentioned here."""\nimport helper  # solo.py is only mentioned here\nprint(helper.X)\n' \
-  > "${G}/bin/lib/named.py"
-echo 'print(3)' > "${G}/bin/lib/solo.py"
-echo 'print(4)' > "${G}/bin/lib/aside.py"
-printf 'import util\nX = util.Y\n' > "${G}/bin/lib/helper.py"
-echo 'Y = 1' > "${G}/bin/lib/util.py"
-echo 'print(1)' > "${G}/bin/lib/lone.py"
-echo 'X = 1' > "${G}/bin/lib/inline.py"
-echo 'print(2)' > "${G}/bin/lib/quiet.py"
 git -C "${G}" add -A; git -C "${G}" commit -qm base
 git -C "${G}" update-ref refs/remotes/origin/main HEAD
 BASE="$(git -C "${G}" rev-parse HEAD)"
@@ -243,7 +110,11 @@ check "the gh shim selects the shell-scan and removed-name floor and the test th
   "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
 check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
 check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
-check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+for f in bin/swarm.sh bin/lib/x.sh bin/lib/x.py; do
+  check "${f} selects every test, and says its row maps it to all" \
+    "$(sel "echo 1 >> ${f}; ${commit}")|$( (cd "${G}" && { bash "${SEL}" > /dev/null; } 2>&1) | sed 's/tsv:[0-9]*/tsv:N/')" \
+    "${ALL}|select-tests: every test: ${f}: scripts/test-map.tsv:N maps it to all"
+done
 check "a test selects itself and the six tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
   "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
 check "a new untracked test selects itself and those six" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
@@ -307,101 +178,16 @@ sel "echo 1 >> board/stories/a.md; ${commit}" > /dev/null
 check "an empty selection says so on stderr" "$(cd "${G}" && bash "${SEL}" 2>&1 >/dev/null)" \
   "select-tests: no test file covers this branch's changes"
 
-# reach: the bin/ row, by function.
-GO=(tests/runs_go_test.sh tests/wrapper_test.sh tests/hook_test.sh tests/script_test.sh tests/bare_hook_test.sh
-  tests/fn_fwd_test.sh tests/fwd_test.sh tests/py_go_test.sh tests/by_file_name_test.sh tests/by_self_test.sh tests/by_swarm_var_test.sh)
-X_NAMERS=(tests/sources_lib_test.sh tests/names_step_test.sh tests/reads_x_test.sh)   # source or read x.sh
-check "a function the go arm reaches selects the go tests (handle.sh's through a file-level name, \$0 and \$SWARM), its callers' (by_var's through a quoted name), x.sh's namers and the bin floor, not the stop test" \
-  "$(sel "perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}")" "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh "${BIN_FLOOR[@]}")"
-check "a deleted function still selects the tests of its callers" \
-  "$(sel "perl -0pi -e 's/step_one\\(\\) \\{\\n  echo one\\n\\}\\n//' bin/lib/x.sh; ${commit}")" \
-  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh "${BIN_FLOOR[@]}")"
-check "the stop arm (and its other name, halt) selects the test that runs it, swarm.sh's namers and the bin floor, no other" \
-  "$(sel "perl -pi -e 's/echo stop/echo stopping/' bin/swarm.sh")" \
-  "$(lines tests/runs_stop_test.sh tests/runs_go_test.sh tests/wrapper_test.sh "${BIN_FLOOR[@]}")"
-check "a call after an arithmetic shift (\$(( 1 << 2 ))) still reaches its arm" \
-  "$(sel "perl -pi -e 's/^  step_one\\b/  step_one; :/' bin/lib/x.sh; ${commit}")" "$(lines "${GO[@]}" "${X_NAMERS[@]}" "${BIN_FLOOR[@]}")"
-# why — what select-tests.sh says on stderr in the fixture as the last case left it.
-why() { (cd "${G}" && { bash "${SEL}" > /dev/null; } 2>&1); }
-check "a function a top-level line calls in \"\$(...)\" selects every test, and says so" \
-  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; ${commit}")|$(why)" \
-  "${ALL}|select-tests: every test: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
-check "a function a top-level line calls in \"\$(... args)\" selects every test, and says so" \
-  "$(sel "perl -pi -e 's/echo \"\\\$1\";/echo \"\\\$1\/\";/' bin/lib/top.sh; ${commit}")|$(why)" \
-  "${ALL}|select-tests: every test: bin/lib/top.sh:top_abs: top_abs runs outside any function, at bin/lib/top.sh:5"
-check "a call by a built name that may be the function selects every test, and says so" \
-  "$(sel "perl -pi -e 's/echo one/echo 1/; s/^  step_one\\b/  \"step_\\\${1:-one}\"/' bin/lib/x.sh; ${commit}")|$(why)" \
-  "${ALL}|select-tests: every test: bin/lib/x.sh:step_one: bin/lib/x.sh:26 calls a function by a name it builds, which may be step_one"
-check "a variable set to a built name and run selects every test, and says so" \
-  "$(sel "perl -pi -e 's/echo one/echo 1/; s/^  step_one\\b/  fn=\"step_\\\${1:-one}\"; \"\\\$fn\"/' bin/lib/x.sh; ${commit}")|$(why)" \
-  "${ALL}|select-tests: every test: bin/lib/x.sh:step_one: bin/lib/x.sh:26 calls a function by a name it builds, which may be step_one"
-check "a test that runs swarm.sh with no command word selects every test, and says so" \
-  "$(sel "perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; echo 'for c in a b; do bash bin/swarm.sh \"\$c\"; done' > tests/blind_test.sh")|$(why)" \
-  "$(lines "${ALL}" tests/blind_test.sh)|select-tests: every test: tests/blind_test.sh runs swarm.sh with no command word in it"
-check "a function no test reaches selects every test, and says so" \
-  "$(sel "perl -pi -e 's/echo two/echo 2/' bin/lib/x.sh; ${commit}")|$(why)" \
-  "${ALL}|select-tests: every test: bin/lib/x.sh:sub_two: no test reaches it"
-
-# --known, on the bin/ fixture above: a top-level call in top.sh would select every test for the
-# bin/ paths together, so top.sh keeps only its floor and the test that names it, and x.sh's
-# step_one still selects its tests.
+# --known: the paths it is sure of, and the row's floor of each it leaves to CI.
 check "--known keeps a hook's floor when no test names it, and names the hook" \
   "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
   "$(lines "${HOOK_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
-check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
-  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
-  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+check "--known leaves a bin/ path to CI, naming it, and still selects for the hook beside it" \
+  "$(sel "echo 1 >> bin/swarm.sh; echo 1 >> hooks/merge-guard.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) | sed 's/tsv:[0-9]*/tsv:N/')" \
+  "$(lines "${HOOK_FLOOR[@]}" tests/names_guard_test.sh)|select-tests: bin/swarm.sh: not run here, as CI's full run covers it: scripts/test-map.tsv:N maps it to all"
 check "--known with no origin/main selects nothing and says every path is left to CI" \
   "$(sel "echo 1 >> board/stories/a.md; ${commit}; git update-ref -d refs/remotes/origin/main" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) | sed 's/failed: .*/failed: …/')" \
   "|select-tests: every path: not run here, as CI's full run covers it: git merge-base failed: …"
-git -C "${G}" update-ref refs/remotes/origin/main "${BASE}"
-
-# --functions, on the bin/ fixture above.
-fn() { sel "$1" --functions; }
-check "an edit inside a function gives that function" \
-  "$(fn "perl -pi -e 's/echo two/echo 2/' bin/lib/x.sh; ${commit}")" bin/lib/x.sh:sub_two
-check "edits to a dispatch arm's line and its next line give each arm's commands" \
-  "$(fn "perl -pi -e 's/go_to ;;/go_to \"\\\$@\" ;;/; s/echo stopped/echo halted/' bin/swarm.sh")" \
-  "$(lines 'bin/swarm.sh:arm go' 'bin/swarm.sh:arm halt' 'bin/swarm.sh:arm stop')"
-check "an edit to the comment above an arm gives that arm" \
-  "$(fn "perl -pi -e 's/old name/former name/' bin/swarm.sh")" "$(lines 'bin/swarm.sh:arm halt' 'bin/swarm.sh:arm stop')"
-check "an edit to a function's doc comment gives that function" \
-  "$(fn "perl -pi -e 's/what the go arm runs/the go arm/' bin/swarm.sh; ${commit}")" bin/swarm.sh:go_to
-check "a deleted function gives its name from the base" \
-  "$(fn "perl -ni -e 'print unless /^gone\\(\\)/' bin/lib/x.sh; ${commit}")" bin/lib/x.sh:gone
-check "an edit at file top level gives full" "$(fn "perl -pi -e 's/LIB_SETTING=1/LIB_SETTING=2/' bin/lib/x.sh; ${commit}")" full
-check "--functions says why it gives full" "$(cd "${G}" && bash "${SEL}" --functions 2>&1 >/dev/null)" \
-  "select-tests: full: bin/lib/x.sh:2 at the base is in no function"
-check "a new function with its doc comment gives that function alone" \
-  "$(fn "printf '\\n# added — new\\nadded() {\\n  :\\n}\\n' >> bin/lib/x.sh; ${commit}")" bin/lib/x.sh:added
-check "a new untracked .sh gives its functions" \
-  "$(fn "printf '# new.sh\\nNEW=1\\nnew_one() {\\n  :\\n}\\nnew_two() { :; }\\n' > bin/lib/new.sh")" \
-  "$(lines bin/lib/new.sh:new_one bin/lib/new.sh:new_two)"
-check "a mode change to a bin file gives full" "$(fn "chmod +x bin/lib/x.sh; ${commit}")" full
-check "an edit to a .py gives the shell functions whose bodies name it" "$(fn 'echo 1 >> bin/lib/named.py')" bin/lib/x.sh:run_named
-check "an edit to a .py two imports away gives the functions that run the first" \
-  "$(fn "echo 'Z = 2' >> bin/lib/util.py; ${commit}")" bin/lib/x.sh:run_named
-check "an edit to a .py imported after a ; gives the function that imports it" \
-  "$(fn "echo 'Y = 2' >> bin/lib/inline.py; ${commit}")" bin/lib/x.sh:run_inline
-check "a .py named only in a top-level comment gives full" "$(fn "echo 1 >> bin/lib/lone.py; ${commit}")" full
-check "a .py named only in a comment in a function gives full" "$(fn "echo 1 >> bin/lib/quiet.py; ${commit}")" full
-check "a .py named only in another .py's comment gives full" "$(fn "echo 1 >> bin/lib/solo.py; ${commit}")" full
-check "a .py named only in another .py's docstring gives full" "$(fn "echo 1 >> bin/lib/aside.py; ${commit}")" full
-check "a .py a script runs gives full" \
-  "$(fn "echo 'python3 bin/lib/named.py' >> scripts/board-only.sh; echo 1 >> bin/lib/named.py")" full
-check "a .py a test runs gives full" \
-  "$(fn "echo 'python3 bin/lib/named.py' > tests/direct_test.sh; echo 1 >> bin/lib/named.py")" full
-check "an edit after a one-liner with a comment gives the next function" \
-  "$(fn "perl -pi -e 's/echo after/echo later/' bin/lib/x.sh; ${commit}")" bin/lib/x.sh:after
-check "a function it cannot parse gives full" \
-  "$(fn "printf 'odd() { echo x; } ; echo y\\nlater() {\\n  :\\n}\\n' >> bin/lib/x.sh; ${commit}")" full
-check "--functions reads no map" \
-  "$(fn "echo bad > scripts/test-map.tsv; perl -pi -e 's/echo two/echo 2/' bin/lib/x.sh")" bin/lib/x.sh:sub_two
-check "a change outside bin/ gives no function" "$(fn "echo 1 >> docs/method.md; ${commit}")" ""
-check "--functions says so on stderr when it gives no function" "$(cd "${G}" && bash "${SEL}" --functions 2>&1 >/dev/null)" \
-  "select-tests: no bin/ function: no change reaches a function in bin/swarm.sh, bin/lib/*.sh or bin/lib/*.py"
-check "no origin/main gives full" \
-  "$(fn "echo 1 >> bin/lib/named.py; git update-ref -d refs/remotes/origin/main")" full
 git -C "${G}" update-ref refs/remotes/origin/main "${BASE}"
 
 # --run: a stub make records its arguments and any SHARD it was left.
@@ -416,18 +202,18 @@ want="$(lines "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" tests/names_method_test.sh tes
 check "--run runs make test on the whole selection, JOBS=4, with no SHARD" "${out}|$(cat "${tmp}/make.args")" \
   "|$(printf '%s\n' test "TESTS=${want% }" JOBS=4 "SHARD unset")"
 rm -f "${tmp}/make.args"
-out="$(cd "${G}" && PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run --functions 2>&1)" && rc=0 || rc=$?
-check "--run with --functions is refused and runs nothing" "${out}|${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
-  "select-tests: --run takes no other option but --docker, so it cannot run --functions' or --check-map's output|2|"
+out="$(cd "${G}" && PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run --check-map 2>&1)" && rc=0 || rc=$?
+check "--run with --check-map is refused and runs nothing" "${out}|${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
+  "select-tests: --run takes no other option but --docker, so it cannot run --check-map's output|2|"
 rm -f "${tmp}/make.args"
 out="$(PATH="${tmp}/bin:${PATH}" SHARD=1/8 sel 'echo 1 >> commands/swarm.md' --run --docker)"
 want="$(lines "${CMD_FLOOR[@]}" tests/names_swarm_test.sh | tr '\n' ' ')"
 check "--run --docker runs make test-docker on the same selection, JOBS=4, with no SHARD" "${out}|$(cat "${tmp}/make.args")" \
   "|$(printf '%s\n' test-docker "TESTS=${want% }" JOBS=4 "SHARD unset")"
 rm -f "${tmp}/make.args"
-out="$(cd "${G}" && PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run --docker --functions 2>&1)" && rc=0 || rc=$?
-check "--run --docker with --functions is refused and runs nothing" "${out}|${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
-  "select-tests: --run takes no other option but --docker, so it cannot run --functions' or --check-map's output|2|"
+out="$(cd "${G}" && PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run --docker --check-map 2>&1)" && rc=0 || rc=$?
+check "--run --docker with --check-map is refused and runs nothing" "${out}|${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
+  "select-tests: --run takes no other option but --docker, so it cannot run --check-map's output|2|"
 out="$(PATH="${tmp}/bin:${PATH}" sel "echo 1 >> board/stories/a.md; ${commit}" --run)"
 check "--run on an empty selection runs nothing and says so" "${out}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
   "select-tests: nothing to run|"
@@ -906,6 +692,10 @@ check "--check-map names each unmapped path under bin, scripts, commands, hooks 
 printf 'docs/**\tnamed tests/gone_test.sh\n' > "${M}/scripts/test-map.tsv"
 out="$(cd "${M}" && bash "${SEL}" --check-map < /dev/null 2>&1)" && rc=0 || rc=$?
 check "a map that lists a missing test is refused" "${out}|${rc}" "select-tests: scripts/test-map.tsv:1: tests/gone_test.sh does not exist|2"
+printf '# a comment\nbin/**\treach\n' > "${M}/scripts/test-map.tsv"
+out="$(cd "${M}" && bash "${SEL}" --check-map < /dev/null 2>&1)" && rc=0 || rc=$?
+check "a map row with reach does not parse, and its line is named" "${out}|${rc}" \
+  "select-tests: scripts/test-map.tsv:2: reach is neither a test file nor one of named, self, all, none|2"
 out="$(cd "${REPO}" && git ls-files | bash "${SEL}" --check-map)" && rc=0 || rc=$?
 check "the real map covers every tracked file under bin, scripts, commands, hooks and docs" "${out}|${rc}" "|0"
 

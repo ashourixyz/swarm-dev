@@ -210,7 +210,7 @@ ro_files() { local f; for f in "$1"/*; do if [[ -f "${f}" && "${f##*/}" != *.* ]
 ro_same() { [[ "$(ro_files "$1/bin/readonly")" == "$(ro_files "$1/tests/readonly")" ]]; }
 REPO="${SWARM%/bin/swarm.sh}"
 check "bin/readonly/ and tests/readonly/ name the same commands" ro_same "${REPO}"
-# A copy of the plugin (hooks/ for lead-session.sh, as binary_dispatch_test.sh's), with the test folder.
+# A copy of the plugin (hooks/ too, as binary_dispatch_test.sh's), with the test folder.
 RT="${ROOT}/ro-tree"; mkdir -p "${RT}/tests"
 cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/hooks" "${RT}/"; cp -R "${REPO}/tests/readonly" "${RT}/tests/"; copy_lists "${REPO}" "${RT}"
 # story logs a line, until bin/readonly/story names it: a file there is all that makes a command read-only.

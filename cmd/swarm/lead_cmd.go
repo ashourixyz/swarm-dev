@@ -27,7 +27,7 @@ const leadCmdAgentExit = 1
 // it fails where a claim records no lead and exits 0.
 const leadCmdTakeBackExit = 1
 
-// The variables that mark an agent's session, as hooks/lead-session.sh's lead_project reads them.
+// The variables that mark an agent's session, as leadsession.Project takes them.
 const (
 	leadCmdEnvAgent    = "SWARM_AGENT"
 	leadCmdEnvGhCaller = "SWARM_GH_CALLER"

@@ -240,11 +240,6 @@ if [[ -n "${SWARM_FORBID_PROJECT:-}" ]]; then
 fi
 CONFIG_FILE="${PROJECT_DIR}/.claude/swarm/config"
 
-# Set when another swarm.sh runs this one: the binary passes its SWARM_GH_VIA on (lead_rename reads it).
-# The binary sets it for all it starts, with the gh log, the workflow-file cache and bin/gh-shim first on
-# PATH (cmd/swarm/main_gh_env.go, internal/ghenv). This script sets none of them.
-NESTED_CALL="${SWARM_GH_VIA:+1}"
-
 # Settings and the project's config: load_settings and load_config, which run as the file is sourced.
 # shellcheck source=bin/lib/config.sh
 source "${SWARM_HOME}/bin/lib/config.sh"
@@ -414,9 +409,6 @@ EXEC_PORTED="wait-pr watch dropped-lines merge wait _upgrade-guard upgrade"
 # no arm, or no name, to the binary, which prints the usage.
 dispatch() {
   cmd="${1:-}"; shift || true
-  # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
-  # (whose stderr the hook drops, which would hide a refusal) do not.
-  [[ "${cmd}" == _* ]] || lead_rename
   # status gets its one argument, as its bash arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW
   # (cmd/swarm/status_cmd.go).
   # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;

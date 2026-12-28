@@ -38,7 +38,13 @@ func main() {
 	if code := mainFrame(entries, args, c); code != 0 {
 		os.Exit(code)
 	}
+	// Read before mainGhEnv sets it: one already set says another swarm.sh runs this one, such as the
+	// upgrade a release's merge runs for each project with agents.
+	nested := os.Getenv(agentenv.SwarmGhVia) != ""
 	mainGhEnv(args, c.frame)
+	if !nested && !leadRenameDropped(c.store) {
+		leadRename(c, args, git.Repo{}, os.Exit)
+	}
 	os.Exit(run(entries, args, c))
 }
 
