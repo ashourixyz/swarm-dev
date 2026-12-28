@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # doctor_test.sh — swarm.sh doctor on a stand-in machine. PATH holds every program of the real one but
-# those doctor checks (claude, herdr, gh, codex, python3, sha256sum, shasum, git, bash, brew, apt-get, go),
+# those doctor checks (claude, herdr, gh, codex, sha256sum, shasum, git, bash, brew, apt-get, go),
 # and each case adds those back, as stubs or links to the real ones, leaving out the one it tests.
 # With everything there, every line is ok and doctor exits 0. With one piece missing, doctor prints that
 # check's missing: line, with its install or fix command, and exits 1. Each check has its case. With
 # codex = off and no codex, doctor exits 0 and prints codex as not needed. The install lines follow the
 # package manager on PATH: brew, else apt-get, else a link. The go cache line gives the size of the build
-# cache GOCACHE names, and none with no go. doctor writes nothing in the home or the project.
+# cache GOCACHE names, and none with no go. With no python3 on PATH doctor prints the same lines as with one and
+# exits 0. doctor writes nothing in the home or the project.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -28,7 +29,7 @@ has() {
 # want — W is stdin, less its last newline (bash 3.2 misparses a heredoc with a quote inside $(...)).
 want() { IFS= read -r -d '' W || true; W="${W%$'\n'}"; }
 
-CHECKED="claude herdr gh codex python3 sha256sum shasum git bash brew apt-get go"
+CHECKED="claude herdr gh codex sha256sum shasum git bash brew apt-get go"
 
 # The stand-in system: a link to the first of each program on PATH, but those doctor checks and the
 # gh shim's folders.
@@ -43,23 +44,20 @@ for d in ${dirs[@]+"${dirs[@]}"}; do
   done
 done
 
-# The pieces a case adds back. Links to the real git, bash and sha tools; stubs for the rest. The
-# python3 stub answers --version itself, so the line is the same on every machine, and runs the real
-# python3 for anything else. herdr's version and gh's login come from files a case can change.
+# The pieces a case adds back. Links to the real git, bash and sha tools; stubs for the rest.
+# herdr's version and gh's login come from files a case can change.
 PIECES="${ROOT}/pieces"; mkdir -p "${PIECES}"
 for n in git bash sha256sum shasum; do
   p="$(command -v "${n}" 2>/dev/null)" || continue
   ln -s "${p}" "${PIECES}/${n}"
 done
 [[ -e "${PIECES}/sha256sum" || -e "${PIECES}/shasum" ]] || { echo "FAIL this machine has neither sha256sum nor shasum"; exit 1; }
-REAL_PY="$(command -v python3)"
-printf '#!/bin/sh\n[ "$*" = --version ] && { cat "%s/python-version"; exit 0; }\nexec "%s" "$@"\n' "${ROOT}" "${REAL_PY}" > "${PIECES}/python3"
 printf '#!/bin/sh\n[ "$*" = --version ] && { cat "%s/herdr-version"; exit 0; }\nexit 1\n' "${ROOT}" > "${PIECES}/herdr"
 # shellcheck disable=SC2016 # the stub's own $(...), which runs when the stub does
 printf '#!/bin/sh\n[ "$*" = "auth status" ] && exit "$(cat "%s/gh-auth")"\nexit 1\n' "${ROOT}" > "${PIECES}/gh"
 for n in claude codex brew apt-get go; do printf '#!/bin/sh\nexit 0\n' > "${PIECES}/${n}"; done
 # Only the stubs: a chmod through a link would reach the real program, which the test does not own.
-for n in python3 herdr gh claude codex brew apt-get go; do chmod +x "${PIECES}/${n}"; done
+for n in herdr gh claude codex brew apt-get go; do chmod +x "${PIECES}/${n}"; done
 
 # The home: Claude Code's config, which trusts the project, and its user settings, which hold the merge
 # rule. The project: a git repo whose origin is on GitHub, with .swarm/ there so the gh shim's log is real.
@@ -70,10 +68,10 @@ git -C "${P}" remote add origin https://github.com/o/r.git
 trust() { printf '{"projects": {"%s": {"hasTrustDialogAccepted": %s}}}\n' "${P}" "$1" > "${CC}/.claude.json"; }
 rule() { printf '{"permissions": {"allow": [%s]}}\n' "$1" > "${CC}/settings.json"; }
 
-# reset — every piece present and passing: herdr 0.9.5, gh logged in, Python 3.12.1, the project
-# trusted, the merge rule in the user's settings, and codex = on with merge = agent.
+# reset — every piece present and passing: herdr 0.9.5, gh logged in, the project trusted,
+# the merge rule in the user's settings, and codex = on with merge = agent.
 reset() {
-  echo "herdr 0.9.5" > "${ROOT}/herdr-version"; echo 0 > "${ROOT}/gh-auth"; echo "Python 3.12.1" > "${ROOT}/python-version"
+  echo "herdr 0.9.5" > "${ROOT}/herdr-version"; echo 0 > "${ROOT}/gh-auth"
   trust true; rule '"Bash(swarm.sh merge *)"'
   printf 'codex = on\nmerge = agent\n' > "${P}/.claude/swarm/config"
   git -C "${P}" remote set-url origin https://github.com/o/r.git
@@ -114,7 +112,6 @@ ok: gh: on PATH
 ok: gh login: gh auth status passes
 ok: git: on PATH
 ok: origin: github.com/o/r
-ok: python3: Python 3.12.1
 ok: sha256: sha256sum or shasum is on PATH
 ok: bash: on PATH
 ok: codex: provider not set in config.toml (codex's default), codex_web live: live (a pane codex's search; codex exec review never searches)
@@ -125,6 +122,14 @@ WANT
 is "with every piece there, every line is ok" "${W}" "$(cat "${ROOT}/out")"
 is "and doctor exits 0, with nothing on stderr" "0|" "${rc}|$(cat "${ROOT}/err")"
 is "doctor writes nothing in the home or the project" "${before}" "${after}"
+
+# The run above had the machine's python3 on PATH, in the stand-in system. With it gone, doctor says the same.
+[[ -x "${SYS}/python3" ]] || { echo "FAIL this machine has no python3, so the run above had none either"; exit 1; }
+mv "${SYS}/python3" "${ROOT}/python3-aside"
+doc "${apt_less}"
+is "with no python3 on PATH, the lines are the same and none names python3" "${W}" "$(cat "${ROOT}/out")"
+is "and doctor exits 0 as with one, with nothing on stderr" "0|" "${rc}|$(cat "${ROOT}/err")"
+mv "${ROOT}/python3-aside" "${SYS}/python3"
 
 # case <name> <missing line> [<piece>...] — doctor with those pieces left out (apt-get always, so the
 # install lines are brew's) prints the line and exits 1.
@@ -151,9 +156,6 @@ case_missing "gh not logged in" "missing: gh login: gh auth status says gh is no
 case_missing "no git" "missing: git: git is not on PATH; every story builds in a git worktree. Fix: brew install git" git
 git -C "${P}" remote set-url origin https://gitlab.com/o/r.git
 case_missing "an origin off GitHub" "missing: origin: origin is not a GitHub repo, and swarm.sh takes the owner and repo from it. Fix: git remote set-url origin https://github.com/<owner>/<repo>.git"
-case_missing "no python3" "missing: python3: python3 is not on PATH; swarm.sh's helpers in bin/lib need Python 3.9 or later. Fix: brew install python" python3
-echo "Python 3.8.10" > "${ROOT}/python-version"
-case_missing "an old python3" "missing: python3: python3 --version says 'Python 3.8.10', and swarm.sh's helpers in bin/lib need 3.9 or later. Fix: brew install python"
 case_missing "no sha256sum or shasum" "missing: sha256: neither sha256sum nor shasum is on PATH; swarm.sh checks the swarm binary's download with one. Fix: brew install coreutils" sha256sum shasum
 case_missing "no bash" "missing: bash: bash is not on PATH; swarm.sh and the hooks run in it. Fix: brew install bash" bash
 case_missing "no codex, with codex = on" "missing: codex: the codex CLI is not on PATH; with codex = on it reviews each story, a second model family. Fix: brew install --cask codex, then codex login" codex

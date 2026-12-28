@@ -182,6 +182,38 @@ fx_stacked_no_builder() {
   FX_CALLS=("herdr agent list" "gh pr list --head story/p")
 }
 
+# sk_builder <agent>... — inside herdr, whose agent list has each <agent> in the next pane from
+# w1:p1, with a tab record of this project for w1:p1.
+sk_builder() {
+  local n=0 a list=""
+  for a in "$@"; do n=$((n + 1)); list+="${list:+,}{\"name\":\"${a}\",\"agent_status\":\"working\",\"pane_id\":\"w1:p${n}\"}"; done
+  echo "w1:p1 $1" > "${P}/.swarm/state/$1"
+  # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2
+  { printf '#!/bin/sh\n[ "$1 $2" != "agent list" ] || { echo %q; exit 0; }\n' "{\"result\":{\"agents\":[${list}]}}"
+    echo "echo '{\"result\":{}}'"; } > "${ROOT}/herdr-stub"
+  FX_ENV+=(HERDR_ENV=1 HERDR_PANE_ID=w1:lead SWARM_WAIT_STARTED=1796600000)   # a fixed first-seen time in its pane file
+  FX_CALLS=("herdr agent list" "gh pr list --head story/p")
+}
+
+# The child's builder is open in this project's pane: `child: merge origin/story/p`, with no builder note.
+fx_stacked_builder_open() {
+  sk_project; sk_parent p; sk_child child 'ok (on p)' p; sk_moves story/p
+  sk_builder child
+}
+
+# The child's name is held in a pane no tab record of this project names: its builder is not open here.
+fx_stacked_builder_elsewhere() {
+  sk_project; sk_parent p; sk_child child 'ok (on p)' p; sk_moves story/p
+  sk_builder other child
+}
+
+# herdr gives no agent list: whether the builder is open is unknown, so the line does not say it is gone.
+fx_stacked_builder_unknown() {
+  sk_project; sk_parent p; sk_child child 'ok (on p)' p; sk_moves story/p
+  sk_builder child
+  printf '#!/bin/sh\nexit 1\n' > "${ROOT}/herdr-stub"
+}
+
 # Two children in one repo: c1 on p (moved) and r (merged), c2 on q (merged). c1 gets both lines, and
 # c2 the base line, the base looked up once for the repo.
 fx_stacked_two_children() {

@@ -112,6 +112,34 @@ fx_status_upgrade() {
   echo "4200 - /x/upgrade.log" > "${P}/.swarm/upgrade.pid"
 }
 
+# --- The Agents section's reads of each agent: its pane check and Claude Code's list.
+
+# sf_stopped — agent sf-s idle in this project's pane w:s1, its turn ended on an API error.
+sf_stopped() {
+  sf_project
+  echo "w:s1 sf-s" > "${P}/.swarm/state/sf-s"
+  lp_agents sf-s idle w:s1
+  printf '{"result":{"panes":[{"pane_id":"w:c"},{"pane_id":"w:s1"}]}}\n' > "${FXD}/panes"
+  printf '%s\n' '> go on' '⏺ API Error: 500 internal server error' > "${FXD}/read.w:s1"
+  FX_CALLS+=("herdr agent read w:s1")
+}
+# The pane check keeps sf-s's pane file with the stop's id and logs it in events.tsv as an incident.
+fx_status_stopped() { sf_stopped; }
+# The first pane check's read sleeps past the deadline: it is cut, the later reads are skipped, each
+# named on the last line, and no pane file is kept nor a stop logged.
+fx_status_pane_cut() { sf_stopped; sf_slow agent.read "${SF_CUT}"; FX_CALLS=("herdr agent list" "herdr pane list" "herdr agent read"); }
+# Claude Code's list sleeps past the deadline: it is cut and named, and every pane check after it.
+fx_status_claude_cut() {
+  sf_stopped
+  printf '#!/bin/sh\nexec sleep %s\n' "${SF_SLEEP}" > "${ROOT}/bin/claude"; chmod +x "${ROOT}/bin/claude"
+  FX_ENV+=("SWARM_REPORT_SECONDS=${SF_CUT}"); FX_CALLS=("herdr agent list" "herdr pane list")
+}
+# Claude Code's list fails: the rows and the pane checks go on without it.
+fx_status_claude_fails() {
+  sf_stopped
+  printf '#!/bin/sh\nexit 1\n' > "${ROOT}/bin/claude"; chmod +x "${ROOT}/bin/claude"
+}
+
 # --- Waiting on you.
 
 # sf_question <name> <pane> — agent <name>, a conductor, blocked in this project's <pane> since a prompt wait
