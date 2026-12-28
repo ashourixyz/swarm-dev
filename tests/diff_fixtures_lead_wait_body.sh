@@ -147,7 +147,7 @@ fx_lead_wait_resend_body() {
 
 # A red base head (main's one check failed) that no main-red covers, and a review agent's start cut short with
 # tries left (tests/diff_fixtures_lead_wait.sh's fx_lead_wait_fix_main and fx_lead_wait_review_restart): the
-# poll starts `_fix-main` for the head, detached, and restarts review-lwb-s through `_lead-starts`.
+# poll starts `_fix-main` for the head, detached, and restarts review-lwb-s.
 fx_lead_wait_start_body() {
   if lwb_old; then return 0; fi
   lwb_project "merge = agent"

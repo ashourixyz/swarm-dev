@@ -4,10 +4,10 @@
 # (resend_busy). It is for tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for it. It runs
 # the tree's binary straight, with the frame the tree's swarm.sh hands _prompt-lines, never through
 # swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub
-# plugin root whose swarm.sh answers _lead-starts sleep-exit (resumed, a new stop) and the _lead-reads
-# manual-slug (pbm builds ready story pbm; no other agent is a builder) and builder-model (opus) an older
-# tree's binary asks, starts no program, and fails every other call. This tree's makes those two reads in
-# process, off agents.tsv and the board. The process list is a file handed in, as resend_pass's read, so
+# plugin root whose swarm.sh answers _lead-reads manual-slug (pbm builds ready story pbm; no other agent
+# is a builder) and builder-model (opus), logs the resume's `tell` of pbs, starts no program, and fails every
+# other call. It also answers _lead-starts sleep-exit (resumed, a new stop), the arm a tree from before
+# internal/leadstart's SleepExit asks for the resume. The process list is a file handed in, as resend_pass's read, so
 # no ps runs.
 # Six agents, all in panes the project opened: pba blocked on a permission prompt, pbm in manual mode,
 # pbs on a sleep stop (each read by resend_pass, in the reads folder), pbq on a prompt but with a tell to
@@ -36,9 +36,9 @@ prompt: pbr (prompt), exit: the user answers it in pane w:p5"
 
 # PB_CHECK: the body's command, as bash -c's program: <binary> <project> <ps file> <agents file> <reads
 # dir> <asks> <panes> <want> <done line>. It runs _prompt-lines and _resend-busy and prints <done line>
-# when each did its work, once it has removed what _prompt-lines wrote (the stuck record, the manual marks
-# and its pane reads, @<n>), so the files a run leaves are the ones a tree with no marker leaves; else it
-# says what went wrong on stderr and exits 1. Bash's own tests and builtins only, and rm, so it starts no
+# when each did its work, once it has removed what _prompt-lines wrote (the stuck record, the manual marks,
+# its pane reads, @<n>, and pbs' resume, once its tell has ended and said what it was told), so the files a run leaves are the ones a tree with no marker leaves; else it
+# says what went wrong on stderr and exits 1. Bash's own tests and builtins only, sleep and rm, so it starts no
 # program the fixture bars.
 # shellcheck disable=SC2016 # the program's own names
 PB_CHECK='bin="$1" p="$2" ps="$3" agents="$4" reads="$5" asks="$6" panes="$7" want="$8" done="$9"
@@ -52,7 +52,13 @@ while IFS=$'\''\t'\'' read -r n _; do names+="${n} "; done < "${p}/.swarm/lead/s
 "${bin}" _resend-busy "${asks}" pbq "" < "${ps}" || fail "_resend-busy found no delivery to pbq"
 "${bin}" _resend-busy "${asks}" pba "" < "${ps}" && rc=0 || rc=$?
 [[ ${rc} -eq 1 ]] || fail "_resend-busy exited ${rc} for pba, not 1"
-rm -rf "${p}/.swarm/lead/manual" "${p}/.swarm/lead/stuck" "${reads}"/@*
+r="${p}/.swarm/lead/resume"
+if [[ -d "${r}" ]]; then
+  read -r pid _ < "${r}/pbs.pid" || fail "_prompt-lines recorded no resume of pbs"
+  for ((i = 0; i < 300; i++)); do kill -0 "${pid}" 2>/dev/null || break; sleep 0.1; done
+  [[ "$(< "${r}/pbs.out")" == "tell pbs resume ${r}/pbs.md" ]] || fail "the resume of pbs ran: $(< "${r}/pbs.out")"
+fi
+rm -rf "${p}/.swarm/lead/manual" "${p}/.swarm/lead/stuck" "${r}" "${reads}"/@*
 printf "%s\n" "${done}"'
 
 # pb_agent <name> <pane> <status> [<screen>] — an agent the project opened in <pane>, listed by herdr
@@ -88,6 +94,7 @@ pb_project() {
   printf '%s\n' 'case "$1 $2" in' \
     '  "_lead-reads manual-slug") shift 2; for a in "$@"; do if [ "${a}" = pbm ]; then printf "manual-slug\tpbm\tpbm\t0\n"; else printf "manual-slug\t%s\t-\t1\n" "${a}"; fi; done; exit 0 ;;' \
     '  "_lead-reads builder-model") shift 2; for s in "$@"; do printf "builder-model\t%s\topus\n" "${s}"; done; exit 0 ;;' \
+    '  "tell pbs") printf "%s\n" "$*"; exit 0 ;;' \
     '  "_lead-starts sleep-exit") printf "sleep-exit\t1\tnone, wait --lead resumed it (swarm.sh tell %s resume <file>)\n" "$3"; exit 0 ;;' \
     'esac' \
     'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1' > "${ROOT}/stub-home/bin/swarm.sh"

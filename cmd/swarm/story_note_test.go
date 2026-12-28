@@ -26,7 +26,6 @@ echo '[]'
 const storyNoteTestSwarm = `#!/bin/sh
 case "$1" in
   _conduct-epic) echo "${2#conduct-}" ;;
-  _next-reads) printf 'own\tw:7\nname\tconduct-e\npane\tw:7\nstatus\tworking\nepic\te\n' ;;
   *) echo "stub swarm.sh: no answer for $*" >&2; exit 9 ;;
 esac
 `

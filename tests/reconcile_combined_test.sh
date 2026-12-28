@@ -82,9 +82,8 @@ story n "status: review" "kind: code" "prs: ${U}/3"
 "${GIT[@]}" -C "${p}" push -q -u origin main
 
 run() { (cd "${p}" || exit 1 && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
-# val <slug> <key> — <key> of a story as swarm.sh reads it: board.sh's own get_fm.
-# shellcheck source=/dev/null
-val() { (export BOARD="${b}" PROJECT_DIR="${p}"; . "${SWARM%/*}/lib/board.sh"; get_fm "${b}/stories/$1.md" "$2"); }
+# val <slug> <key> — <key> of a story as swarm.sh reads it: the binary's _reader fm-list, its state file first.
+val() { SWARMDEV_PROJECT="${p}" SWARMDEV_BOARD="${b}" "${SWARMDEV_BIN}" _reader fm-list "$2" "${b}/stories/$1.md"; }
 # last <slug> — the outcome of the slug's last reconcile line in events.tsv.
 last() { awk -F'\t' -v s="$1" '$2 == "reconcile" && $3 == s { o = $5 } END { sub(/ ~~ .*/, "", o); print o }' "${p}/.swarm/events.tsv"; }
 

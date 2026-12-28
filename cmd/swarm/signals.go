@@ -62,7 +62,8 @@ import (
 //
 // And leadSignals, wait --lead's catch of USR1, TERM, INT and HUP for its loop (internal/leadwait), and
 // leadQuiet, which ignores all four once the run has said why it ends. And signalsSessionAttr, the
-// attribute bridge.go's detached start (bridgeStart) assigns to start a run in a session of its own.
+// attribute bridge.go's detached starts (bridgeStart, bridgeOrphan) assign to start a run in a session
+// apart from this process's.
 //
 // And upgradeSignals, upgrade's catch of TERM, INT and HUP, which sends every one on a channel, and
 // workerStartSignals, under which upgrade_start.go starts the detached worker with INT at its default.
@@ -258,7 +259,7 @@ func signalsTermExit(exit func(int)) {
 // signalsSessionAttr is the start attribute that puts a program in a new session, and so a new process
 // group, both with the program's pid as their id, as main_red_fix's and review_restart's os.setsid()
 // start did (bin/lib/lifecycle.sh): a run started so outlives the pane and the group of the wait --lead
-// that started it.
+// that started it. bridgeOrphan starts the sh that forks the close waiter so, as close_when_idle did.
 func signalsSessionAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{Setsid: true}
 }
@@ -405,7 +406,7 @@ func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) 
 // signalsWaitCatch is signalsReportCatch for the wait entry (wait.go), over the three signals the
 // process did not start with ignored: one a background job started with ignored stays ignored, as
 // bash's wait could not trap it, and every program the wait starts inherits that. _lead-rename
-// (lead_rename.go) runs it too.
+// (lead_rename.go) and next's stop read (next.go) run it too.
 func signalsWaitCatch(parent context.Context, cleanup func(), exit func(int)) (context.Context, func()) {
 	return signalsCatchOn(parent, signalsNotIgnored(), cleanup, exit)
 }

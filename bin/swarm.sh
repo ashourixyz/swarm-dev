@@ -325,7 +325,47 @@ agent_name() {
   printf '%s' "${n:0:${AGENT_NAME_MAX}}"
 }
 
-json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
+# cut_record <herdr-name> [names] — the one full name this project's records hold (cut_names; <names>
+# is their lines read once, for a caller that asks about many) whose agent name is <herdr-name>. Fails,
+# printing nothing: 1 when none does, 2 when more than one does, since names that share their first
+# AGENT_NAME_MAX characters share herdr's name, which then never says whose it is.
+cut_record() {
+  local n c hit="" k=0
+  while IFS= read -r n; do
+    [[ -n "${n}" ]] || continue
+    # A slug, the usual name, is its own agent name up to the cut; only another name pays agent_name's forks.
+    if [[ "${n}" =~ ^[a-z][a-z0-9_-]*$ ]]; then c="${n:0:${AGENT_NAME_MAX}}"; else c="$(agent_name "${n}")"; fi
+    [[ "${c}" == "$1" ]] || continue
+    hit="${n}"; k=$((k + 1))
+  done < <(printf '%s\n' "${2-$(cut_names)}" | sort -u)
+  [[ ${k} -gt 0 ]] || return 1
+  [[ ${k} -eq 1 ]] || return 2
+  echo "${hit}"
+}
+
+# cut_names — the full names this project's records hold, one a line: the tab records' pane names
+# (.swarm/state; a conductor's line names its role, and its brief its name), the briefs'
+# (.swarm/briefs/<name>.md; <name>.held-findings.md and the like are a build's other files) and the
+# board's stories'. Of .swarm/state it reads the tab records alone, whose names are labels with no
+# dot: a file whose name has one is skipped, since codex's brief copies there (brief-<name>.md) hold
+# prose that can be shaped like a tab record's line, and .tmp files and watch-seen's temporary
+# files are no pane's. An epic named brief-<x> keeps its record brief-<x>,
+# with no dot, so only the dot tells them apart. Like own_panes, it reads only lines shaped like a
+# tab record, and always succeeds.
+cut_names() {
+  local f b files=()
+  for f in "${STATE_DIR}"/*; do
+    b="${f##*/}"
+    [[ -f "${f}" && "${b}" != *.* ]] || continue
+    files+=("${f}")
+  done
+  [[ ${#files[@]} -eq 0 ]] \
+    || awk 'NF == 2 && $1 ~ /^[A-Za-z0-9]+:[A-Za-z0-9]+$/ && $2 != "conductor" { print $2 }' "${files[@]}" 2>/dev/null || true
+  for f in "${PROJECT_DIR}/.swarm/briefs"/*.md "${BOARD}/stories"/*.md; do
+    f="${f##*/}"; f="${f%.md}"
+    [[ "${f}" == *[.*]* ]] || echo "${f}"
+  done
+}
 
 # shellcheck source=bin/lib/agents.sh
 source "${SWARM_HOME}/bin/lib/agents.sh"
@@ -401,10 +441,8 @@ dispatch() {
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
-    # reconcile's and review's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
-    # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
+    # reconcile's (cmd/swarm/reconcile_arms.go): it runs bare, as its bash caller ran it, with no stdin.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
-    _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
@@ -412,7 +450,7 @@ dispatch() {
     _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads
     _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
     _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
-    _lead-starts) lead_bridge_starts "$@" ;;                     # the binary's detached starts the lead's poll leaves to bash (lead_bridge_starts)
+    _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
     *) binary_run "${cmd}" ;;                                     # no command or an unknown one: the binary prints the usage and exits 2
   esac
 }

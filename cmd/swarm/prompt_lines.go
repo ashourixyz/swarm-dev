@@ -15,12 +15,12 @@ package main
 //     needs it, and each pane read through its ReadPane, within RESEND_HERDR_WAIT;
 //   - upgrade_holder in-process (internal/pidlock's UpgradeHolder, its ps read pid_lock.go's), only
 //     while .swarm/upgrade.pid is a file;
-//   - manual_slug with is_builder in-process (leadReadsManualSlug), and lead_sleep_exit through
-//     _lead-starts, each asked only when a line needs it.
+//   - manual_slug with is_builder through the _lead-reads bridge, asked only when a line needs it;
+//   - lead_sleep_exit in-process, with the resume it starts (lead_starts.go).
 //
 // One of those two that fails gives the answer that hands the stop to a person, never one that closes a
 // pane or restarts an agent, and says so on stderr: no manual-slug answer is a builder of no ready
-// story, and no sleep-exit answer has the lead read the pane before it resumes the agent.
+// story.
 
 import (
 	"bytes"
@@ -219,7 +219,9 @@ func (x *promptLinesWire) deps() leadprompt.Deps {
 		},
 		SessionID:   x.session,
 		NoAgentExit: x.noAgentExit,
-		SleepExit:   x.sleepExit,
+		SleepExit: func(s leadprompt.SleepStop) (bool, string) {
+			return leadStartsSleepExit(c, x.warn, s)
+		},
 	}
 	// Only a poll that read herdr's list asks whether an upgrade runs: Lines reads no further without one.
 	d.Upgrading = x.q.listed && x.upgrading()
@@ -378,19 +380,6 @@ func (x *promptLinesWire) noAgentExit(slug string) string {
 		x.exits = w
 	}
 	return x.exits.exit(slug)
-}
-
-// sleepExit is lead_sleep_exit through _lead-starts' sleep-exit kind. A start that fails may or may not
-// have resumed the agent, so the line has the lead read its pane before any resume of its own.
-func (x *promptLinesWire) sleepExit(s leadprompt.SleepStop) (bool, string) {
-	isNew, exit, err := leadStartsSleepExit(noAgentStarts(x.c), leadStartsSleep{Agent: s.Name, Stop: s.Stop,
-		Read: s.ReadFile, Pane: s.Pane, New: s.New, LastKind: s.LastKind, Kind: s.Kind})
-	if err != nil {
-		x.warn(errors.New(err.Error() + ", so whether " + s.Name + "'s resume went is not known"))
-		return s.New, "herdr agent read " + s.Name + ", then swarm.sh tell " + s.Name + " resume <file> only if it is still on the " +
-			s.Kind + " stop, since wait --lead could not tell whether its resume went"
-	}
-	return isNew, exit
 }
 
 // promptLinesBusyCmd is the _resend-busy entry: `_resend-busy <asks> <name> [1]`, the poll's process

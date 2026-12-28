@@ -52,13 +52,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/unblock"
 )
 
-// The entries, and the bash arm prompt_lines.go asks for a sleep or outage stop's exit.
+// The entries.
 const (
 	noAgentLinesEntry   = "_no-agent-lines"
 	noAgentGrantedEntry = "_no-agent-granted"
 	noAgentTryEntry     = "_review-restart-try"
 	noAgentUnsentEntry  = "_unsent-lines"
-	noAgentStartsArm    = "_lead-starts"
 )
 
 // _no-agent-lines' arguments: <listed> <own panes> <asks> <starts per review>, then record or none.
@@ -302,17 +301,7 @@ func newNoAgentWire(c *call) (*noAgentWire, error) {
 	return &noAgentWire{c: c, w: w, money: m, models: map[string]string{}}, nil
 }
 
-// noAgentStarts is the runner lead_sleep_exit goes through (prompt_lines.go): `swarm.sh _lead-starts
-// <args...>`, with no stdin.
-func noAgentStarts(c *call) leadReadsRunner {
-	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
-		rc := *c
-		rc.stdin = stdin
-		return rc.swarm(stdout, noAgentStartsArm, args...)
-	}
-}
-
-// fail keeps the run's first builder_model error.
+// fail keeps the run's first bridge error.
 func (x *noAgentWire) fail(err error) {
 	if x.err == nil {
 		x.err = err

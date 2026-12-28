@@ -205,9 +205,11 @@ func TestLeadPlansStopsTold(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(nextEnvHerdr, nextHerdrOn)
 	list := `{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:c"}]}}` + "\n"
-	nextTestWrite(t, filepath.Join(root, "docs", "epics", "e.md"), "---\nstatus: active\n---\n")
-	nextTestWrite(t, filepath.Join(root, "docs", "stories", "a.md"), "---\nstatus: ready\nkind: code\nepic: e\n---\n")
-	home, log := leadPlansTestLog(t, "exit 1\n")
+	home, log := leadPlansTestLog(t, `case "$1 $2" in
+"_lead-reads conductor") shift 2; for s; do printf 'conductor\t%s\tconduct-e\n' "${s}"; done ;;
+*) exit 1 ;;
+esac
+`)
 	c, out, errs := leadLinesTestCall(root, home, list)
 	want := leadPlansTestStopLine(root, "a", "conduct-e") + "\n"
 	if code := leadPlansStops(c); code != 0 || out.String() != want {

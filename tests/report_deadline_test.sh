@@ -5,7 +5,7 @@
 # status; one that sleeps past the time left is cut at the report's deadline, not REPORT_SECONDS from
 # its own start (a pane read's part is then no read of it); a read or section due after the deadline is skipped at once,
 # never run, its heading saying so. The last line names each cut or skipped read once, in order, as
-# report_wrappers names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
+# the binary names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
 # Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
 # Inside, from bin/lib/merge.sh: report_read keeping what a cut read printed, and with no deadline, and a HUP, INT or TERM to within, which
 # end the read under it too.
@@ -210,13 +210,13 @@ signalled INT 130
 signalled TERM 143
 signalled HUP 129
 
-# --- status names a cut read as report_wrappers names it: herdr's for the program and its first two
+# --- status names a cut read for its program: herdr's for the program and its first two
 # words, claude's for one. claude's session list sleeps past the deadline and is cut, and the reads
 # after it are skipped. The deadline is WRAP_SECONDS, not 1 s: herdr's agent and pane lists, read
 # before claude, must end before it on a loaded machine, or they are named too.
 WRAP_SECONDS=10
 status_bg wrap "${WRAP_SECONDS}" CLAUDE_SLOW=1; status_end
-is "status: a slow claude read and the reads after it are named as report_wrappers names them" \
+is "status: a slow claude read and the reads after it are named" \
   "skipped (over ${WRAP_SECONDS} s): claude agents, herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" \
   "$(tail -n 1 "${ROOT}/wrap.out")"
 
@@ -255,17 +255,17 @@ rm -f "${SP}/.swarm/upgrade.pid"
 is "status: a TERM after a read was cut exits 143 and leaves no skip file" "143|yes|" \
   "${STATUS_RC}|$([[ "${ppid}" != 0 ]] && echo yes || echo no)|$(files)"
 
-# --- A TERM while a read waits on its bound: claude's session list, which the binary reads in
-# process, sleeps 60 s, well inside a 30 s deadline's own cut of it. The catch kills the claude it
-# started, in a group of its own, and status exits 143, leaving no skip file and no claude running.
-status_bg term-claude 30 CLAUDE_SLOW=1
+# --- A TERM while claude's session list runs, which status reads in process under the report's deadline:
+# it sleeps 60 s, well inside a 30 s deadline's own cut of it. The catch cancels the read, which kills
+# claude's process group, and status exits 143, leaving no skip file and no claude running.
+status_bg term-bridged 30 CLAUDE_SLOW=1
 read -r cpid _ <<< "$(noted "${NOTES}/claude")"
 kill -TERM "${STATUS_PID}" 2>/dev/null || true
 status_end
 tc="$(gone "${cpid}")"
 is "status: a TERM during claude's read exits 143 and leaves no skip file" "143|yes|" \
   "${STATUS_RC}|$([[ "${cpid}" != 0 ]] && echo yes || echo no)|$(files)"
-holds "status: the claude it read is gone within 5 s of status's end" "a < b + 5" "${tc}" "${STATUS_T9}"
+holds "status: claude is gone within 5 s of status's end" "a < b + 5" "${tc}" "${STATUS_T9}"
 
 # --- status piped to a reader that has gone: its writes fail, and it runs on to its end and removes its
 # files. claude's session list is cut at a 3 s deadline, which makes the skip file, before status prints

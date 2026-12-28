@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_prompt_stops.sh — tests/diff_run.sh's fixtures for the prompt: stops of prompt_lines
 # (bin/lib/lifecycle.sh) that tests/diff_fixtures_prompt_lines.sh does not cover: a sleep stop resumed
-# this poll and one already resumed, a ready story's builder in manual mode marked and then dropped, the
+# this poll, one already resumed and each other answer lead_sleep_exit gives, an outage stop, a ready story's builder in manual mode marked and then dropped, the
 # login exits with Bedrock off and on (a ready story's builder, a builder whose story is not ready, an
 # agent that is no builder), a prompt waiting two periods of question_minutes, an agent left unread and
 # an upgrade running. Each runs one `swarm.sh wait --lead 0` poll, or two with a change between them,
@@ -39,7 +39,7 @@ pst_project() {
 # poll in the cwd, and with [between] that script run, `-- poll 2` printed on stdout and stderr, and a
 # second poll, then the first poll's exit printed; it exits as the last poll did. After each poll it
 # waits up to 60 s for each resume tell wait --lead started (the pid in .swarm/lead/resume/<agent>.pid)
-# to end, so the next poll reads its outcome. It then prints the poll's stdout and stderr, then
+# to end, so the next poll reads its outcome, but for a record that names its own parent (pst_live). It then prints the poll's stdout and stderr, then
 # .swarm/lead/seen under `-- seen` and each manual mark as `-- manual <agent>: <session>`, so a line a
 # poll keeps without printing it again (it is already seen) and a mark a later poll drops both show.
 # poll.sh's masks come once the last poll and its tells are done, since a tell still writing its .out
@@ -55,7 +55,7 @@ mask() { B="$1" perl -pe 's/\Q$ENV{B}\E/<backlog>/g'; }
 settle() {
   local f pid i
   for f in .swarm/lead/resume/*.pid; do
-    [[ -f "${f}" ]] && read -r pid _ < "${f}" && [[ "${pid}" =~ ^[0-9]+$ ]] || continue
+    [[ -f "${f}" ]] && read -r pid _ < "${f}" && [[ "${pid}" =~ ^[0-9]+$ && "${pid}" != "${PPID}" ]] || continue
     for ((i = 0; i < 600; i++)); do kill -0 "${pid}" 2>/dev/null || break; sleep 0.1; done
   done
 }
@@ -142,6 +142,86 @@ fx_prompt_stops_sleep_resumed() {
   pst_field pss 7 ""
   pst_stub
   FX_CALLS+=("herdr agent read w:p1")
+}
+
+# pst_sleep [between] — pst_project's project with idle agent pss in pane w:p1 on the sleep stop, no session on
+# record (so its newest own work is -), and the stub that answers the resume's tell. The tell's calls go in one
+# step (FX_STEPS=one), as a label read while it execs has no argv; fx_prompt_stops_sleep_resume compares that.
+pst_sleep() {
+  pst_project "$@"
+  FX_STEPS=one
+  resend_agent pss w:p1 idle "${PST_SLEEP}"
+  pst_field pss 7 ""
+  pst_stub
+  FX_CALLS+=("herdr agent read w:p1")
+  mkdir -p "${P}/.swarm/lead"
+}
+
+# pst_live <stop> — polls.sh run by a bash that first records itself as the resume tell of pss for <stop>: a
+# tell still running, which outlives every poll.
+pst_live() {
+  # shellcheck disable=SC2016 # the inner bash expands its own names
+  FX_CMD=(bash -c 'mkdir -p .swarm/lead/resume; echo "$$ $1" > .swarm/lead/resume/pss.pid; bash "${@:2}"; exit $?' _ "$1" "${FX_CMD[@]:1}")
+}
+
+# pst_no_stderr — the polls' stderr dropped: where a file cannot be written, bash printed the redirect's own
+# error, with its script's line number, which no Go line can match.
+pst_no_stderr() {
+  # shellcheck disable=SC2016 # the inner bash expands $@
+  FX_CMD=(bash -c 'exec bash "$@" 2>/dev/null' _ "${FX_CMD[@]:1}")
+}
+
+# A resume whose tell ended without sending it: the second poll's line names the tell to run.
+fx_prompt_stops_sleep_failed() {
+  pst_sleep 'echo "tell: pss was not told: herdr could not list its agents" > .swarm/lead/resume/pss.out'
+}
+
+# A resume that failed after herdr may have sent it: the second poll's line has the lead read the pane first.
+fx_prompt_stops_sleep_unsure() {
+  pst_sleep 'echo "pss: it may or may not have the brief" > .swarm/lead/resume/pss.out'
+}
+
+# The resumed turn hit the sleep error again before any work of its own: the same own-work time, another
+# stop, so the second poll resumes it again and its line wakes the lead again.
+fx_prompt_stops_sleep_again() {
+  pst_sleep "$(printf 'cp %q %q' "${ROOT}/panes/p2.txt" "${ROOT}/panes/p1.txt")"
+  # shellcheck disable=SC2059 # the screen is printf text
+  printf "${PST_SLEEP/Read the brief and follow it./wait --lead: carry on (2026-12-01T00:00:00Z)}" > "${ROOT}/panes/p2.txt"
+}
+
+# A poll that overlapped the one that resumed the stop: the lead's record of it is gone, so it reads as
+# new, and the resume on record for the same stop starts no second tell.
+fx_prompt_stops_sleep_overlap() { pst_sleep 'rm -f .swarm/lead/stuck'; }
+
+# A tell still running for the same stop counts as its resume; one for an earlier stop holds this one back.
+fx_prompt_stops_sleep_live() { pst_sleep; pst_live -; }
+fx_prompt_stops_sleep_live_earlier() { pst_sleep; pst_live 1999; }
+
+# No resume starts while another poll holds the agent's lock, which is left as it is, nor when the resume
+# folder cannot be made or the text cannot be written: the line names the tell to run.
+fx_prompt_stops_sleep_locked() { pst_sleep; mkdir -p "${P}/.swarm/lead/resume/pss.lock"; }
+fx_prompt_stops_sleep_no_folder() { pst_sleep; : > "${P}/.swarm/lead/resume"; }
+fx_prompt_stops_sleep_no_text() { pst_sleep; mkdir -p "${P}/.swarm/lead/resume/pss.md"; pst_no_stderr; }
+
+# A tell whose output file cannot be opened never runs: the first poll's line says resumed, as its record is
+# written, and the second finds that it did not go.
+fx_prompt_stops_sleep_no_output() { pst_sleep :; mkdir -p "${P}/.swarm/lead/resume/pss.out"; pst_no_stderr; }
+
+# --- outage: a turn that ended on a network error, once the network answers.
+
+# PST_LISTEN: a program that listens on a port of 127.0.0.1 it names in ANTHROPIC_BASE_URL, so the network
+# answers, while it runs its arguments, and exits as they did.
+PST_LISTEN='import os, socket, subprocess, sys
+s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(16)
+os.environ["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:%d" % s.getsockname()[1]
+sys.exit(subprocess.call(sys.argv[1:]))'
+
+# A new outage stop: the poll resumes it as it does a sleep stop, with the network error's text.
+fx_prompt_stops_outage() {
+  pst_sleep
+  # shellcheck disable=SC2059 # the screen is printf text
+  printf "⏺ Running the tests.\n⏺ API Error: Can't reach the API server (ENOTFOUND)\n\n────\n❯ \n────\n" > "${ROOT}/panes/p1.txt"
+  FX_CMD=(python3 -I -c "${PST_LISTEN}" "${FX_CMD[@]}")
 }
 
 # --- manual: a ready story's builder in manual mode.

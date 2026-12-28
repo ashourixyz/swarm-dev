@@ -1,1 +1,1 @@
-_stop-lines writes nothing: it reads the stop notes, the board, events.tsv and the lead's seen file, and asks _next-reads fields, which writes nothing
+_stop-lines writes nothing: it reads the stop notes, the board, events.tsv and the lead's seen file, and asks _lead-reads conductor, which writes nothing
