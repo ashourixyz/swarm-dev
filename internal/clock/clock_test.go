@@ -125,9 +125,8 @@ func TestBadPin(t *testing.T) {
 	}
 }
 
-// Now reads the pin with strconv.ParseFloat, where bin/lib/clock.py uses Python's float(). Each row
-// says what Python's float() gives, so a change on either side shows here; the byte comparison with
-// clock.py itself is the differential run's.
+// Now reads the pin with strconv.ParseFloat, where bin/lib/clock.py used Python's float(). Each row
+// says what Python's float() gives; compare_test.go holds the byte comparison with what clock.py gave.
 func TestPinParsing(t *testing.T) {
 	var fails time.Time // a want that means "Now fails"
 	for _, c := range []struct {

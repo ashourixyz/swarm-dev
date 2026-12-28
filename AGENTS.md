@@ -238,7 +238,6 @@ bin/swarm.sh          the entry point: finds the swarm binary and execs it, as s
                       can in a copy with no binary
 bin/binary.sh         finds, fetches, checks and builds the swarm binary an installed copy runs
 bin/lib/*.sh          the bash the commands were before the Go port; nothing runs it but tests, and bash-retired deletes it
-bin/lib/*.py          the Python helpers that bash ran
 bin/settings/         one file per setting, <NNN>-<key>: its default, its check and its table row;
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
@@ -282,8 +281,7 @@ hooks/                hooks.json; merge-guard.sh (runs the binary's guard on mer
                       and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
 scripts/              test.sh (the make test runner), select-tests.sh and select_tests.py (the tests a branch's
                       changes map to), test-map.tsv (that map), lint (make check: JSON a test feeds must
-                      parse, no test pipes into grep -q, and bin/lib's Python reads now and today only
-                      through bin/lib/clock.py), pre-commit, board-only.sh
+                      parse, and no test pipes into grep -q), pre-commit, board-only.sh
                       lint also fails a comment in bin/ or tests/ shell that holds a ' inside a quoted
                       program or a multi-line $( ) or <( )
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
@@ -303,8 +301,8 @@ Before you open a PR:
 ```bash
 make hooks                                  # once: the gitleaks pre-commit hook
 shellcheck bin/swarm.sh bin/binary.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
-python3 -m py_compile bin/lib/*.py scripts/select_tests.py
-make check                                  # scripts/lint over tests/*.sh, bin/'s shell files and bin/lib/*.py
+python3 -m py_compile scripts/select_tests.py
+make check                                  # scripts/lint over tests/*.sh and bin/'s shell files
 gofmt -l .                                  # must print nothing
 go vet ./...
 errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change

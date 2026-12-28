@@ -136,7 +136,7 @@ project_rules() { binary_run _rule project-rules "${PROJECT_BRIEF}"; }
 
 # AGENT_KINDS: the kinds a swarm agent may build; an empty kind means code. Anything else, lead or a typo,
 # stays with the lead, so an unknown kind can never reach an agent.
-# touches_rows.py --idle reads it as SWARM_AGENT_KINDS.
+# flow's sections read it as SWARM_AGENT_KINDS.
 # shellcheck disable=SC2034 # binary_run hands it to the binary as SWARMDEV_AGENT_KINDS
 AGENT_KINDS="code docs chore"
 

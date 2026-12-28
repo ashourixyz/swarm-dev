@@ -326,7 +326,7 @@ EVENTS_LOG="${PROJECT_DIR}/.swarm/events.tsv"
 record_event() { append_event "$@" || true; }
 
 # EVENT_SEP: what parts the outcome column's free text from its key=value tail (append_event). No
-# outcome held it when it was chosen; bin/lib/events_outcome.py's SEP is the same token.
+# outcome held it when it was chosen; internal/eventsoutcome's Sep is the same token.
 EVENT_SEP=" ~~ "
 # EVENT_OUTCOME_AWK: an awk function, outcome(s), that returns column 5 without its tail: the text
 # before the first EVENT_SEP, or all of it. Put it in front of an awk program that reads $5. POSIX
@@ -448,7 +448,7 @@ session_took() {
 PANE_DIR="${PROJECT_DIR}/.swarm/panes"
 
 # session_mtime <name> — the epoch of the newest entry in <name>'s Claude session log (its agents.tsv
-# session id, report.py's session_log) that is its own work: an assistant message, a tool call or a
+# session id, internal/report's SessionLog) that is its own work: an assistant message, a tool call or a
 # tool result, in the log or its Task subagents' logs (<session>/subagents/*.jsonl). A compaction,
 # summary or background-task notice, which a hung session still writes, is no sign of life. Empty when
 # it has none. Never close's copy (SESSIONS_DIR): an archive says nothing

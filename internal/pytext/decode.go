@@ -1,7 +1,7 @@
-// Package pytext turns bytes into text the way the Python helpers do, so a port reads a file or a
+// Package pytext turns bytes into text the way the Python helpers did, so a port reads a file or a
 // program's output into the same string the helper read.
 //
-// The Python reads bad UTF-8 with errors="replace" (bin/lib/report.py's gh call,
+// The Python read bad UTF-8 with errors="replace" (bin/lib/report.py's gh call,
 // bin/lib/touches_rows.py's front, the findings and declines readers) and with errors="ignore"
 // (report.py's log_lines). DecodeReplace and DecodeIgnore give what bytes.decode("utf-8", errors)
 // gives on the same bytes. Text mode's newline translation, which open() and subprocess's text mode

@@ -16,10 +16,6 @@
 # here-string, a grep with no -q, a -q that is -e's argument, a comment (in a "$(...)" too), or a line
 # or heredoc marked "# grep-q-pipe: ok" (in a "$(...)" too). Its heredoc's << says so, so this file
 # passes the lint too.
-# Its python-clock check fails a .py file that reads now or today from datetime, in each form and
-# under each import's name (one a function's own import shares too), by file and line. It passes
-# time.time(), a timestamp's day and another module's now() or date. make check runs it over every
-# bin/lib/*.py but bin/lib/clock.py.
 # quote-in-comment: a comment with a ' fails, by file and line, in each of its forms (inside a
 # single-quoted program, on its first line and at its start too, a multi-line "$( )" and a < <( ));
 # the same file passes with the ' gone, or with the line marked "# quote-in-comment: ok". In a mixed
@@ -198,45 +194,6 @@ printf '%s\n' 'logged() { events | grep -q -- "$1"; }' > "${tmp}/repo/tests/a_he
 rc=0; out="$(make -s -C "${tmp}/repo" check 2>&1)" || rc=$?
 check "make check's default lints a helper the tests source, not only *_test.sh" \
   [ "${rc}|$(grep -c '^tests/a_helper.sh:1: grep-q-pipe' <<< "${out}")" = "2|1" ]
-
-# python-clock: each line of clocks.py from 7 on reads the real clock, and none before it does.
-clocks="${tmp}/clocks.py"
-cat > "${clocks}" <<'FIXTURE'
-import datetime, time
-import datetime as dt
-from datetime import date, datetime as moment
-import other
-fine = (time.time(), datetime.date.fromtimestamp(0), other.now(), other.date.today(), datetime.timedelta(1))
-def parse(v): from datetime import datetime as dt; return dt.fromisoformat(v)   # a scope's own dt
-a = date.today()
-b = datetime.date.today()
-c = datetime.datetime.now(datetime.timezone.utc)
-d = dt.datetime.utcnow()
-e = moment.today()
-f = moment.now
-FIXTURE
-lint "${clocks}"
-got="$(sed -nE 's/^[^:]*:([0-9]+): python-clock: ([^ ]*) reads the real clock; use clock.now\(\), clock.today\(\) or clock.utc_now\(\) \(bin\/lib\/clock.py\), which SWARM_DASH_NOW fixes$/\1 \2/p' <<< "${out}" | tr '\n' ' ')"
-check "python-clock flags each real-clock read by file and line, and nothing else" \
-  [ "${rc}|${got}|$(grep -c "^${clocks}:" <<< "${out}")" = "1|7 date.today 8 datetime.date.today 9 datetime.datetime.now 10 dt.datetime.utcnow 11 moment.today 12 moment.now |6" ]
-head -6 "${clocks}" > "${tmp}/fine.py"
-lint "${tmp}/fine.py"
-check "and passes a file whose clock reads are not datetime's now or today" [ "${rc}|${out}" = "0|" ]
-printf 'from other import date\nprint(date.today())\n' > "${tmp}/other_date.py"
-lint "${tmp}/other_date.py"
-check "or whose date is another module's" [ "${rc}|${out}" = "0|" ]
-printf 'from datetime import date\nprint(date.today())\n' > "${tmp}/today.py"
-rc=0; out="$(make -s -C "${REPO}" check LINT_FILES="${tmp}/today.py" 2>&1)" || rc=$?
-check "make check fails on a .py file that calls date.today(), naming its line" \
-  [ "${rc}|$(grep -c "^${tmp}/today.py:2: python-clock: date.today reads the real clock" <<< "${out}")" = "2|1" ]
-# make check with no LINT_FILES, in a copy of the repo's lint: a bin/lib/*.py that reads today fails
-# it, while the copy's own bin/lib/clock.py, the one file that may, passes.
-C="${tmp}/clock_repo"; mkdir -p "${C}/bin/lib" "${C}/scripts" "${C}/tests"
-cp "${REPO}/Makefile" "${C}/"; cp "${LINT}" "${C}/scripts/"; cp "${good}" "${C}/tests/"
-cp "${REPO}/bin/lib/clock.py" "${C}/bin/lib/"; echo 'late = datetime.date.today()' >> "${C}/bin/lib/clock.py"
-cp "${tmp}/today.py" "${C}/bin/lib/planted.py"
-rc=0; out="$(make -s -C "${C}" check 2>&1)" || rc=$?
-check "make check reads every bin/lib/*.py but clock.py by default" [ "${rc}|$(grep -c ': python-clock: ' <<< "${out}")|$(grep -c '^bin/lib/planted.py:2: python-clock: ' <<< "${out}")" = "2|1|1" ]
 
 # quote_lines — the lines out names as quote-in-comment findings, space-separated.
 quote_lines() { sed -n 's/^[^:]*:\([0-9]*\): quote-in-comment: .*/\1/p' <<< "${out}" | paste -sd' ' -; }

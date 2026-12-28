@@ -4,7 +4,7 @@
 // (touchesrows.Overlap) lets two stories that both name one build at once, as merge keeps both
 // sides of what they add. Both read Set, so the two cannot drift. touchesrows' comparison
 // test holds Set to its recorded answer in internal/touchesrows/testdata/py/text.json, which a change
-// to Set changes too. bin/lib/touches_rows.py's Python copy is run by tests alone.
+// to Set changes too.
 package listfile
 
 import "strings"

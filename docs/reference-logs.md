@@ -242,8 +242,8 @@ then any trailing spaces. That way the first separator in the field is always wh
 and an outcome that ends in one is written without it. Fields are separated by spaces. A key is
 lowercase letters and `_`. A value is not empty and holds no whitespace.
 A pair that breaks these rules is left out, with a warning on stderr, and the line is still written
-with the valid pairs. Readers strip the tail with `outcome(row)` in `bin/lib/events_outcome.py`
-(`fields(row)` there returns the fields as a dict) or with the awk function `outcome(s)` in
+with the valid pairs. Readers strip the tail with `Outcome(row)` in `internal/eventsoutcome`
+(`Fields(row)` there returns the fields as a map) or with the awk function `outcome(s)` in
 `EVENT_OUTCOME_AWK`. Rows written before the tail existed have none, and both return their outcome
 unchanged.
 
@@ -404,7 +404,7 @@ The `outcomes` run inside `flow` reads the budget no more, and neither do the re
 commands still run, and each prints which section now holds its numbers.
 
 GitHub history that is finished never changes, so `flow`
-reads it from `gh` once and keeps it in `.swarm/gh-cache/<owner>--<repo>/` (`bin/lib/gh_cache.py`),
+reads it from `gh` once and keeps it in `.swarm/gh-cache/<owner>--<repo>/` (`internal/ghcache`),
 one JSON file per record: a merged PR; a closed PR's commits and runs, once `gh` lists some runs and
 none of them is still running; a completed run's jobs and earlier attempts; the `FAIL` and `TIMEOUT`
 lines of a red attempt's log (never the whole log, and never an empty answer, which comes back while

@@ -12,7 +12,6 @@ import (
 )
 
 // The readers of .swarm/findings.tsv in bin/lib/report.py (finding_rows and fixed_rows), rule for rule.
-// No caller runs them yet.
 
 // reviewersVar names the reviewers log-finding takes, space-separated. A row whose sixth column is
 // none of them, and not unknownReviewer, is dropped.
