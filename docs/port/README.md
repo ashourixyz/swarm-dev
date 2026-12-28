@@ -88,7 +88,7 @@ It unsets every `SWARMDEV_` name a caller left but `SWARMDEV_BIN` and `SWARMDEV_
 Then it sets `SWARMDEV_HOME` to its own root and `SWARMDEV_DISPATCHED` to 1.
 The binary logs a command that has `SWARMDEV_DISPATCHED` in `.swarm/events.tsv`, unless it is read-only (`mainLogged` in `cmd/swarm/main.go`).
 For `merge` it also sets what the release upgrade needs: the plugin's ID, its marketplace, whether the copy is in the plugin cache (`plugin_id` reads all three from the root's path), and whether stdin and stderr are terminals.
-The exec keeps the process, so a signal to swarm.sh's pid or group reaches the binary, and its exit code is final.
+The exec keeps the process, so a signal to `swarm.sh`'s pid or group reaches the binary, and its exit code is final.
 It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [args]`.
 The readers that find a running command by its ps line need that: the lead's `wait --lead` checks, `next`'s, and the busy checks of the no-agent stop.
 The binary then builds the frame, which is the project, the board and the settings (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`).
@@ -106,7 +106,8 @@ With no go on PATH it stops in one line, and a failed build stops with Go's erro
 `hooks/agent-state.sh` is sh, so it cannot source that bash file: it carries `binary_find`'s rule written in sh, and a change to the rule changes both.
 With no binary there, or one that prints no `end` line, the hook reports nothing.
 tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree, and tests/binary_dispatch_test.sh the rest of the wrapper.
-A name the binary has no entry for, and no name, print the usage (`cmd/swarm/usage.txt`) and exit 2.
+In a project, a name the binary has no entry for, and no name, print the usage (`cmd/swarm/usage.txt`) and exit 2.
+Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run.
 For a tree whose `bin/swarm.sh` still has a `dispatch()`, such as an older release tag, it reads that bash instead: dispatch's arms, the early case and the files under the tree's `bin/ported/`.
