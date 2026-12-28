@@ -39,7 +39,7 @@ fx_retire_body() {
   FX_CALLS=("herdr agent list" "herdr agent rename w:9 s-done3")
   FX_ENV=("SWARMDEV_STATE_DIR=${p}/.swarm/state" "SWARMDEV_PANE_DIR=${p}/.swarm/panes"
     "SWARMDEV_RETIRED_LOG=${p}/.swarm/retired.tsv" "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" SWARMDEV_AGENT_NAME_MAX=32)
-  if [[ -f "${TREE}/bin/ported/_retire-agent" ]]; then
+  if tree_runs "${TREE}" _retire-agent; then
     bin="$(retire_bin)"
     FX_CMD=("${bin}" _retire-agent s)
     return 0

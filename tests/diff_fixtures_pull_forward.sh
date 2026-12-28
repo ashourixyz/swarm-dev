@@ -53,7 +53,7 @@ fx_pull_forward_body() {
   FX_CWD="${pf}/src"
   FX_CALLS=()
   FX_EXPECT="${PULL_FORWARD_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_pull-forward" ]]; then
+  if ! tree_runs "${TREE}" _pull-forward; then
     FX_CMD=(echo "${PULL_FORWARD_BODY_LINE}")
     return 0
   fi

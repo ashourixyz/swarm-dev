@@ -31,7 +31,7 @@ fx_storytext_body() {
   git -C "${p}" merge -q --no-ff -m "Merge story/merged" story/merged
   FX_CWD="${p}"
   FX_EXPECT="# a merged story"
-  if [[ -f "${TREE}/bin/ported/_story-text" ]]; then
+  if tree_runs "${TREE}" _story-text; then
     FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c '"$1" _story-text on-board && "$1" _story-text merged' _ "$(reader_plugin_bin)")

@@ -124,7 +124,7 @@ fx_prompt_lines_body() {
   local bin
   pb_project
   FX_HERDR="${ROOT}/herdr-stub"; FX_CALLS=("herdr agent read w:p5"); FX_EXPECT="${PB_DONE}"
-  if [[ ! -f "${TREE}/bin/ported/_prompt-lines" ]]; then
+  if ! tree_runs "${TREE}" _prompt-lines; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'herdr agent read w:p5 --source recent-unwrapped > /dev/null; printf "%s\n" "$1"' _ "${PB_DONE}")
     return 0

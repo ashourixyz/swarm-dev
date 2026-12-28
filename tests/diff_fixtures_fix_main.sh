@@ -152,7 +152,7 @@ esac
 STUB
   chmod +x "${ROOT}/fm-gh/gh"
   FX_CWD="${p}"; FX_CALLS=(); FX_EXPECT="${FM_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_fix-main" ]]; then FX_CMD=(echo "${FM_BODY_LINE}"); return 0; fi
+  if ! tree_runs "${TREE}" _fix-main; then FX_CMD=(echo "${FM_BODY_LINE}"); return 0; fi
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1
     "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv" "SWARMDEV_AGENT_KINDS=code docs" SWARMDEV_BOARD_PATHS=$'docs/stories/\ndocs/epics/')
   # shellcheck disable=SC2016 # the inner bash expands $1 to $5

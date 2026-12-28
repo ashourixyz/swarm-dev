@@ -77,7 +77,7 @@ fx_pane_stop_body() {
   wa_project busy '> build it' '⏺ Running the tests.' '⏺ API Error: 529 Overloaded'
   FX_EXPECT="${PANE_STOP_LINE}"
   FX_CALLS=("herdr agent read w:7 --source recent-unwrapped" "herdr agent list")
-  if [[ ! -f "${TREE}/bin/ported/_pane-check" ]]; then
+  if ! tree_runs "${TREE}" _pane-check; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'for _ in 1 2; do herdr agent read w:7 --source recent-unwrapped; herdr agent list; done > /dev/null
 printf "%s\n" "$1"' _ "${PANE_STOP_LINES}")

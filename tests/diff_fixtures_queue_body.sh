@@ -147,7 +147,7 @@ qb_frame() {
 fx_lead_queue_body() {
   local bin
   FX_CALLS=(); FX_EXPECT="${QB_DONE}"
-  if [[ ! -f "${TREE}/bin/ported/_lead-queue" ]]; then
+  if ! tree_runs "${TREE}" _lead-queue; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'printf "%s\n" "$1"' _ "${QB_DONE}")
     return 0

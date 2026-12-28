@@ -131,7 +131,7 @@ fx_drop_body() {
   fin_item "${b}/stories/s.md" 'status: ready' 'kind: lead' 'escalated_from: code'
   bin="$(reader_plugin_bin)"
   FX_EXPECT="dropped: s"
-  if [[ ! -f "${TREE}/bin/ported/drop" ]]; then
+  if ! tree_runs "${TREE}" drop; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$3" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$4"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }

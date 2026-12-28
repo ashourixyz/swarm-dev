@@ -32,7 +32,7 @@ fx_pr_fetch_body() {
   FX_CWD="${top}/proj"
   FX_CALLS=()
   FX_EXPECT="${PR_FETCH_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_pr-fetch" ]]; then
+  if ! tree_runs "${TREE}" _pr-fetch; then
     FX_CMD=(echo "${PR_FETCH_BODY_LINE}")
     return 0
   fi

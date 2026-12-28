@@ -107,6 +107,7 @@ The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run, and adds the arms still in bash, which it lists in `COMMANDS_STILL_BASH`.
 A PR that drops one of those arms drops its name there.
 For a tree with no `bin/ported/_commands`, such as an older release tag, it reads dispatch's arms, the early case and the markers.
+A differential run fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never the marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.

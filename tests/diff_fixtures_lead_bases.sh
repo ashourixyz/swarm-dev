@@ -78,7 +78,7 @@ lb_body() {
   lb_project
   FX_EXPECT="${line}"
   # shellcheck disable=SC2016 # the inner bash expands $1
-  if [[ ! -f "${TREE}/bin/ported/${entry}" ]]; then FX_CMD=(bash -c 'printf "%s\n" "$1"' _ "${line}"); return 0; fi
+  if ! tree_runs "${TREE}" "${entry}"; then FX_CMD=(bash -c 'printf "%s\n" "$1"' _ "${line}"); return 0; fi
   FX_CMD=(bash "${ROOT}/lb-run.sh" "$(reader_plugin_bin)" "${entry}" "$2" "$3" "$4" "$5" "${line}" "${@:6}")
 }
 

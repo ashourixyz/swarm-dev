@@ -30,7 +30,7 @@ fx_clean_env_body() {
     "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv" "SWARM_GH_VIA=swarm.sh clean-env")
   FX_EXPECT="s: the pane's shell did not take the agent's environment: {\"error\":{\"code\":\"timeout\",\"message\":\"no match before the timeout\"}}"
   FX_CALLS=("herdr pane run w:1" "herdr pane wait-output w:1")
-  if [[ ! -f "${TREE}/bin/ported/_clean-env" ]]; then
+  if ! tree_runs "${TREE}" _clean-env; then
     # shellcheck disable=SC2016 # the inner bash expands $1 and $2
     FX_CMD=(bash -c 'PATH="$1/bin/gh-shim:${PATH}"; PROJECT_DIR="$2"; . "$1/bin/lib/agents.sh" && clean_env w:1 s FX_TOKEN try && printf "%s\n" "${CLEAN_ENV_ERR}"' _ "${TREE}" "${p}")
     return 0

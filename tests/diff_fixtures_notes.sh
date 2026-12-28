@@ -52,7 +52,7 @@ fx_conductor_note_body() {
   notes_claude
   chmod +x "${ROOT}/herdr-stub"
   FX_CWD="${p}"; FX_HERDR="${ROOT}/herdr-stub"; FX_CALLS=("herdr agent list"); FX_EXPECT="${CN_NOTED}"
-  if [[ ! -f "${TREE}/bin/ported/_conductor-note" ]]; then
+  if ! tree_runs "${TREE}" _conductor-note; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'for _ in 1 2 3 4 5 6; do herdr agent list; done > /dev/null
 printf "%s\n" "$1"' _ "${CN_LINES}")

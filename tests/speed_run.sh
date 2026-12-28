@@ -74,6 +74,8 @@ REQUIRE_COUNT=""
 PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_FORBID_PROJECT"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 LIST="${HERE}/speed_list.txt"
+# shellcheck source=tests/swarm_commands.sh
+source "${HERE}/swarm_commands.sh"
 
 usage() { sed -n '5,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 bad() { echo "speed_run: $*" >&2; usage >&2; exit 2; }
@@ -140,6 +142,9 @@ build_tree_binaries() {
   done
 }
 build_tree_binaries "${TREE_A}" "${TREE_B}"
+# What each tree's binary runs, for the fixtures' tree_runs (tests/swarm_commands.sh).
+NAMES_A="$(tree_names "${TREE_A}")"
+NAMES_B="$(tree_names "${TREE_B}")"
 
 WORK="$(mktemp -d)"; WORK="$(cd "${WORK}" && pwd -P)"
 # While they run, the build worker's pid is in ${WORK}/builder.pid and its build's in build.pid, the
