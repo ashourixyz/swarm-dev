@@ -5,7 +5,7 @@ epic: bash-retired
 port: true
 depends_on: [retired-doctor-no-python, commands-entry, nopy-expect, frame-go-wire, pg-switch, hook-state-switch, hook-stop-switch, hook-reminder-switch, ghshim-switch, frame-fixtures]
 needs: retired-doctor-no-python: doctor starts no python3. commands-entry: `_commands`. nopy-expect: FX_EXPECT. frame-go-wire: the frame fixtures' lines. pg-switch, hook-state-switch, hook-stop-switch, hook-reminder-switch: the hooks' lines. ghshim-switch: the shim's lines. frame-fixtures: tests/diff_fixtures_frame.sh.
-touches: [tests/nopy_list.txt, tests/diff_fixtures_retired.sh, tests/diff_fixtures_frame.sh:FX_EXPECT lines, tests/diff_fixtures_hook_stop.sh:FX_EXPECT lines]
+touches: [tests/nopy_list.txt, tests/diff_fixtures_retired.sh, tests/diff_fixtures_frame.sh:FX_EXPECT lines, tests/diff_fixtures_hook_stop.sh:FX_EXPECT lines, tests/diff_fixtures_agent_state.sh:FX_EXPECT, tests/diff_fixtures_base.sh:FX_EXPECT, tests/diff_fixtures_config.sh:FX_EXPECT, tests/diff_fixtures_gh_shim.sh:FX_EXPECT, tests/diff_fixtures_grants.sh:FX_EXPECT, tests/diff_fixtures_guard.sh:FX_EXPECT, tests/diff_fixtures_hooks.sh:FX_EXPECT, tests/diff_fixtures_longest.sh:FX_EXPECT, tests/diff_fixtures_merge.sh:FX_EXPECT, tests/diff_fixtures_moved.sh:FX_EXPECT, tests/diff_fixtures_policy.sh:FX_EXPECT, tests/diff_fixtures_retro_lists.sh:FX_EXPECT, tests/diff_fixtures_start.sh:FX_EXPECT, tests/diff_fixtures_story.sh:FX_EXPECT, tests/diff_fixtures_tell.sh:FX_EXPECT, tests/diff_fixtures_trust.sh:FX_EXPECT]
 estimate_lines: 250
 easy: false
 ---

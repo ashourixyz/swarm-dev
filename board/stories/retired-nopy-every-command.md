@@ -5,7 +5,7 @@ epic: bash-retired
 port: true
 depends_on: [retired-nopy-fixtures, nopy-missing-program, commands-entry, nopy-expect]
 needs: retired-nopy-fixtures: the full credited fixture set. nopy-missing-program: nopy_wrap's start record. commands-entry: `_commands`. nopy-expect: FX_EXPECT's check.
-touches: [tests/nopy_test.sh:coverage check, tests/nopy_test.sh:header, tests/nopy_list.txt:header comment, AGENTS.md:tests/nopy_list.txt paragraph]
+touches: [tests/nopy_test.sh:coverage check, tests/nopy_test.sh:header, tests/nopy_list.txt:header comment, AGENTS.md:tests/nopy_list.txt paragraph, tests/diff_fixtures_agent_state.sh:command words, tests/diff_fixtures_board_pr.sh:command words, tests/diff_fixtures_codex_review.sh:command words, tests/diff_fixtures_conduct.sh:command words, tests/diff_fixtures_config.sh:command words, tests/diff_fixtures_dataset_cmd.sh:command words, tests/diff_fixtures_dropped_body.sh:command words, tests/diff_fixtures_findings.sh:command words, tests/diff_fixtures_flow_cmd.sh:command words, tests/diff_fixtures_grants.sh:command words, tests/diff_fixtures_hooks.sh:command words, tests/diff_fixtures_moved.sh:command words, tests/diff_fixtures_outcomes_cmd.sh:command words, tests/diff_fixtures_plugin_cmds.sh:command words, tests/diff_fixtures_policy.sh:command words, tests/diff_fixtures_reconcile_body.sh:command words, tests/diff_fixtures_review_agent.sh:command words, tests/diff_fixtures_step_up.sh:command words, tests/diff_fixtures_story.sh:command words, tests/diff_fixtures_tell.sh:command words, tests/diff_fixtures_unblock.sh:command words, tests/diff_fixtures_upgrade_body.sh:command words, tests/diff_fixtures_wait.sh:command words]
 estimate_lines: 180
 easy: false
 ---
