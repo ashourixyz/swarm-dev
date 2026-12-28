@@ -1,6 +1,6 @@
 package frontmatter
 
-// drop.go is bin/lib/board.sh's state_drop and delete_item, which the binary's _state-drop entry runs:
+// drop.go is bash's state_drop and delete_item, which the binary's _state-drop entry runs:
 // an item's board state removed, and with DeleteItem its file taken off the board too.
 
 import (
