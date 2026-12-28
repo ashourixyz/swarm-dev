@@ -270,83 +270,44 @@ func nextArmsReportFx(t *testing.T) (nextArmsFx, []string, string, [][3]string) 
 	return fx, []string{"conduct-e1", "conduct-e2", backlog, cut, "conduct-other", "conduct-none"}, long, agents
 }
 
-// If report loses own_panes, a pane_id, the agent_status of another project's agent, a stop kind or
-// reads a stop on a working agent, maps a conductor name (an epic's, the backlog's or a cut one) to the
-// wrong epic, or loses an epic's or the backlog's queued: line, this goes red. So it does if the arm
-// asks herdr for the agent list when the agents file holds it, or answers any field from herdr when no
-// file names the list.
-func TestNextArmsReport(t *testing.T) {
-	fx, names, long, agents := nextArmsReportFx(t)
-	rep, err := nextArmsReportRead(nextArmsRunnerFor(t, fx, nextArmsAgentsFile(t, fx, agents...)), names)
+// If the queued kind loses an epic's or the backlog's queued: line, gives one conductor another's, or
+// asks herdr for the agent list when the agents file holds it, this goes red.
+func TestNextArmsQueued(t *testing.T) {
+	fx, names, _, agents := nextArmsReportFx(t)
+	got, err := nextArmsQueuedRead(nextArmsRunnerFor(t, fx, nextArmsAgentsFile(t, fx, agents...)), names[:3])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"w:p1", "w:p2", "w:p3", "w:p4"}; !slices.Equal(rep.Own, want) {
-		t.Errorf("own panes %q; want %q", rep.Own, want)
-	}
-	want := []nextArmsAgent{
-		{Name: names[0], Pane: "w:p1", Status: "idle", Stop: "api-error", Epic: "e1"},
-		{Name: names[1], Pane: "w:p2", Status: "done", Stop: "model-error", Epic: "e2"},
-		{Name: names[2], Pane: "w:p3", Status: "working", Stop: "", Epic: "backlog"},
-		{Name: names[3], Pane: "w:p4", Status: "idle", Stop: "", Epic: long},
-		{Name: names[4], Pane: "", Status: "working", Stop: "", Epic: "other"},
-		{Name: names[5], Pane: "", Status: "", Stop: "", Epic: "none"},
-	}
-	queued := map[string]*regexp.Regexp{names[0]: nextArmsQueuedRe("3", "s1", "h1"), names[2]: nextArmsQueuedRe("5", "b1", "h5")}
-	for i, a := range rep.Agents {
-		q := a.Queued
-		a.Queued = nil
-		if a.Name != want[i].Name || a.Pane != want[i].Pane || a.Status != want[i].Status || a.Stop != want[i].Stop || a.Epic != want[i].Epic {
-			t.Errorf("agent %d: %+v; want %+v", i, a, want[i])
-		}
-		re := queued[a.Name]
-		if re == nil && len(q) != 0 || re != nil && (len(q) != 1 || !re.MatchString(q[0])) {
-			t.Errorf("%s's queued lines %q; want one matching %v", a.Name, q, re)
+	want := []*regexp.Regexp{nextArmsQueuedRe("3", "s1", "h1"), nil, nextArmsQueuedRe("5", "b1", "h5")}
+	for i, q := range got {
+		if re := want[i]; re == nil && len(q) != 0 || re != nil && (len(q) != 1 || !re.MatchString(q[0])) {
+			t.Errorf("%s's queued lines %q; want one matching %v", names[i], q, re)
 		}
 	}
-	for _, c := range nextArmsHerdrCalls(t, fx) {
-		if c == "agent list" {
-			t.Errorf("with the agents file given, herdr was asked for its list: %q", nextArmsHerdrCalls(t, fx))
-			break
-		}
-	}
-
-	rep, err = nextArmsReportRead(nextArmsRunnerFor(t, fx), names[:3])
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, a := range rep.Agents {
-		if a.Pane != "" || a.Status != "" || a.Stop != "" {
-			t.Errorf("with no agents file, %s read %+v; want no pane, status or stop", a.Name, a)
-		}
-	}
-	for _, c := range nextArmsHerdrCalls(t, fx) {
-		if c == "agent list" {
-			t.Errorf("with no agents file, herdr was asked for its list: %q", nextArmsHerdrCalls(t, fx))
-			break
-		}
+	if calls := nextArmsHerdrCalls(t, fx); slices.Contains(calls, "agent list") {
+		t.Errorf("with the agents file given, herdr was asked for its list: %q", calls)
 	}
 }
 
 // If the arm does not cut its gh reads at SWARM_REPORT_END, or does not name a cut read in
 // SWARM_REPORT_SKIP_FILE, this goes red: gh sleeps far past the deadline.
-func TestNextArmsReportDeadline(t *testing.T) {
+func TestNextArmsQueuedDeadline(t *testing.T) {
 	fx, names, _, agents := nextArmsReportFx(t)
 	nextArmsWrite(t, fx.root+"/gh.sleep", "")
 	skip := fx.root + "/skipped"
 	end := strconv.FormatFloat(float64(time.Now().Add(2*time.Second).UnixMilli())/1000, 'f', 3, 64)
 	began := time.Now()
-	rep, err := nextArmsReportRead(nextArmsRunnerFor(t, fx, nextArmsAgentsFile(t, fx, agents...),
+	got, err := nextArmsQueuedRead(nextArmsRunnerFor(t, fx, nextArmsAgentsFile(t, fx, agents...),
 		"SWARM_REPORT_END="+end, "SWARM_REPORT_SKIP_FILE="+skip), names[:1])
 	if took := time.Since(began); took >= nextArmsGhSleep*time.Second {
-		t.Errorf("the report took %v, past gh's sleep: its read was not cut", took)
+		t.Errorf("the queued read took %v, past gh's sleep: its read was not cut", took)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantQ := "not checked: proj's open PRs waiting for a review (gh repo view cut at 30 s)"
-	if q := rep.Agents[0].Queued; !slices.Contains(q, wantQ) {
-		t.Errorf("queued lines %q; want %q", q, wantQ)
+	if !slices.Contains(got[0], wantQ) {
+		t.Errorf("queued lines %q; want %q", got[0], wantQ)
 	}
 	b, err := os.ReadFile(skip)
 	if err != nil || !slices.Contains(strings.Split(strings.TrimSpace(string(b)), "\n"), "gh repo view") {
@@ -417,14 +378,6 @@ func TestNextArmsRefusals(t *testing.T) {
 		}()},
 		{"a short red", func() error {
 			_, err := nextArmsStepRead(nextArmsCanned("red\tabc\to/r\nno-agent-exit\t0\n", 0))
-			return err
-		}()},
-		{"another name", func() error {
-			_, err := nextArmsReportRead(nextArmsCanned("name\tb\npane\t\nstatus\t\nstop\t\nepic\tb\n", 0), []string{"a"})
-			return err
-		}()},
-		{"a missing field", func() error {
-			_, err := nextArmsReportRead(nextArmsCanned("name\ta\npane\t\nstatus\t\nepic\ta\n", 0), []string{"a"})
 			return err
 		}()},
 		{"another slug", func() error {

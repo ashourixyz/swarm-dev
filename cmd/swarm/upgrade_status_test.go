@@ -120,10 +120,9 @@ func TestUpgradeStatusUsage(t *testing.T) {
 	}
 }
 
-// With -, herdr's list is stdin, the one bash's upgrade_status pipes from the _next-reads arm, as
-// upgrade_list read the arm's list: if the entry read herdr itself, status would make a herdr read its
-// report already made, and a report whose herdr is the arm's alone (a status test's, or one cut at its
-// deadline) would name no agent; if an empty stdin read as agents, it would name ones never read. Here
+// With -, herdr's list is stdin, status's one list, which status_arms.go hands it: if the entry read herdr itself, status would make a herdr read its
+// report already made, and a report cut at its
+// deadline would name no agent; if an empty stdin read as agents, it would name ones never read. Here
 // herdr on PATH fails, the list on stdin names b1 and b2, and an empty stdin names none.
 func TestUpgradeStatusListOnStdin(t *testing.T) {
 	pidLockTestPS(t)

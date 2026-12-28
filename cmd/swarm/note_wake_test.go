@@ -29,11 +29,10 @@ echo "$*" >> "$(dirname "$0")/claude-calls"
 echo '[]'
 `
 
-// noteWakeSwarm is a bin/swarm.sh whose arms read the conductor not between turns, for epic one.
+// noteWakeSwarm is a bin/swarm.sh whose arms know the conductor's epic, one.
 const noteWakeSwarm = `#!/usr/bin/env bash
 case "$1" in
   _conduct-epic) echo one ;;
-  _next-reads) printf 'between\tno\n' ;;
   *) exit 9 ;;
 esac
 `
@@ -90,6 +89,10 @@ func (f noteWakeFixture) run(t *testing.T, tok string, args ...string) result {
 			env[i] = "SWARMDEV_PROJECT=" + f.project
 		case strings.HasPrefix(kv, "SWARMDEV_STATE_DIR="):
 			env[i] = "SWARMDEV_STATE_DIR=" + filepath.Join(f.project, ".swarm", "state")
+		case strings.HasPrefix(kv, "SWARMDEV_AGENTS_LOG="):
+			env[i] = "SWARMDEV_AGENTS_LOG=" + filepath.Join(f.project, ".swarm", "agents.tsv")
+		case strings.HasPrefix(kv, "SWARMDEV_CLAUDE_PROJECTS="):
+			env[i] = "SWARMDEV_CLAUDE_PROJECTS=" + filepath.Join(f.project, "claude")
 		}
 	}
 	return runFixture(t, env, "", append(append([]string{"_note-wake"}, args...), "conduct-one", f.base, tok)...)
@@ -133,6 +136,33 @@ func TestNoteWakeNoneOnceTheInboxIsRead(t *testing.T) {
 	noteWakeMust(t, os.Remove(f.base+".md"))
 	if r := f.run(t, "1.2"); r.code != 0 || f.prompts() != "" {
 		t.Errorf("a read inbox: code %d, prompts %q; want 0 and none", r.code, f.prompts())
+	}
+}
+
+// If a conductor whose session Claude Code lists busy is not woken when its turn ended on its own swarm.sh
+// waits, or is woken while its log shows a turn under way or while herdr has it working, this goes red:
+// Between answers it, with a --herdr-wait and without.
+func TestNoteWakeBetweenTurns(t *testing.T) {
+	// A check-in on a background task after the turn's end: only Between reads that as ended.
+	checkIn := `{"type":"user","message":{"content":"<task-notification>\n<task-id>bw</task-id>\n</task-notification>"}}` + "\n"
+	for _, tc := range []struct {
+		name, log, status, want string
+	}{
+		{"an ended turn", nextAgentsEnded + checkIn, "idle", "w1:p1\n"},
+		{"a turn under way", "{}\n", "idle", ""},
+		{"herdr working", nextAgentsEnded + checkIn, "working", ""},
+	} {
+		for _, args := range [][]string{nil, {"--herdr-wait", "5"}} {
+			f := noteWakeSetup(t)
+			noteWakeMust(t, os.WriteFile(filepath.Join(f.bin, "list"), []byte(strings.Replace(noteWakeList("w1:p1"), "idle", tc.status, 1)), 0o644))
+			noteWakeMust(t, os.WriteFile(filepath.Join(f.bin, "claude"), []byte("#!/bin/sh\necho '[{\"sessionId\":\"s1\",\"status\":\"busy\"}]'\n"), 0o755))
+			noteWakeMust(t, os.WriteFile(filepath.Join(f.project, ".swarm", "agents.tsv"), []byte("2026-12-01\tconduct\tconduct-one\tclaude\topus\thigh\ts1\n"), 0o644))
+			noteWakeMust(t, os.MkdirAll(filepath.Join(f.project, "claude", "p"), 0o755))
+			noteWakeMust(t, os.WriteFile(filepath.Join(f.project, "claude", "p", "s1.jsonl"), []byte(tc.log), 0o644))
+			if r := f.run(t, "1.2", args...); r.code != 0 || f.prompts() != tc.want {
+				t.Errorf("%s with %q: code %d (stderr %q), prompts %q; want 0 and %q", tc.name, args, r.code, r.stderr, f.prompts(), tc.want)
+			}
+		}
 	}
 }
 

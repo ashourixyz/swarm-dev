@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # status_section_budget_test.sh — `swarm.sh status` starts its Stacked, Waiting on you and Next sections
-# only before the report deadline (report_due, bin/lib/merge.sh). A section due at or past it is not run:
+# only before the report deadline (internal/status's due). A section due at or past it is not run:
 # its heading reads `<section>: skipped (over N s)` with no rows under it, and the last line names it
 # after the reads already cut. A section that started in time runs to its end, so the report takes at
 # most the deadline plus that section. The board is status_time_limit_test.sh's: child is stacked on p,
@@ -8,7 +8,7 @@
 # each call to $ROOT/gh-calls and answers pr list (stacked_child's read, the only gh call status makes
 # here) with an open PR, after sleeping $PR_LIST_SLEEP. herdr lists one agent in this project's pane w:1;
 # its pane list sleeps $PANE_SLEEP first (exec: the sleep is the read, so the cut ends it).
-# If someone drops a section's report_due check, that section runs past the deadline and prints its
+# If someone drops a section's deadline check, that section runs past the deadline and prints its
 # rows: the skipped-heading checks go red.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

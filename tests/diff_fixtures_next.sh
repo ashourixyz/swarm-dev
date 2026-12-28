@@ -362,6 +362,20 @@ fx_next_origin_kept() {
   FX_CMD=(bash -c "${NXF_KEPT}" _ "${TREE}/bin/swarm.sh" "${ROOT}")
 }
 
+# wait, between turns not read: the log ends the turn, but holds a line the reader takes for no entry
+# (a message that is a string), so the wait has no note line and the reader's error goes to stderr.
+fx_next_step_wait_between_bad() {
+  fx_next_step_wait_between
+  echo '{"type":"user","message":"taskId"}' | cat - "${ROOT}/projects/p/sess-c1.jsonl" > "${ROOT}/bad.jsonl"
+  mv "${ROOT}/bad.jsonl" "${ROOT}/projects/p/sess-c1.jsonl"
+}
+# wait, between turns by herdr's session: agents.tsv records none, and herdr's list names the pane's.
+fx_next_step_wait_between_herdr() {
+  fx_next_step_wait_between
+  rm .swarm/agents.tsv
+  sed 's/"pane_id":"w:7"/&,"agent_session":{"value":"sess-c1"}/' "${ROOT}/bin/herdr" > "${ROOT}/bin/herdr.new"
+  chmod +x "${ROOT}/bin/herdr.new"; mv "${ROOT}/bin/herdr.new" "${ROOT}/bin/herdr"
+}
 # The bodies: next's and _step's Go, run as the tree's binary with the frame its swarm.sh hands it,
 # never through swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check), so
 # tests/nopy_list.txt can bar python3, awk, sed, perl and curl for them. Each ends at the bridge:
