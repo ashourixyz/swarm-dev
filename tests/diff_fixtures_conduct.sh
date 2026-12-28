@@ -60,8 +60,9 @@ fx_conduct_state_unwritable() {
 }
 
 # A TERM to the conductor's own process as its agent starts, as a stop of its whole tree sends one to
-# each process: the binary's conduct, or in a tree without it the dispatch
-# subshell that runs bash's start_conductor, the child of the top swarm.sh. The herdr stub's agent
+# each process: the binary that took swarm.sh's place, in an older tree the binary under swarm.sh, or in
+# one without it the dispatch subshell that runs bash's start_conductor, the child of the top swarm.sh.
+# The first logs interrupted, and swarm.sh logged the others as failed (exit 143). The herdr stub's agent
 # start sends it, and a TERM to its own caller too (bash's _start-agent, or the $( ) an older bash
 # start_agent ran herdr in; the binary's start is in process), waits for that caller to end, and fails.
 # The placeholder tab L:t that epic_workspace made is closed all the same, by bash's EXIT trap or the
@@ -78,7 +79,7 @@ fx_conduct_term() {
 p="${PPID}" prev="" to="" below=""
 while [ -n "${p}" ] && [ "${p}" -gt 1 ]; do
   case "$(ps -o args= -p "${p}")" in
-    *swarm.sh" conduct e") below="${prev}" ;;
+    *swarm.sh" conduct e") below="${prev:-${p}}" ;;
     *" conduct e") [ -n "${to}" ] || to="${p}" ;;
   esac
   prev="${p}" p="$(ps -o ppid= -p "${p}" | tr -d ' ')"
