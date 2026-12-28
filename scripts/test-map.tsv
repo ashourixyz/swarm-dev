@@ -307,10 +307,12 @@ internal/hld/** cmd/swarm/reader_hld*.go	tests/grants_test.sh tests/merge_rules_
 # The list readers' forms (slug_list's, fm_list's and story_deps' Go) and the rules they run: reader_lists_test.sh
 # counts next's binary starts on graph-fixtures' board, next_test.sh, status_states_test.sh, sleep_scale_test.sh,
 # merge_rules_test.sh and build_test.sh drive the commands that read the lists, and nopy_test.sh runs
-# fx_reader_lists_body with python3, awk, sed and perl stubbed. It goes before the _reader row, whose
+# fx_reader_lists_body with python3, awk, sed and perl stubbed. board_state_test.sh, epic_layout_test.sh,
+# epic_reconcile_test.sh, escalate_ladder_test.sh, reconcile_combined_test.sh, reconcile_pull_test.sh,
+# review_agent_test.sh and review_test.sh read an item's keys through fm-list. It goes before the _reader row, whose
 # cmd/swarm/reader*.go would take these files. The Go row's tests are its floor, since a path takes this row
 # and not that one.
-internal/graph/lists*.go internal/graph/testdata/lists/** cmd/swarm/reader_lists*.go	tests/reader_lists_test.sh tests/next_test.sh tests/status_states_test.sh tests/sleep_scale_test.sh tests/merge_rules_test.sh tests/build_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/graph/lists*.go internal/graph/testdata/lists/** cmd/swarm/reader_lists*.go	tests/reader_lists_test.sh tests/board_state_test.sh tests/epic_layout_test.sh tests/epic_reconcile_test.sh tests/escalate_ladder_test.sh tests/reconcile_combined_test.sh tests/reconcile_pull_test.sh tests/review_agent_test.sh tests/review_test.sh tests/next_test.sh tests/status_states_test.sh tests/sleep_scale_test.sh tests/merge_rules_test.sh tests/build_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The gh shim (cmd/ghshim, its lean binary and its wiring, and cmd/swarm/gh_shim.go, the swarm binary's
 # _gh-shim entry), which bin/gh-shim/gh execs on every gh call: gh_calls_test.sh,
 # gh_conditional_test.sh and gh_rate_backoff_test.sh run it through the wrapper, binary_fetch_test.sh runs the
