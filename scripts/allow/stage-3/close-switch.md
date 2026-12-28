@@ -11,9 +11,6 @@ Every close and archive fixture prints, exits and writes what it did, but for th
 - close_conductor_between: to tell a conductor between turns, bash's between_turns listed herdr's agents twice more, for the agent's pane and for its session.
   The binary reads both from the list the close already has, so herdr gets two `agent list` calls fewer, and the stub's log, h/log, holds two fewer.
   What the close prints, closes and records is the same.
-- close_conductor_unlisted: with no pane listed for the conductor, bash's api_stopped still read the pane '' and its between_turns listed herdr's agents once more.
-  The binary's Go close does neither, so herdr gets one `agent read` and one `agent list` fewer.
-  arm-incident-stops-go added the fixture.
 - close_body_review and close_body_conductor run the binary's close alone, and only on a tree with bin/ported/close.
   On a tree without it they run nothing, as tests/diff_fixtures_close.sh's cl_body says, so against such a tree the whole run is new: the line it prints, the stub's files, the pane-closed line and the calls.
   The `close - -` line in events.tsv is the build's, which runs swarm.sh close once to read the frame.
@@ -186,32 +183,4 @@ Every close and archive fixture prints, exits and writes what it did, but for th
 ```diff
  export SWARM_LEAD_DRIVE=off
 +export SWARM_PROJECT=<root>/proj
-```
-
-## close_conductor_unlisted file:<root>/h/log
-
-```diff
--agent
--read
--
----source
--recent-unwrapped
--
--agent
--list
--
-```
-
-## close_conductor_unlisted calls:[bash <tree>/bin/swarm.sh close conduct-ep] herdr agent read '' --source recent-unwrapped
-
-```diff
--herdr agent read '' --source recent-unwrapped
-```
-
-## close_conductor_unlisted calls:fg
-
-```diff
- herdr agent list
- herdr agent list
--herdr agent list
 ```
