@@ -41,26 +41,6 @@ shut_agent() {
   close_end "${rc}"
 }
 
-# close_cut <name> — the name main logs a close under (CLOSE_NAME): as given, or the full name its cut
-# stands for. herdr, wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A
-# name that long, and not itself a name this project's records hold, is a cut: with one
-# recorded name under it, it stands for that name, and stderr says so; with two or more, it stands for
-# none, and the close that follows refuses it. A cut that starts with conduct- is mapped or refused so only
-# when a tab record has a pane line under one of its names (a builder whose slug starts with conduct-), and
-# is otherwise left to the close as given, which finds its epic. The binary's _close-cut entry
-# (cmd/swarm/close_cut.go) decides. Never in a subshell, or its answer is lost.
-CLOSE_NAME=""
-close_cut() {
-  local out
-  CLOSE_NAME="$1"
-  # Two lines, the name and the names a shared cut stands for; the dot keeps a newline the name ends with.
-  out="$(binary_run _close-cut "$1" && echo .)" || die "close: the names recorded under $1 could not be read"
-  out="${out%$'\n.'}"
-  # shellcheck disable=SC2034 # read by the event line in bin/swarm.sh
-  CLOSE_NAME="${out%$'\n'*}"
-  return 0
-}
-
 # close_agent <name> [cause] — swarm.sh close <name> [cause] as a merged build's close, with no --drop and no
 # --all. The binary's _close-agent (cmd/swarm/close.go, internal/closeagent's Close) does it, with the
 # step-up or the story's write it ends in; close_end says what a caller reads.
@@ -98,11 +78,6 @@ restart_build() { binary_run _restart-check "$1"; }
 # file is in neither the binary's _restore form resume_file writes nor the older python3 form. The binary's
 # _restart-session entry (cmd/swarm/restart_session.go, internal/restart's Session) reads it.
 restart_session() { binary_run _restart-session "$1"; }
-
-# stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>. main's close epilogue
-# runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
-# SteppedUpSince) does it.
-stepped_up_since() { binary_run _stepped-up-since "$@"; }
 
 # close_pane <pane> <name> [tab-record] [alone] — close <pane> and drop it from its tab record (found
 # when not given), or close that record's own tab when it is the record's last pane, unless alone is

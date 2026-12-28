@@ -30,12 +30,12 @@ type leadReadsManual struct {
 	Builder bool
 }
 
-// leadReadsSub is c for one read's entry: args its own, no stdin, its stdout to stdout, and no die or
-// fields file, which are the caller's own, so a read that fails records no outcome for the run.
+// leadReadsSub is c for one read's entry: args its own, no stdin, its stdout to stdout, and no kept die
+// line or fields, which are the caller's own, so a read that fails records no outcome for the run.
 func leadReadsSub(c *call, stdout io.Writer, args ...string) *call {
 	sub := *c
 	sub.args, sub.stdin, sub.stdout = args, nil, stdout
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	return &sub
 }
 

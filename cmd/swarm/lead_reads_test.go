@@ -24,11 +24,11 @@ import (
 const leadReadsTestURL = "https://github.com/o/svc/pull/8"
 
 // leadReadsTestCall is a call in the project under root as an entry with no backlog conductor's name in its
-// frame gets it, its die and fields files set, and its stderr.
+// frame gets it, keeping its die line and fields, and its stderr.
 func leadReadsTestCall(root string) (*call, *bytes.Buffer) {
 	c, _, errs := leadStuckTestCall(root, "", "")
 	c.frame.agentNameMax, c.frame.builderRoles = "32", "code docs"
-	c.frame.dieFile, c.frame.fieldsFile = filepath.Join(root, "die"), filepath.Join(root, "fields")
+	c.kept = &frameKept{}
 	return c, errs
 }
 
@@ -80,8 +80,8 @@ func TestLeadReadsHolds(t *testing.T) {
 	c, errs := leadReadsTestCall(root)
 	got, err := leadReadsHolds(c)
 	leadReadsTestNames(t, "holds over a state file with no read permission", err, "protected_holds")
-	if _, dieErr := os.Stat(c.frame.dieFile); got != "" || !strings.Contains(errs.String(), state) || dieErr == nil {
-		t.Errorf("failed holds = %q, stderr %q, die file written %v; want none, the file named, false", got, errs.String(), dieErr == nil)
+	if got != "" || !strings.Contains(errs.String(), state) || c.kept.die != "" {
+		t.Errorf("failed holds = %q, stderr %q, kept die line %q; want none, the file named, none", got, errs.String(), c.kept.die)
 	}
 }
 
