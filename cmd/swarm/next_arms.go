@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -25,12 +24,8 @@ const nextArmsAgentsEnv = "SWARM_REPORT_AGENTS_FILE"
 const (
 	nextArmsStepKind    = "step"
 	nextArmsRedKind     = "red"
-	nextArmsReportKind  = "report"
 	nextArmsHoldsKind   = "holds"
 	nextArmsRowsKind    = "rows"
-	nextArmsFieldsKind  = "fields"
-	nextArmsStopKind    = "stop"
-	nextArmsBetweenKind = "between"
 	nextArmsQueuedKind  = "queued"
 	nextArmsRecordsKind = "records"
 	nextArmsCostsKind   = "costs"
@@ -41,20 +36,12 @@ const (
 	nextArmsRed         = "red"
 	nextArmsNoAgent     = "no-agent"
 	nextArmsNoAgentExit = "no-agent-exit"
-	nextArmsOwn         = "own"
 	nextArmsName        = "name"
-	nextArmsPane        = "pane"
-	nextArmsStatus      = "status"
-	nextArmsStop        = "stop"
-	nextArmsEpic        = "epic"
 	nextArmsQueued      = "queued"
 	nextArmsHold        = "hold"
 	nextArmsItem        = "item"
 	nextArmsRow         = "row"
 	nextArmsExclude     = "exclude"
-	nextArmsBetween     = "between"
-	nextArmsClaude      = "claude"
-	nextArmsClaudeExit  = "claude-exit"
 	nextArmsRecords     = "records"
 	nextArmsCosts       = "costs"
 )
@@ -94,22 +81,6 @@ type nextArmsStepReads struct {
 	NoAgent     []string         // no_agent_lines' lines, in its order
 	NoAgentExit int              // no_agent_lines' exit: 0 once it checked, 2 when it could not
 	Excludes    []string         // board_excludes' lines: the release reads' :(exclude) pathspecs
-}
-
-// nextArmsAgent is one agent name's reads in the report kind.
-type nextArmsAgent struct {
-	Name   string
-	Pane   string   // agent_field's pane_id: this project's pane for the name, "" for none
-	Status string   // agent_field's agent_status any: whichever project's agent holds the name, "" for none
-	Stop   string   // stop_kind's api-error or model-error, "" for none
-	Epic   string   // conduct_epic: the epic a conductor's name is for, or backlog
-	Queued []string // queued_lines' lines for the PRs its watch covers
-}
-
-// nextArmsReportReads is the report kind's answer.
-type nextArmsReportReads struct {
-	Own    []string // own_panes: the panes this project opened
-	Agents []nextArmsAgent
 }
 
 // nextArmsHoldReads is one slug's answers in the holds kind.
@@ -209,92 +180,6 @@ func nextArmsStepKindRead(run nextArmsRunner, kind string) (nextArmsStepReads, e
 	return s, nil
 }
 
-// nextArmsReportRead is the report kind for the agent names: own_panes once, then each name's
-// pane_id, agent_status any, stop_kind, conduct_epic and queued_lines. The answer has one entry per
-// name, in their order, each with all four fields, or it is an error.
-func nextArmsReportRead(run nextArmsRunner, names []string) (nextArmsReportReads, error) {
-	return nextArmsAgentsRead(run, nextArmsReportKind, nextArmsAgentFields, names)
-}
-
-// nextArmsFieldsRead is the fields kind for the agent names: the report kind's reads less the pane
-// read and the queued lines, so it makes no herdr or gh call. Each name has its pane, status and epic.
-func nextArmsFieldsRead(run nextArmsRunner, names []string) (nextArmsReportReads, error) {
-	return nextArmsAgentsRead(run, nextArmsFieldsKind, nextArmsFieldsFields, names)
-}
-
-// nextArmsAgentsRead is the report or the fields kind, whose agents each have every one of fields.
-func nextArmsAgentsRead(run nextArmsRunner, kind string, fields, names []string) (nextArmsReportReads, error) {
-	recs, err := nextArmsRead(run, append([]string{kind}, names...)...)
-	if err != nil {
-		return nextArmsReportReads{}, err
-	}
-	var rep nextArmsReportReads
-	var seen []string // the fields the current agent has
-	for _, r := range recs {
-		n := len(rep.Agents)
-		switch r.key {
-		case nextArmsOwn:
-			if n > 0 {
-				return nextArmsReportReads{}, fmt.Errorf("_next-reads %s printed own pane %q after a name", kind, r.value)
-			}
-			rep.Own = append(rep.Own, r.value)
-			continue
-		case nextArmsName:
-			if n > 0 && len(seen) != len(fields) {
-				return nextArmsReportReads{}, fmt.Errorf("_next-reads %s gave %s only %v", kind, rep.Agents[n-1].Name, seen)
-			}
-			rep.Agents, seen = append(rep.Agents, nextArmsAgent{Name: r.value}), nil
-			continue
-		}
-		if n == 0 {
-			return nextArmsReportReads{}, fmt.Errorf("_next-reads %s printed %s before any name", kind, r.key)
-		}
-		a := &rep.Agents[n-1]
-		if r.key == nextArmsQueued {
-			a.Queued = append(a.Queued, r.value)
-			continue
-		}
-		field := nextArmsAgentField(a, r.key)
-		if field == nil || !slices.Contains(fields, r.key) || slices.Contains(seen, r.key) {
-			return nextArmsReportReads{}, nextArmsUnknown(kind, r)
-		}
-		*field, seen = r.value, append(seen, r.key)
-	}
-	if n := len(rep.Agents); n > 0 && len(seen) != len(fields) {
-		return nextArmsReportReads{}, fmt.Errorf("_next-reads %s gave %s only %v", kind, rep.Agents[n-1].Name, seen)
-	}
-	got := make([]string, 0, len(rep.Agents))
-	for _, a := range rep.Agents {
-		got = append(got, a.Name)
-	}
-	if !slices.Equal(got, names) {
-		return nextArmsReportReads{}, fmt.Errorf("_next-reads %s answered for %q, not %q", kind, got, names)
-	}
-	return rep, nil
-}
-
-// nextArmsAgentFields are the keys each agent in the report kind has once, and nextArmsFieldsFields
-// those in the fields kind.
-var (
-	nextArmsAgentFields  = []string{nextArmsPane, nextArmsStatus, nextArmsStop, nextArmsEpic}
-	nextArmsFieldsFields = []string{nextArmsPane, nextArmsStatus, nextArmsEpic}
-)
-
-// nextArmsAgentField is the field of a that key fills, or nil for a key that fills none.
-func nextArmsAgentField(a *nextArmsAgent, key string) *string {
-	switch key {
-	case nextArmsPane:
-		return &a.Pane
-	case nextArmsStatus:
-		return &a.Status
-	case nextArmsStop:
-		return &a.Stop
-	case nextArmsEpic:
-		return &a.Epic
-	}
-	return nil
-}
-
 // nextArmsHoldsRead is the holds kind for the slugs: no_agent_granted and has_records for each, one
 // answer per slug in their order, or an error.
 func nextArmsHoldsRead(run nextArmsRunner, slugs []string) ([]nextArmsHoldReads, error) {
@@ -362,59 +247,6 @@ func nextArmsRowsWith(run nextArmsRunner, holds *string, files []string) ([]next
 		return nil, fmt.Errorf("_next-reads rows answered %d of %d files", len(items), len(files))
 	}
 	return items, nil
-}
-
-// nextArmsStopReads is the stop kind's answer: stop_kind's word, and the claude_agents listing
-// conductor_stop's session_state read after it, with its exit.
-type nextArmsStopReads struct {
-	Stop       string // api-error or model-error, "" for none
-	Claude     string // the listing, its lines joined as $( ) would take them
-	ClaudeExit int
-}
-
-// nextArmsStopRead is the stop kind: stop_kind for the agent on the pane, after the one pane read
-// conductor_stop makes, then claude_agents' listing. A run that gives no exit for claude_agents did
-// not finish, and is an error.
-func nextArmsStopRead(run nextArmsRunner, name, pane string) (nextArmsStopReads, error) {
-	recs, err := nextArmsRead(run, nextArmsStopKind, name, pane)
-	if err != nil {
-		return nextArmsStopReads{}, err
-	}
-	if len(recs) == 0 || recs[0].key != nextArmsStop {
-		return nextArmsStopReads{}, errors.New("_next-reads stop printed no stop first")
-	}
-	got := nextArmsStopReads{Stop: recs[0].value}
-	var lines []string
-	for i, r := range recs[1:] {
-		switch {
-		case r.key == nextArmsClaude:
-			lines = append(lines, r.value)
-		case r.key == nextArmsClaudeExit && i == len(recs)-2:
-			code, err := strconv.Atoi(r.value)
-			if err != nil {
-				return nextArmsStopReads{}, fmt.Errorf("_next-reads stop printed a bad claude exit %q", r.value)
-			}
-			got.Claude, got.ClaudeExit = strings.TrimRight(strings.Join(lines, "\n"), "\n"), code
-			return got, nil
-		default:
-			return nextArmsStopReads{}, nextArmsUnknown(nextArmsStopKind, r)
-		}
-	}
-	return nextArmsStopReads{}, errors.New("_next-reads stop printed no exit for claude_agents")
-}
-
-// nextArmsBetweenRead is the between kind: between_turns' answer for the agent.
-func nextArmsBetweenRead(run nextArmsRunner, name string) (bool, error) {
-	recs, err := nextArmsRead(run, nextArmsBetweenKind, name)
-	if err != nil {
-		return false, err
-	}
-	if len(recs) == 1 && recs[0].key == nextArmsBetween {
-		if yes, ok := nextArmsYesNo(recs[0].value); ok {
-			return yes, nil
-		}
-	}
-	return false, fmt.Errorf("_next-reads between printed %d records, not one yes or no", len(recs))
 }
 
 // nextArmsQueuedRead is the queued kind for the conductors: each one's queued_lines lines, one entry

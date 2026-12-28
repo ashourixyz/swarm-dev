@@ -226,7 +226,6 @@ func TestLeadPlansStopsTold(t *testing.T) {
 	list := `{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:c"}]}}` + "\n"
 	home, log := leadPlansTestLog(t, `case "$1 $2" in
 "_lead-reads conductor") shift 2; for s; do printf 'conductor\t%s\tconduct-e\n' "${s}"; done ;;
-"_next-reads fields") printf 'own\tw:c\nname\t%s\npane\t\nstatus\t\nepic\te\n' "$3" ;;
 *) exit 1 ;;
 esac
 `)

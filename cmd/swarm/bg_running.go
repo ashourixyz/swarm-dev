@@ -41,8 +41,8 @@ const (
 const bgRunningNo = 1
 
 func init() {
-	// bash's between_turns (bin/lib/agents.sh) runs its --between form; the plain form has no bash caller
-	// left (the wait and the stall reads ask internal/bgtasks in process), and its fixtures run it.
+	// Neither form has a bash caller left: next and a note's later wake run bgRunningBetweenCmd in process
+	// (next.go's nextBetween), and the wait and the stall reads ask internal/bgtasks. The fixtures run both.
 	register("_bg-running", entry{needsFrame: true, run: func(c *call) int {
 		return bgRunningCmd(c, herdr.Runner{}, clock.Real)
 	}})
@@ -90,7 +90,7 @@ func bgRunningCmd(c *call, runner iface.AgentRunner, now func() time.Time) int {
 }
 
 // bgRunningBetweenCmd is `_bg-running --between <agents.tsv> <name> <projects> <herdr status>
-// [<session>]`, which bash's between_turns runs. It prints bgRunningBetweenYes and exits 0 when the
+// [<session>]`, which nextBetween runs in process. It prints bgRunningBetweenYes and exits 0 when the
 // session is between turns (bgtasks' Between over its log, with herdr's status for it), and otherwise
 // prints bgRunningBetweenNo and exits bgRunningNo. The session is <session>, the one a caller resolved
 // (herdr's for the agent's pane, say), or with none or "" the one agents.tsv records for <name>, followed

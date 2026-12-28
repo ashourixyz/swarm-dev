@@ -21,8 +21,7 @@ func nextGreenWire(skip, queued string, code int) *nextWire {
 	listing := `{"result":{"agents":[{"name":"conduct-e1","pane_id":"w:1","agent_status":"idle"}]}}`
 	w := &nextWire{c: &call{store: store.Files{}, frame: frame{project: filepath.Dir(skip)}}, base: store.Files{},
 		herdrEnv: true, agentsDone: true, listing: listing, listOK: true, own: []string{"w:1"}, ownRead: true,
-		fields: map[string]nextArmsAgent{"conduct-e1": {Name: "conduct-e1", Pane: "w:1", Epic: "e1"}},
-		costs:  map[string]string{}, window: reportwindowFor(skip), bounded: true}
+		costs: map[string]string{}, window: reportwindowFor(skip), bounded: true}
 	w.run = func(stdout io.Writer, args ...string) int {
 		switch args[0] {
 		case nextArmsQueuedKind:
