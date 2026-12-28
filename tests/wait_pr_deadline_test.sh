@@ -97,13 +97,20 @@ for v in --timeout SWARM_MERGE_CI_SECONDS; do
     is "${c%%:*} at a zero ${v}: no read" 0 "$(grep -c . "${ROOT}/gh.log" || true)"
   done
 done
-# Past the deadline, a read's time left is below 0: within gives it the 1s floor, as perl would
-# otherwise take -1 for a switch and exit 25, which wait-pr reported as "ci_gate failed (exit 25)".
-# shellcheck source=/dev/null
-# shellcheck disable=SC2034 # merge.sh reads PROJECT_DIR as it loads (RED_HEADS), under set -u
-within_rc() { (PROJECT_DIR="${P}"; . "$(dirname "${SWARM}")/lib/merge.sh"; within "$@") > /dev/null 2>&1 && echo 0 || echo $?; }
-is "within -1 runs the command: exits 0" 0 "$(within_rc -1 true)"
-is "within -1 a command that hangs: the 1s floor kills it" 142 "$(within_rc -1 sleep "${HANG}")"
+# A read with no time left still gets within's 1 s floor. _lead-reads claude-agents hands within its
+# seconds, whole ones, so 0 is the least it takes; a time left below 0 is wait-pr's own, held by
+# cmd/swarm's TestBridgeForGivesASecondAtLeast.
+# lead_claude <script> — swarm.sh _lead-reads claude-agents 0, claude being a stub that runs <script>.
+lead_claude() {
+  printf '#!/bin/sh\n%s\n' "$1" > "${ROOT}/bin/claude"; chmod +x "${ROOT}/bin/claude"
+  rc=0; (cd "${P}" && env -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" _lead-reads claude-agents 0) > "${ROOT}/lead.out" 2>&1 || rc=$?
+  rm -f "${ROOT}/bin/claude"
+}
+lead_claude 'echo "[]"'
+is "a read given 0 s runs: exits 0 with its output" $'0|claude-agents\t[]' "${rc}|$(cat "${ROOT}/lead.out")"
+lead_claude "exec /bin/sleep ${HANG}"
+is "a read given 0 s that hangs: the 1s floor kills it" \
+  "1|swarm: _lead-reads claude-agents: claude agents --json gave no answer within 0 s" "${rc}|$(cat "${ROOT}/lead.out")"
 fresh; wait_pr --timeout soon
 is "a --timeout that is not seconds: exits 2" 2 "${rc}"
 check "a --timeout that is not seconds: prints usage" said "usage: swarm.sh wait-pr"
