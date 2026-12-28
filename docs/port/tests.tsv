@@ -29,7 +29,7 @@ internal/boardstate/story_compare_test.go	lib,text	rewrite-from-outside	retired-
 internal/config/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/epicguard/reader_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/epicguard/stagegate_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
-internal/events/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/events/golden_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/framefields/fields_test.go	text	rewrite-from-outside	retired-with: port-frame	port-frame
 internal/frontmatter/golden_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/initproject/repo_test.go	lib,text	rewrite-from-outside	retired-with: port-board-pr	port-board-pr
