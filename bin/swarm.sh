@@ -263,11 +263,6 @@ STATE_DIR="${PROJECT_DIR}/.swarm/state"
 PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
 PANES_PER_TAB=4
 
-# repo_dir <name> — where a story's repo is: the project itself when <name> is empty or the
-# project's own name, else <repos_dir>/<name>. Fails, printing why on stdout, when there is no such
-# repo. The rule is the binary's (internal/base's RepoDir, through cmd/swarm/reader_repodir.go).
-repo_dir() { binary_run _reader repo-dir "$1"; }
-
 # worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
 # shellcheck disable=SC2329 # hld_pr_open calls it
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
@@ -423,8 +418,6 @@ dispatch() {
   case "${cmd}" in
     # tell's _findings-goal (cmd/swarm/tell.go), which its bash ran bare, under set -e.
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
-    # reconcile's (cmd/swarm/reconcile_arms.go): it runs bare, as its bash caller ran it, with no stdin.
-    _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
     _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by
