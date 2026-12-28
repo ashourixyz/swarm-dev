@@ -187,7 +187,7 @@ fx_outcomes_body() {
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/oc-frame.env"
     rm -f "${ROOT}/oc-frame.env"
     # shellcheck disable=SC2016 # the inner bash expands its own arguments
-    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "$2" outcomes' _ "${TREE}/bin/gh-shim" "$(moved_bin)")
+    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "${@:2}"' _ "${TREE}/bin/gh-shim" "$(moved_bin)" outcomes)
   else
     FX_CMD=(bash "${TREE}/bin/swarm.sh" outcomes)
   fi

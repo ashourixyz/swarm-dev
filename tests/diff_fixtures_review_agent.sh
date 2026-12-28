@@ -249,7 +249,7 @@ review_body_run() {
   while IFS= read -r line; do FX_ENV+=("${line}"); done < <(grep -E '^(SWARMDEV_|SWARM_GH_)' "${out}" \
     | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE|DISPATCHED)='; printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=)
   rm -f "${out}"
-  REVIEW_BODY_RUN=(bash -c 'PATH="$1:${PATH}"; b=$2; shift 2; exec "${b}" review-agent "$@"' _ "${TREE}/bin/gh-shim" "${bin}" "$@")
+  REVIEW_BODY_RUN=(bash -c 'PATH="$1:${PATH}"; shift; exec "$@"' _ "${TREE}/bin/gh-shim" "${bin}" review-agent "$@")
 }
 
 # review_body <slug> <arg>... — the body's command: review_body_run's one run.

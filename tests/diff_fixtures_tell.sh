@@ -81,7 +81,7 @@ tell_project() {
 # tell_cmd <kind> [after] — the command: tell b1 <kind> ROOT/msg, then the bash [after], with q the queue's
 # folder (.swarm/tells), exiting as tell did.
 tell_cmd() {
-  FX_CMD=(bash -c 'rc=0; bash "$1" tell b1 "$2" "$3" || rc=$?; q=.swarm/tells; '"${2:-:}"'; exit "${rc}"' _ "${TREE}/bin/swarm.sh" "$1" "${ROOT}/msg")
+  FX_CMD=(bash -c 'rc=0; bash "${@:1:5}" || rc=$?; q=.swarm/tells; '"${2:-:}"'; exit "${rc}"' _ "${TREE}/bin/swarm.sh" tell b1 "$1" "${ROOT}/msg")
 }
 
 # TELL_CHECK_GONE: [after] for a fixture whose check must not deliver: the check's token in b1.later is
@@ -118,7 +118,7 @@ fx_tell_replaced() {
 fx_tell_delivered() {
   tell_project working busy
   FX_STEPS=one
-  tell_cmd nudge 'printf "b1 w:9 idle\nconduct-e w:7 idle\n" > "$4/agents"; echo "[{\"sessionId\": \"sb\", \"status\": \"idle\"}]" > "$4/claude.json"; '"${TELL_UNTIL_GONE}"
+  tell_cmd nudge 'printf "b1 w:9 idle\nconduct-e w:7 idle\n" > "$6/agents"; echo "[{\"sessionId\": \"sb\", \"status\": \"idle\"}]" > "$6/claude.json"; '"${TELL_UNTIL_GONE}"
   FX_CMD+=("${H}")
   FX_CALLS+=("herdr agent prompt w:9")
 }

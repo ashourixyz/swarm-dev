@@ -23,5 +23,5 @@ fx_reconcile_body() {
   while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/reconcile-frame.env"
   rm -f "${ROOT}/reconcile-frame.env"
   # shellcheck disable=SC2016 # the inner bash expands its own arguments
-  FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "$2" reconcile' _ "${TREE}/bin/gh-shim" "$(moved_bin)")
+  FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "${@:2}"' _ "${TREE}/bin/gh-shim" "$(moved_bin)" reconcile)
 }
