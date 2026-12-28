@@ -74,7 +74,7 @@ tests/diff_run_order_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/diff_run_skip_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/diff_run_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/doc_check_test.sh	text	rewrite-from-outside	doc_check reads the command and setting names from the Go dispatch table and settings list as well as the bash, and fails when it finds none; the settings half goes to board-store with the Go config package, and the command half reads the Go table through the binary's _commands entry (agreed by the user on 2026-11-22, moved by commands-entry)	board-store
-tests/doctor_test.sh	python3-stub	rewrite-from-outside		bash-retired
+tests/doctor_test.sh		rewrite-from-outside		bash-retired
 tests/dropped_lines_test.sh		rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside	its restore checks run the stored resume command as herdr would, whatever program it names	port-status
 tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-story
