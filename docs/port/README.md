@@ -26,6 +26,7 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
   The test finds every importer by the rule in its header: a `bin/lib` Python file, an inline site in `bin/` or `hooks/`, bash that runs the module's file, or a test that imports it or runs its file.
   It fails on an importer with no row, and on a row whose importer no longer imports.
   It also fails on a row whose module's file is gone, and on a module file with no row left.
+  A module that only Go compare tests still run has one row of kind `kept`, which names the story that deletes its file.
   A port that removes an importer deletes its row in the same PR.
   The PR that deletes a module's last row deletes its file too.
 - [swarm-names.tsv](swarm-names.tsv) lists every `SWARM_` name that a file under `bin/`, `hooks/`, `cmd/` or `internal/` names.

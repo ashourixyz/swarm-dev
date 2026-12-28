@@ -20,42 +20,7 @@ Each read makes the herdr calls bash's upgrade_state made, so the hunks below co
   The base tree still asks the stub, which says it has no answer on stderr, and the base, reading no state, skips the between-turns check's herdr list.
   So the base's stderr loses those lines and the head's calls:fg gains that list.
   Against a base whose stub still answers busy, the three fixtures are the same.
-
-## conductor_note_body stderr
-
-```diff
--stub swarm.sh: no answer for _upgrade-state conduct-e w:7
--stub swarm.sh: no answer for _upgrade-state conduct-e w:7
-```
-
-## conductor_note_body calls:fg
-
-```diff
- herdr agent list
- herdr agent list
- herdr agent list
- herdr agent list
- herdr agent list
-+herdr agent list
-```
-
-## ready_tell_body stderr
-
-```diff
--stub swarm.sh: no answer for _upgrade-state conduct-e w:7
--stub swarm.sh: no answer for _upgrade-state conduct-e w:7
-```
-
-## ready_tell_body calls:fg
-
-```diff
- herdr agent list
- herdr agent list
- herdr agent list
- herdr agent list
- herdr agent list
-+herdr agent list
-```
+  The stage run starts from v0.47.2, whose streams already match the head's, so this entry has no hunk for them.
 
 ## step_up_auto_partway calls:[bash <tree>/bin/swarm.sh _upgrade-state conduct-e w:5] herdr agent list
 
@@ -72,31 +37,6 @@ Each read makes the herdr calls bash's upgrade_state made, so the hunks below co
 ## step_up_auto_partway calls:fg
 
 ```diff
- herdr agent list
- herdr agent list
- herdr agent list
- herdr agent list
-+herdr agent list
-+herdr agent list
-```
-
-## story_note_body stderr
-
-```diff
--stub swarm.sh: no answer for _upgrade-state conduct-e w:7
--stub swarm.sh: no answer for _upgrade-state conduct-e w:7
--stub swarm.sh: no answer for _upgrade-state conduct-e w:7
--stub swarm.sh: no answer for _upgrade-state conduct-e w:7
-```
-
-## story_note_body calls:fg
-
-```diff
- herdr agent list
- herdr agent list
- herdr agent list
- herdr agent list
- herdr agent list
  herdr agent list
  herdr agent list
  herdr agent list

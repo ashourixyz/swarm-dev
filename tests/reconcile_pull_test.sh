@@ -42,15 +42,15 @@ check() { # <name> <want> <got>
 }
 has() { if grep -qF -- "$1" <<< "$2"; then echo yes; else echo "no, got: $2"; fi; }
 gone() { if [[ -e "$1" ]]; then echo there; else echo gone; fi; }
-# incidents <name> — the incident lines in <name>'s events.tsv as events_outcome reads them,
-# "outcome|k=v ..." (keys sorted), one per line.
+# incidents <name> — the incident lines in <name>'s events.tsv as "outcome|k=v ...", one per line: column 5
+# up to its first " ~~ ", then the fields after it, sorted.
 incidents() {
-  python3 -c 'import os, sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields, outcome
-rows = [l.rstrip("\n").split("\t") for l in open(sys.argv[2])] if os.path.exists(sys.argv[2]) else []
-for r in (r for r in rows if r[1] == "incident"):
-    print(outcome(r) + "|" + " ".join("%s=%s" % kv for kv in sorted(fields(r).items())))' \
-    "${SWARM%/*}/lib" "${ROOT}/$1/.swarm/events.tsv" | no_version
+  local events="${ROOT}/$1/.swarm/events.tsv" col tail
+  [[ -f "${events}" ]] || return 0
+  awk -F'\t' '$2 == "incident" { print $5 }' "${events}" | while IFS= read -r col; do
+    tail=""; [[ "${col}" != *" ~~ "* ]] || tail="$(tr ' ' '\n' <<< "${col#* ~~ }" | LC_ALL=C sort | paste -sd ' ' -)"
+    echo "${col%% ~~ *}|${tail}"
+  done | no_version
 }
 
 # gh answers pr view with the state ROOT/prs gives the URL, and repo view with o/r. api graphql

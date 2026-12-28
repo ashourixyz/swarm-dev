@@ -18,6 +18,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/project"
 	"github.com/redscaresu/swarm-dev/internal/release"
@@ -26,7 +27,8 @@ import (
 // agentsJSON holds AgentProjects' cases. Each want and warning was recorded from bin/lib/merge.sh's
 // agent_projects, with bin/swarm.sh's find_project and main_checkout, under bash 3.2 and python3 3.9,
 // over the fixture agentsBuild makes, with herdr stubbed to print the case's list or fail. A case with
-// a contradiction holds the Go's want, and says what the Python gave.
+// a contradiction holds the Go's want, and says what the Python gave. A case that names a restore data
+// file (a session d-...) has no recording, as the Python never read one.
 const agentsJSON = "testdata/agents.json"
 
 // agentsFixtureEnv, when set, names a folder TestAgentProjects builds the fixture in and keeps, with
@@ -45,6 +47,7 @@ type agentsData struct {
 	Projects []string         `json:"projects"` // folders under the root given a .claude/swarm/config
 	Dirs     []string         `json:"dirs"`     // folders under the root made with none
 	Wrappers []agentsWrapper  `json:"wrappers"` // the restore wrappers in the resume folder
+	Restores []agentsRestore  `json:"restores"` // and the restore data files there
 	Cases    []agentsTestCase `json:"cases"`
 }
 
@@ -54,6 +57,15 @@ type agentsWrapper struct {
 	Session string `json:"session"`
 	Text    string `json:"text"`
 	Latin1  bool   `json:"latin1"`
+}
+
+// agentsRestore is one restore data file, <session>.restore: agentenv.EncodeRestore's text for Project,
+// or Text as it is, or with Folder a folder of that name, which exists and cannot be read as a file.
+type agentsRestore struct {
+	Session string `json:"session"`
+	Project string `json:"project"`
+	Text    string `json:"text"`
+	Folder  bool   `json:"folder"`
 }
 
 // agentsTestCase is one run. herdr prints {"result": {"agents": <Agents>}}, or List in its place, or
@@ -158,7 +170,7 @@ func agentsKeepLists(t *testing.T, root string, cases []agentsTestCase) {
 	}
 }
 
-// agentsBuild makes the fixture under root: the testdata's projects, folders and wrappers; p1, a git
+// agentsBuild makes the fixture under root: the testdata's projects, folders, wrappers and data files; p1, a git
 // repo and a swarm project, with p1/sub/deep; p1-wt, a worktree of p1 with a config of its own;
 // gitonly, a git repo with no config, with gitonly/sub; and link, a symlink to p2/sub. git looks no
 // higher than root, and reads no config of the user's.
@@ -192,6 +204,9 @@ func agentsBuild(t *testing.T, root string, data agentsData) {
 		}
 		agentsWrite(t, root+"/resume/"+w.Session+".py", text)
 	}
+	for _, r := range data.Restores {
+		agentsWriteRestore(t, root, r)
+	}
 	for _, repo := range []string{"p1", "gitonly"} {
 		agentsMkdir(t, root+"/"+repo+"/sub")
 		agentsGit(t, root+"/"+repo, "init", "-q")
@@ -205,6 +220,26 @@ func agentsBuild(t *testing.T, root string, data agentsData) {
 	if err := os.Symlink(root+"/p2/sub", root+"/link"); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// agentsWriteRestore makes r's data file in root's resume folder.
+func agentsWriteRestore(t *testing.T, root string, r agentsRestore) {
+	t.Helper()
+	path := root + "/resume/" + r.Session + ".restore"
+	if r.Folder {
+		agentsMkdir(t, path)
+		return
+	}
+	text := []byte(agentsFill(root, r.Text))
+	if r.Project != "" {
+		var err error
+		text, err = agentenv.EncodeRestore(agentenv.RestoreData{Keep: []string{"HOME"}, Prefixes: []string{"LC_"},
+			Pane: []string{"HERDR_PANE_ID"}, Project: agentsFill(root, r.Project)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	agentsWrite(t, path, text)
 }
 
 // agentsConfig makes dir a swarm project: dir/.claude/swarm/config.
