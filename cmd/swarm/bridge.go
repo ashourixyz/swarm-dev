@@ -27,7 +27,7 @@ import (
 // public command still in bash, as optimise --file drives board-pr, runs it the same way through swarm.
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
 // (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
-// and waits on (bridgeChild). wait --lead's detached starts are to go through bridgeStart too. The waiter
+// and waits on (bridgeChild). wait --lead's detached starts go through bridgeStart too. The waiter
 // that closes a finished pane starts through bridgeOrphan.
 //
 // This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile). It goes when
