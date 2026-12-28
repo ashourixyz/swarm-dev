@@ -11,9 +11,8 @@ package main
 //	_review-lines                     lead_queue's review loop, the queue's holds on stdin
 //	_lead-pr-threads --wait <s>       the open story PRs' review-bot threads, once LEAD_PRS is written
 //
-// The lead's files are under the frame's project, at the paths bash gave them. What bash still holds
-// comes through the bridge: protected_holds and dropped_lines_what through _lead-reads. waiting_on_user's
-// merge rows come through next's wire (next_board.go).
+// The lead's files are under the frame's project, at the paths bash gave them. protected_holds is read in
+// this process (leadReadsHolds), and waiting_on_user's merge rows come through next's wire (next_board.go).
 
 import (
 	"errors"

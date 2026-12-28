@@ -8,8 +8,9 @@
 # FX_EXPECT line only when every check held and the entry said nothing on stderr.
 # gh is the script's own stub, first on PATH: `pr view` gives PR 7's head, and every other call fails. So
 # no call goes through diff_run.sh's shims, and a ci_gate read fails as an error, which reads as unread.
-# SWARMDEV_HOME names a stub plugin root whose bin/swarm.sh answers the bridge's reads (_lead-reads holds
-# and dropped-what, and the rows arm a base tree's binary asks) with fixed lines. Neither stub starts a program.
+# SWARMDEV_HOME names a stub plugin root whose bin/swarm.sh answers what an older tree's binary asks (_lead-reads
+# holds and dropped-what, _next-reads rows) with fixed lines; this tree's reads them in process, the hold off
+# story s's board-state file. Neither stub starts a program.
 # The real bridges keep their cover in tests/diff_fixtures_lead_prs.sh, which runs wait --lead.
 # A tree with no marker for the entry, such as one from before these entries, prints the FX_EXPECT line
 # alone. So both trees match, and the run shows only whether the head's entries start a program they must not.

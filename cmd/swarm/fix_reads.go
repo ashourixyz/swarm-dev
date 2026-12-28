@@ -103,7 +103,7 @@ func fixReadsMainKey(c *call) int {
 	return fixReadsPrint(c, fixReadsMainKeyName, []string{fixmain.MainKey(c.args[0], c.args[1])}, nil)
 }
 
-// fixReadsCIData is the _ci-data entry, CI output on stdin, which ci_data runs: CIData's text and a
+// fixReadsCIData is the _ci-data entry, CI output on stdin: CIData's text and a
 // newline, or nothing for an empty stdin. A stdin that cannot be read prints nothing and exits fixReadsFailed.
 func fixReadsCIData(c *call) int {
 	if len(c.args) != 0 {

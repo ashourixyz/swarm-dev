@@ -218,7 +218,7 @@ open_story_prs() {
 # base_branches entry GitHub has, or its default branch with the list empty, resolved once a run (LEAD_BASE_OF).
 # For each base it reads the head (within BASE_HEAD_WAIT) and that head's CI (ci_gate base, within
 # BASE_CI_WAIT), and writes `<owner/repo> <base> <sha> <verdict> <epoch> [<red checks>]`: green, red, pending
-# or unread, <epoch> when <sha> first read as <verdict>, and a red line's checks cut by ci_data. A line stands as
+# or unread, <epoch> when <sha> first read as <verdict>, and a red line's checks cut to be fit to quote. A line stands as
 # last read when its head or CI cannot be read, its red head reads red or pending again, or its repo's base or
 # name cannot be told; a green head is read again for two hours, then once the base moves. Each failed read
 # counts towards a warning on stderr at LEAD_PRS_WARN_AFTER passes in a row (LEAD_BASE_FAILS). On a concluded

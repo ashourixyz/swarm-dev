@@ -14,7 +14,7 @@ HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by def
 REPORT_SECONDS="${SWARM_REPORT_SECONDS:-30}"
 [[ "${REPORT_SECONDS}" =~ ^[1-9][0-9]*$ ]] || REPORT_SECONDS=30
 # shellcheck disable=SC2034 # read in bin/lib/lifecycle.sh
-BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases); cmd/swarm/fix_main.go keeps clear_red_main's copy, internal/merge/redbase.go merge's red base step's
+BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases); cmd/swarm/fix_main.go keeps _clear-red-main's copy, internal/merge/redbase.go merge's red base step's
 # shellcheck disable=SC2034 # binary_frame_exec (bin/lib/binary.sh) reads it
 MERGE_CI_SECONDS=1800   # how long merge waits for CI on the merge commit, and on a head it merged the base into, which the review brief quotes (binary_frame_exec hands it on; cmd/swarm/merge.go reads SWARM_MERGE_CI_SECONDS in its place, for tests)
 # shellcheck disable=SC2034 # binary_frame_exec (bin/lib/binary.sh) reads it
@@ -26,7 +26,7 @@ MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the 
 # absent there (HTTP 404), and pr_contents fails 1. Every other non-zero exit fails 2, binary_run's own
 # die (exit 1, no binary to run) included, so a reader that cannot run never reads as an absent file.
 # On a failure gh's error is on stderr and nothing is on stdout (gh prints the error's JSON body there).
-# With <wait>, the read stops after that many seconds (at least 1, as within) and fails 2, saying so on
+# With <wait>, the read stops after that many seconds (at least 1) and fails 2, saying so on
 # stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref; the
 # release check, the epic guard's merge reader, ci_gate's expected reads and the grant read in the binary have their own.
 pr_contents() {
@@ -95,10 +95,6 @@ merge_rule_stop() {
 # MERGE_RULE_MAY_START: _merge-rule stop's exit when a conductor may start (mergeRuleMayStart).
 MERGE_RULE_MAY_START=3
 
-# ci_data — CI output (log lines, check names) on stdin, made fit to quote in a story: the binary's
-# _ci-data (cmd/swarm/fix_reads.go, internal/fixmain's CIData). The code under test writes it.
-ci_data() { binary_run _ci-data; }
-
 # main_key <owner/repo> <base> — what a red main is logged and cleared under: the binary's _main-key
 # (cmd/swarm/fix_reads.go, internal/fixmain's MainKey).
 main_key() { binary_run _main-key "$1" "$2"; }
@@ -122,34 +118,6 @@ board_paths() {
   [[ ${BOARD_IN_REPO} == 1 ]] || return 0
   rel="$(board_rel)"
   printf '%s\n' "${rel}stories/" "${rel}epics/" "${rel}hld/" "${rel}Board.base" "${rel}.obsidian/" "${rel}retros/*.md"
-}
-
-# clear_red_main <key> <sha> <why> — CI is green at <sha> for <key>: the binary's _clear-red-main
-# (cmd/swarm/fix_main.go, internal/fixmain's ClearRed) logs main-green and retires <key>'s unstarted fixes,
-# under the fix-main lock _fix-main-story takes, when <sha> shows the key's red fixed. A CI read that fails clears nothing.
-clear_red_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _clear-red-main "$@"; }
-
-# within <seconds> <command>... — the command in its own process group, the group KILLed after
-# <seconds> (at least 1) with exit 142: gh, a Go program, ignores SIGALRM, and ci_gate's gh calls are
-# its children. Else the command's own status (128+N for a signal). <seconds> is often a deadline's time
-# left, below 0 once a read ran past it: -- keeps perl from taking -1 for a switch of its own (exit 25).
-# @<epoch> in place of <seconds> is a deadline to the millisecond, with no floor: under
-# a millisecond before it the command never runs, and within exits 142 at once. A HUP, INT or TERM to
-# within KILLs the command too, exiting 128+N: in a group of its own, it would run on with no alarm.
-within() {
-  perl -MTime::HiRes -e 'my $t = shift;
-    if ($t =~ s/^@//) { $t -= Time::HiRes::time(); exit 142 if $t < 0.001 } else { $t = 1 if $t < 1 }
-    defined(my $p = fork) or exit 127;
-    if (!$p) { setpgrp; exec @ARGV or exit 127 }
-    # The parent sets the group too, before the alarm: one that fires first would KILL no group.
-    # It fails harmlessly once the child has run exec, by then in its group. The KILL names the
-    # pid as well, for a signal that lands before either setpgrp.
-    setpgrp $p, $p;
-    my %n = (HUP => 1, INT => 2, TERM => 15);
-    for my $s (keys %n) { $SIG{$s} = sub { kill "KILL", -$p, $p; exit 128 + $n{$s} } }
-    $SIG{ALRM} = sub { kill "KILL", -$p, $p; exit 142 };
-    Time::HiRes::alarm($t); waitpid $p, 0;
-    exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' -- "$@"
 }
 
 # RATE_SAID: the reset rate_backoff last said a wait for, so a loop says each wait once.

@@ -63,11 +63,6 @@ echo "$*" >> "$LEADWAIT_ROOT/swarm.log"
 case "$1" in _fix-main|review-agent) kill -HUP $$; kill -INT $$; kill -QUIT $$ ;; esac
 [ "$1" != _fix-main ] || echo "fix-env $SWARM_PROJECT $SWARM_FIX_MAIN_LOG_SECONDS" >> "$LEADWAIT_ROOT/swarm.log"
 [ "$1" != review-agent ] || echo "restart-env $SWARM_PROJECT $SWARM_START_TRY" >> "$LEADWAIT_ROOT/swarm.log"
-case "$1 $2" in
-  "_lead-reads holds") [ ! -e "$LEADWAIT_ROOT/holds.fail" ] || exit 4 ;;
-  "_lead-reads review-pass") shift 2
-    while [ $# -gt 0 ]; do printf 'review-pass\t%s\t%s\t1\n' "$1" "$2"; shift 2; done ;;
-esac
 exit 0
 `
 

@@ -7,13 +7,11 @@
 # never run, its heading saying so. The last line names each cut or skipped read once, in order, as
 # the binary names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
 # Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
-# A HUP, INT or TERM to within, the bound on the read `swarm.sh _lead-reads claude-agents` makes, ends
-# the read under it too.
 # swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads as status does,
 # and never a read that finished in time.
 # The timing checks hold on a loaded machine: a cut is never early (an alarm cannot fire before its
 # time), and the first read takes 10 of the report's 24 s. A cut read's stub notes its start a moment
-# after within starts its clock, so the check wants the cut CUT_MARGIN s before a per-read limit would
+# after the read starts its clock, so the check wants the cut CUT_MARGIN s before a per-read limit would
 # make it: a read cut at the deadline can still be up to 6 s late.
 # shellcheck disable=SC2016 # the perl -e scripts are literal
 set -euo pipefail
@@ -118,7 +116,7 @@ noted() {
     print "0 0\n"' -- "$1" "${NOTE_WAIT}"
 }
 # gone <pid> — wait up to GONE_WAIT s for <pid> to end, polling every 20 ms, and print when it was seen
-# gone; 9999999999 when it outlives that, or no pid was noted. within reaps the read it KILLs at once.
+# gone; 9999999999 when it outlives that, or no pid was noted. The binary reaps the read it KILLs at once.
 GONE_WAIT=90
 gone() {
   perl -MTime::HiRes=time,sleep -e 'my ($p, $w) = @ARGV; my $end = time + $w;
@@ -173,30 +171,6 @@ Next: skipped (over ${REPORT_SECONDS} s)" "$(grep -E '^(Stacked|Waiting on you|N
 is "the skipped line names each skipped read once, in order" \
   "skipped (over ${REPORT_SECONDS} s): herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" "${cut_last}"
 is "the skipped line leaves no file behind" "" "$(files)"
-
-# --- A HUP, INT or TERM to within's perl KILLs the read under it, and within exits 128+N, which
-# _lead-reads claude-agents names in its die line. claude's stub is the read: it notes its pid, and
-# within's perl is its parent.
-# signalled <signal> <exit> — swarm.sh _lead-reads claude-agents 30, its perl sent <signal> once claude runs.
-signalled() {
-  local bg child="" parent rc=0 alive _
-  rm -f "${NOTES:?}"/*
-  # shellcheck disable=SC2016 # the read's own $$ and $1
-  merge_lib within 30 sh -c 'echo "$$ 0" > "$1"; exec sleep 30' sh "${NOTES}/read" &
-  bg=$!
-  read -r child _ <<< "$(noted "${NOTES}/read")"
-  parent="$(ps -o ppid= -p "${child}" 2>/dev/null | tr -d ' ')" || parent=""
-  [[ -z "${parent}" ]] || kill "-$1" "${parent}" 2>/dev/null || true
-  wait "${bg}" || rc=$?
-  # A KILLed read whose parent is gone is a zombie until it is reaped: give that a moment.
-  for _ in $(seq 1 50); do kill -0 "${child}" 2>/dev/null || break; sleep 0.1; done
-  alive="$(kill -0 "${child}" 2>/dev/null && echo yes || echo no)"
-  [[ "${child}" == 0 ]] || kill -KILL "${child}" 2>/dev/null || true
-  is "SIG$1 to within ends the read under it, exiting $2" "$2|no" "${rc}|${alive}"
-}
-signalled INT 130
-signalled TERM 143
-signalled HUP 129
 
 # --- status names a cut read for its program: herdr's for the program and its first two
 # words, claude's for one. claude's session list sleeps past the deadline and is cut, and the reads

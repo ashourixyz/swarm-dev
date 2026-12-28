@@ -725,48 +725,13 @@ costs_money() { local rc=0; (binary_run _reader costs-money "$1") || rc=$?; [[ $
 # it cannot read), which costs_money holds (fails closed).
 costs_value() { (binary_run _reader costs-value "$@") || graph_failed costs "$@"; }
 
-# prs_held <raw|-> <pr-url>... — for each PR, one line: why it waits for the user's merge, or nothing.
-# That is money_walk (money_why with raw) over the stories whose prs: lists it (pr_stories), or, when a
-# story cannot be read, that (fails closed). Every PR's stories go to one money_walk, so a loop over
-# many PRs starts the binary once. When the walk fails, or gives a PR no line, that PR is held with a why
-# that starts with its URL, as for a story that cannot be read: merge's money hold lifts only a why that starts
-# with a story's slug, under merge_costs = on, so a failed walk is never lifted.
-prs_held() {
-  local raw="" reply walk=() at=() said=() u s line i=0 j=0
-  [[ "$1" != raw ]] || raw=1
-  shift
-  for u in "$@"; do
-    if s="$(pr_stories "${u}")"; then walk+=("${s}"); at+=("${i}"); said[i]="${u} (no answer came for its stories' costs, so whether it costs money is unknown)"
-    else said[i]="${u} (a story on the board cannot be read, so whether it costs money is unknown)"; fi
-    i=$((i + 1))
-  done
-  if [[ ${#walk[@]} -gt 0 ]]; then
-    reply="$(if [[ -n "${raw}" ]]; then money_why "${walk[@]}"; else money_walk "${walk[@]}"; fi; echo "rc=$?")"
-    if [[ "${reply}" == *rc=0 ]]; then
-      reply="${reply%rc=0}"
-      while IFS= read -r line && [[ ${j} -lt ${#at[@]} ]]; do said[at[j]]="${line}"; j=$((j + 1)); done <<< "${reply%$'\n'}"
-    fi
-  fi
-  for ((j = 0; j < i; j++)); do
-    printf '%s\n' "${said[j]}"
-  done
-}
-
 # costs_lifted — true with merge = agent and merge_costs = on: swarm.sh merge merges a PR whose story,
 # or a story it stacks on, has a costs: line (merge's money hold), so no such PR waits on the user's merge. It
-# never lifts a story that cannot be read (prs_held), and with merge = human it lifts nothing.
+# never lifts a story that cannot be read, and with merge = human it lifts nothing.
 costs_lifted() {
   # shellcheck disable=SC2154 # assigned in another file
   [[ "${CFG_merge}" == agent && "${CFG_merge_costs}" == on ]]
 }
-
-# pr_stories <pr-url> — the slugs of the stories whose prs: (get_fm: their state file over their
-# front matter; split on spaces and commas) lists the PR in any spelling: owner and repo in any case,
-# the number with leading zeros. Fails when a story or its state file cannot be read. A story file
-# gone between the board's list and its read (a merge deleted it) is no such story: it lists the board
-# again, once, and reads it again; a story file on that list that is gone by its read fails. The
-# binary's _reader pr-stories reads it (cmd/swarm/reader_storyprs.go, the rules in internal/storyprs).
-pr_stories() { binary_run _reader pr-stories "$1"; }
 
 # stories_prs — "<slug> <prs: value>" for each story on the board (get_fm_or_gone), failing at the
 # first story it cannot read: with ITEM_GONE for one that is gone, else 1. The binary's _reader
@@ -882,32 +847,6 @@ protected_paths() { binary_run _reader protected "$@"; }
 # when merge = agent's hold lifts it. It exits non-zero when the filter could not run.
 protected_unlifted() { binary_run _reader unlifted; }
 
-# money_walk <slugs>... — for each list of slugs, one line: why their PRs wait for the user's merge, or
-# nothing: money_why, unless costs_lifted, when swarm.sh merge merges them and nothing waits.
-money_walk() { (binary_run _reader money-walk "$@") || { graph_failed money "$@"; return 1; }; }
-
-# money_why <slugs>... — for each list of slugs, one line: the first of these stories, or of the open
-# stories they depend on at any depth (a stacked PR carries its parents' commits), whose costs: holds
-# its merge (costs_money), and why, or nothing. Each list is one string, split on spaces and newlines.
-# Both fail when their form did, after graph_failed's hold lines, so prs_held can hold the PR itself.
-money_why() { (binary_run _reader money-why "$@") || { graph_failed money "$@"; return 1; }; }
-
-# protected_holds [urls] — `<PR URL> <what>` per PR that swarm.sh merge holds for the user under
-# protected_hold: <what> is the protected path it changes, or `unreadable: <why>` when its files could not
-# be read. It reads the protected: line in the board-state file of each story and epic on the board,
-# entries `<PR URL> <head> <epoch seconds> <what>` joined by " | ", and never the item files, which carry
-# no protected: line. An entry is stale, and left out, when the last heads pass of wait --lead
-# (lead_heads, LEAD_HELD) read the PR at another head and began after the hold: the builder pushed since,
-# so the hold says nothing about the new head. With no such pass, or a PR it could not read, the entry
-# stands. With urls, each entry's PR URL alone, stale or not. No gh call. The binary's
-# _reader protected-holds reads them (internal/next's ProtectedHolds, cmd/swarm/next_reads_rows.go).
-protected_holds() { binary_run _reader protected-holds "$@"; }
-
-# dropped_lines_what <what> — true when a protected: entry's <what> is the one swarm.sh merge records
-# for a PR whose own merge of the base dropped base lines: `dropped base lines: <n>, first <file>:
-# <text>`, or `dropped base lines unchecked: <why>` when the check could not run.
-dropped_lines_what() { [[ "$1" == "dropped base lines: "* || "$1" == "dropped base lines unchecked: "* ]]; }
-
 # waiting_on_user — one line per board item only the user can move: lead stories (not an escalated
 # one, which is the lead's), blocked and later items, draft epics, and PRs awaiting the user's merge. Shared by
 # next's gate and status. An HLD's open plan or finish PR (hld_pr_open) is one too, and so
@@ -932,9 +871,9 @@ waiting_on_user() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="$
 # each reader runs it in a subshell of its own, so a die ends only that, and then gives the answer that
 # holds the most back (graph_failed): open, a hold, unreadable, never done or free.
 
-# graph_failed <deps|parents|money|costs> <arg>... — a graph reader's answer, one line per argument,
+# graph_failed <deps|parents|costs> <arg>... — a graph reader's answer, one line per argument,
 # when its form failed: each list of slugs still open (deps); each story's depends_on and stacked_on
-# slugs (parents, item_deps); a hold for each list that names a story (money); unreadable (costs). It
+# slugs (parents, item_deps); unreadable (costs). It
 # fails when a story's deps cannot be read either (parents): no answer holds more back than that.
 graph_failed() {
   local kind="$1" a d rc=0
@@ -945,7 +884,6 @@ graph_failed() {
       # Its deps as the snapshot holds them, or read now; when that fails too, the line is empty and
       # the status says so, so open_parents fails and its callers hold.
       parents) d="$(item_deps "${a}")" || rc=1; printf '%s\n' "${d}" ;;
-      money) if [[ -n "${a//[[:space:]]/}" ]]; then echo "${a//$'\n'/ } (their costs could not be read, so whether they cost money is unknown)"; else echo; fi ;;
       costs) echo unreadable ;;
     esac
   done

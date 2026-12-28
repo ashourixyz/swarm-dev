@@ -14,7 +14,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
 )
 
-// protected-holds is the form bash's protected_holds runs.
+// protected-holds is bash's protected_holds, which the lead's queue reads in process (leadReadsHolds).
 const (
 	nextReadsRowsHoldsForm = "protected-holds"
 	nextReadsRowsURLs      = "urls"  // protected-holds' one argument: each hold's PR URL alone
