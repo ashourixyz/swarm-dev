@@ -213,7 +213,7 @@ CR_BODY_FINDING="- [P2] the body's one finding — bin/a.sh:1"
 # shellcheck disable=SC2016 # the inner bash expands $1 to $6
 fx_codex_review_body() {
   local p bin
-  mkdir -p "${ROOT}/body/docs" "${ROOT}/body-bin"
+  mkdir -p "${ROOT}/body/docs" "${ROOT}/body/.swarm" "${ROOT}/body-bin"
   p="$(cd "${ROOT}/body" && pwd -P)"
   { echo '#!/bin/bash'; printf 'printf "%%s\\n" "Review comment:" %q\n' "${CR_BODY_FINDING}"; } > "${ROOT}/body-bin/codex"
   chmod +x "${ROOT}/body-bin/codex"
@@ -224,10 +224,10 @@ fx_codex_review_body() {
   fi
   bin="$(moved_bin)"
   FX_CMD=(bash -c 'export PATH="$1:${PATH}" SWARMDEV_HOME="$3" SWARMDEV_PROJECT="$4" SWARMDEV_BOARD="$4/docs" \
-      SWARMDEV_FIELDS_FILE="$4/fields" SWARMDEV_DISPATCHED=1 SWARMDEV_EVENTS_LOG="$4/events.tsv" \
+      SWARMDEV_FIELDS_FILE="$4/fields" SWARMDEV_DISPATCHED=1 SWARMDEV_EVENTS_LOG="$4/.swarm/events.tsv" \
       SWARMDEV_AGENT_NAME_MAX=32 SWARMDEV_CFG_codex_minutes=10
     out="$("$2" codex-review main)" || exit 1
-    f=""; for kept in "$4/fields" "$4/events.tsv"; do
+    f=""; for kept in "$4/fields" "$4/.swarm/events.tsv"; do
       [[ ! -e "${kept}" ]] || while IFS= read -r l; do f+="${l} "; done < "${kept}"; rm -f "${kept}"
     done
     [[ "${out}" == *"$6"* && "${f}" == *"codex=reviewed findings=1 "* ]] || exit 1
