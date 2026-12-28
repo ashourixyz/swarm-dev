@@ -10,11 +10,11 @@ import (
 const isBuilderNo = 1
 
 func init() {
-	// bash's is_builder (bin/lib/agents.sh) runs it in place of its awk over agents.tsv.
+	// No bash runs it: the prompt: lines run it in process (leadReadsManualSlug).
 	register("_is-builder", entry{needsFrame: true, run: isBuilder})
 }
 
-// isBuilder is the _is-builder entry, which bash's is_builder runs as `binary_run _is-builder <name>`.
+// isBuilder is the _is-builder entry, `_is-builder <name>`, bash's is_builder.
 // It exits 0 when the role on <name>'s newest line of the frame's agents.tsv (AGENTS_LOG) is one of
 // the frame's BUILDER_ROLES (waitagent.IsBuilder), and isBuilderNo otherwise: with no line for <name>,
 // and with no agents.tsv or one that cannot be read, as the awk's failure was. It prints nothing and

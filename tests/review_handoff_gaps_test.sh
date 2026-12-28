@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # review_handoff_gaps_test.sh — every way a review agent stops reaches an owner, and a new head is never
-# left unreviewed (bin/lib/build.sh's review_rule and story_conductor, reviewagent's Start and AtHead;
+# left unreviewed (bin/lib/build.sh's review_rule, the binary's _story-conductor, reviewagent's Start and AtHead;
 # the review brief, internal/brief's ReviewBrief and its pass step Handoff; cmd/swarm/lead_plans.go's _stop-lines):
 # 1. a stop on a moved head sends the conductor a stop note, and the conductor starts a new review on it;
 #    merge's held: refusal sends none, but a passed on note the conductor acts on as a held: stop note;
@@ -23,8 +23,8 @@
 # The review agent's brief, its hand-off and its round line are read from swarm.sh _review-brief, and its
 # start, its refusals and --next from swarm.sh review-agent, each run from outside (sw) with gh, herdr,
 # claude and sleep stubs on PATH, s1's repo svc and its worktree real ones, and so is the held review
-# of section 4; the conductor's brief is the one `swarm.sh conduct e` writes. story_conductor, review_rule
-# and finding_rule are still called through the lib harness.
+# of section 4; the conductor's brief is the one `swarm.sh conduct e` writes, and a
+# stop note's conductor by swarm.sh _story-conductor. review_rule and finding_rule are still called through the lib harness.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -364,15 +364,15 @@ check "4 the new head after the parent's merge gets its review" yes \
 # --- 5. A fix-main story's stop note goes to the conductor that started its build.
 : > "${P}/.swarm/events.tsv"
 check "5 with no start on record, a story with no epic goes to the backlog conductor" yes \
-  "$(lib 'c="$(story_conductor fix-main-abc1234)"; [[ "${c}" == "$(conductor_name backlog)" ]] && echo yes || echo "no: ${c}"')"
+  "$(lib 'c="$(binary_run _story-conductor fix-main-abc1234)"; [[ "${c}" == "$(conductor_name backlog)" ]] && echo yes || echo "no: ${c}"')"
 # The epic's conductor, in pane w:p3 by its tab record, ran swarm.sh story for it.
 echo "w:p3 conduct-e" > "${P}/.swarm/state/conduct-tab"
 printf '2026-10-28T10:00:00Z\tstory\tfix-main-abc1234\tw:p3\tok\n' > "${P}/.swarm/events.tsv"
-check "5 story_conductor names the conductor that started the build" conduct-e "$(lib 'story_conductor fix-main-abc1234')"
+check "5 _story-conductor names the conductor that started the build" conduct-e "$(sw "" _story-conductor fix-main-abc1234)"
 fbrief="$(flat "$(rbrief "" fix-main-abc1234 "${P}/.swarm/reviews/fix-main-abc1234.md" 1)")"
 check "5 the review brief tells that conductor its stop note" yes \
   "$(has 'tell conduct-e note '"${P}"'/.swarm/reviews/fix-main-abc1234.stop.md`' "${fbrief}")"
-check "5 an epic story's stop note still goes to its epic's conductor" conduct-e "$(lib 'story_conductor s1')"
+check "5 an epic story's stop note still goes to its epic's conductor" conduct-e "$(sw "" _story-conductor s1)"
 rm -f "${P}/.swarm/state/conduct-tab"; : > "${P}/.swarm/events.tsv"
 
 # --- 6. wait --lead: a stopped: line for a stop note, told to a running conductor or not.

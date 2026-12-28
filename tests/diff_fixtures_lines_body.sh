@@ -5,8 +5,7 @@
 # tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for it. It runs the tree's binary straight,
 # with the frame the tree's swarm.sh hands those entries, never through swarm.sh, whose own start runs awk
 # (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub plugin root whose swarm.sh answers
-# _lead-reads and _lead-starts with fixed lines, starts no program, and fails every other call on stderr:
-# none of the three entries asks bash anything. The body runs each entry on non-empty work, checks its exit,
+# _lead-starts with a fixed line, starts no program, and fails every other call on stderr: none of the three entries asks bash anything. The body runs each entry on non-empty work, checks its exit,
 # what it printed and the restack files it leaves, then prints LAL_DONE, which its FX_EXPECT names. A tree
 # with no marker for an entry (bin/ported/<entry>) prints LAL_DONE alone, so a --base run against a tree
 # from before the switch matches; tests/diff_fixtures_lead_stuck.sh compares the real lines through
@@ -111,7 +110,6 @@ lal_project() {
     printf '+ o/r lal-q %s %s MERGEABLE green %s\n' "${LAL_URL3}" "${LAL_H3}" "${LAL_AT}"; } > "${W}/.swarm/lead/prs"
   # shellcheck disable=SC2016 # the stub's own $1, $2 and $*
   printf '%s\n' 'case "$1" in' \
-    '  _lead-reads) printf "lead-reads\tstub\n"; exit 0 ;;' \
     '  _lead-starts) printf "lead-starts\tstub\n"; exit 0 ;;' \
     'esac' \
     'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1' > "${ROOT}/stub-home/bin/swarm.sh"

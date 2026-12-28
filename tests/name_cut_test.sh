@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # name_cut_test.sh — herdr lists an agent by its name cut at 32 characters (agent_name), and close
-# maps a cut back to a full name only through cut_record: the one name the records hold under it (tab
+# maps a cut back to a full name only through cutRecord (internal/closepanes): the one name the records hold under it (tab
 # records' pane names, briefs, stories). Names that share their first 32 characters share the cut,
 # so the checks have two: closing one never closes the other's pane, a tab close names a story from
 # the cut only when it is the one name there (live_agents), and closing a conductor by a cut two
 # epics' briefs share takes neither epic, says so, and is refused while herdr lists it live (close_epic). Those
-# checks fail with cut_record swapped for a prefix match, which takes the first name under the cut.
+# checks fail with cutRecord swapped for a prefix match, which takes the first name under the cut.
 # The rest pin what an exact match leaves open: own_pane never maps a long name to a pane by herdr's
 # cut, and the one name under a cut counts only as a story's in a tab close or a conductor's in
 # close_epic. close by the cut of one recorded name alone, not a conductor's, closes that name and
 # logs its close under it, and by a cut two recorded names share is refused, naming both (close_cut). The backlog conductor's 32-character name (conductor_name backlog, no record under it)
 # still closes the backlog's tab, and a codex brief copy in .swarm/state (brief-<name>.md) is no tab
 # record, so a pane-shaped line in it puts no name under a cut, while a tab record named brief-<x>,
-# with no dot, still is one (cut_names). herdr is a stub on PATH: it lists the tabs in ${ROOT}/tabs ("<id> <label>"), the agents
+# with no dot, still is one (CutNames). herdr is a stub on PATH: it lists the tabs in ${ROOT}/tabs ("<id> <label>"), the agents
 # in ${ROOT}/agents ("<name> <pane> [status]", idle by default) and the panes in ${ROOT}/panes ("<pane>
 # <tab>"), and records each tab close in ${ROOT}/tabs-closed and each pane close in
 # ${ROOT}/panes-closed. gh is a stub too: pr list gives the heads of ${ROOT}/prs.json's open PRs, or

@@ -58,8 +58,7 @@ esac
 // leadWaitTestSwarm is the plugin root's swarm.sh, which the bridges run: the rows read gives each file's
 // rows from rows/<file's name>, a _fix-main run logs its two variables too, and so does a review-agent run, each
 // only once it has sent itself HUP, INT and QUIT, so only a run that started with all three ignored, as
-// bash's nohup ... & started it, logs them; the holds read answers none (exiting 4 while holds.fail exists),
-// review-pass answers no pass, and every other call answers nothing. Each call is logged to swarm.log.
+// bash's nohup ... & started it, logs them; every other call answers nothing. Each call is logged to swarm.log.
 const leadWaitTestSwarm = `#!/bin/bash
 echo "$*" >> "$LEADWAIT_ROOT/swarm.log"
 case "$1" in _fix-main|review-agent) kill -HUP $$; kill -INT $$; kill -QUIT $$ ;; esac
@@ -68,9 +67,6 @@ case "$1" in _fix-main|review-agent) kill -HUP $$; kill -INT $$; kill -QUIT $$ ;
 case "$1 $2" in
   "_next-reads rows") shift 2; [ "$1" != --holds ] || shift 2
     for f in "$@"; do printf 'item\t%s\n' "$f"; cat "$LEADWAIT_ROOT/rows/${f##*/}" 2>/dev/null; done ;;
-  "_lead-reads holds") [ ! -e "$LEADWAIT_ROOT/holds.fail" ] || exit 4 ;;
-  "_lead-reads review-pass") shift 2
-    while [ $# -gt 0 ]; do printf 'review-pass\t%s\t%s\t1\n' "$1" "$2"; shift 2; done ;;
 esac
 exit 0
 `
@@ -374,10 +370,14 @@ func TestLeadWaitQueueFaultKeepsSeen(t *testing.T) {
 	}
 	seen := f.read(".swarm/lead/seen")
 	f.story(t, "x", "status: ready\nheld_for: paused\n")
-	f.write(t, "holds.fail", "")
+	state := f.path(".swarm/board-state/stories/c")
+	leadReadsTestLock(t, state)
 	code, out, errs := f.run(t, nil, "0")
-	if code != 4 || out != "wait-failed: exit 4, exit: swarm.sh wait --lead\n" {
-		t.Errorf("a poll whose holds read fails with 4: code %d, stdout %q, stderr %q; want 4 and the wait-failed: line", code, out, errs)
+	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "protected_holds exited 1") {
+		t.Errorf("a poll whose holds read fails: code %d, stdout %q, stderr %q; want 1, the wait-failed: line and why", code, out, errs)
+	}
+	if err := os.Chmod(state, 0o644); err != nil {
+		t.Fatal(err)
 	}
 	if got := f.read(".swarm/lead/seen"); got != seen {
 		t.Errorf("seen after the failed queue = %q, want the last good poll's %q", got, seen)

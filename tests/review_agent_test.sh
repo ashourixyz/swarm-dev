@@ -412,7 +412,7 @@ check "each wait for a fix uses --past: after findings, after a wording nudge, a
   "$(has "Once the findings are sent, wait for the fix with \`${sw} wait --stall --past <HEAD before the tell> s1\`" "${flat}")|$(has "once the nudge is sent, wait for the fix with \`${sw} wait --stall --past <HEAD before the tell> s1\`" "${flat}")|$(has "After each nudge, wait for the builder's fix with \`${sw} wait --stall --past <HEAD before the tell> s1\`" "${flat}")|$(has "Otherwise the builder has the tell: wait for its fix with \`${sw} wait --stall --past <HEAD before the delivery> s1\`" "${flat}")|$(has "the builder is still at work: wait for its fix with \`${sw} wait --stall --past <the head the green step ran on> s1\`, as above, then follow again from the green step." "${flat}")"
 check "guard_rule's waits list names the --past form" "yes" \
   "$(has "Wait with \`${sw} wait --stall <slug>\`, for a fix \`${sw} wait --stall --past <sha> <slug>\`, \`${sw} wait-pr <PR URL>\`" "${flat}")"
-# The review file is read as a finished review of its head the moment it exists (review_pass, the
+# The review file is read as a finished review of its head the moment it exists (_review-pass, the
 # conductor's wait review-<slug>): a round with findings to fix goes to the round file, which the builder
 # is told, and the review file is written only on a pass or a stop, whose file has no ## Findings.
 check "the brief writes the review file only on a pass or a stop, tells the round file, never the review file, a stop file has head: and stopped: lines, and declines the builder gives reasons for can pass the round" "yes|yes|yes|yes|0" \
@@ -1322,17 +1322,17 @@ m_start() {
 }
 # flow_after <head> — the flow log from its last move line on, with <head> as H2 and the first head as H1.
 flow_after() { awk '/^moved$/ { n = 0; delete l; next } { l[++n] = $0 } END { for (i = 1; i <= n; i++) print l[i] }' "${FLOWLOG}" | sed -e "s/$1/H2/g" -e "s/${HEAD_SHA}/H1/g" | awk '!s[$0]++' | paste -sd'|' -; }
-# no_pass_on_h1 <slug> — "none" when <slug>'s review file is no pass of the first head as review_pass
+# no_pass_on_h1 <slug> — "none" when <slug>'s review file is no pass of the first head as _review-pass
 # (watch's and next's test) reads it, "a pass of H1" when it is. Its libraries load only with set +u.
-# binary.sh, die and the settings are binary_run's frame, as swarm.sh sets it, for review_pass's
-# _review-pass entry; EVENTS_LOG is the project's, which the entry's base reads take.
+# binary.sh, die and the settings are binary_run's frame, as swarm.sh sets it, for the _review-pass
+# entry; EVENTS_LOG is the project's, which the entry's base reads take.
 # shellcheck disable=SC1090 # swarm.sh's libraries, in this subshell alone
 # shellcheck disable=SC2034,SC2329 # the frame's names and functions, which the sourced binary_run reads
 no_pass_on_h1() {
   (set +u; BOARD="${b}"; PROJECT_DIR="${p}"; for f in build merge board binary; do . "${SWARM%/*}/lib/${f}.sh"; done
    SWARM_HOME="${SWARM%/bin/swarm.sh}"; EVENTS_LOG="${p}/.swarm/events.tsv"
    die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-   if review_pass "$1" "${HEAD_SHA}"; then echo "a pass of H1"; else echo none; fi)
+   if binary_run _review-pass "$1" "${HEAD_SHA}"; then echo "a pass of H1"; else echo none; fi)
 }
 # reviews_of <slug> — the ok review lines events.tsv has for <slug>: each one a story put in review.
 reviews_of() { awk -F'\t' -v s="$1" '$2 == "review" && $3 == s && $5 ~ /^ok/' "${p}/.swarm/events.tsv" | wc -l | tr -d ' '; }
@@ -1385,7 +1385,7 @@ check "site 3: the pass of the first head is aside before the green step, then t
 git -C "${ROOT}/svc" remote set-url origin "${ROOT}/svc.git"
 
 # --- review --head on a head past the reviewed one (internal/review's Heads, base_merges_only): a head that adds only
-# git's own clean merges of the base takes the pass, with a base-accepted line review_pass follows; a
+# git's own clean merges of the base takes the pass, with a base-accepted line _review-pass follows; a
 # merge with an edit of its own, or a commit of the PR's own, is refused as a moved head, as before.
 # The svc clone's origin moves to ${ROOT}/o/svc.git, so its URL ends in o/svc, the PR's repo; W pushes
 # main there and each case's head to refs/pull/15/head, the ref base_merges_only fetches.
@@ -1424,12 +1424,12 @@ h3_at() {
 }
 # review_h3 — review h3 --head REV PRC, as a review agent runs it: output, then rc:<exit>.
 review_h3() { (cd "${ROOT}/svc" && env -u SWARM_PROJECT SWARM_PROJECT="${p}" PATH="${MGH}:${STUB_BIN}:${PATH}" bash "${SWARM}" review h3 --head "${REV}" "${PRC}" 2>&1; echo "rc:$?"); }
-# h3_pass <sha> — whether review_pass counts <sha> as reviewed for h3, as the lead's unmerged: line reads it:
-# through swarm.sh _lead-reads review-pass, whose frame the binary's base reads that review_pass runs need.
+# h3_pass <sha> — whether <sha> counts as reviewed for h3, by swarm.sh _review-pass, the rule the lead's
+# unmerged: line reads in process.
 h3_pass() {
-  local out
-  out="$(cd "${ROOT}/svc" && env -u SWARM_PROJECT SWARM_PROJECT="${p}" PATH="${MGH}:${STUB_BIN}:${PATH}" bash "${SWARM}" _lead-reads review-pass h3 "$1" 2>&1)"
-  if [[ "${out}" == "review-pass"$'\t'"h3"$'\t'"$1"$'\t'"0" ]]; then echo pass; else echo none; fi
+  if (cd "${ROOT}/svc" && env -u SWARM_PROJECT SWARM_PROJECT="${p}" PATH="${MGH}:${STUB_BIN}:${PATH}" bash "${SWARM}" _review-pass h3 "$1" >/dev/null 2>&1); then
+    echo pass
+  else echo none; fi
 }
 accepted_lines() { awk -F'\t' '$2 == "base-accepted" && $3 == "h3" { sub(/ ~~ .*/, "", $5); print $5 }' "${p}/.swarm/events.tsv"; }
 "${GIT[@]}" -C "${W}" checkout -q -b story/h3; REV="$(wc3 h3.txt one)"

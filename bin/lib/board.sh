@@ -789,11 +789,6 @@ costs_money() { local rc=0; (binary_run _reader costs-money "$1") || rc=$?; [[ $
 # it cannot read), which costs_money holds (fails closed).
 costs_value() { (binary_run _reader costs-value "$@") || graph_failed costs "$@"; }
 
-# pr_held <pr-url> [raw] — why the PR waits for the user's merge, or nothing: prs_held for that one PR.
-# With raw, money_why's walk, which costs_lifted does not empty: the read merge's money hold takes in Go
-# (cmd/swarm/merge_reads.go's heldRaw), which says what it lifts.
-pr_held() { if [[ -n "${2:-}" ]]; then prs_held raw "$1"; else prs_held - "$1"; fi; }
-
 # prs_held <raw|-> <pr-url>... — for each PR, one line: why it waits for the user's merge, or nothing.
 # That is money_walk (money_why with raw) over the stories whose prs: lists it (pr_stories), or, when a
 # story cannot be read, that (fails closed). Every PR's stories go to one money_walk, so a loop over
@@ -823,7 +818,7 @@ prs_held() {
 
 # costs_lifted — true with merge = agent and merge_costs = on: swarm.sh merge merges a PR whose story,
 # or a story it stacks on, has a costs: line (merge's money hold), so no such PR waits on the user's merge. It
-# never lifts a story that cannot be read (pr_held), and with merge = human it lifts nothing.
+# never lifts a story that cannot be read (prs_held), and with merge = human it lifts nothing.
 costs_lifted() {
   # shellcheck disable=SC2154 # assigned in another file
   [[ "${CFG_merge}" == agent && "${CFG_merge_costs}" == on ]]
@@ -962,7 +957,7 @@ money_walk() { (binary_run _reader money-walk "$@") || { graph_failed money "$@"
 money_why() { (binary_run _reader money-why "$@") || { graph_failed money "$@"; return 1; }; }
 
 # costs_tag <item-file> — " (costs money)" when a PR the item lists waits for the user's merge
-# (pr_held), else nothing: costs_tags for that one item.
+# (prs_held), else nothing: costs_tags for that one item.
 costs_tag() { local t; t="$(costs_tags "$1")"; printf '%s' "${t}"; }
 
 # costs_tags <item-file>... — for each item, one line: costs_tag's tag. Every PR of every item goes to
@@ -986,22 +981,6 @@ costs_tags() {
   done
 }
 
-# protected_holds [urls] — `<PR URL> <what>` per PR that swarm.sh merge holds for the user under
-# protected_hold: <what> is the protected path it changes, or `unreadable: <why>` when its files could not
-# be read. It reads the protected: line in the board-state file of each story and epic on the board,
-# entries `<PR URL> <head> <epoch seconds> <what>` joined by " | ", and never the item files, which carry
-# no protected: line. An entry is stale, and left out, when the last heads pass of wait --lead
-# (lead_heads, LEAD_HELD) read the PR at another head and began after the hold: the builder pushed since,
-# so the hold says nothing about the new head. With no such pass, or a PR it could not read, the entry
-# stands. With urls, each entry's PR URL alone, stale or not. No gh call. The binary's
-# _reader protected-holds reads them (internal/next's ProtectedHolds, cmd/swarm/next_reads_rows.go).
-protected_holds() { binary_run _reader protected-holds "$@"; }
-
-# dropped_lines_what <what> — true when a protected: entry's <what> is the one swarm.sh merge records
-# for a PR whose own merge of the base dropped base lines: `dropped base lines: <n>, first <file>:
-# <text>`, or `dropped base lines unchecked: <why>` when the check could not run.
-dropped_lines_what() { [[ "$1" == "dropped base lines: "* || "$1" == "dropped base lines unchecked: "* ]]; }
-
 # waiting_on_user — one line per board item only the user can move: lead stories (not an escalated
 # one, which is the lead's), blocked and later items, draft epics, and PRs awaiting the user's merge. Shared by
 # next's gate and status. An HLD's open plan or finish PR (hld_pr_open) is one too, and so
@@ -1011,7 +990,7 @@ dropped_lines_what() { [[ "$1" == "dropped base lines: "* || "$1" == "dropped ba
 # would let go active with no agreement (draft_lead_why) is `draft epic: <slug>, the lead sets it active
 # (<why>)`, never with /epic either: the lead sets it active in a board PR. Each stage board PR's worktree
 # is a `stage PR awaiting merge: v<T>` line, until board-pr done removes it. [holds]
-# is protected_holds' output when the caller has read it already, so its rows and its own lines agree.
+# is _reader protected-holds' output when the caller has read it already, so its rows and its own lines agree.
 # A blocked story with no reason (its read failed) is `blocked: <slug> (why it waits could not be
 # read)`, never an empty reason. The binary's _next-form waiting-on-user (internal/next's
 # WaitingOnUser) reads the board, and asks bash's _next-reads rows for the review items' merge rows,
@@ -1144,11 +1123,6 @@ open_deps() { (binary_run _reader open-deps "$@") || graph_failed deps "$@"; }
 # reason is never empty, and a form that fails prints none: waiting_on_user, its one caller, then says
 # for each story that why it waits could not be read.
 blocked_why() { binary_run _reader blocked-why "$@"; }
-
-# build_exists <repo-dir> <slug> — true while a story's build is there: its worktree, story/<slug>, or
-# origin/story/<slug> as the last fetch left it (the binary's _reader build-exists). A show-ref past the binary's unblock bound counts as no branch, as one
-# that fails does.
-build_exists() { binary_run _reader build-exists "$1" "$2"; }
 
 # open_parents <story>... — for each story, one line: its depends_on slugs (story_deps) that are
 # stories still on the board and not done, space-separated: the parents a stacked story starts on, and

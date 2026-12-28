@@ -3,7 +3,7 @@
 # (key_reds, red_mains and main_red) and the helpers CI output goes through (main_key, ci_data and
 # red_names_only), all in bin/lib/merge.sh, which run the binary's _key-reds, _red-mains, _main-red,
 # _main-key, _ci-data and _red-names-only (cmd/swarm/fix_reads.go). fx_fix_reads_body sources each tree's own
-# bin/lib and calls the six functions, so a tree whose functions are still bash is compared on every case, and
+# bin/lib and calls the six functions (red_names_only is the binary's entry alone in a tree without the function), so a tree whose functions are still bash is compared on every case, and
 # tests/nopy_test.sh runs the binary_run lines themselves. It never runs swarm.sh, whose own start runs awk.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what
 # a fixture sets.
@@ -34,6 +34,7 @@ r1=1111111111111111111111111111111111111111; r2=22222222222222222222222222222222
 s1=3333333333333333333333333333333333333333; s2=4444444444444444444444444444444444444444
 t1=5555555555555555555555555555555555555555; nl="
 "
+declare -F red_names_only > /dev/null || red_names_only() { binary_run _red-names-only "$1"; }
 want "every red of a key" "${r1}${nl}${r2}" key_reds "o/r main"
 want "the live reds of a key" "${r2}" key_reds "o/r main" live
 want "a key with no red" "" key_reds "o/none main" live

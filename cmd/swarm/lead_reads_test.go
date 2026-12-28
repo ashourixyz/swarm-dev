@@ -1,8 +1,7 @@
 package main
 
-// These tests hand each _lead-reads func a stub runner, which records what it was asked and prints a
-// canned answer, and check the parse and every refusal. One test runs the real arm (bin/swarm.sh's
-// _lead-reads) on a fixture project, so the stubs' records are the ones bash prints.
+// These tests run each lead read on a fixture project of its own files, with claude and herdr stubs first
+// on PATH, and check its answer and that a read that fails, or hangs past its bound, is an error naming it.
 
 import (
 	"bytes"
@@ -10,10 +9,16 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
+	"os/signal"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
 // leadReadsStub is a runner that records the args and stdin of its one run, prints out and exits code.
@@ -37,283 +42,241 @@ func (s *leadReadsStub) run(stdin io.Reader, stdout io.Writer, args ...string) i
 	return s.code
 }
 
-// If a func misparses a record, asks the arm with the wrong args or stdin, or drops an answer, this goes red.
-func TestLeadReadsParse(t *testing.T) {
-	s := &leadReadsStub{out: "hold\thttps://g/o/r/pull/8 .github/workflows/ci.yml\nhold\thttps://g/o/r/pull/9 dropped base lines: 2, first a.sh: x\n"}
-	holds, err := leadReadsHolds(s.run)
-	want := []leadReadsHeld{{"https://g/o/r/pull/8", ".github/workflows/ci.yml"}, {"https://g/o/r/pull/9", "dropped base lines: 2, first a.sh: x"}}
-	if err != nil || !slices.Equal(holds, want) || !slices.Equal(s.args, []string{"holds"}) {
-		t.Errorf("holds %+v, %v, args %q; want %+v", holds, err, s.args, want)
-	}
+// leadReadsTestURL is the PR of the fixtures below.
+const leadReadsTestURL = "https://github.com/o/svc/pull/8"
 
-	s = &leadReadsStub{out: "dropped-what\t0\ndropped-what\t1\n"}
-	dw, err := leadReadsDroppedWhat(s.run, []string{"dropped base lines: 2", "a.sh"})
-	if err != nil || !slices.Equal(dw, []bool{true, false}) || !slices.Equal(s.args, []string{"dropped-what", "dropped base lines: 2", "a.sh"}) {
-		t.Errorf("dropped-what %v, %v, args %q", dw, err, s.args)
-	}
-
-	s = &leadReadsStub{out: "review-pass\ts1\th1\t0\nreview-pass\ts2\th2\t1\n"}
-	rp, err := leadReadsReviewPass(s.run, []leadReadsPair{{"s1", "h1"}, {"s2", "h2"}})
-	if err != nil || !slices.Equal(rp, []bool{true, false}) || !slices.Equal(s.args, []string{"review-pass", "s1", "h1", "s2", "h2"}) {
-		t.Errorf("review-pass %v, %v, args %q", rp, err, s.args)
-	}
-
-	s = &leadReadsStub{out: "conductor\ts1\tconduct-e\nconductor\ts2\tconduct-backlog-p\n"}
-	cs, err := leadReadsConductor(s.run, []string{"s1", "s2"})
-	if err != nil || !slices.Equal(cs, []string{"conduct-e", "conduct-backlog-p"}) || !slices.Equal(s.args, []string{"conductor", "s1", "s2"}) {
-		t.Errorf("conductor %q, %v, args %q", cs, err, s.args)
-	}
-
-	s = &leadReadsStub{out: "label-record\t/s/ce\t0\nlabel-record\t/s/ce-foo\t1\n"}
-	lr, err := leadReadsLabelRecord(s.run, "ce", []string{"/s/ce", "/s/ce-foo"})
-	if err != nil || !slices.Equal(lr, []bool{true, false}) || !slices.Equal(s.args, []string{"label-record", "ce", "/s/ce", "/s/ce-foo"}) {
-		t.Errorf("label-record %v, %v, args %q", lr, err, s.args)
-	}
-
-	s = &leadReadsStub{out: "red-checks\ttest (failure)\nred-checks\t\n"}
-	rc, err := leadReadsRedChecks(s.run, []string{"test (failure) https://u", ""})
-	if err != nil || !slices.Equal(rc, []string{"test (failure)", ""}) || !slices.Equal(s.args, []string{"red-checks"}) || s.stdin != "test (failure) https://u\n\n" {
-		t.Errorf("red-checks %q, %v, args %q, stdin %q", rc, err, s.args, s.stdin)
-	}
-
-	s = &leadReadsStub{out: "ci-data\txyz\n"}
-	cd, err := leadReadsCIData(s.run, []string{"x\x01yz"})
-	if err != nil || !slices.Equal(cd, []string{"xyz"}) || !slices.Equal(s.args, []string{"ci-data"}) || s.stdin != "x\x01yz\n" {
-		t.Errorf("ci-data %q, %v, args %q, stdin %q", cd, err, s.args, s.stdin)
-	}
-
-	s = &leadReadsStub{out: "clear-red\t1\n"}
-	n, err := leadReadsClearRed(s.run, "o/r main", "h", "green")
-	if err != nil || n != 1 || !slices.Equal(s.args, []string{"clear-red", "o/r main", "h", "green"}) {
-		t.Errorf("clear-red %d, %v, args %q", n, err, s.args)
-	}
+// leadReadsTestCall is a call in the project under root as an entry with no backlog conductor's name in its
+// frame gets it, its die and fields files set, and its stderr.
+func leadReadsTestCall(root string) (*call, *bytes.Buffer) {
+	c, _, errs := leadStuckTestCall(root, "", "")
+	c.frame.agentNameMax, c.frame.builderRoles = "32", "code docs"
+	c.frame.dieFile, c.frame.fieldsFile = filepath.Join(root, "die"), filepath.Join(root, "fields")
+	return c, errs
 }
 
-// If an agent kind misparses a record, asks the arm with the wrong args, or drops an answer, this goes red.
-func TestLeadReadsAgentParse(t *testing.T) {
-	s := &leadReadsStub{out: "claude-agents\t{\"a\": 1,\nclaude-agents\t\t\"b\": 2}\n"}
-	ca, err := leadReadsClaudeAgents(s.run, 10)
-	if err != nil || ca != "{\"a\": 1,\n\t\"b\": 2}" || !slices.Equal(s.args, []string{"claude-agents", "10"}) {
-		t.Errorf("claude-agents %q, %v, args %q", ca, err, s.args)
-	}
-
-	s = &leadReadsStub{out: "process-info\tline one\nprocess-info\t\nprocess-info\tline three\n"}
-	pi, err := leadReadsProcessInfo(s.run, "w1:p2", 7)
-	if err != nil || pi != "line one\n\nline three" || !slices.Equal(s.args, []string{"process-info", "w1:p2", "7"}) {
-		t.Errorf("process-info %q, %v, args %q", pi, err, s.args)
-	}
-
-	s = &leadReadsStub{out: "builder-model\ts1\topus\nbuilder-model\ts2\t\n"}
-	bm, err := leadReadsBuilderModel(s.run, []string{"s1", "s2"})
-	if err != nil || !slices.Equal(bm, []string{"opus", ""}) || !slices.Equal(s.args, []string{"builder-model", "s1", "s2"}) {
-		t.Errorf("builder-model %q, %v, args %q", bm, err, s.args)
-	}
-
-	s = &leadReadsStub{out: "build-exists\ts1\t0\nbuild-exists\ts2\t1\n"}
-	be, err := leadReadsBuildExists(s.run, "/r", []string{"s1", "s2"})
-	if err != nil || !slices.Equal(be, []bool{true, false}) || !slices.Equal(s.args, []string{"build-exists", "/r", "s1", "s2"}) {
-		t.Errorf("build-exists %v, %v, args %q", be, err, s.args)
-	}
-
-	s = &leadReadsStub{out: "manual-slug\ta1\ts1\t0\nmanual-slug\ta2\t-\t0\nmanual-slug\ta3\t-\t1\n"}
-	ms, err := leadReadsManualSlug(s.run, []string{"a1", "a2", "a3"})
-	want := []leadReadsManual{{"s1", true}, {"", true}, {"", false}}
-	if err != nil || !slices.Equal(ms, want) || !slices.Equal(s.args, []string{"manual-slug", "a1", "a2", "a3"}) {
-		t.Errorf("manual-slug %+v, %v, args %q; want %+v", ms, err, s.args, want)
-	}
-
-	u1, u2 := "https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"
-	s = &leadReadsStub{out: "pr-held\t" + u1 + "\t-\npr-held\t" + u2 + "\ts2 (costs: money)\n"}
-	ph, err := leadReadsPRHeld(s.run, []string{u1, u2})
-	if err != nil || !slices.Equal(ph, []string{"", "s2 (costs: money)"}) || !slices.Equal(s.args, []string{"pr-held", u1, u2}) {
-		t.Errorf("pr-held %q, %v, args %q", ph, err, s.args)
-	}
+// leadReadsTestStub puts a program name of the given sh body first on PATH.
+func leadReadsTestStub(t *testing.T, name, body string) {
+	t.Helper()
+	bin := t.TempDir()
+	writeExecutable(t, filepath.Join(bin, name), "#!/bin/sh\n"+body+"\n")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// If a list kind starts bash for no inputs, or sends a line holding a newline to the arm, this goes red.
-func TestLeadReadsNoStart(t *testing.T) {
-	s := &leadReadsStub{code: 1}
-	if _, err := leadReadsDroppedWhat(s.run, nil); err != nil {
-		t.Error(err)
+// leadReadsTestLock makes path unreadable until the test ends. Root reads it all the same, so the test is
+// skipped for root.
+func leadReadsTestLock(t *testing.T, path string) {
+	t.Helper()
+	if os.Getuid() == 0 {
+		t.Skip("root reads a file with no read permission")
 	}
-	if _, err := leadReadsReviewPass(s.run, nil); err != nil {
-		t.Error(err)
-	}
-	if _, err := leadReadsConductor(s.run, nil); err != nil {
-		t.Error(err)
-	}
-	if _, err := leadReadsLabelRecord(s.run, "ce", nil); err != nil {
-		t.Error(err)
-	}
-	if _, err := leadReadsRedChecks(s.run, nil); err != nil {
-		t.Error(err)
-	}
-	if _, err := leadReadsBuilderModel(s.run, nil); err != nil {
-		t.Error(err)
-	}
-	if _, err := leadReadsBuildExists(s.run, "/r", nil); err != nil {
-		t.Error(err)
-	}
-	if _, err := leadReadsManualSlug(s.run, nil); err != nil {
-		t.Error(err)
-	}
-	if _, err := leadReadsPRHeld(s.run, nil); err != nil {
-		t.Error(err)
-	}
-	if _, err := leadReadsCIData(s.run, []string{"a\nb"}); err == nil {
-		t.Error("ci-data took a line holding a newline")
-	}
-	if s.runs != 0 {
-		t.Errorf("%d runs; want none", s.runs)
-	}
-}
-
-// If a func takes a failed or cut run, a short answer, another key, an answer for another input or a
-// bad exit as an answer, this goes red.
-func TestLeadReadsRefusals(t *testing.T) {
-	fail := (&leadReadsStub{out: "hold\thttps://g/o/r/pull/8 a.sh\n", code: 1}).run
-	cut := (&leadReadsStub{out: "clear-red\t0\n", code: bridgeCutExit}).run
-	canned := func(out string) leadReadsRunner { return (&leadReadsStub{out: out}).run }
-	pairs := []leadReadsPair{{"s1", "h1"}, {"s2", "h2"}}
-	cases := map[string]error{
-		"a failed holds":               leadReadsErr(leadReadsHolds(fail)),
-		"a failed dropped-what":        leadReadsErr(leadReadsDroppedWhat(fail, []string{"x"})),
-		"a failed review-pass":         leadReadsErr(leadReadsReviewPass(fail, pairs)),
-		"a failed conductor":           leadReadsErr(leadReadsConductor(fail, []string{"s1"})),
-		"a failed label-record":        leadReadsErr(leadReadsLabelRecord(fail, "ce", []string{"/s/ce"})),
-		"a failed red-checks":          leadReadsErr(leadReadsRedChecks(fail, []string{"x"})),
-		"a failed ci-data":             leadReadsErr(leadReadsCIData(fail, []string{"x"})),
-		"a failed clear-red":           leadReadsErr(leadReadsClearRed(fail, "o/r main", "h", "w")),
-		"holds with no what":           leadReadsErr(leadReadsHolds(canned("hold\thttps://g/o/r/pull/8\n"))),
-		"a line with no tab":           leadReadsErr(leadReadsHolds(canned("hold https://g/o/r/pull/8 a.sh\n"))),
-		"another kind's key":           leadReadsErr(leadReadsDroppedWhat(canned("review-pass\t0\n"), []string{"x"})),
-		"one pair of two":              leadReadsErr(leadReadsReviewPass(canned("review-pass\ts1\th1\t0\n"), pairs)),
-		"another pair's answer":        leadReadsErr(leadReadsReviewPass(canned("review-pass\ts1\th1\t0\nreview-pass\ts2\th9\t0\n"), pairs)),
-		"an exit that is not 0 or 1":   leadReadsErr(leadReadsDroppedWhat(canned("dropped-what\t2\n"), []string{"x"})),
-		"a conductor for another slug": leadReadsErr(leadReadsConductor(canned("conductor\ts2\tconduct-e\n"), []string{"s1"})),
-		"a short label-record":         leadReadsErr(leadReadsLabelRecord(canned("label-record\t/s/ce\t0\n"), "ce", []string{"/s/ce", "/s/ce-2"})),
-		"a short red-checks":           leadReadsErr(leadReadsRedChecks(canned("red-checks\tx\n"), []string{"x", "y"})),
-		"a clear-red with no exit":     leadReadsErr(leadReadsClearRed(canned(""), "o/r main", "h", "w")),
-		"a failed claude-agents":       leadReadsErr(leadReadsClaudeAgents(fail, 10)),
-		"a failed process-info":        leadReadsErr(leadReadsProcessInfo(fail, "p", 10)),
-		"a failed builder-model":       leadReadsErr(leadReadsBuilderModel(fail, []string{"s1"})),
-		"a failed build-exists":        leadReadsErr(leadReadsBuildExists(fail, "/r", []string{"s1"})),
-		"a failed manual-slug":         leadReadsErr(leadReadsManualSlug(fail, []string{"a1"})),
-		"a failed pr-held":             leadReadsErr(leadReadsPRHeld(fail, []string{"u"})),
-		"claude-agents, another key":   leadReadsErr(leadReadsClaudeAgents(canned("process-info\t{}\n"), 10)),
-		"a short builder-model":        leadReadsErr(leadReadsBuilderModel(canned("builder-model\ts1\topus\n"), []string{"s1", "s2"})),
-		"a build-exists exit of 2":     leadReadsErr(leadReadsBuildExists(canned("build-exists\ts1\t2\n"), "/r", []string{"s1"})),
-		"a manual-slug with no exit":   leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta1\ts1\n"), []string{"a1"})),
-		"a manual-slug for another":    leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta2\t-\t1\n"), []string{"a1"})),
-		"a manual-slug bad exit":       leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta1\t-\t3\n"), []string{"a1"})),
-		"a short pr-held":              leadReadsErr(leadReadsPRHeld(canned("pr-held\tu1\t-\n"), []string{"u1", "u2"})),
-		"a pr-held with an empty why":  leadReadsErr(leadReadsPRHeld(canned("pr-held\tu1\t\n"), []string{"u1"})),
-	}
-	for name, err := range cases {
-		if err == nil {
-			t.Errorf("%s: no error", name)
-		}
-	}
-	if _, err := leadReadsClearRed(cut, "o/r main", "h", "w"); !errors.Is(err, errLeadReadsCut) {
-		t.Errorf("a cut run: %v; want errLeadReadsCut", err)
-	}
-}
-
-// leadReadsErr is the error of a func's two results.
-func leadReadsErr[T any](_ T, err error) error { return err }
-
-// leadReadsArm is a runner that starts the real arm in fx's project.
-func leadReadsArm(t *testing.T, fx nextArmsFx) leadReadsRunner {
-	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
-		ctx, cancel := context.WithTimeout(context.Background(), nextArmsTimeout)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "bash", append([]string{fx.swarm, "_lead-reads"}, args...)...)
-		var errb bytes.Buffer
-		cmd.Dir, cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = fx.proj, nextArmsEnv(fx), stdin, stdout, &errb
-		err := cmd.Run()
-		if errb.Len() > 0 {
-			t.Logf("_lead-reads %q stderr:\n%s", args, errb.String())
-		}
-		var exitErr *exec.ExitError
-		switch {
-		case err == nil:
-			return 0
-		case errors.As(err, &exitErr):
-			return exitErr.ExitCode()
-		}
-		t.Fatalf("_lead-reads %q: %v", args, err)
-		return 1
-	}
-}
-
-// If the arm's records drift from what the funcs parse, or review-pass answers fewer pairs than it is
-// asked, this goes red.
-func TestLeadReadsArm(t *testing.T) {
-	fx := nextArmsSetup(t)
-	head := strings.Repeat("1", 40)
-	nextArmsWrite(t, fx.proj+"/.swarm/reviews/s1.md", "head: "+head+"\n\n## Findings\n\nnone\n")
-	nextArmsWrite(t, fx.proj+"/docs/epics/e.md", "---\nstatus: active\n---\n")
-	nextArmsWrite(t, fx.proj+"/docs/stories/s1.md", "---\nstatus: review\nkind: code\nepic: e\n---\n")
-	nextArmsWrite(t, fx.proj+"/.swarm/board-state/stories/s1", "protected: https://github.com/o/svc/pull/8 aaa 1000 a.sh\n")
-	run := leadReadsArm(t, fx)
-	if got, err := leadReadsHolds(run); err != nil || !slices.Equal(got, []leadReadsHeld{{"https://github.com/o/svc/pull/8", "a.sh"}}) {
-		t.Errorf("holds %+v, %v", got, err)
-	}
-	if got, err := leadReadsReviewPass(run, []leadReadsPair{{"s1", head}, {"s1", strings.Repeat("2", 40)}}); err != nil || !slices.Equal(got, []bool{true, false}) {
-		t.Errorf("review-pass %v, %v", got, err)
-	}
-	if got, err := leadReadsDroppedWhat(run, []string{"dropped base lines: 1, first a.sh: x", "a.sh"}); err != nil || !slices.Equal(got, []bool{true, false}) {
-		t.Errorf("dropped-what %v, %v", got, err)
-	}
-	if got, err := leadReadsConductor(run, []string{"s1"}); err != nil || !slices.Equal(got, []string{"conduct-e"}) {
-		t.Errorf("conductor %q, %v", got, err)
-	}
-	st := fx.proj + "/.swarm/state/"
-	if got, err := leadReadsLabelRecord(run, "ce", []string{st + "ce-2", st + "ce-foo"}); err != nil || !slices.Equal(got, []bool{true, false}) {
-		t.Errorf("label-record %v, %v", got, err)
-	}
-	if got, err := leadReadsRedChecks(run, []string{"test (failure) https://u; lint (cancelled) https://v"}); err != nil || !slices.Equal(got, []string{"test (failure); lint (cancelled)"}) {
-		t.Errorf("red-checks %q, %v", got, err)
-	}
-	if got, err := leadReadsCIData(run, []string{"x\x01y\tz", ""}); err != nil || !slices.Equal(got, []string{"xyz", ""}) {
-		t.Errorf("ci-data %q, %v", got, err)
-	}
-	if got, err := leadReadsClearRed(run, "o/svc main", head, "green"); err != nil || got != 0 {
-		t.Errorf("clear-red with no red main %d, %v", got, err)
-	}
-}
-
-// If the agent kinds' records drift from what the funcs parse, or a failed read reaches the Go as an
-// empty answer, this goes red.
-func TestLeadReadsAgentArm(t *testing.T) {
-	fx := nextArmsSetup(t)
-	nextArmsWrite(t, fx.root+"/bin/claude", "#!/bin/sh\n[ \"$*\" = \"agents --json\" ] && echo '{\"agents\": []}'\n")
-	if err := os.Chmod(fx.root+"/bin/claude", 0o755); err != nil {
+	if err := os.Chmod(path, 0); err != nil {
 		t.Fatal(err)
 	}
-	u1, u2 := "https://github.com/o/svc/pull/1", "https://github.com/o/svc/pull/2"
-	nextArmsWrite(t, fx.proj+"/docs/stories/s1.md", "---\nstatus: ready\nkind: code\nprs: "+u1+"\n---\n")
-	nextArmsWrite(t, fx.proj+"/docs/stories/s2.md", "---\nstatus: review\nkind: code\ncosts: money\nprs: "+u2+"\n---\n")
-	nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-12-01\tcode\ts1\tclaude\topus\thigh\tx\n2026-12-01\treview\treview-s1\tclaude\tsonnet\thigh\ty\n")
-	run := leadReadsArm(t, fx)
-	if got, err := leadReadsClaudeAgents(run, 5); err != nil || got != `{"agents": []}` {
-		t.Errorf("claude-agents %q, %v", got, err)
+	t.Cleanup(func() { _ = os.Chmod(path, 0o755) })
+}
+
+// leadReadsTestNames fails the test unless err names what.
+func leadReadsTestNames(t *testing.T, read string, err error, what string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), what) {
+		t.Errorf("%s: error %v; want one naming %q", read, err, what)
 	}
-	if got, err := leadReadsProcessInfo(run, "w:p1", 5); err == nil {
-		t.Errorf("a failed process-info read gave %q, not an error", got)
+}
+
+// If a hold were lost or changed, or a board-state file that cannot be read gave the holds before it, or
+// none, in place of an error, the lead would be told to merge a PR swarm.sh merge holds: this goes red. The
+// failed read writes no die file, which is the run's own outcome.
+func TestLeadReadsHolds(t *testing.T) {
+	root := t.TempDir()
+	nextTestWrite(t, filepath.Join(root, "docs", "stories", "s1.md"), "---\nstatus: review\nkind: code\n---\n")
+	state := filepath.Join(root, ".swarm", "board-state", "stories", "s1")
+	c, _ := leadReadsTestCall(root)
+	if got, err := leadReadsHolds(c); err != nil || got != "" {
+		t.Errorf("holds with none on the board = %q, %v; want none", got, err)
 	}
-	if got, err := leadReadsBuilderModel(run, []string{"s1", "s2"}); err != nil || !slices.Equal(got, []string{"opus", ""}) {
-		t.Errorf("builder-model %q, %v", got, err)
+	nextTestWrite(t, state, "protected: "+leadReadsTestURL+" aaa 1000 a.sh | "+leadReadsTestURL+"9 bbb 1000 b.sh\n")
+	if got, err := leadReadsHolds(c); err != nil || got != leadReadsTestURL+" a.sh\n"+leadReadsTestURL+"9 b.sh" {
+		t.Errorf("holds = %q, %v; want both entries", got, err)
 	}
-	if got, err := leadReadsBuildExists(run, fx.proj, []string{"s1"}); err != nil || !slices.Equal(got, []bool{false}) {
-		t.Errorf("build-exists %v, %v", got, err)
+	leadReadsTestLock(t, state)
+	c, errs := leadReadsTestCall(root)
+	got, err := leadReadsHolds(c)
+	leadReadsTestNames(t, "holds over a state file with no read permission", err, "protected_holds")
+	if _, dieErr := os.Stat(c.frame.dieFile); got != "" || !strings.Contains(errs.String(), state) || dieErr == nil {
+		t.Errorf("failed holds = %q, stderr %q, die file written %v; want none, the file named, false", got, errs.String(), dieErr == nil)
 	}
-	want := []leadReadsManual{{"s1", true}, {"", false}}
-	if got, err := leadReadsManualSlug(run, []string{"s1", "review-s1"}); err != nil || !slices.Equal(got, want) {
-		t.Errorf("manual-slug %+v, %v; want %+v", got, err, want)
+}
+
+// If a review of another head read as a pass, or a passing one as none, a PR would get or lose its
+// unmerged: line: this goes red.
+func TestLeadReadsReviewPass(t *testing.T) {
+	root := t.TempDir()
+	nextTestWrite(t, filepath.Join(root, ".swarm", "reviews", "s1.md"), "head: h1\n\n## Findings\n\nnone\n")
+	c, _ := leadReadsTestCall(root)
+	if !leadReadsReviewPass(c, "s1", "h1") || leadReadsReviewPass(c, "s1", "h2") || leadReadsReviewPass(c, "s2", "h1") {
+		t.Error("review_pass: want a pass of s1 at h1 alone")
 	}
-	got, err := leadReadsPRHeld(run, []string{u1, u2})
-	if err != nil || len(got) != 2 || got[0] != "" || !strings.HasPrefix(got[1], "s2") {
-		t.Errorf("pr-held %q, %v; want none for %s and a why naming s2 for %s", got, err, u1, u2)
+}
+
+// If a story's conductor were another's, a story with no epic had none in a frame that names no backlog
+// conductor, or a failed read gave an empty name, a stopped: line would send the lead to no one: this goes red.
+func TestLeadReadsConductor(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "proj")
+	nextTestWrite(t, filepath.Join(root, "docs", "epics", "e.md"), "---\nstatus: active\n---\n")
+	nextTestWrite(t, filepath.Join(root, "docs", "stories", "s1.md"), "---\nstatus: review\nkind: code\nepic: e\n---\n")
+	nextTestWrite(t, filepath.Join(root, "docs", "stories", "s2.md"), "---\nstatus: review\nkind: code\n---\n")
+	c, _ := leadReadsTestCall(root)
+	got, err := leadReadsConductor(c, []string{"s1", "s2"})
+	if err != nil || len(got) != 2 || got[0] != "conduct-e" || !strings.HasPrefix(got[1], "conduct-backlog-proj") {
+		t.Errorf("conductors = %q, %v; want conduct-e and the backlog's", got, err)
+	}
+	if c.frame.backlogSet {
+		t.Error("the caller's own frame took the backlog conductor's name")
+	}
+	got, err = leadReadsConductor(c, []string{"s1", ""})
+	leadReadsTestNames(t, "a conductor of no slug", err, "story_conductor  exited 2")
+	if got != nil {
+		t.Errorf("failed conductors = %q; want none", got)
+	}
+}
+
+// If the model of another agent, or of an older line, came back, or a frame that cannot cut the name read as
+// no model, the no-agent: line would offer a restart on another model, or none: this goes red.
+func TestLeadReadsBuilderModel(t *testing.T) {
+	root := t.TempDir()
+	nextTestWrite(t, filepath.Join(root, ".swarm", "agents.tsv"), "2026-12-01\tcode\ts1\tclaude\tsonnet\thigh\tx\n"+
+		"2026-12-02\tcode\ts1\tclaude\topus\thigh\ty\n2026-12-03\treview\treview-s1\tclaude\thaiku\thigh\tz\n")
+	c, _ := leadReadsTestCall(root)
+	for slug, want := range map[string]string{"s1": "opus", "s2": ""} {
+		if got, err := leadReadsBuilderModel(c, slug); err != nil || got != want {
+			t.Errorf("builder_model %s = %q, %v; want %q", slug, got, err, want)
+		}
+	}
+	c.frame.agentNameMax = "x"
+	_, err := leadReadsBuilderModel(c, "s1")
+	leadReadsTestNames(t, "a frame with a bad name limit", err, "builder_model s1")
+}
+
+// If an agent that is no builder read as one, a builder of a story that is not ready as ready, two stories
+// that share a cut name as one of them, or a story that cannot be read as an answer, the lead
+// would restart a builder that must not be: this goes red.
+func TestLeadReadsManualSlug(t *testing.T) {
+	root := t.TempDir()
+	stories, long := filepath.Join(root, "docs", "stories"), strings.Repeat("a", 32)
+	for slug, status := range map[string]string{"s1": "ready", "s2": "review", long + "-one": "ready", long + "-two": "ready", "a-very-long-story-name-past-the-cut-of-32": "ready"} {
+		nextTestWrite(t, filepath.Join(stories, slug+".md"), "---\nstatus: "+status+"\nkind: code\n---\n")
+	}
+	var log strings.Builder
+	for _, a := range []string{"s1", "s2", "gone", long, "a-very-long-story-name-past-the-"} {
+		log.WriteString("2026-12-01\tcode\t" + a + "\tclaude\topus\thigh\tx\n")
+	}
+	nextTestWrite(t, filepath.Join(root, ".swarm", "agents.tsv"), log.String()+"2026-12-01\treview\treview-s1\tclaude\topus\thigh\tx\n")
+	c, _ := leadReadsTestCall(root)
+	for agent, want := range map[string]leadReadsManual{
+		"s1": {"s1", true}, "s2": {"", true}, "gone": {"", true}, long: {"", true}, "review-s1": {}, "nobody": {},
+		"a-very-long-story-name-past-the-": {"a-very-long-story-name-past-the-cut-of-32", true},
+	} {
+		if got, err := leadReadsManualSlug(c, agent); err != nil || got != want {
+			t.Errorf("manual_slug %s = %+v, %v; want %+v", agent, got, err, want)
+		}
+	}
+	leadReadsTestLock(t, filepath.Join(stories, "s1.md"))
+	got, err := leadReadsManualSlug(c, "s1")
+	leadReadsTestNames(t, "a story with no read permission", err, "manual_slug s1")
+	if got.Slug != "" {
+		t.Errorf("a story it cannot read = %+v; want no slug", got)
+	}
+}
+
+// If the heads pass's clear dropped an argument, printed what it retired, took an empty why, or left this
+// process deaf to TERM, a green main would keep its fix-main story or wait --lead could not be stopped: this
+// goes red.
+func TestLeadReadsClearRed(t *testing.T) {
+	w := fixMainTestSetup(t)
+	if code, _, errs := w.run(t, fixMainRunName, ".", "main", fixMainTestRed); code != 0 {
+		t.Fatalf("_fix-main: exit %d, stderr %q", code, errs)
+	}
+	var out, errs bytes.Buffer
+	c := &call{stdout: &out, stderr: &errs, frame: readFrame(w.env), store: store.Files{}}
+	leadReadsTestNames(t, "an empty why", leadReadsClearRed(c, fixMainTestKey, fixMainTestGreen, ""), "clear_red_main")
+	if err := leadReadsClearRed(c, fixMainTestKey, fixMainTestGreen, "CI on main is green"); err != nil || out.Len()+errs.Len() != 0 {
+		t.Errorf("clear_red_main: %v, stdout %q, stderr %q; want no error and nothing said", err, out.String(), errs.String())
+	}
+	want := "main-red " + fixMainTestRed + ", main-green " + fixMainTestGreen + ", fix-main fix-main-" + fixMainTestRed[:7]
+	if got := w.logged(t); got != want {
+		t.Errorf("events.tsv holds %q, want %q", got, want)
+	}
+	if _, err := os.Stat(w.story); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the cleared red's story: %v; want it gone", err)
+	}
+	for _, s := range []os.Signal{syscall.SIGTERM, syscall.SIGHUP, syscall.SIGINT} {
+		if signal.Ignored(s) {
+			t.Errorf("%v is ignored after a clear", s)
+		}
+	}
+	broken := *c
+	broken.frame.env = nil
+	leadReadsTestNames(t, "a frame with no board paths", leadReadsClearRed(&broken, fixMainTestKey, fixMainTestGreen, "x"), "clear_red_main "+fixMainTestKey)
+}
+
+// If claude's or herdr's answer came back changed, or an exit that is not 0 gave the text before it, a
+// stuck: line would be built on a read that said nothing: this goes red. An empty pane starts no herdr.
+func TestLeadReadsAgentReads(t *testing.T) {
+	c, _ := leadReadsTestCall(t.TempDir())
+	leadReadsTestStub(t, "claude", `[ "$*" = "agents --json" ] || exit 9; [ -z "$LR_FAIL" ] || { echo '[]'; exit 3; }; printf '[\n{"a": 1}]\n\n'`)
+	leadReadsTestStub(t, "herdr", `[ "$*" = "pane process-info --pane w:p1" ] || exit 9; echo '{"result":{}}'`)
+	if got, err := leadReadsClaudeAgents(c, 5*time.Second); err != nil || got != "[\n{\"a\": 1}]" {
+		t.Errorf("claude agents = %q, %v", got, err)
+	}
+	if got, err := leadReadsProcessInfo(c, "w:p1", 5*time.Second); err != nil || got != `{"result":{}}` {
+		t.Errorf("process-info = %q, %v", got, err)
+	}
+	t.Setenv("LR_FAIL", "1")
+	got, err := leadReadsClaudeAgents(c, 5*time.Second)
+	leadReadsTestNames(t, "a claude that exits 3", err, "claude agents --json")
+	if got != "" {
+		t.Errorf("a claude that exits 3 gave %q; want nothing", got)
+	}
+	_, err = leadReadsProcessInfo(c, "w:p2", 5*time.Second)
+	leadReadsTestNames(t, "a herdr that exits 9", err, "herdr pane process-info --pane w:p2")
+	_, err = leadReadsProcessInfo(c, "", 5*time.Second)
+	leadReadsTestNames(t, "an empty pane", err, "given none")
+}
+
+// If a claude or herdr that hangs were not cut at the read's bound, or left what it started running, a poll
+// would wait on it or leave a process behind each time: this goes red.
+func TestLeadReadsAgentReadsHang(t *testing.T) {
+	pids := filepath.Join(t.TempDir(), "pids")
+	hang := "echo '[]'; sleep 60 & echo $! >> '" + pids + "'; wait"
+	leadReadsTestStub(t, "claude", hang)
+	leadReadsTestStub(t, "herdr", hang)
+	c, _ := leadReadsTestCall(t.TempDir())
+	start := time.Now()
+	_, claudeErr := leadReadsClaudeAgents(c, 3*time.Second)
+	_, paneErr := leadReadsProcessInfo(c, "w:p1", 3*time.Second)
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("two reads bound at 3 s took %s", took)
+	}
+	leadReadsTestNames(t, "a hung claude", claudeErr, "claude agents --json")
+	leadReadsTestNames(t, "a hung herdr", paneErr, "herdr pane process-info")
+	if !errors.Is(claudeErr, context.DeadlineExceeded) || !errors.Is(paneErr, context.DeadlineExceeded) {
+		t.Errorf("errors %v and %v; want the bound's", claudeErr, paneErr)
+	}
+	data, err := os.ReadFile(pids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range slices.Collect(strings.FieldsSeq(string(data))) {
+		pid, err := strconv.Atoi(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+		for until := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil && time.Now().Before(until); {
+			time.Sleep(20 * time.Millisecond)
+		}
+		if syscall.Kill(pid, 0) == nil {
+			t.Errorf("the hung read's child %d still runs past the bound", pid)
+		}
 	}
 }

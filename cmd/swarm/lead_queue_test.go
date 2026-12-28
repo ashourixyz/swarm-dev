@@ -1,6 +1,6 @@
 package main
 
-// These tests check the wiring of _lead-queue: its arguments, the holds read through the bridge, and
+// These tests check the wiring of _lead-queue: its arguments, the holds read, and
 // the wrappers' own checks it runs before each producer. The order and the failure rule of each
 // producer are internal/leadagents' Queue, whose tests replay what bash printed; the differential run's
 // lead fixtures (tests/diff_fixtures_lead_*.sh) compare the whole queue through wait --lead against the
@@ -83,53 +83,29 @@ func leadQueueTestRun(t *testing.T, root, script, list string, listed bool) (*le
 	return &leadQueueRun{c: c, w: w, a: a, list: []byte(list)}, &b
 }
 
-// If a board with no state file asked bash, every poll would start one more; if the first read's stderr
-// were not dropped, every poll a reconcile raced would warn; if a failed first read failed the queue,
-// that race would end the run; if a bridge that exited non-zero gave 0, or an answer in records the
-// queue cannot read passed as no holds, a hold would be lost: this goes red.
+// If the first read's stderr were not dropped, every poll a reconcile raced would warn; if a read that failed
+// gave 0, a hold would be lost, and one with no line on stderr would hide why: this goes red.
 func TestLeadQueueHolds(t *testing.T) {
 	root := t.TempDir()
 	nextTestWrite(t, filepath.Join(root, "docs", "stories", "s.md"), "---\nkind: code\nstatus: review\n---\n")
-	// With no state file, an arm that would fail is never asked.
 	r, _ := leadQueueTestRun(t, root, "exit 3\n", "", false)
 	if holds, code := r.holds(false); code != 0 || holds != "" {
-		t.Errorf("no state file: %q, %d; want no holds and no bash", holds, code)
+		t.Errorf("no state file: %q, %d; want no holds", holds, code)
 	}
-	nextTestWrite(t, filepath.Join(root, ".swarm", "board-state", "stories", "s"), "protected: x\n")
-	count := filepath.Join(root, "count")
-	// The arm fails its first call, saying so, and then answers two holds.
-	script := "n=$(cat " + count + " 2>/dev/null); echo x >> " + count + "\n" +
-		`[ -n "${n}" ] || { echo "first read failed" >&2; exit 1; }` + "\n" +
-		`printf 'hold\thttps://github.com/o/r/pull/1 changes a.go\nhold\thttps://github.com/o/r/pull/2 unreadable: x\n'` + "\n"
-	r, _ = leadQueueTestRun(t, root, script, "", false)
+	state := filepath.Join(root, ".swarm", "board-state", "stories", "s")
+	nextTestWrite(t, state, "protected: https://github.com/o/r/pull/1 h1 1000 a.go | https://github.com/o/r/pull/2 h2 1000 unreadable: x\n")
+	want := "https://github.com/o/r/pull/1 a.go\nhttps://github.com/o/r/pull/2 unreadable: x"
+	if holds, code := r.holds(false); code != 0 || holds != want {
+		t.Errorf("holds = %q, %d; want %q, 0", holds, code, want)
+	}
+	leadReadsTestLock(t, state)
 	var stderr strings.Builder
 	r.c.stderr = &stderr
-	if holds, code := r.holds(true); code == 0 || holds != "" {
-		t.Errorf("the first, quiet read = %q, %d; want a failure", holds, code)
+	if holds, code := r.holds(true); code != leadQueueHoldsStatusBad || holds != "" || stderr.Len() != 0 {
+		t.Errorf("a quiet read that fails = %q, %d, stderr %q; want none, %d and nothing", holds, code, stderr.String(), leadQueueHoldsStatusBad)
 	}
-	if stderr.Len() != 0 {
-		t.Errorf("the quiet read wrote %q on stderr; want nothing", stderr.String())
-	}
-	holds, code := r.holds(false)
-	if want := "https://github.com/o/r/pull/1 changes a.go\nhttps://github.com/o/r/pull/2 unreadable: x"; code != 0 || holds != want {
-		t.Errorf("the second read = %q, %d; want %q, 0", holds, code, want)
-	}
-	// An arm that exits 3 gives 3, and one that answers no hold record fails with 1, saying so when loud.
-	r, _ = leadQueueTestRun(t, root, "echo 'it failed' >&2; exit 3\n", "", false)
-	stderr.Reset()
-	r.c.stderr = &stderr
-	if _, code := r.holds(false); code != 3 || !strings.Contains(stderr.String(), "it failed") {
-		t.Errorf("an arm that exits 3: status %d, stderr %q; want 3 and the arm's own line", code, stderr.String())
-	}
-	r, _ = leadQueueTestRun(t, root, `printf 'nothold\tx\n'`+"\n", "", false)
-	stderr.Reset()
-	r.c.stderr = &stderr
-	if _, code := r.holds(false); code != leadQueueHoldsStatusBad || !strings.Contains(stderr.String(), "not a hold record") {
-		t.Errorf("an answer with no hold record: status %d, stderr %q; want %d and why", code, stderr.String(), leadQueueHoldsStatusBad)
-	}
-	stderr.Reset()
-	if _, code := r.holds(true); code != leadQueueHoldsStatusBad || stderr.Len() != 0 {
-		t.Errorf("a quiet answer with no hold record: status %d, stderr %q; want %d and nothing", code, stderr.String(), leadQueueHoldsStatusBad)
+	if holds, code := r.holds(false); code != leadQueueHoldsStatusBad || holds != "" || !strings.Contains(stderr.String(), "protected_holds exited 1") {
+		t.Errorf("a read that fails = %q, %d, stderr %q; want none, %d and why", holds, code, stderr.String(), leadQueueHoldsStatusBad)
 	}
 }
 
@@ -338,14 +314,11 @@ func TestLeadQueueStuckCheck(t *testing.T) {
 func TestLeadQueueStuckPRsAt(t *testing.T) {
 	root := t.TempDir()
 	leadLinesTestPRs(t, root)
-	script := `[ "$1 $2" = "_lead-reads review-pass" ] || exit 1
-shift 2; while [ $# -ge 2 ]; do printf 'review-pass\t%s\t%s\t0\n' "$1" "$2"; shift 2; done
-`
 	url := "https://github.com/ll-go/r/pull/2"
 	conflict := "conflict: c " + url + ", exit: tell its builder to merge the base in"
 	poll := func(prsAt int64) ([]string, []string) {
 		t.Helper()
-		r, _ := leadQueueTestRun(t, root, script, "", false)
+		r, _ := leadQueueTestRun(t, root, "exit 1\n", "", false)
 		r.a.prsAt = strconv.FormatInt(prsAt, 10)
 		stuck, code := r.stuck()
 		if code != 0 {
@@ -373,8 +346,8 @@ shift 2; while [ $# -ge 2 ]; do printf 'review-pass\t%s\t%s\t0\n' "$1" "$2"; shi
 // leadQueueTestIdle is a poll's scene for the idle-builder: lines under root/proj: the ready code stories
 // a and c (leadLinesTestPRs, whose PR for c is CONFLICTING, its conflict first seen long ago), each
 // builder idle in its pane in herdr's list and in claude's, with session s-<slug> in agents.tsv, a's
-// worktree a git repo holding an untracked file, and a plugin root whose swarm.sh answers the claude
-// read, counting each in root/claude.n, and review_pass, and fails any other read.
+// worktree a git repo holding an untracked file, no review passed, and a claude first on PATH that
+// counts each `claude agents --json` in root/claude.n. bash is asked nothing: a call to it fails.
 func leadQueueTestIdle(t *testing.T) (*leadQueueRun, string) {
 	t.Helper()
 	root := t.TempDir()
@@ -392,15 +365,12 @@ func leadQueueTestIdle(t *testing.T) (*leadQueueRun, string) {
 	}
 	nextTestWrite(t, filepath.Join(proj, ".swarm", "agents.tsv"), tsv.String())
 	count := filepath.Join(root, "claude.n")
-	script := `case "$1 $2" in
-  "_lead-reads claude-agents") echo x >> ` + count + `
-    printf 'claude-agents\t%s\n' '[{"sessionId":"s-a","status":"idle"},{"sessionId":"s-c","status":"idle"}]' ;;
-  "_lead-reads review-pass") shift 2; while [ $# -ge 2 ]; do printf 'review-pass\t%s\t%s\t1\n' "$1" "$2"; shift 2; done ;;
-  *) exit 1 ;;
-esac
-`
+	if err := os.Remove(filepath.Join(proj, ".swarm", "reviews", "a.md")); err != nil {
+		t.Fatal(err)
+	}
+	leadReadsTestStub(t, "claude", `echo x >> '`+count+`'; echo '[{"sessionId":"s-a","status":"idle"},{"sessionId":"s-c","status":"idle"}]'`)
 	list := `{"result":{"agents":[{"name":"a","agent_status":"idle","pane_id":"w:a"},{"name":"c","agent_status":"idle","pane_id":"w:c"}]}}`
-	r, _ := leadQueueTestRun(t, proj, script, list, true)
+	r, _ := leadQueueTestRun(t, proj, "exit 1\n", list, true)
 	r.claude = leadStuckNewClaude(r.c)
 	r.c.frame.agentsLog = filepath.Join(proj, ".swarm", "agents.tsv")
 	r.c.frame.claudeProjects = filepath.Join(root, "projects")

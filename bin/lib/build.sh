@@ -253,18 +253,9 @@ CAP_ROUND=2   # the review round from which the round cap holds findings back (t
 # under <pane-name> that herdr still lists, or nothing: the binary's _tab-pane (cmd/swarm/tab_pane.go).
 tab_pane() { ( binary_run _tab-pane "$@" ) 2>/dev/null || true; }
 
-# review_pass <slug> <sha> [file] — true when <slug>'s findings file (or <file>, as review-agent --recheck's
-# round file) is a pass on <sha>: its head: line is <sha>, and it has a ## Findings section and no head
-# moved: line (review_rule's test). A head that merge made by merging the base into the PR (events.tsv's
-# `base-merged <sha> from <head>`, base_merged_from), or that review --head took as adding only clean
-# merges of the base to the head it named (`base-accepted <slug> <sha> from <head>`, base_accepted_from),
-# passes when that head does, since its only new content is the base's, followed back ten heads at most.
-# The binary's _review-pass (cmd/swarm/review_pass.go, internal/review's Pass).
-review_pass() { binary_run _review-pass "$@"; }
-
 # review_on_head <slug> <sha> — true while <sha> has a review agent's review, for watch and next
 # (queued_line): its findings file for <sha> is a pass, <sha> is a head merge made from a head that
-# passed (review_pass), or, with no file for <sha> yet, a review agent
+# passed (_review-pass), or, with no file for <sha> yet, a review agent
 # started on it (.swarm/reviews/<slug>.head) and review-<slug> is still open in a pane this project
 # opened. One that crashed, was closed or tidied, or that herdr cannot list, is no review. The binary's
 # _review-on-head (cmd/swarm/review_pass.go, internal/review's OnHead).
@@ -275,11 +266,6 @@ review_on_head() { binary_run _review-on-head "$1" "$2"; }
 # also the check on the user's decisions and each decision its story and its epic mark. The binary's
 # `_rule review-checklist` (internal/brief/scope.go's Checklist) prints them.
 review_checklist() { binary_run _rule review-checklist "${1:-}"; }
-
-# story_conductor <slug> — the conductor a review agent of <slug> tells when it stops: its epic's, or the
-# backlog conductor's for a story with no epic, but for a fix-main story the conductor that started its
-# build. The binary's _story-conductor (cmd/swarm/story_conductor.go, internal/review's Conductor) names it.
-story_conductor() { binary_run _story-conductor "$1"; }
 
 # WORKSPACE_SEP: between the project's label and the rest of a workspace label (`app · <epic>`).
 WORKSPACE_SEP=" · "

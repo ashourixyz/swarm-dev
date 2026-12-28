@@ -255,18 +255,17 @@ rm -f "${SP}/.swarm/upgrade.pid"
 is "status: a TERM after a read was cut exits 143 and leaves no skip file" "143|yes|" \
   "${STATUS_RC}|$([[ "${ppid}" != 0 ]] && echo yes || echo no)|$(files)"
 
-# --- A TERM while a bridged bash read waits on its within: claude's session list, which the binary reads
-# through the _lead-reads arm, sleeps 60 s, well inside a 30 s deadline's own cut of it. The catch sends
-# the arm's process group a TERM first, so within's perl kills the claude it started in a group of its
-# own, and status exits 143, leaving no skip file and no claude running.
-status_bg term-bridged 30 CLAUDE_SLOW=1
+# --- A TERM while a read waits on its bound: claude's session list, which the binary reads in
+# process, sleeps 60 s, well inside a 30 s deadline's own cut of it. The catch kills the claude it
+# started, in a group of its own, and status exits 143, leaving no skip file and no claude running.
+status_bg term-claude 30 CLAUDE_SLOW=1
 read -r cpid _ <<< "$(noted "${NOTES}/claude")"
 kill -TERM "${STATUS_PID}" 2>/dev/null || true
 status_end
 tc="$(gone "${cpid}")"
-is "status: a TERM during a bridged read exits 143 and leaves no skip file" "143|yes|" \
+is "status: a TERM during claude's read exits 143 and leaves no skip file" "143|yes|" \
   "${STATUS_RC}|$([[ "${cpid}" != 0 ]] && echo yes || echo no)|$(files)"
-holds "status: the bridged read's claude is gone within 5 s of status's end" "a < b + 5" "${tc}" "${STATUS_T9}"
+holds "status: the claude it read is gone within 5 s of status's end" "a < b + 5" "${tc}" "${STATUS_T9}"
 
 # --- status piped to a reader that has gone: its writes fail, and it runs on to its end and removes its
 # files. claude's session list is cut at a 3 s deadline, which makes the skip file, before status prints

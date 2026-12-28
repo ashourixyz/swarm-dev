@@ -14,8 +14,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
 )
 
-// The forms: protected-holds is what bash's protected_holds runs, and merge-rows what the
-// `_next-reads rows` arm (bin/lib/merge.sh) runs.
+// The forms: protected-holds is bash's protected_holds, which the lead's queue reads in process
+// (leadReadsHolds), and merge-rows what the `_next-reads rows` arm (bin/lib/merge.sh) runs.
 const (
 	nextReadsRowsHoldsForm = "protected-holds"
 	nextReadsRowsMergeForm = "merge-rows"

@@ -399,7 +399,7 @@ story is ready or in review and is one an agent builds (never a `lead` story's),
 whether a builder is at work or not. For each one it prints:
 
 - `unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>` when GitHub reads the PR as
-  mergeable, its checks are green, `.swarm/reviews/<slug>.md` is a pass on its head (as `review_pass` reads
+  mergeable, its checks are green, `.swarm/reviews/<slug>.md` is a pass on its head (as `_review-pass` reads
   it), and the PR was opened and that file last written `queue_minutes` or more ago. `<sha>` is that
   reviewed head, so a push after the line leaves merge refusing the PR, unless it added only git's own
   clean merges of the base, or merges of it that leave the PR's own diff as it was. When the file lists findings, the
@@ -792,7 +792,7 @@ started again since to fix a later review's findings. For that one the findings 
 
 - Never started: the newest `review-agent <slug>` line is not ok.
 - Started and went: that line is ok and `.swarm/reviews/<slug>.head` was written, but no findings
-  file passes on that head (as `review_pass` reads it) and no ok `close review-<slug>` line came
+  file passes on that head (as `_review-pass` reads it) and no ok `close review-<slug>` line came
   since the start. A close is an act of the lead's or reconcile's, never a
   review agent's own end.
 
@@ -832,7 +832,7 @@ The review case above needs a review start on record, so a PR whose conductor ne
 - the last heads pass (`.swarm/lead/prs`) read its open PR as mergeable and green, draft or not, and the story is not `kept:`;
 - a poll first saw that head (`.swarm/lead/pr-heads`), and the PR opened, `queue_minutes` or more ago;
 - herdr lists no `review-<slug>` in a pane this project opened;
-- no review is on that head: neither the findings file `.swarm/reviews/<slug>.md` nor the round file `.swarm/reviews/<slug>.round.md` beside it is a finished review of it (its `head:` line, a line that starts `## Findings` and no `head moved:` line), and `review_pass` does not pass it;
+- no review is on that head: neither the findings file `.swarm/reviews/<slug>.md` nor the round file `.swarm/reviews/<slug>.round.md` beside it is a finished review of it (its `head:` line, a line that starts `## Findings` and no `head moved:` line), and `_review-pass` does not pass it;
 - no findings tell reached the builder since a poll first saw that head (a `tell:findings` or `tell` events line that is ok or that herdr sent, as the `stuck:` line reads them);
 - no process answers for the story on that PR, as for `no-agent:`.
 

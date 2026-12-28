@@ -15,10 +15,10 @@ package main
 //     needs it, and each pane read through its ReadPane, within RESEND_HERDR_WAIT;
 //   - upgrade_holder in-process (internal/pidlock's UpgradeHolder, its ps read pid_lock.go's), only
 //     while .swarm/upgrade.pid is a file;
-//   - manual_slug with is_builder through the _lead-reads bridge, and lead_sleep_exit through
+//   - manual_slug with is_builder in-process (leadReadsManualSlug), and lead_sleep_exit through
 //     _lead-starts, each asked only when a line needs it.
 //
-// A bridge read that fails gives the answer that hands the stop to a person, never one that closes a
+// One of those two that fails gives the answer that hands the stop to a person, never one that closes a
 // pane or restarts an agent, and says so on stderr: no manual-slug answer is a builder of no ready
 // story, and no sleep-exit answer has the lead read the pane before it resumes the agent.
 
@@ -175,7 +175,7 @@ func promptLinesArgsRead(args []string) (promptLinesQuery, error) {
 }
 
 // promptLinesWire is one _prompt-lines run's reads: the call its inner runs copy, the query, the
-// process list once read, each bridge answer kept for the run, and the warnings for stderr.
+// process list once read, each manual_slug answer kept for the run, and the warnings for stderr.
 type promptLinesWire struct {
 	c         *call // the run, its die and fields files cleared, so an inner run that fails writes neither
 	q         promptLinesQuery
@@ -328,21 +328,16 @@ func (x *promptLinesWire) classify(files []string) []string {
 	return nextLines(out.String())
 }
 
-// manualSlug is manual_slug and is_builder through the bridge's manual-slug kind, each agent asked once
-// a run. A read that fails answers a builder of no ready story, whose exits hand the stop to the user.
+// manualSlug is manual_slug and is_builder (leadReadsManualSlug), each agent asked once a run. A read that
+// fails answers a builder of no ready story, whose exits hand the stop to the user.
 func (x *promptLinesWire) manualSlug(name string) leadReadsManual {
 	if m, ok := x.slugs[name]; ok {
 		return m
 	}
-	m := leadReadsManual{Builder: true}
-	got, err := leadReadsManualSlug(leadLinesReads(x.c), []string{name})
-	switch {
-	case err != nil:
+	m, err := leadReadsManualSlug(x.c, name)
+	if err != nil {
+		m = leadReadsManual{Builder: true}
 		x.warn(errors.New(err.Error() + ", so " + name + " was taken for a builder of no ready story"))
-	case len(got) != 1:
-		x.warn(errors.New("_lead-reads manual-slug answered " + strconv.Itoa(len(got)) + " of 1, so " + name + " was taken for a builder of no ready story"))
-	default:
-		m = got[0]
 	}
 	x.slugs[name] = m
 	return m

@@ -12,7 +12,7 @@
 # in the next. A turn that ends on the same stop, or the same stop in a new pane, wakes the lead again; a
 # write to the session log that is no work of the agent's does not, nor does an API error a wait hid once
 # the wait ends with no new work; a prompt over the manual-mode footer is manual, which never does. Manual mode on a ready story's builder
-# closes its pane, then restarts or holds the story, found by its full slug (cut_record), and marks the builder
+# closes its pane, then restarts or holds the story, found by its full slug (leadReadsManualSlug), and marks the builder
 # (.swarm/lead/manual/<agent>) for restart to start fresh until a read finds its pane out of manual mode.
 # herdr is a stub listing ${ROOT}/agents (failing while ${ROOT}/list-fails exists, cut short while
 # ${ROOT}/list-garbled does), whose agent read logs itself to ${ROOT}/reads, hangs while ${ROOT}/hang-<pane>

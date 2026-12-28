@@ -1,7 +1,7 @@
 package main
 
 // These tests run the heads pass's entries on a small project: gh is a stub first on PATH, and the
-// plugin root is a stub whose swarm.sh answers the bridge's reads (_lead-reads, _next-reads rows) from
+// plugin root is a stub whose swarm.sh answers the bridge's read (_next-reads rows) from
 // files the test writes, and logs each call. So each checks what the wiring hands the rules and the
 // bridge, and what it writes, beside internal/prqueue's own tests of the rules.
 
@@ -62,16 +62,11 @@ func leadHeadsTestThreads(node string) string {
 		`","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[` + node + `]}}}}}`
 }
 
-// leadHeadsTestSwarm is the stub plugin root's swarm.sh: the holds read prints fx/holds (failing while
-// fx/holds.fail is there), the dropped-lines check answers 0 for a dropped-lines what (failing while
-// fx/dropped.fail is there), and the rows
-// read gives each file's rows from fx/rows/<file's name>. Each call is logged, one line.
+// leadHeadsTestSwarm is the stub plugin root's swarm.sh: the rows read gives each file's rows from
+// fx/rows/<file's name>. Each call is logged, one line.
 const leadHeadsTestSwarm = `#!/bin/bash
 echo "$*" >> "$FX/bash.log"
 case "$1 $2" in
-  "_lead-reads holds") [ ! -e "$FX/holds.fail" ] || exit 1; cat "$FX/holds" 2>/dev/null ;;
-  "_lead-reads dropped-what") [ ! -e "$FX/dropped.fail" ] || exit 1; shift 2
-    for a in "$@"; do case "$a" in "dropped base lines: "*) printf 'dropped-what\t0\n' ;; *) printf 'dropped-what\t1\n' ;; esac; done ;;
   "_next-reads rows") shift 2; [ "$1" != --holds ] || shift 2
     for f in "$@"; do printf 'item\t%s\n' "$f"; cat "$FX/rows/${f##*/}" 2>/dev/null; done ;;
   *) echo "stub swarm.sh: no answer for $*" >&2; exit 1 ;;
@@ -138,6 +133,12 @@ func (w *leadHeadsTestWorld) review(slug, prs string, rows ...string) {
 		b.WriteString("row\t" + r + "\n")
 	}
 	w.write(w.fx+"/rows/"+slug+".md", b.String())
+}
+
+// hold writes story slug's board-state file with one protected: entry, `<PR URL> <head> <epoch> <what>`.
+func (w *leadHeadsTestWorld) hold(slug, entry string) {
+	w.t.Helper()
+	nextTestWrite(w.t, w.project+"/.swarm/board-state/stories/"+slug, "protected: "+entry+"\n")
 }
 
 // lead is the lead folder's file name.
@@ -231,7 +232,7 @@ func TestLeadHeadsPassEntry(t *testing.T) {
 	keepBuild := leadHeadsTestURL9 + " " + leadHeadsTestHead + "\n"
 	w.write(w.lead("green.new"), keepBuild)
 	w.write(w.lead("seen"), "merge: s "+leadHeadsTestURL+"\n")
-	w.write(w.fx+"/holds", "hold\t"+leadHeadsTestURL8+" hooks/a.sh\n")
+	w.hold("s", leadHeadsTestURL8+" "+leadHeadsTestHead+" 1000 hooks/a.sh")
 	code, out, errs := w.run(leadHeadsTestURL8+"\n"+leadHeadsTestURL9, "_lead-heads", "--wait", "5")
 	if code != 0 || out != "" {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errs)
@@ -261,7 +262,7 @@ func TestLeadHeadsPassEntry(t *testing.T) {
 		t.Errorf("the lead folder holds %q, want %q", got, want)
 	}
 	bash := w.read(w.bashLog)
-	if want := "_lead-reads holds\n_next-reads rows --holds " + leadHeadsTestURL8 + " hooks/a.sh " + w.project + "/docs/stories/s.md\n"; bash != want {
+	if want := "_next-reads rows --holds " + leadHeadsTestURL8 + " hooks/a.sh " + w.project + "/docs/stories/s.md\n"; bash != want {
 		t.Errorf("bash reads %q, want %q", bash, want)
 	}
 }
@@ -275,7 +276,6 @@ func TestLeadHeadsPassHoldsAnOpenBotThread(t *testing.T) {
 	w.review("s", leadHeadsTestURL, "  awaiting your merge: s "+leadHeadsTestURL)
 	w.write(w.lead("green"), leadHeadsTestURL+" "+leadHeadsTestHead+"\n")
 	w.write(w.lead("seen"), "merge: s "+leadHeadsTestURL+"\n")
-	w.write(w.fx+"/holds", "")
 	w.write(w.fx+"/threads", leadHeadsTestThreads(`{"id":"T1","isResolved":false,"path":"a.go","line":4,`+
 		`"comments":{"nodes":[{"body":"Leaks a pid.","author":{"__typename":"User","login":"machine"}}]}}`))
 	if code, out, errs := w.run("", "_lead-heads", "--wait", "5"); code != 0 || out != "" {
@@ -322,9 +322,10 @@ func TestLeadHeadsPassFails(t *testing.T) {
 	w.review("s", leadHeadsTestURL, "  awaiting your merge: s "+leadHeadsTestURL)
 	w.write(w.lead("heads"), "green merge: s "+leadHeadsTestURL+"\n")
 	w.write(w.lead("green"), leadHeadsTestURL+" "+leadHeadsTestHead+"\n")
-	w.write(w.fx+"/holds.fail", "")
+	w.hold("s", leadHeadsTestURL8+" "+leadHeadsTestHead+" 1000 hooks/a.sh")
+	leadReadsTestLock(t, w.project+"/.swarm/board-state/stories/s")
 	code, _, errs := w.run(leadHeadsTestURL8+"\n", "_lead-heads", "--wait", "5")
-	if code != leadHeadsFailed || !strings.Contains(errs, "_lead-heads: the heads pass wrote no verdict") {
+	if code != leadHeadsFailed || !strings.Contains(errs, "_lead-heads: the heads pass wrote no verdict: protected_holds exited 1") {
 		t.Errorf("exit %d, stderr %q; want %d and why", code, errs, leadHeadsFailed)
 	}
 	if got := w.read(w.lead("heads")); got != "green merge: s "+leadHeadsTestURL+"\n" {
@@ -335,8 +336,8 @@ func TestLeadHeadsPassFails(t *testing.T) {
 	}
 }
 
-// If _review-lines kept the here-string's newline on the holds, or asked bash's dropped-lines check
-// once per entry, or printed a held row without its why and exits, the queue's lines would differ from
+// If _review-lines kept the here-string's newline on the holds, read a dropped-lines entry as another
+// hold's, or printed a held row without its why and exits, the queue's lines would differ from
 // bash's: this goes red. One plain row and one held row, both green.
 func TestLeadHeadsReviewLines(t *testing.T) {
 	w := leadHeadsTestNew(t)
@@ -357,8 +358,8 @@ func TestLeadHeadsReviewLines(t *testing.T) {
 		t.Errorf("verdicts = %q, want those of the items still in review", got)
 	}
 	bash := w.read(w.bashLog)
-	if n := strings.Count(bash, "_lead-reads dropped-what"); n != 1 || !strings.Contains(bash, "_next-reads rows --holds "+holds+" ") {
-		t.Errorf("bash reads %q: want one dropped-what read and the rows read with the holds as given", bash)
+	if !strings.Contains(bash, "_next-reads rows --holds "+holds+" ") {
+		t.Errorf("bash reads %q: want the rows read with the holds as given", bash)
 	}
 }
 
@@ -387,21 +388,12 @@ func TestLeadHeadsReviewLinesReadThreadsAgain(t *testing.T) {
 	}
 }
 
-// If a failed dropped-lines read printed the queue's lines anyway, or a verdicts file it could not
-// write again failed the queue, the lead's seen file would lose lines or keep stale ones: this goes red.
-// The read failing exits 1 with no line; the write failing, with no line to print, exits 0 and says so.
+// If a verdicts file it could not write again failed the queue, the lead's seen file would lose lines or
+// keep stale ones: this goes red. The write failing, with no line to print, exits 0 and says so.
 func TestLeadHeadsReviewLinesFailures(t *testing.T) {
 	w := leadHeadsTestNew(t)
 	w.review("h", leadHeadsTestURL8, "  awaiting your merge (protected path): h "+leadHeadsTestURL8)
-	w.write(w.lead("heads"), "green merge: h "+leadHeadsTestURL8+"\n")
-	w.write(w.fx+"/dropped.fail", "")
-	if code, out, errs := w.run(leadHeadsTestURL8+" hooks/a.sh\n", "_review-lines"); code != leadHeadsFailed || out != "" || !strings.Contains(errs, "_review-lines: ") {
-		t.Errorf("dropped-lines read failed: exit %d, stdout %q, stderr %q; want %d, no line and why", code, out, errs, leadHeadsFailed)
-	}
 	w.write(w.lead("heads"), "red merge: h "+leadHeadsTestURL8+"\n")
-	if err := os.Remove(w.fx + "/dropped.fail"); err != nil {
-		t.Fatal(err)
-	}
 	w.st = leadHeadsTestNoTemp{}
 	if code, out, errs := w.run(leadHeadsTestURL8+" hooks/a.sh\n", "_review-lines"); code != 0 || out != "" || !strings.Contains(errs, "_review-lines: no space left on device") {
 		t.Errorf("verdicts write failed: exit %d, stdout %q, stderr %q; want 0, no line and why", code, out, errs)

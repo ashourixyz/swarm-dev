@@ -8,8 +8,9 @@
 # FX_EXPECT line only when every check held and the entry said nothing on stderr.
 # gh is the script's own stub, first on PATH: `pr view` gives PR 7's head, and every other call fails. So
 # no call goes through diff_run.sh's shims, and a ci_gate read fails as an error, which reads as unread.
-# SWARMDEV_HOME names a stub plugin root whose bin/swarm.sh answers the bridge's reads (_lead-reads holds
-# and dropped-what, _next-reads rows) with fixed lines. Neither stub starts a program.
+# SWARMDEV_HOME names a stub plugin root whose bin/swarm.sh answers _next-reads rows with fixed lines, and
+# the _lead-reads holds and dropped-what an older tree's binary asks; this tree's reads the hold in process,
+# off story s's board-state file. Neither stub starts a program.
 # The real bridges keep their cover in tests/diff_fixtures_lead_prs.sh, which runs wait --lead.
 # A tree with no marker for the entry, such as one from before these entries, prints the FX_EXPECT line
 # alone. So both trees match, and the run shows only whether the head's entries start a program they must not.
@@ -22,14 +23,15 @@ LHB_WHAT="dropped base lines: 2, first a.sh: x"
 # LHB_SHOWN: story s's merge: line as the queue prints it, held for LHB_WHAT.
 LHB_SHOWN="merge: s ${LHB_URL} (held: ${LHB_WHAT}; exit: the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand)"
 
-# lhb_world — ${ROOT}/w, a git project whose story s is in review on LHB_URL; ${ROOT}/home, the stub plugin
-# root, whose swarm.sh holds LHB_URL for LHB_WHAT, says every what is a dropped-lines one, and gives each
+# lhb_world — ${ROOT}/w, a git project whose story s is in review on LHB_URL, which its board-state file holds
+# for LHB_WHAT; ${ROOT}/home, the stub plugin root, whose swarm.sh holds it too, says every what is a dropped-lines one, and gives each
 # file the one row merge_rows gives s; ${ROOT}/stub/gh, the gh stub; and ${ROOT}/body.sh, lhb_body's script.
 lhb_world() {
   local w="${ROOT}/w"
-  mkdir -p "${w}/docs/stories" "${w}/.swarm/lead" "${ROOT}/home/bin" "${ROOT}/stub"
+  mkdir -p "${w}/docs/stories" "${w}/.swarm/lead" "${w}/.swarm/board-state/stories" "${ROOT}/home/bin" "${ROOT}/stub"
   git -C "${w}" init -q
   printf -- '---\nkind: code\nstatus: review\nprs: %s\n---\n\n# s\n' "${LHB_URL}" > "${w}/docs/stories/s.md"
+  echo "protected: ${LHB_URL} ${LHB_H} 1790000000 ${LHB_WHAT}" > "${w}/.swarm/board-state/stories/s"
   : > "${w}/.swarm/events.tsv"
   # The heads pass's read of the PR's review threads gets none open, at the head.
   # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2

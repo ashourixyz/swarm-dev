@@ -16,7 +16,7 @@ HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by def
 REPORT_SECONDS="${SWARM_REPORT_SECONDS:-30}"
 [[ "${REPORT_SECONDS}" =~ ^[1-9][0-9]*$ ]] || REPORT_SECONDS=30
 # shellcheck disable=SC2034 # read in bin/lib/lifecycle.sh
-BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases); cmd/swarm/fix_main.go keeps clear_red_main's copy, internal/merge/redbase.go merge's red base step's
+BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases); cmd/swarm/fix_main.go keeps _clear-red-main's copy, internal/merge/redbase.go merge's red base step's
 CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (internal/merge's ciError), and with no binary
 # shellcheck disable=SC2034 # binary_frame_exec (bin/lib/binary.sh) reads it
 MERGE_CI_SECONDS=1800   # how long merge waits for CI on the merge commit, and on a head it merged the base into, which the review brief quotes (binary_frame_exec hands it on; cmd/swarm/merge.go reads SWARM_MERGE_CI_SECONDS in its place, for tests)
@@ -242,11 +242,6 @@ merge_rule_stop() {
 # MERGE_RULE_MAY_START: _merge-rule stop's exit when a conductor may start (mergeRuleMayStart).
 MERGE_RULE_MAY_START=3
 
-# red_names_only <red checks> — ci_gate main's "<name> (<conclusion>) <url>; ..." with each URL, or
-# whatever follows the conclusion, taken off: the binary's _red-names-only (cmd/swarm/fix_reads.go,
-# internal/fixmain's RedNamesOnly).
-red_names_only() { binary_run _red-names-only "$1"; }
-
 # ci_data — CI output (log lines, check names) on stdin, made fit to quote in a story: the binary's
 # _ci-data (cmd/swarm/fix_reads.go, internal/fixmain's CIData). The code under test writes it.
 ci_data() { binary_run _ci-data; }
@@ -275,11 +270,6 @@ board_paths() {
   rel="$(board_rel)"
   printf '%s\n' "${rel}stories/" "${rel}epics/" "${rel}hld/" "${rel}Board.base" "${rel}.obsidian/" "${rel}retros/*.md"
 }
-
-# clear_red_main <key> <sha> <why> — CI is green at <sha> for <key>: the binary's _clear-red-main
-# (cmd/swarm/fix_main.go, internal/fixmain's ClearRed) logs main-green and retires <key>'s unstarted fixes,
-# under the fix-main lock _fix-main-story takes, when <sha> shows the key's red fixed. A CI read that fails clears nothing.
-clear_red_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _clear-red-main "$@"; }
 
 # main_red — "<sha> <owner/repo> <base> <checks>" for the newest red main whose fix-main story is on the
 # board and buildable, with no build, or nothing: the binary's _main-red (cmd/swarm/fix_reads.go,
@@ -439,7 +429,7 @@ report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 #                     context (WATCH_SHARE set, and ci_gate cut at the deadline).
 #   holds <slug>...   `hold <slug> <yes|no> <yes|no>` for each: no_agent_granted, then has_records.
 #   rows [--holds <holds>] <file>...  for each item file in review, `item <file>`, then `row <line>` for
-#                     each of its awaiting-your-merge rows, with protected_holds (or the <holds> the caller
+#                     each of its awaiting-your-merge rows, with the protected-path holds (or the <holds> the caller
 #                     read) and costs_tags read once for them all, as waiting_on_user reads them: the
 #                     binary's _reader merge-rows (cmd/swarm/next_reads_rows.go). A story's rows name its
 #                     slug, an epic's `epic <slug>`. An item whose PRs the swarm merges (merge = agent, or

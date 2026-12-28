@@ -530,12 +530,6 @@ between_turns() {
   ( binary_run _bg-running --between "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" "${sid}" ) >/dev/null
 }
 
-# is_builder <name> — succeed when <name>'s newest agents.tsv line has a building role (BUILDER_ROLES).
-# The binary's _is-builder entry (cmd/swarm/is_builder.go, internal/waitagent's IsBuilder) answers.
-is_builder() {
-  binary_run _is-builder "$1"
-}
-
 # session_mtime <name> — the epoch of the newest entry in <name>'s Claude session log (its agents.tsv
 # session id, report.py's session_log) that is its own work: an assistant message, a tool call or a
 # tool result, in the log or its Task subagents' logs (<session>/subagents/*.jsonl). A compaction,

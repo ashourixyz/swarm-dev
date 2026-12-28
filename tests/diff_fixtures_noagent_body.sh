@@ -5,9 +5,10 @@
 # tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for them. Each runs the tree's binary
 # straight, with the frame the tree's swarm.sh hands that entry, never through swarm.sh, whose own start
 # runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub plugin root whose swarm.sh
-# answers _lead-reads builder-model (every builder on opus) and review-pass (every pair a pass), and the
-# review-agent start an in-process restart of a review cut short makes (started), starts no program, and
-# fails every other call.
+# answers the review-agent start an in-process restart of a review cut short makes (started) and the
+# _lead-reads builder-model (every builder on opus) and review-pass (every pair a pass) an older tree's
+# binary asks, starts no program, and fails every other call. This tree's makes those two reads in process,
+# off agents.tsv and the review file.
 # ps on PATH prints no process. Each fixture runs its entry on non-empty work, checks its exit and that its
 # output is the lines it must print there, and for _no-agent-lines record the events.tsv line it writes,
 # which it then puts back as it was, then prints NAB_DONE, which its FX_EXPECT names. A tree with no marker
@@ -50,11 +51,12 @@ nab_item() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } 
 # nab_ev <command> <target> <outcome> — one more events.tsv line, as append_event writes it.
 nab_ev() { printf '2026-12-01T00:00:00Z\t%s\t%s\t-\t%s\n' "$1" "$2" "$3" >> "${P}/.swarm/events.tsv"; }
 # nab_closed <slug> <front-matter line>... — a code story whose builder started, then closed, and its
-# worktree, where worktree_for puts it: beside the project, in proj-wt/.
+# worktree, where worktree_for puts it: beside the project, in proj-wt/; agents.tsv has the builder on opus.
 nab_closed() {
   nab_item "$1" "kind: code" "${@:2}"
   mkdir -p "${ROOT}/proj-wt/$1"
   nab_ev story "$1" ok; nab_ev close "$1" ok
+  printf '2026-12-01\tcode\t%s\tclaude\topus\thigh\ts-%s\n' "$1" "$1" >> "${P}/.swarm/agents.tsv"
 }
 
 # nab_project — the project the bodies read, under merge = agent, and the stub plugin root and ps stub.
@@ -131,8 +133,8 @@ nab_body() {
 }
 
 # _no-agent-lines record over herdr's list, with w:p1 the project's own pane: nab-s's step-up failed:
-# line, nab-m's and nab-r's no-agent: lines (their exits read through the stub's review-pass and
-# builder-model), and nab-v's no-review: line; nab-e gets its no-agent events.tsv line.
+# line, nab-m's and nab-r's no-agent: lines (their exits off nab-m's review file and nab-r's
+# agents.tsv line), and nab-v's no-review: line; nab-e gets its no-agent events.tsv line.
 fx_no_agent_lines_body() {
   nab_project
   FX_STDIN="${ROOT}/agents.json"
@@ -143,8 +145,7 @@ no-review: nab-v ${NAB_URL2}, exit: swarm.sh review-agent nab-v ${NAB_URL2}, or 
     "${P}/.swarm/events.tsv" "	no-agent	nab-e	-	ok" 1 "w:p1" "tell story review-agent step-up _step-up restart agent" 3 record
 }
 
-# _unsent-lines over four markers: nab-r's builder (ready: its pane closed, then the restart exit through
-# the stub's builder-model), nab-m's review agent (close, then review-agent on its PR), and two conductors
+# _unsent-lines over four markers: nab-r's builder (ready: its pane closed, then the restart exit), nab-m's review agent (close, then review-agent on its PR), and two conductors
 # (conduct-backlog closed by its agent name, conduct-e by its stem).
 fx_unsent_lines_body() {
   nab_project

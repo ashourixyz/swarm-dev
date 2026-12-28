@@ -13,9 +13,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sessionarchive"
 )
 
-// The run functions for the forms bash still calls, each through a one-line wrapper in
-// bin/lib/lifecycle.sh or bin/lib/agents.sh: _pane-closed, _agent-fields, _archive, _has-records and
-// _label-record. close_entries.go registers them.
+// The run functions for the forms bash calls, each through a one-line wrapper in
+// bin/lib/lifecycle.sh or bin/lib/agents.sh: _pane-closed, _agent-fields, _archive and _has-records, and
+// for _label-record, which no bash calls now. close_entries.go registers them.
 
 // closeRecordsStories is the board's stories folder, under the board.
 const closeRecordsStories = "/stories"

@@ -43,7 +43,7 @@ shut_agent() {
 
 # close_cut <name> — the name main logs a close under (CLOSE_NAME): as given, or the full name its cut
 # stands for. herdr, wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A
-# name that long, and not itself a name this project's records hold (cut_names), is a cut: with one
+# name that long, and not itself a name this project's records hold, is a cut: with one
 # recorded name under it, it stands for that name, and stderr says so; with two or more, it stands for
 # none, and the close that follows refuses it. A cut that starts with conduct- is mapped or refused so only
 # when a tab record has a pane line under one of its names (a builder whose slug starts with conduct-), and
@@ -97,10 +97,6 @@ restart_build() { binary_run _restart-check "$1"; }
 # (cmd/swarm/restart_session.go, internal/restart's Session) reads it.
 restart_session() { binary_run _restart-session "$1"; }
 
-# builder_model <slug> — the model of the newest agents.tsv line for <slug>'s builder, empty with none.
-# The binary's _builder-model (cmd/swarm/builder_model.go, internal/ladder's BuilderModel).
-builder_model() { binary_run _builder-model "$1"; }
-
 # stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>. main's close epilogue
 # runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
 # SteppedUpSince) does it.
@@ -127,11 +123,6 @@ close_pane() {
 # closed itself. The binary's _pane-closed (cmd/swarm/close_records.go, internal/closepanes' PaneClosed)
 # writes it, as it does for each pane a close closes.
 pane_closed() { binary_run _pane-closed "$@"; }
-
-# label_record <tab-record> <label> — succeed when the record is <label>'s own or its numbered
-# overflow's (<label>-2 ...), never a longer label's. The binary's _label-record (internal/panes'
-# LabelRecord) reads it.
-label_record() { binary_run _label-record "$1" "$2"; }
 
 # CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
 # (a conductor's, and the lead's collect of it) once the command that started the wait has exited,
@@ -288,7 +279,7 @@ open_story_prs() {
 # last read when its head or CI cannot be read, its red head reads red or pending again, or its repo's base or
 # name cannot be told; a green head is read again for two hours, then once the base moves. Each failed read
 # counts towards a warning on stderr at LEAD_PRS_WARN_AFTER passes in a row (LEAD_BASE_FAILS). On a concluded
-# head of a base red_mains holds, it runs clear_red_main, as reconcile's clear of its green mains does. It prints nothing on
+# head of a base red_mains holds, it clears that red (fixmain's ClearRed), as reconcile's clear of its green mains does. It prints nothing on
 # stdout, and when the binary gives no answer it fails with LEAD_BASES and the memory as they were.
 lead_bases() {
   # shellcheck disable=SC2034 # lead_exchange sets it by name, and lead_bases reads none of its output
@@ -407,123 +398,6 @@ restack_children() {
   done
 }
 
-# lead_bridge_reads <kind> [arg...] — the _lead-reads arm: the reads the lead's PR and agent lines make
-# of bash functions that other epics port, answered for the binary in one bash start, one
-# `<key><TAB><value>` record a line (cmd/swarm/lead_reads.go reads them). Kinds:
-#   holds                     `hold <PR URL> <what>` for each line protected_holds prints.
-#   dropped-what <entry>...   `dropped-what <exit>` for each entry: dropped_lines_what's exit, 0 for a
-#                             dropped-lines entry and 1 for any other.
-#   review-pass <slug> <head>...  `review-pass <slug> <head> <exit>` for each pair: review_pass's exit, 0
-#                             for a pass.
-#   conductor <slug>...       `conductor <slug> <name>` for each slug: story_conductor's name.
-#   label-record <label> <file>...  `label-record <file> <exit>` for each file: label_record's exit, 0
-#                             when the record is the label's own or its numbered overflow's.
-#   red-checks                `red-checks <checks>` for each line of stdin: red_names_only, then ci_data.
-#   ci-data                   `ci-data <line>` for each line of stdin, through ci_data.
-#   clear-red <key> <head> <why>  `clear-red <exit>`: clear_red_main's exit. It takes the fix-main lock and
-#                             logs main-green itself; its output is dropped, as the heads pass drops it.
-#   claude-agents <seconds>   `claude-agents <line>` for each line `claude agents --json` prints, read
-#                             within <seconds> (the stuck: lines' read, cmd/swarm/lead_stuck.go).
-#   process-info <pane> <seconds>  `process-info <line>` for each line `herdr pane process-info --pane
-#                             <pane>` prints, read within <seconds> (the stuck: lines' test-run read).
-#   builder-model <slug>...   `builder-model <slug> <model>` for each slug: builder_model's model, empty
-#                             with no builder on record.
-#   build-exists <repo dir> <slug>...  `build-exists <slug> <exit>` for each slug: build_exists' exit, 0
-#                             while the story's worktree, branch or origin's branch is there.
-#   manual-slug <agent>...    `manual-slug <agent> <slug> <exit>` for each agent: manual_slug's slug, or -
-#                             for none, and is_builder's exit, 0 for a builder.
-#   pr-held <PR URL>...       `pr-held <PR URL> <why>` for each URL: pr_held's why, or - for none; a PR
-#                             a story that cannot be read lists gets prs_held's fail-closed why.
-# A read that fails (protected_holds, story_conductor, claude agents, herdr's process info) or hangs past
-# its bound dies naming it, so the binary never takes an empty answer for a failed one. It writes
-# nothing but what clear-red writes. Dies on an unknown kind or a wrong count of arguments.
-lead_bridge_reads() {
-  local kind="${1:-}" line rc s m
-  shift || true
-  case "${kind}" in
-    holds)
-      [[ $# -eq 0 ]] || die "_lead-reads holds: takes no arguments"
-      line="$(protected_holds)" || die "_lead-reads holds: protected_holds failed"
-      while IFS= read -r s; do [[ -z "${s}" ]] || printf 'hold\t%s\n' "${s}"; done <<< "${line}" ;;
-    dropped-what)
-      for s in "$@"; do rc=0; dropped_lines_what "${s}" || rc=$?; printf 'dropped-what\t%s\n' "${rc}"; done ;;
-    review-pass)
-      (( $# % 2 == 0 )) || die "_lead-reads review-pass: takes <slug> <head> pairs, not $# words"
-      while [[ $# -gt 0 ]]; do
-        rc=0; review_pass "$1" "$2" || rc=$?
-        printf 'review-pass\t%s\t%s\t%s\n' "$1" "$2" "${rc}"
-        shift 2
-      done ;;
-    conductor)
-      for s in "$@"; do
-        line="$(story_conductor "${s}")" || die "_lead-reads conductor: story_conductor ${s} failed"
-        printf 'conductor\t%s\t%s\n' "${s}" "${line}"
-      done ;;
-    label-record)
-      [[ $# -gt 0 ]] || die "_lead-reads label-record: takes <label> <file>..."
-      s="$1"; shift
-      for line in "$@"; do rc=0; label_record "${line}" "${s}" || rc=$?; printf 'label-record\t%s\t%s\n' "${line}" "${rc}"; done ;;
-    red-checks|ci-data)
-      [[ $# -eq 0 ]] || die "_lead-reads ${kind}: reads its lines on stdin and takes no arguments"
-      while IFS= read -r line || [[ -n "${line}" ]]; do
-        if [[ "${kind}" == red-checks ]]; then s="$(red_names_only "${line}" | ci_data)"; else s="$(ci_data <<< "${line}")"; fi
-        printf '%s\t%s\n' "${kind}" "${s}"
-      done ;;
-    clear-red)
-      [[ $# -eq 3 ]] || die "_lead-reads clear-red: takes <key> <head> <why>"
-      rc=0; clear_red_main "$1" "$2" "$3" </dev/null >/dev/null 2>&1 || rc=$?
-      printf 'clear-red\t%s\n' "${rc}" ;;
-    claude-agents)
-      [[ $# -eq 1 && "$1" =~ ^[0-9]+$ ]] || die "_lead-reads claude-agents: takes <seconds>, a whole number"
-      lead_bridge_text claude-agents "$1" claude agents --json ;;
-    process-info)
-      [[ $# -eq 2 && -n "$1" && "$2" =~ ^[0-9]+$ ]] || die "_lead-reads process-info: takes <pane> <seconds>, a whole number"
-      lead_bridge_text process-info "$2" herdr pane process-info --pane "$1" ;;
-    builder-model)
-      for s in "$@"; do printf 'builder-model\t%s\t%s\n' "${s}" "$(builder_model "${s}")"; done ;;
-    build-exists)
-      [[ $# -gt 0 ]] || die "_lead-reads build-exists: takes <repo dir> <slug>..."
-      line="$1"; shift
-      for s in "$@"; do rc=0; build_exists "${line}" "${s}" || rc=$?; printf 'build-exists\t%s\t%s\n' "${s}" "${rc}"; done ;;
-    manual-slug)
-      for s in "$@"; do
-        m="$(manual_slug "${s}")"; rc=0; is_builder "${s}" || rc=$?
-        printf 'manual-slug\t%s\t%s\t%s\n' "${s}" "${m:--}" "${rc}"
-      done ;;
-    pr-held)
-      [[ $# -gt 0 ]] || return 0
-      # One prs_held for every URL, so one money_walk reads their stories; the x keeps its last empty line.
-      line="$(prs_held - "$@"; echo x)"; line="${line%x}"
-      for s in "$@"; do
-        [[ "${line}" == *$'\n'* ]] || die "_lead-reads pr-held: prs_held gave no line for ${s}"
-        m="${line%%$'\n'*}"; line="${line#*$'\n'}"
-        printf 'pr-held\t%s\t%s\n' "${s}" "${m:--}"
-      done ;;
-    *) die "_lead-reads: takes holds, dropped-what <entry>..., review-pass <slug> <head>..., conductor <slug>..., label-record <label> <file>..., red-checks, ci-data, clear-red <key> <head> <why>, claude-agents <seconds>, process-info <pane> <seconds>, builder-model <slug>..., build-exists <repo dir> <slug>..., upgrade, manual-slug <agent>... or pr-held <PR URL>..., not '${kind}'" ;;
-  esac
-}
-
-# lead_bridge_text <kind> <seconds> <command>... — for lead_bridge_reads: `<kind> <line>` for each line
-# the command prints, run within <seconds> with no stdin and its stderr dropped. A command that fails, or
-# that runs past <seconds> (within's 142), dies naming it, printing no record.
-lead_bridge_text() {
-  local kind="$1" secs="$2" out rc=0 l
-  shift 2
-  out="$(within "${secs}" "$@" </dev/null 2>/dev/null)" || rc=$?
-  [[ ${rc} -ne 142 ]] || die "_lead-reads ${kind}: $* gave no answer within ${secs} s"
-  [[ ${rc} -eq 0 ]] || die "_lead-reads ${kind}: $* exited ${rc}"
-  [[ -z "${out}" ]] || while IFS= read -r l; do printf '%s\t%s\n' "${kind}" "${l}"; done <<< "${out}"
-}
-
-# manual_slug <agent> — the story of a ready story's builder, the one full name its cut agent name maps
-# to (cut_record, none when two share it); nothing for any other agent.
-manual_slug() {
-  local slug
-  is_builder "$1" || return 0
-  slug="$(cut_record "$1")" || return 0
-  [[ -f "${BOARD}/stories/${slug}.md" && "$(fm "${BOARD}/stories/${slug}.md" status)" == ready ]] && echo "${slug}"
-  return 0
-}
 # LEAD_MANUAL: one file per ready story's builder whose pane wait --lead last read in manual mode, named
 # for the agent and holding the session agents.tsv's newest line for it records. .swarm/lead/stuck
 # cannot carry it: each poll rebuilds that from the agents herdr lists, so it loses the builder once
@@ -772,7 +646,7 @@ granted_merge() {
 # no agent works on and that is not the user's to move: status ready, or review under merge = agent;
 # of a kind an agent builds, so never kind: lead, held or escalated; not kept: or costs: money
 # (waiting_on_user hands those to the user); with a build record (an ok builder start no close ended,
-# or, for a slug with a start line, its worktree, story/<slug> or origin/story/<slug>, build_exists); not in the
+# or, for a slug with a start line, its worktree, story/<slug> or origin/story/<slug>); not in the
 # scope of an upgrade running here (internal/pidlock's UpgradeHolder), which stops and restarts agents; no pane this
 # project opened (own_panes) listed under its builder's or review-<slug>'s name; no tell pending and no
 # wait-pr or merge on its PR in ps; and, for a ready story, no .swarm/briefs/<slug>.step-up
@@ -795,11 +669,11 @@ granted_merge() {
 # lines.go), with the herdr list its caller read (LEAD_AGENTS, _next-reads' list) on stdin and
 # LEAD_AGENTS_OK, own_panes, NO_AGENT_ASKS and STARTS_PER_REVIEW as arguments. It reads the board, events.tsv
 # and one ps itself, upgrade_holder in-process (internal/pidlock's UpgradeHolder), and under record restarts
-# a review agent whose start was cut short in-process too (internal/leadstart's Restart). It asks bash only for
-# builder_model and review_pass (_lead-reads), each only when a line needs it. No gh. A caller that holds herdr's list
+# a review agent whose start was cut short in-process too (internal/leadstart's Restart). It reads the
+# builder's model and the review file only when a line needs one. No gh. A caller that holds herdr's list
 # (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK with LEAD_AGENTS_READ set, so it
 # runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
-# (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those bash reads
+# (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those reads
 # failed. Returns 0 once it has checked, with or without lines.
 no_agent_lines() { binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ${1:+"$1"} <<< "${LEAD_AGENTS}"; }
 

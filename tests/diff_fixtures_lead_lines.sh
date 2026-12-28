@@ -5,8 +5,9 @@
 # main-red: lines). They are for tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for them.
 # Each runs the tree's binary straight, with the frame the tree's swarm.sh hands that entry, never through
 # swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub
-# plugin root whose swarm.sh answers _lead-reads review-pass (every pair a pass) and ci-data (each line as it
-# is), starts no program, and fails every other call. ps on PATH prints no process. Each fixture runs its
+# plugin root whose swarm.sh starts no program and fails every call, but for the two an older tree's binary
+# asks, _lead-reads review-pass (every pair a pass) and ci-data (each line as it is): this tree's reads both
+# in process, off the project's own files. ps on PATH prints no process. Each fixture runs its
 # entry on non-empty work, checks its exit and that its output is the lines it must print there, then prints
 # LL_DONE, which its FX_EXPECT names. A tree with no marker for the entry (bin/ported/<entry>) prints LL_DONE
 # alone, so a --base run against a tree from before the switch matches; tests/diff_fixtures_lead_prs.sh
@@ -131,7 +132,7 @@ ll_body() {
 }
 
 # _pr-lines with ll-s's PR named stuck: ll-a's unmerged: line, its exit the merge, and ll-c's conflict:
-# line. ll-s's conflict is the stuck: lines' to report, and ll-k is kept. Its review_pass read asks the stub.
+# line. ll-s's conflict is the stuck: lines' to report, and ll-k is kept.
 fx_pr_lines_body() {
   ll_project
   ll_body _pr-lines "unmerged: ll-a ${LL_URL1}, exit: swarm.sh merge --head ${LL_H1} ${LL_URL1}
