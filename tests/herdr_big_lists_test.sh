@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # herdr_big_lists_test.sh — a herdr pane list past the limit execve puts on one argument or variable
-# still reaches every reader: tidy, status, swarms and lead_rename's herdr_workspaces (which runs before
-# every command) all finish. Linux refuses one argument or variable past 131,072 bytes (MAX_ARG_STRLEN),
+# still reaches every reader: tidy, status, swarms and the lead's workspace label (which the binary
+# checks before every command) all finish. Linux refuses one argument or variable past 131,072 bytes (MAX_ARG_STRLEN),
 # so the list is 300,000 bytes there; macOS refuses them all together past ARG_MAX, so the list is past
 # ARG_MAX elsewhere. A site that passes a list as an argument or a variable again fails with "Argument
 # list too long", and its check goes red. herdr, gh and claude are stubs on PATH.
@@ -83,7 +83,7 @@ check "status reads the big lists and draws sa's Agents row" grep -qE '^  sa +' 
 out="$(run swarms)"
 check "swarms reads the big lists and lists proj's lead" grep -qxF "proj  ${P}" <<< "${out}"
 
-# lead_rename runs before every command that is not a _ one, from the lead's workspace with herdr's
+# The binary labels the lead's workspace before every command that is not a _ one, from the lead's workspace with herdr's
 # socket (a socket file nothing listens on: the stub herdr answers).
 SOCK="${sock_dir}/h.sock"
 python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "${SOCK}"

@@ -12,7 +12,7 @@ import (
 )
 
 // Outside a herdr pane (HERDR_ENV unset), each of review-agent's three forms dies with require_herdr's
-// words, its first line in the die file for main to log, and starts nothing: no program on PATH runs
+// words, its first line kept for the log, and starts nothing: no program on PATH runs
 // (each stub would leave a mark) and no file goes under the project's .swarm.
 func TestReviewAgentOutsideHerdr(t *testing.T) {
 	sha := "0123456789abcdef0123456789abcdef01234567"
@@ -41,16 +41,15 @@ func TestReviewAgentOutsideHerdr(t *testing.T) {
 			}
 			t.Setenv("PATH", bin)
 			t.Setenv(agentHerdrEnv, "")
-			die := filepath.Join(root, "die")
 			var stdout, stderr bytes.Buffer
 			c := &call{args: args, stdout: &stdout, stderr: &stderr, store: store.Files{},
-				frame: frame{project: proj, board: filepath.Join(proj, "docs"), dieFile: die, env: map[string]string{}}}
+				frame: frame{project: proj, board: filepath.Join(proj, "docs"), env: map[string]string{}}, kept: &frameKept{}}
 			code := reviewAgentRun(c, []string{"PATH=" + bin, "HERDR_PANE_ID=w:1"})
 			if code != 1 || stderr.String() != "swarm: "+reviewAgentNoHerdr+"\n" || stdout.Len() != 0 {
 				t.Errorf("exit %d, stdout %q, stderr %q; want 1, nothing and require_herdr's line", code, stdout.String(), stderr.String())
 			}
-			if got, _ := os.ReadFile(die); string(got) != reviewAgentNoHerdr+"\n" {
-				t.Errorf("the die file holds %q, want require_herdr's line", got)
+			if c.kept.die != reviewAgentNoHerdr {
+				t.Errorf("it kept %q, want require_herdr's line", c.kept.die)
 			}
 			if ran, err := os.ReadFile(mark); err == nil {
 				t.Errorf("it started %q", ran)

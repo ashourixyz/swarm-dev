@@ -700,7 +700,7 @@ watchstart() {
   wpid=$!; group_record "${wpid}" "${ROOT}/groups"
 }
 # watchstop <pid> — stop a watch and everything under it: stop_group, whose group in_new_group made,
-# so a deeper descendant, such as fm's head (swarm.sh, queued_line's $(...), fm's $(...), head), is
+# so a deeper descendant, such as a read's gh under the binary, is
 # stopped too and cannot write into a closed pipe after the stop, and its "Broken pipe" into the next
 # watch's output (CI, 2026-10-27).
 watchstop() { stop_group "$1" "${ROOT}/groups" || true; }

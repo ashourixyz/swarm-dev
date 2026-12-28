@@ -35,7 +35,7 @@ func TestSessionMarkPrintsTheSize(t *testing.T) {
 		{"an agent with no line", "b", projects, "0\n"},
 		{"a session with no log", "a", filepath.Join(projects, "none"), "0\n"},
 	} {
-		got := runFixture(t, handoff("", ""), "", "_session-mark", agents, c.agent, c.projects)
+		got := runFixture(t, handoff(), "", "_session-mark", agents, c.agent, c.projects)
 		if got.code != 0 || got.stdout != c.want || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("%s: code %d, stdout %q, stderr %q, writes %v; want 0 and %q",
 				c.name, got.code, got.stdout, got.stderr, got.writes, c.want)
@@ -64,7 +64,7 @@ func TestSessionTookDecides(t *testing.T) {
 		{"a mark that is no number", "a", idle, "x", "", tookNot},
 		{"a mark below 0", "a", idle, "-1", "", tookNot},
 	} {
-		got := runFixture(t, handoff("", ""), c.listing, "_session-took", agents, c.agent, projects, c.mark, "From the conductor:", c.logonly)
+		got := runFixture(t, handoff(), c.listing, "_session-took", agents, c.agent, projects, c.mark, "From the conductor:", c.logonly)
 		if got.code != c.want || got.stdout != "" || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("%s: code %d, stdout %q, stderr %q, writes %v; want %d and nothing",
 				c.name, got.code, got.stdout, got.stderr, got.writes, c.want)
@@ -73,7 +73,7 @@ func TestSessionTookDecides(t *testing.T) {
 	if err := os.WriteFile(path, []byte(before+`{"type":"user","message":"x"}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := runFixture(t, handoff("", ""), idle, "_session-took", agents, "a", projects, mark, "x", ""); got.code != tookNot {
+	if got := runFixture(t, handoff(), idle, "_session-took", agents, "a", projects, mark, "x", ""); got.code != tookNot {
 		t.Errorf("a prompt whose message is no object: code %d, want %d", got.code, tookNot)
 	}
 }
@@ -89,7 +89,7 @@ func TestSessionTookArgumentCount(t *testing.T) {
 		{"_session-mark", []string{"/a", "n"}, "<agents.tsv> <name> <projects>"},
 		{"_session-took", []string{"/a", "n", "/p", "0", "line"}, "<agents.tsv> <name> <projects> <mark> <line> <logonly>"},
 	} {
-		got := runFixture(t, handoff("", ""), "", append([]string{c.name}, c.args...)...)
+		got := runFixture(t, handoff(), "", append([]string{c.name}, c.args...)...)
 		// Written out here, not taken from session_took.go, so a change there goes red.
 		want := "swarm: " + c.name + " takes " + c.want + ", and was given " + strconv.Itoa(len(c.args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != want {

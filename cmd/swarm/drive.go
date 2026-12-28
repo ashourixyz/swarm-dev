@@ -354,12 +354,12 @@ func (d driveTick) form(name string, args ...string) int {
 	return d.quiet().swarm(d.c.stderr, name, args...)
 }
 
-// quiet is the call a form or a read of the tick runs in: no stdin, and no die or fields file, which
-// are the tick's own, so a form that fails leaves no outcome line for the tick.
+// quiet is the call a form or a read of the tick runs in: no stdin, and no die line or fields kept, which
+// are the tick's own, so a form that fails leaves no outcome for the tick.
 func (d driveTick) quiet() *call {
 	sub := *d.c
 	sub.args, sub.stdin = nil, nil
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	return &sub
 }
 

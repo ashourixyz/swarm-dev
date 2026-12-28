@@ -37,7 +37,7 @@ func tidyLists(agents string, ids ...string) (string, string) {
 func tidyRun(t *testing.T, own, state, agents, panes, me string) result {
 	t.Helper()
 	t.Setenv(envOwn, own)
-	return runFixture(t, handoff("", ""), agents+stdinListsSep+panes, "_tidy-panes", state, me)
+	return runFixture(t, handoff(), agents+stdinListsSep+panes, "_tidy-panes", state, me)
 }
 
 // The panes tidy lists, and the ones it must never list. If the -done check moved before herdr's
@@ -154,7 +154,7 @@ func TestTidyPanesAgentName(t *testing.T) {
 func TestTidyPanesRefusals(t *testing.T) {
 	t.Setenv(envOwn, "w:2")
 	for _, args := range [][]string{{}, {"/s"}, {"/s", "{}", "{}", "w:1"}} {
-		got := runFixture(t, handoff("", ""), "{}\x00{}", append([]string{"_tidy-panes"}, args...)...)
+		got := runFixture(t, handoff(), "{}\x00{}", append([]string{"_tidy-panes"}, args...)...)
 		// Written out here, not taken from tidy_panes.go, so a change there goes red.
 		want := "swarm: _tidy-panes takes <state> <me>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != want {
@@ -167,7 +167,7 @@ func TestTidyPanesRefusals(t *testing.T) {
 	if err := os.Unsetenv(envOwn); err != nil {
 		t.Fatal(err)
 	}
-	got := runFixture(t, handoff("", ""), agents+stdinListsSep+panes, "_tidy-panes", state, "w:1")
+	got := runFixture(t, handoff(), agents+stdinListsSep+panes, "_tidy-panes", state, "w:1")
 	want := "swarm: _tidy-panes: SWARM_OWN is not set, so this project's panes are not known\n"
 	if got.code != 1 || got.stdout != "" || got.stderr != want {
 		t.Errorf("_tidy-panes with no panes handed over: code %d, stdout %q, stderr %q; want 1, nothing, %q",
@@ -177,7 +177,7 @@ func TestTidyPanesRefusals(t *testing.T) {
 	// took the first part as the agents and went on, it would list w:2 and exit 0.
 	t.Setenv(envOwn, "w:2")
 	for _, in := range []string{agents, agents + stdinListsSep + panes + stdinListsSep + panes} {
-		got = runFixture(t, handoff("", ""), in, "_tidy-panes", state, "w:1")
+		got = runFixture(t, handoff(), in, "_tidy-panes", state, "w:1")
 		if prefix := "swarm: _tidy-panes: stdin held "; got.code != 1 || got.stdout != "" || !strings.HasPrefix(got.stderr, prefix) {
 			t.Errorf("_tidy-panes with stdin %q: code %d, stdout %q, stderr %q; want 1, nothing, a line starting %q",
 				in, got.code, got.stdout, got.stderr, prefix)
@@ -220,7 +220,7 @@ func tidyBoardWorld(t *testing.T) tidyWorld {
 	baseGit(t, w.proj, "commit", "-q", "-m", "board")
 	baseGit(t, w.proj, "update-ref", "refs/remotes/origin/main", "HEAD")
 	baseGit(t, w.proj, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-	for _, kv := range handoff("", "") {
+	for _, kv := range handoff() {
 		switch k, _, _ := strings.Cut(kv, "="); k {
 		case "SWARMDEV_PROJECT":
 			kv = k + "=" + w.proj

@@ -12,8 +12,8 @@ import (
 const reviewRoundsUnread = 1
 
 func init() {
-	// bash's review_round, review_rounds and decline_only_round (bin/lib/build.sh) each run one, and
-	// tell's Go reads _review-round through the bridge (cmd/swarm/tell.go).
+	// bash's review_rounds and decline_only_round (bin/lib/build.sh) each run one, and tell's Go reads
+	// _review-round through the bridge (cmd/swarm/tell.go).
 	register("_review-round", entry{needsFrame: true, run: reviewRoundsRound})
 	register("_review-rounds", entry{needsFrame: true, run: reviewRoundsBoth})
 	register("_decline-only-round", entry{needsFrame: true, run: reviewRoundsDeclineOnly})

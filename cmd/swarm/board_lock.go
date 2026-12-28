@@ -47,7 +47,7 @@ func init() {
 // (boardlock.LeftClear). release lets go of <dir> while its holder file names <pid> (boardlock.Release). Both
 // run with TERM, HUP and INT ignored (ignoreStops), so a signal to the caller's process group, such
 // as unblock's deadline, never leaves a lock half taken or half let go. A take or release that fails
-// otherwise exits boardLockFailed with one line on stderr, and writes no die file, as the caller says
+// otherwise exits boardLockFailed with one line on stderr, and keeps no die line, as the caller says
 // what failed. Any other arguments exit exitUsage with one line.
 func boardLock(c *call) int {
 	if !(len(c.args) == 5 && c.args[0] == "take" || len(c.args) == 3 && c.args[0] == "release") {

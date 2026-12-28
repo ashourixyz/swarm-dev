@@ -74,7 +74,7 @@ func (m *mergeRun) afterSteps(ctx context.Context) merge.AfterSteps {
 	return merge.AfterSteps{
 		Gate: merge.AfterGate(m.gateDeps(ctx)), MainNotes: s.MainNotes, MainKey: fixmain.MainKey, ClearRed: s.ClearRed,
 		FixMain: s.FixMain, CIData: fixmain.CIData,
-		Reconcile: func() (int, string) { return s.Reconcile(m.ppid) },
+		Reconcile: func() (int, string) { return s.Reconcile(m.pid) },
 		StoryNote: s.StoryNote, Release: m.releaseClaim,
 		Record: func(command, target, outcome string) { m.record(command, target, outcome) },
 		Say:    m.say,
@@ -87,10 +87,10 @@ func (m *mergeRun) routeSteps() merge.AfterRouteSteps {
 	return merge.AfterRouteSteps{
 		Say: m.say, Record: m.recordFields, Commits: m.commits,
 		ReadyTell: func(url, commit, files, ready, prev string) int {
-			return s.ReadyTell(m.ppid, url, commit, files, ready, prev)
+			return s.ReadyTell(m.pid, url, commit, files, ready, prev)
 		},
 		Conductor: s.Conductor, PaneID: s.AgentPane,
-		CloseWhenIdle: func(name, pane string) { s.CloseIdleStart(name, pane, m.ppid) },
+		CloseWhenIdle: func(name, pane string) { s.CloseIdleStart(name, pane, m.pid) },
 		ReleaseParent: func(repo, commit, base string) (string, int) {
 			if why := s.ReleaseParent(repo, commit, base, m.rel.Base); why != "" {
 				return why, 1
@@ -106,7 +106,7 @@ func (m *mergeRun) routeSteps() merge.AfterRouteSteps {
 		CIData:  fixmain.CIData,
 		Release: m.releaseClaim,
 		Reconcile: func() int {
-			code, _ := s.Reconcile(m.ppid)
+			code, _ := s.Reconcile(m.pid)
 			return code
 		},
 	}

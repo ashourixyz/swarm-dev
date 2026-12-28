@@ -55,11 +55,18 @@ func ClaudeFlags(c Claude) []string {
 	return append(flags, "--settings", argsSettings(env))
 }
 
-// ResumeArgv is what herdr runs to resume a Claude agent after a restart: the restore wrapper
-// resume_file writes, <resumeDir>/<session>.py, under python3 -I, then claude as it started, so the
-// restart keeps every flag, the guards included.
-func ResumeArgv(resumeDir, session string, flags []string) []string {
-	return append([]string{"python3", "-I", resumeDir + "/" + session + ".py", "claude", "--resume", session}, flags...)
+// RestoreFile is the restore data file of the session whose resume files are named key, in resumeDir.
+// The paths are joined as text, never cleaned, so resumeDir's own spelling stays.
+func RestoreFile(resumeDir, key string) string { return resumeDir + "/" + key + ".restore" }
+
+// ResumeArgv is what herdr runs to resume a Claude agent after a restart: the _restore entry of binary,
+// a swarm binary's absolute path, over data, the agent's RestoreFile, then claude with session as its
+// --resume and as it started, so the restart keeps every flag, the guards included. env comes first, as
+// herdr refuses a command whose first word is a path (ResumeRefusal).
+// ponytail: env reads a binary path with a = in it as an assignment, so that pane's restore fails;
+// swarm.sh restart reopens it. A name on the pane's PATH would lift that.
+func ResumeArgv(binary, data, session string, flags []string) []string {
+	return append([]string{"env", binary, "_restore", data, "claude", "--resume", session}, flags...)
 }
 
 // CodexArgs is a pane codex's sandbox. A planning codex (outDir set: its tab's output dir) must write

@@ -3,9 +3,9 @@ package main
 // fix_main.go runs internal/fixmain over the project: the fix-main story a red main gets, its clear once
 // CI shows it fixed, and wait --lead's _fix-main run. newFixMain is the one place its deps are built, and
 // every taker of a base's fix-main lock goes through it, so they all take the lock by one protocol
-// (stateLockAs). merge runs _fix-main-story, bash's clear_red_main (bin/lib/merge.sh) is one binary_run
-// line over _clear-red-main, reconcile clears its green mains in process (reconcileGreenMains), and drop
-// (drop.go) reads a fix-main story's build through newFixMain too.
+// (stateLockAs). merge runs _fix-main-story and _clear-red-main, reconcile (reconcileGreenMains) and the
+// lead's heads pass (leadReadsClearRed) clear a green main in process, and drop (drop.go) reads a fix-main
+// story's build through newFixMain too.
 
 import (
 	"context"
@@ -261,7 +261,7 @@ func fixMainStory(c *call) int {
 	return fixMainDo(c, fixMainStoryName, func(f fixMain) error { return f.write(red) })
 }
 
-// fixMainClear is the _clear-red-main entry, `<key> <sha> <why>`, which clear_red_main runs: fixmain.Clear's
+// fixMainClear is the _clear-red-main entry, `<key> <sha> <why>`, bash's clear_red_main: fixmain.Clear's
 // ClearRed. An empty <why> is refused, as RetireFixes reads one as a red's retire, not a green main's.
 func fixMainClear(c *call) int {
 	if len(c.args) != fixMainClearArgs || c.args[fixMainClearArgs-1] == "" {

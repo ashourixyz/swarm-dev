@@ -36,7 +36,7 @@ const (
 	routeOpen       = "OPEN"
 )
 
-// routeCommand is the claim's command when merge's own command line (CALL_LINE) is not known.
+// routeCommand is the claim's command when merge's own command line is not known.
 const routeCommand = "merge"
 
 // routeClaimError starts the claim's answer when the claim could not be made, as bash's

@@ -2,9 +2,9 @@ package main
 
 // codex_review.go is the codex-review entry (marker bin/ported/codex-review), in place of bin/swarm.sh's
 // codex_review: internal/codexreview's Review over the frame. It is the one file that hands codexreview
-// the herdr Codex adapter (internal/layers' codex-exec check). bin/swarm.sh's dispatch execs the binary
-// in place of its logged subshell, so main_signal's TERM to that child reaches the binary, which stops
-// codex's tree (or the fallback) and exits 143 before main logs the run as interrupted.
+// the herdr Codex adapter (internal/layers' codex-exec check). Its own stop (codexReviewRun) gets a TERM
+// from frameStop, once the run is logged as interrupted, and stops codex's tree (or the fallback)
+// before it exits 143.
 
 import (
 	"bytes"
@@ -57,8 +57,10 @@ func init() {
 // codexReviewRun is `codex-review <base>`: Review under signals.go's kept stop context, so a TERM or HUP
 // (and an INT, unless the run started with it ignored, as bash starts the dispatch subshell) stops codex
 // or the fallback and exits 143. With INT ignored it ignores QUIT too (signalsJobQuit), so codex and each
-// program the fallback's start runs hold both ignored, as under bash. A frame it cannot read exits exitUsage.
+// program the fallback's start runs hold both ignored, as under bash. Its stop ends codex's tree itself
+// (frameStopOwnTree). A frame it cannot read exits exitUsage.
 func codexReviewRun(c *call) int {
+	frameStopOwnTree()
 	ctx, release := signalsKeptStopContext(c.readCtx())
 	defer release()
 	signalsJobQuit()
@@ -69,7 +71,7 @@ func codexReviewRun(c *call) int {
 	return codexReviewEnd(c, codexreview.Review(ctx, w.deps(), w.input()))
 }
 
-// codexReviewEnd prints the end's stdout, keeps its fields for main's line, and says its line, as a die
+// codexReviewEnd prints the end's stdout, keeps its fields for the command's events.tsv line, and says its line, as a die
 // when it is one.
 func codexReviewEnd(c *call, e codexreview.ReviewEnd) int {
 	_, _ = io.WriteString(c.stdout, e.Out) // as bash's echo and cat, a stdout that fails changes no exit
@@ -91,7 +93,7 @@ type codexReviewWire struct {
 	c        *call
 	nameMax  int
 	minutes  int
-	holder   string   // CALL_LINE: the command and its arguments, which the agents.tsv lock names
+	holder   string   // the command and its arguments, which the agents.tsv lock names
 	environ  []string // swarm.sh's environment
 	log      *events.Appender
 	stateDir string // STATE_DIR, "" when the frame lacks it (the fallback's start then dies on it)
@@ -219,7 +221,7 @@ func (w *codexReviewWire) start(ctx context.Context, r start.Request) (string, i
 	var said strings.Builder
 	sub := *w.c
 	sub.args, sub.stdin, sub.stdout, sub.stderr, sub.ctx = nil, nil, io.Discard, &said, ctx
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	was := os.Getenv(stateCallLineVar)
 	_ = os.Setenv(stateCallLineVar, w.holder) // a name and a value Go accepts, so it cannot fail
 	defer func() { _ = os.Setenv(stateCallLineVar, was) }()
@@ -233,7 +235,7 @@ func (w *codexReviewWire) wait(ctx context.Context, name string, ms int, report 
 	var said bytes.Buffer
 	sub := *w.c
 	sub.args, sub.stdin, sub.stdout, sub.stderr, sub.ctx = nil, nil, io.Discard, &said, ctx
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	ww := &waitWire{c: &sub}
 	if err := ww.fill(ctx); err != nil {
 		return waitagent.CommandResult{Out: "swarm: _wait-conductor: " + err.Error() + "\n", Code: exitUsage}

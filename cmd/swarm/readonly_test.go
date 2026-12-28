@@ -12,8 +12,21 @@ import (
 // readOnlyHome is the plugin's folder from this package's directory, where go test runs.
 const readOnlyHome = "../.."
 
-// readOnlyBad lists, sorted, each of names that is a fixture of table or has no entry there.
-func readOnlyBad(names []string, table map[string]entry) []string {
+// readOnlyBashArms is the read-only names that are still arms of bin/swarm.sh's dispatch, with no entry. The
+// lead allowed these by name on 2026-12-27 (board PR #2945). The list only shrinks: a name leaves it when
+// it gains its entry or is deleted, and frame-go-wire needs it empty.
+var readOnlyBashArms = []string{
+	"_board-rel",
+	"_mtime",
+	"_name",
+	"_pane",
+	"_target",
+	"_trusted",
+}
+
+// readOnlyBad lists, sorted, each of names that is a fixture of table, or has no entry there and is not in
+// arms, and each of arms that has an entry or is not in names.
+func readOnlyBad(names []string, table map[string]entry, arms []string) []string {
 	var bad []string
 	for _, name := range names {
 		e, held := table[name]
@@ -60,8 +73,8 @@ func TestReadOnlyIsSorted(t *testing.T) {
 	}
 }
 
-// If isReadOnly leaves bin/readonly/ unread, or takes a name there that bin/swarm.sh's glob does not, this
-// goes red.
+// If isReadOnly leaves bin/readonly/ unread, or takes a folder, a dot name or a README there for a command,
+// this goes red.
 func TestIsReadOnly(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, "bin", "readonly")

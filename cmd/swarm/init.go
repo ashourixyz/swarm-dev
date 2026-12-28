@@ -16,7 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/initproject"
 )
 
-// initFailed is init's and _init-check's exit on every failure, as bash's die gave it.
+// initFailed is init's and its check's exit on every failure, as bash's die gave it.
 const initFailed = 1
 
 // init's one argument, and the line any other dies with.
@@ -46,14 +46,13 @@ const (
 	initCheckTarget = "check"
 )
 
-func init() {
-	register("init", entry{needsFrame: true, run: initCmd})
-	// bin/swarm.sh's init_check runs it before main logs, so a refused init writes nothing.
-	register("_init-check", entry{needsFrame: true, run: initCheck})
-}
+// initEntry is the entry's name.
+const initEntry = "init"
 
-// initCheck is the _init-check entry: it refuses init anywhere but the project's git root, which must
-// be the cwd, with initFailed and the reason. Otherwise it prints nothing and exits 0.
+func init() { register(initEntry, entry{needsFrame: true, run: initCmd}) }
+
+// initCheck is the check main runs before init: it refuses init anywhere but the project's git root, which
+// must be the cwd, with initFailed and the reason. Otherwise it prints nothing and gives 0.
 func initCheck(c *call) int {
 	if err := initRepo(c, ".").Check(c.frame.project); err != nil {
 		return c.die(initFailed, err.Error())
@@ -61,7 +60,7 @@ func initCheck(c *call) int {
 	return 0
 }
 
-// initCmd is swarm.sh init, run once _init-check has passed: initproject.Project over the frame's
+// initCmd is swarm.sh init, run once initCheck has passed: initproject.Project over the frame's
 // project, board and plugin; with --auto-mode-done, the user's word that auto mode's setup ran.
 func initCmd(c *call) int {
 	switch strings.Join(c.args, " ") {

@@ -17,8 +17,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/closeagent"
+	"github.com/redscaresu/swarm-dev/internal/cmdevent"
+	"github.com/redscaresu/swarm-dev/internal/events"
 	framebuild "github.com/redscaresu/swarm-dev/internal/frame"
 	"github.com/redscaresu/swarm-dev/internal/framefields"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/runtimes"
 )
@@ -28,17 +32,35 @@ const exitUsage = 2
 
 func main() {
 	args := os.Args[1:]
+	dispatched := os.Getenv(envDispatched) == "1"
+	_ = os.Unsetenv(envDispatched) // nothing this run starts is the command: it fails only for a name no system takes
 	c := &call{
-		stdin:  os.Stdin,
-		stdout: os.Stdout,
-		stderr: os.Stderr,
-		frame:  readFrame(os.Environ()),
-		store:  store.Files{},
+		stdin:      os.Stdin,
+		stdout:     os.Stdout,
+		stderr:     os.Stderr,
+		frame:      readFrame(os.Environ()),
+		store:      store.Files{},
+		dispatched: dispatched,
 	}
 	if code := mainFrame(entries, args, c); code != 0 {
 		os.Exit(code)
 	}
+	// Read before mainGhEnv sets it: one already set says another swarm.sh runs this one, such as the
+	// upgrade a release's merge runs for each project with agents.
+	nested := os.Getenv(agentenv.SwarmGhVia) != ""
 	mainGhEnv(args, c.frame)
+	// Before the label and the log, as a project found from a subdirectory is that subdirectory, and a
+	// refused init must write nothing there.
+	if len(args) > 0 && args[0] == initEntry && c.frame.project != "" {
+		if code := initCheck(c); code != 0 {
+			os.Exit(code)
+		}
+	}
+	c.label = func() {
+		if !nested && !leadRenameDropped(c.store) {
+			leadRename(c, args, git.Repo{}, os.Exit)
+		}
+	}
 	os.Exit(run(entries, args, c))
 }
 
@@ -67,7 +89,7 @@ func mainFrame(table map[string]entry, args []string, c *call) int {
 // environment and the plugin root in envHome, with load_config's warnings on stderr. The error is die's
 // message.
 func mainBuild(name string, c *call) error {
-	// Nothing a parent left of its own frame reaches this one, its die file included.
+	// Nothing a parent left of its own frame reaches this one.
 	c.frame = c.frame.frameFill(nil)
 	if c.frame.home == "" {
 		return errors.New(envHome + " is not set, so the plugin's folder is not known: run " + name + " through bin/swarm.sh")
@@ -115,13 +137,19 @@ func mainFrameExit(name string) int {
 // run runs the entry of table that args[0] names, with the rest of args as its arguments, and returns
 // its exit code. A name with no entry, and no name, print the usage and exit exitUsage.
 // c's frame is ready: main makes it first (mainFrame). A timed entry's run that exits 0 logs its
-// run-times row (mainTimed).
+// run-times row (mainTimed). The command swarm.sh dispatched logs its events.tsv line (mainLogged),
+// unless cmdevent.Logged says it gets none. The lead's workspace is labelled first (c.labelled), inside
+// mainLogged for a command it runs, so a signal that stops the label is logged too.
 func run(table map[string]entry, args []string, c *call) int {
 	name := ""
 	if len(args) > 0 {
 		name, c.args = args[0], args[1:]
 	}
 	e, ok := table[name]
+	if ok && !e.timed && c.dispatched && cmdevent.Logged(name, c.args, isReadOnly(c.store, c.frame.home, name), os.Environ()) {
+		return mainLogged(name, e, c)
+	}
+	c.labelled()
 	if !ok {
 		return usagePrint(c)
 	}
@@ -129,6 +157,44 @@ func run(table map[string]entry, args []string, c *call) int {
 		return mainTimed(name, e, c)
 	}
 	return e.run(c)
+}
+
+// labelled runs the label main gave c, if any.
+func (c *call) labelled() {
+	if c.label != nil {
+		c.label()
+	}
+}
+
+// mainLogged runs e, the entry named name, after the label, under frameStop and appends its events.tsv
+// line (internal/cmdevent): the outcome and fields the call kept once it ends, or interrupted as soon as a
+// signal stops it. One that stops the label never starts e (frameStopRest). A close by herdr's cut of a name
+// runs with the full name, and says so on stderr. One whose recorded names cannot be read dies here, and
+// logs nothing.
+func mainLogged(name string, e entry, c *call) int {
+	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
+	add := func(l cmdevent.Line, kept ...string) { // as record_event: a line that cannot be written fails nothing
+		_ = log.Append(clock.Real(), l.Command, l.Target, l.Outcome, append(l.Fields, kept...)...)
+	}
+	d := cmdevent.Deps{
+		Items:  frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project},
+		Events: c.frame.eventsLog, Now: clock.Real,
+		Records: func() (closeagent.Records, error) { return closeCutRecords(c) },
+	}
+	ev, err := cmdevent.Start(d, name, c.args)
+	if err != nil {
+		return c.die(1, err.Error())
+	}
+	if name == closeCommand && len(c.args) > 0 && ev.Args[0] != c.args[0] {
+		_, _ = fmt.Fprintf(c.stderr, closeCutMapped, c.args[0], ev.Args[0], ev.Args[0])
+	}
+	c.args, c.kept = ev.Args, &frameKept{}
+	stopped := false
+	code := frameStop(func() int { c.labelled(); frameStopRest(); return e.run(c) }, func() { stopped = true; add(ev.Interrupted()) })
+	if line, ok := ev.End(d, code, c.kept.die); ok && !stopped {
+		add(line, c.kept.fields...)
+	}
+	return code
 }
 
 // mainTimed runs e, the entry named name, and logs its row in the project's .swarm/run-times.tsv

@@ -43,10 +43,9 @@ import (
 )
 
 const (
-	tellUsage       = "usage: swarm.sh tell <slug> <kind> <file>"
-	tellInnerUsage  = "usage: swarm.sh _tell [--herdr-wait <secs>] [--outcome-file <file>] <slug> <kind> <file>"
-	tellWaitFlag    = "--herdr-wait"
-	tellOutcomeFlag = "--outcome-file"
+	tellUsage      = "usage: swarm.sh tell <slug> <kind> <file>"
+	tellInnerUsage = "usage: swarm.sh _tell [--herdr-wait <secs>] <slug> <kind> <file>"
+	tellWaitFlag   = "--herdr-wait"
 	// tellNoHerdr is require_herdr's die (bin/lib/agents.sh), word for word.
 	tellNoHerdr = "not running inside a herdr pane (HERDR_ENV != 1)"
 	// tellQueuedVar is a delivery from the queue's `<pane> <from> <token>`, read once and kept from every
@@ -71,9 +70,8 @@ func init() {
 	register("_tell", entry{needsFrame: true, run: tellInnerRun})
 }
 
-// tellRun is `tell <slug> <kind> <file>`: require_herdr, then the tell. Run from a background job (main's
-// dispatch, as for every logged command), it keeps SIGQUIT ignored with SIGINT (signalsKeepBackground),
-// so the queue check and the later wake it starts begin with both ignored, as bash's & started them.
+// tellRun is `tell <slug> <kind> <file>`: require_herdr, then the tell. Run from a background job, it keeps
+// SIGQUIT ignored with SIGINT (signalsKeepBackground), as bash's did.
 func tellRun(c *call) int {
 	signalsKeepBackground()
 	if c.frame.env["HERDR_ENV"] != "1" {
@@ -85,23 +83,19 @@ func tellRun(c *call) int {
 	return (&tellWire{c: c}).run(c.args)
 }
 
-// tellInnerRun is `_tell [--herdr-wait <secs>] [--outcome-file <file>] <slug> <kind> <file>`: the tell
-// with no HERDR_ENV check, for the bash callers inside a command's own process, which never ran
-// require_herdr. --herdr-wait bounds the herdr calls bash makes bare, --outcome-file takes a queued: or
-// replaced: line too. It keeps SIGQUIT ignored with SIGINT, as tellRun does.
+// tellInnerRun is `_tell [--herdr-wait <secs>] <slug> <kind> <file>`: the tell with no HERDR_ENV check, for
+// the bash callers inside a command's own process, which never ran require_herdr. --herdr-wait bounds the
+// herdr calls bash makes bare. It keeps SIGQUIT ignored with SIGINT, as tellRun does.
 func tellInnerRun(c *call) int {
 	signalsKeepBackground()
 	w := &tellWire{c: c}
 	args := c.args
-	for len(args) > 1 && (args[0] == tellWaitFlag || args[0] == tellOutcomeFlag) {
-		if args[0] == tellOutcomeFlag {
-			w.outcomeFile = args[1]
-		} else if secs, err := strconv.Atoi(args[1]); err == nil && secs >= 1 {
-			w.wait = time.Duration(secs) * time.Second
-		} else {
+	for len(args) > 1 && args[0] == tellWaitFlag {
+		secs, err := strconv.Atoi(args[1])
+		if err != nil || secs < 1 {
 			return c.die(exitUsage, "_tell: --herdr-wait is "+strconv.Quote(args[1])+", not whole seconds of at least 1")
 		}
-		args = args[2:]
+		w.wait, args = time.Duration(secs)*time.Second, args[2:]
 	}
 	if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
 		return c.die(exitUsage, tellInnerUsage)
@@ -111,14 +105,13 @@ func tellInnerRun(c *call) int {
 
 // tellWire is one tell's wiring: what it was given, and what its Deps pass between them.
 type tellWire struct {
-	c           *call
-	wait        time.Duration // --herdr-wait, 0 with none
-	outcomeFile string        // --outcome-file, "" with none
-	runner      herdr.Runner
-	stamp       iface.StampStore // the store, which the queue makes its temp files through
-	state       string           // STATE_DIR, the tab records
-	queue       tells.Dir        // TELL_QUEUE
-	deps        tell.Deps
+	c      *call
+	wait   time.Duration // --herdr-wait, 0 with none
+	runner herdr.Runner
+	stamp  iface.StampStore // the store, which the queue makes its temp files through
+	state  string           // STATE_DIR, the tab records
+	queue  tells.Dir        // TELL_QUEUE
+	deps   tell.Deps
 	// round is the gates' review round, which telldeliver's RoundFields puts on the line as fields, and
 	// qpane the pane a delivery from the queue goes to, which the goal step sends its /goal to.
 	round, qpane string
@@ -137,7 +130,7 @@ type tellUpgrade struct {
 }
 
 // run fills the Deps, runs the tell on args (<slug> <kind> <file>) and ends as bash's tell ends: its line,
-// its outcome or its die, with the fields main's line takes.
+// its outcome or its die, with the fields the events.tsv line takes.
 func (w *tellWire) run(args []string) int {
 	c := w.c
 	state, err := c.frame.stateDir()
@@ -167,7 +160,7 @@ func tellArg(args []string, i int) string {
 }
 
 // finish ends the run on res: the fields, then the die (quiet when a bridged arm printed it), the
-// outcome line (tell_outcome's, into the die file and --outcome-file too) or the told line.
+// outcome line or the told line.
 func (w *tellWire) finish(res tell.Result) int {
 	c := w.c
 	if f := append(append([]string(nil), w.fields...), res.Fields...); len(f) > 0 {
@@ -179,7 +172,7 @@ func (w *tellWire) finish(res tell.Result) int {
 	case res.Die != "":
 		return c.die(1, res.Die)
 	case res.Outcome:
-		return c.outcome(res.Line, w.outcomeFile)
+		return c.outcome(res.Line)
 	}
 	if _, err := io.WriteString(c.stdout, res.Line+"\n"); err != nil {
 		return 1
@@ -241,7 +234,7 @@ func (w *tellWire) reads(list []byte, pane string) tells.Reads {
 		},
 		// Bounded at TELL_HERDR_WAIT; a run cut there reads as no stop, as pane_text's empty text gives.
 		APIStopped: func(name, pane string) bool {
-			return c.bridgeFor(tells.HerdrWait, io.Discard, "_api-stopped", name, pane) == 0
+			return paneCheckAPIStopped(c, tells.HerdrWait, name, pane)
 		},
 		Session: func(name string) string { return s.SessionID(c.frame.agentsLog, name) },
 		// turn_over: the session's log (no archive) ends on a reply that ended the turn.
@@ -626,10 +619,8 @@ func (w *tellWire) send(d tell.Delivery) error {
 			}
 			return id, nil
 		},
-		Report: w.runner.ReportAgentWithin,
-		Incident: func(name, outcome string) {
-			_ = c.swarm(c.stdout, "_record-incident", name, outcome)
-		},
+		Report:      w.runner.ReportAgentWithin,
+		Incident:    func(name, outcome string) { paneCheckIncident(c, name, outcome, "") },
 		RoundFields: func() { w.fields = append(w.fields, tellrounds.RoundFields(w.round)...) },
 	}
 	return telldeliver.Deliver(deps, telldeliver.Args{Name: d.Name, Kind: d.Kind, Pane: d.Pane, Target: d.QPane})

@@ -248,22 +248,33 @@ func redScanRepoSlug(c *call, host iface.CodeHost, repo iface.Repo, name string)
 	if err != nil {
 		return "watch " + name + ": " + err.Error(), false
 	}
-	origin := ""
-	if got, err := repo.Run(iface.GitCall{Dir: src, Bound: redScanBound, Args: []string{"remote", "get-url", "origin"}}); err == nil && !got.TimedOut && got.Code == 0 {
-		origin = strings.TrimRight(got.Stdout, "\n")
-	}
+	origin := redScanOrigin(repo, src)
 	if own := redScanKept(c, origin); own != "" {
 		return own, true
 	}
 	ctx, cancel := context.WithTimeout(c.readCtx(), redScanBound)
 	defer cancel()
-	r := host.Run(ctx, "repo", "view", origin, "--json", "nameWithOwner", "-q", ".nameWithOwner")
+	r := host.Run(ctx, redScanView(origin)...)
 	if r.Exit != 0 {
 		return "no GitHub origin for " + src, false
 	}
 	own := strings.TrimRight(string(r.Stdout), "\n")
 	redScanKeep(c, origin, own)
 	return own, true
+}
+
+// redScanOrigin is the origin URL of the clone at src, "" when git gives none.
+func redScanOrigin(repo iface.Repo, src string) string {
+	got, err := repo.Run(iface.GitCall{Dir: src, Bound: redScanBound, Args: []string{"remote", "get-url", "origin"}})
+	if err != nil || got.TimedOut || got.Code != 0 {
+		return ""
+	}
+	return strings.TrimRight(got.Stdout, "\n")
+}
+
+// redScanView is gh's arguments for the owner/name of the repo at origin.
+func redScanView(origin string) []string {
+	return []string{"repo", "view", origin, "--json", "nameWithOwner", "-q", ".nameWithOwner"}
 }
 
 // redScanKept is `repo_name get <origin>`: the last owner/name the memory keeps for origin, "" with

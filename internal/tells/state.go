@@ -32,8 +32,7 @@ const (
 type Reads struct {
 	// ReadState is read_state: agentnames.ReadState for the name.
 	ReadState func(name string) string
-	// APIStopped is api_stopped: whether the agent in pane stopped on an API error (the `_api-stopped`
-	// arm until its rule is Go).
+	// APIStopped is api_stopped: whether the agent in pane stopped on an API error.
 	APIStopped func(name, pane string) bool
 	// Session is recorded_session: the agent's Claude session id as agents.tsv recorded it
 	// (sessions.SessionID), "" for none.

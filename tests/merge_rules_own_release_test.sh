@@ -11,7 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-trap 'chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
+trap 'chmod -R u+rwx "${ROOT}" 2>/dev/null || true; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
@@ -336,36 +336,5 @@ check "--release of another repo: no plugin update, no upgrade" bash -c "[ ! -e 
 check "--release of another repo: says why" said "o/r is not this plugin's repo (${OWN_REPO}), so the plugin is not updated"
 fresh; echo '{"squashMergeAllowed":false,"mergeCommitAllowed":true,"rebaseMergeAllowed":true}' > "${FX}/repo"; merge "${URL}"
 check "squash off, merge commits on: --merge" grep -qxF "pr merge 7 --repo o/r --merge --match-head-commit ${H1}" "${ROOT}/gh.log"
-
-# own_gate <owner/repo> [binary] — plugin_own's answer for <owner/repo>, own or foreign, with SWARMDEV_BIN
-# naming [binary] (make test's when not given), over this checkout's plugin.json. minor_note reads it;
-# the retro gate's own-repo line is the binary's (internal/release's Own, TestCheck's "a patch in the
-# plugin's own repo"). The libs are sourced, as swarm.sh does, so the missing binary is plugin_own's
-# alone: a whole merge with it would fail at its first binary read.
-own_gate() (
-  PROJECT_DIR="${P}"; SWARM_HOME="${REPO}"; BOARD="${P}/docs"; AGENT_NAME_MAX=32; REPORT_SECONDS=0
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/board.sh
-  source "${REPO}/bin/lib/board.sh"
-  # Not followed: merge.sh's own fails would shadow this test's for shellcheck.
-  # shellcheck source=/dev/null
-  source "${REPO}/bin/lib/merge.sh"
-  # shellcheck source=bin/lib/binary.sh
-  source "${REPO}/bin/lib/binary.sh"
-  # The sourced libs call these, in place of swarm.sh's.
-  # shellcheck disable=SC2329
-  die() { echo "$*" >&2; exit 1; }
-  # shellcheck disable=SC2329
-  board_rel() { echo docs/; }
-  DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; BOARD_IN_REPO=1
-  [[ -z "${2:-}" ]] || export SWARMDEV_BIN="$2"
-  if plugin_own "$1" 2> /dev/null; then echo own; else echo foreign; fi
-)
-is "plugin_own of the plugin's own repo, its owner in upper case: own" own "$(own_gate "$(tr '[:lower:]' '[:upper:]' <<< "${OWN_REPO%%/*}")/${OWN_REPO#*/}")"
-# The binary answers foreign and exits 0, so a plugin_own that read its exit code would call it own.
-is "plugin_own of another repo: foreign" foreign "$(own_gate o/r)"
-# No binary prints no own line: the own repo fails closed to the rule every repo has.
-is "plugin_own of the plugin's own repo, with SWARMDEV_BIN naming a missing file: foreign" foreign "$(own_gate "${OWN_REPO}" "${ROOT}/no-such-binary")"
 
 finish "merge-rules own release"

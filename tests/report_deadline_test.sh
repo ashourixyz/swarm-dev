@@ -7,15 +7,13 @@
 # never run, its heading saying so. The last line names each cut or skipped read once, in order, as
 # the binary names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
 # Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
-# Inside, from bin/lib/merge.sh: report_read keeping what a cut read printed, and with no deadline, and a HUP, INT or TERM to within, which
-# end the read under it too.
 # swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads as status does,
 # and never a read that finished in time.
 # The timing checks hold on a loaded machine: a cut is never early (an alarm cannot fire before its
 # time), and the first read takes 10 of the report's 24 s. A cut read's stub notes its start a moment
-# after within starts its clock, so the check wants the cut CUT_MARGIN s before a per-read limit would
+# after the read starts its clock, so the check wants the cut CUT_MARGIN s before a per-read limit would
 # make it: a read cut at the deadline can still be up to 6 s late.
-# shellcheck disable=SC2034,SC2016 # merge.sh's functions read REPORT_SECONDS; the sh -c scripts are literal
+# shellcheck disable=SC2016 # the perl -e scripts are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -39,11 +37,6 @@ holds() {
 now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
 # files — the skip files left in TMPDIR, or nothing.
 files() { find "${TMPDIR}" -name 'swarm-report.*' | sort | paste -sd' ' -; }
-
-# shellcheck disable=SC2034 # merge.sh reads PROJECT_DIR as it loads
-PROJECT_DIR="${ROOT}"
-# shellcheck source=/dev/null
-. "${REPO}/bin/lib/merge.sh"
 
 # --- status's project and stubs. Inside herdr, one agent a1 in this project's pane w:1, an empty board.
 # Each stub logs its call to scalls.log. herdr answers each list at once: its agent list after
@@ -123,7 +116,7 @@ noted() {
     print "0 0\n"' -- "$1" "${NOTE_WAIT}"
 }
 # gone <pid> — wait up to GONE_WAIT s for <pid> to end, polling every 20 ms, and print when it was seen
-# gone; 9999999999 when it outlives that, or no pid was noted. within reaps the read it KILLs at once.
+# gone; 9999999999 when it outlives that, or no pid was noted. The binary reaps the read it KILLs at once.
 GONE_WAIT=90
 gone() {
   perl -MTime::HiRes=time,sleep -e 'my ($p, $w) = @ARGV; my $end = time + $w;
@@ -179,37 +172,6 @@ is "the skipped line names each skipped read once, in order" \
   "skipped (over ${REPORT_SECONDS} s): herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" "${cut_last}"
 is "the skipped line leaves no file behind" "" "$(files)"
 
-# --- report_read itself: a cut read ends 142 and keeps what it printed.
-rc=0; REPORT_END="$(perl -MTime::HiRes=time -e 'printf "%.3f", time + 2')" report_read partial perl -e '$| = 1; print "partial\n"; sleep 30' > "${ROOT}/partial" || rc=$?
-is "a cut read: 142, keeping what it printed" "142|partial" "${rc}|$(cat "${ROOT}/partial")"
-
-# --- A read with no report deadline ends the shell it runs in rather than run unbounded.
-rc=0; ( unset REPORT_END; report_read orphan true; echo "not reached" ) > "${ROOT}/orphan" 2>/dev/null || rc=$?
-is "report_read with no deadline ends its shell" "1|" "${rc}|$(cat "${ROOT}/orphan")"
-
-# --- A HUP, INT or TERM to within's perl KILLs the read under it, and within exits 128+N. The read
-# writes its pid, and within's perl is its parent.
-# signalled <signal> <exit> — a within read of 30 s, sent <signal> once it runs.
-signalled() {
-  local pidf="${ROOT}/child-$1" bg child parent rc=0 alive
-  rm -f "${pidf}"
-  within 30 sh -c 'echo $$ > "$1"; exec sleep 30' sh "${pidf}" &
-  bg=$!
-  for _ in $(seq 1 100); do [[ -s "${pidf}" ]] && break; sleep 0.1; done
-  child="$(cat "${pidf}" 2>/dev/null)" || child=""
-  parent="$(ps -o ppid= -p "${child:-0}" 2>/dev/null | tr -d ' ')" || parent=""
-  [[ -z "${parent}" ]] || kill "-$1" "${parent}" 2>/dev/null || true
-  wait "${bg}" || rc=$?
-  # A KILLed read whose parent is gone is a zombie until it is reaped: give that a moment.
-  for _ in $(seq 1 50); do kill -0 "${child:-0}" 2>/dev/null || break; sleep 0.1; done
-  alive="$(kill -0 "${child:-0}" 2>/dev/null && echo yes || echo no)"
-  [[ -z "${child}" ]] || kill -KILL "${child}" 2>/dev/null || true
-  is "SIG$1 to within ends the read under it, exiting $2" "$2|no" "${rc}|${alive}"
-}
-signalled INT 130
-signalled TERM 143
-signalled HUP 129
-
 # --- status names a cut read for its program: herdr's for the program and its first two
 # words, claude's for one. claude's session list sleeps past the deadline and is cut, and the reads
 # after it are skipped. The deadline is WRAP_SECONDS, not 1 s: herdr's agent and pane lists, read
@@ -221,8 +183,8 @@ is "status: a slow claude read and the reads after it are named" \
   "$(tail -n 1 "${ROOT}/wrap.out")"
 
 # --- A TERM to status during the herdr agent list it makes itself ends it with 143, leaving no skip
-# file. The TERM reaches swarm.sh alone, not the stub: swarm.sh sends it on to the binary
-# (bin/lib/binary.sh's binary_relay), whose catch (cmd/swarm/signals.go) cancels the read, killing the
+# file. The TERM reaches the binary alone, which runs in swarm.sh's place, not the stub: its
+# catch (cmd/swarm/signals.go) cancels the read, killing the
 # stub's process group at once, removes the report's files and exits 143. So the stub is gone by the
 # deadline, and status ends within 2 s of it. The stub's note is after the report's start, so the
 # deadline is at or before its start time + TERM_SECONDS.

@@ -11,14 +11,14 @@
 # tree with bin/ported/handover runs its binary's handover entry directly, with the frame binary_run
 # hands it (the board's paths as board_paths gives them for docs/); an older tree runs bash's
 # handover_report, sourced with merge.sh's within and board_paths, binary.sh's binary_run and swarm.sh's
-# main_checkout and board_rel. Neither logs an events.tsv line, as swarm.sh's main would. Its FX_EXPECT
+# main_checkout and board_rel. Neither logs an events.tsv line, as a run through swarm.sh does. Its FX_EXPECT
 # is fx_handover's.
 fx_handover_body() {
   local p
   handover_fx up
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_EXPECT="handover: wrote <root>/h (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 2 session logs left out, 63 paths skipped"
-  if [[ ! -f "${TREE}/bin/ported/handover" ]]; then
+  if ! tree_runs "${TREE}" handover; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; BOARD="$2/docs"; BOARD_IN_REPO=1
       die() { echo "swarm: $*" >&2; exit 1; }

@@ -18,7 +18,7 @@ func TestOutcomesRowsEntryEdges(t *testing.T) {
 	t.Setenv("SWARM_ESCALATE_MODEL", "fable")
 	for _, n := range []int{0, 5, 7} {
 		given := append(args[:min(n, len(args)):min(n, len(args))], make([]string, max(0, n-len(args)))...)
-		got := runFixture(t, handoff("", ""), "", append([]string{"_outcomes-rows"}, given...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_outcomes-rows"}, given...)...)
 		// Written out here, not taken from outcomesrows.go, so a change there goes red.
 		line := "swarm: _outcomes-rows takes <agents> <events> <since> <projects> <roles> <archive>, and was given " +
 			strconv.Itoa(n) + " argument(s)\n"
@@ -27,7 +27,7 @@ func TestOutcomesRowsEntryEdges(t *testing.T) {
 				got.code, got.stdout, got.stderr, exitUsage, line)
 		}
 	}
-	got := runFixture(t, handoff("", ""), "", append([]string{"_outcomes-rows"}, args...)...)
+	got := runFixture(t, handoff(), "", append([]string{"_outcomes-rows"}, args...)...)
 	if got.code != outcomesRowsFailed || got.stdout != "" || got.stderr == "" {
 		t.Errorf("_outcomes-rows with no agents.tsv: code %d, stdout %q, stderr %q; want %d, nothing, a line", got.code,
 			got.stdout, got.stderr, outcomesRowsFailed)
@@ -38,7 +38,7 @@ func TestOutcomesRowsEntryEdges(t *testing.T) {
 	if err := os.Unsetenv("SWARM_ESCALATE_MODEL"); err != nil {
 		t.Fatal(err)
 	}
-	got = runFixture(t, handoff("", ""), "", append([]string{"_outcomes-rows"}, args...)...)
+	got = runFixture(t, handoff(), "", append([]string{"_outcomes-rows"}, args...)...)
 	line := "swarm: _outcomes-rows: SWARM_ESCALATE_MODEL is not set\n"
 	if got.code != outcomesRowsFailed || got.stdout != "" || got.stderr != line {
 		t.Errorf("_outcomes-rows with SWARM_ESCALATE_MODEL unset: code %d, stdout %q, stderr %q; want %d, nothing, %q",

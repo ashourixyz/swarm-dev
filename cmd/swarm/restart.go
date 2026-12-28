@@ -62,9 +62,9 @@ const (
 var errRestartPRs = errors.New("the PRs could not be read")
 
 func init() {
-	// bin/swarm.sh's dispatch runs restart (marker bin/ported/restart) in place of its restart arm, and
-	// bash's restart_build runs _restart-check (marker bin/ported/_restart-check), as upgrade_one ran it. main
-	// logs a restart's failure from the die file; its ok line is the Go's own (Restart and Fresh).
+	// bin/swarm.sh's dispatch runs restart (marker bin/ported/restart), and bash's restart_build runs
+	// _restart-check (marker bin/ported/_restart-check), as upgrade_one ran it. mainLogged logs a restart's
+	// failure; its ok line is this file's own (Restart and Fresh).
 	register(restartEntry, entry{needsFrame: true, run: func(c *call) int { return restartRun(c, false) }})
 	register(restartCheckEntry, entry{needsFrame: true, run: func(c *call) int { return restartRun(c, true) }})
 }
@@ -166,7 +166,7 @@ func (w *restartWire) deps() restart.Deps {
 	return restart.Deps{FM: w.story.fm, ReposDir: f.setting(reposDirKey), Kinds: f.agentKinds, NameMax: w.story.nameMax,
 		EventsLog: f.eventsLog, HoldExit: holdFailed, AgentsLog: f.agentsLog, ResumeDir: w.resumeDir, LeadManual: w.leadManual,
 		Wait: wait, Bound: bound, Repo: git.Repo{Stop: c.ctx}, Stderr: c.stderr,
-		Lock:     func() bool { return dirlock.TakePid(c.store, lock, os.Getppid()) == nil },
+		Lock:     func() bool { return dirlock.TakePid(c.store, lock, os.Getpid()) == nil },
 		Unlock:   func() { _ = dirlock.ReleasePid(c.store, lock) },
 		List:     func(ctx context.Context) ([]byte, error) { return herdr.Runner{Ctx: ctx, Group: true}.Agents(bound) },
 		PRs:      restartPRs,
@@ -302,7 +302,7 @@ func (w *restartWire) cleanEnv(pane, name string, names []string, set map[string
 
 // deliver is `restart_run deliver_prompt <name> <file> <pane>`: the prompt sent and confirmed as
 // _deliver-prompt sends it, its stderr shown as it comes and kept, a failure said there as its die
-// was, in restart_run's subshell, which gave it no die file.
+// was, in restart_run's subshell, and not kept.
 func (w *restartWire) deliver(name, text, pane string) restart.StartRun {
 	signalsKeepBackground() // as _deliver-prompt ran it
 	kept := &restartKept{to: w.c.stderr}
@@ -390,8 +390,8 @@ func (w *restartWire) brief(b restart.StartBrief) error {
 
 // start is `restart_run start_agent <tab> <slug> <wt> <role> <prompt> <slug> <names> <model>`: the
 // agent entry's start, CLAUDE_CHECKED set by goal_preflight and HERDR_CHECKED as FreshReady left it,
-// its stdout the command's and its stderr shown and kept, with no die file, as restart_run's subshell
-// gave it none. stateCallLineVar is set while it runs, so the agents.tsv lock's holder names this command.
+// its stdout the command's and its stderr shown and kept, with no die line, as restart_run's subshell
+// left none. stateCallLineVar is set while it runs, so the agents.tsv lock's holder names this command.
 func (w *restartWire) start(a restart.StartArgs) restart.StartRun {
 	r := start.Request{Command: restartEntry, Tab: a.Tab, Name: a.Slug, Cwd: a.Worktree, Role: a.Role, PromptFile: a.Prompt,
 		PaneName: a.Slug, Names: strings.Join(a.Names, " "), Model: a.Model, ClaudeChecked: true, HerdrChecked: w.herdrChecked}

@@ -154,7 +154,7 @@ fx_init_refused() {
 # SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar every program the bash init started. A tree
 # with bin/ported/init runs its binary's init entry directly, with the frame binary_run hands it; an older
 # tree runs bash's init_project with merge.sh's within, binary.sh's binary_run and lifecycle.sh sourced.
-# Neither logs an events.tsv line, as swarm.sh's main would. Its FX_EXPECT is init's last line, with ROOT
+# Neither logs an events.tsv line, as a run through swarm.sh does. Its FX_EXPECT is init's last line, with ROOT
 # as diff_run.sh prints it.
 fx_init_body() {
   local p bin
@@ -163,7 +163,7 @@ fx_init_body() {
   bin="$(merge_rule_bin)"
   FX_CWD="${ROOT}/body"
   FX_EXPECT="Last step: run claude once in <root>/body and accept the folder trust prompt. Agents won't start until it is trusted."
-  if [[ ! -f "${TREE}/bin/ported/init" ]]; then
+  if ! tree_runs "${TREE}" init; then
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }
       board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }

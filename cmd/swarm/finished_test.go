@@ -10,7 +10,7 @@ import (
 // goes red.
 func TestFinishedArgumentCount(t *testing.T) {
 	for _, args := range [][]string{{}, {"/b", "b/", "HEAD"}, {"/b", "b/", "HEAD", "/e", "extra"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_finished"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_finished"}, args...)...)
 		// Written out here, not taken from finished.go, so a change there goes red.
 		want := "swarm: _finished takes <board> <prefix> <ref> <events>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != want {

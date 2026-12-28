@@ -9,7 +9,7 @@ import (
 )
 
 // upgradeGuardName is the guard's entry, which upgradeGuardStart starts through bin/swarm.sh. Its word
-// is read-only (bin/readonly/_upgrade-guard), so main logs no event for it, and in EXEC_PORTED, so
+// is read-only (bin/readonly/_upgrade-guard), so no event is logged for it, and
 // swarm.sh execs the binary in its own process, whose parent is the worker that started it.
 const upgradeGuardName = "_upgrade-guard"
 

@@ -5,8 +5,8 @@
 # binary (diff_fixtures_prompt_body.sh's pb_frame), never through swarm.sh, whose own start runs awk
 # (bin/swarm.sh's SWARM_SLEEP_SCALE check). Each builds on tests/diff_fixtures_lead_prs.sh's project
 # (lp_project: origin o/r, the gh, herdr and ps stubs), and SWARMDEV_HOME names a stub plugin root whose
-# swarm.sh answers each _lead-reads kind the poll asks for with the lines the real read gives on the
-# fixture's board, logs each `_fix-main` and `review-agent` start (and `_lead-starts review-restart`, which
+# swarm.sh answers each _lead-reads kind an older tree's poll asks for with the lines the real read gives on
+# the fixture's board (this tree's poll makes those reads in process), logs each `_fix-main` and `review-agent` start (and `_lead-starts review-restart`, which
 # starts review-agent) to ${ROOT}/stub.log and exits 0, starting no listed program. So the real detached
 # children stay out of the check; tests/diff_fixtures_lead_wait.sh's fixtures cover them.
 # Each runs one poll on work it must do, then LWB_CHECK checks the poll's exit and the lines it must leave

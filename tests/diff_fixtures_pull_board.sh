@@ -66,7 +66,7 @@ fx_pull_board_body() {
   pull_board_key_edit e
   FX_CALLS=()
   FX_EXPECT="${PULL_BOARD_BODY_LINE}"
-  if [[ -f "${TREE}/bin/ported/_pull-board-repo" ]]; then
+  if tree_runs "${TREE}" _pull-board-repo; then
     FX_ENV=(SWARMDEV_HOME="${TREE}" SWARMDEV_PROJECT="${p}" SWARMDEV_BOARD="${p}/docs" SWARMDEV_BOARD_REL=docs/
       SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_BOARD_PATHS=docs/stories/)
     FX_CMD=(bash -c "${PULL_BOARD_BODY}" _ "${p}" "$(config_bin)" _pull-board-repo)

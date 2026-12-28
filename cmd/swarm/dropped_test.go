@@ -68,7 +68,7 @@ func droppedTestRepo(t *testing.T) (string, string) {
 func droppedCall(args ...string) (*call, *bytes.Buffer, *bytes.Buffer) {
 	var stdout, stderr bytes.Buffer
 	c := &call{args: args, stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr,
-		frame: readFrame(handoff("", "")), store: &recordingStore{}}
+		frame: readFrame(handoff()), store: &recordingStore{}}
 	return c, &stdout, &stderr
 }
 

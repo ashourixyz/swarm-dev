@@ -29,8 +29,6 @@ import (
 )
 
 const (
-	// mergeAfterStepsDieTemp is reconcile's own die file, <TMPDIR>/swarm-die.<random>, as main makes merge's.
-	mergeAfterStepsDieTemp = "/swarm-die"
 	// mergeAfterStepsTellTemp is the message the nudge hands tell, as pull_forward's mktemp named it.
 	mergeAfterStepsTellTemp = "/swarm-pull"
 	// mergeAfterStepsNudge is the tell's kind for a builder told to pull.
@@ -43,8 +41,8 @@ const (
 // mergeAfterSteps is the steps over one merge's call: its frame, store and streams.
 type mergeAfterSteps struct{ c *call }
 
-// background is the call as bash's `( ... ) &` runs a step: args its own, stdin /dev/null, and no die
-// file or event fields, which binary_run hands only a run at the level of merge's own die file.
+// background is the call as bash's `( ... ) &` runs a step: args its own, stdin /dev/null, and
+// nothing kept: its die and fields are never merge's.
 func (s mergeAfterSteps) background(args ...string) *call {
 	b := s.sub(args...)
 	b.stdin = nil
@@ -54,14 +52,13 @@ func (s mergeAfterSteps) background(args ...string) *call {
 // sub is the call as bash's `( ... )` with no & runs a step: merge's stdin kept, the rest as background.
 func (s mergeAfterSteps) sub(args ...string) *call {
 	b := *s.c
-	b.args, b.frame.dieFile, b.frame.fieldsFile = args, "", ""
+	b.args, b.kept = args, nil
 	return &b
 }
 
-// Reconcile is `reconcile --pid <pid>` with a die file of its own, <pid> the command a retired review
-// agent's pane waits on. It gives reconcile's exit code and its die file's first line, "" when it wrote
-// none, so merge logs reconcile's own line and never takes it for its outcome. With no temp file to be had
-// it runs with none, as bash read /dev/null for a die file main could not make. Its closes get the
+// Reconcile is `reconcile --pid <pid>` in this process, <pid> the command a retired review agent's pane
+// waits on. It gives reconcile's exit code and its die's first line, "" when it said none, so merge logs
+// reconcile's own line and never takes it for its outcome (readyTellReconcile). Its closes get the
 // backlog conductor's name, which binary_run hands reconcile (BINARY_BACKLOG_ENTRIES) and may not hand merge.
 func (s mergeAfterSteps) Reconcile(pid int) (code int, die string) {
 	args := []string{reconcilePidFlag, strconv.Itoa(pid)}
@@ -69,19 +66,7 @@ func (s mergeAfterSteps) Reconcile(pid int) (code int, die string) {
 	if !r.frame.backlogSet {
 		r.frame.backlog, r.frame.backlogSet = drive.BacklogConductor(r.frame.project), true
 	}
-	st, ok := r.store.(iface.StampStore)
-	if !ok {
-		return readyTellReconcile(&r, args, ""), ""
-	}
-	file, err := st.CreateTemp(nextTmpDir()+mergeAfterStepsDieTemp, nil)
-	if err != nil {
-		return readyTellReconcile(&r, args, ""), ""
-	}
-	defer func() { _ = st.Remove(file) }()
-	code = readyTellReconcile(&r, args, file)
-	text, _ := st.ReadFile(file)
-	die, _, _ = strings.Cut(string(text), "\n")
-	return code, die
+	return readyTellReconcile(&r, args)
 }
 
 // StoryNote is `_story-note <url> <slug> <epic> <why>` run in the background: story <slug>'s conductor
@@ -132,8 +117,8 @@ func (s mergeAfterSteps) FixMain(target, repo, sha, base, checks, note string) i
 	return fixMainStory(s.sub(fixMainTargetFlag, target, repo, sha, base, checks, note))
 }
 
-// MainNotes is `_main-notes <owner/repo> <target> <ok>` as merge runs it, with merge's own die file and
-// event fields: a die there is merge's outcome, as bash's set -e stopped merge on it. It gives the
+// MainNotes is `_main-notes <owner/repo> <target> <ok>` as merge runs it, keeping its die line and event
+// fields as merge's own: a die there is merge's outcome, as bash's set -e stopped merge on it. It gives the
 // entry's exit code.
 func (s mergeAfterSteps) MainNotes(repo, target, ok string) int {
 	c := *s.c

@@ -403,6 +403,132 @@ binary_exe() {
   printf '%s\n' "${bin}"
 }
 
+# BINARY_BACKLOG_ENTRIES: the entries binary_run hands the backlog conductor's name, as
+# SWARMDEV_BACKLOG_CONDUCTOR. conductor_name backlog starts the binary's _conductor once,
+# so binary_run works it out only for these, on each of their runs; every other entry runs with the name
+# unset, and cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's
+# callers run it in $(...), which drops any variable it sets.
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy reconcile _close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields _story-conductor _review-brief review-agent step-up _step-up"
+
+# binary_run <name> [args] — a helper entry for a command still in bash: run the file binary_exe
+# names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
+# and return its exit code. stdin passes through. It hands over the frame (cmd/swarm/frame.go): SWARMDEV_HOME,
+# SWARMDEV_PROJECT, SWARMDEV_BOARD, SWARMDEV_BOARD_REL (board_rel's output: the board's path from the
+# project root with a trailing /, empty for a board at the root, its full path for one outside) and
+# SWARMDEV_BOARD_IN_REPO (BOARD_IN_REPO: 1 or 0), and each CONFIG_KEYS key as SWARMDEV_CFG_<key> and SWARMDEV_SRC_<key>,
+# valued as `swarm.sh config` shows them (board_dir and repos_dir resolved). SWARMDEV_DISPATCHED is 1 only
+# from binary_exec, for the command swarm.sh was given, which the binary logs in events.tsv, and empty here,
+# as a helper's run logs no line. It hands over the
+# report constants and log paths too, each as SWARMDEV_<its name>: CLAUDE_PROJECTS, AGENTS_LOG,
+# EVENTS_LOG, SESSIONS_DIR, FINDINGS_LOG (<project>/.swarm/<FINDINGS_LOG_NAME>), FINDING_REVIEWERS,
+# BUILDER_ROLES, AGENT_KINDS, NO_AGENT_STARTS, AGENT_NAME_MAX and GH_CACHE. So too the paths and limits an
+# agent start reads: STATE_DIR, PANE_DIR, LEAD_DIR, RESUME_DIR, VERSIONS_DIR, RETIRED_LOG, PANES_PER_TAB,
+# HERDR_START_MS, ENV_READY_MS, PROMPT_TIMEOUT_MS, SLOW_PROMPT_TIMEOUT_MS, SETTLE_READS (its default,
+# DEFAULT_SETTLE_READS, whatever SETTLE_READS a caller holds), PROMPT_TIMEOUT_SET and AGENT_SHELL, and as
+# SWARMDEV_CLAUDE_JSON the .claude.json require_trusted reads, worked out at each run as it does. So too
+# the finding kind rule log-finding reads, FINDING_KIND_RE and FINDING_KIND_MAX, and what a story's start
+# and review brief read: PROJECT_BRIEF (its path, whether or not the file exists), STARTS_PER_REVIEW and
+# CAP_ROUND. So too the constants close and step-up keep in bash: CLOSE_IDLE_SECONDS, CLOSE_CMD_SECONDS,
+# CLOSE_IDLE_POLL, CLOSING_DIR, STEP_UP_PARTWAY and STEP_UP_BUSY. So too what restart reads, which bash
+# keeps for manual_mark and the release's list read: LEAD_MANUAL and HERDR_LIST_WAIT. Each is empty where bash
+# has not set it, which only a test that sources this file alone leaves so. Every name is set on
+# each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
+# swarm.sh the binary runs never takes its parent's settings. SWARMDEV_BOARD_PATHS is
+# board_paths' lines (bin/lib/merge.sh), which handover reads, empty for a board outside the repo; it is
+# unset where board_paths is not defined (a run before merge.sh is sourced, or a test that sources this
+# file alone), never a parent's. SWARMDEV_BACKLOG_CONDUCTOR
+# (conductor_name backlog) is set only for an entry BINARY_BACKLOG_ENTRIES names, and unset for every
+# other, so it never passes on from a parent either. Only swarm.sh calls it: a
+# command's bash for a helper entry (require_trusted in bin/lib/agents.sh runs _require-trusted), and its
+# dispatch for a name with no arm. It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
+# settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. binary_exec is its form with no subshell.
+# It sets its own IFS, as it splits its lists on spaces: under bash 3.2 a caller's
+# `IFS=$'\t' read ... <<< "$(binary_run ...)"` keeps the tab for the $( ) too.
+binary_run() {
+  local bin dispatched="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
+  binary_frame "${1-}"
+  ( binary_frame_exec "${bin}" "$@" )
+}
+
+# binary_exec <name> [args] — binary_run with no subshell: the binary replaces the process that runs it,
+# swarm.sh's own for every command dispatch hands it (bin/swarm.sh), so a signal to swarm.sh's pid, or to
+# its group, reaches the binary alone, and its exit code is swarm.sh's: no bash trap runs after the exec.
+# A die before the exec (no binary) still runs the frame's EXIT trap. It never returns. The binary runs
+# with argv[0] swarm.sh (BINARY_EXEC_NAME), so ps shows `swarm.sh <name> [args]` as it showed the bash
+# run, and the readers that find a running swarm.sh command by its ps line find this one too: _resend-busy
+# and _prompt-lines' wait check (internal/noagent's procsIsSwarm), no_agent_busy's wait-pr check, the
+# lead's `swarm.sh wait --lead` checks (internal/pidlock's LeadHolder, internal/next's NoWaitCommand) and upgrade's
+# (internal/pidlock's UpgradeHolder).
+binary_exec() {
+  local bin dispatched=1 key v n rel backlog="" backlog_set="" IFS=$' \t\n'
+  binary_frame "${1-}"
+  binary_frame_exec -a "${BINARY_EXEC_NAME}" "${bin}" "$@"
+}
+
+# BINARY_EXEC_NAME: the argv[0] binary_exec gives the binary: the name every ps reader matches.
+BINARY_EXEC_NAME=swarm.sh
+
+# binary_frame <name> — binary_run's and binary_exec's checks, before the binary starts: it sets their
+# locals bin (binary_exe's file, or a die with its line), rel, backlog and
+# backlog_set, and dies when the backlog conductor's name cannot be worked out.
+binary_frame() {
+  bin="$(binary_exe 2>&1)" || die "${bin}"
+  rel="$(board_rel)"
+  for v in ${BINARY_BACKLOG_ENTRIES}; do
+    [[ "${1}" == "${v}" ]] || continue
+    backlog="$(conductor_name backlog)" || die "binary: could not work out the backlog conductor's name for $1"
+    backlog_set=1
+  done
+}
+
+# binary_frame_exec [-a <argv0>] <binary> <name> [args] — binary_run's frame, exported, then exec <binary>
+# <name> [args], with argv[0] <argv0> when -a gives one (binary_exec's swarm.sh), else <binary>.
+# It replaces the process it runs in, binary_run's subshell or binary_exec's caller, and reads their
+# locals (dispatched, rel, backlog, backlog_set).
+binary_frame_exec() {
+  local argv0=""
+  if [[ "${1-}" == -a ]]; then argv0="$2"; shift 2; fi
+  for n in $(compgen -e); do
+    case "${n}" in SWARMDEV_CFG_*|SWARMDEV_SRC_*) unset "${n}" ;; esac
+  done
+  export SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" \
+    SWARMDEV_BOARD_REL="${rel}" SWARMDEV_BOARD_IN_REPO="${BOARD_IN_REPO}" \
+    SWARMDEV_DISPATCHED="${dispatched}"
+  export SWARMDEV_CLAUDE_PROJECTS="${CLAUDE_PROJECTS-}" SWARMDEV_AGENTS_LOG="${AGENTS_LOG-}" \
+    SWARMDEV_EVENTS_LOG="${EVENTS_LOG-}" SWARMDEV_SESSIONS_DIR="${SESSIONS_DIR-}" \
+    SWARMDEV_FINDINGS_LOG="${FINDINGS_LOG_NAME:+${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}}" \
+    SWARMDEV_FINDING_REVIEWERS="${FINDING_REVIEWERS-}" SWARMDEV_BUILDER_ROLES="${BUILDER_ROLES-}" \
+    SWARMDEV_AGENT_KINDS="${AGENT_KINDS-}" SWARMDEV_NO_AGENT_STARTS="${NO_AGENT_STARTS-}" \
+    SWARMDEV_AGENT_NAME_MAX="${AGENT_NAME_MAX-}" SWARMDEV_GH_CACHE="${GH_CACHE-}"
+  export SWARMDEV_STATE_DIR="${STATE_DIR-}" SWARMDEV_PANE_DIR="${PANE_DIR-}" SWARMDEV_LEAD_DIR="${LEAD_DIR-}" \
+    SWARMDEV_RESUME_DIR="${RESUME_DIR-}" SWARMDEV_VERSIONS_DIR="${VERSIONS_DIR-}" \
+    SWARMDEV_RETIRED_LOG="${RETIRED_LOG-}" SWARMDEV_PANES_PER_TAB="${PANES_PER_TAB-}" \
+    SWARMDEV_HERDR_START_MS="${HERDR_START_MS-}" SWARMDEV_ENV_READY_MS="${ENV_READY_MS-}" \
+    SWARMDEV_PROMPT_TIMEOUT_MS="${PROMPT_TIMEOUT_MS-}" SWARMDEV_SLOW_PROMPT_TIMEOUT_MS="${SLOW_PROMPT_TIMEOUT_MS-}" \
+    SWARMDEV_SETTLE_READS="${DEFAULT_SETTLE_READS-}" SWARMDEV_PROMPT_TIMEOUT_SET="${PROMPT_TIMEOUT_SET-}" \
+    SWARMDEV_AGENT_SHELL="${AGENT_SHELL-}" SWARMDEV_CLAUDE_JSON="${CLAUDE_CONFIG_DIR:-${HOME-}}/.claude.json"
+  export SWARMDEV_FINDING_KIND_RE="${FINDING_KIND_RE-}" SWARMDEV_FINDING_KIND_MAX="${FINDING_KIND_MAX-}"
+  export SWARMDEV_PROJECT_BRIEF="${PROJECT_BRIEF-}" SWARMDEV_STARTS_PER_REVIEW="${STARTS_PER_REVIEW-}" \
+    SWARMDEV_CAP_ROUND="${CAP_ROUND-}"
+  export SWARMDEV_MERGE_CI_SECONDS="${MERGE_CI_SECONDS-}" SWARMDEV_MERGE_BASE_ROUNDS="${MERGE_BASE_ROUNDS-}"
+  export SWARMDEV_CLOSE_IDLE_SECONDS="${CLOSE_IDLE_SECONDS-}" SWARMDEV_CLOSE_CMD_SECONDS="${CLOSE_CMD_SECONDS-}" \
+    SWARMDEV_CLOSE_IDLE_POLL="${CLOSE_IDLE_POLL-}" SWARMDEV_CLOSING_DIR="${CLOSING_DIR-}" \
+    SWARMDEV_STEP_UP_PARTWAY="${STEP_UP_PARTWAY-}" SWARMDEV_STEP_UP_BUSY="${STEP_UP_BUSY-}"
+  export SWARMDEV_LEAD_MANUAL="${LEAD_MANUAL-}" SWARMDEV_HERDR_LIST_WAIT="${HERDR_LIST_WAIT-}"
+  unset SWARMDEV_BOARD_PATHS
+  if declare -F board_paths > /dev/null; then SWARMDEV_BOARD_PATHS="$(board_paths)"; export SWARMDEV_BOARD_PATHS; fi
+  unset SWARMDEV_BACKLOG_CONDUCTOR
+  [[ -z "${backlog_set}" ]] || export SWARMDEV_BACKLOG_CONDUCTOR="${backlog}"
+  for key in ${CONFIG_KEYS}; do
+    # As `swarm.sh config` shows them.
+    case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; *) v="CFG_${key}" ;; esac
+    export "SWARMDEV_CFG_${key}=${!v}"
+    v="SRC_${key}"; export "SWARMDEV_SRC_${key}=${!v}"
+  done
+  if [[ -n "${argv0}" ]]; then exec -a "${argv0}" "$@"; fi
+  exec "$@"
+}
+
 # BINARY_FETCH_TMP: the prefix of the folder binary_fetch downloads into, in the plugin root; the PID of
 # the swarm.sh that runs it follows it, so two calls never share one. The folder is on the root's own
 # filesystem, so the last step is a rename over <root>/BINARY_BUILD_PATH, and a call started meanwhile

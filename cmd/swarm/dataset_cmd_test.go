@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -13,13 +12,13 @@ import (
 )
 
 // If a stop of dataset exits with anything but 1 (bash's die; exitUsage is another entry's usage code),
-// prints on stdout, misses the die file, or the no-agents stop names another path than the frame's
+// prints on stdout, keeps no die line, or the no-agents stop names another path than the frame's
 // agents log, this goes red. The lines are written out here, not taken from internal/dataset.
 func TestDatasetCmdStops(t *testing.T) {
 	t.Setenv(reportBudgetEnv, reportBudgetOff) // the budget check has its own tests (report_budget_test.go)
 	dir := t.TempDir()
 	agents := filepath.Join(dir, "agents.tsv")
-	frame := func(die string) []string { return append(handoff(die, ""), "SWARMDEV_AGENTS_LOG="+agents) }
+	frame := append(handoff(), "SWARMDEV_AGENTS_LOG="+agents)
 	for _, c := range []struct {
 		args []string
 		line string
@@ -28,14 +27,10 @@ func TestDatasetCmdStops(t *testing.T) {
 		{[]string{""}, "usage: swarm.sh dataset"},
 		{nil, "no agents recorded yet in " + agents},
 	} {
-		die := filepath.Join(dir, "die")
-		got := runFixture(t, frame(die), "", append([]string{"dataset"}, c.args...)...)
-		if got.code != 1 || got.stdout != "" || got.stderr != "swarm: "+c.line+"\n" || !slices.Equal(got.writes, []string{die}) {
-			t.Errorf("dataset %q: code %d, stdout %q, stderr %q, writes %q; want 1, nothing, %q and the die file",
-				c.args, got.code, got.stdout, got.stderr, got.writes, "swarm: "+c.line+"\n")
-		}
-		if err := os.Remove(die); err != nil {
-			t.Fatal(err)
+		got := runFixture(t, frame, "", append([]string{"dataset"}, c.args...)...)
+		if got.code != 1 || got.stdout != "" || got.stderr != "swarm: "+c.line+"\n" || got.die != c.line {
+			t.Errorf("dataset %q: code %d, stdout %q, stderr %q, kept %q; want 1, nothing, %q and the line kept",
+				c.args, got.code, got.stdout, got.stderr, got.die, "swarm: "+c.line+"\n")
 		}
 	}
 }
@@ -120,7 +115,7 @@ func TestDatasetCmdTakesOutcomesMergedPRs(t *testing.T) {
 	}
 	datasetCmdTestWrite(t, fx+"/all.tsv", pr("2", "2026-11-03T10:00:00Z", oid, "part one\x01part two")+pr("1", "2026-11-02T10:00:00Z", "", "first"))
 	datasetCmdTestWrite(t, p+"/.swarm/agents.tsv", "2026-11-01\tcode\ttwo\tclaude\topus\thigh\t-\n")
-	frame := append(handoff(filepath.Join(root, "die"), ""), "SWARMDEV_PROJECT="+p, "SWARMDEV_BOARD="+p+"/docs",
+	frame := append(handoff(), "SWARMDEV_PROJECT="+p, "SWARMDEV_BOARD="+p+"/docs",
 		"SWARMDEV_AGENTS_LOG="+p+"/.swarm/agents.tsv", "SWARMDEV_EVENTS_LOG="+p+"/.swarm/events.tsv",
 		"SWARMDEV_FINDINGS_LOG="+p+"/.swarm/findings.tsv", "SWARMDEV_SESSIONS_DIR="+p+"/.swarm/sessions",
 		"SWARMDEV_CLAUDE_PROJECTS="+root+"/projects", "SWARMDEV_GH_CACHE=",

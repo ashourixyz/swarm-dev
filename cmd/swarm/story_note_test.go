@@ -60,7 +60,7 @@ func storyNoteTestNew(t *testing.T, items map[string]string) storyNoteTestProjec
 	write(filepath.Join(bin, "claude"), storyNoteTestClaude, 0o755)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	home := bridgeStub(t, storyNoteTestSwarm)
-	env := handoff("", "")
+	env := handoff()
 	for i, kv := range env {
 		if rest, ok := strings.CutPrefix(kv, "SWARMDEV_HOME="); ok && rest != "" {
 			env[i] = "SWARMDEV_HOME=" + home

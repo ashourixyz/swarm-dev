@@ -39,7 +39,7 @@ fx_merges_only_body() {
   FX_CWD="${top}/proj"
   FX_CALLS=()
   FX_EXPECT="${MERGES_ONLY_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_base-merges-only" ]]; then
+  if ! tree_runs "${TREE}" _base-merges-only; then
     FX_CMD=(echo "${MERGES_ONLY_BODY_LINE}")
     return 0
   fi

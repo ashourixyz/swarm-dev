@@ -11,7 +11,7 @@
 # (its table row; the binary's config entry, cmd/swarm/config.go, prints the table from the files) from them.
 # A check is `positive`, `non-negative`, `one of <word>...`,
 # or `code` for a key load_config's case has an arm for. A new setting needs no change here.
-# It runs before the frame exists, so the call passes no die file a parent binary_run exported. It keeps
+# It runs before the frame exists, so the call passes no mark of a dispatched command (binary_exec) from the environment. It keeps
 # the binary's path in BINARY_EXE_PATH (bin/lib/binary.sh), so the call checks the binary only here.
 SETTINGS_DIR="${SWARM_HOME}/bin/settings"
 load_settings() {
@@ -19,7 +19,7 @@ load_settings() {
   bin="$(binary_exe 2>&1)" || die "${bin}"
   # shellcheck disable=SC2034 # binary_run (bin/lib/binary.sh) reads it
   [[ "${bin}" != /* ]] || BINARY_EXE_PATH="${bin}"
-  out="$(SWARMDEV_DIE_FILE="" "${bin}" _settings-load "${SETTINGS_DIR}")" || exit 1
+  out="$(SWARMDEV_DISPATCHED="" "${bin}" _settings-load "${SETTINGS_DIR}")" || exit 1
   CONFIG_KEYS=""
   # From a process substitution, not read <<<: bash 3.2 writes a here-string to a temp file, which a
   # read-only TMPDIR refuses, and splitting with expansions took 90 ms.

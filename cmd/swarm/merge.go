@@ -81,8 +81,7 @@ type mergeRun struct {
 	after mergeAfterSteps
 	board *mergeBoardReads
 	wait  merge.Waiter
-	pid   int // this process: the lock's
-	ppid  int // the swarm.sh that runs this binary (bash's $$): the claim's, and the pid a retired agent's pane waits for
+	pid   int // this process, the swarm.sh merge: the lock's and the claim's, and the pid a retired agent's pane waits for
 
 	a        merge.RouteArgs
 	pr       merge.RoutePR
@@ -111,7 +110,7 @@ type mergeRun struct {
 }
 
 // mergeCmd is `merge [--board|--lead|--release [--upgrade]|--asked-file <file>] [--head <sha>] <pr-url>`:
-// merge.Run over the frame, its die line said through the frame's die file and its exit the run's. A
+// merge.Run over the frame, its die line the call's and its exit the run's. A
 // TERM, HUP or INT frees the lock and exits 128 plus its number, but in the merge queue's wait, which
 // stops the PR first and refuses as merge_fail did.
 func mergeCmd(c *call) int {
@@ -143,7 +142,7 @@ func newMergeRun(c *call) *mergeRun {
 	}
 	return &mergeRun{
 		c: c, log: events.New(c.store, c.frame.project, c.frame.home, c.stderr), reads: mergeReadsFor(c),
-		after: mergeAfterSteps{c: c}, pid: os.Getpid(), ppid: os.Getppid(), since: mergeWaiterNoStart,
+		after: mergeAfterSteps{c: c}, pid: os.Getpid(), since: mergeWaiterNoStart,
 		wait: merge.Waiter{Store: c.store, Host: mergeHost, Now: clock.Real, Pause: clock.Sleep,
 			Dir: c.frame.project + "/" + mergeWaiterDir, Limit: mergeWaiterLimit()},
 		ciSeconds: ci, poll: mergeScaled(mergePollVar, mergePoll), pollMax: mergeScaled(mergePollMaxVar, mergePollMax),
@@ -242,7 +241,7 @@ func (m *mergeRun) releaseClaim() {
 	if err != nil {
 		return
 	}
-	_ = m.wait.WaiterRelease(merge.WaiterPR{Repo: m.a.Repo, N: n, Pid: m.ppid})
+	_ = m.wait.WaiterRelease(merge.WaiterPR{Repo: m.a.Repo, N: n, Pid: m.pid})
 }
 
 // holdLock keeps path as the lock this run holds; freeLock frees it, as bash's EXIT trap did.

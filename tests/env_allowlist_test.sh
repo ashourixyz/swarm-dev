@@ -88,7 +88,7 @@ PROVIDER=(CLAUDE_CODE_USE_BEDROCK=1 CLAUDE_CODE_USE_VERTEX=0 CLAUDE_CODE_USE_FOU
   AWS_REGION=eu-west-2 AWS_PROFILE=dev CLOUD_ML_REGION=europe-west4 ANTHROPIC_VERTEX_PROJECT_ID=proj-1)
 # The Go binary and the bash-to-Go handoff names (SWARMDEV_*), as a lead's session may hold them. No agent
 # gets them. SWARMDEV_BIN keeps the binary make test hands every test, so a ported command still runs.
-HANDOFF=(SWARMDEV_BIN="${SWARMDEV_BIN:-${ROOT}/swarm-bin}" SWARMDEV_PROJECT="${p}" SWARMDEV_DIE_FILE="${ROOT}/die")
+HANDOFF=(SWARMDEV_BIN="${SWARMDEV_BIN:-${ROOT}/swarm-bin}" SWARMDEV_PROJECT="${p}" SWARMDEV_DISPATCHED=1)
 # The reports' budget skip, which tests/test_helpers.sh sets: an agent that got it would run flow and
 # the other reports with no budget check.
 HANDOFF+=(SWARMDEV_REPORT_BUDGET=off)
@@ -404,7 +404,7 @@ check "restored, it keeps the name from its pane, and still drops a name nothing
 check "restored, it drops a timed run's SWARM_RUN_TIMED, and keeps the other SWARM_* settings" "SWARM_MERGE_CI_SECONDS=7|" \
   "$(restored SWARM_MERGE_CI_SECONDS=7 SWARM_RUN_TIMED=1 | grep -E '^(SWARM_MERGE_CI_SECONDS|SWARM_RUN_TIMED)=' | paste -sd'|' -)|"
 check "restored, it drops SWARMDEV_BIN and the SWARMDEV_ handoff names, and keeps a SWARM_* setting" "SWARM_MERGE_CI_SECONDS=7|" \
-  "$(restored SWARM_MERGE_CI_SECONDS=7 SWARMDEV_BIN=/b SWARMDEV_PROJECT=/p SWARMDEV_DIE_FILE=/d | grep -E '^(SWARM_MERGE_CI_SECONDS|SWARMDEV_[A-Z_]*)=' | paste -sd'|' -)|"
+  "$(restored SWARM_MERGE_CI_SECONDS=7 SWARMDEV_BIN=/b SWARMDEV_PROJECT=/p SWARMDEV_DISPATCHED=1 | grep -E '^(SWARM_MERGE_CI_SECONDS|SWARMDEV_[A-Z_]*)=' | paste -sd'|' -)|"
 # A stray file and a folder planted in its ZDOTDIR, opened to 0755, then one more restore.
 zd="${STORED%.argv}.zdotdir"; mkdir -p "${zd}/stray-dir"; : > "${zd}/stray-dir/x"; echo "export PLANTED=1" > "${zd}/.zshrc"; chmod 755 "${zd}"
 rc=0; o="$(restored)" || rc=$?
@@ -461,12 +461,16 @@ check "with CLAUDE_CODE_USE_BEDROCK=0 and no Foundry flag, neither the key nor a
   "$(var bedrock-off AWS_BEARER_TOKEN_BEDROCK)|$(var bedrock-off ANTHROPIC_DEFAULT_OPUS_MODEL)|$(var bedrock-off ANTHROPIC_DEFAULT_SONNET_MODEL)|$(var bedrock-off ANTHROPIC_DEFAULT_HAIKU_MODEL)|"
 PROVIDER=("${SAVED[@]}")
 # agent_env naming the key as well as the flag being on: the final environment collapses repeats, so
-# count the names themselves. If someone drops its duplicate check, this goes red.
-# _agent-env-names (cmd/swarm/story_env.go) prints them.
-printf 'agent_env = AWS_BEARER_TOKEN_BEDROCK\n' > "${p}/.claude/swarm/config"
-names="$(cd "${p}" && env -u SWARM_PROJECT -u ANTHROPIC_DEFAULT_SONNET_MODEL -u ANTHROPIC_DEFAULT_HAIKU_MODEL AWS_BEARER_TOKEN_BEDROCK=bkey CLAUDE_CODE_USE_BEDROCK=1 CLAUDE_CODE_USE_FOUNDRY=0 ANTHROPIC_DEFAULT_OPUS_MODEL=op-b \
-  bash "${SWARM}" _agent-env-names 2>&1)"
-: > "${p}/.claude/swarm/config"
+# count the names agent_env_names itself returns. If someone drops its duplicate check, this goes red.
+# agent_env_names runs the binary's _agent-env-names (cmd/swarm/story_env.go), so agents.sh, sourced
+# alone, gets binary_run's frame as swarm.sh sets it (bin/lib/binary.sh, die, the paths, board_rel and
+# BOARD_IN_REPO), with agent_env its one setting (CONFIG_KEYS), which binary_run hands over.
+# shellcheck disable=SC2016 # the child shell expands $1
+names="$(cd "${p}" && env -u ANTHROPIC_DEFAULT_SONNET_MODEL -u ANTHROPIC_DEFAULT_HAIKU_MODEL AWS_BEARER_TOKEN_BEDROCK=bkey CLAUDE_CODE_USE_BEDROCK=1 CLAUDE_CODE_USE_FOUNDRY=0 ANTHROPIC_DEFAULT_OPUS_MODEL=op-b \
+  bash -c '. "$1/lib/agents.sh"; . "$1/lib/binary.sh"
+    SWARM_HOME="${1%/bin}"; PROJECT_DIR="${PWD}"; BOARD="${PWD}/docs"; BOARD_IN_REPO=0; board_rel() { :; }
+    die() { echo "$*" >&2; exit 1; }
+    CONFIG_KEYS=agent_env; CFG_agent_env="AWS_BEARER_TOKEN_BEDROCK"; SRC_agent_env=config; agent_env_names' _ "${SWARM%/*}" 2>&1)"
 check "agent_env naming AWS_BEARER_TOKEN_BEDROCK with the flag on returns it once, beside the model pin" "1|1" \
   "$(tr ' ' '\n' <<< "${names}" | grep -cx AWS_BEARER_TOKEN_BEDROCK)|$(tr ' ' '\n' <<< "${names}" | grep -cx ANTHROPIC_DEFAULT_OPUS_MODEL)"
 

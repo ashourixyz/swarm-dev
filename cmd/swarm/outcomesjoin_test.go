@@ -17,7 +17,7 @@ func TestOutcomesJoinEntryEdges(t *testing.T) {
 	args := []string{filepath.Join(dir, "findings.tsv"), filepath.Join(dir, "docs"), filepath.Join(dir, "events.tsv")}
 	for _, n := range []int{0, 2, 4} {
 		given := append(args[:min(n, len(args))], make([]string, max(0, n-len(args)))...)
-		got := runFixture(t, handoff("", ""), "", append([]string{"_outcomes-join"}, given...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_outcomes-join"}, given...)...)
 		// Written out here, not taken from outcomesjoin.go, so a change there goes red.
 		line := "swarm: _outcomes-join takes <findings> <board> <events>, and was given " + strconv.Itoa(n) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != line {
@@ -39,7 +39,7 @@ func TestOutcomesJoinEntryEdges(t *testing.T) {
 			if err := os.Unsetenv(c.unset); err != nil {
 				t.Fatal(err)
 			}
-			got := runFixture(t, handoff("", ""), "", append([]string{"_outcomes-join"}, args...)...)
+			got := runFixture(t, handoff(), "", append([]string{"_outcomes-join"}, args...)...)
 			if got.code != outcomesJoinFailed || got.stdout != "" || got.stderr != c.line {
 				t.Errorf("_outcomes-join with %s unset: code %d, stdout %q, stderr %q; want %d, nothing, %q", c.unset,
 					got.code, got.stdout, got.stderr, outcomesJoinFailed, c.line)

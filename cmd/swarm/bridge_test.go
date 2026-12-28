@@ -47,7 +47,7 @@ func stubHome(t *testing.T) string {
 
 // withHome is the handoff with SWARMDEV_HOME set to home.
 func withHome(home string) []string {
-	env := handoff("", "")
+	env := handoff()
 	for i, kv := range env {
 		if strings.HasPrefix(kv, envHome+"=") {
 			env[i] = envHome + "=" + home
@@ -285,11 +285,13 @@ func TestBridgeLastIsCutAtTheBound(t *testing.T) {
 	}
 }
 
-// If bridgeStart waits for its run, or the run dies with it, or gets another form or project, this goes red.
+// If bridgeStart waits for its run, or the run dies with it or of an INT or a QUIT, or gets another form or
+// project, this goes red.
 func TestBridgeStartDoesNotWait(t *testing.T) {
 	home := bridgeStub(t, `#!/usr/bin/env bash
 d="$(dirname "$0")"
 printf '%s|%s|%s\n' "$1" "$2" "${SWARM_PROJECT-unset}" > "$d/record"
+kill -INT $$; kill -QUIT $$
 sleep 5
 echo done > "$d/after"
 `)

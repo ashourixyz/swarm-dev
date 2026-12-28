@@ -23,6 +23,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/fixmain"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 )
@@ -45,9 +46,6 @@ const (
 
 // leadBasesStdinValues is how many values stdin holds: the memory's four, then the input.
 const leadBasesStdinValues = 5
-
-// leadBasesReadsForm is the bridge's form that answers the reads still in bash (lead_reads.go).
-const leadBasesReadsForm = "_lead-reads"
 
 // errLeadBasesStdin is a stdin that is not the memory's four values and an input.
 var errLeadBasesStdin = errors.New("stdin is not the run's memory's four values and an input, each after a 0x1e byte")
@@ -92,11 +90,11 @@ func leadBasesOpen(c *call, host iface.CodeHost, repo iface.Repo) int {
 // read within <wait seconds> (LEAD_PRS_WAIT), a base and its head within <head wait seconds>
 // (BASE_HEAD_WAIT), and its CI within <ci wait seconds> (BASE_CI_WAIT); a base's warning comes at <warn
 // after> failed passes in a row (LEAD_PRS_WARN_AFTER), on stderr. It writes <bases file> (LEAD_BASES)
-// through <bases file>.new and prints only the memory. A red line's checks are read through the bridge
-// (`_lead-reads red-checks`), and so is a red main's clear (`_lead-reads clear-red`), whose answer is
-// dropped, as lead_bases dropped clear_red_main's. When a red-checks read fails, the pass's file never
-// replaces <bases file> (leadBasesStore), and the entry exits 1 with no memory, as it does when the
-// file cannot be written. Bad arguments or a stdin it cannot read exit exitUsage.
+// through <bases file>.new and prints only the memory. A red line's checks have their URLs taken off and
+// are made fit to quote (leadBasesRedChecks), and a base read green clears its red main
+// (leadReadsClearRed), whose error is dropped, as lead_bases dropped clear_red_main's. When the file
+// cannot be written the entry exits 1 with no memory. Bad arguments or a stdin it cannot read exit
+// exitUsage.
 func leadBasesBases(c *call, host iface.CodeHost, repo iface.Repo) int {
 	if len(c.args) != leadBasesBasesArgs {
 		return c.die(exitUsage, leadBasesBasesUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
@@ -121,21 +119,11 @@ func leadBasesBases(c *call, host iface.CodeHost, repo iface.Repo) int {
 	if err != nil {
 		return c.die(exitUsage, "_lead-bases: "+err.Error())
 	}
-	var failed error
-	reads := leadBasesRunner(c)
-	rr.Store = leadBasesStore{Store: c.store, file: file, failed: &failed}
 	r := prqueue.BaseReads{
 		RepoReads: rr, Gate: ciGateDeps(c), HeadWait: headWait, CIWait: ciWait,
 		Branches: c.frame.setting(baseBranchesKey), BasesFile: file, Now: clock.Real,
-		RedChecks: func(first string) string {
-			got, err := leadReadsRedChecks(reads, []string{first})
-			if err != nil {
-				failed = errors.Join(failed, err)
-				return ""
-			}
-			return got[0]
-		},
-		ClearRed: func(key, sha, why string) { _, _ = leadReadsClearRed(reads, key, sha, why) },
+		RedChecks: leadBasesRedChecks,
+		ClearRed:  func(key, sha, why string) { _ = leadReadsClearRed(c, key, sha, why) },
 	}
 	if err := r.Bases(&m, reds); err != nil {
 		return c.die(1, "_lead-bases: "+err.Error()+"; "+file+" stands as the last pass left it")
@@ -226,34 +214,6 @@ func leadBasesPrint(c *call, name string, m prqueue.Memory, out []byte) int {
 	return 0
 }
 
-// leadBasesRunner starts `_lead-reads <args...>` through the bridge, with its own stdin and stdout,
-// as lead_reads.go's funcs ask it: the call's frame, with no die or fields file, which are the
-// entry's own, so a read that fails leaves no outcome line for the run.
-func leadBasesRunner(c *call) leadReadsRunner {
-	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
-		sub := *c
-		sub.args, sub.stdin = nil, stdin
-		sub.frame.dieFile, sub.frame.fieldsFile = "", ""
-		return sub.swarm(stdout, leadBasesReadsForm, args...)
-	}
-}
-
-// leadBasesStore is the store _lead-bases' pass writes through: the call's own, except that once a
-// read of the pass has failed (failed), its rename of the pass's file over file removes the pass's
-// file and fails, so file stands as the last pass left it and no line of this pass lands with its
-// red checks unread.
-type leadBasesStore struct {
-	iface.Store
-	file   string
-	failed *error
-}
-
-// Rename is the store's, but for the pass's last rename once a read has failed.
-func (s leadBasesStore) Rename(oldpath, newpath string) error {
-	if *s.failed != nil && newpath == s.file {
-		// The read's error is what the entry reports; a pass's file left behind is rewritten next pass.
-		_ = s.Store.Remove(oldpath)
-		return fmt.Errorf("a read of the red checks failed: %w", *s.failed)
-	}
-	return s.Store.Rename(oldpath, newpath)
-}
+// leadBasesRedChecks is a line of red checks as the heads pass writes it: `red_names_only | ci_data`, each
+// URL taken off, then the line made fit to quote in a story.
+func leadBasesRedChecks(first string) string { return fixmain.CIData(fixmain.RedNamesOnly(first)) }

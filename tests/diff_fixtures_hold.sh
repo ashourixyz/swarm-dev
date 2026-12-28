@@ -50,7 +50,7 @@ fx_hold_body() {
   local line
   hold_board
   FX_EXPECT="logged: hold r: ${HOLD_WHY}"
-  if [[ -f "${TREE}/bin/ported/hold" ]]; then
+  if tree_runs "${TREE}" hold; then
     oc_frame "${ROOT}/hold-frame.env" hold
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/hold-frame.env"
     rm -f "${ROOT}/hold-frame.env"

@@ -42,7 +42,7 @@ func TestOnPath(t *testing.T) {
 // If doctor starts taking an argument, so a typo such as --fix reads as a fix it never makes, this
 // goes red. The call fails before any probe, printing nothing on stdout.
 func TestDoctorArguments(t *testing.T) {
-	got := runFixture(t, handoff("", ""), "", "doctor", "--fix")
+	got := runFixture(t, handoff(), "", "doctor", "--fix")
 	if got.code != exitUsage || got.stdout != "" || len(got.writes) != 0 {
 		t.Errorf("doctor --fix: code %d, stdout %q, writes %v; want %d and nothing", got.code, got.stdout, got.writes, exitUsage)
 	}
@@ -91,7 +91,7 @@ func TestDoctorCodexProvider(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			env := append(handoff("", ""), "SWARMDEV_CFG_codex=on", "SWARMDEV_SRC_codex=config",
+			env := append(handoff(), "SWARMDEV_CFG_codex=on", "SWARMDEV_SRC_codex=config",
 				"SWARMDEV_CFG_codex_web="+c.web, "SWARMDEV_SRC_codex_web=config")
 			got := runFixture(t, env, "", "doctor")
 			var line string

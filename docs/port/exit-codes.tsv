@@ -10,15 +10,14 @@
 # returned by: file:function. For a hook script or the gh shim: the script's own literal exits; the gh shim passes gh's own code through.
 # pinned by: tests/*_test.sh that run the command and assert its exit status on that path (a test that checks only the message does not count), or `none`. A row with several sites is pinned
 # when a test asserts some of them, not necessarily all.
-(other)	0	a known command ran and finished	bin/swarm.sh:main	none
+(other)	0	a known command ran and finished	cmd/swarm/main.go:run	none
 (other)	1	an entry that needs the frame has none it may run in: no project, a bad setting or sleep scale, no plugin root, or the checkout the tests run from, handed over too; says why (wait-pr and dropped-lines exit 2)	cmd/swarm/main.go:mainFrame	cmd/swarm/main_test.go
 (other)	2	no command or an unknown one; prints the usage	cmd/swarm/usage.go:usagePrint	tests/binary_dispatch_test.sh,cmd/swarm/usage_test.go
+(other)	143	a TERM (129 a HUP, 130 an INT) to a logged command that arms no stop of its own: it and every process under it end, and its events line says interrupted	cmd/swarm/signals.go:frameStop	tests/events_test.sh,cmd/swarm/main_test.go
 _agent-env-names	0	printed agent_env's names this session has, and the ones Foundry's and Bedrock's flags add, on one line; warned on stderr of each it lacks	cmd/swarm/story_env.go:storyEnvAgentNames	cmd/swarm/story_env_test.go
 _agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
 _agent-info	0	printed herdr agent get's status and completion_seq, - for each it lacks	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
 _agent-info	2	not one argument; says so	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
-_api-stopped	0	the agent's turn ended on an API Error (api-error or model-error) and herdr reads it done or idle	bin/lib/agents.sh:api_stopped	tests/tell_arms_test.sh
-_api-stopped	1	no such stop on its pane, or herdr reads the agent busy	bin/lib/agents.sh:stop_kind	tests/tell_arms_test.sh
 _agent-fields	0	printed the agent's slug= and role= fields, or an empty line for neither	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_records_test.go
 _agent-fields	1	stdout cannot take the fields; says so	cmd/swarm/close_records.go:runAgentFields	none
 _agent-fields	2	other than one or two arguments, or a frame without the backlog conductor's name; says so	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_entries_test.go
@@ -68,7 +67,7 @@ _base-update	0	GitHub merged the base in, or merge resolved a list-file conflict
 _base-update	1	a refusal, printed on its last line for merge_fail: a request that fails or runs past the wait, a conflict merge cannot resolve, a head that never moves, or one NewHeadCheck refuses	internal/merge/baseupdate.go:BaseUpdate	cmd/swarm/base_update_test.go internal/merge/baseupdate_test.go
 _base-update	1	not eleven or twelve arguments, a <pr> or <count> that is not digits, a <compare wait> that is no whole number, a <read wait> that is no seconds, or a <fetch wait> that is an @<epoch> deadline; says so on stderr	cmd/swarm/base_update.go:baseUpdateEntry	cmd/swarm/base_update_test.go
 _base-update	143	a TERM (129 a HUP, 130 an INT) stopped a read, the request, the union's commit or its push: git's or gh's group is killed and the union's refs deleted	cmd/swarm/refs.go:refsStopped	none
-_board-rel	0	printed the board's path from the project root, or nothing for a board at the root	cmd/swarm/frame_arms.go:frameArmBoardRel	cmd/swarm/frame_arms_test.go
+_board-rel	0	printed the board's path from the project root	bin/swarm.sh:dispatch	none
 _brief	0	printed the story's builder brief, and on stderr what it said meanwhile	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
 _brief	1	given the slug alone, the story's repo could not be found; prints why	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
 _brief	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	cmd/swarm/brief_test.go
@@ -102,9 +101,6 @@ _close-agent	1	a refusal, or a pane that could not be closed or found; says why	
 _close-agent	2	no name, or more than a cause after it; says so	cmd/swarm/close.go:runCloseAgent	cmd/swarm/close_entries_test.go
 _close-agent	3	the pane could not be closed, so nothing was counted or cleared; says so	cmd/swarm/close.go:runCloseAgent	tests/close_test.sh
 _close-agent	4	the pane may be another agent's that shares the name's cut, so nothing was closed; says so	cmd/swarm/close.go:runCloseAgent	tests/close_test.sh
-_close-cause	0	the word is a cause close takes	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_test.go
-_close-cause	1	it is not	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_test.go
-_close-cause	2	not one argument; says so	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_entries_test.go
 _close-pane	0	the pane closed, or was gone	cmd/swarm/close_panes.go:runClosePane	cmd/swarm/close_panes_test.go
 _close-pane	1	no tab record holds the pane	cmd/swarm/close_panes.go:runClosePane	tests/close_test.sh
 _close-pane	2	other than two to four arguments, or a record not under .swarm/state; says so	cmd/swarm/close_panes.go:runClosePane	cmd/swarm/close_panes_test.go
@@ -169,8 +165,6 @@ _impossible-story	0	the story is held for the lead and said so	cmd/swarm/impossi
 _impossible-story	1	the story could not be read, its PR list is not gh's, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	internal/leadblock/block.go:Block	none
 _impossible-story	2	other than two or three arguments, or an empty slug or listed; says so	cmd/swarm/impossible_story.go:impossibleStoryRun	cmd/swarm/impossible_story_test.go
 _impossible-story	143	a TERM (129 a HUP, 130 an INT) came during the write: the block and both Sets finish, then it exits with nothing printed	cmd/swarm/impossible_story.go:impossibleStoryWrite	none
-_init-check	0	the cwd is the git root and the project's root; prints nothing	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
-_init-check	1	not in a git repo, not at its root, or not at the project's root; says which	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
 _is-builder	0	the name's newest agents.tsv line has a role in BUILDER_ROLES	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	1	no line for the name, a role not in BUILDER_ROLES, or no agents.tsv it can read	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	2	not one argument; says so	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
@@ -202,12 +196,6 @@ _lead-queue	2	wrong arguments; says so	cmd/swarm/lead_queue.go:leadQueue	cmd/swa
 _lead-merged	0	printed the merged slugs	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
-_lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
-_lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor, claude agents --json, herdr pane process-info) or ran past its bound; says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
-_lead-rename	0	labelled and recorded the lead's workspace, or did nothing: not this project's lead, no list from herdr, a call cut short, or a SWARM_LEAD_HERDR_WAIT that is no number, which it says	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
-_lead-rename	1	SWARMDEV_LEAD_DIR is unset; says so	cmd/swarm/lead_rename.go:leadRename	none
-_lead-rename	2	given an argument; says so	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
-_lead-rename	143	a TERM (129 a HUP, 130 an INT) ended it: herdr's group is killed, as within's was, and nothing is recorded	cmd/swarm/signals.go:signalsCatchOn	cmd/swarm/lead_rename_test.go
 _main-key	0	printed the key a red main is logged under: the repo lower-cased, then the base	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
 _main-key	1	stdout could not take the key; says so	cmd/swarm/fix_reads.go:fixReadsPrint	none
 _main-key	2	not two arguments; says so	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
@@ -219,13 +207,10 @@ _main-red	0	printed the newest red main whose fix-main story is buildable with n
 _main-red	1	events.tsv or a story could not be read, or stdout could not take the line; says why, after the line when another red gave one	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
 _main-red	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsMainRed	cmd/swarm/fix_reads_test.go
 _main-red-lines	0	printed the main-red: lines	cmd/swarm/lead_lines.go:leadLinesMainRed	none
-_main-red-lines	1	its ci_data read (_lead-reads ci-data) failed, or stdin could not be read; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesMainRed	none
+_main-red-lines	1	stdin could not be read; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
-_mtime	0	printed the second of the agent's newest own work, or an empty line for none	cmd/swarm/frame_arms.go:frameArmMtime	cmd/swarm/frame_arms_test.go
-_mtime	1	no agent name; says so	cmd/swarm/frame_arms.go:frameArmArg	cmd/swarm/frame_arms_test.go
-_name	0	printed the agent name, cut to the length limit	cmd/swarm/frame_arms.go:frameArmName	cmd/swarm/frame_arms_test.go
-_name	1	no slug; says so	cmd/swarm/frame_arms.go:frameArmArg	cmd/swarm/frame_arms_test.go
-_name	2	a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/frame_arms.go:frameArmCut	cmd/swarm/frame_arms_test.go
+_mtime	0	printed the age of the story's session log	bin/swarm.sh:dispatch	none
+_name	0	printed the agent name, cut to the length limit	bin/swarm.sh:dispatch	none
 _net-read	0	the last try of gh or ci_gate exited 0; prints its stdout, then its stderr on stderr	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
 _net-read	1	bad arguments, or a nap the sleep scale cannot scale; says so on stderr	cmd/swarm/net_read.go:netReadEntry	cmd/swarm/net_read_test.go
 _net-read	5	every one of its 3 tries failed on the network; prints the read failed on the network after 3 tries: <line> alone	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
@@ -234,8 +219,6 @@ _net-read	143	a TERM (129 a HUP, 130 an INT) stopped the read: gh's group is kil
 _next-form	0	printed the form's lines, or the form's yes	cmd/swarm/next_forms.go:nextForm	none
 _next-form	1	the form's no (buildable, one-off-started, report-collected, agent-work-left, plan-pr-open), a conductor start that failed (conduct-ready), a failed idle check (idle-warned) or a step that failed (next-lines)	cmd/swarm/next_forms.go:nextForm	none
 _next-form	2	no form, an unknown one, or the wrong arguments; says so	cmd/swarm/next_forms.go:nextForm	none
-_next-reads	0	printed the reads' records	bin/swarm.sh:main	none
-_next-reads	1	an unknown kind, or a SWARM_REPORT_END that is not epoch seconds; says why	bin/lib/merge.sh:next_bridge_reads	cmd/swarm/next_arms_test.go
 _no-agent-granted	0	the agreed HLD over the story grants merge	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-granted	1	it grants no merge, or its grants: cannot be read	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-granted	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
@@ -259,12 +242,11 @@ _pr-fetch	1	a stop, its line on stdout starting `<who>: `, the refs deleted: no 
 _pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/pr_fetch.go:prFetchEntry	cmd/swarm/pr_fetch_test.go
 _pr-fetch	143	a TERM (129 a HUP, 130 an INT) stopped the fetch or the GitHub lookup: its group is killed and the refs deleted, as within's kill and the EXIT trap did	cmd/swarm/refs.go:refsStopped	cmd/swarm/pr_fetch_test.go
 _pr-lines	0	printed the conflict: and unmerged: lines	cmd/swarm/lead_lines.go:leadLinesPRs	none
-_pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
+_pr-lines	1	queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pr-words	0	printed the URLs of the prs: value on stdin on one line, nothing when it has none	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
 _pr-words	1	stdin could not be read, or stdout could not take the URLs; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
 _pr-words	2	given an argument; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
-_pane	0	opened a pane and printed it	cmd/swarm/frame_arms.go:frameArmPane	cmd/swarm/frame_arms_test.go
-_pane	1	not run inside a herdr pane (HERDR_ENV is not 1), or no tab or cwd; says so	cmd/swarm/frame_arms.go:frameArmPane	cmd/swarm/frame_arms_test.go
+_pane	0	printed the pane for the agent name	bin/swarm.sh:dispatch	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	cmd/swarm/next_pane.go:nextPaneRun	none
 _pane	2	a frame without the state folder, the lead folder or the panes a tab holds; says so	cmd/swarm/frame_arms.go:frameArmPane	cmd/swarm/frame_arms_test.go
 _pane-closed	0	the pane-closed line was written, or could not be, which stderr says	cmd/swarm/close_records.go:runPaneClosed	cmd/swarm/close_records_test.go
@@ -272,7 +254,7 @@ _pane-closed	2	other than two to four arguments, or a frame without the backlog 
 _path-hash	0	printed the path's hash, six hex digits and no newline	cmd/swarm/pathhash.go:pathHash	tests/binary_dispatch_test.sh
 _path-hash	2	not one argument, or stdout could not take the hash; says so	cmd/swarm/pathhash.go:pathHash	cmd/swarm/pathhash_test.go
 _plan-lines	0	printed the planned:, plan-missing: and plan-stalled: lines	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
-_plan-lines	1	stdin could not be read, or its label_record read (_lead-reads label-record) failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go tests/plan_lines_test.sh
+_plan-lines	1	stdin could not be read; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
 _plan-lines	2	no --start-grace <seconds>, another argument, or a grace that is not a whole number; says so	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
 _prompt-lines	0	printed the prompt: lines, or LEAD_SEEN's when a read failed; a bridge read that failed hands the stop to a person and says so on stderr	cmd/swarm/prompt_lines.go:promptLinesCmd	cmd/swarm/prompt_lines_test.go
 _prompt-lines	2	not nine or ten arguments, an argument that does not parse, or a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/prompt_lines.go:promptLinesCmd	cmd/swarm/prompt_lines_test.go
@@ -293,7 +275,6 @@ _ready-tell	0	told each running conductor of the stories the board PR made ready
 _ready-tell	1	a note could not be written to the temp folder; says so, and that note was not sent	cmd/swarm/ready_tell.go:readyTellCmd	none
 _ready-tell	2	not [--pid <pid>] <url> <oid> <files> <before> <prev>, one of <url>, <oid> or <prev> empty, or a frame it cannot read; says so and runs no reconcile	cmd/swarm/ready_tell.go:readyTellCmd	cmd/swarm/ready_tell_test.go
 _ready-tell	143	a TERM (129 a HUP, 130 an INT) stopped its reconcile, which freed its lock; nothing more is told	cmd/swarm/ready_tell.go:readyTellCmd	none
-_record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
 _red-mains	0	printed each base events.tsv says is red, oldest first; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
 _red-mains	1	events.tsv is there and cannot be read, or stdout could not take the lines; says why	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
 _red-mains	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
@@ -395,9 +376,6 @@ _step-up	1	step-up refused or failed before closing the builder; says why	intern
 _step-up	1	nothing to resume, lock held, or marker gone; says why	cmd/swarm/step_up.go:resume	internal/stepup/resume_test.go
 _step-up	2	the frame cannot be read (STEP_UP_PARTWAY, the state dir or AGENT_NAME_MAX); says so	cmd/swarm/step_up.go:stepUpRun	none
 _step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	internal/stepup/failed.go:Failed	cmd/swarm/step_up_test.go tests/step_up_signal_test.sh
-_stepped-up-since	0	the story has an ok escalate line at or after the time	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	internal/eventreads/steppedup_test.go cmd/swarm/stepped_up_since_test.go tests/events_tail_lead_test.sh
-_stepped-up-since	1	no such line, or events.tsv cannot be read	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	internal/eventreads/steppedup_test.go cmd/swarm/stepped_up_since_test.go tests/events_tail_lead_test.sh
-_stepped-up-since	2	other than two arguments; says so	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	cmd/swarm/stepped_up_since_test.go
 _stop-id	0	printed the stop's id	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
 _stop-id	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStopID	none
 _stop-id	2	not three arguments, or line numbers that name no stop in the text; says so	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
@@ -406,7 +384,7 @@ _stop-kind	1	no such stop on its pane, or herdr reads the agent busy; prints not
 _stop-kind	2	not two arguments, or a frame it cannot read; says so	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
 _stop-kind	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and all it started are killed	cmd/swarm/pane_check.go:paneCheckCaught	none
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
-_stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
+_stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its _story-conductor read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _story-conductor	0	printed the conductor the story's review agent tells when it stops, and said on stderr each read it went on without	cmd/swarm/story_conductor.go:storyConductorCmd	none
 _story-conductor	1	the frame has no backlog conductor's name, or its store cannot make a temp file; says so	cmd/swarm/story_conductor.go:storyConductorCmd	none
@@ -422,12 +400,11 @@ _story-note	2	not <url> <slug> <epic> <why>, or one of the first three empty, or
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
-_stuck-lines	1	stdin could not be read, SWARM_STUCK_MINUTES is not a whole number, or its review_pass read (_lead-reads review-pass) failed; prints no line and says why	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go tests/bg_running_test.sh
+_stuck-lines	1	stdin could not be read, or SWARM_STUCK_MINUTES is not a whole number; prints no line and says why	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go tests/bg_running_test.sh
 _stuck-lines	2	an argument other than --agents-ok; says so	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
-_target	0	printed the agent's herdr pane	cmd/swarm/frame_arms.go:frameArmTarget	cmd/swarm/frame_arms_test.go
-_target	1	no agent name, or no agent of this project holds that name now; says why	cmd/swarm/frame_arms.go:frameArmTarget	cmd/swarm/frame_arms_test.go
-_target	2	a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/frame_arms.go:frameArmCut	cmd/swarm/frame_arms_test.go
-_tell	0	the findings, nudge or resume was sent, queued, or replaced by a newer one (its queued: or replaced: line also in --outcome-file), or the note left	cmd/swarm/tell.go:tellInnerRun	tests/merge_note_test.sh,cmd/swarm/tell_test.go
+_target	0	printed the agent's herdr target	bin/swarm.sh:dispatch	none
+_target	1	no agent of this project holds that name now; says why	bin/lib/agents.sh:own_target	none
+_tell	0	the findings, nudge or resume was sent, queued, or replaced by a newer one (its queued: or replaced: line is its events.tsv outcome too), or the note left	cmd/swarm/tell.go:tellInnerRun	tests/merge_note_test.sh,cmd/swarm/tell_test.go
 _tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellInnerRun	cmd/swarm/tell_test.go
 _tell	2	no slug, or a --herdr-wait under 1 or no whole number; says so	cmd/swarm/tell.go:tellInnerRun	none
 _tell-queue-check	0	the queued-tell check finished	cmd/swarm/tell_check.go:tellCheckRun	tests/tell_queue_test.sh
@@ -445,9 +422,8 @@ _top-rung-hold	143	a TERM (129 a HUP, 130 an INT) came during the block's write 
 _top-rung-since	0	printed when top-rung findings rounds count from, an empty line for neither a build nor a reset	cmd/swarm/top_rung_since.go:topRungSinceRun	tests/tell_arms_test.sh
 _top-rung-since	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/top_rung_since.go:topRungSinceRun	none
 _top-rung-since	2	other than one argument	cmd/swarm/top_rung_since.go:topRungSinceRun	none
-_trusted	0	Claude Code trusts the folder	cmd/swarm/frame_arms.go:frameArmTrust	cmd/swarm/frame_arms_test.go
-_trusted	1	no folder named, or Claude Code does not trust it yet; says so	cmd/swarm/frame_arms.go:frameArmTrust	cmd/swarm/frame_arms_test.go
-_trusted	2	a frame without the .claude.json; says so	cmd/swarm/frame_arms.go:frameArmTrust	cmd/swarm/frame_arms_test.go
+_trusted	0	Claude Code trusts the folder	bin/swarm.sh:dispatch	none
+_trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/agents.sh:require_trusted	none
 _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
 _unsent-lines	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentUnsentCmd	none
 _unsent-lines	2	not one argument, or a <listed> that is not 1, 0 or empty; says so	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
@@ -486,14 +462,14 @@ board-pr	0	start, open or done finished its step	cmd/swarm/board_pr.go:boardPR	t
 board-pr	1	bad argument or a failed check; says why on stderr	cmd/swarm/board_pr.go:boardPREnd	tests/board_pr_test.sh
 board-pr	142	a git call whose failure has no message of its own (remote get-url, add -A, reflog, worktree list, worktree prune, branch -D) ran past its wait; no message. One that fails passes its own exit on	cmd/swarm/board_pr.go:boardPREnd	tests/board_pr_bounds_test.sh
 board-pr	143	a TERM (129 a HUP, 130 an INT) stopped the step: the git or gh call under way is killed with what it started, and the step ends as when that call fails	cmd/swarm/refs.go:refsStopped	cmd/swarm/board_pr_test.go
-close	0	the agent was closed and its story updated	bin/swarm.sh:main	tests/close_test.sh
+close	0	the agent was closed and its story updated	internal/closeagent/close.go:Close	tests/close_test.sh
 close	1	not run inside a herdr pane; says so on stderr	cmd/swarm/close.go:runClose	cmd/swarm/close_test.go
 close	1	bad cause or a refusal (PR open or merged, busy, no builder); says why	internal/closeagent/close.go:Close	tests/close_test.sh
 close	1	bad flag order, a cut more than one recorded name shares, or no pane could be closed; says why	cmd/swarm/close.go:runClose	tests/name_cut_test.sh
 codex-review	0	codex finished its review, or codex = off	internal/codexreview/review.go:Review	tests/codex_test.sh,tests/codex_off_test.sh,internal/codexreview/review_test.go
 codex-review	1	bad argument or story, or codex was skipped (unreachable or timed out); says why	internal/codexreview/review.go:Review	tests/codex_test.sh,tests/codex_unavailable_test.sh,tests/codex_unavailable_timeout_test.sh
 codex-review	2	the frame's AGENT_NAME_MAX or the codex_minutes setting cannot be read; says so	cmd/swarm/codex_review.go:codexReviewRun	none
-codex-review	143	TERM or HUP (an INT too, unless the run started with INT ignored, as bash starts the dispatch subshell): it stops codex's tree, the retry's wait or the fallback, and exits	internal/codexreview/review.go:Review	tests/codex_test.sh
+codex-review	143	TERM or HUP (an INT too, unless the run started with INT ignored, as bash starts each & job): it stops codex's tree, the retry's wait or the fallback, and exits	internal/codexreview/review.go:Review	tests/codex_test.sh
 conduct	0	the conductor started	cmd/swarm/conduct.go:conductRun	tests/conduct_preflight_test.sh,tests/env_allowlist_test.sh
 conduct	1	not running inside a herdr pane (HERDR_ENV is not 1), or no epic given; says so on stderr	cmd/swarm/conduct.go:conductRun	cmd/swarm/conduct_test.go
 conduct	1	bad epic name, missing epic file, name clash or a refused start; says why	internal/conduct/start.go:Start	tests/conduct_preflight_test.sh,tests/conduct_backlog_test.sh,tests/workspace_labels_test.sh
@@ -502,7 +478,7 @@ conduct	1	the agent's start failed after its own die line (start_agent's)	cmd/sw
 conduct	2	the frame's paths or limits cannot be read; says so	cmd/swarm/conduct.go:conductRun	none
 conduct	129	a HUP: as a TERM	cmd/swarm/conduct.go:conductCatch	none
 conduct	130	an INT, unless the run started with INT ignored (as bash starts the dispatch subshell), which it keeps ignored: as a TERM	cmd/swarm/conduct.go:conductCatch	none
-conduct	143	a TERM, as main_signal sends the dispatch child's tree on a signal to swarm.sh: the placeholder tab epic_workspace made, once made, is closed, and the run ends at once, past a board-state write in flight (signals.go's signalsKeptStopContext)	cmd/swarm/conduct.go:conductCatch	tests/diff_fixtures_conduct.sh:fx_conduct_term,cmd/swarm/conduct_test.go
+conduct	143	a TERM: the placeholder tab epic_workspace made, once made, is closed, every process under the run gets a TERM, and it ends at once, past a board-state write in flight (signals.go's signalsKeptStopContext and frameStopExit)	cmd/swarm/conduct.go:conductCatch	tests/diff_fixtures_conduct.sh:fx_conduct_term,cmd/swarm/conduct_test.go
 config	0	printed the config or one key	cmd/swarm/config.go:configShow	tests/removed_test.sh
 config	1	the key asked for is not a known one; says which	cmd/swarm/config.go:configShow	none
 cost	0	prints that cost moved into flow's cost section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
@@ -560,7 +536,7 @@ next	1	a read that stops the step failed, or the store cannot make a temp file; 
 next	2	given an argument; says so	cmd/swarm/next.go:nextCmd	none
 outcomes	0	the rows printed	cmd/swarm/outcomes.go:outcomesCmd	tests/outcomes_test.sh
 outcomes	1	bad --since, no agents log or the logs could not be read; says why	internal/outcomes/report.go:Report	tests/diff_fixtures_outcomes_cmd.sh:fx_outcomes_usage,cmd/swarm/outcomes_test.go
-plan-unasked	0	the later epic was marked planned unasked	bin/swarm.sh:main	none
+plan-unasked	0	the later epic was marked planned unasked	internal/planunasked/planunasked.go:PlanUnasked	none
 plan-unasked	1	more than one epic, no such epic, or the epic is not later	internal/planunasked/planunasked.go:PlanUnasked	tests/next_test.sh
 policy	0	printed the model and effort for the role	cmd/swarm/policy.go:policyCmd	tests/roles_test.sh
 policy	1	the role is not a known one; lists the roles	cmd/swarm/policy.go:policyCmd	cmd/swarm/policy_test.go
@@ -569,7 +545,7 @@ reconcile	0	the board state was brought in line with the PRs	cmd/swarm/reconcile
 reconcile	1	another reconcile held the lock past the wait, the pull or a write failed, GitHub's rate limit refused a read, or a bad wait; says why	cmd/swarm/reconcile.go:end	tests/reconcile_lock_test.sh,cmd/swarm/reconcile_test.go
 reconcile	2	--pid with no process id; says so	cmd/swarm/reconcile.go:reconcileCmd	cmd/swarm/reconcile_test.go
 reconcile	143	a TERM stopped it, its lock freed (129 on HUP, 130 on INT); says so	cmd/swarm/reconcile.go:end	tests/reconcile_lock_test.sh
-reset	0	the escalated story went back to ready as code	bin/swarm.sh:main	tests/close_test.sh
+reset	0	the escalated story went back to ready as code	internal/reset/reset.go:Reset	tests/close_test.sh
 reset	1	missing or bad slug or reason, no story, nothing to reset, or already reset	internal/reset/reset.go:Reset	tests/close_test.sh
 restart	0	the builder was started again	cmd/swarm/restart.go:restartRun	tests/restart_test.sh
 restart	1	not run inside a herdr pane; says so on stderr	cmd/swarm/restart.go:restartRun	none

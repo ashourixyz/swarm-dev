@@ -6,7 +6,7 @@
 # binary_run hands it, never through swarm.sh, whose own start runs awk (bin/swarm.sh's
 # SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar every program the bash review started. An
 # older tree runs bash's mark_review with its libraries sourced and binary_run's frame set as swarm.sh
-# sets it. Neither logs an events.tsv line, which swarm.sh's main writes. Its FX_EXPECT is the review:
+# sets it. Neither logs an events.tsv line, as a run through swarm.sh does. Its FX_EXPECT is the review:
 # line, which only a review that ran prints. diff_fixtures_review.sh's fixtures run review through
 # swarm.sh. reader_plugin_bin (diff_fixtures_plugin.sh) finds the tree's binary. diff_run.sh sources this
 # file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
@@ -23,7 +23,7 @@ fx_review_body() {
   printf -- '---\nstatus: ready\nkind: code\n---\n\n# s\n' > "${p}/docs/stories/s.md"
   : > "${p}/.swarm/events.tsv"
   FX_EXPECT="review: s ${REVIEW_BODY_URL}"
-  if [[ ! -f "${TREE}/bin/ported/review" ]]; then
+  if ! tree_runs "${TREE}" review; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS=merge CFG_merge=agent SRC_merge=fixture
       BOARD_IN_REPO=1 DIE_FILE="" DIE_LEVEL=-1 EVENTS_LOG="$2/.swarm/events.tsv" CALL_LINE="review s $4"

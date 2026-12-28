@@ -17,7 +17,7 @@ const storyReadersNotPicked = 1
 const storyReadersFailed = 2
 
 // storyReadersFail ends an entry on a story it cannot read, or items it cannot write: msg on stderr
-// after "swarm: ", and storyReadersFailed. It writes no die file, so a caller that goes on past it
+// after "swarm: ", and storyReadersFailed. It keeps no die line, so a caller that goes on past it
 // (bash's security_story reads it as a story not picked, as its awk's failure was) keeps its own outcome.
 func storyReadersFail(c *call, msg string) int {
 	_, _ = fmt.Fprintln(c.stderr, "swarm: "+msg)

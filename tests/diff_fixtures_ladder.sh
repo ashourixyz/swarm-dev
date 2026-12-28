@@ -2,7 +2,7 @@
 # diff_fixtures_ladder.sh — tests/diff_run.sh's fixtures for the ladder's bash forms in
 # bin/lib/lifecycle.sh that the port moves to Go: `swarm.sh _top-rung-hold`'s refusals (top_rung_hold),
 # `swarm.sh _ladder-step` with nothing due (ladder_step, step_due) and the two ladder reads `_top-rung` and
-# `_top-rung-since` (top_rung, top_rung_since), and five body fixtures for tests/nopy_test.sh. A base and a
+# `_top-rung-since` (top_rung, top_rung_since), and four body fixtures for tests/nopy_test.sh. A base and a
 # head that port them must print the same lines, exit the same way, write the same files and make the same
 # gh calls. tests/diff_fixtures_tell_ladder.sh covers the top-rung hold and the step-up through tell. Each
 # fixture runs in lf_project's project; a body fixture runs its entry straight as the tree's binary when
@@ -154,7 +154,7 @@ echo "$2 $3: ${out:+${out} }exit=${rc}"'
 lf_body() {
   local want="$1" entry="$2" bin line; shift 2
   FX_CALLS=()
-  if [[ ! -f "${TREE}/bin/ported/${entry}" ]]; then FX_CMD=(true); return 0; fi
+  if ! tree_runs "${TREE}" "${entry}"; then FX_CMD=(true); return 0; fi
   bin="$(moved_bin)"
   printf '#!/bin/sh\n[ "$1" = %s ] || exec %q "$@"\nenv > %q\n' "${entry}" "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"
   chmod +x "${ROOT}/frame-dump"
@@ -190,10 +190,4 @@ fx_top_rung_since_body() {
   lf_project; lf_story b1 opus; lf_event reset b1 ok
   FX_EXPECT="_top-rung-since b1: as wanted exit=0"
   lf_body "${LF_LATER}" _top-rung-since b1
-}
-# b1 stepped up (an ok escalate line) after its build started: 0.
-fx_stepped_up_since_body() {
-  lf_project; lf_story b1 opus; lf_event escalate b1 "ok (stalled: sonnet -> opus)"
-  FX_EXPECT="_stepped-up-since b1: exit=0"
-  lf_body "" _stepped-up-since b1 "${LF_START}"
 }

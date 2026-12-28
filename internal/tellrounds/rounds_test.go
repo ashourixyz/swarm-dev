@@ -307,7 +307,7 @@ func roundsTestGoal(t *testing.T, rules *roundsTestRules) (Deps, string) {
 }
 
 // TestGoalFails: the findings went, then the goal failed: the ok line is written once, with round=
-// and verdict=findings, and the goal's error comes back for main's line. since is read before the
+// and verdict=findings, and the goal's error comes back for the tell's line. since is read before the
 // delivery, in python3's form.
 func TestGoalFails(t *testing.T) {
 	r := &roundsTestRules{goal: errors.New("zztold: the goal was refused")}

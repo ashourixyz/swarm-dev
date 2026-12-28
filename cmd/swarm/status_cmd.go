@@ -17,8 +17,8 @@ package main
 // trap ended bash's status. When next's step cannot be worked out, the report stops there and the
 // entry exits 1, as bash's status_report died under set -e (statusWire.next). SIGPIPE is ignored, so a reader that stops early leaves the report to run
 // to its end and its cleanup. From the signal on, the report prints nothing more (statusMuted): the lines
-// its cancelled reads would still give say what no read found. bin/lib/binary.sh's binary_run relays
-// the signal from swarm.sh to the binary (BINARY_RELAY_ENTRIES), which would otherwise never get it.
+// its cancelled reads would still give say what no read found. swarm.sh execs the binary for status, so
+// a signal to swarm.sh's pid is the entry's.
 //
 // It exits 0 once the report is printed, 1 when the report's deadline cannot start or next's step cannot
 // be worked out, and exitUsage when the frame's STARTS_PER_REVIEW is unset or no whole number.

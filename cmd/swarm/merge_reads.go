@@ -194,7 +194,7 @@ func (r mergeReads) portUnlisted(repo, n, head, base, branch string) (string, in
 		strconv.Itoa(reportwindow.Seconds(os.Getenv(nextEnvSeconds))),
 		repo, n, head, base, branch, releaseReadsSeparator}, ex...)
 	sub.stdin, sub.stdout, sub.stderr = strings.NewReader(""), &out, io.Discard
-	sub.frame.dieFile, sub.frame.fieldsFile = "", ""
+	sub.kept = nil
 	rc := readerNonfixPortForm(&sub)
 	got := strings.TrimRight(out.String(), "\n")
 	if rc != 0 && !strings.HasPrefix(got[strings.LastIndexByte(got, '\n')+1:], readerStageFailed) {

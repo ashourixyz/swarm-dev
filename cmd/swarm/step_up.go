@@ -89,7 +89,7 @@ type stepUpWire struct {
 	partway    int
 	slug       string
 	entry      string
-	holder     string   // CALL_LINE: the command and its arguments
+	holder     string   // the command and its arguments
 	environ    []string // swarm.sh's environment for the rung: less stepUpReadsVar and stateCallLineVar
 	story      storyWire
 	log        *events.Appender
@@ -168,25 +168,16 @@ func newStepUpWire(c *call, note stepUpNoter, auto bool) (*stepUpWire, error) {
 	return w, nil
 }
 
-// input is step_up's arguments and the frame's settings, the marker's pid the dispatching swarm.sh's
-// (stepUpPid).
+// input is step_up's arguments and the frame's settings, the marker's pid this process's,
+// which the lead's poll reads as the step-up under way while it runs as `swarm.sh step-up` or `swarm.sh
+// _step-up` (internal/noagent's StepUpRunning).
 func (w *stepUpWire) input() stepup.StepUpInput {
 	a := make([]string, 3)
 	copy(a, w.c.args)
 	f := w.c.frame
-	return stepup.StepUpInput{Slug: a[0], Trigger: a[1], Findings: a[2], Auto: w.auto, Reads: f.env[stepUpReadsVar], Pid: w.stepUpPid(),
+	return stepup.StepUpInput{Slug: a[0], Trigger: a[1], Findings: a[2], Auto: w.auto, Reads: f.env[stepUpReadsVar], Pid: os.Getpid(),
 		Ladder: f.setting(stepUpLadderKey), Rounds: f.setting(stepUpFindingsKey), Models: strings.Join(policy.Ladder(), " "),
 		BuilderRoles: strings.Fields(f.builderRoles), Policy: w.policy(), AgentsLog: f.agentsLog, Briefs: f.project + stepUpBriefs}
-}
-
-// stepUpPid is the swarm.sh the marker names, which the lead's poll reads as the step-up under way while
-// it runs as `swarm.sh step-up` or `swarm.sh _step-up` (internal/noagent's StepUpRunning): for _step-up
-// this process, which dispatch's binary_exec made that swarm.sh; for step-up its parent, binary_run's.
-func (w *stepUpWire) stepUpPid() int {
-	if w.auto {
-		return os.Getpid()
-	}
-	return os.Getppid()
 }
 
 // policy is the settings `swarm.sh policy` reads.
@@ -283,23 +274,23 @@ func (w *stepUpWire) marker(file, first string, pid int, closed bool) error {
 }
 
 // stepUpFailed is step_up's exit trap once the marker is written: step_up_failed, the why its
-// DIE_FILE held, which only a logged step-up has.
+// die left, which only a logged step-up has.
 func (w *stepUpWire) stepUpFailed(f stepup.StepUpFailure) int {
 	return w.failed(stepup.FailedRun{Status: f.Status, Closed: f.Closed, PaneKept: f.Kept, Died: w.died(f.Why)})
 }
 
-// died is the why the die file holds: none for a run with no die file (_step-up, which main does not log).
+// died is the why the call keeps: none for a run that keeps nothing (_step-up, which is not logged).
 func (w *stepUpWire) died(why string) string {
-	if w.c.frame.dieFile == "" {
+	if w.c.kept == nil {
 		return ""
 	}
 	return why
 }
 
-// failed runs step_up_failed with TERM, HUP and INT ignored, as its first line's trap did, so a second signal
-// cuts neither its line nor its note, and gives the status the step-up exits with. Once the rung has
-// logged its escalate line it runs nothing and keeps the status: start_rung cleared the trap there, so
-// a stop or a failure after the rung runs is no failed step-up.
+// failed runs step_up_failed under ignoreStops, as its first line's trap ignored TERM, HUP and INT, so no
+// signal cuts its line or its note, and gives the status the step-up exits with, whatever signal came
+// meanwhile. Once the rung has logged its escalate line it runs nothing and keeps the status: start_rung
+// cleared the trap there, so a stop or a failure after the rung runs is no failed step-up.
 func (w *stepUpWire) failed(r stepup.FailedRun) int {
 	c := w.c
 	if w.ran {
@@ -342,8 +333,8 @@ func (w *stepUpWire) record(kind, target, outcome string, fields ...string) {
 func (w *stepUpWire) resume(ctx context.Context) int {
 	c := w.c
 	lock := ladder.LockDir(c.frame.project, w.slug)
-	d := stepup.ResumeDeps{Store: c.store, ProjectDir: c.frame.project, Pid: w.stepUpPid(),
-		Lock:    func() bool { return dirlock.TakePid(c.store, lock, w.stepUpPid()) == nil },
+	d := stepup.ResumeDeps{Store: c.store, ProjectDir: c.frame.project, Pid: os.Getpid(),
+		Lock:    func() bool { return dirlock.TakePid(c.store, lock, os.Getpid()) == nil },
 		Unlock:  func() { _ = dirlock.ReleasePid(c.store, lock) },
 		Marker:  w.marker,
 		Story:   func(context.Context) (string, error) { return w.storyCheck() },
@@ -520,7 +511,7 @@ func (w *stepUpWire) shutQuiet(slug string) bool {
 	return err != nil || shut != closeagent.ShutClosed
 }
 
-// die is step_up_die: TERM, HUP and INT ignored from here, its step-up:failed line logged, and msg as
+// die is step_up_die: its step-up:failed line logged under ignoreStops, so no signal cuts it, and msg as
 // the error StepUp says.
 func (w *stepUpWire) die(why, msg string) error {
 	ignoreStops(func() {
@@ -541,5 +532,5 @@ func (d stepUpDies) Write(p []byte) (int, error) {
 	return d.c.stderr.Write(p)
 }
 
-// say is a die's line, on stderr and in the die file.
+// say is a die's line, on stderr and kept.
 func (d stepUpDies) say(msg string) { _, _ = io.WriteString(d, stepUpSaid+msg+"\n") }

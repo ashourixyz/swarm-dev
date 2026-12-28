@@ -239,7 +239,7 @@ fx_wait_body() {
   FX_EXPECT=busy
   FX_ENV+=(SWARM_STALL_POLL_MS=5000 "SWARM_WAIT_STARTED=${WA_BODY_STARTED}")
   FX_CALLS=("gh pr list" "herdr agent read" "herdr agent wait w:7")
-  if [[ ! -f "${TREE}/bin/ported/wait" ]]; then
+  if ! tree_runs "${TREE}" wait; then
     FX_CMD=(bash -c "${WA_BODY_CMD}" _ "${ROOT}/norm" sh "${TREE}/bin/swarm.sh" "${H}/claude.json")
     return 0
   fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# status_merge_rows_test.sh — status's awaiting-your-merge rows (the binary's _reader merge-rows): a
+# status_merge_rows_test.sh — status's awaiting-your-merge rows (cmd/swarm/next_reads_rows.go): a
 # reviewed story's one PR that its review agent merges gets no row, under merge = agent, and under
 # merge = human with an agreed HLD that grants merge. An epic's PR, and a story's two, keep their row:
 # no review agent merges them. A PR the user does merge still gets its row and tag: one held for a
@@ -15,7 +15,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-trap 'chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
+trap 'chmod -R u+rwx "${ROOT}" 2>/dev/null || true; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"

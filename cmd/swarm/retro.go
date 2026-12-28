@@ -63,7 +63,7 @@ func retroCmd(c *call) int {
 // sections.Run, writing to stdout, with gh from PATH and this call's store, stderr and git. A section
 // reads the reviewer list by sections.EnvFindingReviewers through its Getenv, which answers it from
 // the frame, as bash set it for _retro-sections; every other name comes from this process's
-// environment. Markers it cannot list print _retro-sections' line with no die file, as the entry did
+// environment. Markers it cannot list print _retro-sections' line and keep no die line, as the entry did
 // when bash ran it in a subshell, and exit retroCmdFailed.
 func retroCmdSections(c *call, ctx []string, stdout io.Writer) int {
 	names, err := sections.Markers(c.store, c.frame.home, sections.RetroRunner)

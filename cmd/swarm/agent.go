@@ -116,7 +116,7 @@ func agentClash(c *call, r start.Request) (int, bool) {
 // <prompt-file> [pane-name] [env-names] [model]`: the first three are CLAUDE_CHECKED, HERDR_CHECKED and
 // OUTER_START_RETRY, each 1 or empty, and <pane-workspace> is PANE_WORKSPACE, so the start sees its
 // caller's as start_agent did. An empty [pane-name] is <name>. Other arguments exit exitUsage.
-// SWARM_CALL_LINE, which start_agent sets to its CALL_LINE, names the agents.tsv lock's holder.
+// SWARM_CALL_LINE, when it is set, names the agents.tsv lock's holder.
 func agentStartCmd(c *call, environ []string) int {
 	n := len(c.args)
 	if n < agentFixedArgs || n > agentFixedArgs+agentOptionalArgs {
@@ -212,7 +212,7 @@ func agentConfig(c *call, r start.Request, environ []string) (start.Config, erro
 	for _, s := range []struct {
 		to  *string
 		get func() (string, error)
-	}{{&cfg.StateDir, f.stateDir}, {&cfg.LeadDir, f.leadDir}, {&cfg.PaneDir, f.paneDir}, {&cfg.ResumeDir, f.resumeDir},
+	}{{&cfg.StateDir, f.stateDir}, {&cfg.LeadDir, f.leadDir}, {&cfg.PaneDir, f.paneDir}, {&cfg.ResumeDir, f.resumeDir}, {&cfg.Binary, os.Executable},
 		{&cfg.Shell, f.agentShell}, {&cfg.ClaudeJSON, f.claudeJSON}} {
 		if *s.to, err = s.get(); err != nil {
 			return cfg, err

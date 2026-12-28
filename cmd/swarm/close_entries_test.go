@@ -10,7 +10,7 @@ import (
 )
 
 // closeEntriesNames are the entries close_entries.go registers.
-var closeEntriesNames = []string{"close", "_close-agent", "_close-cause", "_clear-build", "_shut-agent", "_close-pane",
+var closeEntriesNames = []string{"close", "_close-agent", "_clear-build", "_shut-agent", "_close-pane",
 	"_pane-closed", "_agent-fields", "_archive", "_has-records", "_label-record"}
 
 // Each entry given too many arguments says its own name and changes nothing. An entry registered over

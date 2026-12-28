@@ -13,11 +13,11 @@ import (
 func TestDeclinesEntryEdges(t *testing.T) {
 	dir := t.TempDir()
 	const pr = "https://github.com/o/r/pull/12"
-	if got := runFixture(t, handoff("", ""), "", "_declines", filepath.Join(dir, "none"), pr); got.code != 0 ||
+	if got := runFixture(t, handoff(), "", "_declines", filepath.Join(dir, "none"), pr); got.code != 0 ||
 		got.stdout != "" || got.stderr != "" {
 		t.Errorf("_declines of a missing file: code %d, stdout %q, stderr %q; want 0 and nothing", got.code, got.stdout, got.stderr)
 	}
-	if got := runFixture(t, handoff("", ""), "", "_declines", dir, pr); got.code != declinesFailed ||
+	if got := runFixture(t, handoff(), "", "_declines", dir, pr); got.code != declinesFailed ||
 		got.stdout != "" || got.stderr == "" {
 		t.Errorf("_declines of a folder: code %d, stdout %q, stderr %q; want %d and a line", got.code, got.stdout,
 			got.stderr, declinesFailed)
@@ -27,7 +27,7 @@ func TestDeclinesEntryEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{}, {findings}, {findings, pr, "extra"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"_declines"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"_declines"}, args...)...)
 		// Written out here, not taken from declines.go, so a change there goes red.
 		line := "swarm: _declines takes <findings.tsv> <pr>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != line {

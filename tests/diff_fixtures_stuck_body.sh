@@ -4,14 +4,16 @@
 # python3, awk, sed, perl and curl for it. It runs the tree's binary straight, with the frame the tree's
 # swarm.sh hands that entry, never through swarm.sh, whose own start runs awk (bin/swarm.sh's
 # SWARM_SLEEP_SCALE check). Its stdin is a herdr agent list, with --agents-ok. SWARMDEV_HOME names a stub
-# plugin root whose swarm.sh answers _lead-reads review-pass (a pass for sb-p alone), claude-agents (every
-# builder's session idle) and process-info (shell 4242 under sb-t's pane, none under any other), starts no
-# program, and fails every other call. ps on PATH prints a make test under shell 4242. The fixture runs
+# plugin root whose swarm.sh starts no program and fails every call, but for the _lead-reads reads an older
+# tree's binary asks: review-pass (a pass for sb-p alone), claude-agents (every builder's session idle) and
+# process-info (shell 4242 under sb-t's pane, none under any other). This tree's makes them in process: sb-p's
+# review file, and claude and herdr stubs on PATH that answer the same. ps on PATH prints a make test under
+# shell 4242. The fixture runs
 # the entry over six open story PRs, checks its exit, that its output is the three stuck: lines it must
 # print and that .swarm/lead/pr-heads is as it must leave it, then prints SB_DONE, which its FX_EXPECT
 # names. A tree with no marker for the entry (bin/ported/_stuck-lines) prints SB_DONE alone, so a --base
 # run against a tree from before the switch matches; tests/diff_fixtures_lead_stuck.sh compares the real
-# lines through wait --lead on both trees. No fixture makes a gh or herdr call.
+# lines through wait --lead on both trees. The herdr stub is the fixture's own, so no call is logged.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a
 # fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -28,10 +30,10 @@ SB_TELL=2026-12-01T00:00:00Z
 # SB_CHECK: the body's command, as bash -c's program: run <binary> _stuck-lines [arg...] and print
 # <done line> when it exits 0, prints <want> and leaves <heads file> holding <heads>, else say what it
 # did on stderr and exit 1. Its words: <binary> <want> <heads> <heads file> <done line> [arg...]. stdin
-# goes to the entry.
+# goes to the entry, which finds claude, herdr and ps in SB_BIN, ahead of diff_run.sh's herdr shim.
 # shellcheck disable=SC2016 # the program's own $1 to $5 and names
 SB_CHECK='bin="$1" want="$2" heads="$3" file="$4" done="$5"; shift 5
-out="$("${bin}" _stuck-lines "$@")" && rc=0 || rc=$?
+out="$(PATH="${SB_BIN}:${PATH}" HERDR_BIN_PATH="${SB_BIN}/herdr" "${bin}" _stuck-lines "$@")" && rc=0 || rc=$?
 got=""; [[ ! -f "${file}" ]] || got="$(< "${file}")"
 if [[ ${rc} -ne 0 || "${out}" != "${want}" || "${got}" != "${heads}" ]]; then
   printf "_stuck-lines exited %s and printed:\n%s\nnot:\n%s\nand left pr-heads:\n%s\nnot:\n%s\n" "${rc}" "${out}" "${want}" "${got}" "${heads}" >&2
@@ -60,14 +62,14 @@ sb_line() { echo "stuck: $1 $(sb_url "$2") ($3 pending 60 min), exit: swarm.sh t
 # of herdr's list, idle, its PR n (1 to 6) open on head n, first seen at SB_SEEN. sb-c's PR is CONFLICTING
 # since SB_SEEN, and agents.tsv records no session for it, so herdr's idle answers for it. sb-u's PR reads
 # UNKNOWN, and the seen file holds its stuck: line. Every other PR is MERGEABLE with a findings tell at
-# SB_TELL: sb-f's builder is stuck; sb-p's review passed on its head (the stub's answer); sb-t runs a make
+# SB_TELL: sb-f's builder is stuck; sb-p's review passed on its head; sb-t runs a make
 # test under its pane's shell; sb-b's session launched a background task now. Then the stub plugin root
-# and the ps stub.
+# and the claude, herdr and ps stubs.
 sb_project() {
   local s n=0 l mg agents="" sessions=""
   P="${ROOT}/proj"
   mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/.swarm/lead" "${P}/.swarm/state" \
-    "${ROOT}/bin" "${ROOT}/stub-home/bin" "${ROOT}/claude-config/projects/p"
+    "${P}/.swarm/reviews" "${ROOT}/bin" "${ROOT}/stub-home/bin" "${ROOT}/claude-config/projects/p"
   git -C "${P}" init -q
   : > "${P}/.claude/swarm/config"; : > "${P}/.swarm/events.tsv"; : > "${P}/.swarm/agents.tsv"
   echo "= . o/r" > "${P}/.swarm/lead/prs"
@@ -104,9 +106,16 @@ sb_project() {
       'esac' \
       'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1'
   } > "${ROOT}/stub-home/bin/swarm.sh"
+  printf 'head: %s\n\n## Findings\n\nnone\n' "$(sb_head 4)" > "${P}/.swarm/reviews/sb-p.md"
+  printf '#!/bin/sh\n[ "$*" = "agents --json" ] || exit 1\necho %q\n' "[${sessions}]" > "${ROOT}/bin/claude"
+  # shellcheck disable=SC2016 # the stub's own $*
+  printf '%s\n' '#!/bin/sh' 'case "$*" in' \
+    '  "pane process-info --pane w:t") echo "{\"result\":{\"process_info\":{\"pane_id\":\"w:t\",\"shell_pid\":4242}}}" ;;' \
+    '  "pane process-info --pane w:"*) echo "{\"result\":{}}" ;;' \
+    '  *) exit 1 ;;' 'esac' > "${ROOT}/bin/herdr"
   printf '#!/bin/sh\nprintf "%%s\\n" "    1     0 10-00:00:00 /sbin/launchd" " 4242     1    02:00:00 -zsh" " 6000  4242    01:59:00 claude" " 6100  6000    00:30:00 make test JOBS=4"\n' \
     > "${ROOT}/bin/ps"
-  chmod +x "${ROOT}/bin/ps"
+  chmod +x "${ROOT}/bin/ps" "${ROOT}/bin/claude" "${ROOT}/bin/herdr"
 }
 
 # _stuck-lines over sb_project's six PRs: sb-c's conflict line and sb-f's findings line, then sb-u's line
@@ -122,7 +131,7 @@ sb_project() {
 fx_stuck_lines_body() {
   local bin line want heads="" s n=0
   FX_CALLS=(); FX_EXPECT="${SB_DONE}"
-  if [[ ! -f "${TREE}/bin/ported/_stuck-lines" ]]; then
+  if ! tree_runs "${TREE}" _stuck-lines; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     FX_CMD=(bash -c 'printf "%s\n" "$1"' _ "${SB_DONE}")
     return 0
@@ -142,7 +151,7 @@ fx_stuck_lines_body() {
   chmod +x "${ROOT}/frame-dump"
   env -u CLAUDE_PROJECTS_DIR -u SWARM_GH_CACHE CLAUDE_CONFIG_DIR="${ROOT}/claude-config" \
     SWARMDEV_BIN="${ROOT}/frame-dump" SWARM_PROJECT="${P}" bash "${TREE}/bin/swarm.sh" _stuck-lines < /dev/null > /dev/null
-  FX_ENV=("SWARMDEV_HOME=${ROOT}/stub-home" "PATH=${ROOT}/bin:${PATH}")
+  FX_ENV=("SWARMDEV_HOME=${ROOT}/stub-home" "SB_BIN=${ROOT}/bin")
   while IFS= read -r line; do
     case "${line}" in SWARMDEV_BIN=*|SWARMDEV_HOME=*) ;; SWARMDEV_*) FX_ENV+=("${line}") ;; esac
   done < "${ROOT}/frame.env"

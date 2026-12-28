@@ -18,7 +18,7 @@
 wpb_body() {
   local bin line args=("${FX_CMD[@]:3}")
   FX_EXPECT="${1:-}"
-  [[ -f "${TREE}/bin/ported/wait-pr" ]] || return 0
+  tree_runs "${TREE}" wait-pr || return 0
   bin="$(nxf_bin)"
   # shellcheck disable=SC2016 # the stand-in expands $1 and $@
   printf '#!/bin/sh\n[ "$1" = wait-pr ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"

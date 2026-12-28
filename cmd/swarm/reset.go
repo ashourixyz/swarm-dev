@@ -24,8 +24,8 @@ func init() {
 // resetRun is the reset entry: reset.Reset over the frame's board, project and events.tsv, <slug> its
 // first argument and <reason> the rest joined by spaces, as `reset_story "${1:-}" "${*:2}"` took them.
 // Each Set is set_fm's: SET_FM_KEYS checked, under the item's lock, whose holder file names the
-// command, as set_fm handed CALL_LINE over, with TERM, HUP and INT ignored as _state-set's write
-// ignores them. It prints reset's line, or exits resetFailed with its die text, after the step's own
+// command, as set_fm handed CALL_LINE over, and no TERM, HUP or INT cuts the waits and writes
+// (ignoreStops): one that comes ends the run once they are done. It prints reset's line, or exits resetFailed with its die text, after the step's own
 // error when a write failed (stateCause).
 func resetRun(c *call) int {
 	slug, reason := "", ""

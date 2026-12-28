@@ -80,7 +80,7 @@ func (f noteWakeFixture) setList(t *testing.T, pane string) {
 // run runs _note-wake with args before the name, base and token tok.
 func (f noteWakeFixture) run(t *testing.T, tok string, args ...string) result {
 	t.Helper()
-	env := handoff("", "")
+	env := handoff()
 	for i, kv := range env {
 		switch {
 		case strings.HasPrefix(kv, "SWARMDEV_HOME="):

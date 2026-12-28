@@ -27,7 +27,7 @@ const pollSeparator = "--"
 const notKept = 142
 
 func init() {
-	// next's report_prefetch (bin/lib/merge.sh) runs it under the report's deadline. Its cache folder
+	// next's prefetch (next_queued.go) runs reportReads under the report's deadline. Its cache folder
 	// comes as an argument, so it reads nothing of the frame.
 	register("_report-reads", entry{run: reportReads})
 }
@@ -39,7 +39,7 @@ func init() {
 // the report's own read of it. A line may be a chain, its reads joined by --then, such as a repo's
 // origin and then that repo's PR list, which the copy reads one after the other. It prints nothing of
 // the reads and exits 0 once all have ended: a failed read is just not kept. It has no deadline of
-// its own: its caller runs it under within, which kills it at the report's deadline. The copies it
+// its own but its call's context, which ends at the report's deadline. The copies it
 // started run on until each read ends or its max age passes, and keep what exits 0, so a read the
 // deadline cut is kept all the same. A read not yet started then never starts. Bad arguments or
 // input exit exitUsage with one line, and run nothing.
@@ -63,8 +63,12 @@ func reportReads(c *call) int {
 		return c.die(exitUsage, "_report-reads: "+err.Error())
 	}
 	head := []string{c.args[0], c.args[1], pollSeparator}
+	ctx := c.readCtx()
 	report.RunReads(reads, report.ReadsAtOnce, func(argv []string) {
-		reportReadStart(context.Background(), c, append(append([]string{}, head...), argv...), nil, nil)
+		if ctx.Err() != nil {
+			return
+		}
+		reportReadStart(ctx, c, append(append([]string{}, head...), argv...), nil, nil)
 	})
 	return 0
 }

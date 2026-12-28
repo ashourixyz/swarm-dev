@@ -13,8 +13,8 @@ const upgradeStartNohup = `trap '' HUP QUIT; exec "$@"`
 // with INT at its default, whatever this process ignores. An empty epic is left out, as ${2:+"$2"} does.
 // It runs in folder dir, upgraderun's Root, the project's root, where the python3 start left it in this
 // process's folder, which the release steps remove once they have run upgrade. It gives the run's
-// pid, which is its session's id too, or bridgeStart's error, and then nothing runs. Nothing runs it
-// yet: the upgrade entry (upgrade.go) passes it to its detach, and bash runs upgrade until its marker lands.
+// pid, which is its session's id too, or bridgeStart's error, and then nothing runs. The
+// upgrade entry (upgrade.go) passes it to its detach.
 func (c *call) startUpgradeWorker(epic, log, dir string) (int, error) {
 	args := []string{}
 	if epic != "" {

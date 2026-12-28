@@ -1,6 +1,6 @@
 // Package leadlabel labels the herdr workspace the lead runs in, and its tab, and records it, as bash's
-// lead_label did (bin/lib/lifecycle.sh). The binary's _lead-rename entry (cmd/swarm/lead_rename.go) runs
-// it for bash's lead_rename, past that function's guards.
+// lead_label did. The binary's main runs it before the lead's first command in a workspace
+// (cmd/swarm/lead_rename.go, which holds the guards).
 package leadlabel
 
 import (
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 
 const (
 	// Record is the file under LeadDir that holds "<workspace id>\t<its label, refused or kept>[\t<note>]"
-	// a line, which bash's lead_rename reads too, as LEAD_WORKSPACE.
+	// a line.
 	Record = "workspace"
 	// labelLead starts a lead's workspace label, `swarm-lead<sep><project label>`.
 	labelLead = "swarm-lead"
@@ -70,6 +71,15 @@ func Label(d Deps, l Lead) {
 	if rec, ok := labelRename(d, l, labelOwn(d.Store, l, list)); ok {
 		labelRecord(d.Store, l, list, rec)
 	}
+}
+
+// Recorded says whether the record under leadDir holds the workspace, as labelled, refused or kept: Label
+// has nothing left to do there.
+func Recorded(st iface.Store, leadDir, workspace string) bool {
+	return slices.ContainsFunc(labelLines(st, Lead{LeadDir: leadDir}), func(line string) bool {
+		id, _, _ := strings.Cut(line, "\t")
+		return id == workspace
+	})
 }
 
 // labelFind is the workspace with that id, and whether list has it.

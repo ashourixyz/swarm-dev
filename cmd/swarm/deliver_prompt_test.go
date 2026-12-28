@@ -54,14 +54,14 @@ func deliverPromptRun(h *deliverPromptHerdr, f frame, listing string, args ...st
 
 // If the entry read its arguments otherwise, sent another text than $(cat) gives or with another wait
 // than the frame's PROMPT_TIMEOUT_MS, sent a prompt file it could not read, let the once form wait, or
-// lost the die line (stderr and the die file), a row goes red.
+// lost the die line, a row goes red.
 func TestDeliverPromptEntry(t *testing.T) {
 	dir := t.TempDir()
-	file, die := filepath.Join(dir, "brief.md"), filepath.Join(dir, "die")
+	file := filepath.Join(dir, "brief.md")
 	if err := os.WriteFile(file, []byte("Build it.\n\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f := frame{dieFile: die, env: map[string]string{frameEnvPromptTimeoutMs: "15000"}}
+	f := frame{env: map[string]string{frameEnvPromptTimeoutMs: "15000"}}
 	working := iface.HerdrCall{Stdout: `{"result":{"agent":{"agent_status":"working"}}}`}
 	down := iface.HerdrCall{Stderr: "connection refused", Exit: 1, Err: errors.New("exit status 1")}
 	for _, c := range []struct {
@@ -82,14 +82,12 @@ func TestDeliverPromptEntry(t *testing.T) {
 		{"seven arguments", working, []string{"a", file, "w:1", "", "", "3", "0"}, exitUsage, "", "_deliver-prompt takes "},
 		{"reads that are no number", working, []string{"a", file, "w:1", "", "", "x", "0", "3"}, exitUsage, "", "_deliver-prompt: the prompt timeout 15000, reads x"},
 	} {
-		_ = os.Remove(die)
 		h := &deliverPromptHerdr{reply: c.reply}
 		code, out, errs := deliverPromptRun(h, f, "[]", c.args...)
-		written, _ := os.ReadFile(die)
-		if code != c.code || out != "" || strings.Join(h.sends, "\n") != c.sends || !strings.HasPrefix(string(written), c.die) ||
+		if code != c.code || out != "" || strings.Join(h.sends, "\n") != c.sends ||
 			c.die != "" && !strings.HasPrefix(errs, "swarm: "+c.die) {
-			t.Errorf("%s: _deliver-prompt = %d %q, sent %q, stderr %q, die file %q; want %d, sent %q, die %q",
-				c.name, code, out, h.sends, errs, written, c.code, c.sends, c.die)
+			t.Errorf("%s: _deliver-prompt = %d %q, sent %q, stderr %q; want %d, sent %q, die %q",
+				c.name, code, out, h.sends, errs, c.code, c.sends, c.die)
 		}
 	}
 }

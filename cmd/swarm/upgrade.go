@@ -8,7 +8,7 @@ package main
 // func of this binary called here. Two run as processes of their own: the guard of each process group
 // (upgrade_guard.go), as a KILL to this one must not end it too, and the fresh start's swarm.sh restart,
 // in the rounds' guard's group, as bash ran it. bin/ported/upgrade marks it, and bin/swarm.sh's
-// dispatch execs it (EXEC_PORTED), so its parent is the swarm.sh whose pid the lock writes.
+// dispatch execs it, so it is the swarm.sh whose pid the lock writes.
 
 import (
 	"bytes"
@@ -133,6 +133,7 @@ type upgradeWire struct {
 	c                                   *call
 	env                                 upgradeEnv
 	stateDir, resume, versions, backlog string
+	binary                              string // the running swarm binary, which each agent's resume command starts
 	bound                               time.Duration
 	lock                                pidlock.Deps
 	lists                               agentenv.Lists
@@ -157,8 +158,8 @@ type upgradeWire struct {
 	workDone, unwindDone chan struct{}
 }
 
-// newUpgradeWire reads the frame's folders and the lists, and makes the lock's Deps: its pid the
-// entry's parent, the dispatching swarm.sh, whose command line holds swarm.sh upgrade.
+// newUpgradeWire reads the frame's folders and the lists, and makes the lock's Deps: its pid this
+// process's, whose command line holds swarm.sh upgrade.
 func newUpgradeWire(c *call, env upgradeEnv) (*upgradeWire, error) {
 	w := &upgradeWire{c: c, env: env, bound: time.Duration(env.readMs) * time.Millisecond,
 		backlog:  conductor.Name(c.frame.project, upgraderound.BacklogEpic),
@@ -173,6 +174,9 @@ func newUpgradeWire(c *call, env upgradeEnv) (*upgradeWire, error) {
 	if w.versions, err = c.frame.versionsDir(); err != nil {
 		return nil, err
 	}
+	if w.binary, err = os.Executable(); err != nil {
+		return nil, err
+	}
 	if w.lists, err = agentenv.Load(); err != nil {
 		return nil, err
 	}
@@ -181,7 +185,7 @@ func newUpgradeWire(c *call, env upgradeEnv) (*upgradeWire, error) {
 		return nil, errors.New("the store cannot move a file only where nothing is (iface.Mover)")
 	}
 	w.lock = pidLockReads(c)
-	w.lock.MoveNew, w.lock.Sleep, w.lock.Stderr, w.lock.Pid = mover.MoveNew, clock.Sleep, c.stderr, os.Getppid()
+	w.lock.MoveNew, w.lock.Sleep, w.lock.Stderr, w.lock.Pid = mover.MoveNew, clock.Sleep, c.stderr, os.Getpid()
 	return w, nil
 }
 
@@ -524,14 +528,14 @@ func (h upgradeWireHost) Run(ctx context.Context, args ...string) iface.GhResult
 	return gh.Host{}.Run(ctx, args...)
 }
 
-// sub is the call for an entry the bash ran nested: its arguments and streams, no die or fields file,
-// and the stop context. The worker's variable, read once, reaches no run its bridge starts, as bash's
+// sub is the call for an entry the bash ran nested: its arguments and streams, no die line or
+// fields kept, and the stop context. The worker's variable, read once, reaches no run its bridge starts, as bash's
 // unset kept it from them; the detached start (detach) is the one call that sets it.
 func (w *upgradeWire) sub(stdin io.Reader, stdout, stderr io.Writer, args ...string) *call {
 	s := *w.c
 	s.args, s.stdin, s.stdout, s.stderr = args, stdin, stdout, stderr
 	s.bridgeUnset = append(slices.Clone(s.bridgeUnset), upgradeEnvWorker)
-	s.frame.dieFile, s.frame.fieldsFile = "", ""
+	s.kept = nil
 	s.ctx = w.ctx()
 	return &s
 }
@@ -768,7 +772,7 @@ func (w *upgradeWire) roundDeps(p upgraderun.Plan) upgrade.RoundDeps {
 func (w *upgradeWire) oneDeps(p upgraderun.Plan) upgradeone.Deps {
 	c, h := w.c, w.h()
 	return upgradeone.Deps{
-		Store: c.store, AgentsLog: c.frame.agentsLog, ResumeDir: w.resume, VersionsDir: w.versions, Home: c.frame.home,
+		Store: c.store, AgentsLog: c.frame.agentsLog, ResumeDir: w.resume, Binary: w.binary, VersionsDir: w.versions, Home: c.frame.home,
 		AgentEnv: c.frame.setting(upgradeWireAgentEnvKey), Halt: time.UnixMilli(p.End + w.env.stopMsValue()), Stderr: c.stderr,
 		Now: clock.Real, Nap: w.nap, Scaled: clock.Scaled,
 		List: func() ([]byte, error) {
@@ -871,7 +875,7 @@ func (w *upgradeWire) path() string {
 	})
 }
 
-// resumeFile is resume_file, start.WriteResume in process: <key>.argv and <key>.py in RESUME_DIR.
+// resumeFile is resume_file, start.WriteResume in process: <key>.argv and <key>.restore in RESUME_DIR.
 func (w *upgradeWire) resumeFile(name, key, names string, argv []string) error {
 	c := w.c
 	shell, err := c.frame.agentShell()
@@ -882,7 +886,7 @@ func (w *upgradeWire) resumeFile(name, key, names string, argv []string) error {
 		Project: c.frame.project, Shell: shell, GhShim: c.frame.home + "/bin/gh-shim", Argv: argv}
 	if err := start.WriteResume(c.store, w.lists, f); err != nil {
 		_, _ = fmt.Fprintln(c.stderr, "swarm: "+err.Error())
-		return errors.New(name + ": could not write its restore wrapper in " + w.resume)
+		return errors.New(name + ": could not write its resume files in " + w.resume)
 	}
 	return nil
 }

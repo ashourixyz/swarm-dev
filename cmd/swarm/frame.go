@@ -26,8 +26,7 @@ const (
 	envBoard       = "SWARMDEV_BOARD"
 	envBoardRel    = "SWARMDEV_BOARD_REL"
 	envBoardInRepo = "SWARMDEV_BOARD_IN_REPO"
-	envDieFile     = "SWARMDEV_DIE_FILE"
-	envFieldsFile  = "SWARMDEV_FIELDS_FILE"
+	envDispatched  = "SWARMDEV_DISPATCHED"
 	envCfgPrefix   = "SWARMDEV_CFG_"
 	envSrcPrefix   = "SWARMDEV_SRC_"
 )
@@ -119,8 +118,7 @@ const (
 	frameEnvHerdrListWait = "SWARMDEV_HERDR_LIST_WAIT" // bin/lib/merge.sh's HERDR_LIST_WAIT
 )
 
-// fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace event_fields turns
-// into _.
+// fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace eventFields turns into _.
 const fieldSpace = " \t\n\v\f\r"
 
 // setting is one setting the frame hands over.
@@ -134,7 +132,6 @@ type frame struct {
 	home, project, board string
 	boardRel             string    // the board's path from the project root, with a trailing /; empty for a board at the root, the full path for one outside the repo
 	boardInRepo          bool      // the board is inside the project's git repo (bash's BOARD_IN_REPO)
-	dieFile, fieldsFile  string    // empty: the run records no outcome line or fields
 	settings             []setting // sorted by key
 	// The report constants and log paths, each as bash holds it. The lists are space-separated, as bash's.
 	claudeProjects, agentsLog, eventsLog, sessionsDir, findingsLog string
@@ -277,13 +274,12 @@ func readFrame(environ []string) frame {
 }
 
 // frameFill is f with values, by their SWARMDEV_ names, over what the environment gave. The names values
-// may leave out, the settings', the die and fields files' and the backlog conductor's, go first, so none
-// a parent run left stays.
+// may leave out, the settings' and the backlog conductor's, go first, so none a parent run left stays.
 func (f frame) frameFill(values map[string]string) frame {
 	env := maps.Clone(f.env)
 	maps.DeleteFunc(env, func(name, _ string) bool {
 		return strings.HasPrefix(name, envCfgPrefix) || strings.HasPrefix(name, envSrcPrefix) ||
-			name == envDieFile || name == envFieldsFile || name == frameEnvBacklogConductor
+			name == frameEnvBacklogConductor
 	})
 	maps.Copy(env, values)
 	return frameOf(env)
@@ -294,7 +290,6 @@ func frameOf(env map[string]string) frame {
 	f := frame{
 		home: env[envHome], project: env[envProject], board: env[envBoard],
 		boardRel: env[envBoardRel], boardInRepo: env[envBoardInRepo] == "1",
-		dieFile: env[envDieFile], fieldsFile: env[envFieldsFile],
 		claudeProjects: env[frameEnvClaudeProjects], agentsLog: env[frameEnvAgentsLog],
 		eventsLog: env[frameEnvEventsLog], sessionsDir: env[frameEnvSessionsDir],
 		findingsLog: env[frameEnvFindingsLog], findingReviewers: env[frameEnvFindingReviewers],
@@ -312,6 +307,13 @@ func frameOf(env map[string]string) frame {
 	return f
 }
 
+// frameKept is what a run keeps for its events.tsv line: the first line of its die, or a tell's queued:
+// or replaced: line, and the key=value fields it adds.
+type frameKept struct {
+	die    string
+	fields []string
+}
+
 // call is one run of an entry: its arguments, its streams, the frame and the store it writes through.
 type call struct {
 	args           []string
@@ -319,6 +321,14 @@ type call struct {
 	stdout, stderr io.Writer
 	frame          frame
 	store          iface.Store
+	// dispatched is whether this run is the swarm.sh command the user or an agent ran, which gets an
+	// events.tsv line (main.go's mainLogged), and not a helper bash or another entry runs.
+	dispatched bool
+	// label is main's label of the lead's workspace, which run runs before the entry; nil for none.
+	label func()
+	// kept is what the run keeps for that line, nil for a run that keeps nothing: one no line is logged
+	// for, or one inside another's process, whose die and fields must not become that command's.
+	kept *frameKept
 	// bridgeEnv is NAME=value pairs the bridge adds to the bash it starts, after every other variable,
 	// so they reach that run alone: next hands the bash reads its report's deadline and agent list so.
 	bridgeEnv []string
@@ -344,47 +354,37 @@ func (c *call) readCtx() context.Context {
 }
 
 // die stops the entry as bin/swarm.sh's die() does: msg goes on stderr after "swarm: ", and its first
-// line, with no prefix, becomes the die file's only line, which main logs as the command's outcome.
-// With no die file it writes no file. It returns code, the run's exit code.
+// line, with no prefix, is what the call keeps as its die, which mainLogged logs as the command's
+// outcome. It returns code, the run's exit code.
 func (c *call) die(code int, msg string) int {
-	// The code already says the run failed; a stream or file that fails to take the line cannot change
-	// it, and die() ignores both failures too.
+	// The code already says the run failed; a stream that fails to take the line cannot change it.
 	_, _ = fmt.Fprintln(c.stderr, "swarm: "+msg)
 	return c.dieQuiet(code, msg)
 }
 
 // dieQuiet stops the entry as die does with nothing on stderr, for a die the bridged bash already
-// printed there (bridgeLast's line): msg's first line becomes the die file's only line. It returns code.
+// printed there (bridgeLast's line): the call keeps msg's first line. It returns code.
 func (c *call) dieQuiet(code int, msg string) int {
-	if c.frame.dieFile != "" {
-		first, _, _ := strings.Cut(msg, "\n")
-		_ = c.store.WriteLine(c.frame.dieFile, first)
+	if c.kept != nil {
+		c.kept.die, _, _ = strings.Cut(msg, "\n")
 	}
 	return code
 }
 
-// outcome ends the entry as bin/lib/agents.sh's tell_outcome ends a tell that sent nothing: line, bare,
-// on stdout and as the die file's only line, which main logs in place of ok, and as file's only line too
-// when the caller names one (a bash caller's own die file). Nothing goes on stderr. It returns 0.
-func (c *call) outcome(line, file string) int {
-	// As in tell_outcome, a file that cannot take the line loses it, not the tell.
-	for _, f := range []string{c.frame.dieFile, file} {
-		if f != "" {
-			_ = c.store.WriteLine(f, line)
-		}
-	}
+// outcome ends the entry as a tell that sent nothing ends: line, bare, on stdout and kept as the die's,
+// which mainLogged logs in place of ok. Nothing goes on stderr. It returns 0.
+func (c *call) outcome(line string) int {
 	_, _ = fmt.Fprintln(c.stdout, line)
-	return 0
+	return c.dieQuiet(0, line)
 }
 
-// eventFields adds key=value pairs to the fields file, which main appends to the command's events.tsv
-// line, as bin/swarm.sh's event_fields does: each value's whitespace becomes _, and an empty value
-// is -. With no fields file it does nothing.
+// eventFields adds key=value pairs to those mainLogged puts at the end of the command's events.tsv line:
+// each value's whitespace becomes _, and an empty value is -, so the appender leaves no pair out for its
+// value. A call that keeps nothing drops them.
 func (c *call) eventFields(pairs ...string) {
-	if c.frame.fieldsFile == "" {
+	if c.kept == nil {
 		return
 	}
-	lines := make([]string, 0, len(pairs))
 	for _, p := range pairs {
 		k, v, _ := strings.Cut(p, "=")
 		v = strings.Map(func(r rune) rune {
@@ -396,10 +396,8 @@ func (c *call) eventFields(pairs ...string) {
 		if v == "" {
 			v = "-"
 		}
-		lines = append(lines, k+"="+v)
+		c.kept.fields = append(c.kept.fields, k+"="+v)
 	}
-	// As in event_fields, a fields file that cannot be written loses the fields, not the command.
-	_ = c.store.AppendLines(c.frame.fieldsFile, lines)
 }
 
 // entry is one command the binary runs.
@@ -459,7 +457,7 @@ const fixtureMergeForm = "merge-fields"
 // argument, each line of stdin and each setting with its source, one per line in that order.
 // Then, told to by its arguments, it writes fields and fails:
 //
-//	--field <key>=<value>   add the pair to the fields file (repeatable)
+//	--field <key>=<value>   add the pair to the line's fields (repeatable)
 //	--fail <code>           exit with code; with --line, fail as die() does
 //	--line <line>           the failure's line
 func wrapperFixture(c *call) int {

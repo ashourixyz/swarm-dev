@@ -31,8 +31,8 @@ import (
 )
 
 // The watch entry is swarm.sh watch: bash's conductor_watch and watch_prs (bin/lib/merge.sh), with
-// watch_scope --cloned and watch_repos die, wired to internal/watch's loop. dispatch execs it
-// (EXEC_PORTED), so a TERM, HUP or INT to swarm.sh's pid or group reaches it.
+// watch_scope --cloned and watch_repos die, wired to internal/watch's loop. dispatch execs it,
+// so a TERM, HUP or INT to swarm.sh's pid or group reaches it.
 
 // The flags that scope a watch to an epic's stories or the backlog's.
 const (
@@ -144,7 +144,7 @@ func watchRun(c *call, catch statusCatch, exit func(int)) int {
 	plain.Group, cond.Group = true, true
 	w.plain, w.cond = watchHost{host: plain, ctx: ctx}, watchHost{host: cond, ctx: ctx}
 	w.git = git.Repo{Group: true, Stop: ctx}
-	sc, msg := watchScopeOf(c)
+	sc, msg := watchScopeOf(c, true)
 	if msg != "" {
 		return c.die(1, msg)
 	}
@@ -253,9 +253,10 @@ func (w *watchWire) conductor() string {
 	return conductor.Name(w.c.frame.project, conductor.Backlog)
 }
 
-// watchScopeOf is watch_scope --cloned over c's arguments, and the epic watch_prs says epic-done for:
-// the scope, or the line watch dies with.
-func watchScopeOf(c *call) (watchScope, string) {
+// watchScopeOf is watch's scope over c's arguments, and the epic it says epic-done for: the scope, or
+// the line watch dies with. cloned leaves out each repo with no clone, saying so on stderr; next's
+// queued: lines (next_queued.go) keep it, and warn of it when they resolve its name.
+func watchScopeOf(c *call, cloned bool) (watchScope, string) {
 	args := c.args
 	sc := watchScope{}
 	stories, _ := c.store.Glob(c.frame.board+watchStories, "*"+watchItemExt)
@@ -284,7 +285,7 @@ func watchScopeOf(c *call) (watchScope, string) {
 	}
 	sc.names = args
 	if len(sc.names) == 0 {
-		sc.names = watchNamesOf(c, agentOnly, true, stories, c.stderr)
+		sc.names = watchNamesOf(c, agentOnly, cloned, stories, c.stderr)
 	}
 	if len(sc.names) == 0 {
 		if sc.scope != "" && sc.scope != watchBacklog {
@@ -393,7 +394,9 @@ func (w *watchWire) loop(out io.Writer, until *int64) *watch.Loop {
 				return eventreads.BaseMerged(c.store, c.frame.eventsLog, slug, sha)
 			},
 		},
-		Queued:      w.queued,
+		Queued: func(repo string, n int, sha, branch string) string {
+			return w.queued(repo, n, sha, branch, func() string { return w.age(repo, sha) })
+		},
 		MergedState: func(repo string, n int) (string, bool) { return watchMergedState(w.plain, repo, n) },
 		StoryEpic:   func(slug string) string { return watchField(&c, c.frame.board+watchStories+slug+watchItemExt, "epic") },
 		WorkLeft:    w.workLeft,
@@ -470,9 +473,10 @@ func (w *watchWire) reviews(slug string) (string, string) {
 
 // queued is queued_line: `queued: <repo> #<n> <branch> green <m>m with no review on <sha7>` for a PR
 // whose story an agent builds, with no review agent's review on sha (watch.ReviewOnHead), green by
-// ci_gate age's rule for queue_minutes or more. ci_gate age runs in process, through the poll cache
-// and by conditional reads, as watch's. Nothing otherwise, or when gh cannot tell.
-func (w *watchWire) queued(repo string, n int, sha, branch string) string {
+// ci_gate age's rule for queue_minutes or more. age is ci_gate age's answer for the PR, asked last, so a
+// reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell. next's queued: lines
+// (next_queued.go) run it with an age of their own.
+func (w *watchWire) queued(repo string, n int, sha, branch string, age func() string) string {
 	c := w.c
 	slug := strings.TrimPrefix(branch, watchBranch)
 	if kind, ok := w.kind(slug); ok && kind != "" && !slices.Contains(strings.Fields(c.frame.agentKinds), kind) {
@@ -481,19 +485,25 @@ func (w *watchWire) queued(repo string, n int, sha, branch string) string {
 	if watch.ReviewOnHead(w.onHead(slug), sha) {
 		return ""
 	}
-	var out bytes.Buffer
-	d := ciGateDeps(c)
-	d.Host, d.Stdout, d.Stderr, d.Context = w.cond, &out, io.Discard, c.readCtx()
-	d.Getenv = ghEnvPollGetenv(os.Getenv, c.frame.project, w.share, "")
-	if merge.CIGate(d, []string{"age", repo, sha}) != 0 {
-		return ""
-	}
-	m, ok := watchMinutes(strings.TrimRight(out.String(), "\n"))
+	m, ok := watchMinutes(strings.TrimRight(age(), "\n"))
 	q, err := strconv.Atoi(c.frame.setting(watchQueueKey))
 	if !ok || err != nil || m < q {
 		return ""
 	}
 	return fmt.Sprintf(watchQueued, repo, n, branch, m, sha[:min(len(sha), watchShortSha)])
+}
+
+// age is `ci_gate age <repo> <sha>`, "" when it fails. It runs in process, through the poll cache and by
+// conditional reads, as watch's.
+func (w *watchWire) age(repo, sha string) string {
+	var out bytes.Buffer
+	d := ciGateDeps(w.c)
+	d.Host, d.Stdout, d.Stderr, d.Context = w.cond, &out, io.Discard, w.c.readCtx()
+	d.Getenv = ghEnvPollGetenv(os.Getenv, w.c.frame.project, w.share, "")
+	if merge.CIGate(d, []string{"age", repo, sha}) != 0 {
+		return ""
+	}
+	return out.String()
 }
 
 // watchMinutes is ci_gate age's answer as a whole number of minutes, false unless it is digits alone,

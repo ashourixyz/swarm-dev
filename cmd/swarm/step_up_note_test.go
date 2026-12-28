@@ -165,7 +165,9 @@ func TestStepUpNoteListCutAtTheWait(t *testing.T) {
 	r := stepUpNoteNew(t, "e", stepUpNoteList("conduct-e"))
 	t.Setenv("HERDR_SLEEP", "30")
 	start := time.Now()
-	out, err := r.deps(t).Agents(500 * time.Millisecond)
+	// The bound is long enough for a new stub script to start and log its call (about 0.5 s here), and
+	// well under the 5 s allowed and the 30 s the stub sleeps.
+	out, err := r.deps(t).Agents(2 * time.Second)
 	if took := time.Since(start); err == nil || took > 5*time.Second {
 		t.Errorf("a hung herdr's list: %q, err %v after %v; want an error within 5s", out, err, took)
 	}

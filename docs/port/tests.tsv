@@ -87,10 +87,10 @@ tests/escalate_triggers_test.sh		rewrite-from-outside		helpers-shared
 tests/escalated_block_test.sh		rewrite-from-outside		port-next
 tests/events_fixture_test.sh	text	rewrite-from-outside	redact.py also takes its words from the Go source under cmd/ and internal/, so a word only Go code uses stays allowed in the fixture	board-store
 tests/events_tail_flow_test.sh		rewrite-from-outside		helpers-shared
-tests/events_tail_lead_test.sh	lib	rewrite-from-outside	still reached inside, through with_lib: stepped_up_since	port-lead-wait
+tests/events_tail_lead_test.sh		rewrite-from-outside		port-lead-wait
 tests/events_tail_merge_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/events_tail_stall_test.sh	py	rewrite-from-outside		helpers-panes
-tests/events_test.sh	text	rewrite-from-outside	a Go test reads the read-only command set from the Go dispatch table and fails a name that is not a command; moved to port-frame, since READ_ONLY_COMMANDS stays in bash until then (agreed by the user on 2026-11-22)	port-frame
+tests/events_test.sh	text	rewrite-from-outside	a Go test reads the read-only command set from the Go dispatch table and fails a name that is not a command (cmd/swarm/readonly_test.go)	port-frame
 tests/fail_lines_test.sh		rewrite-from-outside		port-story
 tests/fallback_reviewer_test.sh		rewrite-from-outside		helpers-shared
 tests/features_test.sh	py	rewrite-from-outside		helpers-flow-queues
@@ -169,14 +169,14 @@ tests/removed_test.sh	text	rewrite-from-outside	the removed-name grep also reads
 tests/report_deadline_test.sh	lib	rewrite-from-outside		port-status
 tests/report_snapshot_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/restart_test.sh		rewrite-from-outside		port-review-agent
-tests/resume_report_test.sh	python3-stub	rewrite-from-outside	its restore checks run the stored resume command as herdr would, whatever program it names, but for the other-user ZDOTDIR check, whose python3 stub runs only the old form	port-agent-starts
+tests/resume_report_test.sh		rewrite-from-outside	its restore checks run the stored resume command as herdr would, whatever program it names; cmd/swarm/restore_run_test.go checks a ZDOTDIR another user owns	port-agent-starts
 tests/retire_fixes_ancestry_test.sh		rewrite-from-outside		port-reconcile
 tests/retro_done_test.sh	lib,text	becomes-a-Go-test	TestRetroDone in internal/release/retro_test.go runs retro_done's cases on the same git fixture, each want recorded from the bash, in place of the board_rel the test pulls out of bin/swarm.sh	port-release-gates
 tests/retro_findings_test.sh		rewrite-from-outside		port-reports
 tests/retro_incidents_test.sh	py	rewrite-from-outside		helpers-shared
 tests/retro_test.sh	py	rewrite-from-outside		helpers-shared
 tests/review_agent_test.sh		rewrite-from-outside		port-board-readers
-tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside	still reached inside, through its lib harness: story_conductor, review_rule and finding_rule	port-review-agent
+tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside		port-review-agent
 tests/review_head_test.sh		rewrite-from-outside		port-merge
 tests/review_test.sh	python3-stub	rewrite-from-outside		port-agent-starts
 tests/review_yield_test.sh	py,text	rewrite-from-outside	a Go test shows flow's merged-without-codex block makes no gh call, in place of the cut copy of flow_reviewers.py	helpers-flow-reviews

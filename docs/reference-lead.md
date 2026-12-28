@@ -399,7 +399,7 @@ story is ready or in review and is one an agent builds (never a `lead` story's),
 whether a builder is at work or not. For each one it prints:
 
 - `unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>` when GitHub reads the PR as
-  mergeable, its checks are green, `.swarm/reviews/<slug>.md` is a pass on its head (as `review_pass` reads
+  mergeable, its checks are green, `.swarm/reviews/<slug>.md` is a pass on its head (as `_review-pass` reads
   it), and the PR was opened and that file last written `queue_minutes` or more ago. `<sha>` is that
   reviewed head, so a push after the line leaves merge refusing the PR, unless it added only git's own
   clean merges of the base, or merges of it that leave the PR's own diff as it was. When the file lists findings, the
@@ -792,7 +792,7 @@ started again since to fix a later review's findings. For that one the findings 
 
 - Never started: the newest `review-agent <slug>` line is not ok.
 - Started and went: that line is ok and `.swarm/reviews/<slug>.head` was written, but no findings
-  file passes on that head (as `review_pass` reads it) and no ok `close review-<slug>` line came
+  file passes on that head (as `_review-pass` reads it) and no ok `close review-<slug>` line came
   since the start. A close is an act of the lead's or reconcile's, never a
   review agent's own end.
 
@@ -832,7 +832,7 @@ The review case above needs a review start on record, so a PR whose conductor ne
 - the last heads pass (`.swarm/lead/prs`) read its open PR as mergeable and green, draft or not, and the story is not `kept:`;
 - a poll first saw that head (`.swarm/lead/pr-heads`), and the PR opened, `queue_minutes` or more ago;
 - herdr lists no `review-<slug>` in a pane this project opened;
-- no review is on that head: neither the findings file `.swarm/reviews/<slug>.md` nor the round file `.swarm/reviews/<slug>.round.md` beside it is a finished review of it (its `head:` line, a line that starts `## Findings` and no `head moved:` line), and `review_pass` does not pass it;
+- no review is on that head: neither the findings file `.swarm/reviews/<slug>.md` nor the round file `.swarm/reviews/<slug>.round.md` beside it is a finished review of it (its `head:` line, a line that starts `## Findings` and no `head moved:` line), and `_review-pass` does not pass it;
 - no findings tell reached the builder since a poll first saw that head (a `tell:findings` or `tell` events line that is ok or that herdr sent, as the `stuck:` line reads them);
 - no process answers for the story on that PR, as for `no-agent:`.
 
@@ -849,7 +849,7 @@ It makes no gh read: a head no poll has seen yet has no age, and waits for the n
 `next` prints it after its `queued:` lines, unless a `queued:` line names the same story and head.
 
 `next`'s own `queued: <repo> #<n> <branch> green <m>m with no review on <sha7> (<conductor>)` line comes for each running conductor with no report, idle or working, for an open, mergeable PR its watch covers that has been green by `ci_gate` for `queue_minutes` with no review on its head and was not sent to it before ([reference-building.md](reference-building.md#building)).
-A read of them that the deadline cuts gives a `not checked:` line in their place, and a cut of the whole read is named `_next-reads queued` on the skipped line.
+A read of them that the deadline cuts gives a `not checked:` line in their place, and a cut of the whole read is named `queued: lines` on the skipped line.
 
 **`wait --lead` starts a review agent again when its start was cut short.** `review-agent` makes up
 to 3 starts itself, and logs each try as it begins, before the brief goes out, as
@@ -985,8 +985,8 @@ worktree does not hold this line back, so an in-repo HLD plan, which runs with i
 from the start, gets it too. A split critic can be named only while that worktree, its reference,
 exists. A poll
 whose herdr list failed keeps the `plan-missing:` lines it saw last. Both lines read the tab
-records, the start marks, the board and `.swarm` files, with one `python3` for the JSON, one for
-the poll's herdr list and one for each idle agent's session log, and make no gh or herdr call of their own. Both are alerts, so a run's first
+records, the start marks, the board, `.swarm` files, the poll's herdr list and each idle agent's
+session log, and make no gh or herdr call of their own. Both are alerts, so a run's first
 read prints them.
 
 An agent that stays in one turn and writes nothing gets a line too:

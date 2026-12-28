@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_builder_model.sh — tests/diff_run.sh's body fixture for the binary's _builder-model entry
-# (cmd/swarm/builder_model.go), which bash's builder_model (bin/lib/lifecycle.sh) runs. It is for
+# (cmd/swarm/builder_model.go), bash's builder_model of old. It is for
 # tests/nopy_test.sh, which bars python3, awk, sed, perl, curl and tr for it. A tree with the entry's marker
 # (bin/ported/_builder-model) runs its binary straight, as `<binary> _builder-model <slug>` with the frame
 # binary_run hands it set here, never through swarm.sh, whose own start runs awk. An older tree runs its
@@ -58,7 +58,7 @@ fx_builder_model_body() {
   mkdir -p "${p}/.swarm" "${p}/docs"
   bm_log "${p}/.swarm/agents.tsv"
   FX_CALLS=(); FX_EXPECT="${BM_DONE}"
-  if [[ -f "${TREE}/bin/ported/_builder-model" ]]; then
+  if tree_runs "${TREE}" _builder-model; then
     FX_ENV=("BM_BIN=$(bm_bin)" "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs"
       SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=
       "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" SWARMDEV_AGENT_NAME_MAX=32)

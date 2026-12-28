@@ -14,7 +14,7 @@ func TestStatusAgentsRefusals(t *testing.T) {
 	t.Setenv(envOwn, "w:2")
 	lists := func(n int) string { return strings.Repeat("{}"+stdinListsSep, n-1) + "{}" }
 	for _, args := range [][]string{{}, {"/s", "{}", "{}", "", "/log", "/projects"}} {
-		got := runFixture(t, handoff("", ""), lists(5), append([]string{"_status-agents"}, args...)...)
+		got := runFixture(t, handoff(), lists(5), append([]string{"_status-agents"}, args...)...)
 		// Written out here, not taken from status_agents.go, so a change there goes red.
 		want := "swarm: _status-agents takes <state> <all> <log> <projects>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != want {
@@ -23,7 +23,7 @@ func TestStatusAgentsRefusals(t *testing.T) {
 		}
 	}
 	for _, n := range []int{1, 2, 4, 6} {
-		got := runFixture(t, handoff("", ""), lists(n), "_status-agents", "/s", "", "/log", "/projects")
+		got := runFixture(t, handoff(), lists(n), "_status-agents", "/s", "", "/log", "/projects")
 		want := "swarm: _status-agents: stdin held " + strconv.Itoa(n) + " list(s), where 5 were wanted\n"
 		if got.code != exitStatusAgents || got.stdout != "" || got.stderr != want {
 			t.Errorf("_status-agents with %d lists on stdin: code %d, stdout %q, stderr %q; want %d, nothing, %q",

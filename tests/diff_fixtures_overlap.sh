@@ -82,7 +82,7 @@ fx_overlap_plain_warns() {
 # The body: fx_overlap_strict_pass's start. A tree with bin/ported/story runs its binary straight, with
 # the frame bin/lib/binary.sh's binary_run hands it, never through swarm.sh, whose own start runs awk, so
 # tests/nopy_list.txt can bar python3, awk, sed and perl for it. An older tree runs `swarm.sh story
-# --strict s`, the bash, less main's events.tsv line. diff_fixtures_story.sh's story_body sets up both, and
+# --strict s`, the bash, less the run's own events.tsv line. diff_fixtures_story.sh's story_body sets up both, and
 # both trees' streams are compared. The brief goes after the run, as clash_cmd removes it.
 # shellcheck disable=SC2016 # the inner bash expands its own arguments
 fx_story_strict_body() {

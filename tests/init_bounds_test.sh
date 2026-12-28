@@ -4,7 +4,7 @@
 # a sleeping child, end init within 10 s with the line a failing call prints: the no-check-target line,
 # and 'not in a git repo'. Each leaves no process of the hung call's group. A git that hangs on config
 # core.hooksPath ends init too, with no hook written, since the setting is unknown. The binary runs each
-# git as git -C <dir> <args>, the form the git stubs match: _init-check's is -C . (swarm.sh itself runs
+# git as git -C <dir> <args>, the form the git stubs match: init's check runs it as -C . (swarm.sh itself runs
 # rev-parse --show-toplevel on the project as it starts, under no bound, so that one is let through).
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

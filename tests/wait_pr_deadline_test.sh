@@ -10,6 +10,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 # shellcheck source=tests/stall_age_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/stall_age_helpers.sh"
 
+# shellcheck disable=SC2034 # wait_pr_fixture.sh runs it
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
@@ -97,13 +98,6 @@ for v in --timeout SWARM_MERGE_CI_SECONDS; do
     is "${c%%:*} at a zero ${v}: no read" 0 "$(grep -c . "${ROOT}/gh.log" || true)"
   done
 done
-# Past the deadline, a read's time left is below 0: within gives it the 1s floor, as perl would
-# otherwise take -1 for a switch and exit 25, which wait-pr reported as "ci_gate failed (exit 25)".
-# shellcheck source=/dev/null
-# shellcheck disable=SC2034 # merge.sh reads PROJECT_DIR as it loads (RED_HEADS), under set -u
-within_rc() { (PROJECT_DIR="${P}"; . "$(dirname "${SWARM}")/lib/merge.sh"; within "$@") > /dev/null 2>&1 && echo 0 || echo $?; }
-is "within -1 runs the command: exits 0" 0 "$(within_rc -1 true)"
-is "within -1 a command that hangs: the 1s floor kills it" 142 "$(within_rc -1 sleep "${HANG}")"
 fresh; wait_pr --timeout soon
 is "a --timeout that is not seconds: exits 2" 2 "${rc}"
 check "a --timeout that is not seconds: prints usage" said "usage: swarm.sh wait-pr"

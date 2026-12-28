@@ -54,9 +54,9 @@ func stateDropRun(t *testing.T, dir string, inRepo bool, repo iface.Repo, args .
 		env = append(env, "SWARMDEV_BOARD_IN_REPO=1")
 	}
 	var stdout, stderr bytes.Buffer
-	c := &call{stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, frame: readFrame(env), store: store.Files{}, args: args}
+	c := &call{stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, frame: readFrame(env), store: store.Files{}, args: args, kept: &frameKept{}}
 	code := stateDrop(c, repo)
-	return result{code: code, stdout: stdout.String(), stderr: stderr.String()}
+	return result{code: code, stdout: stdout.String(), stderr: stderr.String(), die: c.kept.die}
 }
 
 // If _state-drop were not in the table, state_drop's binary_run would fail; if it kept the state file,
@@ -122,8 +122,8 @@ func TestStateDropItemRefusesAFileOffTheBoardAsDieDoes(t *testing.T) {
 				t.Errorf("in repo %v: %s: %v; want it kept", inRepo, p, err)
 			}
 		}
-		if b, err := os.ReadFile(filepath.Join(dir, "die")); err != nil || !strings.HasPrefix(string(b), stateDropName+": ") {
-			t.Errorf("in repo %v: die file %q, %v; want the refusal", inRepo, b, err)
+		if !strings.HasPrefix(got.die, stateDropName+": ") {
+			t.Errorf("in repo %v: it kept %q; want the refusal", inRepo, got.die)
 		}
 	}
 }

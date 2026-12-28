@@ -42,8 +42,8 @@ func handoverRead(t *testing.T, path string) string {
 // handoverProject is a project in git under a new root, its board docs/ with one story committed, then a
 // second story and docs/notes.md left untracked, and a .swarm/ that names pane w1:p1. gh and herdr are
 // stubs first on PATH, and the test's cwd is the root, outside the project. It gives the root, the
-// project and an environment that hands both over as bin/swarm.sh's frame does, the die file as given.
-func handoverProject(t *testing.T, dieFile string) (root, proj string, environ []string) {
+// project and an environment that hands both over as bin/swarm.sh's frame does.
+func handoverProject(t *testing.T) (root, proj string, environ []string) {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	handoverMust(t, err)
@@ -80,14 +80,14 @@ func handoverProject(t *testing.T, dieFile string) (root, proj string, environ [
 	t.Setenv("SWARM_DASH_NOW", "1767323045")
 	t.Chdir(root)
 	return root, proj, []string{"SWARMDEV_PROJECT=" + proj, "SWARMDEV_BOARD=" + filepath.Join(proj, "docs"),
-		"SWARMDEV_BOARD_PATHS=docs/stories/\ndocs/epics/", "SWARMDEV_DIE_FILE=" + dieFile}
+		"SWARMDEV_BOARD_PATHS=docs/stories/\ndocs/epics/"}
 }
 
 // If the entry stops handing Report the frame's board paths, board.patch takes docs/notes.md, which no
 // board path names; if gh runs anywhere but the frame's project (gh.Host's Dir unset), gh-dir names the
 // cwd; if HERDR_ENV or the clock go unread, snapshot.md loses the agent or the time. Each goes red.
 func TestHandoverEntry(t *testing.T) {
-	root, proj, environ := handoverProject(t, "")
+	root, proj, environ := handoverProject(t)
 	t.Setenv("HERDR_ENV", "1")
 	out := filepath.Join(root, "h")
 	got := runFixture(t, environ, "", "handover", out)
@@ -125,23 +125,19 @@ func TestHandoverBound(t *testing.T) {
 	}
 }
 
-// If a copy that failed loses its own error, prints it in another form, or puts it in the die file in
+// If a copy that failed loses its own error, prints it in another form, or keeps it for the log in
 // place of handover_report's line, this goes red: herdr's list is one object, which Write cannot
 // loop over, and bash printed Write's error as the _handover entry's line, then its own.
 func TestHandoverCopyFailure(t *testing.T) {
-	die := filepath.Join(t.TempDir(), "die")
-	root, _, environ := handoverProject(t, die)
+	root, _, environ := handoverProject(t)
 	handoverMust(t, os.WriteFile(filepath.Join(root, "agents"), []byte(`{"result":{"agents":{"name":"s1","pane_id":"w1:p1"}}}`), 0o600))
 	t.Setenv("HERDR_ENV", "1")
 	out := filepath.Join(root, "h")
 	got := runFixture(t, environ, "", "handover", out)
 	line := "handover: copying into " + out + " failed; delete it before you try again"
 	stderr := "swarm: _handover: handover cannot write a note from this: a loop over a value that is no list\nswarm: " + line + "\n"
-	if got.code != 1 || got.stdout != "" || got.stderr != stderr {
-		t.Errorf("handover: code %d, stdout %q, stderr %q; want 1, nothing, %q", got.code, got.stdout, got.stderr, stderr)
-	}
-	if logged := handoverRead(t, die); logged != line+"\n" {
-		t.Errorf("the die file holds %q, want %q", logged, line+"\n")
+	if got.code != 1 || got.stdout != "" || got.stderr != stderr || got.die != line {
+		t.Errorf("handover: code %d, stdout %q, stderr %q, kept %q; want 1, nothing, %q, %q", got.code, got.stdout, got.stderr, got.die, stderr, line)
 	}
 }
 
@@ -149,7 +145,7 @@ func TestHandoverCopyFailure(t *testing.T) {
 // binary_run leaves, it would take the board's whole folder for the patch: it must stop first, making
 // no out folder.
 func TestHandoverNeedsBoardPaths(t *testing.T) {
-	root, _, environ := handoverProject(t, "")
+	root, _, environ := handoverProject(t)
 	var frame []string
 	for _, kv := range environ {
 		if !strings.HasPrefix(kv, "SWARMDEV_BOARD_PATHS=") {

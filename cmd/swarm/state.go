@@ -26,8 +26,8 @@ const (
 	stateWriteArgs = 3
 	// stateLockWaitVar gives the item lock's wait in whole seconds, as bash's state_lock reads it.
 	stateLockWaitVar = "SWARM_LOCK_WAIT"
-	// stateCallLineVar is the swarm.sh command and arguments the write runs for (bash's CALL_LINE), which
-	// set_fm and state_set hand over, so the item lock's holder file names it as state_lock's does.
+	// stateCallLineVar is the swarm.sh command and arguments the write runs for, which a command sets while
+	// it starts an agent or writes an item, so the lock's holder file names it.
 	stateCallLineVar = "SWARM_CALL_LINE"
 	// stateLockWaitDefault is the wait with stateLockWaitVar unset or empty: bin/lib/board.sh's
 	// STATE_LOCK_WAIT, which state_lock's other callers still read. Keep the two in step.

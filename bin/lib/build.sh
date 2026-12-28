@@ -1,16 +1,5 @@
 # shellcheck shell=bash
 
-# findings_goal <slug> <since> <goal-file> <from> — send the builder a fresh /goal mid-turn, once its findings
-# are taken up, so the goal drives the fix (sent after the turn, the judge would find it met at once): the
-# findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
-# once and costs one extra short turn, as a story's start does. send_goal's rules confirm it from entries newer
-# than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
-# <from> is who sent the tell, review or conductor, as tell read it for the header: the goal names the
-# review agent's findings, or the conductor's review findings, to match. The binary's _findings-goal
-# entry (cmd/swarm/findings_goal.go, internal/goal's Findings and Send) writes the goal file and sends it;
-# reply_sentence passes as its <reply>. bin/swarm.sh's dispatch runs this for `swarm.sh _findings-goal`.
-findings_goal() { binary_run _findings-goal "$1" "$2" "$3" "$4" "$(reply_sentence)"; }
-
 # guard_rule <waits> — the command forms hooks/merge-guard.sh passes, and a delete auto mode ran for a
 # builder with no permission prompt, for the review and conductor briefs; the builder's brief has it
 # through internal/brief's MergeRule. <waits> is the brief's own wait commands, with swarm.sh as the brief
@@ -66,7 +55,7 @@ startable_rule() { binary_run _rule startable "$1"; }
 
 # costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (internal/touchesrows' OverlapCheck):
 # only the user merges the named story, so the conductor reports instead of waiting. Nothing under
-# costs_lifted, where no refusal ends so (money_walk).
+# costs_lifted, where no refusal ends so (internal/graph's MoneyWalk).
 # The binary's `_rule costs-wait` prints it (internal/brief/conduct_merge.go).
 costs_wait_rule() { binary_run _rule costs-wait; }
 
@@ -126,7 +115,7 @@ goal_entry() {
 # mid-turn (findings_goal). It fails with nothing sent if it reads waiting (a dialog, where Enter could
 # approve what auto mode flagged) or neither. Each failure says the brief or the findings were
 # delivered, so they are not sent again. The binary's _send-goal entry (cmd/swarm/send_goal.go,
-# internal/goal's Send) does it all; its failure exits as die did, its line on stderr and in the die file.
+# internal/goal's Send) does it all; its failure exits as die does, its line on stderr.
 send_goal() {
   binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" || exit 1
 }
@@ -145,16 +134,11 @@ story_brief() { binary_run _brief "$1" "$2" "$3"; }
 # binary's `_rule project-rules` (internal/brief's ProjectRules). A missing rules.md is said on stderr.
 project_rules() { binary_run _rule project-rules "${PROJECT_BRIEF}"; }
 
-# agent_kind — true for a kind a swarm agent may build (AGENT_KINDS); an empty kind means code.
-# Anything else, lead or a typo, stays with the lead, so an unknown kind can never reach an agent.
-# touches_rows.py --idle reads AGENT_KINDS as SWARM_AGENT_KINDS.
+# AGENT_KINDS: the kinds a swarm agent may build; an empty kind means code. Anything else, lead or a typo,
+# stays with the lead, so an unknown kind can never reach an agent.
+# touches_rows.py --idle reads it as SWARM_AGENT_KINDS.
+# shellcheck disable=SC2034 # binary_run hands it to the binary as SWARMDEV_AGENT_KINDS
 AGENT_KINDS="code docs chore"
-agent_kind() {
-  local k
-  [[ -n "$1" ]] || return 0
-  for k in ${AGENT_KINDS}; do [[ "$1" == "${k}" ]] && return 0; done
-  return 1
-}
 
 # goal_preflight <slug> <src> — before a builder starts: with goal off, require_claude and an empty
 # PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition (internal/goal's Condition: its
@@ -215,19 +199,15 @@ start_unclear() { binary_run _start-unclear "$1"; }
 # (cmd/swarm/start_retryable.go, internal/startretry's Retryable) decides.
 start_retryable() { binary_run _start-retryable "$@"; }
 
-# review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
-# build since the story's last build start (its `story` event), counted as the ladder counts them: a
+# review_rounds <slug> — "<round> <started>". <round> is the review round a story's PR is on: one more than the
+# findings rounds of its build since the story's last build start (its `story` event), counted as the ladder counts them: a
 # findings tell that is ok or that herdr sent (internal/tellrounds' FindingsTold), and a findings step-up (escalate's
 # `ok (findings-N: ...)`), whose brief carried the findings in place of a tell, and, which the ladder does
-# not count, a wording recheck refused with a full round due (review_rounds). A step-up or a
+# not count, a wording recheck refused with a full round due. A step-up or a
 # restarted builder (escalate, agent) keeps the same PR, so neither starts the count again, and nor
-# does a build started after a kept close (review_rounds). The binary's _review-round entry
-# (cmd/swarm/review_rounds.go, internal/review's Round) decides.
-review_round() { binary_run _review-round "$1"; }
-
-# review_rounds <slug> — "<round> <started>": review_round's round, and the round the newest review start
-# since the story's last build start began (an ok review-agent or review-agent:next line, each on the round
-# review_round gave then), or 0 with none. A review-agent:recheck refused with a full round due counts as
+# does a build started after a kept close. <started> is the round the newest review start
+# since the story's last build start began (an ok review-agent or review-agent:next line, each on the
+# <round> of then), or 0 with none. A review-agent:recheck refused with a full round due counts as
 # the findings round its wording nudge was not, once per round started (none counted since that start), so
 # the brief's --next after it runs. A story start that follows a kept close (close's kept line, then
 # that close's own line), with no later ok close, reset or drop line of the slug and no reconcile that
@@ -253,33 +233,12 @@ CAP_ROUND=2   # the review round from which the round cap holds findings back (t
 # under <pane-name> that herdr still lists, or nothing: the binary's _tab-pane (cmd/swarm/tab_pane.go).
 tab_pane() { ( binary_run _tab-pane "$@" ) 2>/dev/null || true; }
 
-# review_pass <slug> <sha> [file] — true when <slug>'s findings file (or <file>, as review-agent --recheck's
-# round file) is a pass on <sha>: its head: line is <sha>, and it has a ## Findings section and no head
-# moved: line (review_rule's test). A head that merge made by merging the base into the PR (events.tsv's
-# `base-merged <sha> from <head>`, base_merged_from), or that review --head took as adding only clean
-# merges of the base to the head it named (`base-accepted <slug> <sha> from <head>`, base_accepted_from),
-# passes when that head does, since its only new content is the base's, followed back ten heads at most.
-# The binary's _review-pass (cmd/swarm/review_pass.go, internal/review's Pass).
-review_pass() { binary_run _review-pass "$@"; }
-
-# review_on_head <slug> <sha> — true while <sha> has a review agent's review, for watch and next
-# (queued_line): its findings file for <sha> is a pass, <sha> is a head merge made from a head that
-# passed (review_pass), or, with no file for <sha> yet, a review agent
-# started on it (.swarm/reviews/<slug>.head) and review-<slug> is still open in a pane this project
-# opened. One that crashed, was closed or tidied, or that herdr cannot list, is no review. The binary's
-# _review-on-head (cmd/swarm/review_pass.go, internal/review's OnHead).
-review_on_head() { binary_run _review-on-head "$1" "$2"; }
 
 # review_checklist [story file] — the checks the lead learned by hand, one line each, for the fallback
 # reviewer's brief alone (a review agent reads no diff, so ReviewBrief carries none); with a story file,
 # also the check on the user's decisions and each decision its story and its epic mark. The binary's
 # `_rule review-checklist` (internal/brief/scope.go's Checklist) prints them.
 review_checklist() { binary_run _rule review-checklist "${1:-}"; }
-
-# story_conductor <slug> — the conductor a review agent of <slug> tells when it stops: its epic's, or the
-# backlog conductor's for a story with no epic, but for a fix-main story the conductor that started its
-# build. The binary's _story-conductor (cmd/swarm/story_conductor.go, internal/review's Conductor) names it.
-story_conductor() { binary_run _story-conductor "$1"; }
 
 # WORKSPACE_SEP: between the project's label and the rest of a workspace label (`app · <epic>`).
 WORKSPACE_SEP=" · "

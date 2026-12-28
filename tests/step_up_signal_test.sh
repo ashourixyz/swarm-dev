@@ -1,24 +1,17 @@
 #!/usr/bin/env bash
-# step_up_signal_test.sh — what an interrupted step-up, resume and restart leave behind. The step-up and
-# its resume run in the binary (cmd/swarm/step_up.go), the restart in bash.
+# step_up_signal_test.sh — what an interrupted step-up, resume and restart leave behind. The binary runs
+# them all (cmd/swarm/step_up.go, restart.go).
 # A by-hand step-up, a _step-up (ladder_step's), a step-up --resume and a restart each run on a stand-in
 # project with herdr's agent start stalled on a FIFO, as the leader of a process group of its own, and
 # each gets TERM, INT and HUP in turn, sent to that group as Ctrl-C or a pane's close sends them. Once
 # the group is empty it checks: the exit (128 + the signal's number, but STEP_UP_PARTWAY, 4, with its
 # text through _step-up); one step-up:failed line, ok (exit <n>), for each step-up form; the .step-up
 # marker kept with closed; one note to the listed conductor, but none on a resume; no temp file left
-# under TMPDIR (the rung's and restart_run's copy of its start's stderr among them); and the step
+# under TMPDIR (the copy of a start's stderr among them); and the step
 # lock gone after a resume or a restart. One more case TERMs a step-up while the old builder's pane
 # close is stalled, and checks the same records for what the step-up does there.
-# The by-hand step-up, the resume and the restart are logged commands: main runs them in a background
-# subshell, exits 128+N at once on the signal (main_signal), and TERMs that subshell too (kill_tree),
-# which the group's signal has already reached. The binary ignores every signal after its first
-# (cmd/swarm/signals.go's stopContext), as restart's exit_on_signals does, so that second TERM cuts
-# neither one's failure short. Under an INT, what ends the logged form first depends on timing and the
-# bash: its own INT catch (exit 130: the binary's, or restart_run's trap as bash 5 runs it), main's TERM
-# (exit 143, as on bash 3.2), or neither before the TERM to the start's herdr ends the start (start
-# failed). Each is one failed line. _step-up is not logged: dispatch execs the binary in swarm.sh's place,
-# so the group's signal reaches the binary alone, and its exit, STEP_UP_PARTWAY, is the run's.
+# The binary runs each form in swarm.sh's place, so the group's signal reaches it alone. It ignores every
+# signal after its first (cmd/swarm/signals.go's stopContext).
 # herdr, gh and claude (tests/claude_stub.sh) are stubs on PATH. herdr logs each call and lists the
 # agents in ${ROOT}/agents ("<name> <pane>" lines, all idle); a pane or tab close leaves only the
 # conductor, conduct-e1 in w:c1. While ${ROOT}/stall names start (agent start) or close (pane or tab
@@ -125,12 +118,6 @@ signal_run() {
   OUT="$(cat "${ROOT}/out")"
 }
 
-# logged_int <sig> <lines> — a logged form's failed lines, with each of its two outcomes under INT (the
-# header above) read as one; as they are under any other <sig>.
-logged_int() {
-  [[ "$1" == INT ]] || { echo "$2"; return; }
-  sed -E 's/ok \((exit 130|exit 143|start failed)\)/ok (exit 130, exit 143 or start failed)/g' <<< "$2"
-}
 failed_lines() { awk -F'\t' '$2 == "step-up:failed" && $3 == "s1" { print $5 }' "${P}/.swarm/events.tsv" 2>/dev/null | no_version | paste -sd, -; }
 notes() { awk -F'\t' '$2 == "tell:note" && $3 == "conduct-e1" { n++ } END { print n + 0 }' "${P}/.swarm/events.tsv" 2>/dev/null; }
 marker() {
@@ -143,17 +130,17 @@ PARTWAY="step-up failed: s1 stopped after its builder was closed"
 
 for sig in TERM INT HUP; do
   case "${sig}" in TERM) n=143 ;; INT) n=130 ;; HUP) n=129 ;; esac
-  line="ok (exit ${n})"; [[ "${sig}" != INT ]] || line="ok (exit 130, exit 143 or start failed)"
+  line="ok (exit ${n})"
 
   build_on
   signal_run "${sig}" start step-up s1 stalled
   check "a by-hand step-up ${sig}ed in its rung's start exits ${n}, logs one failed line, keeps its closed marker, notes conduct-e1 once and leaves no temp file" \
-    "${n}|${line}|kept, closed|1|none" "${RC}|$(logged_int "${sig}" "$(failed_lines)")|$(marker)|$(notes)|$(temps)"
+    "${n}|${line}|kept, closed|1|none" "${RC}|$(failed_lines)|$(marker)|$(notes)|$(temps)"
 
   # The marker that step-up kept: the lead's resume of it.
   signal_run "${sig}" start step-up --resume s1
   check "a step-up --resume ${sig}ed in its rung's start exits ${n}, logs one more failed line, keeps the marker, notes no one, frees its lock and leaves no temp file" \
-    "${n}|${line},${line}|kept, closed|1|gone|none" "${RC}|$(logged_int "${sig}" "$(failed_lines)")|$(marker)|$(notes)|$(lock)|$(temps)"
+    "${n}|${line},${line}|kept, closed|1|gone|none" "${RC}|$(failed_lines)|$(marker)|$(notes)|$(lock)|$(temps)"
 
   build_on
   signal_run "${sig}" start _step-up s1 stalled

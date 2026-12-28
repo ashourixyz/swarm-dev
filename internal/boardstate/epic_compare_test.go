@@ -2,7 +2,7 @@ package boardstate
 
 // This file runs bash's epic_stories, epic_has_stories, epic_built, epic_report_stale, hld_pr_open,
 // worktree_for, conductor_report and repo_dir over epic_test.go's fixture board, in one bash process
-// that loads bin/swarm.sh without its last line (main "$@"; exit), and checks each answer against
+// that loads bin/swarm.sh without its last line (dispatch "$@"; exit), and checks each answer against
 // cases.json's want and the Go's. So the bash copies next still calls cannot drift from the Go. A
 // function gone from bash skips its cases, which epic_test.go then checks on the recorded wants alone.
 // It reaches inside the bash, so docs/port/tests.tsv lists it.
@@ -27,12 +27,12 @@ import (
 const (
 	epicCheckout = "../.."
 	epicSwarmSh  = "bin/swarm.sh"
-	epicLastLine = `main "$@"; exit`
+	epicLastLine = `dispatch "$@"; exit`
 )
 
 // epicLoaderDirs are the folders of the checkout's bin/ that swarm.sh sources and reads beside itself,
 // which the loader copies.
-var epicLoaderDirs = []string{"lib", "settings", "readonly", "ported"}
+var epicLoaderDirs = []string{"lib", "settings", "ported"}
 
 // epicListsTxt is the agents' environment lists, which the loader copies beside its bin/.
 const epicListsTxt = "internal/agentenv/lists.txt"

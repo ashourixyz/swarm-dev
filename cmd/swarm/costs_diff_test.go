@@ -36,7 +36,7 @@ func TestCostsDiffPrintsThePath(t *testing.T) {
 	for _, c := range []struct{ diff, want string }{
 		{costsDiffMoney, "docs/stories/t.md\n"}, {costsDiffTitle, ""}, {"", ""},
 	} {
-		got := runFixture(t, handoff("", ""), c.diff, "_costs-diff")
+		got := runFixture(t, handoff(), c.diff, "_costs-diff")
 		if got.code != 0 || got.stdout != c.want || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("_costs-diff on %q: exit %d, stdout %q, stderr %q, writes %q; want exit 0, stdout %q and nothing else",
 				c.diff, got.code, got.stdout, got.stderr, got.writes, c.want)
@@ -47,7 +47,7 @@ func TestCostsDiffPrintsThePath(t *testing.T) {
 // If the entry took an argument (a diff's path, say) in silence, it would read an empty stdin as a diff
 // with no costs: line, so this goes red.
 func TestCostsDiffRefusesAnArgument(t *testing.T) {
-	got := runFixture(t, handoff("", ""), costsDiffMoney, "_costs-diff", "x.diff")
+	got := runFixture(t, handoff(), costsDiffMoney, "_costs-diff", "x.diff")
 	// Written out here, not taken from costs_diff.go, so a change there goes red.
 	want := "swarm: _costs-diff takes no argument, the diff on stdin, and was given 1 argument(s)\n"
 	if got.code != exitUsage || got.stdout != "" || got.stderr != want {

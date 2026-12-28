@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # diff_fixtures_review_rounds.sh — tests/diff_run.sh's fixtures for the review round,
-# `swarm.sh _review-round <slug>`: review_round (bin/lib/build.sh's review_rounds), one more than the
-# findings rounds of a story's build since its last build start. Each fixture writes events.tsv for a few
-# slugs, one per case of one of review_rounds' rules, and runs _review-round on each in turn, so its stdout
+# `swarm.sh _review-round <slug>`: one more than the findings rounds of a story's build since its last
+# build start. Each fixture writes events.tsv for a few
+# slugs, one per case of one of the round's rules, and runs _review-round on each in turn, so its stdout
 # is one round per slug. It reads events.tsv alone and makes no gh or herdr call, so FX_CALLS names none.
 # The body fixture review_rounds_body is for tests/nopy_test.sh too: it runs the binary's _review-round,
 # _review-rounds and _decline-only-round straight, with the frame they read, on a tree with their markers,
@@ -139,7 +139,7 @@ fx_review_rounds_body() {
   printf 'aaa1\n' > "${rv}/d.head"; printf 'head: ccc3\n' > "${rv}/d.round.md"
   printf 'aaa1\n' > "${rv}/f.head"; printf 'aaa1\n' > "${rv}/g.head"
   FX_EXPECT="${RR_DONE}"
-  if [[ -f "${TREE}/bin/ported/_review-rounds" ]]; then
+  if tree_runs "${TREE}" _review-rounds; then
     FX_CMD=(bash -c "${RR_BODY}" _ bin "$(moved_bin)" "${ROOT}/proj" "${RR_DONE}")
   else
     local fns="${ROOT}/rounds.sh"

@@ -137,23 +137,15 @@ func (c *readyTestCase) deps() ReadyTellDeps {
 	}
 }
 
-// reconcile writes the case's die lines to dieFile, which must be a file made for it, or "" with no temp
-// folder to make one in.
-func (c *readyTestCase) reconcile(dieFile string) int {
+// reconcile ends with the case's exit code and its die line, the first of the case's die lines.
+func (c *readyTestCase) reconcile() (int, string) {
 	c.say("RECONCILE")
-	if info, err := os.Stat(dieFile); (dieFile == "") != (c.v["tmp"] != "tmp") || dieFile != "" && (err != nil || info.Size() != 0) {
-		c.t.Errorf("reconcile got the die file %q: %v", dieFile, err)
-	}
-	if c.v["die"] != "" {
-		if err := os.WriteFile(dieFile, []byte(strings.ReplaceAll(c.v["die"], ";", "\n")+"\n"), 0o600); err != nil {
-			c.t.Error(err)
-		}
-	}
+	die, _, _ := strings.Cut(c.v["die"], ";")
 	code, err := strconv.Atoi(c.v["reconcile"])
 	if err != nil {
 		c.t.Error(err)
 	}
-	return code
+	return code, die
 }
 
 // agents is herdr's list, as record.sh's herdr gives it.

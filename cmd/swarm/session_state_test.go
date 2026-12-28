@@ -32,7 +32,7 @@ func TestSessionIDPrintsTheID(t *testing.T) {
 		{"a name no line holds", log, "x", ""},
 		{"an agents.tsv that is not there", log + ".none", "a", ""},
 	} {
-		got := runFixture(t, handoff("", ""), "", "_session-id", c.log, c.agent)
+		got := runFixture(t, handoff(), "", "_session-id", c.log, c.agent)
 		if got.code != 0 || got.stdout != c.want+"\n" || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("%s: _session-id %s: code %d, stdout %q, stderr %q, writes %v; want 0 and %q",
 				c.name, c.agent, got.code, got.stdout, got.stderr, got.writes, c.want+"\n")
@@ -59,7 +59,7 @@ func TestSessionStatePrintsTheState(t *testing.T) {
 		{"a codex agent", "c", "ok", `[{"sessionId":"s2","status":"busy"}]`, "herdr"},
 		{"a codex agent, the read failed", "c", "failed", ``, "herdr"},
 	} {
-		got := runFixture(t, handoff("", ""), c.listing, "_session-state", log, c.agent, c.read)
+		got := runFixture(t, handoff(), c.listing, "_session-state", log, c.agent, c.read)
 		if got.code != 0 || got.stdout != c.want+"\n" || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("%s: _session-state %s %s: code %d, stdout %q, stderr %q, writes %v; want 0 and %q",
 				c.name, c.agent, c.read, got.code, got.stdout, got.stderr, got.writes, c.want+"\n")
@@ -82,7 +82,7 @@ func TestSessionEntriesRefuseBadArguments(t *testing.T) {
 		{[]string{"_session-state", "/l", "a", ""}, "_session-state: <read> is ok or failed, not ''"},
 		{[]string{"_session-state", "/l", "a", "1"}, "_session-state: <read> is ok or failed, not '1'"},
 	} {
-		got := runFixture(t, handoff("", ""), "[]", c.args...)
+		got := runFixture(t, handoff(), "[]", c.args...)
 		// Written out here, not taken from session_state.go, so a change there goes red.
 		if want := "swarm: " + c.want + "\n"; got.code != exitUsage || got.stdout != "" || got.stderr != want {
 			t.Errorf("%q: code %d, stdout %q, stderr %q; want %d, nothing, %q",

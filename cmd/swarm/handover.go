@@ -51,7 +51,7 @@ func init() {
 // handoverCmd is `swarm.sh handover <dir> [--memory <dir>]`: handover.Report over d's git, gh and herdr,
 // with the store, the frame's board, project and board paths, HERDR_ENV, the bound and the clock filled
 // in, then Report's line on stdout. Each failure is one die line and handoverFailed; a copy that failed
-// prints its own error first, which goes in no die file.
+// prints its own error first, which is not kept.
 func handoverCmd(c *call, d handover.ReportDeps, getenv func(string) string) int {
 	paths, err := c.frame.boardPaths()
 	if err != nil {

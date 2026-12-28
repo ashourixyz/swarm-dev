@@ -152,7 +152,7 @@ fx_outcomes_empty_text() {
 
 # oc_frame <out> [<command>] — write to <out> the environment bash's binary_run hands <command>
 # (outcomes by default) on this tree, one NAME=value line each: the SWARMDEV_ frame (its die and fields
-# files empty, as at a nested level) and the gh shim's SWARM_GH_ settings, which name the command. It
+# files empty, as at a nested level, and less the word that says swarm.sh dispatched it) and the gh shim's SWARM_GH_ settings, which name the command. It
 # runs the tree's swarm.sh <command> in the fixture's build, with SWARMDEV_BIN a wrapper that writes its
 # environment for <command> and runs the tree's binary for
 # every other entry (swarm.sh's own start runs a few), so the run reads and writes nothing of the
@@ -167,7 +167,7 @@ oc_frame() {
   (cd "${P}" && dataset_build_env SWARMDEV_BIN="${wrap}" OC_REAL="$(moved_bin)" OC_OUT="${ROOT}/oc-env" OC_CMD="${cmd}" \
     bash "${TREE}/bin/swarm.sh" "${cmd}")
   rm -f "${wrap}"
-  { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/oc-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='
+  { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/oc-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE|DISPATCHED)='
     printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=; } > "$1"
   rm -f "${ROOT}/oc-env"
 }
@@ -182,7 +182,7 @@ fx_outcomes_body() {
   local line
   outcomes_scene
   FX_EXPECT="${OJ_HEADER}"
-  if [[ -f "${TREE}/bin/ported/outcomes" ]]; then
+  if tree_runs "${TREE}" outcomes; then
     oc_frame "${ROOT}/oc-frame.env"
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/oc-frame.env"
     rm -f "${ROOT}/oc-frame.env"

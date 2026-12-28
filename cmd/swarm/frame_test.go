@@ -35,6 +35,8 @@ type result struct {
 	code           int
 	stdout, stderr string
 	writes         []string
+	die            string   // the die line the call kept
+	fields         []string // the key=value fields it kept
 }
 
 // runFixture runs args through the real table with environ as the frame and stdin as its input.
@@ -42,18 +44,17 @@ func runFixture(t *testing.T, environ []string, stdin string, args ...string) re
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	st := &recordingStore{}
-	c := &call{stdin: strings.NewReader(stdin), stdout: &stdout, stderr: &stderr, frame: readFrame(environ), store: st}
+	c := &call{stdin: strings.NewReader(stdin), stdout: &stdout, stderr: &stderr, frame: readFrame(environ), store: st, kept: &frameKept{}}
 	code := run(entries, args, c)
-	return result{code: code, stdout: stdout.String(), stderr: stderr.String(), writes: st.paths}
+	return result{code: code, stdout: stdout.String(), stderr: stderr.String(), writes: st.paths, die: c.kept.die, fields: c.kept.fields}
 }
 
-// handoff is a frame as bin/swarm.sh hands it over, with dieFile and fieldsFile as given.
-func handoff(dieFile, fieldsFile string) []string {
+// handoff is a frame as bin/swarm.sh hands it over.
+func handoff() []string {
 	return []string{
 		"PATH=/usr/bin",
 		"SWARMDEV_HOME=/plugin", "SWARMDEV_PROJECT=/proj", "SWARMDEV_BOARD=/proj/docs",
 		"SWARMDEV_BOARD_REL=docs/", "SWARMDEV_BOARD_IN_REPO=1",
-		"SWARMDEV_DIE_FILE=" + dieFile, "SWARMDEV_FIELDS_FILE=" + fieldsFile,
 		"SWARMDEV_CFG_merge=agent", "SWARMDEV_SRC_merge=config",
 		"SWARMDEV_CFG_board_dir=/proj/docs", "SWARMDEV_SRC_board_dir=default",
 		"SWARMDEV_CFG_goal=", "SWARMDEV_SRC_goal=default",
@@ -88,7 +89,7 @@ var reportFieldLines = []string{
 // If the fixture drops a frame value, a setting the binary keeps no list for, an argument or stdin,
 // or prints them out of order, this goes red.
 func TestFixturePrintsTheFrame(t *testing.T) {
-	r := runFixture(t, handoff("", ""), "one\ntwo\n", "wrapper-fixture", "x", "y z")
+	r := runFixture(t, handoff(), "one\ntwo\n", "wrapper-fixture", "x", "y z")
 	want := strings.Join(slices.Concat([]string{
 		"project = /proj", "board = /proj/docs", "home = /plugin",
 		"board_rel = docs/", "board_in_repo = 1"},
@@ -114,7 +115,7 @@ func TestFixtureBuildsTheFrame(t *testing.T) {
 		t.Setenv(name, os.Getenv(name)) // mainGhEnv sets them in this process: the test's end puts them back
 	}
 	t.Setenv("SWARM_SLEEP_SCALE", "")
-	env := slices.DeleteFunc(handoff(root+"/parent-die", root+"/parent-fields"), func(kv string) bool { return strings.HasPrefix(kv, envProject+"=") })
+	env := slices.DeleteFunc(handoff(), func(kv string) bool { return strings.HasPrefix(kv, envProject+"=") })
 	var stderr bytes.Buffer
 	c := &call{stderr: &stderr, store: store.Files{}, frame: readFrame(append(env, "HOME="+root, "SWARM_PROJECT="+root+"/repo"))}
 	if code := mainFrame(entries, []string{"wrapper-fixture"}, c); code != 0 || stderr.String() != "" {
@@ -126,9 +127,9 @@ func TestFixtureBuildsTheFrame(t *testing.T) {
 	if f.home != "/plugin" || f.project != root+"/repo" || f.board != root+"/repo/board" || state != root+"/repo/.swarm/state" || err != nil {
 		t.Errorf("the built frame: home %q, project %q, board %q, state dir %q (%v); want /plugin and %s/repo's", f.home, f.project, f.board, state, err, root)
 	}
-	if f.dieFile != "" || f.fieldsFile != "" || f.backlogSet || f.setting("zz_new_key") != "" || f.setting("merge") != "agent" {
-		t.Errorf("the built frame keeps a parent's value: die file %q, fields file %q, backlog name set %v, zz_new_key %q, merge %q",
-			f.dieFile, f.fieldsFile, f.backlogSet, f.setting("zz_new_key"), f.setting("merge"))
+	if f.backlogSet || f.setting("zz_new_key") != "" || f.setting("merge") != "agent" {
+		t.Errorf("the built frame keeps a parent's value: backlog name set %v, zz_new_key %q, merge %q",
+			f.backlogSet, f.setting("zz_new_key"), f.setting("merge"))
 	}
 	const ghLog = "SWARM_GH_LOG"
 	if want := root + "/repo/.swarm/gh-calls.tsv"; f.env[ghLog] != want || os.Getenv(ghLog) != want {
@@ -136,47 +137,50 @@ func TestFixtureBuildsTheFrame(t *testing.T) {
 	}
 }
 
-// If a failure stops writing its first line to the die file, writes the prefix there, or loses its
-// code, this goes red; so does a run that writes a file when the die file is empty.
+// If a failure stops keeping its first line alone, keeps the prefix with it, or loses its code, or
+// writes a file, this goes red.
 func TestFixtureFailsAsDieDoes(t *testing.T) {
-	dieFile := filepath.Join(t.TempDir(), "die")
-	r := runFixture(t, handoff(dieFile, ""), "", "wrapper-fixture", "--fail", "3", "--line", "L went wrong\nsecond line")
-	if r.code != 3 || r.stderr != "swarm: L went wrong\nsecond line\n" {
-		t.Errorf("--fail 3: code %d, stderr %q; want 3, %q", r.code, r.stderr, "swarm: L went wrong\nsecond line\n")
-	}
-	if got, err := os.ReadFile(dieFile); err != nil || string(got) != "L went wrong\n" {
-		t.Errorf("--fail 3: the die file holds %q (%v), want %q", got, err, "L went wrong\n")
-	}
-
-	r = runFixture(t, handoff("", ""), "", "wrapper-fixture", "--fail", "3", "--line", "L")
-	if r.code != 3 || r.stderr != "swarm: L\n" || len(r.writes) != 0 {
-		t.Errorf("--fail 3 with no die file: code %d, stderr %q, wrote %q; want 3, %q, no file", r.code, r.stderr, r.writes, "swarm: L\n")
+	r := runFixture(t, handoff(), "", "wrapper-fixture", "--fail", "3", "--line", "L went wrong\nsecond line")
+	if r.code != 3 || r.stderr != "swarm: L went wrong\nsecond line\n" || r.die != "L went wrong" || len(r.writes) != 0 {
+		t.Errorf("--fail 3: code %d, stderr %q, kept %q, wrote %q; want 3, %q, %q, no file",
+			r.code, r.stderr, r.die, r.writes, "swarm: L went wrong\nsecond line\n", "L went wrong")
 	}
 }
 
-// If a failure with no line prints one or writes the die file, the wrapper's 'failed (exit N)'
-// outcome is lost, and this goes red.
+// If a failure with no line prints or keeps one, the log's 'failed (exit N)' outcome is lost, and this
+// goes red.
 func TestFixtureFailsWithNoLine(t *testing.T) {
-	dieFile := filepath.Join(t.TempDir(), "die")
-	r := runFixture(t, handoff(dieFile, ""), "", "wrapper-fixture", "--fail", "3")
-	if r.code != 3 || r.stderr != "" || len(r.writes) != 0 {
-		t.Errorf("--fail 3 with no line: code %d, stderr %q, wrote %q; want 3, nothing, no file", r.code, r.stderr, r.writes)
+	r := runFixture(t, handoff(), "", "wrapper-fixture", "--fail", "3")
+	if r.code != 3 || r.stderr != "" || r.die != "" {
+		t.Errorf("--fail 3 with no line: code %d, stderr %q, kept %q; want 3, nothing, nothing", r.code, r.stderr, r.die)
 	}
 }
 
-// If the fields stop reaching the fields file in event_fields' form, this goes red.
-func TestFixtureWritesFields(t *testing.T) {
-	fields := filepath.Join(t.TempDir(), "fields")
-	r := runFixture(t, handoff("", fields), "", "wrapper-fixture", "--field", "pr=a b\tc", "--field", "empty=")
-	got, err := os.ReadFile(fields)
-	if r.code != 0 || err != nil || string(got) != "pr=a_b_c\nempty=-\n" {
-		t.Errorf("--field: code %d, fields file %q (%v); want 0, %q", r.code, got, err, "pr=a_b_c\nempty=-\n")
+// If the fields stop being kept in event_fields' form, this goes red.
+func TestFixtureKeepsFields(t *testing.T) {
+	r := runFixture(t, handoff(), "", "wrapper-fixture", "--field", "pr=a b\tc", "--field", "empty=")
+	if want := []string{"pr=a_b_c", "empty=-"}; r.code != 0 || !slices.Equal(r.fields, want) {
+		t.Errorf("--field: code %d, kept %q; want 0, %q", r.code, r.fields, want)
+	}
+}
+
+// If a call that logs no line, such as one entry's run of another's rules, stops on its die, its outcome
+// or its fields, this goes red.
+func TestCallThatKeepsNothing(t *testing.T) {
+	c, out, errs := frameOutcomeCall()
+	c.kept = nil
+	c.eventFields("a=b")
+	if code := c.die(3, "L"); code != 3 || errs.String() != "swarm: L\n" {
+		t.Errorf("die: exit %d, stderr %q; want 3 and the line", code, errs)
+	}
+	if code := c.outcome("queued: L"); code != 0 || out.String() != "queued: L\n" {
+		t.Errorf("outcome: exit %d, stdout %q; want 0 and the line", code, out)
 	}
 }
 
 // If a name with no entry runs anything, or says anything but the usage on stdout, this goes red.
 func TestUnknownNameExits2(t *testing.T) {
-	r := runFixture(t, handoff("", ""), "", "no-such-command", "x")
+	r := runFixture(t, handoff(), "", "no-such-command", "x")
 	if r.code != 2 || r.stdout != usageText || r.stderr != "" {
 		t.Errorf("an unknown name: code %d, stdout %.80q, stderr %q; want 2, the usage, nothing", r.code, r.stdout, r.stderr)
 	}
@@ -225,7 +229,7 @@ func TestFrameReadsTheBoardFields(t *testing.T) {
 // If readFrame drops or swaps any of the report constants and log paths, reads an empty one as anything
 // but empty, or the backlog accessor fails on a name the frame sets, this goes red.
 func TestFrameReadsTheReportFields(t *testing.T) {
-	f := readFrame(handoff("", ""))
+	f := readFrame(handoff())
 	got := []string{f.claudeProjects, f.agentsLog, f.eventsLog, f.sessionsDir, f.findingsLog,
 		f.findingReviewers, f.builderRoles, f.agentKinds, f.noAgentStarts, f.agentNameMax, f.ghCache}
 	want := []string{"/claude/projects", "/proj/.swarm/agents.tsv", "/proj/.swarm/events.tsv",
@@ -248,7 +252,7 @@ func TestFrameReadsTheReportFields(t *testing.T) {
 // missing from fieldsBacklogEntries reads an empty name and goes on: this goes red. So does a
 // fixture that stops saying so.
 func TestFrameBacklogConductorFailsUnset(t *testing.T) {
-	env := slices.DeleteFunc(handoff("", ""), func(kv string) bool { return strings.HasPrefix(kv, frameEnvBacklogConductor+"=") })
+	env := slices.DeleteFunc(handoff(), func(kv string) bool { return strings.HasPrefix(kv, frameEnvBacklogConductor+"=") })
 	name, err := readFrame(env).backlogConductor()
 	wantErr := "SWARMDEV_BACKLOG_CONDUCTOR is unset: internal/framefields sets it only for the entries fieldsBacklogEntries names, so add this entry there"
 	if err == nil || err.Error() != wantErr || name != "" {
@@ -284,12 +288,12 @@ var frameStartFieldReads = []struct {
 
 // frameWithout is handoff with name taken out, as a frame that lacks it.
 func frameWithout(name string) []string {
-	return slices.DeleteFunc(handoff("", ""), func(kv string) bool { return strings.HasPrefix(kv, name+"=") })
+	return slices.DeleteFunc(handoff(), func(kv string) bool { return strings.HasPrefix(kv, name+"=") })
 }
 
 // If an accessor reads another field, drops its value, or reads an empty one as unset, this goes red.
 func TestFrameReadsTheStartFields(t *testing.T) {
-	f := readFrame(handoff("", ""))
+	f := readFrame(handoff())
 	for _, r := range frameStartFieldReads {
 		if got, err := r.read(f); err != nil || got != r.want {
 			t.Errorf("the accessor for %s = %q, %v; want %q, no error", r.name, got, err, r.want)
@@ -328,7 +332,7 @@ func TestFrameStartFieldsFailUnset(t *testing.T) {
 // If wrapper-fixture's start-fields form drops a field, prints it out of the frame's order, or prints an
 // unset one as empty, the dispatch check reads the wrong lines: this goes red.
 func TestFixturePrintsTheStartFields(t *testing.T) {
-	r := runFixture(t, handoff("", ""), "", "wrapper-fixture", fixtureStartForm)
+	r := runFixture(t, handoff(), "", "wrapper-fixture", fixtureStartForm)
 	want := strings.Join([]string{
 		"state_dir = /proj/.swarm/state", "pane_dir = /proj/.swarm/panes", "lead_dir = /proj/.swarm/lead",
 		"resume_dir = /claude/swarm-dev/resume", "versions_dir = /proj/.swarm/versions",
@@ -348,7 +352,7 @@ func TestFixturePrintsTheStartFields(t *testing.T) {
 // If an accessor reads another field, drops a value, splits the board's paths anywhere but at a newline, or
 // reads an empty field as unset, this goes red.
 func TestFrameReadsTheWriterFields(t *testing.T) {
-	f := readFrame(handoff("", ""))
+	f := readFrame(handoff())
 	if got, err := f.boardPaths(); err != nil || !slices.Equal(got, []string{"docs/stories/", "docs/epics/", "docs/retros/*.md"}) {
 		t.Errorf("boardPaths() = %q, %v; want the three entries, no error", got, err)
 	}
@@ -386,7 +390,7 @@ func TestFrameWriterFieldsFailUnset(t *testing.T) {
 // If wrapper-fixture's writer-fields form drops a field or prints an unset one as empty, the dispatch check
 // reads the wrong lines: this goes red.
 func TestFixturePrintsTheWriterFields(t *testing.T) {
-	r := runFixture(t, handoff("", ""), "", "wrapper-fixture", fixtureWriterForm)
+	r := runFixture(t, handoff(), "", "wrapper-fixture", fixtureWriterForm)
 	want := "board_paths = docs/stories/|docs/epics/|docs/retros/*.md\n" +
 		"finding_kind_re = ^[a-z0-9]+(-[a-z0-9]+)*$\nfinding_kind_max = 32\n"
 	if r.code != 0 || r.stdout != want || r.stderr != "" {
@@ -401,7 +405,7 @@ func TestFixturePrintsTheWriterFields(t *testing.T) {
 // frameStoryHandoff is handoff with the story fields, and name taken out
 // when it is not empty.
 func frameStoryHandoff(name string) []string {
-	env := append(handoff("", ""), frameEnvProjectBrief+"=/proj/.claude/swarm/brief.md",
+	env := append(handoff(), frameEnvProjectBrief+"=/proj/.claude/swarm/brief.md",
 		frameEnvStartsPerReview+"=3", frameEnvCapRound+"=2")
 	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
 }
@@ -488,7 +492,7 @@ func TestFixturePrintsTheStoryFields(t *testing.T) {
 // frameCloseHandoff is handoff with the close fields, and name taken out
 // when it is not empty.
 func frameCloseHandoff(name string) []string {
-	env := append(handoff("", ""), frameEnvCloseIdleSeconds+"=1200", frameEnvCloseCmdSeconds+"=1200",
+	env := append(handoff(), frameEnvCloseIdleSeconds+"=1200", frameEnvCloseCmdSeconds+"=1200",
 		frameEnvCloseIdlePoll+"=5", frameEnvClosingDir+"=/proj/.swarm/closing",
 		frameEnvStepUpPartway+"=4", frameEnvStepUpBusy+"=5")
 	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
@@ -577,7 +581,7 @@ func TestFixturePrintsTheCloseFields(t *testing.T) {
 // frameRestartHandoff is handoff with the restart fields, and name taken
 // out when it is not empty.
 func frameRestartHandoff(name string) []string {
-	env := append(handoff("", ""), frameEnvLeadManual+"=/proj/.swarm/lead/manual", frameEnvHerdrListWait+"=30")
+	env := append(handoff(), frameEnvLeadManual+"=/proj/.swarm/lead/manual", frameEnvHerdrListWait+"=30")
 	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
 }
 
@@ -621,7 +625,7 @@ func TestFrameRestartFields(t *testing.T) {
 // frameMergeHandoff is handoff with the merge fields, and name taken out
 // when it is not empty.
 func frameMergeHandoff(name string) []string {
-	env := append(handoff("", ""), frameEnvMergeCISeconds+"=1800", frameEnvMergeBaseRounds+"=3")
+	env := append(handoff(), frameEnvMergeCISeconds+"=1800", frameEnvMergeBaseRounds+"=3")
 	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
 }
 
@@ -669,41 +673,26 @@ func TestFixturePrintsTheMergeFields(t *testing.T) {
 	}
 }
 
-// frameOutcomeCall is a call whose frame's die file is dieFile, over the real store.
-func frameOutcomeCall(dieFile string) (*call, *bytes.Buffer, *bytes.Buffer) {
+// frameOutcomeCall is a call that keeps its line and fields, over the real store.
+func frameOutcomeCall() (*call, *bytes.Buffer, *bytes.Buffer) {
 	out, errs := &bytes.Buffer{}, &bytes.Buffer{}
-	return &call{stdout: out, stderr: errs, frame: frame{dieFile: dieFile}, store: store.Files{}}, out, errs
+	return &call{stdout: out, stderr: errs, store: store.Files{}, kept: &frameKept{}}, out, errs
 }
 
-// If outcome drops the line from stdout, the die file or the file the caller names, prints on
-// stderr, or fails the run, this goes red.
+// If outcome drops the line from stdout or from what the call keeps, prints on stderr, or fails the run,
+// this goes red.
 func TestOutcomeLeavesTheBareLine(t *testing.T) {
-	dir := t.TempDir()
 	line := "queued: review-x (busy); delivered when its turn ends, so do not tell it again"
-	for name, tc := range map[string]struct{ dieFile, named string }{
-		"the die file":   {dieFile: filepath.Join(dir, "die")},
-		"the named file": {named: filepath.Join(dir, "named")},
-	} {
-		c, out, errs := frameOutcomeCall(tc.dieFile)
-		if code := c.outcome(line, tc.named); code != 0 || out.String() != line+"\n" || errs.Len() != 0 {
-			t.Errorf("%s: exit %d, stdout %q, stderr %q; want 0, the line, nothing", name, code, out, errs)
-		}
-		for _, f := range []string{tc.dieFile, tc.named} {
-			if got, err := os.ReadFile(f); f != "" && (err != nil || string(got) != line+"\n") {
-				t.Errorf("%s: %s holds %q, %v; want the line", name, f, got, err)
-			}
-		}
+	c, out, errs := frameOutcomeCall()
+	if code := c.outcome(line); code != 0 || out.String() != line+"\n" || errs.Len() != 0 || c.kept.die != line {
+		t.Errorf("exit %d, stdout %q, stderr %q, kept %q; want 0, the line, nothing, the line", code, out, errs, c.kept.die)
 	}
 }
 
-// If dieQuiet prints on stderr, or leaves another line or exit, this goes red.
-func TestDieQuietWritesTheDieFileAlone(t *testing.T) {
-	die := filepath.Join(t.TempDir(), "die")
-	c, out, errs := frameOutcomeCall(die)
-	if code := c.dieQuiet(4, "the rule's die\nmore"); code != 4 || out.Len() != 0 || errs.Len() != 0 {
-		t.Errorf("exit %d, stdout %q, stderr %q; want 4 and nothing", code, out, errs)
-	}
-	if got, err := os.ReadFile(die); err != nil || string(got) != "the rule's die\n" {
-		t.Errorf("the die file holds %q, %v", got, err)
+// If dieQuiet prints on stderr, or keeps another line or exit, this goes red.
+func TestDieQuietKeepsTheLineAlone(t *testing.T) {
+	c, out, errs := frameOutcomeCall()
+	if code := c.dieQuiet(4, "the rule's die\nmore"); code != 4 || out.Len() != 0 || errs.Len() != 0 || c.kept.die != "the rule's die" {
+		t.Errorf("exit %d, stdout %q, stderr %q, kept %q; want 4, nothing, nothing and the first line", code, out, errs, c.kept.die)
 	}
 }

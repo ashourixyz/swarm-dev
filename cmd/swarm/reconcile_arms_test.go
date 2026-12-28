@@ -111,7 +111,7 @@ func reconcileArmsRead(f *reconcileTestFx, path string) string {
 	return string(b)
 }
 
-// If a refused tell becomes reconcile's own outcome, on stderr or in the die file, or stops the tell of
+// If a refused tell becomes reconcile's own outcome, on stderr or as its die line, or stops the tell of
 // the next child, or the guard's record is left without the parent's branch, or bash is started, this
 // goes red.
 func TestReconcileArmsRestackRefusedTell(t *testing.T) {
@@ -137,8 +137,8 @@ func TestReconcileArmsRestackRefusedTell(t *testing.T) {
 	if got != want || f.err.Len() != 0 || stopped {
 		t.Errorf("stdout %q, stderr %q, stopped %v; want a line each for c and d, none and false", f.out.String(), f.err.String(), stopped)
 	}
-	if b, err := os.ReadFile(f.dieFile); err == nil {
-		t.Errorf("the die file holds %q, want none", b)
+	if f.c.kept.die != "" {
+		t.Errorf("the run kept the die line %q, want none", f.c.kept.die)
 	}
 	if b, err := os.ReadFile(filepath.Join(f.c.frame.home, "bin", "record")); err == nil {
 		t.Errorf("the restack ran swarm.sh %s", b)

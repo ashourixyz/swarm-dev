@@ -6,7 +6,7 @@
 # bin/swarm.sh's binary_run hands it, never through swarm.sh, whose own start runs awk (bin/swarm.sh's
 # SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar every program the bash reset and its writes
 # started. An older tree runs bash's reset_story with its libraries sourced and binary_run's frame set as
-# swarm.sh sets it. Neither logs an events.tsv line, which swarm.sh's main writes. Its FX_EXPECT is
+# swarm.sh sets it. Neither logs an events.tsv line, as a run through swarm.sh does. Its FX_EXPECT is
 # reset's line, which only a reset that ran prints. reader_plugin_bin (diff_fixtures_plugin.sh) finds the
 # tree's binary. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.
@@ -26,7 +26,7 @@ fx_reset_body() {
   printf 'the escalated block\n' > "${p}/.swarm/escalated/s1"
   : > "${p}/.swarm/events.tsv"
   FX_EXPECT="${RESET_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/reset" ]]; then
+  if ! tree_runs "${TREE}" reset; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       EVENTS_LOG="$2/.swarm/events.tsv" CALL_LINE="reset s1 split in two"

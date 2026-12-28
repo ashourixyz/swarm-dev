@@ -152,13 +152,12 @@ else bad "resend_backlog compares clean while a swarm.sh conduct --backlog runs"
 kill "${DECOY}" 2>/dev/null || true; wait "${DECOY}" 2>/dev/null || true
 
 # (2) One change to b at a time.
-# Each change is to the wrapper's exec line: for one command, after <command> <code> runs the binary in a
-# subshell, then <code>, then exits as the binary did. The binary writes the run-times row, so a change to that
-# row edits the log after the run (rows <sed script>).
-EXEC_LINE='exec -a swarm.sh "${bin}" "$@"'
-after() { printf '[[ "${1:-}" != %s ]] || { rc=0; ( %s ) || rc=$?; %s; exit "${rc}"; }; %s' "$1" "${EXEC_LINE}" "$2" "${EXEC_LINE}"; }
-arm() { after status "$1"; }
-mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'printf x')"
+# Each change is to status's line in dispatch, which runs the binary in a subshell here, so the change comes
+# after it. The binary writes the run-times row, so a change to that row edits the log after the run
+# (rows <sed script>).
+STATUS_ARM='      status) binary_exec status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;'
+arm() { printf '      status) ( binary_exec status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ) || exit $?; %s; exit ;;' "$1"; }
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'printf x')"
 expect "one byte of stdout" status "status stdout;"
 mutate "${A}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'echo moved')"
 mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(arm 'echo moved >&2')"
@@ -426,10 +425,11 @@ if run 0 "${A}" "${B}" probe_lead_apart > "${ROOT}/why" && grep -qxF "same probe
   if [[ -n "$(opened a)" && -n "$(opened b)" && "$(opened a)" != "$(opened b)" ]]; then ok "fx_test_running_lead compares clean with its sides a second or more apart"
   else bad "fx_test_running_lead compares clean with its sides a second or more apart" "the sides did not start apart: opened '$(opened a)' and '$(opened b)'"; fi
 else bad "fx_test_running_lead compares clean with its sides a second or more apart" "$(cat "${ROOT}/why")"; fi
-# The opened second is the binary's (wait --lead's open story PRs read), which both trees run, so b's wrapper runs
-# wait in a subshell, then adds a second to each `+` row of .swarm/lead/prs, as a later createdAt would.
-# shellcheck disable=SC2016 # b's own bash expands it
-mutate "${B}" bin/swarm.sh "${EXEC_LINE}" "$(after wait '[[ ! -f .swarm/lead/prs ]] || perl -pi -e "s/^(\+ .* )(\d+)\$/\$1 . (\$2 + 1)/e" .swarm/lead/prs')"
+# The opened second is the binary's (wait --lead's open story PRs read), which both trees run, so b's dispatch runs
+# wait in a subshell, logged as a's is, then adds a second to each `+` row of .swarm/lead/prs, as a later createdAt would.
+LEAD_LIST='    binary_exec "${cmd}" "$@"'
+# shellcheck disable=SC2016 # b's own bash expands the wrapper's variables
+mutate "${B}" bin/swarm.sh "${LEAD_LIST}" '    if [[ "${cmd}" == wait ]]; then rc=0; ( binary_exec wait "$@" ) || rc=$?; [[ ! -f .swarm/lead/prs ]] || perl -pi -e "s/^(\+ .* )(\d+)\$/\$1 . (\$2 + 1)/e" .swarm/lead/prs; exit "${rc}"; fi; '"${LEAD_LIST}"
 expect "fx_test_running_lead with b's PR opened a second later" test_running_lead "test_running_lead files;"
 
 # (9) A fixture's build runs with the command's CLAUDE_CONFIG_DIR and HOME and none of the caller's

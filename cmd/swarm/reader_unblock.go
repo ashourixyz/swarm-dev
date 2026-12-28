@@ -40,8 +40,7 @@ func readerOpenPRForm(c *call) int {
 	return c.readerUnblockSay(readerOpenPR, url)
 }
 
-// readerBuildExistsForm is `_reader build-exists <repo-dir> <slug>`, which bash's build_exists
-// (bin/lib/board.sh) runs for no_agent_lines: unblock.Board's
+// readerBuildExistsForm is `_reader build-exists <repo-dir> <slug>`, bash's build_exists: unblock.Board's
 // BuildExists, exit 0 while the story's worktree, story/<slug> or origin/story/<slug> is there, and
 // readerUnblockNone otherwise, a show-ref that fails or runs past the bound too. It prints and writes
 // nothing. Any other number of arguments, or a bad bound, exits exitUsage with one line.

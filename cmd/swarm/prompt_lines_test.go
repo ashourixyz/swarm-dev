@@ -1,7 +1,7 @@
 package main
 
 // These tests check the wiring of _prompt-lines and _resend-busy: their arguments, the process list
-// handed in, the read budget, the bridge answers and what a failed one gives, the manual mark's session,
+// handed in, the read budget, the manual_slug and builder_model answers and what a failed one gives, the manual mark's session,
 // and _resend-busy's exits. The rules are internal/leadprompt's and internal/noagent's, whose tests
 // replay what bash printed; tests/wait_lead_test.sh, tests/stuck_work_watch_test.sh and
 // tests/lead_queue_wait_test.sh drive the entries through wait --lead, and tests/diff_fixtures_prompt_*.sh
@@ -62,9 +62,8 @@ func promptLinesTestArgs(root, panes, left string, extra ...string) []string {
 // promptLinesTestCall is a call of _prompt-lines in the project at root, with a plugin root at home.
 func promptLinesTestCall(root, home, stdin string, args ...string) (*call, *bytes.Buffer, *bytes.Buffer) {
 	c, out, errs := noAgentTestCall(root, home, stdin, args...)
-	c.frame.agentsLog = filepath.Join(root, ".swarm", "agents.tsv")
 	c.frame.claudeProjects = filepath.Join(root, "projects")
-	c.frame.agentNameMax = "32"
+	c.frame.builderRoles = "code docs"
 	return c, out, errs
 }
 
@@ -151,7 +150,7 @@ func TestPromptLinesReadsOncePastTheBudget(t *testing.T) {
 // rule (which refuses it), or an agent that is no builder would be handed to the user: this goes red. A
 // ready story's builder (plx, its story ready with a worktree) has its pane closed then the restart, a
 // builder of no ready story (ply) goes to the user, and plz, no builder, is started again by the restart
-// rule. manual-slug is asked once for each.
+// rule.
 func TestPromptLinesBedrockLoginExits(t *testing.T) {
 	root, list := promptLinesTestPoll(t,
 		promptLinesTestAgent{name: "plx", pane: "w:p1", status: "idle", screen: promptLinesTestLogin, session: "s-x"},
@@ -161,36 +160,33 @@ func TestPromptLinesBedrockLoginExits(t *testing.T) {
 	if err := os.MkdirAll(noAgentTestWorktree(root, "plx"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	asked := filepath.Join(root, "asked.log")
-	home := leadLinesTestHome(t, `echo "$2 $3" >> '`+asked+`'
-case "$2 $3" in
-  "manual-slug plx") printf 'manual-slug\tplx\tplx\t0\n' ;;
-  "manual-slug ply") printf 'manual-slug\tply\t-\t0\n' ;;
-  "manual-slug plz") printf 'manual-slug\tplz\t-\t1\n' ;;
-  "builder-model plx") printf 'builder-model\tplx\topus\n' ;;
-  *) exit 1 ;;
-esac`)
+	// plz's newest line is a critic's.
+	log := filepath.Join(root, ".swarm", "agents.tsv")
+	old, _ := os.ReadFile(log)
+	nextTestWrite(t, log, string(old)+"2026-12-02\tcritic\tplz\tclaude\topus\thigh\ts-z\n")
 	t.Setenv(promptLinesBedrock, "true")
-	c, out, errs := promptLinesTestCall(root, home, list, promptLinesTestArgs(root, "w:p1 w:p2 w:p3", "20", promptLinesTestPS(t, root, ""))...)
+	c, out, errs := promptLinesTestCall(root, "", list, promptLinesTestArgs(root, "w:p1 w:p2 w:p3", "20", promptLinesTestPS(t, root, ""))...)
 	want := "prompt: plx (login), exit: herdr pane close w:p1 then swarm.sh restart plx, or swarm.sh hold plx <reason>\n" +
 		"prompt: ply (login), exit: tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready\n" +
 		"prompt: plz (login), exit: start plz again by the restart rule in commands/swarm.md, which closes its pane first\n"
 	if code := promptLinesCmd(c); code != 0 || out.String() != want || errs.String() != "" {
 		t.Errorf("exit %d, printed\n%s\nsaid %q; want 0,\n%s\nand nothing", code, out.String(), errs.String(), want)
 	}
-	if got, _ := os.ReadFile(asked); string(got) != "manual-slug plx\nbuilder-model plx\nmanual-slug ply\nmanual-slug plz\n" {
-		t.Errorf("the bridge was asked %q", got)
-	}
 }
 
-// If a bridge read that fails gave an exit that acts (a pane closed, a restart), or said nothing, a
-// broken bash would have the lead close panes unseen: this goes red. Every read fails here: the manual
+// If a read that fails gave an exit that acts (a pane closed, a restart), or said nothing, a story that
+// cannot be read would have the lead close panes unseen: this goes red. Every read fails here: the manual
 // builder's mode is the user's to turn off, the Bedrock login goes to the user, and stderr names each
 // read.
-func TestPromptLinesBridgeFails(t *testing.T) {
+func TestPromptLinesReadsFail(t *testing.T) {
 	root, list := promptLinesTestPoll(t,
 		promptLinesTestAgent{name: "plm", pane: "w:p1", status: "idle", screen: promptLinesTestManual, session: "s-m"},
 		promptLinesTestAgent{name: "pll", pane: "w:p2", status: "idle", screen: promptLinesTestLogin, session: "s-l"})
+	for _, s := range []string{"plm", "pll"} {
+		story := filepath.Join(root, "docs", "stories", s+".md")
+		nextTestWrite(t, story, "---\nkind: code\nstatus: ready\n---\n")
+		leadReadsTestLock(t, story)
+	}
 	t.Setenv(promptLinesBedrock, "1")
 	c, out, errs := promptLinesTestCall(root, leadLinesTestHome(t, "exit 1"), list, promptLinesTestArgs(root, "w:p1 w:p2", "20", promptLinesTestPS(t, root, ""))...)
 	want := "prompt: plm (manual), exit: the user turns manual mode off in pane w:p1\n" +
@@ -198,8 +194,8 @@ func TestPromptLinesBridgeFails(t *testing.T) {
 	if code := promptLinesCmd(c); code != 0 || out.String() != want {
 		t.Errorf("exit %d, printed\n%s\nwant 0 and\n%s", code, out.String(), want)
 	}
-	for _, w := range []string{"_lead-reads manual-slug exited 1, so plm was taken for a builder of no ready story",
-		"_lead-reads manual-slug exited 1, so pll was taken"} {
+	for _, w := range []string{promptLinesEntry + ": manual_slug plm: ", ", so plm was taken for a builder of no ready story",
+		promptLinesEntry + ": manual_slug pll: ", ", so pll was taken"} {
 		if !strings.Contains(errs.String(), w) {
 			t.Errorf("stderr %q does not say %q", errs.String(), w)
 		}
@@ -211,23 +207,29 @@ func TestPromptLinesBridgeFails(t *testing.T) {
 
 // If the no-agent exit took a failed builder_model read for a builder on record, or said nothing of it,
 // the lead would be told to restart a story with no builder, or not know why only the hold is offered:
-// this goes red. plm builds ready story plm with a worktree; builder-model fails, so its manual line
-// closes the pane then offers the hold alone, and stderr names the read.
+// this goes red. plm builds ready story plm with a worktree, and builder_model fails.
 func TestPromptLinesExitFailedRead(t *testing.T) {
-	root, list := promptLinesTestPoll(t,
-		promptLinesTestAgent{name: "plm", pane: "w:p1", status: "idle", screen: promptLinesTestManual, session: "s-m"})
+	root, list := promptLinesTestPoll(t, promptLinesTestAgent{name: "plm", pane: "w:p1", status: "idle", session: "s-m"})
 	nextTestWrite(t, filepath.Join(root, "docs", "stories", "plm.md"), "---\nkind: code\nstatus: ready\n---\n\n# plm\n")
 	if err := os.MkdirAll(noAgentTestWorktree(root, "plm"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	home := leadLinesTestHome(t, `[ "$2" = manual-slug ] || exit 1; printf 'manual-slug\tplm\tplm\t0\n'`)
-	c, out, errs := promptLinesTestCall(root, home, list, promptLinesTestArgs(root, "w:p1", "20", promptLinesTestPS(t, root, ""))...)
-	want := "prompt: plm (manual), exit: herdr pane close w:p1 then swarm.sh hold plm <reason>\n"
-	if code := promptLinesCmd(c); code != 0 || out.String() != want {
-		t.Errorf("exit %d, printed %q; want 0 and %q", code, out.String(), want)
+	args := promptLinesTestArgs(root, "w:p1", "20", promptLinesTestPS(t, root, ""))
+	q, err := promptLinesArgsRead(args)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(errs.String(), promptLinesEntry+": _lead-reads "+leadReadsModelKind) || !strings.Contains(errs.String(), "read as no value") {
-		t.Errorf("stderr %q does not say the builder-model read failed and was read as no value", errs.String())
+	for limit, want := range map[string]string{"32": "swarm.sh restart plm, or swarm.sh hold plm <reason>", "x": "swarm.sh hold plm <reason>"} {
+		c, _, errs := promptLinesTestCall(root, "", list, args...)
+		c.frame.agentNameMax = limit
+		x := newPromptLinesWire(c, q, 32, []byte(list))
+		if got := x.noAgentExit("plm"); got != want {
+			t.Errorf("name limit %s: exit %q; want %q", limit, got, want)
+		}
+		x.flush()
+		if said := strings.Contains(errs.String(), promptLinesEntry+": builder_model plm exited 2") && strings.Contains(errs.String(), "read as no value"); said != (limit == "x") {
+			t.Errorf("name limit %s: stderr %q; want the failed read said: %v", limit, errs.String(), limit == "x")
+		}
 	}
 }
 
@@ -242,8 +244,7 @@ func TestPromptLinesMarkTakesTheNewestLine(t *testing.T) {
 	old, _ := os.ReadFile(log)
 	nextTestWrite(t, log, string(old)+"2026-12-02\tcode\tplm\tcodex\tgpt\thigh\tc-2\n")
 	nextTestWrite(t, filepath.Join(root, "docs", "stories", "plm.md"), "---\nkind: code\nstatus: ready\n---\n\n# plm\n")
-	home := leadLinesTestHome(t, `case "$2" in manual-slug) printf 'manual-slug\tplm\tplm\t0\n' ;; builder-model) printf 'builder-model\tplm\topus\n' ;; *) exit 1 ;; esac`)
-	c, _, _ := promptLinesTestCall(root, home, list, promptLinesTestArgs(root, "w:p1", "20", promptLinesTestPS(t, root, ""))...)
+	c, _, _ := promptLinesTestCall(root, "", list, promptLinesTestArgs(root, "w:p1", "20", promptLinesTestPS(t, root, ""))...)
 	if code := promptLinesCmd(c); code != 0 {
 		t.Fatalf("exit %d", code)
 	}

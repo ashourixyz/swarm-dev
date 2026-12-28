@@ -207,30 +207,5 @@ hld; mkdir -p "${ROOT}/proj-wt/_board-plan-h"
 echo '[{"url":"https://github.com/o/r/pull/9","headRefName":"board/plan-h"}]' > "${ROOT}/prs.json"
 check "a plan-<hld> record with its plan PR opened gives no planned: line" test -z "$(poll | grep '^planned: ')"
 
-# A plan lines read that fails is no empty list of plans. The plan lines run inside the binary's _lead-queue,
-# and ask bash which tab records are a plan's (_lead-reads label-record): a copy of the plugin whose
-# lead_bridge_reads fails that read alone makes them fail. wait --lead then ends non-zero and prints its
-# wait-failed: line alone, and the seen file stays as the last good poll left it, its planned: line in place.
-# That poll would print a new held: line had its queue been read, so a lead queue that swallowed the failure
-# would end 0, print that line and write the queue without the planned: line. The good poll after it prints
-# the held: line.
-FAILP="${ROOT}/plugin-fail"; mkdir -p "${FAILP}"
-cp -R "${SWARM%/bin/swarm.sh}/bin" "${SWARM%/bin/swarm.sh}/.claude-plugin" "${FAILP}/"; copy_lists "${SWARM%/bin/swarm.sh}" "${FAILP}"
-# shellcheck disable=SC2016 # the appended bash expands its own $1 and $@
-printf '\neval "real_$(declare -f lead_bridge_reads)"\nlead_bridge_reads() { [[ "${1:-}" != label-record ]] || die "_lead-reads label-record: made to fail"; real_lead_bridge_reads "$@"; }\n' \
-  >> "${FAILP}/bin/lib/lifecycle.sh"
-fresh; poll > /dev/null
-cp "${S}/lead/seen" "${ROOT}/seen.good"
-HELD='held: q (a question for the user)'
-printf -- '---\nstatus: ready\nkind: code\nheld_for: a question for the user\n---\n\n# q\n' > "${P}/docs/stories/q.md"
-rc=0; out="$(cd "${P}" && env -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" HERDR_ENV=1 \
-  bash "${FAILP}/bin/swarm.sh" wait --lead 0 2>/dev/null)" || rc=$?
-check "a plan lines read that fails ends wait --lead non-zero" test "${rc}" -ne 0
-check "and prints its wait-failed: line alone, not the new held: line" test "${out}" = "wait-failed: exit 1, exit: swarm.sh wait --lead"
-check "and leaves the seen file as the last good poll left it" cmp -s "${ROOT}/seen.good" "${S}/lead/seen"
-check "which holds the planned: line that poll printed" grep -qxF "${LINE}" "${ROOT}/seen.good"
-check "the good poll after it prints the held: line" grep -qxF "${HELD}" <<< "$(poll)"
-rm -f "${P}/docs/stories/q.md"
-
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

@@ -11,10 +11,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/boardlock"
 )
 
-// lockFrame is a frame as bash hands it over, for a project at dir with a die file there.
+// lockFrame is a frame as bash hands it over, for a project at dir.
 func lockFrame(dir string) []string {
-	return []string{"PATH=/usr/bin", "SWARMDEV_HOME=" + dir, "SWARMDEV_PROJECT=" + dir, "SWARMDEV_BOARD=" + dir + "/docs",
-		"SWARMDEV_DIE_FILE=" + filepath.Join(dir, "die"), "SWARMDEV_FIELDS_FILE="}
+	return []string{"PATH=/usr/bin", "SWARMDEV_HOME=" + dir, "SWARMDEV_PROJECT=" + dir, "SWARMDEV_BOARD=" + dir + "/docs"}
 }
 
 // If take held the lock for any pid but the one bash names (the binary's own exits at once, so the
@@ -91,15 +90,15 @@ func TestBoardLockSaysHeldAndLogsAStaleBreak(t *testing.T) {
 	}
 }
 
-// If a failed release wrote the die file, a trap that ignores the failure (reconcile's) would still
+// If a failed release kept a die line, a trap that ignores the failure (reconcile's) would still
 // turn the command's outcome into this line; if bad arguments ran a take, bash calling it wrong would
 // take or break a lock it never named: this goes red.
 func TestBoardLockFailuresAndUsage(t *testing.T) {
 	dir := t.TempDir()
 	got := runFixture(t, lockFrame(dir), "", "_board-lock", "release", filepath.Join(dir, "gone.lock"), "1")
-	if got.code != boardLockFailed || !strings.HasPrefix(got.stderr, "swarm: board-lock: cannot let go of ") || len(got.writes) != 0 {
-		t.Errorf("release of a lock that is gone: code %d, stderr %q, writes %v; want %d, one line, no die file",
-			got.code, got.stderr, got.writes, boardLockFailed)
+	if got.code != boardLockFailed || !strings.HasPrefix(got.stderr, "swarm: board-lock: cannot let go of ") || got.die != "" {
+		t.Errorf("release of a lock that is gone: code %d, stderr %q, kept %q; want %d, one line, nothing kept",
+			got.code, got.stderr, got.die, boardLockFailed)
 	}
 	for _, args := range [][]string{{}, {"take", "x", "1", "1"}, {"take", "x", "1s", "1", ""}, {"take", "x", "-1", "1", ""},
 		{"take", "x", "99999999", "1", ""}, {"take", "x", "1", "0", ""}, {"take", "x", "1", "p1", ""}, {"take", "x", "1", "2147483648", ""},
@@ -109,7 +108,7 @@ func TestBoardLockFailuresAndUsage(t *testing.T) {
 			t.Errorf("_board-lock %v: code %d, stderr %q; want %d and one line", args, got.code, got.stderr, exitUsage)
 		}
 	}
-	if entries, _ := os.ReadDir(dir); len(entries) != 1 || entries[0].Name() != "die" {
-		t.Errorf("after the refusals %s holds %v; want only the die file, and no lock taken", dir, entries)
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("after the refusals %s holds %v; want nothing, and no lock taken", dir, entries)
 	}
 }

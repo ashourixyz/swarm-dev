@@ -22,7 +22,7 @@ func TestPRWordsPrintsTheURLs(t *testing.T) {
 		{"[\"https://GitHub.com/O/r/pull/007\", https://github.com/o/r/pull/8]\n", "https://GitHub.com/O/r/pull/007 https://github.com/o/r/pull/8\n"},
 		{"[]\n", ""}, {"", ""},
 	} {
-		got := runFixture(t, handoff("", ""), c.value, "_pr-words")
+		got := runFixture(t, handoff(), c.value, "_pr-words")
 		if got.code != 0 || got.stdout != c.want || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("_pr-words on %q: exit %d, stdout %q, stderr %q, writes %q; want exit 0, stdout %q and nothing else",
 				c.value, got.code, got.stdout, got.stderr, got.writes, c.want)
@@ -33,7 +33,7 @@ func TestPRWordsPrintsTheURLs(t *testing.T) {
 // If the entry took an argument (the value, say) in silence, it would read an empty stdin as a story with
 // no PR, so this goes red.
 func TestPRWordsRefusesAnArgument(t *testing.T) {
-	got := runFixture(t, handoff("", ""), "", "_pr-words", "[a]")
+	got := runFixture(t, handoff(), "", "_pr-words", "[a]")
 	// Written out here, not taken from pr_words.go, so a change there goes red.
 	want := "swarm: _pr-words takes no argument, the prs: value on stdin, and was given 1 argument(s)\n"
 	if got.code != exitUsage || got.stdout != "" || got.stderr != want {

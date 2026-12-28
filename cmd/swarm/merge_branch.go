@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/fixmain"
 	"github.com/redscaresu/swarm-dev/internal/merge"
@@ -27,9 +28,11 @@ var mergeBranchLook = regexp.MustCompile(`^[1-9][0-9]*$`)
 // the wait has dequeued the PR: the requeue's reads (its first step reads the board's paths) and its
 // lock wait run unheld, as queue_flake's ran with queue_merge's traps gone, so a signal there frees
 // the lock and ends merge; its enqueue is held again. The resolve of a conflict and the wait for its
-// head's CI run unheld too, as auto-merge is off by then.
+// head's CI run unheld too, as auto-merge is off by then. Each gh runs in a process group of its own, so a
+// terminal's Ctrl-C reaches merge alone and cuts neither the enqueue nor the call that stops the PR.
 func (m *mergeRun) queueBranch(ctx context.Context) (oid, landed, refusal, hold string, stop int) {
 	d := m.gateDeps(ctx)
+	d.Host = gh.Host{Group: true}
 	out := merge.QueueEnqueue(d, merge.QueueEnqueueIn{Repo: m.a.Repo, N: m.a.N, Head: m.head, Base: m.pr.Base, URL: m.a.URL,
 		Target: m.target, Only: m.a.Only, Upgrade: m.a.Upgrade, CISeconds: m.ciSeconds, Poll: m.poll, ReadWait: m.readWait},
 		m.queueSteps(ctx, d))
@@ -267,7 +270,7 @@ func (m *mergeRun) baseCI(ctx context.Context, old, head, left string) (bool, st
 	out := &baseCIOut{to: c.stdout}
 	wc := *c
 	wc.args, wc.stdout, wc.stderr = baseCIWaitArgs(w, left, env), out, out
-	wc.frame.dieFile, wc.frame.fieldsFile = "", ""
+	wc.kept = nil
 	catch := func(context.Context, func(), func(int)) (context.Context, func()) { return ctx, func() {} }
 	w.Exit = waitPrRun(&wc, env, catch, func(int) {})
 	w.Out = out.kept.String()

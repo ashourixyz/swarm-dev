@@ -9,7 +9,7 @@ import (
 // builderStateFrame is a frame whose STATE_DIR is state, AGENT_NAME_MAX 32, with extra on top.
 func builderStateFrame(dir, state string, extra ...string) []string {
 	return append([]string{"SWARMDEV_HOME=" + dir, "SWARMDEV_PROJECT=" + dir,
-		"SWARMDEV_BOARD=" + dir + "/docs", "SWARMDEV_DIE_FILE=", "SWARMDEV_FIELDS_FILE=",
+		"SWARMDEV_BOARD=" + dir + "/docs",
 		"SWARMDEV_STATE_DIR=" + state, "SWARMDEV_AGENT_NAME_MAX=32"}, extra...)
 }
 

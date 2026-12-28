@@ -10,7 +10,7 @@ import (
 // slug. Each says one line, writes nothing and exits as bash's arm did. Dropping a check, or swapping
 // the first two, goes red.
 func TestRestartRefusesBeforeAnyRead(t *testing.T) {
-	herdr := append(handoff("", ""), "HERDR_ENV=1")
+	herdr := append(handoff(), "HERDR_ENV=1")
 	// Written out here, not taken from restart.go, so a change there goes red.
 	noHerdr := "swarm: not running inside a herdr pane (HERDR_ENV != 1)\n"
 	oneSlug := "swarm: restart: takes one slug (swarm.sh restart <slug>)\n"
@@ -21,13 +21,13 @@ func TestRestartRefusesBeforeAnyRead(t *testing.T) {
 		code    int
 		stderr  string
 	}{
-		{"restart outside herdr", handoff("", ""), []string{"restart", "s1"}, 1, noHerdr},
-		{"restart outside herdr, no slug", handoff("", ""), []string{"restart"}, 1, noHerdr},
+		{"restart outside herdr", handoff(), []string{"restart", "s1"}, 1, noHerdr},
+		{"restart outside herdr, no slug", handoff(), []string{"restart"}, 1, noHerdr},
 		{"restart, no slug", herdr, []string{"restart"}, 1, oneSlug},
 		{"restart, two slugs", herdr, []string{"restart", "s1", "s2"}, 1, oneSlug},
-		{"_restart-check, no slug", handoff("", ""), []string{"_restart-check"}, exitUsage,
+		{"_restart-check, no slug", handoff(), []string{"_restart-check"}, exitUsage,
 			"swarm: _restart-check takes <slug>, and was given 0 argument(s)\n"},
-		{"_restart-check, two slugs", handoff("", ""), []string{"_restart-check", "s1", "s2"}, exitUsage,
+		{"_restart-check, two slugs", handoff(), []string{"_restart-check", "s1", "s2"}, exitUsage,
 			"swarm: _restart-check takes <slug>, and was given 2 argument(s)\n"},
 	} {
 		got := runFixture(t, c.environ, "", c.args...)

@@ -21,7 +21,7 @@ func TestOptimiseArguments(t *testing.T) {
 		t.Errorf("no arguments: %v %v, want none", picks, err)
 	}
 	for _, args := range [][]string{{"--file"}, {"--file", "0"}, {"--file", "1,x"}, {"--file", ""}, {"--since", "2026-12-01"}, {"--file", "1", "2"}} {
-		got := runFixture(t, handoff("", ""), "", append([]string{"optimise"}, args...)...)
+		got := runFixture(t, handoff(), "", append([]string{"optimise"}, args...)...)
 		if got.code != exitUsage || got.stdout != "" || len(got.writes) != 0 {
 			t.Errorf("optimise %q: code %d, stdout %q, writes %v; want %d and nothing", args, got.code, got.stdout, got.writes, exitUsage)
 		}
