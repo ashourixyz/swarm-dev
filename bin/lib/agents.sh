@@ -375,21 +375,6 @@ append_event() {
 # when no slug matches or two share the cut. The binary's _name-slug entry (cmd/swarm/names.go) decides.
 name_to_slug() { binary_run _name-slug "$1" "$2"; }
 
-# agent_fields <name> [slug] — the fields an incident or reap line on agent <name> carries, on one line
-# for append_event's tail: slug=<slug> role=<role>. A field it cannot know is left out, never empty.
-# [slug] is the slug when the call site has it; <name> - or empty is no agent, so only [slug] is given.
-# The binary's _agent-fields (cmd/swarm/close_records.go, internal/agentnames' Fields) reads the rest
-# from agents.tsv and the board.
-agent_fields() { binary_run _agent-fields "$@"; }
-
-# record_incident <name> <outcome> [slug] [key=value...] — record_event's incident line on agent <name>,
-# with agent_fields' slug= and role= in its tail, then any key=value fields given.
-record_incident() {
-  local kv=()
-  read -r -a kv <<< "$(agent_fields "$1" "${3:-}")"
-  record_event incident "$1" "$2" "${kv[@]+"${kv[@]}"}" "${@:4}"
-}
-
 # story_text <slug> — the story file on the board or, once a merge deleted it, its last version in
 # the board's git history; nothing when neither has it, or when git fails. The binary's _story-text
 # entry reads it (internal/storytext), bounding each git run.
@@ -496,12 +481,11 @@ pane_check() {
 
 # stop_kind <name> <target> — print pane_stop's api-error or model-error when <name>'s turn ended
 # (herdr says done or idle, though background shells it left open can keep its session busy) on that
-# `API Error` line; else print nothing and fail. api_stopped succeeds on either.
-# They only read, for next and tell; wait reads through pane_check, which logs the stop. The binary's
+# `API Error` line; else print nothing and fail.
+# It only reads, for next; wait reads through pane_check, which logs the stop. The binary's
 # _stop-kind entry (cmd/swarm/pane_check.go, internal/panecheck's StopKind) answers, reading herdr as
 # _pane-check does. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
 stop_kind() { ( binary_run _stop-kind "$1" "$2" ); }
-api_stopped() { stop_kind "$1" "$2" > /dev/null; }
 
 # between_turns <name> [<herdr status> [<session>]] — succeed when <name> is between turns, though
 # Claude Code may read its session busy: herdr's status for it (<herdr status>, else agent_status) is

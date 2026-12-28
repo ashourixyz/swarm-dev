@@ -80,7 +80,7 @@ func impossibleStoryWrite(c *call, w frontmatter.Writer, in leadblock.Impossible
 
 // impossibleStoryClose is close's ImpossibleStory: impossibleStoryWrite over close's writer, whose
 // lock's holder file names the close's command. A signal held through the write ends the close with 128+N once
-// the block is written (a closeArmError with no line, as the bridged arm's exit was), so it clears
+// the block is written (a closeArmError), so it clears
 // nothing.
 func impossibleStoryClose(c *call, w frontmatter.Writer, in leadblock.ImpossibleInput) error {
 	code, err := impossibleStoryWrite(c, w, in)

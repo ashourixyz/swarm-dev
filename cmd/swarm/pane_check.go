@@ -110,6 +110,43 @@ func paneCheckStopKind(c *call) int {
 	return paneCheckPrint(c, kind)
 }
 
+// paneCheckAPIStopped is api_stopped <name> <pane> for tell, its queue check and close: whether
+// panecheck's StopKind finds agent name's turn ended on an `API Error` line in pane, with any failure read
+// as not stopped, and no pane given read as none, with no herdr call. Each herdr call has paneCheckBound,
+// and bound, when over 0, is the whole read's: a read it cut is no stop. It runs under the call's context;
+// with none, a TERM, HUP or INT the process does not ignore kills the herdr call in flight with all it
+// started, then exits 128+N.
+func paneCheckAPIStopped(c *call, bound time.Duration, name, pane string) bool {
+	if pane == "" {
+		return false
+	}
+	run := *c
+	if run.ctx == nil {
+		ctx, stop := signalsWaitCatch(context.Background(), func() {}, os.Exit)
+		defer stop()
+		run.ctx = ctx
+	}
+	if bound > 0 {
+		ctx, cancel := context.WithTimeout(run.ctx, bound)
+		defer cancel()
+		run.ctx = ctx
+	}
+	d, err := paneCheckDeps(&run, os.LookupEnv)
+	return err == nil && d.StopKind(name, pane) != ""
+}
+
+// paneCheckIncident is record_incident <name> <outcome> [slug] for close and tell: an incident line on
+// agent name, with agent_fields' slug= and role=; slug is the slug when the caller has it. A line that
+// cannot be written never fails the caller, and a frame it cannot read is said on stderr.
+func paneCheckIncident(c *call, name, outcome, slug string) {
+	d, err := paneCheckDeps(c, os.LookupEnv)
+	if err != nil {
+		_, _ = fmt.Fprintln(c.stderr, "swarm: "+name+"'s incident was not logged: "+err.Error())
+		return
+	}
+	_ = d.Events.Append(d.Now(), waitIncident, name, outcome, strings.Fields(d.Fields.Fields(name, slug, false))...)
+}
+
 // paneCheckStop is the _pane-stop entry, a pane's text on stdin: it prints the stop its last turn ended
 // on (screen.Stop) as `<line>\t<kind>\t<prompt>\t<text>`, nothing for none, and exits 0.
 func paneCheckStop(c *call) int {

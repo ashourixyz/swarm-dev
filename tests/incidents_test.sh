@@ -13,7 +13,7 @@
 # escalate_ladder set. Then, with swarm.sh close run for real and gh a stub too, a close that ends a stuck builder's build with no open or
 # merged PR writes one idle-no-pr line (its waits none), and none for a stalled, paused, cleared-on-error or
 # impossible close or a build with an open PR. The close's and the login's lines carry the builder's
-# slug= and role= (agent_fields, whose cases come next: a review agent, a conductor, a retired -done2
+# slug= and role= (_agent-fields, whose cases come next: a review agent, a conductor, a retired -done2
 # name, a name with no agents.tsv line and one cut at 32 characters). With escalate_ladder set, a wait --stall that
 # steps a stalled builder up for real prints step-up's lines, then the longest-running line with its PID
 # warning, and one while another step-up holds the story's lock prints the busy line, then that line as read. Then flow's incidents section over
@@ -346,7 +346,7 @@ check "stall_reads with nothing running reads all 0" "$(reads none)" "bg=0 test=
 check "a stuck builder, waited on twice (nudged) and closed, writes one idle-no-pr line, the close's" "$(sites stuck)" \
   $'incident\ta\tidle-no-pr: closed (met) with no open or merged PR on story/a'
 check "the close's idle-no-pr line carries the story's slug and the builder's role" "$(incident_fields "${P}/.swarm/events.tsv")" "idle-no-pr role=code slug=a"
-# fields_for <name> [slug] — agent_fields over a fixture agents.tsv and a board holding stories b9 and 7-fix, with
+# fields_for <name> [slug] — the binary's _agent-fields over a fixture agents.tsv and a board holding stories b9 and 7-fix, with
 # build.sh's conductor_name loaded; fields_for --backlog prints the backlog conductor's name instead. It
 # runs the binary's _conductor, so it gets binary_run's frame.
 fields_for() (
@@ -356,7 +356,7 @@ fields_for() (
   # shellcheck source=bin/lib/build.sh
   source "${REPO}/bin/lib/build.sh"
   lib_frame
-  if [[ "$1" == --backlog ]]; then conductor_name backlog; else agent_fields "$@"; fi
+  if [[ "$1" == --backlog ]]; then conductor_name backlog; else binary_run _agent-fields "$@"; fi
 )
 mkdir -p "${ROOT}/p-fields/.swarm" "${ROOT}/p-fields/board/stories"; : > "${ROOT}/p-fields/board/stories/b9.md"; : > "${ROOT}/p-fields/board/stories/7-fix.md"
 cut32="a-story-slug-that-is-cut-at-32ch"  # 32 characters: agent_name's cut of a longer slug

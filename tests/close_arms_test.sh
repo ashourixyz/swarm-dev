@@ -2,7 +2,7 @@
 # close_arms_test.sh — the dispatch arms the Go close bridges for bash rules other epics own: each is one
 # call of its function, printing and exiting as it does, and none is logged: events.tsv gets only the
 # function's own lines. _impossible-story (listed 1 and 0) and _escalate-story (an escalate build, and another role), the
-# binary's entries now, which close runs in process, _held-story (paused, cleared-on-error), _review-pass (a pass and none) and _record-incident's [slug] for a name of AGENT_NAME_MAX characters or more.
+# binary's entries now, which close runs in process, _held-story (paused, cleared-on-error), and _review-pass (a pass and none).
 # herdr and gh are stubs on PATH.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -84,13 +84,6 @@ fresh
 mkdir -p "${P}/.swarm/reviews"; printf '%s\n' "head: h1" "" "## Findings" "" "none" > "${P}/.swarm/reviews/s1.md"
 check "_review-pass of a passed head exits 0 and logs nothing" "|0|1" "$(arm _review-pass s1 h1)|$(lines)"
 check "_review-pass of a head with no review exits 1 and logs nothing" "|1|1" "$(arm _review-pass s1 h2)|$(lines)"
-
-# _record-incident: a name of 33 characters gives no slug of its own, so [slug] carries slug=.
-long=review-a-slug-of-twenty-six-chars
-check "the name is 33 characters" 33 "${#long}"
-check "_record-incident with a slug prints nothing and exits 0" "|0" "$(arm _record-incident "${long}" "wait-timeout: quiet" a-slug-of-twenty-six-chars)"
-check "_record-incident with a slug writes one incident line carrying slug=" \
-  "2|incident|${long}|wait-timeout: quiet ~~ slug=a-slug-of-twenty-six-chars" "$(lines)|$(last)"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} check(s) failed"; exit 1; fi
 echo "all passed"

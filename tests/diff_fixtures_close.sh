@@ -203,10 +203,7 @@ fx_close_lead_hold() {
 # shows its turn ended with only its own swarm.sh watch live: between turns, so the close goes on.
 fx_close_conductor_between() {
   local sid=c1c1c1c1-0000-4000-8000-000000000001
-  cl_project; cl_conductor idle
-  perl -pi -e "s/\tconduct-ep\t(.*)\t-\$/\tconduct-ep\t\$1\t${sid}/" "${P}/.swarm/agents.tsv"
-  printf '#!/bin/sh\ncase "$*" in\n  --version) echo "2.1.296 (Claude Code)" ;;\n  "agents --json") echo %q ;;\n  *) exit 1 ;;\nesac\n' \
-    "[{\"sessionId\":\"${sid}\",\"status\":\"busy\"}]" > "${ROOT}/bin/claude"
+  cl_project; cl_conductor idle; cl_conductor_session
   mkdir -p "${ROOT}/claude-config/projects/proj"
   printf '%s\n' \
     '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"swarm.sh watch --epic ep","run_in_background":true}}]}}' \
@@ -219,6 +216,34 @@ fx_close_conductor_between() {
   FX_ENV+=("CLAUDE_PROJECTS_DIR=${ROOT}/claude-config/projects")
   cl_close conduct-ep; archive_plain
   FX_CALLS+=("herdr pane close w:20")
+}
+
+# cl_conductor_session — conduct-ep's Claude Code session on record, which Claude Code lists busy.
+cl_conductor_session() {
+  local sid=c1c1c1c1-0000-4000-8000-000000000001
+  perl -pi -e "s/\tconduct-ep\t(.*)\t-\$/\tconduct-ep\t\$1\t${sid}/" "${P}/.swarm/agents.tsv"
+  printf '#!/bin/sh\ncase "$*" in\n  --version) echo "2.1.296 (Claude Code)" ;;\n  "agents --json") echo %q ;;\n  *) exit 1 ;;\nesac\n' \
+    "[{\"sessionId\":\"${sid}\",\"status\":\"busy\"}]" > "${ROOT}/bin/claude"
+}
+
+# A conductor whose Claude Code session reads busy while its turn ended on an API error and herdr reads it
+# idle: stopped, so the close goes on.
+fx_close_conductor_api_stopped() {
+  cl_project; cl_conductor idle; cl_conductor_session
+  perl -0pi -e 's/^case "\$1 \$2" in\n/case "\$1 \$2" in\n  "agent read") echo "⏺ API Error: 529 Overloaded" ;;\n/m' "${ROOT}/herdr-stub"
+  cl_close conduct-ep
+  FX_CALLS+=("herdr agent read w:20" "herdr pane close w:20")
+}
+
+# A conductor whose session reads busy and that herdr does not list: no pane is read, and it is refused as
+# working. A base with the _api-stopped arm says bash's own `line <n>: 2: pane` of the missing pane on
+# stderr, which the command drops.
+# shellcheck disable=SC2016 # the inner bash expands its own arguments
+fx_close_conductor_unlisted() {
+  cl_project; cl_conductor idle; cl_conductor_session
+  echo "b1 w:21 working" > "${H}/agents"
+  FX_CMD=(bash -c 'set +e; { bash "$1" close conduct-ep 2>&1 >&3 | grep -v "^$1: line [0-9]*: 2: pane$" >&2; exit "${PIPESTATUS[0]}"; } 3>&1' _
+    "${TREE}/bin/swarm.sh")
 }
 
 # cl_body <name> — a body fixture's command, after its scene: on a tree with close's marker
