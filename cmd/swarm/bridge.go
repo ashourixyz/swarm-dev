@@ -27,7 +27,7 @@ import (
 // public command still in bash, as optimise --file drives board-pr, runs it the same way through swarm.
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
 // (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
-// and waits on (bridgeChild). wait --lead's detached starts are to go through bridgeStart too. The waiter
+// and waits on (bridgeChild). wait --lead's detached starts go through bridgeStart too. The waiter
 // that closes a finished pane starts through bridgeOrphan.
 //
 // This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile). It goes when
@@ -290,7 +290,8 @@ const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 // waits for it, so it leaves no zombie, and with d.exit keeps its exit code (bridgeExited).
 // With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
 // (bridgeNohup), or with the signals d.nohup leaves it; without, it holds the signals this process has.
-// It starts in d.dir, or in this process's folder when d.dir is empty.
+// It starts in d.dir, or in this process's folder when d.dir is empty. The call's bridgeBashPath names bash
+// by its path on PATH here too, as bridgeWire does.
 func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
 	if c.frame.home == "" {
 		return 0, errors.New(command + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
@@ -302,7 +303,11 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 		if d.nohup != "" {
 			form = d.nohup
 		}
-		cmd = exec.Command("sh", append([]string{"-c", form, "sh", "bash", script, command}, args...)...) // no-timeout: a detached run, which nothing waits on
+		bash := "bash"
+		if p, err := exec.LookPath(bash); c.bridgeBashPath && err == nil {
+			bash = p
+		}
+		cmd = exec.Command("sh", append([]string{"-c", form, "sh", bash, script, command}, args...)...) // no-timeout: a detached run, which nothing waits on
 	}
 	c.bridgeWire(cmd, nil)
 	// nil is /dev/null to exec.

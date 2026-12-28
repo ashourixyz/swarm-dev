@@ -208,8 +208,6 @@ _lead-rename	0	labelled and recorded the lead's workspace, or did nothing: not t
 _lead-rename	1	SWARMDEV_LEAD_DIR is unset; says so	cmd/swarm/lead_rename.go:leadRename	none
 _lead-rename	2	given an argument; says so	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
 _lead-rename	143	a TERM (129 a HUP, 130 an INT) ended it: herdr's group is killed, as within's was, and nothing is recorded	cmd/swarm/signals.go:signalsCatchOn	cmd/swarm/lead_rename_test.go
-_lead-starts	0	printed the start's record	bin/swarm.sh:main	tests/lead_starts_test.sh
-_lead-starts	1	an unknown kind (review-restart among them, which the binary runs in-process now) or a wrong count of arguments; says why	bin/lib/lifecycle.sh:lead_bridge_starts	tests/lead_starts_test.sh
 _main-key	0	printed the key a red main is logged under: the repo lower-cased, then the base	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
 _main-key	1	stdout could not take the key; says so	cmd/swarm/fix_reads.go:fixReadsPrint	none
 _main-key	2	not two arguments; says so	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
