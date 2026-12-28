@@ -16,7 +16,7 @@ const readOnlyHome = "../.."
 // lead allowed these by name on 2026-12-27 (board PR #2945). The list only shrinks: a name leaves it when
 // it gains its entry or is deleted, and frame-go-wire needs it empty.
 var readOnlyBashArms = []string{
-	"_api-stopped", "_board-rel", "_close-idle-start", "_epic-planned", "_lead-reads", "_lead-starts",
+	"_api-stopped", "_board-rel", "_close-idle-start", "_lead-reads", "_lead-starts",
 	"_mtime", "_name", "_next-reads", "_pane", "_record-incident", "_target", "_trusted",
 }
 

@@ -490,6 +490,9 @@ internal/stackparents/** cmd/swarm/stack_parents*.go	tests/fail_lines_test.sh te
 # status's Stacked lines in Go (internal/stacked's lines.go): nothing runs them yet, so their own Go test, over
 # testdata/lines/ that the bash recorded, is what tests them, and go-checks runs it. The Go row's tests are its floor.
 internal/stacked/lines*.go internal/stacked/testdata/lines/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The _restore entry (cmd/swarm/restore_run.go), which no command runs yet: restore_entry_test.sh drives the binary
+# with a stub claude. The Go row's tests are its floor. It comes before the next row, whose glob would take it.
+cmd/swarm/restore_run*.go	tests/restore_entry_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The restore wrapper's text and herdr's resume limits (internal/agentenv's restore.go, its recorded testdata) and
 # their entries, _resume-file and _resume-refusal (cmd/swarm/restore.go): resume_report_test.sh starts, restores
 # and upgrades agents through them, upgrade_test.sh reads the resume files an upgrade writes, and

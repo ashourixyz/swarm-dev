@@ -16,8 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/graph"
 )
 
 // compareTimeout bounds each bash run: the slowest, unblock on a Mac under load, takes minutes.
@@ -85,10 +87,8 @@ func TestBashCompare(t *testing.T) {
 	fixtures := filepath.Join(checkout, "tests", "diff_fixtures_unblock_scan.sh")
 	runBash(t, root, bashEnv(proj), "-c", `set -euo pipefail; source "$1"; unblock_scan_board "$2"`, "_", fixtures, proj)
 	swarm := filepath.Join(checkout, "bin", "swarm.sh")
-	planned := func(e string) (bool, error) {
-		return runBash(t, proj, bashEnv(proj), swarm, "_epic-planned", e) == "yes\n", nil
-	}
-	rows, err := Scan(Board{Reader: frontmatter.Reader{Store: store.Files{}, Board: proj + "/docs", ProjectDir: proj}, Planned: planned})
+	r := frontmatter.Reader{Store: store.Files{}, Board: proj + "/docs", ProjectDir: proj}
+	rows, err := Scan(Board{Reader: r, Planned: graph.Graph{Reader: r, Repo: git.Repo{}}.EpicPlanned})
 	if err != nil {
 		t.Fatal(err)
 	}
