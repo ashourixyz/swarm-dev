@@ -83,7 +83,7 @@ STUB
   chmod +x "${ROOT}/herdr-stub"
   FX_HERDR="${ROOT}/herdr-stub"; FX_EXPECT="${WB_DONE}"
   FX_CALLS=("herdr workspace list" "herdr pane list" "herdr workspace create")
-  if [[ -f "${TREE}/bin/ported/_epic-workspace" ]]; then
+  if tree_runs "${TREE}" _epic-workspace; then
     FX_ENV=("WB_BIN=$(wb_bin)" "WB_CASES=${ROOT}/cases")
     # shellcheck disable=SC2016 # the program expands WB_BIN
     FX_CMD=(bash -c 'wb_list() { "${WB_BIN}" _herdr-workspaces "$1" 30; }

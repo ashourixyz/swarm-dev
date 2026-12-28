@@ -4,7 +4,7 @@
 # each copy, a /bin/sh with a case arm each and nothing else, through fixtures of its own in copy a: a
 # swarm.sh command starts dozens of processes, and on a busy machine the time those take swings by
 # seconds, past any margin, while the probe's noise stays under the 100 ms floor.
-# (1) Two copies of one tree pass. (2) With a /bin/sleep longer than the margin seeded into b's probe
+# (1) Two copies of one tree pass, and a fixture's tree_runs reads each tree. (2) With a /bin/sleep longer than the margin seeded into b's probe
 # command one, the run fails that command and not command two. (3) With one extra external exec
 # (/usr/bin/true) in b's command one, where strace can count, b's row shows exactly one more process
 # start; where it cannot (no strace, or SPEED_RUN_STRACE naming none, checked on every machine), both
@@ -39,7 +39,7 @@ bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1));
 A="${ROOT}/a" B="${ROOT}/copies/b"
 for t in "${A}" "${B}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - tests/speed_run.sh tests/speed_list.txt tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - tests/speed_run.sh tests/swarm_commands.sh tests/speed_list.txt tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
   printf '%s\n' 'case "$1" in' '  one) ;;' '  two) ;;' 'esac' > "${t}/tests/speed_probe.sh"
 done
 cat > "${A}/tests/diff_fixtures_speedtest.sh" <<'FX'
@@ -53,6 +53,7 @@ fx_speedtest_hang() {
   FX_CMD=(perl -e '$p = fork; if (!$p) { setpgrp; exec "/bin/sh", "-c", "sleep 30; :", $ARGV[0] }
     $SIG{TERM} = sub { kill "KILL", -$p, $p; exit 143 }; waitpid $p, 0' "speed-run-hang-${SPEED_TEST_TAG}")
 }
+fx_speedtest_gate() { tree_runs "${TREE}" speedtest; FX_CMD=(/bin/sh "${TREE}/tests/speed_probe.sh" two); }
 fx_speedtest_broken() { false; FX_CMD=(/bin/sh "${TREE}/tests/speed_probe.sh" two); }
 FX
 printf '%s\n' speedtest_one speedtest_two > "${ROOT}/two.txt"
@@ -76,6 +77,13 @@ unseed() { printf '%s\n' 'case "$1" in' '  one) ;;' '  two) ;;' 'esac' > "${B}/t
 if run 0 --runs 3 --list "${ROOT}/two.txt" "${A}" "${B}" > "${ROOT}/why" \
   && [[ "$(row speedtest_one)" =~ ' ok'$ && "$(row speedtest_two)" =~ ' ok'$ ]]; then ok "two copies of one tree pass"
 else bad "two copies of one tree pass" "$(cat "${ROOT}/why")"; fi
+
+# A fixture picks what it runs by tree_runs: with that not loaded, its build stops here.
+mkdir -p "${A}/bin/ported" "${B}/bin/ported"; : > "${A}/bin/ported/speedtest"; : > "${B}/bin/ported/speedtest"
+printf '%s\n' speedtest_gate > "${ROOT}/gate.txt"
+run 0 --runs 1 --list "${ROOT}/gate.txt" "${A}" "${B}" > "${ROOT}/why" || true   # one run may pass the margin on a busy machine
+if [[ "$(row speedtest_gate)" =~ ' '(ok|SLOWER)$ ]]; then ok "a timed fixture's tree_runs reads its tree"
+else bad "a timed fixture's tree_runs reads its tree" "$(cat "${ROOT}/why")"; fi
 
 # (2) A 2-second /bin/sleep: past 20% of a command this cheap and past the 100 ms floor, and an
 # external sleep, which SWARM_SLEEP_SCALE does not shrink.

@@ -217,7 +217,7 @@ fx_codex_review_body() {
   { echo '#!/bin/bash'; printf 'printf "%%s\\n" "Review comment:" %q\n' "${CR_BODY_FINDING}"; } > "${ROOT}/body-bin/codex"
   chmod +x "${ROOT}/body-bin/codex"
   FX_CWD="${p}"; FX_CALLS=(); FX_EXPECT="${CR_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/codex-review" ]]; then
+  if ! tree_runs "${TREE}" codex-review; then
     FX_CMD=(echo "${CR_BODY_LINE}")
     return 0
   fi

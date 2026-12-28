@@ -234,7 +234,7 @@ fx_step_up_body() {
   FX_EXPECT="stepped up: s from sonnet to opus (code), in <root>/proj-wt/s"
   su_project; su_findings
   FX_CALLS=("${SU_START}")
-  if [[ ! -f "${TREE}/bin/ported/_step-up" ]]; then
+  if ! tree_runs "${TREE}" _step-up; then
     # shellcheck disable=SC2016 # the inner bash expands its own arguments
     FX_CMD=(bash -c '(bash "$@") 2> /dev/null; exit 0' _ "${TREE}/bin/swarm.sh" _step-up s findings-3 "${ROOT}/findings.md")
     return 0

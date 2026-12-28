@@ -104,7 +104,7 @@ fx_login_wait_bracket() { login_turn > "${ROOT}/log"; login_project "${ROOT}/pro
 fx_login_expired_body() {
   login_turn > "${ROOT}/log"; login_project "${ROOT}/projects"
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/_login-expired" ]]; then
+  if tree_runs "${TREE}" _login-expired; then
     # shellcheck disable=SC2016 # the inner bash expands $@
     FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _login-expired \
       "${P}/.swarm/agents.tsv" a "${ROOT}/projects")

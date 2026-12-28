@@ -153,7 +153,7 @@ fx_dataset_body() {
   FX_EXPECT="wrote 5 stories to <root>/proj/.swarm/dataset.jsonl"
   local args=("${P}/docs" "${P}/.swarm/agents.tsv" "${P}/.swarm/events.tsv" "${P}/.swarm/findings.tsv"
     "${ROOT}/claude-config/projects" "${P}/.swarm/sessions" "${P}/.swarm/dataset.jsonl")
-  if [[ -f "${TREE}/bin/ported/_dataset" ]]; then
+  if tree_runs "${TREE}" _dataset; then
     FX_CMD=(bash "${TREE}/bin/swarm.sh" _dataset "${args[@]}")
   else
     FX_CMD=(python3 "${TREE}/bin/lib/dataset.py" "${args[@]}")

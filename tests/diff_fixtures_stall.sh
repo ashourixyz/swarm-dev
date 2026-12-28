@@ -115,7 +115,7 @@ fx_stall_done2() {
 fx_stall_body() {
   diff_empty_project
   stall_fx_skipped s-a 35 > "${ROOT}/proj/.swarm/events.tsv"
-  if [[ -f "${TREE}/bin/ported/_stall" ]]; then
+  if tree_runs "${TREE}" _stall; then
     # shellcheck disable=SC2016 # the inner bash expands $1
     bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
     # shellcheck disable=SC2016 # the inner bash expands $1 and $2

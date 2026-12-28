@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # swarm_commands.sh — the one reader of the command names bin/swarm.sh runs, for the tests that check a
 # name against them: doc_check_test.sh, skill_test.sh, port_names_test.sh and events_test.sh; and for
-# tests/diff_run.sh, whose stage run skips the compare of a fixture whose command tree a lacks. Only they
-# and diff_run_skip_test.sh, which checks it, source it. A test takes the reach of each helper it names
+# tests/diff_run.sh, whose stage run skips the compare of a fixture whose command tree a lacks. It also has
+# tree_runs, by which a fixture picks what it runs, for diff_run.sh and speed_run.sh, which build the fixtures.
+# Only they and diff_run_skip_test.sh, which checks it, source it. A test takes the reach of each helper it names
 # (tests/port_tests_list_test.sh), so this reader in tests/test_helpers.sh, which every test sources,
 # would give every test text reach.
 #
@@ -81,4 +82,34 @@ swarm_commands_bash() {
     return 1
   fi
   printf '%s\n%s\n%s' "${arms}" "${early}" "${marks}" | grep -v '^$' | LC_ALL=C sort -u
+}
+
+# tree_names <tree> — each name the tree's binary runs, one a line, as its _commands entry prints them. The
+# binary is the one a body fixture runs (nxf_bin): the tree's own for a git checkout, else SWARMDEV_BIN's
+# when it is set. It prints nothing for a tree with no binary or one from before _commands, whose markers
+# tree_runs reads. A tree whose source has _commands and gives no name stops the run, exit 2: read as a tree
+# that runs nothing, each body fixture would run nothing on it and could still compare the same.
+tree_names() {
+  local bin="" list="" drop=()
+  [[ ! -e "$1/.git" ]] || drop=(-u SWARMDEV_BIN)
+  if [[ -f "$1/bin/lib/binary.sh" ]]; then
+    # shellcheck disable=SC2016 # the child bash expands $1
+    bin="$(env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "$1" 2>/dev/null)" || bin=""
+  fi
+  [[ -z "${bin}" || "${bin}" == */* ]] || bin="./${bin}"   # never a PATH lookup, as binary_exe
+  [[ -z "${bin}" ]] || list="$("${bin}" _commands 2>/dev/null)" || list=""
+  [[ -n "${list}" || ! -f "$1/cmd/swarm/commands.go" ]] || { echo "BUILD-FAIL tree $1: its binary's _commands gave no name" >&2; exit 2; }
+  printf '%s\n' "${list}"
+}
+
+# tree_runs <tree> <name> — whether <tree>, TREE_A or TREE_B, runs <name> in its binary: the binary lists it in
+# _commands, or the tree has its marker, bin/ported/<name>, as a tree from before _commands does. A fixture
+# (tests/diff_fixtures_*.sh) picks what it runs by it, and "a tree with bin/ported/<name>" in a fixture's
+# comment means a tree this is true for. It is here and not in diff_run.sh because speed_run.sh builds the
+# fixtures too, and sourcing diff_run.sh would start a run. Whatever builds fixtures sources this file and sets TREE_A, TREE_B,
+# and NAMES_A and NAMES_B to tree_names' answer for each, once the two trees' binaries are built.
+tree_runs() {
+  local list="${NAMES_B}"
+  [[ "$1" != "${TREE_A}" ]] || list="${NAMES_A}"
+  [[ $'\n'"${list}"$'\n' == *$'\n'"$2"$'\n'* ]] || [[ -f "$1/bin/ported/$2" ]]
 }

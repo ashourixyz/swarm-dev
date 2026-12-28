@@ -66,7 +66,7 @@ fx_refs_body() {
   git clone -q --no-local --single-branch --branch main "${origin}" "${p}"
   git clone -q --no-local "${origin}" "${lost}"; git -C "${lost}" remote set-url origin "${ROOT}/gone.git"
   FX_CALLS=(); FX_EXPECT="${RF_DONE}"
-  if [[ -f "${TREE}/bin/ported/_fetch-branch" && -f "${TREE}/bin/ported/_ref-in" ]]; then
+  if tree_runs "${TREE}" _fetch-branch && tree_runs "${TREE}" _ref-in; then
     bin="$(rf_bin)"
     FX_ENV=("RF_BIN=${bin}")
     # shellcheck disable=SC2016 # the program expands RF_BIN

@@ -151,7 +151,7 @@ fx_bg_running_sign_cap() {
 fx_bg_running_body() {
   bg_scene
   bg_log "$(bg_call t2 200 'swarm.sh watch --epic e1')" "$(bg_launch t2 b2 200)"
-  if [[ -f "${TREE}/bin/ported/_bg-running" ]]; then
+  if tree_runs "${TREE}" _bg-running; then
     FX_CMD=(bash -c '"$@" > /dev/null 2>&1; exit 0' _ bash "${TREE}/bin/swarm.sh" _bg-running \
       "${SCENE_PROJ}/.swarm/agents.tsv" bg "${ROOT}/s/projects" 30)
   else

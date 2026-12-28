@@ -101,7 +101,7 @@ fx_lead_label_body() {
   leadlabel_env
   FX_EXPECT="${LEADLABEL_DONE}"
   FX_CALLS=("${LEADLABEL_WS}" "${LEADLABEL_TAB}")
-  if [[ -f "${TREE}/bin/ported/_lead-rename" ]]; then
+  if tree_runs "${TREE}" _lead-rename; then
     FX_ENV+=("LEADLABEL_BIN=$(moved_bin)" "SWARMDEV_HOME=${TREE}")
     # shellcheck disable=SC2016 # the program expands its own names
     c='leadlabel_label() { SWARMDEV_PROJECT="$1" SWARMDEV_BOARD="$1/docs" SWARMDEV_LEAD_DIR="$1/.swarm/lead" "${LEADLABEL_BIN}" _lead-rename; }'

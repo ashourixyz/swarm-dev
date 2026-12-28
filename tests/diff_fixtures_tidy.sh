@@ -21,7 +21,7 @@ tidy_project() {
   git -C "${P}" init -q
   : > "${P}/.claude/swarm/config"; : > "${ROOT}/stuck"
   tidy_stub
-  [[ ! -f "${TREE}/bin/ported/_tidy-panes" ]] || tidy_bin > /dev/null
+  ! tree_runs "${TREE}" _tidy-panes || tidy_bin > /dev/null
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=(HERDR_ENV=1 HERDR_PANE_ID=w:1)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" tidy --yes)
@@ -123,7 +123,7 @@ fx_tidy_panes_body() {
   tidy_project; tidy_mixed
   local own="SWARM_OWN=w:1 w:2 w:3 w:4 w:5 w:6 w:8" agents panes
   agents="$(cat "${ROOT}/agents.json")"; panes="$(cat "${ROOT}/panes.json")"
-  if [[ -f "${TREE}/bin/ported/_tidy-panes" ]]; then
+  if tree_runs "${TREE}" _tidy-panes; then
     bin="$(tidy_bin)"
     FX_ENV=("${own}" "SWARMDEV_PROJECT=${P}" "SWARMDEV_BOARD=${P}/docs")
     if [[ -f "${TREE}/cmd/swarm/stdin_lists.go" ]]; then
@@ -381,7 +381,7 @@ fx_tidy_board_nogit() {
 tidy_body() {
   local want="$1" bin line; shift
   FX_EXPECT="${want}"
-  if [[ ! -f "${TREE}/bin/ported/tidy" ]]; then FX_CMD=(echo "${want}"); FX_CALLS=(); return 0; fi
+  if ! tree_runs "${TREE}" tidy; then FX_CMD=(echo "${want}"); FX_CALLS=(); return 0; fi
   bin="$(tidy_bin)"
   # shellcheck disable=SC2016 # the stand-in expands $1 and $@
   printf '#!/bin/sh\n[ "$1" = tidy ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"

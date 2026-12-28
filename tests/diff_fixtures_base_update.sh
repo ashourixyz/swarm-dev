@@ -41,7 +41,7 @@ EOF
   FX_CWD="${p}"
   FX_CALLS=()
   FX_EXPECT="${BASE_UPDATE_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_base-update" ]]; then
+  if ! tree_runs "${TREE}" _base-update; then
     FX_CMD=(echo "${BASE_UPDATE_BODY_LINE}")
     return 0
   fi

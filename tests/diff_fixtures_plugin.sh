@@ -74,7 +74,7 @@ fx_reader_plugin_merge_unreadable() { reader_plugin_merge https://github.com/o/r
 fx_reader_plugin_body() {
   local p
   diff_empty_project
-  if [[ ! -f "${TREE}/bin/ported/_reader" ]]; then FX_CMD=(true); return 0; fi
+  if ! tree_runs "${TREE}" _reader; then FX_CMD=(true); return 0; fi
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")
   # shellcheck disable=SC2016 # the inner bash expands $1 and out

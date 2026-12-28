@@ -179,7 +179,7 @@ fx_retro_body() {
   FX_ENV=(TZ=UTC "SWARM_DASH_NOW=${RL_NOW}" "SWARMDEV_BIN=$(rc_bin)")
   FX_CALLS=()
   FX_EXPECT="retro since v0.1.0: from ${RL_TAG_DATE%%T*}, the day of its commit"
-  if [[ -f "${TREE}/bin/ported/retro" ]]; then
+  if tree_runs "${TREE}" retro; then
     rc_frame "${ROOT}/plugin/bin/swarm.sh" "${args[@]}"
     # shellcheck disable=SC2016 # the inner bash expands its own arguments
     FX_CMD=(bash -c 'PATH="$1${PATH:+:${PATH}}" exec "${@:2}"' _ "${ROOT}/plugin/bin/gh-shim" "$(rc_bin)" "${args[@]}")
