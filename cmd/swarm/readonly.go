@@ -24,7 +24,6 @@ var readOnly = []string{
 	"_conductor",
 	"_declines",
 	"_dropped-lines",
-	"_epic-planned",
 	"_finished",
 	"_fix-main",
 	"_goal-entry",

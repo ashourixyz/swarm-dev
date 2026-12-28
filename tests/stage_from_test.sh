@@ -41,7 +41,7 @@ refuses() {
   else ok "${name}"; fi
 }
 
-prints "the repo's scripts/stage-from.txt reads as 3 v0.47.2" "3 v0.47.2"
+prints "the repo's scripts/stage-from.txt reads as 4 v0.49.1" "4 v0.49.1"
 printf '3 v0.47.2\n' > "${ROOT}/same.txt"
 prints "the same line handed by --file reads as 3 v0.47.2" "3 v0.47.2" --file "${ROOT}/same.txt"
 prints "a typed 2 v0.45.0 passes through unchanged" "2 v0.45.0" 2 v0.45.0
