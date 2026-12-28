@@ -279,13 +279,12 @@ func readFrame(environ []string) frame {
 }
 
 // frameFill is f with values, by their SWARMDEV_ names, over what the environment gave. The names values
-// may leave out, the settings', the die and fields files' and the backlog conductor's, go first, so none
-// a parent run left stays.
+// may leave out, the settings' and the backlog conductor's, go first, so none a parent run left stays.
 func (f frame) frameFill(values map[string]string) frame {
 	env := maps.Clone(f.env)
 	maps.DeleteFunc(env, func(name, _ string) bool {
 		return strings.HasPrefix(name, envCfgPrefix) || strings.HasPrefix(name, envSrcPrefix) ||
-			name == envDieFile || name == envFieldsFile || name == frameEnvBacklogConductor
+			name == frameEnvBacklogConductor
 	})
 	maps.Copy(env, values)
 	return frameOf(env)

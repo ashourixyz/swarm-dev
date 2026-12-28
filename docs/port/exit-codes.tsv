@@ -10,7 +10,7 @@
 # returned by: file:function. For a hook script or the gh shim: the script's own literal exits; the gh shim passes gh's own code through.
 # pinned by: tests/*_test.sh that run the command and assert its exit status on that path (a test that checks only the message does not count), or `none`. A row with several sites is pinned
 # when a test asserts some of them, not necessarily all.
-(other)	0	a known command ran and finished	bin/swarm.sh:main	none
+(other)	0	a known command ran and finished	cmd/swarm/main.go:run	none
 (other)	1	an entry that needs the frame has none it may run in: no project, a bad setting or sleep scale, no plugin root, or the checkout the tests run from, handed over too; says why (wait-pr and dropped-lines exit 2)	cmd/swarm/main.go:mainFrame	cmd/swarm/main_test.go
 (other)	2	no command or an unknown one; prints the usage	cmd/swarm/usage.go:usagePrint	tests/binary_dispatch_test.sh,cmd/swarm/usage_test.go
 (other)	143	a TERM (129 a HUP, 130 an INT) to a logged command that arms no stop of its own: it and every process under it end, and its events line says interrupted	cmd/swarm/signals.go:frameStop	tests/events_test.sh,cmd/swarm/main_test.go
@@ -200,10 +200,6 @@ _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	n
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-reads	0	printed the reads' records	bin/swarm.sh:dispatch	tests/lead_reads_test.sh
 _lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor, claude agents --json, herdr pane process-info) or ran past its bound; says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
-_lead-rename	0	labelled and recorded the lead's workspace, or did nothing: not this project's lead, no list from herdr, a call cut short, or a SWARM_LEAD_HERDR_WAIT that is no number, which it says	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
-_lead-rename	1	SWARMDEV_LEAD_DIR is unset; says so	cmd/swarm/lead_rename.go:leadRename	none
-_lead-rename	2	given an argument; says so	cmd/swarm/lead_rename.go:leadRename	cmd/swarm/lead_rename_test.go
-_lead-rename	143	a TERM (129 a HUP, 130 an INT) ended it: herdr's group is killed, as within's was, and nothing is recorded	cmd/swarm/signals.go:signalsCatchOn	cmd/swarm/lead_rename_test.go
 _main-key	0	printed the key a red main is logged under: the repo lower-cased, then the base	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
 _main-key	1	stdout could not take the key; says so	cmd/swarm/fix_reads.go:fixReadsPrint	none
 _main-key	2	not two arguments; says so	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go

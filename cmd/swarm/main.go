@@ -17,8 +17,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/closeagent"
+	"github.com/redscaresu/swarm-dev/internal/cmdevent"
+	"github.com/redscaresu/swarm-dev/internal/events"
 	framebuild "github.com/redscaresu/swarm-dev/internal/frame"
 	"github.com/redscaresu/swarm-dev/internal/framefields"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/runtimes"
 )
@@ -28,6 +32,11 @@ const exitUsage = 2
 
 func main() {
 	args := os.Args[1:]
+	// Read before mainGhEnv sets it: one already set says another swarm.sh runs this one, such as the
+	// upgrade a release's merge runs for each project with agents.
+	nested := os.Getenv(agentenv.SwarmGhVia) != ""
+	dispatched := os.Getenv(envDispatched) == "1"
+	_ = os.Unsetenv(envDispatched) // nothing this run starts is the command: it fails only for a name no system takes
 	c := &call{
 		stdin:      os.Stdin,
 		stdout:     os.Stdout,
@@ -40,6 +49,16 @@ func main() {
 		os.Exit(code)
 	}
 	mainGhEnv(args, c.frame)
+	// Before the label and the log, as a project found from a subdirectory is that subdirectory, and a
+	// refused init must write nothing there.
+	if len(args) > 0 && args[0] == initEntry && c.frame.project != "" {
+		if code := initCheck(c); code != 0 {
+			os.Exit(code)
+		}
+	}
+	if !nested && !leadRenameDropped(c.store) {
+		leadRename(c, args, git.Repo{}, os.Exit)
+	}
 	os.Exit(run(entries, args, c))
 }
 
@@ -68,7 +87,7 @@ func mainFrame(table map[string]entry, args []string, c *call) int {
 // environment and the plugin root in envHome, with load_config's warnings on stderr. The error is die's
 // message.
 func mainBuild(name string, c *call) error {
-	// Nothing a parent left of its own frame reaches this one, its die file included.
+	// Nothing a parent left of its own frame reaches this one.
 	c.frame = c.frame.frameFill(nil)
 	if c.frame.home == "" {
 		return errors.New(envHome + " is not set, so the plugin's folder is not known: run " + name + " through bin/swarm.sh")
@@ -116,7 +135,8 @@ func mainFrameExit(name string) int {
 // run runs the entry of table that args[0] names, with the rest of args as its arguments, and returns
 // its exit code. A name with no entry, and no name, print the usage and exit exitUsage.
 // c's frame is ready: main makes it first (mainFrame). A timed entry's run that exits 0 logs its
-// run-times row (mainTimed).
+// run-times row (mainTimed). The command swarm.sh dispatched logs its events.tsv line (mainLogged),
+// unless cmdevent.Logged says it gets none.
 func run(table map[string]entry, args []string, c *call) int {
 	name := ""
 	if len(args) > 0 {

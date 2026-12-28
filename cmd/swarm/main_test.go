@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/closeagent"
 	"github.com/redscaresu/swarm-dev/internal/config"
 )
 

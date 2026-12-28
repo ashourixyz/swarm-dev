@@ -119,7 +119,7 @@ func TestFixtureBuildsTheFrame(t *testing.T) {
 		t.Setenv(name, os.Getenv(name)) // mainGhEnv sets them in this process: the test's end puts them back
 	}
 	t.Setenv("SWARM_SLEEP_SCALE", "")
-	env := slices.DeleteFunc(handoff(root+"/parent-die", root+"/parent-fields"), func(kv string) bool { return strings.HasPrefix(kv, envProject+"=") })
+	env := slices.DeleteFunc(handoff(), func(kv string) bool { return strings.HasPrefix(kv, envProject+"=") })
 	var stderr bytes.Buffer
 	c := &call{stderr: &stderr, store: store.Files{}, frame: readFrame(append(env, "HOME="+root, "SWARM_PROJECT="+root+"/repo"))}
 	if code := mainFrame(entries, []string{"wrapper-fixture"}, c); code != 0 || stderr.String() != "" {
@@ -131,9 +131,9 @@ func TestFixtureBuildsTheFrame(t *testing.T) {
 	if f.home != "/plugin" || f.project != root+"/repo" || f.board != root+"/repo/board" || state != root+"/repo/.swarm/state" || err != nil {
 		t.Errorf("the built frame: home %q, project %q, board %q, state dir %q (%v); want /plugin and %s/repo's", f.home, f.project, f.board, state, err, root)
 	}
-	if f.dieFile != "" || f.fieldsFile != "" || f.backlogSet || f.setting("zz_new_key") != "" || f.setting("merge") != "agent" {
-		t.Errorf("the built frame keeps a parent's value: die file %q, fields file %q, backlog name set %v, zz_new_key %q, merge %q",
-			f.dieFile, f.fieldsFile, f.backlogSet, f.setting("zz_new_key"), f.setting("merge"))
+	if f.backlogSet || f.setting("zz_new_key") != "" || f.setting("merge") != "agent" {
+		t.Errorf("the built frame keeps a parent's value: backlog name set %v, zz_new_key %q, merge %q",
+			f.backlogSet, f.setting("zz_new_key"), f.setting("merge"))
 	}
 	const ghLog = "SWARM_GH_LOG"
 	if want := root + "/repo/.swarm/gh-calls.tsv"; f.env[ghLog] != want || os.Getenv(ghLog) != want {

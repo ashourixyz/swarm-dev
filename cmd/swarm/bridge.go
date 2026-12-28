@@ -293,7 +293,8 @@ const bridgeJob = `trap '' INT QUIT; exec "$@"`
 // cannot start, and then nothing runs. With d.group it is its group's id. A goroutine of its own
 // waits for it, so it leaves no zombie, and with d.exit keeps its exit code (bridgeExited).
 // With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
-// (bridgeNohup), or with the signals d.nohup leaves it; without, it holds the signals this process has.
+// (bridgeNohup), or with the signals d.nohup leaves it. With d.group alone it holds the signals this process
+// has, and with neither it has INT and QUIT ignored (bridgeJob).
 // It starts in d.dir, or in this process's folder when d.dir is empty. The call's bridgeBashPath names bash
 // by its path on PATH here too, as bridgeWire does.
 func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
@@ -302,11 +303,16 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 	}
 	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
 	cmd := exec.Command("bash", append([]string{script, command}, args...)...)
-	if d.session {
-		form := bridgeNohup
-		if d.nohup != "" {
-			form = d.nohup
-		}
+	form := ""
+	switch {
+	case d.session && d.nohup != "":
+		form = d.nohup
+	case d.session:
+		form = bridgeNohup
+	case !d.group:
+		form = bridgeJob
+	}
+	if form != "" {
 		bash := "bash"
 		if p, err := exec.LookPath(bash); c.bridgeBashPath && err == nil {
 			bash = p
