@@ -320,7 +320,7 @@ func TestParseKeysOrder(t *testing.T) {
 	}
 }
 
-// If the setting files' reader stops refusing a bad file, or reads one other than load_settings did,
+// If the setting files' reader stops refusing a bad file, or reads one other than bash's load_settings did,
 // this goes red naming the case.
 func TestParseKeys(t *testing.T) {
 	good := "default: on\ncheck: one of off on\nrow: | `a` | `on` | x |\n"
