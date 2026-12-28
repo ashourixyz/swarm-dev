@@ -122,7 +122,7 @@ func TestResumeDirSpelling(t *testing.T) {
 func TestResumeForms(t *testing.T) {
 	for name, start := range map[string]string{
 		"python3's":    "python3\n-I\n{dir}/s0.py\n",
-		"the binary's": "/plug/swarm\n_restore\n{dir}/s0.restore\n",
+		"the binary's": "env\n/plug/swarm\n_restore\n{dir}/s0.restore\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newScene(t, agentsTSV("code a claude s0"), "a\tw:a\tcode\told\n", herdrList("a w:a -"),
@@ -145,8 +145,8 @@ func TestResumeShape(t *testing.T) {
 		"a bad session":  "python3\n-I\n{dir}/s0.py\nclaude\n--resume\ns 1\n",
 		"too short":      "python3\n-I\n{dir}/s0.py\nclaude\n--resume\n",
 
-		"the binary's form, a data file elsewhere": "/plug/swarm\n_restore\n/elsewhere/s0.restore\nclaude\n--resume\ns1\n",
-		"the binary's form, a slash in the id":     "/plug/swarm\n_restore\n{dir}/s0.restore\nclaude\n--resume\ns/1\n",
+		"the binary's form, a data file elsewhere": "env\n/plug/swarm\n_restore\n/elsewhere/s0.restore\nclaude\n--resume\ns1\n",
+		"the binary's form, a slash in the id":     "env\n/plug/swarm\n_restore\n{dir}/s0.restore\nclaude\n--resume\ns/1\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newScene(t, agentsTSV("code a claude s0"), "a\tw:a\tcode\told\n", herdrList("a w:a -"),

@@ -30,11 +30,11 @@ func init() {
 // restoreFileCmd is the _resume-file entry, which bash's resume_file runs as `binary_run _resume-file
 // <name> <session> <names> <gh-log> <arg>...`: what herdr runs to resume agent <name>, Claude session
 // <session>, after a restart. In the frame's RESUME_DIR, made as mkdir -p makes it, it writes
-// <session>.argv, the resume command <arg>... one argument a line, and <session>.py, the restore
-// wrapper that command starts with (start.WriteResume: agentenv's RestoreText, with <names>, <gh-log>
-// as gh-shim's log, the frame's project, AGENT_SHELL and gh-shim under its home), each 0600 whatever
-// the umask. A file it cannot write dies with 1, after the os error's line, naming the agent
-// and the folder as bash's resume_file did. Fewer than five arguments, or a session that is empty or
+// <session>.argv, the resume command <arg>... one argument a line, and <session>.restore, the data
+// that command reads (start.WriteResume: agentenv's RestoreData, with <names>, <gh-log> as gh-shim's
+// log, the frame's project, AGENT_SHELL and gh-shim under its home), each 0600 whatever the umask. It
+// writes <arg>... as given, so the caller names the binary and the data file. A file it cannot write
+// dies with 1, after the os error's line, naming the agent and the folder. Fewer than five arguments, or a session that is empty or
 // holds a /, which would put its files outside RESUME_DIR, dies with exitUsage before anything is made.
 func restoreFileCmd(c *call) int {
 	if n := len(c.args); n < restoreFileArgs {
@@ -60,7 +60,7 @@ func restoreFileCmd(c *call) int {
 		Shell: shell, GhShim: c.frame.home + "/bin/gh-shim", Argv: argv}
 	if err := start.WriteResume(c.store, lists, f); err != nil {
 		_, _ = fmt.Fprintln(c.stderr, "swarm: "+err.Error())
-		return c.die(1, name+": could not write its restore wrapper in "+dir)
+		return c.die(1, name+": could not write its resume files in "+dir)
 	}
 	return 0
 }

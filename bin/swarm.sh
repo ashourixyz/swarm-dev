@@ -428,11 +428,8 @@ dispatch() {
     return
   fi
   case "${cmd}" in
-    # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
-    # findings_goal and record_incident it ran bare, under set -e.
+    # tell's _findings-goal (cmd/swarm/tell.go), which its bash ran bare, under set -e.
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
-    _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
-    _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
     # reconcile's (cmd/swarm/reconcile_arms.go): it runs bare, as its bash caller ran it, with no stdin.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug

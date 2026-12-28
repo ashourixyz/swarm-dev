@@ -87,6 +87,10 @@ check "each restart's PATH starts at this version's bin, both older versions' ro
   "$(has "export PATH=$(printf %q "${REPO}/bin"):" "$(cat "${H}/launch-w:b1")")|$(grep -c 'old/0.21.0' "${H}/launch-w:b1" || true)|$(grep -cF "${PRE}" "${H}/launch-w:b1" || true)|$(grep -c "${H}/shared" "${H}/launch-w:b1" || true)"
 check "the resume command is this version's, with --resume" "yes" \
   "$(has $'claude\n--resume\ns1\n--model' "$(cat "${CLAUDE_CONFIG_DIR}/swarm-dev/resume/s1.argv")")"
+RS="${CLAUDE_CONFIG_DIR}/swarm-dev/resume"
+check "that command starts the running binary's _restore over s1.restore, a 0600 file, with no .py beside it" "env|yes|_restore ${RS}/s1.restore claude|s1.restore|no" \
+  "$(head -1 "${RS}/s1.argv")|$([[ "$(sed -n 2p "${RS}/s1.argv")" -ef "${SWARMDEV_BIN}" ]] && echo yes || echo no)|$(sed -n '3,5p' "${RS}/s1.argv" | paste -sd' ' -)|$(
+  find "${RS}" -name 's1.restore' -perm 600 -exec basename {} \;)|$([[ -e "${RS}/s1.py" ]] && echo yes || echo no)"
 check "herdr gets each restarted agent's resume command, as at its start" "yes" \
   "$(has "pane report-agent w:b1 --source swarm --agent claude --state idle --seq" "$(calls 'pane report-agent w:b1')")"
 check "and that command resumes its session with its flags" "yes" \
@@ -425,6 +429,8 @@ check "it says where the session came from, and b1 moved" "yes|yes" \
   "$(has 'b1: herdr lists no session for it; resuming s7, which a /clear moved agents.tsv'"'"'s s0 to' "$(cat "${H}/out")")|$(has "b1: 0.21.0 -> ${NEW}" "$(cat "${H}/out")")"
 check "the report to herdr carries s7, s0.argv (the file the hooks move) says s7, and no s7.argv is made" "yes|yes|no" \
   "$(has "--agent-session-id s7 -- <starter> claude --resume s7 --model sonnet" "$(reported w:b1)")|$(has $'claude\n--resume\ns7\n--model' "$(cat "${RD}/s0.argv")")|$([[ -e "${RD}/s7.argv" ]] && echo yes || echo no)"
+check "s0.argv, an old python3 command until now, is rewritten in the binary's form" "_restore ${RD}/s0.restore claude --resume s7" \
+  "$(sed -n '3,7p' "${RD}/s0.argv" | paste -sd' ' -)"
 ran="$(restored s0)"
 check "run as herdr would, s0.argv's command resumes s7 and still names s0.argv as its own" "yes|yes" \
   "$(has 'claude --resume s7 --model sonnet' "${ran}")|$(has "|SWARM_RESUME=${RD}/s0.argv|" "${ran}")"

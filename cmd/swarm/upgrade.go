@@ -133,6 +133,7 @@ type upgradeWire struct {
 	c                                   *call
 	env                                 upgradeEnv
 	stateDir, resume, versions, backlog string
+	binary                              string // the running swarm binary, which each agent's resume command starts
 	bound                               time.Duration
 	lock                                pidlock.Deps
 	lists                               agentenv.Lists
@@ -171,6 +172,9 @@ func newUpgradeWire(c *call, env upgradeEnv) (*upgradeWire, error) {
 		return nil, err
 	}
 	if w.versions, err = c.frame.versionsDir(); err != nil {
+		return nil, err
+	}
+	if w.binary, err = os.Executable(); err != nil {
 		return nil, err
 	}
 	if w.lists, err = agentenv.Load(); err != nil {
@@ -768,7 +772,7 @@ func (w *upgradeWire) roundDeps(p upgraderun.Plan) upgrade.RoundDeps {
 func (w *upgradeWire) oneDeps(p upgraderun.Plan) upgradeone.Deps {
 	c, h := w.c, w.h()
 	return upgradeone.Deps{
-		Store: c.store, AgentsLog: c.frame.agentsLog, ResumeDir: w.resume, VersionsDir: w.versions, Home: c.frame.home,
+		Store: c.store, AgentsLog: c.frame.agentsLog, ResumeDir: w.resume, Binary: w.binary, VersionsDir: w.versions, Home: c.frame.home,
 		AgentEnv: c.frame.setting(upgradeWireAgentEnvKey), Halt: time.UnixMilli(p.End + w.env.stopMsValue()), Stderr: c.stderr,
 		Now: clock.Real, Nap: w.nap, Scaled: clock.Scaled,
 		List: func() ([]byte, error) {
@@ -871,7 +875,7 @@ func (w *upgradeWire) path() string {
 	})
 }
 
-// resumeFile is resume_file, start.WriteResume in process: <key>.argv and <key>.py in RESUME_DIR.
+// resumeFile is resume_file, start.WriteResume in process: <key>.argv and <key>.restore in RESUME_DIR.
 func (w *upgradeWire) resumeFile(name, key, names string, argv []string) error {
 	c := w.c
 	shell, err := c.frame.agentShell()
@@ -882,7 +886,7 @@ func (w *upgradeWire) resumeFile(name, key, names string, argv []string) error {
 		Project: c.frame.project, Shell: shell, GhShim: c.frame.home + "/bin/gh-shim", Argv: argv}
 	if err := start.WriteResume(c.store, w.lists, f); err != nil {
 		_, _ = fmt.Fprintln(c.stderr, "swarm: "+err.Error())
-		return errors.New(name + ": could not write its restore wrapper in " + w.resume)
+		return errors.New(name + ": could not write its resume files in " + w.resume)
 	}
 	return nil
 }

@@ -5,8 +5,9 @@
 # place), `herdr pane report-agent <pane> --source swarm --agent claude --state idle --seq <now>
 # --agent-session-id <session> -- <starter> claude --resume <session>` carries every flag of its launch
 # line, --session-id as --resume, with --settings JSON a real encoder wrote (a json.py where swarm.sh
-# runs changes nothing). <starter> is whatever words come before claude: the checks run the stored
-# command, whatever program it names, and read what the run does. The file the starter reads and the
+# runs changes nothing). <starter> is `env <the swarm binary> _restore <session>.restore`, with no python3 and
+# no .py written: one check reads it, and the rest run the stored command, whatever it names, and read
+# what the run does. The file the starter reads and the
 # .argv are the session's own, outside the project, so a project path with ", \ or ' starts as any other
 # and a start refused for a busy name changes no agent's files. Run as herdr would after a restart,
 # that command starts claude with those flags in the allowlisted environment (the story's names kept,
@@ -81,7 +82,8 @@ case "$1 $2" in
   "agent list")     awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
                          { printf "%s{\"name\":\"%s\",\"pane_id\":\"%s\",\"agent_status\":\"%s\"%s}", (NR > 1 ? "," : ""), $1, $2, $3, ($4 == "" ? "" : ",\"agent_session\":{\"value\":\"" $4 "\"}") }
                          END { print "]}}" }' "$R/agents" 2>/dev/null || echo '{"result":{"agents":[]}}' ;;
-  "pane report-agent") [[ ! -e "$R/reportfail" ]] || { echo '{"error":{"code":"invalid_resume_argv"}}'; exit 1; }
+  "pane report-agent") while [[ $# -gt 0 && "$1" != -- ]]; do shift; done   # herdr takes no path as the command's first word
+                    [[ ! -e "$R/reportfail" && "${2:-}" != */* ]] || { echo '{"error":{"code":"invalid_resume_argv"}}'; exit 1; }
                     echo '{"result":{}}' ;;
   "pane process-info") p="$4"
                     if [[ -e "$R/exited-$p" ]]; then echo '{"result":{"process_info":{"foreground_processes":[{"argv":["zsh"]}]}}}'
@@ -160,7 +162,7 @@ print(" ".join("%s=%s" % kv for kv in sorted(json.loads(a[a.index("--settings") 
 # AWS_SECRET_ACCESS_KEY too), with herdr's variables for pane w:5 (HERDR_TAB_ID left empty), and a
 # claude stub on PATH that writes its argv to claude.argv and its environment to claude.env and exits 5.
 # Any arguments go before the command: NAME=value ones join that environment, and `env -u NAME` takes one
-# out. REPORT, when set, is the logged report to restore from; RESTORE_PATH, when set, goes first on PATH.
+# out. REPORT, when set, is the logged report to restore from.
 # Sets restore_rc, the command's exit code. A restore that fails leaves claude.argv and claude.env
 # missing, for the checks to find, and its stderr in restore.err.
 mkdir -p "${ROOT}/restore-bin"
@@ -173,7 +175,7 @@ restore() {
   local cmd; cmd="${REPORT:-$(grep '^pane report-agent ' "${LOG}")}"; cmd="${cmd#* -- }"
   local args; eval "args=(${cmd})"   # the stub's own %q quoting
   rm -f "${ROOT}/claude.argv" "${ROOT}/claude.env"; restore_rc=0
-  (cd "${ROOT}" && env -i PATH="${RESTORE_PATH:+${RESTORE_PATH}:}${ROOT}/restore-bin:/usr/bin:/bin" HOME="${ROOT}/home" TERM=dumb FAKE_SECRET=restored-value \
+  (cd "${ROOT}" && env -i PATH="${ROOT}/restore-bin:/usr/bin:/bin" HOME="${ROOT}/home" TERM=dumb FAKE_SECRET=restored-value \
     LEAK_TOKEN=leak AWS_SECRET_ACCESS_KEY=aws-leak SWARM_X=1 HERDR_ENV=1 HERDR_PANE_ID=w:5 HERDR_TAB_ID= "$@" "${args[@]}") 2> "${ROOT}/restore.err" || restore_rc=$?
 }
 var() { sed -n "s/^$1=//p" "${ROOT}/claude.env"; }   # <name> — its value in the restored claude's environment
@@ -190,6 +192,15 @@ check "the report carries the model, effort, permission mode, merge guard and SW
   settings_env "${RDIR}/${S1}.argv")"
 check "the .argv file under the resume folder is the reported command, one argument a line" \
   "$(line 'pane report-agent' | sed 's/.* -- //')" "$(quoted "${RDIR}/${S1}.argv")"
+# binary_form <session> — yes when <session>'s stored command starts with env, the absolute path of the binary
+# that runs swarm.sh here (SWARMDEV_BIN, which make test sets), _restore and <session>.restore, then
+# claude --resume <session>, names no python3, and left no .py; else that command.
+binary_form() {
+  local w=(); while IFS= read -r a; do w+=("${a}"); done < "${RDIR}/$1.argv"
+  if [[ "${w[0]}" == env && "${w[1]}" == /* && "${w[1]}" -ef "${SWARMDEV_BIN}" && "${w[*]:2:5}" == "_restore ${RDIR}/$1.restore claude --resume $1" \
+    && "${w[*]}" != *python3* && ! -e "${RDIR}/$1.py" ]]; then echo yes; else echo "no: ${w[*]} | $(ls "${RDIR}")"; fi
+}
+check "the stored command is env and the running binary's _restore over the session's .restore, with no python3 and no .py" "yes" "$(binary_form "${S1}")"
 check "the resume command is reported as soon as herdr has started the agent, before the brief" "pane opened|agent start|pane report-agent|brief" "$(order)"
 check "the report's --seq is from before the brief was sent, so the hooks' later reports win" "yes" \
   "$( (($(seq_of) > 0 && $(seq_of) <= $(cat "${ROOT}/brief-at"))) && echo yes || echo "no: $(seq_of) vs $(cat "${ROOT}/brief-at")")"
@@ -232,26 +243,16 @@ check "restored, an exported function and a BASH_ENV in the pane never run and n
   [[ -e "${ROOT}/bash-env-ran" ]] && echo yes || echo no)"
 
 # --- A ZDOTDIR that is no folder of this user's stops the restore before claude starts: a link to a
-# folder in its place, and a folder the wrapper reads as another user's. The second is the one check
-# here of the old form alone: a python3 first on the restoring pane's PATH runs the wrapper with
-# os.getuid one past the real uid, the one way to make a folder this user does not own without root, so
-# it works only while the stored command starts python3. restore-wrapper-binary replaces it.
-mkdir -p "${ROOT}/elsewhere" "${ROOT}/uid-bin"; rm -rf "${ZD}"; ln -s "${ROOT}/elsewhere" "${ZD}"
+# folder in its place. A folder another user owns, which a test cannot make without root, is
+# cmd/swarm/restore_run_test.go's TestRestoreRunOtherUser.
+mkdir -p "${ROOT}/elsewhere"; rm -rf "${ZD}"; ln -s "${ROOT}/elsewhere" "${ZD}"
 restore
 check "a link in the ZDOTDIR's place stops the restore, saying so, and claude never starts" "no|yes" \
   "$([[ -e "${ROOT}/claude.argv" ]] && echo yes || echo no)|$(has "${ZD} is not a folder of this user's, so the agent is not restored" "$(cat "${ROOT}/restore.err")")"
 check "and the command exits 1" "1" "${restore_rc}"
 rm -f "${ZD}"
-cat > "${ROOT}/uid-bin/python3" <<EOF
-#!/bin/sh
-exec $(command -v python3) -I -c 'import os, runpy, sys; u = os.getuid() + 1; os.getuid = lambda: u; sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name="__main__")' "\$@"
-EOF
-chmod +x "${ROOT}/uid-bin/python3"
-RESTORE_PATH="${ROOT}/uid-bin" restore
-check "a ZDOTDIR owned by another user stops the restore, saying so, and claude never starts" "no|yes" \
-  "$([[ -e "${ROOT}/claude.argv" ]] && echo yes || echo no)|$(has "${ZD} is not a folder of this user's, so the agent is not restored" "$(cat "${ROOT}/restore.err")")"
 restore
-check "the same restore as this user starts claude" "yes" "$([[ -s "${ROOT}/claude.argv" ]] && echo yes || echo no)"
+check "the same restore with the link gone starts claude" "yes" "$([[ -s "${ROOT}/claude.argv" ]] && echo yes || echo no)"
 
 # --- A start refused because the name's holder still works (a1 in pane w:9, which a tab record of
 # this project names, its session S1 busy): no resume file written or changed.
@@ -373,10 +374,10 @@ upgrade_with() {
 }
 UREFUSE="u1: left on 0.21.0: herdr would refuse its resume command"
 # shellcheck disable=SC2046 # one flag per number
-upgrade_with $(seq 59)
+upgrade_with $(seq 58)
 check "a resume command of 65 arguments is refused before any key is sent" "1|yes|no" "${up_rc}|$(has "${UREFUSE} (65 arguments, more than 64)" "${up_out}")|${keys}"
 # shellcheck disable=SC2046 # one flag per number
-upgrade_with $(seq 58)
+upgrade_with $(seq 57)
 check "one of 64 arguments is taken: the agent is moved" "0|yes|yes" "${up_rc}|$(has "u1: 0.21.0 -> " "${up_out}")|${keys}"
 # 8 KiB counts the command joined, a separator between arguments: two flags that bring it to 8193 bytes
 # are refused, and one byte less is taken. base is the bytes before its flags, a separator after each

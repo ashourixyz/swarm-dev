@@ -242,7 +242,7 @@ fx_agent_report_refused() {
 }
 
 # A Claude config folder whose path holds an apostrophe: herdr would refuse the resume command, which
-# names the restore wrapper under it, so the start is refused before any pane opens.
+# names the restore files under it, so the start is refused before any pane opens.
 fx_agent_resume_refused() {
   start_project code
   FX_ENV+=("CLAUDE_CONFIG_DIR=${ROOT}/it's")

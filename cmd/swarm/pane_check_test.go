@@ -1,17 +1,21 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -231,6 +235,113 @@ func TestPaneCheckStoppedByATerm(t *testing.T) {
 	r.childGone()
 	if _, err := os.Stat(r.project + "/.swarm/panes/s.lock"); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the stopped read left its lock (%v)", err)
+	}
+}
+
+// call is a call over the project's frame, its stderr to errOut.
+func (r paneCheckRig) call(errOut io.Writer) *call {
+	return &call{stderr: errOut, store: store.Files{}, frame: frame{
+		home: r.project, project: r.project, board: r.project + "/docs", agentsLog: r.project + "/.swarm/agents.tsv",
+		builderRoles: "code docs", agentNameMax: "32",
+		env: map[string]string{frameEnvStateDir: r.project + "/.swarm/state", frameEnvPaneDir: r.project + "/.swarm/panes"},
+	}}
+}
+
+// If paneCheckAPIStopped took a denial, a working agent, a frame it cannot read or no pane as stopped on
+// an API error, missed a model error, or read herdr with no pane, this goes red.
+func TestPaneCheckAPIStopped(t *testing.T) {
+	r := newPaneCheckRig(t)
+	for _, c := range []struct {
+		name, screen, status, pane, limit string
+		want                              bool
+	}{
+		{"an API error", paneCheckStopped, "done", "w:7", "32", true},
+		{"a model error", "⏺ API Error: 404 model_not_found\n", "idle", "w:7", "32", true},
+		{"a working agent", paneCheckStopped, "working", "w:7", "32", false},
+		{"a denial", "  ⎿  Error: Permission for this action was denied by the Claude Code auto mode classifier.\n", "idle", "w:7", "32", false},
+		{"no stop", "⏺ Done.\n", "idle", "w:7", "32", false},
+		{"a frame it cannot read", paneCheckStopped, "idle", "w:7", "", false},
+		{"no pane", paneCheckStopped, "idle", "", "32", false},
+	} {
+		r.put("screen", c.screen)
+		r.put("status", c.status)
+		_ = os.Remove(r.bin + "/calls")
+		var said bytes.Buffer
+		run := r.call(&said)
+		run.frame.agentNameMax = c.limit
+		if got := paneCheckAPIStopped(run, 0, "s", c.pane); got != c.want || said.Len() != 0 {
+			t.Errorf("%s: %v with stderr %q, want %v and nothing", c.name, got, said.String(), c.want)
+		}
+		if calls := r.read(r.bin + "/calls"); c.pane == "" && calls != "" {
+			t.Errorf("%s: herdr was called: %q", c.name, calls)
+		}
+	}
+}
+
+// If the read ran past the bound tell gives it, or past the end of the call's own context, this goes red.
+func TestPaneCheckAPIStoppedIsCut(t *testing.T) {
+	r := newPaneCheckRig(t)
+	r.put("slow", "60")
+	start := time.Now()
+	if paneCheckAPIStopped(r.call(io.Discard), time.Second, "s", "w:7") {
+		t.Error("a read cut at its bound gave a stop")
+	}
+	if took := time.Since(start); took < time.Second || took >= paneCheckBound {
+		t.Errorf("the read took %s, want it cut at 1s", took)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	run := r.call(io.Discard)
+	run.ctx = ctx
+	calls := r.read(r.bin + "/calls")
+	if paneCheckAPIStopped(run, 0, "s", "w:7") || r.read(r.bin+"/calls") != calls {
+		t.Error("a read under a context that had ended gave a stop or ran herdr")
+	}
+}
+
+// If a TERM to a tell alone, while its read for an API stop hangs, left herdr's child running or did not
+// end the tell with 143, this goes red.
+func TestPaneCheckAPIStoppedByATerm(t *testing.T) {
+	r := newPaneCheckRig(t)
+	r.put("slow", "60")
+	paneCheckMust(t, os.WriteFile(r.bin+"/claude", []byte("#!/bin/sh\necho '[{\"sessionId\":\"sess-s\",\"status\":\"busy\"}]'\n"), 0o755))
+	r.put("msg", "carry on\n")
+	cmd := exec.Command(os.Args[0], "_tell", "s", "nudge", r.bin+"/msg")
+	cmd.Env = append(append(os.Environ(), runMainEnv+"=1", "SWARMDEV_RETIRED_LOG="+r.project+"/.swarm/retired.tsv",
+		"SWARMDEV_CLAUDE_PROJECTS="+r.project+"/claude"), r.frame()...)
+	paneCheckMust(t, cmd.Start())
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	refsWaitFor(t, r.bin+"/children", "\n")
+	paneCheckMust(t, cmd.Process.Signal(syscall.SIGTERM))
+	_ = cmd.Wait() // its exit is read from ProcessState
+	if code := cmd.ProcessState.ExitCode(); code != signalsExitBase+int(syscall.SIGTERM) {
+		t.Errorf("the tell ended %s; want exit 143", cmd.ProcessState)
+	}
+	r.childGone()
+}
+
+// If paneCheckIncident lost the slug= or role= agent_fields gives, dropped the slug its caller has, which a
+// name of AGENT_NAME_MAX characters needs, or said nothing of a frame it cannot read, this goes red.
+func TestPaneCheckIncident(t *testing.T) {
+	r := newPaneCheckRig(t)
+	long := strings.Repeat("b", 33)
+	var said bytes.Buffer
+	run := r.call(&said)
+	paneCheckIncident(run, "s", "stale-blocked: x", "")
+	paneCheckIncident(run, long, "idle-no-pr: y", long)
+	var got []string
+	for line := range strings.Lines(r.read(r.project + "/.swarm/events.tsv")) {
+		_, rest, _ := strings.Cut(line, "\t")
+		got = append(got, rest)
+	}
+	want := []string{"incident\ts\t-\tstale-blocked: x ~~ slug=s role=code\n", "incident\t" + long + "\t-\tidle-no-pr: y ~~ slug=" + long + "\n"}
+	if !slices.Equal(got, want) || said.Len() != 0 {
+		t.Errorf("the lines are %q with stderr %q, want %q and nothing", got, said.String(), want)
+	}
+	run.frame.agentNameMax = ""
+	paneCheckIncident(run, "s", "stale-blocked: x", "")
+	if !strings.HasPrefix(said.String(), "swarm: s's incident was not logged: ") || strings.Count(r.read(r.project+"/.swarm/events.tsv"), "\n") != 2 {
+		t.Errorf("with a frame it cannot read, stderr is %q; want the incident named and no line", said.String())
 	}
 }
 

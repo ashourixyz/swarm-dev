@@ -64,7 +64,7 @@ type Deps struct {
 	RestartSession func(session string) (string, error)
 	// Report is ReportAgentWithin: herdr pane report-agent pane with r, cut at bound.
 	Report func(bound time.Duration, pane string, r iface.AgentReport) iface.HerdrCall
-	// Incident is the `_record-incident` arm: an incident on name with outcome.
+	// Incident is record_incident: an incident on name with outcome.
 	Incident func(name, outcome string)
 	// RoundFields is tell_round_fields: round= and verdict=findings on the tell's line.
 	RoundFields func()
