@@ -1,15 +1,45 @@
 package main
 
-import "github.com/redscaresu/swarm-dev/internal/idleclose"
+import (
+	"bytes"
+	"io"
 
-// The rules reconcile's and review's Go call and do not own: the restack, a dispatch arm of bin/swarm.sh
-// run through bridge(), and the pull and the close waiter's start, which are Go now. What each prints goes
-// to the call's stdout and stderr, and a func gives its exit code. The arm goes when its rule is Go.
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/idleclose"
+	"github.com/redscaresu/swarm-dev/internal/restack"
+	"github.com/redscaresu/swarm-dev/internal/tell"
+)
 
-// reconcileArmsRestack is restack_children <parent> <parent PR URL>... (bin/lib/lifecycle.sh): each
-// story stacked on the merged parent is told to restack, once per merge.
-func reconcileArmsRestack(c *call, parent string, urls []string) int {
-	return c.bridge("restack-children", append([]string{parent}, urls...)...)
+// What reconcile's and review's Go call that was a dispatch arm of bin/swarm.sh: the restack, the pull and
+// the close waiter's start. Each runs in this process; what the pull and the start print goes to the call's
+// stdout and stderr, and each gives its exit code.
+
+// reconcileArmsRestack is d, the reads r's rules share, with the rest of what restack.Children needs. The
+// guard's record is `_stack-allow add` and the tell `_tell <child> nudge <file>`, each in this process
+// with no stdin and no die or fields file, so a refusal ends that one alone and never becomes reconcile's
+// outcome. The record's own line is dropped, as Children says one. A signal does not cut a tell, so one
+// that went is recorded and is not sent again. One that failed after a signal ends the run with no
+// record, and the next reconcile tells the child.
+func reconcileArmsRestack(r *reconcileRun, d restack.Deps) restack.Deps {
+	quiet := func(out io.Writer) *call {
+		c := *r.call
+		c.stdin, c.stdout, c.stderr, c.frame.dieFile, c.frame.fieldsFile = nil, out, out, "", ""
+		return &c
+	}
+	d.Branches = r.frame.setting(baseBranchesKey)
+	d.Allow = func(child, branch string) bool {
+		return stackAllowAddRun(quiet(io.Discard), child, []string{branch}) == 0
+	}
+	d.Tell = func(child, file string) (string, int) {
+		var printed bytes.Buffer
+		code := (&tellWire{c: quiet(&printed)}).run([]string{child, tell.KindNudge, file})
+		if code != 0 {
+			r.here()
+		}
+		return printed.String(), code
+	}
+	d.Now, d.Out, d.Err = clock.Real, r.stdout, r.stderr
+	return d
 }
 
 // reconcileArmsPull is the pull of the main checkout, the _pull-board-repo entry's wiring in-process

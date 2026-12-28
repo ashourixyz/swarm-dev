@@ -14,11 +14,11 @@ func init() {
 	registerReader(readerRepoDir, readerForm{run: readerRepoDirForm})
 }
 
-// readerRepoDirForm is `_reader repo-dir <name>`, which bash's repo_dir (bin/swarm.sh) runs for each
-// of its callers across bin/: the folder base.RepoDir finds for a story's repo: <name>, from the
+// readerRepoDirForm is `_reader repo-dir <name>`, which bash's repo_dir ran for each of its callers
+// until the last went: the folder base.RepoDir finds for a story's repo: <name>, from the
 // frame's project and repos_dir, and a LF, exiting 0. An empty <name> is the project. When there is
 // no such repo it prints RepoDir's line saying why on stdout, not stderr, and exits 1, as repo_dir
-// did, so a caller's `src="$(repo_dir ...)" || die "${src}"` still dies with it. It writes nothing.
+// did, so a caller's `src="$(repo_dir ...)" || die "${src}"` died with it. It writes nothing.
 // Any number of arguments but one exits exitUsage with one line on stderr.
 func readerRepoDirForm(c *call) int {
 	if len(c.args) != 1 {

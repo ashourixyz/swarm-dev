@@ -485,12 +485,6 @@ wait_conductor() { binary_run _wait-conductor "$1" "$2" "${3:-}"; }
 # is_tell_kind <word> — true for a kind tell takes: findings, nudge, resume or note.
 is_tell_kind() { case "$1" in findings|nudge|resume|note) return 0 ;; esac; return 1; }
 
-# tell_agent <slug> <kind> <file> — swarm.sh tell for a caller inside a command's own process (restack's
-# nudge): the binary's _tell (cmd/swarm/tell.go, internal/tell's Tell). binary_run hands the
-# die file over only at the command's own level, so --outcome-file names it too: a nested caller's die
-# file still gets the queued: or replaced: line of a tell that sent nothing.
-tell_agent() { binary_run _tell --outcome-file "${DIE_FILE:-}" "$@"; }
-
 # free_agent_name <name> — herdr refuses a name already in use (agent_name_taken), so a second run
 # reusing a name still held (a second epic's `lead`) would fail and leave an empty pane. herdr's holder decides first: with none, the name is free,
 # whatever an old session says. A holder this project started is retired only when it has finished

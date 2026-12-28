@@ -18,8 +18,7 @@ const baseBranchesKey = "base_branches"
 func init() {
 	// `swarm.sh base [<repo>]`: the base branch of the repo a story's repo: line names, or the project's.
 	register("base", entry{needsFrame: true, run: func(c *call) int { return baseByName(c, git.Repo{}) }})
-	// bash's base_for (bin/swarm.sh) runs `binary_run _base <repo dir>`, and status's (status_reads in
-	// bin/lib/merge.sh) adds the report's deadline and skip file.
+	// `_base <repo dir>`: the base branch of the repo there. A report adds its deadline and skip file.
 	register("_base", entry{needsFrame: true, run: func(c *call) int { return baseByDir(c, git.Repo{}) }})
 }
 

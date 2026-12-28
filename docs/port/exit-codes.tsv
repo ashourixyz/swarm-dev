@@ -308,7 +308,6 @@ _resend-busy	1	no such command runs	cmd/swarm/prompt_lines.go:promptLinesBusyCmd
 _resend-busy	2	not two or three arguments, a backlog flag that is not 1 or empty, a frame AGENT_NAME_MAX that is no whole number, or a process list it could not read; says so, and resend_busy reads it as busy	cmd/swarm/prompt_lines.go:promptLinesBusyCmd	cmd/swarm/prompt_lines_test.go
 _reserved-env	0	no name given is reserved	cmd/swarm/story_env.go:storyEnvReserved	cmd/swarm/story_env_test.go
 _reserved-env	1	printed the first name given that is reserved	cmd/swarm/story_env.go:storyEnvReserved	cmd/swarm/story_env_test.go
-_restack-children	0	each story stacked on the merged parent was restacked, or held none; what it could not do it says	bin/lib/lifecycle.sh:restack_children	tests/reconcile_arms_test.sh
 _restack-lines	0	printed the restack: lines, after appending a pushed line for each child the last heads pass read on a new head	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _restack-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	none
 _restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
