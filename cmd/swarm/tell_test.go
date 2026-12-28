@@ -446,48 +446,6 @@ func TestTellLadderArmsOnlyWithALadder(t *testing.T) {
 	}
 }
 
-// tests/tell_blocked_test.sh's go_check: main logs an arm's EV_FIELDS and then the Go tell's own fields
-// on its line, and nothing a bridged arm's nested event_fields wrote (findings_goal, here made to write
-// one).
-func TestTellEventLineKeepsNoNestedField(t *testing.T) {
-	t.Parallel()
-	plugin := tellPlugin(t)
-	sh := filepath.Join(plugin, "bin", "swarm.sh")
-	body, err := os.ReadFile(sh)
-	tellMust(t, err)
-	arm := regexp.MustCompile(`(?m)^(\s+tell\) )EV_TARGET=`)
-	if !arm.Match(body) {
-		t.Fatal("the copy's tell arm was not found")
-	}
-	tellWrite(t, sh, arm.ReplaceAllString(string(body), `${1}EV_FIELDS="arm=set"; EV_TARGET=`))
-	build := filepath.Join(plugin, "bin", "lib", "build.sh")
-	body, err = os.ReadFile(build)
-	tellMust(t, err)
-	tellWrite(t, build, string(body)+"findings_goal() { event_fields nested=yes; echo ran > \"${PROJECT_DIR}/goal-ran\"; }\n")
-	root := t.TempDir()
-	f := tellSetup(t, root, tellCase{session: "idle", status: "idle"})
-	tellWrite(t, filepath.Join(f.proj, ".claude", "swarm", "config"), "goal = 3\n")
-	cmd := exec.Command("bash", sh, "tell", "b1", "findings", filepath.Join(root, "msg"))
-	cmd.Dir, cmd.Env = f.proj, tellEnv(root)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("the findings to b1 failed: %v: %s", err, out)
-	}
-	if _, err := os.Stat(filepath.Join(f.proj, "goal-ran")); err != nil {
-		t.Fatalf("the bridged findings_goal never ran: %v", err)
-	}
-	data, _ := os.ReadFile(filepath.Join(f.proj, ".swarm", "events.tsv"))
-	var got []string
-	for l := range strings.SplitSeq(string(data), "\n") {
-		if c := strings.Split(l, "\t"); len(c) == 5 && c[1] == "tell:findings" {
-			_, fields, _ := strings.Cut(c[4], " ~~ ")
-			got = append(got, tellVersion.ReplaceAllString(" "+fields, ""))
-		}
-	}
-	if want := []string{" arm=set round=1 verdict=findings"}; !slices.Equal(got, want) {
-		t.Errorf("the logged tell:findings lines' fields are %q, want %q (events %q)", got, want, data)
-	}
-}
-
 // If a tell stops reading a busy b1 whose turn ended on an API error as idle, or reads a turn that ended
 // on nothing so, a case goes red.
 func TestTellReadsAnAPIStop(t *testing.T) {
