@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 fix: true
-depends_on: [handover-report-go, handover-store-methods, init-store-methods, store-session-reads, store-start-methods, wait-adapters, loop-exit, port-frame]
-needs: handover-report-go, handover-store-methods, init-store-methods, store-session-reads, store-start-methods, wait-adapters: each edits internal/iface/iface.go:Store, which this changes after them.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [handover-report-go, handover-store-methods, init-store-methods, store-session-reads, store-start-methods, wait-adapters]
+needs: handover-report-go, handover-store-methods, init-store-methods, store-session-reads, store-start-methods, wait-adapters: each edits internal/iface/iface.go:Store, which this changes after them.
 touches: [internal/doctor/doctor.go:MinPython, internal/doctor/doctor.go:Found, internal/doctor/doctor.go:check list, internal/doctor/doctor.go:installPython and upgradePython, internal/doctor/doctor.go:checkPython, internal/doctor/doctor_test.go:python3 cases, cmd/swarm/doctor.go:found, cmd/swarm/doctor_test.go:python3 cases, internal/iface/iface.go:Store PythonVersion, internal/adapter/store/store.go:PythonVersion, internal/adapter/store/store.go:header comment, internal/frontmatter/frontmatter_test.go:fake store PythonVersion, tests/doctor_test.sh:CHECKED list, tests/doctor_test.sh:python3 stub, docs/running.md:doctor checks, docs/port/tests.tsv:tests/doctor_test.sh row, scripts/allow/stage-4/retired-doctor-no-python.md]
 estimate_lines: 150
 easy: false

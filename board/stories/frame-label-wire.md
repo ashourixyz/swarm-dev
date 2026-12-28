@@ -1,11 +1,11 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-frame
 risk: high
 port: true
-depends_on: [lead-label-go, gh-env-go, lead-project-go, hook-session-dir-drop, hook-stop-switch, hook-reminder-switch, loop-exit]
-needs: lead-label-go: internal/leadlabel and `_lead-rename`'s work. gh-env-go: the gh env set in Go. lead-project-go: internal/leadsession. hook-session-dir-drop: session_dir gone. hook-stop-switch, hook-reminder-switch: the two hooks no longer source the file.; the epics this one waits on (loop-exit): this epic is planned ahead of them, so every story waits until they land
+depends_on: [lead-label-go, gh-env-go, lead-project-go, hook-session-dir-drop, hook-stop-switch, hook-reminder-switch]
+needs: lead-label-go: internal/leadlabel and `_lead-rename`'s work. gh-env-go: the gh env set in Go. lead-project-go: internal/leadsession. hook-session-dir-drop: session_dir gone. hook-stop-switch, hook-reminder-switch: the two hooks no longer source the file.
 touches: [cmd/swarm/main.go:lead label before the entry, cmd/swarm/main_test.go:lead label cases, cmd/swarm/lead_rename.go, bin/ported/_lead-rename, bin/swarm.sh:dispatch lead_rename call, bin/swarm.sh:NESTED_CALL, bin/lib/lifecycle.sh:lead-session source, bin/lib/lifecycle.sh:lead_caller, bin/lib/lifecycle.sh:lead_rename, hooks/lead-session.sh, tests/diff_fixtures_lead_label.sh:body fixture, docs/port/exit-codes.tsv:_lead-rename row, docs/running.md:Workspace labels, internal/nextpane/lead_agents.go:leadHook, internal/nextpane/nextpane_test.go:lead hook case, cmd/swarm/lead_cmd.go:agent variables comment, cmd/swarm/lead_project.go:entry comment, internal/leadsession/leadsession.go:package doc, tests/binary_dispatch_test.sh:hooks copy comment, tests/events_test.sh:ro-tree copy comment, AGENTS.md:hooks tree lead-session.sh line, docs/reference-lead.md:lead hook line, docs/port/swarm-names.tsv:SWARM_PROJECT row, scripts/test-map.tsv:_lead-project row]
 estimate_lines: 220
 easy: false

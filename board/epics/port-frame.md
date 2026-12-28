@@ -95,3 +95,5 @@ Re-checks. This gate waits on loop-exit, so every upstream story will have merge
 - P8: The file lists shrink with the files: the shellcheck list (Makefile:37; .github/workflows/ci.yml:41; AGENTS.md), py_compile (ci.yml:44), LINT_FILES (Makefile:47) and scripts/test-map.tsv's rows.
 - P13: A port's check that it starts no python3, awk, sed, perl or curl covers the ported body. The frame's own starts, such as the awk that checks SWARM_SLEEP_SCALE (bin/swarm.sh:120), are port-frame's, and the full check with a failing python3 on PATH is bash-retired's.
 - P14: Any story, in any stage, that changes output on purpose adds its entry to its stage's allow list in its own PR, citing the story and the exact lines. port-checks writes the entries for the stories that merged before the list existed, ship-gates' two at least.
+
+**Opened after stable moved (2026-12-28):** stable is on v0.49.1, so no story here waits on loop-exit or, as a whole epic, on port-frame. Each story keeps the dependencies it names in needs.
