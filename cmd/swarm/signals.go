@@ -148,12 +148,13 @@ func signalsStopOn(parent context.Context, sigs []os.Signal) (context.Context, c
 // ignoreStops runs f with TERM, HUP and INT ignored. They stay ignored after f returns, until the
 // process exits, as stop_pr never undoes its SIG_IGN, so a late signal cannot end the run before it
 // prints what the stop did. A program f starts inherits the ignore, as a gh call under stop_pr does.
-// Under a frameStop that ends the run itself they stay caught: an ignore would drop one that comes while
-// reset waits for a story's lock, say, and log the run as ok. It ends the run only once f returns.
+// Under a frameStop that has handed on no signal yet they stay caught: an ignore would drop one that comes
+// while reset waits for a story's lock, say, and log the run as ok. frameStop acts on it once f returns, and
+// a program f starts in this process's group still gets a terminal's Ctrl-C itself.
 func ignoreStops(f func()) {
 	frameStopHolds.RLock()
 	defer frameStopHolds.RUnlock()
-	if !frameStopEnds() {
+	if !frameStopFirst() {
 		signal.Ignore(stopSignals()...)
 	}
 	f()
@@ -163,7 +164,7 @@ func ignoreStops(f func()) {
 // each is caught, not acted on, so unblock's state write is never cut half way, and once f returns
 // they are handled as before, at Go's default. The caller then stops on the one it was given, as
 // bash's walk ran its TERM trap once _state-set returned. A signal the process started with ignored
-// is left ignored, and never held. Under frameStop, which catches them too, the run ends only once f returns.
+// is left ignored, and never held. Under frameStop, which catches them too, it acts on one only once f returns.
 func holdStops(f func()) os.Signal {
 	frameStopHolds.RLock()
 	defer frameStopHolds.RUnlock()
@@ -579,11 +580,11 @@ const frameStopColumns = "pid=,ppid="
 // frameStopOwn is where frameStop sends each signal it catches: on is set while it runs, and to is the
 // channel of each stop the entry has armed (frameStopCatch), never taken off, as such a stop is the
 // entry's to its end. tree is set once frameStop has no processes to end: the entry's stop ends them
-// (frameStopOwnTree), or they have had their TERM.
+// (frameStopOwnTree), or they have had their TERM. handed is set once it has handed a signal on.
 var frameStopOwn struct {
 	sync.Mutex
-	on, tree bool
-	to       []chan<- os.Signal
+	on, tree, handed bool
+	to               []chan<- os.Signal
 }
 
 // frameStopOwnTree says the entry's own stop ends the processes it started, in an order of its own, so
@@ -596,26 +597,27 @@ func frameStopOwnTree() {
 	frameStopOwn.tree = true
 }
 
-// frameStopTakeTree says whether the processes under the run are frameStop's to end: once, for an entry
-// that never called frameStopOwnTree.
-func frameStopTakeTree() bool {
+// frameStopHand marks a signal as handed on, and says whether the processes under the run are frameStop's
+// to end: once, for an entry that never called frameStopOwnTree.
+func frameStopHand() bool {
 	frameStopOwn.Lock()
 	defer frameStopOwn.Unlock()
 	mine := !frameStopOwn.tree
-	frameStopOwn.tree = true
+	frameStopOwn.tree, frameStopOwn.handed = true, true
 	return mine
 }
 
-// frameStopEnds says whether a signal now would have frameStop end the run: it runs, and the entry has
-// armed no stop of its own.
-func frameStopEnds() bool {
+// frameStopFirst says whether a signal now would be the first that frameStop acts on: it runs, and has
+// handed none to a stop of the entry's own.
+func frameStopFirst() bool {
 	frameStopOwn.Lock()
 	defer frameStopOwn.Unlock()
-	return frameStopOwn.on && len(frameStopOwn.to) == 0
+	return frameStopOwn.on && !frameStopOwn.handed
 }
 
 // frameStopHolds is read-locked by each hold (ignoreStops, holdStops) and by each arming of an own stop.
-// frameStop takes it to end the run and keeps it, so it cuts no hold, and none starts after.
+// frameStop takes it to act on a signal, so it cuts no hold, and keeps it once it ends the run, so none
+// starts after.
 var frameStopHolds sync.RWMutex
 
 // frameStopSaid says frameStop's line, once whoever calls it, and returns once it is said. holdStops
@@ -691,26 +693,23 @@ func frameStopSet(on bool) {
 	frameStopOwn.on = on
 }
 
-// frameStopTake says frameStop's line, then hands s to each stop the entry has armed, dropping it where
-// one has not read those before, as Notify does. On the first, it then TERMs the processes under the run
-// (frameStopTakeTree): after, so that a run whose call dies finds itself stopped and starts no other, and
-// only those there before, so that a call the stop makes, such as the one that takes a PR out of the merge
-// queue, runs on. With none armed, it ends the run once no hold is in
-// flight. One armed while it waited for that gets s after all.
+// frameStopTake says frameStop's line and waits until no hold is in flight, so that a call one makes, such
+// as the tell of step-up's failure note, is not cut. It then hands s to each stop the entry has armed,
+// dropping it where one has not read those before, as Notify does. On the first, it then TERMs the processes
+// under the run (frameStopHand): after, so that a run whose call dies finds itself stopped and starts no
+// other, and only those there before, so that a call the stop makes, such as the one that takes a PR out of
+// the merge queue, runs on. With none armed, one armed during the wait too, it ends the run.
 func frameStopTake(s os.Signal) {
 	frameStopSaid()
-	for len(frameStopTo()) == 0 {
-		if !frameStopHolds.TryLock() { // not Lock, whose wait would block a hold inside a hold
-			clock.Sleep(frameStopPoll)
-			continue
-		}
-		if len(frameStopTo()) == 0 { // and none can arm now
-			frameStopEnd(s.(syscall.Signal))
-		}
-		frameStopHolds.Unlock()
+	for !frameStopHolds.TryLock() { // not Lock, whose wait would block a hold inside a hold
+		clock.Sleep(frameStopPoll)
+	}
+	defer frameStopHolds.Unlock()
+	if len(frameStopTo()) == 0 { // and none can arm now
+		frameStopEnd(s.(syscall.Signal))
 	}
 	var under []int
-	if frameStopTakeTree() {
+	if frameStopHand() {
 		under = frameStopTree()
 	}
 	for _, c := range frameStopTo() {

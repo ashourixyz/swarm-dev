@@ -65,7 +65,7 @@ func leadRename(c *call, args []string, repo iface.Repo, exit func(int)) {
 		return
 	}
 	ctx := c.readCtx()
-	if !frameStopEnds() {
+	if !frameStopFirst() {
 		catch := signalsWaitCatch
 		if command == statusEntry {
 			catch = signalsReportCatch

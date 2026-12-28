@@ -43,7 +43,8 @@ type Deps struct {
 	// ignored, so the stop it starts runs to the end. queued waits under it.
 	StopContext func(parent context.Context) (context.Context, context.CancelFunc)
 	// IgnoreStops runs f with TERM, HUP and INT ignored, and they stay ignored until the process
-	// exits, as stop_pr never undoes its SIG_IGN. stop runs inside it.
+	// exits, as stop_pr never undoes its SIG_IGN. stop runs inside it. In merge, before any signal has
+	// come, they are caught instead, and the first is acted on once f returns (ignoreStops in signals.go).
 	IgnoreStops func(f func())
 	// Context bounds the call: every gh call a mode makes derives its context from it, a wait on another
 	// reader's poll cache lock ends with it, and so does each Sleep between reads (cigateSleep), so a

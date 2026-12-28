@@ -287,10 +287,10 @@ func (w *stepUpWire) died(why string) string {
 	return why
 }
 
-// failed runs step_up_failed with TERM, HUP and INT ignored, as its first line's trap did, so a second signal
-// cuts neither its line nor its note, and gives the status the step-up exits with. Once the rung has
-// logged its escalate line it runs nothing and keeps the status: start_rung cleared the trap there, so
-// a stop or a failure after the rung runs is no failed step-up.
+// failed runs step_up_failed under ignoreStops, as its first line's trap ignored TERM, HUP and INT, so no
+// signal cuts its line or its note, and gives the status the step-up exits with, whatever signal came
+// meanwhile. Once the rung has logged its escalate line it runs nothing and keeps the status: start_rung
+// cleared the trap there, so a stop or a failure after the rung runs is no failed step-up.
 func (w *stepUpWire) failed(r stepup.FailedRun) int {
 	c := w.c
 	if w.ran {
@@ -511,7 +511,7 @@ func (w *stepUpWire) shutQuiet(slug string) bool {
 	return err != nil || shut != closeagent.ShutClosed
 }
 
-// die is step_up_die: TERM, HUP and INT ignored from here, its step-up:failed line logged, and msg as
+// die is step_up_die: its step-up:failed line logged under ignoreStops, so no signal cuts it, and msg as
 // the error StepUp says.
 func (w *stepUpWire) die(why, msg string) error {
 	ignoreStops(func() {

@@ -30,12 +30,14 @@ const (
 
 // mergeTestGh is the gh the child runs: each call logged to $MERGE_TEST_LOG. A PR read answers it is
 // open at the head; the enqueue succeeds; the queue's read answers the PR waits in the queue; the
-// stop's two steps answer done; and the direct merge hangs (exec, so a kill ends it) for the test's
+// stop's two steps answer done, and log whether each leads a process group; and the direct merge hangs (exec, so a kill ends it) for the test's
 // TERM.
 const mergeTestGh = `#!/bin/sh
 echo "$*" >> "$MERGE_TEST_LOG"
 case "$*" in
-*disablePullRequestAutoMerge*|*dequeuePullRequest*) echo '{}' ;;
+*disablePullRequestAutoMerge*|*dequeuePullRequest*)
+  [ "$(($(ps -o pgid= -p $$)))" -ne $$ ] || echo "own group" >> "$MERGE_TEST_LOG"
+  echo '{}' ;;
 "api graphql"*) echo '{"data": {"repository": {"pullRequest": {"id": "PR_1", "state": "OPEN", "headRefOid": "` + mergeTestHead + `", "isInMergeQueue": true}}}}' ;;
 "pr view"*"--jq"*) echo ` + mergeTestHead + ` ;;
 "pr view"*) echo '{"state": "OPEN", "mergeCommit": null}' ;;
@@ -165,7 +167,8 @@ func (m *mergeTestChild) events() string {
 
 // If the catch ended merge at once on a TERM in the merge queue's wait, the PR would be left to merge
 // unwatched; if merge did not refuse naming the signal, or left its lock, the next merge would wait on
-// it or misread the end: this goes red.
+// it or misread the end: this goes red. So it does if a call that stops the PR runs in merge's own process
+// group, where a Ctrl-C sent while it runs would cut it.
 func TestMergeTERMInTheQueueStopsThePR(t *testing.T) {
 	t.Parallel()
 	m := startMergeTestChild(t, "queue")
@@ -177,6 +180,9 @@ func TestMergeTERMInTheQueueStopsThePR(t *testing.T) {
 	log, _ := os.ReadFile(m.log)
 	if !strings.Contains(string(log), "disablePullRequestAutoMerge") || !strings.Contains(string(log), "dequeuePullRequest") {
 		t.Errorf("gh logged %q; want auto-merge turned off and the PR taken out of the queue", log)
+	}
+	if strings.Count(string(log), "own group") != 2 {
+		t.Errorf("gh logged %q; want both of those calls in a process group of their own", log)
 	}
 	if ev := m.events(); !strings.Contains(ev, "\tmerge\t"+mergeTestURL+"\t") || !strings.HasSuffix(ev, "\t"+why+"\n") {
 		t.Errorf("events.tsv holds %q; want the refusal under %s", m.events(), mergeTestURL)

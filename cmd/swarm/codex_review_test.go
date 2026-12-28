@@ -48,7 +48,7 @@ func TestCodexReviewEnd(t *testing.T) {
 func TestCodexReviewStopsItsOwnTree(t *testing.T) {
 	frameStopOwn.tree = false
 	codexReviewRun(&call{stderr: io.Discard}) // no frame, so it ends there
-	if frameStopTakeTree() {
+	if !frameStopOwn.tree {
 		t.Error("codex-review leaves its processes to frameStop")
 	}
 	frameStopOwn.tree = false
