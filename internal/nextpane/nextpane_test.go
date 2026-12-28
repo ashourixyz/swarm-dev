@@ -234,8 +234,9 @@ func TestNextPaneLock(t *testing.T) {
 	}
 }
 
-// LeadStarts is true only with HERDR_ENV 1, a socket at HERDR_SOCKET_PATH, the plugin's lead hook and a
-// session that is the lead's (no agent's, in a project), and false once any one of those goes.
+// LeadStarts is true only with HERDR_ENV 1, a socket at HERDR_SOCKET_PATH, the plugin's hooks and a
+// session that is the lead's (no agent's, in a project), and false once any one of those goes. "no hooks"
+// is a plugin copy with bin/ alone.
 func TestLeadStarts(t *testing.T) {
 	// A short folder, as a socket's path may have 104 bytes at most.
 	dir, err := os.MkdirTemp("", "np")
@@ -247,7 +248,8 @@ func TestLeadStarts(t *testing.T) {
 	t.Cleanup(func() { _ = ln.Close() })
 	must(t, os.WriteFile(file, nil, 0o644))
 	must(t, os.MkdirAll(home+"/hooks", 0o755))
-	must(t, os.WriteFile(home+leadHook, nil, 0o644))
+	must(t, os.WriteFile(home+"/hooks/hooks.json", nil, 0o644))
+	must(t, os.MkdirAll(dir+"/bin-alone/bin", 0o755))
 	must(t, os.MkdirAll(project+"/.claude/swarm", 0o755))
 	must(t, os.WriteFile(project+"/.claude/swarm/config", nil, 0o644))
 	lead := LeadEnv{HerdrEnv: "1", Socket: sock, Home: home, Cwd: project}
@@ -255,7 +257,7 @@ func TestLeadStarts(t *testing.T) {
 	for name, change := range map[string]func(e *LeadEnv){
 		"no HERDR_ENV": func(e *LeadEnv) { e.HerdrEnv = "" },
 		"no socket":    func(e *LeadEnv) { e.Socket = file },
-		"no hook":      func(e *LeadEnv) { e.Home = dir },
+		"no hooks":     func(e *LeadEnv) { e.Home = dir + "/bin-alone" },
 		"an agent":     func(e *LeadEnv) { e.Agent = "s" },
 		"no project":   func(e *LeadEnv) { e.Cwd = home },
 	} {

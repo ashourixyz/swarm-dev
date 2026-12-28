@@ -22,7 +22,7 @@ check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
 }
 
-# run <proj> <args>... — swarm.sh in <proj>, stderr dropped, outside any herdr (lead_rename would
+# run <proj> <args>... — swarm.sh in <proj>, stderr dropped, outside any herdr (the binary would
 # label the workspace the test runs in).
 run() { local p="$1"; shift; ( cd "${p}" || exit 1 && env -u SWARM_PROJECT -u HERDR_ENV -u HERDR_WORKSPACE_ID bash "${SWARM}" "$@" 2>/dev/null ); }
 

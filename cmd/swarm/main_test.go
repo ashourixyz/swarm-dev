@@ -28,6 +28,8 @@ const mainWorkflowCacheVar = "SWARM_WORKFLOW_CACHE"
 // environment keeps no workflow-file cache. A builder's pane carries the lead's value, and mainGhEnv
 // fills an unset one with the project's folder: either way a test's _ci-gate would write its fixture
 // workflows into a real project's cache. A test of the cache passes the variable in its child's env.
+// It sets HERDR_SOCKET_PATH empty too, so no command a test starts from the lead's own pane labels the
+// lead's real workspace (leadRename); a test of the label sets its own.
 // It sets ghEnvSharedCache empty too, so no test's gh read makes the machine-wide poll cache under the
 // real $HOME (ghEnvShared); a test of it passes its own environment.
 // It runs after the runMainEnv branch, so a child run as the command keeps the value its test gave.
@@ -37,7 +39,7 @@ func TestMain(m *testing.M) {
 		// main() must exit; reaching here means it returned.
 		os.Exit(99)
 	}
-	for _, name := range []string{mainWorkflowCacheVar, ghEnvSharedCache} {
+	for _, name := range []string{mainWorkflowCacheVar, ghEnvSharedCache, "HERDR_SOCKET_PATH"} {
 		if err := os.Setenv(name, ""); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
@@ -105,6 +107,48 @@ func TestMainHandsTheFrameToTheEntry(t *testing.T) {
 		"arg = a\nstdin = in\nmerge = agent    (config)\n"
 	if code != 0 || stdout != want || stderr != "" {
 		t.Errorf("main() wrapper-fixture: code %d, stdout %q, stderr %q; want 0, %q, nothing", code, stdout, stderr, want)
+	}
+}
+
+// TestMainLabelsTheLeadsWorkspace: main() labels the lead's workspace before a command, and leaves its
+// output and exit code alone. If main() read SWARM_GH_VIA after mainGhEnv sets it, every run would count
+// as one another swarm.sh runs and none would label; if it did not read it, a release's merge would label
+// this workspace for each project it upgrades. If it labelled with stderr on /dev/null, a refused rename
+// said on one of the Stop hook's calls would be lost.
+func TestMainLabelsTheLeadsWorkspace(t *testing.T) {
+	for _, c := range []struct {
+		name, entry, via, want string
+		dropped                bool
+	}{
+		{name: "a command", entry: "wrapper-fixture", want: leadRenameTestLabelled},
+		{name: "one another swarm.sh runs", entry: "wrapper-fixture", via: "swarm.sh merge"},
+		{name: "a _ entry", entry: "_wrapper-fixture"},
+		{name: "a command with stderr on /dev/null", entry: "wrapper-fixture", dropped: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := leadRenameTestRoot(t)
+			log := filepath.Join(t.TempDir(), "log")
+			env := []string{"SWARM_GH_VIA=" + c.via, "SWARMDEV_HOME=" + root + "/plugin", "SWARMDEV_PROJECT=" + root + "/app",
+				"SWARMDEV_BOARD=" + root + "/app/docs", "SWARMDEV_LEAD_DIR=" + root + "/app/.swarm/lead"}
+			for k, v := range leadRenameTestEnv(t, root, "app", log) {
+				env = append(env, k+"="+v)
+			}
+			args := []string{c.entry, "--fail", "3"}
+			if c.dropped {
+				cmd := exec.Command(os.Args[0], args...)
+				cmd.Env = append(append(os.Environ(), runMainEnv+"=1"), env...)
+				_ = cmd.Run() // it exits 3, as below; with no Stderr, Go opens /dev/null for it
+				if renames, _ := os.ReadFile(log); cmd.ProcessState.ExitCode() != 3 || len(renames) != 0 {
+					t.Errorf("code %d, renames %q; want 3, none", cmd.ProcessState.ExitCode(), renames)
+				}
+				return
+			}
+			code, stdout, stderr := runMain(t, env, "", args...)
+			renames, _ := os.ReadFile(log)
+			if code != 3 || !strings.HasPrefix(stdout, "project = "+root+"/app\n") || stderr != "" || string(renames) != c.want {
+				t.Errorf("code %d, stdout %.60q, stderr %q, renames %q; want 3, the frame, nothing, %q", code, stdout, stderr, renames, c.want)
+			}
+		})
 	}
 }
 

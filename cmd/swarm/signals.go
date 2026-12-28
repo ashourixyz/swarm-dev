@@ -39,8 +39,8 @@ import (
 //
 // And signalsJobQuit, which _clean-env (clean_env.go) runs, so the herdr it starts in a background job
 // holds SIGINT and SIGQUIT ignored, as an `&` job of bash's does.
-// _next-pane (next_pane.go) runs it too, for the herdr next_pane starts, and _lead-rename (lead_rename.go)
-// for lead_rename's.
+// _next-pane (next_pane.go) runs it too, for the herdr next_pane starts, and the lead's workspace label
+// (lead_rename.go) for its own.
 //
 // And signalsStopNumbers, the numbers of the signals _kill-check (kill_check.go) refuses a kill to send.
 //
@@ -49,8 +49,8 @@ import (
 //
 // And signalsWaitCatch, the same catch for the wait entry (wait.go), which leaves a signal the process
 // started with ignored ignored: a TERM, HUP or INT kills the herdr wait in flight, as wait_stoppable's
-// traps killed it, drops the wait --stall's claim and exits 128+N. _lead-rename (lead_rename.go) runs it
-// too, for the herdr calls bash's within killed.
+// traps killed it, drops the wait --stall's claim and exits 128+N. The lead's workspace label
+// (lead_rename.go) runs it too, for the herdr calls bash's within killed.
 //
 // And signalsKeptStopContext, under which reconcile (reconcile.go) holds its lock, so a signal kills its read
 // in flight and the lock is freed, and codex-review (codex_review.go) stops codex or its fallback.
@@ -357,7 +357,7 @@ func signalsIgnorePipe() {
 // _next-pane runs it too, so its herdr holds both as bash's next_pane left them; none of next_pane's
 // callers ignores SIGINT alone either.
 // _read-state, _free-agent-name and _retire-agent run it too (free_name.go), for the same reason.
-// _lead-rename runs it too (lead_rename.go), for the same reason.
+// The lead's workspace label runs it too (lead_rename.go), for the same reason, before the command's entry.
 // _require-herdr-version runs it too (startcheck.go), for the same reason.
 // agent and _start-agent run it too (agent.go, as start.Deps' Quiet), for the same reason: codex-review's fallback
 // starts its agent with SIGINT ignored, as codex_fallback's background job did. They run it once the start's Claude Code check has run, as
@@ -404,8 +404,8 @@ func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) 
 
 // signalsWaitCatch is signalsReportCatch for the wait entry (wait.go), over the three signals the
 // process did not start with ignored: one a background job started with ignored stays ignored, as
-// bash's wait could not trap it, and every program the wait starts inherits that. _lead-rename
-// (lead_rename.go) runs it too.
+// bash's wait could not trap it, and every program the wait starts inherits that. The lead's
+// workspace label (lead_rename.go) runs it too, for every command but status, which gets signalsReportCatch.
 func signalsWaitCatch(parent context.Context, cleanup func(), exit func(int)) (context.Context, func()) {
 	return signalsCatchOn(parent, signalsNotIgnored(), cleanup, exit)
 }

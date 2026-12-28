@@ -9,6 +9,7 @@ package main
 import (
 	"os"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/clock"
@@ -21,8 +22,12 @@ import (
 const exitUsage = 2
 
 func main() {
+	args := os.Args[1:]
+	// Read before mainGhEnv sets it: one already set says another swarm.sh runs this one, such as the
+	// upgrade a release's merge runs for each project with agents.
+	nested := os.Getenv(agentenv.SwarmGhVia) != ""
 	// Before readFrame, so the frame's copy of the environment holds what the run's children get.
-	mainGhEnv(os.Args[1:])
+	mainGhEnv(args)
 	c := &call{
 		stdin:  os.Stdin,
 		stdout: os.Stdout,
@@ -30,7 +35,10 @@ func main() {
 		frame:  readFrame(os.Environ()),
 		store:  store.Files{},
 	}
-	os.Exit(run(entries, os.Args[1:], c))
+	if !nested && !leadRenameDropped(c.store) {
+		leadRename(c, args, git.Repo{}, os.Exit)
+	}
+	os.Exit(run(entries, args, c))
 }
 
 // run runs the entry of table that args[0] names, with the rest of args as its arguments, and returns
