@@ -50,7 +50,7 @@ fx_rate_backoff_body() {
   mkdir -p "${p}/.swarm"
   printf '50 5000 %s\ngraphql 50 5000 %s\n' "${GH_RATE_RESET}" "${GH_RATE_RESET}" > "${p}/.swarm/gh-rate"
   FX_CALLS=()
-  if [[ ! -f "${TREE}/bin/ported/_rate-backoff" ]]; then
+  if ! tree_runs "${TREE}" _rate-backoff; then
     FX_CMD=(true)
     return 0
   fi

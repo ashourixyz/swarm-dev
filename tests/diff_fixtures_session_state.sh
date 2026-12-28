@@ -106,7 +106,7 @@ session_bin() {
 # what it starts; on a tree with none, run nothing, so the two trees match.
 session_body() {
   local entry="$1"; shift
-  if [[ -f "${TREE}/bin/ported/${entry}" ]]; then
+  if tree_runs "${TREE}" "${entry}"; then
     session_bin > /dev/null 2>&1 || true
     FX_CMD=(bash -c '"$@" > /dev/null 2>&1; exit 0' _ bash "${TREE}/bin/swarm.sh" "${entry}" "$@")
   else

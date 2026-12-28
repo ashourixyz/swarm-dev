@@ -157,7 +157,7 @@ fx_finish_body() {
   bin="$(reader_plugin_bin)"
   # The line as the run keeps it, the fixture root masked.
   FX_EXPECT="moved: <root>/board/stories/s.md -> <root>/board/stories/done/s.md"
-  if [[ ! -f "${TREE}/bin/ported/finish" ]]; then
+  if ! tree_runs "${TREE}" finish; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$3" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$4"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }

@@ -177,7 +177,7 @@ fx_stacked_child_local() {
 # Inside herdr, with no builder in herdr's agent list: `child: merge origin/story/p (no builder)`.
 fx_stacked_no_builder() {
   sk_project; sk_parent p; sk_child child 'ok (on p)' p; sk_moves story/p
-  [[ ! -f "${TREE}/bin/ported/_status-agents" ]] || sk_bin > /dev/null 2>&1 || true
+  ! tree_runs "${TREE}" _status-agents || sk_bin > /dev/null 2>&1 || true
   FX_ENV+=(HERDR_ENV=1 HERDR_PANE_ID=w1:lead)
   FX_CALLS=("herdr agent list" "gh pr list --head story/p")
 }

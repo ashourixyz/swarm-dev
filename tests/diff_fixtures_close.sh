@@ -252,17 +252,18 @@ fx_close_conductor_unlisted() {
 # PATH, its stderr and exit dropped and its stdout kept, so tests/nopy_list.txt can read its FX_EXPECT
 # line; on a tree without the marker, nothing, so two such trees match, as fx_pane_clear_body does.
 cl_body() {
-  local bin="" line
+  local runs="" bin="" line
   FX_CALLS=()
-  if [[ -f "${TREE}/bin/ported/close" ]]; then
+  if tree_runs "${TREE}" close; then
+    runs=yes
     bin="$(moved_bin)"
     oc_frame "${ROOT}/close-frame.env" close
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/close-frame.env"
     rm -f "${ROOT}/close-frame.env"
   fi
   # shellcheck disable=SC2016 # the inner bash expands its own arguments
-  FX_CMD=(bash -c '[ -e "$1/bin/ported/close" ] || exit 0; PATH="$1/bin/gh-shim:${PATH}"; shift
-(exec -a swarm.sh "$@") 2> /dev/null; exit 0' _ "${TREE}" "${bin}" close "$1")
+  FX_CMD=(bash -c '[ -n "$1" ] || exit 0; PATH="$2/bin/gh-shim:${PATH}"; shift 2
+(exec -a swarm.sh "$@") 2> /dev/null; exit 0' _ "${runs}" "${TREE}" "${bin}" close "$1")
 }
 
 # fx_close_review's close alone, through the binary.

@@ -45,7 +45,7 @@ fx_base_union_body() {
   FX_CWD="${top}/body"
   FX_CALLS=()
   FX_EXPECT="${BASE_UNION_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_base-union" ]]; then
+  if ! tree_runs "${TREE}" _base-union; then
     FX_CMD=(echo "${BASE_UNION_BODY_LINE}")
     return 0
   fi

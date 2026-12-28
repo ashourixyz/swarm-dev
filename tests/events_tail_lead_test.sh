@@ -5,8 +5,8 @@
 # ` ~~ k=v` on every row, and same_output compares the two:
 #   - over the v0.29.1 fixture plus six synthetic merge and review rows and a failed escalate, for every target of a line these
 #     readers read (story, escalate, agent, reset*, review, merge; any other target reads as none): build_started
-#     and top_rung_since by what swarm.sh's _build-started and _top-rung-since print, and stepped_up_since, with
-#     bin/lib sourced (its binary_run of the _stepped-up-since entry), by exit status. Untailed, each text reader prints a
+#     and top_rung_since by what swarm.sh's _build-started and _top-rung-since print, and stepped_up_since by
+#     the exit status of its _stepped-up-since. Untailed, each text reader prints a
 #     time for some target, and the predicate succeeds for one target and fails for another. Whether a story's PR
 #     waits on the user's merge is read from outside, as swarm.sh wait --lead decides it: each target is a story
 #     in review with a stop note, and a `stopped:` line is missing exactly when the user merges it.
@@ -37,26 +37,12 @@ check() { # <name> <test...>
   if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi
 }
 
-# with_lib — source bin/lib over the project in the cwd, as swarm.sh does, for stepped_up_since, which no
-# swarm.sh form runs alone. Run it in a subshell: the readers below are each one, through
-# same_output's $(...). It gives binary_run its frame.
-with_lib() {
-  PROJECT_DIR="$(pwd -P)"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/docs"; AGENT_NAME_MAX=32
-  CFG_goal=off; CFG_top_rung_rounds=2
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/board.sh
-  source "${REPO}/bin/lib/board.sh"
-  # shellcheck source=bin/lib/build.sh
-  source "${REPO}/bin/lib/build.sh"
-  # shellcheck source=bin/lib/merge.sh
-  source "${REPO}/bin/lib/merge.sh"
-  # shellcheck source=bin/lib/lifecycle.sh
-  source "${REPO}/bin/lib/lifecycle.sh"
-  # stepped_up_since runs the binary's _stepped-up-since, so binary_run gets swarm.sh's die and settings.
-  # shellcheck source=bin/lib/binary.sh
-  source "${REPO}/bin/lib/binary.sh"
-  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
+# step_status <slug> <time> — stepped_up_since's answer in the project in the cwd: the exit status of `swarm.sh
+# _stepped-up-since`, 0 for a step-up at or after <time> and 1 for none.
+step_status() {
+  local rc=0
+  env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _stepped-up-since "$1" "$2" > /dev/null || rc=$?
+  echo "${rc}"
 }
 
 # pair <name> <events file> — the projects ${ROOT}/plain/<name> and ${ROOT}/tailed/<name>, the second with the
@@ -87,19 +73,17 @@ fixture_targets() {
 }
 
 # fixture_reads — `<reader>\t<target>\t<result>` for each reader and every target of a line it reads in the
-# project's events.tsv: a text reader's output, a predicate's exit status. build_started and top_rung_since are
-# read from outside, through `swarm.sh _build-started` and `swarm.sh _top-rung-since` (both read-only, so
-# neither logs a line); stepped_up_since, which only main's close epilogue runs, through with_lib's binary_run. Each target
-# costs some ten forks and two swarm.sh runs, so a target no such line names, for which every reader gives
-# nothing or fails whatever the tail, is skipped.
+# project's events.tsv: a text reader's output, a predicate's exit status. Each is read from outside, through
+# `swarm.sh _build-started`, `_top-rung-since` and `_stepped-up-since` (step_status). The last is no read-only
+# command, so each run of it logs a line under its own name, which no reader here reads. Each target costs
+# three swarm.sh runs, so a target no such line names, for which every reader gives nothing or fails
+# whatever the tail, is skipped.
 fixture_reads() (
-  with_lib
-  local t rc
+  local t
   while IFS= read -r t; do
     printf 'build_started\t%s\t%s\n' "${t}" "$(env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _build-started "${t}")"
     printf 'top_rung_since\t%s\t%s\n' "${t}" "$(env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _top-rung-since "${t}")"
-    rc=0; stepped_up_since "${t}" 2000-01-01T00:00:00Z || rc=$?
-    printf 'stepped_up_since\t%s\t%s\n' "${t}" "${rc}"
+    printf 'stepped_up_since\t%s\t%s\n' "${t}" "$(step_status "${t}" 2000-01-01T00:00:00Z)"
   done < <(fixture_targets)
 )
 
@@ -156,8 +140,6 @@ check "a stopped: line comes for zzsc, whose unconfirmed merge names the user's 
   test "$(grep -E $'^user_waits\tzzsc\t' <<< "${out}" | cut -f3)" = 1
 check "a stopped: line comes for zzau, zzcl and zzep, whose merge was ok and whose build started again" \
   test "$(grep -E $'^user_waits\tzz(au|cl|ep)\t' <<< "${out}" | cut -f3 | paste -sd' ' -)" = "1 1 1"
-# step_status <slug> <time> — stepped_up_since's exit status.
-step_status() ( with_lib; local rc=0; stepped_up_since "$1" "$2" || rc=$?; echo "${rc}" )
 check "stepped_up_since succeeds for zzak, stepped up, before its escalate line and fails after it" \
   test "$(cd "${PLAIN}" && step_status zzak 2000-01-01T00:00:00Z) $(cd "${PLAIN}" && step_status zzak 2099-01-01T00:00:00Z)" = "0 1"
 check "stepped_up_since fails for zzsd, whose escalate line failed" \

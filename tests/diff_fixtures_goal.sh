@@ -158,7 +158,7 @@ fx_goal_entry_body() {
   printf '%s\n' "{\"type\":\"attachment\",\"timestamp\":\"${GOAL_LATE}\",\"attachment\":{\"type\":\"queued_command\",\"prompt\":\"<pasted_content id=\\\"p1\\\">\\n/goal do the thing\\n</pasted_content>\"}}" \
     > "${ROOT}/projects/p/${GOAL_SESSION}.jsonl"
   FX_CALLS=(); FX_CWD="${p}"
-  if [[ -f "${TREE}/bin/ported/_goal-entry" ]]; then
+  if tree_runs "${TREE}" _goal-entry; then
     goal_bin > /dev/null 2>&1 || true
     # shellcheck disable=SC2016 # the inner bash expands $@
     FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _goal-entry \

@@ -71,7 +71,7 @@ sw_run() {
   printf '{"result":{"workspaces":[%s]}}\n' "${SW_WS}" > "${R}/lists/workspace"
   printf '{"result":{"panes":[%s]}}\n' "${SW_PANES}" > "${R}/lists/pane"
   printf '{"result":{"agents":[%s]}}\n' "${SW_AGENTS}" > "${R}/lists/agent"
-  [[ ! -f "${TREE}/bin/ported/swarms" ]] || sw_bin > /dev/null 2>&1 || true
+  ! tree_runs "${TREE}" swarms || sw_bin > /dev/null 2>&1 || true
   FX_CWD="${R}/a/app"; FX_HERDR="${R}/herdr-stub"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" swarms)
   FX_CALLS=("herdr workspace list" "herdr pane list" "herdr agent list")

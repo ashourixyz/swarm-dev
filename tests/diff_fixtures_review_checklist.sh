@@ -57,7 +57,7 @@ fx_review_checklist_body() {
 fx_story_conductor_body() {
   review_checklist_project
   FX_EXPECT="fix-main-abc1234 ${REVIEW_CHECKLIST_BACKLOG}"
-  if [[ ! -f "${TREE}/bin/ported/_story-conductor" ]]; then
+  if ! tree_runs "${TREE}" _story-conductor; then
     # bash's story_conductor, with the libraries sourced as tests/review_handoff_gaps_test.sh's harness
     # does, and conductor_name giving the fixed backlog name.
     FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; BOARD="$2/docs"; STATE_DIR="$2/.swarm/state"; bin="$3"; rc_backlog="$4"

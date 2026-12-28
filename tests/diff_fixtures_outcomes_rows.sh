@@ -26,7 +26,7 @@ outcomes_rows_args() {
 outcomes_rows_of() {
   local args=() a
   while IFS= read -r a; do args+=("${a}"); done < <(outcomes_rows_args "$1")
-  if [[ -f "${TREE}/bin/ported/_outcomes-rows" ]]; then
+  if tree_runs "${TREE}" _outcomes-rows; then
     (cd "${ROOT}/proj" && dataset_build_env SWARM_ESCALATE_MODEL="${OR_MODEL}" bash "${TREE}/bin/swarm.sh" _outcomes-rows "${args[@]}")
   else
     TZ=UTC SWARM_DASH_NOW="${OUTCOMES_NOW}" SWARM_ESCALATE_MODEL="${OR_MODEL}" python3 "${TREE}/bin/lib/outcomes_rows.py" "${args[@]}"
@@ -49,7 +49,7 @@ fx_outcomes_rows_body() {
   FX_CALLS=()
   FX_EXPECT="$(printf '%s\t' 2026-11-16 "${OUTCOMES_CUT}" escalate fable xhigh '' '' 0 0 0 0 1 - '' '' '' '' '' '' \
     '<time>' '' '' '' '' '<time>' '' '' '')"
-  if [[ -f "${TREE}/bin/ported/_outcomes-rows" ]]; then
+  if tree_runs "${TREE}" _outcomes-rows; then
     FX_CMD=(bash "${TREE}/bin/swarm.sh" _outcomes-rows "${args[@]}")
   else
     FX_CMD=(python3 "${TREE}/bin/lib/outcomes_rows.py" "${args[@]}")

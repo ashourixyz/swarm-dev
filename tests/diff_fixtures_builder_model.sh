@@ -58,7 +58,7 @@ fx_builder_model_body() {
   mkdir -p "${p}/.swarm" "${p}/docs"
   bm_log "${p}/.swarm/agents.tsv"
   FX_CALLS=(); FX_EXPECT="${BM_DONE}"
-  if [[ -f "${TREE}/bin/ported/_builder-model" ]]; then
+  if tree_runs "${TREE}" _builder-model; then
     FX_ENV=("BM_BIN=$(bm_bin)" "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs"
       SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=
       "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" SWARMDEV_AGENT_NAME_MAX=32)

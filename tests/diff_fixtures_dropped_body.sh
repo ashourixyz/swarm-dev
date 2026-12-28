@@ -25,7 +25,7 @@ fx_dropped_body() {
   FX_CWD="${ROOT}/body"
   FX_CALLS=()
   FX_EXPECT="${DROPPED_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/dropped-lines" || ! -f "${TREE}/bin/ported/_dropped-hold" ]]; then
+  if ! tree_runs "${TREE}" dropped-lines || ! tree_runs "${TREE}" _dropped-hold; then
     FX_CMD=(echo "${DROPPED_BODY_LINE}")
     return 0
   fi

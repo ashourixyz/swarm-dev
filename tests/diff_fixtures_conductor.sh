@@ -49,7 +49,7 @@ fx_conductor_body() {
   FX_CALLS=(); FX_EXPECT="${CB_BACKLOG}"
   # LC_ALL=C: an older tree's tr then works per byte, as GNU tr does in any locale and the binary does.
   FX_ENV=(LC_ALL=C "CB_BIN=${bin}" "CB_PROJECT=${p}" "CB_BOARD=${p}/docs")
-  if [[ -f "${TREE}/bin/ported/_conductor" ]]; then
+  if tree_runs "${TREE}" _conductor; then
     # shellcheck disable=SC2016 # the program expands CB_BIN, CB_PROJECT and CB_BOARD
     FX_CMD=(bash -c 'cname() { SWARMDEV_PROJECT="$1" "${CB_BIN}" _conductor "$2"; }
 cepic() { SWARMDEV_PROJECT="${CB_PROJECT}" SWARMDEV_BOARD="${CB_BOARD}" "${CB_BIN}" _conduct-epic "$1"; }

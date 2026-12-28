@@ -64,7 +64,7 @@ fx_moved_body() {
   FX_CALLS=()
   # As nopy_test.sh reads the kept stdout.
   FX_EXPECT="swarm.sh cost is now flow's cost section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]"
-  if [[ -f "${TREE}/bin/ported/cost" ]]; then
+  if tree_runs "${TREE}" cost; then
     FX_ENV=("PATH=${TREE}/bin/gh-shim:${PATH}" "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv"
       "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
       "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_DIE_FILE=" "SWARMDEV_FIELDS_FILE=")
@@ -84,7 +84,7 @@ fx_lessons_body() {
   FX_CALLS=()
   # As nopy_test.sh reads the kept stdout.
   FX_EXPECT="swarm.sh lessons is now outcomes' recurring block: swarm.sh outcomes [--since YYYY-MM-DD]"
-  if [[ -f "${TREE}/bin/ported/lessons" ]]; then
+  if tree_runs "${TREE}" lessons; then
     FX_ENV=("PATH=${TREE}/bin/gh-shim:${PATH}" "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv"
       "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
       "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_DIE_FILE=" "SWARMDEV_FIELDS_FILE=")

@@ -88,7 +88,7 @@ fx_review_brief_body() {
   bin="$(reader_plugin_bin)"
   FX_EXPECT="${REVIEW_BRIEF_STACK_LINE}"
   FX_CALLS=()
-  if [[ ! -f "${TREE}/bin/ported/_review-brief" ]]; then
+  if ! tree_runs "${TREE}" _review-brief; then
     # The tree's own agent_name and story_items: a one-line function is its line alone, any other runs to its }.
     awk '/^AGENT_NAME_MAX=/ { print } /^(agent_name|story_items)\(\) \{/ { on = 1; if (/\}$/) { print; on = 0; next } } on { print } on && /^}/ { on = 0 }' \
       "${TREE}/bin/swarm.sh" > "${ROOT}/name.sh"

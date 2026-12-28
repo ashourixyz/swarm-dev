@@ -18,7 +18,7 @@ fx_handover_body() {
   handover_fx up
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_EXPECT="handover: wrote <root>/h (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 2 session logs left out, 63 paths skipped"
-  if [[ ! -f "${TREE}/bin/ported/handover" ]]; then
+  if ! tree_runs "${TREE}" handover; then
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; BOARD="$2/docs"; BOARD_IN_REPO=1
       die() { echo "swarm: $*" >&2; exit 1; }
