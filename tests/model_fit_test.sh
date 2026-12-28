@@ -20,8 +20,7 @@
 # build with 0.00 of subagents adds to no subagent row, and:
 # which PR texts fix a PR (a fix phrase; never a Merge after, Depends on, Stacked on or Merged
 # origin/main clause, a negated fix or a release PR, while a negation about the bug leaves the fix
-# standing; a bare #N in its own repo only), a mergedAt that does not parse
-# is skipped, a merged story with no merged_at adds no wait, and a build
+# standing; a bare #N in its own repo only), a merged story with no merged_at adds no wait, and a build
 # with no cost is named.
 #
 # How the rows are made: each check runs `swarm.sh flow` with SWARM_FLOW_SECTIONS=model_fit over a
@@ -32,7 +31,8 @@
 # names the build's PR), findings.tsv (the fixed rows give findings_fixed, the escaped ones escaped
 # and #3's rework), and a gh stub answering outcomes' calls: each story's PRs with their state and
 # mergedAt, and the merged PRs whose texts give the rework column. No log is a copy of a real session.
-# fixes() and the mergedAt check run report.py's rework_of itself.
+# fixes() reads outcomes' rework column over a project of its own. That a mergedAt that does not parse is
+# skipped and counted is internal/report/moved_checks_test.go's.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -47,7 +47,7 @@ U=https://github.com/o/r/pull
 # NOW: today for outcomes' rework column, 2026-11-01T00:00:00Z in epoch seconds, as SWARM_DASH_NOW
 # takes it: every merge here is more than 7 days before it, so no rework waits on today.
 NOW=1793491200
-# Each model's list price per million input tokens (bin/lib/report.py's PRICES), which turns a
+# Each model's list price per million input tokens (internal/report/logs.go's prices), which turns a
 # build's cost into the input tokens its session log holds.
 price() { case "$1" in fable) echo 10 ;; opus) echo 4 ;; sonnet) echo 2 ;; haiku) echo 1 ;; esac; }
 # The s stories' touches, as a story's touches: line lists them.
@@ -246,33 +246,59 @@ check "groups that differ only in effort, risk, kind or model each get their own
   $'sonnet\thigh\tcode\thigh\t1\t-\t-\t-\t-\t-\t-\t-' $'sonnet\tmedium\tdocs\t-\t2\t-\t-\t-\t-\t-\t-\t-')"
 check "a subagent row for opus alone, as no other model's builds ran subagents: 0.50 of 2.50 is 20%" \
   "$(sed -n '/^subagents/,/^$/p' <<< "${out}")" $'subagents\teffort\tsubagent_cost_usd\tbuild_cost_usd\tsubagent_share\nopus\thigh\t0.50\t2.50\t20%'
-fixes() { # <later PR's key> <its text> [its files, JSON] — 1 when rework_of counts o/r#1 as fixed by it, else 0
-  (cd "${REPO}/bin/lib" && python3 -c 'import json, sys; from report import rework_of
-j, t, f = sys.argv[1:]
-print(int("o/r#1" in rework_of({"o/r#1": ("2026-10-01T00:00:00Z", "", None), j: ("2026-10-02T00:00:00Z", t, json.loads(f))}, [])))' "$1" "$2" "${3:-null}")
+# fixes <text>... — for each later PR's text, 1 when outcomes' rework column counts the PR it is about as
+# fixed by it, 0 when not, and ? when the column says neither. Each text gets a pair of PRs of its own in
+# one outcomes run: o/r#101 (#102, ...), a story's, merged on 2026-10-01, and #201 (#202, ...), merged a
+# day later with the text, its #1 and pull/1 written as the first PR's number. BY is the later PRs' repo
+# (default o/r); a story of its own there has outcomes list that repo's merged PRs. FILES is the JSON
+# list of the files they changed (default none).
+fixes() {
+  local by="${BY:-o/r}" files="${FILES:-[]}" root p t n=0 list="" out
+  root="$(mktemp -d "${dir}/fixes.XXXXXX")"; p="${root}/proj"
+  mkdir -p "${p}/.claude/swarm" "${p}/.swarm" "${p}/docs/stories" "${root}/bin" "${root}/prs"
+  : > "${p}/.claude/swarm/config"; git -C "${p}" init -q
+  judged() { # <slug> <repo> <number> — a merged story: its file, its agents.tsv line and its PR
+    printf '%s\n' '---' 'kind: code' 'status: ready' '---' > "${p}/docs/stories/$1.md"
+    printf '2026-10-01\tcode\t%s\tclaude\topus\thigh\t-\n' "$1" >> "${p}/.swarm/agents.tsv"
+    printf 'https://github.com/%s/pull/%s\tMERGED\t2026-10-01T00:00:00Z\t2026-10-01T00:00:00Z\t0\n' "$2" "$3" > "${root}/prs/$1"
+  }
+  for t in "$@"; do
+    n=$((n + 1)); judged "f${n}" o/r "$((100 + n))"
+    t="${t//\#1/#$((100 + n))}"; t="${t//pull\/1/pull/$((100 + n))}"; t="${t//$'\n'/\\n}"
+    list="${list:+${list},}$(printf '{"url":"https://github.com/%s/pull/%s","mergedAt":"2026-10-02T00:00:00Z","title":"%s","body":"","files":%s}' \
+      "${by}" "$((200 + n))" "${t}" "${files}")"
+  done
+  [[ "${by}" == o/r ]] || judged other "${by}" 999
+  printf '[%s]\n' "${list}" > "${root}/merged.json"
+  # shellcheck disable=SC2016 # the stub's own shell expands $1 to $4
+  printf '%s\n' '#!/bin/sh' "d='${root}'" 'case "$1 $2 $3" in' \
+    '  "pr list --head") cat "$d/prs/${4#story/}" ;;' '  "pr list -R") cat "$d/merged.json" ;;' \
+    '  *) exit 1 ;;' 'esac' > "${root}/bin/gh"
+  chmod +x "${root}/bin/gh"
+  out="$(cd "${p}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${root}/projects" SWARM_DASH_NOW="${NOW}" \
+    PATH="${root}/bin:${PATH}" bash "${REPO}/bin/swarm.sh" outcomes 2> "${root}/err")" || { echo "outcomes failed: $(cat "${root}/err")"; return; }
+  awk -F'\t' -v n="${n}" '/^$/ { exit } NR == 1 { for (i = 1; i <= NF; i++) at[$i] = i; next }
+    { v[$at["slug"]] = $at["rework"] }
+    END { for (i = 1; i <= n; i++) printf "%s", (v["f" i] == "" ? "?" : v["f" i]) }' <<< "${out}"
 }
 check "a fix, rework of or regression from phrase fixes a PR, in a clause of its own" \
-  "$(fixes o/r#2 'Fix #1')$(fixes o/r#2 $'Docs\nThis is a rework of #1.')$(fixes o/r#2 "Regression from ${U}/1")$(fixes o/r#2 'Merge after #3. Fixes #1')" 1111
+  "$(fixes 'Fix #1' $'Docs\nThis is a rework of #1.' "Regression from ${U}/1" 'Merge after #3. Fixes #1')" 1111
 check "fixing, hotfix, bugfix and quickfix are fix verbs" \
-  "$(fixes o/r#2 'Fixing #1')$(fixes o/r#2 'Hotfix for #1')$(fixes o/r#2 'bugfix: #1 dropped rows')$(fixes o/r#2 'Quick-fix #1')" 1111
+  "$(fixes 'Fixing #1' 'Hotfix for #1' 'bugfix: #1 dropped rows' 'Quick-fix #1')" 1111
 check "a negation elsewhere in the clause, or before another reference's fix verb, leaves the fix standing" \
-  "$(fixes o/r#2 'Fixes #1, which was not a regression')$(fixes o/r#2 'Fixes #1: retries did not fix the flake')$(fixes o/r#2 "Fixes #1 and doesn't fix #4")" 111
+  "$(fixes 'Fixes #1, which was not a regression' 'Fixes #1: retries did not fix the flake' "Fixes #1 and doesn't fix #4")" 111
 check "a negation directly before the fix verb governing a reference cancels that reference alone" \
-  "$(fixes o/r#2 "Fixes #4 and doesn't fix #1")$(fixes o/r#2 'Fixes #4, not yet fixing #1')" 00
+  "$(fixes "Fixes #4 and doesn't fix #1" 'Fixes #4, not yet fixing #1')" 00
 check "a PR named on a Merge after, Depends on, Stacked on or Merged origin/main line, or with no fix phrase, is not fixed" \
-  "$(fixes o/r#2 "Merge after the fix in ${U}/1")$(fixes o/r#2 'Depends on the fix in #1')$(fixes o/r#2 $'Docs\n- Stacked on the fix in #1')$(fixes o/r#2 'Merged origin/main at abc, which fixed #1')$(fixes o/r#2 'Refactors #1')" 00000
+  "$(fixes "Merge after the fix in ${U}/1" 'Depends on the fix in #1' $'Docs\n- Stacked on the fix in #1' 'Merged origin/main at abc, which fixed #1' 'Refactors #1')" 00000
 check "a fix phrase in another clause, or a negated one, does not fix a PR" \
-  "$(fixes o/r#2 'Fixes review findings; merge after #1')$(fixes o/r#2 'Fix the typo. Stacked on #1')$(fixes o/r#2 "Doesn't fix #1 yet")$(fixes o/r#2 'Not fixing #1 here')" 0000
+  "$(fixes 'Fixes review findings; merge after #1' 'Fix the typo. Stacked on #1' "Doesn't fix #1 yet" 'Not fixing #1 here')" 0000
 check "a negation that describes the bug leaves the fix standing" \
-  "$(fixes o/r#2 'Fixes #1, where the guard was not applied')$(fixes o/r#2 "Fixes #1: the parser didn't escape quotes")" 11
+  "$(fixes 'Fixes #1, where the guard was not applied' "Fixes #1: the parser didn't escape quotes")" 11
 check "a release PR, which changes only plugin.json, fixes nothing" \
-  "$(fixes o/r#2 'Release: fixes #1' '[".claude-plugin/plugin.json"]')$(fixes o/r#2 'Fixes #1' '["bin/x.sh"]')" 01
+  "$(FILES='[{"path":".claude-plugin/plugin.json"}]' fixes 'Release: fixes #1')$(FILES='[{"path":"bin/x.sh"}]' fixes 'Fixes #1')" 01
 check "a bare #N fixes a PR in its own repo alone; owner/repo#N one in another, with a left boundary" \
-  "$(fixes b/two#2 'Fix #1')$(fixes b/two#2 'Fix o/r#1')$(fixes b/two#2 'Fix foo/r#1')" 010
-check "a mergedAt that does not parse, or has no offset, is skipped and counted on stderr" \
-  "$(cd "${REPO}/bin/lib" && python3 -c 'from report import rework_of
-print(rework_of({"o/r#1": ("garbage", "", None), "o/r#2": ("2026-10-02T00:00:00", "Fix #1", None), "o/r#3": ("2026-10-03T00:00:00Z", "Fix #2", None)}, []))' 2>&1)" \
-  $'rework: skipped 2 merged PRs whose mergedAt does not parse, as o/r#1\nset()'
+  "$(BY=b/two fixes 'Fix #1' 'Fix o/r#1' 'Fix foo/r#1')" 010
 # A story merged on a PR no build of it named (story_merged true, no merged_at) adds no wait and no
 # crash; s4's build with no session log has no cost, and is named, not counted as free: $8.00 over 4.
 scene late late

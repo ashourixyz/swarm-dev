@@ -86,22 +86,21 @@ review() {
   ran=$(($(date +%s) - $(cat "${ROOT}/codex-start" 2>/dev/null || echo 0)))
   out="$(cat "${ROOT}/out")"
 }
-# events <kind> — that kind's lines in events.tsv as "target|outcome" (events_outcome's, without the tail).
+# events <kind> — that kind's lines in events.tsv as "target|outcome" (column 5 up to its first " ~~ ").
 events() {
   [[ -f "${p}/.swarm/events.tsv" ]] || return 0
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import outcome
-for r in (l.rstrip("\n").split("\t") for l in open(sys.argv[2])):
-    if r[1] == sys.argv[3]:
-        print(r[2] + "|" + outcome(r))' "${SWARM%/*}/lib" "${p}/.swarm/events.tsv" "$1"
+  python3 -c 'import sys
+for r in (l.rstrip("\n").split("\t") for l in open(sys.argv[1])):
+    if r[1] == sys.argv[2]:
+        print(r[2] + "|" + r[4].partition(" ~~ ")[0])' "${p}/.swarm/events.tsv" "$1"
 }
 count() { events "$1" | wc -l | tr -d ' '; }
 # ended — how the last codex-review line says the run ended: its codex= field (codexreview's Review's), with its slug=.
 ended() {
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields
-r = [l.rstrip("\n").split("\t") for l in open(sys.argv[2]) if l.split("\t")[1:2] == ["codex-review"]][-1]
-print(fields(r).get("codex", "-") + " " + fields(r).get("slug", "-"))' "${SWARM%/*}/lib" "${p}/.swarm/events.tsv"
+  python3 -c 'import sys
+r = [l.rstrip("\n").split("\t") for l in open(sys.argv[1]) if l.split("\t")[1:2] == ["codex-review"]][-1]
+f = dict(w.partition("=")[::2] for w in r[4].partition(" ~~ ")[2].split())
+print(f.get("codex", "-") + " " + f.get("slug", "-"))' "${p}/.swarm/events.tsv"
 }
 within() { if [[ "$2" -le "$1" ]]; then echo yes; else echo "no, $2 s"; fi; } # <most seconds> <seconds taken>
 # used — the seconds codex used before it was stopped: its time less the budget codex-review gave the

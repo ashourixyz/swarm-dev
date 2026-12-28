@@ -325,7 +325,7 @@ _restart-check	1	restart, or its fresh start, refuses the story; says why	cmd/sw
 _restart-check	2	not one argument, or the frame cannot be read; says so	cmd/swarm/restart.go:restartRun	none
 _restart-check	143	a TERM (129 a HUP, 130 an INT it did not start ignoring) stopped it: the read in flight is killed and the step-up lock freed, saying nothing	cmd/swarm/restart.go:restartRun	none
 _restart-session	0	printed the --resume session of the session's resume command	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
-_restart-session	1	the resume command is missing or not the shape resume_file writes	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
+_restart-session	1	the resume command is missing or in neither form restart.Session reads	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
 _restart-session	2	not one argument, or no RESUME_DIR in the frame; says so	cmd/swarm/restart_session.go:restartSessionCmd	cmd/swarm/restart_session_test.go
 _review-brief	0	printed the review agent's brief, and on stderr what its reads went on without	cmd/swarm/review_brief.go:reviewBriefCmd	cmd/swarm/review_brief_test.go
 _review-brief	2	an argument short, too many or empty, a round or codex_minutes (with codex off for builders) that is no whole number, or a frame field missing; says so	cmd/swarm/review_brief.go:reviewBriefCmd	cmd/swarm/review_brief_test.go
