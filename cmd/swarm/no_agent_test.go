@@ -1,8 +1,8 @@
 package main
 
 // These tests check the wiring of _no-agent-lines, _no-agent-granted, _review-restart-try and
-// _unsent-lines: their arguments, record's events.tsv line, the bridge reads and what a failed one
-// does, and stderr in bash's order. prompt_lines_test.go checks the no-agent exit's failed read. The
+// _unsent-lines: their arguments, record's events.tsv line, the builder_model read and what a
+// failed one does, and stderr in bash's order. prompt_lines_test.go checks the no-agent exit's failed read. The
 // rules themselves are internal/noagent's and internal/leadagents', whose tests replay what bash
 // printed; tests/no_agent_test.sh, tests/wait_lead_lines_test.sh, tests/unsent_brief_test.sh and
 // tests/events_tail_lead_test.sh drive the entries through wait --lead, status and next.
@@ -43,10 +43,11 @@ func noAgentTestProject(t *testing.T, slugs ...string) string {
 }
 
 // noAgentTestCall is a call of entry with args in the project at root, with a plugin root at home, the
-// no-agent frame constants and stdin as its stdin.
+// no-agent frame constants, its own agents.tsv and stdin as its stdin.
 func noAgentTestCall(root, home, stdin string, args ...string) (*call, *bytes.Buffer, *bytes.Buffer) {
 	c, out, errs := leadLinesTestCall(root, home, stdin, args...)
-	c.frame.noAgentStarts = noAgentTestStarts
+	c.frame.noAgentStarts, c.frame.agentNameMax = noAgentTestStarts, "32"
+	c.frame.agentsLog = filepath.Join(root, ".swarm", "agents.tsv")
 	return c, out, errs
 }
 
@@ -82,24 +83,23 @@ func TestNoAgentLinesQuery(t *testing.T) {
 // If _no-agent-lines ignored record, a builder gone with no event would never get its no-agent
 // events.tsv line, and so never its no-agent: line; if it wrote one without record, status and next
 // would write events: this goes red. With record the first run writes the line and prints nothing, and
-// the next prints the story's line, its restart exit read through the builder-model bridge.
+// the next prints the story's line, its restart exit from the builder agents.tsv records.
 func TestNoAgentLinesRecord(t *testing.T) {
 	root := noAgentTestProject(t, "nat-rec")
 	if err := os.MkdirAll(noAgentTestWorktree(root, "nat-rec"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	home := leadLinesTestHome(t, `[ "$1 $2" = "_lead-reads builder-model" ] && printf 'builder-model\t%s\topus\n' "$3" && exit 0
-exit 1`)
+	nextTestWrite(t, filepath.Join(root, ".swarm", "agents.tsv"), "2026-12-01\tcode\tnat-rec\tclaude\topus\thigh\tx\n")
 	log := filepath.Join(root, ".swarm", "events.tsv")
 	before, _ := os.ReadFile(log)
-	c, out, _ := noAgentTestCall(root, home, noAgentTestList, noAgentTestLinesArgs()...)
+	c, out, _ := noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
 	if code := noAgentLinesCmd(c); code != 0 || out.String() != "" {
 		t.Errorf("a run with no record: exit %d, printed %q; want 0 and nothing", code, out.String())
 	}
 	if after, _ := os.ReadFile(log); string(after) != string(before) {
 		t.Errorf("a run with no record wrote events.tsv:\n%s", after)
 	}
-	c, out, _ = noAgentTestCall(root, home, noAgentTestList, noAgentTestLinesArgs(noAgentRecordArg)...)
+	c, out, _ = noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs(noAgentRecordArg)...)
 	if code := noAgentLinesCmd(c); code != 0 || out.String() != "" {
 		t.Errorf("the first record run: exit %d, printed %q; want 0 and nothing", code, out.String())
 	}
@@ -108,7 +108,7 @@ exit 1`)
 	if f := strings.Split(strings.TrimSuffix(added, "\n"), "\t"); len(f) != 5 || f[1] != noAgentEvent || f[2] != "nat-rec" || f[4] != "ok" {
 		t.Errorf("the first record run added %q; want one no-agent nat-rec ok line", added)
 	}
-	c, out, _ = noAgentTestCall(root, home, noAgentTestList, noAgentTestLinesArgs(noAgentRecordArg)...)
+	c, out, _ = noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs(noAgentRecordArg)...)
 	want := "no-agent: nat-rec, exit: swarm.sh restart nat-rec, or swarm.sh hold nat-rec <reason>\n"
 	if code := noAgentLinesCmd(c); code != 0 || out.String() != want {
 		t.Errorf("the second record run: exit %d, printed %q; want 0 and %q", code, out.String(), want)
@@ -130,16 +130,17 @@ func noAgentTestNoted(t *testing.T) string {
 	return root
 }
 
-// If a bridge read that failed were taken for an answer, a poll would print a line built on a read that
+// If a builder_model read that failed were taken for an answer, a poll would print a line built on a read that
 // said nothing, or say nothing of why its lines went: this goes red. The run could not check: it prints
 // no line, names the read on stderr and exits 2.
-func TestNoAgentLinesBridgeFails(t *testing.T) {
+func TestNoAgentLinesReadFails(t *testing.T) {
 	root := noAgentTestNoted(t)
-	c, out, errs := noAgentTestCall(root, leadLinesTestHome(t, "exit 1"), noAgentTestList, noAgentTestLinesArgs()...)
+	c, out, errs := noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
+	c.frame.agentNameMax = "x"
 	if code := noAgentLinesCmd(c); code != noAgentUnchecked || out.String() != "" {
 		t.Errorf("a failed builder-model read: exit %d, printed %q; want %d and nothing", code, out.String(), noAgentUnchecked)
 	}
-	if !strings.Contains(errs.String(), noAgentLinesEntry+": _lead-reads "+leadReadsModelKind) {
+	if !strings.Contains(errs.String(), noAgentLinesEntry+": builder_model nat-b exited") {
 		t.Errorf("stderr %q does not name the failed builder-model read", errs.String())
 	}
 	c, out, _ = noAgentTestCall(root, "", noAgentTestList, noAgentUnlisted, "", noAgentTestAsks, "3")
@@ -165,14 +166,18 @@ func TestNoAgentLinesStderrOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o644) })
-	home := leadLinesTestHome(t, `echo "the bridge says" >&2; printf 'builder-model\t%s\t\n' "$3"`)
-	c, out, errs := noAgentTestCall(root, home, noAgentTestList, noAgentTestLinesArgs()...)
+	c, out, _ := noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
 	if code := noAgentLinesCmd(c); code != 0 || out.String() != "no-agent: nat-b, exit: swarm.sh hold nat-b <reason>\n" {
 		t.Errorf("exit %d, printed %q; want 0 and nat-b's hold exit", code, out.String())
 	}
-	cannot, bridge := strings.Index(errs.String(), "swarm: cannot read "+locked), strings.Index(errs.String(), "the bridge says")
-	if cannot < 0 || bridge < 0 || cannot > bridge {
-		t.Errorf("stderr %q: want stories_fm's cannot read line, then the bridge's", errs.String())
+	c, _, errs := noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
+	c.frame.agentNameMax = "x"
+	if code := noAgentLinesCmd(c); code != noAgentUnchecked {
+		t.Errorf("a failed builder-model read: exit %d; want %d", code, noAgentUnchecked)
+	}
+	cannot, model := strings.Index(errs.String(), "swarm: cannot read "+locked), strings.Index(errs.String(), "swarm: _builder-model: ")
+	if cannot < 0 || model < 0 || cannot > model {
+		t.Errorf("stderr %q: want stories_fm's cannot read line, then builder_model's", errs.String())
 	}
 }
 
@@ -236,17 +241,16 @@ func TestNoAgentTry(t *testing.T) {
 func TestNoAgentUnsent(t *testing.T) {
 	root := noAgentTestProject(t, "nat-u")
 	nextTestWrite(t, filepath.Join(root, ".swarm", "briefs", "nat-u.unsent"), "nat-u w:p1 builder\npid 1\n")
-	home := leadLinesTestHome(t, `printf 'builder-model\t%s\t\n' "$3"`)
-	c, out, _ := noAgentTestCall(root, home, "", noAgentListed)
+	c, out, _ := noAgentTestCall(root, "", "", noAgentListed)
 	want := "unsent brief: nat-u, exit: herdr pane close w:p1 then swarm.sh hold nat-u <reason>\n"
 	if code := noAgentUnsentCmd(c); code != 0 || out.String() != want {
 		t.Errorf("a ready builder's marker: exit %d, printed %q; want 0 and %q", code, out.String(), want)
 	}
-	c, out, _ = noAgentTestCall(root, home, "", noAgentUnlisted)
+	c, out, _ = noAgentTestCall(root, "", "", noAgentUnlisted)
 	if code := noAgentUnsentCmd(c); code != 0 || out.String() != "" {
 		t.Errorf("no herdr list: exit %d, printed %q; want 0 and nothing", code, out.String())
 	}
-	c, _, _ = noAgentTestCall(root, home, "", "yes")
+	c, _, _ = noAgentTestCall(root, "", "", "yes")
 	if code := noAgentUnsentCmd(c); code != exitUsage {
 		t.Errorf("a <listed> of yes: exit %d; want %d", code, exitUsage)
 	}

@@ -4,14 +4,11 @@
 # herdr's blocking ones (`herdr ... --wait`, `herdr agent wait`, `herdr pane wait-output`), also
 # behind if/elif/while/then/do, exec, command, time, nohup, env, a path and a `${VAR:-herdr}` command
 # word. A bound is
-#   - `within` as the command's prefix: a perl alarm, so it also runs on stock macOS. merge.sh's takes
-#     <seconds> first (below 1 counts as 1); v0.40.0's hooks/lead-stop.sh's took the command and ran
-#     against its own ${deadline}. A file that defines `within` has that one (the reader tells them apart by
-#     the definition: one that passes `-- "$@"` takes seconds). bin/swarm.sh and bin/lib/*.sh have
-#     merge.sh's, as swarm.sh sources them all together; so has any file that sources merge.sh. In
-#     another file (other hooks, gh-shim) `within` is not there;
-#   - `timeout <seconds>` as the prefix (coreutils; stock macOS has none, so prefer `within`; a
-#     zero turns it off);
+#   - `within` as the command's prefix, in a file that defines it: a perl alarm, so it also runs on stock
+#     macOS. One that passes `-- "$@"` takes <seconds> first (below 1 counts as 1), as bin/lib/merge.sh's
+#     did; any other takes the command and runs against its own ${deadline}, as v0.40.0's
+#     hooks/lead-stop.sh's did. No file under bin/ or hooks/ defines one now;
+#   - `timeout <seconds>` as the prefix (coreutils; stock macOS has none; a zero turns it off);
 #   - `--max-time`, `-m` (also inside a bundle, `-sm 5`) or `--timeout` as an option of its own, for
 #     curl and herdr; the last one wins and a zero is no bound. gh has no such flag, so a gh call
 #     takes a prefix bound only;
@@ -59,9 +56,8 @@ VALUE_OPTS = {
     "herdr": set('--until --match --source --lines --workspace --tab --pane'.split()),
 }
 CURL_VALUE_LETTERS = set("HdowXuAebcFTx")
-HINT = ("bound it with `within <seconds> cmd` (bin/swarm.sh and bin/lib/*.sh have merge.sh's within; "
-        "a hook's own may take the command, `within cmd`; in another file define it or "
-        "source merge.sh; stock macOS has no timeout), or --max-time/-m/--timeout as an option (curl and herdr; gh has no timeout flag, "
+HINT = ("run it from the binary, or bound it with `within <seconds> cmd` (a perl alarm the file defines; "
+        "stock macOS has no timeout), or --max-time/-m/--timeout as an option (curl and herdr; gh has no timeout flag, "
         "so a gh call takes only the prefix), or end the line with `# no-timeout: <reason>`")
 
 
@@ -247,8 +243,7 @@ class Scan:
 
 for path in sys.argv[1:]:
     text = open(path, errors="replace").read()
-    sourced = re.search(r'/bin/(?:lib/[^/]+\.sh|swarm\.sh)$', path) or re.search(r'^\s*(?:source|\.)\s+\S*merge\.sh', text, re.M)
-    within_kind = "seconds" if sourced else None   # swarm.sh sources every bin/lib file with merge.sh
+    within_kind = None
     defined = re.search(r'^\s*within\(\)[^\n]*', text, re.M)
     if defined:
         body = defined.group(0) if defined.group(0).rstrip().endswith("}") else text[defined.start():].split("\n}", 1)[0]
@@ -262,7 +257,7 @@ for path in sys.argv[1:]:
 EOF
 }
 
-W_SECONDS='within() { perl -e 1 -- "$@"; }'   # merge.sh's: <seconds> first
+W_SECONDS='within() { perl -e 1 -- "$@"; }'   # the <seconds> first
 W_COMMAND='within() { perl -e 1 "${deadline}" "$@"; }'   # v0.40.0's hooks/lead-stop.sh's: the command first
 
 fails=0
@@ -303,16 +298,14 @@ check "within, defined in the file, passes after an assignment and with a variab
   "$(flagged "${W_SECONDS}" 'x="$(FOO=1 within "${left}" curl "$U")"')"
 check "a duration of \$((...)) or a quoted substitution is one word" 0 \
   "$(flagged "${W_SECONDS}" 'within $((e - n)) curl "$U"' 'within "$((e - n))" curl "$U"' 'within "$(release_left "$e")" gh api x' 'timeout $((e - n)) curl "$U"')"
-check "within, sourced from merge.sh, passes" 0 "$(flagged 'source "${LIB}/merge.sh"' 'within 30 curl "$U"')"
-check "within in a file that neither defines nor sources it is flagged" 1 "$(flagged 'within 30 curl "$U"')"
-check "within in bin/lib/*.sh and bin/swarm.sh is merge.sh's, as swarm.sh sources them together" 00 \
+check "within in a file that does not define it is flagged" 1 "$(flagged 'within 30 curl "$U"')"
+check "within in bin/lib/*.sh and bin/swarm.sh is flagged, as no file there defines it" 11 \
   "$(flagged_at bin/lib/x.sh 'within 30 gh run view "$id" --log-failed')$(flagged_at bin/swarm.sh 'within 30 curl "$U"')"
 check "within in another hook or gh-shim is flagged" 11 \
   "$(flagged_at hooks/x.sh 'within 30 curl "$U"')$(flagged_at bin/gh-shim/gh 'within 30 curl "$U"')"
-check "bin/lib's within still needs its seconds" 1 "$(flagged_at bin/lib/x.sh 'within curl "$U"')"
 check "within with no seconds is flagged" 1 "$(flagged "${W_SECONDS}" 'within curl "$U"')"
-check "timeout 0 is no bound in a file that has merge.sh's within" 1 "$(flagged "${W_SECONDS}" 'timeout 0 curl "$U"')"
-check "within with a zero is a 1 s bound in merge.sh's" 0 "$(flagged "${W_SECONDS}" 'within 0 curl "$U"')"
+check "timeout 0 is no bound in a file that has a within" 1 "$(flagged "${W_SECONDS}" 'timeout 0 curl "$U"')"
+check "within with a zero is a 1 s bound" 0 "$(flagged "${W_SECONDS}" 'within 0 curl "$U"')"
 check "within, the lead-stop.sh kind, takes the command directly" 0 \
   "$(flagged "${W_COMMAND}" 'within curl "$U"' 'within "${HERDR_BIN_PATH:-herdr}" agent wait x')"
 check "--timeout on a continuation line passes" 0 "$(flagged 'herdr agent prompt a hi --wait \' '  --timeout 5000')"
@@ -356,7 +349,7 @@ check "a heredoc body with an apostrophe leaves the lines after it read as code"
   "$(flagged 'cat <<EOF' "the user's decisions" 'EOF' 'curl "$U"' 'curl "$V"')"
 check "a file that ends inside a quote is reported" 1 "$(flagged 'x="a')"
 check "the finding says where within lives and that gh has no flag" yes \
-  "$(printf '%s\n' 'curl "$U"' > "${dir}/f.sh"; untimed "${dir}/f.sh" | grep 'within <seconds>.*merge.sh.*gh has no timeout flag' > /dev/null && echo yes || echo no)"
+  "$(printf '%s\n' 'curl "$U"' > "${dir}/f.sh"; untimed "${dir}/f.sh" | grep 'within <seconds>.*the file defines.*gh has no timeout flag' > /dev/null && echo yes || echo no)"
 
 # shell_files <repo> — the shell files git tracks under <repo>'s bin/ and hooks/: *.sh, or a first
 # line that is a sh or bash shebang (as loose_match_test.sh's).

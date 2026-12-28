@@ -66,7 +66,7 @@ startable_rule() { binary_run _rule startable "$1"; }
 
 # costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (internal/touchesrows' OverlapCheck):
 # only the user merges the named story, so the conductor reports instead of waiting. Nothing under
-# costs_lifted, where no refusal ends so (money_walk).
+# costs_lifted, where no refusal ends so (internal/graph's MoneyWalk).
 # The binary's `_rule costs-wait` prints it (internal/brief/conduct_merge.go).
 costs_wait_rule() { binary_run _rule costs-wait; }
 
@@ -248,25 +248,12 @@ CAP_ROUND=2   # the review round from which the round cap holds findings back (t
 # under <pane-name> that herdr still lists, or nothing: the binary's _tab-pane (cmd/swarm/tab_pane.go).
 tab_pane() { ( binary_run _tab-pane "$@" ) 2>/dev/null || true; }
 
-# review_pass <slug> <sha> [file] — true when <slug>'s findings file (or <file>, as review-agent --recheck's
-# round file) is a pass on <sha>: its head: line is <sha>, and it has a ## Findings section and no head
-# moved: line (review_rule's test). A head that merge made by merging the base into the PR (events.tsv's
-# `base-merged <sha> from <head>`, base_merged_from), or that review --head took as adding only clean
-# merges of the base to the head it named (`base-accepted <slug> <sha> from <head>`, base_accepted_from),
-# passes when that head does, since its only new content is the base's, followed back ten heads at most.
-# The binary's _review-pass (cmd/swarm/review_pass.go, internal/review's Pass).
-review_pass() { binary_run _review-pass "$@"; }
 
 # review_checklist [story file] — the checks the lead learned by hand, one line each, for the fallback
 # reviewer's brief alone (a review agent reads no diff, so ReviewBrief carries none); with a story file,
 # also the check on the user's decisions and each decision its story and its epic mark. The binary's
 # `_rule review-checklist` (internal/brief/scope.go's Checklist) prints them.
 review_checklist() { binary_run _rule review-checklist "${1:-}"; }
-
-# story_conductor <slug> — the conductor a review agent of <slug> tells when it stops: its epic's, or the
-# backlog conductor's for a story with no epic, but for a fix-main story the conductor that started its
-# build. The binary's _story-conductor (cmd/swarm/story_conductor.go, internal/review's Conductor) names it.
-story_conductor() { binary_run _story-conductor "$1"; }
 
 # WORKSPACE_SEP: between the project's label and the rest of a workspace label (`app · <epic>`).
 WORKSPACE_SEP=" · "

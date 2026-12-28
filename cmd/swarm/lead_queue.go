@@ -19,7 +19,7 @@ package main
 // that wrapper gave it, its stdout kept for the queue, and its stderr passed on, or dropped where the
 // wrapper dropped it. Each wrapper's own check runs here first, so a poll with none of a producer's
 // files makes none of its reads, as before:
-//   - the holds: protected_holds through the _lead-reads bridge (lead_reads.go), with its stderr
+//   - the holds: protected_holds (leadReadsHolds, lead_reads.go), with its stderr
 //     dropped and then, when that read fails, again, as lead_queue read them;
 //   - the held: and escalated: lines: board stories, get_fm held_for and is_escalated over next's
 //     wiring (next.go);
@@ -273,10 +273,9 @@ func (r *leadQueueRun) globbed(dir, pattern string) []string {
 	return m
 }
 
-// holds is protected_holds through the bridge, quiet with its stderr dropped. With no board-state file
-// for any story or epic on the board it gives none and starts no bash, as protected_holds returns before
-// its awk. A bridge that exits non-zero gives its status, having said why itself when not quiet; one that
-// answers in records the queue cannot read fails with leadQueueHoldsStatusBad and says so when not quiet.
+// holds is protected_holds (leadReadsHolds), quiet with its stderr dropped. With no board-state file for any
+// story or epic on the board it gives none and reads nothing more, as protected_holds returns before its
+// awk. A read that fails gives leadQueueHoldsStatusBad, and says why when not quiet.
 func (r *leadQueueRun) holds(quiet bool) (string, int) {
 	if !r.stateFiles() {
 		return "", 0
@@ -285,23 +284,12 @@ func (r *leadQueueRun) holds(quiet bool) (string, int) {
 	if quiet {
 		rc.stderr = io.Discard
 	}
-	code := 0
-	bridge := leadLinesReads(&rc)
-	run := func(stdin io.Reader, stdout io.Writer, args ...string) int {
-		code = bridge(stdin, stdout, args...)
-		return code
+	held, err := leadReadsHolds(&rc)
+	if err != nil {
+		_, _ = fmt.Fprintln(rc.stderr, nextWarnHead+leadQueueEntry+": "+err.Error()) // the status already fails the queue
+		return "", leadQueueHoldsStatusBad
 	}
-	vals, err := leadReadsRead(run, nil, leadReadsHold, leadReadsHoldsKind)
-	switch {
-	case err == nil:
-		return strings.Join(vals, "\n"), 0
-	case code != 0:
-		return "", code
-	}
-	if !quiet {
-		_, _ = fmt.Fprintln(r.c.stderr, nextWarnHead+leadQueueEntry+": "+err.Error()) // the status already fails the queue
-	}
-	return "", leadQueueHoldsStatusBad
+	return held, 0
 }
 
 // stateFiles is whether a story or epic on the board (board stories, board epics) has a board-state

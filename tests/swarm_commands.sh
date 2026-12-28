@@ -14,7 +14,6 @@
 # that drops an arm drops its name here, and the last one takes the list with it. diff_run_skip_test.sh
 # fails when this and _commands together differ from what this checkout's bash and markers give.
 COMMANDS_STILL_BASH="_board-rel
-_lead-reads
 _mtime
 _name
 _pane

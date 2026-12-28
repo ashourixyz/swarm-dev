@@ -406,6 +406,27 @@ fx_lead_prs_main_red() {
   FX_CALLS+=("gh api --jq .sha repos/o/r/commits/rel-c")
 }
 
+# main's logged red, a commit back, its fix not started: main's head is green, so the heads pass clears it (a
+# main-green line, the fix-main story retired) and no main-red: line is printed.
+fx_lead_prs_clears_red() {
+  lp_project
+  lp_red "${LP_H}" main
+  lp_item fix-main-1111111 "kind: code" "status: ready"
+  FX_CALLS+=("gh api --jq .sha repos/o/r/commits/main")
+}
+# A state file the protected holds cannot read: the poll fails, saying why, prints its wait-failed: line alone,
+# and leaves the seen file empty, its new held: line in neither.
+fx_lead_prs_holds_unread() {
+  lp_project
+  lp_item lp-hu "kind: code" "status: ready" "held_for: a question"
+  mkdir -p "${P}/.swarm/board-state/stories"
+  echo "status: ready" > "${P}/.swarm/board-state/stories/lp-hu"
+  # The mode is the poll's alone: diff_run.sh reads every file before and after the run.
+  # shellcheck disable=SC2016 # the inner bash expands its own words
+  FX_CMD=(bash -c 'f="$1"; shift; chmod 000 "${f}"; rc=0; "$@" || rc=$?; chmod 644 "${f}"; exit "${rc}"' _ \
+    "${P}/.swarm/board-state/stories/lp-hu" "${FX_CMD[@]}")
+}
+
 # --- stopped: lines (_stop-lines), and the plan lines (_plan-lines).
 
 # Three review agents' stop notes: one past the grace with no conductor told and one whose tell reached

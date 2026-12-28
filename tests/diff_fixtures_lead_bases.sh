@@ -10,9 +10,9 @@
 #
 # The entry's gh is a stub of this file's, first on the run's own PATH, ahead of diff_run.sh's gh shim, so
 # its calls make no calls stream: a tree with no marker for the entry runs nothing but the same last line,
-# and both trees' streams match. SWARMDEV_HOME names a stub plugin root, whose swarm.sh answers the
-# _lead-reads reads the entry asks bash for (red-checks and clear-red) with fixed lines and starts no
-# program. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header
+# and both trees' streams match. SWARMDEV_HOME names a stub plugin root, whose swarm.sh starts no program
+# and fails every call, but for the _lead-reads reads an older tree's binary asks (red-checks and clear-red),
+# which this tree's makes in process. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header
 # says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
@@ -89,7 +89,7 @@ fx_open_story_prs_body() {
     "= . o/r?+ o/r s https://github.com/o/r/pull/7 ${LB_SHA} CONFLICTING not 1793491200??. o/r??*" - 30 3
 }
 # _lead-bases with an empty memory and a red main of main at its head: it names the repo, tells its base,
-# reads its head red, takes the checks from the bridge and clears through it, and writes the red line.
+# reads its head red, and writes the red line with its checks, their URLs taken off.
 fx_lead_bases_body() {
   lb_body _lead-bases "\\x1e\\x1e\\x1e\\x1e${LB_SHA} o/r main test" 0 "o/r main ${LB_SHA} red [0-9]* test ?failure?" \
     "${ROOT}/proj/.swarm/lead/bases" \

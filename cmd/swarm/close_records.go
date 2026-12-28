@@ -13,8 +13,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sessionarchive"
 )
 
-// The run functions for _pane-closed, _archive, _has-records and _label-record, the forms bash still calls,
-// each through a one-line wrapper in bin/lib, and for _agent-fields, which only tests/incidents_test.sh calls.
+// The run functions for _pane-closed and _archive, the forms bash still calls, each through a one-line
+// wrapper in bin/lib, and for _has-records, _label-record and _agent-fields, which only tests call.
 // close_entries.go registers them.
 
 // closeRecordsStories is the board's stories folder, under the board.

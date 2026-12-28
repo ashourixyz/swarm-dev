@@ -17,7 +17,6 @@ const readOnlyHome = "../.."
 // it gains its entry or is deleted, and frame-go-wire needs it empty.
 var readOnlyBashArms = []string{
 	"_board-rel",
-	"_lead-reads",
 	"_mtime",
 	"_name",
 	"_pane",

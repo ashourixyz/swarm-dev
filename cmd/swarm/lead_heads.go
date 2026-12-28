@@ -11,9 +11,8 @@ package main
 //	_review-lines                     lead_queue's review loop, the queue's holds on stdin
 //	_lead-pr-threads --wait <s>       the open story PRs' review-bot threads, once LEAD_PRS is written
 //
-// The lead's files are under the frame's project, at the paths bash gave them. What bash still holds
-// comes through the bridge: protected_holds and dropped_lines_what through _lead-reads. waiting_on_user's
-// merge rows come through next's wire (next_board.go).
+// The lead's files are under the frame's project, at the paths bash gave them. protected_holds is read in
+// this process (leadReadsHolds), and waiting_on_user's merge rows come through next's wire (next_board.go).
 
 import (
 	"errors"
@@ -28,6 +27,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 	"github.com/redscaresu/swarm-dev/internal/review"
 )
@@ -81,8 +81,6 @@ const (
 	leadHeadsWaitFlag = "--wait"
 	// leadHeadsMergeKey is the merge setting's key in the frame.
 	leadHeadsMergeKey = "merge"
-	// leadHeadsReadsForm is the bridge arm the holds and the dropped-lines check are read through.
-	leadHeadsReadsForm = "_lead-reads"
 	// leadHeadsFailed is an entry's exit when a read or a write it needs fails.
 	leadHeadsFailed = 1
 	// leadHeadsMinWait is the least a threads read may take, as within's floor of a second.
@@ -105,7 +103,7 @@ func leadHeadsWarn(c *call, name string, err error) {
 }
 
 // leadHeadsInput is the entry's stdin, read whole: an entry reads it before any bash it starts, so no
-// read of the bridge's takes a line of it.
+// arm it runs takes a line of it.
 func leadHeadsInput(c *call) (string, error) {
 	if c.stdin == nil {
 		return "", nil
@@ -160,71 +158,17 @@ func leadHeadsHeads(c *call, wait time.Duration, fresh bool) (prqueue.HeadsDeps,
 		Held: leadHeadsPath(c, leadHeadsHeldFile), Fresh: fresh, Gate: ciGateDeps(c)}, nil
 }
 
-// leadHeadsRun is the runner _lead-reads goes through: bin/swarm.sh's arm, unbounded, as bash ran the
-// functions it reads in its own process, with stdin as the arm's stdin.
-func leadHeadsRun(c *call) leadReadsRunner {
-	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
-		bc := *c
-		bc.stdin = stdin
-		return bc.swarm(stdout, leadHeadsReadsForm, args...)
-	}
-}
-
-// errLeadHeadsRead marks an error as a read the entry needed, which bash gave no answer to, apart from
-// a write that failed.
-var errLeadHeadsRead = errors.New("a read through bash failed")
-
-// leadHeadsDropped is dropped_lines_what over the entries of one holds text. Its first question asks
-// bash about every entry's what at once (_lead-reads dropped-what), so a pass with many held PRs starts
-// one bash; a what the text did not have is asked on its own.
-type leadHeadsDropped struct {
-	run   leadReadsRunner
-	holds string
-	got   map[string]bool
-}
-
-// what is whether w is a dropped-lines entry's what, and the read's error.
-func (d *leadHeadsDropped) what(w string) (bool, error) {
-	if v, ok := d.got[w]; ok {
-		return v, nil
-	}
-	var ask []string
-	seen := map[string]bool{w: true}
-	if d.got == nil {
-		d.got = map[string]bool{}
-		for _, l := range strings.Split(d.holds, "\n") {
-			// As prqueue reads a hold's what: past the line's first word and the space after it.
-			if i := strings.IndexByte(l, ' '); i > 0 && !seen[l[i+1:]] {
-				seen[l[i+1:]] = true
-				ask = append(ask, l[i+1:])
-			}
-		}
-	}
-	ask = append(ask, w)
-	got, err := leadReadsDroppedWhat(d.run, ask)
-	if err != nil {
-		return false, fmt.Errorf("%w: %w", errLeadHeadsRead, err)
-	}
-	for i, a := range ask {
-		d.got[a] = got[i]
-	}
-	return d.got[w], nil
-}
-
 // leadHeadsReview is the review items' deps for c: the heads pass's reads, the merge setting,
-// waiting_on_user through next's wire, the holds and the dropped-lines check through _lead-reads (the
-// holds text the check weighs set by the Holds read, or by the caller), and the seen and verdicts
-// files. waiting_on_user's read errors go on stderr and its rows stand, as bash's _next-form
+// waiting_on_user through next's wire, the holds (leadReadsHolds), the dropped-lines check
+// (next.DroppedLinesWhat), and the seen and verdicts files. waiting_on_user's read errors go on stderr and its rows stand, as bash's _next-form
 // waiting-on-user prints them and exits 0. The wire's bash reads get no stdin. close ends the wire.
-func leadHeadsReview(c *call, heads prqueue.HeadsDeps) (prqueue.ReviewDeps, *leadHeadsDropped, func(), error) {
+func leadHeadsReview(c *call, heads prqueue.HeadsDeps) (prqueue.ReviewDeps, func(), error) {
 	bc := *c
 	bc.stdin = nil
 	w, err := newNextWire(&bc, nextMode{})
 	if err != nil {
-		return prqueue.ReviewDeps{}, nil, nil, err
+		return prqueue.ReviewDeps{}, nil, err
 	}
-	run := leadHeadsRun(&bc)
-	dropped := &leadHeadsDropped{run: run}
 	d := prqueue.ReviewDeps{
 		Heads: heads, Merge: c.frame.setting(leadHeadsMergeKey),
 		Waiting: func(holds string, given bool) ([]string, error) {
@@ -233,25 +177,14 @@ func leadHeadsReview(c *call, heads prqueue.HeadsDeps) (prqueue.ReviewDeps, *lea
 			w.flush()
 			return rows, nil
 		},
-		DroppedWhat: dropped.what,
-		Holds: func() (string, error) {
-			held, err := leadReadsHolds(run)
-			if err != nil {
-				return "", err
-			}
-			lines := make([]string, len(held))
-			for i, h := range held {
-				lines[i] = h.URL + " " + h.What
-			}
-			dropped.holds = strings.Join(lines, "\n")
-			return dropped.holds, nil
-		},
-		Seen: leadHeadsPath(c, leadHeadsSeenFile), Verdicts: leadHeadsPath(c, leadHeadsVerdictsFile),
+		DroppedWhat: func(what string) (bool, error) { return next.DroppedLinesWhat(what), nil },
+		Holds:       func() (string, error) { return leadReadsHolds(&bc) },
+		Seen:        leadHeadsPath(c, leadHeadsSeenFile), Verdicts: leadHeadsPath(c, leadHeadsVerdictsFile),
 		Threads: review.ThreadsReader{Host: heads.Host, Bound: max(heads.Wait, leadHeadsMinWait),
 			Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}.Open,
 		ThreadsFile: leadHeadsPath(c, leadHeadsThreadsFile),
 	}
-	return d, dropped, func() { w.close(false) }, nil
+	return d, func() { w.close(false) }, nil
 }
 
 // leadHeadsEvents is the _lead-events entry, lead_events: it folds the lines events.tsv gained since
@@ -333,7 +266,7 @@ func leadHeadsPass(c *call) int {
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsPassName+": "+err.Error())
 	}
-	d, _, done, err := leadHeadsReview(c, heads)
+	d, done, err := leadHeadsReview(c, heads)
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsPassName+": "+err.Error())
 	}
@@ -346,9 +279,7 @@ func leadHeadsPass(c *call) int {
 
 // leadHeadsLines is the _review-lines entry, lead_queue's review loop: one line for each review item
 // waiting on the lead, the queue's holds (protected_holds, as lead_queue read them) on stdin, which
-// bash's here-string ends with one newline. A read through bash that fails (the dropped-lines check)
-// says why and exits 1 with no line, so the queue fails as a read that dies in it does. A verdicts file
-// it could not write again is named on stderr, and its lines stand with exit 0, as bash printed them
+// bash's here-string ends with one newline. A verdicts file it could not write again is named on stderr, and its lines stand with exit 0, as bash printed them
 // whether or not its write landed. waiting_on_user gives no error here (leadHeadsReview). A green
 // merge: line about to print has its PRs' review threads read again through gh, each read bounded by
 // review.ThreadsBound.
@@ -366,16 +297,12 @@ func leadHeadsLines(c *call) int {
 		return c.die(leadHeadsFailed, leadHeadsLinesName+": "+err.Error())
 	}
 	// gh for the threads read again of each green merge: line about to print, each read bounded.
-	d, dropped, done, err := leadHeadsReview(c, prqueue.HeadsDeps{Host: gh.Host{Group: true}, Store: st, Wait: review.ThreadsBound})
+	d, done, err := leadHeadsReview(c, prqueue.HeadsDeps{Host: gh.Host{Group: true}, Store: st, Wait: review.ThreadsBound})
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsLinesName+": "+err.Error())
 	}
 	defer done()
-	dropped.holds = holds
 	lines, err := prqueue.ReviewLines(d, holds)
-	if errors.Is(err, errLeadHeadsRead) {
-		return c.die(leadHeadsFailed, leadHeadsLinesName+": "+err.Error())
-	}
 	if err != nil {
 		leadHeadsWarn(c, leadHeadsLinesName, err)
 	}

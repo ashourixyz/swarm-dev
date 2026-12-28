@@ -11,33 +11,28 @@ package main
 //   - AGENT_KINDS and queue_minutes from the frame, and the time from the clock;
 //   - ps through the herdr adapter's ProcessesWide;
 //   - the review items in-process: prqueue.ReviewItems over next's waiting_on_user;
-//   - review_pass and ci_data through the _lead-reads bridge (lead_reads.go): one bash start for every
-//     question of a run, and none for a run that has none.
-//
-// A bridge read that fails fails the entry with exit 1, and it prints no line. So the queue fails as
-// a die inside the bash's lead_queue did, and wait --lead keeps LEAD_SEEN as the last good poll left it.
+//   - review_pass (leadReadsReviewPass) and ci_data (fixmain.CIData) in-process too.
 
 import (
 	"fmt"
 	"io"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/fixmain"
 	"github.com/redscaresu/swarm-dev/internal/leadstart"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 )
 
-// The entries, and the bash arm they ask for review_pass and ci_data.
+// The entries.
 const (
 	leadLinesPRsEntry     = "_pr-lines"
 	leadLinesRowsEntry    = "_story-pr-rows"
 	leadLinesMainRedEntry = "_main-red-lines"
-	leadLinesReadsArm     = "_lead-reads"
 )
 
 // The lead's folder under the project (bash's LEAD_DIR), and its files the entries read.
@@ -68,7 +63,7 @@ func init() {
 
 // leadLinesPRs is the _pr-lines entry: `_pr-lines [<PR URL>...]`, the URLs the stuck: lines named this poll
 // (bash's STUCK_PRS). It prints prqueue.PRLines' lines and exits 0, or exits 1 with one line when the
-// review_pass read or the setup fails, or queue_minutes is not a whole number. Run alone it names no
+// setup fails or queue_minutes is not a whole number. Run alone it names no
 // unsettled conflict, so each CONFLICTING PR gets its conflict: line.
 func leadLinesPRs(c *call) int { return leadLinesPRsFor(c, nil) }
 
@@ -87,9 +82,6 @@ func leadLinesPRsFor(c *call, unsettled []string) int {
 	defer w.close(false)
 	dir := c.frame.project + leadLinesDir
 	stories := leadLinesStories(w)
-	passes := &leadLinesPasses{run: leadLinesReads(c), pairs: func() []leadReadsPair {
-		return leadLinesPairs(c, dir+leadLinesPRsFile, stories)
-	}}
 	review := prqueue.ReviewDeps{Merge: c.frame.setting(mergeKey), Waiting: func(holds string, given bool) ([]string, error) {
 		// As bash's waiting_on_user, a read that fails is a warning on stderr beside the rows it gave.
 		rows, err := w.wait().WaitingOnUser(holds, given)
@@ -101,7 +93,8 @@ func leadLinesPRsFor(c *call, unsettled []string) int {
 		PRs: dir + leadLinesPRsFile, Seen: dir + leadLinesSeenFile,
 		Stories: stories, Kinds: c.frame.agentKinds, Stuck: c.args, Unsettled: unsettled,
 		QueueMinutes: minutes, Now: clock.Real().Unix(),
-		ReviewPass: passes.pass, Threads: c.frame.project + leadHeadsPRThreadsFile,
+		ReviewPass: func(slug, head string) bool { return leadReadsReviewPass(c, slug, head) },
+		Threads:    c.frame.project + leadHeadsPRThreadsFile,
 		ReviewItems: func() string {
 			items, err := prqueue.ReviewItems(review, "", false)
 			w.warn(err)
@@ -109,9 +102,6 @@ func leadLinesPRsFor(c *call, unsettled []string) int {
 		},
 	})
 	w.flush()
-	if passes.err != nil {
-		return c.die(1, leadLinesPRsEntry+": "+passes.err.Error())
-	}
 	return leadLinesPrint(c, lines)
 }
 
@@ -134,8 +124,8 @@ func leadLinesRows(c *call) int {
 
 // leadLinesMainRed is the _main-red-lines entry. Its stdin is main_red's line, then red_mains' rows, as
 // `<<< "$(main_red)"$'\n'"$(red_mains)"` gives them. It prints MainRedLines' lines, with each line's
-// checks read through ci_data, and exits 0. A stdin with no line, or an argument, exits exitUsage; a
-// ci_data read that fails, or a stdin that cannot be read, exits 1, with one line.
+// checks made fit to quote (ci_data), and exits 0. A stdin with no line, or an argument, exits exitUsage;
+// a stdin that cannot be read exits 1, with one line.
 func leadLinesMainRed(c *call) int {
 	if len(c.args) != 0 {
 		return c.die(exitUsage, leadLinesMainRedEntry+" takes no argument, and was given "+strconv.Quote(strings.Join(c.args, " ")))
@@ -157,16 +147,10 @@ func leadLinesMainRed(c *call) int {
 	reds = strings.TrimRight(reds, "\n")
 	dir := c.frame.project + leadLinesDir
 	r := prqueue.MainRedReads{Ready: w.ready(), BasesFile: dir + leadLinesBasesFile, FixesFile: dir + leadLinesFixesFile,
-		Now: clock.Real, FixBound: leadstart.FixSeconds * time.Second}
-	data := &leadLinesCIData{run: leadLinesReads(c)}
-	data.read(r.MainRedChecks(reds))
-	r.CIData = data.of
+		Now: clock.Real, FixBound: leadstart.FixSeconds * time.Second, CIData: fixmain.CIData}
 	lines, err := r.MainRedLines(reds, pick)
 	w.warn(err)
 	w.flush()
-	if data.err != nil {
-		return c.die(1, leadLinesMainRedEntry+": "+data.err.Error())
-	}
 	return leadLinesPrint(c, lines)
 }
 
@@ -198,112 +182,6 @@ func leadLinesStories(w *nextWire) []prqueue.PRStory {
 		}
 	}
 	return out
-}
-
-// leadLinesPairs is each open PR row's story and head, once each, from LEAD_PRS joined with stories: the
-// questions PRLines may ask review_pass, asked all at once. A LEAD_PRS that cannot be read has none.
-func leadLinesPairs(c *call, prs string, stories []prqueue.PRStory) []leadReadsPair {
-	data, _ := c.store.ReadFile(prs)
-	var out []leadReadsPair
-	for _, row := range prqueue.StoryPRRows(stories, string(data), c.frame.agentKinds) {
-		f := strings.Fields(row)
-		if len(f) < 3 {
-			continue // a `<slug> -` row: the repo was not read, and no question is asked of it
-		}
-		if p := (leadReadsPair{Slug: f[0], Head: f[2]}); !slices.Contains(out, p) {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-// leadLinesPasses is review_pass for PRLines through the bridge. The first question reads every pair
-// pairs gives, and the question itself, in one _lead-reads review-pass; a later question reads that
-// answer, or asks the bridge alone for a pair the first read did not have. A read that fails answers
-// no pass, and its error stays in err for the entry, which then prints nothing.
-type leadLinesPasses struct {
-	run   leadReadsRunner
-	pairs func() []leadReadsPair
-	got   map[leadReadsPair]bool
-	err   error
-}
-
-// pass is review_pass <slug> <head>.
-func (p *leadLinesPasses) pass(slug, head string) bool {
-	want := leadReadsPair{Slug: slug, Head: head}
-	if v, ok := p.got[want]; ok || p.err != nil {
-		return v
-	}
-	ask := []leadReadsPair{want}
-	if p.got == nil {
-		if all := p.pairs(); slices.Contains(all, want) {
-			ask = all
-		} else {
-			ask = append(all, want)
-		}
-	}
-	answers, err := leadReadsReviewPass(p.run, ask)
-	if err != nil {
-		p.err = err
-		return false
-	}
-	if p.got == nil {
-		p.got = map[leadReadsPair]bool{}
-	}
-	for i, a := range ask {
-		p.got[a] = answers[i]
-	}
-	return p.got[want]
-}
-
-// leadLinesCIData is ci_data for MainRedLines through the bridge: read, before MainRedLines runs, reads
-// the checks of every line it will print in one _lead-reads ci-data, and of answers each from that, or
-// asks the bridge alone for checks the first read did not have. A read that fails answers "", and its
-// error stays in err for the entry, which then prints nothing.
-type leadLinesCIData struct {
-	run leadReadsRunner
-	got map[string]string
-	err error
-}
-
-// read reads lines' ci_data; no lines start no bash.
-func (d *leadLinesCIData) read(lines []string) {
-	answers, err := leadReadsCIData(d.run, lines)
-	if err != nil {
-		d.err = err
-		return
-	}
-	d.got = make(map[string]string, len(lines))
-	for i, l := range lines {
-		d.got[l] = answers[i]
-	}
-}
-
-// of is `ci_data <<< "<checks>"` as $( ) gives it.
-func (d *leadLinesCIData) of(checks string) string {
-	if v, ok := d.got[checks]; ok || d.err != nil {
-		return v
-	}
-	answers, err := leadReadsCIData(d.run, []string{checks})
-	if err != nil {
-		d.err = err
-		return ""
-	}
-	if d.got == nil {
-		d.got = map[string]string{}
-	}
-	d.got[checks] = answers[0]
-	return answers[0]
-}
-
-// leadLinesReads is the runner the entries' bridge reads go through: `swarm.sh _lead-reads <args...>`,
-// with stdin as its stdin (nil reads nothing), never the entry's own.
-func leadLinesReads(c *call) leadReadsRunner {
-	return func(stdin io.Reader, stdout io.Writer, args ...string) int {
-		rc := *c
-		rc.stdin = stdin
-		return rc.swarm(stdout, leadLinesReadsArm, args...)
-	}
 }
 
 // leadLinesPrint prints each line and a newline, and exits 0. A stdout that fails to take a line ends
