@@ -76,6 +76,7 @@ type Request struct {
 type Config struct {
 	Project, StateDir, LeadDir, PaneDir, ResumeDir string
 	Shell, ClaudeJSON, CodexConfig, GhLog, GhShim  string
+	Binary                                         string // the running swarm binary's absolute path, which the resume command starts
 	Sep                                            string // WORKSPACE_SEP, between a project's label and the rest of a workspace label
 	Pid, Pane, HerdrWorkspace                      string // the marker's pid, HERDR_PANE_ID and HERDR_WORKSPACE_ID
 	Lead                                           bool   // the lead's own session asks for the pane (nextpane.LeadStarts)
@@ -211,7 +212,7 @@ func claudeArgs(d Deps, c Config, a *agent) error {
 	a.session = session
 	a.flags = agentenv.ClaudeFlags(agentenv.Claude{Name: a.name, Role: a.r.Role, Model: a.model, Effort: a.effort,
 		SubagentModel: c.SubagentModel, BuilderRoles: c.BuilderRoles})
-	a.resume = agentenv.ResumeArgv(c.ResumeDir, a.session, a.flags)
+	a.resume = agentenv.ResumeArgv(c.Binary, agentenv.RestoreFile(c.ResumeDir, a.session), a.session, a.flags)
 	if why := agentenv.ResumeRefusal(a.resume); why != "" {
 		return errors.New(a.name + ": herdr would refuse the command that resumes the agent after a restart: " + why)
 	}
@@ -237,7 +238,7 @@ func freeName(d Deps, c Config, a *agent) error {
 		if err := WriteResume(d.Store, lists, ResumeFiles{Name: a.name, Session: a.session, Names: a.names, GhLog: c.GhLog,
 			Dir: c.ResumeDir, Project: c.Project, Shell: c.Shell, GhShim: c.GhShim, Argv: a.resume}); err != nil {
 			say(d, "swarm: "+err.Error())
-			return errors.New(a.name + ": could not write its restore wrapper in " + c.ResumeDir)
+			return errors.New(a.name + ": could not write its resume files in " + c.ResumeDir)
 		}
 	}
 	if codexstart.Mark(d.Store, c.Project, a.r.Tab, a.r.PaneName) != nil {
@@ -551,25 +552,29 @@ func napped(d Deps) func(float64) {
 // say writes line to stderr; a stderr that fails to take it leaves the start as it is, as bash's echo did.
 func say(d Deps, line string) { _, _ = fmt.Fprintln(d.Stderr, line) }
 
-// ResumeFiles are the two files resume_file writes for one Claude session: what herdr runs to resume the
-// agent after a restart, and the restore wrapper that command starts with.
+// ResumeFiles are the two files WriteResume writes for one Claude session: what herdr runs to resume the
+// agent after a restart, and the restore data that command reads.
 type ResumeFiles struct {
 	Name, Session, Names, GhLog, Dir, Project, Shell, GhShim string
 	Argv                                                     []string
 }
 
-// WriteResume makes f.Dir, as mkdir -p makes it, then writes <session>.argv, f.Argv one argument a line,
-// and <session>.py, the restore wrapper (lists' RestoreText), each through WritePrivate, so 0600 whatever
-// the umask. The paths are joined as bash joined them, never cleaned, so RESUME_DIR's own spelling stays.
+// WriteResume makes f.Dir, as mkdir -p makes it, then writes the session's restore data (agentenv's
+// RestoreFile, EncodeRestore's text) and then <session>.argv, f.Argv one argument a line, each through
+// WritePrivate, so 0600 whatever the umask. The data goes first, so no .argv names a file that is not
+// there. The paths are joined as bash joined them, never cleaned, so RESUME_DIR's own spelling stays.
 func WriteResume(st iface.Store, lists agentenv.Lists, f ResumeFiles) error {
 	base := f.Dir + "/" + f.Session
-	text := lists.RestoreText(agentenv.Restore{Names: f.Names, Project: f.Project, Resume: base + ".argv", Shell: f.Shell,
-		Zdotdir: base + ".zdotdir", Name: f.Name, GhLog: f.GhLog, GhShim: f.GhShim})
+	data, err := agentenv.EncodeRestore(lists.RestoreData(agentenv.Restore{Names: f.Names, Project: f.Project, Resume: base + ".argv",
+		Shell: f.Shell, Zdotdir: base + ".zdotdir", Name: f.Name, GhLog: f.GhLog, GhShim: f.GhShim}))
+	if err != nil {
+		return err
+	}
 	if err := st.MkdirAll(f.Dir); err != nil {
 		return err
 	}
-	if err := st.WritePrivate(base+".argv", []byte(strings.Join(f.Argv, "\n")+"\n")); err != nil {
+	if err := st.WritePrivate(agentenv.RestoreFile(f.Dir, f.Session), data); err != nil {
 		return err
 	}
-	return st.WritePrivate(base+".py", []byte(text))
+	return st.WritePrivate(base+".argv", []byte(strings.Join(f.Argv, "\n")+"\n"))
 }

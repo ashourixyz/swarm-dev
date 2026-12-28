@@ -24,7 +24,7 @@ Every agent runs in its own terminal pane, so you can watch any of them.
 | [herdr](https://herdr.dev) | 0.9.2+ | the terminal multiplexer: one pane per agent |
 | [GitHub CLI](https://cli.github.com) | 2.68.0+, logged in | PRs, CI checks, merges, and fetching the `swarm` binary |
 | [codex CLI](https://github.com/openai/codex) | logged in | the second reviewer, a different model family |
-| `git`, `python3`, `bash` | any recent | the `swarm.sh` scripts |
+| `git`, `bash` | any recent | the `swarm.sh` scripts |
 | [Go](https://go.dev/dl/) | 1.27.1+ (go.mod's), optional | builds the `swarm` binary from source when the download cannot work |
 | a GitHub repo | with `make check` | CI and the pre-commit hook run it |
 | [Obsidian](https://obsidian.md) | optional | browse the board as a vault |

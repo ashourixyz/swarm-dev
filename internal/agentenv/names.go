@@ -1,6 +1,6 @@
 package agentenv
 
-// The SWARM_ names the launch and restore wrappers and Claude Code's --settings env set or drop for an
+// The SWARM_ names the launch wrapper, a restore and Claude Code's --settings env set or drop for an
 // agent. The Go that starts agents names them through these constants, never as literals.
 const (
 	// SwarmProject is the agent's project, absolute, so its swarm.sh finds it from any folder.
