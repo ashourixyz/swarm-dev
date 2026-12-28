@@ -1,10 +1,8 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: bash-retired
 port: true
-depends_on: [frame-go-wire]
-needs: frame-go-wire: dispatch gone, and the marker case gone from select_tests_test.sh.
 touches: [scripts/select_tests.py:reach, scripts/select_tests.py:--functions, scripts/select_tests.py:call graph, scripts/select_tests.py:header, scripts/select-tests.sh:--functions, scripts/select-tests.sh:header, tests/select_tests_test.sh:reach cases, tests/select_tests_test.sh:--functions cases, tests/select_tests_test.sh:bin fixture, tests/select_tests_test.sh:header, scripts/test-map.tsv:bin/swarm.sh row, scripts/test-map.tsv:bin row header comments, docs/running.md:select-tests --functions lines, docs/port/tests.tsv:tests/select_tests_test.sh row]
 estimate_lines: 280
 easy: false
@@ -12,7 +10,7 @@ easy: false
 
 # select_tests.py stops walking bash call graphs, and test-map's bin row selects every test
 
-Needs frame-go-wire (port-frame: no dispatch in bin/swarm.sh for the call graph to stop at, and the marker case gone from select_tests_test.sh). scripts/ stays Python for contributors (HLD:105). With every command in Go, select_tests.py's reach (bin/swarm.sh and bin/lib/*.sh by function up to dispatch's arms, scripts/select_tests.py:62-69,415-498,631-738) has no dispatch to reach, so a bin/ change gives full. Remove the reach keyword, --functions and the call graph (SHELL_FILES, PY_FILES, OTHER_RUNNERS, DISPATCH, DEF, CASE, ARM and what only they use), with select-tests.sh's --functions usage and docs/running.md's --functions lines (:408-412). scripts/test-map.tsv's bin row (`bin/swarm.sh bin/lib/*.sh bin/lib/*.py reach ...`, :33) becomes an `all` row on the same paths, since every command starts through the wrapper, and its header comments (:18-23) say so; the bin/lib globs stay until their files go, so --check-map passes on every base. tests/select_tests_test.sh: its reach, --functions and bin fixture cases go; its floor, --known, --run, --check-map and rename cases stay (its tests.tsv row: retired-with: bash-retired).
+Does not wait for frame-go-wire (changed 2026-12-28): until that lands a bin/ change just runs every test, which is safe. Leave select_tests_test.sh's marker case and test-map's bin/ported row alone; frame-go-wire removes those. scripts/ stays Python for contributors (HLD:105). With nearly every command in Go, select_tests.py's reach (bin/swarm.sh and bin/lib/*.sh by function up to dispatch's arms, scripts/select_tests.py:62-69,415-498,631-738) has little left to walk. Remove the reach keyword, --functions and the call graph (SHELL_FILES, PY_FILES, OTHER_RUNNERS, DISPATCH, DEF, CASE, ARM and what only they use), with select-tests.sh's --functions usage and docs/running.md's --functions lines (:408-412). scripts/test-map.tsv's bin row (`bin/swarm.sh bin/lib/*.sh bin/lib/*.py reach ...`, :33) becomes an `all` row on the same paths, since every command starts through the wrapper, and its header comments (:18-23) say so; the bin/lib globs stay until their files go, so --check-map passes on every base. tests/select_tests_test.sh: its reach, --functions and bin fixture cases go; its floor, --known, --run, --check-map and rename cases stay (its tests.tsv row: retired-with: bash-retired).
 
 Re-read (2026-12-24, reread-bash-retired, main 07122aafa): lines only. The call graph is SHELL_FILES to ARM (scripts/select_tests.py:62-69), and the reach keyword is KEYWORDS (:50) with its uses (:171, :192, :760). --pulls is new since the plan (:23, :802): it prints how many tests each changed path pulls in, which --run's over-half skip names; it reads the map's rows and stays. select-tests.sh's --functions is its usage line (:26) and --run's refusal (:39). The bin row's comments no longer sit above it: they are :18-23 and the row is :33, with two Go rows between.
 
