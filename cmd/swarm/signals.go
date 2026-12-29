@@ -128,7 +128,7 @@ func signalsStopOn(parent context.Context, sigs []os.Signal) (context.Context, c
 	ctx, cancel := context.WithCancelCause(parent)
 	caught := make(chan os.Signal, 1)
 	if len(sigs) > 0 { // Notify with no signals would catch every one
-		frameStopCatch(caught, sigs)
+		frameStopCatch(caught, sigs, ctx.Done())
 	}
 	go func() {
 		select {
@@ -325,7 +325,7 @@ func upgradeSignals() (<-chan os.Signal, func()) {
 		return caught, func() {}
 	}
 	frameStopOwnTree()
-	frameStopCatch(caught, sigs)
+	frameStopCatch(caught, sigs, nil)
 	return caught, func() { signal.Stop(caught) }
 }
 
@@ -526,7 +526,7 @@ func signalsMergeCatch(parent context.Context, cleanup func(), exit func(int)) (
 	ctx, cancel := context.WithCancelCause(parent)
 	m := &signalsMerge{}
 	caught := make(chan os.Signal, 1)
-	frameStopCatch(caught, stopSignals())
+	frameStopCatch(caught, stopSignals(), ctx.Done())
 	returned := make(chan struct{}) // closed by the stop: the entry has returned
 	ended := make(chan struct{})    // closed once the catch is over
 	go func() {
@@ -577,15 +577,23 @@ const frameStopRaise = time.Second
 // frameStopColumns is the table read's columns, as codexreview.Tree reads them.
 const frameStopColumns = "pid=,ppid="
 
-// frameStopOwn is where frameStop sends each signal it catches: on is set while it runs, and to is the
-// channel of each stop the entry has armed (frameStopCatch) and not let go of (frameStopUncatch). merge's
+// frameStopOwn is where frameStop sends each signal it catches: on is set while it runs, and to is
+// each stop the entry has armed (frameStopCatch) and not let go of (frameStopUncatch). merge's
 // and upgrade's stay to the end, as those entries end with them. tree is set once frameStop has no
 // processes to end: the entry's stop ends them (frameStopOwnTree), or they have had their TERM. handed is
 // set once it has handed a signal on.
 var frameStopOwn struct {
 	sync.Mutex
 	on, tree, handed bool
-	to               []chan<- os.Signal
+	to               []frameStopArmed
+}
+
+// frameStopArmed is a stop the entry has armed: c takes its signals, and stopped is closed once the run is
+// stopped, as the context the run goes by is done. It is nil for a stop with no such context, upgrade's,
+// which ends the run's processes itself (frameStopOwnTree).
+type frameStopArmed struct {
+	c       chan<- os.Signal
+	stopped <-chan struct{}
 }
 
 // frameStopOwnTree says the entry's own stop ends the processes it started, in an order of its own, so
@@ -638,8 +646,9 @@ var frameStopSaid = func() {}
 // so none reaches the one and not the other, and an exit the catch ends in never beats the line. One the
 // process started with ignored then stays ignored, whatever sigs holds. Once frameStop is ending the run,
 // it blocks. The catches of read-only commands (signalsCatchOn, leadSignals, signalsTermExit) do not
-// come here, as main logs none of those commands, and so none is to run under frameStop.
-func frameStopCatch(c chan<- os.Signal, sigs []os.Signal) {
+// come here, as main logs none of those commands, and so none is to run under frameStop. stopped is
+// frameStopArmed's.
+func frameStopCatch(c chan<- os.Signal, sigs []os.Signal, stopped <-chan struct{}) {
 	frameStopHolds.RLock()
 	defer frameStopHolds.RUnlock()
 	frameStopOwn.Lock()
@@ -648,7 +657,7 @@ func frameStopCatch(c chan<- os.Signal, sigs []os.Signal) {
 		signal.Notify(c, sigs...)
 		return
 	}
-	frameStopOwn.to = append(frameStopOwn.to, c)
+	frameStopOwn.to = append(frameStopOwn.to, frameStopArmed{c, stopped})
 }
 
 // frameStopUncatch is signal.Stop for a catch frameStopCatch made, for an entry that may go on after it, as
@@ -661,7 +670,7 @@ func frameStopUncatch(c chan<- os.Signal) {
 	frameStopOwn.Lock()
 	defer frameStopOwn.Unlock()
 	if !frameStopOwn.handed {
-		frameStopOwn.to = slices.DeleteFunc(frameStopOwn.to, func(to chan<- os.Signal) bool { return to == c })
+		frameStopOwn.to = slices.DeleteFunc(frameStopOwn.to, func(to frameStopArmed) bool { return to.c == c })
 	}
 }
 
@@ -672,8 +681,8 @@ func frameStopUncatch(c chan<- os.Signal) {
 //
 //   - An entry that has armed a stop of its own (frameStopCatch: codex-review, merge, upgrade, conduct,
 //     reconcile, restart, step-up) keeps it until its release (frameStopUncatch). frameStop hands it every
-//     signal, waits for run and gives its code, and never ignores or resets a signal. Once it has handed
-//     over the first, it TERMs every process that was under this one, as not each of them runs under the
+//     signal, waits for run and gives its code, and never ignores or resets a signal. Once the first has
+//     stopped the run, it TERMs every process that was under this one, as not each of them runs under the
 //     stop's context, unless the stop ends them itself (frameStopOwnTree).
 //   - For any other, frameStopEnd ends the run and every process under it, and the exit is 128+N. An
 //     entry that has not armed its stop yet has nothing to undo, and ends so too.
@@ -719,9 +728,10 @@ func frameStopSet(on bool) {
 // frameStopTake says frameStop's line and waits until no hold is in flight, so that a call one makes, such
 // as the tell of step-up's failure note, is not cut. It then hands s to each stop the entry has armed,
 // dropping it where one has not read those before, as Notify does. On the first, it then TERMs the processes
-// under the run (frameStopHand): after, so that a run whose call dies finds itself stopped and starts no
-// other, and only those there before, so that a call the stop makes, such as the one that takes a PR out of
-// the merge queue, runs on. With none armed, one armed during the wait too, it ends the run.
+// under the run (frameStopHand): once each stop's context is done, as the stop may read its signal later than
+// a killed call returns, so that a run whose call dies finds itself stopped and starts no other. And only those
+// there before, so that a call the stop makes, such as the one that takes a PR out of the merge queue, runs on.
+// With none armed, one armed during the wait too, it ends the run.
 func frameStopTake(s os.Signal) {
 	frameStopSaid()
 	for !frameStopHolds.TryLock() { // not Lock, whose wait would block a hold inside a hold
@@ -735,17 +745,23 @@ func frameStopTake(s os.Signal) {
 	if frameStopHand() {
 		under = frameStopTree()
 	}
-	for _, c := range frameStopTo() {
+	armed := frameStopTo()
+	for _, a := range armed {
 		select {
-		case c <- s:
+		case a.c <- s:
 		default:
+		}
+	}
+	for _, a := range armed {
+		if a.stopped != nil {
+			<-a.stopped
 		}
 	}
 	frameStopTerm(under)
 }
 
-// frameStopTo is the channel of each stop the entry has armed so far.
-func frameStopTo() []chan<- os.Signal {
+// frameStopTo is each stop the entry has armed so far.
+func frameStopTo() []frameStopArmed {
 	frameStopOwn.Lock()
 	defer frameStopOwn.Unlock()
 	return slices.Clone(frameStopOwn.to)
