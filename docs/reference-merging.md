@@ -433,6 +433,8 @@ It reads them after every wait, for the lock or for CI on a head the base was me
 Only the checks the base requires count, as its rulesets and classic branch protection list them, since `swarm.sh _fix-main` writes a fix-main story only for a red one of those ([reference-lead.md § The lead](reference-lead.md#the-lead)).
 A head red only on checks the base does not require merges as before, since no fix-main story would turn it green.
 When the base requires no checks, every check run and commit status on the head counts.
+A failed or cancelled check that a newer run of the same workflow file replaced does not count, whatever event started either run ([§ Commands](#commands) gives the rest of the rule).
+The wait for CI on a merge commit, and the read that clears a red main, judge by the same rule.
 A scheduled workflow's run counts as a push run does, since GitHub puts its checks on the commit it ran on.
 A red head refuses with `<base> is red at <sha7>: <red required checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.
 An open fix-main story refuses too, whatever the head reads: one on the board for a red of the same repo and base that no `main-green` has cleared.
@@ -1671,6 +1673,7 @@ For swarm-dev's own repo, merge also checks that the release has its nine files 
 With `merge = human` it waits on your merge.
 In swarm-dev's own repo, while main's CI on a release PR's base still runs, the PR's CI gate (`scripts/board-only.sh`) reads it up to 5 times, 4 minutes apart, and skips the PR's jobs only if it turns green while main's tip is still the base; a red check, a failed or slow read, a moved tip or a fifth read still waiting runs every job.
 Each of those reads costs at most two GitHub reads: once the base has more than 100 check runs, the gate judges them by GitHub's count of each state, read in one GraphQL query, and does not page through them.
+The gate still counts an old failed check that a newer run replaced, as telling it apart would take a third read, so such a base runs every job.
 
 Epics can name the release they belong to with `stage: v<x.y.z>`. Once a release is due, `next`
 reads the stages: the epics on the board, whatever their status, the copies `origin/<base>` has of
@@ -2038,6 +2041,10 @@ A workflow Actions has disabled is not waited on, and neither is one whose `type
 An expected workflow that has not started counts as pending, as `<path> (no run on <sha>)`, and so does one whose newest run has not finished, even when every check already there is green.
 If that newest run finished as anything but success, skipped or neutral, the head is red.
 A `push` run of the same workflow does not count.
+Each check is judged by its newest run too: a failed, cancelled or unfinished check no longer counts once a newer run of the same workflow file, on the same event, has a check of that name.
+A newer check that was skipped replaces nothing, and while the newer run is still going the check is pending, even when its own job there has passed.
+A check from another app, one of the same name in another workflow, and one whose workflow runs cannot be read keep counting, and so does a cancelled run that no newer run followed.
+When an old run is run again after the newer one, its new checks count.
 A workflow whose triggers it cannot read is not waited on, and a line of its own names it: `not waited on: <path> (triggers not read: <why>)`.
 A workflow whose `types` hold `opened`, `reopened` or `ready_for_review` but not `synchronize` runs when a PR opens, reopens or is marked ready, and never after a push.
 It is not waited on, and when it has no `pull_request` run on the head, a line of its own names it: `not run on <sha7>: <path> (its types skip synchronize)`.

@@ -475,7 +475,9 @@ project's repo and of each repo the board's stories name, picked as a build pick
 of each red main still logged in events.tsv. For each base it reads the head commit (cut off after 30
 seconds) and that commit's CI (cut off after 60 seconds), and writes what it found to `.swarm/lead/bases`.
 The CI is green when every check run and commit status passed, with at least one of either: a base may post
-only statuses. A head whose CI is pending, has no check run or status yet or could not be read is read again on
+only statuses.
+A failed or cancelled check that a newer run of the same workflow replaced does not count ([reference-merging.md § Merging](reference-merging.md#merging)).
+A head whose CI is pending, has no check run or status yet or could not be read is read again on
 the next pass, and so is a red one. A green head is read again for 2 hours, so a rerun that fails on the
 same commit still counts. After that it is read again only once the base moves, unless a rerun was seen
 under way: that is read until it concludes, however long the head has stood. A read that fails keeps

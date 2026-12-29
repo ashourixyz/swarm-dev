@@ -267,3 +267,50 @@ func TestByRuleSplitsCIItemsAsPython(t *testing.T) {
 		}
 	}
 }
+
+// If ciItems kept a check that a newer run of any event replaced on a base, or that old run's own red,
+// a red main would never clear where the base requires no check; if it dropped a run that has another
+// red check, one still going, or one with no check replaced, a red would go unseen; if a newer run still
+// going did not wait, main would clear before it ends. Each goes red. The lines are what fixed and
+// main's wait judge on a base that requires none.
+func TestCIItemsLeavesOutWhatANewerRunReplaced(t *testing.T) {
+	run := func(id int, event, status, conclusion string) string {
+		return strings.TrimSuffix(newestRun(id, "ci.yml", event, status), "}") + fmt.Sprintf(`, "name": "CI", "conclusion": %s, "html_url": "r%d"}`, conclusion, id)
+	}
+	old, passed := run(1, "push", "completed", `"cancelled"`), run(2, "schedule", "completed", `"success"`)
+	testOld, testNew := newestCheck("test", "cancelled", 1), newestCheck("test", "success", 2)
+	const lintRed = "lint (failure) https://github.com/o/r/actions/runs/1/job/1"
+	for _, c := range []struct {
+		name         string
+		runs, checks []string
+		want         string
+	}{
+		{"a cancelled run and a newer one that passed", []string{old, passed}, []string{testOld, testNew}, ""},
+		{"the old run has another red check", []string{old, passed}, []string{testOld, newestCheck("lint", "failure", 1), testNew}, lintRed + "; CI (cancelled) r1"},
+		{"the old run has no check", []string{old, passed}, []string{testNew}, "CI (cancelled) r1"},
+		{"the old run still goes", []string{run(1, "push", "in_progress", "null"), passed}, []string{newestCheck("test", "", 1), testNew}, "CI (in_progress)"},
+		{"the newer run still goes", []string{old, run(2, "schedule", "in_progress", "null")}, []string{testOld, testNew}, "test (in_progress); CI (in_progress)"},
+	} {
+		host := &scriptHost{t: t, answers: append(commitAnswers(c.checks, nil), newestRuns(c.runs...))}
+		runs, items, err := hostCalls{host}.ciItems(context.Background(), "o/r", "abc")
+		if err != nil {
+			t.Fatalf("%s: ciItems: %v", c.name, err)
+		}
+		mine, _, _, err := byRule(nil, runs, items)
+		v := judge(mine)
+		if got := strings.Join(slices.Concat(v.red, v.wait), "; "); err != nil || got != c.want {
+			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.want)
+		}
+	}
+}
+
+// If base judged a base's head by a PR's rule, a run cancelled on purpose would mark main red after a
+// run of the same workflow started by hand passed on that commit (issue 3088). This goes red.
+func TestBaseModeTakesANewerRunOfAnyEvent(t *testing.T) {
+	host := &scriptHost{t: t, answers: append(commitAnswers([]string{newestCheck("promote", "success", 2), newestCheck("promote", "cancelled", 1)}, nil),
+		newestRuns(newestRun(2, "promote.yml", "workflow_dispatch", "completed"), newestRun(1, "promote.yml", "push", "completed")))}
+	var out strings.Builder
+	if code := CIGate(Deps{Host: host, Stdout: &out}, []string{"base", "o/r", "abc"}); code != 0 || out.String() != "promote (success)\n" {
+		t.Errorf("base exited %d printing %q; want 0 and the newer run's pass", code, out.String())
+	}
+}
