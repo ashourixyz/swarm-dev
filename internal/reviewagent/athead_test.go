@@ -32,6 +32,8 @@ type atheadCase struct {
 }
 
 // atheadCases is testdata/cases.txt's cases, in order.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/reviewagent/testdata/record.sh
 func atheadCases(t *testing.T) []atheadCase {
 	t.Helper()
 	data, err := os.ReadFile("testdata/cases.txt")
@@ -414,7 +416,7 @@ func atheadReplayAll(t *testing.T, form string) {
 		t.Run(c.name, func(t *testing.T) {
 			want, ok := recorded[c.name]
 			if !ok {
-				t.Fatalf("testdata/bash.txt has no %s: run testdata/record.sh", c.name)
+				t.Fatalf("testdata/bash.txt has no %s", c.name)
 			}
 			if got, _ := atheadReplay(t, c); atheadPastBash(got, c) != want {
 				t.Errorf("the Go's record differs from bash's\n got:\n%s\nwant:\n%s", got, want)
@@ -455,11 +457,11 @@ func TestAtHeadEveryCaseRecorded(t *testing.T) {
 	recorded := atheadRecorded(t)
 	cases := atheadCases(t)
 	if len(recorded) != len(cases) {
-		t.Errorf("bash.txt records %d cases, cases.txt holds %d: run testdata/record.sh", len(recorded), len(cases))
+		t.Errorf("bash.txt records %d cases, cases.txt holds %d", len(recorded), len(cases))
 	}
 	for _, c := range cases {
 		if _, ok := recorded[c.name]; !ok {
-			t.Errorf("bash.txt has no %s: run testdata/record.sh", c.name)
+			t.Errorf("bash.txt has no %s", c.name)
 		}
 	}
 }

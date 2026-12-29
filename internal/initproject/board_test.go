@@ -23,6 +23,8 @@ import (
 )
 
 // record.sh's cases, the rows it recorded from the bash, and the files it reads.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/initproject/testdata/board/record.sh
 const (
 	boardData      = "testdata/board"
 	boardCasesFile = boardData + "/cases.txt"
@@ -101,7 +103,7 @@ func TestBoardAsTheBashRecorded(t *testing.T) {
 	want := boardWantRows(t)
 	cases := boardReadCases(t)
 	if len(cases) != len(want) {
-		t.Fatalf("cases.txt has %d cases and expected.tsv rows for %d: run record.sh again", len(cases), len(want))
+		t.Fatalf("cases.txt has %d cases and expected.tsv rows for %d", len(cases), len(want))
 	}
 	checked := 0
 	for _, c := range cases {

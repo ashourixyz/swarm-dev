@@ -14,6 +14,8 @@ import (
 )
 
 // plansTestDir holds the cases record.sh ran the bash's plan_lines on.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/prqueue/testdata/plans/record.sh
 const plansTestDir = "testdata/plans"
 
 // plansTestGrace is the PLAN_START_GRACE record.sh gives the bash.
@@ -216,7 +218,7 @@ func TestPlanLinesAsBash(t *testing.T) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			want, ok := plansTestOptional(t, dir, "want")
 			if !ok {
-				t.Fatal("no want: run record.sh")
+				t.Fatal("no want")
 			}
 			got := ""
 			for _, l := range PlanLines(plansTestReads(t, dir)) {

@@ -18,6 +18,8 @@ import (
 
 // reportTestExpected is record.sh's rows: the inputs of each case and what the bash gave on them.
 // record.sh's header says which fields each kind of row has.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/next/testdata/report/record.sh
 const reportTestExpected = "testdata/report/expected.tsv"
 
 // The row kinds and how many fields each has.

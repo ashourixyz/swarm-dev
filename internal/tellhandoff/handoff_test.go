@@ -18,6 +18,8 @@ import (
 )
 
 // handoffRecorded is what testdata/record.sh recorded from bash's tell_undelivered.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/tellhandoff/testdata/record.sh
 const handoffRecorded = "testdata/undelivered.tsv"
 
 // handoffRootMark stands for the temp root in the recorded lines.

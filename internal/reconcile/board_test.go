@@ -14,7 +14,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
-// boardTestData holds record.sh, its cases and the rows the bash gave for them.
+// boardTestData holds the cases of record.sh and the rows the bash gave for them.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/reconcile/testdata/board/record.sh
 const boardTestData = "testdata/board/"
 
 // boardRig is one case's board and the fakes over it, which answer and log as record.sh's stubs do.
@@ -250,7 +252,7 @@ func (r *boardRig) pull() error {
 	return nil
 }
 
-// run runs Board and gives it as record.sh writes a row: the exit, stdout and stderr, with Board's error
+// run runs Board and gives it as record.sh wrote a row: the exit, stdout and stderr, with Board's error
 // as the die its caller makes of it.
 func (r *boardRig) run() string {
 	status := "0"
@@ -272,7 +274,7 @@ func (r *boardRig) quote(text string) string {
 func TestBoardRecorded(t *testing.T) {
 	cases, want := boardTestLines(t, "cases.tsv"), boardTestLines(t, "expected.tsv")
 	if len(cases) == 0 || len(cases) != len(want) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(want))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows", len(cases), len(want))
 	}
 	for i, line := range cases {
 		f := strings.Split(line, "\t")

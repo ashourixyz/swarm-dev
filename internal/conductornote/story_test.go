@@ -15,8 +15,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/graph"
 )
 
-// storyTestData is where record.sh keeps the cases and the rows bash gave for them. Its header says how
+// storyTestData holds the cases of record.sh and the rows bash gave for them. Its header says how
 // to read both.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/conductornote/testdata/story/record.sh
 const storyTestData = "testdata/story/"
 
 // storyTestRow is what a case gave: bash's exit status, its stdout, and the notes conductor_note was
@@ -70,13 +72,13 @@ func TestStoryRecorded(t *testing.T) {
 	}
 	cases := storyTestLines(t, "cases.tsv")
 	if len(cases) == 0 || len(cases) != len(want) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(want))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows", len(cases), len(want))
 	}
 	for _, f := range cases {
 		t.Run(f[0]+"-"+f[1], func(t *testing.T) {
 			w, ok := want[f[0]+" "+f[1]]
 			if !ok {
-				t.Fatal("expected.tsv has no row for it: run record.sh")
+				t.Fatal("expected.tsv has no row for it")
 			}
 			c := storyTestNew(t, f)
 			c.run()

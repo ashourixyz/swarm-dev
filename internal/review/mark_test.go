@@ -14,6 +14,8 @@ import (
 // markCase is one case of testdata/mark/mark.json: what each of mark_review's outside functions
 // answers, and, under want, what bash's mark_review did with those answers (testdata/mark/record.sh
 // recorded it): its exit code, stdout, stderr and each call it made, in order, as tab-separated words.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/review/testdata/mark/record.sh
 type markCase struct {
 	Name        string         `json:"name"`
 	Args        []string       `json:"args"`

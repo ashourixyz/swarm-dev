@@ -5,7 +5,7 @@ import "strings"
 // This file is the review brief's head: the bash brief's text (bin/lib/build.sh) from its first line
 // (`Review <PR>, the PR of story ...`) to the end of the moved-head paragraph, with the ladder, stepped
 // and stepnote fragments escalate_ladder adds and codex off's word for again, byte for byte.
-// testdata/review_head/record.sh recorded the bash's slice that review_head_test.go compares it with.
+// testdata/review_head/ holds the bash's slice that review_head_test.go compares it with.
 // ReviewBrief (review.go) runs it.
 
 // ReviewHeadInput is what the review brief's head reads, each as the bash brief held it. Findings is the

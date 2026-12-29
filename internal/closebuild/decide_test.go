@@ -17,8 +17,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// decideTestData is where record.sh keeps the cases, the rows bash gave for them, and the AGENT_KINDS
+// decideTestData holds the cases of record.sh, the rows bash gave for them, and the AGENT_KINDS
 // and AGENT_NAME_MAX it ran with.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/closebuild/testdata/decide/record.sh
 const decideTestData = "testdata/decide/"
 
 // decideTestOrigin is the origin URL the git stub gives.
@@ -56,13 +58,13 @@ func TestDecide(t *testing.T) {
 	want := decideRows(t)
 	cases := decideCases(t)
 	if len(cases) != len(want) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(want))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows", len(cases), len(want))
 	}
 	for _, c := range cases {
 		t.Run(c.rule+"-"+c.name, func(t *testing.T) {
 			w, ok := want[c.rule+"\t"+c.name]
 			if !ok {
-				t.Fatalf("expected.tsv has no row for %s %s: run record.sh", c.rule, c.name)
+				t.Fatalf("expected.tsv has no row for %s %s", c.rule, c.name)
 			}
 			got := decideRun(t, c, kinds, max, false)
 			if got != w {
@@ -84,7 +86,7 @@ func TestDecide(t *testing.T) {
 }
 
 // decideRun lays case c out under a new root, runs its rule, and gives what it gave with the root
-// written ROOT, as record.sh writes it. cut makes gh's run cut short at its bound.
+// written ROOT, as record.sh wrote it. cut makes gh's run cut short at its bound.
 func decideRun(t *testing.T, c decideCase, kinds string, max int, cut bool) decideRow {
 	t.Helper()
 	root := t.TempDir()

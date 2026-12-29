@@ -18,6 +18,8 @@ import (
 // stuckDir holds one folder per case and expected.tsv, which record.sh wrote from the bash: one row a
 // case, <function> TAB <case> TAB <status> TAB <stdout> TAB <stderr> TAB <calls> TAB <pr-heads after>
 // TAB <STUCK_PRS>, the last five Go-quoted without their quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/leadagents/testdata/stuck/record.sh
 const stuckDir = "testdata/stuck"
 
 // The functions a row names, each the bash function its Go replaces.

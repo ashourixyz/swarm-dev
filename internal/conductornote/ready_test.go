@@ -18,8 +18,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
-// readyTestData holds record.sh, its cases, the rows bash gave for them and the git fixture both sides
+// readyTestData holds the cases of record.sh, the rows bash gave for them and the git fixture both sides
 // run. record.sh's header says how to read them.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/conductornote/testdata/ready/record.sh
 const readyTestData = "testdata/ready/"
 
 // readyTestBound is the bound ReadyTell must give herdr's list.
@@ -59,14 +61,14 @@ func TestReadyRecorded(t *testing.T) {
 	}
 	cases := readyTestLines(t, "cases.tsv")
 	if len(cases) == 0 || len(cases) != len(want) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(want))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows", len(cases), len(want))
 	}
 	for _, f := range cases {
 		t.Run(f[0], func(t *testing.T) {
 			t.Parallel()
 			w, ok := want[f[0]]
 			if !ok {
-				t.Fatal("expected.tsv has no row for it: run record.sh")
+				t.Fatal("expected.tsv has no row for it")
 			}
 			c := readyTestNew(t, f[1:])
 			if got := c.run(); got != w {
