@@ -72,14 +72,15 @@ func OwnSlug(branch string) string {
 	return slug
 }
 
-// StoryMergeRefusal is the reason the hook gives for refusing a merge of branch into into: the merge
-// must come from a Stacked line or a restack nudge, which name every branch a story may take in.
+// StoryMergeRefusal is the reason the hook gives for refusing a merge of branch into into: a Stacked line,
+// a restack nudge or the story's depends_on on the base must name every branch a story may take in.
 func StoryMergeRefusal(branch, into string) string {
 	if into == "" {
 		into = "this checkout's branch"
 	}
 	return branch + " is another story's branch, and neither a Stacked line in swarm.sh status nor a restack nudge named it for " +
-		into + ": merge it only when one of them says to. A parent's code reaches your branch through its own PR, " +
+		into + ", nor does its story's depends_on on the base: merge it only when one of them does. " +
+		"A parent's code reaches your branch through its own PR, " +
 		"and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges"
 }
 
