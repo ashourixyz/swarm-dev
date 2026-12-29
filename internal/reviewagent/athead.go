@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // Mode is the form a refusal speaks for: review-agent's start, --next or --recheck.
@@ -70,7 +72,9 @@ type Head struct{ Src, Worktree, Head string }
 // worktree behind a head that adds only merges to it is fast-forwarded to it first; a dirty one
 // behind the head is refused, naming its uncommitted changes. The start's refusal of a worktree behind
 // a head GitHub made by merging the base in (d.BaseMerged) says so. The plain start alone reads the
-// head again (atheadCaughtUp) for a clean worktree past it on a commit origin holds.
+// head again (atheadCaughtUp) for a clean worktree past it on a commit origin holds. A PR that changes
+// more files than swarm.sh merge can read (atheadTooBig) is refused in every mode, before a review is
+// spent on it.
 func AtHead(d Deps, slug, pr string, m Mode) (Head, error) {
 	w := WordsFor(slug, m)
 	src, ok := d.RepoDir(slug)
@@ -82,7 +86,7 @@ func AtHead(d Deps, slug, pr string, m Mode) (Head, error) {
 	if fi, err := d.Store.Stat(wt); err != nil || !fi.IsDir() {
 		return Head{}, refuse(slug + ": no worktree at " + wt + ": review-agent reviews a story built here")
 	}
-	head := atheadPRHead(d.Host, pr)
+	head, changed := atheadPRHead(d.Host, pr)
 	if !atheadSHA.MatchString(head) {
 		return Head{}, refuse(w.Cmd + ": could not read " + pr + "'s head (gh pr view --json headRefOid)")
 	}
@@ -97,15 +101,30 @@ func AtHead(d Deps, slug, pr string, m Mode) (Head, error) {
 	at := atheadTrim(r.Stdout)
 	if at != head {
 		var err error
-		if head, err = atheadBehind(d, w, slug, pr, wt, at, head, m); err != nil {
+		if head, changed, err = atheadBehind(d, w, slug, pr, wt, at, head, changed, m); err != nil {
 			return Head{}, err
 		}
+	}
+	if err := atheadTooBig(w, pr, changed); err != nil {
+		return Head{}, err
 	}
 	if atheadDirty(d, wt) {
 		return Head{}, refuse(w.Cmd + ": " + slug + "'s worktree has uncommitted changes, so it is not the PR's head " + head + "; " +
 			w.Undone + ": wait for its builder to commit and push, then " + w.Again)
 	}
 	return Head{Src: src, Worktree: wt, Head: head}, nil
+}
+
+// atheadTooBig refuses a PR of more than merge.CompareFiles changed files, whose files swarm.sh merge
+// cannot read, so it would hold the PR once reviewed. A count gh did not give refuses nothing here, as
+// merge reads the count again.
+func atheadTooBig(w Words, pr, changed string) error {
+	n, err := strconv.Atoi(changed)
+	if err != nil || n <= merge.CompareFiles {
+		return nil
+	}
+	return refuse(fmt.Sprintf("%s: %s changes %d files, and swarm.sh merge can read at most %d, so it would hold the PR after its review; %s: split it into PRs of %d files or fewer",
+		w.Cmd, pr, n, merge.CompareFiles, w.Undone, merge.CompareFiles))
 }
 
 // atheadOtherRepo runs d.Record on the worktree's origin: a PR in another repo is no review agent's
@@ -125,51 +144,54 @@ func atheadOtherRepo(d Deps, w Words, slug, pr, wt string) error {
 }
 
 // atheadBehind is the refusal of a worktree at at, not at the PR's head, or the head AtHead goes on
-// with: head once the worktree was fast-forwarded there, at once gh caught up with it.
-func atheadBehind(d Deps, w Words, slug, pr, wt, at, head string, m Mode) (string, error) {
+// with and the PR's changed file count there: head and changed once the worktree was fast-forwarded
+// there, at and the count read with it once gh caught up with it.
+func atheadBehind(d Deps, w Words, slug, pr, wt, at, head, changed string, m Mode) (string, string, error) {
 	// A head GitHub made by merging the base in is the merge's to wait on, never the builder's to push.
 	if m == ModeStart && d.BaseMerged(slug, head) {
-		return "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head +
+		return "", "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head +
 			", which is GitHub's merge of the base into the PR (events.tsv's base-merged " + head + "); " + w.Undone +
 			": the swarm.sh merge that made it waits on it and merges it, so start no review for it")
 	}
 	if atheadFastForward(d, w, wt, at, head) {
-		return head, nil
+		return head, changed, nil
 	}
 	// A fast-forward over uncommitted work would lose it, so the refusal names that work.
 	if atheadDirty(d, wt) {
-		return "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head +
+		return "", "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head +
 			", and has uncommitted changes, so it was not fast-forwarded; " + w.Undone +
 			": wait for its builder to commit and push, then " + w.Again)
 	}
-	if m == ModeStart && atheadCaughtUp(d, slug, pr, wt, at, head) {
-		return at, nil
+	if m == ModeStart {
+		if changed, ok := atheadCaughtUp(d, slug, pr, wt, at, head); ok {
+			return at, changed, nil
+		}
 	}
-	return "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head + "; " + w.Undone +
+	return "", "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head + "; " + w.Undone +
 		": wait for its builder, then " + w.Again)
 }
 
 // atheadCaughtUp is the plain start's wait for gh to catch up with a push: true once a read of pr's
-// head, of AheadReads more, each after an AheadSeconds nap, gives at. It reads nothing more, and is
-// false, unless the clean worktree's at descends from gh's head and origin's story/<slug> is at at,
+// head, of AheadReads more, each after an AheadSeconds nap, gives at, with the changed file count that
+// read gave. It reads nothing more, and is false, unless the clean worktree's at descends from gh's head and origin's story/<slug> is at at,
 // so an unpushed commit, a worktree behind gh's head or diverged from it is refused after one read.
-func atheadCaughtUp(d Deps, slug, pr, wt, at, head string) bool {
+func atheadCaughtUp(d Deps, slug, pr, wt, at, head string) (string, bool) {
 	if !atheadOK(atheadGit(d, wt, false, GitBound, "merge-base", "--is-ancestor", head, at)) {
-		return false
+		return "", false
 	}
 	ls := atheadGit(d, wt, false, FetchBound, "ls-remote", "origin", "refs/heads/story/"+slug)
 	if tip, _, _ := strings.Cut(ls.Stdout, "\t"); !atheadOK(ls) || tip != at {
-		return false
+		return "", false
 	}
 	for range AheadReads {
 		if clock.Nap(AheadSeconds) != nil {
-			return false
+			return "", false
 		}
-		if atheadPRHead(d.Host, pr) == at {
-			return true
+		if now, changed := atheadPRHead(d.Host, pr); now == at {
+			return changed, true
 		}
 	}
-	return false
+	return "", false
 }
 
 // atheadFastForward is AtHead's fast-forward: true once wt, clean and behind head by merges alone
@@ -220,16 +242,17 @@ func atheadGit(d Deps, wt string, loud bool, bound time.Duration, args ...string
 // atheadOK is a git run that exited 0 within its bound.
 func atheadOK(r iface.GitResult) bool { return r.Code == 0 && !r.TimedOut }
 
-// atheadPRHead is `gh pr view <pr> --json headRefOid --jq .headRefOid 2>/dev/null`, within
-// HeadReadBound, or "" when gh failed.
-func atheadPRHead(host iface.CodeHost, pr string) string {
+// atheadPRHead is the PR's head and its changed file count, from one gh pr view within HeadReadBound, or
+// "" for each when gh failed.
+func atheadPRHead(host iface.CodeHost, pr string) (head, changed string) {
 	ctx, cancel := context.WithTimeout(context.Background(), HeadReadBound)
 	defer cancel()
-	r := host.Run(ctx, "pr", "view", pr, "--json", "headRefOid", "--jq", ".headRefOid")
+	r := host.Run(ctx, "pr", "view", pr, "--json", "headRefOid,changedFiles", "--jq", `.headRefOid + " " + (.changedFiles | tostring)`)
 	if r.NoStart != nil || r.CutShort || r.Exit != 0 {
-		return ""
+		return "", ""
 	}
-	return atheadTrim(string(r.Stdout))
+	head, changed, _ = strings.Cut(atheadTrim(string(r.Stdout)), " ")
+	return head, changed
 }
 
 // atheadTrim drops every trailing newline, as a command substitution does.

@@ -404,7 +404,8 @@ The field map:
 The sites, by the fields they read:
 
 - `state` alone: `internal/reconcile/reads.go:327`, `internal/merge/waiter_ends.go:264` and `internal/finish/finish.go:71`.
-- `headRefOid` alone: `internal/merge/enqueue.go:298`, `internal/merge/baseupdate.go:192`, `internal/reviewagent/athead.go:228`, `internal/redscan/review.go:28` and `cmd/swarm/dropped_hold.go:120`.
+- `headRefOid` alone: `internal/merge/enqueue.go:298`, `internal/merge/baseupdate.go:192`, `internal/redscan/review.go:28` and `cmd/swarm/dropped_hold.go:120`.
+- `headRefOid` with `changedFiles`: `internal/reviewagent/athead.go:250`.
 - `headRefOid` with `state`: `internal/merge/baseci.go:149`.
 - `headRefOid` with `baseRefName`: `internal/reviewagent/faillines.go:99`, `internal/findings/findings.go:300` and `cmd/swarm/fail_lines.go:166`.
 - `headRefOid`, `changedFiles` and `baseRefName`: `internal/merge/prhld.go:257`.

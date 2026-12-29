@@ -20,7 +20,7 @@ import (
 // wiring fills them.
 type Deps struct {
 	Store iface.Store    // the board's story files and .swarm/reviews
-	Host  iface.CodeHost // gh: the PR's head, and --recheck's base and file count
+	Host  iface.CodeHost // gh: the PR's head and file count, and --recheck's base
 	Repo  iface.Repo     // git in the story's worktree
 	// Project is PROJECT_DIR and Board the board folder, whose stories/<slug>.md is the story.
 	Project, Board string

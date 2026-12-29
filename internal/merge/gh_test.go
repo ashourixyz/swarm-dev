@@ -183,7 +183,7 @@ func TestConstantsAreCiGatePys(t *testing.T) {
 		got, want int
 	}{
 		{"READ_TRIES", readTries, 3}, {"CI_OK", ciOK, 0}, {"CI_RED", ciRed, 1}, {"CI_TIMEOUT", ciTimeout, 2},
-		{"CI_ERROR", ciError, 3}, {"CI_COVERED", ciCovered, 4}, {"UNLISTED", unlistedExit, 4}, {"COMPARE_FILES", compareFiles, 300},
+		{"CI_ERROR", ciError, 3}, {"CI_COVERED", ciCovered, 4}, {"UNLISTED", unlistedExit, 4}, {"COMPARE_FILES", CompareFiles, 300},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s = %d, want the Python ci_gate's %d", c.name, c.got, c.want)

@@ -38,8 +38,9 @@ const (
 // BaseMoved reads.
 const unlistedExit = 4
 
-// compareFiles is the most files the compare API lists; the PR files API lists 3000 (COMPARE_FILES).
-const compareFiles = 300
+// CompareFiles is the most files the compare API lists; the PR files API lists 3000 (COMPARE_FILES). Merge
+// cannot read a bigger PR's files at its head, so review-agent refuses one before its review.
+const CompareFiles = 300
 
 // transientPattern matches a gh error worth retrying, as bash's WAIT_PR_TRANSIENT did, against gh's own
 // words only (TRANSIENT). Python's \b is Unicode-aware and RE2's is ASCII-only, so the edges are

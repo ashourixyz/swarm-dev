@@ -158,16 +158,16 @@ func (h hostCalls) prFiles(ctx context.Context, c filesCall) ([]any, bool, error
 // filesCompare is pr_files' compare form: the files list of base...sha, the PR's files at that head
 // whatever head it has now, read once, or with c.held up to readTries times while gh fails with a
 // transient error, c.hold seconds apart. With c.held it fails before any read when the compare cannot
-// list every file (over compareFiles, or none), and after it when the list does not hold changed
+// list every file (over CompareFiles, or none), and after it when the list does not hold changed
 // files. An answer whose files is not a list is an Err. An answer json.loads refuses, or one that is
 // not an object, is an error that is not an Err, as Python's ValueError and AttributeError are not
 // ones, and is not read again.
 func (h hostCalls) filesCompare(ctx context.Context, c filesCall) ([]any, error) {
 	short := cutRunes(c.sha, shortSHA)
 	switch {
-	case c.held && below(compareFiles, c.changed):
+	case c.held && below(CompareFiles, c.changed):
 		return nil, errf("the compare of %s with %s lists at most %d files, and the PR changes %s, so it cannot list them all",
-			c.base, short, compareFiles, c.changed)
+			c.base, short, CompareFiles, c.changed)
 	case c.held && c.changed == "0":
 		return nil, errf("the PR changes no file")
 	}

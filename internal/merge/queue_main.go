@@ -367,7 +367,7 @@ func (h hostCalls) readQueueInputs(ctx context.Context, c queueMainCall) (queueI
 // pushFiles is every file the push that moved the base to the sha changes, a renamed file's old path
 // too: the compare of its before with the sha. A merge queue may push several PRs at once, so one
 // PR's files would miss a path filter another PR's files hit. The before is the repo's activity entry
-// for that push, which must be the merge queue's, among the base's latest 100. With compareFiles
+// for that push, which must be the merge queue's, among the base's latest 100. With CompareFiles
 // files or more the list may be cut short, so it is not known, and covers takes every path filter as
 // hit. A push not found, or not the queue's, or a compare entry with no path, is an Err.
 func (h hostCalls) pushFiles(ctx context.Context, c queueMainCall) (fileList, error) {
@@ -376,7 +376,7 @@ func (h hostCalls) pushFiles(ctx context.Context, c queueMainCall) (fileList, er
 		return fileList{}, err
 	}
 	list, err := h.filesCompare(ctx, filesCall{repo: c.repo, base: before, sha: c.sha})
-	if err != nil || len(list) >= compareFiles {
+	if err != nil || len(list) >= CompareFiles {
 		return fileList{}, err
 	}
 	var paths []string
