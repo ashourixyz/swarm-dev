@@ -1,0 +1,5 @@
+CFG_board_dir=my
+SRC_board_dir=edge-hash-in-value:1
+CFG_repos_dir=/r
+SRC_repos_dir=edge-hash-in-value:2
+exit 0

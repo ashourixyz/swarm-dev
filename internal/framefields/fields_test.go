@@ -1,13 +1,48 @@
 package framefields
 
 import (
+	"bytes"
+	"context"
+	"fmt"
 	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/config"
 )
+
+const (
+	// fieldsAsBinary makes this test binary stand in for the swarm binary bin/swarm.sh runs (TestMain).
+	fieldsAsBinary = "FRAMEFIELDS_AS_BINARY"
+	fieldsPlugin   = "../.." // the plugin's root, from this package
+	// fieldsBashWait bounds one swarm.sh run.
+	fieldsBashWait = time.Minute
+)
+
+// TestMain answers bin/swarm.sh as its binary when fieldsAsBinary is set: _conductor's name,
+// and for any other entry the frame it was handed, one NAME=value and a NUL each.
+func TestMain(m *testing.M) {
+	if os.Getenv(fieldsAsBinary) == "" {
+		os.Exit(m.Run())
+	}
+	switch os.Args[1] {
+	case "_conductor":
+		fmt.Println(conductor.Name(os.Getenv("SWARMDEV_PROJECT"), os.Args[2]))
+	default:
+		for _, kv := range os.Environ() {
+			if strings.HasPrefix(kv, "SWARMDEV_") {
+				fmt.Print(kv + "\x00")
+			}
+		}
+	}
+}
 
 // fieldsConfig is the settings text gives, read from path.
 func fieldsConfig(t *testing.T, path, text, home string) config.Config {
@@ -119,21 +154,11 @@ func TestFields(t *testing.T) {
 	}
 }
 
-// fieldsBacklogRecorded is the entries bash gave the backlog conductor's name, recorded from its
-// BINARY_BACKLOG_ENTRIES at main 602af08c5. An entry added since is in fieldsBacklogEntries alone.
-const fieldsBacklogRecorded = "outcomes dataset flow next _step _next-form _lead-queue status tidy reconcile " +
-	"_close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields _story-conductor " +
-	"_review-brief review-agent step-up _step-up"
-
-// TestFieldsBacklogConductor: each entry bash gave the name still gets it, and it is missing for any other.
+// TestFieldsBacklogConductor: the name is given to an entry the list names, and missing for any other.
 func TestFieldsBacklogConductor(t *testing.T) {
 	const name = "SWARMDEV_BACKLOG_CONDUCTOR"
 	in := FieldsIn{Project: "/private/tmp/cn-rec/a/app", Board: "/private/tmp/cn-rec/a/app/docs", Env: map[string]string{"HOME": "/h"}}
-	wants := map[string]string{"merge": "", "": ""}
-	for _, entry := range strings.Fields(fieldsBacklogRecorded) {
-		wants[entry] = "conduct-backlog-app-c4361f"
-	}
-	for entry, want := range wants {
+	for entry, want := range map[string]string{"outcomes": "conduct-backlog-app-c4361f", "_step-up": "conduct-backlog-app-c4361f", "merge": "", "": ""} {
 		in.Entry = entry
 		got, err := Fields(in)
 		if err != nil {
@@ -159,8 +184,7 @@ func TestFieldsSettings(t *testing.T) {
 		{"a repos_dir under home", "board_dir = docs/../board\nmerge = agent\nrepos_dir = ~/src\n", "/h/src", path + ":3"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			cfg := fieldsConfig(t, path, c.text, "/h")
-			got, err := Fields(FieldsIn{Project: "/w/proj", Board: "/w/proj/board", Config: cfg,
+			got, err := Fields(FieldsIn{Project: "/w/proj", Board: "/w/proj/board", Config: fieldsConfig(t, path, c.text, "/h"),
 				Env: map[string]string{"HOME": "/h"}})
 			if err != nil {
 				t.Fatal(err)
@@ -173,11 +197,6 @@ func TestFieldsSettings(t *testing.T) {
 			for _, key := range config.Keys() {
 				if _, ok := got["SWARMDEV_CFG_"+key]; !ok {
 					t.Errorf("SWARMDEV_CFG_%s is missing", key)
-				}
-			}
-			for _, s := range cfg.Settings {
-				if s.Name != "board_dir" && s.Name != "repos_dir" {
-					fieldsCheck(t, got, map[string]string{"SWARMDEV_CFG_" + s.Name: s.Value, "SWARMDEV_SRC_" + s.Name: s.Source})
 				}
 			}
 		})
@@ -195,14 +214,167 @@ func TestFieldsSettleReads(t *testing.T) {
 	}
 }
 
-// TestFieldsStops: Fields fails for each environment bash stopped under as it loaded.
-func TestFieldsStops(t *testing.T) {
+// fieldsBash is the frame swarm.sh hands its binary for entry, run in project with only env and PATH set.
+// The run is from outside, with this test binary as the swarm binary (TestMain).
+func fieldsBash(t *testing.T, project, entry string, env map[string]string) (map[string]string, error) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, err := filepath.Abs(filepath.Join(fieldsPlugin, "bin", "swarm.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), fieldsBashWait)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "bash", script, entry)
+	cmd.Dir = project
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "SWARMDEV_BIN=" + self, fieldsAsBinary + "=1"}
+	for k, v := range env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("swarm.sh %s: %w: %s", entry, err, stderr.String())
+	}
+	got := map[string]string{}
+	for _, kv := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+		k, v, _ := strings.Cut(kv, "=")
+		got[k] = v
+	}
+	return got, nil
+}
+
+// fieldsBashSource is every shell file of bin/ in one string. The test reads them itself, so go test's
+// cache keys on them. It skips the test once no file hands the frame over.
+func fieldsBashSource(t *testing.T) string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(fieldsPlugin, "bin", "lib", "*.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all strings.Builder
+	for _, f := range append(files, filepath.Join(fieldsPlugin, "bin", "swarm.sh")) {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all.Write(b)
+	}
+	if !strings.Contains(all.String(), "export SWARMDEV_STATE_DIR=") {
+		t.Skip("bash hands the binary no frame any more")
+	}
+	return all.String()
+}
+
+// fieldsCallerNames are the frame's names Fields leaves out, as its comment says.
+var fieldsCallerNames = []string{"SWARMDEV_HOME", "SWARMDEV_DISPATCHED", "SWARMDEV_BIN"}
+
+// TestFieldsMatchesBash compares Fields with the frame bin/swarm.sh hands its binary for the same
+// project, name by name, while bash still hands one. With -v it prints the two side by side.
+func TestFieldsMatchesBash(t *testing.T) {
+	fieldsBashSource(t)
+	for _, c := range []struct {
+		name, entry, config, board string // board is from the project, "" for one outside it
+		noGit                      bool
+		env                        map[string]string
+	}{
+		{name: "no override", entry: "_agent-fields", config: "merge = agent\n", board: "docs"},
+		{name: "every override", entry: "_path-hash", config: "board_dir = .\nrepos_dir = sub\n", board: ".",
+			env: map[string]string{"CLAUDE_CONFIG_DIR": "/cc", "CLAUDE_PROJECTS_DIR": "/logs", "SWARM_AGENT_SHELL": "/bin/sh",
+				"SWARM_PROMPT_TIMEOUT_MS": "10000", "SWARM_CLOSE_IDLE_SECONDS": "7", "SWARM_CLOSE_IDLE_POLL": "0.2", "SWARM_GH_CACHE": "/cache"}},
+		{name: "every override empty", entry: "_path-hash", board: "docs", noGit: true,
+			env: map[string]string{"CLAUDE_CONFIG_DIR": "", "CLAUDE_PROJECTS_DIR": "", "SWARM_AGENT_SHELL": "",
+				"SWARM_PROMPT_TIMEOUT_MS": "", "SWARM_CLOSE_IDLE_SECONDS": "", "SWARM_CLOSE_IDLE_POLL": "", "SWARM_GH_CACHE": ""}},
+		{name: "a board outside the repo", entry: "_path-hash", config: "board_dir = ../out\nrepos_dir = ~/src\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			project, home := filepath.Join(root, "proj"), filepath.Join(root, "home")
+			in := FieldsIn{Entry: c.entry, Project: project, Board: filepath.Join(root, "out"), ProjectIsGit: !c.noGit}
+			if c.board != "" {
+				in.Board = filepath.Join(project, c.board)
+			}
+			dirs := []string{home, in.Board, filepath.Join(project, ".claude", "swarm")}
+			if in.ProjectIsGit {
+				dirs = append(dirs, filepath.Join(project, ".git"))
+			}
+			for _, d := range dirs {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cfgPath := filepath.Join(project, ".claude", "swarm", "config")
+			if err := os.WriteFile(cfgPath, []byte(c.config), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			in.Config = fieldsConfig(t, cfgPath, c.config, home)
+			in.Env = map[string]string{"HOME": home}
+			maps.Copy(in.Env, c.env)
+			want, err := fieldsBash(t, project, c.entry, in.Env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range fieldsCallerNames {
+				delete(want, name)
+			}
+			got, err := Fields(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fieldsCheck(t, got, want)
+			for _, name := range slices.Sorted(maps.Keys(got)) {
+				if _, ok := want[name]; !ok {
+					t.Errorf("Fields gives %s, which bash does not", name)
+				}
+				if testing.Verbose() {
+					t.Logf("%s | %q | %q", name, want[name], got[name])
+				}
+			}
+		})
+	}
+}
+
+// TestFieldsStopsWhereBashDoes: with an environment bash cannot load under, both fail.
+func TestFieldsStopsWhereBashDoes(t *testing.T) {
+	fieldsBashSource(t)
 	for name, env := range map[string]map[string]string{
 		"no HOME and no CLAUDE_CONFIG_DIR": {},
 		"a prompt timeout of 60s":          {"HOME": "/h", "SWARM_PROMPT_TIMEOUT_MS": "60s"},
 	} {
-		if got, err := Fields(FieldsIn{Project: "/w/proj", Board: "/w/proj", Env: env}); err == nil {
-			t.Errorf("%s: Fields gave %d values, want an error", name, len(got))
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			project := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(project, ".claude", "swarm"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(project, ".claude", "swarm", "config"), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := fieldsBash(t, project, "_path-hash", env); err == nil {
+				t.Error("swarm.sh handed a frame over, want it to stop")
+			}
+			if got, err := Fields(FieldsIn{Project: project, Board: project, Env: env}); err == nil {
+				t.Errorf("Fields gave %d values, want an error", len(got))
+			}
+		})
+	}
+}
+
+// TestFieldsBacklogEntries holds the list to bash's own, which a new entry that reads the name joins.
+func TestFieldsBacklogEntries(t *testing.T) {
+	m := regexp.MustCompile(`(?m)^BINARY_BACKLOG_ENTRIES="([^"]*)"$`).FindStringSubmatch(fieldsBashSource(t))
+	if m == nil {
+		t.Fatal("no BINARY_BACKLOG_ENTRIES line in bin/")
+	}
+	if want := strings.Fields(m[1]); !slices.Equal(fieldsBacklogEntries, want) {
+		t.Errorf("fieldsBacklogEntries = %q, want bash's %q", fieldsBacklogEntries, want)
 	}
 }

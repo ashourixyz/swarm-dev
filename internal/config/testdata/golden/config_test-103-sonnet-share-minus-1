@@ -1,0 +1,2 @@
+swarm: config_test-103-sonnet-share-minus-1:1: sonnet_share must be a non-negative whole number, not '-1'
+exit 1

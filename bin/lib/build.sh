@@ -157,7 +157,7 @@ goal_preflight() { PREFLIGHT_GOAL="$(binary_run _goal-preflight "${CLAUDE_CHECKE
 # load drops. With max_load off it runs no program. A load or core count it cannot read holds nothing,
 # and says so on stderr.
 load_hold() {
-  # shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
+  # shellcheck disable=SC2154 # CFG_<key> is set by the caller
   [[ "${CFG_max_load}" != off ]] || return 0
   binary_run _load-hold "$1" "${CFG_max_load}" || exit   # its die line is the outcome
 }

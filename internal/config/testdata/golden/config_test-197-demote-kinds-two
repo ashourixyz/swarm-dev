@@ -1,0 +1,3 @@
+CFG_demote_kinds=duplicate-code,efficiency
+SRC_demote_kinds=config_test-197-demote-kinds-two:1
+exit 0

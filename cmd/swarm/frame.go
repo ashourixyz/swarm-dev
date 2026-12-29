@@ -74,8 +74,8 @@ const (
 // fails when the name is unset.
 const (
 	frameEnvBoardPaths     = "SWARMDEV_BOARD_PATHS"      // bin/lib/merge.sh's board_paths, its lines; empty for a board outside the repo
-	frameEnvFindingKindRE  = "SWARMDEV_FINDING_KIND_RE"  // bin/lib/config.sh's FINDING_KIND_RE
-	frameEnvFindingKindMax = "SWARMDEV_FINDING_KIND_MAX" // config.sh's FINDING_KIND_MAX
+	frameEnvFindingKindRE  = "SWARMDEV_FINDING_KIND_RE"  // a finding kind's pattern, from internal/framefields
+	frameEnvFindingKindMax = "SWARMDEV_FINDING_KIND_MAX" // the most characters a finding kind may have
 )
 
 // What a story's start and its review brief read, as bash holds it (bin/swarm.sh and bin/lib/build.sh):

@@ -1,0 +1,2 @@
+swarm: config_test-190-risky-effort-low:1: risky_effort must be xhigh or high, not 'low'
+exit 1

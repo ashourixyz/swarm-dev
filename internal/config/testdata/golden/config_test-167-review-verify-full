@@ -1,0 +1,3 @@
+CFG_review_verify=full
+SRC_review_verify=config_test-167-review-verify-full:1
+exit 0

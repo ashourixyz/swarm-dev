@@ -1,0 +1,3 @@
+CFG_repos_dir=/home/swarm-compare/code
+SRC_repos_dir=config_test-228-repos-dir-tilde:2
+exit 0

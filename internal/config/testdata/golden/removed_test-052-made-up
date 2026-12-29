@@ -1,0 +1,2 @@
+swarm: removed_test-052-made-up:1: unknown key 'made_up' (known: <keys>)
+exit 1

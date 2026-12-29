@@ -1,0 +1,5 @@
+CFG_merge=agent
+SRC_merge=edge-no-final-newline:1
+CFG_stall_minutes=45
+SRC_stall_minutes=edge-no-final-newline:2
+exit 0

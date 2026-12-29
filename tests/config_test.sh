@@ -284,19 +284,18 @@ check "a commit_trailers cut short by a # says a # starts a comment" "yes" \
 
 # --- One set of keys, from bin/settings/, one file per key. `swarm.sh config` and `config --table`
 # print each file's default and row, in the files' name order, byte for byte. A row's Default is its
-# file's default in backticks, or words for an empty one. Every `check: code` key has an arm in
-# load_config's case, and every arm is a code key's. A key missing from any of them is named.
+# file's default in backticks, or words for an empty one. internal/config's TestEveryKeyHasAParseCase
+# checks that each `check: code` key has a check of its own.
 REPO="$(dirname "${SWARM}")/.."
 SETTINGS="${REPO}/bin/settings"
-# setting <file> <field> — the field's value in a setting file, as load_settings reads it.
+# setting <file> <field> — the field's value in a setting file, as internal/config reads it.
 setting() { sed -n "s/^$2: \{0,1\}//p" "$1" | tail -1; }
 p="${ROOT}/keys"; project "${p}"
-want_config="project = ${p}" want_table=$'| Key | Default | What it does |\n|---|---|---|' file_keys="" code_keys="" bad_default=""
+want_config="project = ${p}" want_table=$'| Key | Default | What it does |\n|---|---|---|' file_keys="" bad_default=""
 for f in "${SETTINGS}"/[0-9][0-9][0-9]-*; do
   [[ -f "${f}" ]] || continue   # no files: the glob is left as it is, and the read check below fails
   k="${f##*/}"; k="${k#*-}"; d="$(setting "${f}" default)"; row="$(setting "${f}" row)"
   file_keys+="${k}"$'\n'
-  [[ "$(setting "${f}" check)" != code ]] || code_keys+="${k}"$'\n'
   case "${k}" in board_dir) shown="${p}/${d}" ;; repos_dir) shown="${ROOT}" ;; *) shown="${d}" ;; esac
   want_config+=$'\n'"${k} = ${shown}    (default)"; want_table+=$'\n'"${row}"
   col="${row#"| \`${k}\` | "}"; col="${col%% | *}"
@@ -305,10 +304,7 @@ done
 check "swarm.sh config prints each setting file's default, in the files' order" "${want_config}" "$(run "${p}" config)"
 check "swarm.sh config --table prints the header and each setting file's row, in the files' order" "${want_table}" "$(run "${p}" config --table)"
 check "each row's Default is its file's default" "" "${bad_default% }"
-# The arms of load_config's case for code keys, from its first line to its esac.
-arm_keys="$(sed -n '/^load_config() {/,/^}/p' "${REPO}/bin/lib/config.sh" | sed -n '/ != code ]] || case /,/^    esac$/p' | sed -n 's/^      \([a-z_|]*\)).*/\1/p' | tr '|' '\n' | sort)"
-check "the setting files were read" "yes" "$([[ $(wc -l <<< "${file_keys}") -gt 20 && -n "${code_keys}" ]] && echo yes || echo no)"
-check "load_config's case arms are the check: code keys" "$(sort <<< "${code_keys%$'\n'}")" "${arm_keys}"
+check "the setting files were read" "yes" "$([[ $(wc -l <<< "${file_keys}") -gt 20 ]] && echo yes || echo no)"
 
 # --- A non-git project whose board is outside it, and repos in repos_dir.
 remote "${ROOT}/svc.git" main main dev

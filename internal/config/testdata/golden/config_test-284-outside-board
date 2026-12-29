@@ -1,0 +1,5 @@
+CFG_board_dir=../elsewhere/board
+SRC_board_dir=config_test-284-outside-board:1
+CFG_repos_dir=../repos
+SRC_repos_dir=config_test-284-outside-board:2
+exit 0

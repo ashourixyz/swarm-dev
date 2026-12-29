@@ -9,7 +9,7 @@
 //	check: positive | non-negative | one of <word> <word>... | code
 //	row: | `<key>` | <default as the docs say it> | <what it does> |
 //
-// `code` means load_config, and internal/config's check, have an arm of their own for the key.
+// `code` means internal/config's check has an arm of its own for the key.
 // `row` is the setting's line in the table `swarm.sh config --table` prints.
 package settings
 

@@ -1,0 +1,2 @@
+swarm: config_test-163-merge-admin-yes:1: merge_admin must be off or on, not 'yes'
+exit 1

@@ -55,7 +55,7 @@ type Frame struct {
 }
 
 // Build gives the frame bin/swarm.sh sets up, making its checks in its order. The warnings are
-// load_config's, each as bash prints it on stderr, and come with an error too. The error is die's
+// config.Parse's, each as stderr gets it, and come with an error too. The error is die's
 // message without the `swarm: ` die adds, and the Frame is then the zero Frame.
 func Build(in BuildIn) (Frame, []string, error) {
 	if _, err := clock.Scale(); err != nil {
@@ -133,7 +133,7 @@ func buildForbid(in BuildIn, dir string) error {
 		buildForbidVar, dir, agentenv.SwarmProject)
 }
 
-// buildConfig is load_config on the project's config file: the defaults when it is no regular file. One
+// buildConfig is config.Parse on the project's config file: the defaults when it is no regular file. One
 // that cannot be read is the read's error, where bash printed its own line for the failed redirect.
 func buildConfig(in BuildIn, dir string) (config.Config, []string, error) {
 	file := dir + buildConfigFile

@@ -1,0 +1,3 @@
+CFG_demote_kinds=efficiency
+SRC_demote_kinds=config_test-197-demote-kinds-one:1
+exit 0
