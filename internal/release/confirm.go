@@ -27,8 +27,8 @@ const (
 	confirmWait = 600 * time.Second
 	// confirmReadFloor was RELEASE_READ_FLOOR: the least time one read gets, even past the wait.
 	confirmReadFloor = 15 * time.Second
-	// confirmBinaryName is bin/binary.sh's BINARY_NAME_RE, which binary_download keeps until
-	// bash-retired: a second copy for that long, which files_bash_test.go holds to the bash's.
+	// confirmBinaryName is bin/binary.sh's BINARY_NAME_RE, which binary_download keeps, as the wrapper
+	// needs it before there is a binary: a second copy, which files_bash_test.go holds to the bash's.
 	confirmBinaryName = `^[A-Za-z0-9][A-Za-z0-9._-]*$`
 	// confirmSums is the kind of checksums line that names the release's checksum file.
 	confirmSums = "sha256"

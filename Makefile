@@ -53,7 +53,7 @@ test:
 test-docker:
 	@exec bash scripts/test-docker.sh
 
-SHELLCHECK_FILES ?= bin/swarm.sh bin/binary.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh \
+SHELLCHECK_FILES ?= bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh \
   tests/*.sh
 # Run shellcheck over SHELLCHECK_FILES, the files CI's shellcheck step covers.
 lint:
@@ -63,6 +63,6 @@ lint:
 # files, for a ' in a comment inside a quoted program or a multi-line $( ); a pattern no file matches is
 # left out, so the lint is never handed its name): it prints file:line: for each finding and fails if
 # there is one. CI runs it beside shellcheck.
-LINT_FILES ?= $(wildcard tests/*.sh bin/swarm.sh bin/binary.sh bin/lib/*.sh bin/gh-shim/gh)
+LINT_FILES ?= $(wildcard tests/*.sh bin/swarm.sh bin/binary.sh bin/gh-shim/gh)
 check:
 	@python3 scripts/lint $(LINT_FILES)

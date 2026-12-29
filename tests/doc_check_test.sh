@@ -69,7 +69,7 @@ def exists(path):
     return path.startswith("docs/") and bool(glob.glob(os.path.join(repo, "templates", path)))
 
 def check_code(code, out):
-    # A word that is itself a path (shellcheck bin/swarm.sh bin/lib/*.sh) is not a command.
+    # A word that is itself a path (shellcheck bin/swarm.sh hooks/*.sh) is not a command.
     for c in re.findall(r"(?<![\w.-])swarm\.sh[ \t]+([a-z][\w-]*)(?![\w.*-]*/)", code):
         if c not in commands:
             out.append("swarm.sh " + c)
@@ -285,7 +285,7 @@ nosuch <slug>` or `swarm.sh drop
 <slug>` then swarm.sh realnope and `swarm.sh next`.
 
 ```bash
-shellcheck bin/swarm.sh bin/lib/*.sh
+shellcheck bin/swarm.sh hooks/*.sh
 bin/swarm.sh nosuch1
 "${SWARM_HOME}/bin/swarm.sh" status
 ```

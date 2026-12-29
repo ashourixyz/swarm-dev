@@ -3,7 +3,7 @@ name: Differential run
 # tests/diff_run.sh on each PR: the base against the head, applying only the allow-list entries of
 # the head's own stories and its unmerged stacked parents (--base), then the merge fixtures ten
 # times, head against head (--times 10).
-# No push trigger, so it is no part of main's CI check (bin/lib/merge.sh's ci_gate main reads the
+# No push trigger, so it is no part of main's CI check (internal/merge's ci_gate main reads the
 # workflows whose `on: push` covers main). A dispatch runs one stage's allow lists from the tag its
 # from input names, for the stage's exit; an input left empty is read from scripts/stage-from.txt.
 # On a PR, the fixtures it added or edited also run against that tag (scripts/tag-run-pr.sh), and a

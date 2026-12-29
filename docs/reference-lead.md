@@ -373,9 +373,9 @@ It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
 
 It never acts on a `kind: lead` story or epic, never releases or edits code, and merges only a held review pass's PR, as above.
-While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor and resumes no step-up.
+While `_load-hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor and resumes no step-up.
 Nor does it start a conductor: it says `need: load: over max_load, so no conductor is started for epic <epic>` for each epic that waits.
-With `max_load = off`, `load_hold` holds nothing, so the tick always starts one.
+With `max_load = off`, `_load-hold` holds nothing, so the tick always starts one.
 Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
 Those lines do not end the wait.
 Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake or a step-up resume held for load, a held review pass whose head moved, a failed step-up its 3 resumes did not start, or a report it could not keep.
@@ -588,7 +588,7 @@ its input box. On each read, `wait --lead` takes the agents this project opened 
 herdr list shows idle. For each one it finds the newest `events.tsv` line that gave the agent a
 prompt. That is `story`, `escalate` (a ladder step-up), `step-up`, `restart` or a `tell` of any kind
 but `note` for the builder, `review-agent` for `review-<slug>`, `conduct` for a conductor, and `agent` for an
-agent started by name. The line must end `ok`, or in deliver_prompt's error after herdr sent the
+agent started by name. The line must end `ok`, or in `_deliver-prompt`'s error after herdr sent the
 prompt or may have (`herdr sent it the brief`, `may or may not have the brief`, `herdr's reply to
 the brief could not be read`), which is how a brief that was never taken up ends. A tell that failed before sending
 delivered nothing, and the line before it counts. A start that failed before sending leaves its
@@ -604,7 +604,7 @@ on record, or no log of it, is left alone: Claude Code writes the log before the
 missing one says nothing. Its pane is read again on the next read. A start opens its own session, so
 any turn start in it counts. The line is written only when its command returns, so for a tell any
 turn start later than seven times `PROMPT_TIMEOUT_MS` (7 minutes) before the line counts. A tell
-sends nothing to a working agent (it queues the tell). Each of deliver_prompt's two tries can wait two `PROMPT_TIMEOUT_MS`, and
+sends nothing to a working agent (it queues the tell). Each of `_deliver-prompt`'s two tries can wait two `PROMPT_TIMEOUT_MS`, and
 with `goal` on the findings' `/goal` can wait two more. So a tell sent within 7 minutes of a turn
 start is left alone: the log cannot tell that turn from one the tell started. An agent that took the
 brief has had a turn, so a later, unrelated paste is left alone. A paste in a prompt already
@@ -1157,7 +1157,7 @@ The `.unsent` marker works like this:
   since the brief went out. That read is made once per Enter. As before an Enter, the process list
   is read again first, and nothing is written while a `swarm.sh` command is delivering to the agent
   or when `events.tsv` gained a line during the read, since that line may be a newer delivery. An agent started by name with
-  `swarm.sh agent` gets the resend but no marker: no command starts it again. deliver_prompt never
+  `swarm.sh agent` gets the resend but no marker: no command starts it again. `_deliver-prompt` never
   writes it, since it has returned before the resend. A tell's marker takes the role of the
   agent's last start line (`story`, `review-agent` or `conduct`), or, with none, of the name it was
   told by: `conduct-<epic>` or the backlog's conductor is a conductor, `review-<slug>` a review agent,

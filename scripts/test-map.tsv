@@ -13,8 +13,8 @@
 # fails on a tracked file under bin/, scripts/, commands/, hooks/ or docs/, or a tracked Go file, go.mod
 # or go.sum anywhere, that no row matches.
 
-# bin/swarm.sh and bin/lib/ (their row is below the handover row): every command starts through the wrapper,
-# so a change to it selects every test.
+# bin/swarm.sh (its row is below the handover row): every command starts through it, so a change to it
+# selects every test.
 # The port list tests (port_sites, port_swarm_names, port_locks, port_names, port_fields) read bin/ and
 # hooks/ by a glob or a fixed path, so they name no file; the shim and hooks rows have them.
 # handover_brief's Go (internal/rung's Brief and Diff): the step-up's rung (cmd/swarm/step_up.go, in process) and
@@ -26,7 +26,7 @@ internal/rung/brief*.go internal/rung/diff*.go	tests/escalate_ladder_test.sh tes
 # bash started stubbed, and writer_bounds_test.sh runs it with its git, gh and herdr calls hung, to check
 # each is bounded. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/handover/** cmd/swarm/handover*.go	tests/handover_test.sh tests/nopy_test.sh tests/writer_bounds_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-bin/swarm.sh bin/lib/*.sh	all
+bin/swarm.sh	all
 # The settings, one file each: internal/config reads them all by a glob, so no function names one.
 # config_test.sh checks what swarm.sh prints from them, and doc_check_test.sh takes the docs' keys from them.
 bin/settings/*	tests/config_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/removed_test.sh tests/port_names_test.sh
@@ -60,7 +60,6 @@ scripts/test.sh Makefile	all
 # The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
 # test as naming one; this row is how the selector's files reach it.
 scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
-# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
 scripts/build.sh	tests/build_test.sh
 # The speed job's paths gate: its test runs it on a fixture repo of its own.
 scripts/speed-paths.sh	tests/speed_paths_test.sh
@@ -970,8 +969,7 @@ cmd/swarm/turn_stopped*.go	tests/next_agents_test.sh tests/doc_check_test.sh tes
 # stubbed. It comes before the internal/fixmain/** row, which would take its files. The Go row's tests are its floor.
 cmd/swarm/fix_main.go cmd/swarm/fix_main_test.go internal/fixmain/write*.go internal/fixmain/clear*.go internal/fixmain/reds*.go internal/fixmain/logs*.go internal/fixmain/testdata/**	tests/fix_lock_test.sh tests/retire_fixes_ancestry_test.sh tests/merge_test.sh tests/merge_queue_test.sh tests/merge_main_ci_test.sh tests/wait_lead_heads_test.sh tests/events_tail_merge_test.sh tests/next_test.sh tests/reconcile_arms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The red-main log's readers and the helpers CI output goes through (cmd/swarm/fix_reads.go, over
-# internal/fixmain's Reds and Logs), of which bash's key_reds, red_mains and main_key
-# run three: events_tail_merge_test.sh reads the log through them, next_test.sh _main-red's pick,
+# internal/fixmain's Reds and Logs): events_tail_merge_test.sh reads the log through them, next_test.sh _main-red's pick,
 # wait_lead_heads_test.sh wait --lead's, merge_test.sh the red-base freeze, merge_main_ci_test.sh and
 # merge_queue_test.sh merge's lines, retire_fixes_ancestry_test.sh a fix a newer red retires,
 # and nopy_test.sh runs fx_fix_reads_body with python3, awk, sed and perl stubbed. The Go

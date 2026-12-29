@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# port_sites_test.sh — docs/port/sites.tsv lists every inline Python site that imports a bin/lib helper,
+# port_sites_test.sh — docs/port/sites.tsv lists every inline Python site that imports a Python helper bin/lib had,
 # so the helper epics know which sites they rewrite. A site is a python3 run whose code sits in a file
 # under bin/ or hooks/ that is not a .py file, as `-c '...'`, `-c "..."` or a `python3 - <<` heredoc,
 # and that imports a module bin/lib had (MODULES; `from X import` or `import X`), however sys.path is
-# set. It skips bin/lib, which bash-retired deletes. The test finds every
+# set. The test finds every
 # site by that rule and fails on a (file, function, module) with no row, or with more sites than its row's n, naming the row to add. A row with fewer sites, or none,
 # passes: a helper port removes sites, and readers-exit checks that none is left. It also fails on a
 # bin/lib import in such a file that sits in no site it can read (code in a variable, say), and on a
@@ -28,7 +28,6 @@ root = sys.argv[1]
 files = sorted(os.path.relpath(os.path.join(d, f), root)
                for top in ("bin", "hooks") for d, sub, names in os.walk(os.path.join(root, top))
                if "__pycache__" not in d.split(os.sep) for f in names if not f.endswith((".py", ".pyc")))
-files = [f for f in files if not f.startswith("bin/lib/")]
 LIST = "docs/port/sites.tsv"
 EPICS = ("helpers-shared", "helpers-panes")
 MODULES = {"clock", "events_outcome", "gh_cache", "panes", "recurring", "report", "stall", "touches_rows"}
@@ -172,7 +171,7 @@ check "every inline site that imports a bin/lib helper has its row in docs/port/
 dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${dir}"' EXIT
 export CLAUDE_CONFIG_DIR="${dir}/claude-config"   # under its own root, as every test's: it runs no claude
-mkdir -p "${dir}/bin/lib" "${dir}/hooks" "${dir}/docs/port"
+mkdir -p "${dir}/bin" "${dir}/hooks" "${dir}/docs/port"
 # A row whose module a port has deleted, and whose sites are gone with it, still reads.
 printf '# file\tfunction\timports\tn\tepic\nbin/lib/gone.sh\tgone_site\tgone_helper\t1\thelpers-panes\n' > "${dir}/docs/port/sites.tsv"
 # shellcheck disable=SC2016 # the fixture is bash source text, written as it is
@@ -194,7 +193,6 @@ if True: import report' \"\$1\"" \
   '}' \
   'PY' \
   '}' > "${dir}/bin/fixture.sh"
-cp "${dir}/bin/fixture.sh" "${dir}/bin/lib/gone.sh"   # bin/lib's own files are not read
 check "the scanner names each site of a fixture: two -c sites in one function, an argument path, an import inside an if, a heredoc" \
   "bin/fixture.sh one: 1 site(s) import gh_cache, and docs/port/sites.tsv has no row for it; add the row 'bin/fixture.sh\tone\tgh_cache\t1\t<epic>'
 bin/fixture.sh one: 2 site(s) import report, and docs/port/sites.tsv has no row for it; add the row 'bin/fixture.sh\tone\treport\t2\t<epic>'

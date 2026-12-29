@@ -412,7 +412,7 @@ claude plugin update swarm-dev@swarm-dev-pre
   In swarm-dev's own repo, a run waits for the load too: while the load per core is over the checkout's `max_load`, it takes no slot, and prints the load and `max_load` each time either changes, with no time limit.
 - `scripts/select-tests.sh` prints the test files that cover this branch's changes against `origin/main`,
   using `scripts/test-map.tsv`. When a changed file has no row in the map, or its row finds no test, it
-  prints every test file. A change to `bin/swarm.sh`, `bin/binary.sh` or `bin/lib/` prints every test file too,
+  prints every test file. A change to `bin/swarm.sh` or `bin/binary.sh` prints every test file too,
   since every command starts through them. `--run` runs the list through `make test`, four files at a time,
   and never runs every test file. When a changed file would put every test file on the list, `--run` prints a line
   naming that file and saying CI's full run covers it. It still runs the tests that file's own row lists, and the

@@ -107,7 +107,7 @@ func (l Lists) StoryEnv(s Story) (string, error) {
 }
 
 // AgentEnvNames is agent_env_names: agentEnv's names (the agent_env setting, its names checked by
-// load_config and Reserved) that environ has, in order, for every agent of every role, and in missing
+// config.Parse and Reserved) that environ has, in order, for every agent of every role, and in missing
 // each it lacks, which the caller warns of: a board set up for a provider still runs from a session
 // without its names. With UseFoundry on (1 or true), environ's ANTHROPIC_FOUNDRY_* and
 // ANTHROPIC_DEFAULT_*_MODEL names are added unasked, in byte order, as compgen -e lists them: Foundry's

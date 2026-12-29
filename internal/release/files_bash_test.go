@@ -1,8 +1,8 @@
 package release
 
 // This file holds confirmBinaryName, Files' copy of bin/binary.sh's BINARY_NAME_RE, to the bash's:
-// binary_download keeps its copy until bash-retired. It reaches inside the bash, so docs/port/tests.tsv
-// lists it, and bash-retired deletes it.
+// binary_download keeps its copy, as the wrapper needs it before there is a binary. It reaches inside
+// the bash, so docs/port/tests.tsv lists it.
 
 import (
 	"bytes"

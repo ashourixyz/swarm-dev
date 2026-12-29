@@ -237,7 +237,6 @@ For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-
 bin/swarm.sh          the entry point: finds the swarm binary and execs it, as swarm.sh; version and update first say what they
                       can in a copy with no binary
 bin/binary.sh         finds, fetches, checks and builds the swarm binary an installed copy runs
-bin/lib/*.sh          the bash the commands were before the Go port; nothing runs it but tests, and bash-retired deletes it
 bin/settings/         one file per setting, <NNN>-<key>: its default, its check and its table row;
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
@@ -273,7 +272,7 @@ internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each ru
                       such as .claude.json)
 internal/clock/       the one package that may read the time
 internal/layers/      the Go checks over the module's code, in tests only
-internal/<name>/      every other package is a rules package: a bin/lib helper or a command moved to Go, and
+internal/<name>/      every other package is a rules package: a helper or a command moved from bash to Go, and
                       named for it (trust/ decides whether Claude Code trusts a folder)
 commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
 hooks/                hooks.json; merge-guard.sh (runs the binary's guard on merges and commands that lose work), agent-state.sh
@@ -300,7 +299,7 @@ Before you open a PR:
 
 ```bash
 make hooks                                  # once: the gitleaks pre-commit hook
-shellcheck bin/swarm.sh bin/binary.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
+shellcheck bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
 python3 -m py_compile scripts/select_tests.py
 make check                                  # scripts/lint over tests/*.sh and bin/'s shell files
 gofmt -l .                                  # must print nothing
@@ -557,7 +556,7 @@ Secrets are stopped at three layers: the pre-commit hook, the CI gitleaks job ov
 history (required on `main`), and GitHub push protection. Keep template links as markdown links,
 never `[[wikilinks]]`.
 
-`bin/swarm.sh`, `bin/binary.sh` and `bin/lib/*.sh` must run on macOS's bash 3.2: no `mapfile`, no associative arrays. Pin every GitHub
+`bin/swarm.sh`, `bin/binary.sh`, the hooks and `bin/gh-shim/gh` must run on macOS's bash 3.2: no `mapfile`, no associative arrays. Pin every GitHub
 Action to a commit SHA, with `persist-credentials: false` and read-only permissions; zizmor fails
 the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`; `test` passes when its 14 `test-shard` jobs do (`SHARD=i/N` runs one locally).
 The `shellcheck` job checks only the changed shell files on a PR, and every shell file in the merge queue and on a push to `main`.
