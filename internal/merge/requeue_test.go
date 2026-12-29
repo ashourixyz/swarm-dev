@@ -248,8 +248,8 @@ func TestRequeueSaysNo(t *testing.T) {
 				requeueJobRun("shellcheck", "failure", "12") + "]}"
 		}, "no shellcheck is red and names no failing test"},
 		{"a board-only PR whose compare may be cut short", requeueBoardFlake(), func(a map[string]string) {
-			a[compare] = `{"files":[` + strings.Repeat(`{"filename":"board/stories/s.md"},`, compareFiles-1) + `{"filename":"board/stories/t.md"}]}`
-		}, fmt.Sprintf("no the compare of main with 1111111 lists %d files, so it may not list them all", compareFiles)},
+			a[compare] = `{"files":[` + strings.Repeat(`{"filename":"board/stories/s.md"},`, CompareFiles-1) + `{"filename":"board/stories/t.md"}]}`
+		}, fmt.Sprintf("no the compare of main with 1111111 lists %d files, so it may not list them all", CompareFiles)},
 		{"a red job that names no test and needs none", requeueFlake(), func(a map[string]string) {
 			a[group] = `{"total_count":2,"check_runs":[` + requeueJobRun("test-shard (2)", "failure", "11") + "," +
 				requeueJobRun("shellcheck", "failure", "12") + "]}"

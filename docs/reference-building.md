@@ -1344,6 +1344,7 @@ When the story's worktree is clean and behind the PR's head by merges alone, suc
 The head is fetched from origin first when the worktree lacks it.
 A worktree with uncommitted changes is refused with a line that names them, one that the head adds a commit to that is no merge is refused as before, and nothing starts.
 `--next` and `--recheck` fast-forward the worktree the same way.
+A PR that changes over 300 files is refused with its count and `split it`, by `--next` and `--recheck` too, since `swarm.sh merge` cannot read that many ([§ Merging](reference-merging.md#merging)).
 A read of the PR's head right after a push or a PR open can still give the head before the push.
 When the clean worktree's HEAD descends from the head gh reports and origin's `story/<slug>` is at it, the plain start reads the head again, up to 3 more times, 2 seconds apart, and starts once gh reports that HEAD.
 Every other worktree not at the head, and `--next` and `--recheck`, are refused after one read, with the same line as before.

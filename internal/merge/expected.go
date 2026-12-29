@@ -216,7 +216,7 @@ func (h hostCalls) inactive(ctx context.Context, repo string) (map[string]bool, 
 // "<path> (triggers not read: <why>)" for each the trigger reader or glob does not read, which is
 // not waited on. skipped is the path of each workflow those filters cover whose types start a run on
 // a head but skip synchronize (expectedTrigger): it is not waited on either. Only when there is a workflow does it read inactive, leave out each workflow Actions
-// has disabled and read the PR's files: from the compare of base...sha up to compareFiles, else from
+// has disabled and read the PR's files: from the compare of base...sha up to CompareFiles, else from
 // the PR files API.
 func (h hostCalls) prExpected(ctx context.Context, c expectCall) (want, unread, skipped []string, err error) {
 	tree, err := h.prTree(ctx, c.repo, c.sha, c.n)
@@ -233,7 +233,7 @@ func (h hostCalls) prExpected(ctx context.Context, c expectCall) (want, unread, 
 			return nil, nil, nil, err
 		}
 		fc := filesCall{repo: c.repo, n: c.n, changed: c.changed}
-		if !below(compareFiles, c.changed) {
+		if !below(CompareFiles, c.changed) {
 			fc.base, fc.sha = c.base, c.sha
 		}
 		if files, err = h.prFileList(ctx, fc); err != nil {
