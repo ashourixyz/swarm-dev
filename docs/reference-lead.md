@@ -1705,6 +1705,8 @@ It never reads herdr.
 A note reaches a conductor whose only live background task is a `swarm.sh` wait, watch or `wait-pr`, once herdr reads it done or idle and its session log shows its turn ended: tell prompts it, though Claude Code still reads its session busy.
 Any other live task, such as a `make test` or a `swarm.sh merge` (which still waits for CI on main after its PR merges), keeps it busy: the note waits in its inbox, and no prompt goes.
 tell prints `noted <conductor>`, and when the prompt went, `noted <conductor>, and prompted it to read its inbox now`.
+A note to a conductor that has written its report is refused before anything is written, and tell exits 1: the next `swarm.sh conduct` would delete its inbox with the note unread.
+The refusal names the exit: read the report, run `swarm.sh close <conductor>`, then `swarm.sh conduct <epic>` (`--backlog` for the backlog's), and send the note to the new conductor.
 A findings, nudge or resume tell to such an agent is sent at once.
 `status` shows such an agent as `idle: between turns, only its own swarm.sh wait or watch runs`.
 `close` does not refuse such a conductor as working.
