@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 depends_on: []
 touches: [cmd/swarm/stack_allow.go, internal/guard/stackmerge.go, docs/reference-merging.md, docs/reference-building.md]
 estimate_lines: 100
