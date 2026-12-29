@@ -24,6 +24,7 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
 - [swarm-names.tsv](swarm-names.tsv) lists every `SWARM_` name that a file under `bin/`, `hooks/`, `cmd/` or `internal/` names.
   Its test is [tests/port_swarm_names_test.sh](../../tests/port_swarm_names_test.sh).
   The test fails on a name with no row, on a row no file names, and on a row whose files differ from the files that name it.
+  It skips `bin/lib/`, so a row may name a file there or not.
   A PR that adds a name adds its row.
   A PR that removes a name deletes its row, so the reviewer sees the name go.
 - [locks.tsv](locks.tsv) lists every place the code takes a lock.
@@ -38,6 +39,7 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
 - [fields.tsv](fields.tsv) lists the board front-matter fields the code reads, and the functions that read each.
   Its test is [tests/port_fields_test.sh](../../tests/port_fields_test.sh).
   The test fails on a row when none of its `read_by` functions still names the field.
+  A function in `bin/lib/` counts as no reader.
   A port that moves a reader points `read_by` at the new function.
   Rows stay as the record.
 - [exit-codes.tsv](exit-codes.tsv) lists the exit codes of each command, hook script and the gh shim, as of v0.31.3.

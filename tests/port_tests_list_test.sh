@@ -10,8 +10,8 @@
 #                 to a python3 program it does not open (its sys.path or its module), and a path inside a
 #                 longer quoted string (a pattern or a message) are no reach.
 #   python3-stub  a file written, copied or linked to a path ending in /python3
-# The list's rows also name two kinds the rule no longer looks for, as what they reach is deleted: lib,
-# a source of a bin/lib/*.sh, and py, a bin/lib/*.py named or imported.
+# The list's rows also name two kinds the rule no longer looks for, as bash-retired deletes what they
+# reach: lib, a source of a bin/lib/*.sh, and py, a bin/lib/*.py named or imported.
 # A test also takes each kind of a helper under tests/ (not a *_test.sh) that it names by file name.
 # The rule runs first on samples of its own, so a pattern that stops matching fails here rather than
 # passing every test by.
