@@ -86,6 +86,16 @@ func tellWrite(t *testing.T, path, body string) {
 	tellMust(t, os.WriteFile(path, []byte(body), 0o644))
 }
 
+// tellFirstRun runs the new stub at path once with no argument, which each of this file's stubs refuses
+// before it logs anything. macOS checks a new script on its first run, for seconds on a busy machine: here,
+// that is no part of the time a tell takes.
+func tellFirstRun(t *testing.T, path string) {
+	t.Helper()
+	if exit := (*exec.ExitError)(nil); !errors.As(exec.Command(path).Run(), &exit) {
+		t.Fatalf("%s with no argument did not refuse", path)
+	}
+}
+
 // tellSetup makes a fresh fixture for tc under root: herdr and claude on PATH, a git project whose tab
 // records give b1 pane w:9, b1's agents.tsv line and resume command, and the message.
 func tellSetup(t *testing.T, root string, tc tellCase) tellFx {
@@ -100,6 +110,8 @@ func tellSetup(t *testing.T, root string, tc tellCase) tellFx {
 	stub, err := os.ReadFile(filepath.Join(tellRepo(t), "tests", "claude_stub.sh"))
 	tellMust(t, err)
 	writeExecutable(t, filepath.Join(root, "bin", "claude"), string(stub))
+	tellFirstRun(t, filepath.Join(root, "bin", "herdr"))
+	tellFirstRun(t, filepath.Join(root, "bin", "claude"))
 	tellWrite(t, filepath.Join(root, "status"), tc.status+"\n")
 	live := tc.live
 	if live == "" {
@@ -269,6 +281,7 @@ func tellRunMain(t *testing.T, env []string, args ...string) (tellDone, time.Dur
 func tellRunGo(t *testing.T, f tellFx, cfg, extra []string, args ...string) (tellDone, time.Duration) {
 	t.Helper()
 	home := bridgeStub(t, tellTestSwarm)
+	tellFirstRun(t, filepath.Join(home, "bin", "swarm.sh"))
 	s := filepath.Join(f.proj, ".swarm")
 	env := append(tellEnv(f.root), "TELL_TEST_ROOT="+f.root, envHome+"="+home, envProject+"="+f.proj,
 		envBoard+"="+filepath.Join(f.proj, "docs"), envDispatched+"=1",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -226,8 +227,13 @@ func TestPRFetchPastItsWait(t *testing.T) {
 	r := prFetchFresh(t)
 	children := filepath.Join(r.root, "children")
 	hang := filepath.Join(r.root, "hang")
-	script := "#!/bin/sh\nsleep 30 &\necho $! >> " + strconv.Quote(children) + "\nexec sleep 30\n"
+	script := "#!/bin/sh\n[ $# -gt 0 ] || exit 0\nsleep 30 &\necho $! >> " + strconv.Quote(children) + "\nexec sleep 30\n"
 	if err := os.WriteFile(hang, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// macOS checks a new script on its first run, for seconds on a busy machine: run it once here, with no
+	// argument, so the fetch's 1 s is not spent on the check.
+	if err := exec.Command(hang).Run(); err != nil {
 		t.Fatal(err)
 	}
 	(&droppedRepo{t: t, dir: r.clone}).git("config", "remote.origin.uploadpack", hang)

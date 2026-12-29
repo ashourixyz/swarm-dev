@@ -205,7 +205,12 @@ wait_case() {
   check "${name}: ${s} sleeps" lines "${FX}/sleeps" "${s}"
 }
 # fake <name> <body> — a SWARMDEV_BIN at ${tmp}/<name> that logs each run to ${FX}/runs, then runs <body>.
-fake() { printf '#!/usr/bin/env bash\necho "$*" >> "%s"\n%s\n' "${FX}/runs" "$2" > "${tmp}/$1"; chmod +x "${tmp}/$1"; }
+# It is run once here with no argument, which does nothing: macOS checks a new script on its first run, for
+# seconds on a busy machine, and a read's GATE_READ_SECONDS is not to be spent on the check.
+fake() {
+  printf '#!/usr/bin/env bash\n[[ $# -gt 0 ]] || exit 0\necho "$*" >> "%s"\n%s\n' "${FX}/runs" "$2" > "${tmp}/$1"
+  chmod +x "${tmp}/$1"; "${tmp}/$1"
+}
 wait_case "a version-only release on a green, current base" true 6 0 "green commit"
 echo 1111111111111111111111111111111111111111 > "${FX}/tip"
 wait_case "a base behind main" false 1 0 "is not main's latest commit"

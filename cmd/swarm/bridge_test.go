@@ -217,9 +217,7 @@ func TestBridgeForStartsNothingPastTheBound(t *testing.T) {
 func bridgeStub(t *testing.T, script string) string {
 	t.Helper()
 	home := stubHome(t)
-	if err := os.WriteFile(filepath.Join(home, "bin", "swarm.sh"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(home, "bin", "swarm.sh"), script)
 	return home
 }
 

@@ -278,9 +278,22 @@ func TestLeadWaitHeadsFaultKeepsMergeLines(t *testing.T) {
 func TestLeadWaitHeadsMemoryHeldForTheRun(t *testing.T) {
 	f := newLeadWaitTestFix(t)
 	f.story(t, "s", "status: ready\n")
-	code, out, errs := f.run(t, nil, "1100", leadEnvHeadsEvery+"=1")
-	if code != 1 || !strings.HasPrefix(out, "timeout: ") {
-		t.Fatalf("wait --lead 1100: code %d, stdout %q, stderr %q; want the timeout", code, out, errs)
+	// A TERM sent as the second heads pass reads the PRs ends the run once that read is done, however long a
+	// pass takes on a busy machine; the timeout is far past it.
+	sigs := make(chan leadwait.Signal, 1)
+	w, d, out, errs := f.deps(t, sigs, leadEnvHeadsEvery+"=1")
+	openPRs, passes := d.OpenPRs, 0
+	d.OpenPRs = func() ([]byte, error) {
+		if passes++; passes == 2 {
+			sigs <- leadwait.SigTERM
+		}
+		return openPRs()
+	}
+	s := w.env.settings
+	s.Timeout = "60000"
+	defer w.sleepsEnd()
+	if code := leadwait.Run(s, d); code != 143 || passes != 2 {
+		t.Fatalf("wait --lead: code %d after %d heads passes, stdout %q, stderr %q; want the TERM's 143 after 2", code, passes, out, errs)
 	}
 	log := leadWaitTestLog(f.root, "gh.log")
 	if lists, views := strings.Count(log, "pr list -R o/r "), strings.Count(log, "repo view "); lists < 2 || views != 1 {

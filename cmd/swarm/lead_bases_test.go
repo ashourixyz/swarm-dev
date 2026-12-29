@@ -359,8 +359,10 @@ func TestLeadBasesClearsRed(t *testing.T) {
 }
 
 // leadBasesTestHung is a gh that starts a child, writes the child's pid beside itself, and waits on it,
-// as the gh shim waits on the real gh: a kill of the gh alone leaves the child running.
+// as the gh shim waits on the real gh: a kill of the gh alone leaves the child running. With no argument it
+// does nothing.
 const leadBasesTestHung = `#!/bin/sh
+[ $# -gt 0 ] || exit 0
 sleep 30 &
 echo $! > "$(dirname "$0")/child"
 wait
@@ -388,6 +390,11 @@ func TestLeadBasesHungGhGroup(t *testing.T) {
 			}
 			bin := t.TempDir()
 			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(leadBasesTestHung), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			// macOS checks a new script on its first run, for seconds on a busy machine: run it once here,
+			// with no argument, so the read's 1 s is not spent on the check.
+			if err := exec.Command(filepath.Join(bin, "gh")).Run(); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", bin+":/usr/bin:/bin")

@@ -154,7 +154,7 @@ func TestRefsRefInExits(t *testing.T) {
 // refsStub puts a git first on PATH that appends `<subcommand> prompt=<GIT_TERMINAL_PROMPT>` to
 // <root>/git.log for each call, then, for each subcommand hang names, starts a child that sleeps 30 s
 // holding git's output, as an ssh a fetch starts does, adds its pid to <root>/children, and sleeps 30
-// s itself. It runs the real git for the rest. It gives the log's path.
+// s itself. It runs the real git for the rest, and does nothing with no argument. It gives the log's path.
 func refsStub(t *testing.T, root string, hang ...string) string {
 	t.Helper()
 	real, err := git.Repo{}.LookPath("git")
@@ -166,12 +166,17 @@ func refsStub(t *testing.T, root string, hang ...string) string {
 		t.Fatal(err)
 	}
 	// git -C <dir> <subcommand>: the subcommand is the third word.
-	script := "#!/bin/sh\necho \"$3 prompt=${GIT_TERMINAL_PROMPT-unset}\" >> " + strconv.Quote(log) + "\ncase \"$3\" in\n"
+	script := "#!/bin/sh\n[ $# -gt 0 ] || exit 0\necho \"$3 prompt=${GIT_TERMINAL_PROMPT-unset}\" >> " + strconv.Quote(log) + "\ncase \"$3\" in\n"
 	for _, h := range hang {
 		script += "  " + h + ") sleep 30 & echo $! >> " + strconv.Quote(filepath.Join(root, refsChildren)) + "; exec sleep 30 ;;\n"
 	}
 	script += "esac\nexec " + strconv.Quote(real) + " \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// macOS checks a new script on its first run, for seconds on a busy machine: run it once here, with no
+	// argument, so a read's bound is not spent on the check.
+	if err := exec.Command(filepath.Join(bin, "git")).Run(); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
