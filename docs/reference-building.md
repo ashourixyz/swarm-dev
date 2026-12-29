@@ -926,7 +926,8 @@ after the newer.
 
 Each agent with a queue has one check running in the background. It is its own process (`swarm.sh
 _tell-queue-check <agent>`), so `wait --lead`'s resend pass and its `no-agent:` lines do not take it
-for a tell under way. `<agent>.later` holds its last look's time, token and pid. Once a minute
+for a tell under way. It runs in a session of its own from the project's main checkout, so it outlives the pane and the
+worktree of the tell that started it. `<agent>.later` holds its last look's time, token and pid. Once a minute
 (`SWARM_NOTE_WAKE_SECS`, the same minute a note's wake uses), the check reads the agent as `tell`
 does. When the agent is idle, it sends the oldest queued tell through its own `swarm.sh tell`, from
 the same sender, and only to the pane the tell was queued for. That tell is logged like any other,

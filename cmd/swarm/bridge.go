@@ -233,8 +233,7 @@ func (t *bridgeTail) last() string {
 }
 
 // bridgeDetach is how bridgeStart starts a run: where its stdout and stderr go, and whether it gets a
-// session or a process group of its own. The zero value is tell_queue_later's &: both streams on
-// /dev/null, no session and no group of its own, INT and QUIT ignored.
+// session or a process group of its own.
 type bridgeDetach struct {
 	out     string // the file both streams go to, as `> out 2>&1`; empty is /dev/null
 	replace bool   // out is emptied first, as > does; else it is appended to, as >> does
@@ -270,23 +269,19 @@ func bridgeExited(pid int) (int, bool) {
 // catch of them.
 const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 
-// bridgeJob is the same for a start with neither a session nor a group of its own: INT and QUIT ignored, as
-// tell_queue_later's & left them, so a Ctrl-C that ends the tell leaves the queue's check running.
-const bridgeJob = `trap '' INT QUIT; exec "$@"`
-
-// bridgeStart starts `bash <home>/bin/swarm.sh <command> <args>` detached, as tell_queue_later's & does
-// (bin/lib/agents.sh), and with d's file and session as main_red_fix's and review_restart's `nohup
+// bridgeStart starts `bash <home>/bin/swarm.sh <command> <args>` detached, as the checks a tell leaves
+// start (tell.go's startCheck), and with d's file and session as main_red_fix's and review_restart's `nohup
 // python3 ... os.setsid()` starts do (bin/lib/lifecycle.sh). It is wired as bridgeWire wires a run, with
 // stdin on /dev/null, and not waited on. command is any swarm.sh command word, such as
-// _tell-queue-check or review-agent; a run's own variables come through bridgeWith. The store opens
+// tell or review-agent; a run's own variables come through bridgeWith. The store opens
 // d.out (iface.OutputStore) before the start, and the run holds that file itself, so its output still
 // lands once this process has exited. It gives the run's pid, which with d.session is its session's
 // and group's id too, or an error when the frame names no home, the file cannot be opened or bash
 // cannot start, and then nothing runs. With d.group it is its group's id. A goroutine of its own
 // waits for it, so it leaves no zombie, and with d.exit keeps its exit code (bridgeExited).
 // With d.session the run starts with HUP, INT and QUIT ignored, as bash's `nohup ... &` started it
-// (bridgeNohup), or with the signals d.nohup leaves it. With d.group alone it holds the signals this process
-// has, and with neither it has INT and QUIT ignored (bridgeJob).
+// (bridgeNohup), or with the signals d.nohup leaves it. Without d.session it holds the signals this process
+// has.
 // It starts in d.dir, or in this process's folder when d.dir is empty. The call's bridgeBashPath names bash
 // by its path on PATH here too, as bridgeWire does.
 func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
@@ -301,8 +296,6 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 		form = d.nohup
 	case d.session:
 		form = bridgeNohup
-	case !d.group:
-		form = bridgeJob
 	}
 	if form != "" {
 		bash := "bash"

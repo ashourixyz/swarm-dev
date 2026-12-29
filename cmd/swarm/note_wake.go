@@ -2,7 +2,7 @@ package main
 
 // The _note-wake entry: note_wake_later's background check (bin/lib/agents.sh, until tell-switch), which
 // wakes a conductor once the minute after a note is up, through internal/notes' Run. tell's Go starts it
-// detached (cmd/swarm/tell.go's noteDeps).
+// apart from its own pane and folder (cmd/swarm/tell.go's startCheck).
 
 import (
 	"context"

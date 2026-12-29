@@ -65,7 +65,8 @@ type Deps struct {
 	Deliver func(name, pane, text string) error
 	// Pane is agent_field <name> pane_id: the pane that holds the name now, "" for none.
 	Pane func(name string) string
-	// StartLater starts Run(name, base, token) detached, its output dropped (the `_note-wake` entry).
+	// StartLater starts Run(name, base, token) apart from this process's session and folder, its output
+	// dropped (the `_note-wake` entry).
 	StartLater func(name, base, token string) error
 	// Rand is bash's $RANDOM, 0 to 32767, for a later check's token.
 	Rand func() int
