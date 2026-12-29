@@ -3,7 +3,7 @@
 # so the helper epics know which sites they rewrite. A site is a python3 run whose code sits in a file
 # under bin/ or hooks/ that is not a .py file, as `-c '...'`, `-c "..."` or a `python3 - <<` heredoc,
 # and that imports a module bin/lib had (MODULES; `from X import` or `import X`), however sys.path is
-# set. Of bin/lib it reads binary.sh alone, as bash-retired deletes the rest. The test finds every
+# set. It skips bin/lib, which bash-retired deletes. The test finds every
 # site by that rule and fails on a (file, function, module) with no row, or with more sites than its row's n, naming the row to add. A row with fewer sites, or none,
 # passes: a helper port removes sites, and readers-exit checks that none is left. It also fails on a
 # bin/lib import in such a file that sits in no site it can read (code in a variable, say), and on a
@@ -28,7 +28,7 @@ root = sys.argv[1]
 files = sorted(os.path.relpath(os.path.join(d, f), root)
                for top in ("bin", "hooks") for d, sub, names in os.walk(os.path.join(root, top))
                if "__pycache__" not in d.split(os.sep) for f in names if not f.endswith((".py", ".pyc")))
-files = [f for f in files if not f.startswith("bin/lib/") or f == "bin/lib/binary.sh"]
+files = [f for f in files if not f.startswith("bin/lib/")]
 LIST = "docs/port/sites.tsv"
 EPICS = ("helpers-shared", "helpers-panes")
 MODULES = {"clock", "events_outcome", "gh_cache", "panes", "recurring", "report", "stall", "touches_rows"}

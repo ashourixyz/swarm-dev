@@ -32,7 +32,7 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
 - [swarm-names.tsv](swarm-names.tsv) lists every `SWARM_` name that a file under `bin/`, `hooks/`, `cmd/` or `internal/` names.
   Its test is [tests/port_swarm_names_test.sh](../../tests/port_swarm_names_test.sh).
   The test fails on a name with no row, on a row no file names, and on a row whose files differ from the files that name it.
-  Of `bin/lib/` it reads `binary.sh` alone, so a row may name another file there or not.
+  It skips `bin/lib/`, so a row may name a file there or not.
   A PR that adds a name adds its row.
   A PR that removes a name deletes its row, so the reviewer sees the name go.
 - [locks.tsv](locks.tsv) lists every place the code takes a lock.
