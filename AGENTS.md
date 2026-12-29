@@ -544,7 +544,8 @@ Pipe the brief through `perl -pe`, or replace a line at a time.
 It fails when the command starts one of them, even when the command swallows the failure.
 The fixture's build and the gh and herdr stubs keep the real programs.
 A program started by its absolute path is out of its reach.
-A port epic adds a fixture's line once its command starts none of the programs the port removes, and adds a program to a line once the port drops it: python3 at stage 1, then awk, sed, perl and curl.
+Every line names python3, awk, sed, perl and curl, the programs the port removes, and may name others after them.
+A story that ports a command adds a fixture's line once its command starts none of the five.
 
 Before the PR opens, run the humanizer skill (`humanizer:humanizer`) over the prose it changes for people to
 read: README.md, docs/, epics, the text in commands/ that the user sees, and the PR description. Say
@@ -561,7 +562,7 @@ The `shellcheck` job checks only the changed shell files on a PR, and every shel
 `go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, go test and the Go layer checks.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs `go test ./...` and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
-The merge queue's run skips `TestBashCompare` (the Go against bash over the whole board, about 4 minutes on macOS) to stay under 3 minutes, and the run on `main` keeps it.
+The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to stay under 3 minutes, and the run on `main` keeps them.
 Nothing is cached: a warm Go build cache did not shorten the run.
 It runs on the merge queue and on `main`, not on a PR push: on a PR it is a quick Linux job that passes, and the queue holds the PR until the macOS run passes on its merge group.
 It is required on `main` too.

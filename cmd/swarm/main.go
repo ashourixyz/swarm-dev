@@ -91,7 +91,7 @@ func mainFrame(table map[string]entry, args []string, c *call) int {
 }
 
 // mainBuild gives c the frame bin/swarm.sh sets up for the entry name, built from the cwd, the
-// environment and the plugin root in envHome, with load_config's warnings on stderr. The error is die's
+// environment and the plugin root in envHome, with the config's warnings on stderr. The error is die's
 // message.
 func mainBuild(name string, c *call) error {
 	// Nothing a parent left of its own frame reaches this one.

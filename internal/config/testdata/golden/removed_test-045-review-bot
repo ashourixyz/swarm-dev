@@ -1,0 +1,4 @@
+swarm: warning: removed_test-045-review-bot:2: review_bot was removed and is ignored; delete the line
+CFG_merge=agent
+SRC_merge=removed_test-045-review-bot:1
+exit 0

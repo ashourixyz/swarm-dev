@@ -1,0 +1,5 @@
+CFG_merge=human
+SRC_merge=edge-key-twice:3
+CFG_stall_minutes=5
+SRC_stall_minutes=edge-key-twice:2
+exit 0

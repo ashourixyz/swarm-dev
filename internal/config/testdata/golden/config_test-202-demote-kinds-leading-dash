@@ -1,0 +1,2 @@
+swarm: config_test-202-demote-kinds-leading-dash:1: demote_kinds: '-efficiency' is not a finding kind; name kinds separated by commas, each short kebab-case (32 characters at most), such as duplicate-code,efficiency, not '-efficiency'
+exit 1

@@ -1,0 +1,2 @@
+swarm: config_test-175-lead-epics-yes:1: lead_epics must be off or on, not 'yes'
+exit 1

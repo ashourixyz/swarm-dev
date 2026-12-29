@@ -35,7 +35,7 @@ found="$(grep -nE "${GONE}" "${files[@]}" \
   | grep -vE '^[^:]*/internal/config/keys\.go:[0-9]+:var removedKeys = ' || true)"
 if [[ -n "${found}" ]]; then
   echo "FAIL a removed name is back:"; echo "${found}"; fails=$((fails + 1))
-else echo "ok   no removed name in bin/swarm.sh, bin/lib/binary.sh, tests/*.sh or the .go files under cmd/ and internal/ but removedKeys"; fi
+else echo "ok   no removed name in bin/swarm.sh, bin/lib/*.sh, bin/lib/*.py, tests/*.sh or the .go files under cmd/ and internal/ but removedKeys"; fi
 
 # Why: an older board's config still sets these keys, and swarm.sh must keep running there. Boards
 # outside swarm-dev and infrafactory set them, so checking those two configs is not enough to make

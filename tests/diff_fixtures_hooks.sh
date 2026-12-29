@@ -60,6 +60,27 @@ hook_lead() {
   FX_HERDR="${ROOT}/herdr-stub"; FX_ENV=(HERDR_ENV=1 SWARM_SLEEP_SCALE=1); FX_CALLS=("herdr agent list")
 }
 
+# hook_reported <state> — the fixture's agent-state.sh tells herdr <state>. The herdr stub keeps the --state
+# it is given in ${ROOT}/reported; the command, once the hook has exited, waits for that file (10 s at most),
+# as the hook makes the call in the background, and prints `reported <state>`, which FX_EXPECT names. With
+# no such call it prints nothing more. Only the state is printed: the call itself is in the call streams.
+hook_reported() {
+  cat > "${FX_HERDR}" <<STUB
+#!/bin/sh
+prev=""
+for a in "\$@"; do
+  if [ "\${prev}" = --state ]; then echo "\${a}" > "${ROOT}/reported.new"; mv "${ROOT}/reported.new" "${ROOT}/reported"; fi
+  prev="\${a}"
+done
+STUB
+  FX_ENV+=("HOOK_REPORTED=${ROOT}/reported")
+  # shellcheck disable=SC2016 # the command's sh expands them
+  FX_CMD[2]+='
+n=0; while [ ! -e "${HOOK_REPORTED}" ] && [ "${n}" -lt 500 ]; do n=$((n + 1)); sleep 0.02; done
+[ ! -e "${HOOK_REPORTED}" ] || { IFS= read -r state < "${HOOK_REPORTED}"; echo "reported ${state}"; }'
+  FX_EXPECT="reported $1"
+}
+
 # lead-stop.sh on a Stop. With a ready story and no agent running it, next's step has not started, so
 # it blocks; on an empty board next names no step (done), so it allows.
 fx_hook_stop_step() {
@@ -78,7 +99,10 @@ hook_agent() {
   FX_HERDR="${ROOT}/herdr-stub"; FX_CALLS=("herdr pane report-agent")
   FX_ENV=(SWARM_AGENT=builder-a-story HERDR_PANE_ID=w1:p1 "SWARM_RESUME=${ROOT}/resume.argv")
 }
-fx_hook_state_working() { hook_agent; hook_run agent-state.sh "$(hook_event UserPromptSubmit)" working; }
+fx_hook_state_working() {
+  hook_agent; hook_run agent-state.sh "$(hook_event UserPromptSubmit)" working
+  hook_reported working
+}
 fx_hook_state_idle() { hook_agent; hook_run agent-state.sh "$(hook_event Stop)" idle; }
 
 # user-caught-reminder.sh prints its line in the lead's session and nothing in an agent's. In a tree with
@@ -90,5 +114,6 @@ fx_hook_caught_lead() {
     ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) > /dev/null
   fi
   hook_run user-caught-reminder.sh "$(hook_event UserPromptSubmit)"
+  FX_EXPECT='If this message points out a problem the swarm or the lead missed, log it first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the list in /swarm-dev:swarm; an unknown one fails and lists them.'
 }
 fx_hook_caught_agent() { hook_project; FX_ENV=(SWARM_AGENT=builder-a-story); hook_run user-caught-reminder.sh "$(hook_event UserPromptSubmit)"; }

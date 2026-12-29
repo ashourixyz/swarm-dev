@@ -11,10 +11,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// protectedCases is where testdata/protected/record.sh left bash's protected_record over each case.
+// protectedCases holds a folder per case, with what bash's protected_record left over it, recorded
+// before the bash went. Its files are writerCases', with args in place of pairs: one line
+// `<pr-url><tab><head><tab><what>`, what empty for a drop.
 const protectedCases = "testdata/protected"
 
-// protectedNow is record.sh's RECORD_NOW: the epoch second its date stand-in printed.
+// protectedNow is the epoch second bash's date printed when the cases were recorded.
 const protectedNow = 1767000000
 
 // TestProtectedMatchesRecordedBash: Protected leaves the state file bash's protected_record left over

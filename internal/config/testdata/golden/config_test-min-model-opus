@@ -1,0 +1,3 @@
+CFG_min_model=opus
+SRC_min_model=config_test-min-model-opus:1
+exit 0

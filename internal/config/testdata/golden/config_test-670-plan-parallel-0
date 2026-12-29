@@ -1,0 +1,2 @@
+swarm: config_test-670-plan-parallel-0:1: plan_parallel must be a positive whole number, not '0'
+exit 1

@@ -1,0 +1,2 @@
+swarm: lead_stop_test-425-lead-stop-maybe:1: lead_stop must be off or on, not 'maybe'
+exit 1

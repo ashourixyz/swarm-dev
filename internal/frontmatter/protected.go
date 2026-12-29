@@ -12,7 +12,7 @@ const (
 	protectedSep = " | "
 )
 
-// Protected is bin/lib/board.sh's protected_record and protected_update: it sets url's entry in the
+// Protected is bash's protected_record and protected_update: it sets url's entry in the
 // item's protected: state to `<url> <head> <now> <what>`, or with what "" drops it. The other entries
 // keep their order, and a set entry goes last. A drop when url has no entry writes nothing. Like Set it
 // refuses an item that is not a story or epic on the board (with protected_record's name) or a state

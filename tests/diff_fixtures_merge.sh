@@ -30,7 +30,7 @@ diff_merge_project() {
 diff_merge() { FX_CMD=(bash "${TREE}/bin/swarm.sh" merge "$@"); }
 
 # A direct merge: squash at ${H1}, CI green on ${M}, reconcile finishes s.
-fx_merge_direct() { diff_merge_project; diff_merge "${URL}"; }
+fx_merge_direct() { diff_merge_project; diff_merge "${URL}"; FX_EXPECT="main-ci: ok"; }
 
 # diff_queue_read <file> <state> <isInMergeQueue> <mergeCommit> <mergeQueueEntry> — one read of the
 # PR in merge queue's api graphql query, at head ${H1}, with no removal from the queue.

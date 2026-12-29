@@ -1,0 +1,2 @@
+swarm: config_test-169-review-verify-maybe:1: review_verify must be ci or full, not 'maybe'
+exit 1

@@ -1,0 +1,2 @@
+swarm: edge-no-equals:2: expected 'key = value'
+exit 1

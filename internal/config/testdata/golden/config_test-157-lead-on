@@ -1,0 +1,2 @@
+swarm: config_test-157-lead-on:1: lead must be off or session, not 'on'
+exit 1

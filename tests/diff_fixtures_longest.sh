@@ -91,7 +91,7 @@ longest_stubs() {
 #!/bin/sh
 [ -z "${PS_FAIL:-}" ] || exit 1
 case "$*" in
-  *comm=*) awk '{ print $1, $4 }' "${PS_TREE}" ;;
+  *comm=*) while read -r pid _ _ word _; do echo "${pid} ${word}"; done < "${PS_TREE}" ;;
   *) cat "${PS_TREE}" ;;
 esac
 STUB

@@ -1,0 +1,2 @@
+swarm: merge_protected_setting_test-135-maybe:2: merge_protected must be off, on or code, not 'maybe'
+exit 1
