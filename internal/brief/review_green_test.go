@@ -23,6 +23,8 @@ type reviewGreenCase struct {
 // reviewGreenCases are bash's `swarm.sh _review-brief s1 <PR> main <findings> <head> 1` runs, recorded at
 // 6fe4206a by testdata/review_green/record.sh, case for case: the default story, one with a repo: line,
 // codex = off, builder_codex = off (each with its reread word) and escalate_ladder set.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/brief/testdata/review_green/record.sh
 var reviewGreenCases = []reviewGreenCase{
 	{file: "default"},
 	{file: "repo", edit: func(in *ReviewGreenInput) { in.Repo = "other-repo" }},

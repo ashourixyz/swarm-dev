@@ -31,6 +31,8 @@ func parentsReadRows(t *testing.T) [][]string {
 
 // parentsRecorded is what the bash printed, keyed by child, then by mode word. testdata/parents/
 // record.sh recorded each want in base64, newline and all.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/stacked/testdata/parents/record.sh
 func parentsRecorded(t *testing.T) map[string]map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(parentsTestdata, "recorded.tsv"))

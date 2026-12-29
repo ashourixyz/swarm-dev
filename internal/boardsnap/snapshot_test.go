@@ -13,8 +13,10 @@ import (
 )
 
 // The files and folders under testdata/. expected.tsv holds what bin/lib/board.sh printed in each
-// phase (record.sh writes it, and its header says how):
+// phase (record.sh wrote it, and its header says how):
 // <phase> TAB <function> TAB <item> TAB <key> TAB <exit status> TAB <output, Go-quoted>.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/boardsnap/testdata/record.sh
 const (
 	snapTestData    = "testdata"
 	snapTestRows    = "expected.tsv"
@@ -191,7 +193,7 @@ func TestSnapshotAsBash(t *testing.T) {
 
 // TestEveryCaseRecorded: expected.tsv has, in each phase, a row of each function for every item
 // path under the start and changed boards and every key, and one records row. If a fixture is added
-// without a rerun of record.sh, or the rows lose a phase, this goes red.
+// without its rows, or the rows lose a phase, this goes red.
 func TestEveryCaseRecorded(t *testing.T) {
 	rows := snapTestReadRows(t)
 	have := map[snapTestRow]bool{}
@@ -231,7 +233,7 @@ func TestEveryCaseRecorded(t *testing.T) {
 			for key := range keys {
 				for _, fn := range snapTestFns {
 					if !have[snapTestRow{phase: phase, fn: fn, item: item, key: key}] {
-						t.Errorf("no %s row for %s %s %s: run record.sh again", phase, fn, item, key)
+						t.Errorf("no %s row for %s %s %s", phase, fn, item, key)
 					}
 				}
 			}

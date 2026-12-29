@@ -24,7 +24,9 @@ import (
 )
 
 // The folders and files under testdata/holds/. record.sh says how the project is built from them, and
-// writes expected.tsv: <merge> TAB <function> TAB <argument> TAB <output>, the last two Go-quoted.
+// wrote expected.tsv: <merge> TAB <function> TAB <argument> TAB <output>, the last two Go-quoted.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/next/testdata/holds/record.sh
 const (
 	holdsTestDir        = "testdata/holds"
 	holdsTestBoard      = "board"

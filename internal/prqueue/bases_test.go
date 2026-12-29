@@ -18,6 +18,8 @@ import (
 )
 
 // basesTestDir holds a folder per case, with what the bash's lead_bases gave for it (record.sh).
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/prqueue/testdata/bases/record.sh
 const basesTestDir = "testdata/bases"
 
 // basesTestNow is the epoch second a case runs at when its folder has no now file, as record.sh's.
