@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 depends_on: []
 touches: [internal/stall/stalled.go:stalledBackground, docs/reference-building.md]
 estimate_lines: 100

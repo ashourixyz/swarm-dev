@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 depends_on: []
 touches: [cmd/swarm, internal/merge, docs/reference-merging.md]
 estimate_lines: 120
