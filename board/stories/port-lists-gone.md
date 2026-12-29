@@ -4,7 +4,7 @@ status: ready
 port: true
 epic: port-leftovers
 depends_on: []
-touches: [docs/port/exit-codes.tsv, docs/port/sites.tsv, docs/port/tests.tsv, docs/port/README.md, tests/port_sites_test.sh, tests/port_tests_list_test.sh, tests/select_tests_test.sh, scripts/select_tests.py:port_tests_list, scripts/test-map.tsv:port lists]
+touches: [docs/port/exit-codes.tsv, docs/port/sites.tsv, docs/port/tests.tsv, docs/port/README.md, tests/port_sites_test.sh, tests/port_tests_list_test.sh, scripts/test-map.tsv:port lists]
 estimate_lines: 900
 easy: false
 ---
