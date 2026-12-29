@@ -14,7 +14,8 @@ The user reads it and agrees it before any story deletes a thing.
 - `covered_by` is the Go test file and test name found for the same code, or the bash test, or `none`.
   A value that starts `maybe:` is the nearest test I found by the names in the fixture file's header and by file names. I did not read it, and it may not check the same behaviour.
   A deletion story treats a `maybe:` as `none` until it has read both tests, and writes the missing Go test first.
-- `sure` is `checked` on one row only, `tests/diff_fixtures_close.sh`, where I read both test lists by name.
+- `sure` is `checked` on 13 rows. On `tests/diff_fixtures_close.sh` I read both test lists by name.
+  On the other 12 (the two workflows, two READMEs and eight tools in `scripts/` and `tests/`) no test pair applies, and I read the file's header and its readers.
   Every other row is `guess`: no body of a test pair was read, and the `covered_by` of a comparison fixture is the nearest Go test by name.
 - A fixture file is `keep` when it holds a fixture that `tests/speed_list.txt` names, or a helper such a file calls.
   `tests/speed_run.sh` sources every `tests/diff_fixtures_*.sh`, so those 168 files stay for as long as the speed run does.
@@ -28,16 +29,17 @@ The user reads it and agrees it before any story deletes a thing.
 
 | Verdict | Rows | Lines, all rows | File-level rows | Lines, file-level rows |
 |---|---|---|---|---|
-| delete | 198 | 72,165 | 198 | 72,165 |
-| keep | 532 | 115,110 | 488 | 114,000 |
+| delete | 187 | 71,268 | 187 | 71,268 |
+| keep | 543 | 116,007 | 499 | 114,897 |
 | go | 3 | 1,639 | 3 | 1,639 |
 | all | 733 | 188,914 | 689 | 187,804 |
 
 - The file-level column leaves out the `#` rows, so no line is counted twice. It is the one to quote.
-- Of the 198 file-level `delete` rows, 85 are comparison fixture files, 66 are `record.sh` scripts, 33 are in `tests/`, 5 in `scripts/allow/`, 5 in `scripts/`, 3 in `docs/port/` and 1 is a workflow.
+- Of the 187 file-level `delete` rows, 85 are comparison fixture files, 55 are `record.sh` scripts, 33 are in `tests/`, 5 in `scripts/allow/`, 5 in `scripts/`, 3 in `docs/port/` and 1 is a workflow.
 - The 30 `delete` test files take 1,582 seconds in one full CI run, spread over 14 shards.
 - The three `go` rows (`internal/adapter/store/store_test.go`, `internal/pyjson/compare_test.go`, `internal/pytext/compare_test.go`) start `python3` to get the answer they compare with. They should hold recorded answers instead.
-- The 66 `record.sh` scripts source `bin/lib/`, which is gone, so none can run again. The answers they recorded stay in `testdata/` for the Go tests.
+- 55 `record.sh` scripts source `bin/lib/` directly, which is gone, so none can run again. The answers they recorded stay in `testdata/` for the Go tests.
+  The other 11 fetch the removed bash with `git show <tag or commit>:bin/lib/...`, so they still run in a checkout that has that history. They are `keep`; deleting them freezes their goldens, which is the user's call.
 - `bin/binary.sh` has 28 functions, all `keep`: it runs before any binary exists, and it keeps checking the digest and the attestation.
   Four could be shorter (`binary_go_want`, `binary_go_older`, `binary_copy_lists`, `binary_fallback`); the row says how.
 
@@ -54,7 +56,7 @@ A file goes after everything that reads it. Each step is a PR of under 300 files
 4. `scripts/tag-run.sh`, `tag-run-pr.sh`, `stage-from.sh`, `stage-from.txt`, `diff-run-branches.sh`, `diff-run-result.sh`, with `tests/tag_run_test.sh`, `stage_from_test.sh` and `pr_base_test.sh`.
 5. `tests/diff_run.sh` and `tests/diff_allow.py`, then `scripts/allow/` one stage folder to a PR (stage-3 is 116 files, the largest) and its README.
 6. The 85 `delete` fixture files, in batches. The 168 kept files get their header comments about `diff_run.sh` edited in the same batches.
-7. The 66 `record.sh` scripts, with the comments in Go tests that say to run them.
+7. The 55 `record.sh` scripts that source `bin/lib/`, with the comments in Go tests that say to run them.
 8. `docs/port/exit-codes.tsv`, `sites.tsv`, `tests.tsv`, with `tests/port_sites_test.sh`, `tests/port_tests_list_test.sh` and the README's lines for them.
 
 Each PR that deletes a test shows, as the epic requires, the behaviour it was the only check of with a Go test that fails when it breaks.
