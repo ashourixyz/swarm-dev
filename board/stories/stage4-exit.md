@@ -59,3 +59,358 @@ After each update, the lead and the user run `swarm.sh version` once before othe
 
 **Done when:**
 - (1) Step 2's tag has four binaries, SHA256SUMS and an attestation. `git ls-remote origin stable prerelease` shows both refs on its commit, and this file records stable's commit from before the move. (2) This file records the three counts on the tag's commit, each 0, taken with step 4's commands over bin/, hooks/, cmd/ and internal/, leaving out only the wrappers, *_test.go and testdata/. Its sorted list has no start of python3, doctor's `python3 --version` in internal/adapter/store/store.go included. Each wrapper's line count, and each wrapper, test and testdata file naming python, are listed beside the counts, with bash-retired's quoted count. (3) It records each run of step 3 by URL. Each completed on the tag's commit with no step skipped, except diff-run.yml's two pull-request steps, which a dispatch skips, and speed's self-check after a SLOWER-only failure, which the second speed run then passed. Every fixture has a result, and every command tests/speed_list.txt lists has a row with process starts counted on both trees. Each run's conclusion is success, or its only failures are differing fixtures and SLOWER rows that the user's dated go waives by name. No difference is marked not explained without such a waiver. ci.yml's push run on the tag's commit is green. (4) It quotes the user's go with its date. The go agrees scripts/allow/stage-4/ or names it absent. It holds step 7's shadow check from the trial, with an empty stub log. (5) It holds the throwaway config's output on swarm-dev@swarm-dev after the stable move: `swarm.sh version` printing the tag, and the shadow check's `swarm.sh status` report and `swarm.sh doctor` run with an empty stub log. (6) The finish PRs for stage4-exit and then retire-exit have merged, and the second one's body says the freeze is lifted. `git show origin/main:board/epics/retire-exit.md` then fails.
+
+## The record (2026-12-29)
+
+**Tag:** v0.50.0, commit `de3aea1bea75b01a600e7d9e45a396c96cc610f0`. Its release holds the four binaries and SHA256SUMS; each binary matches SHA256SUMS and is attested. `prerelease` is on that commit. Rollback target, stable's commit before any move: `0df3808fb6b839630f5cb8c373dd0357dc6eeeac` (v0.49.1).
+
+**Compared with v0.49.1, not v0.31.2.** The steps above and the epic say v0.31.2. `scripts/stage-from.txt` has named v0.49.1, the tag stable is on, since #3011, as stage 3's exit did with its own tag.
+
+**Runs, each on the tag's commit:**
+- [Differential run](https://github.com/ashourixyz/swarm-dev/actions/runs/52445032351), stage 4: success. All 1644 fixtures in `tests/diff_fixtures_*.sh` gave `same`; none is unexplained. The allow entries in scripts/allow/stage-4/ applied in full: retired-doctor-no-python 2 of 2 hunks, restore-wrapper-binary 497 of 497, arm-lead-reads-go 2 of 2, frame-events-go 19 of 19, frame-go-wire 2 of 2. Its "skipped (in tree a)" line names older entries v0.49.1 already holds. Every step a dispatch does not run was skipped by its own `if:`: the base-against-head pair in the four shards, and in diff-run-repeat the merge fixtures, the base checkout, the PR's fixtures and the `since` fixtures. Step 3's "two pull-request steps" is out of date.
+- [Speed](https://github.com/ashourixyz/swarm-dev/actions/runs/52445035472), base v0.49.1: success. All 151 commands in tests/speed_list.txt have an `ok` row counted on both trees; none is SLOWER. Summed medians 65,759 ms to 41,388 ms, process starts 12,359 to 9,295. The self-check passed (5 starts, then 6). It runs in shard 1 alone, by design.
+- ci.yml's push run [52444425600](https://github.com/ashourixyz/swarm-dev/actions/runs/52444425600): success. Go and macOS are green on it too.
+
+**The three counts, by step 4's commands:**
+- Lines of Python: 0.
+- python3 start sites: 0. 103 lines that are not Go comments name python, all of them messages, patterns or strings. `internal/restart/session.go`'s `python3 -I` only recognises the command an older version stored.
+- Lines of bash: **880, all in `bin/binary.sh`**. That is above 0, so step 5 holds the exit until the user edits the epic's Done when. #3072's body quotes 0, taken with `bin/binary.sh` left out, and 880 without that. **You:** say whether `bin/binary.sh`, which fetches or builds the swarm binary before any Go can run, counts as a wrapper. The bash-retired plan meant it to; the board PR that would have said so was never made.
+
+Wrapper lines: bin/swarm.sh 171, bin/gh-shim/gh 60, hooks/merge-guard.sh 231, hooks/agent-state.sh 46, hooks/lead-stop.sh 30, hooks/user-caught-reminder.sh 24.
+
+**Shadow check on the tag:** with a failing python3 and python first on PATH, `swarm.sh status` and `swarm.sh doctor` each exited 0 and the stub's log stayed empty.
+
+**Throwaway config before the move:** `claude plugin list` shows `swarm-dev@swarm-dev`, version 0.49.1, enabled.
+
+**Speed rows** (command, v0.49.1 ms, v0.50.0 ms, starts on each):
+
+```
+agent_claude_builder 233 145 71 57
+agentnames_body 206 207 37 37
+archive_session 116 57 24 12
+base_pick 131 76 18 13
+bg_running_monitor 88 56 33 29
+board_pr_cycle 699 479 260 212
+brief_plain 67 23 10 5
+builder_model_body 108 111 8 8
+clean_env_body 129 129 15 15
+close_conductor 416 138 85 53
+close_idle_review 158 80 22 16
+close_review 143 41 29 13
+codex_declines 110 53 19 7
+codex_review_body 22 22 5 5
+config_show 1414 746 121 61
+dataset 307 228 128 122
+deliver_body 543 544 54 54
+dialog 105 45 17 5
+drop 2111 1145 508 356
+dropped_entry_scan 163 107 36 31
+dropped_own_story 126 87 53 48
+findings 159 106 66 61
+finish 2759 1548 850 648
+finished_story_merge 214 72 35 22
+fix_main_run 2049 1486 669 629
+fix_main_slug_story_planner 111 46 18 5
+flow_ci_health 629 476 372 366
+flow_cost 240 160 111 105
+flow_epic_totals 250 170 82 76
+flow_features 152 78 30 24
+flow_gh_calls 82 35 13 7
+flow_holds 439 324 152 146
+flow_idle_slots 264 182 88 82
+flow_incidents 191 121 82 76
+flow_lead 249 173 85 79
+flow_lead_queue 81 35 13 7
+flow_merge_ins 553 399 255 249
+flow_merges 108 45 11 5
+flow_model_fit 259 160 82 76
+flow_panes 137 63 11 5
+flow_predictions 136 64 11 5
+flow_review_loops 196 124 84 78
+flow_reviewers 199 127 84 78
+flow_run_times 143 64 11 5
+flow_sections 79 34 11 5
+flow_start_failures 105 50 11 5
+flow_tell_refusals 81 35 13 7
+flow_test_runs 106 45 11 5
+flow_throughput 263 178 89 83
+flow_time_in_state 323 209 82 76
+frame 710 390 67 37
+gate_next_cached 340 140 53 40
+gate_next_fix_true 211 92 63 50
+gh_shim_pass 19 17 8 8
+goal_entry 203 134 88 77
+grants_paths 223 140 48 38
+handover 153 90 40 28
+herdr_events_idle 481 433 33 28
+hold 130 64 15 5
+hook_caught_lead 4 4 1 1
+hook_guard_ls 3 3 1 1
+hook_guard_merge 3 3 1 1
+hook_idle 12 12 6 6
+hook_state_working 10767 10771 501 501
+hook_stop 20 20 10 10
+hook_stop_agent 6 6 3 3
+hook_stop_kept 29 29 10 10
+hook_stop_step 4 4 1 1
+init_fresh 243 109 81 50
+intervene 3304 1610 498 168
+ladder_reads 891 483 104 54
+ladder_step_body 18 21 2 4
+lead_block_cleared 300 128 61 45
+lead_block_escalated 533 145 141 89
+lead_block_impossible 656 285 171 123
+lead_noagent_poll 575 163 106 73
+lead_prs_poll 778 321 143 117
+lead_wait_poll 316 134 98 79
+log_finding 3598 1221 484 131
+login_expired 96 58 17 12
+longest_child 148 90 52 42
+merge_direct 515 335 225 207
+moved 1042 548 91 46
+mtime 90 51 10 5
+next 198 48 20 7
+next_board 270 71 19 6
+next_large_board 158 45 19 6
+next_pane_body 160 165 79 79
+oosf_next 192 56 22 9
+outcomes 215 140 60 54
+pane_stop 321 286 52 47
+plan_unasked 112 47 17 5
+policy_roles 2640 1258 401 201
+prompt_lines 210 86 38 26
+pull_board_reconcile 618 335 129 93
+rate_backoff 2327 2232 102 97
+reconcile_merged 577 124 106 53
+release_check_more 291 180 68 57
+resend_box 170 69 41 29
+resend_delivery 225 101 41 29
+reset 125 50 19 5
+restart_manual 287 201 96 86
+restart_session_body 23 22 3 3
+restart_took 181 121 67 57
+retro_default_tag 138 87 35 30
+retro_lists 169 110 35 30
+retro_sections 75 41 17 12
+review 823 403 163 77
+review_brief_stacked 161 65 18 5
+review_head 2296 1390 622 496
+review_next_round2 140 61 41 27
+review_pass_body 29 29 5 5
+review_round_kept 358 191 31 16
+rules_review_r1 162 65 18 5
+screen_tell_typed 140 67 29 16
+session_state_waiting 229 82 31 15
+session_took_log 210 158 40 27
+sign_clean 126 89 39 35
+stage_next_held 374 97 48 27
+stall_reads 296 188 149 132
+stall_skipped 165 112 38 34
+start_conduct 197 136 83 71
+status 232 50 20 6
+status_agents 557 127 98 65
+status_board 443 72 27 5
+status_large_board 223 91 19 5
+step_up_findings 271 169 99 86
+story_env_body 83 35 11 5
+story_stacked_one 240 170 100 88
+stuck_rows_blocked 230 89 37 25
+swarms 133 82 20 16
+tell_body 52 55 23 25
+test_running_pane 95 60 36 31
+tidy 162 83 43 30
+tidy_worktrees 183 107 49 43
+top_rung_hold_refused 290 162 40 25
+top_rung_since_body 21 23 2 4
+trusted_git 70 36 11 6
+turn_over_ended 252 86 51 31
+unblock 127 77 48 38
+unblock_scan 184 115 35 25
+update_checkout 53 52 11 9
+upgrade_move 963 832 273 256
+usage 115 63 10 5
+usage_estimate 143 45 25 13
+version_newer 23 19 4 2
+wait_idle 144 99 42 37
+wait_pr_green 182 129 74 69
+watch_finished 136 84 26 22
+watch_waiting 178 113 33 29
+where 213 73 33 21
+```
+
+Wrappers, tests and testdata that name python, with their line counts (473 lines in 172 files):
+
+```
+bin/swarm.sh:1
+cmd/swarm/bg_running_test.go:1
+cmd/swarm/guard_version_test.go:1
+cmd/swarm/lead_stop_test.go:2
+cmd/swarm/reconcile_arms_test.go:4
+cmd/swarm/restart_session_test.go:2
+cmd/swarm/tell_test.go:1
+cmd/swarm/upgrade_start_test.go:1
+hooks/merge-guard.sh:1
+hooks/user-caught-reminder.sh:1
+internal/adapter/store/store_test.go:9
+internal/agentenv/args_test.go:1
+internal/agentenv/restore_env_test.go:2
+internal/agentenv/restore_test.go:10
+internal/agentstate/idle_test.go:1
+internal/agentstate/testdata/decide.json:1
+internal/allowrule/allowrule_test.go:1
+internal/brief/testdata/review_green/record.sh:1
+internal/cihealth/flaky_test.go:3
+internal/cihealth/reads_test.go:3
+internal/cihealth/testdata/flaky.json:1
+internal/cihealth/testdata/reads.json:1
+internal/cihealth/testdata/time.json:1
+internal/cihealth/testdata/window.json:1
+internal/cihealth/time_test.go:4
+internal/cihealth/window_test.go:3
+internal/clock/clock_test.go:3
+internal/clock/compare_test.go:5
+internal/clock/testdata/py/clock.json:1
+internal/clock/zone_test.go:2
+internal/dataset/dataset_test.go:2
+internal/dataset/git_test.go:1
+internal/dataset/records_test.go:2
+internal/dataset/testdata/git.json:1
+internal/eventsoutcome/compare_test.go:4
+internal/eventsoutcome/testdata/py/outcome.json:1
+internal/faillines/names_test.go:2
+internal/faillines/testdata/names.json:1
+internal/flowcost/rungs_test.go:2
+internal/flowcost/testdata/rungs.json:1
+internal/ghcache/compare_test.go:3
+internal/ghcache/records_compare_test.go:2
+internal/ghcache/testdata/py/cache.json:1
+internal/ghcache/testdata/py/records.json:1
+internal/guard/fields_test.go:1
+internal/guard/shell_test.go:2
+internal/guard/testdata/mergerules.json:33
+internal/guard/testdata/shell.json:4
+internal/guard/verdict_test.go:6
+internal/handover/copy_test.go:2
+internal/handover/handover_test.go:3
+internal/handover/names_test.go:2
+internal/handover/notes_test.go:1
+internal/handover/slugs_test.go:2
+internal/handover/testdata/notes.json:1
+internal/hookinput/hookinput_test.go:6
+internal/hookinput/testdata/cases.json:3
+internal/idleslots/board_test.go:1
+internal/idleslots/spans_test.go:1
+internal/idleslots/sweep_test.go:2
+internal/idleslots/testdata/spans.json:1
+internal/leadqueue/board_test.go:5
+internal/leadqueue/noagent_test.go:1
+internal/leadqueue/testdata/board.json:1
+internal/leadqueue/testdata/noagent.json:1
+internal/leadqueue/testdata/waits.json:1
+internal/leadqueue/waits_test.go:4
+internal/leadstart/testdata/fixrun/record.sh:2
+internal/leadstop/started_test.go:2
+internal/leadstop/verdict_test.go:1
+internal/merge/behind_test.go:1
+internal/merge/contents_test.go:2
+internal/merge/dropped_counts_test.go:1
+internal/merge/dropped_edits_test.go:1
+internal/merge/expected_test.go:2
+internal/merge/files_test.go:1
+internal/merge/fixed_test.go:16
+internal/merge/gh_test.go:11
+internal/merge/globs_test.go:4
+internal/merge/head_test.go:1
+internal/merge/mainpoll_test.go:6
+internal/merge/mainwait_test.go:1
+internal/merge/pages_test.go:1
+internal/merge/pollcache_cmd_test.go:1
+internal/merge/pollcache_test.go:1
+internal/merge/pyexport_test.go:1
+internal/merge/pyvalues_test.go:7
+internal/merge/queue_test.go:1
+internal/merge/queued_test.go:2
+internal/merge/reads_test.go:12
+internal/merge/rerun_test.go:8
+internal/merge/route_test.go:1
+internal/merge/rules_test.go:14
+internal/merge/stop_test.go:1
+internal/merge/testdata/pyexport.json:1
+internal/merge/testdata/workflows/ci.yml:1
+internal/merge/triggers_test.go:10
+internal/mergeins/git_test.go:4
+internal/mergeins/testdata/git.json:1
+internal/outcomesjoin/phases_test.go:1
+internal/outcomesrows/testdata/logs/README.md:1
+internal/outcomesrows/testdata/steps/README.md:1
+internal/panes/listed_test.go:1
+internal/panes/plan_word_test.go:1
+internal/panes/session_test.go:1
+internal/panes/testdata/session.json:1
+internal/plugin/newer_test.go:3
+internal/plugin/testdata/install.json:1
+internal/plugin/testdata/newer.json:1
+internal/plugin/testdata/repo/answers:1
+internal/prqueue/testdata/repos/README.md:1
+internal/pyfmt/add_minutes_test.go:5
+internal/pyfmt/floats_test.go:4
+internal/pyfmt/numbers_test.go:4
+internal/pyfmt/testdata/floats.json:1
+internal/pyfmt/testdata/numbers.json:1
+internal/pyfmt/testdata/time.json:1
+internal/pyfmt/time_test.go:19
+internal/pyjson/compare_test.go:15
+internal/pytext/compare_test.go:12
+internal/pytext/testdata/text.json:1
+internal/pytext/text_test.go:6
+internal/questionwaits/testdata/record.sh:1
+internal/recurring/boardlog_test.go:1
+internal/recurring/git_test.go:1
+internal/recurring/recurring_test.go:2
+internal/release/agents_test.go:1
+internal/release/check_test.go:1
+internal/release/testdata/upgrade.json:1
+internal/release/upgrade_test.go:1
+internal/report/findings_compare_test.go:1
+internal/report/fixes_compare_test.go:1
+internal/report/gh_compare_test.go:2
+internal/report/logs_compare_test.go:3
+internal/report/merged_compare_test.go:3
+internal/report/rework_compare_test.go:1
+internal/report/text_compare_test.go:3
+internal/resend/rows_test.go:1
+internal/restart/recorded_test.go:2
+internal/restart/restart_test.go:1
+internal/restart/session_test.go:13
+internal/restart/start_test.go:2
+internal/restart/testdata/restart/record.sh:2
+internal/resumestart/resumestart_test.go:2
+internal/reviewers/codex_test.go:1
+internal/reviewers/splits_test.go:3
+internal/reviewers/testdata/codex.json:1
+internal/reviewers/testdata/splits.json:1
+internal/reviewloops/loops_test.go:2
+internal/reviewloops/testdata/loops.json:1
+internal/sections/flow_predictions_test.go:1
+internal/sections/retro_events_test.go:2
+internal/sections/retro_notes_test.go:3
+internal/sections/testdata/events.json:1
+internal/sections/testdata/notes.json:1
+internal/stacked/lines_test.go:2
+internal/stall/stall_test.go:1
+internal/startcheck/startcheck_test.go:1
+internal/telldeliver/deliver_test.go:1
+internal/tellrounds/rounds_test.go:3
+internal/testrun/testrun_test.go:1
+internal/throughput/builds_test.go:4
+internal/throughput/testdata/builds.json:1
+internal/touchesrows/files_compare_test.go:1
+internal/touchesrows/text_compare_test.go:1
+internal/trust/trust_test.go:1
+internal/upgradeclosed/closed_test.go:9
+internal/upgradeflags/testdata/flags.json:1
+internal/upgradeone/upgradeone_test.go:1
+internal/upgraderun/testdata/detach.json:1
+internal/upgradestate/state_test.go:1
+internal/workspaces/testdata/record.sh:1
+```
