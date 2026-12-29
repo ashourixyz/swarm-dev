@@ -541,7 +541,7 @@ func TestLeadWaitSecondRunTakesOver(t *testing.T) {
 
 // If an argv with --lead elsewhere, last, lost the wait-failed: line bash's wait_lead_form traps said
 // after wait's other form, or one with --until-report last said it, or --past beside a leading --lead
-// were not refused under the form's lines: this goes red.
+// were not refused under the form's lines, or --stall --lead watched the board: this goes red.
 func TestLeadWaitOtherForms(t *testing.T) {
 	f := newLeadWaitTestFix(t)
 	env := append(slices.Clone(f.env), "HERDR_ENV=")
@@ -554,6 +554,11 @@ func TestLeadWaitOtherForms(t *testing.T) {
 	code, out, errs = runMain(t, env, "", "wait", "--past", "abc", "x", "--lead")
 	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "takes no --lead") {
 		t.Errorf("wait --past abc x --lead: code %d, stdout %q, stderr %q; want 1, the refusal and one wait-failed: line", code, out, errs)
+	}
+	// --lead after --stall is taken for the agent's name, and no agent has it.
+	code, out, errs = runMain(t, f.env, "", "wait", "--stall", "--lead")
+	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "--lead: no agent") {
+		t.Errorf("wait --stall --lead: code %d, stdout %q, stderr %q; want no agent of that name, then one wait-failed: line", code, out, errs)
 	}
 	// --until-report last: no lead line, as bash set no traps.
 	code, out, _ = runMain(t, env, "", "wait", "x", "--lead", "--until-report")

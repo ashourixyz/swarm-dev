@@ -7,8 +7,8 @@
 # SWARM_SLEEP_SCALE set so a nap between polls lasts a fraction of a second (the signal fixtures' 1.2 s).
 # A fixture that needs a second poll gives the stub one row file per list read. Both trees must print the
 # same lines, exit the same, write the same files (watch-seen, events.tsv, red-heads.tsv) and make the
-# same gh calls. The waiting-agents lines are tests/diff_fixtures_watch_waiting.sh's, and the merged line
-# tests/diff_fixtures_watch_merged.sh's: HERDR_ENV is unset here, so no poll reads herdr.
+# same gh calls. The waiting-agents lines are tests/diff_fixtures_watch_waiting.sh's:
+# HERDR_ENV is unset here, so no poll reads herdr.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
