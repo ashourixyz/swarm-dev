@@ -5,7 +5,7 @@ port: true
 epic: port-leftovers
 depends_on: [comparison-run-gone]
 needs: comparison-run-gone (tests/diff_allow.py and tests/diff_run.sh, the only readers of the allow lists, are gone)
-touches: [scripts/allow/stage-3]
+touches: [scripts/allow/stage-3, tests/diff_fixtures_agentnames.sh, tests/diff_fixtures_next_report.sh, tests/diff_fixtures_release_docs.sh, tests/diff_fixtures_rules.sh, tests/diff_fixtures_tell_ladder.sh, tests/diff_fixtures_tidy.sh, tests/diff_fixtures_unknown.sh, tests/diff_fixtures_watch.sh]
 estimate_lines: 31000
 easy: false
 ---
