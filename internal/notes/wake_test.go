@@ -107,14 +107,25 @@ func TestAWakeInsideTheChecksMinuteMovesItOnce(t *testing.T) {
 	notesEq(t, "the check's wake time", notesAt.Add(90*time.Second), r.now)
 }
 
+// The report is one written after the note landed, as Note refuses a conductor that has one: the later
+// check finds it and sends nothing.
 func TestAReportOrAFreshUpgradeSendsNone(t *testing.T) {
+	t.Run("a report after the note", func(t *testing.T) {
+		r := newNotesRig(t)
+		r.state = notesBusy
+		r.note("x")
+		r.state = notesIdle
+		r.write(filepath.Join(r.deps.Project, ".swarm", "conduct-e.report.md"), "done")
+		r.run()
+		notesEq(t, "prompts", 0, len(r.sent))
+		notesEq(t, "the note landed", true, strings.Contains(r.read(r.base()+".md"), "x\n\n"))
+	})
 	old := notesAt.Add(-time.Hour)
 	cases := []struct {
 		name  string
 		plant func(r *notesRig)
 		want  int
 	}{
-		{"a report", func(r *notesRig) { r.write(filepath.Join(r.deps.Project, ".swarm", "conduct-e.report.md"), "done") }, 0},
 		{"a fresh .upgrade", func(r *notesRig) { r.write(r.base()+".upgrade", "") }, 0},
 		{"an hour-old .upgrade", func(r *notesRig) {
 			r.write(r.base()+".upgrade", "")

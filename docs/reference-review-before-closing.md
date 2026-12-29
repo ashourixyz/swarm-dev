@@ -379,6 +379,7 @@ fails, saying the agent may or may not have it. To reach a busy conductor, the l
 
 - The header says who sent the note, by the pane `tell` ran in: `From conduct-<epic> (<UTC time>):` from a conductor's, `From review-<slug> (<UTC time>):` from a review agent's.
 - A note from any other pane is headed `From the lead (<UTC time>):`, and so is one whose pane cannot be matched to a running agent of this project.
+- A note to a conductor that has written its report is refused before anything is written, with the exit: read the report, close the conductor, start a new one with `swarm.sh conduct <epic>` or `swarm.sh conduct --backlog`, and send it the note.
 
 A conductor
 whose turn has ended (idle, or busy only with background jobs, as `upgrade` reads it) also gets a
@@ -402,7 +403,7 @@ answered without reading the inbox, is sent once more.
 
 A prompt that fails is warned of and its time
 taken back, so the next note tries again. No prompt goes to a conductor mid-turn, one that has
-written its report, or one that `upgrade` asked for a handover and has not yet told to carry on
+written its report since the note, or one that `upgrade` asked for a handover and has not yet told to carry on
 (`conduct-<epic>.upgrade`, which upgrade touches each round and which is ignored once an hour old). After each `wait` or `watch` returns, the
 conductor moves the inbox with `mv` to `conduct-<epic>.reading.md` beside it (so a note added
 meanwhile starts a new file), reads that copy, acts on it and deletes it. A copy already there is a read that was cut off,

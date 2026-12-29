@@ -387,6 +387,25 @@ func TestTellHerdrWaitCutsTheNote(t *testing.T) {
 	}
 }
 
+// If a note to a conductor that has written its report exits 0, does not name the exit or leaves an inbox,
+// this goes red.
+func TestTellRefusesANoteToAReportedConductor(t *testing.T) {
+	t.Parallel()
+	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
+	tellConductor(t, f)
+	report := filepath.Join(f.proj, ".swarm", "conduct-e.report.md")
+	tellWrite(t, report, "done\n")
+	d, _ := tellRunGo(t, f, nil, nil, "_tell", "conduct-e", "note", filepath.Join(f.root, "msg"))
+	want := "tell: conduct-e was not noted: it has written its report (" + report + "), so it reads no more notes; read the report, " +
+		"run swarm.sh close conduct-e, then swarm.sh conduct e, and send the note to the new conductor"
+	if d.code != 1 || d.stdout != "" || d.stderr != "swarm: "+want+"\n" || d.logged != want {
+		t.Errorf("the note ended %+v, want exit 1 and %q on stderr and logged", d, want)
+	}
+	if left, _ := filepath.Glob(filepath.Join(f.proj, ".swarm", "inbox", "*")); len(left) != 0 {
+		t.Errorf("the refused note left %q", left)
+	}
+}
+
 // If a tell that queued its text logs ok, or the queue check is not given --herdr-wait, this goes red.
 func TestTellLogsTheQueuedLine(t *testing.T) {
 	t.Parallel()
