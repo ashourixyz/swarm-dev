@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 port: true
 depends_on: []
 touches: [internal/merge/prfetch_test.go:TestPRFetchPastItsWait, cmd/swarm/lead_bases_test.go:TestLeadBasesHungGhGroup, cmd/swarm/lead_wait_test.go:TestLeadWaitHeadsMemoryHeldForTheRun, cmd/swarm/refs_test.go:TestRefsWaitBoundsEachRead, cmd/swarm/tell_test.go:TestTellHerdrWaitCutsTheNote, tests/board_only_test.sh:case d]
