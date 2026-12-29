@@ -19,6 +19,8 @@ import (
 // panesTestCases is the folder of the cases testdata/panes/record.sh recorded from the bash, and
 // panesTestRoleCases the Go's own cases of a conduct- name with a role in agents.tsv, which the bash
 // never read.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/closepanes/testdata/panes/record.sh
 const (
 	panesTestCases     = "testdata/panes"
 	panesTestRoleCases = "testdata/conduct-roles"

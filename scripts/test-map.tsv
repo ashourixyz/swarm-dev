@@ -203,23 +203,24 @@ internal/tellrounds/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 internal/reviewagent/faillines*.go	tests/review_fail_lines_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # AtHead (internal/reviewagent/athead.go): review_start_ahead_test.sh drives the start's re-read of a head gh
 # has not caught up with, then the review-agent row's tests. It comes before that row, which would take it.
-internal/reviewagent/athead*.go	tests/review_start_ahead_test.sh tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/fallback_reviewer_test.sh tests/codex_off_test.sh tests/codex_rate_limit_test.sh tests/codex_unavailable_timeout_test.sh tests/epic_briefs_test.sh tests/review_test.sh tests/wait_lead_review_test.sh tests/no_agent_test.sh tests/events_test.sh tests/restart_test.sh tests/time_in_state_test.sh tests/flow_start_failures_test.sh tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# review-agent in Go (cmd/swarm/review_agent.go over internal/reviewagent): the tests that run swarm.sh review-agent,
-# its start, --next or --recheck, or read what it writes and logs, and the Go row's tests as its floor; go test covers
-# the package, replaying the bash's recorded runs (its testdata/record.sh). It comes before the Go module row, which
-# would take it.
-cmd/swarm/review_agent*.go internal/reviewagent/**	tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/fallback_reviewer_test.sh tests/codex_off_test.sh tests/codex_rate_limit_test.sh tests/codex_unavailable_timeout_test.sh tests/epic_briefs_test.sh tests/review_test.sh tests/wait_lead_review_test.sh tests/no_agent_test.sh tests/events_test.sh tests/restart_test.sh tests/time_in_state_test.sh tests/flow_start_failures_test.sh tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/reviewagent/athead*.go	tests/review_start_ahead_test.sh tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/fallback_reviewer_test.sh tests/codex_off_test.sh tests/codex_rate_limit_test.sh tests/codex_unavailable_timeout_test.sh tests/epic_briefs_test.sh tests/review_test.sh tests/wait_lead_review_test.sh tests/no_agent_test.sh tests/events_test.sh tests/restart_test.sh tests/time_in_state_test.sh tests/flow_start_failures_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# review-agent in Go (cmd/swarm/review_agent.go over internal/reviewagent): the tests that run swarm.sh
+# review-agent, its start, --next or --recheck, or read what it writes and logs, then nopy_test.sh and
+# diff_run_test.sh for its body fixtures, and the Go row's tests as its floor; go test covers the package,
+# replaying the bash's recorded runs (its testdata/). It comes before the Go module row, which would take it.
+cmd/swarm/review_agent*.go internal/reviewagent/**	tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/fallback_reviewer_test.sh tests/codex_off_test.sh tests/codex_rate_limit_test.sh tests/codex_unavailable_timeout_test.sh tests/epic_briefs_test.sh tests/review_test.sh tests/wait_lead_review_test.sh tests/no_agent_test.sh tests/events_test.sh tests/restart_test.sh tests/time_in_state_test.sh tests/flow_start_failures_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close's failed_build and impossible_refused in Go (internal/closebuild): the tests that run swarm.sh close on a
 # builder, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incidents_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # step-up's story check in Go (internal/stepup's Story, which step-up runs in process): the tests that step a build up,
-# resume one or hold one at the top rung, and the Go row's tests as its floor; go test covers the package, replaying the
-# bash's recorded runs (its testdata/story/record.sh). It comes before the Go module row, which would take it.
-internal/stepup/**	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# ladder_step's Go (internal/stepup's LadderStep and Due, the _ladder-step entry and newLadderStep, which close, tell and the red scan run in
-# process): the tests that step a build up through them or hold its step lock, and the Go row's tests as its floor. It comes before the
-# internal/stepup row and the Go module row, which would take it.
-internal/stepup/ladder*.go cmd/swarm/ladder_step*.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/watch_opened_test.sh tests/close_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# resume one or hold one at the top rung, then nopy_test.sh and diff_run_test.sh for fx_step_up_body, and the Go
+# row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/).
+# It comes before the Go module row, which would take it.
+internal/stepup/**	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# ladder_step's Go (internal/stepup's LadderStep and Due, the _ladder-step entry and newLadderStep, which close, tell and the
+# red scan run in process): the tests that step a build up through them or hold its step lock, then nopy_test.sh and diff_run_test.sh
+# for fx_ladder_step_body, and the Go row's tests as its floor. It comes before the internal/stepup row and the Go module row, which would take it.
+internal/stepup/ladder*.go cmd/swarm/ladder_step*.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/watch_opened_test.sh tests/close_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # top_rung_hold's Go (internal/leadblock's Hold, the _top-rung-hold entry, which tell's findings rounds call in-process):
 # ladder_top_rung_test.sh and tell_arms_test.sh drive it through tell and swarm.sh, step_lock_mixed_test.sh takes its lock
 # beside the other takers, and escalated_block_test.sh reads lead blocks. It comes before the top_rung row and the
@@ -671,7 +672,7 @@ internal/panes/plan_word*.go	tests/plan_lines_test.sh tests/plan_names_test.sh t
 # that read every Go file by a glob.
 internal/boardsnap/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # status's question: rows in Go (internal/questionwaits), which nothing runs yet: its Go test (questions_test.go,
-# over testdata/ that record.sh recorded from the bash), which go-checks runs, holds the bash's answers, so the
+# over testdata/ recorded from the bash), which go-checks runs, holds the bash's answers, so the
 # floor is the tests that read every Go file by a glob.
 internal/questionwaits/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it, and
@@ -1035,12 +1036,14 @@ internal/restart/recorded*.go	tests/upgrade_test.sh tests/doc_check_test.sh test
 # restart's Go: its checks and its choice of resume or fresh (internal/restart's Restart and Check, restart.go), its
 # resumed and fresh starts (start.go) and the restart and _restart-check entries (cmd/swarm/restart.go), which
 # swarm.sh restart and bash's restart_build run: restart_test.sh, upgrade_test.sh, step_up_signal_test.sh,
-# step_lock_mixed_test.sh and events_test.sh drive them through swarm.sh. go test replays the bash's recorded runs
-# (testdata/restart/record.sh). It comes before the Go module row, which would take it.
-internal/restart/restart*.go internal/restart/start*.go internal/restart/testdata/** cmd/swarm/restart.go cmd/swarm/restart_test.go tests/diff_fixtures_restart.sh	tests/restart_test.sh tests/upgrade_test.sh tests/step_up_signal_test.sh tests/step_lock_mixed_test.sh tests/events_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# dataset's writer and its _dataset entry: dataset_test.sh drives swarm.sh dataset through it. The Go
-# row's tests are its floor, since a path takes this row and not that one.
-internal/dataset/** cmd/swarm/dataset*.go	tests/dataset_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# step_lock_mixed_test.sh and events_test.sh drive them through swarm.sh, and nopy_test.sh runs fx_restart_body with
+# the programs the bash ran stubbed. go test replays the bash's recorded runs (testdata/restart/). It comes
+# before the Go module row, which would take it.
+internal/restart/restart*.go internal/restart/start*.go internal/restart/testdata/** cmd/swarm/restart.go cmd/swarm/restart_test.go tests/diff_fixtures_restart.sh	tests/restart_test.sh tests/upgrade_test.sh tests/step_up_signal_test.sh tests/step_lock_mixed_test.sh tests/events_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# dataset's writer and its _dataset entry: dataset_test.sh drives swarm.sh dataset through it, and
+# nopy_test.sh runs fx_dataset_body with python3 stubbed. The Go row's tests are its floor, since a path
+# takes this row and not that one.
+internal/dataset/** cmd/swarm/dataset*.go	tests/dataset_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # outcomes' row reader and its _outcomes-rows entry: outcomes_test.sh, subagent_cost_test.sh, cost_test.sh,
 # model_fit_test.sh, dataset_test.sh and flow_test.sh drive swarm.sh outcomes and flow through it. The Go
 # row's tests are its floor, since a path takes this row and not that one.

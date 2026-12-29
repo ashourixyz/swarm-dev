@@ -11,8 +11,8 @@ import (
 
 // This file is the review brief's round line and its last gates, once bin/lib/build.sh's
 // round line, codex_loop_gate, follow_moved and the bash brief's choice between the codex loop and
-// the review bot, each giving what the bash printed, byte for byte. testdata/review_gates/record.sh
-// recorded the bash's output that review_gates_test.go compares them with. ReviewBrief (review.go) runs
+// the review bot, each giving what the bash printed, byte for byte. testdata/review_gates/
+// holds the bash's output that review_gates_test.go compares them with. ReviewBrief (review.go) runs
 // them, and _rule's round-line row (review.go) runs RoundLine for review-agent --next.
 
 // ReviewGates is what the round line and the gates read, each as bash holds it: Codex, BuilderCodex,

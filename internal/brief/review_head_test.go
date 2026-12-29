@@ -14,6 +14,8 @@ const reviewHeadScope = "A point that only a change to a file outside the touche
 
 // reviewHeadIn is the input of the runs testdata/review_head/record.sh recorded: story head-story of
 // epic e, its PR https://github.com/o/proj/pull/7 on its head, in project proj, the plugin at /plug.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/brief/testdata/review_head/record.sh
 func reviewHeadIn(project string) ReviewHeadInput {
 	reviews := project + "/.swarm/reviews/head-story"
 	return ReviewHeadInput{

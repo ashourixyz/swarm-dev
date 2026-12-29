@@ -10,6 +10,8 @@ import (
 
 // The frame testdata/review_gates/record.sh recorded bash under: CAP_ROUND 2, codex_minutes 7, the PR,
 // its head, and the swarm.sh the brief names, printf %q's quoting of PROJECT_DIR and SWARM_HOME there.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/brief/testdata/review_gates/record.sh
 const (
 	reviewGatesURL   = "https://github.com/o/r/pull/7"
 	reviewGatesHead  = "abc123"

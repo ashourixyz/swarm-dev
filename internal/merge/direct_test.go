@@ -16,10 +16,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// directRecordFile holds what bash's direct merge and pull_forward did over each case, recorded by
-// testdata/direct/record.sh from this checkout's bin/lib/merge.sh:
-//
-//	bash internal/merge/testdata/direct/record.sh > internal/merge/testdata/direct/direct.json
+// directRecordFile holds what bash's direct merge and pull_forward did over each case, from
+// bin/lib/merge.sh.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/merge/testdata/direct/record.sh
 const directRecordFile = "testdata/direct/direct.json"
 
 // The case's fixed values, as record.sh sets merge_pr's locals.

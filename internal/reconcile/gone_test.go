@@ -18,7 +18,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// goneTestData holds record.sh, its cases, the rows the bash gave for them and the fixture both sides run.
+// goneTestData holds the cases of record.sh, the rows the bash gave for them and the fixture both sides run.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/reconcile/testdata/gone/record.sh
 const goneTestData = "testdata/gone/"
 
 // goneRig is one case's project, its GoneDeps and what they wrote.
@@ -130,7 +132,7 @@ func (r *goneRig) left() string {
 func TestGoneRecorded(t *testing.T) {
 	cases, want := goneTestLines(t, "cases.tsv"), goneTestLines(t, "expected.tsv")
 	if len(cases) < 2 || len(cases) != len(want) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(want))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows", len(cases), len(want))
 	}
 	for i, line := range cases {
 		f := strings.SplitN(line, "\t", 5)

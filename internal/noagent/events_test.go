@@ -13,6 +13,8 @@ import (
 
 // eventsDir holds one folder per case, expected.tsv and starts, which record.sh wrote from the bash:
 // one row a case, <function> TAB <case> TAB <stdout>, the stdout Go-quoted without its quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/noagent/testdata/events/record.sh
 const eventsDir = "testdata/events"
 
 // The functions a row names, each the bash function its Go replaces.
