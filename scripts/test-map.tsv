@@ -26,7 +26,7 @@ internal/rung/brief*.go internal/rung/diff*.go	tests/escalate_ladder_test.sh tes
 # bash started stubbed, and writer_bounds_test.sh runs it with its git, gh and herdr calls hung, to check
 # each is bounded. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/handover/** cmd/swarm/handover*.go	tests/handover_test.sh tests/nopy_test.sh tests/writer_bounds_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-bin/swarm.sh bin/lib/*.sh bin/lib/*.py	all
+bin/swarm.sh bin/lib/*.sh	all
 # The settings, one file each: internal/config reads them all by a glob, so no function names one.
 # config_test.sh checks what swarm.sh prints from them, and doc_check_test.sh takes the docs' keys from them.
 bin/settings/*	tests/config_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/removed_test.sh tests/port_names_test.sh
@@ -1369,8 +1369,7 @@ rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh
 README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_backlog_test.sh
 # A test, and the five tests that read every tests/*_test.sh: the mktemp-root checks of
 # sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep, test_shard_test.sh's split,
-# port_tests_list_test.sh's check of each test against docs/port/tests.tsv and port_copies_test.sh's
-# scan of every tests/*.sh for an import of a Python copy (docs/port/copies.tsv).
+# and port_tests_list_test.sh's check of each test against docs/port/tests.tsv.
 # internal/boardstate, the epic and story reads: next_test.sh drives them through next, and CI's go-checks
 # job runs their Go tests, which hold them to the answers recorded from bash.
 internal/boardstate/**	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -1394,10 +1393,10 @@ tests/diff_fixtures_restack.sh	tests/nopy_test.sh tests/diff_run_test.sh tests/r
 tests/diff_fixtures_upgrade.sh	tests/speed_run_test.sh tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh
 # The Go upgrade entry's body fixtures, on tests/upgrade_fixture.sh's project: tests/nopy_list.txt names them,
 # so nopy_test.sh runs them. The rest is the fixtures row below, since a path takes this row and not that one.
-tests/diff_fixtures_upgrade_body.sh	tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
+tests/diff_fixtures_upgrade_body.sh	tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh
 # The fixtures of the commands no other fixture ran: tests/nopy_list.txt names them, so nopy_test.sh runs them.
 # The rest is the fixtures row below, less diff_run_hooks_test.sh, as they run no hook.
-tests/diff_fixtures_retired.sh	tests/nopy_test.sh tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
+tests/diff_fixtures_retired.sh	tests/nopy_test.sh tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
 # diff_run_test.sh builds the first fixture of each file. removed_test.sh greps every tests/*.sh, and
 # port_tests_list_test.sh reads each helper under tests/.
