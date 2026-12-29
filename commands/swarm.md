@@ -951,6 +951,7 @@ Repeat until a step below says stop:
      (`staged epic: <slug>, stage v<T>, after v<P>`) needs nothing from the user: `next` names
      `stage v<T>` once the base has a tag at or above v<P>, and you set it active then. A `stage PR awaiting
      merge: v<T>` line is the stage arm's PR: handle it as that arm says, which may go back to 1.
+     A `held story: <slug>, ...` row is a story you held, and nothing else is left: tell the user the why on its `lead-hold:` line, and once that why is settled, run `swarm.sh hold --release <slug>` and go back to 1.
      Otherwise stop.
    - `done`: say so and stop. If this finds no file (`find <board>/epics <board>/stories
      -maxdepth 1 -name '*.md' ! -name README.md`), the board is empty, not finished: explain the flow in

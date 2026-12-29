@@ -350,3 +350,51 @@ func TestStepReview(t *testing.T) {
 		t.Error("no ReviewStories: the arm named a step")
 	}
 }
+
+// TestStepLeadHold checks the step over ready stories under the lead's hold (Held): the epic act's
+// act-a and the one-offs one-a and one-b. If a held story is offered to a conductor or as a one-off, if
+// a board whose only ready stories are held reads as done, if a hold on one story hides another, if a
+// release does not bring the step back, or if a held one-off whose build has started loses its resume,
+// a case goes red.
+func TestStepLeadHold(t *testing.T) {
+	board := filepath.Join(t.TempDir(), stepTestBoard)
+	readyTestCopy(t, filepath.Join(stepTestDir, stepTestBoard), board)
+	const (
+		hold    = "2026-12-14T09:00:00Z\thold\tSLUG\tlead\tlead (the user's call)\n"
+		release = "2026-12-14T10:00:00Z\thold\tSLUG\tlead\treleased\n"
+	)
+	logged := func(line string, slugs ...string) string {
+		var b strings.Builder
+		for _, s := range slugs {
+			b.WriteString(strings.ReplaceAll(line, "SLUG", s))
+		}
+		return b.String()
+	}
+	allHeld := logged(hold, "act-a", "one-a")
+	for _, tc := range []struct {
+		name, events string
+		c            stepTestCase
+		want         []string
+	}{
+		{"all held", allHeld, stepTestCase{"buildable": "act-a one-a"}, []string{"gate", "only you can move the board now:",
+			"  held story: act-a, swarm.sh hold --release act-a lets it build",
+			"  held story: one-a, swarm.sh hold --release one-a lets it build"}},
+		{"all held, with a row of the user's", allHeld, stepTestCase{"buildable": "act-a one-a", "waiting": "  lead: l1"},
+			[]string{"gate", "only you can move the board now:", "  lead: l1"}},
+		{"the epic's released", allHeld + logged(release, "act-a"), stepTestCase{"buildable": "act-a one-a"},
+			[]string{"conduct act", "act-a is ready in the active epic act"}},
+		{"the one-off released", allHeld + logged(release, "one-a"), stepTestCase{"buildable": "act-a one-a"},
+			[]string{"story one-a", "one-a is ready and belongs to no epic"}},
+		{"one one-off held", logged(hold, "one-a"), stepTestCase{"buildable": "one-a one-b"},
+			[]string{"story one-b", "one-b is ready and belongs to no epic"}},
+		{"a held one-off started", allHeld, stepTestCase{"buildable": "act-a one-a", "started": "one-a"},
+			[]string{"resume one-a", "one-a has already started: wait for its agent, then review its PR"}},
+	} {
+		d := stepTestDeps(board, tc.c)
+		d.Held = FrontLeadHolds([]byte(tc.events))
+		res, err := Step(d)
+		if err != nil || !slices.Equal(res.Lines, tc.want) {
+			t.Errorf("%s: error %v, printed\n%s\nwant\n%s", tc.name, err, strings.Join(res.Lines, "\n"), strings.Join(tc.want, "\n"))
+		}
+	}
+}
