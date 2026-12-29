@@ -12,6 +12,8 @@ import (
 
 // linesDir holds one <case>.stub per case and expected.tsv, which record.sh wrote from the bash: one
 // row a case, <case> TAB <stdout> TAB <calls>, the last two Go-quoted without their quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/stacked/testdata/lines/record.sh
 const linesDir = "testdata/lines"
 
 // linesRoot stands for the case's root folder, which the repo folders sit in.

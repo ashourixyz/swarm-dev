@@ -13,6 +13,8 @@ import (
 
 // questionsDir holds one folder per case and expected.tsv, which record.sh wrote from the bash: one row
 // a case, <case> TAB <stdout>, the stdout Go-quoted without its quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/questionwaits/testdata/record.sh
 const questionsDir = "testdata"
 
 // questionsCases are the cases expected.tsv must hold, so a re-recording that drops one fails.

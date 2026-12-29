@@ -17,6 +17,8 @@ import (
 // linesDir holds one folder per case and expected.tsv, which record.sh wrote from the bash: one row a
 // case, <function> TAB <case> TAB <stdout> TAB <calls> TAB <restack files after>, the last three
 // Go-quoted without their quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/leadagents/testdata/lines/record.sh
 const linesDir = "testdata/lines"
 
 // The functions a row names, each the bash function its Go replaces.

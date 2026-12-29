@@ -18,6 +18,8 @@ func scopeTestLong(n int, c string) string { return strings.Repeat(c, n) }
 // with no epic and no decision; story cut, whose one decision is over 1,500 bytes with a 3-byte
 // character across byte 1,500; story many of epic big, whose decisions take past 2,000 bytes across
 // both files; and story orphan, whose epic file is gone.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/brief/testdata/checklist/record.sh
 func scopeTestBoard(t *testing.T) Input {
 	t.Helper()
 	p := t.TempDir() + "/proj"

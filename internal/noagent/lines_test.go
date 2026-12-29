@@ -17,6 +17,8 @@ import (
 // linesDir holds one folder per case, expected.tsv, starts and kinds, which record.sh wrote from the
 // bash: one row a case, <case> TAB <status> TAB <stdout> TAB <stderr> TAB <calls>, the last three
 // Go-quoted without their quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/noagent/testdata/lines/record.sh
 const linesDir = "testdata/lines"
 
 // linesPerReview is record.sh's STARTS_PER_REVIEW.

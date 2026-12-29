@@ -21,8 +21,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// buildTestData holds record.sh, its cases, the rows the bash gave for them and the git fixture both
+// buildTestData holds the cases of record.sh, the rows the bash gave for them and the git fixture both
 // sides run.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/reconcile/testdata/build/record.sh
 const buildTestData = "testdata/build/"
 
 // buildTestURL is the merged PR of every case, in the repo o/r.
@@ -232,7 +234,7 @@ func (r *buildRig) Run(ctx context.Context, args ...string) iface.GhResult {
 // item is the case's story file.
 func (r *buildRig) item() string { return r.d.FM.Board + "/stories/" + r.c.v["slug"] + ".md" }
 
-// run runs the case's rule and gives it as record.sh writes a row: the status, stdout and stderr.
+// run runs the case's rule and gives it as record.sh wrote a row: the status, stdout and stderr.
 func (r *buildRig) run() string {
 	status := "0"
 	truth := func(ok bool) {
@@ -305,7 +307,7 @@ func buildTestOwn(stderr string) string {
 func TestBuildRecorded(t *testing.T) {
 	cases, want := buildTestLines(t, "cases.tsv"), buildTestLines(t, "expected.tsv")
 	if len(cases) == 0 || len(cases) != len(want) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(want))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows", len(cases), len(want))
 	}
 	for i, line := range cases {
 		f := strings.Split(line, "\t")
