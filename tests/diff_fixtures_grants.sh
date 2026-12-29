@@ -11,8 +11,7 @@
 # costs: money story, and a board PR whose diff changes a costs: line) and the PRs no story lists.
 # fx_grants_body, last, runs the grants entry and the _reader pr-hld form on the tree's binary alone,
 # for tests/nopy_list.txt.
-# diff_fixtures_go_paths.sh keeps its own grants fixture (fx_go_paths_grants) on merge_fixture.sh's
-# project. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
+# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.
 # shellcheck disable=SC2034,SC2153 # diff_run.sh reads the FX_ settings, and sets ROOT and TREE
 

@@ -484,14 +484,14 @@ conduct	1	the agent's start failed after its own die line (start_agent's)	cmd/sw
 conduct	2	the frame's paths or limits cannot be read; says so	cmd/swarm/conduct.go:conductRun	none
 conduct	129	a HUP: as a TERM	cmd/swarm/conduct.go:conductCatch	none
 conduct	130	an INT, unless the run started with INT ignored (as bash starts the dispatch subshell), which it keeps ignored: as a TERM	cmd/swarm/conduct.go:conductCatch	none
-conduct	143	a TERM: the placeholder tab epic_workspace made, once made, is closed, every process under the run gets a TERM, and it ends at once, past a board-state write in flight (signals.go's signalsKeptStopContext and frameStopExit)	cmd/swarm/conduct.go:conductCatch	tests/diff_fixtures_conduct.sh:fx_conduct_term,cmd/swarm/conduct_test.go
+conduct	143	a TERM: the placeholder tab epic_workspace made, once made, is closed, every process under the run gets a TERM, and it ends at once, past a board-state write in flight (signals.go's signalsKeptStopContext and frameStopExit)	cmd/swarm/conduct.go:conductCatch	cmd/swarm/conduct_test.go
 config	0	printed the config or one key	cmd/swarm/config.go:configShow	tests/removed_test.sh
 config	1	the key asked for is not a known one; says which	cmd/swarm/config.go:configShow	none
 cost	0	prints that cost moved into flow's cost section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 dataset	0	dataset.jsonl was written, or no finished story left it as it was	cmd/swarm/dataset_cmd.go:datasetCmd	tests/dataset_test.sh
 dataset	1	extra argument, no agents log, outcomes failed or gh down; says why	internal/dataset/report.go:Report	tests/dataset_test.sh
-dialog	0	the story's dialog answer was logged	cmd/swarm/dialog.go:dialogRun	none
-dialog	1	bad slug, no such story, or result not accepted or dismissed	cmd/swarm/dialog.go:dialogRun	none
+dialog	0	the story's dialog answer was logged	cmd/swarm/dialog.go:dialogRun	cmd/swarm/dialog_test.go
+dialog	1	bad slug, no such story, or result not accepted or dismissed	cmd/swarm/dialog.go:dialogRun	cmd/swarm/dialog_test.go
 drop	0	the escalated story, or a fix-main story swarm.sh wrote that no build has started, was taken off the board	cmd/swarm/drop.go:runDrop	tests/pr_removes_story_test.sh tests/events_test.sh cmd/swarm/drop_test.go
 drop	1	missing or bad slug or reason, no such story, a story neither escalated nor an unstarted fix-main story, or its board PR failed; says why	internal/boarditem/boarditem.go:Drop	tests/events_test.sh cmd/swarm/drop_test.go
 drop	143	a TERM (129 a HUP, 130 an INT) stopped it: the git or gh call under way is killed with what it started, and every later one	cmd/swarm/refs.go:refsStopped	cmd/swarm/drop_test.go
