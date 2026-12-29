@@ -341,14 +341,14 @@ check "a mixed file is flagged in a quoted heredoc and a program in it, after a 
 rc=0; out="$(make -s -C "${REPO}" check LINT_FILES="${mixed}" 2>&1)" || rc=$?
 check "make check fails on it, naming the marker" \
   [ "${rc}|$(grep -c "^${mixed}:4: quote-in-comment: " <<< "${out}")|$(grep -c '# quote-in-comment: ok, <why>' <<< "${out}")" = "2|1|1" ]
-# make check with no LINT_FILES, in a copy of the repo's lint: a bin/lib/*.sh is read for a ' in a
+# make check with no LINT_FILES, in a copy of the repo's lint: bin/binary.sh is read for a ' in a
 # comment, and for nothing a test file is: its pipe into grep -q is code, not a finding.
-Q="${tmp}/quote_repo"; mkdir -p "${Q}/bin/lib" "${Q}/scripts" "${Q}/tests"
+Q="${tmp}/quote_repo"; mkdir -p "${Q}/bin" "${Q}/scripts" "${Q}/tests"
 cp "${REPO}/Makefile" "${Q}/"; cp "${LINT}" "${Q}/scripts/"; cp "${good}" "${Q}/tests/"
 # shellcheck disable=SC2016 # the planted file's text, written as it is
-printf '%s\n' 'ready() { swarm.sh next | grep -q ready; }' 'x="$(' "  # it's planted" '  date)"' > "${Q}/bin/lib/planted.sh"  # grep-q-pipe: ok, the fixture's text
+printf '%s\n' 'ready() { swarm.sh next | grep -q ready; }' 'x="$(' "  # it's planted" '  date)"' > "${Q}/bin/binary.sh"  # grep-q-pipe: ok, the fixture's text
 rc=0; out="$(make -s -C "${Q}" check 2>&1)" || rc=$?
-check "make check reads bin/lib/*.sh by default, for quote-in-comment alone" \
-  [ "${rc}|$(grep -c '^bin/lib/planted.sh:3: quote-in-comment: ' <<< "${out}")|$(grep -c ': grep-q-pipe: ' <<< "${out}")" = "2|1|0" ]
+check "make check reads bin/binary.sh by default, for quote-in-comment alone" \
+  [ "${rc}|$(grep -c '^bin/binary.sh:3: quote-in-comment: ' <<< "${out}")|$(grep -c ': grep-q-pipe: ' <<< "${out}")" = "2|1|0" ]
 
 [ "${fails}" -eq 0 ] || { echo "${fails} check(s) failed"; exit 1; }

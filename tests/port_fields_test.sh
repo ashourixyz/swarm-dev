@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # port_fields_test.sh — docs/port/fields.tsv names each board front-matter field the code reads, by file
 # kind, with the functions that read it (read_by). Each row needs at least one read_by entry that is
-# still a function in its file, under bin/, hooks/, cmd/ or internal/ (never a *_test.go, nor a file in
-# bin/lib, which bash-retired deletes), whose body names the field as a whole word: a bash `name() {`
-# or `name() (`, a Python `def name(` (or
+# still a function in its file, under bin/, hooks/, cmd/ or internal/ (never a *_test.go),
+# whose body names the field as a whole word: a bash `name() {` or `name() (`, a Python `def name(` (or
 # `<file>:__main__`, the file's `if __name__ == "__main__":` block), or a Go `func Name(` or method.
 # A Go body may name it through a constant or variable its package sets to the field's name
 # (`readyKeyUnasked = "unasked_plan"`), as the Go readers do.
@@ -36,7 +35,7 @@ check() { # <name> <want> <got>
 unread() {
   local d scan=()
   for d in bin hooks cmd internal; do [[ ! -d "$1/${d}" ]] || scan+=("${d}"); done
-  (cd "$1" && { find ${scan[@]+"${scan[@]}"} -type d \( -name __pycache__ -o -path bin/lib \) -prune -o -type f ! -name '*.pyc' ! -name '*_test.go' -print 2>/dev/null || true; } \
+  (cd "$1" && { find ${scan[@]+"${scan[@]}"} -type d -name __pycache__ -prune -o -type f ! -name '*.pyc' ! -name '*_test.go' -print 2>/dev/null || true; } \
     | python3 -I -c '
 import re, sys
 tsv, files = sys.argv[1], set(sys.stdin.read().split())
@@ -169,8 +168,6 @@ row "${p}" "bin/gone.sh:color_of bin/a.sh:color_of"
 check "one live reader is enough" "" "$(unread "${p}")"
 
 want="docs/port/fields.tsv: story field color: no read_by entry is a function whose body names it"
-mkdir -p "${p}/bin/lib"; cp "${p}/bin/a.sh" "${p}/bin/lib/a.sh"; row "${p}" "bin/lib/a.sh:color_of"
-check "a bin/lib function is no reader" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 row "${p}" "bin/a.sh:colour_of"
 check "a renamed reader fails, naming the tsv and the field" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 row "${p}" "bin/a.sh:old_reader"

@@ -64,7 +64,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         # shellcheck is preinstalled on GitHub's ubuntu runners.
         run: |
-          all=(bin/swarm.sh bin/binary.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh)
+          all=(bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh)
           if [ "${EVENT_NAME:-${GITHUB_EVENT_NAME:-}}" = pull_request ]; then
             changed=$(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD)
             files=()

@@ -17,14 +17,13 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
   A PR that adds a test which reaches inside adds its row in the same PR.
   A row stays when its test stops reaching, because the list is the record.
   A text row's `go_check` says what the Go check asserts once the bash it reads is gone.
-- [sites.tsv](sites.tsv) lists the inline Python sites that import a `bin/lib` helper, and the epic that rewrites each.
+- [sites.tsv](sites.tsv) lists the inline Python sites that import a Python helper `bin/lib` had, and the epic that rewrites each.
   Its test is [tests/port_sites_test.sh](../../tests/port_sites_test.sh).
   The test fails on a site with no row.
   A PR that adds an inline site adds its row.
 - [swarm-names.tsv](swarm-names.tsv) lists every `SWARM_` name that a file under `bin/`, `hooks/`, `cmd/` or `internal/` names.
   Its test is [tests/port_swarm_names_test.sh](../../tests/port_swarm_names_test.sh).
   The test fails on a name with no row, on a row no file names, and on a row whose files differ from the files that name it.
-  It skips `bin/lib/`, so a row may name a file there or not.
   A PR that adds a name adds its row.
   A PR that removes a name deletes its row, so the reviewer sees the name go.
 - [locks.tsv](locks.tsv) lists every place the code takes a lock.
@@ -39,7 +38,6 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
 - [fields.tsv](fields.tsv) lists the board front-matter fields the code reads, and the functions that read each.
   Its test is [tests/port_fields_test.sh](../../tests/port_fields_test.sh).
   The test fails on a row when none of its `read_by` functions still names the field.
-  A function in `bin/lib/` counts as no reader.
   A port that moves a reader points `read_by` at the new function.
   Rows stay as the record.
 - [exit-codes.tsv](exit-codes.tsv) lists the exit codes of each command, hook script and the gh shim, as of v0.31.3.
@@ -67,7 +65,7 @@ A name, lock, field or code that is in a list and not in the Go is a finding.
 
 ## The SWARM_ set is open
 
-Every `SWARM_*` variable in a session's environment reaches an agent (`bin/lib/agents.sh:430-502`).
+Every `SWARM_*` variable in a session's environment reaches an agent (`AGENT_PREFIXES` in `internal/agentenv/lists.txt`).
 So the set of names is open at runtime.
 swarm-names.tsv lists only the names the code mentions.
 
@@ -136,8 +134,9 @@ The processes that were under an entry with its own stop get a TERM once it has 
 
 ## Porting a helper
 
-A helper is a `bin/lib` program, such as a Python file, that a command's bash starts.
-`_require-trusted` set the pattern: it replaced the Python helper that `require_trusted` in `bin/lib/agents.sh` ran.
+A helper was a program in `bin/lib`, such as a Python file, that a command's bash started.
+None is left, since `bin/lib` is deleted; each was ported this way.
+`_require-trusted` set the pattern: it replaced the Python helper that bash's `require_trusted` ran.
 An inline Python site ports the same way: `_non-fix-cache` replaced the one in bash's `non_fix_cache`, before the patch gate itself moved to Go.
 The entry's name is `_` and the helper's file name with each `_` as `-`.
 A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes, and an empty file `tests/readonly/_<name>`.
@@ -152,35 +151,3 @@ The story lists every `tests/` file the PR changes in its touches before the bui
 tests/nopy_list.txt gains a line for each of the helper's fixtures.
 The story's allow entry names any output the Go drops, such as a Python traceback.
 The PR body carries the Python-to-Go map, the mutation table repeated on the Go, the diff-run result and the speed row.
-
-## The closed plumbing list
-
-Five bash functions keep a bash copy beside their Go counterpart until their last bash caller goes.
-They are `die`, `within`, `scaled`, `nap` and `json`.
-Nothing else may claim that leave.
-Each count below is lines at command position in `bin/swarm.sh`, `bin/lib/*.sh` and `hooks/*.sh` (14 files), taken at main 923cc02e, with an argument after the name.
-Comment lines are skipped.
-A word in a message, such as "within 5 s" in an error text, is not counted.
-A case arm's `)` counts as a command boundary only at the start of a line.
-A `=` counts only as an assignment, not as part of `==` or `!=`.
-Run this from the repo root, with the name in place of `within`:
-
-```bash
-perl -ne 'next if /^\s*#/; $n += () = /(?:^|\$\(|[|&;{(!]|^\s*(?:[^\s()"\x27]|"[^"]*")*\)|\b(?:then|do|else|if|while|until)\b|(?<![=!<>])=)\s*(?:\w+=(?:"[^"]*"|\S+)\s+)*within\s+\S/g; END { print "$n\n" }' bin/swarm.sh bin/lib/*.sh hooks/*.sh
-```
-
-- `die`: 535 call sites in 9 of 14 files.
-  Defined in `bin/swarm.sh`.
-- `within`: 90 call sites in 8 of 14 files.
-  Defined twice: `bin/lib/merge.sh` and `hooks/lead-stop.sh`, which takes a deadline, not a number of seconds.
-  A plain grep for `within` and an argument, skipping comment lines, gives 114 lines, because it also counts the word in messages.
-  The epic's 155 and the survey's 112 come from other greps and do not match 90.
-- `scaled`: 9 call sites in 4 of 14 files.
-  Defined in `bin/lib/agents.sh`.
-- `nap`: 12 call sites in 4 of 14 files.
-  Defined in `bin/lib/agents.sh`, as `sleep "$(scaled …)"`.
-- `json`: 80 call sites in 7 of 14 files.
-  Defined in `bin/swarm.sh`.
-  A call reads JSON on stdin and prints one Python expression of it.
-
-A new bash function that is not on this list goes with the Go port of its callers, not beside it.

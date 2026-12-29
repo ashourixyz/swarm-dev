@@ -1,10 +1,9 @@
 # shellcheck shell=bash
 # diff_fixtures_pr_words.sh — tests/diff_run.sh's body fixture for the binary's _pr-words entry
-# (cmd/swarm/pr_words.go), which bash's pr_words (bin/lib/lifecycle.sh) runs to split a story's prs: value
-# for review --head and upgrade. fx_pr_words_body runs the rule alone, on the values pr_words_cases records,
-# for tests/nopy_test.sh. Each tree runs its own pr_words, cut out of its bin/lib/lifecycle.sh, so the two
-# are compared on each value. A tree with the entry's marker (bin/ported/_pr-words) gets a binary_run that
-# runs its binary straight, never through swarm.sh, whose own start runs awk; the entry needs no frame.
+# (cmd/swarm/pr_words.go), which splits a story's prs: value for review --head and upgrade.
+# fx_pr_words_body runs the rule alone, on the values it records, for tests/nopy_test.sh. A tree with the
+# entry (tree_runs) runs its binary straight, never through swarm.sh; the entry needs no frame. An older tree
+# runs its own pr_words, cut out of its bin/lib/lifecycle.sh, so the two are compared on each value.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -26,16 +25,17 @@ while [[ $# -gt 0 ]]; do
 done
 echo "${done_line}"'
 
-# Each recorded value, through the tree's pr_words: one line over the binary, or an older tree's loop.
+# Each recorded value, through the tree's binary, or an older tree's pr_words.
 fx_pr_words_body() {
   local fn a=https://github.com/o/r/pull/1 b=https://github.com/o/r/pull/2 odd=https://GitHub.com/O/r/pull/007
   FX_CALLS=(); FX_EXPECT="${PR_WORDS_DONE}"
-  fn="$(sed -n -e '/^pr_words() {.*}$/p' -e '/^pr_words() {$/,/^}/p' "${TREE}/bin/lib/lifecycle.sh")"
-  [[ -n "${fn}" ]] || { echo "pr words body: no pr_words() in ${TREE}/bin/lib/lifecycle.sh" >&2; return 1; }
   if tree_runs "${TREE}" _pr-words; then
     FX_ENV=("PR_WORDS_BIN=$(config_bin)")
-    # shellcheck disable=SC2016 # the program expands PR_WORDS_BIN and $@
-    fn+=$'\n''binary_run() { "${PR_WORDS_BIN}" "$@"; }'
+    # shellcheck disable=SC2016 # the program expands PR_WORDS_BIN and $1
+    fn='pr_words() { PR_WORDS="$("${PR_WORDS_BIN}" _pr-words <<< "$1")"; }'
+  else
+    fn="$(sed -n -e '/^pr_words() {.*}$/p' -e '/^pr_words() {$/,/^}/p' "${TREE}/bin/lib/lifecycle.sh")"
+    [[ -n "${fn}" ]] || { echo "pr words body: no pr_words() in ${TREE}/bin/lib/lifecycle.sh" >&2; return 1; }
   fi
   FX_CMD=(bash -c "${fn}"$'\n'"${PR_WORDS_CHECK}" _ "${PR_WORDS_DONE}"
     "${a}" "${a}" "[${a}]" "${a}" "${a},${b}" "${a} ${b}" "${a} ${b}" "${a} ${b}" "${b}"$'\t'"${a}" "${b} ${a}"

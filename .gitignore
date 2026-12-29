@@ -9,7 +9,7 @@
 board/.obsidian/*
 !board/.obsidian/app.json
 
-# Python bytecode from bin/lib imports.
+# Python bytecode.
 __pycache__/
 
 # Go build outputs: go build ./... at the root writes ./swarm, scripts/build.sh writes dist/, and a git

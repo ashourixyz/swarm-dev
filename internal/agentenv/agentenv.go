@@ -1,7 +1,7 @@
 // Package agentenv holds the agents' environment lists: the variables every agent starts with, and
-// the two zsh files in its own ZDOTDIR. The lists live once, in lists.txt, which this package embeds
-// and bin/lib/agents.sh reads from disk when it is sourced. A protected package: it imports nothing of
-// the module but the other protected packages, internal/iface and internal/clock.
+// the two zsh files in its own ZDOTDIR. The lists live once, in lists.txt, which this package embeds.
+// A protected package: it imports nothing of the module but the other protected packages,
+// internal/iface and internal/clock.
 package agentenv
 
 import (
@@ -39,7 +39,7 @@ var agentenvKeys = []string{"AGENT_ENV", "AGENT_PREFIXES", "AGENT_SET", "HERDR_P
 // agentenvNames is a list's value: variable names, or prefixes of them, one space between each.
 var agentenvNames = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*( [A-Za-z_][A-Za-z0-9_]*)*$`)
 
-// agentenvParse reads text as lists.txt, skipping # lines and blank lines, as bin/lib/agents.sh does.
+// agentenvParse reads text as lists.txt, skipping # lines and blank lines.
 func agentenvParse(text string) (Lists, error) {
 	got := map[string]string{}
 	for i, line := range strings.Split(text, "\n") {

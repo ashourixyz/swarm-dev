@@ -1,6 +1,6 @@
 # The agents' environment lists: one NAME=value line each, the value as written to the line's end.
-# bin/lib/agents.sh reads this file when it is sourced, and internal/agentenv embeds it (Load), so each
-# list has this one copy. Both readers skip # lines and blank lines, and stop on a key missing, doubled,
+# internal/agentenv embeds this file (Load), so each list has this one copy.
+# Load skips # lines and blank lines, and stops on a key missing, doubled,
 # empty or unknown, or a list (all but the two ZDOT_ lines) that is not names with one space between each.
 # AGENT_ENV: the variables every agent starts with, each with swarm.sh's value when it has one.
 # AGENT_PREFIXES: a variable whose name starts with one of these reaches every agent too.

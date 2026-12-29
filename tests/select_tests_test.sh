@@ -2,7 +2,7 @@
 # select_tests_test.sh — scripts/select-tests.sh on a fixture git repo that carries the real
 # scripts/test-map.tsv and a stand-in for every test file that map names (read from it, so a new row needs no edit here): each named path's change selects the test that names it
 # plus its row's floor and no other, a doc adds the doc floor, scripts/test.sh, the Makefile,
-# bin/swarm.sh and bin/lib/ select every test, a test selects itself, a board story nothing, a board README its
+# bin/swarm.sh and bin/binary.sh select every test, a test selects itself, a board story nothing, a board README its
 # template test, and a rename both paths' tests; committed, staged, unstaged and untracked changes
 # all count, and a test adds the four tests that read every test file. Any doubt selects every test: a path no row matches, a `named` path no test names (the
 # selector's own test, whose fixture names real paths, never counts as naming one), no origin/main.
@@ -57,8 +57,8 @@ SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_sites_test.sh t
 RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
 TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh)
 git init -q -b main "${G}"
-mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
-for f in bin/swarm.sh bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+mkdir -p "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/swarm.sh bin/binary.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
   hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
 cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
 # A stand-in for every test file the real map names, read from the map itself, so a row added to
@@ -112,7 +112,7 @@ check "the gh shim selects the shell-scan and removed-name floor and the test th
   "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
 check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
 check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
-for f in bin/swarm.sh bin/lib/x.sh; do
+for f in bin/swarm.sh bin/binary.sh; do
   check "${f} selects every test, and says its row maps it to all" \
     "$(sel "echo 1 >> ${f}; ${commit}")|$( (cd "${G}" && { bash "${SEL}" > /dev/null; } 2>&1) | sed 's/tsv:[0-9]*/tsv:N/')" \
     "${ALL}|select-tests: every test: ${f}: scripts/test-map.tsv:N maps it to all"
