@@ -616,6 +616,7 @@ It starts no process in a slice where herdr gives no word, and each read it make
 Those reads are Claude Code's session file (busy), the pane's record (changed under `stall_minutes` ago), the pane's screen (no usage limit) and, on `wait --stall`, the story still on the board and the builder's age under `stall_minutes`.
 herdr's `agent.get` must also still name the agent in its pane.
 On `wait --idle`, the session log must also not end the turn.
+On `wait --stall`, it must not end the turn on a question.
 At the end of any other slice `wait` reads the session and runs its checks as before.
 The binary reads the pane's screen each slice and keeps the pane's clock by the same checksum `wait` keeps.
 When `wait` then reads that same screen, it takes the binary's time for the pane's last change, so a change the binary saw, even one changed back, is not timed from the slice that handed back.
@@ -738,6 +739,13 @@ It exits 6 with `ended: its story <slug> has left the board` once the story file
 It reads these once more when the session settles idle, waiting or gone, since an agent is retired only once its turn is over, so a retired agent exits 6 there too.
 It prints herdr's `done` or `idle` and exits 0 when the agent's turn is over with nothing live, as a conductor's `wait --idle` reads it, even while Claude Code still reads the session as busy.
 When herdr gives no list, the wait goes on.
+`wait --stall` also prints `idle` and exits 0 when the agent's turn ended on a question, even while a background shell of its own keeps the session busy.
+It then names the agent on stderr: `swarm: <agent>: its turn ended on a question, though its session still reads busy; read its last message`.
+It reads the last message in the session log, and herdr's word for the agent does not count.
+The message asks a question when a sentence in it ends in a question mark, outside code and quoted lines.
+An agent that ended its turn to wait on its own background task says so and asks nothing, so the wait holds as before.
+A question put with no question mark is not seen, so the wait holds on it too.
+With `--idle` as well, any ended turn ends the wait, so it prints `idle` with no such line.
 Only one `wait --stall` on an agent runs from one pane at a time.
 A second one, from the pane that started the first, exits 7 at once with `already waiting: a wait --stall on <agent> from this pane already runs as pid <pid>; act on its line when it ends`.
 Each wait holds its claim in `.swarm/stall-waits/<agent>@<pane>`, which it removes as it exits.
