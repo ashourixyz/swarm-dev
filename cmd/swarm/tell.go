@@ -61,7 +61,6 @@ const (
 	tellStartBackoff = 3
 	// tellRandom is bash's $RANDOM range.
 	tellRandom = 32768
-	tellNoLog  = "/dev/null" // where a check's output goes
 	tellTemp   = "swarm-tell.*"
 	tellOutage = "outage"
 )
@@ -350,10 +349,10 @@ func (w *tellWire) queueDeps() tellqueue.Deps {
 
 // startCheck starts the check command, which looks a minute or more from now, with args after waitArgs, and
 // gives its pid. It outlives this tell's pane, process group and folder: it runs in a session of its own
-// from the project's root (bridgeOrphan). A merge tells after its story's worktree is removed, and from a
+// from the project's root. A TERM, HUP or INT that ends this command still ends it (signals.go's frameStop). A merge tells after its story's worktree is removed, and from a
 // removed folder claude agents fails, so a check left there would read every agent unknown and send nothing.
 func (w *tellWire) startCheck(command string, args ...string) (int, error) {
-	return w.c.bridgeOrphan(tellNoLog, w.c.frame.project, command, append(w.waitArgs(), args...)...)
+	return w.c.bridgeStart(bridgeDetach{session: true, dir: w.c.frame.project}, command, append(w.waitArgs(), args...)...)
 }
 
 // waitArgs is --herdr-wait <secs> when the tell has it, for the starts that take it.

@@ -125,7 +125,7 @@ stdin, stdout, stderr and the exit code pass through unchanged.
 The bridge's bounded form (`bridgeWithin`) starts bash in a process group of its own through `signals.go`, and kills that group when its deadline passes.
 `signals.go` also holds upgrade's group end (`signalsEndGroup`, which `bridgeWithin` uses too) and the group join and TERM catch of its guard, `_upgrade-guard` (`upgrade_guard.go`).
 The bridge's detached start (`bridgeStart`) can start bash in a session of its own through `signals.go`, with its output in a file the store opens.
-`bridgeOrphan` starts the waiter that closes a finished pane, and the checks a tell leaves for a note or a queued tell, through an `sh` that exits at once, so that none of them is a child of the command that started it.
+`bridgeOrphan` starts the waiter that closes a finished pane, through an `sh` that exits at once, so that the waiter is no child of the command that started it.
 wait --lead's loop gets USR1, TERM, INT and HUP from `signals.go`'s `leadSignals`, which leaves INT or HUP ignored when the run started with it ignored, and `leadQuiet` ignores all four once the run has said why it ends.
 upgrade's stops come from `signals.go`'s `upgradeSignals`, which sends every TERM, INT and HUP the run did not start with ignored, and its worker starts under `workerStartSignals`, with INT at its default and HUP and QUIT ignored, as the python3 start left them.
 `mainLogged` runs each logged command under `signals.go`'s `frameStop`, which writes the `interrupted` line on a TERM, HUP or INT: an entry whose catch goes through `frameStopCatch` gets each signal from it and stops itself, and any other ends with the processes under it, after any write that `ignoreStops` or `holdStops` covers.

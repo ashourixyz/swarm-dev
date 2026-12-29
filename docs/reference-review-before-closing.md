@@ -397,6 +397,7 @@ answered without reading the inbox, is sent once more.
 
 - The check runs in a session of its own, from the project's main checkout.
 - So it outlives the command that left the note, that command's pane, and the worktree the command ran in, which a merge removes.
+- A signal that ends that command while it still runs ends the check with it.
 - It does not outlive a restart of the machine: a note left over 3 minutes after the check began starts another.
 
 A prompt that fails is warned of and its time

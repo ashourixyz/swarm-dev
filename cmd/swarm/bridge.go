@@ -24,9 +24,9 @@ import (
 // main sets it before the entry runs (mainGhEnv), so the nested call logs its gh calls under the same via
 // and knows it is nested. stdin, stdout and stderr are the call's own, and the exit code is the nested call's.
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
-// (bridgeWith, bridgeLast), detached from its pane and process group (bridgeOrphan), and as a child the
-// caller polls and waits on (bridgeChild). The waiter that closes a finished pane starts through
-// bridgeOrphan too, and wait --lead's detached starts go through bridgeStart.
+// (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
+// and waits on (bridgeChild). wait --lead's detached starts go through bridgeStart too. The waiter
+// that closes a finished pane starts through bridgeOrphan.
 //
 // This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile).
 
@@ -269,8 +269,8 @@ func bridgeExited(pid int) (int, bool) {
 // catch of them.
 const bridgeNohup = `trap '' HUP INT QUIT; exec "$@"`
 
-// bridgeStart starts `bash <home>/bin/swarm.sh <command> <args>` detached,
-// with d's file and session as main_red_fix's and review_restart's `nohup
+// bridgeStart starts `bash <home>/bin/swarm.sh <command> <args>` detached, as the checks a tell leaves
+// start (tell.go's startCheck), and with d's file and session as main_red_fix's and review_restart's `nohup
 // python3 ... os.setsid()` starts do (bin/lib/lifecycle.sh). It is wired as bridgeWire wires a run, with
 // stdin on /dev/null, and not waited on. command is any swarm.sh command word, such as
 // tell or review-agent; a run's own variables come through bridgeWith. The store opens
@@ -349,8 +349,7 @@ func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int,
 const bridgeOrphanForm = `trap '' HUP INT QUIT; log=$1; shift; "$@" > "$log" 2>&1 & echo "$!"`
 
 // bridgeOrphan starts `bash <home>/bin/swarm.sh <command> <args>` detached in folder dir, as
-// close_when_idle's `nohup python3 ... os.setsid()` start did (bin/lib/lifecycle.sh), for the close waiter
-// and the checks a tell leaves (tell.go's startCheck): in a session apart
+// close_when_idle's `nohup python3 ... os.setsid()` start did (bin/lib/lifecycle.sh): in a session apart
 // from this process's, HUP, INT and QUIT ignored, stdin on /dev/null and log emptied and given both its
 // streams. It gives the run's pid. The run is no child of this process, where bridgeStart's is: the sh
 // that forks it exits at once, as the swarm.sh that ran close_when_idle did. So the TERM frameStop
