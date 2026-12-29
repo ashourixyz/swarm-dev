@@ -36,3 +36,5 @@ depends_on: []
 **Your part:** agree the survey's list, and say yes to any change to the required checks.
 
 **Planned in two steps (2026-12-29):** the user asked for this plan and said yes to starting with the survey. Only the surveys and the user's reading of them (agree-leftovers-list) are planned now. The deletion stories are planned from the agreed list, since nobody can size them before it.
+
+**The port tools' list is agreed (2026-12-29).** The lead put docs/port-leftovers/tools.tsv to the user as 399 files, about 71,000 lines, plus the few that only support them. The question was: "Do you agree to deleting these 399 leftover port files, plus the few that only support them, from swarm-dev in seven PRs, including the comparison run, with the speed run kept?" The user answered "yes". The user was told that nothing then compares one release with the next, and that a small lint check takes over from the no-Python tests. The bash tests' own list is not part of this yes: agree-leftovers-list asks for it.
