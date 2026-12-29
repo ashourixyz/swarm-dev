@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gh_cache_test.sh — flow caches finished GitHub records (bin/lib/gh_cache.py) against a gh stub
+# gh_cache_test.sh — flow caches finished GitHub records (internal/ghcache) against a gh stub
 # that logs each call. Stories a to e were built 6 days ago. a's PR 1 merged 5 days ago; its run 11
 # went green on a rerun of a red attempt (whose log names a FAIL line). b's PR 2 is open. c's PR 3
 # merged 4 days ago, but its run 31, created 2 days ago, is still running until the stub's done file

@@ -182,7 +182,7 @@ now="$(flow --since "${week}" | ci)"
 check "the last 7 days against the 7 before: 11.5 min, test slowest at 9.0, against 13.0 and 10.0, so -1.5" \
   "${now}" "${H}"$'\n2\t3\t19.0\t0.00\t0\n'"${T}"$'\no/r\t2\t11.5\ttest\t9.0\t1\t13.0\ttest\t10.0\t-1.5'
 
-# SWARM_DASH_NOW fixes flow's day (bin/lib/clock.py): at noon 3 days back, the last 7 days run from 6
+# SWARM_DASH_NOW fixes flow's day (internal/clock): at noon 3 days back, the last 7 days run from 6
 # days before that to that day, which holds f's two builds and g's but not e's today, and the 7 days
 # before hold no PR, so the row has no change. The Go section's window, with no end, would hold e.
 pinned="$(python3 -c 'import datetime as d, sys; print(int(d.datetime.combine(d.date.fromisoformat(sys.argv[1]), d.time(12)).timestamp()))' "$(ago 3)")"

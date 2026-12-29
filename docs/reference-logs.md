@@ -242,9 +242,10 @@ then any trailing spaces. That way the first separator in the field is always wh
 and an outcome that ends in one is written without it. Fields are separated by spaces. A key is
 lowercase letters and `_`. A value is not empty and holds no whitespace.
 A pair that breaks these rules is left out, with a warning on stderr, and the line is still written
-with the valid pairs. Readers strip the tail with `Outcome` in `internal/eventsoutcome`, and `Fields`
-there returns the fields. Rows written before the tail existed have none, and `Outcome` returns their
-outcome unchanged.
+with the valid pairs. Readers strip the tail with `Outcome(row)` in `internal/eventsoutcome`
+(`Fields(row)` there returns the fields as a map) or with the awk function `outcome(s)` in
+`EVENT_OUTCOME_AWK`. Rows written before the tail existed have none, and both return their outcome
+unchanged.
 
 **The run-times log.** Each `status` and `next` run appends one row to
 `.swarm/run-times.tsv`: when it started (UTC), the command, the seconds it took (to the millisecond)

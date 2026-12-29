@@ -14,7 +14,7 @@ const timePath = "time"
 // and the functions that build a time or a zone from values, none of which reads the clock. A name
 // not here fails, called or only passed, so a name Go adds to time later fails until someone lists
 // it. LoadLocation is left off, as it reads the zone files. A context deadline is not a read: it
-// runs on the real clock, as bin/lib/clock.py leaves time.time() to deadlines.
+// runs on the real clock, as bin/lib/clock.py left time.time() to deadlines.
 var allowedTime = []string{
 	// The types.
 	"Duration", "Location", "Month", "ParseError", "Time", "Weekday",

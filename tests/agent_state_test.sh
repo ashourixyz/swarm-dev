@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# agent_state_test.sh — structural: the two shell files that stay, bin/swarm.sh and bin/binary.sh, never
-# read herdr's agent_status and pipe no `herdr agent read ... |` to scrape a pane, so a Claude agent's
-# state always comes from its session. internal/layers' agent status check holds the same rule over the
-# Go, with the places that may read it and the one that may ask for a state with no session. tidy --yes,
-# which closes retired panes no session reports, is also run below: its pane-closed lines. Run on another
-# copy with `bash tests/agent_state_test.sh <swarm.sh>`.
+# agent_state_test.sh — structural: herdr's agent_status is read only where the agent-state epic
+# allows, so a Claude agent's state always comes from its session (tidy --yes, which closes retired
+# panes no session reports, is also run below: its pane-closed lines). An awk walk over swarm.sh,
+# binary.sh and bin/lib/*.sh tracks the enclosing bash function;
+# every non-comment line naming
+# agent_status must sit in an allowlisted place. Also: agent_state is never called without a session,
+# and no `herdr agent read ... |` pipeline scrapes a pane. Run on another file with
+# `bash tests/agent_state_test.sh <swarm.sh>`.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -14,7 +16,7 @@ trap 'rm -rf "${iso}"' EXIT
 export CLAUDE_CONFIG_DIR="${iso}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 
 SWARM="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh}"
-WRAPPERS=("${SWARM}" "$(dirname "${SWARM}")/binary.sh")
+LIB="$(dirname "${SWARM}")/lib"
 fails=0
 
 check() { # <name> <test...>
@@ -22,28 +24,61 @@ check() { # <name> <test...>
   if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi
 }
 
-# walk — one line per violation, comment lines aside: "<file>:<line>: <what>". A command continued with
-# \ is checked whole, on its last line. It ends with "walked <n>", the files it read.
+# The bash functions that may read agent_status, each with its reason.
+ALLOWED="
+deliver_prompt  the taken-up gate: herdr's working or blocked after a prompt, for any agent (out of the epic's scope; the binary's _deliver-prompt, internal/prompt's Deliver)
+agent_field     the definition: the one reader of herdr's agent list
+list_field      agent_field's reader, for a caller that reads herdr's list once and must tell a failed read from a gone agent
+"
+# Allowed anywhere, with no list entry:
+#   `-z "$(agent_field <name> agent_status any)"`, or list_field's on a list already read
+#   (`-z "$(list_field <name> agent_status any <<< "${list}")"`) — a name check: does any agent hold
+#   the name. Any other use of the `any` form reads herdr's status.
+
+# walk — one line per violation: "<file>:<line>: <function>: <what>".
 walk() {
-  awk '
-    FNR == 1 { files++ }
-    /^[ \t]*#/ { next }
-    /agent_status/ { print FILENAME ":" FNR ": reads agent_status" }
-    { cmd = cmd " " $0 }
-    !/\\$/ {
-      if (cmd ~ /herdr agent read[^|]*\|([^|]|$)/) print FILENAME ":" FNR ": pipes herdr agent read"
-      cmd = ""
+  awk -v allowed="$(awk 'NF {print $1}' <<< "${ALLOWED}" | tr '\n' ' ')" '
+    BEGIN { n = split(allowed, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1 }
+    # no_session(line) — the line calls agent_state with fewer than three arguments, or a None third.
+    function no_session(line,   args, f) {
+      if (!match(line, /agent_state\(/)) return 0
+      args = substr(line, RSTART + RLENGTH)
+      while (gsub(/\([^()]*\)/, "", args)) {}
+      args = substr(args, 1, index(args ")", ")") - 1)
+      return split(args, f, ",") < 3 || f[3] ~ /^ *(s *= *)?None *$/
     }
-    END { print "walked " files }
-  ' "${WRAPPERS[@]}"
+    FNR == 1 { fn = "" }
+    match($0, /^[A-Za-z0-9_]+\(\) *\{/) { fn = substr($0, 1, index($0, "(") - 1); one = ($0 ~ /\}[ \t]*(#.*)?$/) }
+    {
+      where = fn
+      if ($0 !~ /^[ \t]*#/) {
+        l = $0; gsub(/-z "\$\((agent_field|list_field) "[^"]*" agent_status any( <<< "\$[^"]*")?\)"/, "", l)
+        if (l ~ /agent_status/ && !ok[fn])
+          print FILENAME ":" FNR ": " where ": reads agent_status"
+        if ($0 !~ /^def / && no_session($0))
+          print FILENAME ":" FNR ": " where ": calls agent_state with no session"
+        cmd = cmd " " $0 # a command continued with \ is checked whole, on its last line
+        if ($0 !~ /\\$/) {
+          if (cmd ~ /herdr agent read[^|]*\|([^|]|$)/) print FILENAME ":" FNR ": " where ": pipes herdr agent read"
+          cmd = ""
+        }
+      }
+    }
+    one { fn = ""; one = 0 }
+    /^\}/ { fn = "" }
+  ' "${SWARM}" "${LIB}/../binary.sh" "${LIB}"/*.sh
 }
 
 out="$(walk)"
-[[ "${out}" == "walked 2" ]] || printf '%s\n' "${out}"
+[[ -z "${out}" ]] || printf '%s\n' "${out}"
 none() { ! grep -q "$1" <<< "${out}"; }
-check "bin/swarm.sh and bin/binary.sh were both read" test "$(tail -1 <<< "${out}")" = "walked 2"
-check "agent_status is read in neither" none ': reads agent_status$'
+check "agent_status is read only in allowlisted places" none ': reads agent_status$'
+check "agent_state is never called with no session" none ': calls agent_state with no session$'
 check "no herdr agent read output is piped" none ': pipes herdr agent read$'
+# The walk is only as good as its anchors: each allowlisted place must exist, or a rename would pass.
+while read -r fn _; do
+  [[ -z "${fn}" ]] || check "allowlisted ${fn} is defined" grep -Eq "^${fn}\(\) *\{" "${SWARM}" "${LIB}"/*.sh
+done <<< "${ALLOWED}"
 
 # --- tidy --yes: one pane-closed line per pane it closes, its target the retired
 # agent's name, with pane= and agent_fields' slug= and role= (a -done name reads the name before it).

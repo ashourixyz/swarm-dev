@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """scripts/lint [file...] — the repo's lints: vacuous-test, grep-q-pipe and quote-in-comment over shell
-test files, quote-in-comment alone over bin/'s shell files, and python-clock over Python files
-(tests/*.sh, bin/swarm.sh, bin/binary.sh, bin/lib/*.sh, bin/gh-shim/gh and bin/lib/*.py by default; a file ending in
-.py gets python-clock, another file under this repo's bin/ quote-in-comment, any other the three shell
-lints); make check runs it. It prints file:line: and the problem for each finding, and exits 1 when
-there is one.
+test files, and quote-in-comment alone over bin/'s shell files (tests/*.sh, bin/swarm.sh, bin/binary.sh,
+bin/lib/*.sh and bin/gh-shim/gh by default; a file under this repo's bin/ gets quote-in-comment, any
+other the three lints); make check runs it. It prints file:line: and the problem for each finding, and
+exits 1 when there is one.
 
 vacuous-test: JSON a test feeds to a hook or helper must parse, or the code it meant to exercise never
 runs and the test passes anyway (#515: a stray \\} in a hook input). Each quoted shell word and each
@@ -41,14 +40,7 @@ is read too, for a $( ) in a default; a here-string, and a << in $(( )) or (( ))
 quoted heredoc's body is read as shell of its own, as grep-q-pipe reads it, since a stub's is (the gh
 shim's perl -e of PR 1600 is one); an unquoted one only for its $( ) and ${ }, which bash runs. A
 comment that must keep its ' says so at its line's end, e.g. "# quote-in-comment: ok, the fixture
-reads it", and a heredoc that is data (a fixture, an awk or Python program) says so on its << line.
-
-python-clock: bin/lib's Python reads now and today only through bin/lib/clock.py, which SWARM_DASH_NOW
-fixes, so a test can pin the day (#854, #586: a helper's own date.today() moved a CI week
-when a run crossed midnight). A date.today(), datetime.today(), datetime.now() or datetime.utcnow()
-anywhere else is a finding, called or not, under any name an import gives datetime, date or the
-datetime class. time.time() is not one: deadlines and ages run on the real clock."""
-import ast
+reads it", and a heredoc that is data (a fixture, an awk or Python program) says so on its << line."""
 import glob
 import json
 import os
@@ -60,9 +52,8 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir)
 PIPE_OK_MARK = "grep-q-pipe: ok"
 QUOTE_OK_MARK = "quote-in-comment: ok"
 BIN = os.path.realpath(os.path.join(REPO, "bin"))
-# What the lint reads with no file named: the tests, bin/'s shell files and bin/lib's Python.
-DEFAULT_FILES = (("tests", "*.sh"), ("bin", "swarm.sh"), ("bin", "binary.sh"), ("bin", "lib", "*.sh"), ("bin", "gh-shim", "gh"),
-                 ("bin", "lib", "*.py"))
+# What the lint reads with no file named: the tests and bin/'s shell files.
+DEFAULT_FILES = (("tests", "*.sh"), ("bin", "swarm.sh"), ("bin", "binary.sh"), ("bin", "lib", "*.sh"), ("bin", "gh-shim", "gh"))
 SUBSTITUTIONS = ("$(", "<(")   # <( stands for >( too
 UNQUOTED_BODY = "<<"   # the frame of an unquoted heredoc body, whose $( ) and ${ } bash expands
 # A comment in a program's line: a # at the line's start or after a blank, a ; or the program's opening '.
@@ -702,62 +693,6 @@ def lint_file(path):
     return out + grep_q_pipes(path, text) + quote_comment_findings(path, text)
 
 
-CLOCK_HELPER = os.path.join(REPO, "bin", "lib", "clock.py")
-CLOCK_READS = ("today", "now", "utcnow")   # each a real-clock read on datetime.date or datetime.datetime
-CLOCK_CLASSES = ("datetime.date", "datetime.datetime", "date", "datetime")   # the last two: a name no import binds
-
-
-def clock_aliases(tree):
-    """What each name an import binds can stand for: `import datetime as dt` adds datetime to dt's,
-    `from datetime import date as d` adds datetime.date to d's, `from other import date` other.date to
-    date's. A name keeps every meaning any scope's import gives it, so a function's own import cannot
-    hide the module's."""
-    names = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for a in node.names:
-                names.setdefault(a.asname or a.name.partition(".")[0], set()).add(a.name if a.asname else a.name.partition(".")[0])
-        elif isinstance(node, ast.ImportFrom):
-            for a in node.names:
-                names.setdefault(a.asname or a.name, set()).add(f"{node.module or ''}.{a.name}")
-    return names
-
-
-def dotted(node):
-    """a.b.c for a chain of attributes on a name, else None."""
-    parts = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    if not isinstance(node, ast.Name):
-        return None
-    return ".".join([node.id] + parts[::-1])
-
-
-def lint_python(path):
-    """The python-clock findings in one Python file, each 'path:line: message'; none in the clock helper."""
-    if os.path.realpath(path) == os.path.realpath(CLOCK_HELPER):
-        return []
-    with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read()
-    try:
-        tree = ast.parse(text, path)
-    except SyntaxError as e:
-        return [f"{path}:{e.lineno}: python-clock: cannot parse it ({e.msg}), so its clock reads are unchecked"]
-    names, out = clock_aliases(tree), []
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Attribute) and node.attr in CLOCK_READS):
-            continue
-        cls = dotted(node.value)
-        if cls is None:
-            continue
-        head, _, rest = cls.partition(".")
-        if any(".".join(filter(None, [m, rest])) in CLOCK_CLASSES for m in names.get(head, {head})):
-            out.append(f"{path}:{node.lineno}: python-clock: {cls}.{node.attr} reads the real clock; use clock.now(),"
-                       f" clock.today() or clock.utc_now() (bin/lib/clock.py), which SWARM_DASH_NOW fixes")
-    return sorted(out, key=lambda f: int(f.split(":")[1]))
-
-
 def lint_code(path):
     """The quote-in-comment findings in one of bin/'s shell files, the only shell lint code gets: the
     other two are about what a test feeds and pipes."""
@@ -766,9 +701,7 @@ def lint_code(path):
 
 
 def lint_one(path):
-    """The findings in one file, by its kind: Python, a shell file under this repo's bin/, or a test's."""
-    if path.endswith(".py"):
-        return lint_python(path)
+    """The findings in one file, by its kind: a shell file under this repo's bin/, or a test's."""
     if os.path.realpath(path).startswith(BIN + os.sep):
         return lint_code(path)
     return lint_file(path)
@@ -780,7 +713,7 @@ def main(argv):
     for f in findings:
         print(f)
     if findings:
-        # Each shell lint's way out, when it has a finding; python-clock's line says its own fix.
+        # Each lint's way out, when it has a finding.
         hints = []
         if any(f": {k}: " in f for f in findings for k in ("vacuous-test", "grep-q-pipe")):
             hints.append(f"a word that is not JSON on purpose says so in a comment on its line: # {OK_MARK}, <why>;"

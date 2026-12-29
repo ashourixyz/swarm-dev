@@ -471,7 +471,7 @@ The sites:
 Checked at this head.
 `bin/binary.sh:188` is REST already and is not counted.
 
-No other bash or Python that a command runs reads GitHub.
+No other bash or Python read is left.
 
 #### The weighing
 

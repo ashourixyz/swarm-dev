@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// nowVar pins Now, Today and UTCNow to an instant in epoch seconds, as it pins bin/lib/clock.py.
+// nowVar pins Now, Today and UTCNow to an instant in epoch seconds, as it pinned bin/lib/clock.py.
 const nowVar = "SWARM_DASH_NOW"
 
 // scaleVar multiplies the fixed sleeps, as it does for bin/lib/agents.sh's scaled and nap.
