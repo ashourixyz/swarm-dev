@@ -153,3 +153,16 @@ What the wait prints, its exit code and the files it writes are the same in thes
  herdr agent wait w:7 --timeout \<ms\>
 +herdr agent list
 ```
+
+## wait_body calls:fg
+
+```diff
+ gh pr list -R https://github.com/o/r --head story/s --state all --json state -q \[.\[\]\ \|\ select\(.state\ \!=\ \"CLOSED\"\)\]\ \|\ length
+ herdr agent list
++herdr agent list
+```
+
+```diff
+ herdr agent wait w:7 --timeout \<ms\>
++herdr agent list
+```
