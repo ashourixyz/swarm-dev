@@ -87,9 +87,13 @@ one-repo epic; the review in step 3 is where the plan's bugs turn up.
 `touches` entries are `file:part`, the part starting with the function or section name the story changes. Write a bare file only when the story changes the whole file: a bare file clashes only with the same bare file, so a bare file hides a clash with a story that names a part.
 `repo` is the repo the story changes, by its directory name in `swarm.sh config repos_dir`; leave it
 empty for the project's own repo. It is required when the project is not a git repo.
-A story changes one repo: when the change spans two (a template repo and an app rendered from it), write one story per repo, since `board-pr open` refuses a story whose `repo` and `touches` name two repos.
+An agent's story changes one repo: when the change spans two (a template repo and an app rendered from it), write one story per repo, since `board-pr open` refuses a story whose `repo` and `touches` name two repos.
+Do not split a plan further than the work. Fold these shapes, and name each fold under `contradictions`:
+- The same steps repeated for each item (a namespace, an app, an account) are one story that runs them in order and stops at the first failure, unless the items need separate merges or approvals. The one-repo rule and the size cap below still hold for an agent's story.
+- One small change in many repos that one tool run makes is one `kind: lead` story whose run opens the PRs. Its `repo` and `touches` name only the repo the tool runs from, and its scope lists the others.
+- A step the survey found already done is no story.
 `estimate_lines` is the lead's guess at the PR's size; `easy` is true when it is under about 100 lines, adds no new command and no shared helper in `bin/swarm.sh`. A story is capped at one new command or one changed behaviour and about 300 lines; split a bigger one. A story that adds detection logic (a new alert, check or classifier) and runs over about 200 lines is split before the board PR.
-One agent story is one PR (a `lead` story may end with no PR, for example an approval); `done_when` must be able to fail; `kind` is code | docs | chore |
+One agent story is one PR (a `lead` story may end with no PR, for example an approval, or with one in each repo its run changes); `done_when` must be able to fail; `kind` is code | docs | chore |
 lead (real cloud, credentials, or a step by the user, marked **You:**), by swarm-dev
 `docs/method.md` § Who does what; every step in the epic's **Your part** is in a `lead` story,
 and a merge is never a story of its own; `risk: high` only for real-cloud, teardown,
@@ -124,14 +128,15 @@ tell you which of the two broke something, and cannot be rolled back one half at
   A story's **Done when** names only what the builder's session can show, never something only the conductor or a merge can.
   It also answers one question for the whole plan: what is the smallest set of stories that meets the epic's **Done when**?
   It names each story, `lead` step or decision the plan adds beyond that as a finding of kind `over-built`, with what it would drop.
+  It reports each shape step 2 folds that the plan still splits, and each story that is only a merge, as a finding of kind `over-split`, with the count of stories the fold would save.
   The lead adopts or declines each as with any finding.
   Under 250 words for the whole-plan part, plus one short line for each story that has a problem.
   Output `{findings:[...], stories:[{slug, why}]}`.
   A story moved to `risk: high` in review (by the critic or this session) gets its `skeptic-<slug>` before the report, within the cap of five.
 
 **The size line comes first in the report.**
-It gives the plan's summed `estimate_lines` beside the epic's own stated size ("no size stated" when the epic gives none).
-When the sum is more than twice the stated size, the line says so in plain words, so the lead can split the epic or tell the user.
+It gives the count of stories and the plan's summed `estimate_lines`, beside the epic's own stated size ("no size stated" when the epic gives none).
+When the summed lines are more than twice the stated size, the line says so in plain words, so the lead can split the epic or tell the user.
 
 **Then report**, after the size line, in this order: which stories had a skeptic (or "no skeptic: no `risk: high` story"); refuted stories and why, with the critic's per-story problem lines beside them; contradictions; codex and critic findings
 the plan does not answer; the surviving stories with `kind`, `estimate_lines`, `touches` and waves; which stories carry `risk: high` and why; stories ÷ longest chain (this session checks chain depth over the whole graph, since skeptics run only on `risk: high` stories); then **What you will do**: every `lead`
