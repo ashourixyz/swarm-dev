@@ -74,11 +74,11 @@ func TestOwnSlug(t *testing.T) {
 	}
 }
 
-// If the refusal stops naming the branch, the Stacked line or the restack nudge, a builder refused
+// If the refusal stops naming the branch, the Stacked line, the restack nudge or depends_on, a builder refused
 // cannot tell what would let the merge through, and this goes red.
 func TestStoryMergeRefusal(t *testing.T) {
 	got := StoryMergeRefusal("story/y", "story/x")
-	for _, s := range []string{"story/y is another story's branch", "a Stacked line in swarm.sh status", "a restack nudge", "for story/x"} {
+	for _, s := range []string{"story/y is another story's branch", "a Stacked line in swarm.sh status", "a restack nudge", "for story/x", "depends_on on the base"} {
 		if !strings.Contains(got, s) {
 			t.Errorf("StoryMergeRefusal lacks %q:\n%s", s, got)
 		}

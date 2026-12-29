@@ -60,7 +60,8 @@ type SettleDeps struct {
 	Stopped func(name string) (string, bool)
 	// Ends is wait_ends, asked only with s.Since set.
 	Ends func(s AgentSettle) (string, bool)
-	// Idle is turn_idle (WAIT_IDLE); nil on any wait but a builder's wait --idle.
+	// Idle says a busy session's turn is over, so the wait ends idle: turn_idle (WAIT_IDLE) on a builder's
+	// wait --idle, a turn that ended on a question on a wait --stall; nil on any other wait.
 	Idle func(name string) bool
 	// Wake is poll_loop for ms, none past deadline: true when a pass is due; false when herdr agent
 	// wait is to wait SettleWake.Wait in its place.

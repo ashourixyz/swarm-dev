@@ -46,7 +46,7 @@ EOF
 cat >> "${ROOT}/bin/gh" <<'EOF'
 echo "$*" >> "$F/calls"
 case "$1 $2" in
-  "pr view") case " $* " in *" headRefOid "*) cat "$F/head"; exit 0 ;; esac
+  "pr view") case " $* " in *" headRefOid "*|*" headRefOid,changedFiles "*) cat "$F/head"; exit 0 ;; esac
              case " $* " in *" body,url "*) echo '{"body":"","url":"https://github.com/o/svc/pull/7"}'; exit 0 ;; esac
              st=$(awk -v u="$3" '$1 == u { print $2 }' "$F/prs"); [ -n "$st" ] || exit 1
              echo "{\"state\":\"$st\"}"; exit 0 ;;

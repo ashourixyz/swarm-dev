@@ -87,7 +87,7 @@ func signalsFixtureRun(c *call) int {
 		return signalsLeadFixture(in, say, c.args[0])
 	case "upgrade":
 		return signalsUpgradeFixture(in, say)
-	case "frame-tree", "frame-released", "frame-own", "frame-hold", "frame-ignore", "frame-ignoring", "frame-merge", "frame-conduct", "frame-conduct-tree", "frame-stop-tree", "frame-stop-ignoring", "frame-merge-call", "frame-late":
+	case "frame-tree", "frame-released", "frame-own", "frame-hold", "frame-ignore", "frame-ignoring", "frame-merge", "frame-conduct", "frame-conduct-tree", "frame-stop-tree", "frame-stop-wait", "frame-stop-armed", "frame-stop-ignoring", "frame-merge-call", "frame-late":
 		return frameStopFixture(in, say, c.args[0])
 	}
 	if len(c.args) == 4 && c.args[0] == "upgrade-start" {
@@ -677,6 +677,14 @@ const frameStopOwnCode = 7
 //	               run arms conduct's catch as conduct does, or stopContext, starts frame-tree's processes
 //	               outside its context and waits for them. It then gives frameStopOwnCode, or 1 when the
 //	               context is not cancelled yet. line prints "line".
+//	frame-stop-wait
+//	               run starts a cat, arms two stops, the first ended by a send that only a wait on it takes,
+//	               and prints "armed". Once a signal has come and the first has ended, it prints what the cat
+//	               echoes, or how that failed, ends the second and prints how the cat ended. It gives
+//	               frameStopOwnCode, or 1 when nothing waits on the first.
+//	frame-stop-armed
+//	               run arms stopContext, then merge's catch, and prints for each whether frameStop waits on
+//	               that context's end. It gives frameStopOwnCode.
 //	frame-stop-ignoring
 //	               run arms stopContext, starts a sleep in ignoreStops, as step-up's failure note runs its
 //	               tell, and prints "inside". A line on stdin makes it kill the sleep, print how it ended
@@ -755,6 +763,19 @@ func frameStopFixture(in *bufio.Scanner, say func(string), mode string) int {
 				return frameStopOwnCode
 			})
 		}
+	case "frame-stop-wait":
+		run = func() int { return frameStopWaitRun(say) }
+	case "frame-stop-armed":
+		run = func() int {
+			waits := func(ctx context.Context) bool { to := frameStopTo(); return to[len(to)-1].stopped == ctx.Done() }
+			ctx, release := stopContext(context.Background())
+			defer release()
+			say(fmt.Sprintf("stopContext %t", waits(ctx)))
+			ctx, _, stop := signalsMergeCatch(context.Background(), func() {}, os.Exit)
+			defer stop()
+			say(fmt.Sprintf("merge %t", waits(ctx)))
+			return frameStopOwnCode
+		}
 	case "frame-stop-ignoring":
 		run = func() int {
 			ctx, release := stopContext(context.Background())
@@ -797,6 +818,35 @@ func frameStopFixtureTree(say func(string), wait func(sh *exec.Cmd) int) int {
 	}
 	say(fmt.Sprintf("tree %d %s", sh.Process.Pid, strings.TrimSpace(kid)))
 	return wait(sh)
+}
+
+// frameStopWaitRun is frame-stop-wait's run. No step of it turns on how long another takes: the send ends only
+// once frameStop waits on it, and a cat sent a TERM before the echo is asked for never gives it.
+func frameStopWaitRun(say func(string)) int {
+	cat := exec.Command("cat")
+	in, inErr := cat.StdinPipe()
+	out, outErr := cat.StdoutPipe()
+	if inErr != nil || outErr != nil || cat.Start() != nil {
+		return 1
+	}
+	caught, first, second := make(chan os.Signal, 1), make(chan struct{}), make(chan struct{})
+	frameStopCatch(caught, stopSignals(), first)
+	frameStopCatch(make(chan os.Signal, 1), stopSignals(), second)
+	say("armed")
+	<-caught
+	select {
+	case first <- struct{}{}:
+	case <-time.After(childWait / 2):
+		say("frameStop does not wait")
+		return 1
+	}
+	_, _ = fmt.Fprintln(in, "alive")
+	echo, err := bufio.NewReader(out).ReadString('\n')
+	say(fmt.Sprintf("cat %q %v", echo, err))
+	close(second)
+	_ = cat.Wait()
+	say("cat " + cat.ProcessState.String())
+	return frameStopOwnCode
 }
 
 // frameStopOwnRun is a run with a stop of its own that counts two signals, as upgrade's does.
@@ -927,6 +977,36 @@ func TestFrameStopEndsAnOwnStopsTree(t *testing.T) {
 			frameStopGone(t, "child", pids[0])
 			frameStopGone(t, "child's child", pids[1])
 		})
+	}
+}
+
+// If frameStop TERMs a run's processes before each of its stops has stopped the run, a killed call reads as a
+// failed one, as the run does not know yet that it was stopped, and this goes red. So it does if the processes
+// get no TERM.
+func TestFrameStopWaitsForEachStop(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "frame-stop-wait", "")
+	c.expect("armed")
+	c.send(syscall.SIGTERM)
+	c.expect("line")
+	c.expect(`cat "alive\n" <nil>`)
+	c.expect("cat signal: terminated")
+	c.done(childWait)
+	if st := c.ends(); st.ExitCode() != frameStopOwnCode {
+		t.Errorf("the child ended %s, want exit %d", c.state(), frameStopOwnCode)
+	}
+}
+
+// If stopContext or merge's catch arms its stop without the end of its context, frameStop TERMs a run's call
+// before the run is stopped, which only a slow scheduler shows, and this goes red.
+func TestFrameStopWaitsOnEachStopsContext(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "frame-stop-armed", "")
+	c.expect("stopContext true")
+	c.expect("merge true")
+	c.done(childWait)
+	if st := c.ends(); st.ExitCode() != frameStopOwnCode {
+		t.Errorf("the child ended %s, want exit %d", c.state(), frameStopOwnCode)
 	}
 }
 
