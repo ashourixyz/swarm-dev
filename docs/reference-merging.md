@@ -1300,11 +1300,12 @@ That covers `make test JOBS=4`, `make -C <dir> test` and a `make test` behind `t
 The refusal names `scripts/select-tests.sh --run` and says CI's sharded run is the full suite.
 `make test TESTS=<files>`, `TESTS=<files> make test` and `scripts/select-tests.sh --run` pass.
 So does an agent's `make test` in a project with no `scripts/select-tests.sh`.
-It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status` or a restack nudge named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
+It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status`, a restack nudge or that story's `depends_on` on the base named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
+A parent added to `depends_on` after the story started counts once reconcile has pulled the merged edit into the main checkout.
 It reads past an `if` or loop condition and past `env`, `timeout` or `nohup`, and it follows `git -C`, `--git-dir`, `--work-tree` and a `cd`.
 It reads the record on the board that started the agent (`SWARM_PROJECT`), or failing that, the record of the project the merge runs in.
 For a story built in another repo, whose worktree is in no swarm project, the hook applies only this rule, which reads that board's record, and the refusal of `--asked` above.
-The refusal names the branch, the Stacked line and the nudge.
+The refusal names the branch, the Stacked line, the nudge and `depends_on`.
 The base, the agent's own branch and any branch that is not a story's are always allowed.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
 A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.

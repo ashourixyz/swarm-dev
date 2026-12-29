@@ -582,9 +582,13 @@ A PR that gh cannot read, or not within 60 seconds (`SWARM_RECONCILE_READ_WAIT`)
 A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
 Every builder's brief says to merge no other story's branch, not even a parent's its branch starts on, unless a Stacked line or a restack nudge names it.
 A parent's code reaches the child through the parent's own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges.
-The guard refuses a builder's `git merge` or `git pull` of another story's branch, with or without a remote in front, unless the child's Stacked line or a restack nudge named that branch ([reference-merging.md § Merging](reference-merging.md#merging)).
+The guard refuses a builder's `git merge` or `git pull` of another story's branch, with or without a remote in front, unless the child's Stacked line, a restack nudge or the child's `depends_on` on the base named that branch ([reference-merging.md § Merging](reference-merging.md#merging)).
 `.swarm/stack/<slug>` records the branches named: a stacked start writes the parents it merged in, never one it left out.
 Reconcile adds the parent when it sends the restack nudge, if the story already has a record.
+Reconcile also adds a parent that a merged board edit gave a started story's `depends_on`, when it pulls that edit into the main checkout.
+It adds the parent only while parent and child are both open on the board and the child has a record, and prints `late parent: <slug>'s depends_on on the base names <p>, ...`.
+An edit that is not on the base adds nothing, and neither does a parent the start left out for a conflict.
+No Stacked line in `swarm.sh status` names such a parent, since those lines come from the build's start: tell the builder to merge `origin/story/<p>` yourself.
 A start on the base writes an empty record, so no parent from an earlier build stays allowed.
 A story with no record, built before the guard existed, may merge any branch.
 The base, the builder's own branch and any branch that is not a story's are always allowed.
