@@ -14,9 +14,11 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/graph"
 )
 
-// The files under testdata/step/. record.sh says what each case's keys answer, and writes
+// The files under testdata/step/. record.sh says what each case's keys answer, and wrote
 // expected.tsv: <case> TAB <exit> TAB <stdout> TAB <RELEASE_HELD> TAB <NO_AGENT_SET> TAB
 // <NO_AGENT_CHECKED> TAB <NEXT_NO_AGENT> TAB <NO_AGENT_NOW>, the texts Go-quoted.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/next/testdata/step/record.sh
 const (
 	stepTestDir      = "testdata/step"
 	stepTestBoard    = "board"
@@ -71,7 +73,7 @@ func TestStep(t *testing.T) {
 		}
 	}
 	for name := range cases {
-		t.Errorf("cases.tsv has %s, which expected.tsv does not: run record.sh", name)
+		t.Errorf("cases.tsv has %s, which expected.tsv does not", name)
 	}
 }
 

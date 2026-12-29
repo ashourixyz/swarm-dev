@@ -19,6 +19,8 @@ import (
 )
 
 // startTestSince is the date stub's clock in testdata/start/record.sh.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/rung/testdata/start/record.sh
 const startTestSince = 1766400000
 
 // startTestDead is a pid startTestStore says no longer runs.
@@ -212,7 +214,7 @@ func (r *startTestRig) deps(cancel func()) StartDeps {
 	}
 }
 
-// run runs Start over the case and gives what record.sh writes for it.
+// run runs Start over the case and gives what record.sh wrote for it.
 func (r *startTestRig) run() string {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

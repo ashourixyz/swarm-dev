@@ -14,8 +14,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
-// The files under testdata/events/. record.sh says what each holds, and writes the .want files from
+// The files under testdata/events/. record.sh says what each holds, and wrote the .want files from
 // the bash.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/prqueue/testdata/events/record.sh
 const (
 	eventsTestDir        = "testdata/events"
 	eventsTestCases      = "events.tsv"

@@ -15,8 +15,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
-// The files under testdata/heads/. record.sh says what each holds, and writes expected.tsv from the
+// The files under testdata/heads/. record.sh says what each holds, and wrote expected.tsv from the
 // bash.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/prqueue/testdata/heads/record.sh
 const (
 	headsTestDir      = "testdata/heads"
 	headsTestGh       = "gh.tsv"
@@ -186,7 +188,7 @@ func TestHeadsAgainstBash(t *testing.T) {
 		name, fn, args, fresh, green, held := c[0], c[1], c[2], c[3], c[4], c[5]
 		exp, ok := want[name]
 		if !ok {
-			t.Errorf("%s: no row in %s: run record.sh", name, headsTestExpected)
+			t.Errorf("%s: no row in %s", name, headsTestExpected)
 			continue
 		}
 		t.Run(name, func(t *testing.T) {

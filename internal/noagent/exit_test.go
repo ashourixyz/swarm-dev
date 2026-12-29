@@ -17,6 +17,8 @@ import (
 // exitDir holds one folder per case, expected.tsv, asks and max, which record.sh wrote from the bash:
 // one row a function run, <function> TAB <case> TAB <status> TAB <stdout>, the stdout Go-quoted
 // without its quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/noagent/testdata/exit/record.sh
 const exitDir = "testdata/exit"
 
 // The functions a row names, each the bash function its Go replaces.

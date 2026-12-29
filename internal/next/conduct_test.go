@@ -19,8 +19,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
 
-// The files and folders under testdata/conduct/. record.sh says what each holds and writes
+// The files and folders under testdata/conduct/. record.sh says what each holds and wrote
 // expected.tsv: <function> TAB <argument> TAB <output> TAB <exit code>, the middle two Go-quoted.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/next/testdata/conduct/record.sh
 const (
 	conductTestDir      = "testdata/conduct"
 	conductTestExpected = "expected.tsv"

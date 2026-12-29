@@ -9,12 +9,14 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/stacktext"
 )
 
-// conductRulesProjects is the CLAUDE_PROJECTS testdata/conduct_rules/record.sh records goal_rule under.
+// conductRulesProjects is the CLAUDE_PROJECTS record.sh recorded goal_rule under.
 const conductRulesProjects = "/claude/projects"
 
-// conductRulesCases are bash's runs, recorded by `bash internal/brief/testdata/conduct_rules/record.sh`
-// at 0822c6d9 into testdata/conduct_rules/<name>.txt, name for name: goal off and 3, escalate_after 0
-// and 2, escalate_ladder empty and sonnet,opus, an epic (e) and the backlog.
+// conductRulesCases are bash's runs, recorded at 0822c6d9 into testdata/conduct_rules/<name>.txt, name for
+// name: goal off and 3, escalate_after 0 and 2, escalate_ladder empty and sonnet,opus, an epic (e) and the
+// backlog.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/brief/testdata/conduct_rules/record.sh
 var conductRulesCases = []struct {
 	name string
 	text func() string

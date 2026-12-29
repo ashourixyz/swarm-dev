@@ -24,16 +24,15 @@ import (
 )
 
 // The files under testdata/release/. cases.json holds the cases, each the steps that build its
-// fixture; record.sh builds every fixture through this test (releaseTestFixtureEnv), runs next_step's
-// release arm in bash on each, and writes expected.tsv: <case name> TAB <origin/main's SHA> TAB <the
-// arm's lines, joined by LF> TAB <RELEASE_HELD>, the last two Go-quoted without their quotes.
+// fixture; record.sh ran next_step's release arm in bash on each fixture, and wrote expected.tsv:
+// <case name> TAB <origin/main's SHA> TAB <the arm's lines, joined by LF> TAB <RELEASE_HELD>, the last two
+// Go-quoted without their quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/next/testdata/release/record.sh
 const (
 	releaseTestDir      = "testdata/release"
 	releaseTestCases    = "cases.json"
 	releaseTestExpected = "expected.tsv"
-	// releaseTestFixtureEnv, when set, names a folder TestRelease builds every case's fixture in and
-	// keeps, case i in <folder>/<i>, for record.sh: it then judges nothing.
-	releaseTestFixtureEnv = "RELEASE_FIXTURE"
 	// releaseTestBoardRel is an in-repo fixture's board, from the repo root.
 	releaseTestBoardRel = "docs/"
 	// releaseTestEpoch is each fixture's first commit time; each commit is a second after the last. The
@@ -319,8 +318,8 @@ func (f *releaseTestRepo) deps(calls *[][]string) release.Deps {
 	}
 }
 
-// releaseTestRead reads cases.json and, unless only the fixtures are built, expected.tsv, failing the
-// test when either is empty or a case has no row or a row no case.
+// releaseTestRead reads cases.json and, when wanted, expected.tsv, failing the test
+// when either is empty or a case has no row or a row no case.
 func releaseTestRead(t *testing.T, wanted bool) ([]releaseTestCase, map[string]releaseTestWant) {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(releaseTestDir, releaseTestCases))
@@ -389,23 +388,9 @@ func releaseTestUnquote(t *testing.T, s string) string {
 // release-held: line names the read.
 //
 // Each case builds its own fixture and checks its origin/main is the recorded head first, so a fixture
-// that drifted from the wants goes red before any want is compared. With releaseTestFixtureEnv set, it
-// only builds the fixtures for record.sh.
+// that drifted from the wants goes red before any want is compared.
 func TestRelease(t *testing.T) {
 	releaseTestUnsetGit(t)
-	if root := os.Getenv(releaseTestFixtureEnv); root != "" {
-		cases, _ := releaseTestRead(t, false)
-		for i, c := range cases {
-			dir := filepath.Join(root, strconv.Itoa(i))
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			f := releaseTestBuild(t, dir, c)
-			f.write(filepath.Join(dir, "name"), c.Name+"\n")
-			f.write(filepath.Join(dir, "board-dir"), f.board+"\n")
-		}
-		return
-	}
 	cases, wants := releaseTestRead(t, true)
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
