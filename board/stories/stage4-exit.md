@@ -26,10 +26,10 @@ Steps, in X4's order:
 - the speed row of every command tests/speed_list.txt lists on the tag (median wall time and process starts, both trees), and each SLOWER row;
 - the conclusion of ci.yml's push run on the tag's commit (`gh run list --workflow ci.yml --commit <commit> --event push`), whose test job runs bash-retired's test;
 - the three counts of step 4, with the commands that took them.
-4. Lead: take the three counts on the tag with these commands, always. Put the count bash-retired's last PR quotes beside them, never in their place. They cover bin/, hooks/, cmd/ and internal/, what a user's install runs. They leave out the wrappers bin/swarm.sh, hooks/*.sh and bin/gh-shim/gh (the epic's exception), and *_test.go and testdata/, which only contributors run, as they run tests/ (HLD:103) and scripts/ (HLD:105). tests/, scripts/, templates/ and .github/ are outside the four folders.
+4. Lead: take the three counts on the tag with these commands, always. Put the count bash-retired's last PR quotes beside them, never in their place. They cover bin/, hooks/, cmd/ and internal/, what a user's install runs. They leave out the wrappers bin/swarm.sh, bin/binary.sh (added by the user's yes of 2026-12-29), hooks/*.sh and bin/gh-shim/gh (the epic's exception), and *_test.go and testdata/, which only contributors run, as they run tests/ (HLD:103) and scripts/ (HLD:105). tests/, scripts/, templates/ and .github/ are outside the four folders.
 Lines of bash and of Python. Bash is a .sh file or a file whose first line is a sh or bash shebang; Python is a .py file or a python shebang. Run in bash:
 ```bash
-git ls-tree -r --name-only v<tag> -- bin hooks cmd internal | grep -v -E '^(bin/swarm\.sh|hooks/[^/]*\.sh|bin/gh-shim/gh)$|_test\.go$|/testdata/' | while read -r f; do first="$(git show "v<tag>:$f" | sed -n 1p)"; case "$f" in *.sh) k=bash ;; *.py) k=python ;; *) case "$first" in '#!'*python*) k=python ;; '#!'*sh*) k=bash ;; *) continue ;; esac ;; esac; echo "$k $(git show "v<tag>:$f" | wc -l | tr -d ' ') $f"; done | awk '{print; n[$1]+=$2} END {print "total bash", n["bash"]+0; print "total python", n["python"]+0}'
+git ls-tree -r --name-only v<tag> -- bin hooks cmd internal | grep -v -E '^(bin/swarm\.sh|bin/binary\.sh|hooks/[^/]*\.sh|bin/gh-shim/gh)$|_test\.go$|/testdata/' | while read -r f; do first="$(git show "v<tag>:$f" | sed -n 1p)"; case "$f" in *.sh) k=bash ;; *.py) k=python ;; *) case "$first" in '#!'*python*) k=python ;; '#!'*sh*) k=bash ;; *) continue ;; esac ;; esac; echo "$k $(git show "v<tag>:$f" | wc -l | tr -d ' ') $f"; done | awk '{print; n[$1]+=$2} END {print "total bash", n["bash"]+0; print "total python", n["python"]+0}'
 ```
 python3 start sites. List every line naming python:
 ```bash
@@ -527,3 +527,13 @@ internal/upgrade/list.go:206
 internal/usage/usage.go:16
 internal/usage/usage.go:497
 ```
+
+## The go and the move (2026-12-29)
+
+**The user's go, 2026-12-29:** asked "Do you agree to the 5 changes, to counting bin/binary.sh as a wrapper, and to moving stable from v0.49.1 to v0.50.0, with a force-push back to v0.49.1 if the update fails?", the user answered "yes". The 5 changes are scripts/allow/stage-4/'s entries, so that list is agreed. Nothing is waived. With `bin/binary.sh` left out as a wrapper, the count of bash is 0.
+
+**The locked ruleset:** the first try, step 9's `gh api -X PATCH`, was refused: ruleset 27812633 locks `stable`. `swarm.sh stable v0.50.0` exited 0 and printed the three commands. Asked whether the lead may turn that rule off, move `stable` and turn it straight back on, and do the same to move back if the update fails, the user answered "yes" the same day.
+
+**The move:** `stable` went from `0df3808fb6b839630f5cb8c373dd0357dc6eeeac` to `de3aea1bea75b01a600e7d9e45a396c96cc610f0`, a fast-forward. `swarm.sh stable --after v0.50.0` exited 0: "stable and prerelease are on v0.50.0's commit de3aea1bea75b01a600e7d9e45a396c96cc610f0, and the locked ruleset is active". `git ls-remote origin stable prerelease` showed both on it.
+
+**The throwaway config after the move:** `claude plugin marketplace update swarm-dev`, then `claude plugin update swarm-dev@swarm-dev`: "updated from 0.49.1 to 0.50.0 for scope user". `claude plugin list` showed 0.50.0, enabled, and that copy's `swarm.sh version` printed `swarm-dev 0.50.0`. The shadow check on that copy: `swarm.sh status` exit 0, `swarm.sh doctor` exit 0 with every line `ok`, and the stub's log empty. `swarm.sh status` with the real python3 on PATH also exited 0. The folder is removed.

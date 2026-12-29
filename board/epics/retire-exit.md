@@ -10,7 +10,7 @@ The user has run the last version on their machines, and the stable ref moves to
 
 Stage 4 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md).
 
-**Done when:** The exit story records the differential run against v0.31.2 with each difference named (the fix: true stories', and the allow lists of stages 1 to 4), CI's wall time and process starts per command, and the three counts at zero outside the wrappers and scripts/: lines of bash, lines of Python and python3 start sites. The user has agreed stage 4's allow list and said go. The stable ref is on it, and a throwaway install of swarm-dev@swarm-dev updated to it and ran `swarm.sh status` with a failing python3 first on PATH. The exit story and this epic have left the board, and the freeze is lifted.
+**Done when:** The exit story records the differential run against v0.31.2 with each difference named (the fix: true stories', and the allow lists of stages 1 to 4), CI's wall time and process starts per command, and the three counts at zero outside the wrappers (`bin/binary.sh` counts as one: the user agreed it on 2026-12-29) and scripts/: lines of bash, lines of Python and python3 start sites. The user has agreed stage 4's allow list and said go. The stable ref is on it, and a throwaway install of swarm-dev@swarm-dev updated to it and ran `swarm.sh status` with a failing python3 first on PATH. The exit story and this epic have left the board, and the freeze is lifted.
 
 **Out of scope:**
 - Fixing what the exit finds: each is a new fix: true story
