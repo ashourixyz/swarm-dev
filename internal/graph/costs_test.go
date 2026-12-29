@@ -16,8 +16,10 @@ import (
 )
 
 // The folder and file under testdata/costs/. expected.tsv holds what bin/lib/board.sh printed for
-// each call (record.sh writes it): <function> TAB <argument> TAB <merge> TAB <merge_costs> TAB
+// each call (record.sh wrote it): <function> TAB <argument> TAB <merge> TAB <merge_costs> TAB
 // <exit status> TAB <stdout>, the argument and stdout Go-quoted without their quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/graph/testdata/costs/record.sh
 const (
 	costsTestDir        = "testdata/costs"
 	costsUnreadableItem = "stories/unreadable.md"
@@ -149,7 +151,7 @@ func TestCostsRecorded(t *testing.T) {
 }
 
 // TestCostsEveryFixtureRecorded: each item under testdata/costs/board has a costs_value, a costs_money
-// and a money_walk row, so a fixture added without running record.sh fails here, not by passing unread.
+// and a money_walk row, so a fixture added without its rows fails here, not by passing unread.
 func TestCostsEveryFixtureRecorded(t *testing.T) {
 	have := map[string]bool{}
 	for _, c := range costsReadRows(t) {
@@ -166,7 +168,7 @@ func TestCostsEveryFixtureRecorded(t *testing.T) {
 		}
 		for _, want := range []string{costsFnValue + " " + rel, costsFnMoney + " " + rel, costsFnWalk + " " + strings.TrimSuffix(d.Name(), itemSuffix)} {
 			if !have[want] {
-				t.Errorf("no row %q: run record.sh", want)
+				t.Errorf("no row %q", want)
 			}
 		}
 		return nil

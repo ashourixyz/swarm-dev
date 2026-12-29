@@ -22,6 +22,8 @@ import (
 
 // The files under testdata/. project.sh builds the fixture; record.sh ran bash over it and wrote
 // expected.tsv, whose rows it describes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/unblock/testdata/record.sh
 const (
 	unblockProjectScript = "testdata/project.sh"
 	unblockExpected      = "testdata/expected.tsv"

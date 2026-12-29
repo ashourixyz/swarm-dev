@@ -15,8 +15,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
-// The files under testdata/stops/. record.sh says what each holds, and writes expected.tsv from the
+// The files under testdata/stops/. record.sh says what each holds, and wrote expected.tsv from the
 // bash.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/prqueue/testdata/stops/record.sh
 const (
 	stopsTestDir      = "testdata/stops"
 	stopsTestCases    = "cases.tsv"
@@ -196,7 +198,7 @@ func TestStopsAgainstBash(t *testing.T) {
 				key := fn + "\t" + name + "\t" + slug
 				w, ok := want[key]
 				if !ok {
-					t.Errorf("%s %s: no row in %s: run record.sh", fn, slug, stopsTestExpected)
+					t.Errorf("%s %s: no row in %s", fn, slug, stopsTestExpected)
 					return
 				}
 				w, err := strconv.Unquote(`"` + w + `"`)

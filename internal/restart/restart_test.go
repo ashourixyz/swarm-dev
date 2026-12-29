@@ -18,8 +18,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// restartTestData is where record.sh keeps the cases, the rows bash gave for them, and the AGENT_KINDS
+// restartTestData holds the cases of record.sh, the rows bash gave for them, and the AGENT_KINDS
 // it ran with.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/restart/testdata/restart/record.sh
 const restartTestData = "testdata/restart/"
 
 // restartTestHerdrWait is HERDR_LIST_WAIT (bin/lib/merge.sh), which record.sh ran with.
@@ -60,13 +62,13 @@ func TestRestart(t *testing.T) {
 	want := restartRows(t)
 	cases := restartCases(t)
 	if len(want) != len(cases) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(want))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows", len(cases), len(want))
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			w, ok := want[c.name]
 			if !ok {
-				t.Fatalf("expected.tsv has no row for %s: run record.sh", c.name)
+				t.Fatalf("expected.tsv has no row for %s", c.name)
 			}
 			got := restartRun(t, c, kinds, nil)
 			if got != w {
@@ -118,7 +120,7 @@ type restartFakes struct {
 
 func (f *restartFakes) log(line string) { f.out.WriteString(line + "\n") }
 
-// restartRun lays case c out under a new root, runs it, and gives what it gave as record.sh writes it,
+// restartRun lays case c out under a new root, runs it, and gives what it gave as record.sh wrote it,
 // the root written ROOT. A non-nil stop is a stop during the start: the start cancels the context with
 // it and returns its cause.
 func restartRun(t *testing.T, rc restartCase, kinds string, stop error) restartRow {

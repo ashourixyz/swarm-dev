@@ -17,8 +17,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// storyTestData is where record.sh keeps the cases, the rows bash gave for them, and the AGENT_KINDS it
+// storyTestData holds the cases of record.sh, the rows bash gave for them, and the AGENT_KINDS it
 // ran with.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/stepup/testdata/story/record.sh
 const storyTestData = "testdata/story/"
 
 // storyTestOrigin is the origin URL the git stub gives.
@@ -56,13 +58,13 @@ func TestStory(t *testing.T) {
 	want := storyRows(t)
 	cases := storyCases(t)
 	if len(want) != len(cases) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(want))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows", len(cases), len(want))
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			w, ok := want[c.name]
 			if !ok {
-				t.Fatalf("expected.tsv has no row for %s: run record.sh", c.name)
+				t.Fatalf("expected.tsv has no row for %s", c.name)
 			}
 			storyWant(t, storyRun(t, c, kinds, false), w)
 		})
@@ -77,7 +79,7 @@ func TestStory(t *testing.T) {
 	})
 }
 
-// storyRun lays case c out under a new root, runs Story, and gives what it gave as record.sh writes it,
+// storyRun lays case c out under a new root, runs Story, and gives what it gave as record.sh wrote it,
 // the root written ROOT. cut makes gh's run cut short at its bound.
 func storyRun(t *testing.T, c storyCase, kinds string, cut bool) storyRow {
 	t.Helper()

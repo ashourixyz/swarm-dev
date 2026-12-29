@@ -13,6 +13,8 @@ import (
 // row's case to its fields past the case, each Go-unquoted. It fails on a case the want list does not
 // name and on one it names that the file lacks, as a test that runs the rows it finds would pass with
 // a case deleted.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/ghshim/testdata/cond/record.sh
 func condRows(t *testing.T, file string, want []string) map[string][]string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "cond", file+".tsv"))
