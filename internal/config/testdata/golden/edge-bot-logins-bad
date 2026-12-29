@@ -1,0 +1,2 @@
+swarm: edge-bot-logins-bad:1: bot_logins must be logins separated by commas, such as qa-reviewer,ci-bot, not 'qa reviewer!'
+exit 1

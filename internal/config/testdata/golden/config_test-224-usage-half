@@ -1,0 +1,2 @@
+swarm: config_test-224-usage-half:2: usage_warn_percent must be a whole number from 1 to 100, or empty for off, not 'half'
+exit 1

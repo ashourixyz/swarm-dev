@@ -1,0 +1,5 @@
+CFG_board_dir=/home/swarm-compare
+SRC_board_dir=edge-tilde-board-dir:1
+CFG_repos_dir=/home/swarm-compare/code
+SRC_repos_dir=edge-tilde-board-dir:2
+exit 0

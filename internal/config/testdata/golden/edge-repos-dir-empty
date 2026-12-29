@@ -1,0 +1,2 @@
+swarm: edge-repos-dir-empty:1: repos_dir is empty
+exit 1

@@ -1,0 +1,2 @@
+swarm: config_test-098-codex-minutes-abc:1: codex_minutes must be a positive whole number, not 'abc'
+exit 1

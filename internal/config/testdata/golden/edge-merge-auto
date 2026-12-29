@@ -1,0 +1,2 @@
+swarm: edge-merge-auto:1: merge must be human or agent, not 'auto'
+exit 1

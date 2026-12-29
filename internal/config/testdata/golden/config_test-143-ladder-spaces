@@ -1,0 +1,2 @@
+swarm: config_test-143-ladder-spaces:1: escalate_ladder must be models separated by commas, such as sonnet,opus,fable, not 'sonnet opus'
+exit 1

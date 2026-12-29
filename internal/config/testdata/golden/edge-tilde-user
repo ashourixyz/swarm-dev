@@ -1,0 +1,5 @@
+CFG_board_dir=~user/b
+SRC_board_dir=edge-tilde-user:1
+CFG_repos_dir=/x/~/y
+SRC_repos_dir=edge-tilde-user:2
+exit 0

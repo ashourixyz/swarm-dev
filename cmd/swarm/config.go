@@ -14,8 +14,7 @@ const configTableFlag = "--table"
 // configProjectKey is the name `config project` takes: the project's folder, which is no setting.
 const configProjectKey = "project"
 
-// configSettingsDir is the folder of setting files under the plugin's home, as bin/swarm.sh's
-// SETTINGS_DIR names it.
+// configSettingsDir is the folder of setting files under the plugin's home.
 const configSettingsDir = "bin/settings"
 
 // configTableHeader is the first two lines of `config --table`.
@@ -39,7 +38,7 @@ func init() {
 // prints that key's value, or the project's folder for `project`. A key that is none of them stops
 // it with `unknown key '<k>' (known: project <keys>)` and exit configDieExit. The values come from the
 // frame, which bin/swarm.sh resolved: board_dir and repos_dir are already the paths show_config showed.
-// The keys and rows come from the setting files on disk, as load_settings read them, so a setting
+// The keys and rows come from the setting files on disk (config.ReadSettings), so a setting
 // added to a copy of the plugin shows here as it shows in the frame. An argument after the first is
 // ignored, as show_config ignored it.
 func configShow(c *call) int {

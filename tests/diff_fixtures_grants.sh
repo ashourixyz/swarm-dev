@@ -228,8 +228,9 @@ GRANTS_MOVED=2222222222222222222222222222222222222222
 # the head too, so grants on the PR, grants on story s and _reader pr-hld at the PR's head and base
 # each give HLD a, which grants merge; pinned at GRANTS_MOVED, pr-hld prints the PR's head and base
 # and exits 3. The gh stub goes first on the command's own PATH, past diff_run.sh's shim: a tree with
-# no grants entry runs true, so the calls would be the only difference. The command checks each
-# answer itself and prints nothing, so the trees match; a wrong answer exits 1, which differs.
+# no grants entry prints the two lines itself, so the calls would be the only difference. The command
+# checks each answer itself, then prints the first, whose HLD's path FX_EXPECT names; a wrong answer
+# exits 1, which differs.
 fx_grants_body() {
   local p
   grants_listed o/r bin/x.sh
@@ -238,14 +239,16 @@ fx_grants_body() {
   echo '{"files":[{"filename":"bin/x.sh","status":"modified"},{"filename":"docs/stories/s.md","status":"modified"}]}' \
     > "${FX}/repos_o_r_compare_main...${GRANTS_HEAD}"
   FX_CALLS=()
-  if ! tree_runs "${TREE}" grants; then FX_CMD=(true); return 0; fi
+  FX_EXPECT="<root>/proj/docs/hld/a.md"
+  if ! tree_runs "${TREE}" grants; then FX_CMD=(printf '%s\n' "${FX_EXPECT}" merge); return 0; fi
   p="$(cd "${P}" && pwd -P)"
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1)
   # shellcheck disable=SC2016 # the inner bash expands its arguments
   FX_CMD=(bash -c 'x="$1" b="$3/hld/a.md" u=https://github.com/o/r/pull/7 n="$6"; PATH="$2:${PATH}"
-    [[ "$("${x}" grants "${u}" 2> /dev/null)" == "${b}${n}merge" ]] &&
+    got="$("${x}" grants "${u}" 2> /dev/null)" && [[ "${got}" == "${b}${n}merge" ]] &&
     [[ "$("${x}" grants s 2> /dev/null)" == "${b}${n}merge" ]] &&
     [[ "$("${x}" _reader pr-hld "${u}" "$4" main 2> /dev/null)" == "${b}" ]] || exit 1
     out="$("${x}" _reader pr-hld "${u}" "$5" main 2> /dev/null)"; rc=$?
-    [[ ${rc} -eq 3 && "${out}" == "$4 main" ]]' _ "$(grants_tree_bin)" "${ROOT}/bin" "${p}/docs" "${GRANTS_HEAD}" "${GRANTS_MOVED}" $'\n')
+    [[ ${rc} -eq 3 && "${out}" == "$4 main" ]] || exit 1
+    printf "%s\n" "${got}"' _ "$(grants_tree_bin)" "${ROOT}/bin" "${p}/docs" "${GRANTS_HEAD}" "${GRANTS_MOVED}" $'\n')
 }

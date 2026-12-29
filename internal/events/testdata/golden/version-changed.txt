@@ -1,0 +1,6 @@
+call 0: exit 0, stderr ""
+call 1: exit 0, stderr ""
+d .swarm
+f .swarm/events.tsv
+  "2026-01-01T00:00:00Z\tone\tt\tw:me\tok ~~ version=1.2.3\n"
+  "2026-01-01T00:00:00Z\ttwo\tt\tw:me\tok ~~ version=1.2.3\n"

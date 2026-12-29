@@ -50,8 +50,15 @@ fx_guard_heredoc_sh() { guard_run "$(printf '%s\n' 'sh <<EOF' 'gh pr merge 1' EO
 fx_guard_merge_joined() { guard_run 'swarm.sh merge https://github.com/o/r/pull/7 && echo x'; }
 # A mention passes.
 fx_guard_echo() { guard_run 'echo "gh pr merge 1"'; }
-# A cd before ; is refused, its message ending with the command rewritten.
-fx_guard_cd_semicolon() { guard_run 'cd sub; ls'; }
+# A cd before ; is refused, its message ending with the command rewritten. The command puts that message on
+# stdout and passes the refusal's exit 2 on as 0, any other as 1: nopy_test.sh wants FX_EXPECT on stdout, with a 0.
+fx_guard_cd_semicolon() {
+  guard_run 'cd sub; ls'
+  # shellcheck disable=SC2016 # the command's sh expands rc
+  FX_CMD[2]+=' 2>&1; rc=$?; echo "exit ${rc}"; [ "${rc}" -eq 2 ]'
+  # shellcheck disable=SC2016 # the backticks are the message's own
+  FX_EXPECT='merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.'
+}
 # An agent's git stash in the main checkout, its line with slug= and role=.
 fx_guard_agent_stash() { guard_run 'git stash'; guard_agent; }
 # An agent's pkill, which the binary's _kill-check refuses.

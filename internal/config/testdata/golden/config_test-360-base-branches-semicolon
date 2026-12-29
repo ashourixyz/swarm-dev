@@ -1,0 +1,2 @@
+swarm: config_test-360-base-branches-semicolon:1: base_branches must be branch names separated by spaces, such as dev main, not 'dev;main'
+exit 1

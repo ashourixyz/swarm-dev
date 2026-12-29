@@ -1,0 +1,4 @@
+swarm: warning: removed_test-045-pr-per:2: pr_per was removed and is ignored; delete the line
+CFG_merge=agent
+SRC_merge=removed_test-045-pr-per:1
+exit 0

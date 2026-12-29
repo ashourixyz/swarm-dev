@@ -117,5 +117,8 @@ frame_no_project() {
     run bad "$@"' "${FX_CMD[@]}"
 }
 # version and update, on that file's stubs: a file:// URL serving a newer version, and a claude stub.
-fx_frame_version() { version_served 99.0.0; frame_no_project; }
-fx_frame_update() { fx_update_checkout; frame_no_project; }
+fx_frame_version() {
+  version_served 99.0.0; frame_no_project
+  FX_EXPECT="WARNING: swarm-dev 99.0.0 is out; this is ${PLUGIN_CMDS_VERSION}. To update, run:"
+}
+fx_frame_update() { fx_update_checkout; frame_no_project; FX_EXPECT="new copy ran: version"; }

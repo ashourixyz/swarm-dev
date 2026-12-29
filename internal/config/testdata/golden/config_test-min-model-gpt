@@ -1,0 +1,2 @@
+swarm: config_test-min-model-gpt:1: min_model must be haiku, sonnet, opus or fable, not 'gpt'
+exit 1

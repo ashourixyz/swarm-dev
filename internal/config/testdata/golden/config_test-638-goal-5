@@ -1,0 +1,7 @@
+CFG_board_dir=../elsewhere/board
+SRC_board_dir=config_test-638-goal-5:1
+CFG_repos_dir=../repos
+SRC_repos_dir=config_test-638-goal-5:2
+CFG_goal=5
+SRC_goal=config_test-638-goal-5:3
+exit 0

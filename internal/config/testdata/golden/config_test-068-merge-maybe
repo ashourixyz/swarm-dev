@@ -1,0 +1,2 @@
+swarm: config_test-068-merge-maybe:1: merge must be human or agent, not 'maybe'
+exit 1

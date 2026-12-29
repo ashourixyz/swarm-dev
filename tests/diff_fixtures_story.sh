@@ -142,4 +142,4 @@ story_body() {
 fx_story_stacked_body() { fx_story_stacked_left; story_body s; }
 
 # The body of fx_story_goal: goal = 3, through the binary on a tree that ports story.
-fx_story_goal_body() { fx_story_goal; story_body gl1; }
+fx_story_goal_body() { fx_story_goal; story_body gl1; FX_EXPECT="gl1 w:1 claude:opus:high"; }
