@@ -582,9 +582,13 @@ A PR that gh cannot read, or not within 60 seconds (`SWARM_RECONCILE_READ_WAIT`)
 A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
 Every builder's brief says to merge no other story's branch, not even a parent's its branch starts on, unless a Stacked line or a restack nudge names it.
 A parent's code reaches the child through the parent's own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges.
-The guard refuses a builder's `git merge` or `git pull` of another story's branch, with or without a remote in front, unless the child's Stacked line or a restack nudge named that branch ([reference-merging.md § Merging](reference-merging.md#merging)).
+The guard refuses a builder's `git merge` or `git pull` of another story's branch, with or without a remote in front, unless the child's Stacked line, a restack nudge or the child's `depends_on` on the base named that branch ([reference-merging.md § Merging](reference-merging.md#merging)).
 `.swarm/stack/<slug>` records the branches named: a stacked start writes the parents it merged in, never one it left out.
 Reconcile adds the parent when it sends the restack nudge, if the story already has a record.
+Reconcile also adds a parent that a merged board edit gave a started story's `depends_on`, when it pulls that edit into the main checkout.
+It adds the parent only while parent and child are both open on the board and the child has a record, and prints `late parent: <slug>'s depends_on on the base names <p>, ...`.
+An edit that is not on the base adds nothing, and neither does a parent the start left out for a conflict.
+No Stacked line in `swarm.sh status` names such a parent, since those lines come from the build's start: tell the builder to merge `origin/story/<p>` yourself.
 A start on the base writes an empty record, so no parent from an earlier build stays allowed.
 A story with no record, built before the guard existed, may merge any branch.
 The base, the builder's own branch and any branch that is not a story's are always allowed.
@@ -616,6 +620,7 @@ It starts no process in a slice where herdr gives no word, and each read it make
 Those reads are Claude Code's session file (busy), the pane's record (changed under `stall_minutes` ago), the pane's screen (no usage limit) and, on `wait --stall`, the story still on the board and the builder's age under `stall_minutes`.
 herdr's `agent.get` must also still name the agent in its pane.
 On `wait --idle`, the session log must also not end the turn.
+On `wait --stall`, it must not end the turn on a question.
 At the end of any other slice `wait` reads the session and runs its checks as before.
 The binary reads the pane's screen each slice and keeps the pane's clock by the same checksum `wait` keeps.
 When `wait` then reads that same screen, it takes the binary's time for the pane's last change, so a change the binary saw, even one changed back, is not timed from the slice that handed back.
@@ -738,6 +743,13 @@ It exits 6 with `ended: its story <slug> has left the board` once the story file
 It reads these once more when the session settles idle, waiting or gone, since an agent is retired only once its turn is over, so a retired agent exits 6 there too.
 It prints herdr's `done` or `idle` and exits 0 when the agent's turn is over with nothing live, as a conductor's `wait --idle` reads it, even while Claude Code still reads the session as busy.
 When herdr gives no list, the wait goes on.
+`wait --stall` also prints `idle` and exits 0 when the agent's turn ended on a question, even while a background shell of its own keeps the session busy.
+It then names the agent on stderr: `swarm: <agent>: its turn ended on a question, though its session still reads busy; read its last message`.
+It reads the last message in the session log, and herdr's word for the agent does not count.
+The message asks a question when a sentence in it ends in a question mark, outside code and quoted lines.
+An agent that ended its turn to wait on its own background task says so and asks nothing, so the wait holds as before.
+A question put with no question mark is not seen, so the wait holds on it too.
+With `--idle` as well, any ended turn ends the wait, so it prints `idle` with no such line.
 Only one `wait --stall` on an agent runs from one pane at a time.
 A second one, from the pane that started the first, exits 7 at once with `already waiting: a wait --stall on <agent> from this pane already runs as pid <pid>; act on its line when it ends`.
 Each wait holds its claim in `.swarm/stall-waits/<agent>@<pane>`, which it removes as it exits.
@@ -1332,6 +1344,7 @@ When the story's worktree is clean and behind the PR's head by merges alone, suc
 The head is fetched from origin first when the worktree lacks it.
 A worktree with uncommitted changes is refused with a line that names them, one that the head adds a commit to that is no merge is refused as before, and nothing starts.
 `--next` and `--recheck` fast-forward the worktree the same way.
+A PR that changes over 300 files is refused with its count and `split it`, by `--next` and `--recheck` too, since `swarm.sh merge` cannot read that many ([§ Merging](reference-merging.md#merging)).
 A read of the PR's head right after a push or a PR open can still give the head before the push.
 When the clean worktree's HEAD descends from the head gh reports and origin's `story/<slug>` is at it, the plain start reads the head again, up to 3 more times, 2 seconds apart, and starts once gh reports that HEAD.
 Every other worktree not at the head, and `--next` and `--recheck`, are refused after one read, with the same line as before.

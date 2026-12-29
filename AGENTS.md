@@ -441,7 +441,8 @@ Development rules for anyone, agent or person, working in this repository:
   On a TERM, HUP or INT it writes the command's `interrupted` line, ends the command with every process under it and exits 128+N.
   An entry that armed its own stop gets each signal instead and ends itself; `tests/events_test.sh` holds both.
   A signal that comes while such an entry runs a step nothing may cut (`ignoreStops`), such as step-up's failure note, is logged at once and reaches the entry once that step ends; `TestFrameStopSaysItsLineInAnOwnStopsHold` in `cmd/swarm/signals_test.go` holds it.
-  Once such an entry has the first signal, the processes that were under it get a TERM, but for `codex-review`, `upgrade` and `conduct`, whose stops end their own (`frameStopOwnTree`).
+  Once the first signal has cancelled such an entry's context, the processes that were under it get a TERM, but for `codex-review`, `upgrade` and `conduct`, whose stops end their own (`frameStopOwnTree`).
+  So a call that TERM kills never reads as a failure in an entry that does not know yet it was stopped; `TestFrameStopWaitsForEachStop` and `TestFrameStopWaitsOnEachStopsContext` in `cmd/swarm/signals_test.go` hold it.
   An entry that goes on after it released its own stop, as `_ready-tell` does after its reconcile, is ended like one that armed none; `TestFrameStopEndsARunWhoseStopIsReleased` in `cmd/swarm/signals_test.go` holds it.
   `frameStop` also catches SIGPIPE and drops it, so a logged command whose reader has gone runs to its end and logs how it ended; `TestMainLogsPastAClosedPipe` in `cmd/swarm/main_test.go` holds it.
   Nor does wiring import `crypto/rand`, except `cmd/swarm/agent.go`, which mints a Claude agent's session id.

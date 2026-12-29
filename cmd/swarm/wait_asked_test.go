@@ -1,0 +1,126 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// waitAskedStub is herdr and claude on PATH. herdr lists builder s, its status the one in the file
+// herdr-status, reads its pane as a prompt, and times out each agent wait after a tenth of a second.
+// claude reads the session busy, as Claude Code does while a background shell of the session runs.
+const waitAskedStub = `#!/usr/bin/env bash
+d="$(dirname "$0")"
+case "${0##*/} $1 $2" in
+  "herdr agent list") echo '{"result":{"agents":[{"name":"s","agent_status":"'"$(cat "$d/herdr-status")"'","pane_id":"w1:p7"}]}}' ;;
+  "herdr agent read") echo '> ' ;;
+  "herdr agent wait") sleep 0.1; echo '{"error":{"code":"timeout","message":"timed out"}}' >&2; exit 1 ;;
+  "claude agents --json") echo '[{"sessionId":"sess-q","status":"busy"}]' ;;
+  *) exit 1 ;;
+esac
+`
+
+// waitAskedCall is `wait <args>` on builder s, whose session log launches a background make test that
+// still runs (this process holds its output file open) and then ends its turn on the message last.
+func waitAskedCall(t *testing.T, herdrStatus, last string, args ...string) *call {
+	t.Helper()
+	bin := t.TempDir()
+	write := func(path, text string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(bin+"/herdr", waitAskedStub, 0o755)
+	write(bin+"/claude", waitAskedStub, 0o755)
+	write(bin+"/herdr-status", herdrStatus, 0o644)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+
+	c := waitTestCall(t, args...)
+	p := c.frame.project
+	c.frame.env[waitHerdrEnv], c.frame.env[waitEnvStallPoll] = "1", "100"
+	write(p+"/.swarm/state/e", "w1:p7 s\n", 0o644)
+	write(p+"/.swarm/agents.tsv", "2026-12-29\tcode\ts\tclaude\topus\txhigh\tsess-q\n", 0o644)
+	write(p+"/docs/stories/s.md", "---\nstatus: ready\nkind: code\n---\n\n# s\n", 0o644)
+	out := p + "/tasks/b1.output"
+	write(out, "", 0o644)
+	held, err := os.Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = held.Close() })
+	text, err := json.Marshal(last)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(p+"/projects/x/sess-q.jsonl", strings.Join([]string{
+		`{"type":"assistant","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make test","run_in_background":true}}]}}`,
+		`{"type":"user","timestamp":"2099-01-01T00:00:00Z","toolUseResult":{"backgroundTaskId":"b1"},"message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Command running in background with ID: b1. Output is being written to: ` + out + `"}]}}`,
+		`{"type":"assistant","message":{"model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":` + string(text) + `}]}}`,
+	}, "\n")+"\n", 0o644)
+	return c
+}
+
+// A builder that ended its turn on a question ends its conductor's wait --stall at once and is named,
+// though a background shell of its own keeps its session busy, and whatever herdr reads it as. One
+// whose last message says it waits on that shell holds the wait to its timeout. With turnAsked off the
+// wait, the questions hold it too; with every ended turn read as a question, the waiting ones end it.
+func TestWaitStallEndsOnAQuestion(t *testing.T) {
+	const asked = "swarm: s: its turn ended on a question, though its session still reads busy; read its last message\n"
+	const question = "Two questions before I push:\n\n1. Should I fix `tests/a.sh` in this PR?\n2. May the story's touches name it?\n\nThe tests still run in the background."
+	const waiting = "The tests run in the background. I'll push once `select-tests.sh --run` ends."
+	for _, tc := range []struct {
+		name, herdr, last string
+		args              []string
+		code              int
+		out, err          string
+	}{
+		{"a question, herdr idle", "idle", question, []string{"--stall", "s", "700"}, 0, "idle\n", asked},
+		{"a question, herdr working", "working", question, []string{"--stall", "s", "700"}, 0, "idle\n", asked},
+		{"waiting on the shell, herdr idle", "idle", waiting, []string{"--stall", "s", "700"}, 1, "busy\n", ""},
+		{"waiting on the shell, herdr working", "working", waiting, []string{"--stall", "s", "700"}, 1, "busy\n", ""},
+		{"a question, on a plain wait", "idle", question, []string{"s", "700"}, 1, "busy\n", ""},
+		{"a question, on the nudge's wait", "idle", question, []string{"--stall", "--idle", "s", "700"}, 0, "idle\n", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := waitAskedCall(t, tc.herdr, tc.last, tc.args...)
+			code := waitOther(c, func(int) {})
+			out, errs := c.stdout.(*bytes.Buffer).String(), c.stderr.(*bytes.Buffer).String()
+			if code != tc.code || out != tc.out || errs != tc.err {
+				t.Errorf("wait %q: exit %d, stdout %q, stderr %q; want %d, %q, %q", tc.args, code, out, errs, tc.code, tc.out, tc.err)
+			}
+		})
+	}
+}
+
+// The quiet slices of a wait --stall read the session's log for a question, those of a wait --idle for
+// any ended turn, and those of a plain wait not at all. With the log left off a wait --stall, a builder
+// that asks while herdr gives no word is found only once its age reaches stall_minutes.
+func TestWaitStallPollReadsTheLog(t *testing.T) {
+	c := waitAskedCall(t, "working", "Should I?")
+	for _, tc := range []struct {
+		since         string
+		idle          bool
+		log, question bool
+	}{
+		{"1", false, true, true},
+		{"1", true, true, false},
+		{"", true, true, false},
+		{"", false, false, false},
+	} {
+		w := pollLoopWatch(c, pollLoopAsk{name: "s", log: c.frame.agentsLog, projects: c.frame.claudeProjects, since: tc.since, idle: tc.idle})
+		if (w.Log != nil) != tc.log || tc.log && w.Question != tc.question {
+			t.Errorf("since %q, idle %v: a log %v, a question %v; want %v, %v", tc.since, tc.idle, w.Log != nil, w.Question, tc.log, tc.question)
+			continue
+		}
+		if tc.log && w.Log() != c.frame.claudeProjects+"/x/sess-q.jsonl" {
+			t.Errorf("since %q, idle %v: the log is %q", tc.since, tc.idle, w.Log())
+		}
+	}
+}

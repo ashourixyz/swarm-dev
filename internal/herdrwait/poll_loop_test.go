@@ -506,6 +506,8 @@ const (
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Command running in background with ID: b1"}]}}
 {"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"The tests run in the background."}]}}
 `
+	pollLogAsked = `{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Should I push? The tests run in the background."}]}}
+`
 	pollLogMidTool = `{"type":"assistant","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make test"}}]}}
 `
 )
@@ -513,15 +515,19 @@ const (
 // If someone dropped the session log from a wait --idle's quiet reads, the first case goes red: a
 // builder whose turn is over, its background shell keeping the session busy, must hand back to bash
 // after the first slice, which then ends the wait idle. If someone read any log as a turn over, the
-// second goes red: one mid tool call stays quiet to the deadline.
+// second goes red: one mid tool call stays quiet to the deadline. On a wait --stall (Question), a turn
+// that ended on a question hands back, and one that ended to wait on its shell stays quiet.
 func TestPollLoopIdleWaitReadsTheLog(t *testing.T) {
 	t.Parallel() // it runs to the 2 s deadline, as the other runs to it do, so they share one wait
 	cases := []struct {
 		name, log string
+		question  bool
 		quiet     bool
 	}{
-		{"the log ends the turn", pollLogTurnOver, false},
-		{"the log ends on a tool call", pollLogMidTool, true},
+		{"the log ends the turn", pollLogTurnOver, false, false},
+		{"the log ends on a tool call", pollLogMidTool, false, true},
+		{"on a wait --stall, the log ends on a question", pollLogAsked, true, false},
+		{"on a wait --stall, the log ends to wait on its shell", pollLogTurnOver, true, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -530,6 +536,7 @@ func TestPollLoopIdleWaitReadsTheLog(t *testing.T) {
 			s.write(t, "sess-poll.jsonl", c.log)
 			h := pollHerdrWorking()
 			l := s.loop(h, time.Now())
+			l.Watch.Question = c.question
 			l.Watch.Log = func() string { return filepath.Join(s.dir, "sess-poll.jsonl") }
 			_, _, err := pollRun(t, l)
 			if err != nil {
