@@ -22,9 +22,10 @@ git, which has none to read), none of them open, counts as done in `next` and
 `status` while its `after:` stories wait, so an epic or story that `depends_on` it goes
 ahead. On a board in the story's repo, its last code story's PR deletes the epic file without them.
 The `after:` story stays on the board and is listed with the lead's stories. You merge on GitHub; the next `/swarm-dev:swarm` runs `swarm.sh reconcile`,
-which finishes each item whose PRs have all merged and sends back to `ready` any item with a PR
-closed unmerged; that item keeps its `attempts:`, and reconcile never counts one. While the story
-file still names its repo, it also clears each story's build away: its worktree, and `story/<slug>`
+which finishes each item whose PRs have all merged and sends back to `ready` any story with a PR
+closed unmerged; that item keeps its `attempts:`, and reconcile never counts one.
+An epic in review with a PR closed unmerged goes back to `active` instead, since `ready` is no status of an epic, with its `prs:` cleared, and reconcile prints `back to active: <epic> (closed without merging: <PR URL>)`.
+While the story file still names its repo, it also clears each story's build away: its worktree, and `story/<slug>`
 here and on origin. A merged story's build always goes; if its builder is still open, reconcile
 closes it first, which counts nothing while the story is in review. It closes the story's review
 agent, `review-<slug>`, too. When reconcile runs in that agent's own pane, as a `swarm.sh merge` run
