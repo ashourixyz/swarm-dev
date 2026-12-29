@@ -108,7 +108,7 @@ agent_env() { local l; a=(); while IFS= read -r l; do a+=("${l}"); done < "${ROO
 # as_agent <agent> <args>... — swarm.sh run as <agent> would run it: in its recorded environment
 # alone, plus the test's stand-in shell, from the project. The recorded environment has no SWARMDEV_BIN
 # (checked below), so in a copy of the tree with no .git, where swarm.sh would fetch its binary
-# (binary_ensure), make test's goes in, as tests/diff_run.sh passes it.
+# (binary_ensure), make test's goes in.
 as_agent() {
   local a; agent_env "$1"; shift
   [[ -e "${SWARM%/bin/swarm.sh}/.git" || -z "${SWARMDEV_BIN+x}" ]] || a+=("SWARMDEV_BIN=${SWARMDEV_BIN}")

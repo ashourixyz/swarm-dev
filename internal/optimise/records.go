@@ -94,7 +94,7 @@ func UnionFile(path string) bool {
 		return !strings.Contains(rest, "/") && strings.HasSuffix(rest, ".tsv")
 	}
 	switch path {
-	case "tests/nopy_list.txt", "tests/speed_list.txt", "scripts/test-map.tsv":
+	case "tests/speed_list.txt", "scripts/test-map.tsv":
 		return true
 	}
 	return false

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """scripts/lint [file...] — the repo's lints: vacuous-test, grep-q-pipe and quote-in-comment over shell
-test files, and quote-in-comment alone over bin/'s shell files (tests/*.sh, bin/swarm.sh, bin/binary.sh
-and bin/gh-shim/gh by default; a file under this repo's bin/ gets quote-in-comment, any
-other the three lints); make check runs it. It prints file:line: and the problem for each finding, and
-exits 1 when there is one.
+test files, removed-program over every file under bin/ and hooks/, and quote-in-comment over bin/'s
+shell files too (tests/*.sh and every file under bin/ and hooks/ by default; a file outside this repo's
+bin/ and hooks/ gets the three test lints); make check runs it. It prints file:line: and the problem for
+each finding, and exits 1 when there is one.
 
 vacuous-test: JSON a test feeds to a hook or helper must parse, or the code it meant to exercise never
 runs and the test passes anyway (#515: a stray \\} in a hook input). Each quoted shell word and each
@@ -40,7 +40,12 @@ is read too, for a $( ) in a default; a here-string, and a << in $(( )) or (( ))
 quoted heredoc's body is read as shell of its own, as grep-q-pipe reads it, since a stub's is (the gh
 shim's perl -e of PR 1600 is one); an unquoted one only for its $( ) and ${ }, which bash runs. A
 comment that must keep its ' says so at its line's end, e.g. "# quote-in-comment: ok, the fixture
-reads it", and a heredoc that is data (a fixture, an awk or Python program) says so on its << line."""
+reads it", and a heredoc that is data (a fixture, an awk or Python program) says so on its << line.
+
+removed-program: a file in bin/ or hooks/ that calls python3, awk, sed, perl or curl, the programs the Go
+port took out of what a user runs. Any of those words outside a comment is a call, in a string too, as
+bash -c and a hook's JSON run a string, and so is a #! line that names one. A .md file calls nothing. A
+call that must stay is named in KEPT_CALLS, with its reason."""
 import glob
 import json
 import os
@@ -52,8 +57,16 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir)
 PIPE_OK_MARK = "grep-q-pipe: ok"
 QUOTE_OK_MARK = "quote-in-comment: ok"
 BIN = os.path.realpath(os.path.join(REPO, "bin"))
-# What the lint reads with no file named: the tests and bin/'s shell files.
-DEFAULT_FILES = (("tests", "*.sh"), ("bin", "swarm.sh"), ("bin", "binary.sh"), ("bin", "gh-shim", "gh"))
+HOOKS = os.path.realpath(os.path.join(REPO, "hooks"))
+# What the lint reads with no file named: the tests, and every file under bin/ and hooks/.
+DEFAULT_FILES = (("tests", "*.sh"), ("bin", "**"), ("hooks", "**"))
+REMOVED_PROGRAM = re.compile(r'(?<![\w.-])(python[0-9.]*|awk|sed|perl|curl)(?![\w-])')
+# The calls that stay, by file: each is the call's text from the program's name on.
+KEPT_CALLS = {
+    # binary_within: the time limit on the gh that downloads the release binary. It runs before there is a
+    # binary to do it in Go, and macOS has no timeout(1).
+    "bin/binary.sh": ("perl -MPOSIX=WNOHANG -e 'my ($g, $t) = (shift, shift);",),
+}
 SUBSTITUTIONS = ("$(", "<(")   # <( stands for >( too
 UNQUOTED_BODY = "<<"   # the frame of an unquoted heredoc body, whose $( ) and ${ } bash expands
 # A comment in a program's line: a # at the line's start or after a blank, a ; or the program's opening '.
@@ -693,22 +706,43 @@ def lint_file(path):
     return out + grep_q_pipes(path, text) + quote_comment_findings(path, text)
 
 
+def removed_programs(path, text):
+    """The removed-program findings in one file under bin/ or hooks/, each 'path:line: message'."""
+    kept = KEPT_CALLS.get(os.path.relpath(os.path.realpath(path), os.path.realpath(REPO)), ())
+    first, rest = text[:2], text[2:]
+    code = first + code_only(rest) if first == "#!" else code_only(text)   # a #! line is a call, not a comment
+    return [f"{path}:{code.count(chr(10), 0, m.start()) + 1}: removed-program: calls {m.group(1)}; bin/ and hooks/"
+            f" call no python3, awk, sed, perl or curl: write it in Go"
+            for m in REMOVED_PROGRAM.finditer(code) if not code.startswith(kept, m.start())]
+
+
 def lint_code(path):
-    """The quote-in-comment findings in one of bin/'s shell files, the only shell lint code gets: the
-    other two are about what a test feeds and pipes."""
+    """The findings in one file under bin/ or hooks/: removed-program's, and quote-in-comment's in a shell
+    file under bin/. The other two lints are about what a test feeds and pipes."""
+    if path.endswith(".md"):
+        return []
     with open(path, encoding="utf-8", errors="replace") as f:
-        return quote_comment_findings(path, f.read())
+        text = f.read()
+    shell = path.endswith(".sh") or text.startswith("#!")
+    quotes = quote_comment_findings(path, text) if shell and under(path, BIN) else []
+    return removed_programs(path, text) + quotes
+
+
+def under(path, folder):
+    """Whether path is in folder, a real path."""
+    return os.path.realpath(path).startswith(folder + os.sep)
 
 
 def lint_one(path):
-    """The findings in one file, by its kind: a shell file under this repo's bin/, or a test's."""
-    if os.path.realpath(path).startswith(BIN + os.sep):
+    """The findings in one file, by its kind: a file under this repo's bin/ or hooks/, or a test's."""
+    if under(path, BIN) or under(path, HOOKS):
         return lint_code(path)
     return lint_file(path)
 
 
 def main(argv):
-    paths = argv or sorted(os.path.relpath(p) for g in DEFAULT_FILES for p in glob.glob(os.path.join(REPO, *g)))
+    paths = argv or sorted(os.path.relpath(p) for g in DEFAULT_FILES
+                           for p in glob.glob(os.path.join(REPO, *g), recursive=True) if os.path.isfile(p))
     findings = [f for p in paths for f in lint_one(p)]
     for f in findings:
         print(f)
@@ -720,6 +754,8 @@ def main(argv):
                          f" a line that only quotes a grep -q pipe: # {PIPE_OK_MARK}, <why>")
         if any(": quote-in-comment: " in f for f in findings):
             hints.append(f"a comment that must keep its ' (one a fixture reads): # {QUOTE_OK_MARK}, <why>")
+        if any(": removed-program: " in f for f in findings):
+            hints.append("a call that must stay is named in scripts/lint's KEPT_CALLS, with its reason")
         print(f"lint: {len(findings)} finding(s)" + "".join("; " + h for h in hints))
         return 1
     return 0

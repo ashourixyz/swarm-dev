@@ -85,7 +85,7 @@ It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [arg
 The readers that find a running command by its ps line need that: the lead's `wait --lead` checks, `next`'s, and the busy checks of the no-agent stop.
 The binary then builds the frame, which is the project, the board and the settings (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`).
 The Go names that hold it are in `cmd/swarm/frame.go`.
-A frame handed over instead, as the differential run's body fixtures do, is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
+A frame handed over instead, as the body fixtures (`tests/diff_fixtures_*.sh`) do, is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
 Either stop prints one line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
 `binary_exe` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
@@ -101,14 +101,13 @@ tests/binary_build_test.sh drives the build in a git checkout of a copy of the t
 In a project, a name the binary has no entry for, and no name, print the usage (`cmd/swarm/usage.txt`) and exit 2.
 Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
-tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run.
-For a tree whose `bin/swarm.sh` still has a `dispatch()`, such as an older release tag, it reads that bash instead: dispatch's arms, the early case and the files under the tree's `bin/ported/`.
-A differential run fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never a marker itself: it reads `_commands`, and the marker for a tree from before that entry.
+tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names and events_test.
+A fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never a marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
-The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.
+The binary's `_flow-sections` entry runs the same runner alone, for the fixtures.
 retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
-The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the differential run's body fixtures use.
+The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the body fixtures use.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
 
@@ -148,6 +147,4 @@ An `init` in that file adds the entry to the table with `register`, so a port ed
 `register` panics on a name the table already holds.
 The Go must pass `internal/layers`' checks, and `go test -v ./internal/layers/` prints their rules.
 The story lists every `tests/` file the PR changes in its touches before the build, since the patch gate reads them at the PR's base.
-tests/nopy_list.txt gains a line for each of the helper's fixtures.
-The story's allow entry names any output the Go drops, such as a Python traceback.
-The PR body carries the Python-to-Go map, the mutation table repeated on the Go, the diff-run result and the speed row.
+The PR body carries the Python-to-Go map, the mutation table repeated on the Go and the speed row.
