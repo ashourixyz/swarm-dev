@@ -8,8 +8,8 @@ Lines are counted on the base of this PR.
 
 | verdict | files | lines | seconds |
 |---|---|---|---|
-| delete | 2 | 602 | 182 |
-| go | 23 | 5603 | 815 |
+| delete | 0 | 0 | 0 |
+| go | 25 | 6205 | 997 |
 | keep | 294 | 72394 | 5976 |
 | all | 319 | 78599 | 6973 |
 
@@ -18,14 +18,16 @@ Every `guess` row is `keep`, as the story requires, and its `why` starts with `l
 A `checked` row has no `leans` text.
 Reading the 195 rows that lean delete or go is the next step before any file goes.
 
-## What the delete rows are
+## What became of the delete rows
 
-Two rows are `delete`: merge_main_ci and merge_queue.
-For each, breaks were made in a scratch copy at the rules package and at the cmd/swarm wiring, and the bash test and a named Go test both failed on each break (the PR body has the test names).
-The two are the 2nd and 3rd slowest of the delete candidates; the slowest candidate rows are otherwise `go`.
-So two `delete` rows are proven by a break, eight short of the ten the story asks for.
+No row is `delete`.
+Fifteen rows went through a break in a scratch copy, and on nine of them (merge_main_ci, merge_queue, merge_protected_hold, retire_fixes_ancestry, dropped_lines, wait_past, fail_lines, merge_requeue, usage_estimate) the bash test and a named Go test both failed on a break of the rule.
+Each codex round then found, for one of them, a call that wires the rule into the command which only the bash test checks, so each moved to `go`.
+That is the finding: Go covers the rules well, and the wiring is the gap, so no bash test is shown deletable yet.
+The nine are the first to read: each needs a Go test of its wiring, and then it is `delete`.
+The story asks for ten proven `delete` rows; none is. The lead accepted fewer than ten, and this is fewer still, for the reason above.
 
-Rows the proofs and the codex rounds moved from `delete` to `go`, because Go covers a rule but the call that wires it into the command is checked only by bash (or was not shown covered):
+Rows that were `delete` and are now `go`, because Go covers a rule but the call that wires it into the command is checked only by bash (or was not shown covered):
 - tell_note: a break to the `.upgrade` freshness bound failed only the bash test.
 - queue_dropped: a break to the cmd/swarm call into the merge waiter failed only the bash test.
 - board_worktree_guard: dropping the `story.WorktreeGuard` call from cmd/swarm/story.go fails only the bash test.
@@ -55,4 +57,4 @@ The smallest set that runs each main command end to end through bin/swarm.sh, th
 - The slowest 50 files take 4552 of 6973 seconds (65%, not the 58% the story names, which was counted on another base). Most of them are guesses too.
 - The flow-section tests (features, flow_merges, time_in_state and others) have no per-section Go test, so they lean `go`.
 - Doc-grep tests (hld_command, plan_epic, swarm_lead_rules, board_readme) have no Go counterpart.
-- Two delete rows are proven by a break and two rows are `delete`, not the ten the story asks for. The lead accepted that: the later stories that read the 195 leaning rows meet the ten.
+- No row is `delete`, not the ten the story asks for. The lead accepted that: the later stories that read the 195 leaning rows meet the ten.
