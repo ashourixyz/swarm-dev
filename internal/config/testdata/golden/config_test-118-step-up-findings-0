@@ -1,0 +1,2 @@
+swarm: config_test-118-step-up-findings-0:1: step_up_findings must be a positive whole number, not '0'
+exit 1

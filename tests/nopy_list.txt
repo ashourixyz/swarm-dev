@@ -4,9 +4,8 @@
 #
 #   <fixture> <program>...
 #
-# Stage 1 names python3. A port epic adds a fixture's line once its command starts none of the
-# programs the port removes, and adds awk, sed, perl or curl to a line once the port drops it. A
-# fixture appears on one line only.
+# Every line names python3, awk, sed, perl and curl, and may name other programs after them. Add a
+# fixture's line once its command starts none of the five. A fixture appears on one line only.
 # Put a new row right after the one whose name shares the longest start with yours, never at the end:
 # the order means nothing, and two PRs that both add at the end conflict.
 # Blank lines and lines that start with # are skipped.
@@ -18,69 +17,70 @@
 # next's and _step's bodies (next_body, step_body) bar bash too, as no read of theirs starts it; status's
 # claude stub is a bash script.
 
-usage python3
-usage_estimate_body python3
-flow_gh_calls_body python3
-trusted_git python3
-trusted_refused python3
-trusted_ancestor python3
-trusted_no_file python3
-trusted_bad_json python3
-trusted_not_object python3
-trusted_nan python3
-trusted_nested python3
-trusted_deep python3
-archive_session python3 sed perl gzip
-archive_only_archived python3 sed perl gzip
-archive_odd_projects python3 sed perl gzip
-archive_no_session python3 sed perl gzip
+usage python3 awk sed perl curl
+usage_estimate_body python3 awk sed perl curl
+flow_gh_calls_body python3 awk sed perl curl
+trusted_git python3 awk sed perl curl
+trusted_refused python3 awk sed perl curl
+trusted_ancestor python3 awk sed perl curl
+trusted_no_file python3 awk sed perl curl
+trusted_bad_json python3 awk sed perl curl
+trusted_not_object python3 awk sed perl curl
+trusted_nan python3 awk sed perl curl
+trusted_nested python3 awk sed perl curl
+trusted_deep python3 awk sed perl curl
+archive_session python3 awk sed perl curl gzip
+archive_only_archived python3 awk sed perl curl gzip
+archive_odd_projects python3 awk sed perl curl gzip
+archive_no_session python3 awk sed perl curl gzip
 archive_body python3 awk sed perl curl gzip
-dropped_entry_scan python3 sed perl curl
+dropped_entry_scan python3 awk sed perl curl
 merge_rule_body python3 awk sed perl curl
-merge_direct python3 sed perl curl
-merge_queue python3 sed perl curl
-merge_board python3 sed perl curl
-merge_money_hold python3 sed perl curl
-merge_elsewhere python3 sed perl curl
-merge_red_main python3 perl curl
-reader_plugin_body python3 awk sed perl
+merge_direct python3 awk sed perl curl
+merge_queue python3 awk sed perl curl
+merge_board python3 awk sed perl curl
+merge_money_hold python3 awk sed perl curl
+merge_elsewhere python3 awk sed perl curl
+merge_red_main python3 awk sed perl curl
+reader_plugin_body python3 awk sed perl curl
 run_times_body python3 awk sed perl curl uptime date
 version_body python3 awk sed perl curl
 update_body python3 awk sed perl curl
 upgrade_body python3 awk sed perl curl
 upgrade_closed_body python3 awk sed perl curl
 upgrade_detached_body python3 awk sed perl curl
-reader_protected_body python3 awk sed perl
-reader_storyprs_body python3 awk sed perl
-reader_lists_body python3 awk sed perl
-reader_epicguard_body python3 awk sed perl
-base_body python3 awk sed perl
-close_body_review python3 awk sed perl
-close_body_conductor python3 awk sed perl
-storytext_body python3 awk sed perl
-reader_contents_body python3 awk sed perl
+reader_protected_body python3 awk sed perl curl
+reader_storyprs_body python3 awk sed perl curl
+reader_lists_body python3 awk sed perl curl
+reader_epicguard_body python3 awk sed perl curl
+base_body python3 awk sed perl curl
+base_pick python3 awk sed perl curl
+close_body_review python3 awk sed perl curl
+close_body_conductor python3 awk sed perl curl
+storytext_body python3 awk sed perl curl
+reader_contents_body python3 awk sed perl curl
 reader_plugin_own_body python3 awk sed perl curl tr
 reader_stage_body python3 awk sed perl curl tr cat mv rm basename
-reader_hld_body python3 awk sed perl
+reader_hld_body python3 awk sed perl curl
 reader_nonfix_body python3 awk sed perl curl tr cat mv rm
 reader_release_body python3 awk sed perl curl tr
 reader_retro_body python3 awk sed perl curl
 release_upgrade_body python3 awk sed perl curl tr
-gh_shim_pass python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_api_id python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_graphql python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_auth_token python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_repo_flag python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_run_watch python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_log_missing python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_trim python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_agent_vars python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_depth python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_etag python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_paged python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_rate python3 awk sed perl cksum date find wc tail mv rm mkdir
-gh_shim_jq_now python3 awk sed perl cksum date find wc tail mv rm mkdir
-grants_body python3 awk sed perl
+gh_shim_pass python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_api_id python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_graphql python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_auth_token python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_repo_flag python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_run_watch python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_log_missing python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_trim python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_agent_vars python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_depth python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_etag python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_paged python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_rate python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+gh_shim_jq_now python3 awk sed perl curl cksum date find wc tail mv rm mkdir
+grants_body python3 awk sed perl curl
 guard_bash_c python3 awk sed perl curl tr
 guard_heredoc_sh python3 awk sed perl curl tr
 guard_merge_joined python3 awk sed perl curl tr
@@ -108,74 +108,74 @@ guard_nobin_pkill python3 awk sed perl curl tr go
 guard_nobin_ls python3 awk sed perl curl tr go
 guard_nobin_merge python3 awk sed perl curl tr go
 guard_fresh_bin python3 awk sed perl curl tr
-costs_diff_body python3 awk sed perl
-findings_body python3 awk sed perl
-fix_main_body python3 awk sed perl
-fix_reads_body python3 awk sed perl
-touches_rows_body python3
+costs_diff_body python3 awk sed perl curl
+findings_body python3 awk sed perl curl
+fix_main_body python3 awk sed perl curl
+fix_reads_body python3 awk sed perl curl
+touches_rows_body python3 awk sed perl curl
 top_rung_since_body python3 awk sed perl curl
-session_state_body python3
-session_id_body python3
-session_body python3 awk sed perl
-agent_where_body python3
-where_body python3 awk sed perl
-swarms_body python3 awk sed perl
-restart_took_body python3
+session_state_body python3 awk sed perl curl
+session_id_body python3 awk sed perl curl
+session_body python3 awk sed perl curl
+agent_where_body python3 awk sed perl curl
+where_body python3 awk sed perl curl
+swarms_body python3 awk sed perl curl
+restart_took_body python3 awk sed perl curl
 restart_body python3 awk sed perl curl mktemp tee rm mkdir
 restart_session_body python3 awk sed perl curl
 ladder_step_body python3 awk sed perl curl mkdir cat rm
-where python3
-flow_tell_refusals_body python3
-outcomes_join_body python3
-outcomes_rows_body python3
-outcomes_body python3 awk sed perl
-flow_body python3 awk sed perl
-retro_lists python3
-retro_lists_empty python3
-retro_body python3 awk sed perl
-session_took_body python3
-session_mark_body python3
-moved_body python3 awk sed perl
-lessons_body python3 awk sed perl
-mtime python3
-stuck_rows_body python3
-tidy python3
+where python3 awk sed perl curl
+flow_tell_refusals_body python3 awk sed perl curl
+outcomes_join_body python3 awk sed perl curl
+outcomes_rows_body python3 awk sed perl curl
+outcomes_body python3 awk sed perl curl
+flow_body python3 awk sed perl curl
+retro_lists python3 awk sed perl curl
+retro_lists_empty python3 awk sed perl curl
+retro_body python3 awk sed perl curl
+session_took_body python3 awk sed perl curl
+session_mark_body python3 awk sed perl curl
+moved_body python3 awk sed perl curl
+lessons_body python3 awk sed perl curl
+mtime python3 awk sed perl curl
+stuck_rows_body python3 awk sed perl curl
+tidy python3 awk sed perl curl
 tidy_panes_body python3 awk sed perl curl
-tidy_worktrees_body python3 awk sed perl du
-tidy_board_body python3 awk sed perl
-waiting_agents_body python3
-resend_box_body python3
-hook_idle python3 awk sed perl find cat mv rm
-hook_idle_nested python3 awk sed perl find cat mv rm
-hook_idle_cleared python3 awk sed perl find cat mv rm
-hook_caught_lead python3 awk sed perl cat dirname
-hook_caught_agent python3 awk sed perl cat dirname
+tidy_worktrees_body python3 awk sed perl curl du
+tidy_board_body python3 awk sed perl curl
+waiting_agents_body python3 awk sed perl curl
+resend_box_body python3 awk sed perl curl
+hook_idle python3 awk sed perl curl find cat mv rm
+hook_idle_nested python3 awk sed perl curl find cat mv rm
+hook_idle_cleared python3 awk sed perl curl find cat mv rm
+hook_caught_lead python3 awk sed perl curl cat dirname
+hook_caught_agent python3 awk sed perl curl cat dirname
 hook_guard_merge python3 awk sed perl curl tr
 hook_guard_ls python3 awk sed perl curl tr
-hook_stop python3 perl mktemp date cat
-hook_stop_kept python3 perl mktemp date cat
-hook_stop_kept_blocked python3 perl mktemp date cat
-hook_stop_board_newer python3 perl mktemp date cat
-hook_stop_active python3 perl mktemp date cat
-hook_stop_agent python3 perl mktemp date cat
-hook_stop_step python3 sed perl
-hook_stop_none python3 sed perl
-hook_state_working python3 awk sed perl find cat mv rm
-hook_state_idle python3 awk sed perl find cat mv rm
+hook_stop python3 awk sed perl curl mktemp date cat
+hook_stop_kept python3 awk sed perl curl mktemp date cat
+hook_stop_kept_blocked python3 awk sed perl curl mktemp date cat
+hook_stop_board_newer python3 awk sed perl curl mktemp date cat
+hook_stop_active python3 awk sed perl curl mktemp date cat
+hook_stop_agent python3 awk sed perl curl mktemp date cat
+hook_stop_step python3 awk sed perl curl
+hook_stop_none python3 awk sed perl curl
+hook_state_working python3 awk sed perl curl find cat mv rm
+hook_state_idle python3 awk sed perl curl find cat mv rm
 next_body python3 awk sed perl curl bash
 step_body python3 awk sed perl curl bash
 step_up_body python3 awk sed perl curl cat cp head mkdir mktemp mv rm tee wc
-status_body python3 awk sed perl
+status_body python3 awk sed perl curl
 pr_lines_body python3 awk sed perl curl
-pr_words_body python3 awk sed perl
+pr_words_body python3 awk sed perl curl
 story_pr_rows_body python3 awk sed perl curl
 main_red_lines_body python3 awk sed perl curl
-main_notes_body python3 awk sed perl
+main_notes_body python3 awk sed perl curl
 stop_lines_body python3 awk sed perl curl
 plan_lines_body python3 awk sed perl curl
-test_running_body python3
-login_expired_body python3
-bg_running_body python3
+test_running_body python3 awk sed perl curl
+login_expired_body python3 awk sed perl curl
+bg_running_body python3 awk sed perl curl
 ci_gate_cases_1_body python3 awk sed perl curl
 ci_gate_cases_2_body python3 awk sed perl curl
 ci_gate_cases_3_body python3 awk sed perl curl
@@ -183,75 +183,75 @@ ci_gate_cases_4_body python3 awk sed perl curl
 ci_gate_cases_5_body python3 awk sed perl curl
 ci_gate_cases_6_body python3 awk sed perl curl
 ci_gate_poll_cache_body python3 awk sed perl curl
-stuck_kinds_body python3
-longest_child_body python3
-flow_incidents_body python3
-flow_start_failures_body python3
-flow_lead_queue_body python3
-flow_sections_body python3
-flow_throughput_body python3
-stall_body python3
-stall_reads_body python3 awk sed perl
-goal_entry_body python3
-handover python3
-handover_body python3 awk sed perl ls mkdir rmdir chmod mktemp rm dirname
-finished_body python3
-finish_body python3 awk sed perl basename rm mktemp
-drop_body python3 awk sed perl basename rm mktemp
-pane_clear_body python3
-usage_limit_body python3
-herdr_events_body python3
+stuck_kinds_body python3 awk sed perl curl
+longest_child_body python3 awk sed perl curl
+flow_incidents_body python3 awk sed perl curl
+flow_start_failures_body python3 awk sed perl curl
+flow_lead_queue_body python3 awk sed perl curl
+flow_sections_body python3 awk sed perl curl
+flow_throughput_body python3 awk sed perl curl
+stall_body python3 awk sed perl curl
+stall_reads_body python3 awk sed perl curl
+goal_entry_body python3 awk sed perl curl
+handover python3 awk sed perl curl
+handover_body python3 awk sed perl curl ls mkdir rmdir chmod mktemp rm dirname
+finished_body python3 awk sed perl curl
+finish_body python3 awk sed perl curl basename rm mktemp
+drop_body python3 awk sed perl curl basename rm mktemp
+pane_clear_body python3 awk sed perl curl
+usage_limit_body python3 awk sed perl curl
+herdr_events_body python3 awk sed perl curl
 held_story_body python3 awk sed perl curl date mkdir
-sign_blocked_body python3
-status_agents_body python3
-dataset_cmd_body python3 awk sed perl
-dataset_body python3
-flow_run_times_body python3
-flow_time_in_state_body python3
+sign_blocked_body python3 awk sed perl curl
+status_agents_body python3 awk sed perl curl
+dataset_cmd_body python3 awk sed perl curl
+dataset_body python3 awk sed perl curl
+flow_run_times_body python3 awk sed perl curl
+flow_time_in_state_body python3 awk sed perl curl
 frame python3 awk sed perl curl dirname
 frame_forbid python3 awk sed perl curl dirname
 frame_stops python3 awk sed perl curl dirname
 frame_version python3 awk sed perl curl dirname
 frame_update python3 awk sed perl curl dirname
-flow_ci_health_body python3
-flow_epic_totals_body python3
-codex_web_body awk
+flow_ci_health_body python3 awk sed perl curl
+flow_epic_totals_body python3 awk sed perl curl
+codex_web_body python3 awk sed perl curl
 codex_review_body python3 awk sed perl curl pgrep ps tee mktemp tail cut date basename sleep
-policy_body python3 awk sed perl
-flow_features_body python3
-flow_holds_body python3
-flow_review_loops_body python3
-flow_merges_body python3
-flow_merge_ins_body python3
-flow_predictions_body python3
-flow_idle_slots_body python3
-flow_model_fit_body python3
-flow_test_runs_body python3
-flow_reviewers_body python3
-flow_panes_body python3
-flow_cost_body python3
-config_body python3 awk sed perl
-reader_graph_body python3 awk sed perl
-ready_tell_body python3 awk sed perl
-state_body python3 awk sed perl mkdir rmdir mktemp mv rm
-state_drop_body python3 awk sed perl rm
-state_blocked python3 awk sed perl find cat mv rm
-state_end_clear python3 awk sed perl find cat mv rm
-state_end_clear_nested python3 awk sed perl find cat mv rm
-state_start_clear_no_marker python3 awk sed perl find cat mv rm
-state_release_logout python3 awk sed perl find cat mv rm
-state_release_prompt_input_exit python3 awk sed perl find cat mv rm
-state_release_other python3 awk sed perl find cat mv rm
-state_unknown_word python3 awk sed perl find cat mv rm
-state_resume_not_file python3 awk sed perl find cat mv rm
-state_not_json python3 awk sed perl find cat mv rm
-state_resume_no_lf python3 awk sed perl find cat mv rm
-state_padded_id python3 awk sed perl find cat mv rm
-state_padded_event python3 awk sed perl find cat mv rm
-state_padded_source python3 awk sed perl find cat mv rm
-state_padded_reason python3 awk sed perl find cat mv rm
-oosf_body python3 awk sed perl
-unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
+policy_body python3 awk sed perl curl
+flow_features_body python3 awk sed perl curl
+flow_holds_body python3 awk sed perl curl
+flow_review_loops_body python3 awk sed perl curl
+flow_merges_body python3 awk sed perl curl
+flow_merge_ins_body python3 awk sed perl curl
+flow_predictions_body python3 awk sed perl curl
+flow_idle_slots_body python3 awk sed perl curl
+flow_model_fit_body python3 awk sed perl curl
+flow_test_runs_body python3 awk sed perl curl
+flow_reviewers_body python3 awk sed perl curl
+flow_panes_body python3 awk sed perl curl
+flow_cost_body python3 awk sed perl curl
+config_body python3 awk sed perl curl
+reader_graph_body python3 awk sed perl curl
+ready_tell_body python3 awk sed perl curl
+state_body python3 awk sed perl curl mkdir rmdir mktemp mv rm
+state_drop_body python3 awk sed perl curl rm
+state_blocked python3 awk sed perl curl find cat mv rm
+state_end_clear python3 awk sed perl curl find cat mv rm
+state_end_clear_nested python3 awk sed perl curl find cat mv rm
+state_start_clear_no_marker python3 awk sed perl curl find cat mv rm
+state_release_logout python3 awk sed perl curl find cat mv rm
+state_release_prompt_input_exit python3 awk sed perl curl find cat mv rm
+state_release_other python3 awk sed perl curl find cat mv rm
+state_unknown_word python3 awk sed perl curl find cat mv rm
+state_resume_not_file python3 awk sed perl curl find cat mv rm
+state_not_json python3 awk sed perl curl find cat mv rm
+state_resume_no_lf python3 awk sed perl curl find cat mv rm
+state_padded_id python3 awk sed perl curl find cat mv rm
+state_padded_event python3 awk sed perl curl find cat mv rm
+state_padded_source python3 awk sed perl curl find cat mv rm
+state_padded_reason python3 awk sed perl curl find cat mv rm
+oosf_body python3 awk sed perl curl
+unblock_body python3 awk sed perl curl basename mkdir rmdir mktemp mv
 open_story_prs_body python3 awk sed perl curl
 lead_bases_body python3 awk sed perl curl
 lead_nwo_body python3 awk sed perl curl
@@ -271,23 +271,29 @@ review_checklist_body python3 awk sed perl curl
 review_brief_body python3 awk sed perl curl
 stuck_lines_body python3 awk sed perl curl
 lead_agent_lines_body python3 awk sed perl curl
-refs_body python3 awk sed perl
-reconcile_body python3 awk sed perl
-restack_body python3 awk sed perl
-stacked_parents_body python3 awk sed perl
-path_hash_body python3 awk sed perl cksum
-workspaces_body python3 awk sed perl
-hold_body python3 awk sed perl mkdir
-reset_body python3 awk sed perl rm mkdir rmdir mktemp mv
-dialog_body python3 awk sed perl
-next_pane_body python3 awk sed perl
-agentnames_body python3 awk sed perl
-clean_env_body python3 awk sed perl
+refs_body python3 awk sed perl curl
+reconcile_body python3 awk sed perl curl
+restack_body python3 awk sed perl curl
+stacked_parents_body python3 awk sed perl curl
+path_hash_body python3 awk sed perl curl cksum
+workspaces_body python3 awk sed perl curl
+hold_body python3 awk sed perl curl mkdir
+reset_body python3 awk sed perl curl rm mkdir rmdir mktemp mv
+retired_doctor python3 awk sed perl curl
+retired_fail_lines python3 awk sed perl curl
+retired_lead python3 awk sed perl curl
+retired_optimise python3 awk sed perl curl
+retired_stable python3 awk sed perl curl
+retired_stalls python3 awk sed perl curl
+dialog_body python3 awk sed perl curl
+next_pane_body python3 awk sed perl curl
+agentnames_body python3 awk sed perl curl
+clean_env_body python3 awk sed perl curl
 base_reads_body python3 awk sed perl curl
 ci_red_scan_body python3 awk sed perl curl
 review_red_scan_body python3 awk sed perl curl
 review_rounds_body python3 awk sed perl curl
-review_body python3 awk sed perl
+review_body python3 awk sed perl curl
 review_recheck_body python3 awk sed perl curl
 review_next_body python3 awk sed perl curl
 review_start_body python3 awk sed perl curl
@@ -312,17 +318,18 @@ wait_pr_deadline_body python3 awk sed perl curl
 wait_pr_budget_body python3 awk sed perl curl
 wait_pr_usage_body python3 awk sed perl curl
 wait_pr_bad_setting_body python3 awk sed perl curl
-wait_body python3 awk sed perl cksum tr
-plan_unasked_body python3 awk sed perl date mkdir rmdir mktemp mv
-intervene_body python3 awk sed perl date mkdir
+wait_body python3 awk sed perl curl cksum tr
+plan_unasked_body python3 awk sed perl curl date mkdir rmdir mktemp mv
+intervene_body python3 awk sed perl curl date mkdir
 impossible_story_body python3 awk sed perl curl grep dirname mkdir mktemp mv rm
-log_finding_body python3 awk sed perl date mkdir grep
+log_finding_body python3 awk sed perl curl date mkdir grep
 rate_backoff_body python3 awk sed perl curl
-retire_body python3 awk sed perl
-deliver_body python3 awk sed perl
+retire_body python3 awk sed perl curl
+deliver_body python3 awk sed perl curl
 reader_release_reads_body python3 awk sed perl curl paste
-versions_body python3 awk sed perl
-agent_body python3 awk sed perl
+versions_body python3 awk sed perl curl
+agent_body python3 awk sed perl curl
+agent_claude_builder python3 awk sed perl curl
 origin_repo_body python3 awk sed perl curl
 pull_forward_body python3 awk sed perl curl
 pull_board_body python3 awk sed perl curl paste grep cmp tr cat rm
@@ -333,37 +340,38 @@ pr_fetch_body python3 awk sed perl curl
 base_union_body python3 awk sed perl curl
 base_update_body python3 awk sed perl curl
 merges_only_body python3 awk sed perl curl
-project_rules_body python3 awk
+project_rules_body python3 awk sed perl curl
 dropped_body python3 awk sed perl curl
-builder_state_body python3 awk
+builder_state_body python3 awk sed perl curl
 builder_model_body python3 awk sed perl curl tr
 tell_body python3 awk sed perl curl
-tell_queue_body python3 sed curl
+tell_nudge python3 awk sed perl curl
+tell_queue_body python3 awk sed perl curl
 top_rung_body python3 awk sed perl curl
 top_rung_hold_body python3 awk sed perl curl mkdir cat rm cp dirname basename date
-pane_stop_body python3 awk sed perl cksum tr
-story_items_body python3 awk sed perl
+pane_stop_body python3 awk sed perl curl cksum tr
+story_items_body python3 awk sed perl curl
 story_conductor_body python3 awk sed perl curl
-security_story_body python3 awk sed perl grep
-tab_pane_body python3 awk
-brief_body python3 awk sed
+security_story_body python3 awk sed perl curl grep
+tab_pane_body python3 awk sed perl curl
+brief_body python3 awk sed perl curl
 board_pr_body python3 awk sed perl curl paste tr grep head tail basename dirname mktemp cat rm
-role_body python3 awk sed
-goal_preflight_body python3 awk
-conduct_brief_body python3 awk sed perl
+role_body python3 awk sed perl curl
+goal_preflight_body python3 awk sed perl curl
+conduct_brief_body python3 awk sed perl curl
 conduct_body python3 awk sed perl curl cut basename dirname ls date
-conductor_body python3 awk sed perl basename ls tr cksum
-conductor_note_body python3 awk sed perl
-story_note_body python3 awk sed perl
-story_goal_body python3 awk sed perl
-story_stacked_body python3 awk sed perl
-story_strict_body python3 awk sed perl
+conductor_body python3 awk sed perl curl basename ls tr cksum
+conductor_note_body python3 awk sed perl curl
+story_note_body python3 awk sed perl curl
+story_goal_body python3 awk sed perl curl
+story_stacked_body python3 awk sed perl curl
+story_strict_body python3 awk sed perl curl
 brief_trailers_body python3 awk sed perl curl grep tr
-close_idle_body python3 awk sed perl
-close_start_reconcile python3 sed perl curl
-close_start_review python3 sed perl curl
-close_start_merge python3 sed perl curl
+close_idle_body python3 awk sed perl curl
+close_start_reconcile python3 awk sed perl curl
+close_start_review python3 awk sed perl curl
+close_start_merge python3 awk sed perl curl
 init_body python3 awk sed perl curl tr grep tail head find sort cp mv mktemp mkdir rmdir chmod dirname cmp date cat
-epic_env_body python3 awk sed perl
+epic_env_body python3 awk sed perl curl
 escalate_story_body python3 awk sed perl curl tr date mkdir grep dirname mktemp mv rm
 lead_label_body python3 awk sed perl curl mktemp mv rm

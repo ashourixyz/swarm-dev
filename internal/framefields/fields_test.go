@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/config"
 )
@@ -27,20 +26,13 @@ const (
 	fieldsBashWait = time.Minute
 )
 
-// TestMain answers bin/swarm.sh as its binary when fieldsAsBinary is set: the two entries swarm.sh asks
-// while it sets the frame up, and for any other entry the frame it was handed, one NAME=value and a NUL each.
+// TestMain answers bin/swarm.sh as its binary when fieldsAsBinary is set: _conductor's name,
+// and for any other entry the frame it was handed, one NAME=value and a NUL each.
 func TestMain(m *testing.M) {
 	if os.Getenv(fieldsAsBinary) == "" {
 		os.Exit(m.Run())
 	}
 	switch os.Args[1] {
-	case "_settings-load":
-		out, err := config.ReadSettings(store.Files{}, os.Args[2])
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		fmt.Print(out)
 	case "_conductor":
 		fmt.Println(conductor.Name(os.Getenv("SWARMDEV_PROJECT"), os.Args[2]))
 	default:

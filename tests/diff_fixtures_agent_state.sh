@@ -34,8 +34,9 @@ state_start() { state_agent idle "{\"hook_event_name\": \"SessionStart\", \"sess
 fx_state_blocked() {
   state_agent blocked '{"hook_event_name": "Notification", "session_id": "sess-1", "notification_type": "permission_prompt"}'
   FX_CALLS=("herdr pane report-agent")
+  hook_reported blocked
 }
-fx_state_end_clear() { state_end clear; }
+fx_state_end_clear() { state_end clear; FX_EXPECT=marker; }
 fx_state_end_clear_nested() { state_end clear SessionEnd nested-9; }
 fx_state_start_clear_no_marker() { state_start clear; }
 fx_state_release_logout() { state_end logout; FX_CALLS=("herdr pane release-agent"); }
@@ -60,5 +61,6 @@ fx_state_padded_source() {
   state_start '\tclear\t'
   printf 'sess-1\n' > "${ROOT}/resume.clearing"
   FX_CALLS=("herdr pane report-agent")
+  FX_EXPECT="argv sess-2"
 }
 fx_state_padded_reason() { state_end '\tlogout\t'; FX_CALLS=("herdr pane release-agent"); }

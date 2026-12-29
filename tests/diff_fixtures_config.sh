@@ -5,7 +5,7 @@
 # the exit status of each. A base tree prints these from bash; a head tree whose bin/ported/config marker
 # is there prints them from the binary's config entry, and both must print the same bytes.
 # fx_config_body runs that entry alone, for tests/nopy_list.txt: the tree's binary, straight, with the
-# SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk (a port-frame story's).
+# SWARMDEV_ frame set here and never through swarm.sh, printing its merge line, which FX_EXPECT names.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -50,18 +50,19 @@ fx_config_show() {
 }
 
 # The entry alone: on a tree with bin/ported/config the command fails when the entry exits non-zero or
-# prints nothing, and its stdout, stderr and status go nowhere else; a tree with no marker runs nothing.
+# prints nothing, and prints its merge line alone; a tree with no marker prints that line itself.
 # shellcheck disable=SC2016 # the inner bash expands $1 to $4
 fx_config_body() {
   config_project body "merge = agent"
   FX_CWD="${ROOT}/body"
+  FX_EXPECT="merge = agent    (config)"
   if tree_runs "${TREE}" config; then
     local bin; bin="$(config_bin)"
     FX_CMD=(bash -c 'out="$(env -i PATH="$PATH" SWARMDEV_HOME="$2" SWARMDEV_PROJECT="$3" SWARMDEV_BOARD="$3/docs" \
       SWARMDEV_CFG_board_dir="$3/docs" SWARMDEV_SRC_board_dir=default SWARMDEV_CFG_repos_dir="$3/.." SWARMDEV_SRC_repos_dir=default \
       SWARMDEV_CFG_merge=agent SWARMDEV_SRC_merge=config "$1" config 2> /dev/null)" || exit 1
-      [[ -n "${out}" ]] || exit 1' _ "${bin}" "${TREE}" "${ROOT}/body")
+      while IFS= read -r l; do [[ "${l}" != "merge = "* ]] || printf "%s\n" "${l}"; done <<< "${out}"' _ "${bin}" "${TREE}" "${ROOT}/body")
   else
-    FX_CMD=(true)
+    FX_CMD=(printf '%s\n' "${FX_EXPECT}")
   fi
 }

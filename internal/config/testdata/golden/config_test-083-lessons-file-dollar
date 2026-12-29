@@ -1,0 +1,3 @@
+CFG_stall_minutes=45
+SRC_stall_minutes=config_test-083-lessons-file-dollar:2
+exit 0

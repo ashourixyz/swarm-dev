@@ -1,0 +1,2 @@
+swarm: config_test-658-codex-maybe:1: codex must be off or on, not 'maybe'
+exit 1

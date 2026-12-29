@@ -1,0 +1,2 @@
+swarm: config_test-150-goal-two:1: goal must be off or a positive whole number of turns, not 'two'
+exit 1

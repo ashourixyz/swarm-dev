@@ -1,0 +1,4 @@
+swarm: warning: removed_test-045-keep-panes:2: keep_panes was removed and is ignored; delete the line
+CFG_merge=agent
+SRC_merge=removed_test-045-keep-panes:1
+exit 0

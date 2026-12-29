@@ -1,0 +1,2 @@
+swarm: merge_costs_setting_test-046-maybe:2: merge_costs must be off or on, not 'maybe'
+exit 1

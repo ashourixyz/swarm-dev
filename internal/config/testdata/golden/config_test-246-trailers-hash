@@ -1,0 +1,2 @@
+swarm: config_test-246-trailers-hash:1: commit_trailers must be trailers such as Co-Authored-By: Name <email>, ; between several, not 'Refs:' (a # starts a comment, so no trailer can hold one)
+exit 1

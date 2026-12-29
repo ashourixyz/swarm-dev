@@ -43,14 +43,18 @@ moved_bin() {
 }
 
 # MOVED_BODY_CMD: fx_moved_body's run: $1 is how a name runs (swarm.sh or the binary), then the
-# names. Each name's output and exit status, in turn. A run through the binary sets SWARM_GH_VIA as
+# names. Each name's output and exit status, in turn, then every output on one line, which only a run
+# where each command printed its own can hold. A run through the binary sets SWARM_GH_VIA as
 # swarm.sh would for that name. Builtins only between the runs.
 # shellcheck disable=SC2016 # the inner bash expands its own variables
 MOVED_BODY_CMD='how="$1"; run="$2"; shift 2
+all=""
 for n in "$@"; do
-  if [ "${how}" = bin ]; then SWARM_GH_VIA="swarm.sh ${n}" "${run}" "${n}"; else bash "${run}" "${n}"; fi
-  echo "exit=$?"
-done'
+  if [ "${how}" = bin ]; then out="$(SWARM_GH_VIA="swarm.sh ${n}" "${run}" "${n}")"; else out="$(bash "${run}" "${n}")"; fi
+  rc=$?; printf "%s\n" "${out}"; echo "exit=${rc}"
+  all="${all:+${all} | }${out}"
+done
+printf "all: %s\n" "${all}"'
 
 # The body: the three in turn. A tree with bin/ported/cost runs the tree's binary directly, with the
 # frame bin/swarm.sh's binary_run hands it and the PATH and gh shim settings swarm.sh exports, never
@@ -63,7 +67,9 @@ fx_moved_body() {
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_CALLS=()
   # As nopy_test.sh reads the kept stdout.
-  FX_EXPECT="swarm.sh cost is now flow's cost section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]"
+  FX_EXPECT="all: swarm.sh cost is now flow's cost section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]"
+  FX_EXPECT+=" | swarm.sh review-yield is now flow's reviewers section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>]"
+  FX_EXPECT+=" | swarm.sh features is now flow's features section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]"
   if tree_runs "${TREE}" cost; then
     FX_ENV=("PATH=${TREE}/bin/gh-shim:${PATH}" "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv"
       "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"

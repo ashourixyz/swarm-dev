@@ -39,32 +39,34 @@ policy_bin() {
 }
 
 # POLICY_BODY_CMD: the body's run, the binary as $1: the roles its unknown-role line names, then each
-# role's line, failing on a role that exits non-zero or prints nothing, or on no roles at all. Its
-# stdout and stderr are dropped. Builtins only between the runs.
+# role's line, failing on a role that exits non-zero or prints nothing, or on no roles at all. It
+# prints code's line alone, which FX_EXPECT names. Builtins only between the runs.
 # shellcheck disable=SC2016 # the inner bash expands its own variables
 POLICY_BODY_CMD='b="$1" n=0
 out="$("${b}" policy no-such-role 2>&1)" && exit 1
 roles="${out##*\(}"; roles="${roles%\)}"
 for r in ${roles}; do
   out="$("${b}" policy "${r}" 2>/dev/null)" && [[ -n "${out}" ]] || exit 1
+  [[ "${r}" != code ]] || echo "code: ${out}"
   n=$((n + 1))
 done
 [[ ${n} -gt 0 ]]'
 
 # The body: the tree's binary's policy entry for every role, run directly with the frame bin/swarm.sh
 # would hand it, never through swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE
-# check), so tests/nopy_list.txt can bar awk, sed and perl for it. A tree with no bin/ported/policy runs
-# nothing, so both trees match while the entry works.
+# check), so tests/nopy_list.txt can bar awk, sed and perl for it. A tree with no bin/ported/policy
+# prints FX_EXPECT itself, so both trees match while the entry works.
 fx_policy_body() {
   local bin
   diff_empty_project
   FX_CALLS=()
+  FX_EXPECT="code: claude opus high"
   if tree_runs "${TREE}" policy; then
     bin="$(policy_bin)"
     FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${ROOT}/proj" "SWARMDEV_BOARD=${ROOT}/proj/docs"
       SWARMDEV_CFG_min_model=sonnet SWARMDEV_CFG_risky_effort=xhigh SWARMDEV_CFG_fallback_reviewer=)
     FX_CMD=(bash -c "${POLICY_BODY_CMD}" _ "${bin}")
   else
-    FX_CMD=(true)
+    FX_CMD=(printf '%s\n' "${FX_EXPECT}")
   fi
 }
