@@ -3,7 +3,7 @@ package boardstate
 // epic.go holds the epic, worktree and report reads of bin/lib/board.sh, bin/swarm.sh and
 // bin/lib/build.sh that next calls: epic_stories, epic_has_stories, epic_built (with the
 // epic_story_gone it reads the history through), epic_report_stale, hld_pr_open, worktree_for and
-// conductor_report. Its compare test is epic_compare_test.go.
+// conductor_report.
 
 import (
 	"errors"
