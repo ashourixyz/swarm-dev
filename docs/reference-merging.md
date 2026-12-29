@@ -1619,6 +1619,9 @@ characters, that agent may be another's. close then closes, counts, clears and k
 fails: close by the full recorded name, or close that pane by hand if it is the one you meant. With
 nothing recorded and nothing live under the cut, there is nothing to close by mistake, so the close
 goes on with no pane, as it does for a pane closed by hand.
+When it finds no pane and no tab record of the name and ends no build, close prints `close: no pane or record was found for <name>, so nothing was closed; swarm.sh status lists the names` on stderr and still exits 0.
+A mistyped name gives that line, such as a plan skeptic's without its epic.
+If herdr gave no agent list, the line says that instead, and warns that the pane may still be open.
 
 ## Releases
 

@@ -63,6 +63,7 @@ type closeTestFx struct {
 	c          *call
 	// What the fakes answer.
 	shut    closeagent.ShutResult
+	missing string
 	session string
 	prs     string
 	found   closeagent.FailedResult
@@ -124,7 +125,8 @@ func (f *closeTestFx) panes(all bool) (closeagent.Panes, error) {
 			f.sessions = append(f.sessions, name)
 			return f.session
 		},
-		Herdr: func(string) (string, bool) { return "", true },
+		Herdr:   func(string) (string, bool) { return "", true },
+		Missing: func() string { return f.missing },
 	}, nil
 }
 
@@ -438,6 +440,41 @@ func TestCloseLadderPartwayAndBusyDie(t *testing.T) {
 		}
 		if code := f.close("s"); code != closeDied || f.err.String() != "swarm: "+tc.why+"\n" || len(f.shuts) != 0 {
 			t.Errorf("step-up exit %s, lock held %v: close exited %d, said %q, shut %v; want %d, %q, nothing", tc.code, tc.held, code, f.err.String(), f.shuts, closeDied, tc.why)
+		}
+	}
+}
+
+// A close that found no pane or record says so on stderr and exits 0, but not when it ended a build whose
+// builder had closed already (kept, counted, or cleared as impossible), and never as _close-agent, which
+// reconcile runs.
+func TestCloseSaysWhenItFoundNothing(t *testing.T) {
+	const why = "close: nothing found"
+	for _, tc := range []struct {
+		label string
+		args  []string
+		prs   string // a failed build's PRs, "" for no failed build
+		agent bool   // _close-agent
+		want  string
+	}{
+		{label: "a mistyped name", args: []string{"skeptic-s"}, want: "swarm: " + why + "\n"},
+		{label: "a mistyped name with --drop", args: []string{"skeptic-s", "--drop"}, want: "swarm: " + why + "\n"},
+		{label: "a build with its PR open", args: []string{"s"}, prs: closeTestOpenPRs},
+		{label: "a build --drop clears", args: []string{"s", "--drop"}, prs: closeTestOpenPRs},
+		{label: "a build impossible --drop clears", args: []string{"s", "impossible", "--drop"}},
+		{label: "_close-agent", args: []string{"skeptic-s"}, agent: true},
+	} {
+		f := closeTestSetup(t)
+		f.missing, f.prs = why, tc.prs
+		if tc.prs != "" {
+			f.found = closeagent.FailedBuild
+		}
+		run := runClose
+		if tc.agent {
+			run = runCloseAgent
+		}
+		f.c.args = tc.args
+		if code := run(f.c, f.panes, f.builds()); code != 0 || f.err.String() != tc.want || len(f.shuts) != 1 {
+			t.Errorf("%s: exit %d, stderr %q, shut %v; want 0, %q and one shut", tc.label, code, f.err.String(), f.shuts, tc.want)
 		}
 	}
 }
