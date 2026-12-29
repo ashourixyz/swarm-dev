@@ -1,5 +1,6 @@
 ---
-status: later
+status: active
+agreed: 2026-12-29
 depends_on: []
 ---
 
@@ -14,7 +15,7 @@ depends_on: []
 - All of `tests/*.sh`: 116,596 lines, up from 56,023 at v0.31.2, beside 929 Go test files. How much of it repeats a Go test is not known.
 - `bin/binary.sh`, 880 lines, and `scripts/*.sh`, 2,408 lines, which nobody has looked at for what can go.
 
-**The first story is a survey, read-only.** For each bash test, comparison fixture and leftover tool, it says what it checks, which Go test already checks that (by file and test name), how long it takes in CI, and one of: delete, keep, or move to Go. A guess is marked as one. The user reads that list and agrees it before any story deletes anything.
+**It starts with a survey, read-only, in two stories side by side:** survey-bash-tests and survey-port-tools. For each bash test, comparison fixture and leftover tool, it says what it checks, which Go test already checks that (by file and test name), how long it takes in CI, and one of: delete, keep, or move to Go. A guess is marked as one. The user reads that list and agrees it before any story deletes anything.
 
 **Done when:**
 - The user's dated yes to the survey's list is on the board, and every file the list marks delete is gone from main.
@@ -33,3 +34,5 @@ depends_on: []
 - `bin/binary.sh` keeps checking the digest and the attestation of what it downloads.
 
 **Your part:** agree the survey's list, and say yes to any change to the required checks.
+
+**Planned in two steps (2026-12-29):** the user asked for this plan and said yes to starting with the survey. Only the surveys and the user's reading of them (agree-leftovers-list) are planned now. The deletion stories are planned from the agreed list, since nobody can size them before it.
