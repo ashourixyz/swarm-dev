@@ -315,3 +315,38 @@ func TestUnreadNoteRestartsInPlaceOfANote(t *testing.T) {
 		t.Errorf("a note inside the hour: %q, want the tell exit", got)
 	}
 }
+
+// If a ready story under the lead's hold (Held) gets a ready-with-no-build line, is named startable to
+// its idle conductor or has its failed step-up offered, though each exit refuses it, this goes red. So
+// it does if a hold on it hides another story's line, or if its lines stay away once it is released.
+func TestLeadHoldHasNoIdleLine(t *testing.T) {
+	stepped := story("status=ready", "kind=code")
+	stepped.StepUp, stepped.Worktree = &StepUp{Failed: true, Since: old}, true
+	b := board(map[string]Story{
+		"a": story("status=ready", "kind=code"),
+		"r": story("status=ready", "kind=code", "epic=e"),
+		"u": stepped,
+	})
+	epic(b, "e", "status=active")
+	conducted(b, "e", old)
+	b.Conductors = []Agent{{Name: "conduct-e", Status: "idle"}}
+	lines := []string{
+		"idle: u's step-up failed to start, for 3h05m, exit: swarm.sh step-up --resume u",
+		"idle: a is ready with no build, for 3h05m, exit: swarm.sh story --strict a",
+		"idle: conductor conduct-e is idle with r startable, for 3h05m, exit: swarm.sh tell conduct-e note <file>",
+	}
+	for _, tc := range []struct {
+		name string
+		held map[string]bool
+		want []string
+	}{
+		{"all held", map[string]bool{"a": true, "r": true, "u": true}, nil},
+		{"a held", map[string]bool{"a": true}, []string{lines[0], lines[2]}},
+		{"released", nil, lines},
+	} {
+		b.Held = tc.held
+		if got := Lines(b); !slices.Equal(got, tc.want) {
+			t.Errorf("%s:\n got %q\nwant %q", tc.name, got, tc.want)
+		}
+	}
+}

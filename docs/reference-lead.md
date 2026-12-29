@@ -1480,6 +1480,9 @@ While the hold stands:
 - `swarm.sh close` of its builder pauses the build: it counts no attempt, logs no `idle-no-pr` incident and starts no rung, even with `escalate_ladder` set, and it needs no cause with goal on
 - `next` and `status` print a `lead-hold: <slug> (<why>): no conductor starts it and no step-up runs; swarm.sh hold --release <slug> lifts it` line after the step
   The story gets no `idle: <slug> is ready with no build` line, and gives its epic no `conduct <epic>` line and no conductor start from `next`.
+- `next`'s step passes the story over: it is no reason for `conduct <epic>`, and a one-off gets no `story <slug>`
+  A one-off whose build has started is still named, as `resume <slug>`.
+  When held stories are all that is left, the step is `gate`, with a `held story: <slug>, swarm.sh hold --release <slug> lets it build` row each, and never `done`.
 - the story, ready or blocked, counts as no agent's work left, and so does a story blocked only on it while it is ready: a conductor whose only stories are held ends, and `wait --lead` prints no `reported:` line for it
 
 A builder already running when the hold starts goes on until the lead closes it.
@@ -1640,7 +1643,7 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
 
 - `idle: <slug> is ready with no build, for <age>, exit: <exit>`: a ready story an agent builds, with no build started and no `story/<slug>` branch, ready past `queue_minutes`, and clashing with no running build. The exit is a note to its running conductor, else `swarm.sh story --strict <slug>`.
   While that conductor has the `unread-note:` line below, the exit is that line's restart, and no idle conductor's line takes the story.
-  A story under the lead's hold gets no such line.
+  A story under the lead's hold gets no such line, and no idle conductor's line names it.
 - `idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock`: no entry of its `depends_on` is still on the board unfinished. The age runs from the newest `merge` line of those stories in `events.tsv`. Its epic's `depends_on`, less the epic's `parent:`, has nothing open either, as `unblock` reads it.
 - `idle: <slug> is blocked by its epic's dependency <epic>, for <age>, exit: swarm.sh finish <epic>`: in place of the unblock line, for each open entry of its epic's `depends_on` that has the no-stories-left line below. An entry still being built gets no line, as the story waits on its builds. The age is the unblock line's.
 - `idle: epic <epic> has no stories left, for <age>, exit: swarm.sh finish <epic>`: an active epic with an ok `conduct` line in `events.tsv`, no story on the board whose `epic:` names it, and no child epic. A `kind: lead` story waiting on it with `after:` still names it, so that epic gets no line. The `conduct` line shows it was planned, since an epic nobody planned has no stories either. The age runs from its newest `conduct` or `report` line, since `events.tsv` does not say which epic a story was in.

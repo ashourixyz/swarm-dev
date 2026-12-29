@@ -180,3 +180,30 @@ func TestStallsUnreadNote(t *testing.T) {
 		t.Errorf("stdout %q, stderr %q: want %q and no conduct-f line", out.String(), errs.String(), want)
 	}
 }
+
+// If stalls stops reading the lead's holds from events.tsv, a held ready story gets its idle line, and
+// if it misses the release, a released one gets none: either way this goes red.
+func TestStallsLeadHold(t *testing.T) {
+	f := stallsProject(t, "")
+	path := filepath.Join(f.board, "stories", "r.md")
+	nextTestWrite(t, path, "---\nstatus: ready\nkind: code\n---\n")
+	past := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(path, past, past); err != nil {
+		t.Fatal(err)
+	}
+	held := "2026-12-14T09:00:00Z\thold\tr\tlead\tlead (the user's call)\n"
+	for _, tc := range []struct {
+		name, events string
+		want         bool
+	}{{"held", held, false}, {"released", held + "2026-12-14T10:00:00Z\thold\tr\tlead\treleased\n", true}} {
+		nextTestWrite(t, filepath.Join(f.project, ".swarm", "events.tsv"), tc.events)
+		var out, errs bytes.Buffer
+		c := &call{stdout: &out, stderr: &errs, frame: f, store: store.Files{}}
+		if code := stallsCmd(c, &stallsHost{}, stallsRepo{}, stallsRunner{t: t}); code != 0 {
+			t.Fatalf("%s: exit %d, stderr %q", tc.name, code, errs.String())
+		}
+		if got := strings.Contains(out.String(), "idle: r is ready with no build"); got != tc.want {
+			t.Errorf("%s: stdout %q; want r's idle line: %v", tc.name, out.String(), tc.want)
+		}
+	}
+}
