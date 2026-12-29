@@ -31,6 +31,7 @@ const (
 	stepHLD       = "hld"
 	stepGate      = "gate"
 	stepDone      = "done"
+	stepNoStories = "has no stories yet"
 	stepGateWhy   = "only you can move the board now:"
 
 	stepKeyEpic    = "epic"
@@ -79,7 +80,8 @@ type StepHLD struct{ Due, File string }
 //     ConductorStop is conductor_stop, with an error when it failed (its output still counts);
 //     BetweenTurns is between_turns; BlockingLeads is blocking_leads' also: lines;
 //   - PlannableEpic and UnblockedEpic are plannable_epic and unblocked_epic, with an error when they
-//     failed;
+//     failed; PlanLead is IdleDeps.PlanLead, the plan-epic step's why for an active epic whose plan
+//     stopped once its lead was done, "" for any other; nil reads none;
 //   - BuildableStory is buildable_story <file>; OneOffStarted is one_off_started <slug>; Held is each
 //     story slug under the lead's hold (FrontLeadHolds), none when nil: no conductor starts one;
 //   - StageDue is stage_due's answer: the stage, the tag it waits for, the base and the epics, or the
@@ -114,6 +116,7 @@ type StepDeps struct {
 	BlockingLeads     func() ([]string, error)
 	PlannableEpic     func() (string, error)
 	UnblockedEpic     func() (string, error)
+	PlanLead          func(epic string) string
 
 	BuildableStory func(file string) bool
 	OneOffStarted  func(slug string) bool
@@ -272,7 +275,7 @@ func (s *stepRun) conductor() (bool, error) {
 	}
 	plan := ", and the conductor " + c + " is still working: start swarm.sh wait --until-report " + c + " in the background, then plan "
 	if e, err := s.d.PlannableEpic(); err == nil && e != "" {
-		s.say(stepPlanEpic+" "+e, "the active epic "+e+" has no stories yet"+plan+e)
+		s.say(stepPlanEpic+" "+e, s.planWhy(e)+plan+e)
 		return true, nil
 	}
 	if e, err := s.d.UnblockedEpic(); err == nil && e != "" {
@@ -406,8 +409,21 @@ func (s *stepRun) planEpic() (bool, error) {
 	if err != nil || e == "" {
 		return false, err
 	}
-	s.say(stepPlanEpic+" "+e, "the active epic "+e+" has no stories yet")
+	s.say(stepPlanEpic+" "+e, s.planWhy(e))
 	return true, nil
+}
+
+// planWhy is why an active epic is to be planned: where its last plan stopped (PlanLead), else that it
+// has no stories yet.
+func (s *stepRun) planWhy(epic string) string {
+	why := ""
+	if s.d.PlanLead != nil {
+		why = s.d.PlanLead(epic)
+	}
+	if why == "" {
+		why = stepNoStories
+	}
+	return "the active epic " + epic + " " + why
 }
 
 // planHLD: an agreed HLD due to be planned, that can be and has no plan PR open. It reads hlds_due

@@ -34,6 +34,8 @@ again. A pane still working is left open, and your report names it. Once every p
 before the board PR opens, `swarm.sh next` offers `plan-epic $1`, either as its step or as the line
 `idle: epic $1 has no plan running, exit: /swarm-dev:plan-epic $1`, and `swarm.sh wait --lead` can
 print that line. Either one is this run waiting for the user's approval, not a plan to start again.
+Once the lead is closed and before a reviewer has written its file, the line is `idle: epic $1 has a plan whose lead is done with <n> stories, and its reviewers come next, exit: /swarm-dev:plan-epic $1`, and the step's why says the same.
+That one waits on nobody: start step 3's reviewers.
 
 **An expired login.** If a `wait` prints `auth`, that agent stopped on "Login expired · Please run
 /login". No agent can fix that, and only the user's `/login` clears it. Stop, and tell the user to

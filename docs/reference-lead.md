@@ -1878,6 +1878,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a held, escalated or kept story
 - a blocked story whose dependency it shares no touches with (`idle: <story> waits on <dep> but shares no touches part with it and needs nothing from it`)
 - an epic that can start or has no plan running (`idle: epic <epic> can start, ...`, `idle: epic <epic> has no plan running, ...`), as `next` prints them (`wait --lead` takes no step of its own, so its epic lines include the one `next`'s `plan-epic` step names)
+- an active epic whose plan stopped once its lead was done (`idle: epic <epic> has a plan whose lead is done with <n> stories, and its reviewers come next, ...`), in place of its `has no plan running` line
 - an active epic that waits on another epic for order only (`idle: epic <epic> waits on epic <dep> for order only: ...`), as `next` prints it
 - a ready story with no build past `queue_minutes` (`idle: <story> is ready with no build, exit: <exit>`)
 - a green PR in review that waits on you
