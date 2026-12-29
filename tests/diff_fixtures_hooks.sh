@@ -54,7 +54,7 @@ fx_hook_guard_ls() { hook_project; guard_built; hook_run merge-guard.sh "$(hook_
 hook_lead() {
   hook_project
   if tree_runs "${TREE}" _lead-stop; then
-    ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) > /dev/null
+    ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" ) > /dev/null
   fi
   printf '#!/bin/sh\necho %s\n' "'{\"result\": {\"agents\": []}}'" > "${ROOT}/herdr-stub"; chmod +x "${ROOT}/herdr-stub"
   FX_HERDR="${ROOT}/herdr-stub"; FX_ENV=(HERDR_ENV=1 SWARM_SLEEP_SCALE=1); FX_CALLS=("herdr agent list")
@@ -112,7 +112,7 @@ fx_hook_state_idle() { hook_agent; hook_run agent-state.sh "$(hook_event Stop)" 
 fx_hook_caught_lead() {
   hook_project
   if tree_runs "${TREE}" _lead-project; then
-    ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) > /dev/null
+    ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" ) > /dev/null
   fi
   hook_run user-caught-reminder.sh "$(hook_event UserPromptSubmit)"
   FX_EXPECT='If this message points out a problem the swarm or the lead missed, log it first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the list in /swarm-dev:swarm; an unknown one fails and lists them.'

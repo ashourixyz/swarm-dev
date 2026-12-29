@@ -14,7 +14,7 @@
 # test's. Run in the fixture's build, which keeps the real programs.
 # shellcheck disable=SC2016 # the inner bash expands $1
 unblock_body_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
 }
 
 # The body: unblock's walk readies free, stk (stacked on opr, after open_pr's git and gh reads and

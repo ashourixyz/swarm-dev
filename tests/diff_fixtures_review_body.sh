@@ -28,8 +28,9 @@ fx_review_body() {
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS=merge CFG_merge=agent SRC_merge=fixture
       BOARD_IN_REPO=1 DIE_FILE="" DIE_LEVEL=-1 EVENTS_LOG="$2/.swarm/events.tsv" CALL_LINE="review s $4"
       export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }; event_fields() { :; }
-      . "$1/bin/lib/binary.sh" && . "$1/bin/lib/board.sh" && . "$1/bin/lib/agents.sh" && . "$1/bin/lib/build.sh" \
-        && mark_review s "$4"' _ "${TREE}" "${p}" "$(reader_plugin_bin)" "${REVIEW_BODY_URL}")
+      . "$5" && . "$1/bin/lib/board.sh" && . "$1/bin/lib/agents.sh" && . "$1/bin/lib/build.sh" \
+        && mark_review s "$4"' _ "${TREE}" "${p}" "$(reader_plugin_bin)" "${REVIEW_BODY_URL}" \
+      "$(tree_binary_sh "${TREE}")")
     return 0
   fi
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_IN_REPO=1"

@@ -2,7 +2,7 @@
 # agent_state_test.sh — structural: herdr's agent_status is read only where the agent-state epic
 # allows, so a Claude agent's state always comes from its session (tidy --yes, which closes retired
 # panes no session reports, is also run below: its pane-closed lines). An awk walk over swarm.sh,
-# bin/lib/*.sh and bin/lib/*.py tracks the enclosing bash function (a .py file is named for the one it runs for);
+# binary.sh, bin/lib/*.sh and bin/lib/*.py tracks the enclosing bash function (a .py file is named for the one it runs for);
 # every non-comment line naming
 # agent_status must sit in an allowlisted place. Also: agent_state is never called without a session,
 # and no `herdr agent read ... |` pipeline scrapes a pane. Run on another file with
@@ -66,7 +66,7 @@ walk() {
     }
     one { fn = ""; one = 0 }
     sh && /^\}/ { fn = "" }
-  ' "${SWARM}" "${LIB}"/*.sh "${LIB}"/*.py
+  ' "${SWARM}" "${LIB}/../binary.sh" "${LIB}"/*.sh "${LIB}"/*.py
 }
 
 out="$(walk)"

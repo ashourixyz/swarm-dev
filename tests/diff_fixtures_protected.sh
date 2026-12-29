@@ -14,7 +14,7 @@
 # the tree. Run in the fixture's build, which keeps the real programs.
 # shellcheck disable=SC2016 # the inner bash expands $1
 protected_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
 }
 
 # PROTECTED_BODY: the forms on the binary in $1, each answer checked against what the form must give,

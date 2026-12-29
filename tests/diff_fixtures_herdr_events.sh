@@ -110,7 +110,7 @@ EOF
   FX_HERDR="${ROOT}/herdr-stub"
   he_server "${ROOT}/server.py"
   he_wrapper "${ROOT}/run.sh"
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_CWD="${P}"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead)
 }

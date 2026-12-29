@@ -43,7 +43,7 @@ lp_project() {
   printf '#!/bin/sh\nexit 1\n' > "${ROOT}/bin/claude"
   lp_ps_stub
   chmod +x "${ROOT}/bin/claude"
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   lp_gh_stub; lp_herdr_stub; lp_poll_script
   FX_CWD="${P}"; FX_GH="${ROOT}/gh-stub"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("CLAUDE_PROJECTS_DIR=${ROOT}/claude-config/projects" HERDR_ENV=1 HERDR_PANE_ID=w:lead "PATH=${ROOT}/bin:${PATH}")

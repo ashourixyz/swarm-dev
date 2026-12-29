@@ -66,7 +66,7 @@ sg_scene() {
   while [[ $# -gt 1 ]]; do sg_git -C "${SCENE_WT}" config "$1" "$2"; shift 2; done
   # The tree's binary is built here, where a git checkout builds it, so the command does not spend its
   # time on the build.
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_CWD="${SCENE_PROJ}"
   FX_HERDR="${SCENE_BIN}/herdr"
   FX_ENV=("${SCENE_ENV[@]}" "SWARM_WAIT_STARTED=$(($(date +%s) - 7200))" "PATH=${SG}/bin:${SCENE_BIN}:${PATH}"

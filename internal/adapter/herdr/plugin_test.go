@@ -21,7 +21,7 @@ const (
 	// pluginCutAfter is the deadline of a run the tests cut: long enough for the stub to start its
 	// child and write both pids first on a slow machine.
 	pluginCutAfter = 2 * time.Second
-	// pluginGrace is binary_within's grace (BINARY_WITHIN_GRACE, bin/lib/binary.sh).
+	// pluginGrace is binary_within's grace (BINARY_WITHIN_GRACE, bin/binary.sh).
 	pluginGrace = 3 * time.Second
 	// pluginKillSlack is how soon after the cut a stop with no grace must return: under pluginGrace,
 	// so a return in time means the group was KILLed at once, not TERMed and waited for.

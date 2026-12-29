@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # binary_quarantine_test.sh — macOS's quarantine mark (com.apple.quarantine) on the swarm binary stops the
-# call in one line and runs nothing: binary_quarantined in bin/lib/binary.sh, which binary_download runs on
+# call in one line and runs nothing: binary_quarantined in bin/binary.sh, which binary_download runs on
 # the asset after its checksum, binary_shim_install on the gh shim's asset, and binary_present on
 # <root>/swarm, and on <root>/ghshim when it is there, on every call on macOS.
 # The lib cases source binary.sh in a new bash, with BINARY_XATTR set after sourcing to a stub that logs
@@ -37,7 +37,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/binary_fetch_stubs.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LIB="${REPO}/bin/lib/binary.sh"
+LIB="${REPO}/bin/binary.sh"
 if [[ -z "${SWARMDEV_BIN:-}" || ! -x "${SWARMDEV_BIN}" ]]; then
   echo "FAIL SWARMDEV_BIN names no executable binary ('${SWARMDEV_BIN:-}'): run this test through make test, which builds it"
   exit 1
@@ -223,7 +223,7 @@ else
   sw() {
     rc=0
     (cd "${P}" || exit 1
-     # shellcheck source=bin/lib/binary.sh
+     # shellcheck source=bin/binary.sh
      source "${LIB}" || exit 1
      binary_within "${CALL_BOUND}" env -u HERDR_ENV -u SWARM_PROJECT -u SWARMDEV_BIN GH_HOST="${HOST}" PATH="$2" \
        bash "$1/bin/swarm.sh" config) < /dev/null > "${ROOT}/out" 2> "${ROOT}/err" || rc=$?

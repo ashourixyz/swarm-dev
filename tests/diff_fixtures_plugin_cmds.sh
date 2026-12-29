@@ -22,7 +22,7 @@
 plugin_cmds_setup() {
   mkdir -p "${ROOT}/work" "${ROOT}/bin"
   FX_CWD="${ROOT}/work"
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
 }
 
 PLUGIN_CMDS_VERSION=1.0.0   # the version fixtures' installed version, the same in every tree

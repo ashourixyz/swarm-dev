@@ -58,7 +58,7 @@ lal_bin() {
   local drop=()
   [[ ! -e "${TREE}/.git" ]] || drop=(-u SWARMDEV_BIN)
   # shellcheck disable=SC2016 # the inner bash expands $1
-  env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}"
+  env ${drop[@]+"${drop[@]}"} bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")"
 }
 
 # lal_git <args> — git for the fixture's repos, with no global or system config, so it never signs with the

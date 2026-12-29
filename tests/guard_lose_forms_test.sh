@@ -5,7 +5,7 @@
 # An agent line runs with SWARM_AGENT=builder-x, a lead line with none. The kill lines go to the swarm
 # binary's _kill-check, so the hook runs with make test's SWARMDEV_BIN. A line with an unknown session or
 # place, or without four fields, fails the test, and so does a list with no line.
-# Then the same lines with no binary: a plugin folder that holds only the hook, bin/lib/binary.sh and
+# Then the same lines with no binary: a plugin folder that holds only the hook, bin/binary.sh and
 # plugin.json, SWARMDEV_BIN unset, and a PATH that holds only what the hook runs (bash, cat), a git that logs
 # its calls, and gh and go stubs that log their calls and fail. The hook refuses each by word, exit 2 and the
 # one line `merge-guard: the guard cannot run (<binary_find's line>), so <what> is refused: run swarm.sh
@@ -70,8 +70,8 @@ run_hook() {
 # The no-binary plugin folder NB, and its PATH: the bash the hook's #! line asks env for and the cat it reads
 # the call with, a git that logs each call to GITLOG and runs it, and a gh and a go that log each call to
 # FETCHLOG and fail.
-NB="${ROOT}/plugin"; mkdir -p "${NB}/hooks" "${NB}/bin/lib" "${NB}/.claude-plugin"
-cp "${REPO}/hooks/merge-guard.sh" "${NB}/hooks/"; cp "${REPO}/bin/lib/binary.sh" "${NB}/bin/lib/"; cp "${REPO}/.claude-plugin/plugin.json" "${NB}/.claude-plugin/"
+NB="${ROOT}/plugin"; mkdir -p "${NB}/hooks" "${NB}/bin" "${NB}/.claude-plugin"
+cp "${REPO}/hooks/merge-guard.sh" "${NB}/hooks/"; cp "${REPO}/bin/binary.sh" "${NB}/bin/"; cp "${REPO}/.claude-plugin/plugin.json" "${NB}/.claude-plugin/"
 NOBIN="${ROOT}/nobin"; GITLOG="${ROOT}/git-calls"; FETCHLOG="${ROOT}/fetch-calls"; : > "${GITLOG}"; : > "${FETCHLOG}"
 mkdir -p "${NOBIN}" && for b in bash cat; do printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "${b}")" > "${NOBIN}/${b}"; done
 printf '#!/bin/sh\necho "$*" >> "%s"\nexec %s "$@"\n' "${GITLOG}" "$(command -v git)" > "${NOBIN}/git"

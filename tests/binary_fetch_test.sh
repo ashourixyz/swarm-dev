@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # binary_fetch_test.sh — an installed copy of the plugin (no .git) with no binary and SWARMDEV_BIN unset
 # fetches its binary on its first swarm.sh call, update too, checks it, installs it as
-# <copy>/swarm and exports SWARMDEV_BIN naming it (binary_ensure and binary_fetch in bin/lib/binary.sh).
+# <copy>/swarm and exports SWARMDEV_BIN naming it (binary_ensure and binary_fetch in bin/binary.sh).
 # Each case runs a no-.git copy's swarm.sh from a project, with the stubs of tests/binary_fetch_stubs.sh
 # first on PATH, logging wrappers for sha256sum, shasum and git, and go a stub that logs and fails.
 #   The first call: gh logs --version, then the release download (github.com, this version's tag, this
@@ -496,7 +496,7 @@ settled() {
 # terminal's Ctrl-C reaches every process of the job. Within SETTLE_S of the signal swarm.sh has exited, and no
 # gh process is left, nor a child it waits on; the call exits non-zero and leaves no <copy>/swarm.
 # Its .fetch-* folder mostly goes too, but not always, so a note says when one is left, and the check is that it
-# holds no executable file, as after a KILL. That is a race in bin/lib/binary.sh, for a fix story of its own: the
+# holds no executable file, as after a KILL. That is a race in bin/binary.sh, for a fix story of its own: the
 # subshell's EXIT trap removes the folder, and binary_fetch_stop's TERM can land once that trap runs. It then ends
 # the rm, or runs the subshell's TERM trap, whose exit ends the EXIT trap before its rm. The failed checks above
 # (fails_closed) hold the EXIT trap itself, with no signal.

@@ -21,7 +21,7 @@ const updateArgs = 4
 const updateWaitDefault = 300 * time.Second
 
 // updateGrace is how long a stopped child's group has after its TERM before a KILL, as binary_within's
-// BINARY_WITHIN_GRACE gives it (bin/lib/binary.sh).
+// BINARY_WITHIN_GRACE gives it (bin/binary.sh).
 const updateGrace = 3 * time.Second
 
 // updateNoStart is the exit code of a claude that could not start, as bash's for a command not found.

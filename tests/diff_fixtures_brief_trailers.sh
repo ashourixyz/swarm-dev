@@ -46,7 +46,7 @@ fx_brief_trailers_body() {
 SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" PROJECT_BRIEF="$2/.claude/swarm/brief.md"
 die() { echo "swarm: $*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; board_rel() { echo docs/; }; BOARD_IN_REPO=1
 CONFIG_KEYS=commit_trailers CFG_commit_trailers="$3" SRC_commit_trailers=config
-source "$1/bin/lib/binary.sh"
+source "$5"
 eval "$(sed -n "$4" "$1/bin/lib/lifecycle.sh")"
-brief_trailers' _ "${TREE}" "${p}" "${BRIEF_TRAILERS_CONFIG}" "${BRIEF_TRAILERS_OLD}")
+brief_trailers' _ "${TREE}" "${p}" "${BRIEF_TRAILERS_CONFIG}" "${BRIEF_TRAILERS_OLD}" "$(tree_binary_sh "${TREE}")")
 }

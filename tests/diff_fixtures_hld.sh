@@ -15,7 +15,7 @@ hld_bin() {
   local drop=()
   [[ ! -e "${TREE}/.git" ]] || drop=(-u SWARMDEV_BIN)
   # shellcheck disable=SC2016 # the inner bash expands $1
-  env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}"
+  env ${drop[@]+"${drop[@]}"} bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")"
 }
 
 # hld_body_item <file> <front-matter line>... — a board file with that front matter and a title.

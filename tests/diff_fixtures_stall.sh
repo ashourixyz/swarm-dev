@@ -32,7 +32,7 @@ stall_fx_scene() {
   stall_scene "${ROOT}/scene" "$1" "${STALL_FX_SCENE}"
   mkdir -p "${ROOT}/home"; : > "${ROOT}/home/.gitconfig"
   # shellcheck disable=SC2016 # the inner bash expands $1
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_CWD="${SCENE_PROJ}"; FX_HERDR="${SCENE_BIN}/herdr"
   FX_ENV=("${SCENE_ENV[@]}" "PATH=${SCENE_BIN}:${PATH}" "HOME=${ROOT}/home" "GIT_CONFIG_GLOBAL=${ROOT}/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1)
   stall_fx_wait_script
@@ -117,7 +117,7 @@ fx_stall_body() {
   stall_fx_skipped s-a 35 > "${ROOT}/proj/.swarm/events.tsv"
   if tree_runs "${TREE}" _stall; then
     # shellcheck disable=SC2016 # the inner bash expands $1
-    bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+    bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
     # shellcheck disable=SC2016 # the inner bash expands $1 and $2
     FX_CMD=(bash -c 'bash "$1/bin/swarm.sh" _stall "$2" age s-a s-a "$(date +%s)" > /dev/null 2>&1; exit 0' _ "${TREE}" \
       "${ROOT}/proj/.swarm/events.tsv")

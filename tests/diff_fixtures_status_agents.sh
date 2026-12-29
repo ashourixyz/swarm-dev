@@ -26,7 +26,7 @@ SA_SEEN=1796600000
 # no .git takes make test's. It prints the binary's path.
 # shellcheck disable=SC2016 # the inner bash expands $1
 sa_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
 }
 
 # sa_agent <pane> <name> <status> — one agent of herdr's list, in workspace w1 and tab w1:t<n>, where

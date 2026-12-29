@@ -11,7 +11,8 @@
 # bin/swarm.sh has a dispatch() with no arm exits 2 naming it, and no fixture runs. The stand-ins have a
 # dispatch(), as a release tag from before the thin bin/swarm.sh, so (1) to (5) hold tests/swarm_commands.sh's
 # read of a tree's bash. (6) holds its other half: this checkout's list is its binary's,
-# a git checkout with no dispatch() is read through its own binary and not SWARMDEV_BIN's, and a binary that
+# a git checkout with no dispatch() is read through its own binary and not SWARMDEV_BIN's, a tree's bin/binary.sh comes before
+# its bin/lib/binary.sh, and a binary that
 # lists nothing, or none at all, fails. (7) tree_runs, by which a body fixture picks what it runs: true for a
 # name the tree's own binary lists with no marker, and for one that only a marker names in a tree with no
 # binary; false for a name neither has, or that only SWARMDEV_BIN's binary lists for a git checkout. A tree
@@ -130,6 +131,10 @@ mkdir -p "${G}/.git" "${G}/bin/lib" "${G}/cmd/swarm"; : > "${G}/bin/swarm.sh"; :
 echo 'binary_path() { [[ -z "${SWARMDEV_BIN+set}" ]] || return 1; echo "$1/own"; }' > "${G}/bin/lib/binary.sh"
 lister "${G}/own" tag-only; lister "${ROOT}/other" this-only
 eq "a git checkout with no dispatch() is read through its own binary" tag-only "$(SWARMDEV_BIN="${ROOT}/other" reads "${G}")"
+# The tag above has bin/lib/binary.sh alone; this tree has bin/binary.sh too, as a head does.
+H="${ROOT}/head"; cp -R "${G}" "${H}"; echo 'binary_path() { echo "$1/moved"; }' > "${H}/bin/binary.sh"
+lister "${H}/moved" head-only
+eq "a git checkout with bin/binary.sh is read through it, not bin/lib/binary.sh" head-only "$(reads "${H}")"
 C="${ROOT}/copy"; mkdir -p "${C}/bin/ported"; : > "${C}/bin/swarm.sh"
 eq "SWARMDEV_BIN naming a bare file runs the one in the cwd" this-only "$(cd "${ROOT}" && SWARMDEV_BIN=other reads "${C}")"
 printf '#!/bin/sh\n' > "${ROOT}/empty"; chmod +x "${ROOT}/empty"

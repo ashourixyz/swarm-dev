@@ -24,7 +24,7 @@ fx_plan_unasked_body() {
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       EVENTS_LOG="$2/.swarm/events.tsv" CALL_LINE="plan-unasked lt"
       export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }
-      . "$1/bin/lib/binary.sh" && . "$1/bin/lib/board.sh" && plan_unasked lt' _ "${TREE}" "${p}" "$(reader_plugin_bin)")
+      . "$4" && . "$1/bin/lib/board.sh" && plan_unasked lt' _ "${TREE}" "${p}" "$(reader_plugin_bin)" "$(tree_binary_sh "${TREE}")")
     return 0
   fi
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv"

@@ -26,7 +26,7 @@ bg_scene() {
   FX_ENV=("${SCENE_ENV[@]}" "PATH=${SCENE_BIN}:${PATH}" "GIT_CONFIG_GLOBAL=${ROOT}/gitconfig" GIT_CONFIG_NOSYSTEM=1)
   # The tree's binary is built here, where a git checkout builds it, so the command does not spend its
   # time, or a line on stderr, on the build.
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   # The wait, then the epoch second its pane record ends on becomes <epoch>, as it differs between runs.
   cat > "${ROOT}/wait.sh" <<'WAIT'
 #!/usr/bin/env bash

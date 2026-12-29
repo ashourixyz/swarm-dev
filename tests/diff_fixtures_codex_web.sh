@@ -16,7 +16,7 @@
 # SWARMDEV_BIN; one with no .git takes make test's.
 # shellcheck disable=SC2016 # the inner bash expands $1
 codex_web_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) \
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" ) \
     > /dev/null 2>&1 || true
 }
 
@@ -82,7 +82,7 @@ fx_codex_web_body() {
   FX_CALLS=()
   if tree_runs "${TREE}" _codex-web; then
     # shellcheck disable=SC2016 # the inner bash expands $1
-    bin="$( ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) 2>/dev/null)"
+    bin="$( ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" ) 2>/dev/null)"
     # shellcheck disable=SC2016 # the inner bash expands $@
     FX_CMD=(bash -c '"$@" > /dev/null 2>&1; exit 0' _ env "SWARMDEV_PROJECT=${ROOT}/proj" SWARMDEV_CFG_codex_web=live \
       "${bin}" _codex-web cx high "${ROOT}/codexhome/config.toml")

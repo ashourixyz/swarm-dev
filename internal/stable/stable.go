@@ -1,7 +1,7 @@
 package stable
 
 // stable.go judges a release tag from the parsed answers, before the stable branch moves to it and
-// after, as bin/lib/binary.sh's binary_attest judges a binary. Every input is checked first, and an
+// after, as bin/binary.sh's binary_attest judges a binary. Every input is checked first, and an
 // input that fails its check is an *InputError: no rule runs on it and no command is built from it.
 // Each rule that fails is a Miss, named by its kind. Before gives the three commands that move stable
 // only when it finds no miss, and it runs none of them.
@@ -46,7 +46,7 @@ const (
 	// stableSignerAt starts a signing certificate's subject alternative name for a build on GitHub
 	// Actions: https://github.com/<owner>/<repo>/<workflow path>@<ref>.
 	stableSignerAt = "https://github.com/"
-	// stableSourceRef is the ref a release binary's build runs from, bin/lib/binary.sh's
+	// stableSourceRef is the ref a release binary's build runs from, bin/binary.sh's
 	// BINARY_SOURCE_REF. release.yml runs on a push to main, so its signing certificate names the
 	// workflow at this ref too.
 	stableSourceRef = "refs/heads/main"
@@ -62,7 +62,7 @@ const (
 )
 
 // The parts of a line of the checksum file, in sha256sum's format: the sum, a space, then a space
-// (text mode) or a * (binary mode), then the file's name, as bin/lib/binary.sh's BINARY_SUM_RE reads it.
+// (text mode) or a * (binary mode), then the file's name, as bin/binary.sh's BINARY_SUM_RE reads it.
 const (
 	stableSumSep   = " "
 	stableSumModes = " *"
@@ -462,7 +462,7 @@ func (j *stableJudge) binary(ca ContractAsset) {
 
 // attested adds a miss for each check each of a binary's attestations fails, when none passes all
 // three: signed by the contract's signer at stableSourceRef, built from stableSourceRef, and built at
-// the tag's commit. These are binary_attest's three checks (bin/lib/binary.sh).
+// the tag's commit. These are binary_attest's three checks (bin/binary.sh).
 func (j *stableJudge) attested(name string, atts []Attestation) {
 	if len(atts) == 0 {
 		j.miss(MissUnattested, name+" has no attestation")

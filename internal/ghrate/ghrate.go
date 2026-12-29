@@ -46,7 +46,7 @@ const ghrateUTCLayout = "2006-01-02T15:04:05Z"
 // ghrateDigitsMax is the most digits a reading's number may have.
 const ghrateDigitsMax = 12
 
-// ghrateResetFloor is the shortest bound Reset gives its read, as bin/lib/binary.sh's within gives a
+// ghrateResetFloor is the shortest bound Reset gives its read, as bin/binary.sh's within gives a
 // bound under a second one second.
 const ghrateResetFloor = time.Second
 

@@ -48,7 +48,7 @@ esac
 STUB
   } > "${ROOT}/herdr-stub"
   chmod +x "${ROOT}/herdr-stub" "${ROOT}/bin/claude"
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" "CLAUDE_STUB_AGENTS=${ROOT}/claude.json" HERDR_ENV=1)
 }
