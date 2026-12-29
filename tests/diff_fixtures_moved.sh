@@ -39,17 +39,18 @@ fx_moved() {
 # Run in the fixture's build, which keeps the real programs.
 # shellcheck disable=SC2016 # the inner bash expands $1
 moved_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
 }
 
-# MOVED_BODY_CMD: fx_moved_body's run: $1 is how a name runs (swarm.sh or the binary), then the
-# names. Each name's output and exit status, in turn, then every output on one line, which only a run
+# MOVED_BODY_CMD: fx_moved_body's run: $1 is how a name runs (bash for swarm.sh, or bin), then a
+# program and a name for each run, so the argv shows each name after what runs it. Each name's output
+# and exit status, in turn, then every output on one line, which only a run
 # where each command printed its own can hold. A run through the binary sets SWARM_GH_VIA as
 # swarm.sh would for that name. Builtins only between the runs.
 # shellcheck disable=SC2016 # the inner bash expands its own variables
-MOVED_BODY_CMD='how="$1"; run="$2"; shift 2
+MOVED_BODY_CMD='how="$1"; shift
 all=""
-for n in "$@"; do
+while [ $# -gt 0 ]; do run="$1" n="$2"; shift 2
   if [ "${how}" = bin ]; then out="$(SWARM_GH_VIA="swarm.sh ${n}" "${run}" "${n}")"; else out="$(bash "${run}" "${n}")"; fi
   rc=$?; printf "%s\n" "${out}"; echo "exit=${rc}"
   all="${all:+${all} | }${out}"
@@ -62,7 +63,7 @@ printf "all: %s\n" "${all}"'
 # tests/nopy_list.txt can bar awk, sed and perl for it. An older tree runs `swarm.sh <name>`, the bash.
 # Both trees run the same names, so stdout, stderr, exit, files and calls are all compared.
 fx_moved_body() {
-  local p
+  local p n run runs=()
   diff_empty_project
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_CALLS=()
@@ -70,13 +71,15 @@ fx_moved_body() {
   FX_EXPECT="all: swarm.sh cost is now flow's cost section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]"
   FX_EXPECT+=" | swarm.sh review-yield is now flow's reviewers section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>]"
   FX_EXPECT+=" | swarm.sh features is now flow's features section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]"
+  run="${TREE}/bin/swarm.sh"; ! tree_runs "${TREE}" cost || run="$(moved_bin)"
+  for n in "${MOVED_NAMES[@]}"; do runs+=("${run}" "${n}"); done
   if tree_runs "${TREE}" cost; then
     FX_ENV=("PATH=${TREE}/bin/gh-shim:${PATH}" "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv"
       "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
       "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_DIE_FILE=" "SWARMDEV_FIELDS_FILE=")
-    FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bin "$(moved_bin)" "${MOVED_NAMES[@]}")
+    FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bin "${runs[@]}")
   else
-    FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bash "${TREE}/bin/swarm.sh" "${MOVED_NAMES[@]}")
+    FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bash "${runs[@]}")
   fi
 }
 

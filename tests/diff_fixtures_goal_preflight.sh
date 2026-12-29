@@ -36,8 +36,8 @@ fx_goal_preflight_body() {
   fi
   # shellcheck disable=SC2016 # the program expands its own names
   FX_CMD=(bash -c 'PROJECT_DIR="$2" BOARD="$2/docs" SWARM_HOME="$1"
-source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"; source "$1/bin/lib/build.sh"
+source "$1/bin/lib/agents.sh"; source "$3"; source "$1/bin/lib/build.sh"
 die() { echo "swarm: $*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; board_rel() { :; }; BOARD_IN_REPO=0
 CONFIG_KEYS="goal" CFG_goal=3 SRC_goal=config
-goal_preflight s "$2"; printf "%s\n" "${PREFLIGHT_GOAL}"' _ "${TREE}" "${p}")
+goal_preflight s "$2"; printf "%s\n" "${PREFLIGHT_GOAL}"' _ "${TREE}" "${p}" "$(tree_binary_sh "${TREE}")")
 }

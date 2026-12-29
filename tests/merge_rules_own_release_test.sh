@@ -94,7 +94,7 @@ check "--release from an old session: the merge's own SWARMDEV_BIN names a binar
 NEW_ROOT="${NEW%/bin/swarm.sh}"
 cp "${NEW}" "${ROOT}/new-stub.keep"
 cat > "${NEW}" <<STUB
-. '${HOME_DIR}/bin/lib/binary.sh'
+. '${HOME_DIR}/bin/binary.sh'
 echo "frame \${SWARMDEV_HOME-none}" >> '${ROOT}/upgrade.log'
 binary_ensure '${NEW_ROOT}' || exit 1
 "\${SWARMDEV_BIN}" "\$@"

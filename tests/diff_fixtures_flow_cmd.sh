@@ -137,7 +137,7 @@ fx_flow_body() {
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/flow-cmd-frame.env"
     rm -f "${ROOT}/flow-cmd-frame.env"
     # shellcheck disable=SC2016 # the inner bash expands its own arguments
-    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "$2" flow "${@:3}"' _ "${TREE}/bin/gh-shim" "$(moved_bin)"
+    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "${@:2}"' _ "${TREE}/bin/gh-shim" "$(moved_bin)" flow
       --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
   else
     FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")

@@ -98,7 +98,7 @@ fx_session_state_gone() {
 # test's.
 # shellcheck disable=SC2016 # the inner bash expands $1
 session_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
 }
 
 # session_body <entry> <arg>... — for tests/nopy_list.txt: on a tree with the entry's marker, run

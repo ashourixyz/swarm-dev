@@ -79,8 +79,8 @@ check "a shell in the plugin cache with no session folder gets nothing" [ "${out
 # (scripts/build.sh), and a go and a gh that log their calls go first on PATH, so a wrapper that built or
 # fetched a binary shows here.
 copy="${root}/plugin"
-mkdir -p "${copy}/hooks" "${copy}/bin/lib" "${copy}/cmd/swarm" "${copy}/scripts" "${root}/nobin-stubs"; : > "${copy}/go.mod"
-cp "${HOOK}" "${copy}/hooks/"; cp "${REPO}/bin/lib/binary.sh" "${copy}/bin/lib/"
+mkdir -p "${copy}/hooks" "${copy}/bin" "${copy}/cmd/swarm" "${copy}/scripts" "${root}/nobin-stubs"; : > "${copy}/go.mod"
+cp "${HOOK}" "${copy}/hooks/"; cp "${REPO}/bin/binary.sh" "${copy}/bin/"
 cp "${REPO}/scripts/build.sh" "${copy}/scripts/"
 for s in gh go; do printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit 1\n' "${s}" "${root}/nobin-calls" > "${root}/nobin-stubs/${s}"; done
 chmod +x "${root}/nobin-stubs/gh" "${root}/nobin-stubs/go"

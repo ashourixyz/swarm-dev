@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # roles_test.sh — every role swarm.sh policy knows is started by something: a `swarm.sh agent` line in
 # commands/*.md that passes it literally, a role `x` in a command file whose agent line takes
-# <role>, a start.Request in the module's Go (cmd/swarm and internal/) that names it (Role: "<role>"), or
+# <role>, a start_agent call in bin/swarm.sh, bin/binary.sh or bin/lib/*.sh that passes it literally, a start.Request
+# in the module's Go (cmd/swarm and internal/) that names it (Role: "<role>"), or
 # `swarm.sh _role` for a fixture story. A role the policy knows that nothing starts is dead weight, or a missing caller.
 # And every role one of those starts is one the policy knows, or its start dies.
 set -euo pipefail
@@ -25,8 +26,9 @@ roles="$({ swarm policy no-such-role || true; } | sed -n "s/^.*unknown role 'no-
 
 reached=""   # one role per line
 # shellcheck disable=SC2016 # the backticks are Markdown's, matched literally
-# The fourth word after `swarm.sh agent` is the role; a literal one counts.
-# A command file is read without its <!-- --> comments, so a comment that names a start starts no role.
+# The fourth word after `swarm.sh agent` (or start_agent) is the role; a literal one counts.
+# A command file is read without its <!-- --> comments, and bash without its comments, whole-line or
+# trailing (" # ..."), so a comment that names start_agent starts no role.
 for f in "${REPO}"/commands/*.md; do
   md="$(perl -0pe 's/<!--.*?-->//gs' "${f}")"
   reached+=$'\n'"$(sed -n 's/.*swarm\.sh agent \([^ `]*\) \([^ `]*\) \([^ `]*\) \([a-z-]*\)\([ `].*\)\{0,1\}$/\4/p' <<< "${md}")"
@@ -34,6 +36,8 @@ for f in "${REPO}"/commands/*.md; do
     reached+=$'\n'"$(grep -o 'role `[a-z-]*`' <<< "${md}" | sed 's/role `\(.*\)`/\1/' || true)"
   fi
 done
+reached+=$'\n'"$(cat "${SWARM}" "${REPO}/bin/binary.sh" "${REPO}"/bin/lib/*.sh | grep -v '^[[:space:]]*#' | sed 's/[[:space:]]#.*$//' \
+  | sed -n 's/.*start_agent \([^ ]*\) \([^ ]*\) \([^ ]*\) \([a-z-]*\)\( .*\)\{0,1\}$/\4/p')"
 # The Go's start calls: a start.Request literal in cmd/swarm's or internal/'s Go (their tests left out) that
 # names its role, as internal/reviewagent's start does.
 reached+=$'\n'"$(find "${REPO}/cmd/swarm" "${REPO}/internal" -name '*.go' ! -name '*_test.go' -exec cat {} + \
@@ -77,7 +81,7 @@ for r in ${roles}; do
   if grep -qx -- "${r}" <<< "${reached}"; then
     echo "ok   ${r} is reached"
   else
-    echo "FAIL ${r}: no command, start.Request or _role starts it"; fails=$((fails + 1))
+    echo "FAIL ${r}: no command, start_agent call or _role starts it"; fails=$((fails + 1))
   fi
 done
 # The other way: every role something starts is one swarm.sh policy lists, since a start of a role

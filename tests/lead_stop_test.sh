@@ -15,17 +15,17 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/hooks/lead-stop.sh"
-LIB="$(dirname "${HOOK}")/../bin/lib" PLUGIN_JSON="$(dirname "${HOOK}")/../.claude-plugin/plugin.json"
+PLUGIN_JSON="$(dirname "${HOOK}")/../.claude-plugin/plugin.json"
 VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${PLUGIN_JSON}")"
 root="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${root}"' EXIT
 root="$(cd "${root}" && pwd -P)"   # as git prints it, so paths compare
 export CLAUDE_CONFIG_DIR="${root}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 project="${root}/project"
-mkdir -p "${root}/plugin/hooks" "${root}/plugin/bin/lib" "${root}/plugin/.claude-plugin" "${root}/herdr-bin" "${root}/path-bin" "${project}/.claude/swarm" "${project}/docs/stories" "${project}/docs/epics"
+mkdir -p "${root}/plugin/hooks" "${root}/plugin/bin" "${root}/plugin/.claude-plugin" "${root}/herdr-bin" "${root}/path-bin" "${project}/.claude/swarm" "${project}/docs/stories" "${project}/docs/epics"
 : > "${project}/.claude/swarm/config"
 cp "${HOOK}" "${root}/plugin/hooks/"
-cp "${LIB}/binary.sh" "${root}/plugin/bin/lib/"   # so a hook that fetched or built through binary.sh shows in the no-binary case
+cp "$(dirname "${HOOK}")/../bin/binary.sh" "${root}/plugin/bin/"   # so a hook that fetched or built through binary.sh shows in the no-binary case
 cp "${PLUGIN_JSON}" "${root}/plugin/.claude-plugin/"
 cat > "${root}/plugin/bin/swarm.sh" <<'EOF'
 #!/usr/bin/env bash

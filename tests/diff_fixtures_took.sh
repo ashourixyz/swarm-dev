@@ -135,7 +135,7 @@ took_body() {
   FX_STDIN="${ROOT}/listing"
   if ! tree_runs "${TREE}" "${entry}"; then FX_CMD=(true); return; fi
   # Built here, where the real programs are, so the command's own run finds it built.
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   # shellcheck disable=SC2016 # the inner sh expands "$@"
   FX_CMD=(sh -c '"$@" > /dev/null 2>&1; exit 0' _ bash "${TREE}/bin/swarm.sh" "${entry}" "$@")
 }

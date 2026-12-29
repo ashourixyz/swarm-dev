@@ -28,7 +28,7 @@ STUB
   FX_HERDR="${ROOT}/herdr-stub"
   # The tree's binary is built here, where a git checkout builds it, so the poll does not spend its
   # time on the build.
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   FX_CWD="${P}"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead "CLAUDE_PROJECTS_DIR=${ROOT}/usage-projects"
     SWARM_USAGE_EVERY=0)

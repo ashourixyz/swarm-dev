@@ -48,11 +48,13 @@ tests/dropped_holds_cases/**	tests/dropped_holds_test.sh
 # row's tests are its floor, since a path takes this row and not that one.
 internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
-# outcome_scan_test.sh and agent_state_test.sh bin/swarm.sh and bin/lib/binary.sh, and removed_test.sh greps all of
+# outcome_scan_test.sh every bin/lib/*.sh and *.py, bin/swarm.sh and bin/binary.sh, and removed_test.sh greps all of
 # bin/ for a removed name.
 # The gh shim runs the port list tests too, as they scan bin/ (above).
 bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
 bin/readonly/*	tests/events_test.sh
+# binary.sh finds, fetches and builds the binary every swarm.sh call, hook and gh call runs, so it runs every test.
+bin/binary.sh	all
 # test.sh sets every test's environment, and the Makefile runs it.
 scripts/test.sh Makefile	all
 # The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
@@ -1346,9 +1348,10 @@ cmd/swarm/step_up_note*.go	tests/escalate_ladder_test.sh tests/doc_check_test.sh
 # start fixtures' herdr, claude and gh stubs and a stub swarm.sh, and the bash tests that run a step-up through
 # swarm.sh, with nopy_test.sh's fx_step_up_body and the step lock's and signals' tests.
 cmd/swarm/step_up.go cmd/swarm/step_up_test.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_up_slow_start_test.sh tests/step_up_signal_test.sh tests/step_lock_mixed_test.sh tests/no_agent_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The binary's command list: the tests that read it through tests/swarm_commands.sh, and diff_run_skip_test.sh,
-# which checks that reader. The Go row's tests are its floor, since a path takes this row and not that one.
-cmd/swarm/commands*.go	tests/port_names_test.sh tests/skill_test.sh tests/events_test.sh tests/diff_run_skip_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The binary's command list: the tests that read it through tests/swarm_commands.sh, diff_run_skip_test.sh,
+# which checks that reader, and nopy_test.sh, whose coverage check needs a fixture for each public name.
+# The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/commands*.go	tests/nopy_test.sh tests/port_names_test.sh tests/skill_test.sh tests/events_test.sh tests/diff_run_skip_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The frame's values worked out in Go (internal/framefields), which cmd/swarm's main runs with no frame handed over: its own Go
 # test holds them to the values bash gave. The Go row's tests are its floor.
 internal/framefields/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

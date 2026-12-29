@@ -6,7 +6,7 @@
 # runs it, and so does the swarm binary's `_gh-shim` entry (cmd/swarm/gh_shim.go), whose start costs
 # several milliseconds more of package inits.
 #
-# The wrapper finds the swarm binary with bin/lib/binary.sh's binary_find on its own root, the folder
+# The wrapper finds the swarm binary with bin/binary.sh's binary_find on its own root, the folder
 # above bin/, with its stderr dropped, and never fetches or builds one. It execs the ghshim binary
 # beside it (BINARY_SHIM_NAME), or with none there the swarm binary's entry, with its own path and gh's
 # arguments, so the shim is the process the caller started, with its stdin, and gets its signals. An
@@ -28,8 +28,8 @@ here="${self%/*}"
 [[ "${here}" != "${self}" ]] || here=.
 root="${here}/../.."
 bin=""
-# shellcheck source=bin/lib/binary.sh
-if [[ -f "${root}/bin/lib/binary.sh" ]] && source "${root}/bin/lib/binary.sh" 2>/dev/null \
+# shellcheck source=bin/binary.sh
+if [[ -f "${root}/bin/binary.sh" ]] && source "${root}/bin/binary.sh" 2>/dev/null \
   && bin="$(binary_find "${root}" 2>/dev/null)"; then
   [[ "${bin}" == */* ]] || bin="./${bin}"   # a bare SWARMDEV_BIN is the file binary_find checked here, never a PATH lookup
   lean="${bin%/*}/${BINARY_SHIM_NAME}"

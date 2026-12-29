@@ -67,9 +67,20 @@ func waitPrTestSetup(t *testing.T) watchTestFx {
 	return fx
 }
 
+// waitPrTestReapBound is how long a test's cleanup waits for a killed wait-pr and its group to be gone.
+const waitPrTestReapBound = 10 * time.Second
+
+// waitPrTestProc is a started wait-pr: its one cmd.Wait runs in a goroutine and ends done with its error.
+type waitPrTestProc struct {
+	*exec.Cmd
+	done    chan struct{}
+	waitErr error
+}
+
 // waitPrTestStart starts swarm.sh wait-pr [args] on the PR in a process group of its own, with extra
-// in its environment, and kills that group when the test ends.
-func waitPrTestStart(t *testing.T, fx watchTestFx, extra []string, args ...string) (*exec.Cmd, *bytes.Buffer) {
+// in its environment. When the test ends it kills that group, then waits until the command is reaped and
+// the group is empty, so nothing of it writes under the project while t.TempDir's removal runs.
+func waitPrTestStart(t *testing.T, fx watchTestFx, extra []string, args ...string) (*waitPrTestProc, *bytes.Buffer) {
 	t.Helper()
 	cmd := exec.Command("bash", append(append([]string{watchTestSwarm(t), "wait-pr"}, args...), waitPrTestURL)...)
 	var out bytes.Buffer
@@ -79,18 +90,36 @@ func waitPrTestStart(t *testing.T, fx watchTestFx, extra []string, args ...strin
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	p := &waitPrTestProc{Cmd: cmd, done: make(chan struct{})}
+	go func() { p.waitErr = cmd.Wait(); close(p.done) }()
 	pid := cmd.Process.Pid
-	t.Cleanup(func() { _ = syscall.Kill(-pid, syscall.SIGKILL) })
-	return cmd, &out
+	t.Cleanup(func() {
+		_ = syscall.Kill(-pid, syscall.SIGKILL)
+		deadline := time.After(waitPrTestReapBound)
+		select {
+		case <-p.done:
+		case <-deadline:
+			t.Errorf("wait-pr (pid %d) was not reaped %v after its group was killed", pid, waitPrTestReapBound)
+			return
+		}
+		for syscall.Kill(-pid, 0) == nil {
+			select {
+			case <-deadline:
+				t.Errorf("wait-pr's process group %d still has a process %v after the kill", pid, waitPrTestReapBound)
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+	})
+	return p, &out
 }
 
-// waitPrTestWait waits up to bound for cmd, and gives its exit code and how long it ran from start.
-func waitPrTestWait(t *testing.T, cmd *exec.Cmd, out *bytes.Buffer, start time.Time, bound time.Duration) (int, time.Duration) {
+// waitPrTestWait waits up to bound for p, and gives its exit code and how long it ran from start.
+func waitPrTestWait(t *testing.T, p *waitPrTestProc, out *bytes.Buffer, start time.Time, bound time.Duration) (int, time.Duration) {
 	t.Helper()
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
 	select {
-	case err := <-done:
+	case <-p.done:
+		err := p.waitErr
 		took := time.Since(start)
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
@@ -171,7 +200,7 @@ func TestWaitPrHeldLockEndsAtDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	slow := []string{"SWARM_MERGE_POLL=20", "SWARM_WAIT_PR_RETRY=20"}
-	a, aout := waitPrTestStart(t, fx, append([]string{"WAITER=a"}, slow...), "--head", waitPrTestHead)
+	_, aout := waitPrTestStart(t, fx, append([]string{"WAITER=a"}, slow...), "--head", waitPrTestHead)
 	held := watchTestPid(t, filepath.Join(fx.root, "held"))
 	t.Cleanup(func() { _ = syscall.Kill(held, syscall.SIGKILL) })
 	locks, _ := filepath.Glob(filepath.Join(fx.proj, ".swarm/poll-cache/*.lock"))
@@ -187,7 +216,6 @@ func TestWaitPrHeldLockEndsAtDeadline(t *testing.T) {
 	if took < 2*time.Second || took > 10*time.Second {
 		t.Errorf("wait b ended %v after it started; want its 3 s deadline", took)
 	}
-	_ = syscall.Kill(-a.Process.Pid, syscall.SIGKILL)
 }
 
 // waitPrTestEnvOff unsets each of names for the test, restoring it after.

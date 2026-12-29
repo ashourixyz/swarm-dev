@@ -19,7 +19,7 @@
 # The swarm binary's _agent-idle decides all of that (cmd/swarm/agent_idle.go, its rules in
 # internal/agentstate): it reads the hook's input on the hook's own stdin, takes the seq, writes or
 # removes the /clear marker and moves the argv. What is left here is its gate, its lookup and herdr's
-# start. The binary is found by bin/lib/binary.sh's binary_find rule, written here in sh:
+# start. The binary is found by bin/binary.sh's binary_find rule, written here in sh:
 # SWARMDEV_BIN when it is set (a bare name is a file in the cwd, never a PATH lookup), else
 # <root>/swarm, the root two levels up from $0; it must be an executable file. The binary runs in the
 # foreground, so the seq is taken before herdr forks, with its stderr dropped, as a stale one (no

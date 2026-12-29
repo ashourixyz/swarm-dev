@@ -45,7 +45,7 @@ case "$1 $2" in
 esac
 STUB
   chmod +x "${ROOT}/bin/claude" "${ROOT}/herdr-stub"
-  bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
+  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
   turn_tell_script
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" "CLAUDE_PROJECTS_DIR=${ROOT}/claude-config/projects" HERDR_ENV=1 HERDR_PANE_ID=w:lead)

@@ -82,7 +82,7 @@ swarm-names.tsv lists only the names the code mentions.
 ## How swarm.sh runs a command
 
 `bin/swarm.sh` finds the swarm binary and execs it, and holds no command of its own.
-It sources only `bin/lib/binary.sh`.
+It sources only `bin/binary.sh`.
 `version` and `update` come first, as each must say something in a copy that has no binary yet.
 For any other command, `binary_ensure` first fetches an installed copy's binary when it has none, and `binary_exe` then gives the file to run.
 With no binary the call prints why and exits 1, or 2 for `wait-pr` and `dropped-lines`, whose exit 1 is an answer.
@@ -104,7 +104,7 @@ In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` 
 It runs one `find` for that on each call.
 It builds into a file of its own beside `swarm` and renames it, so two calls at once never run half a file.
 With no go on PATH it stops in one line, and a failed build stops with Go's error and leaves the old binary unrun.
-`binary_find` itself never builds, so a hook that sources `bin/lib/binary.sh` and calls it starts no build.
+`binary_find` itself never builds, so a hook that sources `bin/binary.sh` and calls it starts no build.
 `hooks/agent-state.sh` is sh, so it cannot source that bash file: it carries `binary_find`'s rule written in sh, and a change to the rule changes both.
 With no binary there, or one that prints no `end` line, the hook reports nothing.
 tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree, and tests/binary_dispatch_test.sh the rest of the wrapper.

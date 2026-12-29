@@ -9,7 +9,7 @@
 # is .claude-plugin/plugin.json, changed in nothing but its version (compared as parsed JSON), that
 # version is MAJOR.MINOR.PATCH and greater than the base's, the base is main's latest commit and main's
 # CI on that commit is green (the swarm binary's `_ci-gate gate`): the code being released has to be
-# the code main tested. The binary is found as bin/lib/binary.sh finds it: SWARMDEV_BIN when set, else
+# the code main tested. The binary is found as bin/binary.sh finds it: SWARMDEV_BIN when set, else
 # one go build of the checkout's ./cmd/swarm into the runner's temp folder, removed on exit; with
 # neither, the PR runs everything. Only this last check starts the binary or go.
 # While main's CI on the base still runs, the gate waits for it, a bounded time, and runs everything

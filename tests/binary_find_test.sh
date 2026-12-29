@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# binary_find_test.sh — bin/lib/binary.sh's binary_find finds the swarm binary and never builds or
+# binary_find_test.sh — bin/binary.sh's binary_find finds the swarm binary and never builds or
 # downloads it. With SWARMDEV_BIN naming an executable file it prints that path. Naming a missing file, a
 # non-executable file, a directory or nothing, it prints one line naming SWARMDEV_BIN and the path,
 # returns 1 and looks nowhere else, though the root's build path holds a binary. Unset, in a git checkout
@@ -14,7 +14,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LIB="${REPO}/bin/lib/binary.sh"
+LIB="${REPO}/bin/binary.sh"
 ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [[ -d "${ROOT}" ]] || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${ROOT}"' EXIT

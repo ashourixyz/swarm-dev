@@ -119,12 +119,12 @@ fx_grants_foreign_github() { grants_listed o/r .github/workflows/ci.yml; }
 
 # grants_tree_bin — the swarm binary the tree's swarm.sh runs: binary_path's answer, which builds it in
 # a git checkout, with SWARMDEV_BIN dropped there, as diff_run.sh passes it only to a tree with no .git.
-# A tree with no bin/lib/binary.sh (v0.31.2, the stage run's) has no binary: it prints nothing.
+# A tree with no binary.sh (v0.31.2, the stage run's) has no binary: it prints nothing.
 grants_tree_bin() (
-  [[ -f "${TREE}/bin/lib/binary.sh" ]] || return 0
+  [[ -f "$(tree_binary_sh "${TREE}")" ]] || return 0
   [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN
-  # shellcheck source=bin/lib/binary.sh disable=SC1091 # the tree under test's copy
-  . "${TREE}/bin/lib/binary.sh"
+  # shellcheck source=bin/binary.sh disable=SC1091 # the tree under test's copy
+  . "$(tree_binary_sh "${TREE}")"
   binary_path "${TREE}"
 )
 
@@ -244,11 +244,11 @@ fx_grants_body() {
   p="$(cd "${P}" && pwd -P)"
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1)
   # shellcheck disable=SC2016 # the inner bash expands its arguments
-  FX_CMD=(bash -c 'x="$1" b="$3/hld/a.md" u=https://github.com/o/r/pull/7 n="$6"; PATH="$2:${PATH}"
-    got="$("${x}" grants "${u}" 2> /dev/null)" && [[ "${got}" == "${b}${n}merge" ]] &&
-    [[ "$("${x}" grants s 2> /dev/null)" == "${b}${n}merge" ]] &&
-    [[ "$("${x}" _reader pr-hld "${u}" "$4" main 2> /dev/null)" == "${b}" ]] || exit 1
-    out="$("${x}" _reader pr-hld "${u}" "$5" main 2> /dev/null)"; rc=$?
-    [[ ${rc} -eq 3 && "${out}" == "$4 main" ]] || exit 1
-    printf "%s\n" "${got}"' _ "$(grants_tree_bin)" "${ROOT}/bin" "${p}/docs" "${GRANTS_HEAD}" "${GRANTS_MOVED}" $'\n')
+  FX_CMD=(bash -c 'x="$6" b="$2/hld/a.md" u=https://github.com/o/r/pull/7 n="$5"; PATH="$1:${PATH}"
+    got="$("${@:6}" "${u}" 2> /dev/null)" && [[ "${got}" == "${b}${n}merge" ]] &&
+    [[ "$("${@:6}" s 2> /dev/null)" == "${b}${n}merge" ]] &&
+    [[ "$("${x}" _reader pr-hld "${u}" "$3" main 2> /dev/null)" == "${b}" ]] || exit 1
+    out="$("${x}" _reader pr-hld "${u}" "$4" main 2> /dev/null)"; rc=$?
+    [[ ${rc} -eq 3 && "${out}" == "$3 main" ]] || exit 1
+    printf "%s\n" "${got}"' _ "${ROOT}/bin" "${p}/docs" "${GRANTS_HEAD}" "${GRANTS_MOVED}" $'\n' "$(grants_tree_bin)" grants)
 }

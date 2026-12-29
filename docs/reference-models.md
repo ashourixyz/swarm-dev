@@ -469,7 +469,7 @@ The sites:
 #### Reads still in bash
 
 Checked at this head.
-`bin/lib/binary.sh:181` is REST already and is not counted.
+`bin/binary.sh:188` is REST already and is not counted.
 
 No other bash or Python that a command runs reads GitHub.
 

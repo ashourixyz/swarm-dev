@@ -78,6 +78,7 @@ fx_step_up_findings() {
   su_project; su_findings
   FX_CMD=(bash "${TREE}/bin/swarm.sh" step-up s findings-3 "${ROOT}/findings.md")
   FX_CALLS=("gh pr list" "${SU_START}")
+  FX_EXPECT="stepped up: s from sonnet to opus (code), in <root>/proj-wt/s"
 }
 
 # A ci-red step-up with an open PR whose check failed: the brief lists the failing check.

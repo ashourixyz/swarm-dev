@@ -42,8 +42,8 @@ export CLAUDE_CONFIG_DIR="${H}/claude-config" CLAUDE_PROJECTS_DIR="${H}/claude-c
 SWARM="${REPO}/bin/swarm.sh"   # route (c) points it at its copy
 # shellcheck source=upgrade_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/upgrade_fixture.sh"
-# shellcheck source=bin/lib/binary.sh
-source "${REPO}/bin/lib/binary.sh"
+# shellcheck source=bin/binary.sh
+source "${REPO}/bin/binary.sh"
 
 case "$(uname -s)" in Darwin) OS=darwin ;; Linux) OS=linux ;; *) OS="" ;; esac
 case "$(uname -m)" in x86_64) ARCH=amd64 ;; arm64|aarch64) ARCH=arm64 ;; *) ARCH="" ;; esac

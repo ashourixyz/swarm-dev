@@ -40,10 +40,10 @@
 # then its release URL, as gh prints them, and exits 0, with <v> the line of <dir>/stub/gh-version
 # (fetch_stubs writes FETCH_GH_MIN there; a test sets another).
 
-# FETCH_REPO: the repository the gh stub serves, copied from binary_repo in bin/lib/binary.sh, so a change
+# FETCH_REPO: the repository the gh stub serves, copied from binary_repo in bin/binary.sh, so a change
 # there is a change to these tests too.
 FETCH_REPO=ashourixyz/swarm-dev
-# FETCH_GH_MIN: the version the gh stub reports by default, copied from BINARY_GH_MIN in bin/lib/binary.sh,
+# FETCH_GH_MIN: the version the gh stub reports by default, copied from BINARY_GH_MIN in bin/binary.sh,
 # so a change there is a change to these tests too. It is the oldest gh the fetch takes, so a fetch
 # through the stub also checks that this one is taken.
 FETCH_GH_MIN=2.68.0
@@ -51,7 +51,7 @@ FETCH_GH_MIN=2.68.0
 # --list names it.
 FETCH_SIGNER=.github/workflows/release.yml
 # FETCH_SOURCE_REF, FETCH_TAG_JQ and FETCH_ATTESTED_JQ: copied from BINARY_SOURCE_REF, BINARY_TAG_JQ and
-# BINARY_ATTESTED_JQ in bin/lib/binary.sh, so a change there is a change to these tests too.
+# BINARY_ATTESTED_JQ in bin/binary.sh, so a change there is a change to these tests too.
 FETCH_SOURCE_REF=refs/heads/main
 FETCH_TAG_JQ='.object.type + " " + .object.sha'
 FETCH_ATTESTED_JQ='[.[].verificationResult.signature.certificate.sourceRepositoryDigest] | unique | .[]'

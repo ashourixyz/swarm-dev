@@ -23,8 +23,8 @@ fx_handover_body() {
     FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; BOARD="$2/docs"; BOARD_IN_REPO=1
       die() { echo "swarm: $*" >&2; exit 1; }
       eval "$(sed -n -e "/^main_checkout()/,/^}/p" -e "/^board_rel()/p" "$1/bin/swarm.sh")"
-      . "$1/bin/lib/binary.sh" && . "$1/bin/lib/merge.sh" && . "$1/bin/lib/handover.sh" &&
-      handover_report "$3" --memory "$4"' _ "${TREE}" "${p}" "${ROOT}/h" "${ROOT}/mem")
+      . "$5" && . "$1/bin/lib/merge.sh" && . "$1/bin/lib/handover.sh" &&
+      handover_report "$3" --memory "$4"' _ "${TREE}" "${p}" "${ROOT}/h" "${ROOT}/mem" "$(tree_binary_sh "${TREE}")")
     return 0
   fi
   FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs"

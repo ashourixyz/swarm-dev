@@ -23,7 +23,7 @@ RETIRE_LINE="retired s as s-done3"
 # checkout builds its own, as diff_run.sh passes it no SWARMDEV_BIN; one with no .git takes make test's.
 # shellcheck disable=SC2016 # the inner bash expands $1
 retire_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
 }
 
 # s's retirement, through the tree's binary, or its bash retire_agent on an older tree.
@@ -48,7 +48,7 @@ fx_retire_body() {
   FX_CMD=(env "PROJECT_DIR=${p}" "BOARD=${p}/docs" "SWARM_HOME=${TREE}" "STATE_DIR=${p}/.swarm/state" bash -c '
     die() { echo "swarm: $*" >&2; exit 1; }; agent_name() { printf "%s" "$1"; }
     json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-    source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"
+    source "$1/bin/lib/agents.sh"; source "$2"
     DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-    retire_agent s' _ "${TREE}")
+    retire_agent s' _ "${TREE}" "$(tree_binary_sh "${TREE}")")
 }

@@ -24,7 +24,7 @@ import (
 )
 
 // pluginPoll is how often a stop with a grace looks whether the group has emptied, as binary_within
-// looks every 0.1 s (bin/lib/binary.sh).
+// looks every 0.1 s (bin/binary.sh).
 const pluginPoll = 100 * time.Millisecond
 
 // pluginDrain is how long a stopped run goes on reading kept output once its group is stopped,
@@ -169,7 +169,7 @@ func pluginDrained(read <-chan struct{}, r *os.File) {
 // Wait has and the group is empty or pluginReap has passed (pluginKillRest). With no grace it KILLs
 // the group at once, as within does (bin/lib/merge.sh). With one it TERMs the group, waits up to
 // grace for the leader to be reaped and the group to empty, then KILLs what is left, as
-// binary_within does (bin/lib/binary.sh): a process in it that traps TERM, such as a nested
+// binary_within does (bin/binary.sh): a process in it that traps TERM, such as a nested
 // binary_within's perl, then stops its own group first.
 func pluginStop(pgid int, grace time.Duration, waited <-chan struct{}) {
 	reaped := false

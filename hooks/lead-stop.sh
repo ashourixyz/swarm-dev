@@ -7,7 +7,7 @@
 # there is one, on the hook's stdout. docs/reference-lead.md says when it blocks, and internal/leadstop
 # holds the rule.
 # What is left here is the gate before the binary. In an agent's session (SWARM_AGENT or
-# SWARM_GH_CALLER) it exits before it starts anything. The binary is found by bin/lib/binary.sh's
+# SWARM_GH_CALLER) it exits before it starts anything. The binary is found by bin/binary.sh's
 # binary_find rule, written here in sh, as agent-state.sh finds it: SWARMDEV_BIN when it is set (a
 # bare name is a file in the cwd, never a PATH lookup), else <root>/swarm, the root one level up from
 # this file's folder; it must be an executable file, and it is never fetched or built. With no binary

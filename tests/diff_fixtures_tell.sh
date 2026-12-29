@@ -70,7 +70,7 @@ tell_project() {
   printf 'Fix the flaky test: seed 1234567890123456789 failed.\n' > "${ROOT}/msg"
   cp "${TELL_CLAUDE}" "${ROOT}/bin/claude"; chmod +x "${ROOT}/bin/claude"
   tell_herdr_stub
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) \
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" ) \
     > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_ENV=1 "CLAUDE_STUB_AGENTS=${H}/claude.json" "CLAUDE_STUB_LOG=${H}/claude.log"
@@ -81,7 +81,7 @@ tell_project() {
 # tell_cmd <kind> [after] — the command: tell b1 <kind> ROOT/msg, then the bash [after], with q the queue's
 # folder (.swarm/tells), exiting as tell did.
 tell_cmd() {
-  FX_CMD=(bash -c 'rc=0; bash "$1" tell b1 "$2" "$3" || rc=$?; q=.swarm/tells; '"${2:-:}"'; exit "${rc}"' _ "${TREE}/bin/swarm.sh" "$1" "${ROOT}/msg")
+  FX_CMD=(bash -c 'rc=0; bash "${@:1:5}" || rc=$?; q=.swarm/tells; '"${2:-:}"'; exit "${rc}"' _ "${TREE}/bin/swarm.sh" tell b1 "$1" "${ROOT}/msg")
 }
 
 # TELL_CHECK_GONE: [after] for a fixture whose check must not deliver: the check's token in b1.later is
@@ -118,7 +118,7 @@ fx_tell_replaced() {
 fx_tell_delivered() {
   tell_project working busy
   FX_STEPS=one
-  tell_cmd nudge 'printf "b1 w:9 idle\nconduct-e w:7 idle\n" > "$4/agents"; echo "[{\"sessionId\": \"sb\", \"status\": \"idle\"}]" > "$4/claude.json"; '"${TELL_UNTIL_GONE}"
+  tell_cmd nudge 'printf "b1 w:9 idle\nconduct-e w:7 idle\n" > "$6/agents"; echo "[{\"sessionId\": \"sb\", \"status\": \"idle\"}]" > "$6/claude.json"; '"${TELL_UNTIL_GONE}"
   FX_CMD+=("${H}")
   FX_CALLS+=("herdr agent prompt w:9")
 }

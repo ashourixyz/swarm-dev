@@ -43,7 +43,7 @@ COLUMNS = ("file", "reach", "mark", "go_check", "epic")
 
 
 STUB = re.compile(r"""(?:>>?|\bcp\b[^|;&]*|\bln\b[^|;&]*)\s*["']?[^"'\s]*/python3["']?(?:\s|$|[;&)])""")
-CODE = r"""bin/swarm\.sh|bin/lib\b|bin/gh-shim|(?<!\.git/)hooks/(?!hooks\.json)[\w*.-]+"""
+CODE = r"""bin/swarm\.sh|bin/binary\.sh|bin/lib\b|bin/gh-shim|(?<!\.git/)hooks/(?!hooks\.json)[\w*.-]+"""
 CODE_DIR = r"""(?<=/)(?:bin|hooks)(?=["']?(?:\s|$|\)))"""   # the whole directory, as a reader's argument only
 LS_FILES = re.compile(r"""\bls-files\s+(?:bin|hooks)\b""")
 WALK = re.compile(r"""\bos\.walk\(""")
@@ -263,6 +263,7 @@ def found_tests():
 
 SAMPLES = [   # (a line of a test, the kinds the rule must find in it)
     ("cat 'bin/swarm.sh'", {"text"}),
+    ("cat 'bin/binary.sh'", {"text"}),
     ('diff -rq -x __pycache__ "${REPO}/bin" "${dir}/plugin/bin"', {"text"}),
     ('SWARM="${REPO}/bin/swarm.sh"\nx="$(python3 -I - "$(dirname "${SWARM}")/lib/lifecycle.sh" <<\'PY\'\nsrc = open(sys.argv[1]).read()\nPY\n)"', {"text"}),
     ('SWARM="${REPO}/bin/swarm.sh"\nx="$(grep -c x "$(dirname "${SWARM}")"/lib/*.sh)"', {"text"}),
