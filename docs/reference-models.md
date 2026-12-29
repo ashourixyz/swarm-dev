@@ -471,9 +471,7 @@ The sites:
 Checked at this head.
 `bin/binary.sh:188` is REST already and is not counted.
 
-- `bin/lib/report.py:244` and `:304` (`gh pr list --state merged`, with `files`): the port story is `retired-python-gone`.
-  The Go read already exists at `internal/report/gh.go:171`.
-- `bin/lib/gh_cache.py:60` (`gh api repos/<repo>/pulls/<n>`): REST already, deleted by `retired-python-gone`.
+No other bash or Python read is left.
 
 #### The weighing
 

@@ -1,8 +1,9 @@
 // Package ghcache is bin/lib/gh_cache.py in Go: finished GitHub records, which never change, kept
 // one JSON file per record under SWARM_GH_CACHE (<project>/.swarm/gh-cache; empty caches nothing),
-// in a folder per repo, and the incremental listings flow keeps there. It sits beside gh_cache.py,
-// which old sessions still run, so each writes the bytes the other writes and reads what the other
-// wrote. compare_test.go runs both over one cache folder.
+// in a folder per repo, and the incremental listings flow keeps there. gh_cache.py is deleted here,
+// but a session on an older release still runs its own copy over the same folder, so each writes the
+// bytes the other writes and reads what the other wrote. compare_test.go checks the Go against the
+// files and answers gh_cache.py gave, recorded in testdata/py/.
 //
 // files.go is the one Go file that names SWARM_GH_CACHE and SWARM_GH_FRESH: the rest of the
 // package takes the folder from a Cache's root (its Dir, else Root) and the fresh run from Fresh.

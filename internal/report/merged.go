@@ -1,8 +1,7 @@
 package report
 
 // report.py's merged_prs (bin/lib/report.py:177,241-290): GITHUB, MERGED_DAYS, merged_prs and merged_pr,
-// over the Go gh cache (internal/ghcache) and SearchMerged. Nothing runs them yet: until the switch,
-// report.py's copy decides, and gh_cache.py stays beside the Go cache until report.py goes.
+// over the Go gh cache (internal/ghcache) and SearchMerged.
 
 import (
 	"errors"

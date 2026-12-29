@@ -2,7 +2,7 @@
 # agent_state_test.sh — structural: herdr's agent_status is read only where the agent-state epic
 # allows, so a Claude agent's state always comes from its session (tidy --yes, which closes retired
 # panes no session reports, is also run below: its pane-closed lines). An awk walk over swarm.sh,
-# binary.sh, bin/lib/*.sh and bin/lib/*.py tracks the enclosing bash function (a .py file is named for the one it runs for);
+# binary.sh and bin/lib/*.sh tracks the enclosing bash function;
 # every non-comment line naming
 # agent_status must sit in an allowlisted place. Also: agent_state is never called without a session,
 # and no `herdr agent read ... |` pipeline scrapes a pane. Run on another file with
@@ -47,8 +47,8 @@ walk() {
       args = substr(args, 1, index(args ")", ")") - 1)
       return split(args, f, ",") < 3 || f[3] ~ /^ *(s *= *)?None *$/
     }
-    FNR == 1 { sh = FILENAME !~ /\.py$/; fn = sh ? "" : FILENAME; sub(/.*\//, "", fn); sub(/\.py$/, "", fn) }
-    sh && match($0, /^[A-Za-z0-9_]+\(\) *\{/) { fn = substr($0, 1, index($0, "(") - 1); one = ($0 ~ /\}[ \t]*(#.*)?$/) }
+    FNR == 1 { fn = "" }
+    match($0, /^[A-Za-z0-9_]+\(\) *\{/) { fn = substr($0, 1, index($0, "(") - 1); one = ($0 ~ /\}[ \t]*(#.*)?$/) }
     {
       where = fn
       if ($0 !~ /^[ \t]*#/) {
@@ -65,8 +65,8 @@ walk() {
       }
     }
     one { fn = ""; one = 0 }
-    sh && /^\}/ { fn = "" }
-  ' "${SWARM}" "${LIB}/../binary.sh" "${LIB}"/*.sh "${LIB}"/*.py
+    /^\}/ { fn = "" }
+  ' "${SWARM}" "${LIB}/../binary.sh" "${LIB}"/*.sh
 }
 
 out="$(walk)"
