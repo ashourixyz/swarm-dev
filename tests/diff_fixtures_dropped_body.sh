@@ -30,19 +30,19 @@ fx_dropped_body() {
     return 0
   fi
   bin="$(config_bin)"
-  # shellcheck disable=SC2016 # the inner bash expands $1 to $5
-  FX_CMD=(bash -c 'export PATH="$3/bin:${PATH}" SWARMDEV_HOME="$2" SWARMDEV_PROJECT="$3/body" SWARMDEV_BOARD="$3/body/docs"
-    export SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_CFG_repos_dir="$3"
+  # shellcheck disable=SC2016 # the inner bash expands its arguments
+  FX_CMD=(bash -c 'export PATH="$2/bin:${PATH}" SWARMDEV_HOME="$1" SWARMDEV_PROJECT="$2/body" SWARMDEV_BOARD="$2/body/docs"
+    export SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_CFG_repos_dir="$2"
     url=https://github.com/o/r/pull/7
-    "$1" dropped-lines --story s o/r 7 "$4" main > /dev/null 2>&1 || exit 1
-    rc=0; "$1" dropped-lines o/r 7 "$4" main > /dev/null 2>&1 || rc=$?
+    "${@:5}" --story s o/r 7 "$3" main > /dev/null 2>&1 || exit 1
+    rc=0; "${@:5}" o/r 7 "$3" main > /dev/null 2>&1 || rc=$?
     [[ ${rc} -eq 1 ]] || exit 1
-    out="$("$1" _dropped-hold o/r 7 "$4" main "${url}" 60 s 2> /dev/null)" || exit 1
+    out="$("$5" _dropped-hold o/r 7 "$3" main "${url}" 60 s 2> /dev/null)" || exit 1
     [[ "${out}" == "pass
 =" ]] || exit 1
-    out="$("$1" _dropped-hold o/r 7 "$4" main "${url}" 60 2> /dev/null)" || exit 1
+    out="$("$5" _dropped-hold o/r 7 "$3" main "${url}" 60 2> /dev/null)" || exit 1
     [[ "${out}" == "held
 =dropped base lines: 1, first docs/stories/s.md: fix: true"* ]] || exit 1
-    [[ -z "$(git -C "$3/r" for-each-ref refs/swarm)" ]] || exit 1
-    echo "$5"' _ "${bin}" "${TREE}" "${ROOT}" "${OWN}" "${DROPPED_BODY_LINE}")
+    [[ -z "$(git -C "$2/r" for-each-ref refs/swarm)" ]] || exit 1
+    echo "$4"' _ "${TREE}" "${ROOT}" "${OWN}" "${DROPPED_BODY_LINE}" "${bin}" dropped-lines)
 }

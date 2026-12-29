@@ -33,8 +33,8 @@ fx_unblock_body() {
       "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_DIE_FILE=" "SWARMDEV_FIELDS_FILE=" "SWARMDEV_CFG_repos_dir=${ROOT}")
     # The gh shim goes first on PATH when the command runs, as swarm.sh puts it there at its start, ahead
     # of diff_run.sh's own shims; exec, so the run is the binary alone.
-    # shellcheck disable=SC2016 # the inner bash expands $1, $2 and PATH
-    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "$2" unblock --startable e1' _ "${TREE}/bin/gh-shim" "$(unblock_body_bin)")
+    # shellcheck disable=SC2016 # the inner bash expands its arguments and PATH
+    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "${@:2}"' _ "${TREE}/bin/gh-shim" "$(unblock_body_bin)" unblock --startable e1)
   else
     bw_cmd unblock --startable e1
   fi

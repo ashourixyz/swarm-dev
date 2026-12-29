@@ -14,16 +14,16 @@
 # diff_run.sh sources this file by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
-# state_agent <state> <json> — idle_agent's pane with the hook run as `agent-state.sh <state>`, then
+# state_agent <state> <json> — idle_agent's pane with hooks.json's line for <state> run, then
 # the argv file's lines and marker (or no-marker) printed by the same sh.
 state_agent() {
   idle_agent "$2"
   # shellcheck disable=SC2016 # sh expands these, as Claude Code's own sh does
-  FX_CMD=(sh -c '"${CLAUDE_PLUGIN_ROOT}/hooks/agent-state.sh" "$1"
+  FX_CMD=(sh -c '"${CLAUDE_PLUGIN_ROOT}/hooks/agent-state.sh" '"$1"'
 if [ -f "${SWARM_RESUME}" ]; then
   while IFS= read -r l || [ -n "${l}" ]; do printf "argv %s\n" "${l}"; done < "${SWARM_RESUME}"
 fi
-if [ -e "${SWARM_RESUME%.argv}.clearing" ]; then echo marker; else echo no-marker; fi' _ "$1")
+if [ -e "${SWARM_RESUME%.argv}.clearing" ]; then echo marker; else echo no-marker; fi')
 }
 
 # state_end <reason> [json event] [json session] — a SessionEnd of reason <reason>, released as hooks.json's

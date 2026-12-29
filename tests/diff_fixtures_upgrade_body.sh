@@ -95,11 +95,11 @@ upb_frame() {
   done < "${ROOT}/frame.env"
 }
 
-# upb_script — ${ROOT}/body.sh <binary> <mode> <H> <version> <expect>: run the entry on H's project in
+# upb_script — ${ROOT}/body.sh <mode> <H> <version> <expect> <binary> upgrade e: run the entry on H's project in
 # <mode> (fg, closed or detached), check it, remove H, and print <expect> when every check held.
 upb_script() {
   cat > "${ROOT}/body.sh" <<'BODY'
-bin="$1" mode="$2" H="$3" new="$4" expect="$5"
+mode="$1" H="$2" new="$3" expect="$4" bin="$5"; shift 4
 P="${H}/my proj" out="${H}/out" err="${H}/err" log="${H}/herdr.log" rc=0 why=""
 PATH="${H}/bin:${PATH}"; export UPB_BIN="${bin}"
 # count <file> <pattern> — how many of <file>'s lines match the glob <pattern>.
@@ -123,14 +123,14 @@ block() {
 cd "${P}" || exit 1
 case "${mode}" in
   fg)
-    "${bin}" upgrade e --foreground > "${out}" 2> "${err}" || rc=$?
+    "$@" --foreground > "${out}" 2> "${err}" || rc=$?
     [[ ${rc} -eq 0 ]] || no "exit ${rc}"
     block "${out}"
     [[ "$(count "${log}" "agent prompt w:c *Write a handover to *")" == 1 ]] || no "not one handover ask"
     moved conduct-e w:c; moved b1 w:b1; moved b2 w:b2
     [[ "$(last "${out}")" == "upgrade done: 3 moved, 0 left (exit 0)" ]] || no "no tally of 3 moved" ;;
   closed)
-    "${bin}" upgrade e --foreground > "${out}" 2> "${err}" || rc=$?
+    "$@" --foreground > "${out}" 2> "${err}" || rc=$?
     [[ ${rc} -eq 0 ]] || no "exit ${rc}"
     [[ "$(count "${out}" "skipped (closed): b1")" == 1 ]] || no "b1 not skipped as closed once"
     [[ "$(count "${log}" "pane send-keys w:b1 *")$(count "${log}" "agent start b1 *")" == 00 ]] || no "b1 was sent a key or started"
@@ -138,7 +138,7 @@ case "${mode}" in
     moved conduct-e w:c; moved b2 w:b2
     [[ "$(last "${out}")" == "upgrade done: 2 moved, 0 left (exit 0)" ]] || no "no tally of 2 moved" ;;
   detached)
-    "${bin}" upgrade e > "${out}" 2> "${err}" || rc=$?
+    "$@" > "${out}" 2> "${err}" || rc=$?
     [[ ${rc} -eq 0 ]] || no "the starter's exit ${rc}"
     ulog="${P}/.swarm/upgrade-${new}.log" pid=""
     while IFS= read -r l; do
@@ -172,7 +172,7 @@ upb_body() {
   upb_frame "${bin}"
   upb_script
   FX_CWD="${P}"
-  FX_CMD=(bash "${ROOT}/body.sh" "${bin}" "$1" "${H}" "${NEW}" "${FX_EXPECT}")
+  FX_CMD=(bash "${ROOT}/body.sh" "$1" "${H}" "${NEW}" "${FX_EXPECT}" "${bin}" upgrade e)
 }
 # The conductor and both builders moved: one handover, one ctrl+c pair and one start each.
 fx_upgrade_body() { upb_body fg "upgrade body: conduct-e b1 b2 moved"; }

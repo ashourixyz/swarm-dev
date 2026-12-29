@@ -244,11 +244,11 @@ fx_grants_body() {
   p="$(cd "${P}" && pwd -P)"
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1)
   # shellcheck disable=SC2016 # the inner bash expands its arguments
-  FX_CMD=(bash -c 'x="$1" b="$3/hld/a.md" u=https://github.com/o/r/pull/7 n="$6"; PATH="$2:${PATH}"
-    got="$("${x}" grants "${u}" 2> /dev/null)" && [[ "${got}" == "${b}${n}merge" ]] &&
-    [[ "$("${x}" grants s 2> /dev/null)" == "${b}${n}merge" ]] &&
-    [[ "$("${x}" _reader pr-hld "${u}" "$4" main 2> /dev/null)" == "${b}" ]] || exit 1
-    out="$("${x}" _reader pr-hld "${u}" "$5" main 2> /dev/null)"; rc=$?
-    [[ ${rc} -eq 3 && "${out}" == "$4 main" ]] || exit 1
-    printf "%s\n" "${got}"' _ "$(grants_tree_bin)" "${ROOT}/bin" "${p}/docs" "${GRANTS_HEAD}" "${GRANTS_MOVED}" $'\n')
+  FX_CMD=(bash -c 'x="$6" b="$2/hld/a.md" u=https://github.com/o/r/pull/7 n="$5"; PATH="$1:${PATH}"
+    got="$("${@:6}" "${u}" 2> /dev/null)" && [[ "${got}" == "${b}${n}merge" ]] &&
+    [[ "$("${@:6}" s 2> /dev/null)" == "${b}${n}merge" ]] &&
+    [[ "$("${x}" _reader pr-hld "${u}" "$3" main 2> /dev/null)" == "${b}" ]] || exit 1
+    out="$("${x}" _reader pr-hld "${u}" "$4" main 2> /dev/null)"; rc=$?
+    [[ ${rc} -eq 3 && "${out}" == "$3 main" ]] || exit 1
+    printf "%s\n" "${got}"' _ "${ROOT}/bin" "${p}/docs" "${GRANTS_HEAD}" "${GRANTS_MOVED}" $'\n' "$(grants_tree_bin)" grants)
 }
