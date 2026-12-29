@@ -37,7 +37,7 @@ Then set the project up and run the chain, in order:
    Run it again after each decision.
 
 The board is `swarm.sh config board_dir` (`docs` by default).
-If `<board>/stories/README.md` does not exist, run `swarm.sh init` and follow the root README.md's § Getting started from step 3.
+If neither `<board>/stories` nor `<board>/epics` is a folder, run `swarm.sh init` and follow the root README.md's § Getting started from step 3.
 Ask the user for the contents of `.claude/swarm/brief.md` (their commit trailers, where credentials live, commands that must not run). Do not invent them.
 
 ## Rules you must not break

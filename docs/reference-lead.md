@@ -1494,7 +1494,7 @@ A start, close or step-up that cannot read the holds stops, doing nothing.
 Take the board's lead file for this Claude session, or learn that it leads already or was superseded (the lead file, § The lead).
 It learns its session from `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, which Claude Code sets in the session's shell, and reads no session log.
 An agent's session (`SWARM_AGENT` or `SWARM_GH_CALLER` set) is never the lead: it exits 1 with one line.
-With no board yet, no session id or one that is not a session id, or a lead file it cannot read, it prints why no lead is recorded and exits 0.
+With no board yet (neither `<board>/stories` nor `<board>/epics` is a folder, whether or not `stories/README.md` exists), no session id or one that is not a session id, or a lead file it cannot read, it prints why no lead is recorded and exits 0.
 A session that leads already prints `lead: this session is the lead already`, and a superseded one prints `superseded: another lead took over at <time>, exit: end this session`.
 Neither writes anything, and neither reads `ps`, so a `/loop` tick costs one file read.
 The one exception is a superseded id whose `CLAUDE_PID` is the lead's pid: one `ps` read tells whether it is an old id of the lead's own process, which is the lead already.
