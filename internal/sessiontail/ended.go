@@ -23,9 +23,16 @@ const endTurn = "end_turn"
 // its first line, which may be cut. A line that is not JSON, or not an object, is passed over. No such
 // entry, or a log that cannot be read, is false: busy.
 func Ended(r Reader, path string) bool {
+	_, ended := endedMessage(r, path)
+	return ended
+}
+
+// endedMessage is Ended's read, with the assistant message the turn ended on; nil and false when the
+// log does not end its turn.
+func endedMessage(r Reader, path string) (pyjson.Object, bool) {
 	tail, size, err := r.ReadTail(path, endedTail)
 	if err != nil {
-		return false
+		return nil, false
 	}
 	lines := bytes.Split(tail, []byte("\n"))
 	if size > endedTail {
@@ -48,8 +55,10 @@ func Ended(r Reader, path string) bool {
 		if !isObject {
 			m = pyjson.Object{}
 		}
-		return isString(kind, assistantType) && !isString(field(m, "model"), syntheticModel) &&
-			isString(field(m, "stop_reason"), endTurn)
+		if isString(kind, assistantType) && !isString(field(m, "model"), syntheticModel) && isString(field(m, "stop_reason"), endTurn) {
+			return m, true
+		}
+		return nil, false
 	}
-	return false
+	return nil, false
 }

@@ -84,7 +84,8 @@ type atheadRun struct {
 	ciLeft, infoLeft time.Duration
 }
 
-// Run is gh: the PR's head, in turn, and its base and changed file count.
+// Run is gh: the PR's head, in turn, with a changed file count when the case gives files, in turn too, and
+// its base and changed file count.
 func (r *atheadRun) Run(ctx context.Context, args ...string) iface.GhResult {
 	r.calls = append(r.calls, "gh "+strings.Join(args, " "))
 	dl, ok := ctx.Deadline()
@@ -99,6 +100,9 @@ func (r *atheadRun) Run(ctx context.Context, args ...string) iface.GhResult {
 		heads := strings.Fields(r.c.kv["gh-head"])
 		if len(heads) > 0 {
 			v = heads[min(r.ghN, len(heads))-1]
+		}
+		if files := strings.Fields(r.c.kv["files"]); len(files) > 0 {
+			v += " " + files[min(r.ghN, len(files))-1]
 		}
 	case strings.Contains(joined, "baseRefName"):
 		r.infoLeft = time.Until(dl)
@@ -422,7 +426,8 @@ func atheadReplayAll(t *testing.T, form string) {
 	}
 }
 
-// atheadPastBash is got without the calls the plain start's catch-up (atheadCaughtUp) adds past bash,
+// atheadPastBash is got with each head read as bash made it, before the read gave the changed file count
+// too (TestAtHeadFileLimit holds the count), and without the calls the plain start's catch-up (atheadCaughtUp) adds past bash,
 // which had none: its ancestry check of gh's head against the worktree's and its ls-remote.
 // TestAtHeadStartAhead holds them.
 func atheadPastBash(got string, c atheadCase) string {
@@ -430,6 +435,7 @@ func atheadPastBash(got string, c atheadCase) string {
 		"git merge-base --is-ancestor " + c.kv["gh-head"] + " " + c.kv["at"]: true,
 		"git ls-remote origin refs/heads/story/s":                            true,
 	}
+	got = strings.ReplaceAll(got, `headRefOid,changedFiles --jq .headRefOid + " " + (.changedFiles | tostring)`, "headRefOid --jq .headRefOid")
 	var out []string
 	for _, l := range strings.Split(got, "\n") {
 		if !drop[l] {
@@ -523,6 +529,49 @@ func TestAtHeadStartAhead(t *testing.T) {
 			}
 			if n := atheadReads(r); n != tc.reads {
 				t.Errorf("AtHead read the PR's head %d times, not %d:\n%s", n, tc.reads, strings.Join(r.calls, "\n"))
+			}
+		})
+	}
+}
+
+// A PR of more files than swarm.sh merge can read is refused in every mode, naming its count and the
+// split, and one at the limit passes. The count is the settled head's: the plain start's re-read of a head
+// gh had not caught up with replaces the count the first read gave.
+func TestAtHeadFileLimit(t *testing.T) {
+	t.Setenv("SWARM_SLEEP_SCALE", "0.001")
+	a, b := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	refused := func(cmd, undone string) string {
+		return cmd + ": https://github.com/o/r/pull/7 changes 301 files, and swarm.sh merge can read at most 300, so it would hold the PR after its review; " +
+			undone + ": split it into PRs of 300 files or fewer"
+	}
+	for _, tc := range []struct {
+		name string
+		mode Mode
+		want string
+		kv   map[string]string
+	}{
+		{"300 files", ModeStart, "head=" + b, map[string]string{"gh-head": b, "files": "300"}},
+		{"301 files", ModeStart, refused("review-agent", "nothing was started"), map[string]string{"gh-head": b, "files": "301"}},
+		{"301 files, --next", ModeNext, refused("review-agent --next", "no round was started"), map[string]string{"gh-head": b, "files": "301"}},
+		{"301 files, --recheck", ModeRecheck, refused("review-agent --recheck", "nothing was written"), map[string]string{"gh-head": b, "files": "301"}},
+		{"301 files after a fast-forward", ModeStart, refused("review-agent", "nothing was started"), map[string]string{"at": a, "gh-head": b, "files": "301"}},
+		{"grew to 301 in the push gh catches up with", ModeStart, refused("review-agent", "nothing was started"),
+			map[string]string{"ahead": "1", "origin-tip": b, "gh-head": a + " " + b, "files": "300 301"}},
+		{"cut to 300 in the push gh catches up with", ModeStart, "head=" + b,
+			map[string]string{"ahead": "1", "origin-tip": b, "gh-head": a + " " + b, "files": "301 300"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.kv["at"] == "" {
+				tc.kv["at"] = b
+			}
+			_, d, _ := atheadSetup(t, atheadCase{name: tc.name, kv: tc.kv})
+			h, err := AtHead(d, "s", "https://github.com/o/r/pull/7", tc.mode)
+			got := "head=" + h.Head
+			if err != nil {
+				got = err.Error()
+			}
+			if got != tc.want {
+				t.Errorf("AtHead gave %q, want %q", got, tc.want)
 			}
 		})
 	}

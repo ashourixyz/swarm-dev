@@ -28,7 +28,7 @@ func Moved(d Deps, slug, pr string) (string, error) {
 	if !ok || was == "" {
 		return "", nil
 	}
-	head := atheadPRHead(d.Host, pr)
+	head, _ := atheadPRHead(d.Host, pr)
 	if !atheadSHA.MatchString(head) {
 		return "", refuse("review-agent --next: could not read " + pr + "'s head (gh pr view --json headRefOid), so whether it moved since this round started is unknown; no round was started: run swarm.sh review-agent --next " + slug + " <PR URL> again")
 	}

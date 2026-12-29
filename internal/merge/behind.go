@@ -96,7 +96,7 @@ func behindMode(d Deps, repo string, args []string) (int, error) {
 // as an Int or a bool, which Python's isinstance takes as an int. A path is on the board as OnBoard
 // has it, but a README.md there is off it. A gh Err that transient matches in gh's own words is read
 // again, readTries reads in all, c.wait seconds apart; any other error fails at once. A list of
-// compareFiles or more may be cut short, and commits with no file listed may be a list GitHub left
+// CompareFiles or more may be cut short, and commits with no file listed may be a list GitHub left
 // out: both are an Unlisted.
 func (h hostCalls) behind(ctx context.Context, c behindCall) (any, []string, error) {
 	base, err := behindQuote(c.base)
@@ -143,7 +143,7 @@ func (h hostCalls) behind(ctx context.Context, c behindCall) (any, []string, err
 	default:
 		return nil, nil, unreadable("ahead_by " + Repr(n))
 	}
-	if len(list) >= compareFiles {
+	if len(list) >= CompareFiles {
 		return nil, nil, &Unlisted{fmt.Sprintf("the compare of %s with %s lists %d files, so it may be cut short", sha, c.base, len(list))}
 	}
 	if pyTruthy(n) && len(paths) == 0 {
@@ -280,7 +280,7 @@ func mergedMode(d Deps, repo string, args []string) (int, error) {
 // merged is the Python ci_gate's merged: the paths new cannot be shown to take whole from second, sorted.
 // compare head...new, the merge against head, must list the files compare head...second lists, each
 // with the same status, old path and blob, and none of them may be a path compare second...head lists
-// (the PR's own changes), a renamed file's old path too. A compare that lists compareFiles files or
+// (the PR's own changes), a renamed file's old path too. A compare that lists CompareFiles files or
 // more may be cut short, an Err. A read that fails is an error too, as gh or the answer gives it.
 //
 // Python keys a compare's files by any filename it can hash. A filename that is not a string is an
@@ -369,7 +369,7 @@ func (h hostCalls) mergedFiles(ctx context.Context, repo string, pair [2]string)
 		}
 		fs[s] = f
 	}
-	if len(fs) >= compareFiles {
+	if len(fs) >= CompareFiles {
 		return nil, errf("the compare of %s with %s lists %d files, so it may be cut short", from, to, len(fs))
 	}
 	return fs, nil

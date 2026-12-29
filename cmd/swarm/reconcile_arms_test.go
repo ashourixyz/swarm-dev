@@ -321,3 +321,82 @@ func TestReconcileArmsCloseIdleStartNothing(t *testing.T) {
 		})
 	}
 }
+
+// reconcileArmsPushed commits files, by slug the depends_on of a ready story, to origin's main from a clone of
+// its own beside proj, as a merged board PR does, and has reconcile's pull bring them in. It gives the pull's
+// stdout.
+func reconcileArmsPushed(t *testing.T, proj string, env []string, files map[string]string) string {
+	t.Helper()
+	other := filepath.Join(filepath.Dir(proj), "other")
+	if _, err := os.Stat(other); err != nil {
+		refsGit(t, filepath.Dir(proj), "clone", "-q", "origin.git", "other")
+	}
+	for slug, deps := range files {
+		pullBoardWrite(t, filepath.Join(other, "docs", "stories", slug+".md"), "---\nstatus: ready\ndepends_on: ["+deps+"]\n---\n# "+slug+"\n")
+	}
+	refsGit(t, other, "add", "-A")
+	refsGit(t, other, "commit", "-q", "-m", "board")
+	refsGit(t, other, "push", "-q", "origin", "main")
+	c, stdout, stderr := pullBoardCall(env)
+	if code, why := reconcileArmsPull(c); code != 0 || stderr.String() != "" {
+		t.Fatalf("the pull: exit %d, why %q, stderr %q; want 0 and nothing", code, why, stderr.String())
+	}
+	return stdout.String()
+}
+
+// If a parent the base's depends_on gains once x has started is still refused after reconcile's pull, or the
+// pull lets through a story depends_on does not name, one only an uncommitted edit names, one the start left
+// out for a conflict or one that is done, or gives a record to a build from before the guard, or says nothing
+// or says it again, this goes red.
+func TestReconcileArmsPullRecordsALateParent(t *testing.T) {
+	proj, env := pullBoardSetup(t)
+	events := filepath.Join(proj, ".swarm", "events.tsv")
+	env = append(env, frameEnvEventsLog+"="+events)
+	pullBoardWrite(t, events, "2026-12-29T00:00:00Z\tstacked\tx\t-\tok (on a; left l: conflicts with a in f.go)\n"+
+		"2026-12-29T00:00:01Z\tstory\tx\t-\tok\n")
+	record := filepath.Join(proj, ".swarm", "stack", "x")
+	pullBoardWrite(t, record, "story/a\n")
+	allowed := func(when string, want map[string]bool) {
+		t.Helper()
+		for p, ok := range want {
+			refusal, err := stackAllowRefusal(&call{store: store.Files{}}, proj, "story/x", []string{"merge", "origin/story/" + p})
+			if err != nil || (refusal == "") != ok {
+				t.Errorf("%s, x's merge of story/%s: refusal %q, %v; want allowed %v", when, p, refusal, err, ok)
+			}
+		}
+	}
+
+	reconcileArmsPushed(t, proj, env, map[string]string{"x": "a, l", "old": "", "a": "", "l": "", "p": "", "q": "", "d": ""})
+	allowed("before the edit", map[string]bool{"a": true, "l": false, "p": false, "q": false, "d": false})
+
+	pullBoardWrite(t, filepath.Join(proj, ".swarm", "board-state", "stories", "d"), "status: done\n")
+	said := reconcileArmsPushed(t, proj, env, map[string]string{"x": "a, l, p, d", "old": "p"})
+	allowed("after the edit", map[string]bool{"a": true, "l": false, "p": true, "q": false, "d": false})
+	if strings.Count(said, "story/p") != 1 || !strings.Contains(said, ".swarm/stack/x") || strings.Contains(said, "story/a") {
+		t.Errorf("the pull said %q; want one line that names story/p and x's record", said)
+	}
+	if got := pullBoardRead(t, filepath.Join(proj, ".swarm", "stack", "old")); got != "gone" {
+		t.Errorf("a build from before the guard has the record %q; want none", got)
+	}
+
+	pullBoardWrite(t, filepath.Join(proj, "docs", "stories", "x.md"), "---\nstatus: ready\ndepends_on: [a, l, p, d, q]\n---\n# x\n")
+	if said := reconcileArmsPushed(t, proj, env, map[string]string{"z": ""}); said != "" {
+		t.Errorf("a pull with no late parent said %q; want nothing", said)
+	}
+	allowed("with an uncommitted edit that names q", map[string]bool{"p": true, "q": false})
+	if got := pullBoardRead(t, record); got != "story/a\nstory/p\n" {
+		t.Errorf("x's record is %q; want story/a then story/p", got)
+	}
+}
+
+// If a record that cannot be read fails the pull, which has gone in, or is not said, this goes red.
+func TestReconcileArmsPullSaysALateParentItCouldNotRead(t *testing.T) {
+	proj, env := pullBoardSetup(t)
+	if err := os.MkdirAll(filepath.Join(proj, ".swarm", "stack", "e"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c, _, stderr := pullBoardCall(env)
+	if code, why := reconcileArmsPull(c); code != 0 || why != "" || !strings.HasPrefix(stderr.String(), "late parent: could not read e (") {
+		t.Errorf("exit %d, why %q, stderr %q; want 0, none and a line that names e", code, why, stderr.String())
+	}
+}

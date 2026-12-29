@@ -148,6 +148,8 @@ It treats `internal/layers/` the same way: its Go checks keep the guard, merge, 
 It does so after the story lookup and the head's CI check, reading the PR's files at the head it pinned, from GitHub's compare of the base with that head, so a later push cannot hide one (the review agent sends its conductor a `passed on` note on either hold, and the conductor closes the builder); a transient gh error is read again, three reads in all, and the read stops after 60 seconds (`BASE_MOVED_WAIT`).
 When it still cannot read them, it holds the PR and says why.
 A hold from a passing error (three 5xx in a row, a read past the bound, a file count GitHub briefly reports wrong) clears on the next `swarm.sh merge`, so run it again; a PR of over 300 files (the most the compare lists) or of no file is never readable, so that hold stands.
+A story PR of over 300 files is refused before that, when its review would start: `swarm.sh review-agent`, and its `--next` and `--recheck`, read the PR's changed file count with its head.
+The refusal names the count and starts nothing: `review-agent: <PR URL> changes <n> files, and swarm.sh merge can read at most 300, so it would hold the PR after its review; nothing was started: split it into PRs of 300 files or fewer`.
 When the check itself cannot run, because swarm-dev's binary fails on it, it holds the PR too: `held: <slug> (the protected-path check on its files at <head> exited <n>, so whether it changes a path only the user merges is unknown); the user merges it`.
 `swarm.sh grants` then exits non-zero and names no HLD, so a merge grant does not cover it either.
 `--board` PRs cannot change those paths; a `--release` PR changes `.claude-plugin/plugin.json`, and goes unheld because its route never runs this hold.
@@ -1300,11 +1302,12 @@ That covers `make test JOBS=4`, `make -C <dir> test` and a `make test` behind `t
 The refusal names `scripts/select-tests.sh --run` and says CI's sharded run is the full suite.
 `make test TESTS=<files>`, `TESTS=<files> make test` and `scripts/select-tests.sh --run` pass.
 So does an agent's `make test` in a project with no `scripts/select-tests.sh`.
-It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status` or a restack nudge named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
+It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status`, a restack nudge or that story's `depends_on` on the base named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
+A parent added to `depends_on` after the story started counts once reconcile has pulled the merged edit into the main checkout.
 It reads past an `if` or loop condition and past `env`, `timeout` or `nohup`, and it follows `git -C`, `--git-dir`, `--work-tree` and a `cd`.
 It reads the record on the board that started the agent (`SWARM_PROJECT`), or failing that, the record of the project the merge runs in.
 For a story built in another repo, whose worktree is in no swarm project, the hook applies only this rule, which reads that board's record, and the refusal of `--asked` above.
-The refusal names the branch, the Stacked line and the nudge.
+The refusal names the branch, the Stacked line, the nudge and `depends_on`.
 The base, the agent's own branch and any branch that is not a story's are always allowed.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
 A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.

@@ -186,7 +186,7 @@ func TestPRFilesHoldSleepsBetweenReads(t *testing.T) {
 // never merge under protected_hold; if it let 301 through, a list GitHub cut short would read as
 // whole. Either goes red.
 func TestPRFilesHoldListsAtMostThreeHundred(t *testing.T) {
-	entries := make([]string, compareFiles)
+	entries := make([]string, CompareFiles)
 	for i := range entries {
 		entries[i] = fmt.Sprintf(`{"filename":"f%d"}`, i)
 	}
@@ -194,7 +194,7 @@ func TestPRFilesHoldListsAtMostThreeHundred(t *testing.T) {
 	host := &seqHost{t: t, answers: []recorded{answer}}
 	c := filesCall{repo: "o/r", n: "12", changed: "300", base: "main", sha: wfSHA, held: true, sleep: func(time.Duration) {}}
 	items, known, err := hostCalls{host}.prFiles(t.Context(), c)
-	if err != nil || !known || len(items) != compareFiles || items[0] != "f0" || items[compareFiles-1] != "f299" {
+	if err != nil || !known || len(items) != CompareFiles || items[0] != "f0" || items[CompareFiles-1] != "f299" {
 		t.Errorf("300 files: prFiles gave %d paths, known %v, %v; want f0 to f299", len(items), known, err)
 	}
 	c.changed = "301"
