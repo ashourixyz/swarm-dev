@@ -73,7 +73,7 @@ After each update, the lead and the user run `swarm.sh version` once before othe
 
 **The three counts, by step 4's commands:**
 - Lines of Python: 0.
-- python3 start sites: 0. 103 lines that are not Go comments name python, all of them messages, patterns or strings. `internal/restart/session.go`'s `python3 -I` only recognises the command an older version stored.
+- python3 start sites: 0. 103 lines name python and none starts it: 96 are whole-line comments, and the other 7 are a pattern, messages, strings and two trailing comments, listed at the end. `internal/restart/session.go`'s `python3 -I` only recognises the command an older version stored.
 - Lines of bash: **880, all in `bin/binary.sh`**. That is above 0, so step 5 holds the exit until the user edits the epic's Done when. #3072's body quotes 0, taken with `bin/binary.sh` left out, and 880 without that. **You:** say whether `bin/binary.sh`, which fetches or builds the swarm binary before any Go can run, counts as a wrapper. The bash-retired plan meant it to; the board PR that would have said so was never made.
 
 Wrapper lines: bin/swarm.sh 171, bin/gh-shim/gh 60, hooks/merge-guard.sh 231, hooks/agent-state.sh 46, hooks/lead-stop.sh 30, hooks/user-caught-reminder.sh 24.
@@ -413,4 +413,117 @@ internal/upgradeone/upgradeone_test.go:1
 internal/upgraderun/testdata/detach.json:1
 internal/upgradestate/state_test.go:1
 internal/workspaces/testdata/record.sh:1
+```
+
+The 7 lines naming python that are not whole-line comments, none a start:
+
+```
+internal/guard/mergerules.go:32: mergeRulesInterpreter = regexp.MustCompile(`^(?:python[0-9.]*|node|perl|ruby|php|deno|bun|osascript)$`)
+internal/merge/pyvalues.go:55: ErrNotJSON = errors.New("not JSON as python3's json.loads reads it")
+internal/merge/route.go:345: t = 0 // -0.0 is python's 0
+internal/restart/session.go:16: sessionPython = "python3 -I"
+internal/restart/session.go:23: sessionProgram = 0 // python3, then -I; or, past env, the binary, then _restore
+internal/startcheck/startcheck.go:213: return "python3 could not parse it"
+internal/startcheck/startcheck.go:217: return "python3 could not parse it"
+```
+
+The 96 comment lines:
+
+```
+bin/binary.sh:775
+cmd/swarm/agent.go:50
+cmd/swarm/agent.go:267
+cmd/swarm/agent_where.go:70
+cmd/swarm/bridge.go:279
+cmd/swarm/bridge.go:359
+cmd/swarm/finished.go:41
+cmd/swarm/goal_entry.go:38
+cmd/swarm/lead_stop.go:106
+cmd/swarm/longest_child.go:15
+cmd/swarm/resend_box.go:38
+cmd/swarm/session_log.go:28
+cmd/swarm/session_mtime.go:41
+cmd/swarm/session_state.go:45
+cmd/swarm/session_took.go:47
+cmd/swarm/signals.go:333
+cmd/swarm/stall.go:28
+cmd/swarm/stall.go:68
+cmd/swarm/status_agents.go:30
+cmd/swarm/stuck_kinds.go:52
+cmd/swarm/tzrule.go:5
+cmd/swarm/upgrade_start.go:10
+cmd/swarm/upgrade_start.go:14
+cmd/swarm/wait.go:57
+internal/agentenv/args.go:100
+internal/agentstate/decide.go:40
+internal/agentstate/idle.go:59
+internal/boardpr/publish.go:66
+internal/cihealth/reads.go:15
+internal/clock/zone.go:9
+internal/clock/zone.go:18
+internal/dataset/records.go:477
+internal/findings/findings.go:7
+internal/flowcost/rungs.go:331
+internal/guard/shell.go:19
+internal/hookinput/hookinput.go:2
+internal/hookinput/hookinput.go:3
+internal/hookinput/hookinput.go:8
+internal/hookinput/hookinput.go:9
+internal/hookinput/hookinput.go:41
+internal/hookinput/hookinput.go:48
+internal/hookinput/hookinput.go:53
+internal/hookinput/hookinput.go:58
+internal/hookinput/hookinput.go:90
+internal/hookinput/hookinput.go:91
+internal/leadqueue/board.go:390
+internal/leadstop/started.go:64
+internal/leadstop/started.go:178
+internal/leadstop/started.go:321
+internal/leadstop/started.go:347
+internal/leadstop/started.go:348
+internal/leadstop/started.go:398
+internal/leadstop/verdict.go:44
+internal/leadstop/verdict.go:45
+internal/leadstop/verdict.go:61
+internal/merge/expected.go:471
+internal/merge/pyvalues.go:61
+internal/merge/pyvalues.go:65
+internal/merge/pyvalues.go:66
+internal/merge/route.go:281
+internal/merge/route.go:304
+internal/merge/route.go:328
+internal/next/report.go:75
+internal/next/report.go:396
+internal/outcomesjoin/phases.go:9
+internal/outcomesjoin/phases.go:98
+internal/outcomesrows/outcomesrows.go:157
+internal/plugin/newer.go:14
+internal/prqueue/repos.go:5
+internal/pyfmt/export.go:10
+internal/pyfmt/floats.go:444
+internal/pyfmt/numbers.go:59
+internal/pyfmt/numbers.go:189
+internal/pyfmt/time.go:46
+internal/pyfmt/time.go:52
+internal/recurring/recurring.go:6
+internal/report/rework.go:161
+internal/report/text.go:329
+internal/resend/box.go:27
+internal/restart/session.go:14
+internal/restart/session.go:55
+internal/resumestart/resumestart.go:31
+internal/sections/flow_holds.go:295
+internal/sections/flow_predictions.go:152
+internal/sections/flow_predictions.go:210
+internal/sections/flow_predictions.go:281
+internal/sections/flow_predictions.go:319
+internal/sections/flow_predictions.go:322
+internal/sections/flow_reviewers.go:72
+internal/sections/flow_test_runs.go:83
+internal/stacked/lines.go:256
+internal/startcheck/startcheck.go:209
+internal/tellrounds/rounds.go:231
+internal/upgrade/list.go:206
+internal/usage/usage.go:16
+internal/usage/usage.go:497
 ```
