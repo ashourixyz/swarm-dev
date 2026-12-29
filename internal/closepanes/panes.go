@@ -70,12 +70,15 @@ type PaneTarget struct {
 
 // Outcome is what a close leaves for its caller to read, in place of bash's globals. Kept is
 // CLOSE_PANE_KEPT, Refused is CLOSE_REFUSED's text, Die is a die's line, without swarm.sh's prefix,
-// for a close that failed with the pane still open, and NoRecord is close_pane's return 1.
+// for a close that failed with the pane still open, and NoRecord is close_pane's return 1. Missing is
+// why ClosePanes had nothing to close (panesMissing), "" when it had: the exit stays ExitClosed, and only
+// `swarm.sh close` prints it.
 type Outcome struct {
 	Kept     bool
 	Refused  string
 	Die      string
 	NoRecord bool
+	Missing  string
 }
 
 // Exit is the outcome's exit code, the strongest first.
@@ -145,7 +148,8 @@ func (d PanesDeps) Shut(name string, all bool) Outcome {
 // herdr lists on a pane of this project (CutLive), may be another's: nothing closes, and the outcome
 // is Refused and Kept. Otherwise the epic's tabs and name's are closed, all passed on, with the own
 // pane (OwnPane) aside, which then closes alone. A conductor (closeagent.IsConductor) whose own pane could not be closed, or
-// could not be found with no agent list from herdr, dies with the pane kept.
+// could not be found with no agent list from herdr, dies with the pane kept. With no own pane and no tab
+// record of name's or its epic's, the outcome is Missing.
 func (d PanesDeps) ClosePanes(name string, all bool) Outcome {
 	for _, rec := range d.records() {
 		if pane := d.paneOf(rec, name); pane != "" {
@@ -166,6 +170,11 @@ func (d PanesDeps) ClosePanes(name string, all bool) Outcome {
 		}
 	}
 	own := d.OwnPane(name, epic, l)
+	missing := ""
+	// A conductor with no epic is a cut of a recorded name, which CloseEpic tells from a mistyped one.
+	if own == "" && !d.HasRecords(name) && (!conductor || epic != "" && !d.HasRecords(epic)) {
+		missing = panesMissing(name, l.AgentsOK)
+	}
 	if epic != "" {
 		d.CloseTabs(epic, own, all)
 	}
@@ -176,7 +185,16 @@ func (d PanesDeps) ClosePanes(name string, all bool) Outcome {
 	if own == "" && !l.AgentsOK && conductor {
 		return Outcome{Kept: true, Die: fmt.Sprintf("close: herdr gave no agent list and no tab record names %s's pane, so it could not be found and is still open", name)}
 	}
-	return Outcome{}
+	return Outcome{Missing: missing}
+}
+
+// panesMissing is Missing's line for name; listed is whether herdr gave an agent list. Without one, a
+// pane whose record does not name its agent may still be open.
+func panesMissing(name string, listed bool) string {
+	if !listed {
+		return fmt.Sprintf("close: no record was found for %s and herdr gave no agent list, so nothing was closed and its pane may still be open; swarm.sh status lists the names", name)
+	}
+	return fmt.Sprintf("close: no pane or record was found for %s, so nothing was closed; swarm.sh status lists the names", name)
 }
 
 // CloseEpic is close_epic: the label of conductor's epic's tabs, or none. It is the name without

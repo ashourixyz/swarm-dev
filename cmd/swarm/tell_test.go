@@ -329,6 +329,23 @@ func TestTellNeedsHerdrEnvAndInnerDoesNot(t *testing.T) {
 	}
 }
 
+// A tell of a name over 32 characters reaches the agent herdr holds under its first 32: if tell stops
+// cutting the name, herdr lists no such agent and this goes red.
+func TestTellNamePastTheCut(t *testing.T) {
+	t.Parallel()
+	const name, cut = "a-story-with-a-slug-past-herdrs-cut", "a-story-with-a-slug-past-herdrs-"
+	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
+	tellWrite(t, filepath.Join(f.root, "list"), `{"result":{"agents":[{"name":"`+cut+`","agent_status":"idle","pane_id":"w:9"}]}}`+"\n")
+	tellMust(t, os.Remove(filepath.Join(f.proj, ".swarm", "state", "b1")))
+	tellWrite(t, filepath.Join(f.proj, ".swarm", "state", name), "w:9 "+name+"\n")
+	tellWrite(t, filepath.Join(f.proj, ".swarm", "agents.tsv"), "2026-10-27\tcode\t"+cut+"\tclaude\topus\thigh\tsb\n")
+	d, _ := tellRunGo(t, f, nil, []string{"HERDR_ENV=1"}, "tell", name, "nudge", filepath.Join(f.root, "msg"))
+	keys, _ := os.ReadFile(filepath.Join(f.root, "keys.log"))
+	if d.code != 0 || !strings.HasPrefix(d.stdout, "told ") || !strings.Contains(string(keys), "agent prompt w:9") {
+		t.Errorf("tell %s ended %+v with herdr's keys %q; want it told, prompting w:9", name, d, keys)
+	}
+}
+
 // If --herdr-wait stops bounding tell's list read, the state read's list or its pane read, or the
 // list's bound with no --herdr-wait is not TELL_LIST_WAIT, a case goes red.
 func TestTellHerdrWaitCutsTheNote(t *testing.T) {
