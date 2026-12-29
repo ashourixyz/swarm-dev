@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # removed_test.sh — the switches, modes and reports that were removed stay gone: none of their names
-# is in bin/swarm.sh, bin/binary.sh, bin/lib/*.sh, bin/lib/*.py, tests/*.sh (this file excepted) or any .go file under
+# is in bin/swarm.sh, bin/binary.sh, bin/lib/*.sh, tests/*.sh (this file excepted) or any .go file under
 # cmd/ and internal/ (testdata included) but the two lines that list the removed keys, and they say
 # verify only as git's --verify, as gh's `gh attestation verify` (binary.sh's binary_attest), or in the
 # one LEGACY_BUILDER_ROLES line that keeps past verify builds counted. cost, features and review-yield, folded into flow, each print the flow section that
@@ -25,7 +25,7 @@ SELF="${REPO}/tests/$(basename "${BASH_SOURCE[0]}")"
 GONE='pr_per|CFG_finished|review_bot|keep_panes|bump_rule|epic_branch|conduct_epic_mode|decisions_report|export_report|features_report|review_yield_report|cost_report\.py'
 fails=0
 
-files=("${REPO}/bin/swarm.sh" "${REPO}/bin/binary.sh" "${REPO}"/bin/lib/*.sh "${REPO}"/bin/lib/*.py)
+files=("${REPO}/bin/swarm.sh" "${REPO}/bin/binary.sh" "${REPO}"/bin/lib/*.sh)
 for f in "${REPO}"/tests/*.sh; do [[ "${f}" == "${SELF}" ]] || files+=("${f}"); done
 # Every Go file under cmd/ and internal/, testdata included: a loop bash 3.2 runs (no mapfile, no globstar).
 while IFS= read -r f; do files+=("${f}"); done < <(find "${REPO}/cmd" "${REPO}/internal" -type f -name '*.go' | sort)
@@ -34,7 +34,7 @@ found="$(grep -nE "${GONE}" "${files[@]}" \
   | grep -vE '^[^:]*/internal/config/keys\.go:[0-9]+:var removedKeys = ' || true)"
 if [[ -n "${found}" ]]; then
   echo "FAIL a removed name is back:"; echo "${found}"; fails=$((fails + 1))
-else echo "ok   no removed name in bin/swarm.sh, bin/binary.sh, bin/lib/*.sh, bin/lib/*.py, tests/*.sh or the .go files under cmd/ and internal/ but removedKeys"; fi
+else echo "ok   no removed name in bin/swarm.sh, bin/binary.sh, bin/lib/*.sh, tests/*.sh or the .go files under cmd/ and internal/ but removedKeys"; fi
 
 # Why: an older board's config still sets these keys, and swarm.sh must keep running there. Boards
 # outside swarm-dev and infrafactory set them, so checking those two configs is not enough to make
@@ -56,7 +56,7 @@ if [[ ${code} -ne 0 && "${out}" == *"config:1: unknown key 'made_up'"* ]]; then
   echo "ok   a made-up key still stops the script"
 else echo "FAIL a made-up key: exit ${code}, output '${out}'"; fails=$((fails + 1)); fi
 
-if found="$(grep -hn '' "${REPO}/bin/swarm.sh" "${REPO}/bin/binary.sh" "${REPO}"/bin/lib/*.sh "${REPO}"/bin/lib/*.py | sed -e '/^[0-9]*:LEGACY_BUILDER_ROLES=/d' -e 's/--verify//g' -e 's/gh attestation verify//g' | grep -w verify)"; then
+if found="$(grep -hn '' "${REPO}/bin/swarm.sh" "${REPO}/bin/binary.sh" "${REPO}"/bin/lib/*.sh | sed -e '/^[0-9]*:LEGACY_BUILDER_ROLES=/d' -e 's/--verify//g' -e 's/gh attestation verify//g' | grep -w verify)"; then
   echo "FAIL bin/swarm.sh, bin/binary.sh or bin/lib says verify other than as git --verify or gh attestation verify:"; echo "${found}"; fails=$((fails + 1))
 else echo "ok   bin/swarm.sh, bin/binary.sh and bin/lib say verify only as git --verify, gh attestation verify and in LEGACY_BUILDER_ROLES"; fi
 

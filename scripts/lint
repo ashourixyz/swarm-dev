@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """scripts/lint [file...] — the repo's lints: vacuous-test, grep-q-pipe and quote-in-comment over shell
-test files, quote-in-comment alone over bin/'s shell files, and python-clock over Python files
-(tests/*.sh, bin/swarm.sh, bin/binary.sh, bin/lib/*.sh, bin/gh-shim/gh and bin/lib/*.py by default; a file ending in
-.py gets python-clock, another file under this repo's bin/ quote-in-comment, any other the three shell
-lints); make check runs it. It prints file:line: and the problem for each finding, and exits 1 when
-there is one.
+test files, and quote-in-comment alone over bin/'s shell files (tests/*.sh, bin/swarm.sh, bin/binary.sh,
+bin/lib/*.sh and bin/gh-shim/gh by default; a file under this repo's bin/ gets quote-in-comment, any
+other the three lints); make check runs it. It prints file:line: and the problem for each finding, and
+exits 1 when there is one.
 
 vacuous-test: JSON a test feeds to a hook or helper must parse, or the code it meant to exercise never
 runs and the test passes anyway (#515: a stray \\} in a hook input). Each quoted shell word and each
@@ -53,9 +52,8 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir)
 PIPE_OK_MARK = "grep-q-pipe: ok"
 QUOTE_OK_MARK = "quote-in-comment: ok"
 BIN = os.path.realpath(os.path.join(REPO, "bin"))
-# What the lint reads with no file named: the tests, bin/'s shell files and bin/lib's Python.
-DEFAULT_FILES = (("tests", "*.sh"), ("bin", "swarm.sh"), ("bin", "binary.sh"), ("bin", "lib", "*.sh"), ("bin", "gh-shim", "gh"),
-                 ("bin", "lib", "*.py"))
+# What the lint reads with no file named: the tests and bin/'s shell files.
+DEFAULT_FILES = (("tests", "*.sh"), ("bin", "swarm.sh"), ("bin", "binary.sh"), ("bin", "lib", "*.sh"), ("bin", "gh-shim", "gh"))
 SUBSTITUTIONS = ("$(", "<(")   # <( stands for >( too
 UNQUOTED_BODY = "<<"   # the frame of an unquoted heredoc body, whose $( ) and ${ } bash expands
 # A comment in a program's line: a # at the line's start or after a blank, a ; or the program's opening '.
