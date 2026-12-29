@@ -54,7 +54,7 @@ awk 'BEGIN { printf "[" } { printf "%s{\"sessionId\":\"%s\",\"status\":\"busy\"}
   "${ROOT}/agents" > "${ROOT}/claude.json.new" && mv "${ROOT}/claude.json.new" "${ROOT}/claude.json"
 EOF
 # gh: the PR is <owner>/<repo>/pull/<n> for story s<n>; its headRefOid reads are heads-<slug>'s lines in
-# turn. --recheck's read of the PR's base and file count gives main and 1.
+# turn, each "<sha>" or "<sha> <changed file count>". --recheck's read of the PR's base and file count gives main and 1.
 cat > "${STUB_BIN}/gh" <<EOF
 #!/bin/sh
 H="${ROOT}"
@@ -63,7 +63,7 @@ cat >> "${STUB_BIN}/gh" <<'EOF'
 case "$*" in
   *"--json baseRefName,changedFiles --jq"*) echo "main 1"; exit 0 ;;
   "api repos/"*" --jq .full_name --hostname github.com") r="$2"; echo "${r#repos/}"; exit 0 ;;
-  *"--json headRefOid --jq .headRefOid"*)
+  *"--json headRefOid,changedFiles --jq .headRefOid"*)
     s="$(cat "$H/current")"; echo x >> "$H/reads-$s"; n=$(wc -l < "$H/reads-$s")
     sed -n "${n}p" "$H/heads-$s" | grep . || tail -1 "$H/heads-$s"; exit 0 ;;
 esac

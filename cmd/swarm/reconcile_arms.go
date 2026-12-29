@@ -44,8 +44,14 @@ func reconcileArmsRestack(r *reconcileRun, d restack.Deps) restack.Deps {
 
 // reconcileArmsPull is the pull of the main checkout, the _pull-board-repo entry's wiring in-process
 // (pullBoard). On a pull that fails, why says why, which the caller says in its own die, so it is not
-// printed here.
-func reconcileArmsPull(c *call) (code int, why string) { return pullBoard(c) }
+// printed here. One that went puts merged board edits in place, so the parents they gave a started story
+// go in the guard's record (stackAllowLate), whose failure is said and is not the pull's.
+func reconcileArmsPull(c *call) (code int, why string) {
+	if code, why = pullBoard(c); code == 0 {
+		stackAllowLate(c)
+	}
+	return code, why
+}
 
 // reconcileArmsCloseIdleStart starts the waiter that closes pane once pid has exited and name's turn has
 // ended (idleclose.Start), from the project's root, never this command's folder: a merge run in the

@@ -395,13 +395,13 @@ func TestQueueMainModeEnds(t *testing.T) {
 // If queue-main judged path filters by anything but the push's own files (one PR's, when the queue
 // pushed several at once), it would miss a push-only workflow another PR's files start; if it took a
 // push that is not the merge queue's, one with no commit before it or one not found for the push's
-// before, or took a compare cut at compareFiles as the whole push, each goes red.
+// before, or took a compare cut at CompareFiles as the whole push, each goes red.
 func TestQueueMainReadsThePushsFiles(t *testing.T) {
 	activity, compare := qmRecorded(t, "activity.json"), qmRecorded(t, "push_compare.json")
 	agentnames := "on:\n  push:\n    branches: [main]\n    paths: ['internal/agentnames/**']\n"
 	docs := "on:\n  push:\n    branches: [main]\n    paths: ['docs/**']\n"
 	var many []string
-	for i := range compareFiles {
+	for i := range CompareFiles {
 		many = append(many, `{"filename": "src/f`+strconv.Itoa(i)+`.go", "status": "added"}`)
 	}
 	cut := `{"status": "ahead", "files": [` + strings.Join(many, ", ") + `]}`
@@ -415,7 +415,7 @@ func TestQueueMainReadsThePushsFiles(t *testing.T) {
 		{"a path filter the push's files miss", docs, activity, compare, []string{qmCI}, ""},
 		{"a path filter a renamed file's old path hits", docs, activity,
 			`{"files": [{"filename": "src/a.go", "previous_filename": "docs/a.go", "status": "renamed"}]}`, []string{qmCI, qmRelease}, ""},
-		{"a compare cut at compareFiles hits every path filter", docs, activity, cut, []string{qmCI, qmRelease}, ""},
+		{"a compare cut at CompareFiles hits every path filter", docs, activity, cut, []string{qmCI, qmRelease}, ""},
 		{"no push of the sha in the activity", docs, `[{"before": "` + qmBefore + `", "after": "` + qmBefore + `", "activity_type": "merge_queue_merge"}]`, compare, nil,
 			"no push of " + sha7 + " is among main's latest activity"},
 		{"a push that is not the merge queue's", docs, strings.ReplaceAll(activity, queueMergeActivity, "force_push"), compare, nil,

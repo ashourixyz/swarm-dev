@@ -119,13 +119,13 @@
   },
   {
    "form": "merge of another story's branch",
-   "found": "story/y is another story's branch, and neither a Stacked line in swarm.sh status nor a restack nudge named it for story/x: merge it only when one of them says to. A parent's code reaches your branch through its own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges",
+   "found": "story/y is another story's branch, and neither a Stacked line in swarm.sh status nor a restack nudge named it for story/x, nor does its story's depends_on on the base: merge it only when one of them does. A parent's code reaches your branch through its own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges",
    "merge": [
     "merge",
     "origin/story/y"
    ],
    "branch": "story/x",
-   "message": "merge-guard: blocked (merge of another story's branch). story/y is another story's branch, and neither a Stacked line in swarm.sh status nor a restack nudge named it for story/x: merge it only when one of them says to. A parent's code reaches your branch through its own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges."
+   "message": "merge-guard: blocked (merge of another story's branch). story/y is another story's branch, and neither a Stacked line in swarm.sh status nor a restack nudge named it for story/x, nor does its story's depends_on on the base: merge it only when one of them does. A parent's code reaches your branch through its own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges."
   }
  ],
  "cd_rewrite": [

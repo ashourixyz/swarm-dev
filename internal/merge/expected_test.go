@@ -230,21 +230,21 @@ func TestPRExpectedWaitsOnlyOnWhatAPRHeadRuns(t *testing.T) {
 }
 
 // If prExpected read the head's workflows when the merge commit merges it, or read the compare past
-// compareFiles files, which cannot list them all, or the PR files API up to it, head would judge the
+// CompareFiles files, which cannot list them all, or the PR files API up to it, head would judge the
 // wrong workflows or files. If it read inactive and the files with no workflow, it would spend reads
 // for nothing. Each goes red: last is the read that ends each, the files read or the listing.
 func TestPRExpectedReadsTheTreeAndFilesPythonReads(t *testing.T) {
 	merges := []recorded{{args: exMergeRef, result: answered(`{"sha": "fed4321cba", "parents": [{"sha": "b"}, {"sha": "abc1234def"}]}`)},
 		exListing(exMerge, "ci.yml"), exRaw(exMerge, "ci.yml", "on:\n  pull_request:\n    branches: [main]\n"),
 		{args: exWorkflows, result: answered(`{"total_count": 0, "workflows": []}`)}, {args: exCompare, result: answered(`{"files": []}`)}}
-	many := make([]string, 0, compareFiles+1)
-	for i := range compareFiles {
+	many := make([]string, 0, CompareFiles+1)
+	for i := range CompareFiles {
 		many = append(many, "docs/"+strconv.Itoa(i)+".md")
 	}
 	many = append(many, "src/a.go")
 	over := []recorded{exMissing, exListing(wfSHA, "ci.yml"), exRaw(wfSHA, "ci.yml", "on:\n  pull_request:\n    paths: ['src/**']\n"),
 		{args: exWorkflows, result: answered(`{"total_count": 0, "workflows": []}`)}, {args: exPRFiles, result: answered(exFiles(many...))},
-		{args: exCompare, result: answered(`{"files": ` + exFiles(many[:compareFiles]...) + `}`)}}
+		{args: exCompare, result: answered(`{"files": ` + exFiles(many[:CompareFiles]...) + `}`)}}
 	none := []recorded{exMissing, {args: exListing(wfSHA).args, result: failed(1, "HTTP 404: Not Found")}}
 	for _, c := range []struct {
 		name    string

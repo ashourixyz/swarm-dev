@@ -318,7 +318,7 @@ func (w *requeueWait) files(ctx context.Context) ([]string, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if len(list) >= compareFiles {
+	if len(list) >= CompareFiles {
 		return nil, fmt.Sprintf("the compare of %s with %s lists %d files, so it may not list them all", w.base, cutRunes(w.head, shortSHA), len(list)), nil
 	}
 	var files []string

@@ -115,14 +115,14 @@ esac
 EOF
 chmod +x "${ROOT}/bin/herdr"
 log() { cat "${ROOT}/herdr.log"; }
-# gh: logs every call; pr list prints ${ROOT}/prs.json, or no PRs; pr view <url> --json headRefOid
+# gh: logs every call; pr list prints ${ROOT}/prs.json, or no PRs; pr view <url> --json headRefOid[,changedFiles]
 # prints ${ROOT}/head while that file exists, and any other pr view <url> gives the state on <url>'s
 # line in ${ROOT}/pr-states.
 gh_stub() {
   printf '#!/bin/sh\nH="%s"\n' "${ROOT}" > "${ROOT}/bin/gh"
   # shellcheck disable=SC2016 # the stub's own shell expands these
   printf '%s\n' 'echo "$*" >> "$H/gh.log"' 'case "$1 $2" in "pr list") cat "$H/prs.json" 2>/dev/null || echo "[]" ;;' \
-    '  "pr view") [ -f "$H/head" ] && case " $* " in *" headRefOid "*) cat "$H/head"; exit 0 ;; esac' \
+    '  "pr view") [ -f "$H/head" ] && case " $* " in *" headRefOid "*|*" headRefOid,changedFiles "*) cat "$H/head"; exit 0 ;; esac' \
     '    echo "{\"state\":\"$(awk -v u="$3" '\''$1 == u { print $2 }'\'' "$H/pr-states")\"}" ;; esac' >> "${ROOT}/bin/gh"
   chmod +x "${ROOT}/bin/gh"
 }

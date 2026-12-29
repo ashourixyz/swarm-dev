@@ -33,10 +33,11 @@ check "it prints held: <slug> (<cause>) and exits 0" test "$(out)|$(rc)" == "hel
 check "it logs one lead-woken line for it" test "$(events)" == "lead-woken x"
 rm -f "${FX}/herdr.slow"
 
-# --- what lands between two runs wakes the second at once.
+# --- what lands between two runs wakes the second at once: on its first read. Its next is 60 s later, so a run
+# that ends within 25 s made no second one, however long a loaded machine takes to log, print and exit.
 again; held y paused
-start 20000
-check "an item that appears between two runs wakes the second at once" returned 5
+start SWARM_LEAD_POLL=60 60000
+check "an item that appears between two runs wakes the second at once" returned 250
 check "the second run prints only that item" test "$(out)|$(rc)" == "held: y (paused)|0"
 
 # --- one run at a time: a new one takes over.
