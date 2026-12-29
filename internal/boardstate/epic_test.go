@@ -90,7 +90,7 @@ func (f epicFixture) epicBoard() *Board {
 		Repo: git.Repo{}}}
 }
 
-// epicConductStubFn is the stub conduct_epic, here and in the compare test's bash.
+// epicConductStubFn is the stub conduct_epic, as it was in the bash run that gave cases.json its wants.
 func epicConductStubFn(agent string) string { return epicConductStub + agent }
 
 // epicReadCases reads cases.json.

@@ -38,15 +38,16 @@ policy_bin() {
   env ${drop[@]+"${drop[@]}"} bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")"
 }
 
-# POLICY_BODY_CMD: the body's run, the binary as $1: the roles its unknown-role line names, then each
+# POLICY_BODY_CMD: the body's run, the binary and `policy` as its arguments: the roles its unknown-role
+# line names, then each
 # role's line, failing on a role that exits non-zero or prints nothing, or on no roles at all. It
 # prints code's line alone, which FX_EXPECT names. Builtins only between the runs.
 # shellcheck disable=SC2016 # the inner bash expands its own variables
-POLICY_BODY_CMD='b="$1" n=0
-out="$("${b}" policy no-such-role 2>&1)" && exit 1
+POLICY_BODY_CMD='n=0
+out="$("$@" no-such-role 2>&1)" && exit 1
 roles="${out##*\(}"; roles="${roles%\)}"
 for r in ${roles}; do
-  out="$("${b}" policy "${r}" 2>/dev/null)" && [[ -n "${out}" ]] || exit 1
+  out="$("$@" "${r}" 2>/dev/null)" && [[ -n "${out}" ]] || exit 1
   [[ "${r}" != code ]] || echo "code: ${out}"
   n=$((n + 1))
 done
@@ -65,7 +66,7 @@ fx_policy_body() {
     bin="$(policy_bin)"
     FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${ROOT}/proj" "SWARMDEV_BOARD=${ROOT}/proj/docs"
       SWARMDEV_CFG_min_model=sonnet SWARMDEV_CFG_risky_effort=xhigh SWARMDEV_CFG_fallback_reviewer=)
-    FX_CMD=(bash -c "${POLICY_BODY_CMD}" _ "${bin}")
+    FX_CMD=(bash -c "${POLICY_BODY_CMD}" _ "${bin}" policy)
   else
     FX_CMD=(printf '%s\n' "${FX_EXPECT}")
   fi

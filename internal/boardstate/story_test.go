@@ -91,7 +91,7 @@ func storyFixture(t *testing.T) string {
 	return dir
 }
 
-// storyHeld is the stub prs_held over held.tsv, as the compare test's bash stub reads it.
+// storyHeld is the stub prs_held over held.tsv, as the bash run that gave cases.json its wants read it.
 func storyHeld(t *testing.T) PRsHeld {
 	t.Helper()
 	data, err := os.ReadFile(storyHeldFile)

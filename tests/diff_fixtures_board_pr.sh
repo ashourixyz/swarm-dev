@@ -313,7 +313,7 @@ if [[ -e "${P}/.swarm/h1/critic.json" ]]; then echo "critic: kept"; else echo "c
 # bash board_pr, from a copy of its swarm.sh less the last line, which calls main, so neither side logs an
 # event; it gets its PATH back once sourced, so its gh is the fixture's too, not bin/gh-shim's.
 fx_board_pr_body() {
-  local p="${ROOT}/proj" old="${ROOT}/old" trailer="Co-Authored-By: Lead Bot <lead@example.com>" prelude
+  local p="${ROOT}/proj" old="${ROOT}/old" trailer="Co-Authored-By: Lead Bot <lead@example.com>" prelude run=()
   mkdir -p "${p}/board/epics"
   printf -- '---\nstatus: active\nagreed: 2026-01-01\n---\n\n# big\n' > "${p}/board/epics/big.md"
   bpf_project 'board_dir = board' "commit_trailers = ${trailer}"
@@ -321,7 +321,9 @@ fx_board_pr_body() {
     FX_ENV+=(SWARMDEV_HOME="${TREE}" SWARMDEV_PROJECT="${p}" SWARMDEV_BOARD="${p}/board" SWARMDEV_BOARD_REL=board/
       SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_BOARD_PATHS=board/stories/ SWARMDEV_PROJECT_BRIEF="${p}/.claude/swarm/brief.md"
       "SWARMDEV_CFG_commit_trailers=${trailer}")
-    printf -v prelude 'bpr() { %q board-pr "$@"; }' "$(config_bin)"
+    # shellcheck disable=SC2016 # the script expands its own names
+    prelude='BPR=("$@"); bpr() { "${BPR[@]}" "$@"; }'
+    run=("$(config_bin)" board-pr)
   else
     mkdir -p "${old}/internal/agentenv"
     cp -R "${TREE}/bin" "${old}/"
@@ -333,6 +335,6 @@ fx_board_pr_body() {
     printf -v prelude 'FX_PATH="${PATH}"; source %q; PATH="${FX_PATH}"; set +euo pipefail\nbpr() { (set -euo pipefail; board_pr "$@"); }' "${old}/bin/swarm.sh"
   fi
   printf '%s\nR=%q P=%q URL=%q\n%s' "${prelude}" "${ROOT}" "${p}" "${BPF_URL}" "${BPF_BODY}" > "${ROOT}/body.sh"
-  FX_CMD=(bash "${ROOT}/body.sh")
+  FX_CMD=(bash "${ROOT}/body.sh" ${run[@]+"${run[@]}"})
   FX_CALLS=("gh pr list" "gh pr create"); FX_EXPECT="${BPF_URL}"
 }

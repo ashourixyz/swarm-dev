@@ -215,14 +215,14 @@ fx_wait_stall_ladder() {
 WA_BODY_STARTED=4102444800
 
 # WA_BODY_CMD: fx_wait_body's runs: $1 the PATH to put first, $2 how wait runs (bin, else through a
-# swarm.sh), $3 the binary or the swarm.sh, $4 the claude stub's listing. fx_wait_idle's builder is waited
-# on for 60 s, then, its session made busy in $4, for 1 s, inside one 5 s slice. Each run's stdout and
+# swarm.sh), $3 the claude stub's listing, then the words that run wait. fx_wait_idle's builder is waited
+# on for 60 s, then, its session made busy in $3, for 1 s, inside one 5 s slice. Each run's stdout and
 # exit=, builtins only between the runs. It exits 0.
 # shellcheck disable=SC2016 # the inner bash expands its own variables
-WA_BODY_CMD='PATH="$1:${PATH}"; how="$2"; run="$3"; shift 3
-w() { if [ "${how}" = bin ]; then (exec -a swarm.sh "${run}" wait "$@"); else bash "${run}" wait "$@"; fi; echo "exit=$?"; }
+WA_BODY_CMD='PATH="$1:${PATH}"; how="$2"; list="$3"; shift 3; cmd=("$@")
+w() { if [ "${how}" = bin ]; then (exec -a swarm.sh "${cmd[@]}" "$@"); else "${cmd[@]}" "$@"; fi; echo "exit=$?"; }
 w s 60000
-echo "[{\"sessionId\":\"sess-s\",\"status\":\"busy\"}]" > "$1"
+echo "[{\"sessionId\":\"sess-s\",\"status\":\"busy\"}]" > "${list}"
 w s 1000
 exit 0'
 
@@ -240,11 +240,11 @@ fx_wait_body() {
   FX_ENV+=(SWARM_STALL_POLL_MS=5000 "SWARM_WAIT_STARTED=${WA_BODY_STARTED}")
   FX_CALLS=("gh pr list" "herdr agent read" "herdr agent wait w:7")
   if ! tree_runs "${TREE}" wait; then
-    FX_CMD=(bash -c "${WA_BODY_CMD}" _ "${ROOT}/norm" sh "${TREE}/bin/swarm.sh" "${H}/claude.json")
+    FX_CMD=(bash -c "${WA_BODY_CMD}" _ "${ROOT}/norm" sh "${H}/claude.json" bash "${TREE}/bin/swarm.sh" wait)
     return 0
   fi
   oc_frame "${ROOT}/wa-frame.env" wait
   while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/wa-frame.env"
   rm -f "${ROOT}/wa-frame.env"
-  FX_CMD=(bash -c "${WA_BODY_CMD}" _ "${TREE}/bin/gh-shim:${ROOT}/norm" bin "$(moved_bin)" "${H}/claude.json")
+  FX_CMD=(bash -c "${WA_BODY_CMD}" _ "${TREE}/bin/gh-shim:${ROOT}/norm" bin "${H}/claude.json" "$(moved_bin)" wait)
 }

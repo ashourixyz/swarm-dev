@@ -227,7 +227,7 @@ fx_findings_body() {
   p="$(cd "${ROOT}/proj" && pwd -P)"; r="$(cd "${ROOT}" && pwd -P)"
   FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
     "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_CFG_repos_dir=${r}" "SWARM_GH_VIA=swarm.sh findings")
-  # shellcheck disable=SC2016 # the inner bash expands $1, $2, $3 and PATH
-  FX_CMD=(bash -c 'PATH="$1:${PATH}" SWARM_GH_LOG="$2" exec "$3" findings proj 7' findings_body
-    "${TREE}/bin/gh-shim" "${p}/.swarm/gh-calls.tsv" "$(reader_plugin_bin)")
+  # shellcheck disable=SC2016 # the inner bash expands its arguments and PATH
+  FX_CMD=(bash -c 'PATH="$1:${PATH}" SWARM_GH_LOG="$2" exec "${@:3}"' findings_body
+    "${TREE}/bin/gh-shim" "${p}/.swarm/gh-calls.tsv" "$(reader_plugin_bin)" findings proj 7)
 }

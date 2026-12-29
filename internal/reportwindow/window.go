@@ -8,8 +8,6 @@
 // environment: the wiring hands it the report's values from the environment, TMPDIR and its pid, and the time from
 // internal/clock. The skip file goes through the store, so a bridged bash read that appends to it
 // and the Go that reads it back see the same lines.
-//
-// While status still runs in bash, bash_compare_test.go runs bash's copy beside this one.
 package reportwindow
 
 import (

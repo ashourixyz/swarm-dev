@@ -19,8 +19,8 @@
 # of its reach.
 #
 # The list runs in PARTS parts, as one file running it all took over 20 minutes on a loaded machine: this
-# file is part 1, and tests/nopy_part<k>_test.sh, which sets TEST_PART and sources this one, is part k. Part k
-# runs every PARTS-th line of the list from the k-th. With TEST_PART_LIST set, a part prints its fixtures and
+# file is part 1, and tests/nopy_part<k>_test.sh, which sets TEST_PART and sources this one, is part k. Part 1
+# runs the lines that end in the word covers, and parts 2 to PARTS deal the rest out in turn. With TEST_PART_LIST set, a part prints its fixtures and
 # runs none: tests/test_shard_test.sh checks so that the parts run each line once. scripts/select_tests.py
 # picks the parts wherever it picks this file. To add a part, raise PARTS and add its file.
 #
@@ -39,6 +39,17 @@
 # stdout (on side a) holds no such whole line, or its kept exit is not 0, and the line says which. A fixture
 # that sets no FX_EXPECT is checked only as above. fx_nopy_self_expect meets its line and is green;
 # fx_nopy_self_expect_bad prints another line and exits 1, and both of its reds must be named.
+#
+# Part 1 then checks coverage: each command `swarm.sh _commands` prints whose name has no leading _, each
+# command line hooks/hooks.json runs, and bin/gh-shim/gh, is run by a fixture of part 1's that set FX_EXPECT
+# and was green, so its body ran to its end under the stubs. It prints an ok line for each, naming the
+# fixture, and is red naming each that none runs. What a fixture runs is read from its command as nopy_wrap
+# recorded it, by whole words (runs): the word after a swarm.sh, or after the tree's binary, which swarm.sh
+# execs; a word that is a hooks.json line, or starts with one and a space or a newline; and a
+# bin/gh-shim/gh. So a fixture whose command is a script takes the command's name as an argument, not in the
+# script's text. Part 1 is red too on a line of the list, whichever part runs it, that lacks one of python3,
+# awk, sed, perl and curl. fx_nopy_self_expect_bad names a command and is not credited with it. A binary is
+# there (make test's, or the checkout's own), so what swarm.sh does to fetch one is out of the check's reach.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -46,6 +57,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 LIST="${REPO}/tests/nopy_list.txt"
 PARTS=12
+COVERS=covers                          # the word that ends a line part 1 runs, for the coverage check
+BARRED=(python3 awk sed perl curl)     # the programs every line of the list names
 PART="${TEST_PART:-1}"
 [[ ${PART} -ge 1 && ${PART} -le ${PARTS} ]] || { echo "TEST_PART=${PART} is not 1 to ${PARTS}" >&2; exit 1; }
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
@@ -151,7 +164,7 @@ fx_nopy_self_nocwd() { FX_CWD="${ROOT}/missing"; FX_CMD=(true); }
 # shellcheck disable=SC2034
 fx_nopy_self_expect() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo before; echo did its work'); }
 # shellcheck disable=SC2034
-fx_nopy_self_expect_bad() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo stopped early; exit 1'); }
+fx_nopy_self_expect_bad() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo stopped early; exit 1' _ /x/bin/swarm.sh nopy-self); }
 # A command whose program is on no PATH, so the launcher cannot start it.
 # shellcheck disable=SC2034
 fx_nopy_self_missing() { FX_CMD=(nopy-no-such-program); }
@@ -178,7 +191,15 @@ while IFS= read -r line || [[ -n "${line}" ]]; do
   [[ "${words[0]}" != nopy_self_* ]] || { bad "nopy_list.txt:${n}" "${words[0]} is a name of this test's own"; continue; }
   [[ "${seen}" != *" ${words[0]} "* ]] || { bad "nopy_list.txt:${n}" "${words[0]} is listed twice"; continue; }
   seen+="${words[0]} "
-  ((k++ % PARTS == PART - 1)) || continue
+  part=1
+  if [[ "${words[${#words[@]}-1]}" == "${COVERS}" ]]; then unset "words[${#words[@]}-1]"
+  else part=$((k++ % (PARTS - 1) + 2)); fi
+  if [[ ${PART} -eq 1 && -z "${TEST_PART_LIST:-}" ]]; then
+    for p in "${BARRED[@]}"; do
+      [[ " ${words[*]:1} " == *" ${p} "* ]] || bad "nopy_list.txt:${n}" "${words[0]}'s line does not name ${p}"
+    done
+  fi
+  [[ ${part} -eq ${PART} ]] || continue
   [[ -z "${TEST_PART_LIST:-}" ]] || { echo "${words[0]}"; continue; }
   add "nopy_list.txt:${n}" "${words[@]}"
   listed+=("${words[0]}")
@@ -241,6 +262,32 @@ verdict() {
   reds "$1"; unmet "$1"
 }
 
+# HOOK_LINES: each command line hooks/hooks.json runs, once.
+HOOK_LINES=()
+while IFS= read -r line; do HOOK_LINES+=("${line}"); done < <(python3 -I -c 'import json, sys
+hooks = json.load(open(sys.argv[1]))["hooks"]
+print("\n".join(sorted({h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]})))' "${REPO}/hooks/hooks.json")
+SHIM=bin/gh-shim/gh
+# runs <fixture> — each thing its recorded command runs, one a line, as the header says: a command's name, a
+# hooks.json line or SHIM.
+runs() {
+  local w=() i h
+  eval "w=($(< "${ROOT}/cmd/$1"))"   # nopy_wrap's own %q words
+  for ((i = 0; i < ${#w[@]}; i++)); do
+    case "${w[i]}" in
+      */swarm.sh | "${REPO}/swarm" | "${SWARMDEV_BIN:-${REPO}/swarm}") echo "${w[i + 1]:-}" ;;
+      */"${SHIM}") echo "${SHIM}" ;;
+    esac
+    for h in "${HOOK_LINES[@]}"; do case "${w[i]}" in "${h}" | "${h} "* | "${h}"$'\n'*) echo "${h}" ;; esac; done
+  done
+}
+# credit <fixture> — "<thing it runs><tab><fixture>" for each, when it set FX_EXPECT and is green; else nothing.
+credit() {
+  local r
+  [[ -s "${ROOT}/expect/$1" && -z "$(verdict "$1")" ]] || return 0
+  runs "$1" | while IFS= read -r r; do printf '%s\t%s\n' "${r}" "$1"; done
+}
+
 if [[ ${PART} -eq 1 ]]; then   # the harness checks, on this test's own fixtures
 # (1) A swallowed python3 call is red, naming the command and the call, as a listed fixture's FAIL
 # line below does.
@@ -290,18 +337,42 @@ its stdout holds no line 'did its work', its FX_EXPECT"
 got="$(ran nopy_self_expect_bad && unmet nopy_self_expect_bad)" || got="never ran"
 if [[ "${got}" == "${want}" ]]; then ok "a command that exits 1 without its FX_EXPECT line is red on both, each named"
 else bad "self expect bad" "got '${got}', not '${want}'"; fi
+if [[ "$(runs nopy_self_expect_bad)" == nopy-self && -z "$(credit nopy_self_expect_bad)" ]]; then
+  ok "a command that did not meet its FX_EXPECT is not credited with the name it runs"
+else bad "self credit" "runs '$(runs nopy_self_expect_bad)', not nopy-self, or credited '$(credit nopy_self_expect_bad)'"; fi
 fi
 
 # Each listed fixture: green when it ran to its end, its stubs logged nothing and it met its FX_EXPECT.
+# credits: what part 1's green fixtures run, as credit prints it.
+credits=""
 for fx in ${listed[@]+"${listed[@]}"}; do
   got="$(verdict "${fx}")"
   if [[ -z "${got}" ]]; then
+    [[ ${PART} -ne 1 ]] || credits+="$(credit "${fx}")"$'\n'
     if [[ -s "${ROOT}/expect/${fx}" ]]; then ok "${fx} starts no program its line bars, and meets its FX_EXPECT"
     else ok "${fx} starts no program its line bars"; fi
     continue
   fi
   while IFS= read -r c; do bad "${fx}" "${c}"; done <<< "${got}"
 done
+
+# covered <what> <name> — ok, naming the fixture credited with <name>, or red when none is.
+covered() {
+  local n fx
+  while IFS=$'\t' read -r n fx; do
+    [[ "${n}" != "$2" ]] || { ok "coverage: $1 $2 is covered, by ${fx}"; return 0; }
+  done <<< "${credits}"
+  bad coverage "no green fixture on a ${COVERS} line of tests/nopy_list.txt sets FX_EXPECT and runs $1 $2"
+}
+if [[ ${PART} -eq 1 ]]; then
+  git init -q "${ROOT}/names"   # swarm.sh runs in a project only, and the checkout is not this test's
+  names="$(cd "${ROOT}/names" && bash "${REPO}/bin/swarm.sh" _commands)" || names=""
+  [[ -n "${names}" ]] || bad coverage "swarm.sh _commands printed no command"
+  [[ ${#HOOK_LINES[@]} -gt 0 ]] || bad coverage "hooks/hooks.json gave no command line"
+  while IFS= read -r c; do [[ -z "${c}" || "${c}" == _* ]] || covered command "${c}"; done <<< "${names}"
+  for c in ${HOOK_LINES[@]+"${HOOK_LINES[@]}"}; do covered "the hook" "${c}"; done
+  covered "the shim" "${SHIM}"
+fi
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

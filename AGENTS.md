@@ -544,6 +544,10 @@ The fixture's build and the gh and herdr stubs keep the real programs.
 A program started by its absolute path is out of its reach.
 Every line names python3, awk, sed, perl and curl, the programs the port removes, and may name others after them.
 A story that ports a command adds a fixture's line once its command starts none of the five.
+Every command `swarm.sh _commands` prints with no leading `_`, every command line in `hooks/hooks.json` and `bin/gh-shim/gh` needs a line that ends in the word `covers`.
+That line's fixture runs it and sets `FX_EXPECT`, a line only its body prints.
+`tests/nopy_test.sh` runs the `covers` lines and fails, naming each command, hook line or shim that no passing one runs; its header says how it reads what a fixture runs.
+So a story that adds a command adds its `covers` line in the same PR.
 
 Before the PR opens, run the humanizer skill (`humanizer:humanizer`) over the prose it changes for people to
 read: README.md, docs/, epics, the text in commands/ that the user sees, and the PR description. Say

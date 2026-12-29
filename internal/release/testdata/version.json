@@ -112,8 +112,7 @@
    "a": "1..3",
    "b": "1.1.2",
    "want": false,
-   "why": "an empty middle field reads as 0, below 1, in bash 3.2; bash 5 fails on it and lets field 2 decide",
-   "bash": "3.2"
+   "why": "an empty middle field reads as 0, below 1, in bash 3.2; bash 5 fails on it and lets field 2 decide"
   },
   {
    "a": "1.2.3.",

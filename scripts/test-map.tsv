@@ -1212,7 +1212,7 @@ cmd/swarm/report_budget*.go cmd/swarm/outcomes.go	tests/flow_test.sh tests/outco
 # with python3, awk, sed and perl stubbed; the rest are the Go floor.
 internal/faillines/** internal/findings/** cmd/swarm/findings*.go	tests/fail_lines_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/reportwindow, the report window in Go, has no caller yet: CI's go-checks job runs its Go tests,
-# whose compare test runs merge.sh's report window beside it. A story that wires a caller adds that caller's tests here.
+# which hold it to the answers recorded from bash. A story that wires a caller adds that caller's tests here.
 internal/reportwindow/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/status, status's sections in Go, has no caller yet: CI's go-checks job runs its Go tests, which hold
 # it to the bash's recorded outputs. A story that wires a caller adds that caller's tests here.
@@ -1349,11 +1349,12 @@ cmd/swarm/step_up_note*.go	tests/escalate_ladder_test.sh tests/doc_check_test.sh
 # start fixtures' herdr, claude and gh stubs and a stub swarm.sh, and the bash tests that run a step-up through
 # swarm.sh, with nopy_test.sh's fx_step_up_body and the step lock's and signals' tests.
 cmd/swarm/step_up.go cmd/swarm/step_up_test.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_up_slow_start_test.sh tests/step_up_signal_test.sh tests/step_lock_mixed_test.sh tests/no_agent_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The binary's command list: the tests that read it through tests/swarm_commands.sh, and diff_run_skip_test.sh,
-# which checks that reader. The Go row's tests are its floor, since a path takes this row and not that one.
-cmd/swarm/commands*.go	tests/port_names_test.sh tests/skill_test.sh tests/events_test.sh tests/diff_run_skip_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The binary's command list: the tests that read it through tests/swarm_commands.sh, diff_run_skip_test.sh,
+# which checks that reader, and nopy_test.sh, whose coverage check needs a fixture for each public name.
+# The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/commands*.go	tests/nopy_test.sh tests/port_names_test.sh tests/skill_test.sh tests/events_test.sh tests/diff_run_skip_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The frame's values worked out in Go (internal/framefields), which cmd/swarm's main runs with no frame handed over: its own Go
-# test compares them with what bin/swarm.sh hands its binary. The Go row's tests are its floor.
+# test holds them to the values bash gave. The Go row's tests are its floor.
 internal/framefields/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
@@ -1368,9 +1369,10 @@ rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh
 README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_backlog_test.sh
 # A test, and the five tests that read every tests/*_test.sh: the mktemp-root checks of
 # sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep, test_shard_test.sh's split,
-# and port_tests_list_test.sh's check of each test against docs/port/tests.tsv.
-# internal/boardstate, the epic and story reads next shares with bash: next_test.sh drives them through next,
-# and CI's go-checks job runs their Go tests, whose compare tests run the bash copies left beside the Go.
+# port_tests_list_test.sh's check of each test against docs/port/tests.tsv and port_copies_test.sh's
+# scan of every tests/*.sh for an import of a Python copy (docs/port/copies.tsv).
+# internal/boardstate, the epic and story reads: next_test.sh drives them through next, and CI's go-checks
+# job runs their Go tests, which hold them to the answers recorded from bash.
 internal/boardstate/**	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh
 # The Stacked section's git fixtures, over a fake ssh: diff_run_test.sh builds the first of them, and the

@@ -210,7 +210,7 @@ CR_BODY_FINDING="- [P2] the body's one finding — bin/a.sh:1"
 # dispatched command, or, on a tree whose binary logs none, in its fields file. The command checks both,
 # removes the file (so a tree without the entry, which prints the line alone, writes the same files) and
 # prints CR_BODY_LINE. It starts no program but the stub: no tee, mktemp, sleep, ps or pgrep, as bash's did.
-# shellcheck disable=SC2016 # the inner bash expands $1 to $6
+# shellcheck disable=SC2016 # the inner bash expands its arguments
 fx_codex_review_body() {
   local p bin
   mkdir -p "${ROOT}/body/docs" "${ROOT}/body/.swarm" "${ROOT}/body-bin"
@@ -223,13 +223,13 @@ fx_codex_review_body() {
     return 0
   fi
   bin="$(moved_bin)"
-  FX_CMD=(bash -c 'export PATH="$1:${PATH}" SWARMDEV_HOME="$3" SWARMDEV_PROJECT="$4" SWARMDEV_BOARD="$4/docs" \
-      SWARMDEV_FIELDS_FILE="$4/fields" SWARMDEV_DISPATCHED=1 SWARMDEV_EVENTS_LOG="$4/.swarm/events.tsv" \
+  FX_CMD=(bash -c 'export PATH="$1:${PATH}" SWARMDEV_HOME="$2" SWARMDEV_PROJECT="$3" SWARMDEV_BOARD="$3/docs" \
+      SWARMDEV_FIELDS_FILE="$3/fields" SWARMDEV_DISPATCHED=1 SWARMDEV_EVENTS_LOG="$3/.swarm/events.tsv" \
       SWARMDEV_AGENT_NAME_MAX=32 SWARMDEV_CFG_codex_minutes=10
-    out="$("$2" codex-review main)" || exit 1
-    f=""; for kept in "$4/fields" "$4/.swarm/events.tsv"; do
+    out="$("${@:6}")" || exit 1
+    f=""; for kept in "$3/fields" "$3/.swarm/events.tsv"; do
       [[ ! -e "${kept}" ]] || while IFS= read -r l; do f+="${l} "; done < "${kept}"; rm -f "${kept}"
     done
-    [[ "${out}" == *"$6"* && "${f}" == *"codex=reviewed findings=1 "* ]] || exit 1
-    echo "$5"' _ "${ROOT}/body-bin" "${bin}" "${TREE}" "${p}" "${CR_BODY_LINE}" "${CR_BODY_FINDING}")
+    [[ "${out}" == *"$5"* && "${f}" == *"codex=reviewed findings=1 "* ]] || exit 1
+    echo "$4"' _ "${ROOT}/body-bin" "${TREE}" "${p}" "${CR_BODY_LINE}" "${CR_BODY_FINDING}" "${bin}" codex-review main)
 }

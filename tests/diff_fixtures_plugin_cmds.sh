@@ -124,10 +124,10 @@ STUB
   chmod +x "${ROOT}/bin/claude"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" "CLAUDE_CONFIG_DIR=${ROOT}/claude-config")
   # The fail-closed check runs in the command's own environment, as the PATH it checks is that one.
-  # shellcheck disable=SC2016 # the inner bash expands $1, $2 and got
+  # shellcheck disable=SC2016 # the inner bash expands its arguments and got
   FX_CMD=(bash -c 'got="$(command -v claude)" || got=""
     [ "${got}" = "$1" ] || { echo "claude is ${got:-not on PATH}, not the stub $1: no swarm.sh update runs" >&2; exit 1; }
-    exec bash "$2/bin/swarm.sh" update' _ "${ROOT}/bin/claude" "${TREE}")
+    exec "${@:2}"' _ "${ROOT}/bin/claude" bash "${TREE}/bin/swarm.sh" update)
 }
 
 # One user install of swarm-dev@swarm-dev-pre: that marketplace, then that ID, then the new copy's

@@ -135,7 +135,7 @@ story_body() {
   while IFS= read -r line; do FX_ENV+=("${line}"); done < <(grep -E '^(SWARMDEV_|SWARM_GH_)' "${out}" \
     | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE|DISPATCHED)='; printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=)
   rm -f "${out}"
-  FX_CMD=(bash -c 'PATH="$1:${PATH}"; b=$2; shift 2; exec "${b}" story "$@"' _ "${TREE}/bin/gh-shim" "${bin}" "$@")
+  FX_CMD=(bash -c 'PATH="$1:${PATH}"; shift; exec "$@"' _ "${TREE}/bin/gh-shim" "${bin}" story "$@")
 }
 
 # The body of fx_story_stacked_left: q left out, through the binary on a tree that ports story.
