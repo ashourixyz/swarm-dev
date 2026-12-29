@@ -2,7 +2,7 @@
 kind: code
 status: ready
 depends_on: []
-touches: [cmd/swarm/stack_allow.go, internal/guard/stackmerge.go, docs/reference-merging.md, docs/reference-building.md]
+touches: [cmd/swarm/stack_allow.go, cmd/swarm/reconcile_arms.go, internal/guard/stackmerge.go:StoryMergeRefusal, docs/reference-merging.md:merge of another story branch, docs/reference-building.md:Stacked builds]
 estimate_lines: 100
 easy: false
 ---
