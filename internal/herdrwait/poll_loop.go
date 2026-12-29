@@ -19,8 +19,8 @@ import (
 // PollLoop is the wake-up of a wait on a Claude agent (bash's settle, bin/lib/agents.sh), run in one
 // process: the rules of the binary's _poll-loop entry. Each slice is Wait on herdr's event stream.
 // When herdr gave no word in it, the slice is quiet, and the next one starts, only while every read
-// says a bash pass could find nothing to end the wait on: PollWatch's files (on a wait --idle, the
-// session log too), the pane's screen and the agent's name in its pane. Every read goes through the
+// says a bash pass could find nothing to end the wait on: PollWatch's files (on a wait --idle or
+// --stall, the session log too), the pane's screen and the agent's name in its pane. Every read goes through the
 // socket or the store, so a quiet slice starts no process. A pass that may find something hands back to bash, which reads the session and
 // runs its checks as it does after any wake, with the time the loop last saw the screen change.
 type PollLoop struct {
@@ -46,10 +46,13 @@ type PollWatch struct {
 	StoryFile    string // that story's file on the board
 	Events       string // events.tsv
 	Name         string
-	// Log finds the agent's session log on a wait --idle, as bash's turn_over finds it, read afresh on
-	// each slice so a log made after the wait began counts; "" for none. Nil on any other wait. A log
-	// that ends the turn hands back to bash, which then ends the wait idle.
+	// Log finds the agent's session log on a wait --idle or --stall, as bash's turn_over finds it, read
+	// afresh on each slice so a log made after the wait began counts; "" for none. Nil on any other wait.
+	// A log that ends the turn hands back to bash, which then ends the wait idle.
 	Log func() string
+	// Question is set on a wait --stall with no --idle: only a turn that ended on a question
+	// (sessiontail.Asked) hands back, as only that ends such a wait.
+	Question bool
 	// Newest is the epoch second of the agent's newest own work in its session logs (session_mtime).
 	Newest func() (int64, bool)
 }
@@ -193,7 +196,8 @@ func (p PollLoop) waiter() waiter {
 // first. herdr gave no word through the slice, so no turn ended: there is no stop for pane_check and
 // no turn over for wait_ends or turn_stopped, and the pane did not close. pane_quiet cannot fire
 // while the loop's clock for the pane is under StallMinutes old. On a wait --idle, the session log
-// must not end the turn either: herdr can give no word while background shells keep the agent busy.
+// must not end the turn either, nor on a wait --stall end it on a question: herdr can give no word
+// while background shells keep the agent busy.
 func (p PollLoop) quiet(pane *pollPane, now time.Time) bool {
 	w := p.Watch
 	return w.sessionBusy(p.Store) && !w.turnOver(p.Store) && (now.Unix()-pane.at.Unix())/60 < int64(w.StallMinutes) &&
@@ -202,13 +206,20 @@ func (p PollLoop) quiet(pane *pollPane, now time.Time) bool {
 
 // turnOver reports whether a wait --idle's session log ends on a reply that ended the turn
 // (sessiontail.Ended, as bash's turn_over reads it): settle then ends the wait idle, as tell reads the
-// agent, however long its background shells keep the session busy. False with no Log, or no log.
+// agent, however long its background shells keep the session busy. With Question, the reply must also
+// ask a question (sessiontail.Asked). False with no Log, or no log.
 func (w PollWatch) turnOver(store iface.Store) bool {
 	if w.Log == nil {
 		return false
 	}
 	path := w.Log()
-	return path != "" && sessiontail.Ended(store, path)
+	if path == "" {
+		return false
+	}
+	if w.Question {
+		return sessiontail.Asked(store, path)
+	}
+	return sessiontail.Ended(store, path)
 }
 
 // sessionBusy reports whether Claude Code's file for the session says busy: settle's session_state

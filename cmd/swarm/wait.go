@@ -44,6 +44,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/screen"
 	"github.com/redscaresu/swarm-dev/internal/sections"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
+	"github.com/redscaresu/swarm-dev/internal/sessiontail"
 	"github.com/redscaresu/swarm-dev/internal/stall"
 	"github.com/redscaresu/swarm-dev/internal/testrun"
 	"github.com/redscaresu/swarm-dev/internal/waitagent"
@@ -90,6 +91,9 @@ const (
 	waitDone         = "done"
 	waitIdle         = "idle"
 )
+
+// waitAsked is what a wait --stall says of a builder that stopped on a question, after its name.
+const waitAsked = ": its turn ended on a question, though its session still reads busy; read its last message"
 
 // waitNoTarget is own_target's die, without its "swarm: ".
 const waitNoTarget = ": no agent this project started holds this name now: it has exited or its pane was closed, or another project holds the name, which is never addressed"
@@ -355,7 +359,7 @@ func (w *waitWire) agentDeps(cw waitagent.CommandWait, out io.Writer) waitagent.
 }
 
 // settleDeps is settle's Deps for cw: turn_stopped on a conductor's wait --idle, turn_idle on a
-// builder's, past_pushed on a wait --past, and wake_action_floor's hold of a conductor's busy end.
+// builder's, turnAsked on a wait --stall with no --idle, past_pushed on a wait --past, and wake_action_floor's hold of a conductor's busy end.
 func (w *waitWire) settleDeps(cw waitagent.CommandWait) waitagent.SettleDeps {
 	d := waitagent.SettleDeps{
 		Err: w.c.stderr, NowMs: waitNowMs, Sleep: waitSleep, StallPollMs: w.env.stallPollMs,
@@ -382,8 +386,11 @@ func (w *waitWire) settleDeps(cw waitagent.CommandWait) waitagent.SettleDeps {
 	if cw.Stopped {
 		d.Stopped = w.turnStopped
 	}
-	if cw.Idle {
+	switch {
+	case cw.Idle:
 		d.Idle = w.turnIdle
+	case cw.Stall:
+		d.Idle = w.turnAsked
 	}
 	d.Floor, d.Conductor, d.Hold, d.Held = wakeFloor(w.c), w.conductorCaller, w.busyHold, w.busyHeld
 	return d
@@ -711,6 +718,19 @@ func (w *waitWire) turnIdle(name string) bool {
 		return true
 	}
 	return tw.between(nil, "", name, "", false)
+}
+
+// turnAsked says name's turn ended on a question (sessiontail.Asked over its session's log), and names
+// it on stderr. A background shell keeps such a session busy, so nothing else ends a wait --stall on it.
+func (w *waitWire) turnAsked(name string) bool {
+	c := w.c
+	id := sessions.Sessions{Store: c.store}.SessionID(c.frame.agentsLog, name)
+	path := report.Logs{Store: c.store}.SessionLog(c.frame.claudeProjects, id, "")
+	if path == "" || !sessiontail.Asked(c.store, path) {
+		return false
+	}
+	_, _ = fmt.Fprintln(c.stderr, "swarm: "+name+waitAsked)
+	return true
 }
 
 // wake is poll_loop: the binary's quiet slices on herdr's event stream for ms, none past deadline,

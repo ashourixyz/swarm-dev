@@ -47,7 +47,7 @@ func init() {
 // quiet. <name>'s session is the one <agents.tsv> records, its file in <sessions> and its logs under
 // <projects>, a glob. <since> and <slug> are a wait --stall's start and story. On a wait --idle the
 // loop also reads that session's log, the one tell's turn-over read (internal/sessiontail's Ended) reads under <projects>,
-// found again each slice. It exits 0 when a bash
+// found again each slice, and with a <since> and no idle it reads that log for a turn that ended on a question (Asked). It exits 0 when a bash
 // pass is due, printing PollEnd.Seen (epoch seconds) and PollEnd.Sum on one line when it has them,
 // for pane_check, and nothing when not. When the stream fails it prints the
 // milliseconds left of the slice, then on the same line what it saw of the screen as above, and exits
@@ -108,7 +108,7 @@ type pollLoopAsk struct {
 }
 
 // pollLoopWatch is the loop's PollWatch for a: its session as agents.tsv records it, its PANE_DIR file and
-// events.tsv under the project, its story's file on the board, and on a wait --idle its session's log.
+// events.tsv under the project, its story's file on the board, and on a wait --idle or --stall its session's log.
 // The wait entry (wait.go) runs the loop in process over it.
 func pollLoopWatch(c *call, a pollLoopAsk) herdrwait.PollWatch {
 	w := herdrwait.PollWatch{
@@ -121,7 +121,8 @@ func pollLoopWatch(c *call, a pollLoopAsk) herdrwait.PollWatch {
 		Since:        a.since,
 		Newest:       func() (int64, bool) { return sessionNewest(c, a.log, a.name, a.projects) },
 	}
-	if a.idle {
+	if a.idle || a.since != "" {
+		w.Question = !a.idle
 		w.Log = func() string { return report.Logs{Store: c.store}.SessionLog(a.projects, w.Session, "") }
 	}
 	if a.slug != "" {
