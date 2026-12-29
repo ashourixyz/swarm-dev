@@ -13,7 +13,9 @@
 # prompt that fails (${ROOT}/promptfail) warns, with no die line, and lets the next note prompt. No
 # prompt goes to a conductor that wrote its report, or one paused for upgrade's handover
 # (<inbox>.upgrade), though the note lands. A deferred check wakes the conductor that holds the name
-# when it fires, never one a new conduct replaced. herdr and claude are stubs on PATH: herdr lists the
+# when it fires, never one a new conduct replaced. It outlives the note's sender: with the sender's whole
+# process group killed, or its folder removed, before the check is due, a conductor idle by then gets one
+# prompt, and none once it has read its inbox. herdr and claude are stubs on PATH: herdr lists the
 # conductor from ${ROOT}/agents ("<name> <pane> <session> [<herdr status>]", working by default) and logs each agent prompt to
 # ${ROOT}/prompts.log; claude agents --json prints ${ROOT}/claude.json.
 # A conductor herdr reads done whose session Claude Code reads busy, its log past the turn's end (a
@@ -38,11 +40,17 @@ ROOT="$(cd "${tmp}" && pwd -P)"
 p="${ROOT}/o'proj"   # an apostrophe in the path, which the deferred check's trap must survive
 # settle — wait (20 s at most) for the deferred check a note left to finish.
 settle() { local i; for ((i = 0; i < 100; i++)); do compgen -G "${p}/.swarm/inbox/*.later" >/dev/null || return 0; sleep 0.2; done; }
-trap 'settle; rm -rf "${ROOT}"' EXIT
+trap 'settle; stop_groups "${ROOT}/groups"; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config" CLAUDE_PROJECTS_DIR="${ROOT}/claude-config/projects"
 export CLAUDE_STUB_AGENTS="${ROOT}/claude.json" SWARM_NOTE_WAKE_SECS=8
 mkdir -p "${ROOT}/bin" "${CLAUDE_PROJECTS_DIR}/p"
-cp "$(dirname "${BASH_SOURCE[0]}")/claude_stub.sh" "${ROOT}/bin/claude"
+cp "$(dirname "${BASH_SOURCE[0]}")/claude_stub.sh" "${ROOT}/bin/claude-stub"
+# Claude Code 2.1 exits 1 from a folder that was removed.
+cat > "${ROOT}/bin/claude" <<'EOF'
+#!/bin/sh
+[ -d "$(/bin/pwd -P 2>/dev/null)" ] || exit 1
+exec "$0-stub" "$@"
+EOF
 fails=0
 
 check() { # <name> <want> <got>
@@ -70,7 +78,7 @@ case "$1 $2" in
     else echo '{"result":{"agent":{"agent_status":"done","completion_seq":9}}}'; fi ;;
 esac
 EOF
-chmod +x "${ROOT}/bin/herdr" "${ROOT}/bin/claude"
+chmod +x "${ROOT}/bin/herdr" "${ROOT}/bin/claude" "${ROOT}/bin/claude-stub"
 
 mkdir -p "${p}/.claude/swarm" "${p}/docs/epics" "${p}/docs/stories" "${p}/.swarm/state"
 : > "${p}/.claude/swarm/config"
@@ -235,6 +243,34 @@ echo "w:8 conduct-e" > "${p}/.swarm/state/tab"; echo "conduct-e w:8 sc" > "${ROO
 settle
 check "a conductor replaced before the deferred check: the old pane is not prompted again" 1 "$(prompts)"
 check "a conductor replaced before the deferred check: the new one is" 1 "$(grep -c "agent prompt w:8" "${ROOT}/prompts.log" || true)"
+
+# told — the note told to the conductor from this folder, its check due 5 s on.
+told() { env SWARM_PROJECT="${p}" HERDR_ENV=1 SWARM_NOTE_WAKE_SECS=5 PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" tell conduct-e note "${ROOT}/note"; }
+# gone <group|folder> — a note told to the conductor mid-turn, its sender gone before the check is due:
+# the sender's process group killed, as its pane's close does, or the folder it told from removed, as a
+# merge removes its story's worktree. The conductor's turn then ends.
+gone() {
+  local i
+  state busy; rm -f "${ROOT}/sent"; mkdir -p "${ROOT}/from"
+  if [[ "$1" == folder ]]; then
+    (cd "${ROOT}/from" && rmdir "${ROOT}/from" && told) > /dev/null 2>&1
+  else
+    # shellcheck disable=SC2016 # the inner bash expands it
+    (cd "${ROOT}/from" && export -f told && export p ROOT SWARM && in_new_group bash -c 'told; : > "${ROOT}/sent"; exec sleep 60' > /dev/null 2>&1) &
+    group_record "$!" "${ROOT}/groups"
+    for ((i = 0; i < 100; i++)); do [[ ! -e "${ROOT}/sent" ]] || break; sleep 0.2; done
+    stop_group "$!" "${ROOT}/groups"
+  fi
+  check "a note whose sender's $1 is gone: in the inbox, a check pending, no prompt yet" "1 yes 0" "$(notes) $([[ -e "${BASE}.later" ]] && echo yes || echo no) $(prompts)"
+  echo "[{\"sessionId\": \"sc\", \"status\": \"idle\"}]" > "${ROOT}/claude.json"
+}
+echo "conduct-e w:7 sc" > "${ROOT}/agents"; echo "w:7 conduct-e" > "${p}/.swarm/state/tab"
+for how in group folder; do
+  gone "${how}"; settle
+  check "a note whose sender's ${how} is gone: one prompt once the check is due" 1 "$(prompts)"
+done
+gone group; rm -f "${INBOX}"; settle   # the conductor read it
+check "a note whose sender's group is gone, its inbox read: no prompt, and the check ended" "0 no" "$(prompts) $([[ -e "${BASE}.later" ]] && echo yes || echo no)"
 
 # sender <pane> — the header, less its time, of a note told from <pane> ("" for no HERDR_PANE_ID).
 sender() {

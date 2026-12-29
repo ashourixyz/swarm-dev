@@ -393,7 +393,13 @@ background (`conduct-<epic>.later`): once the minute since the last prompt is up
 conductor that holds the name then, if the inbox is still there and no prompt went out meanwhile. A
 prompt sent while the check waits moves the check once, to the end of that prompt's minute. So a
 burst of notes sends one prompt now and one a minute later, and a prompt that was dropped, or
-answered without reading the inbox, is sent once more. A prompt that fails is warned of and its time
+answered without reading the inbox, is sent once more.
+
+- The check runs in a session of its own, from the project's main checkout.
+- So it outlives the command that left the note, that command's pane, and the worktree the command ran in, which a merge removes.
+- It does not outlive a restart of the machine: a note left over 3 minutes after the check began starts another.
+
+A prompt that fails is warned of and its time
 taken back, so the next note tries again. No prompt goes to a conductor mid-turn, one that has
 written its report, or one that `upgrade` asked for a handover and has not yet told to carry on
 (`conduct-<epic>.upgrade`, which upgrade touches each round and which is ignored once an hour old). After each `wait` or `watch` returns, the

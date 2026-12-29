@@ -294,7 +294,7 @@ sleep 5
 echo done > "$d/after"
 `)
 	start := time.Now()
-	pid, err := bridgeCall(home, io.Discard).bridgeStart(bridgeDetach{}, "_tell-queue-check", "review-x")
+	pid, err := bridgeCall(home, io.Discard).bridgeStart(bridgeDetach{session: true}, "review-agent", "review-x")
 	if took := time.Since(start); err != nil || pid <= 0 || took > 2*time.Second {
 		t.Fatalf("bridgeStart gave pid %d, %v after %v; want a pid at once", pid, err, took)
 	}
@@ -308,7 +308,7 @@ echo done > "$d/after"
 	if got, err := os.ReadFile(after); err != nil || string(got) != "done\n" {
 		t.Errorf("the detached run wrote %q, %v after its sleep; want done", got, err)
 	}
-	if got, err := os.ReadFile(filepath.Join(home, "bin", "record")); err != nil || string(got) != "_tell-queue-check|review-x|/proj\n" {
+	if got, err := os.ReadFile(filepath.Join(home, "bin", "record")); err != nil || string(got) != "review-agent|review-x|/proj\n" {
 		t.Errorf("the detached run was given %q, %v", got, err)
 	}
 }

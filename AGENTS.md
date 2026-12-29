@@ -435,6 +435,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also gives `bridge.go`'s detached start (`bridgeStart`) a session of its own (`signalsSessionAttr`), as `setsid` does, so a fix-main or review-agent run, or the tell that resumes an agent, outlives the wait --lead that started it; the store opens the file that gets its output.
   `bridge.go`'s `bridgeOrphan` starts the waiter that closes a finished pane, in a session apart from the command's too, through an `sh` that exits at once.
   So the waiter is no child of that command, and the TERM that ends an interrupted merge and every process under it never reaches the waiter; `TestReconcileArmsCloseIdleStartDetaches` in `cmd/swarm/reconcile_arms_test.go` holds it.
+  `bridgeOrphan` also starts the check a tell leaves for a note or a queued tell, from the project's root, so the check outlives the tell's pane and a worktree a merge removes; `TestTellStartsItsChecksApart` in `cmd/swarm/tell_test.go` holds it.
   `signals.go` also holds upgrade's stops and its worker's start: `upgradeSignals` sends every TERM, INT and HUP on a channel, but leaves one the run started with ignored ignored, and the detached worker (`cmd/swarm/upgrade_start.go`) starts under `workerStartSignals`, with INT at its default.
   `signals.go` also holds `frameStop`, which `mainLogged` (`cmd/swarm/main.go`) runs each logged command under.
   On a TERM, HUP or INT it writes the command's `interrupted` line, ends the command with every process under it and exits 128+N.

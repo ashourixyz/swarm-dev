@@ -472,7 +472,7 @@ func signalsCatchOn(parent context.Context, sigs []os.Signal, cleanup func(), ex
 // job's step. The prompt entries (prompt_reads.go) run it before they start herdr, and tell, _tell,
 // _tell-queue-check, _note-wake, _conductor-note and _story-note (tell.go, tell_check.go, note_wake.go,
 // conductor_note.go, story_note.go) as they start, so the queue check and later wake a tell starts
-// detached begin with both ignored, as bash's & started them.
+// (bridgeOrphan) begin with both ignored, as bash's & started them.
 func signalsKeepBackground() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)

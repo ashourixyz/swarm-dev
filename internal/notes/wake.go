@@ -128,7 +128,8 @@ func wakeEpoch(s string) (int64, bool) {
 // Later is note_wake_later: unless a check is pending already (base.later, which holds
 // `<epoch>.<random>`; one older than 2 x WakeSecs + 60 s was killed and is removed), make base.later
 // with O_EXCL under the lock and start Run with its token. A lock it cannot take starts none: the note
-// that holds it keeps the check. A start that fails removes the .later it made and warns.
+// that holds it keeps the check. The check must outlive what sent the note: its pane may close, and its
+// folder may be removed, before the minute is up (StartLater). A start that fails removes the .later it made and warns.
 func Later(d Deps, name, base string) {
 	later := base + ".later"
 	tok := fmt.Sprintf("%d.%d", d.Now().Unix(), d.Rand())

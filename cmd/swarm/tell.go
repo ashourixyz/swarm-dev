@@ -61,6 +61,7 @@ const (
 	tellStartBackoff = 3
 	// tellRandom is bash's $RANDOM range.
 	tellRandom = 32768
+	tellNoLog  = "/dev/null" // where a check's output goes
 	tellTemp   = "swarm-tell.*"
 	tellOutage = "outage"
 )
@@ -335,16 +336,24 @@ func (r tellListRunner) Agents(time.Duration) ([]byte, error) { return r.list, n
 // queueDeps is tellqueue's Deps over the queue's names, lock and live check, with the check started as
 // a detached `_tell-queue-check`, given --herdr-wait when the tell has it.
 func (w *tellWire) queueDeps() tellqueue.Deps {
-	c, q := w.c, w.queue
+	q := w.queue
 	return tellqueue.Deps{
 		Store: w.stamp, Dir: q.Path,
 		Entry: q.Entry, Sending: q.Sending, Claimed: q.Claimed, Direct: q.Direct, Sent: q.Sent, Tries: q.Tries,
 		ListFail: q.ListFail, Later: q.Later, Lock: q.Lock, Unlock: q.Unlock, CheckLive: q.CheckLive,
 		Pid: os.Getpid(), Random: func() int { return waitPrJitter(tellRandom) }, Now: clock.Real,
 		Start: func(name, token string) (int, error) {
-			return c.bridgeStart(bridgeDetach{}, "_tell-queue-check", append(w.waitArgs(), name, token)...)
+			return w.startCheck("_tell-queue-check", name, token)
 		},
 	}
+}
+
+// startCheck starts the check command, which looks a minute or more from now, with args after waitArgs, and
+// gives its pid. It outlives this tell's pane, process group and folder: it runs in a session of its own
+// from the project's root (bridgeOrphan). A merge tells after its story's worktree is removed, and from a
+// removed folder claude agents fails, so a check left there would read every agent unknown and send nothing.
+func (w *tellWire) startCheck(command string, args ...string) (int, error) {
+	return w.c.bridgeOrphan(tellNoLog, w.c.frame.project, command, append(w.waitArgs(), args...)...)
 }
 
 // waitArgs is --herdr-wait <secs> when the tell has it, for the starts that take it.
@@ -517,7 +526,7 @@ func (w *tellWire) noteDeps() notes.Deps {
 			return prompt.DeliverOnce(r, name, pane, text)
 		},
 		StartLater: func(name, base, token string) error {
-			_, err := c.bridgeStart(bridgeDetach{}, "_note-wake", append(w.waitArgs(), name, base, token)...)
+			_, err := w.startCheck("_note-wake", name, base, token)
 			return err
 		},
 		Rand: func() int { return waitPrJitter(tellRandom) },

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -200,10 +201,11 @@ func tellPlugin(t *testing.T) string {
 
 // tellTestSwarm is a bin/swarm.sh whose arms log their calls to arms beside the test's herdr, and
 // answer as an idle conductor of epic e and a review in round 2 with no ladder rung.
-// With slow-later, the two arms a tell starts detached log their call a second late.
+// With slow-later, the two arms a tell starts detached log their call a second late. Each of those two
+// writes its folder and process group to started first.
 const tellTestSwarm = `#!/usr/bin/env bash
 F="${TELL_TEST_ROOT:?}"
-case "$1" in _tell-queue-check|_note-wake) if [[ -f "$F/slow-later" ]]; then sleep 1; fi ;; esac
+case "$1" in _tell-queue-check|_note-wake) echo "$(pwd -P) $(ps -o pgid= -p $$ | tr -d ' ')" > "$F/started"; if [[ -f "$F/slow-later" ]]; then sleep 1; fi ;; esac
 echo "$*" >> "$F/arms"
 case "$1" in
   _conduct-epic) echo e ;;
@@ -419,6 +421,30 @@ func TestTellRunGoWaitsForTheDetachedStart(t *testing.T) {
 			d, _ := tellRunGo(t, f, nil, nil, append(append([]string{"_tell"}, args...), filepath.Join(f.root, "msg"))...)
 			if arms := tellArms(t, f, nil); d.code != 0 || !strings.Contains(arms, arm+" ") {
 				t.Errorf("the tell ended %+v with arms %q, want %s logged by the time tellRunGo returned", d, arms, arm)
+			}
+		})
+	}
+}
+
+// If the check a tell starts for a note or for its queue runs in the tell's folder, which a merge may have
+// removed, or in the tell's process group, which ends with its pane, this goes red.
+func TestTellStartsItsChecksApart(t *testing.T) {
+	for arm, args := range map[string][]string{"_tell-queue-check": {"b1", "nudge"}, "_note-wake": {"conduct-e", "note"}} {
+		t.Run(arm, func(t *testing.T) {
+			t.Parallel()
+			f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "working"})
+			if arm == "_note-wake" {
+				tellConductor(t, f)
+			}
+			tellRunGo(t, f, nil, nil, append(append([]string{"_tell"}, args...), filepath.Join(f.root, "msg"))...)
+			started, err := os.ReadFile(filepath.Join(f.root, "started"))
+			tellMust(t, err)
+			dir, group, _ := strings.Cut(strings.TrimSpace(string(started)), " ")
+			proj, err := filepath.EvalSymlinks(f.proj)
+			tellMust(t, err)
+			// The tell runs in this test's own group.
+			if dir != proj || group == "" || group == strconv.Itoa(syscall.Getpgrp()) {
+				t.Errorf("%s ran in %q, group %q; want %q and not the tell's group %d", arm, dir, group, proj, syscall.Getpgrp())
 			}
 		})
 	}
