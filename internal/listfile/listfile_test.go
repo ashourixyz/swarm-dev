@@ -11,7 +11,7 @@ func TestIsMatchesMergesUnionRule(t *testing.T) {
 		want bool
 	}{
 		{"docs/port/names.tsv", true},
-		{"docs/port/tests.tsv", true},
+		{"docs/port/locks.tsv", true},
 		{"docs/port/.tsv", true},
 		{"tests/nopy_list.txt", true},
 		{"tests/speed_list.txt", true},

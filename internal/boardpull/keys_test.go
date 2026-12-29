@@ -5,7 +5,7 @@ package boardpull
 // edit and board state. What KeysOnly, KeyMoves (plain and given) and KeysMeetBase give there, and
 // BoardStory over a list of paths, are checked against testdata/keys/recorded.json, which
 // TestKeysRecord wrote from bash's keys_only, key_moves, keys_meet_base and board_story over the same
-// fixtures. It reaches inside the bash, so docs/port/tests.tsv lists it.
+// fixtures.
 
 import (
 	"bytes"
