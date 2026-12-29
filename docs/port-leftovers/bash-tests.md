@@ -47,7 +47,7 @@ The pattern: Go covers a rule well, and the call that wires it into the command 
 
 The smallest set that runs each main command end to end through bin/swarm.sh, the hooks and the gh shim, named from the rows, not yet proven minimal:
 - `merge_test.sh`, `next_test.sh`, `init_test.sh`, `review_agent_test.sh`, `wait_lead_test.sh`, `tell_queue_test.sh`, `close_test.sh`, `doctor_test.sh`, `where_test.sh`, `wait_pr_test.sh`, `conduct_preflight_test.sh`.
-- Hooks: `hooks_json_test.sh`, `guard_forms_test.sh`, `lead_stop_test.sh`, `agent_state_test.sh`.
+- Hooks (resume_report and user_caught_reminder run the hooks themselves; hooks_json only reads the config): `hooks_json_test.sh`, `guard_forms_test.sh`, `lead_stop_test.sh`, `agent_state_test.sh`, `resume_report_test.sh`, `user_caught_reminder_test.sh`.
 - Starters: `binary_dispatch_test.sh`, `binary_fetch_test.sh`, `gh_calls_test.sh`.
 - `bin/binary.sh` and the shim have no Go owner, so the `binary_*` rows stay `keep`.
 
