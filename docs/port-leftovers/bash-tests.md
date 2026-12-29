@@ -8,29 +8,29 @@ Lines are counted on the base of this PR.
 
 | verdict | files | lines | seconds |
 |---|---|---|---|
-| delete | 9 | 3410 | 442 |
-| go | 16 | 2795 | 555 |
+| delete | 8 | 3331 | 442 |
+| go | 17 | 2874 | 555 |
 | keep | 294 | 72394 | 5976 |
 | all | 319 | 78599 | 6973 |
 
 Rows by `sure`: 30 `checked`, 289 `guess`.
 Every `guess` row is `keep`, as the story requires, and its `why` starts with `leans delete: `, `leans go: ` or `leans keep: `, the way its reader leaned: 70 lean delete, 125 lean go, 94 lean keep.
 A `checked` row has no `leans` text.
-Reading the 200 rows that lean delete or go is the next step before any file goes.
+Reading the 195 rows that lean delete or go is the next step before any file goes.
 
 ## What the delete rows are
 
-Nine rows are `delete`, and each was read against its Go test.
-For eight of them (merge_main_ci, merge_protected_hold, merge_queue, retire_fixes_ancestry, dropped_lines, wait_past, fail_lines, merge_requeue) a break was made in a scratch copy and both the bash test and the named Go test failed (the PR body has the FAIL lines).
+Eight rows are `delete`, and each was read against its Go test.
+For each of them (merge_main_ci, merge_protected_hold, merge_queue, retire_fixes_ancestry, dropped_lines, wait_past, fail_lines, merge_requeue) a break was made in a scratch copy and both the bash test and the named Go test failed (the PR body has the FAIL lines).
 They include the five slowest delete rows.
-lib_path is not proven by a break: it checks only Python modules that are gone.
-So eight delete rows are proven by a break, and nine rows are `delete`, short of the ten the story asks for.
+So all eight `delete` rows are proven by a break, two short of the ten the story asks for.
 
-Seven rows the proofs and the review moved from `delete` to `go`, and three more rows proved `go` (wait_poll_loop, close, next_time_limit; they too fail only in bash when the cmd/swarm wiring breaks), and rows like them are the likeliest mistakes among the `leans delete` rows:
+Eight rows the proofs and the review moved from `delete` to `go`, and three more rows proved `go` (wait_poll_loop, close, next_time_limit; they too fail only in bash when the cmd/swarm wiring breaks), and rows like them are the likeliest mistakes among the `leans delete` rows:
 - tell_note: a break to the `.upgrade` freshness bound failed only the bash test.
 - queue_dropped: a break to the cmd/swarm call into the merge waiter failed only the bash test.
 - board_worktree_guard: dropping the `story.WorktreeGuard` call from cmd/swarm/story.go fails only the bash test.
 - merge_freeze and merge_lock: the Go tests cover each case but not the wiring (no gh call, lock freed after a refusal).
+- lib_path: the bash test also runs the live bin/swarm.sh wrapper (_archive with no binary), which no Go test checks.
 - usage_estimate: the wait --lead call that passes the readings is checked only by bash.
 - roles: the Go scan checks that each policy role has a caller, not that each started role is known to policy.
 
@@ -46,8 +46,8 @@ The smallest set that runs each main command end to end through bin/swarm.sh, th
 
 ## What the list is unsure of
 
-- 294 of 319 rows are guesses made from a test's header and the Go test names, without reading both bodies.
+- 289 of 319 rows are guesses made from a test's header and the Go test names, without reading both bodies.
 - The slowest 50 files take 4552 of 6973 seconds (65%, not the 58% the story names, which was counted on another base). Most of them are guesses too.
 - The flow-section tests (features, flow_merges, time_in_state and others) have no per-section Go test, so they lean `go`.
 - Doc-grep tests (hld_command, plan_epic, swarm_lead_rules, board_readme) have no Go counterpart.
-- Eight delete rows are proven by a break, not the ten the story asks for. The lead accepted that: the later stories that read the 200 leaning rows meet the ten.
+- Eight delete rows are proven by a break, and no more rows are `delete`, not the ten the story asks for. The lead accepted that: the later stories that read the 195 leaning rows meet the ten.
