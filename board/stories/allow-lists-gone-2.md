@@ -3,8 +3,8 @@ kind: code
 status: blocked
 port: true
 epic: port-leftovers
-depends_on: [comparison-run-gone]
-needs: comparison-run-gone (tests/diff_allow.py and tests/diff_run.sh, the only readers of the allow lists, are gone)
+depends_on: [comparison-run-gone, allow-lists-gone-1]
+needs: comparison-run-gone (tests/diff_allow.py and tests/diff_run.sh, the only readers of the allow lists, are gone), allow-lists-gone-1 (scripts/allow/ stages 1, 2 and 4 are gone, so the scripts/allow/** map row matches nothing once stage-3 goes)
 touches: [scripts/allow/stage-3, tests/diff_fixtures_agentnames.sh, tests/diff_fixtures_next_report.sh, tests/diff_fixtures_release_docs.sh, tests/diff_fixtures_rules.sh, tests/diff_fixtures_tell_ladder.sh, tests/diff_fixtures_tidy.sh, tests/diff_fixtures_unknown.sh, tests/diff_fixtures_watch.sh, tests/select_tests_test.sh, scripts/test-map.tsv:allow row]
 estimate_lines: 31000
 easy: false
