@@ -117,14 +117,14 @@ func TestCommandFlagOrders(t *testing.T) {
 	}
 }
 
-// With no timeout, or an empty one, the wait takes an hour.
+// With no timeout, or an empty one, the wait takes an hour. A plain wait asks turn_stopped.
 func TestCommandDefaultTimeout(t *testing.T) {
 	for _, args := range [][]string{{"s1"}, {"s1", ""}} {
 		f := commandNew(t, "idle\n", 0)
 		if _, err := f.run(args...); err != nil {
 			t.Fatal(err)
 		}
-		commandSame(t, "wait", f.waits, []CommandWait{{Name: "s1", Timeout: CommandTimeoutMs}})
+		commandSame(t, "wait", f.waits, []CommandWait{{Name: "s1", Timeout: CommandTimeoutMs, Stopped: true}})
 	}
 }
 
@@ -226,7 +226,7 @@ func TestCommandRetiredConductor(t *testing.T) {
 	if _, err := f.run("conduct-e1-done2"); err != nil {
 		t.Fatal(err)
 	}
-	commandSame(t, "waits", f.waits, []CommandWait{{Name: "conduct-e1-done2", Timeout: CommandTimeoutMs}})
+	commandSame(t, "waits", f.waits, []CommandWait{{Name: "conduct-e1-done2", Timeout: CommandTimeoutMs, Stopped: true}})
 }
 
 // A builder whose slug starts conduct- is a builder by its recorded role: it is waited on with its

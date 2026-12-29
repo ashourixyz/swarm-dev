@@ -269,9 +269,14 @@ echo '{"type":"assistant","message":{"model":"claude-opus-5-5","stop_reason":"en
 t0=${SECONDS}
 if out="$(waitfor --stall s-three 30000)"; then rc=0; else rc=$?; fi
 took=$((SECONDS - t0))
+t0=${SECONDS}
+if plain="$(waitfor s-three 30000)"; then plain="$?:${plain}"; else plain="$?:${plain}"; fi
+plaintook=$((SECONDS - t0))
 cp -p "${ROOT}/sess-today.keep" "${ROOT}/projects/p/sess-today.jsonl"
 check "wait --stall on a builder done with nothing live ends with done, exit 0" test "${rc}:${out}" == "0:done"
 check "wait --stall ends at once on a builder already done" test "${took}" -le 5
+check "a plain wait on a builder done with nothing live ends with done, exit 0" test "${plain}" == "0:done"
+check "a plain wait ends at once on a builder already done" test "${plaintook}" -le 5
 
 # Only one wait --stall on an agent runs from one pane: a second ends at once, naming the first.
 claim="${P}/.swarm/stall-waits/s-three@w1_p1"
