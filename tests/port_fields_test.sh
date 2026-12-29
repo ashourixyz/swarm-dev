@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # port_fields_test.sh — docs/port/fields.tsv names each board front-matter field the code reads, by file
 # kind, with the functions that read it (read_by). Each row needs at least one read_by entry that is
-# still a function in its file, under bin/, hooks/, cmd/ or internal/ (never a *_test.go), whose body
-# names the field as a whole word: a bash `name() {` or `name() (`, a Python `def name(` (or
+# still a function in its file, under bin/, hooks/, cmd/ or internal/ (never a *_test.go, nor a file in
+# bin/lib, which bash-retired deletes), whose body names the field as a whole word: a bash `name() {`
+# or `name() (`, a Python `def name(` (or
 # `<file>:__main__`, the file's `if __name__ == "__main__":` block), or a Go `func Name(` or method.
 # A Go body may name it through a constant or variable its package sets to the field's name
 # (`readyKeyUnasked = "unasked_plan"`), as the Go readers do.
@@ -35,7 +36,7 @@ check() { # <name> <want> <got>
 unread() {
   local d scan=()
   for d in bin hooks cmd internal; do [[ ! -d "$1/${d}" ]] || scan+=("${d}"); done
-  (cd "$1" && { find ${scan[@]+"${scan[@]}"} -type d -name __pycache__ -prune -o -type f ! -name '*.pyc' ! -name '*_test.go' -print 2>/dev/null || true; } \
+  (cd "$1" && { find ${scan[@]+"${scan[@]}"} -type d \( -name __pycache__ -o -path bin/lib \) -prune -o -type f ! -name '*.pyc' ! -name '*_test.go' -print 2>/dev/null || true; } \
     | python3 -I -c '
 import re, sys
 tsv, files = sys.argv[1], set(sys.stdin.read().split())
@@ -139,11 +140,11 @@ if rows == 0:
 # comes just before one of color, so a hue reader whose body runs on reads as a reader of color.
 fixture() {
   local p="${dir}/$1"
-  mkdir -p "${p}/bin/lib/__pycache__" "${p}/internal/x" "${p}/docs/port"
+  mkdir -p "${p}/bin/__pycache__" "${p}/internal/x" "${p}/docs/port"
   # shellcheck disable=SC2016 # the $1 is the fixture's shell, written as text
-  printf 'hue_of() { get_fm "$1" hue; } # note\ncolor_of() {\n  fm "$1" color\n}\nquoted_of() { echo "a # b" hue; }\nshade_of() { get_fm "$1" color; }\nold_reader() {\n  # reads color\n  fm "$1" hue\n}\ncolor() {\n  fm "$1" hue\n}\n' > "${p}/bin/lib/a.sh"
-  printf 'def color_of(fm):\n    return fm.get("color")\n\ndef color(f):\n    return f.get("hue")\n\nif __name__ == "__main__":\n    print(front()["color"])\n' > "${p}/bin/lib/p.py"
-  printf 'color' > "${p}/bin/lib/__pycache__/p.cpython-39.pyc"
+  printf 'hue_of() { get_fm "$1" hue; } # note\ncolor_of() {\n  fm "$1" color\n}\nquoted_of() { echo "a # b" hue; }\nshade_of() { get_fm "$1" color; }\nold_reader() {\n  # reads color\n  fm "$1" hue\n}\ncolor() {\n  fm "$1" hue\n}\n' > "${p}/bin/a.sh"
+  printf 'def color_of(fm):\n    return fm.get("color")\n\ndef color(f):\n    return f.get("hue")\n\nif __name__ == "__main__":\n    print(front()["color"])\n' > "${p}/bin/p.py"
+  printf 'color' > "${p}/bin/__pycache__/p.cpython-39.pyc"
   printf 'package x\n\nfunc OnlyReader() string { return "hue" }\n\nfunc ColorOf(f string) string {\n\treturn fm(f, "color")\n}\n\nfunc Ended(f string) string {\n\treturn fm(f, "hue")\n} // end\n\nfunc Noted() string { return "hue" } // note\n\nfunc Link() string { return "a // b hue" }\n\nfunc Tint(color string) string { return "hue" }\n\nfunc (b *Board) Shade(f string) string {\n\treturn b.fm(f, "color")\n}\n' > "${p}/internal/x/x.go"
   printf 'package x\n\nfunc TestColor(t *testing.T) { _ = "color" }\n' > "${p}/internal/x/x_test.go"
   printf 'package x\n\nconst (\n\tkeyColor = "color"\n\tkeyHue   = "hue"\n)\n\nfunc Through(f string) string {\n\treturn fm(f, keyColor)\n}\n\nfunc ThroughHue(f string) string {\n\treturn fm(f, keyHue)\n}\n' > "${p}/internal/x/keys.go"
@@ -152,9 +153,9 @@ fixture() {
 row() { printf '# header\nstory\tcolor\t%s\n' "$2" > "$1/docs/port/fields.tsv"; }
 
 p="$(fixture green)"
-row "${p}" "bin/lib/a.sh:color_of"
+row "${p}" "bin/a.sh:color_of"
 check "a bash reader that names the field passes" "" "$(unread "${p}")"
-row "${p}" "bin/lib/a.sh:shade_of"
+row "${p}" "bin/a.sh:shade_of"
 check "a one-line bash reader passes" "" "$(unread "${p}")"
 row "${p}" "internal/x/x.go:ColorOf"
 check "a Go func that names the field, in place of the bash reader, passes" "" "$(unread "${p}")"
@@ -162,15 +163,17 @@ row "${p}" "internal/x/x.go:Shade"
 check "a Go method that names the field passes" "" "$(unread "${p}")"
 row "${p}" "internal/x/keys.go:Through"
 check "a Go func that names the field through its package's constant passes" "" "$(unread "${p}")"
-row "${p}" "bin/lib/p.py:color_of bin/lib/p.py:__main__"
+row "${p}" "bin/p.py:color_of bin/p.py:__main__"
 check "a Python def and a __main__ block pass" "" "$(unread "${p}")"
-row "${p}" "bin/lib/gone.sh:color_of bin/lib/a.sh:color_of"
+row "${p}" "bin/gone.sh:color_of bin/a.sh:color_of"
 check "one live reader is enough" "" "$(unread "${p}")"
 
 want="docs/port/fields.tsv: story field color: no read_by entry is a function whose body names it"
-row "${p}" "bin/lib/a.sh:colour_of"
+mkdir -p "${p}/bin/lib"; cp "${p}/bin/a.sh" "${p}/bin/lib/a.sh"; row "${p}" "bin/lib/a.sh:color_of"
+check "a bin/lib function is no reader" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
+row "${p}" "bin/a.sh:colour_of"
 check "a renamed reader fails, naming the tsv and the field" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
-row "${p}" "bin/lib/a.sh:old_reader"
+row "${p}" "bin/a.sh:old_reader"
 check "a reader that names the field only in a comment fails" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 row "${p}" "internal/x/x_test.go:TestColor"
 check "a *_test.go is not a reader" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
@@ -188,17 +191,17 @@ row "${p}" "internal/x/x.go:Ended"
 check "a Go func whose closing brace has a comment ends there" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 row "${p}" "internal/x/x.go:Link"
 check "a // in a one-line Go func's string is no comment" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
-row "${p}" "bin/lib/a.sh:quoted_of"
+row "${p}" "bin/a.sh:quoted_of"
 check "a # in a one-line bash function's string is no comment" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
-row "${p}" "bin/lib/a.sh:color"
+row "${p}" "bin/a.sh:color"
 check "a bash function named for the field is no reader of it" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
-row "${p}" "bin/lib/p.py:color"
+row "${p}" "bin/p.py:color"
 check "a Python def named for the field is no reader of it" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 row "${p}" "internal/x/x.go:Tint"
 check "a Go parameter named for the field is no read of it" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 row "${p}" "internal/x/keys.go:ThroughHue"
 check "a Go func that names a constant of another field is no reader of it" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
-row "${p}" "bin/lib/a.sh:hue_of"
+row "${p}" "bin/a.sh:hue_of"
 check "a one-line bash function with a trailing comment ends at its own brace" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 rm "${p}/docs/port/fields.tsv"
 check "a missing tsv fails" "docs/port/fields.tsv: cannot read it" "$(unread "${p}" | head -1 | cut -d'(' -f1 | sed 's/ $//')"

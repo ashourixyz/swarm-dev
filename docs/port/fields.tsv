@@ -9,8 +9,8 @@
 # Top-level Python code that reads front matter is not listed, because it is not inside a function.
 # The code keeps no list of these fields. SET_FM_KEYS (bin/lib/board.sh) names only the fields swarm.sh writes.
 # Fields that boards carry but no code reads have no row: an HLD's title: and date:, and a story's blocked_by:.
-# tests/port_fields_test.sh fails a row when none of its read_by entries is still a function, under bin/, hooks/, cmd/ or internal/, whose body names the field. A port that moves a reader points read_by at the new function.
-story	after	bin/lib/board.sh:after_story bin/lib/board.sh:blocking_leads bin/lib/board.sh:epic_deleted_here bin/lib/board.sh:epic_story_gone
+# tests/port_fields_test.sh fails a row when none of its read_by entries is still a function, under bin/ (bin/lib left out), hooks/, cmd/ or internal/, whose body names the field. A port that moves a reader points read_by at the new function.
+story	after	bin/lib/board.sh:after_story bin/lib/board.sh:blocking_leads bin/lib/board.sh:epic_deleted_here bin/lib/board.sh:epic_story_gone internal/graph/graph.go:afterStory
 story	attempts	internal/story/build.go:after internal/closeagent/close.go:attempt internal/reset/reset.go:Reset internal/story/role.go:Role
 story	checks	internal/recurring/git.go:CheckStory
 story	costs	internal/costsdiff/costsdiff.go:isCosts internal/graph/costs.go:CostsValue internal/leadqueue/board.go:CostsMoney

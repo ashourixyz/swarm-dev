@@ -48,7 +48,7 @@ tests/dropped_holds_cases/**	tests/dropped_holds_test.sh
 # row's tests are its floor, since a path takes this row and not that one.
 internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
-# outcome_scan_test.sh every bin/lib/*.sh, bin/swarm.sh and bin/binary.sh, and removed_test.sh greps all of
+# outcome_scan_test.sh and agent_state_test.sh bin/swarm.sh and bin/binary.sh, and removed_test.sh greps all of
 # bin/ for a removed name.
 # The gh shim runs the port list tests too, as they scan bin/ (above).
 bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
@@ -490,15 +490,14 @@ cmd/swarm/restore_run*.go	tests/restore_entry_test.sh tests/doc_check_test.sh te
 # and upgrades agents through them, upgrade_test.sh reads the resume files an upgrade writes, and
 # env_allowlist_test.sh what a restored agent keeps. The agentenv row's tests and the Go row's are its floor,
 # since a path takes this row and not those.
-internal/agentenv/restore*.go internal/agentenv/testdata/** cmd/swarm/restore*.go	tests/resume_report_test.sh tests/upgrade_test.sh tests/env_allowlist_test.sh tests/agent_lists_test.sh tests/test_refusal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/agentenv/restore*.go internal/agentenv/testdata/** cmd/swarm/restore*.go	tests/resume_report_test.sh tests/upgrade_test.sh tests/env_allowlist_test.sh tests/test_refusal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A Claude agent's start flags and resume command, and a pane codex's sandbox: internal/agentenv's args.go,
 # which internal/start reads on every start. The tests that check a start's argv, --settings or resume
 # command run it; the rest are the Go floor.
 internal/agentenv/args*.go	tests/resume_report_test.sh tests/codex_retry_test.sh tests/fallback_reviewer_test.sh tests/review_test.sh tests/codex_test.sh tests/epic_briefs_test.sh tests/restart_test.sh tests/upgrade_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The agents' environment lists (internal/agentenv: lists.txt, which bin/lib/agents.sh reads when it is sourced,
-# and its Go): agent_lists_test.sh checks the bash reader, env_allowlist_test.sh's closed list and test_refusal_test.sh
-# read what an agent gets; the rest are the Go floor.
-internal/agentenv/**	tests/agent_lists_test.sh tests/env_allowlist_test.sh tests/test_refusal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The agents' environment lists (internal/agentenv: lists.txt and its Go): env_allowlist_test.sh's closed list and
+# test_refusal_test.sh read what an agent gets; the rest are the Go floor.
+internal/agentenv/**	tests/env_allowlist_test.sh tests/test_refusal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # clean_env's _clean-env entry and internal/startenv, whose wrapper's text is internal/agentenv's LaunchText:
 # env_allowlist_test.sh reads what each agent gets and its ZDOTDIR, start_cold_shell_test.sh the wait and the
 # retries, restart_test.sh and upgrade_test.sh the restarts through it (upgrade's keep), and nopy_test.sh and

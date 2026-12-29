@@ -3,8 +3,8 @@
 # tests/port_tests_list_test.sh applies the rule below to every tests/*_test.sh and fails on a test it finds with no row here.
 # Columns, tab-separated: file, reach, mark, go_check, epic.
 # reach: each way the test reaches inside, comma-separated. Comment lines don't count.
-#   lib: it sources a bin/lib/*.sh, itself or through a helper under tests/.
-#   py: it names a bin/lib/*.py file, or imports a module of that name.
+#   lib: it sources a bin/lib/*.sh, itself or through a helper under tests/. A record: the test no longer looks for it.
+#   py: it names a bin/lib/*.py file, or imports a module of that name. A record too.
 #   text: it reads a file under bin/ or hooks/ as text: grep, sed, awk, cat, head, tail, wc, perl, diff, cmp, cut, open(), a < redirect or a python3 -c program on the path, a loop over such paths, or git ls-files or os.walk over bin/ or hooks/.
 #   Reading hooks/hooks.json is no reach, since it is the plugin's config and the port keeps it.
 #   python3-stub: it writes, copies or links a file to a path ending in /python3, a stub to put first on PATH.
@@ -39,7 +39,7 @@ internal/release/bash_compare_test.go	text	becomes-a-Go-test	deleted: TestVersio
 internal/release/files_bash_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/reportwindow/bash_compare_test.go	text	becomes-a-Go-test	deleted: TestSeconds, TestStart, TestWithin and TestCuts in internal/reportwindow/window_test.go hold the Go to the same cases, each want but TestStart's recorded from the bash in testdata/window.json	port-status
 internal/touchesrows/idle_compare_test.go	py	rewrite-from-outside		port-next
-tests/agent_lists_test.sh	lib	rewrite-from-outside		bash-retired
+tests/agent_lists_test.sh	lib	rewrite-from-outside	TestLoad and TestParseRefuses in internal/agentenv/agentenv_test.go hold the lists as written and the refusal of each bad file; the test is deleted	bash-retired
 tests/agent_liveness_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/agent_state_test.sh	py,text	rewrite-from-outside	a Go check fails a read of herdr's agent status outside the allowlisted places, so a Claude agent's state still comes from its session	helpers-panes
 tests/bg_running_test.sh		rewrite-from-outside		port-wait-pr
@@ -157,7 +157,7 @@ tests/port_locks_test.sh	text	rewrite-from-outside	the same test finds a lock th
 tests/port_names_test.sh	text	rewrite-from-outside	the test reads command names from the Go table, through the binary's _commands entry, as well as the arms still in bash (agreed by the user on 2026-11-22, moved by commands-entry)	port-frame
 tests/port_sites_test.sh	text	rewrite-from-outside	retired-with: helpers-panes	helpers-panes
 tests/port_swarm_names_test.sh	text	rewrite-from-outside	the same test finds a SWARM_ name the Go code reads	port-inventory
-tests/port_tests_list_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+tests/port_tests_list_test.sh	text	rewrite-from-outside	retired-with: bash-retired; its lib and py kinds and their samples are gone, and its text and python3-stub kinds stay	bash-retired
 tests/pr_base_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/pr_contents_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/pr_removes_story_test.sh	text	rewrite-from-outside	TestConductMergeEpicEnd in internal/brief/conduct_merge_test.go checks the conductor brief's epic-end lines, which the test reads from the brief conduct writes; TestConductBriefBoardPR in internal/brief/conduct_test.go checks its board-pr sentence and who lands that PR under merge = human and agent, which the test reads from the brief `swarm.sh conduct` writes too	port-story

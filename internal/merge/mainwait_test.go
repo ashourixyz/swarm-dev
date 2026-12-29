@@ -26,19 +26,18 @@ const (
 	waitJob1 = "https://github.com/o/r/actions/runs/555/job/1"
 )
 
-// The lines that set main's poll and its cap (the binary's merge, cmd/swarm/merge.go) and its wait
-// (bin/lib/merge.sh's MERGE_CI_SECONDS, which the frame hands the binary), as merge hands them to
-// ci_gate main.
+// The lines that set main's poll and its cap (cmd/swarm/merge.go) and its wait (the frame's values,
+// internal/framefields/fields.go), as merge hands them to ci_gate main.
 var (
 	mergePoll    = regexp.MustCompile(`(?m)^\tmergePoll +=\s*([0-9]+)\b`)
 	mergePollMax = regexp.MustCompile(`(?m)^\tmergePollMax +=\s*([0-9]+)\b`)
-	mergeSeconds = regexp.MustCompile(`(?m)^MERGE_CI_SECONDS=([0-9]+)\b`)
+	mergeSeconds = regexp.MustCompile(`(?m)^\t"SWARMDEV_MERGE_CI_SECONDS": +"([0-9]+)",$`)
 )
 
-// mergeSetting is the whole number the line re finds in sh sets.
-func mergeSetting(t *testing.T, sh []byte, re *regexp.Regexp) int {
+// mergeSetting is the whole number the line re finds in src sets.
+func mergeSetting(t *testing.T, src []byte, re *regexp.Regexp) int {
 	t.Helper()
-	m := re.FindSubmatch(sh)
+	m := re.FindSubmatch(src)
 	if m == nil {
 		t.Fatalf("no line %s", re)
 	}
@@ -119,7 +118,7 @@ func runMain(t *testing.T, host iface.CodeHost, clock *testClock, secs, poll, ca
 // stopped growing to the cap, or overshot it; if a new run did not bring the next read back a poll
 // later; or if a read made more than its three calls: this goes red.
 func TestMainWaitBacksOffInsideTheBudget(t *testing.T) {
-	sh, err := os.ReadFile(filepath.Join("..", "..", "bin", "lib", "merge.sh"))
+	fields, err := os.ReadFile(filepath.Join("..", "framefields", "fields.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +126,7 @@ func TestMainWaitBacksOffInsideTheBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	poll, cap, span := mergeSetting(t, wire, mergePoll), mergeSetting(t, wire, mergePollMax), mergeSetting(t, sh, mergeSeconds)
+	poll, cap, span := mergeSetting(t, wire, mergePoll), mergeSetting(t, wire, mergePollMax), mergeSetting(t, fields, mergeSeconds)
 	start := time.Unix(1_800_000_000, 0)
 	clock := &testClock{at: start}
 	host := &budgetHost{t: t, clock: clock, late: start.Add(time.Duration(span) * time.Second / 2)}

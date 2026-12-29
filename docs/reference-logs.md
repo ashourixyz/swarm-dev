@@ -213,7 +213,7 @@ The outcome field is the one place free text gets in: the reason given to a `res
 
 The outcome field can end in a tail of `key=value` fields, for example
 `ok (round 2) ~~ round=2 verdict=pass`. The separator is ` ~~ ` (a space, two tildes, a space),
-`EVENT_SEP` in `bin/lib/agents.sh`. Every line `append_event` writes has a tail that ends in
+`Sep` in `internal/events`. Every line that package writes has a tail that ends in
 `version=`, the installed plugin's version from its `.claude-plugin/plugin.json`, read once per
 process. When that file cannot be read, the line has no `version=` and the command still succeeds.
 Callers can pass fields of their own, which come before `version=`:
@@ -242,10 +242,9 @@ then any trailing spaces. That way the first separator in the field is always wh
 and an outcome that ends in one is written without it. Fields are separated by spaces. A key is
 lowercase letters and `_`. A value is not empty and holds no whitespace.
 A pair that breaks these rules is left out, with a warning on stderr, and the line is still written
-with the valid pairs. Readers strip the tail with `Outcome(row)` in `internal/eventsoutcome`
-(`Fields(row)` there returns the fields as a map) or with the awk function `outcome(s)` in
-`EVENT_OUTCOME_AWK`. Rows written before the tail existed have none, and both return their outcome
-unchanged.
+with the valid pairs. Readers strip the tail with `Outcome` in `internal/eventsoutcome`, and `Fields`
+there returns the fields. Rows written before the tail existed have none, and `Outcome` returns their
+outcome unchanged.
 
 **The run-times log.** Each `status` and `next` run appends one row to
 `.swarm/run-times.tsv`: when it started (UTC), the command, the seconds it took (to the millisecond)
@@ -674,7 +673,7 @@ include every build. The class is the story's `kind`, `risk`, a size bucket from
 (`<=100`, `<=300`, `>300`, or `none`) and the area most of its `touches` files are in: each file's
 top-level folder, such as `bin/` or `src/`, or `root` for a file at the project's root (on a tie,
 the first one named). Touches split as the
-overlap check splits them, so `bin/lib/build.sh:f, g` names one file, a bare name such as `Makefile`
+overlap check splits them, so `bin/swarm.sh:f, g` names one file, a bare name such as `Makefile`
 is a file when the project has one, and a note in parentheses names none. Each story is read from the board or
 from git history, so merged stories keep their class. The columns are:
 

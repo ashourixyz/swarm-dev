@@ -45,10 +45,10 @@ check "outcomes prints the recurring block from a project root holding shadow mo
   "$(PATH="${dir}/bin:${PATH}" run outcomes | grep '^vacuous-test' || true)"
 check "outcomes imported no module from the project root" "" "$(cat "${R}/shadowed" 2>/dev/null || true)"
 
-# sites — one line per python3 -c '...' site in swarm.sh, binary.sh or bin/lib/*.sh that imports from bin/lib
+# sites — one line per python3 -c '...' site in swarm.sh or bin/binary.sh that imports from bin/lib
 # without the guard, naming its file, line and what it lacks; and any bin/lib import outside such a site.
 sites() {
-  python3 -I - "${SWARM}" "$(dirname "${SWARM}")"/binary.sh "$(dirname "${SWARM}")"/lib/*.sh <<'PY'
+  python3 -I - "${SWARM}" "$(dirname "${SWARM}")/binary.sh" <<'PY'
 import os, re, sys
 LIB = re.compile(r"(?m)(^|; )from (panes|stall|report|recurring|events_outcome) import")
 GUARD = 'sys.path.insert(0, os.environ["SWARM_LIB"]); '

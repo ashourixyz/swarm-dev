@@ -2,9 +2,10 @@
 # port_swarm_names_test.sh — docs/port/swarm-names.tsv lists every SWARM_* name the code names, as the Go port's
 # inventory. It scans every file under bin/, hooks/, cmd/ and internal/ (skipping *_test.go, __pycache__ and
 # *.pyc) for SWARM_[A-Z0-9_]+, whatever the file's type, so it stays live once the bash is gone. It lists the
-# files with find, not git, so it runs the same on a copy of the checkout without .git. It fails on a name
-# with no row, a row no scanned file names, a row whose files differ from the files that name it, a row
-# with a kind outside setting, handoff, seam and internal, and a name with two rows. Each FAIL line names
+# files with find, not git, so it runs the same on a copy of the checkout without .git.
+# It skips bin/lib, which bash-retired deletes, so a row may name one of its
+# files or not. It fails on a name with no row, a row no scanned file names, a row whose files differ
+# from the files that name it, a row with a kind outside setting, handoff, seam and internal, and a name with two rows. Each FAIL line names
 # docs/port/swarm-names.tsv and the row to add, change or delete.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -29,7 +30,7 @@ roots=()
 for d in bin hooks cmd internal; do [[ ! -d "${d}" ]] || roots+=("${d}"); done
 files=()
 while IFS= read -r f; do files+=("${f}"); done < <(find "${roots[@]}" -type f ! -path '*/__pycache__/*' \
-  ! -name '*.pyc' ! -name '*_test.go' | LC_ALL=C sort)
+  ! -name '*.pyc' ! -name '*_test.go' ! -path 'bin/lib/*' | LC_ALL=C sort)
 { grep -IoHE 'SWARM_[A-Z0-9_]+' -- "${files[@]}" || true; } \
   | awk '{ i = match($0, /:SWARM_[A-Z0-9_]+$/); print substr($0, i + 1) "\t" substr($0, 1, i - 1) }' \
   | LC_ALL=C sort -u > "${dir}/found"
@@ -53,8 +54,8 @@ cut -f1 "${dir}/rows" | LC_ALL=C sort | uniq -d | while IFS= read -r name; do
 done > "${dir}/dups"
 [[ ! -s "${dir}/dups" ]] || { cat "${dir}/dups"; fails=$((fails + $(wc -l < "${dir}/dups"))); }
 cut -f1 "${dir}/rows" | LC_ALL=C sort -u > "${dir}/listed"
-# listed_pairs: <name><TAB><file> for each file a row names.
-awk -F'\t' '{ n = split($3, f, " "); for (i = 1; i <= n; i++) print $1 "\t" f[i] }' "${dir}/rows" \
+# listed_pairs: <name><TAB><file> for each file a row names, less those of bin/lib, which the scan skips.
+awk -F'\t' '{ n = split($3, f, " "); for (i = 1; i <= n; i++) if (f[i] !~ /^bin\/lib\//) print $1 "\t" f[i] }' "${dir}/rows" \
   | LC_ALL=C sort -u > "${dir}/listed_pairs"
 
 # A name the code has and the list lacks.

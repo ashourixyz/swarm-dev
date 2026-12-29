@@ -1,5 +1,6 @@
 # swarm-names.tsv: every SWARM_* name that a file under bin/, hooks/, cmd/ or internal/ names, one row a name.
 # The scan skips *_test.go, __pycache__ and *.pyc, and reads every other file whatever its type.
+# It skips bin/lib, which bash-retired deletes: a row may name one of its files or not.
 # tests/port_swarm_names_test.sh fails on a name with no row, a row that no file names, and a row whose files differ from the files that name it.
 # A port that drops a name deletes its row, so the reviewer sees the name go.
 # kind is who sets the name; a name that fits more than one takes the first that fits:
