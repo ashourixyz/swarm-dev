@@ -136,7 +136,7 @@ func TestCodexRuleUnreadableStory(t *testing.T) {
 	}
 }
 
-// TestMutationRulePastesFailLines is tests/fail_lines_test.sh's text check (docs/port/tests.tsv): the
+// TestMutationRulePastesFailLines is tests/fail_lines_test.sh's text check: the
 // mutation rule tells builders to paste each test's FAIL line into the PR body, which fail-lines and
 // the review agent read.
 func TestMutationRulePastesFailLines(t *testing.T) {
@@ -148,8 +148,8 @@ func TestMutationRulePastesFailLines(t *testing.T) {
 	}
 }
 
-// TestReplySentence is tests/next_agents_test.sh's and next_test.sh's read of the reply sentence
-// (docs/port/tests.tsv): the one sentence the brief's finishing rule and the goal condition share, as
+// TestReplySentence is tests/next_agents_test.sh's and next_test.sh's read of the reply
+// sentence: the one sentence the brief's finishing rule and the goal condition share, as
 // bash printed it, with no newline, which would split the goal it ends.
 func TestReplySentence(t *testing.T) {
 	want, err := os.ReadFile(filepath.Join("testdata", "rules", "reply_sentence.out"))
