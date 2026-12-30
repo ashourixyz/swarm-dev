@@ -93,7 +93,7 @@ func nextArmsWrite(t *testing.T, path, body string) {
 }
 
 // nextArmsEnv is the test's environment without the pane's SWARM_, SWARMDEV_ and HERDR_ settings, so
-// bash reaches only the fixture, but with SWARMDEV_BIN and SWARM_FORBID_PROJECT as make test sets
+// bash reaches only the fixture, but with SWARMDEV_BIN and SWARM_FORBID_PROJECT as TestMain leaves
 // them; then the stubs first on PATH, the fixture project, the report cache off, and extra.
 func nextArmsEnv(fx nextArmsFx, extra ...string) []string {
 	var env []string

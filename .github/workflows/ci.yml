@@ -67,7 +67,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         # shellcheck is preinstalled on GitHub's ubuntu runners.
         run: |
-          all=(bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh)
+          all=(bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh)
           if [ "${EVENT_NAME:-${GITHUB_EVENT_NAME:-}}" = pull_request ]; then
             changed=$(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD)
             files=()
@@ -85,14 +85,11 @@ jobs:
           printf '  %s\n' "${files[@]}"
           shellcheck "${files[@]}"
 
-  # make test in shards: each runs the files scripts/test.sh's SHARD=i/N split gives it. The shard list
-  # is 1 to N, each once (tests/test_shard_test.sh).
-  test-shard:
+  # The tests of every package but cmd/swarm, whose tests run in go.yml's go-checks-shard. A required check, so
+  # it has no if: and no needs:, which could skip it: GitHub counts a skipped job as passed.
+  test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+    timeout-minutes: 35 # just over go test's own 30, as GitHub lets a hung job run for 6 hours
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR
@@ -121,24 +118,10 @@ jobs:
           git worktree add --detach "${RUNNER_TEMP}/gate-base" "${BASE_SHA}" || no "cannot check the base out"
           go build -C "${RUNNER_TEMP}/gate-base" -o "${RUNNER_TEMP}/boardonly" ./cmd/boardonly || no "the base has no gate that builds"
           "${RUNNER_TEMP}/boardonly"
-      - name: Run this shard's tests/*_test.sh (make test)
+      - name: go test
         if: steps.gate.outputs.board_only != 'true'
-        env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: make test
-
-  # The required check: one name, green only when every shard passed (or skipped its steps).
-  test:
-    needs: test-shard
-    # Runs whatever its needs did, but not on a cancelled PR run: it would wait there for a runner, and the
-    # new head's run starts only once the cancelled one has ended.
-    if: ${{ !cancelled() || github.event_name != 'pull_request' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Every shard passed
-        env:
-          RESULT: ${{ needs.test-shard.result }}
-        run: '[ "${RESULT}" = success ]'
+        # go test ends a package at 10 minutes when no -timeout is given.
+        run: go test -timeout 30m $(go list ./... | grep -v '/cmd/swarm$')
 
   plugin-validate:
     runs-on: ubuntu-latest

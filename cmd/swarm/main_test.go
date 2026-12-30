@@ -90,23 +90,26 @@ func mainCheckout() (string, error) {
 const mainKeepsOffChildVar = "MAIN_KEEPS_OFF_CHILD"
 
 // TestMainKeepsOffThePanesProject runs this test binary again as a builder's pane would: SWARM_PROJECT names
-// a decoy project, herdr is on and git signs. If TestMain left the pane's names in place, the child's
-// log-finding with no project of its own would write its row into the decoy; if it named no forbidden
-// checkout, the one from inside this checkout would act on it. Either goes red, as a git that still signs does.
+// a decoy project, herdr is on, each place git reads config from says to sign, and there is a key folder, an
+// agent and two caches to use. If TestMain left the pane's names in place, the child's log-finding with no
+// project of its own would write its row into the decoy; if it named no forbidden checkout, the one from
+// inside this checkout would act on it. Either goes red, as a git that still signs, or a key, agent or cache
+// the child could still reach, does.
 func TestMainKeepsOffThePanesProject(t *testing.T) {
 	if os.Getenv(mainKeepsOffChildVar) == "1" {
 		mainKeepsOffChild(t)
 		return
 	}
 	root := t.TempDir()
-	decoy, config := filepath.Join(root, "decoy"), filepath.Join(root, "gitconfig")
+	decoy, config := filepath.Join(root, "decoy"), filepath.Join(root, ".gitconfig") // HOME's own, too
 	tellWrite(t, filepath.Join(decoy, ".claude", "swarm", "config"), "")
 	tellMust(t, os.Mkdir(filepath.Join(decoy, ".swarm"), 0o755))
 	tellWrite(t, config, "[commit]\n\tgpgsign = true\n")
 	child := exec.Command(os.Args[0], "-test.v", "-test.run=^"+t.Name()+"$")
 	child.Env = append(os.Environ(), mainKeepsOffChildVar+"=1", "SWARM_PROJECT="+decoy, "HERDR_ENV=1",
-		"HERDR_SOCKET_PATH="+root+"/herdr.sock", "GIT_CONFIG_GLOBAL="+config,
-		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=commit.gpgsign", "GIT_CONFIG_VALUE_0=true")
+		"HERDR_SOCKET_PATH="+root+"/herdr.sock", "HOME="+root, "GIT_CONFIG_GLOBAL="+config, "GIT_CONFIG_SYSTEM="+config,
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=commit.gpgsign", "GIT_CONFIG_VALUE_0=true", "GIT_CONFIG_PARAMETERS='commit.gpgsign'='true'",
+		"GNUPGHOME="+root, "SSH_AUTH_SOCK="+config, mainWorkflowCacheVar+"="+root, ghEnvSharedCache+"="+root)
 	out, err := child.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "--- PASS: "+t.Name()+" ") {
 		t.Errorf("the child: %v; want it to pass:\n%s", err, out)
@@ -133,6 +136,17 @@ func mainKeepsOffChild(t *testing.T) {
 	// Outside the checkout, whose own config is not TestMain's to hide.
 	if signs, _ := exec.Command("git", "-C", t.TempDir(), "config", "commit.gpgsign").Output(); len(signs) > 0 || os.Getenv("HERDR_ENV") != "" {
 		t.Errorf("git's commit.gpgsign is %q and HERDR_ENV %q; want neither", signs, os.Getenv("HERDR_ENV"))
+	}
+	for _, name := range []string{"GNUPGHOME", "SSH_AUTH_SOCK"} {
+		path := os.Getenv(name)
+		if _, err := os.Stat(path); path == "" || !os.IsNotExist(err) {
+			t.Errorf("%s is %q (%v); want a path that is not there", name, path, err)
+		}
+	}
+	for _, name := range []string{mainWorkflowCacheVar, ghEnvSharedCache} {
+		if dir, set := os.LookupEnv(name); !set || dir != "" {
+			t.Errorf("%s is %q (set: %t); want it set and empty, as unset is not off", name, dir, set)
+		}
 	}
 }
 

@@ -334,19 +334,9 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   In any other project nothing trims the cache, and `swarm.sh doctor` prints its size beside the setting.
   `swarm.sh config go_cache_gb` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
-- `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
-  Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).
-  A file in the Makefile's `SLOW` gets three times the limit.
-  Anything but a whole number of 1 or more is refused.
-  `SWARM_SLEEP_SCALE` defaults to `0.01` in `test.sh`, as in the Makefile.
-  `test.sh` unsets every other `SWARM_*` variable, so a test never sees the `SWARM_PROJECT` that points a builder's pane at its real project.
-  Each file runs from its own `TMPDIR`, outside any git repo, with `SWARM_PROJECT` naming a stand-in project of the job's own; `tests/test_helpers.sh`, which every test sources first, drops it, and a file whose `swarm.sh` still reaches the stand-in fails, naming what it left there.
-  A `swarm.sh` call a test leaves unpinned (no `cd` into its project, no `SWARM_PROJECT`) stops at "not in a swarm project" instead of reaching the checkout's `.swarm` logs.
-  `MAKEFLAGS`, `MFLAGS` and `MAKELEVEL` are unset for the file, so a `make` a test runs starts clean.
-  `PYTHONDONTWRITEBYTECODE` is `1` for the file, so a `python3` a test runs writes no `__pycache__` into the checkout, where another test's copy of the checkout could meet a half-written file.
-  A `python3 -I` ignores that variable, so `test.sh` also puts a `python3` first on the file's `PATH` that runs the real one with `-B`.
-  `tests/test_helpers.sh` points git at `/dev/null` for its global config, with no system config and no `GIT_CONFIG_COUNT` or `GIT_CONFIG_PARAMETERS`, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths under `/nonexistent`, so a test's commits and tags sign nothing and no passphrase prompt opens.
-  `SWARM_FORBID_PROJECT` (set by `test.sh` and by `tests/test_helpers.sh` to the checkout the tests run from, its main checkout from a worktree) names a project `swarm.sh` refuses to act on, named directly or through a worktree of it, with `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`, so such a `swarm.sh` call stops before it writes.
+- `SWARM_FORBID_PROJECT` (not a `swarm.sh config` key, an environment variable of swarm-dev's own tests): a project `swarm.sh` refuses to act on, named directly or through a worktree of it.
+  The refusal says `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`.
+  `cmd/swarm`'s `TestMain` sets it to the checkout its tests run from (the main checkout, from a worktree), so a `swarm.sh` call a test leaves pointed there stops before it writes.
   The hooks that write event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
 
 ### The swarm's GitHub reads

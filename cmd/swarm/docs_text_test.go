@@ -55,6 +55,10 @@ var (
 	docsTextCapped  = regexp.MustCompile(`^(?:(?:README|AGENTS)\.md|(?:docs|commands)/[^/]+\.md|(?:skills/swarm-dev|templates)/.+)$`)
 )
 
+// docsTextTheirs are the paths of a user's own project that the docs name: the runner wait counts as a test
+// run (internal/testrun), and the test files fail-lines reads (internal/faillines).
+var docsTextTheirs = []string{"scripts/test.sh", "tests/*_test.sh"}
+
 // docsTextLinksOnly are read for their links alone: AGENTS.md is the lead's, and llms.txt a map.
 var docsTextLinksOnly = []string{"AGENTS.md", "llms.txt"}
 
@@ -175,13 +179,13 @@ func (c *docsTextCheck) code(code string) {
 	}
 }
 
-// path reports a repo path that is not there. Three may be missing: an own-repo protected directory or
+// path reports a repo path that is not there. Four may be missing: an own-repo protected directory or
 // one above it, which the docs name before a port writes it; the board-only gate, which init writes from
-// templates/ci/; and a docs/ path templates/docs gives a board.
+// templates/ci/; a docs/ path templates/docs gives a board; and one of docsTextTheirs.
 func (c *docsTextCheck) path(path string) {
 	above := strings.TrimRight(path, "/") + "/"
 	switch {
-	case docsTextGlob(c.repo, path),
+	case docsTextGlob(c.repo, path), slices.Contains(docsTextTheirs, path),
 		slices.ContainsFunc(merge.OwnList(), func(dir string) bool { return strings.HasPrefix(dir, above) }),
 		path == ".github/swarm-board-only.sh" && docsTextGlob(c.repo, "templates/ci/board-only.sh"),
 		strings.HasPrefix(path, "docs/") && docsTextGlob(c.repo, "templates/"+path):
@@ -395,7 +399,8 @@ func TestDocsTextFindsEachFault(t *testing.T) {
 			"```bash\nshellcheck bin/swarm.sh hooks/*.sh\nbin/swarm.sh nosuch1\n\"${SWARM_HOME}/bin/swarm.sh\" status\n```\n",
 		// An own-repo protected package need not exist yet, nor the folder above it; a file under one must.
 		"docs/go.md": "Stale: `cmd/nope/main.go`, `internal/nope/x.go`, `internal/gaurd/`, `internal/guard/nope.go`, `tools/go.mod` and `tools/*/go.mod`.\n" +
-			"Real: `cmd/swarm/main.go`, `go.mod`, `go.sum`, `internal/guard/` and `internal/`.\n\n" +
+			"Real: `cmd/swarm/main.go`, `go.mod`, `go.sum`, `internal/guard/` and `internal/`.\n" +
+			"A user's own: `bash scripts/test.sh` and `tests/*_test.sh`, not `scripts/tests.sh` or `tests/nosuch_test.sh`.\n\n" +
 			"```bash\n# Edit nope/go.mod. Then read go.mod, and other/go.mod.bak or other/go.modx is another name.\n```\n",
 		// Not one of the scanned places.
 		"docs/sub/deep.md": "Run `swarm.sh nosuch`.\n",
@@ -409,6 +414,7 @@ func TestDocsTextFindsEachFault(t *testing.T) {
 		"docs/anchors.md\tanchor #comment", "docs/anchors.md\tanchor #nosuch",
 		"docs/go.md\tpath cmd/nope/main.go", "docs/go.md\tpath internal/nope/x.go", "docs/go.md\tpath internal/gaurd/", "docs/go.md\tpath internal/guard/nope.go",
 		"docs/go.md\tpath tools/go.mod", "docs/go.md\tpath tools/*/go.mod", "docs/go.md\tpath nope/go.mod",
+		"docs/go.md\tpath scripts/tests.sh", "docs/go.md\tpath tests/nosuch_test.sh",
 		"docs/method.md\tconfig key nosuch_key", "docs/method.md\tconfig key plain_key",
 		"docs/wrap.md\tswarm.sh nosuch", "docs/wrap.md\tswarm.sh nosuch1",
 		"AGENTS.md\tanchor docs/anchors.md#the-lead", "AGENTS.md\tlink docs/nosuch.md#building", "llms.txt\tanchor docs/anchors.md#buildingz",

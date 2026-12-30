@@ -6,31 +6,14 @@ hooks:
 	chmod +x .git/hooks/pre-commit
 	@echo "Installed .git/hooks/pre-commit"
 
-# Run TESTS (every tests/*_test.sh) through scripts/test.sh: JOBS at a time (one per CPU), then the
-# files in SERIAL one at a time, each with a TMPDIR of its own. It prints a "run" line as a file starts,
-# ok or FAIL with its seconds as it ends, each failed file's output after its phase, and fails if any
-# file failed. swarm.sh's fixed sleeps run at a hundredth (SWARM_SLEEP_SCALE, unless set).
-# Before any file runs, it builds ./cmd/swarm once and hands it to every test in SWARMDEV_BIN, so it
-# needs go on PATH: with no go, or a build that fails, it fails before any file runs. A make test that
-# a test starts of the same tree, while the run that built the binary is going, builds nothing.
-# SERIAL: files whose timing does not hold up beside the others: sleep_scale's own make test runs
-# against a 5 s bound.
-TESTS ?= tests/*_test.sh
-SERIAL ?= tests/sleep_scale_test.sh
-# SLOW: the files that start first, each on a CI shard of its own, named below.
-# CI's SHARD=i/N split gives each SLOW and SERIAL file a shard of its own, so ci.yml's shard count is
-# at least the two lists' length (tests/test_shard_test.sh), and a SLOW file has three times the
-# TEST_FILE_TIMEOUT. A file joins SLOW when the shard it shares runs longer than the
-# SLOW shards do.
-# runner_binary_test is in it so that each SLOW check has a file to check (tests/test_shard_test.sh pins it).
-SLOW ?= tests/runner_binary_test.sh
-JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
-export SWARM_SLEEP_SCALE ?= 0.01
-# The recipe's shell execs the runner, so make's own child is scripts/test.sh and the TERM make passes
-# on when it is killed (select-tests.sh --run execs make) reaches it. Linux's /bin/sh would otherwise
-# stay between them, take that TERM and die, leaving the run going (tests/test_runner_test.sh).
+# Run every package's Go tests, as CI's test and go-checks do between them. It takes many minutes, so it is
+# for a person: an agent runs go test over the packages it changed. TESTS= named bash tests, and none is left.
 test:
-	@exec env JOBS="$(JOBS)" SERIAL="$(SERIAL)" SLOW="$(SLOW)" bash scripts/test.sh $(TESTS)
+ifneq ($(TESTS),)
+	@echo "make test takes no TESTS: run go test ./<package> -run <Test>" >&2; exit 2
+else
+	go test -timeout 30m ./...
+endif
 
 # Fail when gofmt would change a .go file, naming each, then run go vet. CI's go-checks runs both, and the
 # test of the shell in bin/ and hooks/ (internal/layers/starter_text_test.go).

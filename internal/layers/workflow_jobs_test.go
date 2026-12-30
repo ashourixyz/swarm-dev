@@ -154,7 +154,7 @@ func TestWorkflowShardLists(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"go-checks-shard", "macos-shard", "test-shard"} {
+	for _, name := range []string{"go-checks-shard", "macos-shard"} {
 		if !slices.Contains(sharded, name) {
 			t.Errorf("the reader finds no shard list in %s", name)
 		}
@@ -201,23 +201,12 @@ func TestWorkflowShardSteps(t *testing.T) {
 // If a workflow's required check stopped needing one of the other jobs, passed on one that failed, was
 // cancelled or was skipped, or changed when it runs, this goes red.
 func TestWorkflowRequiredChecks(t *testing.T) {
-	for _, c := range []struct {
-		file, job string
-		alone     []string // the workflow's jobs that are checks of their own, which job does not stand for
-	}{
-		{"ci.yml", "test", []string{"shellcheck", "plugin-validate", "gitleaks"}},
-		{"go.yml", "go-checks", nil},
-		{"macos.yml", "macos-tests", nil},
+	for _, c := range []struct{ file, job string }{
+		{"go.yml", "go-checks"},
+		{"macos.yml", "macos-tests"},
 	} {
 		t.Run(c.job, func(t *testing.T) {
-			jobs := jobsRead(t, c.file)
-			for _, name := range c.alone {
-				if _, ok := jobs[name]; !ok {
-					t.Errorf("%s: has no job %s", c.file, name)
-				}
-				delete(jobs, name)
-			}
-			for _, fault := range jobsRequiredFaults(jobs, c.job) {
+			for _, fault := range jobsRequiredFaults(jobsRead(t, c.file), c.job) {
 				t.Errorf("%s: %s %s", c.file, c.job, fault)
 			}
 		})
@@ -279,4 +268,83 @@ func jobsRequiredFaults(jobs map[string]jobsJob, name string) []string {
 	}
 	slices.Sort(faults)
 	return faults
+}
+
+// jobsGo is a go that runs the real one, but for go test: that it logs to $JOBS_LOG, an argument a line, and
+// fails, as it does when a test fails.
+const jobsGo = `#!/bin/sh
+[ "$1" = test ] || exec "$JOBS_GO" "$@"
+shift
+printf '%s\n' "$@" >> "$JOBS_LOG"
+exit 1
+`
+
+// If a package's tests ran in neither ci.yml's test nor go.yml's go-checks-shard, in both, or in a step that
+// passes when they fail, or if test could be skipped, a red test would leave the required checks green: this
+// goes red.
+func TestEveryPackageIsTested(t *testing.T) {
+	test := jobsRead(t, "ci.yml")["test"]
+	for _, key := range []string{"if", "needs"} {
+		if value, ok := jobsHead(test, key); ok {
+			t.Errorf("ci.yml: test has %s: %s; want none, as GitHub counts a skipped job as passed", key, value)
+		}
+	}
+	got := slices.Concat(jobsTested(t, "ci.yml test", test), jobsTested(t, "go.yml go-checks-shard", jobsRead(t, "go.yml")["go-checks-shard"]))
+	slices.Sort(got)
+	if want := jobsPackages(t, "./..."); !slices.Equal(got, want) {
+		t.Errorf("the two jobs test %d packages:\n%s\nwant each of these %d once:\n%s",
+			len(got), strings.Join(got, "\n"), len(want), strings.Join(want, "\n"))
+	}
+}
+
+// jobsTested is every package the go test steps of a job run. It runs each step's command over jobsGo.
+func jobsTested(t *testing.T, at string, job jobsJob) []string {
+	t.Helper()
+	root, _ := moduleRoot(t)
+	program, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+	gateStepsWrite(t, filepath.Join(bin, "go"), jobsGo)
+	for _, step := range job.steps {
+		run := jobsField(step, "run")
+		if !strings.Contains(run, "go test") {
+			continue
+		}
+		cmd := exec.Command("bash", "-e", "-c", run)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "JOBS_GO="+program, "JOBS_LOG="+log)
+		if out, err := cmd.CombinedOutput(); err == nil {
+			t.Errorf("%s: %q passes when go test fails:\n%s", at, run, out)
+		}
+	}
+	var packages []string
+	for arg := range strings.Lines(gateStepsText(t, log)) {
+		arg = strings.TrimSpace(arg)
+		if strings.HasPrefix(arg, "-run") || strings.HasPrefix(arg, "-skip") {
+			t.Errorf("%s: go test is given %s, which leaves tests out", at, arg)
+		}
+		if strings.Contains(arg, "/") { // a package; a flag or its value has no slash
+			packages = append(packages, arg)
+		}
+	}
+	if len(packages) == 0 {
+		t.Fatalf("%s: runs go test over no package", at)
+	}
+	return jobsPackages(t, packages...)
+}
+
+// jobsPackages is what go list prints for patterns, sorted.
+func jobsPackages(t *testing.T, patterns ...string) []string {
+	t.Helper()
+	root, _ := moduleRoot(t)
+	cmd := exec.Command("go", append([]string{"list"}, patterns...)...)
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list %q: %v", patterns, err)
+	}
+	return slices.Sorted(strings.FieldsSeq(string(out)))
 }

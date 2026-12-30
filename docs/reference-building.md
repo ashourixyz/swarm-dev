@@ -1215,13 +1215,6 @@ codex-review then keeps codex's last lines in the `.tail` file, logs `codex=prom
 When codex fails for no limit, timeout or unreachable output, codex-review prints `codex did not review: codex exited <n>` and exits as codex did.
 Whoever runs codex-review treats either line as a skip: no one runs it again, a builder carries on, and the PR says `codex skipped: <why>`.
 
-A codex review reads the diff. In this repository, swarm-dev's own, its `scripts/test.sh` refuses to
-run under codex, and so does its `make test`: when `CODEX_SANDBOX` or `CODEX_THREAD_ID` is set,
-`scripts/test.sh` prints one line and exits 1 before it runs a file or writes `.swarm/test-runs.tsv`,
-and `make test` then exits 2 with make's own error line after it. `init` copies no test runner, so a
-project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
-commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
-
 **Draft PRs.** A builder opens its story PR as a draft (`gh pr create --draft`), so nobody can merge it before its review passes.
 Where the repo does not support draft PRs, it opens the PR without `--draft`.
 With `codex = off` or `builder_codex = off`, the PR opens ready instead: the repo's review bot is then its only second look, and a bot may skip a draft.

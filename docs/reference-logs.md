@@ -137,17 +137,14 @@ The stall rule skips those lines, because none is a sign of life.
 - `reap`: A `reap` line records something swarm-dev killed for running too long.
   Its target is what was killed and its outcome says why.
   `codex-review` writes one when `codex_minutes` runs out, with target `codex-<story>` (`codex-<base>` with no `SWARM_STORY`) and the outcome `timed out after <N> min`.
-  `make test` writes one when a test file runs past `TEST_FILE_TIMEOUT`, with the file as target and the outcome `TIMEOUT after <n>s`, to the events.tsv beside the run's `test-runs.tsv`; a nested run, whose runs log is set empty, writes none.
-  Both take the incidents' tail.
-  `codex-review`'s `slug=` is `SWARM_STORY`, absent when that is unset, and its `role=` that of the agent running it.
+  It takes the incidents' tail.
+  Its `slug=` is `SWARM_STORY`, absent when that is unset, and its `role=` that of the agent running it.
   Its own `codex-review` line carries the same `slug=` and `role=`, and `codex=`, how the run ended: `reviewed` (codex reviewed), `fallback`, `skipped` or `failed` (codex exited non-zero with no limit, timeout or unreachable output); flow's `reviewers` section reads it.
   With `codex = off`, every run says `codex=off`: it started no codex.
   A run says `codex=prompted` when codex asked for approval or input and so reviewed nothing.
   A run that reviewed (`codex=reviewed` or `fallback`) also says `findings=<n>`: how many finding lines (`- [P<0-3>] ...`) the review printed, or `-` when its output could not be read; `wait --lead`'s `unpushed:` line reads `findings=0` as a clean round.
-  `make test` writes `slug=<slug> role=builder` when the run's branch is `story/<slug>`, and neither on any other branch.
-  Its `version=` is the one in the checkout's `.claude-plugin/plugin.json`, left out when that cannot be read.
-  A command that finishes in time writes no `reap` line.
-  Only those two write it.
+  A codex that finishes in time writes no `reap` line.
+  Only `codex-review` writes it.
   A fallback reviewer, or its agent when it writes no findings in time, is killed with no `reap` line, so the count is not every kill.
 - `reconcile`: `reconcile` writes a line per item it moves.
   `reconcile` writes one, target `-` and outcome `pull-failed: <files>`, when changed tracked files stop its pull (§ Merging), once while the same stop lasts, and one with outcome `key-dropped: <file> <key>: <yours> -> <theirs>` for each uncommitted `status` or `prs` its pull replaced.
@@ -1201,7 +1198,7 @@ It reads only the `*.md` files in that one folder, never a subfolder or a sessio
 By default it is Claude Code's memory folder for the project: the projects folder (`CLAUDE_PROJECTS_DIR`, or `projects` under the Claude config folder), then the main checkout's path with each character outside `A-Za-z0-9` turned into `-`, then `memory`.
 An empty folder prints `no memory notes: <dir> holds none`, and a missing one `no memory notes: <dir> does not exist`.
 
-**reaped.** The test files and codex runs that were killed for running too long since the tag, from the `reap` lines in `events.tsv`.
+**reaped.** What was killed for running too long since the tag, from the `reap` lines in `events.tsv`.
 It prints one row for each `reap` line on or after the window's day, in local time: the line's local day, its target and its outcome, then its `slug=` and `role=` fields when it has them.
 Then it prints a count for each target, the most first.
 The last line says that a fallback reviewer killed on its timeout writes no `reap` line, so the list is not every kill.

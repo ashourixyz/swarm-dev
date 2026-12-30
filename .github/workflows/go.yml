@@ -30,9 +30,11 @@ defaults:
 # that never reports blocks its PR.
 # cmd/swarm's tests are most of the time, so go-checks-shard runs them in shards at the same time, and
 # go-checks-main runs every other check once. go-checks, the required one, is green only when both are.
+# Every other package's tests run in ci.yml's test, a required check of its own.
 jobs:
   go-checks-main:
     runs-on: ubuntu-latest
+    timeout-minutes: 35 # as ci.yml's test
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR
@@ -112,10 +114,6 @@ jobs:
       - name: go build
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.gate.outputs.board_only != 'true' }}
         run: go build ./...
-      - name: go test
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.gate.outputs.board_only != 'true' }}
-        # cmd/swarm's tests run in go-checks-shard. go test ends a package at 10 minutes when no -timeout is given.
-        run: go test -timeout 30m $(go list ./... | grep -v '/cmd/swarm$')
       # go test without -v hides a passing test's log, so this prints what each layer check covers.
       # No covers line fails it, so a renamed test cannot print nothing and pass.
       - name: What the Go layer checks cover
@@ -172,6 +170,7 @@ jobs:
   # cmd/swarm/shard_test.go). The shard list is 1 to N, each once (internal/layers/workflow_jobs_test.go).
   go-checks-shard:
     runs-on: ubuntu-latest
+    timeout-minutes: 35 # as ci.yml's test
     strategy:
       fail-fast: false
       matrix:
