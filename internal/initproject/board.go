@@ -29,7 +29,8 @@ const boardBaseName = "Board.base"
 
 // boardBasePast is the sha256 of each Board.base the plugin shipped before the current one (git log --
 // templates/docs/Board.base). When the template changes, add the outgoing version's sha256 here.
-// tests/init_test.sh runs init over every past version in git history, so one left out goes red there.
+// TestTemplatesPastBoardBasesAreKnown (templates_test.go) reads every past version in git history, so one
+// left out goes red there.
 var boardBasePast = []string{
 	"2da305247898d622618058c62cd705560ea90b83ce9b225687e565080f255103",
 	"302798ca551553b5d24d68577a24630f5d31dd7b6b9d006c66981a0810d02d62",
