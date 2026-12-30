@@ -3,7 +3,7 @@ package merge
 // mergesonly.go is base_merges_only (bin/lib/merge.sh): whether a PR's head adds to the head a review
 // passed nothing but git's own clean merges of its base, or merges of it that leave the PR's own diff
 // as it was, so merge --head and review --head may take that head with no new review. The binary's
-// _base-merges-only entry (cmd/swarm/merges_only.go) runs it for bash.
+// merges-only wiring (cmd/swarm/merges_only.go) runs it.
 
 import (
 	"fmt"
