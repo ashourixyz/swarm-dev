@@ -106,14 +106,14 @@ func readsTestRows(rows []Row) string {
 // checks than one page, the heads or checks101 case goes red. If it listed a non-story PR or counted a
 // status context as a check run, the list or heads case does. If it took a list past one page as the
 // whole list, or dropped its budget, the prs101 case does; if it read an answer with no budget as no
-// open PRs, the norate case does. If an age went below 0, every case with story/pull-bounds does.
+// open PRs, the norate case does. If gh's notice on stderr beside an answer failed the read, each does. If an age went below 0, every case with story/pull-bounds does.
 func TestReadsGraphQLGivesTheBashsRows(t *testing.T) {
 	query := strings.TrimSuffix(string(readsTestFile(t, "graphql.query")), "\n")
 	for _, name := range []string{"list", "heads", "checks101", "prs101", "norate"} {
 		t.Run(name, func(t *testing.T) {
 			g := readsTestNew(t)
 			g.cond.never = true
-			g.plain.answer = iface.GhResult{Stdout: readsTestFile(t, "graphql_"+name+".json")}
+			g.plain.answer = iface.GhResult{Stdout: readsTestFile(t, "graphql_"+name+".json"), Stderr: []byte("A new release of gh is available: 2.102.0\n")}
 			got, err := g.r.GraphQL(context.Background(), readsTestRepo, time.Minute)
 			if err != nil {
 				t.Fatal(err)
@@ -147,6 +147,7 @@ func TestReadsGraphQLSaysWhyItFailed(t *testing.T) {
 		{"a signal", iface.GhResult{Exit: -1, Signal: 9}, "gh exited 137"},
 		{"cut at the bound", iface.GhResult{Exit: -1, CutShort: true}, "no answer within 60s"},
 		{"cut to WhyChars", iface.GhResult{Exit: 1, Stderr: []byte(long + "\n")}, strings.Repeat("é", WhyChars)},
+		{"nothing, exit 0", iface.GhResult{}, readsUnreadable},
 		{"not JSON", iface.GhResult{Stdout: []byte("3505 5000 1797422225\n")}, readsUnreadable},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -68,7 +68,8 @@ func TestRowsSinceAndRoles(t *testing.T) {
 
 // TestRowsFiles: a missing events.tsv is no events, while a missing agents.tsv and a session log
 // whose cwd is no string are errors and give no row, where the Python stopped. If the reader stops
-// on a missing events.tsv, or prints the rows it read before a bad log, this goes red.
+// on a missing events.tsv, prints the rows it read before a bad log, or never looks for close's copy of
+// a log that is gone, this goes red.
 func TestRowsFiles(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := rowsReader().Rows(rowsPaths(dir), "0000-00-00", []string{"code"}); !errors.Is(err, os.ErrNotExist) {
@@ -86,5 +87,14 @@ func TestRowsFiles(t *testing.T) {
 	rows, err = rowsReader().Rows(rowsPaths(dir), "0000-00-00", []string{"code"})
 	if !errors.Is(err, ErrCwdNotText) || rows != nil {
 		t.Errorf("Rows over a log whose cwd is a number = %q, %v; want no row and ErrCwdNotText", rows, err)
+	}
+	// The copy is not gzip, so it gives no usage: its row costs 0.00 where no log at all gives no cost.
+	rowsWrite(t, dir, map[string]string{
+		"agents.tsv":                       "2026-11-01\tcode\tx\tclaude\topus\thigh\ts2\n",
+		"archive/2026-11-01-x-s2.jsonl.gz": "not gzip\n",
+	})
+	rows, err = rowsReader().Rows(rowsPaths(dir), "0000-00-00", []string{"code"})
+	if err != nil || len(rows) != 1 || !strings.HasPrefix(rows[0], "2026-11-01\tx\tcode\topus\thigh\t0.00\t0\t") {
+		t.Errorf("Rows with only close's copy of the log = %q, %v; want one row that costs 0.00", rows, err)
 	}
 }

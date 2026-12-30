@@ -60,7 +60,7 @@ func overlap(name string, a, b Entry) tcase {
 	return tcase{Name: name, Op: "overlap", A: []string{a.Repo, a.File, a.Part}, B: []string{b.Repo, b.File, b.Part}}
 }
 
-// item is a story file as tests/board_state_test.sh's item writes it.
+// item is a story file: its front matter lines, then its slug as the heading.
 func item(slug string, lines ...string) string {
 	return "---\n" + strings.Join(lines, "\n") + "\n---\n\n# " + slug + "\n"
 }

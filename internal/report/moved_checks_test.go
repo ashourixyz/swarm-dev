@@ -11,8 +11,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// The checks of tests/model_fit_test.sh and tests/log_finding_test.sh whose values no command prints,
-// moved here with the strings they want as they were.
+// The checks of the bash tests of model fit (now TestFlowModelFit, internal/sections) and of
+// tests/log_finding_test.sh whose values no command prints, moved here with the strings they want as
+// they were.
 
 // movedChecksRows is what a findings read at width gives for lines, with codex the one reviewer
 // log-finding takes.
@@ -30,9 +31,9 @@ func movedChecksRows(t *testing.T, width int, lines ...string) [][]string {
 	return rows
 }
 
-// From model_fit_test.sh: "a mergedAt that does not parse, or has no offset, is skipped and counted on
-// stderr". If ReworkOf took a mergedAt with no offset as UTC, #2 would fix #1 or be fixed by #3; if it
-// dropped the bad ones unsaid, the line would go.
+// Beside TestFlowModelFit (internal/sections): "a mergedAt that does not parse, or has no offset, is
+// skipped and counted on stderr". If ReworkOf took a mergedAt with no offset as UTC, #2 would fix #1 or
+// be fixed by #3; if it dropped the bad ones unsaid, the line would go.
 func TestMovedChecksBadMergedAt(t *testing.T) {
 	got, line := ReworkOf([]MergedPR{
 		{Key: "o/r#1", MergedAt: "garbage"},

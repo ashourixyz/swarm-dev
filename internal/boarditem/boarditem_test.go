@@ -423,6 +423,44 @@ func TestHLDOnBaseUnread(t *testing.T) {
 	}
 }
 
+// boardItemBounds is the real git, keeping each call's first word and failing the test on one whose bound
+// is not the Board's.
+type boardItemBounds struct {
+	git.Repo
+	t   *testing.T
+	ran map[string]bool
+}
+
+func (r boardItemBounds) Run(c iface.GitCall) (iface.GitResult, error) {
+	r.ran[c.Args[0]] = true
+	if c.Bound != boardItemBound {
+		r.t.Errorf("git %q has the bound %s; want %s", c.Args, c.Bound, boardItemBound)
+	}
+	return r.Repo.Run(c)
+}
+
+// If a git call of a finish or a drop runs with no bound, or with one of its own, a git that hangs holds
+// the command: this goes red. The runs between them make every git call the rules have.
+func TestEachGitCallIsBounded(t *testing.T) {
+	boardItemGitEnv(t)
+	repo := boardItemBounds{t: t, ran: map[string]bool{}}
+	for _, c := range []boardItemCase{
+		{name: "finish an HLD", op: verbFinish, slug: "h", base: map[string]string{"hld/h.md": boardItemHLD, "epics/f.md": boardItemEpicOther}},
+		{name: "finish unstarts an earlier run", op: verbFinish, slug: "h", tree: true, pushed: true, base: map[string]string{"hld/h.md": boardItemDraft}},
+		{name: "drop whose PR does not open", op: verbDrop, slug: "s", reason: "too big", openFails: true, base: map[string]string{"stories/s.md": boardItemEscalated}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.repo = repo
+			boardItemGo(t, boardItemBuild(t, c), c)
+		})
+	}
+	for _, word := range []string{"ls-tree", "show", "rm", "worktree", "branch", "ls-remote", "push"} {
+		if !repo.ran[word] {
+			t.Errorf("no run made a git %s; want one, so its bound is checked", word)
+		}
+	}
+}
+
 // If an epic file that cannot be read counted as no epic of the HLD's, finish would take an HLD with
 // epics left off a board outside the repo at once: this goes red. A folder by an epic's name is one.
 func TestFinishHLDEpicUnread(t *testing.T) {

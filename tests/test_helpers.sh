@@ -40,7 +40,7 @@ export SWARM_REPORT_CACHE_SECONDS=0
 export SWARMDEV_REPORT_BUDGET=off
 # The CI gate's workflow-file cache is off: set empty, which bin/swarm.sh keeps, where unset it would
 # fill in the project's folder. So each test's ci_gate reads its gh stub's workflows afresh; a test of
-# the cache unsets it (tests/wait_pr_expected_test.sh).
+# the cache unsets it (TestMovedWaitPrWorkflowsOnce in cmd/swarm/moved_wait_pr_test.go).
 export SWARM_WORKFLOW_CACHE=
 # The machine-wide poll cache is off: set empty, where unset it would be $HOME/.swarm/poll-cache, so no
 # test's gh read makes a folder under the real home (cmd/swarm/gh_env.go's ghEnvShared).
@@ -234,8 +234,8 @@ stop_test_group() {
 
 # no_rest_note — stdin without the line wait-pr and watch say on stderr when a poll's GraphQL read fails
 # and they read by REST. A test whose gh stub answers no GraphQL
-# takes the REST reads, and compares the rest of what wait-pr or watch print; gh_graphql_polls_test.sh
-# checks the line itself.
+# takes the REST reads, and compares the rest of what wait-pr or watch print; TestMovedWaitPrGraphQL in
+# cmd/swarm/moved_wait_pr_test.go checks the line itself.
 no_rest_note() { grep -v '^swarm: [a-z-]*: the GraphQL read of .*, so polls read it by REST until one succeeds$' || true; }
 
 # stub_main_go <word> — the source of a cmd/swarm/main.go that stands in for the swarm binary in a test's
