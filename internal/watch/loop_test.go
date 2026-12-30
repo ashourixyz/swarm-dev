@@ -19,11 +19,12 @@ import (
 )
 
 // Each want here is what bash's watch_prs printed, said on stderr, wrote to watch-seen and events.tsv
-// and slept, on the same list, rows and reads: its cases (finished, conflict,
-// stall, queued, opened, epic_done, red_head, rest and list_failed) and a project with a waiting agent
-// over four runs, run on the bash with a sleep that logs its argument; the pauses and the budget wait are tests/gh_rate_backoff_test.sh's, and the
-// merged line tests/watch_test.sh's. The fakes stand in for gh, herdr and the bash helpers other
-// stories port: the loop gets only what the bash's reads gave.
+// and slept, on the same list, rows and reads: tests/diff_fixtures_watch.sh's fixtures (finished,
+// conflict, stall, queued, opened, epic_done, red_head, rest and list_failed) and
+// diff_fixtures_watch_waiting.sh's project over four runs, run on the bash with a sleep that logs its
+// argument (see the PR); the pauses and the budget wait are tests/gh_rate_backoff_test.sh's, and the
+// merged line is what a deleted bash test pinned. The fakes stand in for gh, herdr and the bash helpers
+// other stories port: the loop gets only what the bash's reads gave.
 
 // loopTestSha is the fixtures' head, WF_H.
 const loopTestSha = "1234567890abcdef1234567890abcdef12345678"
@@ -322,6 +323,19 @@ func TestLoopSaysEachLineInOnePoll(t *testing.T) {
 			loopTestHas(t, string(ev), "\t"+c.events+"\n")
 		})
 	}
+}
+
+// An events.tsv that cannot be written (a folder in its place) costs an opened PR only its pr-opened
+// event: if the loop ended with the append's error, a conductor would lose the PR's line or its watch.
+func TestLoopSaysOpenedWithEventsUnwritable(t *testing.T) {
+	g := loopTestNew(t)
+	g.epic()
+	g.workFor = true
+	g.reads.gql = []GraphQLList{loopTestGQL(loopTestRow(Mergeable, 1, 1))}
+	loopTestOK(t, os.MkdirAll(filepath.Join(g.dir, events.LogFile), 0o755))
+	loopTestOK(t, g.run())
+	loopTestIs(t, "o/svc #2 story/y opened\n", g.out.String())
+	loopTestNone(t, g.sleeps, "a poll that said a line paused")
 }
 
 // A story built in another repo is never red-scanned on a PR of the same branch here.

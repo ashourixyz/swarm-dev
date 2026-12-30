@@ -9,8 +9,7 @@ import (
 )
 
 func init() {
-	// CI's board-only gate (scripts/board-only.sh) runs ci_gate with no project, so the entry needs
-	// no frame.
+	// ci_gate reads no project, so the entry needs no frame.
 	register("_ci-gate", entry{run: ciGate})
 }
 

@@ -14,11 +14,14 @@ import (
 const closeRecordsLongName = "abcdefghijklmnopqrstuvwxyz0123456"
 
 // closeRecordsAgents is agents.tsv: two builders (one under its cut name), a review agent under the cut of
-// its 35-character name, and a 7-field line with the session runArchive copies.
+// its 35-character name, a 7-field line with the session runArchive copies, and two builders whose slugs
+// read as a retired name and as a review agent's.
 const closeRecordsAgents = "2026-12-02\tcode-opus\tstory-a\tclaude\n" +
 	"2026-12-02\tcode-opus\tabcdefghijklmnopqrstuvwxyz012345\tclaude\n" +
 	"2026-12-02\treview\treview-a-review-name-past-the-li\tcodex\n" +
-	"2026-12-18\tcode-opus\tstory-b\tclaude\topus\thigh\tsess-b\n"
+	"2026-12-18\tcode-opus\tstory-b\tclaude\topus\thigh\tsess-b\n" +
+	"2026-12-02\tcode-opus\tmark-done\tclaude\n" +
+	"2026-12-02\tcode-opus\treview-event-fields\tclaude\n"
 
 // closeRecordsTree is one project's files under a temp root, and the frame over them.
 type closeRecordsTree struct {
@@ -93,7 +96,8 @@ func TestRunPaneClosed(t *testing.T) {
 }
 
 // If _agent-fields stops printing a builder's slug and role, takes a slug from a name past AGENT_NAME_MAX,
-// or drops the slug its caller gives, a row goes red.
+// drops the slug its caller gives, or cuts a builder's slug that ends in -done or starts with review-, a row
+// goes red.
 func TestRunAgentFields(t *testing.T) {
 	tr := closeRecordsNew(t)
 	for _, c := range []struct {
@@ -103,6 +107,8 @@ func TestRunAgentFields(t *testing.T) {
 		{[]string{"story-a"}, "slug=story-a role=code-opus\n"},
 		{[]string{closeRecordsLongName}, "role=code-opus\n"},
 		{[]string{closeRecordsLongName, closeRecordsLongName}, "slug=" + closeRecordsLongName + " role=code-opus\n"},
+		{[]string{"mark-done"}, "slug=mark-done role=code-opus\n"},
+		{[]string{"review-event-fields"}, "slug=review-event-fields role=code-opus\n"},
 	} {
 		if code, out, errs := tr.run(runAgentFields, c.args...); code != 0 || out != c.want || errs != "" {
 			t.Errorf("_agent-fields %v: code %d, stdout %q, stderr %q; want 0 and %q", c.args, code, out, errs, c.want)
