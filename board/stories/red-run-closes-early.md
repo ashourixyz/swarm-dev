@@ -3,7 +3,7 @@ kind: code
 status: ready
 fix: true
 depends_on: []
-touches: [internal/review/redruns.go, internal/review/redruns_test.go, cmd/swarm/red_runs.go, cmd/swarm/red_runs_test.go, internal/brief/review_handoff.go, internal/brief/review_handoff_test.go, internal/brief:builder's red run line, docs/reference-review-before-closing.md:red runs, docs/reference-building.md:red runs]
+touches: [internal/review/redruns.go, internal/review/redruns_test.go, cmd/swarm/red_runs.go, cmd/swarm/red_runs_test.go, internal/brief/review_handoff.go, internal/brief/review_handoff_test.go, internal/brief/rules.go:MutationRule, internal/brief/rules_test.go, internal/brief/review_gates.go:round start, docs/reference-review-before-closing.md:red runs, docs/reference-building.md:red runs]
 estimate_lines: 150
 ---
 
