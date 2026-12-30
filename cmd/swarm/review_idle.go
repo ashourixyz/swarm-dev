@@ -3,7 +3,7 @@ package main
 // review_idle.go reads what the review-idle: line takes (stalls.ReviewIdleLines): for each story
 // stalls.ReviewCandidates names, its review agent in herdr's list, its agents.tsv role, its session's
 // newest own work and background tasks, and the PR its brief names. swarm.sh stalls prints the line
-// with its other stalls, after stall_minutes; the _review-idle entry prints it alone, for wait --lead's
+// with its other stalls, after stall_minutes; reviewIdleCmd prints it alone, for wait --lead's
 // queue, after the wait its --wait flag gives.
 
 import (
@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/bgtasks"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/config"
@@ -36,21 +35,16 @@ const (
 	claudeDefaultConfig = ".claude"
 )
 
-// reviewIdleWaitFlag is _review-idle's one flag: how many seconds a review agent's session does no own
+// reviewIdleWaitFlag is reviewIdleCmd's one flag: how many seconds a review agent's session does no own
 // work before its line, in place of stall_minutes. The lead queue passes its stop grace.
 const reviewIdleWaitFlag = "--wait"
 
-// exitReviewIdleUnread is _review-idle's exit when herdr's list on stdin does not parse, so wait
+// exitReviewIdleUnread is reviewIdleCmd's exit when herdr's list on stdin does not parse, so wait
 // --lead keeps the review-idle: lines it saw.
 const exitReviewIdleUnread = 2
 
-func init() {
-	// The lead queue's _lead-queue (lead_queue.go) runs it in-process with the poll's herdr list on stdin.
-	register("_review-idle", entry{needsFrame: true, run: func(c *call) int { return reviewIdleCmd(c, herdr.Runner{}) }})
-}
-
-// reviewIdleCmd is the _review-idle entry, `binary_run _review-idle [--wait <seconds>] <<< <herdr agent
-// list>`. It reads only the stories that have a review brief (reviewBoard), and prints
+// reviewIdleCmd takes [--wait <seconds>], with herdr's agent list on stdin, in-process from wait
+// --lead's queue (lead_queue.go). It reads only the stories that have a review brief (reviewBoard), and prints
 // stalls.ReviewIdleLines, one a line, after --wait's seconds of no own work, or stall_minutes with no
 // flag. It reads stdin only when a story is a candidate. It runs once a wait --lead poll, so it starts
 // no git and no bash. It exits 0; exitUsage when its arguments are not the flag and a whole number of
@@ -82,7 +76,7 @@ func reviewIdleCmd(c *call, runner iface.AgentRunner) int {
 	return 0
 }
 
-// reviewIdleWait is the seconds _review-idle's arguments give: 0, so stall_minutes stands, with none;
+// reviewIdleWait is the seconds reviewIdleCmd's arguments give: 0, so stall_minutes stands, with none;
 // the number after --wait, a whole number above 0; else an error that says what they should be.
 func reviewIdleWait(args []string) (int64, error) {
 	if len(args) == 0 {
@@ -128,7 +122,7 @@ func (r stallsRead) reviewBoard(now float64) (stalls.Board, error) {
 
 // reviewIdleFiles sets what ReviewCandidates reads of a story's review files on s: whether its findings
 // file, stop note and review brief are there, and the findings file's and the brief's mtimes, which
-// tell a findings file from an earlier round. swarm.sh stalls and _review-idle both read them so.
+// tell a findings file from an earlier round. swarm.sh stalls and reviewIdleCmd both read them so.
 func (r stallsRead) reviewIdleFiles(s *stalls.Story, slug string) {
 	findings := r.project(".swarm", "reviews", slug+boardFileExt)
 	brief := r.project(".swarm", stepUpBriefsDir, reviewBriefPrefix+slug+boardFileExt)
