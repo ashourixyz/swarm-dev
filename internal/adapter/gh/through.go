@@ -40,7 +40,9 @@ const throughInterrupted = 130
 func (Shim) Through(path string, args []string, files iface.GhFiles) (iface.GhExit, error) {
 	sigs := throughSignals()
 	caught := make(chan os.Signal, len(throughCaught))
-	signal.Notify(caught, sigs...)
+	if len(sigs) > 0 { // Notify with no signals would catch every one
+		signal.Notify(caught, sigs...)
+	}
 	defer signal.Stop(caught)
 	cmd, done, err := throughStart(path, args, files, caught, sigs)
 	if err != nil {

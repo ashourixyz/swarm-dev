@@ -14,6 +14,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -164,15 +165,16 @@ func (w *stackedWire) parents(child, mode string) string {
 	return stacked.Parents(w.rows, child, stacked.ParentsMode(mode))
 }
 
-// builder is builder_state for child (the _builder-state entry's) over the report's one agent list. A
-// list herdr did not give ("", which is no JSON), or a frame the entry cannot use, is unknown, so no
+// builder is builder_state for child (builderStateListed) over the report's one agent list. A list herdr
+// did not give ("", which is no JSON), or a frame it cannot use, which it says on stderr, is unknown, so no
 // line claims its builder is gone.
 func (w *stackedWire) builder(child string) string {
-	out, code := nextEntry(w.c, builderStateCmd, w.list, child, builderStateListFlag, "1")
-	if code != 0 {
+	state, err := builderStateListed(w.c, w.list, child)
+	if err != nil {
+		_, _ = fmt.Fprintln(w.c.stderr, "swarm: _builder-state: "+err.Error())
 		return agentnames.BuilderUnknown
 	}
-	return strings.TrimRight(out, "\n")
+	return state
 }
 
 // left is the time the window has left now, and whether a read may start.

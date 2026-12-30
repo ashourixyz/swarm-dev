@@ -73,7 +73,7 @@ func conductorNoteWorkLeft(c *call, group string) bool {
 	return code == 0
 }
 
-// conductorNoteTell is `_tell --herdr-wait <bound> <name> note <file>` in this process, as bash ran it in
+// conductorNoteTell is a tell of `<name> note <file>`, its herdr calls within bound, in this process, as bash ran it in
 // a background job: stdin on /dev/null, and its die and its event fields its own, never the command's.
 func conductorNoteTell(c *call, name, file string, bound time.Duration) int {
 	t := *c

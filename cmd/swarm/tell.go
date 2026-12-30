@@ -1,6 +1,6 @@
 package main
 
-// The tell and _tell entries: swarm.sh tell, and the _tell form its tests run, through internal/tell,
+// The tell entry: swarm.sh tell, through internal/tell,
 // its Deps filled from the packages that port each of its rules (internal/tells, tellqueue,
 // telldeliver, tellrounds, notes) and, for the rules still in bash, tell-arms' arms through the bridge.
 // reconcile's restack (reconcile_arms.go) run the same tell in
@@ -43,9 +43,8 @@ import (
 )
 
 const (
-	tellUsage      = "usage: swarm.sh tell <slug> <kind> <file>"
-	tellInnerUsage = "usage: swarm.sh _tell [--herdr-wait <secs>] <slug> <kind> <file>"
-	tellWaitFlag   = "--herdr-wait"
+	tellUsage    = "usage: swarm.sh tell <slug> <kind> <file>"
+	tellWaitFlag = "--herdr-wait"
 	// tellNoHerdr is require_herdr's die (bin/lib/agents.sh), word for word.
 	tellNoHerdr = "not running inside a herdr pane (HERDR_ENV != 1)"
 	// tellQueuedVar is a delivery from the queue's `<pane> <from> <token>`, read once and kept from every
@@ -67,7 +66,6 @@ const (
 
 func init() {
 	register("tell", entry{needsFrame: true, run: tellRun})
-	register("_tell", entry{needsFrame: true, run: tellInnerRun})
 }
 
 // tellRun is `tell <slug> <kind> <file>`: require_herdr, then the tell. Run from a background job, it keeps
@@ -83,30 +81,10 @@ func tellRun(c *call) int {
 	return (&tellWire{c: c}).run(c.args)
 }
 
-// tellInnerRun is `_tell [--herdr-wait <secs>] <slug> <kind> <file>`: the tell with no HERDR_ENV check, for
-// the bash callers inside a command's own process, which never ran require_herdr. --herdr-wait bounds the
-// herdr calls bash makes bare. It keeps SIGQUIT ignored with SIGINT, as tellRun does.
-func tellInnerRun(c *call) int {
-	signalsKeepBackground()
-	w := &tellWire{c: c}
-	args := c.args
-	for len(args) > 1 && args[0] == tellWaitFlag {
-		secs, err := strconv.Atoi(args[1])
-		if err != nil || secs < 1 {
-			return c.die(exitUsage, "_tell: --herdr-wait is "+strconv.Quote(args[1])+", not whole seconds of at least 1")
-		}
-		w.wait, args = time.Duration(secs)*time.Second, args[2:]
-	}
-	if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "--") {
-		return c.die(exitUsage, tellInnerUsage)
-	}
-	return w.run(args)
-}
-
 // tellWire is one tell's wiring: what it was given, and what its Deps pass between them.
 type tellWire struct {
 	c      *call
-	wait   time.Duration // --herdr-wait, 0 with none
+	wait   time.Duration // the bound on each herdr call, 0 for tell's own bounds
 	runner herdr.Runner
 	stamp  iface.StampStore // the store, which the queue makes its temp files through
 	state  string           // STATE_DIR, the tab records
@@ -310,7 +288,7 @@ func (w *tellWire) listBound() time.Duration {
 }
 
 // outageStopped is outage_stopped: pane's text, read within WAIT_HERDR_SECONDS, shows its turn ended on a
-// network error and the agents' API answers (leadqueue's OutageKind, as _stuck-kinds reads it).
+// network error and the agents' API answers (leadqueue's OutageKind, as stuckKinds reads it).
 func (w *tellWire) outageStopped(pane string) bool {
 	text, _, _ := w.runner.ReadPane(pane, tellPaneRead)
 	up := func() bool {

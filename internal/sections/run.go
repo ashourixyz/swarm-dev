@@ -10,16 +10,15 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// noSectionExit is the code a marker with no section fails with: the _section entry's usage exit,
-// which a runner that ran the binary for that marker got back.
+// noSectionExit is the code a marker with no section fails with: the binary's usage exit, which a runner
+// that ran the binary for that marker got back.
 const noSectionExit = 2
 
 // panicExit is the code a section that panics fails with: the code the Go runtime exits with on a
-// panic nothing recovers, which a runner that ran the section through the _section entry got back.
+// panic nothing recovers, which a runner that ran the section in a process of its own got back.
 const panicExit = 2
 
-// NoSection is the line the _section entry fails with, after "swarm: ", for a name runner has no
-// section for.
+// NoSection is the line a run fails with, after "swarm: ", for a name runner has no section for.
 func NoSection(runner, name string) string {
 	return "_section: the runner '" + runner + "' has no section '" + name + "'"
 }
@@ -48,7 +47,7 @@ func Markers(store iface.Store, home, runner string) ([]string, error) {
 //   - a section that returns a code other than 0 fails with that code;
 //   - a section that returns ExitReported printed its own error line through Fail, so it fails and Run
 //     prints no line for it;
-//   - a name with no section prints NoSection's line on stderr, as the _section entry does, and fails
+//   - a name with no section prints NoSection's line on stderr, and fails
 //     with noSectionExit;
 //   - a section that panics is recovered: it prints `panic: <value>`, a blank line and the goroutine's
 //     stack on stderr, as the Go runtime prints a panic nothing recovers, and fails with panicExit.

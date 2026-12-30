@@ -603,7 +603,7 @@ its input box. On each read, `wait --lead` takes the agents this project opened 
 herdr list shows idle. For each one it finds the newest `events.tsv` line that gave the agent a
 prompt. That is `story`, `escalate` (a ladder step-up), `step-up`, `restart` or a `tell` of any kind
 but `note` for the builder, `review-agent` for `review-<slug>`, `conduct` for a conductor, and `agent` for an
-agent started by name. The line must end `ok`, or in `_deliver-prompt`'s error after herdr sent the
+agent started by name. The line must end `ok`, or in the delivery's error after herdr sent the
 prompt or may have (`herdr sent it the brief`, `may or may not have the brief`, `herdr's reply to
 the brief could not be read`), which is how a brief that was never taken up ends. A tell that failed before sending
 delivered nothing, and the line before it counts. A start that failed before sending leaves its
@@ -619,7 +619,7 @@ on record, or no log of it, is left alone: Claude Code writes the log before the
 missing one says nothing. Its pane is read again on the next read. A start opens its own session, so
 any turn start in it counts. The line is written only when its command returns, so for a tell any
 turn start later than seven times `PROMPT_TIMEOUT_MS` (7 minutes) before the line counts. A tell
-sends nothing to a working agent (it queues the tell). Each of `_deliver-prompt`'s two tries can wait two `PROMPT_TIMEOUT_MS`, and
+sends nothing to a working agent (it queues the tell). Each of a delivery's two tries can wait two `PROMPT_TIMEOUT_MS`, and
 with `goal` on the findings' `/goal` can wait two more. So a tell sent within 7 minutes of a turn
 start is left alone: the log cannot tell that turn from one the tell started. An agent that took the
 brief has had a turn, so a later, unrelated paste is left alone. A paste in a prompt already
@@ -707,7 +707,7 @@ The kinds and their exits:
   Each resume's text ends with its time, so two resumed turns never read the same.
   Like `api-error`, it comes only while no `swarm.sh wait` naming the agent runs, since that wait resumes it as an API error.
 - `outage`: the turn ended on an `API Error:` line for a network error, such as `ENOTFOUND`, `ECONNRESET`, `ETIMEDOUT`, `Can't reach the API server` or `Request timed out`, and the network answers.
-  The binary's `_stuck-kinds` checks the network by connecting to the agents' API host, once a poll and only when a pane shows such a stop.
+  `wait --lead` checks the network by connecting to the agents' API host, once a poll and only when a pane shows such a stop.
   The host comes from `ANTHROPIC_BASE_URL`, then Bedrock's, Vertex's or Foundry's settings, else `api.anthropic.com`.
   With `HTTPS_PROXY` set, and `NO_PROXY` not naming that host, it connects to the proxy instead.
   While the network does not answer, the same stop reads `api-error`, since a resume then would end on the same error.
@@ -1173,7 +1173,7 @@ The `.unsent` marker works like this:
   since the brief went out. That read is made once per Enter. As before an Enter, the process list
   is read again first, and nothing is written while a `swarm.sh` command is delivering to the agent
   or when `events.tsv` gained a line during the read, since that line may be a newer delivery. An agent started by name with
-  `swarm.sh agent` gets the resend but no marker: no command starts it again. `_deliver-prompt` never
+  `swarm.sh agent` gets the resend but no marker: no command starts it again. The delivery never
   writes it, since it has returned before the resend. A tell's marker takes the role of the
   agent's last start line (`story`, `review-agent` or `conduct`), or, with none, of the name it was
   told by: `conduct-<epic>` or the backlog's conductor is a conductor, `review-<slug>` a review agent,

@@ -18,7 +18,7 @@ import (
 // run of python3 3.14.7 (2026-12-07; the PR that added them has the run), so the test outlives the
 // .py and starts no python3:
 //
-//	project            tests/dataset_test.sh's project, run through swarm.sh dataset
+//	project            a project of merged stories planned in one board PR, run through swarm.sh dataset
 //	extras             costs that are not whole, a non-ASCII story, estimates that are not numbers, a
 //	                   last run's bad, falsey and nested lines, step-ups, planners and build days
 //	zone               a build with no start, its day read in a zone four hours behind UTC

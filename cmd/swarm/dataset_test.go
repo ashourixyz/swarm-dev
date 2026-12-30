@@ -5,9 +5,10 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
 // dsTestWrite writes data to path, making its folder.
@@ -35,43 +36,13 @@ func dsTestGzip(t *testing.T, data string) string {
 	return b.String()
 }
 
-// If _dataset runs with the wrong number of arguments, runs on with SWARM_ROWS unset (where
-// dataset.py raised KeyError), or exits 0 there, this goes red.
-func TestDatasetEntryEdges(t *testing.T) {
-	dir := t.TempDir()
-	out := filepath.Join(dir, "dataset.jsonl")
-	for _, n := range []int{0, 6, 8} {
-		got := runFixture(t, handoff(), "", append([]string{"_dataset"}, make([]string, n)...)...)
-		// Written out here, not taken from dataset.go, so a change there goes red.
-		line := "swarm: _dataset takes <board> <agents> <events> <findings> <projects> <archive> <out>, and was given " +
-			strconv.Itoa(n) + " argument(s)\n"
-		if got.code != exitUsage || got.stdout != "" || got.stderr != line {
-			t.Errorf("_dataset with %d arguments: code %d, stdout %q, stderr %q; want %d, nothing, %q", n,
-				got.code, got.stdout, got.stderr, exitUsage, line)
-		}
-	}
-	t.Setenv("SWARM_PRS", "")
-	if err := os.Unsetenv("SWARM_ROWS"); err != nil {
-		t.Fatal(err)
-	}
-	got := runFixture(t, handoff(), "", "_dataset", dir, dir, dir, dir+"/.swarm/findings.tsv", dir, dir, out)
-	if want := "swarm: _dataset: SWARM_ROWS is not set\n"; got.code != datasetFailed || got.stdout != "" || got.stderr != want {
-		t.Errorf("_dataset with SWARM_ROWS unset: code %d, stdout %q, stderr %q; want %d, nothing, %q",
-			got.code, got.stdout, got.stderr, datasetFailed, want)
-	}
-	if _, err := os.Stat(out); err == nil {
-		t.Errorf("_dataset with SWARM_ROWS unset wrote %s", out)
-	}
-}
-
-// TestDatasetEntryArgs runs _dataset over two stories of a project with no git, so each argument
+// TestDatasetWriterPaths runs datasetWriter over two stories of a project with no git, so each path
 // shows in the file: the board's story text (<board>), the planner model of a lead in agents.tsv
 // (<agents>) whose log is in <projects> for one epic and only in <archive> for the other, an
 // escalation (<events>), a touches entry whose repo: is the project folder two above <findings>,
-// and a last run's line (<out>). SWARM_PRS's two stories and SWARM_ROWS' builds give each its PR,
-// cost and model. If the entry hands a reader the wrong argument, or reads the wrong variable, a
-// value goes missing and this goes red.
-func TestDatasetEntryArgs(t *testing.T) {
+// and a last run's line (<out>). The PR lines' two stories and the rows' builds give each its PR,
+// cost and model. If datasetWriter hands a reader the wrong path, a value goes missing and this goes red.
+func TestDatasetWriterPaths(t *testing.T) {
 	dir := t.TempDir()
 	proj, board := filepath.Join(dir, "proj"), filepath.Join(dir, "proj", "docs")
 	out := filepath.Join(proj, ".swarm", "dataset.jsonl")
@@ -85,16 +56,18 @@ func TestDatasetEntryArgs(t *testing.T) {
 	dsTestWrite(t, filepath.Join(dir, "archive", "lead-l2.jsonl.gz"), dsTestGzip(t, "{\"message\":\"write .swarm/e2/lead.json\"}\n"))
 	dsTestWrite(t, filepath.Join(dir, "events.tsv"), "2026-09-02T10:00:00Z\tescalate\tb\tw:1\tok (attempt 2)\n")
 	dsTestWrite(t, out, "{\"slug\": \"old\", \"results\": {\"merged_at\": \"2026-08-01T00:00:00Z\"}}\n")
-	t.Setenv("SWARM_ROWS", "date\tslug\tmodel\tcost_usd\ttells_findings\tfindings_fixed\tpr\tstarted\n"+
-		"2026-09-02\ta\topus\t1.25\t1\t0\thttps://github.com/o/r/pull/1\t2026-09-02T10:00:00Z\n"+
-		"2026-09-02\tb\tsonnet\t0.5\t0\t0\thttps://github.com/o/r/pull/2\t2026-09-02T09:00:00Z\n")
-	t.Setenv("SWARM_PRS", "a\t\thttps://github.com/o/r/pull/1\t2026-09-02T12:00:00Z\t\t\n"+
-		"b\t\thttps://github.com/o/r/pull/2\t2026-09-02T11:00:00Z\t\t\n")
-	got := runFixture(t, handoff(), "", "_dataset", board, filepath.Join(dir, "agents.tsv"), filepath.Join(dir, "events.tsv"),
-		filepath.Join(proj, ".swarm", "findings.tsv"), filepath.Join(dir, "projects"), filepath.Join(dir, "archive"), out)
+	rows := "date\tslug\tmodel\tcost_usd\ttells_findings\tfindings_fixed\tpr\tstarted\n" +
+		"2026-09-02\ta\topus\t1.25\t1\t0\thttps://github.com/o/r/pull/1\t2026-09-02T10:00:00Z\n" +
+		"2026-09-02\tb\tsonnet\t0.5\t0\t0\thttps://github.com/o/r/pull/2\t2026-09-02T09:00:00Z\n"
+	prs := "a\t\thttps://github.com/o/r/pull/1\t2026-09-02T12:00:00Z\t\t\n" +
+		"b\t\thttps://github.com/o/r/pull/2\t2026-09-02T11:00:00Z\t\t\n"
+	var stdout, stderr strings.Builder
+	paths := [datasetArgs]string{board, filepath.Join(dir, "agents.tsv"), filepath.Join(dir, "events.tsv"),
+		filepath.Join(proj, ".swarm", "findings.tsv"), filepath.Join(dir, "projects"), filepath.Join(dir, "archive"), out}
+	runErr := datasetWriter(&call{stdout: &stdout, stderr: &stderr, store: store.Files{}}, paths).Run(rows, prs)
 	wantOut := "wrote 3 stories to " + out + " (1 kept from the last run)\n"
-	if got.code != 0 || got.stdout != wantOut {
-		t.Fatalf("_dataset: code %d, stdout %q, stderr %q; want 0 and %q", got.code, got.stdout, got.stderr, wantOut)
+	if runErr != nil || stdout.String() != wantOut {
+		t.Fatalf("datasetWriter: %v, stdout %q, stderr %q; want %q", runErr, stdout.String(), stderr.String(), wantOut)
 	}
 	data, err := os.ReadFile(out)
 	if err != nil {

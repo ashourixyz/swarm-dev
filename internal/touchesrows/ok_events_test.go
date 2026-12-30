@@ -30,7 +30,7 @@ func okEventsRead(t *testing.T, text string) map[EventKey][]float64 {
 
 // If OkEvents reads a line's outcome with its key=value tail, a copy of the fixture with a tail on
 // every row loses its bare ok lines. If it takes only a bare ok, the hold and report lines, whose
-// outcomes are ok (...), go. tests/events_tail_flow_test.sh ran both checks over the Python copy.
+// outcomes are ok (...), go.
 func TestOkEventsFixture(t *testing.T) {
 	data, err := os.ReadFile(okEventsFixture)
 	if err != nil {

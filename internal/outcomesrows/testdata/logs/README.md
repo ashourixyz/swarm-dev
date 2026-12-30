@@ -10,7 +10,7 @@
 The logs:
 
 - tests/outcomes_test.sh's sessions: its first scene's three, the retry, the shared PR named 2000 times and the build with no PR. Its two damaged copies are here too: one is not gzip at all, and one is cut to its first 20 bytes.
-- tests/subagent_cost_test.sh's fixtures: subagent turns in the builder's own log, a `subagents/` folder beside it, and close's copy.
+- Subagents: subagent turns in the builder's own log, a `subagents/` folder beside it, and close's copy.
 - Pulls named 1, 2, then 1 again, so the order of last mention differs from the first's.
 - cwds: one under a -wt folder further up only, first ones that are skipped, trailing and doubled slashes, none at all and `/`.
 - Timestamps in other forms, a fraction, and digits that are not ASCII.

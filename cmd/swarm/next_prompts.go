@@ -54,7 +54,7 @@ func (w *nextWire) prompts() []string {
 	return next.PromptLines(in)
 }
 
-// promptsWork is the epoch second of the newest own work in session's main log, as _stuck-rows reads
+// promptsWork is the epoch second of the newest own work in session's main log, as stuckRows reads
 // it, and false with no log, no such entry or a read that failed.
 func (w *nextWire) promptsWork(session string) (int64, bool) {
 	path := report.Logs{Store: w.c.store}.SessionLog(w.c.frame.claudeProjects, session, "")

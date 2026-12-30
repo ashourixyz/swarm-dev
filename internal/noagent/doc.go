@@ -4,5 +4,5 @@
 // Each reads the log once through the store, and a missing log is a log with no rows.
 // cmd/swarm/no_agent.go runs it, as the binary's _no-agent-lines, _no-agent-granted and
 // _review-restart-try, and its Exit for _unsent-lines; cmd/swarm/prompt_lines.go runs Exit and the
-// resend readers, as _prompt-lines and _resend-busy.
+// resend readers, for the prompt: lines and as _resend-busy.
 package noagent

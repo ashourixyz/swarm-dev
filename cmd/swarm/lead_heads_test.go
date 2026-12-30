@@ -278,7 +278,7 @@ func TestLeadHeadsPassHoldsAnOpenBotThread(t *testing.T) {
 }
 
 // If leadHeadsPRThreads stopped reading the threads of a reviewed, green, mergeable story PR in LEAD_PRS,
-// or wrote them anywhere but the file _pr-lines reads, that PR's unmerged: line would never say to
+// or wrote them anywhere but the file leadLinesPRsFor reads, that PR's unmerged: line would never say to
 // merge it, or never hold for its open thread, and this goes red.
 func TestLeadPRThreadsEntry(t *testing.T) {
 	w := leadHeadsTestNew(t)

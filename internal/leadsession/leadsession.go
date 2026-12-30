@@ -1,7 +1,6 @@
 // Package leadsession tells the lead's session from any other, as bash's lead_project did. The lead's
 // workspace label (cmd/swarm/lead_rename.go), an agent start's pane (internal/nextpane's LeadStarts),
-// lead-stop.sh's _lead-stop and user-caught-reminder.sh's _user-caught-reminder call it in-process, and the
-// binary's _lead-project entry prints its answer.
+// lead-stop.sh's _lead-stop and user-caught-reminder.sh's _user-caught-reminder call it in-process.
 package leadsession
 
 import (
@@ -25,7 +24,7 @@ const PluginHooks = "/hooks/hooks.json"
 const leadsessionGitBound = 10 * time.Second
 
 // Session is what the lead is told apart by. The caller fills Agent, GhCaller and Project from the
-// environment, or as _lead-project's arguments give them, so this package reads none of it.
+// environment, so this package reads none of it.
 type Session struct {
 	Dir      string // the folder the session runs in: SessionDir's, or the caller's cwd
 	Agent    string // a Claude agent's name (a Claude agent and a `claude -p` it runs have one); empty in the lead's

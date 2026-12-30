@@ -1,5 +1,5 @@
-// Package herdrwait waits on herdr's event stream for one pane's agent: the rules of the binary's
-// _herdr-events entry, which bash's herdr_events (bin/lib/agents.sh) runs.
+// Package herdrwait waits on herdr's event stream for one pane's agent: the rules of
+// bash's herdr_events (bin/lib/agents.sh), which swarm.sh wait (cmd/swarm/wait.go) runs.
 //
 // Wait subscribes (events.subscribe) to the pane's pane.agent_status_changed and to pane.closed and
 // pane.exited, then reads its agent (agent.get), so a state it already holds counts. It gives the

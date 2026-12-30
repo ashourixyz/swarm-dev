@@ -1,9 +1,8 @@
 package main
 
-// lead_lines.go holds three entries from bash's lead queue (bin/lib/lifecycle.sh): _pr-lines is
-// pr_lines, the conflict: and unmerged: lines of the open story PRs; _story-pr-rows is story_pr_rows,
-// the rows the stuck: lines read; and _main-red-lines is main_red_lines, one main-red: line per red
-// base. The lead queue's _lead-queue (lead_queue.go) runs _pr-lines and _main-red-lines in-process.
+// lead_lines.go holds two of the lead queue's runs, from bash's lifecycle.sh: leadLinesPRsFor is
+// pr_lines, the conflict: and unmerged: lines of the open story PRs, and leadLinesMainRed is
+// main_red_lines, one main-red: line per red base. The lead queue (lead_queue.go) runs both in-process.
 // Their rules are internal/prqueue's (prs.go and mainred.go). This file hands each its reads:
 //   - the board's stories through next's wiring (next.go), each one's status, kind, kept and repo as
 //     get_fm reads them (leadLinesStories);
@@ -30,14 +29,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 )
 
-// The entries.
+// The names the runs' lines on stderr start with.
 const (
 	leadLinesPRsEntry     = "_pr-lines"
-	leadLinesRowsEntry    = "_story-pr-rows"
 	leadLinesMainRedEntry = "_main-red-lines"
 )
 
-// The lead's folder under the project (bash's LEAD_DIR), and its files the entries read.
+// The lead's folder under the project (bash's LEAD_DIR), and its files the runs read.
 const (
 	leadLinesDir       = "/.swarm/lead/"
 	leadLinesPRsFile   = "prs"   // LEAD_PRS: the open story PRs the last heads pass read
@@ -57,21 +55,11 @@ const (
 // leadLinesCR is the carriage return stories_fm cut from the end of each value.
 const leadLinesCR = "\r"
 
-func init() {
-	register(leadLinesPRsEntry, entry{needsFrame: true, run: leadLinesPRs})
-	register(leadLinesRowsEntry, entry{needsFrame: true, run: leadLinesRows})
-	register(leadLinesMainRedEntry, entry{needsFrame: true, run: leadLinesMainRed})
-}
-
-// leadLinesPRs is the _pr-lines entry: `_pr-lines [<PR URL>...]`, the URLs the stuck: lines named this poll
-// (bash's STUCK_PRS). It prints prqueue.PRLines' lines and exits 0, or exits 1 with one line when the
-// setup fails or queue_minutes is not a whole number. Run alone it names no
-// unsettled conflict, so each CONFLICTING PR gets its conflict: line.
-func leadLinesPRs(c *call) int { return leadLinesPRsFor(c, nil) }
-
-// leadLinesPRsFor is the _pr-lines entry with unsettled as PRLines' Unsettled: the CONFLICTING PRs whose
-// conflict no earlier heads pass read, which keep LEAD_SEEN's conflict: line and get no new one. The
-// lead queue runs it in-process with the set the stuck wiring gave.
+// leadLinesPRsFor is pr_lines: its arguments are the PR URLs the stuck: lines named this poll (bash's
+// STUCK_PRS), and unsettled is PRLines' Unsettled, the set the stuck wiring gave: the CONFLICTING PRs whose
+// conflict no earlier heads pass read, which keep LEAD_SEEN's conflict: line and get no new one. It prints
+// prqueue.PRLines' lines and exits 0, or exits 1 with one line when the setup fails or queue_minutes is not
+// a whole number.
 func leadLinesPRsFor(c *call, unsettled []string) int {
 	minutes, err := strconv.Atoi(c.frame.setting(queueMinutesKey))
 	if err != nil {
@@ -122,24 +110,7 @@ func leadLinesClosed(c *call, bases, slug, key string) bool {
 	return !own && (open != "" || prqueue.BaseClosed(bases, key))
 }
 
-// leadLinesRows is the _story-pr-rows entry: prqueue.StoryPRRows over LEAD_PRS and the board, one row
-// a line, and exit 0. A LEAD_PRS that cannot be read reads as empty, as PRLines reads it.
-func leadLinesRows(c *call) int {
-	if len(c.args) != 0 {
-		return c.die(exitUsage, leadLinesRowsEntry+" takes no argument, and was given "+strconv.Quote(strings.Join(c.args, " ")))
-	}
-	w, err := newNextWire(c, nextMode{})
-	if err != nil {
-		return c.die(1, leadLinesRowsEntry+": "+err.Error())
-	}
-	defer w.close(false)
-	prs, _ := c.store.ReadFile(c.frame.project + leadLinesDir + leadLinesPRsFile)
-	rows := prqueue.StoryPRRows(leadLinesStories(w), string(prs), c.frame.agentKinds)
-	w.flush()
-	return leadLinesPrint(c, rows)
-}
-
-// leadLinesMainRed is the _main-red-lines entry. Its stdin is main_red's line, then red_mains' rows, as
+// leadLinesMainRed is main_red_lines. Its stdin is main_red's line, then red_mains' rows, as
 // `<<< "$(main_red)"$'\n'"$(red_mains)"` gives them. It prints MainRedLines' lines, with each line's
 // checks made fit to quote (ci_data), and exits 0. A stdin with no line, or an argument, exits exitUsage;
 // a stdin that cannot be read exits 1, with one line.

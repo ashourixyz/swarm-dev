@@ -13,7 +13,7 @@ import (
 // datasetCmdFailed is dataset's exit code on every stop, the usage line too, as bash's die gave.
 const datasetCmdFailed = 1
 
-// datasetCmdWriterPrefix starts the line of a writer that fails, as the _dataset entry's die says it.
+// datasetCmdWriterPrefix starts the line of a writer that fails.
 const datasetCmdWriterPrefix = "_dataset: "
 
 func init() {

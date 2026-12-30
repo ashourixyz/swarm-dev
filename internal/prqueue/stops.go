@@ -4,9 +4,8 @@ package prqueue
 // stop_lines as the bash had them: which review PRs wait on the user's merge (UserMerges), and the stop
 // notes of review agents that the lead hears of (StopLines). StopLines no longer hides a note whose tell
 // reached a running conductor, as stop_lines did: the lead reads that conductor's pane instead
-// (commands/swarm.md's stopped: arm). The binary's _stop-lines entry runs them
-// (cmd/swarm/lead_plans.go), and the lead queue's _lead-queue runs that in-process
-// (cmd/swarm/lead_queue.go).
+// (commands/swarm.md's stopped: arm). cmd/swarm/lead_plans.go runs them for the
+// lead queue (cmd/swarm/lead_queue.go).
 
 import (
 	"path"
@@ -54,7 +53,7 @@ var stopsUserText = regexp.MustCompile(`the user merges it|waits on the user.s m
 // Store reads the board, .swarm/ and the poll's files. Project and Board are PROJECT_DIR and BOARD,
 // each as bash holds it, and front matter is read through them as fm and get_fm read it. EventsLog is
 // events.tsv and Seen is LEAD_SEEN. Merge is the merge setting (CFG_merge). Grace is the stop grace,
-// in seconds, which _stop-lines reads as bash's STOP_GRACE did, and Now the poll's time; a note's age is Now less its mtime, in whole seconds, as perl's
+// in seconds, which cmd/swarm reads as bash's STOP_GRACE did, and Now the poll's time; a note's age is Now less its mtime, in whole seconds, as perl's
 // time and stat give them.
 // Listed says the poll read herdr's agent list (LEAD_AGENTS_OK).
 // The funcs are the reads bash makes across bin/lib:

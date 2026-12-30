@@ -1,9 +1,9 @@
 package main
 
-// lead_agent_lines.go holds three entries from bash's lead queue (bin/lib/lifecycle.sh):
-// _reported-lines is reported_lines, the reported: line of a conductor that wrote its report while its
-// group still has agent work; _sign-blocked-lines is sign_blocked_lines, the sign-blocked: line of the
-// builders whose signing key is locked; and _restack-lines is restack_lines, the restack: line of a
+// lead_agent_lines.go holds three of the lead queue's runs, from bash's lifecycle.sh:
+// leadAgentLinesReportedRun is reported_lines, the reported: line of a conductor that wrote its report while its
+// group still has agent work; leadAgentLinesSignRun is sign_blocked_lines, the sign-blocked: line of the
+// builders whose signing key is locked; and leadAgentLinesRestackRun is restack_lines, the restack: line of a
 // stacked child no builder was told to restack. Their rules are internal/leadagents' (reported.go,
 // sign.go and restack.go). Each entry's reads are a func of its own (leadAgentLinesReported,
 // leadAgentLinesSign and leadAgentLinesRestack) over a nextWire, so the queue's own entry can run them
@@ -12,9 +12,9 @@ package main
 //     the conductors' reports and .swarm/restack through the store;
 //   - agent_work_left's count (internal/next's AgentWorkCount), open_item (internal/graph), fm and
 //     repo_dir (internal/frontmatter and internal/base) and own_panes, all through next's wiring;
-//   - the poll's herdr list on stdin for _sign-blocked-lines, an empty stdin being a poll with no list
-//     (LEAD_AGENTS_OK empty), as _stop-lines reads it: bash's here-string always gives a newline;
-//   - LEAD_PRS_AT, the epoch second the last heads pass started, as _restack-lines' one argument;
+//   - the poll's herdr list on stdin for the sign-blocked: line, an empty stdin being a poll with no list
+//     (LEAD_AGENTS_OK empty), as leadPlansStops reads it: bash's here-string always gives a newline;
+//   - LEAD_PRS_AT, the epoch second the last heads pass started, as the restack: run's one argument;
 //   - git through the git adapter, each read under the bound internal/leadagents gives it.
 //
 // No entry asks bash for anything. A read that fails is a warning on stderr, as the bash's was, and
@@ -34,7 +34,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
 
-// The entries.
+// The names the runs' lines on stderr start with.
 const (
 	leadAgentLinesReportedEntry = "_reported-lines"
 	leadAgentLinesSignEntry     = "_sign-blocked-lines"
@@ -59,13 +59,7 @@ const (
 	leadAgentLinesPaneID = "pane_id"
 )
 
-func init() {
-	register(leadAgentLinesReportedEntry, entry{needsFrame: true, run: leadAgentLinesReportedRun})
-	register(leadAgentLinesSignEntry, entry{needsFrame: true, run: leadAgentLinesSignRun})
-	register(leadAgentLinesRestackEntry, entry{needsFrame: true, run: leadAgentLinesRestackRun})
-}
-
-// leadAgentLinesReportedRun is the _reported-lines entry: leadagents.ReportedLines' lines, and exit 0.
+// leadAgentLinesReportedRun is the reported: run: leadagents.ReportedLines' lines, and exit 0.
 // It exits exitUsage when given an argument, and 1 with one line when its store cannot be set up.
 func leadAgentLinesReportedRun(c *call) int {
 	if len(c.args) != 0 {
@@ -81,7 +75,7 @@ func leadAgentLinesReportedRun(c *call) int {
 	return leadLinesPrint(c, lines)
 }
 
-// leadAgentLinesSignRun is the _sign-blocked-lines entry: leadagents.SignBlockedLines' line, if any,
+// leadAgentLinesSignRun is the sign-blocked: run: leadagents.SignBlockedLines' line, if any,
 // with herdr's list on stdin, and exit 0. It exits exitUsage when given an argument, and 1 with one
 // line when stdin cannot be read or its store cannot be set up.
 func leadAgentLinesSignRun(c *call) int {
@@ -102,7 +96,7 @@ func leadAgentLinesSignRun(c *call) int {
 	return leadLinesPrint(c, lines)
 }
 
-// leadAgentLinesRestackRun is the _restack-lines entry: `_restack-lines <LEAD_PRS_AT>`,
+// leadAgentLinesRestackRun is the restack: run, with the argument `<LEAD_PRS_AT>`:
 // leadagents.RestackLines' lines, and exit 0. Any other number of arguments, or one that is not a
 // whole number, exits exitUsage; a store that cannot be set up exits 1, with one line.
 func leadAgentLinesRestackRun(c *call) int {
