@@ -443,7 +443,7 @@ func answersAsset(o answersObj, at string) (Asset, error) {
 // --- The attestations --------------------------------------------------------------------------
 
 // The path to each attestation's signing certificate in gh attestation verify --format json, as
-// bin/binary.sh's BINARY_ATTESTED_JQ reads it, and the certificate's keys the rules read.
+// bin/binary.sh's binary_attest reads it, and the certificate's keys the rules read.
 const (
 	answersResultKey      = "verificationResult"
 	answersSignatureKey   = "signature"

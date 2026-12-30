@@ -101,7 +101,7 @@ type Deps struct {
 	NoAgent func(agents string) (string, error)
 	// PaneList is `herdr pane list`; an error is a list herdr did not give.
 	PaneList func() (string, error)
-	// Rows is the Agents rows, as the binary's _status-agents prints them, given the two lists. The
+	// Rows is the Agents rows (internal/statusagents), given the two lists. The
 	// reads between (claude agents, the pane checks, the workspace and tab lists) are the wiring's.
 	Rows func(agents, panes string) string
 	// Upgrade is upgrade_status: the Upgrade block, given the agent list.

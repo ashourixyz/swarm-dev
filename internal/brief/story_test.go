@@ -103,6 +103,15 @@ func TestStoryBriefCleanup(t *testing.T) {
 	}
 }
 
+// A builder reads the mutation rule only in its story's brief. If the brief drops the rule or cuts it,
+// this goes red; TestRules holds what the rule says.
+func TestStoryBriefMutationRule(t *testing.T) {
+	_, s, _ := storyFixture(t)
+	if got := storyBrief(t, s); !strings.Contains(got, " "+s.MutationRule()+" ") {
+		t.Errorf("the brief lacks the mutation rule %q:\n%s", s.MutationRule(), got)
+	}
+}
+
 // The story as the brief names it: relative to the worktree when the board is in the repo, src is
 // the project and git tracks the story; else its full path, the worktree's folder named, and a cleanup
 // line that leaves it to the lead. If story_path's test loses a leg, a case goes red.

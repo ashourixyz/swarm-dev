@@ -110,8 +110,8 @@ func tidyCmdDeps(c *call, closers tidy.Closers) (tidy.Deps, error) {
 }
 
 // tidyCmdClosable is tidy_panes' reads: herdr's agent list and pane list, each a die when herdr gives
-// none, then the _tidy-panes pick over them for this project's panes (own_panes), the pane tidy runs
-// in aside. A pick that fails says why on stderr, as _tidy-panes' own die did, and dies with
+// none, then tidyPanes' pick over them for this project's panes (own_panes), the pane tidy runs
+// in aside. A pick that fails says why on stderr, and dies with
 // tidy_panes' line.
 func tidyCmdClosable(c *call, run herdr.Runner, state, me string) ([]tidy.Pane, error) {
 	agents, err := run.Agents(tidyCmdHerdrBound)

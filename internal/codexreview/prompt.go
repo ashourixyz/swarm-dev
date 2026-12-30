@@ -42,8 +42,8 @@ type PromptInput struct {
 	// PR is the story's PR URL, as codex-review was given it; empty lists no declined findings.
 	PR string
 	// Findings is the findings log's bytes (the frame's findings_log). The caller passes nil for a log
-	// that is missing, and for one it cannot read, after its own line on stderr, as bash's _declines
-	// printed one and the prompt went out with no list.
+	// that is missing, and for one it cannot read, after its own line on stderr, so the prompt
+	// goes out with no list.
 	Findings []byte
 }
 

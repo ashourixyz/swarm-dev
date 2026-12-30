@@ -1,6 +1,6 @@
 // Package goalentry holds what bin/lib/goal_entry.py decided, as Go: the kind of the newest goal
 // entry in a builder's session log, which build.sh's send_goal waits on after it types a /goal.
-// cmd/swarm/goal_entry.go's _goal-entry entry runs it in place of the Python.
+// cmd/swarm/send_goal.go runs it in place of the Python.
 //
 // The kinds, as the goal spike (Claude Code 2.1.299) found them: set (a goal_status with sentinel
 // true), continuing (the judge's met false), met (the judge's met true, which is also how a turn bound

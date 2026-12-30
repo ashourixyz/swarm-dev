@@ -15,7 +15,7 @@ import (
 // stdout and stderr, and each gives its exit code.
 
 // reconcileArmsRestack is d, the reads r's rules share, with the rest of what restack.Children needs. The
-// guard's record is `_stack-allow add` and the tell `_tell <child> nudge <file>`, each in this process
+// guard's record is `_stack-allow add` and the tell a nudge of <file> to <child>, each in this process
 // with no stdin and no die line or fields kept, so a refusal ends that one alone and never becomes
 // reconcile's outcome. The record's own line is dropped, as Children says one. A signal does not cut a tell, so one
 // that went is recorded and is not sent again. One that failed after a signal ends the run with no

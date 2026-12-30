@@ -38,7 +38,7 @@ const (
 	closeShared   = "close: %s is herdr's cut of more than one recorded name (%s), so nothing was closed: close by the full name"
 	closeUnread   = "close: the names recorded under %s could not be read"
 	closeRefused  = "close: no pane was closed for %s (see above), and nothing was counted, cleared or kept"
-	// closeHoldUnread is under_lead_hold's die, with the exit _hold --why gives for a log it cannot read.
+	// closeHoldUnread is under_lead_hold's die, with holdFailed for a log it cannot read.
 	closeHoldUnread = "close: the lead's holds in %s could not be read (exit %d), so whether %s is held is not known; nothing was done"
 )
 
@@ -307,7 +307,7 @@ func (w *closeWire) reviewState(writer frontmatter.Writer) func(file, kept strin
 }
 
 // held is under_lead_hold <slug> close: the why of the lead's hold on slug and whether it has one, read
-// from events.tsv as _hold --why reads it. A log that cannot be read, but for a missing one, is close's
+// from events.tsv. A log that cannot be read, but for a missing one, is close's
 // die.
 func (w *closeWire) held(slug string) (string, bool, error) {
 	c := w.c

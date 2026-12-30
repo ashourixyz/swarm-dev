@@ -54,7 +54,7 @@ func TestBox(t *testing.T) {
 	}
 }
 
-// Text that is not UTF-8 is ErrPaneText, which _resend-box dies on.
+// Text that is not UTF-8 is ErrPaneText.
 func TestBoxNotUTF8(t *testing.T) {
 	_, err := Box(store.Files{}, boxQuery(t, ""), passTestPaste+"\xff")
 	if !errors.Is(err, ErrPaneText) {

@@ -992,6 +992,456 @@
      "paused": []
     }
    ]
+  },
+  {
+   "case": "by hand: a builder idle at the round's read but busy by its restart waits one round, and the next goes first",
+   "fresh": [],
+   "reads": [
+    [
+     [
+      "z1",
+      "w1:p1",
+      "code",
+      "old"
+     ],
+     [
+      "z2",
+      "w1:p2",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "restart-z1": [
+     "2",
+     "0"
+    ]
+   },
+   "steps": [
+    {
+     "do": "work",
+     "end": 1100000
+    }
+   ],
+   "versions": {
+    "z1": "0.1.0",
+    "z2": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[hold - ] \n[state z1] idle\n[hold - ] \n[merging z1 w1:p1] \n[restart z1 w1:p1 code 0.2.0 1060000]\n[hold - ] \n[state z2] idle\n[hold - ] \n[merging z2 w1:p2] \n[restart z2 w1:p2 code 0.2.0 1060000]\nmoved: z2: 0.1.0 to 0.2.0\n[nap 5]\n[reread]\n[hold - ] \n[state z1] idle\n[hold - ] \n[merging z1 w1:p1] \n[restart z1 w1:p1 code 0.2.0 1065000]\nmoved: z1: 0.1.0 to 0.2.0\n[list fresh]\n",
+     "code": 0,
+     "summary": "z2: 0.1.0 -> 0.2.0\nz1: 0.1.0 -> 0.2.0\n",
+     "files": [
+      "done-z1=",
+      "done-z2=",
+      "ended="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "by hand: a builder a ready conductor started before the round read it goes before the conductor",
+   "epics": {
+    "c": "e1",
+    "b1": "e1",
+    "b5": "e1"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ]
+    ],
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ],
+     [
+      "b5",
+      "w1:p3",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "ready"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "b5": "0.1.0",
+    "c": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[reread]\n[hold e1 ] \n[state b1] idle\n[hold e1 ] \n[merging b1 w1:p2] \n[restart b1 w1:p2 code 0.2.0 1060000]\nmoved: b1: 0.1.0 to 0.2.0\n[hold e1 ] \n[state b5] idle\n[hold e1 ] \n[merging b5 w1:p3] \n[restart b5 w1:p3 code 0.2.0 1060000]\nmoved: b5: 0.1.0 to 0.2.0\n[pane merging w1:p1] \n[conductor c w1:p1 old 0.2.0 1060000]\nmoved: c: 0.1.0 to 0.2.0\n",
+     "code": 0,
+     "summary": "b1: 0.1.0 -> 0.2.0\nb5: 0.1.0 -> 0.2.0\nc: 0.1.0 -> 0.2.0\n",
+     "files": [
+      "done-b1=",
+      "done-b5=",
+      "done-c=",
+      "hand-c=$H/c",
+      "ready-c="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "by hand: a builder whose session is gone is closed at once, though its review agent is busy",
+   "epics": {
+    "b1": "e1"
+   },
+   "reviewers": {
+    "b1": "r1"
+   },
+   "reads": [
+    [
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "state-b1": [
+     "gone"
+    ],
+    "hold-e1-r1": [
+     "review r1"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[hold e1 ] \n[state b1] gone\n[closed b1 w1:p2]\n",
+     "code": 0,
+     "summary": "",
+     "files": [
+      "closed-b1="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "by hand: a conductor the round's second read reopens is asked in the next round and moved",
+   "epics": {
+    "c": "e1",
+    "d": "e2"
+   },
+   "reopened": [
+    2
+   ],
+   "reads": [
+    [
+     [
+      "d",
+      "w1:p1",
+      "conduct",
+      "old"
+     ]
+    ],
+    [
+     [
+      "d",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "c",
+      "w1:p2",
+      "conduct",
+      "old"
+     ]
+    ],
+    [
+     [
+      "d",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "c",
+      "w1:p2",
+      "conduct",
+      "old"
+     ]
+    ],
+    [
+     [
+      "d",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "c",
+      "w1:p2",
+      "conduct",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "ready"
+    ],
+    "ask-d": [
+     "ready"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    },
+    {
+     "do": "round",
+     "end": 10000000
+    }
+   ],
+   "versions": {
+    "c": "0.1.0",
+    "d": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask d w1:p1 e2 0.2.0] ready\n[reread]\n[pane merging w1:p1] \n[conductor d w1:p1 old 0.2.0 1060000]\nmoved: d: 0.1.0 to 0.2.0\n",
+     "code": 1,
+     "summary": "d: 0.1.0 -> 0.2.0\n",
+     "files": [
+      "done-d=",
+      "hand-d=$H/d",
+      "ready-d="
+     ],
+     "paused": []
+    },
+    {
+     "out": "[reread]\n[ask c w1:p2 e1 0.2.0] ready\n[reread]\n[pane merging w1:p2] \n[conductor c w1:p2 old 0.2.0 1060000]\nmoved: c: 0.1.0 to 0.2.0\n",
+     "code": 0,
+     "summary": "d: 0.1.0 -> 0.2.0\nc: 0.1.0 -> 0.2.0\n",
+     "files": [
+      "done-c=",
+      "done-d=",
+      "hand-c=$H/c",
+      "hand-d=$H/d",
+      "ready-c=",
+      "ready-d="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "by hand: the end: a ready conductor whose session is gone is closed, told nothing and not left",
+   "epics": {
+    "c": "e1",
+    "b1": "e1"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "ready"
+    ],
+    "state-b1": [
+     "busy"
+    ],
+    "state-c": [
+     "gone"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    },
+    {
+     "do": "end"
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "c": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[reread]\n[hold e1 ] \n[state b1] busy\n[hold e1 ] \n",
+     "code": 1,
+     "summary": "",
+     "files": [
+      "hand-c=$H/c",
+      "ready-c="
+     ],
+     "paused": [
+      "c"
+     ]
+    },
+    {
+     "out": "[reread]\n[herdr read]\n[state c] gone\n[conductor gone c w1:p1]\n[hold e1 ] \n",
+     "code": 0,
+     "summary": "b1: left on 0.1.0: still busy at the end of the wait\n",
+     "files": [
+      "closed-c=",
+      "hand-c=$H/c",
+      "left-b1="
+     ],
+     "paused": []
+    }
+   ]
+  },
+  {
+   "case": "by hand: the end: a conductor that was ready and is busy again is told to carry on, not moved",
+   "epics": {
+    "c": "e1",
+    "b1": "e1"
+   },
+   "reads": [
+    [
+     [
+      "c",
+      "w1:p1",
+      "conduct",
+      "old"
+     ],
+     [
+      "b1",
+      "w1:p2",
+      "code",
+      "old"
+     ]
+    ]
+   ],
+   "queues": {
+    "ask-c": [
+     "ready"
+    ],
+    "state-b1": [
+     "busy"
+    ],
+    "state-c": [
+     "busy"
+    ]
+   },
+   "steps": [
+    {
+     "do": "round",
+     "end": 10000000
+    },
+    {
+     "do": "end"
+    }
+   ],
+   "versions": {
+    "b1": "0.1.0",
+    "c": "0.1.0"
+   },
+   "now": 1000000,
+   "nap_ms": 5000,
+   "grace_ms": 45000,
+   "new": "0.2.0",
+   "got": [
+    {
+     "out": "[reread]\n[ask c w1:p1 e1 0.2.0] ready\n[reread]\n[hold e1 ] \n[state b1] busy\n[hold e1 ] \n",
+     "code": 1,
+     "summary": "",
+     "files": [
+      "hand-c=$H/c",
+      "ready-c="
+     ],
+     "paused": [
+      "c"
+     ]
+    },
+    {
+     "out": "[reread]\n[herdr read]\n[state c] busy\n[hold e1 ] \n[idle c w1:p1 1045000]\n[say c w1:p1] swarm.sh upgrade gave up waiting for your handover: ignore its request, and carry on as before, on the version you run.\n",
+     "code": 0,
+     "summary": "b1: left on 0.1.0: still busy at the end of the wait\nc: left on 0.1.0: still busy after its handover at the end of the wait, told to carry on as before\n",
+     "files": [
+      "hand-c=$H/c",
+      "left-b1=",
+      "left-c="
+     ],
+     "paused": []
+    }
+   ]
   }
  ]
 }

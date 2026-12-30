@@ -56,7 +56,7 @@ type oldbuildCase struct {
 
 // oldbuildCases' why, clear and refuse are what bash's old_build_hold and clear_old_build printed over
 // the same fixtures (bin/lib/build.sh at 72397d14, the two functions sourced with bin/swarm.sh's
-// worktree_for, agent_name, json and AGENT_NAME_MAX, list_field running the binary's _agent-field, and
+// worktree_for, agent_name, json and AGENT_NAME_MAX, list_field running the binary's _agent-field of then, and
 // a herdr and gh on PATH that print the case's lists, or exit 1), die's "swarm: " left off. The cases
 // marked Go's own have no bash run: bash bounded nothing, and read an agent list that is not one as no
 // agent.

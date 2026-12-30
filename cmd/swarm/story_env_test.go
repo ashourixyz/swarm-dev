@@ -102,26 +102,6 @@ func storyEnvTestRun(dir, file string) (string, string, int) {
 	return stdout.String(), stderr.String(), code
 }
 
-// TestStoryEnvReservedEntry: `_reserved-env <name>...` prints the first reserved name and exits 1, or
-// prints nothing and exits 0, none given included, as bin/swarm.sh's check of agent_env reads it.
-func TestStoryEnvReservedEntry(t *testing.T) {
-	for _, c := range []struct {
-		args []string
-		out  string
-		code int
-	}{
-		{[]string{"FX_A", "DYLD_X", "LD_Y"}, "DYLD_X\n", 1},
-		{[]string{"CLAUDECODE"}, "CLAUDECODE\n", 1},
-		{[]string{"FX_A", "AWS_BEARER_TOKEN_BEDROCK"}, "", 0},
-		{nil, "", 0},
-	} {
-		got := runFixture(t, handoff(), "", append([]string{"_reserved-env"}, c.args...)...)
-		if got.stdout != c.out || got.code != c.code || got.stderr != "" {
-			t.Errorf("_reserved-env %q: stdout %q, stderr %q, exit %d; want %q, nothing, %d", c.args, got.stdout, got.stderr, got.code, c.out, c.code)
-		}
-	}
-}
-
 // TestStoryEnvAgentNamesEntry: `_agent-env-names` reads agent_env from the frame's settings, prints the
 // names the session has with no newline, and warns on stderr, as agent_env_names did, of each it lacks.
 func TestStoryEnvAgentNamesEntry(t *testing.T) {

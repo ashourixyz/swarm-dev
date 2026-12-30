@@ -21,7 +21,7 @@ const (
 
 func init() {
 	// No bash calls it now: the wait (wait.go), close, tell and the red scan run newLadderStep in process,
-	// and tests/diff_fixtures_ladder.sh runs the entry.
+	// and tests/tell_arms_test.sh and tests/step_lock_mixed_test.sh run the entry.
 	register("_ladder-step", entry{needsFrame: true, run: ladderStepCmd})
 }
 

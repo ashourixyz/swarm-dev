@@ -1,9 +1,9 @@
 package main
 
-// These tests check the wiring of _pr-lines, _story-pr-rows and _main-red-lines: the board read that
+// These tests check the wiring of leadLinesPRsFor and leadLinesMainRed: the board read that
 // stands in for stories_fm, and review_pass and ci_data read in process. The rules themselves are internal/prqueue's, whose
 // tests replay what bash printed; moved_lead_queue_prs_test.go and moved_lead_queue_red_test.go
-// drive the entries through wait --lead.
+// drive them through wait --lead.
 
 import (
 	"bytes"
@@ -109,7 +109,7 @@ func leadLinesTestReview(t *testing.T, root, head string) {
 	}
 }
 
-// If _pr-lines lost its review_pass read, or read a review of another head as a pass, a PR ready to merge would
+// If leadLinesPRsFor lost its review_pass read, or read a review of another head as a pass, a PR ready to merge would
 // get no unmerged: line, or one not reviewed would: this goes red.
 func TestLeadLinesPRs(t *testing.T) {
 	root := t.TempDir()
@@ -117,32 +117,32 @@ func TestLeadLinesPRs(t *testing.T) {
 	conflict := "conflict: c https://github.com/ll-go/r/pull/2, exit: tell its builder to merge the base in\n"
 	want := "unmerged: a https://github.com/ll-go/r/pull/1, exit: swarm.sh merge --head h1 https://github.com/ll-go/r/pull/1\n" + conflict
 	c, out, errs := leadLinesTestCall(root, "", "")
-	if code := leadLinesPRs(c); code != 0 || out.String() != want {
-		t.Errorf("_pr-lines: exit %d, stdout %q, stderr %q; want exit 0 and %q", code, out.String(), errs.String(), want)
+	if code := leadLinesPRsFor(c, nil); code != 0 || out.String() != want {
+		t.Errorf("leadLinesPRsFor: exit %d, stdout %q, stderr %q; want exit 0 and %q", code, out.String(), errs.String(), want)
 	}
 	leadLinesTestReview(t, root, "h0")
 	c, out, errs = leadLinesTestCall(root, "", "")
-	if code := leadLinesPRs(c); code != 0 || strings.Contains(out.String(), "unmerged:") || !strings.HasSuffix(out.String(), conflict) {
-		t.Errorf("_pr-lines with a review of another head: exit %d, stdout %q, stderr %q; want exit 0 and no unmerged: line", code, out.String(), errs.String())
+	if code := leadLinesPRsFor(c, nil); code != 0 || strings.Contains(out.String(), "unmerged:") || !strings.HasSuffix(out.String(), conflict) {
+		t.Errorf("leadLinesPRsFor with a review of another head: exit %d, stdout %q, stderr %q; want exit 0 and no unmerged: line", code, out.String(), errs.String())
 	}
 }
 
-// If _main-red-lines read a stdin with no line as an empty pick and no reds, a caller that lost its
+// If leadLinesMainRed read a stdin with no line as an empty pick and no reds, a caller that lost its
 // input would print no main-red: line and pass; if a line's checks missed ci_data, a control character CI
 // printed would reach the lead: this goes red.
 func TestLeadLinesMainRedRefusals(t *testing.T) {
 	root := t.TempDir()
 	c, out, errs := leadLinesTestCall(root, "", "")
 	if code := leadLinesMainRed(c); code != exitUsage || out.Len() != 0 || !strings.Contains(errs.String(), "was given no line") {
-		t.Errorf("_main-red-lines with an empty stdin: exit %d, stdout %q, stderr %q; want exit %d", code, out.String(), errs.String(), exitUsage)
+		t.Errorf("leadLinesMainRed with an empty stdin: exit %d, stdout %q, stderr %q; want exit %d", code, out.String(), errs.String(), exitUsage)
 	}
 	c, _, _ = leadLinesTestCall(root, "", "\n", "x")
 	if code := leadLinesMainRed(c); code != exitUsage {
-		t.Errorf("_main-red-lines with an argument: exit %d; want %d", code, exitUsage)
+		t.Errorf("leadLinesMainRed with an argument: exit %d; want %d", code, exitUsage)
 	}
 	c, out, _ = leadLinesTestCall(root, "", "\naaaaaaa0000 o/r main te\x01st\n")
 	want := "main-red: aaaaaaa o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\n"
 	if code := leadLinesMainRed(c); code != 0 || out.String() != want {
-		t.Errorf("_main-red-lines: exit %d, stdout %q; want %q", code, out.String(), want)
+		t.Errorf("leadLinesMainRed: exit %d, stdout %q; want %q", code, out.String(), want)
 	}
 }

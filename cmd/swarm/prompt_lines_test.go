@@ -1,10 +1,10 @@
 package main
 
-// These tests check the wiring of _prompt-lines and _resend-busy: their arguments, the process list
+// These tests check the wiring of promptLinesCmd and _resend-busy: their arguments, the process list
 // handed in, the read budget, the manual_slug and builder_model answers and what a failed one gives, the manual mark's session,
 // and _resend-busy's exits. The rules are internal/leadprompt's and internal/noagent's, whose tests
 // replay what bash printed; tests/wait_lead_test.sh, moved_lead_queue_prompt_test.go and
-// tests/lead_queue_wait_test.sh drive the entries through wait --lead, and tests/diff_fixtures_prompt_*.sh
+// moved_lead_queue_no_agent_test.go drive the entries through wait --lead, and tests/diff_fixtures_prompt_*.sh
 // compare them with the bash.
 
 import (
@@ -52,14 +52,14 @@ func promptLinesTestPoll(t *testing.T, agents ...promptLinesTestAgent) (string, 
 	return root, `{"result":{"agents":[` + strings.Join(list, ",") + `]}}` + "\n"
 }
 
-// promptLinesTestArgs is _prompt-lines' arguments for a poll whose herdr list answered over panes,
+// promptLinesTestArgs is promptLinesCmd' arguments for a poll whose herdr list answered over panes,
 // with <seconds left> left, then extra (the ps file).
 func promptLinesTestArgs(root, panes, left string, extra ...string) []string {
 	return append([]string{noAgentListed, panes, "hld epic", "conduct-backlog-x", noAgentTestAsks, "60", "10", left,
 		filepath.Join(root, ".swarm", "lead", "reads")}, extra...)
 }
 
-// promptLinesTestCall is a call of _prompt-lines in the project at root, with a plugin root at home.
+// promptLinesTestCall is a call of promptLinesCmd in the project at root, with a plugin root at home.
 func promptLinesTestCall(root, home, stdin string, args ...string) (*call, *bytes.Buffer, *bytes.Buffer) {
 	c, out, errs := noAgentTestCall(root, home, stdin, args...)
 	c.frame.claudeProjects = filepath.Join(root, "projects")
@@ -75,7 +75,7 @@ func promptLinesTestPS(t *testing.T, root, ps string) string {
 	return p
 }
 
-// If _prompt-lines took an argument from the wrong place, or let one through that bash never hands it
+// If promptLinesCmd took an argument from the wrong place, or let one through that bash never hands it
 // (a count it cannot read, no reads folder), a poll would read with the wrong budget or write its reads
 // anywhere: this goes red.
 func TestPromptLinesArgs(t *testing.T) {
@@ -105,7 +105,7 @@ func TestPromptLinesArgs(t *testing.T) {
 	}
 }
 
-// If _prompt-lines read ps itself when resend_pass handed it this poll's list, an agent a tell is being
+// If promptLinesCmd read ps itself when resend_pass handed it this poll's list, an agent a tell is being
 // delivered to as the poll began would be read and get a line, and wait --lead would start a second ps:
 // this goes red. The list here names a tell to pla, so pla is skipped and plb, read too, gets its line.
 func TestPromptLinesTakesTheHandedList(t *testing.T) {

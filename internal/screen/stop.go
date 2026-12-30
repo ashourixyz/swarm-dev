@@ -41,11 +41,6 @@ type PaneStop struct {
 	Text   string // the stop's line with its marker cut (stopMarker)
 }
 
-// Tab is s as pane_stop printed it, "<line>\t<kind>\t<prompt>\t<text>", with no newline.
-func (s PaneStop) Tab() string {
-	return fmt.Sprintf("%d\t%s\t%d\t%s", s.Line, s.Kind, s.Prompt, s.Text)
-}
-
 // stopLines splits text into lines as awk read it from a here-string or a file: at each \n, with no
 // line after a final one.
 func stopLines(text string) []string {

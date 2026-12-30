@@ -49,7 +49,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 
 - Never merge a PR whose checks are not all green on its head commit: a red head ships a broken main.
 - Merge only with `swarm.sh merge <PR URL>`, run alone: the guard refuses any other merge, and `swarm.sh merge` pins the head and waits for CI on main ([merging](docs/reference-merging.md#merging)).
-- While a check a base requires is red at its head (any check, when it requires none), or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `tests/merge_test.sh`'s red base cases hold this.
+- While a check a base requires is red at its head (any check, when it requires none), or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `TestMovedMergeCommandRedBase` in `cmd/swarm/moved_merge_command_test.go` holds this.
 - With `merge = human` (the default), never merge: the user does.
   Two exceptions: a PR whose agreed HLD grants `merge` (`swarm.sh grants <PR URL>`), and the version bump when every story merged since the last tag is under an HLD that grants `release`.
   A third is the lead's alone: a PR the user asked it to merge in this session, with `swarm.sh merge --asked-file`.
@@ -383,9 +383,9 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also catches TERM, HUP and INT for `merge` (`signalsMergeCatch`): outside the merge queue's wait it frees merge's lock and exits 128+N, as merge's EXIT traps did, and in that wait the queue stops the PR first and merge refuses.
   `signals.go` also ignores SIGPIPE for `next` and `_next-form`, so a reader that stops after the first line leaves them exiting 0.
   `signals.go` also ignores SIGPIPE for `_pull-board-repo`, so a stopped pull puts the user's files back though the bash that reads its stderr is gone.
-  `signals.go` also ignores SIGQUIT for `_clean-env` when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
+  `signals.go` also ignores SIGQUIT for `cleanEnvCmd` (`cmd/swarm/clean_env.go`), which `restart` runs, when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
-  `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
+  `signals.go` also ignores SIGQUIT for `nextPaneRun` (`cmd/swarm/next_pane.go`), which `_pane` and `restart` run, when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
   `signals.go` also ignores SIGQUIT for the lead's workspace label (`cmd/swarm/lead_rename.go`) when the command starts with SIGINT ignored, for the same reason.
   That label runs `signalsWaitCatch` too, or `signalsReportCatch` before `status`, so a TERM, HUP or INT kills its herdr call in flight and records nothing; `TestLeadRenameSignal` in `cmd/swarm/lead_rename_test.go` holds it.
   In a command that logs an `events.tsv` line, the label runs under `frameStop` in their place, so the signal is logged as `interrupted` too; `TestMainLogsASignalInTheLabel` in `cmd/swarm/main_test.go` holds it.
@@ -526,7 +526,7 @@ The `shellcheck` job checks only the changed shell files on a PR, and every shel
 It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and each of the 4 `go-checks-shard` jobs (those tests, split by name through `GO_TEST_SHARD=i/N`, which `shardRun` in `cmd/swarm/shard_test.go` reads) passed; a shard that failed, was cancelled or never ran leaves it red.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs the Go tests and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
-It is green only when each of the 3 `macos-shard` jobs passed: each runs a third of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/3`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
+It is green only when each of the 4 `macos-shard` jobs passed: each runs a quarter of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/4`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
 A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `TestWorkflowTriggersMovedTests` in `internal/layers/workflow_triggers_test.go` fails, naming the test, on one that breaks this.

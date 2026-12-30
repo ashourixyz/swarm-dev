@@ -399,6 +399,32 @@
    }
   },
   {
+   "name": "a second run that found every change a fix reads the empty answer, with no gh",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "s1",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "v1.2.0",
+     "to": "s1"
+    }
+   ],
+   "gh": "fail",
+   "want": {
+    "code": 0,
+    "out": [],
+    "err": "",
+    "gh": [],
+    "cache": [
+     "o--r/non-fix/rule5-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-f34a44ac0df63bbcef2959a5e76e438092c495e1.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule5-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-f34a44ac0df63bbcef2959a5e76e438092c495e1.json": "\"\""
+    }
+   }
+  },
+  {
    "name": "the cache is keyed by the SHAs: the tag's SHA reads the tag's answer",
    "board": "docs",
    "from": "old",

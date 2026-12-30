@@ -30,8 +30,8 @@ type HerdrResult struct {
 
 // HerdrDeps is what a herdr step and a herdr wait read, each a func that wait-agent-switch fills.
 type HerdrDeps struct {
-	// Stream is herdr's event stream for the pane for d (bash's herdr_events, the binary's
-	// _herdr-events): idle, blocked, done or gone; "" with no error at the timeout; and on any other
+	// Stream is herdr's event stream for the pane for d (internal/herdrwait's
+	// Wait): idle, blocked, done or gone; "" with no error at the timeout; and on any other
 	// failure, no socket included, an error with what is left of d (0 when not known).
 	Stream func(target string, d time.Duration) (word string, left time.Duration, err error)
 	// AgentWait is herdr agent wait <target> --timeout d under its bound: its stdout, its stderr, and

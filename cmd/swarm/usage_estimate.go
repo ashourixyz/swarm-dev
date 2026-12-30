@@ -8,7 +8,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/usage"
 )
 
-// The options _usage-estimate takes after <projects>, each with one value.
+// The options usageEstimate takes after <projects>, each with one value.
 const (
 	usageWarnOpt    = "--warn"
 	usageStateOpt   = "--state"
@@ -16,24 +16,18 @@ const (
 	usageReadingOpt = "--reading"
 )
 
-// usageForm is _usage-estimate's argument form, for its usage line.
+// usageForm is usageEstimate's argument form, for its usage line.
 const usageForm = "<projects> --warn <percent> --state <dir> [--every <seconds>] [--reading <file>]"
 
-// usageFailed is _usage-estimate's exit code for a reading that is not UTF-8 and for a state file
+// usageFailed is usageEstimate's exit code for a reading that is not UTF-8 and for a state file
 // it could not write, where usage_estimate.py stopped on a traceback with exit 1.
 const usageFailed = 1
 
 // nanosPerSecond turns the clock's nanoseconds into the epoch seconds the estimate takes.
 const nanosPerSecond = 1e9
 
-func init() {
-	// bash's usage_line (bin/lib/lifecycle.sh) runs it under within, which execs a file and hands no
-	// frame, in place of bin/lib/usage_estimate.py's --warn form.
-	register("_usage-estimate", entry{needsFrame: false, run: usageEstimate})
-}
-
-// usageEstimate is the _usage-estimate entry, which usage_line runs as
-// `within <seconds> <binary> _usage-estimate <projects> --warn <percent> --state <dir> --every <seconds>
+// usageEstimate is usage_line's poll, which wait --lead runs in process (lead_wait.go) with the arguments
+// `<projects> --warn <percent> --state <dir> --every <seconds>
 // --reading <file>`. It is one usage.Warn poll at the real clock's now, over the session logs under
 // <projects> and the reading in <file>: the reading's warning on stderr, the usage: line on stdout, and
 // the state files under <dir>. --every is 0 when not given, and with no --reading there is no reading.
@@ -60,7 +54,7 @@ func usageEstimate(c *call) int {
 	}
 	now := float64(clock.Real().UnixNano()) / nanosPerSecond
 	w, err := usage.Warn(c.store, a, now)
-	// A stream that fails to take a line cannot change what bash reads, the exit code and the state files.
+	// A stream that fails to take a line cannot change what the caller reads, the exit code and the state files.
 	if w.Warning != "" {
 		_, _ = fmt.Fprintln(c.stderr, w.Warning)
 	}

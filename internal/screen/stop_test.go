@@ -1,6 +1,7 @@
 package screen
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -142,7 +143,7 @@ func TestStopIsPaneStop(t *testing.T) {
 		s, ok := Stop(text)
 		line, id := "", ""
 		if ok {
-			line, id = s.Tab(), StopID(text, s)
+			line, id = fmt.Sprintf("%d\t%s\t%d\t%s", s.Line, s.Kind, s.Prompt, s.Text), StopID(text, s)
 		}
 		if line != want.line {
 			t.Errorf("%s (%s): Stop gives %q, pane_stop %q", c.name, c.why, line, want.line)

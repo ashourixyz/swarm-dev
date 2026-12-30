@@ -1,9 +1,9 @@
 package main
 
-// prompt_lines.go holds two entries bash runs (bin/lib/lifecycle.sh): _prompt-lines is prompt_lines,
-// wait --lead's prompt: lines, and _resend-busy is resend_busy, which resend_pass asks before it reads
-// an agent's pane and again before an Enter. Their rules are internal/leadprompt's and
-// internal/noagent's procs.go. This file hands _prompt-lines its reads:
+// prompt_lines.go holds promptLinesCmd, bash's prompt_lines: wait --lead's prompt: lines, which the wait runs
+// in process (lead_wait.go), and the _resend-busy entry: resend_busy, whether a swarm.sh command that may
+// deliver an agent a prompt runs. Their rules are internal/leadprompt's and
+// internal/noagent's procs.go. This file hands promptLinesCmd its reads:
 //   - herdr's agent list on stdin, with whether herdr answered, own_panes, CO_WRITER_ROLES, the backlog
 //     conductor's name, NO_AGENT_ASKS, question_minutes, RESEND_HERDR_WAIT, the seconds left before
 //     LEAD_READ_DEADLINE and the reads folder as arguments, and the file holding poll_ps' list when
@@ -38,13 +38,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pidlock"
 )
 
-// The entries.
+// The name promptLinesCmd's lines on stderr start with, and the _resend-busy entry's.
 const (
 	promptLinesEntry     = "_prompt-lines"
 	promptLinesBusyEntry = "_resend-busy"
 )
 
-// _prompt-lines' arguments: <listed> <own panes> <roles> <backlog> <asks> <question minutes> <read
+// promptLinesCmd's arguments: <listed> <own panes> <roles> <backlog> <asks> <question minutes> <read
 // seconds> <seconds left> <reads dir>, then the ps file or none.
 const (
 	promptLinesArgs  = 9
@@ -90,14 +90,13 @@ const (
 )
 
 func init() {
-	register(promptLinesEntry, entry{needsFrame: true, run: promptLinesCmd})
 	register(promptLinesBusyEntry, entry{needsFrame: true, run: promptLinesBusyCmd})
 }
 
-// promptLinesQuery is _prompt-lines' arguments.
+// promptLinesQuery is promptLinesCmd's arguments.
 type promptLinesQuery struct {
 	listed          bool
-	own, roles      string // own_panes' output and CO_WRITER_ROLES, as _stuck-rows takes them
+	own, roles      string // own_panes' output and CO_WRITER_ROLES, as stuckRows takes them
 	backlog         string
 	asks            []string
 	questionMinutes int64
@@ -107,7 +106,7 @@ type promptLinesQuery struct {
 	psFile          string // poll_ps' list this poll; "" when resend_pass read none
 }
 
-// promptLinesCmd is the _prompt-lines entry: `_prompt-lines <listed> <own panes> <roles> <backlog>
+// promptLinesCmd is prompt_lines, with the arguments `<listed> <own panes> <roles> <backlog>
 // <asks> <question minutes> <read seconds> <seconds left> <reads dir> [<ps file>]`, herdr's agent list
 // on stdin. It prints leadprompt.Lines' lines and exits 0, rewriting .swarm/lead/stuck and the manual
 // marks as Lines does; a read that fails is Lines' to fall back on, so it still exits 0. <seconds left>
@@ -133,7 +132,7 @@ func promptLinesCmd(c *call) int {
 	return leadLinesPrint(c, lines)
 }
 
-// promptLinesArgsRead is _prompt-lines' arguments as a query.
+// promptLinesArgsRead is promptLinesCmd's arguments as a query.
 func promptLinesArgsRead(args []string) (promptLinesQuery, error) {
 	var q promptLinesQuery
 	if len(args) != promptLinesArgs && len(args) != promptLinesArgs+1 {
@@ -173,7 +172,7 @@ func promptLinesArgsRead(args []string) (promptLinesQuery, error) {
 	return q, nil
 }
 
-// promptLinesWire is one _prompt-lines run's reads: the call its inner runs copy, the query, the
+// promptLinesWire is one promptLinesCmd run's reads: the call its inner runs copy, the query, the
 // process list once read, each manual_slug answer kept for the run, and the warnings for stderr.
 type promptLinesWire struct {
 	c         *call // the run, keeping no die line or fields, so an inner run that fails leaves neither
@@ -269,7 +268,7 @@ func (x *promptLinesWire) upgrading() bool {
 	return h != ""
 }
 
-// rows is the candidates: _stuck-rows' run over the agent list, in-process. A list that could not be
+// rows is the candidates: stuckRows' run over the agent list, in-process. A list that could not be
 // read, or a run that fails, is an error.
 func (x *promptLinesWire) rows() ([]string, error) {
 	if x.agentsErr != nil {
@@ -319,7 +318,7 @@ func (x *promptLinesWire) readPane(pane string) (string, error) {
 	return text, nil
 }
 
-// classify is _stuck-kinds' run over the read files, in-process: one kind a file, up to a file it could
+// classify is stuckKinds' run over the read files, in-process: one kind a file, up to a file it could
 // not read, after which the rest read as unread.
 func (x *promptLinesWire) classify(files []string) []string {
 	var out bytes.Buffer

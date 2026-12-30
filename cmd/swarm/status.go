@@ -191,7 +191,7 @@ func (s *statusWire) paneList() (string, error) {
 
 // rows is the Agents rows: claude agents' listing, the pane checks and the Upgrade block's lines,
 // herdr's workspace and tab lists, then statusagents' rows over them all. Rows that cannot
-// be drawn say why on stderr and give none, where _status-agents' die stopped bash's status.
+// be drawn say why on stderr and give none, where a die stopped bash's status.
 func (s *statusWire) rows(agents, panes string) string {
 	own := s.w.ownPanes()
 	sessions, err := s.w.claudeRead(s.c)

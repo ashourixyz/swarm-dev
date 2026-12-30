@@ -4,13 +4,15 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/eventreads"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // pullForwardTestRig is a local origin with story/s at old, the builder's worktree wt on it, and
@@ -57,21 +59,22 @@ func pullForwardTestSetup(t *testing.T) pullForwardTestRig {
 	return r
 }
 
-// run runs the entry with args (with none, s's base merge of main on wt, its fetch within 30 s) and
-// events as the frame's events.tsv (no file when it is ""), and gives its exit code, stdout and stderr.
-func (r pullForwardTestRig) run(t *testing.T, events string, args ...string) (int, string, string) {
+// run pulls s's base merge of main forward on worktree wt, its fetch within 30 s, with events as
+// events.tsv (no file when it is ""), and gives what merge prints for it.
+func (r pullForwardTestRig) run(t *testing.T, events, wt string) string {
 	t.Helper()
 	log := filepath.Join(r.root, "events.tsv")
 	if events != "" {
 		pullForwardTestNoErr(t, os.WriteFile(log, []byte(events), 0o600))
 	}
-	if args == nil {
-		args = []string{"s", r.wt, r.old, r.new, "story/s", "main", "30"}
-	}
-	var out, errs strings.Builder
-	c := &call{args: args, stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{},
-		frame: frame{eventsLog: log}}
-	return pullForwardEntry(c, func(stop context.Context) iface.Repo { return git.Repo{Group: true, Stop: stop} }), out.String(), errs.String()
+	st := store.Files{}
+	var out strings.Builder
+	pullForwardTestNoErr(t, pullForwardPrint(&out, merge.PullForward(merge.PullForwardDeps{Repo: pullForwardRepo(context.Background()), Store: st,
+		BaseResolved: func(head string) bool {
+			found, err := eventreads.BaseResolved(st, log, head)
+			return err == nil && found
+		}}, merge.PullForwardArgs{Slug: "s", Worktree: wt, Old: r.old, New: r.new, Branch: "story/s", Base: "main", Wait: 30 * time.Second})))
+	return out.String()
 }
 
 // pullForwardTestNoErr stops the test on err.
@@ -90,40 +93,32 @@ func pullForwardTestIs[T comparable](t *testing.T, what string, want, got T) {
 	}
 }
 
-// A clean worktree at old is fast-forwarded to new, and the entry prints the pulled: line with
+// A clean worktree at old is fast-forwarded to new, and prints the pulled: line with
 // GitHub's wording, as no events.tsv names new; a rerun on the worktree that now holds new prints
 // nothing.
-func TestPullForwardEntryPulls(t *testing.T) {
+func TestPullForwardPulls(t *testing.T) {
 	r := pullForwardTestSetup(t)
-	code, out, errs := r.run(t, "")
-	pullForwardTestIs(t, "exit", 0, code)
-	pullForwardTestIs(t, "stderr", "", errs)
 	pullForwardTestIs(t, "stdout", "pulled: s's worktree "+r.wt+" is now at "+r.new[:7]+", fast-forwarded from "+r.old[:7]+
-		" to GitHub's merge of main\n", out)
+		" to GitHub's merge of main\n", r.run(t, "", r.wt))
 	pullForwardTestIs(t, "the worktree's head", r.new, pullForwardTestGit(t, r.wt, "rev-parse", "HEAD"))
-	code, out, errs = r.run(t, "")
-	pullForwardTestIs(t, "a rerun's exit", 0, code)
-	pullForwardTestIs(t, "a rerun's output", "", out+errs)
+	pullForwardTestIs(t, "a rerun's output", "", r.run(t, "", r.wt))
 }
 
 // A head events.tsv records as base_union's (a merge line's `base-resolved <new>`) is merge's own
 // merge, and the pulled: line says so.
-func TestPullForwardEntryBaseResolved(t *testing.T) {
+func TestPullForwardBaseResolved(t *testing.T) {
 	r := pullForwardTestSetup(t)
-	code, out, _ := r.run(t, "2026-12-01T00:00:00Z\tmerge\ts\tw:me\tbase-resolved "+r.new+" ~~ version=0.48.2\n")
-	pullForwardTestIs(t, "exit", 0, code)
+	out := r.run(t, "2026-12-01T00:00:00Z\tmerge\ts\tw:me\tbase-resolved "+r.new+" ~~ version=0.48.2\n", r.wt)
 	pullForwardTestIs(t, "stdout", "pulled: s's worktree "+r.wt+" is now at "+r.new[:7]+", fast-forwarded from "+r.old[:7]+
 		" to merge's own merge of main, keeping both sides of a list-file conflict\n", out)
 }
 
-// A worktree with uncommitted changes is left at old: the entry prints `tell: <why>`, then the two
+// A worktree with uncommitted changes is left at old: it prints `tell: <why>`, then the two
 // lines of the message for the builder, in merge's own wording when events.tsv names new.
-func TestPullForwardEntryTells(t *testing.T) {
+func TestPullForwardTells(t *testing.T) {
 	r := pullForwardTestSetup(t)
 	pullForwardTestNoErr(t, os.WriteFile(filepath.Join(r.wt, "pr.txt"), []byte("edit\n"), 0o600))
-	code, out, errs := r.run(t, "2026-12-01T00:00:00Z\tmerge\ts\tw:me\tbase-resolved "+r.new+"\n")
-	pullForwardTestIs(t, "exit", 0, code)
-	pullForwardTestIs(t, "stderr", "", errs)
+	out := r.run(t, "2026-12-01T00:00:00Z\tmerge\ts\tw:me\tbase-resolved "+r.new+"\n", r.wt)
 	pullForwardTestIs(t, "stdout", "tell: it has uncommitted changes\n"+
 		"swarm.sh merge merged main itself, keeping both sides of a list-file conflict, into your PR's branch story/s: its head is now "+
 		r.new+" ("+r.old[:7]+" with main merged in), which your worktree lacks, and merge left your worktree as it is: it has uncommitted changes.\n"+
@@ -133,22 +128,7 @@ func TestPullForwardEntryTells(t *testing.T) {
 }
 
 // No worktree folder: nothing to do, nothing printed.
-func TestPullForwardEntryNoWorktree(t *testing.T) {
+func TestPullForwardNoWorktree(t *testing.T) {
 	r := pullForwardTestSetup(t)
-	code, out, errs := r.run(t, "", "s", filepath.Join(r.root, "none"), r.old, r.new, "story/s", "main", "30")
-	pullForwardTestIs(t, "exit", 0, code)
-	pullForwardTestIs(t, "output", "", out+errs)
-}
-
-// With a wrong number of arguments the entry stops in one line with exitUsage and touches nothing.
-func TestPullForwardEntryArgumentCount(t *testing.T) {
-	r := pullForwardTestSetup(t)
-	args := []string{"s", r.wt, r.old, r.new, "story/s", "main"}
-	code, out, errs := r.run(t, "", args...)
-	pullForwardTestIs(t, "exit", exitUsage, code)
-	pullForwardTestIs(t, "stdout", "", out)
-	// Written out here, not taken from pull_forward.go, so a change there goes red.
-	pullForwardTestIs(t, "stderr", "swarm: _pull-forward takes <slug> <worktree> <old> <new> <branch> <base> <fetch wait>, and was given "+
-		strconv.Itoa(len(args))+" argument(s)\n", errs)
-	pullForwardTestIs(t, "the worktree's head", r.old, pullForwardTestGit(t, r.wt, "rev-parse", "HEAD"))
+	pullForwardTestIs(t, "output", "", r.run(t, "", filepath.Join(r.root, "none")))
 }

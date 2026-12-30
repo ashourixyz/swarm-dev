@@ -59,7 +59,7 @@ var fieldsUnset = map[string]string{
 }
 
 func TestFields(t *testing.T) {
-	base := FieldsIn{Entry: "_path-hash", Project: "/w/proj", Board: "/w/proj/docs", ProjectIsGit: true,
+	base := FieldsIn{Entry: "_pane-gone", Project: "/w/proj", Board: "/w/proj/docs", ProjectIsGit: true,
 		Config: fieldsConfig(t, "/w/proj/.claude/swarm/config", "merge = agent\n", "/h")}
 	for _, c := range []struct {
 		name string

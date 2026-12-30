@@ -2,13 +2,11 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/startenv"
 )
@@ -24,16 +22,8 @@ const (
 // cleanEnvPid is swarm.sh's pid, as bash's $$ prints it.
 var cleanEnvPid = regexp.MustCompile(`^[1-9][0-9]*$`)
 
-func init() {
-	// bash's clean_env (bin/lib/agents.sh) runs it for start_agent and upgrade_one; restart (restart.go)
-	// runs it in process.
-	register("_clean-env", entry{needsFrame: true, run: func(c *call) int {
-		return cleanEnvCmd(c, startenv.Deps{Store: c.store, Shells: herdr.Runner{}, Panes: herdr.Runner{}, Nap: cleanEnvNap}, os.Environ())
-	}})
-}
-
-// cleanEnvCmd is the _clean-env entry, which bash's clean_env runs as `binary_run _clean-env <pid>
-// <pane> <name> <names> [keep|try]`: startenv.CleanEnv for the frame's project, under signalsJobQuit,
+// cleanEnvCmd is bash's clean_env, which restart (restart.go) runs with the arguments `<pid> <pane> <name>
+// <names> [keep|try]`: startenv.CleanEnv for the frame's project, under signalsJobQuit,
 // with environ as swarm.sh's environment and cleanEnvShell's shell as the agent's. It exits 0 once the
 // pane's shell took the environment. In try mode, a shell that did not take it prints the reason on
 // stdout and exits 0, so its caller decides; otherwise any failure dies with exit 1. An argument it
