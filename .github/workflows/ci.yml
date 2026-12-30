@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   # A merge queue tests each PR on top of main and the PRs queued ahead of it (swarm.sh merge).
-  # board-only.sh runs everything on it.
+  # The board-only gate runs everything on it.
   merge_group:
 
 # Least-privilege default: every job only reads the repo.
@@ -33,7 +33,7 @@ jobs:
         with:
           fetch-depth: 0 # the gate diffs against the PR's base
           persist-credentials: false
-      # Before the gate: the base's copy of board-only.sh may build and run the swarm binary, which needs Go.
+      # Before the gate, which go builds.
       - name: Set up Go from go.mod
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -49,12 +49,15 @@ jobs:
       - name: Gate a board-only or version-only PR
         id: gate
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
-        # The base's copy when it has one: a PR is never judged by a gate it changed.
+        # Built from the PR's base, so no PR is judged by a gate it changed. A base whose gate cannot be built runs everything.
         run: |
-          git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
-          bash "${RUNNER_TEMP}/board-only.sh"
+          no() { echo "board-only: false ($1)"; echo "board_only=false" >> "${GITHUB_OUTPUT}"; exit 0; }
+          [ "${GITHUB_EVENT_NAME}" = pull_request ] || no "a ${GITHUB_EVENT_NAME} run tests everything"
+          git worktree add --detach "${RUNNER_TEMP}/gate-base" "${BASE_SHA}" || no "cannot check the base out"
+          go build -C "${RUNNER_TEMP}/gate-base" -o "${RUNNER_TEMP}/boardonly" ./cmd/boardonly || no "the base has no gate that builds"
+          "${RUNNER_TEMP}/boardonly"
       # A PR checks only its changed files in the glob below; the merge queue and a push to main check them all.
       # BASE_SHA is the PR's base, and HEAD is GitHub's merge of the PR into it, so the diff is the PR's own change.
       - name: Run shellcheck
@@ -106,7 +109,7 @@ jobs:
         with:
           fetch-depth: 0 # the gate diffs against the PR's base
           persist-credentials: false
-      # Before the gate: the base's copy of board-only.sh may build and run the swarm binary, which needs Go.
+      # Before the gate, which go builds.
       - name: Set up Go from go.mod
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -115,12 +118,15 @@ jobs:
       - name: Gate a board-only or version-only PR
         id: gate
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
-        # The base's copy when it has one: a PR is never judged by a gate it changed.
+        # Built from the PR's base, so no PR is judged by a gate it changed. A base whose gate cannot be built runs everything.
         run: |
-          git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
-          bash "${RUNNER_TEMP}/board-only.sh"
+          no() { echo "board-only: false ($1)"; echo "board_only=false" >> "${GITHUB_OUTPUT}"; exit 0; }
+          [ "${GITHUB_EVENT_NAME}" = pull_request ] || no "a ${GITHUB_EVENT_NAME} run tests everything"
+          git worktree add --detach "${RUNNER_TEMP}/gate-base" "${BASE_SHA}" || no "cannot check the base out"
+          go build -C "${RUNNER_TEMP}/gate-base" -o "${RUNNER_TEMP}/boardonly" ./cmd/boardonly || no "the base has no gate that builds"
+          "${RUNNER_TEMP}/boardonly"
       - name: Run this shard's tests/*_test.sh (make test)
         if: steps.gate.outputs.board_only != 'true'
         env:
@@ -152,7 +158,7 @@ jobs:
         with:
           fetch-depth: 0 # the gate diffs against the PR's base
           persist-credentials: false
-      # Before the gate: the base's copy of board-only.sh may build and run the swarm binary, which needs Go.
+      # Before the gate, which go builds.
       - name: Set up Go from go.mod
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -161,12 +167,15 @@ jobs:
       - name: Gate a board-only or version-only PR
         id: gate
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
-        # The base's copy when it has one: a PR is never judged by a gate it changed.
+        # Built from the PR's base, so no PR is judged by a gate it changed. A base whose gate cannot be built runs everything.
         run: |
-          git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
-          bash "${RUNNER_TEMP}/board-only.sh"
+          no() { echo "board-only: false ($1)"; echo "board_only=false" >> "${GITHUB_OUTPUT}"; exit 0; }
+          [ "${GITHUB_EVENT_NAME}" = pull_request ] || no "a ${GITHUB_EVENT_NAME} run tests everything"
+          git worktree add --detach "${RUNNER_TEMP}/gate-base" "${BASE_SHA}" || no "cannot check the base out"
+          go build -C "${RUNNER_TEMP}/gate-base" -o "${RUNNER_TEMP}/boardonly" ./cmd/boardonly || no "the base has no gate that builds"
+          "${RUNNER_TEMP}/boardonly"
       - name: Validate the plugin and marketplace manifests
         if: steps.gate.outputs.board_only != 'true'
         # Pinned Claude Code release, fetched ephemerally; validation is offline.

@@ -397,13 +397,22 @@ func TestAgentTimeout(t *testing.T) {
 	if !slices.Equal(blocked.incidents, []string{"wait-timeout: blocked||activity=none"}) {
 		t.Errorf("incidents = %q; want the wait-timeout", blocked.incidents)
 	}
+	// Settle printed no state, so herdr is asked for one: blocked logs, and working does not.
+	herdr := &agentFake{steps: []agentStep{{status: "", rc: 1, ms: 3600000}}, state: "herdr:blocked"}
+	herdr.run(t, false, "\n", 1)
+	if !slices.Equal(herdr.incidents, []string{"wait-timeout: herdr:blocked||activity=none"}) {
+		t.Errorf("incidents = %q; want the wait-timeout with herdr's state", herdr.incidents)
+	}
 	busy := &agentFake{steps: []agentStep{{status: "", rc: 1, ms: 3600000}}, state: "herdr:working"}
 	busy.run(t, false, "\n", 1)
+	// The pane's own busy, which settle printed, logs none either.
+	pane := &agentFake{steps: []agentStep{{status: "busy", rc: 1, ms: 3600000}}}
+	pane.run(t, false, "busy\n", 1)
 	slice := &agentFake{steps: []agentStep{{status: "blocked", rc: 1, ms: 3600000}}, slice: true}
 	slice.run(t, false, "blocked\n", 1)
 	early := &agentFake{steps: []agentStep{{status: "blocked", rc: 2, ms: 10}}}
 	early.run(t, false, "blocked\n", 2)
-	if len(busy.incidents)+len(slice.incidents)+len(early.incidents) != 0 {
-		t.Errorf("logged %q, %q, %q; want none", busy.incidents, slice.incidents, early.incidents)
+	if len(busy.incidents)+len(pane.incidents)+len(slice.incidents)+len(early.incidents) != 0 {
+		t.Errorf("logged %q, %q, %q, %q; want none", busy.incidents, pane.incidents, slice.incidents, early.incidents)
 	}
 }

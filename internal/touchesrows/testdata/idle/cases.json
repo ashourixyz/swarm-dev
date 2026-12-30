@@ -317,6 +317,37 @@
     ]
   },
   {
+    "name": "ready-held-by-or-lead",
+    "why": "if a ready story with held_by: (a) or of a kind no agent builds (b) got a ready-with-no-build line, though nothing may build it, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "held_by: a review", "touches: [a.go]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "kind: lead", "touches: [b.go]"], "age": 120}
+    ],
+    "want": []
+  },
+  {
+    "name": "ready-clashes-started-build",
+    "why": "if a build started on a story still ready (b) or held (d) stopped holding the line of a story that clashes with it, a or c would get one",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [lib.go:Foo]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "touches: [lib.go:Foo]"], "age": 120},
+      {"slug": "c", "front": ["status: ready", "touches: [lib.go:Bar]"], "age": 120},
+      {"slug": "d", "front": ["status: blocked", "held_by: a review", "touches: [lib.go:Bar]"]}
+    ],
+    "worktrees": [{"repo": "", "slug": "b"}, {"repo": "", "slug": "d"}],
+    "want": []
+  },
+  {
+    "name": "ready-started-project-with-no-git",
+    "why": "if a story whose repo: is the project's own name were read in the project, though it has no git repo, and not under repos_dir, its worktree there would not count and a would get a line",
+    "no_git": true,
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "repo: proj", "touches: [a.go]"], "age": 120}
+    ],
+    "worktrees": [{"repo": "proj", "slug": "a"}],
+    "want": []
+  },
+  {
     "name": "ready-branch-pushed",
     "why": "if a story/<slug> branch already there stopped holding the line, a or c would get one",
     "repos": ["other"],

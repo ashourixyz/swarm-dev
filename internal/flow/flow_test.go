@@ -96,19 +96,20 @@ func flowTestBlock(out, name string) string {
 	return block
 }
 
-// If Report drops a default bound or the epic, loses the lead's session, makes the gh state file
-// anywhere but TMPDIR or leaves it there, misses the environment the sections read through the
+// If Report drops a default bound, the epic or SWARM_FEATURES, loses the lead's session, makes the gh
+// state file anywhere but TMPDIR or leaves it there, misses the environment the sections read through the
 // process (SWARM_GH_STATE, SWARM_GH_CACHE, SWARM_GH_FRESH under --no-cache), or runs herdr outside a
 // herdr pane, this goes red.
 func TestReportRun(t *testing.T) {
 	list := `{"result":{"agents":[{"pane_id":"w:9","agent_session":{"value":"s-pane"}}]}}`
 	r, tmp := flowTestReport(t, map[string]string{flowEnvSections: "fixture", flowEnvHerdr: "1", flowEnvPane: "w:9",
-		"herdr-list": list}, "--epic", "e1", "--no-cache")
+		flowEnvFeatures: "/other/features.tsv", "herdr-list": list}, "--epic", "e1", "--no-cache")
 	if r.err != nil || r.code != 0 {
 		t.Fatalf("Report: code %d, err %v, stderr %q; want 0", r.code, r.err, r.stderr)
 	}
 	block := flowTestBlock(r.stdout, "fixture")
-	for _, line := range []string{"since = 0000-00-00", "until = 9999-12-30", "epic = e1", "lead = s-pane", "rows = 0"} {
+	for _, line := range []string{"since = 0000-00-00", "until = 9999-12-30", "epic = e1", "lead = s-pane", "rows = 0",
+		"features = /other/features.tsv"} {
 		if !strings.Contains(block+"\n", line+"\n") {
 			t.Errorf("the fixture's context lacks %q:\n%s", line, block)
 		}
