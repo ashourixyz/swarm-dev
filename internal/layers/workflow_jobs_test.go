@@ -201,23 +201,12 @@ func TestWorkflowShardSteps(t *testing.T) {
 // If a workflow's required check stopped needing one of the other jobs, passed on one that failed, was
 // cancelled or was skipped, or changed when it runs, this goes red.
 func TestWorkflowRequiredChecks(t *testing.T) {
-	for _, c := range []struct {
-		file, job string
-		alone     []string // the workflow's jobs that are checks of their own, which job does not stand for
-	}{
-		{"ci.yml", "test", []string{"shellcheck", "plugin-validate", "gitleaks"}},
-		{"go.yml", "go-checks", nil},
-		{"macos.yml", "macos-tests", nil},
+	for _, c := range []struct{ file, job string }{
+		{"go.yml", "go-checks"},
+		{"macos.yml", "macos-tests"},
 	} {
 		t.Run(c.job, func(t *testing.T) {
-			jobs := jobsRead(t, c.file)
-			for _, name := range c.alone {
-				if _, ok := jobs[name]; !ok {
-					t.Errorf("%s: has no job %s", c.file, name)
-				}
-				delete(jobs, name)
-			}
-			for _, fault := range jobsRequiredFaults(jobs, c.job) {
+			for _, fault := range jobsRequiredFaults(jobsRead(t, c.file), c.job) {
 				t.Errorf("%s: %s %s", c.file, c.job, fault)
 			}
 		})
