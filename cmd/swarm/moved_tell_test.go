@@ -868,7 +868,8 @@ func TestMovedTellCouldNotReach(t *testing.T) {
 
 // movedTellNudges reads text's nudge instructions: each sentence with a `tell <x> nudge` span, or that says
 // to nudge in prose. It gives how many there are, how many hold `swarm.sh <wait> <x> && swarm.sh tell <x>
-// nudge <file>` followed by "in the background", and each distinct command, its slug <slug>.
+// nudge <file>` followed by "in the background", and each distinct command, its slug <slug>. The one nudge to
+// a review agent (movedTellReview) is no builder's, and is left out.
 func movedTellNudges(text, wait string) (told, good int, forms []string) {
 	var spans []string
 	masked := regexp.MustCompile("`[^`]*`").ReplaceAllStringFunc(strings.Join(strings.Fields(text), " "), func(s string) string {
@@ -883,7 +884,7 @@ func movedTellNudges(text, wait string) (told, good int, forms []string) {
 		says, holds := prose.MatchString(s), false
 		for _, m := range mark.FindAllStringSubmatch(s, -1) {
 			n, _ := strconv.Atoi(m[1])
-			if !tell.MatchString(spans[n]) {
+			if !tell.MatchString(spans[n]) || spans[n] == movedTellReview {
 				continue
 			}
 			says = true
@@ -909,6 +910,10 @@ const (
 	movedTellLeadWait  = "wait --idle"
 )
 
+// movedTellReview is the one nudge to a review agent, on watch's base-green line. It has no wait: one on a
+// review agent whose findings file is written ends at once, and the tell is queued while the agent is busy.
+const movedTellReview = "`swarm.sh tell review-<slug> nudge <file>`"
+
 // movedTellForm is the one nudge command a file gives, which waits by wait.
 func movedTellForm(wait string) string {
 	return "swarm.sh " + wait + " <slug> && swarm.sh tell <slug> nudge <file>"
@@ -917,7 +922,7 @@ func movedTellForm(wait string) string {
 // If a nudge instruction in a conductor's brief or in commands/swarm.md sends to an agent that may still be
 // working, by any command but the wait and then the tell, in the background, this goes red. The briefs are the
 // ones TestConductBriefRecorded holds the rendered brief to, an epic's and the backlog's. It pins the count,
-// so an instruction that loses its command is seen too.
+// so an instruction that loses its command is seen too. A brief's one nudge to a review agent is pinned apart.
 func TestMovedTellNudgeInstructions(t *testing.T) {
 	repo := tellRepo(t)
 	briefs, _ := filepath.Glob(filepath.Join(repo, "internal", "brief", "testdata", "conduct", "*.txt"))
@@ -925,14 +930,17 @@ func TestMovedTellNudgeInstructions(t *testing.T) {
 		t.Fatal("no recorded conductor brief")
 	}
 	for _, file := range append(briefs, filepath.Join(repo, "commands", "swarm.md")) {
-		wait, want := movedTellBriefWait, 6
+		wait, want, review := movedTellBriefWait, 6, 1
 		if filepath.Ext(file) == ".md" {
-			wait, want = movedTellLeadWait, 7
+			wait, want, review = movedTellLeadWait, 7, 0
 		}
 		text, err := os.ReadFile(file)
 		tellMust(t, err)
 		if told, good, forms := movedTellNudges(string(text), wait); told != want || good != want || !slices.Equal(forms, []string{movedTellForm(wait)}) {
 			t.Errorf("%s: %d of %d nudge instructions give the form, with the commands %q; want %d of %d, and %q", file, good, told, forms, want, want, movedTellForm(wait))
+		}
+		if got := strings.Count(string(text), movedTellReview); got != review {
+			t.Errorf("%s: %d nudges to a review agent as %s, want %d", file, got, movedTellReview, review)
 		}
 	}
 }
