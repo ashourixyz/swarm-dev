@@ -20,7 +20,7 @@ Drive the chain end to end, picking up wherever the board says it stands. Requir
 for the sections method.md names, `${CLAUDE_PLUGIN_ROOT}/docs/reference.md` (the commands, and which
 `docs/reference-<group>.md` file holds each other section) and those group files first if you have not this session.
 
-If `<board>/stories/README.md` does not exist, the project has no board yet. First run
+If neither `<board>/stories` nor `<board>/epics` is a folder, the project has no board yet. First run
 `swarm.sh doctor` from the project's git root. If it prints a `missing:` line, show the user each
 `missing:` line with its fix, and stop: the fixes are theirs. Once it prints none, offer to run
 `swarm.sh init` from the project's git root, and wait for the user's yes before you run it. It adds
@@ -951,6 +951,7 @@ Repeat until a step below says stop:
      (`staged epic: <slug>, stage v<T>, after v<P>`) needs nothing from the user: `next` names
      `stage v<T>` once the base has a tag at or above v<P>, and you set it active then. A `stage PR awaiting
      merge: v<T>` line is the stage arm's PR: handle it as that arm says, which may go back to 1.
+     A `held story: <slug>, ...` row is a story you held, and nothing else is left: tell the user the why on its `lead-hold:` line, and once that why is settled, run `swarm.sh hold --release <slug>` and go back to 1.
      Otherwise stop.
    - `done`: say so and stop. If this finds no file (`find <board>/epics <board>/stories
      -maxdepth 1 -name '*.md' ! -name README.md`), the board is empty, not finished: explain the flow in

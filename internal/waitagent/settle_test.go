@@ -314,6 +314,21 @@ func TestSettleEnded(t *testing.T) {
 	}
 }
 
+// Just after a nudge or resume the log still ends on the turn before it, so Stopped is not asked until a
+// whole slice has passed, though the session already reads busy; after that it ends the wait.
+func TestSettleStoppedHeldAfterWake(t *testing.T) {
+	r := &settleRig{step: 30, sessions: []string{"busy"}}
+	d := r.deps()
+	var asked []int64
+	d.Stopped = func(string) (string, bool) { asked = append(asked, r.now); return "done", true }
+	s := settleArgs()
+	s.Wake = true
+	state, rc := d.Settle(s)
+	settleEqual(t, "done", state)
+	settleEqual(t, 0, rc)
+	settleEqual(t, []int64{settlePoll + 30}, asked, "asked once, past the slice after the nudge")
+}
+
 // settleHeld is one Held call: the conductor and the seconds its hold ran.
 type settleHeld struct {
 	who  string

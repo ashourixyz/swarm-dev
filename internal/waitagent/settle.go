@@ -56,7 +56,7 @@ type SettleDeps struct {
 	Pushed func(endMs int64) (string, bool)
 	// Herdr is herdr_wait, for an agent with no Claude session to read.
 	Herdr func(s AgentSettle) HerdrResult
-	// Stopped is turn_stopped (WAIT_STOPPED); nil on any wait but a conductor's wait --idle.
+	// Stopped is turn_stopped (WAIT_STOPPED), on the waits CommandWait.Stopped is set for; nil on any other.
 	Stopped func(name string) (string, bool)
 	// Ends is wait_ends, asked only with s.Since set.
 	Ends func(s AgentSettle) (string, bool)
@@ -95,7 +95,8 @@ type SettleDeps struct {
 // timing out fails the wait with its stderr. Unknown is said once on stderr. On busy, the usage limit
 // ends it first (`usage-limit <state>`), then pane_check's stop past s.ResumedSum (`api error`,
 // `model error <line>`), the stall with s.Since, and a quiet pane. With s.Wake, idle ends it only
-// after a whole slice, unless the session read busy, waiting or gone between. The last slice runs
+// after a whole slice, unless the session read busy, waiting or gone between, and Stopped and Idle are
+// asked only after that slice, as the log may still end on the turn before the nudge. The last slice runs
 // only to the deadline, where it reads once more, gives that state and fails. On a wait --past, every
 // read, the first and the last too, first asks Pushed. An agent with no session hands over to Herdr.
 // A busy read at the deadline of a conductor's wait, with Floor on, reads on for Hold's seconds more
@@ -111,7 +112,7 @@ func (d SettleDeps) Settle(s AgentSettle) (string, int) {
 		_, _ = io.WriteString(d.Err, r.Err)
 		return r.Out, r.Code
 	}
-	if line, ok := d.ended(s, state); ok {
+	if line, ok := d.ended(s, state, !s.Wake); ok {
 		return line, 0
 	}
 	if d.Idle != nil && !s.Wake && state == settleBusy && d.Idle(s.Name) {
@@ -138,10 +139,11 @@ func (d SettleDeps) Settle(s AgentSettle) (string, int) {
 		if sha, ok := d.pushed(deadline); ok {
 			return settlePushed + sha, 0
 		}
-		if line, ok := d.ended(s, state); ok {
+		turn := idleAt == 0 || d.NowMs() >= idleAt
+		if line, ok := d.ended(s, state, turn); ok {
 			return line, 0
 		}
-		if d.Idle != nil && state == settleBusy && (idleAt == 0 || d.NowMs() >= idleAt) && d.Idle(s.Name) {
+		if d.Idle != nil && state == settleBusy && turn && d.Idle(s.Name) {
 			return settleIdle, 0
 		}
 		if state != settleIdle && state != settleUnknown {
@@ -231,13 +233,13 @@ func (d SettleDeps) busy(s AgentSettle, w SettleWake) (string, bool) {
 	return d.PaneQuiet(s, pane.At)
 }
 
-// ended is the line a busy or unknown read ends the wait on: turn_stopped's on a conductor's wait
-// --idle, then wait_ends' with s.Since.
-func (d SettleDeps) ended(s AgentSettle, state string) (string, bool) {
+// ended is the line a busy or unknown read ends the wait on: turn_stopped's where Stopped is set, then
+// wait_ends' with s.Since. turn is false in the slice after a nudge or resume, when Stopped is not asked.
+func (d SettleDeps) ended(s AgentSettle, state string, turn bool) (string, bool) {
 	if state != settleBusy && state != settleUnknown {
 		return "", false
 	}
-	if d.Stopped != nil {
+	if d.Stopped != nil && turn {
 		if line, ok := d.Stopped(s.Name); ok {
 			return line, true
 		}

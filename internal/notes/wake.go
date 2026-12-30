@@ -5,7 +5,6 @@ package notes
 
 import (
 	"fmt"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -50,7 +49,7 @@ func Now(d Deps, name, base, pane string) (woke, held bool) {
 		return false, false
 	}
 	epic := d.ConductEpic(name)
-	if d.Store.IsFile(filepath.Join(d.Project, ".swarm", "conduct-"+epic+".report.md")) || wakeUpgrading(d, base) || !Due(d, base) {
+	if _, reported := d.report(epic); reported || wakeUpgrading(d, base) || !Due(d, base) {
 		return false, false
 	}
 	if st, cut := d.UpgradeState(name, pane); cut || (st != notesIdle && (st != notesBusy || !d.Between(name))) {
@@ -66,11 +65,7 @@ func Now(d Deps, name, base, pane string) (woke, held bool) {
 	if !stamped {
 		return false, false
 	}
-	arg := epic
-	if arg == wakeBacklog {
-		arg = "--backlog"
-	}
-	if d.Deliver(name, pane, fmt.Sprintf(wakePrompt, base, base, base, arg)) == nil {
+	if d.Deliver(name, pane, fmt.Sprintf(wakePrompt, base, base, base, notesConductArg(epic))) == nil {
 		return true, false
 	}
 	if d.Lock(base) == nil {

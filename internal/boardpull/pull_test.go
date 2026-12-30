@@ -5,8 +5,7 @@ package boardpull
 // rules answering as bash's answered in the recording. Its error, stdout, events lines, HEAD, status
 // and every file of the project after each run are checked against testdata/pull/recorded.json, which
 // TestPullRecord wrote from bash's pull_board_repo over the same fixtures, keys_only, key_moves,
-// keys_meet_base and board_story logging each answer they gave. It reaches inside the bash, so
-// docs/port/tests.tsv lists it.
+// keys_meet_base and board_story logging each answer they gave.
 
 import (
 	"bytes"

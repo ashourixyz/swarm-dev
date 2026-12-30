@@ -126,6 +126,7 @@ type Board struct {
 	Reports        map[string]bool                    // epic slug, or "backlog", whose conductor's report file is there
 	Backlog        string                             // the backlog conductor's name (conductor_name backlog)
 	Conductors     []Agent                            // nil when herdr was not read
+	Held           map[string]bool                    // the slugs under the lead's hold (swarm.sh hold --lead)
 	// Inboxes is when the oldest note in each conductor's inbox, .swarm/inbox/<name>.md, was written
 	// (touchesrows.UnreadSince), epoch seconds, by the conductor's name. A read in progress,
 	// <name>.reading.md, is no entry.
@@ -185,14 +186,14 @@ func (b Board) unread(name string) (float64, bool) {
 	return since, name != "" && ok && touchesrows.UnreadOver(since, b.Now)
 }
 
-// stepUpLine is the line for a ready story an agent builds, not held, whose step-up closed its builder
-// and failed to start the next: its marker is there, events.tsv's last step-up line of it is
+// stepUpLine is the line for a ready story an agent builds, not held (held_by:, or the lead's hold,
+// under which step-up refuses it), whose step-up closed its builder and failed to start the next: its marker is there, events.tsv's last step-up line of it is
 // step-up:failed, the swarm.sh that wrote the marker no longer runs, and herdr lists no builder of it.
 // The age runs from the first failure of the run. The exit starts the rung from the marker.
 func stepUpLine(b Board, slug string) (string, bool) {
 	st := b.Stories[slug]
 	u := st.StepUp
-	if u == nil || !u.Failed || u.Running || u.Listed || st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" {
+	if u == nil || !u.Failed || u.Running || u.Listed || st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" || b.Held[slug] {
 		return "", false
 	}
 	return fmt.Sprintf("idle: %s's step-up failed to start, for %s, exit: swarm.sh step-up --resume %s", slug, Age(b.Now-u.Since), slug), true
@@ -453,14 +454,14 @@ func readyLines(b Board, slugs []string) []string {
 }
 
 // startable reports whether a ready story next would build has had no build start for queue_minutes:
-// an agent's kind, no held_by:, no epic or an active one, no build started (no worktree, no ok story
-// line since it went ready), no story/<slug> branch and no open PR read for it, ready past queue_minutes, and clashing by part
+// an agent's kind, no held_by:, no lead's hold (Held), no epic or an active one, no build started (no
+// worktree, no ok story line since it went ready), no story/<slug> branch and no open PR read for it, ready past queue_minutes, and clashing by part
 // with no running build (a story in review, or one whose build started), unless one depends on the
 // other.
 func (b Board) startable(slug string) bool {
 	st := b.Stories[slug]
 	epic := st.FM["epic"]
-	if st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" || b.started(slug) || st.Branch || st.PR != nil ||
+	if st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" || b.Held[slug] || b.started(slug) || st.Branch || st.PR != nil ||
 		epic != "" && b.Epics[epic] != statusActive || b.Now-b.since(slug) < b.queue() {
 		return false
 	}

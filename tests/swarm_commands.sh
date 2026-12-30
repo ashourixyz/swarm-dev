@@ -2,10 +2,12 @@
 # swarm_commands.sh — the one reader of the command names bin/swarm.sh runs, for the tests that check a
 # name against them: doc_check_test.sh, skill_test.sh, port_names_test.sh and events_test.sh. It also has
 # tree_runs, by which a fixture picks what it runs, and tree_binary_sh, by which it finds the tree's binary.sh,
-# for speed_run.sh, which builds the fixtures.
-# Only they and speed_run_test.sh, which checks it, source it. A test takes the reach of each helper it names
-# (tests/port_tests_list_test.sh), so this reader in tests/test_helpers.sh, which every test sources,
-# would give every test text reach.
+# for diff_run.sh and speed_run.sh, which build the fixtures.
+# Only they and diff_run_skip_test.sh, which checks it, source it.
+#
+# The names come from the binary's own table, through its _commands entry (cmd/swarm/commands.go). A tree
+# whose bin/swarm.sh still has a dispatch(), such as the release tag a stage run starts from, is read from
+# its bash.
 
 # swarm_commands — every command this checkout's bin/swarm.sh runs, one a line, sorted: what the _commands
 # entry (cmd/swarm/commands.go) of SWARMDEV_BIN, the binary make test builds of it, prints. A caller names

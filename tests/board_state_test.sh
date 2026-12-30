@@ -122,8 +122,8 @@ check "merge of m's PR: held before its checks are read, no pr merge" bash -c "!
 # --- An epic and a story named same: review writes the story's state, reconcile the epic's.
 sw review same "${U}/31"
 echo CLOSED > "${ROOT}/pr-30"; sw reconcile
-is "reconcile: exits 0, sends the epic back to ready" "0|yes" "${rc}|$(said 'back to ready: same' && echo yes)"
-is "the story's state is review, the epic's ready" "review|ready" "$(sed -n 's/^status: //p' "${ST}/stories/same")|$(sed -n 's/^status: //p' "${ST}/epics/same")"
+is "reconcile: exits 0, sends the epic back to active" "0|yes" "${rc}|$(said 'back to active: same' && echo yes)"
+is "the story's state is review, the epic's active" "review|active" "$(sed -n 's/^status: //p' "${ST}/stories/same")|$(sed -n 's/^status: //p' "${ST}/epics/same")"
 merge_is human; sw status
 is "status: the story awaits your merge, the epic no longer does" "yes|no" \
   "$(said "awaiting your merge: same ${U}/31" && echo yes)|$(said 'awaiting your merge: epic same' && echo yes || echo no)"

@@ -19,7 +19,7 @@ type CommandWait struct {
 	Timeout int  // milliseconds
 	Stall   bool // wait --stall
 	Idle    bool // WAIT_IDLE=idle: a builder's wait --idle
-	Stopped bool // WAIT_STOPPED: a conductor's wait --idle
+	Stopped bool // WAIT_STOPPED: a conductor's wait --idle, and any other agent's wait with neither --stall nor --idle
 	Slice   bool // a slice of a wait with no deadline, which its caller waits again on
 }
 
