@@ -79,7 +79,6 @@ In a project, a name the binary has no entry for, and no name, print the usage (
 Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for the bash tests, and the Go tests read the table itself.
-A fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never a marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 The binary's `_flow-sections` entry runs the same runner alone, for the fixtures.
