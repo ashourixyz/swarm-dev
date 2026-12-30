@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # board-only.sh — CI's gate in the jobs that run it: shellcheck, test-shard and plugin-validate (ci.yml),
-# go-checks (go.yml), macos-tests (macos.yml) and speed-shard (speed.yml). It prints why, and
+# go-checks-main and go-checks-shard (go.yml), macos-shard (macos.yml) and speed-shard (speed.yml). It prints why, and
 # writes board_only=true to $GITHUB_OUTPUT when the job's later steps may skip, else board_only=false.
 # ci.yml runs the base's copy when the base has one, so a PR is never judged by a gate it changed.
 # A pull request is board-only when every path it changes (git diff --no-renames, so a renamed file's

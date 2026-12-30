@@ -29,8 +29,15 @@ concurrency:
 jobs:
   # One job, not a Linux job and a macOS job under one name: GitHub counts a skipped job as passed, so a
   # skipped twin would report macos-tests green on the merge group whatever the macOS run did.
-  macos-tests:
+  # cmd/swarm's tests are split over three of these jobs (scripts/go-shard.sh), as the account runs only a few
+  # macOS jobs at once. Shard 1 also runs every other package's tests and shard 2 the bash subset, so each
+  # runs once. macos-tests below, the required check, is green only when all three are.
+  macos-shard:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-15' }} # macos-15 is arm64
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR
@@ -92,14 +99,30 @@ jobs:
       # Linux on every PR and in the queue, and main runs them here after each merge, so a difference on
       # macOS or bash 3.2 still turns main red. tests/workflow_triggers_test.sh holds the TestMoved prefix to those files.
       # -timeout: go test ends a package at 10 minutes by default, and cmd/swarm passed that on main.
-      - name: Run the Go tests (the merge queue skips TestBashCompare and TestMoved)
+      - name: Run this shard of cmd/swarm's tests (the merge queue skips TestBashCompare and TestMoved)
         if: github.event_name == 'merge_group' && steps.gate.outputs.board_only != 'true'
-        run: go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' ./...
-      - name: Run the Go tests
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        # The pattern is set on its own line, so a selector that fails stops the step, not runs every test.
+        run: |
+          pattern="$(scripts/go-shard.sh "${SHARD}")"
+          go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' -run "${pattern}" ./cmd/swarm
+      - name: Run this shard of cmd/swarm's tests
         if: github.event_name == 'push' && steps.gate.outputs.board_only != 'true'
-        run: go test -timeout 30m ./...
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        # The pattern is set on its own line, so a selector that fails stops the step, not runs every test.
+        run: |
+          pattern="$(scripts/go-shard.sh "${SHARD}")"
+          go test -timeout 30m -run "${pattern}" ./cmd/swarm
+      - name: Run the Go tests of every other package (the merge queue skips TestBashCompare and TestMoved)
+        if: github.event_name == 'merge_group' && matrix.shard == 1 && steps.gate.outputs.board_only != 'true'
+        run: go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' $(go list ./... | grep -v '/cmd/swarm$')
+      - name: Run the Go tests of every other package
+        if: github.event_name == 'push' && matrix.shard == 1 && steps.gate.outputs.board_only != 'true'
+        run: go test -timeout 30m $(go list ./... | grep -v '/cmd/swarm$')
       - name: Check bash on PATH is 3.2
-        if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'
+        if: github.event_name != 'pull_request' && matrix.shard == 2 && steps.gate.outputs.board_only != 'true'
         run: |
           version="$(bash --version | head -n 1)"
           echo "${version}"
@@ -108,5 +131,19 @@ jobs:
             *) echo "bash on PATH is not 3.2: $(command -v bash)" >&2; exit 1 ;;
           esac
       - name: Run the bash subset (make test)
-        if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'
+        if: github.event_name != 'pull_request' && matrix.shard == 2 && steps.gate.outputs.board_only != 'true'
         run: make test TESTS="${SUBSET}" JOBS=2
+
+  # The required check: one name, green only when every shard passed, so a shard that failed, was cancelled
+  # or never ran leaves it red. A skipped job is not success. It runs whatever its needs did, but not on a
+  # cancelled PR run: it would wait there for a runner, and the new head's run starts only once the
+  # cancelled one has ended.
+  macos-tests:
+    needs: macos-shard
+    if: ${{ !cancelled() || github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.macos-shard.result }}
+        run: '[ "${RESULT}" = success ]'

@@ -277,8 +277,8 @@ fails = 0
 # The jobs that run the gate, by workflow file. Every job in these files that runs it is listed here.
 GATED = {
     "ci.yml": ("shellcheck", "test-shard", "plugin-validate"),
-    "go.yml": ("go-checks",),
-    "macos.yml": ("macos-tests",),
+    "go.yml": ("go-checks-main", "go-checks-shard"),
+    "macos.yml": ("macos-shard",),
     "speed.yml": ("speed-shard",),
 }
 GATE_RUN = 'git show "${BASE_SHA}:scripts/board-only.sh"'
