@@ -7,7 +7,8 @@
 # ready_for_review back into a workflow's types, this fails and names the file.
 # A push to a PR starts every workflow again, and nothing reads the older head's runs, so they only hold
 # runners. The concurrency block is matched whole: keyed by the PR number, or by the run's own id on any
-# other event, so a merge_group or push run is never cancelled and never waits on another.
+# other event, so a merge_group or push run is never cancelled and never waits on another. macos.yml alone
+# has main's runs share one group, so one waits for the few macOS runners, not one for each merge.
 # A job with if: always() starts on a cancelled run too: it waits for a runner, and the new head's run
 # waits for it. So no job of these workflows has one; a step may, as its job already has a runner.
 # go test ends a package at 10 minutes unless -timeout says otherwise, and cmd/swarm passed that on macOS and
@@ -36,8 +37,13 @@ runs_on_pr() { grep -qw 'pull_request' <<<"$(block "$1" on)"; }
 WANT_CONCURRENCY='concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}'
-# cancels_old_head <file>: true when its concurrency block is WANT_CONCURRENCY.
-cancels_old_head() { [ "$(block "$1" concurrency)" = "${WANT_CONCURRENCY}" ]; }
+WANT_MACOS="${WANT_CONCURRENCY/ github.run_id/ (github.event_name == 'push' && 'main') || github.run_id}"
+# cancels_old_head <file>: true when its concurrency block is WANT_CONCURRENCY, or WANT_MACOS for macos.yml.
+cancels_old_head() {
+  local want="${WANT_CONCURRENCY}"
+  [ "${1##*/}" != macos.yml ] || want="${WANT_MACOS}"
+  [ "$(block "$1" concurrency)" = "${want}" ]
+}
 
 # always_job <file>: true when a job's own if: (indented four spaces, where a step's is deeper) calls always().
 always_job() { grep -qE '^    if:.*always\(\)' <<<"$(uncommented "$1")"; }
@@ -66,6 +72,7 @@ printf 'on: [push, pull_request]\njobs: {}\n' >"${tmp}/none.yml"
 printf 'on:\n  pull_request:\n%s\njobs: {}\n' "${WANT_CONCURRENCY}" >"${tmp}/good.yml"
 sed 's/cancel-in-progress: .*/cancel-in-progress: true/' "${tmp}/good.yml" >"${tmp}/always.yml"
 sed 's/github.run_id/github.ref/' "${tmp}/good.yml" >"${tmp}/ref.yml"
+printf 'on:\n  pull_request:\n%s\njobs: {}\n' "${WANT_MACOS}" >"${tmp}/shared.yml"
 printf 'on:\n  push: # not pull_request\njobs:\n  a:\n    if: github.event_name != '"'pull_request'"'\n' >"${tmp}/push.yml"
 for f in none good always ref; do
   if runs_on_pr "${tmp}/${f}.yml"; then echo "ok   the reader finds pull_request in ${f}.yml"
@@ -75,7 +82,7 @@ if runs_on_pr "${tmp}/push.yml"; then echo "FAIL the reader takes a push workflo
 else echo "ok   the reader passes over a push workflow"; fi
 if cancels_old_head "${tmp}/good.yml"; then echo "ok   the concurrency block wanted passes"
 else echo "FAIL the concurrency block wanted does not pass"; fails=$((fails + 1)); fi
-for f in none always ref; do
+for f in none always ref shared; do
   if cancels_old_head "${tmp}/${f}.yml"; then echo "FAIL the concurrency check passes ${f}.yml"; fails=$((fails + 1))
   else echo "ok   the concurrency check fails ${f}.yml"; fi
 done

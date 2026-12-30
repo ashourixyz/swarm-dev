@@ -1018,6 +1018,7 @@ so the required checks report on each group. infrafactory keeps no queue: its ru
 merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base with a
 `merge_queue` rule for that reason. So a base with a queue cannot also use `merge_admin = on`: leave `merge_admin` off there.
 In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on `merge_group` and on a push to `main`.
+On `main` one of its runs goes at a time and only the newest waits: a merge cancels the run still waiting for an older commit, which passed macOS in its own merge group.
 It is green only when each of its 3 `macos-shard` jobs passed, each running a third of `cmd/swarm`'s tests.
 On a PR, macos.yml runs each shard as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
 The merge queue's run skips each test named `TestBashCompare`, which checks a package's Go against the bash it replaced, and the run on `main` keeps them.
