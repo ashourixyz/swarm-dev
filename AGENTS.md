@@ -398,7 +398,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ends the watch entry on SIGALRM with 142, as the system's default action ends a process, where Go's runtime catches it and does nothing.
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
-  `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `tests/report_deadline_test.sh`'s TERM checks hold both.
+  `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `TestStatusCmdSignalEndsRead` in `cmd/swarm/status_cmd_test.go` and `TestMovedStatusDeadlineTerm` in `cmd/swarm/moved_status_deadline_test.go` hold both.
   `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
