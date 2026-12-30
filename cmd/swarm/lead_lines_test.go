@@ -2,7 +2,7 @@ package main
 
 // These tests check the wiring of _pr-lines, _story-pr-rows and _main-red-lines: the board read that
 // stands in for stories_fm, and review_pass and ci_data read in process. The rules themselves are internal/prqueue's, whose
-// tests replay what bash printed; tests/unmerged_conflict_test.sh and tests/wait_lead_heads_test.sh
+// tests replay what bash printed; moved_lead_queue_prs_test.go and moved_lead_queue_red_test.go
 // drive the entries through wait --lead.
 
 import (

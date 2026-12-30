@@ -3,8 +3,8 @@ package main
 // These tests check the wiring of _stuck-lines: SWARM_STUCK_MINUTES read from the environment, the herdr
 // list read only with --agents-ok, list_field's read of it, the reads a run makes (review_pass, claude once,
 // the process info once a pane), and a claude read that fails saying nothing. The rules themselves are
-// internal/leadagents' stuck.go, whose tests replay what bash printed; tests/wait_lead_heads_test.sh,
-// tests/unmerged_conflict_test.sh and tests/bg_running_test.sh drive the entry through wait --lead.
+// internal/leadagents' stuck.go, whose tests replay what bash printed; moved_lead_queue_prs_test.go
+// and tests/bg_running_test.sh drive the entry through wait --lead.
 
 import (
 	"bytes"

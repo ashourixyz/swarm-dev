@@ -4,7 +4,7 @@ package main
 // _unsent-lines: their arguments, record's events.tsv line, the builder_model read and what a
 // failed one does, and stderr in bash's order. prompt_lines_test.go checks the no-agent exit's failed read. The
 // rules themselves are internal/noagent's and internal/leadagents', whose tests replay what bash
-// printed; tests/no_agent_test.sh, tests/wait_lead_lines_test.sh, tests/unsent_brief_test.sh and
+// printed; tests/no_agent_test.sh, tests/wait_lead_lines_test.sh, moved_lead_queue_unsent_test.go and
 // tests/events_tail_lead_test.sh drive the entries through wait --lead, status and next.
 
 import (

@@ -2,7 +2,7 @@
 # upgrade_mixed_test.sh — two trees' upgrades share .swarm/upgrade.pid, over upgrade_fixture.sh's scene.
 # The cases name commands, not code, so they hold whichever tree runs them in bash or in Go. OLD_SWARM
 # names a second tree's bin/swarm.sh (this tree's when unset); a call through it runs that tree's own
-# binary, built here once with go build, as pid_lock_mixed_test.sh builds it, and this tree's calls keep
+# binary, built here once with go build, and this tree's calls keep
 # make test's SWARMDEV_BIN. Each case runs both ways round. (h) While one tree's upgrade e --foreground
 # holds the pid file, b1 busy, the other's upgrade e starts nothing and names it (exit 0), its upgrade f
 # says f was not moved (exit 1), and its status names the run, b1 still on an old version. (i) Once b1 is

@@ -5,8 +5,8 @@
 # prints one wait-failed: line. None of those is a queue item. What it last saw is kept across runs, and
 # a new run takes over from an earlier one, which prints one replaced: line. A builder stopped on an
 # expired login, or on "Your computer went to sleep mid-response", gets the poll's line or resume.
-# wait_lead_review_test.sh, wait_lead_agents_test.sh, wait_lead_heads_test.sh and
-# wait_lead_lines_test.sh hold the rest of its cases.
+# wait_lead_review_test.sh, wait_lead_agents_test.sh, wait_lead_lines_test.sh and cmd/swarm's
+# moved_lead_queue_*_test.go hold the rest of its cases.
 # gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
