@@ -100,7 +100,7 @@ func (r *checkRig) plant(t *testing.T, name string, age int64) string {
 }
 
 // incidents is the target and outcome columns of each line of events.tsv, each with its newline, as
-// record.sh cut them.
+// the recorder cut them.
 func (r *checkRig) incidents(t *testing.T) string {
 	t.Helper()
 	var b strings.Builder
@@ -170,7 +170,7 @@ func checkTime(t *testing.T, s string) int64 {
 	return n
 }
 
-// checkQuote is s as record.sh's q wrote it, and checkNone for "".
+// checkQuote is s as the recorder's q wrote it, and checkNone for "".
 func checkQuote(s string) string {
 	if s == "" {
 		return checkNone
@@ -203,11 +203,11 @@ func checkSum(t *testing.T, name string) string {
 // If Check or StopKind read, recorded or logged a pane otherwise than pane_check and stop_kind did over
 // the steps in testdata/steps.tsv (pane_at kept or moved, a stop before its turn ended, one still on the
 // resumed sum, the same stop twice, a new one after a resume, one that scrolls, an empty read, a lock held
-// and a stale one), a step would no longer give record.sh's row, and this goes red.
+// and a stale one), a step would no longer give the recorder's row, and this goes red.
 func TestCheckIsPaneCheck(t *testing.T) {
 	steps, want := checkRows(t, "steps.tsv", 10), checkRows(t, "expected.tsv", 8)
 	if len(steps) != len(want) {
-		t.Fatalf("steps.tsv has %d steps and expected.tsv %d rows; run record.sh", len(steps), len(want))
+		t.Fatalf("steps.tsv has %d steps and expected.tsv %d rows; change both by hand", len(steps), len(want))
 	}
 	var r *checkRig
 	for i, s := range steps {

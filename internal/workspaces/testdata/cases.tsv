@@ -1,4 +1,4 @@
-# cases.tsv: the herdr each case answers with, for record.sh and workspaces_test.go. One row a case:
+# cases.tsv: the herdr each case answers with, for the recorder and workspaces_test.go. One row a case:
 # <case> TAB <project dir> TAB <label> TAB <workspace list> TAB <pane list> TAB <workspace create's stdout>.
 # @fail is a herdr that prints nothing and exits 1; - is a create that prints nothing and exits 0.
 two_apps	/w/b/app	e1	{"result":{"workspaces":[{"workspace_id":"w1","label":"app · e1"}]}}	{"result":{"panes":[{"pane_id":"w1:p1","workspace_id":"w1","cwd":"/w/a/app"}]}}	{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}

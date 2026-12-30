@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// stopDir holds the screens written for Stop, and expected.tsv, record.sh's rows from the bash.
+// stopDir holds the screens written for Stop, and expected.tsv, the recorder's rows from the bash.
 const stopDir = "testdata/stop"
 
 // stopCase is one screen, the kind of stop Stop gives it ("" for none), and why. Its name is

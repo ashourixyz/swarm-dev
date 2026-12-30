@@ -13,7 +13,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/start"
 )
 
-// startCases is where the scenes and bash's recorded runs of them are (testdata/review_start/record.sh).
+// startCases is where the scenes and bash's recorded runs of them are (its recorder, since deleted).
 const startCases = "testdata/review_start"
 
 // startFake is one scene's case file as fakes: what each step gives, and what the run did.
@@ -42,7 +42,7 @@ func startCase(t *testing.T, path string) map[string]string {
 	return c
 }
 
-// setup writes the board and the reviews folder as record.sh does.
+// setup writes the board and the reviews folder as the recorder does.
 func (f *startFake) setup(t *testing.T) {
 	t.Helper()
 	f.proj = t.TempDir()
@@ -150,7 +150,7 @@ func (f *startFake) deps(out, errw *bytes.Buffer) StartDeps {
 	}
 }
 
-// startQ is record.sh's q: s Go-quoted without its quotes, ~ for nothing.
+// startQ is the recorder's q: s Go-quoted without its quotes, ~ for nothing.
 func startQ(s string) string {
 	if s == "" {
 		return "~"
@@ -166,7 +166,7 @@ func startLines(lines []string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// run runs Start over the scene and gives its record in record.sh's form.
+// run runs Start over the scene and gives its record in the recorder's form.
 func (f *startFake) run(t *testing.T) string {
 	t.Helper()
 	f.setup(t)

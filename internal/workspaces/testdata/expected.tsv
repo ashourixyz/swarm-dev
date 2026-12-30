@@ -1,4 +1,4 @@
-# expected.tsv: record.sh's rows, from the bash before the port. One row a case: <case>, then the exit
+# expected.tsv: the recorder's rows, from the bash before the port. One row a case: <case>, then the exit
 # code and Go-quoted stdout of herdr_workspaces, project_label, project_label <herdr_workspaces' lines>
 # and epic_workspace <label>, then epic_workspace's herdr calls, Go-quoted, one a line.
 two_apps	0	w1\tapp · e1\t/w/a/app\t1\n	0	app-45c5e8	0	app-45c5e8	0	w9\tapp-45c5e8 · e1\tw9:t0\n	workspace list\npane list\nworkspace create --label app-45c5e8 · e1 --cwd /w/b/app --no-focus\n

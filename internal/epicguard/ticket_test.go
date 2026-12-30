@@ -17,7 +17,7 @@ import (
 )
 
 // The files under testdata/ticket/: cases.txt holds the cases (its header gives the format), and
-// expected.tsv and grants.tsv what bin/lib/board.sh printed on them (record.sh writes both).
+// expected.tsv and grants.tsv what bin/lib/board.sh printed on them (the recorder writes both).
 const (
 	ticketDataDir      = "testdata/ticket"
 	ticketCasesFile    = "cases.txt"
@@ -25,7 +25,7 @@ const (
 	ticketGrantsFile   = "grants.tsv"
 )
 
-// A case's settings, as cases.txt and record.sh name them, and their defaults.
+// A case's settings, as cases.txt and the recorder name them, and their defaults.
 const (
 	ticketFnDraft      = "draft"
 	ticketFnUnticketed = "unticketed"
@@ -47,7 +47,7 @@ const (
 var (
 	ticketCaseLine = regexp.MustCompile(`^== (.+) ==$`)
 	ticketFileLine = regexp.MustCompile(`^-- (base|head) (.+) --$`)
-	// ticketDieLine is hld_grants' die on stderr, with the file's path as record.sh writes it.
+	// ticketDieLine is hld_grants' die on stderr, with the file's path as the recorder writes it.
 	ticketDieLine = regexp.MustCompile(`^swarm: <file>:([0-9]+): (.*)$`)
 )
 
@@ -61,7 +61,7 @@ type ticketCase struct {
 	files                  map[string][]byte
 }
 
-// ticketLoadCases parses cases.txt as record.sh splits it, each <NUL> a NUL byte.
+// ticketLoadCases parses cases.txt as the recorder splits it, each <NUL> a NUL byte.
 func ticketLoadCases(t *testing.T) []*ticketCase {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(ticketDataDir, ticketCasesFile))
@@ -196,7 +196,7 @@ func ticketRecordedGrants(t *testing.T, cases []*ticketCase) Grants {
 	}
 }
 
-// ticketCaseReader is record.sh's case_reader over one case.
+// ticketCaseReader is the recorder's case_reader over one case.
 type ticketCaseReader struct {
 	t *testing.T
 	c *ticketCase
@@ -242,7 +242,7 @@ func ticketPin(t *testing.T, day string) {
 	t.Setenv(ticketPinVar, strconv.FormatInt(d.Add(ticketNoon).Unix(), 10))
 }
 
-// ticketRun is the Go's exit and output for one case, as record.sh records the bash's.
+// ticketRun is the Go's exit and output for one case, as the recorder records the bash's.
 func ticketRun(t *testing.T, c *ticketCase, grants Grants) (exit, out string) {
 	t.Helper()
 	ticketPin(t, c.today)
@@ -309,7 +309,7 @@ func ticketCheckRecorded(t *testing.T, cases []*ticketCase, grants Grants) {
 
 // TestTicketEveryCaseRecorded: expected.tsv has a row for each case, in order, and grants.tsv one for
 // each HLD a case holds, and a -mac one for each that holds a NUL. If someone adds a case without
-// running record.sh, this goes red.
+// recording it, this goes red.
 func TestTicketEveryCaseRecorded(t *testing.T) {
 	cases := ticketLoadCases(t)
 	var names, rows []string

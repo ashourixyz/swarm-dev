@@ -12,7 +12,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// diffTestDir holds the cases testdata/diff/record.sh recorded from bash's pipeline.
+// diffTestDir holds the cases the recorder recorded from bash's pipeline.
 const diffTestDir = "testdata/diff/"
 
 // diffTestWorktree is the worktree Diff is given; the recorded calls leave out their -C folder.
