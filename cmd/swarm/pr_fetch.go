@@ -1,10 +1,8 @@
 package main
 
-// pr_fetch.go is the _pr-fetch, _remerge-git and _refs-drop entries, which bash's pr_fetch, remerge_git
-// and dropped_refs_drop (bin/lib/merge.sh) ran, each in a single binary_run line, until their last caller
-// moved to Go: the dropped-lines command, base_union's and base_merges_only's Go run internal/merge's
-// PRFetch, RemergeGit and DropRefs in-process, the one copy of their rules. Nothing in bash runs the
-// entries now; their tests still pin what each prints.
+// pr_fetch.go is the _pr-fetch entry and the repo and gh the fetches read through. The dropped-lines
+// command, base_union's and base_merges_only's Go run internal/merge's PRFetch, RemergeGit and DropRefs
+// in-process, the one copy of their rules.
 
 import (
 	"context"
@@ -22,12 +20,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 )
 
-// How many arguments each entry takes.
-const (
-	prFetchArgs   = 8 // <who> <owner/repo> <n> <head> <base> <id> <wait> <moved wait>
-	prFetchGitMin = 1 // <min>
-	prFetchDrop   = 2 // <dir> <ref>
-)
+// prFetchArgs is how many arguments _pr-fetch takes:
+// <who> <owner/repo> <n> <head> <base> <id> <wait> <moved wait>.
+const prFetchArgs = 8
 
 // prFetchDigits are the only characters of a PR's number and of a run's id, the two parts of a ref's name.
 const prFetchDigits = "0123456789"
@@ -36,15 +31,12 @@ const prFetchDigits = "0123456789"
 // of the wait kills whole, as within killed gh and all it ran.
 var prFetchHost iface.CodeHost = gh.Host{Group: true}
 
-// prFetchRepo is the git the entries run, its group killed whole at its bound or at stop's end, so a
+// prFetchRepo is the git the fetches run, its group killed whole at its bound or at stop's end, so a
 // fetch cut there leaves no ssh running.
 func prFetchRepo(stop context.Context) iface.Repo { return git.Repo{Group: true, Stop: stop} }
 
 func init() {
 	register("_pr-fetch", entry{needsFrame: true, run: func(c *call) int { return prFetchEntry(c, prFetchRepo, prFetchHost) }})
-	// Neither needs the frame: each reads its arguments and git, and nothing else.
-	register("_remerge-git", entry{run: func(c *call) int { return prFetchRemerge(c, prFetchRepo(context.Background())) }})
-	register("_refs-drop", entry{run: func(c *call) int { return prFetchRefsDrop(c, prFetchRepo(context.Background())) }})
 }
 
 // prFetchEntry is the _pr-fetch entry, `<who> <owner/repo> <n> <head> <base> <id> <wait> <moved wait>`:
@@ -95,33 +87,6 @@ func prFetchEntry(c *call, repo func(context.Context) iface.Repo, host iface.Cod
 		}
 		return 0
 	})
-}
-
-// prFetchRemerge is the _remerge-git entry, `<min>`, which bash's remerge_git ran: it prints git's
-// version (merge.RemergeGit: cut at its first space, or `of unknown version` when git fails) and exits 0
-// when it is <min> or newer, else 1. <min> has no default here: bash's DROPPED_GIT_MIN is its one copy, and
-// _base-union reads merge.UnionGitMin in-process. A wrong number of arguments exits 1 with one line on stderr.
-func prFetchRemerge(c *call, repo iface.Repo) int {
-	if len(c.args) != prFetchGitMin {
-		return c.die(1, "_remerge-git takes <min>, and was given "+refsGiven(c.args))
-	}
-	ver, ok := merge.RemergeGit(repo, c.args[0])
-	if _, err := fmt.Fprintln(c.stdout, ver); err != nil || !ok {
-		return 1
-	}
-	return 0
-}
-
-// prFetchRefsDrop is the _refs-drop entry, `<dir> <ref>`, which bash's dropped_refs_drop ran: it deletes
-// <ref>'s /head and /base in <dir> (merge.DropRefs), and exits 0 whether or not they were there. An empty
-// <dir> (git -C "" would read the cwd's repo), a <ref> outside merge.PRFetchRefs or a wrong number of
-// arguments exits 1 with one line on stderr, deleting nothing.
-func prFetchRefsDrop(c *call, repo iface.Repo) int {
-	if len(c.args) != prFetchDrop || c.args[0] == "" || !strings.HasPrefix(c.args[1], merge.PRFetchRefs) {
-		return c.die(1, "_refs-drop takes <dir> <ref>, the dir not empty and the ref under "+merge.PRFetchRefs+", and was given "+refsGiven(c.args))
-	}
-	merge.DropRefs(repo, c.args[0], c.args[1])
-	return 0
 }
 
 // prFetchNumber reports whether s is one or more digits.

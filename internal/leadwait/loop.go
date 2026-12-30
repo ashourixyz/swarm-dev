@@ -83,7 +83,7 @@ type Deps struct {
 	Events   func() bool                     // the events fold (lead_events): true when a merge line came
 	Heads    func() error                    // the PR heads (lead_heads)
 	OpenPRs  func() ([]byte, error)          // the open story PRs' rows (open_story_prs)
-	Threads  func() error                    // the open PRs' review-bot threads (_lead-pr-threads)
+	Threads  func() error                    // the open PRs' review-bot threads (leadHeadsPRThreads)
 	Dropped  func() error                    // the PRs the merge queue dropped (queue_dropped_read)
 	Bases    func() error                    // the bases' heads and CI (lead_bases)
 	FixRuns  func() error                    // the fix-main runs (main_red_fix)

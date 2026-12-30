@@ -2,7 +2,7 @@ package merge
 
 // baseci.go is base_ci and base_pr_now (bin/lib/merge.sh): how merge's wait on the head a base merge made
 // ended, and the PR read after that wait. The binary's _base-ci entry runs wait-pr on that head and reads
-// its end through BaseCI; its _base-pr-now entry runs BasePRNow. bash's base_ci and base_pr_now set
+// its end through BaseCI; merge runs BasePRNow in-process. bash's base_ci and base_pr_now set
 // BASE_CI_CAUSE, BASE_CI_WHY and BASE_LANDED, or refuse, from their exits and lines.
 
 import (
