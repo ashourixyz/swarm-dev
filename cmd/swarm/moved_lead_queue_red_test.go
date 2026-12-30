@@ -262,6 +262,29 @@ func TestMovedLeadQueueLoggedRed(t *testing.T) {
 		m.is("and the line is gone from the queue", m.reds(), "")
 		m.check("the red's unstarted fix-main story is retired", !m.there(movedLeadQueueFix))
 	})
+	t.Run("a merged fix's head", func(t *testing.T) {
+		// The fix's merge took fix-main-3333333 off the board and moved main to b2.
+		const byHand = "fix main by hand, as no fix-main story covers it yet"
+		m := movedLeadQueueBase(t)
+		m.base("main", b1, "test:failure")
+		m.loggedRed(b1, "main")
+		m.poll()
+		m.says("a red head with no newer commit and no story has the by-hand exit", 0, movedLeadQueueRed(b1, "main", byHand))
+		m.base("main", b2, "test:")
+		m.poll()
+		m.silent("no one is woken while the newer head's checks run")
+		m.is("and no main-red: line stands", m.reds(), "")
+		m.base("main", b2, "test:failure")
+		m.poll()
+		m.says("once they fail, the newer head has its own line", 0, movedLeadQueueRed(b2, "main", ""))
+		m.base("main", b3, "test:")
+		m.poll()
+		m.is("a third head's running checks hide the red again", m.reds(), "")
+		m.base("main", b3, "test:success")
+		m.poll()
+		m.check("once they pass, the read logs main-green for the logged red", m.greened(b3, b1))
+		m.is("and the red is gone", m.reds(), "")
+	})
 	t.Run("two reds", func(t *testing.T) {
 		m := movedLeadQueueBase(t)
 		for _, r := range [][2]string{{b1, "main"}, {b2, "dev"}} {

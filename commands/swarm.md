@@ -542,7 +542,9 @@ Repeat until a step below says stop:
      With `fix <base> by hand, as no
      fix-main story covers it yet`, either the red's story has left the board, or the head is red only on
      checks the base does not require, so no run writes a story for it: tell the user which checks are
-     red. Merge nothing into that base until it is green. The line goes once the base reads fixed. A
+     red.
+     It does not come while a newer head of that base, such as the fix's merge, has had checks pending for under 2 hours.
+     Merge nothing into that base until it is green. The line goes once the base reads fixed. A
      `reported: <epic> (<n> stories still an agent's), exit: swarm.sh conduct <epic>` line means the
      epic's conductor wrote its report and stopped, but `<n>` of its stories are still an agent's:
      ready, blocked on an agent's story, or in review with a review agent still to act.

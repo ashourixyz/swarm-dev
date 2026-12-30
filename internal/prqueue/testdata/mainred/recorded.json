@@ -59,7 +59,7 @@
   },
   {
    "name": "a logged red hides its LEAD_BASES row",
-   "lines": "main-red: aaaaaaa o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\nmain-red: ccccccc o/r dev (e2e), exit: fix dev by hand, as no fix-main story covers it yet\n"
+   "lines": "main-red: aaaaaaa o/r main (test), exit: build fix-main-aaaaaaa, which next names first\nmain-red: ccccccc o/r dev (e2e), exit: fix dev by hand, as no fix-main story covers it yet\n"
   },
   {
    "name": "an empty LEAD_BASES",

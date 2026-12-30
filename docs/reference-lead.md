@@ -508,6 +508,13 @@ its lines go, as its PRs' lines do. Each poll then prints, with no gh call:
   - `fix <base> by hand, as no fix-main story covers it yet` when there is none and no run writes one: the
     red's story has left the board, or the head is red only on checks the base does not require (below).
 
+  A fix's merge takes the red's story off the board before the base's new head has finished its checks.
+  So a logged red with no story on the board gives way to a newer head of its base:
+  - While that head's CI is pending, there is no `main-red:` line.
+  - If its CI fails, that head gets its own `main-red:` line.
+  - If its CI passes, the red clears (below).
+  - Once that head has been pending for 2 hours, the red's own line comes back, since a head that never gets a check run stays pending.
+
 **A red base head gets its fix-main story from a run of its own.** On each poll, for each base head the last
 pass read red that no `main-red` covers (none logged, or one a `main-green` has cleared), `wait --lead` starts
 `swarm.sh _fix-main <repo> <base> <sha>`. `<repo>` is the board's name for the repo, `.` for the project's
