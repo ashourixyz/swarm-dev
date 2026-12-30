@@ -291,7 +291,7 @@ func (r *startRun) start(ws string) error {
 	if r.backlog {
 		tab = r.name
 	}
-	// The role is a literal, as the roles tests (tests/roles_test.sh, cmd/swarm/roles_check_test.go) read a start's.
+	// The role is a literal, as the roles tests (cmd/swarm/roles_check_test.go) read a start's.
 	req := start.Request{Command: startCommand, Tab: tab, Name: r.name, Cwd: r.d.FM.ProjectDir, Role: "conduct",
 		PromptFile: r.prompt, PaneName: agentnames.ConductorRecord, Names: r.names, PaneWorkspace: ws, ClaudeChecked: true}
 	if err := r.d.Start(req); err != nil {
