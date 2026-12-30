@@ -943,7 +943,7 @@ A review file older than the agent's brief, which is written as the agent starts
 `wait --lead` prints `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>` for it once its session shows no own work for the stop grace, the `SWARM_STOP_GRACE` seconds (120 by default) that `stopped:` lines wait.
 A review agent that waits on its builder runs a background `swarm.sh wait --stall`, which counts, so one with no background task and nothing written is stuck already.
 `swarm.sh stalls` waits `stall_minutes` for the same line.
-It takes the line from the binary's `_review-idle` entry, by the rules § `swarm.sh stalls` gives, over the same herdr list as `no-agent:`.
+It takes the line by the rules § `swarm.sh stalls` gives, over the same herdr list as `no-agent:`.
 N is the wait in whole minutes, rounded up, so the line reads the same each poll and wakes the lead once.
 A poll whose list failed keeps the `review-idle:` lines it saw last.
 The line goes once the agent writes its review file or stop note, does work again, or leaves herdr's list.

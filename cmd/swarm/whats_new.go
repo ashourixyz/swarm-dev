@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/whatsnew"
 )
@@ -34,13 +33,6 @@ var whatsNewRepo = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
 // errEarlierRead is why a release went unread after an earlier gh read failed: off the network each
 // read would wait out its bound in turn.
 var errEarlierRead = errors.New("an earlier gh read failed")
-
-func init() {
-	// upgrade_will_move (bin/lib/lifecycle.sh) runs it once, before swarm.sh upgrade moves any agent.
-	register("_whats-new", entry{run: func(c *call) int {
-		return whatsNewCmd(c, gh.Host{}, whatsNewBudget)
-	}})
-}
 
 // whatsNewReader runs _whats-new's gh reads: each through host, under whatsNewGhBound, and all of them
 // within budget, which ends limit after the first.

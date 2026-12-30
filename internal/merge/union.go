@@ -2,8 +2,8 @@ package merge
 
 // union.go is base_union (bin/lib/merge.sh, before this port): merge's own merge of the base into a
 // PR's head when their conflict is only in append-only list files, keeping both sides, pushed to the
-// PR's branch. The binary's _base-update entry (cmd/swarm/base_update.go) runs it as BaseUpdate's
-// resolver, for bash's merge_base_update; the _base-union entry (cmd/swarm/base_union.go) runs it alone.
+// PR's branch. Merge runs it in-process as BaseUpdate's
+// resolver.
 
 import (
 	"context"

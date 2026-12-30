@@ -58,12 +58,11 @@ func retroCmd(c *call) int {
 	return code
 }
 
-// retroCmdSections runs retro's Go sections over ctx, the 8 context arguments, as the _retro-sections
-// entry does: one for each marker under the plugin root's bin/sections/retro/, in name order, through
+// retroCmdSections runs retro's Go sections over ctx, the 8 context arguments, as retro's run does: one for each marker under the plugin root's bin/sections/retro/, in name order, through
 // sections.Run, writing to stdout, with gh from PATH and this call's store, stderr and git. A section
 // reads the reviewer list by sections.EnvFindingReviewers through its Getenv, which answers it from
-// the frame, as bash set it for _retro-sections; every other name comes from this process's
-// environment. Markers it cannot list print _retro-sections' line and keep no die line, as the entry did
+// the frame, as bash set it for the sections; every other name comes from this process's
+// environment. Markers it cannot list print the sections' line and keep no die line, as the entry did
 // when bash ran it in a subshell, and exit retroCmdFailed.
 func retroCmdSections(c *call, ctx []string, stdout io.Writer) int {
 	names, err := sections.Markers(c.store, c.frame.home, sections.RetroRunner)

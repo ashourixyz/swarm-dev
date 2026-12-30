@@ -52,7 +52,6 @@ func init() {
 	// merge, and _ready-tell (ready_tell.go) in its own process for a board PR's.
 	register(reconcileName, entry{needsFrame: true, run: reconcileCmd})
 	// A test hook now: _ready-tell asks reconcileUpstream in its own process.
-	register("_has-upstream", entry{needsFrame: true, run: reconcileHasUpstream})
 }
 
 // errReconcileStopped is a run that a TERM, HUP or INT stopped.
@@ -391,14 +390,6 @@ func (h reconcileHost) Run(ctx context.Context, args ...string) iface.GhResult {
 	res := gh.Host{Group: true}.Run(ctx, args...)
 	h.r.here()
 	return res
-}
-
-// reconcileHasUpstream is `_has-upstream`: exit 0 when reconcileUpstream holds, else 1.
-func reconcileHasUpstream(c *call) int {
-	if reconcileUpstream(c) {
-		return 0
-	}
-	return 1
 }
 
 // reconcileUpstream is has_upstream, which _ready-tell asks: the board is in the project's repo and its

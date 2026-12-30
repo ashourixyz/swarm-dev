@@ -32,11 +32,6 @@ const (
 // lists them: stories, then epics.
 var leadPRFolders = [][2]string{{"stories", "story"}, {"epics", "epic"}}
 
-func init() {
-	// merge_pr's --lead route (lead_pr in bin/lib/merge.sh) runs it in place of the item lookup.
-	register("_lead-pr", entry{needsFrame: true, run: leadPR})
-}
-
 // leadPR is the _lead-pr entry, which bash runs as `binary_run _lead-pr <pr-url> <head branch>`. It
 // reads each story and epic on the frame's board, its state file first as bash's fm does, for a prs:
 // line naming the URL, and judges the PR with merge.LeadRefusal under the frame's merge setting.

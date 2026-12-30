@@ -33,12 +33,10 @@ import (
 )
 
 func init() {
-	register(leadHeadsEventsName, entry{needsFrame: true, run: leadHeadsEvents})
 	register(leadHeadsMergedName, entry{needsFrame: true, run: leadHeadsMerged})
 	register(leadHeadsGreenName, entry{needsFrame: true, run: leadHeadsGreen})
 	register(leadHeadsPassName, entry{needsFrame: true, run: leadHeadsPass})
 	register(leadHeadsLinesName, entry{needsFrame: true, run: leadHeadsLines})
-	register(leadHeadsPRThreadsName, entry{needsFrame: true, run: leadHeadsPRThreads})
 }
 
 // The entries' names.

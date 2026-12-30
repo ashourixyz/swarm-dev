@@ -144,7 +144,7 @@ internal/merge/protected*.go cmd/swarm/reader_protected*.go	tests/merge_rules_te
 # The costs: line rule in a diff (internal/costsdiff) and the _costs-diff entry bash's costs_diff runs it by:
 # merge_costs_setting_test.sh and merge_rules_who_test.sh drive them through merge --board's costs: hold and
 # cmd/swarm/moved_reports_test.go the rule through grants. It comes before the Go module row, which would take it.
-internal/costsdiff/** cmd/swarm/costs_diff*.go	tests/merge_costs_setting_test.sh tests/merge_rules_who_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/costsdiff/**	tests/merge_costs_setting_test.sh tests/merge_rules_who_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # Review wait's causes from events.tsv (internal/reviewwait): no bash test drives it yet, and go-checks
 # runs its Go tests, so its tests are the Go module row's. It comes before that row, which would take it.
 internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -445,7 +445,7 @@ internal/stacktext/** cmd/swarm/stack_text*.go	tests/epic_briefs_test.sh tests/s
 # The parents a stacked PR's body names (_stack-parents), which swarm.sh findings reads: fail_lines_test.sh
 # drives findings over a stacked PR, events_test.sh checks its bin/readonly/ file, and stacked_restack_test.sh
 # drives internal/restack's read of the same words; the rest are the Go floor.
-internal/stackparents/** cmd/swarm/stack_parents*.go	tests/fail_lines_test.sh tests/stacked_restack_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/stackparents/**	tests/fail_lines_test.sh tests/stacked_restack_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # status's Stacked lines in Go (internal/stacked's lines.go): nothing runs them yet, so their own Go test, over
 # testdata/lines/ that the bash recorded, is what tests them, and go-checks runs it. The Go row's tests are its floor.
 internal/stacked/lines*.go internal/stacked/testdata/lines/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -513,7 +513,7 @@ cmd/swarm/stacked*.go	tests/stacked_test.sh tests/stacked_status_test.sh tests/s
 internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go	tests/concurrency_check_test.sh tests/epic_overlap_test.sh tests/stacked_test.sh tests/board_state_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The out-of-scope findings in Go (internal/findingsopen) and their _out-of-scope-findings entry, which next's
 # idle lines run and retro calls: retro_findings_test.sh drives both; the rest are the Go floor.
-internal/findingsopen/** cmd/swarm/oosf*.go	tests/retro_findings_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/findingsopen/**	tests/retro_findings_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The Go-package siblings in a builder's brief: story_brief prints the _go-siblings entry's lines, which
 # epic_briefs_test.sh drives over a board fixture.
 internal/gosiblings/** cmd/swarm/go_siblings*.go	tests/epic_briefs_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/events_test.sh
@@ -1050,7 +1050,7 @@ internal/hold/** cmd/swarm/hold*.go tests/diff_fixtures_hold.sh	tests/lead_hold_
 # and flow through the join, retro_recurring_test.sh and retro_test.sh drive retro through the runner,
 # flow_holds_test.sh reads the board log through recurring's git half, and lib_path_test.sh runs outcomes
 # from a project root. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/outcomesjoin/** internal/recurring/** cmd/swarm/outcomesjoin*.go cmd/swarm/retrosections*.go	tests/outcomes_test.sh tests/subagent_cost_test.sh tests/recurring_kinds_test.sh tests/retro_recurring_test.sh tests/retro_test.sh tests/lib_path_test.sh tests/flow_holds_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/outcomesjoin/** internal/recurring/** cmd/swarm/outcomesjoin*.go	tests/outcomes_test.sh tests/subagent_cost_test.sh tests/recurring_kinds_test.sh tests/retro_recurring_test.sh tests/retro_test.sh tests/lib_path_test.sh tests/flow_holds_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # outcomes' Go (internal/outcomes): outcomes, flow and dataset run it, so their bash tests drive its cache, and its Go test
 # checks it against bash's recorded loop. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/outcomes/**	tests/outcomes_test.sh tests/dataset_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

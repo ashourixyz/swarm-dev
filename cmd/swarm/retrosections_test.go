@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -103,64 +102,4 @@ func markerTree(t *testing.T, markers []string) string {
 func cutPanic(stderr string) (before, panicked string, found bool) {
 	before, rest, found := strings.Cut(stderr, "panic: ")
 	return before, "panic: " + rest, found
-}
-
-// If the entry's Run stops matching retro_report.py over the same sections (a failing section stops
-// the run, the names run out of order, a marker with no section or a failing exit prints another
-// error line, a panic is not recovered so the sections after it do not run, or the panic's value or
-// stack is dropped), this goes red. With every section passing it must exit 0.
-func TestRetroSectionsMatchRetroReport(t *testing.T) {
-	data, err := os.ReadFile(runRecord)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var answers map[string]runAnswer
-	if err := json.Unmarshal(data, &answers); err != nil {
-		t.Fatalf("%s: %v", runRecord, err)
-	}
-	for _, tc := range runCases {
-		want, ok := answers[tc.name]
-		if !ok {
-			t.Fatalf("%s has no case %s", runRecord, tc.name)
-		}
-		env := []string{"SWARMDEV_HOME=" + markerTree(t, tc.markers), "SWARMDEV_PROJECT=/p"}
-		code, out, stderr := runMain(t, env, "", append([]string{"_retro-sections"}, runArgs...)...)
-		if code != want.Exit || out != want.Stdout {
-			t.Errorf("%s: exit %d, stdout:\n%s\nwant exit %d, stdout:\n%s", tc.name, code, out, want.Exit, want.Stdout)
-		}
-		before, panicked, found := cutPanic(stderr)
-		if found != want.Panic || before != want.Stderr {
-			t.Errorf("%s: stderr before any panic %q (a panic: %v), want %q (a panic: %v)", tc.name, before, found, want.Stderr, want.Panic)
-		}
-		// The recovered panic's stack is this process's, so it names the section that panicked.
-		if want.Panic && (!strings.HasPrefix(panicked, "panic: "+runPanicValue+"\n\ngoroutine ") ||
-			!strings.Contains(panicked, ".retroRunPanics(")) {
-			t.Errorf("%s: the panic's stderr is not its value, a blank line and a goroutine stack through retroRunPanics:\n%s", tc.name, panicked)
-		}
-	}
-	if want := answers["pass"].Exit; want != 0 {
-		t.Errorf("%s records exit %d for the case where every section passes, want 0", runRecord, want)
-	}
-}
-
-// If the entry stops refusing a wrong number of arguments or a frame with no plugin root, it would
-// run sections with a short context or read markers relative to the cwd: this goes red.
-func TestRetroSectionsRefusesBadCalls(t *testing.T) {
-	keys := "<tag> <day> <project> <board> <events> <findings> <memory> <findings_open>"
-	cases := []struct {
-		env  []string
-		args []string
-		want string
-	}{
-		{[]string{"SWARMDEV_HOME=/plugin", "SWARMDEV_PROJECT=/p"}, runArgs[1:],
-			"swarm: _retro-sections takes " + keys + ", and was given 7 argument(s)\n"},
-		{[]string{"SWARMDEV_PROJECT=/p"}, runArgs,
-			"swarm: _retro-sections: the frame names no plugin root (SWARMDEV_HOME), so there are no markers to read\n"},
-	}
-	for _, tc := range cases {
-		code, out, stderr := runMain(t, tc.env, "", append([]string{"_retro-sections"}, tc.args...)...)
-		if code != exitUsage || out != "" || stderr != tc.want {
-			t.Errorf("%q: code %d, stdout %q, stderr %q; want %d, nothing, %q", tc.args, code, out, stderr, exitUsage, tc.want)
-		}
-	}
 }

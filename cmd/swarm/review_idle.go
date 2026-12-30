@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/bgtasks"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/config"
@@ -43,11 +42,6 @@ const reviewIdleWaitFlag = "--wait"
 // exitReviewIdleUnread is _review-idle's exit when herdr's list on stdin does not parse, so wait
 // --lead keeps the review-idle: lines it saw.
 const exitReviewIdleUnread = 2
-
-func init() {
-	// The lead queue's _lead-queue (lead_queue.go) runs it in-process with the poll's herdr list on stdin.
-	register("_review-idle", entry{needsFrame: true, run: func(c *call) int { return reviewIdleCmd(c, herdr.Runner{}) }})
-}
 
 // reviewIdleCmd is the _review-idle entry, `binary_run _review-idle [--wait <seconds>] <<< <herdr agent
 // list>`. It reads only the stories that have a review brief (reviewBoard), and prints
