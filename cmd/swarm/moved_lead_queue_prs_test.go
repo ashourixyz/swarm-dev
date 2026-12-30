@@ -103,7 +103,7 @@ func (m *movedLeadQueue) openAll(conflict string) {
 }
 
 // movedLeadQueueBoard makes stories a c o n y r f s t, each in state (building, review, kept or nobuild), with their PRs
-// and reviews, beside l, a lead story, and d, a done one. An earlier heads pass read c's conflict.
+// and reviews, beside l, a lead story, and d, a done one. An earlier heads pass read each conflict.
 func movedLeadQueueBoard(t *testing.T, merge, state string) *movedLeadQueue {
 	t.Helper()
 	m := movedLeadQueueNew(t, "merge="+merge, movedLeadQueueMins)
@@ -132,7 +132,7 @@ func movedLeadQueueBoard(t *testing.T, merge, state string) *movedLeadQueue {
 	m.reviewed("o", movedLeadQueueOlderH, movedLeadQueueOld, "none")
 	m.reviewed("r", movedLeadQueueH, movedLeadQueueYoung, "none")
 	m.reviewed("t", movedLeadQueueH, movedLeadQueueOld, "- codex, a.sh:1: a bug")
-	m.firstSeen(movedLeadQueueH, 30*time.Minute, true, "c")
+	m.firstSeen(movedLeadQueueH, 30*time.Minute, true, "c", "l", "d", "gone")
 	m.openAll("CONFLICTING")
 	return m
 }

@@ -184,6 +184,9 @@ func TestMovedLeadQueuePromptRereads(t *testing.T) {
 		m.is("with nothing changed, the next poll gives none", m.prompts(), "")
 		m.is("and reads no pane", m.reads(), 0)
 		stuck := strings.Split(m.read(".swarm/lead/stuck"), "\t")
+		if len(stuck) < 5 {
+			t.Fatalf("FAIL the pane read is on record in .swarm/lead/stuck, got %q", stuck)
+		}
 		stuck[4] = "0" // the time the pane was last read
 		m.put(".swarm/lead/stuck", strings.Join(stuck, "\t"))
 		m.is("once promptRecheck has passed, the pane is read again and shows manual mode turned on", m.prompts(), movedLeadQueueManual)
@@ -262,7 +265,7 @@ func TestMovedLeadQueuePromptFailedReads(t *testing.T) {
 	m.is("once it has ended the line comes", m.prompts(), movedLeadQueuePrompt)
 	left, err := filepath.Glob(m.path(".swarm/lead/reads/*"))
 	if err != nil || len(left) != 0 {
-		t.Errorf("a poll leaves no pane text behind: %v, %v", left, err)
+		t.Errorf("FAIL a poll leaves no pane text behind: %v, %v", left, err)
 	}
 }
 

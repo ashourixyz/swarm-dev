@@ -120,6 +120,9 @@ type movedLeadQueue struct {
 	promptOff bool // the prompt: pass, which reads ps itself for 10 s, is left out
 }
 
+// movedLeadQueueLockMax is how long a poll may try for the pid file: a takeover's own waits come to 15 s.
+const movedLeadQueueLockMax = time.Minute
+
 // movedLeadQueueBin is a folder of the stubs, made once for the package's run, as macOS checks each new
 // program for seconds the first time it runs. It sits beside the test binary, in the folder go test removes.
 var movedLeadQueueBin = sync.OnceValues(func() (string, error) {
@@ -209,6 +212,13 @@ func (m *movedLeadQueue) pollsWith(n int, wrap func(*leadwait.Deps), extra ...st
 	w, d, out, errs := m.deps(m.t, sigs, all...)
 	m.t.Setenv("HERDR_PANE_ID", "w:lead")
 	m.t.Setenv(promptLinesBedrock, "")
+	holder, end := w.pid.Command, time.Now().Add(movedLeadQueueLockMax)
+	w.pid.Command = func(pid int) (string, error) {
+		if time.Now().After(end) {
+			m.t.Fatal("FAIL the run takes the pid file or gives it up, and does not try for ever")
+		}
+		return holder(pid)
+	}
 	if m.lockQuick {
 		w.pid.Sleep = func(time.Duration) {}
 	}

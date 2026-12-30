@@ -473,10 +473,17 @@ func TestMovedLeadQueueFixRunWritesNothing(t *testing.T) {
 		failed := func(n string) bool {
 			return movedLeadQueueHas(m.read(movedLeadQueueLogB1), "wait --lead: run "+n+" of 2 ended with no main-red logged: it failed")
 		}
+		m.relog("gh")
 		m.poll(movedLeadQueueLockWait)
 		m.is("a run starts", m.runs(b1), 1)
 		m.poll(movedLeadQueueLockWait)
 		m.is("a poll while it runs starts no second run", m.runs(b1), 1)
+		// Each poll names the repo once, and so does the run, before it waits for the lock.
+		for end := time.Now().Add(30 * time.Second); m.logged("gh", "repo view ") < 3; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal("FAIL the run reads its repo")
+			}
+		}
 		kill()
 		m.check("killed before it writes, it leaves no story", !m.there(movedLeadQueueFix))
 		m.poll(movedLeadQueueLockWait)

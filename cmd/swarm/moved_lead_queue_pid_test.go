@@ -99,7 +99,7 @@ func TestMovedLeadQueueHungPs(t *testing.T) {
 		m.check("a red head starts a fix-main run", pid > 1 && syscall.Kill(pid, 0) == nil)
 		m.hung(movedLeadQueuePsHolder, movedLeadQueueLockWait)
 		m.is("with the process list hung, the run's row stays as it was", m.read(".swarm/lead/fixes"), row)
-		m.check("and the run lives", pid > 1 && syscall.Kill(pid, 0) == nil)
+		m.check("and the run lives", pid > 1 && syscall.Kill(pid, 0) == nil && !strings.Contains(m.read(movedLeadQueueLogB1), "stopped run"))
 		m.is("and no second run starts", m.runs(movedLeadQueueB1), 1)
 	})
 	t.Run("the pid file's holder", func(t *testing.T) {
@@ -138,7 +138,7 @@ func TestMovedLeadQueuePidFile(t *testing.T) {
 		m.unset("list.hang")
 		m.lockQuick = true
 		m.is("the newer run holds the pid file", m.takes(), me)
-		_ = cmd.Wait()
+		leadWaitTestExit(t, cmd)
 		status, _ := cmd.ProcessState.Sys().(syscall.WaitStatus)
 		m.check("the older, which no USR1 ends in its read, is killed", status.Signaled() && status.Signal() == syscall.SIGKILL)
 		m.is("and prints nothing", said(), "")
