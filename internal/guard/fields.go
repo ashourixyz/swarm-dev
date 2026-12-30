@@ -10,7 +10,7 @@ import (
 
 // fieldsNameMax is the hook's NAME_MAX, swarm.sh's AGENT_NAME_MAX: agent_name cuts an agent's name to
 // this many characters. It is the guard's own copy, as a protected package may not import
-// internal/agentnames; tests/merge_guard_test.sh's CUT case keeps it from drifting.
+// internal/report; TestFieldsNameMaxIsTheReports keeps it from drifting.
 const fieldsNameMax = 32
 
 // fieldsBuilderRoles is the hook's BUILDER_ROLES, swarm.sh's: the roles that keep an agent's whole

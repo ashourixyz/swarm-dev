@@ -283,7 +283,8 @@ func TestPanesRecorded(t *testing.T) { panesRunCases(t, panesTestCases) }
 
 // A builder of story conduct-x, recorded as a code builder, closes its own pane alone: had close read
 // its conduct- name as a conductor's, it would close epic x's tabs too, and the builder case goes red.
-// A conductor recorded as conduct still closes its epic's tabs with its own.
+// A conductor recorded as conduct still closes its epic's tabs with its own. A close by the cut of a story
+// conduct-<x>, which has a brief as a conductor does, leaves the tab of an epic <x> alone.
 func TestPanesConductRoles(t *testing.T) { panesRunCases(t, panesTestRoleCases) }
 
 // panesRunCases runs each case under dir: its exit, stdout, stderr, the stand-ins' calls and the

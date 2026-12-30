@@ -21,9 +21,6 @@
 //
 // A front-matter read that fails stops the walk with its error, where bash prints the error and reads
 // no value. A git or gh run that fails, or passes its bound, is a no, as bash reads one.
-//
-// Each front-matter key is written out where it is read, so tests/port_fields_test.sh finds the
-// reader that docs/port/fields.tsv names.
 package unblock
 
 import (

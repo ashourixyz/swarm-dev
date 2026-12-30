@@ -121,8 +121,8 @@ func TestUnknownKeyListsKeysInOrder(t *testing.T) {
 
 // If a removed key stops warning, warns with other words or another line, or stops the load, this
 // goes red. Each value would fail a live key's arm, a $ and a backtick among them, so a key that lost
-// its removed status fails too. The names come from removedKeys: tests/removed_test.sh allows them in
-// keys.go's list alone, and TestRemovedKeysMatchGolden checks that list against bash's REMOVED_KEYS.
+// its removed status fails too. The names come from removedKeys: internal/layers/removed_names_test.go
+// allows them in keys.go's list alone, and TestRemovedKeysMatchGolden checks that list against bash's REMOVED_KEYS.
 func TestRemovedKeysWarnAndLoadOn(t *testing.T) {
 	removed := removedKeys
 	if len(removed) == 0 {
