@@ -326,28 +326,13 @@ claude plugin validate .
 ```
 
 Do the mutation proofs, then run the codex loop until a round is clean, commit, push and open the draft PR at once, with no test, build or check between that round and the push.
-Then start `scripts/select-tests.sh --run` in the background: it also builds the branch merged with its Go siblings.
-If a file or a build fails, fix it and push again.
-It never runs the full suite, even for a file the
-map does not know.
-When the tests it selects are over half of `tests/*_test.sh`, it runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, names the changed files that pulled in the most, and exits 0.
-`SELECT_TESTS_LOCAL_LIMIT_PCT` sets that percent; a test sets it.
-CI's sharded run is the gate: `test` is the required check, and it passes when its
-14 `test-shard` jobs do. The full `make test` is for when you want the whole suite locally.
-`make test` needs Go wherever it runs, and so does `scripts/select-tests.sh --run`, which runs make test.
-On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints (each open sibling's branch on origin, then `origin/main`) in a scratch worktree outside the checkout, and fails, naming the ref and the first error, when one does not merge or build.
-When every conflict is in a list file that `swarm.sh merge` keeps both sides of, the check keeps both sides too and goes on to the build.
-A conflict in any other file fails it, naming that file.
-On a branch that changes a `.go` file, `scripts/select-tests.sh --run` then runs errcheck over `./...` at the version `.github/workflows/go.yml` pins, as go-checks does, and fails when it exits non-zero.
-With errcheck missing or at another version, it prints the `go install` line to run and fails; it installs nothing.
-On a branch with merges of `origin/main` that origin does not have yet, `scripts/select-tests.sh --run` runs `swarm.sh _dropped-lines` over them, the check `swarm.sh merge` holds a PR on, and fails naming each line of `origin/main` a merge dropped.
-It also runs shellcheck over the shell files those merges changed, of the ones CI's shellcheck job checks, and fails on a `scripts/test-map.tsv` row that names a plain path the tree lacks, naming the row.
-A path that `origin/main`'s map names too, and `origin/main` lacks too, passes, as main maps some files it may yet gain, such as `go.sum`.
-On a branch whose only commits since origin last had it are merges of `origin/main` that git made clean, with nothing uncommitted, `scripts/select-tests.sh --run` runs no test file and says why: push the merge at once and let CI test it.
+Then start the tests for your change in the background, and build your branch merged with each ref `swarm.sh _go-siblings <slug> --refs` prints.
+If a test or a build fails, fix it and push again.
+CI is the gate: `test` is the required check for the bash tests, and it passes when its `test-shard` jobs do.
+After a merge of `origin/main` that had conflicts, run `swarm.sh _dropped-lines <dir> <origin/main's sha> <HEAD's sha>` before the push: `swarm.sh merge` refuses a PR whose merge dropped a line of `origin/main`.
+`make test` needs Go wherever it runs.
 In this repo, `swarm.sh tidy --yes`, which the lead's drive runs every `tidy_minutes`, trims Go's build cache once it is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free: the longest unused entries go first, and any used in the last 2 hours stay.
 It prints what it freed and adds a `go-cache-trim` line to `.swarm/events.tsv`; `TestTidyTrimsTheGoCache` in `cmd/swarm/go_cache_test.go` holds it.
-On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
-A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
 Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.
 When a test starts a make test of the same tree while the run that built the binary is still going, that make test reuses the binary and builds nothing.
 
