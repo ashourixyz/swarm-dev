@@ -23,7 +23,7 @@ type mainwaitRecordsWait struct {
 	onSleep      func(n int)
 }
 
-func (w mainwaitRecordsWait) run(t *testing.T) printed {
+func (w mainwaitRecordsWait) mainwaitRecordsRun(t *testing.T) printed {
 	commit := "repos/o/r/commits/" + w.sha
 	paged := func(path string, result iface.GhResult) recorded {
 		return recorded{args: []string{"api", "--paginate", path + "per_page=100"}, result: result}
@@ -58,7 +58,7 @@ func TestMainWaitSharesItsRecord(t *testing.T) {
 		newer <- mainwaitRecordsWait{sha: shaB, pr: "8", dir: dir, checks: []string{going, green}, onSleep: func(int) {
 			close(newerWaits)
 			<-olderEnded
-		}}.run(t)
+		}}.mainwaitRecordsRun(t)
 	}
 	older := mainwaitRecordsWait{sha: shaA, pr: "7", dir: dir, checks: []string{going},
 		also: []recorded{{args: []string{"api", "repos/o/r/compare/" + shaA + "..." + shaB}, result: answered(aheadAnswer)}},
@@ -80,7 +80,7 @@ func TestMainWaitSharesItsRecord(t *testing.T) {
 			case got := <-newer:
 				newer <- got // it ended with no sleep, which the check on it below says
 			}
-		}}.run(t)
+		}}.mainwaitRecordsRun(t)
 	close(olderEnded)
 	if want := (printed{ciCovered, "covered " + shaB + " 8\n", ""}); older != want {
 		t.Errorf("the older wait: %+v; want %+v", older, want)

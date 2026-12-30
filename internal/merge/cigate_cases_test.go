@@ -107,7 +107,7 @@ func cigateCasesParse(t *testing.T, text string) []*cigateCase {
 			cases = append(cases, &cigateCase{name: name, env: map[string]string{}, runs: 1})
 			continue
 		}
-		if len(cases) == 0 || !cases[len(cases)-1].read(line) {
+		if len(cases) == 0 || !cases[len(cases)-1].cigateCasesRead(line) {
 			t.Errorf("line %d: a line this test does not read: %s", i+1, line)
 		}
 	}
@@ -122,10 +122,10 @@ func cigateCasesParse(t *testing.T, text string) []*cigateCase {
 	return cases
 }
 
-// read takes one line of the case, and reports whether the format has it.
-func (c *cigateCase) read(line string) bool {
+// cigateCasesRead takes one line of the case, and reports whether the format has it.
+func (c *cigateCase) cigateCasesRead(line string) bool {
 	if answer, ok := strings.CutPrefix(line, "  "); ok {
-		return len(c.answers) > 0 && c.readAnswer(answer)
+		return len(c.answers) > 0 && c.cigateCasesReadAnswer(answer)
 	}
 	word, rest, more := strings.Cut(line, " ")
 	switch word {
@@ -147,15 +147,15 @@ func (c *cigateCase) read(line string) bool {
 	case "gh":
 		c.answers = append(c.answers, recorded{args: cigateCasesWords(strings.ReplaceAll(rest, `\n`, "\n"))})
 	case "want":
-		return c.readWant(rest)
+		return c.cigateCasesReadWant(rest)
 	default:
 		return false
 	}
 	return true
 }
 
-// readAnswer takes a line under a gh line, without its indent.
-func (c *cigateCase) readAnswer(line string) bool {
+// cigateCasesReadAnswer takes a line under a gh line, without its indent.
+func (c *cigateCase) cigateCasesReadAnswer(line string) bool {
 	word, rest, _ := strings.Cut(line, " ")
 	r := &c.answers[len(c.answers)-1].result
 	switch word {
@@ -173,8 +173,8 @@ func (c *cigateCase) readAnswer(line string) bool {
 	return true
 }
 
-// readWant takes a want line, without its first word.
-func (c *cigateCase) readWant(line string) bool {
+// cigateCasesReadWant takes a want line, without its first word.
+func (c *cigateCase) cigateCasesReadWant(line string) bool {
 	word, rest, _ := strings.Cut(line, " ")
 	switch word {
 	case "exit":
@@ -191,8 +191,8 @@ func (c *cigateCase) readWant(line string) bool {
 	return true
 }
 
-// run runs the case on program, CIGate or the self-check's sample, with a {dir} of its own.
-func (c *cigateCase) run(t *testing.T, program func(Deps, []string) int) cigateCasesRan {
+// cigateCasesRun runs the case on program, CIGate or the self-check's sample, with a {dir} of its own.
+func (c *cigateCase) cigateCasesRun(t *testing.T, program func(Deps, []string) int) cigateCasesRan {
 	t.Helper()
 	dir := t.TempDir()
 	placed := func(s string) string { return strings.ReplaceAll(s, "{dir}", dir) }
@@ -227,8 +227,8 @@ func (c *cigateCase) run(t *testing.T, program func(Deps, []string) int) cigateC
 // cigateCasesPart is one part of a run that is not as wanted.
 type cigateCasesPart struct{ name, want, got string }
 
-// differs is each part of got that is not as the case wants it.
-func (c *cigateCase) differs(got cigateCasesRan) []cigateCasesPart {
+// cigateCasesDiffers is each part of got that is not as the case wants it.
+func (c *cigateCase) cigateCasesDiffers(got cigateCasesRan) []cigateCasesPart {
 	var parts []cigateCasesPart
 	for _, p := range []cigateCasesPart{
 		{"stdout", c.want.stdout, got.stdout},
@@ -268,7 +268,7 @@ func TestCIGateCases(t *testing.T) {
 			for _, c := range cigateCasesParse(t, string(text)) {
 				total++
 				t.Run(c.name, func(t *testing.T) {
-					for _, p := range c.differs(c.run(t, CIGate)) {
+					for _, p := range c.cigateCasesDiffers(c.cigateCasesRun(t, CIGate)) {
 						t.Errorf("%s not as wanted\nwant %q\ngot  %q", p.name, p.want, p.got)
 					}
 				})
@@ -341,7 +341,7 @@ func TestCIGateCasesCountsEachPart(t *testing.T) {
 		}
 		var failed []string
 		for _, sample := range cigateCasesParse(t, text) {
-			for _, p := range sample.differs(sample.run(t, cigateCasesSample)) {
+			for _, p := range sample.cigateCasesDiffers(sample.cigateCasesRun(t, cigateCasesSample)) {
 				failed = append(failed, p.name)
 			}
 		}
