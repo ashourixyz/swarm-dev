@@ -6,7 +6,7 @@
 # exits 4, when the PR conflicts, its head does not start with <want>, or its last commit is not its
 # head. With <memo> it judges the expected workflows as head does, from the check suites' runs. A
 # read that fails, or an answer it cannot read, prints `error <why>` and exits 5, after the budget
-# line when the answer came back. tests/ci_gate_cases_test.sh says how to read this file.
+# line when the answer came back. internal/merge/cigate_cases_test.go says how to read this file.
 
 case a head judged green: the budget, the head fields, then the passes
 args poll o/r 7 abc1234def5678 - -

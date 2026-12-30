@@ -3,7 +3,7 @@
 # must stand in for the review only. Each rule of the base --admin would skip is a why, then each red and
 # each waiting check of <sha>, then, on a strict base, how far <sha> is behind it. It prints the whys on one
 # line, joined by "; " (exit 1), or nothing (exit 0); any failure is an error (exit 3). The base is one
-# path segment, every byte but letters, digits and _.-~ encoded. tests/ci_gate_cases_test.sh says how to
+# path segment, every byte but letters, digits and _.-~ encoded. internal/merge/cigate_cases_test.go says how to
 # read this file.
 
 case nothing in the way: no output

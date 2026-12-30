@@ -2,7 +2,7 @@
 # "required" arm, required and base_rules): the checks <base> requires, from its rulesets and its
 # classic branch protection, one name a line, sorted, each once. A base that requires none prints an
 # empty line. Any part of its rules that cannot be read is an error (exit 3). The base is one path
-# segment, every byte but letters, digits and _.-~ encoded. tests/ci_gate_cases_test.sh says how to
+# segment, every byte but letters, digits and _.-~ encoded. internal/merge/cigate_cases_test.go says how to
 # read this file.
 
 case rulesets and classic protection: each check once, sorted

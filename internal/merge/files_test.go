@@ -12,8 +12,8 @@ import (
 // The wants of these tests are python3 3.14's: the Python ci_gate's workflows and pr_files, and
 // urllib.parse.quote, on the same gh answers, with gh replaced by one that answers from a table (the PR
 // shows the harness and its output). Where Python's Err embeds its exception's text, the Go's own words
-// follow the same prefix, and the test checks the prefix and that it is an Err. tests/ci_gate_cases/
-// files.cases and files-status.cases run the files modes on both sides; these cover what no mode shows:
+// follow the same prefix, and the test checks the prefix and that it is an Err. testdata/ci_gate_cases/
+// files.cases and files-status.cases run the files modes; these cover what no mode shows:
 // workflows, which no Go mode runs yet, None apart from an empty list, the hold's length and the quote.
 
 const (
