@@ -25,3 +25,6 @@ Needs release-switch-to-go merged by the user. That merge is their yes to a real
 - This file records the merge that was the yes, and the user's answer to step 3, each with its date.
 - The first bump's publish job printed `steps=draft attach publish move`; the release has its nine files uploaded, its tag is on the bump commit and prerelease is at that commit.
 - A push with no bump printed steps=none, and its two step times are written here. Over 60 s together goes back to the lead as a story.
+
+**Record:**
+- Step 1, 2026-12-30: the user merged https://github.com/ashourixyz/swarm-dev/pull/3274 at 23:33 UTC (82dfe5909), which is their yes. The next push with no bump, 020c6977f (run 52863346923), printed steps=none and the publish job was skipped. setup-go took 7 s and the plan 6 s.
