@@ -52,7 +52,8 @@ exec "$R/herdr-stub" "$@"
 // arguments one a line and a blank line after, to h/log. h/panes and h/agents hold what pane list and
 // agent list answer, one a line. A tab create opens the next of panes w:1, w:2, ... in workspace w, a pane
 // run copies the launch wrapper it runs (its last word) to h/<its name>, an agent start adds the agent,
-// idle, and any call the tests do not make exits 1.
+// idle, a pane close takes the pane and its agent out of the lists, and any call the tests have no use for
+// exits 1.
 const stepUpTestHerdrStub = `#!/bin/sh
 H="${STEP_UP_TEST_ROOT:?}/h"
 { printf '%s\n' "$@"; echo; } >> "$H/log"
@@ -67,6 +68,8 @@ case "$1 $2" in
   "pane list") list panes "$H/panes" '{"pane_id":"%s","cwd":"%s","workspace_id":"%s"}' ;;
   "pane run") w="${4##* }"; cp "$w" "$H/${w##*/}" 2>/dev/null; exit 0 ;;
   "pane wait-output") echo '{"result":{"matched":true}}' ;;
+  "pane close") for f in panes agents; do awk -v p="$3" '$1 != p && $2 != p' "$H/$f" > "$H/tmp"; mv "$H/tmp" "$H/$f"; done
+    echo '{"result":{}}' ;;
   "pane rename"|"pane report-agent") echo '{"result":{}}' ;;
   "agent list") list agents "$H/agents" '{"name":"%s","pane_id":"%s","agent_status":"%s"}' ;;
   "agent start") echo "$3 $(arg pane "$@") idle" >> "$H/agents"; echo '{"result":{}}' ;;
