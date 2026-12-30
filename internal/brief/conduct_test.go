@@ -129,7 +129,7 @@ func TestConductBriefRecorded(t *testing.T) {
 const conductBoardPR = "When the board is in the project's repo, make a scope or body edit to a story in a board PR\n" +
 	"(`swarm.sh board-pr`), as the lead does, never in the main checkout. "
 
-// TestConductBriefBoardPR is the board-pr half of pr_removes_story's Go check: a story-scope edit goes
+// TestConductBriefBoardPR holds the brief's board-pr sentence: a story-scope edit goes
 // in a board PR, never the main checkout, which the conductor lands with merge --board under merge =
 // agent and lists for the user under merge = human, with no codex-review under either.
 func TestConductBriefBoardPR(t *testing.T) {

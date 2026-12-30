@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -24,16 +22,12 @@ import (
 
 const (
 	redsTestFile = "testdata/reds/recorded.json" // what bash's readers gave for each case below
-	redsTestRows = "testdata/reds/rows.tsv"      // tests/events_tail_merge_test.sh's inline rows
+	redsTestRows = "testdata/reds/rows.tsv"      // rows for forms redsTestCut lacks
 	redsTestCut  = "../../tests/fixtures/events/v0.29.1-sample.tsv"
 
 	redsTestKey  = "me/proj main"
 	redsTestWait = 30 * time.Second
 )
-
-// redsTestFrom, when set, names the root of a tree whose bin/lib/merge.sh still has key_reds and
-// red_mains: TestRedsRecord then writes redsTestRows and redsTestFile from it.
-var redsTestFrom = flag.String("fixmain-reds-record", "", "record "+redsTestFile+" from this repo root's bin/lib/merge.sh")
 
 // redsTestSHA is a whole sha of one hex digit.
 func redsTestSHA(digit string) string { return strings.Repeat(digit, 40) }
@@ -76,7 +70,7 @@ func redsTestCases(t *testing.T) []redsTestCase {
 		tail.Write(b)
 	}
 	return []redsTestCase{
-		{"events_tail_merge_test.sh's events", tail.String(), []string{k, k2, "zzbp/swarm-dev main"}},
+		{"the tailed events", tail.String(), []string{k, k2, "zzbp/swarm-dev main"}},
 		{"a green that names a red clears that one alone", redsTestRed("a", k) + redsTestRed("b", k) + redsTestGreen(k, "a"), []string{k}},
 		{"a green that names the last red leaves the base green", redsTestRed("a", k) + redsTestRed("b", k) + redsTestGreen(k, "b"), []string{k}},
 		{"a green that names no red clears each one before it", redsTestRed("a", k) + redsTestRed("b", k) + redsTestGreen(k, "") + redsTestRed("c", k), []string{k}},
@@ -104,64 +98,6 @@ type redsTestRecorded struct {
 	Live     map[string][]string `json:"live"`
 }
 
-// redsTestDriver runs key_reds or red_mains, cut from merge.sh, over the events file $2.
-const redsTestDriver = `set -euo pipefail
-root="$1"; EVENTS_LOG="$2"; shift 2
-eval "$(grep -E '^(EVENT_SEP|EVENT_OUTCOME_AWK)=' "${root}/bin/lib/agents.sh")"
-eval "$(sed -n -e '/^key_reds() {/,/^}/p' -e '/^red_mains() {/,/^}/p' "${root}/bin/lib/merge.sh")"
-"$@"
-`
-
-// redsTestInline prints the rows tests/events_tail_merge_test.sh adds to the fixture.
-const redsTestInline = `set -euo pipefail
-ROOT="$2"; EVENTS_FIXTURE=/dev/null
-eval "$(sed -n '/^BM0=/,/^row 7 close/p' "$1/tests/events_tail_merge_test.sh")"
-cat "${EVENTS}"
-`
-
-func redsTestBash(t *testing.T, script string, args ...string) string {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "bash", append([]string{"-c", script, "bash"}, args...)...)
-	cmd.Stderr = os.Stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
-}
-
-func TestRedsRecord(t *testing.T) {
-	root := *redsTestFrom
-	if root == "" {
-		t.Skip("set -fixmain-reds-record <repo root> to record " + redsTestFile)
-	}
-	if err := os.MkdirAll(filepath.Dir(redsTestFile), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	logsTestWrite(t, redsTestRows, redsTestBash(t, redsTestInline, root, t.TempDir()), 0o644)
-	var rec []redsTestRecorded
-	for _, c := range redsTestCases(t) {
-		events := filepath.Join(t.TempDir(), "events.tsv")
-		logsTestWrite(t, events, c.events, 0o644)
-		read := func(args ...string) []string {
-			out := redsTestBash(t, redsTestDriver, append([]string{root, events}, args...)...)
-			return strings.FieldsFunc(out, func(c rune) bool { return c == '\n' })
-		}
-		r := redsTestRecorded{Name: c.name, RedMains: read("red_mains"), KeyReds: map[string][]string{}, Live: map[string][]string{}}
-		for _, key := range c.keys {
-			r.KeyReds[key], r.Live[key] = read("key_reds", key), read("key_reds", key, "live")
-		}
-		rec = append(rec, r)
-	}
-	out, err := json.MarshalIndent(rec, "", " ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	logsTestWrite(t, redsTestFile, string(out)+"\n", 0o644)
-}
-
 // If a rule of KeyReds or RedMains moved (which rows a key takes, what a green clears, which red a
 // superseded one gives way to, the order), its case would differ from the bash's lines. Each case is
 // read again with a key=value tail on every row: an outcome read with its tail would differ there.
@@ -176,14 +112,14 @@ func TestRedsAsBash(t *testing.T) {
 	}
 	cases := redsTestCases(t)
 	if len(rec) != len(cases) {
-		t.Fatalf("%s holds %d cases; want %d: record it again", redsTestFile, len(rec), len(cases))
+		t.Fatalf("%s holds %d cases; want %d", redsTestFile, len(rec), len(cases))
 	}
 	for i, c := range cases {
 		tailed := strings.ReplaceAll(c.events, "\n", eventsoutcome.Sep+"round=2 verdict=pass\n")
 		for form, events := range map[string]string{"plain": c.events, "tailed": tailed} {
 			t.Run(c.name+", "+form, func(t *testing.T) {
 				if rec[i].Name != c.name {
-					t.Fatalf("case %d is recorded as %q: record it again", i, rec[i].Name)
+					t.Fatalf("case %d is recorded as %q", i, rec[i].Name)
 				}
 				r := Reds{Items: frontmatter.Writer{Reader: frontmatter.Reader{Store: store.Files{}}}, Events: filepath.Join(t.TempDir(), "events.tsv")}
 				logsTestWrite(t, r.Events, events, 0o644)

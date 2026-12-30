@@ -3,10 +3,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -225,4 +228,134 @@ func waitTestCall(t *testing.T, args ...string) *call {
 		settings: []setting{{key: stallMinutesKey, value: "45"}},
 		env:      map[string]string{frameEnvPaneDir: p + "/.swarm/panes", frameEnvStateDir: p + "/.swarm/state"},
 	}}
+}
+
+// waitBoundsEntry is a fixture that makes each herdr call of the wait's once, all at once, and prints a line
+// for each: its name, the seconds it took and what the wait read from it.
+const waitBoundsEntry = "_wait-bounds-fixture"
+
+func init() {
+	register(waitBoundsEntry, entry{fixture: true, needsFrame: true, run: func(c *call) int {
+		return waitCaught(c, waitBoundsEntry, os.Exit, func(w *waitWire) int {
+			var all sync.WaitGroup
+			var mu sync.Mutex
+			for name, read := range map[string]func() string{
+				"pane text": func() string { return strconv.Quote(w.paneText("w:9")) },
+				"pane check": func() string {
+					return fmt.Sprintf("%+v", w.paneCheck(waitagent.AgentSettle{Name: "a", Target: "w:9"}, waitagent.SettleWake{}))
+				},
+				"key send": func() string {
+					return strconv.FormatBool(w.agentDeps(waitagent.CommandWait{}, c.stdout).SendKeys("w:9", "2"))
+				},
+				"test run":     func() string { return strconv.FormatBool(w.testing("w:9")) },
+				"longest":      func() string { return w.longestChild("a", "w:9") },
+				"agent's wait": func() string { _, _, err := w.agentWait("w:9", 1500); return fmt.Sprint(err) },
+			} {
+				all.Go(func() {
+					start := time.Now()
+					got := read()
+					mu.Lock()
+					defer mu.Unlock()
+					_, _ = fmt.Fprintf(c.stdout, "%s\t%.1f\t%s\n", name, time.Since(start).Seconds(), got)
+				})
+			}
+			all.Wait()
+			return 0
+		})
+	}})
+}
+
+// Each herdr call of the wait's that hangs is cut at its bound: a pane read, a key send and a process info
+// at the wait's 10 s, and a wait of 1500 ms at 2 s and those 10. Cut, a pane read gives nothing of what
+// herdr had printed and leaves the pane's record alone, a key counts as not sent, and herdr's wait is an
+// error. The stub hangs for 40 s, so a call that lost its bound, or got another's, goes red.
+func TestWaitHerdrBounds(t *testing.T) {
+	t.Parallel()
+	const hang, record = "echo '⏺ API Error: 529 Overloaded'; exec sleep 40", "1 1\t1700000000\t\n"
+	files := maps.Clone(movedWaitBuilder)
+	files["proj/.swarm/panes/a"] = record
+	for _, call := range []string{"agent read", "pane send-keys", "pane process-info", "agent wait"} {
+		files["on/herdr "+call] = hang
+	}
+	f := movedWaitSetup(t, movedWaitStubFile(t), files)
+	code, out, errs := f.run(t, nil, waitBoundsEntry)
+	if code != 0 || errs != "" {
+		t.Fatalf("the calls ended %d, stderr %q", code, errs)
+	}
+	type cut struct {
+		at  float64
+		got string
+	}
+	want := map[string]cut{
+		"pane text": {10, `""`}, "pane check": {10, "{Kind: Line: At:0}"}, "key send": {10, "false"}, "test run": {10, "false"},
+		"longest": {10, "longest-running: none named (herdr's process info for its pane could not be read)"}, "agent's wait": {12, "herdr agent wait w:9 --timeout 1500 cut at its 12s bound: context deadline exceeded"},
+	}
+	for line := range strings.Lines(out) {
+		v := strings.SplitN(strings.TrimSuffix(line, "\n"), "\t", 3)
+		w := want[v[0]]
+		delete(want, v[0])
+		if took, err := strconv.ParseFloat(v[1], 64); err != nil || took < w.at || took > w.at+movedWaitLate.Seconds() || v[2] != w.got {
+			t.Errorf("the hung %s took %s s and read %s; want it cut at %v s and read as %s", v[0], v[1], v[2], w.at, w.got)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("no line for %v; stdout %q", want, out)
+	}
+	if got := f.read("proj/.swarm/panes/a"); got != record {
+		t.Errorf("the cut read left the pane's record %q, want %q", got, record)
+	}
+}
+
+// The rules of a push and of a nudge take their bounds from the wait: 10 s for each git run of the push
+// check, in a process group its cut kills whole, what is left of the wait for the gh that reads the PR's
+// head, and 30 s for the gh that looks for the story's PR. A wait that hands one another goes red.
+func TestWaitPastAndNudgeBounds(t *testing.T) {
+	const head = "2222222222222222222222222222222222222222"
+	dir := t.TempDir()
+	writeExecutable(t, dir+"/git", "#!/bin/sh\ncase \"$*\" in *rev-parse*) echo "+head+" ;; *remote*) echo https://github.com/o/r.git ;; esac\n")
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	w := &waitWire{c: waitTestCall(t)}
+	stallReadsTestWrite(t, w.c.frame.project+"/.git/HEAD", "ref: refs/heads/main\n")
+	stallReadsTestWrite(t, w.c.frame.board+"/stories/s.md", "---\nstatus: ready\nkind: code\n---\n")
+	if err := w.fill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.pastDeps().GitBound; got != 10*time.Second || !w.repo.Group {
+		t.Errorf("the push check's git runs within %s, in a group of its own %v; want 10s and true", got, w.repo.Group)
+	}
+	var calls []string
+	var bounds []time.Duration
+	w.host = stallReadsTestHost{updated: head, calls: &calls, bounds: &bounds}
+	w.past = waitagent.PastTarget{Sha: strings.Repeat("1", len(head)), Worktree: w.c.frame.project, Branch: "story/s"}
+	if at, ok := w.pushed(time.Now().Add(12 * time.Second)); !ok || at != head {
+		t.Errorf("the push check gives %q, %v; want the pushed %s", at, ok, head)
+	}
+	w.host = stallReadsTestHost{updated: "0", calls: &calls, bounds: &bounds}
+	if why, ok := w.nudgeReason("s"); !ok {
+		t.Errorf("the nudge reads %q, false; want one for no PR", why)
+	}
+	for i, want := range []time.Duration{12 * time.Second, 30 * time.Second} {
+		if len(bounds) != 2 || bounds[i] > want || bounds[i] < want-5*time.Second {
+			t.Fatalf("gh's calls %q had %v left; want about 12s, then 30s", calls, bounds)
+		}
+	}
+}
+
+// The resume a wait sends is one herdr agent prompt with no wait of herdr's, though the reply gives no
+// status, and no nap: a settle would nap 5 s and read the agent. With a settle, or a nap before the
+// prompt, this goes red.
+func TestWaitResumeSentOnce(t *testing.T) {
+	dir := t.TempDir()
+	writeExecutable(t, dir+"/herdr", "#!/bin/sh\n[ $# -gt 0 ] || exit 1\necho \"$*\" >> \"${0%/*}/calls\"\necho '{\"result\":{}}'\n")
+	tellFirstRun(t, dir+"/herdr")
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv("SWARM_SLEEP_SCALE", "1")
+	w := &waitWire{c: waitTestCall(t), runner: herdr.Runner{Group: true}}
+	start := time.Now()
+	sent := w.agentDeps(waitagent.CommandWait{}, &bytes.Buffer{}).Deliver("a", "w:9", "carry on")
+	took := time.Since(start)
+	calls, _ := os.ReadFile(dir + "/calls")
+	if !sent || string(calls) != "agent prompt w:9 carry on\n" || took >= 5*time.Second {
+		t.Errorf("the resume: sent %v in %s, herdr's calls %q; want one agent prompt and no nap", sent, took, calls)
+	}
 }
