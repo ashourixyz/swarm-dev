@@ -225,6 +225,89 @@ func TestMovedLeadQueueRedHead(t *testing.T) {
 	})
 }
 
+// movedLeadQueueClosed is a project whose main is at B1 with these checks and requires test, where story a's
+// PR 1 waits, reviewed, green and old.
+func movedLeadQueueClosed(t *testing.T, checks ...string) *movedLeadQueue {
+	t.Helper()
+	m := movedLeadQueueBase(t, "merge=agent", movedLeadQueueMins)
+	m.item("a", "kind: code", "status: ready")
+	m.reviewed("a", movedLeadQueueH, movedLeadQueueOld, "none")
+	m.open("r", movedLeadQueuePR{n: 1, branch: "story/a", mergeable: "MERGEABLE", run: "SUCCESS"})
+	m.requires("test")
+	m.base("main", movedLeadQueueB1, checks...)
+	return m
+}
+
+// If the lead were told to merge a PR that swarm.sh merge refuses, as its base is red or that base's fix-main
+// story is open, each wake would be for nothing; if a PR merge would take got no line, it would wait on nobody:
+// each goes red.
+func TestMovedLeadQueueClosedBase(t *testing.T) {
+	b1, b2 := movedLeadQueueB1, movedLeadQueueB2
+	unmerged := func(m *movedLeadQueue) string {
+		var lines []string
+		for _, l := range strings.Split(m.read(".swarm/lead/seen"), "\n") {
+			if strings.HasPrefix(l, "unmerged: ") {
+				lines = append(lines, l)
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
+	t.Run("a red base, then its open fix-main story, then neither", func(t *testing.T) {
+		m := movedLeadQueueClosed(t, "test:failure")
+		m.poll()
+		m.says("a red base gives its main-red: line and no unmerged: line", 0, movedLeadQueueRed(b1, "main", ""))
+		m.set(b1+".checks", "nope")
+		m.poll()
+		m.silent("nor does a poll that cannot read the red base's CI again")
+		m.loggedRed(b1, "main")
+		m.item("fix-main-3333333", "kind: code", "status: ready")
+		m.base("main", b2, "test:")
+		m.poll()
+		m.is("no unmerged: line while the fix-main story is open and the base's new head is pending", unmerged(m), "")
+		m.base("main", b2, "test:success")
+		m.poll()
+		m.check("the base's green head clears the red", m.greened(b2, b1))
+		m.check("and the poll wakes the lead with the unmerged: line", movedLeadQueueHas(m.out, movedLeadQueueUA))
+	})
+	t.Run("a line the lead has seen, as the base turns red", func(t *testing.T) {
+		m := movedLeadQueueClosed(t, "test:success")
+		m.poll()
+		m.says("a green base gives the unmerged: line", 0, movedLeadQueueUA)
+		m.open("r", movedLeadQueuePR{n: 1, branch: "story/a", mergeable: "UNKNOWN", run: "SUCCESS"})
+		m.base("main", b1, "test:failure")
+		m.poll()
+		m.is("it goes once the base is red, though GitHub has not worked out if the PR merges", unmerged(m), "")
+	})
+	t.Run("a red merge does not refuse on", func(t *testing.T) {
+		m := movedLeadQueueClosed(t, "test:success", "nightly:failure")
+		m.poll()
+		m.is("a base red only on a check it does not require keeps the unmerged: line", unmerged(m), movedLeadQueueUA)
+		m.base("main", b1, "test:failure")
+		m.poll()
+		m.is("the line goes once a required check is red", unmerged(m), "")
+		m.base("main", b1, "test:")
+		m.poll()
+		m.is("and is back while that check runs again", unmerged(m), movedLeadQueueUA)
+	})
+	t.Run("a PR into another branch", func(t *testing.T) {
+		m := movedLeadQueueClosed(t, "test:failure")
+		m.open("r", movedLeadQueuePR{n: 1, branch: "story/a", mergeable: "MERGEABLE", run: "SUCCESS", base: "rel"})
+		m.poll()
+		m.is("a red main holds back no PR into rel", unmerged(m), movedLeadQueueUA)
+	})
+	t.Run("the fix-main story's own PR", func(t *testing.T) {
+		m := movedLeadQueueClosed(t, "test:failure")
+		m.loggedRed(b1, "main")
+		m.item("fix-main-3333333", "kind: code", "status: ready")
+		m.reviewed("fix-main-3333333", movedLeadQueueH, movedLeadQueueOld, "none")
+		m.open("r", movedLeadQueuePR{n: 1, branch: "story/a", mergeable: "MERGEABLE", run: "SUCCESS"},
+			movedLeadQueuePR{n: 2, branch: "story/fix-main-3333333", mergeable: "MERGEABLE", run: "SUCCESS"})
+		m.poll()
+		m.is("the fix's PR alone gives its unmerged: line", unmerged(m),
+			"unmerged: fix-main-3333333 "+movedLeadQueueURL(2)+", exit: swarm.sh merge --head "+movedLeadQueueH+" "+movedLeadQueueURL(2))
+	})
+}
+
 // If a red main a merge logged gave an exit its fix-main story does not, or stood once CI passed, the lead
 // would build a second fix, or none: this goes red.
 func TestMovedLeadQueueLoggedRed(t *testing.T) {

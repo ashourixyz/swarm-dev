@@ -40,7 +40,7 @@ var leadBasesTestAnswers = map[string]string{
 
 // leadBasesTestListArgs is open_story_prs' gh pr list after `-R <owner/repo>`.
 var leadBasesTestListArgs = []string{"--state", "open", "--limit", "1000",
-	"--json", "url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository"}
+	"--json", "url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository,baseRefName"}
 
 // leadBasesTestHost is a gh that answers from a table, fails every call it has no answer for, and keeps
 // each call with how long its context had left. A call named in hang waits for its context to end.
@@ -302,18 +302,23 @@ func TestLeadBasesHungHead(t *testing.T) {
 }
 
 // If a red line's checks kept their URLs, or a control character CI printed, the lead's main-red: line and
-// the fix-main story would quote them: this goes red.
+// the fix-main story would quote them; if a red base whose required checks cannot be read had no closed line,
+// the lead would be told to run merges that merge refuses: this goes red.
 func TestLeadBasesRedChecks(t *testing.T) {
 	fx := leadBasesTestSetup(t)
 	reds := leadBasesTestSHA + " o/proj main test"
 	host := &leadBasesTestHost{answers: leadBasesTestAnswers}
 	code, out, errs := leadBasesTestRun(t, fx, host, leadBasesBases, leadBasesTestMemory(prqueue.Memory{}, reds), "30", "3", "30", "60", fx.bases)
 	got, _ := os.ReadFile(fx.bases)
-	f := strings.Fields(string(got))
+	red, closed, _ := strings.Cut(string(got), "\n")
+	f := strings.Fields(red)
 	own, m, ok := leadBasesTestBack(out)
 	if code != 0 || !ok || own != "" || len(f) < 6 || strings.Join(f[:4], " ") != "o/proj main "+leadBasesTestSHA+" red" ||
-		!strings.HasSuffix(string(got), " test (failure)\n") {
+		!strings.HasSuffix(red, " test (failure)") {
 		t.Fatalf("exit %d, own output %q, bases %q (stderr %q); want the red line with its checks, no URL", code, own, got, errs)
+	}
+	if !strings.HasPrefix(closed, "o/proj main "+leadBasesTestSHA+" closed ") {
+		t.Errorf("bases %q; want a closed line after the red one, as the base's required checks could not be read", got)
 	}
 	if m.Repos != ". o/proj\n" || m.BaseOf != "o/proj main\n" {
 		t.Errorf("memory back %+v; want the repo and its base", m)

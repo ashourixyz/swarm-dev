@@ -25,6 +25,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/fixmain"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 )
 
@@ -92,9 +93,10 @@ func leadBasesOpen(c *call, host iface.CodeHost, repo iface.Repo) int {
 // after> failed passes in a row (LEAD_PRS_WARN_AFTER), on stderr. It writes <bases file> (LEAD_BASES)
 // through <bases file>.new and prints only the memory. A red line's checks have their URLs taken off and
 // are made fit to quote (leadBasesRedChecks), and a base read green clears its red main
-// (leadReadsClearRed), whose error is dropped, as lead_bases dropped clear_red_main's. When the file
-// cannot be written the entry exits 1 with no memory. Bad arguments or a stdin it cannot read exit
-// exitUsage.
+// (leadReadsClearRed), whose error is dropped, as lead_bases dropped clear_red_main's. A base red on a check
+// it requires gets a closed line too (leadBasesRequires), so a red base costs a read of its rules and one of
+// its protection each pass. When the file cannot be written the entry exits 1 with no memory. Bad arguments
+// or a stdin it cannot read exit exitUsage.
 func leadBasesBases(c *call, host iface.CodeHost, repo iface.Repo) int {
 	if len(c.args) != leadBasesBasesArgs {
 		return c.die(exitUsage, leadBasesBasesUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
@@ -122,8 +124,8 @@ func leadBasesBases(c *call, host iface.CodeHost, repo iface.Repo) int {
 	r := prqueue.BaseReads{
 		RepoReads: rr, Gate: ciGateDeps(c), HeadWait: headWait, CIWait: ciWait,
 		Branches: c.frame.setting(baseBranchesKey), BasesFile: file, Now: clock.Real,
-		RedChecks: leadBasesRedChecks,
-		ClearRed:  func(key, sha, why string) { _ = leadReadsClearRed(c, key, sha, why) },
+		RedChecks: leadBasesRedChecks, Requires: leadBasesRequires,
+		ClearRed: func(key, sha, why string) { _ = leadReadsClearRed(c, key, sha, why) },
 	}
 	if err := r.Bases(&m, reds); err != nil {
 		return c.die(1, "_lead-bases: "+err.Error()+"; "+file+" stands as the last pass left it")
@@ -217,3 +219,9 @@ func leadBasesPrint(c *call, name string, m prqueue.Memory, out []byte) int {
 // leadBasesRedChecks is a line of red checks as the heads pass writes it: `red_names_only | ci_data`, each
 // URL taken off, then the line made fit to quote in a story.
 func leadBasesRedChecks(first string) string { return fixmain.CIData(fixmain.RedNamesOnly(first)) }
+
+// leadBasesRequires is whether a red check on first, ci_gate base's line, is one of required, ci_gate
+// required's output, by the rule swarm.sh merge refuses a red base with.
+func leadBasesRequires(first, required string) bool {
+	return merge.RedBaseRequired(fixmain.RedNamesOnly(first), required) != ""
+}

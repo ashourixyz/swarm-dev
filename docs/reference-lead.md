@@ -412,6 +412,10 @@ whether a builder is at work or not. For each one it prints:
   waiting in a merge queue (one `ps` read, only on a poll that has such a line due). When that `ps` read
   fails, nothing says whether a merge is running: the PR keeps the `unmerged:` line it had in
   `.swarm/lead/seen`, and gets no new one until a poll reads the process list again.
+  There is none either while `swarm.sh merge` would refuse the PR for its base: a check the base requires was red at its head when the last heads pass read it, or a fix-main story for that base is open.
+  The base's `main-red:` line (below) wakes the lead for that, and the `unmerged:` line comes back, and wakes the lead, once merges into the base are allowed again.
+  The fix-main story's own PR keeps its line, as merge takes it.
+  So does a PR into a branch the heads pass does not read, which is one that is neither its repo's base nor the base of a logged red main.
   Unless the last heads pass read the PR's review threads at that head and found no open review-bot thread, the exit first asks for each open one to be fixed or answered and resolved, naming each, or for the threads to be read with `swarm.sh _review-threads <PR URL>`, and its merge waits until none is open.
 - `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` when GitHub reads the PR as
   conflicting with its base, which runs no checks on it. A PR with a `stuck:` line gets that line instead.
@@ -477,6 +481,8 @@ seconds) and that commit's CI (cut off after 60 seconds), and writes what it fou
 The CI is green when every check run and commit status passed, with at least one of either: a base may post
 only statuses.
 A failed or cancelled check that a newer run of the same workflow replaced does not count ([reference-merging.md § Merging](reference-merging.md#merging)).
+For a red head the pass also reads the checks the base requires, and adds a `closed` line to that file when one of them is red or they cannot be read: that line holds back the base's `unmerged:` lines (above).
+A head read green or pending has no `closed` line, and a read of the head or its CI that fails keeps the last pass's.
 A head whose CI is pending, has no check run or status yet or could not be read is read again on
 the next pass, and so is a red one. A green head is read again for 2 hours, so a rerun that fails on the
 same commit still counts. After that it is read again only once the base moves, unless a rerun was seen

@@ -456,7 +456,9 @@ Repeat until a step below says stop:
      finished review on its current head, is green and mergeable, and has sat unmerged for
      `queue_minutes` since then. It comes in both merge modes for a ready or in-review story an agent
      builds, never a `lead` story's or a kept story's, and never for a PR that has a `merge:` line or
-     that a running `swarm.sh merge` is merging. When the review's file lists findings, the exit is
+     that a running `swarm.sh merge` is merging.
+     Nor does it come while the PR's base is red or a fix-main story for it is open, since the merge would be refused; it comes once that clears.
+     When the review's file lists findings, the exit is
      `triage .swarm/reviews/<slug>.md, then swarm.sh merge --head <sha> <PR URL> once every finding is
      declined`: triage them by § The outer loop, and leave the PR while any is still being fixed, since
      its next head needs a review of its own. Before the merge, if the story is not in review yet,
