@@ -51,8 +51,8 @@ func outputTestDash(s string) string {
 
 func TestOutputMatchesBash(t *testing.T) {
 	rows := outputTestRows(t)
-	if len(rows) < 13 {
-		t.Fatalf("bash.tsv has %d rows, want each of the 13 recorded logs", len(rows))
+	if len(rows) < 14 {
+		t.Fatalf("bash.tsv has %d rows, want each of the 14 recorded logs", len(rows))
 	}
 	for _, r := range rows {
 		log := outputTestDir + r.name + ".log"
@@ -93,7 +93,7 @@ func TestOutputMatchesBash(t *testing.T) {
 func TestOutputRecordedKinds(t *testing.T) {
 	want := map[string]string{
 		"usage-curly": "usage", "usage-straight": "usage", "rate-foundry": "rate", "rate-429": "rate",
-		"limit-quoted": "-", "reconnect-three-blank": "unreachable", "reconnect-two-other": "-",
+		"retry-500": "-", "limit-quoted": "-", "reconnect-three-blank": "unreachable", "reconnect-two-other": "-",
 		"reconnect-broken-run": "-", "stream": "unreachable", "missing": "-",
 	}
 	findings := map[string]string{"findings-two": "3", "findings-near": "0", "missing": "-"}
