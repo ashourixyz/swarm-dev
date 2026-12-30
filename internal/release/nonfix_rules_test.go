@@ -538,7 +538,7 @@ func nonfixRulesUnreadBase(t *testing.T, f *nonfixRulesRepo) {
 // recorded ones pin every unlisted path named, in order, a base that moved since the PR branched, and
 // that a conflict or a failed read is an error, never a path. It goes red when either side stops calling the one touches rule, when PortUnlisted judges
 // a change the gate passes first (a fix-main build, fix: true), and when it reads the PR's branch in place
-// of the merge. merge_rules_gates_test.sh holds the pass for a change only under tests/.
+// of the merge. cmd/swarm's TestMovedMergeGatesUnlistedTests holds the pass for a change only under tests/.
 func TestPortUnlisted(t *testing.T) {
 	nonfixRulesUnsetGit(t)
 	data := nonfixRulesRead(t)
@@ -576,9 +576,9 @@ func TestPortUnlisted(t *testing.T) {
 	}
 
 	// The PR branches here; main then changes a file it does not, and renames a listed test it changes.
-	f.story("s-sides", "port: true", "touches: [tests/renamed_test.sh, tests/nopy_list.txt]")
+	f.story("s-sides", "port: true", "touches: [tests/renamed_test.sh, tests/speed_list.txt]")
 	f.write("tests/torename_test.sh", strings.Repeat("a line\n", 20))
-	f.write("tests/nopy_list.txt", "one\n")
+	f.write("tests/speed_list.txt", "one\n")
 	f.commit("plan")
 	f.git("checkout", "-q", "-b", "pr")
 	for _, p := range []string{"tests/z_test.sh", "tests/a_test.sh", "tests/listed_test.sh", "bin/p"} {
@@ -590,17 +590,17 @@ func TestPortUnlisted(t *testing.T) {
 	f.write("bin/p", "pr\n")
 	f.commit("pr-renamed")
 	f.git("checkout", "-q", "-b", "pr-list", "main")
-	f.write("tests/nopy_list.txt", "one\npr\n")
+	f.write("tests/speed_list.txt", "one\npr\n")
 	f.write("tests/a_test.sh", "pr\n")
 	f.write("bin/p", "pr\n")
 	f.commit("pr-list")
 	f.git("checkout", "-q", "main")
 	f.git("mv", "tests/torename_test.sh", "tests/renamed_test.sh")
-	f.write("tests/nopy_list.txt", "one\nmain\n")
+	f.write("tests/speed_list.txt", "one\nmain\n")
 	f.write("tests/main_test.sh", "main\n")
 	f.commit("moved-base")
 	base, want := f.shas["moved-base"], []string{"tests/a_test.sh", "tests/z_test.sh"}
-	isList := func(p string) bool { return p == "tests/nopy_list.txt" }
+	isList := func(p string) bool { return p == "tests/speed_list.txt" }
 	ask := func(slug, change string) ([]string, error) {
 		_, got, err := d.PortUnlisted("story/"+slug, base, f.shas[change], isList)
 		return got, err
@@ -626,7 +626,7 @@ func TestPortUnlisted(t *testing.T) {
 	}
 	// Any other conflict is no answer: git's tree names files the merged PR may never change.
 	isList = func(string) bool { return false }
-	if got, err := ask("s-sides", "pr-list"); err == nil || !strings.Contains(err.Error(), "conflicts with the base in tests/nopy_list.txt") || got != nil {
+	if got, err := ask("s-sides", "pr-list"); err == nil || !strings.Contains(err.Error(), "conflicts with the base in tests/speed_list.txt") || got != nil {
 		t.Errorf("a conflict in no list file: got %q, %v; want an error naming it", got, err)
 	}
 

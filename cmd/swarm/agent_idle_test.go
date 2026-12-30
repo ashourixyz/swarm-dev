@@ -53,11 +53,12 @@ func agentIdleMasked(stdout string) string {
 }
 
 // If the entry stops printing Decide's args one a line, drops the end line, prints sh for any event
-// (release and both /clear events included), prints anything for no report, or leaves the /clear
-// marker and move to anyone else, a row goes red. Each row has a resume file of its own, a marker
+// (release and both /clear events included), prints anything for no report or a state it does not know,
+// reads a field with its padding, or leaves the /clear marker and move to anyone else, a row goes red. Each row has a resume file of its own, a marker
 // written fresh when it has one, and the resume file and marker as they are after the run.
 func TestAgentIdlePrints(t *testing.T) {
 	const orig = "claude\n--resume\nsess-1\n--name\nbuild one\n"
+	const release = "release-agent\n--source\nswarm\n--agent\nclaude\n--seq\nSEQ\npane-7\nend\n"
 	report := func(state, id, argv string) string {
 		return "report-agent\n--source\nswarm\n--agent\nclaude\n--state\n" + state + "\n--seq\nSEQ\n" +
 			"--agent-session-id\n" + id + "\npane-7\n--\n" + argv + "end\n"
@@ -69,7 +70,7 @@ func TestAgentIdlePrints(t *testing.T) {
 			report("idle", "sess-1", orig), orig, ""},
 		{"a nested session", "idle", `{"session_id": "nested-9", "hook_event_name": "Stop"}`, "", "", orig, ""},
 		{"release on logout", "release", `{"session_id": "sess-1", "hook_event_name": "SessionEnd", "reason": "logout"}`, "",
-			"release-agent\n--source\nswarm\n--agent\nclaude\n--seq\nSEQ\npane-7\nend\n", orig, ""},
+			release, orig, ""},
 		{"release on another reason", "release", `{"session_id": "sess-1", "hook_event_name": "SessionEnd", "reason": "other"}`, "",
 			"", orig, ""},
 		{"the pane's SessionEnd clear", "release", `{"session_id": "sess-1", "hook_event_name": "SessionEnd", "reason": "clear"}`, "",
@@ -80,6 +81,16 @@ func TestAgentIdlePrints(t *testing.T) {
 		{"a SessionStart clear with no marker", "idle", `{"session_id": "new-2", "hook_event_name": "SessionStart", "source": "clear"}`, "",
 			"", orig, ""},
 		{"an empty stdin", "release", "", "", "", orig, ""},
+		{"a state word it does not know", "bogus", `{"session_id": "sess-1", "hook_event_name": "Stop"}`, "", "", orig, ""},
+		{"a padded session id", "release", `{"session_id": " sess-1 ", "hook_event_name": "SessionEnd", "reason": "logout"}`, "",
+			release, orig, ""},
+		{"a padded event", "release", `{"session_id": "sess-1", "hook_event_name": "\tSessionEnd\t", "reason": "clear"}`, "",
+			"", orig, "sess-1\n"},
+		{"a padded source", "idle", `{"session_id": "new-2", "hook_event_name": "SessionStart", "source": "\tclear\t"}`,
+			"sess-1\n", report("idle", "new-2", "claude\n--resume\nnew-2\n--name\nbuild one\n"),
+			"claude\n--resume\nnew-2\n--name\nbuild one\n", ""},
+		{"a padded reason", "release", `{"session_id": "sess-1", "hook_event_name": "SessionEnd", "reason": "\tlogout\t"}`, "",
+			release, orig, ""},
 	} {
 		dir := t.TempDir()
 		resume, marker := filepath.Join(dir, "agent.argv"), filepath.Join(dir, "agent.clearing")

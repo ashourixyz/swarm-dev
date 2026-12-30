@@ -323,6 +323,46 @@ func panesRunCases(t *testing.T, dir string) {
 	}
 }
 
+// If ClosePanes gave no Missing for a name with no pane or record, or gave one for a name whose own pane,
+// tab record or epic's tabs it closed, or for a cut that two recorded names share, a row goes red. With no
+// agent list from herdr, the line says the pane may still be open.
+func TestPanesMissing(t *testing.T) {
+	const cut = "conduct-a-very-long-epic-name-th"
+	none := "close: no pane or record was found for %s, so nothing was closed; swarm.sh status lists the names"
+	for _, tc := range []struct {
+		label, name string
+		files       map[string]string // under .swarm
+		agents      string            // "" for no agent list
+		want        string
+	}{
+		{"a mistyped name", "skeptic-x", map[string]string{"state/scope-e": "w:p1 skeptic-x-e\n"}, "w:p1 idle skeptic-x-e", none},
+		{"a mistyped conductor", "conduct-x", map[string]string{"state/e": "w:p1 conductor\n"}, "w:p1 idle conduct-e", none},
+		{"no agent list", "skeptic-x", nil, "", "close: no record was found for %s and herdr gave no agent list, so nothing was closed and its pane may still be open; swarm.sh status lists the names"},
+		{"its pane on record", "a", map[string]string{"state/e": "w:p1 a\nw:p2 b\n"}, "w:p1 idle a", ""},
+		{"its pane in herdr's list alone", "a", map[string]string{"state/e": "w:p1\nw:p2 b\n"}, "w:p1 idle a", ""},
+		{"its tab record alone", "a", map[string]string{"state/a": "w:p2 b\n"}, "w:p2 idle b", ""},
+		{"a conductor's epic's tabs alone", "conduct-e", map[string]string{"state/e-2": "w:p2 b\n"}, "w:p2 idle b", ""},
+		{"a conductor's cut of two names", cut, map[string]string{"briefs/" + cut + "at-one.md": "", "briefs/" + cut + "at-two.md": ""}, "w:p2 idle b", ""},
+	} {
+		f := &panesFake{t: t, dir: t.TempDir(), w: t.TempDir()}
+		panesNoErr(t, os.MkdirAll(f.path("state"), 0o700))
+		panesNoErr(t, os.MkdirAll(f.path("briefs"), 0o700))
+		for name, body := range tc.files {
+			panesNoErr(t, os.WriteFile(f.path(name), []byte(body), 0o600))
+		}
+		if tc.agents != "" {
+			panesNoErr(t, os.WriteFile(filepath.Join(f.dir, "agents"), []byte(tc.agents+"\n"), 0o600))
+		}
+		want := tc.want
+		if want != "" {
+			want = fmt.Sprintf(want, tc.name)
+		}
+		if o := f.deps().ClosePanes(tc.name, false); o.Missing != want || o.Exit() != ExitClosed {
+			t.Errorf("%s: Missing %q, exit %d; want %q, %d", tc.label, o.Missing, o.Exit(), want, ExitClosed)
+		}
+	}
+}
+
 // panesJoin is lines each ended by a newline.
 func panesJoin(lines []string) string {
 	if len(lines) == 0 {

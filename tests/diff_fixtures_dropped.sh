@@ -2,8 +2,7 @@
 # diff_fixtures_dropped.sh — tests/diff_run.sh's fixtures for dropped-lines-own-story-file (#1021):
 # `swarm.sh dropped-lines --story` and merge's story route skip a story PR's own story file when its
 # head deletes it. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
-# its header says what a fixture sets. scripts/allow/stage-1/dropped-lines-own-story-file.md names
-# what #1021 changed on each of them, and on the seed usage fixture.
+# its header says what a fixture sets.
 # The fixtures need nothing else under tests/: tests/diff_run_test.sh copies only diff_run.sh and the
 # diff_fixtures_*.sh files into the trees it compares.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -199,7 +198,7 @@ fx_dropped_octopus() { dropped_octopus; FX_CMD=(bash "${TREE}/bin/swarm.sh" drop
 fx_dropped_merge_unchecked() { dropped_octopus; FX_CMD=(bash -c "${DROPPED_MERGE_CMD}" _ "${TREE}" "${DROPPED_URL}"); }
 
 # dropped-lines on a stacked build's merge of a merged parent's branch that drops a base line
-# (tests/dropped_lines_test.sh's PMD, in w on t): par, off main, replaces t2; kid, stacked on par, adds
+# (PMD, in w on t): par, off main, replaces t2; kid, stacked on par, adds
 # k; main appends t-main, which kid merges and par lacks; par appends t-par, so kid's merge of par
 # conflicts, and its resolution keeps t-par alone (PMD), dropping main's line from kid's side. par then
 # merges main, keeping both, and squash-merges into main (SQ), pushed to o/r. gh lists PR #6, which

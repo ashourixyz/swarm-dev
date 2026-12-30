@@ -16,10 +16,22 @@
 # nothing is timed; every entry of tests/speed_list.txt names a fixture. And a fixture with a step that
 # fails before it sets FX_CMD is BUILD-FAIL, never timed; and a TERM to the run while a command runs
 # leaves nothing behind, not even a child its command put in a group of its own.
-# shellcheck disable=SC2016 # the probe is sh code, expanded when it runs
+# (6) speed.yml's "Check the base out beside the checkout" step, its env and script read from the
+# workflow and run on a fixture checkout laid out as actions/checkout leaves a PR's, with GitHub's merge
+# of the head onto main's tip as HEAD, and main moved since the PR opened: the base is where the checkout
+# meets main, not the event's base.sha, and still is once main moves past the merge; a base branch origin
+# lacks fails, naming it, with nothing checked out; and a run by hand times the ref it names.
+# (7) tests/swarm_commands.sh: the list is SWARMDEV_BIN's own; a bare SWARMDEV_BIN is the file in the cwd; no
+# binary, or one that lists nothing, fails. tree_runs is true for a name a git checkout's own binary
+# lists and for one only a marker names in a tree with no binary, and false for a name only SWARMDEV_BIN
+# lists for a git checkout; bin/binary.sh comes before bin/lib/binary.sh; and a tree whose source has
+# _commands and whose binary lists nothing stops the run.
+# shellcheck disable=SC2016 # the probe and the stand-in trees' scripts, expanded when a run runs them
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
+# shellcheck source=tests/swarm_commands.sh
+source "$(dirname "${BASH_SOURCE[0]}")/swarm_commands.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
@@ -239,6 +251,73 @@ else
   [[ -z "${left}" ]] || kill -KILL -- "-${g}" 2>/dev/null || true
 fi
 unset SPEED_TEST_TAG
+
+# (6) speed.yml's base step. main is at T0 when the PR opens and at T1 when GitHub merges it.
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+DEV="${ROOT}/dev" CO="${ROOT}/checkout"
+commit() { git -C "${DEV}" commit -q --allow-empty -m "$1" && git -C "${DEV}" rev-parse HEAD; }
+git init -q -b main "${DEV}"
+T0="$(commit opened)"; git -C "${DEV}" tag v1
+git -C "${DEV}" checkout -q -b story/x; commit pr > /dev/null
+git -C "${DEV}" checkout -q main; T1="$(commit moved)"
+git clone -q "${DEV}" "${CO}"
+git -C "${CO}" checkout -q --detach origin/main
+git -C "${CO}" merge -q --no-ff -m "Merge story/x into main" origin/story/x
+# base_step <event> <base ref> <input> — the step, on a PR opened at T0 onto <base ref> or a run by hand with
+# <input>; its output in out, the base it checked out in ${ROOT}/rt/base. An expression of the workflow's
+# that is not one of the three here is left as it is, and bash fails on it.
+base_step() {
+  rm -rf "${ROOT}/rt"; mkdir "${ROOT}/rt"; git -C "${CO}" worktree prune
+  awk '$0 == "      - name: Check the base out beside the checkout" { s = 1; next } s && /^      - / { exit }
+    s && /^        [a-z]+:/ { k = $1; next }
+    k == "env:" && /^          / { sub(/: /, "="); print "export" $0 } k == "run:" { print substr($0, 11) }' "${wf}" \
+    | sed -e "s|\${{ github.event.pull_request.base.sha }}|${T0}|" -e "s|\${{ github.base_ref }}|$2|" -e "s|\${{ inputs.base }}|$3|" > "${ROOT}/step.sh"
+  grep -q 'git worktree add' "${ROOT}/step.sh" || { echo "no such step in ${wf}" > "${ROOT}/out"; return 2; }
+  (cd "${CO}" && GITHUB_EVENT_NAME="$1" RUNNER_TEMP="${ROOT}/rt" bash --noprofile --norc -eo pipefail "${ROOT}/step.sh") > "${ROOT}/out" 2>&1
+}
+# base_is <name> <commit> <base_step args...> — the step passes, with <commit> as its base.
+base_is() {
+  local name="$1" want="$2" got; shift 2
+  base_step "$@" || { bad "${name}" "the step failed"; return 0; }
+  got="$(git -C "${ROOT}/rt/base" rev-parse HEAD 2> /dev/null)" || got="nothing"
+  if [[ "${got}" == "${want}" ]]; then ok "${name}"; else bad "${name}" "base ${got}, want ${want}"; fi
+}
+base_is "speed.yml: the base is where the checkout meets main, not the event's base.sha" "${T1}" pull_request main ""
+commit later > /dev/null; git -C "${CO}" fetch -q origin
+base_is "speed.yml: once main moves past the merge, the base is still the merge's own main" "${T1}" pull_request main ""
+base_is "speed.yml: a run by hand times the ref it names" "${T0}" workflow_dispatch "" v1
+if ! base_step pull_request nope "" && grep -qF "the checkout has no merge-base with origin/nope" "${ROOT}/out" && [[ ! -e "${ROOT}/rt/base" ]]; then
+  ok "speed.yml: a base branch origin lacks fails the step, naming it, and checks nothing out"
+else bad "speed.yml: a base branch origin lacks fails the step, naming it, and checks nothing out" "it passed, or named no origin/nope, or made a base"; fi
+
+# (7) tests/swarm_commands.sh. eq <name> <want> <got> prints the difference on a FAIL.
+eq() { if diff <(echo "$2") <(echo "$3") > "${ROOT}/out"; then ok "$1"; else bad "$1" "want (<) and got (>) differ"; fi; }
+# lister <file> <name> — a stand-in binary whose _commands prints <name>.
+lister() { printf '#!/bin/sh\n[ "$1" = _commands ] || exit 2\necho %s\n' "$2" > "$1"; chmod +x "$1"; }
+eq "swarm_commands lists the binary's names, version and update among them" "_name merge update version" \
+  "$(swarm_commands "${REPO}" 2>&1 | grep -xE '_name|merge|update|version' | paste -sd' ' -)"
+lister "${ROOT}/other" this-only
+eq "SWARMDEV_BIN naming a bare file runs the one in the cwd" this-only "$(cd "${ROOT}" && SWARMDEV_BIN=other swarm_commands "${REPO}" 2>&1)"
+printf '#!/bin/sh\n' > "${ROOT}/empty"; chmod +x "${ROOT}/empty"
+eq "a binary whose _commands prints nothing fails" "FAIL swarm_commands: ${ROOT}/empty _commands printed no command
+failed" "$(SWARMDEV_BIN="${ROOT}/empty" swarm_commands "${REPO}" 2>&1 || echo failed)"
+eq "no binary to run fails, naming SWARMDEV_BIN" "FAIL swarm_commands: SWARMDEV_BIN names '', which is no swarm binary to run: make test sets it
+failed" "$(SWARMDEV_BIN="" swarm_commands "${REPO}" 2>&1 || echo failed)"
+# TREE_A has no binary and the marker alone; TREE_B is a git checkout, whose binary_path gives its own
+# binary only with SWARMDEV_BIN unset, and whose old bin/lib/binary.sh gives none.
+TREE_A="${ROOT}/marked" TREE_B="${ROOT}/own"
+mkdir -p "${TREE_A}/bin/ported" "${TREE_B}/.git" "${TREE_B}/bin/lib" "${TREE_B}/cmd/swarm"; : > "${TREE_A}/bin/ported/listed"
+echo 'binary_path() { [[ -z "${SWARMDEV_BIN+set}" ]] || return 1; echo "$1/swarm"; }' > "${TREE_B}/bin/binary.sh"
+echo 'binary_path() { return 1; }' > "${TREE_B}/bin/lib/binary.sh"
+lister "${TREE_B}/swarm" listed
+# shellcheck disable=SC2034 # tree_runs reads both
+NAMES_A="$(SWARMDEV_BIN="${ROOT}/other" tree_names "${TREE_A}")" NAMES_B="$(SWARMDEV_BIN="${ROOT}/other" tree_names "${TREE_B}")"
+says() { if tree_runs "$1" "$2"; then echo "runs"; else echo "does not"; fi; }
+eq "tree_runs reads the marker of a tree with no binary" "runs, does not" "$(says "${TREE_A}" listed), $(says "${TREE_A}" this-only)"
+eq "tree_runs reads a git checkout's own binary, through bin/binary.sh" "runs, does not" "$(says "${TREE_B}" listed), $(says "${TREE_B}" this-only)"
+: > "${TREE_B}/cmd/swarm/commands.go"; cp "${ROOT}/empty" "${TREE_B}/swarm"
+eq "a tree whose _commands lists nothing stops the run" "BUILD-FAIL tree ${TREE_B}: its binary's _commands gave no name
+exit 2" "$( (tree_names "${TREE_B}") 2>&1 || echo "exit $?")"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

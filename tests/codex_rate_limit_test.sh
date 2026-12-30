@@ -5,7 +5,7 @@
 # <model>: codex rate limit". A review that only quotes the words (codex exits 0, the words sit above its
 # last 5 lines, or a diff line holds them) logs no incident. A failed codex keeps its last 20 lines in
 # .swarm/codex/<story>.tail. The briefs codex_rule and the review brief say "usage or rate limit". codex,
-# herdr and claude are stubs on PATH, as in fallback_reviewer_test.sh: herdr's agent writes its findings
+# herdr and claude are stubs on PATH: herdr's agent writes its findings
 # file as its brief arrives, then goes idle.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -85,7 +85,7 @@ git -c init.defaultBranch=main init -q "${p}"
 printf '%s\n' --- "status: ready" "kind: code" "touches: [x.sh]" --- "" "# s1" "" "**Done when:**" "- it holds" > "${p}/docs/stories/s1.md"
 # review [config line] — codex-review main for SWARM_STORY=s1 (none with NOSTORY set), with that
 # config, 60 s of codex's time, a fallback's least time 1 s, a 1 s wait before codex-review's one retry
-# after a rate limit (codex_retry_test.sh tests the retry; here the stub hits the limit on both calls) and
+# after a rate limit (cmd/swarm/moved_codex_test.go tests the retry; here the stub hits the limit on both calls) and
 # HERDR_ENV=1 unless NOHERDR is set: sets out and rc. A run past 30 s is KILLed, failing the checks
 # instead of hanging the test.
 review() {

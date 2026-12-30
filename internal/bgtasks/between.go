@@ -98,6 +98,7 @@ func betweenWhy(lines []string, status string, runner iface.AgentRunner, through
 // done or idle, the log's turn has ended (betweenTurnOver), and no task is live, a swarm.sh wait
 // included, unless no process holds its output file any more (it has ended, as Between reads it).
 // A conductor's wait --idle ends on it: such a conductor writes no report until someone prompts it.
+// So does any other agent's wait --stall, or its wait with neither --stall nor --idle.
 // Its error is Scan's, where the Python raised.
 func Stopped(lines []string, status string, runner iface.AgentRunner) (bool, error) {
 	return endedWith(lines, status, func(t *Tasks, id string) bool {

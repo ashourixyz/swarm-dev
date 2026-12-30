@@ -297,6 +297,12 @@ rerun. Both lines come from the predicates `next`'s steps use, so they read what
 board, `.swarm/state`, the board PR worktrees and, for an active epic with no open story, the board's
 history.
 
+**A plan whose lead is done.** When a plan stopped between its lead and its reviewers, the no-plan line says so.
+It is then `idle: epic <epic> has a plan whose lead is done with <n> stories, and its reviewers come next, exit: /swarm-dev:plan-epic <epic>`.
+It comes when `.swarm/<epic>/lead.json` holds a `stories` list and is newer than the epic's file, and no `codex.json`, `critic.json` or `skeptic-*.json` beside it is also newer than the epic's file.
+An older `lead.json` is an earlier plan's and counts for nothing.
+When `next`'s step is `plan-epic <epic>`, its why says the same in place of `has no stories yet`, unless a plan of the epic still runs.
+
 **The lead-bottleneck line.** `next` and `status` print one more line after their `idle:` lines when the lead does the work itself:
 `lead-bottleneck: the lead has worked <N> min since the last start or hand-off; <M> agents idle; nothing startable, exit: hand the work off by Where each job goes in /swarm-dev:swarm: a one-off story with fix: true or its issue, or a survey agent through swarm.sh agent`.
 It shows when all of these hold:
@@ -468,7 +474,7 @@ one (a fix-main story, which `internal/fixmain` writes), since its builder reads
 `touches` name the same file in the same repo and the same part (`file:part`) or a part and a longer one that starts with its words, or when both name
 the bare file. A bare file does not clash with a part of it. A part's words are compared past a leading `§`, `#`, "the", "a" or "an", so `x.md:merge queue` and `x.md:merge base` do not clash. Otherwise both build at once, even in the same file: git merges edits to
 different parts of one file, and a story names the functions it changes.
-Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 The set is the one merge uses ([reference-merging.md § Merging](reference-merging.md#merging), base merge conflicts in list files).
 Every other file clashes as above, including `bin/swarm.sh:CONFIG_KEYS` and the settings tables.
 A builder whose PR
@@ -615,6 +621,9 @@ waits on, such as `waiting: permission prompt`) or `gone` (its session has no en
 --json`, or one with no status: the process exited), which can be early. herdr is only the wake-up, in
 slices of a minute (`SWARM_STALL_POLL_MS`); after each wake or slice `wait` reads the session once, and never
 herdr's word for it.
+A plain `wait <slug>` also prints herdr's `done` or `idle` and exits 0 once the agent's turn is over with nothing live, as `wait --stall` does, even while Claude Code still reads the session as busy.
+A background task that still runs, such as the builder's own test run, keeps a plain `wait` going.
+For one slice after `wait` sends its own nudge or resume, a plain `wait` does not check for this, since the session log may still end on the turn before.
 With herdr's socket (`HERDR_SOCKET_PATH`), `wait` sits out the slices on herdr's event stream in its own process.
 It starts no process in a slice where herdr gives no word, and each read it makes says the full read would end nothing.
 Those reads are Claude Code's session file (busy), the pane's record (changed under `stall_minutes` ago), the pane's screen (no usage limit) and, on `wait --stall`, the story still on the board and the builder's age under `stall_minutes`.

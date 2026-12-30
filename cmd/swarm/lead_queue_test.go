@@ -2,9 +2,8 @@ package main
 
 // These tests check the wiring of _lead-queue: its arguments, the holds read, and
 // the wrappers' own checks it runs before each producer. The order and the failure rule of each
-// producer are internal/leadagents' Queue, whose tests replay what bash printed; the differential run's
-// lead fixtures (tests/diff_fixtures_lead_*.sh) compare the whole queue through wait --lead against the
-// bash, and tests/wait_lead_agents_test.sh drives a failed entry.
+// producer are internal/leadagents' Queue, whose tests replay what bash printed, and
+// tests/wait_lead_agents_test.sh drives a failed entry.
 
 import (
 	"os"
@@ -436,5 +435,42 @@ func TestLeadQueueIdleBuilderSubagentWork(t *testing.T) {
 	want := "idle-builder: a (idle 30 min with uncommitted edits and no background task running), exit: swarm.sh tell a nudge <file>"
 	if lines, code := r.idleBuilder(nil); code != 0 || !slices.Equal(lines, []string{want}) {
 		t.Errorf("idleBuilder() with the main log alone = %q, %d; want %q", lines, code, want)
+	}
+}
+
+// If the poll did not ask whether the builder's background task runs, one waiting on it would get the
+// line: this goes red. The task's output file held open is a running task: no line, and the builder's
+// record goes, so its clock starts again. Held by no process it is an ended one: the line.
+func TestLeadQueueIdleBuilderBackgroundTask(t *testing.T) {
+	r, _ := leadQueueTestIdle(t)
+	now := clock.Real().Unix()
+	own := now - 40*60 // idle past the grace, launched within the task's cap
+	path := filepath.Join(filepath.Dir(r.c.frame.claudeProjects), "tasks", "b2.output")
+	nextTestWrite(t, path, "")
+	nextTestWrite(t, filepath.Join(r.c.frame.claudeProjects, "p", "s-a.jsonl"), leadQueueTestWork(own)+
+		`{"type":"user","timestamp":"`+leadQueueTestStamp(own)+`","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2",`+
+		`"content":"Command running in background with ID: b2. Output is being written to: `+path+`. You will be notified when it completes"}]},`+
+		`"toolUseResult":{"stdout":"","backgroundTaskId":"b2"}}`+"\n")
+	record := filepath.Join(r.c.frame.project, ".swarm", "lead", leadQueueIdleRecord)
+	due := "a " + strconv.FormatInt(own, 10) + " " + strconv.FormatInt(now-3600, 10) + "\n"
+	held, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	nextTestWrite(t, record, due)
+	if lines, code := r.idleBuilder(nil); code != 0 || len(lines) != 0 {
+		t.Errorf("idleBuilder() with the task running = %q, %d; want no line", lines, code)
+	}
+	if rec, _ := os.ReadFile(record); len(rec) != 0 {
+		t.Errorf("the record with the task running = %q; want a's line gone", rec)
+	}
+	if err := held.Close(); err != nil {
+		t.Fatal(err)
+	}
+	nextTestWrite(t, record, due)
+	want := "idle-builder: a (idle 30 min with uncommitted edits and no background task running), exit: swarm.sh tell a nudge <file>"
+	if lines, code := r.idleBuilder(nil); code != 0 || !slices.Equal(lines, []string{want}) {
+		t.Errorf("idleBuilder() with the task ended = %q, %d; want %q", lines, code, want)
 	}
 }

@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// The Go half of tests/epic_codex_test.sh's codex exec review check (docs/port/tests.tsv): only
+// The Go half of tests/epic_codex_test.sh's codex exec review check: only
 // codex-review runs codex exec review. codex is started in one place, the herdr Codex adapter; that
 // adapter's StartCodex is called only from internal/codexreview; and the adapter is handed to
 // codexreview only by codex-review's entry. So a second command that runs the adapter with exec review

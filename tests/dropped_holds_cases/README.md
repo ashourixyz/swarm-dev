@@ -1,11 +1,12 @@
 # The dropped-lines holds that ended in the window
 
-This folder pins every dropped-lines hold that ended in the window below, so a fix to the check can be measured against them.
-`tests/dropped_holds_test.sh` runs each case file here through bash `swarm.sh dropped-lines --story <slug>`.
+This folder pins the dropped-lines holds that ended in the window below, so a fix to the check can be measured against them.
+`TestMovedMergeBaseDroppedHolds` in `cmd/swarm/moved_merge_base_test.go` runs each case file here through `dropped-lines --story <slug>`.
 
 ## inventory.tsv
 
-One row per dropped-lines hold that ended between 2026-11-13T14:32Z and 2026-12-13T14:32Z.
+One row per dropped-lines hold that ended between 2026-11-13T14:32Z and 2026-12-13T14:32Z, but four.
+Those four were on the comparison run's own files (PRs 1042, 1047, 1049 and 1063), and their rows and cases were deleted with it.
 That is the 30 days before the telemetry read's `swarm.sh optimise` run on 2026-12-13.
 A hold and its end are as optimise's `holdCases` reads them from `.swarm/events.tsv` (`internal/optimise/records.go`).
 A story's holds until it merges count as one.
@@ -41,7 +42,7 @@ Main flags short lines there (`else`, `fi`, `done`) by their copies in the whole
 Two cases keep one file whole: `gh-limit-handover` (`bin/lib/reports.sh`, for the same short lines) and `port-map-floor` (`board/epics/port-inventory.md`: cut to 3 lines of context, no merge of the case removes its held line `---`).
 A case file starts with its fields, one `<key>: <value>` line each:
 
-- `pr`: the PR's URL. The runner uses its number.
+- `pr`: the PR's URL. The test uses its number.
 - `story`: the slug passed as `--story`, which makes `board/stories/<slug>.md` the PR's own story file.
 - `held`: the real hold: when, the swarm version that held it, how many lines it named, and its first `<file>: <text>`.
   For the rows that are not `hand-no-commit-after`, the version is the newest tag before the hold whose check, run on the rebuilt PR, prints the held first line, and the count is what that check prints.
@@ -51,14 +52,14 @@ A case file starts with its fields, one `<key>: <value>` line each:
   - `nothing: <cause>`: it dropped no line, and the cause says why the check flagged one. Every case here but `retro-incidents-list` has this form.
   - `unverified (<why>)`: a hold whose drop a read of the PR cannot show.
   - `<file>: <text>`, one `dropped:` line for each line the merge dropped, with `expect: hold`.
-    The runner then builds the case again with those lines added at the end of each file in the head, and wants a pass.
+    The test then builds the case again with those lines added at the end of each file in the head, and wants a pass.
     A case held for some other reason fails there.
     `retro-incidents-list` has this form.
 - `events`: the base-merged and base-resolved event lines dropped_lines reads for its skips. Every case has `none`.
 - `tip`: the commit main was at when the hold was logged.
 - `head`: the PR's head at the hold.
 - `merged`: `<second parent> <squash>`: gh's answer to merged_parent for a stacked build's merge of its parent's branch.
-  The runner serves it from `commits/<second parent>/pulls`.
+  The test serves it from `commits/<second parent>/pulls`.
 
 The commits follow, oldest first:
 
@@ -66,7 +67,7 @@ The commits follow, oldest first:
 - `file: <blob> <path>`: a file in the commit above, with that content.
 - `blob: <id> <n>`: a file's content, the `<n>` lines after it.
 
-The runner fails a case when:
+The test fails a case when:
 
 - its verdict is not its `expect:`;
 - a hold's first line is not its `first:`;

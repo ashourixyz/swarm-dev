@@ -7,21 +7,28 @@
 #   --runs <n>        timed runs per tree and command (default 5)
 #   --list <file>     the commands to time (default tests/speed_list.txt beside this script)
 #   --require-count   fail when process starts cannot be counted, instead of reporting `not measured`
-#   SHARD=i/N         (an environment variable, as tests/diff_run.sh has it) time only the commands at
+#   SHARD=i/N         (an environment variable, as scripts/test.sh has it) time only the commands at
 #                     positions i, i+N, i+2N, ... of the list, so N runs of i = 1..N time each once
 #
 # The list holds one fixture name a line; a # starts a comment, and blank lines are skipped. Each name
-# is a fixture fx_<name> of tests/diff_run.sh's, from a tests/diff_fixtures_<area>.sh file in this
-# script's own checkout, sourced by the same glob, so an older tree runs the same fixtures as this one.
-# diff_run.sh's header says what a fixture sets. A name with no fixture is red (UNKNOWN), and nothing
-# is timed.
+# is a function fx_<name> in a tests/diff_fixtures_<area>.sh file. Every such file in this script's own
+# checkout is sourced, so an older tree runs the same fixtures as this one. A name with no fixture is
+# red (UNKNOWN), and nothing is timed. A fixture runs in a subshell under set -e, with its cwd and ROOT a
+# fresh, empty directory and TREE the tree under test. It builds its project under ROOT and sets:
+#   FX_CMD    the command line (required), such as (bash "${TREE}/bin/swarm.sh" next)
+#   FX_ENV    NAME=value words added to the command's environment
+#   FX_STDIN  a file for the command's stdin (default /dev/null)
+#   FX_CWD    the command's cwd (default ROOT)
+#   FX_GH, FX_HERDR  an executable that answers the gh or herdr shim's calls; with none, each call fails
+# Some also set FX_CALLS, FX_STEPS, FX_EXPECT or FX_TIMEOUT, for a run that compared what two trees did
+# and is deleted. Nothing reads those.
 #
 # Each fixture is built once per tree, in a root of its own, and that root is copied aside. Every run
 # starts from a fresh copy at the same path, so a cache or log one run writes never reaches the next.
 # Each tree first runs once untimed, a warm-up, since a first run pays for cold caches. Then the
 # timed runs alternate trees, a then b, then b then a, and so on, so a drift in the machine's speed
-# falls on both. A command runs as diff_run.sh runs it: under env -i with the same variables passed
-# on, TMPDIR and CLAUDE_CONFIG_DIR under its root, in a process group of its own, with gh and herdr
+# falls on both. A command runs under env -i with only PASS_ENV's variables (below) and PATH
+# passed on, TMPDIR and CLAUDE_CONFIG_DIR under its root, in a process group of its own, with gh and herdr
 # shims first on PATH that answer from the fixture's FX_GH and FX_HERDR stubs and never run a real
 # gh or herdr. SWARM_SLEEP_SCALE and SWARM_DASH_NOW are fixed (SPEED_SLEEP_SCALE and SPEED_DASH_NOW
 # below), before the fixture's FX_ENV, which may set its own the same on both trees.
@@ -37,7 +44,7 @@
 # around the fork and exec. The median of each tree's runs is compared. A command fails (SLOWER) when
 # tree b's median is over tree a's by more than MARGIN_PERCENT of tree a's median and by at least
 # MARGIN_FLOOR_MS: the margin the user set on 2026-11-20, 20% with a 100 ms floor, as CI runners vary
-# from run to run. The command's exit code is not compared; tests/diff_run.sh compares what it does.
+# from run to run. The command's exit code is not compared.
 #
 # Process starts: counted with strace -f -e trace=execve, one more run per tree after the timed ones,
 # untimed, since tracing slows a command. The count is the execve calls that succeeded, in the
@@ -228,8 +235,8 @@ open(my $r, '>', $res) or die "speed_run: $res: $!\n"; print $r "$ms $state\n"; 
 PERL
 
 # shim <tool> <dir> <stub> — write <dir>/<tool>: exec <stub>; with no <stub>, fail loudly. It never
-# looks on PATH, and a call from inside a stub (or from the shim itself) is refused, as diff_run.sh's
-# shim refuses it, so no stub loops back through it.
+# looks on PATH, and a call from inside a stub (or from the shim itself) is refused, so no
+# stub loops back through it.
 shim() {
   { printf '#!/usr/bin/env bash\nTOOL=%q STUB=%q\n' "$1" "$3"
     cat <<'SHIM'
@@ -259,7 +266,7 @@ elif [[ "$(count_execs "${WORK}/probe")" != 1 ]]; then NO_COUNT="${s} counted $(
 else COUNTER="${s}"; fi
 
 # build <fixture> <root> <tree> <vars> — run fx_<fixture> in <root> and write the FX_ settings it made
-# to <vars>, as diff_run.sh's build does. Run it in a subshell of its own, not under || or &&, so set -e
+# to <vars>. Run it in a subshell of its own, not under || or &&, so set -e
 # holds inside.
 build() {
   # shellcheck disable=SC2034 # the fixture reads ROOT and TREE

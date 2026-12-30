@@ -26,8 +26,8 @@ const (
 )
 
 func init() {
-	// Nothing in bin/ runs it since outcomes moved to Go, which runs the join in-process; its body
-	// fixture (tests/diff_fixtures_outcomes_join.sh) still checks internal/outcomesjoin's starts.
+	// Nothing in bin/ runs it since outcomes moved to Go, which runs the join in-process; only its
+	// tests do.
 	register("_outcomes-join", entry{needsFrame: true, run: outcomesJoin})
 }
 

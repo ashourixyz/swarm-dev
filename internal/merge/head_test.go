@@ -212,3 +212,39 @@ func TestCIGateReadsPagesThroughThePollCache(t *testing.T) {
 		}
 	}
 }
+
+// If head counted a release-label check that failed before its label was added, a review would stop on a
+// green head (issue 3089); if head took a push run's pass for the PR's, a red PR would merge; if it read
+// the runs through the poll cache, an entry kept before the newer run began would keep the old red. Each
+// goes red: the cache is on, and a first head leaves it a list without the newer run.
+func TestHeadModeJudgesACheckByItsNewestRun(t *testing.T) {
+	const label = "release-label / check"
+	run := func(id int, event string) string {
+		return strings.Replace(newestRun(id, "label.yml", event, "completed"), `"abc"`, `"`+wfSHA+`"`, 1)
+	}
+	red := "release-label / check (failure) https://github.com/o/r/actions/runs/1/job/1\n"
+	for _, c := range []struct {
+		event string
+		want  printed
+	}{
+		{prEvent, printed{stdout: label + " (success)\n"}},
+		{"push", printed{code: headRed, stdout: red}},
+	} {
+		dir := t.TempDir()
+		t.Setenv(pollCacheVar, filepath.Join(dir, "poll-cache"))
+		t.Setenv(pollSecondsVar, "60")
+		t.Setenv(pollAgeVar, filepath.Join(dir, "age"))
+		d := Deps{Store: store.Files{}, Getenv: os.Getenv, Pid: os.Getpid(), Sleep: func(time.Duration) {}}
+		stale := recorded{args: hdRuns, result: answered(`{"total_count": 1, "workflow_runs": [` + run(1, prEvent) + `]}`)}
+		if _, err := (hostCalls{pollHost{&seqHost{t: t, answers: []recorded{stale}}, newPollOn(d)}}).shaRuns(cigateContext(d), "o/r", wfSHA); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := hdRun(t, d, []recorded{
+			{args: hdChecks, result: answered(`{"total_count": 2, "check_runs": [` + newestCheck(label, "success", 2) + ", " + newestCheck(label, "failure", 1) + `]}`)},
+			hdGreen[1],
+			{args: hdRuns, result: answered(`{"total_count": 2, "workflow_runs": [` + run(2, c.event) + ", " + run(1, prEvent) + `]}`)}})
+		if got != c.want {
+			t.Errorf("a newer %s run: head gave %+v; want %+v", c.event, got, c.want)
+		}
+	}
+}

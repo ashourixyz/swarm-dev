@@ -10,8 +10,7 @@ import (
 
 // If _outcomes-join runs with the wrong number of arguments, runs on with SWARM_META, SWARM_ROWS or
 // the reviewer list unset (where outcomes_join.py raises KeyError), or exits 0 there, this goes red.
-// The join itself is internal/outcomesjoin's table and the differential run's
-// (tests/diff_fixtures_outcomes_join.sh), against the Python it replaces.
+// The join itself is internal/outcomesjoin's table.
 func TestOutcomesJoinEntryEdges(t *testing.T) {
 	dir := t.TempDir()
 	args := []string{filepath.Join(dir, "findings.tsv"), filepath.Join(dir, "docs"), filepath.Join(dir, "events.tsv")}

@@ -219,10 +219,10 @@ func TestUnionPushes(t *testing.T) {
 
 // TestUnionMessage checks the commit message base_union wrote, files joined with commas.
 func TestUnionMessage(t *testing.T) {
-	want := "Merge main into story/s, keeping both sides of docs/port/a.tsv, tests/nopy_list.txt\n\n" +
+	want := "Merge main into story/s, keeping both sides of docs/port/a.tsv, tests/speed_list.txt\n\n" +
 		"GitHub could not merge main in: it conflicted only in append-only list files, where both sides only added lines. " +
 		"swarm.sh merge kept both sides' lines, ours then theirs."
-	if got := unionMessage("main", "story/s", []string{"docs/port/a.tsv", "tests/nopy_list.txt"}); got != want {
+	if got := unionMessage("main", "story/s", []string{"docs/port/a.tsv", "tests/speed_list.txt"}); got != want {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
 }
