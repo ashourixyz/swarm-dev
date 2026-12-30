@@ -14,7 +14,7 @@ import (
 )
 
 // The lines these tests want are bash's, copied from restart_resume, restart_fresh, restart_fresh_ready
-// and restart_settle (bin/lib/lifecycle.sh) and from tests/restart_test.sh's recorded runs.
+// and restart_settle (bin/lib/lifecycle.sh) and from recorded runs of them.
 
 // startHerdr is herdr under resumestart's Restart: each agent start answered from starts in turn (ok
 // once they run out), the report with report, and every call logged into the fake's log.

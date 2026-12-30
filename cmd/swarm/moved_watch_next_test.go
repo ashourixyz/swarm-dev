@@ -1026,6 +1026,51 @@ func TestMovedWatchNextQueued(t *testing.T) {
 	}
 }
 
+// If next asked GitHub again for the check runs and status a watch's poll has just read and kept, or took
+// the ones kept of a PR's earlier head, this goes red. Each case is one poll of a watch that queues #3,
+// then a next, both at the scale: with the reads shared, too short a poll to share any, and shared but #3's
+// head moved to h6 after the poll. The queued mark the watch leaves is dropped, so next names the PR too.
+func TestMovedWatchNextNextTakesTheWatchsReads(t *testing.T) {
+	t.Parallel()
+	const shared = "10" // answers are kept for 599 s, longer than a loaded machine takes to reach next
+	for _, c := range []struct {
+		name, scale, moved string
+		h1, h6             int // next's reads of each head's check runs, and of its status
+	}{
+		{name: "shared", scale: shared},
+		{name: "not shared", scale: movedWatchNextOff, h1: 1},
+		{name: "a moved head", scale: shared, moved: "h6", h6: 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			fx := movedWatchNextQueuedFx(t, 31)
+			seen := fx.read("proj/.swarm/state/watch-seen")
+			w := fx.watch("w", "proj", c.scale)
+			if w.napping(1) {
+				t.Fatalf("the watch naps; it said %q", w.said())
+			}
+			fx.is("the watch said", w.said(), movedWatchNextQ3+"\n")
+			fx.write("proj/.swarm/state/watch-seen", seen)
+			want := movedWatchNextQN
+			if c.moved != "" {
+				want = strings.Replace(want, "h1", c.moved, 1)
+				fx.write("prs-svc.json", "["+movedWatchNextPR(3, "s1", c.moved, "MERGEABLE", movedWatchNextAgo(0))+"]")
+				fx.write("runs-"+c.moved+".json", movedWatchNextPage(1, movedWatchNextRun("success", 31)))
+			}
+			_, out, errs := fx.next(movedWatchNextWho+"=n", "SWARM_SLEEP_SCALE="+c.scale, nextEnvSeconds+"="+movedWatchNextFar)
+			if got := strings.Join(movedWatchNextLines(out, "queued: "), "\n"); got != want {
+				t.Errorf("next's queued: lines %q; want %q (stderr %q)", got, want, errs)
+			}
+			for sha, want := range map[string]int{"h1": c.h1, "h6": c.h6} {
+				runs, status := fx.calls("n", movedWatchNextGate(sha, "check-runs")), fx.calls("n", movedWatchNextGate(sha, "status"))
+				if runs != want || status != want {
+					t.Errorf("next made %d check-runs reads and %d status reads of %s; want %d of each", runs, status, sha, want)
+				}
+			}
+		})
+	}
+}
+
 // If watch said a failed list at each poll, or never again after one that succeeded, or read a row from
 // its error, this goes red.
 func TestMovedWatchNextFailedListIsSaidOnceInARow(t *testing.T) {

@@ -1365,8 +1365,8 @@ refused.
 The brief also says never to run `pkill` or `killall`, and to kill by PID.
 The brief also shows a delete that auto mode ran for a builder with no permission prompt:
 `rm -rf` on a scratch path spelled out in full. A path built from variables, `rm -rf "$SP/$m"`,
-stopped a builder on a prompt. `tests/guard_forms_test.sh` feeds each of those Bash forms to the
-guard.
+stopped a builder on a prompt. `TestGuardFormsInEachBrief` in
+`internal/brief/guard_forms_test.go` gives each of those Bash forms to the guard.
 The fallback reviewer's brief and the ground rules every `/plan-epic` and `/plan-hld` brief begins with carry the cd form too, as one sentence: `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`.
 
 An agent's guards come from the flags it starts with: `--disallowedTools` (no `gh pr merge`, and for
