@@ -40,13 +40,15 @@ const (
 )
 
 // testRun matches a command line that runs a test suite: make (or gmake) with a test or check
-// argument, a shell (sh, bash, zsh, dash or ksh) running scripts/test.sh, or the script run as itself.
-// A word that only names one (grep scripts/test.sh, cat test) is none. It is anchored at the start,
+// argument, a shell (sh, bash, zsh, dash or ksh) running scripts/test.sh, the script run as itself, or
+// go test, with go's own -C <dir> between the two or not.
+// A word that only names one (grep scripts/test.sh, cat test, go tool test2json) is none. It is anchored at the start,
 // as Python's re.match is, and its $ is the end of the line, which is stripped.
 var testRun = regexp.MustCompile(`^(?:` +
 	`(` + word + `*/)?g?make(` + ws + `+` + word + `+)*?` + ws + `+(test|check)(` + ws + `|$)` +
 	`|(` + word + `*/)?(ba|z|da|k)?sh(` + ws + `+-` + word + `+)*` + ws + `+(` + word + `*/)?scripts/test\.sh(` + ws + `|$)` +
 	`|(` + word + `*/)?scripts/test\.sh(` + ws + `|$)` +
+	`|(` + word + `*/)?go(` + ws + `+--?C(=|` + ws + `+)` + word + `+)?` + ws + `+test(` + ws + `|$)` +
 	`)`)
 
 // IsTestRun reports whether command, a ps command line, runs a test suite (testRun), once Python's

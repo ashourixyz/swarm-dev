@@ -77,7 +77,6 @@ command	_step	dispatch, bin/swarm.sh:708
 command	_conductor	dispatch, bin/swarm.sh:710; ported, cmd/swarm/conductor.go
 command	_brief	dispatch, bin/swarm.sh:711
 command	_review-brief	dispatch, bin/swarm.sh:712
-command	_board-rel	dispatch, bin/swarm.sh:713
 command	_target	dispatch, bin/swarm.sh:714
 command	_archive	dispatch, bin/swarm.sh:715
 command	_mtime	dispatch, bin/swarm.sh:716

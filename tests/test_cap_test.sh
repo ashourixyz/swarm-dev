@@ -16,8 +16,8 @@
 # slot and why, and keeps trying. A live run whose path holds " --one " still holds its slot. A gone
 # run's .new.<pid> is removed, and an interrupted run frees its slot. Under a cap, a run whose
 # checkout sets max_load also waits, taking no slot, while the stub load per core is over it, checks it
-# on every pass, and logs only its wait for a slot; max_load off or unset, no cap, a nested run, a run
-# in make test-docker and a max_load that is no positive number (named once) hold nothing. And every tests/*_test.sh that
+# on every pass, and logs only its wait for a slot; max_load off or unset, no cap, a nested run
+# and a max_load that is no positive number (named once) hold nothing. And every tests/*_test.sh that
 # starts a top-level run (TEST_RUNS_LOG unset or set to a file, or TEST_SH_RUN unset) exports HOME
 # under its own mktemp root, so a cap in the real HOME never gates it.
 set -euo pipefail
@@ -404,20 +404,19 @@ check "with the load low and a cap of 1, two runs that set max_load never overla
   "$(tr '\n' ' ' < "${ROOT}/order")|${f1} ${f2}|$(cat "${ROOT}/p1.out" "${ROOT}/p2.out" | grep -c '^test.sh: waiting for a slot')|$(left)" \
   "start end start end |0 0|1|empty"
 
-# A high load holds nothing with max_load = off, with no max_load line, with no cap file, for a nested
-# run (TEST_SH_RUN names this test, a run going) and inside make test-docker's container.
+# A high load holds nothing with max_load = off, with no max_load line, with no cap file and for a nested
+# run (TEST_SH_RUN names this test, a run going).
 # unheld <name> — 0, no line, and an empty slots dir when that run passed with no load line.
 unheld() { echo "${fin}|$(grep -c '^test.sh: waiting for the load' "${ROOT}/$1.out" || true)|$(left)"; }
 echo 10.00 > "${LOAD}"
 gitproj off off; PATH="${LPATH}" start off "${ROOT}/off.out" "${ROOT}/pass_test.sh"; finish $!; o="$(unheld off)"
 gitproj none; PATH="${LPATH}" start none "${ROOT}/none.out" "${ROOT}/pass_test.sh"; finish $!; o+=" $(unheld none)"
-gitproj dock 1; PATH="${LPATH}" SWARM_IN_DOCKER=1 start dock "${ROOT}/dock.out" "${ROOT}/pass_test.sh"; finish $!; o+=" $(unheld dock)"
 gitproj nest 1; PATH="${LPATH}" RUNMARK="$$ $(lstart $$)" start nest "${ROOT}/nest.out" "${ROOT}/pass_test.sh"; finish $!; o+=" $(unheld nest)"
 rm -f "${HOME}/.swarm/test-cap"
 gitproj nocap 1; PATH="${LPATH}" start nocap "${ROOT}/nocap.out" "${ROOT}/pass_test.sh"; finish $!; o+=" $(unheld nocap)"
 echo 1 > "${HOME}/.swarm/test-cap"
-check "a high load holds no run with max_load off or unset, in make test-docker, for a nested run, or with no cap file" \
-  "${o}" "0|0|empty 0|0|empty 0|0|empty 0|0|empty 0|0|empty"
+check "a high load holds no run with max_load off or unset, for a nested run, or with no cap file" \
+  "${o}" "0|0|empty 0|0|empty 0|0|empty 0|0|empty"
 # A max_load that is no positive number holds nothing, and the run names it once, though it polls
 # many times while a live sleep holds the slot.
 sleep 120 & lh=$!; pids+=("${lh}")

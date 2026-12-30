@@ -84,9 +84,6 @@ jobs:
           echo "shellcheck checks ${#files[@]} file(s):"
           printf '  %s\n' "${files[@]}"
           shellcheck "${files[@]}"
-      - name: Compile scripts/select_tests.py
-        if: steps.gate.outputs.board_only != 'true'
-        run: python3 -m py_compile scripts/select_tests.py
       - name: Lint the tests and bin/ (make check)
         if: steps.gate.outputs.board_only != 'true'
         run: make check
@@ -98,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR

@@ -1,7 +1,6 @@
 package brief
 
 import (
-	"path/filepath"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
@@ -16,8 +15,8 @@ import (
 // StoryBrief (story.go) prints them, and shared.go's rows of _rule's table the ones other briefs share.
 
 // Rules is what the builder brief's rules read, each as bash holds it: Home is SWARM_HOME, Project
-// PROJECT_DIR and Board BOARD; the rest are the CFG_ settings of the same names. Store reads the
-// worktree (review_tests_rule, stop_run_rule) and the story (codex_rule's security pass).
+// PROJECT_DIR and Board BOARD; the rest are the CFG_ settings of the same names. Store reads
+// the story (codex_rule's security pass).
 type Rules struct {
 	Store        iface.Store
 	Home         string
@@ -33,9 +32,6 @@ type Rules struct {
 
 // rulesOff is the setting value that turns codex, or builders' codex, off.
 const rulesOff = "off"
-
-// rulesSelectTests is the runner a worktree has when it is swarm-dev's own.
-const rulesSelectTests = "scripts/select-tests.sh"
 
 // CleanRound is build.sh's CLEAN_ROUND: when a codex round counts as clean, in the builder's codex
 // loop (CodexRule) and the review agent's PR body check (CodexLoopGate), the same words in each.
@@ -185,16 +181,13 @@ func LoadRule(slug string) string {
 	return "If you load the machine on purpose (stress loops, parallel test repeats, containers), use at most 4 CPUs in all, across everything you run at once (`docker run --cpus 4`, or that many loops). Cap your test runner's parallelism at 4 (its jobs or workers setting) too; it counts toward the same 4. Start each load process itself, with no wrapper that forks, record each `$!`, and give it a marker in its command line (an argument `" + slug + "-load`), or wrap each in `timeout <seconds>`. Never start load with run_in_background, which outlives the step so its trap never fires, unless it is wrapped in `timeout <seconds>` no longer than the check and you kill it when the check ends. Remove leftovers from an earlier step first (`docker rm -f $(docker ps -aq --filter label=swarm=" + slug + ")`). Name and label every container (`--name " + slug + "-load-<n> --label swarm=" + slug + "`), and remove them by that label in the trap, or use `--rm` and still remove them by name: killing the `docker run` client leaves the container running. Stop and remove what you started as soon as the check ends, with a trap that kills each recorded PID on EXIT, INT and TERM, and never leave it running between steps. Before you end any turn, check that none of it is still running, orphaned children too, which a load script that forks and exits leaves behind (`ps -p <pids>`, `pgrep -f '" + bracketed + "-load'`, killing what it finds by PID, `docker ps --filter label=swarm=" + slug + "`). Say in the PR how you loaded the machine. Never poll with a `pgrep -f` pattern that matches the poll's own command line or another poll's: such a loop finds itself or its twin and never ends. Poll the PIDs you recorded with `ps -p <pids>` (a later step's shell cannot `wait` on them), and find load by its `" + slug + "-load` marker with the bracketed pattern above, keeping the bare marker out of the poll's own command."
 }
 
-// ReviewTestsRule is review_tests_rule <dir>: when a builder tests, commits and pushes, in one order.
+// ReviewTestsRule is review_tests_rule: when a builder tests, commits and pushes, in one order.
 // With codex on it pushes straight after a clean round, its proofs done before the round and its tests
 // started after the push, so no local run holds the PR's CI and review. With codex off for builders the
 // change's own test files passing, or stall_minutes, stand in for a clean round, so the tests start first.
-// It names scripts/select-tests.sh only when dir, the tree the builder works in, has it.
-func (r Rules) ReviewTestsRule(dir string) string {
-	tests := "the project's own tests for the change"
-	if rulesIsFile(r.Store, filepath.Join(dir, rulesSelectTests)) {
-		tests = "the tests mapped to the change (`scripts/select-tests.sh --run`)"
-	}
+// Which tests those are, and how many run at a time, is the project's AGENTS.md's to say.
+func (r Rules) ReviewTestsRule() string {
+	const tests = "the project's own tests for the change"
 	files := "the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for `stall_minutes` (" + r.StallMinutes + " minutes)"
 	order := "Do the mutation proofs, and any check this brief asks for before the PR opens, before you start a codex round, and let CI run the full suite. Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR at once: run no test, build or check between that round and the push. After the push, start " + tests + " in the background (Bash run_in_background)."
 	said := "that the run starts after the push"
@@ -205,13 +198,10 @@ func (r Rules) ReviewTestsRule(dir string) string {
 	return order + " Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body " + said + ". If a file fails later, fix it, commit and push. After review fixes, start " + tests + " again in the background, and commit and push once " + files + ", leaving the rest of the run going."
 }
 
-// StopRunRule is stop_run_rule <worktree>: stop every other test run before a push. With
-// scripts/select-tests.sh in the worktree it names that kill; elsewhere only the PID and the task.
-func (r Rules) StopRunRule(worktree string) string {
-	if rulesIsFile(r.Store, filepath.Join(worktree, rulesSelectTests)) {
-		return "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill the select-tests.sh or make you started by its PID (`kill <pid>`, never `-9`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
-	}
-	return "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: kill it by the PID you started (`kill <pid>`), or stop its background task (the guard refuses pkill and killall)."
+// StopRunRule is stop_run_rule: stop every other test run before a push. It puts the background task first,
+// as go does not pass a TERM on: a kill of its PID leaves the test binary running.
+func StopRunRule() string {
+	return "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill it by the PID you started (`kill <pid>`) where that ends all it started, which for `go test` it does not, as its test binary runs on (the guard refuses pkill and killall)."
 }
 
 // ReplySentence is reply_sentence: what a builder replies, and when, the brief's rule on finishing and

@@ -179,11 +179,11 @@ func cases() []tcase {
 		overlap("another repo", x("f run"), Entry{Repo: "r", File: "x.sh", Part: "f run"}),
 		overlap("bare files in two repos", Entry{Repo: "r", File: "y.sh"}, Entry{File: "y.sh"}),
 		overlap("concurrency's c.sh and y.sh", Entry{File: "c.sh"}, Entry{File: "y.sh"}),
-		overlap("a list file's bare file and bare file", Entry{File: "scripts/test-map.tsv"}, Entry{File: "scripts/test-map.tsv"}),
+		overlap("a list file's bare file and bare file", Entry{File: "docs/port/names.tsv"}, Entry{File: "docs/port/names.tsv"}),
 		overlap("a list file's same part", Entry{File: "docs/port/names.tsv", Part: "row x"}, Entry{File: "docs/port/names.tsv", Part: "row y"}),
-		overlap("a list file in another repo", Entry{Repo: "r", File: "scripts/test-map.tsv", Part: "a"}, Entry{Repo: "r", File: "scripts/test-map.tsv", Part: "a"}),
+		overlap("a list file in another repo", Entry{Repo: "r", File: "docs/port/names.tsv", Part: "a"}, Entry{Repo: "r", File: "docs/port/names.tsv", Part: "a"}),
 		overlap("a file below docs/port/ still clashes", Entry{File: "docs/port/x/a.tsv"}, Entry{File: "docs/port/x/a.tsv"}),
-		overlap("a list file and another list file", Entry{File: "docs/port/names.tsv"}, Entry{File: "scripts/test-map.tsv"}),
+		overlap("a list file and another list file", Entry{File: "docs/port/names.tsv"}, Entry{File: "docs/port/locks.tsv"}),
 
 		// list files
 		{Name: "the list-file set", Op: "listset"},
@@ -194,9 +194,8 @@ func cases() []tcase {
 		listFile("docs/port/names.tsv.bak"),
 		listFile("docs/port.tsv"),
 		listFile("./docs/port/names.tsv"),
-		listFile("scripts/test-map.tsv"),
 		listFile("tests/other_list.txt"),
-		listFile("x/scripts/test-map.tsv"),
+		listFile("x/docs/port/names.tsv"),
 		listFile(""),
 
 		// depends_on
@@ -260,17 +259,15 @@ func goRun(t *testing.T, c tcase) string {
 	return ""
 }
 
-// listSet is listfile.Set as the listset op's Python printed its copy: the sorted names, then the
+// listSet is listfile.Set as the listset op's Python printed its copy, less the names it held then: the
 // sorted [folder, suffix] pairs.
 func listSet() string {
-	names := append([]string(nil), listfile.Set.Names...)
-	sort.Strings(names)
 	dirs := make([]string, 0, len(listfile.Set.Dirs))
 	for _, d := range listfile.Set.Dirs {
 		dirs = append(dirs, pyList([]string{d.Dir, d.Ext}))
 	}
 	sort.Strings(dirs)
-	return "[" + pyList(names) + ", [" + strings.Join(dirs, ", ") + "]]"
+	return "[" + strings.Join(dirs, ", ") + "]"
 }
 
 func sortedKeys[V any](m map[string]V) []string {

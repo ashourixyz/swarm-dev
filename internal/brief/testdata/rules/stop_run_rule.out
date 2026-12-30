@@ -1,0 +1,1 @@
+Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill it by the PID you started (`kill <pid>`) where that ends all it started, which for `go test` it does not, as its test binary runs on (the guard refuses pkill and killall).

@@ -2,7 +2,7 @@ Two stories clash only when their `touches` name the same file in the same repo 
 (`file:part`) or a part and a longer one that starts with its words, or when both name the bare file (no `:part`). A bare file does not clash with a part of it.
 A part's words are compared past a leading `§`, `#`, "the", "a" or "an", so `x.md:merge queue` and `x.md:merge base` do not clash.
 Otherwise both build at once, even in the same file.
-Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, or `scripts/test-map.tsv`.
+Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`.
 A builder whose PR conflicts with its base
 merges the base in, resolves it, re-runs the tests and pushes. A conflict never sends a story back
 to `ready`: never close a builder over one. When `swarm.sh watch` says a PR CONFLICTS, write a

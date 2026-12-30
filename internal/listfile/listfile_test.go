@@ -15,7 +15,7 @@ func TestIsMatchesMergesUnionRule(t *testing.T) {
 		{"docs/port/locks.tsv", true},
 		{"docs/port/.tsv", true},
 		{"tests/speed_list.txt", false},
-		{"scripts/test-map.tsv", true},
+		{"scripts/test-map.tsv", false},
 		{"docs/port/sub/names.tsv", false},
 		{"docs/port/README.md", false},
 		{"docs/port/names.tsv.bak", false},
@@ -23,9 +23,8 @@ func TestIsMatchesMergesUnionRule(t *testing.T) {
 		{"docs/portnames.tsv", false},
 		{"./docs/port/names.tsv", false},
 		{"tests/other_list.txt", false},
-		{"scripts/test-map.tsv.orig", false},
-		{"x/scripts/test-map.tsv", false},
-		{"scripts/test-map.tsv/x", false},
+		{"x/docs/port/names.tsv", false},
+		{"docs/port/names.tsv/x", false},
 		{"bin/swarm.sh", false},
 		{"", false},
 	} {
@@ -39,9 +38,9 @@ func TestIsMatchesMergesUnionRule(t *testing.T) {
 func TestIsReadsSet(t *testing.T) {
 	old := Set
 	t.Cleanup(func() { Set = old })
-	Set = Rule{Names: []string{"x/new.txt"}, Dirs: []Dir{{Dir: "rows/", Ext: ".csv"}}}
+	Set = Rule{Dirs: []Dir{{Dir: "rows/", Ext: ".csv"}}}
 	for path, want := range map[string]bool{
-		"x/new.txt": true, "rows/a.csv": true, "rows/a/b.csv": false, "scripts/test-map.tsv": false, "docs/port/names.tsv": false,
+		"rows/a.csv": true, "rows/a/b.csv": false, "docs/port/names.tsv": false,
 	} {
 		if got := Is(path); got != want {
 			t.Errorf("with Set changed, Is(%q) = %v, want %v", path, got, want)
