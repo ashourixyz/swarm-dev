@@ -5,6 +5,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -59,6 +60,12 @@ var (
 	checksReservedKinds    = map[string]string{"conduct-": "conductor", "review-": "review"}
 )
 
+// checksRetired matches a slug that ends as retire_agent's rename does (-done<N>), and
+// checksRetiredFiles the files whose slug may.
+var checksRetired = regexp.MustCompile(`-done[0-9]*$`)
+
+const checksRetiredFiles = "*-done*" + storyExt
+
 // ChecksIn is what Checks reads beside Deps: the board PR's name, the base branch open fetched to
 // origin/<base>, the body file, and what the epic guard and the story repo check read from the frame
 // (hld's Grants, the lead_epics setting and repos_dir).
@@ -73,7 +80,8 @@ type ChecksIn struct {
 
 // Checks is board_pr open's checks, from the change list to the split critic,
 // in bash's order and words, each refusal a Refusal: the changes since the base (Changes); a new
-// fix-main story; nothing changed; a story naming two repos; each path's quote check, then its board
+// fix-main story; a new slug that reads as another agent's name (checksReserved) or a retired one's
+// (checksRetiredSlug); nothing changed; a story naming two repos; each path's quote check, then its board
 // check; a decisions: block that does not read or names no **You:** step; an epic going active with no ticket; one going active above the stage the base allows; a
 // plan writing over another plan's story; and a new split with no critic answer newer than the
 // worktree. It gives the split folder, PROJECT_DIR/.swarm/<epic>, for a scope-<epic> PR that splits
@@ -87,6 +95,9 @@ func (d Deps) Checks(in ChecksIn) (split, changes string, err error) {
 		return "", "", err
 	}
 	if err := d.checksReserved(wt, in.Base); err != nil {
+		return "", "", err
+	}
+	if err := d.checksRetiredSlug(wt, in.Base); err != nil {
 		return "", "", err
 	}
 	files := checksFiles(changes)
@@ -195,11 +206,10 @@ func (d Deps) checksIndexed(wt, idx, stdin string, args ...string) (iface.GitRes
 // change list would not show it. One the base tracks is left alone, and a name that does not stat (a
 // dangling symlink) is skipped, as [[ -e ]] skipped it.
 func (d Deps) checksFixMain(wt, base string) error {
-	name := d.checksNewStory(wt, base, checksFixMain)
-	if name == "" {
-		return nil
+	for _, slug := range d.checksNew(wt, base, checksStories, checksFixMain) {
+		return Refusal{Text: "board-pr: " + fixmain.Why(slug)}
 	}
-	return Refusal{Text: "board-pr: " + fixmain.Why(strings.TrimSuffix(name, storyExt))}
+	return nil
 }
 
 // checksReserved refuses a new story whose slug starts with conduct- or review-: its builder takes the
@@ -207,25 +217,38 @@ func (d Deps) checksFixMain(wt, base string) error {
 // (review-<slug>) name forms, which commands read as such. A story the base has is left alone.
 func (d Deps) checksReserved(wt, base string) error {
 	for _, prefix := range checksReservedPrefixes {
-		name := d.checksNewStory(wt, base, prefix+"*"+storyExt)
-		if name == "" {
-			continue
+		for _, slug := range d.checksNew(wt, base, checksStories, prefix+"*"+storyExt) {
+			return Refusal{Text: "board-pr: " + slug + " starts with " + prefix + ", which names a " + checksReservedKinds[prefix] +
+				" agent, and its builder's agent name would clash with it; name the story " + strings.TrimPrefix(slug, prefix) + " or similar, without the prefix"}
 		}
-		slug := strings.TrimSuffix(name, storyExt)
-		return Refusal{Text: "board-pr: " + slug + " starts with " + prefix + ", which names a " + checksReservedKinds[prefix] +
-			" agent, and its builder's agent name would clash with it; name the story " + strings.TrimPrefix(slug, prefix) + " or similar, without the prefix"}
 	}
 	return nil
 }
 
-// checksNewStory is the first story file in the worktree matching pattern that origin/<base> does not
-// have, or "". A name that does not stat (a dangling symlink) is skipped.
-func (d Deps) checksNewStory(wt, base, pattern string) string {
-	dir := d.BoardRel + checksStories
+// checksRetiredSlug refuses a new story or epic whose slug ends in -done and any digits: its agents'
+// names end with the slug, and swarm.sh renames a retired agent <name>-done<N> and tells one by that
+// ending alone, so tidy would close them while they work. A slug the base has is left alone.
+func (d Deps) checksRetiredSlug(wt, base string) error {
+	for _, folder := range []string{checksStories, checksEpics} {
+		for _, slug := range d.checksNew(wt, base, folder, checksRetiredFiles) {
+			if checksRetired.MatchString(slug) {
+				return Refusal{Text: "board-pr: " + folder + slug + storyExt + ": the slug ends in " + checksRetired.FindString(slug) +
+					", as a retired agent's name does, so swarm.sh would close its live agents as retired; pick another slug, one that does not end in -done or -done<n>"}
+			}
+		}
+	}
+	return nil
+}
+
+// checksNew is the slug of each file in the board's folder of the worktree that matches pattern and
+// that origin/<base> does not have. A name that does not stat (a dangling symlink) is skipped.
+func (d Deps) checksNew(wt, base, folder, pattern string) []string {
+	dir := d.BoardRel + folder
 	found, err := d.Store.Glob(wt+"/"+dir, pattern)
 	if err != nil {
-		return ""
+		return nil
 	}
+	var slugs []string
 	for _, f := range found {
 		if _, err := d.Store.Stat(f); err != nil {
 			continue
@@ -234,9 +257,9 @@ func (d Deps) checksNewStory(wt, base, pattern string) string {
 		if d.git(d.LocalBound, wt, "cat-file", "-e", startFrom+base+":"+dir+name).Code == 0 {
 			continue
 		}
-		return name
+		slugs = append(slugs, strings.TrimSuffix(name, storyExt))
 	}
-	return ""
+	return slugs
 }
 
 // checksFiles is each path changes names, one a line: a line's path, a copy's new path, and a
