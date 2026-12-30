@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -34,12 +33,11 @@ const doneStatus = "done"
 const doneSuffix = "-done"
 
 // The columns of a story row (story_rows in bin/lib/agents.sh): slug, agent name and status. A row
-// needs at least storyRowTabs tabs to count.
+// needs all three to count.
 const (
 	storySlug = iota
 	storyAgent
 	storyStatus
-	storyRowTabs = 2
 )
 
 // The columns of an events.tsv row that SignTime reads, and how many columns a full row has.
@@ -107,52 +105,6 @@ func baseName(name string) string {
 		return name
 	}
 	return strings.TrimSuffix(t, doneSuffix) + nl
-}
-
-// StoryRows are the story rows in text, as bin/lib/stall_py.py read them from its environment: split at
-// Python's line breaks (str.splitlines), each line with at least two tabs split at its tabs, the
-// others dropped.
-func StoryRows(text string) [][]string {
-	var rows [][]string
-	for _, l := range splitLines(text) {
-		if strings.Count(l, "\t") >= storyRowTabs {
-			rows = append(rows, strings.Split(l, "\t"))
-		}
-	}
-	return rows
-}
-
-// splitLines is Python's str.splitlines(): text cut at each line break, \r\n as one, with no empty
-// line after a final break. A byte that is not UTF-8 is no break.
-func splitLines(text string) []string {
-	var lines []string
-	start := 0
-	for i := 0; i < len(text); {
-		r, n := utf8.DecodeRuneInString(text[i:])
-		if r == utf8.RuneError && n == 1 || !lineBreak(r) {
-			i += n
-			continue
-		}
-		lines = append(lines, text[start:i])
-		i += n
-		if r == '\r' && i < len(text) && text[i] == '\n' {
-			i++
-		}
-		start = i
-	}
-	if start < len(text) {
-		lines = append(lines, text[start:])
-	}
-	return lines
-}
-
-// lineBreak reports whether r ends a line as Python's str.splitlines has it.
-func lineBreak(r rune) bool {
-	switch r {
-	case '\n', '\v', '\f', '\r', 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029:
-		return true
-	}
-	return false
 }
 
 // Epoch is x as epoch seconds, and true: Python's float(x) where that reads it, else the instant of

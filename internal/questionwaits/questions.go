@@ -1,7 +1,7 @@
 // Package questionwaits holds question_waits (bin/lib/lifecycle.sh, which it replaced): status's
 // question: rows under Waiting on you, one for each agent wait --lead found on a prompt question_minutes
 // or more ago that is still stopped there. It is the Go of the function's inline Python, and takes its
-// candidate rows from stuckrows.Rows, the rows the binary's _stuck-rows entry gives, so herdr's status
+// candidate rows from stuckrows.Rows, the rows the prompt: lines read too, so herdr's status
 // is read in one place. status's wiring (cmd/swarm/status.go) runs it.
 package questionwaits
 
@@ -105,8 +105,8 @@ func Questions(in Input) ([]string, error) {
 }
 
 // questionsLive is each agent and pane stuckrows.Rows keys by its stop, with its work: the key past
-// its status. A carry row, which has no status, is left out. false is Rows' failure, where the bash's
-// _stuck-rows exits 1 and question_waits prints nothing.
+// its status. A carry row, which has no status, is left out. false is Rows' failure, where
+// question_waits prints nothing.
 func questionsLive(in Input, stuck []byte) (map[[2]string]string, bool) {
 	rows, err := stuckrows.Rows(stuckrows.Input{
 		Agents: in.Agents, Own: in.Own, Roles: in.Roles,
@@ -179,7 +179,7 @@ func questionsAfterSep(key string) string {
 }
 
 // questionsReadOrNil is path's bytes through store, or nil for a read that failed, which stuckrows
-// takes as an empty file, as the _stuck-rows entry does.
+// takes as an empty file, as the prompt: lines' read does.
 func questionsReadOrNil(store iface.Store, path string) []byte {
 	data, err := store.ReadFile(path)
 	if err != nil {

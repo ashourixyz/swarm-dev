@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/sections"
@@ -31,6 +34,25 @@ func flowArgs(epic string) []string {
 		"/p/docs/features.tsv", "builder", "/c/projects", "/s/sessions", "", "/c/projects/-p"}
 }
 
+// sectionTestFlow runs flow's sections given, or with none each that has a marker under home, over
+// flowArgs(epic), as internal/flow's Report does: with env in this process's environment, gh and git from
+// PATH and the real store. It gives the exit, stdout and stderr.
+func sectionTestFlow(t *testing.T, env []string, home, epic string, given ...string) (int, string, string) {
+	t.Helper()
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		t.Setenv(k, v)
+	}
+	names, err := sections.FlowNames(store.Files{}, home, given)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, errs strings.Builder
+	code := sections.RunFlow(names, sections.Input{Args: flowArgs(epic), Getenv: os.Getenv,
+		Stdout: &out, Stderr: &errs, Host: gh.Host{}, Store: store.Files{}, Repo: git.Repo{}})
+	return code, out.String(), errs.String()
+}
+
 // blocks splits a runner's output into its sections: the names in order, and each one's lines.
 func blocks(out string) ([]string, map[string]string) {
 	var names []string
@@ -46,14 +68,12 @@ func blocks(out string) ([]string, map[string]string) {
 
 // If ReadFlow stops reading SWARM_ROWS, SWARM_DEPS or SWARM_STORIES as the Python runner read them
 // (a CRLF or a U+2028 line break, a row with too few columns, a repeated column, a slug named twice, a
-// U+001F between two deps, a blank line, a story line with too few fields), or the _flow-sections
-// entry stops handing a section the context arguments or its environment, the fixture prints another
+// U+001F between two deps, a blank line, a story line with too few fields), or RunFlow stops handing
+// a section the context arguments or its environment, the fixture prints another
 // context and this goes red. The context is written out here, so a change in how ReadFlow reads it
 // goes red even when the fixture changes alike.
 func TestFlowSectionReadsItsContext(t *testing.T) {
-	env := append([]string{"SWARMDEV_HOME=" + t.TempDir(), "SWARMDEV_PROJECT=/p"}, flowEnv...)
-	args := append(append([]string{"_flow-sections"}, flowArgs("e1")...), sectionFixtureName)
-	code, out, stderr := runMain(t, env, "", args...)
+	code, out, stderr := sectionTestFlow(t, flowEnv, t.TempDir(), "e1", sectionFixtureName)
 	want := "## fixture\n" +
 		"since = 2026-10-01\nuntil = 9999-12-30\nepic = e1\nagents = /l/agents.tsv\nevents = /l/events.tsv\n" +
 		"findings = /l/findings.tsv\nfeatures = /p/docs/features.tsv\nroles = builder\nprojects = /c/projects\n" +
@@ -66,37 +86,14 @@ func TestFlowSectionReadsItsContext(t *testing.T) {
 	}
 }
 
-// If _section runs anything for a runner or name with no section, or for too few arguments, this goes
-// red.
-func TestSectionEntryRefusesAnUnknownSection(t *testing.T) {
-	cases := []struct {
-		args []string
-		want string
-	}{
-		{[]string{"_section", "flow"}, "swarm: _section takes <runner> <name> [args...]\n"},
-		{[]string{"_section", "flow", "nope"}, "swarm: _section: the runner 'flow' has no section 'nope'\n"},
-		{[]string{"_section", "retro", "nope"}, "swarm: _section: the runner 'retro' has no section 'nope'\n"},
-		{[]string{"_section", "none", "fixture"}, "swarm: _section: the runner 'none' has no section 'fixture'\n"},
-	}
-	for _, tc := range cases {
-		code, stdout, stderr := runMain(t, nil, "", tc.args...)
-		if code != 2 || stdout != "" || stderr != tc.want {
-			t.Errorf("%q: code %d, stdout %q, stderr %q; want 2, nothing, %q", tc.args, code, stdout, stderr, tc.want)
-		}
-	}
-}
-
-// inputRunner and inputName are the runner and name of inputSection, a test-only section.
-const (
-	inputRunner = "input-test"
-	inputName   = "files"
-)
+// inputName is the name of inputSection, a test-only retro section.
+const inputName = "input-files"
 
 // inputGitBound bounds inputSection's git call.
 const inputGitBound = 30 * time.Second
 
 func init() {
-	sections.Register(inputRunner, inputName, sections.Section{Fixture: true, Run: inputSection})
+	sections.Register(sections.RetroRunner, inputName, sections.Section{Fixture: true, Run: inputSection})
 }
 
 // inputSection takes a file and a repository folder. It prints the file's text through in.Store and
@@ -116,29 +113,46 @@ func inputSection(in sections.Input) int {
 	return 0
 }
 
-// If runSection stops handing a section the call's store or git through Input, the section cannot
+// sectionTestRetro runs retro's sections (retroCmdSections) over args, filled up to the eight context
+// arguments, with a plugin root whose one marker is name's, and gives its exit, stdout and stderr.
+func sectionTestRetro(t *testing.T, name string, args ...string) (int, string, string) {
+	t.Helper()
+	home := t.TempDir()
+	marker := filepath.Join(home, "bin", "sections", sections.RetroRunner, name)
+	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(marker, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args = append(args, make([]string, 8-len(args))...)
+	got := runFunc(t, []string{"SWARMDEV_HOME=" + home}, "", func(c *call) int { return retroCmdSections(c, args, c.stdout) })
+	return got.code, got.stdout, got.stderr
+}
+
+// If retroCmdSections stops handing a section the call's store or git through Input, the section cannot
 // read its file or run git, and this goes red.
-func TestSectionEntryHandsStoreAndRepo(t *testing.T) {
+func TestSectionGetsStoreAndRepo(t *testing.T) {
 	dir, head := droppedTestRepo(t)
 	file := filepath.Join(t.TempDir(), "note")
 	if err := os.WriteFile(file, []byte("read through the store\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	code, stdout, stderr := runMain(t, nil, "", "_section", inputRunner, inputName, file, dir)
-	want := "file = read through the store\nhead = " + head + "\n"
+	code, stdout, stderr := sectionTestRetro(t, inputName, file, dir)
+	want := "## " + inputName + "\nfile = read through the store\nhead = " + head + "\n"
 	if code != 0 || stdout != want || stderr != "" {
-		t.Errorf("_section %s %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputRunner, inputName, code, stdout, stderr, want)
+		t.Errorf("%s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputName, code, stdout, stderr, want)
 	}
 }
 
-// inputGHName is a test-only section of inputRunner that runs gh once through Input's code host.
-const inputGHName = "gh"
+// inputGHName is a test-only retro section that runs gh once through Input's code host.
+const inputGHName = "input-gh"
 
 // inputGHAnswer is what the stub gh answers.
 const inputGHAnswer = "answered by the stub gh"
 
 func init() {
-	sections.Register(inputRunner, inputGHName, sections.Section{Fixture: true, Run: inputGHSection})
+	sections.Register(sections.RetroRunner, inputGHName, sections.Section{Fixture: true, Run: inputGHSection})
 }
 
 // inputGHSection runs gh api probe through in.Host, bound as report.GH bounds a call, and prints
@@ -154,17 +168,17 @@ func inputGHSection(in sections.Input) int {
 	return 0
 }
 
-// If runSection stops handing a section gh as its code host, the section cannot run gh, and this goes
+// If retroCmdSections stops handing a section gh as its code host, the section cannot run gh, and this goes
 // red.
-func TestSectionEntryHandsCodeHost(t *testing.T) {
+func TestSectionGetsCodeHost(t *testing.T) {
 	dir := t.TempDir()
 	stub := "#!/bin/sh\n[ \"$*\" = \"api probe\" ] || { echo \"stub gh: unexpected call $*\" >&2; exit 1; }\necho '" + inputGHAnswer + "'\n"
 	writeExecutable(t, filepath.Join(dir, "gh"), stub)
-	env := []string{"PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH")}
-	code, stdout, stderr := runMain(t, env, "", "_section", inputRunner, inputGHName)
-	want := "gh = " + inputGHAnswer + "\n"
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	code, stdout, stderr := sectionTestRetro(t, inputGHName)
+	want := "## " + inputGHName + "\ngh = " + inputGHAnswer + "\n"
 	if code != 0 || stdout != want || stderr != "" {
-		t.Errorf("_section %s %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputRunner, inputGHName, code, stdout, stderr, want)
+		t.Errorf("%s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputGHName, code, stdout, stderr, want)
 	}
 }
 
@@ -245,7 +259,7 @@ func sectionLastLine(block string) string {
 }
 
 // If a section stops taking the limit an earlier section spent from SWARM_GH_STATE, the later section
-// calls gh again and this goes red. The _flow-sections entry runs two sections that each build their
+// calls gh again and this goes red. RunFlow runs two sections that each build their
 // own report.GH, in the order given: the fixture (epic gh) and then the probe, and the probe and then
 // the fixture. Each time the first spends the limit, and the second makes no call.
 func TestFlowGHLimit(t *testing.T) {
@@ -255,9 +269,7 @@ func TestFlowGHLimit(t *testing.T) {
 		first, second := order[0], order[1]
 		t.Run(first.name+" then "+second.name, func(t *testing.T) {
 			env, calls := ghLimitEnv(t)
-			env = append(env, "SWARMDEV_HOME="+t.TempDir(), "SWARMDEV_PROJECT=/p")
-			args := append(append([]string{"_flow-sections"}, flowArgs("gh")...), first.name, second.name)
-			code, out, stderr := runMain(t, env, "", args...)
+			code, out, stderr := sectionTestFlow(t, env, t.TempDir(), "gh", first.name, second.name)
 			names, body := blocks(out)
 			spent := "gh error = gh api " + first.call + ": " + flowSpent
 			notTried := "gh error = gh api " + second.call + ": not tried: " + flowSpent

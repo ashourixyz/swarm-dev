@@ -773,7 +773,7 @@ Any other worktree is left as it is: one with uncommitted changes, one at anothe
 So is one whose `git status --porcelain` cannot start or runs over 120 seconds, and its nudge says `git status --porcelain failed: <why>`.
 Its builder gets a nudge through `swarm.sh tell <slug> nudge`, queued while the builder is busy, that names the new head and says to run `git pull --ff-only origin <branch>` before its next push.
 `merge` prints `nudged: <slug>'s builder to pull <new> into its worktree (<why>): <tell's line>`, or a warning when the tell fails.
-`_pull-forward` is the binary entry that runs these git steps; when it fails, `merge` prints `warning: <slug>'s worktree may lack <new>, and its builder was not told: _pull-forward failed (exit <n>)` and goes on.
+`PullForward` in `internal/merge/` runs these git steps; when it fails, `merge` prints `warning: <slug>'s worktree may lack <new>, and its builder was not told: _pull-forward failed (exit <n>)` and goes on.
 A worktree that already holds the new head is left alone, and so is a PR with no story worktree (a board PR, a lead's PR).
 Each refusal still ends with its pull-first text.
 Between v0.30.3 and v0.31.1, 7 of the 35 merges stalled here without it: #914 four times, #987 three times, and #964, #970, #974, #992 and #997.

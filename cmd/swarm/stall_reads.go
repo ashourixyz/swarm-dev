@@ -159,7 +159,7 @@ func stallReadsDeps(c *call, rw stallReadsIO) (stall.Stalled, error) {
 
 // stallReadsHeld is stall.Held over the frame, the store and rw: each git run within stallReadsGitBound,
 // the story's repo as repo_dir finds it from its repo field, its worktree as worktree_for names it, the
-// signer's verdict as _sign-blocked gives it, and each incident logged as record_incident logs it, with
+// signer's verdict as signBlockedProbe gives it, and each incident logged as record_incident logs it, with
 // the slug= and role= of the agentnames.FieldsDeps it gives too. The error is a frame whose stall_minutes,
 // AGENT_NAME_MAX or PANE_DIR it cannot read.
 func stallReadsHeld(c *call, rw stallReadsIO) (stall.Held, agentnames.FieldsDeps, error) {

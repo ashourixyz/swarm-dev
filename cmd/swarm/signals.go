@@ -37,9 +37,9 @@ import (
 // its report still removes its files. The pull of the main checkout (pull_board.go) runs it too, so it
 // puts every file back though the bash that reads its stderr has gone.
 //
-// And signalsJobQuit, which _clean-env (clean_env.go) runs, so the herdr it starts in a background job
+// And signalsJobQuit, which cleanEnvCmd (clean_env.go) runs, so the herdr it starts in a background job
 // holds SIGINT and SIGQUIT ignored, as an `&` job of bash's does.
-// _next-pane (next_pane.go) runs it too, for the herdr next_pane starts, and the lead's workspace label
+// nextPaneRun (next_pane.go) runs it too, for the herdr it starts, and the lead's workspace label
 // (lead_rename.go) for its own.
 //
 // And signalsStopNumbers, the numbers of the signals _kill-check (kill_check.go) refuses a kill to send.
@@ -357,18 +357,18 @@ func signalsIgnorePipe() {
 // signalsJobQuit ignores SIGQUIT for the rest of the run when the run started with SIGINT ignored, as
 // bash and sh start each `&` job with both ignored. Go keeps an inherited ignore of SIGINT, but puts
 // its own SIGQUIT handler in place whatever it inherited, so a program the run starts would get
-// SIGQUIT back at its default: herdr, started by _clean-env inside a background job, then holds both
+// SIGQUIT back at its default: herdr, started by cleanEnvCmd inside a background job, then holds both
 // ignored, as it did when bash's clean_env started it. ponytail: SIGINT stands in for SIGQUIT, which
 // Go gives no way to read once its handler is in; a caller whose trap ignores SIGINT alone gets
 // SIGQUIT ignored too, and none of clean_env's callers does.
-// _next-pane runs it too, so its herdr holds both as bash's next_pane left them; none of next_pane's
+// nextPaneRun runs it too, so its herdr holds both as bash's next_pane left them; none of next_pane's
 // callers ignores SIGINT alone either.
 // _free-agent-name and _retire-agent run it too (free_name.go), for the same reason.
 // The lead's workspace label runs it too (lead_rename.go), for the same reason, before the command's entry.
-// _require-herdr-version runs it too (startcheck.go), for the same reason.
+// restart's herdr version check runs it too (restart.go), for the same reason.
 // agent and _start-agent run it too (agent.go, as start.Deps' Quiet), for the same reason: codex-review's fallback
 // starts its agent with SIGINT ignored, as codex_fallback's background job did. They run it once the start's Claude Code check has run, as
-// _require-claude ran none.
+// bash's require_claude ran none.
 // review-agent runs it at its start (review_agent.go), for the same reason: wait --lead restarts a
 // review agent's start from a background job, and every program bash's review-agent ran held both.
 func signalsJobQuit() {
@@ -468,7 +468,7 @@ func signalsCatchOn(parent context.Context, sigs []os.Signal, cleanup func(), ex
 // signalsKeepBackground ignores SIGQUIT again when the process started with SIGINT ignored, as bash and
 // sh start each `&` job with both ignored and Go takes SIGQUIT back for its goroutine dump. A program
 // the entry then starts begins with both ignored, as it did when the bash the entry replaces started
-// it from a background job (a resume tell, say). The prompt entries (prompt_reads.go) run it before they start herdr, and tell, _tell,
+// it from a background job (a resume tell, say). The prompt entries (prompt_reads.go) run it before they start herdr, and tell,
 // _tell-queue-check, _note-wake and _story-note (tell.go, tell_check.go, note_wake.go,
 // story_note.go) as they start, so the queue check and later wake a tell starts
 // detached begin with both ignored, as bash's & started them.

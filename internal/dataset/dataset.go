@@ -1,5 +1,4 @@
-// Package dataset writes .swarm/dataset.jsonl for `swarm.sh dataset`, through the binary's _dataset
-// entry: one JSON line per finished story, its plan beside what its build took. It is
+// Package dataset writes .swarm/dataset.jsonl for `swarm.sh dataset`: one JSON line per finished story, its plan beside what its build took. It is
 // bin/lib/dataset.py's rules in Go, and each name it gives a Python one (planned, diff_of, was_easy)
 // is that function of the Python it replaced.
 package dataset

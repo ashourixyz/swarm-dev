@@ -1,8 +1,8 @@
 // Package stuckrows holds the row program of prompt_lines (bin/lib/lifecycle.sh): from herdr's agent
 // list, agents.tsv and the lead's stuck record, it picks the agents whose pane wait --lead may read for
 // a prompt: line this poll, each with its key, oldest read first. It is the Go copy of the program's
-// inline Python, which cmd/swarm's _stuck-rows entry runs in its place. It reads only what the entry
-// hands it, and the entry gives it each session's newest own work through Input.Work.
+// inline Python, which cmd/swarm/stuck_rows.go runs in its place. It reads only what its caller
+// hands it, and the caller gives it each session's newest own work through Input.Work.
 package stuckrows
 
 import (

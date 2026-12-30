@@ -7,12 +7,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/ladder"
 )
 
-func init() {
-	// No bash runs it: the no-agent: and prompt: lines run it in process (leadReadsBuilderModel).
-	register("_builder-model", entry{needsFrame: true, run: builderModelCmd})
-}
-
-// builderModelCmd is the _builder-model entry, `_builder-model <slug>`, bash's builder_model. It prints ladder.BuilderModel over the frame's agents.tsv (AGENTS_LOG) on a
+// builderModelCmd is bash's builder_model <slug>, which the no-agent: and prompt: lines run
+// (leadReadsBuilderModel). It prints ladder.BuilderModel over the frame's agents.tsv (AGENTS_LOG) on a
 // line of its own: the model of the newest line for <slug>'s builder, an empty line for none, as the
 // awk printed. An agents.tsv that cannot be read holds no line, as the awk's 2>/dev/null left it. It
 // exits 0, 1 when stdout fails, and exitUsage with one line for other than one argument or a frame

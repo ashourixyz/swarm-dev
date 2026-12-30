@@ -1,8 +1,8 @@
 package main
 
-// lead_plans.go holds two entries from bash's lead queue (bin/lib/lifecycle.sh), which the lead queue's
-// _lead-queue (lead_queue.go) runs in-process: _stop-lines is stop_lines, the stopped: lines of review
-// agents' stop notes, and _plan-lines is plan_lines, the planned:, plan-missing: and
+// lead_plans.go holds two of the lead queue's runs, from bash's lifecycle.sh, which the lead queue
+// (lead_queue.go) runs in-process: leadPlansStops is stop_lines, the stopped: lines of review
+// agents' stop notes, and leadPlansPlans is plan_lines, the planned:, plan-missing: and
 // plan-stalled: lines of each plan swarm. Their rules are
 // internal/prqueue's (stops.go and plans.go). Each reads the poll's herdr agent list on stdin, as
 // `herdr agent list` printed it (LEAD_AGENTS), and an empty stdin as a poll with no list (LEAD_AGENTS_OK
@@ -10,7 +10,7 @@ package main
 //   - the board, the lead's seen file (LEAD_SEEN), events.tsv and the tab records through the store;
 //   - the merge setting, stall_minutes and the log paths from the frame, and the time from the clock;
 //   - SWARM_STOP_GRACE from the environment, as bash's STOP_GRACE read it, and PLAN_START_GRACE,
-//     whose formula reads the agent starts' timings, from _plan-lines' --start-grace;
+//     whose formula reads the agent starts' timings, from leadPlansPlans' --start-grace;
 //   - in-process: no_agent_granted (the item-grants reader), prs_held for costs_tag (pr_stories' and
 //     money_walk's Go), plan_pr_open (internal/next) and bg_running (internal/bgtasks over the agent's
 //     session log);
@@ -42,16 +42,16 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
 )
 
-// The entries.
+// The names the runs' lines on stderr start with.
 const (
 	leadPlansStopEntry = "_stop-lines"
 	leadPlansPlanEntry = "_plan-lines"
 )
 
-// leadPlansGraceFlag is _plan-lines' one flag: PLAN_START_GRACE, in seconds.
+// leadPlansGraceFlag is leadPlansPlans' one flag: PLAN_START_GRACE, in seconds.
 const leadPlansGraceFlag = "--start-grace"
 
-// leadPlansGraceArgs is how many arguments _plan-lines takes: the flag and its value.
+// leadPlansGraceArgs is how many arguments leadPlansPlans takes: the flag and its value.
 const leadPlansGraceArgs = 2
 
 // leadPlansStopGraceEnv is the variable bash's STOP_GRACE read, and leadPlansStopGraceDefault its value
@@ -76,12 +76,7 @@ const leadPlansMoneyWalk = "_reader money-walk: "
 // leadPlansStuck is prs_held's why for a PR whose stories cannot be read: it holds the PR.
 const leadPlansStuck = " (a story on the board cannot be read, so whether it costs money is unknown)"
 
-func init() {
-	register(leadPlansStopEntry, entry{needsFrame: true, run: leadPlansStops})
-	register(leadPlansPlanEntry, entry{needsFrame: true, run: leadPlansPlans})
-}
-
-// leadPlansStops is the _stop-lines entry: prqueue.Stops' StopLines, one line a stopped: line, with
+// leadPlansStops is the stopped: run: prqueue.Stops' StopLines, one line a stopped: line, with
 // herdr's list on stdin, and exit 0. It exits 1 with one line when stdin cannot be read, when
 // SWARM_STOP_GRACE is not a whole number, or when its story_conductor read fails;
 // exitUsage with an argument.
@@ -127,7 +122,7 @@ func leadPlansStops(c *call) int {
 	return leadLinesPrint(c, lines)
 }
 
-// leadPlansPlans is the _plan-lines entry: `_plan-lines --start-grace <seconds>`, prqueue.PlanLines'
+// leadPlansPlans is the plan lines' run, with the arguments `--start-grace <seconds>`: prqueue.PlanLines'
 // lines, with herdr's list on stdin, and exit 0. It exits 1 with one line when stdin cannot be read;
 // exitUsage with other arguments, or a grace that is not a whole number.
 func leadPlansPlans(c *call) int {

@@ -13,40 +13,32 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/hold"
 )
 
-// The forms of _hold. The hold entry runs the first two for swarm.sh hold --lead and --release (from
-// holdPublicCmd). --why is the form bash's under_lead_hold ran, which the Go's starts and closes now
-// read in process (hold.Why); --slugs and --list are the forms of the reads Go's next now makes in process.
+// The lead's two forms of swarm.sh hold.
 const (
 	holdLead    = "--lead"    // --lead <slug> <why>: log a lead hold
 	holdRelease = "--release" // --release <slug>: log its release
-	holdWhy     = "--why"     // --why <slug>: print the why of slug's lead hold
-	holdSlugs   = "--slugs"   // --slugs: each held slug, one a line
-	holdList    = "--list"    // --list: next's line for each lead hold (hold.Line)
 )
 
-// holdUsage is _hold's usage line, the user's two forms.
+// holdUsage is the usage line of the lead's two forms.
 const holdUsage = "usage: swarm.sh hold --lead <slug> <why> | swarm.sh hold --release <slug>"
 
 // holdRefused is the hold entry's exit when a conductor's hold, or a --release with no one slug, is
 // refused, the 1 of the die bash's hold ran.
 const holdRefused = 1
 
-// The exit codes of _hold past 0. holdNotHeld is --why's and --release's for a slug under no lead
-// hold, apart from 1, a die of bash's binary_run when there is no binary, so lead_held never takes that
-// for no hold. holdFailed is any form's when events.tsv cannot be read or written, or a check refuses.
-// exitUsage (main.go) is the code of a wrong number of arguments.
+// The exit codes of the lead's two forms past 0. holdNotHeld is --release's for a slug under no lead hold.
+// holdFailed is for an events.tsv that cannot be read or written, or a check that refuses.
 const (
 	holdFailed  = 3
 	holdNotHeld = 4
 )
 
 func init() {
-	register("_hold", entry{needsFrame: true, run: holdCmd})
 	register("hold", entry{needsFrame: true, run: holdPublicCmd})
 }
 
 // holdPublicCmd is the hold entry, swarm.sh hold. --lead <slug> <why> and --release <slug> are the
-// lead's, run as _hold runs them; <slug> <why> is a conductor's (hold.Conductor). The words after the
+// lead's; <slug> <why> is a conductor's (hold.Conductor). The words after the
 // slug are the why, joined by spaces. A --release with other than one slug, and a conductor's hold a
 // check refuses or that events.tsv does not take, exit holdRefused and log nothing.
 func holdPublicCmd(c *call) int {
@@ -91,52 +83,23 @@ func (c *call) holdConductor() hold.Conductor {
 	}
 }
 
-// holdCmd is the _hold entry. --lead checks the slug names a story on the board and the why is not
-// blank, then appends one hold line, outcome lead (<why>), to events.tsv. --release appends one,
-// outcome released, for a slug under a lead hold, and refuses any other. Each prints one line saying
-// what it did. --why, --slugs and --list only read events.tsv, which a missing log leaves empty: a log
-// that cannot be read for any other reason fails them with holdFailed, so no caller takes it for none.
-func holdCmd(c *call) int {
-	form := ""
-	if len(c.args) > 0 {
-		form = c.args[0]
+// holdList prints next's line for each lead hold (hold.Line), one a line, and exits 0. A missing events.tsv
+// holds none; one that cannot be read for any other reason exits holdFailed, so next never takes it for none.
+func holdList(c *call) int {
+	holds, code := c.holdRead()
+	if code != 0 {
+		return code
 	}
-	switch {
-	case form == holdLead && len(c.args) == 3:
-		return c.holdLeadForm(c.args[1], c.args[2])
-	case form == holdRelease && len(c.args) == 2:
-		return c.holdReleaseForm(c.args[1])
-	case form == holdWhy && len(c.args) == 2:
-		holds, code := c.holdRead()
-		if code != 0 {
+	for _, h := range holds {
+		if code := c.holdPrint(hold.Line(h)); code != 0 {
 			return code
 		}
-		for _, h := range holds {
-			if h.Slug == c.args[1] {
-				return c.holdPrint(h.Why)
-			}
-		}
-		return holdNotHeld
-	case (form == holdSlugs || form == holdList) && len(c.args) == 1:
-		holds, code := c.holdRead()
-		if code != 0 {
-			return code
-		}
-		for _, h := range holds {
-			line := h.Slug
-			if form == holdList {
-				line = hold.Line(h)
-			}
-			if code := c.holdPrint(line); code != 0 {
-				return code
-			}
-		}
-		return 0
 	}
-	return c.die(exitUsage, holdUsage)
+	return 0
 }
 
-// holdLeadForm is _hold --lead <slug> <why>.
+// holdLeadForm is hold --lead <slug> <why>: it checks that slug names a story on the board and that why is
+// not blank, then appends one hold line, outcome lead (<why>), to events.tsv and says so.
 func (c *call) holdLeadForm(slug, why string) int {
 	if !hold.ValidSlug(slug) {
 		return c.die(holdFailed, "hold --lead: bad slug '"+slug+"': "+holdUsage)
@@ -158,7 +121,8 @@ func (c *call) holdLeadForm(slug, why string) int {
 		" stops it, counting no attempt and starting no step-up")
 }
 
-// holdReleaseForm is _hold --release <slug>.
+// holdReleaseForm is hold --release <slug>: it appends one hold line, outcome released, for a slug under a
+// lead hold and says so, and refuses any other.
 func (c *call) holdReleaseForm(slug string) int {
 	holds, code := c.holdRead()
 	if code != 0 {

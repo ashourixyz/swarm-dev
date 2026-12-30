@@ -8,6 +8,14 @@ import (
 	"testing"
 )
 
+// leadPRFrame is a frame as bin/swarm.sh hands it over for proj, with the merge setting given.
+func leadPRFrame(proj, merge string) []string {
+	return []string{
+		"SWARMDEV_HOME=/plugin", "SWARMDEV_PROJECT=" + proj, "SWARMDEV_BOARD=" + proj + "/docs",
+		"SWARMDEV_CFG_merge=" + merge, "SWARMDEV_SRC_merge=config",
+	}
+}
+
 const leadPRURL = "https://github.com/o/r/pull/7"
 
 // leadBoard is a project whose board holds story s with prs: as given (none when empty), epic e
@@ -56,7 +64,7 @@ func TestLeadPRForms(t *testing.T) {
 			"--lead: " + leadPRURL + " is on story/s, a builder's branch, not the lead's: run swarm.sh review s " + leadPRURL + ", then swarm.sh merge " + leadPRURL + "\n"},
 	} {
 		proj := leadBoard(t, c.prs)
-		got := runFixture(t, ruleFrame(proj, c.merge), "", "_lead-pr", leadPRURL, c.head)
+		got := runFixture(t, leadPRFrame(proj, c.merge), "", "_lead-pr", leadPRURL, c.head)
 		if got.code != c.code || got.stdout != c.stdout || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("%s: code %d, stdout %q, stderr %q, writes %v; want %d, %q and nothing else",
 				c.name, got.code, got.stdout, got.stderr, got.writes, c.code, c.stdout)
@@ -75,7 +83,7 @@ func TestLeadPRReadsState(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(state, "s"), []byte("prs: "+leadPRURL+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got := runFixture(t, ruleFrame(proj, "agent"), "", "_lead-pr", leadPRURL, "lead/x")
+	got := runFixture(t, leadPRFrame(proj, "agent"), "", "_lead-pr", leadPRURL, "lead/x")
 	if got.code != leadPRRefused {
 		t.Errorf("code %d, stdout %q; want %d, a refusal naming story s", got.code, got.stdout, leadPRRefused)
 	}
@@ -91,7 +99,7 @@ func TestLeadPRUnreadableItem(t *testing.T) {
 	if err := os.Chmod(filepath.Join(proj, "docs/epics/e.md"), 0); err != nil {
 		t.Fatal(err)
 	}
-	got := runFixture(t, ruleFrame(proj, "agent"), "", "_lead-pr", leadPRURL, "lead/x")
+	got := runFixture(t, leadPRFrame(proj, "agent"), "", "_lead-pr", leadPRURL, "lead/x")
 	if got.code != 1 || got.stdout != "" || got.stderr == "" {
 		t.Errorf("code %d, stdout %q, stderr %q; want 1, nothing, a reason", got.code, got.stdout, got.stderr)
 	}
@@ -100,7 +108,7 @@ func TestLeadPRUnreadableItem(t *testing.T) {
 // If the entry runs with arguments bash never gives, it must stop with exitUsage, never 0 (go on).
 func TestLeadPRArguments(t *testing.T) {
 	for _, args := range [][]string{{}, {leadPRURL}, {leadPRURL, "x", "y"}} {
-		got := runFixture(t, ruleFrame(t.TempDir(), "agent"), "", append([]string{"_lead-pr"}, args...)...)
+		got := runFixture(t, leadPRFrame(t.TempDir(), "agent"), "", append([]string{"_lead-pr"}, args...)...)
 		line := "swarm: _lead-pr takes <pr-url> <head branch>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != line {
 			t.Errorf("_lead-pr %q: code %d, stdout %q, stderr %q; want %d, nothing, %q", args, got.code, got.stdout, got.stderr, exitUsage, line)
@@ -127,7 +135,7 @@ case "$2" in repos/old/r|repos/o/r) echo O/r ;; repos/fork/r) echo fork/r ;; *) 
 		{"gone", 1, "", "gh cannot say which repo gone/r is now"},
 	} {
 		proj := leadBoard(t, "https://github.com/"+c.owner+"/r/pull/7")
-		got := runFixture(t, ruleFrame(proj, "agent"), "", "_lead-pr", leadPRURL, "lead/x")
+		got := runFixture(t, leadPRFrame(proj, "agent"), "", "_lead-pr", leadPRURL, "lead/x")
 		if got.code != c.code || !strings.HasPrefix(got.stdout, c.stdout) || !strings.Contains(got.stderr, c.stderr) {
 			t.Errorf("%s/r: code %d, stdout %q, stderr %q; want %d, %q, %q", c.owner, got.code, got.stdout, got.stderr, c.code, c.stdout, c.stderr)
 		}

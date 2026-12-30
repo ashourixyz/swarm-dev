@@ -26,7 +26,7 @@ const storyTestData = "testdata/story/"
 // storyTestOrigin is the origin URL the git stub gives.
 const storyTestOrigin = "https://github.com/o/r"
 
-// storyTestHoldExit is the exit record.sh's _hold stub gave for holds it cannot read: the binary's
+// storyTestHoldExit is the exit record.sh's stub of the holds read gave for holds it cannot read: the binary's
 // holdFailed, which the entry passes as HoldExit.
 const storyTestHoldExit = 3
 

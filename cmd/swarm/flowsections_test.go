@@ -11,12 +11,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
-// flowSectionsRecord is what bin/lib/flow_report.py, the Python runner the entry replaces, printed for
+// flowSectionsRecord is what bin/lib/flow_report.py, the Python runner RunFlow replaces, printed for
 // each case of flowSectionsCases, run over this test binary's flow sections with a marker each. In its
 // lines, <tree> stands for the temp tree's path.
 const flowSectionsRecord = "../../internal/sections/testdata/flow_run.json"
 
-// The test-only flow sections, which the entry runs by their markers or by name.
+// The test-only flow sections, which RunFlow runs by their markers or by name.
 const (
 	flowSectionsPrints  = "fs-a-prints" // prints its name and arguments, and a line on stderr
 	flowSectionsFails   = "fs-b-fails"  // prints, then fails through Fail
@@ -118,7 +118,7 @@ func flowSectionsWant(stdout string, missing []string) string {
 	return strings.Join(lines, "")
 }
 
-// If the entry stops matching flow_report.py over the same sections (a section that failed through
+// If RunFlow stops matching flow_report.py over the same sections (a section that failed through
 // Fail gets a second error line, a failing section leaves the run passing, given names run sorted or
 // once each, report runs, a missing name stops the run or prints no error line under its heading, or
 // a name is split on a comma), this goes red.
@@ -136,9 +136,7 @@ func TestFlowSectionsMatchFlowReport(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s has no case %s", flowSectionsRecord, tc.name)
 		}
-		env := []string{"SWARMDEV_HOME=" + flowSectionsTree(t), "SWARMDEV_PROJECT=/p"}
-		args := append(append([]string{"_flow-sections"}, flowArgs("e1")...), tc.given...)
-		code, out, stderr := runMain(t, env, "", args...)
+		code, out, stderr := sectionTestFlow(t, nil, flowSectionsTree(t), "e1", tc.given...)
 		if wantOut := flowSectionsWant(want.Stdout, tc.missing); code != want.Exit || out != wantOut {
 			t.Errorf("%s: exit %d, stdout:\n%s\nwant exit %d, stdout:\n%s", tc.name, code, out, want.Exit, wantOut)
 		}
@@ -153,13 +151,11 @@ func TestFlowSectionsMatchFlowReport(t *testing.T) {
 	}
 }
 
-// If the entry's sections stop handing gh's spent hourly limit on through SWARM_GH_STATE, the second
+// If flow's sections stop handing gh's spent hourly limit on through SWARM_GH_STATE, the second
 // section calls gh again and this goes red.
 func TestFlowSectionsGHLimit(t *testing.T) {
 	env, calls := ghLimitEnv(t)
-	env = append(env, "SWARMDEV_HOME="+flowSectionsTree(t), "SWARMDEV_PROJECT=/p")
-	args := append(append([]string{"_flow-sections"}, flowArgs("gh")...), "fixture", "fixture")
-	code, out, stderr := runMain(t, env, "", args...)
+	code, out, stderr := sectionTestFlow(t, env, flowSectionsTree(t), "gh", "fixture", "fixture")
 	first, second, _ := strings.Cut(out, "\n\n")
 	spent := "gh error = gh api rate_limit: " + flowSpent
 	notTried := "gh error = gh api rate_limit: not tried: " + flowSpent
@@ -169,27 +165,5 @@ func TestFlowSectionsGHLimit(t *testing.T) {
 	}
 	if got := ghCalls(t, calls); got != "[api][rate_limit]\n" {
 		t.Errorf("the stub logged\n%s\nwant one [api][rate_limit]", got)
-	}
-}
-
-// If the entry stops refusing too few arguments or a frame with no plugin root, it would run sections
-// with a short context or read markers relative to the cwd: this goes red.
-func TestFlowSectionsRefusesBadCalls(t *testing.T) {
-	keys := "<since> <until> <epic> <agents> <events> <findings> <features> <roles> <projects> <archive> <lead> <own>"
-	cases := []struct {
-		env  []string
-		args []string
-		want string
-	}{
-		{[]string{"SWARMDEV_HOME=/plugin", "SWARMDEV_PROJECT=/p"}, flowArgs("e1")[1:],
-			"swarm: _flow-sections takes " + keys + " [name...], and was given 11 argument(s)\n"},
-		{[]string{"SWARMDEV_PROJECT=/p"}, flowArgs("e1"),
-			"swarm: _flow-sections: the frame names no plugin root (SWARMDEV_HOME), so there are no markers to read\n"},
-	}
-	for _, tc := range cases {
-		code, out, stderr := runMain(t, tc.env, "", append([]string{"_flow-sections"}, tc.args...)...)
-		if code != exitUsage || out != "" || stderr != tc.want {
-			t.Errorf("%q: code %d, stdout %q, stderr %q; want %d, nothing, %q", tc.args, code, out, stderr, exitUsage, tc.want)
-		}
 	}
 }
