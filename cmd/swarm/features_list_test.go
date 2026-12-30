@@ -184,7 +184,7 @@ func TestFeaturesListRows(t *testing.T) {
 		}
 	}
 	for feature, want := range map[string]featuresListRow{"stall_minutes": {uses: "effect:stall"}, "goal": {uses: "effect:goal"},
-		"review pane close": {metric: "flow panes: over_30,"}, "test-file timeouts": {metric: "flow test_runs: timeouts,"}} {
+		"review pane close": {metric: "flow panes: over_30,"}} {
 		if !slices.ContainsFunc(rows, func(r featuresListRow) bool {
 			return r.feature == feature && strings.HasPrefix(r.metric, want.metric) && (want.uses == "" || r.uses == want.uses)
 		}) {
@@ -218,7 +218,6 @@ func TestFeaturesListMetricsNameSections(t *testing.T) {
 			event("09:00:00", "tell:nudge", "ghost", "could not reach ghost: no agent this project started holds the name ~~ state=none") +
 			event("10:00:00", "review-agent", "s-b", "review-agent: review-s-b did not start (its pane w1-3 is closed)") +
 			event("11:00:00", "reap", "tests/a_test.sh", "TIMEOUT after 600s ~~ slug=s-a role=builder version=0.30.1"),
-		".swarm/test-runs.tsv": "2026-10-01T09:00:00Z\t2026-10-01T09:10:00Z\t600\t4\tall\tmain\t1.00\t10\t0\t0\t123\n",
 	}
 	out := featuresListFlow(t, logs)
 	for _, w := range featuresListWrong(rows, out) {

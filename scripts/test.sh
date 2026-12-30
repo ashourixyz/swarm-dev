@@ -3,16 +3,13 @@
 # xargs -P; then each file in SERIAL (one whose timing does not hold up beside the others) runs on its
 # own. Each file has a TMPDIR of its own, stdin from /dev/null and its output in a log: a "run" line as
 # it starts, ok or FAIL with its seconds as it ends, and once a phase is over, the log of each file in
-# it that failed. A file passes only on its job's ok result. Under a cap in ~/.swarm/test-cap (below)
-# a run may first wait for a slot, and for the load per core to drop under max_load. Before any file runs, it builds ./cmd/swarm once and hands it to
-# every test in SWARMDEV_BIN (The binary, below), then has it trim Go's build cache when that is too
-# large (The Go build cache, below) and asks it whether this machine starts processes too
-# slowly for a local run, and may run the files in docker or with a longer timeout (The slow-machine
-# check, below). Exits 1 when any file failed, or when xargs stopped
-# before every file had run, or before any file runs when the cap file holds no whole number, a slot
-# cannot be used, or the binary cannot be built (no go on PATH, or a failed build); an interrupt
-# (INT, HUP, TERM, PIPE) stops every job and its test at once, before the run exits, as the cleanup
-# below does: a TERM to the make that runs it (select-tests.sh --run execs make) is one.
+# it that failed. A file passes only on its job's ok result. Before any file runs, it builds
+# ./cmd/swarm once and hands it to every test in SWARMDEV_BIN (The binary, below), then asks it whether
+# this machine starts processes too slowly for a local run, and may run the files in docker or with a
+# longer timeout (The slow-machine check, below). Exits 1 when any file failed, or when xargs stopped
+# before every file had run, or before any file runs when the binary cannot be built (no go on PATH, or
+# a failed build); an interrupt (INT, HUP, TERM, PIPE) stops every job and its test at once, before the
+# run exits, as the cleanup below does: a TERM to the make that runs it (select-tests.sh --run execs make) is one.
 # Under codex it refuses before anything else.
 set -uo pipefail
 
@@ -64,11 +61,9 @@ stop_group() {
 # PYTHONDONTWRITEBYTECODE=1 for every file, and a python3 first on PATH that adds -B (The python3,
 # below): a python3 a test runs writes no __pycache__ into the checkout, where another test's cp of
 # the checkout could meet its half-written .pyc.<pid> file.
-# The two settings of the slow-machine check (below), read before the unset drops them, and whether
-# this run is inside make test-docker's container, where the load gate (below) holds nothing.
-slow_check=on in_docker=""
+# The two settings of the slow-machine check (below), read before the unset drops them.
+slow_check=on
 [[ -z "${SWARM_IN_DOCKER:-}" && "${SWARM_SLOW_CHECK:-}" != off ]] || slow_check=off
-[[ -z "${SWARM_IN_DOCKER:-}" ]] || in_docker=1
 for v in $(compgen -e); do case ${v} in SWARM_SLEEP_SCALE) ;; SWARM_*) unset "${v}" ;; esac; done
 export SWARM_SLEEP_SCALE="${SWARM_SLEEP_SCALE:-0.01}"
 export PYTHONDONTWRITEBYTECODE=1
@@ -183,7 +178,7 @@ if ! [[ "${limit}" =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 # Each run appends a line to the main checkout's .swarm/test-runs.tsv (found through git's common
-# dir, never SWARM_PROJECT, which is unset above) as it starts and as it ends, for flow's test_runs:
+# dir, never SWARM_PROJECT, which is unset above) as it starts and as it ends:
 # start and end (UTC), seconds, JOBS, the filter, branch, the 1-minute load and CPUs, the other runs
 # going, each line as of its own moment, the exit status and the run's PID; the start line leaves
 # end, seconds and status empty. The filter is all when the files are every tests/*_test.sh, else TESTS, else how many
@@ -248,183 +243,6 @@ exit_traps() { trap 'exit 130' INT; trap 'exit 129' HUP; trap 'exit 143' TERM; }
 exit_traps
 trap 'exit 141' PIPE   # untrapped, bash runs the EXIT trap with the last command's status, often 0
 
-# The cap: ~/.swarm/test-cap, a whole number N above 0, lets at most N runs go at once on this
-# machine, whatever their project; absent, empty or 0, there is no cap and nothing is made under
-# ~/.swarm, and anything else, or a cap file it cannot read, stops the run. A run takes one of the
-# slots ~/.swarm/test-slots/1 to N: a directory holding one file, named by the run's PID and holding
-# the run's start time, built aside as .new.<pid> and renamed into place. The rename fails while the
-# slot holds anything, so no two runs hold one slot and no slot is ever seen without its PID. A slot
-# is held while its PID is alive and started then; a PID that has gone (or is a zombie), or that
-# another process has taken since, holds nothing, and what such a slot holds (hidden files too) is removed by name, so a
-# run that looked late never removes a slot another run took since. Only then does a run start perl
-# for the rename. While every slot is held the run waits, polling, and names the holders and their
-# slots whenever they change. The wait has no time limit: a holder that is stopped (Ctrl-Z) or hung
-# keeps its slot until it ends or someone removes the slot by hand (rm -r <slot>, the path the
-# message names). A slot that is no directory this run can read and write, or that it cannot clear,
-# stops the run; so does a take with no perl to run, or no ps to read start times with. A take that keeps failing with a slot free says
-# once what fails, then keeps trying. A nested run takes no slot: a test that runs make test would
-# wait on the run it is part of. cleanup frees the slot.
-# The load gate: under a cap, a run also waits while the load per core is over max_load in its
-# checkout's .claude/swarm/config, and checks it on every pass of the wait, before each take, so a
-# slot that frees while the load is high stays free. It prints the load and max_load each time either
-# changes, and has no time limit either. The load is the 1-minute load average from uptime over
-# getconf's online CPUs, as log_run reads them; internal/loadhold also counts recent build starts,
-# which this runner, started before the binary is built, cannot read. The config is read with a plain
-# parse on every pass, its last max_load line winning, as internal/config reads it, and never
-# through swarm.sh. No line, or off, gates nothing; a value that is no positive number gates nothing,
-# and the run says so once; so does a load or CPU count it cannot read. With no cap, and for a nested
-# run, there is no slot to wait for, and a run inside make test-docker's container (SWARM_IN_DOCKER)
-# skips the gate: the load holds none of them. The seconds the load held a run are left out of its
-# test-waits.tsv line, so swarm.sh optimise's test cap finding reads the wait for a slot alone.
-cap_file="${HOME:-}/.swarm/test-cap" slots="${HOME:-}/.swarm/test-slots" cap="" held=0 holders=""
-CAP_POLL=1   # seconds between looks at the slots while every one is held
-CAP_STUCK=5  # passes in a row that fail with a slot free before the run says what fails
-# free_slot — remove this run's PID from whatever slot holds it, and the slot it built aside.
-# shellcheck disable=SC2317,SC2329 # invoked by the traps
-free_slot() {
-  local f
-  [[ "${cap:-0}" -gt 0 ]] || return 0
-  for f in "${slots}"/*/"$$"; do
-    [[ -e "${f}" ]] && rm -f "${f}" && rmdir "${f%/*}" 2>/dev/null
-  done
-  rm -rf "${slots}/.new.$$"
-}
-# holder <entry> — 0 when a slot entry names the run that holds the slot: a file named by a live PID
-# (not this run's: it holds no slot yet) and holding that process's start time, as the run wrote it
-# when it took the slot. A PID another process has taken since started later, and holds nothing; nor
-# does a run that has died and not been reaped (a zombie, state Z). A live PID whose start time this
-# run cannot read, from the file or from ps, still holds, so a failed read never frees a slot; once
-# that PID is gone, kill -0 frees it.
-holder() {
-  local p="${1##*/}" want now
-  [[ "${p}" =~ ^[0-9]+$ && "${p}" != "$$" && -f "$1" ]] && kill -0 "${p}" 2>/dev/null || return 1
-  if ! want="$(cat "$1" 2>/dev/null)" || [[ -z "${want}" ]]; then return 0; fi
-  now="$(ps_words "${p}" stat= lstart=)"
-  [[ -n "${now}" ]] || return 0
-  [[ "${now}" != Z* && "${now#* }" == "${want}" ]]
-}
-# take_slot — move this run's slot, built aside, into the first slot no live run holds, once what a
-# gone run left there is removed; else fail, held and holders saying how many runs hold the slots,
-# and which, and failed the last slot it could not take and why.
-take_slot() {
-  local i s e live new="${slots}/.new.$$"
-  local -a gone
-  held=0 holders="" failed=""
-  for ((i = 1; i <= cap; i++)); do
-    s="${slots}/${i}"
-    if [[ -L "${s}" ]] || [[ -e "${s}" && ! ( -d "${s}" && -r "${s}" && -w "${s}" && -x "${s}" ) ]]; then
-      echo "test.sh: ${s} is no slot this run can use (a directory it can read and write); remove it by hand: rm -r '${s}'" >&2
-      exit 1
-    fi
-    live="" gone=()
-    for e in "${s}"/* "${s}"/.[!.]* "${s}"/..?*; do
-      [[ -e "${e}" || -L "${e}" ]] || continue
-      if holder "${e}"; then live="${e##*/}"; break; fi
-      gone+=("${e}")
-    done
-    if [[ -n "${live}" ]]; then held=$((held + 1)) holders+="${holders:+, }PID ${live} holds ${s}"; continue; fi
-    [[ ${#gone[@]} -eq 0 ]] || rm -rf "${gone[@]}" 2>/dev/null || {
-      echo "test.sh: cannot clear ${s} of what a gone run left there; remove it by hand: rm -r '${s}'" >&2
-      exit 1
-    }
-    rename_dir "${new}" "${s}" && return 0
-    (($? != 127)) || { echo "test.sh: the cap needs perl to take a slot: ${take_err}" >&2; exit 1; }
-    failed="${s}: ${take_err:-the rename failed}"
-  done
-  return 1
-}
-# rename_dir <dir> <slot> — rename(2), which takes <slot>'s place only while it is gone or empty
-# (mv would move <dir> into a <slot> that is there); take_err holds what failed, if it did.
-rename_dir() { take_err="$(perl -e 'rename($ARGV[0], $ARGV[1]) or die "$!\n"' "$1" "$2" 2>&1)"; }
-load_cfg="" load_said="" load_bad="" load_blind=""
-# max_load_now — set max_load to the value of the last max_load line in load_cfg, and max_load_line to
-# 1 when it has one, else both empty.
-max_load_now() {
-  local line
-  max_load="" max_load_line=""
-  [[ -n "${load_cfg}" && -f "${load_cfg}" ]] || return 0
-  while IFS= read -r line || [[ -n "${line}" ]]; do
-    line="${line%%#*}"
-    [[ "${line}" =~ ^[[:space:]]*max_load[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*$ ]] || continue
-    max_load="${BASH_REMATCH[1]}" max_load_line=1
-  done < "${load_cfg}" 2>/dev/null
-}
-# load_holds — 0 when the load per core is over max_load, printing the load and max_load when either
-# changed since the last line; else 1. A max_load that is no positive number, or a load or CPU count
-# it cannot read, holds nothing, and each says so once.
-load_holds() {
-  local up cpus load per
-  [[ -z "${in_docker}" ]] || return 1
-  max_load_now
-  [[ -n "${max_load_line}" && "${max_load}" != off ]] || { load_said=""; return 1; }
-  if ! [[ "${max_load}" =~ ^[0-9]+(\.[0-9]+)?$ && "${max_load}" == *[1-9]* ]]; then
-    [[ -n "${load_bad}" ]] || echo "test.sh: max_load in ${load_cfg} is '${max_load}', not off or a positive number, so the load holds no run" >&2
-    load_bad=1 load_said=""
-    return 1
-  fi
-  up="$(LC_ALL=C uptime 2>/dev/null)" cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null)" load=""
-  [[ ! "${up}" =~ load\ averages?:\ *([0-9]+(\.[0-9]+)?) ]] || load="${BASH_REMATCH[1]}"
-  if [[ -z "${load}" || ! "${cpus}" =~ ^[1-9][0-9]*$ ]]; then
-    [[ -n "${load_blind}" ]] || echo "test.sh: cannot read the load (uptime) or the CPU count (getconf _NPROCESSORS_ONLN), so the load holds no run while it cannot" >&2
-    load_blind=1 load_said=""
-    return 1
-  fi
-  per="$(awk -v l="${load}" -v n="${cpus}" -v m="${max_load}" 'BEGIN { printf "%.2f", l / n; exit !(l / n > m) }')" || { load_said=""; return 1; }
-  [[ "${per}|${max_load}" == "${load_said}" ]] || echo "test.sh: waiting for the load to drop before taking a slot: the load per core is ${per} (${load} over ${cpus} CPUs), over max_load ${max_load} in ${load_cfg}. The wait has no time limit; to stop it, lower the load or set max_load = off there." >&2
-  load_said="${per}|${max_load}"
-  return 0
-}
-if [[ -z "${nested}" && -n "${HOME:-}" ]] && [[ -e "${cap_file}" || -L "${cap_file}" ]]; then
-  if ! [[ -f "${cap_file}" && -r "${cap_file}" ]] || ! cap="$(cat "${cap_file}" 2>/dev/null)"; then
-    echo "test.sh: cannot read ${cap_file}, which must be a file holding a whole number of runs; fix it or remove it" >&2
-    exit 1
-  fi
-fi
-# A number past bash's integers wraps, so it must come back from arithmetic as written.
-if ! [[ "${cap}" =~ ^(0|[1-9][0-9]*)?$ ]] || [[ -n "${cap}" && "$((cap))" != "${cap}" ]]; then
-  echo "test.sh: ${cap_file} holds '${cap}', not a whole number of runs (0 or empty for no cap); fix it or remove it" >&2
-  exit 1
-fi
-if [[ "${cap:-0}" -gt 0 ]]; then
-  trap free_slot EXIT
-  # A run killed while it waited left its .new.<pid>.
-  for e in "${slots}"/.new.*; do
-    p="${e##*/.new.}"
-    [[ -e "${e}" && "${p}" != "$$" ]] && ! kill -0 "${p}" 2>/dev/null && rm -rf "${e}"
-  done
-  [[ -n "${me}" ]] || { echo "test.sh: the cap needs ps to tell runs apart, and ps gave no start time for this run" >&2; exit 1; }
-  mkdir -p "${slots}/.new.$$" && echo "${me}" > "${slots}/.new.$$/$$" || exit 1
-  # A pass that fails with fewer than cap slots held most often lost a race to a run taking or
-  # freeing one, and the next pass looks again. CAP_STUCK of them in a row are more likely a slot that
-  # will not take: the run says once what fails, and keeps trying, as a race is still possible.
-  # Each pass checks the load first (the load gate, above), and takes a slot only when the load does
-  # not hold the run; load_said is set only after a pass the load held, whose seconds go to load_s.
-  load_cfg="$(git rev-parse --show-toplevel 2>/dev/null)" && load_cfg+="/.claude/swarm/config" || load_cfg=""
-  said="" short=0 wait_t0=${SECONDS} load_s=0
-  until { pass_t0=${SECONDS}; ! load_holds; } && take_slot; do
-    if [[ -n "${load_said}" ]]; then
-      said="" short=0
-      sleep "${CAP_POLL}"
-      load_s=$((load_s + SECONDS - pass_t0))
-      continue
-    fi
-    if ((held == cap)); then
-      short=0
-      [[ "${holders}" == "${said}" ]] || echo "test.sh: waiting for a slot, as ${cap_file} allows ${cap} run(s) at once: ${holders}. A slot frees when its run ends; the wait has no time limit, so to free one by hand, rm -r it." >&2
-      said="${holders}"
-    elif ((++short == CAP_STUCK)); then
-      echo "test.sh: cannot take a slot though live runs hold only ${held} of ${cap}: ${failed}. Still trying; if it does not clear, remove that slot by hand: rm -r it." >&2
-    fi
-    sleep "${CAP_POLL}"
-  done
-  # The wait, for swarm.sh optimise's test cap finding: a line in the test-waits.tsv beside the runs
-  # log, when the run took its slot (UTC), the seconds it waited for a slot (the seconds the load held
-  # it left out), the cap, the branch and its PID. A run with no runs log writes none, and a write that
-  # fails is skipped.
-  [[ -z "${runs_log}" ]] || { mkdir -p "$(dirname "${runs_log}")" && printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    "$((SECONDS - wait_t0 - load_s))" "${cap}" "${branch}" "$$" >> "$(dirname "${runs_log}")/test-waits.tsv"; } 2>/dev/null || true
-fi
-
 t_start=${SECONDS} t_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # others — how many other runs are going: live marks but this run's. A mark whose PID has gone is
 # ended (end_dead), and so is a claim on one whose claiming run has gone too.
@@ -472,8 +290,7 @@ log_run() {
 # any): TERM the process group of the phase going (start_phase), which reaches xargs, so it starts
 # no more jobs, and every job in it, even one not yet in the jobs dir; with no phase going, TERM each
 # job. A job's TERM stops its test's group. Give them 5 s; then TERM the group of any still there,
-# and KILL it 2 s later, and the job, and last the phase's own process. Only then do the logs go, and
-# last the slot.
+# and KILL it 2 s later, and the job, and last the phase's own process. Only then do the logs go.
 # shellcheck disable=SC2317,SC2329 # invoked by the EXIT trap
 cleanup() {
   local rc=$? j i g left
@@ -502,7 +319,6 @@ cleanup() {
   fi
   log_run "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$((SECONDS - t_start))" "${rc}"
   [[ -z "${runs_log}" ]] || rm -f "${marks}/$$"
-  free_slot
 }
 # Set before the start line, so every exit after it, a trapped signal's too, writes the end line.
 run="" phase="" docker_pid=""
@@ -602,30 +418,11 @@ if real_py="$(python3 -c 'import sys; print(sys.executable)' 2> /dev/null)" && [
   printf "#!/bin/sh\nexec '%s' -B \"\$@\"\n" "${q}" > "${run}/py/python3" && chmod +x "${run}/py/python3" || exit 1
   export PATH="${run}/py:${PATH}"
 fi
-# The Go build cache. Every build and go test on the machine adds to it, and it has filled the disk. So
-# before any file runs, a run asks the binary to trim it: `_go-cache-trim <config>` reads the free disk and
-# the cache's size, and once the cache is over go_cache_gb in the checkout's .claude/swarm/config, or the
-# disk is low, removes the longest unused entries, never one a build going now may be reading. It prints
-# one line when it had cause to trim, saying what it freed, and nothing otherwise. The run prints that line
-# and adds it to the events.tsv beside its runs log as a go-cache-trim line, in append_event's five fields.
-# A trim that fails says why and the run goes on. A nested run and any run started under a run's tests skip
-# it, as they skip the slow-machine check below, and so does a run with no binary.
-if [[ -z "${nested}" && -z "${TEST_SH_SLOW_CHECK:-}" && -n "${SWARMDEV_BIN:-}" ]]; then
-  trim_cfg="$(git rev-parse --show-toplevel 2>/dev/null || echo .)/.claude/swarm/config"
-  start_phase /dev/null "${SWARMDEV_BIN}" _go-cache-trim "${trim_cfg}" > "${run}/trim" ||
-    echo "test.sh: the Go build cache's trim failed (exit $?), so this run goes on without it" >&2
-  trimmed="$(cat "${run}/trim")"
-  if [[ "${trimmed}" == "go cache: "* ]]; then
-    printf '%s\n' "${trimmed}"
-    [[ -z "${TEST_REAP_LOG}" ]] || { mkdir -p "${TEST_REAP_LOG%/*}" && printf '%s\tgo-cache-trim\t-\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-      "${HERDR_PANE_ID:--}" "${trimmed//[$'\t\n\r']/ }${TEST_REAP_VERSION:+ ~~ version=${TEST_REAP_VERSION}}" >> "${TEST_REAP_LOG}"; } 2>/dev/null || true
-  fi
-fi
 # The slow-machine check. Where every process start is slow (a virus scanner that checks each one), a
 # local run times out, or outlives the session that started it. So once the binary is built, and before
 # any file runs, a run asks it: `_slow-machine --timeout <limit> <files>` times a few process starts and
 # prints its lines, which the run prints, the verdict first. The decision is the binary's.
-#  - docker: the run frees its slot and runs scripts/test-docker.sh, what make test-docker runs, with
+#  - docker: the run runs scripts/test-docker.sh, what make test-docker runs, with
 #    the files it picked (SHARD applied) in TESTS and its JOBS, then exits with its status. The
 #    container's runs-log lines go where this run's do, beside this run's own two lines. An interrupt
 #    TERMs that runner, which stops and removes the container (cleanup, above).
@@ -645,7 +442,6 @@ if [[ "${slow_check}" == on && -z "${nested}" && -z "${TEST_SH_SLOW_CHECK:-}" &&
   if ((slow_rc != 0)); then
     echo "test.sh: the slow-machine check failed (exit ${slow_rc}), so this run goes on here as on a fast machine" >&2
   elif [[ "${verdict}" == docker ]]; then
-    free_slot   # the container takes no slot under the cap, as make test-docker takes none
     # TESTS is the files this run picked, SHARD already applied, so the container's own SLOW and SERIAL
     # cannot pick others; JOBS reaches it from this run's environment, as make gave it.
     env -u SHARD TEST_RUNS_LOG="${runs_log}" TESTS="$*" bash "${bin_tree}/scripts/test-docker.sh" < /dev/null &

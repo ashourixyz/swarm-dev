@@ -3,12 +3,12 @@ package main
 import (
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
-	"github.com/redscaresu/swarm-dev/internal/config"
+	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/gocache"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -16,61 +16,60 @@ import (
 // goCacheSetting is the setting that caps go's build cache, in GB; 0 trims nothing.
 const goCacheSetting = "go_cache_gb"
 
-// goCacheUsage is _go-cache-trim's usage line.
-const goCacheUsage = "usage: swarm.sh _go-cache-trim <config file>"
+// goCacheEvent is the events.tsv command of a trim's line, whose target is goCacheTarget.
+const (
+	goCacheEvent  = "go-cache-trim"
+	goCacheTarget = "-"
+)
+
+// goCacheModule is the first line of swarm-dev's own go.mod, whose project alone is trimmed for.
+const goCacheModule = "module github.com/redscaresu/swarm-dev"
 
 // errGoCacheStore is for a store with no go cache methods, such as a test's double.
 var errGoCacheStore = errors.New("this store cannot read go's build cache")
 
-func init() {
-	// scripts/test.sh runs it from SWARMDEV_BIN, with no frame, before a run's first file.
-	register("_go-cache-trim", entry{run: goCacheTrim})
+// goCacheTrim is tidy --yes' trim of go's build cache (runTidy), as gocache.Trim says, with the frame's
+// go_cache_gb. It trims nothing unless the project's own go.mod starts with goCacheModule. When the
+// cache or the disk called for a trim it prints the one line that says what went, and logs it to
+// events.tsv as goCacheEvent. A trim or a log that fails is a warning on stderr, and tidy's exit stays
+// as it was. Each entry is removed on its own, so a trim cut short leaves a cache go can use and the
+// rest to the next tidy, but prints and logs no line.
+func goCacheTrim(c *call) {
+	mod, err := c.store.ReadFile(filepath.Join(c.frame.project, "go.mod"))
+	if first, _, _ := strings.Cut(string(mod), "\n"); err != nil || strings.TrimSpace(first) != goCacheModule {
+		return
+	}
+	line, err := goCacheTrimLine(c)
+	if err != nil {
+		_, _ = fmt.Fprintln(c.stderr, "warning: tidy: the trim of go's build cache failed: "+err.Error())
+	}
+	if line == "" {
+		return
+	}
+	_, _ = fmt.Fprintln(c.stdout, line)
+	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
+	if err := log.Append(clock.Real(), goCacheEvent, goCacheTarget, line); err != nil {
+		_, _ = fmt.Fprintln(c.stderr, "warning: tidy: the "+goCacheEvent+" line could not be logged: "+err.Error())
+	}
 }
 
-// goCacheTrim is the _go-cache-trim entry: it trims go's build cache as gocache.Trim says, reading
-// go_cache_gb from the config file its one argument names, or its default when there is no such file. It
-// prints one line when the cache or the disk called for a trim, and nothing otherwise. A config it
-// cannot read trims nothing, since the user may have turned the trim off there.
-func goCacheTrim(c *call) int {
-	if len(c.args) != 1 {
-		return c.die(exitUsage, goCacheUsage)
-	}
-	limit, err := goCacheLimit(c.store, c.args[0])
-	if err != nil {
-		return c.die(1, "_go-cache-trim: "+err.Error())
+// goCacheTrimLine runs gocache.Trim over go's build cache and gives its line and error. A go_cache_gb
+// that is no number trims nothing.
+func goCacheTrimLine(c *call) (string, error) {
+	// A number too long for an int64 is read as the largest.
+	limit, err := strconv.ParseInt(c.frame.setting(goCacheSetting), 10, 64)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return "", fmt.Errorf("%s: %w", goCacheSetting, err)
 	}
 	st, ok := c.store.(iface.GoCacheStore)
 	if !ok {
-		return c.die(1, "_go-cache-trim: "+errGoCacheStore.Error())
+		return "", errGoCacheStore
 	}
 	dir, err := st.GoCacheDir()
 	if err != nil {
-		return c.die(1, "_go-cache-trim: "+err.Error())
+		return "", err
 	}
-	line, err := gocache.Trim(st, dir, limit, clock.Real())
-	if line != "" {
-		_, _ = fmt.Fprintln(c.stdout, line)
-	}
-	if err != nil {
-		return c.die(1, "_go-cache-trim: "+err.Error())
-	}
-	return 0
-}
-
-// goCacheLimit is go_cache_gb in the config file at path, or its default when no file is there.
-func goCacheLimit(st iface.Store, path string) (int64, error) {
-	text, err := st.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return 0, err
-	}
-	cfg, _, err := config.Parse(path, text, os.Getenv(envUserHome))
-	if err != nil {
-		return 0, err
-	}
-	s, _ := cfg.Get(goCacheSetting)
-	// config.Parse let only digits through, so the one error left is a number too long, read as the largest.
-	n, _ := strconv.ParseInt(s.Value, 10, 64)
-	return n, nil
+	return gocache.Trim(st, dir, limit, clock.Real())
 }
 
 // goCacheSize is go's build cache for doctor: its folder, its size in bytes, and why it could not be

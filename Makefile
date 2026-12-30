@@ -24,9 +24,8 @@ SERIAL ?= tests/sleep_scale_test.sh
 # at least the two lists' length (tests/test_shard_test.sh), and a SLOW file has three times the
 # TEST_FILE_TIMEOUT. A file joins SLOW when the shard it shares runs longer than the
 # SLOW shards do.
-# flow_test_runs_test joined after the merge queue timed it out at the plain limit
-# (tests/test_shard_test.sh pins it).
-SLOW ?= tests/merge_test.sh tests/flow_test_runs_test.sh
+# runner_binary_test is in it so that each SLOW check has a file to check (tests/test_shard_test.sh pins it).
+SLOW ?= tests/merge_test.sh tests/runner_binary_test.sh
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 export SWARM_SLEEP_SCALE ?= 0.01
 # The recipe's shell execs the runner, so make's own child is scripts/test.sh and the TERM make passes

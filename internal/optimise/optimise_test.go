@@ -113,76 +113,26 @@ func TestHoldFindings(t *testing.T) {
 	}
 }
 
-// If the local finding drops its CI time, its gap rule or its number of runs, or counts a file CI did
-// not time, this goes red.
-func TestLocalFindings(t *testing.T) {
-	runs := []testRun{
-		{filter: "tests/a_test.sh", seconds: 600}, {filter: "tests/a_test.sh", seconds: 400},
-		{filter: "tests/b_test.sh", seconds: 100},             // under the gap
-		{filter: "tests/c_test.sh", seconds: 900},             // CI never timed it
-		{filter: "tests/a_test.sh", seconds: 5000, status: 1}, // red: not a time
-	}
-	ci := CI{Slowest: Run{ID: 9}, Files: map[string]float64{"tests/a_test.sh": 50, "tests/b_test.sh": 40}}
-	got := lines(localFindings(runs, ci))
-	want := "1. local tests: tests/a_test.sh takes 500 s locally (the median of 2 runs) against 50 s in CI run 9, 10.0 times as long. Fix: run the tests where CI runs them, such as a Linux container with CI's tools, or let CI be the gate."
-	if got != want {
-		t.Errorf("local findings:\n%s\nwant:\n%s", got, want)
-	}
-	// Seven files with gaps: the five that cost the most minutes, worst first.
-	many, files := []testRun{}, map[string]float64{}
-	for i := 1; i <= 7; i++ {
-		f := "tests/" + string(rune('a'+i)) + "_test.sh"
-		files[f] = 10
-		many = append(many, testRun{filter: f, seconds: float64(100 * i)})
-	}
-	var kept []string
-	for _, f := range localFindings(many, CI{Files: files}) {
-		kept = append(kept, f.Touches[0])
-	}
-	if got := strings.Join(kept, " "); got != "tests/h_test.sh tests/g_test.sh tests/f_test.sh tests/e_test.sh tests/d_test.sh" {
-		t.Errorf("seven gaps kept %s, want the five worst, worst first", got)
-	}
-}
-
-// If test-runs.tsv's reader takes a start line, an interrupted run, a torn last line or a run before
-// the window, this goes red.
-func TestParseTestRuns(t *testing.T) {
-	end := strings.Join([]string{at(60), at(50), "42", "1", "tests/a_test.sh", "story/x", "1.0", "4", "0", "0", "123"}, "\t")
-	start := strings.Join([]string{at(60), "", "", "1", "tests/a_test.sh", "story/x", "1.0", "4", "0", "", "123"}, "\t")
-	stopped := strings.Join([]string{at(60), at(50), "42", "1", "tests/a_test.sh", "story/x", "1.0", "4", "0", "143", "123"}, "\t")
-	old := strings.Join([]string{at(9000), at(8990), "42", "1", "tests/a_test.sh", "story/x", "1.0", "4", "0", "0", "123"}, "\t")
-	got := parseTestRuns([]byte(start+"\n"+end+"\n"+stopped+"\n"+old+"\n"+end), testNow.Add(-24*time.Hour))
-	if len(got) != 1 || got[0].seconds != 42 || got[0].branch != "story/x" {
-		t.Errorf("parseTestRuns: %+v, want the one ended run", got)
-	}
-}
-
 // If a setting suggestion stops naming its value, the suggested one or the numbers behind it, or
 // suggests codex = off with no review bot, this goes red.
 func TestSettingFindings(t *testing.T) {
-	var runs []testRun
-	for _, s := range []float64{1500, 1800, 2400, 2500, 2600} {
-		runs = append(runs, testRun{branch: "story/x", filter: "3", seconds: s})
-	}
-	runs = append(runs, testRun{branch: "main", filter: "all", seconds: 9000})
 	ci := CI{Read: true, PRsRead: 10, BotPRs: 6}
 	for i, m := range []float64{40, 42, 44} {
 		ci.Runs = append(ci.Runs, Run{Head: string(rune('a' + i)), Event: "pull_request", Conclusion: "success", Minutes: m})
 	}
-	settings := map[string]string{"codex": "on", "queue_minutes": "30", "stall_minutes": "30"}
-	got := lines(settingFindings(settings, runs, ci))
+	settings := map[string]string{"codex": "on", "queue_minutes": "30"}
+	got := lines(settingFindings(settings, ci))
 	want := strings.Join([]string{
 		"1. settings: codex is on, but a review bot reviewed 6 of 10 recent merged PRs, so codex reviews what the bot already does. Fix: set codex = off in .claude/swarm/config.",
 		"2. settings: queue_minutes is 30, but the median CI time of the last 3 PR heads is 42 min, longer than it. Fix: set queue_minutes = 45 in .claude/swarm/config.",
-		"3. settings: stall_minutes is 30, but the builders' test runs take 43 min at p90 (5 runs in 30 days), so a builder mid-run can be called stalled. Fix: set stall_minutes = 45 in .claude/swarm/config.",
 	}, "\n")
 	if got != want {
 		t.Errorf("setting findings:\n%s\nwant:\n%s", got, want)
 	}
 	ci.BotPRs = 0
 	for _, codex := range []string{"on", "off"} {
-		settings = map[string]string{"codex": codex, "queue_minutes": "60", "stall_minutes": "60"}
-		if got := settingFindings(settings, runs, ci); len(got) != 0 {
+		settings = map[string]string{"codex": codex, "queue_minutes": "60"}
+		if got := settingFindings(settings, ci); len(got) != 0 {
 			t.Errorf("settings that fit, codex = %s and no review bot: %v, want none", codex, got)
 		}
 	}

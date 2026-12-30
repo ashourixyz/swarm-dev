@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# optimise_test.sh — swarm.sh optimise on a stand-in project with recorded CI runs, holds and test runs.
+# optimise_test.sh — swarm.sh optimise on a stand-in project with recorded CI runs and holds.
 # It prints each kind of finding with its numbers, worst first: CI (the slowest jobs and test files of
 # the newest green runs, a check red then green on a rerun of the same head, a required check whose
 # workflow the merge queue never runs, and one that never fails), clashes (a list file merge unions,
-# and the rest), false merge holds by kind, local test times against CI's, and settings that do not
+# and the rest), false merge holds by kind, and settings that do not
 # fit the repo's numbers. A kind with no evidence prints nothing: no codex line with no review bot,
 # and only the "no finding" line for a project with no records. It writes nothing without --file.
 # With --file it opens one board PR, through swarm.sh board-pr, whose stories are all later.
@@ -27,7 +27,7 @@ is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(e
 # bash 3.2 misparses when the text holds a quote.
 want() { IFS= read -r -d '' W || true; W="${W%$'\n'}"; }
 
-# ago <minutes> — the UTC time that many minutes ago, as events.tsv and test-runs.tsv write it.
+# ago <minutes> — the UTC time that many minutes ago, as events.tsv writes it.
 # All from one start, so two spans of equal minutes stay equal.
 NOW="$(perl -e 'print time')"
 ago() { perl -MPOSIX -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime($ARGV[0] - $ARGV[1] * 60))' "${NOW}" "$1"; }
@@ -150,13 +150,6 @@ reviews 0 6
 echo "[{\"commit\":{\"committer\":{\"date\":\"$(ago 320)\"}}}]" > "${FX}/commits-3.json"
 # PR 5's commit after the hold comes first in the list: its dates are out of order, as a rebase can leave them.
 echo "[{\"commit\":{\"committer\":{\"date\":\"$(ago 120)\"}}},{\"commit\":{\"committer\":{\"date\":\"$(ago 320)\"}}}]" > "${FX}/commits-5.json"
-# Test runs: tests/a_test.sh alone on main twice (900 and 1100 s, against 280 s in CI), tests/c_test.sh
-# once (200 s, against 190), and five builder runs of 40 to 50 min.
-tr_line() { printf '%s\t%s\t%s\t1\t%s\t%s\t1.0\t4\t0\t0\t42\n' "$(ago 90)" "$(ago 80)" "$1" "$2" "$3"; }
-{
-  tr_line 900 tests/a_test.sh main; tr_line 1100 tests/a_test.sh main; tr_line 200 tests/c_test.sh main
-  for s in 2400 2500 2600 2700 3000; do tr_line "${s}" 3 story/x; done
-} > "${P}/.swarm/test-runs.tsv"
 
 # sw <args> — swarm.sh optimise from the project, outside herdr; sets rc, stdout in out, stderr in err.
 sw() {
@@ -178,14 +171,14 @@ sw optimise
 is "optimise exits 0, with nothing on stderr" "0|" "${rc}|$(cat "${ROOT}/err")"
 want <<'WANT'
 1. ci: required check "test" comes from .github/workflows/ci.yml, which does not run on merge_group, so the merge queue waits for a check that never comes. Fix: add merge_group to .github/workflows/ci.yml's on:.
-6. ci: job "shard 1" took 300 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
-7. ci: tests/a_test.sh took 280 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
-8. ci: check "shard 2" was red, then green on a rerun of the same head, 1 time in the last 24 runs. Fix: find why it flakes from a red run's log and fix the test or the code under it.
-9. ci: job "shard 2" took 200 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
-10. ci: tests/c_test.sh took 190 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
-11. ci: job "lint" took 30 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
-12. ci: tests/b_test.sh took 15 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
-13. ci: required check "shellcheck" (.github/workflows/lint.yml): its workflow passed 20 of the last runs and failed none. Fix: break what it guards and see it go red; if it cannot, stop requiring it.
+5. ci: job "shard 1" took 300 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
+6. ci: tests/a_test.sh took 280 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
+7. ci: check "shard 2" was red, then green on a rerun of the same head, 1 time in the last 24 runs. Fix: find why it flakes from a red run's log and fix the test or the code under it.
+8. ci: job "shard 2" took 200 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
+9. ci: tests/c_test.sh took 190 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
+10. ci: job "lint" took 30 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
+11. ci: tests/b_test.sh took 15 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
+12. ci: required check "shellcheck" (.github/workflows/lint.yml): its workflow passed 20 of the last runs and failed none. Fix: break what it guards and see it go red; if it cannot, stop requiring it.
 WANT
 is "ci: the slowest jobs and test files of run 101, the rerun's flaky check, a required check (from classic protection) the queue never runs and one (from a ruleset) that never fails" "${W}" "$(kind ci)"
 want <<'WANT'
@@ -195,14 +188,11 @@ WANT
 is "clashes: the list file merge unions, apart from the rest" "${W}" "$(kind clashes)"
 is "holds: the dropped-lines hold merged by hand with no commit after it is false; one merge passed later, or answered by a commit, is not" \
   "2. holds: 1 of 3 dropped-lines holds that ended in 30 days ended in a hand merge after the PR's answer, with no commit after the hold, so the user ruled them false; they waited 110 min. Fix: read those PRs' answers for what the dropped-lines check flags that it should pass, and fix the check." "$(kind holds)"
-is "local tests: tests/a_test.sh's local median against CI's time; tests/c_test.sh's small gap is no finding" \
-  "5. local tests: tests/a_test.sh takes 1000 s locally (the median of 2 runs) against 280 s in CI run 101, 3.6 times as long. Fix: run the tests where CI runs them, such as a Linux container with CI's tools, or let CI be the gate." "$(kind 'local tests')"
 want <<'WANT'
-14. settings: queue_minutes is 10, but the median CI time of the last 3 PR heads is 12 min, longer than it. Fix: set queue_minutes = 15 in .claude/swarm/config.
-15. settings: stall_minutes is 30, but the builders' test runs take 50 min at p90 (5 runs in 30 days), so a builder mid-run can be called stalled. Fix: set stall_minutes = 50 in .claude/swarm/config.
+13. settings: queue_minutes is 10, but the median CI time of the last 3 PR heads is 12 min, longer than it. Fix: set queue_minutes = 15 in .claude/swarm/config.
 WANT
-is "settings: each names its value, the value it suggests and the numbers; no codex line with no review bot" "${W}" "$(kind settings)"
-is "every line is a finding, and none was skipped" 15 "$(wc -l < "${ROOT}/out" | tr -d ' ')"
+is "settings: it names its value, the value it suggests and the numbers; no codex line with no review bot" "${W}" "$(kind settings)"
+is "every line is a finding, and none was skipped" 13 "$(wc -l < "${ROOT}/out" | tr -d ' ')"
 is "optimise wrote nothing: the project's files, events.tsv and origin's branches are as they were" "${before}" "$(tree)"
 is "optimise opened no PR" "" "$(grep '^pr create' "${ROOT}/gh.log" || true)"
 
@@ -261,11 +251,11 @@ is "a bare file name in the project's root: its clash hold counts" 1 "$(grep -c 
 mv "${ROOT}/events.bak" "${P}/.swarm/events.tsv"; rm "${P}/Makefile"
 
 # --- No evidence: no records, no runs, no rules, no workflows. Only the no-finding line.
-mv "${P}/.swarm/events.tsv" "${P}/.swarm/test-runs.tsv" "${P}/.github/workflows/ci.yml" "${P}/.github/workflows/lint.yml" "${ROOT}"
+mv "${P}/.swarm/events.tsv" "${P}/.github/workflows/ci.yml" "${P}/.github/workflows/lint.yml" "${ROOT}"
 mv "${FX}/runs.json" "${FX}/protection.json" "${ROOT}/"; echo '[]' > "${FX}/runs.json"; mv "${FX}/rules.json" "${ROOT}/rules.json"; echo '[]' > "${FX}/rules.json"
 sw optimise
 is "no evidence: only the no-finding line" "0|no finding: the records read show nothing that slows the swarm" "${rc}|$(cat "${ROOT}/out")"
-mv "${ROOT}/events.tsv" "${ROOT}/test-runs.tsv" "${P}/.swarm/"; mv "${ROOT}/ci.yml" "${ROOT}/lint.yml" "${P}/.github/workflows/"
+mv "${ROOT}/events.tsv" "${P}/.swarm/"; mv "${ROOT}/ci.yml" "${ROOT}/lint.yml" "${P}/.github/workflows/"
 mv "${ROOT}/runs.json" "${ROOT}/rules.json" "${ROOT}/protection.json" "${FX}/"
 
 # --- A read gh fails says so, and the rest still print: classic protection unreadable leaves the
@@ -292,7 +282,7 @@ st=""
 for f in ${files}; do st+="$(git -C "${ROOT}/origin.git" show "${branch}:${f}" | sed -n 's/^status: //p')|"; done
 is "every story it filed is later" "later|later|" "${st}"
 sw optimise --file 99
-is "--file refuses a number past the findings" "2|swarm: optimise: there is no finding 99: it printed 15" "${rc}|$(cat "${ROOT}/err")"
+is "--file refuses a number past the findings" "2|swarm: optimise: there is no finding 99: it printed 13" "${rc}|$(cat "${ROOT}/err")"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failure(s)"; exit 1; }
 echo "all optimise tests passed"
