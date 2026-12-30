@@ -338,13 +338,14 @@ func docsNamesStory(t *testing.T, root, slug, front string) []string {
 }
 
 // If next's idle line for a dependency a story does not need is reworded, or next reads the stories from
-// another folder and prints none, the lead has no line commands/swarm.md tells it how to handle.
+// another folder and prints none, the lead has no line commands/swarm.md tells it how to handle. b shares a
+// file and its part's first word with a, and its needs: names another story: neither holds the line back.
 func TestDocsNamesIdleLineAsPrinted(t *testing.T) {
 	t.Setenv(nextEnvHerdr, "")
 	t.Setenv(envReportEnd, "")
 	root := t.TempDir()
 	docsNamesStory(t, root, "a", "status: ready\ntouches: [x.sh:f run, y.sh]")
-	environ := docsNamesStory(t, root, "b", "status: blocked\ndepends_on: [a]\ntouches: [c.sh]")
+	environ := docsNamesStory(t, root, "b", "status: blocked\ndepends_on: [a]\nneeds: z (its run flag)\ntouches: [x.sh:f check]")
 	quoted := regexp.MustCompile("`(idle: <story> waits on <dep>[^`]*)`").FindStringSubmatch(docsNamesRead(t, "commands/swarm.md"))
 	if quoted == nil {
 		t.Fatal("commands/swarm.md quotes no `idle: <story> waits on <dep> ...` line")
