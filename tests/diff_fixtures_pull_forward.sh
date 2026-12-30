@@ -1,8 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_pull_forward.sh — tests/diff_run.sh's fixture for the binary's _pull-forward entry,
-# which bash's pull_forward (bin/lib/merge.sh) runs for its git step. The public-command fixtures
-# (diff_fixtures_merge_base.sh's pulled, nudged and tell-fails merges, and merge_pull_forward_test.sh)
-# are the parity proof. fx_pull_forward_body runs the entry alone, for tests/nopy_list.txt: the tree's
+# which bash's pull_forward (bin/lib/merge.sh) runs for its git step. merge_pull_forward_test.sh
+# runs it through the public command. fx_pull_forward_body runs the entry alone, for tests/nopy_list.txt: the tree's
 # binary, straight, with the frame it needs (SWARMDEV_PROJECT, and SWARMDEV_EVENTS_LOG, which it
 # reads) set here and never through swarm.sh, whose frame starts awk. It runs on real commits: a
 # worktree that already holds the new head (the entry prints nothing) and a clean one at the old head

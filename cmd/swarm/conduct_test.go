@@ -249,6 +249,59 @@ func TestConductLockFree(t *testing.T) {
 	}
 }
 
+// A TERM once the workspace is made closes the placeholder tab its line names, exits 143 and logs the
+// command as interrupted. If the entry did not hand the tab to its catch, the close is missing and this
+// goes red.
+func TestConductTermClosesTheTabItMade(t *testing.T) {
+	root := mainFixture(t)
+	stub := `#!/bin/sh
+echo "$*" >> "$HOME/herdr.log"
+case "$1 $2" in
+  "--version "*) echo "herdr 9.9.9" ;;
+  "workspace list") echo '{"result":{"workspaces":[]}}' ;;
+  "workspace create") echo '{"result":{"workspace":{"workspace_id":"w"},"tab":{"tab_id":"w:t0"},"root_pane":{"pane_id":"w:p0"}}}' ;;
+  "agent list") echo '{"result":{"agents":[]}}' ;;
+  "pane list") echo '{"result":{"panes":[]}}' ;;
+  "tab list") echo '{"result":{"tabs":[]}}' ;;
+  "tab create") echo $$ > "$HOME/held.new" && mv "$HOME/held.new" "$HOME/held"; exec sleep ` + signalsReadSeconds + ` ;;
+esac
+`
+	for path, text := range map[string]string{"boards/epics/e.md": "---\nstatus: active\n---\n", "bin/herdr": stub,
+		"bin/claude": "#!/bin/sh\necho 9.9.9\n"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, path), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(os.Args[0], conductEntry, "e")
+	cmd.Dir = root + "/plain"
+	cmd.Env = mainEnv(root, envHome+"=/plugin", envDispatched+"=1", agentHerdrEnv+"=1", "PATH="+root+"/bin:"+os.Getenv("PATH"))
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	pid := watchTestPid(t, root+"/held")
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait() // it ends on the TERM, as below
+	if got := cmd.ProcessState.ExitCode(); got != 143 {
+		t.Errorf("exit %d (%s); want 143", got, cmd.ProcessState)
+	}
+	log, err := os.ReadFile(root + "/herdr.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(string(log), "\ntab close w:t0\n") {
+		t.Errorf("herdr ran:\n%s\nwant the placeholder tab's close last", log)
+	}
+	if got, want := mainLoggedLines(t, root+"/plain"), []string{"conduct|e|interrupted"}; !slices.Equal(got, want) {
+		t.Errorf("events.tsv has %q; want %q", got, want)
+	}
+}
+
 // A TERM to a start whose herdr call hangs ends the call too, and the exit is the signal's. If the entry
 // exits as os.Exit does, the call outlives it and this goes red.
 func TestConductLeavesNoHerdrCall(t *testing.T) {

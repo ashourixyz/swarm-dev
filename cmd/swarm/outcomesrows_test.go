@@ -9,8 +9,7 @@ import (
 
 // If _outcomes-rows runs with the wrong number of arguments, runs on with SWARM_ESCALATE_MODEL
 // unset (where outcomes_rows.py raised KeyError), exits 0 on a missing agents.tsv, or prints a row
-// there, this goes red. The rows themselves are internal/outcomesrows' tests and the differential
-// run's (tests/diff_fixtures_outcomes_rows.sh), against the Python it replaces.
+// there, this goes red. The rows themselves are internal/outcomesrows' tests.
 func TestOutcomesRowsEntryEdges(t *testing.T) {
 	dir := t.TempDir()
 	args := []string{filepath.Join(dir, "agents.tsv"), filepath.Join(dir, "events.tsv"), "0000-00-00",

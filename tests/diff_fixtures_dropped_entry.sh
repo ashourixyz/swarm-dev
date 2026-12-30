@@ -3,8 +3,8 @@
 # dropped-lines check that merge's dropped_lines runs on a fetched PR, called with its own arguments.
 # Each builds diff_fixtures_dropped.sh's project (dropped_project) and makes no gh or herdr call, so
 # FX_CALLS names none. A tree with no _dropped-lines arm prints swarm.sh's help text for both, and exits
-# 2: scripts/allow/stage-2/dropped-lines-entry.md names that difference. diff_run.sh sources this file,
-# and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# 2. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # No arguments: the usage line on stdout, and exit 2.
