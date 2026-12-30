@@ -476,14 +476,14 @@ func prsRun(t *testing.T, c prsCase, now int64) (lines, ps []string, bounds []ti
 	// PR's head.
 	threads := filepath.Join(b.project, "threads")
 	var none strings.Builder
-	for _, row := range StoryPRRows(PRStories(c.prsStoriesText()), prsExpand(c.prs, now), c.prsKindsOf()) {
+	for _, row := range StoryPRRows(prsTestStories(c.prsStoriesText()), prsExpand(c.prs, now), c.prsKindsOf()) {
 		if f := strings.Fields(row); len(f) > 2 {
 			none.WriteString(f[1] + " " + f[2] + " " + threadsNone + "\n")
 		}
 	}
 	prsWrite(t, threads, none.String())
 	lines = PRLines(PRLinesInput{Store: store.Files{}, Runner: prsRunner{c: c, calls: &ps, bound: &bounds}, Threads: threads,
-		Project: b.project, PRs: b.prs, Seen: b.seen, Stories: PRStories(c.prsStoriesText()), Kinds: c.prsKindsOf(),
+		Project: b.project, PRs: b.prs, Seen: b.seen, Stories: prsTestStories(c.prsStoriesText()), Kinds: c.prsKindsOf(),
 		Stuck: c.stuck, Unsettled: c.unsettled, QueueMinutes: queue, Now: now,
 		ReviewPass: func(slug, head string) bool {
 			pass = append(pass, slug+" "+head)
@@ -498,7 +498,7 @@ func prsRun(t *testing.T, c prsCase, now int64) (lines, ps []string, bounds []ti
 func TestStoryPRRowsAsBash(t *testing.T) {
 	rec := prsLoad(t)
 	for i, c := range prsCases {
-		got := prsText(StoryPRRows(PRStories(c.prsStoriesText()), prsExpand(c.prs, rec.Now), c.prsKindsOf()))
+		got := prsText(StoryPRRows(prsTestStories(c.prsStoriesText()), prsExpand(c.prs, rec.Now), c.prsKindsOf()))
 		if want := rec.Cases[i].Rows; got != want {
 			t.Errorf("%s: StoryPRRows() = %q; want bash's %q", c.name, got, want)
 		}
@@ -631,4 +631,18 @@ func TestPRLinesUnsettled(t *testing.T) {
 			t.Errorf("%s: PRLines() = %q; want %q", tc.c.name, lines, tc.want)
 		}
 	}
+}
+
+// prsTestStories reads `stories_fm status kind kept repo`'s lines, one story a line with its fields
+// split by \x1f, a field the line lacks read as empty, as awk's split gives them.
+func prsTestStories(text string) []PRStory {
+	var out []PRStory
+	for _, line := range prsLines(text) {
+		v := strings.Split(line, prsSep)
+		for len(v) < 5 {
+			v = append(v, "")
+		}
+		out = append(out, PRStory{Slug: v[0], Status: v[1], Kind: v[2], Kept: v[3], Repo: v[4]}) // outcome-scan: ok stories_fm's repo: field, not events.tsv's
+	}
+	return out
 }

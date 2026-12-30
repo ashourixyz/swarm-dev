@@ -89,7 +89,7 @@ func rolesCheckStory(t *testing.T) []string {
 	for _, m := range rolesCheckConst.FindAllStringSubmatch(src.String(), -1) {
 		value[m[1]] = m[2]
 	}
-	roles := story.Roles()
+	roles := []string{story.RoleEscalate, story.RoleCode, story.RoleRisky, story.RoleSonnet}
 	for _, names := range rolesCheckGroups(rolesCheckBuildKinds, src.String()) {
 		for _, name := range strings.Split(names, ", ") {
 			roles = append(roles, value[name])

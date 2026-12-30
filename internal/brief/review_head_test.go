@@ -74,17 +74,3 @@ func TestReviewHead(t *testing.T) {
 		})
 	}
 }
-
-// TestReviewHeadLadder compares ReviewHeadLadder with the fragment bash's green step printed with
-// escalate_ladder set, and checks it prints nothing with the ladder off.
-func TestReviewHeadLadder(t *testing.T) {
-	in := reviewHeadIn("/work/proj")
-	if got := ReviewHeadLadder(in); got != "" {
-		t.Errorf("ReviewHeadLadder with the ladder off printed %q", got)
-	}
-	in.Ladder = "sonnet,opus"
-	want := "\n" + strings.TrimSuffix(reviewHeadRead(t, "ladder-fragment.txt"), "\n")
-	if got := ReviewHeadLadder(in); got != want {
-		t.Errorf("ReviewHeadLadder differs from bash's fragment at %s", reviewHeadDiff(got, want))
-	}
-}

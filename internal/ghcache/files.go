@@ -52,14 +52,6 @@ func Fresh() bool {
 	return os.Getenv(freshVar) != ""
 }
 
-// Path is the file of k's record: <Root>/<repo lowercased, each / as -->/<name>.json, joined as
-// Python's os.path.join joins, so a name with .. or // is kept as it is and one starting with /
-// starts the path again. GitHub's repo names are ASCII; past ASCII, strings.ToLower lowers as
-// str.lower does but for U+0130 and a word-final capital sigma.
-func Path(k Key) string {
-	return Cache{}.path(k)
-}
-
 // root is the cache's folder: Dir when it is set, else Root.
 func (c Cache) root() string {
 	if c.Dir != nil {

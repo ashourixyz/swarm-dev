@@ -7,7 +7,6 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/epicguard"
 	"github.com/redscaresu/swarm-dev/internal/eventreads"
-	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/hld"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/next"
@@ -19,13 +18,6 @@ import (
 // only strings, []string, bools and error, so internal/merge takes it as a func and imports none of
 // the packages behind it. the binary's merge (cmd/swarm/merge.go) assigns each
 // method to merge's Go, or wraps it in one closure.
-
-// The board folders bash's merge_pr lists for the story lookup, `board stories; board epics`, in that
-// order.
-const (
-	mergeBoardReadsStories = "stories"
-	mergeBoardReadsEpics   = "epics"
-)
 
 // mergeBoardReadsName names the reads in a line that says why one cannot run, and mergeBoardReadsWarn
 // starts each line of a read error said on stderr, as bash's die and the readers say one.
@@ -89,19 +81,6 @@ func (r *mergeBoardReads) FM(file, key string) (string, error) {
 	return strings.TrimRight(string(out), "\n"), err
 }
 
-// HLD is merge_grant's `_reader pr-hld <url> <head> <base>`: the one agreed HLD over the PR at url with
-// its head pinned at head and its base at base (readerPRHLDFind), or "" for none, and then Find's
-// reason why it is under none: the text `swarm.sh grants <url>` prints after `held: `, which the form
-// drops. A PR whose head or base is not the pin's gives a *merge.PRHLDMoved, the PR's head and base
-// now. Any other error is the line the form dies with, a frame with no board or home's included.
-func (r *mergeBoardReads) HLD(url, head, base string) (string, string, error) {
-	if msg := readerPRHLDFrame(r.c, mergeBoardReadsName); msg != "" {
-		return "", "", errors.New(msg)
-	}
-	h, held, _, err := readerPRHLDFind(r.c, r.host, r.repo, url, head, base)
-	return h, held.String(), err
-}
-
 // Grants is `hld_grants <hld file>`: hld's Grants over the file, in their order, none for no grants:
 // line. A grants: it dies on gives its *hld.DieError, whose text is the file, line and reason, and no
 // grants, as every caller of the bash dropped them. A file it cannot read is no grants, as hld_grants
@@ -121,21 +100,6 @@ func (r *mergeBoardReads) Grants(file string) ([]string, error) {
 	return g, nil
 }
 
-// Items is `board stories; board epics`, the story lookup's walk: each *.md file in the board's
-// stories/, then each in its epics/, README.md left out, as graph.BoardFiles lists them. The error is
-// a folder's that cannot be listed.
-func (r *mergeBoardReads) Items() ([]string, error) {
-	var out []string
-	for _, dir := range []string{mergeBoardReadsStories, mergeBoardReadsEpics} {
-		files, err := graph.BoardFiles(r.c.store, r.c.frame.board, dir)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, files...)
-	}
-	return out, nil
-}
-
 // Ready is `board_ready --review`, what is ready before a --board PR merges: next's ReadyDeps.BoardReady
 // with ReadyReview over the board as it is, through next's wiring, as `_next-form board-ready --review`
 // reads it. Its lines are "<slug> <epic>", - for no epic. A read it took as no value goes on stderr
@@ -151,10 +115,6 @@ func (r *mergeBoardReads) Ready() ([]string, error) {
 	w.flush()
 	return lines, nil
 }
-
-// BoardRel is board_rel: the board's path from the project root with a trailing /, "" for a board at
-// the root, the full path for one outside the repo.
-func (r *mergeBoardReads) BoardRel() string { return r.c.frame.boardRel }
 
 // BaseMerged is `base_merged <slug> <sha>`: whether the frame's events.tsv records sha as a head an
 // earlier merge run made by merging the base into slug's PR (any story's, for an empty slug).

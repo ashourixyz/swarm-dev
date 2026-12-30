@@ -54,10 +54,6 @@ var transient = regexp.MustCompile(transientPattern)
 // transientFold is the pattern as wait_pr's grep -qiwE matched it: in any case of letters, on each line.
 var transientFold = regexp.MustCompile(`(?im)` + transientPattern)
 
-// Transient reports whether s, gh's own words, is a gh error worth retrying: the transient pattern,
-// unchanged, so wait-pr's loop holds no second copy of it.
-func Transient(s string) bool { return transient.MatchString(s) }
-
 // TransientFold is Transient in any case of letters, each line on its own, as bash's wait_pr matched an
 // error with grep -qiwE: wait-pr's loop retries a "Client.Timeout" as it did.
 func TransientFold(s string) bool { return transientFold.MatchString(s) }
@@ -141,21 +137,6 @@ func lastLine(s string) (string, bool) {
 type gqlVar struct {
 	name, value string
 	typed       bool
-}
-
-// intVar is an int variable, which graphql passes typed, as the Python ci_gate's isinstance(x, int) has it.
-func intVar(name string, v int) gqlVar {
-	return gqlVar{name: name, value: strconv.Itoa(v), typed: true}
-}
-
-// boolVar is a bool variable. Python's isinstance(True, int) is true, so graphql passes it typed too,
-// printed True or False: not the true or false that gh's -F turns into a JSON bool.
-func boolVar(name string, v bool) gqlVar {
-	value := "False"
-	if v {
-		value = "True"
-	}
-	return gqlVar{name: name, value: value, typed: true}
 }
 
 // strVar is a string variable, which graphql passes as a string.

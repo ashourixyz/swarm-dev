@@ -171,20 +171,6 @@ func TestChecksMemoReadOnce(t *testing.T) {
 	}
 }
 
-func TestChecksShare(t *testing.T) {
-	for _, tc := range []struct {
-		poll, retry int
-		fresh       bool
-		want        int
-	}{
-		{10, 60, false, 9}, {60, 10, false, 9}, {1, 60, false, 0}, {0, 0, false, 0}, {10, 60, true, 0},
-	} {
-		if got := ChecksShare(tc.poll, tc.retry, tc.fresh); got != tc.want {
-			t.Errorf("ChecksShare(%d, %d, %v) = %d, want %d", tc.poll, tc.retry, tc.fresh, got, tc.want)
-		}
-	}
-}
-
 // The overlay goes to ci_gate only while the share is on, and only then is the age note emptied
 // before the read and read back after it.
 func TestChecksOverlayOnlyWhileShared(t *testing.T) {

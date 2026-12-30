@@ -182,7 +182,7 @@ func TestUnmergedWaitsOnOpenThreads(t *testing.T) {
 			threads := filepath.Join(b.project, "threads")
 			prsWrite(t, threads, c.threads)
 			lines := PRLines(PRLinesInput{Store: store.Files{}, Runner: prsRunner{c: pc, calls: &[]string{}, bound: new([]time.Duration)},
-				Project: b.project, PRs: b.prs, Seen: b.seen, Stories: PRStories(pc.prsStoriesText()), Kinds: pc.prsKindsOf(),
+				Project: b.project, PRs: b.prs, Seen: b.seen, Stories: prsTestStories(pc.prsStoriesText()), Kinds: pc.prsKindsOf(),
 				QueueMinutes: 20, Now: rec.Now, Threads: threads,
 				ReviewPass:  func(string, string) bool { return true },
 				ReviewItems: func() string { return "" }})

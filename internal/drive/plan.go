@@ -31,11 +31,6 @@ const (
 	KindConduct Kind = "conduct"
 )
 
-// Kinds is every kind an action may have.
-func Kinds() []Kind {
-	return []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy, KindStepUp, KindMerge, KindConduct}
-}
-
 // Action is one swarm.sh command for the tick to run. Target is the conductor, epic or story slug
 // it acts on; File is the report to keep (collect) or the note to send (wake); Head and URL are a
 // review's.

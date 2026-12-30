@@ -50,22 +50,6 @@ type MergeRow struct {
 	Branch string
 }
 
-// MergeRows reads a poll's rows as watch_prs holds them, one PR a line, its number, head sha and head
-// branch first. A line whose first field is no PR number, or with under three fields, is left out.
-func MergeRows(text string) []MergeRow {
-	var rows []MergeRow
-	for _, line := range strings.Split(text, "\n") {
-		f := strings.Fields(line)
-		if len(f) < 3 {
-			continue
-		}
-		if n, ok := mergedNumber(f[0]); ok {
-			rows = append(rows, MergeRow{Number: n, Branch: f[2]})
-		}
-	}
-	return rows
-}
-
 // mergedNumber is s as a PR number, true only for a whole number above 0 with nothing else in it.
 func mergedNumber(s string) (int, bool) {
 	n, err := strconv.Atoi(s)

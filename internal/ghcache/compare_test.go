@@ -429,7 +429,7 @@ func goOp(t *testing.T, c Cache, root string, o []string, l **Listing, day *func
 	case "get":
 		return show(t, c.Get(Key{a[0], a[1]}))
 	case "path":
-		p := Path(Key{a[0], a[1]})
+		p := Cache{}.path(Key{a[0], a[1]})
 		if Root() != "" && strings.HasPrefix(p, root) {
 			return p[len(root):]
 		}

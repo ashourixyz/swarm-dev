@@ -26,9 +26,6 @@ const (
 	closeCleared    = "cleared-on-error"
 )
 
-// CauseWords is a copy of the causes close takes, in CLOSE_CAUSE_WORDS' order.
-func CauseWords() []string { return slices.Clone(closeCauseWords) }
-
 // IsCause is is_close_cause: word is one of the causes close takes.
 func IsCause(word string) bool { return slices.Contains(closeCauseWords, word) }
 

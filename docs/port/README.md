@@ -90,7 +90,7 @@ The binary's `_flow-sections` entry runs the same runner alone, for the fixtures
 retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
 The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the body fixtures use.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
-`TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
+`TestSectionsMatchMarkers` in `internal/sections` fails a section with no marker, and a marker with no section.
 
 ## Running another command
 

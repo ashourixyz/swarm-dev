@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// This file checks Parse, Defaults and RemovedKeys against testdata/golden/: what bash's load_config, in
+// This file checks Parse, Defaults and removedKeys against testdata/golden/: what bash's load_config, in
 // bin/lib/config.sh until the Go replaced it, gave for the same text, recorded from its last run.
 //
 // A fixture is one file in testdata/: its first line is a comment, `# <where the text comes from>; loads`
@@ -228,10 +228,10 @@ func checkSite(t *testing.T, f fixture, expect, out string, reached map[string]b
 	reached[expect] = true
 }
 
-// If someone adds, drops or reorders a key in RemovedKeys, this goes red with both lists: a config that
+// If someone adds, drops or reorders a key in removedKeys, this goes red with both lists: a config that
 // sets a dropped one would no longer load.
 func TestRemovedKeysMatchGolden(t *testing.T) {
-	if want := strings.Fields(goldenRead(t, goldenRemovedKeys)); !slices.Equal(RemovedKeys(), want) {
-		t.Errorf("RemovedKeys():\n%q\n%s/%s:\n%q", RemovedKeys(), goldenDir, goldenRemovedKeys, want)
+	if want := strings.Fields(goldenRead(t, goldenRemovedKeys)); !slices.Equal(removedKeys, want) {
+		t.Errorf("removedKeys:\n%q\n%s/%s:\n%q", removedKeys, goldenDir, goldenRemovedKeys, want)
 	}
 }

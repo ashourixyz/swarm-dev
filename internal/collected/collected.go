@@ -48,18 +48,6 @@ type Report struct {
 	Time time.Time
 }
 
-// Collected reports whether events.tsv's rows show the lead collected name's report written at at:
-// an ok close of name, or a close-when-idle line saying it closed name, at or after at.
-func Collected(name string, at time.Time, rows [][]string) bool {
-	return collected(name, at, rows, false)
-}
-
-// CollectedTried is Collected, but any close of name at or after at counts, a refused one too
-// (report_collected's tried form, which the idle waiter reads).
-func CollectedTried(name string, at time.Time, rows [][]string) bool {
-	return collected(name, at, rows, true)
-}
-
 // Uncollected returns the reports Collected says no to, in the order given.
 func Uncollected(reports []Report, rows [][]string) []Report {
 	var out []Report
@@ -69,25 +57,6 @@ func Uncollected(reports []Report, rows [][]string) []Report {
 		}
 	}
 	return out
-}
-
-// collected is report_collected's awk: a row of name, at or after at as strings compare, that is a
-// close (ok, or any with tried) or a close-when-idle whose outcome starts "closed ".
-func collected(name string, at time.Time, rows [][]string, tried bool) bool {
-	since := at.UTC().Format(timeLayout)
-	for _, row := range rows {
-		if col(row, targetCol) != name || col(row, timeCol) < since {
-			continue
-		}
-		command, outcome := col(row, commandCol), eventsoutcome.Outcome(row)
-		if isClose(command) && (tried || outcome == okOutcome) {
-			return true
-		}
-		if command == closeIdleCommand && strings.HasPrefix(outcome, closedPrefix) {
-			return true
-		}
-	}
-	return false
 }
 
 // isClose matches awk's /^close(:|$)/: the command close, or close:<form>.
@@ -101,4 +70,25 @@ func col(row []string, i int) string {
 		return row[i]
 	}
 	return ""
+}
+
+// Collected reports whether events.tsv's rows show the lead collected name's report written at at:
+// an ok close of name, or a close-when-idle line saying it closed name, at or after at. It is
+// report_collected's awk: a row of name, at or after at as strings compare, that is an ok close or a
+// close-when-idle whose outcome starts "closed ".
+func Collected(name string, at time.Time, rows [][]string) bool {
+	since := at.UTC().Format(timeLayout)
+	for _, row := range rows {
+		if col(row, targetCol) != name || col(row, timeCol) < since {
+			continue
+		}
+		command, outcome := col(row, commandCol), eventsoutcome.Outcome(row)
+		if isClose(command) && outcome == okOutcome {
+			return true
+		}
+		if command == closeIdleCommand && strings.HasPrefix(outcome, closedPrefix) {
+			return true
+		}
+	}
+	return false
 }

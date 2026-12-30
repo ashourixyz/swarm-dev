@@ -35,9 +35,6 @@ const (
 	roleLogNameCol = 2 // agents.tsv's name, its third tab-separated field
 )
 
-// Roles is every role Role gives a story but its kind, which is any kind a story names.
-func Roles() []string { return []string{RoleEscalate, RoleCode, RoleRisky, RoleSonnet} }
-
 // roleAttemptsRE is the attempts: value story_role takes: a non-negative whole number with no leading zero.
 var roleAttemptsRE = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
 
