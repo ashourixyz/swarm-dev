@@ -37,7 +37,7 @@ internal/merge/dropped*.go cmd/swarm/dropped.go	tests/dropped_lines_test.sh test
 # The dropped-lines command and the _dropped-hold entry (cmd/swarm/dropped_cmd.go and dropped_hold.go), which swarm.sh
 # execs and merge's dropped_hold runs: the tests that drive dropped-lines and merge's hold. It
 # comes before the Go module row, which would take them.
-cmd/swarm/dropped_cmd*.go cmd/swarm/dropped_hold*.go	tests/dropped_lines_test.sh tests/dropped_holds_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/merge_base_accept_test.sh tests/merge_test.sh tests/events_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/dropped_cmd*.go cmd/swarm/dropped_hold*.go	tests/dropped_lines_test.sh tests/dropped_holds_test.sh tests/merge_rules_test.sh tests/merge_base_accept_test.sh tests/merge_test.sh tests/events_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The hand-merged holds' case files and inventory: dropped_holds_test.sh reads every case file there.
 tests/dropped_holds_cases/**	tests/dropped_holds_test.sh
 # The review carry and its entry (base_merges_only's Go): review_head_test.sh drives merge --head across a
@@ -384,7 +384,7 @@ internal/merge/pullforward*.go cmd/swarm/pull_forward*.go tests/diff_fixtures_pu
 internal/merge/origin*.go cmd/swarm/origin*.go	tests/dropped_lines_test.sh tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/merge_rules_own_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # net_read's _net-read entry (internal/merge's NetRead), whose netReadTry merge's red base step reads through: the
 # merges that read so.
-cmd/swarm/net_read*.go	tests/merge_rules_gates_test.sh tests/merge_test.sh tests/merge_requeue_test.sh tests/merge_base_update_test.sh tests/dropped_lines_test.sh tests/dropped_holds_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/net_read*.go	tests/merge_test.sh tests/merge_requeue_test.sh tests/merge_base_update_test.sh tests/dropped_lines_test.sh tests/dropped_holds_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # pr_fetch's, remerge_git's and dropped_refs_drop's Go (internal/merge's PRFetch, RemergeGit and DropRefs) and
 # their _pr-fetch, _remerge-git and _refs-drop entries, which bash's three ran: the merge reads that fetch
 # through them (dropped-lines, merge --head's base_merges_only, review --head). It comes before the
