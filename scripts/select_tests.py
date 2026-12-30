@@ -24,7 +24,7 @@
 # scripts/, commands/, hooks/ or docs/, and each Go file, go.mod or go.sum wherever it sits, that no
 # row matches; it exits 1 when there is one.
 # Every mode reads the map and tests/ of the git checkout the current directory is in, and exits 2 on a
-# map that does not parse or lists a test file that is not there.
+# map that does not parse. A test file the map lists that is not there is skipped.
 import functools
 import glob
 import os
@@ -77,10 +77,11 @@ def load_map(root):
             for t in targets:
                 if t not in KEYWORDS and not glob_re(TESTS).match(t):
                     raise MapError(f"{MAP}:{n}: {t} is neither a test file nor one of {KNOWN}")
-                if t not in KEYWORDS and not os.path.isfile(os.path.join(root, t)):
-                    raise MapError(f"{MAP}:{n}: {t} does not exist")
             if len(targets) > 1 and any(t in ALONE for t in targets):
                 raise MapError(f"{MAP}:{n}: all and none stand alone")
+            # A deleted test is skipped, so the PRs of no-more-bash that delete bash tests do not all edit
+            # this map and conflict. A row left with no test selects none: Go tests cover its paths.
+            targets = [t for t in targets if t in KEYWORDS or os.path.isfile(os.path.join(root, t))] or ["none"]
             rows.append((n, [glob_re(g) for g in globs], targets))
     return rows
 

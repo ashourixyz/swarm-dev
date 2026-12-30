@@ -19,7 +19,7 @@
 # .py no function runs, gives full. A Go file under cmd/ selects the Go row's tests, one under internal/merge/
 # or the _poll-cache entry ci_gate_cases_test.sh, merge_asked_test.sh and poll_cache_lock_test.sh beside them. Last,
 # --check-map: it names each unmapped path under bin/, scripts/, commands/, hooks/ and docs/, and each
-# unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test or has a `reach`
+# unmapped Go file, go.mod or go.sum anywhere, skips a test the map lists that is gone, refuses a map with a `reach`
 # row, naming the line, and passes the real repo's ls-files.
 # A helper under tests/ that only a fixture names selects the tests that source the fixture.
 # A test split into parts (x_part<k>_test.sh) selects its parts, and the selector reads each test once a run.
@@ -61,6 +61,7 @@ mkdir -p "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${
 for f in bin/swarm.sh bin/binary.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
   hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
 cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+printf 'gone/one.go\ttests/gone_test.sh tests/names_method_test.sh\ngone/all.go\ttests/gone_test.sh\n' >> "${G}/scripts/test-map.tsv"
 # A stand-in for every test file the real map names, read from the map itself, so a row added to
 # scripts/test-map.tsv needs no edit here. The floors the cases expect come first, in case a row drops one.
 for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${RULES_FLOOR[@]}"; do echo 'echo floor' > "${G}/${t}"; done
@@ -119,6 +120,8 @@ for f in bin/swarm.sh bin/binary.sh; do
 done
 check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
   "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a row's test that is gone is skipped, and the rest are selected" "$(sel "mkdir gone; echo 1 > gone/one.go; ${commit}")" "tests/names_method_test.sh"
+check "a row whose tests are all gone selects none" "$(sel "mkdir gone; echo 1 > gone/all.go; ${commit}" 2>/dev/null)" ""
 check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
 check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
   "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
@@ -678,7 +681,7 @@ check "a change of hundreds of long-named files over the limit still skips and e
 check "a limit that is not a whole number is refused and runs nothing" "$(lim_run small.txt SELECT_TESTS_LOCAL_LIMIT_PCT=half)" \
   "select-tests: SELECT_TESTS_LOCAL_LIMIT_PCT must be a whole number of percent, not 'half'|rc 2|no make"
 
-# --check-map, on a map with no row for any of these, then on one that lists a missing test.
+# --check-map, on a map with no row for any of these, then on one that lists a test that is gone.
 M="${tmp}/map"; mkdir -p "${M}/scripts"; git init -q "${M}"
 printf 'board/**\tnone\n' > "${M}/scripts/test-map.tsv"
 UNMAPPED=(bin/new.sh scripts/new.sh commands/new.md hooks/new.sh docs/new.md cmd/swarm/main.go internal/x/y.go go.mod tools/z.go)
@@ -688,7 +691,7 @@ check "--check-map names each unmapped path under bin, scripts, commands, hooks 
   "$(printf 'select-tests: %s: no row in scripts/test-map.tsv matches it\n' "${UNMAPPED[@]}")|1"
 printf 'docs/**\tnamed tests/gone_test.sh\n' > "${M}/scripts/test-map.tsv"
 out="$(cd "${M}" && bash "${SEL}" --check-map < /dev/null 2>&1)" && rc=0 || rc=$?
-check "a map that lists a missing test is refused" "${out}|${rc}" "select-tests: scripts/test-map.tsv:1: tests/gone_test.sh does not exist|2"
+check "a map that lists a test that is gone still loads" "${out}|${rc}" "|0"
 printf '# a comment\nbin/**\treach\n' > "${M}/scripts/test-map.tsv"
 out="$(cd "${M}" && bash "${SEL}" --check-map < /dev/null 2>&1)" && rc=0 || rc=$?
 check "a map row with reach does not parse, and its line is named" "${out}|${rc}" \

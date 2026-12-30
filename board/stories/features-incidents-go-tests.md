@@ -1,0 +1,44 @@
+---
+kind: code
+status: ready
+epic: bash-tests-reports
+port: true
+depends_on: []
+touches: [tests/features_test.sh, tests/incidents_test.sh, tests/retro_test.sh, tests/retro_reaped_test.sh, tests/recurring_kinds_test.sh, internal/sections/flow_features_test.go, internal/sections/flow_incidents_test.go, cmd/swarm/features_list_test.go, cmd/swarm/wait_incident_test.go, cmd/swarm/retro_test.go, internal/waitagent/agent_test.go:TestAgentTimeout, internal/outcomesjoin/recurring_block_test.go, internal/report/findings_compare_test.go:recurring_kinds_test comment, docs/reference-logs.md:features_test line]
+estimate_lines: 320
+---
+
+# The features, incidents, retro and recurring reports are tested in Go, and their five bash tests are gone
+
+**Scope:**
+
+Five files, 1,134 lines. Cases go to internal/sections and cmd/swarm, with one row in internal/waitagent and one test in internal/outcomesjoin. Each section is a function flow<Name>(in Input) int, tested in process with no program: copy TestFlowRunTimesSkipsAndFails (internal/sections/flow_run_times_test.go:13). args has len(FlowKeys) entries: [0] since, [1] until, [2] epic, [4] events path, [5] findings path. The store is eventsStore over fstest.MapFS (retro_events_test.go:44), whose write methods are nil, so a section that writes panics. outcomes' rows go in as TSV through env[envRows] (flow_reviewers_test.go:34-80). One table per section: input rows, args, the whole expected text.
+
+tests/features_test.sh (305), nothing covered. New internal/sections/flow_features_test.go (flowFeatures, flow_features.go:182; it reads the project's docs/features.tsv and git through in.Repo at :379), lines 1-163 of the bash:
+- uses in the last 30 days per event, role, agent and reviewer; an interrupted event is no use; an event counts by its local day (the UTC-7 edge). Break: use the UTC day.
+- delete? verdicts: stale, unmeasured; landed by a date, a #PR and an epic; an impossible date warns once. Break: 30 to 60 days.
+- --since and --until; the missing-features line; the project's own docs/features.tsv is read, never the plugin's. Break: read the home's.
+- effect:stall and effect:goal, delete? with no effect, and 'no effect named'.
+New cmd/swarm/features_list_test.go, over the real docs/features.tsv, lines 165-305 of the bash: more than 40 rows; each has a metric, a baseline ('unavailable: <why>' or a value), uses of a known form, and a landed date or epic slug; each role: is one internal/policy knows; a metric that names `flow <section>` names a section of bin/sections/flow that runs clean over a small fixture project, and a column it prints for a row landed by one of the epics in the bash's HLD_EPICS (keep the list and the EXEMPT 'lead-woken incidents'). Run flow once, in process. Break: rename a section in one row of features.tsv. Drop the check that HLD_EPICS equals the HLD's list: board/hld/2026-10-28-swarm-dev-0-30-and-0-31.md is gone, so it no longer runs.
+
+tests/incidents_test.sh (461). Covered, delete: the wait-timeout line, none for busy or working (TestAgentTimeout, internal/waitagent/agent_test.go:388); activity= none, test, bg, sign (TestStalledActivity, internal/stall/stalled_test.go:153; TestStallReadsActivity, cmd/swarm/stall_reads_test.go:161); a login incident once per episode (TestLoginIncident, internal/waitagent/rules_test.go:191; TestAgentAuthBeforeResume, agent_test.go:283); close's idle-no-pr and the ladder's lines (TestMovedAgentsTriggers, cmd/swarm/moved_agents_test.go:668; TestMovedAgentsNoSign :997); _agent-fields (TestFieldsRecorded, internal/agentnames/fields_test.go:31; TestRunAgentFields, cmd/swarm/close_records_test.go:97); stall reads (TestStalledReads, stalled_test.go:132; TestStallReadsReads :142 and TestStallReadsRows :209 in stall_reads_test.go; TestMovedWaitStallSigns, moved_wait_test.go:667); stops per epic and false stalls (TestMovedAgentsFlowStops :980; TestFlowIncidentsCountsWhatInterveneAccepts, internal/sections/flow_incidents_test.go:18). Left:
+- flow incidents' text: the per-day table in its window, the kind-and-cause table, the stalled table with '-' for not measured (flow_incidents.go:238-270); add to flow_incidents_test.go. Break: print 0 for '-'.
+- a stall of a builder whose name herdr cut at 32 characters logs the story's whole slug (cmd/swarm/wait.go:319), and login and wait-timeout lines carry role= and slug= (wait.go:522): new cmd/swarm/wait_incident_test.go. Break: log the cut name.
+- herdr's own blocked state gives 'wait-timeout: herdr:blocked' (internal/waitagent/agent.go:304-318): one row in TestAgentTimeout. Break: treat it as herdr:working.
+diff_fixtures_stall_scene.sh and diff_fixtures_sign.sh stay: wait_locks_mixed_test.sh sources them.
+
+tests/retro_test.sh (188) and tests/retro_reaped_test.sh (71). Covered, delete: tags by number, --since's day, an unknown tag, no origin/HEAD, the head lines (TestReads, internal/retro/reads_test.go:366; TestRetroRun, retro_test.go:105; TestRetroRunStops :212); memories (TestRetroNotesAsRecorded, internal/sections/retro_notes_test.go:119); a failing section, and no temp file left (TestRetroCmdRunsTheSections, cmd/swarm/retro_test.go:47; TestRetroRunTempFile, internal/retro/retro_test.go:171); usage (TestRetroCmdUsage, cmd/swarm/retro_test.go:90; TestRetroParseFlags, internal/retro/retro_test.go:28); reaped counts, window, ties, bad bytes (TestRetroEventsAgainstPython, internal/sections/retro_events_test.go:74; TestRetroEventsFailures :125). Gone: 'no gh call', as retro's Input has git only. Left, one test in cmd/swarm/retro_test.go over the real bin/sections/retro: the headings findings, incidents, memories, reaped, recurring in that order, and a reap line after the tag's date counted under ## reaped. Break: drop bin/sections/retro/reaped.
+
+tests/recurring_kinds_test.sh (109). Covered, delete: kinds on 3 PRs in 30 days and each odd row (TestBlockMatchesPython, internal/recurring/recurring_test.go:203; TestDatedFixesMatchPython :162; TestRecurringMatchesPython :187); a check story merged on origin/HEAD (TestBoardGit, git_test.go:91); the blank line before the block (TestReportGivesTheBlockApart, internal/outcomes/report_test.go:168). Left: outcomesjoin's recurringBlock hands CheckStory the board and the real repo, so a merged check story reaches the printed block (internal/outcomesjoin/join.go:357-376): new recurring_block_test.go there, over a small real repo. Break: hand it an empty board.
+
+How. Bash files are deleted only in this PR, with their Go tests in place. Standard library only: go.mod has no testify. Prefer the in-process test named here to one that starts the program. Start each helper's name in a new test file with the file's subject, as other PRs add files to the same package. A stub program is written with writeExecutable (cmd/swarm/main_test.go:59), under ForkLock. A cmd/swarm test that starts the whole program or waits over 1 s goes in a new moved_<subject>_test.go and is named TestMoved<Subject>..., so the merge queue's macOS run skips it; no other test has that prefix (AGENTS.md:553). Breaks are made on a worktree copy with no .git. A bug a move turns up is filed on its own, not fixed here. Leave scripts/test-map.tsv and tests/select_tests_test.sh alone: the selector skips a listed test that is gone (#3173). Line numbers are those of main with #3162 and #3172 in.
+
+Text that names a deleted file: change it outside tests/ to name the Go test, in the lines given. Leave comments in tests/ helpers and fixtures: bash-tools-out and speed-run-out delete those files. The lines: docs/reference-logs.md:910, internal/report/findings_compare_test.go:61.
+
+**Done when:**
+- git ls-files tests/features_test.sh tests/incidents_test.sh tests/retro_test.sh tests/retro_reaped_test.sh tests/recurring_kinds_test.sh prints nothing.
+- git grep -nE '(^|[^a-z_])(features|incidents|retro|retro_reaped|recurring_kinds)_test\.sh' -- ':!board' ':!docs/port-leftovers' ':!scripts/test-map.tsv' ':!tests' ':!*testdata*' prints nothing.
+- go test -count=1 -v -run 'FlowFeatures|FlowIncidents|FeaturesList|WaitIncident|AgentTimeout|RetroCmd|RecurringBlock' ./internal/sections ./cmd/swarm ./internal/waitagent ./internal/outcomesjoin passes and lists each new test.
+- The PR body has one row for each moved case and each wiring test (the breaks above, one for each bullet at least): the break in the product code, and the FAIL lines of the bash test and of the Go test under that same break.
+- The PR body lists each covered case of each bash file, one row a case, with the Go test that holds it (name and file:line), and each case with nothing left to check, with the grep that shows it.
+- The PR body gives each new test's own seconds (go test -v), and the times of the go-checks-shard and go-checks-main jobs on this PR's head beside main's last run. No package's tests pass 5 min in one of them.
