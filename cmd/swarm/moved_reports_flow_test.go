@@ -119,7 +119,10 @@ func TestMovedReportsFlowThroughput(t *testing.T) {
 		_, out := movedReportsRun(t, p, movedReportsEnv(t, root, "SWARM_FLOW_SECTIONS=throughput"), append([]string{"flow"}, args...)...)
 		return append(strings.Split(movedReportsFlowSection(out, "throughput"), "\n"), "", "", "", "", "", "")
 	}
-	_, whole := movedReportsRun(t, p, movedReportsEnv(t, root), "flow")
+	code, whole := movedReportsRun(t, p, movedReportsEnv(t, root), "flow")
+	if code != 0 || strings.Contains(whole, "\nerror: ") {
+		t.Errorf("flow with every section: exit %d; want 0 and no error: line, in:\n%s", code, whole)
+	}
 	movedReportsIs(t, "per epic builders at once, stories per chain, review waits and stacked starts", movedReportsFlowSection(whole, "throughput"),
 		movedReportsFlowHead+"\ne1\t4\t1.33\t2\t4\t2\t2.0\t20\t\t3"+e2+"\ne3\t2\t0.67\t1\t1\t1\t1.0\t10\t\t0\ne4\t2\t1.01\t2\t2\t1\t2.0\t\t\t0\nall\t9\t0.97\t2\t8\t2\t4.0\t15\t50\t3")
 	until := rows("--until", "2026-10-02")

@@ -147,8 +147,8 @@ func TestWriteKeepsPythonMode(t *testing.T) {
 
 // If was_easy stops checking any part of rule 1 (one build, at most one findings round, no rework, a
 // diff under EasyMaxLines lines), or stops giving nil where only an unknown rework or diff could
-// decide it, this goes red. tests/dataset_test.sh has no story that its rounds alone decide, so this
-// is the check that catches the rounds part going. The answers are dataset.py's was_easy's.
+// decide it, this goes red. No case under testdata/records has a story that its rounds alone decide, so
+// this is the check that catches the rounds part going. The answers are dataset.py's was_easy's.
 func TestWasEasyRule(t *testing.T) {
 	lines := func(n int) *int { return &n }
 	for _, c := range []struct {
