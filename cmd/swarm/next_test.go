@@ -187,12 +187,13 @@ func TestNextOriginTagsWiring(t *testing.T) {
 }
 
 // If next's step stops reading the lead's holds from events.tsv, the held case names story s, and if it
-// misses the release, the released case names none: either way this goes red.
+// misses the release, the released case names none: either way this goes red. So does next with no
+// lead-hold: line for s while the hold stands, or with one after its release.
 func TestNextStepLeadHold(t *testing.T) {
 	held := "2026-12-14T09:00:00Z\thold\ts\tlead\tlead (the user's call)\n"
-	for _, tc := range []struct{ name, events, want string }{
-		{"held", held, "gate"},
-		{"released", held + "2026-12-14T10:00:00Z\thold\ts\tlead\treleased\n", "story s"},
+	for _, tc := range []struct{ name, events, want, line string }{
+		{"held", held, "gate", "lead-hold: s (the user's call): "},
+		{"released", held + "2026-12-14T10:00:00Z\thold\ts\tlead\treleased\n", "story s", ""},
 	} {
 		root := t.TempDir()
 		nextTestWrite(t, filepath.Join(root, "docs", "stories", "s.md"), "---\nstatus: ready\nkind: code\n---\n\n# s\n")
@@ -210,5 +211,27 @@ func TestNextStepLeadHold(t *testing.T) {
 		if err != nil || len(res.Lines) == 0 || res.Lines[0] != tc.want {
 			t.Errorf("%s: step %q, error %v; want %q", tc.name, res.Lines, err, tc.want)
 		}
+		if got := strings.Join(w.holdLines(), "\n"); !strings.HasPrefix(got, tc.line) || (got == "") != (tc.line == "") {
+			t.Errorf("%s: next's lead-hold lines %q; want them to start %q", tc.name, got, tc.line)
+		}
+	}
+}
+
+// If next's step stops reading that story s is escalated, or the impossible block its builder left, this
+// goes red: the step is s's, and says its builder called its Done when impossible.
+func TestNextStepReadsTheImpossibleBlock(t *testing.T) {
+	root := t.TempDir()
+	nextTestWrite(t, filepath.Join(root, "docs", "stories", "s.md"), "---\nstatus: ready\nkind: lead\nescalated_from: code\n---\n\n# s\n")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "escalated", "s"), "# s\n**Impossible.** It cannot be done.\n")
+	c := &call{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard, store: store.Files{},
+		frame: frame{project: root, board: filepath.Join(root, "docs"), eventsLog: filepath.Join(root, ".swarm", "events.tsv")}}
+	w, err := newNextWire(c, nextMode{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := next.Step(w.stepDeps())
+	got := strings.Join(res.Lines, "\n")
+	if err != nil || !strings.HasPrefix(got, "escalated s\n") || !strings.Contains(got, "called its Done when impossible") {
+		t.Errorf("step %q, error %v; want s escalated as impossible", got, err)
 	}
 }

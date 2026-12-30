@@ -323,6 +323,24 @@ func TestCloseTabLiveReasons(t *testing.T) {
 	}
 }
 
+// If CloseTabs decided a tab on lists read before it read the tab's id, an agent that starts in the tab
+// in between would be closed with it: this goes red. The late agent, working, keeps tab ce.
+func TestCloseTabsKeepsALateStart(t *testing.T) {
+	f := newTabsFake(t)
+	d := f.deps()
+	ids := d.TabIDs
+	d.TabIDs = func(rec string) ([]string, error) {
+		f.panes = `{"result":{"panes":[{"pane_id":"w:p90","tab_id":"w:t7"},{"pane_id":"w:p91","tab_id":"w:t7"},{"pane_id":"w:p93","tab_id":"w:t7"}]}}`
+		f.agents = tabsAgents(tabsAgent{tabsTestOwn, "idle", "conduct-ce"}, tabsAgent{tabsTestPane, "idle", "cb1"}, tabsAgent{"w:p93", "working", "worker"})
+		return ids(rec)
+	}
+	d.PaneList = func() ([]byte, error) { return []byte(f.panes), nil }
+	d.AgentList = func() ([]byte, error) { return []byte(f.agents), nil }
+	NewLists(d).CloseTabs("ce", tabsTestOwn, false)
+	tabsEq(t, keptLine("worker", "working"), f.out.String())
+	tabsEmpty(t, f.closed, "a tab an agent has just started in is not closed")
+}
+
 // A kept agent that is this project's is put in the record with its herdr name, "-" given as none;
 // one that is not is said to stay unrecorded. If the kept agent's name or the stray line were wrong,
 // or a kept tab went on to close, this goes red.
