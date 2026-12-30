@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
+	"github.com/redscaresu/swarm-dev/internal/listfile"
 )
 
 // event is one events.tsv line: its time, command, target and outcome (with no key=value tail), and
@@ -87,17 +88,9 @@ func digits(s string) bool {
 }
 
 // UnionFile reports whether path is one of the append-only list files swarm.sh merge keeps both sides
-// of in a conflict. It is the same set as internal/listfile's, which merge's Union (internal/merge) reads.
+// of in a conflict. It asks internal/listfile, as merge's Union (internal/merge) does.
 func UnionFile(path string) bool {
-	if strings.HasPrefix(path, "docs/port/") {
-		rest := strings.TrimPrefix(path, "docs/port/")
-		return !strings.Contains(rest, "/") && strings.HasSuffix(rest, ".tsv")
-	}
-	switch path {
-	case "tests/speed_list.txt", "scripts/test-map.tsv":
-		return true
-	}
-	return false
+	return listfile.Is(path)
 }
 
 // clashHold is one hold of a ready story on a clash, from its first hold line to the story's build.

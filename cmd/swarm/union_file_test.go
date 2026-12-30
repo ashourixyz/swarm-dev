@@ -11,8 +11,9 @@ import (
 // keep both sides of a code conflict), or starts printing or writing, a row goes red.
 func TestUnionFileAnswers(t *testing.T) {
 	for path, want := range map[string]int{
-		"docs/port/names.tsv": 0, "tests/speed_list.txt": 0, "scripts/test-map.tsv": 0,
+		"docs/port/names.tsv": 0, "scripts/test-map.tsv": 0,
 		"docs/port/x/a.tsv": unionFileNo, "bin/y.sh": unionFileNo, "tests/other_list.txt": unionFileNo,
+		"tests/speed_list.txt": unionFileNo,
 	} {
 		got := runFixture(t, handoff(), "", "_union-file", path)
 		if got.code != want || got.stdout != "" || got.stderr != "" || len(got.writes) != 0 {
@@ -48,7 +49,7 @@ func TestUnionAndClashFollowOneSet(t *testing.T) {
 		clash bool
 	}{
 		{"x/new_list.txt", 0, false},
-		{"tests/speed_list.txt", unionFileNo, true},
+		{"scripts/test-map.tsv", unionFileNo, true},
 	} {
 		if got := runFixture(t, handoff(), "", "_union-file", c.file); got.code != c.union {
 			t.Errorf("with Set changed, _union-file %s exits %d, want %d", c.file, got.code, c.union)

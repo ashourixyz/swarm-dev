@@ -101,7 +101,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
 - One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same part, or a part and a longer one that starts with its words (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
-- Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+- Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, or `scripts/test-map.tsv`.
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
@@ -110,8 +110,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   Its story carries `loop: true` beside `fix: true`, so `swarm.sh next` names the patch at once, where other fixes wait for `patch_batch` of them; `TestPatchHoldBatch` in `internal/next/patch_hold_test.go` holds it.
   The release moves `prerelease`, so the machine on `swarm-dev@swarm-dev-pre` gets the fix at once.
   Every other machine follows `stable`, which the lead moves when the stage ends.
-- Before each port patch's bump, the lead dispatches `speed.yml` once, with `base` set to the tag `prerelease` is on, and reads the result.
-  After the patch it watches the first merges on `prerelease` before it cuts the next patch.
+- After each port patch, the lead watches the first merges on `prerelease` before it cuts the next patch.
   Groups may build at the same time; the checkpoint holds only the next release.
 - To freeze merges for a release, the lead writes `.swarm/release-freeze` (`<version> <time>`) with the Write tool, and deletes it once the release has merged: while it is there, every `swarm.sh merge` but `--release` refuses ([the freeze](docs/reference-merging.md#merging)).
 - A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
@@ -229,7 +228,7 @@ If you see this, do that. Each entry is as the code stands at the base of this P
 - **"API rate limit exceeded" (HTTP 403):** wait for the reset time `gh api rate_limit` names. If REST is spent, use the GraphQL budget for a PR create. The `gh-limit-backoff` and `gh-graphql-polls` stories slow and move the polls.
 - **"Your computer went to sleep mid-response":** resume the agent with `swarm.sh tell <agent> resume <file>`. The `sleep-resume` story makes `wait --lead` do it.
 - **`swarm.sh merge` refuses with "the read failed on the network after 3 tries":** run `swarm.sh merge <url>` again. Merge already retried the read 3 times and never calls the head red on a network failure.
-- **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`):** do nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself, with or without a merge queue. After `not resolved:`, pull, merge origin/main into the branch, keep both sides of the list, push.
+- **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `scripts/test-map.tsv`):** do nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself, with or without a merge queue. After `not resolved:`, pull, merge origin/main into the branch, keep both sides of the list, push.
 - **The guard refuses a merge as "joined to another command" or "written to a file":** run `swarm.sh merge <url>` alone in its Bash call. Write text that quotes a merge with the Write tool and pass it with `--body-file`.
 
 For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-to-do).
@@ -348,25 +347,6 @@ On a slow machine, where the binary times a process start at over 0.5 s, `make t
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
 Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.
 When a test starts a make test of the same tree while the run that built the binary is still going, that make test reuses the binary and builds nothing.
-
-The `speed` job (`.github/workflows/speed.yml`) runs on each PR that is not board-only.
-It times only a PR that changes code it runs: a path under `bin/`, `cmd/`, `internal/` or `hooks/`, `go.mod`, `go.sum`, `tests/speed_run.sh`, `tests/speed_list.txt`, a `tests/diff_fixtures_*.sh` file, `scripts/speed-paths.sh` or `speed.yml` itself.
-`scripts/speed-paths.sh` decides it from the paths `scripts/board-only.sh` would read, and the job skips the timing and passes on any other PR.
-A run by hand, and a PR whose paths cannot be read, are timed in full.
-It installs strace, then runs `tests/speed_run.sh --require-count` with the PR's base as tree a and the PR's merge commit as tree b.
-It runs as four `speed-shard` jobs, each timing every fourth command of `tests/speed_list.txt` through `tests/speed_run.sh`'s `SHARD=i/N`, and a final job named `speed` that fails when any shard did.
-So a run by hand, which times every command, finishes well inside each shard's 45-minute limit.
-The merge commit is the head merged into the base, which GitHub checks out, so the run measures only the PR's own change.
-Tree a is where the merge commit meets the base branch, since the event's `base.sha` stays where the branch was when the PR opened.
-Each shard's log has one row for each of its commands, with each tree's median wall time and process starts.
-It fails a command the merge commit runs slower than the base by more than 20% and at least 100 ms, and a run where strace cannot count.
-It also fails a command whose merge-commit run starts more processes than the base's by more than 15% and at least 50 (MORE-STARTS), which catches a reader that starts one process per story on `tests/diff_fixtures_large_board.sh`'s 150-story board, where the wall-time margin misses it.
-A self-check step in the first shard then times a copy of the merge commit with one extra exec (`/usr/bin/true` after `bin/swarm.sh`'s shebang) on the `usage` command.
-It fails unless the copy counts exactly one more process start than the merge commit.
-A run by hand (`workflow_dispatch`) takes a `base` ref, such as a tag, to time the dispatched ref against.
-It is not a required check, but `swarm.sh merge` waits for it like every other pull_request workflow, and a red run holds the merge.
-A port epic adds each command it ports to `tests/speed_list.txt`, one fixture name to a line.
-Each name needs a fixture `fx_<name>` in a `tests/diff_fixtures_<area>.sh` file, or the run is red.
 
 Development rules for anyone, agent or person, working in this repository:
 
