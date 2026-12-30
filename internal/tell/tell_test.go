@@ -95,8 +95,8 @@ func (f *tellFake) tell(slug, kind string) Result {
 	return Tell(f.deps(), Request{Slug: slug, Kind: kind, File: f.file})
 }
 
-// Each state tell_state can read, and how tell_agent ended on it in tests/tell_blocked_test.sh and
-// tell_queue_test.sh: sent, queued, or refused with its state= field and die text. A refusal that lost
+// Each state tell_state can read, and how tell_agent ended on it in cmd/swarm's TestMovedTellByStateAndPane
+// and tests/tell_queue_test.sh: sent, queued, or refused with its state= field and die text. A refusal that lost
 // its state= field, or a state read as another, goes red here.
 func TestTellByState(t *testing.T) {
 	look := " (herdr agent read b1) before telling it"

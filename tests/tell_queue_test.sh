@@ -25,7 +25,7 @@
 # name a new pane holds, is sent to no pane: it is dropped, and wait --lead prints a tell undelivered:
 # line for the lead, again for a later drop of its kind. A queued delivery goes to the pane its check
 # read (TELL_PANE), not to a new pane that took the name before it prompts (${ROOT}/movepane).
-# tell_queue_reach_test.sh holds the rest of its cases. herdr and claude are stubs on PATH
+# cmd/swarm/moved_tell_test.go holds the rest of its cases. herdr and claude are stubs on PATH
 # (tell_queue_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # tell_queue_fixture.sh runs SWARM, and sets QUEUED, LOG and the rest
 set -euo pipefail

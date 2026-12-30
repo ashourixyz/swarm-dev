@@ -12,10 +12,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/prompt"
 )
 
-// deliverRefused is deliver_prompt's die on herdr's agent_blocked with nothing sent, as tests/tell_blocked_test.sh's REFUSED.
+// deliverRefused is deliver_prompt's die on herdr's agent_blocked with nothing sent (cmd/swarm's TestMovedTellByStateAndPane).
 const deliverRefused = "b1: herdr did not send it the brief: it is blocked on a question (agent_blocked); answer it, see herdr agent read b1"
 
-// The resume command and agents.tsv lines tell_blocked_test.sh writes.
+// The resume command and agents.tsv lines of a session with one.
 var deliverArgv = []string{"python3", "-I", "/r/sb.py", "claude", "--resume", "sb", "--model", "opus"}
 
 const (
@@ -23,7 +23,7 @@ const (
 	deliverNone   = "2026-10-27\tcode\tb1\tclaude\topus\thigh\t-\n"
 )
 
-// deliverHerdr is tell_blocked_test.sh's herdr stub as a fake: it refuses a prompt as agent_blocked
+// deliverHerdr is a fake herdr: it refuses a prompt as agent_blocked
 // while live is blocked, takes a report only when its seq is above lastseq (and an idle one makes it
 // idle), and with raise its pane read also takes a blocked report stamped as it ends. Its clock ticks
 // once on each read of it.

@@ -8,7 +8,7 @@
 # review-agent line that could not reach anyone is no tell, and tells on 2026-09-30 and 2026-10-02
 # are outside a one-day window. A findings tell herdr sent but did not see taken up counts as
 # delivered, on its own fixture. TZ is UTC. Then end to end: a real swarm.sh tell, herdr and claude
-# stubbed as in tell_blocked_test.sh, refused for b1 on a status herdr gives (herdr:half_asleep) and
+# stubbed, refused for b1 on a status herdr gives (herdr:half_asleep) and
 # twice for ghost, which herdr does not list (none), shows under those states.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
