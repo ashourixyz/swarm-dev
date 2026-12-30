@@ -57,17 +57,21 @@ func (r *testRepo) write(subject string, files ...string) {
 	r.git("commit", "-q", "--allow-empty", "-m", subject)
 }
 
-// drop deletes board/stories/<slug>.md and commits it as subject.
-func (r *testRepo) drop(slug, subject string) {
+// drop deletes board/stories/<slug>.md and commits it as subject, with each file of files written as
+// write does.
+func (r *testRepo) drop(slug, subject string, files ...string) {
 	r.t.Helper()
 	r.git("rm", "-q", "board/stories/"+slug+".md")
-	r.git("commit", "-q", "-m", subject)
+	r.write(subject, files...)
 }
 
-// rows runs Rows over the repo's board, with no events.tsv, and gives each row's line.
-func (r *testRepo) rows() []string {
+// noEvents is the events.tsv path of a project with none.
+const noEvents = "/nonexistent/events.tsv"
+
+// rows runs Rows over the repo's board and the events.tsv at events, and gives each row's line.
+func (r *testRepo) rows(events string) []string {
 	r.t.Helper()
-	got, err := Rows(git.Repo{}, store.Files{}, Input{Board: r.dir + "/board", Prefix: "board/", Ref: "HEAD", Events: r.dir + "/none"})
+	got, err := Rows(git.Repo{}, store.Files{}, Input{Board: r.dir + "/board", Prefix: "board/", Ref: "HEAD", Events: events})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -91,8 +95,74 @@ func TestSlugCountsOnce(t *testing.T) {
 	r.drop("s", "Merge pull request #1 from o/story/s")
 	r.write("Add s again", "board/stories/s.md", story("e-new"))
 	r.drop("s", "Merge pull request #2 from o/story/s")
-	if got, want := r.rows(), []string{"story\te-new\t-\t-"}; !slices.Equal(got, want) {
+	if got, want := r.rows(noEvents), []string{"story\te-new\t-\t-"}; !slices.Equal(got, want) {
 		t.Errorf("rows = %q, want %q", got, want)
+	}
+}
+
+// finishedCase is one deleted story of TestRowsCountsAStory: its file's front-matter lines past epic:, the
+// subject of the commit that deletes it, the files that commit also writes, and whether the story counts.
+type finishedCase struct {
+	name, lines, subject string
+	files                []string
+	want                 bool
+}
+
+// If Rows counted a commit that changes only the board's own files or a root note as the story's own work,
+// missed work beside them, counted a bookkeeping commit's code, read a failed finish or a finish with a
+// k=v tail wrong, or left the deleted file's status or prs unread, its case goes red. Each case is an epic
+// of its own, so its row names it.
+func TestRowsCountsAStory(t *testing.T) {
+	cases := []finishedCase{
+		{name: "code", subject: "Ship the code", files: []string{"src/a", "2"}, want: true},
+		{name: "beside-the-board", subject: "Ship the runbook", files: []string{"board/operations.md", "# Ops"}, want: true},
+		{name: "readme-bak", subject: "Ship the backup", files: []string{"board/README.md.bak", "old"}, want: true},
+		{name: "hld-alone", subject: "Edit the plan", files: []string{"board/hld/plan.md", "more"}},
+		{name: "obsidian-alone", subject: "Tidy the vault", files: []string{"board/.obsidian/app.json", "{}"}},
+		{name: "root-note-alone", subject: "Note the status", files: []string{"STATUS.md", "ok"}},
+		{name: "board-branch-code", subject: "Merge pull request #1 from o/board/x", files: []string{"src/a", "3"}},
+		{name: "close-branch-code", subject: "Merge pull request #2 from o/close/x", files: []string{"src/a", "4"}},
+		{name: "epic-branch-code", subject: "Merge pull request #3 from o/epic/x", files: []string{"src/a", "5"}},
+		{name: "finish-ok", subject: "Merge pull request #4 from o/board/y", files: []string{"src/a", "6"}, want: true},
+		{name: "finish-ok-tail", subject: "board: tidy", want: true},
+		{name: "finish-failed", subject: "Merge pull request #5 from o/board/z", files: []string{"src/a", "7"}},
+		{name: "finish-failed-tail", subject: "board: tidy"},
+		{name: "reconcile-finished", subject: "Merge pull request #6 from o/epic/y", files: []string{"src/a", "8"}, want: true},
+		{name: "reconcile-finished-tail", subject: "board: tidy", want: true},
+		{name: "status-done", lines: "status: done", subject: "Drop the done story", want: true},
+		{name: "status-review", lines: "status: review", subject: "Drop the story in review", want: true},
+		{name: "listed-prs", lines: "status: ready\nprs: [https://github.com/o/r/pull/1]", subject: "Drop the story with a PR", want: true},
+		{name: "re-scope", lines: "status: ready", subject: "Merge pull request #7 from o/board/rescope"},
+		{name: "added-again", subject: "Merge pull request #8 from o/story/added-again"},
+	}
+	events := filepath.Join(t.TempDir(), "events.tsv")
+	var lines strings.Builder
+	for _, e := range [][3]string{
+		{"finish", "finish-ok", "ok"}, {"finish", "finish-ok-tail", "ok ~~ k=v"},
+		{"finish", "finish-failed", "failed (exit 1)"}, {"finish", "finish-failed-tail", "failed (exit 1) ~~ k=v"},
+		{"reconcile", "reconcile-finished", "ok (finished by its PR)"}, {"reconcile", "reconcile-finished-tail", "ok (finished by its PR) ~~ k=v"},
+	} {
+		lines.WriteString("2026-12-01T00:00:00Z\t" + e[0] + "\t" + e[1] + "\t-\t" + e[2] + "\n")
+	}
+	if err := os.WriteFile(events, []byte(lines.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := newRepo(t)
+	seed := []string{"board/README.md", "# board\n", "src/a", "1"}
+	for _, c := range cases {
+		seed = append(seed, "board/stories/"+c.name+".md", story("e-"+c.name, c.lines))
+	}
+	r.write("seed", seed...)
+	for _, c := range cases {
+		r.drop(c.name, c.subject, c.files...)
+	}
+	r.write("Add it again", "board/stories/added-again.md", story("e-added-again", "status: done"))
+	got := r.rows(events)
+	for _, c := range cases {
+		row := "story\te-" + c.name + "\t-\t-"
+		if slices.Contains(got, row) != c.want {
+			t.Errorf("%s: counted %v, want %v", c.name, !c.want, c.want)
+		}
 	}
 }
 
@@ -109,7 +179,7 @@ func TestFrontMatterRule(t *testing.T) {
 		r.drop(s, "Merge pull request #1 from o/story/"+s)
 	}
 	want := []string{"story\te-spaced\t-\te-y", "story\te-empty\t-\t-", "story\te-crlf\tlead\t-"}
-	if got := r.rows(); !slices.Equal(got, want) {
+	if got := r.rows(noEvents); !slices.Equal(got, want) {
 		t.Errorf("rows = %q, want %q", got, want)
 	}
 }
