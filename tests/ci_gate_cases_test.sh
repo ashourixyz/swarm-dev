@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 # ci_gate_cases_test.sh — each mode of ci_gate over recorded gh answers, on the binary's `_ci-gate`
 # entry ($SWARMDEV_BIN, which make test builds). A case passes when its stdout, stderr, exit code and gh
-# calls, in order, are its wants. tests/diff_fixtures_ci_gate.sh's ci_gate_cases_<i>_body fixtures run
-# this file on a tree's binary, so a run of the fixtures runs every case too.
-#
-# With --share <i>/<N>, it runs only the case files at positions i, i+N, i+2N, ... of the sorted list,
-# so N runs of i = 1..N run each file once: tests/diff_fixtures_ci_gate.sh's six ci_gate_cases_<i>_body
-# fixtures run it so, each a share of the cases. The self-check runs every time.
+# calls, in order, are its wants.
 #
 # One file per mode, tests/ci_gate_cases/<mode>.cases, and one for each mode in MODES: a mode with no
 # case file, and a case file for no mode in MODES, fail. queue-main, which internal/merge's own tests
@@ -48,16 +43,6 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The modes a case file must cover, one file each: every mode the Python ci_gate had, which the binary
 # runs now.
 MODES="admin age base behind files files-status fixed head main merged poll pushed queue queued required stop"
-SHARE_RE='^([1-9][0-9]*)/([1-9][0-9]*)$'
-share=1 shares=1
-if [[ "${1:-}" == --share ]]; then
-  if ! [[ "${2:-}" =~ ${SHARE_RE} ]] || (( BASH_REMATCH[1] > BASH_REMATCH[2] )); then
-    echo "FAIL --share takes <i>/<N>, with 1 <= i <= N, not '${2:-}'"; exit 1
-  fi
-  share="${BASH_REMATCH[1]}" shares="${BASH_REMATCH[2]}"
-elif [[ $# -gt 0 ]]; then
-  echo "FAIL ci_gate_cases_test.sh takes no argument but --share <i>/<N>, not '$1'"; exit 1
-fi
 # Under TMPDIR by a tmp. template, which macOS's bare mktemp -d ignores, and each case's folder numbered,
 # so a path a case prints is the same on every run and platform but for the tmp. suffix.
 ROOT="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "mktemp -d failed" >&2; exit 1; }
@@ -313,11 +298,8 @@ cases=0
 for mode in ${MODES}; do
   [[ -f "${REPO}/tests/ci_gate_cases/${mode}.cases" ]] || fail "the ${mode} mode has no case file, tests/ci_gate_cases/${mode}.cases"
 done
-at=0
 for f in "${REPO}"/tests/ci_gate_cases/*.cases; do
   [[ -f "${f}" ]] || continue
-  at=$((at + 1))
-  (( (at - 1) % shares == share - 1 )) || continue
   mode="${f##*/}"; mode="${mode%.cases}"
   [[ " ${MODES} " == *" ${mode} "* ]] || { fail "${f#"${REPO}/"} is for no mode in MODES"; continue; }
   run_file "${f}" "${f#"${REPO}/"}" binary
