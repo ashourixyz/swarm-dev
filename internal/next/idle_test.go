@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -265,4 +266,110 @@ func idleTestLinesOf(t *testing.T, name string) []string {
 func idleTestFileLines(name string) []string {
 	b, _ := os.ReadFile(filepath.Join(idleTestDir, name))
 	return strings.Fields(string(b))
+}
+
+// The epic of idleTestLead's project, and what next says of it when its plan's lead is done with two
+// stories and when nothing says so.
+const (
+	idleTestLeadEpic  = "e"
+	idleTestLeadTwo   = "has a plan whose lead is done with 2 stories, and its reviewers come next"
+	idleTestLeadPlain = `{"stories":[{"slug":"a"},{"slug":"b"}]}`
+)
+
+// idleTestLeadCase is one state of a stopped plan's outputs: each file under .swarm/e/ with its text, those
+// in old last changed before the epic's file, and lead, PlanLead's words ("" for none).
+type idleTestLeadCase struct {
+	name  string
+	files map[string]string
+	old   []string
+	lead  string
+}
+
+// idleTestLeadCases is each case the idle line and the step's why are checked on.
+func idleTestLeadCases() []idleTestLeadCase {
+	with := func(name, text string) map[string]string {
+		return map[string]string{"lead.json": idleTestLeadPlain, name: text}
+	}
+	return []idleTestLeadCase{
+		{name: "no plan's file"},
+		{name: "a fresh lead.json", files: map[string]string{"lead.json": idleTestLeadPlain}, lead: idleTestLeadTwo},
+		{name: "one story", files: map[string]string{"lead.json": `{"stories":[{"slug":"a"}]}`},
+			lead: "has a plan whose lead is done with 1 story, and its reviewers come next"},
+		{name: "no stories", files: map[string]string{"lead.json": `{"stories":[]}`},
+			lead: "has a plan whose lead is done with no stories, and its reviewers come next"},
+		{name: "a stale lead.json", files: map[string]string{"lead.json": idleTestLeadPlain}, old: []string{"lead.json"}},
+		{name: "a lead.json that does not parse", files: map[string]string{"lead.json": `{"stories":[`}},
+		{name: "a lead.json with no stories list", files: map[string]string{"lead.json": `{}`}},
+		{name: "only the lead's .partial", files: map[string]string{"lead.json.partial": idleTestLeadPlain}},
+		{name: "codex's file beside it", files: with("codex.json", "{}")},
+		{name: "the critic's file beside it", files: with("critic.json", "{}")},
+		{name: "a skeptic's file beside it", files: with("skeptic-a.json", "{}")},
+		{name: "a skeptic's .partial beside it", files: with("skeptic-a.json.partial", "{}"), lead: idleTestLeadTwo},
+		{name: "an old plan's critic beside it", files: with("critic.json", "{}"), old: []string{"critic.json"}, lead: idleTestLeadTwo},
+	}
+}
+
+// idleTestLead writes c's project, a board whose one item is the active epic e, and gives its IdleDeps.
+func idleTestLead(t *testing.T, c idleTestLeadCase) IdleDeps {
+	t.Helper()
+	root := t.TempDir()
+	board := filepath.Join(root, readyTestBoard)
+	epic := time.Now().Add(-time.Hour)
+	write := func(file, text string, at time.Time) {
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(file, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(board, readyEpics, idleTestLeadEpic+readySuffix), "---\nstatus: active\n---\n", epic)
+	for name, text := range c.files {
+		at := epic.Add(time.Minute)
+		if slices.Contains(c.old, name) {
+			at = epic.Add(-time.Minute)
+		}
+		write(filepath.Join(root, ".swarm", idleTestLeadEpic, name), text, at)
+	}
+	return idleTestDeps(root, board, func() ([]string, error) { return nil, nil })
+}
+
+// If next's idle line said a plan never ran once its lead is done, or said the lead is done on an old
+// plan's lead.json, on one that does not parse or beside a reviewer's own answer, a case goes red. So it
+// does if an old reviewer's file or a .partial hid that the reviewers come next.
+func TestIdlePlanLead(t *testing.T) {
+	for _, c := range idleTestLeadCases() {
+		why := c.lead
+		if why == "" {
+			why = "has no plan running"
+		}
+		want := []string{"idle: epic e " + why + ", exit: /swarm-dev:plan-epic e"}
+		if got, err := idleTestLead(t, c).IdleEpicLines(""); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: got %q, error %v; want %q", c.name, got, err, want)
+		}
+	}
+}
+
+// If PlanLead said the reviewers come next while an agent of the plan still has its pane, or its board PR
+// is open, next's step would send the lead to start them twice: this goes red.
+func TestIdlePlanLeadRunning(t *testing.T) {
+	c := idleTestLeadCase{files: map[string]string{"lead.json": idleTestLeadPlain}}
+	d := idleTestLead(t, c)
+	if got := d.PlanLead(idleTestLeadEpic); got != idleTestLeadTwo {
+		t.Errorf("no plan running: %q, want %q", got, idleTestLeadTwo)
+	}
+	d.HasRecords = func(label string) bool { return label == idleScopeRecord+idleTestLeadEpic }
+	if got := d.PlanLead(idleTestLeadEpic); got != "" {
+		t.Errorf("with a scope-e record: %q, want none", got)
+	}
+	d = idleTestLead(t, c)
+	if err := os.MkdirAll(d.WorktreeFor(d.Project, idleScopeWorktree+idleTestLeadEpic), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.PlanLead(idleTestLeadEpic); got != "" {
+		t.Errorf("with the plan's board PR open: %q, want none", got)
+	}
 }

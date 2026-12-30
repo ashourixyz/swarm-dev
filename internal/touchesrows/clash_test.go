@@ -15,7 +15,7 @@ func TestOverlapSkipsListFiles(t *testing.T) {
 		{"one port list, the same part", Entry{File: "docs/port/names.tsv", Part: "row x"}, Entry{File: "docs/port/names.tsv", Part: "row x"}, false},
 		{"one port list, both bare", Entry{File: "docs/port/names.tsv"}, Entry{File: "docs/port/names.tsv"}, false},
 		{"speed_list.txt, the same line", Entry{File: "tests/speed_list.txt", Part: "fx_a line"}, Entry{File: "tests/speed_list.txt", Part: "fx_a line"}, false},
-		{"nopy_list.txt, both bare", Entry{File: "tests/nopy_list.txt"}, Entry{File: "tests/nopy_list.txt"}, false},
+		{"speed_list.txt, both bare", Entry{File: "tests/speed_list.txt"}, Entry{File: "tests/speed_list.txt"}, false},
 		{"test-map.tsv, the same row", Entry{File: "scripts/test-map.tsv", Part: "x row"}, Entry{File: "scripts/test-map.tsv", Part: "x row"}, false},
 		{"a list file in another repo", Entry{Repo: "r", File: "docs/port/locks.tsv"}, Entry{Repo: "r", File: "docs/port/locks.tsv"}, false},
 		{"a .tsv below docs/port/ is no list file", Entry{File: "docs/port/x/a.tsv"}, Entry{File: "docs/port/x/a.tsv"}, true},

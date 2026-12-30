@@ -199,7 +199,7 @@ func passLoad(t *testing.T, name string) passCase {
 }
 
 // The cases of tests/diff_fixtures_resend.sh, as the bash pass ran them: each testdata/pass file was
-// recorded once, at main d1e181a0a, with `tests/diff_run.sh --keep <dir> <tree> <tree> <fixture>...`,
+// recorded once, at main d1e181a0a, by the comparison run of the bash and the Go, since deleted,
 // and holds the pane calls, the resent file, the resend lines and the markers that run left. The
 // recording's <time> and <pid> masks stand for the fixture's delivery time and the wait's pid.
 func TestPassRecorded(t *testing.T) {

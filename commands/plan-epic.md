@@ -34,6 +34,8 @@ again. A pane still working is left open, and your report names it. Once every p
 before the board PR opens, `swarm.sh next` offers `plan-epic $1`, either as its step or as the line
 `idle: epic $1 has no plan running, exit: /swarm-dev:plan-epic $1`, and `swarm.sh wait --lead` can
 print that line. Either one is this run waiting for the user's approval, not a plan to start again.
+Once the lead is closed and before a reviewer has written its file, the line is `idle: epic $1 has a plan whose lead is done with <n> stories, and its reviewers come next, exit: /swarm-dev:plan-epic $1`, and the step's why says the same.
+That one waits on nobody: start step 3's reviewers.
 
 **An expired login.** If a `wait` prints `auth`, that agent stopped on "Login expired · Please run
 /login". No agent can fix that, and only the user's `/login` clears it. Stop, and tell the user to
@@ -156,6 +158,8 @@ A story the base already has under another epic, or under no `epic:`, is not thi
 To fold it in, name the fold under `contradictions` and put the line `Folds in: <slug>` in the board PR's body file, one slug to a line.
 Without that line, `board-pr open scope-$1` refuses the PR and names the slug and its epic.
 Never start a slug with `fix-main-`: swarm.sh keeps that prefix for its own stories, git ignores those files, and `board-pr open` refuses them.
+Never start a slug with `conduct-` or `review-`, which a conductor's and a review agent's names start with: `board-pr open` refuses a new one.
+Never end a slug in `-done`, or `-done` and a number: a retired agent's name ends that way, so swarm.sh would close the story's live agents as retired, and `board-pr open` refuses a new one.
 In swarm-dev's own repo, write `port: true` on a story that ports code or rewrites tests and changes no behaviour, and list in its `touches` every `tests/` file it changes: its PR then ships in a patch.
 Once the board PR is open, log every skeptic, codex and critic finding against it:
 `swarm.sh log-finding --reviewer skeptic|codex|critic <kind> <board PR URL> '…'` when the plan adopted the finding, and

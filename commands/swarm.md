@@ -185,6 +185,10 @@ Repeat until a step below says stop:
      step has it), nothing in its `depends_on` holds up its planning, no plan of it runs (no
      `scope-<epic>` record in `.swarm/state` and no open plan board PR), and the step above is not
      `plan-epic` for it. Plan it with the exit, beside the step.
+   - `idle: epic <epic> has a plan whose lead is done with <n> stories, and its reviewers come next, exit: /swarm-dev:plan-epic <epic>`: as the line above, but its plan stopped before its reviewers started.
+     The lead agent's `.swarm/<epic>/lead.json` is newer than the epic's file, and no `codex.json`, `critic.json` or `skeptic-*.json` beside it is also newer than the epic's file.
+     Run the exit now: it reuses the lead's answer and starts the reviewers.
+     When the step is `plan-epic <epic>`, its why says the same.
    - `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`: the epic is active, and `<dep>` in its `depends_on` holds its stories back for order alone.
      No story of the epic that is not done shares a touches part with a story of `<dep>` that is not done, by the rule of the `waits on` line above, and no story's `needs:` line names `<dep>` or a story of it.
      `<n>` counts only the stories that would start: blocked, built by an agent, with no `held_by:`, no lead hold, and nothing else open in their own `depends_on`, their `stacked_on` or the epic's.
@@ -841,7 +845,7 @@ Repeat until a step below says stop:
      ` (patch)` (0.28.1, never `v0.28.1 (patch)`). While `next` prints a
      `release-held:` line, cut no minor: cut only the patch `next` names, if it names one. `merge --release` does not read the hold, so only this step keeps
      it.
-     Before the bump of each patch that ships ports, dispatch `diff-run.yml` with `from` set to the tag `prerelease` is on and `speed.yml` with `base` set to that tag, once each, and read both.
+     Before the bump of each patch that ships ports, dispatch `speed.yml` once, with `base` set to the tag `prerelease` is on, and read the result.
      After the patch, watch the first merges on `prerelease` before you cut the next patch.
      If a PR from a `release/v<new>` branch is open, use it. Otherwise, ship the docs
      first: list the behaviour changes since the tag (`git log v<version>..origin/<base>`), and unless docs

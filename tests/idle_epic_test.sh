@@ -2,10 +2,11 @@
 # idle_epic_test.sh — next's idle epic lines (idle_epic_lines, through idle_now): a draft or later epic
 # with nothing left to wait on gets `idle: epic <epic> can start, ...`, unless next's stage or plan-epic
 # step names it; an active epic next's plan-epic step could name but does not, with no plan running,
-# gets `idle: epic <epic> has no plan running, ...`; and commands/swarm.md quotes both lines as next
-# prints them. Every check reads swarm.sh next on a board of its own, outside herdr, where next starts
+# gets `idle: epic <epic> has no plan running, ...`, or a line that says its plan's lead is done and the
+# reviewers come next, which the step's why says too; and the docs quote the lines as next prints
+# them. Every check reads swarm.sh next on a board of its own, outside herdr, where next starts
 # nothing, and one reads swarm.sh status, which passes next's step on; epics that do not interact share
-# a board, so the file runs next about 17 times.
+# a board, so the file runs next about 19 times.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -43,7 +44,7 @@ item() {
   { echo "---"; printf '%s\n' "$@"; printf -- '---\n\n# item\n'; } > "${f}"
 }
 
-# run [<project>] — swarm.sh next in CASE (or <project>): STEP is its first line, LINES its idle: epic
+# run [<project>] — swarm.sh next in CASE (or <project>): STEP is its first line, WHY its second, LINES its idle: epic
 # lines. A next that fails or warns (idle_warned's warning: line) is a FAIL of its own.
 run() {
   local out
@@ -51,6 +52,7 @@ run() {
     echo "FAIL swarm.sh next failed in ${1:-${CASE}}: ${out}"; fails=$((fails + 1))
   fi
   STEP="${out%%$'\n'*}"
+  WHY="$(sed -n 2p <<< "${out}")"
   LINES="$(grep '^idle: epic ' <<< "${out}" || true)"
   if grep -q '^warning: ' <<< "${out}"; then echo "FAIL next warned: $(grep '^warning: ' <<< "${out}")"; fails=$((fails + 1)); fi
 }
@@ -60,6 +62,12 @@ start_draft() { echo "idle: epic $1 can start, exit: tell the user it can start 
 start_plan() { echo "idle: epic $1 can start, exit: swarm.sh plan-unasked $1, then /swarm-dev:plan-epic $1"; }
 start_go() { echo "idle: epic $1 can start, exit: the user's go, then set it active with agreed: <today> in a board PR"; }
 noplan() { echo "idle: epic $1 has no plan running, exit: /swarm-dev:plan-epic $1"; }
+leaddone() { echo "idle: epic $1 has a plan whose lead is done with $2 stories, and its reviewers come next, exit: /swarm-dev:plan-epic $1"; }
+# lead_json <epic> — a finished lead's answer of two stories, newer than the epic's file, which it ages.
+lead_json() {
+  touch -t 202601010000 "${CASE}/docs/epics/$1.md"
+  mkdir -p "${CASE}/.swarm/$1" && echo '{"stories":[{"slug":"x"},{"slug":"y"}]}' > "${CASE}/.swarm/$1/lead.json"
+}
 
 # What a draft epic's depends_on may still wait on: e<n> depends on d<n>, each in its own state.
 board
@@ -185,6 +193,15 @@ has "another epic's scope- record leaves the line" "$(noplan e)"
 mkdir -p "${CASE}-wt/_board-scope-e"; run
 no_line "an open plan board PR (its _board-scope-<epic> worktree) is a plan running: no line" e
 
+# A plan whose lead is done and whose reviewers never started: the step's why and the idle line both say so.
+board; item epics/a.md "status: active"; item epics/e.md "status: active"; lead_json a; lead_json e
+run
+check "its why says the lead is done and the reviewers come next" "the active epic a has a plan whose lead is done with 2 stories, and its reviewers come next" "${WHY}"
+check "the other epic's idle line says it too" "$(leaddone e 2)" "${LINES}"
+echo '{"findings":[]}' | tee "${CASE}/.swarm/a/critic.json" > "${CASE}/.swarm/e/critic.json"; run
+check "with a reviewer's file there the why is the plain one" "the active epic a has no stories yet" "${WHY}"
+check "with a reviewer's file there the idle line is the plain one" "$(noplan e)" "${LINES}"
+
 # A built epic (its only story deleted by its merge, on the board's history) is never planned again, so
 # it gets no no-plan line, while a never-planned one on the same board still does. Its fresh report
 # keeps it from next's conduct step too. The fixture commits are unsigned: thrown away with ROOT.
@@ -221,6 +238,12 @@ q="$(quoted "can start, exit: tell")"; check "commands/swarm.md quotes the draft
 q="$(quoted "can start, exit: swarm.sh plan-unasked")"; check "commands/swarm.md quotes the unplanned later epic's can-start line next prints" "$(start_plan e)" "${q//<epic>/e}"
 q="$(quoted "can start, exit: the user")"; check "commands/swarm.md quotes the planned later epic's can-start line next prints" "$(start_go e)" "${q//<epic>/e}"
 q="$(quoted "has no plan running")"; check "commands/swarm.md quotes the no-plan line next prints" "$(noplan e)" "${q//<epic>/e}"
+# The lead-done line is quoted whole, on one line, in each doc that says what next prints for a stopped plan.
+for doc in commands/swarm.md commands/plan-epic.md docs/reference-building.md; do
+  q="$(grep -oE "\`idle: epic [^\` ]+ has a plan whose lead is done[^\`]*\`" "${REPO}/${doc}" | head -1 | tr -d '`' || true)"
+  q="${q//<epic>/e}"; q="${q//\$1/e}"
+  check "${doc} quotes the lead-done line next prints" "$(leaddone e '<n>')" "${q}"
+done
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

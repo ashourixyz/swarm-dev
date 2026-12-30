@@ -115,8 +115,7 @@ stop_group "${named}" "${ROOT}/groups" || true
 # that fails and logs its call. A shell that sources the prelude then runs git commit and git tag -a with
 # no -c flags: both succeed unsigned and the signer is never called. The same shell without the prelude
 # fails on the signer, so each case's config does turn signing on. GNUPGHOME and SSH_AUTH_SOCK, set to
-# real paths outside, name paths that do not exist, and the prelude writes nothing under TMPDIR, which
-# tests/diff_run.sh's fixtures that run a test file would see as a difference between their two runs.
+# real paths outside, name paths that do not exist, and the prelude writes nothing under TMPDIR.
 S="${ROOT}/sign"; signer_stubs "${S}"; echo 1 > "${S}/stub/gpg.rc"
 mkdir -p "${S}/home" "${S}/empty-home" "${S}/real-gnupg"; : > "${S}/real.sock"
 printf '[commit]\n\tgpgsign = true\n[tag]\n\tgpgsign = true\n[gpg]\n\tprogram = %s\n' "${S}/bin/gpg" > "${S}/signing.gitconfig"

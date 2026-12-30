@@ -1409,7 +1409,9 @@ In a session that the lead file marks superseded, `board-pr` refuses with `super
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
 `open` also refuses a new story whose slug starts with `conduct-` or `review-`, which a conductor's and a review agent's names start with: its builder takes the slug as its agent name, and commands would read it as theirs.
 It names the slug and suggests one without the prefix.
-A story the base already tracks passes.
+`open` also refuses a new story or epic whose slug ends in `-done`, with or without digits after it (`x-done`, `x-done2`): swarm.sh gives a retired agent's name that ending and tells one by it alone, so `tidy` would close the item's live agents as retired.
+It names the file and asks for another slug; `x-done-y` and `done-x` pass.
+A story or epic the base already tracks passes all of these.
 `open` also refuses a story the PR adds or changes whose `repo:` and `touches` name two repos, and names both: the story would open a PR in each, and its review agent reviews only its own repo's.
 `open` also refuses a story, epic or HLD the PR adds or changes whose `decisions:` block has a line it cannot read, names a step twice, or names a step that is none of its **You:** steps ([§ Pre-answered decisions](#pre-answered-decisions)).
 `open scope-<epic>` counts the split critic's `.swarm/<epic>/split-critic.json` as newer than the worktree only when its mtime is in a later whole second than the worktree's `.git`, on every bash.
@@ -1883,6 +1885,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a held, escalated or kept story
 - a blocked story whose dependency it shares no touches with (`idle: <story> waits on <dep> but shares no touches part with it and needs nothing from it`)
 - an epic that can start or has no plan running (`idle: epic <epic> can start, ...`, `idle: epic <epic> has no plan running, ...`), as `next` prints them (`wait --lead` takes no step of its own, so its epic lines include the one `next`'s `plan-epic` step names)
+- an active epic whose plan stopped once its lead was done (`idle: epic <epic> has a plan whose lead is done with <n> stories, and its reviewers come next, ...`), in place of its `has no plan running` line
 - an active epic that waits on another epic for order only (`idle: epic <epic> waits on epic <dep> for order only: ...`), as `next` prints it
 - a ready story with no build past `queue_minutes` (`idle: <story> is ready with no build, exit: <exit>`)
 - a green PR in review that waits on you

@@ -1,6 +1,6 @@
 // Package pyjson writes JSON as Python's json.dump writes it with its default arguments, and reads
 // it as json.loads reads a str. Old sessions wrote .swarm/gh-cache with json.dump, and the
-// differential run compares the bytes each side writes, so the Go must write the same bytes.
+// Go writes the same bytes, so a file reads the same whichever wrote it.
 //
 // A decoded value is nil, bool, string, int64, BigInt (an int past int64), float64, []any or
 // Object. Encode takes the same types, and int. A string holds UTF-8, except that a lone surrogate,
