@@ -297,3 +297,25 @@ func TestGraphReadError(t *testing.T) {
 		t.Errorf("OpenItem on an unreadable item = %v, %v; want true and an error", open, err)
 	}
 }
+
+// TestGraphOpenEpicOverADoneStory: a story that waits on an open epic waits on work an agent may do, though
+// a lead story of the epic's slug is done. If lead_blocked read that story in the epic's place, the line
+// would say no agent builds it, and this goes red.
+func TestGraphOpenEpicOverADoneStory(t *testing.T) {
+	board := t.TempDir()
+	for name, front := range map[string]string{
+		"epics/x": "status: active", "stories/x": "status: done\nkind: lead", "stories/child": "status: blocked\nkind: code\ndepends_on: [x]",
+	} {
+		file := filepath.Join(board, name+itemSuffix)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("---\n"+front+"\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := Graph{Reader: frontmatter.Reader{Store: store.Files{}, Board: board, ProjectDir: board}, Repo: git.Repo{}}
+	if why, err := g.BlockedWhy(filepath.Join(board, "stories", "child"+itemSuffix)); err != nil || why != "by x" {
+		t.Errorf("BlockedWhy = %q, %v; want by x", why, err)
+	}
+}
