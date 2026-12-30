@@ -130,10 +130,7 @@ func TestPromptLinesReadsOncePastTheBudget(t *testing.T) {
 	bin := t.TempDir()
 	nextTestWrite(t, filepath.Join(root, "screen.txt"), promptLinesTestPrompt)
 	calls := filepath.Join(root, "herdr.log")
-	nextTestWrite(t, filepath.Join(bin, "herdr"), "#!/bin/sh\necho \"$*\" >> '"+calls+"'\nexec cat '"+filepath.Join(root, "screen.txt")+"'\n")
-	if err := os.Chmod(filepath.Join(bin, "herdr"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "herdr"), "#!/bin/sh\necho \"$*\" >> '"+calls+"'\nexec cat '"+filepath.Join(root, "screen.txt")+"'\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	ps := promptLinesTestPS(t, root, "")
 	c, out, _ := promptLinesTestCall(root, leadLinesTestHome(t, "exit 1"), list, promptLinesTestArgs(root, "w:p5 w:p6", "0", ps)...)

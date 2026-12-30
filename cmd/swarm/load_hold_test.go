@@ -22,9 +22,7 @@ func loadStubs(t *testing.T, load, cores string) string {
 		"getconf": cores,
 	} {
 		script := "#!/bin/sh\necho " + name + " >> '" + ran + "'\necho '" + out + "'\n"
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, filepath.Join(dir, name), script)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return ran

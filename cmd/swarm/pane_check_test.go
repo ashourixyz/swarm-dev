@@ -59,7 +59,7 @@ func newPaneCheckRig(t *testing.T) paneCheckRig {
 	paneCheckMust(t, os.MkdirAll(r.project+"/.swarm/state", 0o755))
 	paneCheckMust(t, os.WriteFile(r.project+"/.swarm/state/t", []byte("w:7 s\n"), 0o644))
 	paneCheckMust(t, os.WriteFile(r.project+"/.swarm/agents.tsv", []byte("2026-12-01\tcode\ts\tclaude\topus\thigh\tsess-s\n"), 0o644))
-	paneCheckMust(t, os.WriteFile(r.bin+"/herdr", []byte(paneCheckStub), 0o755))
+	writeExecutable(t, r.bin+"/herdr", paneCheckStub)
 	r.put("screen", paneCheckStopped)
 	r.put("status", "idle")
 	t.Setenv("PATH", r.bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -304,7 +304,7 @@ func TestPaneCheckAPIStoppedIsCut(t *testing.T) {
 func TestPaneCheckAPIStoppedByATerm(t *testing.T) {
 	r := newPaneCheckRig(t)
 	r.put("slow", "60")
-	paneCheckMust(t, os.WriteFile(r.bin+"/claude", []byte("#!/bin/sh\necho '[{\"sessionId\":\"sess-s\",\"status\":\"busy\"}]'\n"), 0o755))
+	writeExecutable(t, r.bin+"/claude", "#!/bin/sh\necho '[{\"sessionId\":\"sess-s\",\"status\":\"busy\"}]'\n")
 	r.put("msg", "carry on\n")
 	cmd := exec.Command(os.Args[0], "_tell", "s", "nudge", r.bin+"/msg")
 	cmd.Env = append(append(os.Environ(), runMainEnv+"=1", "SWARMDEV_RETIRED_LOG="+r.project+"/.swarm/retired.tsv",

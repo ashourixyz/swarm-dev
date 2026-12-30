@@ -81,9 +81,7 @@ func driveReviewFixture(t *testing.T, record, parent string) driveFixture {
 		files["docs/stories/parent.md"] = parent
 	}
 	f := newDriveFixture(t, files)
-	if err := os.WriteFile(filepath.Join(f.home, "bin", "swarm.sh"), []byte(driveReviewStub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(f.home, "bin", "swarm.sh"), driveReviewStub)
 	return f
 }
 

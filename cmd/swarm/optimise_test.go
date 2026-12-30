@@ -62,9 +62,7 @@ func optTidyRun(t *testing.T, ago time.Duration, list string) (string, string) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, path, body)
 	}
 	env := append(withHome(home), "SWARMDEV_PROJECT="+project, "SWARMDEV_BOARD="+filepath.Join(project, "docs"),
 		"SWARMDEV_CFG_tidy_minutes=60", "SWARMDEV_SRC_tidy_minutes=default")

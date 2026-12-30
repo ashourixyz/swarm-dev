@@ -47,10 +47,7 @@ const (
 func nextAgentsWire(t *testing.T, seconds string, errs io.Writer) (nextArmsFx, []string, string, *nextWire) {
 	t.Helper()
 	fx, names, long, agents := nextArmsReportFx(t)
-	nextArmsWrite(t, fx.root+"/bin/claude", nextAgentsClaude)
-	if err := os.Chmod(fx.root+"/bin/claude", 0o755); err != nil {
-		t.Fatal(err)
-	}
+	closeTestWrite(t, fx.root+"/bin/claude", nextAgentsClaude)
 	nextArmsAgentsFile(t, fx, agents...)
 	nextArmsRun(t, fx, "cp", fx.root+"/held-agents.json", fx.root+"/agents.json")
 	for name, v := range map[string]string{"PATH": fx.root + "/bin:" + os.Getenv("PATH"), "NEXT_ARMS_ROOT": fx.root,

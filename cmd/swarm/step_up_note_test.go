@@ -54,10 +54,7 @@ func stepUpNoteNew(t *testing.T, epic, list string) *stepUpNoteRig {
 	}
 	stepUpNoteWrite(t, r.proj+"/docs/stories/s1.md", story+"---\n")
 	stepUpNoteWrite(t, r.proj+"/.swarm/state/tab-1", "w:7 a1\n")
-	stepUpNoteWrite(t, root+"/bin/herdr", stepUpNoteHerdr)
-	if err := os.Chmod(root+"/bin/herdr", 0o755); err != nil {
-		t.Fatal(err)
-	}
+	closeTestWrite(t, root+"/bin/herdr", stepUpNoteHerdr)
 	t.Setenv("PATH", root+"/bin:"+os.Getenv("PATH"))
 	t.Setenv("HERDR_LOG", r.herdrLog)
 	t.Setenv("HERDR_LIST", list)

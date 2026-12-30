@@ -1452,10 +1452,7 @@ func TestMovedMergeGatesReleaseQueue(t *testing.T) {
 	f.releaseOrigin()
 	// The version an update would leave: a move of the agents would log here.
 	upgraded := f.root + "/upgrade.log"
-	f.write("claude/plugins/cache/swarm-dev/swarm-dev/1.3.0/bin/swarm.sh", "#!/bin/sh\necho \"$*\" >> '"+upgraded+"'\n")
-	if err := os.Chmod(f.root+"/claude/plugins/cache/swarm-dev/swarm-dev/1.3.0/bin/swarm.sh", 0o755); err != nil {
-		t.Fatal(err)
-	}
+	closeTestWrite(t, f.root+"/claude/plugins/cache/swarm-dev/swarm-dev/1.3.0/bin/swarm.sh", "#!/bin/sh\necho \"$*\" >> '"+upgraded+"'\n")
 	enqueue := "pr merge 7 --repo " + movedMergeGatesOwn + " --auto --match-head-commit " + movedMergeGatesHead
 	// ran is merge with args: its exit code, its output, the plugin's updates and that it freed its lock.
 	ran := func(name string, code int, updates string, args []string, says ...string) string {

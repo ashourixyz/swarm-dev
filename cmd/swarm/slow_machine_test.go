@@ -26,9 +26,7 @@ func slowMachineStubs(t *testing.T, gitSleep, dockerExit string) (gitLog, docker
 		"docker": "#!/bin/sh\necho \"$*\" >> '" + dockerLog + "'\nexit " + dockerExit + "\n",
 	}
 	for name, body := range stubs {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, filepath.Join(dir, name), body)
 	}
 	t.Setenv("PATH", dir)
 	return gitLog, dockerLog

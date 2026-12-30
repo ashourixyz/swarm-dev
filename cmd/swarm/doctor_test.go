@@ -73,9 +73,7 @@ func TestDoctorCodexProvider(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\n"), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			writeExecutable(t, filepath.Join(bin, "codex"), "#!/bin/sh\n")
 			t.Setenv("PATH", bin)
 			t.Setenv("HOME", home)
 			t.Setenv("CLAUDE_CONFIG_DIR", home)

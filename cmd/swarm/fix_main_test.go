@@ -75,9 +75,7 @@ func fixMainTestSetup(t *testing.T) fixMainTestWorld {
 	refsGit(t, w.proj, "init", "-q")
 	refsGit(t, w.proj, "remote", "add", "origin", filepath.Join(root, "origin.git"))
 	gh := strings.Replace(fixMainTestGh, "CHILDREN", filepath.Join(root, refsChildren), 1)
-	if err := os.WriteFile(filepath.Join(root, "stub", "gh"), []byte(gh), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(root, "stub", "gh"), gh)
 	t.Setenv("PATH", filepath.Join(root, "stub")+string(os.PathListSeparator)+os.Getenv("PATH"))
 	w.env = []string{envHome + "=" + root, envProject + "=" + w.proj, envBoard + "=" + w.proj + "/docs", envBoardRel + "=docs/",
 		envBoardInRepo + "=1", frameEnvEventsLog + "=" + w.events, frameEnvAgentKinds + "=code docs", frameEnvBoardPaths + "=docs/stories/\ndocs/epics/"}

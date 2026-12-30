@@ -19,9 +19,9 @@ func tidyOriginSetup(t *testing.T) tidyCmdWorld {
 		t.Fatal(err)
 	}
 	tip := tidyOriginHeads(t, w)[:40]
-	tidyCmdWrite(t, filepath.Join(w.bin, "gh"), "#!/bin/sh\necho \"gh $*\" >> "+w.log+"\ncase \"$*\" in\n"+
-		"*' --head board/a '*) echo '[{\"state\":\"MERGED\",\"headRefOid\":\""+tip+"\"}]' ;;\n*) echo '[]' ;;\nesac\n", 0o700)
-	tidyCmdWrite(t, filepath.Join(w.bin, "git"), "#!/bin/sh\necho \"git $*\" >> "+w.log+"\nexec "+strconv.Quote(real)+" \"$@\"\n", 0o700)
+	writeExecutable(t, filepath.Join(w.bin, "gh"), "#!/bin/sh\necho \"gh $*\" >> "+w.log+"\ncase \"$*\" in\n"+
+		"*' --head board/a '*) echo '[{\"state\":\"MERGED\",\"headRefOid\":\""+tip+"\"}]' ;;\n*) echo '[]' ;;\nesac\n")
+	writeExecutable(t, filepath.Join(w.bin, "git"), "#!/bin/sh\necho \"git $*\" >> "+w.log+"\nexec "+strconv.Quote(real)+" \"$@\"\n")
 	return w
 }
 

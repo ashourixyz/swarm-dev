@@ -63,9 +63,7 @@ func stackedScript(t *testing.T, path, name, body string) {
 		t.Fatal(err)
 	}
 	script := "#!/bin/sh\nprintf '" + name + " %s\\n' \"$*\" >> \"$" + stackedLogEnv + "\"\n" + body + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, path, script)
 }
 
 // stackedWrite writes text at path, making its folder.

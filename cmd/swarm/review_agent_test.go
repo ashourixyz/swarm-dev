@@ -31,9 +31,7 @@ func TestReviewAgentOutsideHerdr(t *testing.T) {
 			}
 			for _, prog := range []string{"herdr", "gh", "git", "claude"} {
 				stub := "#!/bin/sh\necho " + prog + " >> " + mark + "\n"
-				if err := os.WriteFile(filepath.Join(bin, prog), []byte(stub), 0o755); err != nil {
-					t.Fatal(err)
-				}
+				writeExecutable(t, filepath.Join(bin, prog), stub)
 			}
 			story := "---\nstatus: review\n---\n\n# s\n\n**Done when:**\n- s holds\n"
 			if err := os.WriteFile(filepath.Join(proj, "docs", "stories", "s.md"), []byte(story), 0o644); err != nil {

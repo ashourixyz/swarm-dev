@@ -77,7 +77,7 @@ func newCloseIdleRig(t *testing.T, claude string) *closeIdleRig {
 		"2026-11-01T00:00:00Z\tconduct\tconduct-e\tclaude\tm\te\tsid-1\n")
 	r.write(".swarm/state/a", "w:r review-a-done\nw:c conductor\n")
 	for _, name := range []string{"herdr", "claude", "gh"} {
-		closeIdleMust(t, os.WriteFile(filepath.Join(r.bin, name), []byte(closeIdleStub), 0o755))
+		writeExecutable(t, filepath.Join(r.bin, name), closeIdleStub)
 	}
 	closeIdleMust(t, os.WriteFile(filepath.Join(r.bin, "herdr-list"), []byte(closeIdleHerdr("idle")), 0o644))
 	closeIdleMust(t, os.WriteFile(filepath.Join(r.bin, "claude-list"), []byte(claude), 0o644))

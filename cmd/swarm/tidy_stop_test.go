@@ -41,9 +41,9 @@ func tidyStopSetup(t *testing.T) (tidyCmdWorld, *exec.Cmd) {
 	// Pids past every system's limit, so nothing real has them.
 	tidyCmdWrite(t, filepath.Join(w.proj, ".swarm", "lead", "leads.tsv"),
 		"claim\told\t99999100\t"+start+"\t2026-12-26T12:00:00Z\nclaim\tnew\t99999900\t"+start+"\t2026-12-26T12:01:00Z\n", 0o600)
-	tidyCmdWrite(t, filepath.Join(w.bin, "ps"), "#!/bin/sh\necho \"ps $*\" >> "+w.log+"\n"+
+	writeExecutable(t, filepath.Join(w.bin, "ps"), "#!/bin/sh\necho \"ps $*\" >> "+w.log+"\n"+
 		"echo '99999100 1 "+start+" claude'\necho '99999900 1 "+start+" claude'\n"+
-		"echo '"+strconv.Itoa(child.Process.Pid)+" 99999100 "+start+" swarm.sh wait --lead'\n", 0o700)
+		"echo '"+strconv.Itoa(child.Process.Pid)+" 99999100 "+start+" swarm.sh wait --lead'\n")
 	return w, child
 }
 

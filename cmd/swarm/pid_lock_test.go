@@ -24,10 +24,7 @@ func pidLockTestPS(t *testing.T) {
 	bin := t.TempDir()
 	list := "  " + pidLockTestLead + " bash /x/bin/swarm.sh wait --lead 900\n " + pidLockTestUpgrade +
 		" bash /x/bin/swarm.sh upgrade --foreground\n" + pidLockTestOther + " sleep 60\n"
-	nextTestWrite(t, filepath.Join(bin, "ps"), "#!/bin/sh\n[ \"$*\" = \"-A -ww -o pid=,command=\" ] || exit 1\nprintf '%s' '"+list+"'\n")
-	if err := os.Chmod(filepath.Join(bin, "ps"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "ps"), "#!/bin/sh\n[ \"$*\" = \"-A -ww -o pid=,command=\" ] || exit 1\nprintf '%s' '"+list+"'\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
@@ -72,10 +69,7 @@ func TestPidLockHolder(t *testing.T) {
 // and the upgrade's gives an error.
 func TestPidLockHungPs(t *testing.T) {
 	bin := t.TempDir()
-	nextTestWrite(t, filepath.Join(bin, "ps"), "#!/bin/sh\nexec sleep 30\n")
-	if err := os.Chmod(filepath.Join(bin, "ps"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "ps"), "#!/bin/sh\nexec sleep 30\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	old := pidLockPsBound
 	pidLockPsBound = 200 * time.Millisecond

@@ -80,11 +80,8 @@ func leadHeadsTestNew(t *testing.T) *leadHeadsTestWorld {
 			t.Fatal(err)
 		}
 	}
-	w.write(root+"/bin/gh", leadHeadsTestGh)
+	closeTestWrite(t, root+"/bin/gh", leadHeadsTestGh)
 	w.write(w.home+"/bin/swarm.sh", leadHeadsTestSwarm)
-	if err := os.Chmod(root+"/bin/gh", 0o755); err != nil {
-		t.Fatal(err)
-	}
 	for _, kv := range os.Environ() {
 		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "SWARM_") {
 			t.Setenv(k, "")

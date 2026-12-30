@@ -74,9 +74,7 @@ func baseUnionTestSetup(t *testing.T) baseUnionTestWorld {
 	refsGit(t, work, "push", "-q", w.origin, "main", "pr:refs/heads/story/s", "pr:refs/pull/7/head")
 	refsGit(t, root, "clone", "-q", w.origin, clone)
 	gpg := filepath.Join(root, "gpg")
-	if err := os.WriteFile(gpg, []byte(baseUnionTestGPG), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, gpg, baseUnionTestGPG)
 	refsGit(t, clone, "config", "gpg.format", "openpgp")
 	refsGit(t, clone, "config", "gpg.program", gpg)
 	return w

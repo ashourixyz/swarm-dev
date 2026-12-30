@@ -95,9 +95,7 @@ func TestWaitSessionStateEndsClaudesChild(t *testing.T) {
 	dir := t.TempDir()
 	pidFile := dir + "/child.pid"
 	stub := "#!/bin/sh\nsleep 30 &\necho $! > " + pidFile + "\nwait\n"
-	if err := os.WriteFile(dir+"/claude", []byte(stub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, dir+"/claude", stub)
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	ctx, cancel := context.WithCancel(context.Background())
 	w := &waitWire{c: waitTestCall(t), runner: herdr.Runner{Group: true, Ctx: ctx}}

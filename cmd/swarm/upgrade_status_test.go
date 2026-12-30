@@ -11,10 +11,7 @@ import (
 func upgradeStatusTestHerdr(t *testing.T, script string) {
 	t.Helper()
 	bin := t.TempDir()
-	nextTestWrite(t, filepath.Join(bin, "herdr"), "#!/bin/sh\n[ \"$*\" = \"agent list\" ] || exit 1\n"+script+"\n")
-	if err := os.Chmod(filepath.Join(bin, "herdr"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "herdr"), "#!/bin/sh\n[ \"$*\" = \"agent list\" ] || exit 1\n"+script+"\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 

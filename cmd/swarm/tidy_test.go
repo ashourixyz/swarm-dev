@@ -64,8 +64,8 @@ func tidyCmdSetup(t *testing.T) tidyCmdWorld {
 		"'agent list') echo '{\"result\":{\"agents\":[]}}' ;;\n" +
 		"'pane list') echo '{\"result\":{\"panes\":[{\"pane_id\":\"w:1\",\"cwd\":\"/elsewhere\"},{\"pane_id\":\"w:2\",\"cwd\":\"/elsewhere\"}]}}' ;;\n" +
 		"esac\n"
-	tidyCmdWrite(t, filepath.Join(w.bin, "herdr"), herdr, 0o700)
-	tidyCmdWrite(t, filepath.Join(w.bin, "gh"), "#!/bin/sh\necho \"gh $*\" >> "+w.log+"\nexit 1\n", 0o700)
+	writeExecutable(t, filepath.Join(w.bin, "herdr"), herdr)
+	writeExecutable(t, filepath.Join(w.bin, "gh"), "#!/bin/sh\necho \"gh $*\" >> "+w.log+"\nexit 1\n")
 	t.Setenv("PATH", w.bin+":"+os.Getenv("PATH"))
 	return w
 }
@@ -251,7 +251,7 @@ func TestTidyListsSupersededLead(t *testing.T) {
 		{"--yes", both, ps, "ref: refs/heads/main\n", []string{"--yes"}, 0, 0, "removed 1 of 1 worktrees, freed 2 MB\n"},
 	} {
 		tidyCmdWrite(t, filepath.Join(w.proj, ".swarm", "lead", "leads.tsv"), c.rows, 0o600)
-		tidyCmdWrite(t, filepath.Join(w.bin, "ps"), "#!/bin/sh\necho \"ps $*\" >> "+w.log+"\n"+c.ps, 0o700)
+		writeExecutable(t, filepath.Join(w.bin, "ps"), "#!/bin/sh\necho \"ps $*\" >> "+w.log+"\n"+c.ps)
 		tidyCmdWrite(t, head, c.head, 0o600)
 		tidyCmdWrite(t, w.log, "", 0o600)
 		got := tidyCmdRun(tidyCmdFrame(w, "HERDR_ENV=1", "HERDR_PANE_ID=w:1"), &tidyCmdStore{}, &tidyCmdCloses{}, c.args...)

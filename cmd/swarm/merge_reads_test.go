@@ -60,10 +60,7 @@ func mergeReadsTestUnreadable(t *testing.T, f string) {
 func mergeReadsTestStub(t *testing.T, name, body string) {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "bin")
-	mergeReadsTestWrite(t, filepath.Join(bin, name), "#!/bin/sh\n"+body)
-	if err := os.Chmod(filepath.Join(bin, name), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	closeTestWrite(t, filepath.Join(bin, name), "#!/bin/sh\n"+body)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 

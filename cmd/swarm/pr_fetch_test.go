@@ -160,9 +160,7 @@ func TestPRFetchEntryStopKillsGroup(t *testing.T) {
 	w := prFetchTestSetup(t)
 	hang := filepath.Join(w.root, "hang")
 	script := "#!/bin/sh\nsleep 30 &\necho $! >> " + strconv.Quote(filepath.Join(w.root, refsChildren)) + "\nexec sleep 30\n"
-	if err := os.WriteFile(hang, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, hang, script)
 	refsGit(t, w.clone, "config", "remote.origin.uploadpack", hang)
 	cmd := exec.Command(os.Args[0], "_pr-fetch", "dropped-lines", "o/r", "7", w.head, "main", "1", "60", "60")
 	var out bytes.Buffer

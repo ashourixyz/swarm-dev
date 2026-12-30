@@ -93,10 +93,7 @@ func TestDatasetCmdTakesOutcomesMergedPRs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	datasetCmdTestWrite(t, root+"/bin/gh", datasetCmdTestGh)
-	if err := os.Chmod(root+"/bin/gh", 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, root+"/bin/gh", datasetCmdTestGh)
 	t.Setenv("FX", fx)
 	t.Setenv("PATH", root+"/bin:"+os.Getenv("PATH"))
 	datasetCmdTestGit(t, p, "init", "-q")

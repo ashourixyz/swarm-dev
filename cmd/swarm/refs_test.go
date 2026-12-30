@@ -171,9 +171,7 @@ func refsStub(t *testing.T, root string, hang ...string) string {
 		script += "  " + h + ") sleep 30 & echo $! >> " + strconv.Quote(filepath.Join(root, refsChildren)) + "; exec sleep 30 ;;\n"
 	}
 	script += "esac\nexec " + strconv.Quote(real) + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "git"), script)
 	// macOS checks a new script on its first run, for seconds on a busy machine: run it once here, with no
 	// argument, so a read's bound is not spent on the check.
 	if err := exec.Command(filepath.Join(bin, "git")).Run(); err != nil {

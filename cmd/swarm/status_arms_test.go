@@ -84,11 +84,8 @@ func statusArmsWire(t *testing.T, fx nextArmsFx, seconds string, errs io.Writer,
 func statusArmsSetup(t *testing.T) nextArmsFx {
 	t.Helper()
 	fx := nextArmsSetup(t)
-	nextArmsWrite(t, fx.root+"/bin/herdr", statusArmsHerdr)
-	nextArmsWrite(t, fx.root+"/bin/claude", statusArmsClaude)
-	if err := os.Chmod(fx.root+"/bin/claude", 0o755); err != nil {
-		t.Fatal(err)
-	}
+	closeTestWrite(t, fx.root+"/bin/herdr", statusArmsHerdr)
+	closeTestWrite(t, fx.root+"/bin/claude", statusArmsClaude)
 	nextArmsWrite(t, fx.proj+"/.swarm/state/tab-1", "w:p1 a1\n")
 	nextArmsWrite(t, fx.proj+"/.swarm/state/tab-2", "w:p2 a2\n")
 	return fx

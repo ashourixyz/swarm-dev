@@ -183,10 +183,7 @@ func newLeadStopFx(t *testing.T, step string) *leadStopFx {
 	}
 	fx := &leadStopFx{root: t.TempDir(), project: project, agents: `{"result": {"agents": []}}`, herdrEnv: "1"}
 	fx.home, fx.projectDir, fx.pwd = t.TempDir(), project, fx.root
-	leadStopWrite(t, fx.root+"/bin/swarm.sh", leadStopStub)
-	if err := os.Chmod(fx.root+"/bin/swarm.sh", 0o755); err != nil {
-		t.Fatal(err)
-	}
+	closeTestWrite(t, fx.root+"/bin/swarm.sh", leadStopStub)
 	leadStopWrite(t, fx.root+"/.claude-plugin/plugin.json", `{"version": "`+leadStopVersion+`"}`)
 	leadStopWrite(t, fx.root+"/bin/step", step+"\n")
 	leadStopWrite(t, fx.project+"/.claude/swarm/config", "")

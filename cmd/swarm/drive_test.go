@@ -168,9 +168,7 @@ func newDriveFixture(t *testing.T, files map[string]string, rows ...string) driv
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(f.home, "bin", "swarm.sh"), []byte(driveStub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(f.home, "bin", "swarm.sh"), driveStub)
 	return f
 }
 
@@ -983,16 +981,10 @@ func driveStartHolder(t *testing.T, f driveFixture, form string) (*exec.Cmd, cha
 	if err := os.MkdirAll(fake, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(fake, "herdr"), []byte("#!/bin/sh\necho '"+f.herdrList()+"'\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(fake, "herdr"), "#!/bin/sh\necho '"+f.herdrList()+"'\n")
 	// Before it collects a report it reads the project's open PRs: its origin through git, then gh.
-	if err := os.WriteFile(filepath.Join(fake, "gh"), []byte(driveHolderGh), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(fake, "git"), []byte(driveHolderGit), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(fake, "gh"), driveHolderGh)
+	writeExecutable(t, filepath.Join(fake, "git"), driveHolderGit)
 	cmd := exec.Command(os.Args[0], "_drive", driveTickArg)
 	base := slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SWARMDEV_") || strings.HasPrefix(kv, "PATH=") || strings.HasPrefix(kv, "SWARM_DASH_NOW=")
