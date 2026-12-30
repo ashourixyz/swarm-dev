@@ -5,7 +5,7 @@
 # the base's required checks once each has a run. When the base requires none, each <check> must have
 # passed there. It prints "fixed" (exit 0) or why not (exit 1); any failure is an error (exit 3). A
 # case's <board paths> is one entry, since an args line holds no newline: internal/merge/fixed_test.go
-# splits a list of them. tests/ci_gate_cases_test.sh says how to read this file.
+# splits a list of them. internal/merge/cigate_cases_test.go says how to read this file.
 
 case fixed: every check green on a head past the red, and the check that went red passed
 args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test

@@ -4,7 +4,7 @@
 # (grants' read at the pin), the compare of base...sha lists the files, the base quoted whole. With
 # <hold> too (merge's pinned_files), a transient gh error is read again after <hold> seconds, three
 # reads in all, and a list the compare cannot give fails saying why. Where Python prints an
-# exception's own text, each side wants its own line. tests/ci_gate_cases_test.sh says how to read
+# exception's own text, each side wants its own line. internal/merge/cigate_cases_test.go says how to read
 # this file.
 
 case the status column: each path after its status, a rename's old path with the same status

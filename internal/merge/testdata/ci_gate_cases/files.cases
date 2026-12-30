@@ -3,7 +3,7 @@
 # path too, one a line, read from the PR files API page by page. A list that does not hold <changed>
 # files, or holds no path, is an error (exit 3). With <base> <sha>, the compare of base...sha lists
 # them instead; files-status.cases has that form's cases, and its <hold>. Where Python prints an
-# exception's own text, each side wants its own line. tests/ci_gate_cases_test.sh says how to read
+# exception's own text, each side wants its own line. internal/merge/cigate_cases_test.go says how to read
 # this file.
 
 case a full list: each path the PR files API gives, one a line

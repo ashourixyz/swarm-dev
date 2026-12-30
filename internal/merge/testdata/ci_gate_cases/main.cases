@@ -6,7 +6,7 @@
 # refused or is under way; timeout (2); error (3), three failed reads in a row among them; or covered
 # (4), once a newer merge's live wait in <waits dir> holds this commit. Base rules it cannot read are a
 # warning on stderr, and every check counts. Every case polls at 0 seconds with no grace, so none
-# sleeps. tests/ci_gate_cases_test.sh says how to read this file.
+# sleeps. internal/merge/cigate_cases_test.go says how to read this file.
 
 case ok: the expected workflow's push run and every check passed, with a record kept while it waits (0)
 args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 600 0 0 0 {dir}/waits
