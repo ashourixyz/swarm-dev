@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# project.sh <root> — builds the fixture that record.sh runs bash's unblock over and unblock_test.go
-# runs the Go over, so both read one board. Run it as `bash project.sh <root>`, with <root> an empty
-# folder. It leaves:
+# project.sh <root> — builds the fixture unblock_test.go runs the Go over. record.sh ran bash's unblock
+# over it too, before two, held-branch, open-epic, ep-on-epic and ep-on-both were added. Run it as
+# `bash project.sh <root>`, with <root> an empty folder. It leaves:
 #   <root>/proj        the swarm project: a git repo whose origin is <root>/origin.git, with board_dir
 #                      docs, stack_on_clash = on, the board below and events.tsv's reopen and hold lines
 #   <root>/origin.git  a bare repo with main, so the base read (base_for) has a branch to fetch
@@ -9,7 +9,8 @@
 #   <root>/proj-wt/    the worktrees of held-wt, built-wt and ep-started (folders, as worktree_for names them)
 #   <root>/bin/gh      a gh stub: `pr list --head story/<p>` prints the URL <root>/bin/prs lists for that
 #                      branch, or nothing; with <root>/bin/fail there, every call exits 1
-# proj also has a branch story/built, a build already there.
+# proj also has the branches story/built, a build already there, and story/held-branch, all that is left
+# of a held one.
 set -euo pipefail
 
 root="$1"
@@ -34,6 +35,7 @@ s="${proj}/docs/stories"
 e="${proj}/docs/epics"
 printf '# the board\n' > "${s}/README.md"
 item "${e}" ep "status: active"
+item "${e}" open-epic "status: active"
 # unblock's cases.
 item "${s}" done-a "kind: code" "status: done"
 item "${s}" all-done "kind: code" "status: blocked" "depends_on: [done-a, gone-dep]"
@@ -49,12 +51,18 @@ item "${s}" built "kind: code" "status: blocked" "depends_on: [dep-pr]"
 item "${s}" built-wt "kind: code" "status: blocked" "depends_on: [dep-pr]"
 item "${s}" held-wt "kind: code" "status: blocked" "depends_on: [done-a]" "held_by: parent-x" "prs: https://github.com/o/r/pull/14"
 item "${s}" held-gone "kind: code" "status: blocked" "depends_on: [done-a]" "held_by: parent-x" "prs: https://github.com/o/r/pull/15"
+# held-branch: its build is gone but for its branch story/held-branch.
+item "${s}" held-branch "kind: code" "status: blocked" "depends_on: [done-a]" "held_by: parent-x" "prs: https://github.com/o/r/pull/19"
+# two: a child of two parents, each with an open PR.
+item "${s}" two "kind: code" "status: blocked" "depends_on: [dep-pr, all-done]"
 item "${s}" hand "kind: code" "status: blocked" "depends_on: [operator:sign-off]"
 # chain-b's dep all-done is readied earlier in the same walk, and has an open PR.
 item "${s}" chain-b "kind: code" "status: blocked" "depends_on: [all-done]"
 # startable's cases, for epic ep.
 item "${s}" ep-ready "kind: code" "status: ready" "epic: ep"
 item "${s}" ep-stacked "kind: code" "status: ready" "epic: ep" "depends_on: [dep-nopr]"
+item "${s}" ep-on-epic "kind: code" "status: ready" "epic: ep" "depends_on: [open-epic]"
+item "${s}" ep-on-both "kind: code" "status: ready" "epic: ep" "depends_on: [open-epic, dep-nopr]"
 item "${s}" ep-reopen "kind: code" "status: ready" "epic: ep" "prs: https://github.com/o/r/pull/16"
 item "${s}" ep-held "kind: code" "status: ready" "epic: ep"
 item "${s}" ep-started "kind: code" "status: ready" "epic: ep"
@@ -73,6 +81,7 @@ g "${proj}" commit -q -m "Add the board"
 g "${proj}" remote add origin "${root}/origin.git"
 g "${proj}" push -q origin main
 g "${proj}" branch story/built
+g "${proj}" branch story/held-branch
 g "${root}/other" init -q -b main
 mkdir -p "${root}/proj-wt/held-wt" "${root}/proj-wt/built-wt" "${root}/proj-wt/ep-started"
 

@@ -31,7 +31,7 @@ func versionWriteJSON(t *testing.T, path, v string) {
 
 // If version stops running with no frame, stops printing the WARNING for a newer published version,
 // prints one for the same or an older one or for a failed lookup, or takes the wrong number of
-// arguments, this goes red. tests/version_ref_test.sh runs it through swarm.sh.
+// arguments, this goes red. TestMovedVersionArm (moved_version_test.go) holds what swarm.sh gives it.
 func TestVersionEntry(t *testing.T) {
 	root := versionRoot(t, "1.0.0")
 	served := filepath.Join(t.TempDir(), "served.json")

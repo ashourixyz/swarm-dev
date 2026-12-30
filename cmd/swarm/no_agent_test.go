@@ -4,13 +4,16 @@ package main
 // _unsent-lines: their arguments, record's events.tsv line, the builder_model read and what a
 // failed one does, and stderr in bash's order. prompt_lines_test.go checks the no-agent exit's failed read. The
 // rules themselves are internal/noagent's and internal/leadagents', whose tests replay what bash
-// printed; tests/no_agent_test.sh, tests/wait_lead_lines_test.sh, moved_lead_queue_unsent_test.go and
+// printed; moved_lead_queue_no_agent_test.go, moved_lead_queue_unsent_test.go, tests/wait_lead_lines_test.sh and
 // tests/events_tail_lead_test.sh drive the entries through wait --lead, status and next.
 
 import (
 	"bytes"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -253,5 +256,131 @@ func TestNoAgentUnsent(t *testing.T) {
 	c, _, _ = noAgentTestCall(root, "", "", "yes")
 	if code := noAgentUnsentCmd(c); code != exitUsage {
 		t.Errorf("a <listed> of yes: exit %d; want %d", code, exitUsage)
+	}
+}
+
+// noAgentTestBoard is a git project of origin nat/r whose stories are one poll's cases: each file's front
+// matter by slug, and events as `<command> <slug> <outcome>`, in order. Each story has its worktree but those
+// named in bare. PATH starts with a gh that fails and a ps that prints the lines of ps.
+func noAgentTestBoard(t *testing.T, stories map[string]string, events []string, ps string, bare ...string) string {
+	t.Helper()
+	root := noAgentTestProject(t)
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://github.com/nat/r.git"}} {
+		if out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	for slug, fm := range stories {
+		nextTestWrite(t, filepath.Join(root, "docs", "stories", slug+".md"), "---\n"+fm+"\n---\n")
+		if !slices.Contains(bare, slug) {
+			nextTestWrite(t, filepath.Join(noAgentTestWorktree(root, slug), "f"), "")
+		}
+	}
+	var log strings.Builder
+	for i, e := range events {
+		f := strings.SplitN(e, " ", 3)
+		fmt.Fprintf(&log, "2026-12-01T00:%02d:%02dZ\t%s\t%s\t-\t%s\n", i/60, i%60, f[0], f[1], f[2])
+	}
+	nextTestWrite(t, filepath.Join(root, ".swarm", "events.tsv"), log.String())
+	bin := t.TempDir()
+	writeExecutable(t, filepath.Join(bin, "gh"), "#!/bin/sh\nexit 1\n")
+	writeExecutable(t, filepath.Join(bin, "ps"), "#!/bin/sh\ncat <<'PS'\n"+ps+"PS\n")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return root
+}
+
+// If a read of the no-agent lines were handed the wrong file, setting or process list, a story that a process,
+// an upgrade, a pass or the user answers for would wake the lead, or one that no one works on would not: this
+// goes red. Each story is one case of a poll under merge = agent, named for what silences it, or ending in
+// -fires for what its line says. internal/noagent's tests hold the rules.
+func TestNoAgentLinesReads(t *testing.T) {
+	const (
+		head  = "1111111111111111111111111111111111111111"
+		pull  = "https://github.com/nat/r/pull/"
+		ready = "kind: code\nstatus: ready"
+		inRev = "kind: code\nstatus: review"
+		unup  = "review-agent: review-"
+	)
+	stories := map[string]string{
+		"a-upgrade": ready + "\nepic: e1", "a-tell": ready, "a-merge": inRev + "\nprs: " + pull + "1",
+		"a-lead": "kind: lead\nstatus: ready", "a-state": ready, "a-cleared": ready,
+		"b-old-pane": ready, "b-running": ready, "b-closed-fires": ready,
+		"c-pass-fires": inRev + "\nprs: " + pull + "2", "c-nopr-fires": inRev, "c-money": inRev + "\ncosts: money",
+		"c-shared": inRev + "\nprs: " + pull + "3", "c-shares": "kind: lead\nstatus: ready\ncosts: money\nprs: " + pull + "3",
+		"d-brief-fires": ready, "d-nopr-fires": ready, "d-passed": ready, "d-waitpr": ready,
+	}
+	events := []string{"story a-lead ok"}
+	for _, s := range []string{"a-upgrade", "a-tell", "a-state", "a-cleared", "a-merge", "c-pass-fires", "c-nopr-fires", "c-money", "c-shared"} {
+		events = append(events, "story "+s+" ok", "close "+s+" ok")
+	}
+	events = append(events, "close a-lead ok",
+		"story d-brief-fires ok", "review-agent d-brief-fires "+unup+"d-brief-fires did not start",
+		"story d-nopr-fires ok", "review-agent d-nopr-fires review-agent: d-nopr-fires's worktree has uncommitted changes",
+		"story d-passed ok", "review-agent d-passed ok",
+		"story d-waitpr ok", "review-agent d-waitpr review-agent: d-waitpr's worktree has uncommitted changes")
+	root := noAgentTestBoard(t, stories, events, "70 bash /x/bin/swarm.sh upgrade e1\n71 bash /x/bin/swarm.sh tell a-tell findings /f.md\n"+
+		"72 bash /x/bin/swarm.sh merge --head "+head+" "+pull+"1\n73 bash /x/bin/swarm.sh _step-up b-running stalled\n"+
+		"74 bash /x/bin/swarm.sh wait-pr "+pull+"5\n", "a-cleared")
+	pass, brief := "head: "+head+"\n\n## Findings\n\nNone.\n", func(n, slug string) string {
+		return "Review " + pull + n + ", the PR of story " + slug + ", at its head " + head + ", in this worktree.\n"
+	}
+	for file, text := range map[string]string{
+		"upgrade.pid":                    "70 e1 /tmp/upgrade.log\n",
+		"board-state/stories/a-state":    "status: blocked\nstatus@base: ready\n",
+		"briefs/b-old-pane.step-up":      "stalled opus fable code\npid 4999999\n",
+		"briefs/b-running.step-up":       "stalled opus fable code\npid 73\n",
+		"briefs/b-closed-fires.step-up":  "stalled opus fable code\npid 4999999\nclosed\n",
+		"reviews/c-pass-fires.md":        pass,
+		"briefs/review-d-brief-fires.md": brief("4", "d-brief-fires"),
+		"briefs/review-d-waitpr.md":      brief("5", "d-waitpr"),
+		"reviews/d-passed.md":            pass,
+		"reviews/d-passed.head":          head + "\n",
+	} {
+		nextTestWrite(t, filepath.Join(root, ".swarm", file), text)
+	}
+	// herdr lists each of these builders in a pane of this project's.
+	var list []string
+	own := ""
+	for i, s := range []string{"b-old-pane", "b-closed-fires", "d-brief-fires", "d-nopr-fires", "d-passed", "d-waitpr"} {
+		pane := fmt.Sprintf("p%d", i+1)
+		own += pane + "\n"
+		list = append(list, fmt.Sprintf(`{"name":%q,"pane_id":%q,"agent_status":"idle"}`, s, pane))
+	}
+	poll := func(merge string) (int, string) {
+		c, out, _ := noAgentTestCall(root, "", `{"result":{"agents":[`+strings.Join(list, ",")+`]}}`, noAgentListed, own, noAgentTestAsks, "3")
+		c.frame.settings = append(c.frame.settings, setting{key: mergeKey, value: merge})
+		return noAgentLinesCmd(c), out.String()
+	}
+	const fallback = ", or the fallback reviewer\n"
+	want := "step-up failed: b-closed-fires, exit: swarm.sh step-up --resume b-closed-fires\n" +
+		"no-agent: c-nopr-fires, exit: gh pr list -R https://github.com/nat/r.git --head story/c-nopr-fires, then swarm.sh review-agent c-nopr-fires <PR URL>\n" +
+		"no-agent: c-pass-fires, exit: swarm.sh merge --head " + head + " " + pull + "2\n" +
+		"no-review: d-brief-fires " + pull + "4, exit: swarm.sh review-agent d-brief-fires " + pull + "4" + fallback +
+		"no-review: d-nopr-fires, exit: gh pr list -R https://github.com/nat/r.git --head story/d-nopr-fires, then swarm.sh review-agent d-nopr-fires <PR URL>" + fallback
+	if code, got := poll("agent"); code != 0 || got != want {
+		t.Errorf("under merge = agent: exit %d, printed\n%s\nwant 0 and\n%s", code, got, want)
+	}
+}
+
+// If the lines took merge = human for merge = agent, or did not ask a story's HLD for its grants, the lead would
+// be woken for the user's PRs, or never for a granted one: this goes red. A ps that fails can rule out no tell
+// or merge, so the poll says it could not check.
+func TestNoAgentLinesGrantAndPs(t *testing.T) {
+	const pull = "https://github.com/nat/r/pull/"
+	root := noAgentTestBoard(t, map[string]string{"g": "status: review\nepic: e\nprs: " + pull + "1", "h": "status: review\nprs: " + pull + "2"},
+		[]string{"story g ok", "no-agent g ok", "story h ok", "no-agent h ok"}, "70 other\n")
+	nextTestWrite(t, filepath.Join(root, "docs", "hld", "h.md"), "---\nstatus: agreed\ngrants: [merge]\n---\n")
+	nextTestWrite(t, filepath.Join(root, "docs", "epics", "e.md"), "---\nstatus: active\nhld: h\n---\n")
+	want := "no-agent: g, exit: swarm.sh review-agent g " + pull + "1\n"
+	c, out, _ := noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
+	if code := noAgentLinesCmd(c); code != 0 || out.String() != want {
+		t.Errorf("under merge = human: exit %d, printed %q; want 0 and the granted story's line alone, %q", code, out.String(), want)
+	}
+	bin := t.TempDir()
+	writeExecutable(t, filepath.Join(bin, "ps"), "#!/bin/sh\nexit 1\n")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	c, out, _ = noAgentTestCall(root, "", noAgentTestList, noAgentTestLinesArgs()...)
+	if code := noAgentLinesCmd(c); code != noAgentUnchecked || out.String() != "" {
+		t.Errorf("with ps failing: exit %d, printed %q; want %d and nothing", code, out.String(), noAgentUnchecked)
 	}
 }

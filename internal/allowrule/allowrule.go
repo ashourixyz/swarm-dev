@@ -1,7 +1,6 @@
 // Package allowrule decides whether Claude Code's settings let an agent run swarm.sh merge, as
 // merge_allowed's inline Python decided it before the port deleted it, and gives the line
-// merge_rule_stop printed when they do not. cmd/swarm's _merge-rule entry, which bash's merge_rule_stop
-// runs, its init entry and its next call it.
+// merge_rule_stop printed when they do not. cmd/swarm's init, next and conduct call it.
 //
 // It reads only the permissions.allow lists of the settings files, so a deny or ask rule, or managed
 // settings, can still block a merge it passes. It prints no byte of any settings file (they can hold

@@ -13,7 +13,6 @@ import (
 func init() {
 	// bash's story_env and agent_env_names (bin/lib/agents.sh) run _story-env and _agent-env-names.
 	register("_story-env", entry{needsFrame: true, run: func(c *call) int { return storyEnvCmd(c, os.Environ()) }})
-	register("_reserved-env", entry{needsFrame: true, run: storyEnvReserved})
 	register("_agent-env-names", entry{needsFrame: true, run: func(c *call) int { return storyEnvAgentNames(c, os.Environ()) }})
 }
 
@@ -84,22 +83,6 @@ func storyEnvBlock(text []byte) bool {
 		bare = storyEnvBare.MatchString(line)
 	}
 	return false
-}
-
-// storyEnvReserved is `_reserved-env <name>...`: bin/swarm.sh's check of agent_env's names. It prints
-// the first reserved one (agentenv's Reserved) and exits 1, or prints nothing and exits 0.
-func storyEnvReserved(c *call) int {
-	l, err := agentenv.Load()
-	if err != nil {
-		return c.die(1, err.Error())
-	}
-	for _, n := range c.args {
-		if l.Reserved(n) {
-			_, _ = fmt.Fprintln(c.stdout, n)
-			return 1
-		}
-	}
-	return 0
 }
 
 // storyEnvAgentNames is `_agent-env-names`: agent_env_names, agentenv's AgentEnvNames over the frame's

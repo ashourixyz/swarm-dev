@@ -38,7 +38,7 @@ const upgradeStatusLeadPane = "HERDR_PANE_ID"
 const upgradeStatusStdin = "-"
 
 func init() {
-	// status runs it in process (status_arms.go), and its fixtures run the entry.
+	// status runs it in process (status_arms.go); the entry stays for a session of a version whose bash ran it.
 	register("_upgrade-status", entry{needsFrame: true, run: upgradeStatus})
 }
 

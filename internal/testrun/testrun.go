@@ -1,7 +1,6 @@
 // Package testrun decides whether a test suite runs under an agent's pane, as bin/lib/panes.py's
-// test_running did: one ps read, and a walk up each test run's parents to the pane's shell. bash's
-// test_running (bin/lib/agents.sh) asks it through the binary's _test-running entry, and wait --lead's
-// stuck: lines (cmd/swarm/lead_stuck.go) call Running in-process. A run counts however long ago it
+// test_running did: one ps read, and a walk up each test run's parents to the pane's shell. swarm.sh wait
+// (cmd/swarm/wait.go) and wait --lead's stuck: lines (cmd/swarm/lead_stuck.go) call Running in-process. A run counts however long ago it
 // started: a builder's own full suite can run for hours, so the ps read's etime column is read and
 // never asked.
 package testrun

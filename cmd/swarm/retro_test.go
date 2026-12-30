@@ -89,7 +89,7 @@ func TestRetroCmdRunsTheSections(t *testing.T) {
 
 // A retro over this checkout's own markers runs its five lists in name order, each clean, and hands
 // reaped the project's events.tsv and the day of the tag's commit: the reap line after that day counts,
-// the one before it does not. If a marker under bin/sections/retro/ goes, or names no section, this goes
+// the one before it does not. It hands recurring git, which finds a kind's merged checks: story. If a marker under bin/sections/retro/ goes, or names no section, this goes
 // red.
 func TestRetroCmdOwnSections(t *testing.T) {
 	t.Setenv("GIT_COMMITTER_DATE", "2026-02-10T12:00:00Z")
@@ -99,6 +99,19 @@ func TestRetroCmdOwnSections(t *testing.T) {
 	events := proj + "/.swarm/events.tsv"
 	tellWrite(t, events, "2026-02-08T12:00:00Z\treap\ttests/old_test.sh\t-\tTIMEOUT after 600s\n"+
 		"2026-02-13T12:00:00Z\treap\ttests/slow_test.sh\t-\tTIMEOUT after 612s ~~ slug=s1 role=builder\n")
+	// A kind fixed on 3 PRs whose checks: story a merge on origin/HEAD deleted: only git can say so. The
+	// README keeps the board's folder there once the story goes.
+	tellWrite(t, proj+"/docs/stories/README.md", "# Stories\n")
+	tellWrite(t, proj+"/docs/stories/gap-check.md", "---\nkind: code\nstatus: ready\nchecks: gap\n---\n")
+	commit := []string{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "gap-check"}
+	baseGit(t, proj, "add", "docs")
+	baseGit(t, proj, commit...)
+	baseGit(t, proj, "rm", "-q", "docs/stories/gap-check.md")
+	baseGit(t, proj, commit...)
+	baseGit(t, proj, "update-ref", "refs/remotes/origin/main", "HEAD")
+	baseGit(t, proj, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	tellWrite(t, proj+"/.swarm/findings.tsv", "2026-02-11\tgap\to/r#1\ta\tfixed\tcodex\n"+
+		"2026-02-12\tgap\to/r#2\tb\tfixed\tcodex\n2026-02-13\tgap\to/r#3\tc\tfixed\tcodex\n")
 	var out, errs bytes.Buffer
 	code := retroCmd(&call{args: []string{"--since", "v0.1.0", "--memory", root + "/memory"}, stdout: &out, stderr: &errs, store: store.Files{},
 		frame: frame{home: tellRepo(t), project: proj, board: proj + "/docs", eventsLog: events,
@@ -121,6 +134,9 @@ func TestRetroCmdOwnSections(t *testing.T) {
 		"a fallback reviewer killed on its timeout writes no reap line, so this list is not every kill"
 	if reaped != want {
 		t.Errorf("reaped prints:\n%s\nwant:\n%s", reaped, want)
+	}
+	if none := "\n## recurring\nno recurring kind without a check: "; !strings.Contains(out.String(), none) {
+		t.Errorf("stdout lacks %q, though gap's checks: story merged:\n%s", none, out.String())
 	}
 }
 

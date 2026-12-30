@@ -13,11 +13,19 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// findingsTestHost stands in for gh: every call fails as a 404, and each is recorded.
-type findingsTestHost struct{ calls []string }
+// findingsTestHost stands in for gh: a call answers holds prints its answer, any other fails as a 404,
+// and each is recorded.
+type findingsTestHost struct {
+	calls   []string
+	answers map[string]string
+}
 
 func (h *findingsTestHost) Run(_ context.Context, args ...string) iface.GhResult {
-	h.calls = append(h.calls, strings.Join(args, " "))
+	key := strings.Join(args, " ")
+	h.calls = append(h.calls, key)
+	if out, ok := h.answers[key]; ok {
+		return iface.GhResult{Stdout: []byte(out)}
+	}
 	return iface.GhResult{Exit: 1, Stderr: []byte("gh: Not Found (HTTP 404)\n")}
 }
 
@@ -71,5 +79,27 @@ func TestFindingsReadsTheFrame(t *testing.T) {
 	want := "gh: Not Found (HTTP 404)\nswarm: no GitHub origin for <root>/other\n"
 	if code != 1 || stderr != want || len(calls) != 1 || calls[0] != "repo view https://github.com/o/r.git --json nameWithOwner" {
 		t.Errorf("findings other 7: code %d, stderr %q, gh calls %q; want 1, %q, the repo view", code, stderr, calls, want)
+	}
+}
+
+// If the entry stops printing what the rules print, such as the line of a new test with no FAIL line in
+// the PR's body, this goes red.
+func TestFindingsPrints(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "proj/.git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs bytes.Buffer
+	c := &call{args: []string{"proj", "7"}, stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{},
+		frame: readFrame([]string{"SWARMDEV_PROJECT=" + filepath.Join(root, "proj"), "SWARMDEV_CFG_repos_dir=" + root})}
+	code := findingsRun(c, &findingsTestHost{answers: map[string]string{
+		"repo view https://github.com/o/r.git --json nameWithOwner": `{"nameWithOwner":"o/r"}`,
+		"api repos/o/r/pulls/7":                `{"head":{"sha":"1111111111111111111111111111111111111111"}}`,
+		"pr view 7 --repo o/r --json body,url": `{"url":"https://github.com/o/r/pull/7","body":"none"}`,
+		"pr diff 7 --repo o/r":                 "diff --git a/x_test.go b/x_test.go\n--- a/x_test.go\n+++ b/x_test.go\n@@ -1,1 +1,2 @@\n package x\n+func TestX(t *testing.T) {}\n",
+	}}, findingsTestRepo{})
+	want := "  rules-unchecked: TestX has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked https://github.com/o/r/pull/7 …)\n"
+	if code != 0 || !strings.HasSuffix(out.String(), want) {
+		t.Errorf("findings proj 7: code %d, stderr %q, stdout %q; want 0 and %q last", code, errs.String(), out.String(), want)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -15,13 +14,7 @@ import (
 // nextPaneUsage starts the line a run with the wrong arguments dies with.
 const nextPaneUsage = "_next-pane takes <project> <state-dir> <lead-dir> <sep> <panes-per-tab> <pane-workspace> <tab> <cwd> [name]"
 
-func init() {
-	// bash's next_pane (bin/lib/agents.sh) runs it with no frame but the plugin root, handing over
-	// PROJECT_DIR, STATE_DIR, LEAD_DIR, WORKSPACE_SEP, PANES_PER_TAB and PANE_WORKSPACE as arguments.
-	register("_next-pane", entry{run: func(c *call) int { return nextPaneRun(c, herdr.Runner{}, git.Repo{}) }})
-}
-
-// nextPaneRun is _next-pane <project> <state-dir> <lead-dir> <sep> <panes-per-tab> <pane-workspace>
+// nextPaneRun is bash's next_pane, with the arguments <project> <state-dir> <lead-dir> <sep> <panes-per-tab> <pane-workspace>
 // <tab> <cwd> [name]: nextpane.NextPane's pane on stdout, and exit 0. The lead's start
 // (nextpane.LeadStarts) and HERDR_WORKSPACE_ID come from the environment, as bash read them. With no
 // pane it dies with 1 and the reason, as next_pane's die did. Started from a background job (SIGINT
@@ -32,7 +25,7 @@ func nextPaneRun(c *call, h herdr.Runner, repo iface.Repo) int {
 		return c.die(exitUsage, fmt.Sprintf("%s, and was given %d arguments", nextPaneUsage, len(c.args)))
 	}
 	a := append(c.args, "")
-	perTabArg := a[4] // outcome-scan: ok _next-pane's own <panes-per-tab> argument, read from no file
+	perTabArg := a[4] // outcome-scan: ok nextPaneRun's own <panes-per-tab> argument, read from no file
 	perTab, err := strconv.Atoi(perTabArg)
 	if err != nil || perTab < 1 {
 		return c.die(exitUsage, "_next-pane: <panes-per-tab> must be a whole number above 0, not "+strconv.Quote(perTabArg))

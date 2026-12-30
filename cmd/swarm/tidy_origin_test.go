@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -100,5 +101,53 @@ func TestTidyOriginPushURL(t *testing.T) {
 	}
 	if left := tidyOriginHeads(t, w); left == "" || baseGit(t, fork, "for-each-ref", "refs/heads/board/a") == "" {
 		t.Errorf("origin has %q; want board/a there and in the fork", left)
+	}
+}
+
+// Over a real origin, a branch that gains a commit after ls-remote gave its tip is kept, with git's reason, and
+// the run exits 1. If the delete held no lease on that tip, the new commit would be lost: this goes red.
+func TestTidyOriginKeepsAMovedBranch(t *testing.T) {
+	w := tidyOriginSetup(t)
+	origin := filepath.Join(filepath.Dir(w.proj), "origin.git")
+	baseGit(t, w.proj, "commit", "-q", "--allow-empty", "-m", "two")
+	baseGit(t, w.proj, "push", "-q", "origin", "HEAD:main")
+	moved := strings.TrimSpace(baseGit(t, w.proj, "rev-parse", "HEAD"))
+	gh := filepath.Join(w.bin, "gh")
+	answers, err := os.ReadFile(gh)
+	tellMust(t, err)
+	// The read of the PRs stacked on board/a, the last before its delete, moves it.
+	writeExecutable(t, gh, strings.Replace(string(answers), "*) echo '[]' ;;",
+		"*' --base board/a '*) git -C '"+origin+"' update-ref refs/heads/board/a "+moved+"; echo '[]' ;;\n*) echo '[]' ;;", 1))
+	got := tidyCmdRun(tidyCmdFrame(w), &tidyCmdStore{}, &tidyCmdCloses{}, tidyOriginFlag)
+	if got.code != 1 || got.stderr != "" || !strings.HasPrefix(got.stdout, "kept board/a: its delete failed: ") || !strings.Contains(got.stdout, "(stale info)\ndeleted 0 of 1 ") {
+		t.Errorf("code %d, stdout %q, stderr %q; want 1, board/a kept as git's lease refused its delete, nothing", got.code, got.stdout, got.stderr)
+	}
+	if left := tidyOriginHeads(t, w); left != moved+"\trefs/heads/board/a" {
+		t.Errorf("origin has %q; want board/a at %s, where it moved to", left, moved)
+	}
+}
+
+// Plain tidy and tidy --yes, which the drive runs, list no branch on origin, read no ended PR and push nothing. If
+// either ran the --delete-origin form, board/a, whose PR merged at its tip, would go: this goes red.
+func TestTidyReadsNoOriginBranch(t *testing.T) {
+	w := tidyOriginSetup(t)
+	want := tidyOriginHeads(t, w)
+	for _, args := range [][]string{nil, {"--yes"}} {
+		tidyCmdWrite(t, w.log, "", 0o600)
+		got := tidyEntryRun(tidyCmdFrame(w, "HERDR_ENV=1", "HERDR_PANE_ID=w:1"), args...)
+		if got.code != 0 || got.stderr != "" {
+			t.Errorf("tidy %q: code %d, stdout %q, stderr %q; want 0 and nothing on stderr", args, got.code, got.stdout, got.stderr)
+		}
+		for line := range strings.Lines(tidyCmdCalls(t, w)) {
+			if strings.Contains(line, " ls-remote ") || strings.Contains(line, " push ") || strings.HasPrefix(line, "gh ") && !strings.Contains(line, " --state open ") {
+				t.Errorf("tidy %q ran %q; want no read of origin's branches or their ended PRs, and no push", args, line)
+			}
+		}
+		if left := tidyOriginHeads(t, w); left != want {
+			t.Errorf("tidy %q: origin has %q; want %q", args, left, want)
+		}
+	}
+	if _, err := os.Stat(w.tree); !os.IsNotExist(err) {
+		t.Errorf("tidy --yes left %s (%v); want it removed, so the run was tidy's own", w.tree, err)
 	}
 }

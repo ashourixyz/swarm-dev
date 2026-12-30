@@ -383,9 +383,9 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also catches TERM, HUP and INT for `merge` (`signalsMergeCatch`): outside the merge queue's wait it frees merge's lock and exits 128+N, as merge's EXIT traps did, and in that wait the queue stops the PR first and merge refuses.
   `signals.go` also ignores SIGPIPE for `next` and `_next-form`, so a reader that stops after the first line leaves them exiting 0.
   `signals.go` also ignores SIGPIPE for `_pull-board-repo`, so a stopped pull puts the user's files back though the bash that reads its stderr is gone.
-  `signals.go` also ignores SIGQUIT for `_clean-env` when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
+  `signals.go` also ignores SIGQUIT for `cleanEnvCmd` (`cmd/swarm/clean_env.go`), which `restart` runs, when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
-  `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
+  `signals.go` also ignores SIGQUIT for `nextPaneRun` (`cmd/swarm/next_pane.go`), which `_pane` and `restart` run, when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
   `signals.go` also ignores SIGQUIT for the lead's workspace label (`cmd/swarm/lead_rename.go`) when the command starts with SIGINT ignored, for the same reason.
   That label runs `signalsWaitCatch` too, or `signalsReportCatch` before `status`, so a TERM, HUP or INT kills its herdr call in flight and records nothing; `TestLeadRenameSignal` in `cmd/swarm/lead_rename_test.go` holds it.
   In a command that logs an `events.tsv` line, the label runs under `frameStop` in their place, so the signal is logged as `interrupted` too; `TestMainLogsASignalInTheLabel` in `cmd/swarm/main_test.go` holds it.
@@ -399,7 +399,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
   `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `TestStatusCmdSignalEndsRead` in `cmd/swarm/status_cmd_test.go` and `TestMovedStatusDeadlineTerm` in `cmd/swarm/moved_status_deadline_test.go` hold both.
-  `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
+  `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `TestMovedWaitSignals` in `cmd/swarm/moved_wait_signals_test.go` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
   `signals.go` also gives `bridge.go`'s detached start (`bridgeStart`) a session of its own (`signalsSessionAttr`), as `setsid` does, so a fix-main or review-agent run, or the tell that resumes an agent, outlives the wait --lead that started it; the store opens the file that gets its output.
@@ -526,7 +526,7 @@ The `shellcheck` job checks only the changed shell files on a PR, and every shel
 It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and each of the 4 `go-checks-shard` jobs (those tests, split by name through `GO_TEST_SHARD=i/N`, which `shardRun` in `cmd/swarm/shard_test.go` reads) passed; a shard that failed, was cancelled or never ran leaves it red.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs the Go tests and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
-It is green only when each of the 3 `macos-shard` jobs passed: each runs a third of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/3`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
+It is green only when each of the 4 `macos-shard` jobs passed: each runs a quarter of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/4`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
 A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `TestWorkflowTriggersMovedTests` in `internal/layers/workflow_triggers_test.go` fails, naming the test, on one that breaks this.

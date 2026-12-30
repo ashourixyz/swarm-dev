@@ -1,10 +1,10 @@
 package main
 
-// These tests check the wiring of _reported-lines, _sign-blocked-lines and _restack-lines: the count
+// These tests check the wiring of the runs that call themselves _reported-lines, _sign-blocked-lines and _restack-lines: the count
 // agent_work_left gives, list_field's pane over the poll's herdr list, an empty stdin as a poll with no
 // list, LEAD_PRS_AT from _restack-lines' argument, and each entry's refusals. The rules themselves are
-// internal/leadagents', whose tests replay what bash printed; tests/stacked_restack_test.sh drives the
-// restack: lines through wait --lead.
+// internal/leadagents', whose tests replay what bash printed; tests/diff_fixtures_lead_stuck.sh compares
+// the lines through wait --lead against the bash, and TestMovedStackedRestack drives the restack: lines.
 
 import (
 	"os"
@@ -45,11 +45,11 @@ func TestLeadAgentLinesReportedEntry(t *testing.T) {
 	nextTestWrite(t, filepath.Join(root, ".swarm", "conduct-e.report.md"), "# report\n")
 	c, out, errs := leadLinesTestCall(root, t.TempDir(), "")
 	if code := leadAgentLinesReportedRun(c); code != 0 || out.String() != "reported: e (2 stories still an agent's), exit: swarm.sh conduct e\n" {
-		t.Errorf("_reported-lines = %d, printed %q (stderr %q)", code, out.String(), errs.String())
+		t.Errorf("leadAgentLinesReportedRun = %d, printed %q (stderr %q)", code, out.String(), errs.String())
 	}
 	c, out, _ = leadLinesTestCall(root, t.TempDir(), "", "e")
 	if code := leadAgentLinesReportedRun(c); code != exitUsage || out.Len() != 0 {
-		t.Errorf("_reported-lines e = %d, printed %q; want %d and nothing", code, out.String(), exitUsage)
+		t.Errorf("leadAgentLinesReportedRun e = %d, printed %q; want %d and nothing", code, out.String(), exitUsage)
 	}
 }
 
@@ -67,12 +67,12 @@ func TestLeadAgentLinesSignEntry(t *testing.T) {
 	} {
 		call, out, errs := leadLinesTestCall(root, t.TempDir(), c.stdin)
 		if code := leadAgentLinesSignRun(call); code != 0 || out.String() != c.want {
-			t.Errorf("_sign-blocked-lines with stdin %q = %d, printed %q (stderr %q); want %q", c.stdin, code, out.String(), errs.String(), c.want)
+			t.Errorf("leadAgentLinesSignRun with stdin %q = %d, printed %q (stderr %q); want %q", c.stdin, code, out.String(), errs.String(), c.want)
 		}
 	}
 	call, out, _ := leadLinesTestCall(root, t.TempDir(), "", "b")
 	if code := leadAgentLinesSignRun(call); code != exitUsage || out.Len() != 0 {
-		t.Errorf("_sign-blocked-lines b = %d, printed %q; want %d and nothing", code, out.String(), exitUsage)
+		t.Errorf("leadAgentLinesSignRun b = %d, printed %q; want %d and nothing", code, out.String(), exitUsage)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestLeadAgentLinesPane(t *testing.T) {
 	}
 }
 
-// If _restack-lines dropped its argument, a child that pushed after its parent merged would keep its
+// If leadAgentLinesRestackRun dropped its argument, a child that pushed after its parent merged would keep its
 // restack: line on every poll; if it took a word that is no number, or no word, as 0, a bad call would
 // pass unseen: this goes red.
 func TestLeadAgentLinesRestackEntry(t *testing.T) {
@@ -109,7 +109,7 @@ func TestLeadAgentLinesRestackEntry(t *testing.T) {
 	for _, args := range [][]string{nil, {"1", "2"}, {"abc"}} {
 		c, out, _ := leadLinesTestCall(root, t.TempDir(), "", args...)
 		if code := leadAgentLinesRestackRun(c); code != exitUsage || out.Len() != 0 {
-			t.Errorf("_restack-lines %q = %d, printed %q; want %d and nothing", args, code, out.String(), exitUsage)
+			t.Errorf("leadAgentLinesRestackRun %q = %d, printed %q; want %d and nothing", args, code, out.String(), exitUsage)
 		}
 	}
 	line := "restack: k " + leadAgentLinesTestChild + " (parent p merged), exit: start a builder in k's worktree to merge the base in and push, as its Stacked line in swarm.sh status says\n"
@@ -120,10 +120,10 @@ func TestLeadAgentLinesRestackEntry(t *testing.T) {
 	} {
 		call, out, errs := leadLinesTestCall(root, t.TempDir(), "", c.at)
 		if code := leadAgentLinesRestackRun(call); code != 0 || out.String() != c.want {
-			t.Errorf("_restack-lines %s = %d, printed %q (stderr %q); want %q", c.at, code, out.String(), errs.String(), c.want)
+			t.Errorf("leadAgentLinesRestackRun %s = %d, printed %q (stderr %q); want %q", c.at, code, out.String(), errs.String(), c.want)
 		}
 		if got := leadAgentLinesTestRead(t, rec); got != c.after {
-			t.Errorf("after _restack-lines %s the record holds %q, want %q", c.at, got, c.after)
+			t.Errorf("after leadAgentLinesRestackRun %s the record holds %q, want %q", c.at, got, c.after)
 		}
 	}
 }

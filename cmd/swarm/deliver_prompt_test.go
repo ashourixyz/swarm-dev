@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -38,71 +37,60 @@ func (h *deliverPromptHerdr) AgentGet(string) iface.HerdrCall {
 	return iface.HerdrCall{Stdout: `{"result":{"agent":{"agent_status":"idle"}}}`}
 }
 
-// deliverPromptRun runs the entry with h, a claude that prints listing (failing when it is ""), and
-// frame f, and gives its exit, stdout and stderr.
-func deliverPromptRun(h *deliverPromptHerdr, f frame, listing string, args ...string) (int, string, string) {
-	var out, errs bytes.Buffer
-	c := &call{args: args, stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{}, frame: f}
+// deliverPromptRun delivers a with h, a claude that prints listing (failing when it is ""), frame f and
+// line, the prompt's line to find in the session's log, and gives its stderr and error.
+func deliverPromptRun(h *deliverPromptHerdr, f frame, listing, line string, a prompt.DeliverArgs) (string, error) {
+	var errs bytes.Buffer
+	c := &call{stderr: &errs, store: store.Files{}, frame: f}
 	d := deliverPromptDeps{agents: h, nap: func(float64) error { return nil }, claude: func() ([]byte, error) {
 		if listing == "" {
 			return nil, errors.New("claude failed")
 		}
 		return []byte(listing), nil
 	}}
-	return deliverPrompt(c, d), out.String(), errs.String()
+	err := prompt.Deliver(deliverPromptWith(c, d, a.Name, line), a)
+	return errs.String(), err
 }
 
-// If the entry read its arguments otherwise, sent another text than $(cat) gives or with another wait
-// than the frame's PROMPT_TIMEOUT_MS, sent a prompt file it could not read, let the once form wait, or
-// lost the die line, a row goes red.
-func TestDeliverPromptEntry(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "brief.md")
-	if err := os.WriteFile(file, []byte("Build it.\n\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	f := frame{env: map[string]string{frameEnvPromptTimeoutMs: "15000"}}
+// If a delivery sent another text or with another wait than it was given, let the once form wait, or lost
+// the error its caller dies with, a row goes red.
+func TestDeliverPromptSends(t *testing.T) {
+	a := prompt.DeliverArgs{Name: "a", Target: "w:1", Text: "Build it.", Timeout: 15 * time.Second, Reads: 3, Backoff: 3}
 	working := iface.HerdrCall{Stdout: `{"result":{"agent":{"agent_status":"working"}}}`}
 	down := iface.HerdrCall{Stderr: "connection refused", Exit: 1, Err: errors.New("exit status 1")}
 	for _, c := range []struct {
 		name  string
 		reply iface.HerdrCall
-		args  []string
-		code  int
+		once  bool
 		sends string
 		die   string
 	}{
-		{"a brief taken", working, []string{"a", file, "w:1", "", "", "3", "0", "3"}, 0, "w:1|Build it.|15s", ""},
-		{"once sends with no wait", iface.HerdrCall{}, []string{"a", file, "w:1", "once", "", "3", "0", "3"}, 0, "w:1|Build it.|0s", ""},
-		{"once on a failed herdr", down, []string{"a", file, "w:1", "once", "", "3", "0", "3"}, 1, "w:1|Build it.|0s",
-			"a: herdr could not send it the prompt; see herdr agent read a"},
-		{"a refusal", iface.HerdrCall{Stderr: `{"error":{"code":"agent_blocked"}}`, Exit: 1, Err: errors.New("x")}, []string{"a", file, "w:1", "", "", "3", "0", "3"}, 1,
+		{"a brief taken", working, false, "w:1|Build it.|15s", ""},
+		{"once sends with no wait", iface.HerdrCall{}, true, "w:1|Build it.|0s", ""},
+		{"once on a failed herdr", down, true, "w:1|Build it.|0s", "a: herdr could not send it the prompt; see herdr agent read a"},
+		{"a refusal", iface.HerdrCall{Stderr: `{"error":{"code":"agent_blocked"}}`, Exit: 1, Err: errors.New("x")}, false,
 			"w:1|Build it.|15s", "a: " + prompt.HerdrBlockedUnsent + "; answer it, see herdr agent read a"},
-		{"a missing file", working, []string{"a", file + ".none", "w:1", "", "", "3", "0", "3"}, 1, "", "_deliver-prompt: reading the prompt: "},
-		{"seven arguments", working, []string{"a", file, "w:1", "", "", "3", "0"}, exitUsage, "", "_deliver-prompt takes "},
-		{"reads that are no number", working, []string{"a", file, "w:1", "", "", "x", "0", "3"}, exitUsage, "", "_deliver-prompt: the prompt timeout 15000, reads x"},
 	} {
 		h := &deliverPromptHerdr{reply: c.reply}
-		code, out, errs := deliverPromptRun(h, f, "[]", c.args...)
-		if code != c.code || out != "" || strings.Join(h.sends, "\n") != c.sends ||
-			c.die != "" && !strings.HasPrefix(errs, "swarm: "+c.die) {
-			t.Errorf("%s: _deliver-prompt = %d %q, sent %q, stderr %q; want %d, sent %q, die %q",
-				c.name, code, out, h.sends, errs, c.code, c.sends, c.die)
+		var err error
+		if c.once {
+			err = prompt.DeliverOnce(h, a.Name, a.Target, a.Text)
+		} else {
+			_, err = deliverPromptRun(h, frame{}, "[]", a.Text, a)
+		}
+		if strings.Join(h.sends, "\n") != c.sends || (err != nil) != (c.die != "") || err != nil && !strings.HasPrefix(err.Error(), c.die) {
+			t.Errorf("%s: the delivery ended %v, sent %q; want sent %q, die %q", c.name, err, h.sends, c.sends, c.die)
 		}
 	}
 }
 
 // The session read, deliver_baseline's: if an agent's claude line, Claude Code's idle (or anything
-// else, or a failed listing), its log's size, or the prompt file's first non-blank line for an empty
-// <line> stopped deciding whether the brief goes again, a row goes red. Each brief herdr times out
+// else, or a failed listing), its log's size, or the prompt's first non-blank line stopped deciding whether the brief goes again, a row goes red. Each brief herdr times out
 // on, to an agent herdr reads idle throughout.
 func TestDeliverPromptSession(t *testing.T) {
 	agents, projects, log := tookProject(t, "0123456789\n")
-	file := filepath.Join(t.TempDir(), "tell.md")
-	if err := os.WriteFile(file, []byte("\n  \nRerun the flaky test\nmore\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	f := frame{agentsLog: agents, claudeProjects: projects, env: map[string]string{frameEnvPromptTimeoutMs: "5000"}}
+	const text = "\n  \nRerun the flaky test\nmore"
+	f := frame{agentsLog: agents, claudeProjects: projects}
 	timeout := iface.HerdrCall{Stderr: `{"error":{"code":"timeout"}}`, Exit: 1, Err: errors.New("x")}
 	idle, busy := `[{"sessionId":"s1","status":"idle"}]`, `[{"sessionId":"s1","status":"busy"}]`
 	took := `{"type":"user","message":{"content":"Rerun the flaky test"}}` + "\n"
@@ -122,9 +110,13 @@ func TestDeliverPromptSession(t *testing.T) {
 			t.Fatal(err)
 		}
 		h := &deliverPromptHerdr{reply: timeout, log: log, onPrompt: c.onPrompt}
-		code, _, errs := deliverPromptRun(h, f, c.listing, "a", file, "w:1", "", c.line, "1", "0", "3")
+		line := c.line
+		if line == "" {
+			line = prompt.FirstLine([]byte(text))
+		}
+		errs, err := deliverPromptRun(h, f, c.listing, line, prompt.DeliverArgs{Name: "a", Target: "w:1", Text: text, Timeout: 5 * time.Second, Reads: 1, Backoff: 3})
 		if len(h.sends) != c.sends || strings.Contains(errs, "warning: a: herdr sent it the brief once") != c.warned {
-			t.Errorf("%s: _deliver-prompt = %d, sent %d, stderr %q; want %d sent, warned %v", c.name, code, len(h.sends), errs, c.sends, c.warned)
+			t.Errorf("%s: the delivery ended %v, sent %d, stderr %q; want %d sent, warned %v", c.name, err, len(h.sends), errs, c.sends, c.warned)
 		}
 	}
 	for _, line := range []string{"2026-12-07\tcode\ta\tcodex\tgpt\thigh\t-\n", "2026-12-07\tcode\tb\tclaude\topus\thigh\ts1\n", "2026-12-07\tcode\ta\tclaude\topus\ts1\n"} {

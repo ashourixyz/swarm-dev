@@ -396,13 +396,14 @@ func TestOpenAgreesWithPickaxe(t *testing.T) {
 	}
 }
 
-// If Open's default day counts from SWARM_DASH_NOW's pinned clock, or from any day but
-// IdleFindingDays before today on the real clock, this goes red: bash's date -v-30d reads no pin.
+// If Open's default day counts from SWARM_DASH_NOW's pinned clock, or from any day but 30 before today
+// on the real clock, this goes red: bash's date -v-30d reads no pin. The 30 is written out here, so a
+// change of IdleFindingDays goes red too.
 func TestOpenDefaultDayIsTheRealClocks(t *testing.T) {
 	t.Setenv("SWARM_DASH_NOW", "1700000000") // 2023-11-14, years before any row here
 	now := time.Now()
-	in := now.AddDate(0, 0, 2-IdleFindingDays).Format(dayLayout)
-	out := now.AddDate(0, 0, -2-IdleFindingDays).Format(dayLayout)
+	in := now.AddDate(0, 0, 2-30).Format(dayLayout)
+	out := now.AddDate(0, 0, -2-30).Format(dayLayout)
 	dir := t.TempDir()
 	findings := filepath.Join(dir, "findings.tsv")
 	openWrite(t, findings, row(out, "k", "o/r#1", "too old", "declined", "codex", "deferred")+

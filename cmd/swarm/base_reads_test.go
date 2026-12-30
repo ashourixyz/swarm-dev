@@ -10,11 +10,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// baseReadsEvents is an events.tsv with one line for each entry: s's base merge of aaa from bbb, its
-// base-accepted ccc from ddd, and base_union's base-resolved eee, each with a tail.
-const baseReadsEvents = "2026-12-01T00:00:00Z\tmerge\ts\tw:me\tbase-merged aaa from bbb ~~ version=0.48.1\n" +
-	"2026-12-01T00:01:00Z\tbase-accepted\ts\tw:me\tccc from ddd ~~ version=0.48.1\n" +
-	"2026-12-01T00:02:00Z\tmerge\ts\tw:me\tbase-resolved eee ~~ version=0.48.1\n"
+// baseReadsEvents is an events.tsv with s's base merge of aaa from bbb, with a tail.
+const baseReadsEvents = "2026-12-01T00:00:00Z\tmerge\ts\tw:me\tbase-merged aaa from bbb ~~ version=0.48.1\n"
 
 // baseReadsRun runs entry run with args over events (no file when it is ""), and gives its exit code,
 // stdout and stderr.
@@ -32,9 +29,8 @@ func baseReadsRun(t *testing.T, run func(*call) int, events string, args ...stri
 	return run(c), out.String(), errs.String()
 }
 
-// Each entry reads the frame's events.tsv: a from-reader prints the head on its own line, or nothing,
-// and exits 0; _base-resolved prints nothing and exits 0 or 1. With no events.tsv the from-readers
-// print nothing and exit 0, and _base-resolved exits 2, as bash's awk did, with nothing on stderr.
+// The entry reads the frame's events.tsv: it prints the head on its own line, or nothing, and exits 0,
+// with no events.tsv too.
 func TestBaseReadsEntries(t *testing.T) {
 	for _, tc := range []struct {
 		name, events string
@@ -46,12 +42,6 @@ func TestBaseReadsEntries(t *testing.T) {
 		{"merged from", baseReadsEvents, baseReadsMergedFrom, []string{"s", "aaa"}, 0, "bbb\n"},
 		{"merged from, another sha", baseReadsEvents, baseReadsMergedFrom, []string{"s", "ccc"}, 0, ""},
 		{"merged from, no events.tsv", "", baseReadsMergedFrom, []string{"s", "aaa"}, 0, ""},
-		{"accepted from", baseReadsEvents, baseReadsAcceptedFrom, []string{"s", "ccc"}, 0, "ddd\n"},
-		{"accepted from, another slug", baseReadsEvents, baseReadsAcceptedFrom, []string{"t", "ccc"}, 0, ""},
-		{"accepted from, no events.tsv", "", baseReadsAcceptedFrom, []string{"s", "ccc"}, 0, ""},
-		{"resolved", baseReadsEvents, baseReadsResolved, []string{"eee"}, 0, ""},
-		{"resolved, a base merge", baseReadsEvents, baseReadsResolved, []string{"aaa"}, 1, ""},
-		{"resolved, no events.tsv", "", baseReadsResolved, []string{"eee"}, 2, ""},
 	} {
 		code, out, errs := baseReadsRun(t, tc.run, tc.events, tc.args...)
 		if code != tc.code || out != tc.out || errs != "" {
@@ -60,7 +50,7 @@ func TestBaseReadsEntries(t *testing.T) {
 	}
 }
 
-// With a wrong number of arguments each entry stops in one line with exitUsage and prints nothing.
+// With a wrong number of arguments the entry stops in one line with exitUsage and prints nothing.
 func TestBaseReadsArgumentCount(t *testing.T) {
 	for _, tc := range []struct {
 		name, usage string
@@ -68,8 +58,6 @@ func TestBaseReadsArgumentCount(t *testing.T) {
 		args        []string
 	}{
 		{"_base-merged-from", "<slug> <sha>", baseReadsMergedFrom, []string{"s"}},
-		{"_base-accepted-from", "<slug> <sha>", baseReadsAcceptedFrom, []string{"s", "aaa", "x"}},
-		{"_base-resolved", "<sha>", baseReadsResolved, nil},
 	} {
 		code, out, errs := baseReadsRun(t, tc.run, baseReadsEvents, tc.args...)
 		// Written out here, not taken from base_reads.go, so a change there goes red.

@@ -113,7 +113,7 @@ func TestShardPatternRefuses(t *testing.T) {
 	}
 }
 
-// If the shards of this binary's own list, split as macos.yml (3) and go.yml (4) split it, did not hold
+// If the shards of this binary's own list, split in 4 as macos.yml and go.yml split it, or in 3, did not hold
 // each test once, this goes red.
 func TestShardRunRealList(t *testing.T) {
 	names, err := shardNames()

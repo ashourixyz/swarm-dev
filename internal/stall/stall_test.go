@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"math"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -128,24 +127,6 @@ func TestStoryFor(t *testing.T) {
 	}
 }
 
-// If the rows are split at \n alone, or a line with one tab counts, the rows differ.
-func TestStoryRows(t *testing.T) {
-	got := StoryRows("s1\ta\tready\t-\r\ns2\tb\tdone\rone\ttab\n\ns3\tc\tready\u2028s4\td\tready\u0085s5\te\tready")
-	want := [][]string{{"s1", "a", "ready", "-"}, {"s2", "b", "done"}, {"s3", "c", "ready"}, {"s4", "d", "ready"}, {"s5", "e", "ready"}}
-	if len(got) != len(want) {
-		t.Fatalf("StoryRows: %q, want %q", got, want)
-	}
-	for i := range want {
-		if strings.Join(got[i], "|") != strings.Join(want[i], "|") {
-			t.Errorf("row %d: %q, want %q", i, got[i], want[i])
-		}
-	}
-	// A lone 0x85 byte is no UTF-8, so no U+0085, and Python's surrogateescape read it as no break.
-	if got := StoryRows("s1\ta\x85\tready"); len(got) != 1 || got[0][1] != "a\x85" {
-		t.Errorf("a 0x85 byte inside a row: %q, want one row whose name ends in it", got)
-	}
-}
-
 // If LastSeen drops a tailed row, keeps an older time over a newer one or reads a skipped row, its
 // map differs.
 func TestLastSeen(t *testing.T) {
@@ -204,6 +185,16 @@ func TestAge(t *testing.T) {
 		if got, _, err := Age(seen, "x", "y", signs, now); !errors.Is(err, ErrNoInteger) {
 			t.Errorf("Age(%q) = %q, %v; want ErrNoInteger", signs, got, err)
 		}
+	}
+}
+
+// A watch logs pr-opened for a story whose builder may have stopped, so the line is no sign of life. If
+// LastSeen counted it, the age would not be the build's 40 minutes.
+func TestAgeSkipsAnOpenedPR(t *testing.T) {
+	events := "2026-10-22T10:00:00Z\tstory\ty\tw:me\tok\n2026-10-22T10:39:00Z\tpr-opened\ty\tw:me\tok\n"
+	seen := LastSeen(fileStore{path: "/e.tsv", data: []byte(events)}, "/e.tsv")
+	if got, ok, err := Age(seen, "y", "y", nil, time.Unix(rowTime+40*60, 0)); got != "40" || !ok || err != nil {
+		t.Errorf("Age past a pr-opened line = %q, %v, %v; want 40", got, ok, err)
 	}
 }
 

@@ -3,7 +3,7 @@ package leadqueue
 // outage.go is wait --lead's read of a pane whose turn ended on a network error: the machine lost its
 // network (a DNS failure, a reset connection, a timeout), so Claude Code could not reach the API. Once
 // the network answers again, wait --lead resumes it as it does a sleep stop, and a resume tell goes to
-// it at once. The binary's _stuck-kinds entry asks whether the network answers, by dialing the host
+// it at once. cmd/swarm's stuckKinds asks whether the network answers, by dialing the host
 // OutageHost names, only when a pane shows such a stop.
 
 import (
@@ -56,7 +56,7 @@ func OutageStop(text string) bool {
 	return false
 }
 
-// OutageKind is the kind _stuck-kinds prints for text, kind being screen.LeadKind's for it: KindOutage,
+// OutageKind is the kind stuckKinds prints for text, kind being screen.LeadKind's for it: KindOutage,
 // with kind's manual mark kept, when the turn ended on a network error (OutageStop) and up says the
 // network answers; else kind. up is asked only for such a stop, so a run with none dials nothing.
 // While the network does not answer the stop stays api-error: a resume then would end on the same error.

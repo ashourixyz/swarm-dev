@@ -2,71 +2,33 @@ package main
 
 import (
 	"errors"
-	"io"
 	"strconv"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 )
 
-// builderStateBound is how long _builder-state's one read of herdr's agent list may take: merge.sh's
-// HERDR_LIST_WAIT, a read of the list's default bound.
+// builderStateBound is how long a start's one read of herdr's agent list for builder_state may take
+// (story.go): merge.sh's HERDR_LIST_WAIT, a read of the list's default bound.
 const builderStateBound = 30 * time.Second
 
-// builderStateListFlag hands the entry the caller's list on stdin, with whether it was read (1).
-const builderStateListFlag = "--list"
-
-// errBuilderStateNoList is the caller's list that failed: --list with other than 1.
-var errBuilderStateNoList = errors.New("the caller's agent list failed")
-
-func init() {
-	// No command runs it with no list since bash's builder_state went; status's Stacked section runs it in
-	// process with the report's (stacked.go).
-	register("_builder-state", entry{needsFrame: true, run: builderStateCmd})
-}
-
-// builderStateCmd is the _builder-state entry, `_builder-state <slug>`. It prints agentnames.BuilderState for <slug>'s builder, named as agent_name
-// names it (cut at the frame's AGENT_NAME_MAX), with the frame's STATE_DIR's tab records: open, none or
-// unknown. Only with HERDR_ENV 1 is a list read. With `--list <ok>` after the slug it is stdin, the list the
-// caller read already (stacked.go's), failed unless <ok> is 1; without, it is herdr's, read once under builderStateBound. It exits 0, 1 when
-// stdout fails, and exitUsage with one line for other arguments or a frame AGENT_NAME_MAX or STATE_DIR
-// it cannot use.
-func builderStateCmd(c *call) int {
-	given := len(c.args) == 3 && c.args[1] == builderStateListFlag
-	if len(c.args) != 1 && !given {
-		return c.die(exitUsage, "_builder-state takes <slug> [--list <ok>], and was given "+strconv.Itoa(len(c.args))+" argument(s)")
-	}
+// builderStateListed is builder_state <slug> over list, the agent list the caller read already (stacked.go's):
+// agentnames.BuilderState for <slug>'s builder, named as agent_name names it (cut at the frame's
+// AGENT_NAME_MAX), with the frame's STATE_DIR's tab records: open, none or unknown. Only with HERDR_ENV 1 is
+// the list read. The error is a frame AGENT_NAME_MAX or STATE_DIR it cannot use.
+func builderStateListed(c *call, list, slug string) (string, error) {
 	limit, err := strconv.Atoi(c.frame.agentNameMax)
 	if err != nil || limit < 0 {
-		return c.die(exitUsage, "_builder-state: the frame's AGENT_NAME_MAX is "+strconv.Quote(c.frame.agentNameMax)+", not a whole number")
+		return "", errors.New("the frame's AGENT_NAME_MAX is " + strconv.Quote(c.frame.agentNameMax) + ", not a whole number")
 	}
 	state, err := c.frame.stateDir()
 	if err != nil {
-		return c.die(exitUsage, "_builder-state: "+err.Error())
+		return "", err
 	}
-	list := func() ([]byte, error) { return herdr.Runner{}.Agents(builderStateBound) }
-	if given {
-		list = builderStateGiven(c, c.args[2])
-	}
-	b := agentnames.Builder{
+	return agentnames.BuilderState(c.store, agentnames.Builder{
 		InHerdr: c.frame.env["HERDR_ENV"] == "1",
-		List:    list,
+		List:    func() ([]byte, error) { return []byte(list), nil },
 		State:   state,
-		Name:    agentnames.Cut(c.args[0], limit),
-	}
-	if _, err := io.WriteString(c.stdout, agentnames.BuilderState(c.store, b)+"\n"); err != nil {
-		return 1
-	}
-	return 0
-}
-
-// builderStateGiven is the caller's list on stdin, read only when it was read (ok is 1).
-func builderStateGiven(c *call, ok string) func() ([]byte, error) {
-	return func() ([]byte, error) {
-		if ok != "1" {
-			return nil, errBuilderStateNoList
-		}
-		return io.ReadAll(c.stdin)
-	}
+		Name:    agentnames.Cut(slug, limit),
+	}), nil
 }

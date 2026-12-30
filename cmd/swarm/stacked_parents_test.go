@@ -3,7 +3,7 @@ package main
 // These tests check the wiring of _stacked-parents: the frame's events.tsv is the log it reads, each mode
 // word reaches stacked.Parents, its line ends in a newline, a missing log reads as no parents, and a log
 // it cannot read or arguments it does not take fail. The rule itself is internal/stacked's Parents,
-// whose tests replay what the bash printed; tests/stacked_test.sh and tests/events_tail_merge_test.sh
+// whose tests replay what the bash printed; TestStackedDepsLines and tests/events_tail_merge_test.sh
 // drive the entry through stacked_parents.
 
 import (
