@@ -1,33 +1,18 @@
 package main
 
 import (
-	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The _base-union entry in-process, over a bare origin at <root>/o/r.git and its clone <root>/r, which
+// The world of merge's own union merge: a bare origin at <root>/o/r.git and its clone <root>/r, which
 // repos_dir (<root>) names for o/r: PR 7's head adds a row to docs/port/x.tsv, and main adds another.
-// internal/merge's union_test.go holds the rules; these hold what the entry reads, prints and exits.
+// internal/merge's union_test.go holds the rules, and moved_merge_base_merge_test.go runs merge over it.
 
 // baseUnionTestGPG is the clone's signer: it reads the data and prints a signature.
 const baseUnionTestGPG = "#!/bin/sh\ncat > /dev/null\necho '[GNUPG:] SIG_CREATED D 1 8 00 1 STUB' >&2\n" +
 	"printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nc3R1Yg==\\n-----END PGP SIGNATURE-----\\n'\n"
-
-// baseUnionTestHost is a gh double that says whether PR 7's branch is a fork's, and logs each call.
-type baseUnionTestHost struct {
-	cross string
-	calls *[]string
-}
-
-func (h baseUnionTestHost) Run(_ context.Context, args ...string) iface.GhResult {
-	*h.calls = append(*h.calls, strings.Join(args, " "))
-	return iface.GhResult{Stdout: []byte(`{"isCrossRepository": ` + h.cross + `}`)}
-}
 
 // baseUnionTestWorld is the root, the origin, the project and PR 7's head.
 type baseUnionTestWorld struct{ root, origin, proj, head string }

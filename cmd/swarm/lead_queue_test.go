@@ -126,7 +126,7 @@ func TestLeadQueueReviewIdle(t *testing.T) {
 	if lines, code := r.reviewIdle(); code != 0 || strings.Join(lines, "\n") != strings.Join(kept, "\n") {
 		t.Errorf("no herdr list: %q, %d; want %q", lines, code, kept)
 	}
-	// With s in review, a candidate, a list that is no JSON fails _review-idle with 2, and its stderr is
+	// With s in review, a candidate, a list that is no JSON fails reviewIdleCmd with 2, and its stderr is
 	// dropped.
 	nextTestWrite(t, filepath.Join(root, "docs", "stories", "s.md"), "---\nkind: code\nstatus: review\n---\n")
 	r, _ = leadQueueTestRun(t, root, "exit 1\n", "not json\n", true)
@@ -184,7 +184,7 @@ func TestLeadQueueReviewIdleGrace(t *testing.T) {
 	}
 }
 
-// If _review-idle took a --wait of 0 or a word, a bad grace would pass as stall_minutes; if it refused
+// If reviewIdleCmd took a --wait of 0 or a word, a bad grace would pass as stall_minutes; if it refused
 // the flag, the lead queue's read would fail every poll: this goes red.
 func TestReviewIdleWaitArgs(t *testing.T) {
 	for _, c := range []struct {
@@ -219,7 +219,7 @@ func TestLeadQueueQueueDropped(t *testing.T) {
 	if lines, code := r.queueDropped(); code != 0 || len(lines) != 0 {
 		t.Errorf("no file: %q, %d; want none", lines, code)
 	}
-	// A file that is no JSON fails _queue-dropped lines with 1.
+	// A file that is no JSON fails queueDropped's lines with 1.
 	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "queue-dropped"), "not json\n")
 	var stderr strings.Builder
 	r.c.stderr = &stderr

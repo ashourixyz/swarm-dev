@@ -14,14 +14,14 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
 )
 
-// leadPRUsage names _lead-pr's two arguments in its usage line.
+// leadPRUsage names leadPR's two arguments in its usage line.
 const leadPRUsage = "_lead-pr takes <pr-url> <head branch>"
 
-// leadPRRefused is _lead-pr's exit when merge --lead may not take the PR. It is neither 0 (go on) nor
-// exitUsage, so bash reads a refusal on this code alone, and refuses on any other non-zero exit too.
+// leadPRRefused is leadPR's exit when merge --lead may not take the PR. It is neither 0 (go on) nor
+// exitUsage, so merge reads a refusal on this code alone, and refuses on any other non-zero exit too.
 const leadPRRefused = 3
 
-// The board folders _lead-pr reads, the kind each item is named by in a refusal, and the file it skips.
+// The board folders leadPR reads, the kind each item is named by in a refusal, and the file it skips.
 const (
 	leadPRItemGlob = "*.md"
 	leadPRReadme   = "README.md"
@@ -32,12 +32,12 @@ const (
 // lists them: stories, then epics.
 var leadPRFolders = [][2]string{{"stories", "story"}, {"epics", "epic"}}
 
-// leadPR is the _lead-pr entry, which bash runs as `binary_run _lead-pr <pr-url> <head branch>`. It
+// leadPR runs over <pr-url> <head branch>, in-process from merge --lead (merge_front.go). It
 // reads each story and epic on the frame's board, its state file first as bash's fm does, for a prs:
 // line naming the URL, and judges the PR with merge.LeadRefusal under the frame's merge setting.
 // When the PR may go it prints merge.LeadRecord's line and exits 0. When it may not it prints the
 // refusal and exits leadPRRefused. A board it cannot read exits 1 with the reason on stderr, which
-// bash reads as a refusal too. Any other number of arguments exits exitUsage. It writes no file.
+// merge reads as a refusal too. Any other number of arguments exits exitUsage. It writes no file.
 func leadPR(c *call) int {
 	if len(c.args) != 2 {
 		return c.die(exitUsage, leadPRUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")

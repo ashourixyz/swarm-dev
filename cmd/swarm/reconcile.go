@@ -301,7 +301,7 @@ func reconcileDrop(err error) error {
 }
 
 // build fills the deps of the rules that end a merged build: herdr's reads, and the closes, which are
-// the _close-agent, _clear-build, _shut-agent and _archive forms in process.
+// the _close-agent, _shut-agent and _archive forms and runClearBuild in process.
 func (r *reconcileRun) build(fm frontmatter.Reader, repo iface.Repo, host iface.CodeHost, names agentnames.Deps) reconcile.BuildDeps {
 	sessions := names.Sessions
 	names.Sessions = func() (string, bool) {

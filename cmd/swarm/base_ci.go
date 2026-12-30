@@ -18,16 +18,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/waitpr"
 )
 
-// baseCIArgs and baseCIPRNowArgs are how many arguments each entry takes.
-const (
-	baseCIArgs = 8
-)
+// baseCIArgs is how many arguments _base-ci takes.
+const baseCIArgs = 8
 
 // baseCINoRun is _base-ci's exit when the wait ended on a pull_request workflow with no run, which bash's
 // base_wait lets pass while the base has moved since.
-const (
-	baseCINoRun = 3
-)
+const baseCINoRun = 3
 
 // baseCIGrace is the setting wait-pr reads its grace from, which _base-ci sets to merge's own.
 const baseCIGrace = "SWARM_WAIT_PR_GRACE"

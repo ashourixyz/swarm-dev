@@ -8,9 +8,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// baseUpdateArgs is how many arguments _base-update takes before its optional <merged>.
-const baseUpdateArgs = 11
-
-// baseUpdateHost is the gh the entry runs, the request's and every read's: in a process group of its
+// baseUpdateHost is the gh BaseUpdate runs, the request's and every read's: in a process group of its
 // own, which the end of each wait kills whole, as within killed gh and all it ran.
 var baseUpdateHost iface.CodeHost = gh.Host{Group: true}

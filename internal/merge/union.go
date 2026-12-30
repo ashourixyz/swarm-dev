@@ -2,8 +2,7 @@ package merge
 
 // union.go is base_union (bin/lib/merge.sh, before this port): merge's own merge of the base into a
 // PR's head when their conflict is only in append-only list files, keeping both sides, pushed to the
-// PR's branch. Merge runs it in-process as BaseUpdate's
-// resolver.
+// PR's branch. Merge runs it in-process as BaseUpdate's resolver.
 
 import (
 	"context"

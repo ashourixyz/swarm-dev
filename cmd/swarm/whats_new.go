@@ -12,13 +12,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/whatsnew"
 )
 
-// whatsNewUsage names _whats-new's arguments in its usage line.
+// whatsNewUsage names whatsNewCmd's arguments in its usage line.
 const whatsNewUsage = "_whats-new takes <owner/repo> <old version> <new version>"
 
-// whatsNewGhBound bounds each of _whats-new's gh reads on its own.
+// whatsNewGhBound bounds each of whatsNewCmd's gh reads on its own.
 const whatsNewGhBound = 10 * time.Second
 
-// whatsNewBudget bounds all of _whats-new's reads together, so an upgrade waits this long at most
+// whatsNewBudget bounds all of whatsNewCmd's reads together, so an upgrade waits this long at most
 // before it moves its agents. It is under the 30 seconds a detached upgrade's starter waits for the
 // worker's will move: line (UPGRADE_LIST_TENTHS), which the block comes before.
 const whatsNewBudget = 20 * time.Second
@@ -34,7 +34,7 @@ var whatsNewRepo = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
 // read would wait out its bound in turn.
 var errEarlierRead = errors.New("an earlier gh read failed")
 
-// whatsNewReader runs _whats-new's gh reads: each through host, under whatsNewGhBound, and all of them
+// whatsNewReader runs whatsNewCmd's gh reads: each through host, under whatsNewGhBound, and all of them
 // within budget, which ends limit after the first.
 type whatsNewReader struct {
 	host   iface.CodeHost
@@ -42,8 +42,7 @@ type whatsNewReader struct {
 	limit  time.Duration
 }
 
-// whatsNewCmd is the _whats-new entry, which bash runs as `binary_run _whats-new <owner/repo> <old>
-// <new>`. It reads repo's tags through host, then for each v<x.y.z> after <old> up to <new>, newest
+// whatsNewCmd takes <owner/repo> <old> <new>, in-process from the upgrade. It reads repo's tags through host, then for each v<x.y.z> after <old> up to <new>, newest
 // first, the PR whose merge commit the tag points at, and prints each one's "What every project gets
 // on upgrade" section headed by its version, then a line naming the release pages
 // (whatsnew.Write). All its reads together take limit at most. A gh read that fails, or one limit cuts

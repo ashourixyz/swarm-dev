@@ -16,7 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
-// The _pr-fetch, _remerge-git and _refs-drop entries, in-process and, for a signal, as a child of the
+// The _pr-fetch entry, in-process and, for a signal, as a child of the
 // test, over a bare origin at <root>/o/r.git and its clone <root>/r, which repos_dir (<root>) names for
 // o/r. internal/merge's prfetch_test.go holds the rules; these hold what each entry prints and exits.
 

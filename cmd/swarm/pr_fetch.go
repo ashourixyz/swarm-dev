@@ -20,10 +20,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 )
 
-// How many arguments each entry takes.
-const (
-	prFetchArgs = 8 // <who> <owner/repo> <n> <head> <base> <id> <wait> <moved wait>
-)
+// prFetchArgs is how many arguments _pr-fetch takes:
+// <who> <owner/repo> <n> <head> <base> <id> <wait> <moved wait>.
+const prFetchArgs = 8
 
 // prFetchDigits are the only characters of a PR's number and of a run's id, the two parts of a ref's name.
 const prFetchDigits = "0123456789"
@@ -32,13 +31,12 @@ const prFetchDigits = "0123456789"
 // of the wait kills whole, as within killed gh and all it ran.
 var prFetchHost iface.CodeHost = gh.Host{Group: true}
 
-// prFetchRepo is the git the entries run, its group killed whole at its bound or at stop's end, so a
+// prFetchRepo is the git the fetches run, its group killed whole at its bound or at stop's end, so a
 // fetch cut there leaves no ssh running.
 func prFetchRepo(stop context.Context) iface.Repo { return git.Repo{Group: true, Stop: stop} }
 
 func init() {
 	register("_pr-fetch", entry{needsFrame: true, run: func(c *call) int { return prFetchEntry(c, prFetchRepo, prFetchHost) }})
-	// Neither needs the frame: each reads its arguments and git, and nothing else.
 }
 
 // prFetchEntry is the _pr-fetch entry, `<who> <owner/repo> <n> <head> <base> <id> <wait> <moved wait>`:

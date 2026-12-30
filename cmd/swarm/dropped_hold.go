@@ -12,10 +12,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
-// The outcome's record line: droppedHoldNoNote when the item in review records nothing, else
-// droppedHoldNote and then the record, which, empty, drops the record.
-const ()
-
 // droppedHoldList is jq over the PR's commits: each one's SHA and its count of parents.
 const droppedHoldList = `.[] | "\(.sha) \(.parents | length)"`
 

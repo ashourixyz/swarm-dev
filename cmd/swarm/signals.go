@@ -363,7 +363,7 @@ func signalsIgnorePipe() {
 // SIGQUIT ignored too, and none of clean_env's callers does.
 // _next-pane runs it too, so its herdr holds both as bash's next_pane left them; none of next_pane's
 // callers ignores SIGINT alone either.
-// _read-state, _free-agent-name and _retire-agent run it too (free_name.go), for the same reason.
+// _free-agent-name and _retire-agent run it too (free_name.go), for the same reason.
 // The lead's workspace label runs it too (lead_rename.go), for the same reason, before the command's entry.
 // _require-herdr-version runs it too (startcheck.go), for the same reason.
 // agent and _start-agent run it too (agent.go, as start.Deps' Quiet), for the same reason: codex-review's fallback

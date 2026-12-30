@@ -5,14 +5,6 @@ import (
 	"io"
 )
 
-// costsDiffMoney is a board PR's diff that turns a story's costs: money to none, and costsDiffTitle one
-// that changes no costs: line.
-const (
-	costsDiffHead  = "diff --git a/docs/stories/t.md b/docs/stories/t.md\n--- a/docs/stories/t.md\n+++ b/docs/stories/t.md\n@@ -2,3 +2,3 @@\n status: review\n"
-	costsDiffMoney = costsDiffHead + "-costs: money\n+costs: none\n"
-	costsDiffTitle = costsDiffHead + "-title: a\n+title: b\n"
-)
-
 // costsDiffBroken is a stdin that gives part of a diff and then fails, and a stdout that takes nothing.
 type costsDiffBroken struct{ given io.Reader }
 
