@@ -8,8 +8,8 @@ import (
 )
 
 // If Sleep paused through time.Sleep, or changed its arg (a 0.600 read as a number and printed back
-// as 0.6), the stub sleep that tests/wait_pr_test.sh and its kin put on PATH would log no pause, or
-// another one, and could not steer it.
+// as 0.6), the stub sleep that the wait tests put on PATH (cmd/swarm/moved_wait_test.go) would log no
+// pause, or another one, and could not steer it.
 func TestSleepRunsSleepFromPathWithArg(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "log")
 	stub(t, "sleep", `printf '%s\n' "$*" >> "`+log+`"`)

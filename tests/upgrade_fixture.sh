@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# upgrade_fixture.sh — sourced by upgrade_test.sh, upgrade_detached_test.sh, upgrade_backlog_test.sh,
-# upgrade_mixed_test.sh and cmd/swarm's upgrade Go tests, so that no one of them runs long: a project whose
+# upgrade_fixture.sh — sourced by upgrade_merge_hold_test.sh, diff_fixtures_upgrade.sh and cmd/swarm's
+# upgrade Go tests (upgrade_test.go), so that no one of them runs long: a project whose
 # path holds a space, with epic e, its conductor and builders b1 and b2, the stubs, and the helpers
 # their cases use. A file that sources it first sets REPO, SWARM and H (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test
 # reads each test file for that). claude agents --json is a stub printing ${H}/claude.json; with
@@ -33,7 +33,6 @@
 # behind (the binary's _note-wake) that reads both stubs a minute later, in a later case; it gets the plain list
 # and JSON, uncounted, so it cannot use up a failure or a count set for that case's run (a stray read
 # once took listfail1, and the conductor it should leave was moved).
-# tests/diff_fixtures_upgrade.sh's fixtures source it too, for their scene and stubs.
 # Every stub writes each log line in one write, as moved_reports_upgrade_test.go's window needs: it ends at the
 # first line that begins "agent list", and a line split by a shim's "proc" line beside it would not.
 # shellcheck disable=SC2034,SC2153,SC2154 # the files that source it set H and the rest, and use these variables
@@ -61,8 +60,6 @@ WT="${P}-wt/b1"
 "${GIT[@]}" -C "${P}" worktree add -q -b story/b1 "${WT}"
 echo work > "${WT}/f"; "${GIT[@]}" -C "${WT}" add f && "${GIT[@]}" -C "${WT}" commit -qm b1
 echo dirty >> "${WT}/f"; echo new > "${WT}/untracked"
-tree_state() { git -C "${WT}" rev-parse HEAD; git -C "${WT}" status --porcelain; cat "${WT}/f" "${WT}/untracked"; }
-BEFORE="$(tree_state)"
 
 # A project whose path holds a space. A conductor and two builders of epic e (b1 recorded under s0,
 # its session before a /clear; herdr has s1 in its pane now), and x1's builder of another epic.
@@ -172,34 +169,6 @@ upgrade() { # [epic] — run upgrade --foreground from the project, its output i
     SWARM_UPGRADE_STOP_MS="${STOP_MS:-600000}" SWARM_SLEEP_SCALE="${SCALE:-0.01}" \
     bash "${SWARM}" upgrade "$@" --foreground > "${H}/out" 2>&1) || rc=$?
   echo 0 > "${H}/run"
-}
-
-# fresh_stubs — the stubs a no-session builder's fresh start (swarm.sh restart <slug>) needs, in
-# ${H}/fresh-bin (FB), to go first on PATH: restart reads the PRs on story/<slug> (gh pr list, []),
-# Claude Code's version and opens a pane, and every other call goes to the stubs above. herdr's pane
-# close logs and drops the pane from ${H}/agents; tab create and pane split give pane w:f1; an agent
-# start of b1 lists the fresh builder in w:f1, with no session; its brief's prompt fails while
-# ${H}/freshpromptfail exists.
-fresh_stubs() {
-  FB="${H}/fresh-bin"; mkdir -p "${FB}"
-  printf '#!/bin/sh\nH="%s"\n' "${H}" | tee "${FB}/herdr" "${FB}/claude" > "${FB}/gh"
-  cat >> "${FB}/herdr" <<'STUB'
-case "$1 $2" in
-  "pane close") echo "pane close $3" >> "$H/herdr.log"; grep -v " $3 " "$H/agents" > "$H/agents.new"; mv "$H/agents.new" "$H/agents" ;;
-  "tab create"|"pane split") echo "$*" >> "$H/herdr.log"; echo '{"result":{"root_pane":{"pane_id":"w:f1"},"pane":{"pane_id":"w:f1"}}}' ;;
-  "agent start") "$H/bin/herdr" "$@"; [ "$3" != b1 ] || echo "b1 w:f1 -" >> "$H/agents" ;;   # herdr lists the fresh builder
-  "agent prompt") [ ! -e "$H/freshpromptfail" ] || [ "$3" != w:f1 ] || exit 1; exec "$H/bin/herdr" "$@" ;;   # the fresh builder's brief
-  *) exec "$H/bin/herdr" "$@" ;;
-esac
-STUB
-  cat >> "${FB}/claude" <<'STUB'
-[ "$1" != --version ] || { echo "2.1.300 (Claude Code)"; exit 0; }
-exec "$H/bin/claude" "$@"
-STUB
-  cat >> "${FB}/gh" <<'STUB'
-case "$1 $2" in "pr list") echo '[]' ;; *) exec "$H/bin/gh" "$@" ;; esac
-STUB
-  chmod +x "${FB}/herdr" "${FB}/claude" "${FB}/gh"
 }
 
 fails=0

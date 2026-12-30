@@ -9,9 +9,10 @@ const fixMainEvents = "2026-12-01T09:00:00Z\tmerge\thttps://x/pull/1\tw:p1\tok\n
 	"2026-12-01T09:02:00Z\tstory\tdef5678\tmain-red\tok\n" +
 	"2026-12-01T09:03:00Z\tmain-red"
 
-// The slug cases of tests/epic_overlap_test.sh (story --strict) and tests/board_pr_test.sh (board-pr
-// open), and the edges of the slug shape and the log. If Wrote dropped the slug shape, read the sha
-// from another column, matched it anywhere but the start, or took a planner's slug, a row goes red.
+// The slug cases of tests/epic_overlap_test.sh (story --strict) and of board-pr open
+// (TestBoardPRCasesChecks in internal/boardpr), and the edges of the slug shape and the log. If Wrote
+// dropped the slug shape, read the sha from another column, matched it anywhere but the start, or took a
+// planner's slug, a row goes red.
 func TestWrote(t *testing.T) {
 	for _, tc := range []struct {
 		name, slug string

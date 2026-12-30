@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +25,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -437,8 +440,8 @@ func (h doneHostEnds) Run(ctx context.Context, _ ...string) iface.GhResult {
 
 // If a read that cannot say (killed, cut, failing past "no such ref") passed as an answer, gh's
 // failure or a list that is none passed as no PR, a failing rev-list passed as nothing past the base,
-// a call ran under the other kind's bound or gh with none, branch -D's failure took a die, or the
-// worktree's refusal lost git's first line, a row goes red.
+// a call ran under the other kind's bound or gh with none, branch -D's failure or a cut prune took a die,
+// or the worktree's refusal lost git's first line, a row goes red.
 func TestDoneDoubles(t *testing.T) {
 	const net, local = 7 * time.Second, 9 * time.Second
 	const tip = "abcdef0123"
@@ -458,6 +461,8 @@ func TestDoneDoubles(t *testing.T) {
 		{"through", nil, closed, false, "removed <wt> and board/x\n", nil, through},
 		{"the tip read killed", map[string]iface.GitResult{"rev-parse -q": {Code: -9, Stderr: "killed\n"}}, closed, false, "",
 			Refusal{Text: "board-pr: cannot tell whether board/x is here", Stderr: "killed\n"}, through[:2]},
+		{"the tip read fails with 128", map[string]iface.GitResult{"rev-parse -q": {Code: 128, Stderr: "fatal\n"}}, closed, false, "",
+			Refusal{Text: "board-pr: cannot tell whether board/x is here", Stderr: "fatal\n"}, through[:2]},
 		{"ls-remote cut", map[string]iface.GitResult{"ls-remote origin": {Code: -9, TimedOut: true}}, closed, false, "",
 			Refusal{Text: "board-pr: cannot tell whether origin has board/x"}, through[:3]},
 		{"gh fails", nil, iface.GhResult{Exit: 1, Stderr: []byte("gh: no\n")}, false, "",
@@ -475,6 +480,13 @@ func TestDoneDoubles(t *testing.T) {
 			Refusal{Text: "board-pr: cannot tell whether board/x is here", Stderr: "bad\n"}, through[:7]},
 		{"branch -D fails", map[string]iface.GitResult{"branch -q": {Code: 1, Stdout: "o\n", Stderr: "e\n"}}, closed, false, "o\n",
 			Bare{Stderr: "e\n", Code: 1}, through},
+		{"worktree prune cut", map[string]iface.GitResult{"worktree prune": {Code: -9, TimedOut: true}}, closed, false, "",
+			Bare{Code: 142}, through[:6]},
+		{"the git dir read cut", map[string]iface.GitResult{"symbolic-ref -q": {Stdout: "board/x\n"},
+			"rev-parse --absolute-git-dir": {Code: -9, TimedOut: true}},
+			closed, true, "", Refusal{Text: "board-pr: cannot tell whether <wt> is locked"},
+			append(slices.Clone(through[:3]), "symbolic-ref -q "+local.String(), "status --porcelain "+local.String(),
+				"rev-parse --absolute-git-dir "+local.String())},
 		{"worktree remove fails", map[string]iface.GitResult{"symbolic-ref -q": {Stdout: "board/x\n"},
 			"rev-parse --absolute-git-dir": {Stdout: "/nowhere\n"}, "worktree remove": {Code: 128, Stderr: "fatal: one\nfatal: two\n"}},
 			closed, true, "", Refusal{Text: "board-pr: cannot remove <wt>: fatal: one"},
@@ -505,5 +517,104 @@ func TestDoneDoubles(t *testing.T) {
 				t.Errorf("Done gave %q, %#v with calls\n%q\nwant %q, %#v with\n%q", out, err, repo.calls, tc.out, tc.want, tc.calls)
 			}
 		})
+	}
+}
+
+// If done took a worktree at the board PR's path that is on another branch for the board PR's own, it
+// would remove a story's worktree; if it dropped a branch only origin has on the word of a PR with
+// another head, it would lose commits no PR holds. Each case goes red then.
+func TestDoneBranchCases(t *testing.T) {
+	doneGitEnv(t)
+	c := doneCase{board: startTestName}
+	b := branchOf(startTestName)
+	want := func(t *testing.T, got startRun, rc int, stdout, die string, after ...string) {
+		t.Helper()
+		if got.RC != rc || got.Stdout != stdout || got.Die != die || !slices.Equal(got.After[:3], after) {
+			t.Errorf("done exits %d, stdout %q, die %q, leaves %q; want %d, %q, %q, %q", got.RC, got.Stdout, got.Die, got.After[:3], rc, stdout, die, after)
+		}
+	}
+	t.Run("a worktree on another branch", func(t *testing.T) {
+		f := doneBuild(t, c)
+		startGit(t, f.project, "branch", b, startFrom+startTestBase)
+		startGit(t, f.project, "worktree", "add", "-q", "-b", "story/q", f.wt(c.board), startFrom+startTestBase)
+		donePRList(t, f, donePR{doneMerged, strings.TrimSpace(startGit(t, f.project, "rev-parse", b))})
+		want(t, doneGo(t, f, c), 1, "", "board-pr: <root>/project-wt/_board-fix-docs is not a worktree on board/fix-docs; it is left alone",
+			"worktree: true", "branch: true", "origin: false")
+	})
+	t.Run("on origin alone", func(t *testing.T) {
+		f := doneBuild(t, c)
+		tip := strings.TrimSpace(startGit(t, f.project, "commit-tree", startTestBase+"^{tree}", "-p", startTestBase, "-m", "other"))
+		startGit(t, f.project, "push", "-q", "origin", tip+":refs/heads/"+b)
+		donePRList(t, f, donePR{doneMerged, strings.Repeat("1", 40)})
+		want(t, doneGo(t, f, c), 1, "", "board-pr: no PR on board/fix-docs has its tip "+tip[:doneShortLen]+", and it has commits past origin/main; open it first",
+			"worktree: false", "branch: false", "origin: true")
+		donePRList(t, f, donePR{doneMerged, tip})
+		want(t, doneGo(t, f, c), 0, "removed <root>/project-wt/_board-fix-docs and board/fix-docs\n", "",
+			"worktree: false", "branch: false", "origin: false")
+	})
+}
+
+// doneCheckout is the branch f's main checkout is on and each file in it with its text, less .git and
+// .swarm.
+func doneCheckout(t *testing.T, f startFx) map[string]string {
+	t.Helper()
+	got := map[string]string{"the branch": startGit(t, f.project, "symbolic-ref", "HEAD")}
+	err := filepath.WalkDir(f.project, func(p string, e fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case e.IsDir() && (e.Name() == ".git" || e.Name() == ".swarm"):
+			return filepath.SkipDir
+		case e.IsDir():
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		got[p] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// If start, open or done changed a file or the branch of the main checkout, where the lead works, or
+// touched the worktree of a story named board-x, which stands beside board PR x's _board-x, with a
+// builder's edit not committed in it, this goes red at that step.
+func TestACycleTouchesNothingElse(t *testing.T) {
+	doneGitEnv(t)
+	f := startBuild(t, startCase{})
+	story := boardstate.WorktreeFor(f.project, "board-x")
+	startGit(t, f.project, "worktree", "add", "-q", "-b", "story/board-x", story, startFrom+startTestBase)
+	edit := story + "/board/stories/README.md"
+	startWrite(t, edit, "the builder's edit\n")
+	startWrite(t, f.root+"/body.md", "The edit.\n")
+	before := doneCheckout(t, f)
+	host := openHost()
+	var errs bytes.Buffer
+	d := openDeps(checksFx{root: f.root, project: f.project, rel: "board/"}, host, &errs)
+	for _, step := range []struct {
+		name string
+		run  func() (string, error)
+	}{
+		{"start", func() (string, error) { return d.Start("x") }},
+		{"open", func() (string, error) {
+			startWrite(t, f.wt("x")+"/board/stories/README.md", "changed\n")
+			return d.Open("x", "An edit", f.root+"/body.md")
+		}},
+		{"done", func() (string, error) {
+			host.gh.list.out = publishPRs(doneMerged, publishTestURL, strings.TrimSpace(startGit(t, f.project, "rev-parse", branchOf("x"))))
+			return d.Done("x")
+		}},
+	} {
+		if _, err := step.run(); err != nil {
+			t.Fatalf("%s: %v; stderr %q", step.name, err, errs.String())
+		}
+		if got := doneCheckout(t, f); !maps.Equal(got, before) {
+			t.Errorf("after %s the main checkout holds %q; want %q", step.name, got, before)
+		}
+		if got, err := os.ReadFile(edit); string(got) != "the builder's edit\n" {
+			t.Errorf("after %s the story worktree board-x holds %q (%v); want the builder's edit", step.name, got, err)
+		}
 	}
 }

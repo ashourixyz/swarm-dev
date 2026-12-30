@@ -102,7 +102,7 @@ var fixCases = []fixCase{
 	{"no number in the key", "Fixes #1", "o/r", inBy, false},
 	{"an empty number in the key", "Fixes #1", "o/r#", inBy, false},
 	{"an empty text", "", key1, inBy, false},
-	// The PR bodies tests/rework_test.sh's gh stub gives, as rework_of joins a title and body.
+	// The bodies of TestReworkMatchesPython's PRs, as rework_of joins a title and body.
 	{"rework_test: a fix of #1", "Fix a\nFixes #1.", key1, inBy, true},
 	{"rework_test: a fix of #3 by its URL", "Fix https://github.com/o/r/pull/3\n", "o/r#3", "o/r#4", true},
 	{"rework_test: a hotfix no build made", "Hotfix for #7\n", "o/r#7", "o/r#9", true},

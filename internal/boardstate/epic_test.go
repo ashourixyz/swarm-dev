@@ -134,11 +134,12 @@ type epicStep struct {
 
 // epicHistory is the fixture board's history:
 //   - 01-01: every epic and story is planned;
-//   - 01-02: built's, review's r3, draft's, after's and reused's stories finish (each in review when
-//     deleted), and reused's epic file goes with them;
+//   - 01-02: built's, review's r3, draft's, after's, reused's and again's stories finish (each in
+//     review when deleted), and reused's and again's epic files go with them;
 //   - 01-03: reused's slug is taken again by a new epic file.
 //
-// After it, here's one story is deleted and the deletion is not committed.
+// After it, here's one story is deleted and the deletion is not committed, and again's slug is taken
+// again by a new epic file that is not committed.
 var epicHistory = []epicStep{
 	{when: "2026-01-01T00:00:00Z", msg: "Plan the epics", write: map[string]string{
 		"epics/empty.md":    epicItem("status", "active"),
@@ -150,6 +151,7 @@ var epicHistory = []epicStep{
 		"epics/after.md":    epicItem("status", "active"),
 		"epics/here.md":     epicItem("status", "active"),
 		"epics/reused.md":   epicItem("status", "active"),
+		"epics/again.md":    epicItem("status", "active"),
 		"stories/m1.md":     epicStory("mixed", "review"),
 		"stories/m2.md":     epicStory("mixed", "done"),
 		"stories/m3.md":     epicItem("kind", "lead", "status", "ready", "epic", "mixed", "after", "[mixed]"),
@@ -162,10 +164,12 @@ var epicHistory = []epicStep{
 		"stories/a2.md":     epicItem("kind", "lead", "status", "ready", "epic", "after", "after", "after"),
 		"stories/h1.md":     epicStory("here", "ready"),
 		"stories/u1.md":     epicStory("reused", "review"),
+		"stories/g1.md":     epicStory("again", "review"),
 		"stories/README.md": "# Stories\n",
 	}},
 	{when: "2026-01-02T00:00:00Z", msg: "Finish stories", remove: []string{
-		"stories/b1.md", "stories/r3.md", "stories/d1.md", "stories/a1.md", "stories/u1.md", "epics/reused.md"}},
+		"stories/b1.md", "stories/r3.md", "stories/d1.md", "stories/a1.md", "stories/u1.md", "epics/reused.md",
+		"stories/g1.md", "epics/again.md"}},
 	{when: "2026-01-03T00:00:00Z", msg: "Plan reused again", write: map[string]string{
 		"epics/reused.md": epicItem("status", "active")}},
 }
@@ -189,7 +193,7 @@ const (
 
 // epicBuild makes the fixture under a new temp root: the project, a git repo with the board in it at
 // docs/ and an empty .claude/swarm/config; its history (epicHistory), with here's story then deleted
-// and not committed; the conductor reports; the worktrees beside it; and a repo svc under the root,
+// and again's epic file written, neither committed; the conductor reports; the worktrees beside it; and a repo svc under the root,
 // which is repos_dir's default.
 func epicBuild(t *testing.T) epicFixture {
 	t.Helper()
@@ -214,6 +218,7 @@ func epicBuild(t *testing.T) epicFixture {
 	if err := os.Remove(f.board + "/stories/h1.md"); err != nil {
 		t.Fatal(err)
 	}
+	epicWrite(t, f.board+"/epics/again.md", epicItem("status", "active"))
 	for epic, when := range epicReports {
 		p := f.project + epicReportDir + epic + epicReportTail
 		epicWrite(t, p, "# Report\n")
@@ -281,7 +286,8 @@ func epicSlugs(paths []string) []string {
 }
 
 // TestEpicReads checks each read against the wants bash gave over the fixture. If EpicBuilt counted a
-// story in review as merged, or read an epic whose slug was taken again as built; if EpicReportStale
+// story in review as merged, or read an epic whose slug was taken again, its new file committed or not,
+// as built; if EpicReportStale
 // read a report from the merge's own second as stale, or one a second older as fresh; if WorktreeFor
 // cleaned its path; if HLDPROpen took a symlink that points nowhere; or if RepoDir took a name with a
 // slash, a case goes red.

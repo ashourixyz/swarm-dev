@@ -58,10 +58,9 @@ func TestReviewRules(t *testing.T) {
 	}
 }
 
-// TestReviewRulesFindingNames is the finding_rule half of tests/epic_codex_test.sh's Go
-// check; its codex exec review half is story codex-exec-check's internal/layers check:
-// its text names each --declined reason with what it means and each reviewer --reviewer takes, so a
-// reviewer reading the brief logs every finding under a reason and a reviewer the outer loop counts.
+// TestReviewRulesFindingNames checks finding_rule's text: it names each --declined reason with what
+// it means and each reviewer --reviewer takes, so a reviewer reading the brief logs every finding under
+// a reason and a reviewer the outer loop counts.
 // Each phrase is written out here, not taken from review_rules.go, so a phrase dropped there goes red.
 func TestReviewRulesFindingNames(t *testing.T) {
 	text := strings.Join(strings.Fields(reviewRulesFinding(reviewRulesIn)), " ")

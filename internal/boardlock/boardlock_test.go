@@ -152,6 +152,28 @@ func TestTakeWaitsOnALiveHolderThenSaysHeld(t *testing.T) {
 	}
 }
 
+// If a take gave up at its first look at a live holder's lock, or never looked again, every write that met
+// another would die though the holder lets go in a moment: this goes red.
+func TestTakeSucceedsOnceTheHolderReleases(t *testing.T) {
+	r := newRig(t)
+	r.plant(strconv.Itoa(livePid)+" 2026-12-08T09:07:59Z review s\n", time.Second)
+	d := r.deps()
+	nap := d.Sleep
+	d.Sleep = func(pause time.Duration) {
+		if nap(pause); r.naps == 2 {
+			if err := Release(r.st, r.dir, livePid); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := Take(d, r.dir, 10*time.Second); err != nil {
+		t.Fatalf("Take of a lock let go during its wait = %v, want nil", err)
+	}
+	if got := r.holderText(); r.naps != 2 || len(r.broke) != 0 || !strings.HasPrefix(got, strconv.Itoa(mine)+" ") {
+		t.Errorf("after %d pauses, broke %v, the holder file is %q; want 2, none, and this take's pid %d", r.naps, r.broke, got, mine)
+	}
+}
+
 // If a take waited out a lock whose holder has died, or broke it without saying so, every later
 // write would die on it until someone removed it by hand, as on 2026-12-08: this goes red.
 func TestTakeBreaksALockWhoseHolderDied(t *testing.T) {

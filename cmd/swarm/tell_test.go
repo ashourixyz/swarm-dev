@@ -455,6 +455,58 @@ func TestTellLogsTheQueuedLine(t *testing.T) {
 	}
 }
 
+// Findings for an idle b1 told before the last that went are dropped: tell prints and logs that a newer one
+// replaced them, exits 0 and prompts nobody. If tell drops the line, or sends them, this goes red.
+func TestTellOlderThanTheLastSent(t *testing.T) {
+	t.Parallel()
+	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
+	tellWrite(t, filepath.Join(f.proj, ".swarm", "tells", "b1.findings.sent"), strconv.FormatInt(time.Now().Add(time.Hour).UnixNano(), 10)+"\n")
+	d, _ := tellRunGo(t, f, nil, []string{"HERDR_ENV=1"}, "tell", "b1", "findings", filepath.Join(f.root, "msg"))
+	want := tellDone{logged: "replaced: b1's findings tell, by a newer one sent or queued meanwhile; not sent"}
+	want.stdout = want.logged + "\n"
+	if keys, _ := os.ReadFile(filepath.Join(f.root, "keys.log")); d != want || strings.Contains(string(keys), "agent prompt") {
+		t.Errorf("the tell ended %+v, herdr's calls %q; want %+v and no prompt", d, keys, want)
+	}
+}
+
+// Findings for a busy b1 whose queue lock is held die naming the lock, which stays, are logged as that line
+// and queue nothing; a lock over a minute old, a killed tell's, is cleared and they are queued with the time
+// they were told, which orders them against a newer tell. If tell queues without the lock, drops the die's line
+// from the log, leaves an old lock standing or queues another time, this goes red.
+func TestTellHeldQueueLock(t *testing.T) {
+	for name, age := range map[string]time.Duration{"held": 0, "over a minute old": 2 * time.Minute} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "working"})
+			queue := filepath.Join(f.proj, ".swarm", "tells")
+			lock := filepath.Join(queue, "b1.lock")
+			tellMust(t, os.MkdirAll(lock, 0o755))
+			at := time.Now().Add(-age)
+			tellMust(t, os.Chtimes(lock, at, at))
+			began := time.Now().UnixNano()
+			d, _ := tellRunGo(t, f, nil, []string{"HERDR_ENV=1"}, "tell", "b1", "findings", filepath.Join(f.root, "msg"))
+			_, lockErr := os.Stat(lock)
+			entry, entryErr := os.ReadFile(filepath.Join(queue, "b1.findings"))
+			want := tellDone{code: 1, logged: "tell: b1 is busy, and its queue's lock (" + lock + ") is held; tell it again"}
+			want.stderr = "swarm: " + want.logged + "\n"
+			if age > 0 {
+				want = tellDone{logged: "queued: b1 (busy); delivered when its turn ends, so do not tell it again"}
+				want.stdout = want.logged + "\n"
+			}
+			if d != want || os.IsNotExist(lockErr) != (age > 0) || os.IsNotExist(entryErr) != (age == 0) {
+				t.Errorf("the tell ended %+v, the lock %v, the queued findings %v; want %+v", d, lockErr, entryErr, want)
+			}
+			if age > 0 && entryErr == nil { // <slug> <pane> <from> <born>, then the text
+				top := strings.Fields(strings.SplitN(string(entry), "\n", 2)[0])
+				born, err := strconv.ParseInt(top[len(top)-1], 10, 64)
+				if err != nil || born < began || born > time.Now().UnixNano() {
+					t.Errorf("the entry starts %q, want a born since the tell began, %d", top, began)
+				}
+			}
+		})
+	}
+}
+
 // If tellRunGo returns while a check or wake the tell started detached still runs, that one can write in
 // the temp folder as the test's cleanup removes it, and this goes red.
 func TestTellRunGoWaitsForTheDetachedStart(t *testing.T) {

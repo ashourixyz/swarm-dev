@@ -16,6 +16,8 @@ import (
 
 // roundCase is one case of testdata/round.json: the inputs the recorder gave bash's stubs, the steps
 // it ran over one run folder, and what each printed, exited with and left in the folder.
+// A case named "by hand: " was not recorded: its got is written from a case the upgrade
+// or upgrade_backlog bash test held.
 type roundCase struct {
 	Case      string
 	New       string
@@ -330,7 +332,10 @@ func roundStep(t *testing.T, r *Round, c roundCase, i int) int {
 }
 
 // TestRoundRecorded runs each case of testdata/round.json and checks every step's output, exit code,
-// summary, run folder and pause markers against bash's.
+// summary, run folder and pause markers against bash's. If a builder busy by its restart counted
+// as moved, if a ready conductor's round did not read the agents again, if a gone builder waited on its
+// busy review agent, if a round whose second read reopened a conductor counted as the last, or if the end
+// kept a gone or busy conductor ready, a "by hand: " case goes red.
 func TestRoundRecorded(t *testing.T) {
 	cases := roundLoad(t)
 	if len(cases) == 0 {

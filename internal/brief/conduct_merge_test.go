@@ -79,9 +79,8 @@ func TestConductMergeRecorded(t *testing.T) {
 	}
 }
 
-// TestConductMergeEpicEnd is tests/pr_removes_story_test.sh's Go check: the
-// conductor brief's epic-end lines. Under merge = agent the epic leaves the board with its last story's
-// PR, and finish is only for a board outside the repo; under merge = human the conductor hands the
+// TestConductMergeEpicEnd holds the conductor brief's epic-end lines. Under merge = agent the epic leaves
+// the board with its last story's PR, and finish is only for a board outside the repo; under merge = human the conductor hands the
 // epic to the user with swarm.sh review; the backlog conductor has no epic to end.
 func TestConductMergeEpicEnd(t *testing.T) {
 	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }

@@ -264,6 +264,40 @@ func TestThroughKilledCallerEndsGh(t *testing.T) {
 	t.Errorf("stub log %v after its caller was killed = %q; want %q, gh ended by the watcher's TERM", throughGone, throughLog(t, log), want)
 }
 
+// throughNoFd is a macOS sandbox that refuses a write under /dev/fd, as codex's does.
+const throughNoFd = `(version 1)(allow default)(deny file-write* (regex #"^/dev/fd/"))`
+
+// If Through opened the watcher's pipe by a /dev/fd path, a sandbox that refuses one would end the sh
+// before it runs gh, or put a line on its stderr; if Through wrote the watcher's ok to a fixed fd 3, it
+// would land in the file the caller holds there. Either way this goes red.
+func TestThroughNoFdSandbox(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), throughChildBound)
+	t.Cleanup(cancel)
+	if err := exec.CommandContext(ctx, "sandbox-exec", "-p", "(version 1)(allow default)", "/usr/bin/true").Run(); err != nil {
+		t.Skipf("sandbox-exec cannot run here: %v", err)
+	}
+	if exec.CommandContext(ctx, "sandbox-exec", "-p", throughNoFd, "/bin/sh", "-c", "echo > /dev/fd/1").Run() == nil {
+		t.Fatal("the sandbox lets a write under /dev/fd through, so this test shows nothing")
+	}
+	stub, log := throughStub(t)
+	out, fd3, stderr := filepath.Join(t.TempDir(), "out"), throughFile(t, ""), throughFile(t, "")
+	child := exec.CommandContext(ctx, "sandbox-exec", "-p", throughNoFd,
+		os.Args[0], "-test.run=^TestThroughChild$", "-through-stub="+stub, "-through-out="+out)
+	child.Env = append(os.Environ(), throughEnvLog+"="+log, throughEnvMode+"=echo")
+	child.Stderr, child.ExtraFiles = stderr, []*os.File{fd3}
+	if err := child.Run(); err != nil {
+		t.Fatalf("child test process: %v", err)
+	}
+	result, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(result) != "3|" || throughRead(t, stderr) != "to stderr\n" || throughRead(t, fd3) != "" {
+		t.Errorf("Through gave %q, stderr %q, the caller's fd 3 %q; want gh's 3, gh's line alone, nothing",
+			result, throughRead(t, stderr), throughRead(t, fd3))
+	}
+}
+
 // throughStartChild starts this test binary as a child that runs Through on a stub in mode, every
 // signal Through catches at its default but ignore, which starts ignored, set by perl whatever this
 // process was started with. It waits for the stub to log ready, and gives the child, the stub's log
@@ -293,11 +327,11 @@ func throughStartChild(t *testing.T, mode, ignore string) (*exec.Cmd, string, st
 	return child, log, out
 }
 
-// TestThroughChild is the child test process throughStartChild starts: it runs Through on the stub
-// with this process's files and writes the result as code|signal.
+// TestThroughChild is the child test process throughStartChild and TestThroughNoFdSandbox start: it runs
+// Through on the stub with this process's files and writes the result as code|signal.
 func TestThroughChild(t *testing.T) {
 	if *throughChildStub == "" {
-		t.Skip("the child of TestThroughSignals and TestThroughKilledCallerEndsGh")
+		t.Skip("the child of TestThroughSignals, TestThroughKilledCallerEndsGh and TestThroughNoFdSandbox")
 	}
 	got, err := Shim{}.Through(*throughChildStub, nil, iface.GhFiles{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr})
 	result := fmt.Sprintf("%d|%s", got.Code, got.Signal)

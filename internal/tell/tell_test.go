@@ -96,7 +96,7 @@ func (f *tellFake) tell(slug, kind string) Result {
 }
 
 // Each state tell_state can read, and how tell_agent ended on it in cmd/swarm's TestMovedTellByStateAndPane
-// and tests/tell_queue_test.sh: sent, queued, or refused with its state= field and die text. A refusal that lost
+// and TestMovedTellQueuedTellEnds: sent, queued, or refused with its state= field and die text. A refusal that lost
 // its state= field, or a state read as another, goes red here.
 func TestTellByState(t *testing.T) {
 	look := " (herdr agent read b1) before telling it"
@@ -239,6 +239,25 @@ func TestTellOlderDirectReplaced(t *testing.T) {
 	f.born = 4
 	tellEq(t, outcome("replaced: b1's nudge"), Tell(d, Request{Slug: "b1", Kind: KindNudge, File: f.file}))
 	tellEq(t, 1, len(f.sent))
+}
+
+// A tell's born is read before its agent's state: a newer tell sent while the older reads the state wins,
+// and the older is replaced. With born read after the state, the older would pass for the newer and be
+// sent after it, and this goes red.
+func TestTellBornBeforeTheState(t *testing.T) {
+	f := tellSetup(t)
+	u := &tellUnqueue{}
+	d := f.deps()
+	d.Unqueue = u.unqueue
+	d.Now = func() int64 { f.born++; return f.born }
+	r := Request{Slug: "b1", Kind: KindNudge, File: f.file}
+	newer := d
+	d.ReadState = func(string, string, []byte) string {
+		tellEq(t, "told b1", Tell(newer, r).Line, "the newer tell, sent while the older reads the state")
+		return "idle"
+	}
+	tellEq(t, outcome("replaced: b1's nudge"), Tell(d, r), "the older tell")
+	tellEq(t, 1, len(f.sent), "tells sent")
 }
 
 // Unqueue's four codes: sent with the .direct.<pid> mark removed at the end; a lock not taken; the

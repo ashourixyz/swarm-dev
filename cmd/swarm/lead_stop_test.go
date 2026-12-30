@@ -343,6 +343,23 @@ func TestLeadStopStaleStepRunsAndKeeps(t *testing.T) {
 		[]string{leadStopLine("hld", "blocked"), leadStopLine("hld", "blocked")}, leadStopBlock("hld big"))
 }
 
+// If boardNewer stops seeing a story or an epic written since the kept step was read, the stop blocks on
+// the kept step and runs no _step, and this goes red.
+func TestLeadStopNewerBoardRunsStep(t *testing.T) {
+	for _, file := range []string{"stories/story-b.md", "epics/epic-b.md"} {
+		t.Run(file, func(t *testing.T) {
+			fx := newLeadStopFx(t, "hld big")
+			kept := fx.project + "/.swarm/lead/stop-step"
+			leadStopWrite(t, kept, "conduct epic-a\n")
+			leadStopAge(t, kept, time.Now().Add(-5*time.Second))
+			leadStopWrite(t, fx.project+"/board/"+file, "# new\n")
+			r := fx.run(t, leadStopStop)
+			fx.check(t, r, []string{"config lead_stop", "config board_dir", "_step"}, nil,
+				[]string{leadStopLine("hld", "blocked")}, leadStopBlock("hld big"))
+		})
+	}
+}
+
 // leadStopGone is how long after the run a _step cut at the deadline may live, with its children.
 const leadStopGone = 5 * time.Second
 

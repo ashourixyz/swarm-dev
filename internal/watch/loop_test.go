@@ -22,9 +22,9 @@ import (
 // and slept, on the same list, rows and reads: tests/diff_fixtures_watch.sh's fixtures (finished,
 // conflict, stall, queued, opened, epic_done, red_head, rest and list_failed) and
 // diff_fixtures_watch_waiting.sh's project over four runs, run on the bash with a sleep that logs its
-// argument (see the PR); the pauses and the budget wait are tests/gh_rate_backoff_test.sh's, and the
-// merged line tests/watch_test.sh's. The fakes stand in for gh, herdr and the bash helpers other
-// stories port: the loop gets only what the bash's reads gave.
+// argument (see the PR); the pauses, the budget wait and the
+// merged line are what deleted bash tests pinned. The fakes stand in for gh, herdr and the bash helpers
+// other stories port: the loop gets only what the bash's reads gave.
 
 // loopTestSha is the fixtures' head, WF_H.
 const loopTestSha = "1234567890abcdef1234567890abcdef12345678"
@@ -325,6 +325,19 @@ func TestLoopSaysEachLineInOnePoll(t *testing.T) {
 	}
 }
 
+// An events.tsv that cannot be written (a folder in its place) costs an opened PR only its pr-opened
+// event: if the loop ended with the append's error, a conductor would lose the PR's line or its watch.
+func TestLoopSaysOpenedWithEventsUnwritable(t *testing.T) {
+	g := loopTestNew(t)
+	g.epic()
+	g.workFor = true
+	g.reads.gql = []GraphQLList{loopTestGQL(loopTestRow(Mergeable, 1, 1))}
+	loopTestOK(t, os.MkdirAll(filepath.Join(g.dir, events.LogFile), 0o755))
+	loopTestOK(t, g.run())
+	loopTestIs(t, "o/svc #2 story/y opened\n", g.out.String())
+	loopTestNone(t, g.sleeps, "a poll that said a line paused")
+}
+
 // A story built in another repo is never red-scanned on a PR of the same branch here.
 func TestLoopRedScanSkipsAnotherReposPR(t *testing.T) {
 	g := loopTestNew(t)
@@ -458,6 +471,45 @@ func TestLoopPausesByTheBudgetThePollSpent(t *testing.T) {
 	gql, err := os.ReadFile(g.l.Rate.File.Path)
 	loopTestOK(t, err)
 	loopTestIs(t, fmt.Sprintf("graphql 750 5000 %d\n", reset), string(gql), "the poll's budget is kept")
+}
+
+// Each way a poll reads the list or a row's check runs is paused for by the budget it spent, and a
+// nearly spent GraphQL budget sends each poll to REST, said once. If a reply past one page, or a REST
+// read of a row the list gave no counts for, stopped counting, or REST's budget slowed a GraphQL poll,
+// its case goes red.
+func TestLoopPausesByEachReadsBudget(t *testing.T) {
+	reset := loopTestNow.Unix() + 3600
+	at := func(left int) []string { return []string{fmt.Sprint(left), "5000", fmt.Sprint(reset)} }
+	line := func(left int) string { return fmt.Sprintf("%d 5000 %d\n", left, reset) }
+	uncounted := Row{Number: 2, Head: loopTestSha, Branch: "story/y", Mergeable: Mergeable}
+	for _, c := range []struct {
+		name, rate, sleep string
+		list              GraphQLList
+		calls             map[string]int
+		said              int
+	}{
+		{name: "past one page, GraphQL at 5%", list: GraphQLList{Why: "101 open PRs, past one page", Budget: at(250)}, sleep: "2.400", calls: map[string]int{"rest o/svc": 2}},
+		{name: "GraphQL, REST at 1%", rate: line(50), list: GraphQLList{Budget: at(4000)}, sleep: "0.600", calls: map[string]int{"rest o/svc": 0}},
+		{name: "a row with no counts, REST at 15%", rate: line(750), list: GraphQLList{Rows: []Row{uncounted}, Budget: at(4000)}, sleep: "1.200", calls: map[string]int{"runs " + loopTestSha: 2}},
+		{name: "a row with no counts, GraphQL at 5%", rate: line(4000), list: GraphQLList{Rows: []Row{uncounted}, Budget: at(250)}, sleep: "2.400", calls: map[string]int{"runs " + loopTestSha: 2}},
+		{name: "GraphQL at 1%", rate: "graphql " + line(50), sleep: "0.600", calls: map[string]int{"graphql o/svc": 0, "rest o/svc": 2}, said: 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := loopTestNew(t)
+			t.Setenv("SWARM_SLEEP_SCALE", "0.01")
+			loopTestOK(t, os.MkdirAll(filepath.Dir(g.l.Rate.File.Path), 0o755))
+			loopTestOK(t, os.WriteFile(g.l.Rate.File.Path, []byte(c.rate), 0o644))
+			g.stop = 2
+			g.reads.gql = []GraphQLList{c.list}
+			g.reads.runs = map[string]Runs{loopTestSha: {Total: 1, Unrun: 1}}
+			loopTestCanceled(t, g.run())
+			loopTestIs(t, []string{c.sleep, c.sleep}, g.sleeps)
+			for call, want := range c.calls {
+				loopTestIs(t, want, g.reads.count(call), call)
+			}
+			loopTestIs(t, c.said, strings.Count(g.err.String(), "GraphQL budget is nearly spent"))
+		})
+	}
 }
 
 // Under WATCH_UNTIL, a pause longer than what is left sleeps only that, unscaled, and the first poll

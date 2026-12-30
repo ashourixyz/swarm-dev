@@ -62,8 +62,8 @@ func planTestWith(extra map[string]string) map[string]string {
 }
 
 // TestPlanDue goes red if hld_due's port stops telling plan, finish and nothing apart: a planned:
-// HLD planned again, a draft planned, an interrupted run outside the repo never resumed, or a run
-// whose epics have work on them overwritten.
+// HLD planned again, a draft planned, an epic counted for an HLD whose name only starts its hld:, an
+// interrupted run outside the repo never resumed, or a run whose epics have work on them overwritten.
 func TestPlanDue(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -75,6 +75,10 @@ func TestPlanDue(t *testing.T) {
 		{"agreed with planned: finishes", true, map[string]string{planTestHLD: planTestPlanned}, DueFinish},
 		{"draft is not due", true, map[string]string{planTestHLD: planTestDraft}, ""},
 		{"an epic naming it in the repo is not due", true, planTestWith(nil), ""},
+		{"an epic of h-2 does not make h planned", true,
+			map[string]string{planTestHLD: planTestAgreed, planTestEpic: "---\nstatus: later\nhld: h-2\n---\n# E1\n"}, DuePlan},
+		{"an epic of h-2 does not hold up h's finish", true,
+			map[string]string{planTestHLD: planTestPlanned, planTestEpic: "---\nstatus: later\nhld: h-2\n---\n# E1\n"}, DueFinish},
 		{"outside the repo a resumable marker plans", false, planTestWith(nil), DuePlan},
 		{"outside the repo with planned: an epic naming it is not due", false,
 			planTestWith(map[string]string{planTestHLD: planTestPlanned}), ""},
