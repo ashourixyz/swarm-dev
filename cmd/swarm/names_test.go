@@ -7,7 +7,7 @@ import (
 
 // If _name-slug stops reading a board file's line as its slug, prints a slug when none or two match,
 // or runs with the wrong number of arguments, this goes red. review.NameSlug's own test holds the
-// matching rule; next_test-style runs in tests/agent_names_test.sh hold the bash that calls it.
+// matching rule; tests/agent_names_test.sh holds the bash that calls it.
 func TestNameSlugEntry(t *testing.T) {
 	const cut = "conduct-claude-security-everywhe"
 	board := "/proj/docs/epics/other.md\n/proj/docs/epics/claude-security-everywhere.md\n"

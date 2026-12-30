@@ -22,6 +22,7 @@ import (
 // Go-quoted.
 // The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
 // git show v0.49.1:internal/next/testdata/waiting/record.sh
+// The kind-* stories and their rows were added since, from the cases of the bash test of next's steps.
 const (
 	waitTestDir       = "testdata/waiting"
 	waitTestToday     = "@TODAY@"
@@ -54,9 +55,10 @@ type waitTestCalls struct{ mergeRows, staged int }
 
 // TestWaitingOnUser runs WaitingOnUser on record.sh's two projects, with no holds, with empty holds
 // given and with holds given that hold another PR, and checks each answer is the one the bash gave:
-// one row of each kind, a later epic agreed today on a board in and out of the repo, a declined unasked
-// plan, a staged draft on the board in the repo only. If a rule drifts from its bash (an escalated lead
-// story listed, a kept story offered to merge, today read as the UTC date, the given holds ignored),
+// one row of each kind, a ready story of a kind no agent builds (verify, operator, Lead, two words), a
+// later epic agreed today on a board in and out of the repo, a declined unasked plan, a staged draft on
+// the board in the repo only. If a rule drifts from its bash (such a story or an escalated lead one
+// listed wrongly, a kept story offered to merge, today read as the UTC date, the given holds ignored),
 // its rows go red. The clock is pinned to an instant whose local day (waitTestLocalDay) is a day past
 // its UTC one, and the agreed-today epics carry the local day. Every review item goes to one MergeRows
 // call, so the holds are read once for them all: a second call goes red too.
