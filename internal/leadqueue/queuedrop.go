@@ -5,7 +5,7 @@ package leadqueue
 // when a check failed in the merge group, and nothing said so: the lead then finished its epic on the
 // word that it had merged. The heads pass reads each repo's open PRs and their last queue event
 // (QueueDropRead) into a file, and each poll prints a line for each row no merge waits on
-// (QueueDropLines). The binary's _queue-dropped entry (cmd/swarm/queue_dropped.go) runs both.
+// (QueueDropLines). The binary's wait --lead (cmd/swarm/queue_dropped.go) runs both.
 
 import (
 	"context"

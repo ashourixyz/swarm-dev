@@ -1,6 +1,6 @@
 // Command boardonly is CI's board-only gate, in Go: whether the job that runs it may skip its later
 // steps. It prints `board-only: <true|false> (<why>)`, then appends `board_only=<true|false>` to
-// GITHUB_OUTPUT. The rules are internal/boardonly's. ci.yml and go.yml run it, built from the PR's base. It reads
+// GITHUB_OUTPUT. The rules are internal/boardonly's; no workflow runs this yet. It reads
 // GITHUB_EVENT_NAME, BASE_SHA (the event's base SHA), GITHUB_REPOSITORY and GITHUB_OUTPUT, and gh reads
 // GH_TOKEN.
 package main

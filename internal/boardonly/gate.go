@@ -1,5 +1,6 @@
 // Package boardonly holds the rules of CI's board-only gate: whether the jobs that run it may skip
-// the rest of their steps for a pull request. cmd/boardonly runs it.
+// the rest of their steps for a pull request. cmd/boardonly runs it. No workflow does yet: until one
+// does, scripts/board-only.sh is the gate CI runs, and the two give the same verdicts.
 package boardonly
 
 import (

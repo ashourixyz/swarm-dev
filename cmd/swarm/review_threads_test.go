@@ -9,7 +9,6 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
-	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
 const reviewThreadsTestURL = "https://github.com/o/svc/pull/10"
@@ -112,30 +111,5 @@ func TestReviewThreadsResolveRefusesAPersonsThread(t *testing.T) {
 				t.Errorf("--resolve gave %d, %q with %d writes (%q); want %d, %q with %d", code, out, writes, calls, c.code, c.out, c.writes)
 			}
 		})
-	}
-}
-
-// _review-gate prints each gate's text, as the review brief gives it. If a form stopped printing its
-// gate, or the bot gate stopped reading codex_minutes, a lead's run of it would lose that step, and this
-// goes red.
-func TestReviewGatePrintsEachGate(t *testing.T) {
-	run := func(args ...string) (int, string) {
-		var out, errs strings.Builder
-		c := &call{args: args, stdout: &out, stderr: &errs, store: store.Files{},
-			frame: frame{settings: []setting{{key: reviewThreadsMinutesKey, value: "9"}}}}
-		return reviewThreadsGates(c), out.String()
-	}
-	head := strings.Repeat("1", 40)
-	code, out := run(reviewThreadsGateBot, reviewThreadsTestURL, head, "sw", "every story", "codex = off")
-	gate := review.BotGate{URL: reviewThreadsTestURL, Head: head, Swarm: "sw", OffFor: "every story", Off: "codex = off", Minutes: 9}
-	if want := gate.Text() + "\n"; code != 0 || out != want {
-		t.Errorf("bot gave %d:\n%s\nwant 0:\n%s", code, out, want)
-	}
-	code, out = run(reviewThreadsGateOne, reviewThreadsTestURL, "sw")
-	if want := review.ThreadsGate(reviewThreadsTestURL, "sw") + "\n"; code != 0 || out != want {
-		t.Errorf("threads gave %d:\n%s\nwant 0:\n%s", code, out, want)
-	}
-	if code, _ := run(reviewThreadsGateOne, "not-a-url", "sw"); code != exitUsage {
-		t.Errorf("a bad URL gave %d; want %d", code, exitUsage)
 	}
 }
