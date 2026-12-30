@@ -18,7 +18,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The fixture's names, as tests/close_test.sh's conductor ce, its tab ce and its builder cb1 have them.
+// The fixture's names, as cmd/swarm/moved_close_test.go's conductor ce, its tab ce and its builder cb1 have them.
 const (
 	tabsTestTab    = "w:t7"
 	tabsTestOwn    = "w:p90" // the conductor's pane
@@ -228,7 +228,7 @@ func keptLine(name, why string) string {
 }
 
 // Each live reason close_tab keeps ce for, rule for rule from live_agents, with the line
-// tests/close_test.sh pins for it. If a reason were read as finished, or another reason won first,
+// cmd/swarm/moved_close_test.go pins for it. If a reason were read as finished, or another reason won first,
 // its row's tab would close or its line would name another reason. The idle rows close the tab.
 func TestCloseTabLiveReasons(t *testing.T) {
 	if len(tabsTestLong) != closeagent.CutLen {

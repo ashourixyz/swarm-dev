@@ -110,7 +110,7 @@ func keepTestFM(t *testing.T, d KeepDeps, slug, key string) string {
 	return strings.TrimRight(string(out), "\n")
 }
 
-// TestKeep holds keep_build's flow, each line as bash prints it (tests/close_test.sh's kept, held and
+// TestKeep holds keep_build's flow, each line as bash prints it (cmd/swarm/moved_close_test.go's kept, held and
 // not closed: lines). Each names what goes red.
 func TestKeep(t *testing.T) {
 	inReview := "is in review with its PR " + keepTestURL + ", its branch story/s1 and its worktree, and nothing was counted or cleared; it is not offered to merge until swarm.sh review s1 " + keepTestURL + " marks it reviewed. "
