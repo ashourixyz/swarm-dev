@@ -116,7 +116,7 @@ func scarReviewParse(args []string) (scarReviewArgs, error) {
 
 // scarReviewCmd is swarm.sh _scar-review. With no action it prints the report (scarreview.Write): each
 // memory note and CLAUDE.md line that names swarm-dev, with its verdict against the installed
-// version's AGENTS.md and docs/ and, with --notes, the release notes _whats-new wrote, and against the
+// version's AGENTS.md and docs/ and, with --notes, the release notes whatsNewCmd wrote, and against the
 // docs lines new since --since's version (the notes' from by default), read from that version's
 // install beside this one in Claude Code's plugin cache, then each of the lead's scripts with the command that now does its job (scarreview.MatchJob). It writes nothing
 // and runs no gh. With --upgrade, as swarm.sh upgrade runs it, it prints nothing when no note or line

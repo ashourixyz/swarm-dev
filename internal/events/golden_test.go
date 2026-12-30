@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -135,6 +136,75 @@ func goldenSample(t *testing.T) goldenCase {
 		c.Calls = append(c.Calls, goldenCall{Args: []string{cols[1], cols[2], cols[4], "k=v"}})
 	}
 	return c
+}
+
+var (
+	sampleTime   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)
+	sampleURL    = regexp.MustCompile(`[A-Za-z]+://\S*`)
+	sampleOwnURL = regexp.MustCompile(`^https://github\.com/o/r(/|$)`)
+	// samplePrivate is a path under a user's home, or a real herdr pane id. A stand-in pane is wa:pa.
+	samplePrivate = regexp.MustCompile(`/Users/\S*|(^|[^\w-])w[0-9A-Z]*:(p[0-9A-Z]+|me|0)([^\w-]|$)`)
+)
+
+// The sample's size: v0.29.1's cut has sampleTails outcomes that hold =, and a reader's test reads it all.
+const (
+	sampleMaxRows = 400
+	sampleTails   = 37
+)
+
+// sampleFaults gives a line for each way text is no redacted sample of events.tsv.
+func sampleFaults(text string) []string {
+	var faults []string
+	rows := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	tails := 0
+	for i, row := range rows {
+		cols := strings.Split(row, "\t")
+		if !sampleTime.MatchString(cols[0]) {
+			faults = append(faults, fmt.Sprintf("row %d's time %q is not ISO Z", i+1, cols[0]))
+		}
+		if strings.Contains(cols[len(cols)-1], "=") {
+			tails++
+		}
+		if m := samplePrivate.FindString(row); m != "" {
+			faults = append(faults, fmt.Sprintf("row %d holds %q", i+1, m))
+		}
+		for _, url := range sampleURL.FindAllString(row, -1) {
+			if !sampleOwnURL.MatchString(url) {
+				faults = append(faults, fmt.Sprintf("row %d holds %q, a URL outside github.com/o/r", i+1, url))
+			}
+		}
+	}
+	if len(rows) > sampleMaxRows {
+		faults = append(faults, fmt.Sprintf("%d rows, over %d", len(rows), sampleMaxRows))
+	}
+	if tails != sampleTails {
+		faults = append(faults, fmt.Sprintf("%d outcomes hold =, not %d", tails, sampleTails))
+	}
+	return faults
+}
+
+// If the sample gains a row that names a real person's path, pane or repo, a time readers cannot parse,
+// or loses the outcomes with a tail, this goes red. Each fault is planted in a copy too,
+// in place of the first row.
+func TestSampleIsRedacted(t *testing.T) {
+	first, rest, _ := strings.Cut(string(readFile(t, sampleFile)), "\n")
+	const row = "2026-10-01T00:00:00Z\tstory\tzza\twa:pa\tok"
+	for _, c := range []struct{ name, planted, want string }{
+		{"as it is", first + "\n", ""},
+		{"a sound row", row + " https://github.com/o/r/pull/1\n", ""},
+		{"a time that is not ISO Z", "2026-10-01 00:00:00\tstory\tzza\twa:pa\tok\n", `time "2026-10-01 00:00:00" is not ISO Z`},
+		{"one more outcome with =", row + " k=v\n", "38 outcomes hold =, not 37"},
+		{"a /Users path", row + " /Users/someone/x.log\n", `"/Users/someone/x.log"`},
+		{"a real pane id", "2026-10-01T00:00:00Z\tstory\tzza\tw3E:p2\tok\n", "w3E:p2"},
+		{"the lead's pane id", row + " w:me\n", "w:me"},
+		{"a URL of another repo", row + " https://github.com/acme/widgets/pull/42\n", `"https://github.com/acme/widgets/pull/42", a URL`},
+		{"over 400 rows", row + "\n" + row + "\n", "401 rows, over 400"},
+	} {
+		got := sampleFaults(c.planted + rest)
+		if c.want == "" && len(got) != 0 || c.want != "" && (len(got) != 1 || !strings.Contains(got[0], c.want)) {
+			t.Errorf("%s, %s: got faults %q, want one with %q", sampleFile, c.name, got, c.want)
+		}
+	}
 }
 
 // goldenCalls makes the case's calls on one Appender, as one process, with the case's pane.

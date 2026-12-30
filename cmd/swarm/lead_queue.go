@@ -24,8 +24,8 @@ package main
 //   - the held: and escalated: lines: board stories, get_fm held_for and is_escalated over next's
 //     wiring (next.go);
 //   - _review-lines (lead_heads.go), _next-form idle-warned (next_forms.go), _no-agent-lines record
-//     (no_agent.go), _stop-lines and _plan-lines (lead_plans.go), _review-idle (review_idle.go),
-//     _pr-lines and _main-red-lines (lead_lines.go), _queue-dropped lines (queue_dropped.go), and
+//     (no_agent.go), _stop-lines and _plan-lines (lead_plans.go), reviewIdleCmd (review_idle.go),
+//     _pr-lines and _main-red-lines (lead_lines.go), queueDropped's lines (queue_dropped.go), and
 //     _restack-lines, _reported-lines and _sign-blocked-lines (lead_agent_lines.go);
 //   - the stuck: lines through leadStuckRun (lead_stuck.go), given LEAD_PRS_AT, whose PR URLs the PR
 //     lines skip and whose unsettled conflicts the PR lines hold back;
@@ -346,7 +346,7 @@ func (r *leadQueueRun) stop() ([]string, int) {
 	return r.entry(leadPlansStops, r.agents(), nil)
 }
 
-// reviewIdle is review_idle_lines: none with no review brief; with herdr's list, _review-idle's lines
+// reviewIdle is review_idle_lines: none with no review brief; with herdr's list, reviewIdleCmd's lines
 // with its stderr dropped, after the stop grace (leadQueueReviewWait); and the review-idle: lines
 // LEAD_SEEN has on a poll with no list, when SWARM_STOP_GRACE is no whole number (the stopped: lines
 // fail the poll and say so), or when the entry fails.
@@ -365,7 +365,7 @@ func (r *leadQueueRun) reviewIdle() ([]string, int) {
 }
 
 // leadQueueReviewWait is the review-idle: wait for a stop grace of grace seconds: the grace, as the
-// stopped: lines wait, and at least a second, since _review-idle takes no wait of 0 (a zero wait on a
+// stopped: lines wait, and at least a second, since reviewIdleCmd takes no wait of 0 (a zero wait on a
 // stalls.Board means stall_minutes).
 func leadQueueReviewWait(grace int64) int64 { return max(grace, 1) }
 
@@ -402,7 +402,7 @@ func (r *leadQueueRun) stuck() (leadagents.Stuck, int) {
 	return stuck, 0
 }
 
-// queueDropped is queue_dropped_lines: none with no file; else _queue-dropped lines with its stderr
+// queueDropped is queue_dropped_lines: none with no file; else queueDropped's lines with its stderr
 // dropped, and after any lines it printed, the queue-dropped: lines LEAD_SEEN has when it fails.
 func (r *leadQueueRun) queueDropped() ([]string, int) {
 	file := r.c.frame.project + leadQueueDroppedFile
