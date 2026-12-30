@@ -16,7 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The folders and file under testdata/graph/. record.sh says how the two projects are built from them,
+// The folders and file under testdata/graph/. The recorder says how the two projects are built from them,
 // and writes expected.tsv: <project> TAB <function> TAB <argument> TAB <output>, the last two Go-quoted.
 const (
 	graphDataDir     = "testdata/graph"
@@ -45,7 +45,7 @@ const (
 	graphFnEpicDeletedHere = "epic_deleted_here"
 )
 
-// graphStoryFns and graphEpicFns are the functions record.sh calls on each story and each epic.
+// graphStoryFns and graphEpicFns are the functions the recorder calls on each story and each epic.
 var (
 	graphStoryFns = []string{graphFnOpenItem, graphFnOpenParents, graphFnBlockedWhy, graphFnLeadBlocked}
 	graphEpicFns  = []string{graphFnOpenItem, graphFnEpicAfterOnly, graphFnHasChildEpics, graphFnEpicPlanned, graphFnEpicDeletedHere}
@@ -54,7 +54,7 @@ var (
 // graphRow is one recorded answer.
 type graphRow struct{ project, fn, arg, want string }
 
-// graphProject builds one of record.sh's two projects in a temp folder, and gives its Graph.
+// graphProject builds one of the recorder's two projects in a temp folder, and gives its Graph.
 func graphProject(t *testing.T, kind string) Graph {
 	t.Helper()
 	root := t.TempDir()
@@ -103,7 +103,7 @@ func graphNames(t *testing.T, dir string) []string {
 	return names
 }
 
-// graphGit runs git in dir with a fixed author and no signing or hooks, as record.sh's g does.
+// graphGit runs git in dir with a fixed author and no signing or hooks, as the recorder's g does.
 func graphGit(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	res, err := git.Repo{}.Run(iface.GitCall{Dir: dir, Bound: graphSetupBound, Args: append([]string{"-c", "user.name=t",
@@ -113,7 +113,7 @@ func graphGit(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// graphAnswer is the Go's answer for one row, as record.sh prints it.
+// graphAnswer is the Go's answer for one row, as the recorder prints it.
 func graphAnswer(t *testing.T, g Graph, c graphRow) string {
 	t.Helper()
 	item := g.Reader.Board + "/" + c.arg
@@ -209,7 +209,7 @@ func TestGraphRecorded(t *testing.T) {
 }
 
 // TestGraphEveryItemRecorded: each story and epic under testdata/graph/board has a row of each of its
-// functions in each project, so a fixture added without running record.sh fails here, not by passing
+// functions in each project, so a fixture added without recording it fails here, not by passing
 // unread.
 func TestGraphEveryItemRecorded(t *testing.T) {
 	have := map[string]bool{}
@@ -229,7 +229,7 @@ func TestGraphEveryItemRecorded(t *testing.T) {
 					arg = slug
 				}
 				if !have[project+" "+fn+" "+arg] {
-					t.Errorf("%s: %s has no %s row: run record.sh", project, arg, fn)
+					t.Errorf("%s: %s has no %s row: change both by hand", project, arg, fn)
 				}
 			}
 		}

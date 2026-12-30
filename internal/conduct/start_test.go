@@ -21,10 +21,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/start"
 )
 
-// startCases is where the scenes and bash's recorded runs of them are (testdata/start/record.sh).
+// startCases is where the scenes and bash's recorded runs of them are (its recorder, since deleted).
 const startCases = "testdata/start"
 
-// startBacklog is record.sh's stand-in for the backlog conductor's name, whose real one has the
+// startBacklog is the recorder's stand-in for the backlog conductor's name, whose real one has the
 // project's path hash in it.
 const startBacklog = "BACKLOG"
 
@@ -66,7 +66,7 @@ func startWrite(t *testing.T, path, text string) {
 	}
 }
 
-// setup writes the board and .swarm/ as record.sh does, with a story for EpicEnv to check when the case
+// setup writes the board and .swarm/ as the recorder does, with a story for EpicEnv to check when the case
 // has names or an env refusal, and the tab record and agents.tsv FreeNameUnclashed reads.
 func (f *startFake) setup(t *testing.T) {
 	t.Helper()
@@ -183,7 +183,7 @@ func (f *startFake) deps(out, errw *bytes.Buffer) StartDeps {
 	}
 }
 
-// startQ is record.sh's q: s Go-quoted without its quotes, ~ for nothing.
+// startQ is the recorder's q: s Go-quoted without its quotes, ~ for nothing.
 func startQ(s string) string {
 	if s == "" {
 		return "~"
@@ -199,7 +199,7 @@ func startLines(lines []string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// tree is record.sh's tree: each path under .swarm but events.tsv, state and board-state, sorted.
+// tree is the recorder's tree: each path under .swarm but events.tsv, state and board-state, sorted.
 func (f *startFake) tree(t *testing.T) string {
 	t.Helper()
 	root := f.proj + "/.swarm"
@@ -234,7 +234,7 @@ func (f *startFake) tree(t *testing.T) string {
 	return b.String()
 }
 
-// run runs Start over the scene and gives its record in record.sh's form.
+// run runs Start over the scene and gives its record in the recorder's form.
 func (f *startFake) run(t *testing.T) string {
 	t.Helper()
 	f.setup(t)

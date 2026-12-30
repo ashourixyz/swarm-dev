@@ -7,11 +7,11 @@ import (
 
 // If Quiet answered otherwise than pane_quiet did over testdata/quiet_steps.tsv (a second under
 // stall_minutes, at it, a minute over it, then with a test run, a background task and an empty read), a
-// case would no longer give record.sh's line, and this goes red.
+// case would no longer give the recorder's line, and this goes red.
 func TestQuietIsPaneQuiet(t *testing.T) {
 	steps, want := checkRows(t, "quiet_steps.tsv", 5), checkRows(t, "quiet_expected.tsv", 2)
 	if len(steps) != len(want) {
-		t.Fatalf("quiet_steps.tsv has %d cases and quiet_expected.tsv %d rows; run record.sh", len(steps), len(want))
+		t.Fatalf("quiet_steps.tsv has %d cases and quiet_expected.tsv %d rows; change both by hand", len(steps), len(want))
 	}
 	for i, s := range steps {
 		now := checkTime(t, s[2])

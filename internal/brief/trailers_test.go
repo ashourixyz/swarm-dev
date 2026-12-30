@@ -8,7 +8,7 @@ import (
 )
 
 // trailersDir holds bash's recorded brief_trailers runs: a case is <case>.config (commit_trailers) and
-// <case>.md (the project's brief), either missing for none, and <case>.out, what it printed. record.sh
+// <case>.md (the project's brief), either missing for none, and <case>.out, what it printed. The recorder
 // there wrote each .out.
 const trailersDir = "testdata/trailers"
 
