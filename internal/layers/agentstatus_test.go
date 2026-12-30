@@ -15,8 +15,8 @@ import (
 	"testing"
 )
 
-// The Go half of tests/agent_state_test.sh's rule: herdr's agent status is read only in the places
-// listed here, so a Claude agent's state comes from its session everywhere else.
+// herdr's agent status is read only in the places listed here, so a Claude agent's state comes from its
+// session everywhere else. starter_text_test.go bans the read in the shell.
 
 // agentStatusKey is the key herdr's JSON gives an agent's status under.
 const agentStatusKey = "agent_status"
@@ -309,8 +309,7 @@ func (s *statusScan) selectsAgentState(sel *ast.SelectorExpr) bool {
 
 // statusAnchors is each place statusAllowed lists, and the one no-session caller, that has no
 // top-level declaration of its statusDecl name in its package under root, as "dir decl". The check is
-// only as good as its anchors: a listed place renamed or deleted allows nothing, and passes unseen,
-// as tests/agent_state_test.sh's "allowlisted <fn> is defined" checks guard its bash places.
+// only as good as its anchors: a listed place renamed or deleted allows nothing, and passes unseen.
 func statusAnchors(root, module string, records []fileRecord) ([]string, error) {
 	fset := token.NewFileSet()
 	declared := map[string]bool{}
