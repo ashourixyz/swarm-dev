@@ -29,7 +29,7 @@ type promptReadsDeps struct {
 
 func init() {
 	// bash's prompt_settle (bin/lib/agents.sh) ran _prompt-settle in place of its own herdr calls and
-	// Python. _agent-info has no bash caller left: deliver_prompt's binary
+	// Python. deliver_prompt's binary
 	// (deliver_prompt.go) reads herdr itself.
 	real := func(run func(*call, promptReadsDeps) int) func(*call) int {
 		return func(c *call) int {
@@ -41,7 +41,6 @@ func init() {
 		}
 	}
 	register("_prompt-settle", entry{needsFrame: true, run: real(promptReadsSettle)})
-	register("_agent-info", entry{needsFrame: true, run: real(promptReadsInfo)})
 }
 
 // promptReadsSettle is the _prompt-settle entry, which bash's prompt_settle runs as `binary_run
@@ -76,17 +75,5 @@ func promptReadsSettle(c *call, d promptReadsDeps) int {
 		deps.Took = func() bool { return sessionTookFor(c, ask, listing) }
 	}
 	_, _ = fmt.Fprintln(c.stdout, prompt.Settle(deps, prompt.SettleArgs{Target: c.args[0], Status: c.args[1], Completion: c.args[2], Reads: reads}))
-	return 0
-}
-
-// promptReadsInfo is the _agent-info entry, which bash's agent_info ran as `binary_run _agent-info
-// <target>`. It prints "<status> <completion_seq>" from herdr agent get (prompt.Info), either one -
-// when herdr gives none, and exits 0. Other arguments exit exitUsage with one line.
-func promptReadsInfo(c *call, d promptReadsDeps) int {
-	if len(c.args) != 1 {
-		return c.die(exitUsage, "_agent-info takes <target>, and was given "+strconv.Itoa(len(c.args))+" argument(s)")
-	}
-	s, seq := prompt.Info(d.agents.AgentGet(c.args[0]))
-	_, _ = fmt.Fprintln(c.stdout, s+" "+seq)
 	return 0
 }

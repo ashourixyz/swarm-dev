@@ -1,14 +1,12 @@
 package main
 
-// The _conductor-note entry: what bash's conductor_note was, one note to a group's conductor once a PR
-// has merged or a story is in review, through internal/conductornote's Note. The merges' notes run Note
-// in their own processes (_story-note, _ready-tell); newConductorNote is their Deps too.
+// One note to a group's conductor once a PR has merged or a story is in review, through
+// internal/conductornote's Note. The merges' notes run Note in their own processes (_story-note,
+// _ready-tell); newConductorNote is their Deps.
 
 import (
 	"errors"
 	"fmt"
-	"os"
-	"strconv"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
@@ -30,30 +28,6 @@ const (
 	conductorNoteWhatEnv   = "NOTE_WHAT"
 	conductorNoteKind      = "note"
 )
-
-func init() {
-	register("_conductor-note", entry{needsFrame: true, run: conductorNoteCmd})
-}
-
-// conductorNoteCmd is `_conductor-note <group> <note-file> [slugs]`, with NOTE_FINISH and NOTE_WHAT from
-// the environment: conductornote.Note over herdr from PATH and the Go tell in this process. A herdr that
-// cannot list its agents, or a tell that fails, is a warning on stdout, so it exits 0; exitUsage for
-// other arguments.
-func conductorNoteCmd(c *call) int {
-	signalsKeepBackground()
-	if len(c.args) < 2 || len(c.args) > 3 || c.args[0] == "" || c.args[1] == "" {
-		return c.die(exitUsage, "_conductor-note takes <group> <note-file> [slugs], and was given "+strconv.Itoa(len(c.args))+" argument(s)")
-	}
-	d, err := newConductorNote(c)
-	if err != nil {
-		return c.die(exitUsage, "_conductor-note: "+err.Error())
-	}
-	conductornote.Note(d, conductornote.Request{
-		Group: c.args[0], File: c.args[1], Ready: tellArg(c.args, 2),
-		Finish: os.Getenv(conductorNoteFinishEnv) != "", What: os.Getenv(conductorNoteWhatEnv),
-	})
-	return 0
-}
 
 // newConductorNote is Note's Deps for the run c: herdr from PATH, the board, and the Go tell.
 func newConductorNote(c *call) (conductornote.Deps, error) {

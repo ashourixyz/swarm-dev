@@ -398,7 +398,7 @@ Once one section spends gh's hourly rate limit, no section after it makes a gh c
 So `flow` needs the swarm binary, as every command but `version` and `update` does; without one, it stops before any section runs.
 Before it reads anything, `flow` reads GitHub's two budgets with one `gh api rate_limit`.
 When either has under half its limit left, or the read fails, `flow` exits 1 and makes no other gh call; its line names the budget, what is left and the time it resets, or why the read failed.
-The `outcomes` run inside `flow` reads the budget no more, and neither do the report reads of `next` and `status` or the `_retro-sections` helper entry.
+The `outcomes` run inside `flow` reads the budget no more, and neither do the report reads of `next` and `status` or the `_flow-sections` helper entry.
 `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
 commands still run, and each prints which section now holds its numbers.
 

@@ -36,11 +36,16 @@ const mainWorkflowCacheVar = "SWARM_WORKFLOW_CACHE"
 // It sets ghEnvSharedCache empty too, so no test's gh read makes the machine-wide poll cache under the
 // real $HOME (ghEnvShared); a test of it passes its own environment.
 // It runs after the runMainEnv branch, so a child run as the command keeps the value its test gave.
+// shardRun limits the run to the shard shardVar names; a bad shard exits 2 and runs no test.
 func TestMain(m *testing.M) {
 	if os.Getenv(runMainEnv) == "1" {
 		main()
 		// main() must exit; reaching here means it returned.
 		os.Exit(99)
+	}
+	if err := shardRun(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
 	}
 	for _, name := range []string{mainWorkflowCacheVar, ghEnvSharedCache, "HERDR_SOCKET_PATH"} {
 		if err := os.Setenv(name, ""); err != nil {

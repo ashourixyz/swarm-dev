@@ -1,6 +1,6 @@
 // Package findingsopen holds the rules of bash's out_of_scope_findings, which was in bin/lib/reports.sh:
 // the findings the swarm declined as out of scope or deferred, and has not picked up since. next's
-// idle lines offer them through the binary's _out-of-scope-findings entry, and swarm.sh retro lists
+// idle lines offer them in-process, and swarm.sh retro lists
 // them from its window's day.
 package findingsopen
 

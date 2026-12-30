@@ -277,8 +277,8 @@ func TestLeadHeadsPassHoldsAnOpenBotThread(t *testing.T) {
 	}
 }
 
-// If _lead-pr-threads stopped reading the threads of a reviewed, green, mergeable story PR in LEAD_PRS,
-// or wrote them anywhere but the file leadLinesPRsFor reads, that PR's unmerged: line would never say to
+// If leadHeadsPRThreads stopped reading the threads of a reviewed, green, mergeable story PR in LEAD_PRS,
+// or wrote them anywhere but the file _pr-lines reads, that PR's unmerged: line would never say to
 // merge it, or never hold for its open thread, and this goes red.
 func TestLeadPRThreadsEntry(t *testing.T) {
 	w := leadHeadsTestNew(t)
@@ -383,7 +383,7 @@ func TestLeadHeadsReviewLinesFailures(t *testing.T) {
 	}
 }
 
-// If _lead-events read the log from somewhere but the project's events.tsv, or wrote the merges or
+// If leadHeadsEvents read the log from somewhere but the project's events.tsv, or wrote the merges or
 // offset file elsewhere than bash's .swarm/lead, a merge would force no heads pass and lead_merged
 // would not see it; if _lead-merged took a last slug with no newline, which bash's read loop leaves
 // out, it would drop a line bash keeps. Each goes red here.

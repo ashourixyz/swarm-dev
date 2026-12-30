@@ -45,7 +45,7 @@ func leadBoard(t *testing.T, prs string) (proj string) {
 	return proj
 }
 
-// If _lead-pr stops reading the board's prs: lines (or reads a README as an item), stops passing the
+// If leadPR stops reading the board's prs: lines (or reads a README as an item), stops passing the
 // frame's merge setting, prints the wrong line, or exits with a code bash reads otherwise (0 to go
 // on, leadPRRefused to refuse), a row goes red. It writes no file.
 func TestLeadPRForms(t *testing.T) {

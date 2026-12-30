@@ -237,7 +237,7 @@ func (m *mergeRun) canList(dir string) bool {
 	return err == nil
 }
 
-// leadPR is `_lead-pr <url> <head branch>` 2>&1: its output and exit.
+// leadPR is leadPR (lead_pr.go) on <url> <head branch> with stdout and stderr as one: its output and exit.
 func (m *mergeRun) leadPR(url, headRef string) (string, int) {
 	var out bytes.Buffer
 	sub := *m.c
