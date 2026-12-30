@@ -53,6 +53,14 @@ jobs:
       - name: Leave the macOS run to the merge queue
         if: github.event_name == 'pull_request'
         run: echo "macos-tests runs on macOS in the merge queue and on main, not on a pull request."
+      # The queue rebuilds every group behind a PR that leaves it, and deletes the old groups' branches, but
+      # their runs keep waiting for the few macOS runners. git ls-remote exits 2 when the branch is gone; any
+      # other failure, such as a network error, lets the job go on.
+      - name: Stop when the merge queue has dropped this group
+        if: github.event_name == 'merge_group'
+        run: |
+          git ls-remote --exit-code "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" "${GITHUB_REF}" > /dev/null || [ $? -ne 2 ] || {
+            echo "the merge queue has dropped ${GITHUB_REF}: nothing waits on this run" >&2; exit 1; }
       - name: Checkout
         if: github.event_name != 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
