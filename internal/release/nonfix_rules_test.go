@@ -538,7 +538,7 @@ func nonfixRulesUnreadBase(t *testing.T, f *nonfixRulesRepo) {
 // recorded ones pin every unlisted path named, in order, a base that moved since the PR branched, and
 // that a conflict or a failed read is an error, never a path. It goes red when either side stops calling the one touches rule, when PortUnlisted judges
 // a change the gate passes first (a fix-main build, fix: true), and when it reads the PR's branch in place
-// of the merge. merge_rules_gates_test.sh holds the pass for a change only under tests/.
+// of the merge. cmd/swarm's TestMovedMergeGatesUnlistedTests holds the pass for a change only under tests/.
 func TestPortUnlisted(t *testing.T) {
 	nonfixRulesUnsetGit(t)
 	data := nonfixRulesRead(t)
