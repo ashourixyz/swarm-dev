@@ -73,7 +73,9 @@ type buildFake struct {
 	unlisted              bool
 	agentPane, tabPane    string
 	closeErr              error
-	oldGoal               bool // an earlier build's goal file is there
+	oldGoal               bool              // an earlier build's goal file is there
+	others                map[string]string // the board's other stories by slug: with any, the overlap check is the real one
+	building              string            // the one of others whose builder is open
 
 	calls, events []string
 	out, err      bytes.Buffer
@@ -103,6 +105,9 @@ func (f *buildFake) run(t *testing.T) error {
 		}
 		buildWrite(t, filepath.Join(board, "stories", buildSlug+".md"), text)
 	}
+	for slug, text := range f.others {
+		buildWrite(t, filepath.Join(board, "stories", slug+".md"), text)
+	}
 	if f.oldGoal {
 		buildWrite(t, filepath.Join(f.root, "proj", ".swarm", "briefs", buildSlug+".goal.md"), "old\n")
 	}
@@ -125,6 +130,9 @@ func (f *buildFake) deps(board string) BuildDeps {
 		ClashParent: func() (string, error) { f.log("clash_parent"); return f.clash, buildNone(f.clash) },
 		Overlap: func(s touchesrows.OverlapStart) touchesrows.OverlapResult {
 			f.log("touches_overlap")
+			if len(f.others) > 0 {
+				return touchesrows.OverlapCheck(f.overlapDeps(board), s)
+			}
 			if s.Slug != buildSlug || s.Strict != f.strict || s.Skip != f.clash {
 				panic("touches_overlap asked of " + s.Slug + " skipping " + s.Skip)
 			}
@@ -167,6 +175,22 @@ func (f *buildFake) deps(board string) BuildDeps {
 	}
 	d.StartLoopDeps = f.loopDeps()
 	return d
+}
+
+// overlapDeps is what the real overlap check reads: the board's rows, and building's builder alone open.
+func (f *buildFake) overlapDeps(board string) touchesrows.OverlapDeps {
+	return touchesrows.OverlapDeps{
+		Rows: func() ([]touchesrows.Row, error) {
+			return touchesrows.Rows(store.Files{}, touchesrows.Board{Stories: filepath.Join(board, "stories"), Project: f.root}, buildSlug)
+		},
+		Builder: func(slug string) string {
+			if slug == f.building {
+				return "open"
+			}
+			return "none"
+		},
+		CostsMoney: func(string) bool { return false },
+	}
 }
 
 // loopDeps is f as the start loop's deps.
@@ -371,6 +395,42 @@ func TestBuildRefusals(t *testing.T) {
 			buildCheck(t, &f, err, c.want)
 			if _, statErr := os.Stat(filepath.Join(f.root, "proj", ".swarm", "briefs", "s.md")); statErr == nil {
 				t.Error("a refused start wrote its brief")
+			}
+		})
+	}
+}
+
+// TestStrictSkipsItsOwnParents: over a board where every story touches one function, story --strict starts
+// a child past the parent its depends_on names and the clash parent stack_on_clash gives it, and starts a
+// parent past its running child, but an unrelated story in review still refuses it. If a start waited on
+// the story it stacks on, or on its own child, no stacked story would start; if the check passed over
+// others too, two builds would edit one function. Each goes red.
+func TestStrictSkipsItsOwnParents(t *testing.T) {
+	const touches = "touches: [bin/x.sh:f]\n---\n"
+	const inReview = "---\nstatus: review\nkind: code\n" + touches
+	for _, c := range []struct {
+		name string
+		f    buildFake
+		want string // the refusal, "" for a start
+	}{
+		{"its depends_on parent", buildFake{story: "---\nstatus: ready\ndepends_on: [p]\n" + touches, parents: "p",
+			others: map[string]string{"p": inReview}}, ""},
+		{"its clash parent", buildFake{story: "---\nstatus: ready\n" + touches, clash: "p", parents: "p",
+			others: map[string]string{"p": inReview}}, ""},
+		{"an unrelated story", buildFake{story: "---\nstatus: ready\ndepends_on: [p]\n" + touches, parents: "p",
+			others: map[string]string{"p": inReview, "u": inReview}}, "s: u (epic none) is open and touches bin/x.sh:f; start s after it merges"},
+		{"its running child", buildFake{story: "---\nstatus: ready\n" + touches, building: "kid",
+			others: map[string]string{"kid": "---\nstatus: ready\ndepends_on: [s]\n" + touches}}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := c.f
+			f.strict = true
+			got := ""
+			if err := f.run(t); err != nil {
+				got = err.Error()
+			}
+			if started := buildStarts(f.calls) == 1; got != c.want || started != (c.want == "") {
+				t.Errorf("story --strict said %q, started %v; want %q, %v", got, started, c.want, c.want == "")
 			}
 		})
 	}

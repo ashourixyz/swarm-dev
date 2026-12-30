@@ -18,12 +18,14 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // The files under testdata/. project.sh builds the fixture; record.sh ran bash over it and wrote
 // expected.tsv, whose rows it describes.
 // The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
 // git show v0.49.1:internal/unblock/testdata/record.sh
+// The rows of two, held-branch, ep-on-epic and ep-on-both were written by hand after that.
 const (
 	unblockProjectScript = "testdata/project.sh"
 	unblockExpected      = "testdata/expected.tsv"
@@ -54,8 +56,9 @@ type unblockRun struct {
 // recorded startable lines are bash's own board_ready's, so a slip here shows as a line that differs.
 var unblockReadyAll = []Ready{
 	{"all-done", noEpic}, {"bl-clash", noEpic}, {"chain-b", noEpic}, {"dep-nopr", noEpic}, {"dep-other", noEpic},
-	{"dep-pr", noEpic}, {"ep-held", "ep"}, {"ep-ready", "ep"}, {"ep-reopen", "ep"}, {"ep-stacked", "ep"},
-	{"ep-unblocked", "ep"}, {"held-gone", noEpic}, {"on-pr", noEpic}, {"on-review", noEpic},
+	{"dep-pr", noEpic}, {"ep-held", "ep"}, {"ep-on-both", "ep"}, {"ep-on-epic", "ep"}, {"ep-ready", "ep"}, {"ep-reopen", "ep"},
+	{"ep-stacked", "ep"}, {"ep-unblocked", "ep"}, {"held-branch", noEpic}, {"held-gone", noEpic}, {"on-pr", noEpic},
+	{"on-review", noEpic}, {"two", noEpic},
 }
 
 // unblockLastEvents is last_event for the fixture's stories that the startable lines read: reconcile's
@@ -230,9 +233,10 @@ func unblockBoard(t *testing.T, root string, tr *unblockTrace, calls *unblockCal
 // lines in the same order, leaves the same keys and values through one Set call per story, logs the
 // same unblock events, and for each story it readies sets, logs, then prints. The runs cover every dep
 // done, an open dep with and without an open PR, a dep in another repo, a dep in review with prs:, a
-// build already there, held_by with and without its worktree, a hand-step dep, gh failing, a dep
-// readied earlier in the walk, and startable for an epic, --backlog and a gone epic, with a reopen, a
-// lead hold, a started build, a lead story and a clash. If the Go readies a story bash leaves, keeps a
+// build already there, held_by with its worktree, with its branch alone and with neither, a hand-step dep,
+// gh failing, a dep readied earlier in the walk, two parents with open PRs, and startable for an epic,
+// --backlog and a gone epic, with a reopen, a lead hold, a started build, a lead story, a clash and a dep
+// that is an open epic, which is no parent to stack on. If the Go readies a story bash leaves, keeps a
 // key bash drops, writes in two calls, or drops a bracket bash prints, this goes red.
 func TestUnblock(t *testing.T) {
 	runs := unblockRuns(t)
@@ -369,5 +373,73 @@ func TestSpaced(t *testing.T) {
 		if got := spaced(in); got != want {
 			t.Errorf("spaced(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// unblockBoundRepo is git with its answers fixed: the origin's URL, and a branch for any ref asked. It
+// keeps each call's words and bound, and with cut answers as a call its bound killed.
+type unblockBoundRepo struct {
+	iface.Repo
+	cut   bool
+	calls []string
+}
+
+func (r *unblockBoundRepo) Run(c iface.GitCall) (iface.GitResult, error) {
+	r.calls = append(r.calls, c.Args[0]+" "+c.Bound.String())
+	return iface.GitResult{Stdout: "https://github.com/o/r.git\n", TimedOut: r.cut}, nil
+}
+
+// unblockBoundHost is gh, which finds one open PR, or with cut is killed at its bound. left is how long the
+// last run had.
+type unblockBoundHost struct {
+	cut  bool
+	left time.Duration
+}
+
+func (h *unblockBoundHost) Run(ctx context.Context, _ ...string) iface.GhResult {
+	if at, ok := ctx.Deadline(); ok {
+		h.left = time.Until(at)
+	}
+	return iface.GhResult{Stdout: []byte("https://github.com/o/r/pull/1\n"), CutShort: h.cut}
+}
+
+// TestUnblockBoundsEachCall: OpenPR's remote get-url and gh pr list and BuildExists' show-ref each run
+// under Wait, and one its bound cut reads as one that failed, whatever it had printed: no open PR, no
+// branch. If a call loses its bound, a hung one holds unblock for ever; if a cut one is read as an answer,
+// a child is stacked on a PR nobody saw. Each goes red.
+func TestUnblockBoundsEachCall(t *testing.T) {
+	const wait = 7 * time.Second
+	for _, c := range []struct {
+		name           string
+		gitCut, ghCut  bool
+		openPR, exists bool
+	}{
+		{"none is cut", false, false, true, true},
+		{"git is cut", true, false, false, false},
+		{"gh is cut", false, true, false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			repo, host := &unblockBoundRepo{cut: c.gitCut}, &unblockBoundHost{cut: c.ghCut}
+			b := Board{Reader: frontmatter.Reader{Store: store.Files{}}, Repo: repo, Host: host, Wait: wait,
+				WorktreeFor: func(dir, slug string) string { return dir + "/none/" + slug }}
+			dir := t.TempDir()
+			if pr, ok := b.OpenPR(dir, "p"); ok != c.openPR {
+				t.Errorf("OpenPR = %q, %v; want %v", pr, ok, c.openPR)
+			}
+			if got := b.BuildExists(dir, "p"); got != c.exists {
+				t.Errorf("BuildExists = %v; want %v", got, c.exists)
+			}
+			for _, call := range repo.calls {
+				if !strings.HasSuffix(call, " "+wait.String()) {
+					t.Errorf("git %s; want it bounded by %s", call, wait)
+				}
+			}
+			if !slices.Contains(repo.calls, "remote "+wait.String()) || !slices.Contains(repo.calls, "show-ref "+wait.String()) {
+				t.Errorf("git ran %q; want remote and show-ref", repo.calls)
+			}
+			if !c.gitCut && (host.left <= wait-time.Second || host.left > wait) {
+				t.Errorf("gh pr list had %s left; want %s", host.left, wait)
+			}
+		})
 	}
 }
