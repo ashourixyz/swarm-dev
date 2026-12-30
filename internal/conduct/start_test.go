@@ -17,6 +17,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/dirlock"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/notes"
 	"github.com/redscaresu/swarm-dev/internal/start"
 )
 
@@ -404,6 +405,40 @@ func TestStartSecondWhileFirstRuns(t *testing.T) {
 	f.c["agents"] = "[]"
 	if err := Start(d, "e"); err != nil || f.startCount() != 3 {
 		t.Errorf("Start once the conductor's pane is gone = %v, %d started; want nil and 3", err, f.startCount())
+	}
+}
+
+// TestStartThenANoteLands: a note is refused while the first conductor's report is there, and the start
+// that replaces it removes that report, so a note to the new conductor lands in its inbox. If Start leaves
+// the old report, the second note is refused, and this goes red.
+func TestStartThenANoteLands(t *testing.T) {
+	f, d, _ := startTwice(t)
+	startWrite(t, f.proj+"/.swarm/conduct-e.report.md", "the first's report\n")
+	startWrite(t, f.proj+"/note", "start s2\n")
+	nd := notes.Deps{
+		Store: store.Files{}, Now: func() time.Time { return time.Unix(1797584400, 0) }, Project: f.proj, WakeSecs: 60,
+		Lock: func(string) error { return nil }, Unlock: func(string) error { return nil },
+		UpgradeState: func(string, string) (string, bool) { return "busy", false },
+		Between:      func(string) bool { return false },
+		ConductEpic:  func(name string) string { return conductor.Epic(store.Files{}, f.proj, f.proj+"/board", name) },
+		StartLater:   func(string, string, string) error { return nil },
+		Rand:         func() int { return 1 }, Say: func(string) {},
+	}
+	inbox := nd.Inbox("conduct-e") + ".md"
+	if line, err := notes.Note(nd, "conduct-e", "w:1", f.proj+"/note"); err == nil {
+		t.Errorf("a note to the conductor that reported = %q, want a refusal", line)
+	}
+	if _, err := os.Stat(inbox); err == nil {
+		t.Error("the refused note left an inbox")
+	}
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("Start = %v", err)
+	}
+	if line, err := notes.Note(nd, "conduct-e", "w:1", f.proj+"/note"); err != nil || line != "noted conduct-e" {
+		t.Errorf("a note to the new conductor = %q, %v; want noted conduct-e", line, err)
+	}
+	if b, _ := os.ReadFile(inbox); !strings.Contains(string(b), "start s2\n") {
+		t.Errorf("the new conductor's inbox holds %q, want the note", b)
 	}
 }
 

@@ -17,7 +17,7 @@ func TestOverlapSkipsListFiles(t *testing.T) {
 		{"speed_list.txt, the same line", Entry{File: "tests/speed_list.txt", Part: "fx_a line"}, Entry{File: "tests/speed_list.txt", Part: "fx_a line"}, false},
 		{"speed_list.txt, both bare", Entry{File: "tests/speed_list.txt"}, Entry{File: "tests/speed_list.txt"}, false},
 		{"test-map.tsv, the same row", Entry{File: "scripts/test-map.tsv", Part: "x row"}, Entry{File: "scripts/test-map.tsv", Part: "x row"}, false},
-		{"a list file in another repo", Entry{Repo: "r", File: "docs/port/tests.tsv"}, Entry{Repo: "r", File: "docs/port/tests.tsv"}, false},
+		{"a list file in another repo", Entry{Repo: "r", File: "docs/port/locks.tsv"}, Entry{Repo: "r", File: "docs/port/locks.tsv"}, false},
 		{"a .tsv below docs/port/ is no list file", Entry{File: "docs/port/x/a.tsv"}, Entry{File: "docs/port/x/a.tsv"}, true},
 		{"a code file, the same part", Entry{File: "bin/swarm.sh", Part: "CONFIG_KEYS"}, Entry{File: "bin/swarm.sh", Part: "CONFIG_KEYS"}, true},
 		{"a settings table, the same part", Entry{File: "docs/method.md", Part: "settings table"}, Entry{File: "docs/method.md", Part: "settings table"}, true},

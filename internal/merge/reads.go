@@ -180,12 +180,16 @@ func judge(runs []*Object) verdict {
 type requiredCheck struct{ context, app any }
 
 // checkCall is what checks reads: a commit, the checks its base requires, and whether a status alone
-// may pass it (the Python ci_gate's need_run=False; the zero value is need_run's default, True). With read
-// set, checks judges those runs and statuses and reads none: poll's, from its GraphQL read.
+// may pass it (the Python ci_gate's need_run=False; the zero value is need_run's default, True). onBase
+// says the commit is a base's, not a PR's head, which decides what replaces a check (replaced.go), and
+// keepOld keeps a replaced check, for a caller that may not make that read (gate's). With read set,
+// checks judges those runs and statuses and reads none: poll's, from its GraphQL read.
 type checkCall struct {
 	repo, sha   string
 	required    []requiredCheck
 	noRunNeeded bool
+	onBase      bool
+	keepOld     bool
 	read        *checkRead
 }
 
@@ -193,7 +197,10 @@ type checkCall struct {
 type checkRead struct{ runs, sts []*Object }
 
 // checks judges a commit's check runs and commit statuses, as the Python ci_gate's checks does. It reads the
-// runs, then the statuses, and passes either read's error on as it is. With no run and a run needed,
+// runs, then the statuses, and passes either read's error on as it is. A check a newer workflow run
+// replaced is dropped first (replaced.go), which Python's did not do: that reads the commit's workflow
+// runs, with c.read set too, only when a red or waiting check has one of its name in a newer run. poll's own
+// runs would not do, as they do not say which attempt each is on. With no run and a run needed,
 // "no check runs" waits first. A pending status waits, one not "success" is red, and the rest pass.
 // A required check bound to an app needs a run from that app, and one bound to none needs a run or a
 // status of its name: each one missing waits, last, as "<context> (required, absent)". It takes the
@@ -206,6 +213,10 @@ func (h hostCalls) checks(ctx context.Context, c checkCall) (verdict, []any, err
 	runs, sts, err := h.checkReads(ctx, c)
 	if err != nil {
 		return verdict{}, nil, err
+	}
+	if !c.keepOld {
+		runs, _ = replacedCall{checks: runs, base: c.onBase,
+			runs: func() ([]*Object, error) { return h.replacedRuns(ctx, c.repo, c.sha) }}.replaced()
 	}
 	var done []any
 	for _, r := range runs {

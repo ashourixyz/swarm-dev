@@ -31,6 +31,8 @@ const (
 	stepHLD       = "hld"
 	stepGate      = "gate"
 	stepDone      = "done"
+	stepNoStories = "has no stories yet"
+	stepGateWhy   = "only you can move the board now:"
 
 	stepKeyEpic    = "epic"
 	stepKeyStatus  = "status"
@@ -79,7 +81,10 @@ type StepHLD struct{ Due, File string }
 //     BetweenTurns is between_turns; BlockingLeads is blocking_leads' also: lines;
 //   - PlannableEpic and UnblockedEpic are plannable_epic and unblocked_epic, with an error when they
 //     failed;
-//   - BuildableStory is buildable_story <file>; OneOffStarted is one_off_started <slug>;
+//   - PlanLead is IdleDeps.PlanLead, the plan-epic step's why for an active epic whose plan stopped once
+//     its lead was done, "" for any other; nil reads none;
+//   - BuildableStory is buildable_story <file>; OneOffStarted is one_off_started <slug>; Held is each
+//     story slug under the lead's hold (FrontLeadHolds), none when nil: no conductor starts one;
 //   - StageDue is stage_due's answer: the stage, the tag it waits for, the base and the epics, or the
 //     release-held: line that names a read of origin's tags that failed;
 //   - EpicBuilt and EpicReportStale are epic_built and epic_report_stale <epic>; EpicReported is a -f
@@ -112,9 +117,11 @@ type StepDeps struct {
 	BlockingLeads     func() ([]string, error)
 	PlannableEpic     func() (string, error)
 	UnblockedEpic     func() (string, error)
+	PlanLead          func(epic string) string
 
 	BuildableStory func(file string) bool
 	OneOffStarted  func(slug string) bool
+	Held           map[string]bool
 
 	StageDue        func() StageOpen
 	EpicBuilt       func(epic string) bool
@@ -179,6 +186,7 @@ type stepRun struct {
 	res       StepResult
 	errs      []error
 	buildable []string // "<epic> <slug>" for each buildable story, as next_step's buildable lines
+	held      []string // the slug of each buildable story readBuildable left out as the lead's hold keeps it
 	dues      []StepHLD
 }
 
@@ -187,6 +195,7 @@ func (s *stepRun) stepArms() []func() (bool, error) {
 	return []func() (bool, error){
 		s.fixMain, s.noAgent, s.conductor, s.readBuildable, s.resume, s.conduct, s.story, s.stage,
 		s.built, s.planEpic, s.planHLD, s.escalated, s.release, s.unblocked, s.finish, s.gate, s.review,
+		s.heldLeft,
 	}
 }
 
@@ -267,7 +276,7 @@ func (s *stepRun) conductor() (bool, error) {
 	}
 	plan := ", and the conductor " + c + " is still working: start swarm.sh wait --until-report " + c + " in the background, then plan "
 	if e, err := s.d.PlannableEpic(); err == nil && e != "" {
-		s.say(stepPlanEpic+" "+e, "the active epic "+e+" has no stories yet"+plan+e)
+		s.say(stepPlanEpic+" "+e, s.planWhy(e)+plan+e)
 		return true, nil
 	}
 	if e, err := s.d.UnblockedEpic(); err == nil && e != "" {
@@ -307,13 +316,19 @@ func (s *stepRun) waitSay(wait, why string) {
 }
 
 // readBuildable reads the stories an agent can build, "<epic> <slug>" each, for the three arms after
-// it. It names no step.
+// it. It names no step. A story under the lead's hold (Held) goes to held in their place, for heldLeft,
+// as no conductor starts it; but for a one-off whose build has started, which resume names.
 func (s *stepRun) readBuildable() (bool, error) {
 	for _, f := range s.d.Stories() {
 		if !s.d.BuildableStory(f) {
 			continue
 		}
-		s.buildable = append(s.buildable, s.fm(f, stepKeyEpic)+" "+stepSlug(f))
+		epic, slug := s.fm(f, stepKeyEpic), stepSlug(f)
+		if s.d.Held[slug] && (epic != "" || !s.d.OneOffStarted(slug)) {
+			s.held = append(s.held, slug)
+			continue
+		}
+		s.buildable = append(s.buildable, epic+" "+slug)
 	}
 	return false, nil
 }
@@ -395,8 +410,21 @@ func (s *stepRun) planEpic() (bool, error) {
 	if err != nil || e == "" {
 		return false, err
 	}
-	s.say(stepPlanEpic+" "+e, "the active epic "+e+" has no stories yet")
+	s.say(stepPlanEpic+" "+e, s.planWhy(e))
 	return true, nil
+}
+
+// planWhy is why an active epic is to be planned: where its last plan stopped (PlanLead), else that it
+// has no stories yet.
+func (s *stepRun) planWhy(epic string) string {
+	why := ""
+	if s.d.PlanLead != nil {
+		why = s.d.PlanLead(epic)
+	}
+	if why == "" {
+		why = stepNoStories
+	}
+	return "the active epic " + epic + " " + why
 }
 
 // planHLD: an agreed HLD due to be planned, that can be and has no plan PR open. It reads hlds_due
@@ -499,7 +527,7 @@ func (s *stepRun) gate() (bool, error) {
 	if waiting == "" {
 		return false, nil
 	}
-	s.say(stepGate, "only you can move the board now:")
+	s.say(stepGate, stepGateWhy)
 	s.say(strings.Split(waiting, "\n")...)
 	return true, nil
 }
@@ -529,6 +557,19 @@ func (s *stepRun) review() (bool, error) {
 		return true, nil
 	}
 	return false, nil
+}
+
+// heldLeft: the buildable stories under the lead's hold, once no other arm has a step. They are open, so
+// the step is the gate, with a row each, and never done.
+func (s *stepRun) heldLeft() (bool, error) {
+	if len(s.held) == 0 {
+		return false, nil
+	}
+	s.say(stepGate, stepGateWhy)
+	for _, slug := range s.held {
+		s.say("  held story: " + slug + ", swarm.sh hold --release " + slug + " lets it build")
+	}
+	return true, nil
 }
 
 // fm is FM, keeping its error for StepResult.Errs.

@@ -1017,5 +1017,27 @@ close un10
 is "close un10, pushed with only two new files not added, keeps its build and names them, counts nothing" "worktree branch origin|1|" \
   "$(left un10)|$(kept_line un10 '0 commit(s) origin does not have, 0 tracked file(s) changed and not committed, 2 new file(s) not added')|$(attempts un10)"
 
+# --- no such agent: a close that finds no pane or record of the name says so on stderr and exits 0. A name
+# with a pane, one herdr cuts, a build it clears with its builder closed already, and _close-agent do not.
+echo '[]' > "${ROOT}/prs.json"
+NA="skeptic-of-a-story-with-a-long-slug-na"
+printf 'w:p120 na-lead\nw:p121 skeptic-na-epic\nw:p122 %s\n' "${NA}" > "${P}/.swarm/state/scope-na"
+printf '%s\n' "na-lead w:p120" "skeptic-na-epic w:p121" "${NA:0:32} w:p122" > "${ROOT}/agents"
+na() { # <close or _close-agent> <arg>... — its exit, then its stderr's lines on a name not found
+  local rc=0
+  (cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>"${ROOT}/na.err" >/dev/null) || rc=$?
+  echo "${rc}|$(grep 'no pane or record' "${ROOT}/na.err" || true)"
+}
+is "close skeptic-na, no such agent, says no pane or record was found and exits 0" \
+  "0|swarm: close: no pane or record was found for skeptic-na, so nothing was closed; swarm.sh status lists the names" "$(na close skeptic-na)"
+is "_close-agent of no such agent says nothing" "0|" "$(na _close-agent skeptic-na)"
+is "close of a name with a pane says nothing of no such agent" "0|" "$(na close skeptic-na-epic)"
+is "close of a name herdr cuts says nothing of no such agent" "0|" "$(na close "${NA:0:32}")"
+is "both of those panes closed" "w:p120 na-lead" "$(cat "${P}/.swarm/state/scope-na")"
+echo "[{\"number\":8,\"state\":\"OPEN\",\"url\":\"${U}/8\",\"headRefOid\":\"feed8\"}]" > "${ROOT}/prs.json"
+item na1 "status: ready" "kind: code"; started na1
+is "close na1 --drop, its builder closed already, says nothing of no such agent" "0|" "$(na close na1 --drop)"
+is "and it cleared na1's build" "|1" "$(left na1)|$(attempts na1)"
+
 if [[ ${fails} -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

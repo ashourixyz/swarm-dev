@@ -140,7 +140,9 @@ func conductStopReview(home string) string {
 		"Waits on the user; an `unconfirmed` merge or a base red or timed out after it goes to the lead at",
 		"once too. For each of these three, write the lead a to-lead note (its path is below) with topic",
 		"`merge-<slug>` and the refusal, <why>, as its first line, and still name it in your report for the",
-		"lead. A second stop of the story for the same reason, a story held for the lead, a refused",
-		"tell or a failed step-up goes in your report for the lead.",
+		"lead. A second stop of the story for the same reason, a story held for the lead or a failed",
+		"step-up goes in your report for the lead. A refused tell goes to the lead at once too: write a",
+		"to-lead note with topic `tell-<slug>` and the refusal as its first line, and still name it in",
+		"your report for the lead.",
 	}, "\n") + "\n"
 }

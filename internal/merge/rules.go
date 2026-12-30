@@ -395,7 +395,9 @@ func (h hostCalls) shaRuns(ctx context.Context, repo, sha string) ([]*Object, er
 // status as a check run. A status's context is its name, its state its conclusion, its target_url its
 // html_url and its updated_at its completed_at, and it is pending while its state is "pending", else
 // completed. It reads the workflow runs, the check runs, then the statuses, and stops at the first
-// read that fails.
+// read that fails. Its callers read a base's commits, so a check that a newer run of its workflow
+// replaced on a base is left out, and so is a finished run whose every red check went that way
+// (replaced.go), which Python's did not do.
 func (h hostCalls) ciItems(ctx context.Context, repo, sha string) (runs, items []*Object, err error) {
 	if runs, err = h.shaRuns(ctx, repo, sha); err != nil {
 		return nil, nil, err
@@ -408,6 +410,8 @@ func (h hostCalls) ciItems(ctx context.Context, repo, sha string) (runs, items [
 	if err != nil {
 		return nil, nil, err
 	}
+	items, gone := replacedCall{checks: items, base: true, runs: func() ([]*Object, error) { return runs, nil }}.replaced()
+	runs = replacedLess(runs, gone)
 	for _, s := range sts {
 		state, status := pyGet(s, "state"), "completed"
 		if isStr(state, "pending") {
@@ -438,7 +442,7 @@ func baseMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, errors.New(indexOut)
 	}
-	v, _, err := hostCalls{d.Host}.checks(cigateContext(d), checkCall{repo: repo, sha: args[0], noRunNeeded: true})
+	v, _, err := hostCalls{d.Host}.checks(cigateContext(d), checkCall{repo: repo, sha: args[0], noRunNeeded: true, onBase: true})
 	if err != nil {
 		return 0, err
 	}

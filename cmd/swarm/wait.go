@@ -358,8 +358,8 @@ func (w *waitWire) agentDeps(cw waitagent.CommandWait, out io.Writer) waitagent.
 	}
 }
 
-// settleDeps is settle's Deps for cw: turn_stopped on a conductor's wait --idle, turn_idle on a
-// builder's, turnAsked on a wait --stall with no --idle, past_pushed on a wait --past, and wake_action_floor's hold of a conductor's busy end.
+// settleDeps is settle's Deps for cw: turn_stopped on a conductor's wait --idle and on any other agent's
+// plain wait, turn_idle on a builder's wait --idle, turnAsked on a wait --stall with no --idle, past_pushed on a wait --past, and wake_action_floor's hold of a conductor's busy end.
 func (w *waitWire) settleDeps(cw waitagent.CommandWait) waitagent.SettleDeps {
 	d := waitagent.SettleDeps{
 		Err: w.c.stderr, NowMs: waitNowMs, Sleep: waitSleep, StallPollMs: w.env.stallPollMs,
