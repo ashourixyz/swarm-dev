@@ -2,7 +2,7 @@
 # merge_rules_test.sh — merge_test.sh's cases on what swarm.sh merge merges (the story or epic that
 # lists the PR) and --release (the version bump, its retro gate and docs gate, merge = human's release
 # grant). merge_rules_own_release_test.sh holds --release in the plugin's own repo, and
-# merge_rules_who_test.sh and merge_rules_gates_test.sh the rest of its rules. On merge_fixture.sh, as
+# merge_rules_who_test.sh and cmd/swarm/moved_merge_gates_test.go the rest of its rules. On merge_fixture.sh, as
 # merge_test.sh is.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail

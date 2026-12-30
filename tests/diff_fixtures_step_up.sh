@@ -56,7 +56,7 @@ su_marker_locked() { su_marker "no-pr sonnet opus code" closed; mkdir -p "${P}/.
 
 # su_kept_herdr — FX_HERDR a wrapper over the start stub whose pane close fails with a server error,
 # with the old builder s listed idle in pane w:9 of tab w:t9, which its tab record e names, and no tab
-# labelled e (as tests/diff_fixtures_close_pane.sh's fx_close_pane_open has it).
+# labelled e.
 su_kept_herdr() {
   echo "s w:9 idle" > "${H}/agents"
   mkdir -p "${P}/.swarm/state"; echo "w:9 s" > "${P}/.swarm/state/e"

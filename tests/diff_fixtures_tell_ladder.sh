@@ -109,8 +109,7 @@ bash "$1" tell b1 findings "$2"' _ "${TREE}/bin/swarm.sh" "${ROOT}/msg" "${H}")
 # wpb_body reads wait-pr's) and swarm.sh's gh shim first on its PATH, its output and exit dropped. On a
 # tree without the marker it runs nothing, so the two trees match, as fx_pane_clear_body does. The
 # command is for tests/nopy_list.txt to bar the programs the port removes from. Against a tree from
-# before the marker, a body adds the tell's herdr calls and the files it writes, which the switch's
-# allow entry names, as scripts/allow/stage-3/red-scan-switch.md does for its bodies.
+# before the marker, a body adds the tell's herdr calls and the files it writes.
 tlf_body() {
   local runs="" bin="" line
   FX_CALLS=()
