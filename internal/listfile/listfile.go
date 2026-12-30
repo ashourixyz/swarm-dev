@@ -22,10 +22,9 @@ type Dir struct {
 	Dir, Ext string
 }
 
-// Set is the list files: a .tsv file right under docs/port/, tests/speed_list.txt and
-// scripts/test-map.tsv.
+// Set is the list files: a .tsv file right under docs/port/, and scripts/test-map.tsv.
 var Set = Rule{
-	Names: []string{"tests/speed_list.txt", "scripts/test-map.tsv"},
+	Names: []string{"scripts/test-map.tsv"},
 	Dirs:  []Dir{{Dir: "docs/port/", Ext: ".tsv"}},
 }
 

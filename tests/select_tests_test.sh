@@ -146,8 +146,8 @@ print(len(reads) - len(set(t for t in reads if t.endswith("_test.sh"))) < len(te
 PY
 )"
 check "two changed paths read each test once and list the helpers once" "${once}" "True 1"
-check "a fixture file of the speed run selects speed_run_test.sh, which loads every one by a glob and removed_test.sh" \
-  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/speed_run_test.sh tests/removed_test.sh)"
+check "a tests/diff_fixtures_*.sh file selects removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/removed_test.sh)"
 check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, the port tests that scan Go, command_names_test.sh, which greps it for a bare /swarm, binary_dispatch_test.sh, which runs the binary, removed_test.sh, which greps it for a removed name, and events_fixture_test.sh, whose redact.py takes its words from it, and no other" \
   "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/x.go; ${commit}")" \
   "$(lines tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
@@ -320,13 +320,13 @@ done
 GS="${tmp}/gs"; P="${GS}/proj"; mkdir -p "${GS}/scratch" "${HOME}"
 git init -q --bare -b main "${GS}/origin.git"
 git clone -q "${GS}/origin.git" "${P}" 2>/dev/null
-mkdir -p "${P}/internal/x" "${P}/internal/y" "${P}/scripts" "${P}/tests" "${P}/.claude/swarm" "${P}/docs/stories"
+mkdir -p "${P}/internal/x" "${P}/internal/y" "${P}/scripts" "${P}/tests" "${P}/.claude/swarm" "${P}/docs/stories" "${P}/docs/port"
 printf 'module example.com/gs\n\ngo 1.21\n' > "${P}/go.mod"
 echo 'package x' > "${P}/internal/x/x.go"
 echo 'package y' > "${P}/internal/y/y.go"
 printf '**\ttests/gs_fx_test.sh\n' > "${P}/scripts/test-map.tsv"
 echo 'echo ran' > "${P}/tests/gs_fx_test.sh"
-echo base_fixture > "${P}/tests/speed_list.txt"
+echo base_fixture > "${P}/docs/port/fx.tsv"
 mkdir -p "${P}/.github/workflows"
 printf '    env:\n      ERRCHECK_MODULE: example.com/ec/errcheck\n      ERRCHECK_VERSION: v9.9.9\n' > "${P}/.github/workflows/go.yml"
 # The shellcheck job's file list, which the merge checks read: scripts/*.sh only, so tests/ stays out.
@@ -342,16 +342,16 @@ printf '%s' "\${EC_FX_OUT:-}"; exit "\${EC_FX_RC:-0}"
 STUB
 chmod +x "${tmp}/ecbin/errcheck"
 : > "${P}/.claude/swarm/config"
-printf '%s\n' .claude/ .swarm/ docs/ >> "${P}/.git/info/exclude"
+printf '%s\n' .claude/ .swarm/ docs/stories/ >> "${P}/.git/info/exclude"
 git -C "${P}" add -A && git -C "${P}" commit -qm base && git -C "${P}" push -q origin main 2>/dev/null
 # gs_story <slug> <file> <text> [<row>] — story <slug> in review touching <file>, and its worktree with
-# <text> in <file> and <row> added to tests/speed_list.txt, committed and pushed to origin's story/<slug>.
+# <text> in <file> and <row> added to docs/port/fx.tsv, committed and pushed to origin's story/<slug>.
 gs_story() {
   printf '%s\n' --- "status: review" "kind: code" "touches: [$2]" --- "" "# $1" > "${P}/docs/stories/$1.md"
   git -C "${P}" worktree add -q -b "story/$1" "${GS}/wt-$1" origin/main 2>/dev/null
   mkdir -p "$(dirname "${GS}/wt-$1/$2")"
   printf '%s\n' "$3" > "${GS}/wt-$1/$2"
-  [[ -z "${4:-}" ]] || printf '%s\n' "$4" >> "${GS}/wt-$1/tests/speed_list.txt"
+  [[ -z "${4:-}" ]] || printf '%s\n' "$4" >> "${GS}/wt-$1/docs/port/fx.tsv"
   git -C "${GS}/wt-$1" add -A && git -C "${GS}/wt-$1" commit -qm "$1" && git -C "${GS}/wt-$1" push -q origin "story/$1" 2>/dev/null
 }
 # gs_run <slug> — select-tests.sh --run in story <slug>'s worktree, its check's lines (or "no check"),
@@ -396,39 +396,39 @@ gs_story e internal/y/e_test.go "$(printf 'package y\n\nfunc helperT() {}')"
 check "a name two siblings' _test.go files both declare fails the check too" \
   "$(gs_run d | sed -E 's/(does not build: ).*helperT redeclared.*\|no make/\1helperT redeclared|no make/')" \
   "${TAG}: story/d merged with origin/story/e does not build: helperT redeclared|no make|rc 1"
-# h and i each add their own Go file to internal/z and a row to tests/speed_list.txt, so they conflict
+# h and i each add their own Go file to internal/z and a row to docs/port/fx.tsv, so they conflict
 # only in that list file. A go on PATH ahead of the real one logs the list file each go build sees,
 # as build and vet never read it. If the check stops keeping both sides there, as swarm.sh merge does,
 # h fails to merge, or its build sees a list short of a side's row, and a case goes red.
 mkdir -p "${GS}/gobin"
 # shellcheck disable=SC2016 # the wrapper's own $1 and $@, expanded when it runs
-printf '#!/usr/bin/env bash\n[[ "$1" != build ]] || { echo "build:"; cat tests/speed_list.txt; } >> %q\nexec %q "$@"\n' \
+printf '#!/usr/bin/env bash\n[[ "$1" != build ]] || { echo "build:"; cat docs/port/fx.tsv; } >> %q\nexec %q "$@"\n' \
   "${GS}/seen.txt" "$(command -v go)" > "${GS}/gobin/go"
 chmod +x "${GS}/gobin/go"
 gs_story h internal/z/h.go "$(printf 'package z\n\nfunc hOnly() {}')" h_fixture
 gs_story i internal/z/i.go "$(printf 'package z\n\nfunc iOnly() {}')" i_fixture
-check "a sibling that conflicts only in tests/speed_list.txt keeps both sides of it, builds and runs the tests" "$(PATH="${GS}/gobin:${PATH}" gs_run h)" \
-  "$(printf '%s\n' "${TAG}: story/h merged with origin/story/i conflicts only in list files, so it kept both sides of tests/speed_list.txt" \
+check "a sibling that conflicts only in docs/port/fx.tsv keeps both sides of it, builds and runs the tests" "$(PATH="${GS}/gobin:${PATH}" gs_run h)" \
+  "$(printf '%s\n' "${TAG}: story/h merged with origin/story/i conflicts only in list files, so it kept both sides of docs/port/fx.tsv" \
     "${TAG}: story/h builds merged with origin/story/i" "${TAG}: story/h builds merged with origin/main")|TESTS=tests/gs_fx_test.sh|rc 0"
 check "the build merged with i sees main's row, then h's, then i's, and the build merged with main sees main's and h's" \
   "$(paste -sd' ' - < "${GS}/seen.txt")" "build: base_fixture h_fixture i_fixture build: base_fixture h_fixture"
 rm -f "${P}/docs/stories/h.md" "${P}/docs/stories/i.md"
-# j and k both add zz/w.go, and a row to tests/speed_list.txt. The list file sorts first, so if the
+# j and k both add zz/w.go, and a row to docs/port/fx.tsv. The list file sorts first, so if the
 # check stops looking past it, or keeps both sides of a file that is no list file, this goes red.
 gs_story j zz/w.go "$(printf 'package w\n\nfunc jOnly() {}')" j_fixture
 gs_story k zz/w.go "$(printf 'package w\n\nfunc kOnly() {}')" k_fixture
 check "a sibling that also conflicts in a .go file fails the check, naming that file" "$(gs_run j)" \
   "${TAG}: story/j does not merge with origin/story/k: zz/w.go conflicts, and it is not one of the list files whose conflicts swarm.sh merge keeps both sides of|no make|rc 1"
 rm -f "${P}/docs/stories/j.md" "${P}/docs/stories/k.md"
-# l and m each make tests/speed_list.txt a symlink, to their own target. If the check stops asking
+# l and m each make docs/port/fx.tsv a symlink, to their own target. If the check stops asking
 # that every version be a plain file, it writes through l's symlink and the build passes: this goes red.
 for s in l m; do
   gs_story "${s}" "internal/v/${s}.go" "$(printf 'package v\n\nfunc %sOnly() {}' "${s}")"
-  rm "${GS}/wt-${s}/tests/speed_list.txt" && ln -s "${s}_target" "${GS}/wt-${s}/tests/speed_list.txt"
+  rm "${GS}/wt-${s}/docs/port/fx.tsv" && ln -s "${s}_target" "${GS}/wt-${s}/docs/port/fx.tsv"
   git -C "${GS}/wt-${s}" add -A && git -C "${GS}/wt-${s}" commit -qm "${s} link" && git -C "${GS}/wt-${s}" push -q origin "story/${s}" 2>/dev/null
 done
 check "a sibling whose list file conflicts as a symlink fails the check, naming the file" "$(gs_run l)" \
-  "${TAG}: story/l does not merge with origin/story/m: tests/speed_list.txt conflicts, and a side deleted it or made it no plain file (100644:1 120000:2 120000:3)|no make|rc 1"
+  "${TAG}: story/l does not merge with origin/story/m: docs/port/fx.tsv conflicts, and a side deleted it or made it no plain file (100644:1 120000:2 120000:3)|no make|rc 1"
 rm -f "${P}/docs/stories/l.md" "${P}/docs/stories/m.md"
 # errcheck, after the siblings check: a .go change runs errcheck over ./... at the version go.yml pins
 # (v9.9.9 here, so a version written into the script goes red), and fails on its exit status; a branch

@@ -748,7 +748,7 @@ Most Go-port PRs add rows to the same few list files, so two of them often confl
 When GitHub answers 422 and the head has not moved (a conflict), `merge` first tries to resolve the conflict itself.
 It does the same for a story PR that the merge queue will not take, or drops, for a conflict (**Merge queue**, below).
 It fetches the PR's head and the base into the repo's clone, as the dropped-lines check does, and has `git merge-tree` merge them with diff3 conflict markers, which touches no branch, worktree or index.
-It resolves the conflict only when every conflicted file is an append-only list file: a `.tsv` file right under `docs/port/`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+It resolves the conflict only when every conflicted file is an append-only list file: a `.tsv` file right under `docs/port/`, or `scripts/test-map.tsv`.
 The clash rule reads the same set, from `internal/listfile`, so two stories that both name a list file build at once ([reference-building.md](reference-building.md), § Pick the wave).
 Each conflicted file must have three plain-file versions (the common ancestor's, the PR's and the base's), none with a line that starts like a conflict marker, and git must report only content conflicts.
 In every conflict hunk the base part must be empty, so both sides only added lines there.
@@ -1818,14 +1818,6 @@ On any other PR or merge group it skips its build steps and still reports green,
 It builds when it cannot tell: when the event has no base SHA, or the diff against the base fails or names no file.
 It does not run on a push to `main`, where `go.yml`'s build-contract step already builds the eight and checks their sums.
 Its only permission is `contents: read`.
-
-### The speed check
-
-The `speed` workflow (`.github/workflows/speed.yml`) times each command in `tests/speed_list.txt` against a base: a PR's base, or the `base` ref a run by hand names, such as the release check's tag.
-The timing runs in four `speed-shard` jobs, each with a 45-minute limit, and each times every fourth command through `tests/speed_run.sh`'s `SHARD=i/N`.
-So the release check, which times every command, finishes well inside the limit.
-A final job named `speed` fails when any shard did, so `swarm.sh merge` reads one result as before.
-The self-check, one extra exec counted as one more process start, runs in the first shard alone.
 
 ### The retro gate
 
