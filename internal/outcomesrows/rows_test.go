@@ -66,6 +66,30 @@ func TestRowsSinceAndRoles(t *testing.T) {
 	}
 }
 
+// TestRowsSubagentColumns: a build whose log holds a subagent's turn has its own cost and tokens in the
+// columns of the build, and the subagent's cost, models and tokens in theirs, in that order. If two of
+// them trade places, or a subagent's turn counts as the builder's own, this goes red.
+func TestRowsSubagentColumns(t *testing.T) {
+	dir := t.TempDir()
+	rowsWrite(t, dir, map[string]string{
+		"agents.tsv": "2026-11-01\tcode\tx\tclaude\topus\thigh\ts1\n",
+		"projects/p/s1.jsonl": `{"message":{"id":"own","model":"claude-opus-5-5","usage":{"input_tokens":1000000}}}` + "\n" +
+			`{"isSidechain":true,"message":{"id":"sub","model":"claude-haiku-4-5","usage":{"input_tokens":2000000}}}` + "\n",
+	})
+	rows, err := rowsReader().Rows(rowsPaths(dir), "0000-00-00", []string{"code"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Join([]string{"2026-11-01", "x", "code", "opus", "high", "4.00", "1000000", // day to tokens
+		"0", "0", "0", "0", "1", "", "", // the steer counts, attempts, pulls, started
+		"1000000", "0", "0", "0", "", // the four token counts, close_cause
+		"", "", "", "", "", "", // the escalation steps
+		"2.00", "haiku:2.00", "2000000", ""}, "\t") // the subagent's cost, models and tokens, the tells
+	if len(rows) != 1 || rows[0] != want {
+		t.Errorf("Rows = %q, want one row %q", rows, want)
+	}
+}
+
 // TestRowsFiles: a missing events.tsv is no events, while a missing agents.tsv and a session log
 // whose cwd is no string are errors and give no row, where the Python stopped. If the reader stops
 // on a missing events.tsv, or prints the rows it read before a bad log, this goes red.
