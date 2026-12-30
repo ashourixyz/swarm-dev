@@ -1013,7 +1013,7 @@ To turn a queue on for a base, in GitHub, either add a ruleset on the base branc
 `merge_queue` rule, or turn on the merge queue in the base's branch protection. Every workflow the
 base requires must also run on `merge_group`, or its check never reports on the group, and the queue drops the
 PR once its check timeout passes. Add `merge_group:` to that workflow's `on:` triggers. ci.yml and zizmor.yml run on
-`merge_group`, and ci.yml's gate reads the base's copy of board-only.sh from the merge group's base,
+`merge_group`, and ci.yml's board-only gate skips nothing there,
 so the required checks report on each group. infrafactory keeps no queue: its ruleset needs an approving review, and `merge_admin = on`
 merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base with a
 `merge_queue` rule for that reason. So a base with a queue cannot also use `merge_admin = on`: leave `merge_admin` off there.
@@ -1365,8 +1365,8 @@ refused.
 The brief also says never to run `pkill` or `killall`, and to kill by PID.
 The brief also shows a delete that auto mode ran for a builder with no permission prompt:
 `rm -rf` on a scratch path spelled out in full. A path built from variables, `rm -rf "$SP/$m"`,
-stopped a builder on a prompt. `tests/guard_forms_test.sh` feeds each of those Bash forms to the
-guard.
+stopped a builder on a prompt. `TestGuardFormsInEachBrief` in
+`internal/brief/guard_forms_test.go` gives each of those Bash forms to the guard.
 The fallback reviewer's brief and the ground rules every `/plan-epic` and `/plan-hld` brief begins with carry the cd form too, as one sentence: `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`.
 
 An agent's guards come from the flags it starts with: `--disallowedTools` (no `gh pr merge`, and for
@@ -1686,7 +1686,7 @@ lead merges it with `swarm.sh merge --release` and checks that the tag and the G
 exist.
 For swarm-dev's own repo, merge also checks that the release has its nine files uploaded and that `prerelease` is at the tag's commit.
 With `merge = human` it waits on your merge.
-In swarm-dev's own repo, while main's CI on a release PR's base still runs, the PR's CI gate (`scripts/board-only.sh`) reads it up to 5 times, 4 minutes apart, and skips the PR's jobs only if it turns green while main's tip is still the base; a red check, a failed or slow read, a moved tip or a fifth read still waiting runs every job.
+In swarm-dev's own repo, while main's CI on a release PR's base still runs, the PR's CI gate (`cmd/boardonly`, built from the PR's base) reads it up to 5 times, 4 minutes apart, and skips the PR's jobs only if it turns green while main's tip is still the base; a red check, a failed or slow read, a moved tip or a fifth read still waiting runs every job.
 Each of those reads costs at most two GitHub reads: once the base has more than 100 check runs, the gate judges them by GitHub's count of each state, read in one GraphQL query, and does not page through them.
 The gate still counts an old failed check that a newer run replaced, as telling it apart would take a third read, so such a base runs every job.
 

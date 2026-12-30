@@ -40,11 +40,13 @@ func TestOnPath(t *testing.T) {
 }
 
 // If doctor starts taking an argument, so a typo such as --fix reads as a fix it never makes, this
-// goes red. The call fails before any probe, printing nothing on stdout.
+// or its usage line stops saying it takes none, this goes red. The call fails before any probe, printing
+// nothing on stdout.
 func TestDoctorArguments(t *testing.T) {
 	got := runFixture(t, handoff(), "", "doctor", "--fix")
-	if got.code != exitUsage || got.stdout != "" || len(got.writes) != 0 {
-		t.Errorf("doctor --fix: code %d, stdout %q, writes %v; want %d and nothing", got.code, got.stdout, got.writes, exitUsage)
+	const want = "swarm: usage: swarm.sh doctor (it takes no arguments)\n"
+	if got.code != exitUsage || got.stdout != "" || got.stderr != want || len(got.writes) != 0 {
+		t.Errorf("doctor --fix: code %d, stdout %q, stderr %q, writes %v; want %d, nothing, %q and none", got.code, got.stdout, got.stderr, got.writes, exitUsage, want)
 	}
 }
 

@@ -372,7 +372,8 @@ func (f *startFake) startCount() int {
 }
 
 // TestStartSecondWhileFirstRuns: a second start seconds after the first, whose conductor herdr reads
-// idle and which has not reported, starts none, says why, and leaves the first its name and its brief.
+// idle and which has not reported, starts none, says why, and leaves the first its name, its brief and the
+// lead's notes to it: its inbox, and the copy a read cut short left.
 // Once the first has reported, a start retires it and starts a new one, as does a start once its pane is
 // gone with no report. Without the check in running, the second start retires the first: it goes red.
 func TestStartSecondWhileFirstRuns(t *testing.T) {
@@ -380,7 +381,10 @@ func TestStartSecondWhileFirstRuns(t *testing.T) {
 	if err := Start(d, "e"); err != nil {
 		t.Fatalf("first Start = %v", err)
 	}
-	startWrite(t, f.proj+"/.swarm/briefs/conduct-e.md", "the first's brief\n")
+	left := map[string]string{"briefs/conduct-e.md": "the first's brief\n", "inbox/conduct-e.md": "a note\n", "inbox/conduct-e.reading.md": "a note half read\n"}
+	for name, text := range left {
+		startWrite(t, f.proj+"/.swarm/"+name, text)
+	}
 	err := Start(d, "e")
 	want := "conduct: conduct-e runs already in pane w:1 and has not reported, so no second one was started; to replace it, run swarm.sh close conduct-e first"
 	if err == nil || err.Error() != want {
@@ -389,8 +393,10 @@ func TestStartSecondWhileFirstRuns(t *testing.T) {
 	if n := f.startCount(); n != 1 || len(f.renames) != 0 {
 		t.Errorf("%d conductors started, renames %q; want one and none", n, f.renames)
 	}
-	if b, _ := os.ReadFile(f.proj + "/.swarm/briefs/conduct-e.md"); string(b) != "the first's brief\n" {
-		t.Errorf("the first's brief is now %q", b)
+	for name, text := range left {
+		if b, _ := os.ReadFile(f.proj + "/.swarm/" + name); string(b) != text {
+			t.Errorf("the first's %s is now %q; want %q", name, b, text)
+		}
 	}
 
 	report := f.proj + "/.swarm/conduct-e.report.md"

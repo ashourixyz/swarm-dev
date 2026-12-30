@@ -77,7 +77,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Docs move with behaviour: a PR that changes what a user runs, sees or must do updates every doc that states it (README.md, AGENTS.md, `docs/`, `commands/`, `skills/swarm-dev/`) in the same PR, never a later one.
 - In the docs, a new event, field, line kind, flow section, setting or command goes in as its own list item or block, at its sorted place, one sentence per line.
 - Never lengthen a table row, or a sentence that lists them: git conflicts by line, so two PRs that extend one line clash.
-- `tests/doc_check_test.sh` fails any line over 150 words outside a code fence, but it cannot catch a short sentence that many PRs extend.
+- `TestDocsTextLineCap` in `cmd/swarm/docs_text_test.go` fails any line over 150 words outside a code fence, but it cannot catch a short sentence that many PRs extend.
 - Open a story PR as a draft (`gh pr create --draft`), unless the brief says codex is off: GitHub will not merge a draft, so nobody merges it before its review passes.
 - Never bump `version` in a story PR: the lead cuts releases.
 - Never hand-write a CI wait: use `swarm.sh wait-pr --head <sha> <pr-url>`.
@@ -105,7 +105,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
-  A removed key in `REMOVED_KEYS` still loads for at least one release: it is ignored, with a warning on stderr naming it and its line (`tests/removed_test.sh` pins this).
+  A removed key in `REMOVED_KEYS` still loads for at least one release: it is ignored, with a warning on stderr naming it and its line (`TestRemovedKeysWarnAndLoadOn` in `internal/config/config_test.go` pins this).
 - A fix to the swarm's own loop (the conductor, review agent, guard or `wait` commands) ships as a patch release soon after it merges. The lead cuts it through the release arm, never a builder's story PR.
   Its story carries `loop: true` beside `fix: true`, so `swarm.sh next` names the patch at once, where other fixes wait for `patch_batch` of them; `TestPatchHoldBatch` in `internal/next/patch_hold_test.go` holds it.
   The release moves `prerelease`, so the machine on `swarm-dev@swarm-dev-pre` gets the fix at once.
@@ -243,8 +243,8 @@ bin/settings/         one file per setting, <NNN>-<key>: its default, its check 
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
-cmd/boardonly/        CI's board-only gate in Go: it prints its verdict and writes board_only to GITHUB_OUTPUT;
-                      no workflow runs it yet, so scripts/board-only.sh is still the gate CI runs
+cmd/boardonly/        CI's board-only gate: it prints its verdict and writes board_only to GITHUB_OUTPUT;
+                      each gated job of ci.yml and go.yml builds it from the PR's base, so no PR is judged by its own
 cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame each runs in
                       (frame.go), which main.go builds from the project swarm.sh was called in; each entry
                       registers into the table from an init in its own file, such as trusted.go;
@@ -278,7 +278,7 @@ internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each ru
 internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
                       plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
-internal/layers/      the Go checks over the module's code and the workflows' jobs, in tests only
+internal/layers/      the Go checks over the module's code, docs/port/'s lists, removed names and the workflows, in tests only
 internal/<name>/      every other package is a rules package: a helper or a command moved from bash to Go, and
                       named for it (trust/ decides whether Claude Code trusts a folder)
 commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
@@ -287,13 +287,13 @@ hooks/                hooks.json; merge-guard.sh (runs the binary's guard on mer
                       and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
 scripts/              test.sh (the make test runner), select-tests.sh and select_tests.py (the tests a branch's
                       changes map to), test-map.tsv (that map), lint (make check: JSON a test feeds must
-                      parse, and no test pipes into grep -q), pre-commit, board-only.sh
+                      parse, and no test pipes into grep -q), pre-commit
                       lint also fails a call of python3, awk, sed, perl or curl in bin/ or hooks/
                       lint also fails a comment in bin/ or tests/ shell that holds a ' inside a quoted
                       program or a multi-line $( ) or <( )
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
-tests/                *_test.sh, run by make test; doc_check_test.sh checks the docs name only what swarm.sh has
+tests/                *_test.sh, run by make test; cmd/swarm/docs_text_test.go checks the docs name only what swarm.sh has
 docs/method.md        the method; change it when behaviour changes
 docs/reference*.md    every rule, setting, command and log; reference.md lists which file holds each §
 board/                this repo's own board (board_dir = board); docs/ holds user docs, and docs/port/ is the one
@@ -398,7 +398,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ends the watch entry on SIGALRM with 142, as the system's default action ends a process, where Go's runtime catches it and does nothing.
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
-  `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `tests/report_deadline_test.sh`'s TERM checks hold both.
+  `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `TestStatusCmdSignalEndsRead` in `cmd/swarm/status_cmd_test.go` and `TestMovedStatusDeadlineTerm` in `cmd/swarm/moved_status_deadline_test.go` hold both.
   `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
@@ -529,15 +529,16 @@ It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and
 It is green only when each of the 3 `macos-shard` jobs passed: each runs a third of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/3`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
-A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `tests/workflow_triggers_test.sh` fails, naming the test, on one that breaks this, and on a workflow's `go test ./...` with no `-timeout`.
+A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `TestWorkflowTriggersMovedTests` in `internal/layers/workflow_triggers_test.go` fails, naming the test, on one that breaks this.
+`TestWorkflowTriggers` there fails on a workflow's `go test ./...` with no `-timeout`.
 Nothing is cached: a warm Go build cache did not shorten the run.
 It runs on the merge queue and on `main`, not on a PR push: on a PR it is a quick Linux job that passes, and the queue holds the PR until the macOS run passes on its merge group.
 It is required on `main` too.
-Marking a PR ready for review starts no workflow: no `pull_request` trigger lists `ready_for_review`, since a draft already runs every job on its head, and `tests/workflow_triggers_test.sh` fails, naming the file, on a workflow that lists it.
+Marking a PR ready for review starts no workflow: no `pull_request` trigger lists `ready_for_review`, since a draft already runs every job on its head, and `TestWorkflowTriggers` in `internal/layers/workflow_triggers_test.go` fails, naming the file, on a workflow that lists it.
 A push to a PR cancels the runs of its older head: each workflow that runs on `pull_request` has a `concurrency` group keyed by the workflow and the PR number.
 On any other event the group is the run's own id, so a merge queue or `main` run is never cancelled by it and never waits on another.
 `macos.yml` differs on `main`: its runs there share one group, so one runs, only the newest waits, and GitHub cancels the waiting run a newer merge replaces.
-`tests/workflow_triggers_test.sh` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
+`TestWorkflowTriggers` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
 Such a job still starts on a cancelled run, and the new head's run waits until it has had a runner.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.

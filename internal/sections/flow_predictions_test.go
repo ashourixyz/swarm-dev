@@ -67,3 +67,57 @@ func TestFlowPredictionsMedian(t *testing.T) {
 		t.Errorf("median: got %s, %v; want 9007199254740994", got, err)
 	}
 }
+
+// flowPredictionsStory is a dataset.jsonl line of a story in epic, planned by model as easy or not, with
+// estimate lines, and merged at at with diff lines; an estimate of null is left out, as dataset does.
+func flowPredictionsStory(model, epic, at, easy, wasEasy, estimate, diff string) string {
+	if estimate != "null" {
+		estimate = `"estimate_lines": ` + estimate + `, `
+	} else {
+		estimate = ""
+	}
+	return `{"slug": "s", "inputs": {"text": "---\nepic: ` + epic + `\n---\n", "easy": ` + easy + `, ` + estimate + `"planner_model": "` + model +
+		`"}, "results": {"diff_lines": ` + diff + `, "merged_at": "` + at + `"}, "was_easy": ` + wasEasy + "}\n"
+}
+
+// Each case is a window over one dataset.jsonl and the section's whole text. Precision and recall that
+// trade places, a story with a null label or size that is scored, an error that is not the median or
+// mean, a story of another epic or from outside the window, or a line left out and not counted turns its
+// case red.
+func TestFlowPredictions(t *testing.T) {
+	const (
+		header = "planner_model\tstories\teasy_precision\teasy_recall\testimated\test_err_median\test_err_mean"
+		opus   = "opus\t7\t2/4 50%\t2/2 100%\t5\t20\t57"
+		left   = "3 of 11 lines in .swarm/dataset.jsonl left out: not JSON, or no inputs and results"
+	)
+	story := flowPredictionsStory
+	// The sizes are off by 20, 80, 170, 10 and 3 for opus, and by 30 for sonnet.
+	data := story("opus", "e1", "2026-09-02T12:00:00Z", "true", "true", "30", "10") +
+		story("opus", "e1", "2026-09-03T12:00:00Z", "true", "false", "40", "120") +
+		story("opus", "e1", "2026-09-05T12:00:00Z", "false", "false", "200", "30") +
+		story("opus", "e1", "2026-09-11T10:00:00Z", "true", "true", "20", "10") +
+		story("opus", "e1", "2026-09-12T12:00:00Z", "true", "false", "10", "7") +
+		story("opus", "e1", "2026-09-13T00:00:00Z", "true", "null", "5", "null") +
+		story("opus", "e1", "2026-09-13T12:00:00Z", "true", "null", "null", "null") +
+		story("sonnet", "e2", "2026-08-03T00:00:00Z", "false", "true", "50", "80") +
+		`{"results": {"merged_at": "2026-08-01T00:00:00Z"}, "slug": "ancient"}` + "\n" + `{"results": {}, "slug": "moved"}` + "\nnot JSON\n"
+	for _, c := range []struct {
+		name, since, epic, data string
+		want                    []string
+	}{
+		{"per planner model, then all", "", "", data, []string{header, opus, "sonnet\t1\t-\t0/1 0%\t1\t30\t30", "all\t8\t2/4 50%\t2/3 67%\t6\t25\t52", left}},
+		{"since", "2026-09-03", "", data, []string{header, "opus\t6\t1/3 33%\t1/1 100%\t4\t45\t66", "all\t6\t1/3 33%\t1/1 100%\t4\t45\t66", left}},
+		{"epic e1", "", "e1", data, []string{header, opus, "all" + opus[len("opus"):], left}},
+		{"epic e2", "", "e2", data, []string{header, "sonnet\t1\t-\t0/1 0%\t1\t30\t30", "all\t1\t-\t0/1 0%\t1\t30\t30", left}},
+		{"no story in the window", "2030-01-01", "", data, []string{"no story in .swarm/dataset.jsonl merged in the window", left}},
+		{"no dataset", "", "", "", []string{"no .swarm/dataset.jsonl: run swarm.sh dataset to score the planner's easy labels and size estimates"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := map[string]string{"dataset.jsonl": c.data}
+			if c.data == "" {
+				files = nil
+			}
+			flowEventsCheck(t, flowEventsOut(t, flowPredictions, flowEventsRun{since: c.since, epic: c.epic, files: files}), c.want...)
+		})
+	}
+}
