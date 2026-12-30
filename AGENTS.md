@@ -251,6 +251,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
                       bridge.go runs another command as a process of its own, `bash bin/swarm.sh <name>`
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
                       wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
+cmd/releaseplan/      the plan of scripts/publish-release.sh in Go, over internal/release/publish.go; no workflow runs it yet
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
                       the store's methods for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
