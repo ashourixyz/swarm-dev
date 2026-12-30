@@ -64,7 +64,7 @@ var (
 // reposListArgs is open_story_prs' gh pr list after -R <owner/repo>, in its order.
 var reposListArgs = []string{
 	"--state", "open", "--limit", "1000",
-	"--json", "url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository",
+	"--json", "url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository,baseRefName",
 }
 
 // RepoReads is what Nwo and OpenStoryPRs read through, and the two numbers bash passes in.
@@ -226,7 +226,8 @@ func reposRecords(text string) []string {
 
 // reposRows is the Python open_story_prs pipes gh pr list's answer through: one row per open story
 // PR from the repo itself, `<slug> <PR URL> <head> <mergeable> <green|not> <opened, epoch
-// seconds>`, each value as Python's str gives it. ok is false where the Python exits non-zero, and
+// seconds> <base>`, each value as Python's str gives it. The base is the PR's base branch, which the
+// Python did not print; a row whose answer names none ends at the opened time. ok is false where the Python exits non-zero, and
 // then no row counts: an answer that is not a JSON list, any value of a story PR the Python raises
 // on, or a row it cannot print.
 func reposRows(answer []byte) (string, bool) {
@@ -299,7 +300,11 @@ func reposRow(p any) (string, bool) {
 	if green {
 		word = reposGreenWord
 	}
-	return strings.Join([]string{ref[len(reposStoryPrefix):], merge.Str(url), merge.Str(head), merge.Str(mergeable), word, opened}, " ") + "\n", true
+	row := []string{ref[len(reposStoryPrefix):], merge.Str(url), merge.Str(head), merge.Str(mergeable), word, opened}
+	if base, _ := reposGet(o, "baseRefName").(string); base != "" {
+		row = append(row, base)
+	}
+	return strings.Join(row, " ") + "\n", true
 }
 
 // reposGreen is the Python's green: some item of the rollup is a check run, and every item passed

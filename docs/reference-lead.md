@@ -412,6 +412,10 @@ whether a builder is at work or not. For each one it prints:
   waiting in a merge queue (one `ps` read, only on a poll that has such a line due). When that `ps` read
   fails, nothing says whether a merge is running: the PR keeps the `unmerged:` line it had in
   `.swarm/lead/seen`, and gets no new one until a poll reads the process list again.
+  There is none either while `swarm.sh merge` would refuse the PR for its base: a check the base requires was red at its head when the last heads pass read it, or a fix-main story for that base is open.
+  The base's `main-red:` line (below) wakes the lead for that, and the `unmerged:` line comes back, and wakes the lead, once merges into the base are allowed again.
+  The fix-main story's own PR keeps its line, as merge takes it.
+  So does a PR into a branch the heads pass does not read, which is one that is neither its repo's base nor the base of a logged red main.
   Unless the last heads pass read the PR's review threads at that head and found no open review-bot thread, the exit first asks for each open one to be fixed or answered and resolved, naming each, or for the threads to be read with `swarm.sh _review-threads <PR URL>`, and its merge waits until none is open.
 - `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` when GitHub reads the PR as
   conflicting with its base, which runs no checks on it. A PR with a `stuck:` line gets that line instead.
@@ -477,6 +481,8 @@ seconds) and that commit's CI (cut off after 60 seconds), and writes what it fou
 The CI is green when every check run and commit status passed, with at least one of either: a base may post
 only statuses.
 A failed or cancelled check that a newer run of the same workflow replaced does not count ([reference-merging.md § Merging](reference-merging.md#merging)).
+For a red head the pass also reads the checks the base requires, and adds a `closed` line to that file when one of them is red or they cannot be read: that line holds back the base's `unmerged:` lines (above).
+A head read green or pending has no `closed` line, and a read of the head or its CI that fails keeps the last pass's.
 A head whose CI is pending, has no check run or status yet or could not be read is read again on
 the next pass, and so is a red one. A green head is read again for 2 hours, so a rerun that fails on the
 same commit still counts. After that it is read again only once the base moves, unless a rerun was seen
@@ -507,6 +513,13 @@ its lines go, as its PRs' lines do. Each poll then prints, with no gh call:
     It is the lead's check too once no run has been running for 10 minutes since the head first read red or its last run started, as when a `swarm.sh merge` holds every start back (below); the log may then not be there.
   - `fix <base> by hand, as no fix-main story covers it yet` when there is none and no run writes one: the
     red's story has left the board, or the head is red only on checks the base does not require (below).
+
+  A fix's merge takes the red's story off the board before the base's new head has finished its checks.
+  So a logged red with no story on the board gives way to a newer head of its base:
+  - While that head's CI is pending, there is no `main-red:` line.
+  - If its CI fails, that head gets its own `main-red:` line.
+  - If its CI passes, the red clears (below).
+  - Once that head has been pending for 2 hours, the red's own line comes back, since a head that never gets a check run stays pending.
 
 **A red base head gets its fix-main story from a run of its own.** On each poll, for each base head the last
 pass read red that no `main-red` covers (none logged, or one a `main-green` has cleared), `wait --lead` starts
@@ -1255,10 +1268,12 @@ A failed read is not kept, so the next run reads origin again.
 The rules for each step are in [reference-merging.md § Releases](reference-merging.md#releases).
 
 **`next` can hold a patch.**
-Where `next` would name a patch, it names none while a port group with a merged port still has an epic on the board.
+Where `next` would name a patch, it names none when no change since the tag is from a `fix: true` story or bumps a dependency that ships.
+With a fix among them, it names none while a port group with a merged port still has an epic on the board.
 It names none either while fewer than `patch_batch` fixes have merged since the tag and none is `loop: true`.
 It then prints a line for each reason, after the stage's own `release-held:` line:
 
+- `release-held: no patch is named, as no change since <tag> is from a fix: true story or bumps a dependency that ships`
 - `release-held: port group <n> has open epics: <slugs>, so its patch waits`
 - `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`
 

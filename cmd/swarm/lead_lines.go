@@ -11,7 +11,8 @@ package main
 //   - AGENT_KINDS and queue_minutes from the frame, and the time from the clock;
 //   - ps through the herdr adapter's ProcessesWide;
 //   - the review items in-process: prqueue.ReviewItems over next's waiting_on_user;
-//   - review_pass (leadReadsReviewPass) and ci_data (fixmain.CIData) in-process too.
+//   - review_pass (leadReadsReviewPass) and ci_data (fixmain.CIData) in-process too;
+//   - whether a PR's base is closed to merges (leadLinesClosed), from LEAD_BASES, events.tsv and the board.
 
 import (
 	"fmt"
@@ -25,6 +26,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/fixmain"
 	"github.com/redscaresu/swarm-dev/internal/leadstart"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 )
 
@@ -82,6 +84,8 @@ func leadLinesPRsFor(c *call, unsettled []string) int {
 	defer w.close(false)
 	dir := c.frame.project + leadLinesDir
 	stories := leadLinesStories(w)
+	// A LEAD_BASES that cannot be read closes no base, as main-red: reads it.
+	bases, _ := c.store.ReadFile(dir + leadLinesBasesFile)
 	review := prqueue.ReviewDeps{Merge: c.frame.setting(mergeKey), Waiting: func(holds string, given bool) ([]string, error) {
 		// As bash's waiting_on_user, a read that fails is a warning on stderr beside the rows it gave.
 		rows, err := w.wait().WaitingOnUser(holds, given)
@@ -95,6 +99,9 @@ func leadLinesPRsFor(c *call, unsettled []string) int {
 		QueueMinutes: minutes, Now: clock.Real().Unix(),
 		ReviewPass: func(slug, head string) bool { return leadReadsReviewPass(c, slug, head) },
 		Threads:    c.frame.project + leadHeadsPRThreadsFile,
+		Closed: func(slug, nwo, base string) bool {
+			return leadLinesClosed(c, string(bases), slug, fixmain.MainKey(nwo, base))
+		},
 		ReviewItems: func() string {
 			items, err := prqueue.ReviewItems(review, "", false)
 			w.warn(err)
@@ -103,6 +110,16 @@ func leadLinesPRsFor(c *call, unsettled []string) int {
 	})
 	w.flush()
 	return leadLinesPrint(c, lines)
+}
+
+// leadLinesClosed is whether swarm.sh merge would refuse slug's PR into key's base (MainKey's `<owner/repo>
+// <base>`) because a fix-main story for it is open, or because a check it requires was red when the last
+// heads pass read it (bases, LEAD_BASES' text). A fix-main story's own PR goes on. It asks merge's own rule
+// (RedBaseFix) and makes no gh call. An events.tsv that cannot be read names no fix-main story here.
+func leadLinesClosed(c *call, bases, slug, key string) bool {
+	in := merge.RedBaseIn{Target: slug, Item: c.frame.board + "/" + nextStories + "/" + slug + nextItemExt, Board: c.frame.board, Key: key}
+	own, open, _ := merge.RedBaseFix(in, fixReadsLog(c).KeyReds, c.store.IsFile)
+	return !own && (open != "" || prqueue.BaseClosed(bases, key))
 }
 
 // leadLinesRows is the _story-pr-rows entry: prqueue.StoryPRRows over LEAD_PRS and the board, one row

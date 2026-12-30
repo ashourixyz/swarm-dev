@@ -488,7 +488,7 @@ The builder's brief, the restack nudge, a conductor's Stacked-line nudge to merg
 Where the worktree has `scripts/select-tests.sh`, its `--run` runs no test file on a branch whose only new commits are such merges, and says why.
 The conductor sends a nudge to merge the base in as a `nudge` tell, which is not a
 review round, and starts a builder in the story's worktree when the one it had was closed after
-`swarm.sh review`. The conductor sends every nudge its brief names as
+`swarm.sh review`. The conductor sends every nudge to a builder that its brief names as
 `swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>`, run in the background,
 and the lead every nudge to a builder that `/swarm-dev:swarm` names as
 `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>`, without `--stall`, so its wait never
@@ -800,6 +800,17 @@ A merged PR is recorded as `merged <repo>#<n>` and reported once, by whichever w
 A PR closed unmerged is recorded as `closed <repo>#<n>` and never reported or read again, even if it is reopened later.
 A failed read is tried again on the next poll.
 It never reports a fix-main story's PR, which is in every conductor's scope, and the lead's bare `watch` never prints the line.
+`watch` also returns `base-green: <repo> <base> takes merges again: <slug> (swarm.sh merge <PR URL>), ...`, exit 0, when a red base takes merges again and reviewed PRs waited on it.
+It lists each open PR of its scope whose head has passed review and whose last merge `swarm.sh merge` refused because the base was red or a fix-main story was open.
+It asks the rule `merge` refuses by ([a red base](reference-merging.md#merging)), so the line comes only once `merge` would let a story PR into that base.
+A base with checks still running counts as open there, as it does for `merge`.
+It finds the waiting PRs in `events.tsv`, the board and the review files, so a watch with no such PR makes no GitHub read for this.
+While PRs wait, each poll reads the base's head and its CI, by conditional requests, unless a fix-main story is open, which needs no read.
+Why the base is still closed goes to stderr, once for each reason.
+Each refusal gives the line once in each watch's scope, kept as `base-green <repo>#<n> <time of the refusal> <epic, - for the backlog, or nothing for the bare watch>` in `watch-seen`, so a PR refused again on a later red gets it again.
+A story with several PRs gets it only when the refusal names the repo, as an open fix-main story's does, since the log names the story and not the PR.
+The conductor then has each PR's review agent run its merge again, with `swarm.sh tell review-<slug> nudge <file>` and no wait first, since a tell to a busy agent is queued.
+Before watch had this line, six reviewed PRs waited on 2026-12-30 after main's last check had passed, until the lead sent a note.
 A conductor's `watch --epic <slug>`, with no repos named, also returns `epic-done: <slug> has no agent work left`, exit 0, on a poll where the epic has no agent work left and no PR of the epic's stories is open.
 With `wake_action_floor` on, a conductor's watch may hold a `no-checks` line that rarely leads to action, and polls on meanwhile; a later line ends the hold at once ([reference-models.md § Settings](reference-models.md#settings)).
 No agent work left is the rule the `finish:` line on a merge or handover note uses ([reference-merging.md § Merging](reference-merging.md#merging)), so a `kind: lead` story left does not hold it.

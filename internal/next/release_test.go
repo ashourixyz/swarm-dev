@@ -257,7 +257,7 @@ func (h releaseTestHost) Run(_ context.Context, args ...string) iface.GhResult {
 
 // releaseTestReads is release.Reads over a fixture's board with no state files and no report, as
 // cmd/swarm's releaseReads reads it there. The gate's own reads are not reached, since a memo or a
-// failed origin read answers first, so they panic. filesFail makes Files fail for that kind.
+// failed origin read answers first, so they panic; its cache says the one change of a patch is a fix. filesFail makes Files fail for that kind.
 type releaseTestReads struct {
 	fm        frontmatter.Reader
 	filesFail string
@@ -296,8 +296,11 @@ func (releaseTestReads) PluginRepo() (string, bool)            { panic("the arm 
 func (releaseTestReads) Touches(string) ([]release.TouchesFile, error) {
 	panic("the arm reads no touches")
 }
-func (releaseTestReads) NonFixGet(release.NonFixKey) (string, bool) {
-	panic("the arm reads no gate cache")
+func (releaseTestReads) NonFixGet(k release.NonFixKey) (string, bool) {
+	if k.Rule != patchKindsRule {
+		panic("the arm reads no gate cache")
+	}
+	return patchKindsOtherLine, true
 }
 func (releaseTestReads) NonFixPut(release.NonFixKey, string) { panic("the arm writes no gate cache") }
 

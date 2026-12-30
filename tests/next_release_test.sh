@@ -120,6 +120,18 @@ own_patch() {
   if [[ "${out}" == *", and every one is a fix: cut v1.2.1, a patch"* ]]; then echo "ok   ${name}: its why names the patch"
   else echo "FAIL ${name}: its why names no patch: ${out}"; fails=$((fails + 1)); fi
 }
+# own_carried <name> <setup>... — in the plugin's own repo, a change a patch may hold but that names none
+# alone: next's first line is no release or retro step and its release-held: line says no change is a fix,
+# and with one fix: true story merged after it, own_patch's bare release.
+NO_FIX="release-held: no patch is named, as no change since v1.2.0 is from a fix: true story or bumps a dependency that ships"
+own_carried() {
+  local name="$1"; shift
+  release_repo "${OWN}" "$@"; release_next; rm -rf "${rdir}"
+  if [[ "${out%%$'\n'*}" != release* && "${out%%$'\n'*}" != retro* ]]; then echo "ok   ${name}: alone, no release step"
+  else echo "FAIL ${name}: alone, next's first line is a release step: ${out}"; fails=$((fails + 1)); fi
+  has_line "${name}: alone, the release-held: line says no change is a fix" "${NO_FIX}"
+  own_patch "${name}, then a fix: true story: a patch" "$@" "echo y > bin/y" "merged_as fy 'fix: true'"
+}
 # patch_refused <name> <why> <setup>... — next prints retro v1.3.0, its why naming origin/main's commit
 # (its sha7, then <why>) as no fix.
 patch_refused() {
@@ -130,12 +142,12 @@ patch_refused() {
   if [[ "${out%%$'\n'*}" == "retro v1.3.0" && "${out}" == *", and ${sha} ${why} is no fix, so the release is a minor"* ]]; then echo "ok   ${name}"
   else echo "FAIL ${name}: want retro v1.3.0 naming '${sha} ${why}' as no fix, got: ${out}"; fails=$((fails + 1)); fi
 }
-own_patch "own repo: a story PR with neither field, its whole diff under tests/ and its story file deleted: a patch" \
+own_carried "own repo: a story PR with neither field, its whole diff under tests/ and its story file deleted" \
   "planned t1" "${TESTS_A}" "rm docs/stories/t1.md" "story_pr t1"
-own_patch "own repo: a port: true PR that changes bin/x and a tests/ file its touches list at the base: a patch" \
+own_carried "own repo: a port: true PR that changes bin/x and a tests/ file its touches list at the base" \
   "planned p1 'port: true' 'touches: [bin/x:f, tests/a_test.sh:case a]'" "${BIN}" "${TESTS_A}" "rm docs/stories/p1.md" "story_pr p1"
 own_patch "own repo: a fix: true story: a patch" "${BIN}" "${FIX}"
-own_patch "own repo: a fix-main build: a patch" "${BIN}" "${FIXMAIN}"
+own_carried "own repo: a fix-main build" "${BIN}" "${FIXMAIN}"
 own_patch "own repo: fix: true and port: true, with a tests/ file its touches do not list: fix: true wins, a patch" \
   "planned p7 'fix: true' 'port: true' 'touches: [bin/x]'" "${BIN}" "${TESTS_B}" "rm docs/stories/p7.md" "story_pr p7"
 patch_refused "own repo: a port: true PR that changes one tests/ file its touches do not list: no patch, naming it" \
@@ -406,13 +418,13 @@ out="$(cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" bash "${SWARM}"
 has_line "status prints the release-held: line under Next" "  ${HELD}"
 rm -rf "${rdir}"
 
-# The patch hold: a patch waits while a port group it carries has an epic on the board, and while
-# fewer than patch_batch other fixes merged since the tag. Either way next's first line is no release
+# The patch hold: a patch with a fix in it waits while a port group it carries has an epic on the board,
+# and while fewer than patch_batch other fixes merged since the tag. Either way next's first line is no release
 # step, and the lead's Stop hook allows the stop. CONFIG writes the project's config (and its line
 # when given); the hook needs one to find the project.
 CONFIG() { echo "mkdir -p .claude/swarm && echo '${1:-}' > .claude/swarm/config && echo .claude/ >> .git/info/exclude"; }
-GROUP=("$(CONFIG)" "item epics/g1.md 'status: active' 'group: 1'" "item stories/s1.md 'status: review' 'kind: code' 'epic: g1'" "${COMMIT}"
-  "${OWN}" "planned p1 'port: true' 'epic: g1' 'touches: [bin/x]'" "${BIN}" "rm docs/stories/p1.md" "story_pr p1")
+GROUP=("$(CONFIG 'patch_batch = 3')" "item epics/g1.md 'status: active' 'group: 1'" "item stories/s1.md 'status: review' 'kind: code' 'epic: g1'" "${COMMIT}"
+  "${OWN}" "planned p1 'port: true' 'epic: g1' 'touches: [bin/x]'" "${BIN}" "rm docs/stories/p1.md" "story_pr p1" "echo y > bin/y" "merged_as fy 'fix: true'")
 TWO_FIXES=("$(CONFIG 'patch_batch = 3')" "${BIN}" "${FIX}" "echo y > bin/y" "merged_as fy 'fix: true'")
 # hook_allows <name> — hooks/lead-stop.sh on release_repo's fixture in rdir, as Claude Code runs it on
 # the lead's Stop in herdr, with the hook's own 45 s deadline (SWARM_SLEEP_SCALE=1), so it reads the
@@ -427,7 +439,7 @@ hook_allows() {
   else echo "FAIL $1: the lead-stop hook printed '${got}' and logged ${logged} allowed line(s), not 1"; fails=$((fails + 1)); fi
 }
 for c in group batch; do
-  if [[ "${c}" == group ]]; then name="only a group-1 port merged, its epic g1 open"; release_repo "${GROUP[@]}"
+  if [[ "${c}" == group ]]; then name="a group-1 port and a fix merged with patch_batch 3, its epic g1 open"; release_repo "${GROUP[@]}"
     held="release-held: port group 1 has open epics: g1, so its patch waits"
   else name="two fixes with patch_batch 3"; release_repo "${TWO_FIXES[@]}"
     held="release-held: 2 of 3 fixes since v1.2.0, none loop: true: the patch waits (patch_batch)"; fi
@@ -440,7 +452,7 @@ for c in group batch; do
 done
 # The same boards with the hold lifted name the patch, so the cases above prove the hold: g1 gone,
 # and patch_batch at its default.
-expect_release "a group-1 port merged, g1 gone from the board: the patch" release 0 "${GROUP[@]}" "rm docs/epics/g1.md docs/stories/s1.md"
+expect_release "a group-1 port and a fix merged with patch_batch 3, g1 gone from the board: the patch" release 0 "${GROUP[@]}" "rm docs/epics/g1.md docs/stories/s1.md"
 expect_release "two fixes with patch_batch at its default: the patch" release 0 "${TWO_FIXES[@]}" "$(CONFIG)"
 # patch_batch is a whole number from 1: 0 and x stop swarm.sh, naming the file and line.
 for v in 0 x; do

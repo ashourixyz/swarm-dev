@@ -107,6 +107,7 @@ var watchKinds = []struct{ text, kind string }{
 	{"stepped up: ", "stepped-up"},
 	{"step-up failed: ", "step-up-failed"},
 	{"epic-done: ", "epic-done"},
+	{"base-green: ", "base-green"},
 	{"agent(s) waiting: ", "agents-waiting"},
 	{"queued: ", "queued"},
 	{" checks finished on ", "checks-finished"},
@@ -118,7 +119,8 @@ const watchOpened = " opened"
 
 // quietKinds are the watch line kinds that ask the conductor for no action at once: a PR that has had
 // no checks yet, and a line no kind matches. Every other watch line wants one (a review agent for an
-// opened PR, a queued head or a finished check, a conflict's fix, a step-up's follow-up).
+// opened PR, a queued head or a finished check, a conflict's fix, a step-up's follow-up, a base
+// that takes merges again).
 var quietKinds = map[string]bool{"no-checks": true, otherKind: true}
 
 // LineReason is the reason a conductor woke on the output of the swarm.sh command cmd: cmd and a

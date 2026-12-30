@@ -120,6 +120,8 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   A change and a later change in the range that reverts it exactly outside the board (git's or GitHub's revert message naming it) are judged by neither, so a patch ships past a reverted feature.
   In any repo, a Dependabot or Renovate PR on its own `dependabot/` or `renovate/` branch that changes only dependency pins ships as a patch too.
   Otherwise `merge --release` refuses the patch, and the fix ships in the next minor, after its retro.
+- `swarm.sh next` names a patch only once a `fix: true` story or a bump of a dependency that ships has merged since the tag.
+  Ports, `tests/` changes, fix-main builds and CI bumps wait for one. `merge --release` still takes a patch of them alone.
 - Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`: go through the retro with the user first ([the retro gate](docs/reference-merging.md#the-retro-gate)).
 
 ## Levers
@@ -189,6 +191,7 @@ Watching:
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
+  It returns too, with a `base-green:` line, when a red base that reviewed PRs waited on takes merges again.
 - `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on that sha; exit 0 green, 1 red, 2 on an error or a conflict. Every CI wait goes through it.
 - `swarm.sh fail-lines <body-file>`: from a builder's worktree, before `gh pr create` and each push that adds a test, a line for each new test whose FAIL line the body file lacks; exit 1 when it prints one.
 - `herdr agent read <name> --source recent-unwrapped`: what an agent is doing.
@@ -558,7 +561,7 @@ On any other event the group is the run's own id, so a merge queue or `main` run
 Such a job still starts on a cancelled run, and the new head's run waits until it has had a runner.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.
-When `swarm.sh next` prints `release` (`main` has changes since the last `v<version>` tag and, for a numeric `x.y.z` tag, every one is a fix: a patch), the lead cuts a
+When `swarm.sh next` prints `release` (`main` has changes since the last `v<version>` tag and, for a numeric `x.y.z` tag, every one is a fix, at least one of them a `fix: true` story or a bump of a dependency that ships: a patch), the lead cuts a
 release through `/swarm-dev:swarm`'s release arm and `swarm.sh merge --release`: a PR that bumps `version` in
 `.claude-plugin/plugin.json` and nothing else. `claude plugin update` fetches nothing while the version is
 unchanged. No story PR bumps it, and a story PR without a bump is not a review finding. Merging a version

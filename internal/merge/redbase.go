@@ -3,7 +3,8 @@ package merge
 // redbase.go is merge.sh's red_base and red_required, rule for rule: merge's freeze on a red base, for
 // a story PR. Merge runs it under its lock, right before its merge or enqueue (direct.go's
 // directRounded, enqueue.go's take, which queue_flake's retake runs too), so it reads the base after
-// every wait. cmd/swarm/merge_branch.go wires its reads.
+// every wait. cmd/swarm/merge_branch.go wires its reads. The lead queue leaves out the unmerged: line of a
+// PR this freeze holds, by the same two rules: RedBaseFix and RedBaseRequired.
 
 import (
 	"io"
@@ -39,6 +40,26 @@ var redBaseFix = regexp.MustCompile(`^` + redBaseFixPrefix + `([0-9a-f]{7})$`)
 // redBaseCheck is one red check as red_names_only leaves it: its name, then its conclusion.
 var redBaseCheck = regexp.MustCompile(`^(.*) \((` + redBaseConclusions + `)\)$`)
 
+// redBaseShut and redBaseRed match the start of RedBase's two refusals for a base that is closed, not one
+// that cannot be read: redBaseOpen's, its base and repo the matches, and redBaseCI's red head, its base.
+var (
+	redBaseShut = regexp.MustCompile(`^` + redBaseFixPrefix + `[0-9a-f]{7}(?: and ` + redBaseFixPrefix + `[0-9a-f]{7})* is open, as (\S+) of (\S+) went red: `)
+	redBaseRed  = regexp.MustCompile(`^(\S+) is red at [0-9a-f]{7}: `)
+)
+
+// RedBaseRefused reads why, the outcome of a merge line in events.tsv, back: the base, and ok, when it is
+// RedBase's refusal for a red head or an open fix-main story. repo is the base's, "" for a red head's,
+// whose line names none. A refusal for a read that failed is not ok: that merge can run again at once.
+func RedBaseRefused(why string) (base, repo string, ok bool) {
+	if m := redBaseShut.FindStringSubmatch(why); m != nil {
+		return m[1], m[2], true
+	}
+	if m := redBaseRed.FindStringSubmatch(why); m != nil {
+		return m[1], "", true
+	}
+	return "", "", false
+}
+
 // RedBaseIn is the PR red_base judges: its repo and base, its slug (Target), its item in review's file
 // ("" for none), the board's path, events.tsv's path, and Key, MainKey's key for the repo and base.
 type RedBaseIn struct {
@@ -70,26 +91,21 @@ type RedBaseReads struct {
 //   - else a check the base requires is red at its head: ci_gate base lists the head's red checks
 //     (every check run and commit status on it, so a scheduled workflow's run counts as a push run's
 //     does), and ci_gate required, read only when one is red, says which of them count
-//     (redBaseRequired). The line names the head and those checks, URLs off. A head red only on
+//     (RedBaseRequired). The line names the head and those checks, URLs off. A head red only on
 //     checks the base does not require goes on, as no story would ever turn it green.
 //
 // An events.tsv that cannot be read refuses, as does a head, its CI or a red head's required checks
 // that cannot be read, each saying so. A head that is pending, or has no check run or status yet,
 // goes on, as a green one does. It records nothing: merge's refusal path records the line.
 func RedBase(in RedBaseIn, r RedBaseReads) string {
-	reds, err := r.KeyReds(in.Key, false)
-	var live []string
-	if err == nil {
-		live, err = r.KeyReds(in.Key, true)
-	}
+	own, open, err := RedBaseFix(in, r.KeyReds, r.IsFile)
 	if err != nil {
 		return "cannot tell whether a fix-main story is open for " + in.Base + ": " + in.Events + " cannot be read; run swarm.sh merge again once it can"
 	}
-	if fix := redBaseFix.FindStringSubmatch(in.Target); fix != nil && strings.HasPrefix(in.Item, in.Board+redBaseStories) &&
-		slices.ContainsFunc(reds, func(s string) bool { return cutRunes(s, shortSHA) == fix[1] }) {
+	if own {
 		return ""
 	}
-	if open := redBaseOpen(in, r, live); open != "" {
+	if open != "" {
 		return open + " is open, as " + in.Base + " of " + in.Repo + " went red: nothing but a fix-main story's PR merges into " +
 			in.Base + " until that fix lands and CI there is green; run swarm.sh merge again then"
 	}
@@ -100,15 +116,30 @@ func RedBase(in RedBaseIn, r RedBaseReads) string {
 	return redBaseCI(in, r, sha)
 }
 
-// redBaseOpen names each live red's fix-main story on the board, joined by " and ", or "".
-func redBaseOpen(in RedBaseIn, r RedBaseReads, live []string) string {
-	var open []string
+// RedBaseFix is the part of red_base that reads no CI, over RedBaseReads' KeyReds and IsFile: own is
+// whether in is the PR of a fix-main story of its base, which goes on whatever the base's CI, and open
+// names each live red's fix-main story on the board, joined by " and ", or "" for none or an own PR. The
+// error is keyReds'.
+func RedBaseFix(in RedBaseIn, keyReds func(key string, live bool) ([]string, error), isFile func(path string) bool) (own bool, open string, err error) {
+	reds, err := keyReds(in.Key, false)
+	if err != nil {
+		return false, "", err
+	}
+	live, err := keyReds(in.Key, true)
+	if err != nil {
+		return false, "", err
+	}
+	if fix := redBaseFix.FindStringSubmatch(in.Target); fix != nil && strings.HasPrefix(in.Item, in.Board+redBaseStories) &&
+		slices.ContainsFunc(reds, func(s string) bool { return cutRunes(s, shortSHA) == fix[1] }) {
+		return true, "", nil
+	}
+	var stories []string
 	for _, s := range live {
-		if story := redBaseFixPrefix + cutRunes(s, shortSHA); fullSHA.MatchString(s) && r.IsFile(in.Board+redBaseStories+story+".md") {
-			open = append(open, story)
+		if story := redBaseFixPrefix + cutRunes(s, shortSHA); fullSHA.MatchString(s) && isFile(in.Board+redBaseStories+story+".md") {
+			stories = append(stories, story)
 		}
 	}
-	return strings.Join(open, " and ")
+	return false, strings.Join(stories, " and "), nil
 }
 
 // redBaseHead is the base's head sha, read as gh_answer merge_gh runs it ("/" in the base quoted, as
@@ -152,7 +183,7 @@ func redBaseCI(in RedBaseIn, r RedBaseReads, sha string) string {
 			return at + r.CIData(checks) + " is red there, and the checks " + in.Base + " requires cannot be read: " +
 				redBaseWhy(r, req, "ci_gate required") + redBaseAgain
 		}
-		hard := r.CIData(redBaseRequired(checks, redBaseTrim(req.Stdout)))
+		hard := r.CIData(RedBaseRequired(checks, redBaseTrim(req.Stdout)))
 		if hard == "" {
 			return ""
 		}
@@ -181,10 +212,10 @@ func redBaseWhy(r RedBaseReads, got NetTry, form string) string {
 	return form + " exited " + strconv.Itoa(got.Code)
 }
 
-// redBaseRequired is red_required: those of checks (red_names_only's line, joined by "; ") that the
+// RedBaseRequired is red_required: those of checks (red_names_only's line, joined by "; ") that the
 // base requires, each a line of required, or all of them when it requires none. One whose conclusion
 // is not in redBaseConclusions has no name to compare, so it counts.
-func redBaseRequired(checks, required string) string {
+func RedBaseRequired(checks, required string) string {
 	if required == "" {
 		return checks
 	}

@@ -1,4 +1,4 @@
-# record.sh's rows for steps.tsv, from the bash before the port.
+# The recorder's rows for steps.tsv, from the bash before the port.
 first-started	~	~	99000	~	3048347499 372\t99000\t\n	gone	~
 first-now	~	~	100000	~	3048347499 372\t100000\t\n	gone	~
 first-seen	~	~	99000	~	3048347499 372\t99000\t\n	gone	~

@@ -157,8 +157,9 @@ func TestLineReasonPrefersALineThatNeedsAction(t *testing.T) {
 		"o/r #4 story/s2 CONFLICTS with its base":                                        "watch:conflict",
 		"queued: o/r #5 story/s3 green 40m with no review on abc1234":                    "watch:queued",
 		"epic-done: e1 has no agent work left":                                           "watch:epic-done",
-		"something new":                                                                  "watch:other",
-		"":                                                                               "watch:unread",
+		"base-green: o/r main takes merges again: a (swarm.sh merge https://x/1)":        "watch:base-green",
+		"something new": "watch:other",
+		"":              "watch:unread",
 	}
 	for out, want := range cases {
 		if got := LineReason(cmdWatch, out); got != want {

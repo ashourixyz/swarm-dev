@@ -15,7 +15,7 @@ import (
 
 // reposTestListArgs is the gh pr list open_story_prs runs, after `pr list -R <owner/repo>`, written
 // out here, not taken from the code.
-const reposTestListArgs = " --state open --limit 1000 --json url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository"
+const reposTestListArgs = " --state open --limit 1000 --json url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository,baseRefName"
 
 // reposTestWarn is open_prs_failed's warning for repo svc on its third pass, as the bash printed it.
 const reposTestWarn = "warning: wait --lead could not read the open PRs of repo svc on 3 heads passes in a row (gh failed or timed out), " +

@@ -440,6 +440,7 @@ A red head refuses with `<base> is red at <sha7>: <red required checks>; nothing
 An open fix-main story refuses too, whatever the head reads: one on the board for a red of the same repo and base that no `main-green` has cleared.
 Its line is `fix-main-<sha7> is open, as <base> of <owner/repo> went red: nothing but a fix-main story's PR merges into <base> until that fix lands and CI there is green; run swarm.sh merge again then`.
 A head that is pending, or has no check run or status yet, merges as before.
+Once the base takes merges again, `swarm.sh watch` says so with a `base-green:` line that lists the reviewed PRs refused this way ([reference-building.md § Building](reference-building.md#building)).
 A read that fails refuses with `cannot tell whether <base> is green at <sha7>: <why>; run swarm.sh merge again`.
 When the head's commit itself cannot be read, the line is `cannot tell whether <base> is green: its head cannot be read: <why>; run swarm.sh merge again`.
 When the head is red and the checks the base requires cannot be read, the `<why>` names the red checks and that read's error.
@@ -1657,6 +1658,7 @@ Each change is judged as one commit, so a rebase merge's earlier commits, which 
 In any other repo, or when the plugin's `plugin.json` names no GitHub repository, only `fix: true` stories and fix-main builds count.
 A dependency bot's version bump counts there too.
 When every change is a fix, `next` prints a bare `release`, and a bare release is always a patch.
+The patch rule below may hold it: with only `port: true` stories, `tests/` changes, fix-main builds and CI bumps since the tag, there is no release step.
 Any other change makes the release a minor, and so does a check that cannot answer.
 A minor needs a done retro file first: `<board>/retros/v<version>.md` on `origin/<base>`, with `covers:` and `done:` in the [retros README](../templates/docs/retros/README.md)'s format.
 Only a version above the tag's minor counts, so a patch's retro file never selects a release.
@@ -1711,21 +1713,25 @@ Where `next` would name a patch, the bare `release` or a held stage's `release v
 `next` reads each change's kind from its story file, and the story's epic file, at the change's base, as the patch gate reads `fix:`.
 The rule goes in this order:
 
+- With no change from a `fix: true` story and no Dependabot or Renovate bump of a dependency that ships, no patch is named: it would restart every agent and change nothing for them.
+  A bump ships when it changes a file outside `.github/` and `tests/`, such as `go.mod`.
 - A change from a story with `loop: true` beside `fix: true`, a fix to the swarm's own loop, names the patch at once.
 - A change from a `port: true` story whose epic carried `group: <n>` is a port of group n. The patch waits while any epic on the board carries `group: <n>`, and the group's last epic leaving the board names it.
-- Every other fix counts towards `patch_batch` (1 by default), a port whose epic has no `group:` among them, and that many since the tag name the patch.
+- Every other change counts towards `patch_batch` (1 by default), a port whose epic has no `group:` among them, and that many since the tag name the patch.
 
-A fix-main build has no story, so it counts as another fix: a flaky main makes many of them, and each would otherwise cut a patch.
+A fix-main build has no story, so it counts towards `patch_batch` but never names a patch alone: a flaky main makes many of them, and each would otherwise cut a patch.
 When a fix-main build fixes the loop, the lead cuts the patch through the release arm by hand.
-`merge --release` does not read the rule, so it still allows that patch.
+`merge --release` does not read the rule, so it still allows that patch, and one with no fix in it.
 A held patch gives no release step, and `next` goes on to the steps after it.
 Its lines print after the stage's own `release-held:` line, one a line:
 
+- `release-held: no patch is named, as no change since <tag> is from a fix: true story or bumps a dependency that ships`
 - `release-held: port group <n> has open epics: <slugs>, so its patch waits`
 - `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`
 
 When the kinds cannot be read, `next` names no patch, and its line is `release-held: no patch is named, as the kinds of the changes since <tag> could not be read: <the error>`.
-With `patch_batch` at 1 and no epic carrying `group:`, `next` reads nothing more than the board, and names the patch as it did before the rule.
+`next` keeps the kinds it read for a tag and a base commit, so a later run on the same base asks GitHub nothing for them.
+It keeps none when a commit no PR lists sits before a story's merge, and then each run asks again.
 
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the
 minor before it (v0.30.0 gives v0.29.0). Once origin has a `v<x.y.z>` tag at or above `v<P>` whose

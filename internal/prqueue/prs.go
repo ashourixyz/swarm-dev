@@ -179,6 +179,9 @@ type PRLinesInput struct {
 	ReviewPass   func(slug, head string) bool
 	ReviewItems  func() string
 	Threads      string
+	// Closed is whether swarm.sh merge would refuse slug's PR into nwo's base because that base is red or
+	// a fix-main story for it is open. It reads no gh. nil closes none.
+	Closed func(slug, nwo, base string) bool
 }
 
 // prsPoll is one PRLines call: its input, LEAD_SEEN's lines and the reads made once a line is due.
@@ -189,6 +192,27 @@ type prsPoll struct {
 	items string // the review items
 	ps    string // ps' lines
 	psOK  bool   // ps read
+	base  map[string]prsBase
+}
+
+// prsBase is what a PR merges into: its repo's owner/repo, and the branch, "" when LEAD_PRS names none.
+type prsBase struct{ nwo, branch string }
+
+// prsBases is the base of each open PR of prs, LEAD_PRS' text, by the PR's URL.
+func prsBases(prs string) map[string]prsBase {
+	out := map[string]prsBase{}
+	for _, line := range prsLines(prs) {
+		if f := prsPad(prsFields(line), 9); f[0] == prsOpen {
+			out[f[3]] = prsBase{nwo: f[1], branch: f[8]}
+		}
+	}
+	return out
+}
+
+// closed is whether the base of slug's PR url is closed to merges (PRLinesInput's Closed).
+func (p *prsPoll) closed(slug, url string) bool {
+	b := p.base[url]
+	return p.in.Closed != nil && b.branch != "" && p.in.Closed(slug, b.nwo, b.branch)
 }
 
 // PRLines is pr_lines: the lead's queue lines for the rows StoryPRRows gives, with no gh call, or
@@ -205,7 +229,8 @@ type prsPoll struct {
 // is declined`. Unless the threads file says a read at that head found no open review-bot thread, the
 // exit asks first that each open thread it names be fixed or answered and resolved, or, with no read
 // at that head, that they be read (threadsStep), and its merge waits until none is open. There is no unmerged: line for a PR a review item's merge: line names, or one a ps
-// line of a swarm.sh merge names. The items and ps are read once, at the first PR due a line. A ps
+// line of a swarm.sh merge names, or one whose base is closed to merges (Closed), whose mergeable state
+// may be UNKNOWN: the line comes back once Closed no longer holds it. The items and ps are read once, at the first PR due a line. A ps
 // read that fails keeps the PR's unmerged: line from LEAD_SEEN: a list not read says nothing about a
 // running merge.
 //
@@ -215,7 +240,7 @@ func PRLines(in PRLinesInput) []string {
 	if err != nil || len(prs) == 0 {
 		return nil
 	}
-	p := &prsPoll{in: in}
+	p := &prsPoll{in: in, base: prsBases(string(prs))}
 	if seen, err := in.Store.ReadFile(in.Seen); err == nil {
 		p.seen = prsLines(string(seen))
 	}
@@ -229,7 +254,11 @@ func PRLines(in PRLinesInput) []string {
 			continue
 		}
 		if mg == prsUnknown {
-			out = append(out, p.seenWith(prsUnmerged+" "+slug+" "+url+",", prsConflict+" "+slug+" "+url+",")...)
+			keep := []string{prsConflict + " " + slug + " " + url + ","}
+			if !p.closed(slug, url) {
+				keep = append(keep, prsUnmerged+" "+slug+" "+url+",")
+			}
+			out = append(out, p.seenWith(keep...)...)
 			continue
 		}
 		// A PR the stuck: lines named this poll has its stuck: line in place of this one.
@@ -266,6 +295,9 @@ func (p *prsPoll) unmerged(slug, url, head, opened string) ([]string, bool) {
 		age = o
 	}
 	if math.Trunc(age/prsMinute) < float64(p.in.QueueMinutes) {
+		return nil, false
+	}
+	if p.closed(slug, url) {
 		return nil, false
 	}
 	// The reads below are the poll's, made once and only for a line that is due.

@@ -11,24 +11,22 @@ import (
 	"testing"
 )
 
-// redBaseTestRecord holds what bash's red_base did over each case, recorded by testdata/redbase/record.sh
-// from main's bin/lib/merge.sh before this port deleted it:
-//
-//	bash internal/merge/testdata/redbase/record.sh > internal/merge/testdata/redbase/redbase.json
+// redBaseTestRecord holds what bash's red_base did over each case, recorded from main's
+// bin/lib/merge.sh before this port deleted it. The recorder is gone; change redbase.json by hand.
 //
 // Where RedBase runs in merge (after the rounds and the admin recheck on the direct branch, after the
 // queue's lock and in queue_flake's retake, on the story route alone) is direct_test.go's and
 // enqueue_test.go's to hold, each recorded from bash's merge_pr.
 const redBaseTestRecord = "testdata/redbase/redbase.json"
 
-// The case's fixed values, as record.sh names them.
+// The case's fixed values, as the recorder names them.
 const (
 	redBaseTestRepo   = "o/r"
 	redBaseTestBoard  = "/p/docs"
 	redBaseTestEvents = "/p/.swarm/events.tsv"
 )
 
-// redBaseTestURL is what record.sh's red_names_only takes off each check.
+// redBaseTestURL is what the recorder's red_names_only takes off each check.
 var redBaseTestURL = regexp.MustCompile(` https:[^;]*`)
 
 // redBaseTestRead is one net_read's answer: its exit and what it printed.
@@ -64,7 +62,7 @@ func redBaseTestCases(t *testing.T) []redBaseTestCase {
 	return cs
 }
 
-// redBaseTestRun runs RedBase over c with record.sh's stubs: its stdout and exit as red_base's, its
+// redBaseTestRun runs RedBase over c with the recorder's stubs: its stdout and exit as red_base's, its
 // stderr, and its reads logged as the stubs log them.
 func redBaseTestRun(t *testing.T, c redBaseTestCase) (stdout string, rc int, stderr string, calls []string) {
 	var errs strings.Builder
@@ -137,5 +135,29 @@ func TestRedBase(t *testing.T) {
 				t.Errorf("reads\n%s\nbash's\n%s", strings.Join(calls, "\n"), strings.Join(c.Want.Calls, "\n"))
 			}
 		})
+	}
+}
+
+// TestRedBaseRefused reads each recorded refusal back: a closed base's gives the base, and its repo when
+// the line names one, and any other, a read that failed or a PR that may merge, is not one. If a refusal's
+// words change and the reader does not, watch's base-green line never comes: this goes red.
+func TestRedBaseRefused(t *testing.T) {
+	shut := 0
+	for _, c := range redBaseTestCases(t) {
+		why := strings.TrimSpace(c.Want.Stdout)
+		wantBase, wantRepo, wantOK := "", "", strings.Contains(why, "nothing but a fix-main story's PR merges into")
+		if wantOK {
+			shut++
+			wantBase = c.Base
+			if strings.Contains(why, " is open, as ") {
+				wantRepo = redBaseTestRepo
+			}
+		}
+		if base, repo, ok := RedBaseRefused(why); base != wantBase || repo != wantRepo || ok != wantOK {
+			t.Errorf("%s: %q reads as base %q, repo %q, %v; want %q, %q, %v", c.Name, why, base, repo, ok, wantBase, wantRepo, wantOK)
+		}
+	}
+	if shut == 0 {
+		t.Error("no recorded case refuses for a closed base")
 	}
 }

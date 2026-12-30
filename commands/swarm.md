@@ -456,7 +456,9 @@ Repeat until a step below says stop:
      finished review on its current head, is green and mergeable, and has sat unmerged for
      `queue_minutes` since then. It comes in both merge modes for a ready or in-review story an agent
      builds, never a `lead` story's or a kept story's, and never for a PR that has a `merge:` line or
-     that a running `swarm.sh merge` is merging. When the review's file lists findings, the exit is
+     that a running `swarm.sh merge` is merging.
+     Nor does it come while the PR's base is red or a fix-main story for it is open, since the merge would be refused; it comes once that clears.
+     When the review's file lists findings, the exit is
      `triage .swarm/reviews/<slug>.md, then swarm.sh merge --head <sha> <PR URL> once every finding is
      declined`: triage them by § The outer loop, and leave the PR while any is still being fixed, since
      its next head needs a review of its own. Before the merge, if the story is not in review yet,
@@ -542,7 +544,9 @@ Repeat until a step below says stop:
      With `fix <base> by hand, as no
      fix-main story covers it yet`, either the red's story has left the board, or the head is red only on
      checks the base does not require, so no run writes a story for it: tell the user which checks are
-     red. Merge nothing into that base until it is green. The line goes once the base reads fixed. A
+     red.
+     It does not come while a newer head of that base, such as the fix's merge, has had checks pending for under 2 hours.
+     Merge nothing into that base until it is green. The line goes once the base reads fixed. A
      `reported: <epic> (<n> stories still an agent's), exit: swarm.sh conduct <epic>` line means the
      epic's conductor wrote its report and stopped, but `<n>` of its stories are still an agent's:
      ready, blocked on an agent's story, or in review with a review agent still to act.
@@ -845,6 +849,7 @@ Repeat until a step below says stop:
      ` (patch)` (0.28.1, never `v0.28.1 (patch)`). While `next` prints a
      `release-held:` line, cut no minor: cut only the patch `next` names, if it names one. `merge --release` does not read the hold, so only this step keeps
      it.
+     With no `fix: true` story and no bump of a dependency that ships merged since the tag, `next` names no patch and its `release-held:` line says so. When one is needed anyway, such as for a fix-main build that fixed the loop, you can still cut it here: `merge --release` takes it.
      Before the bump of each patch that ships ports, dispatch `speed.yml` once, with `base` set to the tag `prerelease` is on, and read the result.
      After the patch, watch the first merges on `prerelease` before you cut the next patch.
      If a PR from a `release/v<new>` branch is open, use it. Otherwise, ship the docs

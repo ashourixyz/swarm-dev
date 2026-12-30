@@ -38,8 +38,13 @@ const (
 	basesUnread  = "unread"  // any other exit
 )
 
+// basesClosed is the verdict of a base's second line, which stands after its red one while a check the
+// base requires is red at its head: swarm.sh merge refuses every PR into it but its fix's own.
+const basesClosed = "closed"
+
 const (
 	basesGateMode  = "base"        // the ci_gate mode lead_bases runs
+	basesReqMode   = "required"    // the ci_gate mode that lists the checks a base requires
 	basesHeadsRef  = "refs/heads/" // the prefix of a branch's whole name in matching-refs' answer
 	basesShortSHA  = 7             // the characters of a sha a warning or why names
 	basesFailSep   = "\t"          // the separator of LEAD_BASE_FAILS' key and count
@@ -74,6 +79,10 @@ type BaseReads struct {
 	// RedChecks is `red_names_only <first line> | ci_data` as $( ) gives it: the red checks of
 	// ci_gate base's first line, each URL dropped, cut fit to quote.
 	RedChecks func(first string) string
+	// Requires is whether a red check on ci_gate base's first line is one of required, ci_gate
+	// required's output, as swarm.sh merge judges it. nil writes no closed line and reads no
+	// required checks.
+	Requires func(first, required string) bool
 	// ClearRed is clear_red_main <key> <sha> <why>: it clears a red main of key, `<owner/repo>
 	// <base>`, once ci_gate fixed shows sha fixed. bash drops what it prints and its exit.
 	ClearRed func(key, sha, why string)
@@ -123,7 +132,8 @@ func (r BaseReads) Base(m *Memory, nwo string) (string, bool) {
 // head or its CI cannot be read, when its red head reads pending or red again, and when its repo's
 // base cannot be told; every old line no read replaced stands when gh cannot name a repo. A green
 // head that reads pending is written pending. Each failed read counts towards a warning
-// (basesFailed). On a concluded line of a base reds holds, it runs ClearRed. It prints nothing; the
+// (basesFailed). After a red head's line comes `<owner/repo> <base> <sha> closed <epoch>` when a check
+// the base requires is red there (basesOne), which BaseClosed reads. On a concluded line of a base reds holds, it runs ClearRed. It prints nothing; the
 // error is a write of BasesFile's that failed, which bash's caller ignores.
 func (r BaseReads) Bases(m *Memory, reds string) error {
 	now := r.Now().Unix()
@@ -160,9 +170,13 @@ func (r BaseReads) Bases(m *Memory, reds string) error {
 	got := map[string]bool{}
 	for _, item := range basesOnce(todo) {
 		nwo, base, _ := strings.Cut(item, " ")
-		if line := r.basesOne(m, oldText, nwo, base, now, reds); line != "" {
+		line, closed := r.basesOne(m, oldText, nwo, base, now, reds)
+		if line != "" {
 			_ = r.Store.AppendLine(newFile, line)
 			got[basesKey(line)] = true
+		}
+		if closed != "" {
+			_ = r.Store.AppendLine(newFile, closed)
 		}
 	}
 	if keep := basesKept(oldText, got, lost, unresolved); keep != "" {
@@ -177,7 +191,12 @@ func (r BaseReads) Bases(m *Memory, reds string) error {
 // unread CI with an old sha, or a red line whose head reads pending or red, keeps old, and any other
 // verdict is written with the epoch it first read so and, when red, its checks (RedChecks). A
 // concluded line of a base reds holds runs ClearRed with this pass's head.
-func (r BaseReads) basesOne(m *Memory, oldText, nwo, base string, now int64, reds string) string {
+//
+// closed is the base's closed line, "" for none. Unlike the red line, it follows what this pass read: a
+// red head gives it when a check the base requires is red, or its required checks cannot be read, as
+// merge refuses then too, and a head read green or pending drops it. A head or CI that cannot be read
+// keeps the last pass's.
+func (r BaseReads) basesOne(m *Memory, oldText, nwo, base string, now int64, reds string) (line, closed string) {
 	key := nwo + " " + base
 	what := "read CI on " + base + " of " + nwo
 	old := basesOld(oldText, nwo, base)
@@ -186,24 +205,29 @@ func (r BaseReads) basesOne(m *Memory, oldText, nwo, base string, now int64, red
 	if !basesSHA.MatchString(sha) || !basesEpoch.MatchString(at) {
 		sha, v = "", ""
 	}
+	closed = basesClosedLine(oldText, key)
 	head := ""
 	if out, ok := reposRead(r.Host, r.HeadWait, "api", "--jq", ".sha", "repos/"+nwo+"/commits/"+base); ok {
 		head = reposStrip(string(out))
 	}
 	if !basesSHA.MatchString(head) {
 		r.basesFailed(m, key, what)
-		return old
+		return old, closed
 	}
 	if head != sha {
 		v = ""
 	}
-	line := old
+	line = old
 	if since, err := strconv.ParseInt(at, 10, 64); v != basesGreen || err != nil || now-since < basesRecheck {
 		nv, first := r.basesGate(nwo, head)
 		if nv == basesUnread {
 			r.basesFailed(m, key, what)
 		} else {
 			m.BaseFails = basesDrop(m.BaseFails, key)
+			closed = ""
+			if nv == basesRed && r.basesCloses(nwo, base, first) {
+				closed = strings.Join([]string{nwo, base, head, basesClosed, strconv.FormatInt(now, 10)}, " ")
+			}
 		}
 		// A CI read that fails, on the line's head or a new one, replaces nothing. A red head whose
 		// rerun is under way keeps its line too, so main-red: stands until the rerun concludes.
@@ -221,15 +245,59 @@ func (r BaseReads) basesOne(m *Memory, oldText, nwo, base string, now int64, red
 	if lv := basesField(reposFields(line), 3); (lv == basesGreen || lv == basesRed) && basesRedHas(reds, key) {
 		r.ClearRed(key, head, "CI on "+base+" is green at "+head[:basesShortSHA])
 	}
-	return line
+	return line, closed
 }
 
-// basesGate is `within BASE_CI_WAIT _ci-gate base <nwo> <head>`, run in-process: its verdict by its
-// exit, and the first line of what it printed. Every gh read it makes ends by CIWait's deadline,
+// basesCloses is whether a head red on ci_gate base's first line closes base to merges: a check the base
+// requires is among the red ones (Requires), or the checks it requires cannot be read.
+func (r BaseReads) basesCloses(nwo, base, first string) bool {
+	if r.Requires == nil {
+		return false
+	}
+	code, required := r.basesRun(basesReqMode, nwo, base)
+	return code != 0 || r.Requires(first, required)
+}
+
+// basesClosedLine is text's closed line of key, `<owner/repo> <base>`, or "".
+func basesClosedLine(text, key string) string {
+	for _, rec := range reposRecords(text) {
+		if basesKey(rec) == key && basesField(reposFields(rec), 3) == basesClosed {
+			return rec
+		}
+	}
+	return ""
+}
+
+// BaseClosed is whether bases, LEAD_BASES' text, says the last heads pass read a check that key's base
+// requires red at its head. key is fixmain.MainKey's `<owner/repo> <base>`. A base no pass reads is not
+// closed: builds open every story PR, a stacked one too, into its repo's one base, which Bases always reads.
+// Reading another branch there would give it a main-red: line and a fix-main run.
+func BaseClosed(bases, key string) bool { return basesClosedLine(bases, key) != "" }
+
+// basesGate is `_ci-gate base <nwo> <head>` (basesRun): its verdict by its exit, and the first line of
+// what it printed.
+func (r BaseReads) basesGate(nwo, head string) (verdict, first string) {
+	code, out := r.basesRun(basesGateMode, nwo, head)
+	switch code {
+	case 0:
+		verdict = basesGreen
+	case 1:
+		verdict = basesRed
+	case 2:
+		verdict = basesPending
+	default:
+		verdict = basesUnread
+	}
+	first, _, _ = strings.Cut(out, "\n")
+	return verdict, first
+}
+
+// basesRun is `within BASE_CI_WAIT _ci-gate <args>`, run in-process: its exit, and what it printed as
+// $( ) gives it. Every gh read it makes ends by CIWait's deadline,
 // floored at a second as within floors it. The run as a whole ends there too, as within's kill ends
 // it: a run past the deadline, such as one waiting on the poll cache's lock, which no context
-// reaches, is unread, and its goroutine is left to end on its own.
-func (r BaseReads) basesGate(nwo, head string) (verdict, first string) {
+// reaches, exits -1, and its goroutine is left to end on its own.
+func (r BaseReads) basesRun(args ...string) (int, string) {
 	ctx, cancel := context.WithTimeout(context.Background(), max(r.CIWait, reposMinWait))
 	defer cancel()
 	type gateRun struct {
@@ -241,7 +309,7 @@ func (r BaseReads) basesGate(nwo, head string) (verdict, first string) {
 		var out bytes.Buffer
 		d := r.Gate
 		d.Host, d.Stdout, d.Stderr = basesBounded{host: r.Host, bound: ctx}, &out, io.Discard
-		code := merge.CIGate(d, []string{basesGateMode, nwo, head})
+		code := merge.CIGate(d, args)
 		done <- gateRun{code: code, out: out.String()}
 	}()
 	run := gateRun{code: -1}
@@ -249,18 +317,7 @@ func (r BaseReads) basesGate(nwo, head string) (verdict, first string) {
 	case run = <-done:
 	case <-ctx.Done():
 	}
-	switch run.code {
-	case 0:
-		verdict = basesGreen
-	case 1:
-		verdict = basesRed
-	case 2:
-		verdict = basesPending
-	default:
-		verdict = basesUnread
-	}
-	first, _, _ = strings.Cut(reposStrip(run.out), "\n")
-	return verdict, first
+	return run.code, reposStrip(run.out)
 }
 
 // basesBounded is a CodeHost whose every run ends by bound's deadline, as within's kill ends the
