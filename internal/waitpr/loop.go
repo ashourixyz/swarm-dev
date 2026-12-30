@@ -136,7 +136,7 @@ type LoopDeps struct {
 	Backoff func(via string) (times, wait int)
 	// Reset reads when the budget (core or graphql) resets, if it is spent: its epoch and UTC time.
 	Reset func(ctx context.Context, left int, budget string) (epoch int64, at string, ok bool)
-	// Transient says whether an error, its paths stripped, is worth retrying (merge.Transient).
+	// Transient says whether an error, its paths stripped, is worth retrying (merge.TransientFold).
 	Transient func(err string) bool
 	// Jitter is $RANDOM % n.
 	Jitter func(n int) int

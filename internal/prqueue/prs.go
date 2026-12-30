@@ -60,9 +60,6 @@ const prsMergeCmd = "swarm.sh merge"
 // prsProjectRepo is the repo name of a story with no repo:, the project's own.
 const prsProjectRepo = "."
 
-// prsSep splits the fields of a stories_fm line.
-const prsSep = "\x1f"
-
 // prsNone is what a findings line that lists no finding starts with, lowercased, past a list mark:
 // none or no findings, then no letter.
 var prsNone = regexp.MustCompile(`^(none|no findings)([^a-z]|$)`)

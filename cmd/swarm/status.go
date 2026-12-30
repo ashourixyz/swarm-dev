@@ -1,6 +1,6 @@
 package main
 
-// status.go is the wiring of swarm.sh status: statusDeps fills internal/status.Report's Deps, the
+// status.go is the wiring of swarm.sh status: statusWire's deps fills internal/status.Report's Deps, the
 // reads bin/lib/merge.sh's status_report made in bash. The Stacked section's reads have their own
 // wiring (stacked.go), which the run's wire hands its window and agents file. The status entry
 // (status_cmd.go) runs it.

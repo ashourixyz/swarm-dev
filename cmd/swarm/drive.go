@@ -983,7 +983,7 @@ func driveRowTime(row []string) (time.Time, bool) {
 func (d driveTick) run(a drive.Action) bool {
 	args := a.Args()
 	if len(args) == 0 {
-		return false // no kind outside drive.Kinds has a form
+		return false // Args knows no form for this kind
 	}
 	why := ""
 	if a.Kind == drive.KindWake || a.Kind == drive.KindStepUp {

@@ -28,7 +28,7 @@ const (
 // resumeFlag is the resume file's line whose next line is the pane's session.
 const resumeFlag = "--resume"
 
-// Kind is what Report decided.
+// Kind is what Decide decided.
 type Kind int
 
 const (
@@ -36,9 +36,6 @@ const (
 	Nothing Kind = iota
 	// Herdr is a report: the hook runs `herdr pane <Args...>`.
 	Herdr
-	// Shell leaves the event to agent-state.sh's own sh path: a /clear's marker and move, which
-	// read and write files, and release.
-	Shell
 )
 
 // Input is one event as agent-state.sh has it.
@@ -50,7 +47,7 @@ type Input struct {
 	Seq    int64            // the time in nanoseconds, taken before the input was read
 }
 
-// Result is Report's decision, with herdr's args (after `pane`) when Kind is Herdr.
+// Result is Decide's decision, with herdr's args (after `pane`) when Kind is Herdr.
 type Result struct {
 	Kind Kind
 	Args []string
