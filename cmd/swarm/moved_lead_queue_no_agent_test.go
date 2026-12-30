@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/leadwait"
 )
 
 // goneBuilder puts slug on the board, its builder started, on record and closed, its worktree kept.
@@ -46,6 +47,26 @@ func TestMovedLeadQueueNoAgentCost(t *testing.T) {
 	m.silent("the next poll prints neither again")
 	m.is("a poll with nothing new lists herdr's agents once", m.logged("herdr", "agent list"), 1)
 	m.is("neither poll calls gh", leadWaitTestLog(m.root, "gh.log"), "")
+}
+
+// If the poll's last check did not ask which stories merged, or did not know this project's panes, a story that
+// merged, or a builder that came back, while the poll ran would still wake the lead: this goes red.
+func TestMovedLeadQueueNoAgentRace(t *testing.T) {
+	m := movedLeadQueueLocal(t)
+	for _, slug := range []string{"na", "nb", "nc"} {
+		m.goneBuilder(slug)
+	}
+	m.pollsWith(1, func(d *leadwait.Deps) {
+		queue := d.Queue
+		d.Queue = func(prsAt int64) (string, int) {
+			lines, code := queue(prsAt)
+			m.add(".swarm/lead/merges", "M\t"+clock.Real().UTC().Format(time.RFC3339)+"\tnb\n")
+			m.listed("nc:working")
+			return lines, code
+		}
+	})
+	m.says("of three gone builders, one's story merged and one listed again since the queue was read, one line is printed", 0,
+		"no-agent: na, exit: swarm.sh restart na, or swarm.sh hold na <reason>")
 }
 
 // If SWARM_LEAD_LIST_WAIT did not bound herdr's list, a hung herdr would hold every other line of the poll for
