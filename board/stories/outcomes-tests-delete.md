@@ -1,0 +1,48 @@
+---
+kind: code
+status: blocked
+epic: bash-tests-delete
+port: true
+depends_on: [flow-events-go-tests]
+needs: flow-events-go-tests: it deletes tests/prediction_scores_test.sh, which evals dataset_test.sh as its fixture.
+touches: [tests/outcome_scan_test.sh, tests/events_tail_flow_test.sh, tests/flow_sections_test.sh, tests/lib_path_test.sh, tests/subagent_cost_test.sh, tests/exact_names_test.sh, tests/dataset_test.sh, cmd/swarm/moved_outcomes_wiring_test.go, cmd/swarm/moved_reports_flow_test.go:TestMovedReportsFlowThroughput, internal/outcomesrows/rows_test.go:a row with a subagent, internal/outcomesrows/testdata/logs/README.md:the subagent_cost line, internal/idleslots/board_test.go:TestBoard, internal/dataset/dataset_test.go:the comment on dataset_test.sh, internal/dataset/records_test.go:header comment, internal/eventsoutcome/compare_test.go:the comment on the tail, internal/eventsoutcome/scan_test.go:the comment on outcome_scan_test.sh, internal/touchesrows/ok_events_test.go:the comment on events_tail_flow_test.sh, tests/fixtures/subagent/archived.jsonl, tests/fixtures/subagent/p/s-inline.jsonl, tests/fixtures/subagent/p/s-side.jsonl, tests/fixtures/subagent/p/s-side/subagents/agent-h.jsonl, tests/fixtures/subagent/p/s-side/subagents/agent-o.jsonl]
+estimate_lines: 180
+---
+
+# The bash tests of outcomes, flow and dataset are gone
+
+**Scope:**
+
+- Delete the seven bash tests named below (1,423 lines) and tests/fixtures/subagent/, which only subagent_cost_test.sh reads. outcome_scan_test.sh and events_tail_flow_test.sh go as they are. Names and line numbers are of main with #3162 and #3172 in it (3be885115). If a line moved, find the test by its name. Make every break in a copy of the worktree without `.git`.
+- dataset_test.sh was also the fixture of tests/prediction_scores_test.sh, which flow-events-go-tests deletes. If that file is still in the tree, stop: the story started too early.
+- **Write:**
+- (1) From flow_sections_test.sh, in TestMovedReportsFlowThroughput (cmd/swarm/moved_reports_flow_test.go:111): its one run of flow with every section exits 0 and prints no `error:` line. Today it drops the exit code. If a section fails there for want of a gh answer, give the project that answer. Break: one marker in bin/sections/flow/ names a section that fails.
+- (2) From lib_path_test.sh and subagent_cost_test.sh, in a new cmd/swarm/moved_outcomes_wiring_test.go (each test named TestMovedOutcomesWiring…), over movedReportsRoot (cmd/swarm/moved_reports_test.go:22)'s project: `outcomes` prints the recurring block for a kind on three PRs in .swarm/findings.tsv; a build whose only log is close's copy in .swarm/sessions/ still has its cost. Break: FindingsLog (cmd/swarm/outcomes.go:59), then SessionsDir (:60), is empty.
+- (3) From dataset_test.sh, in the same file, one build through `swarm.sh dataset`: its line has the escalations of events.tsv, the rounds of findings.tsv, and the tokens and cost of a log in the Claude projects folder. Break: swap f.eventsLog and f.findingsLog (cmd/swarm/dataset_cmd.go:49), then hand on an empty f.claudeProjects (:50).
+- (4) From subagent_cost_test.sh, in internal/outcomesrows/rows_test.go: a row for a build with a subagent has the subagent's cost, models and tokens in their own columns, in that order. Break: swap subCost and subModels (internal/outcomesrows/rows.go:109).
+- (5) From exact_names_test.sh, in TestBoard (internal/idleslots/board_test.go:89): a slug of exactly 32 characters beside a longer slug that starts with it. Each build's minutes and clashes go to its own story. Break: CutRecords (internal/report/text.go:303) lets the 32-character slug keep the shared cut; then the longer slug is left out of what the cut stands for (boardRecords, internal/idleslots/board.go).
+- **Go has it.** One row for each rule, with the Go test that holds it:
+- outcome_scan_test.sh: no Go code reads the outcome column raw: TestOutcomeScanModule (internal/eventsoutcome/scan_test.go:272), TestOutcomeScanFixtures (internal/eventsoutcome/scan_test.go:325). No file in bin/ reads it any more, and scripts/lint keeps awk, perl and python3 out of bin/. The scanner's tests of itself go with the scanner.
+- events_tail_flow_test.sh: a ` ~~ k=v` tail changes no report: TestOutcomeScanModule, TestReaderRows (internal/eventsoutcome/scan_test.go:354), TestNoAgentTails (internal/leadqueue/noagent_test.go:154), TestNoAgentMatchesPython (internal/leadqueue/noagent_test.go:105), TestFlowIncidentsCountsWhatInterveneAccepts (internal/sections/flow_incidents_test.go:18), TestOkEventsFixture (internal/touchesrows/ok_events_test.go:34).
+- events_tail_flow_test.sh: the plain values: TestMovedReportsFlowThroughput, TestMovedReportsIdleReadying (cmd/swarm/moved_reports_idle_test.go:163).
+- flow_sections_test.sh: the sections' order, a dropped-in marker, one that fails, SWARM_FLOW_SECTIONS, with (1): TestFlowSectionsMatchFlowReport (cmd/swarm/flowsections_test.go:125), TestSectionsMatchMarkers (internal/sections/markers_test.go:54), TestReportSections (internal/flow/flow_test.go:138).
+- flow_sections_test.sh: the gh state file: TestFlowSectionsGHLimit (cmd/swarm/flowsections_test.go:158), TestReportRun (internal/flow/flow_test.go:103), TestMovedReportsFlowLeavesNoStateFile (cmd/swarm/moved_reports_flow_test.go:254).
+- lib_path_test.sh: the Python import guards went with bin/lib. _archive's copy: TestRunAgentFields (cmd/swarm/close_records_test.go:97); its missing binary: tests/binary_dispatch_test.sh, which stays.
+- subagent_cost_test.sh: cost by model from an inline turn, a side file and close's copy, and a build with no log, with (2): TestLogReaders (internal/outcomesrows/logs_test.go:28) (its testdata/logs holds the same five fixtures).
+- subagent_cost_test.sh: a conductor makes no row: TestRowsSinceAndRoles (internal/outcomesrows/rows_test.go:45). A row of the wrong width: TestJoinMatchesPython (internal/outcomesjoin/join_test.go:161).
+- exact_names_test.sh: two long slugs with one cut, a slug that starts with a digit: TestBoard, TestMovedReportsIdleReadying, TestTextMatchesPython (internal/report/text_compare_test.go:187).
+- exact_names_test.sh: a clash under a shared cut: TestSweepAgainstPython (internal/idleslots/sweep_test.go:130).
+- dataset_test.sh: each line and what it keeps from the last run, with (3): TestRecordsAsRecorded (internal/dataset/records_test.go:200).
+- dataset_test.sh: the git reads (squash, merge commit, rebase, cut headline, shallow clone, one fetch a repo): TestGitAsPythonRecorded (internal/dataset/git_test.go:330).
+- dataset_test.sh: what it skips: TestReportStories (internal/dataset/report_test.go:151). gh down: TestReportGHDown (internal/dataset/report_test.go:183). A failing outcomes: TestReportStops (internal/dataset/report_test.go:113).
+- dataset_test.sh: outcomes' one PR list: TestDatasetCmdTakesOutcomesMergedPRs (cmd/swarm/dataset_cmd_test.go:80). was_easy: TestWasEasyRule (internal/dataset/dataset_test.go:152). Usage: TestDatasetCmdStops (cmd/swarm/dataset_cmd_test.go:17).
+- **Also:** fix the comments that name a deleted file: internal/dataset/dataset_test.go:150 and records_test.go:21, internal/eventsoutcome/compare_test.go:62 and scan_test.go:30, internal/touchesrows/ok_events_test.go:33, internal/outcomesrows/testdata/logs/README.md:13. Leave tests/outcomes_test.sh:77, which another plan deletes.
+
+**Done when:**
+- `git ls-files tests/outcome_scan_test.sh tests/events_tail_flow_test.sh tests/flow_sections_test.sh tests/lib_path_test.sh tests/subagent_cost_test.sh tests/exact_names_test.sh tests/dataset_test.sh` prints nothing, and `git grep -nE '(^|[^a-z_])(outcome_scan|events_tail_flow|flow_sections|lib_path|subagent_cost|exact_names|dataset)_test\.sh' -- . ':!board' ':!docs/port-leftovers' ':!scripts/test-map.tsv' ':!tests/dropped_holds_cases'` prints only lines in the files the scope says to leave (tests/outcomes_test.sh) or in a bash test another story of this epic deletes.
+- The PR has a table for each deleted file with one row for each rule or case it checks: the Go test and case that holds it, or the reason its subject is gone. Checks that one Go case holds share a row (a row for each `ok` line would pass GitHub's 65,536 characters). A check in no row, or one no named test holds, fails this: write it in Go, or keep the file and say so.
+- Each case under **Write** has, for each break the scope gives it, two FAIL lines in the PR: the bash file's, run in the copy before the file goes, and the new Go test's. Where the scope says the bash never checked it, the Go FAIL line alone.
+- Each row under **Go has it** has one break of its rule in the PR and the FAIL line it gives in a test the row names. Where the bash ran a swarm.sh command and the row's tests are all outside cmd/swarm, it also has the FAIL line of a cmd/swarm test once the command's call of that rule is cut (rows behind one call share that break; an entry the scope says nothing calls needs none). A break the bash catches and no Go test does is a case to write here. If such cases take the new Go past 300 lines, stop and tell the lead, who splits the story.
+- `git ls-files tests/fixtures/subagent tests/prediction_scores_test.sh` prints nothing.
+- `gofmt -l .` prints nothing, and go vet, errcheck, `make check`, go test over each changed package and `scripts/select-tests.sh --run` pass. No product code changes.
+- The PR body gives each new test's own seconds (`go test -v`), and the times of the go-checks-shard and go-checks-main jobs on this PR's head beside main's last run. No package's tests pass 5 min in one of them. If the new tests would take one past it, stop and say so: the lead adds a shard to .github/workflows/go.yml.
