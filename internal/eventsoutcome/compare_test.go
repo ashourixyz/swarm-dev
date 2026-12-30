@@ -59,7 +59,7 @@ var compareRows = [][]string{
 	row("failed: key=value x=1"),
 	row(`{"result":{"agent":{"agent_status":"working","note":"a=b c"}}}`),
 	row("base-merged abc from def ~~ round=3 why=x=y"),
-	// The ~~ k=v tail tests/events_tail_flow_test.sh writes on every row.
+	// The ~~ k=v tail the tests of the readers write on every row.
 	row("merged ~~ k=v"),
 	row("conduct-start ~~ k=v"),
 	// The first Sep starts the tail; Sep at the start; several Seps.

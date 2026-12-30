@@ -1,8 +1,8 @@
 package tidy
 
 // tidy.go is `tidy [--yes]`: bin/lib/lifecycle.sh's tidy_panes loop (Panes), tidy_worktrees
-// (Worktrees) and kb_size (KBSize). The panes to close come from the caller (the binary's _tidy-panes
-// pick, cmd/swarm/tidy_panes.go), herdr's pane list and pane close and the disk size come in as func
+// (Worktrees) and kb_size (KBSize). The panes to close come from the caller (tidyPanes,
+// cmd/swarm/tidy_panes.go), herdr's pane list and pane close and the disk size come in as func
 // fields, and git runs through iface.Repo with each run bounded.
 
 import (
@@ -83,7 +83,7 @@ type Closers struct {
 	PaneClosed func(pane, name, recorded string)
 }
 
-// Pane is one line of the _tidy-panes pick: a pane tidy may close, or keeps and names (Keep), with its
+// Pane is one line of that pick: a pane tidy may close, or keeps and names (Keep), with its
 // agent's name, why, and the tab record file under StateDir that names it.
 type Pane struct {
 	Pane, Name, Reason, Tab string
@@ -103,7 +103,7 @@ type Deps struct {
 	StateDir string // STATE_DIR
 	Branches string // base_branches, as base.Pick takes it
 	Me       string // HERDR_PANE_ID; "" when unset
-	// Closable is herdr's two lists read and the _tidy-panes pick over them; its error is tidy's die
+	// Closable is herdr's two lists read and the pick over them; its error is tidy's die
 	// for a list that could not be read.
 	Closable func() ([]Pane, error)
 	// PaneList is herdr pane list's stdout (iface.Workspaces' PaneList).

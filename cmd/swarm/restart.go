@@ -237,7 +237,7 @@ func (w *restartWire) startDeps() restart.StartDeps {
 
 // herdrVersion is require_herdr_version, which once passed spares the fresh start its own check.
 func (w *restartWire) herdrVersion() error {
-	signalsJobQuit() // as _require-herdr-version ran it
+	signalsJobQuit() // as bash's require_herdr_version ran it
 	err := startcheck.RequireHerdrVersion(herdr.Runner{Ctx: w.c.ctx})
 	w.herdrChecked = w.herdrChecked || err == nil
 	return err
@@ -255,7 +255,7 @@ func (w *restartWire) dropPane(name string) error {
 	return nil
 }
 
-// pane is `pane="$(next_pane <tab> <wt> <slug>)"`: _next-pane's run, whose die, in that $( ), went to
+// pane is `pane="$(next_pane <tab> <wt> <slug>)"`: nextPaneRun, whose die, in that $( ), went to
 // stderr alone, and set -e then ended restart with its exit.
 func (w *restartWire) pane(tab, wt, slug string) (string, error) {
 	f := w.c.frame
@@ -285,7 +285,7 @@ func (w *restartWire) envNames() ([]string, error) {
 }
 
 // cleanEnv is `clean_env <pane> <name> <names> || exit 1`, with set exported first as local -x did:
-// _clean-env's run, its die the command's.
+// cleanEnvCmd's run, its die the command's.
 func (w *restartWire) cleanEnv(pane, name string, names []string, set map[string]string) error {
 	env := slices.Clone(w.story.environ)
 	for k, v := range set {
@@ -301,10 +301,10 @@ func (w *restartWire) cleanEnv(pane, name string, names []string, set map[string
 }
 
 // deliver is `restart_run deliver_prompt <name> <file> <pane>`: the prompt sent and confirmed as
-// _deliver-prompt sends it, its stderr shown as it comes and kept, a failure said there as its die
+// a start's brief is, its stderr shown as it comes and kept, a failure said there as its die
 // was, in restart_run's subshell, and not kept.
 func (w *restartWire) deliver(name, text, pane string) restart.StartRun {
-	signalsKeepBackground() // as _deliver-prompt ran it
+	signalsKeepBackground() // as bash's deliver_prompt ran it
 	kept := &restartKept{to: w.c.stderr}
 	err := w.prompt(w.story.sub(w.c.stdout, kept), name, text, pane)
 	if err != nil {

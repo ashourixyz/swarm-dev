@@ -7,7 +7,7 @@ package main
 // unsent_lines, the unsent brief: lines. Their rules are internal/noagent's and internal/leadagents'
 // unsent.go. noAgentLines is _no-agent-lines' run, which the lead queue's entry can call in-process, and
 // noAgentWire's exit is no_agent_exit, what the lead does for a no-agent: line, which _unsent-lines and
-// _prompt-lines (prompt_lines.go) give a ready story's builder.
+// promptLinesCmd (prompt_lines.go) give a ready story's builder.
 // This file hands them their reads:
 //   - the board, events.tsv, the briefs, the reviews and the step-up markers through the store;
 //   - herdr's agent list on stdin, with whether herdr answered, own_panes, NO_AGENT_ASKS and

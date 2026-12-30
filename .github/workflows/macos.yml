@@ -30,25 +30,21 @@ concurrency:
 jobs:
   # One job, not a Linux job and a macOS job under one name: GitHub counts a skipped job as passed, so a
   # skipped twin would report macos-tests green on the merge group whatever the macOS run did.
-  # cmd/swarm's tests are split over three of these jobs (shardRun in cmd/swarm/shard_test.go), as
+  # cmd/swarm's tests are split over four of these jobs (shardRun in cmd/swarm/shard_test.go), as
   # the account runs only a few macOS jobs at once. Shard 1 also runs every other package's tests and shard 2
-  # the bash subset, so each runs once. macos-tests below, the required check, is green only when all three are.
+  # the bash subset, so each runs once. macos-tests below, the required check, is green only when all four are.
   macos-shard:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-15' }} # macos-15 is arm64
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
     env:
       # The bash tests this job runs, kept small: the full suite runs on Linux in ci.yml.
       #   tests/test_helpers_test.sh   the prelude every test sources, and its process-group cleanup
-      #   tests/binary_download_test.sh  binary_download's check of the release's SHA-256, under BSD shasum
-      #   tests/binary_fetch_test.sh   the whole fetch of an installed copy's binary: traps and rename under bash 3.2
-      #   tests/binary_quarantine_test.sh  macOS's quarantine mark, set by a real xattr -w, stops the call
-      #   tests/update_test.sh         update's plugin ID from the copy's path, and its read of installed_plugins.json
-      SUBSET: tests/test_helpers_test.sh tests/binary_download_test.sh tests/binary_fetch_test.sh tests/binary_quarantine_test.sh tests/update_test.sh
+      SUBSET: tests/test_helpers_test.sh
     steps:
       - name: Leave the macOS run to the merge queue
         if: github.event_name == 'pull_request'

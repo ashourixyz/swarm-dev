@@ -7,8 +7,7 @@ import (
 )
 
 // RefReadWait is how long each of ref_in's and fetch_branch's git reads may take outside a report: the
-// bound the binary's _ref-in and _fetch-branch entries (cmd/swarm/refs.go) give them, which bash's two
-// functions run.
+// bound cmd/swarm gives RefIn (stacked.go) and FetchBranch (refs.go).
 const RefReadWait = 60 * time.Second
 
 // refsNotAncestor is the exit of merge-base --is-ancestor when the commit is not in the branch.

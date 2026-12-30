@@ -1,1 +1,0 @@
-writes only .swarm/dataset.jsonl, as dataset does: it is the writer the binary's dataset entry runs in-process

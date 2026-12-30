@@ -490,7 +490,7 @@ func (w *leadWaitWire) resend(reads leadwait.Reads, ps *leadwait.Procs) error {
 	return nil
 }
 
-// prompt is prompt_lines: _prompt-lines over the poll's list, its reads and budget, and the poll's
+// prompt is prompt_lines: promptLinesCmd over the poll's list, its reads and budget, and the poll's
 // process list in a file of its own where bash handed it on fd 3.
 func (w *leadWaitWire) prompt(reads leadwait.Reads, ps *leadwait.Procs) string {
 	c := w.c

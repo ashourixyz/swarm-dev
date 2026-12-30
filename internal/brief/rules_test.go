@@ -138,9 +138,8 @@ func TestCodexRuleUnreadableStory(t *testing.T) {
 	}
 }
 
-// TestMutationRulePastesFailLines is tests/fail_lines_test.sh's text check: the
-// mutation rule tells builders to paste each test's FAIL line into the PR body, which fail-lines and
-// the review agent read.
+// TestMutationRulePastesFailLines goes red when the mutation rule stops telling builders to paste each
+// test's FAIL line into the PR body, which fail-lines and the review agent read.
 func TestMutationRulePastesFailLines(t *testing.T) {
 	rule := Rules{Home: "/plugin"}.MutationRule()
 	for _, want := range []string{"paste each test's FAIL line", "into the PR body", "/plugin/bin/swarm.sh fail-lines <body-file>"} {

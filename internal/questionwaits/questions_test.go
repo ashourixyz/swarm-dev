@@ -116,7 +116,7 @@ func TestQuestionsMatchBash(t *testing.T) {
 	}
 }
 
-// If a re-recording loses its lines (say _stuck-rows failed in it, which question_waits hides), a
+// If a re-recording loses its lines (say its stuck rows failed in it, which question_waits hides), a
 // Questions that prints nothing would match every case: these cases must each hold a recorded line.
 func TestQuestionsSomeCasesPrint(t *testing.T) {
 	rows := questionsLoad(t)

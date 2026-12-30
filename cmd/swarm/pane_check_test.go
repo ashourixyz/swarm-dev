@@ -19,13 +19,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// paneCheckStopped is a screen whose last turn ended on an API error, and paneCheckStoppedLine,
-// paneCheckStoppedID and paneCheckStoppedSum what awk and cksum gave for it.
+// paneCheckStopped is a screen whose last turn ended on an API error, and paneCheckStoppedID and
+// paneCheckStoppedSum what cksum gave for it.
 const (
-	paneCheckStopped     = "> build it\n⏺ Running the tests.\n⏺ API Error: 529 Overloaded\n"
-	paneCheckStoppedLine = "3\tapi-error\t1\tAPI Error: 529 Overloaded\n"
-	paneCheckStoppedID   = "1449776068-64/1854915226-25"
-	paneCheckStoppedSum  = "139648835 63"
+	paneCheckStopped    = "> build it\n⏺ Running the tests.\n⏺ API Error: 529 Overloaded\n"
+	paneCheckStoppedID  = "1449776068-64/1854915226-25"
+	paneCheckStoppedSum = "139648835 63"
 )
 
 // paneCheckStub is a herdr that logs each call, prints the screen beside it for agent read, after the
@@ -87,10 +86,28 @@ func (r paneCheckRig) read(path string) string {
 	return string(b)
 }
 
-// run runs args with the project's frame.
-func (r paneCheckRig) run(args ...string) result {
+// paneCheckFixture is a test-only entry: paneCheckRunWith under the report's signal catch, as status runs it.
+const paneCheckFixture = "pane-check-fixture"
+
+func init() {
+	register(paneCheckFixture, entry{needsFrame: true, fixture: true, run: func(c *call) int {
+		ctx, stop := signalsReportCatch(c.readCtx(), func() {}, os.Exit)
+		defer stop()
+		c.ctx = ctx
+		return paneCheckRunWith(c, os.LookupEnv)
+	}})
+}
+
+// check runs paneCheckRunWith on args with the project's frame.
+func (r paneCheckRig) check(args ...string) result {
 	r.t.Helper()
-	return runFixture(r.t, r.frame(), "", args...)
+	return runFunc(r.t, r.frame(), "", func(c *call) int { return paneCheckRunWith(c, os.LookupEnv) }, args...)
+}
+
+// stopKind runs paneCheckStopKindWith on s's pane with the project's frame.
+func (r paneCheckRig) stopKind() result {
+	r.t.Helper()
+	return runFunc(r.t, r.frame(), "", func(c *call) int { return paneCheckStopKindWith(c, os.LookupEnv) }, "s", "w:7")
 }
 
 // frame is the project's frame, as binary_run hands it over.
@@ -125,18 +142,18 @@ func (r paneCheckRig) want(what string, got result, code int, stdout string) {
 	}
 }
 
-// If _pane-check printed its three fields in another order, lost an empty one, dropped
+// If paneCheckRunWith printed its three fields in another order, lost an empty one, dropped
 // SWARM_WAIT_STARTED, <sum>, <seen> or <seen sum>, or wired the record, the incident or its fields
 // elsewhere than pane_check put them, a step here goes red.
-func TestPaneCheckEntry(t *testing.T) {
+func TestPaneCheckRunWith(t *testing.T) {
 	r := newPaneCheckRig(t)
 	record, log := r.project+"/.swarm/panes/s", r.project+"/.swarm/events.tsv"
 	t.Setenv(waitEnvStarted, "1000")
-	r.want("a stop on the pane wait resumed from", r.run("_pane-check", "s", "w:7", paneCheckStoppedSum), 0, "\t1000\t\n")
+	r.want("a stop on the pane wait resumed from", r.check("s", "w:7", paneCheckStoppedSum), 0, "\t1000\t\n")
 	if got := r.read(log); got != "" {
 		t.Errorf("the resumed pane logged %q, want nothing", got)
 	}
-	r.want("a new stop", r.run("_pane-check", "s", "w:7"), 0, "api-error\t1000\tAPI Error: 529 Overloaded\n")
+	r.want("a new stop", r.check("s", "w:7"), 0, "api-error\t1000\tAPI Error: 529 Overloaded\n")
 	if got, want := r.read(record), paneCheckStoppedSum+"\t1000\t"+paneCheckStoppedID+"\n"; got != want {
 		t.Errorf("the record is %q, want %q", got, want)
 	}
@@ -144,18 +161,18 @@ func TestPaneCheckEntry(t *testing.T) {
 	if want := "incident\ts\t-\tapi-error: API Error: 529 Overloaded ~~ slug=s role=code\n"; line != want {
 		t.Errorf("the incident is %q, want %q after its time", line, want)
 	}
-	r.want("the poll loop's clock", r.run("_pane-check", "s", "w:7", "", "2000", paneCheckStoppedSum), 0,
+	r.want("the poll loop's clock", r.check("s", "w:7", "", "2000", paneCheckStoppedSum), 0,
 		"api-error\t2000\tAPI Error: 529 Overloaded\n")
 	if n := strings.Count(r.read(log), "\n"); n != 1 {
 		t.Errorf("the same stop logged %d incidents, want 1", n)
 	}
 	r.put("screen", "")
-	r.want("an empty read", r.run("_pane-check", "s", "w:7"), 0, "\t\t\n")
+	r.want("an empty read", r.check("s", "w:7"), 0, "\t\t\n")
 }
 
-// If _stop-kind printed an auto-denied stop, one of an agent herdr reads working, or gave exit 0 with
+// If paneCheckStopKindWith printed an auto-denied stop, one of an agent herdr reads working, or gave exit 0 with
 // no stop, or logged or recorded the stop it reads, this goes red.
-func TestPaneCheckStopKindEntry(t *testing.T) {
+func TestPaneCheckStopKindWith(t *testing.T) {
 	r := newPaneCheckRig(t)
 	for _, c := range []struct{ name, screen, status, stdout string }{
 		{"an API error", paneCheckStopped, "done", "api-error\n"},
@@ -170,16 +187,16 @@ func TestPaneCheckStopKindEntry(t *testing.T) {
 		if c.stdout == "" {
 			code = paneCheckNone
 		}
-		r.want(c.name, r.run("_stop-kind", "s", "w:7"), code, c.stdout)
+		r.want(c.name, r.stopKind(), code, c.stdout)
 	}
 	for _, f := range []string{"events.tsv", "panes"} {
 		if _, err := os.Stat(r.project + "/.swarm/" + f); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("_stop-kind left .swarm/%s (%v)", f, err)
+			t.Errorf("paneCheckStopKindWith left .swarm/%s (%v)", f, err)
 		}
 	}
 }
 
-// If the entries read herdr's list in a report that handed them one, took a failed list for herdr's,
+// If either run read herdr's list in a report that handed them one, took a failed list for herdr's,
 // read a pane past the report's deadline, cut one without naming it in the skip file, or left what herdr
 // started running at the cut, this goes red.
 func TestPaneCheckUnderAReport(t *testing.T) {
@@ -192,22 +209,22 @@ func TestPaneCheckUnderAReport(t *testing.T) {
 	t.Setenv(envReportSkip, skip)
 	t.Setenv(envReportEnd, end(time.Minute))
 	t.Setenv(nextAgentsEnv, list)
-	r.want("the report's list says working", r.run("_stop-kind", "s", "w:7"), paneCheckNone, "")
+	r.want("the report's list says working", r.stopKind(), paneCheckNone, "")
 	t.Setenv(nextAgentsEnv, "")
-	r.want("the report's list failed", r.run("_stop-kind", "s", "w:7"), paneCheckNone, "")
+	r.want("the report's list failed", r.stopKind(), paneCheckNone, "")
 	if got := r.read(r.bin + "/calls"); strings.Contains(got, "agent list") || r.read(skip) != "" {
 		t.Errorf("herdr's calls are %q and the skip file %q; want no agent list and no cut", got, r.read(skip))
 	}
 	r.put("slow", "30")
 	t.Setenv(envReportEnd, end(time.Second))
 	start := time.Now()
-	r.want("a read the deadline cuts", r.run("_pane-check", "s", "w:7"), 0, "\t\t\n")
+	r.want("a read the deadline cuts", r.check("s", "w:7"), 0, "\t\t\n")
 	if took := time.Since(start); took >= paneCheckBound {
 		t.Errorf("the cut read took %s, want it cut at the report's deadline", took)
 	}
 	r.childGone()
 	calls := r.read(r.bin + "/calls")
-	r.want("a read due past the deadline", r.run("_pane-check", "s", "w:7"), 0, "\t\t\n")
+	r.want("a read due past the deadline", r.check("s", "w:7"), 0, "\t\t\n")
 	if got := r.read(r.bin + "/calls"); got != calls {
 		t.Errorf("a read due past the deadline ran herdr: %q after %q", got, calls)
 	}
@@ -221,7 +238,7 @@ func TestPaneCheckUnderAReport(t *testing.T) {
 func TestPaneCheckStoppedByATerm(t *testing.T) {
 	r := newPaneCheckRig(t)
 	r.put("slow", "60")
-	cmd := exec.Command(os.Args[0], "_pane-check", "s", "w:7")
+	cmd := exec.Command(os.Args[0], paneCheckFixture, "s", "w:7")
 	cmd.Env = append(append(os.Environ(), runMainEnv+"=1"), r.frame()...)
 	paneCheckMust(t, cmd.Start())
 	t.Cleanup(func() { _ = cmd.Process.Kill() })
@@ -306,8 +323,8 @@ func TestPaneCheckAPIStoppedByATerm(t *testing.T) {
 	r.put("slow", "60")
 	writeExecutable(t, r.bin+"/claude", "#!/bin/sh\necho '[{\"sessionId\":\"sess-s\",\"status\":\"busy\"}]'\n")
 	r.put("msg", "carry on\n")
-	cmd := exec.Command(os.Args[0], "_tell", "s", "nudge", r.bin+"/msg")
-	cmd.Env = append(append(os.Environ(), runMainEnv+"=1", "SWARMDEV_RETIRED_LOG="+r.project+"/.swarm/retired.tsv",
+	cmd := exec.Command(os.Args[0], "tell", "s", "nudge", r.bin+"/msg")
+	cmd.Env = append(append(os.Environ(), runMainEnv+"=1", "HERDR_ENV=1", "SWARMDEV_RETIRED_LOG="+r.project+"/.swarm/retired.tsv",
 		"SWARMDEV_CLAUDE_PROJECTS="+r.project+"/claude"), r.frame()...)
 	paneCheckMust(t, cmd.Start())
 	t.Cleanup(func() { _ = cmd.Process.Kill() })
@@ -378,52 +395,27 @@ func TestPaneCheckBoundOutsideAReport(t *testing.T) {
 	}
 }
 
-// If _pane-stop's line or _stop-id's id were not pane_stop's and stop_id's, or either took a line the
-// text does not hold, this goes red.
-func TestPaneStopAndStopIDEntries(t *testing.T) {
-	const line = "API Error: 529 Overloaded"
-	for _, c := range []struct {
-		name, stdin string
-		args        []string
-		code        int
-		stdout      string
-	}{
-		{"a stop", paneCheckStopped, []string{"_pane-stop"}, 0, paneCheckStoppedLine},
-		{"no stop", "⏺ Done.\n", []string{"_pane-stop"}, 0, ""},
-		{"an empty screen", "", []string{"_pane-stop"}, 0, ""},
-		{"the stop's id", paneCheckStopped, []string{"_stop-id", "3", "1", line}, 0, paneCheckStoppedID + "\n"},
-		{"an id with no prompt", paneCheckStopped, []string{"_stop-id", "3", "0", line}, 0, "-/1854915226-25\n"},
-	} {
-		got := runFixture(t, nil, c.stdin, c.args...)
-		if got.code != c.code || got.stdout != c.stdout || got.stderr != "" {
-			t.Errorf("%s: code %d, stdout %q, stderr %q; want %d, %q and nothing", c.name, got.code, got.stdout, got.stderr, c.code, c.stdout)
-		}
-	}
-}
-
 // If bad arguments ran a read, exited other than exitUsage or said nothing, this goes red: a bash
 // caller reads a failed entry as no stop, so only the line says why.
 func TestPaneCheckRefusals(t *testing.T) {
 	r := newPaneCheckRig(t)
+	stopKind := func(args ...string) result {
+		return runFunc(t, r.frame(), "", func(c *call) int { return paneCheckStopKindWith(c, os.LookupEnv) }, args...)
+	}
 	for _, c := range []struct {
+		run     func(...string) result
 		args    []string
 		started string
 		says    string
 	}{
-		{[]string{"_pane-check", "s"}, "", "_pane-check takes <name> <pane>"},
-		{[]string{"_pane-check", "s", "w:7", "", "", "", "x"}, "", "and was given 6 argument(s)"},
-		{[]string{"_pane-check", "s", "w:7", "", "soon", "1 2"}, "", `<seen> is "soon", not epoch seconds`},
-		{[]string{"_pane-check", "s", "w:7"}, "-5", `SWARM_WAIT_STARTED is "-5", not epoch seconds`},
-		{[]string{"_stop-kind", "s"}, "", "_stop-kind takes <name> <pane>"},
-		{[]string{"_pane-stop", "x"}, "", "_pane-stop takes no argument"},
-		{[]string{"_stop-id", "3", "1"}, "", "_stop-id takes <n> <prompt> <line>"},
-		{[]string{"_stop-id", "2", "0", "x"}, "", "name no stop in a text of 1 line(s)"},
-		{[]string{"_stop-id", "1", "1", "x"}, "", "name no stop in a text of 1 line(s)"},
-		{[]string{"_stop-id", "1", "-1", "x"}, "", "name no stop in a text of 1 line(s)"},
-		{[]string{"_stop-id", "one", "0", "x"}, "", "name no stop in a text of 1 line(s)"},
+		{r.check, []string{"s"}, "", "_pane-check takes <name> <pane>"},
+		{r.check, []string{"s", "w:7", "", "", "", "x"}, "", "and was given 6 argument(s)"},
+		{r.check, []string{"s", "w:7", "", "soon", "1 2"}, "", `<seen> is "soon", not epoch seconds`},
+		{r.check, []string{"s", "w:7"}, "-5", `SWARM_WAIT_STARTED is "-5", not epoch seconds`},
+		{stopKind, []string{"s"}, "", "_stop-kind takes <name> <pane>"},
 	} {
 		t.Setenv(waitEnvStarted, c.started)
-		got := r.run(c.args...)
+		got := c.run(c.args...)
 		if got.code != exitUsage || got.stdout != "" || !strings.Contains(got.stderr, c.says) {
 			t.Errorf("%q: code %d, stdout %q, stderr %q; want %d, nothing and %q", c.args, got.code, got.stdout, got.stderr, exitUsage, c.says)
 		}

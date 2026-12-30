@@ -9,7 +9,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sessiontail"
 )
 
-// sessionMtimeArgs is how many arguments _session-mtime takes: <agents.tsv> <name> <projects>.
+// sessionMtimeArgs is how many arguments sessionMtime takes: <agents.tsv> <name> <projects>.
 const sessionMtimeArgs = 3
 
 // The parts of a session's subagents' logs: Claude Code writes each Task subagent's log under the
@@ -19,13 +19,8 @@ const (
 	subagentsGlob    = "subagents/*.jsonl"
 )
 
-func init() {
-	// bash's session_mtime (bin/lib/agents.sh) runs it in place of bin/lib/session_mtime.py.
-	register("_session-mtime", entry{needsFrame: true, run: sessionMtime})
-}
-
-// sessionMtime is the _session-mtime entry, which bash's session_mtime runs as
-// `binary_run _session-mtime <agents.tsv> <name> <projects>`. It prints the epoch second of <name>'s
+// sessionMtime is bash's session_mtime, which `_mtime` runs (frame_arms.go) with the arguments
+// `<agents.tsv> <name> <projects>`. It prints the epoch second of <name>'s
 // newest own work (sessionNewest) on one line, or an empty line when it has no session, no log or no
 // own work in it. It reads through the store and writes nothing, and exits 0. With any other number
 // of arguments it exits exitUsage with one line.
@@ -38,7 +33,7 @@ func sessionMtime(c *call) int {
 	if t, ok := sessionNewest(c, c.args[0], c.args[1], c.args[2]); ok {
 		line = strconv.FormatInt(t, 10)
 	}
-	// A stdout that fails to take the line leaves bash an empty answer, no sign, as a failed python3 did.
+	// A stdout that fails to take the line leaves the caller an empty answer, no sign, as a failed python3 did.
 	_, _ = c.stdout.Write([]byte(line + "\n"))
 	return 0
 }

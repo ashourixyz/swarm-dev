@@ -773,7 +773,7 @@ Any other worktree is left as it is: one with uncommitted changes, one at anothe
 So is one whose `git status --porcelain` cannot start or runs over 120 seconds, and its nudge says `git status --porcelain failed: <why>`.
 Its builder gets a nudge through `swarm.sh tell <slug> nudge`, queued while the builder is busy, that names the new head and says to run `git pull --ff-only origin <branch>` before its next push.
 `merge` prints `nudged: <slug>'s builder to pull <new> into its worktree (<why>): <tell's line>`, or a warning when the tell fails.
-`_pull-forward` is the binary entry that runs these git steps; when it fails, `merge` prints `warning: <slug>'s worktree may lack <new>, and its builder was not told: _pull-forward failed (exit <n>)` and goes on.
+`PullForward` in `internal/merge/` runs these git steps; when it fails, `merge` prints `warning: <slug>'s worktree may lack <new>, and its builder was not told: _pull-forward failed (exit <n>)` and goes on.
 A worktree that already holds the new head is left alone, and so is a PR with no story worktree (a board PR, a lead's PR).
 Each refusal still ends with its pull-first text.
 Between v0.30.3 and v0.31.1, 7 of the 35 merges stalled here without it: #914 four times, #987 three times, and #964, #970, #974, #992 and #997.
@@ -1019,7 +1019,7 @@ merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base 
 `merge_queue` rule for that reason. So a base with a queue cannot also use `merge_admin = on`: leave `merge_admin` off there.
 In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on `merge_group` and on a push to `main`.
 On `main` one of its runs goes at a time and only the newest waits: a merge cancels the run still waiting for an older commit, which passed macOS in its own merge group.
-It is green only when each of its 3 `macos-shard` jobs passed, each running a third of `cmd/swarm`'s tests.
+It is green only when each of its 4 `macos-shard` jobs passed, each running a quarter of `cmd/swarm`'s tests.
 On a PR, macos.yml runs each shard as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
 The merge queue's run skips each test named `TestBashCompare`, which checks a package's Go against the bash it replaced, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved`, a bash test moved to Go, which `go-checks` runs on Linux in the queue, and the run on `main` keeps them.

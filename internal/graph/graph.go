@@ -8,7 +8,7 @@ package graph
 // EpicBuilt reads them, and EpicDeps gives epic_deps to internal/conductornote. Front matter is read through
 // frontmatter.Reader, the board's folders through iface.Store, and the board's git history through
 // iface.Repo, each git run bounded. Finished stories come from internal/finished, as stories_finished
-// reads them through the binary's _finished entry. The board listing, `board <dir>`, is BoardFiles,
+// read them. The board listing, `board <dir>`, is BoardFiles,
 // which cmd/swarm/release_reads.go also runs.
 //
 // A front-matter read that fails is what bash prints an error for and reads as no value: the readers
@@ -53,7 +53,7 @@ const (
 	graphLead      = "lead"
 	graphHead      = "HEAD"
 	graphOriginRef = "origin/HEAD"
-	graphRowTag    = "story" // the tag that starts each of _finished's rows
+	graphRowTag    = "story" // the tag that starts each of finished.Rows' rows
 )
 
 // Graph reads the board's story and epic graph. Reader names the board and project; Repo runs git in
@@ -365,7 +365,7 @@ func (r *graphRun) hasHistory() bool {
 // its base branch (origin/HEAD when git has it, else HEAD), each row read as stories_finished's
 // `IFS=$'\t' read` splits it and left out when waits_on_epic holds for it. Each epic is its first
 // blank-separated word, the field awk prints. A git that fails gives the rows read before it, as bash
-// drops _finished's exit.
+// dropped the read's exit.
 func (r *graphRun) finished() []string {
 	if r.finishedRead {
 		return r.finishedEpics

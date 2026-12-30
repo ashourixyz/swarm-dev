@@ -84,7 +84,7 @@ func frameArmTarget(c *call, h herdr.Runner) int {
 	return agentnamesPrint(c, []string{pane})
 }
 
-// frameArmMtime is `_mtime <name>`: _session-mtime over the frame's agents.tsv and session logs.
+// frameArmMtime is `_mtime <name>`: sessionMtime over the frame's agents.tsv and session logs.
 func frameArmMtime(c *call) int {
 	name, ok := frameArmArg(c, 1, "name")
 	if !ok {
@@ -112,7 +112,7 @@ func frameArmTrust(c *call, repo iface.Repo) int {
 	return agentnamesPrint(c, []string{frameArmTrusted})
 }
 
-// frameArmPane is `_pane <tab> <cwd> [name]`: _next-pane over the frame, inside a herdr pane alone, which
+// frameArmPane is `_pane <tab> <cwd> [name]`: nextPaneRun over the frame, inside a herdr pane alone, which
 // it checks before its arguments. It opens a pane with no agent in it.
 func frameArmPane(c *call, h herdr.Runner, repo iface.Repo) int {
 	if c.frame.env[waitHerdrEnv] != "1" {
