@@ -317,8 +317,8 @@ func roleWant(t *testing.T, in RoleIn, slug, want, why string) {
 // If Role lost an arm or its order (escalate first, for an agent's kinds alone; a kind; code-risky; the
 // sonnet sample), read easy: from the body or attempts: from anywhere, kept easy:'s trailing space,
 // sampled by another CRC than POSIX cksum's (easy-0's cksum is 0 mod 4 where crc32.ChecksumIEEE's is
-// not, and easy-4's the other way), sampled a slug agents.tsv already holds, or gave a role Roles
-// leaves out, a row goes red.
+// not, and easy-4's the other way), sampled a slug agents.tsv already holds, passed by an attempts:
+// the board state holds, or gave a role Roles leaves out, a row goes red.
 func TestRole(t *testing.T) {
 	in := roleBoard(t, map[string]string{
 		"esc":       "---\nkind: docs\nattempts: 2\n---\n",
@@ -339,6 +339,14 @@ func TestRole(t *testing.T) {
 			t.Errorf("Roles() %q leaves out %s", Roles(), want)
 		}
 	}
+	state := filepath.Join(in.ProjectDir, ".swarm", "board-state", "stories")
+	if err := os.MkdirAll(state, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "plain"), []byte("attempts: 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	roleWant(t, in, "plain", RoleEscalate, "attempts: from the board state")
 	if err := os.WriteFile(in.AgentsLog, []byte("d\tcode\teasy-0\tclaude\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
