@@ -41,7 +41,8 @@ func promptReadsRun(run func(*call, promptReadsDeps) int, h *promptReadsHerdr, f
 
 // promptReadsChildEnv, set to 1, makes TestPromptReadsKeepBackgroundChild the child its parent test
 // runs: it calls signalsKeepBackground, then prints SIGINT's and SIGQUIT's state in a perl it starts.
-const promptReadsChildEnv = "SWARMDEV_PROMPT_READS_CHILD"
+// TestMain drops every SWARM name, so this one has no such prefix.
+const promptReadsChildEnv = "PROMPT_READS_CHILD"
 
 func TestPromptReadsKeepBackgroundChild(t *testing.T) {
 	if os.Getenv(promptReadsChildEnv) != "1" {

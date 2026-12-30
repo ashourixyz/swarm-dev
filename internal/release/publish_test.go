@@ -307,10 +307,9 @@ func publishStateCases(files []string) []publishCase {
 	}
 }
 
-// TestPublishPlan plans each push of tests/publish_release_test.sh, and the script's refusals that test
-// never reaches, and checks the steps, the tag, the one line and the gh calls. It goes red when a state
-// that must refuse gives steps, when a line is not the script's, when a push with no bump calls gh, and
-// when a read is added, dropped, moved or taken past a refusal.
+// TestPublishPlan plans a push for each state and refusal, and checks the steps, the tag, the one line
+// and the gh calls. It goes red when a state that must refuse gives steps, when a line changes, when a
+// push with no bump calls gh, and when a read is added, dropped, moved or taken past a refusal.
 func TestPublishPlan(t *testing.T) {
 	contract, files := publishContract(t)
 	for _, c := range slices.Concat(publishPushCases(), publishReadCases(), publishStateCases(files)) {

@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// If _commands leaves out an entry, names a fixture, repeats a name or stops sorting, the doc tests check
-// names against a wrong list: this goes red. It runs with no frame, as tests/swarm_commands.sh runs it.
+// If _commands leaves out an entry, names a fixture, repeats a name or stops sorting, a reader of the list
+// gets a wrong one: this goes red. It runs with no frame.
 func TestCommandsEntryListsEveryEntryButFixtures(t *testing.T) {
 	r := runFixture(t, nil, "", "_commands")
 	if r.code != 0 || r.stderr != "" || !strings.HasSuffix(r.stdout, "\n") {

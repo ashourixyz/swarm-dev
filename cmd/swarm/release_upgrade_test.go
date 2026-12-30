@@ -91,7 +91,8 @@ func releaseUpgradeTestStart(t *testing.T, env ...string) *releaseUpgradeTestRun
 		"", "0", "", "0", "swarm-dev@swarm-dev", "swarm-dev", "1", filepath.Join(dir, "resume"), "/old/bin:"+path, "", "")
 	base := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "SWARMDEV_") })
 	r.cmd.Env = append(append(base, runMainEnv+"=1", "PATH="+path, "CLAUDE_CONFIG_DIR="+config, "RELEASE_UPGRADE_TEST_DIR="+dir,
-		"SWARMDEV_HOME="+home, "SWARMDEV_PROJECT="+proj, "SWARMDEV_BOARD="+proj+"/docs"), env...)
+		"SWARMDEV_HOME="+home, "SWARMDEV_PROJECT="+proj, "SWARMDEV_BOARD="+proj+"/docs",
+		"SWARM_FORBID_PROJECT="), env...) // no forbidden checkout: that check would run the git stub, which hangs
 	r.cmd.Stdout, r.cmd.Stderr = &r.out, &r.out
 	// A group the stop missed holds the output pipe open: Wait returns this long after the entry exits,
 	// so the test names the exit code and the live group, not a hang.
