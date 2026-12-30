@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -277,16 +279,19 @@ func TestWaitPrCacheThroughOverlay(t *testing.T) {
 	}
 	reads := func() int { return strings.Count(waitPrTestCalls(t, fx), "check-runs") }
 
+	began := time.Now()
 	first, _ := read(share)
 	if first.RC != 0 || reads() != 1 {
 		t.Fatalf("first read: %+v, %d check-runs reads; want green from one read", first, reads())
 	}
 	second, note := read(share)
+	passed := int(math.Ceil(time.Since(began).Seconds()))
 	if second.RC != 0 || reads() != 1 {
 		t.Errorf("second read: %+v, %d check-runs reads; want green from the first's entry", second, reads())
 	}
-	if note != "0\n" {
-		t.Errorf("second read's age note = %q, want %q", note, "0\n")
+	// The age is in whole seconds, so a slow machine can make it more than 0.
+	if age, err := strconv.Atoi(strings.TrimSuffix(note, "\n")); err != nil || !strings.HasSuffix(note, "\n") || age < 0 || age > passed {
+		t.Errorf("second read's age note = %q, want a whole number of seconds from 0 to %d", note, passed)
 	}
 	if os.Getenv(ghEnvPollCache) != "" || os.Getenv(ghEnvPollSeconds) != "" {
 		t.Errorf("the overlay set the process's environment")
