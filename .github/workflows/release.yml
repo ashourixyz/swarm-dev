@@ -2,11 +2,11 @@ name: Release
 
 # On a push to main that bumps the version in .claude-plugin/plugin.json, publish the release
 # v<version> with the eight binaries (swarm and ghshim, each for four platforms), their checksums and a
-# build attestation, then move the prerelease branch to the pushed commit. scripts/publish-release.sh plan decides the steps: a push with no bump
-# plans none, with no gh call, and publishes nothing. This file is the attestation signer that
-# scripts/build.sh --list names, so it keeps its path. An installed copy takes a binary only when its
-# attestation ran from refs/heads/main (bin/binary.sh's BINARY_SOURCE_REF) at the commit the
-# release's tag is at, so it keeps its push-to-main trigger too. docs/reference-merging.md
+# build attestation, then move the prerelease branch to the pushed commit. cmd/releaseplan decides the
+# steps: a push with no bump plans none, with no gh call, and publishes nothing. This file is the
+# attestation signer that scripts/build.sh --list names, so it keeps its path. An installed copy takes a
+# binary only when its attestation ran from refs/heads/main (bin/binary.sh's BINARY_SOURCE_REF) at the
+# commit the release's tag is at, so it keeps its push-to-main trigger too. docs/reference-merging.md
 # § Publishing a release.
 on:
   push:
@@ -47,19 +47,18 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0 # plan reads plugin.json at BEFORE too
           persist-credentials: false
-      # This read-only token does not see a draft, so a run that stopped after its draft plans draft
-      # here; the publish job's plan is the one acted on. This plan says only whether to build.
-      - name: Plan (scripts/publish-release.sh plan)
-        id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/publish-release.sh plan
       - name: Set up Go from go.mod
-        if: contains(format(' {0} ', steps.plan.outputs.steps), ' attach ')
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false # a release builds from no cache another run could have written
+      # This read-only token does not see a draft, so a run that stopped after its draft plans draft
+      # here; the publish job's plan is the one acted on. This plan says only whether to build.
+      - name: Plan (cmd/releaseplan)
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: go run ./cmd/releaseplan
       - name: Build the eight binaries (scripts/build.sh)
         if: contains(format(' {0} ', steps.plan.outputs.steps), ' attach ')
         run: scripts/build.sh
@@ -113,11 +112,16 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0 # plan reads plugin.json at BEFORE too
           persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # this job holds a write token, so it takes no cache another run could have written
       - name: Plan again with this job's write token, which sees a draft
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/publish-release.sh plan
+        run: go run ./cmd/releaseplan
       # Download, verify and attest come before draft, so a bad artifact leaves no draft.
       - name: Download the build job's dist/
         if: contains(format(' {0} ', steps.plan.outputs.steps), ' attach ')

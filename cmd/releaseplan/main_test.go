@@ -159,6 +159,22 @@ func TestReleaseplanWritesThePlan(t *testing.T) {
 	}
 }
 
+// TestReleaseplanPlansNoneWithNoBump goes red when main drops BEFORE, which would make every push to main
+// a bump: its plan would then call gh, and refuse on a version already released.
+func TestReleaseplanPlansNoneWithNoBump(t *testing.T) {
+	f := newFixture(t, absent, `echo '[]'`)
+	f.base = f.bump // the version at BEFORE is the pushed commit's
+	writeProgram(t, filepath.Join(f.bin, "gh"), "#!/bin/sh\necho \"gh $*\"\nexit 1\n")
+	code, stdout, stderr := f.run(t, f.out)
+	want := "publish-release: steps=none (the version \"1.1.0\" at " + f.bump[:7] + " is BEFORE's: no bump)\n"
+	if code != 0 || stdout != want || stderr != "" {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 0, %q and nothing", code, stdout, stderr, want)
+	}
+	if got := f.output(t); got != "steps=none\n" {
+		t.Errorf("GITHUB_OUTPUT holds %q; want steps=none alone", got)
+	}
+}
+
 // TestReleaseplanRefusesWithNoOutput goes red when a refusal exits 0, says nothing or writes a line to
 // GITHUB_OUTPUT.
 func TestReleaseplanRefusesWithNoOutput(t *testing.T) {
