@@ -58,7 +58,6 @@ scripts/test.sh Makefile	all
 # test as naming one; this row is how the selector's files reach it.
 scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
 scripts/build.sh	tests/build_test.sh
-scripts/go-shard.sh	tests/go_shard_test.sh
 # The speed job's paths gate: its test runs it on a fixture repo of its own.
 scripts/speed-paths.sh	tests/speed_paths_test.sh
 scripts/*	named
