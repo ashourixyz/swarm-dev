@@ -165,7 +165,7 @@ func (m *handoffLockMover) MoveNew(oldpath, newpath string) error {
 
 // Requeue puts the tell back with its age, under the queue's lock, with the lock free or held past its
 // wait, and never over a newer one: a Requeue that skipped a held lock, moved the tell without the
-// lock, wrote over the newer tell or let go of another's lock goes red. tests/tell_queue_reach_test.sh
+// lock, wrote over the newer tell or let go of another's lock goes red. cmd/swarm's TestMovedTellQueuedTellEnds
 // drives the same put-back from outside, where no stub sees the move.
 func TestRequeue(t *testing.T) {
 	then := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)

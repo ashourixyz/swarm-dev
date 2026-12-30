@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# tell_queue_fixture.sh — sourced by tell_queue_test.sh, tell_queue_reach_test.sh and tell_lock_test.sh, so that none
+# tell_queue_fixture.sh — sourced by tell_queue_test.sh and tell_lock_test.sh, so that none
 # runs long: a project, the stubs, and the helpers their cases use. A file that sources it first sets
 # HERE, SWARM, ROOT (its own mktemp root), p and Q, and exports HOME and CLAUDE_CONFIG_DIR under ROOT
 # (sleep_scale_test reads each test file for that). herdr and claude are stubs on PATH. herdr lists the
@@ -42,8 +42,6 @@ case "$1 $2" in
   "agent list") [ ! -f "$F/listfail" ] || exit 1
     # With childfail, a queued tell's own delivery (its tell's file is a swarm-tell-queued copy) finds no agents.
     if [ -f "$F/childfail" ] && ps -o command= -p "$PPID" | grep swarm-tell-queued > /dev/null; then exit 1; fi
-    # With childreplace, a newer tell replaces it on its way (its .sending goes) as its delivery fails.
-    if [ -f "$F/childreplace" ] && ps -o command= -p "$PPID" | grep swarm-tell-queued > /dev/null; then rm -f "$F"/proj/.swarm/tells/b1.findings.sending.*; exit 1; fi
     awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
     { printf "%s{\"name\":\"%s\",\"pane_id\":\"%s\",\"agent_status\":\"%s\"}", (NR > 1 ? "," : ""), $1, $2, $3 }
     END { print "]}}" }' "$F/agents"
@@ -53,8 +51,7 @@ case "$1 $2" in
   "agent prompt") case "$*" in *"fix round A"*) while [ -f "$F/promptslow" ]; do sleep 0.1; done ;; esac   # that tell stays on its way until the test lets its prompt through; any other prompt goes at once
     echo "$*" >> "$F/keys.log"   # logged once herdr has it, after any stall: keys.log's order is the order herdr got them
     if [ -f "$F/blocked" ]; then echo '{"error":{"code":"agent_blocked"}}' >&2; exit 1; fi   # refused before anything was sent
-    [ -f "$F/nosend" ] || echo '{"result":{"agent":{"agent_status":"working"}}}'
-    [ ! -f "$F/goalwait" ] || echo '[{"sessionId": "sb", "status": "waiting", "waitingFor": "permission prompt"}]' > "$F/claude.json" ;;
+    echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
   "agent read") echo "${TQ_CALLER:--} | $*" >> "$F/reads.log"   # TQ_CALLER: lead for wait --lead's own reads
     # A tell run with TQ_CALLER=slow stalls here, after it read the builder busy, while readslow exists.
     [ "${TQ_CALLER:-}" != slow ] || while [ -f "$F/readslow" ]; do sleep 0.1; done ;;
