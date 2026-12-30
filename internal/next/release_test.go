@@ -54,15 +54,17 @@ const (
 
 // releaseTestCase is one case. Version is plugin.json's version at the first commit (releaseTestVersion
 // when unset), and the first commit carries the tag v<Version>. Steps run in order after it
-// (releaseTestRepo.step). Outside puts the board beside the repo, not in it. Memo, when it is not nil,
-// is the patch gate's answer kept in .swarm/release-memo for the tag Tag (v<Version> when unset) to
-// origin/main: [] for every change a fix. With no memo the gate has no answer to read.
+// (releaseTestRepo.step). Outside puts the board beside the repo, not in it, and AtRoot at the repo's
+// root. Memo, when it is not nil, is the patch gate's answer kept in .swarm/release-memo for the tag Tag
+// (v<Version> when unset) to origin/main: [] for every change a fix. With no memo the gate has no answer
+// to read.
 type releaseTestCase struct {
 	Name    string     `json:"name"`
 	Version string     `json:"version,omitempty"`
 	Tag     string     `json:"tag,omitempty"`
 	Steps   [][]string `json:"steps"`
 	Outside bool       `json:"outside,omitempty"`
+	AtRoot  bool       `json:"at_root,omitempty"`
 	Memo    []string   `json:"memo"`
 }
 
@@ -79,6 +81,9 @@ func (c releaseTestCase) tag() string {
 	}
 	return releaseTagPrefix + c.version()
 }
+
+// releaseTestRootPaths is a root board's board_paths, as TestMergeReadsExcludes (cmd/swarm) holds them.
+var releaseTestRootPaths = []string{"stories/", "epics/", "hld/", "Board.base", ".obsidian/", "retros/*.md"}
 
 // releaseTestWant is one expected.tsv row.
 type releaseTestWant struct {
@@ -135,6 +140,8 @@ func (f *releaseTestRepo) commit() {
 //	rm <path>...            git rm the files
 //	commit                  commit the whole tree
 //	tag <name>              move the tag <name> to HEAD
+//	untag <name>            delete the tag <name>
+//	sidetag <name>          move the tag <name> to a new commit that no branch has
 //	push                    push HEAD to origin's main and every tag to origin, fetch, and point
 //	                        origin/HEAD at it
 //	unorigin                drop the origin remote from the config, keeping its refs, so git names no
@@ -153,6 +160,10 @@ func (f *releaseTestRepo) step(s []string) {
 		f.commit()
 	case "tag":
 		f.git("tag", "-f", s[1])
+	case "untag":
+		f.git("tag", "-d", s[1])
+	case "sidetag":
+		f.git("tag", "-f", s[1], f.git("commit-tree", "HEAD^{tree}", "-m", "side"))
 	case "push":
 		f.git("push", "-q", "--tags", "origin", "HEAD:"+releaseTestBase)
 		f.git("fetch", "-q", "origin")
@@ -165,9 +176,9 @@ func (f *releaseTestRepo) step(s []string) {
 }
 
 // releaseTestBuild makes c's fixture under root: the repo at root/proj, its origin at root/origin.git,
-// its board at root/proj/docs (or root/board, outside the repo), a first commit with the board's
-// READMEs and plugin.json that carries the tag, then c's steps, then .swarm/ with the origin's name
-// cached (while git names an origin) and c's memo.
+// its board at root/proj/docs (or root/board, outside the repo, or root/proj itself), a first commit with
+// the board's READMEs and plugin.json that carries the tag, then c's steps, then .swarm/ with the
+// origin's name cached (while git names an origin) and c's memo.
 func releaseTestBuild(t *testing.T, root string, c releaseTestCase) *releaseTestRepo {
 	t.Helper()
 	cfg := filepath.Join(root, "gitconfig")
@@ -179,6 +190,9 @@ func releaseTestBuild(t *testing.T, root string, c releaseTestCase) *releaseTest
 	if c.Outside {
 		f.board = filepath.Join(root, "board")
 		f.rel = f.board + "/"
+	}
+	if c.AtRoot {
+		f.board, f.rel = f.dir, ""
 	}
 	if err := os.MkdirAll(f.dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -306,10 +320,15 @@ func (releaseTestReads) NonFixPut(release.NonFixKey, string) { panic("the arm wr
 
 // deps is the release.Deps the arm runs with on the fixture, as bash's release_reader hands them to
 // the binary: the real git and store, the gh above, and the board's excludes (board_excludes: its
-// folder in the repo, none outside it).
+// folder in the repo, releaseTestRootPaths for a board at the root, none outside it).
 func (f *releaseTestRepo) deps(calls *[][]string) release.Deps {
 	var excludes []string
-	if !strings.HasPrefix(f.rel, "/") {
+	switch {
+	case f.rel == "":
+		for _, p := range releaseTestRootPaths {
+			excludes = append(excludes, ":(exclude)"+p)
+		}
+	case !strings.HasPrefix(f.rel, "/"):
 		excludes = []string{":(exclude)" + f.rel}
 	}
 	return release.Deps{
@@ -380,12 +399,15 @@ func releaseTestUnquote(t *testing.T, s string) string {
 }
 
 // TestRelease runs next_step's release arm over every case and checks its lines and its release-held:
-// line are what bash's arm gave on the same fixture. It goes red when the arm stops answering as the
+// line are what bash's arm gave on the same fixture, or, for the cases from "a commit of the board's
+// alone" on, what the bash test of the steps wanted. It goes red when the arm stops answering as the
 // bash did: a patch-version retro file (v1.2.5.md above the tag v1.2.0) selecting a release, a higher
 // done retro chosen over the lowest, the retro step's --since keeping a patch tag where its minor's tag
-// is here, a board outside the repo read as a patch, a held stage's patch or release-held: line lost,
-// or a stage's release cut with no done retro. No case may call gh: each read the gate makes is
-// answered by the fixture's caches, or fails first. Each fixture's tags are on its origin too, which
+// is here, a board outside the repo read as a patch, a board's own commit counted as a change (its
+// folder's, or a root board's paths, retros/*.md among them), a script under a root board's retros/ not
+// counted, a release named with no plugin.json, no tag or a tag off origin/main, a held stage's patch or
+// release-held: line lost, or a stage's release cut with no done retro. No case may call gh: each read
+// the gate makes is answered by the fixture's caches, or fails first. Each fixture's tags are on its origin too, which
 // the arm reads; "no origin remote" is the Go's own want, where bash read the local tag and then
 // failed the fixes read: with no origin to read the tag from, the arm names no step and its
 // release-held: line names the read.

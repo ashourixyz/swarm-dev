@@ -74,7 +74,7 @@ With no go on PATH it stops in one line, and a failed build stops with Go's erro
 `binary_find` itself never builds, so a hook that sources `bin/binary.sh` and calls it starts no build.
 `hooks/agent-state.sh` is sh, so it cannot source that bash file: it carries `binary_find`'s rule written in sh, and a change to the rule changes both.
 With no binary there, or one that prints no `end` line, the hook reports nothing.
-tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree, and tests/binary_dispatch_test.sh the rest of the wrapper.
+The Go tests in `internal/starter` run the real `bin/swarm.sh` and `bin/binary.sh`: the build in a source tree, and the rest of the wrapper.
 In a project, a name the binary has no entry for, and no name, print the usage (`cmd/swarm/usage.txt`) and exit 2.
 Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.

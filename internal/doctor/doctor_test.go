@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -156,4 +157,112 @@ func TestGoCacheLine(t *testing.T) {
 			t.Errorf("%s: %q, exit %d; want %q, exit 0", c.name, got.Line(), Exit([]Result{got}), c.want)
 		}
 	}
+}
+
+// checksReady is a machine with every piece there, with brew on it.
+func checksReady() Found {
+	return Found{Platform: Brew, Claude: true, Trusted: true, Root: "/p", Herdr: true, HerdrVersion: "herdr 0.9.5\n", InHerdr: true,
+		Gh: true, GhAuthed: true, Git: true, Origin: "https://github.com/o/r.git", Sha: true, Bash: true,
+		Codex: true, CodexSetting: "on", CodexWeb: "live", MergeSetting: "agent", MergeAllowed: true, UserSettings: "/cc/settings.json",
+		Go: true, GoCacheDir: "/cache", GoCacheLimit: "30"}
+}
+
+// If doctor drops a check, prints them in another order, or says one is missing on a machine that has
+// everything, this goes red.
+func TestChecksWithEveryPiece(t *testing.T) {
+	want := []string{
+		"ok: claude: on PATH",
+		"ok: trust: Claude Code trusts /p",
+		"ok: herdr: herdr 0.9.5",
+		"ok: herdr session: this shell is inside herdr",
+		"ok: gh: on PATH",
+		"ok: gh login: gh auth status passes",
+		"ok: git: on PATH",
+		"ok: origin: github.com/o/r",
+		"ok: sha256: sha256sum or shasum is on PATH",
+		"ok: bash: on PATH",
+		"ok: codex: provider not set in config.toml (codex's default), codex_web live: live (a pane codex's search; codex exec review never searches)",
+		"ok: swarm binary: fetched or built; doctor runs in it",
+		"ok: merge rule: permissions.allow lets swarm.sh merge run",
+		"ok: go cache: no build cached yet in /cache",
+	}
+	results := Checks(checksReady())
+	if got := checksLines(results, ""); !slices.Equal(got, want) || Exit(results) != 0 {
+		t.Errorf("exit %d, the lines\n%s\nwant exit 0 and\n%s", Exit(results), strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// If a missing piece stops failing doctor, fails another check too, or its line loses what it is for or
+// gives another piece's install command, the user cannot fix it and this goes red naming the piece.
+func TestChecksWithAPieceMissing(t *testing.T) {
+	const noHerdr = "missing: herdr: herdr is not on PATH; each agent runs in a herdr pane. Fix: "
+	for _, c := range []struct {
+		name string
+		take func(*Found)
+		want []string
+	}{
+		{"claude", func(f *Found) { f.Claude = false },
+			[]string{"missing: claude: Claude Code is not on PATH; it runs every agent. Fix: brew install --cask claude-code"}},
+		{"trust", func(f *Found) { f.Trusted = false },
+			[]string{"missing: trust: Claude Code does not trust /p yet, so each agent would stall on its trust prompt. Fix: run claude in /p once and accept the prompt"}},
+		{"herdr", func(f *Found) { f.Herdr, f.HerdrVersion = false, "" }, []string{noHerdr + "brew install herdr"}},
+		{"a herdr of 0.9.2 or later", func(f *Found) { f.HerdrVersion = "herdr 0.9.1\n" },
+			[]string{"missing: herdr: herdr --version says 'herdr 0.9.1', and swarm-dev needs 0.9.2 or later, which keeps an agent's resume command. Fix: herdr update"}},
+		{"a herdr session", func(f *Found) { f.InHerdr = false },
+			[]string{"missing: herdr session: this shell is not inside herdr (HERDR_ENV is not 1), and /swarm-dev:swarm opens each agent in a herdr pane. Fix: start herdr, then run claude in its pane"}},
+		{"gh", func(f *Found) { f.Gh, f.GhAuthed = false, false },
+			[]string{"missing: gh: the GitHub CLI is not on PATH; it opens PRs, reads CI checks, merges and fetches the swarm binary. Fix: brew install gh",
+				"missing: gh login: gh is not on PATH, so its login cannot be read. Fix: install gh, then run gh auth login"}},
+		{"gh's login", func(f *Found) { f.GhAuthed = false },
+			[]string{"missing: gh login: gh auth status says gh is not logged in. Fix: gh auth login"}},
+		{"git", func(f *Found) { f.Git, f.Origin = false, "" },
+			[]string{"missing: git: git is not on PATH; every story builds in a git worktree. Fix: brew install git",
+				"missing: origin: git is not on PATH, so the origin cannot be read. Fix: install git, then git remote add origin https://github.com/<owner>/<repo>.git"}},
+		{"a GitHub origin", func(f *Found) { f.Origin = "https://gitlab.com/o/r.git" },
+			[]string{"missing: origin: origin is not a GitHub repo, and swarm.sh takes the owner and repo from it. Fix: git remote set-url origin https://github.com/<owner>/<repo>.git"}},
+		{"sha256sum and shasum", func(f *Found) { f.Sha = false },
+			[]string{"missing: sha256: neither sha256sum nor shasum is on PATH; swarm.sh checks the swarm binary's download with one. Fix: brew install coreutils"}},
+		{"bash", func(f *Found) { f.Bash = false },
+			[]string{"missing: bash: bash is not on PATH; swarm.sh and the hooks run in it. Fix: brew install bash"}},
+		{"codex", func(f *Found) { f.Codex = false },
+			[]string{"missing: codex: the codex CLI is not on PATH; with codex = on it reviews each story, a second model family. Fix: brew install --cask codex, then codex login"}},
+		{"the merge rule", func(f *Found) { f.MergeAllowed = false },
+			[]string{"missing: merge rule: Claude Code's settings have no permissions.allow rule that lets swarm.sh merge run, and under merge = agent each review agent merges with it. " +
+				"Fix: add \"Bash(swarm.sh merge *)\" to permissions.allow in /cc/settings.json"}},
+	} {
+		f := checksReady()
+		c.take(&f)
+		results := Checks(f)
+		if got := checksLines(results, "missing: "); !slices.Equal(got, c.want) || Exit(results) != 1 {
+			t.Errorf("without %s: exit %d and\n%s\nwant exit 1 and\n%s", c.name, Exit(results), strings.Join(got, "\n"), strings.Join(c.want, "\n"))
+		}
+	}
+}
+
+// If codex under codex = off, or the merge rule under merge = human, starts to count as missing, a machine
+// that needs neither fails doctor and this goes red.
+func TestChecksNotNeeded(t *testing.T) {
+	f := checksReady()
+	f.Codex, f.CodexSetting, f.MergeAllowed, f.MergeSetting = false, "off", false, "human"
+	results := Checks(f)
+	got := checksLines(results, "")
+	for _, want := range []string{"ok: codex: not needed (codex = off)", "ok: merge rule: not needed (merge = human; an HLD that grants merge needs it)"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("no line %q in\n%s", want, strings.Join(got, "\n"))
+		}
+	}
+	if Exit(results) != 0 {
+		t.Errorf("exit %d, want 0", Exit(results))
+	}
+}
+
+// checksLines is each result's line that starts with prefix, in order.
+func checksLines(results []Result, prefix string) []string {
+	var lines []string
+	for _, r := range results {
+		if l := r.Line(); strings.HasPrefix(l, prefix) {
+			lines = append(lines, l)
+		}
+	}
+	return lines
 }

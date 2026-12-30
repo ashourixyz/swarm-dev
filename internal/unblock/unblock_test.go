@@ -18,6 +18,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // The files under testdata/. project.sh builds the fixture; record.sh ran bash over it and wrote
@@ -368,6 +369,79 @@ func TestSpaced(t *testing.T) {
 	for in, want := range map[string]string{"https://x/1\n": " https://x/1", "": "", "\n": "", "a\nb\n": " a\n b"} {
 		if got := spaced(in); got != want {
 			t.Errorf("spaced(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// If stack_on_clash starts a story stacked when it clashes with more than one running build, with one
+// that has no PR yet, or counts no build started in another repo, this goes red: each such story starts
+// plain. bl-clash, which clashes with one open PR alone, stacks on it.
+func TestClashParentStartsPlain(t *testing.T) {
+	root := unblockFixture(t)
+	t.Setenv("PATH", root+"/bin"+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for slug, front := range map[string]string{
+		"cb": "status: ready\ntouches: [lib/b.sh:shared]", "cd": "status: ready\ntouches: [lib/d.sh]",
+		"ce": "status: ready\nrepo: other\ntouches: [lib/e.sh:shared part]",
+		"pb": "status: review\nprs: https://github.com/o/r/pull/21\ntouches: [lib/b.sh:shared part]",
+		"pc": "status: review\nprs: https://github.com/o/r/pull/22\ntouches: [lib/b.sh:shared part]",
+		"pd": "status: ready\ntouches: [lib/d.sh]",
+		"pe": "status: ready\ntouches: [other: lib/e.sh:shared part]",
+		"pf": "status: review\nrepo: other\nprs: https://github.com/o/r/pull/23\ntouches: [lib/e.sh:shared part]",
+	} {
+		if err := os.WriteFile(root+"/proj/docs/stories/"+slug+".md", []byte("---\nkind: code\n"+front+"\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, started := range []string{"pd", "pe"} {
+		if err := os.Mkdir(root+"/proj-wt/"+started, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := unblockBoard(t, root, &unblockTrace{}, &unblockCalls{})
+	for _, c := range []struct{ name, slug, want string }{
+		{"one open PR", "bl-clash", "bl-rev"},
+		{"two open PRs", "cb", ""},
+		{"a running build with no PR yet", "cd", ""},
+		{"one open PR and a build started in another repo", "ce", ""},
+	} {
+		if got, err := b.ClashParent(b.storyFile(c.slug)); got != c.want || err != nil {
+			t.Errorf("%s: ClashParent(%s) = %q, %v; want %q", c.name, c.slug, got, err, c.want)
+		}
+	}
+}
+
+// unblockRepo is git that records the words of each call.
+type unblockRepo struct {
+	git.Repo
+	calls *[]string
+}
+
+func (r unblockRepo) Run(c iface.GitCall) (iface.GitResult, error) {
+	*r.calls = append(*r.calls, strings.Join(c.Args, " "))
+	return r.Repo.Run(c)
+}
+
+// If --startable fetches or pulls, this goes red: it reads the board and the refs as reconcile last left
+// them. held-wt goes first, as naming the base a story held_by: a parent is moved to does fetch.
+func TestStartableNeverFetches(t *testing.T) {
+	root := unblockFixture(t)
+	t.Setenv("PATH", root+"/bin"+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if err := os.Remove(root + "/proj/docs/stories/held-wt.md"); err != nil {
+		t.Fatal(err)
+	}
+	tr := &unblockTrace{}
+	b := unblockBoard(t, root, tr, &unblockCalls{t: t, proj: root + "/proj", trace: tr, calls: map[string][]map[string]string{}})
+	var calls []string
+	b.Repo = unblockRepo{calls: &calls}
+	if err := b.Startable(Backlog); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) == 0 || !slices.Contains(tr.steps, "out startable: bl-clash (stacked on bl-rev)") {
+		t.Fatalf("--startable ran git %q and printed %q; want the refs read and bl-clash listed", calls, tr.steps)
+	}
+	for _, c := range calls {
+		if strings.HasPrefix(c, "fetch") || strings.HasPrefix(c, "pull") || strings.HasPrefix(c, "remote update") {
+			t.Errorf("--startable ran git %s", c)
 		}
 	}
 }
