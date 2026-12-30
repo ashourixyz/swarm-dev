@@ -4,14 +4,14 @@ status: ready
 port: true
 depends_on: []
 touches: [tests/diff_fixtures_, scripts/test-map.tsv, AGENTS.md:speed run]
-estimate_lines: 5000
+estimate_lines: 9000
 ---
 
 # Delete the test fixture code nothing runs any more
 
 The comparison run that `tests/diff_fixtures_*.sh` were written for is gone (#3121). 170 of those files are left, 24,331 lines.
 The speed run (`tests/speed_run.sh` over `tests/speed_list.txt`) still needs some, and so do some bash and Go tests, which source a file or run its helpers.
-A rough count on 2026-12-30 found 129 files, 18,892 lines, with a direct user. The user agreed on 2026-12-30 to delete what nothing uses.
+A trace on 2026-12-30, from the speed list, the tests and code run as a file is sourced, through each helper they call, found 1,416 of the 1,978 functions unused, about 8,500 lines before their comments. 22 files have no used function at all. The trace matched names as text, so check it, not trust it. The user agreed on 2026-12-30 to delete what nothing uses.
 
 **Scope:**
 - Work out what is used from what runs: each `fx_` function `speed_list.txt` names, each fixture file a test sources, and every helper those call, in whichever file it sits. `speed_run.sh` sources every fixture file by a glob, so a helper may be used from another file with no `source` line.
