@@ -14,8 +14,8 @@ import (
 )
 
 // The fixtures: testdata/idle/cases.json, one board per case, each want the lines touches_rows.py
-// --idle printed for it before the mode went. This test checks the Go against them through a
-// stand-in git.
+// --idle printed for it before the mode went, or, in a case added since, what the bash test of the entry
+// wanted. This test checks the Go against them through a stand-in git.
 const (
 	idleTestCases    = "testdata/idle/cases.json"
 	idleTestProject  = "proj"
@@ -40,7 +40,8 @@ type idleTestFile struct {
 
 // idleTestCase is one board and the lines touches_rows.py --idle printed for it. Events are
 // [minutes from now, command, target, agent, outcome]; Branches are each checkout's story branches,
-// by repo ("" for the project); Hang names the checkouts whose git read never ends.
+// by repo ("" for the project); Hang names the checkouts whose git read never ends; NoGit is a project
+// that is no git repo.
 type idleTestCase struct {
 	Name      string              `json:"name"`
 	Why       string              `json:"why"`
@@ -55,6 +56,7 @@ type idleTestCase struct {
 	Reports   []string            `json:"reports"`
 	Branches  map[string][]string `json:"branches"`
 	Hang      []string            `json:"hang"`
+	NoGit     bool                `json:"no_git"`
 	Want      []string            `json:"want"`
 }
 
@@ -118,12 +120,15 @@ func idleTestWrite(t *testing.T, path string, data string) {
 
 // idleTestBuild lays the case's board out under a new root, its files' times and its events
 // counted back from now, and gives the root. The project and each of Repos have a .git folder, so a
-// story whose repo: is the project's own name reads the project.
+// story whose repo: is the project's own name reads the project; NoGit leaves the project's out.
 func idleTestBuild(t *testing.T, c idleTestCase, now float64) string {
 	t.Helper()
 	root := t.TempDir()
 	b := idleTestBoard(root)
 	for _, r := range append([]string{""}, c.Repos...) {
+		if r == "" && c.NoGit {
+			continue
+		}
 		if err := os.MkdirAll(filepath.Join(idleTestCheckout(root, r), ".git"), 0o755); err != nil {
 			t.Fatal(err)
 		}
