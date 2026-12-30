@@ -24,9 +24,9 @@ package main
 //   - the held: and escalated: lines: board stories, get_fm held_for and is_escalated over next's
 //     wiring (next.go);
 //   - _review-lines (lead_heads.go), _next-form idle-warned (next_forms.go), _no-agent-lines record
-//     (no_agent.go), _stop-lines and _plan-lines (lead_plans.go), reviewIdleCmd (review_idle.go),
-//     _pr-lines and _main-red-lines (lead_lines.go), queueDropped's lines (queue_dropped.go), and
-//     _restack-lines, _reported-lines and _sign-blocked-lines (lead_agent_lines.go);
+//     (no_agent.go), leadPlansStops and leadPlansPlans (lead_plans.go), reviewIdleCmd (review_idle.go),
+//     leadLinesPRsFor and leadLinesMainRed (lead_lines.go), queueDropped's lines (queue_dropped.go), and
+//     the restack:, reported: and sign-blocked: runs (lead_agent_lines.go);
 //   - the stuck: lines through leadStuckRun (lead_stuck.go), given LEAD_PRS_AT, whose PR URLs the PR
 //     lines skip and whose unsettled conflicts the PR lines hold back;
 //   - the unpushed: lines: leadagents.UnpushedLines over next's wiring and the git adapter, which have

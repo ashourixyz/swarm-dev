@@ -468,7 +468,7 @@ func signalsCatchOn(parent context.Context, sigs []os.Signal, cleanup func(), ex
 // signalsKeepBackground ignores SIGQUIT again when the process started with SIGINT ignored, as bash and
 // sh start each `&` job with both ignored and Go takes SIGQUIT back for its goroutine dump. A program
 // the entry then starts begins with both ignored, as it did when the bash the entry replaces started
-// it from a background job (a resume tell, say). The prompt entries (prompt_reads.go) run it before they start herdr, and tell, _tell,
+// it from a background job (a resume tell, say). The prompt entries (prompt_reads.go) run it before they start herdr, and tell,
 // _tell-queue-check, _note-wake and _story-note (tell.go, tell_check.go, note_wake.go,
 // story_note.go) as they start, so the queue check and later wake a tell starts
 // detached begin with both ignored, as bash's & started them.

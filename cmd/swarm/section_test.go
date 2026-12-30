@@ -113,9 +113,9 @@ func inputSection(in sections.Input) int {
 	return 0
 }
 
-// sectionTestRetro runs `_retro-sections` with args, filled up to its eight context arguments, over a plugin
-// root whose one marker is name's, and gives its exit, stdout and stderr.
-func sectionTestRetro(t *testing.T, env []string, name string, args ...string) (int, string, string) {
+// sectionTestRetro runs retro's sections (retroCmdSections) over args, filled up to the eight context
+// arguments, with a plugin root whose one marker is name's, and gives its exit, stdout and stderr.
+func sectionTestRetro(t *testing.T, name string, args ...string) (int, string, string) {
 	t.Helper()
 	home := t.TempDir()
 	marker := filepath.Join(home, "bin", "sections", sections.RetroRunner, name)
@@ -126,11 +126,11 @@ func sectionTestRetro(t *testing.T, env []string, name string, args ...string) (
 		t.Fatal(err)
 	}
 	args = append(args, make([]string, 8-len(args))...)
-	env = append(env, "SWARMDEV_HOME="+home, "SWARMDEV_PROJECT=/p")
-	return runMain(t, env, "", append([]string{"_retro-sections"}, args...)...)
+	got := runFunc(t, []string{"SWARMDEV_HOME=" + home}, "", func(c *call) int { return retroCmdSections(c, args, c.stdout) })
+	return got.code, got.stdout, got.stderr
 }
 
-// If _retro-sections stops handing a section the call's store or git through Input, the section cannot
+// If retroCmdSections stops handing a section the call's store or git through Input, the section cannot
 // read its file or run git, and this goes red.
 func TestSectionGetsStoreAndRepo(t *testing.T) {
 	dir, head := droppedTestRepo(t)
@@ -138,7 +138,7 @@ func TestSectionGetsStoreAndRepo(t *testing.T) {
 	if err := os.WriteFile(file, []byte("read through the store\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	code, stdout, stderr := sectionTestRetro(t, nil, inputName, file, dir)
+	code, stdout, stderr := sectionTestRetro(t, inputName, file, dir)
 	want := "## " + inputName + "\nfile = read through the store\nhead = " + head + "\n"
 	if code != 0 || stdout != want || stderr != "" {
 		t.Errorf("%s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputName, code, stdout, stderr, want)
@@ -168,14 +168,14 @@ func inputGHSection(in sections.Input) int {
 	return 0
 }
 
-// If _retro-sections stops handing a section gh as its code host, the section cannot run gh, and this goes
+// If retroCmdSections stops handing a section gh as its code host, the section cannot run gh, and this goes
 // red.
 func TestSectionGetsCodeHost(t *testing.T) {
 	dir := t.TempDir()
 	stub := "#!/bin/sh\n[ \"$*\" = \"api probe\" ] || { echo \"stub gh: unexpected call $*\" >&2; exit 1; }\necho '" + inputGHAnswer + "'\n"
 	writeExecutable(t, filepath.Join(dir, "gh"), stub)
-	env := []string{"PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH")}
-	code, stdout, stderr := sectionTestRetro(t, env, inputGHName)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	code, stdout, stderr := sectionTestRetro(t, inputGHName)
 	want := "## " + inputGHName + "\ngh = " + inputGHAnswer + "\n"
 	if code != 0 || stdout != want || stderr != "" {
 		t.Errorf("%s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputGHName, code, stdout, stderr, want)

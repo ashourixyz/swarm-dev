@@ -170,8 +170,8 @@ internal/codexreview/** cmd/swarm/codex_review*.go cmd/swarm/moved_codex_test.go
 # pull_bounds_test.sh, incidents_test.sh and epic_reconcile_test.sh drive it through swarm.sh reconcile, and reconcile_arms_test.sh runs the entry. The
 # Go row's tests are its floor, since a path takes this row and not that one.
 internal/boardpull/** cmd/swarm/pull_board*.go tests/diff_fixtures_pull_board.sh	tests/reconcile_pull_test.sh tests/pull_bounds_test.sh tests/reconcile_arms_test.sh tests/incidents_test.sh tests/epic_reconcile_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# deliver_prompt and prompt_settle's Go (internal/prompt, the _deliver-prompt and _prompt-settle
-# entries, herdr's Prompts, and deliver_prompt's body fixture): deliver_prompt's runs and rung_late's re-read reach them.
+# deliver_prompt and prompt_settle's Go (internal/prompt, cmd/swarm/deliver_prompt.go, the _prompt-settle
+# entry, herdr's Prompts, and deliver_prompt's body fixture): deliver_prompt's runs and rung_late's re-read reach them.
 internal/prompt/** cmd/swarm/prompt_reads*.go cmd/swarm/deliver_prompt*.go internal/iface/prompts.go internal/adapter/herdr/prompts*.go tests/diff_fixtures_deliver.sh	tests/sleep_scale_test.sh tests/agent_state_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # rung_late's Go (internal/rung's Late, and cmd/swarm/step_up.go's stepUpLate): the step-up's rung (in process) and restart's Settle
 # (cmd/swarm/restart.go, in process) run it, which restart_test.sh drives through swarm.sh.
@@ -520,8 +520,7 @@ internal/listfile/** internal/touchesrows/** cmd/swarm/union_file*.go	tests/conc
 # found by a glob, so no function names one; retro_test.sh runs them all, and a section's own test goes
 # on this row. The Go row's tests are its floor. It sits above the internal/sections/** row, since a path takes the first row it matches.
 internal/sections/retro_*.go bin/sections/retro/*	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# Run, the one section runner: retro runs it, and so does flow's _flow-sections,
-# which bash does not run yet, so retro's tests are its checks. The Go row's tests are its floor. It sits
+# Run, the one section runner: retro runs it, and so does flow. The Go row's tests are its floor. It sits
 # above the internal/sections/** row, since a path takes the first row it matches.
 internal/sections/run.go internal/sections/run_test.go	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/flow_sections_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # flow's Go sections: flow_sections_test.sh runs the runner over the Go sections, and
@@ -1140,7 +1139,7 @@ internal/stable/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/
 # internal/tellqueue, tell_queue to tell_queue_later in Go, which the binary's tell runs: CI's go-checks job runs its
 # Go tests, and the tell tests drive it.
 internal/tellqueue/**	tests/tell_queue_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The tell and _tell entries (cmd/swarm/tell.go), which swarm.sh tell runs, and conductornote's Note and reconcile's restack in their process:
+# The tell entry (cmd/swarm/tell.go), and conductornote's Note and reconcile's restack in their process:
 # go-checks runs their Go tests, the tell tests drive them, and tell_lock_test.sh holds the queue lock's protocol.
 # The Go row's tests are its floor.
 cmd/swarm/tell.go cmd/swarm/tell_test.go	tests/tell_queue_test.sh tests/tell_lock_test.sh tests/tell_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
