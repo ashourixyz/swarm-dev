@@ -1,6 +1,6 @@
 package main
 
-// The cases only tell_queue_test.sh checked, moved from bash. Each runs this checkout's bin/swarm.sh over
+// The cases of queued tells that only a bash test checked. Each runs this checkout's bin/swarm.sh over
 // movedTellSetup's project and stubs.
 
 import (

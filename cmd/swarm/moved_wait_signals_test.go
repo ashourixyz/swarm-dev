@@ -1,6 +1,6 @@
 package main
 
-// The case only wait_signals_test.sh checked, moved from bash: a signal to a running swarm.sh wait.
+// The case that only a bash test checked: a signal to a running swarm.sh wait.
 
 import (
 	"os/exec"
