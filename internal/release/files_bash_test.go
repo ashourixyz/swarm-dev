@@ -1,7 +1,7 @@
 package release
 
 // This file holds confirmBinaryName, Files' copy of bin/binary.sh's BINARY_NAME_RE, to the bash's:
-// binary_download keeps its copy, as the wrapper needs it before there is a binary.
+// binary_ensure holds a version to it before there is a binary, so the bash keeps a copy.
 
 import (
 	"bytes"
@@ -24,7 +24,7 @@ const filesBashTimeout = time.Minute
 var filesBashLine = regexp.MustCompile(`(?m)^BINARY_NAME_RE='([^']*)'$`)
 
 // filesBashRunner evals $1, BINARY_NAME_RE's line, then prints Y or N a line for each name after it:
-// whether [[ <name> =~ ${BINARY_NAME_RE} ]] matches, as Files and binary_download match.
+// whether [[ <name> =~ ${BINARY_NAME_RE} ]] matches, as Files and binary_ensure match.
 const filesBashRunner = `set -euo pipefail
 eval "$1"; shift
 for n in "$@"; do if [[ "${n}" =~ ${BINARY_NAME_RE} ]]; then echo Y; else echo N; fi; done`

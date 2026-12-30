@@ -1,26 +1,20 @@
 # shellcheck shell=bash
-# diff_fixtures_handover.sh — tests/speed_run.sh's fixtures for swarm.sh handover <dir> --memory <dir>, and
-# the project tests/handover_test.sh's keep-list checks run it over (handover_keep_project, which that test
-# sources this file for). The project's .swarm/ holds one file of each Keep kind (internal/handover/copy.go),
-# an unknown file at the top and one in each kept folder, and one of each thing handover leaves out: a
-# session log at the top and one under sessions/, an agent session id in agents.tsv and in events.tsv's
-# free text, a file and a folder named like a credential, a credential file type, credential names in
-# kept folders, state/ (with a token-named pane record), launch/, locks/, a lock and a pid file at depth,
-# the lead's workspace records, auto-mode-done, and a symlink to a file and to a folder. The memory folder
-# holds two notes and a file that is not .md. The board has an uncommitted edit, so board.patch has a hunk.
-# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
-# what a fixture sets.
-# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
+# diff_fixtures_handover.sh — the project tests/handover_test.sh's keep-list checks run
+# swarm.sh handover over (handover_keep_project). The project's .swarm/ holds one file of each Keep kind
+# (internal/handover/copy.go), an unknown file at the top and one in each kept folder, and one of each
+# thing handover leaves out: a session log at the top and one under sessions/, an agent session id in
+# agents.tsv and in events.tsv's free text, a file and a folder named like a credential, a credential file
+# type, credential names in kept folders, state/ (with a token-named pane record), launch/, locks/, a lock
+# and a pid file at depth, the lead's workspace records, auto-mode-done, and a symlink to a file and to a
+# folder. The memory folder holds two notes and a file that is not .md. The board has an uncommitted edit,
+# so board.patch has a hunk.
 
-# The board's epic, its HLD (a dated file name, as /hld writes it) and that HLD's slug, which names its
-# co-author folder; an HLD the board held and finished (deleted), known only from git; the commits'
-# date and the run's clock (SWARM_DASH_NOW), so both trees agree.
+# The board's epic, its HLD (a dated file name, as /hld writes it), an HLD the board held and finished
+# (deleted), known only from git, the commits' date and two agent session ids.
 HANDOVER_EPIC=e1
 HANDOVER_HLD=2026-01-02-big
-HANDOVER_HLD_SLUG=big
 HANDOVER_OLD_HLD=2025-12-01-old
 HANDOVER_GIT_DATE="2026-01-02T03:04:05Z"
-HANDOVER_NOW=1767323045
 HANDOVER_SID="0c2d6b3b-5b21-4cde-9237-f3b84d4ed5ca"
 HANDOVER_SID2="61062605-d9ac-48c9-9931-b28d3036c897"
 
@@ -120,60 +114,3 @@ handover_keep_project() {
   mkdir -p "${m}/sub"
   echo 'a note' > "${m}/lead.md"; echo 'a deeper note' > "${m}/sub/deep.md"; echo '{"x": 1}' > "${m}/settings.json"
 }
-
-# handover_fx <gh pr list's answer: up|down> — the fixture's project and memory under ROOT, gh and herdr
-# stubs, and the command: handover into ROOT/h, a folder outside the project, with --memory. herdr
-# lists an agent in this project's panes, one in another's, and one only the token-named record names.
-# The board's folder holds an untracked file on none of its paths (docs/notes.md), which board.patch
-# leaves out: a patch that took the board's whole folder would take it.
-handover_fx() {
-  local P="${ROOT}/proj"
-  handover_keep_project "${P}" "${ROOT}/mem"
-  echo 'not the board' > "${P}/docs/notes.md"
-  # shellcheck disable=SC2016 # each stub's own sh expands $1 and $2
-  if [[ "$1" == up ]]; then
-    printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "pr list" ] || exit 1' \
-      "echo '[{\"number\":7,\"title\":\"Add s1\",\"headRefName\":\"story/s1\",\"isDraft\":false,\"url\":\"https://github.com/o/r/pull/7\"}]'" \
-      > "${ROOT}/gh-stub"
-  else
-    printf '%s\n' '#!/bin/sh' 'echo "gh: could not reach api.github.com" >&2' 'exit 1' > "${ROOT}/gh-stub"
-  fi
-  # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2
-  printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "agent list" ] || exit 1' \
-    "echo '{\"result\":{\"agents\":[{\"name\":\"s1\",\"pane_id\":\"w1:p1\"},{\"name\":\"other\",\"pane_id\":\"w9:p9\"},{\"name\":\"hidden\",\"pane_id\":\"w7:p7\"}]}}'" \
-    > "${ROOT}/herdr-stub"
-  chmod +x "${ROOT}/gh-stub" "${ROOT}/herdr-stub"
-  FX_CWD="${P}"; FX_GH="${ROOT}/gh-stub"; FX_HERDR="${ROOT}/herdr-stub"
-  FX_ENV=(HERDR_ENV=1 "SWARM_DASH_NOW=${HANDOVER_NOW}")
-  FX_CALLS=("gh pr list" "herdr agent list")
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" handover "${ROOT}/h" --memory "${ROOT}/mem")
-}
-
-# Its FX_EXPECT is the line the copy prints once it has written every part, so tests/nopy_test.sh
-# knows the command did its work under its stubs.
-fx_handover() {
-  handover_fx up
-  FX_EXPECT="handover: wrote <root>/h (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 2 session logs left out, 63 paths skipped"
-}
-
-# HANDOVER_REFUSALS: the refusal runs, each swarm.sh handover ($1) with its exit after it, $2 the
-# fixture root: the usage refusals (no folder, a flag, two folders, --memory with no folder), --memory
-# that is no folder, an out folder that is a file or holds one, one inside the project (made, then
-# removed), an empty one there already (kept), one in a worktree of the project's repo (made, then
-# removed), one in .swarm/'s real folder and one in the memory folder, and a project in no git repo.
-# shellcheck disable=SC2016 # the inner bash expands its own variables
-HANDOVER_REFUSALS='sw="$1"; r="$2"
-run() { bash "${sw}" handover "$@"; echo "exit $?"; }
-run
-run --bogus
-run "${r}/a" "${r}/b"
-run "${r}/h" --memory
-run "${r}/h" --memory "${r}/nomem"
-run "${r}/afile"
-run "${r}/full"
-run "${r}/proj/inside"
-run "${r}/proj/keep"
-run "${r}/wt/h"
-run "${r}/sw/h"
-run "${r}/mem/h" --memory "${r}/mem"
-SWARM_PROJECT="${r}/nogit" bash "${sw}" handover "${r}/h"; echo "exit $?"'

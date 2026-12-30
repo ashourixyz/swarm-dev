@@ -45,7 +45,8 @@ func nextPromptsTestList(status string) string {
 // TestNextPromptsWiring checks that next reads wait --lead's queue and stuck record from the project's
 // .swarm/lead, and herdr's list through the row program: a builder herdr shows blocked in its pane
 // keeps its queue line, and one herdr shows working loses it. If someone points the wiring at another
-// file, drops the own panes or skips the herdr check, a case goes red.
+// file, drops the own panes or skips the herdr check, a case goes red. The last check goes red if next does not
+// hand the line question_minutes, which says when it names how long the question has waited.
 func TestNextPromptsWiring(t *testing.T) {
 	for _, c := range []struct {
 		name, listing, want string
@@ -57,5 +58,10 @@ func TestNextPromptsWiring(t *testing.T) {
 		if got := strings.Join(nextPromptsTestWire(t, c.listing).prompts(), "\n"); got != c.want {
 			t.Errorf("%s: prompts() = %q, want %q", c.name, got, c.want)
 		}
+	}
+	w := nextPromptsTestWire(t, nextPromptsTestList("blocked"))
+	w.c.frame.settings = []setting{{key: nextPromptsMinutesKey, value: "60"}}
+	if got := w.prompts(); len(got) != 1 || !strings.HasPrefix(got[0], "prompt: npb (prompt) waiting ") {
+		t.Errorf("with question_minutes at 60: prompts() = %q, want the line naming its wait", got)
 	}
 }

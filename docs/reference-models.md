@@ -470,7 +470,7 @@ The sites:
 #### Reads still in bash
 
 Checked at this head.
-`bin/binary.sh:188` is REST already and is not counted.
+The tag read in `bin/binary.sh` (`binary_tag_commit`) is REST already and is not counted.
 
 No other bash or Python that a command runs reads GitHub.
 

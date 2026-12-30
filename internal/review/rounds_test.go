@@ -62,8 +62,8 @@ type roundsCase struct {
 	Code            int               `json:"code"`
 }
 
-// roundsCases reads testdata/rounds.json, which tests/diff_fixtures_review_rounds.sh's rules and the
-// cases of decline_only_round were recorded into from main's bash review_rounds and
+// roundsCases reads testdata/rounds.json, into which the cases of review_rounds' rules
+// and of decline_only_round were recorded from main's bash review_rounds and
 // decline_only_round (bin/lib/build.sh before the port); the PR that added it quotes the recorder.
 func roundsCases(t *testing.T) (rounds, declineOnly []roundsCase) {
 	t.Helper()

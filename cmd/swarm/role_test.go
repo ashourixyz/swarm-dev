@@ -17,7 +17,8 @@ func roleTestFrame(dir, after string) []string {
 
 // If _role printed other than the _role arm and story_role did (the role and exit 0; a refusal as a
 // die on stderr, or with --reason bare on stdout, and exit 1), read a setting that is not a whole
-// number as 0, or took a wrong argument count, this goes red.
+// number as 0, took a wrong argument count, lost sonnet_share on the way to an easy story's role, or
+// sampled a story that is easy: false, this goes red.
 func TestRoleEntry(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "docs", "stories"), 0o755); err != nil {
@@ -25,6 +26,15 @@ func TestRoleEntry(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(dir, "docs", "stories", "e.md"), []byte("---\nattempts: 2\n---\n"), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	for _, c := range []struct{ easy, share, want string }{{"true", "1", "code-sonnet\n"}, {"true", "0", "code\n"}, {"false", "1", "code\n"}} {
+		if err := os.WriteFile(filepath.Join(dir, "docs", "stories", "z.md"), []byte("---\nkind: code\neasy: "+c.easy+"\n---\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := runFixture(t, append(roleTestFrame(dir, "2"), "SWARMDEV_CFG_sonnet_share="+c.share), "", "_role", "z")
+		if got.code != 0 || got.stdout != c.want || got.stderr != "" {
+			t.Errorf("easy: %s with sonnet_share %s: exit %d, stdout %q, stderr %q; want 0, %q", c.easy, c.share, got.code, got.stdout, got.stderr, c.want)
+		}
 	}
 	gone := "no story " + dir + "/docs/stories/gone.md"
 	for _, c := range []struct {

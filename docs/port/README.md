@@ -50,10 +50,11 @@ swarm-names.tsv lists only the names the code mentions.
 
 `bin/swarm.sh` finds the swarm binary and execs it, and holds no command of its own.
 It sources only `bin/binary.sh`.
-`version` and `update` come first, as each must say something in a copy that has no binary yet.
-For any other command, `binary_ensure` first fetches an installed copy's binary when it has none, and `binary_exe` then gives the file to run.
+`binary_ensure` first fetches an installed copy's binary when it has none, and `binary_exe` then gives the file to run.
 With no binary the call prints why and exits 1, or 2 for `wait-pr` and `dropped-lines`, whose exit 1 is an answer.
-It unsets every `SWARMDEV_` name a caller left but `SWARMDEV_BIN` and `SWARMDEV_REPORT_BUDGET`, so a `swarm.sh` the binary runs never takes its parent's frame.
+`version` and `update` must say something in a copy that has no binary yet, so with none both exit 0: `version` prints its version line before the fetch, and `update` prints the commands to run by hand.
+Both run the binary with no frame.
+For any other command, it unsets every `SWARMDEV_` name a caller left but `SWARMDEV_BIN` and `SWARMDEV_REPORT_BUDGET`, so a `swarm.sh` the binary runs never takes its parent's frame.
 Then it sets `SWARMDEV_HOME` to its own root and `SWARMDEV_DISPATCHED` to 1.
 The binary logs a command that has `SWARMDEV_DISPATCHED` in `.swarm/events.tsv`, unless it is read-only (`mainLogged` in `cmd/swarm/main.go`).
 For `merge` it also sets what the release upgrade needs: the plugin's ID, its marketplace, whether the copy is in the plugin cache (`plugin_id` reads all three from the root's path), and whether stdin and stderr are terminals.
@@ -62,7 +63,7 @@ It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [arg
 The readers that find a running command by its ps line need that: the lead's `wait --lead` checks, `next`'s, and the busy checks of the no-agent stop.
 The binary then builds the frame, which is the project, the board and the settings (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`).
 The Go names that hold it are in `cmd/swarm/frame.go`.
-A frame handed over instead, as the body fixtures (`tests/diff_fixtures_*.sh`) do, is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
+A frame handed over instead is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
 Either stop prints one line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
 `binary_exe` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
@@ -79,7 +80,6 @@ In a project, a name the binary has no entry for, and no name, print the usage (
 Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for the bash tests, and the Go tests read the table itself.
-A fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never a marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 retro's runner is `retro`'s own call of `sections.Run`, which runs each section that has a marker under `bin/sections/retro/` inside its own process.
@@ -113,7 +113,7 @@ None is left, since `bin/lib` is deleted; each was ported this way.
 `_require-trusted` set the pattern: it replaced the Python helper that bash's `require_trusted` ran.
 An inline Python site ports the same way: `_non-fix-cache` replaced the one in bash's `non_fix_cache`, before the patch gate itself moved to Go.
 The entry's name is `_` and the helper's file name with each `_` as `-`.
-A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes, and an empty file `tests/readonly/_<name>`.
+A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes.
 The entry takes the helper's arguments, and keeps the helper's exit codes and die texts.
 The rule goes in a rules package under `internal/`, named for what it decides.
 When the Go would take the port past the 300-line cap, that package lands first, in a PR of its own with no caller.

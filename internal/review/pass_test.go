@@ -26,7 +26,7 @@ type passCase struct {
 	pass, onHead     bool
 }
 
-// passCases are tests/diff_fixtures_review_pass.sh's cases, each with what bash's review_pass and
+// passCases are the rule's cases, each with what bash's review_pass and
 // review_on_head answered over the same files, events.tsv lines and pane (swarm.sh _review-pass and
 // _review-on-head at 86bd1b98). A key=value tail, two lines for one head and a from-head that is not
 // alphanumeric are the base reads' to read; here each reads as base_merged_from printed it.
