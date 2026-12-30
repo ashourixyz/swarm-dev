@@ -80,11 +80,13 @@ var (
 	mergedPR = joinPR(joinPR1, "MERGED", "2026-11-02T15:00:00Z", "2026-11-02T12:00:00Z", "1",
 		"2026-11-02T12:05:00Z/2026-11-02T12:35:00Z/SUCCESS", "2026-11-02T13:30:00Z", "2026-11-02T15:00:00Z")
 	openPR = joinPR(joinPR1, "OPEN", "", "2026-11-02T12:00:00Z", "0", "", "", "")
+	// closedPR is the PR of a build a retry took over.
+	closedPR = joinPR(joinPR1, "CLOSED", "", "2026-11-01T12:00:00Z", "0", "", "", "2026-11-01T15:00:00Z")
 )
 
 // joinCases are the cases; each want is what outcomes_join.py printed over its inputs, the PR shows
 // the run. The last column, review_wait_spans, came after the port: no Python printed it, and its
-// values were checked by hand.
+// values were checked by hand, as was the whole want of the case that says so.
 var joinCases = []joinCase{
 	{
 		// Only a line of six fields is meta: s2's line has seven and s3's five, so both rows have no
@@ -135,6 +137,19 @@ var joinCases = []joinCase{
 			"tell:findings=2026-11-02T13:00:00Z review=2026-11-02T14:00:00Z")),
 		events: joinLines("2026-11-02T09:00:00Z\tconduct\te1\tw:1\tok", "2026-11-02T09:30:00Z\tunblock\ts1\tw:1\tok",
 			"2026-11-02T12:40:00Z\treview-agent\ts1\tw:1\tok"),
+		wantCalls: "[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-02..2026-11-10]\n",
+	},
+	{
+		// Checked by hand, as no Python run is kept: s1's first build has the CLOSED PR, so no merged_at,
+		// and its retry the MERGED one, and story_merged is true on both. s2's only PR is CLOSED: false.
+		name: "story_merged by slug, merged_at by build",
+		wantOut: joinLines(joinHeader, "2026-11-01\ts1\tcode\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/1\tCLOSED\t1\t2026-11-01T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\ttrue\t0\t\t\t2026-11-01T12:00:00Z\t120\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t",
+			"2026-11-02\ts1\tcode\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/2\tMERGED\t2\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t2026-11-02T15:00:00Z\ttrue\t0\t\t\t2026-11-02T12:00:00Z\t120\t180\t1\t0.00\t\t0\t120\t30\t150\t0\t0\t0\t\t\t\t120-125;155-300",
+			"2026-11-01\ts2\tcode\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/1\tCLOSED\t1\t2026-11-01T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t0\t\t\t2026-11-01T12:00:00Z\t120\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t"),
+		meta: joinLines("s1\tcode\t\t"+closedPR+","+strings.Replace(mergedPR, joinPR1, joinPR2, 1)+"\te1\t1", "s2\tcode\t\t"+closedPR+"\te1\t1"),
+		rows: joinLines(joinRow("2026-11-01", "s1", "1", joinPR1, "2026-11-01T10:00:00Z", ""),
+			joinRow("2026-11-02", "s1", "2", joinPR2, "2026-11-02T10:00:00Z", ""),
+			joinRow("2026-11-01", "s2", "1", joinPR1, "2026-11-01T10:00:00Z", "")),
 		wantCalls: "[pr][list][-R][o/r][--state][merged][--limit][1000][--json][url,mergedAt,title,body,files][--search][merged:2026-11-02..2026-11-10]\n",
 	},
 	{

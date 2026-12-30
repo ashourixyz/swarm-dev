@@ -384,6 +384,7 @@ func TestHeadExpectedNamesAWorkflowWhoseTypesSkipALaterHead(t *testing.T) {
 		{"types [opened] on the head it ran on", append(exSkipAnswers(opened), exSkipRuns(exWF+"w0.yml")), nil, nil, 6},
 		{"types [opened] beside a workflow it waits on", append(exSkipAnswers(opened, sync), exSkipRuns()), []string{notRun}, pending, 7},
 		{"types with synchronize", append(exSkipAnswers(sync), exSkipRuns()), nil, []string{exWF + "w0.yml (no run on abc1234)"}, 6},
+		{"types [synchronize], which never checks a first head", exSkipAnswers("on:\n  pull_request:\n    types: [synchronize]\n"), nil, nil, 5},
 		{"types [closed], which never checks a head", exSkipAnswers("on:\n  pull_request:\n    types: [closed]\n"), nil, nil, 5},
 		{"a workflow with no types", append(exSkipAnswers("on: pull_request\n"), exSkipRuns()), nil, []string{exWF + "w0.yml (no run on abc1234)"}, 6},
 		{"no workflows", exSkipAnswers(), nil, nil, 2},

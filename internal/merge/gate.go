@@ -1,7 +1,7 @@
 package merge
 
 // ci_gate's gate mode, `_ci-gate gate <owner/repo> <sha>`: the bare head read with its reads bounded,
-// which CI's release gate (scripts/board-only.sh) runs on each try of its wait. head pages through
+// which CI's board-only gate (internal/boardonly) runs on each try of its wait. head pages through
 // every 100 check runs, so a base past 100 costs a read per page; gate makes at most two reads
 // whatever the base holds.
 

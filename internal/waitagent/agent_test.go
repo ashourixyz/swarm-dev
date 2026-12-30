@@ -280,13 +280,19 @@ func TestAgentModelError(t *testing.T) {
 	}
 }
 
+// An expired login behind a stop on an API error, or on a model error, ends the wait on auth, with
+// nothing sent. With either stop's clause gone from the login check, its row goes red.
 func TestAgentAuthBeforeResume(t *testing.T) {
-	f := &agentFake{steps: agentSteps("api error"), sums: []string{"a"}, expired: true}
-	f.run(t, false, "auth\n", 0)
-	if f.delivers != 0 || f.logins != 1 {
-		t.Errorf("delivers = %d, login incidents = %d; want 0 and 1", f.delivers, f.logins)
+	for _, stop := range []string{"api error", "model error API Error: 400 model identifier y"} {
+		t.Run(stop, func(t *testing.T) {
+			f := &agentFake{steps: agentSteps(stop), sums: []string{"a"}, expired: true}
+			f.run(t, false, "auth\n", 0)
+			if f.delivers != 0 || f.logins != 1 {
+				t.Errorf("delivers = %d, login incidents = %d; want 0 and 1", f.delivers, f.logins)
+			}
+			f.wantErr(t, "swarm: b1: its login expired (Login expired · Please run /login); only your /login clears it\n")
+		})
 	}
-	f.wantErr(t, "swarm: b1: its login expired (Login expired · Please run /login); only your /login clears it\n")
 }
 
 const (
@@ -391,13 +397,22 @@ func TestAgentTimeout(t *testing.T) {
 	if !slices.Equal(blocked.incidents, []string{"wait-timeout: blocked||activity=none"}) {
 		t.Errorf("incidents = %q; want the wait-timeout", blocked.incidents)
 	}
+	// Settle printed no state, so herdr is asked for one: blocked logs, and working does not.
+	herdr := &agentFake{steps: []agentStep{{status: "", rc: 1, ms: 3600000}}, state: "herdr:blocked"}
+	herdr.run(t, false, "\n", 1)
+	if !slices.Equal(herdr.incidents, []string{"wait-timeout: herdr:blocked||activity=none"}) {
+		t.Errorf("incidents = %q; want the wait-timeout with herdr's state", herdr.incidents)
+	}
 	busy := &agentFake{steps: []agentStep{{status: "", rc: 1, ms: 3600000}}, state: "herdr:working"}
 	busy.run(t, false, "\n", 1)
+	// The pane's own busy, which settle printed, logs none either.
+	pane := &agentFake{steps: []agentStep{{status: "busy", rc: 1, ms: 3600000}}}
+	pane.run(t, false, "busy\n", 1)
 	slice := &agentFake{steps: []agentStep{{status: "blocked", rc: 1, ms: 3600000}}, slice: true}
 	slice.run(t, false, "blocked\n", 1)
 	early := &agentFake{steps: []agentStep{{status: "blocked", rc: 2, ms: 10}}}
 	early.run(t, false, "blocked\n", 2)
-	if len(busy.incidents)+len(slice.incidents)+len(early.incidents) != 0 {
-		t.Errorf("logged %q, %q, %q; want none", busy.incidents, slice.incidents, early.incidents)
+	if len(busy.incidents)+len(pane.incidents)+len(slice.incidents)+len(early.incidents) != 0 {
+		t.Errorf("logged %q, %q, %q, %q; want none", busy.incidents, pane.incidents, slice.incidents, early.incidents)
 	}
 }

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -200,9 +202,29 @@ func TestWaitPrHeldLockEndsAtDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	slow := []string{"SWARM_MERGE_POLL=20", "SWARM_WAIT_PR_RETRY=20"}
+	// The held gh runs in a process group of its own (the gh adapter's), under the gh shim, which
+	// logs to .swarm/gh-calls.tsv once the stub it runs ends. Killing only the stub lets the shim write
+	// while t.TempDir's removal runs, and killing it before wait a is dead lets a go on as well. Cleanups
+	// run last first, so this one, registered before wait a's, kills the whole group once a is reaped.
+	held := 0
+	t.Cleanup(func() {
+		if held == 0 {
+			return
+		}
+		pgid, err := syscall.Getpgid(held)
+		if err != nil {
+			return
+		}
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		for until := time.Now().Add(waitPrTestReapBound); syscall.Kill(-pgid, 0) == nil; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(until) {
+				t.Errorf("the held gh's process group %d still has a process %v after the kill", pgid, waitPrTestReapBound)
+				return
+			}
+		}
+	})
 	_, aout := waitPrTestStart(t, fx, append([]string{"WAITER=a"}, slow...), "--head", waitPrTestHead)
-	held := watchTestPid(t, filepath.Join(fx.root, "held"))
-	t.Cleanup(func() { _ = syscall.Kill(held, syscall.SIGKILL) })
+	held = watchTestPid(t, filepath.Join(fx.root, "held"))
 	locks, _ := filepath.Glob(filepath.Join(fx.proj, ".swarm/poll-cache/*.lock"))
 	if len(locks) == 0 {
 		t.Fatalf("wait a holds no poll cache lock; its output:\n%s", aout.String())
@@ -257,16 +279,19 @@ func TestWaitPrCacheThroughOverlay(t *testing.T) {
 	}
 	reads := func() int { return strings.Count(waitPrTestCalls(t, fx), "check-runs") }
 
+	began := time.Now()
 	first, _ := read(share)
 	if first.RC != 0 || reads() != 1 {
 		t.Fatalf("first read: %+v, %d check-runs reads; want green from one read", first, reads())
 	}
 	second, note := read(share)
+	passed := int(math.Ceil(time.Since(began).Seconds()))
 	if second.RC != 0 || reads() != 1 {
 		t.Errorf("second read: %+v, %d check-runs reads; want green from the first's entry", second, reads())
 	}
-	if note != "0\n" {
-		t.Errorf("second read's age note = %q, want %q", note, "0\n")
+	// The age is in whole seconds, so a slow machine can make it more than 0.
+	if age, err := strconv.Atoi(strings.TrimSuffix(note, "\n")); err != nil || !strings.HasSuffix(note, "\n") || age < 0 || age > passed {
+		t.Errorf("second read's age note = %q, want a whole number of seconds from 0 to %d", note, passed)
 	}
 	if os.Getenv(ghEnvPollCache) != "" || os.Getenv(ghEnvPollSeconds) != "" {
 		t.Errorf("the overlay set the process's environment")

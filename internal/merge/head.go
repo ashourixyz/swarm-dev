@@ -2,7 +2,7 @@ package merge
 
 // The Python ci_gate's head mode: its arm (the Python ci_gate's lines 1091-1100) and head_expected's judging of the
 // expected workflows' runs (:687-699), over checks (reads.go) and headWant (expected.go). head is the
-// mode most callers use: wait-pr, the review agent, the lead's heads pass and CI's board-only gate.
+// mode most callers use: wait-pr, the review agent and the lead's heads pass.
 // The binary's _ci-gate entry runs it.
 
 import (
@@ -36,7 +36,7 @@ const notWaited = "not waited on: "
 // types skip synchronize has no run on sha, a line after that names it: "not run on <short sha>:
 // <path> (its types skip synchronize)". Neither changes the exit. It exits headRed when a line
 // is red, headWaiting when one waits, else 0. The bare `head <owner/repo> <sha>` is the form
-// scripts/board-only.sh runs.
+// gate mode (gate.go) judges in a bounded number of reads.
 func headMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, errors.New(indexOut)

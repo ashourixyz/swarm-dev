@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,29 +39,35 @@ func initProjectDir(t *testing.T) (proj, home string) {
 	return proj, home
 }
 
-// initRun runs entry name with args from dir over the real store, the frame's project proj and its board
-// proj/docs.
+// initRun runs entry name with args from dir over the real store, as the command swarm.sh dispatched, the
+// frame's project proj and its board proj/docs.
 func initRun(t *testing.T, dir, proj, name string, args ...string) result {
 	t.Helper()
 	plugin, err := filepath.Abs("../..")
 	initMust(t, err)
 	t.Chdir(dir)
 	var stdout, stderr bytes.Buffer
-	c := &call{stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, store: store.Files{},
-		frame: readFrame([]string{envHome + "=" + plugin, envProject + "=" + proj, envBoard + "=" + proj + "/docs"})}
+	c := &call{stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, store: store.Files{}, dispatched: true,
+		frame: readFrame([]string{envHome + "=" + plugin, envProject + "=" + proj, envBoard + "=" + proj + "/docs",
+			frameEnvEventsLog + "=" + proj + "/.swarm/events.tsv"})}
 	code := run(entries, append([]string{name}, args...), c)
 	return result{code: code, stdout: stdout.String(), stderr: stderr.String()}
 }
 
 // With CLAUDE_CONFIG_DIR empty, the user's settings are HOME/.claude/settings.json. If the config dir
-// fell back to HOME, the folder of .claude.json, the steps would name HOME/settings.json.
+// fell back to HOME, the folder of .claude.json, the steps would name HOME/settings.json. Claude Code takes
+// autoMode from no project settings file, so if init took the project's for the user's, it would leave out
+// the auto mode step; and if it wrote the settings itself, HOME would not stay empty.
 func TestInitSetsTheProjectUp(t *testing.T) {
 	proj, home := initProjectDir(t)
+	initMust(t, os.Mkdir(proj+"/.claude", 0o755))
+	initMust(t, os.WriteFile(proj+"/.claude/settings.local.json", []byte(`{"autoMode": {"environment": ["Source control: github.com/o"]}}`), 0o644))
 	got := initRun(t, proj, proj, "init")
 	if got.code != 0 || got.stderr != "" {
 		t.Fatalf("init exited %d, stderr %q; want 0 and none", got.code, got.stderr)
 	}
 	for _, want := range []string{"copied docs/Board.base\n", "to permissions.allow in " + home + "/.claude/settings.json.",
+		"Your step: run /auto-mode-setup once in claude,",
 		"Last step: run claude once in " + proj + " "} {
 		if !strings.Contains(got.stdout, want) {
 			t.Errorf("init's output has no %q:\n%s", want, got.stdout)
@@ -68,6 +75,31 @@ func TestInitSetsTheProjectUp(t *testing.T) {
 	}
 	if info, err := os.Stat(filepath.Join(proj, ".git/hooks/pre-commit")); err != nil || info.Mode().Perm()&0o100 == 0 {
 		t.Errorf("init's hook is %v (%v), want an executable file", info, err)
+	}
+	if left, err := os.ReadDir(home); err != nil || len(left) != 0 {
+		t.Errorf("init left %v in HOME (%v), want nothing", left, err)
+	}
+}
+
+// With the merge rule and autoMode.environment both in the user's settings, init asks for neither again. If
+// it printed a step anyway, a set-up user would redo it on each run; if init stopped logging its events.tsv
+// line, the swarm's records would miss the run. Either way this goes red.
+func TestInitWithTheRuleAndAutoModeSet(t *testing.T) {
+	proj, home := initProjectDir(t)
+	initMust(t, os.Mkdir(home+"/.claude", 0o755))
+	initMust(t, os.WriteFile(home+"/.claude/settings.json",
+		[]byte(`{"permissions": {"allow": ["Bash(swarm.sh merge *)"]}, "autoMode": {"environment": ["Source control: github.com/o"]}}`), 0o644))
+	got := initRun(t, proj, proj, initEntry)
+	if got.code != 0 || got.stderr != "" || !strings.Contains(got.stdout, "\nLast step: run claude once in ") {
+		t.Fatalf("init = %+v, want exit 0 and the trust step", got)
+	}
+	for _, step := range []string{"permissions.allow", "auto-mode"} {
+		if strings.Contains(strings.ToLower(got.stdout), step) {
+			t.Errorf("init prints a step that names %s:\n%s", step, got.stdout)
+		}
+	}
+	if lines, want := mainLoggedLines(t, proj), []string{"init|-|ok"}; !slices.Equal(lines, want) {
+		t.Errorf("init logged %q, want %q", lines, want)
 	}
 }
 

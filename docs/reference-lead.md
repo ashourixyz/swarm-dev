@@ -942,7 +942,7 @@ one that costs money (with `merge_costs` off), or one whose merge `held:` it for
 check by hand, goes to the lead, so its note does get a line.
 So under `merge = agent` each refused merge of a passed PR reaches the lead within one poll, while its conductor runs.
 A refusal the agent sends as a stop note (a head not green twice, a moved head, a base merged in red or conflicting, a PR not marked ready) gives its `stopped:` line on the first poll past the grace.
-A `held:` one (money, a protected path, a protected-path check that could not read the files or run, dropped base lines) gives its `merge:` line on the first poll, and `tests/wait_lead_refused_test.sh` holds each.
+A `held:` one (money, a protected path, a protected-path check that could not read the files or run, dropped base lines) gives its `merge:` line on the first poll, and `TestMovedLeadQueueLines` in `cmd/swarm/moved_lead_queue_lines_test.go` holds each.
 A refusal that ends `run merge --head <sha> <PR URL> again`, an `unconfirmed` merge, or a base red or timed out after the merge may also give a `note:` line for the same PR, from the conductor's note (below).
 The `stopped:` or `merge:` line is the review agent's account and the `note:` line is the conductor's, so the lead acts on the refusal once.
 `review-agent` removes the note when it starts a new agent, so the line goes

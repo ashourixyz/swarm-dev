@@ -110,6 +110,15 @@ func (f *tabsFake) write(t *testing.T, rel, text string) {
 	}
 }
 
+// cutOnStray has herdr list agents, one of them under the cut of a long name on w:p99, a pane of tab ce
+// in no record, and puts that name's story on the board.
+func (f *tabsFake) cutOnStray(t *testing.T, agents string) {
+	t.Helper()
+	f.panes = `{"result":{"panes":[{"pane_id":"w:p99","tab_id":"w:t7"}]}}`
+	f.agents = agents
+	f.write(t, "docs/stories/"+tabsTestLong+"-one.md", "x\n")
+}
+
 // record is the tab record rel's text, or "gone".
 func (f *tabsFake) record(rel string) string {
 	b, err := os.ReadFile(f.dir + "/.swarm/state/" + rel)
@@ -283,6 +292,23 @@ func TestCloseTabLiveReasons(t *testing.T) {
 			f.write(t, "docs/stories/"+tabsTestLong+"-one.md", "x\n")
 			f.write(t, "docs/stories/"+tabsTestLong+"-two.md", "x\n")
 		}, keptLine(tabsTestLong, tabsWhyNoStory)},
+		{"its story not found: a cut name a story and a brief hold", func(f *tabsFake) {
+			f.cutOnStray(t, long)
+			f.write(t, ".swarm/briefs/"+tabsTestLong+"-two.md", "x\n")
+		}, keptLine(tabsTestLong, tabsWhyNoStory)},
+		{"its story not found: a cut name one brief holds and no story", func(f *tabsFake) {
+			f.cutOnStray(t, long)
+			f.write(t, ".swarm/briefs/"+tabsTestLong+"-one.md", "x\n")
+			panesNoErr(t, os.Remove(f.dir+"/docs/stories/"+tabsTestLong+"-one.md"))
+		}, keptLine(tabsTestLong, tabsWhyNoStory)},
+		{"its story not found: a story holds the cut name, and a tab record named brief-e9 another", func(f *tabsFake) {
+			f.cutOnStray(t, long)
+			f.write(t, ".swarm/state/brief-e9", "w:p10 "+tabsTestLong+"-two\n")
+		}, keptLine(tabsTestLong, tabsWhyNoStory)},
+		{"a brief copy among the tab records holds no name, so the cut is its one story's: the tab closes", func(f *tabsFake) {
+			f.cutOnStray(t, long)
+			f.write(t, ".swarm/state/brief-x.md", "w:p10 "+tabsTestLong+"-two\n")
+		}, ""},
 		{"a cut name for one story, its PR open, kept under the story's name", func(f *tabsFake) {
 			f.panes = `{"result":{"panes":[{"pane_id":"w:p99","tab_id":"w:t7"}]}}`
 			f.agents = long
@@ -321,6 +347,24 @@ func TestCloseTabLiveReasons(t *testing.T) {
 			tabsNe(t, "gone", f.record("ce"), "and its record stays")
 		})
 	}
+}
+
+// If CloseTabs decided a tab on lists read before it read the tab's id, an agent that starts in the tab
+// in between would be closed with it: this goes red. The late agent, working, keeps tab ce.
+func TestCloseTabsKeepsALateStart(t *testing.T) {
+	f := newTabsFake(t)
+	d := f.deps()
+	ids := d.TabIDs
+	d.TabIDs = func(rec string) ([]string, error) {
+		f.panes = `{"result":{"panes":[{"pane_id":"w:p90","tab_id":"w:t7"},{"pane_id":"w:p91","tab_id":"w:t7"},{"pane_id":"w:p93","tab_id":"w:t7"}]}}`
+		f.agents = tabsAgents(tabsAgent{tabsTestOwn, "idle", "conduct-ce"}, tabsAgent{tabsTestPane, "idle", "cb1"}, tabsAgent{"w:p93", "working", "worker"})
+		return ids(rec)
+	}
+	d.PaneList = func() ([]byte, error) { return []byte(f.panes), nil }
+	d.AgentList = func() ([]byte, error) { return []byte(f.agents), nil }
+	NewLists(d).CloseTabs("ce", tabsTestOwn, false)
+	tabsEq(t, keptLine("worker", "working"), f.out.String())
+	tabsEmpty(t, f.closed, "a tab an agent has just started in is not closed")
 }
 
 // A kept agent that is this project's is put in the record with its herdr name, "-" given as none;

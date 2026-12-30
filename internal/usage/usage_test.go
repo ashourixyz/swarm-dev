@@ -89,7 +89,7 @@ const (
 	theNow     = "2026-11-14T12:00:00Z"
 )
 
-// logs is the fixed-clock logs tests/usage_estimate_test.sh once ran usage_estimate.py over: a turn
+// logs is the fixed-clock logs the estimate's bash test once ran usage_estimate.py over: a turn
 // before the week, a turn logged on two lines, a line with no usage, and turns before and after the
 // reading, one set in a subagent's log.
 func logs() *memStore {
@@ -243,6 +243,28 @@ func TestWarnLine(t *testing.T) {
 	}
 	if w := warnAt(t, newMem(), nil, 61, theNow); w != (Warned{}) {
 		t.Errorf("a share under the percent printed %+v", w)
+	}
+}
+
+// A line printed uncalibrated holds the week a reading then gives, though the reading moves the week's start
+// from Monday to its reset less a week. If usage-warned were weighed against anything but the week that
+// holds now, the lead would hear twice in one week, or, for a line printed before that week began, not at all.
+func TestWarnUncalibratedThenCalibrated(t *testing.T) {
+	m := logs()
+	if w := warnAt(t, m, nil, 3, theNow); !strings.Contains(w.Line, " of the week from 2026-11-09 ") || !strings.Contains(w.Line, "(uncalibrated, ") {
+		t.Fatalf("with no reading Warn printed %q, want Monday's uncalibrated line", w.Line)
+	}
+	m.rename(t, state+"/usage-pending", state+"/usage-warned")
+	r, _ := reading(t, m, theReading)
+	if w := warnAt(t, m, r, 3, "2026-11-14T13:00:00Z"); w != (Warned{}) {
+		t.Errorf("a reading added after the week's line gave %+v, want nothing", w)
+	}
+	// Printed in Monday's week, an hour before the reading's week starts at 2026-11-10 09:00 UTC.
+	if err := m.WriteLine(state+"/usage-warned", floatRepr(at(t, "2026-11-10T08:00:00Z"))); err != nil {
+		t.Fatal(err)
+	}
+	if w := warnAt(t, m, r, 3, "2026-11-14T13:00:00Z"); !strings.Contains(w.Line, " of the week from 2026-11-10 ") {
+		t.Errorf("a line printed in an earlier week left %+v, want this week's line", w)
 	}
 }
 

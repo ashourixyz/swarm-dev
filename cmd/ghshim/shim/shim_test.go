@@ -34,7 +34,8 @@ type ghShimTestThrough struct {
 
 func (g *ghShimTestThrough) Through(_ string, args []string, files iface.GhFiles) (iface.GhExit, error) {
 	env := []string{}
-	for _, name := range append([]string{ghShimDepth}, ghShimAgentVars...) {
+	// The names are written out, so one dropped from ghShimAgentVars shows here.
+	for _, name := range []string{ghShimDepth, "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT"} {
 		if v, ok := os.LookupEnv(name); ok {
 			env = append(env, name+"="+v)
 		}
@@ -115,6 +116,7 @@ func TestGhShimPlain(t *testing.T) {
 	d, g, root := ghShimTestSetup(t)
 	g.plain, g.exit = "answer\n", 3
 	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
 	t.Setenv("AI_AGENT", "claude")
 	t.Setenv(ghShimDepth, "2")
 	t.Setenv(agentenv.SwarmGhCaller, "b1")
@@ -125,6 +127,20 @@ func TestGhShimPlain(t *testing.T) {
 	want := []ghShimTestRun{{"pr view 12", ghShimDepth + "=3", true}}
 	if out != "answer\n" || strings.Join(lines, "|") != "b1\t-\tpr view\tgraphql\t-\t3" || len(g.runs) != 1 || g.runs[0] != want[0] {
 		t.Errorf("out %q, log %q, runs %+v; want answer, b1's pr view line with 3, %+v", out, lines, g.runs, want)
+	}
+}
+
+// If a log that cannot be written, or trimmed, failed the call or said so, this would fail.
+func TestGhShimUnwritableLog(t *testing.T) {
+	d, g, root := ghShimTestSetup(t)
+	g.plain = "answer\n"
+	d.chance = func(int, uint64) bool { return true }
+	t.Setenv(agentenv.SwarmGhLog, filepath.Join(root, "no", "such", "folder", "log"))
+	code := ghShim(d, "/no/such/shim", []string{"auth", "status"})
+	out, _ := ghShimTestRead(t, d.files.Stdout, root)
+	stderr, _ := ghShimTestRead(t, d.files.Stderr, root)
+	if code != 0 || out != "answer\n" || stderr != "" || len(g.runs) != 1 {
+		t.Errorf("exit %d, out %q, stderr %q, gh runs %d; want 0, gh's answer, nothing, 1", code, out, stderr, len(g.runs))
 	}
 }
 

@@ -19,3 +19,8 @@ label_no_hash	0	w1\tapp · e1\t/w/b/app\t0\nw2\tweb · e1\t/w/c/web\t1\n	0	app	0
 no_workspaces_key	1		1		0	app	1	conduct: herdr gave no workspace or pane list, so the workspace for e1 could not be found\n	workspace list\npane list\n
 no_panes_key	1		1		0	app	1	conduct: herdr gave no workspace or pane list, so the workspace for e1 could not be found\n	workspace list\npane list\n
 error_answer	1		1		0	app	1	conduct: herdr gave no workspace or pane list, so the workspace for e1 could not be found\n	workspace list\npane list\n
+# From wt_folder_project on, the rows are the cases of the bash test of workspace labels, not the recorder's.
+wt_folder_project	0	w1\tshop · q\t/w/repo-wt/shop\t0\n	0	shop	0	shop	0	w1\tshop · q\t\n	workspace list\npane list\n
+builders_only	0	w1\tapp · y2\t/w/b/app\t0\n	0	app	0	app	0	w1\tapp · y2\t\n	workspace list\npane list\n
+own_hashed_label	0	w1\tapp-45c5e8 · e1\t/w/b/app\t0\n	0	app	0	app	0	w1\tapp-45c5e8 · e1\t\n	workspace list\npane list\n
+plain_beside_hashed	0	w1\tapp · x\t/w/a/app\t0\nw2\tapp-45c5e8 · x\t/w/b/app\t1\n	0	app	0	app	0	w9\tapp · y\tw9:t0\n	workspace list\npane list\nworkspace create --label app · y --cwd /w/a/app --no-focus\n

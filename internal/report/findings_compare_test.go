@@ -58,7 +58,7 @@ var logFindingRows = rows(
 	"cr-test\to/r#31\ta b \tfixed\tunknown",
 ) + day + "\tk\to/r#98\tno newline\tdeclined\tcodex\tnit\t2\tthe builder says so"
 
-// recurringRows are tests/recurring_kinds_test.sh's fixed rows: 4-column rows, 6-column fixed,
+// recurringRows are the rows of every shape the recurring block reads: 4-column rows, 6-column fixed,
 // escaped and declined ones, the wide and wide-bogus rows of 4, 6 and 7 fields, and a bad byte.
 var recurringRows = rows(
 	"vacuous-test\to/r#1\t29 days old: inside the window",
