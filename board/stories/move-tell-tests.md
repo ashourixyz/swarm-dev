@@ -4,7 +4,7 @@ status: ready
 port: true
 epic: port-leftovers
 depends_on: []
-touches: [tests/tell_note_test.sh, tests/tell_queue_reach_test.sh, tests/tell_blocked_test.sh, tests/nudge_idle_test.sh, tests/conductor_wakes_test.sh, cmd/swarm/moved_tell_test.go, scripts/test-map.tsv:tell tests, scripts/test.sh:tell tests]
+touches: [tests/tell_note_test.sh, tests/tell_queue_reach_test.sh, tests/tell_blocked_test.sh, tests/nudge_idle_test.sh, tests/conductor_wakes_test.sh, tests/flow_tell_refusals_test.sh, tests/tell_queue_fixture.sh, tests/tell_queue_test.sh, cmd/swarm/moved_tell_test.go, scripts/test-map.tsv:tell tests, scripts/test.sh:tell tests]
 estimate_lines: 458
 easy: false
 ---

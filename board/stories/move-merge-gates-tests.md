@@ -4,7 +4,7 @@ status: ready
 port: true
 epic: port-leftovers
 depends_on: []
-touches: [tests/merge_rules_gates_test.sh, tests/merge_protected_hold_test.sh, tests/merge_release_queue_test.sh, tests/merge_graphql_reads_test.sh, tests/protected_hold_queue_test.sh, cmd/swarm/moved_merge_gates_test.go, scripts/test-map.tsv:merge-gates tests, scripts/test.sh:merge-gates tests]
+touches: [tests/merge_rules_gates_test.sh, tests/merge_protected_hold_test.sh, tests/merge_release_queue_test.sh, tests/merge_graphql_reads_test.sh, tests/protected_hold_queue_test.sh, tests/merge_protected_setting_test.sh, tests/merge_rules_test.sh, tests/merge_test.sh, tests/select_tests_test.sh, cmd/swarm/moved_merge_gates_test.go, scripts/test-map.tsv:merge-gates tests, scripts/test.sh:merge-gates tests]
 estimate_lines: 435
 easy: false
 ---
