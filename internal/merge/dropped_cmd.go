@@ -2,8 +2,7 @@ package merge
 
 // dropped_cmd.go is dropped_lines and merged_parent (bin/lib/merge.sh), rule for rule: the dropped-lines
 // command's reads around the check, from its arguments to its lines and exit. The binary's dropped-lines
-// command (cmd/swarm/dropped_cmd.go) runs it, and its _dropped-hold entry (cmd/swarm/dropped_hold.go)
-// runs it for merge's hold.
+// command (cmd/swarm/dropped_cmd.go) runs it, and so does merge's hold.
 
 import (
 	"context"

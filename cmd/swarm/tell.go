@@ -3,7 +3,7 @@ package main
 // The tell and _tell entries: swarm.sh tell, and the _tell form its tests run, through internal/tell,
 // its Deps filled from the packages that port each of its rules (internal/tells, tellqueue,
 // telldeliver, tellrounds, notes) and, for the rules still in bash, tell-arms' arms through the bridge.
-// _conductor-note (conductor_note.go) and reconcile's restack (reconcile_arms.go) run the same tell in
+// reconcile's restack (reconcile_arms.go) run the same tell in
 // their own process.
 
 import (

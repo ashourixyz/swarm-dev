@@ -29,9 +29,9 @@ concurrency:
 jobs:
   # One job, not a Linux job and a macOS job under one name: GitHub counts a skipped job as passed, so a
   # skipped twin would report macos-tests green on the merge group whatever the macOS run did.
-  # cmd/swarm's tests are split over three of these jobs (scripts/go-shard.sh), as the account runs only a few
-  # macOS jobs at once. Shard 1 also runs every other package's tests and shard 2 the bash subset, so each
-  # runs once. macos-tests below, the required check, is green only when all three are.
+  # cmd/swarm's tests are split over three of these jobs (shardRun in cmd/swarm/shard_test.go), as
+  # the account runs only a few macOS jobs at once. Shard 1 also runs every other package's tests and shard 2
+  # the bash subset, so each runs once. macos-tests below, the required check, is green only when all three are.
   macos-shard:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-15' }} # macos-15 is arm64
     strategy:
@@ -44,7 +44,6 @@ jobs:
       statuses: read   # and its commit statuses
     env:
       # The bash tests this job runs, kept small: the full suite runs on Linux in ci.yml.
-      #   tests/build_test.sh          scripts/build.sh, the release contract, on BSD tools (shasum -a 256 -c)
       #   tests/test_helpers_test.sh   the prelude every test sources, and its process-group cleanup
       #   tests/env_allowlist_test.sh  the environment an agent starts with (AGENT_ENV in internal/agentenv/lists.txt)
       #   tests/binary_find_test.sh    binary_find (bin/binary.sh), which finds the swarm binary
@@ -55,7 +54,7 @@ jobs:
       #   tests/binary_fetch_test.sh   the whole fetch of an installed copy's binary: traps and rename under bash 3.2
       #   tests/binary_quarantine_test.sh  macOS's quarantine mark, set by a real xattr -w, stops the call
       #   tests/update_test.sh         update's plugin ID from the copy's path, and its read of installed_plugins.json
-      SUBSET: tests/build_test.sh tests/test_helpers_test.sh tests/env_allowlist_test.sh tests/binary_find_test.sh tests/binary_dispatch_test.sh tests/binary_build_test.sh tests/binary_download_test.sh tests/binary_source_test.sh tests/binary_fetch_test.sh tests/binary_quarantine_test.sh tests/update_test.sh
+      SUBSET: tests/test_helpers_test.sh tests/env_allowlist_test.sh tests/binary_find_test.sh tests/binary_dispatch_test.sh tests/binary_build_test.sh tests/binary_download_test.sh tests/binary_source_test.sh tests/binary_fetch_test.sh tests/binary_quarantine_test.sh tests/update_test.sh
     steps:
       - name: Leave the macOS run to the merge queue
         if: github.event_name == 'pull_request'
@@ -99,22 +98,17 @@ jobs:
       # Linux on every PR and in the queue, and main runs them here after each merge, so a difference on
       # macOS or bash 3.2 still turns main red. tests/workflow_triggers_test.sh holds the TestMoved prefix to those files.
       # -timeout: go test ends a package at 10 minutes by default, and cmd/swarm passed that on main.
+      # -count=1: go test's cache does not see GO_TEST_SHARD, so it could pass on another shard's result.
       - name: Run this shard of cmd/swarm's tests (the merge queue skips TestBashCompare and TestMoved)
         if: github.event_name == 'merge_group' && steps.gate.outputs.board_only != 'true'
         env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        # The pattern is set on its own line, so a selector that fails stops the step, not runs every test.
-        run: |
-          pattern="$(scripts/go-shard.sh "${SHARD}")"
-          go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' -run "${pattern}" ./cmd/swarm
+          GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: go test -count=1 -timeout 30m -skip '^(TestBashCompare$|TestMoved)' ./cmd/swarm
       - name: Run this shard of cmd/swarm's tests
         if: github.event_name == 'push' && steps.gate.outputs.board_only != 'true'
         env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        # The pattern is set on its own line, so a selector that fails stops the step, not runs every test.
-        run: |
-          pattern="$(scripts/go-shard.sh "${SHARD}")"
-          go test -timeout 30m -run "${pattern}" ./cmd/swarm
+          GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: go test -count=1 -timeout 30m ./cmd/swarm
       - name: Run the Go tests of every other package (the merge queue skips TestBashCompare and TestMoved)
         if: github.event_name == 'merge_group' && matrix.shard == 1 && steps.gate.outputs.board_only != 'true'
         run: go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' $(go list ./... | grep -v '/cmd/swarm$')

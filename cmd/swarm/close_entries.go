@@ -9,7 +9,6 @@ import "github.com/redscaresu/swarm-dev/internal/closeagent"
 func init() {
 	register(closeCommand, entry{needsFrame: true, run: func(c *call) int { return runClose(c, closeEntriesPanes(c), newCloseBuilds(c)) }})
 	register(closeAgentName, entry{needsFrame: true, run: func(c *call) int { return runCloseAgent(c, closeEntriesPanes(c), newCloseBuilds(c)) }})
-	register(closeBuildName, entry{needsFrame: true, run: runClearBuild})
 	register("_shut-agent", entry{needsFrame: true, run: runShutAgent})
 	register("_close-pane", entry{needsFrame: true, run: runClosePane})
 	register("_pane-closed", entry{needsFrame: true, run: runPaneClosed})
