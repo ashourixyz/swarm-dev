@@ -7,7 +7,7 @@
 
 # usage_same <arg> — swarm.sh <arg> prints what this tree's swarm.sh prints with no command: `the usage`
 # when it does, else what it printed; its stderr and exit code are the command's. fx_usage holds the text
-# itself, so an allow entry for a usage line stays on that one fixture.
+# itself, so a changed usage line shows on that one fixture.
 usage_same() {
   diff_empty_project
   # shellcheck disable=SC2016 # expanded by the bash it starts

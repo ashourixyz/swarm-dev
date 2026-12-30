@@ -27,8 +27,8 @@ const outcomesRowsFailed = 1
 const outcomesRowsModelVar = "SWARM_ESCALATE_MODEL"
 
 func init() {
-	// Nothing in bin/ runs it since outcomes moved to Go, which reads the rows in-process; its body
-	// fixture (tests/diff_fixtures_outcomes_rows.sh) still checks internal/outcomesrows' starts.
+	// Nothing in bin/ runs it since outcomes moved to Go, which reads the rows in-process; only its
+	// tests do.
 	register("_outcomes-rows", entry{needsFrame: true, run: outcomesRowsEntry})
 }
 

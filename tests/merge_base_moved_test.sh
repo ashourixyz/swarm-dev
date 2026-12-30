@@ -205,7 +205,7 @@ done
 # (merge.OnBoard), as bash's on_board_paths is gone.
 
 # --- A conflict GitHub will not merge in (its update-branch answers 422 at the head), on a real origin:
-# merge_fixture.sh's union_rig, which the union fixtures (diff_fixtures_merge_union.sh) share.
+# merge_fixture.sh's union_rig.
 union_rig
 # kept <name> <head> <why> — the conflict went to the builder as before: today's refusal, a not resolved:
 # line naming <why> before it, origin's story/s still <head>, and no fetched ref left in the clone.
@@ -275,5 +275,42 @@ is "dropped-lines, merge's own resolution: scanned, and main's dropped row found
   "${rc}|$(grep -qxF "${D:0:7} ${LIST}: SWARM_M1bin/m1.sh" "${ROOT}/out" && echo yes)"
 dropped ""
 is "dropped-lines, GitHub's merge of the base: skipped" "0|" "${rc}|$(cat "${ROOT}/out")"
+
+# --- The same conflicts with a merge queue on main, where GitHub reads PR 7 as DIRTY and will not queue it.
+# uq_read <state> <head> <fields> — one graphql read of PR 7, with <fields>.
+uq_read() { printf '{"data":{"repository":{"pullRequest":{"id":"PR_7","state":"%s","headRefOid":"%s",%s}}}}\n' "$1" "$2" "$3"; }   # vacuous-test: ok, a printf format
+# uq_case <head> <fields> — pr_case with a merge queue, whose first read of PR 7 has <fields>. A push to
+# story/s then gives the next two reads at the pushed commit: in the queue, then merged at ${M}.
+uq_case() {
+  local none='"timelineItems":{"nodes":[]}'
+  pr_case "$1"
+  echo '{"data":{"repository":{"mergeQueue":{"id":"MQ_1"}}}}' > "${FX}/mq"
+  uq_read OPEN "$1" "$2" > "${FX}/queue.1"
+  uq_read OPEN PUSHED "\"isInMergeQueue\":true,\"mergeQueueEntry\":{\"state\":\"QUEUED\",\"headCommit\":null},${none}" > "${FX}/pushed.queue.2"
+  uq_read MERGED PUSHED "\"isInMergeQueue\":false,\"mergeQueueEntry\":null,\"mergeCommit\":{\"oid\":\"${M}\"},${none}" > "${FX}/pushed.queue.3"
+}
+# shellcheck disable=SC2016 # the hook's own names
+echo '[ ! -e "${FX}/pushed.queue.2" ] || for n in 2 3; do sed "s/PUSHED/$(git rev-parse refs/heads/story/s)/" "${FX}/pushed.queue.${n}" > "${FX}/queue.${n}"; done' >> "${OR}/hooks/post-receive"
+
+# Only ${LIST} conflicts: merge resolves it as above, asks GitHub for no merge of main, and enqueues the
+# resolved head, which the queue merges.
+uq_case "${P1}" '"isInMergeQueue":false,"autoMergeRequest":{"enabledAt":"x"},"mergeStateStatus":"DIRTY","mergeQueueEntry":null,"timelineItems":{"nodes":[]}'
+merge "${URL}"; NEW="$(git -C "${OR}" rev-parse story/s)"
+is "a queue, list rows on both sides: exits 0" 0 "${rc}"
+is "a queue, list rows on both sides: the merge's parents are the PR's head, then main" "${P1} ${M1}" "$(git -C "${OR}" rev-list --parents -n 1 "${NEW}" | cut -d' ' -f2-)"
+check "a queue, list rows on both sides: says what it resolved" said "resolved: ${URL}'s conflict with main was only in ${LIST}, where both sides only added lines"
+check "a queue, list rows on both sides: the queue merged the resolved head" said "merged: #7 through the merge queue (head ${NEW:0:7}, merge commit ${M:0:7})"
+is "a queue, list rows on both sides: enqueued pinned to the resolved head, with no request to GitHub to merge main in" "yes|0" \
+  "$(grep -qF -- "pr merge 7 --repo o/r --auto --match-head-commit ${NEW}" "${ROOT}/gh.log" && echo yes)|$(grep -c '/update-branch' "${ROOT}/gh.log")"
+
+# The queue drops the PR for a conflict (a removal dated far ahead, so since any enqueue) that bin/y.sh is
+# in too: not resolved, nothing signed or pushed, and merge refuses with the dequeue's line.
+uq_case "${P3}" '"isInMergeQueue":false,"mergeStateStatus":"DIRTY","mergeQueueEntry":null,"timelineItems":{"nodes":[{"reason":"merge_conflict","createdAt":"2099-01-01T00:00:00Z"}]}'
+merge "${URL}"
+is "a queue, bin/y.sh conflicts too: exits 1" 1 "${rc}"
+check "a queue, bin/y.sh conflicts too: says why merge did not resolve it" said \
+  "not resolved: ${URL}'s conflict with main: bin/y.sh conflicts too, and it is not one of the append-only list files"
+check "a queue, bin/y.sh conflicts too: refuses with the dequeue" said "dequeued (merge_conflict): no red check on the head ${P3:0:7}"
+is "a queue, bin/y.sh conflicts too: nothing was signed or pushed" "${P3}|" "$(git -C "${OR}" rev-parse story/s)|$(cat "${SIGN}/log" 2>/dev/null)"
 
 finish "merge base-moved"

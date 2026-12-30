@@ -189,8 +189,7 @@ release-held: v1.3.0, open epics: e1, patches only'
 # and rm. The project is fx_stage_next_patch's, pushed, and its gh stub names the own repo and lists
 # the merged PRs, so release-stage reaches its patch branch and asks the patch gate. Its stdout and
 # stderr are dropped, and it exits 1 when a form fails or prints another answer. A tree with no
-# cmd/swarm/reader_stage.go runs nothing, so it makes none of the gh calls: the story's allow entry
-# (scripts/allow/stage-2/release-stage-switch.md) names them.
+# cmd/swarm/reader_stage.go runs nothing, so it makes none of the gh calls.
 fx_reader_stage_body() {
   local p
   diff_gate_next_project; rs_stage; rs_fix

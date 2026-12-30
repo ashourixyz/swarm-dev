@@ -177,9 +177,9 @@ diff_ci_gate_bin() {
 # case files, on the tree's binary as SWARMDEV_BIN, with --share <i>/6, so each part runs a sixth of the
 # case files, well inside diff_run.sh's time limit, and the six run them all. Each case's gh is the
 # runner's own stub, so a run makes no call through diff_run.sh's shims and FX_CALLS names none. A base
-# tree whose binary has no poll mode fails poll.cases, in part 5: scripts/allow/stage-2/ci-gate-switch.md
-# names that difference. The runner runs from this checkout's tests/ by a relative path, so a copy that
-# holds no runner (tests/diff_run_test.sh's) fails the same way, in the same words, on both trees.
+# tree whose binary has no poll mode fails poll.cases, in part 5. The runner runs from this
+# checkout's tests/ by a relative path, so a copy that holds no runner (tests/diff_run_test.sh's) fails the same
+# way, in the same words, on both trees.
 diff_ci_gate_cases() {
   FX_ENV=("SWARMDEV_BIN=$(diff_ci_gate_bin)")
   FX_CWD="${HERE}"
