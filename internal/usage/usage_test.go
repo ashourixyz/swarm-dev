@@ -246,6 +246,28 @@ func TestWarnLine(t *testing.T) {
 	}
 }
 
+// A line printed uncalibrated holds the week a reading then gives, though the reading moves the week's start
+// from Monday to its reset less a week. If usage-warned were weighed against anything but the week that
+// holds now, the lead would hear twice in one week, or, for a line printed before that week began, not at all.
+func TestWarnUncalibratedThenCalibrated(t *testing.T) {
+	m := logs()
+	if w := warnAt(t, m, nil, 3, theNow); !strings.Contains(w.Line, " of the week from 2026-11-09 ") || !strings.Contains(w.Line, "(uncalibrated, ") {
+		t.Fatalf("with no reading Warn printed %q, want Monday's uncalibrated line", w.Line)
+	}
+	m.rename(t, state+"/usage-pending", state+"/usage-warned")
+	r, _ := reading(t, m, theReading)
+	if w := warnAt(t, m, r, 3, "2026-11-14T13:00:00Z"); w != (Warned{}) {
+		t.Errorf("a reading added after the week's line gave %+v, want nothing", w)
+	}
+	// Printed in Monday's week, an hour before the reading's week starts at 2026-11-10 09:00 UTC.
+	if err := m.WriteLine(state+"/usage-warned", floatRepr(at(t, "2026-11-10T08:00:00Z"))); err != nil {
+		t.Fatal(err)
+	}
+	if w := warnAt(t, m, r, 3, "2026-11-14T13:00:00Z"); !strings.Contains(w.Line, " of the week from 2026-11-10 ") {
+		t.Errorf("a line printed in an earlier week left %+v, want this week's line", w)
+	}
+}
+
 // A malformed reading warns only on a read of the logs: once per --every, and not at all once the
 // week's line has printed. Ignoring the gap, or usage-warned, warns on every poll.
 func TestWarnHolds(t *testing.T) {

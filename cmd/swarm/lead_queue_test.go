@@ -3,7 +3,7 @@ package main
 // These tests check the wiring of _lead-queue: its arguments, the holds read, and
 // the wrappers' own checks it runs before each producer. The order and the failure rule of each
 // producer are internal/leadagents' Queue, whose tests replay what bash printed, and
-// tests/wait_lead_agents_test.sh drives a failed entry.
+// TestMovedLeadQueueLines (moved_lead_queue_lines_test.go) drives a failed entry through a poll.
 
 import (
 	"os"
