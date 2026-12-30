@@ -19,9 +19,8 @@ hooks:
 # against a 5 s bound.
 TESTS ?= tests/*_test.sh
 SERIAL ?= tests/sleep_scale_test.sh
-# SLOW: the files that start first, each on a CI shard of its own: merge_test, two files
-# split from merge_test's cases (merge_rules, merge_rules_own_release; all on
-# tests/merge_fixture.sh), and the files named below.
+# SLOW: the files that start first, each on a CI shard of its own: merge_rules and
+# merge_rules_own_release, both on tests/merge_fixture.sh, and the files named below.
 # CI's SHARD=i/N split gives each SLOW and SERIAL file a shard of its own, so ci.yml's shard count is
 # at least the two lists' length (tests/test_shard_test.sh), and a SLOW file has three times the
 # TEST_FILE_TIMEOUT. A file joins SLOW when the shard it shares runs longer than the
