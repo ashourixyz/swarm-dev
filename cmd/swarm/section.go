@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	// flow and retro run their sections inside the binary (_flow-sections, _retro-sections), so no
+	// flow and retro run their sections inside the binary (_flow-sections, retro), so no
 	// runner starts it now: tests/diff_fixtures_flow_body.sh's flow_body runs one flow section alone
 	// through it. It needs no frame.
 	register("_section", entry{run: runSection})

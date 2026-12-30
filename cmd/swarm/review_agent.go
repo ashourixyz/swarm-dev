@@ -47,7 +47,7 @@ const (
 	reviewAgentRecheckVar = "SWARM_RECHECK_CI_SECONDS"
 	reviewAgentNoHerdr    = "not running inside a herdr pane (HERDR_ENV != 1)"
 	reviewAgentDoneWhen   = "Done when"
-	reviewAgentUnknown    = "unknown" // read_state's word when _read-state fails
+	reviewAgentUnknown    = "unknown" // read_state's word when the read fails
 	reviewAgentCIHead     = "head"    // ci_gate's mode --recheck runs
 )
 

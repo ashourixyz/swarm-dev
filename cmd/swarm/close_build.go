@@ -1,8 +1,8 @@
 package main
 
-// This file holds newCloseBuilds, closeagent.Builds over the adapters and the frame, and the
-// _clear-build form (runClearBuild), which reconcile runs in process.
-// close_entries.go registers it, and passes newCloseBuilds to the close entries.
+// This file holds newCloseBuilds, closeagent.Builds over the adapters and the frame, and
+// runClearBuild, which reconcile runs in process.
+// close_entries.go passes newCloseBuilds to the close entries.
 
 import (
 	"fmt"
@@ -22,7 +22,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/unpushed"
 )
 
-// The _clear-build form, the key Resolve reads the story's repo by, and the lines they print.
+// The name runClearBuild's errors print, the key Resolve reads the story's repo by, and the lines they print.
 const (
 	closeBuildName       = "_clear-build"
 	closeBuildArgs       = 3 // <slug> <why> <prs>
@@ -122,7 +122,7 @@ func closeBuildResolve(c *call, slug string) (src, wt string, err error) {
 	return src, boardstate.WorktreeFor(src, slug), nil
 }
 
-// runClearBuild is `_clear-build <slug> <why> <prs>`, clear_build for a merged or closed PR's build: Resolve,
+// runClearBuild takes <slug> <why> <prs>: clear_build for a merged or closed PR's build: Resolve,
 // then Clear with no --drop. A repo that is not found prints clear_build's nothing cleared line and
 // exits 0, as clear_build returned 0. A board-state write that fails dies with its die text, after the
 // step's own error (stateCause), and exits 1. Any other number of arguments exits exitUsage.

@@ -2,7 +2,7 @@ package merge
 
 // droppedend.go is the rest of dropped_hold (bin/lib/merge.sh) once DroppedHold has decided, rule for
 // rule: the refusal each outcome gives merge, and its hold kind. The bash read DroppedHold's answer
-// back from the _dropped-hold entry, its line breaks made spaces; DroppedHoldEnd takes the outcome so.
+// back from a binary entry, its line breaks made spaces; DroppedHoldEnd takes the outcome so.
 
 import "time"
 

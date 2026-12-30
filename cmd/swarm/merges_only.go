@@ -1,8 +1,7 @@
 package main
 
-// merges_only.go is the _base-merges-only entry: bash's base_merges_only (bin/lib/merge.sh), which
-// merge_pr.s head check runs, is one binary_run line of it, and review --head runs it in process
-// (cmd/swarm/review.go), so internal/merge.s MergesOnly is the one copy of its rules.
+// merges_only.go is the wiring of the merges-only compare: merge's head check and review --head
+// (cmd/swarm/review.go) run internal/merge's MergesOnly in process, the one copy of its rules.
 
 import (
 	"context"
@@ -38,10 +37,6 @@ var (
 
 // mergesOnlyCarried is what the entry prints for a head the review carries to.
 const mergesOnlyCarried = "carried"
-
-func init() {
-	register("_base-merges-only", entry{needsFrame: true, run: func(c *call) int { return mergesOnlyEntry(c, prFetchRepo, prFetchHost) }})
-}
 
 // mergesOnlyEntry is the _base-merges-only entry, `<owner/repo> <n> <reviewed> <head> <base> <git min>
 // <fetch wait> <moved wait>`: base_merges_only for the frame's project (merge.MergesOnly), git at <git
