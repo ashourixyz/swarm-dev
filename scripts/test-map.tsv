@@ -1077,8 +1077,8 @@ internal/tell/**	tests/tell_queue_test.sh tests/flow_tell_refusals_test.sh tests
 # tell_queue_test.sh drive it.
 internal/telldeliver/**	tests/tell_queue_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/notes, tell's note to a conductor and the prompt that wakes it in Go, which the binary's tell runs: CI's
-# go-checks job runs its Go tests, TestMovedTellNoteWakes and merge_note_test.sh drive it, and port_locks_test.sh holds its take sites' rows.
-internal/notes/**	tests/merge_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# go-checks job runs its Go tests, TestMovedTellNoteWakes and tell_lock_test.sh drive it, and port_locks_test.sh holds its take sites' rows.
+internal/notes/**	tests/tell_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The _story-note entry, which bash's story_note runs after a story's merge, and the rule it runs: CI's go-checks job runs
 # the Go tests, and the merge tests that read its note drive it. It comes before the internal/conductornote row, which
 # would take story.go. The Go row's tests are its floor.
@@ -1106,8 +1106,8 @@ internal/conductor/** cmd/swarm/conductor.go cmd/swarm/conductor_test.go tests/d
 # tell run: CI's go-checks job runs its Go tests, and the escalation, review agent and tell tests drive it.
 internal/paneagent/**	tests/review_agent_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # cmd/swarm/note_wake.go, the _note-wake entry (the note's later wake through internal/notes), which the
-# binary's tell starts: CI's go-checks job runs its Go tests, and TestMovedTellNoteWakes and merge_note_test.sh drive it.
-cmd/swarm/note_wake*.go	tests/merge_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# binary's tell starts: CI's go-checks job runs its Go tests, and TestMovedTellNoteWakes and handover_note_test.sh drive it.
+cmd/swarm/note_wake*.go	tests/handover_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/tellcheck, the queued-tell check in Go, which the binary's _tell-queue-check runs: CI's go-checks job runs
 # its Go tests, and the tell queue tests drive it.
 internal/tellcheck/**	tests/tell_queue_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -1158,7 +1158,7 @@ internal/tellqueue/**	tests/tell_queue_test.sh tests/doc_check_test.sh tests/por
 # The tell and _tell entries (cmd/swarm/tell.go), which swarm.sh tell runs, and _conductor-note and reconcile's restack in their process:
 # go-checks runs their Go tests, the tell tests drive them, and tell_lock_test.sh holds the queue lock's protocol.
 # The Go row's tests are its floor.
-cmd/swarm/tell.go cmd/swarm/tell_test.go	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/tell_lock_test.sh tests/tell_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/tell.go cmd/swarm/tell_test.go	tests/tell_queue_test.sh tests/tell_lock_test.sh tests/tell_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/swarms, swarm.sh swarms' rules in Go, which the swarms entry runs: CI's go-checks job runs its Go
 # test, which replays testdata/ that agents.sh's swarms recorded, and swarms_test.sh drives swarm.sh swarms
 # through it. The floor is the tests that read every Go file by a glob.
