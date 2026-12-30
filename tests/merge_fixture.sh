@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# merge_fixture.sh — sourced by merge_test.sh and the merge_*_test.sh files that share its cases, so
-# each runs on a CI shard of its own: a project for swarm.sh merge, its stubs and the helpers the cases
+# merge_fixture.sh — sourced by the merge_*_test.sh files that share its cases, so each runs on a CI
+# shard of its own: a project for swarm.sh merge, its stubs and the helpers the cases
 # use. gh and herdr are stubs on PATH: gh logs every call to gh.log and answers from ${FX} (see
 # serve); herdr lists the agents in ${ROOT}/agents ("<name> <pane>" lines). A file that sources it
 # first sets ROOT, its own mktemp root, and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test reads
@@ -38,7 +38,7 @@ printf '#!/usr/bin/env bash\nFX="${STUB_FX:-%s}"; LOG="%s"; M="%s"\n' "${FX}" "$
 cat >> "${ROOT}/bin/gh" <<'STUB'
 echo "$*" >> "${LOG}"
 # get <var> <file> [default] — <var> is <file>'s first line, else <default>: a builtin read, so no
-# fork, as merge_test makes thousands of gh calls.
+# fork, as the merge tests make thousands of gh calls.
 get() { local v="${3-}"; if [ -e "$2" ]; then v=""; IFS= read -r v < "$2" || true; fi; printf -v "$1" '%s' "${v}"; }
 # put <file> — print <file>, as cat would but with no fork, ending its last line with a newline.
 put() { local l; while IFS= read -r l || [ -n "${l}" ]; do printf '%s\n' "${l}"; done < "$1"; }
@@ -412,22 +412,7 @@ release_pr() {
 }
 # parent <sha> — the merge commit's first parent, as gh reads it.
 parent() { printf '{"files":[{"filename":".claude-plugin/plugin.json"}],"parents":[{"sha":"%s"}]}' "$1" > "${FX}/commit.${M}"; }
-# The helpers the files split from merge_test.sh and from merge_rules_test.sh share.
-# FM — the fix-main story a red main at M writes.
-FM="${P}/docs/stories/fix-main-${M:0:7}.md"
-# fix_pr [url] [key] — the PR (${URL} unless given) is fix-main-4444444's own, the fix of a red of <key>
-# (o/r main unless given) logged before every other events.tsv line, so it is never the newest red: no
-# other story PR merges while a red's fix-main story is open (red_base), so a case that checks how a
-# merge clears a red main, or writes one, merges this fix.
-FIXSHA=4444444444444444444444444444444444444444
-fix_pr() {
-  local e="${P}/.swarm/events.tsv" l
-  l="$(printf '2026-10-18T09:00:00Z\tmain-red\t%s\t-\t%s test (failure)' "${FIXSHA}" "${2:-o/r main}")"
-  grep -qxF -- "${l}" "${e}" 2>/dev/null || { { printf '%s\n' "${l}"; cat "${e}" 2>/dev/null || true; } > "${e}.new" && mv "${e}.new" "${e}"; }
-  rm -f "${S}"; item "fix-main-${FIXSHA:0:7}" "status: review" "prs: ${1:-${URL}}" "kind: code"
-}
-# required_test — fresh, with a ruleset on main that requires the check test.
-required_test() { fresh; echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]' > "${FX}/rules"; }
+# The helpers the files split from merge_rules_test.sh share.
 # job <name> <status> <conclusion> <run>/job/<n> — one Actions job, as gh lists it.
 job() { printf '{"name":"%s","status":"%s","conclusion":"%s","html_url":"https://github.com/o/r/actions/runs/%s"}' "$@"; }
 # OWN_REPO and OWN — the plugin's own repo (plugin.json's repository), and a PR in it.
