@@ -203,6 +203,15 @@ func TestWaitRereadsALaggingAgentGet(t *testing.T) {
 	}
 }
 
+// If each line of the stream put off the next agent.get, one busy with other panes' events would hold the
+// wait on a blocked agent whose agent.get lags to the deadline.
+func TestWaitRereadsUnderABusyStream(t *testing.T) {
+	h := &fakeHerdr{subscribe: answer{lines: []string{ack, ownBlocked}, busy: true}, get: statuses("working", "working", "blocked")}
+	if word, err := run(t, h, testDeadline); word != Blocked || err != nil {
+		t.Errorf("Wait = %q, %v; want blocked", word, err)
+	}
+}
+
 // If agent.get cut off by the deadline voided the event, a blocked agent whose herdr is slow would
 // time out.
 func TestWaitKeepsTheEventWhenAgentGetIsLate(t *testing.T) {

@@ -411,12 +411,13 @@ func TestMovedWaitPrFirstGreen(t *testing.T) {
 }
 
 // movedWaitServer is herdr's socket: it acks and holds every subscription, says pane w:9 holds agent a
-// (someone-else once renamed says so) and gives its screen. on runs at each request with the method and
-// how many of it have come, under the lock.
+// (someone-else once renamed says so) with status, and gives its screen. on runs at each request with the
+// method and how many of it have come, under the lock.
 type movedWaitServer struct {
 	mu      sync.Mutex
 	n       map[string]int
 	renamed bool
+	status  string
 	screen  string
 	on      func(s *movedWaitServer, method string, n int)
 }
@@ -429,7 +430,7 @@ func movedWaitServe(t *testing.T, on func(*movedWaitServer, string, int)) (*move
 	l, err := net.Listen("unix", dir+"/s")
 	tellMust(t, err)
 	t.Cleanup(func() { _ = l.Close() })
-	s := &movedWaitServer{n: map[string]int{}, screen: "working\n", on: on}
+	s := &movedWaitServer{n: map[string]int{}, status: "working", screen: "working\n", on: on}
 	go func() {
 		for {
 			c, err := l.Accept()
@@ -456,7 +457,7 @@ func (s *movedWaitServer) answer(c net.Conn) {
 	s.mu.Lock()
 	s.n[req.Method]++
 	s.on(s, req.Method, s.n[req.Method])
-	name, screen := "a", s.screen
+	name, status, screen := "a", s.status, s.screen
 	if s.renamed {
 		name = "someone-else"
 	}
@@ -467,7 +468,7 @@ func (s *movedWaitServer) answer(c net.Conn) {
 	case "events.subscribe":
 		out["result"] = m{"type": "subscription_started"}
 	case "agent.get":
-		out["result"] = m{"agent": m{"pane_id": "w:9", "name": name, "agent_status": "working"}}
+		out["result"] = m{"agent": m{"pane_id": "w:9", "name": name, "agent_status": status}}
 	case "agent.read":
 		out["result"] = m{"type": "agent_read", "read": m{"pane_id": "w:9", "text": screen}}
 	default:
