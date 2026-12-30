@@ -49,15 +49,16 @@ func TestFixReadsPrintTheLog(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		run  func(*call) int
+		args []string
 		want string
 	}{
-		{"every red of a key", fixReadsTestKeyReds(fixMainTestKey, false), fixMainTestRed + "\n" + fixReadsTestOld + "\n"},
-		{"a key's live reds", fixReadsTestKeyReds(fixMainTestKey, true), fixMainTestRed + "\n"},
-		{"a key with none", fixReadsTestKeyReds("o/none main", false), ""},
-		{fixReadsRedMainsName, fixReadsRedMains, line + fixReadsTestLead + " o/t main test (failure)\n"},
-		{fixReadsMainRedName, fixReadsMainRed, line},
+		{"every red of a key", fixReadsKeyReds, []string{fixMainTestKey}, fixMainTestRed + "\n" + fixReadsTestOld + "\n"},
+		{"a key's live reds", fixReadsKeyReds, []string{fixMainTestKey, "live"}, fixMainTestRed + "\n"},
+		{"a key with none", fixReadsKeyReds, []string{"o/none main"}, ""},
+		{fixReadsRedMainsName, fixReadsRedMains, nil, line + fixReadsTestLead + " o/t main test (failure)\n"},
+		{fixReadsMainRedName, fixReadsMainRed, nil, line},
 	} {
-		if got := runFunc(t, w.env, "", c.run); got.code != 0 || got.stdout != c.want || got.stderr != "" {
+		if got := runFunc(t, w.env, "", c.run, c.args...); got.code != 0 || got.stdout != c.want || got.stderr != "" {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q; want 0 and %q", c.name, got.code, got.stdout, got.stderr, c.want)
 		}
 	}
@@ -66,15 +67,6 @@ func TestFixReadsPrintTheLog(t *testing.T) {
 	}
 	if got := runFunc(t, w.env, "", fixReadsMainRed); got.code != 0 || got.stdout != "" || got.stderr != "" {
 		t.Errorf("fixReadsMainRed once the one ready fix's build began: exit %d, stdout %q, stderr %q; want 0 and nothing", got.code, got.stdout, got.stderr)
-	}
-}
-
-// fixReadsTestKeyReds is a run that prints KeyReds' shas for key, the live ones alone when live is set, as
-// merge's checks read them (fixReadsLog).
-func fixReadsTestKeyReds(key string, live bool) func(*call) int {
-	return func(c *call) int {
-		reds, err := fixReadsLog(c).KeyReds(key, live)
-		return fixReadsPrint(c, "_key-reds", reds, err)
 	}
 }
 
@@ -88,12 +80,13 @@ func TestFixReadsUnreadLog(t *testing.T) {
 	runs := []struct {
 		name string
 		run  func(*call) int
+		args []string
 	}{
-		{"_key-reds", fixReadsTestKeyReds(fixMainTestKey, false)}, {"_key-reds", fixReadsTestKeyReds(fixMainTestKey, true)},
-		{fixReadsRedMainsName, fixReadsRedMains}, {fixReadsMainRedName, fixReadsMainRed},
+		{fixReadsKeyRedsName, fixReadsKeyReds, []string{fixMainTestKey}}, {fixReadsKeyRedsName, fixReadsKeyReds, []string{fixMainTestKey, "live"}},
+		{fixReadsRedMainsName, fixReadsRedMains, nil}, {fixReadsMainRedName, fixReadsMainRed, nil},
 	}
 	for _, r := range runs {
-		if got := runFunc(t, w.env, "", r.run); got.code != 0 || got.stdout != "" || got.stderr != "" {
+		if got := runFunc(t, w.env, "", r.run, r.args...); got.code != 0 || got.stdout != "" || got.stderr != "" {
 			t.Errorf("%s with no events.tsv: exit %d, stdout %q, stderr %q; want 0 and nothing", r.name, got.code, got.stdout, got.stderr)
 		}
 	}
@@ -101,7 +94,7 @@ func TestFixReadsUnreadLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range runs {
-		got := runFunc(t, w.env, "", r.run)
+		got := runFunc(t, w.env, "", r.run, r.args...)
 		if got.code != 1 || got.stdout != "" || !strings.HasPrefix(got.stderr, "swarm: "+r.name+": ") || !strings.Contains(got.stderr, w.events) {
 			t.Errorf("%s with an events.tsv it cannot read: exit %d, stdout %q, stderr %q; want 1 and one line that names the file", r.name, got.code, got.stdout, got.stderr)
 		}
@@ -112,8 +105,8 @@ func TestFixReadsUnreadLog(t *testing.T) {
 // logged under two keys, or a story would hold what the code under test wrote raw: this goes red.
 func TestFixReadsText(t *testing.T) {
 	long := strings.Repeat("x", 300)
-	if got, want := fixmain.MainKey("Own/Repo", "Release/V1"), "own/repo Release/V1"; got != want {
-		t.Errorf("MainKey = %q, want %q", got, want)
+	if got := runFunc(t, nil, "", fixReadsMainKey, "Own/Repo", "Release/V1"); got.code != 0 || got.stdout != "own/repo Release/V1\n" || got.stderr != "" {
+		t.Errorf("_main-key: exit %d, stdout %q, stderr %q; want 0 and own/repo Release/V1", got.code, got.stdout, got.stderr)
 	}
 	for red, want := range map[string]string{
 		"test (linux) (failure) https://x.example/1; lint (cancelled) None": "test (linux) (failure); lint (cancelled)", "": "",
@@ -133,12 +126,22 @@ func TestFixReadsText(t *testing.T) {
 	}
 }
 
-// If a run took a wrong argument in silence, a caller's slip would read as no red: this goes red.
+// If a run took a wrong argument in silence, a caller's slip would read as no red, or as every red where it
+// asked for the live ones: this goes red.
 func TestFixReadsRefuseWrongArguments(t *testing.T) {
-	for name, run := range map[string]func(*call) int{"_red-mains": fixReadsRedMains, "_main-red": fixReadsMainRed, "_ci-data": fixReadsCIData} {
-		got := runFunc(t, handoff(), "", run, "x")
-		if got.code != exitUsage || got.stdout != "" || !strings.HasPrefix(got.stderr, "swarm: "+name+" takes ") {
-			t.Errorf("%s x: exit %d, stdout %q, stderr %q; want %d and what it takes", name, got.code, got.stdout, got.stderr, exitUsage)
+	for _, c := range []struct {
+		name string
+		run  func(*call) int
+		args []string
+	}{
+		{"_key-reds", fixReadsKeyReds, nil}, {"_key-reds", fixReadsKeyReds, []string{"o/r main", "all"}},
+		{"_key-reds", fixReadsKeyReds, []string{"o/r main", "live", "x"}},
+		{"_main-key", fixReadsMainKey, []string{"o/r"}}, {"_main-key", fixReadsMainKey, []string{"o/r", "main", "x"}},
+		{"_red-mains", fixReadsRedMains, []string{"x"}}, {"_main-red", fixReadsMainRed, []string{"x"}}, {"_ci-data", fixReadsCIData, []string{"x"}},
+	} {
+		got := runFunc(t, handoff(), "", c.run, c.args...)
+		if got.code != exitUsage || got.stdout != "" || !strings.HasPrefix(got.stderr, "swarm: "+c.name+" takes ") {
+			t.Errorf("%s %q: exit %d, stdout %q, stderr %q; want %d and what it takes", c.name, c.args, got.code, got.stdout, got.stderr, exitUsage)
 		}
 	}
 }
