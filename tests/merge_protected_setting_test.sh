@@ -7,8 +7,7 @@
 # (internal/merge/x.go), saying so, and holds one that also changes .github/workflows/ci.yml (naming it),
 # or that changes .claude-plugin/plugin.json or Hooks/x.sh, as off does; off and on hold and merge those
 # four PRs as they did before code. A value other than off, on or code fails, naming the key, the values
-# and its line. On merge_fixture.sh, as merge_protected_hold_test.sh is; the dropped-lines case builds its
-# repos as merge_rules_gates_test.sh does.
+# and its line. On merge_fixture.sh.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -90,7 +89,7 @@ check "merge_protected on, dropped base line: no pr merge" not_merged
 check "merge_protected on, dropped base line: the protected path was passed first" said "${LIFTED}"
 check "merge_protected on, dropped base line: events.tsv has the dropped-lines hold" logged "^merge s held: s (dropped base lines: 1"
 
-# --- In the plugin's own repo (plugin.json's repository, read as merge_protected_hold_test.sh reads it),
+# --- In the plugin's own repo (plugin.json's repository),
 # four PRs under each of off, on and code. Code merges the PR that changes only GO, which is under
 # the code dirs, and holds the other three as off does: the held: line of the PR that changes GO then CI names
 # CI, the first path outside the code dirs. Off holds all four, naming each one's first path, and on merges all

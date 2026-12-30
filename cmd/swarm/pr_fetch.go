@@ -4,7 +4,7 @@ package main
 // and dropped_refs_drop (bin/lib/merge.sh) ran, each in a single binary_run line, until their last caller
 // moved to Go: the dropped-lines command, base_union's and base_merges_only's Go run internal/merge's
 // PRFetch, RemergeGit and DropRefs in-process, the one copy of their rules. Nothing in bash runs the
-// entries now; their tests and diff_fixtures_pr_fetch.sh still pin what each prints.
+// entries now; their tests still pin what each prints.
 
 import (
 	"context"

@@ -44,8 +44,8 @@ look clash-cut clash agent "${AN_CLASH}"
 printf "%s\n" "${done_line}"'
 
 # The body. The state folder holds tab t's records (AN_HOLDER in w:1, rev in w:2, and a line with
-# leading blanks naming w:5, which own_panes' awk took and PANE_RECORD refuses: the allow entry's one
-# line), a codex brief, a watch-seen .tmp, a dot file and a folder whose file names a pane. Every read
+# leading blanks naming w:5, which own_panes' awk took and PANE_RECORD refuses),
+# a codex brief, a watch-seen .tmp, a dot file and a folder whose file names a pane. Every read
 # but list_field's is one herdr agent list call.
 fx_agentnames_body() {
   local s="${ROOT}/proj/.swarm/state"

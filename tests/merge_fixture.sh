@@ -489,7 +489,7 @@ qread() {
     "$2" "${QHEAD:-${H1}}" "$3" "$4" "${m}" "${g}" "${r}" > "$1"
 }
 WAITING='{"enabledAt":"x"}'
-# The union rig, for merge_base_moved_test.sh's conflict cases and diff_fixtures_merge_union.sh: a
+# The union rig, for merge_base_moved_test.sh's conflict cases: a
 # conflict GitHub will not merge in (its update-branch answers 422 at the head), on a real origin.
 # union_rig — o/r's clone ${ROOT}/r beside the project (repos_dir is the project's parent), whose bare
 # origin ${OR} (${ROOT}/o/r.git) takes W's pushes. Its post-receive hook does what GitHub does when
