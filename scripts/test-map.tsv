@@ -1284,8 +1284,6 @@ tests/diff_fixtures_*.sh	tests/removed_test.sh
 # A test helper: removed_test.sh greps every tests/*.sh.
 tests/*.sh	named tests/removed_test.sh
 tests/readonly/*	tests/events_test.sh
-# The guard's lose-work forms: guard_lose_forms_test.sh reads each line and feeds it to the hook.
-tests/guard_lose_forms.txt	tests/guard_lose_forms_test.sh
 tests/**	named
 # A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
 # not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.

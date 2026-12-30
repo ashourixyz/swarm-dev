@@ -1,6 +1,6 @@
-# guard_lose_forms.txt — tests/guard_lose_forms_test.sh's list: the commands that lose work, each as
-# hooks/merge-guard.sh refuses it today. One tab-separated line a form, and a line for each git
-# subcommand a form names:
+# guard_lose_forms.txt — the commands that lose work, each as the guard refuses it. hook_test.go feeds each
+# to hooks/merge-guard.sh with no binary, and forms_file_test.go holds the list in step with the guard's
+# forms. One tab-separated line a form, and a line for each git subcommand a form names:
 #
 #   <form, as the refusal names it> <session: lead or agent> <place: main or worktree> <command>
 #
