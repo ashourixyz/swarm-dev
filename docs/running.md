@@ -253,9 +253,9 @@ What each line means:
 - `gh api gave no answer within 60 s`: check that gh is logged in and online, then run the command again.
 - `v<version>'s tag ... reads '<text>', not 'commit <sha>'`: the release's tag does not point at a commit, so the binary's commit cannot be checked. Report it.
 - `the SHA-256 of ... does not match`: the file is not the one the release lists, so it was not installed. Run the command again, and report it if it fails the same way.
-- `has no line naming`, `names ... on <n> lines`, `left no`, or `holds <n> of the asset files`: the release is not laid out as swarm-dev expects. Run the command again, and report it if it fails the same way.
+- `names ... on <n> lines, not one`, or `left no`: the release is not laid out as swarm-dev expects. Run the command again, and report it if it fails the same way.
 - `could not take the SHA-256`: install `sha256sum` or `shasum`.
-- `cannot tell which release files are this copy's binary`, `cannot read this copy's version`, or a line about `--list`: the plugin folder is broken. Reinstall swarm-dev.
+- `cannot read this copy's version`: the plugin folder is broken, or its `plugin.json` gives a version that is no plain name. Reinstall swarm-dev.
 - `could not make` or `could not move`: the plugin folder is not writable.
 - `is a folder`: something left a folder named `swarm` in the plugin folder. Remove it.
 - `carries macOS's quarantine mark`: macOS puts this mark on a file that a browser, AirDrop or a mail app writes, and swarm.sh will not run a binary that has it. It checks the download, and on every call it checks the `swarm` file in the plugin folder, as copying the plugin folder can add the mark later. Delete that `swarm` file and run the command again: the call downloads and checks a new copy. If the download itself had the mark, run the command again, and report it if it fails the same way. A line that says `/usr/bin/xattr is not an executable file`, or that it `could not list the extended attributes`, means swarm.sh could not check for the mark, so it did not run the binary.

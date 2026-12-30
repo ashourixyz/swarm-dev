@@ -50,10 +50,11 @@ swarm-names.tsv lists only the names the code mentions.
 
 `bin/swarm.sh` finds the swarm binary and execs it, and holds no command of its own.
 It sources only `bin/binary.sh`.
-`version` and `update` come first, as each must say something in a copy that has no binary yet.
-For any other command, `binary_ensure` first fetches an installed copy's binary when it has none, and `binary_exe` then gives the file to run.
+`binary_ensure` first fetches an installed copy's binary when it has none, and `binary_exe` then gives the file to run.
 With no binary the call prints why and exits 1, or 2 for `wait-pr` and `dropped-lines`, whose exit 1 is an answer.
-It unsets every `SWARMDEV_` name a caller left but `SWARMDEV_BIN` and `SWARMDEV_REPORT_BUDGET`, so a `swarm.sh` the binary runs never takes its parent's frame.
+`version` and `update` must say something in a copy that has no binary yet, so with none both exit 0: `version` prints its version line before the fetch, and `update` prints the commands to run by hand.
+Both run the binary with no frame.
+For any other command, it unsets every `SWARMDEV_` name a caller left but `SWARMDEV_BIN` and `SWARMDEV_REPORT_BUDGET`, so a `swarm.sh` the binary runs never takes its parent's frame.
 Then it sets `SWARMDEV_HOME` to its own root and `SWARMDEV_DISPATCHED` to 1.
 The binary logs a command that has `SWARMDEV_DISPATCHED` in `.swarm/events.tsv`, unless it is read-only (`mainLogged` in `cmd/swarm/main.go`).
 For `merge` it also sets what the release upgrade needs: the plugin's ID, its marketplace, whether the copy is in the plugin cache (`plugin_id` reads all three from the root's path), and whether stdin and stderr are terminals.
@@ -112,7 +113,7 @@ None is left, since `bin/lib` is deleted; each was ported this way.
 `_require-trusted` set the pattern: it replaced the Python helper that bash's `require_trusted` ran.
 An inline Python site ports the same way: `_non-fix-cache` replaced the one in bash's `non_fix_cache`, before the patch gate itself moved to Go.
 The entry's name is `_` and the helper's file name with each `_` as `-`.
-A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes, and an empty file `tests/readonly/_<name>`.
+A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes.
 The entry takes the helper's arguments, and keeps the helper's exit codes and die texts.
 The rule goes in a rules package under `internal/`, named for what it decides.
 When the Go would take the port past the 300-line cap, that package lands first, in a PR of its own with no caller.
