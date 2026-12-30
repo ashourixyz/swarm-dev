@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -11,12 +12,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
-// runRecord is what bin/lib/retro_report.py, the Python runner the entry replaced, printed for each case
+// runRecord is what bin/lib/retro_report.py, the Python runner sections.Run replaced, printed for each case
 // of runCases, run over this test binary's sections. It was recorded before that file was deleted, so
 // nothing records it again.
 const runRecord = "../../internal/sections/testdata/run.json"
 
-// The test-only retro sections, which the entry runs by their markers.
+// The test-only retro sections, which sections.Run runs by their markers' names.
 const (
 	runPrints   = "a-prints"  // prints its arguments, and a line on stderr
 	runExits    = "b-exits"   // prints, then exits runExitCode
@@ -105,11 +106,11 @@ func cutPanic(stderr string) (before, panicked string, found bool) {
 	return before, "panic: " + rest, found
 }
 
-// If the entry's Run stops matching retro_report.py over the same sections (a failing section stops
+// If sections.Run stops matching retro_report.py over the same sections (a failing section stops
 // the run, the names run out of order, a marker with no section or a failing exit prints another
 // error line, a panic is not recovered so the sections after it do not run, or the panic's value or
 // stack is dropped), this goes red. With every section passing it must exit 0.
-func TestRetroSectionsMatchRetroReport(t *testing.T) {
+func TestRetroSectionsRunMatchesRetroReport(t *testing.T) {
 	data, err := os.ReadFile(runRecord)
 	if err != nil {
 		t.Fatal(err)
@@ -123,12 +124,12 @@ func TestRetroSectionsMatchRetroReport(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s has no case %s", runRecord, tc.name)
 		}
-		env := []string{"SWARMDEV_HOME=" + markerTree(t, tc.markers), "SWARMDEV_PROJECT=/p"}
-		code, out, stderr := runMain(t, env, "", append([]string{"_retro-sections"}, runArgs...)...)
-		if code != want.Exit || out != want.Stdout {
-			t.Errorf("%s: exit %d, stdout:\n%s\nwant exit %d, stdout:\n%s", tc.name, code, out, want.Exit, want.Stdout)
+		var out, errs bytes.Buffer
+		code := sections.Run(sections.RetroRunner, tc.markers, sections.Input{Args: runArgs, Stdout: &out, Stderr: &errs})
+		if code != want.Exit || out.String() != want.Stdout {
+			t.Errorf("%s: exit %d, stdout:\n%s\nwant exit %d, stdout:\n%s", tc.name, code, out.String(), want.Exit, want.Stdout)
 		}
-		before, panicked, found := cutPanic(stderr)
+		before, panicked, found := cutPanic(errs.String())
 		if found != want.Panic || before != want.Stderr {
 			t.Errorf("%s: stderr before any panic %q (a panic: %v), want %q (a panic: %v)", tc.name, before, found, want.Stderr, want.Panic)
 		}
@@ -140,27 +141,5 @@ func TestRetroSectionsMatchRetroReport(t *testing.T) {
 	}
 	if want := answers["pass"].Exit; want != 0 {
 		t.Errorf("%s records exit %d for the case where every section passes, want 0", runRecord, want)
-	}
-}
-
-// If the entry stops refusing a wrong number of arguments or a frame with no plugin root, it would
-// run sections with a short context or read markers relative to the cwd: this goes red.
-func TestRetroSectionsRefusesBadCalls(t *testing.T) {
-	keys := "<tag> <day> <project> <board> <events> <findings> <memory> <findings_open>"
-	cases := []struct {
-		env  []string
-		args []string
-		want string
-	}{
-		{[]string{"SWARMDEV_HOME=/plugin", "SWARMDEV_PROJECT=/p"}, runArgs[1:],
-			"swarm: _retro-sections takes " + keys + ", and was given 7 argument(s)\n"},
-		{[]string{"SWARMDEV_PROJECT=/p"}, runArgs,
-			"swarm: _retro-sections: the frame names no plugin root (SWARMDEV_HOME), so there are no markers to read\n"},
-	}
-	for _, tc := range cases {
-		code, out, stderr := runMain(t, tc.env, "", append([]string{"_retro-sections"}, tc.args...)...)
-		if code != exitUsage || out != "" || stderr != tc.want {
-			t.Errorf("%q: code %d, stdout %q, stderr %q; want %d, nothing, %q", tc.args, code, out, stderr, exitUsage, tc.want)
-		}
 	}
 }

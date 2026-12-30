@@ -77,7 +77,7 @@ func TestIsReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]bool{
-		"status": true, "_in-folder": true, "_link": true,
+		"status": true, "swarms": true, "_in-folder": true, "_link": true,
 		"README.md": false, ".hidden": false, "folder": false, "merge": false, "": false,
 		"../readonly/_in-folder": false,
 	} {

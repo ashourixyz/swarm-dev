@@ -323,8 +323,8 @@ func TestWatchStopsABridgedStepUp(t *testing.T) {
 }
 
 // If the watch entry left SIGALRM to Go's runtime, which catches it and does nothing, a watch bounded
-// by an alarm (perl's alarm, then exec, as review_test.sh bounds its watches) would poll on past it, its
-// 30 s nap included. It ends with 142 at the alarm, as bash's watch died of it.
+// by an alarm (perl's alarm, then exec) would poll on past it, its 30 s nap included. It ends with 142 at
+// the alarm, as bash's watch died of it.
 func TestWatchEndsOnAnAlarm(t *testing.T) {
 	if _, err := exec.LookPath("perl"); err != nil {
 		t.Skip("no perl")

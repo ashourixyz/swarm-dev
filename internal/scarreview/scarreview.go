@@ -170,7 +170,7 @@ type Change struct {
 	New     bool   // a doc line the older version's same doc does not hold (NewDocLines)
 }
 
-// The lines of the block _whats-new writes (internal/whatsnew.Write) that ParseNotes reads.
+// The lines of the block the upgrade's what's-new read writes (internal/whatsnew.Write) that ParseNotes reads.
 const (
 	notesHeader = "What changed from "
 	notesTo     = " to "
@@ -178,10 +178,10 @@ const (
 	notesIndent = "  "
 )
 
-// ParseNotes reads the block _whats-new writes: the version it starts from (from its first line,
+// ParseNotes reads the block the upgrade's what's-new read writes: the version it starts from (from its first line,
 // "What changed from <from> to <to>:"), and a Change for each indented line under a "## v<x.y.z>"
 // heading, newest release first. Each change's Where is the first PR on repo the line names, or that
-// release's page. A line _whats-new wrote for a release it could not read is not indented, so it is no
+// release's page. A line that read wrote for a release it could not read is not indented, so it is no
 // change. from is "" when the block has no first line of that form.
 func ParseNotes(block []byte, repo string) (from string, changes []Change) {
 	tag := ""
