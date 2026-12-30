@@ -3,6 +3,7 @@ package story
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,12 +11,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/stack"
 	"github.com/redscaresu/swarm-dev/internal/start"
 	"github.com/redscaresu/swarm-dev/internal/startretry"
 	"github.com/redscaresu/swarm-dev/internal/touchesrows"
+	"github.com/redscaresu/swarm-dev/internal/unblock"
 )
 
 // The words below are bash's: build_story (bin/lib/build.sh at 72397d14) run in a scratch root with each
@@ -514,5 +519,48 @@ func TestBuildEscalate(t *testing.T) {
 	}
 	if want := []string{"escalate ok (attempt 3)"}; !slices.Equal(f.events, want) {
 		t.Errorf("events: got %q, want %q", f.events, want)
+	}
+}
+
+// If a strict start stacked on a clash makes its worktree anywhere but at its parent's branch on origin,
+// this goes red: over a real repo whose origin has story/c1 one commit past main, s starts there.
+func TestBuildStacksAtTheParentsHead(t *testing.T) {
+	f := &buildFake{strict: true, clash: "c1", parents: "c1", root: t.TempDir()}
+	board, src := filepath.Join(f.root, "board"), filepath.Join(f.root, "src")
+	buildWrite(t, filepath.Join(board, "stories", buildSlug+".md"), buildStoryText)
+	run := func(dir string, args ...string) string {
+		t.Helper()
+		full := append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
+		res, err := git.Repo{}.Run(iface.GitCall{Dir: dir, Bound: time.Minute, Args: full})
+		if err != nil || res.Code != 0 {
+			t.Fatalf("git %q: %v, exit %d: %s", args, err, res.Code, res.Stderr)
+		}
+		return strings.TrimSpace(res.Stdout)
+	}
+	run(f.root, "init", "-q", "--bare", "-b", "main", "origin.git")
+	run(f.root, "init", "-q", "-b", "main", "src")
+	run(src, "remote", "add", "origin", filepath.Join(f.root, "origin.git"))
+	run(src, "commit", "-q", "--allow-empty", "-m", "main")
+	run(src, "commit", "-q", "--allow-empty", "-m", "c1")
+	run(src, "push", "-q", "origin", "HEAD~1:refs/heads/main", "HEAD:refs/heads/story/c1")
+	want := run(src, "rev-parse", "HEAD")
+	run(src, "reset", "-q", "--soft", "HEAD~1")
+	run(src, "update-ref", "-d", "refs/remotes/origin/story/c1") // the start fetches it
+
+	d := f.deps(board)
+	stacks := stack.Deps{Repo: git.Repo{}, Events: events.New(store.Files{}, f.root, f.root, io.Discard), Now: time.Now,
+		NetBound: time.Minute, LocalBound: time.Minute,
+		Parent: func(_, p string) (unblock.Parent, error) {
+			return unblock.Parent{URL: "https://x/pull/c1", Branch: "story/" + p}, nil
+		},
+	}
+	d.Stack = func(src, wt string, parents []string) (stack.Started, error) {
+		return stacks.Start(buildSlug, src, wt, parents)
+	}
+	if err := Build(d, buildSlug, f.strict); err != nil {
+		t.Fatalf("Build: %v; stderr %q", err, f.err.String())
+	}
+	if got := run(filepath.Join(f.root, "src-wt", buildSlug), "rev-parse", "HEAD"); got != want {
+		t.Errorf("the worktree is at %s; want %s, origin/story/c1's head", got, want)
 	}
 }

@@ -1020,6 +1020,12 @@ func TestMovedCloseCauses(t *testing.T) {
 			f.eq(lead, f.story("s"))
 			f.blockHas("s", "\nNo PR was found on story/s.\n")
 		}},
+		{"impossible after its one reset", func(f *movedClose) {
+			f.build("s", "attempts: 1")
+			f.add(f.proj+"/.swarm/events.tsv", "2026-10-15T01:00:00Z\treset\ts\t-\tok (re-scoped)")
+			f.close(0, "s", "impossible")
+			f.blockHas("s", "- It was reset once already (DATET01:00:00Z)", "run `swarm.sh drop s <reason>`")
+		}},
 		{"an unknown cause", func(f *movedClose) {
 			f.build("s", "attempts: 1")
 			f.close(1, "s", "maybe")

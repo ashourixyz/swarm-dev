@@ -76,9 +76,8 @@ func TestDeadline(t *testing.T) {
 }
 
 // A scale bin/swarm.sh refuses at startup gives the 1 s floor, as the hook's perl read it, so a
-// swarm.sh that checks no scale still gets its second: tests/lead_stop_test.sh's SWARM_SLEEP_SCALE=0
-// case blocks on its stub's step. If Deadline fails on such a scale, the caller allows at once and
-// these go red.
+// swarm.sh that checks no scale still gets its second. If Deadline fails on such a scale, the
+// caller allows at once and these go red.
 func TestDeadlineBadScale(t *testing.T) {
 	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 	for _, v := range []string{"abc", "0"} {

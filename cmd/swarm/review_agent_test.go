@@ -59,6 +59,32 @@ func TestReviewAgentOutsideHerdr(t *testing.T) {
 	}
 }
 
+// If the start read SWARM_START_TRY from anything but its environment, or not at all, a restart wait --lead
+// runs at try 2 would count as a first try, and one past the last would start an agent: this goes red.
+func TestReviewAgentStartTry(t *testing.T) {
+	root := t.TempDir()
+	bin, mark := filepath.Join(root, "bin"), filepath.Join(root, "ran")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, prog := range []string{"herdr", "gh", "git", "claude"} {
+		writeExecutable(t, filepath.Join(bin, prog), "#!/bin/sh\necho "+prog+" >> "+mark+"\n")
+	}
+	t.Setenv("PATH", bin)
+	var stdout, stderr bytes.Buffer
+	c := &call{args: []string{"s", "https://github.com/o/r/pull/7"}, stdout: &stdout, stderr: &stderr, store: store.Files{}, kept: &frameKept{},
+		frame: frame{project: root, board: filepath.Join(root, "docs"), agentNameMax: "32",
+			env: map[string]string{frameEnvStateDir: filepath.Join(root, "state"), frameEnvStartsPerReview: "3"}}}
+	code := reviewAgentRun(c, []string{"PATH=" + bin, agentHerdrEnv + "=1", "HERDR_PANE_ID=w:1", reviewAgentTryVar + "=4"})
+	want := "swarm: review-agent: SWARM_START_TRY is '4', not a try from 1 to 3; nothing was started\n"
+	if code != 1 || stderr.String() != want || stdout.Len() != 0 {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 1, nothing and %q", code, stdout.String(), stderr.String(), want)
+	}
+	if ran, err := os.ReadFile(mark); err == nil {
+		t.Errorf("it started %q", ran)
+	}
+}
+
 // reviewAgentTestDiff is a git whose diff prints diff, then ends with code, or past its bound.
 type reviewAgentTestDiff struct {
 	iface.Repo
