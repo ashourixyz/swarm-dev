@@ -242,8 +242,7 @@ func TestBackToReady(t *testing.T) {
 }
 
 // TestBusy holds conductor_busy's states, each with the reads it makes: herdr's list only when the
-// session says herdr or gone, or busy for between_turns (tests/conductor_close_test.sh's lines). Each
-// names what goes red.
+// session says herdr or gone, or busy for between_turns (the bash close's states). Each names what goes red.
 func TestBusy(t *testing.T) {
 	const n = "conduct-e"
 	long := "conduct-" + strings.Repeat("x", 30)

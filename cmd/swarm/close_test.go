@@ -532,3 +532,51 @@ func TestCloseWireOrigin(t *testing.T) {
 		t.Errorf("origin with no git on PATH: %q, %v; want an error", got, err)
 	}
 }
+
+// If a close goes on past a lead block it cannot write, this goes red: with a file where .swarm/escalated/
+// belongs, close s paused of a failed build says so, clears nothing and leaves s in review as it was.
+func TestCloseUnwritableBlockKeepsTheBuild(t *testing.T) {
+	f := closeTestSetup(t)
+	f.prs, f.found = closeTestClosedPRs, closeagent.FailedBuild
+	state := f.proj + "/.swarm/board-state/stories/s"
+	const before = "status: review\nprs: [" + closeTestPR + "]\n"
+	closeTestWrite(t, state, before)
+	closeTestWrite(t, f.proj+"/.swarm/escalated", "")
+	if code := f.close("s", "paused"); code != closeDied || !strings.Contains(f.err.String(), f.proj+"/.swarm/escalated") {
+		t.Errorf("close s paused exited %d, stderr %q; want %d and .swarm/escalated named", code, f.err.String(), closeDied)
+	}
+	if got, err := os.ReadFile(state); err != nil || string(got) != before {
+		t.Errorf("s's board state is %q (%v); want it left as %q", got, err, before)
+	}
+	if len(f.clears) != 0 {
+		t.Errorf("close s paused cleared %q; want nothing", f.clears)
+	}
+}
+
+// If close does not read the lead's hold from events.tsv, this goes red: a failed build of a held story,
+// with the ladder on, is paused with the hold's why, and gets no step-up, no attempt and no incident.
+func TestCloseReadsTheLeadHold(t *testing.T) {
+	f := closeTestSetup(t)
+	f.prs, f.found = closeTestClosedPRs, closeagent.FailedBuild
+	f.ladder("0")
+	closeTestWrite(t, f.c.frame.eventsLog, "2026-12-17T00:00:00Z\thold\ts\t-\tlead (paused for the design)\n")
+	if code := f.close("s"); code != 0 {
+		t.Fatalf("close s exited %d; stderr %q", code, f.err.String())
+	}
+	if want := "paused: s is held by the lead (paused for the design), so this close counted no attempt"; !strings.HasPrefix(f.out.String(), want) {
+		t.Errorf("close s printed %q; want it to start %q", f.out.String(), want)
+	}
+	if strings.Contains(f.calls(), "_step-up") {
+		t.Errorf("close s of a held story ran a step-up: %q", f.calls())
+	}
+	r := frontmatter.Reader{Store: store.Files{}, Board: f.c.frame.board, ProjectDir: f.proj}
+	if v, _, err := r.GetFM(f.proj+"/docs/stories/s.md", "attempts"); err != nil || strings.TrimSpace(string(v)) != "" {
+		t.Errorf("attempts: is %q (%v); want none counted", v, err)
+	}
+	if log, _ := os.ReadFile(f.c.frame.eventsLog); strings.Contains(string(log), "\tincident\t") {
+		t.Errorf("close s of a held story logged an incident: %q", log)
+	}
+	if want := "the build of s stopped under the lead's hold (paused for the design), which is not an attempt"; len(f.clears) != 1 || f.clears[0] != want {
+		t.Errorf("close s cleared %q; want [%q]", f.clears, want)
+	}
+}

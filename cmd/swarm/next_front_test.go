@@ -1,14 +1,19 @@
 package main
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/drive"
+	"github.com/redscaresu/swarm-dev/internal/leadfile"
 	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
@@ -103,5 +108,83 @@ func TestNextFrontReportedEitherName(t *testing.T) {
 		if got := cl.nextFrontReported(epic); got != c.want {
 			t.Errorf("%s: nextFrontReported = %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// nextFrontOut is a stdout the test reads while next still writes to it.
+type nextFrontOut struct {
+	mu  sync.Mutex
+	got bytes.Buffer
+}
+
+func (o *nextFrontOut) Write(p []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.got.Write(p)
+}
+
+func (o *nextFrontOut) text() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.got.String()
+}
+
+// TestNextFrontBeforeHerdr: herdr's agent list hangs until the test has read next's stdout, which by then
+// holds the front lines and no more: the conduct line for an epic with no conductor, the held line and the
+// idle line for a report no close collected. If someone prints them after the list's read, keeps them back
+// until next ends, has one of them ask herdr first, or reads no events, so that a report a close collected
+// gets a line too, this goes red.
+func TestNextFrontBeforeHerdr(t *testing.T) {
+	fx := nextArmsSetup(t)
+	closeTestWrite(t, fx.root+"/bin/herdr", `#!/bin/sh
+echo "$*" >> "$NEXT_ARMS_ROOT/herdr.log"
+[ "$1 $2" = "agent list" ] || exit 1
+: > "$NEXT_ARMS_ROOT/list.started"
+n=0
+while [ ! -e "$NEXT_ARMS_ROOT/list.end" ] && [ $n -lt 1200 ]; do sleep 0.05; n=$((n + 1)); done
+exit 1
+`)
+	report, collected := fx.proj+"/.swarm/conduct-nf-r.report.md", fx.proj+"/.swarm/conduct-nf-c.report.md"
+	for path, body := range map[string]string{
+		fx.proj + "/docs/epics/nf-e.md":              "---\nstatus: active\n---\n",
+		fx.proj + "/docs/epics/nf-r.md":              "---\nstatus: done\n---\n",
+		fx.proj + "/docs/stories/nf-s.md":            "---\nstatus: ready\nkind: code\nepic: nf-e\n---\n",
+		fx.proj + "/docs/stories/nf-h.md":            "---\nstatus: ready\nkind: lead\nepic: nf-e\n---\n",
+		fx.proj + "/.swarm/board-state/stories/nf-h": "held_for: paused\n",
+		report: "report\n", collected: "report\n",
+	} {
+		nextArmsWrite(t, path, body)
+	}
+	at := time.Date(2026, 12, 7, 17, 34, 5, 0, time.UTC)
+	for path, when := range map[string]time.Time{report: at, collected: at.AddDate(0, -1, 0)} {
+		if err := os.Chtimes(path, when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nextArmsEvent(t, fx, "close", "conduct-nf-c", "ok") // on 2026-12-01, after its report and before the other's
+	for name, v := range map[string]string{"PATH": fx.root + "/bin:" + os.Getenv("PATH"), "NEXT_ARMS_ROOT": fx.root,
+		nextEnvHerdr: nextHerdrOn, nextEnvSeconds: "240", nextEnvTmp: fx.root, leadfile.EnvSession: "", nextCacheEnv: nextCacheOff} {
+		t.Setenv(name, v)
+	}
+	var out nextFrontOut
+	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: io.Discard, store: store.Files{},
+		frame: frame{home: fx.root + "/no-home", project: fx.proj, board: fx.proj + "/docs", boardRel: "docs/", boardInRepo: true,
+			agentNameMax: "32", agentKinds: "code docs chore", env: statusArmsFrameEnv(fx), eventsLog: fx.proj + "/.swarm/events.tsv"}}
+	ended := make(chan int, 1)
+	go func() { ended <- nextCmd(c) }()
+	started := func() bool { _, err := os.Stat(fx.root + "/list.started"); return err == nil }
+	for end := time.Now().Add(30 * time.Second); !started() && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	}
+	early, calls := out.text(), nextArmsHerdrCalls(t, fx)
+	nextArmsWrite(t, fx.root+"/list.end", "")
+	code := <-ended
+
+	front := "conduct nf-e\nheld nf-h (paused), exit: swarm.sh reset nf-h <reason>\n" +
+		"idle: conductor conduct-nf-r has reported (2026-12-07T17:34:05Z), exit: read " + report + " and relay it, then swarm.sh close conduct-nf-r\n"
+	if early != front || !reflect.DeepEqual(calls, []string{"agent list"}) {
+		t.Errorf("while herdr's list hung: stdout %q after herdr calls %q; want %q after the list alone", early, calls, front)
+	}
+	if want := front + "conduct nf-e\nnf-s is ready in the active epic nf-e\n"; code != 0 || !strings.HasPrefix(out.text(), want) {
+		t.Errorf("next exited %d, stdout %q; want 0, and %q first", code, out.text(), want)
 	}
 }
