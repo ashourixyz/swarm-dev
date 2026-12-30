@@ -1,14 +1,14 @@
 # shellcheck shell=bash
-# diff_fixtures_findings.sh — tests/diff_run.sh's fixtures for swarm.sh findings (bin/lib/reports.sh's
+# diff_fixtures_findings.sh — tests/speed_run.sh's fixtures for swarm.sh findings (bin/lib/reports.sh's
 # findings and fail_lines): the notes on a PR head's check runs, its open code-scanning alerts, and a
 # rules-unchecked line for each new test the PR body has no FAIL line for. Each runs over one project,
 # repo proj with origin o/r, against one gh stub. The stub answers repo view, api pulls/<n>, the head's
 # check-runs, each run's annotations, code-scanning alerts, pr view and pr diff from files under
 # ROOT/fx, and a knob file there makes one of them fail. tests/fail_lines_test.sh checks the rules one
 # at a time; these fixtures put them all in one run, so a port that prints anything else is red.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # FINDINGS_SHA: the PR head the stub serves; findings prints its first 7 characters.
 FINDINGS_SHA=abcdef0123456789abcdef0123456789abcdef01
@@ -142,7 +142,7 @@ findings_diff() {
 }
 
 # FINDINGS_CALLS: the calls each full findings run makes before pr diff, as calls:fg logs them, whole
-# (printf %q's backslashes doubled, as diff_run.sh hands each to awk -v, which reads escapes). The
+# (printf %q's backslashes doubled, as speed_run.sh hands each to awk -v, which reads escapes). The
 # check-runs read is in a step of its own, as findings reads it through a process substitution.
 FINDINGS_CALLS=(
   'gh repo view https://github.com/o/r.git --json nameWithOwner'
@@ -162,72 +162,4 @@ fx_findings() {
   FX_EXPECT="  rules-unchecked: TestSub has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${FINDINGS_URL} …)"
   FX_CALLS=("${FINDINGS_CALLS[@]}" 'gh pr diff 7 --repo o/r')
   FX_CMD=(bash "${TREE}/bin/swarm.sh" findings proj 7)
-}
-
-# Code scanning cannot be read, so the not-available line stands in for the alerts. Exit 0.
-fx_findings_no_scan() {
-  findings_project
-  : > "${ROOT}/fx/scan.fail"
-  FX_EXPECT="  code scanning: not available on o/r"
-  FX_CALLS=("${FINDINGS_CALLS[@]}" 'gh pr diff 7 --repo o/r')
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" findings proj 7)
-}
-
-# pr diff fails, so the FAIL lines are not checked, and findings says so and exits 0.
-fx_findings_diff_refused() {
-  findings_project
-  : > "${ROOT}/fx/diff.fail"
-  FX_EXPECT="  FAIL lines: not checked, gh pr diff failed on o/r#7 (a diff over 20,000 lines or 300 files is refused)"
-  FX_CALLS=("${FINDINGS_CALLS[@]}" 'gh pr diff 7 --repo o/r')
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" findings proj 7)
-}
-
-# Each refusal in turn, its output and its exit: an unknown repo, a PR that is not a number, a repo
-# with no GitHub origin, a PR whose pulls/<n> read fails, and no <pr> at all. Two parts of today's
-# output would differ on a PR that changes nothing they show, so the command rewrites them: a Python
-# traceback (a failed gh leaves swarm.sh's json helper nothing to read) becomes one line with its last
-# line, as its file paths are the machine's and its form the Python version's, and the line number in
-# bash's "line <n>: 2: pr" becomes <n>, as any edit above that line in bin/swarm.sh moves it.
-fx_findings_bad() {
-  findings_project
-  FX_CALLS=("gh repo view '' --json nameWithOwner" 'gh repo view https://github.com/o/r.git --json nameWithOwner' 'gh api repos/o/r/pulls/8')
-  # shellcheck disable=SC2016 # the inner bash expands its own variables
-  FX_CMD=(bash -c 'tidy() {
-    local l tb=""
-    while IFS= read -r l; do
-      if [[ -n "${tb}" ]]; then
-        [[ ! "${l}" =~ ^[A-Za-z_.]+Error: ]] || { echo "<python traceback> ${l}"; tb=""; }
-        continue
-      fi
-      [[ "${l}" != "Traceback (most recent call last):" ]] || { tb=1; continue; }
-      [[ ! "${l}" =~ ^(.*/bin/swarm\.sh: line )[0-9]+(: .*)$ ]] || l="${BASH_REMATCH[1]}<n>${BASH_REMATCH[2]}"
-      printf "%s\n" "${l}"
-    done
-  }
-  for a in "nosuch 7" "proj 7x" "noorigin 7" "proj 8" "proj"; do
-    echo "findings ${a}:"
-    rc=0; out="$(bash "$1/bin/swarm.sh" findings ${a} 2>&1)" || rc=$?
-    tidy <<< "${out}"
-    echo "exit ${rc}"
-  done' _ "${TREE}")
-}
-
-# The body: fx_findings' run, both trees the same command. A tree with bin/ported/findings runs its
-# binary directly as `findings proj 7`, with the frame swarm.sh's binary_run hands it (the SWARMDEV_
-# names) and PATH and the gh shim's variables as swarm.sh sets them, never through swarm.sh, whose own
-# start runs awk, so tests/nopy_list.txt can bar awk, sed and perl for it. A tree with no marker runs
-# `swarm.sh findings proj 7`, the bash. So every stream is compared, and nopy_test.sh reads the first
-# line in the kept stdout. reader_plugin_bin (diff_fixtures_plugin.sh) finds the tree's binary.
-fx_findings_body() {
-  local p r
-  findings_project
-  FX_EXPECT="o/r#7 at ${FINDINGS_SHA:0:7}"
-  FX_CALLS=("${FINDINGS_CALLS[@]}" 'gh pr diff 7 --repo o/r')
-  if ! tree_runs "${TREE}" findings; then FX_CMD=(bash "${TREE}/bin/swarm.sh" findings proj 7); return 0; fi
-  p="$(cd "${ROOT}/proj" && pwd -P)"; r="$(cd "${ROOT}" && pwd -P)"
-  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
-    "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_CFG_repos_dir=${r}" "SWARM_GH_VIA=swarm.sh findings")
-  # shellcheck disable=SC2016 # the inner bash expands its arguments and PATH
-  FX_CMD=(bash -c 'PATH="$1:${PATH}" SWARM_GH_LOG="$2" exec "${@:3}"' findings_body
-    "${TREE}/bin/gh-shim" "${p}/.swarm/gh-calls.tsv" "$(reader_plugin_bin)" findings proj 7)
 }

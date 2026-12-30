@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_agentnames.sh — tests/diff_run.sh's body fixture for own_panes, agent_field and
+# diff_fixtures_agentnames.sh — tests/speed_run.sh's body fixture for own_panes, agent_field and
 # list_field (bin/lib/agents.sh) and name_clash (bin/lib/build.sh), which the binary's _own-panes,
 # _agent-field and _name-clash entries (cmd/swarm/agentnames.go, internal/agentnames) run. It is for
 # tests/nopy_test.sh, which bars python3, awk, sed and perl for it. A tree with bin/ported/_agent-field
@@ -7,9 +7,9 @@
 # swarm.sh, whose own start runs awk. An older tree runs its own bash functions, their lines taken from bin/swarm.sh,
 # bin/lib/agents.sh and bin/lib/build.sh into a file the command sources, so the base runs its bash and
 # not a copy. Once the entries are on main every base has the markers, so that side runs only on the PR
-# that ported them. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
+# that ported them. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
 # its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # AN_DONE: the line the body prints once every read has run.
 AN_DONE="agent names body: done"

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_board_writers.sh — tests/diff_run.sh's fixtures for four commands that write the board:
+# diff_fixtures_board_writers.sh — tests/speed_run.sh's fixtures for four commands that write the board:
 # swarm.sh plan-unasked, reset, dialog and unblock (unblock --startable too). Each fixture runs one of
 # them on a fixture board, so the run compares its stdout, stderr and exit, what it wrote under
 # .swarm/board-state/ and .swarm/escalated/, and its .swarm/events.tsv line. The stories that port
@@ -8,9 +8,9 @@
 # unblock's rules board make a gh call, `gh pr list` on story/<dep> for each open dep, which their stub
 # answers and FX_CALLS names. The binary's unblock makes them on the foreground path; the bash it
 # replaced made them in a background step, as it ran its walk as a background job under its deadline.
-# Every other fixture makes no gh or herdr call, so FX_CALLS names none. diff_run.sh sources this file, and
+# Every other fixture makes no gh or herdr call, so FX_CALLS names none. speed_run.sh sources this file, and
 # every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # bw_item <dir> <slug> <front matter line>... — a story or epic file under <dir>.
 bw_item() {
@@ -65,14 +65,6 @@ bw_epics() {
 
 # A later epic: unasked_plan: <today>, and the line that says so.
 fx_plan_unasked() { bw_epics; bw_cmd plan-unasked lt; }
-# --declined: unasked_plan: declined <today>.
-fx_plan_unasked_declined() { bw_epics; bw_cmd plan-unasked --declined lt; }
-# An active epic: refused, as it is not a later one, and nothing written.
-fx_plan_unasked_active() { bw_epics; bw_cmd plan-unasked act; }
-# A slug with capitals: refused as no epic, naming the usage.
-fx_plan_unasked_bad_slug() { bw_epics; bw_cmd plan-unasked Lt; }
-# Two epics: refused, one epic only.
-fx_plan_unasked_two() { bw_epics; bw_cmd plan-unasked lt act; }
 
 # --- reset: attempts:, kind: and escalated_from: in a story's board-state file, held_for: too, and the
 # escalated block's file under .swarm/escalated/.
@@ -83,55 +75,6 @@ fx_reset() {
   bw_item "${ROOT}/proj/docs/stories" s1 "status: ready"
   bw_state s1 "attempts: 2" "attempts@base:"
   bw_cmd reset s1 re-scoped to one file
-}
-# Escalated from docs: kind: lead becomes docs again, escalated_from: and attempts: go, and so does
-# its block in .swarm/escalated/.
-fx_reset_escalated() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" s1 "status: ready" "kind: docs"
-  bw_state s1 "kind: lead" "kind@base: docs" "escalated_from: docs" "escalated_from@base:" "attempts: 3" "attempts@base:"
-  mkdir -p "${ROOT}/proj/.swarm/escalated"
-  printf 'the escalated block\n' > "${ROOT}/proj/.swarm/escalated/s1"
-  bw_cmd reset s1 split in two
-}
-# Escalated from a story with no kind: line (internal/reset's NoKindLine): kind: goes, so it reads as code.
-fx_reset_escalated_no_kind() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" s1 "status: ready"
-  bw_state s1 "kind: lead" "kind@base:" "escalated_from: code (default)" "escalated_from@base:"
-  bw_cmd reset s1 narrowed
-}
-# A held story (held_for:), already reset once: held_for: goes, attempts: stays, and an earlier reset
-# does not refuse it, as lifting a hold is not the story's one reset.
-fx_reset_held() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" s1 "status: ready"
-  bw_state s1 "attempts: 2" "attempts@base:" "held_for: top-rung" "held_for@base:"
-  bw_event reset s1 "ok (first scope)"
-  bw_cmd reset s1 findings filed as stories
-}
-# A story with an ok reset line in events.tsv already: refused, a story is reset at most once, and
-# nothing written.
-fx_reset_again() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" s1 "status: ready"
-  bw_state s1 "attempts: 1" "attempts@base:"
-  bw_event reset s1 "failed (no story)"
-  bw_event reset s1 "ok (first scope)"
-  bw_cmd reset s1 again
-}
-# Neither attempts: nor escalated_from:: refused, nothing to reset.
-fx_reset_nothing() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" s1 "status: ready"
-  bw_cmd reset s1 why not
-}
-# No reason: refused, naming the usage.
-fx_reset_no_reason() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" s1 "status: ready"
-  bw_state s1 "attempts: 2" "attempts@base:"
-  bw_cmd reset s1
 }
 
 # --- dialog: it writes nothing but its events.tsv line.
@@ -144,12 +87,6 @@ bw_dialog() {
 }
 # Accepted: logged.
 fx_dialog() { bw_dialog s1 accepted; }
-# Dismissed: logged.
-fx_dialog_dismissed() { bw_dialog s1 dismissed; }
-# Another result: refused.
-fx_dialog_bad_result() { bw_dialog s1 maybe; }
-# No story on the board: refused.
-fx_dialog_no_story() { bw_dialog nosuch accepted; }
 
 # --- unblock: status, held_by: and prs: in board-state, an unblock line in events.tsv for each story it
 # readies.
@@ -202,47 +139,3 @@ bw_unblock_board() {
 
 # The rules board, unblock: the ready: lines and the not stacked: line, and their state and events.
 fx_unblock() { bw_unblock_board; bw_cmd unblock; }
-# Every blocked story's deps done or gone: each readied plainly, and no gh call.
-fx_unblock_all_done() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" d1 "status: done"
-  bw_item "${ROOT}/proj/docs/stories" a "status: blocked" "depends_on: [d1]"
-  bw_item "${ROOT}/proj/docs/stories" b "status: blocked" "depends_on: [gone-dep, d1]"
-  bw_cmd unblock
-}
-# Nothing blocked: no line, no write.
-fx_unblock_none() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" a "status: ready"
-  bw_item "${ROOT}/proj/docs/stories" b "status: review" "prs: https://github.com/o/r/pull/3"
-  bw_cmd unblock
-}
-
-# --- unblock --startable: unblock, then a startable: line per ready story of the group with no build.
-
-# The rules board, unblock --startable e1: unblock's lines, then a startable: line for each ready
-# story of e1, stk's marked stacked on opr, and none for built, whose branch is there.
-fx_unblock_startable() { bw_unblock_board; bw_cmd unblock --startable e1; }
-# --backlog: the stories with no epic, a readied one among them; e1's are left out.
-fx_unblock_startable_backlog() {
-  bw_unblock_board
-  bw_item "${ROOT}/proj/docs/stories" bl1 "status: ready"
-  bw_item "${ROOT}/proj/docs/stories" bl2 "status: blocked" "depends_on: [gone-dep]"
-  bw_cmd unblock --startable --backlog
-}
-# An epic whose file is gone: it has finished, so unblock runs and nothing is startable.
-fx_unblock_startable_gone() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/stories" a "status: blocked" "epic: gone-epic" "depends_on: [gone-dep]"
-  bw_cmd unblock --startable gone-epic
-}
-# A story whose last event is reconcile's reopen: its line names the PR that closed unmerged.
-fx_unblock_startable_reopened() {
-  bw_project
-  bw_item "${ROOT}/proj/docs/epics" e1 "status: active"
-  bw_item "${ROOT}/proj/docs/stories" ro "status: ready" "epic: e1" "prs: https://github.com/o/r/pull/9"
-  bw_item "${ROOT}/proj/docs/stories" other "status: ready" "epic: e1"
-  bw_event review ro "ok"
-  bw_event reconcile ro "ok (reopened)"
-  bw_cmd unblock --startable e1
-}

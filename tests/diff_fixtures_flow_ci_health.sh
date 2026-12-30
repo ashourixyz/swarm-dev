@@ -1,9 +1,8 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_ci_health.sh — tests/diff_run.sh's fixtures for flow's ci_health section:
-# fx_flow_ci_health runs it through swarm.sh flow over flow_rows_scene, and fx_flow_ci_health_body runs
-# it alone through flow_body over the same project and the same gh answers. diff_run.sh sources this
+# diff_fixtures_flow_ci_health.sh — tests/speed_run.sh's fixtures for flow's ci_health section:
+# fx_flow_ci_health runs it through swarm.sh flow over flow_rows_scene. speed_run.sh sources this
 # file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # cih_run <id> <sha> <workflow> <event> <conclusion> <attempt> <created> <started> <updated> — one run
 # as gh run list --json prints it, each time a full UTC instant.
@@ -120,22 +119,4 @@ fx_flow_ci_health() {
   cih_calls
   FX_ENV+=(SWARM_FLOW_SECTIONS=ci_health)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
-}
-
-# ci_health alone, over the same project and gh answers, with the rows flow builds for it in
-# SWARM_ROWS: each PR on the day of its build. It runs no outcomes, so it makes no pr list call.
-fx_flow_ci_health_body() {
-  local t=$'\t' u="${OUTCOMES_PR}"
-  cih_scene
-  FX_CALLS=()
-  cih_calls
-  FX_ENV+=("SWARM_ROWS=date${t}epic${t}pr
-2026-11-02${t}e1${t}${u}/1
-2026-11-04${t}e1${t}${u}/2
-2026-11-07${t}e2${t}${u}/3
-2026-11-16${t}e2${t}${u}/4
-2026-11-16${t}e2${t}${u}/5
-2026-11-12${t}all${t}${u}/11
-2026-11-13${t}all${t}${u}/12")
-  flow_body ci_health "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}"
 }

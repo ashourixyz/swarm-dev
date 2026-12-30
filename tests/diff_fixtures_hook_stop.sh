@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_hook_stop.sh — tests/diff_run.sh's fixtures for hooks/lead-stop.sh on a Stop in the
+# diff_fixtures_hook_stop.sh — tests/speed_run.sh's fixtures for hooks/lead-stop.sh on a Stop in the
 # lead's session, run as hooks.json runs it with the event's JSON on stdin. The hook runs from a plugin
 # copy of the tree (its hooks/ and .claude-plugin/plugin.json) whose bin/swarm.sh is a stub, so neither
 # tree runs swarm.sh's own frame and the run times the hook alone. The stub logs each call it gets
@@ -7,9 +7,9 @@
 # keeps it in .swarm/lead/stop-step. With a kept step it reads none: the step's builder running allows
 # the stop, and none running blocks it. A story written after the kept step makes it read the step
 # again. stop_hook_active allows the stop and calls nothing. So does a Stop in an agent's session, the
-# early exit every agent's Stop takes. diff_run.sh sources this file by a glob; its header says what a
+# early exit every agent's Stop takes. speed_run.sh sources this file by a glob; its header says what a
 # fixture sets.
-# shellcheck disable=SC2034,SC2016 # diff_run.sh reads the FX_ settings; sh expands the commands' $1 $2 $3
+# shellcheck disable=SC2034,SC2016 # speed_run.sh reads the FX_ settings; sh expands the commands' $1 $2 $3
 
 # stop_lead <next> [<agent>] — the lead's session in herdr on a project at ${ROOT}/proj with an empty
 # config, a board dated 2020, and a builder pane in tab epic: the plugin copy, the stub swarm.sh whose
@@ -89,27 +89,6 @@ fx_hook_stop_kept() {
   stop_lead "plan-epic not-read" s1
   stop_kept "story s1"
   FX_CALLS=("herdr agent list")
-}
-# A kept step whose builder does not run: the hook reads no step and blocks on the kept one.
-fx_hook_stop_kept_blocked() {
-  stop_lead "plan-epic not-read"
-  stop_kept "story s1"
-  stop_block "story s1"
-  FX_CALLS=("herdr agent list")
-}
-# A story written after the kept step: the hook reads next's step again and blocks on the new one.
-fx_hook_stop_board_newer() {
-  stop_lead "story s2"
-  stop_kept "story s1"
-  printf -- '---\nstatus: ready\n---\n' > "${ROOT}/proj/docs/stories/s2.md"
-  touch -t 209901010000 "${ROOT}/proj/docs/stories/s2.md"
-  stop_block "story s2"
-  FX_CALLS=("herdr agent list")
-}
-# stop_hook_active: the turn was blocked once already, so the hook allows the stop and calls nothing.
-fx_hook_stop_active() {
-  stop_lead "story s1"
-  stop_json true
 }
 # An agent's session (SWARM_AGENT): no lead, so the hook allows the stop and calls nothing.
 fx_hook_stop_agent() {

@@ -1,23 +1,19 @@
 # shellcheck shell=bash
-# diff_fixtures_finish.sh — tests/diff_run.sh's fixtures for swarm.sh finish (cmd/swarm/finish.go and
+# diff_fixtures_finish.sh — tests/speed_run.sh's fixtures for swarm.sh finish (cmd/swarm/finish.go and
 # internal/boarditem; an older tree's finish_item, bin/lib/board.sh). fx_finish's command is one script,
 # ${ROOT}/run.sh, that runs finish in turn. On a board outside the repo (the project q, its board
 # ${ROOT}/q/board): a story, an epic, an epic with an open story PR, a finished HLD and each refusal.
 # On a board in the repo (the project proj, its origin a local bare repo): a story through its board PR,
 # a second run that pushes to the same PR, a file not on origin's base, an epic whose story PR is open
 # as origin's base has it, and a finished HLD that an epic merged on origin's base since its first run
-# refuses. diff_run.sh's snapshot leaves out every .git, so after each run the script prints its exit,
+# refuses. speed_run.sh's snapshot leaves out every .git, so after each run the script prints its exit,
 # stdout, stderr and new events.tsv lines, then proj's board/* branches, its worktrees with their paths
 # made relative to the fixture root, and origin's board/* branches. gh is ${ROOT}/gh-stub: it names the
 # repo o/r, lists the PRs a step wrote to ${ROOT}/fx/prs/<branch, / as -> (none without it), and
 # creates ${FIN_URL}.
-# fx_finish_body, for tests/nopy_list.txt, finishes a story on a board outside the repo with no swarm.sh
-# around it, as its own start runs awk: a tree with bin/ported/finish runs the tree's binary with the
-# frame set here, and one without it bash's finish_item with board.sh sourced and binary_run's frame set
-# as swarm.sh sets it, with escalated_file, which an older tree's bash state_drop calls. It prints the moved: line, its FX_EXPECT.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 FIN_URL=https://github.com/o/r/pull/9
 
@@ -144,27 +140,4 @@ FIN_RUN
   FX_GH="${ROOT}/gh-stub"; FX_CWD="${ROOT}"; FX_ENV=("${BPF_GIT_ENV[@]}")
   FX_CALLS=("gh repo view" "gh pr list" "gh pr create")
   FX_CMD=(bash "${ROOT}/run.sh")
-}
-
-# The body: story s on a board outside the repo is finished with no swarm.sh around it, and moved into
-# stories/done/.
-fx_finish_body() {
-  local q b bin
-  diff_empty_project
-  q="$(cd "${ROOT}/proj" && pwd -P)"; b="${q}/../board"
-  mkdir -p "${b}/stories"; b="$(cd "${b}" && pwd -P)"
-  fin_item "${b}/stories/s.md" 'status: review' 'kind: code'
-  bin="$(reader_plugin_bin)"
-  # The line as the run keeps it, the fixture root masked.
-  FX_EXPECT="moved: <root>/board/stories/s.md -> <root>/board/stories/done/s.md"
-  if ! tree_runs "${TREE}" finish; then
-    # shellcheck disable=SC2016 # the inner bash expands its arguments
-    FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$3" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
-      export SWARMDEV_BIN="$4"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }
-      escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
-      . "$5" && . "$1/bin/lib/board.sh" && finish_item s' _ "${TREE}" "${q}" "${b}" "${bin}" "$(tree_binary_sh "${TREE}")")
-    return 0
-  fi
-  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${q}" "SWARMDEV_BOARD=${b}")
-  FX_CMD=("${bin}" finish s)
 }

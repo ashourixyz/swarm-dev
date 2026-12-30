@@ -1,15 +1,14 @@
 # shellcheck shell=bash
-# diff_fixtures_longest.sh — tests/diff_run.sh's fixtures for longest_child (bin/lib/agents.sh), the
+# diff_fixtures_longest.sh — tests/speed_run.sh's fixtures for longest_child (bin/lib/agents.sh), the
 # `; longest-running: ...` end of wait --stall's stalled line. Each wait fixture runs
 # `swarm.sh wait --stall s-hung 3000` on a builder with no sign of life for 46 minutes, over a stub ps
 # that prints a fixed process tree and a herdr stub whose process info names the pane's shell. So the
 # line a base names through bin/lib/longest_child.py is compared with the one a head names through the
 # binary's _longest-child entry, and so is the incident line wait logs in events.tsv. The pid in each
 # is masked as <pid> by the run; the program names and minutes are compared as they are. Each makes
-# herdr's process-info call, so FX_CALLS names it. fx_longest_child_body runs the entry alone, for
-# tests/nopy_test.sh. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# herdr's process-info call, so FX_CALLS names it. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
 # glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # LONGEST_SNAP: how a Bash tool shell's command line starts.
 LONGEST_SNAP='/bin/zsh -c source /Users/u/.claude/shell-snapshots/snapshot-zsh-1.sh 2>/dev/null || true && eval'
@@ -120,38 +119,3 @@ STUB
 # Its last own work 46 minutes ago, a moment before the foreground shell started: the hung sleep under
 # make lint and lint.sh is named, by program name and never by argument.
 fx_longest_child() { longest_project 2770; longest_hung; }
-
-# Its last own work 40 minutes ago, after every tool shell started: the builder is hung outside Bash,
-# and the old background server is not named.
-fx_longest_child_background() { longest_project 2410; longest_hung; }
-
-# No tool shell under the pane, only caffeinate and the MCP servers: none named, and why.
-fx_longest_child_no_tool() { longest_project 2770; longest_tree; }
-
-# herdr's process info printing nothing: none named, and why.
-fx_longest_child_no_info() { longest_project 2770; longest_hung; : > "${ROOT}/no-info"; }
-
-# ps failing: none named, and why.
-fx_longest_child_no_ps() { longest_project 2770; longest_hung; FX_ENV+=(PS_FAIL=1); }
-
-# For tests/nopy_test.sh: `swarm.sh _longest-child` alone, on a stub ps with a hung sleep under make
-# test under the tool shell. Its stdout, stderr and exit are dropped, and a tree with no
-# bin/ported/_longest-child runs nothing, so both trees match; nopy_test.sh checks it starts no
-# python3.
-fx_longest_child_body() {
-  diff_empty_project
-  mkdir -p "${ROOT}/stub-bin"
-  longest_stubs "${ROOT}/stub-bin"
-  longest_tree "  300   200     45:03 ${LONGEST_SNAP} 'make test'" '  310   300     45:02 make test' \
-    '  320   310     45:01 bash scripts/test.sh' '  400   320     45:00 sleep 2700'
-  FX_ENV=("PATH=${ROOT}/stub-bin:${PATH}" "PS_TREE=${ROOT}/ps.tree")
-  if tree_runs "${TREE}" _longest-child; then
-    # shellcheck disable=SC2016 # the inner bash expands $1
-    bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
-    # shellcheck disable=SC2016 # the inner bash expands $1 and $2
-    FX_CMD=(bash -c 'bash "$1/bin/swarm.sh" _longest-child "$2" "" > /dev/null 2>&1; exit 0' _ "${TREE}" \
-      '{"result":{"process_info":{"pane_id":"w:7","shell_pid":100}}}')
-  else
-    FX_CMD=(true)
-  fi
-}

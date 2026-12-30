@@ -1,14 +1,15 @@
 # shellcheck shell=bash
-# diff_fixtures_usage.sh — tests/diff_run.sh's fixtures for usage_line (bin/lib/lifecycle.sh): one
+# diff_fixtures_usage.sh — tests/speed_run.sh's fixtures for usage_line (bin/lib/lifecycle.sh): one
 # `swarm.sh wait --lead 0` poll with usage_warn_percent set, over a session log under a stand-in projects
 # folder and a /usage reading. A base tree runs bin/lib/usage_estimate.py under within; a head tree with
 # the binary's _usage-estimate entry (its marker under bin/ported/) runs that. Each poll reads the logs
 # (SWARM_USAGE_EVERY=0), and the reading is from this week, an hour ago with the reset three days off, so
 # the week runs from four days ago and no poll falls near the week's edge. The malformed reading's week
 # runs from Monday, which its percent of 99 never reaches, so the poll prints no line wherever that edge is.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2119,SC2120 # a helper's optional argument that no fixture passes now
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # ue_project <percent> — a project at ${ROOT}/proj with usage_warn_percent <percent>, no story, no origin
 # and herdr listing no agent, the session logs under ${ROOT}/usage-projects, and the command's cwd there.
@@ -85,31 +86,3 @@ POLL
 
 # Over the percent: the line prints, and its estimate's time moves to usage-warned.
 fx_usage_estimate() { ue_project 25; ue_log; ue_reading; ue_poll; }
-# Under the percent: no line, and only the read's time in usage-at.
-fx_usage_estimate_under() { ue_project 90; ue_log; ue_reading; ue_poll; }
-# A malformed reading: the read warns on stderr, naming its line, and the estimate runs uncalibrated.
-fx_usage_estimate_malformed() { ue_project 99; ue_log; ue_reading '2026-11-12T12:00Z 30 20'; ue_poll; }
-# A warned week: usage-warned holds a time a minute ago, inside the week, so the poll reads no log and
-# prints nothing.
-fx_usage_estimate_warned() {
-  ue_project 25; ue_log; ue_reading
-  mkdir -p "${P}/.swarm/lead"
-  perl -MTime::HiRes=time -e 'printf "%.6f\n", time - 60' > "${P}/.swarm/lead/usage-warned"
-  ue_poll
-}
-
-# For tests/nopy_list.txt: `swarm.sh _usage-estimate` on the session log over the percent and a reading,
-# with stdout, stderr and the exit status dropped. It runs in a copy of the project, removed after, so the
-# state files and the event line it writes leave no file behind. A tree with no bin/ported/_usage-estimate
-# runs nothing, so both trees match; tests/nopy_test.sh reads that the entry starts no python3.
-fx_usage_estimate_body() {
-  ue_project 25; ue_log; ue_reading
-  if tree_runs "${TREE}" _usage-estimate; then
-    FX_CWD="${ROOT}"
-    FX_CMD=(bash -c 'cp -R proj run && cd run && "$@" > /dev/null 2>&1; cd .. && rm -rf run; exit 0' _
-      bash "${TREE}/bin/swarm.sh" _usage-estimate "${ROOT}/usage-projects" --warn 25 --state .swarm/lead --every 0
-      --reading .swarm/usage-reading)
-  else
-    FX_CMD=(true)
-  fi
-}

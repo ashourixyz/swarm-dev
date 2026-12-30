@@ -1,14 +1,12 @@
 # shellcheck shell=bash
-# diff_fixtures_pull_board.sh — tests/diff_run.sh's fixtures for reconcile's pull of the main checkout: the
+# diff_fixtures_pull_board.sh — tests/speed_run.sh's fixtures for reconcile's pull of the main checkout: the
 # binary's _pull-board-repo entry (cmd/swarm/pull_board.go), which bash's pull_board_repo
 # (bin/lib/lifecycle.sh) runs. Both run on rcn_project's clone of a bare origin
 # (diff_fixtures_reconcile.sh), whose board has no PR to read, so reconcile makes no gh call.
-# fx_pull_board_reconcile is the parity proof, through swarm.sh reconcile. fx_pull_board_body runs the
-# entry alone, for tests/nopy_list.txt: the tree's binary, straight, with the SWARMDEV_ frame set here
-# and never through swarm.sh, whose frame starts awk. The snapshot skips .git, so each prints HEAD and git's
-# status after a pull. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
+# fx_pull_board_reconcile is the parity proof, through swarm.sh reconcile. The snapshot skips .git, so the run prints HEAD and git's
+# status after a pull. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
 # its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # PULL_BOARD_BODY_LINE: what the pull says of e's key edit, and nopy_test.sh's FX_EXPECT.
 PULL_BOARD_BODY_LINE="reconcile: docs/stories/e.md changed only swarm.sh's own keys; they are in its board state now, and the file is checked out"
@@ -56,22 +54,3 @@ old="$(git rev-parse HEAD)" || exit 1
 "$@" || exit 1
 git log -1 --format=%H; git status --porcelain; printf "%s\n" "$(< "${proj}/.swarm/board-state/stories/e")"
 git reset -q --hard "${old}" && git clean -fdxq'
-
-# A pull that moves e's kind: to its state, then goes in. A tree with the entry's marker runs its binary; an
-# older one runs bash's pull through the _pull-board-repo arm, or through reconcile where it has no arm.
-fx_pull_board_body() {
-  local p="${ROOT}/proj" form=reconcile
-  pull_board_project
-  git -C "${ROOT}/origin.git" update-ref refs/heads/main refs/heads/next
-  pull_board_key_edit e
-  FX_CALLS=()
-  FX_EXPECT="${PULL_BOARD_BODY_LINE}"
-  if tree_runs "${TREE}" _pull-board-repo; then
-    FX_ENV=(SWARMDEV_HOME="${TREE}" SWARMDEV_PROJECT="${p}" SWARMDEV_BOARD="${p}/docs" SWARMDEV_BOARD_REL=docs/
-      SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_BOARD_PATHS=docs/stories/)
-    FX_CMD=(bash -c "${PULL_BOARD_BODY}" _ "${p}" "$(config_bin)" _pull-board-repo)
-    return 0
-  fi
-  ! grep -q '^    _pull-board-repo)' "${TREE}/bin/swarm.sh" || form=_pull-board-repo
-  FX_CMD=(bash -c "${PULL_BOARD_BODY}" _ "${p}" bash "${TREE}/bin/swarm.sh" "${form}")
-}

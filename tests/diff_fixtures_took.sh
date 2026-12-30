@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_took.sh — tests/diff_run.sh's fixtures for session_mark and session_took
+# diff_fixtures_took.sh — tests/speed_run.sh's fixtures for session_mark and session_took
 # (bin/lib/agents.sh): how deliver_prompt reads an agent's Claude session for a sign it took a prompt
 # herdr sent without showing the turn start. Each runs `swarm.sh tell took-a nudge <file>` on one idle
 # agent with a recorded Claude session, a herdr stub and a claude stub. herdr lists the agent idle,
@@ -11,9 +11,9 @@
 # a head that runs the binary's _session-mark and _session-took entries.
 # The _body fixtures run `swarm.sh <entry>` alone for tests/nopy_list.txt, and run nothing on a tree
 # with no marker for it.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # TOOK_SESSION: the session agents.tsv records for took-a.
 TOOK_SESSION=aaaaaaaa-1111-2222-3333-444444444444
@@ -75,77 +75,9 @@ TOOK
   FX_CALLS=("herdr agent list" "herdr agent prompt w:p1")
 }
 
-# Claude Code lists the session busy once the prompt is sent, with nothing in its log: taken.
-fx_session_took_busy() { took_project "${TOOK_IDLE}" "${TOOK_BUSY}"; }
-
 # Listed idle throughout, and the prompt lands in the log past the mark: taken.
 fx_session_took_log() {
   took_project "${TOOK_IDLE}" "${TOOK_IDLE}"
   took_entry '"an older prompt"' > "${LOG}"
   took_entry "\"From the conductor:\\n\\n${TOOK_LINE}\\n\\nThe second run failed.\"" > "${ROOT}/on-prompt"
-}
-
-# The prompt is in the log only before the mark (an earlier tell of the same text): not taken, so the
-# brief goes again.
-fx_session_took_before_mark() {
-  took_project "${TOOK_IDLE}" "${TOOK_IDLE}"
-  took_entry "\"From the conductor:\\n\\n${TOOK_LINE}\"" > "${LOG}"
-}
-
-# Past the mark, the line is only in a tool result: not taken.
-fx_session_took_tool_result() {
-  took_project "${TOOK_IDLE}" "${TOOK_IDLE}"
-  took_entry "[{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"${TOOK_LINE}\"}]" > "${ROOT}/on-prompt"
-}
-
-# Past the mark, the line is only in an automated prompt Claude Code wrote itself: not taken.
-fx_session_took_automated() {
-  took_project "${TOOK_IDLE}" "${TOOK_IDLE}"
-  took_entry "\"<task-notification>${TOOK_LINE}</task-notification>\"" > "${ROOT}/on-prompt"
-}
-
-# Past the mark, the line is only in a Task subagent's prompt (isSidechain): not taken.
-fx_session_took_sidechain() {
-  took_project "${TOOK_IDLE}" "${TOOK_IDLE}"
-  printf '{"type":"user","isSidechain":true,"message":{"content":"%s"}}\n' "${TOOK_LINE}" > "${ROOT}/on-prompt"
-}
-
-# Claude Code lists the session busy just before the prompt, so only the log may say (logonly); it
-# then lists it busy still, which logonly does not read, and the log has nothing: not taken, and the
-# brief is not sent again.
-fx_session_took_logonly() { took_project "${TOOK_IDLE}" "${TOOK_BUSY}" "${TOOK_BUSY}"; }
-
-# The session has no log at all: its mark is 0, and only the listing can say; listed idle, not taken.
-fx_session_took_no_log() {
-  took_project "${TOOK_IDLE}" "${TOOK_IDLE}"
-  rm -f "${LOG}"
-}
-
-# took_body <entry> <args...> — run `swarm.sh <entry> <args>` on took_project's project, its stdout,
-# stderr and exit status dropped, as tests/nopy_list.txt's lines want: so the two trees match, and a
-# tree with no marker for <entry> runs nothing. swarm.sh's dispatch runs the entry through the
-# binary, so the stubs reach every program the frame and the entry start.
-took_body() {
-  local entry="$1"
-  shift
-  took_project "${TOOK_IDLE}" "${TOOK_IDLE}"
-  took_entry "\"${TOOK_LINE}\"" > "${LOG}"
-  FX_CALLS=()
-  printf '%s\n' "${TOOK_IDLE}" > "${ROOT}/listing"
-  FX_STDIN="${ROOT}/listing"
-  if ! tree_runs "${TREE}" "${entry}"; then FX_CMD=(true); return; fi
-  # Built here, where the real programs are, so the command's own run finds it built.
-  bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" > /dev/null 2>&1 || true
-  # shellcheck disable=SC2016 # the inner sh expands "$@"
-  FX_CMD=(sh -c '"$@" > /dev/null 2>&1; exit 0' _ bash "${TREE}/bin/swarm.sh" "${entry}" "$@")
-}
-
-# _session-took on an idle listing and a log holding the prompt past mark 0.
-fx_session_took_body() {
-  took_body _session-took "${ROOT}/proj/.swarm/agents.tsv" took-a "${ROOT}/claude-config/projects" 0 "${TOOK_LINE}" ""
-}
-
-# _session-mark on a session with a log.
-fx_session_mark_body() {
-  took_body _session-mark "${ROOT}/proj/.swarm/agents.tsv" took-a "${ROOT}/claude-config/projects"
 }

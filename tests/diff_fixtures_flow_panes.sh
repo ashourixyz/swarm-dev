@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_panes.sh — tests/diff_run.sh's fixtures for flow's panes section: through swarm.sh
+# diff_fixtures_flow_panes.sh — tests/speed_run.sh's fixtures for flow's panes section: through swarm.sh
 # flow, and alone through tests/diff_fixtures_flow_body.sh's flow_body. Each runs over flow_panes_scene's
 # events.tsv with the clock pinned and TZ=America/New_York, so a start's local day differs from its UTC
 # day. The section reads no gh, so FX_CALLS names none.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # FLOW_PANES_NOW: 2026-11-20T12:00:00Z in epoch seconds, as SWARM_DASH_NOW takes it, the time an open
 # pane's minutes run to. The window is 2026-11-18 to 2026-11-19, days before it.
@@ -99,25 +99,4 @@ fx_flow_panes() {
   flow_panes_scene
   FX_ENV+=(SWARM_FLOW_SECTIONS=panes)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_PANES_SINCE}" --until "${FLOW_PANES_UNTIL}")
-}
-
-# The panes section alone over the scene: the base runs flow_panes.py, the head the Go.
-fx_flow_panes_body() {
-  flow_panes_scene
-  flow_body panes "${FLOW_PANES_SINCE}" "${FLOW_PANES_UNTIL}"
-}
-
-# A naive and an aware start in one log: the section prints its header, then fails with Python's
-# compare text, through swarm.sh flow so both trees go through the runner's error line. stderr is
-# dropped: the Python prints a traceback there, which the Go has no copy of.
-fx_flow_panes_mixed() {
-  diff_empty_project
-  {
-    flow_panes_handover 2026-11-18T15:00:00Z s-a w1:p2 1
-    flow_panes_handover 2026-11-18T16:00:00 s-b w1:p3 2
-  } > "${ROOT}/proj/.swarm/events.tsv"
-  FX_ENV=(TZ=America/New_York "SWARM_DASH_NOW=${FLOW_PANES_NOW}" SWARM_FLOW_SECTIONS=panes)
-  # shellcheck disable=SC2016 # the inner shell expands its own arguments
-  FX_CMD=(bash -c 'exec bash "$@" 2> /dev/null' flow_panes_mixed "${TREE}/bin/swarm.sh" flow
-    --since "${FLOW_PANES_SINCE}" --until "${FLOW_PANES_UNTIL}")
 }

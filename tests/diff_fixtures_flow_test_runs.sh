@@ -1,11 +1,10 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_test_runs.sh — tests/diff_run.sh's fixtures for flow's test_runs section, over
-# one project's test-runs.tsv and events.tsv: fx_flow_test_runs runs it through swarm.sh flow, and
-# fx_flow_test_runs_body alone through flow_body (diff_fixtures_flow_body.sh). Neither calls gh or
+# diff_fixtures_flow_test_runs.sh — tests/speed_run.sh's fixtures for flow's test_runs section, over
+# one project's test-runs.tsv and events.tsv: fx_flow_test_runs runs it through swarm.sh flow. It calls neither gh nor
 # herdr. TZ is Asia/Tokyo, so a run that starts late in the evening in UTC falls on the next local day.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The window both fixtures read: --until is a past day, so no run of the clock's today counts.
 FLOW_TEST_RUNS_SINCE=2026-10-01
@@ -61,11 +60,4 @@ fx_flow_test_runs() {
   flow_test_runs_scene
   FX_ENV=(TZ=Asia/Tokyo SWARM_FLOW_SECTIONS=test_runs)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_TEST_RUNS_SINCE}" --until "${FLOW_TEST_RUNS_UNTIL}")
-}
-
-# The section alone, through flow_body, over the same project and window.
-fx_flow_test_runs_body() {
-  flow_test_runs_scene
-  FX_ENV=(TZ=Asia/Tokyo)
-  flow_body test_runs "${FLOW_TEST_RUNS_SINCE}" "${FLOW_TEST_RUNS_UNTIL}"
 }

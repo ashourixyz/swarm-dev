@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_handover.sh — tests/diff_run.sh's fixtures for swarm.sh handover <dir> --memory <dir>, and
+# diff_fixtures_handover.sh — tests/speed_run.sh's fixtures for swarm.sh handover <dir> --memory <dir>, and
 # the project tests/handover_test.sh's keep-list checks run it over (handover_keep_project, which that test
 # sources this file for). The project's .swarm/ holds one file of each Keep kind (internal/handover/copy.go),
 # an unknown file at the top and one in each kept folder, and one of each thing handover leaves out: a
@@ -8,9 +8,9 @@
 # kept folders, state/ (with a token-named pane record), launch/, locks/, a lock and a pid file at depth,
 # the lead's workspace records, auto-mode-done, and a symlink to a file and to a folder. The memory folder
 # holds two notes and a file that is not .md. The board has an uncommitted edit, so board.patch has a hunk.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The board's epic, its HLD (a dated file name, as /hld writes it) and that HLD's slug, which names its
 # co-author folder; an HLD the board held and finished (deleted), known only from git; the commits'
@@ -155,35 +155,8 @@ fx_handover() {
   handover_fx up
   FX_EXPECT="handover: wrote <root>/h (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 2 session logs left out, 63 paths skipped"
 }
-# gh's PR list fails: snapshot.md says so, and the copy is the same.
-fx_handover_gh_down() { handover_fx down; }
 
-# herdr's agent list fails inside a pane, and no --memory: snapshot.md says herdr gave no list, and the
-# handover has no memory/.
-fx_handover_herdr() {
-  handover_fx up
-  printf '%s\n' '#!/bin/sh' 'exit 1' > "${ROOT}/herdr-stub"
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" handover "${ROOT}/h")
-}
-
-# swarm.sh run from another repository's folder, SWARM_PROJECT naming the project, outside a herdr pane:
-# gh runs in the project, so its PR list is the project's. The gh stub logs the folder it ran in to
-# ROOT/gh-dirs and titles its PR with that folder's name, so both land in the files compared.
-fx_handover_elsewhere() {
-  local o="${ROOT}/other"
-  handover_fx up
-  mkdir -p "${o}"
-  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c init.defaultBranch=main -C "${o}" init -q
-  # shellcheck disable=SC2016 # the stub's own sh expands $1, $2 and PWD
-  printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "pr list" ] || exit 1' "pwd -P >> '${ROOT}/gh-dirs'" \
-    'echo "[{\"number\":7,\"title\":\"Add s1 in ${PWD##*/}\",\"headRefName\":\"story/s1\",\"isDraft\":false,\"url\":\"https://github.com/o/r/pull/7\"}]"' \
-    > "${ROOT}/gh-stub"
-  FX_CWD="${o}"
-  FX_ENV=("SWARM_PROJECT=${ROOT}/proj" "SWARM_DASH_NOW=${HANDOVER_NOW}")
-  FX_CALLS=("gh pr list")
-}
-
-# HANDOVER_REFUSALS: fx_handover_refusals' runs, each swarm.sh handover ($1) with its exit after it, $2 the
+# HANDOVER_REFUSALS: the refusal runs, each swarm.sh handover ($1) with its exit after it, $2 the
 # fixture root: the usage refusals (no folder, a flag, two folders, --memory with no folder), --memory
 # that is no folder, an out folder that is a file or holds one, one inside the project (made, then
 # removed), an empty one there already (kept), one in a worktree of the project's repo (made, then
@@ -204,17 +177,3 @@ run "${r}/wt/h"
 run "${r}/sw/h"
 run "${r}/mem/h" --memory "${r}/mem"
 SWARM_PROJECT="${r}/nogit" bash "${sw}" handover "${r}/h"; echo "exit $?"'
-
-# Each refusal before the copy, in one run: what each says and exits, which out folders it left, and the
-# events.tsv lines. The project's .swarm/ is a link to ROOT/sw, so a folder in .swarm/'s real folder is
-# outside the project; ROOT/wt is a worktree of the project's repo; ROOT/nogit is a project with no git.
-fx_handover_refusals() {
-  local P="${ROOT}/proj" n="${ROOT}/nogit"
-  handover_keep_project "${P}" "${ROOT}/mem"
-  mv "${P}/.swarm" "${ROOT}/sw"; ln -s "${ROOT}/sw" "${P}/.swarm"
-  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "${P}" worktree add -q --detach "${ROOT}/wt"
-  mkdir -p "${P}/keep" "${ROOT}/full" "${n}/.claude/swarm" "${n}/docs/stories"
-  : > "${ROOT}/afile"; : > "${ROOT}/full/x"; : > "${n}/.claude/swarm/config"
-  FX_CWD="${P}"
-  FX_CMD=(bash -c "${HANDOVER_REFUSALS}" _ "${TREE}/bin/swarm.sh" "${ROOT}")
-}

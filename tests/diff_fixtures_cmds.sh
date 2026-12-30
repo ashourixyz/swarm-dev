@@ -1,8 +1,8 @@
 # shellcheck shell=bash
-# diff_fixtures_cmds.sh — tests/diff_run.sh's seed fixtures: swarm.sh's usage, next and status,
-# each on an empty project. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# diff_fixtures_cmds.sh — tests/speed_run.sh's seed fixtures: swarm.sh's usage, next and status,
+# each on an empty project. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
 # glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # diff_empty_project — a git repo at ${ROOT}/proj with an empty .claude/swarm/config and a .swarm/
 # (so next and status log their run-times.tsv rows), and the command's cwd there.

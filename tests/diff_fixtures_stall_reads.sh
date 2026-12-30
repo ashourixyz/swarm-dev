@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_stall_reads.sh — tests/diff_run.sh's fixtures for stall_reads (bin/lib/agents.sh), the three
+# diff_fixtures_stall_reads.sh — tests/speed_run.sh's fixtures for stall_reads (bin/lib/agents.sh), the three
 # reads `swarm.sh step-up <slug> stalled` by hand takes fresh before it closes the builder: bg (its session
 # waits on a background task), test (a test suite runs under its pane's shell) and sign (its worktree holds
 # work its signer cannot sign). A base tree runs stall_reads' bash; a head tree with bin/ported/_stall-reads
@@ -7,11 +7,11 @@
 # tests/diff_fixtures_step_up.sh's su_project (story s's code build on sonnet, escalate_ladder =
 # sonnet,opus,fable) with some of the three on, and `swarm.sh step-up s stalled`, whose marker and escalate
 # line end with the reads. herdr lists no builder, so the pane read is `--pane ""` on both trees.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
-# SR_BODY_LINE: what fx_stall_reads_body prints on both trees, and nopy_test.sh's FX_EXPECT.
+# SR_BODY_LINE: what the body prints on both trees, and nopy_test.sh's FX_EXPECT.
 SR_BODY_LINE="bg=0 test=1 sign=0"
 
 # sr_project <read>... — su_project with each <read> on, its herdr ROOT/herdr-reads:
@@ -62,36 +62,3 @@ for f in .swarm/sessions/*.gz; do [ ! -f "${f}" ] || gunzip "${f}"; done; exit "
 
 # All three on: the escalate line reads bg=1 test=1 sign=1.
 fx_stall_reads() { sr_project bg test sign; }
-
-# A background task in the builder's session alone: bg=1 test=0 sign=0.
-fx_stall_reads_bg() { sr_project bg; }
-
-# A test suite under the pane's shell alone: bg=0 test=1 sign=0.
-fx_stall_reads_test() { sr_project test; }
-
-# Work the signer cannot sign alone: bg=0 test=0 sign=1, and a sign-blocked incident for s.
-fx_stall_reads_sign() { sr_project sign; }
-
-# The body, for tests/nopy_list.txt: on a tree with bin/ported/_stall-reads, fx_stall_reads_test's reads
-# through the tree's binary straight, as `_stall-reads s ""`, with the frame that tree's swarm.sh hands
-# it (oc_frame, tests/diff_fixtures_outcomes_cmd.sh) and swarm.sh's gh shim first on its PATH, never
-# through swarm.sh, whose own start runs awk. Its stderr and exit are dropped and its stdout kept, which
-# nopy_test.sh reads for FX_EXPECT. A tree without the marker makes the one herdr call the entry makes and
-# prints SR_BODY_LINE, so the two trees match; the step-up fixtures above compare the reads themselves.
-fx_stall_reads_body() {
-  local line
-  FX_EXPECT="${SR_BODY_LINE}"
-  sr_project test
-  FX_CALLS=("herdr pane process-info --pane ''")
-  if ! tree_runs "${TREE}" _stall-reads; then
-    # shellcheck disable=SC2016 # the inner bash expands $1
-    FX_CMD=(bash -c 'herdr pane process-info --pane "" > /dev/null 2>&1; echo "$1"' _ "${SR_BODY_LINE}")
-    return 0
-  fi
-  oc_frame "${ROOT}/sr-frame.env" _stall-reads
-  while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/sr-frame.env"
-  rm -f "${ROOT}/sr-frame.env"
-  # shellcheck disable=SC2016 # the inner bash expands its own arguments
-  FX_CMD=(bash -c 'PATH="$1/bin/gh-shim:${PATH}"; shift; (exec -a swarm.sh "$@") 2> /dev/null; exit 0' _
-    "${TREE}" "$(moved_bin)" _stall-reads s "")
-}

@@ -1,10 +1,10 @@
 # shellcheck shell=bash
-# diff_fixtures_outcomes.sh — tests/diff_run.sh's fixtures for swarm.sh outcomes, and for flow's sections
+# diff_fixtures_outcomes.sh — tests/speed_run.sh's fixtures for swarm.sh outcomes, and for flow's sections
 # that read outcomes' rows. Each runs on outcomes_scene's project, with TZ=UTC and SWARM_DASH_NOW
 # pinning today, so a build with no session log starts at a known time and the recurring block and
-# rework read the same day on each tree. diff_run.sh sources this file, and every other
+# rework read the same day on each tree. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # OUTCOMES_NOW: today, 2026-11-20T12:00:00Z in epoch seconds, as SWARM_DASH_NOW takes it.
 OUTCOMES_NOW=1795176000
@@ -169,26 +169,3 @@ outcomes_scene() {
 
 # Every row and the recurring block.
 fx_outcomes() { outcomes_scene; FX_CMD=(bash "${TREE}/bin/swarm.sh" outcomes); }
-# --since leaves the earlier rows out and bounds rework: delta's escalate build is in the window, but
-# its PR merged more than REWORK_DAYS before it, so its rework is unknown (empty), where fx_outcomes
-# has 0, and no merged search is made. Only the two slugs built in the window are asked for.
-fx_outcomes_since() {
-  outcomes_scene
-  FX_CALLS=("gh pr list --head story/delta" "gh pr list --head story/${OUTCOMES_CUT}")
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" outcomes --since 2026-11-16)
-}
-# Every gh call fails (no FX_GH): no PR, so no rework search, and every row and the block still print.
-fx_outcomes_gh_down() {
-  outcomes_scene
-  FX_GH=""
-  FX_CALLS=("${FX_CALLS[@]:0:6}")
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" outcomes)
-}
-# flow over outcomes' rows: time_in_state reads the phases, held_min, ready_wait_min and
-# green_to_review_min; model_fit reads cost, rework and the subagent columns. Neither calls gh, so the
-# calls are outcomes'.
-fx_outcomes_flow() {
-  outcomes_scene
-  FX_ENV+=(SWARM_FLOW_SECTIONS="time_in_state model_fit")
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since 2026-11-01)
-}

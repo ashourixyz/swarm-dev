@@ -1,14 +1,14 @@
 # shellcheck shell=bash
-# diff_fixtures_next_pane.sh — tests/diff_run.sh's body fixture for next_pane (bin/lib/agents.sh), which
+# diff_fixtures_next_pane.sh — tests/speed_run.sh's body fixture for next_pane (bin/lib/agents.sh), which
 # the binary's _next-pane entry (cmd/swarm/next_pane.go, internal/nextpane) runs. It is for
 # tests/nopy_test.sh, which bars python3, awk, sed and perl for it. A tree with bin/ported/_next-pane runs
 # its binary straight, with the arguments next_pane hands it, never through swarm.sh, whose own start runs
 # awk; an older tree runs `swarm.sh _pane`, the hook that calls the bash. Each case is a project of its
 # own under ${ROOT}/<case>, with a herdr stub (start_herdr_stub, tests/diff_fixtures_start.sh) keeping its
 # state in ${ROOT}/<case>/h, picked by the NP_CASE the command sets. The command prints each case's exit
-# code and pane, then NP_DONE, which its FX_EXPECT names. diff_run.sh sources this file, and every other
+# code and pane, then NP_DONE, which its FX_EXPECT names. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # NP_DONE: the line the body prints once every case has run.
 NP_DONE="next pane body: done"

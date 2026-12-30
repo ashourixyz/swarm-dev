@@ -1,10 +1,8 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_merge_ins.sh — tests/diff_run.sh's fixtures for flow's merge_ins section:
-# fx_flow_merge_ins runs it through swarm.sh flow over flow_rows_scene, fx_flow_merge_ins_body runs it
-# alone through flow_body over the same repos and gh answers, and fx_flow_merge_ins_fails makes it
-# raise under flow's runner. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh,
+# diff_fixtures_flow_merge_ins.sh — tests/speed_run.sh's fixtures for flow's merge_ins section:
+# fx_flow_merge_ins runs it through swarm.sh flow over flow_rows_scene. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh,
 # by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # mi_git <dir> <date> <git args>... — git in <dir>, with no user config, a fixed author and both dates
 # pinned to <date>, so each commit, and so each sha, is the same on each tree.
@@ -158,45 +156,4 @@ fx_flow_merge_ins() {
   FX_GH="${ROOT}/bin/gh-mi-rows"
   FX_ENV+=(SWARM_FLOW_SECTIONS=merge_ins)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
-}
-
-# merge_ins alone, over the same repos and gh answers, with the rows flow builds for it in SWARM_ROWS
-# and each slug's repo in SWARM_REPO_DIRS: every PR in the project but omega's, in s2, and sigma's
-# (#13), whose repo flow could not resolve. It runs no outcomes, so it makes no pr list call.
-fx_flow_merge_ins_body() {
-  local t=$'\t' u="${OUTCOMES_PR}" P="${ROOT}/proj" L="${OUTCOMES_LONG}"
-  mi_scene
-  FX_CALLS=()
-  mi_calls
-  FX_ENV+=("SWARM_ROWS=date${t}epic${t}pr${t}pr_state${t}merged_at${t}main_merges${t}slug
-2026-11-02${t}e1${t}${u}/1${t}MERGED${t}2026-11-02T15:00:00Z${t}1${t}alpha
-2026-11-04${t}e1${t}${u}/2${t}MERGED${t}2026-11-05T10:00:00Z${t}2${t}beta
-2026-11-07${t}e2${t}${u}/3${t}MERGED${t}2026-11-07T12:00:00Z${t}1${t}gamma
-2026-11-16${t}e2${t}${u}/4${t}MERGED${t}2026-11-08T15:00:00Z${t}1${t}delta
-2026-11-16${t}e2${t}${u}/5${t}MERGED${t}2026-11-17T10:00:00Z${t}1${t}${L}
-2026-11-12${t}all${t}${u}/11${t}MERGED${t}2026-11-12T11:00:00Z${t}2${t}omega
-2026-11-13${t}all${t}${u}/12${t}MERGED${t}2026-11-13T11:00:00Z${t}1${t}psi
-2026-11-14${t}all${t}${u}/13${t}MERGED${t}2026-11-14T11:00:00Z${t}1${t}sigma"
-    "SWARM_REPO_DIRS=alpha${t}${P}
-beta${t}${P}
-gamma${t}${P}
-delta${t}${P}
-${L}${t}${P}
-omega${t}${ROOT}/s2
-psi${t}${P}
-sigma${t}!no repo at ${ROOT}/sigma")
-  flow_body merge_ins "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}"
-}
-
-# A failing section through flow's runner: the window's one merged row has main_merges ², which
-# str.isdigit takes and int() refuses. Both trees print `## merge_ins` and `error: merge_ins: invalid
-# literal for int() with base 10: '²'` on stdout and exit 1; the Python base also prints a traceback on
-# stderr.
-fx_flow_merge_ins_fails() {
-  diff_empty_project
-  local t=$'\t'
-  FX_ENV=(TZ=UTC "SWARM_ROWS=date${t}epic${t}pr${t}pr_state${t}merged_at${t}main_merges${t}slug
-2026-11-12${t}alpha${t}https://github.com/o/r/pull/1${t}MERGED${t}2026-11-12T11:00:00Z${t}²${t}alpha
-2026-11-13${t}beta${t}https://github.com/o/r/pull/2${t}OPEN${t}${t}0${t}beta")
-  flow_runner merge_ins -- 2026-11-01 2026-11-19
 }

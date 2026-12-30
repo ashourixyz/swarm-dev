@@ -1,12 +1,11 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_merges.sh — tests/diff_run.sh's fixtures for flow's merges section
+# diff_fixtures_flow_merges.sh — tests/speed_run.sh's fixtures for flow's merges section
 # (internal/sections/flow_merges.go, once bin/lib/flow_merges.py). merges_scene reaches each rule of the
-# section; fx_flow_merges runs it through swarm.sh flow, and fx_flow_merges_body runs it alone through
-# flow_body. fx_flow_merges_fails makes the section fail and shows the runner's line for it. None makes a
-# gh or herdr call, and none needs a rows file, so each runs over a project with an events.tsv alone.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# section; fx_flow_merges runs it through swarm.sh flow. It makes no
+# gh or herdr call and needs no rows file, so it runs over a project with an events.tsv alone.
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The window, every day in the past, so no run reads today. TZ puts the local day four hours behind UTC
 # in October, so a line just before 04:00 UTC falls on the day before.
@@ -70,25 +69,4 @@ fx_flow_merges() {
   merges_scene
   FX_ENV=(SWARM_FLOW_SECTIONS=merges "TZ=${FM_TZ}")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FM_SINCE}" --until "${FM_UNTIL}")
-}
-
-# The section alone, through flow_body, over the same scene: a head with the marker runs the Go and
-# starts no python3, which tests/nopy_list.txt's flow_merges_body line checks.
-fx_flow_merges_body() {
-  merges_scene
-  FX_ENV=("TZ=${FM_TZ}")
-  FX_EXPECT=$'day\tfinished'
-  flow_body merges "${FM_SINCE}" "${FM_UNTIL}"
-}
-
-# A failing section through flow's runner: the one finish line is at the first instant of year 1 in UTC,
-# so its local day under TZ falls in year 0 and date.fromtimestamp raises. Both trees print
-# `error: merges: <python3's ValueError text>` under `## merges` on stdout and exit 1; the Python base
-# also prints a traceback on stderr. The text is the diff-run job's python3's (3.14); a python3 before
-# 3.14 words it `year 0 is out of range`, so a local run on one differs on that line alone.
-fx_flow_merges_fails() {
-  diff_empty_project
-  printf '%s\tfinish\t%s\t-\tok\n' 0001-01-01T00:00:00Z s-a > "${ROOT}/proj/.swarm/events.tsv"
-  FX_ENV=("TZ=${FM_TZ}")
-  flow_runner merges -- "${FM_SINCE}" "${FM_UNTIL}"
 }

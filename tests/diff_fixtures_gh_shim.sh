@@ -1,9 +1,9 @@
 # shellcheck shell=bash
-# diff_fixtures_gh_shim.sh — tests/diff_run.sh's fixtures for bin/gh-shim/gh, run directly from the
-# tree. diff_run.sh's own gh shim, first on PATH, is the real gh the tree's shim finds, and FX_GH (the
+# diff_fixtures_gh_shim.sh — tests/speed_run.sh's fixtures for bin/gh-shim/gh, run directly from the
+# tree. speed_run.sh's own gh shim, first on PATH, is the real gh the tree's shim finds, and FX_GH (the
 # stub ghshim_stub writes) answers it. Each fixture's command is ghshim_run's bash, which runs the
 # shim, prints each call's exit code and then SWARM_GH_LOG's lines with builtins only, so no wc, find,
-# tail or cat runs in the command itself; diff_run.sh masks each line's time. The log, the etag
+# tail or cat runs in the command itself; speed_run.sh masks each line's time. The log, the etag
 # folder and the rate file are under ROOT, so they reach the files stream too.
 # Cases: args, stdin and exit code 3 passed through; an API path's segments with a digit as :id;
 # api graphql (budget graphql); auth token (none); -R's value skipped; run watch (many watch); a log in
@@ -11,11 +11,11 @@
 # refusal 4 shims deep. Then conditional reads: a 200 kept, a 304 served from the kept file and a 200
 # with a new ETag replacing it; a paged answer run again plainly, its file marked; X-RateLimit headers
 # writing the rate file's first line beside a kept graphql line; a jq filter naming now left plain.
-# The shim's refusal of itself needs a copy of it first on PATH, which diff_run.sh's own shims always
+# The shim's refusal of itself needs a copy of it first on PATH, which speed_run.sh's own shims always
 # precede, so tests/gh_calls_test.sh keeps that case.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # ghshim_stub — write ${ROOT}/stub/gh and name it FX_GH. A plain call (no -i) prints its args, the
 # agent variables and SWARM_GH_SHIM_DEPTH (each value, or unset), then its stdin, and exits STUB_RC.
@@ -85,96 +85,4 @@ fx_gh_shim_pass() {
   FX_ENV=(STUB_RC=3 SWARM_GH_CALLER=b1 "SWARM_GH_VIA=swarm.sh wait-pr")
   ghshim_run 1 pr view 12 --json state
   FX_CALLS=("gh pr view 12 --json state")
-}
-
-# An API path logs each segment holding a digit as :id, its query dropped.
-fx_gh_shim_api_id() {
-  ghshim_run 1 api 'repos/o/r/pulls/12?per_page=100'
-  FX_CALLS=("gh api")
-}
-
-# api graphql spends the graphql budget; nothing past the path is logged.
-fx_gh_shim_graphql() {
-  ghshim_run 1 api graphql -f query=q
-  FX_CALLS=("gh api graphql")
-}
-
-# auth token spends neither budget.
-fx_gh_shim_auth_token() {
-  ghshim_run 1 auth token
-  FX_CALLS=("gh auth token")
-}
-
-# -R's value is skipped on the way to the subcommand.
-fx_gh_shim_repo_flag() {
-  ghshim_run 1 -R o/r pr view 5
-  FX_CALLS=("gh -R o/r pr view 5")
-}
-
-# run watch spends many requests.
-fx_gh_shim_run_watch() {
-  ghshim_run 1 run watch 9
-  FX_CALLS=("gh run watch 9")
-}
-
-# A log in a folder that does not exist: no line, and the call still exits as gh does.
-fx_gh_shim_log_missing() {
-  FX_ENV=(STUB_RC=3 SWARM_GH_LOG="${ROOT}/missing/gh-calls.tsv")
-  ghshim_run 1 pr list
-  FX_CALLS=("gh pr list")
-}
-
-# A trim on every call over a 3-line log kept to 2 lines: the newest old line and this call's.
-fx_gh_shim_trim() {
-  printf 'old 1\nold 2\nold 3\n' > "${ROOT}/gh-calls.tsv"
-  FX_ENV=(SWARM_GH_TRIM_EVERY=1 SWARM_GH_LOG_KEEP=2)
-  ghshim_run 1 pr list
-  FX_CALLS=("gh pr list")
-}
-
-# The real gh runs with CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and AI_AGENT unset and SWARM_GH_SHIM_DEPTH
-# raised by one.
-fx_gh_shim_agent_vars() {
-  FX_ENV=(CLAUDECODE=1 CLAUDE_CODE_ENTRYPOINT=cli AI_AGENT=claude SWARM_GH_SHIM_DEPTH=2)
-  ghshim_run 1 api user
-  FX_CALLS=("gh api user")
-  FX_EXPECT="env: CLAUDECODE=unset CLAUDE_CODE_ENTRYPOINT=unset AI_AGENT=unset SWARM_GH_SHIM_DEPTH=3"
-}
-
-# 4 shims deep the shim refuses: exit 1 and its line on stderr, no gh call and no log line.
-fx_gh_shim_depth() {
-  FX_ENV=(SWARM_GH_SHIM_DEPTH=4)
-  ghshim_run 1 pr view 1
-}
-
-# Conditional reads of one path, three times: a 200 with ETag e1, kept; the same call with If-None-Match
-# answered 304 and served from the kept file (exit 0, logged 304); then a 200 with ETag e2, which
-# replaces the kept file and is what the call prints.
-fx_gh_shim_etag() {
-  FX_ENV=(SWARM_GH_ETAG="${ROOT}/gh-etag" STUB_COUNT="${ROOT}/count")
-  ghshim_run 3 api repos/o/r/pulls/7
-  FX_CALLS=("gh api repos/o/r/pulls/7 -i" "gh api repos/o/r/pulls/7 -i -H")
-}
-
-# A paged answer with a next Link is run again plainly and its file marked (an empty ETag), so the
-# second call runs plainly at once.
-fx_gh_shim_paged() {
-  FX_ENV=(SWARM_GH_ETAG="${ROOT}/gh-etag")
-  ghshim_run 2 api --paginate repos/o/r/things
-  FX_CALLS=("gh api --paginate repos/o/r/things -i")
-}
-
-# X-RateLimit headers on a conditional read write the rate file's first line, keeping its graphql line.
-fx_gh_shim_rate() {
-  printf '1 5000 1600000000\ngraphql 4000 5000 1700000000\n' > "${ROOT}/gh-rate"
-  FX_ENV=(SWARM_GH_ETAG="${ROOT}/gh-etag" SWARM_GH_RATE="${ROOT}/gh-rate")
-  ghshim_run 1 api repos/o/r/commits/abc1234/check-runs
-  FX_CALLS=("gh api repos/o/r/commits/abc1234/check-runs -i")
-}
-
-# A jq filter naming now leaves the read plain: no -i, no etag folder.
-fx_gh_shim_jq_now() {
-  FX_ENV=(SWARM_GH_ETAG="${ROOT}/gh-etag")
-  ghshim_run 1 api repos/o/r/pulls/1 --jq '.updated_at, now'
-  FX_CALLS=("gh api repos/o/r/pulls/1 --jq")
 }

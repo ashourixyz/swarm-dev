@@ -1,9 +1,9 @@
 # shellcheck shell=bash
-# diff_fixtures_retro.sh — tests/diff_run.sh's fixtures for swarm.sh retro. Each runs on
+# diff_fixtures_retro.sh — tests/speed_run.sh's fixtures for swarm.sh retro. Each runs on
 # diff_fixtures_cmds.sh's empty project, with a tagged commit, and makes no gh or herdr call, so
-# FX_CALLS names none. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# FX_CALLS names none. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
 # glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The tag's commit date, so its day is the same in each run and on each tree.
 RETRO_GIT_DATE="2026-11-19T12:00:00Z"

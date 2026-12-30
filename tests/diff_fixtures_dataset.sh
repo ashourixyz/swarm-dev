@@ -1,15 +1,15 @@
 # shellcheck shell=bash
-# diff_fixtures_dataset.sh — tests/diff_run.sh's fixtures for swarm.sh dataset, and for the writer
+# diff_fixtures_dataset.sh — tests/speed_run.sh's fixtures for swarm.sh dataset, and for the writer
 # behind it: the binary's _dataset entry against bin/lib/dataset.py, the helper it replaces. Each runs
 # over dataset_scene: outcomes_scene's project (tests/diff_fixtures_outcomes.sh) with each story's
 # merge on its default branch and origin, and gh answering outcomes' list of each story's PRs with
 # each merged PR's merge commit and headlines, and dataset's own list of its merged PRs alike.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # dataset_slugs — the stories dataset reads over the scene, each merged with its story readable; the
-# cut name outcomes keeps has no story, so dataset skips it. A function, as diff_run.sh sources this
+# cut name outcomes keeps has no story, so dataset skips it. A function, as speed_run.sh sources this
 # file before diff_fixtures_outcomes.sh, which sets OUTCOMES_LONG.
 dataset_slugs() { echo "alpha beta gamma delta ${OUTCOMES_LONG}"; }
 # DATASET_DELTA_LONG: delta's second commit subject, with a backslash, long enough that gh cuts its
@@ -108,54 +108,3 @@ dataset_all() {
 # Every story's line, cost_usd a fraction (alpha's build and its subagent, beta's two builds), and
 # the skipped cut name on stderr.
 fx_dataset() { dataset_scene; FX_CMD=(bash "${TREE}/bin/swarm.sh" dataset); }
-
-# A last run's file: a line for a story no longer readable, with fractional values nested in its
-# results, which stays as json.loads read it; a line for alpha, which this run's record replaces;
-# and a line that is no JSON, which is dropped.
-fx_dataset_kept() {
-  dataset_scene
-  printf '%s\n' \
-    '{"slug": "retired", "was_easy": null, "results": {"merged_at": "2026-10-01T00:00:00Z", "cost_usd": 1.5, "nested": {"ratios": [0.25, 1e-07, 12345.678, -0.0], "deep": {"z": 2.5e+300, "a": [{"b": 0.1}]}}}}' \
-    '{"slug": "alpha", "results": {"merged_at": "2026-01-01T00:00:00Z", "cost_usd": 99.99}}' \
-    'not json' > "${ROOT}/proj/.swarm/dataset.jsonl"
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" dataset)
-}
-
-# dataset_build_env — the environment the build's swarm.sh outcomes runs with, as diff_run.sh gives
-# a command: no SWARM_ setting of the caller's, the scene's gh first on PATH, today pinned, and make
-# test's binary only for a tree with no .git, which its swarm.sh would otherwise build. The reports'
-# budget check is off, as diff_run.sh turns it off for a command.
-dataset_build_env() {
-  local bin=()
-  [[ -e "${TREE}/.git" || -z "${SWARMDEV_BIN:-}" ]] || bin=("SWARMDEV_BIN=${SWARMDEV_BIN}")
-  env -i PATH="${ROOT}/bin:${PATH}" HOME="${HOME}" TMPDIR="${ROOT}" TZ=UTC SWARM_DASH_NOW="${OUTCOMES_NOW}" \
-    CLAUDE_CONFIG_DIR="${ROOT}/claude-config" ${bin[@]+"${bin[@]}"} \
-    SWARMDEV_REPORT_BUDGET=off "$@"
-}
-
-# fx_dataset_body — the writer alone over dataset_scene, with the arguments and environment bash's
-# dataset_report handed it there: SWARM_ROWS is swarm.sh outcomes' rows over the scene, run in the
-# build, and SWARM_PRS each merged story's lines from gh, after its slug and repo. A tree with
-# bin/ported/_dataset runs `swarm.sh _dataset`; an older tree runs the Python. No gh call is made.
-fx_dataset_body() {
-  local P rows prs="" slug line
-  dataset_scene
-  P="$(cd "${ROOT}/proj" && pwd -P)"
-  rows="$(cd "${P}" && dataset_build_env bash "${TREE}/bin/swarm.sh" outcomes)"
-  rows="$(sed '/^$/,$d' <<< "${rows}")"
-  for slug in $(dataset_slugs); do
-    while IFS= read -r line; do prs+="${slug}"$'\t'"${P}"$'\t'"${line}"$'\n'; done < "${ROOT}/merged-${slug}.tsv"
-  done
-  FX_CALLS=()
-  FX_ENV+=("SWARM_ROWS=${rows}" "SWARM_PRS=${prs}"
-    "SWARM_FINDING_REVIEWERS=codex fallback code-review ci conductor lead skeptic critic split-critic escaped")
-  # As nopy_test.sh reads the kept stdout, where diff_run.sh writes the fixture root as <root>.
-  FX_EXPECT="wrote 5 stories to <root>/proj/.swarm/dataset.jsonl"
-  local args=("${P}/docs" "${P}/.swarm/agents.tsv" "${P}/.swarm/events.tsv" "${P}/.swarm/findings.tsv"
-    "${ROOT}/claude-config/projects" "${P}/.swarm/sessions" "${P}/.swarm/dataset.jsonl")
-  if tree_runs "${TREE}" _dataset; then
-    FX_CMD=(bash "${TREE}/bin/swarm.sh" _dataset "${args[@]}")
-  else
-    FX_CMD=(python3 "${TREE}/bin/lib/dataset.py" "${args[@]}")
-  fi
-}

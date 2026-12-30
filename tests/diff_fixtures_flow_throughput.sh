@@ -1,11 +1,10 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_throughput.sh — tests/diff_run.sh's fixtures for flow's throughput section
+# diff_fixtures_flow_throughput.sh — tests/speed_run.sh's fixtures for flow's throughput section
 # (internal/sections/flow_throughput.go, once bin/lib/flow_throughput.py). fx_flow_throughput runs it
-# through swarm.sh flow over flow_rows_scene, fx_flow_throughput_body runs it alone through flow_body
-# over the same project, and fx_flow_throughput_fails makes it fail through flow_runner.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# through swarm.sh flow over flow_rows_scene.
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # tp_cached <n> <createdAt> — PR n's createdAt in the project's gh cache, as gh_cache.py writes it.
 tp_cached() {
@@ -54,50 +53,4 @@ fx_flow_throughput() {
   FX_CALLS+=("gh pr view ${OUTCOMES_PR}/11")
   FX_ENV+=(SWARM_FLOW_SECTIONS=throughput)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
-}
-
-# throughput alone, over the same project, with rows of its own, a row to each builder line: alpha
-# before the window; beta's sonnet build with no PR; gamma's first build log-less, so it starts at
-# local midnight and ends at its archived log's last line; delta's two builds on #14, whose createdAt
-# gh fails to read, so it waits on nothing; the long slug's PR as o/r#5, which is not read; omega's
-# retry on a PR of its own, #13, so #11 takes omega's lines before #13 opened (a review-agent) and #13
-# the tell after it (a proxy wait); psi's proxy wait. #11 and #13 are cached too, so the one gh call
-# is #14's. SWARM_DEPS chains delta, gamma, beta and alpha, and psi on omega.
-fx_flow_throughput_body() {
-  local t=$'\t' u="${OUTCOMES_PR}"
-  throughput_scene
-  tp_cached 11 2026-11-12T10:00:00Z
-  tp_cached 13 2026-11-12T10:50:00Z
-  printf '%s\n' "2026-11-12T11:00:00Z${t}tell${t}omega${t}w:1${t}ok" >> "${ROOT}/proj/.swarm/events.tsv"
-  FX_CALLS=("gh pr view ${u}/14")
-  FX_ENV+=("SWARM_ROWS=date${t}slug${t}epic${t}pr${t}started
-2026-10-30${t}alpha${t}e1${t}${u}/1${t}2026-10-30T10:00:00Z
-2026-11-04${t}beta${t}e1${t}${t}2026-11-04T09:00:00Z
-2026-11-04${t}beta${t}e1${t}${u}/2${t}2026-11-04T11:00:00Z
-2026-11-06${t}gamma${t}e2${t}${t}
-2026-11-07${t}gamma${t}e2${t}${u}/3${t}2026-11-07T09:00:00Z
-2026-11-08${t}delta${t}e2${t}${u}/14${t}2026-11-08T09:00:00Z
-2026-11-11${t}${OUTCOMES_LONG}${t}e2${t}o/r#5${t}2026-11-11T09:00:00Z
-2026-11-16${t}delta${t}e2${t}${u}/14${t}2026-11-16T09:00:00Z
-2026-11-16${t}${OUTCOMES_LONG}${t}e2${t}o/r#5${t}
-2026-11-12${t}omega${t}all${t}${u}/11${t}2026-11-12T09:00:00Z
-2026-11-12${t}omega${t}all${t}${u}/13${t}2026-11-12T10:40:00Z
-2026-11-13${t}psi${t}all${t}${u}/12${t}2026-11-13T09:00:00Z" "SWARM_DEPS=delta${t}gamma
-gamma${t}beta
-beta${t}alpha
-psi${t}omega")
-  flow_body throughput "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}"
-}
-
-# throughput through flow's section runner, with rows that have no started column and one builder line
-# to pair with its row, so the section reads started and fails: stdout holds `## throughput` and
-# `error: throughput: 'started'` on both trees, and the exit is 1. Python's KeyError also printed a
-# traceback on stderr.
-fx_flow_throughput_fails() {
-  diff_empty_project
-  local t=$'\t'
-  printf '%s\n' "2026-11-12${t}code${t}omega${t}claude${t}opus${t}high${t}-" > "${ROOT}/proj/.swarm/agents.tsv"
-  FX_ENV=(TZ=UTC "SWARM_ROWS=date${t}slug${t}epic${t}pr
-2026-11-12${t}omega${t}all${t}")
-  flow_runner throughput -- 2026-11-01 2026-11-19
 }

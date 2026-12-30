@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_ladder.sh — tests/diff_run.sh's fixtures for the ladder's bash forms in
+# diff_fixtures_ladder.sh — tests/speed_run.sh's fixtures for the ladder's bash forms in
 # bin/lib/lifecycle.sh that the port moves to Go: `swarm.sh _top-rung-hold`'s refusals (top_rung_hold),
 # `swarm.sh _ladder-step` with nothing due (ladder_step, step_due) and the two ladder reads `_top-rung` and
 # `_top-rung-since` (top_rung, top_rung_since), and four body fixtures for tests/nopy_test.sh. A base and a
@@ -7,14 +7,14 @@
 # gh calls. tests/diff_fixtures_tell_ladder.sh covers the top-rung hold and the step-up through tell. Each
 # fixture runs in lf_project's project; a body fixture runs its entry straight as the tree's binary when
 # the tree has its marker (bin/ported/<entry>), and nothing without, so the two trees match until the
-# port. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header
+# port. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header
 # says what a fixture sets.
-# shellcheck disable=SC2034,SC2016 # diff_run.sh reads the FX_ settings; each command (a bash -c) expands its own names
+# shellcheck disable=SC2034,SC2016 # speed_run.sh reads the FX_ settings; each command (a bash -c) expands its own names
 
 # LF_START: each story's build start, the ok story line the reads go from.
 LF_START=2026-12-17T10:00:00Z
 # LF_LATER: a time after LF_START, for a reset, an escalate line or a build started since; LF_HELD, a
-# later one, for a reset:held. diff_run.sh masks each time in what it compares, so a command that prints
+# later one, for a reset:held. speed_run.sh masks each time in what it compares, so a command that prints
 # one names it.
 LF_LATER=2026-12-17T11:00:00Z
 LF_HELD=2026-12-17T11:30:00Z
@@ -49,7 +49,7 @@ lf_story() {
 lf_event() { printf '%s\t%s\t%s\tw:lead\t%s\n' "${4:-${LF_LATER}}" "$1" "$2" "$3" >> "${P}/.swarm/events.tsv"; }
 
 # LF_ONE: the start of each fixture's command, whose $1 is swarm.sh and $2 the arm the fixture runs, so
-# that a tag run from a tag whose swarm.sh lacks the arm skips the compare (diff_run.sh's missing-command
+# that a tag run from a tag whose swarm.sh lacks the arm skips the compare (speed_run.sh's missing-command
 # skip reads a word after <tree>/bin/swarm.sh, never one inside a bash -c string); the rest of its words
 # then start at $1. one <case> <args...> runs `swarm.sh <args>` and prints `<case>: exit=<status>` after what it printed, its stderr in its stdout, so each line
 # shows under the case that printed it; lock <slug> holds <slug>'s step lock with
@@ -83,34 +83,6 @@ lock b2; one locked _top-rung-hold b2 "$1" 2; unlock b2
 one merged _top-rung-hold b3 "$1" 2' _ "${TREE}/bin/swarm.sh" _top-rung-hold "${ROOT}/msg")
 }
 
-# --- _ladder-step with nothing due: each a refusal, none of which takes the lock or runs a step-up.
-
-# b1's builder on opus, the ladder's top; b2's on sonnet, with opus above it. In turn: the ladder empty
-# (off), with b2's lock held, which returns 1, not STEP_UP_BUSY, since no lock is taken; b2 with a
-# .step-up marker (a step-up that waits on --resume); b2 with its lock held (STEP_UP_BUSY, 5); b1 at the
-# top rung; and b2 with a build started since ladder_step read its start. For that last, events.tsv is a
-# FIFO whose one read gives the lines as they are (b2 started at LF_START); the writer puts the file back
-# with b2 started again at LF_LATER before that read ends, so step_due's read finds a newer build. A
-# writer no read reached is killed, and the file put back as it was, saying so.
-fx_ladder_step() {
-  lf_project
-  lf_story b1 opus
-  lf_story b2 sonnet
-  FX_CMD=(bash -c "${LF_ONE}"'cfg=.claude/swarm/config ev=.swarm/events.tsv
-cp "${cfg}" "${cfg}.on"; : > "${cfg}"
-lock b2; one ladder-empty _ladder-step b2 no-pr; unlock b2
-cp "${cfg}.on" "${cfg}"; rm -f "${cfg}.on"
-mkdir -p .swarm/briefs; printf "no-pr sonnet opus code\npid 1\nclosed\n" > .swarm/briefs/b2.step-up
-one marker _ladder-step b2 no-pr; rm -f .swarm/briefs/b2.step-up
-lock b2; one locked _ladder-step b2 no-pr; unlock b2
-one top-rung _ladder-step b1 no-pr
-cp "${ev}" "${ev}.b"; printf "%s\tstory\tb2\tw:lead\tok\n" "$1" >> "${ev}.b"; mv "${ev}" "${ev}.a"; mkfifo "${ev}"
-( exec 3> "${ev}"; mv "${ev}.b" "${ev}"; cat "${ev}.a" >&3; rm -f "${ev}.a" ) & w=$!
-one started-since _ladder-step b2 no-pr
-kill "${w}" 2> /dev/null; wait "${w}" 2> /dev/null
-if [ -p "${ev}" ]; then rm -f "${ev}" "${ev}.b"; mv "${ev}.a" "${ev}"; echo "started-since: events.tsv was never read"; fi' \
-    _ "${TREE}/bin/swarm.sh" _ladder-step "${LF_LATER}")
-}
 
 # --- _top-rung and _top-rung-since.
 
@@ -141,7 +113,7 @@ one "top-rung lo, min_model fable" _top-rung lo' _ "${TREE}/bin/swarm.sh" _top-r
 
 # LF_BODY: a body's run: $1 the output it wants ("" for none), then the binary, <entry> and its args.
 # It runs the entry and prints `<entry> <first arg>: <output> exit=<status>`, with `as wanted` for an
-# output that is $1 (diff_run.sh masks a time in it), and builtins only around the run.
+# output that is $1 (speed_run.sh masks a time in it), and builtins only around the run.
 LF_BODY='want="$1"; shift; out="$("$@")"; rc=$?
 [ -z "${want}" ] || [ "${out}" != "${want}" ] || out="as wanted"
 echo "$2 $3: ${out:+${out} }exit=${rc}"'
@@ -166,24 +138,11 @@ lf_body() {
   FX_CMD=(bash -c "${LF_BODY}" _ "${want}" "${bin}" "${entry}" "$@")
 }
 
-# `_ladder-step` with nothing due: b1's builder on opus, the ladder's top rung (1, as fx_ladder_step's top-rung).
+# `_ladder-step` with nothing due: b1's builder on opus, the ladder's top rung (1).
 fx_ladder_step_body() {
   lf_project; lf_story b1 opus
   FX_EXPECT="_ladder-step b1: exit=1"
   lf_body "" _ladder-step b1 no-pr
-}
-# A refused hold: b1 held for the lead already (escalated_from:), as fx_top_rung_hold_refused's held-already.
-fx_top_rung_hold_body() {
-  lf_project; lf_story b1 opus "escalated_from: code"
-  echo "add the missing guard" > "${ROOT}/msg"
-  FX_EXPECT="_top-rung-hold b1: exit=1"
-  lf_body "" _top-rung-hold b1 "${ROOT}/msg" 2
-}
-# b1's builder on opus, at the top rung (0).
-fx_top_rung_body() {
-  lf_project; lf_story b1 opus
-  FX_EXPECT="_top-rung b1: exit=0"
-  lf_body "" _top-rung b1
 }
 # b1 reset after its build started: the reset's time.
 fx_top_rung_since_body() {

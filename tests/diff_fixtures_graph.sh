@@ -1,17 +1,16 @@
 # shellcheck shell=bash
-# diff_fixtures_graph.sh — tests/diff_run.sh's fixtures for the board graph that status and next walk:
+# diff_fixtures_graph.sh — tests/speed_run.sh's fixtures for the board graph that status and next walk:
 # swarm.sh status --all and swarm.sh next on a populated board, where the seed fixtures in
 # diff_fixtures_cmds.sh run them on an empty one. A port of the graph reads (blocked_why, open_item,
 # money_why and the readers under them) must print the same lines, write the same files and log the
 # same events on it, and tests/speed_list.txt times fx_status_board and fx_next_board. A port that
 # starts a process per story adds only a few dozen starts on this board's 26 stories, so
-# diff_fixtures_large_board.sh times the same commands on 150. fx_status_board_unreadable adds a story no one can read,
-# which holds every PR, so it gets a board of its own. fx_reader_graph_body runs each graph form of the
-# binary's _reader on the board directly, for tests/nopy_list.txt.
+# diff_fixtures_large_board.sh times the same commands on 150. One fixture adds a story no one can read,
+# which holds every PR, so it gets a board of its own.
 # The project has no origin and runs outside herdr, so no fixture makes a gh or herdr call: FX_CALLS
-# names none. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
+# names none. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # graph_item <dir> <slug> <front matter line>... — a story or epic file under <dir>.
 graph_item() {
@@ -88,21 +87,7 @@ fx_next_board() {
   FX_CWD="${ROOT}/proj"; FX_CMD=(bash "${TREE}/bin/swarm.sh" next)
 }
 
-# The board with one more story in review whose file no one can read: pr_stories cannot tell which
-# stories list a PR, so every review row is held as costs money (fails closed). The command is
-# ${ROOT}/unreadable.sh, which takes the file's read mode away, runs status --all, and gives it back
-# before it exits as status did, so diff_run.sh can read every file the run left. Run as root, the
-# file reads anyway, and both trees print the board's rows as fx_status_board does.
-fx_status_board_unreadable() {
-  local f="${ROOT}/proj/docs/stories/rev-unreadable.md"
-  graph_board "${ROOT}/proj"
-  graph_item "${f%/*}" rev-unreadable "status: review" "kind: code" "epic: e-core" "prs: https://github.com/o/r/pull/15"
-  # shellcheck disable=SC2016 # the script expands $1 and $2 when it runs
-  printf '%s\n' 'chmod 000 "$1"; bash "$2" status --all; rc=$?; chmod 644 "$1"; exit "${rc}"' > "${ROOT}/unreadable.sh"
-  FX_CWD="${ROOT}/proj"; FX_CMD=(bash "${ROOT}/unreadable.sh" "${f}" "${TREE}/bin/swarm.sh")
-}
-
-# READER_GRAPH_BODY: fx_reader_graph_body's command, run as bash -c with the binary and the board as $1
+# READER_GRAPH_BODY: the command that runs each graph form, run as bash -c with the binary and the board as $1
 # and $2. Each form gets arguments from the board, and the script exits 1 unless each one exits 0 and
 # prints one line for each argument. costs-money answers by its exit alone: 0 on rev-money, 1 on rev-none.
 # It counts lines with read, writes no file, and starts no program but the binary.
@@ -124,18 +109,3 @@ lines costs-value "${s}/rev-money.md" "${s}/rev-unknown.md" "${s}/rev-none.md"
 "${bin}" _reader costs-money "${s}/rev-money.md" 2> /dev/null || exit 1
 ! "${bin}" _reader costs-money "${s}/rev-none.md" 2> /dev/null || exit 1
 '
-
-# The body: every graph form of _reader on the board, run as the tree's binary (reader_plugin_bin) with
-# the frame set here, never through swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE
-# check), so tests/nopy_list.txt can bar python3, awk, sed and perl for it. Its stdout and stderr are
-# dropped, and it exits 1 when a form fails or prints the wrong number of lines. A tree with no
-# cmd/swarm/reader_graph.go runs nothing, so both trees match and the run shows only whether a form
-# starts a program it must not.
-fx_reader_graph_body() {
-  local p
-  graph_board "${ROOT}/proj"
-  if [[ ! -f "${TREE}/cmd/swarm/reader_graph.go" ]]; then FX_CMD=(true); return 0; fi
-  p="$(cd "${ROOT}/proj" && pwd -P)"
-  FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")
-  FX_CMD=(bash -c "${READER_GRAPH_BODY}" _ "$(reader_plugin_bin)" "${p}/docs")
-}

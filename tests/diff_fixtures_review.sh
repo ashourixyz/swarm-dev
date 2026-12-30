@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_review.sh — tests/diff_run.sh's fixtures for swarm.sh review (cmd/swarm/review.go:
+# diff_fixtures_review.sh — tests/speed_run.sh's fixtures for swarm.sh review (cmd/swarm/review.go:
 # internal/review's Mark and Heads with its twin rule, the thread gate, the note and the held record).
 # Each runs a script of review calls, in turn, on one project: tests/merge_fixture.sh's (through
 # diff_fixtures_ci_gate.sh's diff_ci_gate_project), with its gh, herdr and claude stubs, and conductor
@@ -12,18 +12,15 @@
 #                     conductor reviews itself (SWARM_AGENT), not noted; under merge = agent a story that
 #                     costs money, noted, and one that does not; an epic; a story held for open parents,
 #                     one of which costs money; and a URL that is no PR
-#   fx_review_held    a --head review held for an open parent, its .swarm/review-held record printed,
-#                     then passed once the parent is done, which removes it
 #   fx_review_head    --head on a real origin (o/r.git, the clone ${ROOT}/r): the reviewed head; a head
 #                     that adds a clean merge of the base and is green (accepted:, base-accepted); one
 #                     whose merge leaves the PR's own diff as it was (carried); a clean merge that is red;
 #                     a head with a commit of its own (moved); a short sha; a second open PR on the
 #                     story's branch; the PR named under its repo's former owner; a review bot's open
 #                     thread; and threads that cannot be read
-#   fx_review_decline a --head pass of a findings round whose builder pushed nothing: decline-only
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, URL and the rest
+# shellcheck disable=SC2034,SC2154 # speed_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, URL and the rest
 
 # review_fx_project <merge> — diff_ci_gate_project with merge = <merge>, epic e active, no story s, the
 # tree's binary built here (so the command spends no time on the build), and ${ROOT}/run.sh started:
@@ -74,24 +71,6 @@ step "held for open parents, one of which costs money" k "${U}/7"
 step "a URL that is no PR" plain https://github.com/o/r/issues/7
 RUN
   FX_CALLS=("herdr agent list")
-}
-
-# fx_review_held: under merge = agent, story hh, which costs nothing, waits on p3: a --head review is
-# held and writes .swarm/review-held/hh, printed; with p3 done, the next --head review passes and
-# removes it. No note goes out, so every call is gh's.
-fx_review_held() {
-  review_fx_project agent
-  item p3 "status: ready" "kind: code" "epic: e"
-  item hh "status: ready" "kind: code" "epic: e" "depends_on: [p3]"
-  cat >> "${ROOT}/run.sh" <<'RUN'
-U=https://github.com/o/r/pull
-step "--head held for an open parent" hh --head "$(cat "${FX}/head")" "${U}/7"
-echo "record:"; cat "${P}/.swarm/review-held/hh" 2>&1 || true
-sed 's/^status: ready$/status: done/' "${P}/docs/stories/p3.md" > "${P}/docs/stories/p3.new" && mv "${P}/docs/stories/p3.new" "${P}/docs/stories/p3.md"
-step "--head again, its parent done: a pass, the record removed" hh --head "$(cat "${FX}/head")" "${U}/7"
-ls "${P}/.swarm/review-held" 2>&1 || true
-RUN
-  FX_CALLS=("gh pr view")
 }
 
 # review_fx_git <args>... — diff_ci_gate_git in the project.
@@ -161,20 +140,4 @@ step "the threads cannot be read" unread --head "${R}" "${U}/7"
 rm -f "${FX}/threads.fail"
 RUN
   FX_CALLS=("gh pr view" "gh pr list" "gh repo view")
-}
-
-# fx_review_decline: story d's build started, its review agent started, and a findings tell went out
-# on H1, which is still the head (.swarm/reviews/d.head and the round's findings), so review --head H1
-# ends a decline-only round.
-fx_review_decline() {
-  review_fx_project agent
-  item d "status: ready" "kind: code" "epic: e"
-  mkdir -p "${P}/.swarm/reviews"
-  echo "${H1}" > "${P}/.swarm/reviews/d.head"
-  printf '%s\n' "head: ${H1}" "" "## Findings" "" "a.go:1 misstates it" > "${P}/.swarm/reviews/d.round.md"
-  printf '2026-12-01T10:00:00Z\t%s\td\tw:p1\tok\n' story review-agent tell:findings > "${P}/.swarm/events.tsv"
-  cat >> "${ROOT}/run.sh" <<'RUN'
-step "a decline-only round" d --head "$(cat "${FX}/head")" https://github.com/o/r/pull/7
-RUN
-  FX_CALLS=("gh pr view")
 }

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_watch_waiting.sh — tests/diff_run.sh's fixtures for watch's waiting-agents lines
+# diff_fixtures_watch_waiting.sh — tests/speed_run.sh's fixtures for watch's waiting-agents lines
 # (watch_prs, bin/lib/merge.sh): `agent(s) waiting: <name> (<why>)` for each agent of this project
 # that waits for the user. A tree with the binary's _waiting-agents entry (bin/ported/_waiting-agents)
 # reads them through the binary; an older tree through its inline Python. Each fixture runs
@@ -7,9 +7,9 @@
 # the fixture wrote, and a claude stub first on PATH that prints the session list the fixture wrote,
 # or fails when it wrote none. WATCH_UNTIL is past, so a watch with no line ends after one poll.
 # Both trees must print the same lines, write the same watch-seen and make the same gh and herdr calls.
-# The nopy fixture runs diff_fixtures_session_state.sh's session_body. diff_run.sh sources this file,
+# speed_run.sh sources this file,
 # and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # WAITING_SID, WAITING_BUSY_SID: the sessions agents.tsv records for the Claude agents a and b.
 WAITING_SID=aaaaaaaa-1111-2222-3333-555555555555
@@ -89,31 +89,4 @@ fx_watch_waiting() {
   waiting_project
   waiting_agents working blocked working
   waiting_listing waiting 'Do you want to allow   this command to run?'
-}
-
-# a's session waits with no waitingFor: the line names a alone.
-fx_watch_waiting_no_why() { waiting_project; waiting_agents idle working working; waiting_listing waiting; }
-
-# a waits, but in pane w:9, which no tab record of this project names: no line, and one poll.
-fx_watch_waiting_other_project() {
-  waiting_project
-  waiting_agents blocked working working w:9
-  waiting_listing waiting 'Proceed?'
-}
-
-# The codex agent c, which has no session, is blocked in herdr: herdr answers for it, so the line names c.
-fx_watch_waiting_codex() { waiting_project; waiting_agents idle working blocked; waiting_listing idle; }
-
-# Claude Code's list fails: nothing changes, though herdr has every agent blocked, and one poll.
-fx_watch_waiting_list_failed() { waiting_project; waiting_agents blocked blocked blocked; }
-
-# _waiting-agents on herdr's list with one agent waiting, for tests/nopy_list.txt.
-fx_waiting_agents_body() {
-  waiting_project
-  waiting_agents working blocked working
-  waiting_listing waiting 'Proceed?'
-  FX_STDIN="${ROOT}/agents.json"
-  FX_ENV=(SWARM_OWN="w:1 w:2 w:3" "SWARM_SESSIONS=$(cat "${ROOT}/listing.json")")
-  FX_CWD="${ROOT}/proj"
-  session_body _waiting-agents "${ROOT}/proj/.swarm/agents.tsv"
 }

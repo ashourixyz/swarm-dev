@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_stacked_parents_body.sh — tests/diff_run.sh's body fixture for the binary's
+# diff_fixtures_stacked_parents_body.sh — tests/speed_run.sh's body fixture for the binary's
 # _stacked-parents entry (cmd/swarm/stacked_parents.go), which bash's stacked_parents (bin/lib/merge.sh)
 # runs. It is for tests/nopy_test.sh, which bars python3, awk, sed and perl for it. A tree with the
 # entry's marker (bin/ported/_stacked-parents) runs its binary straight, as `<binary> _stacked-parents
@@ -8,9 +8,9 @@
 # lines out of that tree's bin/lib/merge.sh, after its bin/lib/agents.sh, which sets EVENT_OUTCOME_AWK.
 # The log holds every form the rule reads, a key=value tail on some rows. The command prints each
 # child's answer in each mode, and a project with no log, then SP_DONE, which its FX_EXPECT names. It
-# makes no gh or herdr call, so FX_CALLS names none. diff_run.sh sources this file, and every other
+# makes no gh or herdr call, so FX_CALLS names none. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # SP_DONE: the line the body prints once every case has run.
 SP_DONE="stacked parents body: done"
@@ -48,36 +48,3 @@ done
 one "${bare}" done; one "${bare}" done on
 [[ -z "${failed}" ]] || exit 1
 printf "%s\n" "${done_line}"'
-
-# sp_bin — the path of the tree's binary, as binary_path finds or builds it. A tree that is a git
-# checkout builds its own, as diff_run.sh passes it no SWARMDEV_BIN; one with no .git takes make test's.
-# shellcheck disable=SC2016 # the inner bash expands $1
-sp_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
-}
-
-# The cases, through the tree's binary, or its bash stacked_parents on an older tree.
-fx_stacked_parents_body() {
-  local proj="${ROOT}/proj" bare="${ROOT}/bare" bin fn
-  mkdir -p "${proj}/.swarm" "${bare}/.swarm"
-  # shellcheck disable=SC2059 # SP_LOG is the format
-  printf "${SP_LOG}" > "${proj}/.swarm/events.tsv"
-  FX_CALLS=(); FX_EXPECT="${SP_DONE}"
-  if tree_runs "${TREE}" _stacked-parents; then
-    bin="$(sp_bin)"
-    FX_ENV=("SP_BIN=${bin}")
-    # shellcheck disable=SC2016 # the program expands SP_BIN
-    FX_CMD=(bash -c 'sp_parents() { local dir="$1"; shift
-  SWARMDEV_PROJECT="${dir}" SWARMDEV_EVENTS_LOG="${dir}/.swarm/events.tsv" "${SP_BIN}" _stacked-parents "$@"; }
-'"${SP_CHECK}" _ "${SP_DONE}" "${proj}" "${bare}")
-  else
-    fn="$(sed -n '/^stacked_parents() {/,/^}/p' "${TREE}/bin/lib/merge.sh")"
-    [[ -n "${fn}" ]] || { echo "stacked parents body: no stacked_parents() in ${TREE}/bin/lib/merge.sh" >&2; return 1; }
-    FX_ENV=("SP_TREE=${TREE}")
-    # shellcheck disable=SC2016 # the program sources the tree's agents.sh and sets EVENTS_LOG
-    FX_CMD=(bash -c "${fn}"'
-sp_parents() { local dir="$1"; shift
-  ( PROJECT_DIR="${dir}"; SWARM_HOME="${SP_TREE}"; . "${SP_TREE}/bin/lib/agents.sh"; EVENTS_LOG="${dir}/.swarm/events.tsv"; stacked_parents "$@" ); }
-'"${SP_CHECK}" _ "${SP_DONE}" "${proj}" "${bare}")
-  fi
-}

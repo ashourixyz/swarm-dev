@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_restart_session.sh — tests/diff_run.sh's fixture for the binary's _restart-session
+# diff_fixtures_restart_session.sh — tests/speed_run.sh's fixture for the binary's _restart-session
 # entry: the --resume id of a session's resume command (resume_file's .argv in RESUME_DIR), which bash's
 # restart_session (bin/lib/lifecycle.sh) runs for restart_build, and which
 # internal/restart's Session reads. tests/diff_fixtures_restart.sh's restart fixtures are the parity
@@ -7,9 +7,9 @@
 # the tree's binary, straight, with the SWARMDEV_ frame set here and never through swarm.sh, whose frame
 # starts awk. Both trees print RESTART_SESSION_BODY_LINE and exit 0: a tree with
 # bin/ported/_restart-session only when the resume command of resume_file's shape gave its id, and one
-# whose .py lies elsewhere gave nothing and exit 1. diff_run.sh sources this file, and every other
+# whose .py lies elsewhere gave nothing and exit 1. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # RESTART_SESSION_BODY_LINE: what the body prints on both trees, and nopy_test.sh's FX_EXPECT.
 RESTART_SESSION_BODY_LINE="restart_session_body: sess-2, then none"

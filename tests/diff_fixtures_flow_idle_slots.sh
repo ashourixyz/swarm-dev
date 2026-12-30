@@ -1,9 +1,8 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_idle_slots.sh — tests/diff_run.sh's fixtures for flow's idle_slots section:
-# fx_flow_idle_slots runs it through swarm.sh flow, and fx_flow_idle_slots_body runs it alone through
-# flow_body. Both read idle_slots_scene. diff_run.sh sources this file, and every other
+# diff_fixtures_flow_idle_slots.sh — tests/speed_run.sh's fixtures for flow's idle_slots section:
+# fx_flow_idle_slots runs it through swarm.sh flow over idle_slots_scene. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # idle_slots_scene — flow_rows_scene's project, with the board idle_slots reads added to it, each
 # commit's names and dates pinned by outcomes_git:
@@ -47,36 +46,4 @@ fx_flow_idle_slots() {
   idle_slots_scene
   FX_ENV+=(SWARM_FLOW_SECTIONS=idle_slots)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
-}
-
-# idle_slots_rows — the columns of outcomes' rows that idle_slots reads, as swarm.sh outcomes gives them
-# over idle_slots_scene, one line each, with | between the cells: each build's day, slug, epic, start
-# (its session log's first line; none for the cut name's escalate build, which has no log) and
-# ready_wait_min.
-idle_slots_rows() {
-  local r
-  for r in "date|slug|epic|started|ready_wait_min" \
-    "2026-11-02|alpha|e1|2026-11-02T10:00:00Z|1560" \
-    "2026-11-04|beta|e1|2026-11-04T09:00:00Z|1380" \
-    "2026-11-04|beta|e1|2026-11-04T11:00:00Z|1500" \
-    "2026-11-06|gamma|e2|2026-11-06T09:00:00Z|" \
-    "2026-11-07|gamma|e2|2026-11-07T09:00:00Z|" \
-    "2026-11-08|delta|e2|2026-11-08T09:00:00Z|10140" \
-    "2026-11-11|${OUTCOMES_LONG}|e2|2026-11-11T09:00:00Z|14460" \
-    "2026-11-16|delta|e2|2026-11-16T09:00:00Z|" \
-    "2026-11-16|${OUTCOMES_CUT}|||" \
-    "2026-11-12|omega|all|2026-11-12T09:00:00Z|1500" \
-    "2026-11-12|omega|all|2026-11-12T10:40:00Z|" \
-    "2026-11-13|psi|all|2026-11-13T09:00:00Z|2940"; do
-    printf '%s\n' "${r//|/$'\t'}"
-  done
-}
-
-# The same section alone, over those rows, with no flow runner around it: so it prints what
-# fx_flow_idle_slots prints under its heading. Outcomes does not run, so no gh call is made.
-fx_flow_idle_slots_body() {
-  idle_slots_scene
-  FX_CALLS=()
-  FX_ENV+=("SWARM_ROWS=$(idle_slots_rows)")
-  flow_body idle_slots "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}"
 }

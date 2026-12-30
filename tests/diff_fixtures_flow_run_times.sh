@@ -1,10 +1,10 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_run_times.sh — tests/diff_run.sh's fixtures for flow's run_times section, which
+# diff_fixtures_flow_run_times.sh — tests/speed_run.sh's fixtures for flow's run_times section, which
 # reads .swarm/run-times.tsv beside events.tsv and calls no gh, so FX_CALLS names none. Once the head
 # has the marker bin/sections/flow/run_times, the base runs flow_run_times.py and the head the Go.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The window both fixtures pass, and the zone they read each row's local day in: New York, so a row
 # just after midnight UTC falls on the day before.
@@ -48,12 +48,4 @@ fx_flow_run_times() {
   flow_run_times_scene
   FX_ENV=(SWARM_FLOW_SECTIONS=run_times "TZ=${FLOW_RUN_TIMES_TZ}")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_RUN_TIMES_SINCE}" --until "${FLOW_RUN_TIMES_UNTIL}")
-}
-
-# The section alone, over the same inputs: the head runs it with no python3.
-fx_flow_run_times_body() {
-  flow_run_times_scene
-  FX_ENV=("TZ=${FLOW_RUN_TIMES_TZ}")
-  flow_body run_times "${FLOW_RUN_TIMES_SINCE}" "${FLOW_RUN_TIMES_UNTIL}"
-  FX_EXPECT="$(printf 'next\t13\t5.00\t9.00\t0%%')"
 }

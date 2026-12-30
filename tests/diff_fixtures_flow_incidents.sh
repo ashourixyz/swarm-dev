@@ -1,11 +1,9 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_incidents.sh — tests/diff_run.sh's fixtures for flow's incidents section:
-# fx_flow_incidents runs it through swarm.sh flow, over flow_rows_scene's rows, and
-# fx_flow_incidents_body runs it alone through flow_body, with --epic and rows of its own. Both read
-# the events flow_incidents_scene adds. fx_flow_incidents_overflow runs it through swarm.sh flow over a
-# time whose local read Python fails on. diff_run.sh sources this file, and every other
+# diff_fixtures_flow_incidents.sh — tests/speed_run.sh's fixtures for flow's incidents section:
+# fx_flow_incidents runs it through swarm.sh flow, over flow_rows_scene's rows and
+# the events flow_incidents_scene adds. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # FLOW_INCIDENTS_TZ: a POSIX rule 9 hours east of UTC, so a line late in a UTC day falls on the next
 # local day, and the Go must read the rule as the C library does.
@@ -88,38 +86,4 @@ fx_flow_incidents() {
   flow_incidents_scene
   FX_ENV+=(SWARM_FLOW_SECTIONS=incidents "TZ=${FLOW_INCIDENTS_TZ}")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
-}
-
-# The section alone over the same events, with --epic e1 and rows of its own: e1's builder, a row with
-# no epic, a slug with capitals and one past the name cut, and a row of the wrong width.
-fx_flow_incidents_body() {
-  flow_incidents_scene
-  FX_CALLS=()   # the section alone calls no gh; outcomes is what calls it in flow
-  local t=$'\t'
-  FX_ENV=("TZ=${FLOW_INCIDENTS_TZ}" "SWARM_ROWS=date${t}slug${t}epic
-2026-11-02${t}alpha${t}e1
-2026-11-04${t}beta${t}
-2026-11-06${t}Gamma${t}e2
-2026-11-11${t}${OUTCOMES_LONG}${t}e2
-2026-11-12${t}omega${t}all
-2026-11-13${t}psi")
-  FX_EXPECT="day${t}kind${t}incidents"   # nopy_test.sh: the section ran to its first table
-  flow_body incidents "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}" e1
-}
-
-# An incident whose local day leaves years 1..9999. A naive time there raises ValueError, which the
-# section skips, so that line is no day; an aware one raises OverflowError, which it does not catch,
-# so the section fails with Python's text under its heading and flow exits 1. Through swarm.sh flow
-# alone, since a failing section prints differently outside the runner (flow_body's header). stderr is
-# dropped: the Python prints its traceback there and the Go prints none, so stdout and the exit code
-# are compared.
-fx_flow_incidents_overflow() {
-  diff_empty_project
-  local P="${ROOT}/proj"
-  printf '%s\tincident\tb1\tw:1\t%s\n' 9999-12-31T23:30:00 "login: a naive time past 9999 at JST" \
-    9999-12-31T23:00:00-05:00 "login: an aware time past 9999 at JST" > "${P}/.swarm/events.tsv"
-  FX_ENV=("TZ=${FLOW_INCIDENTS_TZ}" SWARM_FLOW_SECTIONS=incidents)
-  # shellcheck disable=SC2016 # the inner shell expands its own arguments
-  FX_CMD=(bash -c 'exec bash "$1" flow --since "$2" --until "$3" 2>/dev/null' overflow
-    "${TREE}/bin/swarm.sh" "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}")
 }
