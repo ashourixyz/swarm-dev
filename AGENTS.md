@@ -77,7 +77,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Docs move with behaviour: a PR that changes what a user runs, sees or must do updates every doc that states it (README.md, AGENTS.md, `docs/`, `commands/`, `skills/swarm-dev/`) in the same PR, never a later one.
 - In the docs, a new event, field, line kind, flow section, setting or command goes in as its own list item or block, at its sorted place, one sentence per line.
 - Never lengthen a table row, or a sentence that lists them: git conflicts by line, so two PRs that extend one line clash.
-- `tests/doc_check_test.sh` fails any line over 150 words outside a code fence, but it cannot catch a short sentence that many PRs extend.
+- `TestDocsTextLineCap` in `cmd/swarm/docs_text_test.go` fails any line over 150 words outside a code fence, but it cannot catch a short sentence that many PRs extend.
 - Open a story PR as a draft (`gh pr create --draft`), unless the brief says codex is off: GitHub will not merge a draft, so nobody merges it before its review passes.
 - Never bump `version` in a story PR: the lead cuts releases.
 - Never hand-write a CI wait: use `swarm.sh wait-pr --head <sha> <pr-url>`.
@@ -289,7 +289,7 @@ scripts/              test.sh (the make test runner), select-tests.sh and select
                       program or a multi-line $( ) or <( )
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
-tests/                *_test.sh, run by make test; doc_check_test.sh checks the docs name only what swarm.sh has
+tests/                *_test.sh, run by make test; cmd/swarm/docs_text_test.go checks the docs name only what swarm.sh has
 docs/method.md        the method; change it when behaviour changes
 docs/reference*.md    every rule, setting, command and log; reference.md lists which file holds each §
 board/                this repo's own board (board_dir = board); docs/ holds user docs, and docs/port/ is the one
