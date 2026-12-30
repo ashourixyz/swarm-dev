@@ -11,7 +11,7 @@ import (
 const commandsWriteFailed = 1
 
 func init() {
-	// tests/swarm_commands.sh runs the binary itself for it, so there is no frame.
+	// It reads the table alone, so there is no frame.
 	register("_commands", entry{needsFrame: false, run: commandsRun})
 }
 

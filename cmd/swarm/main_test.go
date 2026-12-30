@@ -27,15 +27,10 @@ const runMainEnv = "SWARM_TEST_RUN_MAIN"
 // mainWorkflowCacheVar names the CI gate's workflow-file cache folder (internal/merge/wfcache.go).
 const mainWorkflowCacheVar = "SWARM_WORKFLOW_CACHE"
 
-// TestMain sets mainWorkflowCacheVar empty, so every child a test starts with this process's
-// environment keeps no workflow-file cache. A builder's pane carries the lead's value, and mainGhEnv
-// fills an unset one with the project's folder: either way a test's _ci-gate would write its fixture
-// workflows into a real project's cache. A test of the cache passes the variable in its child's env.
-// It sets HERDR_SOCKET_PATH empty too, so no command a test starts from the lead's own pane labels the
-// lead's real workspace (leadRename); a test of the label sets its own.
-// It sets ghEnvSharedCache empty too, so no test's gh read makes the machine-wide poll cache under the
-// real $HOME (ghEnvShared); a test of it passes its own environment.
-// It runs after the runMainEnv branch, so a child run as the command keeps the value its test gave.
+// TestMain takes what a builder's pane exports out of the environment before any test runs (mainKeepOff), so
+// no command a test starts reaches the lead's real project, herdr or signing key. A test that needs a value
+// sets it itself.
+// It runs after the runMainEnv branch, so a child run as the command keeps the values its test gave.
 // shardRun limits the run to the shard shardVar names; a bad shard exits 2 and runs no test.
 func TestMain(m *testing.M) {
 	if os.Getenv(runMainEnv) == "1" {
@@ -43,17 +38,102 @@ func TestMain(m *testing.M) {
 		// main() must exit; reaching here means it returned.
 		os.Exit(99)
 	}
-	if err := shardRun(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
-	}
-	for _, name := range []string{mainWorkflowCacheVar, ghEnvSharedCache, "HERDR_SOCKET_PATH"} {
-		if err := os.Setenv(name, ""); err != nil {
+	for _, step := range []func() error{shardRun, mainKeepOff} {
+		if err := step(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
 	}
 	os.Exit(m.Run())
+}
+
+// mainKeepOff gives this process the guard tests/test_helpers.sh gives a bash test: every SWARM_, SWARMDEV_
+// and HERDR_ name goes, git reads no config of the user's and finds no key or agent to sign with, and a
+// swarm.sh that would act on the checkout these tests run from is refused (SWARM_FORBID_PROJECT).
+// Three names are set empty, as unset is not off for them. mainGhEnv fills an unset mainWorkflowCacheVar
+// with the project's folder, and an unset ghEnvSharedCache is under the real $HOME (ghEnvShared). An empty
+// HERDR_SOCKET_PATH names no herdr, so no command labels the lead's workspace (leadRename).
+func mainKeepOff() error {
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(name, "SWARM_") || strings.HasPrefix(name, "SWARMDEV_") || strings.HasPrefix(name, "HERDR_") ||
+			name == "GIT_CONFIG_COUNT" || name == "GIT_CONFIG_PARAMETERS" {
+			if err := os.Unsetenv(name); err != nil {
+				return err
+			}
+		}
+	}
+	checkout, err := mainCheckout()
+	if err != nil {
+		return err
+	}
+	for _, kv := range [][2]string{{mainWorkflowCacheVar, ""}, {ghEnvSharedCache, ""}, {"HERDR_SOCKET_PATH", ""},
+		{"SWARM_FORBID_PROJECT", checkout}, {"GIT_CONFIG_GLOBAL", os.DevNull}, {"GIT_CONFIG_NOSYSTEM", "1"},
+		{"GNUPGHOME", "/nonexistent/gnupg"}, {"SSH_AUTH_SOCK", "/nonexistent/agent.sock"}} {
+		if err := os.Setenv(kv[0], kv[1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// mainCheckout is the main checkout of the repo these tests run from, or this tree's root when it is a copy
+// with no .git.
+func mainCheckout() (string, error) {
+	if out, err := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-common-dir").Output(); err == nil {
+		return filepath.Dir(strings.TrimSpace(string(out))), nil
+	}
+	return filepath.Abs(filepath.Join("..", ".."))
+}
+
+// mainKeepsOffChildVar, set to 1, makes TestMainKeepsOffThePanesProject the child it runs itself as.
+const mainKeepsOffChildVar = "MAIN_KEEPS_OFF_CHILD"
+
+// TestMainKeepsOffThePanesProject runs this test binary again as a builder's pane would: SWARM_PROJECT names
+// a decoy project, herdr is on and git signs. If TestMain left the pane's names in place, the child's
+// log-finding with no project of its own would write its row into the decoy; if it named no forbidden
+// checkout, the one from inside this checkout would act on it. Either goes red, as a git that still signs does.
+func TestMainKeepsOffThePanesProject(t *testing.T) {
+	if os.Getenv(mainKeepsOffChildVar) == "1" {
+		mainKeepsOffChild(t)
+		return
+	}
+	root := t.TempDir()
+	decoy, config := filepath.Join(root, "decoy"), filepath.Join(root, "gitconfig")
+	tellWrite(t, filepath.Join(decoy, ".claude", "swarm", "config"), "")
+	tellMust(t, os.Mkdir(filepath.Join(decoy, ".swarm"), 0o755))
+	tellWrite(t, config, "[commit]\n\tgpgsign = true\n")
+	child := exec.Command(os.Args[0], "-test.v", "-test.run=^"+t.Name()+"$")
+	child.Env = append(os.Environ(), mainKeepsOffChildVar+"=1", "SWARM_PROJECT="+decoy, "HERDR_ENV=1",
+		"HERDR_SOCKET_PATH="+root+"/herdr.sock", "GIT_CONFIG_GLOBAL="+config,
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=commit.gpgsign", "GIT_CONFIG_VALUE_0=true")
+	out, err := child.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "--- PASS: "+t.Name()+" ") {
+		t.Errorf("the child: %v; want it to pass:\n%s", err, out)
+	}
+	if wrote, err := os.ReadDir(filepath.Join(decoy, ".swarm")); err != nil || len(wrote) > 0 {
+		t.Errorf("the decoy's .swarm holds %v (%v); want nothing", wrote, err)
+	}
+}
+
+// mainKeepsOffChild is what the child checks. The call from inside the checkout gives a kind log-finding
+// refuses, so that it writes no row there even with the guard broken.
+func mainKeepsOffChild(t *testing.T) {
+	inside, err := os.Getwd()
+	tellMust(t, err)
+	for _, c := range []struct{ name, dir, kind string }{{"outside any project", t.TempDir(), "k"}, {"inside the checkout", inside, "No Kind"}} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Chdir(c.dir)
+			code, stdout, stderr := runMain(t, []string{envHome + "=/plugin"}, "", "log-finding", c.kind, "o/r#1", "t")
+			if code == 0 || !strings.Contains(stderr, "not in a swarm project") && !strings.Contains(stderr, "SWARM_FORBID_PROJECT: ") {
+				t.Errorf("log-finding: exit %d, %q, %q; want it stopped for want of a project, or as forbidden", code, stdout, stderr)
+			}
+		})
+	}
+	// Outside the checkout, whose own config is not TestMain's to hide.
+	if signs, _ := exec.Command("git", "-C", t.TempDir(), "config", "commit.gpgsign").Output(); len(signs) > 0 || os.Getenv("HERDR_ENV") != "" {
+		t.Errorf("git's commit.gpgsign is %q and HERDR_ENV %q; want neither", signs, os.Getenv("HERDR_ENV"))
+	}
 }
 
 // writeExecutable writes body to path as a program, holding syscall.ForkLock for reading while the

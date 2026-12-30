@@ -27,7 +27,7 @@ type movedReportsUpgradeOut struct {
 }
 
 // movedReportsUpgradeRun runs upgrade e on the fixture after setup, its reads bounded and env added.
-func movedReportsUpgradeRun(t *testing.T, setup string, env ...string) (upgradeEntryTestFx, movedReportsUpgradeOut) {
+func movedReportsUpgradeRun(t *testing.T, setup func(*testing.T, *upgradeEntryTestFx), env ...string) (upgradeEntryTestFx, movedReportsUpgradeOut) {
 	t.Helper()
 	f := upgradeEntryTestSetup(t, setup)
 	f.env = append(append(f.env, movedReportsUpgradeReadMs), env...)
@@ -110,12 +110,19 @@ func TestMovedReportsUpgradeHungReads(t *testing.T) {
 	all := func(cut string, want ...string) movedReportsUpgradeWant {
 		return movedReportsUpgradeWant{tally: `upgrade done: 3 moved, 0 left \(exit 0\)`, moved: three, cut: cut, want: want}
 	}
+	file := func(name, body string) func(*testing.T, *upgradeEntryTestFx) {
+		return func(t *testing.T, f *upgradeEntryTestFx) { f.put(t, name, body) }
+	}
+	silent := func(session string) func(*testing.T, *upgradeEntryTestFx) { // Claude Code gives no status for it
+		return func(t *testing.T, f *upgradeEntryTestFx) { f.session(t, session, "") }
+	}
 	for _, tc := range []struct {
-		name, setup, env string
-		want             movedReportsUpgradeWant
-		more             func(t *testing.T, f upgradeEntryTestFx, o movedReportsUpgradeOut)
+		name, env string
+		setup     func(*testing.T, *upgradeEntryTestFx)
+		want      movedReportsUpgradeWant
+		more      func(t *testing.T, f upgradeEntryTestFx, o movedReportsUpgradeOut)
 	}{
-		{name: "Claude Code's list hangs at the closed check", setup: `echo 1 > "${H}/claudehang"`,
+		{name: "Claude Code's list hangs at the closed check", setup: file("claudehang", "1"),
 			want: all("", "will move: conduct-e b1 b2", "claude agents --json"+cut+"the closed check skips no agent for a gone session",
 				"Claude Code's list of its sessions did not answer within 2s before the first round, so the closed check skipped no agent for a gone session"),
 			more: func(t *testing.T, _ upgradeEntryTestFx, o movedReportsUpgradeOut) {
@@ -126,28 +133,30 @@ func TestMovedReportsUpgradeHungReads(t *testing.T) {
 					t.Error("Claude Code's list was not read, so no read hung")
 				}
 			}},
-		{name: "Claude Code's list hangs on a round's read", setup: `echo 2 > "${H}/claudehang"`,
+		{name: "Claude Code's list hangs on a round's read", setup: file("claudehang", "2"),
 			want: all("claude agents --json" + cut + "this read of an agent's state is unknown")},
-		{name: "herdr's list hangs at the first read", setup: `touch "${H}/listhang"`,
+		{name: "herdr's list hangs at the first read", setup: file("listhang", ""),
 			want: all("herdr agent list"+cut+"this read of it failed", "will move: not known, as herdr's agent list could not be read before the first round")},
-		{name: "three done agents are each logged as they move", setup: `echo done > "${H}/status"`, want: all(""),
+		{name: "three done agents are each logged as they move", setup: file("status", "done"), want: all(""),
 			more: func(t *testing.T, f upgradeEntryTestFx, o movedReportsUpgradeOut) {
 				at, sum := strings.Index(o.out, "moved: conduct-e"), strings.Index(o.out, "conduct-e: 0.21.0 -> "+f.v)
 				if at < 0 || at > sum {
 					t.Errorf("conduct-e's moved: line is at %d and its summary at %d; want the moved: line first", at, sum)
 				}
 			}},
-		{name: "an agent whose state never answers is left, and the rest move", setup: `claude_list idle idle ""`, env: longWait,
+		{name: "an agent whose state never answers is left, and the rest move", setup: silent("s2"), env: longWait,
 			want: movedReportsUpgradeWant{code: 1, tally: `upgrade done: 2 moved, 1 left \(exit 1\)`, moved: []string{"b1", "conduct-e"},
 				want:   []string{`not moved: b2 \(` + movedReportsUpgradeWhy + `\)`, "b2: left on 0.21.0: " + movedReportsUpgradeWhy},
 				absent: []string{".*still busy at the end of the wait.*"}}},
 		{name: "a review agent left for no answer holds its builder no longer", env: longWait,
-			setup: `echo 0.21.0 > "${P}/.swarm/versions/review-b1"
-printf '2026-10-22\treview\treview-b1\tclaude\tsonnet\thigh\tsr\n' >> "${P}/.swarm/agents.tsv"
-sed -i.bak 's/}]$/},{"sessionId":"sr","status":""}]/' "${H}/claude.json"`,
+			setup: func(t *testing.T, f *upgradeEntryTestFx) {
+				f.versions(t, upgradeFixtureOld, "review-b1")
+				f.add(t, "my proj/.swarm/agents.tsv", "2026-10-22\treview\treview-b1\tclaude\tsonnet\thigh\tsr\n")
+				f.edit(t, "claude.json", "}]", `},{"sessionId":"sr","status":""}]`)
+			},
 			want: movedReportsUpgradeWant{code: 1, tally: `upgrade done: 3 moved, 1 left \(exit 1\)`, moved: three,
 				want: []string{`not moved: review-b1 \(` + movedReportsUpgradeWhy + `\)`}, absent: []string{".*its review agent review-b1 stayed busy.*"}}},
-		{name: "a conductor whose state never answers is left unpaused, its builders with it", setup: `claude_list "" idle idle`, env: longWait,
+		{name: "a conductor whose state never answers is left unpaused, its builders with it", setup: silent("sc"), env: longWait,
 			want: movedReportsUpgradeWant{code: 1, tally: `upgrade done: 0 moved, 3 left \(exit 1\)`,
 				want: []string{`not moved: conduct-e \(` + movedReportsUpgradeWhy + `\)`, "b1: left on 0.21.0: its conductor's state read gave no answer",
 					"b2: left on 0.21.0: its conductor's state read gave no answer"}},
@@ -184,7 +193,10 @@ sed -i.bak 's/}]$/},{"sessionId":"sr","status":""}]/' "${H}/claude.json"`,
 // not move b2 once it is idle.
 func TestMovedReportsUpgradeHungPaneRead(t *testing.T) {
 	t.Parallel()
-	f := upgradeEntryTestSetup(t, `claude_list idle idle busy; touch "${H}/readhang"`)
+	f := upgradeEntryTestSetup(t, func(t *testing.T, f *upgradeEntryTestFx) {
+		f.session(t, "s2", "busy")
+		f.put(t, "readhang", "")
+	})
 	f.env = append(f.env, movedReportsUpgradeReadMs)
 	r := f.start(t, "e")
 	for end := time.Now().Add(time.Minute); strings.Count("\n"+f.log(), "\nagent read ") < 2; time.Sleep(50 * time.Millisecond) {
@@ -203,28 +215,30 @@ func TestMovedReportsUpgradeHungPaneRead(t *testing.T) {
 	o.check(t, f.v, movedReportsUpgradeWant{tally: `upgrade done: 3 moved, 0 left \(exit 0\)`, moved: []string{"b1", "b2", "conduct-e"}})
 }
 
-// movedReportsUpgradeShims puts a shim before each program upgrade could start, the binary (os.Args[0]
-// as BIN) too, which logs "proc <name>" in herdr's log and runs it; and it sets every agent on this
-// version, so the run moves none.
-const movedReportsUpgradeShims = `mkdir -p "${H}/shim"
-for p in python3 awk tr sed grep cat cut sort head tail wc perl cksum basename dirname mktemp; do
-  printf '#!/bin/sh\necho "proc %s" >> "%s"\nexec "%s" "$@"\n' "${p}" "${LOG}" "$(command -v "${p}")" > "${H}/shim/${p}"
-done
-chmod +x "${H}/shim/"*
-echo '[{"sessionId":"sc","status":"idle"},{"sessionId":"s1","status":"idle"},{"sessionId":"s2","status":"idle"},{"sessionId":"sx","status":"idle"}]' > "${H}/claude.json"
-for n in conduct-e b1 b2 x1; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
-: > "${P}/.swarm/state/many"
-ENVV+=(PATH="${H}/shim:${H}/bin:${PATH}")
-`
+// movedReportsUpgradeShims puts a shim before each program upgrade could start, the binary too, which logs
+// "proc <name>" in herdr's log and runs it; and it sets every agent on this version, so the run moves none.
+func movedReportsUpgradeShims(t *testing.T, f *upgradeEntryTestFx) {
+	t.Helper()
+	for _, p := range strings.Fields("python3 awk tr sed grep cat cut sort head tail wc perl cksum basename dirname mktemp") {
+		if at, err := exec.LookPath(p); err == nil {
+			f.stub(t, "shim/"+p, `echo "proc `+p+`" >> "$H/herdr.log"`+"\nexec \""+at+"\" \"$@\"\n")
+		}
+	}
+	f.stub(t, "shim/swarm", `echo "proc swarm $1" >> "$H/herdr.log"`+"\nexec \""+os.Args[0]+"\" \"$@\"\n")
+	f.pathFirst("shim")
+	f.versions(t, f.v, "conduct-e", "b1", "b2", "x1")
+	f.env = append(f.env, "SWARMDEV_BIN="+f.h+"/shim/swarm")
+}
 
 // movedReportsUpgradeCount runs upgrade behind the shims after setup, with no read's deadline near, and
 // gives its output and herdr.log's lines.
-func movedReportsUpgradeCount(t *testing.T, setup string) (string, []string) {
+func movedReportsUpgradeCount(t *testing.T, setup func(*testing.T, *upgradeEntryTestFx)) (string, []string) {
 	t.Helper()
-	f := upgradeEntryTestSetup(t, movedReportsUpgradeShims+setup)
-	shim := filepath.Join(f.h, "shim", "swarm")
-	writeExecutable(t, shim, "#!/bin/sh\necho \"proc swarm $1\" >> \""+f.h+"/herdr.log\"\nexec \""+os.Args[0]+"\" \"$@\"\n")
-	f.env = append(f.env, "SWARMDEV_BIN="+shim, "SWARM_UPGRADE_READ_MS=60000")
+	f := upgradeEntryTestSetup(t, func(t *testing.T, f *upgradeEntryTestFx) {
+		movedReportsUpgradeShims(t, f)
+		setup(t, f)
+	})
+	f.env = append(f.env, "SWARM_UPGRADE_READ_MS=60000")
 	rc, out := f.run(t)
 	if last := upgradeEntryTestLast(out); rc != 0 || last != "upgrade done: 0 moved, 0 left (exit 0)" {
 		t.Errorf("exit %d, last line %q; want 0 and nothing moved, in:\n%s", rc, last, out)
@@ -250,12 +264,13 @@ func movedReportsUpgradeProcs(lines []string) int {
 func TestMovedReportsUpgradeStartsNoMoreProcesses(t *testing.T) {
 	t.Parallel()
 	agents := func(t *testing.T, n int) int {
-		_, log := movedReportsUpgradeCount(t, `for ((i = 1; i <= `+strconv.Itoa(n)+`; i++)); do
-  printf '2026-10-20\tcode\ta%s\tclaude\tsonnet\thigh\tsa%s\n' "${i}" "${i}" >> "${P}/.swarm/agents.tsv"
-  echo "a${i} w:a${i} sa${i}" >> "${H}/agents"; echo "w:a${i} a${i}" >> "${P}/.swarm/state/many"
-  echo "${NEW}" > "${P}/.swarm/versions/a${i}"
-  sed -i.bak 's/}]$/},{"sessionId":"sa'"${i}"'","status":"idle"}]/' "${H}/claude.json"
-done`)
+		_, log := movedReportsUpgradeCount(t, func(t *testing.T, f *upgradeEntryTestFx) {
+			for i := range n {
+				a := "a" + strconv.Itoa(i+1)
+				f.agent(t, "many", "code", a, "w:"+a, "s"+a)
+				f.versions(t, f.v, a)
+			}
+		})
 		from := slices.Index(log, "claude 1")
 		if from < 0 {
 			t.Fatalf("Claude Code's list was not read:\n%s", strings.Join(log, "\n"))
@@ -271,11 +286,15 @@ done`)
 	}
 	// Three closed builders: tab records whose panes herdr lists in none.
 	stories := func(t *testing.T, n int) int {
-		out, log := movedReportsUpgradeCount(t, `for i in 1 2 3; do
-  printf '2026-10-20\tcode\tgone%s\tclaude\tsonnet\thigh\tsg%s\n' "${i}" "${i}" >> "${P}/.swarm/agents.tsv"
-  echo "w:g${i} gone${i}" >> "${P}/.swarm/state/many"
-done
-for ((i = 1; i <= `+strconv.Itoa(n)+`; i++)); do printf -- '---\nkind: code\nstatus: ready\nepic: e\n---\n\n# z%s\n' "${i}" > "${P}/docs/stories/z${i}.md"; done`)
+		out, log := movedReportsUpgradeCount(t, func(t *testing.T, f *upgradeEntryTestFx) {
+			for _, i := range []string{"1", "2", "3"} {
+				f.add(t, "my proj/.swarm/agents.tsv", "2026-10-20\tcode\tgone"+i+"\tclaude\tsonnet\thigh\tsg"+i+"\n")
+				f.add(t, "my proj/.swarm/state/many", "w:g"+i+" gone"+i+"\n")
+			}
+			for i := range n {
+				f.story(t, "z"+strconv.Itoa(i+1), "epic: e\n")
+			}
+		})
 		if !strings.Contains(out, "skipped (closed): gone1 gone2 gone3\n") {
 			t.Errorf("no line skips the three closed builders in:\n%s", out)
 		}
@@ -304,7 +323,7 @@ for ((i = 1; i <= `+strconv.Itoa(n)+`; i++)); do printf -- '---\nkind: code\nsta
 func TestMovedReportsUpgradeHerdrStubLogsWholeLines(t *testing.T) {
 	t.Parallel()
 	const calls = 100
-	f := upgradeEntryTestSetup(t, "")
+	f := upgradeEntryTestSetup(t, nil)
 	path := filepath.Join(f.h, "herdr.log")
 	stop, done := make(chan struct{}), make(chan error, 1)
 	go func() {

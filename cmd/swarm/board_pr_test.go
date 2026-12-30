@@ -220,7 +220,8 @@ func (f boardPRFx) boardPRSupersededBy(t *testing.T, id, pid string) (boardPRFx,
 	} {
 		writeExecutable(t, filepath.Join(bin, name), "#!/bin/sh\necho \""+name+" $*\" >> "+strconv.Quote(calls)+"\n"+then+"\n")
 	}
-	f.env = append(f.env, "CLAUDE_CODE_SESSION_ID="+id, "CLAUDE_PID="+pid)
+	// No forbidden checkout: that check asks git where the project's is, which calls would count.
+	f.env = append(f.env, "CLAUDE_CODE_SESSION_ID="+id, "CLAUDE_PID="+pid, "SWARM_FORBID_PROJECT=")
 	return f, calls
 }
 

@@ -1,7 +1,7 @@
 package main
 
 // The upgrade entry's tests. Each runs bin/swarm.sh's upgrade from a copy of the plugin whose
-// bin/ported/upgrade marker sends it to this test binary, over tests/upgrade_fixture.sh's project: epic
+// bin/ported/upgrade marker sends it to this test binary, over upgrade_fixture_test.go's project: epic
 // e, its conductor and builders b1 and b2 in panes w:c, w:b1 and w:b2, herdr, claude and gh stubs on
 // PATH, every herdr call logged in herdr.log.
 
@@ -25,47 +25,45 @@ import (
 const upgradeEntryTestRun = 3 * time.Minute
 
 // upgradeEntryTestFx is one fixture: h the fixture's root, p its project, home the plugin copy, env the
-// run's environment (the fixture's ENVV and upgrade()'s settings), and v the version moved to.
+// run's environment, path the PATH in it, and v the version moved to.
 type upgradeEntryTestFx struct {
-	h, p, home, v string
-	env           []string
+	h, p, home, v, path string
+	env                 []string
 }
 
-// upgradeEntryTestSetup builds the fixture under a new root, runs setup (bash, with the fixture's
-// helpers) on it, and gives it.
-func upgradeEntryTestSetup(t *testing.T, setup string) upgradeEntryTestFx {
+// upgradeEntryTestSetup builds the fixture under a new root, runs setup on it, unless it is nil, and gives it.
+func upgradeEntryTestSetup(t *testing.T, setup func(*testing.T, *upgradeEntryTestFx)) upgradeEntryTestFx {
 	t.Helper()
 	repo, home := tellRepo(t), tellPlugin(t)
 	tellWrite(t, filepath.Join(home, "bin", "ported", upgradeWireEntry), "")
 	h, err := filepath.EvalSymlinks(t.TempDir())
 	tellMust(t, err)
-	base := slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		name, _, _ := strings.Cut(kv, "=")
-		return strings.HasPrefix(name, "SWARM") || strings.HasPrefix(name, "HERDR_") ||
-			slices.Contains([]string{"HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_PROJECTS_DIR", "TMPDIR"}, name)
-	})
-	base = append(base, "HOME="+filepath.Join(h, "home"), "CLAUDE_CONFIG_DIR="+filepath.Join(h, "claude-config"),
-		"CLAUDE_PROJECTS_DIR="+filepath.Join(h, "claude-config", "projects"))
-	tellMust(t, os.MkdirAll(filepath.Join(h, "home"), 0o755))
-	script := `. "${REPO}/tests/upgrade_fixture.sh" >/dev/null` + "\n" + setup + "\n" + `printf '%s\0' "${ENVV[@]}"`
-	cmd := exec.Command("bash", "-c", script)
-	cmd.Env = append(slices.Clone(base), "REPO="+repo, "H="+h, "SWARM="+filepath.Join(home, "bin", "swarm.sh"))
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("the fixture: %v: %s", err, stderr.String())
-	}
-	envv := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
 	data, err := os.ReadFile(filepath.Join(repo, ".claude-plugin", "plugin.json"))
 	tellMust(t, err)
 	v, _ := plugin.Version(data)
 	f := upgradeEntryTestFx{h: h, p: filepath.Join(h, "my proj"), home: home, v: v}
-	f.env = append(append(base, envv...), "SWARMDEV_BIN="+os.Args[0], runMainEnv+"=1", "UPGRADE_TEST_RUN=1",
-		"SWARM_UPGRADE_GRACE_MS=200", "SWARM_UPGRADE_WAIT_MS=60000", "SWARM_UPGRADE_STOP_MS=600000")
-	tellMust(t, os.WriteFile(filepath.Join(h, "run"), []byte("1\n"), 0o644))
+	for _, d := range []string{"home", "tmp"} {
+		tellMust(t, os.Mkdir(filepath.Join(h, d), 0o755))
+	}
+	f.env = append(os.Environ(), "HOME="+h+"/home", "CLAUDE_CONFIG_DIR="+h+"/claude-config", "CLAUDE_PROJECTS_DIR="+h+"/claude-config/projects",
+		"TMPDIR="+h+"/tmp", "SWARM_PROJECT="+f.p, "PROVIDER_KEY=provider-key", "HERDR_ENV=1", "HERDR_PANE_ID=w:lead", "SWARM_SLEEP_SCALE=0.01",
+		"SWARMDEV_BIN="+os.Args[0], runMainEnv+"=1", "SWARM_UPGRADE_GRACE_MS=200", "SWARM_UPGRADE_WAIT_MS=60000", "SWARM_UPGRADE_STOP_MS=600000")
+	upgradeFixtureBuild(t, &f)
+	if setup != nil {
+		setup(t, &f)
+	}
 	t.Cleanup(func() { upgradeEntryTestEnd(f) })
 	return f
+}
+
+// upgradeEntryTestPut is a setup that writes each of names, empty, under the fixture's root: the stubs' switches.
+func upgradeEntryTestPut(names ...string) func(*testing.T, *upgradeEntryTestFx) {
+	return func(t *testing.T, f *upgradeEntryTestFx) {
+		t.Helper()
+		for _, n := range names {
+			f.put(t, n, "")
+		}
+	}
 }
 
 // upgradeEntryTestEnd ends the hangs and KILLs every process left that runs from the fixture's root.
@@ -151,7 +149,7 @@ func (f upgradeEntryTestFx) log() string {
 	return string(b)
 }
 
-// order is the fixture's order(): each prompt, key and start herdr was asked for, in turn.
+// order is each prompt, key and start herdr was asked for, in turn.
 func (f upgradeEntryTestFx) order() string {
 	var out []string
 	for _, l := range strings.Split(f.log(), "\n") {
@@ -249,8 +247,10 @@ func upgradeEntryTestLast(out string) string {
 
 // upgradeEntryTestReleases is gh's answers: a release of this version, and one the
 // agents' 0.21.0 already had.
-const upgradeEntryTestReleases = `printf '[{"name":"v%s","commit":{"sha":"tnew"}},{"name":"v0.21.0","commit":{"sha":"told"}}]\n' "${NEW}" > "${H}/gh/tags"
-printf '%s\n' '[{"html_url": "https://github.com/o/r/pull/9", "merge_commit_sha": "tnew", "body": "Release.\n\n## What every project gets on upgrade\n\n- upgrade prints what changed\n\n## Docs\n\nnone\n"}]' > "${H}/gh/pulls-tnew"`
+func upgradeEntryTestReleases(t *testing.T, f *upgradeEntryTestFx) {
+	f.put(t, "gh/tags", `[{"name":"v`+f.v+`","commit":{"sha":"tnew"}},{"name":"v0.21.0","commit":{"sha":"told"}}]`+"\n")
+	f.put(t, "gh/pulls-tnew", `[{"html_url": "https://github.com/o/r/pull/9", "merge_commit_sha": "tnew", "body": "Release.\n\n## What every project gets on upgrade\n\n- upgrade prints what changed\n\n## Docs\n\nnone\n"}]`+"\n")
+}
 
 // If the entry moved the agents in another order (a builder before its conductor's handover, the
 // conductor before its builders), or printed what changed after it moved one, or not at all, this goes red.
@@ -274,12 +274,11 @@ func TestUpgradeEntryMovesEpicAgentsInOrder(t *testing.T) {
 // upgradeEntryTestGone is the story-gone case: review-b3, whose story b3 is not on the
 // board, and conduct-gone, whose epic has no file, both live Claude agents in herdr; x1 already on the
 // version.
-const upgradeEntryTestGone = `printf 'review-b3 w:r3 s3\nconduct-gone w:cg sg\n' >> "${H}/agents"
-printf '2026-12-10\treview\treview-b3\tclaude\tsonnet\thigh\ts3\n2026-12-10\tconduct\tconduct-gone\tclaude\topus\thigh\tsg\n' >> "${P}/.swarm/agents.tsv"
-printf 'w:r3 review-b3\nw:cg conductor\n' > "${P}/.swarm/state/gone"
-CMD=(claude); argv review-b3 sonnet --session-id s3 > "${H}/argv-w:r3"; argv conduct-gone opus --session-id sg > "${H}/argv-w:cg"
-for n in conduct-e b1 b2 review-b3 conduct-gone; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done; echo "${NEW}" > "${P}/.swarm/versions/x1"
-echo '[{"sessionId":"sc","status":"idle"},{"sessionId":"s1","status":"idle"},{"sessionId":"s2","status":"idle"},{"sessionId":"sx","status":"idle"},{"sessionId":"s3","status":"idle"},{"sessionId":"sg","status":"idle"}]' > "${H}/claude.json"`
+func upgradeEntryTestGone(t *testing.T, f *upgradeEntryTestFx) {
+	f.agent(t, "gone", "review", "review-b3", "w:r3", "s3")
+	f.agent(t, "gone", "conduct", "conduct-gone", "w:cg", "sg")
+	f.versions(t, f.v, "x1")
+}
 
 // If the entry dropped the story-gone skip, review-b3 and conduct-gone would be named under will move:
 // and started again, and this goes red; the lines are bash's.
@@ -305,7 +304,7 @@ func TestUpgradeEntrySkipsAgentsWhoseStoryIsGone(t *testing.T) {
 // for that start, then gives the run and its pid: swarm.sh's, which the binary runs in place of.
 func upgradeEntryTestHang(t *testing.T) (upgradeEntryTestFx, *upgradeEntryTestRunning, int) {
 	t.Helper()
-	f := upgradeEntryTestSetup(t, `touch "${H}/hangstart"`)
+	f := upgradeEntryTestSetup(t, upgradeEntryTestPut("hangstart"))
 	r := f.start(t, "e")
 	f.waitLog(t, "agent start b1 ", "")
 	return f, r, r.cmd.Process.Pid
@@ -392,7 +391,7 @@ func TestUpgradeEntryKillLeavesNoStub(t *testing.T) {
 // while the rounds run.
 func TestUpgradeEntryRunsOnThroughAnIgnoredHUP(t *testing.T) {
 	t.Parallel()
-	f := upgradeEntryTestSetup(t, `touch "${H}/slowstart"`)
+	f := upgradeEntryTestSetup(t, upgradeEntryTestPut("slowstart"))
 	r := f.startUnder(t, []string{"perl", "-e", `$SIG{HUP} = "IGNORE"; exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"`}, "e")
 	f.waitLog(t, "agent start b1 ", "")
 	tellMust(t, r.cmd.Process.Signal(syscall.SIGHUP))
@@ -413,7 +412,10 @@ const upgradeEntryTestHung = "sleep 40.4321"
 // read, the read is cut at SWARM_UPGRADE_READ_MS, and once the run has ended nothing of it is left.
 func TestUpgradeEntryReadCutLeavesNoChild(t *testing.T) {
 	t.Parallel()
-	f := upgradeEntryTestSetup(t, `touch "${H}/listhang"; sed -i.bak 's/sleep 40;/`+upgradeEntryTestHung+`;/' "${H}/bin/herdr"`)
+	f := upgradeEntryTestSetup(t, func(t *testing.T, f *upgradeEntryTestFx) {
+		f.put(t, "listhang", "")
+		f.stub(t, "bin/herdr", strings.ReplaceAll(upgradeFixtureHerdr, "sleep 40;", upgradeEntryTestHung+";"))
+	})
 	f.env = append(f.env, "SWARM_UPGRADE_READ_MS=2000")
 	rc, out := f.run(t, "e")
 	if !strings.Contains(out, "herdr agent list did not answer within 2s") {
@@ -442,29 +444,27 @@ func TestUpgradeEntryReadCutLeavesNoChild(t *testing.T) {
 // b1 a session, so once its claude exits its pane is closed and swarm.sh restart b1 starts a fresh
 // builder in pane w:f1; restart's own reads (gh, origin, Claude Code's version, the new pane) are stubs
 // in front of the fixture's.
-const upgradeEntryTestFresh = `FB="${H}/fresh-bin"; mkdir -p "${FB}"
-printf '#!/bin/sh\nH="%s"\n' "${H}" | tee "${FB}/herdr" "${FB}/claude" > "${FB}/gh"
-cat >> "${FB}/herdr" <<'STUB'
-case "$1 $2" in
+func upgradeEntryTestFresh(t *testing.T, f *upgradeEntryTestFx) {
+	f.stub(t, "fresh-bin/herdr", `case "$1 $2" in
   "pane close") echo "pane close $3" >> "$H/herdr.log"; grep -v " $3 " "$H/agents" > "$H/agents.new"; mv "$H/agents.new" "$H/agents" ;;
   "tab create"|"pane split") echo "$*" >> "$H/herdr.log"; echo '{"result":{"root_pane":{"pane_id":"w:f1"},"pane":{"pane_id":"w:f1"}}}' ;;
   "agent start") "$H/bin/herdr" "$@"; [ "$3" != b1 ] || echo "b1 w:f1 -" >> "$H/agents" ;;
   *) exec "$H/bin/herdr" "$@" ;;
 esac
-STUB
-cat >> "${FB}/claude" <<'STUB'
-[ "$1" != --version ] || { echo "2.1.300 (Claude Code)"; exit 0; }
+`)
+	f.stub(t, "fresh-bin/claude", `[ "$1" != --version ] || { echo "2.1.300 (Claude Code)"; exit 0; }
 exec "$H/bin/claude" "$@"
-STUB
-cat >> "${FB}/gh" <<'STUB'
-case "$1 $2" in "pr list") echo '[]' ;; *) exit 1 ;; esac
-STUB
-chmod +x "${FB}/herdr" "${FB}/claude" "${FB}/gh"
-"${GIT[@]}" init -q --bare "${H}/origin.git"; git -C "${P}" remote add origin "${H}/origin.git"; git -C "${P}" push -q origin HEAD
-printf '2026-10-22\tcode\tb1\tclaude\tsonnet\thigh\t-\n' >> "${P}/.swarm/agents.tsv"
-sed -i.bak 's/^b1 w:b1 s1$/b1 w:b1 -/' "${H}/agents"
-for n in conduct-e b2; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
-ENVV+=(HERDR_WORKSPACE_ID=w PATH="${FB}:${H}/bin:${H}/old/0.21.0/bin:${H}/shared:${PATH}")`
+`)
+	f.stub(t, "fresh-bin/gh", `case "$1 $2" in "pr list") echo '[]' ;; *) exit 1 ;; esac`+"\n")
+	movedReportsGit(t, f.p, "init", "-q", "--bare", f.h+"/origin.git")
+	movedReportsGit(t, f.p, "remote", "add", "origin", f.h+"/origin.git")
+	movedReportsGit(t, f.p, "push", "-q", "origin", "HEAD")
+	f.add(t, "my proj/.swarm/agents.tsv", "2026-10-22\tcode\tb1\tclaude\tsonnet\thigh\t-\n")
+	f.edit(t, "agents", "b1 w:b1 s1\n", "b1 w:b1 -\n")
+	f.versions(t, f.v, "conduct-e", "b2")
+	f.env = append(f.env, "HERDR_WORKSPACE_ID=w")
+	f.pathFirst("fresh-bin")
+}
 
 // If the fresh start were left unwired, or its swarm.sh restart child did not run, b1 would stay on
 // 0.21.0 with its pane open, and this goes red; the lines are bash's.
@@ -485,15 +485,15 @@ func TestUpgradeEntryStartsAFreshBuilder(t *testing.T) {
 // waits for, whose end ends the start, and beside it a deeper tree of shells, which a TERM sent child
 // first (frameStopEnd) walks after the sleep and before the start and the entry. Each sleep's time
 // is upgradeEntryTestRaceSleep, so none of the run outlives the test unseen.
-const upgradeEntryTestTermRace = `cat > "${H}/race" <<'RACE'
-if [ "$1 $2 $3" = "agent start b1" ]; then
-  sleep ` + upgradeEntryTestRaceSleep + ` & w=$!
-  ( ( sleep ` + upgradeEntryTestRaceSleep + `; : ); : ) > /dev/null 2>&1 &
+func upgradeEntryTestTermRace(t *testing.T, f *upgradeEntryTestFx) {
+	const logged = `>> "$H/herdr.log"` + "\n"
+	f.stub(t, "bin/herdr", strings.Replace(upgradeFixtureHerdr, logged, logged+`if [ "$1 $2 $3" = "agent start b1" ]; then
+  sleep `+upgradeEntryTestRaceSleep+` & w=$!
+  ( ( sleep `+upgradeEntryTestRaceSleep+`; : ); : ) > /dev/null 2>&1 &
   wait "$w"; exit 1
 fi
-RACE
-awk -v f="${H}/race" '{ print } /^ln=""; for a in/ { while ((getline l < f) > 0) print l }' "${H}/bin/herdr" > "${H}/herdr.race"
-cat "${H}/herdr.race" > "${H}/bin/herdr"`
+`, 1))
+}
 
 // upgradeEntryTestStopsDefault execs its arguments with TERM, INT and HUP at their default: another
 // test's stop run in this process (signals.go's stopContext, leadQuiet) can leave them ignored here,
