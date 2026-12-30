@@ -158,7 +158,7 @@ func TestOutputFileNamed(t *testing.T) {
 	}
 }
 
-// SwarmWait's rows are the commands bg_running_test.sh and #891 name, and the shlex forms. If a part
+// SwarmWait's rows are commands agents run in the background, #891's among them, and the shlex forms. If a part
 // that is not a wait passed, or the glue words, assignments or redirections stopped being dropped, a
 // row goes red.
 func TestSwarmWait(t *testing.T) {

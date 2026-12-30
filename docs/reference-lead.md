@@ -1571,10 +1571,9 @@ The kinds:
   Above 25% its fix is to hand the lead's work off by **Where each job goes** in `commands/swarm.md`: a change bigger than one PR through `/epic` and `/plan-epic`, a one-off change as a story with `fix: true` or its issue, an investigation to a `survey` agent through `swarm.sh agent`; and its cost is the lead's minutes above that share.
   At or under 25% the row has no fix.
   With no lead log in the window the row says the lead's share is unknown, and with no log of anyone's there is no row.
-- `local tests`: a test file whose green single-file local runs in `.swarm/test-runs.tsv` take 3 times its CI time or more, and a minute longer: the 5 that cost the most minutes.
 - `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
   `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.
-  `queue_minutes` is checked against the median CI time of PR heads, and `stall_minutes` against the builders' test runs at p90.
+  `queue_minutes` is checked against the median CI time of PR heads.
   `tidy_minutes` is checked against the median time between conductor collects over 14 days, rounded to 15 minutes and kept within 15 to 240.
   A collect is an ok `swarm.sh close` of a `conduct-` agent, and the check needs 5 gaps between collects.
   It prints a line only when the setting and the suggestion differ by more than half the smaller of the two.
@@ -1585,10 +1584,7 @@ The kinds:
   A reason that names a build, a load hold or a reason the conductor brief skips a story for (the give-up rule, closed this wave, `not held:`) outside its shared files, a second story or a second clash does not count, as that hold waits with the setting on too.
   The reasons are free text, so a reason these rules cannot read as one clash, such as one whose part has " on " in it, is left out too, and the count can only err low.
   `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
-- `test cap`: a value for `~/.swarm/test-cap`, with `echo <n> > ~/.swarm/test-cap` as its fix (after `mkdir -p ~/.swarm` when there is no cap), from the readings since the file last changed, 7 days back at most.
-  It suggests a cap half as high again when at least a quarter of the runs under the cap waited 60 s or more for a slot (`.swarm/test-waits.tsv`), and the median load per core in `.swarm/test-runs.tsv` stayed at or under 2.5. It needs 5 such runs.
-  It suggests a lower cap, the core count divided by the median `JOBS` and rounded, when that median load per core reached 3.5 and the cap is unset or above that number.
-  Each needs 5 load readings, and a cap file optimise cannot read, one that is no regular file, or one `scripts/test.sh` refuses, gives none.
+  `stall_minutes` gets none: the swarm records no time a test run took.
 - `tidy`: a tidy is overdue and has something to tidy, with `swarm.sh tidy --yes` as its fix.
   It is overdue when `tidy_minutes` is set and the last ok `tidy` line in events.tsv is older than twice `tidy_minutes`; only `swarm.sh tidy --yes` logs one.
   Events with no ok `tidy` line say nothing of when the last tidy ran, so they are not overdue.
@@ -1774,6 +1770,10 @@ It leaves a branch that moved since the check, and prints `could not delete bran
 After that, `swarm.sh board-pr done <name>` still deletes `board/<name>` on origin, and refuses, changing nothing, when origin has none either.
 Every other local branch stays, and so do the branches on origin and the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
+
+In swarm-dev's own repo, `tidy --yes` ends by trimming Go's build cache once it is over `go_cache_gb`, or while under 10 GB of disk is free ([reference-models.md § Settings](reference-models.md#settings)).
+It prints `go cache: ` with what it freed and logs a `go-cache-trim` line, or prints nothing when there was no cause to trim.
+Plain `tidy`, and `tidy --yes` in any other project, leave the cache alone.
 
 Plain `tidy` ends with the processes that still run under a superseded lead, a session that another one took the lead from.
 It only lists them: `swarm.sh tidy --stop-old-lead`, below, stops the ones it calls `target`.

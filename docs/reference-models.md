@@ -274,9 +274,6 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Plain `swarm.sh story`, which the lead runs by hand, does not check the load.
   When the load or the core count cannot be read, the start goes ahead, with a warning on stderr that says so.
   Any other value stops `swarm.sh` with the file and line.
-  Under a cap in `~/.swarm/test-cap`, a run of swarm-dev's own `make test` (`scripts/test.sh`) also waits before each try for a slot while the 1-minute load average over the online cores is over it.
-  That wait counts no recent starts, and reads the value from the checkout's `.claude/swarm/config` itself.
-  A value there that is not a positive number holds nothing, and the run says so in one line.
 - `stack_on_clash` (default `off`): `on`: a ready story whose only reason to wait is a clash with one open PR starts stacked on that PR's branch, and its PR says `Merge after` that PR ([reference-building.md § Building](reference-building.md#building), **Stacking on a clash.**).
   A clash with two or more running builds, or with one that has no open PR yet, still waits.
   The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
@@ -326,13 +323,14 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `swarm.sh config patch_batch` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
 - `go_cache_gb` (default `30`): a whole number of GB from 0: the size Go's build cache may reach.
-  Once a run of swarm-dev's own `make test` (`scripts/test.sh`) finds the cache over it, the run removes the longest unused entries before its first test file, until the cache is at three quarters of the setting.
-  While under 10 GB of disk is free, the run removes every entry it may, whatever the cache's size.
+  In swarm-dev's own repo, `swarm.sh tidy --yes`, which the lead's drive runs every `tidy_minutes`, looks at the cache once its panes and worktrees are done.
+  A cache over the setting loses its longest unused entries, until it is at three quarters of the setting.
+  While under 10 GB of disk is free, every entry not used in the last 2 hours goes, whatever the cache's size.
   An entry used in the last 2 hours always stays, since a build going now may be reading it, so a cache in heavy use can stay over the setting.
-  The run prints one line with what it freed and adds it to `.swarm/events.tsv` as a `go-cache-trim` line ([reference-logs.md](reference-logs.md)); with no cause to trim it prints nothing.
+  Tidy prints one line with what it freed and adds it to `.swarm/events.tsv` as a `go-cache-trim` line ([reference-logs.md](reference-logs.md)); with no cause to trim it prints nothing.
   `0` trims nothing, on a low disk too.
-  The value comes from the `.claude/swarm/config` of the checkout the run starts in; with a config there that cannot be read the run trims nothing, says why and goes on.
-  A `make test` that a test starts inside another run skips the trim.
+  A trim that fails says why on stderr and leaves tidy's exit as it was.
+  swarm-dev's own repo is the project whose `go.mod` starts with `module github.com/redscaresu/swarm-dev`.
   In any other project nothing trims the cache, and `swarm.sh doctor` prints its size beside the setting.
   `swarm.sh config go_cache_gb` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.

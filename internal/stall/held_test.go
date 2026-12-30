@@ -350,6 +350,35 @@ func TestHeldSignHeldLock(t *testing.T) {
 	})
 }
 
+// heldTestLocked is a store that fails the test on a read of events while lock is no folder.
+type heldTestLocked struct {
+	store.Files
+	t            *testing.T
+	events, lock string
+	reads        int
+}
+
+func (s *heldTestLocked) ReadFile(path string) ([]byte, error) {
+	if path == s.events {
+		s.reads++
+		heldTestDir(s.t, true, s.lock, "the sign lock while the newest incident is read")
+	}
+	return s.Files.ReadFile(path)
+}
+
+// If SignHeld read the newest incident before it took the lock, two waits that overlap would both read none
+// and log one stop twice: this goes red.
+func TestHeldSignHeldReadsUnderTheLock(t *testing.T) {
+	dir := t.TempDir()
+	verdict := "blocked"
+	var asked int
+	h := heldTestHeld(dir, heldTestRepo(t, false, nil), &verdict, false, &asked)
+	s := &heldTestLocked{t: t, events: h.Events, lock: filepath.Join(h.PaneDir, "zzsc"+heldLockSuffix)}
+	h.Store = s
+	heldTestEqual(t, true, h.SignHeld("zzsc", "zzsc", "1"))
+	heldTestEqual(t, 1, s.reads, "reads of events.tsv")
+}
+
 // heldTestOK stops the test on a setup step's error.
 func heldTestOK(t *testing.T, err error) {
 	t.Helper()

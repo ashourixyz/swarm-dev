@@ -933,6 +933,8 @@ green alone but red together never land. `merge` reads the PR back even when gh 
 error can follow an enqueue GitHub made, and a PR already in the queue is waited on as if it had
 just joined it. It prints `merge queue: <base> has one` first, whatever happens next. Then it reads
 the PR every 20 seconds until it merges or leaves the queue, and checks its head on every read.
+While the PR sits in the queue, each nap is 60 seconds, or the poll when that is longer, since a group takes 15 minutes or more and a read every 20 seconds spends GitHub's GraphQL budget.
+A `SWARM_MERGE_POLL` that is set keeps its value there too.
 Once the PR's own merge group starts, the queue's own limit ends the wait for its checks: the ruleset's `check_response_timeout_minutes`, 60 in swarm-dev's own repo.
 GitHub drops a PR whose checks are still queued or running then, with the reason `checks_timed_out`, and `merge` reports it as a dequeue.
 The 30 minutes `merge` waits for CI elsewhere (`MERGE_CI_SECONDS`) do not apply to a merge group.

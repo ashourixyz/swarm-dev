@@ -657,13 +657,12 @@ func TestScarReviewListsScripts(t *testing.T) {
 			"with their unmerged:, queued: and stuck: lines. Delete it once the user agrees.",
 		"  script: memory/unlock-keychain.sh: no known job, so no suggestion",
 		"  script: .swarm/measure: no known job, so no suggestion",
-		"  script: .swarm/time-tests: a timing script, a job swarm-dev now does: swarm.sh optimise, " +
-			"which suggests a test cap and stack_on_clash from measured waits. Delete it once the user agrees.",
+		"  script: .swarm/time-tests: no known job, so no suggestion",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("script lines:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if !strings.Contains(out, "Scripts: 3 of 7 do a job swarm-dev now does. ") {
+	if !strings.Contains(out, "Scripts: 2 of 7 do a job swarm-dev now does. ") {
 		t.Errorf("the last line does not count the scripts: %s", out)
 	}
 	for _, p := range []string{filepath.Join(f.config, "CLAUDE.md"), filepath.Join(f.memory, "covered.md"), filepath.Join(f.memory, "needed.md")} {

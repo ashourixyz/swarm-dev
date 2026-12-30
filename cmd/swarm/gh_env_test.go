@@ -124,7 +124,7 @@ func ghEnvSharedPerm(t *testing.T, path string) fs.FileMode {
 }
 
 // If ghEnvShared stopped making a fresh HOME's .swarm, or made any level at the umask's 0755, or set an
-// existing .swarm's mode, which the make test cap's files share, a case goes red.
+// existing .swarm's mode, which also holds what an older make test left there, a case goes red.
 func TestGhEnvSharedMakesEachLevelPrivate(t *testing.T) {
 	ghEnvSharedMode022(t)
 	for _, swarmMode := range []fs.FileMode{0, 0o755} {

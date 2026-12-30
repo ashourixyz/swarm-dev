@@ -40,53 +40,6 @@ func parseEvents(data []byte) []event {
 	return out
 }
 
-// testRun is one ended run in scripts/test.sh's log, .swarm/test-runs.tsv.
-type testRun struct {
-	filter, branch string
-	seconds        float64
-	status         int
-}
-
-// The columns of a test-runs.tsv line that optimise reads, and how many a line has.
-const (
-	trStart, trSeconds, trFilter, trBranch, trStatus, trPID = 0, 2, 4, 5, 9, 10
-	trFields                                                = 11
-	trInterrupted                                           = 128 // a status from here up is a run a signal stopped
-)
-
-// parseTestRuns reads test-runs.tsv's end lines whose start is at or after since, less the
-// interrupted and torn ones, as flow's test_runs section does.
-func parseTestRuns(data []byte, since time.Time) []testRun {
-	var out []testRun
-	lines := strings.Split(string(data), "\n")
-	for i, line := range lines {
-		f := strings.Split(line, "\t")
-		if i == len(lines)-1 || len(f) != trFields || !digits(f[trSeconds]) || !digits(f[trStatus]) || !digits(f[trPID]) {
-			continue // the last piece has no newline (torn, or the empty tail), or a start line
-		}
-		at, err := time.Parse(time.RFC3339, f[trStart])
-		status, _ := strconv.Atoi(f[trStatus])
-		if err != nil || at.Before(since) || status >= trInterrupted {
-			continue
-		}
-		secs, _ := strconv.Atoi(f[trSeconds])
-		out = append(out, testRun{filter: f[trFilter], branch: f[trBranch], seconds: float64(secs), status: status}) // outcome-scan: ok test-runs.tsv's filter, not events.tsv's outcome
-	}
-	return out
-}
-
-func digits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
-}
-
 // UnionFile reports whether path is one of the append-only list files swarm.sh merge keeps both sides
 // of in a conflict. It asks internal/listfile, as merge's Union (internal/merge) does.
 func UnionFile(path string) bool {

@@ -50,10 +50,10 @@ The stall rule skips those lines, because none is a sign of life.
   A conductor start writes target `conduct`, with `on=<epic>`, and `swarm.sh conduct` writes its own `conduct` line too.
   The merge that follows a held review pass's review writes a line with target `merge` too; when that review failed, the merge does not run and writes none.
   The step's own `swarm.sh` command (`close`, `tell`, `finish`, `review`, `step-up`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
-- `go-cache-trim`: `make test` in swarm-dev's own repo writes one when Go's build cache was over `go_cache_gb`, or the disk nearly full ([reference-models.md § Settings](reference-models.md#settings)).
-  Its target is `-`, and its outcome is the line the run printed: the cache's size and folder, why it trimmed, and how much it freed or that nothing could go.
-  It goes to the events.tsv beside the run's `test-runs.tsv`, and its tail is `version=` alone, the one in the checkout's `.claude-plugin/plugin.json`.
-  A run that had no cause to trim, and a nested run, write none.
+- `go-cache-trim`: `swarm.sh tidy --yes` in swarm-dev's own repo writes one when Go's build cache was over `go_cache_gb`, or the disk nearly full ([reference-models.md § Settings](reference-models.md#settings)).
+  Its target is `-`, and its outcome is the line tidy printed: the cache's size and folder, why it trimmed, and how much it freed or that nothing could go.
+  Its tail is `version=` alone.
+  A tidy that had no cause to trim writes none, and nor does one stopped during the trim.
 - `hold`: `swarm.sh hold <slug> <why>`, a conductor's, writes one `hold` line, target the slug, outcome `ok (<why>)`.
   `hold --lead <slug> <why>` writes one with outcome `lead (<why>)`, and `hold --release <slug>` one with outcome `released`.
   A story is under the lead's hold while its last `lead` or `released` line is a `lead` one, so a conductor's `ok` line never lifts it.
@@ -386,7 +386,7 @@ no sign that an agent is alive.
 
 `swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] [--no-cache]` prints the project's
 numbers in sections, one per section in name order, each under a `## <name>` line:
-`ci_health`, `cost`, `epic_totals`, `features`, `gh_calls`, `holds`, `idle_slots`, `incidents`, `lead_queue`, `merge_ins`, `merges`, `model_fit`, `panes`, `predictions`, `review_loops`, `reviewers`, `run_times`, `start_failures`, `tell_refusals`, `test_runs`, `throughput` and `time_in_state`. Each section gets the window (`--since` and
+`ci_health`, `cost`, `epic_totals`, `features`, `gh_calls`, `holds`, `idle_slots`, `incidents`, `lead_queue`, `merge_ins`, `merges`, `model_fit`, `panes`, `predictions`, `review_loops`, `reviewers`, `run_times`, `start_failures`, `tell_refusals`, `throughput` and `time_in_state`. Each section gets the window (`--since` and
 `--until`, which must be real dates, and `--epic`), the log paths and the `outcomes` rows, and calls
 `gh` itself if it needs to. A new section is a new file, so adding one changes neither `flow` nor
 the others.
@@ -1098,55 +1098,6 @@ means little without it. Torn rows count nowhere: one
 cut short, a time that does not parse, seconds that are not digits, or a command other than those three. With no log it prints a line saying so, and with no row in
 the window another. `--epic` does not narrow it.
 
-The `test_runs` section shows how long local test runs take under load, so a test queue or a `JOBS`
-change can be decided from numbers. `scripts/test.sh` appends a line to the main checkout's
-`.swarm/test-runs.tsv` as each run starts and as it ends. It finds the file through `git rev-parse
---path-format=absolute --git-common-dir`, so every worktree's runs land in one file, and never
-through `SWARM_PROJECT`, which tests run without. A line holds the start and end times (UTC), the
-seconds taken, `JOBS`, the filter, the branch, the 1-minute load average and the CPUs, how many other
-runs were going, the exit status, and the run's PID. The filter is `all` when the files run are every
-`tests/*_test.sh`, else `TESTS`, else how many files (`1 files`), with ` shard i/N` after it for a
-`SHARD` run, which is no full run. Each line reads the load, CPUs and other runs at its own moment,
-and the start line leaves end, seconds and status empty, so a run that was killed still leaves its
-start. A run that ends on INT, HUP, TERM or PIPE writes its end line with status 130, 129, 143 or
-141. A run counts as going while its mark is there. The mark is a file in `.swarm/test-runs.d/`,
-named by the run's PID and holding its start line. test.sh writes it at the start and removes it at
-the end. A run killed with KILL writes no end line and leaves its mark behind. The next run that
-counts the runs going finds the mark's PID gone and writes the killed run's end line for it. That
-line has status 137, the killed run's start time, PID, `JOBS`, filter and branch, and `-` for the
-end time, seconds, load, CPUs and other runs, which nobody measured. The run renames the mark before
-it writes, so when two runs find the same mark only one writes the line. A mark that holds no start
-line is removed and gets no line. A run makes its mark empty before it builds its start line, so
-other runs starting at the same moment count it, and a run killed before it wrote its start line
-leaves an empty mark. An older test.sh leaves its marks empty too. A write that fails is skipped and never changes the run's exit
-status. A `TEST_RUNS_LOG` that is set names the file instead (empty logs nothing); test.sh sets it
-empty for its jobs, so a run a test starts itself logs nothing and is never counted as going.
-The section reads the full runs (`all`) whose start falls in the window, by local day, less those
-interrupted (a status of 128 or more) and torn lines (one cut short). Each end line pairs with its start line (the same start time and PID), and a run's at_once
-is the larger of the two lines' other runs, plus the run itself. It prints TSV `at_once runs
-median_s p90_s median_load`: the runs by at_once (1, 2, 3-4 and 5+), each with its median and p90
-(nearest rank) seconds and the median load at the start (`-` with no run). After a blank line, TSV
-`start seconds branch at_once status` lists the 5 slowest. These two blocks are the baseline for
-full runs. After another blank line, TSV `builder_runs median_s p90_s` counts the runs on `story/*`
-branches whose start falls in the window, of any filter. A `TESTS` run, an `N files` run and a full
-run count; a shard run, an interrupted run and a torn line (one cut short) do not. It gives the count
-and the median and p90 (nearest rank) seconds, `-` with none. With no log, as in a project with no
-`scripts/test.sh`, it prints none of these blocks. With no full run in the window, a line that says so takes the
-place of the first two blocks. Last, with or without the log, TSV `timeouts` counts the test files
-that ran past `TEST_FILE_TIMEOUT`: the `reap` lines `make test` writes to `events.tsv` (outcome
-`TIMEOUT after <n>s`) whose local day falls in the window. It skips `codex-review`'s `reap` lines.
-The count covers the whole window and is not divided per build, so to compare it with a per-release
-bar, run it over one release's window. A 0 means `make test` wrote no `reap` line in the window:
-either no file timed out, or the timeouts went unlogged, as in a nested run, which writes none, or a
-run that could not write `events.tsv`.
-`--epic` does not narrow it.
-
-Under a cap in `~/.swarm/test-cap`, each run that takes a slot appends a line to `.swarm/test-waits.tsv`, beside `test-runs.tsv`.
-The line holds when the run took its slot (UTC), the seconds it waited, the cap, the branch and the run's PID.
-Those seconds are the wait for a slot alone: in swarm-dev's own repo, a run of `make test` that `max_load` held first leaves the seconds of that hold out.
-A run with no runs log, such as a nested run, writes none, and a write that fails is skipped.
-`swarm.sh optimise` reads it for its `test cap` finding; `flow` does not.
-
 ## The outer loop
 
 Each finding that review fixed is logged with
@@ -1310,7 +1261,6 @@ The project's numbers, a section each:
 - `run_times` (per command, how many `status` and `next` runs, their median and p90 seconds and the share over 60 seconds, from `.swarm/run-times.tsv`, then a by-load block with each command's runs and median per load band)
 - `start_failures` (per day, the review agents that did not start, how many of them an ok start of the same story followed within 10 minutes and how many it did not, then each one not restarted; then per day the starts tried once more in a fresh pane and how many that saved)
 - `tell_refusals` (tells and refused tells per pane kind, agent or other, and the state each refusal read, then the `could not reach` refusals per target)
-- `test_runs` (local `scripts/test.sh` full runs by how many ran at once, the larger of the count at the start and at the end, with the median and p90 seconds and the median load at the start, and the 5 slowest; then builders' runs on `story/*` branches of every filter, with their median and p90 seconds; from `.swarm/test-runs.tsv`; then `timeouts`, the test files `make test` stopped past `TEST_FILE_TIMEOUT` in the window, from its `reap` lines in `.swarm/events.tsv`)
 - `throughput` (builders at once, stories per chain, review wait and stacked starts, per epic)
 - `time_in_state` (hours per epic in each state: held ready before a build, building, CI, review wait, fixing and merge wait, with each one's share, largest first, then the median and p90 minutes from a story going ready to its build starting, and from a PR going green, or opening if later, to its next review round starting, and the median and p90 minutes of the review wait phase)
 

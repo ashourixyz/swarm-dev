@@ -976,7 +976,7 @@ You supervise, so each job the user or the board brings goes to one path, and on
 - A one-off change to the repo is a one-off story, written with `swarm.sh board-pr`, that carries `fix: true` or links its GitHub issue in its body: `board-pr open` takes those two forms with no warning, and no `/plan-epic` run is needed.
 - An investigation goes to an agent started with `swarm.sh agent`, as below.
 - A light measurement goes the same way. One that puts load on the machine, such as timing whole test suites, runs on another machine, as `rules.md` says.
-- A machine setting outside any repo, such as `~/.swarm/test-cap`, stays with you. The user's own settings files stay the user's.
+- A machine setting outside any repo stays with you. The user's own settings files stay the user's.
 - Several requests from the user at once each go through this rule on their own, so none waits for you to finish another.
 
 For an investigation or a light measurement, write the brief to `.swarm/briefs/<tab>/<name>.md` and run:
@@ -1131,7 +1131,7 @@ More rules for the lead:
   waits on. Do not use
   `swarm.sh wait --stall` as a check: it blocks, nudges and resumes the agent, and can step a build up.
 - Make the routine calls yourself, without asking the user first.
-  These are routine: restart a dead or stuck agent (as the restart rule above says), start review agents and conductors, nudge and resume agents, open finish and board PRs for stale story files, re-scope held stories, and throttle or restore load (the test cap, build holds).
+  These are routine: restart a dead or stuck agent (as the restart rule above says), start review agents and conductors, nudge and resume agents, open finish and board PRs for stale story files, re-scope held stories, and throttle or restore load (build holds).
   Log each one as it happens, as a `lead-hand` line in the form above.
   Ask the user only for what is theirs: a merge `swarm.sh merge` holds for a protected path or dropped lines, a `kind: lead` story's **You:** steps, anything that spends money or touches credentials, and a change to their own settings files (`~/.claude/settings.json`, `~/.codex/config.toml`).
 - A quiet board is not a reason to stop and ask.

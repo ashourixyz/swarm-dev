@@ -17,14 +17,11 @@ const (
 	KindCI       = "ci"
 	KindClash    = "clashes"
 	KindHold     = "holds"
-	KindLocal    = "local tests"
 	KindSettings = "settings"
-	KindTestCap  = "test cap"
 	KindTidy     = "tidy"
 )
 
-// WindowDays is how far back optimise reads the swarm's own records (holds and test runs), as flow's
-// default window.
+// WindowDays is how far back optimise reads the swarm's own records (holds), as flow's default window.
 const WindowDays = 30
 
 // Blocking is the cost of a finding that stops work outright, such as a required check the merge queue
@@ -44,12 +41,7 @@ type Finding struct {
 // Input is everything the rules read: the records and gh's answers, read by cmd/swarm.
 type Input struct {
 	Now      time.Time
-	Events   []byte // .swarm/events.tsv
-	TestRuns []byte // .swarm/test-runs.tsv
-	// TestWaits is .swarm/test-waits.tsv: how long each make test run waited for a slot under the cap.
-	TestWaits []byte
-	// TestCap is ~/.swarm/test-cap as it stands.
-	TestCap  TestCap
+	Events   []byte            // .swarm/events.tsv
 	Settings map[string]string // the project's settings, as swarm.sh config shows them
 	CI       CI
 	// RootFiles is the names of the files in the project's root, which tell a bare file name in a hold
@@ -73,7 +65,6 @@ type Input struct {
 func Findings(in Input) []Finding {
 	since := in.Now.Add(-WindowDays * 24 * time.Hour)
 	ev := parseEvents(in.Events)
-	runs := parseTestRuns(in.TestRuns, since)
 	var out []Finding
 	out = append(out, ciFindings(in.CI)...)
 	roots := map[string]bool{}
@@ -82,10 +73,8 @@ func Findings(in Input) []Finding {
 	}
 	out = append(out, clashFindings(ev, since, roots)...)
 	out = append(out, holdFindings(ev, since, in.LastCommits)...)
-	out = append(out, localFindings(runs, in.CI)...)
-	out = append(out, settingFindings(in.Settings, runs, in.CI)...)
+	out = append(out, settingFindings(in.Settings, in.CI)...)
 	out = append(out, stackFindings(in.Settings, ev, since)...)
-	out = append(out, testCapFindings(in.TestCap, in.TestWaits, in.TestRuns, in.Now)...)
 	out = append(out, tidyMinutesFinding(in.Settings["tidy_minutes"], ev, in.Now)...)
 	out = append(out, tidyFindings(ev, in)...)
 	out = append(out, notesFindings(in.Notes)...)
@@ -174,13 +163,4 @@ func median(xs []float64) float64 {
 		return xs[n/2]
 	}
 	return (xs[n/2-1] + xs[n/2]) / 2
-}
-
-// p90 is the 90th percentile of xs by nearest rank, which it sorts; 0 for none.
-func p90(xs []float64) float64 {
-	if len(xs) == 0 {
-		return 0
-	}
-	sort.Float64s(xs)
-	return xs[int(math.Ceil(0.9*float64(len(xs))))-1]
 }

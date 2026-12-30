@@ -21,7 +21,7 @@ type Job struct {
 }
 
 // Jobs is the known jobs, one row each, in the order a script is matched against them. Each set of
-// words holds two, one of them a word of swarm-dev's own (board, swarm, PR, review, test, lead), so a
+// words holds two, one of them a word of swarm-dev's own (board, swarm, PR, review, lead), so a
 // script for some other job, such as benchmark-api.sh or unlock-keychain.sh, gets no suggestion.
 var Jobs = []Job{
 	{Name: "lock steward", Covered: "board-lock-stale (v0.41.0): a board lock whose writer died is broken at the next take, and swarm.sh unblock stops after 3 minutes",
@@ -30,8 +30,6 @@ var Jobs = []Job{
 		words: [][]string{{"whole", "run"}, {"drive", "loop"}, {"drive", "tick"}, {"lead", "loop"}, {"swarm", "loop"}}},
 	{Name: "queue lister", Covered: "swarm.sh next and swarm.sh status, with their unmerged:, queued: and stuck: lines",
 		words: [][]string{{"pr", "queue"}, {"review", "queue"}, {"swarm", "queue"}, {"unmerged", "pr"}, {"stuck", "pr"}}},
-	{Name: "timing script", Covered: "swarm.sh optimise, which suggests a test cap and stack_on_clash from measured waits",
-		words: [][]string{{"test", "timing"}, {"time", "test"}, {"slow", "test"}, {"test", "wait"}, {"test", "cap"}}},
 }
 
 // MatchJob is the first of Jobs that a script named name, whose first comment is comment, does: one
