@@ -180,8 +180,8 @@ internal/prompt/** cmd/swarm/prompt_reads*.go cmd/swarm/deliver_prompt*.go inter
 # (cmd/swarm/restart.go, in process) run it, which restart_test.sh drives through swarm.sh.
 internal/rung/late*.go	tests/restart_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # whether an agent is a builder (internal/waitagent's IsBuilder, the _is-builder entry): wait_agent's goal and nudge runs reach it,
-# which epic_wait_test.sh and cmd/swarm/moved_wait_test.go drive. It comes before the internal/waitagent row.
-internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/epic_wait_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# which cmd/swarm/moved_wait_test.go drives, and wait --lead's reads, which wait_lead_test.sh does. It comes before the internal/waitagent row.
+internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/wait_lead_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait's Go: the wait entry and _wait-conductor (cmd/swarm/wait.go, wait_env.go) over internal/waitagent's forms
 # and its waits on an agent and on a conductor. The tests that drive swarm.sh wait in each form and on each
 # signal, and the Go row's tests as its floor. It comes
@@ -533,9 +533,9 @@ internal/sections/run.go internal/sections/run_test.go	tests/retro_test.sh tests
 # by a glob, so no test names it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/sections/** cmd/swarm/section*.go bin/sections/**	tests/flow_sections_test.sh tests/retro_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wake_action_floor's hold (wake_delay.go's wakeDelayFor, which the watch entry runs): cmd/swarm/moved_tell_test.go drives the conductor's watch through it,
-# and watch_test.sh the watch.
+# and wait_stall_test.sh's waits read the floor.
 # The Go row's tests are its floor, since a path takes this row and not that one.
-cmd/swarm/wake_delay*.go	tests/watch_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/wake_delay*.go	tests/wait_stall_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # tidy's pick of the panes to close and its _tidy-panes entry: agent_state_test.sh runs tidy --yes through
 # it. The Go row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/tidy_panes*.go	tests/herdr_big_lists_test.sh tests/agent_state_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -1187,14 +1187,13 @@ cmd/swarm/lead_cmd.go cmd/swarm/lead_cmd_test.go	tests/lead_cmd_test.sh tests/ev
 # command_names_test.sh greps them for a bare /swarm. removed_test.sh greps every .go file under cmd/ and
 # internal/ for a removed name. events_fixture_test.sh's redact.py takes its allowed words from the Go source.
 # next's parallel reads and the report cache: internal/report's reads and the binary's _report-reads
-# entry, which next's prefetch and its reads run (next_queued.go); report_deadline_test.sh cuts them
-# through next, and cmd/swarm/moved_watch_next_test.go drives them side by side. The Go row's tests are its floor.
-internal/report/reads*.go cmd/swarm/report_reads*.go	tests/report_deadline_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# entry, which next's prefetch and its reads run (next_queued.go); repo_name_cache_test.sh drives them
+# through next, and cmd/swarm/moved_watch_next_test.go side by side. The Go row's tests are its floor.
+internal/report/reads*.go cmd/swarm/report_reads*.go	tests/repo_name_cache_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A read next's deadline cuts still lands in the report cache: internal/reportcache's rules and the
 # binary's _report-read entry, whose detached copy bridge.go starts; repo_name_cache_test.sh reads
-# origins through it, report_deadline_test.sh cuts next's reads, and cmd/swarm/moved_watch_next_test.go finds a cut
-# read's answer kept.
-internal/reportcache/*.go cmd/swarm/report_read.go cmd/swarm/report_read_test.go	tests/repo_name_cache_test.sh tests/report_deadline_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# origins through it, and cmd/swarm/moved_watch_next_test.go finds a cut read's answer kept.
+internal/reportcache/*.go cmd/swarm/report_read.go cmd/swarm/report_read_test.go	tests/repo_name_cache_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The herdr adapter's pane, workspace and tab lists (lists.go), which where, swarms and status read: their Go tests,
 # which go-checks runs, drive each through a stub herdr, and where_test.sh, swarms_test.sh and the status tests drive
 # the three commands. The Go row's tests are its floor, since a path takes this row and not that one.
