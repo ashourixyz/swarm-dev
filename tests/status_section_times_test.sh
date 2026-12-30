@@ -2,7 +2,7 @@
 # status_section_times_test.sh — with SWARM_REPORT_TIMES=1, `swarm.sh status` writes one
 # `time: <section> <s.mmm>` line per section to stderr (internal/status's mark), in the order
 # no-agent, agents, stacked, waiting, next, idle, then total. Unset, or set to 0, it writes none, and
-# its stdout is byte-identical to the timed run's. The board is status_time_limit_test.sh's, run outside
+# its stdout is byte-identical to the timed run's. The board is as in status_section_budget_test.sh, run outside
 # herdr: child is stacked on p, which moved, and the gh stub answers pr list with an open PR, so the
 # Stacked section reads it. With that stub sleeping 1 s on pr list (internal/stacked's read, the only one
 # status makes), the stacked line reads at least 1.000 and total at least as much.

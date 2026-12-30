@@ -35,7 +35,7 @@ export SWARM_LEAD_DRIVE=off
 export SWARM_REPORT_CACHE_SECONDS=0
 # The GitHub budget check of flow, outcomes, dataset, optimise and retro is off
 # (cmd/swarm/report_budget.go), so no test makes the rate_limit call against its gh stub or meets a
-# refusal; tests/flow_test.sh turns it back on for its refusal case. No agent gets it, which
+# refusal; cmd/swarm/report_budget_test.go holds the refusals. No agent gets it, which
 # tests/env_allowlist_test.sh checks.
 export SWARMDEV_REPORT_BUDGET=off
 # The CI gate's workflow-file cache is off: set empty, which bin/swarm.sh keeps, where unset it would

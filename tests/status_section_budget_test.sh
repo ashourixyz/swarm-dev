@@ -3,7 +3,7 @@
 # only before the report deadline (internal/status's due). A section due at or past it is not run:
 # its heading reads `<section>: skipped (over N s)` with no rows under it, and the last line names it
 # after the reads already cut. A section that started in time runs to its end, so the report takes at
-# most the deadline plus that section. The board is status_time_limit_test.sh's: child is stacked on p,
+# most the deadline plus that section. The board is status_section_times_test.sh's: child is stacked on p,
 # which moved, and p waits on your merge, so with fast stubs every section has rows. The gh stub logs
 # each call to $ROOT/gh-calls and answers pr list (stacked_child's read, the only gh call status makes
 # here) with an open PR, after sleeping $PR_LIST_SLEEP. herdr lists one agent in this project's pane w:1;
@@ -28,7 +28,7 @@ SECTION_SLEEP=3  # the one slow section's read
 BOUND=5          # seconds the report may take with that section: the 1 s deadline, the section, slack
 
 # cap <seconds> <command>... — the command in a process group of its own, the group KILLed after <seconds>
-# with exit 142 (perl's alarm), else the command's own status, as status_time_limit_test.sh's cap: a
+# with exit 142 (perl's alarm), else the command's own status: a
 # status that ignores the deadline fails a check rather than the file's time limit. The KILL names the
 # group, so the stubs' sleeps go with it. A HUP, INT or TERM to cap (make test stopping the file) KILLs
 # the group too, exiting 128+N: in a group of its own, status would run on after the temp root is gone.
