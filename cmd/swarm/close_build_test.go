@@ -117,7 +117,7 @@ func TestClearBuildClearsAMergedStory(t *testing.T) {
 	src, wt := f.repos+"/alpha", f.repos+"/alpha-wt/s"
 	f.mkdir(wt)
 	if code := f.clear("s", "the PR of s merged", "[]"); code != 0 {
-		t.Fatalf("_clear-build exited %d, stderr %q; want 0", code, f.err.String())
+		t.Fatalf("runClearBuild exited %d, stderr %q; want 0", code, f.err.String())
 	}
 	want := strings.Join([]string{
 		"-C " + src + " worktree remove --force " + wt,
@@ -156,7 +156,7 @@ func TestClearBuildResolvesAGoneStoryThroughFMGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if code := f.clear("s", "the PR of s closed unmerged", "[]"); code != 0 {
-		t.Fatalf("_clear-build exited %d, stderr %q; want 0", code, f.err.String())
+		t.Fatalf("runClearBuild exited %d, stderr %q; want 0", code, f.err.String())
 	}
 	src := f.repos + "/alpha"
 	got := f.log(f.bin + "/git.log")
@@ -175,7 +175,7 @@ func TestClearBuildRepoNotFoundClearsNothing(t *testing.T) {
 	f := closeBuildTestSetup(t)
 	f.story("status: review\nrepo: beta\n")
 	if code := f.clear("s", "the PR of s merged", "[]"); code != 0 {
-		t.Fatalf("_clear-build exited %d; want 0, as clear_build returned 0", code)
+		t.Fatalf("runClearBuild exited %d; want 0, as clear_build returned 0", code)
 	}
 	if got, want := f.err.String(), "swarm: s: no repo at "+f.repos+"/beta; nothing cleared\n"; got != want {
 		t.Errorf("stderr %q; want %q", got, want)
@@ -194,7 +194,7 @@ func TestClearBuildUnreadRepoClearsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if code := f.clear("s", "the PR of s merged", "[]"); code != 0 {
-		t.Fatalf("_clear-build exited %d; want 0", code)
+		t.Fatalf("runClearBuild exited %d; want 0", code)
 	}
 	want := "swarm: s: the repo: of " + f.proj + "/docs/stories/s.md could not be read ("
 	if got := f.err.String(); !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "); nothing cleared\n") {
@@ -205,11 +205,11 @@ func TestClearBuildUnreadRepoClearsNothing(t *testing.T) {
 	}
 }
 
-// If _clear-build takes a number of arguments other than three, this goes red.
+// If runClearBuild takes a number of arguments other than three, this goes red.
 func TestClearBuildTakesThreeArguments(t *testing.T) {
 	f := closeBuildTestSetup(t)
 	if code := f.clear("s", "why"); code != exitUsage {
-		t.Errorf("_clear-build s why exited %d; want %d", code, exitUsage)
+		t.Errorf("runClearBuild s why exited %d; want %d", code, exitUsage)
 	}
 	if got := f.log(f.bin + "/git.log"); got != "" {
 		t.Errorf("git calls %q; want none", got)

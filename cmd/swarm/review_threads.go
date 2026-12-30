@@ -6,12 +6,9 @@ package main
 //	_review-threads <PR URL>                          the PR's open review-bot threads, one line each
 //	_review-threads --resolve <PR URL> <id> <file>    reply with the file on one of them, and resolve it
 //	_bot-review <PR URL> <head>                       wait for a bot's review of <head>, codex_minutes at most
-//	_review-gate bot <PR URL> <head> <swarm.sh> <codex off for> <codex off>
-//	_review-gate threads <PR URL> <swarm.sh>          the review brief's text for its last gates
 //
 // A review agent runs the first three, as its brief (internal/brief's ReviewBrief, which prints the
-// gates' text in process) says; the lead may run the first. Each reads bot_logins from the frame. Nothing
-// runs _review-gate since the brief moved to Go; it stays for the lead, to print a gate's text by hand.
+// gates' text in process) says; the lead may run the first. Each reads bot_logins from the frame.
 
 import (
 	"errors"
@@ -30,10 +27,7 @@ import (
 const (
 	reviewThreadsName    = "_review-threads"
 	reviewThreadsBotName = "_bot-review"
-	reviewThreadsGate    = "_review-gate"
 	reviewThreadsResolve = "--resolve"
-	reviewThreadsGateBot = "bot"
-	reviewThreadsGateOne = "threads"
 )
 
 // The settings the entries read.
@@ -54,14 +48,11 @@ const (
 	reviewThreadsReadArgs    = 1
 	reviewThreadsResolveArgs = 4
 	reviewThreadsBotArgs     = 2
-	reviewThreadsGateBotArgs = 6
-	reviewThreadsGateOneArgs = 3
 )
 
 func init() {
 	register(reviewThreadsName, entry{needsFrame: true, run: func(c *call) int { return reviewThreads(c, gh.Host{}) }})
 	register(reviewThreadsBotName, entry{needsFrame: true, run: func(c *call) int { return reviewThreadsBot(c, gh.Host{}) }})
-	register(reviewThreadsGate, entry{needsFrame: true, run: reviewThreadsGates})
 }
 
 // reviewThreadsReader is the threads reader for c: gh on host, the bot_logins setting's logins.
@@ -149,28 +140,6 @@ func reviewThreadsBot(c *call, host iface.CodeHost) int {
 	reviewThreadsSay(c, line)
 	if done == review.BotUnread {
 		return reviewThreadsOpen
-	}
-	return 0
-}
-
-// reviewThreadsGates is the _review-gate entry: `bot <PR URL> <head> <swarm.sh> <codex off for> <codex
-// off>` prints review.BotGate's text for codex_minutes, and `threads <PR URL> <swarm.sh>`
-// review.ThreadsGate's, each then a newline, and exits 0.
-func reviewThreadsGates(c *call) int {
-	usage := reviewThreadsGate + " takes bot <PR URL> <head> <swarm.sh> <codex off for> <codex off>, or threads <PR URL> <swarm.sh>, and was given " +
-		strconv.Quote(strings.Join(c.args, " "))
-	switch {
-	case len(c.args) == reviewThreadsGateBotArgs && c.args[0] == reviewThreadsGateBot && reviewThreadsURL(c.args[1]):
-		mins, err := strconv.Atoi(c.frame.setting(reviewThreadsMinutesKey))
-		if err != nil {
-			return c.die(exitUsage, reviewThreadsGate+": codex_minutes is not a whole number: "+strconv.Quote(c.frame.setting(reviewThreadsMinutesKey)))
-		}
-		g := review.BotGate{URL: c.args[1], Head: c.args[2], Swarm: c.args[3], OffFor: c.args[4], Off: c.args[5], Minutes: mins} // outcome-scan: ok the entry's own arguments, not events.tsv's
-		reviewThreadsSay(c, g.Text())
-	case len(c.args) == reviewThreadsGateOneArgs && c.args[0] == reviewThreadsGateOne && reviewThreadsURL(c.args[1]):
-		reviewThreadsSay(c, review.ThreadsGate(c.args[1], c.args[2]))
-	default:
-		return c.die(exitUsage, usage)
 	}
 	return 0
 }
