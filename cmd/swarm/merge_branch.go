@@ -15,6 +15,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/fixmain"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/release"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
@@ -150,13 +151,17 @@ func (m *mergeRun) look(ctx context.Context, read bool) string {
 	return m.wait.WaiterCheck(ctx, merge.WaiterPR{Repo: m.a.Repo, N: n, Pid: m.pid}, since, read)
 }
 
-// redBase is red_base on the PR's repo and base, for a story PR (RedBase): its refusal, or "". Each read
-// runs as the _net-read entry runs it (NetRead over netReadTry) under ctx, its naps scaled; one whose
-// nap cannot be scaled exits 1 with that error on stderr, as the entry's die did.
+// redBase is red_base on the PR's repo and base, for a story PR (RedBase): its refusal, or "".
 func (m *mergeRun) redBase(ctx context.Context) string {
-	c := m.c
-	in := merge.RedBaseIn{Repo: m.a.Repo, Base: m.pr.Base, Target: m.target, Item: m.item, Board: c.frame.board,
-		Events: c.frame.eventsLog, Key: fixmain.MainKey(m.a.Repo, m.pr.Base)}
+	return mergeBranchRedBase(ctx, m.c, netReadHost, merge.RedBaseIn{Repo: m.a.Repo, Base: m.pr.Base, Target: m.target, Item: m.item})
+}
+
+// mergeBranchRedBase is RedBase on in's repo, base and story over c's board and events.tsv, which it
+// fills in; watch's base-green line asks it too (watch.go's baseShut). Each read runs as the _net-read
+// entry runs it (NetRead over netReadTry), through host under ctx, its naps scaled; one whose nap cannot
+// be scaled exits 1 with that error on stderr, as the entry's die did.
+func mergeBranchRedBase(ctx context.Context, c *call, host iface.CodeHost, in merge.RedBaseIn) string {
+	in.Board, in.Events, in.Key = c.frame.board, c.frame.eventsLog, fixmain.MainKey(in.Repo, in.Base)
 	return merge.RedBase(in, merge.RedBaseReads{
 		KeyReds: fixReadsLog(c).KeyReds,
 		IsFile: func(path string) bool {
@@ -165,7 +170,7 @@ func (m *mergeRun) redBase(ctx context.Context) string {
 		},
 		Read: func(o merge.NetReadOpts, form string, args ...string) merge.NetTry {
 			o.Nap = clock.Nap
-			got, err := merge.NetRead(ctx, o, netReadTry(c, netReadHost, form, args))
+			got, err := merge.NetRead(ctx, o, netReadTry(c, host, form, args))
 			if err != nil {
 				return merge.NetTry{Stderr: "_net-read: " + err.Error() + "\n", Code: 1}
 			}

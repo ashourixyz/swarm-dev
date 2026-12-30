@@ -2,7 +2,7 @@ package main
 
 // net_read.go is the _net-read entry, which bash's net_read (bin/lib/merge.sh) ran in one binary_run
 // line: internal/merge's NetRead over one try of gh or ci_gate (netReadTry). Merge's red base step
-// (merge_branch.go's redBase) reads through netReadTry in process.
+// (merge_branch.go's mergeBranchRedBase) reads through netReadTry in process, and so does watch's base-green line.
 
 import (
 	"bytes"

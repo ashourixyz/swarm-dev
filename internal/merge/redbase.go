@@ -39,6 +39,26 @@ var redBaseFix = regexp.MustCompile(`^` + redBaseFixPrefix + `([0-9a-f]{7})$`)
 // redBaseCheck is one red check as red_names_only leaves it: its name, then its conclusion.
 var redBaseCheck = regexp.MustCompile(`^(.*) \((` + redBaseConclusions + `)\)$`)
 
+// redBaseShut and redBaseRed match the start of RedBase's two refusals for a base that is closed, not one
+// that cannot be read: redBaseOpen's, its base and repo the matches, and redBaseCI's red head, its base.
+var (
+	redBaseShut = regexp.MustCompile(`^` + redBaseFixPrefix + `[0-9a-f]{7}(?: and ` + redBaseFixPrefix + `[0-9a-f]{7})* is open, as (\S+) of (\S+) went red: `)
+	redBaseRed  = regexp.MustCompile(`^(\S+) is red at [0-9a-f]{7}: `)
+)
+
+// RedBaseRefused reads why, the outcome of a merge line in events.tsv, back: the base, and ok, when it is
+// RedBase's refusal for a red head or an open fix-main story. repo is the base's, "" for a red head's,
+// whose line names none. A refusal for a read that failed is not ok: that merge can run again at once.
+func RedBaseRefused(why string) (base, repo string, ok bool) {
+	if m := redBaseShut.FindStringSubmatch(why); m != nil {
+		return m[1], m[2], true
+	}
+	if m := redBaseRed.FindStringSubmatch(why); m != nil {
+		return m[1], "", true
+	}
+	return "", "", false
+}
+
 // RedBaseIn is the PR red_base judges: its repo and base, its slug (Target), its item in review's file
 // ("" for none), the board's path, events.tsv's path, and Key, MainKey's key for the repo and base.
 type RedBaseIn struct {
