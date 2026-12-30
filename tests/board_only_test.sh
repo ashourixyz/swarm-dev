@@ -3,8 +3,8 @@
 # (not a board README), fast-path for a version-only plugin.json bump on main's latest, green commit,
 # and the full suite for anything else, a change to the gate's own files included. Only the PR's own
 # changes count: when origin/main is a later main than the event's base, merged into the branch or under
-# GitHub's merge commit, main's changes are not the PR's. Then the four
-# workflows that run the gate (ci.yml, go.yml, macos.yml, speed.yml): the six gated jobs
+# GitHub's merge commit, main's changes are not the PR's. Then the three
+# workflows that run the gate (ci.yml, go.yml, macos.yml): the six gated jobs
 # are the only ones that run it or read checks and statuses, each one's checkout fetches the base, Go is
 # set up once, before the gate, every step after the gate runs only when the gate says no (a conjunct,
 # never under ||), the six gate steps run the same commands, shellcheck covers the script (by name or
@@ -279,7 +279,6 @@ GATED = {
     "ci.yml": ("shellcheck", "test-shard", "plugin-validate"),
     "go.yml": ("go-checks-main", "go-checks-shard"),
     "macos.yml": ("macos-shard",),
-    "speed.yml": ("speed-shard",),
 }
 GATE_RUN = 'git show "${BASE_SHA}:scripts/board-only.sh"'
 

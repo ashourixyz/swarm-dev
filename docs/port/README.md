@@ -128,4 +128,4 @@ An `init` in that file adds the entry to the table with `register`, so a port ed
 `register` panics on a name the table already holds.
 The Go must pass `internal/layers`' checks, and `go test -v ./internal/layers/` prints their rules.
 The story lists every `tests/` file the PR changes in its touches before the build, since the patch gate reads them at the PR's base.
-The PR body carries the Python-to-Go map, the mutation table repeated on the Go and the speed row.
+The PR body carries the Python-to-Go map and the mutation table repeated on the Go.
