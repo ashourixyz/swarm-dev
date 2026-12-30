@@ -3,7 +3,7 @@
 # requeues the same head once (queue_flake in bin/lib/merge.sh, the binary's _ci-gate requeue), and a
 # second dequeue, or a failing file the PR changes, stops as a dequeue always has. A board-only PR is
 # requeued though its head ran no test, and a code PR whose head did not run the file is not. On
-# merge_fixture.sh, as merge_queue_test.sh is.
+# merge_fixture.sh, as merge_test.sh is.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

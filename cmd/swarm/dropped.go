@@ -22,7 +22,7 @@ const droppedCrash = 1
 var droppedBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
 
 func init() {
-	// The check alone, with its own arguments: tests/dropped_lines_test.sh drives it so. The dropped-lines
+	// The check alone, with its own arguments: TestMovedMergeBaseDroppedLines drives it so. The dropped-lines
 	// command (dropped_cmd.go) runs the check in-process.
 	register("_dropped-lines", entry{needsFrame: true, run: func(c *call) int {
 		return droppedLines(c, merge.DroppedDeps{Repo: git.Repo{}, Host: gh.Host{}, Parents: stackparents.Parents})

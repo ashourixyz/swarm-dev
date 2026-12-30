@@ -165,9 +165,9 @@ func TestCovers(t *testing.T) {
 	}
 }
 
-// TestOnBoard holds OnBoard to the Python ci_gate's on_board on tests/merge_base_moved_test.sh's paths, over
-// board_paths for a board at the root and for one in a folder named notes*: the paths that test's sh_on
-// case held bash's on_board_paths to, before merge's port took it out.
+// TestOnBoard holds OnBoard to what the Python ci_gate's on_board gave, over board_paths for a board at
+// the root and for one in a folder named notes*. cmd/swarm's TestMovedMergeBaseMerge merges over a base
+// that gained the same paths.
 func TestOnBoard(t *testing.T) {
 	root := []string{"stories/", "epics/", "hld/", "Board.base", ".obsidian/", "retros/*.md"}
 	notes := []string{"notes*/stories/", "notes*/epics/", "notes*/hld/", "notes*/Board.base", "notes*/.obsidian/", "notes*/retros/*.md"}
