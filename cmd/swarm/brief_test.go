@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -29,8 +30,9 @@ func briefProject(t *testing.T, touches string) (proj string, env []string) {
 }
 
 // _brief <slug> <src> <base> prints the story's brief on stdout from the frame's settings, with
-// ProjectRules' warning on stderr, exits 0 and writes nothing. If the entry drops an argument, a
-// setting or the warning, this goes red.
+// ProjectRules' warning on stderr, exits 0 and writes nothing. A story git tracks on a board at the
+// repo's root is named, and deleted, by its path from there. If the entry drops an argument, a setting,
+// the board's path or the warning, this goes red.
 func TestBriefEntry(t *testing.T) {
 	proj, env := briefProject(t, "x.sh")
 	got := runFixture(t, env, "", "_brief", "s1", proj, "dev")
@@ -44,6 +46,17 @@ func TestBriefEntry(t *testing.T) {
 	if got.code != 0 || !strings.HasPrefix(got.stdout, start) || got.stderr != missing || len(got.writes) != 0 {
 		t.Errorf("_brief: code %d, stdout starts %q, stderr %q, writes %v; want 0, %q, %q, none",
 			got.code, strings.SplitN(got.stdout, "\n", 2)[0], got.stderr, got.writes, start, missing)
+	}
+
+	root := proj + "/docs" // the repo and the board are one folder, as board_dir = . makes them
+	for _, args := range [][]string{{"init", "-q"}, {"add", "stories/s1.md"}} {
+		if out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %q: %v: %s", args, err, out)
+		}
+	}
+	got = runFixture(t, append(env, "SWARMDEV_PROJECT="+root, "SWARMDEV_BOARD_REL=", "SWARMDEV_BOARD_IN_REPO=1"), "", "_brief", "s1", root, "main")
+	if want := "Delete stories/s1.md in your PR, and nothing else under stories/."; !strings.Contains(got.stdout, want) {
+		t.Errorf("the brief of a board at the root lacks %q:\n%s", want, got.stdout)
 	}
 }
 
