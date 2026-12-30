@@ -168,3 +168,92 @@ func TestRestoreRunEnds(t *testing.T) {
 		})
 	}
 }
+
+// restoreRunTestCall runs _restore with args over the real store in a pane of claude's, and gives its exit
+// code and its stderr.
+func restoreRunTestCall(claude *restoreRunTestClaude, args ...string) (int, string) {
+	var errOut bytes.Buffer
+	c := &call{args: args, stdout: &bytes.Buffer{}, stderr: &errOut, store: store.Files{}}
+	return restoreRun(c, claude, []string{"HOME=/h"}), errOut.String()
+}
+
+// If _restore ran another program than claude, went on with no data file or a bad one, or followed a
+// symlink where the ZDOTDIR should be, a restored pane would start what nobody stored, or empty a folder
+// of the user's: this goes red. A symlink inside the ZDOTDIR goes, and the folder it names is kept.
+func TestRestoreRunRefuses(t *testing.T) {
+	dir := t.TempDir()
+	at := func(name string) string { return filepath.Join(dir, name) }
+	nextTestWrite(t, at("elsewhere/f"), "kept\n")
+	nextTestWrite(t, at("bad"), `{"zdotdir": "/x"}`)
+	data := func(zdotdir string) string {
+		text, err := agentenv.EncodeRestore(agentenv.RestoreData{Keep: []string{"HOME"}, Prefixes: []string{"LC_"}, Pane: []string{"HERDR_PANE_ID"}, Zdotdir: zdotdir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		nextTestWrite(t, zdotdir+".restore", string(text))
+		return zdotdir + ".restore"
+	}
+	if err := os.Symlink(at("elsewhere"), at("link")); err != nil {
+		t.Fatal(err)
+	}
+	nextTestWrite(t, at("own/.zshrc"), "stray\n")
+	link, own := data(at("link")), data(at("own"))
+	for _, c := range []struct {
+		name string
+		args []string
+		code int
+		said string // stderr after "swarm: ", or its start when it ends in "..."
+	}{
+		{"a program that is not claude", []string{own, "sh", "-c", "true"}, exitUsage, restoreRunUsage + `: the program "sh" is not claude`},
+		{"a data file alone", []string{own}, exitUsage, restoreRunUsage + ", and was given 1 argument(s)"},
+		{"no arguments", nil, exitUsage, restoreRunUsage + ", and was given 0 argument(s)"},
+		{"a missing data file", []string{at("none"), "claude"}, 1, "open " + at("none") + ": ..."},
+		{"a data file with a key missing", []string{at("bad"), "claude"}, 1, at("bad") + ": restore data: gh_caller is missing"},
+		{"a ZDOTDIR that is a symlink", []string{link, "claude"}, 1, at("link") + " is not a folder of this user's, so the agent is not restored"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			claude := &restoreRunTestClaude{}
+			code, said := restoreRunTestCall(claude, c.args...)
+			start, open := strings.CutSuffix("swarm: "+c.said, "...")
+			if code != c.code || !strings.HasPrefix(said, start) || !open && said != start+"\n" || claude.starts != 0 {
+				t.Errorf("exit %d, stderr %q, %d claude started; want %d, %q, none", code, said, claude.starts, c.code, start)
+			}
+			if got := restoreRunTestNames(t, at("own")) + " " + restoreRunTestNames(t, at("elsewhere")); got != ".zshrc f" {
+				t.Errorf("the ZDOTDIR and the folder the symlink names hold %q, want .zshrc and f, as they were", got)
+			}
+		})
+	}
+	t.Run("a symlink inside the ZDOTDIR", func(t *testing.T) {
+		if err := os.Symlink(at("elsewhere"), at("own/link")); err != nil {
+			t.Fatal(err)
+		}
+		claude := &restoreRunTestClaude{}
+		if code, said := restoreRunTestCall(claude, own, "claude"); code != 0 || claude.starts != 1 {
+			t.Errorf("exit %d, stderr %q, %d claude started; want 0 and one", code, said, claude.starts)
+		}
+		if got := restoreRunTestNames(t, at("own")) + " " + restoreRunTestNames(t, at("elsewhere")); got != ".zprofile .zshenv f" {
+			t.Errorf("the ZDOTDIR and the folder the symlink names hold %q, want the two files and f", got)
+		}
+	})
+}
+
+// _restore as herdr runs it: the claude on the pane's PATH gets its arguments, the names the data file
+// keeps with the pane's values, and none of the pane's others, and its exit is _restore's. If the entry
+// handed restoreRun another environment or starter than the pane's, every restored agent would come back
+// wrong: this goes red.
+func TestRestoreRunEntry(t *testing.T) {
+	dir := t.TempDir()
+	text, err := agentenv.EncodeRestore(agentenv.RestoreData{Keep: []string{"PATH", "RESTORE_KEPT"}, Prefixes: []string{"LC_"},
+		Pane: []string{"HERDR_PANE_ID"}, Zdotdir: filepath.Join(dir, "s.zdotdir")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextTestWrite(t, dir+"/s.restore", string(text))
+	nextTestWrite(t, dir+"/bin/README", "")
+	writeExecutable(t, dir+"/bin/claude", "#!/bin/sh\necho \"$*|$RESTORE_KEPT|${RESTORE_LEAK-none}\"\nexit 7\n")
+	env := []string{"PATH=" + dir + "/bin:/usr/bin:/bin", "RESTORE_KEPT=pane value", "RESTORE_LEAK=leaked"}
+	code, out, errs := runMain(t, env, "", "_restore", dir+"/s.restore", "claude", "--resume", "s")
+	if want := "--resume s|pane value|none\n"; code != 7 || out != want || errs != "" {
+		t.Errorf("_restore: exit %d, stdout %q, stderr %q; want 7, %q and nothing", code, out, errs, want)
+	}
+}

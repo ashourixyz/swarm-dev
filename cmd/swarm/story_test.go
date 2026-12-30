@@ -95,3 +95,24 @@ func TestStoryDepsReadTheProject(t *testing.T) {
 		t.Errorf("Stack = %+v, %v; want it on story/run", got, err)
 	}
 }
+
+// If the story entry dropped its board worktree check, or made it after its first read of the board, a
+// SWARM_PROJECT left naming a board PR's worktree would start a story from that PR's stale copy: this goes
+// red. The worktree's board holds no story, so a run that read it would say so.
+func TestStoryRefusesABoardWorktree(t *testing.T) {
+	b := baseSetup(t)
+	proj, err := filepath.EvalSymlinks(b.svc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wt := proj + "-wt/_board-x"
+	baseGit(t, proj, "worktree", "add", "-q", "-b", "board/x", wt)
+	var stdout, stderr bytes.Buffer
+	environ := []string{"HERDR_ENV=1"}
+	c := &call{args: []string{storyStrict, "s"}, stdout: &stdout, stderr: &stderr, store: store.Files{}, kept: &frameKept{},
+		frame: readFrame([]string{envHome + "=" + wt, envProject + "=" + wt, envBoard + "=" + wt + "/docs", "SWARMDEV_STARTS_PER_REVIEW=3"})}
+	want := "story: " + wt + " is a board PR's worktree, whose board is a stale copy; run it from the main checkout " + proj + " (SWARM_PROJECT=" + proj + ")"
+	if code := storyRun(c, environ); code != 1 || stdout.String() != "" || stderr.String() != "swarm: "+want+"\n" || c.kept.die != want {
+		t.Errorf("story in a board worktree: code %d, stdout %q, stderr %q, kept %q; want 1, nothing and %q", code, stdout.String(), stderr.String(), c.kept.die, want)
+	}
+}
