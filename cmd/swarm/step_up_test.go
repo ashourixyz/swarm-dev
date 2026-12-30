@@ -18,7 +18,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	framebuild "github.com/redscaresu/swarm-dev/internal/frame"
 	"github.com/redscaresu/swarm-dev/internal/framefields"
+	"github.com/redscaresu/swarm-dev/internal/restart"
 	"github.com/redscaresu/swarm-dev/internal/rung"
+	"github.com/redscaresu/swarm-dev/internal/start"
 	"github.com/redscaresu/swarm-dev/internal/stepup"
 )
 
@@ -565,5 +567,58 @@ func TestStepUpLateFrameAndClearErr(t *testing.T) {
 		if code != 1 || out != "" || errs != "" {
 			t.Errorf("late read over %q: code %d, stdout %q, stderr %q; want 1 and nothing said", e, code, out, errs)
 		}
+	}
+}
+
+// A builder start whose 32-character name another agent runs under is refused, naming the command that
+// asked, and makes no agent: the rung a step-up or its --resume starts, a restart's fresh builder and
+// story's builder each go through the start's clash check. If one stopped naming its command, or its
+// start went on, this goes red.
+func TestBuilderStartsRefuseAClash(t *testing.T) {
+	const one, two, cut = "clash-start-with-a-slug-past-the-cut-one", "clash-start-with-a-slug-past-the-cut-two", "clash-start-with-a-slug-past-the"
+	r := stepUpNew(t)
+	stepUpWrite(t, filepath.Join(r.root, "h", "agents"), cut+" w:9 idle\n")
+	stepUpWrite(t, filepath.Join(r.proj, ".swarm", "state", "e"), "w:9 "+two+"\n")
+	stepUpWrite(t, filepath.Join(r.root, "brief.md"), "a brief\n")
+	wt, brief := filepath.Join(r.root, "proj-wt", "s"), filepath.Join(r.root, "brief.md")
+	rungStart := func(args ...string) func() (string, bool) {
+		return func() (string, bool) {
+			w, err := newStepUpWire(r.call(context.Background(), args...), newStepUpNote, false)
+			stepUpMust(t, err)
+			var said bytes.Buffer
+			err = w.start(context.Background(), rung.StartArgs{Group: "e", Slug: one, Worktree: wt, Role: "code", Brief: brief, Model: "opus", Out: r.stdout, Err: &said})
+			return said.String(), err != nil
+		}
+	}
+	for _, tc := range []struct {
+		name, command string
+		start         func() (string, bool)
+	}{
+		{"step-up", "step-up", rungStart("s", "no-pr")},
+		{"step-up --resume", "step-up", rungStart("--resume", "s")},
+		{"restart", "restart", func() (string, bool) {
+			w, err := newRestartWire(r.call(context.Background(), "s"))
+			stepUpMust(t, err)
+			run := w.start(restart.StartArgs{Tab: "e", Slug: one, Worktree: wt, Role: "code", Prompt: brief, Model: "opus"})
+			return run.Stderr, run.Err != nil
+		}},
+		{"story", "story", func() (string, bool) {
+			c := r.call(context.Background(), one)
+			w := storyWire{c: c, slug: one, environ: os.Environ()}
+			said, code := w.start(start.Request{Tab: "e", Name: one, Cwd: wt, Role: "code", PromptFile: brief, PaneName: one, Model: "opus"})
+			return said, code != 0
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			said, failed := tc.start()
+			want := "swarm: " + tc.command + ": " + one + " would run as " + cut + ", its first 32 characters (herdr's limit on an agent name), and " +
+				two + " already runs under that name; nothing was started: "
+			if !failed || !strings.Contains(said, want) {
+				t.Errorf("the start failed %v and said %q; want it refused with %q", failed, said, want)
+			}
+			if got := r.read("h/agents"); got != cut+" w:9 idle\n" {
+				t.Errorf("herdr's agents after it: %q; want %s's alone, under its own name", got, two)
+			}
+		})
 	}
 }
