@@ -145,6 +145,23 @@ func TestShutAgentAllClosesALiveTab(t *testing.T) {
 	}
 }
 
+// If _shut-agent took story conduct-x's builder for epic x's conductor, as it does when it reads no role
+// from agents.tsv, it would go on to epic x's tab and go red.
+func TestShutAgentReadsTheRole(t *testing.T) {
+	// Its tab record names its pane other-name, so close reads the role to tell whose it is.
+	herdrCases := strings.Join([]string{closePanesTestTabs, closePanesTestPanes,
+		`"agent list") echo '{"result":{"agents":[{"pane_id":"w:p3","agent_status":"idle","name":"conduct-x"}]}}' ;;`, `"tab close w:t1") ;;`, `"pane close w:p3") ;;`}, "\n")
+	f := closePanesTestSetup(t, herdrCases, map[string]string{"conduct-x": "w:p3 other-name\n", "x": "w:p1 a\nw:p2 b\n"})
+	row := "2026-11-01T00:00:00Z\tcode\tconduct-x\tclaude\tm\tx\tsid-1\n"
+	if err := os.WriteFile(filepath.Join(f.project, ".swarm", "agents.tsv"), []byte(row), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code := runShutAgent(f.call("conduct-x"))
+	if got := f.out.String(); code != closepanes.ExitClosed || got != "closed conduct-x\n" || strings.Contains(f.calls(t), "tab close") {
+		t.Errorf("code %d, stdout %q, stderr %q; want %d, its own tab closed and epic x's tab kept", code, got, f.errs.String(), closepanes.ExitClosed)
+	}
+}
+
 // If _close-pane exited 0 for a pane no record holds or one herdr could not close, or took another
 // form's arguments, a row goes red: build.sh reads exit 1, and a kept pane keeps its record line.
 func TestClosePaneExits(t *testing.T) {
