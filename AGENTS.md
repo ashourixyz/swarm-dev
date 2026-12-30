@@ -287,8 +287,7 @@ commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
 hooks/                hooks.json; merge-guard.sh (runs the binary's guard on merges and commands that lose work), agent-state.sh
                       (an agent's state for herdr), lead-stop.sh (the lead's turn ends only when next allows)
                       and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
-scripts/              test.sh (the make test runner), select-tests.sh and select_tests.py (the tests a branch's
-                      changes map to), test-map.tsv (that map), pre-commit
+scripts/              test.sh (the make test runner), pre-commit
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
 tests/                *_test.sh, run by make test; cmd/swarm/docs_text_test.go checks the docs name only what swarm.sh has

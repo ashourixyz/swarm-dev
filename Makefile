@@ -32,13 +32,6 @@ export SWARM_SLEEP_SCALE ?= 0.01
 test:
 	@exec env JOBS="$(JOBS)" SERIAL="$(SERIAL)" SLOW="$(SLOW)" bash scripts/test.sh $(TESTS)
 
-.PHONY: test-docker
-# Run make test inside a Linux container built like CI's test-shard job (scripts/test-docker.sh), for a
-# machine where make test runs many times slower than CI. It takes the TESTS, JOBS and SHARD given here,
-# JOBS 4 when none is; it writes nothing into the checkout, and with no docker it says so and fails.
-test-docker:
-	@exec bash scripts/test-docker.sh
-
 # Fail when gofmt would change a .go file, naming each, then run go vet. CI's go-checks runs both, and the
 # test of the shell in bin/ and hooks/ (internal/layers/starter_text_test.go).
 check:
