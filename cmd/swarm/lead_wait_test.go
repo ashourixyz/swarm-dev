@@ -555,8 +555,9 @@ func TestLeadWaitOtherForms(t *testing.T) {
 	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "takes no --lead") {
 		t.Errorf("wait --past abc x --lead: code %d, stdout %q, stderr %q; want 1, the refusal and one wait-failed: line", code, out, errs)
 	}
-	// --lead after --stall is taken for the agent's name, and no agent has it.
-	code, out, errs = runMain(t, f.env, "", "wait", "--stall", "--lead")
+	// --lead after --stall is taken for the agent's name, and no agent has it. It needs a herdr pane,
+	// which the test says itself: CI's runner is in none.
+	code, out, errs = runMain(t, append(slices.Clone(f.env), "HERDR_ENV=1"), "", "wait", "--stall", "--lead")
 	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "--lead: no agent") {
 		t.Errorf("wait --stall --lead: code %d, stdout %q, stderr %q; want no agent of that name, then one wait-failed: line", code, out, errs)
 	}
