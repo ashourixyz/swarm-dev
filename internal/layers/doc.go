@@ -1,6 +1,6 @@
-// Package layers holds the Go checks over the module's code and over the jobs of the workflows in
-// .github/workflows/, in its tests only, of which the layer checks are one set. The layer checks give
-// each package of the module its layer, one of:
+// Package layers holds the Go checks over the module's code, the lists in docs/port/, the names that
+// were removed and the workflows in .github/workflows/, in its tests only, of which the layer checks
+// are one set. The layer checks give each package of the module its layer, one of:
 //
 //   - wiring: cmd/ and every package under it;
 //   - interfaces: internal/iface;

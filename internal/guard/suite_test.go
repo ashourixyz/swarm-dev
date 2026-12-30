@@ -187,7 +187,7 @@ func TestSuiteGitArgs(t *testing.T) {
 }
 
 // If runs_suite lets the first TESTS= win, stops following env's or make's -C, or reads timeout's
-// duration as the command, a case goes red. merge_guard_test.sh's make test cases are among them.
+// duration as the command, a case goes red. The hook's old shell test's make test cases are among them.
 func TestSuiteRunsSuite(t *testing.T) {
 	data := suiteLoad(t)
 	r := suiteReaderFor(data, nil, false)
