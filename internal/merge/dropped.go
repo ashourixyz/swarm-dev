@@ -4,7 +4,7 @@ package merge
 // helper it replaced (bin/lib's dropped_lines, as tag v0.32.0 has it): its main block and scan, built
 // on dropped_diff.go's removed lines and text, dropped_counts.go's counting rules, dropped_reads.go's
 // git reads and dropped_edits.go's PR's own edits, which the helper gained in tag v0.34.0. DroppedCmd
-// (dropped_cmd.go) runs it in-process for the binary's dropped-lines command and _dropped-hold entry,
+// (dropped_cmd.go) runs it in-process for the binary's dropped-lines command and merge's hold,
 // and the _dropped-lines entry (cmd/swarm/dropped.go) runs it alone.
 
 import (

@@ -251,7 +251,7 @@ cat '`+diff+"'\n")
 	}
 }
 
-// _costs-diff's answer: the file whose costs: line the diff changes, or none.
+// costsPath's answer: the file whose costs: line the diff changes, or none.
 func TestMergeReadsCostsPath(t *testing.T) {
 	r := mergeReadsFor(mergeReadsTestCall(t, "", ""))
 	if got := r.costsPath(mergeReadsTestCostsDiff); got != "docs/stories/m.md" {

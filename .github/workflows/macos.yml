@@ -20,10 +20,12 @@ on:
 permissions:
   contents: read
 
-# A newer push to a PR cancels this workflow's run of the older head. Any other event's run is keyed by
-# its own id, so it is never cancelled and never waits on another.
+# A newer push to a PR cancels this workflow's run of the older head. A merge group's run is keyed by its
+# own id, so it is never cancelled and never waits on another. main's runs share one group: one runs, and
+# GitHub keeps only the newest one waiting and cancels the one it replaces. The account runs few macOS jobs
+# at once, and a run for every merge held up the queue; each merge has passed macOS in its merge group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -96,7 +98,8 @@ jobs:
       # process start is slow. The TestMoved tests, moved from bash to cmd/swarm's moved_*_test.go files,
       # start many processes too. The merge queue skips both to keep its run short: go.yml runs them on
       # Linux on every PR and in the queue, and main runs them here after each merge, so a difference on
-      # macOS or bash 3.2 still turns main red. tests/workflow_triggers_test.sh holds the TestMoved prefix to those files.
+      # macOS or bash 3.2 still turns main red. internal/layers/workflow_triggers_test.go holds
+      # the TestMoved prefix to those files.
       # -timeout: go test ends a package at 10 minutes by default, and cmd/swarm passed that on main.
       # -count=1: go test's cache does not see GO_TEST_SHARD, so it could pass on another shard's result.
       - name: Run this shard of cmd/swarm's tests (the merge queue skips TestBashCompare and TestMoved)

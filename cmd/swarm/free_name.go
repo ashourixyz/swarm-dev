@@ -15,11 +15,10 @@ import (
 const freeNameWait = 30 * time.Second
 
 func init() {
-	// bash's free_agent_name and retire_agent (bin/lib/agents.sh) run them, and _read-state ran for bash's
+	// bash's free_agent_name and retire_agent (bin/lib/agents.sh) run them, and bash's
 	// read_state, which the wait (wait.go) and tell now read in process. Each reads the
 	// frame's STATE_DIR, PANE_DIR, RETIRED_LOG, AGENTS_LOG and AGENT_NAME_MAX, and runs herdr and claude
 	// from PATH itself, each call bounded by freeNameWait.
-	register("_read-state", entry{run: func(c *call) int { return freeNameRun(c, "_read-state", freeNameReadState) }})
 	register(freeNameEntry, entry{run: func(c *call) int { return freeNameRun(c, freeNameEntry, freeNameFree) }})
 	register("_retire-agent", entry{run: func(c *call) int { return freeNameRun(c, "_retire-agent", freeNameRetire) }})
 }
@@ -81,15 +80,6 @@ func freeNameDeps(c *call) (agentnames.Deps, error) {
 		},
 		State: state, Panes: panes, Retired: retired, Agents: c.frame.agentsLog, Max: limit,
 	}, nil
-}
-
-// freeNameReadState is `_read-state <name>`: agentnames.ReadState's word on one line, exit 0; 1 when
-// stdout fails.
-func freeNameReadState(c *call, d agentnames.Deps, name string) int {
-	if _, err := fmt.Fprintln(c.stdout, agentnames.ReadState(d, name)); err != nil {
-		return 1
-	}
-	return 0
 }
 
 // freeNameFree is `_free-agent-name <name> [<command> <full-name>]`: exit 0, printing nothing, once

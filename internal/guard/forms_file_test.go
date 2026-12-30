@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// formsFilePath is tests/guard_lose_forms.txt, tests/guard_lose_forms_test.sh's list of the commands that
-// lose work, from the repository root.
-var formsFilePath = filepath.Join("..", "..", "tests", "guard_lose_forms.txt")
+// formsFilePath is the list of the commands that lose work, each of which TestHookRefusesLostWork feeds to
+// the hook.
+var formsFilePath = filepath.Join("testdata", "guard_lose_forms.txt")
 
 // formsFileLine is one line of the list: its number in the file, the form its refusal names, the session it
 // runs in and its command.
@@ -22,7 +22,7 @@ type formsFileLine struct {
 }
 
 // formsFileRead reads the list's lines, past its blank lines and comments. A line without four
-// tab-separated fields fails t, as the shell test fails it.
+// tab-separated fields fails t.
 func formsFileRead(t *testing.T, path string) []formsFileLine {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -93,10 +93,9 @@ func formsFileCheck(forms map[string]verdictForm, lines []formsFileLine) []strin
 	return out
 }
 
-// If verdictForms gains a lose-work form, or a git subcommand in one, that tests/guard_lose_forms.txt has no
-// line for, the shell test that feeds each line to the hook never tries it: each such form fails here by
-// name. So does a line of the list whose form the table lacks or does not mark as losing work, or whose
-// session is neither lead nor agent.
+// If verdictForms gains a lose-work form, or a git subcommand in one, that the list has no line for,
+// TestHookRefusesLostWork never tries it: each such form fails here by name. So does a line of the list
+// whose form the table lacks or does not mark as losing work, or whose session is neither lead nor agent.
 func TestFormsFileInStepWithTable(t *testing.T) {
 	for _, msg := range formsFileCheck(verdictForms, formsFileRead(t, formsFilePath)) {
 		t.Errorf("%s: %s", formsFilePath, msg)

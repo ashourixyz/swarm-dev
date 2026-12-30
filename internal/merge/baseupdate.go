@@ -3,9 +3,8 @@ package merge
 // BaseUpdate, merge_base_update's request to GitHub to merge a PR's base in, its reads of the head
 // after it and its hand-off of a conflict to a resolver (bin/lib/merge.sh:783-820,850-852), with
 // base_union_try's lines around the resolver (:862-879), as bin/lib/merge.sh had them before
-// base-update-switch. The checks on the head GitHub made are NewHeadCheck's (basecheck.go). The
-// binary's _base-update entry (cmd/swarm/base_update.go) runs it for bash's merge_base_update, with
-// Union as its resolver.
+// base-update-switch. The checks on the head GitHub made are NewHeadCheck's (basecheck.go). Merge
+// runs it in-process, with Union as its resolver.
 
 import (
 	"cmp"

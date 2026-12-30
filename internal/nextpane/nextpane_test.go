@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,18 +19,26 @@ import (
 )
 
 // testHerdr is a herdr with panes w:1, w:2 ... in the order they open, each "<id> <cwd> <workspace>",
-// and workspaces "<id> <label>". It logs each call.
+// and workspaces "<id> <label>". It logs each call. It refuses every tab with refuseTab, a tab labelled
+// refuseLabel and every split with refuseSplit, and gives no workspace list with noList. onCreate runs
+// once, inside the first workspace create. Two starts may call it at once.
 type testHerdr struct {
-	panes, workspaces []string
-	n                 int
-	calls             []string
-	refuseTab         bool
+	mu                             sync.Mutex
+	panes, workspaces              []string
+	n                              int
+	calls                          []string
+	refuseTab, refuseSplit, noList bool
+	refuseLabel                    string
+	onCreate                       func()
 }
 
 var (
 	_ iface.Panes      = (*testHerdr)(nil)
 	_ iface.Workspaces = (*testHerdr)(nil)
 )
+
+// testRefused is a herdr call that failed, saying so on stderr.
+var testRefused = iface.HerdrCall{Stderr: "refused\n", Exit: 1, Err: errors.New("exit status 1")}
 
 func (h *testHerdr) open(cwd, ws string) string {
 	h.n++
@@ -38,38 +47,56 @@ func (h *testHerdr) open(cwd, ws string) string {
 	return p
 }
 
+func (h *testHerdr) log(call string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.calls = append(h.calls, call)
+}
+
 func (h *testHerdr) TabCreate(ws, cwd, label string) (string, iface.HerdrCall) {
-	h.calls = append(h.calls, "tab create "+ws+" "+cwd+" "+label)
-	if h.refuseTab {
-		return "", iface.HerdrCall{Stderr: "refused\n", Exit: 1, Err: errors.New("exit status 1")}
+	h.log("tab create " + ws + " " + cwd + " " + label)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.refuseTab || label == h.refuseLabel {
+		return "", testRefused
 	}
 	return h.open(cwd, ws), iface.HerdrCall{}
 }
 
 func (h *testHerdr) PaneSplit(pane, dir, cwd string) (string, iface.HerdrCall) {
-	h.calls = append(h.calls, "pane split "+pane+" "+dir)
+	h.log("pane split " + pane + " " + dir)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.refuseSplit {
+		return "", testRefused
+	}
 	ws, _, _ := strings.Cut(pane, ":")
 	return h.open(cwd, ws), iface.HerdrCall{}
 }
 
 func (h *testHerdr) PaneRename(pane, name string) iface.HerdrCall {
-	h.calls = append(h.calls, "pane rename "+pane+" "+name)
+	h.log("pane rename " + pane + " " + name)
 	return iface.HerdrCall{}
 }
 
 func (h *testHerdr) TabRename(tab, label string) iface.HerdrCall {
-	h.calls = append(h.calls, "tab rename "+tab+" "+label)
+	h.log("tab rename " + tab + " " + label)
 	return iface.HerdrCall{}
 }
 
 func (h *testHerdr) TabClose(tab string) iface.HerdrCall {
-	h.calls = append(h.calls, "tab close "+tab)
+	h.log("tab close " + tab)
 	return iface.HerdrCall{}
 }
 
 func (h *testHerdr) PaneClose(string, time.Duration) (string, string, error) { return "", "", nil }
 
 func (h *testHerdr) WorkspaceList(time.Duration) ([]byte, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.noList {
+		return nil, testRefused.Err
+	}
 	var b []string
 	for _, w := range h.workspaces {
 		id, label, _ := strings.Cut(w, " ")
@@ -79,6 +106,8 @@ func (h *testHerdr) WorkspaceList(time.Duration) ([]byte, error) {
 }
 
 func (h *testHerdr) PaneList(time.Duration) ([]byte, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	var b []string
 	for _, p := range h.panes {
 		f := strings.Fields(p)
@@ -88,7 +117,16 @@ func (h *testHerdr) PaneList(time.Duration) ([]byte, error) {
 }
 
 func (h *testHerdr) WorkspaceCreate(label, _ string, _ time.Duration) iface.HerdrCall {
-	h.calls = append(h.calls, "workspace create "+label)
+	h.log("workspace create " + label)
+	h.mu.Lock()
+	hook := h.onCreate
+	h.onCreate = nil
+	h.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	h.workspaces = append(h.workspaces, "L "+label)
 	return iface.HerdrCall{Stdout: `{"result":{"workspace":{"workspace_id":"L"},"tab":{"tab_id":"L:t"}}}`}
 }
@@ -167,6 +205,22 @@ func TestNextPaneRefused(t *testing.T) {
 	_, err := NextPane(d, r)
 	same(t, "herdr could not open a pane in tab t", fmt.Sprint(err))
 	same(t, true, slicesHas(h.calls, "tab close L:t"))
+	same(t, "refused\n", errs.String())
+}
+
+// A split herdr refuses dies naming the tab, says herdr's error, and leaves the tab's record as it was. If
+// the pane that never opened were recorded, every later start in the tab would split no pane.
+func TestNextPaneSplitRefused(t *testing.T) {
+	h := &testHerdr{panes: []string{"w:1 /p w"}, refuseSplit: true}
+	d, r, errs := testScene(t, h)
+	r.Name = "s1"
+	must(t, os.MkdirAll(r.StateDir, 0o755))
+	must(t, os.WriteFile(r.StateDir+"/t", []byte("w:1 conductor\n"), 0o644))
+	pane, err := NextPane(d, r)
+	same(t, "", pane)
+	same(t, "herdr could not open a pane in tab t", fmt.Sprint(err))
+	same(t, []string{"pane split w:1 right"}, h.calls)
+	same(t, "w:1 conductor\n", testRecord(t, r, "t"))
 	same(t, "refused\n", errs.String())
 }
 

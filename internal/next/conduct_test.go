@@ -264,14 +264,15 @@ func TestConductReadyLeadHold(t *testing.T) {
 	}
 }
 
-// conductTestReview is one case of a group in review: a cases.tsv case, ReviewStories' lines, a touch
-// and a ready file in place of the case's, whether ConductReview runs in place of ConductReady, and the lines and
-// starts it must give.
+// conductTestReview is one case of a group in review: a cases.tsv case, ReviewStories' lines, a touch,
+// a ready file and a merge rule's stop line in place of the case's, whether ConductReview runs in place of
+// ConductReady, and the lines and starts it must give.
 type conductTestReview struct {
 	name, base string
 	review     []string
 	touch      string
 	ready      string
+	rule       string
 	gaps       bool
 	want       []string
 	starts     []string
@@ -283,11 +284,13 @@ type conductTestReview struct {
 // conductor waits for ever, as in the v0.31.0 retro), or ConductReview starts a ready group's conductor
 // or a group whose conductor runs, or speaks when herdr cannot list its agents, a case goes red. So
 // does a review story's state file, newer than the group's collected report, read as no change, and a
-// group in review whose own conductor runs stopped named as a stop for the run.
+// group in review whose own conductor runs stopped named as a stop for the run. So does ConductReview
+// starting a conductor the merge rule stops, or saying the rule's line once a group.
 func TestConductReviewGroups(t *testing.T) {
 	started := "started: conduct-e-start (swarm.sh conduct e-start)"
 	same := "no conductor for epic e-same started: no story or epic changed after <project>/.swarm/conduct-e-same.report.md, so a new one would stop as the last did; read it"
 	newer := "2026-06-01T00:00:01Z swarm/board-state/stories/rv"
+	rule := "no conductor started: merge = agent and no allow rule for swarm.sh merge"
 	cases := []conductTestReview{
 		{name: "ready-review-only", base: "none-ready", review: []string{"rv e-start"}, want: []string{started}, starts: []string{"e-start"}},
 		{name: "ready-say-review-only", base: "say-none-ready", review: []string{"rv e-start"}, want: []string{started}, starts: []string{"e-start"}},
@@ -313,6 +316,8 @@ func TestConductReviewGroups(t *testing.T) {
 			want: []string{"no conductor started: conduct-e-auth stopped on an expired login, which would stop a new one too"}},
 		{name: "review-state-newer", base: "none-ready", review: []string{"rv e-same"}, touch: newer, gaps: true,
 			want: []string{"started: conduct-e-same (swarm.sh conduct e-same)"}, starts: []string{"e-same"}},
+		{name: "review-merge-rule", base: "none-ready", review: []string{"rv e-start"}, rule: rule, gaps: true, want: []string{rule}},
+		{name: "review-merge-rule-two-epics", base: "none-ready", review: []string{"rv e-start", "rw e-rev"}, rule: rule, gaps: true, want: []string{rule}},
 	}
 	all := conductTestCaseMap(t)
 	for _, rc := range cases {
@@ -322,6 +327,9 @@ func TestConductReviewGroups(t *testing.T) {
 		}
 		if rc.ready != "" {
 			c.ready = rc.ready
+		}
+		if rc.rule != "" {
+			c.rule = rc.rule
 		}
 		touch := c.touch
 		if rc.touch != "" {

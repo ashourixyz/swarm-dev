@@ -101,7 +101,7 @@ type ListDeps struct {
 	Reopen     func(list []ListLine)
 	// Unpause removes a paused conductor's pause marker (upgrade_paused's file).
 	Unpause func(name string)
-	// WhatsNew is the _whats-new block from old to version for this plugin's repo, its last line end
+	// WhatsNew is the what's-new block from old to version for this plugin's repo, its last line end
 	// cut, "" when the repo is unknown or the block cannot be made. ScarReview is _scar-review's
 	// output over the block as printed, ending in a line end: its report, or "" for none.
 	WhatsNew   func(old, version string) string

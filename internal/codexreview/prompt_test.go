@@ -17,7 +17,7 @@ import (
 // commit, and a codex stub on PATH that wrote its last argument, the prompt, to <case>.out. A story
 // codex-review refused, which started no codex, has its stderr in <case>.err in place of a <case>.out,
 // past its "swarm: SWARM_STORY=s1: <story file> " start, so the file names no SWARM_ name for
-// tests/port_swarm_names_test.sh to list, nor the recording's temp path.
+// internal/layers/swarm_names_test.go to want a row for, nor the recording's temp path.
 const promptTestDir = "testdata/prompt"
 
 // promptTestPR is the PR the cases that set SWARM_PR name.
