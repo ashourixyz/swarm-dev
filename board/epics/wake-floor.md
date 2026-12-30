@@ -44,6 +44,7 @@ Target, from one `swarm.sh flow --since 2026-12-22` run on 2026-12-25:
 - Baseline: 1021 conductor wakes, 75% with no action. `wait:busy` gave 55 of them, 80% with no action: 44 wakes, or 4.3% of all wakes, at a median of 681k tokens read each.
 - Target: with the floor set, `wait:busy` wakes that lead to no action fall to 2% or less of all conductor wakes, over a window of at least 3 days.
 - `task` wakes (91, 78% with no action) stay as they are, since they cannot be held.
+- Reached, from one `flow` run on 2026-12-30: 20 of 810 wakes, 2.5%. The target of 2% was missed.
 
 **Your part:**
 
