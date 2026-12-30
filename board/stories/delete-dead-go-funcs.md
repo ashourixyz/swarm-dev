@@ -3,7 +3,7 @@ kind: chore
 status: ready
 port: true
 depends_on: []
-touches: [cmd/swarm/merge_board_reads.go, cmd/swarm/status.go, internal/adapter/herdr/held.go, internal/agentstate/idle.go, internal/bgtasks/bgtasks.go, internal/boardsnap/snapshot.go, internal/brief/review_head.go, internal/closeagent/close.go, internal/collected/collected.go, internal/config/keys.go, internal/drive/plan.go, internal/ghcache/files.go, internal/hld/hld.go, internal/merge/gh.go, internal/noagent/events.go, internal/optimise/ci.go, internal/prqueue/prs.go, internal/review/heads.go, internal/sections/sections.go, internal/story/role.go, internal/waitpr/checks.go, internal/watch/merged.go]
+touches: [cmd/swarm/merge_board_reads.go, cmd/swarm/status.go, internal/adapter/herdr/held.go, internal/agentstate/idle.go, internal/bgtasks/bgtasks.go, internal/boardsnap/snapshot.go, internal/brief/review_head.go, internal/closeagent/close.go, internal/collected/collected.go, internal/config/keys.go, internal/drive/plan.go, internal/ghcache/files.go, internal/hld/hld.go, internal/merge/gh.go, internal/noagent/events.go, internal/optimise/ci.go, internal/prqueue/prs.go, internal/review/heads.go, internal/sections/sections.go, internal/story/role.go, internal/waitpr/checks.go, internal/watch/merged.go, tests/report_snapshot_test.sh]
 estimate_lines: 700
 ---
 
