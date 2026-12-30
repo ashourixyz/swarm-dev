@@ -445,6 +445,45 @@ func stageTestGoOnly(t *testing.T, cases []stageTestCase) {
 	}
 }
 
+// TestReleaseStageOneLog runs ReleaseDue and hands its answer to ReleaseStage, as next's release arm does,
+// on a held stage: next, status and the lead's Stop hook all run it, so its walks of the history count. It
+// goes red when a run with no release due makes a git log call, or one with a release due makes more
+// than one.
+func TestReleaseStageOneLog(t *testing.T) {
+	nonfixRulesUnsetGit(t)
+	stage := [][]string{dueTestPlugin("1.2.0"), {"commit"}, {"tag"},
+		{"epic", "e1", "status: active", "stage: v1.3.0"}, {"story", "s1", "status: review", "kind: code", "epic: e1"}}
+	for _, tc := range []struct {
+		name  string
+		steps [][]string
+		due   bool
+		logs  int
+	}{
+		{name: "a board-only change", steps: [][]string{{"commit"}, {"push"}}},
+		{name: "a change outside the board", steps: [][]string{{"write", "bin/x", "x"}, {"commit"}, {"push"}}, due: true, logs: 1},
+	} {
+		dir := stageTestBuild(t, t.TempDir(), stageTestCase{Name: tc.name, Steps: slices.Concat(stage, tc.steps)})
+		var calls []iface.GitCall
+		d := stageTestDeps(dir)
+		d.Repo, d.Store, d.Clock = stageTestCutRepo{calls: &calls}, store.Files{}, time.Now
+		d.Reads, d.Excludes = dueTestReads{d.Reads.(stageTestReads)}, dueTestExcludes
+		due := d.ReleaseDue()
+		lines, err := d.ReleaseStage(due.Tag, due.Base, func() ([]string, error) { return nil, nil })
+		if err != nil || (due.Count != "") != tc.due || (len(lines) > 0) != tc.due {
+			t.Fatalf("%s: due %q (held %q), stage lines %q, %v; want a release due: %v", tc.name, due.Line(), due.Held, lines, err, tc.due)
+		}
+		logs := 0
+		for _, c := range calls {
+			if c.Args[0] == "log" {
+				logs++
+			}
+		}
+		if logs != tc.logs {
+			t.Errorf("%s: %d git log calls; want %d", tc.name, logs, tc.logs)
+		}
+	}
+}
+
 // stageTestShareCase is the fixture the shared-wait cases run on: a held stage whose one change since
 // the tag sends ReleaseStage to fixes, and so to the origin read and then the gate's gh pr list.
 const stageTestShareCase = "an open stage epic, every change a fix"

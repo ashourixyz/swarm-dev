@@ -89,7 +89,7 @@ const (
 	theNow     = "2026-11-14T12:00:00Z"
 )
 
-// logs is the fixed-clock logs tests/usage_estimate_test.sh once ran usage_estimate.py over: a turn
+// logs is the fixed-clock logs the estimate's bash test once ran usage_estimate.py over: a turn
 // before the week, a turn logged on two lines, a line with no usage, and turns before and after the
 // reading, one set in a subagent's log.
 func logs() *memStore {

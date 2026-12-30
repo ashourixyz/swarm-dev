@@ -105,7 +105,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
-  A removed key in `REMOVED_KEYS` still loads for at least one release: it is ignored, with a warning on stderr naming it and its line (`tests/removed_test.sh` pins this).
+  A removed key in `REMOVED_KEYS` still loads for at least one release: it is ignored, with a warning on stderr naming it and its line (`TestRemovedKeysWarnAndLoadOn` in `internal/config/config_test.go` pins this).
 - A fix to the swarm's own loop (the conductor, review agent, guard or `wait` commands) ships as a patch release soon after it merges. The lead cuts it through the release arm, never a builder's story PR.
   Its story carries `loop: true` beside `fix: true`, so `swarm.sh next` names the patch at once, where other fixes wait for `patch_batch` of them; `TestPatchHoldBatch` in `internal/next/patch_hold_test.go` holds it.
   The release moves `prerelease`, so the machine on `swarm-dev@swarm-dev-pre` gets the fix at once.
@@ -243,6 +243,8 @@ bin/settings/         one file per setting, <NNN>-<key>: its default, its check 
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
+cmd/boardonly/        CI's board-only gate in Go: it prints its verdict and writes board_only to GITHUB_OUTPUT;
+                      no workflow runs it yet, so scripts/board-only.sh is still the gate CI runs
 cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame each runs in
                       (frame.go), which main.go builds from the project swarm.sh was called in; each entry
                       registers into the table from an init in its own file, such as trusted.go;
@@ -273,8 +275,10 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
+internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
+                      plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
-internal/layers/      the Go checks over the module's code and the workflows' jobs, in tests only
+internal/layers/      the Go checks over the module's code, docs/port/'s lists, removed names and the workflows, in tests only
 internal/<name>/      every other package is a rules package: a helper or a command moved from bash to Go, and
                       named for it (trust/ decides whether Claude Code trusts a folder)
 commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
@@ -394,7 +398,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also ends the watch entry on SIGALRM with 142, as the system's default action ends a process, where Go's runtime catches it and does nothing.
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
-  `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `tests/report_deadline_test.sh`'s TERM checks hold both.
+  `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `TestStatusCmdSignalEndsRead` in `cmd/swarm/status_cmd_test.go` and `TestMovedStatusDeadlineTerm` in `cmd/swarm/moved_status_deadline_test.go` hold both.
   `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
@@ -499,12 +503,6 @@ When the file does not lead its group, such as a file run by hand from a shell w
 A group the test makes itself with `in_new_group` is stopped by `stop_group`, or by `stop_groups` in the trap.
 `tests/test_helpers_test.sh` checks it.
 
-`tests/review_agent_test.sh` is too long for its time cap on a loaded machine, so it runs in parts.
-That file is part 1 and says in `PARTS` how many there are; `tests/review_agent_part<k>_test.sh` sets `TEST_PART` and sources it.
-`scripts/test-map.tsv` names part 1 alone, and `scripts/select-tests.sh` adds its parts.
-To run the whole test by hand, name them all: `make test TESTS="tests/review_agent_test.sh tests/review_agent_part*_test.sh"`.
-`tests/test_shard_test.sh` fails when a part has no file.
-
 In a test, never replace a variable's text in a whole brief with `${brief//"${x}"/}`: macOS's bash 3.2 takes minutes on one of 60 KB.
 Pipe the brief through `perl -pe`, or replace a line at a time.
 
@@ -531,14 +529,16 @@ It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and
 It is green only when each of the 3 `macos-shard` jobs passed: each runs a third of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/3`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
-A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `tests/workflow_triggers_test.sh` fails, naming the test, on one that breaks this, and on a workflow's `go test ./...` with no `-timeout`.
+A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `TestWorkflowTriggersMovedTests` in `internal/layers/workflow_triggers_test.go` fails, naming the test, on one that breaks this.
+`TestWorkflowTriggers` there fails on a workflow's `go test ./...` with no `-timeout`.
 Nothing is cached: a warm Go build cache did not shorten the run.
 It runs on the merge queue and on `main`, not on a PR push: on a PR it is a quick Linux job that passes, and the queue holds the PR until the macOS run passes on its merge group.
 It is required on `main` too.
-Marking a PR ready for review starts no workflow: no `pull_request` trigger lists `ready_for_review`, since a draft already runs every job on its head, and `tests/workflow_triggers_test.sh` fails, naming the file, on a workflow that lists it.
+Marking a PR ready for review starts no workflow: no `pull_request` trigger lists `ready_for_review`, since a draft already runs every job on its head, and `TestWorkflowTriggers` in `internal/layers/workflow_triggers_test.go` fails, naming the file, on a workflow that lists it.
 A push to a PR cancels the runs of its older head: each workflow that runs on `pull_request` has a `concurrency` group keyed by the workflow and the PR number.
 On any other event the group is the run's own id, so a merge queue or `main` run is never cancelled by it and never waits on another.
-`tests/workflow_triggers_test.sh` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
+`macos.yml` differs on `main`: its runs there share one group, so one runs, only the newest waits, and GitHub cancels the waiting run a newer merge replaces.
+`TestWorkflowTriggers` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
 Such a job still starts on a cancelled run, and the new head's run waits until it has had a runner.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.

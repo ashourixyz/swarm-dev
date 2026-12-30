@@ -23,6 +23,8 @@ func TestName(t *testing.T) {
 		// Two dirs of one name: the hash of the path tells them apart.
 		{"/private/tmp/cn-rec/a/app", Backlog, "conduct-backlog-app-c4361f"},
 		{"/private/tmp/cn-rec/b/app", Backlog, "conduct-backlog-app-bc2197"},
+		// A folder named like a retired agent: the hash still ends the name, so nothing reads it as retired.
+		{"/private/tmp/cn-rec/work-done", Backlog, "conduct-backlog-work-done-68b238"},
 	} {
 		if got := Name(c.project, c.epic); got != c.want {
 			t.Errorf("Name(%q, %q) = %q, want %q", c.project, c.epic, got, c.want)
