@@ -2,8 +2,8 @@ package main
 
 // These tests cover next.go's own wiring: the board snapshot every reader reads through, the readers
 // the step is handed, one board for each kind of step, and the report cache's setting. They cover the
-// plan-unasked entry too, whose record next reads. moved_wait_test.go and tests/next_release_test.sh
-// drive next, _step and the forms as swarm.sh runs them.
+// plan-unasked entry too, whose record next reads. moved_wait_test.go drives
+// next as swarm.sh runs it.
 
 import (
 	"bytes"
