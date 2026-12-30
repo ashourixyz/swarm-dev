@@ -10,10 +10,10 @@ import (
 )
 
 // reviewHandoffDir holds bash's recorded runs. They were recorded at 6fe4206a by sourcing
-// bin/lib/{agents,reports,build,board,merge,lifecycle,binary}.sh, as tests/review_handoff_gaps_test.sh's
-// lib does, with story_conductor stubbed to print conduct-e, MERGE_BASE_ROUNDS 3, CFG_merge and
-// MERGE_CI_SECONDS as each case names them, and the binary built from the same commit for
-// `_stack-text push` and `_stacked-parents`. Each run's stdout went to <case>.txt:
+// bin/lib/{agents,reports,build,board,merge,lifecycle,binary}.sh, with story_conductor stubbed to print
+// conduct-e, MERGE_BASE_ROUNDS 3, CFG_merge and MERGE_CI_SECONDS as each case names them, and the binary
+// built from the same commit for `_stack-text push` and `_stacked-parents`. Each run's stdout went to
+// <case>.txt:
 //
 //	review_handoff s1 https://github.com/o/svc/pull/7 <findings> 0123…4567 <swarm.sh>  plain-agent-1800, odd-<merge>-<ci>
 //	follow_moved s1 https://github.com/o/svc/pull/7 <swarm.sh>                          follow-plain, follow-odd

@@ -243,6 +243,8 @@ bin/settings/         one file per setting, <NNN>-<key>: its default, its check 
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
+cmd/boardonly/        CI's board-only gate in Go: it prints its verdict and writes board_only to GITHUB_OUTPUT;
+                      no workflow runs it yet, so scripts/board-only.sh is still the gate CI runs
 cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame each runs in
                       (frame.go), which main.go builds from the project swarm.sh was called in; each entry
                       registers into the table from an init in its own file, such as trusted.go;
@@ -273,6 +275,8 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
+internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
+                      plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
 internal/layers/      the Go checks over the module's code, docs/port/'s lists, removed names and the workflows, in tests only
 internal/<name>/      every other package is a rules package: a helper or a command moved from bash to Go, and
@@ -539,7 +543,8 @@ It is required on `main` too.
 Marking a PR ready for review starts no workflow: no `pull_request` trigger lists `ready_for_review`, since a draft already runs every job on its head, and `TestWorkflowTriggers` in `internal/layers/workflow_triggers_test.go` fails, naming the file, on a workflow that lists it.
 A push to a PR cancels the runs of its older head: each workflow that runs on `pull_request` has a `concurrency` group keyed by the workflow and the PR number.
 On any other event the group is the run's own id, so a merge queue or `main` run is never cancelled by it and never waits on another.
-`TestWorkflowTriggers` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
+`macos.yml` differs on `main`: its runs there share one group, so one runs, only the newest waits, and GitHub cancels the waiting run a newer merge replaces.
+`tests/workflow_triggers_test.sh` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
 Such a job still starts on a cancelled run, and the new head's run waits until it has had a runner.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.
