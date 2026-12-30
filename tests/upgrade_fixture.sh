@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # upgrade_fixture.sh — sourced by upgrade_test.sh, upgrade_detached_test.sh, upgrade_backlog_test.sh,
-# upgrade_reads_test.sh and upgrade_mixed_test.sh, so that no one of them runs long: a project whose
+# upgrade_mixed_test.sh and cmd/swarm's upgrade Go tests, so that no one of them runs long: a project whose
 # path holds a space, with epic e, its conductor and builders b1 and b2, the stubs, and the helpers
 # their cases use. A file that sources it first sets REPO, SWARM and H (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test
 # reads each test file for that). claude agents --json is a stub printing ${H}/claude.json; with
@@ -34,7 +34,7 @@
 # and JSON, uncounted, so it cannot use up a failure or a count set for that case's run (a stray read
 # once took listfail1, and the conductor it should leave was moved).
 # tests/diff_fixtures_upgrade.sh's fixtures source it too, for their scene and stubs.
-# Every stub writes each log line in one write, as upgrade_reads_test.sh's window needs: it ends at the
+# Every stub writes each log line in one write, as moved_reports_upgrade_test.go's window needs: it ends at the
 # first line that begins "agent list", and a line split by a shim's "proc" line beside it would not.
 # shellcheck disable=SC2034,SC2153,SC2154 # the files that source it set H and the rest, and use these variables
 P="${H}/my proj"; LOG="${H}/herdr.log"

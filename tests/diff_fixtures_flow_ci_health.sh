@@ -38,7 +38,7 @@ cih_pr() {
 }
 
 # cih_scene — flow_rows_scene's project, with ${ROOT}/bin/gh-cih answering ci_health's own gh calls, as
-# tests/ci_health_test.sh's stub does, from files under ${ROOT}/cih. The window's seven PRs (outcomes'
+# cmd/swarm/moved_reports_ci_test.go's stub does, from files under ${ROOT}/cih. The window's seven PRs (outcomes'
 # #1 to #5, and #11 and #12) each have a branch, commits and completed runs:
 #   #1 alpha   CI rerun to green on c1a: its first attempt failed, a flake
 #   #2 beta    CI red then green on c2a, a flake; then green on c2b, its newest head
@@ -89,7 +89,7 @@ cih_scene() {
   printf '%s\t%s\t%s\n' test 'Run tests' '2026-11-04T12:12:00.0000000Z FAIL tests/foo_test.sh 30s' \
     test 'Run tests' '2026-11-04T12:14:00.0000000Z TIMEOUT tests/bar_test.sh after 600s' > "${G}/log-201-1"
 
-  # ci_health's calls, as tests/ci_health_test.sh's stub matches them; gh-rows hands each one here.
+  # ci_health's calls, as cmd/swarm/moved_reports_ci_test.go's stub matches them; gh-rows hands each one here.
   { echo '#!/bin/sh'; echo "G='${G}'"; cat <<'CIH_STUB'; } > "${ROOT}/bin/gh-cih"
 case "$*" in
 "api repos/o/r/pulls/"*) cat "$G/pull-${2##*/}" ;;
