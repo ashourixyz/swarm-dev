@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -48,6 +49,27 @@ func TestEventsCommandUnwritableLog(t *testing.T) {
 	}
 	if got := eventsCommandLog(t, project); got != was {
 		t.Errorf("events.tsv = %q, want it as it was, %q", got, was)
+	}
+}
+
+// If a command that changes state (story, say) were declared read-only, in readOnly or by a file in
+// bin/readonly/, its runs would leave no line, and one that only reads (grants, say) would add a line a run
+// if it lost its place there: this goes red. A new user command that is logged goes in this list. The _
+// helpers are not in it.
+func TestEventsCommandLogsEachWriter(t *testing.T) {
+	want := strings.Fields(`agent board-pr close codex-review conduct dialog drop finish handover hold init
+		intervene log-finding merge plan-unasked reconcile reset restart review review-agent step-up story
+		tell tidy unblock update upgrade version`)
+	readOnly := readOnlyNames(store.Files{}, readOnlyHome)
+	var got []string
+	for name, e := range entries {
+		if !e.fixture && !strings.HasPrefix(name, "_") && !slices.Contains(readOnly, name) {
+			got = append(got, name)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("the user commands that are not read-only are %q, want %q", got, want)
 	}
 }
 
