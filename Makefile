@@ -1,4 +1,4 @@
-.PHONY: hooks test check lint
+.PHONY: hooks test check
 
 # Install the gitleaks pre-commit hook into .git/hooks.
 hooks:
@@ -32,17 +32,15 @@ export SWARM_SLEEP_SCALE ?= 0.01
 test:
 	@exec env JOBS="$(JOBS)" SERIAL="$(SERIAL)" SLOW="$(SLOW)" bash scripts/test.sh $(TESTS)
 
-SHELLCHECK_FILES ?= bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh \
-  tests/*.sh
-# Run shellcheck over SHELLCHECK_FILES, the files CI's shellcheck step covers.
-lint:
-	@shellcheck $(SHELLCHECK_FILES)
+.PHONY: test-docker
+# Run make test inside a Linux container built like CI's test-shard job (scripts/test-docker.sh), for a
+# machine where make test runs many times slower than CI. It takes the TESTS, JOBS and SHARD given here,
+# JOBS 4 when none is; it writes nothing into the checkout, and with no docker it says so and fails.
+test-docker:
+	@exec bash scripts/test-docker.sh
 
-# Run scripts/lint over LINT_FILES (when empty, the lint's own list: every tests/*.sh, the helpers the
-# tests source too, and every file under bin/ and hooks/). It prints file:line: for each finding and
-# fails if there is one: in bin/ and hooks/, a call of a program the Go port took out (python3, awk,
-# sed, perl, curl); in bin/'s shell, a ' in a comment inside a quoted program or a multi-line $( ).
-# CI runs it beside shellcheck.
-LINT_FILES ?=
+# Fail when gofmt would change a .go file, naming each, then run go vet. CI's go-checks runs both, and the
+# test of the shell in bin/ and hooks/ (internal/layers/starter_text_test.go).
 check:
-	@python3 scripts/lint $(LINT_FILES)
+	@files="$$(gofmt -l .)" || exit 1; [ -z "$$files" ] || { echo "gofmt -w these files:"; echo "$$files"; exit 1; }
+	@go vet ./...

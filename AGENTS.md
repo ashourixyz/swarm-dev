@@ -287,11 +287,8 @@ commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
 hooks/                hooks.json; merge-guard.sh (runs the binary's guard on merges and commands that lose work), agent-state.sh
                       (an agent's state for herdr), lead-stop.sh (the lead's turn ends only when next allows)
                       and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
-scripts/              test.sh (the make test runner), lint (make check: JSON a test feeds must parse, and no test pipes
-                      into grep -q), pre-commit
-                      lint also fails a call of python3, awk, sed, perl or curl in bin/ or hooks/
-                      lint also fails a comment in bin/ or tests/ shell that holds a ' inside a quoted
-                      program or a multi-line $( ) or <( )
+scripts/              test.sh (the make test runner), select-tests.sh and select_tests.py (the tests a branch's
+                      changes map to), test-map.tsv (that map), pre-commit
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
 tests/                *_test.sh, run by make test; cmd/swarm/docs_text_test.go checks the docs name only what swarm.sh has
@@ -409,20 +406,10 @@ Development rules for anyone, agent or person, working in this repository:
   The pattern of a regexp compile or match, or of a `path.Match`, `filepath.Match` or glob, is string literals, constants and `regexp.QuoteMeta` calls; a variable in one fails the variable-pattern check unless the line ends `// loose-match: ok <reason>`.
   `internal/layers` holds the checks, and `go test -v ./internal/layers/` prints what each covers.
 - A PR that adds a `SWARM_` name or a lock take site adds its row under `docs/port/`; [docs/port/README.md](docs/port/README.md) says which list holds what.
-- In a test or a helper under `tests/`, never pipe into `grep -q`: under `pipefail` the pipeline
-  returns 141 once grep's input passes 64 KB, since grep exits at its first match and the writer
-  gets SIGPIPE.
-  Write `grep -q <pattern> <<< "$(...)"`, or drop the `-q` and send grep's output to `/dev/null`.
-  `make check` fails such a line; one that only quotes the pipe (a doc's text) says
-  `# grep-q-pipe: ok, <why>` on its line or its heredoc's `<<` line.
 - In a Go test that calls `t.Parallel`, or a helper it reaches, make every write of a program (a stub `gh`, a `bin/swarm.sh`) under `syscall.ForkLock`, as `writeExecutable` in `cmd/swarm/main_test.go` does.
   Otherwise Linux can refuse to run it with "text file busy", since a child another test forks holds the file open for writing.
   `TestParallelTestsWriteProgramsUnderForkLock` in `cmd/swarm/exec_write_test.go` fails on a write at an executable mode with no lock, in any package, naming its file and line.
   It does not see a plain write that a chmod then makes a program: write that one with `writeExecutable` too.
-- In bin/ and tests/ shell, write no `'` in a comment inside a single-quoted program (`perl -e '...'`, `awk '...'`, `bash -c '...'`) or a multi-line `$( )` or `<( )`.
-  In the program it ends the quote, and the shell reads the rest of the program as words; in a `"$( )"` or `<( )` macOS's bash 3.2 reads it as a quote and fails, while `bash -n` and shellcheck pass.
-  `make check` fails such a line; one that must keep it says `# quote-in-comment: ok, <why>` at its end.
-  A quoted heredoc's body is read as shell too, as a stub's is; a heredoc that is data (a fixture, an awk or Python program) says it on its `<<` line.
 - Unset `SWARM_PROJECT` for any test-like command run outside `make test` (a `swarm.sh` call by
   hand, a hook): a builder's shell exports it, and the call then reaches the real repo.
   `make test` already unsets it.
@@ -480,9 +467,11 @@ A group the test makes itself with `in_new_group` is stopped by `stop_group`, or
 In a test, never replace a variable's text in a whole brief with `${brief//"${x}"/}`: macOS's bash 3.2 takes minutes on one of 60 KB.
 Pipe the brief through `perl -pe`, or replace a line at a time.
 
-No file in `bin/` or `hooks/` calls python3, awk, sed, perl or curl, the programs the Go port removed from what a user runs.
-`make check` fails on such a call, in a string or a `#!` line too, naming its file and line.
-A call that must stay is named in `KEPT_CALLS` in `scripts/lint`, with its reason: today only the perl in `bin/binary.sh` that puts a time limit on the release download.
+No file in `bin/` or `hooks/` calls python, awk, sed, perl, curl or grep, the programs the Go port removed from what a user runs.
+`TestStarterText` in `internal/layers/starter_text_test.go` fails on one, in a string or a `#!` line too, naming its file and line.
+It also fails on shell there that waits on `gh run` or herdr, reads herdr's word for an agent's state, or matches a regex or a glob built from a variable.
+A regex or glob line that is right ends with `# loose-match: ok <reason>`.
+The one call that stays is the test's `starterTextKeptCall`: the perl in `bin/binary.sh` that puts a time limit on the release download.
 
 Before the PR opens, run the humanizer skill (`humanizer:humanizer`) over the prose it changes for people to
 read: README.md, docs/, epics, the text in commands/ that the user sees, and the PR description. Say

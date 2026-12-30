@@ -329,16 +329,20 @@ func TestTidyClosers(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(stories, "x.md"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	closers, err := newTidyClosers(f.call())
+	c := f.call()
+	c.frame.builderRoles = "code" // a builder's name is its slug
+	closers, err := newTidyClosers(c)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The role is the one agents.tsv records for the name before -done.
+	leadStopWrite(t, filepath.Join(f.project, ".swarm", "agents.tsv"), "2026-10-01\tcode\tx\tclaude\topus\thigh\tsess-x\n")
 	closers.PaneClosed("w:p1", "x-done", "x")
 	data, err := os.ReadFile(filepath.Join(f.project, ".swarm", "events.tsv"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if line := string(data); strings.Count(line, "\n") != 1 || !strings.Contains(line, "\tpane-closed\tx-done\t") || !strings.Contains(line, "pane=w:p1 slug=x") {
-		t.Errorf("PaneClosed wrote %q; want one pane-closed line for x-done with pane=w:p1 slug=x", line)
+	if line := string(data); strings.Count(line, "\n") != 1 || !strings.Contains(line, "\tpane-closed\tx-done\t") || !strings.Contains(line, "pane=w:p1 slug=x role=code") {
+		t.Errorf("PaneClosed wrote %q; want one pane-closed line for x-done with pane=w:p1 slug=x role=code", line)
 	}
 }
