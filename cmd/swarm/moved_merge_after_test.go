@@ -140,9 +140,10 @@ func movedMergeAfterNew(t *testing.T) *movedMergeAfterWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.env = mainEnv(root, "PATH="+root+"/bin:"+os.Getenv("PATH"), envHome+"="+plugin, envDispatched+"=1", "SWARMDEV_BIN="+os.Args[0],
+	// Under -race each process a merge starts sleeps 1 s as it exits unless GORACE says not to.
+	w.env = mainEnv(root, "GORACE=atexit_sleep_ms=0", "PATH="+root+"/bin:"+os.Getenv("PATH"), envHome+"="+plugin, envDispatched+"=1", "SWARMDEV_BIN="+os.Args[0],
 		envClaudeConfig+"="+root+"/claude", mainWorkflowCacheVar+"=", ghEnvSharedCache+"=", "SWARM_MERGE_POLL=0", "SWARM_MERGE_READ_WAIT=0",
-		"SWARM_MERGE_CI_GRACE=0", "SWARM_MERGE_CI_SECONDS=10", "SWARM_RELEASE_WAIT=0", noteWakeSecsEnv+"=0")
+		"SWARM_MERGE_CI_GRACE=0", "SWARM_MERGE_CI_SECONDS=300", "SWARM_RELEASE_WAIT=0", noteWakeSecsEnv+"=0")
 	for _, d := range []string{"bin", "fx", "claude", "up/docs/stories", "up/docs/epics", "up/.claude/swarm"} {
 		if err := os.MkdirAll(root+"/"+d, 0o755); err != nil {
 			t.Fatal(err)
@@ -812,7 +813,7 @@ const (
 )
 
 // A board merge notes conduct-e the stories it made ready and starts a conductor for each group that has none:
-// not for one ready before (r0), one of a draft epic (d1), or one whose build has begun (o1). If merge lost
+// not for one ready before (r0), one of a draft epic (w1), or one whose build has begun (o1). If merge lost
 // what the board was before, or a start, this goes red.
 func TestMovedMergeAfterBoardMergeStartsWork(t *testing.T) {
 	w := movedMergeAfterNew(t)
@@ -823,12 +824,12 @@ func TestMovedMergeAfterBoardMergeStartsWork(t *testing.T) {
 	}, 0, map[string]string{
 		"epics/f": "status: active", "stories/r0": movedMergeAfterReady + "e|estimate_lines: 2", "stories/r1": movedMergeAfterReady + "e",
 		"stories/r2": movedMergeAfterReady + "e", "stories/r3": movedMergeAfterReady + "e", "stories/b1": "status: ready|kind: code",
-		"stories/d1": movedMergeAfterReady + "d", "stories/o1": "status: ready|kind: code",
+		"stories/w1": movedMergeAfterReady + "d", "stories/o1": "status: ready|kind: code",
 	})
 	w.write("proj-wt/o1/x", "")
 	movedMergeAfterNote{env: movedMergeAfterInHerdr, note: []string{movedMergeAfterNow + "r1 r2 r3. Start them now"}, out: []string{"noted conduct-e",
 		"ready now: b1 (with no epic); no conductor runs for it yet", "ready now: f1 (of epic f); no conductor runs for it yet",
-		"(swarm.sh conduct --backlog)", "started: conduct-f (swarm.sh conduct f)"}, bad: []string{"r0", "d1", "o1", "swarm.sh conduct e"}}.check(w, "--board")
+		"(swarm.sh conduct --backlog)", "started: conduct-f (swarm.sh conduct f)"}, bad: []string{"r0", "w1", "o1", "swarm.sh conduct e"}}.check(w, "--board")
 	starts := w.read("fx/herdr.log")
 	w.has("herdr.log", starts, "\nagent start conduct-backlog-proj-", "\nagent start conduct-f ")
 	if n := strings.Count(starts, "\nagent start "); n != 2 {
