@@ -4,7 +4,7 @@
 # three reads in a row or waits for an enqueue GitHub dropped (3), is never read as queued or waiting
 # for auto-merge (4), or shows another head, open (5) or merged (6). On 2, 3, 4
 # and 5 the second line says what the stop did. A case sends no signal, so a TERM, HUP or INT (7) is
-# internal/merge/queued_test.go's and cmd/swarm/cigate_queued_test.go's. tests/ci_gate_cases_test.sh says
+# internal/merge/queued_test.go's and cmd/swarm/cigate_queued_test.go's. internal/merge/cigate_cases_test.go says
 # how to read this file.
 
 case merged: the wait goes on until GitHub names the merge commit (0)

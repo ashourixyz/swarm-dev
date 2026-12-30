@@ -18,7 +18,7 @@ import (
 // marked "own" is the Go's reason after the same prefix, as behind.go's comment says.
 
 // behindHost answers each gh call from its answers for that argv, in order, the last again once all
-// are used, as tests/ci_gate_cases_test.sh's stub does. It records each call.
+// are used, as seqHost does. It records each call.
 type behindHost struct {
 	answers map[string][]iface.GhResult
 	calls   []string
@@ -285,6 +285,9 @@ func TestBehindAndMergedModes(t *testing.T) {
 		{"behind's Err", []string{"behind", "o/r", behindSHA, "main", "board/", "0"},
 			map[string][]iface.GhResult{behindPath: {failed(1, "gh: Not Found (HTTP 404)")}},
 			"error gh api repos/o/r/compare/" + behindSHA + "...main: gh: Not Found (HTTP 404)\n", ciError},
+		{"behind's answer that is not JSON", []string{"behind", "o/r", behindSHA, "main", "board/", "0"},
+			map[string][]iface.GhResult{behindPath: {answered("not json\n")}},
+			"error repos/o/r/compare/" + behindSHA + "...main: not JSON as python3's json.loads reads it: expecting value at byte 0\n", ciError},
 		{"behind with no wait", []string{"behind", "o/r", behindSHA, "main", "board/"}, nil, "error list index out of range\n", ciError},
 		{"behind with a wait float() refuses", []string{"behind", "o/r", behindSHA, "main", "board/", "x"}, nil,
 			"error could not convert string to float: 'x'\n", ciError},
@@ -293,6 +296,8 @@ func TestBehindAndMergedModes(t *testing.T) {
 		{"merged's five and how many more", []string{"merged", "o/r", "h", "n", "s"}, merges(more), "a, b, c, d, e and 2 more\n", mergedListed},
 		{"merged's five", []string{"merged", "o/r", "h", "n", "s"}, merges(five), "a, b, c, d, e\n", mergedListed},
 		{"merged's none", []string{"merged", "o/r", "h", "n", "s"}, merges(behindFiles()), "", 0},
+		{"merged's read that fails", []string{"merged", "o/r", "h", "n", "s"}, merges(failed(1, "HTTP 502: Bad Gateway")),
+			"error gh " + m("h", "n") + ": HTTP 502: Bad Gateway\n", ciError},
 		{"merged with no second", []string{"merged", "o/r", "h", "n"}, nil, "error list index out of range\n", ciError},
 	}
 	for _, c := range cases {
