@@ -2,7 +2,7 @@
 # review_handoff_gaps_test.sh — every way a review agent stops reaches an owner, and a new head is never
 # left unreviewed (the review rule and the story's conductor, through _rule and _story-conductor;
 # reviewagent's Start and AtHead;
-# the review brief, internal/brief's ReviewBrief and its pass step Handoff; cmd/swarm/lead_plans.go's _stop-lines):
+# the review brief, internal/brief's ReviewBrief and its pass step Handoff; cmd/swarm/lead_plans.go's leadPlansStops):
 # 1. a stop on a moved head sends the conductor a stop note, and the conductor starts a new review on it;
 #    merge's held: refusal sends none, but a passed on note the conductor acts on as a held: stop note;
 # 2. review-agent's worktree refusal names a base-merged head, and the conductor has the builder pull

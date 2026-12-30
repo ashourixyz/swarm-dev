@@ -1,6 +1,6 @@
 // Package sessions holds the session readers that were bin/lib/panes.py's, rule for rule: session_id,
-// session_state, is_prompt, login_expired and turn_since. panes.py is gone, and the binary's entries
-// under cmd/swarm (such as _session-state, _login-expired and _session-took) call them in its place.
+// session_state, is_prompt, login_expired and turn_since. panes.py is gone, and cmd/swarm
+// calls them in its place.
 // sessions_test.go pins each reader over agents.tsv files, listings and logs, with the answers
 // panes.py gave for them.
 //

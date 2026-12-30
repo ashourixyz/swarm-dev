@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# plan_lines_test.sh — wait --lead's planned: and plan-missing: lines (_plan-lines). A plan swarm's tab record
+# plan_lines_test.sh — wait --lead's planned: and plan-missing: lines (leadPlansPlans). A plan swarm's tab record
 # (.swarm/state/scope-<epic>, or plan-<hld>) lists its open agents, and the attempt's start marks
 # (.swarm/<epic>/started/<name>, internal/codexstart's Mark) every agent it started; once each has written
 # .swarm/<epic>/<name>.json, fresh by its planner's resume rule and valid JSON, and no plan board PR worktree

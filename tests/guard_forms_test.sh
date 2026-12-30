@@ -162,7 +162,7 @@ brief_forms conductor "$(brief_of conduct-f.md conduct f)" "${OWN_EPIC}"
 bl_brief="$(brief_of conduct-backlog.md conduct --backlog)"
 brief_forms "backlog conductor" "${bl_brief}" "${OWN_BACKLOG}"
 # The backlog conductor's inbox is named for it, and its name ends in cksum's hash of the project's path,
-# which the binary's _path-hash works out.
+# which the binary's internal/pathhash works out.
 crc="$(printf '%s' "${P}" | cksum)"; bl_inbox="${P}/.swarm/inbox/conduct-backlog-proj-$(printf '%06x' $((${crc%% *} % 16777216)))"
 check "the backlog conductor's brief names its own inbox, with cksum's hash of the project's path" yes \
   "$(has "notes while you work, in ${bl_inbox}.md. After each" "$(flat "${bl_brief}")")"

@@ -24,9 +24,9 @@ package main
 //   - the held: and escalated: lines: board stories, get_fm held_for and is_escalated over next's
 //     wiring (next.go);
 //   - _review-lines (lead_heads.go), _next-form idle-warned (next_forms.go), _no-agent-lines record
-//     (no_agent.go), _stop-lines and _plan-lines (lead_plans.go), _review-idle (review_idle.go),
-//     _pr-lines and _main-red-lines (lead_lines.go), _queue-dropped lines (queue_dropped.go), and
-//     _restack-lines, _reported-lines and _sign-blocked-lines (lead_agent_lines.go);
+//     (no_agent.go), leadPlansStops and leadPlansPlans (lead_plans.go), _review-idle (review_idle.go),
+//     leadLinesPRsFor and leadLinesMainRed (lead_lines.go), _queue-dropped lines (queue_dropped.go), and
+//     the restack:, reported: and sign-blocked: runs (lead_agent_lines.go);
 //   - the stuck: lines through leadStuckRun (lead_stuck.go), given LEAD_PRS_AT, whose PR URLs the PR
 //     lines skip and whose unsettled conflicts the PR lines hold back;
 //   - the unpushed: lines: leadagents.UnpushedLines over next's wiring and the git adapter, which have
@@ -70,7 +70,7 @@ import (
 const leadQueueEntry = "_lead-queue"
 
 // leadQueuePositional is how many arguments come before the flags; leadQueueRedMains and
-// leadQueueRedPick are the two flags besides _plan-lines' own grace flag.
+// leadQueueRedPick are the two flags besides leadPlansPlans' own grace flag.
 const (
 	leadQueuePositional = 5
 	leadQueueRedMains   = "--red-mains"
@@ -338,7 +338,7 @@ func (r *leadQueueRun) idle(tail string) ([]string, error) {
 	return lines, nil
 }
 
-// stop is stop_lines: none on a poll with herdr's list and no stop note, else _stop-lines over the list.
+// stop is stop_lines: none on a poll with herdr's list and no stop note, else leadPlansStops over the list.
 func (r *leadQueueRun) stop() ([]string, int) {
 	if r.a.listed && len(r.globbed(leadPlansReviewsDir, leadPlansNoteGlob)) == 0 {
 		return nil, 0
@@ -369,7 +369,7 @@ func (r *leadQueueRun) reviewIdle() ([]string, int) {
 // stalls.Board means stall_minutes).
 func leadQueueReviewWait(grace int64) int64 { return max(grace, 1) }
 
-// plans is plan_lines: none with no tab record and no start mark of a plan swarm, else _plan-lines with
+// plans is plan_lines: none with no tab record and no start mark of a plan swarm, else leadPlansPlans with
 // the grace, over the list.
 func (r *leadQueueRun) plans() ([]string, int) {
 	if len(r.globbed(leadPlansStateDir, leadQueueScopeRecords)) == 0 && len(r.globbed(leadPlansStateDir, leadQueuePlanRecords)) == 0 &&
@@ -418,7 +418,7 @@ func (r *leadQueueRun) queueDropped() ([]string, int) {
 }
 
 // restack is restack_lines: none when the first entry of .swarm/restack, as the glob sorts them, is not
-// there (a folder with none, or a dangling link), else _restack-lines with LEAD_PRS_AT.
+// there (a folder with none, or a dangling link), else leadAgentLinesRestackRun with LEAD_PRS_AT.
 func (r *leadQueueRun) restack() ([]string, int) {
 	if !r.firstThere(leadAgentLinesRestackDir, leadQueueAll, false) {
 		return nil, 0
@@ -427,7 +427,7 @@ func (r *leadQueueRun) restack() ([]string, int) {
 }
 
 // reported is reported_lines: none when the first conductor report, as the glob sorts them, is not a
-// file, else _reported-lines.
+// file, else leadAgentLinesReportedRun.
 func (r *leadQueueRun) reported() ([]string, int) {
 	if !r.firstThere(leadQueueSwarmDir, leadQueueReports, true) {
 		return nil, 0
@@ -456,7 +456,7 @@ func (r *leadQueueRun) firstThere(dir, pattern string, file bool) bool {
 	return err == nil
 }
 
-// sign is sign_blocked_lines: none with no events.tsv, else _sign-blocked-lines over the list.
+// sign is sign_blocked_lines: none with no events.tsv, else leadAgentLinesSignRun over the list.
 func (r *leadQueueRun) sign() ([]string, int) {
 	if !r.c.store.IsFile(r.c.frame.eventsLog) {
 		return nil, 0

@@ -53,7 +53,7 @@ func init() {
 // this project opened (own_panes, from its tab records), so an unknown agent
 // fails with no other herdr read. Then it reads the pane, workspace and tab lists, each once; a failed
 // or cut one reads as empty. Each herdr read gets whereWait (whereWaitEnv sets it). The labels are
-// _agent-where's (agent_where.go). It dies with exit 1, `where: <why>`: for any number of agents but one,
+// whereLabels' (agent_where.go). It dies with exit 1, `where: <why>`: for any number of agents but one,
 // an agent list herdr gave none of or that was cut, one that is not JSON, and one with no such agent in
 // this project's panes. An agent list whose agents are no list
 // of objects, or a tab record it cannot read, dies `where: herdr gave a list swarm.sh could not read`,

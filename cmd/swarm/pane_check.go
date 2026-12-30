@@ -28,48 +28,24 @@ const paneCheckBound = 10 * time.Second
 // names it.
 const paneCheckReadName = "herdr agent read"
 
-// paneCheckNone is _stop-kind's exit when the agent's turn ended on no API error, as stop_kind failed.
+// paneCheckNone is paneCheckStopKindWith's exit when the agent's turn ended on no API error, as stop_kind failed.
 const paneCheckNone = 1
 
-// How many arguments the entries take: _pane-check at least and at most, _stop-kind and _stop-id.
+// How many arguments the runs take: paneCheckRunWith at least and at most, and paneCheckStopKindWith.
 const (
 	paneCheckMin      = 2
 	paneCheckMax      = 5
 	paneCheckKindArgs = 2
-	paneCheckIDArgs   = 3
 )
 
-func init() {
-	// None has a bash caller left: next, status, the wait, wait --lead's resume, tell and close run their code
-	// in process. Their tests and fixtures run them.
-	register("_pane-check", entry{needsFrame: true, run: paneCheckCaught(paneCheckRun)})
-	register("_stop-kind", entry{needsFrame: true, run: paneCheckCaught(paneCheckStopKind)})
-	register("_pane-stop", entry{run: paneCheckStop})
-	register("_stop-id", entry{run: paneCheckStopID})
-}
-
-// paneCheckCaught is run under the report's signal catch: a TERM, HUP or INT kills the herdr call in
-// flight with all it started, as bash's within did, lets run let go of the pane's lock, then exits 128+N.
-func paneCheckCaught(run func(c *call) int) func(c *call) int {
-	return func(c *call) int {
-		ctx, stop := signalsReportCatch(c.readCtx(), func() {}, os.Exit)
-		defer stop()
-		c.ctx = ctx
-		return run(c)
-	}
-}
-
-// paneCheckRun is the _pane-check entry, `_pane-check <name> <pane> [<sum> [<seen> <seen sum>]]`:
-// panecheck's Check of agent <name>'s pane. <sum> is the pane's checksum when wait last resumed it, and
-// <seen> and <seen sum> are when the wait's poll loop last saw the pane change and its checksum then;
-// each is empty for none. It prints `<kind>\t<at>\t<line>`, pane_check's pane_kind, pane_at and
-// pane_line, each empty for none, and exits 0. It writes the pane's record and logs a new stop's
-// incident. Bad arguments, a waitEnvStarted that is no time or a frame it cannot read exits
-// exitUsage with one line, before any read.
-func paneCheckRun(c *call) int { return paneCheckRunWith(c, os.LookupEnv) }
-
-// paneCheckRunWith is paneCheckRun with the agent list's file, the report's deadline and its skip file
-// read through lookup: status (status_arms.go) hands it its own run's.
+// paneCheckRunWith is panecheck's Check of agent <name>'s pane, over the arguments `<name> <pane> [<sum>
+// [<seen> <seen sum>]]`. <sum> is the pane's checksum when wait last resumed it, and <seen> and <seen sum>
+// are when the wait's poll loop last saw the pane change and its checksum then; each is empty for none. It
+// prints `<kind>\t<at>\t<line>`, pane_check's pane_kind, pane_at and pane_line, each empty for none, and
+// exits 0. It writes the pane's record and logs a new stop's incident. Bad arguments, a waitEnvStarted that
+// is no time or a frame it cannot read exits exitUsage with one line, before any read. The agent list's
+// file, the report's deadline and its skip file are read through lookup: status (status_arms.go) hands it
+// its own run's.
 func paneCheckRunWith(c *call, lookup lookupEnv) int {
 	n := len(c.args)
 	if n < paneCheckMin || n > paneCheckMax {
@@ -96,14 +72,11 @@ func paneCheckRunWith(c *call, lookup lookupEnv) int {
 	return paneCheckPrint(c, p.Kind+"\t"+at+"\t"+p.Line)
 }
 
-// paneCheckStopKind is the _stop-kind entry, `_stop-kind <name> <pane>`: it prints api-error or
-// model-error and exits 0 when the agent's turn ended on that `API Error` line (panecheck's StopKind),
-// else prints nothing and exits paneCheckNone. It writes nothing but a report's skip file. Bad arguments,
-// or a frame it cannot read, exits exitUsage with one line.
-func paneCheckStopKind(c *call) int { return paneCheckStopKindWith(c, os.LookupEnv) }
-
-// paneCheckStopKindWith is paneCheckStopKind with the report read through lookup, as paneCheckRunWith
-// reads it: next's stop (next.go) hands it its own run's.
+// paneCheckStopKindWith takes `<name> <pane>`: it prints api-error or model-error and exits 0 when the
+// agent's turn ended on that `API Error` line (panecheck's StopKind), else prints nothing and exits
+// paneCheckNone. It writes nothing but a report's skip file. Bad arguments, or a frame it cannot read, exits
+// exitUsage with one line. The report is read through lookup, as paneCheckRunWith reads it: next's stop
+// (next.go) hands it its own run's.
 func paneCheckStopKindWith(c *call, lookup lookupEnv) int {
 	if len(c.args) != paneCheckKindArgs {
 		return c.die(exitUsage, "_stop-kind takes <name> <pane>, and was given "+strconv.Itoa(len(c.args))+" argument(s)")
@@ -154,43 +127,6 @@ func paneCheckIncident(c *call, name, outcome, slug string) {
 		return
 	}
 	_ = d.Events.Append(d.Now(), waitIncident, name, outcome, strings.Fields(d.Fields.Fields(name, slug, false))...)
-}
-
-// paneCheckStop is the _pane-stop entry, a pane's text on stdin: it prints the stop its last turn ended
-// on (screen.Stop) as `<line>\t<kind>\t<prompt>\t<text>`, nothing for none, and exits 0.
-func paneCheckStop(c *call) int {
-	if len(c.args) != 0 {
-		return c.die(exitUsage, "_pane-stop takes no argument, and was given "+strconv.Itoa(len(c.args)))
-	}
-	text, err := io.ReadAll(c.stdin)
-	if err != nil {
-		return c.die(1, "_pane-stop: reading the pane's text: "+err.Error())
-	}
-	s, ok := screen.Stop(string(text))
-	if !ok {
-		return 0
-	}
-	return paneCheckPrint(c, s.Tab())
-}
-
-// paneCheckStopID is the _stop-id entry, `_stop-id <n> <prompt> <line>`, _pane-stop's fields for the text
-// on stdin: it prints the stop's id (screen.StopID) and exits 0. Line numbers that name no stop in that
-// text exit exitUsage with one line, as a wrong number of arguments does.
-func paneCheckStopID(c *call) int {
-	if len(c.args) != paneCheckIDArgs {
-		return c.die(exitUsage, "_stop-id takes <n> <prompt> <line>, and was given "+strconv.Itoa(len(c.args))+" argument(s)")
-	}
-	text, err := io.ReadAll(c.stdin)
-	if err != nil {
-		return c.die(1, "_stop-id: reading the pane's text: "+err.Error())
-	}
-	lines := strings.Count(strings.TrimSuffix(string(text), "\n"), "\n") + 1
-	n, nErr := strconv.Atoi(c.args[0])
-	prompt, pErr := strconv.Atoi(c.args[1])
-	if nErr != nil || pErr != nil || prompt < 0 || prompt >= n || n > lines {
-		return c.die(exitUsage, fmt.Sprintf("_stop-id: <n> %q and <prompt> %q name no stop in a text of %d line(s)", c.args[0], c.args[1], lines))
-	}
-	return paneCheckPrint(c, screen.StopID(string(text), screen.PaneStop{Line: n, Prompt: prompt, Text: c.args[2]}))
 }
 
 // paneCheckDeps is panecheck's Deps over the frame and the real clock, with herdr as paneCheckHerdr reads

@@ -62,8 +62,8 @@ func (m *mergeRun) pullFirst(ctx context.Context) {
 	}
 }
 
-// pullForward is pull_forward <old> <new>: DirectPullForward over the story's worktree, _pull-forward's
-// Go and the tell to its builder.
+// pullForward is pull_forward <old> <new>: DirectPullForward over the story's worktree, PullForward
+// and the tell to its builder.
 func (m *mergeRun) pullForward(ctx context.Context, old, next string) {
 	c := m.c
 	merge.DirectPullForward(c.stdout, merge.DirectPullSteps{

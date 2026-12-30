@@ -391,14 +391,14 @@ numbers in sections, one per section in name order, each under a `## <name>` lin
 `gh` itself if it needs to. A new section is a new file, so adding one changes neither `flow` nor
 the others.
 Each section is written in Go and has a marker, an empty file named `<name>` in bin/sections/flow/.
-`flow` runs its sections in the swarm binary, through its `_flow-sections` entry, each under its `## <name>` line.
+`flow` runs its sections in its own process, each under its `## <name>` line.
 A section that fails prints `error: <name>: <message>` under its heading, or `error: <name>: exit <code>` when it fails with no message; the other sections still run, and `flow` exits 1.
 Once one section spends gh's hourly rate limit, no section after it makes a gh call.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
 So `flow` needs the swarm binary, as every command but `version` and `update` does; without one, it stops before any section runs.
 Before it reads anything, `flow` reads GitHub's two budgets with one `gh api rate_limit`.
 When either has under half its limit left, or the read fails, `flow` exits 1 and makes no other gh call; its line names the budget, what is left and the time it resets, or why the read failed.
-The `outcomes` run inside `flow` reads the budget no more, and neither do the report reads of `next` and `status` or the `_flow-sections` and `_retro-sections` helper entries.
+The `outcomes` run inside `flow` reads the budget no more, and neither do the report reads of `next` and `status` or the `_retro-sections` helper entry.
 `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
 commands still run, and each prints which section now holds its numbers.
 

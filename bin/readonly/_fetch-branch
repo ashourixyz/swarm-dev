@@ -1,1 +1,0 @@
-writes nothing but origin/<branch> in the clone it is given, which its git fetch updates

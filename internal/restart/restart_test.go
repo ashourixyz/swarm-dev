@@ -27,7 +27,7 @@ const restartTestData = "testdata/restart/"
 // restartTestHerdrWait is HERDR_LIST_WAIT (bin/lib/merge.sh), which record.sh ran with.
 const restartTestHerdrWait = 30
 
-// restartTestHoldExit is the exit record.sh's _hold stub gave for holds it cannot read.
+// restartTestHoldExit is the exit record.sh's stub of the holds read gave for holds it cannot read.
 const restartTestHoldExit = 3
 
 // restartTestBound bounds the fakes' list reads, so the hang case ends quickly.

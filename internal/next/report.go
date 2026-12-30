@@ -501,7 +501,7 @@ type PromptIn struct {
 	Seen []byte
 	// Stuck is wait --lead's stuck record (.swarm/lead/stuck): one line per agent it read.
 	Stuck []byte
-	// Rows is _stuck-rows' rows over this run's herdr list, `<agent>\t<pane>\t<key>` each: the agents
+	// Rows is stuckrows.Rows' rows over this run's herdr list, `<agent>\t<pane>\t<key>` each: the agents
 	// herdr shows stopped in a pane this project opened, each keyed by its status and newest own work.
 	Rows []string
 	// Checked is true when Rows came from a herdr list that worked. With false, no line is dropped.

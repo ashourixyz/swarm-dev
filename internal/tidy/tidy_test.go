@@ -462,7 +462,7 @@ func TestWorktreesEndsUnread(t *testing.T) {
 	tidyTestEqual(t, 1, strings.Count(r.err.String(), "swarm: tidy: cannot read "+r.root+"/proj/.swarm/pr-ends.tsv, so no worktree is judged by its ended PR: "))
 }
 
-// tidyTestPick is a _tidy-panes pick: a retired agent, a done agent, an empty pane, and one it keeps.
+// tidyTestPick is a pick of tidy's panes: a retired agent, a done agent, an empty pane, and one it keeps.
 var tidyTestPick = []Pane{
 	{Pane: "w:1", Name: "a-done", Reason: "retired", Tab: "t1"},
 	{Pane: "w:2", Name: "b", Reason: "done; its story left the board", Tab: "t1"},

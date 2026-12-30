@@ -311,7 +311,7 @@ func leadHeadsLines(c *call) int {
 
 // leadHeadsPRThreads is the _lead-pr-threads entry, `--wait <seconds>`: prqueue.PRThreads over the open
 // story PRs an unmerged: line may name, as LEAD_PRS (just written by the heads pass) and the board give
-// them, each read bounded by the wait, written to .swarm/lead/pr-threads for _pr-lines. A write that
+// them, each read bounded by the wait, written to .swarm/lead/pr-threads for the PR lines (lead_lines.go). A write that
 // fails says why and exits 1, the file as the last pass left it.
 func leadHeadsPRThreads(c *call) int {
 	_, wait, rest, ok := leadHeadsWaitArgs(c.args, false)

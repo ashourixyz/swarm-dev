@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"math"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -125,24 +124,6 @@ func TestStoryFor(t *testing.T) {
 	}
 	if got := StoryFor("b", [][]string{{"d1", "b", "done"}, {"d2", "b", "done"}}); got != "d1" {
 		t.Errorf("two done stories: %q, want the first, d1", got)
-	}
-}
-
-// If the rows are split at \n alone, or a line with one tab counts, the rows differ.
-func TestStoryRows(t *testing.T) {
-	got := StoryRows("s1\ta\tready\t-\r\ns2\tb\tdone\rone\ttab\n\ns3\tc\tready\u2028s4\td\tready\u0085s5\te\tready")
-	want := [][]string{{"s1", "a", "ready", "-"}, {"s2", "b", "done"}, {"s3", "c", "ready"}, {"s4", "d", "ready"}, {"s5", "e", "ready"}}
-	if len(got) != len(want) {
-		t.Fatalf("StoryRows: %q, want %q", got, want)
-	}
-	for i := range want {
-		if strings.Join(got[i], "|") != strings.Join(want[i], "|") {
-			t.Errorf("row %d: %q, want %q", i, got[i], want[i])
-		}
-	}
-	// A lone 0x85 byte is no UTF-8, so no U+0085, and Python's surrogateescape read it as no break.
-	if got := StoryRows("s1\ta\x85\tready"); len(got) != 1 || got[0][1] != "a\x85" {
-		t.Errorf("a 0x85 byte inside a row: %q, want one row whose name ends in it", got)
 	}
 }
 

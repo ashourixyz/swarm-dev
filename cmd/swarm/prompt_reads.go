@@ -48,7 +48,7 @@ func init() {
 // _prompt-settle <target> <status> <completion> <reads> [<name> <mark> <line> [<logonly>]]`. It prints
 // prompt.Settle's verdict (taken, again <status> or unsure <why>) over up to <reads> reads of
 // <target>, against <status> and <completion> read before the prompt, and exits 0. With <name> set,
-// the session that agents.tsv records for it decides as session_took (_session-took's sessionTookFor)
+// the session that agents.tsv records for it decides as session_took (sessionTookFor)
 // past <mark>, for <line>; with <logonly> its log alone. Other arguments exit exitUsage with one line.
 func promptReadsSettle(c *call, d promptReadsDeps) int {
 	n := len(c.args)

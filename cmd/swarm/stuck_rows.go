@@ -11,25 +11,18 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/stuckrows"
 )
 
-// stuckRowsArgs is how many arguments _stuck-rows takes: <agents.tsv> <projects> <stuck> <panes> <roles>.
+// stuckRowsArgs is how many arguments stuckRows takes: <agents.tsv> <projects> <stuck> <panes> <roles>.
 const stuckRowsArgs = 5
 
-// stuckRowsUsage names _stuck-rows' arguments in its usage line.
+// stuckRowsUsage names stuckRows' arguments in its usage line.
 const stuckRowsUsage = "_stuck-rows takes <agents.tsv> <projects> <stuck> <panes> <roles>"
 
-func init() {
-	// question_waits (bin/lib/lifecycle.sh) runs it, and _prompt-lines (prompt_lines.go) in-process, in
-	// place of prompt_lines' old inline Python row program.
-	register("_stuck-rows", entry{needsFrame: true, run: stuckRows})
-}
-
-// stuckRows is the _stuck-rows entry, the row program of prompt_lines: it reads herdr's agent list on
+// stuckRows is the row program of prompt_lines, which promptLinesCmd runs in process: it reads herdr's agent list on
 // stdin, <agents.tsv> and <stuck> (.swarm/lead/stuck), and prints stuckrows.Rows' rows, one per line,
 // `<name>\t<pane>\t<key>`. <panes> is own_panes' output and <roles> CO_WRITER_ROLES. Each key's work
 // is the newest own work in the agent's main session log under <projects> (sessiontail.LastWork).
 // It writes nothing. Where the program failed as a whole (a list that is not herdr's JSON), it prints
-// no row and exits 1 with one line, so the caller keeps what it had: _prompt-lines LEAD_SEEN's prompt:
-// lines, question_waits no question. With any other number of arguments it exits exitUsage.
+// no row and exits 1 with one line, so the caller keeps what it had, LEAD_SEEN's prompt: lines. With any other number of arguments it exits exitUsage.
 func stuckRows(c *call) int {
 	if len(c.args) != stuckRowsArgs {
 		return c.die(exitUsage, stuckRowsUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")

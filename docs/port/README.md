@@ -86,9 +86,7 @@ tests/swarm_commands.sh reads the command names from it for doc_check, skill_tes
 A fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never a marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
-The binary's `_flow-sections` entry runs the same runner alone, for the fixtures.
-retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
-The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the body fixtures use.
+retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `internal/sections` fails a section with no marker, and a marker with no section.
 

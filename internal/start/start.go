@@ -104,8 +104,8 @@ type Deps struct {
 	Record  func(agentrecord.Agent) error
 	Deliver func(name, line string) prompt.DeliverDeps
 	Event   func(target, outcome string)
-	// Quiet ignores SIGQUIT from here on when the run started from a background job, as each entry bash
-	// ran after require_claude did (_require-herdr-version, _free-agent-name, _next-pane, _clean-env), so
+	// Quiet ignores SIGQUIT from here on when the run started from a background job, as each step bash
+	// ran after require_claude did (the herdr version check, the free name, the pane, the clean env), so
 	// the herdr each later step starts holds SIGINT and SIGQUIT ignored as it did. require_claude's own
 	// herdr agent list kept SIGQUIT at its default, so Start calls it only after that check.
 	Quiet  func()

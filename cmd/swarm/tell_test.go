@@ -1,6 +1,6 @@
 package main
 
-// The tell and _tell entries' tests. Most run the Go entry alone, over a stub swarm.sh whose arms log
+// The tell entry's tests. Most run the Go entry alone, over a stub swarm.sh whose arms log
 // their calls; TestTellQueuedGoesPastAHungTask runs swarm.sh's tell, through a copy of the plugin.
 
 import (
@@ -297,9 +297,7 @@ func tellRunGo(t *testing.T, f tellFx, cfg, extra []string, args ...string) (tel
 	for _, kv := range cfg {
 		env = append(env, envCfgPrefix+kv)
 	}
-	// tellEnv gives HERDR_ENV=1: the last value wins, so a run is outside a pane unless extra puts it
-	// back.
-	env = append(env, "HERDR_ENV=")
+	// tellEnv gives HERDR_ENV=1: the last value wins, so a run is in a pane unless extra blanks it.
 	d, took := tellRunMain(t, append(env, extra...), args...)
 	log, _ := os.ReadFile(filepath.Join(s, "events.tsv"))
 	for l := range strings.Lines(string(log)) {
@@ -310,21 +308,31 @@ func tellRunGo(t *testing.T, f tellFx, cfg, extra []string, args ...string) (tel
 	return d, took
 }
 
-// If tell runs with no HERDR_ENV, or _tell checks it, this goes red.
-func TestTellNeedsHerdrEnvAndInnerDoesNot(t *testing.T) {
+// tellWaitFixture is a test-only entry, `tell-wait-fixture <secs> <slug> <kind> <file>`: the tell with its
+// herdr calls bound to <secs>, as a conductor's note is told (conductorNoteTell).
+const tellWaitFixture = "tell-wait-fixture"
+
+func init() {
+	register(tellWaitFixture, entry{needsFrame: true, fixture: true, run: func(c *call) int {
+		secs, err := strconv.Atoi(c.args[0])
+		if err != nil {
+			return c.die(exitUsage, err.Error())
+		}
+		return (&tellWire{c: c, wait: time.Duration(secs) * time.Second}).run(c.args[1:])
+	}})
+}
+
+// If tell runs with no HERDR_ENV, or refuses with it, this goes red.
+func TestTellNeedsHerdrEnv(t *testing.T) {
 	t.Parallel()
 	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
 	msg := filepath.Join(f.root, "msg")
-	d, _ := tellRunGo(t, f, nil, nil, "tell", "b1", "nudge", msg)
+	d, _ := tellRunGo(t, f, nil, []string{"HERDR_ENV="}, "tell", "b1", "nudge", msg)
 	want := tellDone{code: 1, stderr: "swarm: " + tellNoHerdr + "\n", logged: tellNoHerdr}
 	if d != want {
 		t.Errorf("tell with no HERDR_ENV ended %+v, want %+v", d, want)
 	}
-	d, _ = tellRunGo(t, f, nil, nil, "_tell", "b1", "nudge", msg)
-	if d.code != 0 || d.stdout != "told b1\n" {
-		t.Errorf("_tell with no HERDR_ENV ended %+v, want it told b1", d)
-	}
-	d, _ = tellRunGo(t, f, nil, []string{"HERDR_ENV=1"}, "tell", "b1", "nudge", msg)
+	d, _ = tellRunGo(t, f, nil, nil, "tell", "b1", "nudge", msg)
 	if d.code != 0 || d.stdout != "told b1\n" {
 		t.Errorf("tell with HERDR_ENV=1 ended %+v, want it told b1", d)
 	}
@@ -340,40 +348,39 @@ func TestTellNamePastTheCut(t *testing.T) {
 	tellMust(t, os.Remove(filepath.Join(f.proj, ".swarm", "state", "b1")))
 	tellWrite(t, filepath.Join(f.proj, ".swarm", "state", name), "w:9 "+name+"\n")
 	tellWrite(t, filepath.Join(f.proj, ".swarm", "agents.tsv"), "2026-10-27\tcode\t"+cut+"\tclaude\topus\thigh\tsb\n")
-	d, _ := tellRunGo(t, f, nil, []string{"HERDR_ENV=1"}, "tell", name, "nudge", filepath.Join(f.root, "msg"))
+	d, _ := tellRunGo(t, f, nil, nil, "tell", name, "nudge", filepath.Join(f.root, "msg"))
 	keys, _ := os.ReadFile(filepath.Join(f.root, "keys.log"))
 	if d.code != 0 || !strings.HasPrefix(d.stdout, "told ") || !strings.Contains(string(keys), "agent prompt w:9") {
 		t.Errorf("tell %s ended %+v with herdr's keys %q; want it told, prompting w:9", name, d, keys)
 	}
 }
 
-// If --herdr-wait stops bounding tell's list read, the state read's list or its pane read, or the
-// list's bound with no --herdr-wait is not TELL_LIST_WAIT, a case goes red.
-func TestTellHerdrWaitCutsTheNote(t *testing.T) {
+// If tellWire's wait stops bounding tell's list read, the state read's list or its pane read, or the
+// list's bound with no wait is not TELL_LIST_WAIT, a case goes red.
+func TestTellWaitCutsTheNote(t *testing.T) {
 	// status is herdr's for conduct-e, idle when empty: working has the state read its pane.
 	cases := []struct {
-		name, hang, slow string
-		args             []string
-		extra            []string
-		want, status     string
-		least, most      time.Duration
+		name, hang, slow, wait string // wait "" runs tell itself
+		extra                  []string
+		want, status           string
+		least, most            time.Duration
 	}{
-		{name: "a list that hangs fails the tell at 1 s", hang: "hang-list=0", args: []string{"--herdr-wait", "1"},
+		{name: "a list that hangs fails the tell at 1 s", hang: "hang-list=0", wait: "1",
 			want: "tell: conduct-e was not told: herdr could not list its agents; tell it again", least: time.Second, most: 4 * time.Second},
 		// These two need tell's own list read answered inside the bound first, which a loaded machine may
 		// not give in 1 s, so their bound is 2 s.
 		{name: "a list for the state that hangs is cut at the bound each time, and the note lands unwoken", hang: "hang-list=1",
-			args: []string{"--herdr-wait", "2"}, want: "noted conduct-e", least: 4 * time.Second, most: 12 * time.Second},
+			wait: "2", want: "noted conduct-e", least: 4 * time.Second, most: 12 * time.Second},
 		{name: "a pane read that hangs is cut at the bound each time, and the note lands unwoken", hang: "hang-read=",
-			args: []string{"--herdr-wait", "2"}, want: "noted conduct-e", status: "working", least: 4 * time.Second, most: 14 * time.Second},
-		{name: "with no --herdr-wait the list waits TELL_LIST_WAIT, not SWARM_NOTE_HERDR_WAIT", slow: "2",
+			wait: "2", want: "noted conduct-e", status: "working", least: 4 * time.Second, most: 14 * time.Second},
+		{name: "with no wait the list waits TELL_LIST_WAIT, not SWARM_NOTE_HERDR_WAIT", slow: "2",
 			extra: []string{"SWARM_NOTE_HERDR_WAIT=1"}, want: "noted conduct-e, and prompted it to read its inbox now",
 			least: 2 * time.Second, most: 20 * time.Second},
-		{name: "the same list with --herdr-wait 1 fails the tell", slow: "2", args: []string{"--herdr-wait", "1"},
+		{name: "the same list with a wait of 1 fails the tell", slow: "2", wait: "1",
 			want: "tell: conduct-e was not told: herdr could not list its agents; tell it again", least: time.Second, most: 4 * time.Second},
 		// herdr's own bound on a prompt is 5 s, so a wake prompt past the 2 s here was not cut at it.
 		{name: "a wake prompt that hangs is cut at the bound, and the note lands unwoken", hang: "hang-prompt=",
-			args: []string{"--herdr-wait", "2"}, want: "noted conduct-e\nwarning: conduct-e was not prompted to read its inbox; it reads it after its wait",
+			wait: "2", want: "noted conduct-e\nwarning: conduct-e was not prompted to read its inbox; it reads it after its wait",
 			least: 2 * time.Second, most: 4900 * time.Millisecond},
 	}
 	for _, tc := range cases {
@@ -391,7 +398,11 @@ func TestTellHerdrWaitCutsTheNote(t *testing.T) {
 				tellWrite(t, filepath.Join(f.root, "slow-list"), tc.slow+"\n")
 			}
 			tellWrite(t, filepath.Join(f.root, "note"), "a note\n")
-			args := append(append([]string{"_tell"}, tc.args...), "conduct-e", "note", filepath.Join(f.root, "note"))
+			args := []string{"tell"}
+			if tc.wait != "" {
+				args = []string{tellWaitFixture, tc.wait}
+			}
+			args = append(args, "conduct-e", "note", filepath.Join(f.root, "note"))
 			d, took := tellRunGo(t, f, nil, tc.extra, args...)
 			got := strings.TrimSpace(d.stdout + strings.TrimPrefix(d.stderr, "swarm: "))
 			if got != tc.want || took < tc.least || took > tc.most {
@@ -413,7 +424,7 @@ func TestTellRefusesANoteToAReportedConductor(t *testing.T) {
 	tellConductor(t, f)
 	report := filepath.Join(f.proj, ".swarm", "conduct-e.report.md")
 	tellWrite(t, report, "done\n")
-	d, _ := tellRunGo(t, f, nil, nil, "_tell", "conduct-e", "note", filepath.Join(f.root, "msg"))
+	d, _ := tellRunGo(t, f, nil, nil, "tell", "conduct-e", "note", filepath.Join(f.root, "msg"))
 	want := "tell: conduct-e was not noted: it has written its report (" + report + "), so it reads no more notes; read the report, " +
 		"run swarm.sh close conduct-e, then swarm.sh conduct e, and send the note to the new conductor"
 	if d.code != 1 || d.stdout != "" || d.stderr != "swarm: "+want+"\n" || d.logged != want {
@@ -429,16 +440,16 @@ func TestTellLogsTheQueuedLine(t *testing.T) {
 	t.Parallel()
 	f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "working"})
 	// Nothing here hangs, so the wait is long enough for a loaded machine to list the agents in.
-	d, _ := tellRunGo(t, f, nil, nil, "_tell", "--herdr-wait", "30", "b1", "nudge", filepath.Join(f.root, "msg"))
+	d, _ := tellRunGo(t, f, nil, nil, tellWaitFixture, "30", "b1", "nudge", filepath.Join(f.root, "msg"))
 	line := "queued: b1 (busy); delivered when its turn ends, so do not tell it again"
 	if d.code != 0 || d.stdout != line+"\n" {
-		t.Errorf("_tell --herdr-wait ended %+v, want %q on stdout", d, line)
+		t.Errorf("a tell with a wait of 30 s ended %+v, want %q on stdout", d, line)
 	}
 	check := regexp.MustCompile(`(?m)^_tell-queue-check --herdr-wait 30 b1 \S+$`)
 	if arms := tellArms(t, f, check); !check.MatchString(arms) {
 		t.Errorf("the arms ran %q, want a _tell-queue-check given --herdr-wait 30", arms)
 	}
-	d, _ = tellRunGo(t, f, nil, []string{"HERDR_ENV=1"}, "tell", "b1", "nudge", filepath.Join(f.root, "msg"))
+	d, _ = tellRunGo(t, f, nil, nil, "tell", "b1", "nudge", filepath.Join(f.root, "msg"))
 	if d.code != 0 || d.stdout != line+"\n" || d.logged != line {
 		t.Errorf("tell of a busy b1 ended %+v, want %q on stdout and logged", d, line)
 	}
@@ -455,7 +466,7 @@ func TestTellRunGoWaitsForTheDetachedStart(t *testing.T) {
 				tellConductor(t, f)
 			}
 			tellWrite(t, filepath.Join(f.root, "slow-later"), "")
-			d, _ := tellRunGo(t, f, nil, nil, append(append([]string{"_tell"}, args...), filepath.Join(f.root, "msg"))...)
+			d, _ := tellRunGo(t, f, nil, nil, append(append([]string{"tell"}, args...), filepath.Join(f.root, "msg"))...)
 			if arms := tellArms(t, f, nil); d.code != 0 || !strings.Contains(arms, arm+" ") {
 				t.Errorf("the tell ended %+v with arms %q, want %s logged by the time tellRunGo returned", d, arms, arm)
 			}
@@ -473,7 +484,7 @@ func TestTellStartsItsChecksApart(t *testing.T) {
 			if arm == "_note-wake" {
 				tellConductor(t, f)
 			}
-			tellRunGo(t, f, nil, nil, append(append([]string{"_tell"}, args...), filepath.Join(f.root, "msg"))...)
+			tellRunGo(t, f, nil, nil, append(append([]string{"tell"}, args...), filepath.Join(f.root, "msg"))...)
 			started, err := os.ReadFile(filepath.Join(f.root, "started"))
 			tellMust(t, err)
 			dir, group, _ := strings.Cut(strings.TrimSpace(string(started)), " ")
@@ -492,7 +503,7 @@ func TestTellIdleReportGetsTellHerdrWait(t *testing.T) {
 	t.Parallel()
 	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle", live: "blocked"})
 	tellWrite(t, filepath.Join(f.root, "hang-report"), "")
-	d, took := tellRunGo(t, f, nil, nil, "_tell", "b1", "nudge", filepath.Join(f.root, "msg"))
+	d, took := tellRunGo(t, f, nil, nil, "tell", "b1", "nudge", filepath.Join(f.root, "msg"))
 	reports, _ := os.ReadFile(filepath.Join(f.root, "reports.log"))
 	if d.code != 1 || !strings.Contains(d.logged, "herdr did not take the idle report") || !strings.Contains(string(reports), "--state idle") ||
 		took < tells.HerdrWait || took > tells.HerdrWait+10*time.Second {
@@ -511,7 +522,7 @@ func TestTellLadderArmsOnlyWithALadder(t *testing.T) {
 	for _, set := range []string{"", "opus,fable"} {
 		f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
 		cfg := []string{"escalate_ladder=" + set, "step_up_findings=1", "top_rung_rounds=2", "goal=off"}
-		d, _ := tellRunGo(t, f, cfg, []string{frameEnvStepUpBusy + "=5"}, "_tell", "b1", "findings", filepath.Join(f.root, "msg"))
+		d, _ := tellRunGo(t, f, cfg, []string{frameEnvStepUpBusy + "=5"}, "tell", "b1", "findings", filepath.Join(f.root, "msg"))
 		arms := tellArms(t, f, nil)
 		if d.stdout != "told b1\n" || d.logged != "ok ~~ round=2 verdict=findings" || !strings.Contains(arms, "_review-round b1\n") {
 			t.Errorf("escalate_ladder=%q: the findings tell ended %+v with arms %q, want it told with round=2", set, d, arms)
@@ -533,7 +544,7 @@ func TestTellReadsAnAPIStop(t *testing.T) {
 			t.Parallel()
 			f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "idle"})
 			tellWrite(t, filepath.Join(f.root, "screen"), tc.screen)
-			d, _ := tellRunGo(t, f, []string{"goal=off"}, nil, "_tell", "b1", "nudge", filepath.Join(f.root, "msg"))
+			d, _ := tellRunGo(t, f, []string{"goal=off"}, nil, "tell", "b1", "nudge", filepath.Join(f.root, "msg"))
 			if d.code != 0 || d.stdout != tc.want {
 				t.Errorf("the tell ended %+v, want %q", d, tc.want)
 			}
@@ -546,7 +557,7 @@ func TestTellReadsAnAPIStop(t *testing.T) {
 func TestTellLogsTheStaleBlockedIncident(t *testing.T) {
 	t.Parallel()
 	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle", live: "blocked"})
-	d, _ := tellRunGo(t, f, []string{"goal=off"}, []string{frameEnvBuilderRoles + "=code"}, "_tell", "b1", "nudge", filepath.Join(f.root, "msg"))
+	d, _ := tellRunGo(t, f, []string{"goal=off"}, []string{frameEnvBuilderRoles + "=code"}, "tell", "b1", "nudge", filepath.Join(f.root, "msg"))
 	log, _ := os.ReadFile(filepath.Join(f.proj, ".swarm", "events.tsv"))
 	if want := "\tincident\tb1\t-\tstale-blocked: "; d.code != 1 || strings.Count(string(log), want) != 1 || !strings.Contains(string(log), " ~~ slug=b1 role=code") {
 		t.Errorf("the tell ended %+v with events %q, want one line with %q and b1's slug and role", d, log, want)
@@ -580,7 +591,7 @@ func TestTellPastAHungTask(t *testing.T) {
 			t.Parallel()
 			f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "idle"})
 			tellWrite(t, filepath.Join(f.root, "claude-config", "projects", "p", "sb.jsonl"), tellTestHungLog(tc.launched))
-			d, _ := tellRunGo(t, f, []string{"stall_minutes=105", "goal=off"}, nil, "_tell", "b1", "nudge", filepath.Join(f.root, "msg"))
+			d, _ := tellRunGo(t, f, []string{"stall_minutes=105", "goal=off"}, nil, "tell", "b1", "nudge", filepath.Join(f.root, "msg"))
 			if d.code != 0 || d.stdout != tc.want {
 				t.Errorf("the tell ended %+v, want %q", d, tc.want)
 			}
@@ -637,7 +648,7 @@ esac
 // tellTestStateClaude answers claude agents --json with no session a second late.
 const tellTestStateClaude = "#!/bin/sh\nsleep 1\necho '[]'\n"
 
-// If --herdr-wait bounds each of the state read's reads in place of the whole read, the slow claude
+// If tellWire's wait bounds each of the state read's reads in place of the whole read, the slow claude
 // list and the hung pane read take 4 s past a 3 s wait, and this goes red; it goes red too if that cut
 // is not cut, or the read is not busy.
 func TestTellStateWaitBoundsTheWholeRead(t *testing.T) {

@@ -262,7 +262,7 @@ func TestMergeAfterStepsRelease(t *testing.T) {
 	}
 }
 
-// The nudge hands tell the message under _pull-forward's tell: line, from a temp file it removes, with
+// The nudge hands tell the message under the pull forward's tell: line, from a temp file it removes, with
 // stdin on /dev/null, and gives tell's code and last line, stderr included. An answer with no tell: line
 // sends nothing: if it did, a builder whose worktree was pulled would be told to pull. A tell past its
 // wait is cut with within's code.

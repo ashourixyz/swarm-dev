@@ -9,7 +9,7 @@ type statusArmsPane struct {
 	Name, Pane string
 }
 
-// checkPanes is pane_check on each pane, in order (the _pane-check entry's): it keeps each pane's file
+// checkPanes is pane_check on each pane, in order (paneCheckRunWith): it keeps each pane's file
 // under .swarm/panes and logs a stop it finds. status reads neither here.
 func (s *statusWire) checkPanes(panes []statusArmsPane) {
 	lookup := nextLookup(s.w.bridgeEnv())

@@ -2,7 +2,7 @@
 # agent_names_test.sh — herdr holds an agent's name cut at 32 characters (agent_name), so a long epic's
 # conductor runs as the first 32 characters of conduct-<epic>. With no brief of it in .swarm/briefs,
 # next and status map that cut name back to its epic on the board (conduct_epic, through name_to_slug
-# and the binary's _name-slug): they find its report, watch its epic and start no second conductor.
+# and the binary's NameSlug): they find its report, watch its epic and start no second conductor.
 # A short name maps as before, with its epic on the board or gone from it.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
