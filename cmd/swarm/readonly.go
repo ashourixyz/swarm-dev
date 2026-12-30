@@ -23,7 +23,6 @@ import (
 var readOnly = []string{
 	"_base",
 	"_base-merged",
-	"_board-rel",
 	"_brief",
 	"_build-started",
 	"_ci-red-scan",
@@ -46,7 +45,6 @@ var readOnly = []string{
 	"_tell-queue-check",
 	"_trusted",
 	"_unblock-scan",
-	"_union-file",
 	"base",
 	"config",
 	"cost",

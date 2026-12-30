@@ -656,9 +656,9 @@ esac >> "$H/projects/p/$sid.jsonl"
 END
 `
 
-// movedAgentsMakeTest is ps's table and herdr's process info for a builder whose tool shell runs make
-// test, for as long as the first %s says.
-const movedAgentsMakeTest = `printf '%%s\n' '100 1 3:00:00 -zsh' '200 100 3:00:00 claude' '300 200 %[1]s /bin/zsh -c make test' '310 300 %[1]s make test' > "$R/ps"
+// movedAgentsTestRun is ps's table and herdr's process info for a builder whose tool shell runs the test
+// command %[2]s, for as long as %[1]s says.
+const movedAgentsTestRun = `printf '%%s\n' '100 1 3:00:00 -zsh' '200 100 3:00:00 claude' '300 200 %[1]s /bin/zsh -c %[2]s' '310 300 %[1]s %[2]s' > "$R/ps"
 echo '{"result":{"process_info":{"pane_id":"w:1","shell_pid":100}}}' > "$R/info-w:1"
 `
 
@@ -707,8 +707,9 @@ func TestMovedAgentsTriggers(t *testing.T) {
 		{"stall, ladder off", "", "sonnet", busy, "OLD", "wait --stall s 3000", "3|||0||gone", []string{"\nstalled: working", "\tstalled: working", " role=code-sonnet bg=0 test=0 sign=0"}},
 		{"stall, a live background task", "+", "sonnet", busy + bg, "OLD", "wait --stall s 3000", "1|||0||gone", []string{"busy\n", "!\nstalled:"}},
 		{"by hand, a live background task", "+", "sonnet", busy + bg, "", "step-up s stalled", "0|" + stalled + "||0||gone", []string{"~~ bg=1 test=0 sign=0"}},
-		{"stall, make test for 10 minutes", "+", "sonnet", busy + fmt.Sprintf(movedAgentsMakeTest, "10:00"), "OLD", "wait --stall s 3000", "1|||0||gone", []string{"busy\n", "!\nstalled:"}},
-		{"stall, make test for 2 hours 30", "", "sonnet", busy + fmt.Sprintf(movedAgentsMakeTest, "2:30:00"), "OLD", "wait --stall s 3000", "1|||0||gone", []string{"busy\n", "!\nstalled:"}},
+		{"stall, make test for 10 minutes", "+", "sonnet", busy + fmt.Sprintf(movedAgentsTestRun, "10:00", "make test"), "OLD", "wait --stall s 3000", "1|||0||gone", []string{"busy\n", "!\nstalled:"}},
+		{"stall, make test for 2 hours 30", "", "sonnet", busy + fmt.Sprintf(movedAgentsTestRun, "2:30:00", "make test"), "OLD", "wait --stall s 3000", "1|||0||gone", []string{"busy\n", "!\nstalled:"}},
+		{"stall, go test for 10 minutes", "+", "sonnet", busy + fmt.Sprintf(movedAgentsTestRun, "10:00", "/usr/local/go/bin/go test ./..."), "OLD", "wait --stall s 3000", "1|||0||gone", []string{"busy\n", "!\nstalled:"}},
 		{"tell", "+", "sonnet", movedAgentsTold, "", "tell s findings F", "1|" + third + "||0||gone", []string{round3, "\nfix it\n", "!told s"}},
 		{"tell, ladder off", "", "sonnet", movedAgentsTold, "", "tell s findings F", "0|||0||gone", []string{"told s", "From the conductor:\n"}},
 		{"tell, step_up_findings = 2", "+step_up_findings = 2\n", "sonnet", strings.Replace(movedAgentsTold, " 1 2 ", " 1 ", 1), "", "tell s findings F", "1|ok (findings-2: sonnet -> opus)||0||gone",

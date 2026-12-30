@@ -53,7 +53,7 @@ func TestStoryRulesInTheBrief(t *testing.T) {
 		"a conflict":                    "merge origin/dev into your branch, resolve it (keep both sides of any list), re-run the tests for the files you resolved and push",
 		"the draft rule":                s.DraftRule("dev"),
 		"the merge rule":                s.MergeRule(),
-		"the stop-run rule":             s.StopRunRule(s.Project),
+		"the stop-run rule":             StopRunRule(),
 		"the base-merge rule":           BaseMergeRule("dev"),
 		"the push rule":                 stacktext.BaseMergePush("dev"),
 		"the parent rule":               stacktext.ParentRule(),

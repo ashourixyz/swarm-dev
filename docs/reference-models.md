@@ -147,7 +147,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Any agent with a Claude session, builder or not, also counts its session log (`.jsonl`).
   For `wait --stall` that is the newest entry of the agent's own work (an assistant message, a tool call or a tool result) in the log or in its Task subagents' logs (`<session>/subagents/*.jsonl`).
   Compaction, summary and background-task entries do not count, because a session hung on a command keeps writing them.
-  `wait` also counts a test suite running in the agent's pane as work: a process under the pane's shell that runs `make test`, `make check`, or `scripts/test.sh` (through a shell, or run directly).
+  `wait` also counts a test suite running in the agent's pane as work: a process under the pane's shell that runs `make test`, `make check`, `scripts/test.sh` (through a shell, or run directly) or `go test`.
   While that run is alive, however long it has run, `wait --stall` finds no stall and `wait` does not say `stuck: no output`.
   A command that only names one, such as `grep scripts/test.sh` or `cat test`, is not a test run, and neither is one in another pane.
   When herdr's process info or the process list cannot be read, the run is not seen, and the stall fires as it would without one.

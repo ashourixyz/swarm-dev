@@ -440,7 +440,7 @@ whether a builder is at work or not. For each one it prints:
   the poll's herdr list and idle, with no background task in its session launched less than 3 times
   `stall_minutes` ago (a swarm.sh wait counts at any age; a task whose process has ended counts at
   no age) and no test suite running in its
-  pane (`make test`, `make check` or `scripts/test.sh`). `.swarm/lead/pr-heads` keeps each open PR's head
+  pane (`make test`, `make check`, `scripts/test.sh` or `go test`). `.swarm/lead/pr-heads` keeps each open PR's head
   and when a poll first saw it. Findings told before then do not count, so a head seen first after a long gap
   in `wait --lead` waits for its next findings. The line names N, never the minutes that passed, so it
   reads the same on every poll and wakes the lead once. When herdr's list or Claude Code's list of sessions

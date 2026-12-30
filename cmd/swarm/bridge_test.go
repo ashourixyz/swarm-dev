@@ -95,8 +95,8 @@ func TestBridgeRefusesWithNoHome(t *testing.T) {
 	var out, errs bytes.Buffer
 	c := bridgeCall("", &out)
 	c.stderr = &errs
-	code := c.swarm(c.stdout, "_board-rel")
-	want := "swarm: _board-rel: the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run\n"
+	code := c.swarm(c.stdout, "_target")
+	want := "swarm: _target: the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run\n"
 	if code != exitUsage || out.Len() != 0 || errs.String() != want {
 		t.Errorf("no home: code %d, stdout %q, stderr %q; want %d, nothing, %q", code, &out, &errs, exitUsage, want)
 	}
@@ -200,7 +200,7 @@ func TestBridgeForStartsNothingPastTheBound(t *testing.T) {
 		out := &bytes.Buffer{}
 		c := bridgeCall(home, out)
 		c.ctx = tc.ctx
-		if code := c.bridgeFor(tc.left, out, "_board-rel"); code != bridgeCutExit || out.Len() != 0 {
+		if code := c.bridgeFor(tc.left, out, "_target"); code != bridgeCutExit || out.Len() != 0 {
 			t.Errorf("%s: exit %d, stdout %q; want %d and nothing", name, code, out, bridgeCutExit)
 		}
 		if _, err := os.Stat(filepath.Join(home, "bin", "record")); err == nil {

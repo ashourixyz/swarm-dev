@@ -9,11 +9,9 @@ package listfile
 
 import "strings"
 
-// Rule is a set of list files: each path in Names, and each file right under a Dir folder whose
-// name ends in that Dir's Ext.
+// Rule is a set of list files: each file right under a Dir folder whose name ends in that Dir's Ext.
 type Rule struct {
-	Names []string
-	Dirs  []Dir
+	Dirs []Dir
 }
 
 // Dir is a folder whose files are list files when their names end in Ext. Dir ends in /, and a file
@@ -22,11 +20,8 @@ type Dir struct {
 	Dir, Ext string
 }
 
-// Set is the list files: a .tsv file right under docs/port/, and scripts/test-map.tsv.
-var Set = Rule{
-	Names: []string{"scripts/test-map.tsv"},
-	Dirs:  []Dir{{Dir: "docs/port/", Ext: ".tsv"}},
-}
+// Set is the list files: a .tsv file right under docs/port/.
+var Set = Rule{Dirs: []Dir{{Dir: "docs/port/", Ext: ".tsv"}}}
 
 // Is reports whether path, relative to its repo's root, is one of Set's list files.
 func Is(path string) bool {
@@ -36,11 +31,6 @@ func Is(path string) bool {
 // Has reports whether path is one of r's list files. The path is compared as it is written: no ./
 // is dropped and nothing is cleaned.
 func (r Rule) Has(path string) bool {
-	for _, n := range r.Names {
-		if path == n {
-			return true
-		}
-	}
 	for _, d := range r.Dirs {
 		if rest, ok := strings.CutPrefix(path, d.Dir); ok && strings.HasSuffix(rest, d.Ext) && !strings.Contains(rest, "/") {
 			return true

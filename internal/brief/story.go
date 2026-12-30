@@ -58,11 +58,6 @@ func (s Story) StoryBrief(slug, src, base string) (text, warn string) {
 	epic := storyField(fm, story, storyEpicKey, note)
 	epicFile := s.Board + "/epics/" + epic + ".md"
 	inEpic := epic != "" && rulesIsFile(s.Store, epicFile)
-	// The builder's worktree, cut from the base, which src's own checkout need not match; src before one exists.
-	tree := boardstate.WorktreeFor(src, slug)
-	if info, err := s.Store.Stat(tree); err != nil || !info.IsDir() {
-		tree = src
-	}
 	ref, cleanup := s.storyCleanup(fm, slug, src, epic, inEpic, note)
 	codex, err := s.CodexRule(base, slug)
 	note(err)
@@ -73,8 +68,8 @@ func (s Story) StoryBrief(slug, src, base string) (text, warn string) {
 		"Rules: read AGENTS.md first. " + cleanup + " " + storyLine(s.MergeRule()) + " Never touch real cloud or\n" +
 		"credentials. " + s.DraftRule(base) + " Before you push, for each function, command-line flag\n" +
 		"or error message the diff changes, re-read its header comment, error text and every README, doc, command\n" +
-		"or skill line that names it, and fix each one that no longer matches. " + codex + " " + s.ReviewTestsRule(tree) + " Run a long test run in the background\n" +
-		"(Bash run_in_background), so its end wakes you, and act on its result when it ends. " + s.StopRunRule(tree) + " After the PR opens, push what is ready and put\n" +
+		"or skill line that names it, and fix each one that no longer matches. " + codex + " " + s.ReviewTestsRule() + " Run a long test run in the background\n" +
+		"(Bash run_in_background), so its end wakes you, and act on its result when it ends. " + StopRunRule() + " After the PR opens, push what is ready and put\n" +
 		"further points in the PR body, rather than a push for each: every push restarts CI. If `gh pr view --json mergeable` says\n" +
 		"CONFLICTING, merge origin/" + base + " into your branch, resolve it (keep both sides of any list), re-run\n" +
 		"the tests for the files you resolved and push: a conflicted PR runs no checks and waits forever. " + BaseMergeRule(base) + " " + stacktext.BaseMergePush(base) + " " + stacktext.ParentRule() + " " + storyLine(s.WaitPRRule(then, "say so in your reply", storyHead)) + " " + s.MutationRule() + " Record it\n" +
@@ -136,7 +131,7 @@ func (s Story) storySiblings(slug string) string {
 	if sibs != "" {
 		b.WriteString("These stories build beside you and name a .go file in a Go package where your touches name one, so a name you both declare breaks only once both merge:\n" + sibs + "\n")
 	}
-	b.WriteString("Name every Go helper after its file, so a story building beside you in the same package never declares the same name. After you push, build your branch merged with each ref `swarm.sh _go-siblings " + slug + " --refs` prints then (each sibling's branch on origin, then origin/main), in the background (Bash run_in_background). If a build fails, fix it (rename a name you both declare), commit and push again. Where `scripts/select-tests.sh --run` has the siblings check (go-siblings-check), it builds your last commit that way, so the run you start after the push does it for you.\n")
+	b.WriteString("Name every Go helper after its file, so a story building beside you in the same package never declares the same name. After you push, build your branch merged with each ref `swarm.sh _go-siblings " + slug + " --refs` prints then (each sibling's branch on origin, then origin/main), in the background (Bash run_in_background). If a build fails, fix it (rename a name you both declare), commit and push again.\n")
 	return b.String()
 }
 

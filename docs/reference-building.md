@@ -474,7 +474,7 @@ one (a fix-main story, which `internal/fixmain` writes), since its builder reads
 `touches` name the same file in the same repo and the same part (`file:part`) or a part and a longer one that starts with its words, or when both name
 the bare file. A bare file does not clash with a part of it. A part's words are compared past a leading `§`, `#`, "the", "a" or "an", so `x.md:merge queue` and `x.md:merge base` do not clash. Otherwise both build at once, even in the same file: git merges edits to
 different parts of one file, and a story names the functions it changes.
-Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, or `scripts/test-map.tsv`.
+Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`.
 The set is the one merge uses ([reference-merging.md § Merging](reference-merging.md#merging), base merge conflicts in list files).
 Every other file clashes as above, including `bin/swarm.sh:CONFIG_KEYS` and the settings tables.
 A builder whose PR
@@ -485,7 +485,6 @@ swarm.sh line says to (a Stacked line, a merge refusal, a nudge), never just bec
 After a merge of the base that git made clean, with no change of its own, a builder pushes at once and waits on CI with `wait-pr`, running no local test.
 It runs local tests only for the files it changed, such as a conflict it resolved.
 The builder's brief, the restack nudge, a conductor's Stacked-line nudge to merge the base and every conflict nudge carry that rule, from `swarm.sh _stack-text push <base>`.
-Where the worktree has `scripts/select-tests.sh`, its `--run` runs no test file on a branch whose only new commits are such merges, and says why.
 The conductor sends a nudge to merge the base in as a `nudge` tell, which is not a
 review round, and starts a builder in the story's worktree when the one it had was closed after
 `swarm.sh review`. The conductor sends every nudge to a builder that its brief names as
@@ -711,7 +710,7 @@ the shell and everything it started have exited. On 2026-11-15 three builders (#
 sat idle for about 3 hours this way, each waiting on a background test run that had already finished,
 and nothing reported a stall. When the file is gone or the process list cannot be read, the task counts
 as before. A test suite running in
-its pane (`make test`, `make check` or `scripts/test.sh`, as under `stall_minutes`) also keeps it
+its pane (`make test`, `make check`, `scripts/test.sh` or `go test`, as under `stall_minutes`) also keeps it
 from being stuck, for a conductor as for a builder, for as long as the run is alive, with no limit on
 its age. It sends nothing when it says `stuck`: read the pane. `stuck` is
 not a stall, and no close follows from it. When an agent's pane shows Claude Code's usage-limit dialog
@@ -1057,10 +1056,10 @@ with no session recorded, and retired panes.
 The builder's brief is the story file plus the standing rules (never merge, no real cloud, the
 codex loop through `swarm.sh codex-review <base>`, before it pushes re-read the comments, error text and docs that name each function, flag or error message its diff changes and fix the stale ones, reply with the PR URL when CI is green,
 one order for the first push: do the mutation proofs and any check the brief asks for before the PR opens, run the codex loop until a round is clean, commit, then push and open the PR at once, with no test, build or check between that round and the push;
-after that push start only the tests for the change in the background (`scripts/select-tests.sh --run` when its worktree has it), leave the full suite to CI, say in the PR body that the run starts after the push, then fix and push if a file fails;
+after that push start only the project's own tests for the change in the background, leave the full suite to CI, say in the PR body that the run starts after the push, then fix and push if a file fails;
 a codex skip line (`codex skipped: <why>`, `codex did not review: <why>`) stands in for the clean round, and a fallback's clean round counts as codex's; with `codex = off` or `builder_codex = off` the tests start first, and the change's own test files passing, or the run reaching `stall_minutes`, stands in for it;
 after review fixes start the tests again and push once the change's test files pass or the run reaches `stall_minutes`, run a long test run in the background (Bash `run_in_background`) so its end wakes it and act on the result when it ends,
-before it pushes stop any other test run of its own still going (by its background task or its PID, since the guard refuses `pkill` and `killall`; where the worktree has `scripts/select-tests.sh`, a `kill` of the `select-tests.sh` or `make` it started, which `scripts/test.sh` turns into a stop of every job and test of the run),
+before it pushes stop any other test run of its own still going (by its background task, or by its PID where that ends all it started, which for `go test` it does not; the guard refuses `pkill` and `killall`),
 after the PR opens push what is ready and put further points in the PR body, and keep any load it starts on purpose within 4 CPUs in all, remove it when the check ends and never poll for it with a `pgrep -f` pattern that matches the poll itself), the epic's `check:` command when it has one
 (the builder runs it before opening the PR), then swarm-dev's own rules from the plugin's
 [`rules.md`](../rules.md), then the project's own rules from
@@ -1076,7 +1075,6 @@ The brief reads only the clone's branches, and `--refs` asks origin too, so it a
 Every such brief, with siblings or none, tells the builder to name every Go helper after its file, and after a push to build its branch, in the background, merged with each ref `swarm.sh _go-siblings <slug> --refs` prints: each sibling's branch on origin as origin has it then, then always `origin/main`, where a sibling that merged has its files.
 If a build fails, the builder fixes it, commits and pushes again.
 The build holds no push: CI's go-checks and the merge queue catch a clash before the merge.
-Where `scripts/select-tests.sh --run` has the siblings check (go-siblings-check), it builds the last commit that way, so the run started after the push does it.
 `_go-siblings` writes nothing, so it logs no event line.
 When it fails, the brief says so, with its first line.
 
@@ -1270,24 +1268,6 @@ The checklist asks about five things, each with its own finding kind:
 codex starts each such finding's title with its kind, and the builder's brief says to log the finding under that kind.
 So `swarm.sh flow reviewers` counts each kind apart.
 At planning time, each `risk: high` story's skeptic in `/plan-epic` asks the same five questions of the plan.
-
-In this repository, `make test-docker` runs `make test` inside a Linux container.
-A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.
-`scripts/select-tests.sh --run --docker` does the same for the tests mapped to the change.
-`make test` and `scripts/select-tests.sh --run` switch to it on their own when the binary finds a process start takes over 0.5 s and docker answers.
-With no docker they give each file three times its `TEST_FILE_TIMEOUT`.
-It takes the same `TESTS`, `JOBS` and `SHARD`, with `JOBS` 4 when none is given, and the container gets 4 CPUs.
-The image has the Ubuntu and Go that the test-shard job in `.github/workflows/ci.yml` names, so a change there reaches the container.
-The checkout is mounted read-only, and the container copies its tracked files and the untracked ones git does not ignore, so an ignored file such as a `.env` never reaches it.
-The run writes nothing into the checkout, and its output comes to the terminal as `make test`'s does.
-Its `.swarm/test-runs.tsv` and `events.tsv` lines land in the main checkout's `.swarm`, as `make test`'s do.
-It takes no slot under the machine-wide cap in `~/.swarm/test-cap`, since the container's processes are not the host's; `--cpus 4` holds its load instead.
-A TERM to the `make` or `select-tests.sh` you started stops the container and removes it.
-Each run copies the checkout and builds the binary before the first file starts, so it pays off on a run of more than a few quick files.
-The first run also builds the image, which takes a few minutes.
-With no docker on PATH, or a docker whose daemon does not answer, it prints one line saying so and fails.
-It never falls back to running the tests on the host.
-The container runs on the machine's own CPU type (arm64 on an Apple Silicon Mac), and CI's runner is amd64, so CI's full run is still the gate.
 
 ## Commands
 

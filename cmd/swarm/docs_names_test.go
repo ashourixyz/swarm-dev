@@ -361,7 +361,7 @@ func TestDocsNamesIdleLineAsPrinted(t *testing.T) {
 // change one part build at once; if it counts the list files a merge keeps both sides of, stories that only
 // add rows wait on each other. Two ready stories of two epics share both here: the row names the code part alone.
 func TestDocsNamesStoryClashRows(t *testing.T) {
-	const lists = "docs/port/names.tsv:row x, scripts/test-map.tsv:x row"
+	const lists = "docs/port/names.tsv:row x, docs/port/locks.tsv:x row"
 	root := t.TempDir()
 	docsNamesStory(t, root, "a", "status: ready\nepic: e1\ntouches: ["+lists+", bin/x.sh:f]")
 	environ := docsNamesStory(t, root, "b", "status: ready\nepic: e2\ntouches: ["+lists+", bin/x.sh:f check]")

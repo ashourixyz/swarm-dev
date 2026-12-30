@@ -80,7 +80,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | "API Error: Can't reach the API server (ENOTFOUND)" or another network error on an agent | nothing: once the network answers, `wait --lead` resumes it once per stop |
 | `swarm.sh merge` refuses with "the read failed on the network after 3 tries" | run `swarm.sh merge <url>` again: the head was never read as red |
 | `swarm.sh merge` stopped a PR while GitHub's budget was spent, and its line ends `turn auto-merge off by hand` | wait for the reset `gh api rate_limit` names, then turn auto-merge off and take the PR out of the merge queue on GitHub |
-| a reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `scripts/test-map.tsv`) | nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself. After `not resolved:`, pull, merge origin/main into its branch, keep both sides of the list, push |
+| a reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`) | nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself. After `not resolved:`, pull, merge origin/main into its branch, keep both sides of the list, push |
 | the guard refuses a merge as "joined to another command" or "written to a file" | run `swarm.sh merge <url>` alone in its Bash call, and write text that quotes a merge with the Write tool |
 | a restored pane with no agent, whose shell says the `swarm` binary its command starts is not there | run `swarm.sh restart <slug>`: it reopens the builder's session in a new pane. Claude Code has removed the plugin version that started the builder, so run `swarm.sh upgrade` too, or the next herdr restart ends the same way |
 | an agent waiting on a prompt or a dialog, or in manual mode | answer the prompt in the pane the lead names, or turn manual mode off there. The lead hears of most within a poll. Manual mode turned on, or a dialog opened, at an idle box can take up to 5 minutes, and a slow pane read ahead of it can add a poll. A ready story's builder in manual mode it handles itself: it closes the pane, then restarts or holds the story |
@@ -398,7 +398,6 @@ claude plugin update swarm-dev@swarm-dev-pre
 
 - `make test` stops a test file that runs past `TEST_FILE_TIMEOUT` seconds (600 unless set, three times that for the files in `SLOW`) and fails it as
   `TIMEOUT <file> after <n>s`, with the file's last 20 lines of output. It also adds a `reap` line naming the file to `.swarm/events.tsv`, beside `test-runs.tsv`; `codex-review` writes one too when it stops a codex that ran past `codex_minutes`.
-- In swarm-dev's own repo, `make test` first times a few process starts. Where the median is over 0.5 s, such as while a virus scanner checks each start, it prints that, then runs the same files through `make test-docker` when docker answers. With no docker it gives each file three times its `TEST_FILE_TIMEOUT`. `SWARM_SLOW_CHECK=off` skips the check.
 - In swarm-dev's own repo, `swarm.sh tidy --yes`, which the lead's drive runs every `tidy_minutes`, checks the free disk and Go's build cache. Once the cache is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free, it removes the longest unused entries and prints what it freed:
   `go cache: 41.2 GB in <folder>, over go_cache_gb = 30: freed 18.7 GB (210334 entries, the longest unused first), leaving 22.5 GB`.
   It adds that line to `.swarm/events.tsv` as a `go-cache-trim` line. An entry used in the last 2 hours stays, since a build going now may be reading it.
@@ -407,15 +406,5 @@ claude plugin update swarm-dev@swarm-dev-pre
 - Each `make test` run adds a start line and an end line to the main checkout's `.swarm/test-runs.tsv`: its times, `JOBS`, filter, branch, load, CPUs, the other runs going (load, CPUs and runs read again at the end) and its exit status. A run killed with KILL writes no end line, so the next run writes one for it: status 137, with `-` for the end time, seconds, load, CPUs and other runs, which nobody measured. No `swarm.sh` command reads the file.
 - Each `swarm.sh status` and `next` run adds a row to `.swarm/run-times.tsv`: when it started, the command, the seconds it took and the load average. `swarm.sh flow` reads it in its `run_times` section: per command, the runs, the median and p90 seconds, and the share that took over a minute, then a by-load block with each command's runs and median seconds per load band (under 10, 10-20, 20 and over, or `-` with no load).
 - `make test` runs each test file from its own `TMPDIR` with `SWARM_PROJECT` naming a stand-in project, and fails a file whose `swarm.sh` reaches it: one that does not source `tests/test_helpers.sh` first, and run on its own from a pane would reach the lead's real project. `swarm.sh` also refuses to act on the checkout the tests run from, or a worktree of it, while `SWARM_FORBID_PROJECT` names it, which the runner and the prelude set.
-- `scripts/select-tests.sh` prints the test files that cover this branch's changes against `origin/main`,
-  using `scripts/test-map.tsv`. When a changed file has no row in the map, or its row finds no test, it
-  prints every test file. A change to `bin/swarm.sh` or `bin/binary.sh` prints every test file too,
-  since every command starts through them. `--run` runs the list through `make test`, four files at a time,
-  and never runs every test file. When a changed file would put every test file on the list, `--run` prints a line
-  naming that file and saying CI's full run covers it. It still runs the tests that file's own row lists, and the
-  tests for the other changed files. When none of them has a test, it runs nothing and exits 0. `--known` prints the list `--run` runs.
-  When that list is over half of the `tests/*_test.sh` files, `--run` runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, then the three changed files that pulled in the most, and exits 0.
-  The environment variable `SELECT_TESTS_LOCAL_LIMIT_PCT` sets the percent, which a test uses. To run every test file locally, run `make test`.
-  A test's text, for these matches, takes in the text of each helper under `tests/` it names, such as a fixture it sources; `tests/test_helpers.sh`, which every test sources, is left out.
 - On Bedrock, Vertex or Foundry, agents take the provider and model settings from your session;
   see [reference-building.md § Building](reference-building.md#building).

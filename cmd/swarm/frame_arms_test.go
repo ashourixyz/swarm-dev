@@ -109,10 +109,6 @@ func TestFrameArms(t *testing.T) {
 		{"no slug", "", nil, []string{"_name"}, 1, "", "swarm: 1: slug\n"},
 		{"an empty slug", "", nil, []string{"_name", ""}, 1, "", "swarm: 1: slug\n"},
 
-		{"a board under the project", "docs/", nil, []string{"_board-rel"}, 0, "docs/\n", ""},
-		{"a board at the root", "", nil, []string{"_board-rel"}, 0, "", ""},
-		{"a board outside it, and an argument more", "/vault/", nil, []string{"_board-rel", "x"}, 0, "/vault/\n", ""},
-
 		{"this project's agent", "", nil, []string{"_target", "s1"}, 0, "w:1\n", ""},
 		{"its name before the cut", "", nil, []string{"_target", "S1", "more"}, 0, "w:1\n", ""},
 		{"another project's agent", "", nil, []string{"_target", "other"}, 1, "", frameArmNoAgent("other")},

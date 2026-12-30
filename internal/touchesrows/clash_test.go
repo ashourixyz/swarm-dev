@@ -3,9 +3,8 @@ package touchesrows
 import "testing"
 
 // If Overlap stops skipping the list files, two stories that only add rows to docs/port/names.tsv
-// or scripts/test-map.tsv wait on each other again, and the first rows go red. If it skips more
-// than the list files, or skips by part rather than by file, two stories that share a code part
-// build at once, and the last rows go red.
+// wait on each other again, and the first rows go red. If it skips more than the list files, or skips
+// by part rather than by file, two stories that share a code part build at once, and the last rows go red.
 func TestOverlapSkipsListFiles(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -14,8 +13,6 @@ func TestOverlapSkipsListFiles(t *testing.T) {
 	}{
 		{"one port list, the same part", Entry{File: "docs/port/names.tsv", Part: "row x"}, Entry{File: "docs/port/names.tsv", Part: "row x"}, false},
 		{"one port list, both bare", Entry{File: "docs/port/names.tsv"}, Entry{File: "docs/port/names.tsv"}, false},
-		{"test-map.tsv, the same row", Entry{File: "scripts/test-map.tsv", Part: "x row"}, Entry{File: "scripts/test-map.tsv", Part: "x row"}, false},
-		{"test-map.tsv, both bare", Entry{File: "scripts/test-map.tsv"}, Entry{File: "scripts/test-map.tsv"}, false},
 		{"a list file in another repo", Entry{Repo: "r", File: "docs/port/locks.tsv"}, Entry{Repo: "r", File: "docs/port/locks.tsv"}, false},
 		{"a .tsv below docs/port/ is no list file", Entry{File: "docs/port/x/a.tsv"}, Entry{File: "docs/port/x/a.tsv"}, true},
 		{"a code file, the same part", Entry{File: "bin/swarm.sh", Part: "CONFIG_KEYS"}, Entry{File: "bin/swarm.sh", Part: "CONFIG_KEYS"}, true},

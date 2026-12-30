@@ -73,7 +73,10 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 
 ### Builders
 
-- Run tests only through `make test` or `scripts/select-tests.sh --run`, never a test file by hand: the runner gives each file its own sandbox.
+- Run `go test -p 4 -parallel 4 -timeout 30m` over only the packages you changed, one run at a time, and in `./cmd/swarm` name your tests with `-run`.
+- Never run `go test ./...` or a bare `make test`: CI runs the whole module and every bash test.
+- For a bash test your change reaches, run `make test TESTS="<files>" JOBS=4`, never the file by hand: the runner gives each file its own sandbox.
+- Stop a test run by its background task: a `kill` of go's PID leaves its test binary running.
 - Docs move with behaviour: a PR that changes what a user runs, sees or must do updates every doc that states it (README.md, AGENTS.md, `docs/`, `commands/`, `skills/swarm-dev/`) in the same PR, never a later one.
 - In the docs, a new event, field, line kind, flow section, setting or command goes in as its own list item or block, at its sorted place, one sentence per line.
 - Never lengthen a table row, or a sentence that lists them: git conflicts by line, so two PRs that extend one line clash.
@@ -101,7 +104,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
 - One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same part, or a part and a longer one that starts with its words (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
-- Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, or `scripts/test-map.tsv`.
+- Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`.
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
@@ -227,7 +230,7 @@ If you see this, do that. Each entry is as the code stands at the base of this P
 - **"API rate limit exceeded" (HTTP 403):** wait for the reset time `gh api rate_limit` names. If REST is spent, use the GraphQL budget for a PR create. The `gh-limit-backoff` and `gh-graphql-polls` stories slow and move the polls.
 - **"Your computer went to sleep mid-response":** resume the agent with `swarm.sh tell <agent> resume <file>`. The `sleep-resume` story makes `wait --lead` do it.
 - **`swarm.sh merge` refuses with "the read failed on the network after 3 tries":** run `swarm.sh merge <url>` again. Merge already retried the read 3 times and never calls the head red on a network failure.
-- **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `scripts/test-map.tsv`):** do nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself, with or without a merge queue. After `not resolved:`, pull, merge origin/main into the branch, keep both sides of the list, push.
+- **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`):** do nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself, with or without a merge queue. After `not resolved:`, pull, merge origin/main into the branch, keep both sides of the list, push.
 - **The guard refuses a merge as "joined to another command" or "written to a file":** run `swarm.sh merge <url>` alone in its Bash call. Write text that quotes a merge with the Write tool and pass it with `--body-file`.
 
 For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-to-do).
@@ -284,8 +287,7 @@ commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
 hooks/                hooks.json; merge-guard.sh (runs the binary's guard on merges and commands that lose work), agent-state.sh
                       (an agent's state for herdr), lead-stop.sh (the lead's turn ends only when next allows)
                       and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
-scripts/              test.sh (the make test runner), select-tests.sh and select_tests.py (the tests a branch's
-                      changes map to), test-map.tsv (that map), pre-commit
+scripts/              test.sh (the make test runner), pre-commit
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
 tests/                *_test.sh, run by make test; cmd/swarm/docs_text_test.go checks the docs name only what swarm.sh has
@@ -303,17 +305,14 @@ Before you open a PR:
 ```bash
 make hooks                                  # once: the gitleaks pre-commit hook
 shellcheck bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
-python3 -m py_compile scripts/select_tests.py
-make check                                  # scripts/lint over tests/*.sh and every file in bin/ and hooks/
+make check
 gofmt -l .                                  # must print nothing
 go vet ./...
-errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change
-go test -timeout 30m ./...                  # cmd/swarm alone can pass go test's default limit of 10 minutes on macOS
-scripts/select-tests.sh --run               # start it in the background after the push; commit and push right after a clean codex round; at JOBS=4
-                                            # it never runs the full suite: it names each changed file that would select every test,
-                                            # which CI's full run covers, and runs the tests for the rest
-# make test                                # optional, the whole suite: every tests/*_test.sh: in parallel, SLOW files first, SERIAL ones alone
-                                            # the guard refuses it in an agent's session; an agent names TESTS= or runs select-tests.sh --run
+errcheck ./...                              # at the version .github/workflows/go.yml pins
+go test -p 4 -parallel 4 -timeout 30m <packages>  # the packages you changed but ./cmd/swarm, one run at a time; start it in the background after the push
+go test -p 4 -parallel 4 -timeout 30m -run '<your tests>' ./cmd/swarm  # the whole package takes many minutes: CI runs it
+make test TESTS="<files>" JOBS=4            # the bash tests your change reaches: SLOW files first, SERIAL ones alone
+                                            # with no TESTS it runs every tests/*_test.sh, and the guard refuses that in an agent's session
                                             # a file past TEST_FILE_TIMEOUT (600 s, 3x for SLOW) is killed and fails as TIMEOUT
                                             # each file runs from its own TMPDIR with SWARM_PROJECT naming a stand-in project, and fails
                                             # if its swarm.sh reaches it; an unpinned swarm.sh call stops there
@@ -323,34 +322,19 @@ claude plugin validate .
 ```
 
 Do the mutation proofs, then run the codex loop until a round is clean, commit, push and open the draft PR at once, with no test, build or check between that round and the push.
-Then start `scripts/select-tests.sh --run` in the background: it also builds the branch merged with its Go siblings.
-If a file or a build fails, fix it and push again.
-It never runs the full suite, even for a file the
-map does not know.
-When the tests it selects are over half of `tests/*_test.sh`, it runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, names the changed files that pulled in the most, and exits 0.
-`SELECT_TESTS_LOCAL_LIMIT_PCT` sets that percent; a test sets it.
-CI's sharded run is the gate: `test` is the required check, and it passes when its
-14 `test-shard` jobs do. The full `make test` is for when you want the whole suite locally.
-`make test` needs Go wherever it runs, and so does `scripts/select-tests.sh --run`, which runs make test.
-On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints (each open sibling's branch on origin, then `origin/main`) in a scratch worktree outside the checkout, and fails, naming the ref and the first error, when one does not merge or build.
-When every conflict is in a list file that `swarm.sh merge` keeps both sides of, the check keeps both sides too and goes on to the build.
-A conflict in any other file fails it, naming that file.
-On a branch that changes a `.go` file, `scripts/select-tests.sh --run` then runs errcheck over `./...` at the version `.github/workflows/go.yml` pins, as go-checks does, and fails when it exits non-zero.
-With errcheck missing or at another version, it prints the `go install` line to run and fails; it installs nothing.
-On a branch with merges of `origin/main` that origin does not have yet, `scripts/select-tests.sh --run` runs `swarm.sh _dropped-lines` over them, the check `swarm.sh merge` holds a PR on, and fails naming each line of `origin/main` a merge dropped.
-It also runs shellcheck over the shell files those merges changed, of the ones CI's shellcheck job checks, and fails on a `scripts/test-map.tsv` row that names a plain path the tree lacks, naming the row.
-A path that `origin/main`'s map names too, and `origin/main` lacks too, passes, as main maps some files it may yet gain, such as `go.sum`.
-On a branch whose only commits since origin last had it are merges of `origin/main` that git made clean, with nothing uncommitted, `scripts/select-tests.sh --run` runs no test file and says why: push the merge at once and let CI test it.
+Then start the tests for your change in the background, and build your branch merged with each ref `swarm.sh _go-siblings <slug> --refs` prints.
+If a test or a build fails, fix it and push again.
+CI is the gate: `test` is the required check for the bash tests, and it passes when its `test-shard` jobs do.
+After a merge of `origin/main` that had conflicts, run `swarm.sh _dropped-lines <dir> <origin/main's sha> <HEAD's sha>` before the push: `swarm.sh merge` refuses a PR whose merge dropped a line of `origin/main`.
+`make test` needs Go wherever it runs.
 In this repo, `swarm.sh tidy --yes`, which the lead's drive runs every `tidy_minutes`, trims Go's build cache once it is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free: the longest unused entries go first, and any used in the last 2 hours stay.
 It prints what it freed and adds a `go-cache-trim` line to `.swarm/events.tsv`; `TestTidyTrimsTheGoCache` in `cmd/swarm/go_cache_test.go` holds it.
-On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
-A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
 Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.
 When a test starts a make test of the same tree while the run that built the binary is still going, that make test reuses the binary and builds nothing.
 
 Development rules for anyone, agent or person, working in this repository:
 
-- Run tests only through `make test` or `scripts/select-tests.sh --run`, never a test file by hand.
+- Run `go test` over only the packages you changed and name your tests in `./cmd/swarm`, and run a bash test only through `make test TESTS=`, as [Builders](#builders) says.
 - A new registry that many stories will add to is a folder of one file per entry, read in a fixed order, never one shared line or table.
   Two PRs that each extend one line conflict, and two stories that name it in `touches` clash and wait for each other.
   The settings are one: a new setting is a file `bin/settings/<NNN>-<key>`, and [settings.go](bin/settings/settings.go) there gives its form.
@@ -500,7 +484,7 @@ never `[[wikilinks]]`.
 
 `bin/swarm.sh`, `bin/binary.sh`, the hooks and `bin/gh-shim/gh` must run on macOS's bash 3.2: no `mapfile`, no associative arrays. Pin every GitHub
 Action to a commit SHA, with `persist-credentials: false` and read-only permissions; zizmor fails
-the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`; `test` passes when its 14 `test-shard` jobs do (`SHARD=i/N` runs one locally).
+the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`; `test` passes when its `test-shard` jobs do (`SHARD=i/N` runs one locally).
 The `shellcheck` job checks only the changed shell files on a PR, and every shell file in the merge queue and on a push to `main`.
 `go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, staticcheck, errcheck, go test and the Go layer checks.
 It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and each of the 4 `go-checks-shard` jobs (those tests, split by name through `GO_TEST_SHARD=i/N`, which `shardRun` in `cmd/swarm/shard_test.go` reads) passed; a shard that failed, was cancelled or never ran leaves it red.

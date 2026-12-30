@@ -38,7 +38,7 @@ func tree(command string) string {
 		"  500     1    01:00:00 -bash\n"
 }
 
-// If the pattern lost an arm (make's check, gmake, a shell running the script, the script alone) a
+// If the pattern lost an arm (make's check, gmake, a shell running the script, the script alone, go test) a
 // run would read as none; if it took a word that only names a run, grep would hold a stall.
 func TestRunningReadsTestRunsUnderThePane(t *testing.T) {
 	for _, tc := range []struct {
@@ -54,6 +54,16 @@ func TestRunningReadsTestRunsUnderThePane(t *testing.T) {
 		{"/bin/bash -e /repo/scripts/test.sh tests/a_test.sh", true},
 		{"scripts/test.sh", true},
 		{"/repo/scripts/test.sh", true},
+		{"go test", true},
+		{"/usr/local/go/bin/go test ./...", true},
+		{"go -C /repo test -run TestX ./cmd/swarm", true},
+		{"go -C=/repo test ./...", true},
+		{"go vet ./...", false},
+		{"go tool test2json -t", false},
+		{"go run ./cmd/x test", false},
+		{"cargo test", false},
+		{"grep 'go test' x", false},
+		{"grep go test x", false}, // as ps prints it, without the quotes
 		{"grep scripts/test.sh", false},
 		{"cat test", false},
 		{"make tests", false},

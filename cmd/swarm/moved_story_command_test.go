@@ -188,7 +188,7 @@ func TestMovedStoryCommandReconcile(t *testing.T) {
 	})
 }
 
-// `swarm.sh _board-rel` prints where the config's board_dir is from the project's root: nothing for the root, the
+// The frame's board_rel is where the config's board_dir is from the project's root: nothing for the root, the
 // real path where board_dir has a .. in it, and the full path outside the project. If a nested board loses its
 // parent folder, or a .. stays in the path, a case goes red.
 func TestMovedStoryCommandBoardRel(t *testing.T) {
@@ -204,16 +204,16 @@ func TestMovedStoryCommandBoardRel(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ config, want string }{
-		{"", "docs/\n"},
+		{"", "docs/"},
 		{"board_dir = .\n", ""},
-		{"board_dir = a/b\n", "a/b/\n"},
-		{"board_dir = x/../docs\n", "docs/\n"},
+		{"board_dir = a/b\n", "a/b/"},
+		{"board_dir = x/../docs\n", "docs/"},
 		{"board_dir = docs/..\n", ""},
-		{"board_dir = " + root + "/vault\n", root + "/vault/\n"},
+		{"board_dir = " + root + "/vault\n", root + "/vault/"},
 	} {
 		tellWrite(t, proj+"/.claude/swarm/config", c.config)
-		if got := mainRunIn(t, proj, env, os.Args[0], "_board-rel"); got != c.want+"exit 0\n" {
-			t.Errorf("_board-rel with config %q prints %q; want %q", c.config, got, c.want)
+		if got := mainRunIn(t, proj, env, os.Args[0], "wrapper-fixture"); !strings.Contains(got, "\nboard_rel = "+c.want+"\n") {
+			t.Errorf("wrapper-fixture with config %q prints %q; want board_rel = %q", c.config, got, c.want)
 		}
 	}
 }

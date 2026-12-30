@@ -13,8 +13,6 @@ hooks:
 # Before any file runs, it builds ./cmd/swarm once and hands it to every test in SWARMDEV_BIN, so it
 # needs go on PATH: with no go, or a build that fails, it fails before any file runs. A make test that
 # a test starts of the same tree, while the run that built the binary is going, builds nothing.
-# Then, on a machine whose process starts are slow, it runs the files through make test-docker, or
-# with three times the timeout when there is no docker (scripts/test.sh: The slow-machine check).
 # SERIAL: files whose timing does not hold up beside the others: sleep_scale's own make test runs
 # against a 5 s bound.
 TESTS ?= tests/*_test.sh
@@ -33,13 +31,6 @@ export SWARM_SLEEP_SCALE ?= 0.01
 # stay between them, take that TERM and die, leaving the run going (tests/test_runner_test.sh).
 test:
 	@exec env JOBS="$(JOBS)" SERIAL="$(SERIAL)" SLOW="$(SLOW)" bash scripts/test.sh $(TESTS)
-
-.PHONY: test-docker
-# Run make test inside a Linux container built like CI's test-shard job (scripts/test-docker.sh), for a
-# machine where make test runs many times slower than CI. It takes the TESTS, JOBS and SHARD given here,
-# JOBS 4 when none is; it writes nothing into the checkout, and with no docker it says so and fails.
-test-docker:
-	@exec bash scripts/test-docker.sh
 
 # Fail when gofmt would change a .go file, naming each, then run go vet. CI's go-checks runs both, and the
 # test of the shell in bin/ and hooks/ (internal/layers/starter_text_test.go).

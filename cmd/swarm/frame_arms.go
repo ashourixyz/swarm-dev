@@ -13,11 +13,9 @@ import (
 const frameArmTrusted = "trusted"
 
 func init() {
-	// The last arms bin/swarm.sh's dispatch had in bash. Conductors run _target, as their brief says, and
-	// scripts/select-tests.sh runs _board-rel. Only tests run the other four. Each takes the arguments its
-	// arm took and ignores any more.
+	// The last arms bin/swarm.sh's dispatch had in bash. Conductors run _target, as their brief says. Only
+	// tests run the other four. Each takes the arguments its arm took and ignores any more.
 	register("_name", entry{needsFrame: true, run: frameArmName})
-	register("_board-rel", entry{needsFrame: true, run: frameArmBoardRel})
 	register("_target", entry{needsFrame: true, run: func(c *call) int { return frameArmTarget(c, herdr.Runner{}) }})
 	register("_mtime", entry{needsFrame: true, run: frameArmMtime})
 	register("_trusted", entry{needsFrame: true, run: func(c *call) int { return frameArmTrust(c, git.Repo{}) }})
@@ -55,14 +53,6 @@ func frameArmName(c *call) int {
 		return code
 	}
 	return agentnamesPrint(c, []string{name})
-}
-
-// frameArmBoardRel is `_board-rel`: the board's path from the project root, or nothing for a board at the root.
-func frameArmBoardRel(c *call) int {
-	if c.frame.boardRel == "" {
-		return 0
-	}
-	return agentnamesPrint(c, []string{c.frame.boardRel})
 }
 
 // frameArmTarget is `_target <name>`: this project's pane for an agent name, to address herdr by, or exit 1
