@@ -352,7 +352,7 @@ func (fx *movedWatchNextFx) env(extra ...string) []string {
 // run runs a swarm.sh command in the project to its end, and gives its stdout, stderr and exit code.
 func (fx *movedWatchNextFx) run(env []string, args ...string) (stdout, stderr string, code int) {
 	fx.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*movedWatchNextBound)
+	ctx, cancel := context.WithTimeout(context.Background(), movedWatchNextBound)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], args...)
 	var out, errs strings.Builder
