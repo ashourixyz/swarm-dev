@@ -503,12 +503,6 @@ When the file does not lead its group, such as a file run by hand from a shell w
 A group the test makes itself with `in_new_group` is stopped by `stop_group`, or by `stop_groups` in the trap.
 `tests/test_helpers_test.sh` checks it.
 
-`tests/review_agent_test.sh` is too long for its time cap on a loaded machine, so it runs in parts.
-That file is part 1 and says in `PARTS` how many there are; `tests/review_agent_part<k>_test.sh` sets `TEST_PART` and sources it.
-`scripts/test-map.tsv` names part 1 alone, and `scripts/select-tests.sh` adds its parts.
-To run the whole test by hand, name them all: `make test TESTS="tests/review_agent_test.sh tests/review_agent_part*_test.sh"`.
-`tests/test_shard_test.sh` fails when a part has no file.
-
 In a test, never replace a variable's text in a whole brief with `${brief//"${x}"/}`: macOS's bash 3.2 takes minutes on one of 60 KB.
 Pipe the brief through `perl -pe`, or replace a line at a time.
 
@@ -542,6 +536,7 @@ It is required on `main` too.
 Marking a PR ready for review starts no workflow: no `pull_request` trigger lists `ready_for_review`, since a draft already runs every job on its head, and `tests/workflow_triggers_test.sh` fails, naming the file, on a workflow that lists it.
 A push to a PR cancels the runs of its older head: each workflow that runs on `pull_request` has a `concurrency` group keyed by the workflow and the PR number.
 On any other event the group is the run's own id, so a merge queue or `main` run is never cancelled by it and never waits on another.
+`macos.yml` differs on `main`: its runs there share one group, so one runs, only the newest waits, and GitHub cancels the waiting run a newer merge replaces.
 `tests/workflow_triggers_test.sh` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
 Such a job still starts on a cancelled run, and the new head's run waits until it has had a runner.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
