@@ -33,6 +33,7 @@ type movedLeadQueuePR struct {
 	mergeable, run string // run is its check run's conclusion, "" for a commit status alone
 	open           time.Duration
 	fork           bool
+	base           string // main when empty
 }
 
 func movedLeadQueueURL(n int) string { return "https://github.com/o/r/pull/" + strconv.Itoa(n) }
@@ -49,12 +50,15 @@ func (m *movedLeadQueue) open(repo string, prs ...movedLeadQueuePR) {
 		if p.open == 0 {
 			p.open = movedLeadQueueOld
 		}
+		if p.base == "" {
+			p.base = "main"
+		}
 		checks := `{"__typename":"StatusContext","context":"ci","state":"SUCCESS"}`
 		if p.run != "" {
 			checks = `{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"` + p.run + `"},` + checks
 		}
-		list = append(list, fmt.Sprintf(`{"url":"https://github.com/o/%s/pull/%d","isDraft":true,"headRefName":%q,"headRefOid":%q,"mergeable":%q,"createdAt":%q,"isCrossRepository":%t,"statusCheckRollup":[%s]}`,
-			repo, p.n, p.branch, p.head, p.mergeable, movedLeadQueueAgo(p.open), p.fork, checks))
+		list = append(list, fmt.Sprintf(`{"url":"https://github.com/o/%s/pull/%d","isDraft":true,"headRefName":%q,"headRefOid":%q,"mergeable":%q,"createdAt":%q,"isCrossRepository":%t,"baseRefName":%q,"statusCheckRollup":[%s]}`,
+			repo, p.n, p.branch, p.head, p.mergeable, movedLeadQueueAgo(p.open), p.fork, p.base, checks))
 	}
 	m.set("prs."+repo+".json", "["+strings.Join(list, ",")+"]")
 }
