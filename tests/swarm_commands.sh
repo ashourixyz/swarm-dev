@@ -4,9 +4,7 @@
 # tests/diff_run.sh, whose stage run skips the compare of a fixture whose command tree a lacks. It also has
 # tree_runs, by which a fixture picks what it runs, and tree_binary_sh, by which it finds the tree's binary.sh,
 # for diff_run.sh and speed_run.sh, which build the fixtures.
-# Only they and diff_run_skip_test.sh, which checks it, source it. A test takes the reach of each helper it names
-# (tests/port_tests_list_test.sh), so this reader in tests/test_helpers.sh, which every test sources,
-# would give every test text reach.
+# Only they and diff_run_skip_test.sh, which checks it, source it.
 #
 # The names come from the binary's own table, through its _commands entry (cmd/swarm/commands.go). A tree
 # whose bin/swarm.sh still has a dispatch(), such as the release tag a stage run starts from, is read from

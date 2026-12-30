@@ -121,15 +121,15 @@ func (r stallsRead) project(parts ...string) string {
 	return filepath.Join(append([]string{r.c.frame.project}, parts...)...)
 }
 
-// board reads the stories, the epics, events.tsv, the conductors' report files and the findings
-// files into a stalls.Board at now.
+// board reads the stories, the epics, events.tsv with the lead's holds in it, the conductors' report
+// files and the findings files into a stalls.Board at now.
 func (r stallsRead) board(now float64) (stalls.Board, error) {
 	st, f := r.c.store, r.c.frame
 	queue, _ := strconv.Atoi(f.setting(queueMinutesKey))
 	b := stalls.Board{Now: now, QueueMinutes: queue, Merge: f.setting(mergeKey), MergeCosts: f.setting(mergeCostsKey),
 		MergeProtected: f.setting(mergeProtKey),
 		Stories:        map[string]stalls.Story{}, Epics: map[string]string{}, EpicFM: map[string]map[string]string{},
-		Reports: map[string]bool{}, HLDs: map[string]map[string]string{}}
+		Reports: map[string]bool{}, HLDs: map[string]map[string]string{}, Held: r.c.nextFrontHeld()}
 	events, err := touchesrows.OkEvents(st, r.project(".swarm", "events.tsv"))
 	if err != nil {
 		return b, err

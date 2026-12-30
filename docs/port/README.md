@@ -5,22 +5,12 @@
 This folder holds the lists that the v0.32 Go port is checked against.
 Each list is a tab-separated file with `#` comment lines at its top.
 The comment lines say how to read the columns.
-Each list has a test under `tests/`, except exit-codes.tsv, which has none yet.
+Each list has a test under `tests/`.
 Each test's failure line names the file and the row.
 This is the one folder under `docs/` for contributors. The rest of `docs/` is for users.
 
 ## What each list holds
 
-- [tests.tsv](tests.tsv) lists the tests that reach inside the code, and what the port does with each.
-  Its test is [tests/port_tests_list_test.sh](../../tests/port_tests_list_test.sh).
-  The test applies the reach rule in the file's header to every `tests/*_test.sh` and fails on a test with no row.
-  A PR that adds a test which reaches inside adds its row in the same PR.
-  A row stays when its test stops reaching, because the list is the record.
-  A text row's `go_check` says what the Go check asserts once the bash it reads is gone.
-- [sites.tsv](sites.tsv) lists the inline Python sites that import a Python helper `bin/lib` had, and the epic that rewrites each.
-  Its test is [tests/port_sites_test.sh](../../tests/port_sites_test.sh).
-  The test fails on a site with no row.
-  A PR that adds an inline site adds its row.
 - [swarm-names.tsv](swarm-names.tsv) lists every `SWARM_` name that a file under `bin/`, `hooks/`, `cmd/` or `internal/` names.
   Its test is [tests/port_swarm_names_test.sh](../../tests/port_swarm_names_test.sh).
   The test fails on a name with no row, on a row no file names, and on a row whose files differ from the files that name it.
@@ -40,28 +30,19 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
   The test fails on a row when none of its `read_by` functions still names the field.
   A port that moves a reader points `read_by` at the new function.
   Rows stay as the record.
-- [exit-codes.tsv](exit-codes.tsv) lists the exit codes of each command, hook script and the gh shim, as of v0.31.3.
-  No test reads it yet.
-  Its `pinned by` column names the tests that assert each code, or `none`.
 
 ## What a PR does
 
-A PR adds a row for a new `SWARM_` name, lock take site, inline site or inside-reaching test.
+A PR adds a row for a new `SWARM_` name or lock take site.
 A PR deletes a row where the reviewer sees it when a name goes.
-The rows of tests.tsv, names.tsv and fields.tsv stay as the record.
+The rows of names.tsv and fields.tsv stay as the record.
 
 ## How a port and its reviewer use them
 
 A port PR keeps each test above green, or edits the row it breaks in the same PR.
-A port epic's plan reads the tests.tsv rows whose `epic` column names it.
-A row whose `go_check` states an assertion is a check the epic must add.
-A row whose `go_check` is empty or says `retired-with:` adds no Go check.
-Every row still carries the work its `mark` sets, whatever its `go_check` says.
-A `becomes-a-Go-test` row moves its cases into a Go test.
-A `rewrite-from-outside` row is rewritten to drive the command from outside.
 The reviewer reads the deleted bash against the Go, rule by rule, with these lists as the checklist.
 That is step 6 of the port's method (`board/hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md:262`).
-A name, lock, field or code that is in a list and not in the Go is a finding.
+A name, lock or field that is in a list and not in the Go is a finding.
 
 ## The SWARM_ set is open
 

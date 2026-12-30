@@ -113,7 +113,7 @@ WF_REST='gh api --paginate repos/o/svc/pulls\\?state=open\\&per_page=100\\&sort=
 # and ends at once, to its pid or its group (143, 129, 130), with watch-seen as it was. bash's watch did
 # so too on macOS's bash 3.2.57 and Linux's bash 5.3.9, but for an INT to its pid alone: bash waited out
 # the nap, whose sleep did not die of it, and the second poll printed its line, wrote watch-seen and
-# exited 0 (scripts/allow/stage-3/watch-switch.md). docs/port/exit-codes.tsv's watch rows quote these.
+# exited 0 (scripts/allow/stage-3/watch-switch.md).
 wf_sig() {
   wf_project
   wf_rows gql.1

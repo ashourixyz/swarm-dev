@@ -118,8 +118,8 @@ def helpers(root):
             if not h.endswith("_test.sh") and h != SHARED_HELPER]
 
 
-# test_text(root, t) — a test's text, then the text of each helper under tests/ it names (HELPERS), as
-# port_tests_list_test.sh takes a helper's reach: a fixture file the test sources holds its stubs, the
+# test_text(root, t) — a test's text, then the text of each helper under tests/ it names (HELPERS):
+# a fixture file the test sources holds its stubs, the
 # files it copies and the swarm.sh commands it runs. One level: a helper's own helpers are not read.
 # Read once a run, as each changed path asks for every test's.
 @functools.lru_cache(maxsize=None)
