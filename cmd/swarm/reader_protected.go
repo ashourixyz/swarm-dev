@@ -81,8 +81,8 @@ func readerProtectedOwn(c *call) int {
 // readerProtectedDir is `_reader own-dir`, which bash's own_unknown (bin/lib/merge.sh) runs: the
 // paths on stdin, one a line, that are under one of this plugin's own-repo directories (merge.OwnDir),
 // in any case of letters, in the order given, each with a LF. `_reader own-dir --list` reads no stdin
-// and prints the directories themselves (merge.OwnList), each with its trailing slash, for
-// tests/doc_check_test.sh. Either exits 0 and writes nothing. Any other argument exits exitUsage with
+// and prints the directories themselves (merge.OwnList), each with its trailing slash. The doc check
+// (docs_text_test.go) calls merge.OwnList itself. Either exits 0 and writes nothing. Any other argument exits exitUsage with
 // one line; a stdin it cannot read or a stdout that fails to take the lines exits 1.
 func readerProtectedDir(c *call) int {
 	if len(c.args) == 1 && c.args[0] == readerProtectedList {

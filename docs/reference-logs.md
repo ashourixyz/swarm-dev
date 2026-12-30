@@ -907,7 +907,7 @@ An effect is marked `delete?` only when its setting is on, it has settled in, an
 Without `--since`, the window is the 30 days up to `--until` (or up to today). The section ignores
 `--epic`.
 
-`tests/features_test.sh` checks swarm-dev's own `docs/features.tsv`. A metric that names
+`cmd/swarm/features_list_test.go` checks swarm-dev's own `docs/features.tsv`. A metric that names
 `flow <section>` must name a section that `swarm.sh flow` runs: flow prints
 its `## <section>` line and no `error: <section>:` line under it. A metric written `flow:` with
 no section, or with no `flow` at all, passes. A row whose `landed` is an epic of the 0.30 and 0.31 HLD

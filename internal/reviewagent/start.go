@@ -260,7 +260,7 @@ func (r *startRun) tries() error {
 	if err := startRemove(r.d.FM.Store, base+startHead); err != nil {
 		return err
 	}
-	// The role is a literal, as the roles tests (tests/roles_test.sh, cmd/swarm/roles_check_test.go) read a start's.
+	// The role is a literal, as the roles tests (cmd/swarm/roles_check_test.go) read a start's.
 	req := start.Request{Command: startCommand, Tab: r.tab, Name: startAgent + r.slug, Cwd: r.wt, Role: "review",
 		PromptFile: r.prompt, OuterRetry: true, ClaudeChecked: true}
 	for try := r.first; ; try++ {
