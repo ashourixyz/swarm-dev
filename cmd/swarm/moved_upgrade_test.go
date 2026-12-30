@@ -7,6 +7,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -55,8 +56,10 @@ func movedUpgradeGone(file string) bool {
 // with a note's own text.
 func TestMovedUpgradeDetached(t *testing.T) {
 	t.Parallel()
-	f := upgradeEntryTestSetup(t, `touch "${H}/slowstart"
-mkdir -p "${H}/claude-config"; echo '- Run swarm.sh tidy by hand each hour.' > "${H}/claude-config/CLAUDE.md"`)
+	f := upgradeEntryTestSetup(t, func(t *testing.T, f *upgradeEntryTestFx) {
+		f.put(t, "slowstart", "")
+		f.put(t, "claude-config/CLAUDE.md", "- Run swarm.sh tidy by hand each hour.\n")
+	})
 	said := filepath.Join(f.h, "starter.out")
 	starter := exec.Command("bash", "-c", `"$@" > "$0" 2>&1; sleep 60`, said, "bash", filepath.Join(f.home, "bin", "swarm.sh"), "upgrade", "e")
 	starter.Dir, starter.Env, starter.SysProcAttr = f.p, f.env, &syscall.SysProcAttr{Setpgid: true}
@@ -117,26 +120,27 @@ const (
 func TestMovedUpgradeStops(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name, setup string
-		sig         syscall.Signal // sent once b1's start hangs, 0 for none
-		env         []string
-		rc          int
-		why, tally  string
-		line        string // a line of the conductor's
-		bound       time.Duration
+		name       string
+		hung       []string       // what hangs beside b1's start
+		sig        syscall.Signal // sent once b1's start hangs, 0 for none
+		env        []string
+		rc         int
+		why, tally string
+		line       string // a line of the conductor's
+		bound      time.Duration
 	}{
 		{name: "an INT", sig: syscall.SIGINT, rc: 143, why: "was stopped", tally: "upgrade stopped",
 			line: "conduct-e: left on 0.21.0: the upgrade was stopped, told to carry on as before", bound: 15 * time.Second},
 		{name: "the time limit", rc: 1, why: "reached its time limit", tally: "upgrade stopped (time limit)",
 			env:  []string{"SWARM_UPGRADE_WAIT_MS=" + strconv.Itoa(movedUpgradeWaitMs), "SWARM_UPGRADE_STOP_MS=" + strconv.Itoa(movedUpgradeStopMs)},
 			line: "conduct-e: left on 0.21.0: the upgrade reached its time limit, told to carry on as before", bound: 30 * time.Second},
-		{name: "a TERM while the conductor's prompt hangs", setup: `; touch "${H}/hangprompt"`, sig: syscall.SIGTERM, rc: 143,
+		{name: "a TERM while the conductor's prompt hangs", hung: []string{"hangprompt"}, sig: syscall.SIGTERM, rc: 143,
 			why: "was stopped", tally: "upgrade stopped", bound: 25 * time.Second,
 			line: "conduct-e: left on 0.21.0: the upgrade was stopped, and it could not be told to carry on in time: tell it by hand"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := upgradeEntryTestSetup(t, `touch "${H}/hangstart"`+tc.setup)
+			f := upgradeEntryTestSetup(t, upgradeEntryTestPut(append(tc.hung, "hangstart")...))
 			f.env = append(f.env, tc.env...)
 			r := f.startUnder(t, upgradeEntryTestStopsDefault, "e")
 			f.waitLog(t, "agent start b1 ", "")
@@ -182,17 +186,13 @@ func movedUpgradeTimeout(t *testing.T, f upgradeEntryTestFx) {
 	}
 }
 
-// movedUpgradeBacklogSetup adds y1, a builder whose story has no epic, and the backlog's conductor, CB, both
+// movedUpgradeBacklogSetup adds y1, a builder whose story has no epic, and the backlog's conductor, both
 // idle on the old version, beside epic e's agents.
-func movedUpgradeBacklogSetup() string {
-	return `CB="$(cd "${P}" && env SWARM_PROJECT="${P}" SWARMDEV_BIN='` + os.Args[0] + `' ` + runMainEnv + `=1 bash "${SWARM}" _conductor backlog)"
-printf -- '---\nkind: code\nstatus: ready\n---\n\n# y1\n' > "${P}/docs/stories/y1.md"
-printf 'w:k conductor\n' > "${P}/.swarm/state/${CB}"; printf 'w:y1 y1\n' > "${P}/.swarm/state/backlog"
-printf '%s w:k sk\ny1 w:y1 sy\n' "${CB}" >> "${H}/agents"
-printf '2026-10-22\tconduct\t%s\tclaude\topus\thigh\tsk\n2026-10-22\tcode\ty1\tclaude\tsonnet\thigh\tsy\n' "${CB}" >> "${P}/.swarm/agents.tsv"
-for n in "${CB}" y1; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
-argv "${CB}" opus --session-id sk > "${H}/argv-w:k"; argv y1 sonnet --session-id sy > "${H}/argv-w:y1"
-sed -i.bak 's/}]$/},{"sessionId":"sk","status":"idle"},{"sessionId":"sy","status":"idle"}]/' "${H}/claude.json"`
+func movedUpgradeBacklogSetup(t *testing.T, f *upgradeEntryTestFx) {
+	f.story(t, "y1", "")
+	conducts := conductor.Name(f.p, conductor.Backlog)
+	f.agent(t, conducts, "conduct", conducts, "w:k", "sk")
+	f.agent(t, "backlog", "code", "y1", "w:y1", "sy")
 }
 
 // If the backlog's scope took in an epic's agents too, conduct-e, b1 and b2 would be asked and restarted
@@ -200,7 +200,7 @@ sed -i.bak 's/}]$/},{"sessionId":"sk","status":"idle"},{"sessionId":"sy","status
 // wrote no handover first.
 func TestMovedUpgradeBacklog(t *testing.T) {
 	t.Parallel()
-	f := upgradeEntryTestSetup(t, movedUpgradeBacklogSetup())
+	f := upgradeEntryTestSetup(t, movedUpgradeBacklogSetup)
 	rc, out := f.run(t, "backlog")
 	want := "prompt w:k|keys w:y1|start y1|prompt w:y1|keys w:k|start " + conductor.Name(f.p, conductor.Backlog) + "|prompt w:k"
 	if got := f.order(); rc != 0 || got != want {
@@ -251,7 +251,9 @@ func movedUpgradeRestored(t *testing.T, f upgradeEntryTestFx) (string, int) {
 // would be left and the run fail. The run leaves none of its temp files behind.
 func TestMovedUpgradeKeepsTheRest(t *testing.T) {
 	t.Parallel()
-	f := upgradeEntryTestSetup(t, `echo '8 s/{"sessionId":"s2","status":"idle"},//' > "${H}/flip"`)
+	f := upgradeEntryTestSetup(t, func(t *testing.T, f *upgradeEntryTestFx) {
+		f.put(t, "flip", `8 s/{"sessionId":"s2","status":"idle"},//`+"\n")
+	})
 	before := movedUpgradeTree(t, f)
 	rc, out := f.run(t, "e")
 	lines := strings.Split(out, "\n")
@@ -285,7 +287,7 @@ func TestMovedUpgradeKeepsTheRest(t *testing.T) {
 // any log as an ended turn, b1 would be stopped mid-turn: the second does.
 func TestMovedUpgradeReadsTheSessionLog(t *testing.T) {
 	t.Parallel()
-	const entry = `{"type":"assistant","message":{"model":"m","stop_reason":"%s","content":[{"type":"%s"}]}}`
+	const entry = `{"type":"assistant","message":{"model":"m","stop_reason":"%s","content":[{"type":"%s"}]}}` + "\n"
 	for _, tc := range []struct {
 		name, stop, content, waitMs string
 		rc                          int
@@ -297,8 +299,10 @@ func TestMovedUpgradeReadsTheSessionLog(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := upgradeEntryTestSetup(t, `claude_list idle busy idle; mkdir -p "${H}/claude-config/projects/p"
-printf '`+entry+`\n' `+tc.stop+` `+tc.content+` > "${H}/claude-config/projects/p/s1.jsonl"`)
+			f := upgradeEntryTestSetup(t, func(t *testing.T, f *upgradeEntryTestFx) {
+				f.session(t, "s1", "busy")
+				f.put(t, "claude-config/projects/p/s1.jsonl", fmt.Sprintf(entry, tc.stop, tc.content))
+			})
 			f.env = append(f.env, "SWARM_UPGRADE_WAIT_MS="+tc.waitMs)
 			rc, out := f.run(t, "e")
 			if got := upgradeEntryTestLast(out); rc != tc.rc || got != tc.tally {

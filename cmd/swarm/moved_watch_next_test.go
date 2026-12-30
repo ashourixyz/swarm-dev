@@ -177,14 +177,11 @@ func movedWatchNextStubs(t *testing.T) string {
 	if b.users > 1 {
 		return b.dir
 	}
-	claude, err := os.ReadFile("../../tests/claude_stub.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
+	var err error
 	if b.dir, err = os.MkdirTemp("", "moved-watch-next-bin"); err != nil {
 		t.Fatal(err)
 	}
-	for name, body := range map[string]string{"gh": movedWatchNextGh, "herdr": movedWatchNextHerdr, "sleep": movedWatchNextSleep, "claude": string(claude)} {
+	for name, body := range map[string]string{"gh": movedWatchNextGh, "herdr": movedWatchNextHerdr, "sleep": movedWatchNextSleep, "claude": tellTestClaude} {
 		writeExecutable(t, b.dir+"/"+name, body)
 		cmd := exec.Command(b.dir+"/"+name, "--version")
 		cmd.Env = append(os.Environ(), movedWatchNextRoot+"="+b.dir, movedWatchNextWho+"=")

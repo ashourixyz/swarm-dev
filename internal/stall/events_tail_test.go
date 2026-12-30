@@ -12,7 +12,9 @@ import (
 
 // These tests read the committed events.tsv fixture, plain and with a key=value tail on every row's
 // outcome, as `swarm.sh wait --stall` reads it through LastSeen and Age. The fixture is a redacted
-// sample of the swarm-dev project's own events.tsv; tests/events_tail_helpers.sh says what it holds.
+// sample of the swarm-dev project's own events.tsv, cut at the v0.29.1 tag: every row before it whose
+// outcome holds `=`, the first row of each (command, first word of outcome) pair and three whole story
+// lifecycles, 400 rows at most.
 // Each case is its own test, so a new case adds a function and edits nothing shared.
 
 // tailFixture is the events.tsv fixture, from this package's folder.

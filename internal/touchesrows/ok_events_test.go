@@ -11,7 +11,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// okEventsFixture is the redacted events.tsv sample tests/events_tail_helpers.sh describes.
+// okEventsFixture is the redacted events.tsv sample internal/stall/events_tail_test.go describes.
 const okEventsFixture = "../../tests/fixtures/events/v0.29.1-sample.tsv"
 
 // okEventsRead is OkEvents over text, from a file of its own.

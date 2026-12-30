@@ -120,7 +120,7 @@ func (f *stageTestRepo) write(path, text string) {
 	}
 }
 
-// item writes docs/<kind>/<slug>.md with lines as its front matter, as next_fixture.sh's item does.
+// item writes docs/<kind>/<slug>.md with lines as its front matter.
 func (f *stageTestRepo) item(kind, slug string, lines []string) {
 	front := append(append([]string{"---"}, lines...), "---", "", "# "+slug, "")
 	f.write(stageTestBoard+kind+"/"+slug+".md", strings.Join(front, "\n"))

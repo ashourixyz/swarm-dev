@@ -59,6 +59,17 @@ type tellCase struct {
 	setup                         func(t *testing.T, f tellFx)
 }
 
+// tellTestClaude is claude on PATH: --version prints a version a start accepts, agents --json prints the file
+// CLAUDE_STUB_AGENTS names, or [] when it is unset, and fails when there is no such file. Any other call exits
+// 1 and names itself. The list's shape is a real claude's: cwd, kind, name, pid, sessionId, startedAt, status.
+const tellTestClaude = `#!/bin/sh
+case "$*" in
+  --version) printf '%s\n' "${CLAUDE_STUB_VERSION:-2.1.296 (Claude Code)}" ;;
+  "agents --json") if [ -n "${CLAUDE_STUB_AGENTS:-}" ]; then cat "$CLAUDE_STUB_AGENTS"; else echo '[]'; fi ;;
+  *) echo "claude stub: unexpected call: $*" >&2; exit 1 ;;
+esac
+`
+
 // tellFx is one tell's fixture: root holds the stubs and herdr's files, proj the project.
 type tellFx struct {
 	root, proj string
@@ -109,9 +120,7 @@ func tellSetup(t *testing.T, root string, tc tellCase) tellFx {
 	}
 	tellMust(t, os.MkdirAll(filepath.Join(root, "bin"), 0o755))
 	writeExecutable(t, filepath.Join(root, "bin", "herdr"), tellTestHerdr)
-	stub, err := os.ReadFile(filepath.Join(tellRepo(t), "tests", "claude_stub.sh"))
-	tellMust(t, err)
-	writeExecutable(t, filepath.Join(root, "bin", "claude"), string(stub))
+	writeExecutable(t, filepath.Join(root, "bin", "claude"), tellTestClaude)
 	tellFirstRun(t, filepath.Join(root, "bin", "herdr"))
 	tellFirstRun(t, filepath.Join(root, "bin", "claude"))
 	tellWrite(t, filepath.Join(root, "status"), tc.status+"\n")

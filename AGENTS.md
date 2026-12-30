@@ -459,6 +459,8 @@ It points git at `/dev/null` for its global config and no system config, and `GN
 It sets `SWARMDEV_REPORT_BUDGET=off`, so no test's `flow`, `outcomes`, `dataset`, `optimise` or `retro` reads the budget from its gh stub; no agent gets that variable, and `TestLaunchTextReadBack` in `internal/agentenv/launch_test.go` holds it.
 It sets `SWARM_WORKFLOW_CACHE` empty, so no test's ci_gate reads the workflow-file cache; a test of the cache unsets it, and `cmd/swarm`'s `TestMain` sets it empty too.
 It sets `SWARM_SHARED_CACHE` empty, so no test makes the machine-wide poll cache under the real `$HOME`; `cmd/swarm`'s `TestMain` sets it empty too.
+`cmd/swarm`'s `TestMain` keeps its Go tests off the real project, herdr, git config and signing key the same way (`mainKeepOff`), and `TestMainKeepsOffThePanesProject` holds it.
+A Go test there that counts git calls, or stubs git with one that hangs, sets `SWARM_FORBID_PROJECT` empty for its child, since that check runs git.
 `make test` runs each file from its own `TMPDIR`, where a `swarm.sh` call a test leaves unpinned (no `cd`
 into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a swarm project", and with
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the

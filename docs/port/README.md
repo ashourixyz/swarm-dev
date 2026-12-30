@@ -79,7 +79,7 @@ The Go tests in `internal/starter` run the real `bin/swarm.sh` and `bin/binary.s
 In a project, a name the binary has no entry for, and no name, print the usage (`cmd/swarm/usage.txt`) and exit 2.
 Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
-tests/swarm_commands.sh reads the command names from it for the bash tests, and the Go tests read the table itself.
+The Go tests read the table itself.
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 retro's runner is `retro`'s own call of `sections.Run`, which runs each section that has a marker under `bin/sections/retro/` inside its own process.

@@ -59,7 +59,7 @@ case "$1 $2" in
 esac
 `
 
-// movedTellClaude goes before tests/claude_stub.sh: Claude Code 2.1 exits 1 from a folder that was removed.
+// movedTellClaude goes before tellTestClaude: Claude Code 2.1 exits 1 from a folder that was removed.
 const movedTellClaude = "#!/usr/bin/env bash\n[ -d \"$(/bin/pwd -P 2>/dev/null)\" ] || exit 1\n"
 
 // movedTellPs is ps, a process list of every process keeping only this fixture's, by its folder or by the
@@ -97,9 +97,7 @@ func movedTellSetup(t *testing.T) *movedTellFx {
 	for _, d := range []string{"bin", "home", "tmp", "repos", "proj/docs/epics", "proj/docs/stories", "proj/.swarm/state"} {
 		tellMust(t, os.MkdirAll(filepath.Join(root, d), 0o755))
 	}
-	claude, err := os.ReadFile(filepath.Join(tellRepo(t), "tests", "claude_stub.sh"))
-	tellMust(t, err)
-	for name, text := range map[string]string{"herdr": movedTellHerdr, "ps": movedTellPs, "claude": movedTellClaude + string(claude), "gh": "#!/bin/sh\nexit 1\n",
+	for name, text := range map[string]string{"herdr": movedTellHerdr, "ps": movedTellPs, "claude": movedTellClaude + tellTestClaude, "gh": "#!/bin/sh\nexit 1\n",
 		"swarm.sh": "#!/bin/sh\nexec bash '" + watchTestSwarm(t) + "' \"$@\"\n"} {
 		writeExecutable(t, filepath.Join(root, "bin", name), text)
 	}
