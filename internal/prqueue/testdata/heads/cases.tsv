@@ -30,5 +30,6 @@ hg-not-pr-after-unread	heads_green	https://github.com/o/r/pull/7|https://github.
 hg-known	heads_green	https://github.com/o/r/pull/1|https://github.com/o/r/pull/7	0	-	https://github.com/o/r/pull/1|https://github.com/o/r/pull/7
 hg-known-cached	heads_green	https://github.com/o/r/pull/1	0	https://github.com/o/r/pull/1 0000000000000000000000000000000000000001	https://github.com/o/r/pull/1
 hg-known-and-read	heads_green	https://github.com/o/r/pull/15|https://github.com/o/r/pull/1	0	-	https://github.com/o/r/pull/1|https://github.com/o/r/pull/11
+hg-no-workflow-run	heads_green	https://github.com/o/r/pull/17	0	-	-
 hh-none	held_heads	-	0	-	-
 hh-mixed	held_heads	https://github.com/o/r/pull/1||https://github.com/o/r/pull/11|https://github.com/o/r/issues/1|https://github.com/o/r/pull/6|https://github.com/o/r/pull/10|https://github.com/o/r/pull/7|https://github.com/o/r/pull/1	0	-	-
