@@ -37,7 +37,8 @@ runs_on_pr() { grep -qw 'pull_request' <<<"$(block "$1" on)"; }
 WANT_CONCURRENCY='concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}'
-WANT_MACOS="${WANT_CONCURRENCY/ github.run_id/ (github.event_name == 'push' && 'main') || github.run_id}"
+main_group="(github.event_name == 'push' && 'main') || github.run_id"
+WANT_MACOS="${WANT_CONCURRENCY%%github.run_id*}${main_group}${WANT_CONCURRENCY#*github.run_id}"
 # cancels_old_head <file>: true when its concurrency block is WANT_CONCURRENCY, or WANT_MACOS for macos.yml.
 cancels_old_head() {
   local want="${WANT_CONCURRENCY}"
