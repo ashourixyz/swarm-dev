@@ -101,7 +101,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
 - One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same part, or a part and a longer one that starts with its words (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
-- Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+- Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
@@ -110,7 +110,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   Its story carries `loop: true` beside `fix: true`, so `swarm.sh next` names the patch at once, where other fixes wait for `patch_batch` of them; `TestPatchHoldBatch` in `internal/next/patch_hold_test.go` holds it.
   The release moves `prerelease`, so the machine on `swarm-dev@swarm-dev-pre` gets the fix at once.
   Every other machine follows `stable`, which the lead moves when the stage ends.
-- Before each port patch's bump, the lead dispatches `diff-run.yml` with `from` set to the tag `prerelease` is on and `speed.yml` with `base` set to that tag, once each, and reads both.
+- Before each port patch's bump, the lead dispatches `speed.yml` once, with `base` set to the tag `prerelease` is on, and reads the result.
   After the patch it watches the first merges on `prerelease` before it cuts the next patch.
   Groups may build at the same time; the checkpoint holds only the next release.
 - To freeze merges for a release, the lead writes `.swarm/release-freeze` (`<version> <time>`) with the Write tool, and deletes it once the release has merged: while it is there, every `swarm.sh merge` but `--release` refuses ([the freeze](docs/reference-merging.md#merging)).
@@ -281,6 +281,7 @@ hooks/                hooks.json; merge-guard.sh (runs the binary's guard on mer
 scripts/              test.sh (the make test runner), select-tests.sh and select_tests.py (the tests a branch's
                       changes map to), test-map.tsv (that map), lint (make check: JSON a test feeds must
                       parse, and no test pipes into grep -q), pre-commit, board-only.sh
+                      lint also fails a call of python3, awk, sed, perl or curl in bin/ or hooks/
                       lint also fails a comment in bin/ or tests/ shell that holds a ' inside a quoted
                       program or a multi-line $( ) or <( )
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
@@ -301,7 +302,7 @@ Before you open a PR:
 make hooks                                  # once: the gitleaks pre-commit hook
 shellcheck bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
 python3 -m py_compile scripts/select_tests.py
-make check                                  # scripts/lint over tests/*.sh and bin/'s shell files
+make check                                  # scripts/lint over tests/*.sh and every file in bin/ and hooks/
 gofmt -l .                                  # must print nothing
 go vet ./...
 errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change
@@ -364,25 +365,6 @@ It is not a required check, but `swarm.sh merge` waits for it like every other p
 A port epic adds each command it ports to `tests/speed_list.txt`, one fixture name to a line.
 Each name needs a fixture `fx_<name>` in a `tests/diff_fixtures_<area>.sh` file, or the run is red.
 
-`tests/diff_run.sh` is the differential run: it runs each fixture against two trees and compares what the two runs did.
-A fixture is an `fx_<name>` function in a `tests/diff_fixtures_<area>.sh` file, and the run loads every such file.
-The `diff-run` job (`.github/workflows/diff-run.yml`) runs `tests/diff_run.sh --base <base> <head>` on each PR, and runs the merge fixtures ten times, head against head.
-On a PR, `<base>` is where GitHub's merge commit meets the base branch, as for `speed`, so a change main gained after the PR opened does not count as the PR's.
-`--base` applies only the allow-list entry of the head's own story, `scripts/allow/stage-<n>/<slug>.md` for branch `story/<slug>`.
-A stacked PR's run also applies the entry of each parent up its `depends_on` and `stacked_on` chain whose PR has not merged and whose branch head the PR's checkout contains.
-So a port PR passes only with no difference, and a PR that changes output on purpose adds its story's entry in the same PR, naming each difference by its exact lines.
-`scripts/allow/README.md` gives the entry format, and `--draft` prints the hunks to start from.
-The `diff-run` check runs in shards: `tests/diff_run.sh` takes `SHARD=i/N`, and the workflow runs the `--base` run as four shard jobs, the ten-run step in its own job, and a final job named `diff-run` that fails when any of them did.
-The job has no push trigger, so main's CI after a merge does not wait for it.
-A stage's exit runs the workflow by hand; with `stage` and `from` left empty it reads both from `scripts/stage-from.txt` (`<n> <tag>`, the tag stable is on), and a typed value wins.
-Its `tests/diff_run.sh --stage <n>` compares that tag with the new tree.
-It skips each entry whose file or PR the tag already holds, as the tag has that change too, and names them on its `skipped (in tree a):` line.
-Its `--moved` passes a read call moved from a background step onto the foreground, and is for stage and tag runs only: `--base` and `--only` refuse it, and `tests/diff_allow_test.sh`'s cases hold it.
-On a PR, the ten-run job also runs the fixtures the PR added or edited against the tag `scripts/stage-from.txt` names, through `scripts/tag-run-pr.sh` and `scripts/tag-run.sh`.
-It reads that file, `stage-from.sh` and `tag-run.sh` from the PR's base when the base has them, so a PR is never judged by a tag or a pick it changed.
-A difference there that a merged story's change made is covered by hunks in that story's entry, never the PR's own (`scripts/allow/README.md` § On each PR).
-A dispatch with `since` set to a tag runs the fixtures added or edited since that tag against the `from` tag, in place of the stage run.
-
 Development rules for anyone, agent or person, working in this repository:
 
 - Run tests only through `make test` or `scripts/select-tests.sh --run`, never a test file by hand.
@@ -393,7 +375,7 @@ Development rules for anyone, agent or person, working in this repository:
   A new command is a binary entry (its own file under `cmd/swarm/`), with its rules in a rules package under `internal/`.
   New logic in an area the port already has in Go goes in that Go package.
   A fix to bash or Python not yet ported goes into the PR that ports that code.
-  That PR gives the fix its own test and a stage allow entry that names each line the fix changes.
+  That PR gives the fix its own test.
   The rule is in [the v0.48 HLD](board/hld/2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges.md).
   One exception: a bug that breaks the swarm's own loop gets a small fix in place, and its PR names the port story that picks it up.
   A second exception: a one-sentence change to an agent's brief may land in place.
@@ -529,26 +511,18 @@ When the file does not lead its group, such as a file run by hand from a shell w
 A group the test makes itself with `in_new_group` is stopped by `stop_group`, or by `stop_groups` in the trap.
 `tests/test_helpers_test.sh` checks it.
 
-Three tests too long for their time cap on a loaded machine run in parts: `tests/diff_run_test.sh`, `tests/nopy_test.sh` and `tests/review_agent_test.sh`.
-`tests/<name>_test.sh` is part 1 and says in `PARTS` how many there are; `tests/<name>_part<k>_test.sh` sets `TEST_PART` and sources it.
-`scripts/test-map.tsv` names `tests/<name>_test.sh` alone, and `scripts/select-tests.sh` adds its parts.
-To run the whole test by hand, name them all: `make test TESTS="tests/nopy_test.sh tests/nopy_part*_test.sh"`.
-`tests/test_shard_test.sh` fails when a part has no file, or when the parts of `diff_run_test.sh` or `nopy_test.sh` do not run each fixture once.
+`tests/review_agent_test.sh` is too long for its time cap on a loaded machine, so it runs in parts.
+That file is part 1 and says in `PARTS` how many there are; `tests/review_agent_part<k>_test.sh` sets `TEST_PART` and sources it.
+`scripts/test-map.tsv` names part 1 alone, and `scripts/select-tests.sh` adds its parts.
+To run the whole test by hand, name them all: `make test TESTS="tests/review_agent_test.sh tests/review_agent_part*_test.sh"`.
+`tests/test_shard_test.sh` fails when a part has no file.
 
 In a test, never replace a variable's text in a whole brief with `${brief//"${x}"/}`: macOS's bash 3.2 takes minutes on one of 60 KB.
 Pipe the brief through `perl -pe`, or replace a line at a time.
 
-`tests/nopy_list.txt` lists the differential run's fixtures whose command must not start a program: one line per fixture, its name and then each program.
-`tests/nopy_test.sh` and its parts run each listed fixture through `tests/diff_run.sh` with those programs replaced on PATH by a stub that logs its call and exits 1.
-It fails when the command starts one of them, even when the command swallows the failure.
-The fixture's build and the gh and herdr stubs keep the real programs.
-A program started by its absolute path is out of its reach.
-Every line names python3, awk, sed, perl and curl, the programs the port removes, and may name others after them.
-A story that ports a command adds a fixture's line once its command starts none of the five.
-Every command `swarm.sh _commands` prints with no leading `_`, every command line in `hooks/hooks.json` and `bin/gh-shim/gh` needs a line that ends in the word `covers`.
-That line's fixture runs it and sets `FX_EXPECT`, a line only its body prints.
-`tests/nopy_test.sh` runs the `covers` lines and fails, naming each command, hook line or shim that no passing one runs; its header says how it reads what a fixture runs.
-So a story that adds a command adds its `covers` line in the same PR.
+No file in `bin/` or `hooks/` calls python3, awk, sed, perl or curl, the programs the Go port removed from what a user runs.
+`make check` fails on such a call, in a string or a `#!` line too, naming its file and line.
+A call that must stay is named in `KEPT_CALLS` in `scripts/lint`, with its reason: today only the perl in `bin/binary.sh` that puts a time limit on the release download.
 
 Before the PR opens, run the humanizer skill (`humanizer:humanizer`) over the prose it changes for people to
 read: README.md, docs/, epics, the text in commands/ that the user sees, and the PR description. Say

@@ -78,8 +78,7 @@ func TestPromptReadsSettleAndInfo(t *testing.T) {
 }
 
 // promptReadsChildEnv, set to 1, makes TestPromptReadsKeepBackgroundChild the child its parent test
-// runs: it calls signalsKeepBackground, then prints SIGINT's and SIGQUIT's state in a perl it starts,
-// as tests/diff_run.sh's shim reads them.
+// runs: it calls signalsKeepBackground, then prints SIGINT's and SIGQUIT's state in a perl it starts.
 const promptReadsChildEnv = "SWARMDEV_PROMPT_READS_CHILD"
 
 func TestPromptReadsKeepBackgroundChild(t *testing.T) {
@@ -95,10 +94,9 @@ func TestPromptReadsKeepBackgroundChild(t *testing.T) {
 }
 
 // If the prompt entries left Go's SIGQUIT handler in place in a binary a bash `&` job started (a resume
-// tell), the herdr they start would begin with SIGQUIT at its default, and tests/diff_run.sh would read
-// the whole job's calls as foreground calls made after the command exited. A binary started in the
-// foreground must leave both as they were. perl sets the child's start state, as tests/diff_run.sh
-// does, since a shell cannot reset a signal it started with ignored and go test may run so (CI does).
+// tell), the herdr they start would begin with SIGQUIT at its default, where bash's held it
+// ignored. A binary started in the foreground must leave both as they were. perl sets the child's
+// start state, since a shell cannot reset a signal it started with ignored and go test may run so (CI does).
 func TestPromptReadsKeepsBackground(t *testing.T) {
 	for _, c := range []struct{ name, state, want string }{
 		{"a background job", "IGNORE", "state=IGNORE IGNORE"},

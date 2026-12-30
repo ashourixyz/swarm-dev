@@ -9,7 +9,7 @@ import (
 
 // If _declines stops treating a missing findings.tsv as no declines, hides a file it cannot read
 // behind an empty list, or runs with the wrong number of arguments, this goes red. The happy path is
-// the differential run's (tests/diff_fixtures_codex.sh), against the Python it replaced.
+// internal/review/declines_test.go's.
 func TestDeclinesEntryEdges(t *testing.T) {
 	dir := t.TempDir()
 	const pr = "https://github.com/o/r/pull/12"

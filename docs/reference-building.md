@@ -474,7 +474,7 @@ one (a fix-main story, which `internal/fixmain` writes), since its builder reads
 `touches` name the same file in the same repo and the same part (`file:part`) or a part and a longer one that starts with its words, or when both name
 the bare file. A bare file does not clash with a part of it. A part's words are compared past a leading `§`, `#`, "the", "a" or "an", so `x.md:merge queue` and `x.md:merge base` do not clash. Otherwise both build at once, even in the same file: git merges edits to
 different parts of one file, and a story names the functions it changes.
-Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 The set is the one merge uses ([reference-merging.md § Merging](reference-merging.md#merging), base merge conflicts in list files).
 Every other file clashes as above, including `bin/swarm.sh:CONFIG_KEYS` and the settings tables.
 A builder whose PR

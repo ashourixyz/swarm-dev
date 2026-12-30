@@ -1,11 +1,12 @@
 # The dropped-lines holds that ended in the window
 
-This folder pins every dropped-lines hold that ended in the window below, so a fix to the check can be measured against them.
+This folder pins the dropped-lines holds that ended in the window below, so a fix to the check can be measured against them.
 `tests/dropped_holds_test.sh` runs each case file here through bash `swarm.sh dropped-lines --story <slug>`.
 
 ## inventory.tsv
 
-One row per dropped-lines hold that ended between 2026-11-13T14:32Z and 2026-12-13T14:32Z.
+One row per dropped-lines hold that ended between 2026-11-13T14:32Z and 2026-12-13T14:32Z, but four.
+Those four were on the comparison run's own files (PRs 1042, 1047, 1049 and 1063), and their rows and cases were deleted with it.
 That is the 30 days before the telemetry read's `swarm.sh optimise` run on 2026-12-13.
 A hold and its end are as optimise's `holdCases` reads them from `.swarm/events.tsv` (`internal/optimise/records.go`).
 A story's holds until it merges count as one.
