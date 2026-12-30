@@ -2,7 +2,7 @@ package main
 
 // pull_board.go is reconcile's fast-forward pull of the main checkout, over internal/boardpull's Pull and
 // its key rules, which reconcile calls in-process (reconcileArmsPull). The _pull-board-repo entry is the
-// same wiring alone, for tests/reconcile_arms_test.sh.
+// same wiring alone, for pull_board_test.go.
 
 import (
 	"context"

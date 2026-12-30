@@ -27,6 +27,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
@@ -209,6 +210,52 @@ func TestPull(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// pullCutRepo is a git each of whose runs is cut at its bound, and keeps the calls it got.
+type pullCutRepo struct {
+	iface.Repo
+	calls []iface.GitCall
+}
+
+func (r *pullCutRepo) Run(call iface.GitCall) (iface.GitResult, error) {
+	r.calls = append(r.calls, call)
+	return iface.GitResult{TimedOut: true}, nil
+}
+
+// TestPullFetchPastItsBound holds a fetch cut at its bound to ending the pull as one that failed, with no git
+// after it, and the fetch to the network's bound: under a local call's it could hold reconcile's lock for longer.
+func TestPullFetchPastItsBound(t *testing.T) {
+	repo := &pullCutRepo{}
+	err := Pull(PullIn{Repo: repo, Store: store.Files{}, Stdout: io.Discard, Stderr: io.Discard,
+		NetBound: pullTestNet, LocalBound: pullTestLocal, Project: t.TempDir()})
+	if err == nil || err.Error() != "cannot fetch; pull it by hand" {
+		t.Errorf("Pull = %v; want that it cannot fetch", err)
+	}
+	if len(repo.calls) != 1 || repo.calls[0].Args[0] != "fetch" || repo.calls[0].Bound != pullTestNet {
+		t.Errorf("git calls %+v; want the fetch alone, bound to %s", repo.calls, pullTestNet)
+	}
+}
+
+// TestPullStopMovesNoKey holds a stop on one file to moving no other file's keys first: the story whose edit is
+// only to swarm.sh's keys keeps it, with no state, so it reads as it did once the user has cleared the stop.
+func TestPullStopMovesNoKey(t *testing.T) {
+	pullGitEnv(t)
+	f := pullBuild(t, pullCase{})
+	const story = "docs/stories/a.md"
+	edited := pullStory("building", "[]")
+	pullPush(map[string]string{story: pullBody, "README.md": "up\n"})(t, f)
+	pullStep(map[string]string{story: edited, "README.md": "mine\n"})(t, f)
+	got := pullGo(t, f, pullCase{}, pullRun{BoardRel: f.board, Answers: []pullAnswer{{Func: "keys_only", Path: story},
+		{Func: "keys_meet_base", Path: story, RC: 1}, {Func: "key_moves", Path: story, Given: "given"},
+		{Func: "key_moves", Path: story, Out: "status\tbuilding\n"}, {Func: "board_story", Path: "README.md", RC: 1}}})
+	if want := "files outside the board are changed here: README.md; "; got.RC != 1 || !strings.HasPrefix(got.Why, want) {
+		t.Errorf("the pull gave %d, %q; want 1 and %q", got.RC, got.Why, want)
+	}
+	state, moved := got.Files[".swarm/board-state/stories/a"]
+	if got.Files[story] != edited || moved || got.Stdout != "" {
+		t.Errorf("the story is %q, its state %q, stdout %q; want its edit, no state and nothing said", got.Files[story], state, got.Stdout)
 	}
 }
 
