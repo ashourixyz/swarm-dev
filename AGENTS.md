@@ -243,6 +243,8 @@ bin/settings/         one file per setting, <NNN>-<key>: its default, its check 
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
+cmd/boardonly/        CI's board-only gate in Go: it prints its verdict and writes board_only to GITHUB_OUTPUT;
+                      no workflow runs it yet, so scripts/board-only.sh is still the gate CI runs
 cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame each runs in
                       (frame.go), which main.go builds from the project swarm.sh was called in; each entry
                       registers into the table from an init in its own file, such as trusted.go;
@@ -251,6 +253,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
                       bridge.go runs another command as a process of its own, `bash bin/swarm.sh <name>`
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
                       wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
+cmd/releaseplan/      the plan of scripts/publish-release.sh in Go, over internal/release/publish.go; no workflow runs it yet
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
                       the store's methods for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
@@ -272,8 +275,10 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
+internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
+                      plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
-internal/layers/      the Go checks over the module's code, in tests only
+internal/layers/      the Go checks over the module's code and the workflows' jobs, in tests only
 internal/<name>/      every other package is a rules package: a helper or a command moved from bash to Go, and
                       named for it (trust/ decides whether Claude Code trusts a folder)
 commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
@@ -524,10 +529,10 @@ Action to a commit SHA, with `persist-credentials: false` and read-only permissi
 the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`; `test` passes when its 14 `test-shard` jobs do (`SHARD=i/N` runs one locally).
 The `shellcheck` job checks only the changed shell files on a PR, and every shell file in the merge queue and on a push to `main`.
 `go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, staticcheck, errcheck, go test and the Go layer checks.
-It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and each of the 4 `go-checks-shard` jobs (those tests, split by name through `scripts/go-shard.sh i/N`) passed; a shard that failed, was cancelled or never ran leaves it red.
+It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and each of the 4 `go-checks-shard` jobs (those tests, split by name through `GO_TEST_SHARD=i/N`, which `shardRun` in `cmd/swarm/shard_test.go` reads) passed; a shard that failed, was cancelled or never ran leaves it red.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs the Go tests and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
-It is green only when each of the 3 `macos-shard` jobs passed: each runs a third of `cmd/swarm`'s tests (`scripts/go-shard.sh`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
+It is green only when each of the 3 `macos-shard` jobs passed: each runs a third of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/3`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
 A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `tests/workflow_triggers_test.sh` fails, naming the test, on one that breaks this, and on a workflow's `go test ./...` with no `-timeout`.

@@ -12,7 +12,7 @@ import (
 )
 
 // fieldsCase is one case of testdata/fields.json, recorded from the hook's own agent_fields (python3
-// 3.9.6) with each agent case of tests/merge_guard_test.sh and the edges around them: SWARM_AGENT's
+// 3.9.6) with each agent case of the hook's old shell test and the edges around them: SWARM_AGENT's
 // name, agents.tsv's bytes as latin-1 (one character a byte, so bytes that are not UTF-8 survive the
 // JSON) or null for no file, whether the file was chmod 000, and the fields agent_fields gave.
 type fieldsCase struct {

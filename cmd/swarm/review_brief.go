@@ -99,7 +99,7 @@ func reviewBriefInput(c *call) (brief.ReviewBriefIn, int, string) {
 	in.Frame = brief.Input{CapRound: capRound, FindingsLog: f.findingsLog, Store: c.store, Home: f.home, Project: f.project, Board: f.board, Setting: f.setting}
 	in.Gates = brief.ReviewSettings(in.Frame)
 	mins := f.setting(reviewBriefMinutesKey)
-	// Only the bot gate quotes codex_minutes, as only bash's _review-gate bot read it.
+	// Only the bot gate quotes codex_minutes, as only the bot gate read it.
 	if in.Gates.CodexMinutes, err = strconv.Atoi(mins); err != nil && in.Gates.CodexOff() {
 		return in, exitUsage, reviewBriefEntry + ": codex_minutes is not a whole number: " + strconv.Quote(mins)
 	}

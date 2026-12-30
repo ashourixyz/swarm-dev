@@ -9,7 +9,7 @@ import (
 // Shut is what herdr's answer to `herdr pane close <pane>` says of the pane.
 type Shut string
 
-// The three answers PaneGone gives, as the _pane-gone entry prints them.
+// The three answers PaneGone gives, as close reads them.
 const (
 	// Closed: herdr closed the pane.
 	Closed Shut = "closed"
