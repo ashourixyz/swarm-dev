@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/leadagents"
 )
 
 // leadQueueTestArgs is a good argument list: listed, LEAD_PRS_AT, own panes, asks and starts per review,
@@ -433,7 +434,7 @@ func TestLeadQueueIdleBuilderSubagentWork(t *testing.T) {
 	}
 	nextTestWrite(t, record, "a "+strconv.FormatInt(main, 10)+" "+strconv.FormatInt(now-2*3600, 10)+"\n")
 	want := "idle-builder: a (idle 30 min with uncommitted edits and no background task running), exit: swarm.sh tell a nudge <file>"
-	if lines, code := r.idleBuilder(nil); code != 0 || !slices.Equal(lines, []string{want}) {
+	if lines, code := r.deps().IdleBuilder(nil); code != 0 || !slices.Equal(lines, []string{want}) {
 		t.Errorf("idleBuilder() with the main log alone = %q, %d; want %q", lines, code, want)
 	}
 }
@@ -472,5 +473,45 @@ func TestLeadQueueIdleBuilderBackgroundTask(t *testing.T) {
 	want := "idle-builder: a (idle 30 min with uncommitted edits and no background task running), exit: swarm.sh tell a nudge <file>"
 	if lines, code := r.idleBuilder(nil); code != 0 || !slices.Equal(lines, []string{want}) {
 		t.Errorf("idleBuilder() with the task ended = %q, %d; want %q", lines, code, want)
+	}
+}
+
+// One poll over a real board prints a line for each thing on it. If the queue's wiring stopped handing a
+// producer its read (the holds, a held or an escalated story, the review items, the idle rules, the
+// agents, the plans or the PRs), that line would be lost: this goes red.
+func TestLeadQueueSaysEachItemOnTheBoard(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "proj")
+	leadLinesTestPRs(t, root)
+	leadPlansTestPlan(t, root)
+	story := func(slug, front, state string) {
+		nextTestWrite(t, filepath.Join(root, "docs", "stories", slug+".md"), "---\n"+front+"---\n")
+		if state != "" {
+			nextTestWrite(t, filepath.Join(root, ".swarm", "board-state", "stories", slug), state)
+		}
+	}
+	story("h", "status: ready\nkind: code\n", "held_for: paused\n")
+	story("i", "status: ready\nkind: code\n", "")
+	leadPlansTestAge(t, filepath.Join(root, "docs", "stories", "i.md"))
+	story("m", "status: review\nkind: code\nprs: "+leadHeadsTestURL+"\n", "protected: "+leadHeadsTestURL+" h1 1000 hooks/a.sh\n")
+	story("n", "status: ready\nkind: code\n", "")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "events.tsv"), "2026-12-01T00:00:00Z\tstory\tn\t-\tok\n2026-12-01T00:00:00Z\tno-agent\tn\t-\tok\n")
+	story("x", "status: ready\nkind: lead\nescalated_from: code\n", "")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "heads"), "green merge: m "+leadHeadsTestURL+"\n")
+	leadReadsTestStub(t, "gh", "echo '"+leadHeadsTestThreads("")+"'")
+	leadReadsTestStub(t, "ps", "echo '1 /sbin/init'")
+	r, _ := leadQueueTestRun(t, root, "exit 1\n", `{"result":{"agents":[]}}`, true)
+	r.c.frame.noAgentStarts, r.c.frame.agentNameMax, r.c.frame.backlogSet = noAgentTestStarts, "32", true
+	r.a.asks = noAgentTestAsks
+	var errs strings.Builder
+	r.c.stderr = &errs
+	lines, code := leadagents.Queue(r.deps())
+	want := []string{"held: h (paused)", "escalated: x",
+		"merge: m " + leadHeadsTestURL + " (held: changes hooks/a.sh; exit: the user merges it)",
+		"idle: i is ready with no build, exit: swarm.sh story --strict i", "no-agent: n, exit: swarm.sh hold n <reason>",
+		"planned: e (survey, critic done), exit: /swarm-dev:plan-epic e",
+		"unmerged: a https://github.com/ll-go/r/pull/1, exit: swarm.sh merge --head h1 https://github.com/ll-go/r/pull/1",
+		"conflict: c https://github.com/ll-go/r/pull/2, exit: tell its builder to merge the base in"}
+	if code != 0 || !slices.Equal(lines, want) {
+		t.Errorf("the poll gave %d and\n%s\nwant 0 and\n%s\nstderr %q", code, strings.Join(lines, "\n"), strings.Join(want, "\n"), errs.String())
 	}
 }
