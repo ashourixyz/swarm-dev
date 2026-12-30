@@ -114,7 +114,7 @@ None is left, since `bin/lib` is deleted; each was ported this way.
 `_require-trusted` set the pattern: it replaced the Python helper that bash's `require_trusted` ran.
 An inline Python site ports the same way: `_non-fix-cache` replaced the one in bash's `non_fix_cache`, before the patch gate itself moved to Go.
 The entry's name is `_` and the helper's file name with each `_` as `-`.
-A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes, and an empty file `tests/readonly/_<name>`.
+A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes.
 The entry takes the helper's arguments, and keeps the helper's exit codes and die texts.
 The rule goes in a rules package under `internal/`, named for what it decides.
 When the Go would take the port past the 300-line cap, that package lands first, in a PR of its own with no caller.

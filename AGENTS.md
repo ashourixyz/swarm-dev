@@ -408,7 +408,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also holds upgrade's stops and its worker's start: `upgradeSignals` sends every TERM, INT and HUP on a channel, but leaves one the run started with ignored ignored, and the detached worker (`cmd/swarm/upgrade_start.go`) starts under `workerStartSignals`, with INT at its default.
   `signals.go` also holds `frameStop`, which `mainLogged` (`cmd/swarm/main.go`) runs each logged command under.
   On a TERM, HUP or INT it writes the command's `interrupted` line, ends the command with every process under it and exits 128+N.
-  An entry that armed its own stop gets each signal instead and ends itself; `tests/events_test.sh` holds both.
+  An entry that armed its own stop gets each signal instead and ends itself; `TestMainLogsASignal` in `cmd/swarm/main_test.go` holds the end of one that armed none.
   A signal that comes while such an entry runs a step nothing may cut (`ignoreStops`), such as step-up's failure note, is logged at once and reaches the entry once that step ends; `TestFrameStopSaysItsLineInAnOwnStopsHold` in `cmd/swarm/signals_test.go` holds it.
   Once the first signal has cancelled such an entry's context, the processes that were under it get a TERM, but for `codex-review`, `upgrade` and `conduct`, whose stops end their own (`frameStopOwnTree`).
   So a call that TERM kills never reads as a failure in an entry that does not know yet it was stopped; `TestFrameStopWaitsForEachStop` and `TestFrameStopWaitsOnEachStopsContext` in `cmd/swarm/signals_test.go` hold it.
@@ -479,11 +479,10 @@ into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a sw
 checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh`
 refuses to act on that project, named directly or through a worktree of it, so such a `swarm.sh` call stops
 before it writes. The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through
-its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
-`events_test.sh`, whose fixtures once reached the real logs, leaves a copy of the checkout's `findings.tsv`,
-`events.tsv` and `.swarm/lead/pid` as they were under `make test`, that a test naming the copy, or a
-worktree of it, is refused and writes nothing there, and that both hooks, run from a worktree of the copy,
-leave its `events.tsv` as it was.
+its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that a test naming a
+copy of the checkout, or a worktree of it, is refused and leaves the copy's `findings.tsv`, `events.tsv` and
+`.swarm/lead/pid` as they were, and that both hooks, run from a worktree of the copy, leave its `events.tsv`
+as it was.
 
 A test that starts a background process calls `stop_test_group` from `tests/test_helpers.sh` in its EXIT trap, before it removes its temp root.
 `make test` starts each file as the leader of its own process group.
