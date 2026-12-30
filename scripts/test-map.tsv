@@ -15,7 +15,7 @@
 
 # bin/swarm.sh (its row is below the handover row): every command starts through it, so a change to it
 # selects every test.
-# The port list tests (port_sites, port_swarm_names, port_locks, port_names, port_fields) read bin/ and
+# The port list tests (port_swarm_names, port_locks, port_names, port_fields) read bin/ and
 # hooks/ by a glob or a fixed path, so they name no file; the shim and hooks rows have them.
 # handover_brief's Go (internal/rung's Brief and Diff): the step-up's rung (cmd/swarm/step_up.go, in process) and restart's fresh start
 # (cmd/swarm/restart.go, in process) run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and restart_test.sh drive through swarm.sh.
@@ -48,7 +48,7 @@ internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/mer
 # outcome_scan_test.sh and agent_state_test.sh bin/swarm.sh and bin/binary.sh, and removed_test.sh greps all of
 # bin/ for a removed name.
 # The gh shim runs the port list tests too, as they scan bin/ (above).
-bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
 bin/readonly/*	tests/events_test.sh
 # binary.sh finds, fetches and builds the binary every swarm.sh call, hook and gh call runs, so it runs every test.
 bin/binary.sh	all
@@ -68,7 +68,7 @@ scripts/*	named
 # skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
 commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
 # A hook: the shell scans and the port list tests, which read hooks/ by a glob (above).
-hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
 # The trust rule and its entry (require_trusted's Go): config_test.sh drives swarm.sh _trusted. The
 # Go row's tests are its floor, since a path takes this row and not that one.
 internal/trust/** cmd/swarm/trusted*.go	tests/config_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -76,7 +76,7 @@ internal/trust/** cmd/swarm/trusted*.go	tests/config_test.sh tests/doc_check_tes
 # pr_words runs it by: review_test.sh drives it through review --head, upgrade_merge_hold_test.sh through upgrade's
 # read of a story's prs:, and finish_test.sh drives PRWords through finish. It comes before the storyprs row, which
 # would take words.go. The Go row's tests and the fixtures row's are its floor.
-internal/storyprs/words*.go internal/frontmatter/prwords*.go cmd/swarm/pr_words*.go tests/diff_fixtures_pr_words.sh	tests/review_test.sh tests/upgrade_merge_hold_test.sh tests/finish_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/storyprs/words*.go internal/frontmatter/prwords*.go cmd/swarm/pr_words*.go tests/diff_fixtures_pr_words.sh	tests/review_test.sh tests/upgrade_merge_hold_test.sh tests/finish_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # pr_stories' and stories_prs' Go (internal/storyprs) and their _reader forms: merge_rules_test.sh,
 # merge_rules_who_test.sh and grants_test.sh drive pr_stories through swarm.sh merge and grants. It
 # comes before the _reader row, which would take cmd/swarm/reader_storyprs.go. The Go row's tests
@@ -146,7 +146,7 @@ internal/merge/protected*.go cmd/swarm/reader_protected*.go	tests/merge_protecte
 # The costs: line rule in a diff (internal/costsdiff) and the _costs-diff entry bash's costs_diff runs it by:
 # merge_costs_setting_test.sh and merge_rules_who_test.sh drive them through merge --board's costs: hold and
 # grants_test.sh the rule through grants. It comes before the Go module row, which would take it.
-internal/costsdiff/** cmd/swarm/costs_diff*.go tests/diff_fixtures_costs_diff.sh	tests/merge_costs_setting_test.sh tests/merge_rules_who_test.sh tests/grants_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/costsdiff/** cmd/swarm/costs_diff*.go tests/diff_fixtures_costs_diff.sh	tests/merge_costs_setting_test.sh tests/merge_rules_who_test.sh tests/grants_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # Review wait's causes from events.tsv (internal/reviewwait): no bash test drives it yet, and go-checks
 # runs its Go tests, so its tests are the Go module row's. It comes before that row, which would take it.
 internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -686,35 +686,35 @@ internal/boardlock/** cmd/swarm/board_lock*.go	tests/board_lock_test.sh tests/st
 # epic_reconcile_test.sh, ladder_top_rung_test.sh, next_test.sh and events_test.sh reset stories through swarm.sh.
 # It comes before the Go module row and the fixtures row, which would take these paths, and their tests are its
 # floor.
-internal/reset/** cmd/swarm/reset*.go tests/diff_fixtures_reset.sh	tests/close_test.sh tests/escalated_block_test.sh tests/epic_reconcile_test.sh tests/ladder_top_rung_test.sh tests/next_test.sh tests/events_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/reset/** cmd/swarm/reset*.go tests/diff_fixtures_reset.sh	tests/close_test.sh tests/escalated_block_test.sh tests/epic_reconcile_test.sh tests/ladder_top_rung_test.sh tests/next_test.sh tests/events_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # lead_block's Go (internal/leadblock): escalated_block_test.sh, close_test.sh, close_arms_test.sh and
 # ladder_top_rung_test.sh hold stories for the lead through close and tell. It comes before the Go module row, which
 # would take these paths, and its tests are its floor.
-internal/leadblock/**	tests/escalated_block_test.sh tests/close_test.sh tests/close_arms_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/leadblock/**	tests/escalated_block_test.sh tests/close_test.sh tests/close_arms_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # held_story's Go, the binary's _held-story entry, which close runs in process: close_test.sh, close_arms_test.sh,
 # escalated_block_test.sh and lead_queue_wait_test.sh hold stories for the lead through close and the entry. It
 # comes before the Go module row, which would take this path, and its tests are its floor.
-cmd/swarm/held_story*.go	tests/close_test.sh tests/close_arms_test.sh tests/escalated_block_test.sh tests/lead_queue_wait_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/held_story*.go	tests/close_test.sh tests/close_arms_test.sh tests/escalated_block_test.sh tests/lead_queue_wait_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # _escalate-story's entry (cmd/swarm/escalate_story.go), which close runs in process: close_arms_test.sh runs it
 # through swarm.sh, and close_test.sh, escalated_block_test.sh and next_test.sh close escalate builds. It comes
 # before the Go module row, which would take it, and its tests are its floor.
-cmd/swarm/escalate_story*.go	tests/close_arms_test.sh tests/close_test.sh tests/escalated_block_test.sh tests/next_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/escalate_story*.go	tests/close_arms_test.sh tests/close_test.sh tests/escalated_block_test.sh tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The binary's _impossible-story entry, which close calls for close <slug> impossible: close_arms_test.sh runs it
 # through swarm.sh, close_test.sh and escalated_block_test.sh through close, and next_test.sh reads the block it
 # writes. It comes before the Go module row, which would take this path, and the leadblock row's tests are its
 # floor.
-cmd/swarm/impossible_story*.go	tests/close_arms_test.sh tests/close_test.sh tests/escalated_block_test.sh tests/next_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/impossible_story*.go	tests/close_arms_test.sh tests/close_test.sh tests/escalated_block_test.sh tests/next_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # plan-unasked's Go (internal/planunasked), the binary's plan-unasked entry and its body fixture: next_test.sh,
 # idle_epic_test.sh and swarm_lead_rules_test.sh mark epics through swarm.sh. It comes before the Go module row
 # and the fixtures row, which would take these paths, and their tests are its floor.
-internal/planunasked/** cmd/swarm/planunasked*.go tests/diff_fixtures_plan_unasked.sh	tests/next_test.sh tests/idle_epic_test.sh tests/swarm_lead_rules_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/planunasked/** cmd/swarm/planunasked*.go tests/diff_fixtures_plan_unasked.sh	tests/next_test.sh tests/idle_epic_test.sh tests/swarm_lead_rules_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The board's state drop: the _state-drop entry that state_drop runs, and internal/frontmatter's Drop and
 # DeleteItem under it, and its fixtures. reconcile_pull_test.sh and escalated_block_test.sh drop state through
 # reconcile and drop, finish_test.sh moves an item off a board outside the repo, and merge_test.sh and
 # merge_main_ci_test.sh retire fix-main stories through fix_main. It comes before the state writer's row, whose
 # cmd/swarm/state*.go would take these paths. The rest is the Go row's and the fixtures row's floor, since a
 # path takes this row and not those.
-cmd/swarm/state_drop*.go internal/frontmatter/drop*.go tests/diff_fixtures_state_drop.sh	tests/reconcile_pull_test.sh tests/escalated_block_test.sh tests/finish_test.sh tests/merge_test.sh tests/merge_main_ci_test.sh tests/speed_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/events_fixture_test.sh
+cmd/swarm/state_drop*.go internal/frontmatter/drop*.go tests/diff_fixtures_state_drop.sh	tests/reconcile_pull_test.sh tests/escalated_block_test.sh tests/finish_test.sh tests/merge_test.sh tests/merge_main_ci_test.sh tests/speed_run_test.sh tests/removed_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/events_fixture_test.sh
 # The board's state writer: the _state-set and _state-write entries that set_fm, state_set and state_write run,
 # and internal/frontmatter's Writer under them. state_lock_test.sh has writers wait on an item's held lock, and
 # board_state_test.sh drives the writes through swarm.sh. The Go row's tests are its floor, since a path takes
@@ -880,7 +880,7 @@ internal/review/repos*.go internal/review/unreviewed*.go cmd/swarm/unreviewed*.g
 # story_items and security_story (internal/brief's Items and SecurityStory, which the _story-items and _security-story
 # entries in cmd/swarm/story_readers.go run): the codex prompt's tests, the review agent's and its brief's, and the
 # builder brief's codex rule. The Go row's tests are its floor.
-internal/brief/items*.go internal/brief/testdata/items/** cmd/swarm/story_readers*.go tests/diff_fixtures_story_readers.sh	tests/codex_test.sh tests/fallback_reviewer_test.sh tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/epic_briefs_test.sh tests/wait_lead_lines_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/brief/items*.go internal/brief/testdata/items/** cmd/swarm/story_readers*.go tests/diff_fixtures_story_readers.sh	tests/codex_test.sh tests/fallback_reviewer_test.sh tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/epic_briefs_test.sh tests/wait_lead_lines_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A passed story's red runs: review_handoff_gaps_test.sh checks the pass step runs the _red-runs entry. The Go row's tests are its floor.
 internal/review/redruns*.go cmd/swarm/red_runs*.go	tests/review_handoff_gaps_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A story PR goes ready when its review passes: review_handoff_gaps_test.sh checks the pass step runs the
@@ -898,10 +898,10 @@ internal/review/threads*.go internal/review/botreview*.go internal/review/gates*
 # The review round (internal/review's rounds.go and its recorded testdata/rounds.json, the _review-round, _review-rounds and
 # _decline-only-round entries): the review agent's, restart's, review's and tell's tests read the round, and events_test.sh holds
 # _review-round read-only. The Go row's tests are its floor.
-internal/review/rounds*.go internal/review/testdata/rounds.json cmd/swarm/review_rounds*.go tests/diff_fixtures_review_rounds.sh	tests/review_agent_test.sh tests/restart_test.sh tests/review_test.sh tests/events_test.sh tests/review_handoff_gaps_test.sh tests/tell_arms_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/review/rounds*.go internal/review/testdata/rounds.json cmd/swarm/review_rounds*.go tests/diff_fixtures_review_rounds.sh	tests/review_agent_test.sh tests/restart_test.sh tests/review_test.sh tests/events_test.sh tests/review_handoff_gaps_test.sh tests/tell_arms_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A review agent's conductor (internal/review's Conductor and the _story-conductor entry) and the fallback reviewer's checklist's body fixtures:
 # review_handoff_gaps_test.sh's cases 1, 5 and 6 reach it through its entry, the review brief and wait --lead. The Go row's tests are its floor.
-internal/review/conductor*.go cmd/swarm/story_conductor*.go tests/diff_fixtures_review_checklist.sh	tests/review_handoff_gaps_test.sh tests/review_agent_test.sh tests/fallback_reviewer_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/review/conductor*.go cmd/swarm/story_conductor*.go tests/diff_fixtures_review_checklist.sh	tests/review_handoff_gaps_test.sh tests/review_agent_test.sh tests/fallback_reviewer_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, next_agents_test.sh wait and next on a
 # conductor, and review_agent_test.sh an unclear review-agent start. The Go row's tests are its floor, since a path takes
 # this row and not that one.
@@ -920,7 +920,7 @@ cmd/swarm/fix_main.go cmd/swarm/fix_main_test.go internal/fixmain/write*.go inte
 # wait --lead's, merge_test.sh the red-base freeze, merge_main_ci_test.sh and merge_queue_test.sh merge's lines, and
 # retire_fixes_ancestry_test.sh a fix a newer red retires. The Go row's tests and the fixtures row's are its floor, since
 # a path takes this row and not those.
-cmd/swarm/fix_reads*.go tests/diff_fixtures_fix_reads.sh	tests/events_tail_merge_test.sh tests/next_test.sh tests/wait_lead_heads_test.sh tests/merge_test.sh tests/merge_main_ci_test.sh tests/merge_queue_test.sh tests/retire_fixes_ancestry_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/fix_reads*.go tests/diff_fixtures_fix_reads.sh	tests/events_tail_merge_test.sh tests/next_test.sh tests/wait_lead_heads_test.sh tests/merge_test.sh tests/merge_main_ci_test.sh tests/merge_queue_test.sh tests/retire_fixes_ancestry_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The _main-notes entry, which merge runs on a green base: merge_main_ci_test.sh and merge_test.sh drive it through
 # a merge (a flaky run's line and event, a warning). The rules they run, internal/fixmain/logs.go, are in the row
 # above. The Go row's tests are its floor, since a path takes this row and not that one.
@@ -1000,7 +1000,7 @@ internal/initproject/** cmd/swarm/init*.go	tests/init_test.sh tests/init_bounds_
 # The stall reads: cmd/swarm/stall_reads.go's _stall-reads and _wait-activity, and the wait's own stall check, over internal/stall's
 # Stalled and Held. The tests that drive wait --stall, step-up's fresh reads and a timed-out wait's activity= through them, and the
 # Go row's tests as its floor.
-cmd/swarm/stall_reads*.go internal/stall/stalled*.go internal/stall/held*.go tests/diff_fixtures_stall_reads.sh	tests/incidents_test.sh tests/wait_stall_test.sh tests/escalate_triggers_test.sh tests/wait_locks_mixed_test.sh tests/wait_bounds_test.sh tests/agent_liveness_test.sh tests/tell_arms_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/stall_reads*.go internal/stall/stalled*.go internal/stall/held*.go tests/diff_fixtures_stall_reads.sh	tests/incidents_test.sh tests/wait_stall_test.sh tests/escalate_triggers_test.sh tests/wait_locks_mixed_test.sh tests/wait_bounds_test.sh tests/agent_liveness_test.sh tests/tell_arms_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The signer probe's _sign-blocked entry and the probe it runs (internal/signing): agent_liveness_test.sh drives
 # wait --stall through it over stub signers. The Go row's tests are its floor, since a path takes this row and
 # not that one. wait_locks_mixed_test.sh holds the sign lock while the probe says blocked, through wait --stall
@@ -1118,7 +1118,7 @@ cmd/swarm/tell_check*.go	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh
 # rate_backoff's Go (the _rate-backoff entry, internal/ghrate's Backoff) and its fixtures: watch, wait-pr and wait
 # --lead reach it, which the rate tests and wait_pr_test.sh drive. It comes before the internal/ghrate row, the Go
 # module row and the fixtures row, which would take these paths.
-cmd/swarm/rate_backoff*.go internal/ghrate/ghrate*.go tests/diff_fixtures_gh_rate.sh	tests/gh_rate_backoff_test.sh tests/gh_graphql_polls_test.sh tests/wait_pr_test.sh tests/wait_lead_test.sh tests/speed_run_test.sh tests/port_tests_list_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+cmd/swarm/rate_backoff*.go internal/ghrate/ghrate*.go tests/diff_fixtures_gh_rate.sh	tests/gh_rate_backoff_test.sh tests/gh_graphql_polls_test.sh tests/wait_pr_test.sh tests/wait_lead_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/ghrate, the rules for GitHub's rate budgets in Go (budget.go's Read and Check, ghrate.go's port of
 # merge.sh's rate_ functions), has no caller yet: CI's go-checks job runs its Go tests, over a stub gh and
 # testdata the bash recorded. A story that wires a caller adds that caller's tests here.
@@ -1286,19 +1286,17 @@ go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_
 # swarm-dev's rules, which every builder, review and conductor brief carries.
 rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
 README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_backlog_test.sh
-# A test, and the five tests that read every tests/*_test.sh: the mktemp-root checks of
-# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep, test_shard_test.sh's split,
-# and port_tests_list_test.sh's check of each test against docs/port/tests.tsv.
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
 # internal/boardstate, the epic and story reads: next_test.sh drives them through next, and CI's go-checks
 # job runs their Go tests, which hold them to the answers recorded from bash.
 internal/boardstate/**	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
 # The speed run's fixtures: speed_run.sh sources them by a glob, so no test names one, and
-# speed_run_test.sh sources them all too. removed_test.sh greps every tests/*.sh, and
-# port_tests_list_test.sh reads each helper under tests/ (one row: a path takes the first row it matches).
-tests/diff_fixtures_*.sh	tests/speed_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh
-# A test helper: removed_test.sh greps every tests/*.sh, and port_tests_list_test.sh reads each one.
-tests/*.sh	named tests/removed_test.sh tests/port_tests_list_test.sh
+# speed_run_test.sh sources them all too. removed_test.sh greps every tests/*.sh.
+tests/diff_fixtures_*.sh	tests/speed_run_test.sh tests/removed_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
 tests/readonly/*	tests/events_test.sh
 # The guard's lose-work forms: guard_lose_forms_test.sh reads each line and feeds it to the hook.
 tests/guard_lose_forms.txt	tests/guard_lose_forms_test.sh

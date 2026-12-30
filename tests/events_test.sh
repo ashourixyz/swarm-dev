@@ -251,7 +251,7 @@ for arm in ${arms}; do
   [[ "${arm}" == upgrade ]] && args=(--foreground)   # its starter only detaches the worker, which logs the run
   n=0; [[ "${ro}" == *" ${arm} "* ]] || n=1
   before="$(LOG="${Q}/.swarm/events.tsv" lines)"
-  (cd "${Q}" || exit 1; env -u HERDR_ENV PATH="${ROOT}/nobin:${PATH}" bash "${SWARM}" "${arm}" ${args[@]+"${args[@]}"} </dev/null >/dev/null 2>&1) || true
+  (cd "${Q}" || exit 1; env -u HERDR_ENV -u CLAUDE_CODE_SESSION_ID PATH="${ROOT}/nobin:${PATH}" bash "${SWARM}" "${arm}" ${args[@]+"${args[@]}"} </dev/null >/dev/null 2>&1) || true
   after="$(LOG="${Q}/.swarm/events.tsv" lines)"
   what="read-only, not logged"; [[ ${n} == 0 ]] || what="logged"
   check "arm ${arm}: ${what}" test "$((after - before))" -eq "${n}"

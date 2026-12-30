@@ -184,7 +184,7 @@ TELL_LATER_GONE='for i in $(seq 100); do [ -e "$q/conduct-e.later" ] || break; s
 fx_tell_note_wake() { tell_project idle idle; tell_note "${TELL_LATER_GONE}"; FX_CALLS+=("herdr agent prompt w:7"); }
 # One mid-turn (herdr reads it working, and no session is on record): noted, never prompted.
 fx_tell_note_busy() { tell_project idle idle; printf 'b1 w:9 idle\nconduct-e w:7 working\n' > "${H}/agents"; tell_note "${TELL_LATER_GONE}"; }
-# One that wrote its report: noted, never prompted.
+# One that wrote its report: refused, naming the exit, and nothing written.
 fx_tell_note_report() { tell_project idle idle; echo "done" > "${P}/.swarm/conduct-e.report.md"; tell_note "${TELL_LATER_GONE}"; }
 # TELL_TWO_SECS: the wake's minute for the fixtures of two notes. The second note must land inside it: one that
 # lands after it finds the later check gone and starts another, which makes calls of its own, so a short minute
@@ -200,11 +200,11 @@ fx_tell_note_two() {
 '"${TELL_TWO_GONE}"'; exit "${rc}"' _ "${TREE}/bin/swarm.sh" "${ROOT}/msg")
   FX_CALLS+=("herdr agent prompt w:7")
 }
-# Two notes to a conductor that wrote its report, so neither prompts it: the first from epic f's
+# Two notes to a conductor paused for upgrade's handover, so neither prompts it: the first from epic f's
 # conductor's pane, the second from review-b1's. Each is headed with its sender's name. The later check
 # (TELL_TWO_SECS on) is still pending when the second lands, so one check runs.
 fx_tell_note_sender() {
-  tell_project idle idle; echo "done" > "${P}/.swarm/conduct-e.report.md"
+  tell_project idle idle; mkdir -p "${P}/.swarm/inbox"; : > "${P}/.swarm/inbox/conduct-e.upgrade"
   echo "w:5 conductor" > "${P}/.swarm/state/f"; echo "w:6 review-b1" > "${P}/.swarm/state/b1"
   printf '2026-12-17\tconduct\tconduct-f\tclaude\topus\thigh\tsf\n2026-12-17\treview\treview-b1\tclaude\topus\thigh\tsr\n' >> "${P}/.swarm/agents.tsv"
   printf 'conduct-f w:5 idle\nreview-b1 w:6 idle\n' >> "${H}/agents"

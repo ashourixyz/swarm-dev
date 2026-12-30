@@ -61,8 +61,8 @@ const (
 var pollFieldNames = []string{"headRefOid", "mergeable", "baseRefName", "state", "changedFiles", "headRefName"}
 
 // pollCommit is what poll reads of the commit it judges: its check runs and statuses (the rollup
-// GitHub shows on the PR, the newest run of each check) and its check suites, whose workflow runs
-// are Actions'. One page of each: a commit with more is read by REST.
+// GitHub shows on the PR, which holds a check run of each workflow run, an old one a newer run replaced
+// too, so checks drops those) and its check suites, whose workflow runs are Actions'. One page of each: a commit with more is read by REST.
 const pollCommit = "fragment C on Commit { oid statusCheckRollup { contexts(first: 100) { totalCount nodes { __typename " +
 	"... on CheckRun { databaseId name status conclusion permalink } " +
 	"... on StatusContext { context state targetUrl } } } } " +

@@ -16,10 +16,13 @@ package next
 // idle_now with 2>/dev/null.
 
 import (
+	"encoding/json"
 	"errors"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/findingsopen"
 	"github.com/redscaresu/swarm-dev/internal/graph"
@@ -41,7 +44,12 @@ const (
 	idleScopeWorktree  = "_board-scope-"
 	idlePrefix         = "idle: epic "
 	idleCanStart       = " can start, exit: "
-	idleNoPlan         = " has no plan running, exit: /swarm-dev:plan-epic "
+	idleNoPlan         = "has no plan running"
+	idlePlanExit       = ", exit: /swarm-dev:plan-epic "
+	idleLeadDone       = "has a plan whose lead is done with "
+	idleLeadNext       = ", and its reviewers come next"
+	idleSwarm          = "/.swarm/"
+	idleLeadFile       = "lead.json"
 	idleExitDraft      = "tell the user it can start (/swarm-dev:epic "
 	idleExitDraftEnd   = ")"
 	idleExitGo         = "the user's go, then set it active with agreed: <today> in a board PR"
@@ -59,10 +67,14 @@ const (
 // conductor at work. IdleLines offers findings after them alone.
 var idleOfferSteps = []string{"gate", "done", "escalated", "release", "retro"}
 
+// idleReviewFiles are the outputs of a plan's reviewers, beside its lead's: codex, the critic and a
+// skeptic per risk: high story, as commands/plan-epic.md names them.
+var idleReviewFiles = []string{"codex.json", "critic.json", "skeptic-*.json"}
+
 // IdleDeps is what the idle rules read. Graph reads the board's front matter and folders, and the
 // open depends_on (Graph.OpenDeps). Repo is the git findingsopen.Open reads the board's history with.
 // Project is PROJECT_DIR, whose name the findings' line quotes and whose worktrees PlanPROpen looks
-// under. Findings is findings.tsv's path (PROJECT_DIR/.swarm/findings.tsv).
+// under, and whose .swarm/<epic>/ holds a plan's outputs (PlanLead). Findings is findings.tsv's path (PROJECT_DIR/.swarm/findings.tsv).
 //
 // The funcs are the reads bash calls across bin/lib:
 //   - Idle is touches_rows.py --idle, now touchesrows.Idle: the blocked and ready stories' idle: lines
@@ -190,8 +202,8 @@ func (d IdleDeps) IdleLines(step string) (lines []string, warning, err error) {
 // cannot meet.
 //
 // An active epic among PlannableEpics gets `idle: epic <epic> has no plan running, exit:
-// /swarm-dev:plan-epic <epic>` while no plan of it runs: no scope-<epic> tab record (HasRecords) and
-// no open plan board PR (PlanPROpen).
+// /swarm-dev:plan-epic <epic>` while no plan of it runs (planRunning). When that plan's lead has
+// finished and no reviewer has, PlanLead's words stand in place of `has no plan running`.
 func (d IdleDeps) IdleEpicLines(step string) ([]string, error) {
 	r := d.idleRun()
 	named := ""
@@ -246,10 +258,14 @@ func (d IdleDeps) IdleEpicLines(step string) ([]string, error) {
 	for i, f := range files {
 		slug := readySlug(f)
 		if sts[i] == readyActive {
-			if !slices.Contains(plannable, slug) || d.HasRecords(idleScopeRecord+slug) || d.PlanPROpen(slug) {
+			if !slices.Contains(plannable, slug) || d.planRunning(slug) {
 				continue
 			}
-			out = append(out, idlePrefix+slug+idleNoPlan+slug)
+			why := d.PlanLead(slug)
+			if why == "" {
+				why = idleNoPlan
+			}
+			out = append(out, idlePrefix+slug+" "+why+idlePlanExit+slug)
 			continue
 		}
 		if strings.Contains(staged, "\n"+slug+" ") {
@@ -279,6 +295,60 @@ func (d IdleDeps) IdleStage() (string, error) {
 func (d IdleDeps) PlanPROpen(epic string) bool {
 	_, err := d.Graph.Reader.Store.Stat(d.WorktreeFor(d.Project, idleScopeWorktree+epic))
 	return err == nil
+}
+
+// planRunning reports whether a plan of epic runs: a scope-<epic> tab record (HasRecords), which goes
+// when the plan's panes close, or an open plan board PR (PlanPROpen).
+func (d IdleDeps) planRunning(epic string) bool {
+	return d.HasRecords(idleScopeRecord+epic) || d.PlanPROpen(epic)
+}
+
+// PlanLead is `has a plan whose lead is done with <n> stories, and its reviewers come next` for an epic
+// whose plan stopped between the two, else "". It did when no plan of it runs (planRunning), its lead's
+// .swarm/<epic>/lead.json holds a stories list, and no reviewer's file (idleReviewFiles) is there. Only
+// a file newer than the epic's own counts: /plan-epic reuses no older one, as it is an old plan's.
+func (d IdleDeps) PlanLead(epic string) string {
+	r := d.Graph.Reader
+	info, err := r.Store.Stat(r.Board + "/" + readyEpics + "/" + epic + readySuffix)
+	if err != nil || d.planRunning(epic) {
+		return ""
+	}
+	dir := d.Project + idleSwarm + epic
+	lead := dir + "/" + idleLeadFile
+	if !d.idleNewer(lead, info.ModTime()) {
+		return ""
+	}
+	for _, pattern := range idleReviewFiles {
+		files, _ := r.Store.Glob(dir, pattern) // its one error is a bad pattern, and these are constants
+		if slices.ContainsFunc(files, func(f string) bool { return d.idleNewer(f, info.ModTime()) }) {
+			return ""
+		}
+	}
+	var plan struct {
+		Stories []json.RawMessage `json:"stories"`
+	}
+	b, err := r.Store.ReadFile(lead)
+	if err != nil || json.Unmarshal(b, &plan) != nil || plan.Stories == nil {
+		return ""
+	}
+	return idleLeadDone + idleStories(len(plan.Stories)) + idleLeadNext
+}
+
+// idleNewer reports whether f is a regular file last changed after t.
+func (d IdleDeps) idleNewer(f string, t time.Time) bool {
+	info, err := d.Graph.Reader.Store.Stat(f)
+	return err == nil && info.Mode().IsRegular() && info.ModTime().After(t)
+}
+
+// idleStories is n stories in words: a lead that found none says so.
+func idleStories(n int) string {
+	switch n {
+	case 0:
+		return "no stories"
+	case 1:
+		return "1 story"
+	}
+	return strconv.Itoa(n) + " stories"
 }
 
 // idleRun is one idle rule's call: the ready rules' readers over the same Graph, and their errors.

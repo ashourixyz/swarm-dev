@@ -59,10 +59,16 @@ func newClosePanes(c *call, all bool) (closeagent.Panes, error) {
 	if err != nil {
 		return closeagent.Panes{}, err
 	}
+	missing := ""
 	return closeagent.Panes{
-		Shut:    func(name string) (closeagent.ShutResult, error) { return closePanesShut(d.Shut(name, all)) },
+		Shut: func(name string) (closeagent.ShutResult, error) {
+			o := d.Shut(name, all)
+			missing = o.Missing
+			return closePanesShut(o)
+		},
 		Session: l.Session,
 		Herdr:   l.Herdr,
+		Missing: func() string { return missing },
 	}, nil
 }
 
