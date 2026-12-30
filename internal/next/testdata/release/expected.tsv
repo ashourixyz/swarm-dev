@@ -11,3 +11,12 @@ a stage release without its retro	09f32411c055a3345d9287500eaae07b5bb613e2	retro
 a held stage's patch	a0a24dc026801556f7539d890b68f24d95ef94e2	release v1.2.1 (patch)\norigin/main has 1 commit(s) since v1.2.0 that change files outside the board, and no story of a staged epic has merged since it and every change is a fix, while the next stage is held: cut v1.2.1, a patch	release-held: v1.3.0, open epics: e1, patches only
 a held stage with no patch	a0a24dc026801556f7539d890b68f24d95ef94e2		release-held: v1.3.0, open epics: e1, patches only; no patch: abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge
 a board outside the repo	44d697f4fb7116f969b3e3a6223990a07ad020f6	retro v1.3.0\norigin/main has 1 commit(s) since v1.2.0 that change files outside the board, and non_fix_change cannot tell the fixes (non_fix_change: the board is outside the repo, so git holds no story history to read), so the release is a minor, and v1.3.0 has no done retro file (no retro file can be read at origin/main: the board (@ROOT@/board) is outside the project's repo): open retro-v1-3-0 (kind: lead), then swarm.sh retro --since v1.2.0; the board is outside the repo, so merge --release cannot read a retro file there: merge the release PR yourself	
+a commit of the board's alone	8e2ce0c1c16cf6960b38f2086711f03fc1b03050		
+a root board, a commit outside its paths	f47f72e2e35823476947d30e26900c9edd9b7d19	release\norigin/main has 1 commit(s) since v1.2.0 that change files outside the board, and every one is a fix: cut v1.2.1, a patch	
+a root board, its Board.base alone	c99db6ae9c0c4e73f4f888567ef2d123274f83f4		
+a root board, a file under its stories/ alone	bc82babd9d276168aab1b9e8aae013a06701613b		
+a root board, a retro file alone	87dc77177f6afc860266876670e5d7177a2b3ffd		
+a root board, a script under retros/	24eb8d11089d22cee4232d3c1137df4b846fa55b	release\norigin/main has 1 commit(s) since v1.2.0 that change files outside the board, and every one is a fix: cut v1.2.1, a patch	
+no plugin.json	a0abba978aaa19e405f792bcf6332153908e8b2c		
+the tag missing	cee6acfc22a548ddb188ef3980b4943611dc6273		
+the tag not on origin/main	cee6acfc22a548ddb188ef3980b4943611dc6273		

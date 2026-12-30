@@ -74,8 +74,8 @@ var loopsStoryCases = []string{
 	"finding rounds Python reads as numbers and those it skips", "a superscript finding round on a PR a build has",
 }
 
-// loopsFixtureStories are every fixture story of tests/flow_review_loops_test.sh, which the recorded
-// fixture runs must build.
+// loopsFixtureStories are every fixture story of the recorded fixture runs, which must build each one.
+// TestFlowReviewLoops (internal/sections) holds what the section prints of such stories.
 var loopsFixtureStories = []string{
 	"s-loop", "s-held", "s-retry", "s-part", "s-rb", "s-two", "s-epic", "s-same", "s-nopr", "s-ref", "s-nor", "s-esc", "s-agent", "s-mm",
 	"s-dec", "s-nodec", "s-sent", "s-dec2", "s-restart", "s-pad", "s-open",
@@ -219,8 +219,8 @@ func TestLoopsRecorded(t *testing.T) {
 	}
 }
 
-// TestLoopsFixtureStories checks the recorded fixture runs build every fixture story of
-// tests/flow_review_loops_test.sh. If a re-recording loses one, this goes red.
+// TestLoopsFixtureStories checks the recorded fixture runs build every story of loopsFixtureStories. If a
+// re-recording loses one, this goes red.
 func TestLoopsFixtureStories(t *testing.T) {
 	built := map[string]bool{}
 	for _, c := range loopsLoad(t).Cases {

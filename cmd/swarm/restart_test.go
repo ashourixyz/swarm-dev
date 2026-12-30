@@ -1,6 +1,11 @@
 package main
 
 import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -51,3 +56,33 @@ func TestRestartBound(t *testing.T) {
 		}
 	}
 }
+
+// If the lock restart takes is any but s's step-up lock, or is taken over a live holder, this goes red:
+// refused while the lock's pid is live, taken once that process is gone, and gone after Unlock.
+func TestRestartTakesTheStepUpLock(t *testing.T) {
+	r := stepUpNew(t)
+	w, err := newRestartWire(r.call(context.Background(), "s"))
+	stepUpMust(t, err)
+	d := w.deps()
+	lock := filepath.Join(r.proj, ".swarm", "locks", "step-up-s") // written out, so a change to its name goes red
+	stepUpWrite(t, filepath.Join(lock, "pid"), restartTestPid(os.Getppid()))
+	if d.Lock() {
+		t.Error("restart took s's step lock while its holder is live; want it refused")
+	}
+	gone := exec.Command("true")
+	stepUpMust(t, gone.Run())
+	stepUpWrite(t, filepath.Join(lock, "pid"), restartTestPid(gone.Process.Pid))
+	if !d.Lock() {
+		t.Error("restart did not take s's step lock once its holder had gone")
+	}
+	if got := r.read("proj/.swarm/locks/step-up-s/pid"); got != restartTestPid(os.Getpid()) {
+		t.Errorf("the lock names pid %q; want this process", got)
+	}
+	d.Unlock()
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Errorf("the lock is left after Unlock: %v", err)
+	}
+}
+
+// restartTestPid is a lock's pid file for pid.
+func restartTestPid(pid int) string { return strconv.Itoa(pid) + "\n" }
