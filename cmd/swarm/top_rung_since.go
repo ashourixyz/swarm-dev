@@ -9,7 +9,7 @@ import (
 
 func init() {
 	// The binary's own reads of it (tell's TopRungSince fill) call eventreads.TopRungSince in process;
-	// the entry is for nopy's top_rung_since_body and a read from outside, such as events_tail_lead_test.sh's.
+	// the entry is for a read from outside, such as events_tail_lead_test.sh's.
 	register("_top-rung-since", entry{needsFrame: true, run: topRungSinceRun})
 }
 

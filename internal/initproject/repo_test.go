@@ -3,7 +3,7 @@ package initproject
 // The Go runs each case over a fixture of its own (a project with one commit, a local bare origin
 // whose HEAD is trunk, real git) and is checked against testdata/repo/recorded.json, which
 // TestRepoRecord wrote from bash's init_check, origin_head, init_ci, init_hook and init_commit_step
-// over the same fixtures. It reaches inside the bash, so docs/port/tests.tsv lists it.
+// over the same fixtures.
 
 import (
 	"bytes"

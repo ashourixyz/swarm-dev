@@ -11,7 +11,7 @@ Two stories clash only when their `touches` name the same file in the same repo 
 (`file:part`) or a part and a longer one that starts with its words, or when both name the bare file (no `:part`). A bare file does not clash with a part of it.
 A part's words are compared past a leading `§`, `#`, "the", "a" or "an", so `x.md:merge queue` and `x.md:merge base` do not clash.
 Otherwise both build at once, even in the same file.
-Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 A builder whose PR conflicts with its base
 merges the base in, resolves it, re-runs the tests and pushes. A conflict never sends a story back
 to `ready`: never close a builder over one. When `swarm.sh watch` says a PR CONFLICTS, write a
@@ -173,8 +173,10 @@ bare `swarm.sh close <slug>`, which counts nothing for a story in review, and li
 Waits on the user; an `unconfirmed` merge or a base red or timed out after it goes to the lead at
 once too. For each of these three, write the lead a to-lead note (its path is below) with topic
 `merge-<slug>` and the refusal, <why>, as its first line, and still name it in your report for the
-lead. A second stop of the story for the same reason, a story held for the lead, a refused
-tell or a failed step-up goes in your report for the lead.
+lead. A second stop of the story for the same reason, a story held for the lead or a failed
+step-up goes in your report for the lead. A refused tell goes to the lead at once too: write a
+to-lead note with topic `tell-<slug>` and the refusal as its first line, and still name it in
+your report for the lead.
 
 A story's review agent merges its PR itself, with `swarm.sh merge`: never merge a story's PR
 yourself. A story whose front matter says `costs: money` (merging it can spend money) is the user's

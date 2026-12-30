@@ -11,8 +11,8 @@
 # sent inside a pending check's minute too, at the end of its own), and sends none once the inbox
 # was read. A lock a killed tell left is cleared; one held is warned of. A
 # prompt that fails (${ROOT}/promptfail) warns, with no die line, and lets the next note prompt. No
-# prompt goes to a conductor that wrote its report, or one paused for upgrade's handover
-# (<inbox>.upgrade), though the note lands. A deferred check wakes the conductor that holds the name
+# prompt goes to a conductor paused for upgrade's handover (<inbox>.upgrade), though the note lands. A
+# note to one that wrote its report is refused, naming the exit, and leaves no file. A deferred check wakes the conductor that holds the name
 # when it fires, never one a new conduct replaced. It outlives the note's sender: with the sender's whole
 # process group killed, or its folder removed, before the check is due, a conductor idle by then gets one
 # prompt, and none once it has read its inbox. herdr and claude are stubs on PATH: herdr lists the
@@ -227,9 +227,11 @@ check "herdr done, a make test live: no prompt" 0 "$(prompts)"
 echo "conduct-e w:7 sc" > "${ROOT}/agents"; rm -f "${p}/.swarm/agents.tsv"
 
 state idle; touch "${p}/.swarm/conduct-e.report.md"
-note >/dev/null; settle
+rc=0; out="$(note)" || rc=$?; settle
 rm -f "${p}/.swarm/conduct-e.report.md"
-check "a conductor that wrote its report: the note is in its inbox" 1 "$(notes)"
+check "a conductor that wrote its report: tell exits 1" 1 "${rc}"
+check "a conductor that wrote its report: tell names the exit" 1 "$(grep -c "read the report, run swarm.sh close conduct-e, then swarm.sh conduct e, and send the note" <<< "${out}" || true)"
+check "a conductor that wrote its report: no inbox" "" "$(compgen -G "${p}/.swarm/inbox/*" || true)"
 check "a conductor that wrote its report: no prompt" 0 "$(prompts)"
 
 state idle; mkdir -p "${p}/.swarm/inbox"; touch "${BASE}.upgrade"

@@ -56,8 +56,7 @@ unset _th_repo _th_common
 # global config, no system config and none from the environment (GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS),
 # and GNUPGHOME and SSH_AUTH_SOCK name paths under /nonexistent, which only root can make, so even a
 # `git commit -S` finds no key and no agent. Nothing is written: a file under TMPDIR would need a random
-# name, as hand runs share one, and tests/diff_run.sh's fixtures that run a test file would then differ
-# between their two runs. A test that sets its own config, or a test of what signs a commit
+# name, as hand runs share one. A test that sets its own config, or a test of what signs a commit
 # (isolate_signer, below), sets these again after this.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GNUPGHOME=/nonexistent/gnupg \
   SSH_AUTH_SOCK=/nonexistent/agent.sock

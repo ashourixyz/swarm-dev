@@ -14,7 +14,7 @@ import (
 const waitingAgentsArgs = 1
 
 func init() {
-	// tests/nopy_list.txt's waiting_agents_body runs it; the watch entry (watch.go) reads the same lines
+	// tests/diff_fixtures_watch_waiting.sh runs it; the watch entry (watch.go) reads the same lines
 	// in process, through waitingAgentsLines.
 	register("_waiting-agents", entry{needsFrame: true, run: waitingAgents})
 }

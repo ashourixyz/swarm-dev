@@ -4,8 +4,7 @@ package boardpr
 // local bare origin, real git), with a worktree and branch as the case leaves them, a gh stub that
 // prints the case's PR list, and for two cases a git on PATH that fails one call. Its exit, output, die
 // line, gh calls and what the fixture holds after are checked against testdata/done/recorded.json,
-// which TestDoneRecord wrote from bash's board_pr done over the same fixtures. It reaches inside the
-// bash, so docs/port/tests.tsv lists it.
+// which TestDoneRecord wrote from bash's board_pr done over the same fixtures.
 
 import (
 	"bytes"

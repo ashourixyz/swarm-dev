@@ -19,7 +19,7 @@ const datasetUsage = "_dataset takes <board> <agents> <events> <findings> <proje
 const datasetFailed = 1
 
 // The environment the entry reads: the dataset entry hands its rows and PR lines in-process, so only
-// the differential run's body fixture (fx_dataset_body) sets them.
+// the body fixture in tests/diff_fixtures_dataset.sh (fx_dataset_body) sets them.
 const (
 	datasetRowsVar = "SWARM_ROWS" // outcomes' rows, header first, without the recurring block
 	datasetPRsVar  = "SWARM_PRS"  // per merged PR of a finished story: slug, repo, url, mergedAt, merge commit, headlines

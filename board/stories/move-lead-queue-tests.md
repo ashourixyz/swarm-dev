@@ -4,7 +4,7 @@ status: ready
 port: true
 epic: port-leftovers
 depends_on: []
-touches: [tests/lead_ps_bounds_test.sh, tests/pid_lock_mixed_test.sh, tests/unsent_brief_test.sh, tests/wait_lead_heads_test.sh, tests/unmerged_conflict_test.sh, tests/stuck_work_watch_test.sh, cmd/swarm/moved_lead_queue_test.go, scripts/test-map.tsv:lead-queue tests, scripts/test.sh:lead-queue tests]
+touches: [tests/lead_ps_bounds_test.sh, tests/pid_lock_mixed_test.sh, tests/unsent_brief_test.sh, tests/wait_lead_heads_test.sh, tests/unmerged_conflict_test.sh, tests/stuck_work_watch_test.sh, tests/upgrade_mixed_test.sh, tests/wait_lead_fixture.sh, tests/wait_lead_test.sh, cmd/swarm/moved_lead_queue_test.go, scripts/test-map.tsv:lead-queue tests, scripts/test.sh:lead-queue tests]
 estimate_lines: 607
 easy: false
 ---
