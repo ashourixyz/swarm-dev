@@ -43,9 +43,7 @@ func mergeAfterStepsTestStub(t *testing.T) (mergeAfterSteps, *bytes.Buffer, stri
 	p := storyNoteTestNew(t, map[string]string{"epics/e": "status: active"})
 	s, out, _ := mergeAfterStepsTestOn(p.env)
 	bin := filepath.Join(s.c.frame.home, "bin")
-	if err := os.WriteFile(filepath.Join(bin, "swarm.sh"), []byte(mergeAfterStepsTestSwarm), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "swarm.sh"), mergeAfterStepsTestSwarm)
 	return s, out, bin
 }
 

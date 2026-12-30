@@ -937,10 +937,7 @@ func TestMovedMergeBaseUnion(t *testing.T) {
 		fork, queue bool
 	}{{name: "both sides added rows"}, {name: "both sides added rows, with a merge queue", queue: true}, {name: "a fork's PR", fork: true}} {
 		w := baseUnionTestSetup(t)
-		droppedCmdTestWrite(t, w.origin, "hooks/post-receive", "#!/bin/sh\nwhile read -r _ new _; do git update-ref refs/pull/7/head \"$new\"; done\n")
-		if err := os.Chmod(filepath.Join(w.origin, "hooks/post-receive"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		closeTestWrite(t, filepath.Join(w.origin, "hooks/post-receive"), "#!/bin/sh\nwhile read -r _ new _; do git update-ref refs/pull/7/head \"$new\"; done\n")
 		clone := filepath.Join(w.root, "r")
 		refsGit(t, clone, "config", "user.name", "Swarm Test")
 		refsGit(t, clone, "config", "user.email", "swarm@example.com")

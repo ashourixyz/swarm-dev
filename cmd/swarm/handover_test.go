@@ -73,7 +73,7 @@ func handoverProject(t *testing.T) (root, proj string, environ []string) {
 	bin := filepath.Join(root, "bin")
 	handoverMust(t, os.Mkdir(bin, 0o700))
 	for name, text := range map[string]string{"gh": handoverTestGh, "herdr": handoverTestHerdr} {
-		handoverMust(t, os.WriteFile(filepath.Join(bin, name), []byte(text), 0o700))
+		writeExecutable(t, filepath.Join(bin, name), text)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("HO", root)

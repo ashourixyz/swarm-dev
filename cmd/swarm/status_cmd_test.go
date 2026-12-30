@@ -112,7 +112,7 @@ func statusCmdStarts() map[string]string { return map[string]string{frameEnvStar
 // entry stops calling the catch's stop once the report is done, this goes red.
 func TestStatusCmdSignalEndsRead(t *testing.T) {
 	fx := statusTestSetup(t, true, "120")
-	nextArmsWrite(t, fx.root+"/bin/herdr", strings.ReplaceAll(statusCmdSleeper, `"$1`, `"$NEXT_ARMS_ROOT/list.pid`))
+	closeTestWrite(t, fx.root+"/bin/herdr", strings.ReplaceAll(statusCmdSleeper, `"$1`, `"$NEXT_ARMS_ROOT/list.pid`))
 	var out, errs bytes.Buffer
 	checkout, err := filepath.Abs("../..")
 	if err != nil {

@@ -71,13 +71,8 @@ func nextArmsSetup(t *testing.T) nextArmsFx {
 			t.Fatal(err)
 		}
 	}
-	nextArmsWrite(t, root+"/bin/herdr", nextArmsHerdr)
-	nextArmsWrite(t, root+"/bin/gh", nextArmsGh)
-	for _, f := range []string{root + "/bin/herdr", root + "/bin/gh"} {
-		if err := os.Chmod(f, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
+	closeTestWrite(t, root+"/bin/herdr", nextArmsHerdr)
+	closeTestWrite(t, root+"/bin/gh", nextArmsGh)
 	nextArmsWrite(t, fx.proj+"/.claude/swarm/config", "")
 	nextArmsWrite(t, root+"/pr-rows", "")
 	nextArmsWrite(t, root+"/agents.json", `{"result":{"agents":[]}}`)

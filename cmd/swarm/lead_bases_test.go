@@ -390,9 +390,7 @@ func TestLeadBasesHungGhGroup(t *testing.T) {
 				}
 			}
 			bin := t.TempDir()
-			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(leadBasesTestHung), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			writeExecutable(t, filepath.Join(bin, "gh"), leadBasesTestHung)
 			// macOS checks a new script on its first run, for seconds on a busy machine: run it once here,
 			// with no argument, so the read's 1 s is not spent on the check.
 			if err := exec.Command(filepath.Join(bin, "gh")).Run(); err != nil {

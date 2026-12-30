@@ -444,6 +444,10 @@ Development rules for anyone, agent or person, working in this repository:
   Write `grep -q <pattern> <<< "$(...)"`, or drop the `-q` and send grep's output to `/dev/null`.
   `make check` fails such a line; one that only quotes the pipe (a doc's text) says
   `# grep-q-pipe: ok, <why>` on its line or its heredoc's `<<` line.
+- In a Go test that calls `t.Parallel`, or a helper it reaches, make every write of a program (a stub `gh`, a `bin/swarm.sh`) under `syscall.ForkLock`, as `writeExecutable` in `cmd/swarm/main_test.go` does.
+  Otherwise Linux can refuse to run it with "text file busy", since a child another test forks holds the file open for writing.
+  `TestParallelTestsWriteProgramsUnderForkLock` in `cmd/swarm/exec_write_test.go` fails on a write at an executable mode with no lock, in any package, naming its file and line.
+  It does not see a plain write that a chmod then makes a program: write that one with `writeExecutable` too.
 - In bin/ and tests/ shell, write no `'` in a comment inside a single-quoted program (`perl -e '...'`, `awk '...'`, `bash -c '...'`) or a multi-line `$( )` or `<( )`.
   In the program it ends the quote, and the shell reads the rest of the program as words; in a `"$( )"` or `<( )` macOS's bash 3.2 reads it as a quote and fails, while `bash -n` and shellcheck pass.
   `make check` fails such a line; one that must keep it says `# quote-in-comment: ok, <why>` at its end.

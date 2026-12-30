@@ -271,9 +271,7 @@ esac
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, path), []byte(text), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, filepath.Join(root, path), text)
 	}
 	cmd := exec.Command(os.Args[0], conductEntry, "e")
 	cmd.Dir = root + "/plain"
@@ -312,9 +310,7 @@ func TestConductLeavesNoHerdrCall(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, path), []byte(text), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, filepath.Join(root, path), text)
 	}
 	cmd := exec.Command(os.Args[0], conductEntry, "e")
 	cmd.Dir = root + "/plain" // whose config leaves the merge to the user, so it needs no allow rule

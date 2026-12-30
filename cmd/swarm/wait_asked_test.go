@@ -38,8 +38,8 @@ func waitAskedCall(t *testing.T, herdrStatus, last string, args ...string) *call
 			t.Fatal(err)
 		}
 	}
-	write(bin+"/herdr", waitAskedStub, 0o755)
-	write(bin+"/claude", waitAskedStub, 0o755)
+	writeExecutable(t, bin+"/herdr", waitAskedStub)
+	writeExecutable(t, bin+"/claude", waitAskedStub)
 	write(bin+"/herdr-status", herdrStatus, 0o644)
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 
@@ -184,9 +184,7 @@ func TestWaitPlainHoldsAfterItsNudge(t *testing.T) {
 	t.Setenv("WAIT_ASKED_LOG", waitAskedOver(t, c))
 	bin, _, _ := strings.Cut(os.Getenv("PATH"), ":")
 	for name, text := range map[string]string{"herdr": waitAskedNudgeStub, "claude": waitAskedNudgeStub, "gh": waitAskedNudgeStub, "session": "idle"} {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte(text), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, filepath.Join(bin, name), text)
 	}
 	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://github.com/o/r"}} {
 		if out, err := exec.Command("git", append([]string{"-C", c.frame.project}, args...)...).CombinedOutput(); err != nil {

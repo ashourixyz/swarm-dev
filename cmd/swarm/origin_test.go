@@ -48,9 +48,7 @@ func originTestSetup(t *testing.T, origin bool) originTestWorld {
 		"  fail) echo 'gh: HTTP 502' >&2; exit 1 ;;\n" +
 		"  hang) sleep 30 & echo $! >> " + strconv.Quote(filepath.Join(root, refsChildren)) + "; exec sleep 30 ;;\n" +
 		"esac\n"
-	if err := os.WriteFile(filepath.Join(root, "stub", "gh"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(root, "stub", "gh"), script)
 	t.Setenv("PATH", filepath.Join(root, "stub")+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return w
 }

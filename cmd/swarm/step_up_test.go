@@ -197,7 +197,7 @@ func (r *stepUpRig) partway(t *testing.T) string {
 func stepUpWrite(t *testing.T, path, text string) {
 	t.Helper()
 	stepUpMust(t, os.MkdirAll(filepath.Dir(path), 0o755))
-	stepUpMust(t, os.WriteFile(path, []byte(text), 0o755))
+	writeExecutable(t, path, text)
 }
 
 func stepUpMust(t *testing.T, err error) {

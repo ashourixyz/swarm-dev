@@ -42,9 +42,7 @@ const readPoll = 20 * time.Millisecond
 func TestCIGateQueuedStopsOnTERM(t *testing.T) {
 	dir := t.TempDir()
 	logPath := filepath.Join(dir, "gh.log")
-	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(queuedStub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(dir, "gh"), queuedStub)
 	cmd := exec.Command(os.Args[0], "_ci-gate", "queued", "o/r", "12", queuedHead, "main", "0", "600", "0.05")
 	base := slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		return strings.HasPrefix(kv, "SWARMDEV_") || strings.HasPrefix(kv, "PATH=")

@@ -56,8 +56,8 @@ func storyNoteTestNew(t *testing.T, items map[string]string) storyNoteTestProjec
 	write(filepath.Join(dir, ".swarm", "state", "e"), "w:7 conduct-e\n", 0o644)
 	write(filepath.Join(dir, ".swarm", "events.tsv"),
 		"2026-12-20T00:00:00Z\tstory\tfix-main-abc1234\tw:7\tok\n", 0o644)
-	write(filepath.Join(bin, "herdr"), storyNoteTestHerdr, 0o755)
-	write(filepath.Join(bin, "claude"), storyNoteTestClaude, 0o755)
+	writeExecutable(t, filepath.Join(bin, "herdr"), storyNoteTestHerdr)
+	writeExecutable(t, filepath.Join(bin, "claude"), storyNoteTestClaude)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	home := bridgeStub(t, storyNoteTestSwarm)
 	env := handoff()

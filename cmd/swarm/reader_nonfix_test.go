@@ -74,7 +74,7 @@ func readerNonfixProject(t *testing.T) (proj, cache, ran string) {
 	readerNonfixGit(t, proj, "add", "-A")
 	readerNonfixGit(t, proj, "commit", "-q", "-m", "Merge story/s9")
 	// exec, so the process the gh adapter kills is the one that sleeps, and none is left behind.
-	write(filepath.Join(bin, "gh"), "#!/bin/sh\n: > '"+ran+"'\nexec sleep "+readerNonfixSleep+"\n", 0o755)
+	writeExecutable(t, filepath.Join(bin, "gh"), "#!/bin/sh\n: > '"+ran+"'\nexec sleep "+readerNonfixSleep+"\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("SWARM_GH_CACHE", cache)
 	t.Setenv("SWARM_GH_FRESH", "")

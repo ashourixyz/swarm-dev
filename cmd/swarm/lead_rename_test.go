@@ -93,9 +93,7 @@ func leadRenameTestRoot(t *testing.T) string {
 		if err := os.MkdirAll(filepath.Dir(root+"/"+path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(root+"/"+path, []byte(text), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, root+"/"+path, text)
 	}
 	return root
 }

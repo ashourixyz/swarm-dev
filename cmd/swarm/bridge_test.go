@@ -39,9 +39,7 @@ func stubHome(t *testing.T) string {
 	if err := os.MkdirAll(filepath.Join(home, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "bin", "swarm.sh"), []byte(stubSwarm), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(home, "bin", "swarm.sh"), stubSwarm)
 	return home
 }
 
@@ -135,9 +133,7 @@ func bridgeAlive(pid int) bool {
 func bridgeSleepyRun(t *testing.T, form string, left time.Duration) (int, time.Duration, map[string]int) {
 	t.Helper()
 	home := stubHome(t)
-	if err := os.WriteFile(filepath.Join(home, "bin", "swarm.sh"), []byte(bridgeSleepy), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(home, "bin", "swarm.sh"), bridgeSleepy)
 	out := &bytes.Buffer{}
 	start := time.Now()
 	code := bridgeCall(home, out).bridgeFor(left, out, form)

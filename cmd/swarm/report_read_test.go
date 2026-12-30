@@ -24,9 +24,7 @@ esac
 // report's own read of r1's list would find nothing kept and ask gh again: this goes red.
 func TestReportReadFillKeepsAChainsList(t *testing.T) {
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(reportReadGh), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "gh"), reportReadGh)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	dir := t.TempDir()
 	list := []string{"gh", "pr", "list", "-R"}

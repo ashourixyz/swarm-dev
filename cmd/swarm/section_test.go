@@ -162,9 +162,7 @@ func inputGHSection(in sections.Input) int {
 func TestSectionEntryHandsCodeHost(t *testing.T) {
 	dir := t.TempDir()
 	stub := "#!/bin/sh\n[ \"$*\" = \"api probe\" ] || { echo \"stub gh: unexpected call $*\" >&2; exit 1; }\necho '" + inputGHAnswer + "'\n"
-	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(stub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(dir, "gh"), stub)
 	env := []string{"PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH")}
 	code, stdout, stderr := runMain(t, env, "", "_section", inputRunner, inputGHName)
 	want := "gh = " + inputGHAnswer + "\n"
@@ -307,9 +305,7 @@ func sectionGHProbe(in sections.Input) int {
 func ghLimitEnv(t *testing.T) ([]string, string) {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(flowGhStub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(dir, "gh"), flowGhStub)
 	state := filepath.Join(dir, "state")
 	if err := os.WriteFile(state, nil, 0o600); err != nil {
 		t.Fatal(err)

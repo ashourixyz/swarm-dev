@@ -57,7 +57,7 @@ func TestNextQueuedDeadline(t *testing.T) {
 	} {
 		t.Run(c.sleep, func(t *testing.T) {
 			fx, _, w, _ := nextQueuedWire(t, "120")
-			nextArmsWrite(t, fx.root+"/bin/gh", strings.Replace(nextArmsGh, `[ ! -e "$NEXT_ARMS_ROOT/gh.sleep" ] ||`, `case "$*" in "`+c.sleep+`"*) ;; *) false ;; esac &&`, 1))
+			closeTestWrite(t, fx.root+"/bin/gh", strings.Replace(nextArmsGh, `[ ! -e "$NEXT_ARMS_ROOT/gh.sleep" ] ||`, `case "$*" in "`+c.sleep+`"*) ;; *) false ;; esac &&`, 1))
 			w.agentList()
 			w.window.Seconds = 2 // what the lines say; the window itself is wider, so a loaded machine reaches the read
 			w.window.End = strconv.FormatFloat(float64(time.Now().Add(5*time.Second).UnixMilli())/1000, 'f', 3, 64)
@@ -88,7 +88,7 @@ func TestNextQueuedPrefetchDeadline(t *testing.T) {
 	t.Setenv(nextCacheEnv, "90")
 	t.Setenv(runMainEnv, "1") // the detached copy is this test binary, and must run as the command
 	t.Setenv("NEXT_ARMS_GH_SLEEP", strconv.Itoa(nextQueuedSlow))
-	nextArmsWrite(t, fx.root+"/bin/gh", strings.Replace(nextArmsGh, `[ ! -e "$NEXT_ARMS_ROOT/gh.sleep" ] ||`, `case "$*" in "pr list"*) ;; *) false ;; esac &&`, 1))
+	closeTestWrite(t, fx.root+"/bin/gh", strings.Replace(nextArmsGh, `[ ! -e "$NEXT_ARMS_ROOT/gh.sleep" ] ||`, `case "$*" in "pr list"*) ;; *) false ;; esac &&`, 1))
 	redScanKeep(w.c, "https://github.com/o/svc", "o/svc")
 	w.window.Seconds = 2
 	w.window.End = strconv.FormatFloat(float64(time.Now().Add(2*time.Second).UnixMilli())/1000, 'f', 3, 64)
@@ -120,7 +120,7 @@ func TestNextQueuedFailedReads(t *testing.T) {
 		{"pr list", "warning: gh cannot list o/svc's open PRs, so which of them wait for a review is unknown"},
 	} {
 		fx, _, w, errs := nextQueuedWire(t, "120")
-		nextArmsWrite(t, fx.root+"/bin/gh", strings.Replace(nextArmsGh, `case "$*" in`, `case "$*" in "`+c.fails+`"*) echo "gh: HTTP 502" >&2; exit 1 ;;`, 1))
+		closeTestWrite(t, fx.root+"/bin/gh", strings.Replace(nextArmsGh, `case "$*" in`, `case "$*" in "`+c.fails+`"*) echo "gh: HTTP 502" >&2; exit 1 ;;`, 1))
 		if got := w.conductorsQueued(); len(got) != 0 {
 			t.Errorf("%s fails: queued lines %q; want none", c.fails, got)
 		}

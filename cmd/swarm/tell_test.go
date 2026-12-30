@@ -92,8 +92,9 @@ func tellWrite(t *testing.T, path, body string) {
 // that is no part of the time a tell takes.
 func tellFirstRun(t *testing.T, path string) {
 	t.Helper()
-	if exit := (*exec.ExitError)(nil); !errors.As(exec.Command(path).Run(), &exit) {
-		t.Fatalf("%s with no argument did not refuse", path)
+	err := exec.Command(path).Run()
+	if exit := (*exec.ExitError)(nil); !errors.As(err, &exit) {
+		t.Fatalf("%s with no argument did not refuse: its run ended %v", path, err)
 	}
 }
 

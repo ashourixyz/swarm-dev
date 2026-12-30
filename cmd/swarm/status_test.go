@@ -78,10 +78,7 @@ func statusTestSetup(t *testing.T, herdrOn bool, seconds string) statusTestFx {
 	fx := statusTestFx{nextArmsFx: nextArmsSetup(t)}
 	fx.tmp = fx.root + "/tmp"
 	for name, body := range map[string]string{"herdr": statusTestHerdr, "ps": statusTestPs, "claude": statusTestClaude, "gh": statusTestGh} {
-		nextArmsWrite(t, fx.root+"/bin/"+name, body)
-		if err := os.Chmod(fx.root+"/bin/"+name, 0o755); err != nil {
-			t.Fatal(err)
-		}
+		closeTestWrite(t, fx.root+"/bin/"+name, body)
 	}
 	nextArmsWrite(t, fx.proj+"/.swarm/state/tab-1", "w:p1 a1\n")
 	nextArmsWrite(t, fx.proj+"/.swarm/state/tab-2", "w:p2 a2\n")

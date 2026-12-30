@@ -138,7 +138,7 @@ func TestReaderEpicguardDraft(t *testing.T) {
 func TestReaderEpicguardMergeKeepsList(t *testing.T) {
 	root := t.TempDir()
 	bin, log, kept := filepath.Join(root, "bin"), filepath.Join(root, "gh.log"), filepath.Join(root, "kept")
-	readerEpicguardWrite(t, bin, "gh", `#!/bin/sh
+	closeTestWrite(t, filepath.Join(bin, "gh"), `#!/bin/sh
 for a; do :; done
 echo "$a" >> "`+log+`"
 case "$a" in
@@ -148,9 +148,6 @@ case "$a" in
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
 esac
 `)
-	if err := os.Chmod(filepath.Join(bin, "gh"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	if err := os.WriteFile(kept, nil, 0o600); err != nil {
 		t.Fatal(err)

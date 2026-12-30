@@ -76,9 +76,7 @@ func TestEpicReaderMerge(t *testing.T) {
 	if err := os.Mkdir(bin, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\nfor a; do :; done; printf '%s' \"$a\"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "gh"), "#!/bin/sh\nfor a; do :; done; printf '%s' \"$a\"\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	c := &call{store: store.Files{}, frame: frame{project: project}}
 	r := epicReaderMerge(c, epicguard.MergeReader{GHRepo: "o/r", PR: "7", BaseBranch: "main", HeadSHA: "abc", Wait: 30})

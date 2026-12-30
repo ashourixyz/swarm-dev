@@ -627,9 +627,7 @@ func TestScarReviewListsScripts(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, p, body)
 	}
 	if err := os.WriteFile(filepath.Join(f.memory, "unlock.txt"), []byte("not run\n"), 0o644); err != nil {
 		t.Fatal(err)

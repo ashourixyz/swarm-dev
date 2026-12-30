@@ -41,9 +41,7 @@ func netReadTestSetup(t *testing.T) string {
 		"  http) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;\n" +
 		"  hang) sleep 30 & echo $! >> " + strconv.Quote(filepath.Join(root, refsChildren)) + "; exec sleep 30 ;;\n" +
 		"esac\necho answer; echo 'hint: a newer gh' >&2\n"
-	if err := os.WriteFile(filepath.Join(root, "gh"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(root, "gh"), script)
 	t.Setenv("PATH", root+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return root
 }

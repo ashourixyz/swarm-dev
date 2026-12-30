@@ -41,9 +41,7 @@ func readerReleaseReadsProject(t *testing.T) (proj, root, originMain, later stri
 	originMain, later = readerReleaseReadsRev(t, proj, "main~1"), readerReleaseReadsRev(t, proj, "main")
 	stub := "#!/bin/sh\nrc=0; [ ! -e '" + root + "/gh.rc' ] || read -r rc < '" + root + "/gh.rc'\n" +
 		"[ ! -e '" + root + "/gh.out' ] || cat '" + root + "/gh.out'\nexit \"$rc\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(stub), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "gh"), stub)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return proj, root, originMain, later
 }

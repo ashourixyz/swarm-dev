@@ -44,9 +44,7 @@ func baseMovedTestSetup(t *testing.T) baseMovedTestWorld {
 		strconv.Quote(filepath.Join(root, refsChildren)) + "; exec sleep 30; }\n" +
 		"       echo \"$" + baseMovedTestCompareEnv + "\" ;;\n" +
 		"esac\n"
-	if err := os.WriteFile(filepath.Join(root, "stub", "gh"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(root, "stub", "gh"), script)
 	t.Setenv("PATH", filepath.Join(root, "stub")+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return w
 }
@@ -92,9 +90,7 @@ func TestBaseMovedEntryExits(t *testing.T) {
 			w := baseMovedTestSetup(t)
 			if tc.compare == "" {
 				// An empty answer is gh exiting 1 with nothing said.
-				if err := os.WriteFile(filepath.Join(w.root, "stub", "gh"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
-					t.Fatal(err)
-				}
+				writeExecutable(t, filepath.Join(w.root, "stub", "gh"), "#!/bin/sh\nexit 1\n")
 			}
 			code, out, errs := baseMovedTestEntry(t, w, tc.compare, baseMovedTestArgs(tc.repo, "60", tc.merged)...)
 			if code != tc.wantCode || !strings.HasPrefix(out, tc.wantOut) || (tc.wantOut == "") != (out == "") || errs != "" {

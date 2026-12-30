@@ -198,10 +198,7 @@ func TestLeadPlansStopsTold(t *testing.T) {
 	leadPlansTestAge(t, told)
 	bin := t.TempDir()
 	herdrLog := filepath.Join(bin, "herdr.log")
-	nextTestWrite(t, filepath.Join(bin, "herdr"), "#!/bin/sh\necho \"$*\" >> '"+herdrLog+"'\nexit 1\n")
-	if err := os.Chmod(filepath.Join(bin, "herdr"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(bin, "herdr"), "#!/bin/sh\necho \"$*\" >> '"+herdrLog+"'\nexit 1\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(nextEnvHerdr, nextHerdrOn)
 	list := `{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:c"}]}}` + "\n"
