@@ -4,7 +4,7 @@ import "testing"
 
 // If a moved entry names the wrong section or flags, stops ignoring its arguments, writes a file, or
 // runs with no frame, this goes red. The lines are written out here, not taken from moved.go.
-func TestMovedEntriesPrintTheirPointer(t *testing.T) {
+func TestEntriesMovedPrintTheirPointer(t *testing.T) {
 	for _, c := range []struct{ name, want string }{
 		{"cost", "swarm.sh cost is now flow's cost section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]\n"},
 		{"features", "swarm.sh features is now flow's features section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]\n"},
@@ -26,7 +26,7 @@ func TestMovedEntriesPrintTheirPointer(t *testing.T) {
 
 // If lessons stops pointing at outcomes' recurring block, refuses --all, takes another argument, or
 // dies with another code or line, this goes red. The lines are written out here, not taken from moved.go.
-func TestMovedLessonsPointsOrRefuses(t *testing.T) {
+func TestLessonsMovedPointsOrRefuses(t *testing.T) {
 	want := "swarm.sh lessons is now outcomes' recurring block: swarm.sh outcomes [--since YYYY-MM-DD]\n"
 	for _, args := range [][]string{{}, {"--all"}} {
 		got := runFixture(t, handoff(), "", append([]string{"lessons"}, args...)...)

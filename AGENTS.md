@@ -306,7 +306,7 @@ make check                                  # scripts/lint over tests/*.sh and e
 gofmt -l .                                  # must print nothing
 go vet ./...
 errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change
-go test ./...
+go test -timeout 30m ./...                  # cmd/swarm alone can pass go test's default limit of 10 minutes on macOS
 scripts/select-tests.sh --run               # start it in the background after the push; commit and push right after a clean codex round; at JOBS=4
                                             # it never runs the full suite: it names each changed file that would select every test,
                                             # which CI's full run covers, and runs the tests for the rest
@@ -538,8 +538,10 @@ the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is re
 The `shellcheck` job checks only the changed shell files on a PR, and every shell file in the merge queue and on a push to `main`.
 `go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, go test and the Go layer checks.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
-`macos-tests` (`.github/workflows/macos.yml`) runs `go test ./...` and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
-The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to stay under 3 minutes, and the run on `main` keeps them.
+`macos-tests` (`.github/workflows/macos.yml`) runs `go test -timeout 30m ./...` and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
+The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
+It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
+A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `tests/workflow_triggers_test.sh` fails, naming the test, on one that breaks this, and on a workflow's `go test ./...` with no `-timeout`.
 Nothing is cached: a warm Go build cache did not shorten the run.
 It runs on the merge queue and on `main`, not on a PR push: on a PR it is a quick Linux job that passes, and the queue holds the PR until the macOS run passes on its merge group.
 It is required on `main` too.

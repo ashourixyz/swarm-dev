@@ -222,7 +222,7 @@ func TestNoListHandsOn(t *testing.T) {
 
 // A tell queued for a pane that no longer holds b1 is dropped with its why, never sent; one for b1's
 // pane once its session is gone is dropped too.
-func TestMovedPaneDropped(t *testing.T) {
+func TestPaneMovedDropped(t *testing.T) {
 	r := newCheckRig(t)
 	r.queue("w:1")
 	r.pane = "w:2"

@@ -10,6 +10,10 @@
 # other event, so a merge_group or push run is never cancelled and never waits on another.
 # A job with if: always() starts on a cancelled run too: it waits for a runner, and the new head's run
 # waits for it. So no job of these workflows has one; a step may, as its job already has a runner.
+# go test ends a package at 10 minutes unless -timeout says otherwise, and cmd/swarm passed that on macOS and
+# turned main red. So each workflow's go test over ./... names a -timeout.
+# macos.yml's merge queue run skips every test that starts with TestMoved, so a test in a moved_*_test.go file
+# starts so and no other test does: another test of that name would skip its macOS run in the queue unseen.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -110,6 +114,32 @@ if [ "${ci_on_pr}" != yes ]; then echo "FAIL the reader finds no pull_request tr
 elif [ "${uncancelled}" -eq 0 ]; then echo "ok   each workflow that runs on pull_request cancels only a PR's older head"; fi
 if [ "${ci}" = yes ]; then echo "ok   ${seen} workflows read, ci.yml among them"
 else echo "FAIL the workflow glob did not reach .github/workflows/ci.yml (${seen} files read)"; fails=$((fails + 1)); fi
+
+# go_untimed <file>: each go test over ./... in it with no -timeout.
+go_untimed() { uncommented "$1" | grep -E 'go test .*\./\.\.\.' | grep -v -e ' -timeout ' || true; }
+printf '  run: go test ./...\n  run: go test -timeout 30m ./...\n' >"${tmp}/go.yml"
+untimed="$(go_untimed "${tmp}/go.yml")"
+if [ "${untimed}" = '  run: go test ./...' ]; then echo "ok   the reader finds a go test with no -timeout"
+else echo "FAIL the reader finds '${untimed}', want the go test with no -timeout"; fails=$((fails + 1)); fi
+for f in "${ROOT}"/.github/workflows/*.yml; do
+  untimed="$(go_untimed "${f}")"
+  [ -z "${untimed}" ] || { echo "FAIL ${f#"${ROOT}/"} runs go test with no -timeout: ${untimed}"; fails=$((fails + 1)); }
+done
+
+# misnamed <root>: each test under cmd/ and internal/ whose TestMoved prefix and moved_*_test.go file do not go together.
+misnamed() {
+  (cd "$1" && grep -rE '^func Test' cmd internal --include='*_test.go') |
+    awk -F: '{ moved = ($1 ~ /\/moved_[^\/]+_test\.go$/); named = ($2 ~ /^func TestMoved/) } moved != named { sub(/\(.*/, "", $2); print $1 ": " $2 }'
+}
+mkdir -p "${tmp}/go/cmd" "${tmp}/go/internal"
+printf 'func TestMovedA(t *testing.T) {\nfunc TestB(t *testing.T) {\n' | tee "${tmp}/go/cmd/moved_x_test.go" >"${tmp}/go/internal/moved_test.go"
+got="$(misnamed "${tmp}/go" | sort)"
+if [ "${got}" = 'cmd/moved_x_test.go: func TestB
+internal/moved_test.go: func TestMovedA' ]; then echo "ok   the reader finds a moved test with another name and another test named TestMoved"
+else echo "FAIL the reader of misnamed tests finds: ${got}"; fails=$((fails + 1)); fi
+got="$(misnamed "${ROOT}")"
+if [ -z "${got}" ]; then echo "ok   the tests that start with TestMoved are those in the moved_*_test.go files"
+else echo "FAIL macos.yml's queue run skips by the TestMoved prefix, which these break: ${got}"; fails=$((fails + 1)); fi
 [ "${fails}" -gt 0 ] || echo "ok   no workflow lists ready_for_review"
 
 exit $((fails > 0))

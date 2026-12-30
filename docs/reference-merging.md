@@ -1019,6 +1019,7 @@ merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base 
 In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on `merge_group` and on a push to `main`.
 On a PR, macos.yml runs it as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
 The merge queue's run skips each test named `TestBashCompare`, which checks a package's Go against the bash it replaced, and the run on `main` keeps them.
+It also skips each test whose name starts with `TestMoved`, a bash test moved to Go, which `go-checks` runs on Linux in the queue, and the run on `main` keeps them.
 
 It reads the PR back after `gh pr merge`, whether gh succeeded or not, since an error can follow a
 merge GitHub made. A PR that does not read as merged is read again a few times, then logged as

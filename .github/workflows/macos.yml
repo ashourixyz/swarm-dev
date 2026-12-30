@@ -87,14 +87,17 @@ jobs:
           ln -s /bin/bash "${RUNNER_TEMP}/bash32/bash"
           echo "${RUNNER_TEMP}/bash32" >> "${GITHUB_PATH}"
       # TestBashCompare runs bash over the whole board and takes about 4 minutes on a macOS runner, where a
-      # process start is slow. The merge queue skips it to stay under 3 minutes. main runs it after each
-      # merge, so a difference between the Go and bash 3.2 still turns main red.
-      - name: Run the Go tests (the merge queue skips TestBashCompare)
+      # process start is slow. The TestMoved tests, moved from bash to cmd/swarm's moved_*_test.go files,
+      # start many processes too. The merge queue skips both to keep its run short: go.yml runs them on
+      # Linux on every PR and in the queue, and main runs them here after each merge, so a difference on
+      # macOS or bash 3.2 still turns main red. tests/workflow_triggers_test.sh holds the TestMoved prefix to those files.
+      # -timeout: go test ends a package at 10 minutes by default, and cmd/swarm passed that on main.
+      - name: Run the Go tests (the merge queue skips TestBashCompare and TestMoved)
         if: github.event_name == 'merge_group' && steps.gate.outputs.board_only != 'true'
-        run: go test -skip '^TestBashCompare$' ./...
+        run: go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' ./...
       - name: Run the Go tests
         if: github.event_name == 'push' && steps.gate.outputs.board_only != 'true'
-        run: go test ./...
+        run: go test -timeout 30m ./...
       - name: Check bash on PATH is 3.2
         if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'
         run: |

@@ -109,7 +109,8 @@ jobs:
         run: go build ./...
       - name: go test
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.gate.outputs.board_only != 'true' }}
-        run: go test ./...
+        # cmd/swarm alone runs for minutes, and go test ends a package at 10 minutes when no -timeout is given.
+        run: go test -timeout 30m ./...
       # go test without -v hides a passing test's log, so this prints what each layer check covers.
       # No covers line fails it, so a renamed test cannot print nothing and pass.
       - name: What the Go layer checks cover
