@@ -400,3 +400,31 @@ func TestStepLeadHold(t *testing.T) {
 		}
 	}
 }
+
+// If the plan-epic step's why said the epic has no stories yet once its plan's lead is done, or said the
+// lead is done on idleTestLeadCases' stale, unparsed or reviewed ones, a case goes red: for the step alone
+// and for the one a working conductor's wait gives way to.
+func TestStepPlanLead(t *testing.T) {
+	const tail = ", and the conductor conduct-x is still working: start swarm.sh wait --until-report conduct-x in the background, then plan e"
+	for _, c := range idleTestLeadCases() {
+		why := c.lead
+		if why == "" {
+			why = "has no stories yet"
+		}
+		idle := idleTestLead(t, c)
+		for _, arm := range []struct {
+			c    stepTestCase
+			tail string
+		}{
+			{stepTestCase{"plannable": idleTestLeadEpic}, ""},
+			{stepTestCase{"plannable": idleTestLeadEpic, "herdr": stepTestSet, "conductors": "conduct-x"}, tail},
+		} {
+			d := stepTestDeps(filepath.Join(t.TempDir(), stepTestBoard), arm.c)
+			d.PlanLead = idle.PlanLead
+			want := []string{"plan-epic e", "the active epic e " + why + arm.tail}
+			if res, err := Step(d); err != nil || !slices.Equal(res.Lines, want) {
+				t.Errorf("%s: got %q, error %v; want %q", c.name, res.Lines, err, want)
+			}
+		}
+	}
+}

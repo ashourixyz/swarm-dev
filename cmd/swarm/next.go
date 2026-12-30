@@ -928,6 +928,7 @@ func (w *nextWire) stepDeps() next.StepDeps {
 		BlockingLeads:     h.BlockingLeads,
 		PlannableEpic:     r.PlannableEpic,
 		UnblockedEpic:     r.UnblockedEpic,
+		PlanLead:          w.idle().PlanLead,
 		BuildableStory:    func(f string) bool { yes, err := r.BuildableStory(f); w.warn(err); return yes },
 		OneOffStarted:     func(s string) bool { yes, err := r.OneOffStarted(s); w.warn(err); return yes },
 		Held:              w.c.nextFrontHeld(),
