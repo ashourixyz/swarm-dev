@@ -1,8 +1,7 @@
 package release
 
-// publish.go is scripts/publish-release.sh's plan in Go: which of draft, attach, publish and move
-// release.yml must run for a push to main. cmd/releaseplan runs it. No workflow does yet: release.yml
-// still runs the script, so a change to one belongs in the other too.
+// publish.go plans a release: which of draft, attach, publish and move release.yml must run for a push
+// to main. release.yml runs it through cmd/releaseplan.
 
 import (
 	"bytes"

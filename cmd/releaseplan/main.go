@@ -1,7 +1,7 @@
-// Command releaseplan prints what release.yml must do for a push to main, as scripts/publish-release.sh
-// plan does. No workflow runs it yet. Run it from the root of a checkout that holds SHA and BEFORE: it
-// takes no argument, and reads REPO (owner/name), SHA (the pushed commit), BEFORE (the push's previous
-// tip) and REF (the branch a release moves, default prerelease); gh reads GH_TOKEN.
+// Command releaseplan prints what release.yml must do for a push to main. Both of its jobs run it. Run it
+// from the root of a checkout that holds SHA and BEFORE: it takes no argument, and reads REPO
+// (owner/name), SHA (the pushed commit), BEFORE (the push's previous tip) and REF (the branch a release
+// moves, default prerelease); gh reads GH_TOKEN.
 //
 // It prints one line. On a plan it first adds steps= to the file GITHUB_OUTPUT names, and tag= unless the
 // steps are none. On a refusal, or a file it cannot write, the line says why and the exit is 1. The
