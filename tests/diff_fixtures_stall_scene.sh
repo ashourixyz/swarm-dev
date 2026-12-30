@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_stall_scene.sh — stall_scene, the scene in which `swarm.sh wait --stall <name>` finds a
 # builder stalled. It defines no fixture (no fx_ function), so tests/diff_run.sh loads it and runs nothing
-# from it. tests/agent_liveness_test.sh's sign checks source it, and a fixture may call it.
+# from it. tests/incidents_test.sh and tests/wait_locks_mixed_test.sh source it, and a fixture may call it.
 #
 # stall_scene <dir> <name> <minutes> — under <dir>, the code builder <name> of story <name>, with no sign
 # of life for <minutes> minutes:
