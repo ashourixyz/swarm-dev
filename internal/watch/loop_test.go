@@ -22,8 +22,8 @@ import (
 // and slept, on the same list, rows and reads: tests/diff_fixtures_watch.sh's fixtures (finished,
 // conflict, stall, queued, opened, epic_done, red_head, rest and list_failed) and
 // diff_fixtures_watch_waiting.sh's project over four runs, run on the bash with a sleep that logs its
-// argument (see the PR); the pauses and the budget wait are tests/gh_rate_backoff_test.sh's, and the
-// merged line is what a deleted bash test pinned. The fakes stand in for gh, herdr and the bash helpers
+// argument (see the PR); the pauses, the budget wait and the
+// merged line are what deleted bash tests pinned. The fakes stand in for gh, herdr and the bash helpers
 // other stories port: the loop gets only what the bash's reads gave.
 
 // loopTestSha is the fixtures' head, WF_H.
