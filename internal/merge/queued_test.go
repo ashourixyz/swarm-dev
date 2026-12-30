@@ -612,3 +612,45 @@ func TestQueuedConflictDequeueWithAutoMergeStillOnIsADequeue(t *testing.T) {
 		"disablePullRequestAutoMerge failed (gh api graphql -f id=PR_1 -f " + autoOff + ": HTTP 502: Bad Gateway): " + byHand + "\n", ""},
 		append(append([]string{"read", "read"}, kinds...), "autoOff")...)
 }
+
+// runQueuedNaps runs queued on a clock that moves by each sleep's length, with a poll of 20 seconds
+// and SWARM_MERGE_POLL as set (empty for none), and returns the sleeps it made.
+func runQueuedNaps(t *testing.T, poll string, set map[string]string, reads ...recorded) []time.Duration {
+	t.Helper()
+	t.Setenv("SWARM_SLEEP_SCALE", "") // the in-queue nap is scaled by the process's own scale, so pin it
+	host := &seqHost{t: t, answers: reads}
+	clock := &testClock{at: time.Unix(queueStart, 0)}
+	var stdout, stderr bytes.Buffer
+	d := Deps{Host: host, Stdout: &stdout, Stderr: &stderr, Now: clock.now, Sleep: clock.sleep, Getenv: func(k string) string { return set[k] },
+		StopContext: (&fakeStops{}).context, IgnoreStops: func(f func()) { f() }}
+	code := CIGate(d, []string{"queued", "o/r", "12", qHead, "main", strconv.Itoa(queueStart), "6000", poll})
+	if code != queuedMerged {
+		t.Fatalf("queued exited %d: %s", code, stdout.String())
+	}
+	return clock.sleeps
+}
+
+// While the PR is in the queue the nap is 60 seconds with no poll set, the poll when it is longer,
+// and the set poll when one is set; before the queue and after the merge it is the poll. If the nap
+// stayed at the poll, or ignored a set poll, this goes red.
+func TestQueuedNapsAMinuteInTheQueue(t *testing.T) {
+	inQueue := []recorded{queueRead(waitingTurn), queueRead(waitingTurn), queueRead(waitingTurn), mergedRead}
+	sec := time.Second
+	set := map[string]string{queuedPollVar: "20"}
+	checkNaps(t, "no poll set", runQueuedNaps(t, "20", nil, inQueue...), []time.Duration{60 * sec, 60 * sec, 60 * sec})
+	checkNaps(t, "a longer poll", runQueuedNaps(t, "120", nil, inQueue...), []time.Duration{120 * sec, 120 * sec, 120 * sec})
+	checkNaps(t, "a poll set", runQueuedNaps(t, "20", set, inQueue...), []time.Duration{20 * sec, 20 * sec, 20 * sec})
+	notYet := []recorded{queueRead(""), queueRead(""), mergedRead}
+	checkNaps(t, "before the queue", runQueuedNaps(t, "20", nil, notYet...), []time.Duration{20 * sec, 20 * sec})
+	lag := []recorded{queueRead(waitingTurn), {args: mergedRead.args, result: answered(`{"data": {"repository": {"pullRequest": {"id": "PR_1", ` +
+		`"state": "MERGED", "headRefOid": "` + qHead + `", "mergeCommit": null}}}}`)}, mergedRead}
+	checkNaps(t, "after the merge", runQueuedNaps(t, "20", nil, lag...), []time.Duration{60 * sec, 20 * sec})
+}
+
+// checkNaps fails the test unless got is want.
+func checkNaps(t *testing.T, why string, got, want []time.Duration) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("%s: queued napped %v; want %v", why, got, want)
+	}
+}

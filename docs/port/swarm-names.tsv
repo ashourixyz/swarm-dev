@@ -65,7 +65,7 @@ SWARM_MERGE_CI_GRACE	seam	cmd/swarm/merge.go
 SWARM_MERGE_CI_SECONDS	setting	cmd/swarm/frame.go cmd/swarm/merge.go internal/waitpr/args.go
 SWARM_MERGE_LOCK_PIDLESS	seam	cmd/swarm/merge.go
 SWARM_MERGE_LOCK_WAIT	setting	cmd/swarm/merge.go
-SWARM_MERGE_POLL	setting	cmd/swarm/fix_main.go cmd/swarm/fix_notes.go cmd/swarm/merge.go internal/waitpr/args.go
+SWARM_MERGE_POLL	setting	cmd/swarm/fix_main.go cmd/swarm/fix_notes.go cmd/swarm/merge.go internal/merge/queued.go internal/waitpr/args.go
 SWARM_MERGE_POLL_MAX	setting	cmd/swarm/merge.go
 SWARM_MERGE_READ_WAIT	seam	cmd/swarm/merge.go
 SWARM_MERGE_WAIT_LIMIT	seam	cmd/swarm/merge_waiter.go

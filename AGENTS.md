@@ -133,8 +133,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `plan_parallel`: how many epics the lead plans at once. A higher number costs more load and tokens. [Setting](docs/method.md#configuring-a-project), [scoping an epic](docs/reference-planning.md#scoping-an-epic).
 - `queue_minutes`: how long a green PR waits for a review agent before `watch` and `next` call it queued. A lower number nudges sooner and costs more noise. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
-- `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. `swarm.sh optimise` suggests a value. [Working on this repository](#working-on-this-repository).
-- `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. Under a cap in `~/.swarm/test-cap`, a run of this repo's `make test` waits for the load too. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. `swarm.sh optimise` suggests it from the repo's clash waits. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 - `watch_poll`: how many seconds `swarm.sh watch` waits between polls. A longer wait costs GitHub fewer points an hour, which a board with many conductors needs to stay inside its limit, and a change reaches a conductor later. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
@@ -159,7 +158,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `lead_stop`: `off` lets the lead's turns end at once. It suits a lead that waits on `wait --lead`, whose drive does the steps a `/loop` did, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
 - `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
-- `go_cache_gb`: in swarm-dev's own repo, how large Go's build cache may grow before `make test` trims it, 30 GB by default. A lower number keeps more disk free and makes builds compile again what was trimmed; `0` trims nothing. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `go_cache_gb`: in swarm-dev's own repo, how large Go's build cache may grow before `swarm.sh tidy --yes` trims it, 30 GB by default. A lower number keeps more disk free and makes builds compile again what was trimmed; `0` trims nothing. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `tidy_minutes`: how often, in minutes, the lead's drive is to tidy panes and worktrees on its own. A lower number tidies sooner and costs more tidy runs. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ## Commands
@@ -346,8 +345,8 @@ On a branch with merges of `origin/main` that origin does not have yet, `scripts
 It also runs shellcheck over the shell files those merges changed, of the ones CI's shellcheck job checks, and fails on a `scripts/test-map.tsv` row that names a plain path the tree lacks, naming the row.
 A path that `origin/main`'s map names too, and `origin/main` lacks too, passes, as main maps some files it may yet gain, such as `go.sum`.
 On a branch whose only commits since origin last had it are merges of `origin/main` that git made clean, with nothing uncommitted, `scripts/select-tests.sh --run` runs no test file and says why: push the merge at once and let CI test it.
-Before its first test file, `make test` trims Go's build cache once it is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free: the longest unused entries go first, and any used in the last 2 hours stay.
-It prints what it freed and adds a `go-cache-trim` line to `.swarm/events.tsv`; `tests/go_cache_trim_test.sh` holds it.
+In this repo, `swarm.sh tidy --yes`, which the lead's drive runs every `tidy_minutes`, trims Go's build cache once it is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free: the longest unused entries go first, and any used in the last 2 hours stay.
+It prints what it freed and adds a `go-cache-trim` line to `.swarm/events.tsv`; `TestTidyTrimsTheGoCache` in `cmd/swarm/go_cache_test.go` holds it.
 On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
 Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.
@@ -467,14 +466,6 @@ Development rules for anyone, agent or person, working in this repository:
   Say in the PR that you used the worktree copy. Push what is ready, and
   put further points in the PR body rather than in more pushes. Never use `git checkout` or
   `git restore` on uncommitted work.
-
-The machine-wide cap on `make test` is the file `~/.swarm/test-cap`, read by `scripts/test.sh`, and by `swarm.sh optimise` to suggest a value.
-A run that takes a slot logs how long it waited in `.swarm/test-waits.tsv`, beside `test-runs.tsv`.
-A whole number N lets at most N runs go at once on the machine, whatever their project. A run waits
-for a free slot under `~/.swarm/test-slots/`. The wait has no time limit: a holder that is stopped (Ctrl-Z) or hung keeps its slot until it ends or you `rm -r` the slot directory the waiting message names. A missing file, an empty file or 0 means no cap, and
-nothing is made under `~/.swarm`. A `make test` that a test starts inside another run is nested: it
-skips the cap and takes no slot. It is no `swarm.sh` setting, so it has no file in `bin/settings/`.
-Under a cap, a run of this repo's `make test` also waits while the load per core is over `max_load` in the checkout's `.claude/swarm/config`: it checks the load before each try for a slot, prints the load and `max_load` each time either changes, and leaves the seconds the load held it out of `test-waits.tsv`.
 
 Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command after `set -euo pipefail`. It
 drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.

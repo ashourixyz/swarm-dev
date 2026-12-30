@@ -133,7 +133,8 @@ func ghEnvSharedConfig(lookup lookupEnv, home string) string {
 
 // ghEnvSharedLevel reports whether path is a folder the caller owns, not a symlink, making it with
 // MakePrivateDir when nothing is there; with private set it must be at ghEnvSharedMode too. A folder
-// already there keeps its mode, so $HOME/.swarm, which the make test cap's files share, is never set.
+// already there keeps its mode, so $HOME/.swarm, which also holds what an older make test left there,
+// is never set.
 func ghEnvSharedLevel(st iface.OwnerStore, path string, private bool) bool {
 	info, err := st.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {

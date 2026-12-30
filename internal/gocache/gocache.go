@@ -1,6 +1,6 @@
 // Package gocache holds the rules for Go's build cache: what a trim removes once the cache passes the
-// go_cache_gb setting or the disk runs low, and the lines that say so. cmd/swarm's _go-cache-trim entry
-// runs it for scripts/test.sh, and doctor reads the cache's size through it. It reaches the cache only
+// go_cache_gb setting or the disk runs low, and the lines that say so. swarm.sh tidy --yes
+// runs it in swarm-dev's own project (cmd/swarm's goCacheTrim), and doctor reads the cache's size through it. It reaches the cache only
 // through iface.GoCacheStore.
 package gocache
 
@@ -28,7 +28,7 @@ const (
 	LowDisk = 10 * gb
 	// maxGB is the most go_cache_gb counts as, a petabyte, so a longer number cannot overflow.
 	maxGB = 1 << 20
-	// A trim over the limit goes on to trimPercent of it, so the next run has room before it trims again.
+	// A trim over the limit goes on to trimPercent of it, so the next tidy has room before it trims again.
 	trimPercent = 75
 )
 

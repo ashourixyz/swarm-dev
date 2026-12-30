@@ -10,9 +10,8 @@ import (
 
 // The thresholds the setting suggestions use.
 const (
-	minPRs        = 5 // merged PRs whose reviews must be read before codex gets a suggestion
-	minBuilderRun = 5 // builder test runs stall_minutes needs before it gets one
-	roundTo       = 5 // a suggested number of minutes is rounded up to a multiple of this
+	minPRs  = 5 // merged PRs whose reviews must be read before codex gets a suggestion
+	roundTo = 5 // a suggested number of minutes is rounded up to a multiple of this
 )
 
 // configFile is where a project's settings live, which a setting's fix names.
@@ -20,8 +19,9 @@ const configFile = ".claude/swarm/config"
 
 // settingFindings suggests a value for each setting the repo's own numbers say does not fit. It never
 // changes one. Each names the setting, its value, the value it suggests and the numbers behind it.
-// plan_parallel gets none: the swarm records no plan that waited for a free slot.
-func settingFindings(settings map[string]string, runs []testRun, ci CI) []Finding {
+// plan_parallel gets none, as the swarm records no plan that waited for a free slot, and stall_minutes
+// none, as it records no time a test run took.
+func settingFindings(settings map[string]string, ci CI) []Finding {
 	var out []Finding
 	suggest := func(key, now, want, why string) { out = append(out, settingFinding(key, now, want, why)) }
 	if ci.PRsRead >= minPRs {
@@ -38,19 +38,6 @@ func settingFindings(settings map[string]string, runs []testRun, ci CI) []Findin
 		if med, heads, enough := medianCI(ci); ci.Read && enough && q < med {
 			suggest("queue_minutes", settings["queue_minutes"], strconv.Itoa(roundUp(med)),
 				"the median CI time of the last "+strconv.Itoa(heads)+" PR heads is "+round(med)+" min, longer than it")
-		}
-	}
-	if s, ok := minutes(settings["stall_minutes"]); ok {
-		var builder []float64
-		for _, r := range runs {
-			if strings.HasPrefix(r.branch, "story/") && !strings.Contains(r.filter, " shard ") {
-				builder = append(builder, r.seconds/60)
-			}
-		}
-		if p := p90(builder); len(builder) >= minBuilderRun && p > s {
-			suggest("stall_minutes", settings["stall_minutes"], strconv.Itoa(roundUp(p)),
-				"the builders' test runs take "+round(p)+" min at p90 ("+strconv.Itoa(len(builder))+" runs in "+
-					strconv.Itoa(WindowDays)+" days), so a builder mid-run can be called stalled")
 		}
 	}
 	return out
