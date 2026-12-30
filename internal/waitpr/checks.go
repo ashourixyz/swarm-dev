@@ -78,7 +78,7 @@ type ChecksGate struct {
 // one, and Want the start of the SHA --head waits for, "" for none. Memo is the expected-workflow
 // memo, read once a wait. Expect is ci_gate head's <base> <pr> <changed> <memo>, nil when the head
 // read took no changed file count. Left is the time left. Share is the poll cache's max age
-// (ChecksShare), and AgeFile the age note it is read back from.
+// in seconds, and AgeFile the age note it is read back from.
 type ChecksCall struct {
 	Repo, N, Head, Want, Memo string
 	Expect                    []string
@@ -112,16 +112,6 @@ type ChecksPass struct {
 	Replied  bool
 	Spent    bool
 	FellBack string
-}
-
-// ChecksShare is the poll cache's max age: under the shorter of a poll and a retry pause, so a lone
-// wait never reads its own entry, and 0, off, for a pause of a second or less, or under WAIT_PR_FRESH
-// (fresh), merge's own wait.
-func ChecksShare(poll, retry int, fresh bool) int {
-	if fresh {
-		return 0
-	}
-	return max(min(poll, retry)-1, 0)
 }
 
 // Checks is the check read: ci_gate head on c.Head, with c.Expect, through the conditional host. While

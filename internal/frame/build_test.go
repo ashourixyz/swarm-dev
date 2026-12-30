@@ -15,7 +15,6 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
-	"github.com/redscaresu/swarm-dev/internal/config"
 )
 
 const (
@@ -33,7 +32,7 @@ const (
 )
 
 // buildRemoved is a key an older swarm-dev read, which a config may still set and gets a warning for.
-var buildRemoved = config.RemovedKeys()[0]
+const buildRemoved = "pr_per"
 
 // buildCase is one run: from cwd, with env, after config (when it is not empty) is written to
 // {root}/repo's config file. git is the ProjectIsGit a built frame has, which wrapper-fixture does not

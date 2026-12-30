@@ -76,20 +76,6 @@ var prsNumber = regexp.MustCompile(`^[ \t\n\r\f\v]*[+-]?([0-9]+\.?[0-9]*|\.[0-9]
 // PRStory is one story's fields as `stories_fm status kind kept repo` prints them.
 type PRStory struct{ Slug, Status, Kind, Kept, Repo string }
 
-// PRStories reads `stories_fm status kind kept repo`'s lines, one story a line with its fields split
-// by \x1f, a field the line lacks read as empty, as awk's split gives them.
-func PRStories(text string) []PRStory {
-	var out []PRStory
-	for _, line := range prsLines(text) {
-		v := strings.Split(line, prsSep)
-		for len(v) < 5 {
-			v = append(v, "")
-		}
-		out = append(out, PRStory{Slug: v[0], Status: v[1], Kind: v[2], Kept: v[3], Repo: v[4]}) // outcome-scan: ok stories_fm's repo: field, not events.tsv's
-	}
-	return out
-}
-
 // FindingsOpen is findings_open: true when the ## Findings section of the review findings file at
 // path lists a finding, a non-blank line that, lowercased and past a list mark, does not start with
 // none or no findings. A file the store cannot read lists none.

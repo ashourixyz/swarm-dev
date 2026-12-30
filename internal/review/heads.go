@@ -70,11 +70,6 @@ type HeadsAccepted struct {
 	URL, Head, Base, Merges string
 }
 
-// String is the REVIEW_ACCEPTED line: `<url> <head> <base> <merges>`.
-func (a HeadsAccepted) String() string {
-	return a.URL + " " + a.Head + " " + a.Base + " " + a.Merges
-}
-
 // HeadsResult is what review_heads leaves: Named is REVIEW_NAMED, the URLs for prs:, a PR named under
 // both its repo's former and current owner there once, under the current one; Accepted is
 // REVIEW_ACCEPTED, in the named order.

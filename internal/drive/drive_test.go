@@ -290,8 +290,9 @@ func TestNewNeeds(t *testing.T) {
 // If a kind were added that releases or edits code, an action could carry a kind outside the eight,
 // or a merge could run with no pinned head, the drive could take a step only a person may take.
 func TestKindsAreTheEight(t *testing.T) {
+	kinds := []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy, KindStepUp, KindMerge, KindConduct}
 	var names []string
-	for _, k := range Kinds() {
+	for _, k := range kinds {
 		names = append(names, string(k))
 		if (Action{Kind: k, Head: "abc", URL: prURL}).Args() == nil {
 			t.Errorf("kind %q has no command", k)
@@ -310,8 +311,8 @@ func TestKindsAreTheEight(t *testing.T) {
 	}
 	acts, _ := Plan(busy())
 	for _, a := range acts {
-		if !slices.Contains(Kinds(), a.Kind) {
-			t.Errorf("Plan gave kind %q, not one of %q", a.Kind, Kinds())
+		if !slices.Contains(kinds, a.Kind) {
+			t.Errorf("Plan gave kind %q, not one of %q", a.Kind, kinds)
 		}
 	}
 }

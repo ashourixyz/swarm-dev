@@ -31,23 +31,6 @@ func ReviewHead(in ReviewHeadInput) string {
 	return reviewHeadOpen(in) + "\n" + reviewHeadWait(in) + "\n\n" + reviewHeadTell(in) + "\n\n" + reviewHeadStop(in) + "\n"
 }
 
-// ReviewHeadLadder is the ladder fragment the green step's exit 1 line ends with: with escalate_ladder
-// set, what the agent does when wait-pr prints a step-up; else nothing. It starts with a newline.
-func ReviewHeadLadder(in ReviewHeadInput) string {
-	if in.Ladder == "" {
-		return ""
-	}
-	return "\n" + strings.Join([]string{
-		"  When it also prints `stepped up: " + in.Slug + "`, the build's red heads handed it to the next model on the",
-		"  escalation ladder, and the head it waited on is gone: send no nudge; write " + in.Findings + " with the Write tool",
-		"  holding two lines, `head: <the head wait-pr waited on>` and `head moved: <that stepped up: line>`,",
-		"  then stop. When it prints `step-up failed: " + in.Slug + "` instead, the builder was closed and no new one runs,",
-		"  so no nudge can reach it: write " + in.Findings + " with the Write tool holding `head: <the head wait-pr waited",
-		"  on>`, a `## Findings` heading with that `step-up failed:` line as its one item, and a",
-		"  `## Handled by the review agent` heading with `none`, then stop.",
-	}, "\n")
-}
-
 // reviewHeadStory is the story's file, as the bash brief's ${story}.
 func (in ReviewHeadInput) reviewHeadStory() string { return in.Board + "/stories/" + in.Slug + ".md" }
 

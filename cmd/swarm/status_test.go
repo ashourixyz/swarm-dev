@@ -1,6 +1,6 @@
 package main
 
-// These tests run statusDeps through internal/status.Report on fixture projects (next_arms_test.go's),
+// These tests run statusTestDeps through internal/status.Report on fixture projects (next_arms_test.go's),
 // with herdr, ps, claude and gh stubs that log each call to one file, and bin/swarm.sh's own bridged
 // reads. Each Deps func the test wraps writes a mark to the same file, so the order of the reads, and
 // the section each was made in, can be checked.
@@ -125,7 +125,7 @@ type statusTestRun struct {
 	took                time.Duration
 }
 
-// run runs statusDeps through Report on the fixture, each read func wrapped to mark the calls log.
+// run runs statusTestDeps through Report on the fixture, each read func wrapped to mark the calls log.
 func (fx statusTestFx) run(t *testing.T) statusTestRun {
 	t.Helper()
 	var out, errs bytes.Buffer
@@ -139,7 +139,7 @@ func (fx statusTestFx) run(t *testing.T) statusTestRun {
 			agentsLog: fx.proj + "/.swarm/agents.tsv", eventsLog: fx.proj + "/.swarm/events.tsv",
 			claudeProjects: fx.root + "/claude/projects",
 			settings:       []setting{{key: "merge", value: "human"}, {key: "question_minutes", value: "10"}, {key: "queue_minutes", value: "30"}}}}
-	d := statusDeps(c, statusIn{asks: strings.Fields(noAgentTestAsks), perReview: 3})
+	d := statusTestDeps(c, statusIn{asks: strings.Fields(noAgentTestAsks), perReview: 3})
 	var r statusTestRun
 	mark := func(name string) { statusTestMark(t, fx.root, name) }
 	start := d.Start
@@ -392,7 +392,7 @@ func TestStatusDepsWindowBeforeSnapshot(t *testing.T) {
 	t.Setenv(nextEnvSeconds, "10")
 	c := &call{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard, store: statusTestSlowStore{},
 		frame: frame{project: root, board: root + "/docs"}}
-	d := statusDeps(c, statusIn{})
+	d := statusTestDeps(c, statusIn{})
 	began := time.Now()
 	w, err := d.Start()
 	if err != nil {
@@ -406,4 +406,9 @@ func TestStatusDepsWindowBeforeSnapshot(t *testing.T) {
 	if late := end.Sub(began.Add(10 * time.Second)); late > statusTestSlow {
 		t.Errorf("the deadline is %v past start + 10 s; want it set before the snapshot's %v of listings", late, 3*statusTestSlow)
 	}
+}
+
+// statusTestDeps is internal/status.Report's Deps for one status run over c.
+func statusTestDeps(c *call, in statusIn) status.Deps {
+	return (&statusWire{c: c, in: in}).deps()
 }

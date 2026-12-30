@@ -86,12 +86,6 @@ type statusWire struct {
 	halt     func()
 }
 
-// statusDeps is internal/status.Report's Deps for one status run over c. The reads run through the wire
-// the report's Start makes.
-func statusDeps(c *call, in statusIn) status.Deps {
-	return (&statusWire{c: c, in: in}).deps()
-}
-
 // deps is internal/status.Report's Deps over s, Stacked's reads through stackedDeps.
 func (s *statusWire) deps() status.Deps {
 	return status.Deps{

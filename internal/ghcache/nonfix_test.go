@@ -50,7 +50,7 @@ func TestNonFixKeyNamesTheFileThePythonNamed(t *testing.T) {
 		{"bytes that are not UTF-8", "\x80\xff", "rule2-%80%FF"},
 	} {
 		dir := nfCache(t, false)
-		got := Path(nonFix(c.board).Key())
+		got := Cache{}.path(nonFix(c.board).Key())
 		if want := filepath.Join(dir, "acme--gate", "non-fix", c.want+tail); got != want {
 			t.Errorf("%s: Path(%q's key) = %q, want %q", c.name, c.board, got, want)
 		}
@@ -89,7 +89,7 @@ func TestGetNonFixReadsWhatThePythonRead(t *testing.T) {
 		dir := nfCache(t, c.fresh)
 		n := nonFix("docs/")
 		if c.file != "" {
-			p := Path(n.Key())
+			p := Cache{}.path(n.Key())
 			if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -130,7 +130,7 @@ func TestPutNonFixWritesWhatThePythonWrote(t *testing.T) {
 		nfCache(t, false)
 		n := nonFix("docs/")
 		Cache{Store: store.Files{}}.PutNonFix(n, []byte(c.input))
-		if got, err := os.ReadFile(Path(n.Key())); err != nil || string(got) != c.want {
+		if got, err := os.ReadFile(Cache{}.path(n.Key())); err != nil || string(got) != c.want {
 			t.Errorf("%s: PutNonFix(%q) wrote %q (%v); want %q", c.name, c.input, got, err, c.want)
 		}
 	}

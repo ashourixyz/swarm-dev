@@ -359,3 +359,11 @@ func TestFileTimes(t *testing.T) {
 		t.Errorf("FileTimes: %v, want a 12 and b 30", times)
 	}
 }
+
+// checkWorkflow is the first workflow checkWorkflows gives for check, nil when none does.
+func checkWorkflow(workflows []Workflow, check string) *Workflow {
+	if all := checkWorkflows(workflows, check); len(all) > 0 {
+		return all[0]
+	}
+	return nil
+}

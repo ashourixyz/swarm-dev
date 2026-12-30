@@ -168,25 +168,3 @@ func TestGrantsUnreadable(t *testing.T) {
 		t.Errorf("Grants of a missing file = %q, %v; want no grants and a read error that is no die", got, err)
 	}
 }
-
-func TestOneHLD(t *testing.T) {
-	cases := []struct {
-		name    string
-		answers []string
-		want    string
-	}{
-		{"all the same", []string{"a.md", "a.md"}, "a.md"},
-		{"one", []string{"a.md"}, "a.md"},
-		// If an item under no HLD is skipped, this answers a.md.
-		{"one under none", []string{"a.md", ""}, ""},
-		// If only the first answer is read, this answers a.md.
-		{"two HLDs", []string{"a.md", "b.md"}, ""},
-		{"none", nil, ""},
-		{"only empty", []string{""}, ""},
-	}
-	for _, c := range cases {
-		if got := OneHLD(c.answers); got != c.want {
-			t.Errorf("%s: OneHLD(%q) = %q, want %q", c.name, c.answers, got, c.want)
-		}
-	}
-}

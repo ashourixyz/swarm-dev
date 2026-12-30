@@ -1,8 +1,8 @@
 // Package hld finds the agreed HLD over a story or epic and reads an HLD's grants, as
-// bin/lib/board.sh's item_hld, hld_grants and one_hld do. It reads only through frontmatter.Reader
+// bin/lib/board.sh's item_hld and hld_grants do. It reads only through frontmatter.Reader
 // and its iface.Store. cmd/swarm/reader_hld.go's _reader forms run ItemHLD and Grants for bash's
 // item_hld, hld_grants, staged_draft and granted_merge, and cmd/swarm/reader_epicguard.go's run
-// GrantsData for the epic guard's HLD tickets; OneHLD has no caller yet.
+// GrantsData for the epic guard's HLD tickets.
 //
 // bash reads a value it cannot read as empty and goes on, with the read's error on stderr. ItemHLD
 // and Grants do the same: they give the answer bash prints, and the read errors beside it.
@@ -225,18 +225,4 @@ func hldLines(b []byte) []string {
 		return []string{""}
 	}
 	return strings.Split(s, "\n")
-}
-
-// OneHLD is one_hld over answers, ItemHLD's answers one for each item: the HLD they all name, or ""
-// when there is no answer, one is empty (an item under no HLD), or two differ.
-func OneHLD(answers []string) string {
-	if len(answers) == 0 {
-		return ""
-	}
-	for _, a := range answers {
-		if a == "" || a != answers[0] {
-			return ""
-		}
-	}
-	return answers[0]
 }

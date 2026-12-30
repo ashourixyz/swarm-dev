@@ -206,8 +206,8 @@ func TestIsCause(t *testing.T) {
 			t.Errorf("IsCause(%q) is true", w)
 		}
 	}
-	if got := CauseWords(); !slices.Equal(got, words) {
-		t.Errorf("CauseWords: got %q, want %q", got, words)
+	if !slices.Equal(closeCauseWords, words) {
+		t.Errorf("closeCauseWords: got %q, want %q", closeCauseWords, words)
 	}
 	closeWant(t, "Causes", Causes(), "met, impossible, stalled, bound, paused or cleared-on-error")
 }
