@@ -31,16 +31,17 @@ var patchKindsTestHeads = []string{
 	"story/fix-main-abc1234",
 	"story/tests-only",
 	"dependabot/go_modules/x",
+	"dependabot/github_actions/y",
 	"story/late-loop",
 	"story/late-edit",
 }
 
-// patchKindsTestWant is the kinds of the fixture's seven changes: a loop fix, a port of a group-2
-// epic, a port of an epic with no group:, a fix-main build, a tests-only change, a bot bump, and a
-// fix whose loop: true was added on the board after its merge.
+// patchKindsTestWant is the kinds of the fixture's eight changes: a loop fix, a port of a group-2
+// epic, a port of an epic with no group:, a fix-main build, a tests-only change, a bot's bump of go.mod,
+// one of a workflow and a test tool, and a fix whose loop: true was added on the board after its merge.
 var patchKindsTestWant = []PatchChange{
-	{Kind: PatchLoopFix}, {Kind: PatchPort, Group: 2}, {Kind: PatchOtherFix}, {Kind: PatchOtherFix},
-	{Kind: PatchOtherFix}, {Kind: PatchOtherFix}, {Kind: PatchOtherFix},
+	{Kind: PatchLoopFix}, {Kind: PatchPort, Group: 2}, {Kind: PatchCarried}, {Kind: PatchCarried},
+	{Kind: PatchCarried}, {Kind: PatchOtherFix}, {Kind: PatchCarried}, {Kind: PatchOtherFix},
 }
 
 // patchKindsTestRepo is the real git with each call counted. The calls whose arguments, joined by a
@@ -134,6 +135,7 @@ func patchKindsTestBuild(t *testing.T) *patchKindsTestRig {
 		{"write", "bin/fixmain", "fixmain"}, {"commit"},
 		{"write", "tests/x_test.sh", "x"}, {"commit"},
 		{"write", "go.mod", "module x"}, {"commit"},
+		{"write", ".github/workflows/x.yml", "x"}, {"write", "tests/package.json", "{}"}, {"commit"},
 		{"write", "bin/late", "late"}, {"commit"},
 		{"write", "docs/stories/late-loop.md", patchKindsTestStory("kind: code", "fix: true", "loop: true")}, {"commit"},
 		{"push"},
@@ -182,18 +184,15 @@ func (g *patchKindsTestRig) deps() release.Deps {
 	}
 }
 
-// TestPatchKinds reads the fixture's seven changes. If someone reads a kind from the board now and
+// TestPatchKinds reads the fixture's eight changes. If someone reads a kind from the board now and
 // not at the change's base, late-loop reads as a loop fix and this goes red; if a port's group is not
-// read from its epic, or a fix-main, tests-only or bot head is read as anything but another fix, its
-// row goes red. The board's open groups are port-two's group 2.
+// read from its epic, a fix-main, tests-only, ungrouped port or workflow bump is read as anything but
+// carried, or the go.mod bump as anything but another fix, its row goes red. The board's open groups are port-two's group 2.
 func TestPatchKinds(t *testing.T) {
 	g := patchKindsTestBuild(t)
-	got, err := PatchKinds(g.deps(), g.tag, releaseTestBase, 1)
+	got, err := PatchKinds(g.deps(), g.tag, releaseTestBase)
 	if err != nil {
 		t.Fatalf("PatchKinds: %v", err)
-	}
-	if !got.Read {
-		t.Fatal("PatchKinds read nothing with a group: epic on the board")
 	}
 	if !slices.Equal(got.Changes, patchKindsTestWant) {
 		t.Errorf("kinds = %v; want %v", got.Changes, patchKindsTestWant)
@@ -216,7 +215,7 @@ func TestPatchKindsAtBase(t *testing.T) {
 	if v, err := g.deps().Reads.FM(story, patchKindsLoop); err != nil || v != patchKindsTrue {
 		t.Fatalf("the board's late-loop has loop: %q (%v); want true, or the case proves nothing", v, err)
 	}
-	got, err := PatchKinds(g.deps(), g.tag, releaseTestBase, 1)
+	got, err := PatchKinds(g.deps(), g.tag, releaseTestBase)
 	if err != nil {
 		t.Fatalf("PatchKinds: %v", err)
 	}
@@ -235,7 +234,7 @@ func TestPatchKindsCache(t *testing.T) {
 		From: g.commits[0], To: g.commits[len(g.commits)-1]}
 	g.cache[gate] = strings.Repeat(patchKindsLoopLine+"\n", len(patchKindsTestWant)-1) + patchKindsLoopLine
 	for i := range 2 {
-		got, err := PatchKinds(g.deps(), g.tag, releaseTestBase, 1)
+		got, err := PatchKinds(g.deps(), g.tag, releaseTestBase)
 		if err != nil {
 			t.Fatalf("read %d: %v", i+1, err)
 		}
@@ -248,30 +247,8 @@ func TestPatchKindsCache(t *testing.T) {
 	}
 }
 
-// TestPatchKindsNoGroup has no group: epic on the board. With batch 1, if someone makes PatchKinds
-// read the changes anyway, it makes git or gh calls next did not make before and this goes red. With
-// batch 2 it reads them, so the counts are no fakes that never count.
-func TestPatchKindsNoGroup(t *testing.T) {
-	g := patchKindsTestBuild(t)
-	g.f.step([]string{"epic", "port-two", "status: active"})
-	got, err := PatchKinds(g.deps(), g.tag, releaseTestBase, 1)
-	if err != nil {
-		t.Fatalf("batch 1: %v", err)
-	}
-	if got.Read || got.Changes != nil || got.Open != nil || g.gitN != 0 || g.ghN != 0 {
-		t.Errorf("batch 1: got %+v with %d git and %d gh calls; want nothing read and no call", got, g.gitN, g.ghN)
-	}
-	got, err = PatchKinds(g.deps(), g.tag, releaseTestBase, 2)
-	if err != nil {
-		t.Fatalf("batch 2: %v", err)
-	}
-	if !got.Read || len(got.Changes) != len(patchKindsTestWant) || g.gitN == 0 || g.ghN != 1 {
-		t.Errorf("batch 2: got %+v with %d git and %d gh calls; want the kinds read through 1 gh call", got, g.gitN, g.ghN)
-	}
-}
-
 // TestPatchKindsErrors breaks one read in each case. If someone reads a cut gh list, a story file git
-// could not read, or a walk ChangeRows could not make as an answer, that case gives kinds and no
+// could not read, a bot's diff git could not give, or a walk ChangeRows could not make as an answer, that case gives kinds and no
 // error, and goes red; so does an error that does not name the read, or a failed read that is cached.
 func TestPatchKindsErrors(t *testing.T) {
 	cases := []struct {
@@ -282,13 +259,14 @@ func TestPatchKindsErrors(t *testing.T) {
 		{name: "cut gh list", cut: true, want: "patch kinds: non_fix_change: gh pr list --repo " + releaseTestNWO + " --state merged gave no answer within 30 s"},
 		{name: "story file", fail: ":docs/stories/loop-fix.md", want: "git cannot read docs/stories/loop-fix.md at "},
 		{name: "story blob", fail: ":docs/stories/loop-fix.md", code: 128, want: "git cannot read docs/stories/loop-fix.md at "},
+		{name: "bot diff", fail: "diff-tree", want: "dependabot/go_modules/x: git cannot list the files it changes"},
 		{name: "ChangeRows", fail: "--parents", want: "patch kinds: non_fix_change: git cannot list the commits in "},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			g := patchKindsTestBuild(t)
 			g.gitFail, g.gitFailCode, g.ghCut = c.fail, c.code, c.cut
-			got, err := PatchKinds(g.deps(), g.tag, releaseTestBase, 1)
+			got, err := PatchKinds(g.deps(), g.tag, releaseTestBase)
 			if err == nil {
 				t.Fatalf("PatchKinds gave %+v and no error; want one naming %q", got, c.want)
 			}
@@ -304,7 +282,7 @@ func TestPatchKindsErrors(t *testing.T) {
 
 // TestPatchKindsNoBase lists no PR for the tag's commit or the board commit, so the first change has
 // no base to read its story at. The patch gate passes such a story head only as a tests-only change,
-// so it is another fix, and the walk is not cached. If someone makes it an error, or reads it as its
+// so it is carried, and the walk is not cached. If someone makes it an error, or reads it as its
 // story says (a loop fix), or caches it, this goes red.
 func TestPatchKindsNoBase(t *testing.T) {
 	g := patchKindsTestBuild(t)
@@ -315,11 +293,11 @@ func TestPatchKindsNoBase(t *testing.T) {
 	if g.list, _ = json.Marshal(prs[2:]); g.list == nil {
 		t.Fatal("the list did not marshal")
 	}
-	got, err := PatchKinds(g.deps(), g.tag, releaseTestBase, 1)
+	got, err := PatchKinds(g.deps(), g.tag, releaseTestBase)
 	if err != nil {
 		t.Fatalf("PatchKinds: %v", err)
 	}
-	want := append([]PatchChange{{Kind: PatchOtherFix}}, patchKindsTestWant[1:]...)
+	want := append([]PatchChange{{Kind: PatchCarried}}, patchKindsTestWant[1:]...)
 	if !slices.Equal(got.Changes, want) {
 		t.Errorf("kinds = %v; want %v", got.Changes, want)
 	}
@@ -340,7 +318,7 @@ func TestPatchKindsSameRange(t *testing.T) {
 	moved := patchKindsTestMover{patchKindsTestRepo: patchKindsTestRepo{calls: &g.gitN}, f: g.f, at: old, to: later}
 	d := g.deps()
 	d.Repo = &moved
-	got, err := PatchKinds(d, g.tag, releaseTestBase, 1)
+	got, err := PatchKinds(d, g.tag, releaseTestBase)
 	if err != nil {
 		t.Fatalf("PatchKinds: %v", err)
 	}
@@ -374,7 +352,7 @@ func (m *patchKindsTestMover) Run(call iface.GitCall) (iface.GitResult, error) {
 // form patchKindsParse cannot read, every cached read misses; one that reads a bad line as a kind
 // goes red on the bad lines.
 func TestPatchKindsParse(t *testing.T) {
-	all := []PatchChange{{Kind: PatchLoopFix}, {Kind: PatchPort, Group: 3}, {Kind: PatchOtherFix}}
+	all := []PatchChange{{Kind: PatchLoopFix}, {Kind: PatchPort, Group: 3}, {Kind: PatchOtherFix}, {Kind: PatchCarried}}
 	got, ok := patchKindsParse(patchKindsFormat(all))
 	if !ok || !slices.Equal(got, all) {
 		t.Errorf("round trip = %v, %v; want %v", got, ok, all)

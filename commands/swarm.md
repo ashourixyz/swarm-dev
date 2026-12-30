@@ -845,6 +845,7 @@ Repeat until a step below says stop:
      ` (patch)` (0.28.1, never `v0.28.1 (patch)`). While `next` prints a
      `release-held:` line, cut no minor: cut only the patch `next` names, if it names one. `merge --release` does not read the hold, so only this step keeps
      it.
+     With no `fix: true` story and no bump of a dependency that ships merged since the tag, `next` names no patch and its `release-held:` line says so. When one is needed anyway, such as for a fix-main build that fixed the loop, you can still cut it here: `merge --release` takes it.
      Before the bump of each patch that ships ports, dispatch `speed.yml` once, with `base` set to the tag `prerelease` is on, and read the result.
      After the patch, watch the first merges on `prerelease` before you cut the next patch.
      If a PR from a `release/v<new>` branch is open, use it. Otherwise, ship the docs

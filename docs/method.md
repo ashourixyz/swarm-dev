@@ -134,6 +134,7 @@ Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a b
 [reference-models.md § Settings](reference-models.md#settings) gives the cost per poll.
 
 `patch_batch` sets how many fixes since the tag name a patch on their own, 1 by default.
+With no `fix: true` story and no bump of a dependency that ships since the tag, nothing names one.
 A `loop: true` fix still names one at once ([reference-models.md § Settings](reference-models.md#settings)).
 
 `codex_web` sets whether a codex agent started in a pane, such as a planning pass's reviewer, may search the web.

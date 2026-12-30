@@ -52,8 +52,8 @@ type ReleaseStep struct {
 // ReleaseDue's release-held: line when origin's tags could not be read. Otherwise it asks ReleaseStage,
 // whose fixes function is ReleaseFixes over NonFixChange, as the binary's _reader release-stage asked
 // it, each walking from origin's commit for the tag, and:
-//   - with no stage line, it is release_bare (releaseBare): a patch, a minor with a done retro, or a
-//     retro step;
+//   - with no stage line, it is release_bare (releaseBare): a patch unless PatchHold holds it, a minor
+//     with a done retro, or a retro step;
 //   - with `release <S>`, it is `release v<S>` once RetroDone passes for S on origin/<base>, its why
 //     quoting the retro's covers line, else retro_step for S;
 //   - with `patch <V>`, it is `release v<V> (patch)`, unless PatchHold holds the patch: then it names

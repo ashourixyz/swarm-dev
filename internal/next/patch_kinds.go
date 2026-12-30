@@ -1,7 +1,7 @@
 package next
 
 // patch_kinds.go reads what each change since the tag is, for the patch rule (patch_verdict.go): a
-// loop fix, a port of a group, or another fix. Nothing calls it yet: the patch hold wires it in.
+// loop fix, a port of a group, another fix, or a change a patch only carries. PatchHold calls it.
 //
 // Each change is judged through its merged PR and story, as merge --release judges it
 // (internal/release's JudgeChange), with the story file and its epic's file read at the change's
@@ -22,7 +22,7 @@ const (
 	// patchKindsRule is the cache rule the kinds are kept under, beside the patch gate's
 	// release.NonFixRule, whose answers they must never be read as. A change to how a kind is read
 	// bumps it.
-	patchKindsRule = "kinds1"
+	patchKindsRule = "kinds2"
 	// patchKindsPrefix starts every error PatchKinds gives.
 	patchKindsPrefix = "patch kinds: "
 	// The board's folders, under BoardRel, and a board file's ending.
@@ -47,10 +47,11 @@ const (
 	// patchKindsShort is how many characters of a SHA an error shows.
 	patchKindsShort = 7
 	// The cached answer: one line per change, oldest first.
-	patchKindsLoopLine  = "loop"
-	patchKindsOtherLine = "other"
-	patchKindsPortLine  = "port "
-	patchKindsLineSep   = "\n"
+	patchKindsLoopLine    = "loop"
+	patchKindsOtherLine   = "other"
+	patchKindsCarriedLine = "carried"
+	patchKindsPortLine    = "port "
+	patchKindsLineSep     = "\n"
 )
 
 var (
@@ -65,12 +66,9 @@ var (
 	patchKindsWhole = regexp.MustCompile(`^[1-9][0-9]*$`)
 )
 
-// PatchKindsRead is what PatchKinds read. Read is false when it read nothing: batch is 1 or less and
-// no epic on the board carries group:, so every change, each another fix, names the patch at once, as
-// next did before the patch rule. Changes is one kind per change since the tag, oldest first. Open is
-// the port groups the board's epics carry, in the order the board lists them.
+// PatchKindsRead is what PatchKinds read. Changes is one kind per change since the tag, oldest first.
+// Open is the port groups the board's epics carry, in the order the board lists them.
 type PatchKindsRead struct {
-	Read    bool
 	Changes []PatchChange
 	Open    []PatchGroup
 }
@@ -78,37 +76,33 @@ type PatchKindsRead struct {
 // PatchKinds is the kinds of the changes from tag's commit (tag.Commit, origin's) to origin/<base>,
 // and the board's open port groups, for PatchDecide. The caller asks only once ReleaseFixes has said
 // every change is a fix. For each row of ChangeRows:
-//   - a head of story/fix-main-<sha7> is another fix, checked first as the patch gate checks it;
-//   - a story/<slug> head with no base (no listed PR's commit before it) is another fix: the patch
-//     gate passes it only as a tests-only change;
+//   - a head of story/fix-main-<sha7> is carried, checked first as the patch gate checks it;
+//   - a story/<slug> head with no base (no listed PR's commit before it) is carried: the patch gate
+//     passes it only as a tests-only change;
 //   - else a story/<slug> head has its story file read at the row's base: loop: true beside fix: true is a
-//     loop fix; port: true with no fix: is a port of the group: its epic: carries, the epic's file
-//     read at the same base, and another fix when that file has no group:; a story with neither, or
-//     no file there (a tests-only change), is another fix;
-//   - any other head (a bot bump) is another fix.
+//     loop fix, and fix: true alone another fix; port: true with no fix: is a port of the group: its
+//     epic: carries, the epic's file read at the same base, and carried when that file has no group:; a
+//     story with neither, or no file there (a tests-only change), is carried;
+//   - any other head is another fix when it is a bot's bump of what ships (release's BumpShips), else
+//     carried.
 //
-// It reads only the board (Reads.Files and FM, which start no process) when batch is 1 or less and no
-// epic carries group:, and then gives Read false. Else the kinds come from the cache (Reads.NonFixGet)
-// under patchKindsRule, the repo, BoardRel and both commits' SHAs when it holds them, so ChangeRows'
-// one gh pr list runs at most once for each pair. A walk where every read answered and every story
+// The kinds come from the cache (Reads.NonFixGet) under patchKindsRule, the repo, BoardRel and both
+// commits' SHAs when it holds them. Else ChangeRows makes its one gh pr list. A walk where every read answered and every story
 // base is its change's first parent is cached (Reads.NonFixPut), as the patch gate caches its own.
 //
 // The error names the read that failed: the board, the origin's name, the walk (ChangeRows' error), a
-// change no merged PR has, a story or epic file git cannot read, or a group: value that is no whole
-// number from 1 up.
-func PatchKinds(d release.Deps, tag release.OriginTag, base string, batch int) (PatchKindsRead, error) {
+// change no merged PR has, a story or epic file or a bot's diff git cannot read, or a group: value that
+// is no whole number from 1 up.
+func PatchKinds(d release.Deps, tag release.OriginTag, base string) (PatchKindsRead, error) {
 	open, err := patchKindsOpen(d)
 	if err != nil {
 		return PatchKindsRead{}, err
-	}
-	if batch <= 1 && len(open) == 0 {
-		return PatchKindsRead{}, nil
 	}
 	changes, err := patchKindsChanges(d, tag.Commit, releaseOrigin+base)
 	if err != nil {
 		return PatchKindsRead{}, err
 	}
-	return PatchKindsRead{Read: true, Changes: changes, Open: open}, nil
+	return PatchKindsRead{Changes: changes, Open: open}, nil
 }
 
 // patchKindsOpen is the port groups the board's epics carry: each group in the order its first epic
@@ -226,27 +220,34 @@ func patchKindsCommit(d release.Deps, q string) (string, bool) {
 // was read at a base that is not the change's first parent, or there was no base, either of which
 // rests on gh's list being whole.
 func patchKindsJudge(d release.Deps, r release.NonFixRow) (PatchChange, bool, error) {
-	other := PatchChange{Kind: PatchOtherFix}
+	other, carried := PatchChange{Kind: PatchOtherFix}, PatchChange{Kind: PatchCarried}
 	if r.Number == "" {
-		return other, false, patchKindsFail(patchKindsCut(r.Change) + ": no merged PR has this commit")
+		return carried, false, patchKindsFail(patchKindsCut(r.Change) + ": no merged PR has this commit")
 	}
 	if patchKindsFixMain.MatchString(r.Head) {
-		return other, true, nil
-	}
-	m := patchKindsStory.FindStringSubmatch(r.Head)
-	if m == nil {
-		return other, true, nil
-	}
-	// With no listed PR's commit before it, the patch gate passed it only as a tests-only change, which
-	// it checks before it needs a base: another fix, not cached, as the gate caches no such answer.
-	if r.Base == patchKindsNoCommit {
-		return other, false, nil
+		return carried, true, nil
 	}
 	what := patchKindsCut(r.Change) + " #" + r.Number + " " + r.Head + ": "
+	m := patchKindsStory.FindStringSubmatch(r.Head)
+	if m == nil {
+		ships, known := d.BumpShips(r)
+		if !known {
+			return carried, false, patchKindsFail(what + "git cannot list the files it changes")
+		}
+		if ships {
+			return other, true, nil
+		}
+		return carried, true, nil
+	}
+	// With no listed PR's commit before it, the patch gate passed it only as a tests-only change, which
+	// it checks before it needs a base: carried, not cached, as the gate caches no such answer.
+	if r.Base == patchKindsNoCommit {
+		return carried, false, nil
+	}
 	keep := r.Parent == r.Base
 	txt, found, err := patchKindsShow(d, r.Base, d.BoardRel+patchKindsStories+m[1]+patchKindsExt, what)
 	if err != nil || !found {
-		return other, keep, err
+		return carried, keep, err
 	}
 	fix := patchKindsValue(d.Reads.FMText(txt, patchKindsFix))
 	if fix == patchKindsTrue {
@@ -256,38 +257,38 @@ func patchKindsJudge(d release.Deps, r release.NonFixRow) (PatchChange, bool, er
 		return other, keep, nil
 	}
 	if fix != "" || patchKindsValue(d.Reads.FMText(txt, patchKindsPort)) != patchKindsTrue {
-		return other, keep, nil
+		return carried, keep, nil
 	}
 	c, err := patchKindsPortOf(d, r.Base, txt, what)
 	return c, keep, err
 }
 
 // patchKindsPortOf is the kind of a port: true story with text txt: a port of the group its epic's
-// file carries at base, else another fix.
+// file carries at base, else carried.
 func patchKindsPortOf(d release.Deps, base, txt, what string) (PatchChange, error) {
-	other := PatchChange{Kind: PatchOtherFix}
+	carried := PatchChange{Kind: PatchCarried}
 	epic, err := d.Reads.FirstSlug(d.Reads.FMText(txt, patchKindsEpic))
 	if err != nil {
-		return other, patchKindsFail(what + "its story's epic: cannot be read: " + err.Error())
+		return carried, patchKindsFail(what + "its story's epic: cannot be read: " + err.Error())
 	}
 	if epic == patchKindsNoSlug {
-		return other, nil
+		return carried, nil
 	}
 	if !patchKindsSlug.MatchString(epic) {
-		return other, patchKindsFail(what + "its story's epic: " + strconv.Quote(epic) + " is no slug")
+		return carried, patchKindsFail(what + "its story's epic: " + strconv.Quote(epic) + " is no slug")
 	}
 	p := d.BoardRel + patchKindsEpics + "/" + epic + patchKindsExt
 	etxt, found, err := patchKindsShow(d, base, p, what)
 	if err != nil || !found {
-		return other, err
+		return carried, err
 	}
 	v := patchKindsValue(d.Reads.FMText(etxt, patchKindsGroup))
 	if v == "" {
-		return other, nil
+		return carried, nil
 	}
 	g, ok := patchKindsGroupOf(v)
 	if !ok {
-		return other, patchKindsFail(what + p + " had group: " + strconv.Quote(v) + " at " + patchKindsCut(base) + ", not a whole number from 1 up")
+		return carried, patchKindsFail(what + p + " had group: " + strconv.Quote(v) + " at " + patchKindsCut(base) + ", not a whole number from 1 up")
 	}
 	return PatchChange{Kind: PatchPort, Group: g}, nil
 }
@@ -328,7 +329,7 @@ func patchKindsValue(v string) string {
 	return strings.TrimRight(v, patchKindsSpace)
 }
 
-// patchKindsFormat is the cached answer for changes: a line for each, loop, other or port <n>.
+// patchKindsFormat is the cached answer for changes: a line for each, loop, other, carried or port <n>.
 func patchKindsFormat(changes []PatchChange) string {
 	lines := make([]string, 0, len(changes))
 	for _, c := range changes {
@@ -337,8 +338,10 @@ func patchKindsFormat(changes []PatchChange) string {
 			lines = append(lines, patchKindsLoopLine)
 		case PatchPort:
 			lines = append(lines, patchKindsPortLine+strconv.Itoa(c.Group))
-		default:
+		case PatchOtherFix:
 			lines = append(lines, patchKindsOtherLine)
+		default:
+			lines = append(lines, patchKindsCarriedLine)
 		}
 	}
 	return strings.Join(lines, patchKindsLineSep)
@@ -357,6 +360,8 @@ func patchKindsParse(answer string) ([]PatchChange, bool) {
 			changes = append(changes, PatchChange{Kind: PatchLoopFix})
 		case line == patchKindsOtherLine:
 			changes = append(changes, PatchChange{Kind: PatchOtherFix})
+		case line == patchKindsCarriedLine:
+			changes = append(changes, PatchChange{Kind: PatchCarried})
 		case strings.HasPrefix(line, patchKindsPortLine):
 			g, ok := patchKindsGroupOf(strings.TrimPrefix(line, patchKindsPortLine))
 			if !ok {
