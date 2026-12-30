@@ -2,11 +2,11 @@
 # ci_gate_cases_test.sh — each mode of ci_gate over recorded gh answers, on the binary's `_ci-gate`
 # entry ($SWARMDEV_BIN, which make test builds). A case passes when its stdout, stderr, exit code and gh
 # calls, in order, are its wants. tests/diff_fixtures_ci_gate.sh's ci_gate_cases_<i>_body fixtures run
-# this file on a tree's binary, so the differential run and tests/nopy_test.sh run every case too.
+# this file on a tree's binary, so a run of the fixtures runs every case too.
 #
 # With --share <i>/<N>, it runs only the case files at positions i, i+N, i+2N, ... of the sorted list,
 # so N runs of i = 1..N run each file once: tests/diff_fixtures_ci_gate.sh's six ci_gate_cases_<i>_body
-# fixtures run it so, each inside the differential run's time limit. The self-check runs every time.
+# fixtures run it so, each a share of the cases. The self-check runs every time.
 #
 # One file per mode, tests/ci_gate_cases/<mode>.cases, and one for each mode in MODES: a mode with no
 # case file, and a case file for no mode in MODES, fail. queue-main, which internal/merge's own tests
@@ -59,7 +59,7 @@ elif [[ $# -gt 0 ]]; then
   echo "FAIL ci_gate_cases_test.sh takes no argument but --share <i>/<N>, not '$1'"; exit 1
 fi
 # Under TMPDIR by a tmp. template, which macOS's bare mktemp -d ignores, and each case's folder numbered,
-# so a path a case prints is the same on every run and platform once diff_run.sh masks the tmp. suffix.
+# so a path a case prints is the same on every run and platform but for the tmp. suffix.
 ROOT="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test file

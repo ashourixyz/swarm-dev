@@ -530,8 +530,7 @@ check "a SWARMDEV_BIN that names no file is no binary, though the plugin has one
 # A binary from before _agent-idle exits without reading its stdin, saying so on stderr. The hook drops
 # that stderr and reports nothing. With SIGPIPE ignored, a write into the closed pipe gets an error,
 # which the hook must not print: an input past the pipe's 64 KB buffer makes the write fail every run,
-# not only when the binary happens to exit first (the race that made diff_run_test.sh's hook_idle_stale
-# fixture flaky). That write is this test's printf, whose own error is dropped, so the hook's exit is
+# not only when the binary happens to exit first (a race that once made a test flaky). That write is this test's printf, whose own error is dropped, so the hook's exit is
 # read from PIPESTATUS.
 printf '#!/bin/sh\necho "swarm: the binary has no command %s" >&2\nexit 2\n' "'\$1'" > "${ROOT}/stale-bin"; chmod +x "${ROOT}/stale-bin"
 : > "${HOOK_LOG}"; cp "${ROOT}/a1.argv.orig" "${ROOT}/a1.argv"

@@ -256,3 +256,97 @@ func TestChecksStopsAtTheRunsErr(t *testing.T) {
 		t.Errorf("checks ran %q after the runs' read failed, want no further call", host.calls)
 	}
 }
+
+// newestCheck is a check run of Actions run id, its own id 100 times that; conclusion "" is one still in
+// progress.
+func newestCheck(name, conclusion string, id int) string {
+	return newestCheckAt(name, conclusion, fmt.Sprintf("https://github.com/o/r/actions/runs/%d/job/1", id), id*100)
+}
+
+func newestCheckAt(name, conclusion, url string, check int) string {
+	status, concl := "completed", `"`+conclusion+`"`
+	if conclusion == "" {
+		status, concl = "in_progress", "null"
+	}
+	return fmt.Sprintf(`{"id": %d, "name": %q, "status": %q, "conclusion": %s, "html_url": %q}`, check, name, status, concl, url)
+}
+
+// newestRun is workflow run id of file on event, on its first attempt, on commit abc.
+func newestRun(id int, file, event, status string) string {
+	return newestRunTry(id, file, event, status, 1)
+}
+
+func newestRunTry(id int, file, event, status string, attempt int) string {
+	return fmt.Sprintf(`{"id": %d, "path": ".github/workflows/%s", "event": %q, "status": %q, "head_sha": "abc", "run_attempt": %d}`,
+		id, file, event, status, attempt)
+}
+
+// newestRuns is the answer to the read of abc's workflow runs.
+func newestRuns(runs ...string) recorded {
+	return page("repos/o/r/actions/runs?head_sha=abc&per_page=100",
+		fmt.Sprintf(`{"total_count": %d, "workflow_runs": [%s]}`, len(runs), strings.Join(runs, ", ")))
+}
+
+// If an old failed or cancelled check counted once a newer run of its workflow passed, wait-pr would end
+// red on a green head, and a base would read red for good. If a check that nothing replaced were dropped
+// (another workflow's, another app's, one whose newer check was skipped, one placed in no run, or one a
+// re-run failed after the newer run), a red commit would merge. If a newer run still going passed the
+// check, a job it has yet to start could fail after the merge. Each goes red here, on a PR's head and on
+// a base, and so does a read of the runs that nothing needs.
+func TestChecksJudgesACheckByItsNewestRun(t *testing.T) {
+	const pr, done, going = "pull_request", "completed", "in_progress"
+	const old, passes = "test (failure) https://github.com/o/r/actions/runs/1/job/1", "test (success)"
+	fails, ok := newestCheck("test", "failure", 1), newestCheck("test", "success", 2)
+	first, second := newestRun(1, "ci.yml", pr, done), newestRun(2, "ci.yml", pr, done)
+	for _, c := range []struct {
+		name       string
+		checks     []string
+		runs       []recorded // the runs' read, or none when nothing may make it
+		head, base string     // the red and waiting lines, else the passes
+	}{
+		{"a newer run passed", []string{ok, fails}, []recorded{newestRuns(second, first)}, passes, passes},
+		{"a cancelled one, and a newer run passed", []string{newestCheck("test", "cancelled", 1), ok}, []recorded{newestRuns(first, second)}, passes, passes},
+		{"the newer run is of another event", []string{fails, ok}, []recorded{newestRuns(first, newestRun(2, "ci.yml", "push", done))}, old, passes},
+		{"the newer run is of another workflow", []string{fails, ok}, []recorded{newestRuns(first, newestRun(2, "lint.yml", pr, done))}, old, old},
+		{"a newer run failed too", []string{fails, newestCheck("test", "failure", 2)}, []recorded{newestRuns(first, second)},
+			"test (failure) https://github.com/o/r/actions/runs/2/job/1", "test (failure) https://github.com/o/r/actions/runs/2/job/1"},
+		{"an older run passed", []string{newestCheck("test", "success", 1), newestCheck("test", "failure", 2)}, nil,
+			"test (failure) https://github.com/o/r/actions/runs/2/job/1", "test (failure) https://github.com/o/r/actions/runs/2/job/1"},
+		{"another app's check", []string{newestCheckAt("test", "failure", "https://github.com/o/r/runs/1", 100), ok}, nil,
+			"test (failure) https://github.com/o/r/runs/1", "test (failure) https://github.com/o/r/runs/1"},
+		{"another app's newer check", []string{fails, newestCheckAt("test", "success", "https://github.com/o/r/runs/2", 200)}, nil, old, old},
+		{"the newer check was skipped", []string{fails, newestCheck("test", "skipped", 2)}, nil, old, old},
+		{"a newer check passed, then one was skipped", []string{fails, ok, newestCheck("test", "skipped", 3)},
+			[]recorded{newestRuns(first, second, newestRun(3, "ci.yml", pr, done))}, passes + "; test (skipped)", passes + "; test (skipped)"},
+		{"the newer check still runs", []string{fails, newestCheck("test", "", 2)}, []recorded{newestRuns(first, newestRun(2, "ci.yml", pr, going))},
+			"test (in_progress)", "test (in_progress)"},
+		{"the newer check passed in a run still going", []string{fails, ok}, []recorded{newestRuns(first, newestRun(2, "ci.yml", pr, going))},
+			"test (in_progress)", "test (in_progress)"},
+		{"an old check that never finished", []string{newestCheck("test", "", 1), ok}, []recorded{newestRuns(newestRun(1, "ci.yml", pr, going), second)}, passes, passes},
+		{"cancelled, with no newer run", []string{newestCheck("test", "cancelled", 1), newestCheck("lint", "success", 2)}, nil,
+			"test (cancelled) https://github.com/o/r/actions/runs/1/job/1", "test (cancelled) https://github.com/o/r/actions/runs/1/job/1"},
+		{"a name that repeats, all green", []string{newestCheck("test", "success", 1), ok}, nil, passes + "; " + passes, passes + "; " + passes},
+		{"the runs cannot be read", []string{fails, ok}, []recorded{{args: newestRuns().args, result: failed(1, "HTTP 502\n")}}, old, old},
+		{"the newer run is not listed", []string{fails, ok}, []recorded{newestRuns(first)}, old, old},
+		{"the old run is not listed", []string{fails, ok}, []recorded{newestRuns(second)}, old, old},
+		{"the old run was run again after the newer one", []string{newestCheckAt("test", "failure", "https://github.com/o/r/actions/runs/1/job/1", 300), ok},
+			[]recorded{newestRuns(newestRunTry(1, "ci.yml", pr, done, 2), second)}, old, old},
+		{"the old run was run again before the newer one", []string{fails, ok},
+			[]recorded{newestRuns(newestRunTry(1, "ci.yml", pr, done, 2), second)}, passes, passes},
+	} {
+		for _, onBase := range []bool{false, true} {
+			host := &scriptHost{t: t, answers: append(commitAnswers(c.checks, nil), c.runs...)}
+			v, _, err := hostCalls{host}.checks(context.Background(), checkCall{repo: "o/r", sha: "abc", onBase: onBase})
+			got, want := strings.Join(slices.Concat(v.red, v.wait), "; "), c.head
+			if got == "" {
+				got = strings.Join(v.ok, "; ")
+			}
+			if onBase {
+				want = c.base
+			}
+			if err != nil || got != want || len(host.calls) != 2+len(c.runs) {
+				t.Errorf("%s (a base: %v): checks gave %q, %v after %d calls; want %q after %d", c.name, onBase, got, err, len(host.calls), want, 2+len(c.runs))
+			}
+		}
+	}
+}

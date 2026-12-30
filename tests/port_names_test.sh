@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # port_names_test.sh — every name docs/port/names.tsv freezes from v0.31.3 is still there. A command is
 # still one of swarm.sh's commands (tests/swarm_commands.sh: the binary's own table, as its _commands
-# entry prints it, and the arms still in bash);
+# entry prints it);
 # a setting gets a `<key> = ` line from `swarm.sh config` in a stand-in project; a config that sets a
 # removed setting still loads, with a warning naming it when its where starts with REMOVED_KEYS; an
 # event hook is still run by hooks/hooks.json on its event, and its script exists; bin/gh-shim/gh, which
@@ -62,7 +62,7 @@ code=0; shown="$(swarm_config "${proj}")" || code=$?
 while IFS=$'\t' read -r kind name where; do
   case "${kind}" in
     command)
-      grep -qxF -- "${name}" <<< "${have_arms}" || gone command "${name}" "the binary's _commands does not list it, and tests/swarm_commands.sh names no such arm still in bash" ;;
+      grep -qxF -- "${name}" <<< "${have_arms}" || gone command "${name}" "the binary's _commands does not list it" ;;
     setting)
       grep -q "^${name} = " <<< "${shown}" || gone setting "${name}" "swarm.sh config prints no '${name} = ' line" ;;
     removed-setting)

@@ -92,7 +92,7 @@ psi${t}omega")
 # throughput through flow's section runner, with rows that have no started column and one builder line
 # to pair with its row, so the section reads started and fails: stdout holds `## throughput` and
 # `error: throughput: 'started'` on both trees, and the exit is 1. Python's KeyError also printed a
-# traceback on stderr, which scripts/allow/stage-2/flowr-tp-switch.md names.
+# traceback on stderr.
 fx_flow_throughput_fails() {
   diff_empty_project
   local t=$'\t'

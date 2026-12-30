@@ -118,3 +118,41 @@ func TestPollGQLEndsInErrorWherePythonDid(t *testing.T) {
 		}
 	}
 }
+
+// If poll judged the rollup as the newest run of each check, wait-pr would end red on an old failed run
+// after a newer one passed (issue 3089); if it passed the check while the newer run still goes, or once
+// the runs could not be read, a PR would merge unchecked. Each goes red.
+func TestPollGQLJudgesACheckByItsNewestRun(t *testing.T) {
+	node := func(id int, conclusion string) string {
+		return `{"__typename":"CheckRun","databaseId":` + strconv.Itoa(id*100) + `,"name":"label","status":"COMPLETED","conclusion":"` + conclusion +
+			`","permalink":"https://github.com/o/r/actions/runs/` + strconv.Itoa(id) + `/job/1"}`
+	}
+	run := func(id int, status string) string {
+		return strings.Replace(newestRun(id, "label.yml", prEvent, status), `"abc"`, `"`+pgHead+`"`, 1)
+	}
+	runs := func(newer string) recorded {
+		r := newestRuns(run(1, "completed"), run(2, newer))
+		r.args = []string{"api", "--paginate", "repos/o/r/actions/runs?head_sha=" + pgHead + "&per_page=100"}
+		return r
+	}
+	unread := runs("completed")
+	unread.result = failed(1, "HTTP 502\n")
+	answer := pgAnswer("4990", `{"totalCount":2,"nodes":[`+node(1, "FAILURE")+","+node(2, "SUCCESS")+`]}`)
+	for _, c := range []struct {
+		name string
+		runs recorded
+		code int
+		want string
+	}{
+		{"the newer run passed", runs("completed"), 0, "label (success)"},
+		{"the newer run still goes", runs("in_progress"), headWaiting, "label (in_progress)"},
+		{"the runs cannot be read", unread, headRed, "label (failure) https://github.com/o/r/actions/runs/1/job/1"},
+	} {
+		host := &scriptHost{t: t, answers: []recorded{{args: pgArgs, result: answered(answer)}, c.runs}}
+		var out bytes.Buffer
+		code := CIGate(Deps{Host: host, Stdout: &out}, []string{"poll", "o/r", "7", pgHead, "-", "-"})
+		if code != c.code || !strings.HasSuffix(out.String(), "story/s\n"+c.want+"\n") {
+			t.Errorf("%s: poll exited %d printing %q; want %d and %q", c.name, code, out.String(), c.code, c.want)
+		}
+	}
+}

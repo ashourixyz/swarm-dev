@@ -2,9 +2,8 @@ package main
 
 // These tests check the wiring of _lead-queue: its arguments, the holds read, and
 // the wrappers' own checks it runs before each producer. The order and the failure rule of each
-// producer are internal/leadagents' Queue, whose tests replay what bash printed; the differential run's
-// lead fixtures (tests/diff_fixtures_lead_*.sh) compare the whole queue through wait --lead against the
-// bash, and tests/wait_lead_agents_test.sh drives a failed entry.
+// producer are internal/leadagents' Queue, whose tests replay what bash printed, and
+// tests/wait_lead_agents_test.sh drives a failed entry.
 
 import (
 	"os"

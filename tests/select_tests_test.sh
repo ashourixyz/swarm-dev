@@ -52,10 +52,10 @@ lines() { printf '%s\n' "$@" | LC_ALL=C sort -u; }
 DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade_backlog; do DOC_FLOOR+=("tests/${t}_test.sh"); done
 CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
 SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
-HOOK_FLOOR=("${SHELL_FLOOR[@]}" tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
-SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+HOOK_FLOOR=("${SHELL_FLOOR[@]}" tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
 RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
-TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh)
 git init -q -b main "${G}"
 mkdir -p "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
 for f in bin/swarm.sh bin/binary.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
@@ -117,13 +117,13 @@ for f in bin/swarm.sh bin/binary.sh; do
     "$(sel "echo 1 >> ${f}; ${commit}")|$( (cd "${G}" && { bash "${SEL}" > /dev/null; } 2>&1) | sed 's/tsv:[0-9]*/tsv:N/')" \
     "${ALL}|select-tests: every test: ${f}: scripts/test-map.tsv:N maps it to all"
 done
-check "a test selects itself and the five tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
   "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
-check "a new untracked test selects itself and those five" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
-check "a test helper selects the test that names it, removed_test.sh, which greps every tests/*.sh, and port_tests_list_test.sh" \
-  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh tests/port_tests_list_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
 check "a stub only a fixture names selects the test that sources the fixture, beside the helper row's floor" \
-  "$(sel "echo 1 >> tests/stub.sh; ${commit}")" "$(lines tests/names_fixture_test.sh tests/removed_test.sh tests/port_tests_list_test.sh)"
+  "$(sel "echo 1 >> tests/stub.sh; ${commit}")" "$(lines tests/names_fixture_test.sh tests/removed_test.sh)"
 check "a test split into parts selects its parts too" "$(sel "echo 1 >> tests/split_test.sh; ${commit}")" \
   "$(lines "${TEST_FLOOR[@]}" tests/split_test.sh tests/split_part2_test.sh tests/split_part10_test.sh)"
 check "a part selects itself, not the rest of its test" "$(sel "echo 1 >> tests/split_part2_test.sh; ${commit}")" "$(lines "${TEST_FLOOR[@]}" tests/split_part2_test.sh)"
@@ -143,16 +143,16 @@ print(len(reads) - len(set(t for t in reads if t.endswith("_test.sh"))) < len(te
 PY
 )"
 check "two changed paths read each test once and list the helpers once" "${once}" "True 1"
-check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, diff_run_hooks_test.sh, which runs the hook ones, removed_test.sh and port_tests_list_test.sh" \
-  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh)"
-check "an allow list entry selects diff_allow_test.sh, which parses every entry on disk" \
-  "$(sel "mkdir -p scripts/allow/stage-1 && echo x > scripts/allow/stage-1/a.md; ${commit}")" tests/diff_allow_test.sh
+check "a fixture file of the speed run selects speed_run_test.sh, which loads every one by a glob and removed_test.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/speed_run_test.sh tests/removed_test.sh)"
+check "an allow list entry, which nothing reads, selects nothing" \
+  "$(sel "mkdir -p scripts/allow/stage-1 && echo x > scripts/allow/stage-1/a.md; ${commit}")" ""
 check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, the port tests that scan Go, command_names_test.sh, which greps it for a bare /swarm, binary_dispatch_test.sh, which runs the binary, removed_test.sh, which greps it for a removed name, and events_fixture_test.sh, whose redact.py takes its words from it, and no other" \
   "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/x.go; ${commit}")" \
   "$(lines tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
-check "a dropped-lines Go file selects the tests that drive its check (dropped_lines_test.sh, dropped_holds_test.sh, merge_rules_test.sh, merge_rules_gates_test.sh and nopy_test.sh) beside the Go row's, as its row comes first" \
+check "a dropped-lines Go file selects the tests that drive its check (dropped_lines_test.sh, dropped_holds_test.sh, merge_rules_test.sh and merge_rules_gates_test.sh) beside the Go row's, as its row comes first" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/dropped_diff.go; ${commit}")" \
-  "$(lines tests/dropped_lines_test.sh tests/dropped_holds_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/nopy_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
+  "$(lines tests/dropped_lines_test.sh tests/dropped_holds_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
 check "a change to ci_gate's Go alone selects ci_gate_cases_test.sh, which runs its case files on the binary, with the merge row's tests, beside the Go floor, and no other" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/cigate.go; ${commit}")" \
   "$(lines tests/ci_gate_cases_test.sh tests/merge_asked_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"

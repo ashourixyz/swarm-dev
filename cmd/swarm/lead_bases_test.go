@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -426,5 +427,36 @@ func TestLeadBasesHungGhGroup(t *testing.T) {
 				t.Errorf("%s: the child of the hung gh, pid %d, still runs past the read's bound", tc.entry, pid)
 			}
 		})
+	}
+}
+
+// If the heads pass read a base red on a run a person cancelled after a newer run of that workflow passed
+// on the same commit, wait --lead and next would call main red and start a fix-main run (issue 3088);
+// if it read green with no newer run, a red main would go unseen. Each goes red.
+func TestLeadBasesNewestRunDecides(t *testing.T) {
+	commit := "api --paginate repos/o/proj/commits/" + leadBasesTestSHA
+	check := func(id, conclusion string) string {
+		return `{"id": ` + id + `, "name": "promote", "status": "completed", "conclusion": "` + conclusion +
+			`", "html_url": "https://github.com/o/proj/actions/runs/` + id + `/job/1"}`
+	}
+	run := func(id, event string) string {
+		return `{"id": ` + id + `, "path": ".github/workflows/promote.yml", "event": "` + event + `", "head_sha": "` + leadBasesTestSHA +
+			`", "status": "completed", "run_attempt": 1}`
+	}
+	for _, tc := range []struct{ name, checks, want string }{
+		{"a newer run passed", `{"total_count": 2, "check_runs": [` + check("2", "success") + ", " + check("1", "cancelled") + `]}`, " green "},
+		{"no newer run", `{"total_count": 1, "check_runs": [` + check("1", "cancelled") + `]}`, " red "},
+	} {
+		fx := leadBasesTestSetup(t)
+		answers := maps.Clone(leadBasesTestAnswers)
+		answers[commit+"/check-runs?per_page=100"] = tc.checks
+		answers["api --paginate repos/o/proj/actions/runs?head_sha="+leadBasesTestSHA+"&per_page=100"] =
+			`{"total_count": 2, "workflow_runs": [` + run("2", "workflow_dispatch") + ", " + run("1", "push") + `]}`
+		code, _, errs := leadBasesTestRun(t, fx, &leadBasesTestHost{answers: answers}, leadBasesBases,
+			leadBasesTestMemory(prqueue.Memory{}, ""), "30", "3", "30", "60", fx.bases)
+		got, _ := os.ReadFile(fx.bases)
+		if code != 0 || !strings.HasPrefix(string(got), "o/proj main "+leadBasesTestSHA+tc.want) {
+			t.Errorf("%s: exit %d, bases %q (stderr %q); want main%sthere", tc.name, code, got, errs, tc.want)
+		}
 	}
 }

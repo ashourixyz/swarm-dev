@@ -4,7 +4,7 @@ status: ready
 port: true
 epic: port-leftovers
 depends_on: []
-touches: [tests/merge_base_update_wait_test.sh, tests/merge_base_moved_test.sh, tests/dropped_holds_test.sh, tests/dropped_lines_test.sh, cmd/swarm/moved_merge_base_test.go, scripts/test-map.tsv:merge-base tests, scripts/test.sh:merge-base tests]
+touches: [tests/merge_base_update_wait_test.sh, tests/merge_base_moved_test.sh, tests/dropped_holds_test.sh, tests/dropped_lines_test.sh, tests/diff_fixtures_dropped.sh, tests/dropped_holds_cases/README.md, tests/merge_base_update_test.sh, tests/merge_fixture.sh, tests/select_tests_test.sh, cmd/swarm/moved_merge_base_test.go, scripts/test-map.tsv:merge-base tests, scripts/test.sh:merge-base tests]
 estimate_lines: 732
 easy: false
 ---

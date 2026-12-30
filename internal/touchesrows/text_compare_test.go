@@ -179,11 +179,11 @@ func cases() []tcase {
 		overlap("another repo", x("f run"), Entry{Repo: "r", File: "x.sh", Part: "f run"}),
 		overlap("bare files in two repos", Entry{Repo: "r", File: "y.sh"}, Entry{File: "y.sh"}),
 		overlap("concurrency's c.sh and y.sh", Entry{File: "c.sh"}, Entry{File: "y.sh"}),
-		overlap("a list file's bare file and bare file", Entry{File: "tests/nopy_list.txt"}, Entry{File: "tests/nopy_list.txt"}),
+		overlap("a list file's bare file and bare file", Entry{File: "tests/speed_list.txt"}, Entry{File: "tests/speed_list.txt"}),
 		overlap("a list file's same part", Entry{File: "docs/port/names.tsv", Part: "row x"}, Entry{File: "docs/port/names.tsv", Part: "row y"}),
 		overlap("a list file in another repo", Entry{Repo: "r", File: "scripts/test-map.tsv", Part: "a"}, Entry{Repo: "r", File: "scripts/test-map.tsv", Part: "a"}),
 		overlap("a file below docs/port/ still clashes", Entry{File: "docs/port/x/a.tsv"}, Entry{File: "docs/port/x/a.tsv"}),
-		overlap("a list file and another list file", Entry{File: "tests/nopy_list.txt"}, Entry{File: "tests/speed_list.txt"}),
+		overlap("a list file and another list file", Entry{File: "tests/speed_list.txt"}, Entry{File: "scripts/test-map.tsv"}),
 
 		// list files
 		{Name: "the list-file set", Op: "listset"},
@@ -194,11 +194,10 @@ func cases() []tcase {
 		listFile("docs/port/names.tsv.bak"),
 		listFile("docs/port.tsv"),
 		listFile("./docs/port/names.tsv"),
-		listFile("tests/nopy_list.txt"),
 		listFile("tests/speed_list.txt"),
 		listFile("scripts/test-map.tsv"),
 		listFile("tests/other_list.txt"),
-		listFile("x/tests/nopy_list.txt"),
+		listFile("x/tests/speed_list.txt"),
 		listFile(""),
 
 		// depends_on
