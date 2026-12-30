@@ -1,5 +1,5 @@
 ---
-status: active
+status: split
 depends_on: []
 agreed: 2026-12-30
 ---
@@ -21,12 +21,15 @@ Two languages mean two test runners, two linters, a map from code to bash tests 
 
 **Done when:**
 1. No `tests/*_test.sh` file is left. Each one's cases run as Go tests, or its PR shows, case by case, which existing Go test already checks the same thing, or that the case checks nothing that still exists.
-2. For each moved file, its PR shows a break in the product that the bash test caught and the Go test catches too.
-3. The speed run still times the same commands and still fails a slower one, with no bash.
-4. `scripts/` and `hooks/` hold no bash. What the test runner, test selection and test map did is done by `go test` and Go tools, or is gone because nothing needs it.
+2. Deleting comes first: a case a Go test already catches is not written again. For each moved case, its PR shows a break in the product that the bash test caught and the Go test catches too.
+3. The speed run is deleted, with its workflow, its fixtures and what only it called. The user chose this on 2026-12-30.
+4. `scripts/` holds no bash but what must run with no binary, and each file in `hooks/` is a few lines that find the binary and run it. What the test runner, test selection and test map did is done by `go test` and Go tools, or is gone because nothing needs it.
 5. `bin/` keeps at most the small starter that finds or downloads the binary and runs it, since something must run before the binary is there. The plan gives its size and why each part cannot be Go.
 6. Full CI on a PR takes no longer at the median than the 10.3 min of 2026-12-30, and the merge queue no longer than 12.4 min. No Go package's tests run past 5 min in one CI job.
 7. AGENTS.md, the docs and the builders' briefs name no bash test, runner or map.
+
+Split on 2026-12-30 into child epics: bash-tests-delete, bash-tests-merge, bash-tests-reports, bash-tests-lead, bash-tests-builds, go-starter-tests, ci-scripts-to-go, speed-run-out and bash-tools-out, which comes last.
+The survey read all 267 files: 62 can go whole, 151 mostly, and 54 have to move. About 43,000 of 61,000 lines need no Go in their place.
 
 ## Non-goals
 
@@ -45,4 +48,4 @@ Two languages mean two test runners, two linters, a map from code to bash tests 
 - Running sessions on an older version still call the bash wrapper and hooks by path. The plan says how those paths keep working through an upgrade.
 - Start after split-go-checks, and take no file that delete-unused-fixtures, delete-bash-recorders or the delete-dead-go stories hold until they merge.
 
-**Your part:** approve the plan's stories. A yes for any change to the required checks, if the plan needs one.
+**Your part:** agree the list of tests to delete. A yes for any change to the required checks, if the plan needs one.
