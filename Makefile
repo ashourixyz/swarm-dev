@@ -15,10 +15,10 @@ hooks:
 # a test starts of the same tree, while the run that built the binary is going, builds nothing.
 # Then, on a machine whose process starts are slow, it runs the files through make test-docker, or
 # with three times the timeout when there is no docker (scripts/test.sh: The slow-machine check).
-# SERIAL: files whose timing does not hold up beside the others: wait_stall's millisecond slices are
-# timed against a poll that slows under load, and sleep_scale's own make test runs against a 5 s bound.
+# SERIAL: files whose timing does not hold up beside the others: sleep_scale's own make test runs
+# against a 5 s bound.
 TESTS ?= tests/*_test.sh
-SERIAL ?= tests/wait_stall_test.sh tests/sleep_scale_test.sh
+SERIAL ?= tests/sleep_scale_test.sh
 # SLOW: the files that start first, each on a CI shard of its own: merge_test, two files
 # split from merge_test's cases (merge_rules, merge_rules_own_release; all on
 # tests/merge_fixture.sh), and the files named below.

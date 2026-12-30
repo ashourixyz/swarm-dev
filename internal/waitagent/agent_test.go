@@ -280,13 +280,19 @@ func TestAgentModelError(t *testing.T) {
 	}
 }
 
+// An expired login behind a stop on an API error, or on a model error, ends the wait on auth, with
+// nothing sent. With either stop's clause gone from the login check, its row goes red.
 func TestAgentAuthBeforeResume(t *testing.T) {
-	f := &agentFake{steps: agentSteps("api error"), sums: []string{"a"}, expired: true}
-	f.run(t, false, "auth\n", 0)
-	if f.delivers != 0 || f.logins != 1 {
-		t.Errorf("delivers = %d, login incidents = %d; want 0 and 1", f.delivers, f.logins)
+	for _, stop := range []string{"api error", "model error API Error: 400 model identifier y"} {
+		t.Run(stop, func(t *testing.T) {
+			f := &agentFake{steps: agentSteps(stop), sums: []string{"a"}, expired: true}
+			f.run(t, false, "auth\n", 0)
+			if f.delivers != 0 || f.logins != 1 {
+				t.Errorf("delivers = %d, login incidents = %d; want 0 and 1", f.delivers, f.logins)
+			}
+			f.wantErr(t, "swarm: b1: its login expired (Login expired · Please run /login); only your /login clears it\n")
+		})
 	}
-	f.wantErr(t, "swarm: b1: its login expired (Login expired · Please run /login); only your /login clears it\n")
 }
 
 const (
