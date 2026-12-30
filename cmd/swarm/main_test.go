@@ -18,7 +18,6 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
-	"github.com/redscaresu/swarm-dev/internal/config"
 )
 
 // runMainEnv names the variable that makes TestMain call main() in place of the tests, so a test can
@@ -479,7 +478,7 @@ func mainFixture(t *testing.T) string {
 		"repo/.claude/swarm/config":  "board_dir = board\nmerge = agent\nrepos_dir = ..\n",
 		"repo/board/stories/a.md":    "---\nstatus: ready\n---\n",
 		"plain/.claude/swarm/config": "board_dir = ../boards\n",
-		"bad/.claude/swarm/config":   config.RemovedKeys()[0] + " = story\nmerge = maybe\n",
+		"bad/.claude/swarm/config":   mainTestRemoved() + " = story\nmerge = maybe\n",
 		"boards/x":                   "",
 		"none/x":                     "",
 	} {
@@ -606,7 +605,7 @@ func TestMainFrameStops(t *testing.T) {
 		{"no project, dispatched, an entry that needs none", "none", []string{home, dispatched}, []string{"_name-slug"}, noProject + "exit 1\n"},
 		{"no plugin root", "repo", nil, []string{"config"}, "swarm: SWARMDEV_HOME is not set, so the plugin's folder is not known: run config through bin/swarm.sh\nexit 1\n"},
 		{"a bad config, after its warning", "bad", []string{home}, []string{"config"},
-			"swarm: warning: " + badConfig + ":1: " + config.RemovedKeys()[0] + " was removed and is ignored; delete the line\nswarm: " + badConfig + ":2: merge must be human or agent, not 'maybe'\nexit 1\n"},
+			"swarm: warning: " + badConfig + ":1: " + mainTestRemoved() + " was removed and is ignored; delete the line\nswarm: " + badConfig + ":2: merge must be human or agent, not 'maybe'\nexit 1\n"},
 		{"the forbidden checkout, built", "repo", []string{home, forbid}, []string{"config"}, forbidden(root+"/repo") + "exit 1\n"},
 		{"the forbidden checkout, handed over", "none", []string{home, forbid, "SWARMDEV_PROJECT=" + root + "/repo"}, []string{"wrapper-fixture"}, forbidden(root+"/repo") + "exit 1\n"},
 		{"a worktree of it, handed over", "none", []string{home, forbid, "SWARMDEV_PROJECT=" + root + "/repo-wt/a"}, []string{"wrapper-fixture"}, forbidden(root+"/repo-wt/a") + "exit 1\n"},
@@ -648,4 +647,14 @@ func TestMainFrameWithoutACwd(t *testing.T) {
 			t.Errorf("SWARM_PROJECT %q: code %d, project %q, stderr %q; want stderr %q", named, code, c.frame.project, stderr.String(), want)
 		}
 	}
+}
+
+// mainTestRemoved is a key an older swarm-dev read, which a config may still set and gets a warning
+// for: the first of internal/config's golden removed-keys file, which that package holds equal to its list.
+func mainTestRemoved() string {
+	data, err := os.ReadFile("../../internal/config/testdata/golden/removed-keys")
+	if err != nil {
+		panic(err)
+	}
+	return strings.Fields(string(data))[0]
 }

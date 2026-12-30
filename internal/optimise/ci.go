@@ -246,25 +246,15 @@ func ciFindings(ci CI) []Finding {
 	return out
 }
 
-// checkWorkflow is the workflow whose job gives check: an exact name first, then a name: with each
-// ${{ }} filled in (filled), then a matrix job's name and its values, test (ubuntu-latest), which a
-// plain job named test could also be. nil when none does. It is the first of checkWorkflows.
-func checkWorkflow(workflows []Workflow, check string) *Workflow {
-	if all := checkWorkflows(workflows, check); len(all) > 0 {
-		return all[0]
-	}
-	return nil
-}
-
-// mayGive reports whether any of w's jobs matches check by any of checkWorkflow's ways.
+// mayGive reports whether any of w's jobs matches check by any of checkWorkflows' ways.
 func mayGive(w Workflow, check string) bool {
 	return slices.ContainsFunc(w.Checks, func(c string) bool {
 		return c == check || filled(c, check) || strings.HasPrefix(check, c+" (")
 	})
 }
 
-// checkWorkflows is every workflow of the first way of matching that any does, in checkWorkflow's
-// order: a check two workflows give, such as one for PRs and one for the queue, has both.
+// checkWorkflows is every workflow of the first way of matching that any does, in the order given: a check
+// two workflows give, such as one for PRs and one for the queue, has both.
 func checkWorkflows(workflows []Workflow, check string) []*Workflow {
 	tiers := []func(c string) bool{
 		func(c string) bool { return c == check },

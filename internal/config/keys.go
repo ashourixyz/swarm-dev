@@ -207,8 +207,3 @@ func Keys() []string {
 	}
 	return names
 }
-
-// RemovedKeys returns the removed keys, in REMOVED_KEYS' order.
-func RemovedKeys() []string {
-	return append([]string(nil), removedKeys...)
-}

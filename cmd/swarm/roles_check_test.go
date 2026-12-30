@@ -68,7 +68,7 @@ func rolesCheckCommands(t *testing.T) []string {
 }
 
 // rolesCheckStory is every role internal/story starts a story's build with, its tests left out: the
-// roles story_role gives a code story (story.Roles), and each kind Build does not refuse, which is its
+// roles story_role gives a code story, and each kind Build does not refuse, which is its
 // own role. It is none when no start passes that role (rolesCheckGoStory).
 func rolesCheckStory(t *testing.T) []string {
 	t.Helper()
@@ -89,7 +89,7 @@ func rolesCheckStory(t *testing.T) []string {
 	for _, m := range rolesCheckConst.FindAllStringSubmatch(src.String(), -1) {
 		value[m[1]] = m[2]
 	}
-	roles := story.Roles()
+	roles := []string{story.RoleEscalate, story.RoleCode, story.RoleRisky, story.RoleSonnet}
 	for _, names := range rolesCheckGroups(rolesCheckBuildKinds, src.String()) {
 		for _, name := range strings.Split(names, ", ") {
 			roles = append(roles, value[name])

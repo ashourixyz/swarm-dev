@@ -5,7 +5,7 @@ package main
 //	status [--all]
 //
 // --all lists the blocked rows, and anything else, no argument included, counts them, as status_report
-// read its "${1:-}". Any more arguments are ignored. The entry runs internal/status.Report over statusDeps
+// read its "${1:-}". Any more arguments are ignored. The entry runs internal/status.Report over statusWire's deps
 // (status.go), the Stacked section through stackedDeps (stacked.go), under the report's window, and
 // reads SWARM_REPORT_TIMES itself (nextReportTimes).
 //

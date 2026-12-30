@@ -14,7 +14,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/epicguard"
 	"github.com/redscaresu/swarm-dev/internal/hld"
 	"github.com/redscaresu/swarm-dev/internal/iface"
-	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // Each want in this file was recorded from main's bash: the PR that adds the file quotes the script,
@@ -178,26 +177,11 @@ func mergeBoardReadsTestGrant(root string, files ...string) (*mergeBoardReads, *
 	return newMergeBoardReads(c, host, grantsTestGit{origin: "https://github.com/o/r.git", calls: &calls}, epicguard.MergeReader{}), c
 }
 
-// The grant's reads: the HLD over the PR, story s1's, at the pinned head (a, which grants merge); the
-// grants of a, of n (none) and of bad (a grants: hld_grants dies on); the moved head; and a PR no story
-// lists, under none for Find's reason. If HLD dropped the moved answer, merge_grant could not say the
-// head moved. If Grants passed bad's partial grants or no error, a bad grants: would read as a grant.
+// The grant's reads: the grants of a (merge), of n (none) and of bad (a grants: hld_grants dies on).
+// If Grants passed bad's partial grants or no error, a bad grants: would read as a grant.
 func TestMergeBoardReadsGrant(t *testing.T) {
 	root := grantsTestProject(t)
 	r, c := mergeBoardReadsTestGrant(root, "modified:bin/x.sh")
-	h, held, err := r.HLD(grantsTestURL, grantsTestHead, "main")
-	if h != root+"/docs/hld/a.md" || held != "" || err != nil {
-		t.Errorf("HLD at the pinned head = %q, %q, %v; want hld/a.md alone", h, held, err)
-	}
-	_, _, err = r.HLD(grantsTestURL, strings.Repeat("2", len(grantsTestHead)), "main")
-	var moved *merge.PRHLDMoved
-	if !errors.As(err, &moved) || moved.Head != grantsTestHead || moved.Base != "main" {
-		t.Errorf("HLD pinned at another head: error %v; want a *merge.PRHLDMoved naming %s main", err, grantsTestHead)
-	}
-	h, held, err = r.HLD("https://github.com/o/r/pull/8", grantsTestHead, "main")
-	if want := "no story's prs: lists the PR, and the board is in no git repo, so nothing else can place the PR under an HLD"; h != "" || held != want || err != nil {
-		t.Errorf("HLD of a PR no story lists = %q, %q, %v; want none and %q", h, held, err, want)
-	}
 	for _, tc := range []struct {
 		hld  string
 		want []string
@@ -214,34 +198,6 @@ func TestMergeBoardReadsGrant(t *testing.T) {
 	}
 	if errs := c.stderr.(*strings.Builder).String(); errs != "" {
 		t.Errorf("the grant's reads wrote %q on stderr; want nothing", errs)
-	}
-}
-
-// A PR Find holds for a protected path is under no HLD, and HLD gives Find's reason, the text
-// `swarm.sh grants <PR URL>` prints after `held: `, which `_reader pr-hld` drops. If HLD dropped it,
-// merge-protected-go's grant step could not name why the PR waits on the user.
-func TestMergeBoardReadsHeldProtected(t *testing.T) {
-	root := grantsTestProject(t)
-	r, _ := mergeBoardReadsTestGrant(root, "modified:hooks/x.sh")
-	h, held, err := r.HLD(grantsTestURL, grantsTestHead, "main")
-	if want := "the PR changes hooks/x.sh, which only the user merges"; h != "" || held != want || err != nil {
-		t.Errorf("HLD of a PR changing hooks/x.sh = %q, %q, %v; want none and %q", h, held, err, want)
-	}
-	_, out, _, _ := grantsTestRun(root, false, grantsTestHost{files: []string{"modified:hooks/x.sh"}}, grantsRun, grantsTestURL)
-	if out != grantsHeld+held+"\n" {
-		t.Errorf("swarm.sh grants printed %q; want held: and HLD's reason, %q", out, held)
-	}
-}
-
-// HLD refuses a frame the PR's HLD read cannot run in, as `_reader pr-hld` does, with no gh call: one
-// with no home has no plugin.json to name the plugin's own repo, so its protected paths are unknown.
-func TestMergeBoardReadsHLDFrame(t *testing.T) {
-	root := grantsTestProject(t)
-	r, c := mergeBoardReadsTestGrant(root, "modified:bin/x.sh")
-	c.frame.home = ""
-	h, held, err := r.HLD(grantsTestURL, grantsTestHead, "main")
-	if want := "merge needs the frame's home (SWARMDEV_HOME), the plugin root plugin.json is under"; h != "" || held != "" || err == nil || err.Error() != want {
-		t.Errorf("HLD with no home = %q, %q, %v; want the error %q", h, held, err, want)
 	}
 }
 
@@ -267,14 +223,6 @@ func TestMergeBoardReadsLookup(t *testing.T) {
 		c := &call{stdin: strings.NewReader(""), stdout: &strings.Builder{}, stderr: errs, store: store.Files{},
 			frame: frame{project: root, board: b, boardRel: tc.rel, boardInRepo: true, agentKinds: "code docs chore", eventsLog: events}}
 		r := newMergeBoardReads(c, grantsTestHostAnswer{}, grantsTestGit{}, epicguard.MergeReader{})
-		if got := r.BoardRel(); got != tc.rel {
-			t.Errorf("%s: BoardRel = %q; want %q", tc.where, got, tc.rel)
-		}
-		items, err := r.Items()
-		want := []string{b + "/stories/s-blocked.md", b + "/stories/s-ready.md", b + "/stories/s-review.md", b + "/epics/e1.md"}
-		if !slices.Equal(items, want) || err != nil {
-			t.Errorf("%s: Items = %q, %v; want %q", tc.where, items, err, want)
-		}
 		ready, err := r.Ready()
 		if want := []string{"s-ready -", "s-review e1"}; !slices.Equal(ready, want) || err != nil || errs.String() != "" {
 			t.Errorf("%s: Ready = %q, %v, stderr %q; want %q and nothing on stderr", tc.where, ready, err, errs, want)

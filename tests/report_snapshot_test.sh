@@ -13,7 +13,7 @@
 #   and hand-step slugs, and costs_tag's (costs money).
 # - During one `status` (outside herdr) on fixture boards of 20 stories in 5 epics and 60 in 15, the
 #   basename, sed, awk and head runs grow per added story by at most GROWTH_BOUND.
-# The snapshot itself is the binary's (internal/boardsnap), and its Go tests hold what it reads.
+# The snapshot itself is the binary's.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"

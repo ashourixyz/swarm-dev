@@ -121,12 +121,12 @@ func TestUnknownKeyListsKeysInOrder(t *testing.T) {
 
 // If a removed key stops warning, warns with other words or another line, or stops the load, this
 // goes red. Each value would fail a live key's arm, a $ and a backtick among them, so a key that lost
-// its removed status fails too. The names come from RemovedKeys: tests/removed_test.sh allows them in
+// its removed status fails too. The names come from removedKeys: tests/removed_test.sh allows them in
 // keys.go's list alone, and TestRemovedKeysMatchGolden checks that list against bash's REMOVED_KEYS.
 func TestRemovedKeysWarnAndLoadOn(t *testing.T) {
-	removed := RemovedKeys()
+	removed := removedKeys
 	if len(removed) == 0 {
-		t.Fatal("RemovedKeys() is empty")
+		t.Fatal("removedKeys is empty")
 	}
 	values := []string{"epic", "$x", "`y`", "whatever"}
 	content := "# old settings\n"
@@ -150,7 +150,7 @@ func TestRemovedKeysWarnAndLoadOn(t *testing.T) {
 
 // If a warning before an error is lost, the user sees the error alone where bash showed both.
 func TestWarningsBeforeAnErrorAreKept(t *testing.T) {
-	name := RemovedKeys()[0]
+	name := removedKeys[0]
 	_, warnings, err := Parse(path, []byte(name+" = 1\nmerge = auto\n"), "/home/u")
 	wantErr := path + ":2: merge must be human or agent, not 'auto'"
 	if err == nil || err.Error() != wantErr {

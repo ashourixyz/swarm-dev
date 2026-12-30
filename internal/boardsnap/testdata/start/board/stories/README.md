@@ -1,3 +1,0 @@
-# Stories
-
-status: none

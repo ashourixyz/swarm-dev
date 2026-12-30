@@ -194,7 +194,7 @@ func headsBlock(t *testing.T, c headsCase) string {
 	} else {
 		b.WriteString("rc 0\nnamed " + strings.Join(res.Named, " ") + "\n")
 		for _, a := range res.Accepted {
-			b.WriteString("accepted " + a.String() + "\n")
+			b.WriteString("accepted " + a.URL + " " + a.Head + " " + a.Base + " " + a.Merges + "\n")
 		}
 	}
 	lines := strings.Split(strings.TrimSuffix(stderr.String(), "\n"), "\n")

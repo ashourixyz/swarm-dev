@@ -2,6 +2,7 @@ package herdr
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -147,13 +148,13 @@ func TestFileHeldByChild(t *testing.T) {
 func TestFileHeldUnknownForNoFile(t *testing.T) {
 	stub(t, "lsof", `exit 1`)
 	for what, path := range map[string]string{"a missing file": filepath.Join(t.TempDir(), "gone"), "a folder": t.TempDir()} {
-		if held, err := fileHeld(noProc(t), path, runBound); held || err == nil {
-			t.Errorf("fileHeld() on %s = %v, %v; want false and an error", what, held, err)
+		if held, err := fileHeldUnder(context.Background(), noProc(t), path, runBound); held || err == nil {
+			t.Errorf("fileHeldUnder() on %s = %v, %v; want false and an error", what, held, err)
 		}
 	}
 }
 
-// noProc is a /proc folder with no self/fd in it, so fileHeld asks lsof on Linux too.
+// noProc is a /proc folder with no self/fd in it, so fileHeldUnder asks lsof on Linux too.
 func noProc(t *testing.T) string {
 	t.Helper()
 	return filepath.Join(t.TempDir(), "no-proc")
@@ -175,9 +176,9 @@ func TestFileHeldLsofExitRule(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			stub(t, "lsof", c.script)
-			held, err := fileHeld(noProc(t), heldFile(t), runBound)
+			held, err := fileHeldUnder(context.Background(), noProc(t), heldFile(t), runBound)
 			if held != c.held || (err == nil) != c.known {
-				t.Errorf("fileHeld() = %v, %v; want held %v, known %v", held, err, c.held, c.known)
+				t.Errorf("fileHeldUnder() = %v, %v; want held %v, known %v", held, err, c.held, c.known)
 			}
 		})
 	}
@@ -212,19 +213,19 @@ func TestFileHeldProcLinks(t *testing.T) {
 	}
 	fdLink(t, proc, "net", "3", real)
 	fdLink(t, proc, "77", "4", real+".other")
-	if held, err := fileHeld(proc, path, runBound); held || err != nil {
-		t.Errorf("fileHeld() with no pid linking the file = %v, %v; want false, nil", held, err)
+	if held, err := fileHeldUnder(context.Background(), proc, path, runBound); held || err != nil {
+		t.Errorf("fileHeldUnder() with no pid linking the file = %v, %v; want false, nil", held, err)
 	}
 	fdLink(t, proc, "88", "5", real)
-	if held, err := fileHeld(proc, path, runBound); !held || err != nil {
-		t.Errorf("fileHeld() with pid 88 linking the file = %v, %v; want true, nil", held, err)
+	if held, err := fileHeldUnder(context.Background(), proc, path, runBound); !held || err != nil {
+		t.Errorf("fileHeldUnder() with pid 88 linking the file = %v, %v; want true, nil", held, err)
 	}
-	if held, err := fileHeld(proc, path, 0); held || err == nil {
-		t.Errorf("fileHeld() on a spent bound = %v, %v; want false and an error", held, err)
+	if held, err := fileHeldUnder(context.Background(), proc, path, 0); held || err == nil {
+		t.Errorf("fileHeldUnder() on a spent bound = %v, %v; want false and an error", held, err)
 	}
 	t.Chdir(filepath.Dir(path))
-	if held, err := fileHeld(proc, filepath.Base(path), runBound); !held || err != nil {
-		t.Errorf("fileHeld() on the file's relative path = %v, %v; want true, nil", held, err)
+	if held, err := fileHeldUnder(context.Background(), proc, filepath.Base(path), runBound); !held || err != nil {
+		t.Errorf("fileHeldUnder() on the file's relative path = %v, %v; want true, nil", held, err)
 	}
 }
 
@@ -237,8 +238,8 @@ func TestFileHeldLsofArgs(t *testing.T) {
 	}
 	log := filepath.Join(t.TempDir(), "args")
 	stub(t, "lsof", `printf '%s\n' "$*" > "`+log+`"; exit 1`)
-	if held, err := fileHeld(noProc(t), path, runBound); held || err != nil {
-		t.Fatalf("fileHeld() = %v, %v; want false, nil", held, err)
+	if held, err := fileHeldUnder(context.Background(), noProc(t), path, runBound); held || err != nil {
+		t.Fatalf("fileHeldUnder() = %v, %v; want false, nil", held, err)
 	}
 	got, _ := os.ReadFile(log)
 	if want := "-t -w -- " + real + "\n"; string(got) != want {
@@ -250,8 +251,8 @@ func TestFileHeldLsofArgs(t *testing.T) {
 func TestFileHeldLsofPastBound(t *testing.T) {
 	stub(t, "lsof", "exec sleep "+sleepSecs)
 	timed(t, "FileHeld", func() {
-		if held, err := fileHeld(noProc(t), heldFile(t), cutBound); held || err == nil {
-			t.Errorf("fileHeld() past its bound = %v, %v; want false and an error", held, err)
+		if held, err := fileHeldUnder(context.Background(), noProc(t), heldFile(t), cutBound); held || err == nil {
+			t.Errorf("fileHeldUnder() past its bound = %v, %v; want false and an error", held, err)
 		}
 	})
 }

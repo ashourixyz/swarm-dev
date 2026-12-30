@@ -93,8 +93,6 @@ internal/boardpr/publish_test.go	615	-	starts bash; compares the Go to answers r
 internal/boardpr/start_test.go	634	-	starts bash; compares the Go to answers recorded from bash	none	keep	guess	runs real scripts (swarm.sh, hooks, a copy of a bash function); a test of what the command does
 internal/boardpull/keys_test.go	523	-	starts bash; compares the Go to answers recorded from bash	none	keep	guess	runs real scripts (swarm.sh, hooks, a copy of a bash function); a test of what the command does
 internal/boardpull/pull_test.go	607	-	starts bash; compares the Go to answers recorded from bash	none	keep	guess	runs real scripts (swarm.sh, hooks, a copy of a bash function); a test of what the command does
-internal/boardsnap/snapshot_test.go	259	-	compares the Go to answers recorded from bash	none	keep	guess	fails when the Go breaks; the bash it ran against may be gone, the recorded answers stay
-internal/boardsnap/testdata/record.sh	108	-	recorded the answers a Go test holds to, by sourcing bash since deleted	none	delete	guess	change with it: internal/boardsnap/snapshot_test.go
 internal/brief/conduct_merge_test.go	108	-	compares the Go to answers recorded from bash	none	keep	guess	fails when the Go breaks; the bash it ran against may be gone, the recorded answers stay
 internal/brief/conduct_rules_test.go	90	-	compares the Go to answers recorded from bash	none	keep	guess	fails when the Go breaks; the bash it ran against may be gone, the recorded answers stay
 internal/brief/conduct_stop_test.go	93	-	compares the Go to answers recorded from bash	none	keep	guess	fails when the Go breaks; the bash it ran against may be gone, the recorded answers stay

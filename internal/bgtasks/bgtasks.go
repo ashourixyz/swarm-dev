@@ -257,9 +257,6 @@ type Tasks struct {
 	waitCmds map[string]string
 }
 
-// Live is the ids of the tasks no notification has ended, in launch order.
-func (t *Tasks) Live() []string { return slices.Clone(t.order) }
-
 // launch records task id launched at at. A task launched again keeps its place in the order, as a
 // Python dict keeps a key's.
 func (t *Tasks) launch(id string, at int64) {

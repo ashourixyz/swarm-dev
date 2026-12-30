@@ -28,7 +28,7 @@ const (
 // resumeFlag is the resume file's line whose next line is the pane's session.
 const resumeFlag = "--resume"
 
-// Kind is what Report decided.
+// Kind is what Decide decided.
 type Kind int
 
 const (
@@ -36,9 +36,6 @@ const (
 	Nothing Kind = iota
 	// Herdr is a report: the hook runs `herdr pane <Args...>`.
 	Herdr
-	// Shell leaves the event to agent-state.sh's own sh path: a /clear's marker and move, which
-	// read and write files, and release.
-	Shell
 )
 
 // Input is one event as agent-state.sh has it.
@@ -50,43 +47,10 @@ type Input struct {
 	Seq    int64            // the time in nanoseconds, taken before the input was read
 }
 
-// Result is Report's decision, with herdr's args (after `pane`) when Kind is Herdr.
+// Result is Decide's decision, with herdr's args (after `pane`) when Kind is Herdr.
 type Result struct {
 	Kind Kind
 	Args []string
-}
-
-// Report is agent-state.sh's report path, rule for rule. Nothing when its python3 would fail on the
-// input or there is no session_id. Shell for a SessionEnd with reason clear and a SessionStart with
-// source clear, whatever the session: the sh path writes, reads or moves the clearing marker. Nothing
-// for a session that is not the pane's, the line after the first `--resume` line of the resume file.
-// Then Shell for release, and for working, idle and blocked the args
-// `report-agent --source swarm --agent claude --state <s> --seq <seq> --agent-session-id <id> <pane> --`
-// and each line of the resume file. Any other state is Nothing.
-func Report(in Input) Result {
-	v := in.Fields
-	if v.Fails(hookinput.KeySessionID, hookinput.KeyHookEventName, hookinput.KeySource, hookinput.KeyReason) {
-		return Result{Kind: Nothing}
-	}
-	id := hookinput.ShellRead(v.SessionID)
-	event := hookinput.ShellRead(v.HookEventName)
-	if id == "" {
-		return Result{Kind: Nothing}
-	}
-	if event == eventSessionEnd && hookinput.ShellRead(v.Reason) == valueClear ||
-		event == eventSessionStart && hookinput.ShellRead(v.Source) == valueClear {
-		return Result{Kind: Shell}
-	}
-	if id != idlePaneSession(in.Resume) {
-		return Result{Kind: Nothing}
-	}
-	switch in.State {
-	case StateRelease:
-		return Result{Kind: Shell}
-	case StateWorking, StateIdle, StateBlocked:
-		return idleReport(in, id)
-	}
-	return Result{Kind: Nothing}
 }
 
 // idleReport is the report for working, idle and blocked in session id: the args

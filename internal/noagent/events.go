@@ -116,23 +116,6 @@ type Agent struct {
 	Name, ReviewName string
 }
 
-// Line is the agent as no_agent_events prints it: "<slug> <build> <event> <name> <review-name>",
-// build 1, 0 or - (never started) and event - for none.
-func (a Agent) Line() string {
-	build := eventsAll
-	if a.Started {
-		build = "0"
-		if a.Running {
-			build = "1"
-		}
-	}
-	event := a.Event
-	if event == "" {
-		event = eventsAll
-	}
-	return strings.Join([]string{a.Slug, build, event, a.Name, a.ReviewName}, " ")
-}
-
 // eventsAgentScan is Events' state over the log, each map keyed by slug.
 type eventsAgentScan struct {
 	starts  map[string]bool   // the commands whose ok line starts an agent
@@ -253,24 +236,6 @@ type Review struct {
 	OK           bool
 	URL          string
 	Under, Wrote bool
-}
-
-// Line is the review as no_review_events prints it: "<slug> <ok> <url> <under> <wrote>", each flag 1
-// or 0 and url - for none.
-func (r Review) Line() string {
-	url := r.URL
-	if url == "" {
-		url = eventsAll
-	}
-	return strings.Join([]string{r.Slug, eventsFlag(r.OK), url, eventsFlag(r.Under), eventsFlag(r.Wrote)}, " ")
-}
-
-// eventsFlag is awk's 1 or 0 for a flag.
-func eventsFlag(b bool) string {
-	if b {
-		return "1"
-	}
-	return "0"
 }
 
 // eventsReviewState is one slug's state in ReviewEvents' scan.

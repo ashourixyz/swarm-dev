@@ -9,8 +9,6 @@ package sections
 import (
 	"fmt"
 	"io"
-	"maps"
-	"slices"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -70,14 +68,4 @@ func Register(runner, name string, s Section) {
 func Lookup(runner, name string) (Section, bool) {
 	s, ok := table[runner][name]
 	return s, ok
-}
-
-// Runners returns the runners that hold a section, in name order.
-func Runners() []string {
-	return slices.Sorted(maps.Keys(table))
-}
-
-// Of returns a copy of runner's sections, by name.
-func Of(runner string) map[string]Section {
-	return maps.Clone(table[runner])
 }

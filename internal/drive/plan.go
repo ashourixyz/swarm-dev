@@ -31,11 +31,6 @@ const (
 	KindConduct Kind = "conduct"
 )
 
-// Kinds is every kind an action may have.
-func Kinds() []Kind {
-	return []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy, KindStepUp, KindMerge, KindConduct}
-}
-
 // Action is one swarm.sh command for the tick to run. Target is the conductor, epic or story slug
 // it acts on; File is the report to keep (collect) or the note to send (wake); Head and URL are a
 // review's.
@@ -45,7 +40,7 @@ type Action struct {
 	Head, URL    string
 }
 
-// Args are the action's swarm.sh arguments, and nil for a kind not in Kinds, so no other command
+// Args are the action's swarm.sh arguments, and nil for a kind it does not know, so no other command
 // can come out of an action. A merge with no head or no URL is nil too, so no merge runs unpinned.
 // A collect is the close alone: the caller keeps the report in File before it runs it.
 func (a Action) Args() []string {

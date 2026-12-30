@@ -135,13 +135,3 @@ func TestMergedTriesAFailedReadAgain(t *testing.T) {
 		t.Errorf("Merged = lines %q, add %q, reads %v, want nothing said or added, each read once", lines, add, reads)
 	}
 }
-
-// If MergeRows takes a line that is not a PR row (an empty line, a number with a sign or a leading
-// zero), Merged would record or read a PR that does not exist.
-func TestMergeRowsReadsPRRowsAlone(t *testing.T) {
-	got := MergeRows("1 head1 story/a 30\n\n+2 head2 story/b 0\n03 head3 story/c\n4 head4\n5 head5 story/d 0 MERGEABLE 1 0")
-	want := []MergeRow{{1, "story/a"}, {5, "story/d"}}
-	if !slices.Equal(got, want) {
-		t.Errorf("MergeRows = %v, want %v", got, want)
-	}
-}

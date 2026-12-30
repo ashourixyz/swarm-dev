@@ -116,7 +116,7 @@ func TestGhFailuresThatAreNotErr(t *testing.T) {
 // red.
 func TestGraphqlTypesIntsAndBools(t *testing.T) {
 	host := &fakeHost{result: answered(`{"data": {"repository": {"mergeQueue": null}}}`)}
-	repo, err := hostCalls{host}.graphql(context.Background(), "q", strVar("o", "own"), intVar("n", 5), boolVar("b", true), boolVar("f", false))
+	repo, err := hostCalls{host}.graphql(context.Background(), "q", strVar("o", "own"), gqlVar{name: "n", value: "5", typed: true}, gqlVar{name: "b", value: "True", typed: true}, gqlVar{name: "f", value: "False", typed: true})
 	if err != nil || !reflect.DeepEqual(repo, map[string]any{"mergeQueue": nil}) {
 		t.Errorf("graphql = %v, %v; want map[mergeQueue:<nil>], nil", repo, err)
 	}
@@ -168,7 +168,7 @@ func TestGraphqlUnreadableAnswers(t *testing.T) {
 // The Python ci_gate's graphql lets gh's own Err through untouched. If graphql words it over, the caller's
 // TRANSIENT match reads other words: this goes red.
 func TestGraphqlPassesGhsErrOn(t *testing.T) {
-	_, err := hostCalls{&fakeHost{result: failed(1, "HTTP 502: Bad Gateway\n")}}.graphql(context.Background(), "q", intVar("n", 7))
+	_, err := hostCalls{&fakeHost{result: failed(1, "HTTP 502: Bad Gateway\n")}}.graphql(context.Background(), "q", gqlVar{name: "n", value: "7", typed: true})
 	if want := "gh api graphql -F n=7 -f query=q: HTTP 502: Bad Gateway"; err == nil || err.Error() != want || !isErr(err) {
 		t.Errorf("graphql error = %v (an Err: %v); want the Err %q", err, isErr(err), want)
 	}
@@ -224,14 +224,14 @@ func TestTransientMatchesAsPythonDoes(t *testing.T) {
 		"—EOF—":                          true,
 	}
 	for s, want := range cases {
-		if got := Transient(s); got != want {
-			t.Errorf("Transient(%q) = %v, want %v", s, got, want)
+		if got := transient.MatchString(s); got != want {
+			t.Errorf("transient(%q) = %v, want %v", s, got, want)
 		}
 	}
 }
 
 // The wants are what bash's wait_pr took as transient: grep -qiwE "${WAIT_PR_TRANSIENT}", in any case of
-// letters and on any line, where Transient matches in its own case on the whole text. If TransientFold
+// letters and on any line, where transient matches in its own case on the whole text. If TransientFold
 // lost its (?i), "Client.Timeout" and "eof" would end a wait that bash retried; if it lost its (?m), an
 // error whose second line starts with the phrase would too.
 func TestTransientFoldMatchesAsGrepDid(t *testing.T) {
@@ -250,7 +250,7 @@ func TestTransientFoldMatchesAsGrepDid(t *testing.T) {
 			t.Errorf("TransientFold(%q) = %v, want %v", s, got, want)
 		}
 	}
-	if Transient("Client.Timeout exceeded") {
-		t.Errorf(`Transient("Client.Timeout exceeded") = true; Transient keeps its case`)
+	if transient.MatchString("Client.Timeout exceeded") {
+		t.Errorf(`transient.MatchString("Client.Timeout exceeded") = true; transient keeps its case`)
 	}
 }

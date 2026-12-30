@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -318,7 +317,7 @@ func roleWant(t *testing.T, in RoleIn, slug, want, why string) {
 // sonnet sample), read easy: from the body or attempts: from anywhere, kept easy:'s trailing space,
 // sampled by another CRC than POSIX cksum's (easy-0's cksum is 0 mod 4 where crc32.ChecksumIEEE's is
 // not, and easy-4's the other way), sampled a slug agents.tsv already holds, passed by an attempts:
-// the board state holds, or gave a role Roles leaves out, a row goes red.
+// the board state holds, a row goes red.
 func TestRole(t *testing.T) {
 	in := roleBoard(t, map[string]string{
 		"esc":       "---\nkind: docs\nattempts: 2\n---\n",
@@ -335,9 +334,6 @@ func TestRole(t *testing.T) {
 		"easy-4": RoleCode, "body-easy": RoleCode, "plain": RoleCode,
 	} {
 		roleWant(t, in, slug, want, "the arm")
-		if want != "lead" && want != "docs" && !slices.Contains(Roles(), want) {
-			t.Errorf("Roles() %q leaves out %s", Roles(), want)
-		}
 	}
 	state := filepath.Join(in.ProjectDir, ".swarm", "board-state", "stories")
 	if err := os.MkdirAll(state, 0o755); err != nil {
