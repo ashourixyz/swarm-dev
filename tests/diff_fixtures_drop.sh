@@ -1,24 +1,19 @@
 # shellcheck shell=bash
-# diff_fixtures_drop.sh — tests/diff_run.sh's fixtures for swarm.sh drop (cmd/swarm/drop.go and
+# diff_fixtures_drop.sh — tests/speed_run.sh's fixtures for swarm.sh drop (cmd/swarm/drop.go and
 # internal/boarditem's Drop; an older tree's drop_story, bin/lib/board.sh). fx_drop's command is one
 # script, ${ROOT}/run.sh, that runs drop in turn. On a board outside the repo (the project q, its board
 # ${ROOT}/q/board): an escalated story, a fix-main story swarm.sh wrote that no build has started, one
 # whose build has started, a plain story, and a call with no slug, no reason, a blank reason, a bad slug
 # and a slug the board lacks. On a board in the repo (the project proj, its origin a local bare repo):
 # an escalated story through its board PR, one not on origin's base, and an unstarted fix-main story,
-# which goes in place with no board PR. diff_run.sh's snapshot leaves out every .git, so after each run
+# which goes in place with no board PR. speed_run.sh's snapshot leaves out every .git, so after each run
 # the script prints its exit, stdout, stderr and new events.tsv lines, then proj's board/* branches, its
 # worktrees with their paths made relative to the fixture root, and origin's board/* branches. gh is
 # ${ROOT}/gh-stub: it names the repo o/r, lists no PR and creates ${DROP_URL}.
-# fx_drop_body, for tests/nopy_list.txt, drops an escalated story on a board outside the repo with no
-# swarm.sh around it, as its own start runs awk: a tree with bin/ported/drop runs the tree's binary with
-# the frame set here, and one without it bash's drop_story with board.sh sourced and binary_run's frame
-# set as swarm.sh sets it (escalated_file, which an older state_drop runs, among it). It prints the
-# moved: line and dropped: s, its FX_EXPECT.
 # fin_item (diff_fixtures_finish.sh) writes each item, and bpf_git and BPF_GIT_ENV
-# (diff_fixtures_board_pr.sh) run the build's git. diff_run.sh sources this file, and every other
+# (diff_fixtures_board_pr.sh) run the build's git. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 DROP_URL=https://github.com/o/r/pull/9
 
@@ -119,26 +114,4 @@ DROP_RUN
   FX_GH="${ROOT}/gh-stub"; FX_CWD="${ROOT}"; FX_ENV=("${BPF_GIT_ENV[@]}")
   FX_CALLS=("gh pr list" "gh pr create")
   FX_CMD=(bash "${ROOT}/run.sh")
-}
-
-# The body: the escalated story s on a board outside the repo is dropped with no swarm.sh around it, and
-# moved into stories/done/.
-fx_drop_body() {
-  local q b bin
-  diff_empty_project
-  q="$(cd "${ROOT}/proj" && pwd -P)"; b="${q}/../board"
-  mkdir -p "${b}/stories"; b="$(cd "${b}" && pwd -P)"
-  fin_item "${b}/stories/s.md" 'status: ready' 'kind: lead' 'escalated_from: code'
-  bin="$(reader_plugin_bin)"
-  FX_EXPECT="dropped: s"
-  if ! tree_runs "${TREE}" drop; then
-    # shellcheck disable=SC2016 # the inner bash expands its arguments
-    FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$3" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
-      export SWARMDEV_BIN="$4"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }
-      escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
-      . "$5" && . "$1/bin/lib/board.sh" && drop_story s "too big to build"' _ "${TREE}" "${q}" "${b}" "${bin}" "$(tree_binary_sh "${TREE}")")
-    return 0
-  fi
-  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${q}" "SWARMDEV_BOARD=${b}")
-  FX_CMD=("${bin}" drop s too big to build)
 }

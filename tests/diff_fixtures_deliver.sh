@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_deliver.sh — tests/diff_run.sh's body fixture for deliver_prompt (bin/lib/agents.sh),
+# diff_fixtures_deliver.sh — tests/speed_run.sh's body fixture for deliver_prompt (bin/lib/agents.sh),
 # which the binary's _deliver-prompt entry (cmd/swarm/deliver_prompt.go, internal/prompt's Deliver)
 # runs. It sends one brief four times, each to its own pane, and prints each run's exit status and
 # output, its stderr merged in:
@@ -14,10 +14,10 @@
 # either. An older tree runs its own bash deliver_prompt, sourced from bin/lib/agents.sh and
 # its binary.sh, with the stand-ins below and bin/swarm.sh's json
 # line, which a tree whose agent_info read herdr in Python (v0.47.2, the stage's from tag) calls. Once the entry is on
-# main every base has the marker, so that side runs only on the PR that ported it. diff_run.sh
+# main every base has the marker, so that side runs only on the PR that ported it. speed_run.sh
 # sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a
 # fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # DELIVER_DONE: the line the body prints once every send has run.
 DELIVER_DONE="deliver body: done"

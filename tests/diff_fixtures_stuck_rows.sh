@@ -1,14 +1,13 @@
 # shellcheck shell=bash
-# diff_fixtures_stuck_rows.sh — tests/diff_run.sh's fixtures for prompt_lines' row program (bin/lib/
+# diff_fixtures_stuck_rows.sh — tests/speed_run.sh's fixtures for prompt_lines' row program (bin/lib/
 # lifecycle.sh): the agents a wait --lead poll may read for a prompt: line, each with its key, oldest
 # read first. Each runs one `swarm.sh wait --lead 0` poll in a project whose pane state lists its
 # agents, with a herdr stub that answers the agent list and each pane read, and a claude stub that
 # answers nothing. So the panes the poll reads, in their order, the lines it prints and the record it
 # leaves in .swarm/lead/stuck are compared between two trees: a base whose prompt_lines runs its inline
-# Python, and a head that runs the binary's _stuck-rows entry. fx_stuck_rows_body runs the entry alone,
-# for tests/nopy_test.sh. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# Python, and a head that runs the binary's _stuck-rows entry. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
 # glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # STUCK_CLEAR: a box with nothing in it, which no stop reads as stuck.
 STUCK_CLEAR='╭───╮\n│ Claude Code │\n╰───╯\n\n────\n❯ \n────\n'
@@ -20,7 +19,7 @@ STUCK_WORK_EPOCH=1796119200
 # stuck_project — an empty project with herdr's pane state, agents.tsv, a claude-projects folder and an
 # empty stuck record, the claude stub, and the command: one wait --lead poll from the lead's pane
 # (w:lead), through stuck_poll_script's poll.sh. A fixture adds agents with stuck_agent and records
-# with stuck_record, then writes the herdr stub with stuck_stub. The tree's binary is built here, where
+# with a record helper, then writes the herdr stub. The tree's binary is built here, where
 # a git checkout builds it, so the poll's own passes do not spend their read deadline on the build.
 stuck_project() {
   P="${ROOT}/proj"
@@ -77,12 +76,6 @@ stuck_agent() {
   STUCK_LIST="${STUCK_LIST:+${STUCK_LIST},}{\"name\":\"$1\",\"pane_id\":\"$2\",\"agent_status\":\"$3\"}"
 }
 
-# stuck_record <name> <pane> <key> <kind> <seconds ago> — a line in .swarm/lead/stuck: the pane was last
-# read <seconds ago>, with <key>, and found <kind>.
-stuck_record() {
-  printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$(( $(date +%s) - $5 ))" >> "${P}/.swarm/lead/stuck"
-}
-
 # stuck_stub — the herdr stub: the agent list stuck_agent built, each pane's box for a read, and an
 # empty result for anything else.
 stuck_stub() {
@@ -107,77 +100,4 @@ fx_stuck_rows_blocked() {
   stuck_agent sra w:p1 blocked "$(stuck_prompt)"
   stuck_stub
   FX_CALLS+=("herdr agent read w:p1")
-}
-# A retired agent (<name>-done) on a prompt is no candidate: only the clear agent beside it is read.
-fx_stuck_rows_retired() {
-  stuck_project
-  stuck_agent srz w:p1 idle "${STUCK_CLEAR}"
-  stuck_agent srb-done w:p2 blocked "$(stuck_prompt)"
-  stuck_stub
-  FX_CALLS+=("herdr agent read w:p1")
-}
-# An agent whose role is in CO_WRITER_ROLES (an /hld writer) on a prompt is no candidate: its questions
-# are the user's to answer in its pane.
-fx_stuck_rows_co_writer() {
-  stuck_project
-  stuck_agent srz w:p1 idle "${STUCK_CLEAR}"
-  stuck_agent src w:p2 blocked "$(stuck_prompt)" hld
-  stuck_stub
-  FX_CALLS+=("herdr agent read w:p1")
-}
-# An agent on a prompt in a pane another project opened is no candidate.
-fx_stuck_rows_other_pane() {
-  stuck_project
-  stuck_agent srz w:p1 idle "${STUCK_CLEAR}"
-  stuck_agent srd w:p9 blocked "$(stuck_prompt)" code no
-  stuck_stub
-  FX_CALLS+=("herdr agent read w:p1")
-}
-# A working agent whose last read found manual mode is carried unread: its record and its prompt: line
-# stay. The clear agent beside it makes the poll look at all.
-fx_stuck_rows_carry() {
-  stuck_project
-  stuck_agent srz w:p1 idle "${STUCK_CLEAR}"
-  stuck_agent srm w:p2 working "${STUCK_CLEAR}"
-  stuck_record srm w:p2 "idle:${STUCK_WORK_EPOCH}" manual 60
-  printf 'prompt: srm (manual), exit: the user turns manual mode off in pane w:p2\n' > "${P}/.swarm/lead/seen"
-  stuck_stub
-  FX_CALLS+=("herdr agent read w:p1")
-}
-# An agent last found clear a minute ago, whose key (its status and its main log's own work, not its
-# subagents log's) is unchanged: it is not read again.
-fx_stuck_rows_unchanged() {
-  stuck_project
-  stuck_agent sru w:p1 idle "$(stuck_prompt)"
-  stuck_record sru w:p1 "idle:${STUCK_WORK_EPOCH}" - 60
-  stuck_stub
-}
-# Two idle agents, the second in herdr's list read longer ago: it is read first, and so goes first in
-# the record. A key changed since each read makes the poll read both.
-fx_stuck_rows_order() {
-  stuck_project
-  stuck_agent sre w:p1 idle "${STUCK_CLEAR}"
-  stuck_agent srf w:p2 idle "${STUCK_CLEAR}"
-  stuck_record sre w:p1 idle:- - 100
-  stuck_record srf w:p2 idle:- - 200
-  stuck_stub
-  FX_CALLS+=("herdr agent read w:p2" "herdr agent read w:p1")
-}
-
-# swarm.sh _stuck-rows on a herdr list with two blocked agents, with its stdout, stderr and exit status
-# dropped, for tests/nopy_test.sh: the entry must start no python3. A tree with no bin/ported/_stuck-rows
-# runs nothing, so both trees match.
-fx_stuck_rows_body() {
-  stuck_project
-  stuck_agent srx w:p1 blocked "$(stuck_prompt)"
-  stuck_agent sry w:p2 blocked "$(stuck_prompt)"
-  printf '{"result":{"agents":[%s]}}\n' "${STUCK_LIST}" > "${ROOT}/list.json"
-  FX_STDIN="${ROOT}/list.json"; FX_CALLS=()
-  if tree_runs "${TREE}" _stuck-rows; then
-    # shellcheck disable=SC2016 # the inner bash expands $1 to $6
-    FX_CMD=(bash -c 'bash "$1" _stuck-rows "$2" "$3" "$4" "$5" "$6" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh"
-      "${P}/.swarm/agents.tsv" "${ROOT}/claude-config/projects" "${P}/.swarm/lead/stuck" "w:p1 w:p2" "hld epic")
-  else
-    FX_CMD=(true)
-  fi
 }

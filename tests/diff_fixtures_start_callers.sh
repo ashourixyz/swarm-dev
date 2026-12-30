@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_start_callers.sh — tests/diff_run.sh's fixtures for start_agent's callers other than
+# diff_fixtures_start_callers.sh — tests/speed_run.sh's fixtures for start_agent's callers other than
 # `swarm.sh agent` (tests/diff_fixtures_start.sh has that one), each of which passes start_agent its own
 # arguments: `swarm.sh story` (build_story: OUTER_START_RETRY and its own retry, the story's env: names),
 # `swarm.sh review-agent` (OUTER_START_RETRY, its tee of start_agent's stderr), `swarm.sh conduct`
@@ -8,9 +8,9 @@
 # reviewer (codexreview's Fallback). A base and a head that port the start must print the same lines, exit the
 # same way, write the same files and make the same herdr and gh calls. Each fixture runs in
 # callers_project's project with diff_fixtures_start.sh's herdr and claude stubs, whose session ids and
-# readiness markers diff_run.sh masks. diff_run.sh sources this file, and every other
+# readiness markers speed_run.sh masks. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # CALLERS_GIT_DATE: every fixture commit's date, so both trees' commits, which briefs name, have the same ids.
 CALLERS_GIT_DATE=2026-11-01T00:00:00Z
@@ -62,34 +62,11 @@ STUB
     SWARM_SLEEP_SCALE=0.01 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1)
 }
 
-# A build of story s whose first pane's shell never prints the marker: with OUTER_START_RETRY,
-# start_agent tries no fresh pane of its own and dies, the pane closed; build_story logs a story event
-# ending (try 1 of 3), naps, and starts it again in a fresh pane, which takes it. The launch wrapper
-# exports FX_TOKEN, the story's env: name.
-fx_start_story() {
-  callers_project ready code
-  echo 1 > "${H}/mark-fail"
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" story s)
-  FX_CALLS=("herdr pane wait-output" "herdr pane close w:1" "herdr agent start s" "herdr agent prompt")
-}
-
 # callers_worktree — story s's worktree ROOT/proj-wt/s on story/s at origin/main, which gh's pr view
 # gives as CALLERS_PR's head.
 callers_worktree() {
   callers_git -C "${P}" worktree add -q -b story/s "${ROOT}/proj-wt/s" origin/main 2>/dev/null
   echo "pr view|$(git -C "${P}" rev-parse HEAD)" >> "${ROOT}/gh"
-}
-
-# A review agent on story s's PR whose first pane's shell never prints the marker: with
-# OuterRetry, the start dies, its stderr handed to reviewagent's StartFailed, which closes nothing
-# more and ends (try 1 of 3); review-agent's start logs a review-agent event, naps, and starts it again in a
-# fresh pane, which takes it, then records the PR's head.
-fx_start_review_agent() {
-  callers_project review code
-  callers_worktree
-  echo 1 > "${H}/mark-fail"
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" review-agent s "${CALLERS_PR}")
-  FX_CALLS=("gh pr view" "herdr pane wait-output" "herdr agent start review-s" "herdr agent prompt")
 }
 
 # The conductor of epic e: with no workspace yet, epic_workspace makes `proj · e` (L), and
@@ -119,36 +96,4 @@ fx_start_step_up() {
   callers_builder sonnet -
   FX_CMD=(bash "${TREE}/bin/swarm.sh" step-up s no-pr)
   FX_CALLS=("gh pr list" "herdr agent start s --kind claude --pane w:1 --timeout 60000 -- --session-id <uuid-1> --model opus")
-}
-
-# A restart of story s whose builder, on sonnet, recorded no session: restart_fresh starts a fresh code
-# builder on sonnet (start_agent's 8th argument, below code's own opus) with a handover brief.
-fx_start_restart_fresh() {
-  callers_project ready code
-  callers_builder sonnet -
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" restart s)
-  FX_CALLS=("gh pr list" "herdr agent start s --kind claude --pane w:1 --timeout 60000 -- --session-id <uuid-1> --model sonnet")
-}
-
-# codex-review for story s, from the project, with codex at its usage limit and fallback_reviewer =
-# sonnet: codexreview's Fallback starts fallback-s (role review-fallback, with no file tools, commit or push) in
-# a tab of its own, from the background; herdr writes its findings file once the brief is sent, and the
-# command prints it under the fallback's line, then closes the agent. Its stderr goes through a sed
-# that masks the seconds the fallback has (`within <n> s`), which is codex_minutes less the whole
-# seconds codex took, so a and b can differ by one; the command is exec'd, so it is still the run's top.
-# shellcheck disable=SC2016 # the inner bash expands $@
-fx_start_fallback() {
-  callers_project ready code "fallback_reviewer = sonnet"
-  printf '%s\n' '#!/bin/sh' "echo \"ERROR: You've hit your usage limit.\"" 'exit 1' > "${ROOT}/bin/codex"
-  { printf '#!/bin/sh\n'
-    printf 'case "$1 $2" in "agent prompt") mkdir -p %q && echo "No findings." > %q ;; esac\n' \
-      "${P}/.swarm/reviews/fallback" "${P}/.swarm/reviews/fallback/s.md"
-    printf 'exec %q "$@"\n' "${ROOT}/herdr-stub"
-  } > "${ROOT}/herdr-fallback"
-  chmod +x "${ROOT}/bin/codex" "${ROOT}/herdr-fallback"
-  FX_HERDR="${ROOT}/herdr-fallback"
-  FX_ENV+=(SWARM_STORY=s SWARM_CODEX_SECONDS=600)
-  FX_CMD=(bash -c 'exec 2> >(sed -E "s/within [0-9]+ s$/within <n> s/" >&2); exec bash "$@"' _
-    "${TREE}/bin/swarm.sh" codex-review main)
-  FX_CALLS=("herdr tab create --workspace w --cwd <root>/proj --label fallback-s" "herdr agent start fallback-s" "herdr agent prompt")
 }

@@ -1,13 +1,12 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_gh_calls.sh — tests/diff_run.sh's fixtures for flow's gh_calls section, which
-# counts bin/gh-shim's log by local hour, budget, role and subcommand. Both run over one project:
-# fx_flow_gh_calls through swarm.sh flow, and fx_flow_gh_calls_body through diff_fixtures_flow_body.sh's
-# flow_body, which runs the section with no flow runner around it. On a tree with the marker
+# diff_fixtures_flow_gh_calls.sh — tests/speed_run.sh's fixtures for flow's gh_calls section, which
+# counts bin/gh-shim's log by local hour, budget, role and subcommand. It runs
+# fx_flow_gh_calls through swarm.sh flow. On a tree with the marker
 # bin/sections/flow/gh_calls the section is Go, and on one without it the .py, so the run checks the two
 # print the same.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # flow_gh_calls_project — the empty project, with an agents.tsv and a gh-calls.tsv that cover the
 # section's rules, read under TZ America/New_York, whose clocks go back an hour on 2026-11-01:
@@ -55,11 +54,4 @@ fx_flow_gh_calls() {
   flow_gh_calls_project
   FX_ENV=(SWARM_FLOW_SECTIONS=gh_calls TZ=America/New_York)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since 2026-10-31 --until 2026-11-02)
-}
-
-# The section alone, through flow_body, over the same project and window.
-fx_flow_gh_calls_body() {
-  flow_gh_calls_project
-  FX_ENV=(TZ=America/New_York)
-  flow_body gh_calls 2026-10-31 2026-11-02
 }

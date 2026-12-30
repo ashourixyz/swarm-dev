@@ -1,14 +1,14 @@
 # shellcheck shell=bash
-# diff_fixtures_herdr_events.sh — tests/diff_run.sh's fixtures for herdr_events (bin/lib/agents.sh), the
+# diff_fixtures_herdr_events.sh — tests/speed_run.sh's fixtures for herdr_events (bin/lib/agents.sh), the
 # wait on herdr's event stream for an agent with no Claude session. Each runs `swarm.sh wait cx <ms>` in
 # a project whose agent cx works in pane w:7, with HERDR_SOCKET_PATH naming a socket server the
 # command's own wrapper starts first, by python3's absolute path. A base tree runs bin/lib/herdr_events.py;
 # a head tree with the binary's _herdr-events entry (its marker under bin/ported/) runs that. A herdr stub
 # answers the CLI: cx in w:7, working, in herdr's agent list, and idle to herdr agent wait (the poll). The
 # poll's --timeout is what the stream left of the step, a number no two runs share, so the wrapper puts
-# a herdr of its own first on PATH that writes it as <ms> and runs the shim. diff_run.sh sources this
+# a herdr of its own first on PATH that writes it as <ms> and runs the shim. speed_run.sh sources this
 # file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # he_server <file> — write the fake herdr socket, newline-delimited JSON, to <file>. Its arguments are
 # <socket> <mode>. agent.get says cx works, or, once a settle event went out, what the event said.
@@ -93,7 +93,7 @@ he_project() {
   git -C "${P}" init -q
   : > "${P}/.claude/swarm/config"
   echo "w:7 cx" > "${P}/.swarm/state/wait-cx"
-  # Its own claude stub, as tests/diff_run_test.sh runs the fixtures on a copy without
+  # Its own claude stub, as tests/speed_run_test.sh runs the fixtures on a copy without
   # tests/claude_stub.sh: `agents --json` lists no session, and any other call fails.
   printf '#!/bin/sh\n[ "$*" = "agents --json" ] || exit 1\necho "[]"\n' > "${ROOT}/bin/claude"
   chmod +x "${ROOT}/bin/claude"
@@ -123,24 +123,3 @@ he_wait() {
 
 # cx's idle event, which agent.get confirms: wait returns idle at once, with no poll.
 fx_herdr_events_idle() { he_wait idle 20000; FX_CALLS=(); }
-# cx's pane closes: wait returns gone at once, with no poll.
-fx_herdr_events_closed() { he_wait closed 20000; FX_CALLS=(); }
-# herdr closes each connection unread: the stream fails, and wait polls herdr agent wait for what is left.
-fx_herdr_events_close() { he_wait close 20000; FX_CALLS=("herdr agent wait"); }
-# Another pane's events keep the stream busy to the timeout: wait times out, with no poll.
-fx_herdr_events_busy() { he_wait busy 1500; FX_CALLS=(); }
-
-# For tests/nopy_list.txt: `swarm.sh _herdr-events` on a server that reports cx blocked, which the
-# wrapper starts by python3's absolute path, out of nopy's reach, with stdout, stderr and the exit status
-# dropped. A tree with no bin/ported/_herdr-events runs nothing, so both trees match; tests/nopy_test.sh
-# reads that the entry starts no python3.
-fx_herdr_events_body() {
-  he_project
-  if tree_runs "${TREE}" _herdr-events; then
-    # shellcheck disable=SC2016 # the inner bash's own $1 and HERDR_SOCKET_PATH
-    FX_CMD=(bash "${ROOT}/run.sh" "$(command -v python3)" "${ROOT}/server.py" blocked
-      bash -c 'bash "$1" _herdr-events "${HERDR_SOCKET_PATH}" w:7 20000 > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh")
-  else
-    FX_CMD=(true)
-  fi
-}

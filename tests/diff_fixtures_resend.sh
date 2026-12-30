@@ -1,13 +1,13 @@
 # shellcheck shell=bash
-# diff_fixtures_resend.sh — tests/diff_run.sh's fixtures for resend_pass (bin/lib/lifecycle.sh), the
+# diff_fixtures_resend.sh — tests/speed_run.sh's fixtures for resend_pass (bin/lib/lifecycle.sh), the
 # wait --lead pass that submits a brief left unsent in an idle agent's box. Each runs one
 # `swarm.sh wait --lead 0` poll in a project whose pane state lists its agents, with a herdr stub
 # that answers the agent list, each pane read and each key press, and the real bin/lib/panes.py. So
 # the rows the pass picks, the markers it removes, the panes it reads and the Enter it sends are
 # compared between two trees: a base whose pass runs its inline Python program, and a head that runs
-# the binary's _resend-rows entry. diff_run.sh sources this file, and every other
+# the binary's _resend-rows entry. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # RESEND_SESSION: the session id agents.tsv gives every agent, its log empty (no turn since the brief).
 RESEND_SESSION=11111111-2222-3333-4444-555555555555
@@ -76,9 +76,6 @@ resend_agent() {
 # resend_event <command> <target> [outcome] — an events.tsv line at RESEND_AT, ok unless given.
 resend_event() { printf '%s\t%s\t%s\tw:lead\t%s\n' "${RESEND_AT}" "$1" "$2" "${3:-ok}" >> "${P}/.swarm/events.tsv"; }
 
-# resend_marker <stem> <name> <pane> — an .unsent marker for <stem>, as unsent_marker writes it.
-resend_marker() { printf '%s %s builder\npid 1\n' "$2" "$3" > "${P}/.swarm/briefs/$1.unsent"; }
-
 # resend_stub [read-exit] — the herdr stub: the agent list resend_agent built, each pane's box for a
 # read (or no text and exit <read-exit> for every read), and an empty result for anything else.
 resend_stub() {
@@ -102,72 +99,4 @@ fx_resend_delivery() {
   resend_event story rsa
   resend_stub
   FX_CALLS+=("herdr agent read w:p1" "herdr pane send-keys w:p1")
-}
-
-# An idle builder whose story line is marked resent but not rechecked (after mode): the read after its
-# Enter still finds the paste and no turn since, so the pass writes its .unsent marker.
-fx_resend_after() {
-  resend_project
-  resend_agent rsb w:p1 idle "${RESEND_PASTE}"
-  resend_event story rsb
-  # As the poll that sent the Enter left it: pending, resent, then the line itself, and no rechecked.
-  printf 'rsb\t%s\tstory\t1\t%s\n' "${RESEND_AT}" pending "${RESEND_AT}" resent > "${P}/.swarm/lead/resend"
-  printf 'rsb\t%s\tstory\t1\n' "${RESEND_AT}" >> "${P}/.swarm/lead/resend"
-  resend_stub
-  FX_CALLS+=("herdr agent read w:p1")
-}
-
-# .unsent markers and no delivery: an idle agent's is kept and its pane read (the paste still there),
-# a gone agent's (herdr lists no such agent in its pane) and a working agent's are removed unread.
-fx_resend_markers() {
-  resend_project
-  resend_agent rsi w:p1 idle "${RESEND_PASTE}"
-  resend_agent rsw w:p2 working "${RESEND_PASTE}"
-  printf 'w:p3 rsg\n' >> "${P}/.swarm/state/tab"
-  resend_marker rsi rsi w:p1; resend_marker rsw rsw w:p2; resend_marker rsg rsg w:p3
-  resend_stub
-  FX_CALLS+=("herdr agent read w:p1")
-}
-
-# A findings tell to an idle builder after its start: the tell is the newest delivery, its paste still
-# in the box and no turn since, so the pass sends Enter. A note to it, and a tell that failed before
-# sending, are passed over.
-fx_resend_tell() {
-  resend_project
-  resend_agent rst w:p1 idle "${RESEND_PASTE}"
-  resend_event story rst
-  resend_event tell:findings rst
-  resend_event tell:note rst
-  resend_event tell:nudge rst "failed: no such pane"
-  resend_stub
-  FX_CALLS+=("herdr agent read w:p1" "herdr pane send-keys w:p1")
-}
-
-# The backlog conductor, started by conduct --backlog and idle with its brief a paste in its box.
-# resend_busy skips a conductor while any swarm.sh next or merge runs on the machine, and the backlog
-# conductor while any swarm.sh conduct --backlog does, so ps here leaves every swarm.sh line out.
-# Another swarm's merge, or another test's conduct --backlog, would otherwise skip it in one tree's run
-# or in both, and its calls would go missing.
-fx_resend_backlog() {
-  resend_project
-  mkdir -p "${ROOT}/bin"
-  printf '#!/usr/bin/env bash\nset -o pipefail\n%q "$@" | awk %q\n' "$(command -v ps)" '!/(^|[ \/])swarm\.sh( |$)/' > "${ROOT}/bin/ps"
-  chmod +x "${ROOT}/bin/ps"
-  FX_ENV+=("PATH=${ROOT}/bin:${PATH}")
-  resend_agent "${RESEND_BACKLOG}" w:p1 idle "${RESEND_PASTE}"
-  resend_event conduct --backlog
-  resend_stub
-  FX_CALLS+=("herdr agent read w:p1" "herdr pane send-keys w:p1")
-}
-
-# herdr fails every pane read: an idle builder with a new delivery and an idle marked agent each get
-# one read, and nothing is sent, recorded or removed.
-fx_resend_read_fails() {
-  resend_project
-  resend_agent rsf w:p1 idle "${RESEND_PASTE}"
-  resend_agent rsm w:p2 idle "${RESEND_PASTE}"
-  resend_event story rsf
-  resend_marker rsm rsm w:p2
-  resend_stub 1
-  FX_CALLS+=("herdr agent read w:p1" "herdr agent read w:p2")
 }

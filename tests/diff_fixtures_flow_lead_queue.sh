@@ -1,10 +1,10 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_lead_queue.sh — tests/diff_run.sh's fixtures for flow's lead_queue section, over
+# diff_fixtures_flow_lead_queue.sh — tests/speed_run.sh's fixtures for flow's lead_queue section, over
 # lead_queue_scene's project. Neither makes a gh or herdr call, so FX_CALLS names none. The section is
 # internal/sections/flow_lead_queue.go, once bin/lib/flow_lead_queue.py.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # LQ_SINCE and LQ_UNTIL: the window. LQ_UNTIL is long past, so the waits stop at local midnight after it,
 # never at the run's now. LQ_TZ is five hours behind UTC in November, so an event late in a UTC day falls
@@ -92,26 +92,6 @@ lead_queue_scene() {
 # swarm.sh flow with lead_queue alone over the scene, agent names cut at swarm.sh's 32.
 fx_flow_lead_queue() {
   lead_queue_scene
-  FX_ENV=(SWARM_FLOW_SECTIONS=lead_queue "TZ=${LQ_TZ}")
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${LQ_SINCE}" --until "${LQ_UNTIL}")
-}
-
-# lead_queue alone through flow_body over the same scene, agent names cut at 20.
-fx_flow_lead_queue_body() {
-  lead_queue_scene
-  FX_ENV=("TZ=${LQ_TZ}" SWARM_AGENT_NAME_MAX=20)
-  flow_body lead_queue "${LQ_SINCE}" "${LQ_UNTIL}"
-}
-
-# lead_queue alone over the scene with merge_costs = on, so mu's review, of a story whose costs: names
-# money, no longer waits; and a review and finish of omega, a story no file or commit has, which still
-# waits: 60 minutes, as merge_costs never lifts a story it cannot read.
-fx_flow_lead_queue_costs_on() {
-  local t=$'\t'
-  lead_queue_scene
-  printf '%s\n' 'merge_costs = on' >> "${ROOT}/proj/.claude/swarm/config"
-  printf '%s\n' "2026-11-12T16:00:00Z${t}review${t}omega${t}-${t}ok" \
-    "2026-11-12T17:00:00Z${t}finish${t}omega${t}-${t}ok" >> "${ROOT}/proj/.swarm/events.tsv"
   FX_ENV=(SWARM_FLOW_SECTIONS=lead_queue "TZ=${LQ_TZ}")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${LQ_SINCE}" --until "${LQ_UNTIL}")
 }

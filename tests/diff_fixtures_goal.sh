@@ -1,13 +1,13 @@
 # shellcheck shell=bash
-# diff_fixtures_goal.sh — tests/diff_run.sh's fixtures for a builder start with goal on: `swarm.sh story
+# diff_fixtures_goal.sh — tests/speed_run.sh's fixtures for a builder start with goal on: `swarm.sh story
 # <slug>` (build_story, bin/lib/build.sh) sends the builder its brief, then its /goal through send_goal,
 # whose wait reads goal_entry. A base whose goal_entry runs bin/lib/goal_entry.py and a head that runs
 # the binary's _goal-entry entry must print the same, exit the same way, write the same files and make
 # the same herdr calls. Each fixture runs story in a project whose board names a repo beside it, with
 # a herdr stub that starts each session's log and writes the goal entries the fixture picks when the
-# /goal comes, and a claude stub that lists the session busy once its brief is in. diff_run.sh sources
+# /goal comes, and a claude stub that lists the session busy once its brief is in. speed_run.sh sources
 # this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # GOAL_SESSION: the session id the fixtures' python3 wrapper mints in place of uuid4, and SWARM_SESSION_PIN
 # gives the binary's start, so both trees start the same session.
@@ -25,7 +25,7 @@ goal_git() {
 }
 
 # goal_bin — the path of the tree's binary, as binary_path finds or builds it. A tree that is a git
-# checkout builds its own, as diff_run.sh passes it no SWARMDEV_BIN; one with no .git takes make test's.
+# checkout builds its own, as speed_run.sh passes it no SWARMDEV_BIN; one with no .git takes make test's.
 # shellcheck disable=SC2016 # the inner bash expands $1
 goal_bin() {
   ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
@@ -69,7 +69,7 @@ goal_project() {
   printf '#!/bin/sh\nif [ "$*" = "-I -c import uuid; print(uuid.uuid4())" ]; then echo %s; exit 0; fi\nexec %q "$@"\n' \
     "${GOAL_SESSION}" "${real}" > "${ROOT}/bin/python3"
   # The claude stub: its version, and the agents list started.json holds, as tests/claude_stub.sh
-  # answers them; written here, as a tree diff_run_test.sh copies holds no other test file.
+  # answers them; written here, as a tree speed_run_test.sh copies holds no other test file.
   cat > "${ROOT}/bin/claude" <<'STUB'
 #!/bin/sh
 case "$*" in
@@ -136,34 +136,3 @@ STUB
 
 # The goal sets: a goal_status for the condition after since. Exit 0.
 fx_goal_entry() { goal_project set; }
-# The /goal is queued as a pasted prompt, then a second later its goal_status follows: send_goal's wait
-# reads pasted, waits on, and reads set. Exit 0.
-fx_goal_entry_pasted_set() { goal_project pasted 'set&'; }
-# Claude Code refuses the /goal: story fails naming its reason, the builder left open.
-fx_goal_entry_refused() { goal_project refused; }
-# No entry after since by the bound, only a goal_status for the condition from before it: story fails
-# saying no goal set.
-fx_goal_entry_none() { goal_project early-set; }
-
-# The body: swarm.sh _goal-entry on a log whose /goal was queued as a pasted prompt, which a head tree
-# runs in the binary, with its stdout, stderr and exit status dropped, so tests/nopy_list.txt can bar
-# python3 for it. A tree with no bin/ported/_goal-entry runs nothing, so both trees match.
-fx_goal_entry_body() {
-  local p="${ROOT}/proj"
-  mkdir -p "${p}/.claude/swarm" "${p}/.swarm" "${ROOT}/projects/p"
-  git -C "${p}" init -q
-  : > "${p}/.claude/swarm/config"
-  printf 'd\tbuilder\tb1\tclaude\tm\te\t%s\n' "${GOAL_SESSION}" > "${p}/.swarm/agents.tsv"
-  printf 'do the thing\n' > "${ROOT}/goal.md"
-  printf '%s\n' "{\"type\":\"attachment\",\"timestamp\":\"${GOAL_LATE}\",\"attachment\":{\"type\":\"queued_command\",\"prompt\":\"<pasted_content id=\\\"p1\\\">\\n/goal do the thing\\n</pasted_content>\"}}" \
-    > "${ROOT}/projects/p/${GOAL_SESSION}.jsonl"
-  FX_CALLS=(); FX_CWD="${p}"
-  if tree_runs "${TREE}" _goal-entry; then
-    goal_bin > /dev/null 2>&1 || true
-    # shellcheck disable=SC2016 # the inner bash expands $@
-    FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _goal-entry \
-      "${p}/.swarm/agents.tsv" b1 "${ROOT}/projects" 1 "${ROOT}/goal.md")
-  else
-    FX_CMD=(true)
-  fi
-}

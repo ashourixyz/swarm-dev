@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_large_board.sh — tests/diff_run.sh's fixtures for status --all and next on a board of
+# diff_fixtures_large_board.sh — tests/speed_run.sh's fixtures for status --all and next on a board of
 # 150 stories across 10 epics, most of them blocked. diff_fixtures_graph.sh's board has 26 stories, so a
 # reader that starts one process per story adds 27 starts there, under the speed run's start-count floor
 # of 50; here it adds 151, past both that floor and its 15% margin, and tests/speed_list.txt times both
@@ -7,9 +7,9 @@
 # --all costs far more per story than one start. The board is no larger, as each story costs the speed
 # job's runs time.
 # The project has no origin and runs outside herdr, so no fixture makes a gh or herdr call: FX_CALLS
-# names none. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
+# names none. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 LARGE_BOARD_EPICS=10
 LARGE_BOARD_STORIES_PER_EPIC=15

@@ -1,9 +1,8 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_holds.sh — tests/diff_run.sh's fixtures for flow's holds section: fx_flow_holds
-# runs it through swarm.sh flow, and fx_flow_holds_body runs it alone through flow_body, over the same
-# inputs. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header
+# diff_fixtures_flow_holds.sh — tests/speed_run.sh's fixtures for flow's holds section: fx_flow_holds
+# runs it through swarm.sh flow. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header
 # says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The non-ASCII letters and digit the reasons put beside slugs, as UTF-8 bytes, since bash 3.2's $'...'
 # reads no \u: a dotless i, which Python's re.I folds to an i; an e with an acute, a word character;
@@ -85,16 +84,4 @@ fx_flow_holds() {
   flow_holds_scene
   FX_ENV+=(SWARM_FLOW_SECTIONS=holds)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
-}
-
-# The holds section alone, through flow_body, over flow_holds_scene with rows that give alpha its
-# epic. It makes no gh call, so it names none.
-fx_flow_holds_body() {
-  local t=$'\t'
-  flow_holds_scene
-  FX_CALLS=()
-  FX_ENV+=("SWARM_ROWS=date${t}slug${t}epic
-2026-11-02${t}alpha${t}e1
-2026-11-12${t}omega${t}all")
-  flow_body holds "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}"
 }

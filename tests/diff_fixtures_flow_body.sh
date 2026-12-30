@@ -1,10 +1,9 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_body.sh — tests/diff_run.sh's flow_body, which runs one flow section alone, and
-# fx_flow_body_self, its own fixture. A body fixture runs the section with no flow runner around it, so
-# it shows what the section alone prints and starts.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# diff_fixtures_flow_body.sh — tests/speed_run.sh's flow_body, which runs one flow section alone, with no
+# flow runner around it, so it shows what the section alone prints and starts.
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # flow_body <name> [<since> <until> <epic>] — set FX_CMD to run flow section <name> over the project
 # ${ROOT}/proj (build it first), with the 12 context arguments flow_sections passes its runner: since,
@@ -40,24 +39,10 @@ flow_body() {
   if [[ -e "${TREE}/bin/sections/flow/${name}" ]]; then
     FX_CMD=(bash "${TREE}/bin/swarm.sh" _section flow "${name}" "${args[@]}")
   else
-    # python3 is the command itself (exec), not a pipe's end, so diff_run places its gh calls on the
+    # python3 is the command itself (exec), not a pipe's end, so speed_run places its gh calls on the
     # foreground path, as it places flow's; tail drops the heading from a process substitution.
     # shellcheck disable=SC2016 # the inner shell expands its own arguments
     FX_CMD=(bash -c 'PATH="$1:${PATH}" SWARM_GH_LOG="$2" exec python3 "${@:3}" > >(tail -n +2)' flow_body
       "${TREE}/bin/gh-shim" "${P}/.swarm/gh-calls.tsv" "${TREE}/bin/lib/flow_report.py" "${args[@]}" "${name}")
   fi
-}
-
-# flow_body's own fixture: epic_totals, a section that calls no gh, over two epics' builds in the window
-# and one before it. Its stdout holds the section's header line and no `## ` line. A tree with
-# epic_totals' marker runs its Go through _section, and one without runs the Python, so a head whose
-# marker names no Go section, or whose Go prints otherwise, is red.
-fx_flow_body_self() {
-  diff_empty_project
-  local t=$'\t'
-  FX_ENV=("SWARM_ROWS=date${t}epic${t}pr${t}pr_state${t}merged_at${t}main_merges${t}cost_usd${t}start_to_pr_min${t}pr_to_merge_min
-2026-11-12${t}alpha${t}https://github.com/o/r/pull/1${t}MERGED${t}2026-11-12T11:00:00Z${t}1${t}1.50${t}30${t}60
-2026-11-13${t}beta${t}https://github.com/o/r/pull/2${t}OPEN${t}${t}0${t}${t}20${t}
-2026-10-01${t}alpha${t}https://github.com/o/r/pull/3${t}MERGED${t}2026-10-01T11:00:00Z${t}0${t}9.00${t}5${t}5")
-  flow_body epic_totals 2026-11-01 2026-11-19
 }

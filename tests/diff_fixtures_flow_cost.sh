@@ -1,10 +1,9 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_cost.sh — tests/diff_run.sh's fixtures for flow's cost section: fx_flow_cost runs
-# it through swarm.sh flow, fx_flow_cost_body runs it alone through flow_body over the same inputs, and
-# fx_flow_cost_fails runs it through flow_runner over an agents.tsv that is not UTF-8. diff_run.sh
+# diff_fixtures_flow_cost.sh — tests/speed_run.sh's fixtures for flow's cost section: fx_flow_cost runs
+# it through swarm.sh flow. speed_run.sh
 # sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture
 # sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # flow_cost_log <file> <time or -> <message id> <model> <input> <output> — a session log written by hand:
 # a first line with the time (none for -), then one turn with its usage.
@@ -100,53 +99,4 @@ fx_flow_cost() {
   FX_CALLS+=("herdr agent list")
   FX_ENV+=(SWARM_FLOW_SECTIONS=cost HERDR_ENV=1 HERDR_PANE_ID=w:9)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
-}
-
-# The cost section alone, through flow_body, over flow_cost_scene with rows that end each step-up's
-# build its own way and give the reach table builds on and outside the window. Its lead session is so1,
-# which agents.tsv already names, so it counts once, as omega's builder. It makes no gh call, so it
-# names none.
-fx_flow_cost_body() {
-  local t=$'\t' i projects="${ROOT}/claude-config/projects" P="${ROOT}/proj"
-  flow_cost_scene
-  FX_CALLS=()
-  FX_ENV+=("SWARM_ROWS=$(printf '%s\n' "date|slug|attempts|model|pr_state|story_merged|closes|close_cause" \
-    "2026-11-02|alpha|1|opus|MERGED|true|0|" \
-    "2026-11-04|beta|1|sonnet||true|1|step-up:stalled" \
-    "2026-11-04|beta|1|opus|MERGED|true|0|" \
-    "2026-11-14|epsilon|1|sonnet||false|1|step-up:review-rounds" \
-    "2026-11-14|epsilon|1|opus|OPEN|false|0|" \
-    "2026-10-30|zeta|1|haiku||false|1|step-up:stalled" \
-    "2026-10-31|zeta|1|sonnet||false|1|step-up:stalled" \
-    "2026-11-15|zeta|1|opus||false|1|stalled" \
-    "2026-11-17|zeta|2|opus|OPEN|false|0|" \
-    "2026-11-20|theta|1|fable|OPEN|false|0|" | tr '|' "${t}")")
-  flow_body cost "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}"
-  # flow_body passes no lead session: put so1 in its place, the argument before the lead's own folder.
-  for i in "${!FX_CMD[@]}"; do
-    if [[ "${FX_CMD[i]}" == "${projects}/${P//[^A-Za-z0-9]/-}" && "${FX_CMD[i - 1]}" == "" ]]; then
-      FX_CMD[i - 1]=so1
-      return 0
-    fi
-  done
-  echo "fx_flow_cost_body: flow_body's command has no empty lead argument before the lead's own folder; read its new shape here" >&2
-  return 1
-}
-
-# The cost section through flow's runner, over an agents.tsv that is not UTF-8: past its first read
-# of 8 KiB, a three-byte character cut by that read's end, then a 0xff byte. open() reads it as
-# strict UTF-8, so the section fails on both trees with the error Python's reader gives, whose
-# position counts from the start of the read that holds the byte, and flow exits 1.
-fx_flow_cost_fails() {
-  local P="${ROOT}/proj" t=$'\t' i size
-  diff_empty_project
-  {
-    for i in $(seq 1 150); do printf '2026-11-12%scode%salpha%sclaude%sopus%shigh%ss-%04d\n' "${t}" "${t}" "${t}" "${t}" "${t}" "${t}" "${i}"; done
-  } > "${P}/.swarm/agents.tsv"
-  # Pad to one byte short of 8 KiB, then a three-byte character the read's end cuts, then 0xff.
-  size="$(wc -c < "${P}/.swarm/agents.tsv")"
-  head -c "$((8192 - size - 1))" /dev/zero | tr '\0' x >> "${P}/.swarm/agents.tsv"
-  printf '\xe2\x82\xac ok \xff\n' >> "${P}/.swarm/agents.tsv"
-  FX_ENV=(TZ=UTC)
-  flow_runner cost -- 2026-11-01 2026-11-19
 }

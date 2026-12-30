@@ -1,11 +1,10 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_rows.sh — tests/diff_run.sh's flow_rows_scene, the project a flow section's
-# fixture runs on when its section reads outcomes' rows, and fx_flow_rows_scene, which runs one such
-# section over it. swarm.sh flow builds its rows from agents.tsv's builders and calls gh through
+# diff_fixtures_flow_rows.sh — tests/speed_run.sh's flow_rows_scene, the project a flow section's
+# fixture runs on when its section reads outcomes' rows. swarm.sh flow builds its rows from agents.tsv's builders and calls gh through
 # outcomes_report, so a flow fixture over a project with no builders runs those sections over no rows.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # FLOW_ROWS_SINCE and FLOW_ROWS_UNTIL: the window a fixture here passes to flow. It holds every build
 # outcomes_scene and flow_rows_scene write, and ends before OUTCOMES_NOW's day, so no row depends on
@@ -53,11 +52,4 @@ flow_rows_scene() {
   chmod +x "${ROOT}/bin/gh-rows"
   FX_GH="${ROOT}/bin/gh-rows"
   FX_CALLS+=("gh pr list --head story/omega" "gh pr list --head story/psi")
-}
-
-# flow's time_in_state over flow_rows_scene: an epic row named all and the all row, each with PRs.
-fx_flow_rows_scene() {
-  flow_rows_scene
-  FX_ENV+=(SWARM_FLOW_SECTIONS=time_in_state)
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
 }

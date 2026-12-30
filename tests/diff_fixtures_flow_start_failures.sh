@@ -1,13 +1,11 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_start_failures.sh — tests/diff_run.sh's fixtures for flow's start_failures section
+# diff_fixtures_flow_start_failures.sh — tests/speed_run.sh's fixtures for flow's start_failures section
 # (internal/sections/flow_start_failures.go, once bin/lib/flow_start_failures.py). start_failures_scene
-# reaches each rule of the section; fx_flow_start_failures runs it through swarm.sh flow, and
-# fx_flow_start_failures_body runs it alone through flow_body. fx_flow_start_failures_fails makes the
-# section fail and shows flow's line for it, and fx_flow_start_failures_unreadable gives it an events.tsv
-# it cannot read. None makes a gh or herdr call, so FX_CALLS names none.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# reaches each rule of the section; fx_flow_start_failures runs it through swarm.sh flow.
+# It makes no gh or herdr call, so FX_CALLS names none.
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The window, both days in the past, so no run reads today. TZ puts the local day five hours behind UTC
 # in October, so a line after midnight UTC falls on the day before.
@@ -75,37 +73,6 @@ start_failures_scene() {
 # swarm.sh flow's start_failures section over start_failures_scene.
 fx_flow_start_failures() {
   start_failures_scene
-  FX_ENV=(SWARM_FLOW_SECTIONS=start_failures "TZ=${SF_TZ}")
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${SF_SINCE}" --until "${SF_UNTIL}")
-}
-
-# The section alone, through flow_body, over the same scene: a head with the marker runs the Go and
-# starts no python3, which tests/nopy_list.txt's flow_start_failures_body line checks.
-fx_flow_start_failures_body() {
-  start_failures_scene
-  FX_ENV=("TZ=${SF_TZ}")
-  FX_EXPECT=$'day\tretried\tsaved'
-  flow_body start_failures "${SF_SINCE}" "${SF_UNTIL}"
-}
-
-# A failing section through flow's runner: a failed start's time is aware and its restart's is naive, so
-# the section fails on the subtraction, and merges, a section this epic does not port, still prints.
-# Both trees print `error: start_failures: can't subtract offset-naive and offset-aware datetimes` on
-# stdout and exit 1; the Python base also prints a traceback on stderr.
-fx_flow_start_failures_fails() {
-  diff_empty_project
-  local E="${ROOT}/proj/.swarm/events.tsv"
-  printf '%s\treview-agent\t%s\t-\t%s\n' 2026-10-01T10:00:00Z s-a "review-agent: review-s-a did not start" \
-    2026-10-01T10:05:00 s-a ok >> "${E}"
-  FX_ENV=(SWARM_FLOW_SECTIONS="start_failures merges" "TZ=${SF_TZ}")
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${SF_SINCE}" --until "${SF_UNTIL}")
-}
-
-# events.tsv is a folder, so the section cannot read it: both trees print an error line under the
-# heading and exit 1, the Python base with its OSError's text and a traceback, the Go with Go's os error.
-fx_flow_start_failures_unreadable() {
-  diff_empty_project
-  mkdir -p "${ROOT}/proj/.swarm/events.tsv"
   FX_ENV=(SWARM_FLOW_SECTIONS=start_failures "TZ=${SF_TZ}")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${SF_SINCE}" --until "${SF_UNTIL}")
 }

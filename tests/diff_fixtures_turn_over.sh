@@ -1,13 +1,13 @@
 # shellcheck shell=bash
-# diff_fixtures_turn_over.sh — tests/diff_run.sh's fixtures for tell's turn-over read (cmd/swarm/tell.go's
+# diff_fixtures_turn_over.sh — tests/speed_run.sh's fixtures for tell's turn-over read (cmd/swarm/tell.go's
 # Ended, over internal/sessiontail's Ended): whether a Claude session's log ends on an assistant message
 # that ended its turn. An agent Claude Code lists busy is told at once when its turn is over (open
 # background shells keep it busy), and its tell is queued otherwise. Each fixture runs
 # `swarm.sh tell tob nudge <file>` to builder tob, which Claude Code (a claude stub) lists busy, over
 # one session log, so what tell printed, the files it left and herdr's calls show that read's answer.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # TURN_SESSION: the session id agents.tsv gives tob, and its log's name.
 TURN_SESSION=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
@@ -79,24 +79,3 @@ fx_turn_over_ended() {
   turn_project; turn_log "${TURN_PROMPT}" "${TURN_ENDED}" "${TURN_SYSTEM}"
   FX_CALLS+=("herdr agent prompt w:p1")
 }
-# A tool call waits on its result: queued.
-fx_turn_over_tool_use() { turn_project; turn_log "${TURN_ENDED}" "${TURN_TOOL}"; }
-# A user prompt after the end of the turn: queued.
-fx_turn_over_prompt() { turn_project; turn_log "${TURN_ENDED}" "${TURN_PROMPT}"; }
-# Claude Code's own synthetic message after a tool call, with end_turn: queued.
-fx_turn_over_synthetic() { turn_project; turn_log "${TURN_TOOL}" "${TURN_SYNTHETIC}"; }
-# A Task subagent's tool call after the end of the turn is not the session's: told at once.
-fx_turn_over_sidechain() {
-  turn_project; turn_log "${TURN_ENDED}" "${TURN_SIDECHAIN_TOOL}"
-  FX_CALLS+=("herdr agent prompt w:p1")
-}
-# The end of the turn lies before the log's last megabyte, with lines that are no JSON after it: queued.
-fx_turn_over_past_tail() {
-  turn_project; turn_log "${TURN_ENDED}"
-  head -c $(( (1 << 20) + 1 )) /dev/zero | tr '\0' x >> "${ROOT}/claude-config/projects/proj/${TURN_SESSION}.jsonl"
-  echo >> "${ROOT}/claude-config/projects/proj/${TURN_SESSION}.jsonl"
-}
-# No log for the session: queued.
-fx_turn_over_no_log() { turn_project; }
-# The log's path is a folder, which no read can open: queued.
-fx_turn_over_unreadable() { turn_project; mkdir -p "${ROOT}/claude-config/projects/proj/${TURN_SESSION}.jsonl"; }

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_stall_scene.sh — stall_scene, the scene in which `swarm.sh wait --stall <name>` finds a
-# builder stalled. It defines no fixture (no fx_ function), so tests/diff_run.sh loads it and runs nothing
+# builder stalled. It defines no fixture (no fx_ function), so tests/speed_run.sh loads it and runs nothing
 # from it. tests/incidents_test.sh and tests/wait_locks_mixed_test.sh source it, and a fixture may call it.
 #
 # stall_scene <dir> <name> <minutes> — under <dir>, the code builder <name> of story <name>, with no sign
@@ -43,7 +43,7 @@ print(datetime.datetime.fromtimestamp(a, datetime.timezone.utc).strftime("%Y-%m-
   printf '{"type":"assistant","timestamp":"%s","message":{"model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}\n' \
     "${iso}" > "${SCENE_LOG}"
   printf '[{"sessionId":"sess-%s","status":"busy"}]' "${name}" > "${dir}/agents.json"
-  # Its own claude stub, as tests/diff_run_test.sh runs the fixtures on a copy without tests/claude_stub.sh:
+  # Its own claude stub, as tests/speed_run_test.sh runs the fixtures on a copy without tests/claude_stub.sh:
   # `agents --json` prints the list CLAUDE_STUB_AGENTS names, and any other call fails.
   # shellcheck disable=SC2016 # the stub expands them when it runs, not this shell
   printf '#!/bin/sh\n[ "$*" = "agents --json" ] || exit 1\ncat "${CLAUDE_STUB_AGENTS}"\n' > "${SCENE_BIN}/claude"

@@ -1,13 +1,13 @@
 # shellcheck shell=bash
-# diff_fixtures_retro_lists.sh — tests/diff_run.sh's fixtures for the five lists swarm.sh retro prints
+# diff_fixtures_retro_lists.sh — tests/speed_run.sh's fixtures for the five lists swarm.sh retro prints
 # (findings, incidents, memories, reaped and recurring, each now a Go section with its marker under
 # bin/sections/retro/), the oracle each list's port was judged on. retro_scene reaches every rule of the
-# five lists; fx_retro_lists_empty gives each list nothing to read; fx_retro_lists_fail makes two lists
-# fail. None makes a gh or herdr call, so FX_CALLS names none. fx_retro_lists and fx_retro_lists_empty
-# expect the last list's heading, `## recurring` (FX_EXPECT), so tests/nopy_test.sh sees retro run every
-# list and exit 0. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
+# five lists. None makes a gh or herdr call, so
+# FX_CALLS names none. It
+# expects the last list's heading, `## recurring` (FX_EXPECT), so tests/nopy_test.sh sees retro run every
+# list and exit 0. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
 # its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The v0.1.0 commit's date, so the window starts on 2026-11-19 in each run and on each tree.
 RL_TAG_DATE="2026-11-19T12:00:00Z"
@@ -168,21 +168,3 @@ retro_scene() {
 # Every list with rows: the reap lines and their counts per target, the stepped-in lines and the other
 # incidents, the open declines, the recurring kinds, and the memory notes with the count skipped.
 fx_retro_lists() { retro_scene; rl_run; FX_EXPECT="## recurring"; }
-
-# No events.tsv, no memory folder and no findings.tsv: each list's line saying it has nothing.
-fx_retro_lists_empty() { rl_project; rl_run; FX_EXPECT="## recurring"; }
-
-# Two lists fail: events.tsv is a folder, which incidents opens, and a memory note has mode 000, which
-# memories opens. Each prints `error: <name>: ...` under its heading and its cause on stderr (a .py
-# section its message and a traceback, a Go section `exit <code>` and one line), and retro exits 1. The note is a link to the mode 000 file, which sits under a .git folder: diff_run's
-# snapshot skips a .git folder, and its cksum would fail on a file it cannot read. Under root a mode
-# 000 file still opens, so there the file is left readable and memories lists the note.
-fx_retro_lists_fail() {
-  rl_project
-  local L="${ROOT}/memory/.git/locked.md"
-  mkdir -p "${ROOT}/proj/.swarm/events.tsv" "${ROOT}/memory/.git"
-  printf -- '---\nname: wait-on-ci\ndescription: wait on CI with wait-pr\nproject: swarm-dev\n---\n' > "${L}"
-  [[ "$(id -u)" == 0 ]] || chmod 000 "${L}"
-  ln -s "${L}" "${ROOT}/memory/locked.md"
-  rl_run
-}

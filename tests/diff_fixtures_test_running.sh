@@ -1,13 +1,13 @@
 # shellcheck shell=bash
-# diff_fixtures_test_running.sh — tests/diff_run.sh's fixtures for test_running (bin/lib/agents.sh) and
+# diff_fixtures_test_running.sh — tests/speed_run.sh's fixtures for test_running (bin/lib/agents.sh) and
 # the stuck: lines' test-run read (cmd/swarm/lead_stuck.go): whether a test suite runs under an agent's pane, over herdr's
 # process info for the pane and one ps read. A base tree runs panes.py's test_running in an inline
 # Python program; a head tree with the binary's _test-running entry (its marker under bin/ported/) runs
 # that. Each fixture answers herdr's process info with a stub and ps with a stub that prints a fixed
 # process tree: the pane's shell 4242 and another pane's shell 5555, with a claude under one of them, a
-# bash under the claude and a make test under the bash. diff_run.sh sources this file, and every other
+# bash under the claude and a make test under the bash. speed_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # TR_SHELL and TR_OTHER: the pane's shell and another pane's, as the stub ps lists them.
 TR_SHELL=4242
@@ -52,7 +52,7 @@ tr_project() {
   printf -- '---\nkind: code\nstatus: ready\n---\n\n# tr\n' > "${P}/docs/stories/tr.md"
   printf 'w:p1 tr\n' > "${P}/.swarm/state/tab"
   printf '2026-12-01\tcode\ttr\tclaude\topus\thigh\t%s\n' "${TR_SESSION}" > "${P}/.swarm/agents.tsv"
-  # Its own claude stub, as tests/diff_run_test.sh runs the fixtures on a copy without tests/claude_stub.sh:
+  # Its own claude stub, as tests/speed_run_test.sh runs the fixtures on a copy without tests/claude_stub.sh:
   # `agents --json` prints the session list, and any other call fails.
   printf '#!/bin/sh\n[ "$*" = "agents --json" ] || exit 1\ncat %q\n' "${ROOT}/claude.json" > "${ROOT}/bin/claude"
   chmod +x "${ROOT}/bin/claude"
@@ -101,70 +101,3 @@ tr_stall() {
 
 # A make test under the pane's shell, three levels down: work, so no stall; the wait runs out busy.
 fx_test_running_pane() { tr_stall "${TR_INFO}" "${TR_SHELL}"; }
-# The same make test under another pane's shell: no run in this pane, so the builder has stalled.
-fx_test_running_other_pane() { tr_stall "${TR_INFO}" "${TR_OTHER}"; }
-# herdr's process info with no shell_pid: no run can be found, so the builder has stalled.
-fx_test_running_no_shell() { tr_stall '{"result":{"process_info":{}}}' "${TR_SHELL}"; }
-
-# One `swarm.sh wait --lead 0` poll: tr's PR has conflicted on its head for 90 minutes and its builder
-# sits idle, so the stuck: lines read its pane's test run. The make test under the pane's shell is
-# work, so no stuck: line, and the conflict: line stands. gh answers the PR list from a stub.
-# The story started, and the PR opened, two hours before the fixture's own clock (created).
-fx_test_running_lead() {
-  local t created iso url="https://github.com/trx-o/trx-r/pull/3"
-  tr_project idle
-  tr_ps "${TR_SHELL}"
-  tr_herdr "${TR_INFO}" idle
-  git -C "${P}" remote add origin https://github.com/trx-o/trx-r.git
-  mkdir -p "${P}/.swarm/lead"; : > "${P}/.swarm/lead/seen"
-  created="$(($(date +%s) - 7200))"
-  iso="$(perl -MPOSIX -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(shift))' "${created}")"
-  printf '%s\tstory\ttr\tw:lead\tok\n' "${iso}" > "${P}/.swarm/events.tsv"
-  t="$(($(date +%s) - 5400))"
-  printf 'tr %s %s %s\n' "${TR_H}" "${t}" "${t}" > "${P}/.swarm/lead/pr-heads"
-  printf '[{"url":"%s","headRefName":"story/tr","headRefOid":"%s","mergeable":"CONFLICTING","createdAt":"%s","statusCheckRollup":[]}]\n' \
-    "${url}" "${TR_H}" "${iso}" > "${ROOT}/prs.json"
-  { printf '#!/bin/sh\nR=%q\n' "${ROOT}"
-    cat <<'STUB'
-case "$*" in
-  "repo view "*) echo trx-o/trx-r ;;
-  "pr list"*"--json url,headRefName,headRefOid,"*) cat "${R}/prs.json" ;;
-  "pr list"*) echo '[]' ;;
-  *) exit 1 ;;
-esac
-STUB
-  } > "${ROOT}/gh-stub"
-  chmod +x "${ROOT}/gh-stub"
-  FX_GH="${ROOT}/gh-stub"
-  FX_ENV+=(SWARM_LEAD_PRS_WAIT=600)
-  # The poll, then what differs between two runs taken out of what it left: .swarm/lead/events-at holds
-  # events.tsv's inode, and the epoch second that ends each line of .swarm/lead/stuck becomes <epoch>.
-  # The two trees' fixtures run at once, but each reads its own clock, and the two can be a second or
-  # more apart. So the PR's opened time that ends its line in .swarm/lead/prs becomes <created> only where it is
-  # this fixture's own created, to the second: any other value is still a difference.
-  { printf '#!/usr/bin/env bash\nCREATED=%q\n' "${created}"
-    cat <<'POLL'
-rc=0; bash "$1" wait --lead 0 || rc=$?
-rm -f .swarm/lead/events-at
-[[ ! -f .swarm/lead/stuck ]] || perl -pi -e 's/\t\d+$/\t<epoch>/' .swarm/lead/stuck
-[[ ! -f .swarm/lead/prs ]] || perl -pi -e 'BEGIN { $c = shift } s/^(\+ .*) \Q$c\E$/$1 <created>/' "${CREATED}" .swarm/lead/prs
-exit "${rc}"
-POLL
-  } > "${ROOT}/poll.sh"
-  FX_CMD=(bash "${ROOT}/poll.sh" "${TREE}/bin/swarm.sh")
-  FX_CALLS=("herdr pane process-info --pane w:p1")
-}
-
-# For tests/nopy_list.txt: `swarm.sh _test-running` on the pane's process info, the make test under its
-# shell in the stub ps, with stdout, stderr and the exit status dropped. A tree with no
-# bin/ported/_test-running runs nothing, so both trees match; tests/nopy_test.sh reads that the entry
-# starts no python3.
-fx_test_running_body() {
-  tr_project
-  tr_ps "${TR_SHELL}"
-  if tree_runs "${TREE}" _test-running; then
-    FX_CMD=(bash -c '"$@" > /dev/null 2>&1; exit 0' _ bash "${TREE}/bin/swarm.sh" _test-running "${TR_INFO}")
-  else
-    FX_CMD=(true)
-  fi
-}

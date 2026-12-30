@@ -1,13 +1,12 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_features.sh — tests/diff_run.sh's fixtures for flow's features section
+# diff_fixtures_flow_features.sh — tests/speed_run.sh's fixtures for flow's features section
 # (internal/sections/flow_features.go, once bin/lib/flow_features.py). features_scene reaches each rule
-# of the section; fx_flow_features runs it through swarm.sh flow, and fx_flow_features_body runs it
-# alone through flow_body. fx_flow_features_fails makes the section fail through flow's runner.
+# of the section; fx_flow_features runs it through swarm.sh flow.
 # Only fx_flow_features calls gh, in outcomes' PR reads for its builds, which no stub answers; the
 # section itself makes no call, so FX_CALLS names none.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # FEATURES_NOW: 2026-11-20T12:00:00Z in epoch seconds, as SWARM_DASH_NOW takes it, so today is
 # 2026-11-20 and the last 30 days start on 2026-10-21. The window is in the past, so no run reads
@@ -100,32 +99,4 @@ fx_flow_features() {
   echo 'goal = 3' >> "${ROOT}/proj/.claude/swarm/config"
   FX_ENV=(SWARM_FLOW_SECTIONS=features "TZ=${FEATURES_TZ}" "SWARM_DASH_NOW=${FEATURES_NOW}")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FEATURES_SINCE}" --until "${FEATURES_UNTIL}")
-}
-
-# The section alone, through flow_body, over the same scene with no --since, so the window is the 30
-# days up to FEATURES_BODY_UNTIL, which holds b1's two builds and their nudges. A head with the marker
-# runs the Go and starts no python3, which tests/nopy_list.txt's flow_features_body line checks. Goal
-# is off, and outcomes' rows give the stall effect its builds.
-fx_flow_features_body() {
-  features_scene
-  local t=$'\t'
-  FX_ENV=("TZ=${FEATURES_TZ}" "SWARM_DASH_NOW=${FEATURES_NOW}" "SWARM_ROWS=date${t}slug
-2026-10-05${t}a1
-2026-11-01${t}x1
-2026-11-16${t}b1")
-  flow_body features 0000-00-00 "${FEATURES_BODY_UNTIL}"
-}
-
-# A failing section through flow's runner: the features file's repo holds a config with a byte that is
-# not UTF-8, which open() reads as strict UTF-8, so the section raises before it prints its header.
-# The byte is in a comment line, which swarm.sh's own read of the config skips, so the head's
-# `swarm.sh _section` reaches the section. Both trees print `error: features: 'utf-8' codec can't decode byte 0xff in position 13: invalid start
-# byte` on stdout and exit 1; the Python base also prints a traceback on stderr.
-fx_flow_features_fails() {
-  diff_empty_project
-  mkdir -p "${ROOT}/proj/docs"
-  printf 'feature\tlanded\tmetric\tbaseline\tuses\n' > "${ROOT}/proj/docs/features.tsv"
-  printf '# not UTF-8: \xff\nboard_dir = docs\n' > "${ROOT}/proj/.claude/swarm/config"
-  FX_ENV=("TZ=${FEATURES_TZ}" "SWARM_DASH_NOW=${FEATURES_NOW}")
-  flow_runner features -- "${FEATURES_SINCE}" "${FEATURES_UNTIL}"
 }

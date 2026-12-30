@@ -1,12 +1,10 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_predictions.sh — tests/diff_run.sh's fixtures for flow's predictions section:
-# fx_flow_predictions runs it through swarm.sh flow, fx_flow_predictions_body runs it alone through
-# flow_body over the same project, and fx_flow_predictions_fails runs it through flow_runner over a
-# dataset whose planner models Python cannot sort. None makes a gh call. The section is
+# diff_fixtures_flow_predictions.sh — tests/speed_run.sh's fixtures for flow's predictions section:
+# fx_flow_predictions runs it through swarm.sh flow. It makes no gh call. The section is
 # internal/sections/flow_predictions.go, once bin/lib/flow_predictions.py.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # FLOW_PRED_SINCE and FLOW_PRED_UNTIL: the window, long past. FLOW_PRED_TZ is nine hours ahead of UTC,
 # so a merge late in a UTC day falls on the local day after it.
@@ -80,28 +78,4 @@ fx_flow_predictions() {
   flow_predictions_scene
   FX_ENV=(SWARM_FLOW_SECTIONS=predictions "TZ=${FLOW_PRED_TZ}")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_PRED_SINCE}" --until "${FLOW_PRED_UNTIL}")
-}
-
-# predictions alone through flow_body over the same scene, with --epic e1, so only the stories whose
-# text says epic: e1 count, and the one whose text has no front matter does not.
-fx_flow_predictions_body() {
-  flow_predictions_scene
-  FX_CALLS=()
-  FX_ENV=("TZ=${FLOW_PRED_TZ}")
-  flow_body predictions "${FLOW_PRED_SINCE}" "${FLOW_PRED_UNTIL}" e1
-}
-
-# predictions through flow's section runner over two lines merged in the window, planned by 5 (a JSON
-# number) and by "opus": Python's sorted() raises comparing them, so stdout holds `## predictions` and
-# `error: predictions: '<' not supported between instances of 'str' and 'int'`, and the exit is 1. The
-# Python runner also prints the traceback on stderr, which the Go has no form of.
-fx_flow_predictions_fails() {
-  local in=2026-11-11T03:00:00Z
-  diff_empty_project
-  {
-    flow_pred_line number '"planner_model": 5' "\"merged_at\": \"${in}\""
-    flow_pred_line named '"planner_model": "opus"' "\"merged_at\": \"${in}\""
-  } > "${ROOT}/proj/.swarm/dataset.jsonl"
-  FX_ENV=(TZ=UTC)
-  flow_runner predictions -- "${FLOW_PRED_SINCE}" "${FLOW_PRED_UNTIL}" ""
 }

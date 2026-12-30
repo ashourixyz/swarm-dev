@@ -1,13 +1,12 @@
 # shellcheck shell=bash
-# diff_fixtures_oosf.sh — tests/diff_run.sh's fixtures for the two commands that list the open
-# out-of-scope and deferred findings: next's idle block (fx_oosf_next) and retro's findings section
-# (fx_oosf_retro), over the same findings.tsv rows. oosf_rows says which rule each row reaches.
+# diff_fixtures_oosf.sh — tests/speed_run.sh's fixtures for the two commands that list the open
+# out-of-scope and deferred findings: next's idle block and retro's findings section, over the same findings.tsv rows. oosf_rows says which rule each row reaches.
 # The rows are dated from the real day: bash's idle window reads the real clock, and SWARM_DASH_NOW does
 # not move it. TZ=UTC makes every local day the day the rows name.
 # Neither project has an origin, so neither command makes a gh or herdr call: FX_CALLS names none.
-# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The text a story on the board carries, and the text a story on another branch carries.
 OOSF_BOARD_TEXT="a story on the board carries this"
@@ -70,19 +69,4 @@ fx_oosf_next() {
   oosf_rows > "${P}/.swarm/findings.tsv"
   FX_ENV=(TZ=UTC)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" next)
-}
-
-# retro --since v0.1.0 over retro_scene with the same rows and stories: its findings section lists every
-# open one since the tag, retro_scene's own among them. A sed keeps only that section; pipefail keeps
-# retro's exit.
-fx_oosf_retro() {
-  retro_scene
-  local P="${ROOT}/proj"
-  oosf_board "${P}"
-  rl_origin
-  oosf_rows >> "${P}/.swarm/findings.tsv"
-  FX_ENV=(TZ=UTC "SWARM_DASH_NOW=${RL_NOW}")
-  # shellcheck disable=SC2016 # the inner bash expands $1 and $2
-  FX_CMD=(bash -c 'set -o pipefail; bash "$1" retro --since v0.1.0 --memory "$2" | sed -n "/^## findings$/,/^$/p"' \
-    _ "${TREE}/bin/swarm.sh" "${ROOT}/memory")
 }

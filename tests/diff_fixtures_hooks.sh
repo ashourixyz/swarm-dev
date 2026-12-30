@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# diff_fixtures_hooks.sh — tests/diff_run.sh's fixtures for the four hooks hooks/hooks.json runs, each
-# run as hooks.json's command runs it ("${CLAUDE_PLUGIN_ROOT}/hooks/<hook>", which diff_run.sh sets to
+# diff_fixtures_hooks.sh — tests/speed_run.sh's fixtures for the four hooks hooks/hooks.json runs, each
+# run as hooks.json's command runs it ("${CLAUDE_PLUGIN_ROOT}/hooks/<hook>", which speed_run.sh sets to
 # the tree) and fed its hook JSON on stdin: merge-guard.sh refusing a raw PR merge and passing `ls`,
 # lead-stop.sh on a Stop with next naming a step and with none, agent-state.sh working and idle, and
-# user-caught-reminder.sh in the lead's session and in an agent's. diff_run.sh sources this file by a
+# user-caught-reminder.sh in the lead's session and in an agent's. speed_run.sh sources this file by a
 # glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # hook_project — a swarm project at ${ROOT}/proj: a git repo with an empty .claude/swarm/config, a
 # board (docs/stories, docs/epics) and a .swarm/, the command's cwd there.
@@ -49,7 +49,7 @@ fx_hook_guard_ls() { hook_project; guard_built; hook_run merge-guard.sh "$(hook_
 # deadline: make test's 0.01 cuts it to 1 s, which a slow machine's _step outruns, and the hook then
 # allows with no step and no herdr call. In a tree with _lead-stop's marker it first runs binary_path:
 # lead-stop.sh runs the binary it finds, a git checkout's <tree>/swarm, which this builds, or in a tree
-# with no .git the SWARMDEV_BIN diff_run.sh passes on, which this checks. A build that fails fails the
+# with no .git the SWARMDEV_BIN speed_run.sh passes on, which this checks. A build that fails fails the
 # fixture. An older tree builds nothing: its hook has no Go path.
 hook_lead() {
   hook_project
@@ -89,7 +89,6 @@ fx_hook_stop_step() {
   hook_run lead-stop.sh "$(hook_event Stop)"
   stop_block "story a-story"
 }
-fx_hook_stop_none() { hook_lead; hook_run lead-stop.sh "$(hook_event Stop)"; }
 
 # agent-state.sh in a builder's pane: the pane's own session (its SWARM_RESUME argv's --resume names
 # the hook's session_id) reports its state to herdr, in the background.
@@ -104,11 +103,10 @@ fx_hook_state_working() {
   hook_agent; hook_run agent-state.sh "$(hook_event UserPromptSubmit)" working
   hook_reported working
 }
-fx_hook_state_idle() { hook_agent; hook_run agent-state.sh "$(hook_event Stop)" idle; hook_reported idle; }
 
 # user-caught-reminder.sh prints its line in the lead's session and nothing in an agent's. In a tree with
 # _lead-project's marker the lead's fixture first runs binary_path, as hook_lead does: the hook
-# asks the binary, a git checkout's <tree>/swarm or the SWARMDEV_BIN diff_run.sh passes on.
+# asks the binary, a git checkout's <tree>/swarm or the SWARMDEV_BIN speed_run.sh passes on.
 fx_hook_caught_lead() {
   hook_project
   if tree_runs "${TREE}" _lead-project; then
@@ -117,4 +115,3 @@ fx_hook_caught_lead() {
   hook_run user-caught-reminder.sh "$(hook_event UserPromptSubmit)"
   FX_EXPECT='If this message points out a problem the swarm or the lead missed, log it first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the list in /swarm-dev:swarm; an unknown one fails and lists them.'
 }
-fx_hook_caught_agent() { hook_project; FX_ENV=(SWARM_AGENT=builder-a-story); hook_run user-caught-reminder.sh "$(hook_event UserPromptSubmit)"; }

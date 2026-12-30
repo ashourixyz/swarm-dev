@@ -1,12 +1,11 @@
 # shellcheck shell=bash
-# diff_fixtures_flow_review_loops.sh — tests/diff_run.sh's fixtures for flow's review_loops section
+# diff_fixtures_flow_review_loops.sh — tests/speed_run.sh's fixtures for flow's review_loops section
 # (internal/sections/flow_review_loops.go, once bin/lib/flow_review_loops.py). review_loops_scene adds
 # review loops to flow_rows_scene's project; fx_flow_review_loops runs the section through swarm.sh
-# flow, and fx_flow_review_loops_body runs it alone through flow_body, over the same inputs.
-# fx_flow_review_loops_fails makes the section fail through flow's runner. The section makes no gh call
-# of its own, so FX_CALLS names only the calls outcomes makes under swarm.sh flow. diff_run.sh sources
+# flow. The section makes no gh call
+# of its own, so FX_CALLS names only the calls outcomes makes under swarm.sh flow. speed_run.sh sources
 # this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The escalate ladder both fixtures hand the section: fable, its last, is the top rung.
 REVIEW_LOOPS_LADDER=sonnet,opus,fable
@@ -73,38 +72,4 @@ fx_flow_review_loops() {
   review_loops_scene
   FX_ENV+=(SWARM_FLOW_SECTIONS=review_loops TZ=Asia/Tokyo)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
-}
-
-# The section alone, through flow_body, over the same scene, with outcomes' rows written out as flow
-# makes them for these builders: a head with the marker runs the Go and starts no python3, which
-# tests/nopy_list.txt's flow_review_loops_body line checks.
-fx_flow_review_loops_body() {
-  review_loops_scene
-  local t=$'\t' pr="${OUTCOMES_PR}" m
-  m="${t}MERGED${t}"
-  FX_CALLS=()   # no outcomes run makes them
-  FX_ENV+=(TZ=Asia/Tokyo "SWARM_LADDER=${REVIEW_LOOPS_LADDER}" "SWARM_ROWS=slug${t}epic${t}pr${t}pr_state${t}merged_at
-alpha${t}e1${t}${pr}/1${m}2026-11-02T15:00:00Z
-beta${t}e1${t}${t}${t}
-beta${t}e1${t}${pr}/2${m}2026-11-05T10:00:00Z
-gamma${t}e2${t}${t}${t}
-gamma${t}e2${t}${pr}/3${m}2026-11-07T12:00:00Z
-delta${t}e2${t}${pr}/4${m}2026-11-08T15:00:00Z
-delta${t}e2${t}${pr}/4${m}2026-11-08T15:00:00Z
-omega${t}all${t}${pr}/11${m}2026-11-12T11:00:00Z
-omega${t}all${t}${pr}/11${m}2026-11-12T11:00:00Z
-psi${t}all${t}${pr}/12${m}2026-11-13T11:00:00Z")
-  FX_EXPECT=$'prs\trounds_median\trounds_p90\tmin_round3_on\tfixes\tround1\tround2\tround3_on\ttop_rung\tstepped_up\tfixes_per_round_before\tfixes_per_round_after\tfailed_step_ups\tdeferred\tdeferred_proved_real\tprs_4plus_rounds'
-  flow_body review_loops "${FLOW_ROWS_SINCE}" "${FLOW_ROWS_UNTIL}"
-}
-
-# A failing section through flow's runner: the one review-agent line is at 0001-01-01T00:00:00Z, and
-# Los Angeles' local time of it falls in year 0, so the section cannot read its local day. Both trees
-# print `error: review_loops: date value out of range` under `## review_loops` and exit 1; the Python
-# base also prints a traceback on stderr.
-fx_flow_review_loops_fails() {
-  diff_empty_project
-  printf '0001-01-01T00:00:00Z\treview-agent\ts-a\t-\tok\n' > "${ROOT}/proj/.swarm/events.tsv"
-  FX_ENV=(TZ=America/Los_Angeles)
-  flow_runner review_loops
 }

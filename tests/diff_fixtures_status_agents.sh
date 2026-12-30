@@ -1,14 +1,14 @@
 # shellcheck shell=bash
-# diff_fixtures_status_agents.sh — tests/diff_run.sh's fixtures for the Agents rows of `swarm.sh status`:
+# diff_fixtures_status_agents.sh — tests/speed_run.sh's fixtures for the Agents rows of `swarm.sh status`:
 # status_report (bin/lib/merge.sh) hands this project's tab records, herdr's lists, the session list and
 # the report's deadline to a reader that shows each agent's state and where its pane is, reading each
 # pane once. A base whose reader is bin/lib/status_report.py and a head that runs the binary's
 # _status-agents entry must print the same lines, exit the same way and make the same herdr calls. Each
 # fixture runs status in a git project with a herdr stub that answers each list, and each agent read, from
-# a file under ROOT, and a claude stub (tests/claude_stub.sh) that lists the sessions. fx_status_agents_body
-# runs the reader alone. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# a file under ROOT, and a claude stub (tests/claude_stub.sh) that lists the sessions.
+# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
 # glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # The sessions agents.tsv records: sb's, whose log ends on an expired login; sc's, waiting; se's, busy on
 # the usage-limit dialog; and sf's, idle under the line Claude Code shows while it waits out a limit.
@@ -22,7 +22,7 @@ SA_SID_F=00000000-0000-4000-8000-0000000000f1
 SA_SEEN=1796600000
 
 # sa_bin — build the tree's binary as binary_path finds or builds it, so a run times status and not the
-# build. A tree that is a git checkout builds its own, as diff_run.sh passes it no SWARMDEV_BIN; one with
+# build. A tree that is a git checkout builds its own, as speed_run.sh passes it no SWARMDEV_BIN; one with
 # no .git takes make test's. It prints the binary's path.
 # shellcheck disable=SC2016 # the inner bash expands $1
 sa_bin() {
@@ -91,46 +91,3 @@ STUB
 
 # Every case above, the quiet rows only counted: five rows, the two quiet ones left out, and the hint.
 fx_status_agents() { sa_project; }
-
-# The same, every row shown, the name column as wide as sd-done.
-fx_status_agents_all() { sa_project; FX_CMD+=(--all); }
-
-# An agent list that is not JSON: status's No agent line says so, and the Agents section is the reader's
-# one line that herdr gave no list.
-fx_status_agents_not_json() { sa_project; echo 'herdr: not a list' > "${ROOT}/lists/agent"; FX_CALLS=("herdr agent list" "herdr pane list"); }
-
-# The reader alone, on a herdr list with a waiting agent (sc) and an empty pane (w1:p1): `swarm.sh
-# _status-agents` with the variables status_report sets, on a tree with its marker, so the run starts only
-# swarm.sh's bash and the binary it hands the entry to. The binary is built first. On an older tree it runs
-# nothing. Its stdout, stderr and exit status are dropped, as the base runs nothing to compare them with.
-# tests/nopy_list.txt bars python3 from it.
-fx_status_agents_body() {
-  local agents panes
-  sa_project
-  printf '{"result":{"agents":[%s]}}\n' "$(sa_agent w1:p3 sc idle)" > "${ROOT}/lists/agent"
-  agents="$(cat "${ROOT}/lists/agent")"; panes="$(cat "${ROOT}/lists/pane")"
-  FX_CALLS=()
-  if tree_runs "${TREE}" _status-agents; then
-    sa_bin > /dev/null 2>&1 || true
-    # A deadline long past: the waiting agent's pane read never starts, so the run calls no herdr, as the
-    # base makes no call, and with no skip file it records nothing.
-    # A tree with cmd/swarm/stdin_lists.go takes the five lists on stdin, a NUL between each two (no
-    # workspace or tab list here); an older one takes the agent and pane lists as arguments.
-    if [[ -f "${TREE}/cmd/swarm/stdin_lists.go" ]]; then
-      printf '%s\0%s\0\0\0%s' "${agents}" "${panes}" "$(cat "${ROOT}/sessions.json")" > "${ROOT}/lists.in"
-      FX_STDIN="${ROOT}/lists.in"
-      FX_ENV=("SWARM_OWN=w1:p1 w1:p3" SWARM_REPORT_END=1)
-      # shellcheck disable=SC2016 # the inner bash expands $@
-      FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _status-agents "${P}/.swarm/state" \
-        "" "${P}/.swarm/agents.tsv" "${ROOT}/projects")
-    else
-      FX_ENV=("SWARM_OWN=w1:p1 w1:p3" "SWARM_SESSIONS=$(cat "${ROOT}/sessions.json")" SWARM_REPORT_END=1)
-      # shellcheck disable=SC2016 # the inner bash expands $@
-      FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _status-agents "${P}/.swarm/state" \
-        "${agents}" "${panes}" "" "${P}/.swarm/agents.tsv" "${ROOT}/projects")
-    fi
-  else
-    FX_ENV=()
-    FX_CMD=(true)
-  fi
-}

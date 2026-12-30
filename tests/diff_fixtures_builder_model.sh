@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_builder_model.sh — tests/diff_run.sh's body fixture for the binary's _builder-model entry
+# diff_fixtures_builder_model.sh — tests/speed_run.sh's body fixture for the binary's _builder-model entry
 # (cmd/swarm/builder_model.go), bash's builder_model of old. It is for
 # tests/nopy_test.sh, which bars python3, awk, sed, perl, curl and tr for it. A tree with the entry's marker
 # (bin/ported/_builder-model) runs its binary straight, as `<binary> _builder-model <slug>` with the frame
@@ -8,9 +8,9 @@
 # agent_name. The agents.tsv holds, for each case: several lines for one name (the last wins), another
 # agent's line after them, a name past 32 characters (agents.tsv keeps it cut, and an uncut line of the
 # same name is no match), a last line with an empty model, an upper-case slug, and no line at all. The
-# command prints `<case>: <model>` for each, then BM_DONE, which its FX_EXPECT names. diff_run.sh sources
+# command prints `<case>: <model>` for each, then BM_DONE, which its FX_EXPECT names. speed_run.sh sources
 # this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
 
 # BM_DONE: the line the body prints once every case has run.
 BM_DONE="builder model body: done"
@@ -35,7 +35,7 @@ one none bm-none
 printf "%s\n" "${done_line}"'
 
 # bm_bin — the path of the tree's binary, as binary_path finds or builds it. A tree that is a git
-# checkout builds its own, as diff_run.sh passes it no SWARMDEV_BIN; one with no .git takes make test's.
+# checkout builds its own, as speed_run.sh passes it no SWARMDEV_BIN; one with no .git takes make test's.
 # shellcheck disable=SC2016 # the inner bash expands $1
 bm_bin() {
   ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" )
