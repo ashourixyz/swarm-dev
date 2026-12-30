@@ -225,7 +225,7 @@ func (f upgradeEntryTestFx) stubsGone(within time.Duration) []int {
 }
 
 // upgradeEntryTestBlock is the output's lines from its what-changed block to its will move: line,
-// joined by |, as upgrade_test.sh's sed reads them.
+// joined by |.
 func upgradeEntryTestBlock(out string) string {
 	var got []string
 	in := false
@@ -247,14 +247,13 @@ func upgradeEntryTestLast(out string) string {
 	return lines[len(lines)-1]
 }
 
-// upgradeEntryTestReleases is upgrade_test.sh's gh answers: a release of this version, and one the
+// upgradeEntryTestReleases is gh's answers: a release of this version, and one the
 // agents' 0.21.0 already had.
 const upgradeEntryTestReleases = `printf '[{"name":"v%s","commit":{"sha":"tnew"}},{"name":"v0.21.0","commit":{"sha":"told"}}]\n' "${NEW}" > "${H}/gh/tags"
 printf '%s\n' '[{"html_url": "https://github.com/o/r/pull/9", "merge_commit_sha": "tnew", "body": "Release.\n\n## What every project gets on upgrade\n\n- upgrade prints what changed\n\n## Docs\n\nnone\n"}]' > "${H}/gh/pulls-tnew"`
 
 // If the entry moved the agents in another order (a builder before its conductor's handover, the
-// conductor before its builders), or printed what changed after it moved one, or not at all, this goes
-// red: the order and the block are upgrade_test.sh's first case's.
+// conductor before its builders), or printed what changed after it moved one, or not at all, this goes red.
 func TestUpgradeEntryMovesEpicAgentsInOrder(t *testing.T) {
 	t.Parallel()
 	f := upgradeEntryTestSetup(t, upgradeEntryTestReleases)
@@ -272,7 +271,7 @@ func TestUpgradeEntryMovesEpicAgentsInOrder(t *testing.T) {
 	}
 }
 
-// upgradeEntryTestGone is upgrade_test.sh's story-gone case: review-b3, whose story b3 is not on the
+// upgradeEntryTestGone is the story-gone case: review-b3, whose story b3 is not on the
 // board, and conduct-gone, whose epic has no file, both live Claude agents in herdr; x1 already on the
 // version.
 const upgradeEntryTestGone = `printf 'review-b3 w:r3 s3\nconduct-gone w:cg sg\n' >> "${H}/agents"
@@ -439,7 +438,7 @@ func TestUpgradeEntryReadCutLeavesNoChild(t *testing.T) {
 	}
 }
 
-// upgradeEntryTestFresh is upgrade_test.sh's last fresh-start case: neither herdr nor agents.tsv gives
+// upgradeEntryTestFresh is the fresh-start case: neither herdr nor agents.tsv gives
 // b1 a session, so once its claude exits its pane is closed and swarm.sh restart b1 starts a fresh
 // builder in pane w:f1; restart's own reads (gh, origin, Claude Code's version, the new pane) are stubs
 // in front of the fixture's.
@@ -507,8 +506,7 @@ const upgradeEntryTestRaceSleep = "30.2468"
 // If frameStop ended the upgrade's whole tree, children first, and did not hand the TERM to the entry's own
 // catch, b1's start would end before the entry heard of the stop, and the rounds would leave b1 for
 // its failed start (herdr could not start it again) and go on, where the stop leaves it as stopped, with
-// how to resume it: this goes red. herdr no longer lists b1, as in tests/upgrade_detached_test.sh's TERM
-// while a restart is under way case.
+// how to resume it: this goes red. herdr no longer lists b1, so the hint comes from the run's own record.
 func TestUpgradeEntryTermLeavesTheCutStartStopped(t *testing.T) {
 	t.Parallel()
 	f := upgradeEntryTestSetup(t, upgradeEntryTestTermRace)
