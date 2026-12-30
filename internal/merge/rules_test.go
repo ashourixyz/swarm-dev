@@ -90,6 +90,8 @@ func TestBaseRulesReadsAsPython(t *testing.T) {
 		{"methods a string holding it", ruleAnswers(unprotectedAnswer, pr(`{"allowed_merge_methods": "squash,merge"}`)), "([], False, [])"},
 		{"methods an object", ruleAnswers(unprotectedAnswer, pr(`{"allowed_merge_methods": {"merge": 1}}`)),
 			`([], False, ["ruleset rule pull_request's allowed_merge_methods (merge, not squash)"])`},
+		{"creation", ruleAnswers(unprotectedAnswer, `[{"type": "creation"}]`), "([], False, [])"},
+		{"non_fast_forward", ruleAnswers(unprotectedAnswer, `[{"type": "non_fast_forward"}]`), "([], False, [])"},
 		{"methods holding a number", ruleAnswers(unprotectedAnswer, pr(`{"allowed_merge_methods": [1]}`)), "fault"},
 		{"methods null", ruleAnswers(unprotectedAnswer, pr(`{"allowed_merge_methods": null}`)), "fault"},
 		{"pull_request parameters null", ruleAnswers(unprotectedAnswer, pr(`null`)), "([], False, [])"},
