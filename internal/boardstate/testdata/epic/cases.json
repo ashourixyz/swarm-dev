@@ -23,6 +23,7 @@
     {"epic": "after", "want": false, "why": "its story finished, but an after: lead story of it is on the board"},
     {"epic": "here", "want": true, "why": "its story is deleted and the deletion is not committed"},
     {"epic": "reused", "want": false, "why": "a finished epic's slug taken again: no story was deleted since its file was added again"},
+    {"epic": "again", "want": false, "why": "a finished epic's slug taken again by a file not committed yet: it is planned"},
     {"epic": "nosuch", "want": false, "why": "no epic file"}
   ],
   "stale": [

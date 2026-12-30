@@ -160,3 +160,14 @@ func TestLadderStepEndsWithTheCallersContext(t *testing.T) {
 		t.Error("the lock is still there once the cut step-up returned")
 	}
 }
+
+// If the frame's STEP_UP_BUSY did not reach the rule, or the lock another step-up holds were taken, a
+// caller would read a step-up already running as none due, or run a second: this goes red.
+func TestLadderStepLockHeld(t *testing.T) {
+	f := ladderStepTestSetup(t)
+	ladderStepTestWrite(t, filepath.Join(ladder.LockDir(f.proj, "s1"), "pid"), strconv.Itoa(os.Getpid())+"\n")
+	f.c.args = []string{"s1", "stalled"}
+	if code := ladderStepCmd(f.c); code != 5 || f.out.Len() != 0 || f.calls() != "" {
+		t.Errorf("_ladder-step under a held lock exited %d, printed %q, ran %q; want 5, nothing and no step-up", code, f.out.String(), f.calls())
+	}
+}
