@@ -28,7 +28,7 @@ import (
 // The outcome scan: no Go code of the module reads events.tsv's outcome column (row[4]) but this
 // package. The column may end in a key=value tail, so a raw read of it turns false once a writer adds
 // fields; a reader calls Outcome or Fields instead. No file in bin/ reads events.tsv,
-// and scripts/lint keeps the programs that could (awk, perl, python3) out of it.
+// and TestStarterText (internal/layers) keeps the programs that could (awk, perl, python3) out of it.
 //
 // The scan flags every index expression whose index, and every slice expression whose start, go/types
 // gives as the integer constant outcomeCol, whatever the operand is and wherever it came from: a

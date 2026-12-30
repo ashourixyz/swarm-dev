@@ -9,6 +9,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/drive"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
 
@@ -288,6 +289,54 @@ func TestTidyPanesLiveTasks(t *testing.T) {
 		"w:7\treview-switched\t" + left + "\tepic-a\n" +
 		"w:8\treview-ended\t" + left + "\tepic-a\n"
 	if err != nil || got != want {
+		t.Errorf("tidyPanes picked\n%s\n%v; want\n%s", got, err, want)
+	}
+}
+
+// Two done builders whose story left the board, each between turns in a clean worktree with a commit of
+// its own: w:2's is not on origin, so its pane is kept, and w:3's is on origin's story/pushed, so its
+// pane closes. If tidy stopped asking what a worktree holds, w:2 would close with its commit unpushed.
+func TestTidyPanesKeepsUnpushedWork(t *testing.T) {
+	w := tidyBoardWorld(t)
+	var agents []string
+	for pane, slug := range map[string]string{"w:2": "unpushed", "w:3": "pushed"} {
+		wt := filepath.Join(w.root, "proj-wt", slug)
+		baseGit(t, w.proj, "worktree", "add", "-q", "-b", "story/"+slug, wt)
+		baseGit(t, wt, "commit", "-q", "--allow-empty", "-m", slug)
+		w.tidySessionLog(t, slug, "swarm.sh watch --epic e", "")
+		agents = append(agents, `{"pane_id":"`+pane+`","agent_status":"done","cwd":"`+wt+`","agent_session":{"value":"`+slug+`"}}`)
+	}
+	baseGit(t, w.proj, "update-ref", "refs/remotes/origin/story/pushed", "story/pushed")
+	state := tidyState(t, map[string]string{"epic-a": "w:2 unpushed\nw:3 pushed\n"})
+	list, panes := tidyLists(strings.Join(agents, ","), "w:2", "w:3")
+	got, err := tidyRun(w.frame, "w:2 w:3", state, list, panes, "w:1")
+	want := "w:2\tunpushed\tdone; its story left the board, but its worktree has commits not on origin\tepic-a\tkeep\n" +
+		"w:3\tpushed\tdone; its story left the board\tepic-a\n"
+	if err != nil || got != want {
+		t.Errorf("tidyPanes picked\n%s\n%v; want\n%s", got, err, want)
+	}
+}
+
+// Three done conductors, each between turns: w:2's epic is on origin's board and w:3 is the backlog's,
+// which has no epic, so tidy lists neither. w:4's epic is not on it, so its pane closes. If tidy read no
+// epic off the board, w:2 would be listed; if it took the backlog's tab for an epic's, w:3 would be.
+func TestTidyPanesLeavesALiveEpicsConductor(t *testing.T) {
+	w := tidyBoardWorld(t)
+	guardWrite(t, filepath.Join(w.proj, "docs", "epics", "live-epic.md"), "x\n")
+	baseGit(t, w.proj, "add", "docs")
+	baseGit(t, w.proj, "commit", "-q", "-m", "epic")
+	baseGit(t, w.proj, "update-ref", "refs/remotes/origin/main", "HEAD")
+	var agents []string
+	for _, pane := range []string{"w:2", "w:3", "w:4"} {
+		sid := "s" + strings.TrimPrefix(pane, "w:")
+		w.tidySessionLog(t, sid, "swarm.sh watch --epic e", "")
+		agents = append(agents, `{"pane_id":"`+pane+`","agent_status":"done","cwd":"`+w.proj+`","agent_session":{"value":"`+sid+`"}}`)
+	}
+	state := tidyState(t, map[string]string{"live-epic": "w:2 conductor\n",
+		drive.BacklogConductor(w.proj): "w:3 conductor\n", "old-epic": "w:4 conductor\n"})
+	list, panes := tidyLists(strings.Join(agents, ","), "w:2", "w:3", "w:4")
+	got, err := tidyRun(w.frame, "w:2 w:3 w:4", state, list, panes, "w:1")
+	if want := "w:4\tconductor\tdone; its epic left the board\told-epic\n"; err != nil || got != want {
 		t.Errorf("tidyPanes picked\n%s\n%v; want\n%s", got, err, want)
 	}
 }

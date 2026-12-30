@@ -15,14 +15,12 @@ const (
 	deadlineContextPath = "context"
 )
 
-// deadlinePrograms are the programs that can wait forever, by their last path element, as
-// tests/timeouts_test.sh bounds them in the bash, and claude, whose agents --json and plugin update
-// can hang as herdr's reads do. Go is stricter: every start of one needs a deadline, not only the
-// calls of it that block.
+// deadlinePrograms are the programs that can wait forever, by their last path element. claude is one, as
+// its agents --json and plugin update can hang as herdr's reads do. Every start of one needs a deadline,
+// not only the calls that block. starter_text_test.go bans the calls that block in the shell.
 var deadlinePrograms = []string{"gh", "herdr", "curl", "claude"}
 
-// deadlineWrappers run the next argument as a program, so the bash check sees a call behind them
-// (tests/timeouts_test.sh:4-5). A start of one needs a deadline whatever it runs.
+// deadlineWrappers run the next argument as a program. A start of one needs a deadline whatever it runs.
 var deadlineWrappers = []string{"env", "nohup", "time", "command", "exec", "nice", "xargs"}
 
 // deadlineShells run a script given with -c, which can call anything. A start of one with a literal
@@ -386,8 +384,7 @@ func TestRealTreeDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("Go is stricter than tests/timeouts_test.sh, which bounds only the calls that can wait forever: "+
-		"every start of a program (%s), a wrapper (%s) or a shell given -c (%s) has its deadline where it starts, "+
+	t.Logf("every start of a program (%s), a wrapper (%s) or a shell given -c (%s) has its deadline where it starts, "+
 		"through exec.CommandContext under a context its own function makes with context.WithTimeout or context.WithDeadline; "+
 		"each finding names the fix",
 		strings.Join(deadlinePrograms, ", "), strings.Join(deadlineWrappers, ", "), strings.Join(deadlineShells, ", "))
