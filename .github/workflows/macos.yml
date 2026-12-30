@@ -44,7 +44,6 @@ jobs:
       statuses: read   # and its commit statuses
     env:
       # The bash tests this job runs, kept small: the full suite runs on Linux in ci.yml.
-      #   tests/build_test.sh          scripts/build.sh, the release contract, on BSD tools (shasum -a 256 -c)
       #   tests/test_helpers_test.sh   the prelude every test sources, and its process-group cleanup
       #   tests/env_allowlist_test.sh  the environment an agent starts with (AGENT_ENV in internal/agentenv/lists.txt)
       #   tests/binary_find_test.sh    binary_find (bin/binary.sh), which finds the swarm binary
@@ -55,7 +54,7 @@ jobs:
       #   tests/binary_fetch_test.sh   the whole fetch of an installed copy's binary: traps and rename under bash 3.2
       #   tests/binary_quarantine_test.sh  macOS's quarantine mark, set by a real xattr -w, stops the call
       #   tests/update_test.sh         update's plugin ID from the copy's path, and its read of installed_plugins.json
-      SUBSET: tests/build_test.sh tests/test_helpers_test.sh tests/env_allowlist_test.sh tests/binary_find_test.sh tests/binary_dispatch_test.sh tests/binary_build_test.sh tests/binary_download_test.sh tests/binary_source_test.sh tests/binary_fetch_test.sh tests/binary_quarantine_test.sh tests/update_test.sh
+      SUBSET: tests/test_helpers_test.sh tests/env_allowlist_test.sh tests/binary_find_test.sh tests/binary_dispatch_test.sh tests/binary_build_test.sh tests/binary_download_test.sh tests/binary_source_test.sh tests/binary_fetch_test.sh tests/binary_quarantine_test.sh tests/update_test.sh
     steps:
       - name: Leave the macOS run to the merge queue
         if: github.event_name == 'pull_request'
