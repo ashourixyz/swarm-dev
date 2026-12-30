@@ -30,7 +30,7 @@ func (r Runner) FileHeld(path string, bound time.Duration) (bool, error) {
 	return fileHeldUnder(r.parent(), procDir, path, bound)
 }
 
-// fileHeldUnder is fileHeld under parent: once parent ends, the scan or lsof stops as at its bound.
+// fileHeldUnder is FileHeld with /proc at proc, under parent: once parent ends, the scan or lsof stops as at its bound.
 func fileHeldUnder(parent context.Context, proc, path string, bound time.Duration) (bool, error) {
 	abs, err := filepath.Abs(path) // a /proc link is absolute, as os.path.realpath's answer is
 	if err != nil {

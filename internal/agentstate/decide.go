@@ -33,8 +33,8 @@ type DecidePlace struct {
 	Now  time.Time // the time now, for the marker's age
 }
 
-// Decide is hooks/agent-state.sh's sh path, rule for rule: the /clear marker and move, and release,
-// which Report hands it as Shell. It reaches files only through s, starts nothing, and gives Herdr
+// Decide is hooks/agent-state.sh's sh path, rule for rule: the /clear marker and move, release, and
+// the working, idle and blocked reports. It reaches files only through s, starts nothing, and gives Herdr
 // with herdr's args after `pane`, or Nothing.
 //
 // Nothing when the hook's python3 would fail on the input or there is no session_id. A SessionEnd
@@ -45,7 +45,7 @@ type DecidePlace struct {
 // a failed write or rename removes the temp file and is Nothing. The new id is then the pane's
 // session. Then a session that is not the pane's is Nothing; release is
 // `release-agent --source swarm --agent claude --seq <seq> <pane>` on reason prompt_input_exit or
-// logout and Nothing on any other; working, idle and blocked report as Report reports them; any
+// logout and Nothing on any other; working, idle and blocked report as idleReport builds them; any
 // other state is Nothing.
 func Decide(s iface.Store, in Input, at DecidePlace) Result {
 	v := in.Fields

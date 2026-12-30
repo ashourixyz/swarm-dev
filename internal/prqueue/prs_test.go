@@ -633,6 +633,9 @@ func TestPRLinesUnsettled(t *testing.T) {
 	}
 }
 
+// prsSep splits the fields of a stories_fm line.
+const prsSep = "\x1f"
+
 // prsTestStories reads `stories_fm status kind kept repo`'s lines, one story a line with its fields
 // split by \x1f, a field the line lacks read as empty, as awk's split gives them.
 func prsTestStories(text string) []PRStory {

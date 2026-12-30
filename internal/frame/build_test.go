@@ -32,7 +32,13 @@ const (
 )
 
 // buildRemoved is a key an older swarm-dev read, which a config may still set and gets a warning for.
-const buildRemoved = "pr_per"
+func buildRemoved() string {
+	data, err := os.ReadFile("../config/testdata/golden/removed-keys")
+	if err != nil {
+		panic(err)
+	}
+	return strings.Fields(string(data))[0]
+}
 
 // buildCase is one run: from cwd, with env, after config (when it is not empty) is written to
 // {root}/repo's config file. git is the ProjectIsGit a built frame has, which wrapper-fixture does not
@@ -68,12 +74,12 @@ var buildCases = []buildCase{
 	{name: "repos_dir relative", cwd: "{root}/repo", config: "repos_dir = ../boards/..\n", git: true},
 	{name: "repos_dir absolute", cwd: "{root}/repo", config: "repos_dir = {root}/boards\n", git: true},
 	// The settings.
-	{name: "settings, a removed key's warning", cwd: "{root}/repo", config: buildRemoved + " = story\nmerge = agent\nescalate_ladder = sonnet,opus\nagent_env = MY_KEY OTHER_KEY\n", git: true},
-	{name: "a bad config line, after a warning", cwd: "{root}/repo", config: buildRemoved + " = story\nmerge = maybe\n"},
+	{name: "settings, a removed key's warning", cwd: "{root}/repo", config: buildRemoved() + " = story\nmerge = agent\nescalate_ladder = sonnet,opus\nagent_env = MY_KEY OTHER_KEY\n", git: true},
+	{name: "a bad config line, after a warning", cwd: "{root}/repo", config: buildRemoved() + " = story\nmerge = maybe\n"},
 	{name: "escalate_ladder's unknown model", cwd: "{root}/repo", config: "escalate_ladder = sonnet,gpt\n"},
 	{name: "escalate_ladder falling", cwd: "{root}/repo", config: "escalate_ladder = opus,sonnet\n"},
 	{name: "escalate_ladder naming a model twice", cwd: "{root}/repo", config: "escalate_ladder = opus,opus\n"},
-	{name: "agent_env's first reserved name", cwd: "{root}/repo", config: buildRemoved + " = story\nagent_env = MY_KEY HERDR_ENV PATH\n"},
+	{name: "agent_env's first reserved name", cwd: "{root}/repo", config: buildRemoved() + " = story\nagent_env = MY_KEY HERDR_ENV PATH\n"},
 	{name: "escalate_ladder is checked before agent_env", cwd: "{root}/repo", config: "agent_env = PATH\nescalate_ladder = gpt\n"},
 	// The forbidden checkout.
 	{name: "the forbidden checkout from inside it", cwd: "{root}/repo/sub", env: map[string]string{"SWARM_FORBID_PROJECT": "{root}/repo"}},

@@ -246,7 +246,7 @@ func ciFindings(ci CI) []Finding {
 	return out
 }
 
-// mayGive reports whether any of w's jobs matches check by any of checkWorkflow's ways.
+// mayGive reports whether any of w's jobs matches check by any of checkWorkflows' ways.
 func mayGive(w Workflow, check string) bool {
 	return slices.ContainsFunc(w.Checks, func(c string) bool {
 		return c == check || filled(c, check) || strings.HasPrefix(check, c+" (")
