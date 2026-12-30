@@ -200,6 +200,22 @@ func TestReportNoneOpen(t *testing.T) {
 	}
 }
 
+// If an agent whose pane waits out the usage limit is not usage-limit while its turn runs, or is once it is
+// idle, status says a stopped agent works or a finished one is stopped: this goes red.
+func TestReportUsageLimit(t *testing.T) {
+	const waits = "⏺ Working on it.\n⚠ Usage limit reached · limit resets 3pm\n  Continuing shortly\n"
+	for status, want := range map[string]string{"working": stateUsage, "idle": whatIdle} {
+		t.Run(status, func(t *testing.T) {
+			in := project(t, "w:1 a\n", `{"pane_id":"w:1","name":"a","agent_status":"`+status+`"}`, "w:1")
+			in.All = true
+			got, err := Report(Deps{Store: store.Files{}, Runner: &readRunner{text: waits}, Now: at(0)}, in)
+			if err != nil || !strings.Contains(got, "  a  "+want+"  [pane w:1") {
+				t.Errorf("Report() = %q, %v; want a's row to read %q", got, err, want)
+			}
+		})
+	}
+}
+
 // betweenLog writes session sid's log under in.Projects: a background Bash call of command launched,
 // then the turn's end.
 func betweenLog(t *testing.T, in Input, sid, command string) {

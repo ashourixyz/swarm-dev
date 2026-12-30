@@ -81,7 +81,7 @@ type CheckOut struct {
 // Check is release_check: nil when the release PR may merge, else the refusal as merge_fail is given
 // it. The PR goes into the project's base (BaseFor), whose origin commit Base fetches once, first;
 // plugin.json at that commit and at the head (merge.Contents, unbounded as pr_contents was) differs
-// only in a greater MAJOR.MINOR.PATCH version (checkCompare); the retro gate passes (checkRetro);
+// only in a greater MAJOR.MINOR.PATCH version (CheckCompare); the retro gate passes (checkRetro);
 // gh gives the PR's body; under merge = human, Grant finds agreed HLDs over the stories merged since
 // origin's tag; and Docs passes.
 func (d Deps) Check(in CheckIn) (CheckOut, error) {
@@ -128,7 +128,7 @@ func (d Deps) Moved(in CheckIn, was CheckOut) (CheckOut, error) {
 	return out, err
 }
 
-// checkVersions reads plugin.json at base and at the head, compares them (checkCompare), and gives
+// checkVersions reads plugin.json at base and at the head, compares them (CheckCompare), and gives
 // the base's version and the head's, each as plugin_version reads it from the text.
 func (d Deps) checkVersions(in CheckIn, base string) (was, version string, err error) {
 	old, err := d.checkRead(in.Repo, base, "on "+in.Base+" at "+nonfixRulesCut(base))
@@ -139,7 +139,7 @@ func (d Deps) checkVersions(in CheckIn, base string) (was, version string, err e
 	if err != nil {
 		return "", "", err
 	}
-	if why := checkCompare(old, head, in.Base); why != "" {
+	if why := CheckCompare(old, head, in.Base); why != "" {
 		return "", "", errors.New(checkRefused + in.Target + ": " + why)
 	}
 	// plugin_version <<< "$text": the here-string ends the text with a newline.
@@ -165,13 +165,13 @@ func (d Deps) checkRead(repo, ref, where string) (string, error) {
 	return nonfixRulesSubst(string(b)), nil
 }
 
-// checkCompare is release_check's Python over plugin.json at the base (old) and the head: why the
+// CheckCompare is release_check's Python over plugin.json at the base (old) and the head: why the
 // bump is refused, or "" when it passes. Both are json.loads' objects; anything that raises (text
 // that is not JSON, JSON that is not an object) is checkNotJSON. Then, with "version" popped from
 // both (None when absent): the head's must be MAJOR.MINOR.PATCH as a str (checkFields), above the
 // base's as Python compares the tuples, and the rest the same as json.dumps(sort_keys=True) writes
 // it, so true and 1 differ and key order does not count.
-func checkCompare(old, head, base string) string {
+func CheckCompare(old, head, base string) string {
 	o, okOld := checkObject(old)
 	n, okNew := checkObject(head)
 	if !okOld || !okNew {
