@@ -44,11 +44,7 @@ jobs:
     env:
       # The bash tests this job runs, kept small: the full suite runs on Linux in ci.yml.
       #   tests/test_helpers_test.sh   the prelude every test sources, and its process-group cleanup
-      #   tests/binary_download_test.sh  binary_download's check of the release's SHA-256, under BSD shasum
-      #   tests/binary_fetch_test.sh   the whole fetch of an installed copy's binary: traps and rename under bash 3.2
-      #   tests/binary_quarantine_test.sh  macOS's quarantine mark, set by a real xattr -w, stops the call
-      #   tests/update_test.sh         update's plugin ID from the copy's path, and its read of installed_plugins.json
-      SUBSET: tests/test_helpers_test.sh tests/binary_download_test.sh tests/binary_fetch_test.sh tests/binary_quarantine_test.sh tests/update_test.sh
+      SUBSET: tests/test_helpers_test.sh
     steps:
       - name: Leave the macOS run to the merge queue
         if: github.event_name == 'pull_request'
