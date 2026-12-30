@@ -3,7 +3,7 @@ kind: chore
 status: ready
 port: true
 depends_on: []
-touches: [tests/diff_fixtures_, scripts/test-map.tsv, cmd/swarm, internal, AGENTS.md:speed run]
+touches: [tests/diff_fixtures_, scripts/test-map.tsv, AGENTS.md:speed run]
 estimate_lines: 5000
 ---
 
@@ -18,12 +18,12 @@ A rough count on 2026-12-30 found 129 files, 18,892 lines, with a direct user. T
 - Delete the fixture files nothing uses, and in the files that stay, each `fx_` function and helper nothing uses.
 - Keep the speed run, its list and every command it times. Keep every `*_test.sh` and every Go test.
 - Fix the comments, `scripts/test-map.tsv` rows and docs that name a deleted file, and the `diff_run.sh` comments in the files that stay.
-- Delete no Go entry or other product code, even one only a deleted fixture ran: name it in the PR instead. In product Go files, change comments only.
+- Change no Go file. A command or comment only a deleted fixture used is named in the PR: delete-dead-go-entries removes it.
 - `swarm.sh merge` refuses a PR of over 300 files, so stay under that.
 - This story's `touches` lists each `tests/` path the PR changes, by its exact path, before the PR is ready: the patch check reads it.
 
 **Done when:**
 - The PR lists what it deleted with how each was shown to be unused, and the lines before and after.
 - `tests/speed_run.sh` finds a fixture for every name in `tests/speed_list.txt`, and CI's speed shards time the same commands as before and pass.
-- `git grep` finds no mention of a deleted file outside board/, docs/hld and past records.
+- `git grep` finds no mention of a deleted file outside board/, docs/hld, past records and Go comments.
 - CI is green with no test deleted or skipped.
