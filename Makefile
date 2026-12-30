@@ -27,7 +27,7 @@ SERIAL ?= tests/sleep_scale_test.sh
 # SLOW shards do.
 # flow_test_runs_test joined after the merge queue timed it out at the plain limit
 # (tests/test_shard_test.sh pins it).
-SLOW ?= tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh \
+SLOW ?= tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh \
   tests/flow_test_runs_test.sh
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 export SWARM_SLEEP_SCALE ?= 0.01
