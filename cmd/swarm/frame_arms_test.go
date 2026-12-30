@@ -43,7 +43,7 @@ func newFrameArmWorld(t *testing.T) frameArmWorld {
 		t.Fatal(err)
 	}
 	w := frameArmWorld{root: root, log: filepath.Join(root, "herdr.log")}
-	for _, d := range []string{"bin", "plain", "untrusted", "proj/.swarm/state", "projects/p"} {
+	for _, d := range []string{"bin", "plain", "untrusted", "proj/.swarm/state", "proj/.swarm/sessions", "projects/p"} {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -51,9 +51,11 @@ func newFrameArmWorld(t *testing.T) frameArmWorld {
 	for name, text := range map[string]string{
 		"herdr.log":              "",
 		"proj/.swarm/state/t":    "w:1 s1\n",
-		"proj/.swarm/agents.tsv": "2026-12-01\tcode\ts1\tclaude\topus\thigh\tsid1\n",
+		"proj/.swarm/agents.tsv": "2026-12-01\tcode\ts1\tclaude\topus\thigh\tsid1\n2026-12-01\tcode\tclosed\tclaude\topus\thigh\tsid2\n",
 		"projects/p/sid1.jsonl":  `{"type":"assistant","timestamp":"2026-12-01T10:00:00Z","message":{"model":"claude-opus-5-5","content":[]}}` + "\n",
-		".claude.json":           `{"projects":{"` + root + `/plain":{"hasTrustDialogAccepted":true}}}`,
+		// close's copy of agent closed's log, left as plain text so that a read of it finds the work
+		"proj/.swarm/sessions/2026-12-01-closed-sid2.jsonl.gz": `{"type":"assistant","timestamp":"2026-12-01T10:00:00Z","message":{"model":"claude-opus-5-5","content":[]}}` + "\n",
+		".claude.json": `{"projects":{"` + root + `/plain":{"hasTrustDialogAccepted":true}}}`,
 	} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -85,8 +87,9 @@ func (w frameArmWorld) call(boardRel string, env map[string]string, args ...stri
 
 // Each entry gives the stdout, stderr and exit code its bash arm gave, recorded from bin/swarm.sh at
 // ee869ebeb by running each row there. A missing argument's line alone differs: bash began it with the
-// script's path and line number, and the entry begins it with "swarm: ". An entry that loses its refusal,
-// its argument check, its cut or its frame field turns its row red.
+// script's path and line number, and the entry begins it with "swarm: ". The row of close's copy came
+// later, and no bash run was kept for it. An entry that loses its refusal, its argument check, its cut
+// or its frame field turns its row red.
 func TestFrameArms(t *testing.T) {
 	const noHerdr = "swarm: not running inside a herdr pane (HERDR_ENV != 1)\n"
 	inHerdr := map[string]string{waitHerdrEnv: "1"}
@@ -119,6 +122,7 @@ func TestFrameArms(t *testing.T) {
 
 		{"an agent with a log", "", nil, []string{"_mtime", "s1", "x"}, 0, "1796119200\n", ""},
 		{"an agent with none", "", nil, []string{"_mtime", "nobody"}, 0, "\n", ""},
+		{"an agent whose log only close's copy holds", "", nil, []string{"_mtime", "closed"}, 0, "\n", ""},
 		{"no name to read", "", nil, []string{"_mtime"}, 1, "", "swarm: 1: name\n"},
 
 		{"a trusted folder", "", nil, []string{"_trusted", plain, "x"}, 0, "trusted\n", ""},

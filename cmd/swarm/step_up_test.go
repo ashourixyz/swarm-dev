@@ -719,3 +719,46 @@ func TestBuilderStartsRefuseAClash(t *testing.T) {
 		})
 	}
 }
+
+// If a step-up closes the pane herdr lists under its slug's first 32 characters, which another agent
+// holds, or goes on when it could not close its own builder, this goes red: nothing is closed or stepped
+// up, and the .step-up marker goes.
+func TestStepUpSharedCutClosesNothing(t *testing.T) {
+	const one, two, cut = "clash-step-with-a-slug-past-the-cut-one", "clash-step-with-a-slug-past-the-cut-two", "clash-step-with-a-slug-past-the-"
+	r := stepUpNew(t)
+	stepUpWrite(t, filepath.Join(r.proj, "docs", "stories", one+".md"), r.read("proj/docs/stories/s.md"))
+	stepUpWrite(t, filepath.Join(r.proj, ".swarm", "agents.tsv"), "2026-11-01\tcode\t"+cut+"\tclaude\tsonnet\tmedium\t-\n")
+	wt := exec.Command("git", "-C", r.proj, "worktree", "add", "-q", "-b", "story/"+one, filepath.Join(r.root, "proj-wt", one), "origin/main")
+	if out, err := wt.CombinedOutput(); err != nil {
+		t.Fatalf("git worktree add: %v: %s", err, out)
+	}
+	stepUpWrite(t, filepath.Join(r.root, "h", "agents"), cut+" w:9 idle\n")
+	stepUpWrite(t, filepath.Join(r.proj, ".swarm", "state", "e"), "w:9 "+two+"\n")
+	code := r.run(context.Background(), false, one, "stalled")
+	if want := "step-up: " + one + "'s builder pane was not closed (see above), so nothing was stepped up"; code != 1 || !strings.Contains(r.stderr.String(), want) {
+		t.Errorf("step-up exited %d; stdout %q, stderr %q; want 1 and %q", code, r.stdout, r.stderr, want)
+	}
+	if got := r.read("h/agents"); got != cut+" w:9 idle\n" || r.read("proj/.swarm/state/e") != "w:9 "+two+"\n" {
+		t.Errorf("herdr's agents after it: %q, and the panes on record %q; want %s's as they were", got, r.read("proj/.swarm/state/e"), two)
+	}
+	if _, err := os.Stat(filepath.Join(r.proj, ".swarm", "briefs", one+".step-up")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the .step-up marker is left: %v", err)
+	}
+	if ev := strings.Join(r.events(), "\n"); strings.Contains(ev, "escalate ") {
+		t.Errorf("events.tsv %q; want no escalate line", ev)
+	}
+}
+
+// If a step-up by hand with no --resume took the step lock, it would refuse while another holds it: this
+// goes red, as it does when the step-up touches that lock.
+func TestStepUpByHandTakesNoStepLock(t *testing.T) {
+	r := stepUpNew(t)
+	held := strconv.Itoa(os.Getppid()) + "\n"
+	stepUpWrite(t, filepath.Join(r.proj, ".swarm", "locks", "step-up-s", "pid"), held)
+	if code := r.run(context.Background(), false, "s", "no-pr"); code != 0 {
+		t.Errorf("step-up s no-pr with the step lock held exited %d; stdout %q, stderr %q", code, r.stdout, r.stderr)
+	}
+	if got := r.read("proj/.swarm/locks/step-up-s/pid"); got != held {
+		t.Errorf("the step lock's pid is %q after it; want %q, its holder's", got, held)
+	}
+}

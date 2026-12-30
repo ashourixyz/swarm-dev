@@ -106,5 +106,48 @@
   "name": "a board outside the repo",
   "outside": true,
   "steps": [["write", "bin/x", "x"], ["commit"], ["push"]]
+ },
+ {
+  "name": "a commit of the board's alone",
+  "steps": [["write", "docs/stories/README.md", "x"], ["commit"], ["push"]]
+ },
+ {
+  "name": "a root board, a commit outside its paths",
+  "at_root": true,
+  "steps": [["write", "bin/x", "x"], ["commit"], ["push"]],
+  "memo": []
+ },
+ {
+  "name": "a root board, its Board.base alone",
+  "at_root": true,
+  "steps": [["write", "Board.base", "x"], ["commit"], ["push"]]
+ },
+ {
+  "name": "a root board, a file under its stories/ alone",
+  "at_root": true,
+  "steps": [["write", "stories/README.md", "x"], ["commit"], ["push"]]
+ },
+ {
+  "name": "a root board, a retro file alone",
+  "at_root": true,
+  "steps": [["write", "retros/v1.2.0.md", "x"], ["commit"], ["push"]]
+ },
+ {
+  "name": "a root board, a script under retros/",
+  "at_root": true,
+  "steps": [["write", "retros/x.sh", "x"], ["commit"], ["push"]],
+  "memo": []
+ },
+ {
+  "name": "no plugin.json",
+  "steps": [["rm", ".claude-plugin/plugin.json"], ["write", "bin/x", "x"], ["commit"], ["push"]]
+ },
+ {
+  "name": "the tag missing",
+  "steps": [["write", "bin/x", "x"], ["commit"], ["untag", "v1.2.0"], ["push"]]
+ },
+ {
+  "name": "the tag not on origin/main",
+  "steps": [["write", "bin/x", "x"], ["commit"], ["sidetag", "v1.2.0"], ["push"]]
  }
 ]

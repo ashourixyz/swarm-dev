@@ -232,3 +232,49 @@ func TestReportHandsMergedOn(t *testing.T) {
 		t.Errorf("Merged got %q; want s1 alone with %q", got, want)
 	}
 }
+
+// reportReworkHost is gh with a second story: s2's one PR, merged on 2026-11-12.
+type reportReworkHost struct{ reportHost }
+
+func (h reportReworkHost) Run(ctx context.Context, args ...string) iface.GhResult {
+	r := h.reportHost.Run(ctx, args...)
+	if len(args) > 3 && args[3] == "story/s2" {
+		r.Stdout = []byte(strings.NewReplacer("/pull/1", "/pull/2", "2026-11-02", "2026-11-12").Replace(string(r.Stdout)))
+	}
+	return r
+}
+
+// If ReworkSince, flow's --since, stops bounding rework in place of outcomes' own --since, gh's search
+// still starts at s1's merge, before the 7 days ReworkSince reaches back, and s1's rework is still
+// judged: this goes red.
+func TestReportReworkSince(t *testing.T) {
+	for _, c := range []struct{ name, since, search, s1 string }{
+		{"outcomes' own since", "", "merged:2026-11-02..2026-11-20", "0"},
+		{"flow's since", "2026-11-17", "merged:2026-11-12..2026-11-20", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			in, calls, _ := reportProject(t, "")
+			for path, text := range map[string]string{
+				in.AgentsLog:                "2026-11-02\tcode\ts1\tclaude\topus\thigh\t-\n2026-11-12\tcode\ts2\tclaude\topus\thigh\t-\n",
+				in.Board + "/stories/s2.md": reportTestStory,
+			} {
+				if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			in.Host = func(dir string) iface.CodeHost { return reportReworkHost{reportHost{dir: dir, calls: calls}} }
+			in.Args, in.ReworkSince = []string{"--since", "2026-11-01"}, c.since
+			rows, _, err := Report(in)
+			if err != nil {
+				t.Fatalf("Report: %v", err)
+			}
+			lines := strings.Split(rows, "\n")
+			if got := reportColumn(t, lines[0], lines[1], "rework"); got != c.s1 {
+				t.Errorf("s1's rework is %q; want %q", got, c.s1)
+			}
+			if last := (*calls)[len(*calls)-1]; !strings.HasSuffix(last, " --search "+c.search) {
+				t.Errorf("the last gh call is %q; want rework's search, %s", last, c.search)
+			}
+		})
+	}
+}

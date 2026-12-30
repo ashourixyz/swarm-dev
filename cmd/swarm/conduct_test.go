@@ -181,6 +181,19 @@ func TestConductRunRefusals(t *testing.T) {
 	}
 }
 
+// If conduct writes its brief from any settings but the frame's, this goes red: with stack_on_clash on,
+// the brief says to start a story stacked on one it only clashes with.
+func TestConductBriefReadsTheSettings(t *testing.T) {
+	c := &call{stderr: io.Discard, store: store.Files{}, frame: readFrame(append(handoff(), "SWARMDEV_CAP_ROUND=4", "SWARMDEV_PROJECT_BRIEF="))}
+	for _, set := range []string{"off", unblockOn} {
+		c.frame.settings = []setting{{key: unblockStackOnClashKey, value: set}}
+		text, err := conductBrief(c, "backlog")
+		if got := strings.Contains(text, "With stack_on_clash on"); err != nil || got != (set == unblockOn) {
+			t.Errorf("stack_on_clash %s: the brief names it: %v, %v", set, got, err)
+		}
+	}
+}
+
 // A conduct whose conductor another process is starting (its start lock names a pid that runs) exits 1
 // saying so, and leaves that lock alone; a lock whose pid is gone does not stop it. If conductRun handed
 // Start no lock, or another path's, this goes red.

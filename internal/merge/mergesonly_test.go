@@ -13,7 +13,7 @@ import (
 
 // MergesOnly against bash's base_merges_only, rule for rule: a work repo w pushes main and each case's
 // PR head (refs/pull/7/head) to a bare origin at <root>/o/r.git, whose clone <root>/r the read fetches
-// into, as merge_base_accept_test.sh and review_head_test.sh build them.
+// into, as review_head_test.sh builds them.
 
 // mergesOnlyRig is the prFetchRig of the origin and its clone, and the work repo that builds each head.
 type mergesOnlyRig struct {
@@ -190,6 +190,24 @@ func TestMergesOnlyCarry(t *testing.T) {
 	notOwn := " is not git's own merge of its parents: its remerge-diff is not empty (a resolved conflict, a dropped line or an edit)"
 	m.refused(t, revK, k, "merge "+droppedShort(k)+notOwn+", and the PR's own diff is not the same: it now changes extra")
 	mergesOnlyReadsFail(t, m, revR, r, "merge "+droppedShort(r)+notOwn+", and the PR's own diff cannot be compared: _review-carry: ")
+
+	// A submodule pointer set by hand in the merge, in a clone whose config hides pointers from git show, then
+	// one whose .gitmodules hides this one from diff-tree too.
+	m.branch("p", "main")
+	revP := m.w.commit("p", "p", "p\n")
+	m.land("g", "g1\n")
+	m.w.on("p")
+	m.w.git("merge", "-q", "--no-ff", "--no-commit", "main")
+	m.w.git("update-index", "--add", "--cacheinfo", "160000,"+revP+",sub")
+	m.w.git("commit", "-q", "--no-edit")
+	p := m.w.git("rev-parse", "HEAD")
+	(&droppedRepo{t: t, dir: m.clone}).git("config", "diff.ignoreSubmodules", "all")
+	sub := "merge " + droppedShort(p) + notOwn + ", and the PR's own diff is not the same: it now changes sub"
+	m.refused(t, revP, p, sub)
+	if err := os.WriteFile(filepath.Join(m.clone, ".gitmodules"), []byte("[submodule \"sub\"]\n\tpath = sub\n\tignore = all\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.refused(t, revP, p, sub)
 }
 
 // mergesOnlyFailing is the git adapter, but a call fail picks exits 128 with two lines on stderr, as a
