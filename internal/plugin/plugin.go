@@ -1,9 +1,9 @@
-// Package plugin holds the rules over the plugin's own files. Version is bin/swarm.sh's
-// plugin_version, rule for rule: the top-level "version" string of a plugin.json. The
-// wrapper keeps the bash as its own rule, so bash_compare_test.go runs both over every case in
-// testdata/ and compares what they print. Repo (repo.go) is the GitHub owner/name a plugin.json names, which
-// bash's plugin_repo read with Python; repo_test.go checks it against the Python's recorded answers
-// in testdata/repo/.
+// Package plugin holds the rules over the plugin's own files. Version gives the top-level "version"
+// string of a plugin.json, as bash's plugin_version did: the name comments elsewhere give this rule.
+// bin/swarm.sh's own plugin_version, which runs before there is a binary, takes only the layout this repo
+// ships, and internal/starter's version_test.go holds it to Version's answer or none. Repo (repo.go) is
+// the GitHub owner/name a plugin.json names, which bash's plugin_repo read with Python; repo_test.go
+// checks it against the Python's recorded answers in testdata/repo/.
 package plugin
 
 import "bytes"
@@ -24,7 +24,7 @@ const asciiEnd = 128
 const hexDigits = 4
 
 // Version returns the top-level "version" string of the plugin.json text b, and true; or "" and
-// false. It is a scanner, not encoding/json, as the bash is: it takes text json.load refuses (no
+// false. It is a scanner, not encoding/json: it takes text json.load refuses (no
 // commas, bare words) and checks only that brackets pair and escapes are JSON's.
 //
 // The text stops at its first NUL, as bash's read with an empty -d delimiter does. Leading
