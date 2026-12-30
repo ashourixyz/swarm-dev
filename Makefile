@@ -28,10 +28,8 @@ SERIAL ?= tests/sleep_scale_test.sh
 # SLOW shards do.
 # flow_test_runs_test joined after the merge queue timed it out at the plain limit
 # (tests/test_shard_test.sh pins it).
-# board_pr_test joined after builders' local runs killed it at the plain limit (TIMEOUT at 600 s) more
-# than any other file outside SLOW.
 SLOW ?= tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh \
-  tests/flow_test_runs_test.sh tests/board_pr_test.sh
+  tests/flow_test_runs_test.sh
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 export SWARM_SLEEP_SCALE ?= 0.01
 # The recipe's shell execs the runner, so make's own child is scripts/test.sh and the TERM make passes

@@ -540,8 +540,8 @@ func publishBash(t *testing.T, f publishFx, c publishCase, gh publishGh, loader,
 }
 
 // If a call ran under the other kind's bound, a merged-or-closed read killed or cut at its bound
-// passed as "no", a reflog read that failed went on, a staged-changes read cut at its bound read as
-// "nothing to commit", gh's output that is no list went on, a failed push still opened a PR, or a
+// passed as "no", or one that ended on a Ctrl-C's 130 did, a reflog read that failed went on, a
+// staged-changes read cut at its bound or ended on 130 read as "nothing to commit", gh's output that is no list went on, a failed push still opened a PR, or a
 // split-pr write that failed passed, a row goes red.
 func TestPublishDoubles(t *testing.T) {
 	const net, local = 7 * time.Second, 9 * time.Second
@@ -572,6 +572,10 @@ func TestPublishDoubles(t *testing.T) {
 			want:   Refusal{Text: "board-pr: cannot tell whether the PR on board/x has merged or closed"},
 			calls:  []string{"remote" + lb, "reflog" + lb, "merge-base" + lb},
 			bounds: []string{"pr list" + nb}},
+		{name: "merge-base ends on a Ctrl-C's 130", ends: map[string]iface.GitResult{"merge-base": {Code: 130}}, gh: publishGh{list: gone},
+			want:   Refusal{Text: "board-pr: cannot tell whether the PR on board/x has merged or closed"},
+			calls:  []string{"remote" + lb, "reflog" + lb, "merge-base" + lb},
+			bounds: []string{"pr list" + nb}},
 		{name: "merge-base does not start", noStart: "merge-base", gh: publishGh{list: gone, create: made},
 			calls:  []string{"remote" + lb, "reflog" + lb, "merge-base" + lb, "add" + lb, "diff" + lb, "commit" + lb, "push" + nb},
 			bounds: []string{"pr list" + nb, "pr create" + nb}},
@@ -580,6 +584,11 @@ func TestPublishDoubles(t *testing.T) {
 		{name: "staged changes cut", ends: map[string]iface.GitResult{"diff": {Code: -9, TimedOut: true, Stderr: "cut\n"}},
 			gh:     publishGh{list: publishAnswer{out: "[]"}},
 			want:   Refusal{Text: "board-pr: cannot tell whether /wt has changes to commit", Stderr: "cut\n"},
+			calls:  []string{"remote" + lb, "reflog" + lb, "add" + lb, "diff" + lb},
+			bounds: []string{"pr list" + nb}},
+		{name: "staged changes end on a Ctrl-C's 130", ends: map[string]iface.GitResult{"diff": {Code: 130}},
+			gh:     publishGh{list: publishAnswer{out: "[]"}},
+			want:   Refusal{Text: "board-pr: cannot tell whether /wt has changes to commit"},
 			calls:  []string{"remote" + lb, "reflog" + lb, "add" + lb, "diff" + lb},
 			bounds: []string{"pr list" + nb}},
 		{name: "gh pr list gives no list", gh: publishGh{list: publishAnswer{out: "{}"}},
