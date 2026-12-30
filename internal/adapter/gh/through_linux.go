@@ -32,7 +32,9 @@ func throughStart(path string, args []string, files iface.GhFiles, caught chan<-
 	runtime.LockOSThread()
 	signal.Ignore(syscall.SIGINT, syscall.SIGQUIT)
 	err := cmd.Start()
-	signal.Notify(caught, sigs...)
+	if len(sigs) > 0 { // Notify with no signals would catch every one
+		signal.Notify(caught, sigs...)
+	}
 	throughQuitDefault()
 	if err != nil {
 		runtime.UnlockOSThread()

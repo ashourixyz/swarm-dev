@@ -698,7 +698,9 @@ func frameStop(run func() int, line func()) int {
 	frameStopSet(true)
 	defer frameStopSet(false)
 	caught := make(chan os.Signal, upgradeSignalsQueue)
-	signal.Notify(caught, signalsNotIgnored()...) // never none: Go reads an inherited ignore of HUP and INT alone
+	if sigs := signalsNotIgnored(); len(sigs) > 0 { // Notify with no signals would catch every one, Go's own SIGURG too
+		signal.Notify(caught, sigs...)
+	}
 	done := make(chan int, 1)
 	go func() { done <- run() }()
 	for {
