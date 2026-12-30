@@ -36,7 +36,7 @@ const (
 
 func init() {
 	// bash's poll_loop ran it as settle's wake-up; the wait (wait.go) now runs the loop in process
-	// (pollLoopWatch), and wait_poll_loop_test.sh runs the entry.
+	// (pollLoopWatch), which moved_wait_test.go drives.
 	register("_poll-loop", entry{needsFrame: true, run: func(c *call) int { return pollLoopCmd(c, herdr.Runner{}) }})
 }
 

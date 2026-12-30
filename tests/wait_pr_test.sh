@@ -2,8 +2,8 @@
 # wait_pr_test.sh — swarm.sh wait-pr: it polls ci_gate head on a PR's head until nothing is pending,
 # exits 0 green (printing the head SHA and each check), 1 red, and 2 on a gh error, retrying only a
 # transient one, at most 3 in a row. Checks that stay queued are read less often, and a rate limit
-# with its budget spent waits once for the reset. wait_pr_deadline_test.sh holds the rest of its
-# cases. gh and sleep are stubs on PATH (wait_pr_fixture.sh).
+# with its budget spent waits once for the reset. cmd/swarm/moved_wait_test.go holds the rest
+# of its cases. gh and sleep are stubs on PATH (wait_pr_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_pr_fixture.sh runs SWARM, and sets rc, took and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
