@@ -58,7 +58,6 @@ scripts/test.sh Makefile	all
 # test as naming one; this row is how the selector's files reach it.
 scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
 scripts/build.sh	tests/build_test.sh
-scripts/go-shard.sh	tests/go_shard_test.sh
 scripts/*	named
 # Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
 # skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
