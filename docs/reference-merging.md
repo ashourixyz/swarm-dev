@@ -440,6 +440,7 @@ A red head refuses with `<base> is red at <sha7>: <red required checks>; nothing
 An open fix-main story refuses too, whatever the head reads: one on the board for a red of the same repo and base that no `main-green` has cleared.
 Its line is `fix-main-<sha7> is open, as <base> of <owner/repo> went red: nothing but a fix-main story's PR merges into <base> until that fix lands and CI there is green; run swarm.sh merge again then`.
 A head that is pending, or has no check run or status yet, merges as before.
+Once the base takes merges again, `swarm.sh watch` says so with a `base-green:` line that lists the reviewed PRs refused this way ([reference-building.md § Building](reference-building.md#building)).
 A read that fails refuses with `cannot tell whether <base> is green at <sha7>: <why>; run swarm.sh merge again`.
 When the head's commit itself cannot be read, the line is `cannot tell whether <base> is green: its head cannot be read: <why>; run swarm.sh merge again`.
 When the head is red and the checks the base requires cannot be read, the `<why>` names the red checks and that read's error.

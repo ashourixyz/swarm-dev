@@ -59,7 +59,8 @@ func conductStopRule(epic, merge string) string {
 // several PRs, kept or not, is the lead's, as next's review-agent rule (internal/next's ReviewAgentOwns)
 // counts it), and again on each new head's checks-finished line, which review-agent refuses while the
 // last one still reviews or once the head has passed; it is never in the loop otherwise: two in it would
-// send findings and count rounds twice. A review agent's stop note hands the story back: on head moved:
+// send findings and count rounds twice. On watch's base-green line it has each listed PR's review
+// agent run its merge again. A review agent's stop note hands the story back: on head moved:
 // it starts a new one, on review's held: it waits for the parent's merge, and on the rest it acts as on
 // its own wait on the builder. A refused merge nobody else acts on (run merge again, unconfirmed, a base
 // red or timed out after it) goes to the lead at once, as a to-lead note (conductNotes gives its path),
@@ -82,6 +83,14 @@ func conductStopReview(home string) string {
 		"still reviews, review-agent refuses and nothing starts; the stop note below starts it once that one",
 		"stops. When review-agent refuses because its findings file is a pass of that head and the story is no",
 		"longer ready, the review passed and its hand-off has the PR: start nothing for that head.",
+		"When `swarm.sh watch` prints `base-green: <repo> <base> takes merges again: <slug> (swarm.sh merge",
+		"<PR URL>), ...`, each PR it lists passed its review, and `swarm.sh merge` refused it only because the",
+		"base was red or a fix-main story was open. That is over. At once, for each one, write a file with the",
+		"Write tool that says so and tells the review agent to run its merge of <PR URL> again, and send it with",
+		"`swarm.sh tell review-<slug> nudge <file>`, with no wait first: a busy one gets it when its turn ends.",
+		"Run no merge yourself, and start no review agent: the head has passed. The line comes once for each",
+		"refusal, so act on every PR it lists. Before it comes, nudge nobody over a merge refused with",
+		"`<base> is red at <sha>` or `fix-main-<sha> is open`.",
 		"A story `swarm.sh status` lists as `kept:` (a close kept its PR unreviewed) gets one the same",
 		"way: first make sure its builder is open, since the review agent sends it the findings (with none,",
 		"start one in its worktree as the Stacked rule says for `(no builder)`, with a brief that names the",

@@ -90,7 +90,7 @@ func TestNetReadEntryGhForm(t *testing.T) {
 // Each form, its read hung past a 1-second bound, exits 142 near the bound, with nothing on stdout,
 // and kills gh's whole group, so the child the hung gh started is gone too, as within's kill of the
 // group left none. Merge's red base step reads its head through the gh form and its CI through the
-// ci_gate form (merge_branch.go's redBase).
+// ci_gate form (merge_branch.go's mergeBranchRedBase).
 func TestNetReadEntryCutsAtTheDeadline(t *testing.T) {
 	for _, form := range [][]string{{"gh", "api", "repos/o/r/x"}, {"ci_gate", "base", "o/r", netReadTestSHA}} {
 		t.Run(form[0], func(t *testing.T) {

@@ -88,6 +88,14 @@ type Loop struct {
 	EpicNames func(epic string) ([]string, error)
 	// Resolve is repo_slug: a repo name's owner/name, the error its reason.
 	Resolve func(name string) (string, error)
+	// BaseRefusals is events.tsv's stories whose last merge was refused for a red base (BaseRefusals), read
+	// once for each repo a poll lists PRs of; nil says no base-green line. The three after it are asked only
+	// for such a story: BaseShut is merge's own rule, why no story PR may merge into the repo's base now, ""
+	// when one may; StoryPRs the story's prs: URLs; and ReviewPassed whether its review is a pass on a head.
+	BaseRefusals func() map[string]BaseRefusal
+	BaseShut     func(repo, base string) string
+	StoryPRs     func(slug string) []string
+	ReviewPassed func(slug, sha string) bool
 	// Waiting is the agents of this project waiting now, "<name> (<why>)" each, false when a read
 	// failed; nil when HERDR_ENV is not 1.
 	Waiting func(ctx context.Context) ([]string, bool)
@@ -109,6 +117,7 @@ type loopState struct {
 	gqlSaid  map[string]bool   // the repos whose failed GraphQL read is said, until one succeeds
 	unlisted map[string]bool   // the repos whose failed list is said, until one succeeds
 	unread   map[string]bool   // the PRs (<repo>#<n>) whose failed check-runs read is said, likewise
+	shut     map[string]string // why each <repo> <base> that PRs wait on takes no merge, as last said
 	epic     epicState
 
 	warned   bool // a mergeable read failed this poll, said once
@@ -136,7 +145,7 @@ func (l *Loop) Run(ctx context.Context) error {
 
 // loopStart resolves the ladder's homes, once, and makes watch-seen's folder where there is none.
 func (l *Loop) loopStart() *loopState {
-	s := &loopState{homes: map[string]string{}, homed: map[string]bool{}, gqlSaid: map[string]bool{}, unlisted: map[string]bool{}, unread: map[string]bool{},
+	s := &loopState{homes: map[string]string{}, homed: map[string]bool{}, gqlSaid: map[string]bool{}, unlisted: map[string]bool{}, unread: map[string]bool{}, shut: map[string]string{},
 		epic: epicState{known: map[string]bool{}, said: map[string]bool{}}}
 	for _, name := range l.Names {
 		s.epic.known[name] = true
@@ -168,7 +177,7 @@ func (l *Loop) loopHomes(s *loopState) {
 // loopScoped is a watch with --epic or --backlog: one with heads.
 func (l *Loop) loopScoped() bool { return len(l.Heads) > 0 }
 
-// loopPoll is one poll: each repo's list and rows, then the waiting agents, then epic-done. It is done
+// loopPoll is one poll: each repo's list, rows and base-green line, then the waiting agents, then epic-done. It is done
 // when it said a line or a red scan stepped up.
 func (l *Loop) loopPoll(ctx context.Context, s *loopState) (bool, error) {
 	s.warned, s.listed, s.epicOpen, s.gql, s.rest = false, true, false, false, false
@@ -200,6 +209,9 @@ func (l *Loop) loopPoll(ctx context.Context, s *loopState) (bool, error) {
 			if done, err := l.loopRow(ctx, s, repo, row); done || err != nil {
 				return true, err
 			}
+		}
+		if done, err := l.baseGreen(ctx, s, repo, rows); done || err != nil {
+			return true, err
 		}
 	}
 	if err := ctx.Err(); err != nil {

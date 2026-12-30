@@ -16,6 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
+	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/eventreads"
@@ -399,9 +400,16 @@ func (w *watchWire) loop(out io.Writer, until *int64) *watch.Loop {
 		},
 		MergedState: func(repo string, n int) (string, bool) { return watchMergedState(w.plain, repo, n) },
 		StoryEpic:   func(slug string) string { return watchField(&c, c.frame.board+watchStories+slug+watchItemExt, "epic") },
-		WorkLeft:    w.workLeft,
-		EpicNames:   w.epicNames,
-		Resolve:     w.resolve,
+		BaseRefusals: func() map[string]watch.BaseRefusal {
+			text, _ := c.store.ReadFile(c.frame.eventsLog)
+			return watch.BaseRefusals(string(text))
+		},
+		BaseShut:     w.baseShut,
+		StoryPRs:     w.storyPRs,
+		ReviewPassed: func(slug, sha string) bool { return leadReadsReviewPass(&c, slug, sha) },
+		WorkLeft:     w.workLeft,
+		EpicNames:    w.epicNames,
+		Resolve:      w.resolve,
 		Reads: watch.Reads{Plain: w.plain, Conditional: w.cond, Store: c.store, Pid: os.Getpid(), Pause: clock.Sleep,
 			PollCache: project + watchPollCache, Share: w.share, Now: func() int64 { return clock.Real().Unix() },
 			Shared: func() string { return ghEnvShared(os.LookupEnv, store.Files{}) }},
@@ -526,6 +534,24 @@ func (w *watchWire) onHead(slug string) watch.OnHead {
 	merged, accepted := stalls.Carried(string(text))
 	return watch.OnHead{Findings: findings, Head: head, Merged: merged[slug], Accepted: accepted[slug],
 		Open: func() bool { return reviewPassOpen(c, slug) }}
+}
+
+// baseShut is why swarm.sh merge would refuse a story PR into repo's base now, "" when it would not: merge's
+// own red-base rule (mergeBranchRedBase), by conditional reads as watch's are. It names no story, so a
+// fix-main story's PR, which merges over the red it fixes, is judged as any other. ci_gate's stderr is
+// dropped, since the refusal says why a read failed and a poll asks again.
+func (w *watchWire) baseShut(repo, base string) string {
+	c := *w.c
+	c.stderr = io.Discard
+	return mergeBranchRedBase(c.readCtx(), &c, w.cond, merge.RedBaseIn{Repo: repo, Base: base})
+}
+
+// storyPRs is the PR URLs on slug's prs: line, none when it has none or cannot be read.
+func (w *watchWire) storyPRs(slug string) []string {
+	c := w.c
+	urls, _ := boardstate.StoryPRs(frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project},
+		c.frame.board+watchStories+slug+watchItemExt)
+	return urls
 }
 
 // workLeft is agent_work_left <epic>: internal/next's rule over the board as it is now. A board that

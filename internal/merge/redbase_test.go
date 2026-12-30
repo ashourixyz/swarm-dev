@@ -137,3 +137,27 @@ func TestRedBase(t *testing.T) {
 		})
 	}
 }
+
+// TestRedBaseRefused reads each recorded refusal back: a closed base's gives the base, and its repo when
+// the line names one, and any other, a read that failed or a PR that may merge, is not one. If a refusal's
+// words change and the reader does not, watch's base-green line never comes: this goes red.
+func TestRedBaseRefused(t *testing.T) {
+	shut := 0
+	for _, c := range redBaseTestCases(t) {
+		why := strings.TrimSpace(c.Want.Stdout)
+		wantBase, wantRepo, wantOK := "", "", strings.Contains(why, "nothing but a fix-main story's PR merges into")
+		if wantOK {
+			shut++
+			wantBase = c.Base
+			if strings.Contains(why, " is open, as ") {
+				wantRepo = redBaseTestRepo
+			}
+		}
+		if base, repo, ok := RedBaseRefused(why); base != wantBase || repo != wantRepo || ok != wantOK {
+			t.Errorf("%s: %q reads as base %q, repo %q, %v; want %q, %q, %v", c.Name, why, base, repo, ok, wantBase, wantRepo, wantOK)
+		}
+	}
+	if shut == 0 {
+		t.Error("no recorded case refuses for a closed base")
+	}
+}
