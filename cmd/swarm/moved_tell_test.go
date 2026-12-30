@@ -83,7 +83,7 @@ const (
 type movedTellFx struct {
 	t                         *testing.T
 	root, proj, queue, events string
-	hold                      *os.File // the write end every process of the case inherits
+	held, hold                *os.File // a pipe, whose write end hold every process of the case inherits
 }
 
 // movedTellSetup makes a project whose agents.tsv and tab record hold b1, a Claude builder of session sb in
@@ -112,22 +112,34 @@ func movedTellSetup(t *testing.T) *movedTellFx {
 	f.write("proj/.swarm/agents.tsv", movedTellAgent("code", "b1", "claude", "sb"))
 	f.screen("empty-box.txt")
 	f.busy()
-	held, hold, err := os.Pipe()
-	tellMust(t, err)
-	f.hold = hold
+	f.pipe()
 	t.Cleanup(func() {
 		later, _ := filepath.Glob(f.queue + "/*.later")
 		for _, l := range later {
 			_ = os.Remove(l) // a check still looking ends once its .later is gone
 		}
-		_ = hold.Close()
-		_ = held.SetReadDeadline(time.Now().Add(movedTellBound))
-		if _, err := io.Copy(io.Discard, held); err != nil {
-			t.Errorf("a process this case started still runs %s after it: %v", movedTellBound, err)
-		}
-		_ = held.Close()
+		f.ended()
 	})
 	return f
+}
+
+// pipe gives the processes the case starts from here on a new pipe to inherit.
+func (f *movedTellFx) pipe() {
+	f.t.Helper()
+	var err error
+	f.held, f.hold, err = os.Pipe()
+	tellMust(f.t, err)
+}
+
+// ended waits for every process the case started to end, as the pipe reads to its end only then.
+func (f *movedTellFx) ended() {
+	f.t.Helper()
+	_ = f.hold.Close()
+	_ = f.held.SetReadDeadline(time.Now().Add(movedTellBound))
+	if _, err := io.Copy(io.Discard, f.held); err != nil {
+		f.t.Errorf("a process this case started still runs %s on: %v", movedTellBound, err)
+	}
+	_ = f.held.Close()
 }
 
 // movedTellAgent is an agents.tsv line.
@@ -227,13 +239,12 @@ func (f *movedTellFx) until(what string, ok func() bool) {
 	}
 }
 
-// settle waits for the check a tell left in dir (the queue, or the inbox) to end.
-func (f *movedTellFx) settle(dir string) {
+// settle waits for the check a tell left to end. Its .later goes before it lets go of its lock, so only the
+// end of its process says it holds none; a lock it leaves behind stays for the case to see.
+func (f *movedTellFx) settle() {
 	f.t.Helper()
-	f.until("the check's end", func() bool {
-		later, _ := filepath.Glob(filepath.Join(f.proj, ".swarm", dir, "*.later"))
-		return len(later) == 0
-	})
+	f.ended()
+	f.pipe()
 }
 
 // prompts is how many prompts went to pane.
@@ -512,7 +523,7 @@ func TestMovedTellNoteWakes(t *testing.T) {
 			}
 			f.expect("the note's line", movedTellNote(f), want)
 			f.expect("the notes in the inbox", strings.Count(f.read(inbox+".md"), "\nstart s2 first\n"), 1)
-			f.settle("inbox")
+			f.settle()
 			f.expect("the prompts once the check ended", f.prompts("w:7"), c.prompts)
 		})
 	}
@@ -540,7 +551,7 @@ func TestMovedTellNoteOutlivesItsSender(t *testing.T) {
 	f.expect("the notes in the inbox", strings.Count(f.read(inbox+".md"), "\nstart s2 first\n"), 1)
 	f.expect("a prompt mid-turn", f.prompts("w:7"), 0)
 	f.status("sc", "idle", "conduct-e w:7 idle sc")
-	f.settle("inbox")
+	f.settle()
 	f.expect("the prompts once its turn ended", f.prompts("w:7"), 1)
 }
 
@@ -674,7 +685,7 @@ func TestMovedTellQueuedTellEnds(t *testing.T) {
 			}
 			f.queued("fix round one")
 			c.after(f)
-			f.settle("tells")
+			f.settle()
 			f.remove("listfail")
 			f.expect("the prompts", f.prompts("w:9"), c.prompts)
 			f.expect("the queue", f.left("b1.*"), c.left)
@@ -740,7 +751,7 @@ func TestMovedTellQueuedGoalFails(t *testing.T) {
 	f.queued("fix round goal")
 	f.write("goalwait", "")
 	f.idle()
-	f.settle("tells")
+	f.settle()
 	f.expect("the prompts", f.prompts("w:9"), 1)
 	f.expect("the findings rounds", strings.Count(f.read("proj/.swarm/events.tsv"), "verdict=findings"), 1)
 	u := filepath.Join(f.queue, "b1.findings.undelivered")
@@ -805,7 +816,7 @@ func TestMovedTellGoneReachesTheLeadOnce(t *testing.T) {
 	f.expect("the panes that poll read", f.read("lead-reads"), "w:9\n") // the tell's own check is no tell to b1
 	f.expect("the tell still waits", f.left("b1.findings"), "b1.findings")
 	f.write("claude.json", "[]")
-	f.settle("tells")
+	f.settle()
 	polls := f.lead() + f.lead() + f.lead()
 	why := "b1's Claude session in pane w:9 has ended (gone)"
 	f.expect("three polls' lines", movedTellAt.ReplaceAllString(polls, "$1 ("), f.undelivered(why, false))
