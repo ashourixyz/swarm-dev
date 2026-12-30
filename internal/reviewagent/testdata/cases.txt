@@ -1,7 +1,7 @@
-# cases.txt — the cases record.sh runs through bash's review_at_head, review_next and review_recheck,
-# and athead_test.go, next_test.go and recheck_test.go replay through the Go. A case is `=== <name>`
-# then `<key> <value>` lines; @a to @f stand for a's to f's 40-character SHA. record.sh's header lists
-# the keys.
+# cases.txt — the cases bash's review_at_head, review_next and review_recheck were recorded over before the port
+# (the recorder is gone: change the answers by hand), which athead_test.go, next_test.go and recheck_test.go replay through the Go. A case is `=== <name>`
+# then `<key> <value>` lines; @a to @f stand for a's to f's 40-character SHA. The keys are in
+# git show v0.49.1:internal/reviewagent/testdata/record.sh's header, as athead_test.go:36 names it.
 
 === at-start-at-head
 run at s https://github.com/o/r/pull/7

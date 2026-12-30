@@ -1,4 +1,4 @@
-# cases.txt: the epic ticket cases. record.sh runs bin/lib/board.sh's epic_unticketed or
+# cases.txt: the epic ticket cases. The recorder runs bin/lib/board.sh's epic_unticketed or
 # draft_lead_why on each and writes expected.tsv; ticket_test.go runs the Go on each and compares.
 #
 # A case starts with a line "== <name> ==". Its settings follow, one a line, then its files:
