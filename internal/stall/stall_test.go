@@ -188,6 +188,16 @@ func TestAge(t *testing.T) {
 	}
 }
 
+// A watch logs pr-opened for a story whose builder may have stopped, so the line is no sign of life. If
+// LastSeen counted it, the age would not be the build's 40 minutes.
+func TestAgeSkipsAnOpenedPR(t *testing.T) {
+	events := "2026-10-22T10:00:00Z\tstory\ty\tw:me\tok\n2026-10-22T10:39:00Z\tpr-opened\ty\tw:me\tok\n"
+	seen := LastSeen(fileStore{path: "/e.tsv", data: []byte(events)}, "/e.tsv")
+	if got, ok, err := Age(seen, "y", "y", nil, time.Unix(rowTime+40*60, 0)); got != "40" || !ok || err != nil {
+		t.Errorf("Age past a pr-opened line = %q, %v, %v; want 40", got, ok, err)
+	}
+}
+
 // If floorDiv rounds toward zero, a negative quotient is one too high.
 func TestFloorDiv(t *testing.T) {
 	cases := []struct{ vx, want float64 }{{119.9, 1}, {120, 2}, {-0.5, -1}, {-60, -1}, {-60.5, -2}, {0, 0}}
