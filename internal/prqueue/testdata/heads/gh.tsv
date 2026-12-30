@@ -30,3 +30,11 @@ pr/o/r/15	0	-	000000000000000000000000000000000000000f OPEN feature/x-1.2 0
 repos/o/r/commits/000000000000000000000000000000000000000f/check-runs?per_page=100	0	-	{"total_count":1,"check_runs":[{"name":"t","status":"completed","conclusion":"success","app":{"slug":"github-actions"}}]}
 repos/o/r/commits/000000000000000000000000000000000000000f/status?per_page=100	0	-	{"total_count":0,"statuses":[]}
 pr/o/r/16	0	-	0000000000000000000000000000000000000010 OPEN ma!n 1
+pr/o/r/17	0	-	0000000000000000000000000000000000000011 OPEN main 1
+repos/o/r/commits/0000000000000000000000000000000000000011/check-runs?per_page=100	0	-	{"total_count":1,"check_runs":[{"name":"t","status":"completed","conclusion":"success","app":{"slug":"github-actions"}}]}
+repos/o/r/commits/0000000000000000000000000000000000000011/status?per_page=100	0	-	{"total_count":0,"statuses":[]}
+repos/o/r/contents/.github/workflows?ref=0000000000000000000000000000000000000011	0	-	[{"type":"file","name":"pr.yml","path":".github/workflows/pr.yml"}]
+repos/o/r/contents/.github/workflows/pr.yml?ref=0000000000000000000000000000000000000011	0	-	on: pull_request
+repos/o/r/actions/workflows?per_page=100	0	-	{"total_count":0,"workflows":[]}
+repos/o/r/actions/runs?head_sha=0000000000000000000000000000000000000011&per_page=100	0	-	{"total_count":0,"workflow_runs":[]}
+repos/o/r/compare/main...0000000000000000000000000000000000000011	0	-	{"files":[{"filename":"bin/x","status":"modified"}]}
