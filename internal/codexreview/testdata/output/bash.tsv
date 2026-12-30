@@ -8,6 +8,7 @@ rate-foundry	rate	no	0	-
 reconnect-broken-run	-	no	0	-
 reconnect-three-blank	unreachable	yes	0	-
 reconnect-two-other	-	no	0	-
+retry-500	-	no	0	-
 stream	unreachable	yes	0	-
 usage-curly	usage	no	0	-
 usage-straight	usage	no	0	-
