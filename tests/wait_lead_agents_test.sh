@@ -93,7 +93,7 @@ check "every git status in a worktree ran with GIT_OPTIONAL_LOCKS=0" \
 rm -f "${FX}/agents" "${ROOT}"/bin/gpg "${ROOT}"/bin/gpg-connect-agent "${ROOT}"/bin/ssh-add "${ROOT}"/bin/ssh-keygen "${ROOT}/bin/git"
 rm -rf "${ROOT}/proj-wt" "${ROOT}/log" "${ROOT}/stub" "${ROOT}/sbsign" "${ROOT}/git-status.log"; printf 'w:c conduct-e\n' > "${P}/.swarm/state/e"
 
-# --- a conductor that reported with agent work left: reported:, with conduct's exit (leadAgentLinesReportedRun).
+# --- a conductor that reported with agent work left: reported:, with conduct's exit (_reported-lines).
 # report <group> — a conductor report for <group> (an epic, or backlog), as a conductor leaves it last.
 report() { echo "# conduct-$1 report" > "${P}/.swarm/conduct-$1.report.md"; }
 # Each case is its own fresh board, whose held h is quiet on a run's first read, so the run prints only alerts.
