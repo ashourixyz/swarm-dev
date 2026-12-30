@@ -243,8 +243,8 @@ bin/settings/         one file per setting, <NNN>-<key>: its default, its check 
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
-cmd/boardonly/        CI's board-only gate in Go: it prints its verdict and writes board_only to GITHUB_OUTPUT;
-                      no workflow runs it yet, so scripts/board-only.sh is still the gate CI runs
+cmd/boardonly/        CI's board-only gate: it prints its verdict and writes board_only to GITHUB_OUTPUT;
+                      each gated job of ci.yml and go.yml builds it from the PR's base, so no PR is judged by its own
 cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame each runs in
                       (frame.go), which main.go builds from the project swarm.sh was called in; each entry
                       registers into the table from an init in its own file, such as trusted.go;
@@ -286,7 +286,7 @@ hooks/                hooks.json; merge-guard.sh (runs the binary's guard on mer
                       and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
 scripts/              test.sh (the make test runner), select-tests.sh and select_tests.py (the tests a branch's
                       changes map to), test-map.tsv (that map), lint (make check: JSON a test feeds must
-                      parse, and no test pipes into grep -q), pre-commit, board-only.sh
+                      parse, and no test pipes into grep -q), pre-commit
                       lint also fails a call of python3, awk, sed, perl or curl in bin/ or hooks/
                       lint also fails a comment in bin/ or tests/ shell that holds a ' inside a quoted
                       program or a multi-line $( ) or <( )
