@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # board-only.sh — CI's gate in the jobs that run it: shellcheck, test-shard and plugin-validate (ci.yml),
-# go-checks-main and go-checks-shard (go.yml), macos-shard (macos.yml) and speed-shard (speed.yml). It prints why, and
+# go-checks-main and go-checks-shard (go.yml) and macos-shard (macos.yml). It prints why, and
 # writes board_only=true to $GITHUB_OUTPUT when the job's later steps may skip, else board_only=false.
 # ci.yml runs the base's copy when the base has one, so a PR is never judged by a gate it changed.
 # A pull request is board-only when every path it changes (git diff --no-renames, so a renamed file's
@@ -25,21 +25,21 @@
 # a failed re-read or a moved tip runs everything, naming why.
 # GATE_POLL, GATE_TRIES, GATE_READ_SECONDS and GATE_MAX_ITEMS may lower their defaults (a test's);
 # any value that is not a whole number from 1 to the default runs everything.
-# The bound at the defaults, for the 22 job instances that run the gate (ci.yml's shellcheck, 14
-# test-shard and plugin-validate, go-checks, macos-tests and 4 speed-shard):
+# The bound at the defaults, for the 21 job instances that run the gate on a PR (ci.yml's shellcheck, 14
+# test-shard and plugin-validate, go.yml's go-checks-main and 4 go-checks-shard; macos-shard skips it there):
 # each makes at most 1 tip read, 2 count reads, 2 x 5 head reads and 1 tip re-read, 14 GITHUB_TOKEN
-# reads, so 308 per release PR, of the 1,000 an hour the repo's runs share. That holds while the
+# reads, so 294 per release PR, of the 1,000 an hour the repo's runs share. That holds while the
 # base keeps at most 100 statuses: the count read leaves 20 for those main's CI adds during the wait
 # (its commits carry 52 runs and no status). Past 100 check runs, a gate read judges the base by
 # GitHub's count of each state, one GraphQL read in place of the other pages and the statuses, so
 # it stays at two reads (internal/merge/gate.go). Past its go build, each job
-# holds its runner at most 9 reads of 62 s and 4 sleeps of 240 s, 1,518 s or under 26 min, so 22
-# runners and 22 x 26 = 572 runner minutes at worst. A full run of a release PR (v0.47.1's and
+# holds its runner at most 9 reads of 62 s and 4 sleeps of 240 s, 1,518 s or under 26 min, so 21
+# runners and 21 x 26 = 546 runner minutes at worst. A full run of a release PR (v0.47.1's and
 # v0.47.2's) took 103 to 108 runner minutes and 22 to 24 min; main's push CI took 7 min at the
 # median and 24 at most over its last 63 commits, so a wait past about 4 min costs more runner
 # minutes than the full run and still ends sooner. The org's Team plan runs 60 jobs at once, so a
-# wait holds 22 of them, and main's own jobs queue behind them on a busy board.
-# Each gated job's timeout-minutes (speed 45, the rest 360) holds the 26 min and its run.
+# wait holds 21 of them, and main's own jobs queue behind them on a busy board.
+# Each gated job's limit, GitHub's default of 360 min, holds the 26 min and its run.
 # The paths a PR changes are those since the base: where HEAD meets main's latest fetched commit
 # (origin/main, which actions/checkout fetches at fetch-depth 0) when that commit holds BASE_SHA, else
 # BASE_SHA. The event's base can lag main: GitHub checks out a merge onto main's newer tip, or the

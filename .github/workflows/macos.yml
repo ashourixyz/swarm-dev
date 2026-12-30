@@ -29,9 +29,9 @@ concurrency:
 jobs:
   # One job, not a Linux job and a macOS job under one name: GitHub counts a skipped job as passed, so a
   # skipped twin would report macos-tests green on the merge group whatever the macOS run did.
-  # cmd/swarm's tests are split over three of these jobs (scripts/go-shard.sh), as the account runs only a few
-  # macOS jobs at once. Shard 1 also runs every other package's tests and shard 2 the bash subset, so each
-  # runs once. macos-tests below, the required check, is green only when all three are.
+  # cmd/swarm's tests are split over three of these jobs (shardRun in cmd/swarm/shard_test.go), as
+  # the account runs only a few macOS jobs at once. Shard 1 also runs every other package's tests and shard 2
+  # the bash subset, so each runs once. macos-tests below, the required check, is green only when all three are.
   macos-shard:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-15' }} # macos-15 is arm64
     strategy:
@@ -99,22 +99,17 @@ jobs:
       # Linux on every PR and in the queue, and main runs them here after each merge, so a difference on
       # macOS or bash 3.2 still turns main red. tests/workflow_triggers_test.sh holds the TestMoved prefix to those files.
       # -timeout: go test ends a package at 10 minutes by default, and cmd/swarm passed that on main.
+      # -count=1: go test's cache does not see GO_TEST_SHARD, so it could pass on another shard's result.
       - name: Run this shard of cmd/swarm's tests (the merge queue skips TestBashCompare and TestMoved)
         if: github.event_name == 'merge_group' && steps.gate.outputs.board_only != 'true'
         env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        # The pattern is set on its own line, so a selector that fails stops the step, not runs every test.
-        run: |
-          pattern="$(scripts/go-shard.sh "${SHARD}")"
-          go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' -run "${pattern}" ./cmd/swarm
+          GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: go test -count=1 -timeout 30m -skip '^(TestBashCompare$|TestMoved)' ./cmd/swarm
       - name: Run this shard of cmd/swarm's tests
         if: github.event_name == 'push' && steps.gate.outputs.board_only != 'true'
         env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        # The pattern is set on its own line, so a selector that fails stops the step, not runs every test.
-        run: |
-          pattern="$(scripts/go-shard.sh "${SHARD}")"
-          go test -timeout 30m -run "${pattern}" ./cmd/swarm
+          GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: go test -count=1 -timeout 30m ./cmd/swarm
       - name: Run the Go tests of every other package (the merge queue skips TestBashCompare and TestMoved)
         if: github.event_name == 'merge_group' && matrix.shard == 1 && steps.gate.outputs.board_only != 'true'
         run: go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' $(go list ./... | grep -v '/cmd/swarm$')

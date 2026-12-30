@@ -33,7 +33,7 @@ plugin_id() {
 plugin_id "${SWARM_HOME}"
 
 # plugin_version — the top-level "version" string of the plugin.json on stdin, as python3's json.load
-# reads it, in bash builtins alone: each process start counts in the speed job. It scans the text,
+# reads it, in bash builtins alone: each process start costs time. It scans the text,
 # keeping a stack of the open objects and arrays and reading each string to its closing quote, escapes
 # included, so a "version" key in a nested object is never taken. With two top-level "version" keys the
 # last wins, as in json.load. It exits 1 with nothing on stdout when the input is empty or not an

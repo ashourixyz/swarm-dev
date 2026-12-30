@@ -4,7 +4,7 @@ status: blocked
 port: true
 depends_on: [delete-unused-fixtures, delete-dead-go-funcs]
 needs: delete-unused-fixtures (the fixture files left, which decide which entries still have a user); delete-dead-go-funcs (its deletions, so the tool's list starts clean)
-touches: [cmd/swarm:register, internal, tests/swarm_commands.sh, docs/port/names.tsv, scripts/test-map.tsv]
+touches: [cmd/swarm:register, internal, tests/swarm_commands.sh, docs/port/names.tsv, scripts/test-map.tsv, tests/readonly/_base-merges-only, tests/readonly/_base-moved, tests/readonly/_base-pr-now, tests/readonly/_base-union, tests/readonly/_base-update, tests/readonly/_dropped-hold, tests/readonly/_pane-gone, tests/readonly/_pull-first, tests/readonly/_refs-drop, tests/readonly/_remerge-git, tests/readonly/_stack-parents]
 estimate_lines: 1500
 ---
 
