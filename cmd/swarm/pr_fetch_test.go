@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
-// The _pr-fetch, _remerge-git and _refs-drop entries, in-process and, for a signal, as a child of the
+// The _pr-fetch entry, in-process and, for a signal, as a child of the
 // test, over a bare origin at <root>/o/r.git and its clone <root>/r, which repos_dir (<root>) names for
 // o/r. internal/merge's prfetch_test.go holds the rules; these hold what each entry prints and exits.
 
@@ -70,9 +69,7 @@ func prFetchTestRun(t *testing.T, w prFetchTestWorld, run func(c *call) int, arg
 	return code, out.String(), errs.String()
 }
 
-func prFetchTestFetch(c *call) int   { return prFetchEntry(c, prFetchRepo, prFetchHost) }
-func prFetchTestRemerge(c *call) int { return prFetchRemerge(c, prFetchRepo(context.Background())) }
-func prFetchTestDrop(c *call) int    { return prFetchRefsDrop(c, prFetchRepo(context.Background())) }
+func prFetchTestFetch(c *call) int { return prFetchEntry(c, prFetchRepo, prFetchHost) }
 
 // _pr-fetch prints the refs' stem, the fetched base and the clone, on three lines, and exits 0; a stop
 // prints its line on stdout alone, exits 1 and leaves no ref.
@@ -97,9 +94,9 @@ func TestPRFetchEntryPrints(t *testing.T) {
 	}
 }
 
-// Each entry's usage failure: exit 1, its line on stderr and nothing on stdout, with nothing fetched
+// _pr-fetch's usage failure: exit 1, its line on stderr and nothing on stdout, with nothing fetched
 // or deleted.
-func TestPRFetchEntriesUsage(t *testing.T) {
+func TestPRFetchEntryUsage(t *testing.T) {
 	w := prFetchTestSetup(t)
 	refsGit(t, w.clone, "update-ref", prFetchTestRef+"/head", w.tip)
 	cases := []struct {
@@ -112,10 +109,6 @@ func TestPRFetchEntriesUsage(t *testing.T) {
 		{"_pr-fetch with a number that is no digits", prFetchTestFetch, []string{"w", "o/r", "7/x", w.head, "main", "1", "60", "60"}, "<n> and <id> must be digits"},
 		{"_pr-fetch with an id that is no digits", prFetchTestFetch, []string{"w", "o/r", "7", w.head, "main", "", "60", "60"}, "<n> and <id> must be digits"},
 		{"_pr-fetch with a moved wait that is no whole number", prFetchTestFetch, []string{"w", "o/r", "7", w.head, "main", "1", "60", "1.5"}, "<moved wait> a whole number"},
-		{"_remerge-git with none", prFetchTestRemerge, nil, "_remerge-git takes <min>, and was given 0 argument(s)"},
-		{"_refs-drop with one", prFetchTestDrop, []string{w.clone}, "_refs-drop takes <dir> <ref>"},
-		{"_refs-drop with an empty dir", prFetchTestDrop, []string{"", prFetchTestRef}, "_refs-drop takes <dir> <ref>"},
-		{"_refs-drop with another ref", prFetchTestDrop, []string{w.clone, "refs/swarm/other"}, "the ref under " + merge.PRFetchRefs},
 	}
 	for _, tc := range cases {
 		code, out, errs := prFetchTestRun(t, w, tc.run, tc.args...)
@@ -125,31 +118,6 @@ func TestPRFetchEntriesUsage(t *testing.T) {
 	}
 	if refs := refsGit(t, w.clone, "for-each-ref", "--format=%(refname)", "refs/swarm"); refs != prFetchTestRef+"/head" {
 		t.Errorf("refs %q, want the one made before, none fetched or deleted", refs)
-	}
-}
-
-// _remerge-git prints this machine's git version and exits 0 at a minimum it meets, 1 at one it does
-// not; _refs-drop deletes the refs and exits 0, and exits 0 again with them gone.
-func TestPRFetchEntriesRemergeAndDrop(t *testing.T) {
-	w := prFetchTestSetup(t)
-	code, out, _ := prFetchTestRun(t, w, prFetchTestRemerge, "2.0")
-	ver := strings.TrimSuffix(out, "\n")
-	if code != 0 || ver == "" || strings.ContainsAny(ver, " \n") || ver == merge.RemergeUnknown {
-		t.Errorf("against 2.0: exit %d, stdout %q; want exit 0 and the version alone", code, out)
-	}
-	if code, out, _ = prFetchTestRun(t, w, prFetchTestRemerge, "999.0"); code != 1 || out != ver+"\n" {
-		t.Errorf("against 999.0: exit %d, stdout %q; want exit 1 and %q", code, out, ver)
-	}
-
-	refsGit(t, w.clone, "update-ref", prFetchTestRef+"/head", w.tip)
-	refsGit(t, w.clone, "update-ref", prFetchTestRef+"/base", w.tip)
-	for range 2 {
-		if code, out, errs := prFetchTestRun(t, w, prFetchTestDrop, w.clone, prFetchTestRef); code != 0 || out != "" || errs != "" {
-			t.Errorf("_refs-drop: exit %d, stdout %q, stderr %q; want exit 0 and nothing printed", code, out, errs)
-		}
-		if refs := refsGit(t, w.clone, "for-each-ref", "refs/swarm"); refs != "" {
-			t.Errorf("_refs-drop left %q", refs)
-		}
 	}
 }
 

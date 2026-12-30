@@ -5,19 +5,19 @@
 This folder holds the lists that the v0.32 Go port is checked against.
 Each list is a tab-separated file with `#` comment lines at its top.
 The comment lines say how to read the columns.
-Each list has a test under `tests/`.
+Each list has a test.
 Each test's failure line names the file and the row.
 This is the one folder under `docs/` for contributors. The rest of `docs/` is for users.
 
 ## What each list holds
 
 - [swarm-names.tsv](swarm-names.tsv) lists every `SWARM_` name that a file under `bin/`, `hooks/`, `cmd/` or `internal/` names.
-  Its test is [tests/port_swarm_names_test.sh](../../tests/port_swarm_names_test.sh).
+  Its test is `TestSwarmNamesListMatchesTheCode` in [internal/layers/swarm_names_test.go](../../internal/layers/swarm_names_test.go).
   The test fails on a name with no row, on a row no file names, and on a row whose files differ from the files that name it.
   A PR that adds a name adds its row.
   A PR that removes a name deletes its row, so the reviewer sees the name go.
 - [locks.tsv](locks.tsv) lists every place the code takes a lock.
-  Its test is [tests/port_locks_test.sh](../../tests/port_locks_test.sh).
+  Its test is `TestLockListMatchesTheCode` in [internal/layers/locks_test.go](../../internal/layers/locks_test.go).
   The test fails on a take site with no row, and on a function that takes a lock more often than its row's `n`.
   A PR that adds a take site adds its row.
   A PR that removes one deletes the row.
@@ -25,24 +25,19 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
   Its test is [tests/port_names_test.sh](../../tests/port_names_test.sh).
   The test fails on each name that is gone, and says which row.
   Rows stay as the record.
-- [fields.tsv](fields.tsv) lists the board front-matter fields the code reads, and the functions that read each.
-  Its test is [tests/port_fields_test.sh](../../tests/port_fields_test.sh).
-  The test fails on a row when none of its `read_by` functions still names the field.
-  A port that moves a reader points `read_by` at the new function.
-  Rows stay as the record.
 
 ## What a PR does
 
 A PR adds a row for a new `SWARM_` name or lock take site.
 A PR deletes a row where the reviewer sees it when a name goes.
-The rows of names.tsv and fields.tsv stay as the record.
+The rows of names.tsv stay as the record.
 
 ## How a port and its reviewer use them
 
 A port PR keeps each test above green, or edits the row it breaks in the same PR.
 The reviewer reads the deleted bash against the Go, rule by rule, with these lists as the checklist.
 That is step 6 of the port's method (`board/hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md:262`).
-A name, lock or field that is in a list and not in the Go is a finding.
+A name or lock that is in a list and not in the Go is a finding.
 
 ## The SWARM_ set is open
 
@@ -87,7 +82,7 @@ A fixture that picks what it runs by whether the tree's binary has a name asks `
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 The binary's `_flow-sections` entry runs the same runner alone, for the fixtures.
-retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
+retro's runner is `retro`'s own call of `sections.Run`, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
 The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the body fixtures use.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `internal/sections` fails a section with no marker, and a marker with no section.

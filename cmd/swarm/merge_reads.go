@@ -143,7 +143,7 @@ func (r mergeReads) prDiff(repo, n string) (string, error) {
 	return string(run.Stdout), nil
 }
 
-// costsPath is _costs-diff's answer for diff: the first file whose added or removed lines change a
+// costsPath is the answer for diff: the first file whose added or removed lines change a
 // costs: line, or "" (costsdiff.Path).
 func (r mergeReads) costsPath(diff string) string { return costsdiff.Path(diff) }
 

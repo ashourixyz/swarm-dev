@@ -10,7 +10,7 @@ import (
 )
 
 // goalTestCap is the /goal cap as a literal: Claude Code 2.1.301 pasted a longer message as text.
-// TestPreflightSendMax holds SendMax to it, as tests/epic_goal_test.sh holds the bash to it.
+// TestPreflightSendMax holds SendMax to it.
 const goalTestCap = 700
 
 // goalTestReply is the reply sentence every case passes.
