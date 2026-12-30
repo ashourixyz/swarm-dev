@@ -184,12 +184,12 @@ func flowMergeInsMergedPR(key string, row []Field) (flowMergeInsPR, bool, error)
 		}
 	}
 	merges, err := flowMergeInsCol(row, "main_merges")
-	if err != nil || !flowTestRunsIsDigit(merges) {
+	if err != nil || !flowReviewersIsDigit(merges) {
 		return flowMergeInsPR{}, false, err
 	}
-	want, msg := flowTestRunsInt(merges)
-	if msg != "" {
-		return flowMergeInsPR{}, false, errors.New(msg)
+	want, err := pyfmt.Int(merges)
+	if err != nil {
+		return flowMergeInsPR{}, false, err
 	}
 	return flowMergeInsPR{key: key, row: row, want: want}, want > 0, nil
 }

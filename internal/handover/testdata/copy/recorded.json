@@ -9,7 +9,7 @@
  "keep": [
   {
    "folder": [],
-   "pattern": "(agents|events|findings|gh-calls|run-times|test-runs|outcomes-prs|red-heads|retired)\\.tsv"
+   "pattern": "(agents|events|findings|gh-calls|run-times|outcomes-prs|red-heads|retired)\\.tsv"
   },
   {
    "folder": [],

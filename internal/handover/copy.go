@@ -69,18 +69,17 @@ func at(name *regexp.Regexp, folder ...string) KeepEntry {
 // comment on each entry names what writes it. Left out, with no entry: what a write leaves for a
 // moment (*.tmp, *.new, *.drop, mktemp's .XXXXXX, a .$$ suffix); the work of a process on this machine
 // (tells/<agent>.<kind>.{sending,claimed,direct}.*, .tries, .listfail and <agent>.later;
-// inbox/<conductor>.later; main-waits/, whose records name a merge wait's pid; test-runs.d/, a test
-// run's pid; lead/reads/, this poll's reads of this machine's panes); zdotdir/, each agent's shell
-// files, made again at its start; first-green/, whose markers are empty folders.
+// inbox/<conductor>.later; main-waits/, whose records name a merge wait's pid; lead/reads/,
+// this poll's reads of this machine's panes); zdotdir/, each agent's shell files, made again at its start; first-green/, whose markers are empty folders.
 var Keep = keep()
 
 func keep() []KeepEntry {
 	entries := []KeepEntry{
 		// The logs and records at the top: agent_log (agents.sh), append_event (agents.sh, hooks/),
-		// log-finding, bin/gh-shim/gh, run-times.tsv (internal/runtimes), scripts/test.sh, OUTCOMES_PRS_CACHE
+		// log-finding, bin/gh-shim/gh, run-times.tsv (internal/runtimes), OUTCOMES_PRS_CACHE
 		// (reports.sh), red-heads.tsv (cmd/swarm/red_scan.go), RETIRED_LOG (agents.sh), GH_RATE (merge.sh, gh-shim),
 		// USAGE_READING (lifecycle.sh), pull-failed (internal/boardpull), release_memo and origin_repo (board.sh).
-		at(regexp.MustCompile(`\A(?:(agents|events|findings|gh-calls|run-times|test-runs|outcomes-prs|red-heads|retired)\.tsv)\z`)),
+		at(regexp.MustCompile(`\A(?:(agents|events|findings|gh-calls|run-times|outcomes-prs|red-heads|retired)\.tsv)\z`)),
 		at(regexp.MustCompile(`\A(?:gh-rate|usage-reading|release-memo|origin-repo|pull-failed)\z`)),
 		// conduct (build.sh).
 		at(regexp.MustCompile(`\A(?:conduct-` + slugName + `\.report\.md)\z`)),
