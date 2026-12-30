@@ -65,7 +65,7 @@ func item(slug string, lines ...string) string {
 	return "---\n" + strings.Join(lines, "\n") + "\n---\n\n# " + slug + "\n"
 }
 
-// storyB is story b as tests/concurrency_check_test.sh's idle writes it.
+// storyB is story b, blocked on a, as the bash concurrency check wrote it.
 func storyB(touches, extra string) string {
 	s := "---\nstatus: blocked\nkind: code\ndepends_on: [a]\ntouches: [" + touches + "]\n"
 	if extra != "" {

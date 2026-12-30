@@ -12,9 +12,9 @@ import (
 	"testing"
 )
 
-// If _ci-gate needed the frame, CI's board-only gate, which runs it with no project, would stop at
-// the frame's exit 2 and never reach ci_gate's registry: this goes red. The arguments name no mode,
-// so no mode runs, whichever modes are registered.
+// If _ci-gate needed the frame, a run of it with no project would stop at the frame's exit 2 and never
+// reach ci_gate's registry: this goes red. The arguments name no mode, so no mode runs, whichever modes
+// are registered.
 func TestCIGateRunsWithoutTheFrame(t *testing.T) {
 	r := runFixture(t, []string{"PATH=/usr/bin"}, "", "_ci-gate")
 	want := "error ci_gate takes <mode> <owner/repo> [<arg>...]\n"
