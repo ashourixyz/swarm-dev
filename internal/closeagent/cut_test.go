@@ -19,7 +19,7 @@ const (
 	cutTestBuilderCut = "conduct-name-cut-builder-with-it"
 )
 
-// TestCut holds tests/name_cut_test.sh's close_cut cases as Go cases. Each names what goes red.
+// TestCut holds close_cut's cases. Each names what goes red.
 func TestCut(t *testing.T) {
 	if len(cutTestCut) != CutLen || cutTestLong[:CutLen] != cutTestCut || cutTestBuilder[:CutLen] != cutTestBuilderCut {
 		t.Fatalf("the test's cuts are not %d characters of their names", CutLen)

@@ -1,5 +1,5 @@
-// Package costsdiff finds a change to a costs: line in a unified diff. bash's costs_diff
-// (bin/lib/board.sh) runs it through the binary's _costs-diff entry; it reads a diff as the awk that
+// Package costsdiff finds a change to a costs: line in a unified diff. merge's costs
+// check runs it in-process; it reads a diff as the awk that
 // function held did.
 package costsdiff
 

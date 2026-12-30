@@ -1,8 +1,8 @@
 package merge
 
 // basemoved.go is base_moved (bin/lib/merge.sh): whether a story PR's base gained commits its head lacks,
-// which merge then merges in first. The binary's _base-moved entry runs it for bash's base_moved, and
-// PullFirst is pull_first's sentence, which the _pull-first entry prints.
+// which merge then merges in first. Merge runs it in-process, and
+// PullFirst is pull_first's sentence.
 
 import (
 	"bytes"

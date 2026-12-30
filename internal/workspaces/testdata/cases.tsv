@@ -19,3 +19,8 @@ label_no_hash	/w/b/app	e1	{"result":{"workspaces":[{"workspace_id":"w1","label":
 no_workspaces_key	/w/b/app	e1	{"result":{}}	{"result":{"panes":[]}}	{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}
 no_panes_key	/w/b/app	e1	{"result":{"workspaces":[{"workspace_id":"w1","label":"app · e1"}]}}	{"result":{}}	{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}
 error_answer	/w/b/app	e1	{"error":"busy"}	{"error":"busy"}	{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}
+# From wt_folder_project on, the rows are the cases of the bash test of workspace labels, not the recorder's.
+wt_folder_project	/w/repo-wt/shop	q	{"result":{"workspaces":[{"workspace_id":"w1","label":"shop · q"}]}}	{"result":{"panes":[{"pane_id":"w1:p1","workspace_id":"w1","cwd":"/w/repo-wt/shop"}]}}	{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}
+builders_only	/w/b/app	y2	{"result":{"workspaces":[{"workspace_id":"w1","label":"app · y2"}]}}	{"result":{"panes":[{"pane_id":"w1:p1","workspace_id":"w1","cwd":"/w/b/app-wt/s2"}]}}	{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}
+own_hashed_label	/w/b/app	e1	{"result":{"workspaces":[{"workspace_id":"w1","label":"app-45c5e8 · e1"}]}}	{"result":{"panes":[{"pane_id":"w1:p1","workspace_id":"w1","cwd":"/w/b/app"}]}}	{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}
+plain_beside_hashed	/w/a/app	y	{"result":{"workspaces":[{"workspace_id":"w1","label":"app · x"},{"workspace_id":"w2","label":"app-45c5e8 · x"}]}}	{"result":{"panes":[{"pane_id":"w1:p1","workspace_id":"w1","cwd":"/w/a/app"},{"pane_id":"w2:p2","workspace_id":"w2","cwd":"/w/b/app"}]}}	{"result":{"workspace":{"workspace_id":"w9"},"tab":{"tab_id":"w9:t0"}}}

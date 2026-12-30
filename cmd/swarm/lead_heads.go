@@ -4,12 +4,14 @@ package main
 // internal/prqueue's. bin/lib/lifecycle.sh keeps a one-line wrapper under each old name with a bash
 // caller left, which runs one of these entries, and lead_queue runs _review-lines:
 //
-//	_lead-events                      lead_events: fold events.tsv's new lines into the merges file
 //	_lead-merged                      lead_merged: of the slugs on stdin, the ones that merged
 //	_heads-green [--fresh] --wait <s> <PR URL>...  heads_green: whether every head is green (keep_build)
 //	_lead-heads --wait <s>            lead_heads: the heads pass, the held PRs' URLs on stdin
 //	_review-lines                     lead_queue's review loop, the queue's holds on stdin
-//	_lead-pr-threads --wait <s>       the open story PRs' review-bot threads, once LEAD_PRS is written
+//
+// wait --lead calls two more in-process, which have no entry: leadHeadsEvents, which folds events.tsv's new
+// lines into the merges file, and leadHeadsPRThreads, which reads the open story PRs' review-bot threads
+// once LEAD_PRS is written.
 //
 // The lead's files are under the frame's project, at the paths bash gave them. protected_holds is read in
 // this process (leadReadsHolds), and waiting_on_user's merge rows come through next's wire (next_board.go).
@@ -33,22 +35,19 @@ import (
 )
 
 func init() {
-	register(leadHeadsEventsName, entry{needsFrame: true, run: leadHeadsEvents})
 	register(leadHeadsMergedName, entry{needsFrame: true, run: leadHeadsMerged})
 	register(leadHeadsGreenName, entry{needsFrame: true, run: leadHeadsGreen})
 	register(leadHeadsPassName, entry{needsFrame: true, run: leadHeadsPass})
 	register(leadHeadsLinesName, entry{needsFrame: true, run: leadHeadsLines})
-	register(leadHeadsPRThreadsName, entry{needsFrame: true, run: leadHeadsPRThreads})
 }
 
-// The entries' names.
+// The entries' names, and the names leadHeadsEvents and leadHeadsPRThreads print in their errors.
 const (
-	leadHeadsEventsName = "_lead-events"
-	leadHeadsMergedName = "_lead-merged"
-	leadHeadsGreenName  = "_heads-green"
-	leadHeadsPassName   = "_lead-heads"
-	leadHeadsLinesName  = "_review-lines"
-	// leadHeadsPRThreadsName is the entry wait --lead runs once its heads pass has written LEAD_PRS.
+	leadHeadsEventsName    = "_lead-events"
+	leadHeadsMergedName    = "_lead-merged"
+	leadHeadsGreenName     = "_heads-green"
+	leadHeadsPassName      = "_lead-heads"
+	leadHeadsLinesName     = "_review-lines"
 	leadHeadsPRThreadsName = "_lead-pr-threads"
 )
 
@@ -187,7 +186,7 @@ func leadHeadsReview(c *call, heads prqueue.HeadsDeps) (prqueue.ReviewDeps, func
 	return d, func() { w.close(false) }, nil
 }
 
-// leadHeadsEvents is the _lead-events entry, lead_events: it folds the lines events.tsv gained since
+// leadHeadsEvents is lead_events: it folds the lines events.tsv gained since
 // the last call into the merges file, and exits 0 when one is a merge line, 1 when none is (or there is
 // no log), and 2 when the merges file or the offset file could not be written. It says nothing of a
 // write that failed, as lead_events' perl said nothing: the poll goes on, and the next call folds those
@@ -309,7 +308,7 @@ func leadHeadsLines(c *call) int {
 	return leadHeadsPrint(c, lines)
 }
 
-// leadHeadsPRThreads is the _lead-pr-threads entry, `--wait <seconds>`: prqueue.PRThreads over the open
+// leadHeadsPRThreads takes `--wait <seconds>`: prqueue.PRThreads over the open
 // story PRs an unmerged: line may name, as LEAD_PRS (just written by the heads pass) and the board give
 // them, each read bounded by the wait, written to .swarm/lead/pr-threads for _pr-lines. A write that
 // fails says why and exits 1, the file as the last pass left it.
