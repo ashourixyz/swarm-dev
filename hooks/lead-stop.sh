@@ -1,23 +1,11 @@
 #!/usr/bin/env bash
-# lead-stop.sh — the plugin's Stop hook for the lead (hooks/hooks.json). A Claude Code session acts
-# only when a message or a notification wakes it, so a lead that ends its turn promising the step
-# `next` names leaves that step waiting until the user asks. The decision is the swarm binary's,
-# `_lead-stop <plugin root> <pwd>` (cmd/swarm/lead_stop.go), which reads the hook's stdin, finds the
-# lead's project from the session folder (internal/leadsession), and prints the block decision, when
-# there is one, on the hook's stdout. docs/reference-lead.md says when it blocks, and internal/leadstop
-# holds the rule.
-# What is left here is the gate before the binary. In an agent's session (SWARM_AGENT or
-# SWARM_GH_CALLER) it exits before it starts anything. The binary is found by bin/binary.sh's
-# binary_find rule, written here in sh, as agent-state.sh finds it: SWARMDEV_BIN when it is set (a
-# bare name is a file in the cwd, never a PATH lookup), else <root>/swarm, the root one level up from
-# this file's folder; it must be an executable file, and it is never fetched or built. With no binary
-# the hook allows the stop. It exits 0 whatever the binary exits, with the binary's stderr dropped:
-# Claude Code reads a Stop hook's exit 2 as a block, and a Go panic, or a stale binary with no
-# _lead-stop, exits 2.
+# lead-stop.sh — the Stop hook that keeps the lead's turn going while a step waits (hooks/hooks.json).
+# The swarm binary's _lead-stop decides, and prints the block (cmd/swarm/lead_stop.go). It is found as
+# agent-state.sh finds it, never fetched or built. This cannot be Go: with the binary missing or stale it
+# must allow the stop. So it exits 0 and drops stderr: Claude Code takes a 2, a Go panic's code, as a block.
 set -uo pipefail
 
-# Checked before anything else: every agent's turn ends with this hook, and in an agent's session it
-# then forks and starts nothing. The binary's lead lookup still checks it.
+# Every agent's turn ends with this hook too: in an agent's session it starts nothing.
 [[ -z "${SWARM_AGENT:-}" && -z "${SWARM_GH_CALLER:-}" ]] || exit 0
 here="${0%/*}"
 [[ "${here}" != "$0" ]] || here=.
