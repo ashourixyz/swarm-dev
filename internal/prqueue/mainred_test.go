@@ -26,7 +26,7 @@ const mainredRecordFile = "testdata/mainred/recorded.json"
 // mainredRecordFrom, when set, names the repo root of a tree whose bin/lib/lifecycle.sh still has
 // main_red_lines: TestMainRedRecord then runs it over each case's fixture and writes
 // testdata/mainred/recorded.json. It is how that file was recorded while the bash was there, and how a
-// release that still has the bash, such as v0.44.0, records it again once the bash is gone.
+// tree that still has the bash, such as commit 9779b0e12's, records it again now the bash is gone.
 var mainredRecordFrom = flag.String("prqueue-mainred-record", "", "record "+mainredRecordFile+" from this repo root's bin/lib")
 
 // Whole shas for the fixtures, each with its own first seven characters.
@@ -102,7 +102,9 @@ var mainredCases = []mainredCase{
 		stories: map[string]string{mainredTestFix(mainredShaA): mainredTestReady, mainredTestFix(mainredShaB): mainredTestReady}},
 	{name: "not one next builds", reds: mainredTestRed(mainredShaA, "main", "test"),
 		stories: map[string]string{mainredTestFix(mainredShaA): mainredTestStory("kind: lead", "status: ready")}},
+	// The logged red's story is on the board: with none, its newer red head takes the line (TestMainRedLinesNewerHead).
 	{name: "a logged red hides its LEAD_BASES row", reds: mainredTestRed(mainredShaA, "main", "test"),
+		stories: map[string]string{mainredTestFix(mainredShaA): mainredTestReady},
 		bases: "o/r main " + mainredShaB + " red 1765500000 unit  lint\n" +
 			"o/r dev " + mainredShaC + " red 1765500000 e2e\n" +
 			"o/other main " + mainredShaB + " green 1765500000\n"},
@@ -376,6 +378,57 @@ func TestMainRedLinesStuckRunFails(t *testing.T) {
 			}
 			if want := []string{"main-red: aaaaaaa o/r main (test), exit: " + c.want}; !slices.Equal(lines, want) {
 				t.Errorf("MainRedLines() = %q; want %q", lines, want)
+			}
+		})
+	}
+}
+
+// If a logged red whose story has left the board kept its by-hand line once a newer commit is the base's
+// head, the lead would be sent to fix a base whose fix's checks still run, as on 2026-12-30: these go
+// red. A pending head hides the red for mainredPendingMax alone, a red head takes the line, and a red
+// that is still the head, or whose story is on the board, keeps its own.
+func TestMainRedLinesNewerHead(t *testing.T) {
+	const byHand = "fix main by hand, as no fix-main story covers it yet"
+	line := func(sha, checks, exit string) []string {
+		return []string{"main-red: " + sha[:7] + " o/r main (" + checks + "), exit: " + exit}
+	}
+	head := func(sha, rest string) string { return "o/r main " + sha + " " + rest + "\n" }
+	at := strconv.FormatInt(mainredTestAt, 10)
+	for _, c := range []struct {
+		name, bases, fixes string
+		after              time.Duration
+		stories            map[string]string
+		want               []string
+	}{
+		{name: "pending", bases: head(mainredShaB, "pending "+at)},
+		{name: "pending, just under the most it may hide", bases: head(mainredShaB, "pending "+at), after: mainredPendingMax - time.Second},
+		{name: "pending for the most it may hide", bases: head(mainredShaB, "pending "+at), after: mainredPendingMax,
+			want: line(mainredShaA, "test", byHand)},
+		{name: "pending since no epoch", bases: head(mainredShaB, "pending x"), want: line(mainredShaA, "test", byHand)},
+		{name: "red, its story being written", bases: head(mainredShaB, "red "+at+" unit  lint"), fixes: mainredTestFixRow(mainredShaB, "run"),
+			want: line(mainredShaB, "unit lint", "wait for fix-main-bbbbbbb, which a fix-main run is writing and next then names first")},
+		{name: "red, its story written", bases: head(mainredShaB, "red "+at+" unit"),
+			stories: map[string]string{mainredTestFix(mainredShaB): mainredTestReady},
+			want:    line(mainredShaB, "unit", "build fix-main-bbbbbbb, which next names first")},
+		{name: "green, not cleared yet", bases: head(mainredShaB, "green "+at), want: line(mainredShaA, "test", byHand)},
+		{name: "no newer commit, red", bases: head(mainredShaA, "red "+at+" test"), want: line(mainredShaA, "test", byHand)},
+		{name: "no newer commit, a rerun pending", bases: head(mainredShaA, "pending "+at), want: line(mainredShaA, "test", byHand)},
+		{name: "another base's head pending", bases: "o/r dev " + mainredShaB + " pending " + at + "\n", want: line(mainredShaA, "test", byHand)},
+		{name: "pending, the red's story on the board", bases: head(mainredShaB, "pending "+at),
+			stories: map[string]string{mainredTestFix(mainredShaA): mainredTestReady},
+			want:    line(mainredShaA, "test", "build fix-main-aaaaaaa, which next names first")},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			mc := mainredCase{reds: mainredTestRed(mainredShaA, "main", "test"), bases: c.bases, fixes: c.fixes, stories: c.stories}
+			proj, board := mainredProject(t, t.TempDir(), mc)
+			r := mainredReads(proj, board)
+			r.Now = func() time.Time { return time.Unix(mainredTestAt, 0).Add(c.after) }
+			lines, err := r.MainRedLines(mc.reds, "")
+			if err != nil {
+				t.Fatalf("MainRedLines: %v", err)
+			}
+			if !slices.Equal(lines, c.want) {
+				t.Errorf("MainRedLines() = %q; want %q", lines, c.want)
 			}
 		})
 	}

@@ -13,8 +13,10 @@ package prqueue
 // whose escapes awk's -v reads when it looks the head up in LEAD_FIXES; and a sha with a byte past
 // ASCII, which bash under a UTF-8 locale cuts to seven characters where the Go cuts seven bytes.
 //
-// One rule the bash never had: a LEAD_FIXES row with no run running, FixBound past its head's first red
+// Two rules the bash never had. A LEAD_FIXES row with no run running, FixBound past its head's first red
 // read and its last start, reads as failed (mainredFixAge), where bash waited on a run that never came.
+// And a logged red with no story gives way to the base's newer head (mainredNewer), where bash said to
+// fix the base by hand while the merged fix's own checks still ran.
 
 import (
 	"errors"
@@ -41,6 +43,9 @@ const (
 	mainredFixAt    = 3              // LEAD_FIXES' column for when the head first read red, counted from 0
 	mainredFixStart = 6              // LEAD_FIXES' column for when its last run started, 0 for none
 	mainredFixState = 7              // LEAD_FIXES' state column, counted from 0: awk's $8
+	mainredBaseSHA  = 2              // LEAD_BASES' head column, counted from 0
+	mainredVerdict  = 3              // LEAD_BASES' verdict column, counted from 0
+	mainredReadAt   = 4              // LEAD_BASES' column for when the head first read so, counted from 0
 	mainredChecksAt = 5              // LEAD_BASES' first checks column, counted from 0: awk's $6
 	mainredLine     = "main-red: "   // the line's kind
 	mainredExit     = "), exit: "    // between the checks and the exit
@@ -48,6 +53,10 @@ const (
 	mainredBlanks   = " \t\n"        // what awk's default FS splits on
 	mainredLogDir   = ".swarm/lead/" // where a fix-main run's log is, under the project
 )
+
+// mainredPendingMax is how long a newer head may read pending and still hide the red before it. A head
+// with no check run reads pending too, and one that never gets any would hide the red for good.
+const mainredPendingMax = 2 * time.Hour
 
 // MainRedReads is what MainRedLines reads. Ready's Graph.Reader reads the board's front matter and,
 // through its Store, LEAD_BASES, LEAD_FIXES and whether a story file is there; Ready itself answers
@@ -59,8 +68,9 @@ type MainRedReads struct {
 	BasesFile string
 	FixesFile string
 	CIData    func(checks string) string
-	// Now and FixBound date a LEAD_FIXES row: FixBound is how long a fix-main run may live
-	// (leadstart.FixSeconds), and a row whose run is not running that is older reads as failed.
+	// Now dates a LEAD_BASES row's pending head (mainredPendingMax) and, with FixBound, a LEAD_FIXES
+	// row: FixBound is how long a fix-main run may live (leadstart.FixSeconds), and a row whose run is
+	// not running that is older reads as failed.
 	Now      func() time.Time
 	FixBound time.Duration
 }
@@ -71,7 +81,9 @@ type MainRedReads struct {
 // red main next builds the fix of first.
 //
 // The rows are each of reds, then each LEAD_BASES row read red whose `<owner/repo> <base>` no row of
-// reds names. A row with no base is skipped. The exit follows fix-main-<short sha>'s story file:
+// reds names. A row with no base is skipped. One with no story on the board gives way to the base's
+// newer head (mainredNewer): no line while that head is pending, and that head's own line once it is
+// red. The exit follows fix-main-<short sha>'s story file:
 //   - with no file, LEAD_FIXES' state for the head: failed, a run going or due, or skip or none; a run
 //     due whose row is FixBound old has no run writing the story, and reads as failed (mainredFixAge);
 //   - held_for: set, or escalated: it waits on the lead;
@@ -87,19 +99,31 @@ func (r MainRedReads) MainRedLines(reds, pick string) ([]string, error) {
 	pick, _, _ = strings.Cut(pick, " ")
 	st := r.Ready.Graph.Reader.Store
 	board := r.Ready.Graph.Reader.Board
-	fixes := mainredRead(r, r.FixesFile)
+	fixes, bases := mainredRead(r, r.FixesFile), mainredRead(r, r.BasesFile)
+	storyOf := func(sha string) (slug, file string, there bool) {
+		slug = mainredSlug + mainredCut(sha)
+		file = board + mainredStories + slug + mainredSuffix
+		info, err := st.Stat(file)
+		return slug, file, err == nil && info.Mode().IsRegular()
+	}
 	var out []string
 	var errs []error
-	for _, row := range mainredRows(reds, mainredRead(r, r.BasesFile)) {
+	for _, row := range mainredRows(reds, bases) {
 		sha, repo, base, checks := mainredSplit(row)
 		if base == "" {
 			continue
 		}
+		slug, file, there := storyOf(sha)
+		if !there {
+			var pending bool
+			if sha, checks, pending = r.mainredNewer(bases, repo, base, sha, checks); pending {
+				continue
+			}
+			slug, file, there = storyOf(sha)
+		}
 		short := mainredCut(sha)
-		slug := mainredSlug + short
-		file := board + mainredStories + slug + mainredSuffix
 		var exit string
-		if info, err := st.Stat(file); err != nil || !info.Mode().IsRegular() {
+		if !there {
 			exit = mainredNoStory(r.mainredFixAge(mainredFixRow(fixes, repo, base, sha)), short, base)
 		} else {
 			var err error
@@ -111,6 +135,29 @@ func (r MainRedReads) MainRedLines(reds, pick string) ([]string, error) {
 		out = append(out, mainredLine+short+" "+repo+" "+base+" ("+r.CIData(checks)+mainredExit+exit)
 	}
 	return out, errors.Join(errs...)
+}
+
+// mainredNewer is the head the line of a red with no story is for, and its checks. LEAD_BASES' row for
+// the base holds the head the last heads pass read. Where that is another commit than sha, it is what
+// was merged since, the red's own fix as a rule: pending is true while it reads pending, for
+// mainredPendingMax, and a red one takes the line. Any other row leaves sha and its checks as they are.
+func (r MainRedReads) mainredNewer(bases, repo, base, sha, checks string) (head, headChecks string, pending bool) {
+	for _, line := range strings.Split(bases, "\n") {
+		f := mainredFields(line)
+		if mainredField(f, 0) != repo || mainredField(f, 1) != base {
+			continue
+		}
+		switch now := mainredField(f, mainredBaseSHA); {
+		case now == sha:
+		case mainredField(f, mainredVerdict) == mainredRed:
+			return now, strings.Join(f[min(mainredChecksAt, len(f)):], " "), false
+		case mainredField(f, mainredVerdict) == basesPending:
+			at, err := strconv.ParseInt(mainredField(f, mainredReadAt), 10, 64)
+			return sha, checks, err == nil && r.Now().Sub(time.Unix(at, 0)) < mainredPendingMax
+		}
+		break
+	}
+	return sha, checks, false
 }
 
 // mainredStory is the exit for a head whose fix-main story file is there, read in bash's order, each
@@ -194,14 +241,14 @@ func mainredRows(reds, bases string) []string {
 	}
 	for _, line := range strings.Split(bases, "\n") {
 		f := mainredFields(line)
-		if mainredField(f, 3) != mainredRed || logged[mainredField(f, 0)+" "+mainredField(f, 1)] {
+		if mainredField(f, mainredVerdict) != mainredRed || logged[mainredField(f, 0)+" "+mainredField(f, 1)] {
 			continue
 		}
 		c := ""
 		for _, w := range f[min(mainredChecksAt, len(f)):] {
 			c += " " + w
 		}
-		rows = append(rows, mainredField(f, 2)+" "+mainredField(f, 0)+" "+mainredField(f, 1)+c)
+		rows = append(rows, mainredField(f, mainredBaseSHA)+" "+mainredField(f, 0)+" "+mainredField(f, 1)+c)
 	}
 	return rows
 }
