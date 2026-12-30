@@ -3,8 +3,7 @@ package boardpr
 // The Go runs each start case over a fixture of its own: a project cloned from a local bare origin,
 // real git, and a gh stub. Its exit, output, die line, gh calls and what the fixture holds after are
 // checked against testdata/start/recorded.json, which TestStartRecord wrote from bash's board_pr start
-// over the same fixtures, run in the frame main gives it (its die file, set -e). It reaches inside the
-// bash, so docs/port/tests.tsv lists it.
+// over the same fixtures, run in the frame main gives it (its die file, set -e).
 
 import (
 	"bytes"

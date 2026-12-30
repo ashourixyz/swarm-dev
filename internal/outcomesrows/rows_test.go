@@ -41,8 +41,7 @@ func rowsPaths(dir string) Paths {
 // those from since on, but every build is paired. So the retry of x after since is attempt 2 and
 // carries the first build's tell:findings time, its row has no cost or tokens and - for pulls with
 // no session log, and each column sits where the join reads it. If the role or width filter goes,
-// since drops builds before the pairing, or a column moves, this goes red. The whole reader against
-// the Python it replaced is the differential run's fx_outcomes_rows_body.
+// since drops builds before the pairing, or a column moves, this goes red.
 func TestRowsSinceAndRoles(t *testing.T) {
 	dir := t.TempDir()
 	rowsWrite(t, dir, map[string]string{

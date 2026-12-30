@@ -32,6 +32,7 @@ const (
 	boardReview  = "review"
 	boardBlocked = "blocked"
 	boardReady   = "ready"
+	boardActive  = "active"
 	boardDone    = "done"
 
 	boardMerged = "MERGED"
@@ -97,7 +98,7 @@ type boardRun struct {
 }
 
 // Board is reconcile_board: for each item in review, and each story held or ready whose PRs merged, it
-// finishes one whose PRs all merged, and sends one in review back to ready when a PR closed unmerged, or
+// finishes one whose PRs all merged, and sends one in review back to ready (an epic, to active) when a PR closed unmerged, or
 // on to the PR it was combined into. Then it restacks the stories stacked on each merged one, pulls the
 // main checkout when that is due, ends each merged item, clears the red mains and drops the state of the
 // items a pull took off the board. Its error is the die that ended it, or the *RateLimitError of a read;
@@ -230,7 +231,7 @@ func boardLimited(err error) bool {
 type boardPair struct{ from, into string }
 
 // closed is what becomes of an item in review with PRs that closed unmerged: it goes on to the PRs they
-// were combined into when each was, and back to ready when one was not. A failed read of that leaves it as
+// were combined into when each was, and back to ready (an epic, active) when one was not. A failed read of that leaves it as
 // it is and holds the pull, as a PR it was combined into may have merged and deleted the story.
 func (r *boardRun) closed(it boardItem, closed []string) error {
 	list := strings.Join(closed, " ")
@@ -299,10 +300,13 @@ func (r *boardRun) repoint(it boardItem, closed string, pairs []boardPair) error
 	return nil
 }
 
-// reopen sends the item back to ready. A story's build is cleared first, so it can be built again, but
-// only when no builder is open: one may be fixing it, and so may one herdr cannot list.
+// reopen sends a story back to ready and an epic back to active, as ready is no status of an epic. A
+// story's build is cleared first, so it can be built again, but only when no builder is open: one may be
+// fixing it, and so may one herdr cannot list.
 func (r *boardRun) reopen(it boardItem, closed string) error {
+	back := boardActive
 	if it.story {
+		back = boardReady
 		switch r.BuilderState(it.slug) {
 		case agentnames.BuilderNone:
 			if err := r.ClearBuild(it.slug, "the PR of "+it.slug+" closed unmerged", buildNoPRs); err != nil {
@@ -314,11 +318,11 @@ func (r *boardRun) reopen(it boardItem, closed string) error {
 			r.say("build kept: " + it.slug + "'s builder may be open (herdr cannot list its agents), so its worktree and " + buildBranch + it.slug + " stay")
 		}
 	}
-	if err := r.setStatus(it.file, boardReady); err != nil {
+	if err := r.setStatus(it.file, back); err != nil {
 		return err
 	}
 	r.Event(it.slug, "ok (reopened)")
-	r.say("back to ready: " + it.slug + " (closed without merging: " + closed + ")")
+	r.say("back to " + back + ": " + it.slug + " (closed without merging: " + closed + ")")
 	return nil
 }
 

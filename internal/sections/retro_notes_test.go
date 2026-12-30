@@ -149,7 +149,7 @@ func (s failingStore) ReadFile(path string) ([]byte, error) {
 // If memories stops printing the notes it listed before a note it cannot read, stops naming that
 // note's path and error on stderr in one line, or exits 0 or goes on past it, this goes red. So does
 // findings, for a findings_open file it cannot read. The Python raised there and printed a
-// traceback; tests/diff_run.sh's fx_retro_lists_fail allows that difference.
+// traceback.
 func TestRetroNotesUnreadable(t *testing.T) {
 	root := t.TempDir()
 	notesBuild(t, root, notesCase{Files: map[string]string{

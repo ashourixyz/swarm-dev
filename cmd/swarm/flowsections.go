@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	// The differential run's flow runner fixtures run it (tests/diff_fixtures_flow_runner.sh). swarm.sh
+	// The flow runner fixtures run it (tests/diff_fixtures_flow_runner.sh). swarm.sh
 	// flow runs sections.RunFlow in its own process (cmd/swarm/flow.go).
 	register("_flow-sections", entry{needsFrame: true, run: flowSections})
 }

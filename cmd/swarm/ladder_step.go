@@ -83,7 +83,7 @@ func newLadderStep(c *call) (ladderStep, error) {
 			if findings != "" {
 				args = append(args, findings)
 			}
-			// As bash's "${BASH}" ran it, so its ps line, which the differential run labels its calls by, is as it was.
+			// As bash's "${BASH}" ran it, so its ps line is as it was.
 			b := *c
 			b.bridgeBashPath = true
 			return b.swarm(c.stdout, ladderStepChild, args...)

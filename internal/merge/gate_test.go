@@ -196,3 +196,16 @@ func (h *gqlAnswerHost) Run(ctx context.Context, args ...string) iface.GhResult 
 	}
 	return h.scriptHost.Run(ctx, args...)
 }
+
+// If gate read the workflow runs to tell an old red check from a current one, each try would cost a third
+// read, past the release gate's budget, which CI's token may not make: the paged host answers no such
+// read, and this goes red.
+func TestGateKeepsAnOldRedCheckWithinItsReads(t *testing.T) {
+	runs := gateRuns(2, [2]any{"completed", "failure"})
+	for i, r := range runs {
+		r["name"], r["html_url"] = "test", fmt.Sprintf("https://github.com/o/r/actions/runs/%d/job/1", 2-i)
+	}
+	if code, out, reads := gateRead(t, "gate", runs); code != headRed || reads != gateBound {
+		t.Errorf("gate exited %d after %d reads, printing %q; want %d after %d", code, reads, out, headRed, gateBound)
+	}
+}

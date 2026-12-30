@@ -59,10 +59,10 @@ rows() {
 }
 [[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this through make test, which builds one"; exit 1; }
 # Every list file merge keeps both sides of (internal/listfile), each named with the same part.
-LISTS="docs/port/names.tsv:row x, tests/nopy_list.txt:fx_x line, tests/speed_list.txt:fx_x line, scripts/test-map.tsv:x row"
+LISTS="docs/port/names.tsv:row x, tests/speed_list.txt:fx_x line, scripts/test-map.tsv:x row"
 
 check "two ready stories whose only shared touches are list files both start" "" "$(rows "${LISTS}, bin/a.sh:f" "${LISTS}, bin/b.sh:f")"
-check "two ready stories that share only bare list files both start" "" "$(rows "docs/port/tests.tsv, tests/speed_list.txt" "docs/port/tests.tsv, tests/speed_list.txt")"
+check "two ready stories that share only bare list files both start" "" "$(rows "docs/port/locks.tsv, tests/speed_list.txt" "docs/port/locks.tsv, tests/speed_list.txt")"
 check "two that share list files and a code part still clash, on the code part alone" \
   "$(printf 'b\te2\tready\tbin/x.sh:f check')" "$(rows "${LISTS}, bin/x.sh:f" "${LISTS}, bin/x.sh:f check")"
 check "a .tsv below docs/port/ is no list file, so it still clashes" \

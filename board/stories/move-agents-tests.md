@@ -4,7 +4,7 @@ status: ready
 port: true
 epic: port-leftovers
 depends_on: []
-touches: [tests/start_deadlines_test.sh, tests/step_up_slow_start_test.sh, tests/escalate_ladder_test.sh, tests/escalate_triggers_test.sh, tests/agent_liveness_test.sh, cmd/swarm/moved_agents_test.go, scripts/test-map.tsv:agents tests, scripts/test.sh:agents tests]
+touches: [tests/start_deadlines_test.sh, tests/step_up_slow_start_test.sh, tests/escalate_ladder_test.sh, tests/escalate_triggers_test.sh, tests/agent_liveness_test.sh, tests/review_handoff_gaps_test.sh, tests/diff_fixtures_deliver.sh, tests/diff_fixtures_stall_scene.sh, cmd/swarm/moved_agents_test.go, scripts/test-map.tsv:agents tests, scripts/test.sh:agents tests]
 estimate_lines: 751
 easy: false
 ---
