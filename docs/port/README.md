@@ -63,7 +63,7 @@ It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [arg
 The readers that find a running command by its ps line need that: the lead's `wait --lead` checks, `next`'s, and the busy checks of the no-agent stop.
 The binary then builds the frame, which is the project, the board and the settings (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`).
 The Go names that hold it are in `cmd/swarm/frame.go`.
-A frame handed over instead, as the body fixtures (`tests/diff_fixtures_*.sh`) do, is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
+A frame handed over instead is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
 Either stop prints one line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
 `binary_exe` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
@@ -80,7 +80,6 @@ In a project, a name the binary has no entry for, and no name, print the usage (
 Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for the bash tests, and the Go tests read the table itself.
-A fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never a marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
 retro's runner is `retro`'s own call of `sections.Run`, which runs each section that has a marker under `bin/sections/retro/` inside its own process.

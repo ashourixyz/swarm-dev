@@ -29,8 +29,7 @@ const (
 // passTestNow is the clock the pass reads: two minutes after the deliveries.
 var passTestNow = time.Date(2026, 12, 23, 10, 2, 0, 0, time.UTC)
 
-// passCase is one testdata/pass file: a fixture of tests/diff_fixtures_resend.sh, and what the bash
-// pass did on it.
+// passCase is one testdata/pass file: a named case, and what the bash pass did on it.
 type passCase struct {
 	Fixture string
 	Agents  []struct{ Name, Pane, Status, Box string }
@@ -198,7 +197,7 @@ func passLoad(t *testing.T, name string) passCase {
 	return c
 }
 
-// The cases of tests/diff_fixtures_resend.sh, as the bash pass ran them: each testdata/pass file was
+// The cases as the bash pass ran them: each testdata/pass file was
 // recorded once, at main d1e181a0a, by the comparison run of the bash and the Go, since deleted,
 // and holds the pane calls, the resent file, the resend lines and the markers that run left. The
 // recording's <time> and <pid> masks stand for the fixture's delivery time and the wait's pid.
