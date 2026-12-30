@@ -1,60 +1,33 @@
 #!/usr/bin/env bash
-# gh, as swarm.sh puts it first on its own PATH and every agent's. It is a wrapper: the shim is
-# cmd/ghshim/shim's Run (its rules in internal/ghshim), which runs the real gh (the next gh on PATH
-# outside any gh-shim folder) with the same arguments, stdin and exit code, makes wait-pr's and watch's
-# REST reads conditional, and logs each call for flow's gh_calls. The lean ghshim binary (cmd/ghshim)
-# runs it, and so does the swarm binary's `_gh-shim` entry (cmd/swarm/gh_shim.go), whose start costs
-# several milliseconds more of package inits.
-#
-# The wrapper finds the swarm binary with bin/binary.sh's binary_find on its own root, the folder
-# above bin/, with its stderr dropped, and never fetches or builds one. It execs the ghshim binary
-# beside it (BINARY_SHIM_NAME), or with none there the swarm binary's entry, with its own path and gh's
-# arguments, so the shim is the process the caller started, with its stdin, and gets its signals. An
-# installed copy has no ghshim when its release held none or the download failed a check, as binary.sh
-# then installs none. It starts no process before the shim.
-#
-# With no binary it runs the real gh alone, with the caller's PATH: no log line, no conditional read, no
-# download and no build. It keeps the shim's two rules there, in builtins. gh runs with CLAUDECODE,
-# CLAUDE_CODE_ENTRYPOINT and AI_AGENT unset, which an agent's session sets, so a gh that would print
-# hints for an agent prints none into a caller's answer. And it refuses, with exit 1, to run itself (a
-# copy outside a gh-shim folder that is on PATH finds itself, and would start itself until the user's
-# process cap) or to run SHIM_DEPTH_MAX shims deep, which SWARM_GH_SHIM_DEPTH counts: each shim raises
-# it by one for what it starts, which stops one shim that finds another.
+# gh, as swarm.sh puts it first on its own PATH and every agent's. The shim is Go (cmd/ghshim/shim): it runs the next
+# gh on PATH outside any gh-shim folder and logs the call. This wrapper cannot be Go, as it finds that binary, the
+# ghshim beside binary_find's swarm or swarm itself. It execs it, so the shim gets gh's stdin and signals, and never
+# fetches or builds one. With no binary it runs the real gh by the shim's rules: with an agent session's variables
+# unset, or gh prints hints into the caller's answer, and never itself, nor SHIM_DEPTH_MAX shims deep, as shims that
+# find each other would start until the user's process cap.
 set -u
 SHIM_DEPTH_MAX=4   # as internal/ghshim's ShimDepthMax
-
 self="${BASH_SOURCE[0]}"
-here="${self%/*}"
-[[ "${here}" != "${self}" ]] || here=.
-root="${here}/../.."
-bin=""
+here="${self%/*}"; [[ "${here}" != "${self}" ]] || here=.
+lib="${here}/../../bin/binary.sh"
 # shellcheck source=bin/binary.sh
-if [[ -f "${root}/bin/binary.sh" ]] && source "${root}/bin/binary.sh" 2>/dev/null \
-  && bin="$(binary_find "${root}" 2>/dev/null)"; then
-  [[ "${bin}" == */* ]] || bin="./${bin}"   # a bare SWARMDEV_BIN is the file binary_find checked here, never a PATH lookup
+if [[ -f "${lib}" ]] && source "${lib}" 2>/dev/null && bin="$(binary_find "${here}/../.." 2>/dev/null)"; then
+  [[ "${bin}" == */* ]] || bin="./${bin}"   # a bare SWARMDEV_BIN is the cwd's file, never a PATH lookup
   lean="${bin%/*}/${BINARY_SHIM_NAME}"
-  if [[ -f "${lean}" && -x "${lean}" ]]; then
-    exec "${lean}" "${self}" "$@"
-  fi
+  if [[ -f "${lean}" && -x "${lean}" ]]; then exec "${lean}" "${self}" "$@"; fi
   exec "${bin}" _gh-shim "${self}" "$@"
 fi
-
 unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT AI_AGENT
-real=""
+stop() { echo "gh: $2" >&2; exit "$1"; }
+real="" depth="${SWARM_GH_SHIM_DEPTH:-0}"
 IFS=: read -r -a dirs <<< "${PATH}"
 for d in ${dirs[@]+"${dirs[@]}"}; do
-  # Every gh-shim folder, an older version's too, so two shims never call each other.
   [[ -n "${d}" && "${d%/}" != */gh-shim && -x "${d}/gh" && ! -d "${d}/gh" ]] || continue
   real="${d}/gh"; break
 done
-[[ -n "${real}" ]] || { echo "gh: command not found (no gh on PATH besides swarm-dev's gh-shim)" >&2; exit 127; }
-if [[ "${real}" -ef "${self}" ]]; then
-  echo "gh: the next gh on PATH, ${real%/gh}, is this shim itself (${self}); put the real gh on PATH after it" >&2; exit 1
-fi
-depth="${SWARM_GH_SHIM_DEPTH:-0}"
+[[ -n "${real}" ]] || stop 127 "command not found (no gh on PATH besides swarm-dev's gh-shim)"
+[[ ! "${real}" -ef "${self}" ]] || stop 1 "the next gh on PATH, ${real%/gh}, is this shim itself (${self}); put the real gh on PATH after it"
 [[ "${depth}" =~ ^[0-9]{1,3}$ ]] || depth=0
-if (( 10#${depth} >= SHIM_DEPTH_MAX )); then
-  echo "gh: shims are running inside one another ${depth} deep; the gh found, ${real}, is another shim. Put the real gh on PATH" >&2; exit 1
-fi
+((10#${depth} < SHIM_DEPTH_MAX)) || stop 1 "shims are running inside one another ${depth} deep; the gh found, ${real}, is another shim. Put the real gh on PATH"
 export SWARM_GH_SHIM_DEPTH=$((10#${depth} + 1))
 exec "${real}" "$@"
