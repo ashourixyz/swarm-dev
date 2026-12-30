@@ -39,44 +39,6 @@ func promptReadsRun(run func(*call, promptReadsDeps) int, h *promptReadsHerdr, f
 	return run(c, deps), out.String(), errs.String()
 }
 
-// If _prompt-settle dropped the session's say (a listing that reads the session busy, or with logonly
-// the log alone), read without its <reads>, or _agent-info printed another line, a row goes red.
-func TestPromptReadsSettleAndInfo(t *testing.T) {
-	agents, projects, _ := tookProject(t, `{"type":"user","message":{"content":"Build it."}}`+"\n")
-	f := frame{agentsLog: agents, claudeProjects: projects}
-	busy := `[{"sessionId":"s1","status":"busy"}]`
-	idle := `{"result":{"agent":{"agent_status":"idle"}}}`
-	for _, c := range []struct {
-		name, listing string
-		args          []string
-		want          string
-		gets          int
-	}{
-		{"no session", busy, []string{"w1-2", "idle", "-", "2"}, "again idle\n", 2},
-		{"a busy listing", busy, []string{"w1-2", "idle", "-", "2", "a", "999", "nothing", ""}, "taken\n", 1},
-		{"logonly reads no listing", busy, []string{"w1-2", "idle", "-", "2", "a", "999", "nothing", "logonly"}, "again idle\n", 2},
-		{"the log past the mark", "", []string{"w1-2", "idle", "-", "2", "a", "0", "Build it.", "logonly"}, "taken\n", 1},
-	} {
-		h := &promptReadsHerdr{get: idle}
-		code, out, _ := promptReadsRun(promptReadsSettle, h, f, c.listing, c.args...)
-		if code != 0 || out != c.want || h.gets != c.gets {
-			t.Errorf("%s: _prompt-settle = %d %q after %d reads; want %q after %d", c.name, code, out, h.gets, c.want, c.gets)
-		}
-	}
-	for _, args := range [][]string{{"w1-2", "idle", "-"}, {"w1-2", "idle", "-", "x"}, {"w1-2", "idle", "-", "2", "a", "0", "l", "logonly", "more"}} {
-		if code, _, errs := promptReadsRun(promptReadsSettle, &promptReadsHerdr{}, f, "", args...); code != exitUsage || errs == "" {
-			t.Errorf("_prompt-settle %q = %d, stderr %q; want %d and a line", args, code, errs, exitUsage)
-		}
-	}
-	h := &promptReadsHerdr{get: `{"result":{"agent":{"agent_status":"done","completion_seq":7}}}`}
-	if code, out, _ := promptReadsRun(promptReadsInfo, h, f, "", "w1-2"); code != 0 || out != "done 7\n" {
-		t.Errorf("_agent-info = %d %q; want done 7", code, out)
-	}
-	if code, _, errs := promptReadsRun(promptReadsInfo, h, f, ""); code != exitUsage || errs == "" {
-		t.Errorf("_agent-info with no target = %d, stderr %q; want %d and a line", code, errs, exitUsage)
-	}
-}
-
 // promptReadsChildEnv, set to 1, makes TestPromptReadsKeepBackgroundChild the child its parent test
 // runs: it calls signalsKeepBackground, then prints SIGINT's and SIGQUIT's state in a perl it starts.
 const promptReadsChildEnv = "SWARMDEV_PROMPT_READS_CHILD"
@@ -108,6 +70,37 @@ func TestPromptReadsKeepsBackground(t *testing.T) {
 		out, err := cmd.Output()
 		if err != nil || !strings.Contains(string(out), c.want+"\n") {
 			t.Errorf("%s: the child printed %q, %v; want a line %q", c.name, out, err, c.want)
+		}
+	}
+}
+
+// If _prompt-settle dropped the session's say (a listing that reads the session busy, or with logonly
+// the log alone), or read without its <reads>, a row goes red.
+func TestPromptReadsSettle(t *testing.T) {
+	agents, projects, _ := tookProject(t, `{"type":"user","message":{"content":"Build it."}}`+"\n")
+	f := frame{agentsLog: agents, claudeProjects: projects}
+	busy := `[{"sessionId":"s1","status":"busy"}]`
+	idle := `{"result":{"agent":{"agent_status":"idle"}}}`
+	for _, c := range []struct {
+		name, listing string
+		args          []string
+		want          string
+		gets          int
+	}{
+		{"no session", busy, []string{"w1-2", "idle", "-", "2"}, "again idle\n", 2},
+		{"a busy listing", busy, []string{"w1-2", "idle", "-", "2", "a", "999", "nothing", ""}, "taken\n", 1},
+		{"logonly reads no listing", busy, []string{"w1-2", "idle", "-", "2", "a", "999", "nothing", "logonly"}, "again idle\n", 2},
+		{"the log past the mark", "", []string{"w1-2", "idle", "-", "2", "a", "0", "Build it.", "logonly"}, "taken\n", 1},
+	} {
+		h := &promptReadsHerdr{get: idle}
+		code, out, _ := promptReadsRun(promptReadsSettle, h, f, c.listing, c.args...)
+		if code != 0 || out != c.want || h.gets != c.gets {
+			t.Errorf("%s: _prompt-settle = %d %q after %d reads; want %q after %d", c.name, code, out, h.gets, c.want, c.gets)
+		}
+	}
+	for _, args := range [][]string{{"w1-2", "idle", "-"}, {"w1-2", "idle", "-", "x"}, {"w1-2", "idle", "-", "2", "a", "0", "l", "logonly", "more"}} {
+		if code, _, errs := promptReadsRun(promptReadsSettle, &promptReadsHerdr{}, f, "", args...); code != exitUsage || errs == "" {
+			t.Errorf("_prompt-settle %q = %d, stderr %q; want %d and a line", args, code, errs, exitUsage)
 		}
 	}
 }

@@ -3,7 +3,7 @@ package merge
 // prfetch.go is pr_fetch, remerge_git and dropped_refs_drop (bin/lib/merge.sh): the fetch of a PR's
 // head and base that merge's reads of its commits run on (dropped_lines, base_union, base_merges_only),
 // git's version against the oldest git those reads need, and the drop of the refs the fetch made. The
-// binary's _pr-fetch, _remerge-git and _refs-drop entries (cmd/swarm/pr_fetch.go) run them for bash.
+// binary's _pr-fetch entry (cmd/swarm/pr_fetch.go) runs the fetch.
 
 import (
 	"context"

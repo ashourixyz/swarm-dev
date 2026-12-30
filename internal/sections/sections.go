@@ -1,6 +1,5 @@
 // Package sections holds the report sections written in Go, by runner: flow's runner, the binary's
-// _flow-sections entry, runs each one through Run, by RunFlow, and retro's, the binary's
-// _retro-sections entry, runs each one through Run too. The binary's _section entry
+// _flow-sections entry, runs each one through Run, by RunFlow, and retro's runs each one through Run too. The binary's _section entry
 // (cmd/swarm/section.go) runs one section alone. Each section registers from an init in its own file, so a new section is a
 // new file and edits no shared line. Each one but a fixture has a marker, an empty file
 // bin/sections/<runner>/<name>, which tells the runner the section is Go without starting anything.
