@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,9 +27,9 @@ type planningPin struct {
 	want    bool
 }
 
-// planningPins is every has, hasnt and hasF check of the three bash tests named in it.
+// planningPins is every rule, grouped by the command whose rules they are.
 var planningPins = []planningPin{
-	// hld_command_test.sh
+	// /hld
 	{"description", "commands/hld.md", "unquoted", `^--- description: Use when asked to write, start or resume an HLD or a design\.`, true},
 	{"argument-hint", "commands/hld.md", "unquoted", `argument-hint: "`, true},
 	{"dated-file", "commands/hld.md", "unquoted", "`<file>` is `YYYY-MM-DD-<slug>`, dated today: create `docs/hld/<file>\\.md` from the skeleton", true},
@@ -54,7 +55,7 @@ var planningPins = []planningPin{
 	{"codex-pass", "commands/hld.md", "unquoted", "board PR named `agree-<name>`\\. .*run one `swarm\\.sh codex-review` pass in the worktree and fix what it finds, then run `swarm\\.sh board-pr open agree-<name>", true},
 	{"no-tab-close", "commands/hld.md", "unquoted less never-close", "swarm\\.sh close hld`", false},
 	{"no-active", "commands/hld.md", "unquoted", "status: active", false},
-	// plan_epic_test.sh
+	// /plan-epic, and /epic with it
 	{"small-epic", "commands/plan-epic.md", "folded", "at most 3 stories with no `risk: high` is planned by the lead alone", true},
 	{"small-epic-codex", "commands/plan-epic.md", "folded", "one `swarm.sh codex-review` pass over them", true},
 	{"chain-depth", "commands/plan-epic.md", "folded", "at most 3 stories deep", true},
@@ -162,7 +163,7 @@ var planningPins = []planningPin{
 	{"epic-agreed-watched-from-step-3", "commands/epic.md", "folded", "watch for `D/agreed` from step 3 on, whatever has or has not happened in this step", true},
 	{"epic-close-by-name", "commands/epic.md", "folded", "`swarm.sh close epic-<slug>`, then `swarm.sh close epic-review-<slug>`", true},
 	{"epic-no-tab-close", "commands/epic.md", "unquoted less never-close", "swarm\\.sh close epic`", false},
-	// plan_hld_test.sh
+	// /plan-hld, and what /swarm-dev:swarm and /hld say of it
 	{"description", "commands/plan-hld.md", "folded", `^--- description: Use when asked to plan an agreed HLD into epics\.`, true},
 	{"agreed-only", "commands/plan-hld.md", "folded", "Read origin.s HLD, `git show origin/<base>:<board>/hld/\\$1\\.md`, .* never `<wt>`.s copy, which on a resume carries the earlier run.s `planned:`\\. Stop, saying why, when it is not `status: agreed`", true},
 	{"planned-refused", "commands/plan-hld.md", "folded", "when its `planned:` has a value \\(it was planned already; an empty one, `\"\"` or a bare `# comment` is none", true},
@@ -364,14 +365,16 @@ func TestPlanningStepFiveOrder(t *testing.T) {
 	}
 }
 
-// planningRun is what a program prints on stdout, run in dir with none of the user's git config.
+// planningRun is what a program prints on stdout, run in dir with none of the user's git config and no GIT_
+// variable of the shell's, so no fixture commit is signed or lands in another repo.
 func planningRun(t *testing.T, dir, program string, args ...string) (string, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), planningRunTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	env := slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(v, "GIT_") })
+	cmd.Env = append(env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 	out, err := cmd.Output()
 	return string(out), err
 }
