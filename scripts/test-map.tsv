@@ -60,9 +60,6 @@ scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/selec
 scripts/build.sh	tests/build_test.sh
 # The speed job's paths gate: its test runs it on a fixture repo of its own.
 scripts/speed-paths.sh	tests/speed_paths_test.sh
-# The allow lists: nothing reads them now, so a change to one selects no test. scripts/*, the row
-# after this one, does not span directories, so it matches none of them.
-scripts/allow/**	none
 scripts/*	named
 # Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
 # skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
