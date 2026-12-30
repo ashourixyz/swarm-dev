@@ -52,36 +52,38 @@ var queueFailed = recorded{args: queueArgs("main"), result: failed(1, "HTTP 502:
 
 // If queue read null as a queue or a value that is not null as none, retried a read any other number
 // of times, slept after its last read or by another length, retried a gh that cannot start, or did
-// not retry an answer with no mergeQueue, this goes red.
+// not retry an answer with no mergeQueue, or quoted the base, this goes red.
 func TestQueueAsPython(t *testing.T) {
 	gaveUp := "error gh api " + strings.Join(queueArgs("main")[1:], " ") + ": HTTP 502: Bad Gateway (https://api.github.com/graphql)\n"
 	five := []time.Duration{5 * time.Second, 5 * time.Second}
 	for _, c := range []struct {
-		name, wait string
-		answers    []recorded
-		want       printed
-		reads      int
-		sleeps     []time.Duration
+		name, base, wait string
+		answers          []recorded
+		want             printed
+		reads            int
+		sleeps           []time.Duration
 	}{
-		{"a queue", "5", []recorded{queueRepo(`{"mergeQueue": {"id": "MQ_1"}}`)}, printed{0, "yes\n", ""}, 1, nil},
-		{"null", "5", []recorded{queueRepo(`{"mergeQueue": null}`)}, printed{0, "no\n", ""}, 1, nil},
-		{"false is not None", "5", []recorded{queueRepo(`{"mergeQueue": false}`)}, printed{0, "yes\n", ""}, 1, nil},
-		{"an empty object", "5", []recorded{queueRepo(`{"mergeQueue": {}}`)}, printed{0, "yes\n", ""}, 1, nil},
-		{"zero", "5", []recorded{queueRepo(`{"mergeQueue": 0}`)}, printed{0, "yes\n", ""}, 1, nil},
-		{"two failed reads, then a queue", "5", []recorded{queueFailed, queueFailed, queueRepo(`{"mergeQueue": {"id": "MQ_1"}}`)},
+		{"a queue", "main", "5", []recorded{queueRepo(`{"mergeQueue": {"id": "MQ_1"}}`)}, printed{0, "yes\n", ""}, 1, nil},
+		{"null", "main", "5", []recorded{queueRepo(`{"mergeQueue": null}`)}, printed{0, "no\n", ""}, 1, nil},
+		{"false is not None", "main", "5", []recorded{queueRepo(`{"mergeQueue": false}`)}, printed{0, "yes\n", ""}, 1, nil},
+		{"an empty object", "main", "5", []recorded{queueRepo(`{"mergeQueue": {}}`)}, printed{0, "yes\n", ""}, 1, nil},
+		{"zero", "main", "5", []recorded{queueRepo(`{"mergeQueue": 0}`)}, printed{0, "yes\n", ""}, 1, nil},
+		{"two failed reads, then a queue", "main", "5", []recorded{queueFailed, queueFailed, queueRepo(`{"mergeQueue": {"id": "MQ_1"}}`)},
 			printed{0, "yes\n", ""}, 3, five},
-		{"three failed reads", "5", []recorded{queueFailed}, printed{ciError, gaveUp, ""}, 3, five},
-		{"no mergeQueue, three times", "2.5", []recorded{queueRepo(`{}`)}, printed{ciError, "error 'mergeQueue'\n", ""}, 3,
+		{"three failed reads", "main", "5", []recorded{queueFailed}, printed{ciError, gaveUp, ""}, 3, five},
+		{"no mergeQueue, three times", "main", "2.5", []recorded{queueRepo(`{}`)}, printed{ciError, "error 'mergeQueue'\n", ""}, 3,
 			[]time.Duration{2500 * time.Millisecond, 2500 * time.Millisecond}},
-		{"no mergeQueue, then null", "2.5", []recorded{queueRepo(`{}`), queueRepo(`{"mergeQueue": null}`)}, printed{0, "no\n", ""}, 2,
+		{"no mergeQueue, then null", "main", "2.5", []recorded{queueRepo(`{}`), queueRepo(`{"mergeQueue": null}`)}, printed{0, "no\n", ""}, 2,
 			[]time.Duration{2500 * time.Millisecond}},
-		{"a repository that is null", "1", []recorded{queueRepo(`null`)},
+		{"a repository that is null", "main", "1", []recorded{queueRepo(`null`)},
 			printed{ciError, "error unreadable GraphQL answer: no repository\n", ""}, 3, []time.Duration{time.Second, time.Second}},
-		{"a negative wait the first read never reaches", "-1", []recorded{queueRepo(`{"mergeQueue": null}`)}, printed{0, "no\n", ""}, 1, nil},
-		{"a negative wait after a failed read", "-1", []recorded{queueFailed}, printed{ciError, "error sleep length must be non-negative\n", ""}, 1, nil},
-		{"a NaN wait after a failed read", "nan", []recorded{queueFailed}, printed{ciError, "error Invalid value NaN (not a number)\n", ""}, 1, nil},
+		{"a negative wait the first read never reaches", "main", "-1", []recorded{queueRepo(`{"mergeQueue": null}`)}, printed{0, "no\n", ""}, 1, nil},
+		{"a negative wait after a failed read", "main", "-1", []recorded{queueFailed}, printed{ciError, "error sleep length must be non-negative\n", ""}, 1, nil},
+		{"a NaN wait after a failed read", "main", "nan", []recorded{queueFailed}, printed{ciError, "error Invalid value NaN (not a number)\n", ""}, 1, nil},
+		{"a base with a / goes to GitHub as it is", "release/1.0", "0", []recorded{{args: queueArgs("release/1.0"),
+			result: answered(`{"data": {"repository": {"mergeQueue": null}}}`)}}, printed{0, "no\n", ""}, 1, nil},
 	} {
-		got := runModeOn(t, c.answers, "queue", "o/r", "main", c.wait)
+		got := runModeOn(t, c.answers, "queue", "o/r", c.base, c.wait)
 		if got.printed != c.want || len(got.calls) != c.reads || !slices.Equal(got.sleeps, c.sleeps) {
 			t.Errorf("%s: printed %+v after %d reads, slept %v\nwant %+v after %d, slept %v", c.name, got.printed, len(got.calls), got.sleeps,
 				c.want, c.reads, c.sleeps)

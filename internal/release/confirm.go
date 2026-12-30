@@ -27,8 +27,8 @@ const (
 	confirmWait = 600 * time.Second
 	// confirmReadFloor was RELEASE_READ_FLOOR: the least time one read gets, even past the wait.
 	confirmReadFloor = 15 * time.Second
-	// confirmBinaryName is bin/binary.sh's BINARY_NAME_RE, which binary_download keeps, as the wrapper
-	// needs it before there is a binary: a second copy, which files_bash_test.go holds to the bash's.
+	// confirmBinaryName is bin/binary.sh's BINARY_NAME_RE, which the wrapper holds a version to before
+	// there is a binary: a second copy, which files_bash_test.go holds to the bash's.
 	confirmBinaryName = `^[A-Za-z0-9][A-Za-z0-9._-]*$`
 	// confirmSums is the kind of checksums line that names the release's checksum file.
 	confirmSums = "sha256"
@@ -396,10 +396,9 @@ func confirmPrint(v any) string {
 
 // Files was release_files: the names of the files each release of this copy holds, from build's
 // `--list` (list), the release contract: each asset line's name (its third field) and the sha256
-// checksums line's (its second), in --list's order. These are binary_download's rules
-// (bin/binary.sh), kept apart from its download: build is a file, --list runs, it has exactly one
-// sha256 checksums line and at least one asset line, and every name matches confirmBinaryName. Else
-// the error says why, naming build. It reads no network.
+// checksums line's (its second), in --list's order. build must be a
+// file, and --list must run and have exactly one sha256 checksums line and at least one asset line, every
+// name matching confirmBinaryName. Else the error says why, naming build. It reads no network.
 func (d Deps) Files(build string, list func() (string, bool)) ([]string, error) {
 	if info, err := d.Store.Stat(build); err != nil || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s is missing", build)

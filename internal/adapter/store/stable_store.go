@@ -27,12 +27,12 @@ const (
 // one under the cwd.
 var errStableStoreRoot = errors.New("store: the release contract needs the plugin root")
 
-// ReleaseContract runs bash from PATH on <root>/scripts/build.sh with --list, as bin/binary.sh's
-// binary_fetch_steps runs it, with stdin and stderr on the null device, and gives what it printed on
-// stdout. bash is killed once bound passes, and its output is read for at most bound after that, so
-// a program the script left running cannot hold the call. A bound that is not positive starts
-// nothing. The error names the script: for a bash that could not start or that failed, it wraps exec's
-// error, and for one that bound cut short, context.DeadlineExceeded.
+// ReleaseContract runs bash from PATH on <root>/scripts/build.sh with --list, with stdin and
+// stderr on the null device, and gives what it printed on stdout. bash is killed once bound passes, and
+// its output is read for at most bound after that, so a program the script left running cannot hold the
+// call. A bound that is not positive starts nothing. The error names the script: for a bash that could
+// not start or that failed, it wraps exec's error, and for one that bound cut short,
+// context.DeadlineExceeded.
 func (Files) ReleaseContract(root string, bound time.Duration) ([]byte, error) {
 	if root == "" {
 		return nil, errStableStoreRoot

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# upgrade_fixture.sh — sourced by upgrade_merge_hold_test.sh, diff_fixtures_upgrade.sh and cmd/swarm's
+# upgrade_fixture.sh — sourced by upgrade_merge_hold_test.sh and cmd/swarm's
 # upgrade Go tests (upgrade_test.go), so that no one of them runs long: a project whose
 # path holds a space, with epic e, its conductor and builders b1 and b2, the stubs, and the helpers
 # their cases use. A file that sources it first sets REPO, SWARM and H (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test

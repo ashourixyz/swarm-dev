@@ -4,7 +4,7 @@ package main
 // environment, story_conductor read for every note at once and label_record, the herdr list on stdin (an
 // empty stdin is a poll with no list), prs_held for costs_tag, and that a failed story_conductor read
 // fails the entry with no line. The rules themselves are internal/prqueue's, whose tests replay
-// what bash printed; tests/plan_lines_test.sh and tests/events_tail_lead_test.sh drive the entries
+// what bash printed; moved_lead_queue_no_agent_test.go and tests/events_tail_lead_test.sh drive the entries
 // through wait --lead.
 
 import (
@@ -297,5 +297,105 @@ func TestLeadPlansPlansEntry(t *testing.T) {
 	c, out, _ = leadLinesTestCall(root, "", "\n", leadPlansGraceFlag, "600")
 	if code := leadPlansPlans(c); code != 0 || out.String() == want {
 		t.Errorf("leadPlansPlans with its overflow's record: exit %d, stdout %q; want build-e's output waited for", code, out.String())
+	}
+}
+
+// If _plan-lines took a plan's agents from its tab record alone, an agent whose start failed, its pane then
+// pruned from the record by a sibling's start, would never be missed, and its plan would wait for good:
+// this goes red.
+func TestLeadPlansPlansPruned(t *testing.T) {
+	root := t.TempDir()
+	leadPlansTestPlan(t, root)
+	nextTestWrite(t, filepath.Join(root, ".swarm", "state", "scope-e"), "w:p9 survey-e\n")
+	if err := os.Remove(filepath.Join(root, ".swarm", "e", "critic.json")); err != nil {
+		t.Fatal(err)
+	}
+	mark := filepath.Join(root, ".swarm", "e", "started", "critic")
+	nextTestWrite(t, mark, "")
+	started := time.Now().Add(-30 * time.Minute) // newer than the epic, past the grace below
+	if err := os.Chtimes(mark, started, started); err != nil {
+		t.Fatal(err)
+	}
+	c, out, errs := leadLinesTestCall(root, "", noAgentTestList, leadPlansGraceFlag, "600")
+	want := "plan-missing: e critic ended without its output, exit: /swarm-dev:plan-epic e (it starts that agent again)\n"
+	if code := leadPlansPlans(c); code != 0 || out.String() != want {
+		t.Errorf("_plan-lines with a mark no record names: exit %d, stdout %q, stderr %q; want exit 0 and %q", code, out.String(), errs.String(), want)
+	}
+}
+
+// If _plan-lines were handed the wrong worktree, session log, seen file, grace or board place, a plan already in
+// its board PR would be reported again, or a planner that still works, or that only a hung herdr hides, would be
+// called dead: this goes red. internal/prqueue's tests hold the rules.
+func TestLeadPlansPlansReads(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "p")
+	leadPlansTestPlan(t, root)
+	plans := func(why, list, grace, want string) {
+		t.Helper()
+		c, out, errs := leadLinesTestCall(root, "", list, leadPlansGraceFlag, grace)
+		c.frame.boardInRepo = true
+		c.frame.agentsLog, c.frame.claudeProjects = filepath.Join(root, ".swarm", "agents.tsv"), filepath.Join(root, "claude")
+		c.frame.settings = append(c.frame.settings, setting{key: stallMinutesKey, value: "30"})
+		if code := leadPlansPlans(c); code != 0 || out.String() != want {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q", why, code, out.String(), errs.String(), want)
+		}
+	}
+	nextTestWrite(t, filepath.Join(noAgentTestWorktree(root, "_board-scope-e"), "f"), "")
+	plans("a finished plan whose board PR's worktree is there", noAgentTestList, "600", "")
+
+	if err := os.Remove(filepath.Join(root, ".swarm", "e", "critic.json")); err != nil {
+		t.Fatal(err)
+	}
+	mark := filepath.Join(root, ".swarm", "e", "started", "critic-e")
+	nextTestWrite(t, mark, "")
+	started := time.Now().Add(-30 * time.Minute)
+	if err := os.Chtimes(mark, started, started); err != nil {
+		t.Fatal(err)
+	}
+	const (
+		idle    = `{"result":{"agents":[{"name":"critic-e","agent_status":"idle","pane_id":"w:p2"}]}}`
+		missing = "plan-missing: e critic ended without its output, exit: /swarm-dev:plan-epic e (it starts that agent again)\n"
+	)
+	plans("a critic idle with no output", idle, "600", missing)
+	plans("the same inside the grace", idle, "3600", "")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "agents.tsv"), "2026-12-01\tcritic\tcritic-e\tclaude\topus\thigh\ts1\n")
+	nextTestWrite(t, filepath.Join(root, "claude", "p", "s1.jsonl"), `{"type":"user","timestamp":"`+time.Now().UTC().Format(time.RFC3339)+
+		`","message":{"content":[{"type":"tool_result","content":"started"}]},"toolUseResult":{"backgroundTaskId":"b1"}}`+"\n")
+	plans("a critic idle over a background task", idle, "600", "")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "seen"), missing)
+	plans("a poll with no herdr list keeps the line it had", "", "600", missing)
+
+	// A board in the repo dates an HLD's plan by its base-rev; its file is newer than the plan's output here.
+	base := filepath.Join(root, ".swarm", "h", "base-rev")
+	nextTestWrite(t, base, "0123abc\n")
+	leadPlansTestAge(t, base)
+	nextTestWrite(t, filepath.Join(root, ".swarm", "state", "plan-h"), "w:p3 hld-lead\n")
+	output := filepath.Join(root, ".swarm", "h", "hld-lead.json")
+	nextTestWrite(t, output, "{}\n")
+	if err := os.Chtimes(output, started, started); err != nil {
+		t.Fatal(err)
+	}
+	nextTestWrite(t, filepath.Join(root, "docs", "hld", "h.md"), "---\nstatus: agreed\n---\n")
+	plans("an HLD's finished plan", idle, "600", "planned: h (hld-lead done), exit: /swarm-dev:plan-hld h\n")
+}
+
+// If a start of a plan's agent left its mark in another project's folder, or none, _plan-lines would never miss
+// the agent once its pane is gone: this goes red. herdr opens no pane here, so the start fails after its mark.
+func TestLeadPlansStartMarks(t *testing.T) {
+	root := movedReportsRoot(t)
+	p := root + "/p"
+	tellWrite(t, p+"/.claude/swarm/config", "")
+	tellWrite(t, p+"/docs/epics/e.md", "---\nstatus: active\n---\n")
+	tellWrite(t, root+"/brief.md", "brief\n")
+	movedReportsGit(t, p, "init", "-q")
+	if err := os.MkdirAll(root+"/bin", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutable(t, root+"/bin/herdr", "#!/bin/sh\n[ \"$1 $2\" = \"agent list\" ] || exit 1\necho '"+noAgentTestList+"'\n")
+	code, out := movedReportsRun(t, p, movedReportsEnv(t, root, "HERDR_ENV=1", "HERDR_WORKSPACE_ID=w"), agentEntry, "scope-e", "critic-e", p, "codex", root+"/brief.md")
+	if code == 0 {
+		t.Errorf("a start with no pane exited 0, saying\n%s", out)
+	}
+	if _, err := os.Stat(p + "/.swarm/e/started/critic-e"); err != nil {
+		t.Errorf("the start left no mark: %v; it said\n%s", err, out)
 	}
 }

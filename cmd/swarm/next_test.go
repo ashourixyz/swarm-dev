@@ -570,6 +570,7 @@ func TestNextReportLines(t *testing.T) {
 		return out.String(), errs.String()
 	}
 	ready := nextStepItem("status: ready", "kind: code", "touches: [x.sh]")
+	day := time.Now().UTC().Format(time.DateOnly) // next drops a finding over 30 days old
 	for _, tc := range []struct {
 		name            string
 		files           map[string]string
@@ -579,8 +580,8 @@ func TestNextReportLines(t *testing.T) {
 			"docs/stories/b.md": nextStepItem("status: blocked", "kind: code", "depends_on: [a]", "touches: [c.sh]")},
 			end: "\nidle: b waits on a but shares no touches part with it and needs nothing from it\n"},
 		{name: "a finding to file", step: "gate\n", files: map[string]string{"docs/stories/l.md": nextStepItem("status: later", "kind: code"),
-			".swarm/findings.tsv": "2026-12-01\tk\to/r#1\tone to file\tdeclined\tcodex\tout-of-scope\n"},
-			end: "\nidle: \"proj\"\n  out-of-scope finding: 2026-12-01 k o/r#1: one to file\n"},
+			".swarm/findings.tsv": day + "\tk\to/r#1\tone to file\tdeclined\tcodex\tout-of-scope\n"},
+			end: "\nidle: \"proj\"\n  out-of-scope finding: " + day + " k o/r#1: one to file\n"},
 		{name: "an idle check that fails", step: "story a\n", files: map[string]string{"docs/stories/a.md": ready, ".swarm/board-state/stories/a/": ""},
 			warn: "warning: the idle check failed"},
 	} {

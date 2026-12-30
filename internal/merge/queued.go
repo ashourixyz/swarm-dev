@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/clock"
 )
 
 func init() { registerMode("queued", queuedMode) }
@@ -26,6 +28,15 @@ func init() { registerMode("queued", queuedMode) }
 // turns is TURNS: how many CI deadlines a PR may wait its turn in the queue, or for auto-merge to
 // enqueue it.
 const turns = 6
+
+// queuedPollVar is the setting a caller names to fix the nap between reads: with it set, queued keeps
+// that poll even in the merge queue. queuedQueuePoll is the nap, in seconds, while the PR is in the
+// queue, where a group takes 15 minutes or more and a read every 20 seconds spent GitHub's GraphQL
+// budget; a longer poll is kept.
+const (
+	queuedPollVar   = "SWARM_MERGE_POLL"
+	queuedQueuePoll = 60
+)
 
 // queued's exits but the error, ciError (3), as the Python ci_gate's queued numbers them.
 const (
@@ -73,6 +84,7 @@ type queuedWait struct {
 	nocommit            int
 	landed              int // open reads after a removal whose reason is merged (queuedMergedReason)
 	seen                bool
+	inQueue             bool    // the last read showed the PR in the merge queue
 	clear               bool    // the last read was auto-merge with no entry in a clearStates state
 	clearAt             float64 // when the reads in a row that clear counts began
 	last                string  // what the last read showed, for a timeout's line
@@ -217,7 +229,7 @@ func (w *queuedWait) read(ctx context.Context, owner, name, num string) (*Object
 // Python's .get or slicing fails on is an error that is not an Err, as Python's AttributeError and
 // TypeError escape queued.
 func (w *queuedWait) onRead(ctx context.Context, pr *Object) (int, string, bool, error) {
-	w.missed, w.pr = 0, pr
+	w.missed, w.pr, w.inQueue = 0, pr, false
 	entry := pyGet(pr, "mergeQueueEntry")
 	commit, err := pyOrGet(entry, "headCommit")
 	if err != nil {
@@ -304,6 +316,7 @@ func (w *queuedWait) onOpen(ctx context.Context, pr *Object) (int, string, bool,
 	}
 	inQueue, auto := pyTruthy(pyGet(pr, "isInMergeQueue")), pyTruthy(pyGet(pr, "autoMergeRequest"))
 	dropped := w.dropped(pr, !inQueue && auto)
+	w.inQueue = inQueue
 	switch {
 	case len(gone) > 0 && !inQueue:
 		if queuedReason(gone, queuedMergedReason) {
@@ -418,6 +431,7 @@ func (w *queuedWait) nap(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	d = max(d, w.queuePoll())
 	slept := make(chan struct{})
 	go func() {
 		w.d.Sleep(d)
@@ -431,6 +445,20 @@ func (w *queuedWait) nap(ctx context.Context) error {
 		return s
 	}
 	return nil
+}
+
+// queuePoll is the shortest nap while the PR is in the merge queue, scaled as the other waits are: 0
+// when the last read showed it elsewhere, or when the caller set a poll of its own. A Deps with no
+// Getenv has no environment to read the default from, so its poll is the caller's.
+func (w *queuedWait) queuePoll() time.Duration {
+	if !w.inQueue || w.d.Getenv == nil || w.d.Getenv(queuedPollVar) != "" {
+		return 0
+	}
+	d, err := clock.Scaled(queuedQueuePoll)
+	if err != nil {
+		return queuedQueuePoll * time.Second
+	}
+	return d
 }
 
 // maxSleepNs is 2^63, the first count of nanoseconds Python's PyTime_t cannot hold.

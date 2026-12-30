@@ -3,8 +3,8 @@ package main
 // These tests check the wiring of the runs that call themselves _reported-lines, _sign-blocked-lines and _restack-lines: the count
 // agent_work_left gives, list_field's pane over the poll's herdr list, an empty stdin as a poll with no
 // list, LEAD_PRS_AT from _restack-lines' argument, and each entry's refusals. The rules themselves are
-// internal/leadagents', whose tests replay what bash printed; tests/diff_fixtures_lead_stuck.sh compares
-// the lines through wait --lead against the bash, and TestMovedStackedRestack drives the restack: lines.
+// internal/leadagents', whose tests replay what bash printed; TestMovedStackedRestack drives the
+// restack: lines.
 
 import (
 	"os"

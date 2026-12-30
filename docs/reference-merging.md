@@ -933,6 +933,8 @@ green alone but red together never land. `merge` reads the PR back even when gh 
 error can follow an enqueue GitHub made, and a PR already in the queue is waited on as if it had
 just joined it. It prints `merge queue: <base> has one` first, whatever happens next. Then it reads
 the PR every 20 seconds until it merges or leaves the queue, and checks its head on every read.
+While the PR sits in the queue, each nap is 60 seconds, or the poll when that is longer, since a group takes 15 minutes or more and a read every 20 seconds spends GitHub's GraphQL budget.
+A `SWARM_MERGE_POLL` that is set keeps its value there too.
 Once the PR's own merge group starts, the queue's own limit ends the wait for its checks: the ruleset's `check_response_timeout_minutes`, 60 in swarm-dev's own repo.
 GitHub drops a PR whose checks are still queued or running then, with the reason `checks_timed_out`, and `merge` reports it as a dequeue.
 The 30 minutes `merge` waits for CI elsewhere (`MERGE_CI_SECONDS`) do not apply to a merge group.
@@ -1019,7 +1021,7 @@ merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base 
 `merge_queue` rule for that reason. So a base with a queue cannot also use `merge_admin = on`: leave `merge_admin` off there.
 In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on `merge_group` and on a push to `main`.
 On `main` one of its runs goes at a time and only the newest waits: a merge cancels the run still waiting for an older commit, which passed macOS in its own merge group.
-It is green only when each of its 3 `macos-shard` jobs passed, each running a third of `cmd/swarm`'s tests.
+It is green only when each of its 4 `macos-shard` jobs passed, each running a quarter of `cmd/swarm`'s tests.
 On a PR, macos.yml runs each shard as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
 The merge queue's run skips each test named `TestBashCompare`, which checks a package's Go against the bash it replaced, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved`, a bash test moved to Go, which `go-checks` runs on Linux in the queue, and the run on `main` keeps them.
