@@ -48,7 +48,7 @@ func TestReviewDocIssueIsUnclear(t *testing.T) {
 	}
 }
 
-// If ParseNotes takes a release _whats-new could not read (its unindented line) as a change, takes a
+// If ParseNotes takes a release the what's-new read could not read (its unindented line) as a change, takes a
 // line before any version, or loses the PR a line names, this goes red.
 func TestParseNotes(t *testing.T) {
 	block := "What changed from 1.0.0 to 1.2.0:\n\n## v1.2.0\n\nNot read (gh failed): see https://github.com/o/r/releases/tag/v1.2.0\n\n" +

@@ -117,7 +117,7 @@ func (r Rules) rulesCodexOff() (off, offFor string) {
 // CodexRule is codex_rule <base> <slug>: the builder's codex loop, or with codex off for builders the
 // sentence that says to run none. A story <Board>/stories/<slug>.md that SecurityStory picks gets the
 // security pass's sentence too. A story that is there but cannot be read gets no such sentence, and
-// its error comes back beside the rest, as bash printed the rest after _security-story's error line.
+// its error comes back beside the rest, as bash printed the rest after the security check's error line.
 func (r Rules) CodexRule(base, slug string) (string, error) {
 	if off, offFor := r.rulesCodexOff(); off != "" {
 		return "codex is off for " + offFor + " (`" + off + "`): run no codex review of your own. The repo's review bot reviews the PR, and its review agent triages what the bot says. Write `codex: off (review bot)` in the PR body, where the record of a codex loop would go.", nil

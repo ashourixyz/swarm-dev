@@ -2,7 +2,7 @@ package main
 
 // review.go is the review entry, `swarm.sh review <slug> [--head <sha>] <pr-url>...`: internal/review's
 // Mark (bash's mark_review) with every rule it reaches in this process: Heads for --head's check of
-// each PR's head (the moved head's merges through the _base-merges-only entry, its CI through
+// each PR's head (the moved head's merges through mergesOnlyEntry, its CI through
 // ci_gate's head mode), the review-bot thread gate, the held record under .swarm/review-held/, the
 // item's state, the note to its conductor (conductornote's ReviewNote) and the hand-over of its pane
 // (reconcile's HandedReview). close's keep of a PR puts the story in review through reviewMarkState.
@@ -46,7 +46,7 @@ const (
 const reviewHeldDir = ".swarm/review-held"
 
 // reviewMergesArgs are what follow <owner/repo> <n> <reviewed> <head> <base> on base_merges_only's
-// _base-merges-only line: DROPPED_GIT_MIN, then the fetch's and the GitHub lookup's waits, each its
+// line: DROPPED_GIT_MIN, then the fetch's and the GitHub lookup's waits, each its
 // variable's value (only tests set them) or bash's default.
 func reviewMergesArgs() []string {
 	return []string{droppedCmdGitMin, droppedCmdEnv(droppedCmdFetchEnv, droppedCmdFetchDefault),
@@ -217,7 +217,7 @@ func reviewHeads(c *call, file, want string, urls []string) ([]string, []review.
 	return res.Named, accepted, nil
 }
 
-// reviewMergesOnly is base_merges_only <repo> <n> <reviewed> <head> <base>, the _base-merges-only entry in
+// reviewMergesOnly is base_merges_only <repo> <n> <reviewed> <head> <base>, mergesOnlyEntry in
 // this process with its stdout and stderr as one, as bash read them through 2>&1: its line on a pass is
 // the merges or carried, and on a fail its last line says why, a die's after its swarm: (an error, as
 // Heads reads a die). Its die is not the review's, as it ran inside $( ).
