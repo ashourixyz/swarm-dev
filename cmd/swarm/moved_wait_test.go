@@ -25,15 +25,14 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/redscaresu/swarm-dev/internal/waitpr"
 )
 
 // movedWaitStub is every stub program: it logs its call to calls, then sources the script on/ names for
 // it, "<program> <$1> <$2>", "<program> <$1>" or "<program>", with n the count of its calls so far, and
-// fails with none. A script reads and writes the fixture's files under $R.
+// fails with none. A script reads and writes the fixture's files under $R, and what it runs is the
+// machine's own, never a stub.
 const movedWaitStub = `#!/bin/sh
-R="${0%/bin/*}"; p="${0##*/}"
+R="${0%/bin/*}"; p="${0##*/}"; PATH="${PATH%%"$R/bin:"*}${PATH#*"$R/bin:"}"
 echo "$p $*" >> "$R/calls"
 n=$(grep -c "^$p $1 $2" "$R/calls")
 for f in "$R/on/$p $1 $2" "$R/on/$p $1" "$R/on/$p"; do
@@ -53,6 +52,9 @@ sleep "$(printf '%d.%03d' $((ms / 1000)) $((ms % 1000)))"; echo '{"error":{"code
 
 // movedWaitAtOnce is under a minute's slice or poll, so a wait that ends within it slept none out.
 const movedWaitAtOnce = 45 * time.Second
+
+// movedWaitLate is how long past its deadline a loaded machine may end a wait; a hung stub sleeps longer.
+const movedWaitLate = 15 * time.Second
 
 // movedWaitFx is one case's fixture: root holds the stubs (bin), their scripts (on) and what they read,
 // and proj is the project.
@@ -299,6 +301,9 @@ func TestMovedWaitPr(t *testing.T) {
 		{name: "unknown on a merged PR", files: files{"head.1": "UNKNOWN", "state": "MERGED"}, heads: 1, checks: 1},
 		{name: "no checks past the grace", files: files{"checks.1": none}, env: []string{"SWARM_WAIT_PR_GRACE=0"}, code: 2, says: []string{noRuns}, heads: 1, checks: 1},
 		{name: "checks within the grace", files: files{"checks.1": none, "checks.2": queued}, env: []string{"SWARM_WAIT_PR_GRACE=60"}, heads: 1, checks: 3, sleeps: "0\n0\n"},
+		// The retry outlasts the grace, so only a grace that starts at the first empty read leaves a second one.
+		{name: "no checks after a retried head read", files: files{"head.1.err": rate, "checks.1": none, "on/sleep": `[ "$1" = 0 ] || echo held >> "$R/sleeps"; exec sleep "$@"`},
+			env: []string{"SWARM_WAIT_PR_GRACE=1", "SWARM_WAIT_PR_RETRY=3"}, heads: 2, checks: 2, sleeps: "held\n"},
 		{name: "no checks beside a pending status", files: files{"checks.1": none, "status": `{"total_count":1,"statuses":[{"context":"external-ci","state":"pending"}]}`},
 			env: []string{"SWARM_WAIT_PR_GRACE=0"}, code: 2, says: []string{noRuns}, heads: 1, checks: 1},
 		{name: "pending to --timeout", files: files{"checks.1": queued}, env: []string{"SWARM_MERGE_POLL=600"}, args: []string{"--timeout", "300"}, code: 2, says: []string{pending}, heads: 1, checks: 1, sleeps: "300\n"},
@@ -340,7 +345,14 @@ func TestMovedWaitPr(t *testing.T) {
 				tc.url = url
 			}
 			env := append([]string{"SWARM_MERGE_POLL=0", "SWARM_WAIT_PR_RETRY=0"}, tc.env...)
+			began := time.Now()
 			code, out, errs := f.run(t, env, append(append([]string{"wait-pr"}, tc.args...), tc.url)...)
+			if strings.HasSuffix(tc.name, "hangs") {
+				limit, _ := time.ParseDuration(tc.args[1] + "s")
+				if took := time.Since(began); took < limit-time.Second || took > limit+movedWaitLate {
+					t.Errorf("it returned after %s, want it at its deadline, %s", took, limit)
+				}
+			}
 			if code != tc.code {
 				t.Errorf("exit %d, want %d; output:\n%s%s", code, tc.code, out, errs)
 			}
@@ -362,36 +374,6 @@ func TestMovedWaitPr(t *testing.T) {
 				t.Errorf("a wait on no story's branch logged %q", ev)
 			}
 		})
-	}
-}
-
-// The grace starts at the first read that finds no check runs: a head read retried past it first leaves
-// it whole. If the loop counted it from the wait's start, this would end 2.
-func TestMovedWaitPrGraceStartsAtTheFirstEmptyRead(t *testing.T) {
-	t.Parallel()
-	now, heads, checks := time.Unix(1_900_000_000, 0), 0, 0
-	d := waitpr.LoopDeps{Stdout: io.Discard, Stderr: io.Discard, Now: func() time.Time { return now },
-		Sleep: func(_ context.Context, s int) error { now = now.Add(time.Duration(s) * time.Second); return nil },
-		Poll:  func(context.Context, int, waitpr.LoopPollArgs) waitpr.LoopPoll { return waitpr.LoopPoll{} },
-		Head: func(_ context.Context, _ int, p waitpr.LoopHeadPass) waitpr.LoopHead {
-			if heads++; heads == 1 {
-				return waitpr.LoopHead{Kind: waitpr.LoopHeadUnread, Why: "HTTP 502", Stale: p.Stale}
-			}
-			return waitpr.LoopHead{Kind: waitpr.LoopHeadFound, Oid: movedWaitHead, Base: "main", Changed: "-", Ref: "feature", Stale: p.Stale}
-		},
-		Checks: func(context.Context, int, waitpr.LoopChecksArgs) waitpr.LoopChecks {
-			if checks++; checks == 1 {
-				return waitpr.LoopChecks{RC: 2, Out: "no check runs"}
-			}
-			return waitpr.LoopChecks{RC: 1, Out: "test (failure)"}
-		},
-		Backoff:   func(string) (int, int) { return 1, 0 },
-		Transient: func(string) bool { return true },
-		RedScan:   func(context.Context, int, string, string) {},
-	}
-	a := waitpr.LoopArgs{URL: "u", Repo: "o/r", N: "7", Limit: 1800, Grace: 60, Poll: 20, Retry: 100, Cap: 120}
-	if code := waitpr.Loop(context.Background(), d, a); code != 1 || checks != 2 {
-		t.Errorf("the wait ended %d after %d check reads, want 1 on the second", code, checks)
 	}
 }
 
@@ -495,8 +477,13 @@ func (s *movedWaitServer) answer(c net.Conn) {
 	_, _ = r.ReadByte() // held open until the client hangs up
 }
 
+// movedWaitPrograms are the programs a wait could start from PATH, beside herdr, claude and gh.
+const movedWaitPrograms = "bash sh python3 python sleep date git ps mktemp cat rm awk perl find cksum tr head tail sed cut grep mv " +
+	"mkdir basename dirname wc sort uniq env touch ls stat jq printf timeout kill tee xargs"
+
 // movedWaitPollFx is a busy builder a on a quiet screen, its session file naming this process, which
-// runs. The stubs alone are on the wait's PATH, so each program it starts is one of them and is logged.
+// runs. Each of movedWaitPrograms, and the swarm binary bin/swarm.sh execs, is a stub that logs its
+// start, then runs the real one.
 func movedWaitPollFx(t *testing.T) (movedWaitFx, []string) {
 	t.Helper()
 	stub := movedWaitStubFile(t)
@@ -507,15 +494,19 @@ func movedWaitPollFx(t *testing.T) (movedWaitFx, []string) {
 		"projects/p/sess.jsonl":              `{"type":"assistant","timestamp":"2026-01-01T00:00:00Z","message":{"role":"assistant","content":"working"}}` + "\n",
 		"proj/docs/stories/a.md":             "---\nstatus: ready\nkind: code\n---\n\n# a\n",
 		"on/herdr agent wait":                movedWaitTimesOut,
-		"on/git":                             "PATH=\"$REAL_PATH\"; exec git \"$@\"",
-		"on/ps":                              "PATH=\"$REAL_PATH\"; exec ps \"$@\"",
-		"on/sleep":                           "PATH=\"$REAL_PATH\"; exec sleep \"$@\"",
 		"proj/.swarm/tells/keep-this-folder": "",
 	})
-	for _, p := range []string{"git", "ps", "sleep"} {
+	real := map[string]string{"swarm": os.Args[0]}
+	for _, p := range strings.Fields(movedWaitPrograms) {
+		if path, err := exec.LookPath(p); err == nil {
+			real[p] = path
+		}
+	}
+	for p, path := range real {
+		f.write(t, map[string]string{"on/" + p: `PATH="$R/bin:$PATH"; exec '` + path + `' "$@"`})
 		tellMust(t, os.Symlink(stub, f.root+"/bin/"+p))
 	}
-	return f, []string{"SWARM_STALL_POLL_MS=100"}
+	return f, []string{"SWARM_STALL_POLL_MS=100", "SWARMDEV_BIN=" + f.root + "/bin/swarm"}
 }
 
 // A wait --stall on herdr's event stream starts no program in a quiet slice, and never herdr agent wait:
@@ -527,7 +518,7 @@ func TestMovedWaitQuietSlicesStartNothing(t *testing.T) {
 	const from, slices = 3, 20
 	f, env := movedWaitPollFx(t)
 	early, late := -1, -1
-	_, socket := movedWaitServe(t, func(_ *movedWaitServer, method string, n int) {
+	s, socket := movedWaitServe(t, func(_ *movedWaitServer, method string, n int) {
 		if method != "events.subscribe" {
 			return
 		}
@@ -543,6 +534,8 @@ func TestMovedWaitQuietSlicesStartNothing(t *testing.T) {
 		}
 	})
 	code, out, errs := f.run(t, append(env, "HERDR_SOCKET_PATH="+socket), "wait", "--stall", "a", "40000")
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if code != 0 || out != "idle\n" {
 		t.Errorf("the wait ended %q|%d, want idle|0; stderr %q", out, code, errs)
 	}
@@ -594,7 +587,7 @@ func TestMovedWaitPaneClock(t *testing.T) {
 				"on/claude agents --json": `cat "$R/claude.json"; [ ! -e "$R/renamed" ] || ` + strings.TrimSuffix(movedWaitSay("sess=idle"), "\n"),
 			})
 			var first, handed int64
-			_, socket := movedWaitServe(t, func(s *movedWaitServer, method string, n int) {
+			s, socket := movedWaitServe(t, func(s *movedWaitServer, method string, n int) {
 				if method == "agent.read" {
 					if first == 0 {
 						first = time.Now().Unix()
@@ -610,6 +603,8 @@ func TestMovedWaitPaneClock(t *testing.T) {
 				}
 			})
 			code, out, errs := f.run(t, append(env, "HERDR_SOCKET_PATH="+socket), "wait", "--stall", "a", "40000")
+			s.mu.Lock()
+			defer s.mu.Unlock()
 			if code != 0 || out != "idle\n" {
 				t.Errorf("the wait ended %q|%d, want idle|0; stderr %q", out, code, errs)
 			}
@@ -1515,6 +1510,24 @@ printf '{"type":"attachment","timestamp":"%s","attachment":{"type":"goal_status"
 			}
 		})
 	}
+	// A second tell sent at once: the first one's entry, moments old, is not the second one's goal set.
+	t.Run("the goal the tell before it set", func(t *testing.T) {
+		t.Parallel()
+		now := entry(`"$(perl -MTime::HiRes=time -MPOSIX=strftime -e '$t = time; printf "%s.%03dZ", strftime("%Y-%m-%dT%H:%M:%S", gmtime $t), ($t - int $t) * 1000')"`)
+		f := movedWaitSetup(t, stub, movedWaitTold, map[string]string{"proj/.claude/swarm/config": "goal = 4\n", "after": busy, "set": now,
+			"projects/p/sess.jsonl": "", "on/herdr agent prompt": movedWaitGoal + movedWaitWorking})
+		tell := func(ms string) (int, string) {
+			code, _, errs := f.run(t, []string{"SWARM_PROMPT_TIMEOUT_MS=" + ms}, "tell", "s1", "findings", f.root+"/findings.md")
+			return code, errs
+		}
+		if code, errs := tell("40000"); code != 0 {
+			t.Fatalf("the first tell: exit %d, stderr %q", code, errs)
+		}
+		f.write(t, map[string]string{"claude.json": idle, "set": pane})
+		if code, errs := tell("1000"); code == 0 || !strings.Contains(errs, "s1: "+noGoal) {
+			t.Errorf("the second tell: exit %d, stderr %q; want %q", code, errs, noGoal)
+		}
+	})
 }
 
 // tell note appends to a busy conductor's inbox, prompts nothing and logs tell:note; it refuses a
