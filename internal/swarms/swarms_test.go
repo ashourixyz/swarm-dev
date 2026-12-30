@@ -13,7 +13,7 @@ import (
 
 const (
 	// swarmsTestSep and swarmsTestRecord are build.sh's WORKSPACE_SEP and agents.sh's
-	// LEAD_AGENTS_RECORD, which record.sh ran the bash with.
+	// LEAD_AGENTS_RECORD, which the recorder ran the bash with.
 	swarmsTestSep    = " · "
 	swarmsTestRecord = "agents-workspace"
 	// swarmsTestRoot and swarmsTestHash stand for the fixture root and a path's hash in testdata/.
@@ -21,13 +21,13 @@ const (
 	swarmsTestHash = "@HASH:"
 	// swarmsTestLink starts a tree.tsv line that makes its path a symlink to the rest.
 	swarmsTestLink = "@LINK "
-	// swarmsTestUnhashed is the test hash func's answer for a path record.sh hashed none of: it is
+	// swarmsTestUnhashed is the test hash func's answer for a path the recorder hashed none of: it is
 	// no label's hash, so a fits that hashes the wrong path finds no match.
 	swarmsTestUnhashed = "unhashed"
 )
 
 // swarmsTestStore is the real store, with no swarm config outside the fixture root, so a test
-// temp folder inside a swarm project or a story worktree reads as record.sh's root did.
+// temp folder inside a swarm project or a story worktree reads as the recorder's root did.
 type swarmsTestStore struct {
 	iface.Store
 	root string
@@ -58,7 +58,7 @@ func swarmsTestRows(t *testing.T, name string, fields int) [][]string {
 	return rows
 }
 
-// swarmsTestTree builds tree.tsv's files and symlinks under a new real temp folder, as record.sh does, and
+// swarmsTestTree builds tree.tsv's files and symlinks under a new real temp folder, as the recorder does, and
 // returns it.
 func swarmsTestTree(t *testing.T) string {
 	t.Helper()
@@ -99,7 +99,7 @@ func swarmsTestUnquote(t *testing.T, s string) string {
 	return out
 }
 
-// TestSwarmsMatchesTheBash replays each case record.sh ran agents.sh's swarms over, and wants its
+// TestSwarmsMatchesTheBash replays each case the recorder ran agents.sh's swarms over, and wants its
 // stdout, or its stop as "swarm: <error>" and exit 1, as the bash printed it. If a label part fits by
 // a prefix of the lead's label or the dir's name, prefix-label goes red. If the first board_dir line
 // wins, or ~ is not read as HOME, by-board goes red. If a board_dir's .. is taken before the symlink
@@ -127,12 +127,12 @@ func TestSwarmsMatchesTheBash(t *testing.T) {
 	cases := swarmsTestRows(t, "cases.tsv", 4)
 	expected := swarmsTestRows(t, "expected.tsv", 4)
 	if len(cases) != len(expected) {
-		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: run record.sh", len(cases), len(expected))
+		t.Fatalf("cases.tsv has %d cases and expected.tsv %d rows: change both by hand", len(cases), len(expected))
 	}
 	for i, c := range cases {
 		want := expected[i]
 		if want[0] != c[0] {
-			t.Fatalf("expected.tsv row %d is %s, not %s: run record.sh", i, want[0], c[0])
+			t.Fatalf("expected.tsv row %d is %s, not %s: change both by hand", i, want[0], c[0])
 		}
 		t.Run(c[0], func(t *testing.T) {
 			out, err := Swarms(In{

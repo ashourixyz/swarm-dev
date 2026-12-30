@@ -1,4 +1,4 @@
-# expected.tsv: record.sh's rows, from the bash before the port. One row a case: <case>, pane_stop's
+# expected.tsv: the recorder's rows, from the bash before the port. One row a case: <case>, pane_stop's
 # line Go-quoted, stop_id's id for it (empty with no stop) and pane_sum's checksum.
 panes/api-error.txt	3\tapi-error\t0\tAPI Error: 529 overloaded	-/792811927-25	734653786 383
 panes/dialog.txt			583910940 236

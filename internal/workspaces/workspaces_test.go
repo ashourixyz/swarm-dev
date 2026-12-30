@@ -26,7 +26,7 @@ const (
 	testQuiet = "-"
 )
 
-// testHerdr answers one case's row of cases.tsv and logs each call as record.sh's stub logged it.
+// testHerdr answers one case's row of cases.tsv and logs each call as the recorder's stub logged it.
 type testHerdr struct {
 	ws, panes, create string
 	calls             []string

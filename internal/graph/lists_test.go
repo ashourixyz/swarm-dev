@@ -14,7 +14,7 @@ import (
 )
 
 // The folders and file under testdata/lists/. expected.tsv holds what bin/lib/board.sh printed for
-// each fixture (record.sh writes it): <function> TAB <item> TAB <key> TAB <output, Go-quoted>.
+// each fixture (the recorder writes it): <function> TAB <item> TAB <key> TAB <output, Go-quoted>.
 const (
 	listsDir    = "testdata/lists"
 	boardDir    = "board"
@@ -143,7 +143,7 @@ func TestRecorded(t *testing.T) {
 }
 
 // TestEveryFixtureRecorded: each item under testdata/lists/board has a row of each function, so a
-// fixture added without running record.sh fails here, not by passing unread.
+// fixture added without recording it fails here, not by passing unread.
 func TestEveryFixtureRecorded(t *testing.T) {
 	have := map[string]bool{}
 	for _, c := range readRows(t) {
@@ -160,7 +160,7 @@ func TestEveryFixtureRecorded(t *testing.T) {
 		}
 		for _, fn := range fns {
 			if !have[fn+" "+rel] {
-				t.Errorf("%s has no %s row: run record.sh", rel, fn)
+				t.Errorf("%s has no %s row: change both by hand", rel, fn)
 			}
 		}
 		return nil

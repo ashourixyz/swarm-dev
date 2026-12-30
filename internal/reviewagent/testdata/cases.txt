@@ -1,6 +1,6 @@
 # cases.txt — the cases record.sh runs through bash's review_at_head, review_next and review_recheck,
 # and athead_test.go, next_test.go and recheck_test.go replay through the Go. A case is `=== <name>`
-# then `<key> <value>` lines; @a to @f stand for a's to f's 40-character SHA. record.sh's header lists
+# then `<key> <value>` lines; @a to @f stand for a's to f's 40-character SHA. the recorder's header lists
 # the keys.
 
 === at-start-at-head
