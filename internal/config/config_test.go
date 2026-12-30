@@ -101,6 +101,27 @@ func TestEveryKeyHasAParseCase(t *testing.T) {
 	}
 }
 
+// settingsRowWords are the Default columns of the settings whose empty default stands for something the
+// table names; any other empty default reads "empty".
+var settingsRowWords = map[string]string{"repos_dir": "the project's parent", "base_branches": "origin's default branch"}
+
+// If a setting's row in the settings table gives another Default than the setting's file, the docs tell a
+// user a value the project does not get: this goes red naming the setting.
+func TestSettingsRowDefaults(t *testing.T) {
+	for _, k := range keys() {
+		want := "`" + k.def + "`"
+		if k.def == "" {
+			want = "empty"
+			if words := settingsRowWords[k.name]; words != "" {
+				want = words
+			}
+		}
+		if cols := strings.SplitN(k.row, " | ", 3); len(cols) != 3 || cols[1] != want {
+			t.Errorf("%s: row %.80q; want its Default column %s", k.name, k.row, want)
+		}
+	}
+}
+
 // If the keys stop following bin/settings/' file names in order, or the unknown-key message changes,
 // this goes red. The first keys are named, so a sort that is not the files' order fails too.
 func TestUnknownKeyListsKeysInOrder(t *testing.T) {
@@ -121,8 +142,8 @@ func TestUnknownKeyListsKeysInOrder(t *testing.T) {
 
 // If a removed key stops warning, warns with other words or another line, or stops the load, this
 // goes red. Each value would fail a live key's arm, a $ and a backtick among them, so a key that lost
-// its removed status fails too. The names come from removedKeys: tests/removed_test.sh allows them in
-// keys.go's list alone, and TestRemovedKeysMatchGolden checks that list against bash's REMOVED_KEYS.
+// its removed status fails too. The names come from removedKeys: internal/layers/removed_names_test.go
+// allows them in keys.go's list alone, and TestRemovedKeysMatchGolden checks that list against bash's REMOVED_KEYS.
 func TestRemovedKeysWarnAndLoadOn(t *testing.T) {
 	removed := removedKeys
 	if len(removed) == 0 {

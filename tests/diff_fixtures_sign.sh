@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_sign.sh — the signer the probe (internal/signing) asks before `swarm.sh wait --stall` calls a
-# builder stalled, for incidents_test.sh and wait_locks_mixed_test.sh, which source it after
-# diff_fixtures_stall_scene.sh. sg_scene builds stall_scene's builder s-sign, 46 minutes quiet: past
+# builder stalled, for wait_locks_mixed_test.sh, which sources it after diff_fixtures_stall_scene.sh.
+# sg_scene builds stall_scene's builder s-sign, 46 minutes quiet: past
 # stall_minutes, so the wait asks the probe, and under 3 x stall_minutes, so the wait heeds it.
 # The signer is isolated as tests/test_helpers.sh's isolate_signer isolates it: FX_ENV sets HOME,
 # GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM=1, GNUPGHOME and SSH_AUTH_SOCK under ROOT, and puts stub gpg,

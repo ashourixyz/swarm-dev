@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,6 +44,16 @@ func TestRolesCheckEveryRoleStarted(t *testing.T) {
 	for _, r := range policy.Roles() {
 		if !started[r] {
 			t.Errorf("role %s: no command file's agent line and no Go start call starts it", r)
+		}
+	}
+}
+
+// TestRolesCheckEveryStartIsListed fails a role something starts that internal/policy's table does not
+// hold: policy refuses it, so its start dies.
+func TestRolesCheckEveryStartIsListed(t *testing.T) {
+	for _, r := range slices.Concat(rolesCheckCommands(t), rolesCheckStory(t), rolesCheckGo(t)) {
+		if !slices.Contains(policy.Roles(), r) {
+			t.Errorf("role %s: something starts it, and swarm.sh policy does not list it", r)
 		}
 	}
 }

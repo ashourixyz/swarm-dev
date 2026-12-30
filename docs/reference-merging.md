@@ -1013,11 +1013,12 @@ To turn a queue on for a base, in GitHub, either add a ruleset on the base branc
 `merge_queue` rule, or turn on the merge queue in the base's branch protection. Every workflow the
 base requires must also run on `merge_group`, or its check never reports on the group, and the queue drops the
 PR once its check timeout passes. Add `merge_group:` to that workflow's `on:` triggers. ci.yml and zizmor.yml run on
-`merge_group`, and ci.yml's gate reads the base's copy of board-only.sh from the merge group's base,
+`merge_group`, and ci.yml's board-only gate skips nothing there,
 so the required checks report on each group. infrafactory keeps no queue: its ruleset needs an approving review, and `merge_admin = on`
 merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base with a
 `merge_queue` rule for that reason. So a base with a queue cannot also use `merge_admin = on`: leave `merge_admin` off there.
 In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on `merge_group` and on a push to `main`.
+On `main` one of its runs goes at a time and only the newest waits: a merge cancels the run still waiting for an older commit, which passed macOS in its own merge group.
 It is green only when each of its 3 `macos-shard` jobs passed, each running a third of `cmd/swarm`'s tests.
 On a PR, macos.yml runs each shard as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
 The merge queue's run skips each test named `TestBashCompare`, which checks a package's Go against the bash it replaced, and the run on `main` keeps them.
@@ -1319,24 +1320,31 @@ A story with no record at all, built before this rule existed, passes too: every
 A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.
 Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge.
-A git call that runs past the guard's 10-second bound is the exception: the guard cannot judge the call, and the hook refuses it by word, as below.
+A git call that runs past the guard's 10-second bound is the exception: the guard cannot judge the call, and the hook falls back to its short rule, below.
 
 The guard runs in swarm-dev's binary, as its `_guard` entry, and the hook is a wrapper that runs it on every call.
 It finds the binary as `swarm.sh` does: `SWARMDEV_BIN` when that is set, else the `swarm` file at the plugin's root.
 It never downloads or builds one.
-When the guard cannot run, the hook has no parser left, so it refuses by word.
+When the guard cannot run, the hook refuses by a short rule of its own.
 That is when there is no binary, when the binary cannot run (macOS's quarantine mark is on it, or it fails to start), when it exits with anything but 0 or a refusal of its own, and when it cannot judge the call (a rule missing from it, a git cut short, a panic).
-Anywhere, it refuses a call that says merge.
-Inside a swarm project it refuses a command with the word `cd` and a `;` somewhere after it.
-There it also refuses the word `git` with `checkout`, `switch`, `restore`, `stash` or `clean` after it, or with `reset` and then `--hard`.
-In an agent's session there, it refuses `pkill` or `killall` as a word, and a `kill` with `$(pgrep`, `$(pidof` or a backticked `pgrep` or `pidof` after it.
-It reads a word through quotes and backslashes, so `git "stash"` and `git \restore f` are refused too.
-It reads a kill at a word's end, and a word also ends at `env -S`'s `\c`, so `env -Spkill` and `env -S 'pkill\cx'` are refused.
-It reads words and nothing else, so it also refuses commands the check would pass: `git checkout -b`, `git stash list` and `echo git clean`.
-Each refusal is one line, `merge-guard: the guard cannot run (<cause>), so <what> is refused: <fix>`, such as `merge-guard: the guard cannot run (no swarm binary: SWARMDEV_BIN is unset and <root> is not a git checkout), so git checkout is refused: run swarm.sh version, which fetches it`.
+The rule is stricter than the guard's, so it may refuse a harmless command until the binary is back.
+It refuses these anywhere:
+- a call it cannot read: one with no command string, or with a `\u` escape in the command;
+- a command that says merge, in either case, whatever quotes, backslashes, spaces or other punctuation part its letters.
+
+It refuses these inside a swarm project:
+- `git` with `checkout`, `switch`, `restore`, `reset`, `stash` or `clean` anywhere in the command, so `git checkout -b`, `git reset --soft` and `git stash list` too;
+- `cd` with a `;` anywhere after it;
+- in an agent's session, any `kill`, `killall` or `pkill`, so `kill <pid>` too.
+
+It reads these words through quotes and backslashes as well, so `git "stash"` and `git \restore f` are refused.
+For this rule a call is inside a swarm project when a `.claude/swarm` folder, or a `.git` file or link (a linked worktree has one), is at or above its folder.
+A call whose folder the hook cannot tell counts as inside one, and so does a call the guard could not judge.
+The call's folder and its description are never read as part of the command.
+Each refusal is one line, `merge-guard: the guard cannot run (<cause>), so <what> is refused: <fix>`, such as `merge-guard: the guard cannot run (no swarm binary: SWARMDEV_BIN is unset and <root> is not a git checkout), so a call that says merge is refused: run swarm.sh version, which fetches it`.
 It writes no incident line.
-Every other call passes then: a `gh pr checks` loop, a bare `make test`, your own `pkill`, a stop signal, a `git pull` of a story's branch, and any of those words outside a swarm project.
-When the guard could not judge the call, the hook counts it as inside a swarm project, since the guard's own lookup found one or was cut short.
+Every other call passes then: a `gh pr checks` loop, a bare `make test`, your own `pkill`, a stop signal you send, and a `git pull` of a story's branch.
+The commands the fix names pass too.
 The fix the line names depends on the copy:
 - in an installed copy with no binary, `swarm.sh version`, which fetches it;
 - in an installed copy whose binary cannot run, deleting that binary first, then `swarm.sh version`;
@@ -1357,8 +1365,8 @@ refused.
 The brief also says never to run `pkill` or `killall`, and to kill by PID.
 The brief also shows a delete that auto mode ran for a builder with no permission prompt:
 `rm -rf` on a scratch path spelled out in full. A path built from variables, `rm -rf "$SP/$m"`,
-stopped a builder on a prompt. `tests/guard_forms_test.sh` feeds each of those Bash forms to the
-guard.
+stopped a builder on a prompt. `TestGuardFormsInEachBrief` in
+`internal/brief/guard_forms_test.go` gives each of those Bash forms to the guard.
 The fallback reviewer's brief and the ground rules every `/plan-epic` and `/plan-hld` brief begins with carry the cd form too, as one sentence: `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`.
 
 An agent's guards come from the flags it starts with: `--disallowedTools` (no `gh pr merge`, and for
@@ -1678,7 +1686,7 @@ lead merges it with `swarm.sh merge --release` and checks that the tag and the G
 exist.
 For swarm-dev's own repo, merge also checks that the release has its nine files uploaded and that `prerelease` is at the tag's commit.
 With `merge = human` it waits on your merge.
-In swarm-dev's own repo, while main's CI on a release PR's base still runs, the PR's CI gate (`scripts/board-only.sh`) reads it up to 5 times, 4 minutes apart, and skips the PR's jobs only if it turns green while main's tip is still the base; a red check, a failed or slow read, a moved tip or a fifth read still waiting runs every job.
+In swarm-dev's own repo, while main's CI on a release PR's base still runs, the PR's CI gate (`cmd/boardonly`, built from the PR's base) reads it up to 5 times, 4 minutes apart, and skips the PR's jobs only if it turns green while main's tip is still the base; a red check, a failed or slow read, a moved tip or a fifth read still waiting runs every job.
 Each of those reads costs at most two GitHub reads: once the base has more than 100 check runs, the gate judges them by GitHub's count of each state, read in one GraphQL query, and does not page through them.
 The gate still counts an old failed check that a newer run replaced, as telling it apart would take a third read, so such a base runs every job.
 

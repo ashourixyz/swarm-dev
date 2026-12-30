@@ -217,28 +217,43 @@ func TestWatchTermLeavesNothingRunning(t *testing.T) {
 	}
 }
 
+// watchTestCall is a watch of args over fx's project, with the settings a board with no line of its own has.
+func watchTestCall(fx watchTestFx, args ...string) (c *call, stdout, stderr *bytes.Buffer) {
+	stdout, stderr = &bytes.Buffer{}, &bytes.Buffer{}
+	return &call{args: args, stdout: stdout, stderr: stderr, store: store.Files{},
+		frame: frame{project: fx.proj, board: fx.proj + "/docs", agentsLog: fx.proj + "/.swarm/agents.tsv", agentKinds: "code",
+			agentNameMax: "32", eventsLog: fx.proj + "/.swarm/events.tsv",
+			settings: []setting{{key: reposDirKey, value: fx.root + "/repos"}, {key: wakeFloorKey, value: watchFloorOff}}}}, stdout, stderr
+}
+
+// watchTestRun runs the watch entry over fx's project in this process, fx's stubs first on PATH, and
+// gives what it printed. herdr is its HERDR_ENV, so a run from a herdr pane reads the same as any other. A
+// watch with nothing to say ends after its first poll, as WATCH_UNTIL is past.
+func watchTestRun(t *testing.T, fx watchTestFx, herdr string, args ...string) (stdout, stderr string) {
+	t.Helper()
+	t.Setenv("PATH", fx.root+"/bin:"+os.Getenv("PATH"))
+	t.Setenv("WATCH_TEST_ROOT", fx.root)
+	t.Setenv(watchHerdrEnv, herdr)
+	t.Setenv(watchUntilEnv, "1")
+	t.Setenv("SWARM_SLEEP_SCALE", "0.02")
+	c, out, errs := watchTestCall(fx, args...)
+	catch := func(parent context.Context, _ func(), _ func(int)) (context.Context, func()) {
+		return parent, func() {}
+	}
+	if code := watchRun(c, catch, func(int) { t.Error("the catch exited") }); code != 0 {
+		t.Fatalf("watch %q exit = %d, want 0; stderr:\n%s", args, code, errs.String())
+	}
+	return out.String(), errs.String()
+}
+
 // If the waiting agents' check left the Go (herdr's list, claude agents, the project's panes and
 // panes.WaitingLines, in process), the watch would print no line here: the entry runs in this test
 // with no bash at all. It returns at the poll that finds a waiting, and records it in watch-seen.
 func TestWatchSaysAWaitingAgentFromTheGo(t *testing.T) {
 	fx := watchTestSetup(t)
-	t.Setenv("PATH", fx.root+"/bin:"+os.Getenv("PATH"))
-	t.Setenv(watchHerdrEnv, watchHerdrOn)
-	t.Setenv(watchUntilEnv, "1")
-	t.Setenv("SWARM_SLEEP_SCALE", "0.02")
-	var stdout, stderr bytes.Buffer
-	c := &call{args: []string{"svc"}, stdout: &stdout, stderr: &stderr, store: store.Files{},
-		frame: frame{project: fx.proj, board: fx.proj + "/docs", agentsLog: fx.proj + "/.swarm/agents.tsv", agentKinds: "code",
-			agentNameMax: "32", eventsLog: fx.proj + "/.swarm/events.tsv",
-			settings: []setting{{key: reposDirKey, value: fx.root + "/repos"}, {key: wakeFloorKey, value: watchFloorOff}}}}
-	catch := func(parent context.Context, _ func(), _ func(int)) (context.Context, func()) {
-		return parent, func() {}
-	}
-	if code := watchRun(c, catch, func(int) { t.Error("the catch exited") }); code != 0 {
-		t.Fatalf("watch exit = %d, want 0; stderr:\n%s", code, stderr.String())
-	}
-	if want := "agent(s) waiting: a (Proceed?)\n"; stdout.String() != want {
-		t.Errorf("stdout = %q, want %q; stderr:\n%s", stdout.String(), want, stderr.String())
+	stdout, stderr := watchTestRun(t, fx, watchHerdrOn, "svc")
+	if want := "agent(s) waiting: a (Proceed?)\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q; stderr:\n%s", stdout, want, stderr)
 	}
 	seen, err := os.ReadFile(fx.seen)
 	if err != nil {
@@ -308,8 +323,8 @@ func TestWatchStopsABridgedStepUp(t *testing.T) {
 }
 
 // If the watch entry left SIGALRM to Go's runtime, which catches it and does nothing, a watch bounded
-// by an alarm (perl's alarm, then exec, as review_test.sh bounds its watches) would poll on past it, its
-// 30 s nap included. It ends with 142 at the alarm, as bash's watch died of it.
+// by an alarm (perl's alarm, then exec) would poll on past it, its 30 s nap included. It ends with 142 at
+// the alarm, as bash's watch died of it.
 func TestWatchEndsOnAnAlarm(t *testing.T) {
 	if _, err := exec.LookPath("perl"); err != nil {
 		t.Skip("no perl")
@@ -364,4 +379,195 @@ func TestWatchRescopeScopeReadPerPoll(t *testing.T) {
 		t.Fatal(err)
 	}
 	want(backlog(c), "-", "story/fix-main-x")
+}
+
+// watchTestMergedGh is a gh whose open-PR list of o/svc is empty and whose PR #2 is merged: it answers
+// the merged read only when the filter asks for merged_at. It logs each call to gh.calls.
+const watchTestMergedGh = `#!/bin/sh
+echo "$*" >> "$WATCH_TEST_ROOT/gh.calls"
+case "$*" in
+  "repo view"*) echo o/svc ;;
+  "api --paginate repos/o/svc/pulls"*) exit 0 ;;
+  "api repos/o/svc/pulls/2 -q "*merged_at*) echo merged ;;
+  *) echo "stub gh: unexpected $*" >&2; exit 1 ;;
+esac
+`
+
+// A PR of epic fin that an earlier watch saw open (watch-seen's open line) has left the list, merged.
+// If the watch's loop lost its merged read, or the read lost its filter, the first run says nothing; if
+// the merge were not kept in watch-seen, the second says it again or reads the PR again. Story w keeps
+// the epic's work open, so neither run says epic-done.
+func TestWatchSaysAMergeOnce(t *testing.T) {
+	fx := watchTestSetup(t)
+	writeExecutable(t, fx.root+"/bin/gh", watchTestMergedGh)
+	nextTestWrite(t, fx.proj+"/docs/stories/w.md", "---\nstatus: ready\nkind: code\nepic: fin\nrepo: svc\n---\n")
+	nextTestWrite(t, fx.seen, "opened o/svc#2\nopen o/svc#2 y fin\n")
+	for run, want := range []string{"merged: y https://github.com/o/svc/pull/2\n", ""} {
+		if stdout, stderr := watchTestRun(t, fx, "", "--epic", "fin"); stdout != want {
+			t.Errorf("run %d: stdout = %q, want %q; stderr:\n%s", run+1, stdout, want, stderr)
+		}
+	}
+	calls, err := os.ReadFile(fx.root + "/gh.calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(calls), "repos/o/svc/pulls/2 "); n != 1 {
+		t.Errorf("PR #2 was read %d times over the two runs, want 1:\n%s", n, calls)
+	}
+}
+
+// Epic fin's one agent story is in review with no PR open, the user's to merge, so its watch says
+// epic-done. Given a repo, the watch cannot see the epic's other repos: if watchScopeOf set the epic
+// there too, it would say epic-done all the same.
+func TestWatchNamedRepoNeverSaysEpicDone(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--epic", "fin"}, "epic-done: fin has no agent work left\n"},
+		{[]string{"--epic", "fin", "svc"}, ""},
+	} {
+		if stdout, stderr := watchTestRun(t, watchTestSetup(t), "", c.args...); stdout != c.want {
+			t.Errorf("watch %q: stdout = %q, want %q; stderr:\n%s", c.args, stdout, c.want, stderr)
+		}
+	}
+}
+
+// The epic's work left is read from its story files: if workLeft always said none, a watch would say
+// epic-done over a story an agent has yet to build or review; if it always said some, an epic with only
+// the lead's story left would hold its conductor for ever.
+func TestWatchWorkLeftFromTheStories(t *testing.T) {
+	for _, c := range []struct {
+		name, story, merge string
+		want               bool
+	}{
+		{"a ready code story", "status: ready\nkind: code\n", "human", true},
+		{"a code story blocked on an agent's", "status: blocked\nkind: code\ndepends_on: [a]\n", "human", true},
+		{"a code story its review agent merges", "status: review\nkind: code\n", "agent", true},
+		{"a code story the user merges", "status: review\nkind: code\n", "human", false},
+		{"only a lead story", "status: ready\nkind: lead\n", "human", false},
+		{"a done code story", "status: done\nkind: code\n", "human", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			nextTestWrite(t, root+"/docs/epics/fin.md", "---\nstatus: active\n---\n")
+			nextTestWrite(t, root+"/docs/stories/a.md", "---\nstatus: ready\nkind: code\n---\n")
+			nextTestWrite(t, root+"/docs/stories/x.md", "---\nstatus: ready\nkind: lead\nepic: fin\n---\n")
+			nextTestWrite(t, root+"/docs/stories/z.md", "---\n"+c.story+"epic: fin\n---\n")
+			call, _, stderr := watchTestCall(watchTestFx{root: root, proj: root}, "--epic", "fin")
+			call.frame.settings = append(call.frame.settings, setting{key: mergeKey, value: c.merge})
+			if got := (&watchWire{c: call}).workLeft("fin"); got != c.want {
+				t.Errorf("workLeft = %v, want %v; stderr:\n%s", got, c.want, stderr)
+			}
+		})
+	}
+}
+
+// If the loop's poll ignored watch_poll, a board that asked for 180 s would be polled each 60 s.
+func TestWatchPollSetting(t *testing.T) {
+	for value, want := range map[string]int{"": 60, "180": 180} {
+		c, stdout, _ := watchTestCall(watchTestFx{proj: t.TempDir()})
+		if value != "" {
+			c.frame.settings = append(c.frame.settings, setting{key: watchPollKey, value: value})
+		}
+		c.ctx = context.Background()
+		if got := watchPoll(c); got != want {
+			t.Errorf("watch_poll %q: watchPoll = %d, want %d", value, got, want)
+		}
+		if got := (&watchWire{c: c}).loop(stdout, nil).Poll; got != want {
+			t.Errorf("watch_poll %q: the loop's Poll = %d, want %d", value, got, want)
+		}
+	}
+}
+
+// watchTestSha is the head of watchTestOpenGh's PR.
+const watchTestSha = "aaaaaaaabbbbbbbbccccccccdddddddd11111111"
+
+// watchTestOpenGh is a gh whose one open PR of o/svc is story y's, #3, last changed at epoch second 1. Its
+// head has one finished check, or none at all with a file no-checks beside the stubs.
+const watchTestOpenGh = `#!/bin/sh
+case "$*" in
+  "repo view"*) echo o/svc ;;
+  "api --paginate repos/o/svc/pulls"*) echo "3 ` + watchTestSha + ` story/y 1" ;;
+  *repos/o/svc/pulls/3*) echo UNKNOWN ;;
+  *repos/o/svc/commits/` + watchTestSha + `/check-runs*) if [ -e "$WATCH_TEST_ROOT/no-checks" ]; then echo "0 0"; else echo "1 0"; fi ;;
+  *) echo "stub gh: unexpected $*" >&2; exit 1 ;;
+esac
+`
+
+// Each row's board decides what a watch of epic fin says of story y's open PR: opened, or the line of the
+// rule after it. If the loop stopped reading the story's kind, the findings file, the base merges in
+// events.tsv or the stall's bound, or logged the opened line's event nowhere, its row goes red.
+func TestWatchSaysOpenedAsTheBoardStands(t *testing.T) {
+	const (
+		code     = "---\nstatus: ready\nkind: code\nepic: fin\nrepo: svc\n---\n"
+		lead     = "---\nstatus: ready\nkind: lead\nepic: fin\nrepo: svc\n---\n"
+		finished = "o/svc #3 story/y checks finished on aaaaaaa\n"
+	)
+	for _, c := range []struct {
+		name, story, file, text string
+		want                    string // how stdout starts; "" is no line at all
+	}{
+		{"an agent's story", code, "", "", "o/svc #3 story/y opened\n"},
+		{"a lead story", lead, "", "", finished},
+		{"a head its review agent has reviewed", code, "proj/.swarm/reviews/y.md", "head: " + watchTestSha + "\n", finished},
+		{"a head made by merging the base in", code, "proj/.swarm/events.tsv",
+			"2026-12-01T00:00:00Z\tmerge\ty\t-\tbase-merged " + watchTestSha + " from bbb\n", ""},
+		{"a head with no checks", lead, "no-checks", "", "o/svc #3 story/y has had no checks for "},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fx := watchTestSetup(t)
+			writeExecutable(t, fx.root+"/bin/gh", watchTestOpenGh)
+			nextTestWrite(t, fx.proj+"/docs/stories/w.md", code)
+			nextTestWrite(t, fx.proj+"/docs/stories/y.md", c.story)
+			if c.file != "" {
+				nextTestWrite(t, fx.root+"/"+c.file, c.text)
+			}
+			stdout, stderr := watchTestRun(t, fx, "", "--epic", "fin")
+			if !strings.HasPrefix(stdout, c.want) || (stdout == "") != (c.want == "") {
+				t.Errorf("stdout = %q, want %q; stderr:\n%s", stdout, c.want, stderr)
+			}
+			events, _ := os.ReadFile(fx.proj + "/.swarm/events.tsv")
+			logged := strings.Contains(string(events), "\tpr-opened\ty\t") && strings.Contains(string(events), "https://github.com/o/svc/pull/3")
+			if opened := strings.HasSuffix(c.want, " opened\n"); logged != opened {
+				t.Errorf("events.tsv has a pr-opened line: %v, want %v:\n%s", logged, opened, events)
+			}
+		})
+	}
+}
+
+// A watch of epic fin covers svc, which its agent's story names, and neither the lead story's repo nor one
+// with no clone, which it warns of. What it asks before it says epic-done does cover the lead story's
+// repo. If the scope lost its agent-only rule or its warning, or the loop its heads' re-read, a story's
+// epic, the epic's repos or a repo's owner/name, this goes red.
+func TestWatchLoopReadsTheBoard(t *testing.T) {
+	fx := watchTestSetup(t)
+	t.Setenv("PATH", fx.root+"/bin:"+os.Getenv("PATH"))
+	t.Setenv("WATCH_TEST_ROOT", fx.root)
+	nextTestWrite(t, fx.root+"/repos/leads/.git/HEAD", "ref: refs/heads/main\n")
+	nextTestWrite(t, fx.proj+"/docs/stories/g.md", "---\nstatus: ready\nkind: code\nepic: fin\nrepo: gone\n---\n")
+	nextTestWrite(t, fx.proj+"/docs/stories/l.md", "---\nstatus: ready\nkind: lead\nepic: fin\nrepo: leads\n---\n")
+	c, stdout, stderr := watchTestCall(fx, "--epic", "fin")
+	c.ctx = context.Background()
+	sc, msg := watchScopeOf(c, true)
+	if want := []string{"svc"}; msg != "" || !reflect.DeepEqual(sc.names, want) {
+		t.Errorf("the scope's repos = %q, %q; want %q", sc.names, msg, want)
+	}
+	if want := "watch: gone has no clone at " + fx.root + "/repos/gone (story g names it)"; !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr = %q, want %q in it", stderr, want)
+	}
+	plain, _ := ghEnvHosts(fx.proj)
+	l := (&watchWire{c: c, sc: sc, plain: watchHost{host: plain, ctx: c.ctx}}).loop(stdout, nil)
+	if l.Rescope == nil {
+		t.Error("the loop reads its heads once, not at each poll")
+	}
+	if got := l.StoryEpic("y"); got != "fin" {
+		t.Errorf("story y's epic = %q, want fin", got)
+	}
+	if got, err := l.EpicNames("fin"); err != nil || !reflect.DeepEqual(got, []string{"leads", "svc"}) {
+		t.Errorf("epic fin's repos = %q, %v; want leads and svc", got, err)
+	}
+	if got, err := l.Resolve("svc"); err != nil || got != "o/svc" {
+		t.Errorf("svc = %q, %v; want o/svc", got, err)
+	}
 }

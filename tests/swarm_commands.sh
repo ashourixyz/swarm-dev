@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# swarm_commands.sh — the one reader of the command names bin/swarm.sh runs, for the tests that check a
-# name against them: doc_check_test.sh, skill_test.sh, port_names_test.sh and events_test.sh.
-# Only they source it.
+# swarm_commands.sh — the bash tests' reader of the command names bin/swarm.sh runs. Only events_test.sh
+# sources it.
 
 # swarm_commands — every command this checkout's bin/swarm.sh runs, one a line, sorted: what the _commands
 # entry (cmd/swarm/commands.go) of SWARMDEV_BIN, the binary make test builds of it, prints. A caller names

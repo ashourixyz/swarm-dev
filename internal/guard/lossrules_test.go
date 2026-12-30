@@ -17,7 +17,7 @@ import (
 // lossrulesRecord is testdata/lossrules.json, recorded from the hook's Python by the script the
 // pg-loss-rules-go PR carries: each case's call of guard(), the git calls and _stack-allow checks it
 // made with what each gave, and its verdict, over the tree under /rec that the scenes of
-// tests/merge_guard_test.sh and tests/guard_lose_forms_test.sh leave. The tree's fields are
+// the hook's old shell tests left. The tree's fields are
 // checkoutRecord's; Cases shadows checkoutRecord's own.
 type lossrulesRecord struct {
 	checkoutRecord

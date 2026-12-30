@@ -10,8 +10,8 @@ import (
 const askedLine = "merge-guard: --asked merges past the user's holds, and only the lead runs it; to write the word, " +
 	"put it in a file (the Write tool, git commit -F, gh --body-file)"
 
-// askedForms are commands that hold the word, plain, quoted, nested and only mentioned.
-// tests/merge_guard_test.sh runs all but the last, a line continuation in the word, through the hook.
+// askedForms are commands that hold the word, plain, quoted, nested, only mentioned and through a line
+// continuation.
 var askedForms = []string{
 	`swarm.sh merge --asked-file f https://github.com/o/r/pull/7`,
 	`HERDR_ENV= swarm.sh merge --asked-file f https://github.com/o/r/pull/7`,

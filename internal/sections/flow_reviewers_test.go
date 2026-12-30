@@ -24,11 +24,11 @@ func (h *flowReviewersHost) Run(_ context.Context, args ...string) iface.GhResul
 	return iface.GhResult{Exit: 1}
 }
 
-// flowReviewersURL is the PRs' URL stem, as tests/review_yield_test.sh's U.
+// flowReviewersURL is the PRs' URL stem.
 const flowReviewersURL = "https://github.com/o/r/pull/"
 
 // The merged-without-codex block reads events.tsv and outcomes' rows alone, so the section makes no
-// gh call over tests/review_yield_test.sh's five story PRs merged on 2026-10-05 and prints v, x and z.
+// gh call over five story PRs merged on 2026-10-05 and prints v, x and z.
 // If the block, or anything else the section runs without --epic, asks gh for a PR's head or state,
 // the host records the call and this goes red; if the block drops or adds a PR, so does the stdout check.
 func TestFlowReviewersCodexBlockCallsNoGH(t *testing.T) {

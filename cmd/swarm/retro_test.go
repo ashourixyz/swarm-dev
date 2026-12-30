@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
@@ -82,6 +84,43 @@ func TestRetroCmdRunsTheSections(t *testing.T) {
 		if err != nil || len(ents) != 0 {
 			t.Errorf("fixture exiting %q: TMPDIR holds %d entries (%v), want none", exit, len(ents), err)
 		}
+	}
+}
+
+// A retro over this checkout's own markers runs its five lists in name order, each clean, and hands
+// reaped the project's events.tsv and the day of the tag's commit: the reap line after that day counts,
+// the one before it does not. If a marker under bin/sections/retro/ goes, or names no section, this goes
+// red.
+func TestRetroCmdOwnSections(t *testing.T) {
+	t.Setenv("GIT_COMMITTER_DATE", "2026-02-10T12:00:00Z")
+	t.Setenv(reportBudgetEnv, reportBudgetOff) // the budget check has its own tests (report_budget_test.go)
+	root, proj := retroTestProject(t)
+	t.Setenv("TMPDIR", root+"/tmp")
+	events := proj + "/.swarm/events.tsv"
+	tellWrite(t, events, "2026-02-08T12:00:00Z\treap\ttests/old_test.sh\t-\tTIMEOUT after 600s\n"+
+		"2026-02-13T12:00:00Z\treap\ttests/slow_test.sh\t-\tTIMEOUT after 612s ~~ slug=s1 role=builder\n")
+	var out, errs bytes.Buffer
+	code := retroCmd(&call{args: []string{"--since", "v0.1.0", "--memory", root + "/memory"}, stdout: &out, stderr: &errs, store: store.Files{},
+		frame: frame{home: tellRepo(t), project: proj, board: proj + "/docs", eventsLog: events,
+			findingsLog: proj + "/.swarm/findings.tsv", findingReviewers: retroTestReviewers}})
+	if code != 0 || errs.Len() != 0 || strings.Contains(out.String(), "\nerror: ") {
+		t.Errorf("retro exited %d, stderr %q, stdout:\n%s\nwant 0, no stderr and no error line", code, errs.String(), out.String())
+	}
+	var heads []string
+	for line := range strings.Lines(out.String()) {
+		if name, ok := strings.CutPrefix(line, "## "); ok {
+			heads = append(heads, strings.TrimSpace(name))
+		}
+	}
+	if want := []string{"findings", "incidents", "memories", "reaped", "recurring"}; !slices.Equal(heads, want) {
+		t.Errorf("the headings are %q, want %q", heads, want)
+	}
+	_, reaped, _ := strings.Cut(out.String(), "\n## reaped\n")
+	reaped, _, _ = strings.Cut(reaped, "\n\n## ")
+	want := "2026-02-13  tests/slow_test.sh  TIMEOUT after 612s  slug=s1 role=builder\n\n1  tests/slow_test.sh\n" +
+		"a fallback reviewer killed on its timeout writes no reap line, so this list is not every kill"
+	if reaped != want {
+		t.Errorf("reaped prints:\n%s\nwant:\n%s", reaped, want)
 	}
 }
 
