@@ -180,7 +180,7 @@ internal/prompt/** cmd/swarm/prompt_reads*.go cmd/swarm/deliver_prompt*.go inter
 # (cmd/swarm/restart.go, in process) run it, which restart_test.sh drives through swarm.sh.
 internal/rung/late*.go	tests/restart_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # whether an agent is a builder (internal/waitagent's IsBuilder, the _is-builder entry): wait_agent's goal and nudge runs reach it,
-# which epic_wait_test.sh, cmd/swarm/moved_wait_test.go and cmd/swarm/moved_tell_test.go drive. It comes before the internal/waitagent row.
+# which epic_wait_test.sh and cmd/swarm/moved_wait_test.go drive. It comes before the internal/waitagent row.
 internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/epic_wait_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait's Go: the wait entry and _wait-conductor (cmd/swarm/wait.go, wait_env.go) over internal/waitagent's forms
 # and its waits on an agent and on a conductor. The tests that drive swarm.sh wait in each form and on each
@@ -250,8 +250,8 @@ internal/idleclose/** cmd/swarm/close_idle*.go	tests/conductor_close_test.sh tes
 # take it.
 internal/tidy/** cmd/swarm/tidy.go cmd/swarm/tidy_test.go cmd/swarm/tidy_entry.go cmd/swarm/tidy_entry_test.go	tests/tidy_worktrees_test.sh tests/reconcile_pr_ends_test.sh tests/tidy_board_test.sh tests/agent_state_test.sh tests/review_test.sh tests/reconcile_pull_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The check that keeps work origin lacks, unpushed_work in Go (internal/unpushed): cmd/swarm/moved_close_test.go closes builds with
-# work origin lacks, and the Go row's tests are its floor. It comes before the Go module row, which would take it.
-internal/unpushed/**	tests/close_exact_tab_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# work origin lacks, escalated_block_test.sh closes builds through it, and the Go row's tests are its floor. It comes before the Go module row, which would take it.
+internal/unpushed/**	tests/escalated_block_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait-pr: the binary's wait-pr entry (cmd/swarm/wait_pr.go) and its rules in internal/waitpr (its arguments,
 # head read, check read, GraphQL pass, bound, loop and first-green), and its body fixtures. The tests that drive
 # swarm.sh wait-pr and merge's base wait run them, and cmd/swarm's own tests send its TERM. The Go row's tests are its
@@ -263,7 +263,7 @@ cmd/swarm/wait_pr*.go internal/waitpr/** tests/diff_fixtures_wait_pr_body.sh	tes
 # internal/eventreads/** would take base.go, and before the Go module row.
 cmd/swarm/base_reads*.go internal/eventreads/base*.go internal/eventreads/testdata/base* tests/diff_fixtures_base_reads.sh	tests/merge_pull_forward_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/review_agent_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A step-up since a time (internal/eventreads' steppedup.go), which close reads: cmd/swarm/moved_close_test.go closes builders a
-# step-up took the place of. It comes before the red scan row, whose internal/eventreads/** would take it.
+# step-up took the place of, and close_exact_tab_test.sh closes one with the ladder on. It comes before the red scan row, whose internal/eventreads/** would take it.
 internal/eventreads/steppedup*.go internal/eventreads/testdata/steppedup*	tests/close_exact_tab_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The ladder's red scan (internal/redscan, its events.tsv reads in internal/eventreads) and its entries
 # (cmd/swarm/red_scan.go): the tests that run it through wait-pr, watch and the ladder. It comes before the
@@ -898,13 +898,13 @@ internal/review/rounds*.go internal/review/testdata/rounds.json cmd/swarm/review
 # A review agent's conductor (internal/review's Conductor and the _story-conductor entry) and the fallback reviewer's checklist's body fixtures:
 # review_handoff_gaps_test.sh's cases 1, 5 and 6 reach it through its entry, the review brief and wait --lead. The Go row's tests are its floor.
 internal/review/conductor*.go cmd/swarm/story_conductor*.go	tests/review_handoff_gaps_test.sh tests/review_agent_test.sh tests/speed_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, cmd/swarm/moved_wait_test.go wait and next on a
-# conductor, and review_agent_test.sh an unclear review-agent start. The Go row's tests are its floor, since a path takes
+# login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, cmd/swarm/moved_wait_test.go a wait
+# on an expired login, and review_agent_test.sh an unclear review-agent start. The Go row's tests are its floor, since a path takes
 # this row and not that one.
 cmd/swarm/login_expired*.go	tests/epic_wait_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# A conductor's wait --idle and its _turn-stopped entry: cmd/swarm/moved_wait_test.go drives wait --idle on a stopped
-# conductor and on one with a live background task. The Go row's tests are its floor, since a path takes this row and not that one.
-cmd/swarm/turn_stopped*.go	tests/epic_wait_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A conductor's wait --idle and its _turn-stopped entry: incidents_test.sh's plain waits on a builder read it, and
+# cmd/swarm/moved_wait_test.go drives wait --idle on a conductor. The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/turn_stopped*.go	tests/incidents_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A red main's fix-main story, its clear and wait --lead's _fix-main run (cmd/swarm/fix_main.go over internal/fixmain's Write, Clear, Reds and
 # Logs): fix_lock_test.sh holds their lock, cmd/swarm/moved_merge_after_test.go which fix a newer red retires or takes in, merge_test.sh
 # a merge's, cmd/swarm/moved_lead_queue_test.go the run's, events_tail_merge_test.sh the log they leave,
@@ -1057,8 +1057,8 @@ internal/outcomesjoin/** internal/recurring/** cmd/swarm/outcomesjoin*.go cmd/sw
 # outcomes' Go (internal/outcomes): outcomes, flow and dataset run it, so their bash tests drive its cache, and its Go test
 # checks it against bash's recorded loop. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/outcomes/**	tests/outcomes_test.sh tests/dataset_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# wait's poll loop and its _poll-loop entry: cmd/swarm/moved_wait_test.go counts the process starts of a wait on
-# herdr's socket, and wait_stall_test.sh holds the wait's exit lines. The Go row's tests are its floor, since a
+# wait's poll loop and its _poll-loop entry: wait_stall_test.sh holds the wait's exit lines, and
+# cmd/swarm/moved_wait_test.go that a quiet slice starts no process. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go	tests/wait_stall_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/dirlock, the perl-mkdir lock in Go: CI's go-checks job runs its Go tests, internal/nextpane takes it for the
