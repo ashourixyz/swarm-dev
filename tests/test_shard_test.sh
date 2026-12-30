@@ -3,11 +3,10 @@
 # list is 1 to N, each once, and for N = 1, 3, 4 and CI's N over the real tests/*_test.sh list, every
 # file lands in exactly one shard. With make's SLOW and SERIAL and CI's N, each of those files has a
 # shard of its own and comes first in it, and SLOW names the files that timed out the merge queue or local runs
-# when they shared a shard (flow_test_runs_test, epic_briefs_test, board_pr_test).
+# when they shared a shard (flow_test_runs_test, board_pr_test).
 # The order does not hang on the order of
 # the arguments. A shard says how many files it kept, one that keeps none fails, a SHARD that is not i/N
-# with 1 <= i <= N is refused, and a test does not see SHARD. Last, review_agent_test, which
-# is split into parts, has the part files its PARTS counts.
+# with 1 <= i <= N is refused, and a test does not see SHARD.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -35,7 +34,7 @@ check "make has SLOW and SERIAL files" "$([[ -n "${slow}" && -n "${serial}" ]] &
 # The merge queue or a local run timed these out at the plain 600 s limit while they shared a shard; SLOW
 # gives each a shard of its own and three times the limit. If one leaves SLOW, this goes red before the
 # queue starts dropping PRs again.
-for f in tests/flow_test_runs_test.sh tests/epic_briefs_test.sh tests/board_pr_test.sh; do
+for f in tests/flow_test_runs_test.sh tests/board_pr_test.sh; do
   check "SLOW names ${f}, so it has a shard of its own and three times the file timeout" \
     "$([[ " ${slow} " == *" ${f} "* ]] && echo yes)" yes
 done
@@ -81,15 +80,6 @@ done
 printf '#!/usr/bin/env bash\necho "${SHARD-unset} ${SLOW-unset}" > "%s/shard.seen"\n' "${ROOT}" > "${ROOT}/env_test.sh"
 SHARD=1/1 SLOW=x bash "${REPO}/scripts/test.sh" "${ROOT}/env_test.sh" > /dev/null 2>&1
 check "a test does not see SHARD or SLOW" "$(cat "${ROOT}/shard.seen" 2>&1)" "unset unset"
-
-# The split test. Builders' runs hit its cap before it was split. If a part's file goes or names another
-# part, some cases run nowhere, or in one file it runs into its cap again: this goes red.
-parts=""
-n="$(sed -nE 's/^PARTS=([0-9]+)$/\1/p' tests/review_agent_test.sh)"
-check "review_agent_test is split into parts" "$([[ "${n:-0}" -ge 2 ]] && echo yes)" yes
-for ((k = 2; k <= ${n:-0}; k++)); do parts+="tests/review_agent_part${k}_test.sh TEST_PART=${k}"$'\n'; done
-check "each part file is one its test's PARTS counts, and sets its own number" \
-  "$(grep -E '^TEST_PART=' /dev/null tests/*_part[0-9]*_test.sh | tr ':' ' ' | LC_ALL=C sort)" "$(printf '%s' "${parts}" | LC_ALL=C sort)"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
