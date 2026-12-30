@@ -91,3 +91,17 @@ func TestConductStopMergeNote(t *testing.T) {
 		t.Errorf("ToLeadLines = %q; want %q", got, want)
 	}
 }
+
+// TestConductStopTellNote follows the brief a conductor gets: a refused tell goes to the lead at once as
+// a to-lead note, with topic tell-<slug>, in every variant of the brief. It goes red if the brief drops
+// the sentence or names another topic.
+func TestConductStopTellNote(t *testing.T) {
+	const want = "A refused tell goes to the lead at once too: write a to-lead note with topic `tell-<slug>` and the refusal as its first line"
+	for _, c := range conductCases {
+		in := conductInput(t, c)
+		out, _ := ConductBrief(in, c.epic, conductInbox(in, c.epic))
+		if !strings.Contains(strings.ReplaceAll(out, "\n", " "), want) {
+			t.Errorf("the brief for %s lacks %q", c.name, want)
+		}
+	}
+}

@@ -21,11 +21,13 @@ const (
 // Shut is shut_agent: close what was opened for the name (close_panes), then archive its session log
 // and remove its ZDOTDIR unless the pane was kept. Its error is a die of close_panes', the pane kept.
 // Session is session_state's state of the name in Claude Code's list. Herdr is the name's agent_status
-// in herdr's list, and whether herdr gave a list.
+// in herdr's list, and whether herdr gave a list. Missing is why the last Shut had nothing to close, ""
+// when it had: that Shut is ShutClosed all the same.
 type Panes struct {
 	Shut    func(name string) (ShutResult, error)
 	Session func(name string) string
 	Herdr   func(name string) (status string, listed bool)
+	Missing func() string
 }
 
 // FailedResult is what Failed found: no failed build for the close to end, a failed build, or a PR on

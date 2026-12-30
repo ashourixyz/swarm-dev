@@ -27,7 +27,12 @@
 # backticks, one in a <( ) in a default, and one after code (and a \") in a program, and nothing else:
 # not a comment at the top, a body whose << is marked, a program in an unquoted body, a ' in a word, a
 # # in a program's "..." or a '"'"' that writes a ' on purpose. make check reads bin/'s shell files
-# with this check alone.
+# with this check and the next alone.
+# removed-program: in a copy of the repo's bin/ and hooks/, a call of python3, awk, sed, perl or curl fails
+# make check by file and line, in bin/ and in hooks/, in each shape: plain, by its path, behind env, in a
+# bash -c string, in hooks.json, in a file with no .sh and in a #! line. The copy as it is passes, as do a
+# comment, a .md file and a longer name that holds one of the five. bin/binary.sh's perl, which the lint
+# names, passes there, and fails with other text after its name or in another file.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -350,5 +355,40 @@ printf '%s\n' 'ready() { swarm.sh next | grep -q ready; }' 'x="$(' "  # it's pla
 rc=0; out="$(make -s -C "${Q}" check 2>&1)" || rc=$?
 check "make check reads bin/binary.sh by default, for quote-in-comment alone" \
   [ "${rc}|$(grep -c '^bin/binary.sh:3: quote-in-comment: ' <<< "${out}")|$(grep -c ': grep-q-pipe: ' <<< "${out}")" = "2|1|0" ]
+
+# removed-program, in a copy of bin/ and hooks/ with the lint and the Makefile.
+R="${tmp}/calls_repo"; mkdir -p "${R}/scripts"
+cp -R "${REPO}/bin" "${REPO}/hooks" "${R}/"; cp "${REPO}/Makefile" "${R}/"; cp "${LINT}" "${R}/scripts/"
+# calls — make check in the copy: its exit code in rc, and the removed-program findings in out, each as
+# <path>:<line> <program>, joined by a space.
+calls() {
+  rc=0; out="$(make -s -C "${R}" check 2>&1)" || rc=$?
+  out="$(sed -n 's/^\([^ ]*\): removed-program: calls \([a-z0-9.]*\);.*/\1 \2/p' <<< "${out}" | paste -sd' ' -)"
+}
+calls
+check "bin/ and hooks/ as they are call no removed program but the one the lint names" [ "${rc}|${out}" = "0|" ]
+# scratch <file> <text> <want> — a scratch file of the copy with <text> gives the findings <want>, and is
+# removed.
+scratch() {
+  printf '%s\n' "$2" > "${R}/$1"
+  calls
+  rm "${R:?}/$1"
+  local want="0|"; [ -z "$3" ] || want="2|$3"
+  check "$1 with ${2//$'\n'/ / } gives ${3:-no finding}" [ "${rc}|${out}" = "${want}" ]
+}
+scratch bin/scratch.sh $'x=1\npython3 -c 1' "bin/scratch.sh:2 python3"
+scratch hooks/scratch.sh $'x=1\npython3 -c 1' "hooks/scratch.sh:2 python3"
+scratch bin/scratch.sh "/usr/bin/awk 1 f | env sed p" "bin/scratch.sh:1 awk bin/scratch.sh:1 sed"
+scratch hooks/scratch.sh 'bash -c "curl -s x | perl -ne 1"' "hooks/scratch.sh:1 curl hooks/scratch.sh:1 perl"
+scratch hooks/scratch.json '{"command": "python3 x"}' "hooks/scratch.json:1 python3"
+scratch bin/scratch $'#!/usr/bin/env python3\nprint(1)' "bin/scratch:1 python3"
+scratch bin/scratch.sh $'# python3, awk and sed\nx=1 # curl\nawk_ish my-sed perl-x' ""
+scratch bin/scratch.md "python3 x" ""
+scratch bin/scratch.sh "perl -MPOSIX=WNOHANG -e 'my (\$g, \$t) = (shift, shift);'" "bin/scratch.sh:1 perl"
+cp "${R}/bin/binary.sh" "${tmp}/binary.sh"
+sed 's/^  perl -MPOSIX=WNOHANG -e/  perl -e/' "${tmp}/binary.sh" > "${R}/bin/binary.sh"
+calls
+check "binary.sh's perl fails when it is not the call the lint names" \
+  [ "${rc}|${out}" = "2|bin/binary.sh:$(grep -n '^  perl ' "${tmp}/binary.sh" | cut -d: -f1) perl" ]
 
 [ "${fails}" -eq 0 ] || { echo "${fails} check(s) failed"; exit 1; }

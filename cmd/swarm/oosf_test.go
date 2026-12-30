@@ -9,8 +9,7 @@ import (
 
 // If _out-of-scope-findings stops handing its day to the rules, prints a line without its newline,
 // stops dying with bash's line on a bad day, or runs with the wrong number of arguments, this goes
-// red. The rows themselves are internal/findingsopen's test, and the differential run's
-// (tests/diff_fixtures_oosf_body.sh), against the bash function.
+// red. The rows themselves are internal/findingsopen's test.
 func TestOosfEntry(t *testing.T) {
 	findings := filepath.Join(t.TempDir(), "findings.tsv")
 	if err := os.WriteFile(findings, []byte("2026-11-12\tk\to/r#1\tlater\tdeclined\tcodex\tdeferred\n"), 0o600); err != nil {

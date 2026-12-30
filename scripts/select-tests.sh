@@ -66,7 +66,7 @@ gs_first() {
 
 # gs_union <tree> <branch> <ref> <git's output> — after git's merge of <ref> in <tree> stopped, keep
 # both sides (ours, then theirs) of each conflicted file, as swarm.sh merge does, when every one is a
-# list file that `swarm.sh _union-file` names (a .tsv file right under docs/port/, tests/nopy_list.txt,
+# list file that `swarm.sh _union-file` names (a .tsv file right under docs/port/,
 # tests/speed_list.txt or scripts/test-map.tsv) and every version of it is a plain file (mode 100644)
 # on both sides, as merge's base_union asks, so no write follows a symlink. Print a line naming the
 # files and return 0. Else print one line naming <ref> and the first file it cannot resolve, or git's

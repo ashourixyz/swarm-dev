@@ -153,6 +153,7 @@ there that already carries `hld: $1` is this plan's own, from the run you resume
 delete one the plan no longer has. Any other file of that slug in `docs/epics/` or `docs/stories/`
 would overwrite an unrelated epic or story, and a PR that changes an epic the board already has is
 no plan: rename that epic first, and every `depends_on` that names it, and say so in the report.
+Never end an epic's slug in `-done`, or `-done` and a number: a retired agent's name ends that way, and `board-pr open` refuses a new one.
 Front matter `status:` as above, `hld: $1` (the file name, no `.md`), `depends_on: [<epic slugs>]`,
 `[]` when none; body: goal, **Done when**, out of scope, constraints, **Your part**. In the same
 worktree set the HLD's front matter to one `planned: YYYY-MM-DD` line, today's date and nothing

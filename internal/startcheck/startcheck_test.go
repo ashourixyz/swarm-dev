@@ -136,8 +136,8 @@ func TestRequireClaude(t *testing.T) {
 	}
 }
 
-// If RequireClaude skipped herdr's agent list with no pane, the differential run would miss the call
-// session_for_pane made; if it dropped min, goal = N would build on a Claude Code with no /goal.
+// If RequireClaude skipped herdr's agent list with no pane, it would miss the call session_for_pane
+// made; if it dropped min, goal = N would build on a Claude Code with no /goal.
 func TestRequireClaudeMinAndHerdrRead(t *testing.T) {
 	f := &fake{claude: okClaude, agents: paneList}
 	if err := RequireClaude(f, "", ""); err != nil || f.herdrs != 1 {

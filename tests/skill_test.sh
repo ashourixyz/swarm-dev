@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # skill_test.sh — skills/swarm-dev/SKILL.md names only real commands: every `swarm.sh <sub>` is one of
-# swarm.sh's commands (tests/swarm_commands.sh: the binary's own table, as its _commands entry prints it,
-# and the arms still in bash), and every backticked `/<name>` is a
+# swarm.sh's commands (tests/swarm_commands.sh: the binary's own table, as its _commands entry prints it), and every backticked `/<name>` is a
 # plugin command or a Claude Code built-in. Its description carries the trigger phrases; its body is
 # short, names no board path, and copies no line from README.md, docs/method.md or docs/reference*.md.
 set -euo pipefail

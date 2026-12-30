@@ -5,22 +5,12 @@
 This folder holds the lists that the v0.32 Go port is checked against.
 Each list is a tab-separated file with `#` comment lines at its top.
 The comment lines say how to read the columns.
-Each list has a test under `tests/`, except exit-codes.tsv, which has none yet.
+Each list has a test under `tests/`.
 Each test's failure line names the file and the row.
 This is the one folder under `docs/` for contributors. The rest of `docs/` is for users.
 
 ## What each list holds
 
-- [tests.tsv](tests.tsv) lists the tests that reach inside the code, and what the port does with each.
-  Its test is [tests/port_tests_list_test.sh](../../tests/port_tests_list_test.sh).
-  The test applies the reach rule in the file's header to every `tests/*_test.sh` and fails on a test with no row.
-  A PR that adds a test which reaches inside adds its row in the same PR.
-  A row stays when its test stops reaching, because the list is the record.
-  A text row's `go_check` says what the Go check asserts once the bash it reads is gone.
-- [sites.tsv](sites.tsv) lists the inline Python sites that import a Python helper `bin/lib` had, and the epic that rewrites each.
-  Its test is [tests/port_sites_test.sh](../../tests/port_sites_test.sh).
-  The test fails on a site with no row.
-  A PR that adds an inline site adds its row.
 - [swarm-names.tsv](swarm-names.tsv) lists every `SWARM_` name that a file under `bin/`, `hooks/`, `cmd/` or `internal/` names.
   Its test is [tests/port_swarm_names_test.sh](../../tests/port_swarm_names_test.sh).
   The test fails on a name with no row, on a row no file names, and on a row whose files differ from the files that name it.
@@ -40,28 +30,19 @@ This is the one folder under `docs/` for contributors. The rest of `docs/` is fo
   The test fails on a row when none of its `read_by` functions still names the field.
   A port that moves a reader points `read_by` at the new function.
   Rows stay as the record.
-- [exit-codes.tsv](exit-codes.tsv) lists the exit codes of each command, hook script and the gh shim, as of v0.31.3.
-  No test reads it yet.
-  Its `pinned by` column names the tests that assert each code, or `none`.
 
 ## What a PR does
 
-A PR adds a row for a new `SWARM_` name, lock take site, inline site or inside-reaching test.
+A PR adds a row for a new `SWARM_` name or lock take site.
 A PR deletes a row where the reviewer sees it when a name goes.
-The rows of tests.tsv, names.tsv and fields.tsv stay as the record.
+The rows of names.tsv and fields.tsv stay as the record.
 
 ## How a port and its reviewer use them
 
 A port PR keeps each test above green, or edits the row it breaks in the same PR.
-A port epic's plan reads the tests.tsv rows whose `epic` column names it.
-A row whose `go_check` states an assertion is a check the epic must add.
-A row whose `go_check` is empty or says `retired-with:` adds no Go check.
-Every row still carries the work its `mark` sets, whatever its `go_check` says.
-A `becomes-a-Go-test` row moves its cases into a Go test.
-A `rewrite-from-outside` row is rewritten to drive the command from outside.
 The reviewer reads the deleted bash against the Go, rule by rule, with these lists as the checklist.
 That is step 6 of the port's method (`board/hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md:262`).
-A name, lock, field or code that is in a list and not in the Go is a finding.
+A name, lock or field that is in a list and not in the Go is a finding.
 
 ## The SWARM_ set is open
 
@@ -85,7 +66,7 @@ It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [arg
 The readers that find a running command by its ps line need that: the lead's `wait --lead` checks, `next`'s, and the busy checks of the no-agent stop.
 The binary then builds the frame, which is the project, the board and the settings (`mainFrame` in `cmd/swarm/main.go`, over `internal/frame` and `internal/framefields`).
 The Go names that hold it are in `cmd/swarm/frame.go`.
-A frame handed over instead, as the differential run's body fixtures do, is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
+A frame handed over instead, as the body fixtures (`tests/diff_fixtures_*.sh`) do, is still held to two checks: the sleep scale, and the checkout `SWARM_FORBID_PROJECT` names.
 Either stop prints one line and exits 1, or 2 for `wait-pr` and `dropped-lines`.
 `binary_exe` takes the binary from `binary_path`.
 With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_find` gives.
@@ -101,14 +82,13 @@ tests/binary_build_test.sh drives the build in a git checkout of a copy of the t
 In a project, a name the binary has no entry for, and no name, print the usage (`cmd/swarm/usage.txt`) and exit 2.
 Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
-tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names, events_test and the differential run.
-For a tree whose `bin/swarm.sh` still has a `dispatch()`, such as an older release tag, it reads that bash instead: dispatch's arms, the early case and the files under the tree's `bin/ported/`.
-A differential run fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never a marker itself: it reads `_commands`, and the marker for a tree from before that entry.
+tests/swarm_commands.sh reads the command names from it for doc_check, skill_test, port_names and events_test.
+A fixture that picks what it runs by whether the tree's binary has a name asks `tree_runs <tree> <name>` in tests/swarm_commands.sh, never a marker itself: it reads `_commands`, and the marker for a tree from before that entry.
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
-The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.
+The binary's `_flow-sections` entry runs the same runner alone, for the fixtures.
 retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
-The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the differential run's body fixtures use.
+The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the body fixtures use.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
 
@@ -148,6 +128,4 @@ An `init` in that file adds the entry to the table with `register`, so a port ed
 `register` panics on a name the table already holds.
 The Go must pass `internal/layers`' checks, and `go test -v ./internal/layers/` prints their rules.
 The story lists every `tests/` file the PR changes in its touches before the build, since the patch gate reads them at the PR's base.
-tests/nopy_list.txt gains a line for each of the helper's fixtures.
-The story's allow entry names any output the Go drops, such as a Python traceback.
-The PR body carries the Python-to-Go map, the mutation table repeated on the Go, the diff-run result and the speed row.
+The PR body carries the Python-to-Go map, the mutation table repeated on the Go and the speed row.

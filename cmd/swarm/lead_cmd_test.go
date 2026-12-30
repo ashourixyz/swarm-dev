@@ -250,7 +250,7 @@ func TestLeadCmdRefusals(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			fx := newLeadCmdTestFx(t)
 			if tc.noBoard {
-				leadCmdTestOK(t, os.Remove(fx.project+"/board/stories/README.md"))
+				leadCmdTestOK(t, os.RemoveAll(fx.project+"/board/stories"))
 			}
 			if tc.badRow {
 				leadCmdTestOK(t, os.MkdirAll(fx.project+"/.swarm/lead", 0o755))
@@ -269,6 +269,22 @@ func TestLeadCmdRefusals(t *testing.T) {
 			leadCmdTestEq(t, fx.file(t), before, "the lead file is as it was")
 			leadCmdTestEq(t, len(fx.events(t)), 0, "nothing is logged")
 			leadCmdTestEq(t, fx.ps.calls, 0, "no ps runs")
+		})
+	}
+}
+
+// A board made by hand has stories/ or epics/ and no stories/README.md: the lead is recorded on it all the same.
+func TestLeadCmdBoardWithoutReadme(t *testing.T) {
+	for name, drop := range map[string]string{"stories only": "/board/epics", "epics only": "/board/stories"} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			leadCmdTestOK(t, os.Remove(fx.project+"/board/stories/README.md"))
+			leadCmdTestOK(t, os.MkdirAll(fx.project+"/board/epics", 0o755))
+			leadCmdTestOK(t, os.RemoveAll(fx.project+drop))
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).stdout, "lead: this session took the lead\n")
+			got := fx.run(leadCmdTestEnv("sess-b", "202"))
+			leadCmdTestHas(t, got.stdout, "lead: this session took the lead from session sess-a")
+			leadCmdTestHas(t, fx.run(leadCmdTestEnv("sess-a", "101")).stdout, "superseded:")
 		})
 	}
 }
@@ -424,7 +440,7 @@ func TestLeadCmdTakeBackRefusals(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			fx := newLeadCmdTestFx(t)
 			if tc.noBoard {
-				leadCmdTestOK(t, os.Remove(fx.project+"/board/stories/README.md"))
+				leadCmdTestOK(t, os.RemoveAll(fx.project+"/board/stories"))
 			}
 			if tc.badRow {
 				leadCmdTestOK(t, os.MkdirAll(fx.project+"/.swarm/lead", 0o755))

@@ -29,6 +29,7 @@ unread-no-upstream	items=a review 1;b review 2	upstream=0
 bad-url-unread	items=s review not-a-url	behind=1
 closed	prs=1 CLOSED
 closed-epic	items=epics/e review 1	prs=1 CLOSED
+closed-epic-and-merged	items=epics/e review 1 2	prs=1 MERGED;2 CLOSED
 closed-builder-open	prs=1 CLOSED	builder=s open
 closed-builder-unknown	prs=1 CLOSED	builder=s unknown
 closed-and-merged	items=s review 1 2	prs=1 MERGED;2 CLOSED

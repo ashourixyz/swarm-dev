@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -122,5 +123,81 @@ func TestWaitStallPollReadsTheLog(t *testing.T) {
 		if tc.log && w.Log() != c.frame.claudeProjects+"/x/sess-q.jsonl" {
 			t.Errorf("since %q, idle %v: the log is %q", tc.since, tc.idle, w.Log())
 		}
+	}
+}
+
+// waitAskedOver rewrites waitAskedCall's session log to one ended turn with no background task.
+func waitAskedOver(t *testing.T, c *call) string {
+	t.Helper()
+	log := c.frame.project + "/projects/x/sess-q.jsonl"
+	over := `{"type":"assistant","message":{"model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"All done."}]}}` + "\n"
+	if err := os.WriteFile(log, []byte(over), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return log
+}
+
+// A builder whose turn is over with nothing live ends a plain wait at its first read with herdr's word,
+// though its session still reads busy. One herdr reads working holds the wait to its timeout.
+func TestWaitPlainEndsOnAFinishedBuilder(t *testing.T) {
+	for _, tc := range []struct {
+		herdr, out string
+		code       int
+	}{
+		{"done", "done\n", 0},
+		{"idle", "idle\n", 0},
+		{"working", "busy\n", 1},
+	} {
+		t.Run(tc.herdr, func(t *testing.T) {
+			c := waitAskedCall(t, tc.herdr, "", "s", "700")
+			waitAskedOver(t, c)
+			code := waitOther(c, func(int) {})
+			out, errs := c.stdout.(*bytes.Buffer).String(), c.stderr.(*bytes.Buffer).String()
+			if code != tc.code || out != tc.out || errs != "" {
+				t.Errorf("exit %d, stdout %q, stderr %q; want %d, %q and no stderr", code, out, errs, tc.code, tc.out)
+			}
+		})
+	}
+}
+
+// waitAskedNudgeStub is waitAskedStub where the session reads idle until herdr takes a prompt, then
+// busy; the prompt reaches the session log ($WAIT_ASKED_LOG) only during the next agent wait. gh lists
+// no PR.
+const waitAskedNudgeStub = `#!/usr/bin/env bash
+d="$(dirname "$0")"
+case "${0##*/} $1 $2" in
+  "herdr agent list") echo '{"result":{"agents":[{"name":"s","agent_status":"idle","pane_id":"w1:p7"}]}}' ;;
+  "herdr agent read") echo '> ' ;;
+  "herdr agent prompt") echo busy > "$d/session"; echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "herdr agent wait") sleep 0.1; echo '{"type":"user","message":{"content":"carry on"}}' >> "$WAIT_ASKED_LOG"
+    echo '{"error":{"code":"timeout","message":"timed out"}}' >&2; exit 1 ;;
+  "claude agents --json") echo '[{"sessionId":"sess-q","status":"'"$(cat "$d/session")"'"}]' ;;
+  "gh pr list") echo 0 ;;
+  *) exit 1 ;;
+esac
+`
+
+// Just after a plain wait's own nudge the session reads busy while its log still ends on the old turn.
+// The wait must not end on that turn: it waits on the new one, here to its timeout.
+func TestWaitPlainHoldsAfterItsNudge(t *testing.T) {
+	c := waitAskedCall(t, "idle", "", "s", "900")
+	t.Setenv("WAIT_ASKED_LOG", waitAskedOver(t, c))
+	bin, _, _ := strings.Cut(os.Getenv("PATH"), ":")
+	for name, text := range map[string]string{"herdr": waitAskedNudgeStub, "claude": waitAskedNudgeStub, "gh": waitAskedNudgeStub, "session": "idle"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://github.com/o/r"}} {
+		if out, err := exec.Command("git", append([]string{"-C", c.frame.project}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	c.frame.settings = append(c.frame.settings, setting{key: "goal", value: "off"})
+	code := waitOther(c, func(int) {})
+	out, errs := c.stdout.(*bytes.Buffer).String(), c.stderr.(*bytes.Buffer).String()
+	const nudged = "swarm: s: you are idle and story/s has no PR; told it to carry on (1/3)\n"
+	if code != 1 || out != "busy\n" || errs != nudged {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 1, busy and %q", code, out, errs, nudged)
 	}
 }
