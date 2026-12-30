@@ -1,6 +1,6 @@
 [
  {
-  "name": "events_tail_merge_test.sh's events",
+  "name": "the tailed events",
   "red_mains": [
    "0000000000000000000000000000000000000002 zzbp/swarm-dev main test (failure)",
    "c200000000000000000000000000000000000000 o/r main test (failure)",
