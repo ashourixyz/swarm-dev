@@ -7,6 +7,7 @@ package notes
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
@@ -17,6 +18,11 @@ import (
 // ErrGone is Note's refusal of a conductor whose Claude session has ended, before the note lands: the
 // caller refuses it as tell_gone does, its message the reason tell_gone gives.
 var ErrGone = errors.New("its Claude session has ended (gone)")
+
+// notesReported is Note's refusal of a conductor that has written its report: the report, the conductor's
+// name and what conduct takes to start the next one.
+const notesReported = "it has written its report (%s), so it reads no more notes; read the report, run swarm.sh close %s, " +
+	"then swarm.sh conduct %s, and send the note to the new conductor"
 
 // The words Note prints, as tell_agent's noted line.
 const (
@@ -79,8 +85,17 @@ func (d Deps) Inbox(name string) string {
 	return filepath.Join(d.Project, ".swarm", "inbox", name)
 }
 
+// report is where the conductor of epic writes its report, its last act, and whether one is there. A
+// conductor's start (internal/conduct's Start) removes an earlier one's first, and fails when it cannot,
+// so one that is there is the running conductor's.
+func (d Deps) report(epic string) (string, bool) {
+	path := filepath.Join(d.Project, ".swarm", "conduct-"+epic+".report.md")
+	return path, d.Store.IsFile(path)
+}
+
 // Note is tell_agent's note branch: name is a conductor of this project in pane, file the note. A gone
-// state (UpgradeState, not cut) refuses it with ErrGone before anything lands. Otherwise it appends
+// state (UpgradeState, not cut) refuses it with ErrGone before anything lands, and so does a report the
+// conductor wrote (notesReported), since the next conduct deletes its inbox unread. Otherwise it appends
 // `From <sender> (<UTC time>):` (Sender, or `the lead` for none), a blank line, the file and a blank line to the inbox in one write, built
 // first so the conductor's mv never takes half a note, marks each queued: head seen (QueuedSent), gives a
 // review agent's .swarm/reviews/*.stop.md its .told marker, and wakes the conductor (Wake). It gives the
@@ -88,6 +103,10 @@ func (d Deps) Inbox(name string) string {
 func Note(d Deps, name, pane, file string) (string, error) {
 	if st, cut := d.UpgradeState(name, pane); !cut && st == notesGone {
 		return "", ErrGone
+	}
+	epic := d.ConductEpic(name)
+	if report, ok := d.report(epic); ok {
+		return "", fmt.Errorf(notesReported, report, name, notesConductArg(epic))
 	}
 	body, err := d.Store.ReadFile(file)
 	if err != nil {
@@ -110,6 +129,15 @@ func Note(d Deps, name, pane, file string) (string, error) {
 		line += notesPrompted
 	}
 	return line, nil
+}
+
+// notesConductArg is what `swarm.sh conduct` and `unblock --startable` take for epic: --backlog for the
+// backlog's.
+func notesConductArg(epic string) string {
+	if epic == wakeBacklog {
+		return "--backlog"
+	}
+	return epic
 }
 
 // notesTold is the stop note's mark: a file under .swarm/reviews/ named *.stop.md gets <file less .md>.told

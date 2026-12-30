@@ -14,6 +14,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 )
 
@@ -182,5 +183,32 @@ func TestNextOriginTagsWiring(t *testing.T) {
 				t.Errorf("the read's deadline is %v, want the report's (%q) under next and none under _step", st.End, w.window.End)
 			}
 		})
+	}
+}
+
+// If next's step stops reading the lead's holds from events.tsv, the held case names story s, and if it
+// misses the release, the released case names none: either way this goes red.
+func TestNextStepLeadHold(t *testing.T) {
+	held := "2026-12-14T09:00:00Z\thold\ts\tlead\tlead (the user's call)\n"
+	for _, tc := range []struct{ name, events, want string }{
+		{"held", held, "gate"},
+		{"released", held + "2026-12-14T10:00:00Z\thold\ts\tlead\treleased\n", "story s"},
+	} {
+		root := t.TempDir()
+		nextTestWrite(t, filepath.Join(root, "docs", "stories", "s.md"), "---\nstatus: ready\nkind: code\n---\n\n# s\n")
+		nextTestWrite(t, filepath.Join(root, ".swarm", "events.tsv"), tc.events)
+		c := &call{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard, store: store.Files{},
+			frame: frame{project: root, board: filepath.Join(root, "docs"), agentKinds: "code docs chore",
+				eventsLog: filepath.Join(root, ".swarm", "events.tsv")}}
+		w, err := newNextWire(c, nextMode{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := w.stepDeps()
+		d.Release = func() ([]string, string, error) { return nil, "", nil } // the temp folder has no origin
+		res, err := next.Step(d)
+		if err != nil || len(res.Lines) == 0 || res.Lines[0] != tc.want {
+			t.Errorf("%s: step %q, error %v; want %q", tc.name, res.Lines, err, tc.want)
+		}
 	}
 }

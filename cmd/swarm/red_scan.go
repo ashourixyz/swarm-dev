@@ -51,8 +51,9 @@ const (
 var redScanOwnerName = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`)
 
 func init() {
-	// wait-pr's red arm and the watch entry run the two scans in process, over redScanDeps, and the tests
-	// read _build-started; nothing runs the other three now.
+	// wait-pr's red arm runs _review-red-scan in a swarm.sh of its own under within; the watch entry runs
+	// the CI scan in process (redscan.Scan over redScanDeps), and
+	// tests/diff_fixtures_red_scan.sh runs _ci-red-scan; bash's base_merged runs _base-merged, and the tests read _build-started.
 	register("_review-red-scan", entry{needsFrame: true, run: redScanReview})
 	register("_ci-red-scan", entry{needsFrame: true, run: redScanCI})
 	register("_build-started", entry{needsFrame: true, run: redScanBuildStarted})

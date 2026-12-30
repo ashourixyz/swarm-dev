@@ -11,7 +11,8 @@
 # a red head, merged on a green one, with no codex call. Then the command files: the plan and
 # agreement steps keep their codex-review pass, run before board-pr open, and /epic names its
 # agreement PR after the file; /swarm's board-edit paragraph and the conductor's brief, which
-# `swarm.sh conduct` writes under both merge modes, give edits, holds and finishes none.
+# `swarm.sh conduct` writes under both merge modes, give edits, holds and finishes none. Last,
+# /plan-epic's text on a plan split too far: the folds, the critic's over-split kind, the story count.
 # The gh stub is merge_fixture.sh's, behind a wrapper that answers pr create; codex is a stub that
 # logs every call to codex.log.
 # shellcheck disable=SC2153,SC2154,SC2016 # merge_fixture.sh sets URL, rc and the rest; the command text quotes `...` and $1
@@ -162,6 +163,18 @@ check "epic.md: step 1 handles a branch with no PR, a failed read, and fetches t
 check "plan-epic.md's small path runs one codex-review pass" has "$(flat commands/plan-epic.md)" 'run one `swarm.sh codex-review` pass over them in that worktree'
 check "plan-epic.md's split runs one codex-review pass" has "$(flat commands/plan-epic.md)" 'Then commit (in the worktree), run one `swarm.sh codex-review` pass'
 check "plan-epic.md's full path opens scope-\$1 with one codex-review pass" has "$(flat commands/plan-epic.md)" 'open the board PR `scope-$1` with one `swarm.sh codex-review` pass'
+# The ways a plan is split too far: the lead folds each shape in step 2, the critic names what is left, and
+# the size line counts the stories. plan <from> <to>: plan-epic.md's lines from <from> up to <to>, flattened.
+plan() { awk -v from="$1" -v to="$2" 'index($0, to) == 1 { on = 0 } index($0, from) == 1 { on = 1 } on' "${REPO}/commands/plan-epic.md" | tr '\n' ' ' | tr -s ' '; }
+decompose="$(plan '**2. Decompose**' '**3. Verify**')"
+check "plan-epic.md's lead names each fold under contradictions" has "${decompose}" 'Fold these shapes, and name each fold under `contradictions`'
+check "plan-epic.md's lead folds steps repeated for each item" has "${decompose}" 'are one story that runs them in order and stops at the first failure, unless the items need separate merges or approvals'
+check "plan-epic.md's lead folds one change in many repos" has "${decompose}" 'One small change in many repos that one tool run makes is one `kind: lead` story whose run opens the PRs'
+check "plan-epic.md's lead writes no story for a step already done" has "${decompose}" 'A step the survey found already done is no story'
+check "plan-epic.md keeps an agent's story to one repo" has "${decompose}" "An agent's story changes one repo"
+check "plan-epic.md's critic reports over-split with the stories saved" has "$(plan '- one `critic`' '**The size line')" \
+  'and each story that is only a merge, as a finding of kind `over-split`, with the count of stories the fold would save'
+check "plan-epic.md's size line gives the count of stories" has "$(plan '**The size line' '**Then report**')" 'It gives the count of stories and the plan'"'"'s summed `estimate_lines`'
 check "plan-hld.md runs one codex-review pass before board-pr open plan-\$1" \
   has "$(flat commands/plan-hld.md)" 'run one `swarm.sh codex-review` pass there, then `swarm.sh board-pr open plan-$1'
 # /swarm's board-edit paragraph: its sentences that name codex-review give edits, holds and finishes none.

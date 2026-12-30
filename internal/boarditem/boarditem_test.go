@@ -4,8 +4,7 @@ package boarditem
 // its board in the repo (docs/) or outside it, and real git. Its output, the calls it made to the
 // caller's steps and what git holds after are checked against testdata/recorded.json, which
 // TestBoardItemRecord wrote from bash's finish_item and drop_story over the same fixtures, with the
-// caller's steps stubbed as the doubles here act them. It reaches inside the bash, so
-// docs/port/tests.tsv lists it.
+// caller's steps stubbed as the doubles here act them.
 
 import (
 	"bytes"

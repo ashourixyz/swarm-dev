@@ -501,3 +501,43 @@ func TestClearErrors(t *testing.T) {
 		t.Errorf("Run with a Write that fails gave %v; want its error", err)
 	}
 }
+
+// If a run cancelled on main's head counted after a newer run of its workflow passed there, the red it
+// logged would never clear, and its fix-main story would hold every merge; if it cleared with no newer
+// run, or while that run still goes, a red main would read as fixed. Each goes red. Where no check is
+// required the runs decide too, and where one is, the checks alone.
+func TestClearRedOnceANewerRunOfTheWorkflowPassed(t *testing.T) {
+	run := func(id int, event, status, conclusion string) string {
+		return fmt.Sprintf(`{"id":%d,"name":"Promote","path":".github/workflows/promote.yml","event":%q,"head_sha":%q,"run_attempt":1,"status":%q,"conclusion":%s,"html_url":"r"}`,
+			id, event, clearTestA, status, conclusion)
+	}
+	check := func(id int, conclusion string) string {
+		return fmt.Sprintf(`{"id":%d,"name":"promote","status":"completed","conclusion":%q,"html_url":"https://github.com/o/r/actions/runs/%d/job/1"}`, id, conclusion, id)
+	}
+	old, oldCheck := run(1, "push", "completed", `"cancelled"`), check(1, "cancelled")
+	for _, c := range []struct {
+		name         string
+		required     []string
+		runs, checks []string
+		clears       bool
+	}{
+		{"a newer run passed", nil, []string{old, run(2, "workflow_dispatch", "completed", `"success"`)}, []string{oldCheck, check(2, "success")}, true},
+		{"a newer run passed the required check", []string{"promote"}, []string{old, run(2, "workflow_dispatch", "completed", `"success"`)}, []string{oldCheck, check(2, "success")}, true},
+		{"the newer run of the required check still goes", []string{"promote"}, []string{old, run(2, "workflow_dispatch", "in_progress", "null")}, []string{oldCheck, check(2, "success")}, false},
+		{"the newer run still goes", nil, []string{old, run(2, "workflow_dispatch", "in_progress", "null")}, []string{oldCheck, check(2, "success")}, false},
+		{"no newer run", nil, []string{old}, []string{oldCheck}, false},
+	} {
+		ci := clearTestCI(clearTestA, "a.go", clearTestD, c.checks...)
+		for i := range ci {
+			if strings.HasPrefix(ci[i].path, "repos/o/r/actions/runs?") {
+				ci[i].out = fmt.Sprintf(`{"total_count":%d,"workflow_runs":[%s]}`, len(c.runs), strings.Join(c.runs, ","))
+			}
+		}
+		w := newClearTestWorld(t, clearTestCase{events: clearTestRedOn(clearTestA, clearTestKey, "promote (cancelled)"),
+			gh: clearTestGhs(clearTestRules("main", c.required...), ci)})
+		err := w.ClearRed(clearTestKey, clearTestA, clearTestWhy)
+		if got := slices.Contains(w.trace, "event|main-green|"+clearTestA+"|"+clearTestKey+" "+clearTestA); err != nil || got != c.clears {
+			t.Errorf("%s: cleared %v, %v, after %q; want %v", c.name, got, err, w.trace, c.clears)
+		}
+	}
+}

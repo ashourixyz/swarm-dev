@@ -151,6 +151,37 @@ func TestAGoneConductorIsRefusedBeforeTheNoteLands(t *testing.T) {
 	notesEq(t, "an inbox", false, notesThere(r.base()+".md"))
 }
 
+// A note to a conductor that has written its report is refused with the exit before it writes anything: no
+// inbox, no watch-seen and no .told.
+func TestAReportedConductorIsRefusedBeforeTheNoteLands(t *testing.T) {
+	for epic, arg := range map[string]string{"e": "e", wakeBacklog: "--backlog"} {
+		t.Run(epic, func(t *testing.T) {
+			r := newNotesRig(t)
+			r.epic = epic
+			report := r.file(".swarm/conduct-"+epic+".report.md", "done")
+			line, err := Note(r.deps, notesName, r.pane, r.file(".swarm/reviews/s1.stop.md", "x"))
+			want := "it has written its report (" + report + "), so it reads no more notes; read the report, run swarm.sh close conduct-e, " +
+				"then swarm.sh conduct " + arg + ", and send the note to the new conductor"
+			if err == nil || err.Error() != want || line != "" {
+				t.Errorf("Note = %q, %v; want the refusal %q", line, err, want)
+			}
+			for _, p := range []string{r.base() + ".md", r.base() + ".later", filepath.Join(r.deps.Project, ".swarm", "state", "watch-seen"),
+				filepath.Join(r.deps.Project, ".swarm", "reviews", "s1.stop.told")} {
+				notesEq(t, p+" is there", false, notesThere(p))
+			}
+			notesEq(t, "prompts and checks", 0, len(r.sent)+len(r.starts))
+		})
+	}
+}
+
+// Another epic's report refuses nothing.
+func TestAnotherEpicsReportRefusesNoNote(t *testing.T) {
+	r := newNotesRig(t)
+	r.file(".swarm/conduct-f.report.md", "done")
+	notesEq(t, "the noted line", "noted conduct-e, and prompted it to read its inbox now", r.note("x"))
+	notesEq(t, "the inbox", true, strings.Contains(r.read(r.base()+".md"), "x\n\n"))
+}
+
 func TestACutStateSendsNoneAndTheNoteLands(t *testing.T) {
 	r := newNotesRig(t)
 	r.state, r.cut, r.between = notesGone, true, true
