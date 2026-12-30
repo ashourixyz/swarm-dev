@@ -13,10 +13,17 @@ import (
 
 // triggersConcurrency is the block a workflow that runs on pull_request must have. It is keyed by the PR
 // number, or by the run's own id on any other event, so a push to a PR cancels the run of its older head,
-// and a merge_group or push run is never cancelled and never waits on another.
+// and a merge_group or push run is never cancelled and never waits on another. macos.yml alone, whose name
+// is triggersMacOS, has main's runs share one group: one waits for the few macOS runners, not one a merge.
 const triggersConcurrency = `concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}`
+
+const (
+	triggersMacOS     = "macos.yml"
+	triggersRunID     = "github.run_id"
+	triggersMainGroup = "(github.event_name == 'push' && 'main') || " + triggersRunID
+)
 
 var (
 	triggersComment   = regexp.MustCompile(`(?m)(^|\s)#.*$`)
@@ -45,16 +52,20 @@ func triggersBlock(text, key string) string {
 	return strings.Join(block, "\n")
 }
 
-// triggersFaults gives a line for each rule a workflow's text breaks.
-func triggersFaults(text string) []string {
+// triggersFaults gives a line for each rule that the text of the workflow file name breaks.
+func triggersFaults(name, text string) []string {
 	text = triggersComment.ReplaceAllString(text, "")
+	want := triggersConcurrency
+	if name == triggersMacOS {
+		want = strings.Replace(want, triggersRunID, triggersMainGroup, 1)
+	}
 	var faults []string
 	if triggersReady.MatchString(text) {
 		faults = append(faults, "lists ready_for_review: marking a reviewed draft ready would run it again on a head CI already passed")
 	}
 	if triggersPR.MatchString(triggersBlock(text, "on")) {
-		if triggersBlock(text, "concurrency") != triggersConcurrency {
-			faults = append(faults, "runs on pull_request without the concurrency block that cancels only a PR's older head (want ci.yml's)")
+		if triggersBlock(text, "concurrency") != want {
+			faults = append(faults, "runs on pull_request without the concurrency block that cancels only a PR's older head, want:\n"+want)
 		}
 		if triggersAlwaysJob.MatchString(text) {
 			faults = append(faults, "has a job with if: always(): on a cancelled run it waits for a runner, and the PR's new head waits for it")
@@ -85,6 +96,7 @@ func TestWorkflowTriggersFindEachBreak(t *testing.T) {
 		{"no concurrency block", "\nconcurrency:", "\nother:", unlike},
 		{"every event's run cancelled", "${{ github.event_name == 'pull_request' }}", "true", unlike},
 		{"runs keyed by the branch", "github.run_id }}", "github.ref }}", unlike},
+		{"main's runs in one group, as only macos.yml's are", triggersRunID, triggersMainGroup, unlike},
 		{"a job that always runs", "\n    runs-on:", "\n    if: ${{ always() }}\n    runs-on:", always},
 		{"a step that always runs", "\n      - name:", "\n      - if: always()\n        name:", ""},
 		{"a push workflow with a job that always runs", "\n  pull_request:\n", "\n  workflow_dispatch:\n    #\n    if: always()\n", ""},
@@ -94,7 +106,7 @@ func TestWorkflowTriggersFindEachBreak(t *testing.T) {
 		if !strings.Contains(string(data), c.old) {
 			t.Errorf("%s: ci.yml has no %q to break", c.name, c.old)
 		}
-		got := triggersFaults(strings.Replace(string(data), c.old, c.new, 1))
+		got := triggersFaults("ci.yml", strings.Replace(string(data), c.old, c.new, 1))
 		if c.want == "" && len(got) != 0 || c.want != "" && (len(got) != 1 || !strings.Contains(got[0], c.want)) {
 			t.Errorf("%s: got faults %q, want one with %q", c.name, got, c.want)
 		}
@@ -117,7 +129,7 @@ func TestWorkflowTriggers(t *testing.T) {
 		}
 		name := filepath.Base(file)
 		onPR = onPR || name == "ci.yml" && triggersPR.MatchString(triggersBlock(string(data), "on"))
-		for _, f := range triggersFaults(string(data)) {
+		for _, f := range triggersFaults(name, string(data)) {
 			t.Errorf("%s %s", name, f)
 		}
 	}

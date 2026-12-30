@@ -544,7 +544,7 @@ Marking a PR ready for review starts no workflow: no `pull_request` trigger list
 A push to a PR cancels the runs of its older head: each workflow that runs on `pull_request` has a `concurrency` group keyed by the workflow and the PR number.
 On any other event the group is the run's own id, so a merge queue or `main` run is never cancelled by it and never waits on another.
 `macos.yml` differs on `main`: its runs there share one group, so one runs, only the newest waits, and GitHub cancels the waiting run a newer merge replaces.
-`tests/workflow_triggers_test.sh` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
+`TestWorkflowTriggers` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
 Such a job still starts on a cancelled run, and the new head's run waits until it has had a runner.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.
