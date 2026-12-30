@@ -16,8 +16,7 @@ import (
 )
 
 // DroppedCmd against bash's dropped_lines and merged_parent: each want is what `swarm.sh dropped-lines`
-// printed on the same shape, built as tests/dropped_lines_test.sh builds it (the PR names the commands
-// that recorded them). The origin is a bare repo at <root>/acme/widget.git, whose path ends in
+// printed on the same shape before the port. The origin is a bare repo at <root>/acme/widget.git, whose path ends in
 // acme/widget as a GitHub URL does, and the project is its clone <root>/widget; W, a work repo, pushes
 // main and refs/pull/7/head. gh is droppedCmdHost.
 
