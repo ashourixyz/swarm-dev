@@ -4,7 +4,7 @@
 # read), reads the PR's head until it moves, and accepts the new head only when GitHub made it, its
 # parents are the old head, then a commit on the base, and it changes only what that commit brings. It
 # logs base-merged <new head> from <old head>, prints a base merged: line, waits for the new head's CI and merges it
-# (merge_base_update_wait_test.sh has the wait and its refusals). Any other head, a
+# (cmd/swarm's TestMovedMergeBaseMerge has the wait and its refusals). Any other head, a
 # conflict, another failed request, a request with no answer, a 422 whose head gh cannot read again and
 # a head that never moves refuse, naming the cause, and merge nothing: a conflict alone asks the builder
 # to merge the base in, the rest to run merge again; a 422 once the head has moved checks that head. On merge_fixture.sh, whose stub serves

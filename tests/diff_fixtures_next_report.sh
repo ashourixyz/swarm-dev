@@ -247,8 +247,8 @@ nr_in_review() {
 }
 
 # next starts conduct-e for s's review: its started: line, and one conduct line in events.tsv. The
-# start's agents.tsv line begins with today's date, which no mask covers, and the base tree starts no
-# conductor here, so an allow hunk names that line: the command sets the date to <day> after next.
+# start's agents.tsv line begins with today's date, which no mask covers, so
+# the command sets the date to <day> after next.
 fx_next_report_in_review() {
   nr_in_review
   # shellcheck disable=SC2016 # the inner bash expands $1 and $2

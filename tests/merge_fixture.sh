@@ -468,7 +468,7 @@ gt() { git -C "${P}" -c user.name=t -c user.email=t@t "$@"; }
 held() { local was; was="$(gt rev-parse HEAD)"; "$@"; gt rev-parse HEAD; gt push -q -f origin "${was}:refs/heads/main"; }
 # moved <sha> — origin's main moves to <sha> once the head's checks are read.
 moved() { echo "git -C '${ROOT}/origin.git' update-ref refs/heads/main $1" > "${FX}/on-checks"; }
-# The merge queue's helpers, for merge_queue_test.sh and merge_board_note_test.sh.
+# The merge queue's helpers, for merge_requeue_test.sh, merge_waiter_test.sh and the others that read a queue.
 G=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb   # the merge group's commit
 # now / ago — a fixture event's time: a minute after the enqueue the test is about to make (this
 # run's), or ten seconds before it (an earlier run's, such as its stop()'s dequeue).
@@ -489,7 +489,7 @@ qread() {
     "$2" "${QHEAD:-${H1}}" "$3" "$4" "${m}" "${g}" "${r}" > "$1"
 }
 WAITING='{"enabledAt":"x"}'
-# The union rig, for merge_base_moved_test.sh's conflict cases and diff_fixtures_merge_union.sh: a
+# The union rig, for merge_asked_test.sh's dropped-lines cases: a
 # conflict GitHub will not merge in (its update-branch answers 422 at the head), on a real origin.
 # union_rig — o/r's clone ${ROOT}/r beside the project (repos_dir is the project's parent), whose bare
 # origin ${OR} (${ROOT}/o/r.git) takes W's pushes. Its post-receive hook does what GitHub does when
@@ -502,8 +502,8 @@ WAITING='{"enabledAt":"x"}'
 # bin/y.sh), M1 (main's head: a row of its own, a line to bin/y.sh and a change to bin/x.sh) and
 # TRAILER, the brief's trailer.
 # It defines, only once called, so no file that sources this one and never calls it loses its own: wg
-# (git as W's committer), wput, row, pr_head and pr_case.
-# shellcheck disable=SC2329 # pr_head and pr_case are the calling file's
+# (git as W's committer), wput, row and pr_head.
+# shellcheck disable=SC2329 # pr_head is the calling file's
 union_rig() {
   OR="${ROOT}/o/r.git"; W="${ROOT}/w"; SIGN="${ROOT}/sign"; LIST=docs/port/swarm-names.tsv
   wg() { GIT_AUTHOR_DATE=2026-11-01T00:00:00Z GIT_COMMITTER_DATE=2026-11-01T00:00:00Z git -c user.name=t -c user.email=t@t "$@"; }
@@ -516,12 +516,6 @@ union_rig() {
     fresh; checks "${FX}/pushed.checks" "$(run test completed success)"; statuses "${FX}/pushed.status"
     git -C "${OR}" update-ref -d refs/heads/story/s 2>/dev/null || true
     wg -C "${W}" push -q "${OR}" "$1:refs/heads/story/s"
-  }
-  # pr_case <head> — PR 7 at <head> (pr_head), the base gained ${LIST} since its CI, and GitHub answers the
-  # request to merge main in with a 422, as for a conflict.
-  pr_case() {
-    pr_head "$1"; rm -f "${SIGN}/log" "${SIGN}/fail"
-    gained 1 "${LIST}"; echo "merge conflict between base and head" > "${FX}/update.422"
   }
   wg init -q -b main "${W}"; mkdir -p "${ROOT}/o" "${SIGN}"; wg init -q --bare "${OR}"
   wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" > /dev/null

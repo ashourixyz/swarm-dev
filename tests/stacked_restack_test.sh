@@ -137,6 +137,8 @@ is "and adds no second restack: line" "${LINE}"$'\n'"${LINE8}" "$(lead)"
 row() { printf '[{"url":"%s/%s","headRefName":"story/%s","headRefOid":"%s","mergeable":"MERGEABLE","statusCheckRollup":[],"createdAt":"2026-10-01T00:00:00Z","isCrossRepository":false}]\n' "${U}" "${2:-12}" "${3:-c2}" "$1" > "${ROOT}/open.json"; }
 row bbb1
 is "on the head it had at the merge, the line stays" "${LINE}" "$(lead c2)"
+# The line goes only for a heads pass that starts in a later second than c2's record; a fast runner gets here in the same one.
+sleep 1
 row bbb2
 is "once the child pushed, the line goes" "" "$(lead c2)"
 touch "${ROOT}/openfail"
