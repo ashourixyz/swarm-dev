@@ -17,7 +17,8 @@ import (
 func init() { registerMode("gate", gateMode) }
 
 // gateCounts asks for the commit's check runs and statuses counted by state, which GitHub gives in
-// one read however many there are: the rollup the commit's checks show, the newest run of each check.
+// one read however many there are: the rollup the commit's checks show. It counts a check run of each
+// workflow run, so an old red one that a newer run replaced counts too.
 const gateCounts = "query($o: String!, $r: String!, $s: GitObjectID!) { repository(owner: $o, name: $r) { " +
 	"object(oid: $s) { ... on Commit { statusCheckRollup { contexts(first: 1) { " +
 	"checkRunCount checkRunCountsByState { state count } " +
@@ -43,7 +44,9 @@ var statusCounts = countKind{total: "statusContextCount", byState: "statusContex
 	ok: []string{"success"}, wait: []string{"pending", "expected"}}
 
 // gateMode reads sha's first page of check runs, one read. When that page holds them all, it reads
-// the statuses and judges both as head's bare form does, so its lines and exit are head's. When the
+// the statuses and judges both as head's bare form does, but for an old red check that a newer run
+// replaced (replaced.go): gate keeps it, red, as telling it apart takes a third read, of workflow runs,
+// which CI's token may not make. A release PR then runs its jobs in full. When the
 // base has more check runs than one page, it judges the commit by gateCounts in place of the other
 // pages and the statuses, one read more, with a line per state that has any: "<n> check runs
 // (<state>)" or "<n> statuses (<state>)". Its exits are head's either way. It reads gh directly,
@@ -62,7 +65,7 @@ func gateMode(d Deps, repo string, args []string) (int, error) {
 	if below(len(runs), total) {
 		v, err = h.countVerdict(ctx, repo, sha)
 	} else {
-		v, err = h.onePageVerdict(ctx, commit, checkCall{repo: repo, sha: sha, read: &checkRead{runs: runs}})
+		v, err = h.onePageVerdict(ctx, commit, checkCall{repo: repo, sha: sha, keepOld: true, read: &checkRead{runs: runs}})
 	}
 	if err != nil {
 		return 0, err

@@ -22,7 +22,9 @@ Start the epic `$ARGUMENTS`. Requires herdr (`HERDR_ENV=1`); if not inside herdr
    `0-9` into one `-`, and trim `-` from both ends (`Add rate-limiting (v2)!` is
    `add-rate-limiting-v2`). If the slug is empty or `backlog` (the name `conduct --backlog` uses),
    stop and ask the user for another title. The epic is then `docs/epics/<slug>.md` when that
-   file exists, or else the one whose `# ` heading is this title. Whenever step 1 resolves to an
+   file exists, or else the one whose `# ` heading is this title. When neither exists and the slug
+   ends in `-done`, or `-done` and a number, ask for another title too: a retired agent's name ends
+   that way, and `board-pr open` refuses a new epic with it. Whenever step 1 resolves to an
    existing file, by argument, by slug or by title, `<slug>` is its name without `.md`, whatever
    the title says now: an epic's title often differs from its file name. `<name>` below is
    `<slug>` made clean the same way (lower-cased, each run of characters other than `a-z` and

@@ -52,8 +52,8 @@ type CommandOutcome struct {
 // and its timeout. --past runs past_target. --until-report waits on a live conductor with no
 // deadline; a live conductor (pastConductor) is waited on with its report; a review agent, by its
 // recorded role, with .swarm/reviews/<slug>.md from the full slug given, and an idle one whose file
-// never came fails; any other agent through wait_agent, with --idle mapping a 0 on anything but idle
-// or done to CommandNotIdle.
+// never came fails; any other agent through wait_agent, a wait with neither --stall nor --idle with
+// Stopped set, and --idle mapping a 0 on anything but idle or done to CommandNotIdle.
 func Command(args []string, herdrEnv string, d CommandDeps) (CommandOutcome, error) {
 	if err := commandPastOther(args); err != nil {
 		return CommandOutcome{}, err
@@ -90,7 +90,9 @@ func Command(args []string, herdrEnv string, d CommandDeps) (CommandOutcome, err
 	if m := commandReview.FindStringSubmatch(f.slug); m != nil && d.Role(n) == "review" {
 		return commandReviewWait(n, ms, d.Reviews+"/"+m[1]+".md", d), nil
 	}
-	r := d.Agent(CommandWait{Name: n, Timeout: ms, Stall: f.stall, Idle: f.idle})
+	// A plain wait asks turn_stopped itself: --stall has it in wait_ends, and --idle has turn_idle.
+	plain := !f.stall && !f.idle
+	r := d.Agent(CommandWait{Name: n, Timeout: ms, Stall: f.stall, Idle: f.idle, Stopped: plain})
 	if !f.idle {
 		return CommandOutcome{Out: r.Out, Code: r.Code}, nil
 	}

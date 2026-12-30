@@ -5,7 +5,7 @@ package boardpr
 // edit in it; real git; and a gh that answers as the case says. Its exit, output, die line, gh calls
 // and what the fixture holds after are checked against testdata/publish/recorded.json, which
 // TestPublishRecord wrote from bash's board_pr open, cut to the lines Publish ports, over the same
-// fixtures, in the frame main gives it. It reaches inside the bash, so docs/port/tests.tsv lists it.
+// fixtures, in the frame main gives it.
 
 import (
 	"bytes"

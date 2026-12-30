@@ -56,6 +56,7 @@ const (
 	closeAgentMaxArgs = 2 // _close-agent <name> [cause]
 	closeCommand      = "close"
 	closeAgentName    = "_close-agent"
+	closeImpossible   = "impossible" // the cause that clears a story's build with no builder open
 )
 
 // closeOpener gives one close's panes: closeagent.Panes with all (close --all) bound in and one read of
@@ -65,7 +66,8 @@ type closeOpener func(all bool) (closeagent.Panes, error)
 // runClose is `close <name> [cause] [--drop] [--all]`: require_herdr; --all off the end, then --drop,
 // so a flag anywhere else dies; the name's cut (closeagent.Cut), which dies when two or more recorded
 // names share it; one panes(all) call, so Busy and Shut share its read; Close; and, when a pane close
-// was refused, the die naming the name as given. Every die exits 1.
+// was refused, the die naming the name as given. Every die exits 1. A close that found no pane or record
+// and ended no build says so on stderr and exits 0; an impossible close clears its story's build or dies.
 func runClose(c *call, panes closeOpener, builds closeagent.Builds) int {
 	if c.frame.env[agentHerdrEnv] != "1" {
 		return c.die(closeDied, tellNoHerdr)
@@ -96,6 +98,9 @@ func runClose(c *call, panes closeOpener, builds closeagent.Builds) int {
 	}
 	if w.shut == closeagent.ShutRefused {
 		return c.die(closeDied, fmt.Sprintf(closeRefused, given))
+	}
+	if why := d.Panes.Missing(); why != "" && !w.build && cause != closeImpossible {
+		_, _ = fmt.Fprintln(c.stderr, "swarm: "+why)
 	}
 	return 0
 }
@@ -180,16 +185,18 @@ func closeDie(c *call, err error) int {
 }
 
 // closeWire is one close's wiring: what its last Shut did with the pane (CLOSE_PANE_KEPT and
-// CLOSE_REFUSED), and herdr's agent list, read once for Busy's pane reads.
+// CLOSE_REFUSED), whether the close ended a failed build, and herdr's agent list, read once for Busy's
+// pane reads.
 type closeWire struct {
 	c      *call
 	shut   closeagent.ShutResult
+	build  bool
 	agents []byte
 	read   bool
 }
 
-// deps fills Close's deps: panes(all)'s Panes, each Shut kept in w.shut, builds, the frame's step-up
-// statuses, the item writer whose lock's holder file names holder ("" for the caller's command), and
+// deps fills Close's deps: panes(all)'s Panes, each Shut kept in w.shut, builds, a failed build it finds
+// kept in w.build, the frame's step-up statuses, the item writer whose lock's holder file names holder ("" for the caller's command), and
 // the rules a close calls.
 func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, holder string) (closeagent.CloseDeps, error) {
 	c := w.c
@@ -214,6 +221,12 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 		r, err := shut(name)
 		w.shut = r
 		return r, err
+	}
+	failed := builds.Failed
+	builds.Failed = func(slug string, drop bool) (string, closeagent.FailedResult) {
+		prs, found := failed(slug, drop)
+		w.build = found == closeagent.FailedBuild
+		return prs, found
 	}
 	wait, waitErr := stateLockWait()
 	writer := frontmatter.Writer{Reader: frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project},

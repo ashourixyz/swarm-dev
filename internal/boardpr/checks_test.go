@@ -4,8 +4,7 @@ package boardpr
 // a board PR worktree on board/<name> made from origin/main, and what the case changes there. Its
 // change list, its refusal (stderr and die line) or pass, and the split folder it hands on are checked
 // against testdata/checks/recorded.json, which TestChecksRecord wrote from bash's board_changes and
-// board_pr open over the same fixtures, in the frame main gives it. It reaches inside the bash, so
-// docs/port/tests.tsv lists it.
+// board_pr open over the same fixtures, in the frame main gives it.
 
 import (
 	"bytes"

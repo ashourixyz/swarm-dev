@@ -195,8 +195,14 @@ against it with `log-finding --reviewer <who>`, declined ones with `--declined <
 scope deliberately.
 
 The plan report opens with a size line.
-It gives the plan's summed `estimate_lines` beside the size the epic states for itself.
-When the sum is more than twice the stated size, the line says so first, so the lead can split the epic or tell the user.
+It gives the count of stories and the plan's summed `estimate_lines`, beside the size the epic states for itself.
+When the summed lines are more than twice the stated size, the line says so first, so the lead can split the epic or tell the user.
+
+**Plans split too far.** The plan's lead folds stories that make a plan look bigger than the work, and names each fold under `contradictions`.
+The same steps repeated for each namespace, app or account are one story, unless the items need separate merges or approvals.
+One small change that a single tool run makes in many repos is one `lead` story, whose run opens the PRs.
+A step the survey found already done is no story, and neither is a merge.
+The critic reports each one the lead missed as an `over-split` finding, with the count of stories the fold would save.
 
 **Ship code switched off.** Code that adds a flag or setting merges with it off, so the merge changes no behaviour; a separate `lead` story turns it on.
 
@@ -205,7 +211,7 @@ So `["chart (new): values.yaml, network.yaml", values.yaml]` is two entries, and
 A single quote is text, as in `x_test.sh:codex_review's functions`.
 Still write one entry per path: the paths inside a quoted entry are one part of its first file, so they clash with nothing.
 
-**One repo per story.** A story builds in one worktree, and its review agent reviews only a PR of that worktree's repo.
+**One repo per story.** An agent's story builds in one worktree, and its review agent reviews only a PR of that worktree's repo.
 A change that spans two repos, such as a template repo and an app rendered from it, is one story per repo.
 `board-pr open` refuses a story the PR adds or changes whose `repo:` and `touches` (with their `<repo>: ` prefixes) name two repos, and names both.
 When a PR still opens in another repo, `review-agent` refuses it, and the conductor's report names it as not reviewed ([§ Review before closing](reference-review-before-closing.md)).
