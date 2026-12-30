@@ -4,7 +4,7 @@ package main
 // list read only with --agents-ok, list_field's read of it, the reads a run makes (review_pass, claude once,
 // the process info once a pane), and a claude read that fails saying nothing. The rules themselves are
 // internal/leadagents' stuck.go, whose tests replay what bash printed; moved_lead_queue_prs_test.go
-// and tests/bg_running_test.sh drive the entry through wait --lead.
+// drives the entry through wait --lead.
 
 import (
 	"bytes"
