@@ -43,7 +43,7 @@ const (
 	whatsNewTestBody = "Release.\n\n## What every project gets on upgrade\n\n- %s\n\n## Docs\n\nnot this\n"
 )
 
-// whatsNewTestRun runs _whats-new o/r <old> <new> against host and gives its exit code and stdout.
+// whatsNewTestRun runs whatsNewCmd o/r <old> <new> against host and gives its exit code and stdout.
 func whatsNewTestRun(t *testing.T, host iface.CodeHost, old, upTo string) (int, string) {
 	t.Helper()
 	var out, errs bytes.Buffer
@@ -73,7 +73,7 @@ func whatsNewPulls(sha, n, body string) string {
 	return string(b)
 }
 
-// If _whats-new stops reading the tags after the old version up to the new one, stops printing them
+// If whatsNewCmd stops reading the tags after the old version up to the new one, stops printing them
 // newest first headed by their version, takes a PR that only holds the tag's commit, runs the section
 // past the next heading or stops it at a code fence's `# comment`, or stops indenting it (a body's `will move:` line would then read as
 // upgrade's own), this goes red.
@@ -93,7 +93,7 @@ func TestWhatsNewPrintsEachSectionNewestFirst(t *testing.T) {
 	}
 }
 
-// If a failed gh read makes _whats-new fail, or print no release page, the upgrade it runs in would
+// If a failed gh read makes whatsNewCmd fail, or print no release page, the upgrade it runs in would
 // lose its links or fail: this goes red.
 func TestWhatsNewGhFailurePrintsTheLinks(t *testing.T) {
 	code, out := whatsNewTestRun(t, &whatsNewHostStub{}, "0.38.0", "0.40.0")
@@ -137,7 +137,7 @@ func TestWhatsNewNoSectionOrNoPRPrintsTheLink(t *testing.T) {
 	}
 }
 
-// If _whats-new reads gh for arguments that are not a repo and two versions, this goes red.
+// If whatsNewCmd reads gh for arguments that are not a repo and two versions, this goes red.
 func TestWhatsNewRefusesBadArguments(t *testing.T) {
 	for _, args := range [][]string{{"o/r", "0.38.0"}, {"o/r", "0.38", "0.40.0"}, {"o/r; x", "0.38.0", "0.40.0"}, {"o/r", "0.38.0", "0.40.0-rc1"}} {
 		host := &whatsNewHostStub{}

@@ -176,9 +176,9 @@ func TestReconcileRefusesABadPidOrWait(t *testing.T) {
 	}
 }
 
-// If _has-upstream says yes for a board outside the project's repo, or for a checkout with no upstream, or no
+// If has_upstream says yes for a board outside the project's repo, or for a checkout with no upstream, or no
 // for one that has it, ready_tell skips or runs its reconcile wrongly: this goes red.
-func TestReconcileHasUpstream(t *testing.T) {
+func TestReconcileUpstream(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		inRepo bool
@@ -195,8 +195,8 @@ func TestReconcileHasUpstream(t *testing.T) {
 			bin := t.TempDir()
 			writeExecutable(t, filepath.Join(bin, "git"), "#!/bin/sh\n"+tc.git+"\n")
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-			if got := reconcileHasUpstream(f.c); got != tc.want {
-				t.Errorf("_has-upstream exited %d; want %d", got, tc.want)
+			if got := reconcileUpstream(f.c); got != (tc.want == 0) {
+				t.Errorf("reconcileUpstream = %v; want %v", got, tc.want == 0)
 			}
 		})
 	}

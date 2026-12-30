@@ -942,7 +942,7 @@ one that costs money (with `merge_costs` off), or one whose merge `held:` it for
 check by hand, goes to the lead, so its note does get a line.
 So under `merge = agent` each refused merge of a passed PR reaches the lead within one poll, while its conductor runs.
 A refusal the agent sends as a stop note (a head not green twice, a moved head, a base merged in red or conflicting, a PR not marked ready) gives its `stopped:` line on the first poll past the grace.
-A `held:` one (money, a protected path, a protected-path check that could not read the files or run, dropped base lines) gives its `merge:` line on the first poll, and `tests/wait_lead_refused_test.sh` holds each.
+A `held:` one (money, a protected path, a protected-path check that could not read the files or run, dropped base lines) gives its `merge:` line on the first poll, and `TestMovedLeadQueueLines` in `cmd/swarm/moved_lead_queue_lines_test.go` holds each.
 A refusal that ends `run merge --head <sha> <PR URL> again`, an `unconfirmed` merge, or a base red or timed out after the merge may also give a `note:` line for the same PR, from the conductor's note (below).
 The `stopped:` or `merge:` line is the review agent's account and the `note:` line is the conductor's, so the lead acts on the refusal once.
 `review-agent` removes the note when it starts a new agent, so the line goes
@@ -956,7 +956,7 @@ A review file older than the agent's brief, which is written as the agent starts
 `wait --lead` prints `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>` for it once its session shows no own work for the stop grace, the `SWARM_STOP_GRACE` seconds (120 by default) that `stopped:` lines wait.
 A review agent that waits on its builder runs a background `swarm.sh wait --stall`, which counts, so one with no background task and nothing written is stuck already.
 `swarm.sh stalls` waits `stall_minutes` for the same line.
-It takes the line from the binary's `_review-idle` entry, by the rules § `swarm.sh stalls` gives, over the same herdr list as `no-agent:`.
+It takes the line by the rules § `swarm.sh stalls` gives, over the same herdr list as `no-agent:`.
 N is the wait in whole minutes, rounded up, so the line reads the same each poll and wakes the lead once.
 A poll whose list failed keeps the `review-idle:` lines it saw last.
 The line goes once the agent writes its review file or stop note, does work again, or leaves herdr's list.

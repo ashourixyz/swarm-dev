@@ -6,7 +6,7 @@ package merge
 // (cmd/swarm/merge.go) takes it.
 //
 // It is its own copy of the mkdir-pid protocol (docs/port/locks.tsv), not internal/dirlock's, which a
-// protected package may not import. No name here is Lock: tests/port_locks_test.sh matches a Go call
+// protected package may not import. No name here is Lock: internal/layers/locks_test.go matches a call
 // by its bare name, so a Lock would make every mu.Lock() a take site.
 //
 // Two rules differ from the bash, each where bash's is a slip: a pid of 0 counts as no merge's, since

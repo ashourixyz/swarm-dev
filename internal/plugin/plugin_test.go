@@ -13,7 +13,7 @@ const testdata = "testdata"
 // versionCase is one file under testdata/ and what Version returns for it.
 type versionCase struct {
 	file string // its name under testdata/
-	why  string // the check it stands for; "config_test.sh: <name>" for a JSON tests/config_test.sh feeds plugin_version
+	why  string // the check it stands for; "plugin_version: <name>" for one bash's plugin_version was first tested on
 	want string // the version, when ok
 	ok   bool
 }
@@ -21,17 +21,17 @@ type versionCase struct {
 // cases is every file under testdata/. TestCasesAreTheFiles fails on a file with no row and a row
 // with no file, so bash_compare_test.go compares every one.
 var cases = []versionCase{
-	{"pretty-printed.json", "config_test.sh: plugin_version: pretty-printed", "1.2.3", true},
-	{"minified.json", "config_test.sh: plugin_version: minified", "1.2.3", true},
-	{"not-first-key.json", "config_test.sh: plugin_version: version not the first key", "0.9.1", true},
-	{"nested-before.json", "config_test.sh: plugin_version: a nested object's version before the top-level one is not taken", "1.0.0", true},
-	{"nested-after.json", "config_test.sh: plugin_version: a nested object's version after the top-level one is not taken", "1.0.0", true},
-	{"string-with-braces.json", "config_test.sh: plugin_version: a string with braces, a colon and an escaped quote before the version", "2.0.0", true},
-	{"two-versions.json", "config_test.sh: plugin_version: two top-level versions: the last, as json.load", "1.0.1", true},
-	{"only-nested.json", "config_test.sh: plugin_version: only a nested version exits 1, printing nothing", "", false},
-	{"numeric.json", "config_test.sh: plugin_version: a numeric version exits 1, printing nothing", "", false},
-	{"empty.json", "config_test.sh: plugin_version: empty input exits 1, printing nothing", "", false},
-	{"cut-off.json", "config_test.sh: plugin_version: a file cut off before its top-level object closes exits 1, printing nothing", "", false},
+	{"pretty-printed.json", "plugin_version: pretty-printed", "1.2.3", true},
+	{"minified.json", "plugin_version: minified", "1.2.3", true},
+	{"not-first-key.json", "plugin_version: version not the first key", "0.9.1", true},
+	{"nested-before.json", "plugin_version: a nested object's version before the top-level one is not taken", "1.0.0", true},
+	{"nested-after.json", "plugin_version: a nested object's version after the top-level one is not taken", "1.0.0", true},
+	{"string-with-braces.json", "plugin_version: a string with braces, a colon and an escaped quote before the version", "2.0.0", true},
+	{"two-versions.json", "plugin_version: two top-level versions: the last, as json.load", "1.0.1", true},
+	{"only-nested.json", "plugin_version: only a nested version exits 1, printing nothing", "", false},
+	{"numeric.json", "plugin_version: a numeric version exits 1, printing nothing", "", false},
+	{"empty.json", "plugin_version: empty input exits 1, printing nothing", "", false},
+	{"cut-off.json", "plugin_version: a file cut off before its top-level object closes exits 1, printing nothing", "", false},
 
 	{"version-in-array.json", "a version string and a version key inside an array are not taken", "1.0.0", true},
 	{"array-value.json", "an array as the version's value spoils it", "", false},

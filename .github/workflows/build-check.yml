@@ -39,7 +39,7 @@ jobs:
         with:
           fetch-depth: 0 # the gate diffs against the PR's base
           persist-credentials: false
-      # Not board-only.sh's verdict: that is true on a version-only bump, the one PR this must build.
+      # Not the board-only gate's verdict: that is true on a version-only bump, the one PR this must build.
       # It fails closed: no base, a diff that fails or an empty diff builds.
       - name: Gate on a change to .claude-plugin/plugin.json
         id: gate

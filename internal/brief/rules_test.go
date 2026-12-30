@@ -123,7 +123,7 @@ type rulesUnreadable struct{ iface.Store }
 func (rulesUnreadable) ReadFile(string) ([]byte, error) { return nil, fs.ErrPermission }
 
 // TestCodexRuleUnreadableStory checks that a story that is there but cannot be read gets the loop
-// without the security sentence, and its error, as bash printed the rest after _security-story failed.
+// without the security sentence, and its error, as bash printed the rest after its security read failed.
 func TestCodexRuleUnreadableStory(t *testing.T) {
 	_, r := rulesFixture(t)
 	r = rulesCodex(r, "on", "on")

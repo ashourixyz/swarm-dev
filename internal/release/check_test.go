@@ -496,7 +496,7 @@ func TestCheckCompare(t *testing.T) {
 		{"leading zeros read as their value", `{"version":"1.2.0"}`, `{"version":"01.02.0001"}`, ""},
 		{"no version at the base", `{"name":"x"}`, `{"name":"x","version":"1.0.0"}`, "its version 1.0.0 is not greater than None on main"},
 	} {
-		if got := checkCompare(tc.old, tc.head, "main"); got != tc.want {
+		if got := CheckCompare(tc.old, tc.head, "main"); got != tc.want {
 			t.Errorf("%s: got %q; want %q", tc.name, got, tc.want)
 		}
 	}

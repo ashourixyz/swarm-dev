@@ -379,7 +379,7 @@ func (w *leadWaitWire) openPRs() ([]byte, error) {
 	return []byte(r.OpenStoryPRs(&w.mem, strings.TrimRight(w.storiesFM(leadLinesRepoKey), "\n"))), nil
 }
 
-// threads is _lead-pr-threads --wait LEAD_PRS_WAIT.
+// threads is leadHeadsPRThreads with --wait LEAD_PRS_WAIT.
 func (w *leadWaitWire) threads() error {
 	if _, code := w.entry(leadHeadsPRThreads, "", nil, leadHeadsWaitFlag, w.env.prsWait); code != 0 {
 		return fmt.Errorf("_lead-pr-threads exited %d", code)
@@ -387,7 +387,7 @@ func (w *leadWaitWire) threads() error {
 	return nil
 }
 
-// dropped is queue_dropped_read: _queue-dropped read over each owner/repo LEAD_PRS names, with
+// dropped is queue_dropped_read: queueDropped's read over each owner/repo LEAD_PRS names, with
 // --keep-unnamed when it holds a repo it could not read, and each story's prs: on stdin.
 func (w *leadWaitWire) dropped() error {
 	args := []string{"read", w.lead + leadWaitDropped}

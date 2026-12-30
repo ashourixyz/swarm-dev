@@ -15,8 +15,7 @@ import (
 // swarmSh is the bash that plugin_version lives in, from this package's folder.
 const swarmSh = "../../bin/swarm.sh"
 
-// The first and last lines of plugin_version in bin/swarm.sh, as tests/config_test.sh's PV_SED
-// cuts it.
+// The first and last lines of plugin_version in bin/swarm.sh, which cutFunction cuts out.
 const (
 	fnFirst = "plugin_version() {"
 	fnLast  = "}"
