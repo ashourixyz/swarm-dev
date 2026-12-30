@@ -26,7 +26,7 @@ HANDOVER_SID2="61062605-d9ac-48c9-9931-b28d3036c897"
 
 # One file of each KEEP kind, and of each name each kind's pattern lists, as a path under .swarm/.
 HANDOVER_KEEP_FILES=(
-  agents.tsv events.tsv findings.tsv gh-calls.tsv run-times.tsv test-runs.tsv outcomes-prs.tsv red-heads.tsv retired.tsv
+  agents.tsv events.tsv findings.tsv gh-calls.tsv run-times.tsv outcomes-prs.tsv red-heads.tsv retired.tsv
   gh-rate usage-reading release-memo origin-repo pull-failed
   conduct-e1.report.md handover-e1-2026-01-02.md handover-e1-2026-01-02-2.md upgrade-0.39.0.log
   board-state/stories/s1 board-state/epics/e1
