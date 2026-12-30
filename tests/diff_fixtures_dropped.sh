@@ -2,8 +2,7 @@
 # diff_fixtures_dropped.sh — tests/diff_run.sh's fixtures for dropped-lines-own-story-file (#1021):
 # `swarm.sh dropped-lines --story` and merge's story route skip a story PR's own story file when its
 # head deletes it. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
-# its header says what a fixture sets. scripts/allow/stage-1/dropped-lines-own-story-file.md names
-# what #1021 changed on each of them, and on the seed usage fixture.
+# its header says what a fixture sets.
 # The fixtures need nothing else under tests/: tests/diff_run_test.sh copies only diff_run.sh and the
 # diff_fixtures_*.sh files into the trees it compares.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings

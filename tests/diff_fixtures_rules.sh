@@ -26,7 +26,7 @@ rules_project() {
 
 # rules_review <round> <config line>... — the review brief of story s's PR, CALLERS_PR, at its head on
 # base main, for <round>. Story s is in review, as fx_start_review_agent's is, so the head the brief
-# names is that fixture's too, and an allow entry's hunk for one fits the other.
+# names is that fixture's too.
 rules_review() {
   local round="$1"; shift
   rules_project review code "$@"

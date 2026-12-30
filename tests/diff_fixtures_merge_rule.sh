@@ -54,7 +54,7 @@ merge_rule_bin() {
 # set here, never through swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check),
 # so tests/nopy_list.txt can bar awk for the body. The config dir is in the project, so the line names
 # it by its path there and holds no fixture root. A tree with no _merge-rule entry says the binary has
-# no such command and exits 2: scripts/allow/stage-2/merge-rule-go.md names that difference.
+# no such command and exits 2.
 fx_merge_rule_body() {
   local p bin
   diff_empty_project

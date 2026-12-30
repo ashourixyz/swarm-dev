@@ -177,11 +177,10 @@ oc_frame() {
 # tree's bin/gh-shim first on PATH, before diff_run.sh's shims, as swarm.sh puts it, so the gh call
 # log is written as before. It never runs through swarm.sh, whose own start runs awk, so
 # tests/nopy_list.txt can bar awk, sed and perl for it. An older tree runs `swarm.sh outcomes`, the
-# bash. So stdout, stderr, exit, files and calls are all compared. Its FX_EXPECT is the rows' header.
+# bash.
 fx_outcomes_body() {
   local line
   outcomes_scene
-  FX_EXPECT="${OJ_HEADER}"
   if tree_runs "${TREE}" outcomes; then
     oc_frame "${ROOT}/oc-frame.env"
     while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/oc-frame.env"

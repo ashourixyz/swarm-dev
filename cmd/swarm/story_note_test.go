@@ -162,3 +162,26 @@ func TestStoryNoteFailsOnAnUnreadableStory(t *testing.T) {
 		t.Errorf("code %d, stderr %q, inbox %q; want 1, the read's error, nothing sent", r.code, r.stderr, p.inbox())
 	}
 }
+
+// The _conductor-note entry sends the file it is given to the group's conductor, with the finish: line when
+// NOTE_FINISH is set and the group has no work left, and prints the ready now: line for a group with no
+// conductor. If it dropped NOTE_FINISH or the slugs, or took its arguments in another order, this goes red.
+func TestConductorNoteEntry(t *testing.T) {
+	p := storyNoteTestNew(t, map[string]string{"epics/e": "status: active", "epics/f": "status: active",
+		"stories/s": "status: done\nepic: e", "stories/s2": "status: ready\nepic: f"})
+	note := filepath.Join(t.TempDir(), "note.md")
+	if err := os.WriteFile(note, []byte("The PR merged.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := "ready now: s2 (of epic f); no conductor runs for it yet\n"
+	if r := runFixture(t, p.env, "", "_conductor-note", "f", note, "s2"); r.code != 0 || r.stdout != want || r.stderr != "" {
+		t.Errorf("epic f: code %d, stdout %q, stderr %q; want 0, %q, nothing", r.code, r.stdout, r.stderr, want)
+	}
+	t.Setenv(conductorNoteFinishEnv, "1")
+	if r := runFixture(t, p.env, "", "_conductor-note", "e", note); r.code != 0 || r.stdout != "noted conduct-e\n" || r.stderr != "" {
+		t.Errorf("epic e: code %d, stdout %q, stderr %q; want 0, the noted line, nothing", r.code, r.stdout, r.stderr)
+	}
+	if got, want := p.inbox(), "The PR merged.\nfinish: epic e has no agent work left"; !strings.Contains(got, want) {
+		t.Errorf("the inbox holds %q; want %q in it", got, want)
+	}
+}

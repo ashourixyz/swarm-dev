@@ -376,8 +376,7 @@ fx_tidy_board_nogit() {
 # swarm.sh hands it, on a tree with bin/ported/tidy: the frame is read in the build through a stand-in
 # binary that writes its environment for tidy and passes every other call to the real one, as
 # fx_archive_body reads _archive's. Its stdout keeps only <line>, which is the FX_EXPECT, its exit 0.
-# A tree without the marker runs no tidy and prints <line>, so the two trees match; against such a
-# tree, the body's removals are the port's allow entry's to name.
+# A tree without the marker runs no tidy and prints <line>, so the two trees match.
 tidy_body() {
   local want="$1" bin line; shift
   FX_EXPECT="${want}"
