@@ -1,15 +1,15 @@
 # names.tsv: the commands, settings, removed settings and hook paths of swarm-dev v0.31.3, frozen
-# for the Go port. tests/port_names_test.sh fails on each one that is gone, naming this file and it.
+# for the Go port. cmd/swarm/docs_names_test.go fails on each command or hook that is gone, naming this file and it.
 # Rows are tab-separated: kind, name, where. Line numbers in the where column are as of v0.31.3.
 # v0.31.2 has the same names. Between the two tags, bin/swarm.sh changes one usage comment line
 # (dropped-lines took --story) and hooks/hooks.json does not change.
 # Flags are not listed.
 #
-# The kinds, and what the test checks for each:
-#   command: still one of swarm.sh's commands as tests/swarm_commands.sh reads them: an
-#     entry of the binary's table, as its _commands entry prints it. 67 rows: 65 dispatch arms, 18 of them internal `_` arms, plus version and
-#     update. v0.31.3's dash row was dropped on 2026-11-20: the user chose to delete the terminal
-#     dashboard in stage 1 rather than port it (story delete-dash).
+# The kinds, and what is checked for each (the settings by internal/config's tests):
+#   command: still one of swarm.sh's commands, an entry of the binary's table (cmd/swarm). v0.31.3 had 65
+#     dispatch arms, 18 of them internal `_` arms, plus version and update. A row goes when its entry is
+#     deleted on purpose: dash's went on 2026-11-20, when the user chose to delete the terminal dashboard in
+#     stage 1 rather than port it (story delete-dash).
 #   setting: a key of CONFIG_KEYS. 25 rows. `swarm.sh config` in a stand-in project prints a
 #     `<key> = ` line for it.
 #   removed-setting: a key a config may still set. 5 rows. A config that sets it still loads. When the

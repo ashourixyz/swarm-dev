@@ -16,6 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/panes"
 )
 
 // The folders and files under testdata/idle/. record.sh says how the four projects are built from
@@ -86,6 +87,128 @@ func TestIdle(t *testing.T) {
 	}
 }
 
+// idleTestBoardCase is one small board: files are its items, <folder>/<slug> to front-matter lines, swarm the
+// files under .swarm/ and their text, outside a board outside the project's repo, and want the epics that
+// IdleEpicLines names, in its order. TestIdle's rows hold each line's text.
+type idleTestBoardCase struct {
+	name    string
+	files   map[string]string
+	swarm   map[string]string
+	outside bool
+	want    string
+}
+
+// idleTestBoardCases are the boards. An epic d that no file names has left the board.
+func idleTestBoardCases() []idleTestBoardCase {
+	const agent, lead = "status: ready\nkind: code\nepic: ", "status: ready\nkind: lead\nepic: "
+	// active is every reason an active epic has no line, with d's story in the status given.
+	active := func(status string) map[string]string {
+		return map[string]string{
+			"epics/a": "status: active", "epics/e": "status: active",
+			"epics/e3": "status: active", "stories/s3": lead + "e3\nafter: e3",
+			"epics/e4": "status: active", "stories/s4": "status: blocked\nkind: code\nepic: e4",
+			"epics/e6": "status: active\ndepends_on: [d]", "epics/d": "status: active", "stories/sd": "status: " + status + "\nkind: code\nepic: d",
+			"epics/e7": "status: active\ndepends_on: [ds]", "epics/ds": "status: split",
+			"epics/e8": "status: active\nparent: p\ndepends_on: [p]", "epics/p": "status: split", "epics/k": "status: active\nparent: p", "stories/sk": agent + "k",
+		}
+	}
+	stage := func(current string) map[string]string {
+		return map[string]string{
+			"epics/c": "status: active\nstage: " + current, "stories/sc": agent + "c",
+			"epics/e1": "status: draft\nstage: v1.3.0\ndepends_on: [d]", "epics/e2": "status: draft\ndepends_on: [d]",
+			"epics/e3": "status: draft\nstage: soon\ndepends_on: [d]",
+			"epics/e4": "status: draft\nparent: p\ndepends_on: [d]", "epics/p": "status: split",
+		}
+	}
+	doneBelow := stage("v1.3.0")
+	doneBelow["epics/z"] = "status: done\nstage: v1.2.0"
+	unplanned := map[string]string{"epics/e": "status: active"}
+	resumed := map[string]string{"hld/h": "status: agreed", "epics/a": "status: active", "epics/e1": "status: active\nhld: h"}
+	return []idleTestBoardCase{
+		{name: "what a draft's dependency may be", want: "e1 e3 e5 e7", files: map[string]string{
+			"epics/e1": "status: draft\ndepends_on: [d1]",
+			"epics/e2": "status: draft\ndepends_on: [d2]", "epics/d2": "status: active", "stories/s2": agent + "d2",
+			"epics/e3": "status: draft\ndepends_on: [d3]", "epics/d3": "status: done",
+			"epics/e4": "status: draft\ndepends_on: [d4]", "epics/d4": "status: split", "epics/k4": "status: active\nparent: d4", "stories/s4": agent + "k4",
+			"epics/e5": "status: draft\ndepends_on: [d5]", "epics/d5": "status: active", "stories/s5": lead + "d5\nafter: d5",
+			"epics/e6": "status: draft\ndepends_on: [d6]", "stories/d6": "kind: code",
+			"epics/e7": "status: draft\ndepends_on: [d7]", "stories/d7": "status: done\nkind: code",
+		}},
+		{name: "a split dependency whose children are gone", want: "e4", files: map[string]string{
+			"epics/e4": "status: draft\ndepends_on: [d4]", "epics/d4": "status: split"}},
+		{name: "a stage below the draft's", want: "e2", files: stage("v1.2.0")},
+		{name: "the draft's stage, with a comment", want: "e1 e2", files: stage("v1.3.0  # the release that ships it")},
+		{name: "a stage above the draft's as a version, below it as text", want: "e1 e2", files: stage("v1.10.0")},
+		{name: "a done epic of a lower stage", want: "e2", files: doneBelow},
+		{name: "a staged draft beside one with no hld:", want: "b", files: map[string]string{
+			"hld/h":   "status: agreed\ngrants: [epics]",
+			"epics/a": "status: draft\nstage: v1.3.0\nhld: h\ndepends_on: [d]", "epics/b": "status: draft\nstage: v1.3.0\ndepends_on: [d]"}},
+		{name: "what holds an active epic", want: "a e e7 e8", files: active("ready")},
+		{name: "a dependency epic in review", want: "a e e6 e7 e8", files: active("review")},
+		{name: "its plan's tab record", files: unplanned, swarm: map[string]string{"state/scope-e": "w1:p1 lead-e\n"}},
+		{name: "its plan's overflow record", files: unplanned, swarm: map[string]string{"state/scope-e-2": "w1:p1 lead-e\n"}},
+		{name: "another epic's record", want: "e", files: unplanned, swarm: map[string]string{"state/scope-ex": "w1:p1 lead-ex\n"}},
+		{name: "outside the repo", want: "a e1", files: resumed, outside: true},
+		{name: "outside the repo, a /plan-hld to resume", want: "a", files: resumed, outside: true, swarm: map[string]string{"h/writing-epics": "e1\n"}},
+	}
+}
+
+// If an epic were offered while something still holds it (an open dependency, another stage, its parent,
+// its running plan, a stage step or a /plan-hld that will write it again), or lost its line to something
+// that holds nothing (a done or split dependency, its own parent, another epic's record), a board goes red.
+func TestIdleEpicBoards(t *testing.T) {
+	for _, c := range idleTestBoardCases() {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			board := filepath.Join(root, readyTestBoard)
+			for name, front := range c.files {
+				idleTestWrite(t, filepath.Join(board, name+readySuffix), "---\n"+front+"\n---\n")
+			}
+			for name, text := range c.swarm {
+				idleTestWrite(t, filepath.Join(root, ".swarm", name), text)
+			}
+			d := idleTestDeps(root, board, func() ([]string, error) { return nil, nil })
+			ready := idleTestReady(root, board)
+			ready.InRepo = !c.outside
+			d.PlannableEpics = ready.PlannableEpics
+			d.StagedDraft = func(files []string) ([]string, error) {
+				rows, err := StageDeps{Reader: d.Graph.Reader, InRepo: !c.outside}.StagedDraft(files)
+				var out []string
+				for _, r := range rows {
+					out = append(out, r.String())
+				}
+				return out, err
+			}
+			d.HasRecords = func(label string) bool {
+				return panes.HasRecords(store.Files{}, filepath.Join(root, ".swarm", "state"), label)
+			}
+			lines, err := d.IdleEpicLines("")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, l := range lines {
+				slug, _, _ := strings.Cut(strings.TrimPrefix(l, idlePrefix), " ")
+				got = append(got, slug)
+			}
+			if strings.Join(got, " ") != c.want {
+				t.Errorf("lines %q; want one for each of %q", lines, c.want)
+			}
+		})
+	}
+}
+
+// idleTestWrite writes text to file, making its folder.
+func idleTestWrite(t *testing.T, file, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // idleTestRead reads expected.tsv.
 func idleTestRead(t *testing.T) []idleTestRow {
 	t.Helper()
@@ -150,30 +273,33 @@ func idleTestProject(t *testing.T, project string) IdleDeps {
 	return idleTestDeps(root, board, idle)
 }
 
+// idleTestReady is the ready rules (ready.go) for the project at root, with no epic built.
+func idleTestReady(root, board string) ReadyDeps {
+	r := frontmatter.Reader{Store: store.Files{}, Board: board, ProjectDir: root}
+	stories := func(epic string) ([]string, error) { return readyTestEpicStories(r, epic) }
+	return ReadyDeps{
+		Graph: graph.Graph{Reader: r, Repo: git.Repo{}}, InRepo: true, AgentKinds: readyTestAgentKinds,
+		EpicBuilt: func(string) (bool, error) { return false, nil },
+		EpicHasStories: func(epic string) (bool, error) {
+			s, err := stories(epic)
+			return len(s) > 0, err
+		},
+		EpicStories: stories,
+	}
+}
+
 // idleTestDeps is IdleDeps for the project at root, its funcs as record.sh's bash answers: the ready
-// rules (ready.go) for plannable_epics, epic_ready_story and buildable_story, with no epic built; the
+// rules (idleTestReady) for plannable_epics, epic_has_stories, epic_ready_story and buildable_story; the
 // stand-ins in staged and records for staged_draft and has_records.
 func idleTestDeps(root, board string, idle func() ([]string, error)) IdleDeps {
-	r := frontmatter.Reader{Store: store.Files{}, Board: board, ProjectDir: root}
-	g := graph.Graph{Reader: r, Repo: git.Repo{}}
-	stories := func(epic string) ([]string, error) { return readyTestEpicStories(r, epic) }
-	has := func(epic string) (bool, error) {
-		s, err := stories(epic)
-		return len(s) > 0, err
-	}
-	ready := ReadyDeps{
-		Graph: g, InRepo: true, AgentKinds: readyTestAgentKinds,
-		EpicBuilt:      func(string) (bool, error) { return false, nil },
-		EpicHasStories: has,
-		EpicStories:    stories,
-	}
+	ready := idleTestReady(root, board)
 	staged := idleTestFileLines(idleTestStaged)
 	records := idleTestFileLines(idleTestRecords)
 	return IdleDeps{
-		Graph: g, Repo: git.Repo{}, Project: root, Findings: filepath.Join(root, ".swarm", "findings.tsv"),
+		Graph: ready.Graph, Repo: git.Repo{}, Project: root, Findings: filepath.Join(root, ".swarm", "findings.tsv"),
 		Idle:           idle,
 		PlannableEpics: ready.PlannableEpics,
-		EpicHasStories: has,
+		EpicHasStories: ready.EpicHasStories,
 		EpicReadyStory: ready.EpicReadyStory,
 		StagedDraft: func(files []string) ([]string, error) {
 			var out []string

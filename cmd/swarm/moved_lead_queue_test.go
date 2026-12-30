@@ -24,30 +24,36 @@ import (
 
 // movedLeadQueueGh is gh. repo view names the owner/repo its URL holds, failing while repo.fail exists. The
 // open-PR list is prs.<repo>.json, else none: it fails while pr-list.fail exists and hangs while
-// pr-list.hang does. No review thread is open. A head's check runs are <sha>.checks, else one passed run, and its
-// statuses <sha>.status, else none. A branch exists, with the head base.<branch>, while that file does; a
-// fix-main run reads base.<branch>.run first. The default branch is the file default, and a base's rules
-// the file rules, whose read fails without it. Each call is logged to gh.log.
+// pr-list.hang does. A PR's head is the file head, else leadWaitTestHead, and pr view fails while view.fail
+// exists. No review thread is open. A head's check runs are <sha>.checks, else one passed run, their read hanging
+// while checks.hang exists, and its statuses <sha>.status, else none. No PR has a merge ref, and no head a workflow file. A branch exists, with
+// the head base.<branch>, while that file does; a fix-main run reads base.<branch>.run first. The default
+// branch is the file default, and a base's rules the file rules, whose read fails without it. Each call is
+// logged to gh.log.
 const movedLeadQueueGh = `#!/bin/sh
 R="$LEADWAIT_ROOT"
 echo "$*" >> "$R/gh.log"
 for a in "$@"; do path="$a"; done
+head="$(cat "$R/head" 2>/dev/null || echo ` + leadWaitTestHead + `)"
 case "$1 $2" in
   "repo view") [ ! -e "$R/repo.fail" ] || exit 1; n="${3%.git}"; echo "${n#*github.com?}" ;;
   "pr list") case "$*" in *"--json url,headRefName,headRefOid,"*) ;; *) echo '[]'; exit 0 ;; esac
              [ ! -e "$R/pr-list.fail" ] || exit 1
              [ ! -e "$R/pr-list.hang" ] || exec /bin/sleep 60
              cat "$R/prs.${4#*/}.json" 2>/dev/null || echo '[]' ;;
-  "pr view") echo "` + leadWaitTestHead + ` OPEN main 1" ;;
+  "pr view") [ ! -e "$R/view.fail" ] || exit 1; echo "$head OPEN main 1" ;;
   "run view") case "$*" in *--log-failed*) printf 'test\tstep\t2026-10-29T00:00:00.0000000Z FAIL TestRed\n' ;; *) echo completed ;; esac ;;
   api*) sha="${path#*/commits/}"; sha="${sha%%/*}"
     case "$*" in
-      *reviewThreads*) echo '{"data":{"repository":{"pullRequest":{"headRefOid":"` + leadWaitTestHead + `","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}' ;;
-      *check-runs*) cat "$R/$sha.checks" 2>/dev/null || echo '{"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","html_url":"u"}]}' ;;
+      *reviewThreads*) echo '{"data":{"repository":{"pullRequest":{"headRefOid":"'"$head"'","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}' ;;
+      *check-runs*) [ ! -e "$R/checks.hang" ] || exec /bin/sleep 60
+        cat "$R/$sha.checks" 2>/dev/null || echo '{"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","html_url":"u"}]}' ;;
       */status*) cat "$R/$sha.status" 2>/dev/null || echo '{"total_count":0,"statuses":[]}' ;;
       */git/matching-refs/heads/*) b="${path#*/matching-refs/heads/}"; [ ! -e "$R/base.$b" ] || echo "refs/heads/$b" ;;
       *"--jq .default_branch"*) cat "$R/default" ;;
       *"--jq .sha "*/commits/*) if [ -n "${SWARM_FIX_MAIN_LOG_SECONDS:-}" ] && [ -e "$R/base.$sha.run" ]; then cat "$R/base.$sha.run"; else cat "$R/base.$sha"; fi ;;
+      */commits/refs/pull/*) echo 'gh: No commit found for SHA (HTTP 422)' >&2; exit 1 ;;
+      *"contents/.github/workflows?ref="*) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
       */commits/*) echo '{"files":[{"filename":"bin/x"}],"parents":[]}' ;;
       */compare/main...*) echo '{"files":[{"filename":"bin/x","status":"modified"}]}' ;;
       */compare/*) echo '{"behind_by":0}' ;;
@@ -229,7 +235,7 @@ func (m *movedLeadQueue) pollsWith(n int, wrap func(*leadwait.Deps), extra ...st
 		wrap(&d)
 	}
 	s := w.env.settings
-	s.Timeout = "0"
+	s.Timeout, s.UsageWarn = "0", w.c.frame.setting(leadWaitUsageKey)
 	if n > 1 {
 		s.Timeout = "120000"
 		queue, at := d.Queue, 0

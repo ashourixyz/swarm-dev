@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -463,6 +464,13 @@ func TestLeadWaitTickFaultWarns(t *testing.T) {
 // looks for, over the fixture's frame with extra, its stdout and stderr to buffers.
 func (f *leadWaitTestFix) start(t *testing.T, extra []string, args ...string) (*exec.Cmd, *bytes.Buffer) {
 	t.Helper()
+	return f.startShut(t, false, extra, args...)
+}
+
+// startShut is start, and with shut a stdout that takes no write, as a closed terminal's: a /dev/null open to
+// read, since Go opens /dev/null to write in place of a stdout closed at the start.
+func (f *leadWaitTestFix) startShut(t *testing.T, shut bool, extra []string, args ...string) (*exec.Cmd, *bytes.Buffer) {
+	t.Helper()
 	cmd := exec.Command(os.Args[0], append([]string{"wait"}, args...)...)
 	cmd.Args[0] = filepath.Join(f.home, "bin", "swarm.sh")
 	base := slices.DeleteFunc(os.Environ(), func(kv string) bool {
@@ -471,6 +479,14 @@ func (f *leadWaitTestFix) start(t *testing.T, extra []string, args ...string) (*
 	cmd.Env = append(append(append(base, runMainEnv+"=1"), f.env...), extra...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
+	if shut {
+		null, err := os.Open(os.DevNull)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = null.Close() }()
+		cmd.Stdout = null
+	}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -510,17 +526,45 @@ func leadWaitTestExit(t *testing.T, cmd *exec.Cmd) int {
 	return -1
 }
 
-// If the form caught no USR1 through leadSignals, or said nothing on it, a run a newer one replaced would
-// end as a kill does, or print the wrong line: this goes red.
+// If the form did not catch one of leadSignals' signals, or said the wrong line on it, a run that a newer one
+// replaced or a signal ended would end as a kill does, with no line and its pid file left; and if a line it
+// could not write changed its exit, a run whose terminal closed would not exit as the signal says: this goes red.
 func TestLeadWaitUsr1Replaced(t *testing.T) {
-	f := newLeadWaitTestFix(t)
-	cmd, out := f.start(t, nil, "--lead", "20000")
-	f.waitPid(t, cmd.Process.Pid)
-	if err := cmd.Process.Signal(syscall.SIGUSR1); err != nil {
-		t.Fatal(err)
-	}
-	if code := leadWaitTestExit(t, cmd); code != 143 || out.String() != "replaced: a newer wait --lead watches now\n" {
-		t.Errorf("USR1 to wait --lead: exit %d, output %q; want 143 and the replaced: line", code, out)
+	// A test run started with INT or HUP ignored, as a background job is, would start the runs so too, and
+	// leadSignals leaves those ignored: caught here, each run starts with them at their default.
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGINT, syscall.SIGHUP)
+	defer signal.Stop(caught)
+	const replaced = "replaced: a newer wait --lead watches now\n"
+	failed := func(code string) string { return "wait-failed: exit " + code + ", exit: swarm.sh wait --lead\n" }
+	for _, c := range []struct {
+		name string
+		sig  syscall.Signal
+		shut bool // the run's stdout takes no write
+		code int
+		out  string
+	}{
+		{"USR1", syscall.SIGUSR1, false, 143, replaced},
+		{"INT", syscall.SIGINT, false, 130, failed("130")},
+		{"HUP", syscall.SIGHUP, false, 129, failed("129")},
+		{"TERM", syscall.SIGTERM, false, 143, failed("143")},
+		{"HUP with no stdout", syscall.SIGHUP, true, 129, ""},
+		{"USR1 with no stdout", syscall.SIGUSR1, true, 143, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newLeadWaitTestFix(t)
+			cmd, out := f.startShut(t, c.shut, nil, "--lead", "20000")
+			f.waitPid(t, cmd.Process.Pid)
+			if err := cmd.Process.Signal(c.sig); err != nil {
+				t.Fatal(err)
+			}
+			if code := leadWaitTestExit(t, cmd); code != c.code || out.String() != c.out {
+				t.Errorf("%s to wait --lead: exit %d, output %q; want %d and %q", c.name, code, out, c.code, c.out)
+			}
+			if pid := f.read(".swarm/lead/pid"); pid != "" {
+				t.Errorf("the pid file after %s holds %q; want it gone", c.name, pid)
+			}
+		})
 	}
 }
 

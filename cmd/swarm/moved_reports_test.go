@@ -176,7 +176,8 @@ const (
 // status's herdr and gh reads, those of the functions it calls too, share one deadline. If status waited
 // out a read that sleeps past it, its run would take the stub's sleep; if a cut read were not named, the
 // last line would not start with it; if the sections after it ran on, Waiting on you's heading would not
-// say skipped. If the Agents rows' own read ignored the deadline, the run with herdr's agent read alone
+// say skipped. If Stacked dropped the child whose gh read was cut, the gh case would find no row for it.
+// If the Agents rows' own read ignored the deadline, the run with herdr's agent read alone
 // slow would log a second read. If a fast run named a skipped read or lost a line, the first case fails.
 func TestMovedReportsStatusTimeLimit(t *testing.T) {
 	t.Parallel()
@@ -220,6 +221,10 @@ func TestMovedReportsStatusTimeLimit(t *testing.T) {
 			}
 			if n := strings.Count("\n"+out, "\nWaiting on you: "+skipped+"\n"); n != 1 {
 				t.Errorf("%d headings Waiting on you: %s; want 1, in:\n%s", n, skipped, out)
+			}
+			// The gh case's deadline passes at gh's read, so Stacked had started.
+			if row := "\nStacked\n  child: could not check p\n"; c.env == "GH_SLEEP" && !strings.Contains(out, row) {
+				t.Errorf("no Stacked section with the row of the child whose read was cut, %q, in:\n%s", row, out)
 			}
 			if reads != c.reads {
 				t.Errorf("herdr agent read ran %d times; want %d", reads, c.reads)

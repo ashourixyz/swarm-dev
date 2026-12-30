@@ -13,17 +13,18 @@ on:
   push:
     branches: [main]
   # A merge queue tests each PR on top of main and the PRs queued ahead of it (swarm.sh merge).
-  # board-only.sh runs everything on it.
   merge_group:
 
 # Least-privilege default: every job only reads the repo.
 permissions:
   contents: read
 
-# A newer push to a PR cancels this workflow's run of the older head. Any other event's run is keyed by
-# its own id, so it is never cancelled and never waits on another.
+# A newer push to a PR cancels this workflow's run of the older head. A merge group's run is keyed by its
+# own id, so it is never cancelled and never waits on another. main's runs share one group: one runs, and
+# GitHub keeps only the newest one waiting and cancels the one it replaces. The account runs few macOS jobs
+# at once, and a run for every merge held up the queue; each merge has passed macOS in its merge group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -40,8 +41,6 @@ jobs:
         shard: [1, 2, 3]
     permissions:
       contents: read
-      checks: read     # the gate reads main's check runs for a release PR
-      statuses: read   # and its commit statuses
     env:
       # The bash tests this job runs, kept small: the full suite runs on Linux in ci.yml.
       #   tests/test_helpers_test.sh   the prelude every test sources, and its process-group cleanup
@@ -63,27 +62,16 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the gate diffs against the PR's base
+          fetch-depth: 0 # TestRevertPairsReal reads this repo's own history
           persist-credentials: false
-      # Before the gate: the base's copy of board-only.sh may build and run the swarm binary, which needs Go.
       - name: Set up Go from go.mod
         if: github.event_name != 'pull_request'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - name: Gate a board-only or version-only PR
-        if: github.event_name != 'pull_request'
-        id: gate
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          GH_TOKEN: ${{ github.token }}
-        # The base's copy when it has one: a PR is never judged by a gate it changed.
-        run: |
-          git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
-          bash "${RUNNER_TEMP}/board-only.sh"
       - name: Put macOS's bash 3.2 first on PATH
-        if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'
+        if: github.event_name != 'pull_request'
         # PATH takes directories, so /bin/bash gets one of its own. It keeps bash 3.2 first even when the
         # runner image or an earlier step puts another bash, such as Homebrew's bash 5, ahead of /bin.
         # $GITHUB_PATH puts it first for every later step: make test runs `bash scripts/test.sh`, and each
@@ -96,27 +84,28 @@ jobs:
       # process start is slow. The TestMoved tests, moved from bash to cmd/swarm's moved_*_test.go files,
       # start many processes too. The merge queue skips both to keep its run short: go.yml runs them on
       # Linux on every PR and in the queue, and main runs them here after each merge, so a difference on
-      # macOS or bash 3.2 still turns main red. tests/workflow_triggers_test.sh holds the TestMoved prefix to those files.
+      # macOS or bash 3.2 still turns main red. internal/layers/workflow_triggers_test.go holds
+      # the TestMoved prefix to those files.
       # -timeout: go test ends a package at 10 minutes by default, and cmd/swarm passed that on main.
       # -count=1: go test's cache does not see GO_TEST_SHARD, so it could pass on another shard's result.
       - name: Run this shard of cmd/swarm's tests (the merge queue skips TestBashCompare and TestMoved)
-        if: github.event_name == 'merge_group' && steps.gate.outputs.board_only != 'true'
+        if: github.event_name == 'merge_group'
         env:
           GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: go test -count=1 -timeout 30m -skip '^(TestBashCompare$|TestMoved)' ./cmd/swarm
       - name: Run this shard of cmd/swarm's tests
-        if: github.event_name == 'push' && steps.gate.outputs.board_only != 'true'
+        if: github.event_name == 'push'
         env:
           GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: go test -count=1 -timeout 30m ./cmd/swarm
       - name: Run the Go tests of every other package (the merge queue skips TestBashCompare and TestMoved)
-        if: github.event_name == 'merge_group' && matrix.shard == 1 && steps.gate.outputs.board_only != 'true'
+        if: github.event_name == 'merge_group' && matrix.shard == 1
         run: go test -timeout 30m -skip '^(TestBashCompare$|TestMoved)' $(go list ./... | grep -v '/cmd/swarm$')
       - name: Run the Go tests of every other package
-        if: github.event_name == 'push' && matrix.shard == 1 && steps.gate.outputs.board_only != 'true'
+        if: github.event_name == 'push' && matrix.shard == 1
         run: go test -timeout 30m $(go list ./... | grep -v '/cmd/swarm$')
       - name: Check bash on PATH is 3.2
-        if: github.event_name != 'pull_request' && matrix.shard == 2 && steps.gate.outputs.board_only != 'true'
+        if: github.event_name != 'pull_request' && matrix.shard == 2
         run: |
           version="$(bash --version | head -n 1)"
           echo "${version}"
@@ -125,7 +114,7 @@ jobs:
             *) echo "bash on PATH is not 3.2: $(command -v bash)" >&2; exit 1 ;;
           esac
       - name: Run the bash subset (make test)
-        if: github.event_name != 'pull_request' && matrix.shard == 2 && steps.gate.outputs.board_only != 'true'
+        if: github.event_name != 'pull_request' && matrix.shard == 2
         run: make test TESTS="${SUBSET}" JOBS=2
 
   # The required check: one name, green only when every shard passed, so a shard that failed, was cancelled

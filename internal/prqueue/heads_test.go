@@ -19,6 +19,8 @@ import (
 // bash.
 // The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
 // git show v0.49.1:internal/prqueue/testdata/heads/record.sh
+// hg-no-workflow-run came after it: its row is what heads.go gives, checked by hand against the same rule
+// the bash test wait_lead_review held.
 const (
 	headsTestDir      = "testdata/heads"
 	headsTestGh       = "gh.tsv"
@@ -176,7 +178,9 @@ func headsTestKnown(known HeadsKnown, ran bool) string {
 // served from the green file; a red or pending head that does not stop the pass, or a ci_gate 3 or a
 // cut read counted red; a missing base or count, or a bad head, read as green; a URL that is not a
 // PR read, or not ending the pass; a MERGED read with no G line; a held head that cannot be read kept;
-// a known head read again; a gh call whose arguments differ from the bash's.
+// a known head read again; a gh call whose arguments differ from the bash's. hg-no-workflow-run goes red if
+// ci_gate is not given the PR's base, number and file count: a head with a green check, on which a
+// workflow every pull_request runs has not run, would then read as green.
 func TestHeadsAgainstBash(t *testing.T) {
 	headsTestNoSettings(t)
 	answers := headsTestAnswers(t)

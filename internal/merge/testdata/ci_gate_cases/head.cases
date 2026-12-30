@@ -7,7 +7,7 @@
 # the workflows read, so a later run reads none. It prints the red and waiting lines, or the passes when
 # there are none; exit 1 is red, 2 waiting. internal/merge/cigate_cases_test.go says how to read this file.
 
-case the bare form board-only.sh uses: a green check run and status are green
+case the bare form, with no base: a green check run and status are green
 args head o/r abc1234def
 gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
   out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
