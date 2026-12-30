@@ -93,9 +93,10 @@ esac
 
 // movedLeadQueuePs is ps: the lines of the file ps, "<pid> <command>" each, and the real fix-main and wait
 // --lead runs, so no other process on the machine reaches a poll. It fails while ps.fail exists, and a read of
-// the columns ps.hang names hangs, once logged to ps.cut.
+// the columns ps.hang names hangs, once logged to ps.cut. Each call is logged to ps-calls.log.
 const movedLeadQueuePs = `#!/bin/sh
 R="$LEADWAIT_ROOT"
+echo "$*" >> "$R/ps-calls.log"
 [ ! -e "$R/ps.fail" ] || exit 1
 if [ "$(cat "$R/ps.hang" 2>/dev/null)" = "$*" ]; then echo "$*" >> "$R/ps.cut"; exec /bin/sleep 60; fi
 case "$*" in

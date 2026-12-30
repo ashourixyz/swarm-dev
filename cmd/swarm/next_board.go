@@ -66,8 +66,8 @@ func (w *nextWire) redMain() *nextBoardRed {
 	return w.red
 }
 
-// nextBoardMainRed is `read -r sha repo base checks <<< "$(main_red)"`, the checks through ci_data: the
-// _main-red and _ci-data entries' answers. A read that failed says why on stderr, and gives the red it
+// nextBoardMainRed is `read -r sha repo base checks <<< "$(main_red)"`, the checks through ci_data:
+// fixReadsMainRed's and fixReadsCIData's answers. A read that failed says why on stderr, and gives the red it
 // found all the same.
 func nextBoardMainRed(c *call) *nextBoardRed {
 	out, _ := nextEntry(c, fixReadsMainRed, "")

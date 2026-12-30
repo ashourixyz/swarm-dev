@@ -82,9 +82,9 @@ var (
 	stableReadsTagRE = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
 	// stableReadsCommitRE is a commit as GitHub's API gives it, bin/binary.sh's BINARY_COMMIT_RE.
 	stableReadsCommitRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	// stableReadsNameRE is a release file's name, bin/binary.sh's BINARY_NAME_RE. gh's --pattern is
-	// a glob, so a name with *, ? or [ could fetch more than one file, and a / could name a file
-	// outside the folder.
+	// stableReadsNameRE is a release file's name, by the regex of bin/binary.sh's BINARY_NAME_RE. gh's
+	// --pattern is a glob, so a name with *, ? or [ could fetch more than one file, and a / could name a
+	// file outside the folder.
 	stableReadsNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	// stableReadsPartRE is one part of the repo's owner/name, or of the signer workflow's path.
 	stableReadsPartRE = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
@@ -129,7 +129,7 @@ type stableReadsFiles struct {
 }
 
 // stableReadsFrom gives the reads for the plugin c's frame names: its root (SWARMDEV_HOME), the repo its
-// plugin.json names (internal/plugin's Repo, the one bin/binary.sh's binary_repo names too), the
+// plugin.json names (internal/plugin's Repo, the one bin/binary.sh's BINARY_REPO names too), the
 // project git runs in, TMPDIR and this process's id. A frame with no home, a plugin.json that cannot
 // be read or names no GitHub repo, and a repo that is not owner/name of [A-Za-z0-9._-] are errors.
 func stableReadsFrom(c *call, gh iface.CodeHost, git iface.Repo, st iface.StableStore) (stableReads, error) {
@@ -157,8 +157,7 @@ func stableReadsFrom(c *call, gh iface.CodeHost, git iface.Repo, st iface.Stable
 		project: c.frame.project, tmp: tmp, pid: os.Getpid()}, nil
 }
 
-// Contract is the release contract: what bash <root>/scripts/build.sh --list printed, as
-// bin/binary.sh's binary_fetch_steps runs it.
+// Contract is the release contract: what bash <root>/scripts/build.sh --list printed.
 func (r stableReads) Contract() ([]byte, error) {
 	out, err := r.store.ReleaseContract(r.root, stableReadsContractBound)
 	if err != nil {
@@ -231,10 +230,10 @@ func (r stableReads) Refs(tag string) ([]byte, error) {
 // Files downloads tag's release files into a temp folder, one gh release download each: each binary
 // in assets and the checksum file sums, the names the contract gives. It gives each file's sha256
 // and the checksum file's bytes. Then it runs gh attestation verify on each binary, as
-// bin/binary.sh's binary_attested_at does: built in the repo on github.com, signed by its workflow
-// at signer (the contract's signer line), run from refs/heads/main. It stops at the first call that
-// fails. The folder is made through the store at 0700 under TMPDIR, and removed before Files returns,
-// on every path.
+// bin/binary.sh's binary_attest does with no commit: built in the repo on github.com, signed by its
+// workflow at signer (the contract's signer line), run from refs/heads/main. It stops at the first call
+// that fails. The folder is made through the store at 0700 under TMPDIR, and removed before Files
+// returns, on every path.
 func (r stableReads) Files(ctx context.Context, tag string, assets []string, sums, signer string) (got stableReadsFiles, err error) {
 	names := append(append([]string{}, assets...), sums)
 	if err := stableReadsFilesCheck(tag, names, signer); err != nil {
@@ -274,7 +273,7 @@ func (r stableReads) Files(ctx context.Context, tag string, assets []string, sum
 }
 
 // download runs gh release download for the one file name of tag's release into dir, and gives its
-// bytes. --repo names the host, as bin/binary.sh's binary_download's does, since release download
+// bytes. --repo names the host, as bin/binary.sh's binary_fetch_steps does, since release download
 // has no --hostname.
 func (r stableReads) download(ctx context.Context, dir, tag, name string) ([]byte, error) {
 	read := "gh release download " + tag + " " + name
@@ -341,7 +340,7 @@ func (r stableReads) tempDir() (string, error) {
 // stableReadsFilesCheck checks Files' inputs before any call: the tag, each file name (plain, and
 // none twice), and the signer, a path in the repo. An empty signer matters most: an older gh would read
 // github.com/<repo>/ as a prefix that every workflow in the repo matches (bin/binary.sh's
-// binary_attest says so).
+// BINARY_GH_MIN says so).
 func stableReadsFilesCheck(tag string, names []string, signer string) error {
 	const read = "gh release download <tag>"
 	if err := stableReadsTag(read, tag); err != nil {

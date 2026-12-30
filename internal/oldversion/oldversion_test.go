@@ -79,3 +79,42 @@ func TestLinesHookVersion(t *testing.T) {
 		}
 	}
 }
+
+// If a line were matched to an agent by the name it holds and not by its pane, the lead's line about c1
+// would give c1 a version it never ran: the first case goes red. If every agent were named once one is
+// old, or an old line outlived a newer one, so do the others. b1 is in pane w1:p1, a1 in w1:p2 and c1 in
+// w1:p3.
+func TestLinesByPane(t *testing.T) {
+	line := func(pane, slug, version string) string {
+		return strings.Join([]string{"2026-12-15T10:00:00Z", "story", slug, pane, "ok ~~ slug=" + slug + " version=" + version}, "\t")
+	}
+	const older = "0.40.0"
+	fromLead := line("w9:p1", "c1", older)
+	current := line("w1:p2", "a1", oldversionTestInstalled)
+	cases := []struct {
+		name   string
+		events []string
+		want   []string
+	}{
+		{"named only by a line from another pane", []string{fromLead}, []string{}},
+		{"only the old one of several", []string{line("w1:p1", "b1", oldversionTestInstalled), current, fromLead, line("w1:p1", "b1", older)},
+			[]string{"old version: b1 on 0.40.0 (installed 0.47.2), exit: swarm.sh upgrade"}},
+		{"none when all are current", []string{line("w1:p1", "b1", older), current, fromLead, line("w1:p1", "b1", oldversionTestInstalled)}, []string{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			in := oldversionTestInput(t, c.events)
+			if err := os.WriteFile(filepath.Join(in.State, "t1"), []byte("w1:p1 b1\nw1:p2 a1\nw1:p3 c1\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			in.Agents = `{"result":{"agents":[{"name":"b1","pane_id":"w1:p1"},{"name":"a1","pane_id":"w1:p2"},{"name":"c1","pane_id":"w1:p3"}]}}`
+			got, err := Lines(store.Files{}, in)
+			if err != nil {
+				t.Fatalf("Lines: %v", err)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("Lines = %q; want %q", got, c.want)
+			}
+		})
+	}
+}

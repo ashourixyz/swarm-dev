@@ -1,7 +1,7 @@
 package main
 
-// These tests check the wiring of the prompt: lines' resume of a sleep or outage stop, through the
-// _prompt-lines entry, over a stub swarm.sh that stands for the tell. Its rules are internal/leadstart's,
+// These tests check the wiring of the prompt: lines' resume of a sleep or outage stop, through
+// promptLinesCmd, over a stub swarm.sh that stands for the tell. Its rules are internal/leadstart's,
 // whose tests hold each; tests/wait_lead_test.sh and tests/wait_lead_outage_test.sh drive it through wait
 // --lead.
 
@@ -18,7 +18,7 @@ import (
 const leadStartsTestWait = 30 * time.Second
 
 // leadStartsTestPoll is a project whose one agent, plq in w:p3, sits on a sleep stop, and a run of
-// _prompt-lines over it with the plugin root home: what it printed and said.
+// promptLinesCmd over it with the plugin root home: what it printed and said.
 func leadStartsTestPoll(t *testing.T, root, home, list string) (string, string) {
 	t.Helper()
 	c, out, errs := promptLinesTestCall(root, home, list, promptLinesTestArgs(root, "w:p3", "20", promptLinesTestPS(t, root, ""))...)

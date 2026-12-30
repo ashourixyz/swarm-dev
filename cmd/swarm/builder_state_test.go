@@ -13,11 +13,11 @@ func builderStateFrame(dir, state string, extra ...string) []string {
 		"SWARMDEV_STATE_DIR=" + state, "SWARMDEV_AGENT_NAME_MAX=32"}, extra...)
 }
 
-// TestBuilderStateEntry holds _builder-state's --list form, the list the caller's shell read already
-// on stdin: outside herdr none; inside, open for the builder in an own pane when the list was read
-// (1), and unknown when it failed (0 or empty), whatever stdin holds. The slug is cut as agent_name
-// cuts it, so Story-S matches story-s. With herdr read in place of stdin, the open case goes red.
-func TestBuilderStateEntry(t *testing.T) {
+// TestBuilderStateListed holds builderStateListed over the list its caller read already: outside herdr
+// none; inside, open for the builder in an own pane when the list was read, and unknown when it was not
+// (empty). The slug is cut as agent_name cuts it, so Story-S matches story-s. With herdr read in place of
+// the list, the open case goes red.
+func TestBuilderStateListed(t *testing.T) {
 	dir := t.TempDir()
 	state := filepath.Join(dir, "state")
 	if err := os.MkdirAll(state, 0o755); err != nil {
@@ -28,24 +28,18 @@ func TestBuilderStateEntry(t *testing.T) {
 	}
 	list := `{"result":{"agents":[{"name":"story-s","pane_id":"w1:p1"}]}}` + "\n"
 	for _, c := range []struct {
-		name, ok string
-		extra    []string
-		want     string
+		name, list string
+		extra      []string
+		want       string
 	}{
-		{"outside herdr", "1", nil, "none\n"},
-		{"the list read", "1", []string{"HERDR_ENV=1"}, "open\n"},
-		{"the list failed", "0", []string{"HERDR_ENV=1"}, "unknown\n"},
-		{"no ok given", "", []string{"HERDR_ENV=1"}, "unknown\n"},
+		{"outside herdr", list, nil, "none"},
+		{"the list read", list, []string{"HERDR_ENV=1"}, "open"},
+		{"the list failed", "", []string{"HERDR_ENV=1"}, "unknown"},
 	} {
-		got := runFixture(t, builderStateFrame(dir, state, c.extra...), list, "_builder-state", "Story-S", "--list", c.ok)
-		if got.code != 0 || got.stdout != c.want || got.stderr != "" || len(got.writes) != 0 {
-			t.Errorf("%s: exit %d, stdout %q, stderr %q, writes %q; want exit 0 and %q", c.name, got.code, got.stdout,
-				got.stderr, got.writes, c.want)
-		}
-	}
-	for _, args := range [][]string{{"_builder-state"}, {"_builder-state", "a", "b"}, {"_builder-state", "a", "--lists", "1"}} {
-		if got := runFixture(t, builderStateFrame(dir, state), "", args...); got.code != exitUsage || got.stderr == "" {
-			t.Errorf("%q: exit %d, stderr %q; want exit %d and one line", args, got.code, got.stderr, exitUsage)
+		st := &recordingStore{}
+		got, err := builderStateListed(&call{store: st, frame: readFrame(builderStateFrame(dir, state, c.extra...))}, c.list, "Story-S")
+		if got != c.want || err != nil || len(st.paths) != 0 {
+			t.Errorf("%s: %q, %v, writes %q; want %q", c.name, got, err, st.paths, c.want)
 		}
 	}
 }

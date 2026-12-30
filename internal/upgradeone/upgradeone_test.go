@@ -302,6 +302,10 @@ func TestOneRecordedSession(t *testing.T) {
 			eq(t, "stderr", c.line, s.stderr.String())
 			eq(t, "resume file", 1, s.count("resume-file a r-1 FOO env /plugin/2/swarm _restore "+s.dir+"/resume/r-1.restore claude --resume "+c.session+" --model opus"))
 			eq(t, "start", 1, s.count("start a w:1 60000 --resume "+c.session+" --model opus"))
+			eq(t, "report", 1, s.count("report w:1 "+c.session))
+			if line := "export SWARM_RESUME=" + agentenv.Quote(s.dir+"/resume/r-1.argv") + "\n"; !strings.Contains(s.wrapper, line) {
+				t.Errorf("want the launch wrapper to hold %q, the file a later /clear moves, got %q", line, s.wrapper)
+			}
 		})
 	}
 }

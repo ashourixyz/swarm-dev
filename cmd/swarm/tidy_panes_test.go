@@ -3,9 +3,13 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
 
 // tidyState writes a tab record folder with one file per tab, each holding its lines, and returns it.
@@ -32,12 +36,24 @@ func tidyLists(agents string, ids ...string) (string, string) {
 	return `{"result":{"agents":[` + agents + `]}}`, `{"result":{"panes":[` + strings.Join(ps, ",") + `]}}`
 }
 
-// tidyRun runs _tidy-panes <state> <me> with own as the project's panes and the two lists on stdin,
-// as tidy_panes hands them over.
-func tidyRun(t *testing.T, own, state, agents, panes, me string) result {
-	t.Helper()
-	t.Setenv(envOwn, own)
-	return runFixture(t, handoff(), agents+stdinListsSep+panes, "_tidy-panes", state, me)
+// tidyRun runs tidyPanes over environ's frame, with own as the project's panes, herdr's two lists and the
+// pane tidy runs in, as tidy.go runs it. It gives the panes it picked, one per line as tabbed fields, a
+// pane it keeps with keep last, and its error.
+func tidyRun(environ []string, own, state, agents, panes, me string) (string, error) {
+	st, f := store.Files{}, readFrame(environ)
+	ids, _ := ownPanes(envOf(map[string]string{envOwn: own}))
+	picked, err := tidyPanes(st, tidyInput{State: state, Agents: agents, Panes: panes, Me: me, Own: ids,
+		Origin: &tidyOrigin{repo: git.Repo{}, store: st, project: f.project, board: f.board, bases: f.setting(tidyBasesKey),
+			sess: sessions.Sessions{Store: st, Projects: f.claudeProjects}, agentsLog: f.agentsLog, runner: herdr.Runner{}}})
+	var b strings.Builder
+	for _, p := range picked {
+		b.WriteString(p.Pane + "\t" + p.Name + "\t" + p.Reason + "\t" + p.Tab)
+		if p.Keep {
+			b.WriteString("\tkeep")
+		}
+		b.WriteString("\n")
+	}
+	return b.String(), err
 }
 
 // The panes tidy lists, and the ones it must never list. If the -done check moved before herdr's
@@ -59,18 +75,17 @@ func TestTidyPanesLists(t *testing.T) {
 		`{"pane_id":"w:7","name":"tg","agent_status":"done"},`+
 		`{"pane_id":"w:12","name":"tz-done","agent_status":"idle"}`,
 		"w:1", "w:2", "w:3", "w:4", "w:5", "w:6", "w:7", "w:9", "w:10", "w:11", "w:12")
-	got := tidyRun(t, "w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11", state, agents, panes, "w:1")
+	got, err := tidyRun(handoff(), "w:1 w:2 w:3 w:4 w:5 w:6 w:7 w:8 w:9 w:10 w:11", state, agents, panes, "w:1")
 	want := "w:2\ttb\tempty: no agent started\tta\n" +
 		"w:3\ttc-done\tretired\tta\n" +
 		"w:6\ttf-done\tretired\ttb\n"
-	if got.code != 0 || got.stdout != want || got.stderr != "" || len(got.writes) != 0 {
-		t.Errorf("_tidy-panes: code %d, stdout %q, stderr %q, writes %v; want 0, %q, nothing, none",
-			got.code, got.stdout, got.stderr, got.writes, want)
+	if err != nil || got != want {
+		t.Errorf("tidyPanes picked %q, %v; want %q", got, err, want)
 	}
 }
 
 // Lists tidy_panes.py raised on, so tidy closes nothing and dies. If a bad list read as an empty one,
-// or as no agents, the run would exit 0 and list w:2 or nothing, and a row goes red. The lists it
+// or as no agents, the run would list w:2 or nothing, and a row goes red. The lists it
 // read as no entries (an empty object or string under result) list w:2 as empty.
 func TestTidyPanesBadLists(t *testing.T) {
 	state := tidyState(t, map[string]string{"ta": "w:2 tb\n"})
@@ -93,19 +108,17 @@ func TestTidyPanesBadLists(t *testing.T) {
 		{"a pane that is no object", goodAgents, `{"result":{"panes":["w:2"]}}`, "herdr's pane list holds a pane that is no object"},
 		{"a pane_id an object", goodAgents, `{"result":{"panes":[{"pane_id":{}}]}}`, "herdr's pane list holds a pane_id that is a list or an object"},
 	} {
-		got := tidyRun(t, "w:2", state, c.agents, c.panes, "w:1")
-		if prefix := "swarm: _tidy-panes: " + c.why; got.code != 1 || got.stdout != "" ||
-			!strings.HasPrefix(got.stderr, prefix) || strings.Count(got.stderr, "\n") != 1 {
-			t.Errorf("%s: code %d, stdout %q, stderr %q; want 1, nothing, one line starting %q",
-				c.name, got.code, got.stdout, got.stderr, prefix)
+		got, err := tidyRun(handoff(), "w:2", state, c.agents, c.panes, "w:1")
+		if err == nil || got != "" || !strings.HasPrefix(err.Error(), c.why) || strings.Contains(err.Error(), "\n") {
+			t.Errorf("%s: picked %q, %v; want nothing and one line starting %q", c.name, got, err, c.why)
 		}
 	}
 	for _, empty := range []string{`{}`, `""`} {
 		agents := `{"result":{"agents":` + empty + `}}`
 		panes := `{"result":{"panes":[{"pane_id":"w:2"},{"pane_id":7},{"pane_id":null}]}}`
-		got := tidyRun(t, "w:2", state, agents, panes, "w:1")
-		if want := "w:2\ttb\tempty: no agent started\tta\n"; got.code != 0 || got.stdout != want {
-			t.Errorf("agents %s: code %d, stdout %q, stderr %q; want 0 and %q", empty, got.code, got.stdout, got.stderr, want)
+		got, err := tidyRun(handoff(), "w:2", state, agents, panes, "w:1")
+		if want := "w:2\ttb\tempty: no agent started\tta\n"; err != nil || got != want {
+			t.Errorf("agents %s: picked %q, %v; want %q", empty, got, err, want)
 		}
 	}
 }
@@ -119,75 +132,38 @@ func TestTidyPanesAgentName(t *testing.T) {
 	state := tidyState(t, map[string]string{"ta": "w:2 tb-done\n"})
 	for _, c := range []struct {
 		name, status string
-		code         int
-		stdout       string
+		fails        bool
+		want         string
 	}{
-		{"null", `"idle"`, 0, "w:2\ttb-done\tretired\tta\n"},
-		{"0", `"idle"`, 0, "w:2\ttb-done\tretired\tta\n"},
-		{"false", `"idle"`, 0, "w:2\ttb-done\tretired\tta\n"},
-		{"[]", `"idle"`, 0, "w:2\ttb-done\tretired\tta\n"},
-		{"5", `"idle"`, 1, ""},
-		{"true", `"idle"`, 1, ""},
-		{`["x"]`, `"idle"`, 1, ""},
-		{"5", `"working"`, 0, ""},
-		{"5", `"blocked"`, 0, ""},
+		{"null", `"idle"`, false, "w:2\ttb-done\tretired\tta\n"},
+		{"0", `"idle"`, false, "w:2\ttb-done\tretired\tta\n"},
+		{"false", `"idle"`, false, "w:2\ttb-done\tretired\tta\n"},
+		{"[]", `"idle"`, false, "w:2\ttb-done\tretired\tta\n"},
+		{"5", `"idle"`, true, ""},
+		{"true", `"idle"`, true, ""},
+		{`["x"]`, `"idle"`, true, ""},
+		{"5", `"working"`, false, ""},
+		{"5", `"blocked"`, false, ""},
 		// The status as tidy_panes.py's dict lookup took it: a list or an object that is not empty
 		// raised, unless the name read retired first; a number, true or an empty list did not.
-		{`"tb"`, `{"state":"idle"}`, 1, ""},
-		{`"tb"`, `["idle"]`, 1, ""},
-		{`"tb-done"`, `{"state":"idle"}`, 0, "w:2\ttb-done\tretired\tta\n"},
-		{`"tb"`, `7`, 0, ""},
-		{`"tb"`, `true`, 0, ""},
-		{`"tb"`, `[]`, 0, ""},
+		{`"tb"`, `{"state":"idle"}`, true, ""},
+		{`"tb"`, `["idle"]`, true, ""},
+		{`"tb-done"`, `{"state":"idle"}`, false, "w:2\ttb-done\tretired\tta\n"},
+		{`"tb"`, `7`, false, ""},
+		{`"tb"`, `true`, false, ""},
+		{`"tb"`, `[]`, false, ""},
 	} {
 		agents, panes := tidyLists(`{"pane_id":"w:2","name":`+c.name+`,"agent_status":`+c.status+`}`, "w:2")
-		got := tidyRun(t, "w:2", state, agents, panes, "")
-		if got.code != c.code || got.stdout != c.stdout {
-			t.Errorf("name %s, status %s: code %d, stdout %q, stderr %q; want %d and %q",
-				c.name, c.status, got.code, got.stdout, got.stderr, c.code, c.stdout)
-		}
-	}
-}
-
-// If the entry ran with a wrong number of arguments, or with no panes handed over, it must stop in
-// one line rather than guess: dropping either check, or listing a pane in its place, goes red.
-func TestTidyPanesRefusals(t *testing.T) {
-	t.Setenv(envOwn, "w:2")
-	for _, args := range [][]string{{}, {"/s"}, {"/s", "{}", "{}", "w:1"}} {
-		got := runFixture(t, handoff(), "{}\x00{}", append([]string{"_tidy-panes"}, args...)...)
-		// Written out here, not taken from tidy_panes.go, so a change there goes red.
-		want := "swarm: _tidy-panes takes <state> <me>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
-		if got.code != exitUsage || got.stdout != "" || got.stderr != want {
-			t.Errorf("_tidy-panes %q: code %d, stdout %q, stderr %q; want %d, nothing, %q",
-				args, got.code, got.stdout, got.stderr, exitUsage, want)
-		}
-	}
-	state := tidyState(t, map[string]string{"ta": "w:2 tb\n"})
-	agents, panes := tidyLists("", "w:2")
-	if err := os.Unsetenv(envOwn); err != nil {
-		t.Fatal(err)
-	}
-	got := runFixture(t, handoff(), agents+stdinListsSep+panes, "_tidy-panes", state, "w:1")
-	want := "swarm: _tidy-panes: SWARM_OWN is not set, so this project's panes are not known\n"
-	if got.code != 1 || got.stdout != "" || got.stderr != want {
-		t.Errorf("_tidy-panes with no panes handed over: code %d, stdout %q, stderr %q; want 1, nothing, %q",
-			got.code, got.stdout, got.stderr, want)
-	}
-	// A stdin that holds one list, or three, is no pair to read, so tidy closes nothing: if the entry
-	// took the first part as the agents and went on, it would list w:2 and exit 0.
-	t.Setenv(envOwn, "w:2")
-	for _, in := range []string{agents, agents + stdinListsSep + panes + stdinListsSep + panes} {
-		got = runFixture(t, handoff(), in, "_tidy-panes", state, "w:1")
-		if prefix := "swarm: _tidy-panes: stdin held "; got.code != 1 || got.stdout != "" || !strings.HasPrefix(got.stderr, prefix) {
-			t.Errorf("_tidy-panes with stdin %q: code %d, stdout %q, stderr %q; want 1, nothing, a line starting %q",
-				in, got.code, got.stdout, got.stderr, prefix)
+		got, err := tidyRun(handoff(), "w:2", state, agents, panes, "")
+		if (err != nil) != c.fails || got != c.want {
+			t.Errorf("name %s, status %s: picked %q, %v; want %q, failing %v", c.name, c.status, got, err, c.want, c.fails)
 		}
 	}
 }
 
 // tidyWorld is a project at <root>/proj whose origin board, as the clone last fetched it, holds story
 // on-board alone; agents.tsv and the session logs under <root>/claude/projects; and the frame
-// bin/swarm.sh hands _tidy-panes for it. git reads no config of the user's.
+// bin/swarm.sh hands over for it. git reads no config of the user's.
 type tidyWorld struct {
 	root, proj, projects, agentsLog string
 	frame                           []string
@@ -261,7 +237,7 @@ func (w tidyWorld) tidySessionLog(t *testing.T, sid, command, out string) {
 // which has only a watch: it closes. w:8's merge writes to a file no process holds, which the real
 // runner reads as ended: it closes. If the guard went, w:3, w:4 and w:5 would close; if a missing log
 // read as between turns, w:5 would; if herdr's session stopped winning over agents.tsv's, w:7 would be
-// kept; if the entry passed no working runner, w:8 would be kept. Each turns the output red.
+// kept; if tidyPanes used no working runner, w:8 would be kept. Each turns the output red.
 func TestTidyPanesLiveTasks(t *testing.T) {
 	w := tidyBoardWorld(t)
 	ended := filepath.Join(w.root, "tasks", "b-s8.output")
@@ -303,8 +279,7 @@ func TestTidyPanesLiveTasks(t *testing.T) {
 		agent("w:6", "on-board", "done", "on-board", ""), agent("w:7", "review-switched", "idle", "switched", "s7h"),
 		agent("w:8", "review-ended", "done", "ended", ""),
 	}, ","), "w:2", "w:3", "w:4", "w:5", "w:6", "w:7", "w:8")
-	t.Setenv(envOwn, "w:2 w:3 w:4 w:5 w:6 w:7 w:8")
-	got := runFixture(t, w.frame, agents+stdinListsSep+panes, "_tidy-panes", state, "w:1")
+	got, err := tidyRun(w.frame, "w:2 w:3 w:4 w:5 w:6 w:7 w:8", state, agents, panes, "w:1")
 	left := "done; its story left the board"
 	want := "w:2\twatcher\t" + left + "\tepic-a\n" +
 		"w:3\treview-merger\t" + left + ", but a background swarm.sh merge of its still runs\tepic-a\tkeep\n" +
@@ -312,8 +287,7 @@ func TestTidyPanesLiveTasks(t *testing.T) {
 		"w:5\tnolog\t" + left + ", but no session log of its could be read, so whether a background task of its still runs is unknown\tepic-a\tkeep\n" +
 		"w:7\treview-switched\t" + left + "\tepic-a\n" +
 		"w:8\treview-ended\t" + left + "\tepic-a\n"
-	if got.code != 0 || got.stdout != want || got.stderr != "" || len(got.writes) != 0 {
-		t.Errorf("_tidy-panes: code %d, stdout\n%s\nstderr %q, writes %v; want 0, stdout\n%s\nno stderr, no writes",
-			got.code, got.stdout, got.stderr, got.writes, want)
+	if err != nil || got != want {
+		t.Errorf("tidyPanes picked\n%s\n%v; want\n%s", got, err, want)
 	}
 }

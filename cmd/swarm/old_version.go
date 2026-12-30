@@ -15,7 +15,7 @@ const oldVersionArgs = 5
 const oldVersionIndent = "  "
 
 func init() {
-	// status runs it in process (status_arms.go), and its fixtures run the entry.
+	// status runs it in process (status_arms.go); the entry stays for a session of a version whose bash ran it.
 	register("_old-version", entry{needsFrame: true, run: oldVersion})
 }
 

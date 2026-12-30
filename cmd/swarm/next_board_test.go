@@ -7,6 +7,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
+	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
 // nextBoardPast is a report's deadline more than nextLiveGrace ago.
@@ -21,8 +23,9 @@ const nextBoardPast = "1.000"
 
 // If the step's read loses main_red's sha or ci_data's cleaning of its checks, keeps a red a main-green
 // cleared, drops a no-agent: line, reads one where an agent works, or says it checked with no herdr list,
-// this goes red. So it does when next's front read asks herdr for its list, or a second read of the red
-// base reads the board again.
+// this goes red. So it does when next's front read asks herdr for its list, a second read of the red base
+// reads the board again, a step on a recorded red base asks gh, or a step past a stopped conductor writes a
+// pane record or logs an incident, which are status's and wait's to write.
 func TestNextBoardStep(t *testing.T) {
 	var errs bytes.Buffer
 	fx, _, _, w := nextAgentsWire(t, "120", &errs)
@@ -41,6 +44,7 @@ func TestNextBoardStep(t *testing.T) {
 	nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-10-01\tcode\t"+slug+"\tclaude\tsonnet\thigh\ts-"+slug+"\n")
 	gone := "no-agent: " + slug + ", exit: swarm.sh restart " + slug + ", or swarm.sh hold " + slug + " <reason>"
 
+	closeTestWrite(t, fx.root+"/bin/gh", "#!/bin/sh\necho \"$*\" >> \"$NEXT_ARMS_ROOT/gh.log\"\nexit 1\n")
 	want := nextBoardRed{Sha: sha, Checks: "test (failure) https://ci/1"}
 	if red := w.redMain(); red == nil || *red != want {
 		t.Errorf("the red base %+v; want %+v", red, want)
@@ -50,6 +54,13 @@ func TestNextBoardStep(t *testing.T) {
 	}
 	if lines, ok := w.noAgent(); !ok || !slices.Contains(lines, gone) {
 		t.Errorf("a builder gone: %q, checked %v; want %q", lines, ok, gone)
+	}
+
+	if res, err := next.Step(w.stepDeps()); err != nil || len(res.Lines) == 0 || res.Lines[0] != "fix-main fix-main-abc1234" {
+		t.Errorf("the step on a red base %q, %v; want its fix-main", res.Lines, err)
+	}
+	if calls, err := os.ReadFile(fx.root + "/gh.log"); err == nil {
+		t.Errorf("the step on a recorded red base ran gh %q; want no call", calls)
 	}
 
 	nextArmsEvent(t, fx, "main-green", sha, "o/svc main "+sha)
@@ -65,6 +76,15 @@ func TestNextBoardStep(t *testing.T) {
 	}
 	if lines, ok := again.noAgent(); !ok || slices.Contains(lines, gone) || !again.noAgentRead {
 		t.Errorf("the builder listed: %q, checked %v; want no line for it", lines, ok)
+	}
+	if res, err := next.Step(again.stepDeps()); err != nil || len(res.Lines) < 2 || !strings.HasPrefix(res.Lines[1], "stuck: the conductor conduct-e1 stopped on an API error") {
+		t.Errorf("the step with a stopped conductor %q, %v; want its wait, stuck", res.Lines, err)
+	}
+	if _, err := os.Stat(fx.proj + "/.swarm/panes"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf(".swarm/panes: %v; want none, as next only reads", err)
+	}
+	if events, err := os.ReadFile(fx.proj + "/.swarm/events.tsv"); err != nil || strings.Contains(string(events), "\tincident\t") {
+		t.Errorf("events.tsv %q, %v; want no incident", events, err)
 	}
 	again.noAgentRead, again.listOK = false, false
 	if lines, ok := again.noAgent(); ok || len(lines) != 0 {

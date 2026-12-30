@@ -2,8 +2,8 @@
 # test_shard_test.sh — scripts/test.sh's SHARD=i/N split, as CI's test-shard jobs run it: ci.yml's shard
 # list is 1 to N, each once, and for N = 1, 3, 4 and CI's N over the real tests/*_test.sh list, every
 # file lands in exactly one shard. With make's SLOW and SERIAL and CI's N, each of those files has a
-# shard of its own and comes first in it, and SLOW names the files that timed out the merge queue or local runs
-# when they shared a shard (flow_test_runs_test, board_pr_test).
+# shard of its own and comes first in it, and SLOW names the file that timed out the merge queue when it shared
+# a shard (flow_test_runs_test).
 # The order does not hang on the order of
 # the arguments. A shard says how many files it kept, one that keeps none fails, a SHARD that is not i/N
 # with 1 <= i <= N is refused, and a test does not see SHARD.
@@ -31,13 +31,12 @@ check "ci.yml's shard list is 1 to N, each once" "${list// /}" "$(seq 1 "${ci_n}
 vars="$(printf 'show:\n\t@echo "$(SLOW)|$(SERIAL)"\n' | make -s -C "${REPO}" -f Makefile -f - show)"
 slow="${vars%%|*}" serial="${vars#*|}"
 check "make has SLOW and SERIAL files" "$([[ -n "${slow}" && -n "${serial}" ]] && echo yes)" yes
-# The merge queue or a local run timed these out at the plain 600 s limit while they shared a shard; SLOW
-# gives each a shard of its own and three times the limit. If one leaves SLOW, this goes red before the
-# queue starts dropping PRs again.
-for f in tests/flow_test_runs_test.sh tests/board_pr_test.sh; do
-  check "SLOW names ${f}, so it has a shard of its own and three times the file timeout" \
-    "$([[ " ${slow} " == *" ${f} "* ]] && echo yes)" yes
-done
+# The merge queue timed this one out at the plain 600 s limit while it shared a shard; SLOW gives it a
+# shard of its own and three times the limit. If it leaves SLOW, this goes red before the queue starts
+# dropping PRs again.
+f=tests/flow_test_runs_test.sh
+check "SLOW names ${f}, so it has a shard of its own and three times the file timeout" \
+  "$([[ " ${slow} " == *" ${f} "* ]] && echo yes)" yes
 
 cd "${REPO}" || exit 1
 files=(tests/*_test.sh)

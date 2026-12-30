@@ -183,7 +183,7 @@ func (s mergeAfterSteps) ReleaseUpgrade(args []string) {
 		code, updateConfigDir(), market, releaseUpgradeName(id), version)
 }
 
-// Nudge is pull_forward's tell to story <slug>'s builder: answer is `_pull-forward`'s whole print, its
+// Nudge is pull_forward's tell to story <slug>'s builder: answer is pullForwardPrint's whole text, its
 // `tell: <why>` line and then the message, which goes to `swarm.sh tell <slug> nudge` (a swarm.sh of its
 // own, as bash ran it: main logs its tell:nudge line) within wait seconds (at least 1, as within floors
 // them), stdin /dev/null and its stderr with its stdout. It gives tell's exit code (bridgeCutExit when wait cut it, as within's) and the last

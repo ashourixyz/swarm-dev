@@ -172,7 +172,7 @@ func (w *codexReviewWire) fm(file, key string) []byte {
 	return v
 }
 
-// declines is the findings log's bytes, as _declines read it: nil for a log that is missing, and for one
+// declines is the findings log's bytes, for review.Declines: nil for a log that is missing, and for one
 // it cannot read, after its line on stderr, so the prompt goes out with no list.
 func (w *codexReviewWire) declines() []byte {
 	c := w.c

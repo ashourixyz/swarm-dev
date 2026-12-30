@@ -41,10 +41,16 @@ type result struct {
 // runFixture runs args through the real table with environ as the frame and stdin as its input.
 func runFixture(t *testing.T, environ []string, stdin string, args ...string) result {
 	t.Helper()
+	return runFunc(t, environ, stdin, func(c *call) int { return run(entries, args, c) })
+}
+
+// runFunc runs fn, which the binary runs in process, on args with environ as the frame and stdin as its input.
+func runFunc(t *testing.T, environ []string, stdin string, fn func(*call) int, args ...string) result {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
 	st := &recordingStore{}
-	c := &call{stdin: strings.NewReader(stdin), stdout: &stdout, stderr: &stderr, frame: readFrame(environ), store: st, kept: &frameKept{}}
-	code := run(entries, args, c)
+	c := &call{args: args, stdin: strings.NewReader(stdin), stdout: &stdout, stderr: &stderr, frame: readFrame(environ), store: st, kept: &frameKept{}}
+	code := fn(c)
 	return result{code: code, stdout: stdout.String(), stderr: stderr.String(), writes: st.paths, die: c.kept.die, fields: c.kept.fields}
 }
 

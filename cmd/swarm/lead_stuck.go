@@ -220,8 +220,8 @@ func leadStuckIdle(c *call, agents *leadStuckList, claude *leadStuckClaude, name
 	return false, nil
 }
 
-// leadStuckSession is `session_state <name> <claude>` over the poll's one claude read, as the
-// _session-state entry prints it (session_state.go): the session's state, with ": <waitingFor>" after
+// leadStuckSession is `session_state <name> <claude>` over the poll's one claude read, as
+// bash's session_state printed it: the session's state, with ": <waitingFor>" after
 // it when that is not empty, or herdr when no session is recorded for name. A claude read that failed
 // is "", which SessionState reads as a failed read.
 func leadStuckSession(c *call, name, claude string) string {

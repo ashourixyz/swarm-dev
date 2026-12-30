@@ -58,7 +58,7 @@ var storySlug = regexp.MustCompile(`^[a-z0-9-]+$`)
 // StoryDeps is what Story reads. FM reads the board (its Board and ProjectDir are bash's BOARD and
 // PROJECT_DIR), and its Store reads events.tsv for the lead's holds. ReposDir is the repos_dir setting,
 // Kinds the frame's AGENT_KINDS, EventsLog EVENTS_LOG as the hold's die names it, and HoldExit the exit
-// `_hold --why` gives for a log it cannot read, which that die names too. Stderr takes what bash's
+// a hold gives for a log it cannot read, which that die names too. Stderr takes what bash's
 // nested reads said on stderr.
 type StoryDeps struct {
 	FM        frontmatter.Reader
@@ -119,7 +119,7 @@ func Story(d StoryDeps, slug string) (StoryBuild, error) {
 }
 
 // leadHold is `under_lead_hold <slug> step-up`'s refusal: the lead's hold on slug, or a log that cannot
-// be read (a missing one holds none, as _hold --why reads it).
+// be read (a missing one holds none).
 func (d StoryDeps) leadHold(slug string) error {
 	data, err := d.FM.Store.ReadFile(d.FM.ProjectDir + "/" + events.LogFile)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

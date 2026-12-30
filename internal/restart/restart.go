@@ -60,7 +60,7 @@ var restartSlug = regexp.MustCompile(`^[a-z0-9-]+$`)
 
 // Deps is what Restart and Check read and run. FM reads the board (its Board and ProjectDir are BOARD and
 // PROJECT_DIR), and its Store every other file. Kinds is AGENT_KINDS and NameMax AGENT_NAME_MAX;
-// EventsLog is EVENTS_LOG as the hold's die names it, HoldExit the exit `_hold --why` gives for holds it
+// EventsLog is EVENTS_LOG as the hold's die names it, HoldExit the exit a hold gives for holds it
 // cannot read; AgentsLog, ResumeDir and LeadManual are AGENTS_LOG, RESUME_DIR and LEAD_MANUAL. Wait is
 // ReadWait's text, which the lines name, and Bound within's reading of it, which bounds List and PRs.
 // Stderr takes what bash's nested front-matter reads said on stderr.
@@ -209,7 +209,7 @@ func (d Deps) story(slug, f string) error {
 }
 
 // leadHold is `under_lead_hold <slug> restart`'s refusal: the lead's hold on slug, or holds that cannot be
-// read (a missing log holds none, as _hold --why reads it), which dies as under_lead_hold dies.
+// read (a missing log holds none), which dies as under_lead_hold dies.
 func (d Deps) leadHold(slug string) error {
 	data, err := d.FM.Store.ReadFile(d.FM.ProjectDir + "/" + events.LogFile)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

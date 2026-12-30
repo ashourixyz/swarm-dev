@@ -27,7 +27,7 @@ var linesQuiet = []string{"held", "escalated", "kept", "merge", "idle"}
 const (
 	linesSeen         = "/seen"          // the queue at the last read (LEAD_SEEN)
 	linesTmp          = ".tmp"           // seen is written here first, then renamed over it
-	linesUsagePending = "/usage-pending" // the usage estimate's time, which _usage-estimate writes
+	linesUsagePending = "/usage-pending" // the usage estimate's time, which usage.Warn writes
 	linesUsageWarned  = "/usage-warned"  // the time of the estimate the last usage: line printed
 )
 

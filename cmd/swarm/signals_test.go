@@ -87,7 +87,7 @@ func signalsFixtureRun(c *call) int {
 		return signalsLeadFixture(in, say, c.args[0])
 	case "upgrade":
 		return signalsUpgradeFixture(in, say)
-	case "frame-tree", "frame-released", "frame-own", "frame-hold", "frame-ignore", "frame-ignoring", "frame-merge", "frame-conduct", "frame-conduct-tree", "frame-stop-tree", "frame-stop-wait", "frame-stop-armed", "frame-stop-ignoring", "frame-merge-call", "frame-late":
+	case "frame-tree", "frame-released", "frame-own", "frame-hold", "frame-ignore", "frame-ignoring", "frame-merge", "frame-conduct", "frame-conduct-tree", "frame-stop-tree", "frame-stop-wait", "frame-stop-armed", "frame-stop-ignoring", "frame-merge-call", "frame-late", "frame-urg":
 		return frameStopFixture(in, say, c.args[0])
 	}
 	if len(c.args) == 4 && c.args[0] == "upgrade-start" {
@@ -710,6 +710,9 @@ func frameStopFixture(in *bufio.Scanner, say func(string), mode string) int {
 		}
 	case "frame-own":
 		run = func() int { return frameStopOwnRun(in, say) }
+	case "frame-urg":
+		ignoreStops(func() {}) // leaves all three ignored, as the story says, so none is left to catch
+		run = func() int { say("running"); in.Scan(); return frameStopUrgCode }
 	case "frame-hold":
 		run = func() int { holdStops(write); return idle() }
 	case "frame-ignore":
@@ -1074,6 +1077,22 @@ func TestFrameStopHandsOnASignalFromBeforeTheCatch(t *testing.T) {
 	c.done(childWait)
 	if st := c.ends(); st.ExitCode() != frameStopOwnCode {
 		t.Errorf("the child ended %s, want exit %d", c.state(), frameStopOwnCode)
+	}
+}
+
+// frameStopUrgCode is the exit code frame-urg's run ends with, which no signal gives.
+const frameStopUrgCode = 7
+
+// If frameStop catches every signal when TERM, HUP and INT are all ignored in the process, as Notify does with none
+// listed, Go's own SIGURG ends the run as a stop (exit 144), and this goes red.
+func TestFrameStopWithNoSignalLeft(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "frame-urg", "")
+	c.expect("running")
+	c.survive(syscall.SIGURG)
+	c.next()
+	if st := c.ends(); st.ExitCode() != frameStopUrgCode {
+		t.Errorf("the child ended %s, want exit %d", c.state(), frameStopUrgCode)
 	}
 }
 

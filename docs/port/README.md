@@ -50,10 +50,11 @@ swarm-names.tsv lists only the names the code mentions.
 
 `bin/swarm.sh` finds the swarm binary and execs it, and holds no command of its own.
 It sources only `bin/binary.sh`.
-`version` and `update` come first, as each must say something in a copy that has no binary yet.
-For any other command, `binary_ensure` first fetches an installed copy's binary when it has none, and `binary_exe` then gives the file to run.
+`binary_ensure` first fetches an installed copy's binary when it has none, and `binary_exe` then gives the file to run.
 With no binary the call prints why and exits 1, or 2 for `wait-pr` and `dropped-lines`, whose exit 1 is an answer.
-It unsets every `SWARMDEV_` name a caller left but `SWARMDEV_BIN` and `SWARMDEV_REPORT_BUDGET`, so a `swarm.sh` the binary runs never takes its parent's frame.
+`version` and `update` must say something in a copy that has no binary yet, so with none both exit 0: `version` prints its version line before the fetch, and `update` prints the commands to run by hand.
+Both run the binary with no frame.
+For any other command, it unsets every `SWARMDEV_` name a caller left but `SWARMDEV_BIN` and `SWARMDEV_REPORT_BUDGET`, so a `swarm.sh` the binary runs never takes its parent's frame.
 Then it sets `SWARMDEV_HOME` to its own root and `SWARMDEV_DISPATCHED` to 1.
 The binary logs a command that has `SWARMDEV_DISPATCHED` in `.swarm/events.tsv`, unless it is read-only (`mainLogged` in `cmd/swarm/main.go`).
 For `merge` it also sets what the release upgrade needs: the plugin's ID, its marketplace, whether the copy is in the plugin cache (`plugin_id` reads all three from the root's path), and whether stdin and stderr are terminals.
@@ -74,16 +75,14 @@ With no go on PATH it stops in one line, and a failed build stops with Go's erro
 `binary_find` itself never builds, so a hook that sources `bin/binary.sh` and calls it starts no build.
 `hooks/agent-state.sh` is sh, so it cannot source that bash file: it carries `binary_find`'s rule written in sh, and a change to the rule changes both.
 With no binary there, or one that prints no `end` line, the hook reports nothing.
-tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree, and tests/binary_dispatch_test.sh the rest of the wrapper.
+The Go tests in `internal/starter` run the real `bin/swarm.sh` and `bin/binary.sh`: the build in a source tree, and the rest of the wrapper.
 In a project, a name the binary has no entry for, and no name, print the usage (`cmd/swarm/usage.txt`) and exit 2.
 Outside one, every name but `version` and `update` is refused with `not in a swarm project` and the exit codes above.
 The binary's `_commands` entry prints every name in its table but the fixtures'.
 tests/swarm_commands.sh reads the command names from it for the bash tests, and the Go tests read the table itself.
 A Go report section has a marker: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
 flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
-The binary's `_flow-sections` entry runs the same runner alone, for the fixtures.
-retro's runner is `retro`'s own call of `sections.Run`, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
-The `_section` entry runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the body fixtures use.
+retro's runner is `retro`'s own call of `sections.Run`, which runs each section that has a marker under `bin/sections/retro/` inside its own process.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `internal/sections` fails a section with no marker, and a marker with no section.
 
@@ -114,7 +113,7 @@ None is left, since `bin/lib` is deleted; each was ported this way.
 `_require-trusted` set the pattern: it replaced the Python helper that bash's `require_trusted` ran.
 An inline Python site ports the same way: `_non-fix-cache` replaced the one in bash's `non_fix_cache`, before the patch gate itself moved to Go.
 The entry's name is `_` and the helper's file name with each `_` as `-`.
-A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes, and an empty file `tests/readonly/_<name>`.
+A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes.
 The entry takes the helper's arguments, and keeps the helper's exit codes and die texts.
 The rule goes in a rules package under `internal/`, named for what it decides.
 When the Go would take the port past the 300-line cap, that package lands first, in a PR of its own with no caller.

@@ -85,7 +85,8 @@ type boardWant struct {
 // Buildable and Full on one Warner, failing when an answer or the warning is not the Python's. If
 // Buildable lets a draft epic's or an unlisted kind's story through, Story misses a story a merge
 // deleted, Recorded reads history for a short name with no added s or keeps README, Full maps a cut
-// two records share, or the warning prints twice, a case goes red.
+// two records share, or the warning prints twice, a case goes red. boardExact is the one case no
+// Python recorded.
 func TestBoard(t *testing.T) {
 	raw, err := os.ReadFile(boardCases)
 	if err != nil {
@@ -98,7 +99,7 @@ func TestBoard(t *testing.T) {
 	for k, v := range boardGitPins {
 		t.Setenv(k, v)
 	}
-	for _, c := range file.Cases {
+	for _, c := range append(file.Cases, boardExact) {
 		t.Run(c.Name, func(t *testing.T) {
 			root, err := filepath.EvalSymlinks(t.TempDir())
 			if err != nil {
@@ -117,6 +118,40 @@ func TestBoard(t *testing.T) {
 			}
 		})
 	}
+}
+
+// boardExactSlug is a slug of exactly 32 characters, so its own name is also herdr's cut of boardExactLong.
+const (
+	boardExactSlug = "a-merged-story-with-32-character"
+	boardExactLong = boardExactSlug + "-and-more"
+)
+
+// boardExact is a merged story of boardExactSlug, built with no session log, beside boardExactLong on
+// the board. Each full name stays its own: if Full gave the cut to the longer slug, the merged story's
+// build would count as the longer one's. The build may still be either's, so Under names both for a
+// clash: if it left one out, a story touching only that one's files would not wait.
+var boardExact = boardCase{
+	Name: "a slug of exactly 32 characters beside a longer one that starts with it",
+	Steps: []boardStep{
+		{Git: []string{"init", "-q", "-b", "main"}},
+		{Write: "repo/stories/" + boardExactSlug + ".md", Text: "---\nstatus: review\n---\n"},
+		{Write: "repo/stories/" + boardExactLong + ".md", Text: "---\nstatus: ready\n---\n"},
+		{Git: []string{"add", "-A"}},
+		{Git: []string{"commit", "-qm", "add"}, Date: "2026-01-01T12:00:00+0000"},
+		{Git: []string{"rm", "-q", "stories/" + boardExactSlug + ".md"}},
+		{Git: []string{"commit", "-qm", "merge it"}, Date: "2026-01-02T12:00:00+0000"},
+	},
+	Rows:    []BoardRow{{Slug: boardExactSlug}},
+	Stories: []string{boardExactLong},
+	Full:    []string{boardExactSlug, boardExactLong},
+	Want: boardWant{
+		Ref:       new("HEAD"),
+		Stories:   []map[string]string{{"status": "ready"}},
+		Buildable: []bool{true},
+		Names:     []string{boardExactSlug, boardExactLong},
+		Under:     map[string][]string{boardExactSlug: {boardExactSlug, boardExactLong}},
+		Full:      []string{boardExactSlug, boardExactLong},
+	},
 }
 
 // boardOver is the Board for a fixture under root, its warnings written to out.

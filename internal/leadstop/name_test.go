@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// namesFile holds, for each slug of tests/lead_stop_test.sh's name drift check (and the empty one),
-// the name hooks/lead-stop.sh's name() gave it, recorded by running that function once.
+// namesFile holds, for each of its slugs (one is empty), the name hooks/lead-stop.sh's name() gave it,
+// recorded by running that function once.
 const namesFile = "testdata/started/names.tsv"
 
 // recordedCut is a cut that answers from namesFile's records: the cut agentnames.Cut must give, which
