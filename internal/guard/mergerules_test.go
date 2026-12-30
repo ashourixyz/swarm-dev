@@ -14,7 +14,7 @@ import (
 // mergeRulesCase is one case of testdata/mergerules.json: a call's code and check's outcome as
 // hooks/merge-guard.sh's Python gave it, "passes", "blocked: <form>" or "raises: <class>". The PR that
 // added the file carries the script that records it; a case name says the rule it holds, or names the
-// case of tests/merge_guard_test.sh it is.
+// case of the hook's old shell test it is.
 type mergeRulesCase struct {
 	Name string `json:"name"`
 	Code string `json:"code"`
