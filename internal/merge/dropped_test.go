@@ -12,10 +12,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The dropped-lines check on real repos, each built as tests/dropped_lines_test.sh builds the same
-// shape, with the lines and exit code that file expects of the Python.
+// The dropped-lines check on real repos, with the lines and exit code the Python gave on each shape.
+// cmd/swarm's TestMovedMergeBaseDroppedLines holds more shapes through the entry.
 
-// droppedBase0 is the shell test's BASE0: f's lines on main before a case changes them.
+// droppedBase0 is f's lines on main before a case changes them.
 var droppedBase0 = []string{"one", "two", "three", "four", "five", "six", "seven", "eight", "-- nine", "ten", "=======", "}", "eleven"}
 
 // droppedStory is the PR's own story file in the --own cases.
