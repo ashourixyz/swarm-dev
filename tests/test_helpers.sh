@@ -31,7 +31,7 @@ export SWARM_SLEEP_SCALE="${SWARM_SLEEP_SCALE:-0.01}"
 # tidy) against its stubs; a test of the drive's call turns it on (tests/wait_lead_drive_test.sh).
 export SWARM_LEAD_DRIVE=off
 # next's report cache is off, so each next reads its gh stub afresh, as a test whose stub changes
-# between runs needs; a test of the cache turns it on (tests/next_reads_parallel_test.sh).
+# between runs needs; a test of the cache turns it on (cmd/swarm/moved_watch_next_test.go).
 export SWARM_REPORT_CACHE_SECONDS=0
 # The GitHub budget check of flow, outcomes, dataset, optimise and retro is off
 # (cmd/swarm/report_budget.go), so no test makes the rate_limit call against its gh stub or meets a

@@ -395,7 +395,7 @@ fx_next_step_wait_between_herdr() {
 # HERDR_ENV unset, the board's own folder excluded), starts no program, and fails every other call. The
 # head makes that read in process and calls no swarm.sh. The real reads keep
 # their own cover: their output in the fx_next_step_* fixtures above, and their deadline in
-# tests/next_time_limit_test.sh. The board is fx_next_step_story's: a ready one-off a.
+# cmd/swarm/moved_watch_next_test.go. The board is fx_next_step_story's: a ready one-off a.
 
 # nxf_bin — the tree's binary, as its swarm.sh finds it under diff_run.sh, which passes make test's
 # SWARMDEV_BIN on only for a tree with no .git: that one, else the one binary_path builds from the

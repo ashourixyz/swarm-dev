@@ -20,7 +20,7 @@ hooks:
 # sleep_scale's own make test runs against a 5 s bound.
 TESTS ?= tests/*_test.sh
 SERIAL ?= tests/wait_stall_test.sh tests/review_agent_test.sh tests/sleep_scale_test.sh
-# SLOW: the files that start first, each on a CI shard of its own: queue, merge_test, three files
+# SLOW: the files that start first, each on a CI shard of its own: merge_test, three files
 # split from merge_test's cases (merge_rules, merge_rules_own_release, merge_queue; all on
 # tests/merge_fixture.sh), and diff_run_test, which checks the differential run on two trees.
 # CI's SHARD=i/N split gives each SLOW and SERIAL file a shard of its own, so ci.yml's shard count is
@@ -33,11 +33,9 @@ SERIAL ?= tests/wait_stall_test.sh tests/review_agent_test.sh tests/sleep_scale_
 # plain limit (TIMEOUT at 600 s) more than any other file outside SLOW.
 # diff_run_test and nopy_test then hit three times the limit too, so each is split: its first part stays
 # here, and the others (tests/<name>_part<k>_test.sh) run an equal share of its fixtures each, inside the plain limit.
-# watch_cache_test joined when it set CI's floor: about 380 s, started after its shard's SLOW file, so
-# that shard ran about 520 s where the next slowest ran about 410 s.
 SLOW ?= tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh \
-  tests/merge_queue_test.sh tests/queue_test.sh tests/diff_run_test.sh tests/flow_test_runs_test.sh \
-  tests/epic_briefs_test.sh tests/board_pr_test.sh tests/nopy_test.sh tests/watch_cache_test.sh
+  tests/merge_queue_test.sh tests/diff_run_test.sh tests/flow_test_runs_test.sh \
+  tests/epic_briefs_test.sh tests/board_pr_test.sh tests/nopy_test.sh
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 export SWARM_SLEEP_SCALE ?= 0.01
 # The recipe's shell execs the runner, so make's own child is scripts/test.sh and the TERM make passes
