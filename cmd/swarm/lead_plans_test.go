@@ -3,9 +3,9 @@ package main
 // These tests check the wiring of leadPlansStops and leadPlansPlans: the stop grace read from the
 // environment, story_conductor read for every note at once and label_record, the herdr list on stdin (an
 // empty stdin is a poll with no list), prs_held for costs_tag, and that a failed story_conductor read
-// fails the run with no line. The rules themselves are internal/prqueue's, whose tests replay
-// what bash printed; tests/plan_lines_test.sh, tests/review_handoff_gaps_test.sh and
-// tests/events_tail_lead_test.sh drive them through wait --lead.
+// fails the entry with no line. The rules themselves are internal/prqueue's, whose tests replay
+// what bash printed; tests/plan_lines_test.sh and tests/events_tail_lead_test.sh drive the entries
+// through wait --lead.
 
 import (
 	"errors"

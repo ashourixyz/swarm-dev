@@ -580,22 +580,28 @@ func TestGreenLine(t *testing.T) {
 }
 
 // linesTailRows are the rows added to the v0.29.1 events.tsv sample: zzlqa's and zzlqb's builders
-// started and their review agents did not, and zzlqb then got a findings tell.
+// started and their review agents did not, and zzlqb then got a findings tell. zzlqc's review agent did
+// start, logged a dropped-lines finding, told its builder and went.
 const linesTailRows = "2026-10-29T02:00:01Z\tstory\tzzlqa\twa:pa\tok\n" +
 	"2026-10-29T02:00:02Z\treview-agent\tzzlqa\twa:pa\treview-agent: review-zzlqa did not start\n" +
 	"2026-10-29T02:00:03Z\tstory\tzzlqb\twa:pa\tok\n" +
 	"2026-10-29T02:00:04Z\treview-agent\tzzlqb\twa:pa\treview-agent: review-zzlqb did not start\n" +
-	"2026-10-29T02:00:05Z\ttell:findings\tzzlqb\twa:pa\tok\n"
+	"2026-10-29T02:00:05Z\ttell:findings\tzzlqb\twa:pa\tok\n" +
+	"2026-10-29T02:00:06Z\tstory\tzzlqc\twa:pa\tok\n" +
+	"2026-10-29T02:00:07Z\treview-agent\tzzlqc\twa:pa\tok\n" +
+	"2026-10-29T02:00:08Z\tlog-finding\tdropped-lines https://github.com/o/r/pull/42\twa:pa\tok\n" +
+	"2026-10-29T02:00:09Z\ttell:findings\tzzlqc\twa:pa\tok\n"
 
 // linesTailWant is Lines' answer over them: a no-agent: line for zzcl and zzep, which the sample
-// started and closed, a no-review: line for zzlqa, and none for zzlqb, whose findings tell means a
-// round is under way.
+// started and closed, a no-review: line for zzlqa, and none for zzlqb and zzlqc, whose findings tells
+// mean a round is under way.
 const linesTailWant = "no-agent: zzcl, exit: stub exit for zzcl\n" +
 	"no-agent: zzep, exit: stub exit for zzep\n" +
 	"no-review: zzlqa https://github.com/o/r/pull/40, exit: swarm.sh review-agent zzlqa https://github.com/o/r/pull/40" + linesFallback
 
 // If Events or ReviewEvents reads the outcome with its key=value tail, so zzlqb's ok tell no longer
-// counts, this goes red: the lines must be the same plain and tailed.
+// counts, this goes red: the lines must be the same plain and tailed. So does a findings tell that counts
+// after a failed review start alone, which would give zzlqc a line.
 func TestLinesTails(t *testing.T) {
 	data, err := os.ReadFile("../../tests/fixtures/events/v0.29.1-sample.tsv")
 	if err != nil {
@@ -611,8 +617,12 @@ func TestLinesTails(t *testing.T) {
 			"board/stories/zzep.md":  "---\nstatus: ready\nkind: code\n---\n",
 			"board/stories/zzlqa.md": "---\nstatus: ready\nkind: code\nprs: [" + pr + "40]\n---\n",
 			"board/stories/zzlqb.md": "---\nstatus: ready\nkind: code\nprs: [" + pr + "41]\n---\n",
+			"board/stories/zzlqc.md": "---\nstatus: ready\nkind: code\nprs: [" + pr + "42]\n---\n",
+			// The head zzlqc's review started on, with no findings file: no pass of it.
+			".swarm/reviews/zzlqc.head": strings.Repeat("c", 40) + "\n",
 			"agents.json": `{"result":{"agents":[{"name":"zzlqa","agent_status":"working","pane_id":"w1:p1"},` +
-				`{"name":"zzlqb","agent_status":"working","pane_id":"w1:p2"}]}}`,
+				`{"name":"zzlqb","agent_status":"working","pane_id":"w1:p2"},` +
+				`{"name":"zzlqc","agent_status":"idle","pane_id":"w1:p3"}]}}`,
 		}
 		for p, body := range files {
 			full := filepath.Join(root, p)
@@ -623,8 +633,8 @@ func TestLinesTails(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		f := &linesFake{root: root, stub: []string{"pane w1:p1", "pane w1:p2", "built zzcl 1", "built zzep 1",
-			"reviewpr zzlqa " + pr + "40", "reviewpr zzlqb " + pr + "41"}}
+		f := &linesFake{root: root, stub: []string{"pane w1:p1", "pane w1:p2", "pane w1:p3", "built zzcl 1", "built zzep 1",
+			"reviewpr zzlqa " + pr + "40", "reviewpr zzlqb " + pr + "41", "reviewpr zzlqc " + pr + "42"}}
 		res, err := Lines(f.deps(t, starts, kinds), false)
 		if err != nil {
 			t.Fatal(err)
