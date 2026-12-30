@@ -132,6 +132,46 @@ func TestRunKillsGhAtTheDeadline(t *testing.T) {
 	check(t, got, want{exit: -1, cutShort: true})
 }
 
+// If a Host with Group killed gh alone at the deadline, what gh started (the shim's real gh) would run on past
+// its caller's bound: this goes red. A run cut before the stub has said its pids is made again with more time.
+func TestRunKillsGhsGroupAtTheDeadline(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "pids")
+	stub(t, "sleep "+sleepSeconds+" & echo $$ $! > '"+pidFile+".new'; mv '"+pidFile+".new' '"+pidFile+"'; wait")
+	var pids []string
+	for bound := ctxEnds; pids == nil && bound < startBound; bound *= 2 {
+		ctx, cancel := context.WithTimeout(context.Background(), bound)
+		start := time.Now()
+		got := Host{Group: true}.Run(ctx)
+		cancel()
+		if took := time.Since(start); took > bound+killBound {
+			t.Errorf("Run took %s for a gh that waits %s s on its child, past a %s deadline", took, sleepSeconds, bound)
+		}
+		check(t, got, want{exit: -1, cutShort: true})
+		if b, err := os.ReadFile(pidFile); err == nil {
+			pids = strings.Fields(string(b))
+		}
+	}
+	if len(pids) != 2 {
+		t.Fatalf("the stub said the pids %q; want gh's and its child's", pids)
+	}
+	for i, who := range []string{"gh", "gh's child"} {
+		pid, err := strconv.Atoi(pids[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		alive := true
+		for waited := time.Duration(0); alive && waited < killBound; waited += pollEvery {
+			if alive = syscall.Kill(pid, 0) == nil; alive {
+				time.Sleep(pollEvery)
+			}
+		}
+		if alive {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			t.Errorf("%s, pid %d, still runs after the deadline", who, pid)
+		}
+	}
+}
+
 // If Run ignores a cancel, queued's stop leaves gh running: this goes red.
 func TestRunKillsGhOnCancel(t *testing.T) {
 	sleeper(t)

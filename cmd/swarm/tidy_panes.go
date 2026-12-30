@@ -4,30 +4,16 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/git"
-	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/drive"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
-
-// tidyPanesArgs is how many arguments _tidy-panes takes: <state> <me>.
-const tidyPanesArgs = 2
-
-// tidyPanesUsage names _tidy-panes' arguments in its usage line.
-const tidyPanesUsage = "_tidy-panes takes <state> <me>"
-
-// tidyPanesLists is how many lists _tidy-panes reads on stdin (stdinLists): herdr's agent list, then
-// its pane list.
-const tidyPanesLists = 2
 
 // The reasons tidy gives for a pane it may close, by the agent state that makes it closable.
 const (
@@ -51,14 +37,6 @@ const (
 	tidyKeyValue   = "value"
 )
 
-// tidyKeep is the last field of a line for a pane tidy keeps and names, where a pane it closes has none.
-const tidyKeep = "keep"
-
-func init() {
-	// The pick alone, as bash's tidy_panes ran it; the binary's tidy runs tidyPanes in process.
-	register("_tidy-panes", entry{needsFrame: true, run: tidyPanesEntry})
-}
-
 // tidyPane is one pane tidy may close, or keeps and names (Keep): its id, its agent's name, why it may
 // go or stays, and the tab record file that names it.
 type tidyPane struct {
@@ -74,49 +52,6 @@ type tidyInput struct {
 	Me            string          // HERDR_PANE_ID, never closed; "" when unset
 	Own           map[string]bool // own_panes' ids (ownPanes)
 	Origin        *tidyOrigin     // reads origin's board, a worktree's state and a session log, for a done agent
-}
-
-// tidyPanesEntry is the _tidy-panes entry, which bash's tidy_panes ran as
-// `binary_run _tidy-panes <state> <me>`, with herdr's agent and pane lists on stdin (stdinLists) and
-// own_panes' ids in the variable ownPanes reads. The lists come on stdin, never as arguments: past
-// 131,072 bytes Linux refuses one argument, and tidy is the command that shrinks them. It prints
-// tidyPanes' panes one per line, as tidy_panes.py printed them:
-// <pane>\t<name>\t<reason>\t<tab>, and a pane it keeps and names with a fifth field, keep. It writes
-// nothing. Where tidyPanes fails, stdin does not hold the two lists, or the ids were not
-// handed over, it prints no pane and exits 1 with one line, so its caller dies with its own line.
-// With any other number of arguments it exits exitUsage.
-func tidyPanesEntry(c *call) int {
-	if len(c.args) != tidyPanesArgs {
-		return c.die(exitUsage, tidyPanesUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
-	}
-	own, ok := ownPanes(os.LookupEnv)
-	if !ok {
-		return c.die(1, "_tidy-panes: "+envOwn+" is not set, so this project's panes are not known")
-	}
-	lists, err := stdinLists(c.stdin, tidyPanesLists)
-	if err != nil {
-		return c.die(1, "_tidy-panes: "+err.Error())
-	}
-	origin := &tidyOrigin{repo: git.Repo{}, store: c.store, project: c.frame.project, board: c.frame.board,
-		bases: c.frame.setting(tidyBasesKey), sess: sessions.Sessions{Store: c.store, Projects: c.frame.claudeProjects},
-		agentsLog: c.frame.agentsLog, runner: herdr.Runner{Ctx: c.readCtx()}}
-	in := tidyInput{State: c.args[0], Agents: lists[0], Panes: lists[1], Me: c.args[1], Own: own, Origin: origin}
-	closable, err := tidyPanes(c.store, in)
-	if err != nil {
-		return c.die(1, "_tidy-panes: "+err.Error())
-	}
-	var b strings.Builder
-	for _, p := range closable {
-		f := []string{p.Pane, p.Name, p.Reason, p.Tab}
-		if p.Keep {
-			f = append(f, tidyKeep)
-		}
-		b.WriteString(strings.Join(f, "\t") + "\n")
-	}
-	if _, err := c.stdout.Write([]byte(b.String())); err != nil {
-		return c.die(1, "_tidy-panes: writing the panes: "+err.Error())
-	}
-	return 0
 }
 
 // tidyPanes is the list tidy closes from: each of this project's panes that herdr still lists, the

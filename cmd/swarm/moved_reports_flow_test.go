@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
 const movedReportsFlowURL = "https://github.com/o/r/pull"
@@ -119,7 +121,10 @@ func TestMovedReportsFlowThroughput(t *testing.T) {
 		_, out := movedReportsRun(t, p, movedReportsEnv(t, root, "SWARM_FLOW_SECTIONS=throughput"), append([]string{"flow"}, args...)...)
 		return append(strings.Split(movedReportsFlowSection(out, "throughput"), "\n"), "", "", "", "", "", "")
 	}
-	_, whole := movedReportsRun(t, p, movedReportsEnv(t, root), "flow")
+	code, whole := movedReportsRun(t, p, movedReportsEnv(t, root), "flow")
+	if code != 0 || strings.Contains(whole, "\nerror: ") {
+		t.Errorf("flow with every section: exit %d; want 0 and no error: line, in:\n%s", code, whole)
+	}
 	movedReportsIs(t, "per epic builders at once, stories per chain, review waits and stacked starts", movedReportsFlowSection(whole, "throughput"),
 		movedReportsFlowHead+"\ne1\t4\t1.33\t2\t4\t2\t2.0\t20\t\t3"+e2+"\ne3\t2\t0.67\t1\t1\t1\t1.0\t10\t\t0\ne4\t2\t1.01\t2\t2\t1\t2.0\t\t\t0\nall\t9\t0.97\t2\t8\t2\t4.0\t15\t50\t3")
 	until := rows("--until", "2026-10-02")
@@ -264,4 +269,34 @@ func TestMovedReportsFlowLeavesNoStateFile(t *testing.T) {
 			t.Errorf("flow with the sections %q: exit %d, %d files left in TMPDIR; want exit %d, none and the throughput section, in:\n%s", names, code, len(left), want, out)
 		}
 	}
+}
+
+// flow's no-agent table over a story no agent works on, still waiting, and one a woken lead ended, its close
+// logged under its cut name. If flow handed the section no start commands, story kinds or name limit, one of
+// the two would be missing or left open.
+func TestMovedReportsFlowLeadQueue(t *testing.T) {
+	t.Parallel()
+	root := movedReportsRoot(t)
+	p := root + "/p"
+	long := "a-slug-longer-than-an-agent-name-may-be"
+	for _, slug := range []string{"open", long} {
+		tellWrite(t, p+"/docs/stories/"+slug+".md", "---\nkind: docs\nstatus: ready\n---\n")
+	}
+	movedReportsGit(t, p, "init", "-q")
+	var events string
+	for _, e := range [][3]string{{"10:00", "story", "open"}, {"10:00", "story", long}, {"11:00", "close", report.AgentName(long)}, {"11:20", "lead-woken", long}, {"12:00", "close", "open"}} {
+		outcome := "ok"
+		if e[1] == "lead-woken" {
+			outcome = "ok (no-agent)"
+		}
+		events += movedReportsFlowEvent("2026-10-01T"+e[0]+":00Z", e[1], e[2], outcome)
+	}
+	events += movedReportsFlowEvent("2026-10-01T18:00:00Z", "no-agent", "open", "ok")
+	tellWrite(t, p+"/.swarm/events.tsv", events)
+	tellMust(t, os.MkdirAll(root+"/bin", 0o755))
+	writeExecutable(t, root+"/bin/gh", movedReportsFlowGh)
+	_, out := movedReportsRun(t, p, movedReportsEnv(t, root, "SWARM_FLOW_SECTIONS=lead_queue"), "flow", "--since", "2026-10-01", "--until", "2026-10-01")
+	movedReportsIs(t, "the no-agent table counts both stories", movedReportsFlowSection(out, "lead_queue"),
+		"day\titems\tmedian_min\tmax_min\topen\nno_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen\n2026-10-01\t2\t370\t720\t0\tno-agent:open\n"+
+			"items\tmedian_min\tp90_min\tmax_min\n-\t-\t-\t-")
 }

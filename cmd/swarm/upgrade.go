@@ -650,7 +650,7 @@ func (w *upgradeWire) prompt(name, pane, text string) error {
 	return restartPrompt(w.sub(nil, w.c.stderr, w.c.stderr), w.h(), w.nap, name, text, pane)
 }
 
-// note is tell_agent <name> note, in process (the _tell path), from a temp file that holds text and a
+// note is tell_agent <name> note, in process, from a temp file that holds text and a
 // line end; its output is dropped, and no tell event is logged, as bash's tell_agent logged none.
 func (w *upgradeWire) note(name, text string) error {
 	w.live()

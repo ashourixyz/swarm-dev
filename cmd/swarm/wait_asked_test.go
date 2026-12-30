@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -197,5 +198,98 @@ func TestWaitPlainHoldsAfterItsNudge(t *testing.T) {
 	const nudged = "swarm: s: you are idle and story/s has no PR; told it to carry on (1/3)\n"
 	if code != 1 || out != "busy\n" || errs != nudged {
 		t.Errorf("exit %d, stdout %q, stderr %q; want 1, busy and %q", code, out, errs, nudged)
+	}
+}
+
+// waitAskedClaimStub is herdr and claude as waitAskedStub, where herdr lists what the file list holds. Each
+// agent wait first copies the claim ($WAIT_ASKED_CLAIM) to the file claimed, then puts list.next, when there
+// is one, in list's place, and takes $WAIT_ASKED_STORY off the board. Claude reads the session busy, and with
+// list.idle puts that in list's place first and reads the session idle.
+const waitAskedClaimStub = `#!/usr/bin/env bash
+d="$(dirname "$0")"
+case "${0##*/} $1 $2" in
+  "herdr agent list") cat "$d/list" ;;
+  "herdr agent read") echo '> ' ;;
+  "herdr agent wait") cp "$WAIT_ASKED_CLAIM" "$d/claimed"; [ ! -e "$d/list.next" ] || mv "$d/list.next" "$d/list"
+    [ -z "$WAIT_ASKED_STORY" ] || rm -f "$WAIT_ASKED_STORY"
+    sleep 0.1; echo '{"error":{"code":"timeout","message":"timed out"}}' >&2; exit 1 ;;
+  "claude agents --json") if [ -e "$d/list.idle" ]; then mv "$d/list.idle" "$d/list"; echo idle > "$d/session"; fi
+    echo '[{"sessionId":"sess-q","status":"'"$(cat "$d/session")"'"}]' ;;
+  *) exit 1 ;;
+esac
+`
+
+// A wait --stall holds .swarm/stall-waits/<agent>@<pane> with its pid while it runs, and drops it as it ends.
+// One that finds another's there exits 7 naming that pid, asks herdr for no wait and leaves the claim. One
+// whose builder is retired, closed or off the board exits 6 on its next look, saying so, and one whose
+// builder's turn is over exits 0. If the entry skips
+// the claim, or names it for another agent or pane, or loses an end, a row goes red.
+func TestWaitStallClaimAndEnds(t *testing.T) {
+	list := func(name, status string) string {
+		return `{"result":{"agents":[{"name":"` + name + `","agent_status":"` + status + `","pane_id":"w1:p7"}]}}`
+	}
+	other := strconv.Itoa(os.Getppid())
+	for _, tc := range []struct {
+		name, held string // held: the pid in the claim as the wait starts
+		next, idle string // herdr's list after the first wait, and once the session reads idle
+		offBoard   bool
+		code       int
+		out        string
+	}{
+		{name: "it runs to its timeout", code: 1, out: "busy\n"},
+		{name: "another holds the claim", held: other, code: 7,
+			out: "already waiting: a wait --stall on s from this pane already runs as pid " + other + "; act on its line when it ends\n"},
+		{name: "its builder retired", next: list("s-done", "working"), code: 6, out: "ended: s was retired as s-done\n"},
+		{name: "its builder's pane closed", next: `{"result":{"agents":[]}}`, code: 6, out: "ended: s was closed (herdr lists no agent in its pane w1:p7)\n"},
+		{name: "its builder retired as its session went idle", idle: list("s-done", "idle"), code: 6, out: "ended: s was retired as s-done\n"},
+		{name: "its turn is over with nothing live", next: list("s", "done"), out: "done\n"},
+		{name: "its story left the board", offBoard: true, code: 6, out: "ended: its story s has left the board\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			timeout := "20000"
+			if tc.code == 1 {
+				timeout = "500"
+			}
+			c := waitAskedCall(t, "working", "The tests run in the background.", "--stall", "s", timeout)
+			c.frame.env[waitPaneEnv] = "w1:p1"
+			bin, _, _ := strings.Cut(os.Getenv("PATH"), ":")
+			writeExecutable(t, bin+"/herdr", waitAskedClaimStub)
+			writeExecutable(t, bin+"/claude", waitAskedClaimStub)
+			tellWrite(t, bin+"/list", list("s", "working"))
+			tellWrite(t, bin+"/session", "busy\n")
+			for file, text := range map[string]string{"/list.next": tc.next, "/list.idle": tc.idle} {
+				if text != "" {
+					tellWrite(t, bin+file, text)
+				}
+			}
+			if tc.code == 0 {
+				waitAskedOver(t, c)
+			}
+			claim := c.frame.project + "/.swarm/stall-waits/s@w1_p1"
+			t.Setenv("WAIT_ASKED_CLAIM", claim)
+			t.Setenv("WAIT_ASKED_STORY", "")
+			if tc.offBoard {
+				t.Setenv("WAIT_ASKED_STORY", c.frame.board+"/stories/s.md")
+			}
+			during, after := strconv.Itoa(os.Getpid())+"\n", ""
+			if tc.held != "" {
+				during, after = "", tc.held+"\n"
+				tellWrite(t, claim, after)
+			}
+			if tc.idle != "" {
+				during = "" // it ends before herdr waits
+			}
+			code := waitOther(c, func(int) {})
+			out, errs := c.stdout.(*bytes.Buffer).String(), c.stderr.(*bytes.Buffer).String()
+			if code != tc.code || out != tc.out || errs != "" {
+				t.Errorf("exit %d, stdout %q, stderr %q; want %d, %q and no stderr", code, out, errs, tc.code, tc.out)
+			}
+			if got, _ := os.ReadFile(bin + "/claimed"); string(got) != during {
+				t.Errorf("the claim held %q while herdr waited, want %q", got, during)
+			}
+			if got, _ := os.ReadFile(claim); string(got) != after {
+				t.Errorf("the claim holds %q once the wait ended, want %q", got, after)
+			}
+		})
 	}
 }

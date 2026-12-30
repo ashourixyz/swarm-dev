@@ -72,8 +72,7 @@ type Deps struct {
 	Now       int64  // the poll's time, epoch seconds
 	// QuestionMinutes is question_minutes: a prompt waiting this long names its wait, in whole periods.
 	QuestionMinutes int64
-	// Rows is the candidates, `<agent> TAB <pane> TAB <key>`, oldest read first (the _stuck-rows
-	// entry, internal/stuckrows); an error means the rows could not be read.
+	// Rows is the candidates, `<agent> TAB <pane> TAB <key>`, oldest read first (internal/stuckrows); an error means the rows could not be read.
 	Rows func() ([]string, error)
 	// PollPS is poll_ps: it reads the process list, false when it could not.
 	PollPS func() bool
@@ -85,7 +84,7 @@ type Deps struct {
 	ReadPane func(pane string) (string, error)
 	// PastDeadline is true once LEAD_READ_DEADLINE has passed; nil when none is set.
 	PastDeadline func() bool
-	// Classify is the _stuck-kinds classifier over the read files, one kind a file, in order; a kind
+	// Classify is the classifier of a stop's kind over the read files, one kind a file, in order; a kind
 	// it does not give reads as unread.
 	Classify func(files []string) []string
 	// ManualSlug is manual_slug and is_builder together: the story of a ready story's builder (none

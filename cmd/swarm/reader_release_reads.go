@@ -79,7 +79,7 @@ func readerReleaseReadsDeps(c *call, form string, want int, usage string) (d rel
 	return d, args, true
 }
 
-// readerReleaseReadsFetch is fetch_branch for dir, as the _fetch-branch entry runs it (refs.go): one
+// readerReleaseReadsFetch is fetch_branch for dir, over refs.go's git and bounds: one
 // fetch of origin's branch, true when it fetched. Each fetch catches TERM, HUP and INT while it runs, so
 // a signal kills its git's group and the fetch reads as failed, as a fetch_branch the signal ended did.
 func readerReleaseReadsFetch(c *call, dir string) func(string) bool {

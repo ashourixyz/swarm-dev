@@ -107,3 +107,16 @@ func TestFlowIncidentsText(t *testing.T) {
 		t.Errorf("exit %d, stderr %q, stdout:\n%s\nwant exit 0, no stderr, stdout:\n%s", code, errOut.String(), out.String(), want)
 	}
 }
+
+// A conductor's stop goes to the epic whose ok conduct line started it, and one whose outcome is its
+// kind alone, with no `: <detail>`, counts under that kind. Both lines have a tail, so a raw read of
+// either outcome turns this red too.
+func TestFlowIncidentsConductorsStop(t *testing.T) {
+	got := flowEventsOut(t, flowIncidents, flowEventsRun{files: map[string]string{"events.tsv": flowEventsLog(
+		"2026-10-28T10:00:00Z conduct e9 ok ~~ k=v",
+		"2026-10-28T10:05:00Z incident conduct-e9 api-error ~~ k=v",
+	)}})
+	flowEventsCheck(t, got, "day\tkind\tincidents", "2026-10-28\tapi-error\t1", "", "epic\tkind\tstops", "e9\tapi-error\t1",
+		"", "kind\tcause\tincidents", "api-error\t-\t1", "", "time\tagent\tbg\ttest\tsign\tevent",
+		"", "false stalls: 0 (0 stalled incidents or step-ups with an input at 1, 0 lead-hand or user-caught with cause=false-stall)")
+}

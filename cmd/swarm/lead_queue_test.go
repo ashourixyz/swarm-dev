@@ -265,16 +265,16 @@ func TestLeadQueueFirstThere(t *testing.T) {
 	}
 }
 
-// If a poll with herdr's list ran _stop-lines with no stop note, every poll would start its reads; if a
+// If a poll with herdr's list ran leadPlansStops with no stop note, every poll would start its reads; if a
 // poll with no list skipped it, the stopped: lines LEAD_SEEN has would go: this goes red.
 func TestLeadQueueStopCheck(t *testing.T) {
 	root := t.TempDir()
-	// A stop grace that is no number fails _stop-lines whenever it runs, so a listed poll with no note,
+	// A stop grace that is no number fails leadPlansStops whenever it runs, so a listed poll with no note,
 	// which must not run it, gives no line and status 0 only when it is skipped.
 	t.Setenv(leadPlansStopGraceEnv, "soon")
 	r, _ := leadQueueTestRun(t, root, "exit 1\n", `{"result":{"agents":[]}}`+"\n", true)
 	if lines, code := r.stop(); code != 0 || len(lines) != 0 {
-		t.Errorf("a listed poll with no stop note: %q, %d; want none, and _stop-lines not run", lines, code)
+		t.Errorf("a listed poll with no stop note: %q, %d; want none, and leadPlansStops not run", lines, code)
 	}
 	t.Setenv(leadPlansStopGraceEnv, "")
 	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "seen"), "stopped: s (why), exit: x\n")

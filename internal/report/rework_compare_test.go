@@ -90,8 +90,8 @@ func skipped(n int, key string) string {
 	return "rework: skipped " + strconv.Itoa(n) + " merged PRs whose mergedAt does not parse, as " + key
 }
 
-// reworkTestPRs are tests/rework_test.sh's merged PRs with SWARM_DASH_NOW at now, and its PR #15,
-// whose mergedAt does not parse.
+// reworkTestPRs are the merged PRs TestReworkMatchesPython judges, and PR #15, whose mergedAt does not
+// parse.
 var reworkTestPRs = []merged{
 	{Key: "o/r#1", At: "2026-10-01T10:00:00Z", Text: "a\n"},
 	{Key: "o/r#2", At: "2026-10-04T10:00:00Z", Text: "Fix a\nFixes #1."},
@@ -107,7 +107,7 @@ var reworkTestPRs = []merged{
 	{Key: "o/r#15", At: "not-a-time", Text: "i\n"},
 }
 
-// reworkTestFindings are tests/rework_test.sh's findings.tsv rows.
+// reworkTestFindings are the findings.tsv rows TestReworkMatchesPython reads beside reworkTestPRs.
 var reworkTestFindings = [][]string{
 	{"2026-10-01", "vacuous", "o/r#1", "t", "fixed", "codex"},
 	{"2026-10-01", "nit", "o/r#1", "t", "declined", "code-review"},
@@ -117,8 +117,9 @@ var reworkTestFindings = [][]string{
 	escaped("2026-10-01", "o/r#11"),
 }
 
-// modelFit is tests/model_fit_test.sh's fixes call: PR 1 merged 2026-10-01 with no text and no files
-// known, and the PR whose key is by merged a day later with text and files.
+// modelFit is one fixes case of model fit (TestFlowModelFit, internal/sections): PR 1 merged
+// 2026-10-01 with no text and no files known, and the PR whose key is by merged a day later with text
+// and files.
 func modelFit(name, by, text string, files []string, want string) ofCase {
 	return ofCase{Name: "model_fit: " + name, zone: utc, want: want, Merged: []merged{
 		{Key: pr1, At: "2026-10-01T00:00:00Z"},

@@ -4,14 +4,20 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/ghrate"
 )
 
-// The wants below are the bash wait_pr's lines and exit codes, recorded through tests/wait_pr_fixture.sh's
-// gh and sleep stubs (the PR names the script). The fake clock moves only in Sleep, so a read takes no
+// The wants below are the bash wait_pr's lines and exit codes, recorded through its bash tests' gh and
+// sleep stubs, which are gone (the PR names the script). The fake clock moves only in Sleep, so a read takes no
 // time: where a bash read took a second, a pause can differ by that second, and the PR says where.
 
 const loopH = "1111111111111111111111111111111111111111"
@@ -340,6 +346,89 @@ func TestLoopFreshHasNoCacheAndNoBackoff(t *testing.T) {
 	_, _ = loopRun(f, a)
 	loopEq(t, []int{19, 19}, f.shares, "the cache is under the shorter of a poll and a retry")
 	loopEq(t, []int{80}, f.sleeps, "a low budget stretches the pause")
+}
+
+// A shared read 3 s old takes 3 s off the next pause, so two waits out of step poll together from then
+// on. With a retry pause too short to share a read, there is no age to take off.
+func TestLoopAgedReadShortensThePause(t *testing.T) {
+	a := loopArgs()
+	a.Poll, a.Retry = 20, 20
+	aged := loopPending("test (in_progress)")
+	aged.Aged = 3
+	f := &loopFake{checks: []LoopChecks{aged, {RC: 0, Out: loopGreen}}}
+	_, _ = loopRun(f, a)
+	loopEq(t, []int{17}, f.sleeps, "the next poll comes 3 s sooner")
+
+	a.Retry = 1
+	f = &loopFake{checks: []LoopChecks{aged, {RC: 0, Out: loopGreen}}}
+	_, _ = loopRun(f, a)
+	loopEq(t, []int{0, 0}, f.shares, "a 1 s retry pause shares no read")
+	loopEq(t, []int{20}, f.sleeps)
+}
+
+// GitHub's secondary limit is no spent budget: the read is retried after the retry pause and up to half
+// again, and the budget is never read, though its reset would answer.
+func TestLoopSecondaryRateLimit(t *testing.T) {
+	a := loopArgs()
+	a.Retry = 60
+	f := &loopFake{checks: []LoopChecks{{RC: 3, Out: "error gh: You have exceeded a secondary rate limit. Please wait a few minutes before you try again. (HTTP 403)"},
+		{RC: 0, Out: loopGreen}}}
+	f.reset = func(string) (int64, string, bool) { return f.now.Unix() + 600, "2030-01-01T00:10:00Z", true }
+	code, out := loopRun(f, a)
+	loopEq(t, 0, code)
+	loopEq(t, 0, len(f.budgets), "the budget is not read")
+	loopEq(t, []int{90}, f.sleeps)
+	loopHas(t, out, "retrying after error gh: You have exceeded a secondary rate limit")
+}
+
+// The wait for a reset starts the transient count over: two errors, the wait, then two more go on, where
+// four in a row would end it.
+func TestLoopResetWaitStartsTheRetriesOver(t *testing.T) {
+	e := LoopChecks{RC: 3, Out: loopErr}
+	f := &loopFake{checks: []LoopChecks{e, e, {RC: 3, Out: loopLimit}, e, e, {RC: 0, Out: loopGreen}}}
+	f.reset = func(string) (int64, string, bool) { return f.now.Unix(), "2030-01-01T00:00:00Z", true }
+	code, _ := loopRun(f, loopArgs())
+	loopEq(t, 0, code)
+	loopEq(t, 6, f.nChecks)
+}
+
+// The pause follows the budget the poll spent, over a real .swarm/gh-rate: GraphQL's after a poll it
+// answered, whatever REST's is, REST's after a poll by REST, and the lower of the two after a poll that
+// spent both.
+func TestLoopBudgetByTheReadThatSpentIt(t *testing.T) {
+	why := "test (in_progress)"
+	judged := LoopPoll{Answered: true, Head: "line", Judged: true, RC: 2, Why: why}
+	unjudged, pastPage := LoopPoll{Answered: true, Head: "line"}, LoopPoll{Replied: true}
+	for _, c := range []struct {
+		name      string
+		poll      LoopPoll
+		rest, gql int // percent left
+		pause     int
+	}{
+		{"GraphQL at 15%", judged, 100, 15, 14},
+		{"GraphQL at 5%", judged, 100, 5, 28},
+		{"GraphQL, REST at 1%", judged, 1, 100, 7},
+		{"REST at 15%, GraphQL at 5%", LoopPoll{}, 15, 5, 14},
+		{"a poll that judged nothing, REST at 15%", unjudged, 15, 100, 14},
+		{"a poll that judged nothing, GraphQL at 5%", unjudged, 100, 5, 28},
+		{"a reply past one page, GraphQL at 5%", pastPage, 100, 5, 28},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := &loopFake{polls: []LoopPoll{c.poll, c.poll, {Answered: true, Head: "line", Judged: true, Why: loopGreen}}, checks: []LoopChecks{loopPending(why)}}
+			path := filepath.Join(t.TempDir(), "gh-rate")
+			reset := time.Unix(1_900_003_600, 0).Unix()
+			if err := (store.Files{}).WriteFile(path, fmt.Appendf(nil, "%d 100 %d\ngraphql %d 100 %d\n", c.rest, reset, c.gql, reset)); err != nil {
+				t.Fatal(err)
+			}
+			rate := &ghrate.Loop{Name: "wait-pr", File: ghrate.File{Store: store.Files{}, Path: path}, Stderr: &bytes.Buffer{}, Now: func() time.Time { return f.now }}
+			f.backoff = func(via string) (int, int) { times, wait := rate.Backoff(ghrate.Via(via)); return times, int(wait) }
+			a := loopArgs()
+			a.Poll = 7
+			code, _ := loopRun(f, a)
+			loopEq(t, 0, code)
+			loopEq(t, []int{c.pause}, slices.Compact(f.sleeps), "each pause of a 7 s poll")
+		})
+	}
 }
 
 func TestLoopBudgetWaitMovesTheGrace(t *testing.T) {

@@ -336,6 +336,7 @@ func (f *movedMergeGatesFix) serve(ln net.Listener) {
 const movedMergeGatesHangs = -1
 
 // answer is gh's stdout, stderr and exit code for args. Any stderr but a hint fails the call.
+// fails, `<words>|<error>`, fails each call that holds those words.
 func (f *movedMergeGatesFix) answer(args []string) (out, errs string, code int) {
 	line := strings.Join(args, " ")
 	f.mu.Lock()
@@ -350,16 +351,23 @@ func (f *movedMergeGatesFix) answer(args []string) (out, errs string, code int) 
 	if h := f.fx["hang"]; h != "" && strings.Contains(line, h) {
 		return "", "", movedMergeGatesHangs
 	}
+	if call, why, ok := strings.Cut(f.fx["fails"], "|"); ok && strings.Contains(line, call) {
+		return "", why, 1
+	}
 	switch strings.Join(args[:min(2, len(args))], " ") {
 	case "pr view":
-		out = fmt.Sprintf(`{"state":%q,"headRefOid":%q,"baseRefName":%q,"mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":%q,"isCrossRepository":false,"isDraft":false,"reviewDecision":""}`,
-			f.of(args, "state"), f.of(args, "head"), f.fx["base"], f.fx["mergecommit"], f.fx["nfiles"], f.fx["headref"])
+		out = fmt.Sprintf(`{"state":%q,"headRefOid":%q,"baseRefName":%q,"mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":%q,"isCrossRepository":false,"isDraft":%t,"reviewDecision":""}`,
+			f.of(args, "state"), f.of(args, "head"), f.fx["base"], f.fx["mergecommit"], f.fx["nfiles"], f.fx["headref"], f.fx["draft"] == "true")
+	case "pr ready":
+		f.fx["draft"] = "false"
 	case "pr merge":
 		errs = f.merge(line)
 	case "pr list":
 		out = "[]"
 	case "pr diff":
 		out = f.fx["diff"]
+	case "run rerun", "run view":
+		out, errs = f.serveKey(strings.Join(args[:3], " "))
 	case "repo view":
 		out = f.fx["repo"]
 		if strings.Contains(line, "nameWithOwner") {

@@ -662,8 +662,9 @@ func TestMovedWaitSession(t *testing.T) {
 }
 
 // A file edited in the builder's worktree, or its session log, written within stall_minutes is a sign of
-// life, and wait --stall waits on; an older file, an old commit or wait's own resume line is none, and it
-// exits 3. If wait --stall reads another worktree or log, or counts the line, a step goes red.
+// life, as are findings that reached it, and wait --stall waits on; an older file, an old commit or wait's own
+// resume line is none, and it exits 3, for a codex builder between two steps of herdr's wait. If wait --stall
+// reads another worktree or log, counts the resume line, or never looks between the steps, a step goes red.
 func TestMovedWaitStallSigns(t *testing.T) {
 	t.Parallel()
 	f := movedWaitSetup(t, movedWaitStubFile(t), movedWaitBuilder)
@@ -689,8 +690,16 @@ func TestMovedWaitStallSigns(t *testing.T) {
 	step("a clean worktree with an old commit", 3)
 	f.write(t, map[string]string{"proj/.swarm/events.tsv": time.Now().UTC().Format(time.RFC3339) + "\tresume\ta\tw1:p1\tok\n"})
 	step("a resume line a moment ago", 3)
+	f.write(t, map[string]string{"proj/.swarm/events.tsv": time.Now().UTC().Format(time.RFC3339) + "\ttell:findings\ta\t-\tok\n"})
+	step("findings that reached it a moment ago", 1)
+	f.write(t, map[string]string{"proj/.swarm/events.tsv": ""})
 	tellWrite(t, log, `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash"}]}}`+"\n")
 	step("its session log written just now", 1)
+	f.write(t, map[string]string{"proj/.swarm/agents.tsv": "2026-10-13\tcode\ta\tcodex\tgpt\thigh\t-\n", "on/herdr agent wait": movedWaitTimesOut})
+	code, out, errs := f.run(t, []string{fmt.Sprintf("SWARM_WAIT_STARTED=%d", old.Unix()), "SWARM_STALL_POLL_MS=300"}, "wait", "--stall", "a", "40000")
+	if code != 3 || !strings.HasPrefix(out, "stalled: working ") || errs != "" || f.calls("herdr agent wait w:9 --timeout 300") == 0 {
+		t.Errorf("a codex builder, between two steps of herdr's wait: %q, exit %d, stderr %q; want it stalled, exit 3, after a step of 300 ms", out, code, errs)
+	}
 }
 
 // movedWaitGit runs git in dir, its commits dated 2 hours ago, and gives its stdout.
@@ -738,6 +747,8 @@ func TestMovedWaitAPIStop(t *testing.T) {
 		{name: "goal on, a builder", files: files{"proj/.claude/swarm/config": "goal = 3\n"}, args: long, want: "stuck: api error|4", calls: map[string]int{"herdr agent prompt": 0}},
 		{name: "goal on, a conductor", files: files{"proj/.claude/swarm/config": "goal = 3\n", "proj/.swarm/agents.tsv": conductor, prompt: again + movedWaitWorking},
 			args: long, want: "stuck: api error|4", calls: map[string]int{resume: 3}},
+		{name: "it names the model, which no resume mends", files: files{"screen": "⏺ API Error: 404 model_not_found\n\n> \n"}, args: long,
+			want: "stuck: model error (API Error: 404 model_not_found)|4", calls: map[string]int{"herdr agent prompt": 0}, events: map[string]int{"\tmodel-error: API Error: 404 model_not_found": 1}},
 		{name: "an expired login behind it", files: files{"projects/p/sess.jsonl": `{"type":"assistant","error":"authentication_failed","message":{"content":[{"type":"text","text":"Login expired · Please run /login"}]}}` + "\n"},
 			args: long, want: "auth|0", calls: map[string]int{"herdr agent prompt": 0}},
 	})

@@ -1,6 +1,6 @@
 // Package usage is an estimate of this week's Claude usage from Claude Code's session logs, as a
-// share of the week's limit and of Fable's own, and the --warn form that wait --lead polls through the
-// binary's _usage-estimate entry (cmd/swarm/usage_estimate.go). It is the port of the removed
+// share of the week's limit and of Fable's own, and the --warn form that wait --lead polls
+// (cmd/swarm/usage_estimate.go). It is the port of the removed
 // bin/lib/usage_estimate.py. The time is always an argument, so a test can fix it.
 //
 // It did what usage_estimate.py did under Python 3.14, with these known differences:

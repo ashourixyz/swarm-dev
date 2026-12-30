@@ -25,7 +25,7 @@ func (n *stuckKindsNet) Reach(addr string, _ time.Duration) error {
 	return errors.New("dial tcp: lookup: no such host")
 }
 
-// stuckKindsRun runs _stuck-kinds on one read file per pane text, against net.
+// stuckKindsRun runs stuckKinds on one read file per pane text, against net.
 func stuckKindsRun(t *testing.T, net *stuckKindsNet, panes ...string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -40,12 +40,12 @@ func stuckKindsRun(t *testing.T, net *stuckKindsNet, panes ...string) string {
 	var out, errs strings.Builder
 	c := &call{args: args, stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{}}
 	if code := stuckKinds(c, net, func(string) string { return "" }); code != 0 || errs.String() != "" {
-		t.Fatalf("_stuck-kinds: exit %d, stderr %q", code, errs.String())
+		t.Fatalf("stuckKinds: exit %d, stderr %q", code, errs.String())
 	}
 	return out.String()
 }
 
-// If _stuck-kinds reads a network error stop as outage while the network is down, misses it once the
+// If stuckKinds reads a network error stop as outage while the network is down, misses it once the
 // network answers, dials more than once a run, or dials for a pane with no such stop, these go red.
 func TestStuckKindsOutage(t *testing.T) {
 	enotfound := "⏺ Running the tests.\n⏺ API Error: Can't reach the API server (ENOTFOUND)\n\n────────\n❯ \n────────\n"

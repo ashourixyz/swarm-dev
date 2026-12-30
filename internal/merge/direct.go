@@ -28,7 +28,7 @@ const (
 	directMergedState    = "MERGED"          // GitHub's state of a merged PR
 	directReviewRequired = "REVIEW_REQUIRED" // gh's word, and the reviewDecision, for a review the base requires
 	directAdminHint      = "--admin"         // gh's hint to merge past the base's rules, a required review among them
-	directTell           = "tell: "          // starts _pull-forward's answer when it left the worktree as it is
+	directTell           = "tell: "          // starts the pull's answer when it left the worktree as it is
 )
 
 // DirectArgs is what the direct branch reads of merge_pr's locals.
@@ -289,7 +289,7 @@ type DirectPullSteps struct {
 	// Worktree is the story's worktree (its story file, repo_dir of its repo: line, worktree_for there);
 	// false for a target with no story file, or a repo dir that cannot be named.
 	Worktree func(slug string) (string, bool)
-	// Pull is _pull-forward on a: what it printed, and its exit.
+	// Pull is PullForward on a: what it printed, and its exit.
 	Pull func(a PullForwardArgs) (out string, code int)
 	// Nudge is swarm.sh tell <slug> nudge with msg as its file's text, within wait: what it wrote to
 	// stdout and stderr, and its exit; err when the message's file could not be made.
@@ -297,7 +297,7 @@ type DirectPullSteps struct {
 }
 
 // DirectPullForward is pull_forward's glue: after a merge of the base into story a.Slug's PR (its head
-// a.New, from a.Old), bring the builder's worktree along with _pull-forward, a.Wait (PULL_FORWARD_WAIT)
+// a.New, from a.Old), bring the builder's worktree along with PullForward, a.Wait (PULL_FORWARD_WAIT)
 // bounding its fetch, or, when it left the worktree as it is (`tell: <why>`, then the message), tell
 // the builder to pull within a.Wait, printing the nudged: line or a warning. A target with no story
 // file is left as it is. It never fails, so merge goes on, or refuses, as before.

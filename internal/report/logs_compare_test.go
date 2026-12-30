@@ -160,7 +160,7 @@ func logsFixture(t *testing.T, bigGz []byte) (string, logsInput) {
 	crc := slices.Clone(gz(t, usageLine("c1", "claude-opus-5-5", 1, 0, 0, 0)))
 	crc[len(crc)-8] ^= 0xff
 	logs := map[string][]byte{
-		// tests/cost_test.sh's logs: a message logged twice, and a second model
+		// logs like TestFlowCostRoles's (internal/sections): a message logged twice, and a second model
 		projects + "/p/s-code.jsonl": []byte(usageLine("m1", "claude-opus-5-5", 1000000, 0, 0, 1000000) +
 			usageLine("m1", "claude-opus-5-5", 1000000, 0, 0, 1000000)),
 		projects + "/p/s-survey.jsonl": []byte(usageLine("m2", "claude-sonnet-5", 0, 0, 10000000, 0)),

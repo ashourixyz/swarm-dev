@@ -3,10 +3,13 @@ package finishsafe
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -212,5 +215,85 @@ func TestMoveTakesAReadOnlyStory(t *testing.T) {
 	}
 	if info, err := os.Stat(got.To); err != nil || info.Mode().Perm() != readOnly {
 		t.Errorf("done/s.md stat = %v, %v; want mode %o", info, err, readOnly)
+	}
+}
+
+// If Move wrote a second record of a slug over the first, said nothing of edits git has not committed
+// or named some where there were none, moved a symlink, whose relative target would then be lost, or
+// went on past a done folder it cannot make, a row goes red. git is the real one.
+func TestMoveNamesAndRefuses(t *testing.T) {
+	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const body, moved = "---\nstatus: review\n---\n# s\n", "---\nstatus: done\n---\n# s\n"
+	put := func(t *testing.T, path, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit := func(t *testing.T, board string) {
+		t.Helper()
+		for _, args := range [][]string{{"init", "-q"}, {"add", "-A"},
+			{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "board"}} {
+			if out, err := exec.Command("git", append([]string{"-C", board}, args...)...).CombinedOutput(); err != nil {
+				t.Fatalf("git %q: %v\n%s", args, err, out)
+			}
+		}
+	}
+	const line = "moved: <board>/stories/s.md -> <board>/stories/done/"
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, board string)
+		line  string            // Result.Line(), the board written <board>
+		err   string            // a part of the error, with no line
+		files map[string]string // each file under the board after, "" for none there
+	}{
+		{"a second record of the slug", func(t *testing.T, board string) { put(t, board+"/stories/done/s.md", "the first\n") },
+			line + "s.2.md", "", map[string]string{"stories/done/s.md": "the first\n", "stories/done/s.2.md": moved, "stories/s.md": ""}},
+		{"edits git has not committed", func(t *testing.T, board string) {
+			commit(t, board)
+			put(t, board+"/stories/s.md", body+"more\n")
+		}, line + "s.md (it had edits git has not committed: the moved file holds them)", "", map[string]string{"stories/done/s.md": moved + "more\n"}},
+		{"every edit committed", commit, line + "s.md", "", map[string]string{"stories/done/s.md": moved}},
+		{"a symlink", func(t *testing.T, board string) {
+			put(t, board+"/notes/s.md", body)
+			if err := os.Remove(board + "/stories/s.md"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("../notes/s.md", board+"/stories/s.md"); err != nil {
+				t.Fatal(err)
+			}
+		}, "", "<board>/stories/s.md is a symlink", map[string]string{"stories/s.md": body, "notes/s.md": body, "stories/done/s.md": ""}},
+		{"done is a file", func(t *testing.T, board string) { put(t, board+"/stories/done", "a file\n") },
+			"", "cannot make <board>/stories/done: ", map[string]string{"stories/s.md": body, "stories/done": "a file\n"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			board, file := finishsafeTestStory(t, body)
+			tc.setup(t, board)
+			got, err := Move(store.Files{}, git.Repo{}, Input{Board: board, File: file, Bound: time.Minute})
+			tag := func(s string) string { return strings.ReplaceAll(s, board, "<board>") }
+			switch {
+			case tc.err == "" && (err != nil || tag(got.Line()) != tc.line):
+				t.Errorf("Move = %q, %v; want %q", tag(got.Line()), err, tc.line)
+			case tc.err != "" && (err == nil || !strings.Contains(tag(err.Error()), tc.err)):
+				t.Errorf("Move = %+v, %v; want an error with %q", got, err, tc.err)
+			}
+			for name, want := range tc.files {
+				held, err := os.ReadFile(filepath.Join(board, name))
+				if string(held) != want || (want == "") != (err != nil) {
+					t.Errorf("%s holds %q (%v); want %q", name, held, err, want)
+				}
+			}
+			if info, err := os.Lstat(file); tc.name == "a symlink" && (err != nil || info.Mode()&os.ModeSymlink == 0) {
+				t.Errorf("stories/s.md is no link any more: %v, %v", info, err)
+			}
+		})
 	}
 }

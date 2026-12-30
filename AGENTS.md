@@ -49,7 +49,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 
 - Never merge a PR whose checks are not all green on its head commit: a red head ships a broken main.
 - Merge only with `swarm.sh merge <PR URL>`, run alone: the guard refuses any other merge, and `swarm.sh merge` pins the head and waits for CI on main ([merging](docs/reference-merging.md#merging)).
-- While a check a base requires is red at its head (any check, when it requires none), or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `tests/merge_test.sh`'s red base cases hold this.
+- While a check a base requires is red at its head (any check, when it requires none), or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `TestMovedMergeCommandRedBase` in `cmd/swarm/moved_merge_command_test.go` holds this.
 - With `merge = human` (the default), never merge: the user does.
   Two exceptions: a PR whose agreed HLD grants `merge` (`swarm.sh grants <PR URL>`), and the version bump when every story merged since the last tag is under an HLD that grants `release`.
   A third is the lead's alone: a PR the user asked it to merge in this session, with `swarm.sh merge --asked-file`.
@@ -383,9 +383,9 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also catches TERM, HUP and INT for `merge` (`signalsMergeCatch`): outside the merge queue's wait it frees merge's lock and exits 128+N, as merge's EXIT traps did, and in that wait the queue stops the PR first and merge refuses.
   `signals.go` also ignores SIGPIPE for `next` and `_next-form`, so a reader that stops after the first line leaves them exiting 0.
   `signals.go` also ignores SIGPIPE for `_pull-board-repo`, so a stopped pull puts the user's files back though the bash that reads its stderr is gone.
-  `signals.go` also ignores SIGQUIT for `_clean-env` when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
+  `signals.go` also ignores SIGQUIT for `cleanEnvCmd` (`cmd/swarm/clean_env.go`), which `restart` runs, when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
-  `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
+  `signals.go` also ignores SIGQUIT for `nextPaneRun` (`cmd/swarm/next_pane.go`), which `_pane` and `restart` run, when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
   `signals.go` also ignores SIGQUIT for the lead's workspace label (`cmd/swarm/lead_rename.go`) when the command starts with SIGINT ignored, for the same reason.
   That label runs `signalsWaitCatch` too, or `signalsReportCatch` before `status`, so a TERM, HUP or INT kills its herdr call in flight and records nothing; `TestLeadRenameSignal` in `cmd/swarm/lead_rename_test.go` holds it.
   In a command that logs an `events.tsv` line, the label runs under `frameStop` in their place, so the signal is logged as `interrupted` too; `TestMainLogsASignalInTheLabel` in `cmd/swarm/main_test.go` holds it.
@@ -399,7 +399,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
   `status` (`cmd/swarm/status_cmd.go`) runs it, and a signal to `swarm.sh` reaches it, as the binary runs in `swarm.sh`'s own process; `TestStatusCmdSignalEndsRead` in `cmd/swarm/status_cmd_test.go` and `TestMovedStatusDeadlineTerm` in `cmd/swarm/moved_status_deadline_test.go` hold both.
-  `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `tests/wait_signals_test.sh` holds it.
+  `signals.go` also holds the same catch for the `wait` entry (`signalsWaitCatch`, `cmd/swarm/wait.go`), which leaves a signal the wait started with ignored ignored, so a TERM, HUP or INT kills its herdr wait in flight; `TestMovedWaitSignals` in `cmd/swarm/moved_wait_signals_test.go` holds it.
   `signals.go` also catches USR1, TERM, INT and HUP for wait --lead's loop (`leadSignals`), sending each on a channel as `internal/leadwait` names it, and leaves INT or HUP ignored when the run started with it ignored, as bash's trap could not set it.
   Its `leadQuiet` ignores all four once the run has said why it ends, as bash's `lead_exit` did with its empty trap.
   `signals.go` also gives `bridge.go`'s detached start (`bridgeStart`) a session of its own (`signalsSessionAttr`), as `setsid` does, so a fix-main or review-agent run, or the tell that resumes an agent, outlives the wait --lead that started it; the store opens the file that gets its output.
@@ -409,7 +409,7 @@ Development rules for anyone, agent or person, working in this repository:
   `signals.go` also holds upgrade's stops and its worker's start: `upgradeSignals` sends every TERM, INT and HUP on a channel, but leaves one the run started with ignored ignored, and the detached worker (`cmd/swarm/upgrade_start.go`) starts under `workerStartSignals`, with INT at its default.
   `signals.go` also holds `frameStop`, which `mainLogged` (`cmd/swarm/main.go`) runs each logged command under.
   On a TERM, HUP or INT it writes the command's `interrupted` line, ends the command with every process under it and exits 128+N.
-  An entry that armed its own stop gets each signal instead and ends itself; `tests/events_test.sh` holds both.
+  An entry that armed its own stop gets each signal instead and ends itself; `TestMainLogsASignal` in `cmd/swarm/main_test.go` holds the end of one that armed none.
   A signal that comes while such an entry runs a step nothing may cut (`ignoreStops`), such as step-up's failure note, is logged at once and reaches the entry once that step ends; `TestFrameStopSaysItsLineInAnOwnStopsHold` in `cmd/swarm/signals_test.go` holds it.
   Once the first signal has cancelled such an entry's context, the processes that were under it get a TERM, but for `codex-review`, `upgrade` and `conduct`, whose stops end their own (`frameStopOwnTree`).
   So a call that TERM kills never reads as a failure in an entry that does not know yet it was stopped; `TestFrameStopWaitsForEachStop` and `TestFrameStopWaitsOnEachStopsContext` in `cmd/swarm/signals_test.go` hold it.
@@ -479,7 +479,7 @@ Under a cap, a run of this repo's `make test` also waits while the load per core
 Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command after `set -euo pipefail`. It
 drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.
 It points git at `/dev/null` for its global config and no system config, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths that do not exist, so no fixture commit or tag signs with the user's key.
-It sets `SWARMDEV_REPORT_BUDGET=off`, so no test's `flow`, `outcomes`, `dataset`, `optimise` or `retro` reads the budget from its gh stub; no agent gets that variable, and `tests/env_allowlist_test.sh` holds it.
+It sets `SWARMDEV_REPORT_BUDGET=off`, so no test's `flow`, `outcomes`, `dataset`, `optimise` or `retro` reads the budget from its gh stub; no agent gets that variable, and `TestLaunchTextReadBack` in `internal/agentenv/launch_test.go` holds it.
 It sets `SWARM_WORKFLOW_CACHE` empty, so no test's ci_gate reads the workflow-file cache; a test of the cache unsets it, and `cmd/swarm`'s `TestMain` sets it empty too.
 It sets `SWARM_SHARED_CACHE` empty, so no test makes the machine-wide poll cache under the real `$HOME`; `cmd/swarm`'s `TestMain` sets it empty too.
 `make test` runs each file from its own `TMPDIR`, where a `swarm.sh` call a test leaves unpinned (no `cd`
@@ -488,11 +488,10 @@ into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a sw
 checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh`
 refuses to act on that project, named directly or through a worktree of it, so such a `swarm.sh` call stops
 before it writes. The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through
-its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
-`events_test.sh`, whose fixtures once reached the real logs, leaves a copy of the checkout's `findings.tsv`,
-`events.tsv` and `.swarm/lead/pid` as they were under `make test`, that a test naming the copy, or a
-worktree of it, is refused and writes nothing there, and that both hooks, run from a worktree of the copy,
-leave its `events.tsv` as it was.
+its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that a test naming a
+copy of the checkout, or a worktree of it, is refused and leaves the copy's `findings.tsv`, `events.tsv` and
+`.swarm/lead/pid` as they were, and that both hooks, run from a worktree of the copy, leave its `events.tsv`
+as it was.
 
 A test that starts a background process calls `stop_test_group` from `tests/test_helpers.sh` in its EXIT trap, before it removes its temp root.
 `make test` starts each file as the leader of its own process group.
@@ -526,7 +525,7 @@ The `shellcheck` job checks only the changed shell files on a PR, and every shel
 It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and each of the 4 `go-checks-shard` jobs (those tests, split by name through `GO_TEST_SHARD=i/N`, which `shardRun` in `cmd/swarm/shard_test.go` reads) passed; a shard that failed, was cancelled or never ran leaves it red.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs the Go tests and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
-It is green only when each of the 3 `macos-shard` jobs passed: each runs a third of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/3`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
+It is green only when each of the 4 `macos-shard` jobs passed: each runs a quarter of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/4`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
 A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `TestWorkflowTriggersMovedTests` in `internal/layers/workflow_triggers_test.go` fails, naming the test, on one that breaks this.

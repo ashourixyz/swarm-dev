@@ -41,6 +41,7 @@ type startFake struct {
 	agents            []byte            // herdr's agent list, as each read of it gives it
 	reads             int               // how many times the start read that list
 	records           map[string]string // tab records the state folder holds before the start, by label
+	noTab             iface.HerdrCall   // a tab herdr refuses to open, when it holds an error
 }
 
 func (f *startFake) open(label string) string {
@@ -50,6 +51,9 @@ func (f *startFake) open(label string) string {
 	return pane
 }
 func (f *startFake) TabCreate(_, _, label string) (string, iface.HerdrCall) {
+	if f.noTab.Err != nil {
+		return "", f.noTab
+	}
 	return f.open(label), iface.HerdrCall{}
 }
 func (f *startFake) PaneSplit(pane, dir, _ string) (string, iface.HerdrCall) {
@@ -417,6 +421,24 @@ func TestStartScopeCodex(t *testing.T) {
 	brief, err := os.ReadFile(run.p + "/.swarm/state/brief-s.md")
 	if want := "The project is " + run.p + "; every relative path below is relative to it. You can write only in " + out + ".\n\nBuild story s.\n"; err != nil || string(brief) != want {
 		t.Errorf("brief %q (%v), want %q", brief, err, want)
+	}
+}
+
+// A planning start that fails, before its pane opens or once herdr refuses the agent, still leaves its plan
+// mark: it is all that tells wait --lead the plan expects that agent.
+func TestStartScopeCodexFails(t *testing.T) {
+	busy := startRefused(`{"error":{"code":"agent_name_taken"}}`)
+	for name, f := range map[string]*startFake{
+		"no pane":          {noTab: startRefused("no tab")},
+		"no agent started": {starts: []iface.HerdrCall{busy, busy}},
+	} {
+		run := startTest(t, f, "codex default high", Request{Role: "codex", Tab: "scope-e"})
+		if run.err == nil {
+			t.Errorf("%s: the start went through; want it to fail", name)
+		}
+		if _, err := os.Stat(run.p + "/.swarm/e/started/s"); err != nil {
+			t.Errorf("%s: plan mark: %v", name, err)
+		}
 	}
 }
 

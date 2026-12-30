@@ -3,6 +3,7 @@ package story
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,12 +11,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/stack"
 	"github.com/redscaresu/swarm-dev/internal/start"
 	"github.com/redscaresu/swarm-dev/internal/startretry"
 	"github.com/redscaresu/swarm-dev/internal/touchesrows"
+	"github.com/redscaresu/swarm-dev/internal/unblock"
 )
 
 // The words below are bash's: build_story (bin/lib/build.sh at 72397d14) run in a scratch root with each
@@ -73,7 +78,9 @@ type buildFake struct {
 	unlisted              bool
 	agentPane, tabPane    string
 	closeErr              error
-	oldGoal               bool // an earlier build's goal file is there
+	oldGoal               bool              // an earlier build's goal file is there
+	others                map[string]string // the board's other stories by slug: with any, the overlap check is the real one
+	building              string            // the one of others whose builder is open
 
 	calls, events []string
 	out, err      bytes.Buffer
@@ -103,6 +110,9 @@ func (f *buildFake) run(t *testing.T) error {
 		}
 		buildWrite(t, filepath.Join(board, "stories", buildSlug+".md"), text)
 	}
+	for slug, text := range f.others {
+		buildWrite(t, filepath.Join(board, "stories", slug+".md"), text)
+	}
 	if f.oldGoal {
 		buildWrite(t, filepath.Join(f.root, "proj", ".swarm", "briefs", buildSlug+".goal.md"), "old\n")
 	}
@@ -125,6 +135,9 @@ func (f *buildFake) deps(board string) BuildDeps {
 		ClashParent: func() (string, error) { f.log("clash_parent"); return f.clash, buildNone(f.clash) },
 		Overlap: func(s touchesrows.OverlapStart) touchesrows.OverlapResult {
 			f.log("touches_overlap")
+			if len(f.others) > 0 {
+				return touchesrows.OverlapCheck(f.overlapDeps(board), s)
+			}
 			if s.Slug != buildSlug || s.Strict != f.strict || s.Skip != f.clash {
 				panic("touches_overlap asked of " + s.Slug + " skipping " + s.Skip)
 			}
@@ -167,6 +180,22 @@ func (f *buildFake) deps(board string) BuildDeps {
 	}
 	d.StartLoopDeps = f.loopDeps()
 	return d
+}
+
+// overlapDeps is what the real overlap check reads: the board's rows, and building's builder alone open.
+func (f *buildFake) overlapDeps(board string) touchesrows.OverlapDeps {
+	return touchesrows.OverlapDeps{
+		Rows: func() ([]touchesrows.Row, error) {
+			return touchesrows.Rows(store.Files{}, touchesrows.Board{Stories: filepath.Join(board, "stories"), Project: f.root}, buildSlug)
+		},
+		Builder: func(slug string) string {
+			if slug == f.building {
+				return "open"
+			}
+			return "none"
+		},
+		CostsMoney: func(string) bool { return false },
+	}
 }
 
 // loopDeps is f as the start loop's deps.
@@ -376,6 +405,42 @@ func TestBuildRefusals(t *testing.T) {
 	}
 }
 
+// TestStrictSkipsItsOwnParents: over a board where every story touches one function, story --strict starts
+// a child past the parent its depends_on names and the clash parent stack_on_clash gives it, and starts a
+// parent past its running child, but an unrelated story in review still refuses it. If a start waited on
+// the story it stacks on, or on its own child, no stacked story would start; if the check passed over
+// others too, two builds would edit one function. Each goes red.
+func TestStrictSkipsItsOwnParents(t *testing.T) {
+	const touches = "touches: [bin/x.sh:f]\n---\n"
+	const inReview = "---\nstatus: review\nkind: code\n" + touches
+	for _, c := range []struct {
+		name string
+		f    buildFake
+		want string // the refusal, "" for a start
+	}{
+		{"its depends_on parent", buildFake{story: "---\nstatus: ready\ndepends_on: [p]\n" + touches, parents: "p",
+			others: map[string]string{"p": inReview}}, ""},
+		{"its clash parent", buildFake{story: "---\nstatus: ready\n" + touches, clash: "p", parents: "p",
+			others: map[string]string{"p": inReview}}, ""},
+		{"an unrelated story", buildFake{story: "---\nstatus: ready\ndepends_on: [p]\n" + touches, parents: "p",
+			others: map[string]string{"p": inReview, "u": inReview}}, "s: u (epic none) is open and touches bin/x.sh:f; start s after it merges"},
+		{"its running child", buildFake{story: "---\nstatus: ready\n" + touches, building: "kid",
+			others: map[string]string{"kid": "---\nstatus: ready\ndepends_on: [s]\n" + touches}}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := c.f
+			f.strict = true
+			got := ""
+			if err := f.run(t); err != nil {
+				got = err.Error()
+			}
+			if started := buildStarts(f.calls) == 1; got != c.want || started != (c.want == "") {
+				t.Errorf("story --strict said %q, started %v; want %q, %v", got, started, c.want, c.want == "")
+			}
+		})
+	}
+}
+
 // TestBuildBriefs holds a plain, a stacked, a clash-stacked and a reused start to bash's brief, its
 // lines in bash's order, and to the steps bash took.
 func TestBuildBriefs(t *testing.T) {
@@ -454,5 +519,48 @@ func TestBuildEscalate(t *testing.T) {
 	}
 	if want := []string{"escalate ok (attempt 3)"}; !slices.Equal(f.events, want) {
 		t.Errorf("events: got %q, want %q", f.events, want)
+	}
+}
+
+// If a strict start stacked on a clash makes its worktree anywhere but at its parent's branch on origin,
+// this goes red: over a real repo whose origin has story/c1 one commit past main, s starts there.
+func TestBuildStacksAtTheParentsHead(t *testing.T) {
+	f := &buildFake{strict: true, clash: "c1", parents: "c1", root: t.TempDir()}
+	board, src := filepath.Join(f.root, "board"), filepath.Join(f.root, "src")
+	buildWrite(t, filepath.Join(board, "stories", buildSlug+".md"), buildStoryText)
+	run := func(dir string, args ...string) string {
+		t.Helper()
+		full := append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
+		res, err := git.Repo{}.Run(iface.GitCall{Dir: dir, Bound: time.Minute, Args: full})
+		if err != nil || res.Code != 0 {
+			t.Fatalf("git %q: %v, exit %d: %s", args, err, res.Code, res.Stderr)
+		}
+		return strings.TrimSpace(res.Stdout)
+	}
+	run(f.root, "init", "-q", "--bare", "-b", "main", "origin.git")
+	run(f.root, "init", "-q", "-b", "main", "src")
+	run(src, "remote", "add", "origin", filepath.Join(f.root, "origin.git"))
+	run(src, "commit", "-q", "--allow-empty", "-m", "main")
+	run(src, "commit", "-q", "--allow-empty", "-m", "c1")
+	run(src, "push", "-q", "origin", "HEAD~1:refs/heads/main", "HEAD:refs/heads/story/c1")
+	want := run(src, "rev-parse", "HEAD")
+	run(src, "reset", "-q", "--soft", "HEAD~1")
+	run(src, "update-ref", "-d", "refs/remotes/origin/story/c1") // the start fetches it
+
+	d := f.deps(board)
+	stacks := stack.Deps{Repo: git.Repo{}, Events: events.New(store.Files{}, f.root, f.root, io.Discard), Now: time.Now,
+		NetBound: time.Minute, LocalBound: time.Minute,
+		Parent: func(_, p string) (unblock.Parent, error) {
+			return unblock.Parent{URL: "https://x/pull/c1", Branch: "story/" + p}, nil
+		},
+	}
+	d.Stack = func(src, wt string, parents []string) (stack.Started, error) {
+		return stacks.Start(buildSlug, src, wt, parents)
+	}
+	if err := Build(d, buildSlug, f.strict); err != nil {
+		t.Fatalf("Build: %v; stderr %q", err, f.err.String())
+	}
+	if got := run(filepath.Join(f.root, "src-wt", buildSlug), "rev-parse", "HEAD"); got != want {
+		t.Errorf("the worktree is at %s; want %s, origin/story/c1's head", got, want)
 	}
 }

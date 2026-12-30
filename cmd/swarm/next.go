@@ -451,7 +451,7 @@ func (w *nextWire) report(agent string) string {
 	return boardstate.ConductorReport(w.c.frame.project, w.conductEpic, agent)
 }
 
-// stop is stop_kind <name> <pane>: one read of the pane (the _stop-kind entry's), "" for no stop. It
+// stop is stop_kind <name> <pane>: one read of the pane (paneCheckStopKindWith's), "" for no stop. It
 // then takes claude_agents' listing for claudeAgents, as conductor_stop's session_state read it next.
 // Under a report each of the two is cut at the deadline and named in the skip file, which moves cuts.
 // A run with no signal catch of its own (next, _step) reads under one, so a TERM, HUP or INT kills the
@@ -878,7 +878,7 @@ func (w *nextWire) mergeRuleStop() (string, bool) {
 	return r.Stop(w.c.frame.setting(mergeKey))
 }
 
-// The folder merge_rule_stop hands _merge-rule stop: CLAUDE_CONFIG_DIR, else ~/.claude.
+// The folder mergeRuleStop reads the user's settings in: CLAUDE_CONFIG_DIR, else ~/.claude.
 const (
 	nextClaudeConfigEnv = "CLAUDE_CONFIG_DIR"
 	nextHomeEnv         = "HOME"
@@ -1144,14 +1144,14 @@ const (
 	nextQueuedHead   = " with no review on "
 )
 
-// holdLines is lead_hold_lines: the _hold --list entry's lines, run in-process. A read that failed is
+// holdLines is lead_hold_lines: holdList's lines, run in-process. A read that failed is
 // a warning on stderr, and no line.
 func (w *nextWire) holdLines() []string {
 	var out bytes.Buffer
 	sub := *w.c
-	sub.stdout, sub.stderr, sub.args = &out, io.Discard, []string{holdList}
+	sub.stdout, sub.stderr = &out, io.Discard
 	sub.kept = nil
-	if code := holdCmd(&sub); code != 0 {
+	if code := holdList(&sub); code != 0 {
 		w.warnNow("warning: the lead's holds could not be read (exit " + strconv.Itoa(code) + "), so no lead-hold: line is shown")
 		return nil
 	}

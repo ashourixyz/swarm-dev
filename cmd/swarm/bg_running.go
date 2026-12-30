@@ -42,7 +42,7 @@ const bgRunningNo = 1
 
 func init() {
 	// Neither form has a bash caller left: next and a note's later wake run bgRunningBetweenCmd in process
-	// (next.go's nextBetween), and the wait and the stall reads ask internal/bgtasks. The fixtures run both.
+	// (next.go's nextBetween), and the wait and the stall reads ask internal/bgtasks. tests/bg_running_test.sh runs it.
 	register("_bg-running", entry{needsFrame: true, run: func(c *call) int {
 		return bgRunningCmd(c, herdr.Runner{}, clock.Real)
 	}})

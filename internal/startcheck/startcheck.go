@@ -1,6 +1,6 @@
 // Package startcheck holds the checks an agent's start makes on the programs it runs on: bash's
 // require_claude, require_listed, version_at_least and require_herdr_version (bin/lib/agents.sh),
-// which the binary's _require-claude and _require-herdr-version entries run (cmd/swarm/startcheck.go).
+// which cmd/swarm's starts, restart and conduct run.
 // Each check gives nil when it passes, and otherwise an error whose text is bash's die line.
 package startcheck
 
@@ -32,7 +32,7 @@ const MinHerdr = "0.9.2"
 const (
 	versionBound = 30 * time.Second // claude --version and herdr --version
 	agentsBound  = 30 * time.Second // claude agents --json
-	herdrBound   = 10 * time.Second // herdr agent list, as _session-for-pane bounds it
+	herdrBound   = 10 * time.Second // herdr agent list
 )
 
 // Runner is what RequireClaude runs: the version reads and herdr's agent list.

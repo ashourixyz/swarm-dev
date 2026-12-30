@@ -358,3 +358,24 @@ func TestHoldIsBashs(t *testing.T) {
 		})
 	}
 }
+
+// If the review agent's state were read once a run, its first answer would stand and the second Hold
+// would still hold b1: this goes red. A review agent busy through the last round holds its idle builder,
+// and once it reads idle at the end it holds nothing; HeldWhy still names it from the round's kept hold,
+// which is what internal/upgrade's End leaves the builder with.
+func TestHoldReadsTheReviewAgentEachTime(t *testing.T) {
+	r := holdSetup(t, holdCase{List: []string{"review-b1 w:r review old", "b1 w:b1 code old"}, Marks: []string{"ready-conduct-e"}})
+	states := []string{upgradestate.StateBusy, upgradestate.StateIdle}
+	r.d.State = func(string, string) string {
+		st := states[0]
+		states = states[1:]
+		return st
+	}
+	round, end := r.d.Hold("e", nil, "review-b1"), r.d.Hold("e", nil, "review-b1")
+	if round != "review review-b1" || end != "" {
+		t.Errorf("Hold gave %q while review-b1 was busy, then %q once idle; want %q, then none", round, end, "review review-b1")
+	}
+	if got, want := r.d.HeldWhy("e", round), "its review agent review-b1 stayed busy"; got != want {
+		t.Errorf("HeldWhy of the round's hold = %q; want %q", got, want)
+	}
+}

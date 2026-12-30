@@ -221,6 +221,9 @@ func TestWorktreesYes(t *testing.T) {
 	}
 	list := tidyTestGit(t, r.root+"/proj", "worktree", "list", "--porcelain")
 	tidyTestContains(t, false, list, "/proj-wt/gone\n", "prune drops the record of a folder removed by hand")
+	for _, branch := range []string{"story/merged", "story/pushed"} {
+		tidyTestEqual(t, "  "+branch+"\n", tidyTestGit(t, r.root+"/proj", "branch", "--list", branch), "a removed story worktree's local branch stays")
+	}
 }
 
 func TestWorktreesGhUnknown(t *testing.T) {
@@ -430,6 +433,39 @@ func TestWorktreesEndedOtherHead(t *testing.T) {
 	}
 }
 
+// If a row that says the PR ended decided before tidy's own reasons to keep a worktree, --yes would remove one
+// that is worked in: with a file not committed, a pane open in it, its PR open again or its story on the
+// board. This goes red.
+func TestWorktreesEndedKept(t *testing.T) {
+	for _, tc := range []struct {
+		name, why string
+		do        func(root string, d *Deps)
+	}{
+		{"a file not committed", "it has uncommitted work", func(root string, _ *Deps) { tidyTestWrite(t, root+"/proj-wt/w/new.txt", "new\n") }},
+		{"a pane open in it", "pane w:9 is open in it", func(root string, d *Deps) {
+			d.PaneList = func(time.Duration) ([]byte, error) {
+				return []byte(`{"result":{"panes":[{"pane_id":"w:9","cwd":"` + root + `/proj-wt/w"}]}}`), nil
+			}
+		}},
+		{"its PR open again", "its branch board/x has an open PR", func(_ string, d *Deps) {
+			d.OpenHeads = func(string) ([]string, HeadsEnd) { return []string{"board/x"}, HeadsRead }
+		}},
+		{"its story on the board", "its story is on the board", func(root string, _ *Deps) {
+			tidyTestWrite(t, root+"/proj/docs/stories/w.md", "---\nstatus: later\n---\n")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, head := tidyTestEnded(t, "board/x")
+			tidyTestWrite(t, r.root+"/proj"+EndsFile, End{Branch: "board/x", State: EndMerged, URL: tidyTestPR, Head: head}.Line())
+			d := r.deps("")
+			tc.do(r.root, &d)
+			tidyTestEqual(t, 0, Worktrees(d, true))
+			tidyTestEqual(t, "worktrees under <root>/proj-wt:\n  keep    w  "+tc.why+"\nno worktree to remove\n", r.text())
+			tidyTestExists(t, true, r.root+"/proj-wt/w")
+		})
+	}
+}
+
 // If tidy deleted a branch by name alone, a commit it gained since the check would be lost; this goes red.
 func TestWorktreesEndedBranchMoved(t *testing.T) {
 	r, head := tidyTestEnded(t, "board/x")
@@ -462,7 +498,7 @@ func TestWorktreesEndsUnread(t *testing.T) {
 	tidyTestEqual(t, 1, strings.Count(r.err.String(), "swarm: tidy: cannot read "+r.root+"/proj/.swarm/pr-ends.tsv, so no worktree is judged by its ended PR: "))
 }
 
-// tidyTestPick is a _tidy-panes pick: a retired agent, a done agent, an empty pane, and one it keeps.
+// tidyTestPick is a pick of tidy's panes: a retired agent, a done agent, an empty pane, and one it keeps.
 var tidyTestPick = []Pane{
 	{Pane: "w:1", Name: "a-done", Reason: "retired", Tab: "t1"},
 	{Pane: "w:2", Name: "b", Reason: "done; its story left the board", Tab: "t1"},

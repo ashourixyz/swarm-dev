@@ -65,7 +65,7 @@ func story(n, state, mergedAt, updated, branch, sha, runStatus string) ([][]any,
 	}
 }
 
-// storyCase is tests/gh_cache_test.sh's PRs, read twice: 1 merged, 2 open, 3 merged with its run
+// storyCase is five stories' PRs, read twice: 1 merged, 2 open, 3 merged with its run
 // still running until it is done, 4 closed without a merge, and 5 merged with no runs listed.
 func storyCase() recordsCase {
 	cc := recordsCase{Name: "gh-cache-test-prs"}
