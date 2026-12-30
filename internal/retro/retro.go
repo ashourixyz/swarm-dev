@@ -51,7 +51,7 @@ type Input struct {
 	Stdout io.Writer
 	// Stderr takes the line when the temp file cannot be removed.
 	Stderr io.Writer
-	// Sections runs retro's sections with the 8 context arguments _retro-sections takes, writing what
+	// Sections runs retro's sections with the 8 context arguments, writing what
 	// they print to stdout, and returns the code the run exits with: 1 when a section failed.
 	Sections func(context []string, stdout io.Writer) int
 }

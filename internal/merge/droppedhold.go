@@ -4,8 +4,8 @@ package merge
 // bin/lib/merge.sh's dropped_hold and dropped_note: what the PR's commit list, a read of its head and
 // the dropped-lines check say, made into a pass, a hold, an unchecked hold or a refusal, each word for
 // word, with the text the item in review records. Its three reads come in as funcs, so it starts no
-// process. The binary's _dropped-hold entry (cmd/swarm/dropped_hold.go) fills the reads, and bash's
-// dropped_hold is glue that passes the outcome to protected_note and merge_fail.
+// process. Merge (cmd/swarm/dropped_hold.go and merge_checks.go) fills the reads and
+// passes the outcome to its refusal.
 
 import (
 	"fmt"

@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -26,12 +25,7 @@ const queueDroppedUsage = "_queue-dropped takes read <file> [--keep-unnamed] [<o
 // a repo it does not name stand.
 const queueDroppedKeepUnnamed = "--keep-unnamed"
 
-func init() {
-	// wait --lead (bin/lib/lifecycle.sh) runs read on its heads pass and lines on each poll.
-	register("_queue-dropped", entry{needsFrame: true, run: func(c *call) int { return queueDropped(c, gh.Host{}) }})
-}
-
-// queueDropped is the _queue-dropped entry. read reads each <owner/repo>'s open story PRs that the
+// queueDropped runs in-process from wait --lead (lead_wait.go and lead_queue.go). read reads each <owner/repo>'s open story PRs that the
 // merge queue dropped (leadqueue.QueueDropRead), counting each PR a story's prs: names on stdin
 // (queueDroppedNamed) as that story's, and writes them to <file> as JSON, keeping <file>'s old
 // rows for a repo whose read failed (leadqueue.QueueDropKeep), one stderr line each, and with

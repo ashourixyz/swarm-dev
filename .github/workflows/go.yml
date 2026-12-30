@@ -165,8 +165,8 @@ jobs:
             exit 1
           fi
 
-  # cmd/swarm's tests, split by name over jobs that run at the same time (scripts/go-shard.sh). The shard
-  # list is 1 to N, each once (tests/go_shard_test.sh).
+  # cmd/swarm's tests, split by name over jobs that run at the same time (shardRun in
+  # cmd/swarm/shard_test.go). The shard list is 1 to N, each once (internal/layers/workflow_jobs_test.go).
   go-checks-shard:
     runs-on: ubuntu-latest
     strategy:
@@ -202,12 +202,10 @@ jobs:
       - name: Run this shard of cmd/swarm's tests
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.gate.outputs.board_only != 'true' }}
         env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        # go test ends a package at 10 minutes when no -timeout is given.
-        # The pattern is set on its own line, so a selector that fails stops the step, not runs every test.
-        run: |
-          pattern="$(scripts/go-shard.sh "${SHARD}")"
-          go test -timeout 30m -run "${pattern}" ./cmd/swarm
+          GO_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        # go test ends a package at 10 minutes when no -timeout is given, and its cache does not see
+        # GO_TEST_SHARD, so -count=1 keeps it from passing on another shard's result.
+        run: go test -count=1 -timeout 30m ./cmd/swarm
 
   # The required check: one name, green only when every job above passed, so a shard that failed, was
   # cancelled or never ran leaves it red. A skipped job is not success. It runs whatever its needs did, but

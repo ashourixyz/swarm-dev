@@ -119,7 +119,7 @@ type RouteDeps struct {
 	Field func(file, key string) string
 	// CanList says whether a folder is not there, or is there and can be listed (-r and -x).
 	CanList func(dir string) bool
-	// LeadPR is the binary's _lead-pr: its output, stdout and stderr together, and its exit code.
+	// LeadPR is cmd/swarm's leadPR: its output, stdout and stderr together, and its exit code.
 	LeadPR func(url, headRef string) (out string, code int)
 	// Origin is origin_repo, the project's GitHub repo in lower case, or its line when ok is false.
 	Origin func() (own string, ok bool)
@@ -463,7 +463,7 @@ func routeSlug(file string) string {
 }
 
 // routeLead is lead_pr: a board stories/ or epics/ folder that is there but cannot be listed refuses
-// first, as the binary's glob would read it as empty; then _lead-pr judges the PR. Its failure refuses
+// first, as the binary's glob would read it as empty; then LeadPR judges the PR. Its failure refuses
 // with its last line, its die prefix cut, under one --lead: prefix, or says it said nothing; a PR it
 // takes has its line printed and recorded under the URL.
 func routeLead(d RouteDeps, a RouteArgs, pr RoutePR) RouteFound {

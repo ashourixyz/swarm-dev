@@ -6,7 +6,7 @@ package next
 //
 // Front matter is read through the Graph's frontmatter.Reader and the open depends_on through the
 // Graph itself. The out-of-scope findings come from findingsopen.Open, run in-process, where bash
-// starts the binary's _out-of-scope-findings for them. The reads bash
+// starts a binary command for them. The reads bash
 // takes from across bin/lib (touches_rows.py --idle's rows, plannable_epics, epic_has_stories,
 // epic_ready_story, staged_draft, buildable_story, worktree_for and has_records) come in as IdleDeps'
 // funcs, so this file waits on no port of them.
@@ -150,7 +150,7 @@ func idleWarn(tail string) error {
 //
 // warning is IdleWarned's error, for stderr; err joins the reads that failed (a story's front matter,
 // the board's folder), which bash prints on stderr too. The lines stand either way. bash reads the
-// findings through the binary's _out-of-scope-findings, and warns that none is offered when that start
+// findings through a binary command, and warns that none is offered when that start
 // fails; here Open runs in-process with no day, which it never fails on (an unreadable findings file
 // lists nothing), so its error, were it to give one, joins err and no finding is offered.
 func (d IdleDeps) IdleLines(step string) (lines []string, warning, err error) {
