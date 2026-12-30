@@ -58,6 +58,7 @@ scripts/test.sh Makefile	all
 # test as naming one; this row is how the selector's files reach it.
 scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
 scripts/build.sh	tests/build_test.sh
+scripts/go-shard.sh	tests/go_shard_test.sh
 # The speed job's paths gate: its test runs it on a fixture repo of its own.
 scripts/speed-paths.sh	tests/speed_paths_test.sh
 scripts/*	named
@@ -1275,7 +1276,7 @@ internal/framefields/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh t
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.
-.github/workflows/*	named tests/workflow_triggers_test.sh
+.github/workflows/*	named tests/workflow_triggers_test.sh tests/go_shard_test.sh
 # The docs: the tests that name the file, always the ones that check or read the real docs, and
 # command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
 # epic_briefs_test.sh, plan_epic_test.sh and upgrade_backlog_test.sh read docs/reference*.md through a glob.

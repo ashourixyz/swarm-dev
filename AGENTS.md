@@ -540,9 +540,11 @@ never `[[wikilinks]]`.
 Action to a commit SHA, with `persist-credentials: false` and read-only permissions; zizmor fails
 the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`; `test` passes when its 14 `test-shard` jobs do (`SHARD=i/N` runs one locally).
 The `shellcheck` job checks only the changed shell files on a PR, and every shell file in the merge queue and on a push to `main`.
-`go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, go test and the Go layer checks.
+`go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, staticcheck, errcheck, go test and the Go layer checks.
+It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and each of the 4 `go-checks-shard` jobs (those tests, split by name through `scripts/go-shard.sh i/N`) passed; a shard that failed, was cancelled or never ran leaves it red.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
-`macos-tests` (`.github/workflows/macos.yml`) runs `go test -timeout 30m ./...` and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
+`macos-tests` (`.github/workflows/macos.yml`) runs the Go tests and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
+It is green only when each of the 3 `macos-shard` jobs passed: each runs a third of `cmd/swarm`'s tests (`scripts/go-shard.sh`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
 A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `tests/workflow_triggers_test.sh` fails, naming the test, on one that breaks this, and on a workflow's `go test ./...` with no `-timeout`.
