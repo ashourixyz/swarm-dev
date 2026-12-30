@@ -198,7 +198,7 @@ fx_dropped_octopus() { dropped_octopus; FX_CMD=(bash "${TREE}/bin/swarm.sh" drop
 fx_dropped_merge_unchecked() { dropped_octopus; FX_CMD=(bash -c "${DROPPED_MERGE_CMD}" _ "${TREE}" "${DROPPED_URL}"); }
 
 # dropped-lines on a stacked build's merge of a merged parent's branch that drops a base line
-# (tests/dropped_lines_test.sh's PMD, in w on t): par, off main, replaces t2; kid, stacked on par, adds
+# (PMD, in w on t): par, off main, replaces t2; kid, stacked on par, adds
 # k; main appends t-main, which kid merges and par lacks; par appends t-par, so kid's merge of par
 # conflicts, and its resolution keeps t-par alone (PMD), dropping main's line from kid's side. par then
 # merges main, keeping both, and squash-merges into main (SQ), pushed to o/r. gh lists PR #6, which

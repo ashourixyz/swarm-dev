@@ -21,7 +21,7 @@ const (
 	unionCommitTestBound   = 30 * time.Second
 )
 
-// unionCommitTestGPG is the stub gpg the clone signs with, as tests/merge_base_moved_test.sh's: it
+// unionCommitTestGPG is the stub gpg the clone signs with: it
 // logs its arguments, fails while <sign>/fail is there, and hangs while <sign>/slow is there. %s is
 // the sign folder.
 const unionCommitTestGPG = `#!/bin/sh

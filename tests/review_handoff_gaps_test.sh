@@ -357,7 +357,7 @@ printf '#!/bin/sh\ncase "$1 $2" in\n  "agent list") printf '"'"'{"result":{"agen
 # ps: the real one, except that a process list (-A) holds only this run's processes, which start no
 # swarm.sh of their own. The poll reads the machine's whole list for a process that answers for s1 (a
 # `swarm.sh tell s1`, `step-up s1` or `wait-pr` on its PR), and another test running one at the same
-# time (step_up_slow_start_test.sh's `swarm.sh step-up s1 stalled`, in the same CI shard) would make s1
+# time (a `swarm.sh step-up s1 stalled`, in the same CI shard) would make s1
 # busy here and the no-review: case below quiet.
 # shellcheck disable=SC2016 # the stub's own shell expands $*
 printf '#!/bin/sh\ncase " $* " in *" -A "*) %s "$@" | grep -F "%s"; exit 0 ;; esac\nexec %s "$@"\n' \
