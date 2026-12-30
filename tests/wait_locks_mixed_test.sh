@@ -130,7 +130,6 @@ check "a lock two minutes old is cleared and taken: the record written, the api-
 # ---------------------------------------------------------------------------------------------------
 # The sign lock: PANE_DIR/s-sign.sign.lock, taken by the sign hold under `swarm.sh wait --stall s-sign` and
 # `swarm.sh step-up s-sign stalled`. The signing subkey's passphrase is not cached: blocked.
-TREE="${HERE}/.."
 sg_scene
 sg_gpg stub - P
 SP="${SCENE_PROJ}" SLOCK="${SCENE_PROJ}/.swarm/panes/s-sign.sign.lock" EV="${SCENE_PROJ}/.swarm/events.tsv"

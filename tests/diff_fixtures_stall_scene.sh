@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_stall_scene.sh — stall_scene, the scene in which `swarm.sh wait --stall <name>` finds a
-# builder stalled. It defines no fixture (no fx_ function), so tests/speed_run.sh loads it and runs nothing
-# from it. tests/incidents_test.sh and tests/wait_locks_mixed_test.sh source it, and a fixture may call it.
+# builder stalled. tests/incidents_test.sh and tests/wait_locks_mixed_test.sh source it, and
+# tests/diff_fixtures_sign.sh's sg_scene calls it.
 #
 # stall_scene <dir> <name> <minutes> — under <dir>, the code builder <name> of story <name>, with no sign
 # of life for <minutes> minutes:
@@ -17,8 +17,8 @@
 #                                read prints one line, agent wait returns at once, and pane process-info
 #                                prints nothing, so no test run is seen and no command is named
 #   <dir>/bin/claude             a claude stub whose agents --json lists the session busy; any other call fails
-# It sets SCENE_PROJ, SCENE_WT, SCENE_LOG (the session log), SCENE_BIN (put it first on PATH, or name its
-# herdr as FX_HERDR) and SCENE_ENV, the NAME=value words a wait on the scene takes: the project, herdr's
+# It sets SCENE_PROJ, SCENE_WT, SCENE_LOG (the session log), SCENE_BIN (put it first on PATH)
+# and SCENE_ENV, the NAME=value words a wait on the scene takes: the project, herdr's
 # pane, CLAUDE_PROJECTS_DIR, the claude stub's list, a 1 s stall poll and a wait begun <minutes> ago.
 stall_scene() {
   local dir="$1" name="$2" at iso
@@ -43,8 +43,7 @@ print(datetime.datetime.fromtimestamp(a, datetime.timezone.utc).strftime("%Y-%m-
   printf '{"type":"assistant","timestamp":"%s","message":{"model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}\n' \
     "${iso}" > "${SCENE_LOG}"
   printf '[{"sessionId":"sess-%s","status":"busy"}]' "${name}" > "${dir}/agents.json"
-  # Its own claude stub, as tests/speed_run_test.sh runs the fixtures on a copy without tests/claude_stub.sh:
-  # `agents --json` prints the list CLAUDE_STUB_AGENTS names, and any other call fails.
+  # The claude stub: `agents --json` prints the list CLAUDE_STUB_AGENTS names, and any other call fails.
   # shellcheck disable=SC2016 # the stub expands them when it runs, not this shell
   printf '#!/bin/sh\n[ "$*" = "agents --json" ] || exit 1\ncat "${CLAUDE_STUB_AGENTS}"\n' > "${SCENE_BIN}/claude"
   cat > "${SCENE_BIN}/herdr" <<STUB

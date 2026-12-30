@@ -1,13 +1,7 @@
 # shellcheck shell=bash
-# diff_fixtures_unblock_scan.sh — tests/speed_run.sh's fixtures for unblock's board read: swarm.sh
-# unblock and unblock --startable on a board with one story for each rule the binary's _unblock-scan
-# reads (internal/unblockscan), and unblock --startable on a generated board, which
-# tests/speed_list.txt times. A tree with the _unblock-scan marker reads the board in the binary; an
-# older tree reads it story by story in bash. Both must print the same lines, write the same state and
-# log the same events. No fixture makes a gh or herdr call, so FX_CALLS names none. speed_run.sh
-# sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a
-# fixture sets. internal/unblockscan's Go test builds the same board through unblock_scan_board.
-# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
+# diff_fixtures_unblock_scan.sh — a board with one story for each rule unblock's board read
+# (internal/unblockscan) follows, for unblock_scan_test.sh. internal/unblockscan's TestGolden builds the same
+# board in Go (goldenBoard), so a change to one is a change to both.
 
 # unblock_scan_item <dir> <slug> <front matter line>... — a story or epic file under <dir>.
 unblock_scan_item() {
@@ -67,26 +61,4 @@ unblock_scan_board() {
   unblock_scan_item "${s}" hist "status: blocked" "depends_on: [hep]"
   unblock_scan_item "${s}" held "status: blocked" "epic: e1" "depends_on: [gone-dep]" "held_by: other" "prs: https://github.com/o/r/pull/2"
   unblock_scan_item "${s}" zchain "status: blocked" "epic: e1" "depends_on: [free]"
-}
-
-# unblock_scan_generate <proj> <n> — a board of <n> stories shaped like a large real one: ten active
-# epics, the odd ones waiting on the even one before them, and each story blocked on the next in its
-# chain, so unblock leaves almost all of them. Every twentieth story's dep is gone, so it is readied.
-unblock_scan_generate() {
-  local s="$1/docs/stories" e="$1/docs/epics" i dep
-  unblock_scan_project "$1"
-  for i in 0 1 2 3 4 5 6 7 8 9; do
-    if (( i % 2 )); then unblock_scan_item "${e}" "g${i}" "status: active" "depends_on: [g$((i - 1))]"
-    else unblock_scan_item "${e}" "g${i}" "status: active"; fi
-  done
-  for (( i = 0; i < $2; i++ )); do
-    dep="s$((i + 1))"; (( i % 20 )) || dep=gone-dep
-    unblock_scan_item "${s}" "s${i}" "status: blocked" "epic: g$((i % 10))" "depends_on: [${dep}]"
-  done
-}
-
-# A generated board of 200 stories, unblock --startable g0: what a conductor runs before each build.
-fx_unblock_scan() {
-  unblock_scan_generate "${ROOT}/proj" 200
-  FX_CWD="${ROOT}/proj"; FX_CMD=(bash "${TREE}/bin/swarm.sh" unblock --startable g0)
 }

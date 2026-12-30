@@ -1,16 +1,7 @@
 # shellcheck shell=bash
-# diff_fixtures_graph.sh — tests/speed_run.sh's fixtures for the board graph that status and next walk:
-# swarm.sh status --all and swarm.sh next on a populated board, where the seed fixtures in
-# diff_fixtures_cmds.sh run them on an empty one. A port of the graph reads (blocked_why, open_item,
-# money_why and the readers under them) must print the same lines, write the same files and log the
-# same events on it, and tests/speed_list.txt times fx_status_board and fx_next_board. A port that
-# starts a process per story adds only a few dozen starts on this board's 26 stories, so
-# diff_fixtures_large_board.sh times the same commands on 150. One fixture adds a story no one can read,
-# which holds every PR, so it gets a board of its own.
-# The project has no origin and runs outside herdr, so no fixture makes a gh or herdr call: FX_CALLS
-# names none. speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
-# header says what a fixture sets.
-# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
+# diff_fixtures_graph.sh — the populated board reader_lists_test.sh runs swarm.sh status and next on, with
+# one story for each case the board graph's readers (blocked_why, open_item, money_why and those under
+# them) tell apart. The project has no origin.
 
 # graph_item <dir> <slug> <front matter line>... — a story or epic file under <dir>.
 graph_item() {
@@ -18,8 +9,8 @@ graph_item() {
   { echo ---; printf '%s\n' "$@"; printf -- '---\n\n# %s\n' "${slug}"; } > "${dir}/${slug}.md"
 }
 
-# graph_board <proj> — the board, and FX_ENV with an hour for the report's reads: a git repo with no
-# commit, an empty config (merge = human) and 26 stories across 7 epics.
+# graph_board <proj> — the board: a git repo with no commit, an empty config (merge = human) and 26
+# stories across 7 epics.
 # Each story is named for the case it covers:
 #   e-core     active: a done, two ready and a later story; blocked ones on an open story (waits-open),
 #              a hand step (hand-step), nothing (by-hand), a depends_on with a # comment (dep-comment),
@@ -70,42 +61,4 @@ graph_board() {
   graph_item "${e}" e-loop-a "status: split" "parent: e-loop-b"
   graph_item "${e}" e-loop-b "status: split" "parent: e-loop-a"
   graph_item "${s}" waits-loop "status: blocked" "kind: code" "depends_on: [e-loop-a]"
-  # An hour for the report's reads, so none is cut on a slow host and a run never differs by one.
-  FX_ENV=(SWARM_REPORT_SECONDS=3600)
 }
-
-# The board, status --all: its waiting rows, one per blocked story with blocked_why's reason, and the
-# awaiting-your-merge rows with their costs tags.
-fx_status_board() {
-  graph_board "${ROOT}/proj"
-  FX_CWD="${ROOT}/proj"; FX_CMD=(bash "${TREE}/bin/swarm.sh" status --all)
-}
-
-# The board, next: the step it names, read through the same graph.
-fx_next_board() {
-  graph_board "${ROOT}/proj"
-  FX_CWD="${ROOT}/proj"; FX_CMD=(bash "${TREE}/bin/swarm.sh" next)
-}
-
-# READER_GRAPH_BODY: the command that runs each graph form, run as bash -c with the binary and the board as $1
-# and $2. Each form gets arguments from the board, and the script exits 1 unless each one exits 0 and
-# prints one line for each argument. costs-money answers by its exit alone: 0 on rev-money, 1 on rev-none.
-# It counts lines with read, writes no file, and starts no program but the binary.
-# shellcheck disable=SC2016 # the inner bash expands $1, $2 and the rest
-READER_GRAPH_BODY='
-bin="$1"; s="$2/stories"; e="$2/epics"
-lines() { local out n=-1 want=$(($# - 1)); out="$("${bin}" _reader "$@" 2> /dev/null; echo "rc=$?")"
-  [[ "${out}" == *rc=0 ]] || exit 1
-  while IFS= read -r _; do n=$((n + 1)); done <<< "${out}"; [[ ${n} -eq ${want} ]] || exit 1; }
-lines blocked-why "${s}/waits-open.md" "${s}/hand-step.md" "${s}/by-hand.md" "${s}/dep-done.md" "${s}/ew-story.md" "${s}/waits-lead.md" "${s}/waits-loop.md"
-lines open-deps "core-open core-done" "" "operator:x" "e-split e-after"
-lines open-parents "${s}/waits-open.md" "${s}/rev-stacked.md"
-lines open-item "${s}/core-open.md" "${s}/core-done.md" "${e}/e-split.md" "${e}/e-after.md" "${e}/e-loop-a.md"
-lines has-child-epics e-split e-loop-a
-lines epic-after-only "${e}/e-after.md" "${e}/e-core.md"
-lines money-walk rev-money rev-stacked rev-none
-lines money-why rev-unknown rev-none
-lines costs-value "${s}/rev-money.md" "${s}/rev-unknown.md" "${s}/rev-none.md"
-"${bin}" _reader costs-money "${s}/rev-money.md" 2> /dev/null || exit 1
-! "${bin}" _reader costs-money "${s}/rev-none.md" 2> /dev/null || exit 1
-'

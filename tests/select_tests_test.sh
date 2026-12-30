@@ -143,8 +143,6 @@ print(len(reads) - len(set(t for t in reads if t.endswith("_test.sh"))) < len(te
 PY
 )"
 check "two changed paths read each test once and list the helpers once" "${once}" "True 1"
-check "a tests/diff_fixtures_*.sh file selects removed_test.sh, which greps every tests/*.sh" \
-  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/removed_test.sh)"
 check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, the port tests that scan Go, command_names_test.sh, which greps it for a bare /swarm, binary_dispatch_test.sh, which runs the binary, removed_test.sh, which greps it for a removed name, and events_fixture_test.sh, whose redact.py takes its words from it, and no other" \
   "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/x.go; ${commit}")" \
   "$(lines tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"

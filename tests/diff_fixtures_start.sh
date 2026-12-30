@@ -1,14 +1,6 @@
 # shellcheck shell=bash
-# diff_fixtures_start.sh — tests/speed_run.sh's fixtures for `swarm.sh agent <tab> <name> <cwd> <role>
-# <prompt-file>` (the binary's agent entry, cmd/swarm/agent.go, and internal/start's Start, once bash's
-# agent_cmd and start_agent): one agent started in a fresh herdr pane with a clean environment, then its
-# brief. A base and a head that port the start must print the same lines (the last one `<name> <pane>
-# <kind>:<model>:<effort>`), exit the same way, write the same files and make the same herdr calls. A
-# Claude start mints a session id and types a marker with the start's pid, which speed_run.sh masks
-# (<uuid-N>, and <pid> in `agent environment ready <pid>.<try>`).
-# speed_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
-# what a fixture sets. start_herdr_stub and start_claude_stub are for other fixture files too.
-# shellcheck disable=SC2034 # speed_run.sh reads the FX_ settings
+# diff_fixtures_start.sh — the herdr and claude stubs a start runs on: board_pr_kinds_test.sh,
+# record_lock_test.sh and pr_removes_story_test.sh source it.
 
 # start_herdr_stub <stub> <dir> — write <stub>, a herdr that keeps its state in <dir> and appends each
 # call, its arguments one a line and a blank line after, to <dir>/log. Panes are w:1, w:2, ... in the
@@ -36,7 +28,7 @@
 start_herdr_stub() {
   { printf '#!/bin/sh\nH=%q\n' "$2"
     cat <<'STUB'
-# The log, with a --seq value of 19 digits (the clock's nanoseconds) as <seq>, as speed_run.sh masks it in a call.
+# The log, with a --seq value of 19 digits (the clock's nanoseconds) as <seq>.
 { prev=; for a in "$@"; do
     case "$prev:$a" in --seq:[0-9]*) [ ${#a} -ne 19 ] || a='<seq>' ;; esac
     printf '%s\n' "$a"; prev=$a
@@ -104,39 +96,3 @@ esac
 STUB
   chmod +x "$1/claude"
 }
-
-# start_bin — build the tree's binary as binary_path finds or builds it, so the run times the start and
-# not the build: a tree that is a git checkout builds its own, as speed_run.sh passes it no SWARMDEV_BIN;
-# one with no .git takes make test's.
-# shellcheck disable=SC2016 # the inner bash expands $1
-start_bin() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$2" && binary_path "$1"' _ "${TREE}" "$(tree_binary_sh "${TREE}")" ) \
-    > /dev/null 2>&1 || true
-}
-
-# start_project <role> [name] [tab] — the project ROOT/proj (P), a git repo with an empty config, story s
-# on the board (env: [FX_TOKEN]), the brief ROOT/brief.md, the herdr stub (state in ROOT/h, H) and claude
-# first on PATH. The command, from the project, in herdr pane w:lead of workspace w with no herdr socket
-# (so no lead-agents workspace), is `swarm.sh agent <tab> <name> <P> <role> ROOT/brief.md`, <name> s and
-# <tab> t by default, with FX_TOKEN set and naps cut to their floor.
-start_project() {
-  P="${ROOT}/proj" H="${ROOT}/h"
-  mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${H}"
-  git -C "${P}" init -q
-  : > "${P}/.claude/swarm/config"
-  printf '%s\n' --- "status: building" "kind: code" "epic: e" "env: [FX_TOKEN]" --- "" "# s" > "${P}/docs/stories/s.md"
-  printf '%s\n' "Build story s." > "${ROOT}/brief.md"
-  start_herdr_stub "${ROOT}/herdr-stub" "${H}"
-  start_claude_stub "${ROOT}/bin"
-  start_bin
-  FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
-  FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:lead FX_TOKEN=fx
-    SWARM_SLEEP_SCALE=0.01)
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" agent "${3:-t}" "${2:-s}" "${P}" "$1" "${ROOT}/brief.md")
-  FX_CALLS=("herdr pane run" "herdr pane wait-output" "herdr agent start" "herdr agent prompt")
-}
-
-# A claude builder of story s, whose env: names FX_TOKEN: the launch wrapper exports it, the session id
-# goes to agent start's --session-id and the resume command's --resume, and stdout ends with
-# `s w:1 claude:opus:high`.
-fx_agent_claude_builder() { start_project code; FX_EXPECT="s w:1 claude:opus:high"; }

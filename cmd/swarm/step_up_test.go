@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -35,7 +36,7 @@ case "$1" in
 esac
 `
 
-// stepUpTestHerdr wraps the start fixtures' herdr stub: on agent start it copies the story's marker
+// stepUpTestHerdr wraps stepUpTestHerdrStub: on agent start it copies the story's marker
 // beside the stub, as the marker the rung starts under, and with $STEP_UP_TEST_ROOT/hold there it says
 // so in started and waits a second, so a test can stop the run mid-start.
 const stepUpTestHerdr = `#!/bin/sh
@@ -47,10 +48,56 @@ fi
 exec "$R/herdr-stub" "$@"
 `
 
-// stepUpRig is tests/diff_fixtures_start_callers.sh's project for a step-up (fx_start_step_up's): story s
+// stepUpTestHerdrStub is a herdr that keeps its state in $STEP_UP_TEST_ROOT/h and appends each call, its
+// arguments one a line and a blank line after, to h/log. h/panes and h/agents hold what pane list and
+// agent list answer, one a line. A tab create opens the next of panes w:1, w:2, ... in workspace w, a pane
+// run copies the launch wrapper it runs (its last word) to h/<its name>, an agent start adds the agent,
+// idle, and any call the tests do not make exits 1.
+const stepUpTestHerdrStub = `#!/bin/sh
+H="${STEP_UP_TEST_ROOT:?}/h"
+{ printf '%s\n' "$@"; echo; } >> "$H/log"
+# arg <name> <args...>: the value after --<name>.
+arg() { want="--$1"; shift; while [ $# -gt 1 ]; do [ "$1" = "$want" ] && { echo "$2"; return; }; shift; done; }
+# list <key> <file> <format>: <file>'s lines, three words each, as the result's <key>.
+list() { sep=; printf '{"result":{"%s":[' "$1"; while read -r a b c; do printf "$sep$3" "$a" "$b" "$c"; sep=,; done < "$2"; echo ']}}'; }
+case "$1 $2" in
+  "--version ") echo "herdr 0.9.5" ;;
+  "tab create") p="w:$(($(wc -l < "$H/panes") + 1))"; echo "$p $(arg cwd "$@") w" >> "$H/panes"
+    echo "{\"result\":{\"root_pane\":{\"pane_id\":\"$p\"}}}" ;;
+  "pane list") list panes "$H/panes" '{"pane_id":"%s","cwd":"%s","workspace_id":"%s"}' ;;
+  "pane run") w="${4##* }"; cp "$w" "$H/${w##*/}" 2>/dev/null; exit 0 ;;
+  "pane wait-output") echo '{"result":{"matched":true}}' ;;
+  "pane rename"|"pane report-agent") echo '{"result":{}}' ;;
+  "agent list") list agents "$H/agents" '{"name":"%s","pane_id":"%s","agent_status":"%s"}' ;;
+  "agent start") echo "$3 $(arg pane "$@") idle" >> "$H/agents"; echo '{"result":{}}' ;;
+  "agent prompt") echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "agent get") echo '{"result":{"agent":{"agent_status":"idle"}}}' ;;
+  *) exit 1 ;;
+esac
+`
+
+// stepUpTestClaude names a version the start takes, and lists no session.
+const stepUpTestClaude = `#!/bin/sh
+case "$*" in
+  --version) echo "2.1.296 (Claude Code)" ;;
+  "agents --json") echo '[]' ;;
+  *) exit 1 ;;
+esac
+`
+
+// stepUpTestGhStub gives %s, the project's one commit, as a PR's head, and lists no PR.
+const stepUpTestGhStub = `#!/bin/sh
+case "$1 $2" in
+  "pr view") echo %s ;;
+  "pr list") echo '[]' ;;
+  *) exit 1 ;;
+esac
+`
+
+// stepUpRig is a project for a step-up (stepUpProject's): story s
 // of epic e, kind code, ready, its worktree <root>/proj-wt/s and its code build on sonnet, with
 // escalate_ladder sonnet,opus,fable and goal off, so the rung is code on opus; herdr, claude and gh are
-// the start fixtures' stubs. The call runs in-process in the frame the binary builds under bin/swarm.sh, with
+// stubs. The call runs in-process in the frame the binary builds under bin/swarm.sh, with
 // the plugin root a copy whose swarm.sh is stepUpTestSwarm.
 type stepUpRig struct {
 	root, proj     string
@@ -68,12 +115,10 @@ func stepUpNew(t *testing.T) *stepUpRig {
 	stepUpMust(t, err)
 	r := &stepUpRig{root: root, proj: filepath.Join(root, "proj"), stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
 	r.out = r.stdout
-	build := exec.Command("bash", "-c", `set -e; source "$1/tests/diff_fixtures_start.sh"; source "$1/tests/diff_fixtures_start_callers.sh"
-start_bin() { :; }; ROOT="$2"
-callers_project ready code "escalate_ladder = sonnet,opus,fable" "goal = off"; callers_builder sonnet -`, "_", repo, root)
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("building the project: %v: %s", err, out)
-	}
+	head := stepUpProject(t, root)
+	stepUpWrite(t, filepath.Join(root, "herdr-stub"), stepUpTestHerdrStub)
+	stepUpWrite(t, filepath.Join(root, "gh-stub"), fmt.Sprintf(stepUpTestGhStub, head))
+	stepUpWrite(t, filepath.Join(root, "bin", "claude"), stepUpTestClaude)
 	stepUpWrite(t, filepath.Join(root, "bin", "herdr"), stepUpTestHerdr)
 	stepUpWrite(t, filepath.Join(root, "bin", "gh"), "#!/bin/sh\nexec \""+root+"/gh-stub\" \"$@\"\n")
 	home := stubHome(t)
@@ -97,6 +142,58 @@ callers_project ready code "escalate_ladder = sonnet,opus,fable" "goal = off"; c
 	}
 	r.frameVars = r.frame(t, repo, home)
 	return r
+}
+
+// stepUpProject builds stepUpRig's project under root, and returns its one commit: the bare
+// origin.git, its clone proj with the board and config committed on main, story s's worktree
+// proj-wt/s on story/s, and the agents.tsv line of its builder, on sonnet with no session, which herdr no
+// longer lists. It also makes the herdr stub's empty lists.
+func stepUpProject(t *testing.T, root string) string {
+	t.Helper()
+	proj := filepath.Join(root, "proj")
+	stepUpGit(t, root, "init", "-q", "--bare", "origin.git")
+	stepUpGit(t, root, "clone", "-q", "origin.git", "proj")
+	stepUpFiles(t, root, map[string]string{
+		"proj/.claude/swarm/config": "escalate_ladder = sonnet,opus,fable\ngoal = off\n",
+		"proj/.gitignore":           ".swarm/\n",
+		"proj/docs/epics/e.md":      "---\nstatus: active\n---\n\n# e\n",
+		"proj/docs/stories/s.md": "---\nstatus: ready\nkind: code\nepic: e\nenv: [FX_TOKEN]\ntouches: [a.sh]\n---\n\n# s\n\n" +
+			"**Done when:**\n- s holds\n",
+		"proj/.swarm/agents.tsv": "2026-11-01\tcode\ts\tclaude\tsonnet\tmedium\t-\n",
+		"h/panes":                "",
+		"h/agents":               "",
+	})
+	stepUpGit(t, proj, "add", "-A")
+	stepUpGit(t, proj, "commit", "-qm", "init")
+	stepUpGit(t, proj, "push", "-q", "origin", "main")
+	stepUpGit(t, proj, "worktree", "add", "-q", "-b", "story/s", filepath.Join(root, "proj-wt", "s"), "origin/main")
+	return stepUpGit(t, proj, "rev-parse", "HEAD")
+}
+
+// stepUpGit runs git in dir with a fixed name, email and date and none of the user's config, and returns
+// its stdout, trimmed.
+func stepUpGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_DATE=2026-11-01T00:00:00Z", "GIT_COMMITTER_DATE=2026-11-01T00:00:00Z")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, stderr.String())
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// stepUpFiles writes each file, a path under root, with its text.
+func stepUpFiles(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for path, text := range files {
+		path = filepath.Join(root, path)
+		stepUpMust(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		stepUpMust(t, os.WriteFile(path, []byte(text), 0o644))
+	}
 }
 
 // frame is the frame mainBuild gives a step-up in the project, with home as the plugin root: its
@@ -498,7 +595,7 @@ func TestStepUpStopOnceTheRungRuns(t *testing.T) {
 }
 
 // stepUpTestGh is the gh for a story with an open PR: its PR list names it, and its checks say so in
-// started and hang for a minute; every other call is the start fixtures' stub's.
+// started and hang for a minute; every other call is stepUpTestGhStub's.
 const stepUpTestGh = `#!/bin/sh
 R="${STEP_UP_TEST_ROOT:?}"
 case "$1 $2" in

@@ -3,7 +3,7 @@ package main
 // These tests check the wiring of the prompt: lines' resume of a sleep or outage stop, through the
 // _prompt-lines entry, over a stub swarm.sh that stands for the tell. Its rules are internal/leadstart's,
 // whose tests hold each; tests/wait_lead_test.sh and tests/wait_lead_outage_test.sh drive it through wait
-// --lead, and tests/diff_fixtures_prompt_stops.sh compares it with the bash it replaced.
+// --lead.
 
 import (
 	"os"

@@ -33,7 +33,6 @@
 # behind (the binary's _note-wake) that reads both stubs a minute later, in a later case; it gets the plain list
 # and JSON, uncounted, so it cannot use up a failure or a count set for that case's run (a stray read
 # once took listfail1, and the conductor it should leave was moved).
-# tests/diff_fixtures_upgrade.sh's fixtures source it too, for their scene and stubs.
 # Every stub writes each log line in one write, as moved_reports_upgrade_test.go's window needs: it ends at the
 # first line that begins "agent list", and a line split by a shim's "proc" line beside it would not.
 # shellcheck disable=SC2034,SC2153,SC2154 # the files that source it set H and the rest, and use these variables
