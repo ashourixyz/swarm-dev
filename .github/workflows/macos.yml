@@ -29,15 +29,15 @@ concurrency:
 jobs:
   # One job, not a Linux job and a macOS job under one name: GitHub counts a skipped job as passed, so a
   # skipped twin would report macos-tests green on the merge group whatever the macOS run did.
-  # cmd/swarm's tests are split over three of these jobs (shardRun in cmd/swarm/shard_test.go), as
+  # cmd/swarm's tests are split over four of these jobs (shardRun in cmd/swarm/shard_test.go), as
   # the account runs only a few macOS jobs at once. Shard 1 also runs every other package's tests and shard 2
-  # the bash subset, so each runs once. macos-tests below, the required check, is green only when all three are.
+  # the bash subset, so each runs once. macos-tests below, the required check, is green only when all four are.
   macos-shard:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-15' }} # macos-15 is arm64
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR

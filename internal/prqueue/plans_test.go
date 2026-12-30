@@ -194,7 +194,7 @@ func plansTestReads(t *testing.T, dir string) PlanReads {
 }
 
 // If PlanLines dropped or added a line the bash prints, or printed one in another order, its case
-// goes red. The cases are tests/plan_lines_test.sh's and plan_names_test.sh's, and these rules each
+// goes red. The cases are plan_names_test.sh's and those of the bash test this one replaced, and these rules each
 // have a case that turns on them: a swarm from each record, from an overflow record alone, from started
 // marks no record names, and none for a record of no epic or a dotted one (records, overflow_only,
 // many, marks_no_record); a
