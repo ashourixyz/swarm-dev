@@ -180,7 +180,7 @@ git commit -m "Board: accept <path> from #<n> in a patch" -m "Patch-touches: #<n
 swarm.sh board-pr open accept-<slug> "Board: accept <path> from #<n> in a patch" <body-file>
 ```
 
-5. Run `swarm.sh next` again: it prints `release` once no other change holds the patch. Cut the release, or run `swarm.sh merge --release <PR URL>` again on the PR it refused. Merge prints `accepted: #<n> <path> (Patch-touches in <commit>)` for each line it used.
+5. Run `swarm.sh next` again: it prints `release` once no other change holds the patch and a `fix: true` story or a bump of a dependency that ships is among the changes. Cut the release, or run `swarm.sh merge --release <PR URL>` again on the PR it refused. Merge prints `accepted: #<n> <path> (Patch-touches in <commit>)` for each line it used.
 
 The rule is in [reference-merging.md § The retro gate](reference-merging.md#the-retro-gate).
 
@@ -194,7 +194,7 @@ The rule is in [reference-merging.md § The retro gate](reference-merging.md#the
 git fetch --force origin main 'refs/tags/*:refs/tags/*'
 ```
 
-2. Check the retro gate. For a patch, `swarm.sh next` must print `release`. If the gate refuses over a `tests/` file a story's touches left out, follow [the steps above](#letting-a-patch-past-an-unlisted-test-file) in place of a merge by hand:
+2. Check the retro gate. For a patch, `swarm.sh next` must print `release`, or a `release-held:` line saying no change is from a `fix: true` story, which the gate does not read. If the gate refuses over a `tests/` file a story's touches left out, follow [the steps above](#letting-a-patch-past-an-unlisted-test-file) in place of a merge by hand:
 
 ```bash
 swarm.sh next

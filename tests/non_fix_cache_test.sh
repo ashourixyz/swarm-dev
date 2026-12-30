@@ -233,7 +233,10 @@ CACHE="${ROOT}/c-ghost"; seed "${GATE_FILE}" "\"${GHOST}\""
 gate_next "${CACHE}"
 check "next on a cache seeded with a line naming a PR the project lacks prints that line, not s9's" "yes|no" \
   "$(grep -qF -- "${GHOST}" <<< "${OUT}" && echo yes || echo no)|$(grep -qF -- "${S9}" <<< "${OUT}" && echo yes || echo no)"
+# The patch rule reads each change's kind under a rule of its own (patch_kinds.go's patchKindsRule): other
+# is a fix: true story's, so the seeded range holds a fix and next may name its patch.
 CACHE="${ROOT}/c-empty"; seed "${GATE_FILE}" '""'
+printf '"other"' > "${CACHE}/${GATE_FILE/rule5/rulekinds2}"
 gate_next "${CACHE}"
 check "next on a cache seeded with \"\" prints no non-fix line, and differs from the worked-out answer" "no|differs" \
   "$(grep -qF -- "${S9}" <<< "${OUT}" && echo yes || echo no)|$([[ "${OUT}" != "${WITH_BIN}" ]] && echo differs || echo same)"

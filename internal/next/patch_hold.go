@@ -22,25 +22,16 @@ const (
 // asks only where it would name a patch: every change from tag.Commit to origin/<base> is a fix.
 // batch is the patch_batch setting.
 //
-// With batch 1 or less and no epic on the board carrying group:, PatchKinds reads only the board, and
-// the patch is named at once, as next named it before the patch rule. Otherwise PatchDecide gives the
-// answer over each change's kind and the board's open port groups. A verdict that holds with no line
-// to say why names the patch, so no patch ever waits unexplained.
+// PatchDecide gives the answer over each change's kind and the board's open port groups. Every hold it
+// gives has a line that says why.
 //
 // A read that fails names no patch: its one line names the tag and PatchKinds' error.
 func PatchHold(d release.Deps, tag release.OriginTag, base string, batch int) []string {
-	read, err := PatchKinds(d, tag, base, batch)
+	read, err := PatchKinds(d, tag, base)
 	if err != nil {
 		return []string{patchHoldUnread + tag.Name + patchHoldUnreadTail + err.Error()}
 	}
-	if !read.Read {
-		return nil
-	}
-	v := PatchDecide(PatchInput{Changes: read.Changes, Open: read.Open, Batch: batch, Tag: tag.Name})
-	if v.Named {
-		return nil
-	}
-	return v.Held
+	return PatchDecide(PatchInput{Changes: read.Changes, Open: read.Open, Batch: batch, Tag: tag.Name}).Held
 }
 
 // patchHoldJoin is held with each of more after it, one release-held: line a line, "" when there are

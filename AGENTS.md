@@ -120,6 +120,8 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   A change and a later change in the range that reverts it exactly outside the board (git's or GitHub's revert message naming it) are judged by neither, so a patch ships past a reverted feature.
   In any repo, a Dependabot or Renovate PR on its own `dependabot/` or `renovate/` branch that changes only dependency pins ships as a patch too.
   Otherwise `merge --release` refuses the patch, and the fix ships in the next minor, after its retro.
+- `swarm.sh next` names a patch only once a `fix: true` story or a bump of a dependency that ships has merged since the tag.
+  Ports, `tests/` changes, fix-main builds and CI bumps wait for one. `merge --release` still takes a patch of them alone.
 - Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`: go through the retro with the user first ([the retro gate](docs/reference-merging.md#the-retro-gate)).
 
 ## Levers
@@ -558,7 +560,7 @@ On any other event the group is the run's own id, so a merge queue or `main` run
 Such a job still starts on a cancelled run, and the new head's run waits until it has had a runner.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.
-When `swarm.sh next` prints `release` (`main` has changes since the last `v<version>` tag and, for a numeric `x.y.z` tag, every one is a fix: a patch), the lead cuts a
+When `swarm.sh next` prints `release` (`main` has changes since the last `v<version>` tag and, for a numeric `x.y.z` tag, every one is a fix, at least one of them a `fix: true` story or a bump of a dependency that ships: a patch), the lead cuts a
 release through `/swarm-dev:swarm`'s release arm and `swarm.sh merge --release`: a PR that bumps `version` in
 `.claude-plugin/plugin.json` and nothing else. `claude plugin update` fetches nothing while the version is
 unchanged. No story PR bumps it, and a story PR without a bump is not a review finding. Merging a version

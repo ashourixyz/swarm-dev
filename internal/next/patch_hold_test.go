@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ const (
 	patchHoldTestGroup = "release-held: port group 1 has open epics: g1, so its patch waits"
 	patchHoldTestStage = "release-held: v1.3.0, open epics: st, patches only"
 	patchHoldTestBatch = "release-held: 2 of 3 fixes since v1.2.0, none loop: true: the patch waits (patch_batch)"
+	patchHoldTestOne   = "release-held: 1 of 3 fixes since v1.2.0, none loop: true: the patch waits (patch_batch)"
+	patchHoldTestNoFix = "release-held: no patch is named, as no change since v1.2.0 is from a fix: true story or bumps a dependency that ships"
 	patchHoldTestPatch = "release v1.2.1 (patch)"
 	patchHoldTestBare  = "release"
 	patchHoldTestFixes = "fix-main-abc1234"
@@ -106,9 +109,9 @@ func patchHoldTestGone(t *testing.T, g *patchKindsTestRig, slug string) {
 }
 
 // TestPatchHoldGroup runs the arm through both patch places, the bare patch (no staged epic) and a
-// held stage's patch (st on the board, none of its work merged), with only group-1 ports merged since
-// the tag. While g1 is on the board the arm names no release and holds the patch on a line naming
-// group 1 and g1; with the stage, the stage's own line comes first. If someone drops the hold at
+// held stage's patch (st on the board, none of its work merged), with group-1 ports and one fix merged
+// since the tag and patch_batch 3. While g1 is on the board the arm names no release and holds the patch on a line naming
+// group 1 and g1, then the batch's line; with the stage, the stage's own line comes first. If someone drops the hold at
 // either place, that place names the patch and goes red; if the stage's line is lost or the order
 // changes, the stage case goes red. Once g1 has left the board, if the patch is not named, both go
 // red.
@@ -120,21 +123,61 @@ func TestPatchHoldGroup(t *testing.T) {
 		patch  string
 		goneHd string
 	}{
-		{name: "the bare patch", epics: [][]string{patchHoldTestG1}, held: patchHoldTestGroup, patch: patchHoldTestBare},
+		{name: "the bare patch", epics: [][]string{patchHoldTestG1}, held: patchHoldTestGroup + "\n" + patchHoldTestOne, patch: patchHoldTestBare},
 		{name: "a held stage's patch", epics: [][]string{patchHoldTestG1, patchHoldTestSt},
-			held: patchHoldTestStage + "\n" + patchHoldTestGroup, patch: patchHoldTestPatch, goneHd: patchHoldTestStage},
+			held: patchHoldTestStage + "\n" + patchHoldTestGroup + "\n" + patchHoldTestOne, patch: patchHoldTestPatch, goneHd: patchHoldTestStage},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			changes := []patchHoldTestChange{patchHoldTestPort("p1"), patchHoldTestPort("p2")}
+			changes := []patchHoldTestChange{patchHoldTestPort("p1"), patchHoldTestPort("p2"), patchHoldTestFix("f1", false)}
 			g := patchHoldTestBuild(t, tc.epics, changes)
-			got := Release(g.deps(), 1)
+			got := Release(g.deps(), 3)
 			if got.Lines != nil || got.Held != tc.held {
 				t.Errorf("g1 open: got lines %q, held %q; want no lines, held %q", got.Lines, got.Held, tc.held)
 			}
 			patchHoldTestGone(t, g, "g1")
-			got = Release(g.deps(), 1)
+			got = Release(g.deps(), 3)
 			if len(got.Lines) != 2 || got.Lines[0] != tc.patch || got.Held != tc.goneHd {
 				t.Errorf("g1 gone: got lines %q, held %q; want %q and its why, held %q", got.Lines, got.Held, tc.patch, tc.goneHd)
+			}
+		})
+	}
+}
+
+// TestPatchHoldNoFix runs both patch places with every kind of change a patch may hold but no fix: a port of
+// a group whose epic is gone, a port of an epic with no group, a story PR with neither field (a tests-only
+// change) and a fix-main build. The arm names no release at the default batch or a larger one, and says
+// why. One fix: true story more, and the same range names the patch. If someone names a patch no fix is
+// in, the first half goes red; if the rule holds a patch with a fix in it, the second does.
+func TestPatchHoldNoFix(t *testing.T) {
+	carried := []patchHoldTestChange{
+		patchHoldTestPort("p1"),
+		{Slug: "p2", Lines: []string{"kind: code", "port: true", "epic: e1"}},
+		{Slug: "t1", Lines: []string{"kind: code"}},
+		{Slug: patchHoldTestFixes},
+	}
+	for _, tc := range []struct {
+		name  string
+		epics [][]string
+		stage string
+		patch string
+	}{
+		{name: "the bare patch", epics: [][]string{patchHoldTestG1, {"e1", "status: active"}}, patch: patchHoldTestBare},
+		{name: "a held stage's patch", epics: [][]string{patchHoldTestG1, {"e1", "status: active"}, patchHoldTestSt},
+			stage: patchHoldTestStage, patch: patchHoldTestPatch},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := patchHoldTestBuild(t, tc.epics, carried)
+			patchHoldTestGone(t, g, "g1")
+			for _, batch := range []int{1, 3} {
+				got := Release(g.deps(), batch)
+				if want := patchHoldJoin(tc.stage, []string{patchHoldTestNoFix}); got.Lines != nil || got.Held != want {
+					t.Errorf("no fix, batch %d: got lines %q, held %q; want no lines, held %q", batch, got.Lines, got.Held, want)
+				}
+			}
+			g = patchHoldTestBuild(t, tc.epics, append(slices.Clone(carried), patchHoldTestFix("f1", false)))
+			got := Release(g.deps(), 1)
+			if len(got.Lines) != 2 || got.Lines[0] != tc.patch || got.Held != tc.stage {
+				t.Errorf("a fix joined: got lines %q, held %q; want %q and its why, held %q", got.Lines, got.Held, tc.patch, tc.stage)
 			}
 		})
 	}
@@ -197,23 +240,18 @@ func TestPatchHoldBatch(t *testing.T) {
 }
 
 // TestPatchHoldDefault runs the arm with the default batch, 1, on a board with no group: epic and two
-// other fixes. The patch is named as before the rule, and the arm makes as many git and gh calls as it
-// did on main: the hold's reads start none, so the arm's count equals the count of the arm with the
-// hold's calls taken out, which is PatchHold's own count, measured alone. If someone makes the hold
-// walk the changes at the default, PatchHold's count is no longer zero and this goes red. With batch
-// 3 the same PatchHold makes calls, so the counter is no fake that never counts.
+// other fixes. The patch is named, its kinds read through one gh call, and a second run on the unmoved base
+// asks gh nothing. If someone drops the kinds' cache, every next makes the call and this goes red.
 func TestPatchHoldDefault(t *testing.T) {
 	g := patchHoldTestBuild(t, [][]string{{"e1", "status: active"}},
 		[]patchHoldTestChange{patchHoldTestFix("f1", false), patchHoldTestFix("f2", false)})
-	got := Release(g.deps(), 1)
-	if len(got.Lines) != 2 || got.Lines[0] != patchHoldTestBare || got.Held != "" {
-		t.Errorf("batch 1: got lines %q, held %q; want the patch named and nothing held", got.Lines, got.Held)
-	}
-	g.gitN, g.ghN = 0, 0
-	if held := PatchHold(g.deps(), g.tag, releaseTestBase, 1); held != nil || g.gitN != 0 || g.ghN != 0 {
-		t.Errorf("batch 1: PatchHold held %q with %d git and %d gh calls; want nothing held and no call", held, g.gitN, g.ghN)
-	}
-	if held := PatchHold(g.deps(), g.tag, releaseTestBase, 3); held == nil || g.gitN == 0 || g.ghN != 1 {
-		t.Errorf("batch 3: PatchHold held %q with %d git and %d gh calls; want a hold read through git and 1 gh call", held, g.gitN, g.ghN)
+	for i := range 2 {
+		got := Release(g.deps(), 1)
+		if len(got.Lines) != 2 || got.Lines[0] != patchHoldTestBare || got.Held != "" {
+			t.Errorf("run %d: got lines %q, held %q; want the patch named and nothing held", i+1, got.Lines, got.Held)
+		}
+		if g.ghN != 1 {
+			t.Errorf("run %d: %d gh calls in all; want 1", i+1, g.ghN)
+		}
 	}
 }

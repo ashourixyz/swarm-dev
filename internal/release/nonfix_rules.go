@@ -71,6 +71,7 @@ var nonfixRulesBotPrefix = map[string]string{nonfixRulesDependabot: "dependabot/
 const (
 	nonfixRulesTests      = "tests/"
 	nonfixRulesNoTests    = ":(exclude)tests/"
+	nonfixRulesNoGitHub   = ":(exclude).github/"
 	nonfixRulesNoWorkflow = ":(exclude).github/workflows/"
 	nonfixRulesNoActions  = ":(exclude).github/actions/"
 	nonfixRulesNoPinGlob  = ":(exclude,glob)**/"
@@ -298,6 +299,19 @@ func (j *nonfixRulesJudge) botBump(r NonFixRow) bool {
 	args = append([]string{"diff-tree", "--quiet", "-r", "--no-renames", r.Parent, r.Change, "--", "."}, j.d.Excludes...)
 	code, _, answered := j.git(args...)
 	return answered && code == 1
+}
+
+// BumpShips is whether r is a dependency bot's version bump (botBump) that changes a file outside
+// .github/ and tests/, so what a project installs or builds: a bumped action or test tool ships nothing.
+// known is false when git cannot answer.
+func (d Deps) BumpShips(r NonFixRow) (ships, known bool) {
+	j := nonfixRulesJudge{d: d, keep: true}
+	if !j.botBump(r) {
+		return false, j.keep
+	}
+	args := []string{"diff-tree", "--quiet", "-r", "--no-renames", r.Parent, r.Change, "--", ".", nonfixRulesNoGitHub, nonfixRulesNoTests}
+	code, _, answered := j.git(append(args, d.Excludes...)...)
+	return code == 1, answered && (code == 0 || code == 1)
 }
 
 // unlisted is port_unlisted <parent> <change> <story text>: each tests/ path change changes from

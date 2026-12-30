@@ -1268,10 +1268,12 @@ A failed read is not kept, so the next run reads origin again.
 The rules for each step are in [reference-merging.md § Releases](reference-merging.md#releases).
 
 **`next` can hold a patch.**
-Where `next` would name a patch, it names none while a port group with a merged port still has an epic on the board.
+Where `next` would name a patch, it names none when no change since the tag is from a `fix: true` story or bumps a dependency that ships.
+With a fix among them, it names none while a port group with a merged port still has an epic on the board.
 It names none either while fewer than `patch_batch` fixes have merged since the tag and none is `loop: true`.
 It then prints a line for each reason, after the stage's own `release-held:` line:
 
+- `release-held: no patch is named, as no change since <tag> is from a fix: true story or bumps a dependency that ships`
 - `release-held: port group <n> has open epics: <slugs>, so its patch waits`
 - `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`
 
