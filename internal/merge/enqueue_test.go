@@ -338,7 +338,7 @@ func TestQueueEnqueueAsBashRunsIt(t *testing.T) {
 	}
 }
 
-// queue_rc's four cases (tests/merge_queue_test.sh:219), each want as bash's queue_rc printed it: a
+// queue_rc's four cases (merge_queue_test.sh's, since deleted), each want as bash's queue_rc printed it: a
 // printed merge stands over a signal's status, with its commit or none, and nothing else does.
 func TestQueueRCAsQueueRcGivesIt(t *testing.T) {
 	got := fmt.Sprintf("%d|%d|%d|%d", queueRC(143, "merged "+queueEnqueueOwn), queueRC(ciError, "merged "),
@@ -349,7 +349,7 @@ func TestQueueRCAsQueueRcGivesIt(t *testing.T) {
 	}
 }
 
-// tests/merge_queue_test.sh's gate-merge case (:231-269), as context cases: its stand-in ci_gate
+// The gate-merge case of merge_queue_test.sh, since deleted, as context cases: its stand-in ci_gate
 // prints the stop's line, auto-merge is off, and both checks want queueEnqueueStopped.
 const queueEnqueueStopped = "unconfirmed (stopped by SIGTERM): #7 did not merge; auto-merge is off"
 

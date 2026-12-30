@@ -468,7 +468,7 @@ gt() { git -C "${P}" -c user.name=t -c user.email=t@t "$@"; }
 held() { local was; was="$(gt rev-parse HEAD)"; "$@"; gt rev-parse HEAD; gt push -q -f origin "${was}:refs/heads/main"; }
 # moved <sha> — origin's main moves to <sha> once the head's checks are read.
 moved() { echo "git -C '${ROOT}/origin.git' update-ref refs/heads/main $1" > "${FX}/on-checks"; }
-# The merge queue's helpers, for merge_queue_test.sh and merge_board_note_test.sh.
+# The merge queue's helpers, for merge_requeue_test.sh, merge_waiter_test.sh and the others that read a queue.
 G=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb   # the merge group's commit
 # now / ago — a fixture event's time: a minute after the enqueue the test is about to make (this
 # run's), or ten seconds before it (an earlier run's, such as its stop()'s dequeue).

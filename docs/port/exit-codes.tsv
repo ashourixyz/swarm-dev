@@ -114,7 +114,7 @@ _commands	1	stdout cannot take the list; says so	cmd/swarm/commands.go:commandsR
 _commands	2	given an argument; says so	cmd/swarm/commands.go:commandsRun	cmd/swarm/commands_test.go
 _conduct-epic	0	printed the epic a conductor's name is for: its brief's, the board's, backlog, or the name without conduct-	cmd/swarm/conductor.go:conductorEpicCmd	tests/tell_arms_test.sh
 _conduct-epic	2	not one argument, an empty one, or stdout could not take the epic; says so	cmd/swarm/conductor.go:conductorPrint	none
-_conductor-note	0	noted the group's conductor, or printed why it did not: the ready now: line, or a warning for a herdr that cannot list its agents or a tell that failed	cmd/swarm/conductor_note.go:conductorNoteCmd	tests/merge_note_test.sh
+_conductor-note	0	noted the group's conductor, or printed why it did not: the ready now: line, or a warning for a herdr that cannot list its agents or a tell that failed	cmd/swarm/conductor_note.go:conductorNoteCmd	cmd/swarm/moved_merge_after_test.go
 _conductor-note	2	not <group> <note-file> [slugs], or one of the first two empty; says so	cmd/swarm/conductor_note.go:conductorNoteCmd	none
 _conductor	0	printed the conductor's agent name	cmd/swarm/conductor.go:conductorCmd	tests/binary_dispatch_test.sh
 _conductor	2	not one argument, an empty one, or stdout could not take the name; says so	cmd/swarm/conductor.go:conductorPrint	none
@@ -275,7 +275,7 @@ _pull-forward	2	not seven arguments; says so on stderr	cmd/swarm/pull_forward.go
 _pull-forward	143	a TERM (129 a HUP, 130 an INT) stopped git: its group is killed, as within's was	cmd/swarm/refs.go:refsStopped	none
 _rate-backoff	0	printed `<times> <wait> <said reset>`, and said a wait on stderr once a reset; a budget file it cannot read is one interval	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _rate-backoff	2	not one to three arguments, a second word not graphql, rest, both or empty, or a said reset that is no whole number; says so	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
-_ready-tell	0	told each running conductor of the stories the board PR made ready, or printed why it told none: no upstream, a failed reconcile (every running conductor told the PR merged), or a checkout without the merge commit	cmd/swarm/ready_tell.go:readyTellCmd	tests/merge_board_note_test.sh
+_ready-tell	0	told each running conductor of the stories the board PR made ready, or printed why it told none: no upstream, a failed reconcile (every running conductor told the PR merged), or a checkout without the merge commit	cmd/swarm/ready_tell.go:readyTellCmd	cmd/swarm/moved_merge_after_test.go
 _ready-tell	1	a note could not be written to the temp folder; says so, and that note was not sent	cmd/swarm/ready_tell.go:readyTellCmd	none
 _ready-tell	2	not [--pid <pid>] <url> <oid> <files> <before> <prev>, one of <url>, <oid> or <prev> empty, or a frame it cannot read; says so and runs no reconcile	cmd/swarm/ready_tell.go:readyTellCmd	cmd/swarm/ready_tell_test.go
 _ready-tell	143	a TERM (129 a HUP, 130 an INT) stopped its reconcile, which freed its lock; nothing more is told	cmd/swarm/ready_tell.go:readyTellCmd	none
@@ -398,7 +398,7 @@ _story-env	1	refused the env: (not a one-line list, a name that is no variable n
 _story-env	2	not one argument; says so	cmd/swarm/story_env.go:storyEnvCmd	none
 _story-items	0	printed the items under the heading, none when it has no such heading	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
 _story-items	2	not two arguments, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
-_story-note	0	told the story's conductor, and a fix-main story's, that its PR merged, or printed why one was not told, as _conductor-note does	cmd/swarm/story_note.go:storyNoteCmd	tests/merge_note_test.sh
+_story-note	0	told the story's conductor, and a fix-main story's, that its PR merged, or printed why one was not told, as _conductor-note does	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/moved_merge_after_test.go
 _story-note	1	a story on the board cannot be read, or the note cannot be written to the temp folder; says so, and a note was not sent	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/story_note_test.go
 _story-note	2	not <url> <slug> <epic> <why>, or one of the first three empty, or a frame it cannot read; says so and sends nothing	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/story_note_test.go
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
@@ -409,7 +409,7 @@ _stuck-lines	2	an argument other than --agents-ok; says so	cmd/swarm/lead_stuck.
 _target	0	printed the agent's herdr pane	cmd/swarm/frame_arms.go:frameArmTarget	cmd/swarm/frame_arms_test.go
 _target	1	no agent name, or no agent of this project holds that name now; says why	cmd/swarm/frame_arms.go:frameArmTarget	cmd/swarm/frame_arms_test.go
 _target	2	a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/frame_arms.go:frameArmCut	cmd/swarm/frame_arms_test.go
-_tell	0	the findings, nudge or resume was sent, queued, or replaced by a newer one (its queued: or replaced: line is its events.tsv outcome too), or the note left	cmd/swarm/tell.go:tellInnerRun	tests/merge_note_test.sh,cmd/swarm/tell_test.go
+_tell	0	the findings, nudge or resume was sent, queued, or replaced by a newer one (its queued: or replaced: line is its events.tsv outcome too), or the note left	cmd/swarm/tell.go:tellInnerRun	cmd/swarm/moved_merge_after_test.go,cmd/swarm/tell_test.go
 _tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellInnerRun	cmd/swarm/tell_test.go
 _tell	2	no slug, or a --herdr-wait under 1 or no whole number; says so	cmd/swarm/tell.go:tellInnerRun	none
 _tell-queue-check	0	the queued-tell check finished	cmd/swarm/tell_check.go:tellCheckRun	tests/tell_queue_test.sh
@@ -534,8 +534,8 @@ lessons	0	prints that lessons moved into outcomes' recurring block	cmd/swarm/mov
 lessons	1	an argument other than --all; prints the usage line	cmd/swarm/moved.go:movedLessons	tests/removed_test.sh
 log-finding	0	the finding was appended to findings.tsv	cmd/swarm/logfinding.go:logFindingRun	tests/log_finding_test.sh
 log-finding	1	bad flag, reason, round, reviewer, kind or PR, says which; or findings.tsv unwritable	cmd/swarm/logfinding.go:logFindingRun	tests/log_finding_test.sh
-merge	0	the PR merged and the base's CI was green, or it merged elsewhere while merge waited (no base CI wait)	cmd/swarm/merge.go:mergeCmd	tests/merge_note_test.sh
-merge	1	refused, saying why, or merged but reconcile failed, base CI was not green, or the queue merged another head	internal/merge/run.go:Run	tests/merge_note_test.sh
+merge	0	the PR merged and the base's CI was green, or it merged elsewhere while merge waited (no base CI wait)	cmd/swarm/merge.go:mergeCmd	cmd/swarm/moved_merge_after_test.go
+merge	1	refused, saying why, or merged but reconcile failed, base CI was not green, or the queue merged another head	internal/merge/run.go:Run	cmd/swarm/moved_merge_after_test.go
 merge	143	a TERM (129 a HUP, 130 an INT) outside the merge queue's wait: the lock is freed, nothing more is logged; in the queue's wait the PR is stopped and refused (1)	cmd/swarm/signals.go:signalsMergeCatch	cmd/swarm/merge_test.go
 next	0	the next step was printed	cmd/swarm/next.go:nextCmd	tests/next_test.sh
 next	1	a read that stops the step failed, or the store cannot make a temp file; says why	cmd/swarm/next.go:nextCmd	tests/next_test.sh
