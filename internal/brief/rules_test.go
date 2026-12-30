@@ -150,9 +150,8 @@ func TestMutationRulePastesFailLines(t *testing.T) {
 	}
 }
 
-// TestReplySentence is tests/next_agents_test.sh's and next_test.sh's read of the reply
-// sentence: the one sentence the brief's finishing rule and the goal condition share, as
-// bash printed it, with no newline, which would split the goal it ends.
+// TestReplySentence holds the reply sentence: the one sentence the brief's finishing rule and the
+// goal condition share, as bash printed it, with no newline, which would split the goal it ends.
 func TestReplySentence(t *testing.T) {
 	want, err := os.ReadFile(filepath.Join("testdata", "rules", "reply_sentence.out"))
 	if err != nil {

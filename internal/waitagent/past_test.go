@@ -13,7 +13,7 @@ import (
 
 // pastOld and pastNew are the commit a wait --past looks past and the builder's next one; pastNewer is
 // a commit made after pastNew. pastDirty is git status --porcelain over a worktree with an untracked
-// file, as the bash's tests/wait_past_test.sh leaves one.
+// file.
 const (
 	pastOld   = "e3378ccb0ba47efefde4cf59412e4546c3ca0377"
 	pastNew   = "1f0d4c9a7b2e8d3f6a5c4b3a2918f7e6d5c4b3a2"

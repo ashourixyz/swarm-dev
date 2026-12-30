@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # next_test.sh — `swarm.sh next` against small throwaway boards, one per case. next_release_test.sh
-# and next_agents_test.sh hold the rest of its cases. The step checks at the end read the steps this
-# file's cases reach, which take in every step.
+# and cmd/swarm/moved_wait_test.go hold the rest of its cases. The step checks at the end read the
+# steps this file's cases reach, which take in every step.
 # shellcheck disable=SC2153,SC2154 # next_fixture.sh sets out, STEPS and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

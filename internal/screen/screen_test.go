@@ -93,8 +93,8 @@ func TestEveryFixtureHasAKind(t *testing.T) {
 	}
 }
 
-// The usage-limit screens beside tests/fixtures/panes/usage-dialog.txt, as tests/epic_wait_session_test.sh
-// draws them.
+// The usage-limit screens beside tests/fixtures/panes/usage-dialog.txt, as
+// cmd/swarm/moved_wait_test.go draws them.
 const (
 	// usageLive is Claude Code's live dialog, with no input box under it.
 	usageLive = "⏺ Working on it.\n\nYou've hit your usage limit · resets 3pm\n\n" +

@@ -1,12 +1,12 @@
 # shellcheck shell=bash
-# next_fixture.sh — sourced by next_test.sh, next_release_test.sh and next_agents_test.sh, so that no one
-# of them runs long: the helpers their cases use, and the release fixture's gh stubs. A file that
-# sources it first sets SWARM, fails and STUB_BIN (its own mktemp root), and exports CLAUDE_CONFIG_DIR
-# under it (sleep_scale_test reads each test file for that).
+# next_fixture.sh — sourced by next_test.sh and next_release_test.sh, so that neither runs long: the
+# helpers their cases use, and the release fixture's gh stubs. A file that sources it first sets SWARM,
+# fails and STUB_BIN (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test
+# reads each test file for that).
 # shellcheck disable=SC2034,SC2153,SC2154 # the files that source it set SWARM and the rest, and use these variables
 # The first word of each first line next printed, one per line: the helpers (expect and expect_release
-# below; expect_conductor, nxt, nextc and nextb in the files that source this) and the one-off cases
-# that read its step record it, and next_test.sh's arm check at its end reads it.
+# below; expect_conductor and nxt in next_test.sh) and the one-off cases that read its step
+# record it, and next_test.sh's arm check at its end reads it.
 STEPS="${STUB_BIN}/steps"; : > "${STEPS}"
 record_step() { local first; first="$(past_reported "$1")"; first="${first%%$'\n'*}"; if [[ -n "${first}" ]]; then echo "${first%% *}" >> "${STEPS}"; fi; }
 # past_reported <out> — next's output past its leading `idle: conductor <name> has reported (<time>),

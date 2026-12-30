@@ -1,8 +1,7 @@
 # shellcheck shell=bash
-# wait_pr_fixture.sh — sourced by wait_pr_test.sh and wait_pr_deadline_test.sh, so that neither runs long:
-# a project, the gh and sleep stubs, and the helpers their cases use. A file that sources it first sets
-# SWARM and ROOT, its own mktemp root, and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test reads
-# each test file for that).
+# wait_pr_fixture.sh — sourced by wait_pr_test.sh: a project, the gh and sleep stubs, and the
+# helpers its cases use. A file that sources it first sets SWARM and ROOT, its own mktemp root, and
+# exports CLAUDE_CONFIG_DIR under it (sleep_scale_test reads each test file for that).
 # gh is a stub on PATH: it logs every call to gh.log, answers pr view with ${H} and the nth check-runs
 # read from ${FX}/checks.<n> (else ${FX}/checks); the nth read of either fails with ${FX}/head.<n>.err
 # or ${FX}/checks.<n>.err as its stderr. With ${FX}/notice, pr view also prints a notice on stderr;

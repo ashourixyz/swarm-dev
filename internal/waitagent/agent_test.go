@@ -15,8 +15,7 @@ type agentStep struct {
 }
 
 // agentFake is every Deps func over scripted reads, recording what Agent wrote and sent. Its reads
-// are the outputs bash's wait_agent got in the same cases (tests/epic_wait_session_test.sh and
-// tests/wait_test.sh).
+// are the outputs bash's wait_agent got in the same cases.
 type agentFake struct {
 	out, err   strings.Builder
 	now        int64
