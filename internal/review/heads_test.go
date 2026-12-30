@@ -20,6 +20,8 @@ const headsSlowExit = 142
 
 // headsCase is one row of testdata/heads/cases.tsv, its values decoded as printf %b decodes them,
 // with record.sh's defaults for the keys the row leaves out.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/review/testdata/heads/record.sh
 type headsCase struct {
 	name string
 	kv   map[string]string
@@ -180,7 +182,7 @@ func (f *headsFake) ciHead(ctx context.Context, repo, head, base, n string, chan
 	return code, text + "\n"
 }
 
-// headsBlock runs Heads over the case and gives its block as record.sh writes bash's.
+// headsBlock runs Heads over the case and gives its block as record.sh wrote bash's.
 func headsBlock(t *testing.T, c headsCase) string {
 	f := &headsFake{t: t, c: c}
 	var stderr bytes.Buffer

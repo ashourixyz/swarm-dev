@@ -15,6 +15,8 @@ import (
 
 // promptDir holds one folder per case and expected.tsv, which record.sh wrote from the bash: one row a
 // case, <case> TAB <stdout> TAB <calls> TAB <files>, the last three Go-quoted without their quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/leadprompt/testdata/record.sh
 const promptDir = "testdata"
 
 // promptCases are the cases expected.tsv must hold, so a re-recording that drops one fails.

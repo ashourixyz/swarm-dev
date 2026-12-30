@@ -20,6 +20,8 @@ import (
 
 // fixrunTestDir holds one folder per case and expected.tsv, which record.sh wrote from the bash: one
 // row a case, <case> TAB <fixes> TAB <logs> TAB <calls>, the last three Go-quoted without their quotes.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/leadstart/testdata/fixrun/record.sh
 const fixrunTestDir = "testdata/fixrun"
 
 // fixrunTestMtime is the mtime record.sh gives every file under lead/ its stub names no mtime for.

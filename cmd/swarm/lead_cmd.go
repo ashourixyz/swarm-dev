@@ -36,8 +36,9 @@ const (
 // leadCmdPsBound is how long the one ps read may take before it is killed and its start recorded as -.
 const leadCmdPsBound = 5 * time.Second
 
-// leadCmdBoardMark is the file under the board whose absence means no board yet.
-const leadCmdBoardMark = "/stories/README.md"
+// leadCmdBoardDirs are the folders under the board, either of which makes it a board; a board made by
+// hand has no stories/README.md.
+var leadCmdBoardDirs = []string{"/stories", "/epics"}
 
 // leadCmdCommand is the events.tsv command of the lead lines.
 const leadCmdCommand = "lead"
@@ -140,10 +141,14 @@ func leadCmdWhyNot(c *call, d leadCmdDeps, id string) string {
 	return ""
 }
 
-// leadCmdHasBoard reports whether the board's mark file is there.
+// leadCmdHasBoard reports whether the board's stories or epics folder is there.
 func leadCmdHasBoard(c *call, d leadCmdDeps) bool {
-	_, err := d.store.Stat(c.frame.board + leadCmdBoardMark)
-	return err == nil
+	for _, dir := range leadCmdBoardDirs {
+		if fi, err := d.store.Stat(c.frame.board + dir); err == nil && fi.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 // leadCmdRun is one run of the entry past its checks.

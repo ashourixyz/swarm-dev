@@ -62,6 +62,8 @@ func rulesCodexText(t *testing.T, r Rules, base, slug string) string {
 
 // TestRules compares each rule, under each setting it reads, with what bash printed for the same
 // case, recorded by testdata/rules/record.sh as testdata/rules/<case>.out.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/brief/testdata/rules/record.sh
 func TestRules(t *testing.T) {
 	root, r := rulesFixture(t)
 	merge := func(m string) Rules { r := r; r.Merge = m; return r }
@@ -100,7 +102,7 @@ func TestRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(recorded) != len(cases) {
-		t.Errorf("testdata/rules has %d recordings and the test %d cases: run record.sh, and give each recording a case", len(recorded), len(cases))
+		t.Errorf("testdata/rules has %d recordings and the test %d cases: give each recording a case", len(recorded), len(cases))
 	}
 	for name, rule := range cases {
 		t.Run(name, func(t *testing.T) {

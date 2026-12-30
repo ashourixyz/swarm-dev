@@ -16,8 +16,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
-// The files under testdata/review/. record.sh says what each holds, and writes the two expected files
+// The files under testdata/review/. record.sh says what each holds, and wrote the two expected files
 // from the bash.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/prqueue/testdata/review/record.sh
 const (
 	reviewTestDir            = "testdata/review"
 	reviewTestGh             = "gh.tsv"
@@ -270,7 +272,7 @@ func TestReviewUnitsAgainstBash(t *testing.T) {
 		name, fn, a1, a2, a3 := c[0], c[1], c[2], c[3], c[4]
 		exp, ok := want[name]
 		if !ok {
-			t.Errorf("%s: no row in %s: run record.sh", name, reviewTestUnitsExpected)
+			t.Errorf("%s: no row in %s", name, reviewTestUnitsExpected)
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
@@ -331,7 +333,7 @@ func TestReviewPassesAgainstBash(t *testing.T) {
 		held, green, seen, verdicts := c[5], c[6], c[7], c[8]
 		exp, ok := want[name]
 		if !ok {
-			t.Errorf("%s: no row in %s: run record.sh", name, reviewTestPassesExpected)
+			t.Errorf("%s: no row in %s", name, reviewTestPassesExpected)
 			continue
 		}
 		t.Run(name, func(t *testing.T) {

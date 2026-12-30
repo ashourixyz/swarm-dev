@@ -19,8 +19,10 @@ import (
 )
 
 // The folders and files under testdata/idle/. record.sh says how the four projects are built from
-// them, and writes expected.tsv: <project> TAB <function> TAB <argument> TAB <stdout> TAB <stderr> TAB
+// them, and wrote expected.tsv: <project> TAB <function> TAB <argument> TAB <stdout> TAB <stderr> TAB
 // <exit status>, all but the status Go-quoted.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/next/testdata/idle/record.sh
 const (
 	idleTestDir       = "testdata/idle"
 	idleTestExpected  = "expected.tsv"

@@ -18,7 +18,9 @@ import (
 )
 
 // The folders and files under testdata/stage/. record.sh says how each project of cases is built, and
-// writes expected.tsv: <case> TAB <function> TAB <argument> TAB <output>, the last two Go-quoted.
+// wrote expected.tsv: <case> TAB <function> TAB <argument> TAB <output>, the last two Go-quoted.
+// The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
+// git show v0.49.1:internal/next/testdata/stage/record.sh
 const (
 	stageTestDir       = "testdata/stage"
 	stageTestBoard     = "board"

@@ -80,8 +80,9 @@ type StepHLD struct{ Due, File string }
 //     ConductorStop is conductor_stop, with an error when it failed (its output still counts);
 //     BetweenTurns is between_turns; BlockingLeads is blocking_leads' also: lines;
 //   - PlannableEpic and UnblockedEpic are plannable_epic and unblocked_epic, with an error when they
-//     failed; PlanLead is IdleDeps.PlanLead, the plan-epic step's why for an active epic whose plan
-//     stopped once its lead was done, "" for any other; nil reads none;
+//     failed;
+//   - PlanLead is IdleDeps.PlanLead, the plan-epic step's why for an active epic whose plan stopped once
+//     its lead was done, "" for any other; nil reads none;
 //   - BuildableStory is buildable_story <file>; OneOffStarted is one_off_started <slug>; Held is each
 //     story slug under the lead's hold (FrontLeadHolds), none when nil: no conductor starts one;
 //   - StageDue is stage_due's answer: the stage, the tag it waits for, the base and the epics, or the
