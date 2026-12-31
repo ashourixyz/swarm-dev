@@ -181,8 +181,7 @@ func checkQueued(t *testing.T, host *seqHost, got, want printed, kinds ...string
 	}
 }
 
-// The Go check of merge_queue_test.sh, since deleted: a TERM the moment queued starts catching, in
-// place of its case that runs a patched copy of the Python ci_gate. If the TERM escaped the stop as an error,
+// A TERM the moment queued starts catching. If the TERM escaped the stop as an error,
 // the run would end in error with the PR still queued; if the stop ran on the context the TERM ended,
 // its steps would be cut short. Either goes red.
 func TestQueuedTakesASignalAsItStartsCatchingAsAStop(t *testing.T) {

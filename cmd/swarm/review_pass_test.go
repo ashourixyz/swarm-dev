@@ -10,11 +10,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// The heads the entry cases read: the PR's head, the one a base merge made it from, and another.
+// The heads the entry cases read: the PR's head, and the one a base merge made it from.
 const (
-	reviewPassTestSha   = "1111111111111111111111111111111111111111"
-	reviewPassTestFrom  = "2222222222222222222222222222222222222222"
-	reviewPassTestOther = "3333333333333333333333333333333333333333"
+	reviewPassTestSha  = "1111111111111111111111111111111111111111"
+	reviewPassTestFrom = "2222222222222222222222222222222222222222"
 )
 
 // reviewPassTestRun runs entry run with args in a project whose files are the map's (each path under
@@ -43,9 +42,9 @@ func reviewPassTestRun(t *testing.T, run func(*call) int, files map[string]strin
 // reviewPassTestPass is a findings file that passes head.
 func reviewPassTestPass(head string) string { return "head: " + head + "\n\n## Findings\n\nnone\n" }
 
-// Each entry reads the frame's project: the story's findings file (or _review-pass's file argument),
+// _review-pass reads the frame's project: the story's findings file (or its file argument),
 // and events.tsv for a head made by merging the base in. It prints nothing and exits 0 for a review,
-// 1 for none, as bash's review_pass and review_on_head answered over the same files.
+// 1 for none, as bash's review_pass answered over the same files.
 func TestReviewPassEntries(t *testing.T) {
 	findings := ".swarm/reviews/s.md"
 	merged := map[string]string{
@@ -73,13 +72,6 @@ func TestReviewPassEntries(t *testing.T) {
 		{"_review-pass, no events.tsv", reviewPassCmd, map[string]string{findings: reviewPassTestPass(reviewPassTestFrom)}, []string{"s", reviewPassTestSha}, 1},
 		{"_review-pass, the round file", reviewPassCmd, round, []string{"s", reviewPassTestSha, "<p>/.swarm/reviews/s.round.md"}, 0},
 		{"_review-pass, an empty file argument reads the findings file", reviewPassCmd, round, []string{"s", reviewPassTestSha, ""}, 1},
-		{"_review-on-head, a pass", reviewPassOnHeadCmd, map[string]string{findings: reviewPassTestPass(reviewPassTestSha)}, []string{"s", reviewPassTestSha}, 0},
-		{"_review-on-head, a base-merged head", reviewPassOnHeadCmd, merged, []string{"s", reviewPassTestSha}, 0},
-		{"_review-on-head, a base-accepted head", reviewPassOnHeadCmd, accepted, []string{"s", reviewPassTestSha}, 0},
-		{"_review-on-head, a file naming the head that is no pass", reviewPassOnHeadCmd,
-			map[string]string{findings: "head: " + reviewPassTestSha + "\n\nstopped: x\n", ".swarm/reviews/s.head": reviewPassTestSha + "\n"}, []string{"s", reviewPassTestSha}, 1},
-		{"_review-on-head, a review started on another head", reviewPassOnHeadCmd,
-			map[string]string{".swarm/reviews/s.head": reviewPassTestOther + "\n"}, []string{"s", reviewPassTestSha}, 1},
 	} {
 		code, out, errs := reviewPassTestRun(t, tc.run, tc.files, tc.args...)
 		if code != tc.code || out != "" || errs != "" {
@@ -88,7 +80,7 @@ func TestReviewPassEntries(t *testing.T) {
 	}
 }
 
-// With a wrong number of arguments each entry stops in one line with exitUsage and prints nothing.
+// With a wrong number of arguments the entry stops in one line with exitUsage and prints nothing.
 func TestReviewPassArgumentCount(t *testing.T) {
 	for _, tc := range []struct {
 		name, usage string
@@ -97,8 +89,6 @@ func TestReviewPassArgumentCount(t *testing.T) {
 	}{
 		{"_review-pass", "<slug> <sha> [file]", reviewPassCmd, []string{"s"}},
 		{"_review-pass", "<slug> <sha> [file]", reviewPassCmd, []string{"s", "a", "f", "x"}},
-		{"_review-on-head", "<slug> <sha>", reviewPassOnHeadCmd, []string{"s"}},
-		{"_review-on-head", "<slug> <sha>", reviewPassOnHeadCmd, []string{"s", "a", "f"}},
 	} {
 		code, out, errs := reviewPassTestRun(t, tc.run, nil, tc.args...)
 		// Written out here, not taken from review_pass.go, so a change there goes red.

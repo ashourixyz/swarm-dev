@@ -149,7 +149,7 @@ func keep() []KeepEntry {
 		entries = append(entries, at(k.record, "gh-cache", GHRepo, k.kind))
 	}
 	return append(entries,
-		// The poll cache's entries (the binary's _poll-cache).
+		// The poll cache's entries (internal/merge's PollCache).
 		at(regexp.MustCompile(`\A(?:[0-9a-f]+\.json)\z`), "poll-cache"),
 		// bin/gh-shim/gh.
 		at(regexp.MustCompile(`\A(?:\p{Nd}+-\p{Nd}+\.etag)\z`), "gh-etag"),

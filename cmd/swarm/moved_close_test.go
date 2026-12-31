@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/close_test.sh and tests/epic_finish_test.sh held, moved to Go. Each runs this test binary
+// swarm.sh close, and the close of an epic's agents at its finish. Each case runs this test binary
 // as the command swarm.sh starts (movedClose.run), in a project of its own over real git and stubs of herdr,
 // gh and claude, so what each case holds is the wiring from the command to herdr, git, gh and the board. The
 // rules themselves have their own tests in internal/closeagent, closepanes, closebuild, clearbuild, unpushed,

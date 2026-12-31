@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/flow_test.sh held of flow's idle_slots section: how long ready stories waited while no
+// flow's idle_slots section: how long ready stories waited while no
 // build of theirs ran, under a conductor and with none.
 
 import (

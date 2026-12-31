@@ -11,9 +11,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// The checks of the bash tests of model fit (now TestFlowModelFit, internal/sections) and of
-// tests/log_finding_test.sh whose values no command prints, moved here with the strings they want as
-// they were.
+// The checks of findings reads whose values no command prints. model fit's others are TestFlowModelFit's,
+// in internal/sections.
 
 // movedChecksRows is what a findings read at width gives for lines, with codex the one reviewer
 // log-finding takes.
@@ -49,8 +48,8 @@ func TestMovedChecksBadMergedAt(t *testing.T) {
 	}
 }
 
-// From log_finding_test.sh: "a row without --round and one with it both read, the first as round
-// unknown". If a read stopped padding a short row, or dropped a column before the round, this goes red.
+// A row without --round and one with it both read, the first as round unknown. If a read
+// stopped padding a short row, or dropped a column before the round, this goes red.
 func TestMovedChecksRound(t *testing.T) {
 	var got []string
 	for _, f := range movedChecksRows(t, maxCols,
@@ -68,8 +67,8 @@ func TestMovedChecksRound(t *testing.T) {
 	}
 }
 
-// From log_finding_test.sh: "finding_rows reads a 9-field row as its 8-field twin", at width 8 and at
-// the default. If a read refused a ninth column, or let it move another, the two would differ.
+// A 9-field row reads as its 8-field twin, at width 8 and at the default. If a read refused
+// a ninth column, or let it move another, the two would differ.
 func TestMovedChecksNinthField(t *testing.T) {
 	eight := "2026-10-01\tk\to/r#96\tt\tdeclined\tcodex\tnit\t2"
 	nine := eight + "\tthe builder says so"

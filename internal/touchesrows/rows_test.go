@@ -69,7 +69,7 @@ func TestRowsAsBashRecorded(t *testing.T) {
 	}
 	got := make([]string, len(rows))
 	for i, r := range rows {
-		got[i] = r.Line()
+		got[i] = strings.Join([]string{r.Slug, r.Epic, r.Status, strings.Join(r.Entries, ", ")}, "\t")
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("Rows for me:\n%s\nwant, as bash recorded:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

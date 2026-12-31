@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/grants_test.sh held. Each runs grants on the frame main() builds for the project, with
+// swarm.sh grants. Each case runs it on the frame main() builds for the project, with
 // git from PATH and a fake gh; TestMovedReportsGrantsCommand runs the command itself.
 
 import (

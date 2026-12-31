@@ -13,7 +13,7 @@ import (
 
 // MergesOnly against bash's base_merges_only, rule for rule: a work repo w pushes main and each case's
 // PR head (refs/pull/7/head) to a bare origin at <root>/o/r.git, whose clone <root>/r the read fetches
-// into, as review_head_test.sh builds them.
+// into.
 
 // mergesOnlyRig is the prFetchRig of the origin and its clone, and the work repo that builds each head.
 type mergesOnlyRig struct {

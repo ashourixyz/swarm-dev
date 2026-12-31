@@ -3,7 +3,7 @@ package main
 // These tests check the wiring of promptLinesCmd and _resend-busy: their arguments, the process list
 // handed in, the read budget, the manual_slug and builder_model answers and what a failed one gives, the manual mark's session,
 // and _resend-busy's exits. The rules are internal/leadprompt's and internal/noagent's, whose tests
-// replay what bash printed; tests/wait_lead_test.sh, moved_lead_queue_prompt_test.go and
+// replay what bash printed; moved_lead_queue_prompt_test.go and
 // moved_lead_queue_no_agent_test.go drive the entries through wait --lead.
 
 import (

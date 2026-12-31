@@ -13,8 +13,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The poll cache's command form, as the Python poll cache's command and run have it, for the binary's
-// _poll-cache entry: `_poll-cache <dir> <max-age> -- gh <args...>` prints gh's stdout, from an entry
+// The poll cache's command form, as the Python poll cache's command and run have it:
+// `_poll-cache <dir> <max-age> -- gh <args...>` prints gh's stdout, from an entry
 // under <dir> younger than <max-age> seconds or from a run of gh, and exits as gh did. The watch entry's reads (internal/watch's reads.go) run it in process.
 
 const (

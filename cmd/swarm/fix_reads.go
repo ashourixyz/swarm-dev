@@ -3,7 +3,7 @@ package main
 // fix_reads.go is the readers of the red-main log and the helper that quotes CI output for them, which next
 // and wait --lead run in process: internal/fixmain's RedMains, MainRed and CIData, one run each. None
 // writes a file or calls gh. _key-reds, _red-mains and _main-key are entries too, which no product code
-// runs: tests/events_tail_merge_test.sh does.
+// runs.
 
 import (
 	"io"

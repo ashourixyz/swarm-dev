@@ -1,7 +1,7 @@
 package review
 
-// review_pass and review_on_head (bin/lib/build.sh, which runs them as the binary's _review-pass and
-// _review-on-head entries, cmd/swarm/review_pass.go): whether a findings file passes a head, and
+// bash's review_pass, which the binary's _review-pass entry runs (cmd/swarm/review_pass.go), and
+// review_on_head: whether a findings file passes a head, and
 // whether a head has a review agent's review. watch's queued line and stalls --ready read them here
 // too, each through its own base reads.
 

@@ -19,8 +19,8 @@ import (
 // bash.
 // The bash's answers were recorded before the port by record.sh, since deleted. Its text and header are at
 // git show v0.49.1:internal/prqueue/testdata/heads/record.sh
-// hg-no-workflow-run came after it: its row is what heads.go gives, checked by hand against the same rule
-// the bash test wait_lead_review held.
+// hg-no-workflow-run came after it: its row is what heads.go gives, checked by hand against
+// the bash's rule.
 const (
 	headsTestDir      = "testdata/heads"
 	headsTestGh       = "gh.tsv"

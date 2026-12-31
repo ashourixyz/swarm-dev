@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/flow_test.sh held of flow's merge_ins section: a project whose own repo, a second repo
+// flow's merge_ins section: a project whose own repo, a second repo
 // s2 and origin's pull refs hold the merge-ins of PRs #1 to #20, one a story m<n>.
 
 import (

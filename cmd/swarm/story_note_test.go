@@ -22,12 +22,9 @@ const storyNoteTestClaude = `#!/bin/sh
 echo '[]'
 `
 
-// storyNoteTestSwarm is a bin/swarm.sh whose arms know conduct-e, for epic e.
+// storyNoteTestSwarm is a bin/swarm.sh that knows no command.
 const storyNoteTestSwarm = `#!/bin/sh
-case "$1" in
-  _conduct-epic) echo "${2#conduct-}" ;;
-  *) echo "stub swarm.sh: no answer for $*" >&2; exit 9 ;;
-esac
+echo "stub swarm.sh: no answer for $*" >&2; exit 9
 `
 
 // storyNoteTestProject is a project on disk, its board items given as path under docs/ to front matter.

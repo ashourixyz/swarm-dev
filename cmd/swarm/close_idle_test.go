@@ -27,12 +27,9 @@ case "${me} $1 $2" in
 esac
 `
 
-// closeIdleSwarm is a bin/swarm.sh whose `_conduct-epic` reads every conductor as epic e's.
+// closeIdleSwarm is a bin/swarm.sh that knows no command.
 const closeIdleSwarm = `#!/usr/bin/env bash
-case "$1" in
-  _conduct-epic) echo e ;;
-  *) exit 9 ;;
-esac
+exit 9
 `
 
 // closeIdleDead is a pid no process holds: past every system's pid limit, within kill(2)'s.
@@ -188,7 +185,7 @@ func TestCloseIdleClosesRetiredPane(t *testing.T) {
 }
 
 // An idle conductor closes only once ReportCollected finds a close of it at or after its report,
-// which boardstate's ConductorReport puts at .swarm/conduct-<the _conduct-epic arm's epic>.report.md:
+// which boardstate's ConductorReport puts at .swarm/conduct-<the conductor's epic>.report.md:
 // if the collected read is false, or looks elsewhere, this goes red.
 func TestCloseIdleConductorWaitsForCollect(t *testing.T) {
 	reported := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)

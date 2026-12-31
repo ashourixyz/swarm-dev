@@ -24,7 +24,7 @@ import (
 )
 
 // nonfixTestJSON holds the walk's cases, each a run of non_fix_change on the fixture nonfixTestBuild
-// makes (a port of tests/non_fix_test.sh's), with its want recorded from bin/lib/board.sh under bash
+// makes, with its want recorded from bin/lib/board.sh under bash
 // 3.2: the exit, the lines, the why, the gh calls and the cache files left. commits holds each fixture
 // commit's SHA in the recording run, so a fixture that no longer builds the same commits fails before
 // any case runs. parse holds gh lists, each with what the Python in non_fix_change printed for it.
@@ -167,7 +167,7 @@ type nonfixTestFixture struct {
 	prs  []nonfixTestPR
 }
 
-// story writes docs/stories/<slug>.md as the bash test's story does: front, then after the front
+// story writes docs/stories/<slug>.md: front, then after the front
 // matter a heading and body.
 func (f *nonfixTestFixture) story(slug string, front []string, body ...string) {
 	lines := append(append([]string{"---"}, front...), "---", "", "# A story")
@@ -197,9 +197,9 @@ func nonfixTestReady(more ...string) []string {
 	return append([]string{"status: ready", "kind: code"}, more...)
 }
 
-// nonfixTestBuild makes the fixture under root as tests/non_fix_test.sh makes it, with fixed dates
+// nonfixTestBuild makes the fixture under root, with fixed dates
 // and identity: the repo at root/proj, tagged v1.2.0 at old, its boards in docs/ and board/, and the
-// two shallow clones. Each commit is named as the bash test names its SHA, lower-cased.
+// two shallow clones. Each commit's name is in lower case.
 func nonfixTestBuild(t *testing.T, root string) *nonfixTestFixture {
 	t.Helper()
 	cfg := filepath.Join(root, "gitconfig")
@@ -362,7 +362,7 @@ func nonfixTestBots(f *nonfixTestFixture) {
 	f.pr(36, "renovate/go-deps", "rv", "app/renovate")
 }
 
-// nonfixTestListJSON is the list the stub gh prints, as the bash test's write_prs writes it: each
+// nonfixTestListJSON is the list the stub gh prints: each
 // PR's number, head, merge commit and author, and a bot's is_bot.
 func nonfixTestListJSON(t *testing.T, f *nonfixTestFixture) []byte {
 	t.Helper()
@@ -654,7 +654,7 @@ func nonfixTestCut(t *testing.T, c nonfixTestCase, g *nonfixTestRig, took time.D
 	}
 }
 
-// nonfixTestShape checks the full range's calls, as tests/non_fix_test.sh does: one git log, the range's
+// nonfixTestShape checks the full range's calls: one git log, the range's
 // messages that the revert pairs read, and the changes one rev-list (first-parent, full history, the
 // board's folder excluded) then one of every commit with its parents, each in the project dir within
 // gitBound with no stdin. It goes red when the walk drops --full-history or the board's exclude, lists

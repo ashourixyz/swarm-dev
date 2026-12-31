@@ -20,7 +20,7 @@ func init() {
 
 // clashes is the _clashes entry, which swarm.sh runs as `swarm.sh _clashes <slug>`. It
 // prints a `<slug><tab><status>` line for each story of the board, of any epic, whose touches clash
-// with <slug>'s (touchesrows.Clashes), read from the same folders _touches-rows reads, and exits 0;
+// with <slug>'s (touchesrows.Clashes), read from the same folders the story entry reads, and exits 0;
 // with none it prints nothing. A board it cannot read, or one with no story <slug>, exits
 // clashesFailed with one line. With any other number of arguments it exits exitUsage with one line.
 func clashes(c *call) int {

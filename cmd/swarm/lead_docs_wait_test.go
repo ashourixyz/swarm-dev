@@ -1,7 +1,6 @@
 package main
 
-// What commands/swarm.md tells the lead to do while a conductor works, which wait_lead_lines held as a bash
-// test under tests/.
+// What commands/swarm.md tells the lead to do while a conductor works.
 
 import (
 	"os"

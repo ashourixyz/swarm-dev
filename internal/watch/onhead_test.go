@@ -3,7 +3,7 @@ package watch
 import "testing"
 
 // Each case is what bash's review_on_head answered over the same findings file, .head file, events.tsv
-// lines and review pane (the retired queue_test.sh's cases, and review_pass's base-merged chain).
+// lines and review pane, review_pass's base-merged chain among them.
 func TestReviewOnHead(t *testing.T) {
 	const sha, from, older = "aaaaaaa1", "bbbbbbb2", "ccccccc3"
 	pass := "head: " + from + "\n\n## Findings\n\nnone\n"

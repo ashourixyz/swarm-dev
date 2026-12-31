@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/status_time_limit_test.sh held, and what the moved_reports_*_test.go files share. The
+// What status prints at its time limit, and what the moved_reports_*_test.go files share. The
 // commands run as main() runs them: this test binary is the command (TestMain), and it builds its own
 // frame from the folder it runs in.
 

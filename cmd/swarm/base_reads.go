@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	// No product code runs it: tests/events_tail_merge_test.sh does, and merge reads the rule in process.
+	// No product code runs it: merge reads the rule in process.
 	register("_base-merged-from", entry{needsFrame: true, run: baseReadsMergedFrom})
 }
 

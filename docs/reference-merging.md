@@ -1024,7 +1024,7 @@ On `main` one of its runs goes at a time and only the newest waits: a merge canc
 It is green only when each of its 4 `macos-shard` jobs passed, each running a quarter of `cmd/swarm`'s tests.
 On a PR, macos.yml runs each shard as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
 The merge queue's run skips each test named `TestBashCompare`, which checks a package's Go against the bash it replaced, and the run on `main` keeps them.
-It also skips each test whose name starts with `TestMoved`, a bash test moved to Go, which `go-checks` runs on Linux in the queue, and the run on `main` keeps them.
+It also skips each test whose name starts with `TestMoved`, a check of a whole command, which `go-checks` runs on Linux in the queue, and the run on `main` keeps them.
 
 It reads the PR back after `gh pr merge`, whether gh succeeded or not, since an error can follow a
 merge GitHub made. A PR that does not read as merged is read again a few times, then logged as

@@ -1,7 +1,6 @@
 package main
 
-// The lines each kind of item gives a poll: what wait_lead_agents, wait_lead_lines, wait_lead_refused and
-// wait_lead_review held through swarm.sh as bash tests under tests/. The texts are internal/leadagents',
+// The lines each kind of item gives a poll. The texts are internal/leadagents',
 // internal/prqueue's and internal/usage's own tests'; these hold that a poll prints each one, once.
 
 import (

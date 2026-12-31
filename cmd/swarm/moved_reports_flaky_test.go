@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/flow_test.sh held of the flaky tests flow's ci_health section ends with.
+// The flaky tests flow's ci_health section ends with.
 
 import (
 	"fmt"

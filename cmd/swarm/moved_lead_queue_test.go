@@ -1,10 +1,8 @@
 package main
 
 // These tests run wait --lead's polls in-process (leadWaitRun) over lead_wait_test.go's stub project, with
-// gh, herdr, ps and claude stubs whose answers are files under the fixture's root. They hold what
-// lead_ps_bounds, pid_lock_mixed, unsent_brief, wait_lead_heads, unmerged_conflict and stuck_work_watch
-// held as bash tests under tests/. Each check's name says the rule, and its failure prints what the poll
-// said. A poll reads the queue once (timeout 0) unless a test says otherwise.
+// gh, herdr, ps and claude stubs whose answers are files under the fixture's root. Each check's
+// name says the rule, and its failure prints what the poll said. A poll reads the queue once (timeout 0) unless a test says otherwise.
 
 import (
 	"fmt"

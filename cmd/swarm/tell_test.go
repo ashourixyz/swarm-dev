@@ -210,7 +210,7 @@ func tellPlugin(t *testing.T) string {
 }
 
 // tellTestSwarm is a bin/swarm.sh whose arms log their calls to arms beside the test's herdr, and
-// answer as an idle conductor of epic e and a review in round 2 with no ladder rung.
+// answer as a review in round 2 with no ladder rung.
 // With slow-later, the two arms a tell starts detached log their call a second late. Each of those two
 // writes its folder and process group to started first.
 const tellTestSwarm = `#!/usr/bin/env bash
@@ -218,7 +218,6 @@ F="${TELL_TEST_ROOT:?}"
 case "$1" in _tell-queue-check|_note-wake) echo "$(pwd -P) $(ps -o pgid= -p $$ | tr -d ' ')" > "$F/started"; if [[ -f "$F/slow-later" ]]; then sleep 1; fi ;; esac
 echo "$*" >> "$F/arms"
 case "$1" in
-  _conduct-epic) echo e ;;
   _review-round) echo 2 ;;
   _step-up) exit 1 ;;
   _findings-goal|_tell-queue-check|_note-wake) ;;

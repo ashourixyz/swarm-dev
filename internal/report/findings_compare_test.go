@@ -45,7 +45,7 @@ func rows(rs ...string) string {
 // env is a pointer to v, for a case's reviewer list.
 func env(v string) *string { return &v }
 
-// logFindingRows are tests/log_finding_test.sh's malformed rows: an 8-field row and its 9-field twin,
+// logFindingRows are malformed rows: an 8-field row and its 9-field twin,
 // the 9-field one with and without its newline, and a flattened tab, LF and CR.
 var logFindingRows = rows(
 	"k\to/r#96\tt\tdeclined\tcodex\tnit\t2",

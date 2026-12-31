@@ -53,7 +53,7 @@ type retroFixtureFile struct {
 	path, text string
 }
 
-// retroLinesOf is the lines, each ended by a LF, as the bash test's printf '%s\n' wrote them.
+// retroLinesOf is the lines, each ended by a LF.
 func retroLinesOf(lines ...string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
@@ -277,8 +277,7 @@ func retroDeps(f *retroFixture, board string, repo iface.Repo) Deps {
 }
 
 // TestRetroDone runs RetroDone over every recorded case, each want as bash's retro_done gave it on the
-// same fixture: each check of the bash test it replaces (tests/retro_done_test.sh) and the cases it
-// lacked. It goes red when a rule stops answering as the bash did: a covers: that starts after the tag
+// same fixture. It goes red when a rule stops answering as the bash did: a covers: that starts after the tag
 // passing, a covers: or done: read from below the first front-matter block or from a block that does
 // not start on line 1, a repeated key read from its last line, a tab after the colon kept, a trailing
 // blank or a CR dropped, the checkout read in place of the ref, a board outside the repo read, or a

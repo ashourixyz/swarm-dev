@@ -29,12 +29,9 @@ echo "$*" >> "$(dirname "$0")/claude-calls"
 echo '[]'
 `
 
-// noteWakeSwarm is a bin/swarm.sh whose arms know the conductor's epic, one.
+// noteWakeSwarm is a bin/swarm.sh that knows no command.
 const noteWakeSwarm = `#!/usr/bin/env bash
-case "$1" in
-  _conduct-epic) echo one ;;
-  *) exit 9 ;;
-esac
+exit 9
 `
 
 // noteWakeList is herdr's agent list with name held in pane.

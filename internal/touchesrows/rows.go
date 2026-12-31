@@ -25,11 +25,6 @@ type Row struct {
 	Entries            []string
 }
 
-// Line is the row as touches_overlap reads it: its four fields joined by tabs, the entries by ", ".
-func (r Row) Line() string {
-	return strings.Join([]string{r.Slug, r.Epic, r.Status, strings.Join(r.Entries, ", ")}, "\t")
-}
-
 // noEpic, held and noStatus are what a row says for no epic:, a held_by: and no status:. readme is
 // the stories folder's own README, which is no story, and mdGlob matches the story files.
 const (
