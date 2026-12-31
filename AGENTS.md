@@ -80,6 +80,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Never lengthen a table row, or a sentence that lists them: git conflicts by line, so two PRs that extend one line clash.
 - `TestDocsTextLineCap` in `cmd/swarm/docs_text_test.go` fails any line over 150 words outside a code fence, but it cannot catch a short sentence that many PRs extend.
 - Open a story PR as a draft (`gh pr create --draft`), unless the brief says codex is off: GitHub will not merge a draft, so nobody merges it before its review passes.
+- Open a PR's body with the problem it solves, in short plain sentences with a small example, then say how it solves it.
 - Never bump `version` in a story PR: the lead cuts releases.
 - Never hand-write a CI wait: use `swarm.sh wait-pr --head <sha> <pr-url>`.
 - The rest of the builder's rules (layers, mutation proofs, load limits) are in [Working on this repository](#working-on-this-repository).
@@ -101,6 +102,12 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - You supervise; the agents do the work. Do not write an epic or story plan yourself when a command exists for it. The exception is a small epic (three stories or fewer, none `risk: high`), which `/plan-epic` has the lead plan alone.
 - Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
+- When you go through questions with the user, ask one at a time, in plain words, each with your recommendation.
+- State a risk once, then leave the decision to the user.
+- Tell the user what waits on them without being asked: each PR, approval or answer, with its link and how long it has waited. Say so when nothing does.
+- Never call a PR ready or passed while a check is not green on its head, a review thread is open or a fix is under way: read all three first, since the user may merge on your word.
+- After a long stretch on one thing, run `swarm.sh status` before you go on, and check that `swarm.sh wait --lead` still runs while agents work.
+- When a decision made with you changes a design or an epic being co-written, pass it to the co-author with `swarm.sh tell`, and tell the user once it is delivered.
 - One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same part, or a part and a longer one that starts with its words (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
 - Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`.
 - Only the lead edits the shared files the project's `AGENTS.md` names.

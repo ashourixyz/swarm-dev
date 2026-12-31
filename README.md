@@ -124,6 +124,33 @@ To see what needs a look, run `swarm.sh status`.
 [Watching a run](docs/running.md#watching-a-run) lists the other commands, such as `swarm.sh flow`.
 `swarm.sh retro` and `swarm.sh handover <dir>` are in [the reference](docs/reference.md#commands).
 
+## Running it day to day
+
+Talk to the lead for everything except a design or an epic you are co-writing, which has its own pane.
+
+- **Keep it going.**
+  Run `/loop /swarm-dev:swarm` in the lead's session, and the lead comes back to the board by itself.
+  It works only while that session is open and the computer is awake.
+- **Before you leave.**
+  Ask "what do you need from me before I go?" and answer it all at once.
+  Say what may go ahead without you.
+  An agreed design's `grants:` can let the swarm plan, merge and release under it unasked.
+- **When you come back.**
+  Ask "what is waiting on me, and what is stalled or blocked?", or run `swarm.sh status`.
+- **When it goes quiet.**
+  Run `/swarm-dev:swarm` in the lead's session.
+  It reads the board again and picks up what stopped.
+- **When you merge a PR.**
+  You need not report it: the next `/swarm-dev:swarm` reads it from GitHub.
+- **When you want something new.**
+  Ask the lead to put it on the board as an epic or a story.
+  Work that is only in the chat, or in a list you keep yourself, is easy to lose.
+- **When you repeat yourself.**
+  Put a rule for the builders in `.claude/swarm/brief.md`, and one for the lead in your project's `CLAUDE.md`.
+- **Between panes.**
+  Ask the lead to pass a decision to a co-author.
+  A co-author that is waiting on your answer gets the message only after you answer.
+
 ## Cost and safety
 
 Every agent is a full Claude Code session on your own logins, so a run spends real tokens.
