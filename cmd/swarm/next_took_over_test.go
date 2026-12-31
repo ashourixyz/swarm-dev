@@ -26,7 +26,7 @@ const (
 )
 
 // nextTookOverTestWant is the line for sess-b, which took the lead at 10:01 from the old lead's pid.
-const nextTookOverTestWant = "took-over: this session took the lead at 2026-12-15T10:01:00Z from the session with pid 4242, which is still open; it ends itself at its next /swarm-dev:swarm"
+const nextTookOverTestWant = "took-over: this session took the lead at 2026-12-15T10:01:00Z from the session with pid 4242, which is still open; it no longer leads, and closing it is yours when you like"
 
 // nextTookOverTestPs is a ps stub: it gives out, or err, and counts its reads.
 type nextTookOverTestPs struct {
@@ -220,6 +220,9 @@ func TestNextTookOverInNext(t *testing.T) {
 	if got != want {
 		t.Errorf("next = %q; want %q", got, want)
 	}
+	if again, _ := nextTookOverTestRun(t, project); again != base {
+		t.Errorf("next again = %q; want no took-over: line, %q", again, base)
+	}
 
 	nextTestWrite(t, leadfile.Path(project), rows+"claim\tbad\n")
 	nextTookOverTestSame(t, "a bad row", project, base, baseErr)
@@ -229,6 +232,43 @@ func TestNextTookOverInNext(t *testing.T) {
 	writeExecutable(t, filepath.Join(bin, "ps"), "#!/bin/sh\nexit 1\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	nextTookOverTestSame(t, "a ps read that fails", project, base, baseErr)
+}
+
+// If the line came on every run while the old session lives, came only for the first takeover, or was
+// lost when its record cannot be written, this goes red.
+func TestNextTookOverPrintsOncePerTakeover(t *testing.T) {
+	project := t.TempDir()
+	row := func(session string, pid, m int) string {
+		return nextTookOverTestRow(session, pid, nextTookOverTestOldStart, m)
+	}
+	first := row("sess-a", nextTookOverTestOldPid, 0) + row("sess-b", nextTookOverTestOwnPid, 1)
+	second := first + row("sess-c", 6161, 2)
+	psOut := ""
+	for _, pid := range []int{nextTookOverTestOldPid, nextTookOverTestOwnPid} {
+		psOut += strconv.Itoa(pid) + " " + nextTookOverTestOldStart + "\n"
+	}
+	run := func(rows, session, want string) {
+		t.Helper()
+		var out, errb bytes.Buffer
+		nextTookOverPrint(&out, &errb, nextTookOverDeps{rows: nextTookOverTestRows(t, rows),
+			alive: func(int) bool { return true }, ps: (&nextTookOverTestPs{out: psOut}).read,
+			getenv: func(k string) string { return map[string]string{leadfile.EnvSession: session}[k] },
+			store:  store.Files{}, seen: project + nextTookOverSeenFile})
+		if out.String() != want || errb.Len() != 0 {
+			t.Errorf("%s: stdout %q, stderr %q; want %q and no stderr", session, out.String(), errb.String(), want)
+		}
+	}
+	firstLine := nextTookOverTestWant + "\n"
+	secondLine := strings.NewReplacer("10:01", "10:02", "4242", "5151").Replace(firstLine)
+
+	run(first, "sess-b", firstLine) // no .swarm/lead yet, so no record can be written
+	run(first, "sess-b", firstLine)
+
+	nextTestWrite(t, leadfile.Path(project), first)
+	run(first, "sess-b", firstLine)
+	run(first, "sess-b", "")
+	run(second, "sess-c", secondLine)
+	run(second, "sess-c", "")
 }
 
 // nextTookOverTestSame fails unless next on project prints base, with one warning: line on stderr
