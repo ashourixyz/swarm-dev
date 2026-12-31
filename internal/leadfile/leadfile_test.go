@@ -394,3 +394,35 @@ func TestPath(t *testing.T) {
 		t.Errorf("Path = %q", got)
 	}
 }
+
+// If a mark counted anywhere but at the start of the process's or its parent's command line, or a pid
+// matched by its first digits, a session in a terminal would be refused the lead: a case here goes red.
+func TestBackground(t *testing.T) {
+	const ps = "    1     0 /sbin/launchd\n" +
+		"   20     1 claude bg-pty-host --bg-pty-host /tmp/1.sock 200 50 -- /v/claude --bg-spare /tmp/1.claim\n" +
+		"   21    20 claude bg-spare --bg-spare /tmp/1.claim\n" +
+		"   22    20 /v/claude --resume x\n" +
+		"   23     1 claude bg-spare --bg-spare /tmp/2.claim\n" +
+		"   24    21 /bin/zsh -c x\n" +
+		"   25    24 claude\n" +
+		"   26     1 claude explain claude bg-spare --bg-spare to me\n" +
+		"  210     1 claude\n"
+	for _, c := range []struct {
+		name string
+		pid  int
+		want bool
+	}{
+		{"both marks", 21, true},
+		{"the parent's alone", 22, true},
+		{"its own alone", 23, true},
+		{"a session a background session's shell started", 25, false},
+		{"a prompt that quotes the mark", 26, false},
+		{"no mark", 210, false},
+		{"a pid ps does not list", 2, false},
+		{"no pid", 0, false},
+	} {
+		if got := Background(ps, c.pid); got != c.want {
+			t.Errorf("Background of %s (pid %d) = %v, want %v", c.name, c.pid, got, c.want)
+		}
+	}
+}

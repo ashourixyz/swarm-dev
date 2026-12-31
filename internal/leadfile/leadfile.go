@@ -47,6 +47,15 @@ const (
 // PsColumns are the ps -o columns StartOf reads: the pid, then its start as lstart prints it.
 const PsColumns = "pid=,lstart="
 
+// PsKindColumns are the ps -o columns Background reads: the pid, its parent, then its command line.
+const PsKindColumns = "pid=,ppid=,command="
+
+// backgroundCommands is how the command line of a background session's process, or of its parent,
+// starts: ps on Claude Code 2.1.358 shows claude bg-spare --bg-spare <socket> under
+// claude bg-pty-host --bg-pty-host <socket>. The session's process has CLAUDE_CODE_SESSION_KIND=bg in its
+// environment too, but a command the session runs does not get it, so no swarm.sh call can read it.
+var backgroundCommands = []string{"claude bg-spare --bg-spare ", "claude bg-pty-host --bg-pty-host "}
+
 // TimeLayout is the time field's form, events.tsv's %Y-%m-%dT%H:%M:%SZ, always in UTC.
 const TimeLayout = "2006-01-02T15:04:05Z"
 
@@ -70,6 +79,10 @@ const fileSuffix = "/.swarm/lead/leads.tsv"
 
 // supersededFormat is SupersededLine's text, with the time to fill in.
 const supersededFormat = "superseded: another lead took over at %s, exit: end this session"
+
+// backgroundFormat is BackgroundLine's text, with the lead's id to fill in.
+const backgroundFormat = "superseded: a background session takes no lead from session %s, " +
+	"exit: end this session, or the user types swarm.sh lead --take-back in it if it should lead"
 
 // Path gives a project's lead file: the project as it is given, then /.swarm/lead/leads.tsv, with no
 // . or .. taken out, as leadstop.StepPath gives the stop-step file.
@@ -97,6 +110,12 @@ func ValidID(id string) bool {
 // time the row that superseded it was written.
 func SupersededLine(at time.Time) string {
 	return fmt.Sprintf(supersededFormat, at.UTC().Format(TimeLayout))
+}
+
+// BackgroundLine is the one line swarm.sh lead prints in a background session whose claim would take
+// the lead from the session lead.
+func BackgroundLine(lead string) string {
+	return fmt.Sprintf(backgroundFormat, lead)
 }
 
 // Row is one row of the lead file.
@@ -345,4 +364,36 @@ func StartOf(psOutput string, pid int) (string, bool) {
 		return "", false
 	}
 	return "", false
+}
+
+// Background reports whether pid is a background session's process, from the output of
+// ps -A -ww -o PsKindColumns: its command line, or its parent's, starts as one of backgroundCommands.
+// It gives false for a pid no line names whole.
+func Background(psOutput string, pid int) bool {
+	ppid, command, ok := psProcess(psOutput, pid)
+	if !ok {
+		return false
+	}
+	_, parent, _ := psProcess(psOutput, ppid)
+	for _, start := range backgroundCommands {
+		if strings.HasPrefix(command, start) || strings.HasPrefix(parent, start) {
+			return true
+		}
+	}
+	return false
+}
+
+// psProcess gives the parent and the command line ps printed for exactly pid, its words joined by one
+// space, and true; false when no line of PsKindColumns names pid whole with a parent.
+func psProcess(psOutput string, pid int) (int, string, bool) {
+	want := strconv.Itoa(pid)
+	for _, line := range strings.Split(psOutput, "\n") {
+		words := strings.Fields(line)
+		if len(words) < 2 || words[0] != want {
+			continue
+		}
+		ppid, err := strconv.Atoi(words[1])
+		return ppid, strings.Join(words[2:], " "), err == nil
+	}
+	return 0, "", false
 }

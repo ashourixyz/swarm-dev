@@ -66,6 +66,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | proposed stories | approve them, or say what to change |
 | a `lead` story | say go, and do its **You:** steps |
 | `superseded: another lead took over at <time>, exit: end this session` | end that session: another session leads the board, and this one started nothing |
+| `superseded: a background session takes no lead from session <id>, exit: end this session, or the user types swarm.sh lead --take-back in it if it should lead` | end that session: it is the background copy Claude Code left when you exited a session and kept its tasks. If it should lead, type `! swarm.sh lead --take-back` in it |
 | a PR waiting for you | merge it, ask the lead to, or close it to send the story back; one under an HLD that grants `merge` the lead lands itself |
 | a PR waiting for its review agent in an epic with no conductor | nothing: `swarm.sh next` starts that epic's conductor after any step, and prints `started: <conductor> (swarm.sh conduct <epic>)`; the conductor then starts the review agent |
 | a session that took the lead from one still open (`took-over: this session took the lead at <time> from the session with pid <pid>, ...`) | end the old session yourself, or leave it: it ends itself at its next `/swarm-dev:swarm` |

@@ -33,7 +33,8 @@ const (
 	leadCmdEnvGhCaller = "SWARM_GH_CALLER"
 )
 
-// leadCmdPsBound is how long the one ps read may take before it is killed and its start recorded as -.
+// leadCmdPsBound is how long each ps read may take before it is killed: the start is then recorded as -,
+// and a session whose kind it was to tell claims as one that is not in the background.
 const leadCmdPsBound = 5 * time.Second
 
 // leadCmdBoardDirs are the folders under the board, either of which makes it a board; a board made by
@@ -71,7 +72,7 @@ const (
 // leadCmdDeps are what the entry reaches outside the binary through, so a test can pass stubs.
 type leadCmdDeps struct {
 	store  iface.Store
-	agents iface.AgentRunner // its Processes reads the session's start
+	agents iface.AgentRunner // its Processes reads the session's start, its ProcessesWide whether it is in the background
 	getenv func(string) string
 	now    func() time.Time
 }
@@ -95,7 +96,10 @@ func init() {
 //     refused id whose CLAUDE_PID is the lead row's: an old id of the lead's own process is the lead;
 //   - otherwise one ps read gives the start of CLAUDE_PID. A caller that is the lead's process under a
 //     new id rekeys: its row keeps the lead with the new id. One that is a superseded session's
-//     process prints the superseded line and writes nothing. Any other appends its claim.
+//     process prints the superseded line and writes nothing. One in the background (background) that
+//     would take the lead from another session prints leadfile.BackgroundLine and writes nothing: it is
+//     the copy Claude Code leaves when the user exits a session and keeps its tasks. Any other appends
+//     its claim, a background session's on a board with no lead among them.
 //
 // After an append it reads the file again and prints what the replay says: took, took-from, rekeyed,
 // or superseded when another claim landed after its own. Only took, took-over and rekeyed log a lead
@@ -193,6 +197,9 @@ func (r *leadCmdRun) claim() int {
 	if at, gone := leadCmdSupersededProcess(rows, state, pid, start); gone && !rekey {
 		return leadCmdSay(r.c, leadfile.SupersededLine(at))
 	}
+	if out.Result == leadfile.TookOver && !rekey && r.background(pid) {
+		return leadCmdSay(r.c, leadfile.BackgroundLine(state.Lead))
+	}
 	out.Row.Start = start
 	if err := r.file.Append(*out.Row); err != nil {
 		_, _ = fmt.Fprintln(r.c.stderr, "lead: "+err.Error())
@@ -286,6 +293,21 @@ func (r *leadCmdRun) start(pid int) string {
 		return start
 	}
 	return leadfile.NoStart
+}
+
+// background reports whether pid is a background session's process, from a ps read of its own: the
+// start's read is not -ww, and its text must stay as the lead file's other readers compare it. A pid of
+// 0 gives false, and so does a read that failed, with one warning on stderr.
+func (r *leadCmdRun) background(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	ps, err := r.d.agents.ProcessesWide(leadfile.PsKindColumns, leadCmdPsBound)
+	if err != nil {
+		_, _ = fmt.Fprintln(r.c.stderr, "lead: cannot tell whether this session is in the background, so it claims: ps: "+err.Error())
+		return false
+	}
+	return leadfile.Background(ps, pid)
 }
 
 // leadCmdPid is CLAUDE_PID as a number, 0 when it is unset or not a whole number above 0.
