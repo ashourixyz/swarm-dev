@@ -2,7 +2,8 @@ package main
 
 // next_took_over.go prints next's took-over: line, after the front lines and before the step, in the
 // session that took the lead from a session whose process still runs. It reads the project's lead file
-// through internal/leadfile, the store's Alive and at most one bounded ps read. nextCmd alone prints
+// through internal/leadfile, the store's Alive and at most one bounded ps read. It prints the line once
+// for each takeover, and keeps the last line it printed in nextTookOverSeenFile. nextCmd alone prints
 // it: nextFront, next.Front and the drive's reads never do.
 
 import (
@@ -11,36 +12,47 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadfile"
 )
 
 // nextTookOverFormat is the line, with the time this session took over and the old session's pid.
-const nextTookOverFormat = "took-over: this session took the lead at %s from the session with pid %d, which is still open; it ends itself at its next /swarm-dev:swarm"
+const nextTookOverFormat = "took-over: this session took the lead at %s from the session with pid %d, which is still open; it no longer leads, and closing it is yours when you like"
+
+// nextTookOverSeenFile, under the project, holds the last line next printed. The line names the
+// takeover's time and the old pid, so a new takeover never matches it.
+const nextTookOverSeenFile = "/.swarm/lead/took-over-seen"
 
 // nextTookOverWarn starts the one stderr line a lead file or ps read that failed gives.
 const nextTookOverWarn = "warning: next's took-over line could not be worked out: "
 
 // nextTookOverDeps are the line's reads: the lead file's rows or why they cannot be read, the store's
-// Alive, the caller's environment and ps -A -o leadfile.PsColumns.
+// Alive, the caller's environment and ps -A -o leadfile.PsColumns; and the store and path that keep the
+// last line printed.
 type nextTookOverDeps struct {
 	rows    []leadfile.Row
 	readErr error
 	alive   func(pid int) bool
 	getenv  func(string) string
 	ps      func() (string, error)
+	store   iface.Store
+	seen    string
 }
 
 // tookOver prints the took-over: line over the real store, the caller's environment and ps.
 func (w *nextWire) tookOver() {
 	rows, err := leadfile.File{Store: w.base, Path: leadfile.Path(w.c.frame.project)}.Read()
 	nextTookOverPrint(w.c.stdout, w.c.stderr, nextTookOverDeps{rows: rows, readErr: err,
-		alive: w.base.Alive, getenv: os.Getenv, ps: nextTookOverOnce(nextLeadPs(w.c))})
+		alive: w.base.Alive, getenv: os.Getenv, ps: nextTookOverOnce(nextLeadPs(w.c)),
+		store: w.base, seen: w.c.frame.project + nextTookOverSeenFile})
 }
 
-// nextTookOverPrint prints the line on stdout, or, when a read failed, one warning on stderr and no
-// line. A lead file that cannot be read warns here only for a session id leadfile.ValidID refuses:
-// for any other, nextLeadSuperseded read the same file first and gave the run's one warning. A
-// stream that fails to take a line cannot change next's other lines.
+// nextTookOverPrint prints the line on stdout once for each takeover, or, when a read failed, one
+// warning on stderr and no line. It records the line only once stdout took it. A record that cannot be
+// read prints the line, and one that cannot be written lets the next run print it again; neither warns.
+// A lead file that cannot be read warns here only for a session id leadfile.ValidID refuses: for any
+// other, nextLeadSuperseded read the same file first and gave the run's one warning. A stream that
+// fails to take a line cannot change next's other lines.
 func nextTookOverPrint(stdout, stderr io.Writer, d nextTookOverDeps) {
 	if d.readErr != nil {
 		if !leadfile.ValidID(d.getenv(leadfile.EnvSession)) {
@@ -53,8 +65,14 @@ func nextTookOverPrint(stdout, stderr io.Writer, d nextTookOverDeps) {
 		_, _ = fmt.Fprintln(stderr, nextTookOverWarn+err.Error())
 		return
 	}
-	if line != "" {
-		_, _ = fmt.Fprintln(stdout, line)
+	if line == "" {
+		return
+	}
+	if last, err := d.store.ReadFile(d.seen); err == nil && string(last) == line+"\n" {
+		return
+	}
+	if _, err := fmt.Fprintln(stdout, line); err == nil {
+		_ = d.store.WriteAtomic(d.seen, []byte(line+"\n")) // a failed write prints the line again next time
 	}
 }
 

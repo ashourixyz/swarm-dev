@@ -108,7 +108,7 @@ func TestNextDocsArms(t *testing.T) {
 		{nextDocsSwarm, "   " + nextDocsIdle, nil},
 		{nextDocsLead, nextDocsIdle, nil},
 		{nextDocsSwarm, "1. Run `swarm.sh reconcile`", []string{
-			"After the front lines may come a `took-over: this session took the lead at <time> from the session with pid <pid>, which is still open; it ends itself at its next /swarm-dev:swarm` line: tell the user the old session is still open and that ending it is theirs, and run nothing for it.",
+			"After the front lines may come a `took-over: this session took the lead at <time> from the session with pid <pid>, which is still open; it no longer leads, and closing it is yours when you like` line, once for each takeover: tell the user the old session is still open and that closing it is theirs, and run nothing for it.",
 			"A `superseded: another lead took over at <time>, exit: end this session` line in place of ",
 			"end this session's loop (ScheduleWakeup with `stop`, or CronDelete its job), start no agent and no `swarm.sh wait --lead`, run nothing else and end the turn.",
 		}},
