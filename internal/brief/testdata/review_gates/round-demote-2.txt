@@ -1,3 +1,4 @@
+Start this round, before its gates, with the early red-run pass your brief gives (`_red-runs --early`), unless this round has run it already.
 This is review round 2 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it.
 Tests (review_verify = ci): trust CI for the tests; run no local test suite and no mutation run.
 Round cap (from round 2): of the findings that are real and inside the story,

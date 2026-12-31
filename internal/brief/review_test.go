@@ -64,7 +64,8 @@ func reviewTestOrder(t *testing.T, name, text string, parts ...string) {
 }
 
 // The brief is its parts in the heredoc's order, each joined as the bash brief's heredoc joined it: the
-// head with the stack note after the input check, the green step, the gate, then the round line, the
+// head with the stack note after the input check, the early red-run pass, the green step, the gate, then
+// the round line, the
 // end-of-review check, the triage, the pass step, the finding rule, and the project's rules last after
 // a blank line. If a part is dropped, moved or joined with another blank line, this goes red.
 func TestReviewBriefOrder(t *testing.T) {
@@ -74,9 +75,12 @@ func TestReviewBriefOrder(t *testing.T) {
 		"Review "+reviewTestPR+", the PR of story s1, at its head "+reviewTestHead+", in this worktree.",
 		"The story touches: [a.sh, b.sh]\n\nIts **Done when:**\n- one\n- two\n\nJudge each finding",
 		"is not supplied by any story s1 depends on`, as below.\n\n"+reviewTestStack+"\nTo wait for the builder",
-		"stop with what it printed, as above.\n\nBefore you review, wait for the PR's checks to go green.",
+		"stop with what it printed, as above.\n\nAt the start of each round, before anything else in it, run `",
+		" _red-runs --early s1 "+reviewTestPR+"`.\n",
+		"go on whatever it prints or exits.\n\nBefore you review, wait for the PR's checks to go green.",
 		"Then check the PR body, the round's last gate.",
 		"Then read the PR's review-bot threads",
+		"\nStart this round, before its gates, with the early red-run pass your brief gives (`_red-runs --early`)",
 		"\nThis is review round 1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop",
 		"run no local test suite and no mutation run.\n\nWhen the review is done,",
 		"`head moved: <what changed>`, then stop.\n\nOtherwise, fix or decline each finding.",

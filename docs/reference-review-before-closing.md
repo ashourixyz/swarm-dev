@@ -110,15 +110,22 @@ to fix is a pass, and the agent writes its review file, `.swarm/reviews/<slug>.m
 `wait review-<slug>` (the lead's, for a kept story) ends on that file, and once the PR merges, the merge's reconcile retires the agent and
 removes its worktree; its pane closes once the agent's turn ends (§ Merging). Then it hands the PR on itself. It runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, which
 puts the story in review.
-Just before that `review`, the agent runs `swarm.sh _red-runs <slug> <PR URL>`.
+The agent closes the story's red runs at two points: at the start of each round, and once a round has passed.
+At the start of each round it runs `swarm.sh _red-runs --early <slug> <PR URL>`, the early pass: before the green step in the first round, and once `review-agent --next` has printed the round in a later one.
+It closes each open red run of the story whose checks have finished with at least one failed.
+Its comment says that the red was seen, and names the failed checks and the story's PR; a closed PR keeps the links to its runs.
+A red run with checks still running, with no failed check or whose checks cannot be read stays open, and so does one whose close fails.
+The early pass prints each of those as `left open: <PR URL>: <why>`, records nothing and exits 0: a later round, or the run after the round passes, tries it again.
+Once a round has passed, just before that `review`, the agent runs `swarm.sh _red-runs <slug> <PR URL>` for the red runs still open.
 It runs first because `review` can tell the conductor that its last story is done, and the conductor's report would miss a record made after it.
-It closes each open red run of the story and comments on each one with a link to the passing PR.
+It closes each of them, whatever its checks say, and comments on each one with a link to the passing PR.
 A red run is a do-not-merge PR that shows a new test going red.
 It comes from a `story/<slug>-red` branch (`-red2` and `-red-<word>` count too), or the PR's body links it on a line that says red run.
 A PR from another board story's branch is never closed, even when the body links it, whether that branch is the story's own or its red run's.
 When two stories' red runs both fit a branch, the longer slug owns it: `story/s1-red-team-red` belongs to `s1-red-team`, not `s1`.
-When a close fails, it prints the red run as `not closed:` and records it in `.swarm/red-runs/<slug>` for the conductor's report.
-When it cannot list a story's red runs, it prints that as `not closed:` too and records the story with no PR, so the report never names the passing PR as one to close ([reference-lead.md § The lead](reference-lead.md#the-lead)).
+Both runs follow these rules on which PRs are the story's.
+When a close fails after the round has passed, it prints the red run as `not closed:` and records it in `.swarm/red-runs/<slug>` for the conductor's report.
+When it cannot list a story's red runs then, it prints that as `not closed:` too and records the story with no PR, so the report never names the passing PR as one to close ([reference-lead.md § The lead](reference-lead.md#the-lead)).
 After `_red-runs` and before `review`, the agent runs `swarm.sh _pr-ready <slug> <PR URL>`.
 The builder opened the PR as a draft, and this marks it ready for review when the findings file is a pass of the PR's head ([reference-building.md § Building](reference-building.md#building)).
 With `codex = off` or `builder_codex = off` the builder opened it ready, and the step leaves it as it is.

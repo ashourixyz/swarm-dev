@@ -9,8 +9,8 @@ import (
 )
 
 // This file is the review agent's whole brief, once bash in bin/lib/build.sh: ReviewBrief puts
-// ReviewHead, ReviewGreen, ReviewTail and the project's rules together in the order the bash brief's
-// heredoc had them, byte for byte. The binary's _review-brief entry (cmd/swarm/review_brief.go) runs it
+// ReviewHead, RedRunsEarly, ReviewGreen, ReviewTail and the project's rules together. All but RedRunsEarly
+// are in the order the bash brief's heredoc had them. The binary's _review-brief entry (cmd/swarm/review_brief.go) runs it
 // for review-agent's start. The round line is in _rule's table too, as round-line, for review-agent --next.
 
 // reviewRoundLineName is RoundLine's name in _rule's table, which review-agent --next runs in process.
@@ -113,7 +113,7 @@ func ReviewBrief(in ReviewBriefIn) (text, warn string) {
 		Frame: in.Frame, Codex: codex, Slug: in.Slug, PR: in.PR, Findings: in.Findings, Head: in.Head,
 		Round: in.Round, DemoteKinds: in.Gates.DemoteKinds, Agent: agent, Handoff: handoff,
 	})
-	text = head + "\n" + green + "\n" + tail
+	text = head + "\n" + RedRunsEarly(in.Slug, in.PR, sw) + "\n" + green + "\n" + tail
 	rules, rw := ProjectRules(in.Frame.Store, in.Frame.Home, in.Frame.Project, in.ProjectBrief)
 	w.WriteString(rw)
 	if rules = strings.TrimRight(rules, "\n"); rules != "" {

@@ -147,6 +147,15 @@ func TestMutationRulePastesFailLines(t *testing.T) {
 	}
 }
 
+// TestMutationRuleStopsAtRed goes red when the mutation rule stops telling builders to push nothing more to
+// a red run whose target check has gone red: each such push runs the repo's whole CI again.
+func TestMutationRuleStopsAtRed(t *testing.T) {
+	rule := Rules{Home: "/plugin"}.MutationRule()
+	if want := "push nothing more to its branch once its target check has gone red."; !strings.Contains(rule, want) {
+		t.Errorf("the mutation rule no longer says %q: %q", want, rule)
+	}
+}
+
 // TestReplySentence holds the reply sentence: the one sentence the brief's finishing rule and the
 // goal condition share, as bash printed it, with no newline, which would split the goal it ends.
 func TestReplySentence(t *testing.T) {

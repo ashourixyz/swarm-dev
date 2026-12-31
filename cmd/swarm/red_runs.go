@@ -16,16 +16,19 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/touchesrows"
 )
 
-// redRunsUsage names _red-runs's one form in its usage line, and redRunsArgs is how many arguments it takes.
+// redRunsUsage names _red-runs's form in its usage line, redRunsEarlyFlag is the flag of its early pass,
+// and redRunsArgs is how many arguments it takes besides that flag.
 const (
-	redRunsUsage = "_red-runs takes <slug> <PR URL>, the story whose review passed and its PR"
-	redRunsArgs  = 2
+	redRunsUsage     = "_red-runs takes [--early] <slug> <PR URL>, the story under review and its PR"
+	redRunsEarlyFlag = "--early"
+	redRunsArgs      = 2
 )
 
 // redRunsDir is the folder of red runs left open, under the project: one file per story slug.
 const redRunsDir = ".swarm/red-runs"
 
-// The exits of _red-runs beside 0 (every red run found was closed, or none was found) and exitUsage:
+// The exits of _red-runs beside 0 (every red run found was closed, none was found, or it was the early
+// pass) and exitUsage:
 // a red run was left open, or its red runs could not be looked for, so it was recorded; or that record
 // could not be written.
 const (
@@ -42,12 +45,13 @@ const (
 )
 
 func init() {
-	// The review brief's pass step (internal/brief's Handoff) has the review agent run it once review has put its story in review.
+	// The review brief has the review agent run it with --early at the start of each round (internal/brief's
+	// RedRunsEarly), and without it in the pass step (Handoff), before review puts its story in review.
 	register("_red-runs", entry{needsFrame: true, run: func(c *call) int { return redRuns(c, gh.Host{}) }})
 }
 
-// redRuns is the _red-runs entry, `<slug> <PR URL>`, which a review agent runs once its pass has put
-// story <slug> in review. It lists the open PRs of the PR's repo and reads the PR's body, then closes
+// redRuns is the _red-runs entry, `[--early] <slug> <PR URL>`. With --early it is redRunsEarly. Without
+// it, a review agent runs it once its round has passed, before review puts story <slug> in review. It lists the open PRs of the PR's repo and reads the PR's body, then closes
 // each red run of the story (review.RedRuns) with gh pr close and review.RedRunComment, printing
 // `closed: <url> (a red run of <slug>)` for each. A close that fails prints `not closed: <url>: <why>`
 // and adds a record of the red run to .swarm/red-runs/<slug>, at the clock's now and under the story's
@@ -57,10 +61,15 @@ func init() {
 // `not closed: the red runs of <slug>: <why>`. Either exits redRunsLeft; a record that cannot be
 // written exits redRunsFailed. Bad arguments touch nothing.
 func redRuns(c *call, host iface.CodeHost) int {
-	if len(c.args) != redRunsArgs {
-		return c.die(exitUsage, redRunsUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
+	args := c.args
+	early := len(args) > 0 && args[0] == redRunsEarlyFlag
+	if early {
+		args = args[1:]
 	}
-	slug, url := c.args[0], c.args[1]
+	if len(args) != redRunsArgs {
+		return c.die(exitUsage, redRunsUsage+", and was given "+strconv.Itoa(len(args))+" argument(s)")
+	}
+	slug, url := args[0], args[1]
 	if err := review.HeldSlug(slug); err != nil {
 		return c.die(exitUsage, "_red-runs: "+slug+" is not a board slug")
 	}
@@ -69,6 +78,9 @@ func redRuns(c *call, host iface.CodeHost) int {
 		return c.die(exitUsage, "_red-runs: not a GitHub PR URL: "+url)
 	}
 	found, err := redRunsFind(c, host, slug, url, repo)
+	if early {
+		return redRunsEarly(c, host, slug, url, found, err)
+	}
 	if err != nil {
 		if code := redRunsRecord(c, slug, review.NoRedRun, review.RedRunsUnlisted(url, err.Error())); code != 0 {
 			return code
@@ -93,6 +105,43 @@ func redRuns(c *call, host iface.CodeHost) int {
 		return redRunsLeft
 	}
 	return 0
+}
+
+// redRunsEarly is `_red-runs --early`, which a review agent runs at the start of each round: of found, the
+// open red runs of story slug, it closes each whose checks have finished with at least one failed
+// (review.RedRunFailed), with review.RedRunSeenComment, and prints redRuns's `closed:` line. Any other,
+// one whose checks cannot be read or whose close fails, and all of them when findErr says they could not
+// be looked for, stays open for the pass's run: it prints `left open: <which>: <why>`, records nothing
+// and always exits 0.
+func redRunsEarly(c *call, host iface.CodeHost, slug, url string, found []review.OpenPR, findErr error) int {
+	if findErr != nil {
+		redRunsSay(c, "left open: the red runs of "+slug+": "+findErr.Error())
+		return 0
+	}
+	for _, pr := range found {
+		why := redRunsCloseRed(host, slug, url, pr.URL)
+		if why != "" {
+			redRunsSay(c, "left open: "+pr.URL+": "+why)
+			continue
+		}
+		redRunsSay(c, "closed: "+pr.URL+" (a red run of "+slug+")")
+	}
+	return 0
+}
+
+// redRunsCloseRed closes red, a red run of story slug whose PR is url, once its checks have gone red, and
+// says why it is still open, or "".
+func redRunsCloseRed(host iface.CodeHost, slug, url, red string) string {
+	// With --json, gh exits 0 whatever the checks' outcome, so any other exit is a read that failed.
+	out, why := redRunsRead(host, "pr", "checks", red, "--json", "name,bucket")
+	if why != "" {
+		return "its checks could not be read: " + why
+	}
+	failed, why := review.RedRunFailed(out)
+	if why != "" {
+		return why
+	}
+	return redRunsGh(host, "pr", "close", red, "--comment", review.RedRunSeenComment(slug, url, failed))
 }
 
 // redRunsFind lists repo's open PRs and reads url's body, and gives the red runs of slug among them,

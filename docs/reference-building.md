@@ -1248,6 +1248,8 @@ A run that GitHub starts only after that wait has ended is not waited on, so kee
 A workflow that skips draft PRs (`if: github.event.pull_request.draft == false`) runs nothing before the review, and a skipped check counts as passed, so drop that skip in a project the swarm builds.
 
 **Mutation proofs.** A builder proves each new or changed test can fail: it breaks what the test guards, sees it go red, and pastes the test's FAIL line into the PR body.
+When it opens a red run (a do-not-merge PR that shows the test going red in CI), its brief has it push nothing more to that branch once the target check has gone red: each push runs the whole CI again.
+The review agent closes the red run at the start of its next round ([reference-review-before-closing.md](reference-review-before-closing.md)).
 Before `gh pr create`, and before each push that adds a test, its brief has it write the PR body to a file and run `swarm.sh fail-lines <body-file>` in its worktree.
 fail-lines runs the check `swarm.sh findings` runs once the PR is open ([reference-logs.md § The outer loop](reference-logs.md#the-outer-loop)).
 So a missing FAIL line is fixed before the review round, not found in it.
