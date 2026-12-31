@@ -109,7 +109,7 @@ func busy() Inputs {
 		},
 		Last:        Times{Tidy: t0.Add(-time.Minute)},
 		TidyMinutes: 30,
-		Woken:       []string{"conduct-ops"},
+		Woken:       map[string]string{"conduct-ops": "d"},
 		Lead:        []LeadItem{{Slug: "owner-call", Status: "ready"}, {Slug: "later-call", Status: "blocked"}},
 		Note:        note,
 		Conducts:    []Conduct{{Epic: "web-next"}},
@@ -157,6 +157,40 @@ func TestPlanTidyFollowsCollect(t *testing.T) {
 	in.Reports = []Report{{Conductor: "conduct-api", Kept: "k.md"}}
 	acts, _ := Plan(in)
 	sameLines(t, "collect tick", commands(acts), []string{"swarm.sh close conduct-api", "swarm.sh tidy --yes"})
+}
+
+// If Plan woke a conductor again for the stories its last ok wake was for, an idle conductor would
+// re-read its session for nothing; if it did not wake one whose stories changed, or that had no wake,
+// new work would wait. If the order of the stories counted, a line that lists them another way would
+// wake it again. If the wake did not carry its stories, no later tick could compare them. Each row
+// goes red.
+func TestPlanWakesOnChangedStories(t *testing.T) {
+	still := []string{"idle: conductor conduct-web is still idle after the last tick's wake"}
+	for _, c := range []struct {
+		name  string
+		woken map[string]string
+		wakes bool
+	}{
+		{"never woken", nil, true},
+		{"another conductor woken for them", map[string]string{"conduct-ops": "a,b"}, true},
+		{"woken for the same", map[string]string{"conduct-web": "a,b"}, false},
+		{"woken for fewer", map[string]string{"conduct-web": "a"}, true},
+		{"woken for more", map[string]string{"conduct-web": "a,b,c"}, true},
+		{"woken with no stories logged", map[string]string{"conduct-web": ""}, true},
+	} {
+		for _, line := range []string{idleConductor, strings.Replace(idleConductor, "a, b", "b, a", 1)} {
+			acts, needs := Plan(Inputs{Now: t0, Last: Times{Tidy: t0}, TidyMinutes: 30, Stalls: []string{line}, Woken: c.woken, Note: note})
+			var want []Action
+			wantNeeds := still
+			if c.wakes {
+				want, wantNeeds = []Action{{Kind: KindWake, Target: "conduct-web", File: note, Stories: "a,b"}}, nil
+			}
+			if !slices.Equal(acts, want) {
+				t.Errorf("%s, line %q: actions %+v, want %+v", c.name, line, acts, want)
+			}
+			sameLines(t, c.name+": needs", needs, wantNeeds)
+		}
+	}
 }
 
 // If the load hold dropped more than the wake and the conductor start, an overloaded machine would

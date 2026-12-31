@@ -592,7 +592,7 @@ func TestDriveWakeAfterAKill(t *testing.T) {
 	for outcome, woken := range map[string]bool{"started": true, "failed": false} {
 		now := time.Now()
 		rows := append(driveBoardRows(), driveRow(now, "tidy", "-", "-", "ok"),
-			driveRow(now, "drive", "tell", "-", outcome+" ~~ on=conduct-e"))
+			driveRow(now, "drive", "tell", "-", outcome+" ~~ on=conduct-e stories=s"))
 		f := newDriveFixture(t, board, rows...)
 		f.herdr = driveIdleList
 		f.tick()
@@ -601,6 +601,70 @@ func TestDriveWakeAfterAKill(t *testing.T) {
 		}
 		f.unlocked()
 	}
+}
+
+// If a tick woke a conductor again for the stories its last ok wake was for, on the second tick after
+// it or any later one, each wake would re-read its session for nothing. If a changed list waited, or a
+// failed wake counted as one, new work would wait; if a failed wake dropped the ok one before it, the
+// conductor would be woken twice for the same stories. Each goes red.
+func TestDriveWakesOnChangedStories(t *testing.T) {
+	board := driveBoard()
+	delete(board, ".swarm/conduct-r.report.md")
+	f := newDriveFixture(t, board, driveBoardRows()...)
+	f.herdr = driveIdleList
+	story := func(slug string) string { return filepath.Join(f.proj, "docs", "stories", slug+".md") }
+	fail := filepath.Join(f.home, "bin", "fail")
+	add := func(slug string) {
+		if err := os.WriteFile(story(slug), []byte("---\nstatus: ready\nepic: e\nkind: code\n---\n\n# "+slug+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		past := time.Now().Add(-driveAgo)
+		if err := os.Chtimes(story(slug), past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remove := func(path string) {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failTell := func() {
+		if err := os.WriteFile(fail, []byte("tell conduct-e\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, c := range []struct {
+		name   string
+		before func()
+		tells  int
+		need   bool
+	}{
+		{"the first idle line", func() {}, 1, false},
+		{"the same line on the second tick", func() {}, 0, true},
+		{"the same line on the third tick", func() {}, 0, false}, // its need line is printed once
+		{"a story more, its tell failing", func() { add("t"); failTell() }, 1, false},
+		{"the list before the failed wake", func() { remove(story("t")) }, 0, true},
+		{"the story back, its tell still failing", func() { add("t") }, 1, false},
+		{"the same line after a failed wake", func() { remove(fail) }, 1, false},
+		{"the same line after its ok wake", func() {}, 0, true},
+		{"a story fewer", func() { remove(story("s")) }, 1, false},
+	} {
+		c.before()
+		drivePinAfter(t, time.Duration(i)*(drive10Minutes+time.Minute))
+		ran := len(f.log())
+		r := f.tick()
+		tells := 0
+		for _, l := range f.log()[ran:] {
+			if strings.HasPrefix(l, "tell conduct-e note ") {
+				tells++
+			}
+		}
+		need := strings.Contains(r.stdout, "need: idle: conductor conduct-e is still idle after the last tick's wake\n")
+		if tells != c.tells || need != c.need {
+			t.Errorf("%s: %d tells, still-idle need %v; want %d, %v (stdout %q, stderr %q)", c.name, tells, need, c.tells, c.need, r.stdout, r.stderr)
+		}
+	}
+	f.unlocked()
 }
 
 // If the tick stops taking over a dead holder's pid file, or an empty one its taker left long ago, the

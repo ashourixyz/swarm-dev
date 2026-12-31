@@ -372,6 +372,8 @@ It then does the steps a lead's `/loop` did by hand:
   When that review fails, the merge does not run, and the tick prints `drive: merge --head <sha> <PR URL> not run (the review before it failed)`.
   `swarm.sh merge` still applies every rule it has, and the tick waits for it, CI on main included.
 - `swarm.sh tell <conductor> note <file>` for each conductor that `stalls` shows idle with stories it could start.
+  It wakes the conductor only when those stories are not the ones its last wake was for, or when it had no wake; a wake that failed does not count.
+  While they stay the same it says `need: idle: conductor <conductor> is still idle after the last tick's wake` instead, however many ticks ago that wake was.
 - `swarm.sh step-up --resume <slug>` for a failed step-up that `stalls` lists, one story a tick and at most 3 times a story.
 - `swarm.sh conduct <epic>` for an epic that `next` names in a `conduct <epic>` line, one epic a tick.
   It starts the epic it tried longest ago, one never tried first, so an epic whose start keeps failing does not hold up the rest.
@@ -391,7 +393,7 @@ Nor does it start a conductor: it says `need: load: over max_load, so no conduct
 With `max_load = off`, `_load-hold` holds nothing, so the tick always starts one.
 Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
 Those lines do not end the wait.
-Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake or a step-up resume held for load, a held review pass whose head moved, a failed step-up its 3 resumes did not start, or a report it could not keep.
+Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle with the same stories its last wake was for, a wake or a step-up resume held for load, a held review pass whose head moved, a failed step-up its 3 resumes did not start, or a report it could not keep.
 A ready `kind: lead` story or epic's line is `need: lead: <slug> is a ready kind: lead story, an owner's decision`, or `need: lead: <slug> is a ready kind: lead story, the lead's to run, decided: ...` once every **You:** step of it has a decision ([§ Pre-answered decisions](#pre-answered-decisions)).
 A need is printed once while it stands, and again only after it goes away and comes back.
 A lock a dead tick left is the exception: its `need: lock: ...` line comes on every poll until the lead removes the lock, as no tick runs until then.
