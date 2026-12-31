@@ -9,6 +9,9 @@ package story
 // nothing started, as the bash did.
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -26,6 +29,7 @@ const (
 	buildMD      = ".md"
 	buildBriefs  = "/.swarm/briefs/"
 	buildGoalMD  = ".goal.md"
+	buildTextSHA = ".story.sha"
 	buildBranch  = "story/"
 )
 
@@ -156,7 +160,7 @@ type buildRun struct {
 //     OldBuild names what keeps it; else it is cleared, and the start is a reused slug's.
 //  10. The clash recorded as stacked_on, then the open parents, a failed read refused.
 //  11. The worktree: the stacked start on the parents, or from origin/<base> with an empty stack record.
-//  12. The brief, and the goal file.
+//  12. The hash of the story's text, the brief, and the goal file.
 //  13. The starts (startloop.go).
 //  14. An escalate build's event, then the goal.
 func Build(d BuildDeps, slug string, strict bool) error {
@@ -356,7 +360,31 @@ func (b *buildRun) worktree() error {
 	return nil
 }
 
-// brief is step 12: an earlier build's goal file goes first, then the brief is written whole: the story's
+// BuildTextFile is the file a build of slug records its story's BuildTextSum in, which review-agent reads.
+func BuildTextFile(projectDir, slug string) string {
+	return projectDir + buildBriefs + slug + buildTextSHA
+}
+
+// BuildTextSum is the sha256, in hex, of a story's text below its front matter: past the second line that
+// is exactly ---, or all of it with no second. The front matter stays out, as a conductor adds to touches:
+// while a build runs.
+func BuildTextSum(text []byte) string {
+	body, delimiters := text, 0
+	for rest := text; len(rest) > 0 && delimiters < 2; {
+		var line []byte
+		if line, rest, _ = bytes.Cut(rest, []byte("\n")); string(line) == "---" {
+			delimiters++
+		}
+		if delimiters == 2 {
+			body = rest
+		}
+	}
+	sum := sha256.Sum256(body)
+	return hex.EncodeToString(sum[:])
+}
+
+// brief is step 12: an earlier build's goal file goes first, then the hash of the story's text
+// (BuildTextFile), read before the brief is made of it. The brief is then written whole: the story's
 // brief, the stacked lines, the reused slug's line and the clash's line; then this build's goal file.
 func (b *buildRun) brief() error {
 	st := b.d.FM.Store
@@ -368,6 +396,14 @@ func (b *buildRun) brief() error {
 	}
 	if err := st.Remove(goal); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return errors.New("cannot remove " + goal + ": " + err.Error())
+	}
+	story, err := st.ReadFile(b.story)
+	if err != nil {
+		return errors.New("cannot read " + b.story + ": " + err.Error())
+	}
+	sum := BuildTextFile(b.d.FM.ProjectDir, b.slug)
+	if err := st.WriteFile(sum, []byte(BuildTextSum(story)+"\n")); err != nil {
+		return errors.New("cannot write " + sum + ": " + err.Error())
 	}
 	text, warn := b.d.Brief(b.src, b.base)
 	b.say(warn)

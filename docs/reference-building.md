@@ -1349,6 +1349,12 @@ When the story's worktree is clean and behind the PR's head by merges alone, suc
 The head is fetched from origin first when the worktree lacks it.
 A worktree with uncommitted changes is refused with a line that names them, one that the head adds a commit to that is no merge is refused as before, and nothing starts.
 `--next` and `--recheck` fast-forward the worktree the same way.
+The plain start refuses a story whose text below the front matter changed after its build began: it names the sha256 of both texts, cut to 12 characters, and starts nothing.
+`swarm.sh story` writes that hash to `.swarm/briefs/<slug>.story.sha` each time it writes the builder's brief.
+A change to the front matter alone, such as a longer `touches`, does not stop the review, and neither does a missing hash file.
+To build the changed story again, run `swarm.sh close <slug> --drop`, then `swarm.sh story <slug>`.
+To keep the build and have it reviewed against the text as it is now, delete the hash file and run `review-agent` again.
+`--next` and `--recheck` do not check the text.
 A PR that changes over 300 files is refused with its count and `split it`, by `--next` and `--recheck` too, since `swarm.sh merge` cannot read that many ([§ Merging](reference-merging.md#merging)).
 A read of the PR's head right after a push or a PR open can still give the head before the push.
 When the clean worktree's HEAD descends from the head gh reports and origin's `story/<slug>` is at it, the plain start reads the head again, up to 3 more times, 2 seconds apart, and starts once gh reports that HEAD.

@@ -8,6 +8,7 @@ package reviewagent
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"regexp"
@@ -19,6 +20,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/start"
 	"github.com/redscaresu/swarm-dev/internal/startretry"
+	"github.com/redscaresu/swarm-dev/internal/story"
 )
 
 // The paths a start reads and writes, from the board's and the project's folders.
@@ -136,12 +138,13 @@ type startRun struct {
 // Start is review-agent <slug> <PR URL>: it starts review-<slug> on the story's PR in its worktree, or
 // refuses, its error the die line without "swarm: ". In bash's order: SWARM_START_TRY read and checked;
 // the slug, the URL, the story, no review-<slug> story, a Done when; the PR's head; a pass of that head
-// on a story no longer ready; the name clash; an open review-<slug> with no findings file; the trust,
-// Claude and free-name checks; the base, the round and the brief; then the tries.
+// on a story no longer ready; the name clash; an open review-<slug> with no findings file; then, past
+// bash's, a story text changed since its build began; the trust, Claude and free-name checks; the base,
+// the round and the brief; then the tries.
 func Start(d StartDeps, slug, pr string) error {
 	r := &startRun{d: d, slug: slug, pr: pr, story: d.FM.Board + startStories + slug + startMD,
 		out: d.FM.ProjectDir + startReviews + slug + startMD, name: report.AgentName(startAgent + slug)}
-	for _, step := range []func() error{r.args, r.checks, r.ready, r.brief, r.tries} {
+	for _, step := range []func() error{r.args, r.checks, r.text, r.ready, r.brief, r.tries} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -207,6 +210,31 @@ func (r *startRun) checks() error {
 			startAgent + r.slug + ", close it, then start the review again")
 	}
 	return nil
+}
+
+// text refuses a story whose text below its front matter is no longer what its build began from, by the
+// hash that build wrote; a build that wrote none passes. It runs after checks, so a head that passed or
+// is still under review keeps its own refusal, which wait --lead's no-review: line reads.
+func (r *startRun) text() error {
+	st, file := r.d.FM.Store, story.BuildTextFile(r.d.FM.ProjectDir, r.slug)
+	built, err := st.ReadFile(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	text, err := st.ReadFile(r.story)
+	if err != nil {
+		return err
+	}
+	was, now := strings.TrimSpace(string(built)), story.BuildTextSum(text)
+	if was == now {
+		return nil
+	}
+	return fmt.Errorf("review-agent: the text of %s changed after its build began (sha256 %.12s then, %.12s now), so its builder never had what a review would hold it to; "+
+		"nothing was started: build it again (swarm.sh close %s --drop, then swarm.sh story %s), or delete %s to keep the build and review it against the text as it is now",
+		r.slug, was, now, r.slug, r.slug, file)
 }
 
 // ready is what start_agent would refuse on, before any file is touched.
