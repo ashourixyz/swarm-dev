@@ -125,9 +125,6 @@ func (stableTestGit) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 	panic("stable ran a signer")
 }
 func (stableTestGit) LookPath(string) (string, error) { panic("stable looked up a program") }
-func (stableTestGit) Probe(iface.Probe, time.Duration) (bool, error) {
-	panic("stable ran a probe")
-}
 
 // stableTestStore is the real store with the fake contract.
 type stableTestStore struct{ store.Files }

@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -29,7 +28,6 @@ func (r *storyTextRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 }
 func (*storyTextRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic("no signer") }
 func (*storyTextRepo) LookPath(string) (string, error)                        { panic("no signer") }
-func (*storyTextRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic("no probe") }
 
 // storyTextFailWriter is a stdout that takes nothing.
 type storyTextFailWriter struct{}

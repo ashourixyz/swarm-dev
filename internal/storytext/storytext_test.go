@@ -195,7 +195,6 @@ func (r *scriptedRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 }
 func (*scriptedRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic("no signer") }
 func (*scriptedRepo) LookPath(string) (string, error)                        { panic("no signer") }
-func (*scriptedRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic("no probe") }
 
 // If a git run lost its GitSeconds bound or ran outside the board, or a git cut at the bound or one
 // that could not start read as a story never there or as its text, a row goes red.

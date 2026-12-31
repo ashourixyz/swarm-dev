@@ -193,11 +193,8 @@ func (atheadRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 	return iface.SignerResult{}, errors.New("no signer")
 }
 func (atheadRepo) LookPath(string) (string, error) { return "", errors.New("no path") }
-func (atheadRepo) Probe(iface.Probe, time.Duration) (bool, error) {
-	return false, errors.New("no probe")
-}
-func (r *atheadRun) log(parts ...string) { r.calls = append(r.calls, strings.Join(parts, " ")) }
-func (r *atheadRun) reviews() string     { return r.root + "/proj/.swarm/reviews" }
+func (r *atheadRun) log(parts ...string)           { r.calls = append(r.calls, strings.Join(parts, " ")) }
+func (r *atheadRun) reviews() string               { return r.root + "/proj/.swarm/reviews" }
 func (r *atheadRun) write(t *testing.T, name, text string) {
 	atheadWrite(t, filepath.Join(r.reviews(), name), text)
 }

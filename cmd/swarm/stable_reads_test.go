@@ -114,9 +114,6 @@ func (stableReadsTestGit) RunSigner(iface.SignerCall) (iface.SignerResult, error
 func (stableReadsTestGit) LookPath(string) (string, error) {
 	panic("stable's reads looked up a program")
 }
-func (stableReadsTestGit) Probe(iface.Probe, time.Duration) (bool, error) {
-	panic("stable's reads ran a probe")
-}
 
 // stableReadsTestStore is the real store, with a fake release contract that logs each root it is
 // asked for. It logs each folder it makes too, by the method that made it, so a read that made its

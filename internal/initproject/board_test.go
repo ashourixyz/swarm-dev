@@ -14,7 +14,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
@@ -78,7 +77,6 @@ func (boardNoOrigin) Run(iface.GitCall) (iface.GitResult, error) {
 }
 func (boardNoOrigin) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(boardRanSigner) }
 func (boardNoOrigin) LookPath(string) (string, error)                        { panic(boardRanSigner) }
-func (boardNoOrigin) Probe(iface.Probe, time.Duration) (bool, error)         { panic(boardRanSigner) }
 
 // boardCase is one case of cases.txt as record.sh ran it: its root holds p/ (the project), home/ (the
 // plugin) and cc/ (the user's Claude Code config dir), and board is its board step's folder.

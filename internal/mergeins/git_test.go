@@ -115,11 +115,6 @@ func (r *gitReplay) LookPath(name string) (string, error) {
 	return "", errGitReplay
 }
 
-func (r *gitReplay) Probe(probe iface.Probe, _ time.Duration) (bool, error) {
-	r.t.Errorf("merge_ins ran probe %d", probe)
-	return false, errGitReplay
-}
-
 // If merge_ins' git reads drift from flow_merge_ins.py's, a step's result, the calls git sees or the
 // notes stop matching what python3 recorded, and this goes red. Among them, it goes red when:
 //   - merge-tree's exit 1 reads as a clean merge, or its files are not sorted once each;

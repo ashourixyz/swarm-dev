@@ -250,7 +250,6 @@ func (r *boundRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 }
 func (*boundRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic("no signer") }
 func (*boundRepo) LookPath(string) (string, error)                        { panic("no signer") }
-func (*boundRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic("no probe") }
 
 // If a git run lost its GitSeconds bound or ran outside the project, a row goes red, and so does a
 // git cut at its bound that read as a story tracked.

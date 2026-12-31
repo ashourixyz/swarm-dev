@@ -40,7 +40,6 @@ func (r *scriptedRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 }
 func (*scriptedRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
 func (*scriptedRepo) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
-func (*scriptedRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // heads is ls-remote --heads output naming each branch.
 func heads(branches ...string) iface.GitResult {

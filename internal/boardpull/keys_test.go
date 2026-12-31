@@ -465,7 +465,6 @@ const keysRanOther = "boardpull: the key rules ran something other than git thro
 
 func (*keysRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(keysRanOther) }
 func (*keysRepo) LookPath(string) (string, error)                        { panic(keysRanOther) }
-func (*keysRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(keysRanOther) }
 
 // If a read of HEAD that fails, or a read of the upstream cut at its bound or killed, passed as a
 // read that went through (moving keys, or meeting no base, unchecked), if git failing on its own
