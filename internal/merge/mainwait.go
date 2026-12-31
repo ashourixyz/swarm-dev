@@ -125,7 +125,7 @@ func (m *mainCI) wait(shared *sharedWait) (int, string, error) {
 	if why != "" {
 		_, _ = fmt.Fprintf(m.d.Stderr, "warning: could not read %s's required checks (%s), so every check counts\n", m.base, why)
 	}
-	p := &mainPoll{sha: m.sha, base: m.base, req: req, settled: start + pyMin(m.grace, m.secs)}
+	p := &mainPoll{sha: m.sha, base: m.base, req: req, unread: why, settled: start + pyMin(m.grace, m.secs)}
 	rr := p.newReruns(m.d, m.repo, m.secs)
 	pace, interval := mainPace{poll: m.poll, cap: m.cap}, m.poll
 	var before []ciRow
@@ -189,7 +189,7 @@ func (m *mainCI) ciRead(ctx context.Context, shared *sharedWait, wantRead *bool,
 			shared.keepWant(want)
 		}
 	}
-	return m.h.ciItems(ctx, m.repo, m.sha)
+	return m.h.ciItems(ctx, m.repo, m.sha, requiredRead{checks: p.req, why: p.unread})
 }
 
 // judged is what one read that worked decides: a code and message that end the wait, or mainGoesOn

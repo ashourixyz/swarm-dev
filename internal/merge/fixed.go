@@ -38,6 +38,9 @@ const whyNot = 1
 // fixedSHA is how many lower-case hex digits a parent's sha needs for fixed to step back to it.
 const fixedSHA = 40
 
+// fixedNoPass follows a check's name in fixed's why when no check of that name passed.
+const fixedNoPass = " (no run that passed)"
+
 // fixedCall is one fixed: whether sha shows the red main of base, red, fixed, on repo, with the
 // board's paths and the names of the checks that went red.
 type fixedCall struct {
@@ -81,7 +84,8 @@ func fixedMode(d Deps, repo string, args []string) (int, error) {
 // When base requires checks and each has a run, only those decide. Until each has a run, every check
 // counts, and each missing one waits. When base requires none, each of c.names must have passed
 // there: a fix may rename or drop the job that failed, but a check a path filter skipped has no run
-// that passed. A base whose required checks cannot be read requires none here.
+// that passed. A base whose required checks cannot be read requires none here. A name that c.red has only
+// from a Dependabot update, logged when that still counted, needs no pass (fixedRedNames).
 func (h hostCalls) fixed(ctx context.Context, c fixedCall) (string, error) {
 	sha, why, err := h.fixedBack(ctx, c)
 	if err != nil || why != "" {
@@ -96,11 +100,12 @@ func (h hostCalls) fixed(ctx context.Context, c fixedCall) (string, error) {
 			return fmt.Sprintf("%s does not have the red %s in its history", cutRunes(sha, shortSHA), cutRunes(c.red, shortSHA)), nil
 		}
 	}
-	req, _, err := h.required(ctx, c.repo, c.base)
+	req, unread, err := h.required(ctx, c.repo, c.base)
 	if err != nil {
 		return "", err
 	}
-	runs, items, err := h.ciItems(ctx, c.repo, sha)
+	base := requiredRead{checks: req, why: unread}
+	runs, items, err := h.ciItems(ctx, c.repo, sha, base)
 	if err != nil {
 		return "", err
 	}
@@ -123,7 +128,31 @@ func (h hostCalls) fixed(ctx context.Context, c fixedCall) (string, error) {
 	if err != nil || len(missing) == 0 || len(req) > 0 {
 		return "", err
 	}
+	if slices.Contains(missing, dependabotCheck+fixedNoPass) {
+		names, err := h.fixedRedNames(ctx, c, base)
+		if err != nil {
+			return "", err
+		}
+		if missing, err = fixedMissing(mine, names); err != nil {
+			return "", err
+		}
+	}
 	return strings.Join(missing, "; "), nil
+}
+
+// fixedRedNames is those of c.names that a check or a workflow run on c.red still has, once its Dependabot
+// updates are left out (ciItems). An update's red may stand in events.tsv: from before updates were left
+// out, or from a read that could not tell one. No later update of that name counts as a pass, so without
+// this the red would never clear.
+func (h hostCalls) fixedRedNames(ctx context.Context, c fixedCall, base requiredRead) ([]string, error) {
+	runs, items, err := h.ciItems(ctx, c.repo, c.red, base)
+	if err != nil {
+		return nil, err
+	}
+	on := slices.Concat(runs, items)
+	return slices.DeleteFunc(slices.Clone(c.names), func(n string) bool {
+		return !slices.ContainsFunc(on, func(r *Object) bool { return isStr(pyGet(r, "name"), n) })
+	}), nil
 }
 
 // fixedBack is fixed's walk: from c.sha back by first parent over each commit whose every file is on
@@ -298,7 +327,7 @@ func fixedMissing(mine []*Object, names []string) ([]string, error) {
 	var missing []string
 	for _, n := range names {
 		if k, _ := pyKey(n); !passed[k] { // a string always has a key
-			missing = append(missing, n+" (no run that passed)")
+			missing = append(missing, n+fixedNoPass)
 		}
 	}
 	return missing, nil

@@ -434,6 +434,8 @@ Only the checks the base requires count, as its rulesets and classic branch prot
 A head red only on checks the base does not require merges as before, since no fix-main story would turn it green.
 When the base requires no checks, every check run and commit status on the head counts.
 A failed or cancelled check that a newer run of the same workflow file replaced does not count, whatever event started either run ([§ Commands](#commands) gives the rest of the rule).
+The check run of a Dependabot update (GitHub's own workflow at `dynamic/dependabot/dependabot-updates`) does not count either, as it says only whether Dependabot could make its PR.
+It counts when the base requires it, or when `merge` cannot read which workflow it is from or what the base requires.
 The wait for CI on a merge commit, and the read that clears a red main, judge by the same rule.
 A scheduled workflow's run counts as a push run does, since GitHub puts its checks on the commit it ran on.
 A red head refuses with `<base> is red at <sha7>: <red required checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.

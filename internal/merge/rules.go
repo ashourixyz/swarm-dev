@@ -397,8 +397,9 @@ func (h hostCalls) shaRuns(ctx context.Context, repo, sha string) ([]*Object, er
 // completed. It reads the workflow runs, the check runs, then the statuses, and stops at the first
 // read that fails. Its callers read a base's commits, so a check that a newer run of its workflow
 // replaced on a base is left out, and so is a finished run whose every red check went that way
-// (replaced.go), which Python's did not do.
-func (h hostCalls) ciItems(ctx context.Context, repo, sha string) (runs, items []*Object, err error) {
+// (replaced.go). Each Dependabot update base does not require is left out too, with its run
+// (dependabot.go). Python's did neither.
+func (h hostCalls) ciItems(ctx context.Context, repo, sha string, base requiredRead) (runs, items []*Object, err error) {
 	if runs, err = h.shaRuns(ctx, repo, sha); err != nil {
 		return nil, nil, err
 	}
@@ -411,7 +412,7 @@ func (h hostCalls) ciItems(ctx context.Context, repo, sha string) (runs, items [
 		return nil, nil, err
 	}
 	items, gone := replacedCall{checks: items, base: true, runs: func() ([]*Object, error) { return runs, nil }}.replaced()
-	runs = replacedLess(runs, gone)
+	items, runs = dependabotLess(items, replacedLess(runs, gone), base)
 	for _, s := range sts {
 		state, status := pyGet(s, "state"), "completed"
 		if isStr(state, "pending") {
@@ -434,15 +435,20 @@ func printLine(d Deps, s string) {
 	_, _ = fmt.Fprintln(d.Stdout, s)
 }
 
-// baseMode is the Python ci_gate's base arm, `base <owner/repo> <sha>`: head's rule for a base's head. A
-// commit status alone counts, as on main, but with no check run and no status nothing has concluded,
-// which waits. A red head prints its red checks alone, and exits 1; one still waiting prints its
+// baseMode is the Python ci_gate's base arm, `base <owner/repo> <sha> [<base>]`: head's rule for a base's
+// head. Given <base>, the base's name, a Dependabot update's check it does not require is left out
+// (dependabot.go); without it, that check counts. A commit status alone counts, as on main, but with no
+// check run and no status nothing has concluded, which waits. A red head prints its red checks alone, and exits 1; one still waiting prints its
 // waits and exits 2; a green one prints its passes.
 func baseMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, errors.New(indexOut)
 	}
-	v, _, err := hostCalls{d.Host}.checks(cigateContext(d), checkCall{repo: repo, sha: args[0], noRunNeeded: true, onBase: true})
+	c := checkCall{repo: repo, sha: args[0], noRunNeeded: true, onBase: true}
+	if len(args) > 1 {
+		c.base = args[1]
+	}
+	v, _, err := hostCalls{d.Host}.checks(cigateContext(d), c)
 	if err != nil {
 		return 0, err
 	}

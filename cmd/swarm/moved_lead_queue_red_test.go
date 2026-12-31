@@ -223,6 +223,22 @@ func TestMovedLeadQueueRedHead(t *testing.T) {
 		m.poll()
 		m.is("once a rerun passes that status, with no check run, the line goes", m.reds(), "")
 	})
+	t.Run("a failed Dependabot update", func(t *testing.T) {
+		m := movedLeadQueueBase(t)
+		m.set("rules", "[]")
+		run := func(path string) {
+			m.set(b1+".runs", `{"total_count":1,"workflow_runs":[{"id":99,"path":"`+path+`","event":"dynamic","head_sha":"`+b1+
+				`","run_attempt":1,"status":"completed","conclusion":"failure"}]}`)
+		}
+		m.base("main", b1, "test:success", "Dependabot:failure")
+		run("dynamic/dependabot/dependabot-updates")
+		m.poll()
+		m.silent("a base red only on a Dependabot update prints no main-red: line")
+		m.check("and its head reads green", strings.HasPrefix(m.read(".swarm/lead/bases"), "o/r main "+b1+" green "))
+		run(".github/workflows/dependabot.yml")
+		m.poll()
+		m.says("a repo's own job of that name prints main-red:", 0, movedLeadQueueRed(b1, "main", "", "Dependabot (failure)"))
+	})
 }
 
 // movedLeadQueueClosed is a project whose main is at B1 with these checks and requires test, where story a's

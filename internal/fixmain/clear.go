@@ -243,7 +243,7 @@ func (c Clear) Run(repo, base, sha string) error {
 		return nil
 	}
 	at := base + " at " + redsShort(sha)
-	code, out := c.clearGate(clearBase, nwo, sha)
+	code, out := c.clearGate(clearBase, nwo, sha, base)
 	checks, _, _ := strings.Cut(out, "\n")
 	switch code {
 	case clearRed:

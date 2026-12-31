@@ -1,6 +1,7 @@
-# base.cases — ci_gate's base mode, `base <owner/repo> <sha>` (internal/merge/rules.go; in the Python ci_gate, the "base" arm):
+# base.cases — ci_gate's base mode, `base <owner/repo> <sha> [<base>]` (internal/merge/rules.go; in the Python ci_gate, the "base" arm):
 # head's rule for a base's head. A commit status alone counts, but with no check run and no status
-# nothing has concluded. A red head prints its red checks alone; exit 1 is red, 2 waiting.
+# nothing has concluded. A red head prints its red checks alone; exit 1 is red, 2 waiting. <base> is for
+# a Dependabot update's check, which dependabot_test.go covers.
 # internal/merge/cigate_cases_test.go says how to read this file.
 
 case a green check run is green

@@ -481,6 +481,7 @@ seconds) and that commit's CI (cut off after 60 seconds), and writes what it fou
 The CI is green when every check run and commit status passed, with at least one of either: a base may post
 only statuses.
 A failed or cancelled check that a newer run of the same workflow replaced does not count ([reference-merging.md § Merging](reference-merging.md#merging)).
+A Dependabot update's check does not count either, by the rule that section gives.
 For a red head the pass also reads the checks the base requires, and adds a `closed` line to that file when one of them is red or they cannot be read: that line holds back the base's `unmerged:` lines (above).
 A head read green or pending has no `closed` line, and a read of the head or its CI that fails keeps the last pass's.
 A head whose CI is pending, has no check run or status yet or could not be read is read again on

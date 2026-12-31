@@ -26,7 +26,7 @@ import (
 // open-PR list is prs.<repo>.json, else none: it fails while pr-list.fail exists and hangs while
 // pr-list.hang does. A PR's head is the file head, else leadWaitTestHead, and pr view fails while view.fail
 // exists. No review thread is open. A head's check runs are <sha>.checks, else one passed run, their read hanging
-// while checks.hang exists, and its statuses <sha>.status, else none. No PR has a merge ref, and no head a workflow file. A branch exists, with
+// while checks.hang exists, its statuses <sha>.status, else none, and its workflow runs <sha>.runs, else none. No PR has a merge ref, and no head a workflow file. A branch exists, with
 // the head base.<branch>, while that file does; a fix-main run reads base.<branch>.run first. The default
 // branch is the file default, and a base's rules the file rules, whose read fails without it. Each call is
 // logged to gh.log.
@@ -57,7 +57,7 @@ case "$1 $2" in
       */commits/*) echo '{"files":[{"filename":"bin/x"}],"parents":[]}' ;;
       */compare/main...*) echo '{"files":[{"filename":"bin/x","status":"modified"}]}' ;;
       */compare/*) echo '{"behind_by":0}' ;;
-      */actions/runs*) echo '{"total_count":0,"workflow_runs":[]}' ;;
+      */actions/runs*) s="${path#*head_sha=}"; cat "$R/${s%%&*}.runs" 2>/dev/null || echo '{"total_count":0,"workflow_runs":[]}' ;;
       */rules/branches/*) cat "$R/rules" ;;
       */protection) echo 'Branch not protected (HTTP 404)' >&2; exit 1 ;;
       *) echo "stub: gh $*" >&2; exit 1 ;;

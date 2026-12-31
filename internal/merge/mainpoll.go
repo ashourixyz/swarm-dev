@@ -35,6 +35,7 @@ type rerunMade struct {
 type mainPoll struct {
 	sha, base string
 	req       []requiredCheck // the checks base requires; with none, every check counts
+	unread    string          // why those could not be read, "" when they were
 	want      []string        // the expected push workflows
 	settled   float64         // when grace is over, in time.time()'s seconds
 	again     map[string]rerunMade

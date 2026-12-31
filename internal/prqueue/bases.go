@@ -219,7 +219,7 @@ func (r BaseReads) basesOne(m *Memory, oldText, nwo, base string, now int64, red
 	}
 	line = old
 	if since, err := strconv.ParseInt(at, 10, 64); v != basesGreen || err != nil || now-since < basesRecheck {
-		nv, first := r.basesGate(nwo, head)
+		nv, first := r.basesGate(nwo, head, base)
 		if nv == basesUnread {
 			r.basesFailed(m, key, what)
 		} else {
@@ -274,10 +274,10 @@ func basesClosedLine(text, key string) string {
 // Reading another branch there would give it a main-red: line and a fix-main run.
 func BaseClosed(bases, key string) bool { return basesClosedLine(bases, key) != "" }
 
-// basesGate is `_ci-gate base <nwo> <head>` (basesRun): its verdict by its exit, and the first line of
+// basesGate is `_ci-gate base <nwo> <head> <base>` (basesRun): its verdict by its exit, and the first line of
 // what it printed.
-func (r BaseReads) basesGate(nwo, head string) (verdict, first string) {
-	code, out := r.basesRun(basesGateMode, nwo, head)
+func (r BaseReads) basesGate(nwo, head, base string) (verdict, first string) {
+	code, out := r.basesRun(basesGateMode, nwo, head, base)
 	switch code {
 	case 0:
 		verdict = basesGreen

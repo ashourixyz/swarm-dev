@@ -46,8 +46,8 @@ var statusCounts = countKind{total: "statusContextCount", byState: "statusContex
 // gateMode reads sha's first page of check runs, one read. When that page holds them all, it reads
 // the statuses and judges both as head's bare form does, but for an old red check that a newer run
 // replaced (replaced.go): gate keeps it, red, as telling it apart takes a third read, of workflow runs,
-// which CI's token may not make. A release PR then runs its jobs in full. When the
-// base has more check runs than one page, it judges the commit by gateCounts in place of the other
+// which CI's token may not make. It keeps a base's failed Dependabot update (dependabot.go) for the same
+// reason. A release PR then runs its jobs in full. When the base has more check runs than one page, it judges the commit by gateCounts in place of the other
 // pages and the statuses, one read more, with a line per state that has any: "<n> check runs
 // (<state>)" or "<n> statuses (<state>)". Its exits are head's either way. It reads gh directly,
 // never through the poll cache, which no CI run sets up.

@@ -53,6 +53,13 @@ func TestMovedMergeCommandRedBase(t *testing.T) {
 	const required = `[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]`
 	lint := movedMergeCommandBase("test", "success", "lint", "failure")
 	green := movedMergeCommandBase("test", "success")
+	// update makes main's head green but for a failed job named Dependabot, whose workflow run is at path.
+	update := func(f *movedMergeGatesFix, path string) {
+		f.set(movedMergeGatesTip+".checks", `{"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success","html_url":"u"},`+
+			`{"name":"Dependabot","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/9/job/1"}]}`,
+			movedMergeGatesTip+".runs", `{"total_count":1,"workflow_runs":[{"id":9,"path":"`+path+`","event":"dynamic","head_sha":"`+movedMergeGatesTip+
+				`","run_attempt":1,"status":"completed","conclusion":"failure"}]}`)
+	}
 	// fixing logs a red of key and puts its fix-main story on the board: ready, or in review with PR 7 in story s's place.
 	fixing := func(f *movedMergeGatesFix, key string, own bool) {
 		f.write(events, movedMergeCommandRed(key))
@@ -78,6 +85,9 @@ func TestMovedMergeCommandRedBase(t *testing.T) {
 			movedMergeCommandBase("test", "failure", "lint", "failure")(f)
 			f.set("rules", required)
 		}, says: []string{red + "test (failure); nothing but"}},
+		{name: "red on a Dependabot update", setup: func(f *movedMergeGatesFix) { update(f, "dynamic/dependabot/dependabot-updates") }},
+		{name: "red on its own job named Dependabot", setup: func(f *movedMergeGatesFix) { update(f, ".github/workflows/dependabot.yml") },
+			says: []string{red + "Dependabot (failure); nothing but"}},
 		{name: "a check still running", setup: movedMergeCommandBase("test", "success", "lint", "")},
 		{name: "its required checks unread", setup: func(f *movedMergeGatesFix) { lint(f); f.set("branch.404", "Not Found") },
 			says: []string{"cannot tell whether main is green at 7777777: lint (failure) is red there, and the checks main requires cannot be read: " +
