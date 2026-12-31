@@ -303,7 +303,9 @@ lines, so a line already there wakes the lead only when it leaves and comes back
 fails keeps the lines the last poll saw and prints one `warning: the idle check failed` line
 on stderr in place of a traceback, so a check that keeps failing warns on every poll. `status` lists the same lines under its Next section, with the same
 warning when the check fails.
-The `waits on` line comes only when dropping the dependencies it names would leave the story nothing open to wait on; a story that can drop several gets one line naming them all (`idle: <story> waits on <a>, <b> but shares no touches part with them and needs nothing from them`).
+A ready story that clashes with a story in review gets `idle: <story> is ready with no build, waits on <blocker>'s PR (<file:part>), exit: merge <blocker>'s PR, or add it to <story>'s depends_on` in place of the plain ready line, and it goes once that PR has merged ([reference-building.md](reference-building.md#building) gives its rule).
+The ready stories' lines come first, then the blocked stories', then the order-only epic lines.
+A blocked story's `waits on` line comes only when dropping the dependencies it names would leave the story nothing open to wait on; a story that can drop several gets one line naming them all (`idle: <story> waits on <a>, <b> but shares no touches part with them and needs nothing from them`).
 The lines include the order-only epic line, `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`, which goes once `<dep>` is done or no longer in the epic's `depends_on` ([reference-building.md](reference-building.md#building) gives its rule).
 The PR heads are read with gh only on a run's first read and then at most once every 5 minutes
 (`SWARM_LEAD_HEADS_EVERY`, 300 seconds). Each of those reads writes every review item's result to
@@ -1912,6 +1914,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - an active epic whose plan stopped once its lead was done (`idle: epic <epic> has a plan whose lead is done with <n> stories, and its reviewers come next, ...`), in place of its `has no plan running` line
 - an active epic that waits on another epic for order only (`idle: epic <epic> waits on epic <dep> for order only: ...`), as `next` prints it
 - a ready story with no build past `queue_minutes` (`idle: <story> is ready with no build, exit: <exit>`)
+- a ready story past `queue_minutes` that a clash with a story in review holds back (`idle: <story> is ready with no build, waits on <blocker>'s PR (<file:part>), exit: merge <blocker>'s PR, or add it to <story>'s depends_on`)
 - a green PR in review that waits on you
 - a PR in review whose head, CI or review-bot threads the heads pass could not read, on a line the lead has not seen (`unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails`)
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)

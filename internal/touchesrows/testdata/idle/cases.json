@@ -304,7 +304,7 @@
   },
   {
     "name": "ready-clashes-running-build",
-    "why": "if a clash with a story in review stopped holding the line, or a stacked child lost its line, this goes red",
+    "why": "if a clash with a story in review gave the plain line, or none, or a stacked child lost its line, this goes red",
     "stories": [
       {"slug": "a", "front": ["status: ready", "touches: [lib.go:Foo]"], "age": 120},
       {"slug": "b", "front": ["status: review", "touches: [lib.go:Foo]"]},
@@ -312,6 +312,7 @@
       {"slug": "d", "front": ["status: ready", "touches: [lib.go:Bar]"], "age": 120}
     ],
     "want": [
+      "idle: a is ready with no build, waits on b's PR (lib.go:Foo), exit: merge b's PR, or add it to a's depends_on",
       "idle: c is ready with no build, exit: swarm.sh story --strict c",
       "idle: d is ready with no build, exit: swarm.sh story --strict d"
     ]
@@ -374,5 +375,53 @@
     ],
     "hang": [""],
     "want": []
+  },
+  {
+    "name": "ready-clashes-review-only",
+    "why": "if a ready story under queue_minutes (young), one whose blocker is a running build and not in review (built), one with a story/<slug> branch (pushed), or one whose blocker is done though its worktree is left (after) got the line that names a PR, or one that clashes with a build first and a review later (two) lost it, this goes red",
+    "stories": [
+      {"slug": "after", "front": ["status: ready", "touches: [d.go:D]"], "age": 120},
+      {"slug": "build", "front": ["status: ready", "touches: [b.go:B, t.go:T]"], "age": 120},
+      {"slug": "built", "front": ["status: ready", "touches: [b.go:B]"], "age": 120},
+      {"slug": "gone", "front": ["status: done", "touches: [d.go:D]"]},
+      {"slug": "pushed", "front": ["status: ready", "touches: [r.go:R]"], "age": 120},
+      {"slug": "rev", "front": ["status: review", "touches: [r.go:R, r.go:R two, bare.go]"]},
+      {"slug": "two", "front": ["status: ready", "touches: [t.go:T, bare.go]"], "age": 120},
+      {"slug": "young", "front": ["status: ready", "touches: [r.go:R]"], "age": 20}
+    ],
+    "worktrees": [{"repo": "", "slug": "build"}, {"repo": "", "slug": "gone"}, {"repo": "", "slug": "rev"}],
+    "branches": {"": ["build", "pushed", "rev"]},
+    "want": [
+      "idle: two is ready with no build, waits on rev's PR (bare.go), exit: merge rev's PR, or add it to two's depends_on"
+    ]
+  },
+  {
+    "name": "ready-clash-blocker-done",
+    "why": "if the line that names a PR outlived its blocker's review, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [lib.go:Foo]"], "age": 120},
+      {"slug": "b", "front": ["status: review", "touches: [lib.go:Foo]"], "state": ["status: done"]}
+    ],
+    "want": ["idle: a is ready with no build, exit: swarm.sh story --strict a"]
+  },
+  {
+    "name": "ready-before-blocked",
+    "why": "if the blocked or order-only lines came before the ready ones again, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: blocked", "depends_on: [b]", "touches: [a.go]"]},
+      {"slug": "b", "front": ["status: ready", "touches: [b.go]"], "age": 5},
+      {"slug": "d1", "front": ["status: ready", "epic: e0", "touches: [d.go]"], "age": 5},
+      {"slug": "s1", "front": ["status: blocked", "epic: e1", "touches: [s.go]"]},
+      {"slug": "z", "front": ["status: ready", "touches: [z.go]"], "age": 120}
+    ],
+    "epics": [
+      {"slug": "e0", "front": ["status: active"]},
+      {"slug": "e1", "front": ["status: active", "depends_on: [e0]"]}
+    ],
+    "want": [
+      "idle: z is ready with no build, exit: swarm.sh story --strict z",
+      "idle: a waits on b but shares no touches part with it and needs nothing from it",
+      "idle: epic e1 waits on epic e0 for order only: 1 stories share no touches part with it and need nothing from it, exit: drop e0 from the epic's and those stories' depends_on in a board PR"
+    ]
   }
 ]

@@ -28,6 +28,7 @@ func TestIdleDocsQuoteTheLines(t *testing.T) {
 		"epics/draft": "status: draft\ndepends_on: [gone]", "epics/later": "status: later\ndepends_on: [gone]",
 		"epics/planned": "status: later\ndepends_on: [gone]", "stories/p": "status: later\nkind: code\nepic: planned",
 		"epics/unplanned": "status: active", "epics/led": "status: active", "stories/story": "status: ready\nkind: code",
+		"stories/clasher": "status: ready\nkind: code\ntouches: [x.go:F]", "stories/reviewed": "status: review\nkind: code\ntouches: [x.go:F]",
 	} {
 		write("docs/"+name+".md", "---\n"+front+"\n---\n")
 	}
@@ -44,8 +45,12 @@ func TestIdleDocsQuoteTheLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	const swarm, lead = "commands/swarm.md", "has a plan whose lead is done"
+	const clash = "is ready with no build, waits on"
 	for _, q := range []struct{ doc, item, slug, start string }{
 		{swarm, "idle: <story> ", "story", "is ready with no build"},
+		{swarm, "idle: <story> ", "clasher", clash},
+		{"docs/reference-building.md", "idle: <story> ", "clasher", clash},
+		{"docs/reference-lead.md", "idle: <story> ", "clasher", clash},
 		{swarm, "idle: epic <epic> ", "draft", "can start, exit: tell"},
 		{swarm, "idle: epic <epic> ", "later", "can start, exit: swarm.sh plan-unasked"},
 		{swarm, "idle: epic <epic> ", "planned", "can start, exit: the user"},
@@ -64,7 +69,8 @@ func TestIdleDocsQuoteTheLines(t *testing.T) {
 			continue
 		}
 		rest, _, _ = strings.Cut(rest, "`")
-		quote := strings.NewReplacer("<epic>", q.slug, "<story>", q.slug, "$1", q.slug, "<n>", "2").Replace(q.item + q.start + rest)
+		quote := strings.NewReplacer("<epic>", q.slug, "<story>", q.slug, "$1", q.slug, "<n>", "2",
+			"<blocker>", "reviewed", "<file:part>", "x.go:F").Replace(q.item + q.start + rest)
 		if !slices.Contains(printed, quote) {
 			t.Errorf("%s quotes %q, which is none of the lines next prints: %q", q.doc, quote, printed)
 		}

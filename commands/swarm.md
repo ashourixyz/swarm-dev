@@ -158,6 +158,10 @@ Repeat until a step below says stop:
      When the step is `conduct <epic>` for the story's epic, `next` has not started it, so the line
      still says `swarm.sh story --strict`: run the step instead, and leave the story to that conductor.
      While a note to that conductor has sat unread in its inbox for over an hour, the exit is its restart, `swarm.sh close <conductor>, then swarm.sh conduct <epic>`: run it by the restart rule for a conductor under "More rules for the lead", which saves the inbox first, then send the saved notes again.
+   - `idle: <story> is ready with no build, waits on <blocker>'s PR (<file:part>), exit: merge <blocker>'s PR, or add it to <story>'s depends_on`: the story has been ready for `queue_minutes`, but its `touches` clash with `<blocker>`, whose PR is in review.
+     When the user merges PRs, tell them this one holds `<story>` back.
+     When the swarm does, its review agent merges it; if the PR has a `merge:` or `unmerged:` line, handle that line.
+     When the PR will wait, add `<blocker>` to the story's `depends_on` in a board edit, and the story's build stacks on the PR's branch.
    - `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>`: a front line, before the step, whatever the step is.
      The conductor wrote its report at `<time>`, and `events.tsv` has no close of it since then, so you have not collected it.
      `next` works it out from the report file and `events.tsv` alone, so a cut herdr read never hides it.
@@ -449,7 +453,7 @@ Repeat until a step below says stop:
      manual mode. The line comes once per stop: again once the agent has moved on, after a turn that ends
      on the same stop, or in a new pane; manual mode comes once however many prompts follow. An
      `idle: <story> waits on <dep> but shares no touches part with it and needs nothing from it` or
-     `idle: <story> is ready with no build, exit: <exit>` line, or an `idle: epic <epic> ...` line, is
+     `idle: <story> is ready with no build, exit: <exit>` line, the same line with `waits on <blocker>'s PR`, or an `idle: epic <epic> ...` line, is
      capacity no step uses, a line `next` prints after its step: handle it as step 1's `idle:` list
      says, unless step 1 already handled that line (its board edit is made, or its board-pr is open):
      then it needs nothing. It comes once, and again only after it has gone from the queue. An

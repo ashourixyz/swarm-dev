@@ -78,31 +78,45 @@ const (
 	idleEpicExit   = " from the epic's and those stories' depends_on in a board PR"
 )
 
+// The text of the ready stories' lines.
+const (
+	idleNoBuild  = " is ready with no build, "
+	idleExit     = "exit: "
+	idleClashOn  = "waits on "
+	idleClashPR  = "'s PR ("
+	idleClashFix = "), exit: merge "
+	idleClashAdd = "'s PR, or add it to "
+	idleClashEnd = "'s depends_on"
+)
+
 // idleReadies are the events that put a story back to ready, or may have, as touches_rows.py's
 // READIES. Its board edits are dated by its files' mtimes.
 var idleReadies = []string{"unblock", "reset", "reset:held", "reconcile", "close"}
 
-// Idle gives the idle: lines, in this order, for the board b names. First, a line for each blocked
-// story an agent builds, with no held_by:, no lead hold (hold.Leads) and with touches, whose
-// depends_on and stacked_on still hold it (holds) only by stories it could drop: each one in its
-// depends_on, built by an agent, with touches that share no part with its own (Overlap), and not
-// named in its needs: line. One such story gives `idle: <story> waits on <dep> but
-// shares no touches part with it and needs nothing from it`; several give one line naming them all,
-// `waits on <a>, <b> but shares no touches part with them and needs nothing from them`. A story that
+// Idle gives the idle: lines, in this order, for the board b names. First, a line for each ready story
+// that next would build (an agent's kind, no held_by:, no lead hold (hold.Leads), no epic: or an active
+// one) with no build started, ready for QueueMinutes or more, that has no story/<slug> branch and clashes
+// by part with no running build (a story in review or one whose build started, unless one of the two
+// waits on the other). Its exit is a note to its epic's conductor while one runs, or that conductor's
+// restart while a note in its inbox is unread (unread.go), else swarm.sh story --strict. Such a story
+// that clashes with one in review gets `idle: <story> is ready with no build, waits on <blocker>'s PR
+// (<file:part>), exit: merge <blocker>'s PR, or add it to <story>'s depends_on` in its place, naming the
+// first such blocker by slug and the first of its entries that clashes; one that clashes only with
+// builds not in review gets no line. Then a line for each blocked story an agent builds, with no
+// held_by:, no lead hold and with touches, whose depends_on and stacked_on still hold it (holds) only by
+// stories it could drop: each one in its depends_on, built by an agent, with touches that share no part
+// with its own (Overlap), and not named in its needs: line. One such story gives `idle: <story> waits on
+// <dep> but shares no touches part with it and needs nothing from it`; several give one line naming them
+// all, `waits on <a>, <b> but shares no touches part with them and needs nothing from them`. A story that
 // anything else holds, an open epic in its depends_on or in its epic's, gets no line: dropping those
 // stories would start nothing. Then, for each active epic whose stories wait on an epic in its
 // depends_on for order only (epicOrder), `idle: epic <epic> waits on epic <dep> for order only: <n>
 // stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and
-// those stories' depends_on in a board PR`. Then a line for each ready story that next would
-// build (an agent's kind, no held_by:, no lead hold, no epic: or an active one) with no build started, ready for
-// QueueMinutes or more, that clashes by part with no running build (a story in review or one whose
-// build started, unless one of the two waits on the other) and has no story/<slug> branch. Its exit
-// is a note to its epic's conductor while one runs, or that conductor's restart while a note in its
-// inbox is unread (unread.go), else swarm.sh story --strict. A story's front
-// matter is read as Front reads it. The branch read is one git for-each-ref per checkout, through
-// repo, made only for a story about to get its line; a read past IdleGitWait counts every branch as
-// there and ends git reads for the call. The error is the store's for a story or epic file that
-// cannot be read, or repo's for a git that could not start, where the Python raises.
+// those stories' depends_on in a board PR`. A story's front matter is read as Front reads it. The branch
+// read is one git for-each-ref per checkout, through repo, made only for a story about to get its line;
+// a read past IdleGitWait counts every branch as there and ends git reads for the call. The error is the
+// store's for a story or epic file that cannot be read, or repo's for a git that could not start, where
+// the Python raises.
 func Idle(st iface.Store, repo iface.Repo, b Board, a IdleArgs) ([]string, error) {
 	fms, err := idleFronts(st, b)
 	if err != nil {
@@ -133,12 +147,12 @@ func Idle(st iface.Store, repo iface.Repo, b Board, a IdleArgs) ([]string, error
 		r.slugs = append(r.slugs, s)
 	}
 	sort.Strings(r.slugs)
-	out := append(r.blocked(), r.epicOrder()...)
-	ready, err := r.ready()
+	out, err := r.ready()
 	if err != nil {
 		return nil, err
 	}
-	return append(out, ready...), nil
+	out = append(out, r.blocked()...)
+	return append(out, r.epicOrder()...), nil
 }
 
 // idleFronts is each story's front matter by slug, as Rows reads the board.
@@ -464,7 +478,8 @@ type idleRunning struct {
 	entries []Entry
 }
 
-// ready is the ready stories' lines, as the --idle mode's second half gives them.
+// ready is the ready stories' lines: the --idle mode's second half's, and the ones that name a story in
+// review they clash with.
 func (r *idleRead) ready() ([]string, error) {
 	var running []idleRunning
 	for _, s := range r.slugs {
@@ -489,7 +504,8 @@ func (r *idleRead) ready() ([]string, error) {
 			continue
 		}
 		mine := Entries(r.st, fm, r.b.Project, r.b.Repos)
-		if r.clashesRunning(slug, fm, mine, running) {
+		blocker, entry, clash := r.clashesRunning(slug, fm, mine, running)
+		if clash && blocker == "" {
 			continue
 		}
 		has, err := r.branched(slug, fm)
@@ -499,6 +515,10 @@ func (r *idleRead) ready() ([]string, error) {
 		if has {
 			continue
 		}
+		if blocker != "" {
+			out = append(out, idleLinePrefix+slug+idleNoBuild+idleClashOn+blocker+idleClashPR+entry+idleClashFix+blocker+idleClashAdd+slug+idleClashEnd)
+			continue
+		}
 		exit := "swarm.sh story --strict " + slug
 		if c := r.conductor(fm["epic"]); c != "" {
 			exit = "swarm.sh tell " + c + " note <file>"
@@ -506,7 +526,7 @@ func (r *idleRead) ready() ([]string, error) {
 				exit = UnreadRestart(c, fm["epic"])
 			}
 		}
-		out = append(out, "idle: "+slug+" is ready with no build, exit: "+exit)
+		out = append(out, idleLinePrefix+slug+idleNoBuild+idleExit+exit)
 	}
 	return out, nil
 }
@@ -529,15 +549,25 @@ func (r *idleRead) epicActive(epic string) (bool, error) {
 }
 
 // clashesRunning reports whether one of running, not slug itself, clashes with mine, where neither
-// story waits on the other (Links): a stacked start builds on its parent's branch.
-func (r *idleRead) clashesRunning(slug string, fm map[string]string, mine []Entry, running []idleRunning) bool {
+// story waits on the other (Links): a stacked start builds on its parent's branch. blocker is the first
+// of those in review, and entry the first of its entries that clashes, as file or file:part; both are ""
+// when every one that clashes is a build not in review.
+func (r *idleRead) clashesRunning(slug string, fm map[string]string, mine []Entry, running []idleRunning) (blocker, entry string, clash bool) {
 	links := Links(fm)
 	for _, run := range running {
-		if run.slug != slug && !links[run.slug] && !Links(r.fms[run.slug])[slug] && idleClash(run.entries, mine) {
-			return true
+		if run.slug == slug || links[run.slug] || Links(r.fms[run.slug])[slug] {
+			continue
 		}
+		hit := clashing(run.entries, mine)
+		if len(hit) == 0 {
+			continue
+		}
+		if r.fms[run.slug]["status"] == idleReview {
+			return run.slug, hit[0], true
+		}
+		clash = true
 	}
-	return false
+	return "", "", clash
 }
 
 // since is when slug last went ready, or may have: the newest of its story file's and state file's

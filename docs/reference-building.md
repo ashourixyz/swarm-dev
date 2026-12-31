@@ -247,7 +247,9 @@ clock, so the line errs towards silence. The story must also share no `touches` 
 above) with a running build: a story in review, or one whose build has started (a held stacked
 story keeps its worktree). A story it
 depends on, or one that depends on it, does not count, since a stacked story starts on its parent's
-branch. The exit is `swarm.sh tell <conductor> note <file>` while the story's conductor runs (the
+branch.
+A clash with a story in review changes the line, and a clash only with builds not in review silences it (**`next`'s idle clash line** below).
+The exit is `swarm.sh tell <conductor> note <file>` while the story's conductor runs (the
 epic's, or the backlog's for a story with no epic). It runs from an ok `conduct` line until a close
 of its agent or a `report` line, and not while its report file is there (`conduct` removes the last
 one before it starts). With none running the exit is
@@ -264,6 +266,13 @@ naming its note, which nobody reads. When a note gets no answer, check the condu
 `swarm.sh story --strict <slug>` yourself.
 While a note has sat unread in that conductor's inbox, `.swarm/inbox/<conductor>.md`, for over an hour, the exit is the conductor's restart in place of another note: `swarm.sh close <conductor>, then swarm.sh conduct <epic>`, or `--backlog` for the backlog's.
 To judge that, the check also reads the running conductor's inbox, and dates it by its first note's `From <sender> (<time>):` line.
+
+**`next`'s idle clash line.** `next` prints `idle: <story> is ready with no build, waits on <blocker>'s PR (<file:part>), exit: merge <blocker>'s PR, or add it to <story>'s depends_on` for a story the ready line's rules pass but for a clash with a story in review.
+The PR can wait hours for its merge, and the ready story waits with it.
+`<file:part>` is the first entry of the blocker's `touches` that clashes, or the bare file.
+With several such stories in review the line names the first by slug, and names the next once that one has merged.
+Merging the PR ends the clash; naming the blocker in the story's `depends_on` stacks the story's build on the PR's branch.
+The ready and clash lines come before the dependency and epic-order lines.
 
 **`next`'s idle epic lines.** `next` prints `idle: epic <epic> can start, exit: <exit>` for a draft
 or later epic in the current stage that has nothing left to wait on. The current stage is the lowest `stage:` an epic on the board carries, whatever its status. An
@@ -474,6 +483,7 @@ one (a fix-main story, which `internal/fixmain` writes), since its builder reads
 `touches` name the same file in the same repo and the same part (`file:part`) or a part and a longer one that starts with its words, or when both name
 the bare file. A bare file does not clash with a part of it. A part's words are compared past a leading `§`, `#`, "the", "a" or "an", so `x.md:merge queue` and `x.md:merge base` do not clash. Otherwise both build at once, even in the same file: git merges edits to
 different parts of one file, and a story names the functions it changes.
+A ready story that waits `queue_minutes` or more on a clash with a story in review gets an `idle:` line naming that PR (**`next`'s idle clash line** above).
 Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`.
 The set is the one merge uses ([reference-merging.md § Merging](reference-merging.md#merging), base merge conflicts in list files).
 Every other file clashes as above, including `bin/swarm.sh:CONFIG_KEYS` and the settings tables.
