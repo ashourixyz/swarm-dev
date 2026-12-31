@@ -493,26 +493,26 @@ same workflow and event on the same head, so a workflow red on push and green on
 flake. `gh run list` shows only a rerun's last attempt, so the section reads each earlier attempt's
 conclusion from `gh api`. A run whose times do not parse adds no minutes. It reads each PR over gh's REST API, whose hourly limit is separate from the GraphQL one a swarm's `gh pr` commands spend. A reset connection or a 5xx is tried three times, 1 and then 2 seconds apart. Any other error is not tried again, and after `API rate limit exceeded` the section makes no more `gh` calls. A PR that `gh` cannot read, or whose call takes over 10 seconds, is left out of the row. A line under the row says how many, and a `ci health: left out <PR>: <the gh call>: <gh's last line of error>` line names each one. The ci time table below does the same with `ci time:` lines.
 
-After the ci time table, so its reads never starve that table, a `test_file flaky_runs last_seen example_run` table names the test files that
-fail and then pass on the same commit, worst first. It lists the runs created in the window, one
-`gh api` call over GitHub's UTC days, in the repos of the window's PRs (one `gh` could not read
-too) and in the project's origin, so runs on main and on the lead's own PRs count too. With `--epic`, it reads only that epic's
-PRs' runs. A flaky run is the one `flakes` counts: a red attempt that a green one on the same head,
-workflow and event follows, in the same run or a later one. For each one, `gh run view --log-failed`
-gives its red attempts' failed steps, and each of `scripts/test.sh`'s own lines for a failed file,
-right after the log's `<job> <step> <timestamp>` prefix
-(`FAIL tests/<file> <n>s`, `FAIL tests/<file>: its job ended without a result` or `TIMEOUT
-tests/<file> after <n>s`) counts that file once for the run; a test's output that quotes, indents or diffs such a line
-does not. `last_seen` is the day the file's latest flaky run was created,
-and `example_run` links that run's attempt. It reuses the attempts the row already read, reads the
-newest runs first, makes at most 100 `gh` invocations (not REST requests: the listing pages up to 10,
-a log download takes several, and a 5xx is tried up to 3 times), and stops at `API rate limit
-exceeded`, keeping what it read; a `flaky tests: stopped at` line names the repos it did not list
-and how many runs it left. Lines starting `flaky tests:` also say when GitHub listed fewer runs than the window has (it
-lists at most 1000), name each run or log `gh` could not read, count flaky runs whose logs have no
-such line among those whose logs were read (`go test` or `pytest` output, say), and print `none in
-the <n> runs read` (each run once) when every listing was read in full, nothing stopped, and
-nothing was flaky.
+After the ci time table, so its reads never starve that table, a `test flaky_runs last_seen example_run` table names the tests that fail and then pass on the same commit, worst first.
+It reads go test's output.
+A row's `test` is the package and the test, such as `cmd/swarm TestX`, with the module path of the project's `go.mod` taken off.
+A package whose log names no failed test, such as one that timed out, is a row by itself.
+A package of another module keeps its whole import path.
+It lists the runs created in the window, one `gh api` call over GitHub's UTC days, in the repos of the window's PRs (one `gh` could not read too) and in the project's origin, so runs on main and on the lead's own PRs count too.
+With `--epic`, it reads only that epic's PRs' runs.
+A flaky run is the one `flakes` counts: a red attempt that a green one on the same head, workflow and event follows, in the same run or a later one.
+For each one, `gh run view --log-failed` gives its red attempts' failed steps.
+A package counts by its `FAIL <package> <n>s` line, and its tests by the `--- FAIL: <test> (<n>s)` lines before that one in the same job and step, each once for the run.
+Each line must come whole, right after the log's `<job> <step> <timestamp>` prefix, so a subtest's indented line does not count, and neither does a line that a test's output quotes, indents or diffs.
+A package that did not build (`[build failed]` or `[setup failed]`) is no flake, and gives no row.
+A run from before CI's tests moved from bash to `go test` gives no row either.
+A log cached by a swarm-dev version that read only the bash lines gives none until `flow --no-cache` reads it again.
+`last_seen` is the day the test's latest flaky run was created, and `example_run` links that run's attempt.
+It reuses the attempts the row already read, reads the newest runs first, makes at most 100 `gh` invocations (not REST requests: the listing pages up to 10, a log download takes several, and a 5xx is tried up to 3 times), and stops at `API rate limit exceeded`, keeping what it read.
+A `flaky tests: stopped at` line names the repos it did not list and how many runs it left.
+Lines starting `flaky tests:` also say when GitHub listed fewer runs than the window has (it lists at most 1000), and name each run or log `gh` could not read.
+Of the flaky runs whose logs were read, one counts those with no `FAIL <package> <n>s` line (a build that failed, or `pytest` output, say).
+Another says `none in the <n> runs read` (each run once) when every listing was read in full, nothing stopped, and nothing was flaky.
 
 The `conductor_wakes` section measures what a conductor costs each time it wakes.
 It only reads: it writes no file, makes no gh call and changes nothing about when a conductor wakes.
@@ -1138,7 +1138,7 @@ A Go test whose body starts by skipping unless a flag is set is a recorder, and 
 Its first statement, past blank and comment lines, is `if !*<flag> {` or `if *<flag> == "" {`, and the next a `t.Skip`, `t.Skipf` or `t.SkipNow` call.
 A builder runs the same check before the PR opens, with `swarm.sh fail-lines <body-file>` ([reference-building.md](reference-building.md#commands)).
 A new `tests/*_test.sh` file is one test, named by its path.
-A FAIL line covers it when it names the file by its path or bare file name, such as make test's `FAIL tests/<name>_test.sh 3s`, or names one of its checks.
+A FAIL line covers it when it names the file by its path or bare file name, such as a bash runner's `FAIL <path> 3s`, or names one of its checks.
 A stacked PR's diff holds its parents' commits until it merges the base in, and its body names each parent's PR after `Merge after`.
 findings reads each parent's diff and skips each test a parent adds in the same file under the same name, so only the PR's own new tests need a FAIL line.
 A new `tests/*_test.sh` file that a parent also creates is not one test: each check in it that the parent lacks needs its own FAIL line.
@@ -1229,7 +1229,7 @@ When `gh` itself is down (`gh auth status` fails) or the logs cannot be read, it
 **`swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] [--no-cache]`**
 The project's numbers, a section each:
 
-- `ci_health` (median CI minutes per PR head, red runs per PR and flakes, and the test files that failed in a rerun that went green)
+- `ci_health` (median CI minutes per PR head, red runs per PR and flakes, and the tests that failed in a run whose rerun went green)
 - `conductor_wakes` (each conductor wake's reason, cache-read tokens, turn length, whether it acted and its event-to-action time, per reason and by session age; and the repo's pace: CI, review round, PRs opened and merge wait)
 - `cost` (where the tokens went, with a row for the lead's own sessions, then the tokens on each ladder rung per step-up with how its build ended, and the share of builds that reached each rung)
 - `epic_totals` (each epic's cost, start-to-PR and PR-to-merge minutes, and the share of its PRs that needed main merged in, beside the 55% baseline)

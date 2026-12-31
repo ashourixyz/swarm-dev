@@ -25,7 +25,7 @@ func (h *failedLog) Run(context.Context, ...string) iface.GhResult {
 	return iface.GhResult{Stdout: []byte(h.log)}
 }
 
-// If an empty failed log, one GitHub has not archived yet, were cached, its run's test files would never be
+// If an empty failed log, one GitHub has not archived yet, were cached, its run's failed tests would never be
 // read: the second read asks gh again, and keeps the log it then gets. If a record that cannot be written
 // (its place is a folder) left its temp file, the cache would fill with them.
 func TestFailedIsNotKept(t *testing.T) {
@@ -49,9 +49,9 @@ func TestFailedIsNotKept(t *testing.T) {
 	if _, err := os.Stat(kept); !os.IsNotExist(err) {
 		t.Errorf("an empty log was cached: %v", err)
 	}
-	host.log = "test\trun\t2026-10-01T10:04:00.000Z FAIL tests/x_test.sh 3s\n"
+	host.log = "test\trun\t2026-10-01T10:04:00.000Z FAIL\texample.com/m/x\t3.012s\n"
 	if files := read(); len(files) != 1 || host.calls != 2 {
-		t.Errorf("the next read names %q after %d gh calls; want x_test.sh after 2", files, host.calls)
+		t.Errorf("the next read names %q after %d gh calls; want example.com/m/x after 2", files, host.calls)
 	}
 	if _, err := os.Stat(kept); err != nil {
 		t.Errorf("a whole log was not cached: %v", err)

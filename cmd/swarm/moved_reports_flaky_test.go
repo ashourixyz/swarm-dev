@@ -58,11 +58,12 @@ func movedReportsFlakyRun(run, updated string) string {
 // #1 to #7 (t1 and t3 of epic e1 on t1's branch, t2, t4 and t5 of e2 on t4's, t6, which gh cannot read,
 // and t7 of e3 on t4's), and root/u of o/z, with u1's PR #9 on o/r.
 //
-// Of o/r's runs of 10-01 to 10-03, runs 10 (a_test.sh, its log holding a byte that is not UTF-8), 11
-// (e_test.sh), 21 and 24 (c_test.sh), 25 (f_test.sh) and main's 30 (c_test.sh twice, d_test.sh timed
-// out once) are flaky. Run 20 is red alone on its head; run 22's log and 26's first attempt gh cannot
-// read; run 27's log is go test's; run 23 is green the first time. Run 30's log also quotes FAIL lines
-// of z_test.sh and y_test.sh that are not test.sh's own.
+// root/t's go.mod names the module example.com/m. Of o/r's runs of 10-01 to 10-03, runs 10 (TestA, its
+// log holding a byte that is not UTF-8), 11 (TestE), 21 and 24 (TestC), 25 (TestF), all of cmd/swarm, and
+// main's 30 (TestC twice, and once internal/hung, which timed out and names no test) are flaky. Run 20 is
+// red alone on its head; run 22's log and 26's first attempt gh cannot read; run 27's log holds a bash
+// test file's line and a package that did not build; run 23 is green the first time. Run 30's log also
+// holds a subtest's --- FAIL: line, and quotes FAIL lines of z and y that are not go test's own.
 func movedReportsFlakyProjects(t *testing.T, root string) {
 	t.Helper()
 	g := root + "/gh/"
@@ -73,6 +74,7 @@ func movedReportsFlakyProjects(t *testing.T, root string) {
 		agents += movedReportsFlowBuild("2026-10-01", s, "-")
 	}
 	tellWrite(t, root+"/t/.swarm/agents.tsv", agents)
+	tellWrite(t, root+"/t/go.mod", "module example.com/m\n\ngo 1.27\n")
 	tellWrite(t, root+"/u/docs/stories/u1.md", "---\nkind: code\nstatus: ready\n---\n")
 	tellWrite(t, root+"/u/.swarm/agents.tsv", movedReportsFlowBuild("2026-10-06", "u1", "-"))
 	for dir, repo := range map[string]string{"t": "r", "u": "z"} {
@@ -94,7 +96,15 @@ func movedReportsFlakyProjects(t *testing.T, root string) {
 	}
 	at := "test-shard (1)\tRun this shard's tests\t2026-10-01T10:05:00Z "
 	log := func(lines ...string) string { return at + strings.Join(lines, "\n"+at) + "\n" }
-	c := log("FAIL tests/c_test.sh 4s", "FAIL a check: want 'FAIL tests/z_test.sh 3s', got ''", "  FAIL tests/y_test.sh 3s", "> FAIL tests/y_test.sh 3s")
+	const pkg = "example.com/m/cmd/swarm"
+	failed := func(pkg string, tests ...string) string { // go test's lines for a package and its failed tests
+		var lines []string
+		for _, name := range tests {
+			lines = append(lines, "--- FAIL: "+name+" (0.01s)", "    --- FAIL: "+name+"/sub (0.01s)", "        x_test.go:3: no")
+		}
+		return strings.Join(append(lines, "FAIL", "FAIL\t"+pkg+"\t4.012s", "FAIL"), "\n"+at)
+	}
+	c := log(failed(pkg, "TestC"), "FAIL a check: want 'FAIL\texample.com/m/z\t3.012s', got ''", "  FAIL\texample.com/m/y\t3.012s", "> FAIL\texample.com/m/y\t3.012s")
 	for name, body := range map[string]string{
 		"runs-story-t1": "[" + movedReportsFlakyRun(run11, "2026-10-01T09:00:00Z") + "," + movedReportsFlakyRun(run10, "2026-10-01T10:00:00Z") + "]",
 		"runs-story-t2": "[]",
@@ -111,11 +121,11 @@ func movedReportsFlakyProjects(t *testing.T, root string) {
 		"runs-2026-10-06..2026-10-06": movedReportsFlakyListing(1, "90 c9 CI push success 2 2026-10-06T10:00:00Z"),
 		"runs-2026-10-07..2026-10-07": movedReportsFlakyListing(1, "50 e5 CI push success 2 2026-10-07T10:00:00Z"),
 		"runs-2026-10-08..2026-10-08": movedReportsFlakyListing(5, "60 e6 CI push success 1 2026-10-08T10:00:00Z"),
-		"log-10-1":                    log("\xff", "FAIL tests/a_test.sh 3s", "FAIL a check in it", "FAIL tests/a_test.sh: its job ended without a result"),
-		"log-11-1":                    log("FAIL tests/e_test.sh 2s"), "log-11-2": log("FAIL tests/e_test.sh 2s"),
-		"log-20-1": log("FAIL tests/b_test.sh 2s"), "log-20-2": log("FAIL tests/b_test.sh 2s"),
-		"log-21-1": c, "log-24-1": c, "log-24-3": c, "log-30-1": c, "log-30-2": log("FAIL tests/c_test.sh 5s", "TIMEOUT tests/d_test.sh after 600s"),
-		"log-25-1": log("FAIL tests/f_test.sh 2s"), "log-27-1": log("--- FAIL: TestThing (0.01s)", "FAIL\texample.com/thing\t0.02s"), "log-2003-1": log("FAIL tests/g_test.sh 2s"),
+		"log-10-1":                    log("\xff", failed(pkg, "TestA"), "FAIL a check in it", failed(pkg, "TestA")),
+		"log-11-1":                    log(failed(pkg, "TestE")), "log-11-2": log(failed(pkg, "TestE")),
+		"log-20-1": log(failed(pkg, "TestB")), "log-20-2": log(failed(pkg, "TestB")),
+		"log-21-1": c, "log-24-1": c, "log-24-3": c, "log-30-1": c, "log-30-2": log(failed(pkg, "TestC"), "panic: test timed out after 30m0s", failed("example.com/m/internal/hung")),
+		"log-25-1": log(failed(pkg, "TestF")), "log-27-1": log("FAIL tests/h_test.sh 2s", "FAIL\t"+pkg+" [build failed]"), "log-2003-1": log(failed("example.com/other", "TestG")),
 	} {
 		tellWrite(t, g+name, body)
 	}
@@ -129,9 +139,10 @@ func movedReportsFlakyProjects(t *testing.T, root string) {
 	writeExecutable(t, root+"/bin/gh", movedReportsFlakyGh)
 }
 
-// The test files a head's red attempts failed before a green one. If a run were counted once per attempt
-// or per PR that shares it, a run alone and red were a flake, a log's quoted FAIL line were read as
-// test.sh's, or --epic read another epic's runs, a table changes. If what gh did not list or could not
+// The tests a head's red attempts failed before a green one, each by its package and name. If a run were
+// counted once per attempt or per PR that shares it, a run alone and red were a flake, two tests of one
+// package shared a row, a subtest had one, a log's quoted FAIL line were read as go test's, the module's
+// path stayed on a row, or --epic read another epic's runs, a table changes. If what gh did not list or could not
 // read were not named, or a "none" line came after it, its case fails. If the reads went on past the cap
 // or gh's hourly limit, or lost what they had read, or came before the CI time table, the last cases do.
 func TestMovedReportsFlakyTests(t *testing.T) {
@@ -139,37 +150,37 @@ func TestMovedReportsFlakyTests(t *testing.T) {
 	root := movedReportsRoot(t)
 	movedReportsFlakyProjects(t, root)
 	const (
-		head  = "test_file\tflaky_runs\tlast_seen\texample_run"
+		head  = "test\tflaky_runs\tlast_seen\texample_run"
 		runs  = "https://github.com/o/r/actions/runs"
 		limit = "flaky tests: stopped at gh's rate limit (gh: API rate limit exceeded for user ID 1. (HTTP 403)): "
 	)
-	row := func(file string, n int, day, run string) string {
-		return fmt.Sprintf("\ntests/%s_test.sh\t%d\t2026-10-%s\t%s/%s", file, n, day, runs, run)
+	row := func(test string, n int, day, run string) string {
+		return fmt.Sprintf("\n%s\t%d\t2026-10-%s\t%s/%s", test, n, day, runs, run)
 	}
 	for _, tc := range []struct {
 		name, project, limited, args, want string
 		call                               string // the start of a gh call's line, and how many calls start with it
 		calls                              int
 	}{
-		{"each test file by its runs, worst first, with what was not read", "t", "", "--since 2026-10-01 --until 2026-10-03",
-			head + row("c", 3, "02", "30/attempts/1") + row("d", 1, "02", "30/attempts/2") + row("f", 1, "01", "25/attempts/1") + row("a", 1, "01", "10/attempts/1") + row("e", 1, "01", "11/attempts/1") +
+		{"each test by its runs, worst first, with what was not read", "t", "", "--since 2026-10-01 --until 2026-10-03",
+			head + row("cmd/swarm TestC", 3, "02", "30/attempts/1") + row("internal/hung", 1, "02", "30/attempts/2") + row("cmd/swarm TestF", 1, "01", "25/attempts/1") + row("cmd/swarm TestA", 1, "01", "10/attempts/1") + row("cmd/swarm TestE", 1, "01", "11/attempts/1") +
 				"\nflaky tests: gh listed 11 of the 12 runs of o/r created 2026-10-01..2026-10-03, the newest; the rest are left out" +
 				"\nflaky tests: left out " + runs + "/26: gh api repos/o/r/actions/runs/26/attempts/1: HTTP 404: Not Found" +
 				"\nflaky tests: could not read " + runs + "/22/attempts/1: gh run view 22 -R o/r --attempt 1 --log-failed: HTTP 404: Not Found" +
-				"\nflaky tests: 1 of the 7 flaky runs whose failed logs were read have no FAIL or TIMEOUT tests/<file> line",
+				"\nflaky tests: 1 of the 7 flaky runs whose failed logs were read have no FAIL <package> <n>s line from go test",
 			"api repos/o/r/actions/runs/10/attempts/1", 2}, // once for each of the two PRs that share the run
 		{"with an epic, its PRs' own runs alone, one two PRs share once", "t", "", "--since 2026-10-01 --until 2026-10-03 --epic e1",
-			head + row("a", 1, "01", "10/attempts/1") + row("e", 1, "01", "11/attempts/1"), "", 0},
+			head + row("cmd/swarm TestA", 1, "01", "10/attempts/1") + row("cmd/swarm TestE", 1, "01", "11/attempts/1"), "", 0},
 		{"with an epic and no flaky run, none in the runs read", "t", "", "--since 2026-10-01 --until 2026-10-03 --epic e2", "flaky tests: none in the 1 runs read", "", 0},
 		{"with an epic and a PR gh cannot read, no none line", "t", "", "--since 2026-10-01 --until 2026-10-03 --epic e3", "", "", 0},
 		{"with no PR in the window, the project's origin is still read", "t", "", "--since 2026-10-02 --until 2026-10-03",
-			head + row("d", 1, "02", "30/attempts/2") + row("c", 1, "02", "30/attempts/1"), "", 0},
+			head + row("internal/hung", 1, "02", "30/attempts/2") + row("cmd/swarm TestC", 1, "02", "30/attempts/1"), "", 0},
 		{"with no until, the runs created on since's UTC day and after", "t", "", "--since 2026-10-01",
 			"flaky tests: left out the runs of o/r created >=2026-10-01: gh api --paginate --slurp repos/o/r/actions/runs?created=%3E%3D2026-10-01&per_page=100: HTTP 404: Not Found", "", 0},
 		{"the reads stop at 100 gh calls, the listing and 99 runs' attempts", "t", "", "--since 2026-10-04 --until 2026-10-04",
 			"flaky tests: stopped at its cap of 100 gh invocations: 2 of 101 runs that may be flaky not read in full", "api ", 100},
 		{"the reads stop at gh's hourly limit and keep what they read", "t", "", "--since 2026-10-05 --until 2026-10-05",
-			head + row("g", 1, "05", "2003/attempts/1") + "\n" + limit + "4 of 4 runs that may be flaky not read in full", "api repos/o/r/actions/runs/2", 2},
+			head + row("example.com/other TestG", 1, "05", "2003/attempts/1") + "\n" + limit + "4 of 4 runs that may be flaky not read in full", "api repos/o/r/actions/runs/2", 2},
 		{"a run whose attempts gh cannot read leaves no none line", "t", "", "--since 2026-10-07 --until 2026-10-07",
 			"flaky tests: left out " + runs + "/50: gh api repos/o/r/actions/runs/50/attempts/1: HTTP 404: Not Found", "", 0},
 		{"a listing cut short leaves no none line", "t", "", "--since 2026-10-08 --until 2026-10-08",
@@ -193,7 +204,7 @@ func TestMovedReportsFlakyTests(t *testing.T) {
 			_, out := movedReportsRun(t, root+"/"+tc.project, env, append([]string{"flow"}, strings.Fields(tc.args)...)...)
 			var got []string
 			for _, l := range strings.Split(movedReportsFlowSection(out, "ci_health"), "\n") {
-				if strings.HasPrefix(l, "test_file\t") || strings.HasPrefix(l, "tests/") || strings.HasPrefix(l, "flaky tests:") || tc.project == "u" && strings.HasPrefix(l, "o/r\t") {
+				if strings.HasPrefix(l, "test\t") || strings.Contains(l, "\t"+runs+"/") || strings.HasPrefix(l, "flaky tests:") || tc.project == "u" && strings.HasPrefix(l, "o/r\t") {
 					got = append(got, l)
 				}
 			}

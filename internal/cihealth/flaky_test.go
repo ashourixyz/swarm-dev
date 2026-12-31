@@ -20,7 +20,8 @@ import (
 // recorded once by python3 (the version it names) over the same scripted gh and window_runs, and a
 // real git repo with the case's origin.
 // Since the recording, each commits record a run writes keeps its committer date too, and its
-// records were given it by hand: "committer": {"date": null}, as no scripted answer has one.
+// records were given it by hand: "committer": {"date": null}, as no scripted answer has one. Its logs,
+// and the names and summary line they give, were turned into go test's by hand once CI ran go test.
 const flakyFile = "testdata/flaky.json"
 
 // flakyGitBound is how long the test's own git setup calls may run.
@@ -69,8 +70,8 @@ type flakyWant struct {
 // If the flaky files drift from flow_ci_health.py's, a pass's rows, lines, windows listed, gh calls,
 // cache files, ERROR, LIMIT or the cap's count stops matching what python3 recorded, and this goes
 // red. Among them, it goes red when:
-//   - a FAIL or TIMEOUT line counts that a test's output indents or quotes, or one does not count
-//     whose time has a BOM before it;
+//   - a package's FAIL line counts that a test's output indents or quotes, or one does not count whose
+//     time has a BOM before it;
 //   - a log is cached whole, cached when gh could not read it, or read again once cached;
 //   - Origin keeps the repo's case, takes an origin off github.com, or misses the ssh, git@ or https
 //     form with .git;
@@ -95,6 +96,48 @@ func TestFlakyAsPythonRecorded(t *testing.T) {
 	}
 	for _, c := range data.Cases {
 		t.Run(c.Name, func(t *testing.T) { flakyRunCase(t, c) })
+	}
+}
+
+// If the tests a log names were taken from the --- FAIL: lines of another job, step or package, a subtest
+// counted as a test, a test named twice counted twice, or a package with no --- FAIL: line had no name,
+// this goes red.
+func TestFlakyNames(t *testing.T) {
+	line := func(at, text string) string { return at + "\t2026-11-02T10:00:01.5Z " + text + "\n" }
+	const one, two, lint = "test (1)\tgo test", "test (2)\tgo test", "test (1)\tlint"
+	log := line(one, "--- FAIL: TestA (0.10s)") + line(one, "    --- FAIL: TestA/sub (0.10s)") +
+		line(two, "--- FAIL: TestOther (0.10s)") + line(lint, "--- FAIL: TestLint (0.10s)") +
+		line(one, "--- FAIL: TestB (1.20s)") + line(one, "FAIL") + line(one, "FAIL\texample.com/m/a\t1.302s") +
+		line(one, "FAIL\texample.com/m/hung\t1800.012s") + line(one, "--- FAIL: TestLate (0.00s)") +
+		line(two, "FAIL\texample.com/m/b\t0.102s") + line(two, "--- FAIL: TestOther (0.10s)") + line(two, "FAIL\texample.com/m/b\t0.102s")
+	want := []string{"example.com/m/a TestA", "example.com/m/a TestB", "example.com/m/hung", "example.com/m/b TestOther"}
+	if got := flakyNames(log); !slices.Equal(got, want) {
+		t.Errorf("flakyNames:\n%q\nwant\n%q", got, want)
+	}
+}
+
+// If ModulePath read a module path from anything but go.mod's module line, or failed on a project with no
+// go.mod, this goes red.
+func TestFlakyModulePath(t *testing.T) {
+	dir := t.TempDir()
+	if got, err := ModulePath(store.Files{}, dir); got != "" || err != nil {
+		t.Errorf("no go.mod: %q, %v; want none", got, err)
+	}
+	for text, want := range map[string]string{
+		"// module example.com/no\nmodule example.com/m\n\ngo 1.27\n": "example.com/m",
+		"module\texample.com/crlf\r\ngo 1.27\r\n":                     "example.com/crlf",
+		"module example.com/m // Deprecated: use m/v2\n":              "example.com/m",
+		"module example.com/m//bare\n":                                "example.com/m",
+		"module \"example.com/quoted\" // why\n":                      "example.com/quoted",
+		"module `example.com/raw`\n":                                  "example.com/raw",
+		"go 1.27\n":                                                   "",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := ModulePath(store.Files{}, dir); got != want || err != nil {
+			t.Errorf("go.mod %q: %q, %v; want %q", text, got, err, want)
+		}
 	}
 }
 

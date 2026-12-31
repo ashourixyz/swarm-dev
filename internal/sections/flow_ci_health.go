@@ -27,7 +27,7 @@ const (
 	flowCIHealthNoSince     = "0000-00-00" // since when flow has no --since
 	flowCIHealthNoUntil     = "9999-12-30" // until when flow has no --until
 	flowCIHealthDays        = 30           // with no --since, the window is this many days up to its end
-	flowCIHealthFlakyHeader = "test_file\tflaky_runs\tlast_seen\texample_run"
+	flowCIHealthFlakyHeader = "test\tflaky_runs\tlast_seen\texample_run"
 	flowCIHealthDateRange   = "date value out of range" // Python's OverflowError for a day before 0001-01-01
 	flowCIHealthBadDate     = "Invalid isoformat string: "
 )

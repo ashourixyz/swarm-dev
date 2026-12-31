@@ -1,7 +1,7 @@
 package cihealth
 
-// flaky.go is flow_ci_health.py's flaky test files: the project's origin (Origin), the runs that may
-// hold a flake (Suspects), the test files a red attempt's log names (FailedFiles), one group's flaky
+// flaky.go is flow_ci_health.py's flaky tests: the project's origin (Origin), the runs that may
+// hold a flake (Suspects), the tests a red attempt's log names (FailedFiles), one group's flaky
 // runs (GroupFiles), and FlakyTests over them, with its rows (FlakyRows) and its last lines
 // (SummaryLines). Every gh call goes through Capped, so the flaky tests make FlakyCalls at most and
 // stop once gh's hourly rate limit is spent.
@@ -13,15 +13,17 @@ package cihealth
 //
 //   - A run whose createdAt is not a string stops with "cihealth: a run's createdAt is not a string",
 //     where Python compares or slices it. GitHub sends a string, and WindowRuns keeps only those.
-//   - The test files one log names are kept in the order the log names them, where Python's set
+//   - The tests one log names are kept in the order the log names them, where Python's set
 //     gives them in its hash order, which changes from run to run. That order shows only in the rows
-//     of two files with the same count, day and attempt.
+//     of two tests with the same count, day and attempt.
 //
 // Repos are lowercased with strings.ToLower, where Python's str.lower differs on İ and a final Σ:
 // owner and repo names on github.com are ASCII, where the two agree.
 
 import (
 	"errors"
+	"io/fs"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -50,6 +52,26 @@ const (
 	flakyDayLen    = 10
 )
 
+// flakyModule is go.mod's module line, whose path may be in double quotes or backquotes and have a
+// comment after it: group 1 is the module's path.
+var flakyModule = regexp.MustCompile(`(?m)^[ \t]*module[ \t]+["\x60]?([^\s"\x60(]+?)["\x60]?[ \t]*(?://.*)?\r?$`)
+
+// ModulePath is the module path the go.mod in project names, and "" when it names none or there is no
+// go.mod there.
+func ModulePath(store iface.Store, project string) (string, error) {
+	data, err := store.ReadFile(filepath.Join(project, "go.mod"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if m := flakyModule.FindSubmatch(data); m != nil {
+		return string(m[1]), nil
+	}
+	return "", nil
+}
+
 // errFlakyCreated is a run whose createdAt is not a string.
 var errFlakyCreated = errors.New("cihealth: a run's createdAt is not a string")
 
@@ -67,7 +89,8 @@ type FlakyInput struct {
 	Created string
 	// Epic is set with --epic: the runs are its PRs' own, and no window is listed.
 	Epic bool
-	// Repo runs git for Origin, in Project, the project's root (the folder that holds .swarm/).
+	// Repo runs git for Origin, in Project, the project's root (the folder that holds .swarm/), whose
+	// go.mod names the module the rows leave out.
 	Repo    iface.Repo
 	Project string
 	// Window lists one repo's runs in the window.
@@ -204,25 +227,26 @@ func flakyCreated(r pyjson.Object) (string, error) {
 	return s, nil
 }
 
-// FlakyFile is one test file a flaky run's logs name, and the attempt whose log named it first.
+// FlakyFile is one failed test a flaky run's logs name (flakyNames), and the attempt whose log named it
+// first.
 type FlakyFile struct {
 	Name string
 	Link string
 }
 
 // FlakyRun is one flaky run, filled in as each of its logs is read, so a Stop keeps what was read:
-// the test files its logs name, and how many of its logs gh could read.
+// the tests its logs name, and how many of its logs gh could read.
 type FlakyRun struct {
 	Run   pyjson.Object
 	Files []FlakyFile
 	Read  int
 }
 
-// FailedFiles is attempt n of run r's URL, and the test files its failed steps' log names (Failed,
-// each once, in the log's order), false when gh cannot read the log. A red attempt has ended, so its
-// Failed lines are cached ({"fail": lines}), never the whole log, and never an empty answer (a log
-// GitHub has not archived yet), which is read again next time. A Stop from Capped comes back as it
-// is.
+// FailedFiles is attempt n of run r's URL, and the tests its failed steps' log names (flakyNames), false
+// when gh cannot read the log. A red attempt has ended, so its FAIL and --- FAIL: lines are cached
+// ({"fail": lines}), never the whole log, and never an empty answer (a log GitHub has not archived
+// yet), which is read again next time. A log cached while the tests were bash files holds their lines
+// alone, and names nothing. A Stop from Capped comes back as it is.
 func (s *State) FailedFiles(repo string, r pyjson.Object, n int) (string, []string, bool, error) {
 	v, ok := r.Get(readsIDKey)
 	if !ok {
@@ -242,8 +266,10 @@ func (s *State) FailedFiles(repo string, r pyjson.Object, n int) (string, []stri
 	keep := func(log any) (any, error) {
 		text, _ := log.(string) // fetch gives a string or nil, and done takes no nil
 		var kept []string
-		for _, m := range Failed.FindAllString(text, -1) {
-			kept = append(kept, strings.TrimRightFunc(m, flakyIsSpace))
+		for _, l := range strings.Split(text, "\n") {
+			if Failed.MatchString(l) || readsFailedTest.MatchString(l) {
+				kept = append(kept, strings.TrimRightFunc(l, flakyIsSpace))
+			}
 		}
 		return pyjson.Object{{Key: flakyFail, Value: strings.Join(kept, "\n")}}, nil
 	}
@@ -262,14 +288,39 @@ func (s *State) FailedFiles(repo string, r pyjson.Object, n int) (string, []stri
 	if !isText {
 		return link, nil, false, nil
 	}
-	var files []string
-	for _, m := range Failed.FindAllStringSubmatch(text, -1) {
-		f := report.Control.ReplaceAllString(m[1]+m[2], "") // one of the two is empty
-		if !slices.Contains(files, f) {
-			files = append(files, f)
+	return link, flakyNames(text), true, nil
+}
+
+// flakyNames is each test log says failed, once, in the log's order: "<package> <test>" for each
+// readsFailedTest line that comes before its package's Failed line in the same job and step, or the
+// package alone when there is none (a panic outside a test, or a timeout).
+func flakyNames(log string) []string {
+	var names []string
+	tests := map[string][]string{} // by job and step, those whose package's line is still to come
+	for _, l := range strings.Split(log, "\n") {
+		job, rest, _ := strings.Cut(l, "\t")
+		step, _, _ := strings.Cut(rest, "\t")
+		at := job + "\t" + step
+		if m := readsFailedTest.FindStringSubmatch(l); m != nil {
+			tests[at] = append(tests[at], " "+m[1])
+			continue
+		}
+		m := Failed.FindStringSubmatch(l)
+		if m == nil {
+			continue
+		}
+		failed := tests[at]
+		if len(failed) == 0 {
+			failed = []string{""}
+		}
+		delete(tests, at)
+		for _, t := range failed {
+			if n := report.Control.ReplaceAllString(m[1]+t, ""); !slices.Contains(names, n) {
+				names = append(names, n)
+			}
 		}
 	}
-	return link, files, true, nil
+	return names
 }
 
 // flakyLogDone reports whether a log is finished: a cached {"fail": <text>}, or a log with more than
@@ -391,9 +442,11 @@ func (s *State) flakyError() string {
 	return report.Control.ReplaceAllString(s.GH.Error, "")
 }
 
-// FlakyTests gives, per test file on a FAIL or TIMEOUT line of a flaky run's red attempts (gh run
-// view --log-failed), worst first: its flaky runs (a run once per file), the day the last one was
-// created and its attempt; and lines for what was read and what was not. The runs are those created
+// FlakyTests gives, per test go test says failed in a flaky run's red attempts (gh run view
+// --log-failed), worst first: its package and name, or the package alone when the log names no test
+// (flakyNames), with the project's module path taken off; its flaky runs (a run once per test), the day
+// the last one was created and its attempt; and lines for what was read and what was not. A package of
+// another module, or of a project whose go.mod cannot be read, keeps its whole path. The runs are those created
 // in the window (Created) in the repos of the window's PRs and the project's origin (so main's and
 // the lead's PRs' too), or with Epic its PRs' own runs, a run once. A run health read already keeps
 // the conclusions health read. At most FlakyCalls gh invocations (Capped): a Stop ends the reads, and
@@ -420,6 +473,11 @@ func (s *State) FlakyTests(in FlakyInput) ([][]string, []string, error) {
 	rows, err := FlakyRows(p.flaky)
 	if err != nil {
 		return nil, nil, err
+	}
+	if module, _ := ModulePath(s.Cache.Store, in.Project); module != "" {
+		for _, r := range rows {
+			r[0] = strings.TrimPrefix(r[0], module+"/")
+		}
 	}
 	return rows, append(p.lines, SummaryLines(len(p.runs.runs), p.flaky, p.whole)...), nil
 }
@@ -609,7 +667,7 @@ func (p *flakyPass) stopped(why Stop) error {
 	return nil
 }
 
-// FlakyRows is FlakyTests' rows from GroupFiles' flaky runs: per test file, its runs, the day the
+// FlakyRows is FlakyTests' rows from GroupFiles' flaky runs: per failed test, its runs, the day the
 // last was created and that run's attempt URL, worst first (the most runs, then the latest).
 func FlakyRows(flaky []*FlakyRun) ([][]string, error) {
 	type seen struct{ created, link string }
@@ -660,7 +718,7 @@ func flakyDay(created string) string {
 }
 
 // SummaryLines is a line when none of the runs (each once) was flaky, read whole (no Stop, every
-// listing read); and one counting the flaky runs whose logs were read and name no test file.
+// listing read); and one counting the flaky runs whose logs were read and name no failed package.
 func SummaryLines(runs int, flaky []*FlakyRun, whole bool) []string {
 	var lines []string
 	if whole && len(flaky) == 0 {
@@ -677,7 +735,7 @@ func SummaryLines(runs int, flaky []*FlakyRun, whole bool) []string {
 	}
 	if unnamed > 0 {
 		lines = append(lines, flakyPrefix+strconv.Itoa(unnamed)+" of the "+strconv.Itoa(logged)+
-			" flaky runs whose failed logs were read have no FAIL or TIMEOUT tests/<file> line")
+			" flaky runs whose failed logs were read have no FAIL <package> <n>s line from go test")
 	}
 	return lines
 }

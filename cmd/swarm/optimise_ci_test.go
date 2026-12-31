@@ -136,10 +136,10 @@ func optimiseCIRuns(t *testing.T) *optimiseCIFx {
 			optimiseCIJob(13, "shard 1", "success", 20)),
 		attempt("1"):      optimiseCIJobList(optimiseCIJob(22, "shard 2", "failure", 200), optimiseCIJob(23, "shard 3", "failure", 10)),
 		attempt("2"):      optimiseCIJobList(optimiseCIJob(32, "shard 2", "success", 200), optimiseCIJob(33, "shard 3", "skipped", 0)),
-		optimiseCILogFlag: optimiseCISays("2026-12-01T10:01:00.1Z ok   tests/a_test.sh 280s\n"),
+		optimiseCILogFlag: optimiseCISays("2026-12-01T10:01:00.1Z ok  \texample.com/m/cmd/swarm\t280.4s\n"),
 		optimiseCILog:     optimiseCIFail("the response contains terminal escape sequences"),
 	})
-	for _, id := range []string{"12", "13"} { // a log that times no test file
+	for _, id := range []string{"12", "13"} { // a log that times no package
 		fx.host[strings.ReplaceAll(optimiseCILog, "11", id)] = optimiseCISays("")
 		fx.host[strings.ReplaceAll(optimiseCILogFlag, "11", id)] = optimiseCISays("")
 	}
@@ -222,7 +222,7 @@ func TestOptimiseCIJobs(t *testing.T) {
 	has := []string{
 		`ci: job "shard 1" took 300 s in run 101 (CI), one of its 2 jobs`,
 		`ci: check "shard 2" was red, then green on a rerun of the same head, 1 time in the last 23 runs`,
-		"ci: tests/a_test.sh took 280 s in run 101 (CI)",
+		"ci: the tests of package example.com/m/cmd/swarm took 280 s in run 101 (CI)",
 	}
 	hasNot := []string{`ci: check "shard 3"`, `ci: job "quick`, "skipped:"}
 	fx.want("a gh with the flag", has, hasNot)
@@ -379,4 +379,51 @@ func TestOptimiseCIFile(t *testing.T) {
 			t.Errorf("finding %q was filed, and it was not picked", l)
 		}
 	}
+}
+
+// If optimise did not read the project's go.mod for the folder of a slow package, or gave a package a folder
+// with no go.mod to say where its module is, the finding, or the story --file writes of it, changes and this
+// goes red. A go.mod it cannot read is said.
+func TestOptimiseCIPackage(t *testing.T) {
+	fx := optimiseCIRuns(t)
+	bin := fx.home + "/bin"
+	closeTestWrite(t, bin+"/swarm.sh", optimiseCIStub)
+	check := func(name, pkg, touches string) {
+		t.Helper()
+		_, out, _ := fx.run()
+		before, _, found := strings.Cut(out, ". ci: the tests of package "+pkg+" took 280 s in run 101 (CI)")
+		if !found {
+			t.Fatalf("%s: no finding names the package %s, in:\n%s", name, pkg, out)
+		}
+		if err := os.RemoveAll(bin + "/wt"); err != nil {
+			t.Fatal(err)
+		}
+		if code, _, errs := fx.run("--file", before[strings.LastIndex(before, "\n")+1:]); code != 0 {
+			t.Fatalf("%s: --file exited %d: %s", name, code, errs)
+		}
+		stories, err := filepath.Glob(bin + "/wt/docs/stories/*")
+		if err != nil || len(stories) != 1 {
+			t.Fatalf("%s: the stories filed: %q, %v; want one", name, stories, err)
+		}
+		story, err := os.ReadFile(stories[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(story), "\ntouches: ["+touches+"]\n") {
+			t.Errorf("%s: the story's touches are not [%s]:\n%s", name, touches, story)
+		}
+	}
+	check("no go.mod", "example.com/m/cmd/swarm", "")
+	mod := fx.project + "/go.mod"
+	nextArmsWrite(t, mod, "module example.com/m\n\ngo 1.27\n")
+	check("in the module", "cmd/swarm", "cmd/swarm")
+	nextArmsWrite(t, mod, "module example.com/other\n")
+	check("of another module", "example.com/m/cmd/swarm", "")
+	if err := os.Remove(mod); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(mod, 0o755); err != nil { // no read of a folder works, for root too
+		t.Fatal(err)
+	}
+	fx.want("a go.mod no read opens", []string{"skipped: the folders of the slowest packages: "}, nil)
 }

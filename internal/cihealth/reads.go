@@ -3,7 +3,7 @@
 // in the window. gh's REST API (not GraphQL, whose
 // hourly limit a swarm spends first) gives each PR's branch and commits and its branch's workflow
 // runs; a run counts when its head is one of the PR's commits. Then per repo, the CI time of these
-// PRs and of the window's length before it, and last, the test files that failed on a head before
+// PRs and of the window's length before it, and last, the tests that failed on a head before
 // it went green (the flaky tests).
 //
 // reads.go holds the PR reads (HeadRuns and PRRuns), each run's attempts (Conclusions and
@@ -75,15 +75,22 @@ const readsDigit = `\p{Nd}`
 // leaves out \v, \x1c to \x1f and every space past ASCII.
 const readsSpaces = `\t\n\v\f\r\x1c-\x1f \x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}`
 
-// Failed matches scripts/test.sh's own lines for a test file that failed (FAIL <file> <n>s,
-// FAIL <file>: its job ended without a result, TIMEOUT <file> after <n>s), whole and right after
-// gh run view --log-failed's "<job>\t<step>\t<timestamp> " prefix, so a test's own output that
-// quotes, indents or diffs one does not count (FAILED). Group 1 is a FAIL's file, group 2 a
-// TIMEOUT's.
-var Failed = regexp.MustCompile(`(?m)^[^\t\n]*\t[^\t\n]*\t\x{feff}?` +
-	readsDigit + `{4}-` + readsDigit + readsDigit + `-` + readsDigit + readsDigit + `T[` + readsDigit + `:.]+Z ` +
-	`(?:FAIL (tests/[^` + readsSpaces + `]+?)(?: ` + readsDigit + `+s|: its job ended without a result)` +
-	`|TIMEOUT (tests/[^` + readsSpaces + `]+) after ` + readsDigit + `+s)[` + readsSpaces + `]*$`)
+// readsLogPrefix is what gh run view --log-failed puts before each line: "<job>\t<step>\t<timestamp> ".
+const readsLogPrefix = `(?m)^[^\t\n]*\t[^\t\n]*\t\x{feff}?` +
+	readsDigit + `{4}-` + readsDigit + readsDigit + `-` + readsDigit + readsDigit + `T[` + readsDigit + `:.]+Z `
+
+// Failed matches go test's line for a package whose tests failed or ran out of time
+// (FAIL\t<package>\t<n>s), whole and right after readsLogPrefix, so a test's own output that quotes,
+// indents or diffs one does not count, and neither does a package that did not build or set up
+// (FAIL\t<package> [build failed]), which is no flake. Group 1 is the package's import path.
+var Failed = regexp.MustCompile(readsLogPrefix +
+	`FAIL\t([^` + readsSpaces + `]+)\t[0-9.]+s[` + readsSpaces + `]*$`)
+
+// readsFailedTest matches go test's line for a top-level test that failed (--- FAIL: <test> (<n>s)),
+// whole and right after readsLogPrefix: a subtest's is indented, so it does not count. Group 1 is the
+// test.
+var readsFailedTest = regexp.MustCompile(readsLogPrefix +
+	`--- FAIL: ([^` + readsSpaces + `]+) \([0-9.]+s\)[` + readsSpaces + `]*$`)
 
 // GitHub matches a github.com PR URL from its start: group 1 is its repo (owner/name), group 2 its
 // number (GITHUB).
