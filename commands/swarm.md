@@ -57,6 +57,8 @@ When a `board/*` or `release/v*` branch is still on origin after its PR ended, s
 `open` warns, and still opens the PR, for a new code story (`kind: code`, or no `kind:`) that no `/plan-epic` run wrote.
 Plan such work with `/plan-epic`. A fix filed from an issue needs no plan: give it `fix: true`, or link the issue in its body.
 When that fix is to the swarm's own loop (the conductor, the review agent, the guard or the `wait` commands), give it `loop: true` too, so `swarm.sh next` names its patch at once.
+`open`, `finish` and `drop` also print `warning: <file>:<line> links to <deleted file>, exit: change that link in a PR that merges first` for each Markdown link to a file the PR deletes, and still open the PR.
+Land the link's change first: the board PR's own checks skip the docs tests, so a broken link stops it in the merge queue.
 
 First run `swarm.sh version`. If it prints a WARNING, show it to the user word for word, then carry on:
 an old version still runs.
