@@ -16,6 +16,7 @@ const (
 	requeueTestGroup = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	requeueTestHead  = "1111111111111111111111111111111111111111"
 	requeueTestMod   = "github.com/x/m"
+	requeueTestPkg   = requeueTestMod + "/internal/a" // the package that fails in requeueFlake's merge group
 	// requeueTestBase is main's commit the queue built the group on, which GitHub's branch name ends with.
 	requeueTestBase = "cccccccccccccccccccccccccccccccccccccccc"
 	requeueTestRun  = "api repos/o/r/actions/runs/900"
@@ -74,7 +75,7 @@ func requeueLog(lines ...string) string {
 	return b.String()
 }
 
-// requeueCI is a workflow whose test job needs every test-shard, as CI's does.
+// requeueCI is a workflow whose test job needs every test-shard, as CI's go-checks needs its shards.
 const requeueCI = `name: CI
 on:
   merge_group:
@@ -91,8 +92,8 @@ jobs:
     if: always()
 `
 
-// requeueFlake is a dequeue that was a flake: test-shard (2) failed on tests/a_test.sh alone, test
-// is red after it, and the PR changes only bin/x.sh. On the head, test-shard (1) ran the file green.
+// requeueFlake is a dequeue that was a flake: test-shard (2) failed on requeueTestPkg alone, test
+// is red after it, and the PR changes only bin/x.sh. On the head, test-shard (1) ran the package green.
 func requeueFlake() map[string]string {
 	commit := "repos/o/r/commits/"
 	return map[string]string{
@@ -102,8 +103,8 @@ func requeueFlake() map[string]string {
 			requeueJobRun("test-shard (2)", "failure", "11") + "," + requeueJobRun("test", "failure", "12") + "," +
 			requeueJobRun("shellcheck", "success", "13") + "]}",
 		"api --paginate " + commit + requeueTestGroup + "/status?per_page=100": `{"total_count":0,"statuses":[]}`,
-		"api --allow-escape-sequences repos/o/r/actions/jobs/11/logs": requeueLog("ok   tests/b_test.sh 2s",
-			"\x1b[31mFAIL tests/a_test.sh 136s\x1b[0m", "---- tests/a_test.sh", "FAIL a case inside it"),
+		"api --allow-escape-sequences repos/o/r/actions/jobs/11/logs": requeueLog("ok  \t"+requeueTestMod+"/internal/b\t2.0s",
+			"--- FAIL: TestA (0.00s)", "FAIL", "\x1b[31mFAIL\t"+requeueTestPkg+"\t136.0s\x1b[0m", "FAIL"),
 		"api --allow-escape-sequences repos/o/r/actions/jobs/12/logs":                                                   requeueLog("##[error]Process completed with exit code 1."),
 		"api -H Accept: application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=" + requeueTestGroup: requeueCI,
 		requeueTestCompare: `{"files":[{"filename":"bin/x.sh","status":"modified"}]}`,
@@ -111,7 +112,7 @@ func requeueFlake() map[string]string {
 			requeueJobRun("go-checks", "success", "20") + "," + requeueJobRun("test-shard (1)", "success", "21") + "]}",
 		"api --paginate " + commit + requeueTestHead + "/status?per_page=100":                        `{"total_count":0,"statuses":[]}`,
 		"api --allow-escape-sequences repos/o/r/actions/jobs/20/logs":                                requeueLog("ok  \t" + requeueTestMod + "/cmd/swarm\t12.3s"),
-		"api --allow-escape-sequences repos/o/r/actions/jobs/21/logs":                                requeueLog("ok   tests/a_test.sh 120s"),
+		"api --allow-escape-sequences repos/o/r/actions/jobs/21/logs":                                requeueLog("ok  \t" + requeueTestPkg + "\t120.0s"),
 		"api -H Accept: application/vnd.github.raw repos/o/r/contents/go.mod?ref=" + requeueTestHead: "module " + requeueTestMod + "\n\ngo 1.25\n",
 	}
 }
@@ -174,8 +175,8 @@ func requeueRun(t *testing.T, answers map[string]string, edit func(map[string]st
 	return code, strings.TrimSpace(out.String())
 }
 
-// If requeue stops saying yes to a dequeue whose only red checks are a test file the PR leaves alone
-// (and the job that rolls the shards up), or to a Go package's, this goes red: queue_merge would then
+// If requeue stops saying yes to a dequeue whose only red checks are a Go package the PR leaves
+// alone (and the job that rolls the shards up), or go-checks alone, this goes red: queue_merge would then
 // stop on every flake again.
 func TestRequeueSaysFlake(t *testing.T) {
 	cases := []struct {
@@ -183,12 +184,12 @@ func TestRequeueSaysFlake(t *testing.T) {
 		answers map[string]string
 		want    string
 	}{
-		{"a test file", requeueFlake(), "flake tests/a_test.sh"},
+		{"a test file", requeueFlake(), "flake " + requeueTestPkg},
 		{"a Go package", requeueGoFlake(), "flake " + requeueTestMod + "/cmd/swarm"},
-		{"a gh older than --allow-escape-sequences", requeueOldGhAnswers(), "flake tests/a_test.sh"},
+		{"a gh older than --allow-escape-sequences", requeueOldGhAnswers(), "flake " + requeueTestPkg},
 		// If a board-only PR is judged as a code PR again, this goes red: its head runs no test, so
 		// the merge queue's first flaky test would drop it for good.
-		{"a board-only PR whose head ran no test", requeueBoardFlake(), "board-flake tests/a_test.sh"},
+		{"a board-only PR whose head ran no test", requeueBoardFlake(), "board-flake " + requeueTestPkg},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -206,7 +207,7 @@ func TestRequeueSaysNo(t *testing.T) {
 	group := "api --paginate repos/o/r/commits/" + requeueTestGroup + "/check-runs?per_page=100"
 	compare := requeueTestCompare
 	noOK := func(a map[string]string) {
-		a["api --allow-escape-sequences repos/o/r/actions/jobs/21/logs"] = requeueLog("ok   tests/b_test.sh 3s")
+		a["api --allow-escape-sequences repos/o/r/actions/jobs/21/logs"] = requeueLog("ok  \t" + requeueTestMod + "/internal/b\t3.0s")
 	}
 	cases := []struct {
 		name    string
@@ -215,34 +216,34 @@ func TestRequeueSaysNo(t *testing.T) {
 		want    string
 	}{
 		{"the PR changes the failing file", requeueFlake(), func(a map[string]string) {
-			a[compare] = `{"files":[{"filename":"tests/a_test.sh","status":"modified"}]}`
-		}, "no #7 changes tests/a_test.sh, which failed"},
+			a[compare] = `{"files":[{"filename":"internal/a/a.go","status":"modified"}]}`
+		}, "no #7 changes internal/a, which failed"},
 		{"the PR renamed the failing file", requeueFlake(), func(a map[string]string) {
-			a[compare] = `{"files":[{"filename":"tests/c_test.sh","previous_filename":"tests/a_test.sh","status":"renamed"}]}`
-		}, "no #7 changes tests/a_test.sh, which failed"},
+			a[compare] = `{"files":[{"filename":"internal/c/a.go","previous_filename":"internal/a/a.go","status":"renamed"}]}`
+		}, "no #7 changes internal/a, which failed"},
 		{"the PR changes the failing Go package's folder", requeueGoFlake(), func(a map[string]string) {
 			a[compare] = `{"files":[{"filename":"cmd/swarm/x.go","status":"modified"}]}`
 		}, "no #7 changes cmd/swarm, which failed"},
-		{"the file did not pass on the head", requeueFlake(), noOK, "no tests/a_test.sh did not pass on the head 1111111"},
+		{"the file did not pass on the head", requeueFlake(), noOK, "no " + requeueTestPkg + " did not pass on the head 1111111"},
 		// The board-only cases: if a PR with a file off the board, a board README or no board at all
 		// reads as board-only, or a board-only PR skips a check of the merge group, this goes red.
 		{"a board file beside a code file", requeueFlake(), func(a map[string]string) {
 			noOK(a)
 			a[compare] = `{"files":[{"filename":"board/stories/s.md","status":"modified"},{"filename":"bin/x.sh","status":"modified"}]}`
-		}, "no tests/a_test.sh did not pass on the head 1111111"},
+		}, "no " + requeueTestPkg + " did not pass on the head 1111111"},
 		{"a code file renamed onto the board", requeueFlake(), func(a map[string]string) {
 			noOK(a)
 			a[compare] = `{"files":[{"filename":"board/stories/s.md","previous_filename":"bin/x.sh","status":"renamed"}]}`
-		}, "no tests/a_test.sh did not pass on the head 1111111"},
+		}, "no " + requeueTestPkg + " did not pass on the head 1111111"},
 		{"a board README", requeueFlake(), func(a map[string]string) {
 			noOK(a)
 			a[compare] = `{"files":[{"filename":"board/stories/README.md","status":"modified"}]}`
-		}, "no tests/a_test.sh did not pass on the head 1111111"},
+		}, "no " + requeueTestPkg + " did not pass on the head 1111111"},
 		{"a board file with no board paths", requeueFlake(), func(a map[string]string) {
 			noOK(a)
 			a[compare] = `{"files":[{"filename":"board/stories/s.md","status":"modified"}]}`
 			a[requeueBoardKey] = ""
-		}, "no tests/a_test.sh did not pass on the head 1111111"},
+		}, "no " + requeueTestPkg + " did not pass on the head 1111111"},
 		{"a board-only PR whose red job names no test", requeueBoardFlake(), func(a map[string]string) {
 			a[group] = `{"total_count":2,"check_runs":[` + requeueJobRun("test-shard (2)", "failure", "11") + "," +
 				requeueJobRun("shellcheck", "failure", "12") + "]}"
@@ -260,6 +261,8 @@ func TestRequeueSaysNo(t *testing.T) {
 		{"a Go package that did not build", requeueGoFlake(), func(a map[string]string) {
 			a["api --allow-escape-sequences repos/o/r/actions/jobs/14/logs"] = requeueLog("FAIL\t"+requeueTestMod+"/cmd/swarm [build failed]",
 				"FAIL\t"+requeueTestMod+"/internal/y\t1.0s")
+			// internal/y passed on the head, so only the package that did not build makes this no flake.
+			a["api --allow-escape-sequences repos/o/r/actions/jobs/20/logs"] = requeueLog("ok  \t" + requeueTestMod + "/internal/y\t1.0s")
 		}, "no go-checks's log shows a Go package that did not build"},
 		{"a red check that is no Actions job", requeueFlake(), func(a map[string]string) {
 			a[group] = `{"total_count":1,"check_runs":[{"name":"ext","status":"completed","conclusion":"failure","html_url":"https://ci.example/1"}]}`

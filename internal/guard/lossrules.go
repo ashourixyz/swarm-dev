@@ -50,13 +50,13 @@ type lossrulesWalk struct {
 // stripped, and reads every command Parse gives, empty ones too, in order: in an agent's session the
 // story-branch rule, then unless StoriesOnly the kill rule, then the cd rule. Under StoriesOnly a cd
 // only moves the folder and nothing more runs. Otherwise git goes to the git rules, and in an agent's
-// session a gh pr checks that polls and a make test with no TESTS= are refused.
+// session a gh pr checks that polls is refused.
 func lossrulesCheck(c Call) error {
 	cmds, err := Parse(PyStrip(c.Code))
 	if err != nil {
 		return err
 	}
-	w := &lossrulesWalk{c: c, r: suiteReader{Env: c.Env, UserHome: c.UserHome, Store: c.Store}, d: c.Cwd}
+	w := &lossrulesWalk{c: c, r: suiteReader{Env: c.Env, UserHome: c.UserHome}, d: c.Cwd}
 	for _, cmd := range cmds {
 		w.loops = lossrulesLoopsAfter(w.loops, cmd.Words)
 		if err := w.command(cmd); err != nil {
@@ -92,8 +92,6 @@ func (w *lossrulesWalk) command(cmd ShellCommand) error {
 		return w.git(w.d, args[1:])
 	case w.c.Agent && lossrulesPolls(w.r, w.d, cmd.Words, w.looped()):
 		return NewUnsafe("gh pr checks loop", "")
-	case w.c.Agent && w.r.runs(w.d, cmd.Words):
-		return NewUnsafe("make test with no TESTS", "")
 	}
 	return nil
 }
@@ -138,7 +136,7 @@ func lossrulesReached(c Call) []string {
 	if err != nil {
 		return nil
 	}
-	w := &lossrulesWalk{c: c, r: suiteReader{Env: c.Env, UserHome: c.UserHome, Store: c.Store}, d: c.Cwd}
+	w := &lossrulesWalk{c: c, r: suiteReader{Env: c.Env, UserHome: c.UserHome}, d: c.Cwd}
 	var reached []string
 	for _, cmd := range cmds {
 		if args, ok := lossrulesCdArgs(cmd); ok {

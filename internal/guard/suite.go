@@ -4,15 +4,13 @@ import (
 	"path"
 	"regexp"
 	"strings"
-
-	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // The word readers the guard's rules share, as hooks/merge-guard.sh's Python has them: the words before
 // a command (ASSIGNMENT, OPENERS, LEADS), os.path.basename's rule, the folder a path names (at), the
-// command behind wrappers (unwrap), git's own options (git_args) and the rule on a make test with no
-// TESTS= (runs_suite). A folder is a path, or "" where the Python's is None, a folder the guard cannot
-// tell: the Python's folders are never empty, as realpath and normpath give none.
+// command behind wrappers (unwrap) and git's own options (git_args). A folder is a path, or "" where the
+// Python's is None, a folder the guard cannot tell: the Python's folders are never empty, as realpath and
+// normpath give none.
 
 // suiteAssignment is a word that sets a variable (FOO=1), read from the word's start (ASSIGNMENT).
 var suiteAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
@@ -40,22 +38,6 @@ var suiteWrapperDirs = map[string]bool{"-C": true, "--chdir": true}
 // suiteDuration is timeout's duration before its command (DURATION). Python's \d is any Unicode
 // decimal digit, \p{Nd}.
 var suiteDuration = regexp.MustCompile(`^\p{Nd}+(\.\p{Nd}+)?[smhd]?$`)
-
-// suiteMakes are the make programs, by base name (MAKES).
-var suiteMakes = map[string]bool{"make": true, "gmake": true}
-
-// suiteMakeDirs are make's options whose value is the folder it runs in (MAKE_DIRS).
-var suiteMakeDirs = map[string]bool{"-C": true, "--directory": true}
-
-// suiteMakeValues are make's options that take the next word as their value (MAKE_VALUES): suiteMakeDirs
-// and these.
-var suiteMakeValues = map[string]bool{
-	"-C": true, "--directory": true, "-f": true, "--file": true, "--makefile": true, "-I": true,
-	"--include-dir": true, "-o": true, "--old-file": true, "-W": true, "--what-if": true,
-}
-
-// suiteSelectTests is the script a checkout that runs a change's tests with --run has (SELECT_TESTS).
-const suiteSelectTests = "scripts/select-tests.sh"
 
 // suiteGitValues are git's own options that take the next word as their value (GIT_VALUES).
 var suiteGitValues = map[string]bool{
@@ -93,13 +75,11 @@ func suiteNorm(p string) string {
 	return path.Clean(p)
 }
 
-// suiteReader reads where a command runs and what it runs, as the Python's at, unwrap, git_args and
-// runs_suite do. The wiring fills its lookups, since a rules package reads no environment and no user
-// database.
+// suiteReader reads where a command runs and what it runs, as the Python's at, unwrap and git_args do.
+// The wiring fills its lookups, since a rules package reads no environment and no user database.
 type suiteReader struct {
 	Env      func(name string) (string, bool) // the environment's value of name, as os.LookupEnv gives it
 	UserHome func(name string) (string, bool) // a user's home, this user's for ""; false for a name the user database lacks
-	Store    iface.Store                      // where runs asks whether a checkout has suiteSelectTests
 }
 
 // at is p from folder d, with ~ and $VARs expanded as os.path.expanduser and then expandvars do, made
@@ -219,49 +199,4 @@ func (r suiteReader) gitArgs(d string, words []string) (string, []string, []stri
 	}
 	k = min(k, len(words))
 	return d, words[k:], words[:k]
-}
-
-// runs is runs_suite: whether words, one simple command run from d, run make's test target with no
-// TESTS= (or an empty one; the last one counts) where make runs in a checkout with suiteSelectTests. It
-// reads past what unwrap reads past to make, and follows env's -C and --chdir, and make's -C,
-// --directory, -C<dir> and --directory=<dir>. False when that folder cannot be told.
-func (r suiteReader) runs(d string, words []string) bool {
-	d, k := r.unwrap(d, words)
-	if k >= len(words) || !suiteMakes[suiteBase(words[k])] {
-		return false
-	}
-	tests := ""
-	for _, w := range words[:k] {
-		if v, ok := strings.CutPrefix(w, "TESTS="); ok {
-			tests = v
-		}
-	}
-	d, tests, target := r.makeArgs(d, words[k+1:], tests)
-	return target && tests == "" && d != "" && r.Store.IsFile(suiteJoin(d, suiteSelectTests))
-}
-
-// makeArgs reads make's words after the program: the folder make runs in from d, the last TESTS= value
-// (tests, the one before make, when none follows) and whether test is among its targets.
-func (r suiteReader) makeArgs(d string, words []string, tests string) (string, string, bool) {
-	target := false
-	for k := 0; k < len(words); k++ {
-		w := words[k]
-		name, attached, eq := strings.Cut(w, "=")
-		switch {
-		case strings.HasPrefix(w, "TESTS="):
-			tests = attached
-		case suiteMakeValues[w] && k+1 < len(words):
-			k++
-			if suiteMakeDirs[w] {
-				d = r.at(d, words[k])
-			}
-		case strings.HasPrefix(w, "--") && eq && suiteMakeDirs[name]:
-			d = r.at(d, attached)
-		case strings.HasPrefix(w, "-C") && len(w) > 2:
-			d = r.at(d, w[2:])
-		case !strings.HasPrefix(w, "-") && !suiteAssignment.MatchString(w):
-			target = target || w == "test"
-		}
-	}
-	return d, tests, target
 }

@@ -152,17 +152,6 @@ func TestStoryBriefPath(t *testing.T) {
 	}
 }
 
-// swarm-dev's own checkout keeps a stand-in for the test selector, for agents on an older brief. If a brief
-// sends a new builder to it again, from src or from the story's worktree, this goes red.
-func TestStoryBriefNamesNoStandIn(t *testing.T) {
-	root, s, _ := storyFixture(t)
-	storyWrite(t, filepath.Join(root, "proj"), map[string]string{"docs/stories/s1.md": storyText("touches: [main.go]"), rulesStandIn: ""})
-	storyWrite(t, root, map[string]string{"proj-wt/s1/" + rulesStandIn: ""})
-	if got := storyBrief(t, s); strings.Contains(got, filepath.Base(rulesStandIn)) {
-		t.Errorf("the brief names %s:\n%s", rulesStandIn, got)
-	}
-}
-
 // What follows the brief's paragraph, in order: the Go sibling lines for a story whose touches name a
 // .go file, the epic's check, the trailers, the sign rule and the project's rules. If one is dropped,
 // moved or read from the wrong setting, this goes red.

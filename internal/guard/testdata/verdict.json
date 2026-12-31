@@ -42,11 +42,6 @@
    "message": "merge-guard: blocked (gh pr checks loop). Wait on CI with `swarm.sh wait-pr <PR URL>` in the background: it exits on red, on a conflict and at a deadline."
   },
   {
-   "form": "make test with no TESTS",
-   "found": "",
-   "message": "merge-guard: blocked (make test with no TESTS). It runs the whole suite, for an hour or more: run `scripts/select-tests.sh --run` for the tests your change maps to, or `make test TESTS=<files>`. CI's sharded run is the full suite."
-  },
-  {
    "form": "stop signal",
    "found": "A STOP signal freezes the process, and a frozen agent breaks its pane's terminal. Keep a story from building with `swarm.sh hold --lead <slug> <why>`, or end an agent with `swarm.sh close <agent>`. `kill -CONT <pid>` wakes a process already stopped",
    "kill": [
@@ -59,13 +54,13 @@
   },
   {
    "form": "pattern-kill",
-   "found": "A kill by name, of PID 0 or of a negative PID can hit another session's process: kill by PID, the one you started ($!), or with stop_test_group (tests/test_helpers.sh) in a test",
+   "found": "A kill by name, of PID 0 or of a negative PID can hit another session's process: kill by PID, the one you started ($!)",
    "kill": [
     "pkill",
     "x"
    ],
    "agent": true,
-   "message": "merge-guard: blocked (pattern-kill). A kill by name, of PID 0 or of a negative PID can hit another session's process: kill by PID, the one you started ($!), or with stop_test_group (tests/test_helpers.sh) in a test."
+   "message": "merge-guard: blocked (pattern-kill). A kill by name, of PID 0 or of a negative PID can hit another session's process: kill by PID, the one you started ($!)."
   },
   {
    "form": "git checkout in the main checkout",
