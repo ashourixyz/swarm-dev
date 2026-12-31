@@ -125,12 +125,13 @@ func TestMergerGrantsAndStackedOn(t *testing.T) {
 }
 
 // If merge_protected = on stops lifting a recorded protected-path hold, or starts lifting an
-// unreadable-files hold, the line names the wrong merger and this goes red.
+// unreadable-files, dropped-lines or required-review hold, the line names the wrong merger and this goes red.
 func TestMergerMergeProtected(t *testing.T) {
 	for what, want := range map[string]string{
-		"hooks/y.sh":               "the swarm (merge = agent)",
-		"unreadable: gh failed":    "the user (held by swarm.sh merge: unreadable: gh failed)",
-		"dropped base lines: 1, x": "the user (held by swarm.sh merge: dropped base lines: 1, x)",
+		"hooks/y.sh":                            "the swarm (merge = agent)",
+		"unreadable: gh failed":                 "the user (held by swarm.sh merge: unreadable: gh failed)",
+		"dropped base lines: 1, x":              "the user (held by swarm.sh merge: dropped base lines: 1, x)",
+		"the repo requires an approving review": "the user (held by swarm.sh merge: the repo requires an approving review)",
 	} {
 		b := readyBoard("agent", "[]", "")
 		b.MergeProtected = "on"

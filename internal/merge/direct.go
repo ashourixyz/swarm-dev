@@ -19,6 +19,10 @@ const directReads = 5
 // DirectHoldReview is the hold kind of a merge GitHub refused only for a required review.
 const DirectHoldReview = "review"
 
+// DirectReviewWhat is the what a merge held for DirectHoldReview records on the item in review
+// (ProtectedNote), which status's row, wait --lead's merge: line and stalls read back.
+const DirectReviewWhat = "the repo requires an approving review"
+
 // DirectRelease is merge_pr's --release route. LeadFlag is --lead's, "" a story PR's, and any other
 // route --board's.
 const DirectRelease = "--release"
@@ -175,7 +179,7 @@ func directCall(d Deps, a DirectArgs, head string) DirectResult {
 	}
 	if !directRan(r.Exit, r.Signal, r.NoStart, r.CutShort) && state != directUnreadable {
 		if directReview(d, a, why) {
-			return DirectResult{Why: "held: " + a.URL + " (the repo requires an approving review); the user merges it", Hold: DirectHoldReview}
+			return DirectResult{Why: "held: " + a.URL + " (" + DirectReviewWhat + "); the user merges it", Hold: DirectHoldReview}
 		}
 		return DirectResult{Why: "gh pr merge failed: " + directLast(why)}
 	}

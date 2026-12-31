@@ -102,15 +102,15 @@ func ConductMerge(in Input, arg string) string {
 const conductMergeMoneyHeld = "A story whose front matter says `costs: money` (merging it can spend money) is the user's\n" +
 	"to merge, as with merge = human: `swarm.sh merge` holds it for the user (`held: <slug> costs\n" +
 	"money`), and its review agent leaves the PR there, as it does every PR merge holds. List each such\n" +
-	"PR (`swarm.sh status` shows it as `awaiting your merge (costs money)`, `(protected path)` or\n" +
-	"`(dropped base lines)`) in your report under Waits on the user."
+	"PR (`swarm.sh status` shows it as `awaiting your merge (costs money)`, `(protected path)`,\n" +
+	"`(dropped base lines)` or `(review required)`) in your report under Waits on the user."
 
 // conductMergeMoneyLifted is a costs: money story under merge_costs = on (graph.CostsLifted): swarm.sh
 // merge merges it too.
 const conductMergeMoneyLifted = "A story whose front matter says `costs: money` (merging it can spend money) merges like any\n" +
 	"other: with merge_costs = on, `swarm.sh merge` merges it and says so. When `swarm.sh merge` holds a\n" +
 	"PR for the user, its review agent leaves the PR there: list each such PR (`swarm.sh status` shows it\n" +
-	"as `awaiting your merge (protected path)` or `(dropped base lines)`) in your report under Waits on\n" +
+	"as `awaiting your merge (protected path)`, `(dropped base lines)` or `(review required)`) in your report under Waits on\n" +
 	"the user."
 
 // conductMergeNote is merge_note_rule <epic>|backlog: a merge note in the conductor's inbox is its cue to

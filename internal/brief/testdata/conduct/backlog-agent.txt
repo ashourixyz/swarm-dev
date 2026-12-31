@@ -200,8 +200,8 @@ A story's review agent merges its PR itself, with `swarm.sh merge`: never merge 
 yourself. A story whose front matter says `costs: money` (merging it can spend money) is the user's
 to merge, as with merge = human: `swarm.sh merge` holds it for the user (`held: <slug> costs
 money`), and its review agent leaves the PR there, as it does every PR merge holds. List each such
-PR (`swarm.sh status` shows it as `awaiting your merge (costs money)`, `(protected path)` or
-`(dropped base lines)`) in your report under Waits on the user.
+PR (`swarm.sh status` shows it as `awaiting your merge (costs money)`, `(protected path)`,
+`(dropped base lines)` or `(review required)`) in your report under Waits on the user.
 
 When a note names a `fix-main-<short sha>` story (CI on the base went red after a merge, and `swarm.sh merge` wrote that story), start its builder at once with `swarm.sh story --strict fix-main-<short sha>`, ahead of every other story and whatever your scope: its PR is the one merge allowed while the base is red. `swarm.sh watch` prints no `opened` line for a fix-main PR, so start its review agent, as the review rule says, once its builder replies with the PR URL.
 

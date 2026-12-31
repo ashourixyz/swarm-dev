@@ -277,7 +277,10 @@ item. Its line names what was dropped and who fixes it: `merge: <slug> <PR URL>.
 lines: <n>, first <file>: <text>; exit: the builder restores them in a commit of its own, or the user
 reads the PR's answer and merges by hand)`. When the check could not run, the line gives the reason and
 a different exit: `(held: dropped base lines unchecked: <why>; exit: the user checks the merge by hand
-and merges it, or runs swarm.sh merge again)`. A held PR that a
+and merges it, or runs swarm.sh merge again)`.
+A PR that `swarm.sh merge` held because GitHub asks for an approving review gets a row of its own too, `awaiting your merge (review required): <slug> <PR URL>...`.
+Its line is `merge: <slug> <PR URL>... (held: the repo requires an approving review; exit: the user merges it)`.
+A held PR that a
 story and its epic both list is printed once, under the first item, and left off the other's line. A
 hold names the head it was read at, and each heads pass first reads the head of every PR a hold names,
 story PR or not. Once a pass made after the hold reads the PR at another head (the builder pushed), the
@@ -950,6 +953,7 @@ check by hand, goes to the lead, so its note does get a line.
 So under `merge = agent` each refused merge of a passed PR reaches the lead within one poll, while its conductor runs.
 A refusal the agent sends as a stop note (a head not green twice, a moved head, a base merged in red or conflicting, a PR not marked ready) gives its `stopped:` line on the first poll past the grace.
 A `held:` one (money, a protected path, a protected-path check that could not read the files or run, dropped base lines) gives its `merge:` line on the first poll, and `TestMovedLeadQueueLines` in `cmd/swarm/moved_lead_queue_lines_test.go` holds each.
+So does one held for a review the repo requires, and `TestMovedMergeGatesReviewRequired` in `cmd/swarm/moved_merge_gates_test.go` holds it.
 A refusal that ends `run merge --head <sha> <PR URL> again`, an `unconfirmed` merge, or a base red or timed out after the merge may also give a `note:` line for the same PR, from the conductor's note (below).
 The `stopped:` or `merge:` line is the review agent's account and the `note:` line is the conductor's, so the lead acts on the refusal once.
 `review-agent` removes the note when it starts a new agent, so the line goes
@@ -1722,6 +1726,7 @@ An HLD whose `grants:` holds a value `swarm.sh grants` refuses grants nothing.
 Otherwise `<who>` is `the user (<why>)`.
 `<why>` is `merge = human, and no HLD grants merge for it`, a `held by swarm.sh merge: <what>` hold recorded on that head on any story or epic, or a `held:` line for a `costs:` hold.
 Under `merge = agent` with `merge_protected = on`, a recorded protected-path hold is lifted, as `swarm.sh merge` lifts it; a hold on unreadable files or dropped base lines stays.
+A hold for a review the repo requires stays too.
 The `costs:` hold is read on the story, on every story whose `prs:` lists the PR, and on the open stories they depend on or are stacked on.
 It applies under an HLD's merge grant whatever `merge_costs` says, and under `merge = agent` unless `merge_costs = on`, as `swarm.sh merge` applies it.
 `--ready` reads no PR's files, so it misses a protected path that no `swarm.sh merge` has held yet.
@@ -1943,6 +1948,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 A PR `swarm.sh merge` held for a protected path is `merge: <slug> <PR URL> (held: changes <path>; exit: the user merges it)`.
 One held because its merge of the base dropped base lines is `merge: <slug> <PR URL> (held: dropped base lines: <n>, first <file>: <text>; exit: the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand)`.
 One whose check could not run is `merge: <slug> <PR URL> (held: dropped base lines unchecked: <why>; exit: the user checks the merge by hand and merges it, or runs swarm.sh merge again)`.
+One held for a review the repo requires is `merge: <slug> <PR URL> (held: the repo requires an approving review; exit: the user merges it)`.
 One with a review bot's thread still unresolved is `merge: <slug> <PR URL> (held: open review-bot thread: <path>:<line>: <first line>; exit: tell its builder to fix or answer each thread swarm.sh _review-threads <PR URL> lists, then resolve it with _review-threads --resolve)`, whatever else holds it.
 One whose threads could not be read just before it printed is `merge: <slug> <PR URL> (held: review-bot threads not read for <PR URL>: <why>; exit: read its review-bot threads with swarm.sh _review-threads <PR URL> and have each open one fixed or answered, then resolved)`.
 Every other exit but a KILL or a failure before the run starts prints one line too: `timeout:` at its timeout (exit 1), `replaced:` when a newer run stopped it (exit 143), and `wait-failed: exit <rc>` on an error, with that exit code ([§ The lead](reference-lead.md#the-lead)).

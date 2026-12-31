@@ -3,8 +3,8 @@ package main
 // merge_checks.go is merge's checks before its branch, each over its internal/merge Go: the release
 // freeze, the money hold, the pull-forward of a head an earlier run made, the head check, an --asked-file
 // run's check for the plugin's manifest, the story's files and the protected hold, the epic guard, the
-// dropped-lines hold, the grant, the costs check of --board, --lead and --asked-file, the notes,
-// port_unlisted and the draft check.
+// dropped-lines hold, the record of a required review's hold, the grant, the costs check of --board,
+// --lead and --asked-file, the notes, port_unlisted and the draft check.
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +35,9 @@ const mergeChecksAgent = "agent"
 
 // mergeChecksRepoKey is the story's repo: key, which names the repo its worktree is under.
 const mergeChecksRepoKey = "repo"
+
+// mergeChecksReviewHold is the field Run gives a refusal held for a review the repo requires.
+const mergeChecksReviewHold = "hold=" + merge.DirectHoldReview
 
 // moneyHold is the money hold (HoldLifted.Money). Under merge = agent it runs before the item lookup, and
 // the CostsNote step says its lifted line; under merge = human it runs after that step, so it says its own.
@@ -225,6 +229,16 @@ func (m *mergeRun) droppedHold(ctx context.Context, head string) (refusal, hold 
 		merge.ProtectedNote(m.protectedPR(head, true, "", false), m.protectedIO(), droppedBreaks.Replace(got.Record))
 	}
 	return merge.DroppedHoldEnd(got, m.target)
+}
+
+// refusal is Run's Record, the line of the refusal that ends the run. One held for a review the repo
+// requires, by the direct merge or the merge queue, is recorded on the item in review too, at the head
+// merge tried, as droppedHold records its own: status and wait --lead then give the PR to the user.
+func (m *mergeRun) refusal(command, target, outcome string, fields ...string) {
+	if slices.Contains(fields, mergeChecksReviewHold) {
+		merge.ProtectedNote(m.protectedPR(m.head, true, "", false), m.protectedIO(), merge.DirectReviewWhat)
+	}
+	m.record(command, target, outcome, fields...)
 }
 
 // grant is merge_grant then grant_protected (ProtectedHoldGrant), on the files story_files kept, a PR no

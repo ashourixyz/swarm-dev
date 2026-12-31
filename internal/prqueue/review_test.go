@@ -259,6 +259,24 @@ func reviewTestLines(lines []string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
+// If a row held for a required review were dropped as a plain one under merge = agent, or its line named
+// the hold as a path or gave another exit, the lead would not know the user must merge it: red here.
+func TestReviewRequiredHold(t *testing.T) {
+	const pr = "https://github.com/o/r/pull/"
+	items, err := ReviewItems(ReviewDeps{Merge: "agent", Waiting: func(string, bool) ([]string, error) {
+		return []string{"  awaiting your merge (review required): s1 " + pr + "1", "  awaiting your merge (costs money) (review required): s2 " + pr + "2",
+			"  awaiting your merge: s3 " + pr + "3"}, nil
+	}}, "", false)
+	if want := []string{"p merge: s1 " + pr + "1", "p merge: s2 " + pr + "2"}; err != nil || !slices.Equal(items, want) {
+		t.Errorf("ReviewItems = %q, %v, want %q", items, err, want)
+	}
+	line := "merge: s " + pr + "1 " + pr + "2"
+	got, err := MergeShown(ReviewTagHeld, line, pr+"1 the repo requires an approving review\n"+pr+"2 bin/x.sh", reviewTestDropped)
+	if want := line + " (held: changes bin/x.sh; the repo requires an approving review; exit: the user merges it)"; err != nil || got != want {
+		t.Errorf("MergeShown = %q, %v, want %q", got, err, want)
+	}
+}
+
 // TestReviewUnitsAgainstBash runs each units.tsv case through review.go and checks what it gives
 // against the bash's row in units.expected.tsv. If a rule drifts from its bash, its row goes red: a tag
 // read from the wrong row kind (items-human-each-tag), a plain item kept under merge = agent or a held

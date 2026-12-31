@@ -17,6 +17,7 @@ too, with every PR still waiting. A `kind: lead` story whose `after:` names its 
 (alone or in a list; an `after:` that does not name its own epic is ignored), so an epic with only
 such stories is still planned.
 Under `merge = agent`, or an agreed HLD that grants `merge`, a story's review agent merges the story's one PR, so `next` and `status` list that PR only when `swarm.sh merge` holds it for you: a protected path, dropped base lines, `costs: money`, or a merge since its review that handed it back to you.
+A PR held for a review the repo requires is listed too.
 An active epic that had code stories planned (on the board, in its git history, or a board not in
 git, which has none to read), none of them open, counts as done in `next` and
 `status` while its `after:` stories wait, so an epic or story that `depends_on` it goes
@@ -384,6 +385,9 @@ and any gh error or answer it cannot read is a refusal. It merges with the repo'
 when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a head that moved
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
 When GitHub refuses the merge for a required review (gh's output says `REVIEW_REQUIRED` or gives its `--admin` hint, and the PR's `reviewDecision` reads `REVIEW_REQUIRED`), `merge` holds the PR for you with `held: <PR URL> (the repo requires an approving review); the user merges it` and `hold=review`, and never tries again with `--admin`.
+It records the hold on the item in review, as a protected-path hold is: `protected: <PR URL> <head> <time> the repo requires an approving review`.
+So `status` lists the PR as `awaiting your merge (review required)`, and `wait --lead` prints its `merge:` line once, under either `merge` setting ([reference-lead.md § The lead](reference-lead.md#the-lead)).
+`merge_protected` never lifts this hold, and a push makes the record stale until a `swarm.sh merge` holds the PR at its new head.
 
 **A merge the user asks for.** `swarm.sh merge --asked-file <file> [--head <sha>] <PR URL>` merges a PR the user named, and logs the words they asked with.
 The lead writes those words to `<file>` with its Write tool, and `-` reads them from stdin.

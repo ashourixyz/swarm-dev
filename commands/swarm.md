@@ -1135,6 +1135,7 @@ More rules for the lead:
   These are routine: restart a dead or stuck agent (as the restart rule above says), start review agents and conductors, nudge and resume agents, open finish and board PRs for stale story files, re-scope held stories, and throttle or restore load (build holds).
   Log each one as it happens, as a `lead-hand` line in the form above.
   Ask the user only for what is theirs: a merge `swarm.sh merge` holds for a protected path or dropped lines, a `kind: lead` story's **You:** steps, anything that spends money or touches credentials, and a change to their own settings files (`~/.claude/settings.json`, `~/.codex/config.toml`).
+  A merge held for a review the repo requires is theirs too.
 - A quiet board is not a reason to stop and ask.
   When no build, review or merge needs you, run `swarm.sh next` again.
   It names the epic to conduct, so start that conductor and log it with `swarm.sh intervene lead-hand no-conductor "<one line>"`.

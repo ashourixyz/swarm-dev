@@ -156,7 +156,7 @@ func (m *mergeRun) steps() merge.RunSteps {
 	f := m.c.frame
 	return merge.RunSteps{
 		Merge: f.setting(mergeKey), MergeAdmin: f.setting(mergeAdminKey), Asked: func() bool { return m.a.Asked != "" },
-		Record: m.record, ReleaseClaim: m.releaseClaim, FreeLock: m.freeLock,
+		Record: m.refusal, ReleaseClaim: m.releaseClaim, FreeLock: m.freeLock,
 		Parse: m.releaseFreeze, Start: m.start, MoneyHold: m.moneyHold, Item: m.itemStep,
 		ReleaseCheck: func(context.Context) string { return m.releaseCheck(false, m.head) },
 		CostsNote:    func(context.Context) { m.lifted.Note(m.target, m.holdOut()) },

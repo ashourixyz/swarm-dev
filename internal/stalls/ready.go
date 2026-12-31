@@ -16,6 +16,7 @@ import (
 	"unicode"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
@@ -93,8 +94,8 @@ func (b Board) Merger(slug string) string {
 }
 
 // unliftedHolds start the protected: entries merge_protected never lifts: a file list swarm.sh merge
-// could not read, and the dropped-lines hold (dropped_lines_what).
-var unliftedHolds = []string{"unreadable: ", "dropped base lines: ", "dropped base lines unchecked: "}
+// could not read, the dropped-lines hold (dropped_lines_what), and a review the repo requires.
+var unliftedHolds = []string{"unreadable: ", "dropped base lines: ", "dropped base lines unchecked: ", merge.DirectReviewWhat}
 
 // liftedHold reports whether merge_protected = on, under merge = agent, lifts a recorded hold on
 // what: swarm.sh merge merges a PR on any protected path then. A hold recorded under code names only

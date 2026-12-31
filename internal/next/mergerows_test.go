@@ -72,13 +72,14 @@ func TestMergeRowsBash(t *testing.T) {
 }
 
 // TestMergeRowsSelf checks the rows of an item whose PRs the swarm merges (merge = agent, or an HLD
-// that grants merge): a PR merge holds for the user (a protected path, dropped base lines) or one that
+// that grants merge): a PR merge holds for the user (a protected path, dropped base lines, a required review) or one that
 // costs money keeps its row and tag, and every other PR has none. With self false the same item lists
 // every PR, as merge_rows did. If MergeRows prints "awaiting your merge" for a PR the swarm merges, or
 // drops one the user must merge, this goes red.
 func TestMergeRowsSelf(t *testing.T) {
 	u := func(n string) string { return mergeRowsTestURL + n }
-	holds := u("2") + " bin/swarm.sh\n" + u("5") + " dropped base lines: 2, first a.sh: x\n" + u("6") + " dropped base lines unchecked: no base"
+	holds := u("2") + " bin/swarm.sh\n" + u("5") + " dropped base lines: 2, first a.sh: x\n" + u("6") + " dropped base lines unchecked: no base\n" +
+		u("8") + " the repo requires an approving review"
 	cases := []struct {
 		name, prs, holds, tag string
 		self                  bool
@@ -91,6 +92,9 @@ func TestMergeRowsSelf(t *testing.T) {
 		{"protected path, the swarm merges", u("2") + " " + u("3"), holds, "", true, []string{"  awaiting your merge (protected path): s " + u("2")}},
 		{"dropped base lines, the swarm merges", u("5") + " " + u("6") + " " + u("7"), holds, "", true,
 			[]string{"  awaiting your merge (dropped base lines): s " + u("5") + " " + u("6")}},
+		{"a required review, the swarm merges", u("8") + " " + u("2") + " " + u("7"), holds, "", true,
+			[]string{"  awaiting your merge (protected path): s " + u("2"), "  awaiting your merge (review required): s " + u("8")}},
+		{"a required review and costs money", u("8"), holds, mergeRowsTestCost, true, []string{"  awaiting your merge (costs money) (review required): s " + u("8")}},
 		{"held and costs money, the swarm merges", u("2") + " " + u("3"), holds, mergeRowsTestCost, true,
 			[]string{"  awaiting your merge (costs money) (protected path): s " + u("2"), "  awaiting your merge (costs money): s " + u("3")}},
 		{"held, merge = human", u("2") + " " + u("3"), holds, "", false,
