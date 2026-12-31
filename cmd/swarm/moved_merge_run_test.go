@@ -155,8 +155,8 @@ func TestMovedMergeRunReviewCarries(t *testing.T) {
 	}
 }
 
-// movedMergeRunFlaky is the test file the merge queue's run fails on.
-const movedMergeRunFlaky = "tests/flaky_test.sh"
+// movedMergeRunFlaky is the Go package the merge queue's run fails on.
+const movedMergeRunFlaky = "example.com/m/flaky"
 
 // movedMergeRunDropped has the queue drop the board-only PR 7 on movedMergeRunFlaky, and merge it when it is
 // enqueued again. A gh in front of the world's answers what a requeue reads: the jobs' logs and run 900.
@@ -176,7 +176,7 @@ esac
 	w.queue(movedMergeAfterQueued, strings.Replace(movedMergeAfterAbsent, `"nodes":[]`, `"nodes":[{"reason":"failed_checks","createdAt":"`+after+`"}]`, 1),
 		movedMergeAfterQueued, movedMergeAfterLanded)
 	w.checks(movedMergeAfterGroup, movedMergeAfterRun("test-shard (3)", "failure", 900))
-	w.put("log.5", "2026-12-09T06:24:14.9964726Z FAIL "+movedMergeRunFlaky+" 136s")
+	w.put("log.5", "2026-12-09T06:24:14.9964726Z FAIL\t"+movedMergeRunFlaky+"\t136.0s")
 	w.put("run-900", `{"event":"merge_group","head_branch":"gh-readonly-queue/main/pr-7-`+movedMergeAfterOid+`","head_sha":"`+movedMergeAfterGroup+`","path":".github/workflows/ci.yml"}`)
 	// CI ran no test on the head of a board-only PR.
 	w.checks(movedMergeAfterHead, strings.Replace(movedMergeAfterRun("test", "success", 1), "/job/5", "/job/6", 1))
