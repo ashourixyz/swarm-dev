@@ -76,8 +76,7 @@ func Rounds(st iface.Store, events, slug string) (round, started int) {
 			kept = 0
 		case cmd == roundsStory && ok && kept == 0:
 			n, at = 0, 0
-		case (cmd == roundsTell || cmd == roundsTellFind) && (o == roundsOK || strings.Contains(o, roundsHerdrSent)),
-			cmd == roundsEscalate && roundsStepUp.MatchString(o),
+		case roundsTold(cmd, o),
 			cmd == roundsRecheck && strings.Contains(o, roundsFullDue) && at == n+1:
 			n++
 		case (cmd == roundsAgent || cmd == roundsAgentNext) && ok:
@@ -85,6 +84,14 @@ func Rounds(st iface.Store, events, slug string) (round, started int) {
 		}
 	}
 	return n + 1, at
+}
+
+// roundsTold reports whether an events.tsv line, its command cmd and its outcome o without the key=value
+// tail, gave findings to a story's builder: an ok tell or findings tell, one herdr sent the brief to, or
+// a findings step-up, whose new builder has them in its handover brief.
+func roundsTold(cmd, o string) bool {
+	return (cmd == roundsTell || cmd == roundsTellFind) && (o == roundsOK || strings.Contains(o, roundsHerdrSent)) ||
+		cmd == roundsEscalate && roundsStepUp.MatchString(o)
 }
 
 // roundsCol is row's column i, "" past its end, as awk's $(i+1) is.

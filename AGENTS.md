@@ -105,7 +105,8 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - When you go through questions with the user, ask one at a time, in plain words, each with your recommendation.
 - State a risk once, then leave the decision to the user.
 - Tell the user what waits on them without being asked: each PR, approval or answer, with its link and how long it has waited. Say so when nothing does.
-- Never call a PR ready or passed while a check is not green on its head, a review thread is open or a fix is under way: read all three first, since the user may merge on your word.
+- Never call a PR ready or passed until `swarm.sh ready <PR URL>` prints `ready:` for it, since the user may merge on your word.
+  When it prints `not ready:`, tell the user each reason it gives ([Is a PR ready](docs/reference-merging.md#is-a-pr-ready)).
 - After a long stretch on one thing, run `swarm.sh status` before you go on, and check that `swarm.sh wait --lead` still runs while agents work.
 - When a decision made with you changes a design or an epic being co-written, pass it to the co-author with `swarm.sh tell`, and tell the user once it is delivered.
 - One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same part, or a part and a longer one that starts with its words (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
@@ -188,6 +189,7 @@ The chain:
 Watching:
 
 - `swarm.sh status [--all]`: agents that need a look and what waits on the user.
+- `swarm.sh ready <PR URL>...`: whether each PR may be called ready, with every reason one is not; exit 0 only when all are ([Is a PR ready](docs/reference-merging.md#is-a-pr-ready)).
 - `swarm.sh stalls`: every stall `next`'s 30-second limit can cut, one line each with its age and exit; read-only.
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
 - `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).

@@ -1113,7 +1113,8 @@ The builder's brief and the review agent's brief are then as under `codex = off`
 
 **Review bots' threads.** Whatever the codex setting, a review pass waits while a review bot's inline thread on the PR is unresolved.
 A bot is a GitHub bot account, a login ending `[bot]`, or a login the `bot_logins` setting names.
-A thread a person opened never holds anything, and a repo with no review bot has no bot thread, so nothing there waits.
+A thread a person opened holds no pass and no merge, and a repo with no review bot has no bot thread, so nothing there waits.
+`swarm.sh ready` does name a person's open thread, before the lead calls the PR ready ([reference-merging.md § Is a PR ready](reference-merging.md#is-a-pr-ready)).
 The review agent's last gate ends with `swarm.sh _review-threads <PR URL>`, which reads the PR's review threads through GraphQL and prints one line for each open bot thread: `open review-bot thread: <path>:<line>: <first line> (<bot>, thread <id>)`.
 It exits 0 with `no open review-bot thread on <PR URL>` when none is open, 1 when one is, and 3 when GitHub could not be read, which is no answer.
 Each open thread is a finding from ci, fixed or declined as any finding, and the round passes only once none is open.

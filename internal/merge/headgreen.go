@@ -62,18 +62,39 @@ type HeadGreenCall struct {
 // network, and `the head <h7> is not green: <lines joined by '; '>` for any other read that is not
 // green.
 func HeadGreen(c HeadGreenCall) string {
-	why, code := c.headGreenRead()
+	v := HeadGreenRead(c)
 	h7 := cutRunes(c.Head, shortSHA)
 	switch {
-	case code == NetFailed:
-		return "cannot tell whether the head " + h7 + " is green: " + why + "; run swarm.sh merge again"
-	case code != 0:
-		return "the head " + h7 + " is not green: " + strings.ReplaceAll(why, "\n", "; ")
+	case v.code == NetFailed:
+		return "cannot tell whether the head " + h7 + " is green: " + v.Why + "; run swarm.sh merge again"
+	case v.code != 0:
+		return "the head " + h7 + " is not green: " + v.Why
+	}
+	return ""
+}
+
+// HeadGreenVerdict is one read's answer: Why is "" for a green head, else the red and waiting checks on
+// one line, or with Unread the error that left the read with no verdict.
+type HeadGreenVerdict struct {
+	Why    string
+	Unread bool
+	code   int
+}
+
+// HeadGreenRead is HeadGreen's read, which swarm.sh ready takes too, as it words a read that failed apart
+// from a check that is not green. A green head's note goes to Gate.Stdout, as HeadGreen says.
+func HeadGreenRead(c HeadGreenCall) HeadGreenVerdict {
+	why, code := c.headGreenRead()
+	if code != 0 {
+		if code != NetFailed {
+			why = strings.ReplaceAll(why, "\n", "; ")
+		}
+		return HeadGreenVerdict{Why: why, Unread: code != headRed && code != headWaiting, code: code}
 	}
 	if _, note, ok := strings.Cut(why, "\n"); ok {
 		printLine(c.Gate, note)
 	}
-	return ""
+	return HeadGreenVerdict{}
 }
 
 // headGreenRead is head_green: the GraphQL poll's verdict when it stands, else ci_green's. It gives

@@ -1,0 +1,1 @@
+writes nothing but what its reads keep, as merge's do (.swarm/gh-etag, the rate backoff and the workflow-file cache): it reads gh, the board, events.tsv and the review files
