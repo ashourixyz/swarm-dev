@@ -58,7 +58,11 @@ finding to fix this round, whatever else the round finds, and the builder is tol
 commit of its own. Once a later round's run no longer prints it, it is logged
 `log-finding --reviewer conductor --round <n> dropped-lines <PR URL> "<first line>"`. When the
 builder answers in the PR that the drop is meant, the agent may accept that as a decline. Its reply
-on the pass then names the drop and the answer, so whoever merges sees it. An exit 2 (it could not
+on the pass then names the drop and the answer, so whoever merges sees it.
+An exit 2 whose line starts `stacked parent open: ` is a wait: the PR merged in the branch of a PR it is stacked on, and that PR is still open.
+The agent runs the check no second time and nudges no builder.
+It stops with no pass, its review file holding `head:` and `stopped: held: <slug> waits for <parents> to merge`, and the conductor acts on that stop note as on a held stacked story's, below.
+Any other exit 2 (it could not
 check) is run once more, since a GitHub or fetch error can clear. On a second, the agent nudges the
 builder with the line and stops with no pass: its review file holds `head:`,
 `dropped-lines unchecked: <the line>` and a `stopped:` line, and the stop note goes to the conductor.
@@ -161,7 +165,8 @@ Waiting for the new head), so after `base merged:` the agent leaves it running u
 `held:` refusal leaves the PR for you.
 The round passed, so the agent writes no stop note: it sends its conductor `review-<slug> passed on <sha>: <the held: line>`, and the conductor closes the builder.
 A stacked story that `review` holds until its parents merge
-(`held: <slug> waits for <p> to merge`, printed after `swarm: `) sends that line as its stop note. The conductor then nudges
+(`held: <slug> waits for <p> to merge`, printed after `swarm: `) sends that line as its stop note.
+So does one whose dropped-lines check waits for an open parent, above. The conductor then nudges
 no builder and starts no review agent. Once <p> merges, its Stacked rule has the builder merge it
 in, and the new head gets a review agent.
 It replies with the file and what the last command printed. A round whose findings the builder

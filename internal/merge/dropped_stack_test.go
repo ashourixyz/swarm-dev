@@ -153,7 +153,8 @@ func TestDroppedStackSquashDiffers(t *testing.T) {
 }
 
 // If any of these reasons let the merge pass, or the stop named another reason, its case would
-// differ. Each stop names the second parent and what gh lists for it.
+// differ. Each stop names the second parent and what gh lists for it. Only the stop of a stacked PR
+// still open starts "stacked parent open: ", so on any other stop that start goes red.
 func TestDroppedStackStops(t *testing.T) {
 	sh := droppedStackBuild(t, "", false)
 	body := droppedStackQuote(droppedStackBody)
@@ -165,8 +166,6 @@ func TestDroppedStackStops(t *testing.T) {
 		host *droppedStackGh
 		want string
 	}{
-		{"the stacked PR is open", sh.gh(body, "", "[]"),
-			"of the PRs it is stacked on, " + droppedStackParentURL + " has not merged (gh says open)"},
 		{"its squash is not on main", sh.gh(body, notOn, "[]"),
 			"of the PRs it is stacked on, " + droppedStackParentURL + "'s squash " + droppedSeven(notOn) + " is not on main"},
 		{"the body names no stacked PR", sh.gh(`null`, sh.sq, "[]"),
@@ -176,8 +175,17 @@ func TestDroppedStackStops(t *testing.T) {
 			t.Errorf("%s: got\n%s\nwant\n%s", tc.name, got, head+tc.want+"\nexit 2")
 		}
 	}
+	openWhy := "of the PRs it is stacked on, " + droppedStackParentURL + " has not merged (gh says open)"
+	if got, want := sh.check(t, sh.gh(body, "", "[]"), "--pr", droppedStackPR), "stacked parent open: "+head+openWhy+"\nexit 2"; got != want {
+		t.Errorf("the stacked PR is open: got\n%s\nwant\n%s", got, want)
+	}
 	noState := sh.gh(body, sh.sq, "[]")
 	noState.answers["pr view "+droppedStackParentURL+" --json state,mergeCommit"] = droppedStackOut(`{}`)
+	closed := sh.gh(body, sh.sq, "[]")
+	closed.answers["pr view "+droppedStackParentURL+" --json state,mergeCommit"] = droppedStackOut(`{"state":"CLOSED","mergeCommit":null}`)
+	const second = "https://github.com/o/r/pull/5" // a second stacked PR, merged off main while the first is open
+	mixed := sh.gh(droppedStackQuote("Merge after "+droppedStackParentURL+" "+second), "", "[]")
+	mixed.answers["pr view "+second+" --json state,mergeCommit"] = droppedStackOut(`{"state":"MERGED","mergeCommit":{"oid":"` + notOn + `"}}`)
 	odd := "https://github.com/o$(x)/r/pull/6"
 	oddHost := sh.gh(droppedStackQuote("Merge after "+odd), sh.sq, "[]")
 	for _, tc := range []struct {
@@ -186,6 +194,10 @@ func TestDroppedStackStops(t *testing.T) {
 		want string
 	}{
 		{"gh gives the stacked PR no state", noState, "of the PRs it is stacked on, gh gives no state for " + droppedStackParentURL},
+		{"the stacked PR is closed unmerged", closed,
+			"of the PRs it is stacked on, " + droppedStackParentURL + " has not merged (gh says closed)"},
+		{"one stacked PR is open and one has merged", mixed,
+			openWhy + "; " + second + "'s squash " + droppedSeven(notOn) + " is not on main"},
 		{"a stacked PR's URL outside the --pr pattern", oddHost, "of the PRs it is stacked on, " + odd + " is not a PR URL the check reads"},
 	} {
 		if got := sh.check(t, tc.host, "--pr", droppedStackPR); got != head+tc.want+"\nexit 2" {
@@ -204,6 +216,29 @@ func TestDroppedStackStops(t *testing.T) {
 		droppedStackPR + " --json body\nexit 2"
 	if got := sh.check(t, broken, "--pr", droppedStackPR); got != want {
 		t.Errorf("gh failing: got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// If merge's dropped hold took the stop of a stacked PR still open as a pass, a PR nobody could check
+// would merge: the hold keeps it unchecked, with the check's own line as its why.
+func TestDroppedStackOpenHolds(t *testing.T) {
+	sh := droppedStackBuild(t, "", false)
+	host := sh.gh(droppedStackQuote(droppedStackBody), "", "[]")
+	head := strings.Repeat("a", 40)
+	pr := DroppedHoldPR{Repo: "o/r", N: "7", Head: head, Base: "main", URL: droppedStackPR, Wait: "60", Story: "s"}
+	got := DroppedHold(pr, DroppedHoldReads{
+		Commits: func() (string, int) { return head + " 2\n", 0 },
+		Check: func([]string) DroppedHoldRun {
+			res, err := Dropped(DroppedDeps{Repo: git.Repo{}, Host: host, Parents: droppedStackParents},
+				[]string{sh.r.dir, "main", "kid", "--pr", droppedStackPR})
+			if err != nil {
+				t.Fatalf("Dropped: %v", err)
+			}
+			return DroppedHoldRun{Stdout: strings.Join(res.Lines, "\n") + "\n", Exit: res.Code}
+		},
+	})
+	if want := "stacked parent open: merge " + droppedSeven(sh.own) + " is unchecked: "; got.Kind != DroppedHoldUnchecked || !strings.HasPrefix(got.Text, want) {
+		t.Errorf("got kind %d, text %q; want kind %d (unchecked), a text that starts %q", got.Kind, got.Text, DroppedHoldUnchecked, want)
 	}
 }
 

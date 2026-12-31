@@ -64,7 +64,12 @@ round's run no longer prints it, log it as below:
 When the builder declines it, saying in the PR that the drop is meant, and you accept that, log it
 declined as below, and name the drop and the builder's answer in your reply on the pass, so whoever
 merges sees it first.
-Exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has
+Exit 2 with a line that starts `stacked parent open: `: the PR merged in the branch of a PR it is
+stacked on, which that line says has not merged, and the merge cannot be checked until it does. That
+is a wait, not a failure: do not run it again, and nudge no builder. Stop as above:
+/proj/p r/.swarm/reviews/s1.md holds `head: <the round's head>`, then `stopped: held: <slug> waits for <parents> to merge`,
+<parents> the URL of each PR that line says has not merged.
+Any other exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has
 not updated yet, can clear on a second run. A second exit 2 means the round cannot pass. Nudge the
 builder with its last line as the green step says, without waiting on the builder, then stop as above:
 /proj/p r/.swarm/reviews/s1.md holds `head: <the round's head>`, then `dropped-lines unchecked: <its last line>`, then

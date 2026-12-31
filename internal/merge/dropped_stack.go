@@ -9,7 +9,8 @@ package merge
 // merge is then checked against the squashes that stand for it, as a merge of a parent's branch that
 // gh lists is checked against that PR's squash, and each later merge counts the pair as a twin, as it
 // counts a --merged pair (twinsOf). Otherwise the check stops, naming the second parent,
-// the PRs gh lists for it and why none of the stacked PRs stands for it. gh is read only on this
+// the PRs gh lists for it and why none of the stacked PRs stands for it. While every stacked PR is
+// still open the stop starts with droppedStackWait: a wait for them to merge. gh is read only on this
 // path, each read within droppedStackGhBound and never tried again: a read that fails leaves the stop.
 
 import (
@@ -18,6 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,8 +28,13 @@ import (
 const (
 	droppedStackGhBound = 60 * time.Second      // the longest one gh read may run, as merge's BASE_MOVED_WAIT bounds its own
 	droppedStackMerged  = "MERGED"              // gh pr view's state for a merged PR
+	droppedStackOpen    = "OPEN"                // gh pr view's state for an open PR
 	droppedStackPage    = "?per_page=100"       // the one page of commits/<sha>/pulls read, as merged_parent reads it
 	droppedStackGitHub  = "https://github.com/" // what the URL of a PR gh lists starts with
+
+	// droppedStackWait starts the stop when every stacked PR is still open: it clears once they merge. The
+	// review brief's dropped-lines rule (internal/brief) names it, and waits on it.
+	droppedStackWait = "stacked parent open: "
 )
 
 // droppedPRURL is a GitHub PR URL, its owner/repo the first group. The names allow only what bash's
@@ -69,11 +76,13 @@ type droppedStackParent struct {
 	url    string
 	squash string // its merge commit, which is on the base; empty where it has none there
 	why    string // with no squash, why not, as the stop names it
+	open   bool   // gh says it is still open
 }
 
 // sides gives the sides of orphan o's merge, checked against the squashes that stand for it
 // (standing), or stops naming its second parent, what gh lists for it (listed) and why no stacked PR
-// stands for it. Without --pr it gives o itself, the stop sides gave, and reads nothing.
+// stands for it, after droppedStackWait when every stacked PR is still open. Without --pr it gives o
+// itself, the stop sides gave, and reads nothing.
 func (s *droppedStack) sides(o *droppedOrphan) (droppedSides, error) {
 	if s.pr == "" {
 		return droppedSides{}, o
@@ -94,8 +103,12 @@ func (s *droppedStack) sides(o *droppedOrphan) (droppedSides, error) {
 		s.found[o.parents[1]] = append(s.found[o.parents[1]], squashes...) // a repeat only repeats a twin, and twice takes the most
 		return s.git.stacked(o.merge, s.base, o.parents, squashes)
 	}
-	return droppedSides{}, droppedStopf("merge %s is unchecked: neither parent is on %s, and %s; %s",
-		droppedShort(o.merge), s.base, s.listed(o.parents[1]), why)
+	wait := ""
+	if len(s.parents) > 0 && !slices.ContainsFunc(s.parents, func(p droppedStackParent) bool { return !p.open }) {
+		wait = droppedStackWait
+	}
+	return droppedSides{}, droppedStopf("%smerge %s is unchecked: neither parent is on %s, and %s; %s",
+		wait, droppedShort(o.merge), s.base, s.listed(o.parents[1]), why)
 }
 
 // readParents reads, once, the PRs the body of --pr's PR names after Merge after, each with its squash
@@ -128,7 +141,7 @@ func (s *droppedStack) readParents() {
 }
 
 // parent reads one stacked PR from gh: its merge commit where it has merged and that commit is on the
-// base, else why not.
+// base, else why not, and whether it is still open.
 func (s *droppedStack) parent(url string) droppedStackParent {
 	p := droppedStackParent{url: url}
 	if !droppedPRURL.MatchString(url) { // Parents' own pattern allows more, so gh gets only what --pr may be
@@ -154,6 +167,7 @@ func (s *droppedStack) parent(url string) droppedStackParent {
 	case view.State == "":
 		p.why = "gh gives no state for " + url
 	case view.State != droppedStackMerged:
+		p.open = view.State == droppedStackOpen
 		p.why = url + " has not merged (gh says " + strings.ToLower(view.State) + ")"
 	case view.MergeCommit == nil || !droppedStackSHA.MatchString(view.MergeCommit.OID):
 		p.why = url + " has merged, but gh names no merge commit for it"
