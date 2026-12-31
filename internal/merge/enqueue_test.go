@@ -338,6 +338,20 @@ func TestQueueEnqueueAsBashRunsIt(t *testing.T) {
 	}
 }
 
+// A PR queued held for a required review: merge refuses it with the direct branch's held: line and hold
+// kind, and records no merge. If its exit fell to the unconfirmed refusal, or lost the hold, or was
+// taken for a merge, this goes red.
+func TestQueueEnqueueHoldsForARequiredReview(t *testing.T) {
+	f := &queueEnqueueFake{looks: []string{"on 600", "on 590"}, takes: []string{""}, queued: []queueEnqueueAnswer{{rc: queuedReview,
+		out: "#7 waits on an approving review the repo requires (GitHub reads it REVIEW_REQUIRED)\nauto-merge is off"}}}
+	got := f.run(t)
+	want := "REFUSED: held: https://github.com/o/r/pull/7 (the repo requires an approving review); the user merges it\n" +
+		"exit 1\nhold=review\n--- calls\n"
+	if !strings.Contains(got, want) || strings.Contains(got, "\nrecord ") {
+		t.Errorf("QueueEnqueue did\n%s\nwant %q in it, and no record", got, want)
+	}
+}
+
 // queue_rc's four cases, each want as bash's queue_rc printed it: a
 // printed merge stands over a signal's status, with its commit or none, and nothing else does.
 func TestQueueRCAsQueueRcGivesIt(t *testing.T) {

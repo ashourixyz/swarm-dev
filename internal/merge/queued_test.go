@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -504,6 +505,8 @@ func TestQueuedWaitsWithAnEntryOrWhileAutoMergeMayYetEnqueue(t *testing.T) {
 	}{
 		{"an entry, DIRTY", []recorded{queueRead(inQueue), queueRead(inQueue)}},
 		{"auto-merge, BLOCKED past entryWait", slices.Repeat([]recorded{queueRead(autoOutOfQueue("BLOCKED"))}, 7)},
+		{"auto-merge, BLOCKED and APPROVED", slices.Repeat([]recorded{queueRead(autoOutOfQueue("BLOCKED") + `, "reviewDecision": "APPROVED"`)}, 7)},
+		{"in the queue, REVIEW_REQUIRED", slices.Repeat([]recorded{queueRead(autoQueued + queuedReviewRequired)}, 2)},
 		{"auto-merge, CLEAN under entryWait", slices.Repeat([]recorded{queueRead(autoOutOfQueue("CLEAN"))}, 5)},
 		{"auto-merge, BLOCKED past entryWait, then CLEAN under it", append(slices.Repeat([]recorded{queueRead(autoOutOfQueue("BLOCKED"))}, 7),
 			slices.Repeat([]recorded{queueRead(autoOutOfQueue("CLEAN"))}, 5)...)},
@@ -534,6 +537,31 @@ func TestQueuedConflictWithAutoMergeStillOnIsAnError(t *testing.T) {
 	got := runQueuedAt(host)
 	checkQueued(t, host, got, printed{ciError, "error #12 conflicts with main (GitHub reads it DIRTY), and the merge queue never takes a PR " +
 		"that conflicts\ndisablePullRequestAutoMerge failed (gh api graphql -f id=PR_1 -f " + autoOff + ": HTTP 502: Bad Gateway): " + byHand + "\n", ""}, "read", "autoOff")
+}
+
+// queuedReviewRequired is the member of a read of a PR that lacks a review the repo requires.
+const queuedReviewRequired = `, "reviewDecision": "REVIEW_REQUIRED"`
+
+// Auto-merge on, no queue entry, and a required review missing: the first read ends the wait with
+// auto-merge off. If queued waited on it as auto-merge waiting for checks, the run would end on the
+// test's TERM: this goes red.
+func TestQueuedHoldsAPRThatWaitsOnARequiredReview(t *testing.T) {
+	host := &seqHost{t: t, answers: append([]recorded{queueRead(autoOutOfQueue("BLOCKED") + queuedReviewRequired)}, stopSteps...)}
+	got := runQueuedAt(host)
+	checkQueued(t, host, got, printed{queuedReview, "#12 waits on an approving review the repo requires (GitHub reads it REVIEW_REQUIRED)\n" +
+		"auto-merge is off\n", ""}, "read", "autoOff")
+	if !strings.Contains(queueQuery, " reviewDecision ") {
+		t.Error("queued's read asks GitHub for no reviewDecision")
+	}
+}
+
+// The review hold when auto-merge will not turn off: a later push could merge once the review comes, so
+// it is an error with what is left by hand. If the hold went out whatever the stop did, this goes red.
+func TestQueuedReviewWithAutoMergeStillOnIsAnError(t *testing.T) {
+	host := &seqHost{t: t, answers: []recorded{queueRead(autoOutOfQueue("BLOCKED") + queuedReviewRequired), mutation(autoOff, failed(1, "HTTP 502: Bad Gateway\n"))}}
+	got := runQueuedAt(host)
+	checkQueued(t, host, got, printed{ciError, "error #12 waits on an approving review the repo requires (GitHub reads it REVIEW_REQUIRED)\n" +
+		"disablePullRequestAutoMerge failed (gh api graphql -f id=PR_1 -f " + autoOff + ": HTTP 502: Bad Gateway): " + byHand + "\n", ""}, "read", "autoOff")
 }
 
 // The reads of the removal-reason tests: PR_1 in the queue in merge group queuedGroup, then out of it

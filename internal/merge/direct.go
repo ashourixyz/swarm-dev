@@ -16,7 +16,8 @@ import (
 // directReads is MERGE_READS: how many times the PR is read back after gh pr merge.
 const directReads = 5
 
-// DirectHoldReview is the hold kind of a merge GitHub refused only for a required review.
+// DirectHoldReview is the hold kind of a merge GitHub refused only for a required review, or of a PR
+// whose auto-merge waited on one.
 const DirectHoldReview = "review"
 
 // DirectReviewWhat is the what a merge held for DirectHoldReview records on the item in review
@@ -179,7 +180,7 @@ func directCall(d Deps, a DirectArgs, head string) DirectResult {
 	}
 	if !directRan(r.Exit, r.Signal, r.NoStart, r.CutShort) && state != directUnreadable {
 		if directReview(d, a, why) {
-			return DirectResult{Why: "held: " + a.URL + " (" + DirectReviewWhat + "); the user merges it", Hold: DirectHoldReview}
+			return DirectResult{Why: directReviewHeld(a.URL), Hold: DirectHoldReview}
 		}
 		return DirectResult{Why: "gh pr merge failed: " + directLast(why)}
 	}
@@ -266,6 +267,12 @@ func directReview(d Deps, a DirectArgs, why string) bool {
 	}
 	r := d.Host.Run(cigateContext(d), "pr", "view", a.PR, "--repo", a.Repo, "--json", "reviewDecision", "-q", ".reviewDecision")
 	return originSubst(string(r.Stdout)) == directReviewRequired
+}
+
+// directReviewHeld is the refusal of the PR at url that waits on a review the repo requires, which goes
+// with DirectHoldReview; the queue branch gives it too.
+func directReviewHeld(url string) string {
+	return "held: " + url + " (the repo requires an approving review); the user merges it"
 }
 
 // directRan reports whether gh started, ran to its end and exited 0.

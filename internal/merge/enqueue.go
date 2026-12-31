@@ -59,7 +59,7 @@ var errQueueEnqueueRequeueCut = errors.New("requeue ran past its time")
 // QueueEnqueueIn is merge_pr's locals the queue branch reads.
 type QueueEnqueueIn struct {
 	Repo, N, Head, Base string // the PR: <owner/repo>, its number, the head checked, its base
-	URL                 string // the PR's URL, which --release's run-again command names
+	URL                 string // the PR's URL, which --release's run-again command and the review hold name
 	Target              string // MERGE_TARGET, which the queued: line and each events.tsv line name
 	Only                string // the route: "" for a story PR, else --board, --release or --lead
 	Upgrade             bool   // merge --release --upgrade
@@ -340,6 +340,10 @@ func (q *queueEnqueueRun) exit(rc int, why string, ran bool, err string, requeue
 			why += "; " + PullFirst
 		}
 		q.refuse(why)
+		return
+	case queuedReview:
+		q.out.Hold = DirectHoldReview
+		q.refuse(directReviewHeld(q.in.URL))
 		return
 	case queuedNever:
 		if !ran {
