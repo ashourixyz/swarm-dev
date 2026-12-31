@@ -230,7 +230,7 @@ var throughSignalCases = []throughSignalCase{
 // with Go's dump, and this goes red.
 func TestThroughWithNoSignalLeft(t *testing.T) {
 	t.Setenv(throughEnvNone, "1")
-	child, log, _ := throughStartChild(t, "run", "")
+	child, log, _ := throughStartChild(t, "trap", "") // ends on its first TERM: Linux can send it more than one
 	if err := child.Process.Signal(syscall.SIGQUIT); err != nil {
 		t.Fatal(err)
 	}
@@ -277,8 +277,9 @@ func TestThroughKilledCallerEndsGh(t *testing.T) {
 }
 
 // throughWaitTerm waits for the stub to log the TERM it is sent once its caller has ended without it.
-// A trap or run stub writes nothing after that line, so the test's folder can then go: a write while
-// the folder is being removed fails the test's cleanup.
+// The stub must be a trap one: it exits on its first TERM and writes nothing after that line, however
+// many more it is sent, so the test's folder can then go. A run stub goes on and logs each TERM, and a
+// write while the folder is being removed fails the test's cleanup.
 func throughWaitTerm(t *testing.T, log string) {
 	t.Helper()
 	want := []string{throughIgnored, throughReady, "got TERM"}
