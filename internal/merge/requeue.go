@@ -9,10 +9,10 @@ package merge
 // run of the PR into base. GitHub names its branch gh-readonly-queue/<base>/pr-<n>-<the base's commit>,
 // so the branch alone cannot tell this enqueue's group from an earlier one.
 //
-// It says yes only when every red check on the merge group's commit is a test job, each failing file
-// those jobs name is one the PR's diff leaves alone, and each passed on the PR's own head. A red job
-// that names no failing test passes only as a roll-up: a job its workflow says needs one of the red
-// jobs that does, such as CI's `test`, which is red when a `test-shard` is.
+// It says yes only when every red check on the merge group's commit is a test job, each failing Go
+// package those jobs name is one the PR's diff leaves alone, and each passed on the PR's own head. A red
+// job that names no failing test passes only as a roll-up: a job its workflow says needs one of the red
+// jobs that does, such as CI's `go-checks`, which is red when a `go-checks-shard` is.
 //
 // A board-only PR, whose every file is on <board paths> (merge.sh's board_paths, one a line) and none
 // a README.md, as behind judges the board's files, touches no test. CI's board-only gate runs no test
@@ -61,9 +61,6 @@ var (
 	// The colour codes a log holds, and the timestamp GitHub puts first on each line.
 	requeueColour = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
 	requeueStamp  = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z `)
-	// scripts/test.sh's line for a test file that failed or ran out of time, and for one that passed.
-	requeueShFail = regexp.MustCompile(`^(?:FAIL (\S+_test\.sh) [0-9]+s|TIMEOUT (\S+_test\.sh) after [0-9]+s)$`)
-	requeueShOK   = regexp.MustCompile(`^ok   (\S+_test\.sh) [0-9]+s$`)
 	// go test's line for a package whose tests failed, for one that did not build or set up, and for
 	// one that passed.
 	requeueGoFail   = regexp.MustCompile(`^FAIL\t(\S+)\t[0-9.]+s$`)
@@ -75,11 +72,10 @@ var (
 	requeueModule = regexp.MustCompile(`(?m)^module[ \t]+(\S+)[ \t]*$`)
 )
 
-// requeueTest is one failing test a red job names: a test file scripts/test.sh ran, or a Go package.
-// families are the check names, matrix values off, of the jobs that named it.
+// requeueTest is one failing test a red job names: a Go package. families are the check names, matrix
+// values off, of the jobs that named it.
 type requeueTest struct {
-	name     string // the file's path, or the package's import path
-	goPkg    bool
+	name     string // the package's import path
 	families []string
 }
 
@@ -264,7 +260,7 @@ func (w *requeueWait) redJobs(ctx context.Context, sha string) ([]requeueRed, st
 func (w *requeueWait) add(t requeueTest, family string) {
 	have, ok := w.tests[t.name]
 	if !ok {
-		have = &requeueTest{name: t.name, goPkg: t.goPkg}
+		have = &requeueTest{name: t.name}
 		w.tests[t.name] = have
 		w.order = append(w.order, t.name)
 	}
@@ -334,31 +330,26 @@ func (w *requeueWait) files(ctx context.Context) ([]string, string, error) {
 	return files, "", nil
 }
 
-// untouched is why it is no flake when one of the PR's files touches a failing test: the file itself,
-// or a file in the folder of a Go package. It reads go.mod at the head for the module's path.
+// untouched is why it is no flake when one of the PR's files is in a failing Go package's folder. It
+// reads go.mod at the head for the module's path.
 func (w *requeueWait) untouched(ctx context.Context, files []string) (string, error) {
 	var err error
 	module := ""
 	for _, name := range w.order {
-		t := w.tests[name]
-		where := t.name
-		if t.goPkg {
+		if module == "" {
+			if module, err = w.module(ctx); err != nil {
+				return "", err
+			}
 			if module == "" {
-				if module, err = w.module(ctx); err != nil {
-					return "", err
-				}
-				if module == "" {
-					return fmt.Sprintf("go.mod at %s names no module, so %s cannot be placed", cutRunes(w.head, shortSHA), t.name), nil
-				}
+				return fmt.Sprintf("go.mod at %s names no module, so %s cannot be placed", cutRunes(w.head, shortSHA), name), nil
 			}
-			dir, ok := requeueDir(module, t.name)
-			if !ok {
-				return fmt.Sprintf("%s is not a package of %s", t.name, module), nil
-			}
-			where = dir
 		}
-		if slices.ContainsFunc(files, func(f string) bool { return requeueTouches(f, where, t.goPkg) }) {
-			return fmt.Sprintf("#%s changes %s, which failed", w.n, where), nil
+		dir, ok := requeueDir(module, name)
+		if !ok {
+			return fmt.Sprintf("%s is not a package of %s", name, module), nil
+		}
+		if slices.ContainsFunc(files, func(f string) bool { return requeueTouches(f, dir) }) {
+			return fmt.Sprintf("#%s changes %s, which failed", w.n, dir), nil
 		}
 	}
 	return "", nil
@@ -386,13 +377,10 @@ func requeueDir(module, pkg string) (string, bool) {
 	return dir, ok
 }
 
-// requeueTouches reports whether a change to file touches where: the test file itself, or for a Go
-// package, any file under its folder (the root package's folder holds them all).
-func requeueTouches(file, where string, goPkg bool) bool {
-	if !goPkg {
-		return file == where
-	}
-	return where == "" || strings.HasPrefix(file, where+"/")
+// requeueTouches reports whether file is under dir, a Go package's folder (the root package's, "", holds
+// them all).
+func requeueTouches(file, dir string) bool {
+	return dir == "" || strings.HasPrefix(file, dir+"/")
 }
 
 // passedOnHead is why it is no flake when a failing test did not pass on the PR's head: no green job
@@ -428,7 +416,7 @@ func (w *requeueWait) passed(ctx context.Context, runs []*Object, t *requeueTest
 			if err != nil {
 				return false, err
 			}
-			if slices.Contains(requeuePassed(log, t.goPkg), t.name) {
+			if slices.Contains(requeuePassed(log), t.name) {
 				return true, nil
 			}
 		}
@@ -496,32 +484,26 @@ func requeueFailed(log string) ([]requeueTest, bool) {
 		if requeueGoBroken.MatchString(l) {
 			return nil, true
 		}
-		if m := requeueShFail.FindStringSubmatch(l); m != nil {
-			tests = append(tests, requeueTest{name: m[1] + m[2]}) // one of the two is empty
-		} else if m := requeueGoFail.FindStringSubmatch(l); m != nil {
-			tests = append(tests, requeueTest{name: m[1], goPkg: true})
+		if m := requeueGoFail.FindStringSubmatch(l); m != nil {
+			tests = append(tests, requeueTest{name: m[1]})
 		}
 	}
 	return tests, false
 }
 
-// requeuePassed is the test files, or with goPkg the Go packages, a job's log says passed.
-func requeuePassed(log string, goPkg bool) []string {
-	ok := requeueShOK
-	if goPkg {
-		ok = requeueGoOK
-	}
+// requeuePassed is the Go packages a job's log says passed.
+func requeuePassed(log string) []string {
 	var names []string
 	for _, l := range strings.Split(log, "\n") {
-		if m := ok.FindStringSubmatch(l); m != nil {
+		if m := requeueGoOK.FindStringSubmatch(l); m != nil {
 			names = append(names, m[1])
 		}
 	}
 	return names
 }
 
-// requeueFamily is a check's name with a matrix job's values taken off: "test-shard (3)" is
-// "test-shard".
+// requeueFamily is a check's name with a matrix job's values taken off: "go-checks-shard (3)" is
+// "go-checks-shard".
 func requeueFamily(check string) string {
 	if m := requeueMatrix.FindStringSubmatch(check); m != nil {
 		return m[1]

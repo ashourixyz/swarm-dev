@@ -91,7 +91,7 @@ func lossrulesLoad(t *testing.T) lossrulesRecord {
 	return rec
 }
 
-// lossrulesStore is checkoutStore with IsFile, which the make test rule and main_drops ask.
+// lossrulesStore is checkoutStore with IsFile, which main_drops asks.
 type lossrulesStore struct{ *checkoutStore }
 
 func (s lossrulesStore) IsFile(p string) bool {
@@ -257,13 +257,12 @@ func TestLossrulesStopNumbers(t *testing.T) {
 }
 
 // TestLossrulesStoriesOnly: under StoriesOnly the story-branch rule alone runs, so an agent's kill, cd
-// before ;, gh pr checks loop and make test pass there, and a merge of another story's branch does not.
+// before ; and gh pr checks loop pass there, and a merge of another story's branch does not.
 func TestLossrulesStoriesOnly(t *testing.T) {
-	store := lossrulesStore{newCheckoutStore(checkoutRecord{Dirs: []string{"/w", "/w/scripts", "/b"}, Files: []string{"/w/scripts/select-tests.sh"}})}
+	store := lossrulesStore{newCheckoutStore(checkoutRecord{Dirs: []string{"/w", "/b"}})}
 	none := func(string) (string, bool) { return "", false }
 	for code, form := range map[string]string{
 		"kill -STOP 1234": StopFormSignal, "cd x; ls": "cd before ;", "gh pr checks 271 --watch": "gh pr checks loop",
-		"make test": "make test with no TESTS",
 	} {
 		for _, only := range []bool{false, true} {
 			err := lossrulesCheck(Call{Code: code, Cwd: "/w", Agent: true, StoriesOnly: only, Repo: &checkoutRepo{t: t}, Store: store, Env: none, UserHome: none})
@@ -288,6 +287,24 @@ func TestLossrulesStoriesOnly(t *testing.T) {
 	}
 	if want := [][]string{{"/b", "story/x", "merge", "origin/story/p"}}; !slices.EqualFunc(asked, want, slices.Equal) {
 		t.Errorf("StackRefusal was asked %q, want %q", asked, want)
+	}
+}
+
+// lossrulesEveryFile is a store where every path is a file, so a checkout there has whatever script a rule
+// could look for, the deleted test selector's too.
+type lossrulesEveryFile struct{ iface.Store }
+
+func (lossrulesEveryFile) IsFile(string) bool { return true }
+
+// TestLossrulesMakeTestPasses: an agent's bare make test passes, whatever scripts its checkout has. If the
+// guard refuses one again for a file it finds there, as it did where the test selector was, this goes red.
+func TestLossrulesMakeTestPasses(t *testing.T) {
+	none := func(string) (string, bool) { return "", false }
+	for _, code := range []string{"make test", "make -C /w test", "timeout 600 make test"} {
+		err := lossrulesCheck(Call{Code: code, Cwd: "/w", Agent: true, Repo: &checkoutRepo{t: t}, Store: lossrulesEveryFile{}, Env: none, UserHome: none})
+		if err != nil {
+			t.Errorf("an agent's %s: got %v, want it passed", code, err)
+		}
 	}
 }
 

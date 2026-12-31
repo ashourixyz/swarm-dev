@@ -7,22 +7,18 @@ import (
 	"slices"
 	"sort"
 	"testing"
-
-	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // Every want in testdata/suite.json is the Python's, recorded from hooks/merge-guard.sh's own program
-// (its ASSIGNMENT, OPENERS, LEADS, at, unwrap, git_args and runs_suite, and os.path.basename), each
-// command split into words by the hook's Shell parser, with the environment, pwd.getpwnam,
-// pwd.getpwuid and os.path.isfile stubbed by the file's env, users, me and files. The PR shows the
-// recording script. A folder the Python gives as None is "" here, as suite.go's readers give it.
+// (its ASSIGNMENT, OPENERS, LEADS, at, unwrap and git_args, and os.path.basename), each command split
+// into words by the hook's Shell parser, with the environment, pwd.getpwnam and pwd.getpwuid stubbed by
+// the file's env, users and me. The PR shows the recording script. A folder the Python gives as None is "" here, as suite.go's readers give it.
 
 // suiteData is testdata/suite.json.
 type suiteData struct {
 	Env        map[string]string `json:"env"`
 	Users      map[string]string `json:"users"`
 	Me         string            `json:"me"`
-	Files      []string          `json:"files"`
 	Openers    []string          `json:"openers"`
 	Leads      []string          `json:"leads"`
 	Assignment []struct {
@@ -55,21 +51,7 @@ type suiteData struct {
 		Rest    []string `json:"rest"`
 		Opts    []string `json:"opts"`
 	} `json:"git_args"`
-	RunsSuite []struct {
-		D       string   `json:"d"`
-		Command string   `json:"command"`
-		Words   []string `json:"words"`
-		Want    bool     `json:"want"`
-	} `json:"runs_suite"`
 }
-
-// suiteStore is the store runs asks: IsFile is true for the recorded files alone.
-type suiteStore struct {
-	iface.Store
-	files []string
-}
-
-func (s suiteStore) IsFile(p string) bool { return slices.Contains(s.files, p) }
 
 // suiteLoad reads testdata/suite.json.
 func suiteLoad(t *testing.T) suiteData {
@@ -105,7 +87,6 @@ func suiteReaderFor(data suiteData, env map[string]*string, noUser bool) suiteRe
 			h, ok := data.Users[name]
 			return h, ok
 		},
-		Store: suiteStore{files: data.Files},
 	}
 }
 
@@ -181,20 +162,6 @@ func TestSuiteGitArgs(t *testing.T) {
 			d, rest, opts := r.gitArgs(c.D, c.Words)
 			if d != c.Dir || !slices.Equal(rest, c.Rest) || !slices.Equal(opts, c.Opts) {
 				t.Errorf("gitArgs(%q, %q) = %q, %q, %q, want %q, %q, %q", c.D, c.Words, d, rest, opts, c.Dir, c.Rest, c.Opts)
-			}
-		})
-	}
-}
-
-// If runs_suite lets the first TESTS= win, stops following env's or make's -C, or reads timeout's
-// duration as the command, a case goes red. The hook's old shell test's make test cases are among them.
-func TestSuiteRunsSuite(t *testing.T) {
-	data := suiteLoad(t)
-	r := suiteReaderFor(data, nil, false)
-	for _, c := range data.RunsSuite {
-		t.Run(c.D+" "+c.Command, func(t *testing.T) {
-			if got := r.runs(c.D, c.Words); got != c.Want {
-				t.Errorf("runs(%q, %q) = %v, want %v", c.D, c.Words, got, c.Want)
 			}
 		})
 	}

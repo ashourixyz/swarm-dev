@@ -121,9 +121,9 @@ func (p *mainPoll) read(runs, items []*Object, now float64) (*mainRead, error) {
 // superseded gives a wait line for each deciding check in mine that passed in an Actions run while a
 // newer run of the same workflow file on the commit is still going. A merge queue's run and the push
 // run after it both report a job of that name on the same commit. A job that waits on others (the
-// required test, which needs every test-shard) gets its push check run only when those end. Until
-// then the queue's green one would answer the required check, and a shard that fails in the push run
-// would show only as a red check the base does not require. paths are runs' files (runPath).
+// required go-checks, which needs every go-checks-shard) gets its push check run only when those end.
+// Until then the queue's green one would answer the required check, and a shard that fails in the push
+// run would show only as a red check the base does not require. paths are runs' files (runPath).
 func (p *mainPoll) superseded(mine, runs []*Object, paths []string, going map[string]bool) ([]string, error) {
 	file := map[string]string{}
 	for i, run := range runs {

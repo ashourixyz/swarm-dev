@@ -978,9 +978,9 @@ the enqueue is a refusal instead. If the queue cannot be read (three tries), `me
 base with a queue, a direct merge would enqueue the PR with nothing watching its head.
 A dequeue for failed checks (GitHub's reason `failed_checks`) that was a flake goes back in the queue once, at the same head.
 It was a flake when every red check on the merge group's commit is an Actions job whose log names failing tests, none of which the PR changes, and each of which passed on the PR's head.
-A failing test is a file `scripts/test.sh` prints as `FAIL <file> <n>s` or `TIMEOUT <file> after <n>s`, or a Go package `go test` prints as `FAIL <package> <time>`.
-A Go package counts as changed when the PR changes any file under its folder, and a package that did not build is never a flake.
-A red job whose log names no failing test passes only when its workflow says it `needs:` a red job of the same run that names one, as CI's `test` needs `test-shard`.
+A failing test is a Go package that `go test` prints as `FAIL <package> <time>`.
+It counts as changed when the PR changes any file under its folder, and a package that did not build is never a flake.
+A red job whose log names no failing test passes only when its workflow says it `needs:` a red job of the same run that names one, as CI's `go-checks` needs each `go-checks-shard`.
 A board-only PR, whose every file is on the board's paths and none a `README.md`, changes no test, and its failing tests need not have passed on its head, since CI runs no test there.
 `merge` then logs `merge requeued (flake: <tests>)`, takes the merge lock again and enqueues the same head, and a second dequeue fails as the first would have.
 When the check finds no flake, `merge` prints `not requeued: <why>` and fails as before, and so does any other dequeue, without that line.
@@ -1302,17 +1302,12 @@ through `git -C`. `git stash list`, `git stash show` and `git clean -n` change n
 It also refuses an agent's `pkill`, `killall`, `kill $(pgrep ...)` or `kill $(pidof ...)`, and a
 `kill` of PID `0` or a negative PID (`kill -9 -1` signals every process you own): any of them can kill
 another session's process.
-The refusal says to kill by PID, the one you started (`$!`), or with `stop_test_group` in a test, a helper of swarm-dev's bash tests, which are gone.
+The refusal says to kill by PID, the one you started (`$!`).
 `kill $!` and `kill <pid>` pass. It refuses an agent's `gh pr checks --watch` and
 any `while` or `until` loop around `gh pr checks` (a `while read` loop that checks each PR once
 passes), and names `swarm.sh wait-pr`, which stops on a red
 check, a conflict or a deadline. A single `gh pr checks` passes.
 It reads past `env`, `timeout`, `nohup`, `time` or `exec` before `gh`, with their usual options, so `timeout 600 gh pr checks --watch` is refused too.
-It refuses an agent's `make test` with no `TESTS=`, or an empty one, where make runs in a checkout that has `scripts/select-tests.sh`.
-That covers `make test JOBS=4`, `make -C <dir> test` and a `make test` behind `timeout`, `env` or `nohup` with their usual options (`env -u <var>`, `timeout -k 10 600`), and it follows `env -C <dir>`.
-The refusal names `scripts/select-tests.sh --run` and says CI's sharded run is the full suite.
-`make test TESTS=<files>`, `TESTS=<files> make test` and `scripts/select-tests.sh --run` pass.
-So does an agent's `make test` in a project with no `scripts/select-tests.sh`.
 It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status`, a restack nudge or that story's `depends_on` on the base named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
 A parent added to `depends_on` after the story started counts once reconcile has pulled the merged edit into the main checkout.
 It reads past an `if` or loop condition and past `env`, `timeout` or `nohup`, and it follows `git -C`, `--git-dir`, `--work-tree` and a `cd`.
@@ -1321,8 +1316,7 @@ For a story built in another repo, whose worktree is in no swarm project, the ho
 The refusal names the branch, the Stacked line, the nudge and `depends_on`.
 The base, the agent's own branch and any branch that is not a story's are always allowed.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
-A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.
-Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
+Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge.
 A git call that runs past the guard's 10-second bound is the exception: the guard cannot judge the call, and the hook falls back to its short rule, below.
 
@@ -1347,7 +1341,7 @@ A call whose folder the hook cannot tell counts as inside one, and so does a cal
 The call's folder and its description are never read as part of the command.
 Each refusal is one line, `merge-guard: the guard cannot run (<cause>), so <what> is refused: <fix>`, such as `merge-guard: the guard cannot run (no swarm binary: SWARMDEV_BIN is unset and <root> is not a git checkout), so a call that says merge is refused: run swarm.sh version, which fetches it`.
 It writes no incident line.
-Every other call passes then: a `gh pr checks` loop, a bare `make test`, your own `pkill`, a stop signal you send, and a `git pull` of a story's branch.
+Every other call passes then: a `gh pr checks` loop, your own `pkill`, a stop signal you send, and a `git pull` of a story's branch.
 The commands the fix names pass too.
 The fix the line names depends on the copy:
 - in an installed copy with no binary, `swarm.sh version`, which fetches it;

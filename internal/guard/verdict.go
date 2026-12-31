@@ -100,10 +100,6 @@ var verdictForms = map[string]verdictForm{
 	"gh pr checks loop": {
 		fix: "Wait on CI with `swarm.sh wait-pr <PR URL>` in the background: it exits on red, on a conflict and at a deadline",
 	},
-	"make test with no TESTS": {
-		fix: "It runs the whole suite, for an hour or more: run `scripts/select-tests.sh --run` for the tests your " +
-			"change maps to, or `make test TESTS=<files>`. CI's sharded run is the full suite",
-	},
 	StopFormSignal:                    {},
 	"merge of another story's branch": {},
 }

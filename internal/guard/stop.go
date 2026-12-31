@@ -20,7 +20,7 @@ const stopSignalReason = "A STOP signal freezes the process, and a frozen agent 
 
 // stopPatternReason is why an agent's kill by pattern is refused, and what to run instead.
 const stopPatternReason = "A kill by name, of PID 0 or of a negative PID can hit another session's process: " +
-	"kill by PID, the one you started ($!), or with stop_test_group (tests/test_helpers.sh) in a test"
+	"kill by PID, the one you started ($!)"
 
 // stopPrograms are the programs StopKill reads: each sends the signal its words give.
 var stopPrograms = map[string]bool{"kill": true, "pkill": true, "killall": true}

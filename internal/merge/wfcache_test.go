@@ -218,7 +218,7 @@ func wfcRequeue() map[string]string {
 func TestWfCacheKeepsRequeuesWorkflowReadNotItsGoMod(t *testing.T) {
 	d := wfcDeps(t, filepath.Join(t.TempDir(), "wf"))
 	host := &requeueHost{answers: wfcRequeue()}
-	want := "flake tests/a_test.sh, " + requeueTestMod + "/cmd/swarm"
+	want := "flake " + requeueTestPkg + ", " + requeueTestMod + "/cmd/swarm"
 	for run := 1; run <= 2; run++ {
 		var out bytes.Buffer
 		d.Host, d.Stdout = host, &out

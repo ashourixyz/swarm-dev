@@ -12,20 +12,15 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// rulesStandIn is the script swarm-dev's own checkout keeps for agents whose older brief names it. No
-// brief names it now, in a project that has it either.
-const rulesStandIn = "scripts/select-tests.sh"
-
-// rulesFixture is a folder with rulesStandIn in it, a board with the stories secure (risk: high, so
-// SecurityStory picks it) and plain, and the settings record.sh exported, each minutes setting off its
-// default, so a default written in place of the setting goes red. codex and builderCodex are set per case.
+// rulesFixture is a board with the stories secure (risk: high, so SecurityStory picks it) and plain, and
+// the settings record.sh exported, each minutes setting off its default, so a default written in place of
+// the setting goes red. codex and builderCodex are set per case.
 func rulesFixture(t *testing.T) Rules {
 	t.Helper()
 	root := t.TempDir()
 	files := map[string]string{
 		"board/stories/secure.md": "---\nkind: code\nrisk: high\ntouches: [a.go]\n---\n\n# T\n\nNothing here.\n",
 		"board/stories/plain.md":  "---\nkind: code\nrisk: low\ntouches: [a.go]\n---\n\n# T\n\nNothing here.\n",
-		rulesStandIn:              "",
 	}
 	for name, text := range files {
 		path := filepath.Join(root, name)
@@ -65,8 +60,6 @@ func rulesCodexText(t *testing.T, r Rules, base, slug string) string {
 // stop_run_rule.out is written by hand since: the bash never said what a kill leaves of a go test.
 func TestRules(t *testing.T) {
 	r := rulesFixture(t)
-	own := r // in a project that has rulesStandIn
-	own.Project = filepath.Dir(r.Board)
 	merge := func(m string) Rules { r := r; r.Merge = m; return r }
 	sign := func(s string) Rules { r := r; r.SignCommits = s; return r }
 	cases := map[string]func() string{
@@ -90,9 +83,9 @@ func TestRules(t *testing.T) {
 		"load_rule":                     func() string { return LoadRule("builder-rules-go") },
 		"load_rule_empty":               func() string { return LoadRule("") },
 		"reply_sentence":                ReplySentence,
-		"review_tests_rule":             func() string { return rulesCodex(own, "on", "on").ReviewTestsRule() },
-		"review_tests_rule_codex_off":   func() string { return rulesCodex(own, "off", "on").ReviewTestsRule() },
-		"review_tests_rule_builder_off": func() string { return rulesCodex(own, "on", "off").ReviewTestsRule() },
+		"review_tests_rule":             func() string { return rulesCodex(r, "on", "on").ReviewTestsRule() },
+		"review_tests_rule_codex_off":   func() string { return rulesCodex(r, "off", "on").ReviewTestsRule() },
+		"review_tests_rule_builder_off": func() string { return rulesCodex(r, "on", "off").ReviewTestsRule() },
 		"stop_run_rule":                 StopRunRule,
 	}
 	recorded, err := filepath.Glob(filepath.Join("testdata", "rules", "*.out"))
