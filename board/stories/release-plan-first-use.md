@@ -28,3 +28,4 @@ Needs release-switch-to-go merged by the user. That merge is their yes to a real
 
 **Record:**
 - Step 1, 2026-12-30: the user merged https://github.com/ashourixyz/swarm-dev/pull/3274 at 23:33 UTC (82dfe5909), which is their yes. The next push with no bump, 020c6977f (run 52863346923), printed steps=none and the publish job was skipped. setup-go took 7 s and the plan 6 s.
+- Step 2, 2026-12-31: v0.52.0 (57bd6e37b, run 52882302424) was published at 01:58 UTC. Both jobs' plans printed steps=draft attach publish move. It has its nine files, and its tag and prerelease are at the bump commit. The user's answer to step 3 is still open.
