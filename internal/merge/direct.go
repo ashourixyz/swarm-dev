@@ -272,7 +272,7 @@ func directReview(d Deps, a DirectArgs, why string) bool {
 // directReviewHeld is the refusal of the PR at url that waits on a review the repo requires, which goes
 // with DirectHoldReview; the queue branch gives it too.
 func directReviewHeld(url string) string {
-	return "held: " + url + " (the repo requires an approving review); the user merges it"
+	return "held: " + url + " (" + DirectReviewWhat + "); the user merges it"
 }
 
 // directRan reports whether gh started, ran to its end and exited 0.
