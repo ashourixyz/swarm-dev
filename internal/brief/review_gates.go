@@ -11,8 +11,9 @@ import (
 
 // This file is the review brief's round line and its last gates, once bin/lib/build.sh's
 // round line, codex_loop_gate, follow_moved and the bash brief's choice between the codex loop and
-// the review bot, each giving what the bash printed, byte for byte. testdata/review_gates/
-// holds the bash's output that review_gates_test.go compares them with. ReviewBrief (review.go) runs
+// the review bot, each giving what the bash printed, byte for byte, but for the round line's first
+// sentence, which the bash never had, as it had no RedRunsEarly. testdata/review_gates/ holds the texts
+// that review_gates_test.go compares them with. ReviewBrief (review.go) runs
 // them, and _rule's round-line row (review.go) runs RoundLine for review-agent --next.
 
 // ReviewGates is what the round line and the gates read, each as bash holds it: Codex, BuilderCodex,
@@ -35,12 +36,27 @@ const reviewGatesHigh = "high"
 // reviewGatesTrust is the round line's words for a round that trusts CI.
 const reviewGatesTrust = "trust CI for the tests; run no local test suite and no mutation run."
 
-// RoundLine is `_rule round-line <round>`: the round's gates and that the agent runs no codex, whether
+// reviewGatesRedRuns starts the round line: the brief gives the command once (RedRunsEarly), and each
+// round, review-agent --next's too, is told to run it.
+const reviewGatesRedRuns = "Start this round, before its gates, with the early red-run pass your brief gives (`_red-runs --early`), unless this round has run it already.\n"
+
+// RedRunsEarly is the review brief's early red-run pass for story slug and its PR url, with swarm the
+// brief's swarm.sh and the project in front. ReviewBrief puts it ahead of the green step, so a red run
+// that is done closes without waiting for the PR's own checks. It ends with a newline.
+func RedRunsEarly(slug, url, swarm string) string {
+	return "At the start of each round, before anything else in it, run `" + swarm + " _red-runs --early " + slug + " " + url + "`.\n" +
+		"It closes each open red run of the story (a do-not-merge PR that shows a new test going red) whose checks\n" +
+		"have finished with at least one failed. One it prints as `left open:` waits for a later round or the pass\n" +
+		"step: it is no finding, so go on whatever it prints or exits.\n"
+}
+
+// RoundLine is `_rule round-line <round>`: the early red-run pass, the round's gates and that the agent runs no codex, whether
 // it may run tests (review_verify), from CapRound the round cap, and before it the demote_kinds line.
 // It ends with a newline.
 func (g ReviewGates) RoundLine(round int) string {
 	n := strconv.Itoa(round)
 	var b strings.Builder
+	b.WriteString(reviewGatesRedRuns)
 	if off, _ := (Rules{Codex: g.Codex, BuilderCodex: g.BuilderCodex}).rulesCodexOff(); off != "" {
 		why := "codex is off"
 		if g.Codex != rulesOff {

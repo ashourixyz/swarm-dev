@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -11,9 +12,10 @@ import (
 
 // A red run is a do-not-merge PR a builder opens to show a new test going red: the break pushed to a
 // branch of its own, story/<slug>-red (or story/<slug>-red2, story/<slug>-red-<word>), or a PR the
-// story's PR body links on a line that says "red run". Once the story's review passes, its red runs
-// have done their job, so the review agent closes each one that is still open. A red run it cannot
-// close is recorded in .swarm/red-runs/<slug>, in the unreviewed record's form (Unreviewed.Line), and
+// story's PR body links on a line that says "red run". A red run has done its job once it has gone red, so
+// the review agent closes each one whose checks have finished with one failed at the start of each round
+// (_red-runs --early, RedRunFailed), and each one still open once the story's review passes. A red run
+// it cannot close after the pass is recorded in .swarm/red-runs/<slug>, in the unreviewed record's form (Unreviewed.Line), and
 // the lead's drive adds the records to the copy it keeps of the conductor's report.
 
 // OpenPR is one open PR as `gh pr list --json number,url,headRefName` gives it.
@@ -139,6 +141,46 @@ func otherStory(slug, branch string, isStory func(string) bool) bool {
 func RedRunComment(slug, passURL string) string {
 	return "swarm-dev closed this red run: the review of " + slug + " passed on " + passURL +
 		", so this PR, opened only to show a test going red, has done its job."
+}
+
+// RedRunSeenComment is the comment a red run of story slug is closed with before the review of url, the
+// story's PR, has ended: it names the checks that failed, each as code so an @ in a name notifies nobody.
+func RedRunSeenComment(slug, url string, failed []string) string {
+	return "swarm-dev closed this red run of " + slug + ": its red was seen, so it need not run again. " +
+		"Failed checks: `" + strings.Join(failed, "`, `") + "`. The story's PR is " + url + ", whose review is still going on."
+}
+
+// The buckets `gh pr checks --json bucket` sorts a finished check into. Its other one is pending, and
+// any bucket not listed here counts as unfinished too.
+const (
+	bucketFail   = "fail"
+	bucketPass   = "pass"
+	bucketSkip   = "skipping"
+	bucketCancel = "cancel"
+)
+
+// RedRunFailed reads data, what `gh pr checks <url> --json name,bucket` printed, and gives the names of
+// the checks that failed, sorted and each once, when every check has finished and at least one failed.
+// Otherwise it gives none, and why the red run stays open.
+func RedRunFailed(data []byte) (failed []string, why string) {
+	var checks []struct{ Name, Bucket string }
+	if err := json.Unmarshal(data, &checks); err != nil {
+		return nil, "its checks could not be read: gh pr checks gave no JSON array of checks: " + err.Error()
+	}
+	for _, c := range checks {
+		switch c.Bucket {
+		case bucketFail:
+			failed = append(failed, c.Name)
+		case bucketPass, bucketSkip, bucketCancel:
+		default:
+			return nil, "its checks have not finished"
+		}
+	}
+	if len(failed) == 0 {
+		return nil, "none of its checks failed"
+	}
+	slices.Sort(failed)
+	return slices.Compact(failed), ""
 }
 
 // NoRedRun is a record's URL when the red runs of a story could not be looked for: the record names no

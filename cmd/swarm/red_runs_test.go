@@ -41,11 +41,13 @@ const redRunsBody = "Merge after https://github.com/o/svc/pull/16\n\nRed run: ht
 	"Red runs: https://github.com/o/svc/pull/18 and https://github.com/o/svc/pull/19\n"
 
 // redRunsFakeGh is a gh that answers redRunsOpen and redRunsBody, logs each close, fails the close of
-// each URL in fail with stderr, and fails the list when listFails.
+// each URL in fail with stderr, and fails the list when listFails. It answers a read of a PR's checks from
+// checks, by its URL, and fails the read of one checks does not hold.
 type redRunsFakeGh struct {
 	closed    *[]string
 	fail      map[string]bool
 	listFails bool
+	checks    map[string]string
 }
 
 func (h redRunsFakeGh) Run(_ context.Context, args ...string) iface.GhResult {
@@ -58,6 +60,11 @@ func (h redRunsFakeGh) Run(_ context.Context, args ...string) iface.GhResult {
 		return iface.GhResult{Stdout: []byte(redRunsOpen)}
 	case call == "pr view "+redRunsPass+" --json body --jq .body":
 		return iface.GhResult{Stdout: []byte(redRunsBody)}
+	case len(args) == 5 && args[0] == "pr" && args[1] == "checks" && args[3] == "--json" && args[4] == "name,bucket":
+		if h.checks[args[2]] == "" {
+			return iface.GhResult{Exit: 1, Stderr: []byte("no checks reported on the branch\n")}
+		}
+		return iface.GhResult{Stdout: []byte(h.checks[args[2]])}
 	case len(args) == 5 && args[0] == "pr" && args[1] == "close" && args[3] == "--comment":
 		if h.fail[args[2]] {
 			return iface.GhResult{Exit: 1, Stderr: []byte("GraphQL: Resource not accessible by integration (closePullRequest)\n")}
@@ -83,11 +90,11 @@ func redRunsProject(t *testing.T, proj string) {
 	}
 }
 
-// redRunsRun runs `_red-runs s1 <redRunsPass>` in project proj through host, and gives its exit
+// redRunsRun runs `_red-runs <flags> s1 <redRunsPass>` in project proj through host, and gives its exit
 // code, stdout and stderr.
-func redRunsRun(proj string, host redRunsFakeGh) (int, string, string) {
+func redRunsRun(proj string, host redRunsFakeGh, flags ...string) (int, string, string) {
 	var out, errs strings.Builder
-	c := &call{args: []string{"s1", redRunsPass}, stdout: &out, stderr: &errs,
+	c := &call{args: append(flags, "s1", redRunsPass), stdout: &out, stderr: &errs,
 		store: store.Files{}, frame: frame{project: proj, board: filepath.Join(proj, "docs")}}
 	return redRuns(c, host), out.String(), errs.String()
 }
@@ -176,4 +183,70 @@ func TestRedRunsLeftOpenReachTheReport(t *testing.T) {
 		t.Errorf("the kept report holds:\n%s\n(%v); want:\n%s", b, err, want)
 	}
 	f.unlocked()
+}
+
+// redRunsRed, redRunsRunning and redRunsGreen are gh pr checks' answers for a PR that has gone red, one
+// that failed a check while another still runs, and one with every check green.
+const (
+	redRunsRed     = `[{"name":"test","bucket":"fail"},{"name":"lint","bucket":"pass"},{"name":"go-checks","bucket":"fail"}]`
+	redRunsRunning = `[{"name":"test","bucket":"fail"},{"name":"lint","bucket":"pending"}]`
+	redRunsGreen   = `[{"name":"test","bucket":"pass"}]`
+)
+
+// If the early pass stops closing a red run that has gone red, closes one still running, all green or
+// unread, closes another story's red run that has gone red, says in the comment that the PR passed or no
+// longer names the failed checks and the story's PR, or records one it left open, this goes red.
+func TestRedRunsEarlyClosesOnlyWhatWentRed(t *testing.T) {
+	proj := filepath.Join(t.TempDir(), "proj")
+	redRunsProject(t, proj)
+	const pulls = "https://github.com/o/svc/pull/"
+	var closed []string
+	host := redRunsFakeGh{closed: &closed, checks: map[string]string{
+		pulls + "11": redRunsRed, pulls + "13": redRunsRunning, pulls + "15": redRunsGreen,
+		// The story's own PR, other stories' PRs and red runs, and a PR no red-run line links, all red.
+		pulls + "10": redRunsRed, pulls + "12": redRunsRed, pulls + "14": redRunsRed, pulls + "16": redRunsRed,
+		pulls + "17": redRunsRed, pulls + "18": redRunsRed, pulls + "20": redRunsRed}}
+	code, out, errs := redRunsRun(proj, host, redRunsEarlyFlag)
+	want := pulls + "11 | swarm-dev closed this red run of s1: its red was seen, so it need not run again. " +
+		"Failed checks: `go-checks`, `test`. The story's PR is " + redRunsPass + ", whose review is still going on."
+	if strings.Join(closed, "\n") != want {
+		t.Errorf("closed:\n%s\nwant:\n%s", strings.Join(closed, "\n"), want)
+	}
+	wantOut := "closed: " + pulls + "11 (a red run of s1)\n" +
+		"left open: " + pulls + "13: its checks have not finished\n" +
+		"left open: " + pulls + "15: none of its checks failed\n" +
+		"left open: " + pulls + "19: its checks could not be read: gh pr checks failed (exit 1): no checks reported on the branch\n"
+	if code != 0 || out != wantOut || errs != "" {
+		t.Errorf("code %d, stdout %q, stderr %q; want 0, %q, nothing", code, out, errs, wantOut)
+	}
+	redRunsNoRecord(t, proj)
+}
+
+// If a close or a list that fails in the early pass is recorded, or printed as not closed, the lead is told
+// that a story passed review while it is still under review: this goes red. The pass's run has it.
+func TestRedRunsEarlyLeavesAFailureToThePass(t *testing.T) {
+	proj := filepath.Join(t.TempDir(), "proj")
+	redRunsProject(t, proj)
+	red := "https://github.com/o/svc/pull/11"
+	var closed []string
+	code, out, errs := redRunsRun(proj, redRunsFakeGh{closed: &closed, fail: map[string]bool{red: true},
+		checks: map[string]string{red: redRunsRed}}, redRunsEarlyFlag)
+	want := "left open: " + red + ": gh pr close failed (exit 1): GraphQL: Resource not accessible by integration (closePullRequest)\n"
+	if code != 0 || !strings.HasPrefix(out, want) || errs != "" || len(closed) != 0 {
+		t.Errorf("a close that fails: code %d, stdout %q, stderr %q, closed %q; want 0, %q first, nothing closed", code, out, errs, closed, want)
+	}
+	code, out, errs = redRunsRun(proj, redRunsFakeGh{closed: &closed, listFails: true}, redRunsEarlyFlag)
+	want = "left open: the red runs of s1: gh pr list failed (exit 4): HTTP 502: Bad Gateway\n"
+	if code != 0 || out != want || errs != "" || len(closed) != 0 {
+		t.Errorf("a list that fails: code %d, stdout %q, stderr %q, closed %q; want 0, %q, nothing closed", code, out, errs, closed, want)
+	}
+	redRunsNoRecord(t, proj)
+}
+
+// redRunsNoRecord fails t when proj holds a record of a red run left open.
+func redRunsNoRecord(t *testing.T, proj string) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(proj, redRunsDir)); !os.IsNotExist(err) {
+		t.Errorf("the early pass left %s (%v); want no record", redRunsDir, err)
+	}
 }

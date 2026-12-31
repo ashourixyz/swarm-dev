@@ -3,6 +3,7 @@ package brief
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -80,6 +81,24 @@ func TestReviewGatesRoundLine(t *testing.T) {
 			g := ReviewGates{Codex: c.codex, BuilderCodex: c.builderCodex, ReviewVerify: c.verify, DemoteKinds: c.kind, CapRound: 2}
 			reviewGatesSame(t, reviewGatesWant(t, c.file), g.RoundLine(c.round))
 		})
+	}
+}
+
+// Every round, the first and each one review-agent --next prints, starts with the early red-run pass. If a
+// round's line stops saying so, or the brief stops giving the command it names, a red run that has gone
+// red stays open until the story passes: this goes red.
+func TestReviewGatesRoundStartsWithRedRuns(t *testing.T) {
+	for _, codex := range []string{"on", "off"} {
+		for round := 1; round <= 3; round++ {
+			got := ReviewGates{Codex: codex, BuilderCodex: "on", ReviewVerify: "ci", CapRound: 2}.RoundLine(round)
+			if !strings.HasPrefix(got, "Start this round, before its gates, with the early red-run pass your brief gives (`_red-runs --early`)") {
+				t.Errorf("codex %s, round %d: the round does not start with the early red-run pass: %q", codex, round, got)
+			}
+		}
+	}
+	if got := RedRunsEarly("plain", reviewGatesURL, reviewGatesSwarm); !strings.HasPrefix(got,
+		"At the start of each round, before anything else in it, run `"+reviewGatesSwarm+" _red-runs --early plain "+reviewGatesURL+"`.\n") {
+		t.Errorf("the brief's early red-run pass does not start with its command: %q", got)
 	}
 }
 
