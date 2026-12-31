@@ -4,8 +4,9 @@ package review
 // resolved or not. A review pass, the lead's merge: lines and its unmerged: lines all wait while a
 // thread a bot opened is unresolved, whatever the codex setting: the review brief's threads step
 // (ThreadsGate) and _pr-ready (AfterPass) hold the pass, and the heads pass (internal/prqueue) holds
-// the lines. Each reads the threads here (ThreadsReader). A thread a person opened never holds
-// anything, and a repo with no review bot has no bot thread, so nothing there waits.
+// the lines. Each reads the threads here (ThreadsReader). A thread a person opened holds none of these,
+// and a repo with no review bot has no bot thread, so nothing there waits. swarm.sh ready (ReadyAnswer)
+// names a person's thread too, before the user is told the PR is ready.
 
 import (
 	"context"
@@ -67,12 +68,12 @@ const (
 	threadsSep = "; "
 )
 
-// Thread is one unresolved review thread a bot opened.
+// Thread is one unresolved review thread.
 type Thread struct {
 	ID     string // GraphQL's node id, which resolveReviewThread takes
 	Path   string // the file the thread is on
 	Line   int    // its line in the file, or 0 when GitHub gives none (a comment on the whole file)
-	Opener string // the login of the bot that opened it
+	Opener string // the login of who opened it, "" for an account GitHub no longer has
 	Said   string // the first line of its first comment, cut to threadsSaidMax characters
 }
 
@@ -85,11 +86,13 @@ func (t Thread) Name() string {
 	return at + ": " + t.Said
 }
 
-// Threads is what one read of a PR's review threads gave: the PR's head when it was read, and the
-// unresolved threads a bot opened, in GitHub's order.
+// Threads is what one read of a PR's review threads gave: the PR's head when it was read, the
+// unresolved threads a bot opened, and those a person opened, each in GitHub's order. Only swarm.sh
+// ready reads People: a person's thread holds no pass and no merge.
 type Threads struct {
-	Head string
-	Open []Thread
+	Head   string
+	Open   []Thread
+	People []Thread
 }
 
 // ThreadsWhy is the why of a hold for open, the open threads of one or more PRs: each thread's Name
@@ -139,7 +142,7 @@ type ThreadsReader struct {
 }
 
 // Open reads url's review threads, a page at a time, and gives the PR's head and each unresolved
-// thread a bot opened (IsBot). A read that fails, an answer it cannot parse, a page that names no head
+// thread, those a bot opened (IsBot) apart from those a person did. A read that fails, an answer it cannot parse, a page that names no head
 // or a head that changed between pages, and a PR with more than threadsPages pages of threads, are an
 // error, never a PR with no open thread.
 func (r ThreadsReader) Open(url string) (Threads, error) {
@@ -169,6 +172,7 @@ func (r ThreadsReader) Open(url string) (Threads, error) {
 		}
 		got.Head = page.head
 		got.Open = append(got.Open, page.open...)
+		got.People = append(got.People, page.people...)
 		if !page.more {
 			return got, nil
 		}
@@ -250,11 +254,12 @@ func (r ThreadsReader) run(args []string) ([]byte, error) {
 	return got.Stdout, nil
 }
 
-// threadsPage is one page of a read: the PR's head, its open bot threads, and whether another page
-// follows, after cursor.
+// threadsPage is one page of a read: the PR's head, its open bot threads, those people opened, and
+// whether another page follows, after cursor.
 type threadsPage struct {
 	head   string
 	open   []Thread
+	people []Thread
 	more   bool
 	cursor string
 }
@@ -296,8 +301,8 @@ type threadsNode struct {
 	} `json:"comments"`
 }
 
-// parseThreads reads one page of ThreadsQuery's answer, keeping each unresolved thread whose first
-// comment's author is a bot (IsBot). A page with no PR, no head, no threads list (an empty one is a
+// parseThreads reads one page of ThreadsQuery's answer, keeping each unresolved thread, in open when its
+// first comment's author is a bot (IsBot) and in people otherwise. A page with no PR, no head, no threads list (an empty one is a
 // list) or no page info, a thread with no resolved flag or no comment list, an unresolved thread with
 // no first comment to say who opened it, or another page with no cursor, is an error: none of them
 // shows that no bot thread is open. A first comment whose author is null is GitHub's deleted account,
@@ -331,11 +336,15 @@ func parseThreads(data []byte, bots []string) (threadsPage, error) {
 			return threadsPage{}, errors.New("gh api graphql gave an unresolved review thread with no first comment, so who opened it is unknown")
 		}
 		first := (*t.Comments.Nodes)[0]
+		thread := Thread{ID: t.ID, Path: threadsText(t.Path), Line: threadsLine(t), Said: threadsFirst(first.Body)}
+		if first.Author != nil {
+			thread.Opener = threadsText(first.Author.Login)
+		}
 		if first.Author == nil || !IsBot(first.Author.Login, first.Author.Kind, bots) {
+			page.people = append(page.people, thread)
 			continue
 		}
-		page.open = append(page.open, Thread{ID: t.ID, Path: threadsText(t.Path), Line: threadsLine(t),
-			Opener: threadsText(first.Author.Login), Said: threadsFirst(first.Body)})
+		page.open = append(page.open, thread)
 	}
 	return page, nil
 }

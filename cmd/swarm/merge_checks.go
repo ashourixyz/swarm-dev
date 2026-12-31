@@ -104,14 +104,17 @@ func (m *mergeRun) pullForward(ctx context.Context, old, next string) {
 
 // headCheck is head_green (HeadGreen): GraphQL first, as wait-pr's poll reads, under merge's own rate
 // loop, then REST.
-func (m *mergeRun) headCheck(ctx context.Context) string {
+func (m *mergeRun) headCheck(ctx context.Context) string { return merge.HeadGreen(m.headCall(ctx)) }
+
+// headCall is headCheck's read of the run's head, which swarm.sh ready makes too.
+func (m *mergeRun) headCall(ctx context.Context) merge.HeadGreenCall {
 	c := m.c
 	_, cond := ghEnvHosts(c.frame.project)
 	cond.Group = true
 	loop := &ghrate.Loop{Name: mergeName, Stderr: c.stderr,
 		File: ghrate.File{Store: c.store, Path: filepath.Join(c.frame.project, rateBackoffFile)}}
-	return merge.HeadGreen(merge.HeadGreenCall{Repo: m.a.Repo, Head: m.head, Base: m.pr.Base, N: m.a.N, Changed: m.pr.Changed,
-		Gate: m.gateDeps(ctx), PollHost: cond, Due: loop.GraphQLDue, Keep: loop.File.KeepGraphQL, Nap: clock.Nap})
+	return merge.HeadGreenCall{Repo: m.a.Repo, Head: m.head, Base: m.pr.Base, N: m.a.N, Changed: m.pr.Changed,
+		Gate: m.gateDeps(ctx), PollHost: cond, Due: loop.GraphQLDue, Keep: loop.File.KeepGraphQL, Nap: clock.Nap}
 }
 
 // askedPlugin is an --asked-file run's refusal of a PR that changes the plugin's manifest (AskedPluginWhy),

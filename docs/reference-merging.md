@@ -1643,6 +1643,36 @@ When it finds no pane and no tab record of the name and ends no build, close pri
 A mistyped name gives that line, such as a plan skeptic's without its epic.
 If herdr gave no agent list, the line says that instead, and warns that the pane may still be open.
 
+### Is a PR ready
+
+You may merge a PR because the lead told you it is ready.
+So the lead runs `swarm.sh ready <PR URL>...` first, and repeats what it prints.
+It prints one line for each PR:
+
+- `ready: <PR URL> <sha7>`: nothing below holds, on that head.
+- `not ready: <PR URL> <sha7> (<why>; <why>)`: every reason it found.
+
+For example, `not ready: https://github.com/o/r/pull/7 1111111 (a check is not green on 1111111: test (in_progress); open review thread by alice: b.go:3: Why this name?)`.
+It exits 0 only when every PR is ready, 1 when one is not, and 2 for an argument that is no PR URL.
+
+These make a PR not ready:
+
+- It is closed or merged: `it is merged`. No other reason is given then.
+- It conflicts with its base: `conflicts with <base>: merge origin/<base> in, then push`.
+- A check is not green on its head, by the read `swarm.sh merge` makes: `a check is not green on <sha7>: <checks>`.
+- A review bot's thread is open: `open review-bot thread: <path>:<line>: <first line>`.
+- A person's thread is open: `open review thread by <login>: <path>:<line>: <first line>`. It holds no review pass and no merge, but you may want it answered first.
+- No review passed its head, by the rule `_pr-ready` marks a draft by: `no review passed <sha7>: <why>`. A head that adds only merges of the base to the passed one counts as passed.
+- Its story's builder was told findings, and no review has finished since: `<slug>'s builder was told findings at <time> and no review has finished since`. A push does not end this until a review of it finishes; a round in which the builder declined every finding does.
+
+The last two are asked only of a story's PR: one that a story lists on `prs:`, or one on the branch `story/<slug>` of a story on the board.
+
+A read that fails is a reason too, `not checked: <what>`, so a PR is never ready on a read that gave no answer.
+Run it again for one that says GitHub is still working out whether the PR conflicts.
+A draft can be ready: GitHub refuses to merge it until `swarm.sh merge` or its review's pass marks it ready for review.
+
+It changes nothing on GitHub or the board, and logs no line.
+
 ## Releases
 
 No story PR bumps `.claude-plugin/plugin.json`.
@@ -1990,6 +2020,10 @@ If CI on the base goes red on a commit it merged, it writes a `fix-main` story (
 Under either merge mode it holds a story or `--board` PR whose own merge of the base dropped a line of the base that its head has not put back, or whose merges it cannot check, and refuses one whose head moved on GitHub for a new review ([§ Merging](reference-merging.md#merging), Held for dropped base lines).
 With `--head <sha>`, it merges a head that moved past `<sha>` only when all it added is git's own clean merges of the base (same section).
 It also takes a head whose only new commits merge the base in and leave the PR's own diff as it was, and prints `review carried: <sha> -> <new> (base merged only)` (same section).
+
+**`swarm.sh ready <PR URL>...`**
+Say whether each PR may be called ready, one line each, with every reason one is not.
+It exits 0 only when all are ready, and it is read-only ([Is a PR ready](#is-a-pr-ready)).
 
 **`swarm.sh review <slug> [--head <sha>] <PR URL>...`**
 Put a story or epic whose PRs are green and reviewed in review, with its PRs on its `prs:` line; a story whose `depends_on` parents are still open is held instead.

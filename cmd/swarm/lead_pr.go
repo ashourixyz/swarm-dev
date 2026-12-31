@@ -10,6 +10,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
 )
@@ -74,10 +75,10 @@ func (e *leadPRUnread) Unwrap() error { return e.err }
 
 // leadPRRepo is the owner/repo GitHub gives for name, lower case, as storyprsRepo reads it, or an error
 // when gh gives none.
-func leadPRRepo(name string) (string, error) {
+func leadPRRepo(host iface.CodeHost, name string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), readerPRHLDBound)
 	defer cancel()
-	r := gh.Host{}.Run(ctx, "api", "repos/"+name, "--jq", storyprsRepoJQ)
+	r := host.Run(ctx, "api", "repos/"+name, "--jq", storyprsRepoJQ)
 	if r.NoStart != nil || r.CutShort || r.Signal != 0 || r.Exit != 0 {
 		return name, fmt.Errorf("gh cannot say which repo %s is now", name)
 	}
@@ -95,7 +96,7 @@ func leadPRListed(c *call, url string) ([]string, error) {
 	// GitHub's name for a repo, its new one when it moved. Match asks for the two of a pair that differs in
 	// the owner/repo alone.
 	repo := func(name string) string {
-		full, err := leadPRRepo(name)
+		full, err := leadPRRepo(gh.Host{}, name)
 		unnamed = errors.Join(unnamed, err)
 		return full
 	}

@@ -64,6 +64,9 @@ var leadDocsRules = []struct{ part, words string }{
 	{leadDocsGate, "`lead_epics` is `on` \\(`swarm\\.sh config lead_epics` prints it\\)"},
 	{leadDocsGate, "`draft epic: <slug>, the lead sets it active \\(<why>\\)`"},
 
+	// The lead calls no PR ready before the command that checks it says so.
+	{leadDocsAll, "Before you tell the user a PR is ready, passed or theirs to merge, run `swarm\\.sh ready <PR URL>`.*Call it ready only on a `ready:` line.*On a `not ready:` line, tell the user each reason it gives"},
+
 	// Independent epics are planned at the same time.
 	{leadDocsAll, "Plan epics whose plans do not depend on each other at the same time, not one after another.*whenever fewer plans run than `swarm\\.sh config plan_parallel` prints, start the next independent epic's `/plan-epic <epic>`"},
 	{leadDocsAll, "approve the stories, that is the user's decision: wait for it\\. Before you stop, start the next independent epic's plan, as the planning rule under \"More rules for the lead\" says"},

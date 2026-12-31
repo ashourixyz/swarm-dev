@@ -579,6 +579,8 @@ func (f *movedMergeGatesFix) api(line string, args []string) (out, errs string) 
 			out = `{"files":[{"filename":"bin/x"}]}`
 		}
 		return out, ""
+	case strings.Count(base, "/") == 2:
+		return f.serveKey("repo." + strings.TrimPrefix(base, "repos/"))
 	}
 	return "", "stub: no answer for gh " + line
 }
