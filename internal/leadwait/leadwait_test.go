@@ -63,6 +63,7 @@ func leadwaitTestNew(t *testing.T) *leadwaitTestRig {
 			return 0
 		},
 		Agents:  func() bool { call("agents"); return true },
+		Idle:    func() bool { return false },
 		Events:  func() bool { call("events"); return false },
 		Heads:   none("heads"),
 		OpenPRs: func() ([]byte, error) { call("prs"); return []byte("row " + strconv.Itoa(g.polls) + "\n"), nil },

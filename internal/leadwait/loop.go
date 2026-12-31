@@ -80,6 +80,7 @@ type Deps struct {
 	LoadHeld func() bool                     // the load hold would hold a new build (load_hold drive)
 	Tick     func(loadHeld bool) int         // one tick of the drive (`_drive tick`), its exit
 	Agents   func() bool                     // herdr's agent list (lead_agents): true when it was read
+	Idle     func() bool                     // the last agent read worked and shows no agent but the lead
 	Events   func() bool                     // the events fold (lead_events): true when a merge line came
 	Heads    func() error                    // the PR heads (lead_heads)
 	OpenPRs  func() ([]byte, error)          // the open story PRs' rows (open_story_prs)
@@ -145,19 +146,27 @@ func (r *loopRun) run(s Settings) int {
 	if end, code := r.poll(!r.d.Store.IsFile(r.path(pollSeen))); end {
 		return code
 	}
-	for (r.secs()-start)*1000 < v.timeout {
-		left := (v.timeout+999)/1000 - (r.secs() - start)
-		times, wait := r.d.Rate.Backoff(ghrate.ViaLead)
-		pause := wait
-		if pause <= 0 {
-			pause = v.poll * int64(times)
+	for {
+		for (r.secs()-start)*1000 < v.timeout {
+			left := (v.timeout+999)/1000 - (r.secs() - start)
+			times, wait := r.d.Rate.Backoff(ghrate.ViaLead)
+			pause := wait
+			if pause <= 0 {
+				pause = v.poll * int64(times)
+			}
+			if !r.pause(min(left, pause)) {
+				return r.signalled()
+			}
+			if end, code := r.poll(false); end {
+				return code
+			}
 		}
-		if !r.pause(min(left, pause)) {
-			return r.signalled()
+		// The default timeout starts another period, silently, while the last agent read worked and
+		// shows no agent: a timeout line then would only cost the lead a turn. A timeout given ends it.
+		if s.Timeout != "" || v.timeout == 0 || !r.d.Idle() {
+			break
 		}
-		if end, code := r.poll(false); end {
-			return code
-		}
+		start = r.secs()
 	}
 	r.ended = true
 	if v.timeout != 0 {

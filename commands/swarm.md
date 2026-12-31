@@ -602,7 +602,7 @@ Repeat until a step below says stop:
      `merge:` and `idle:` lines, which other commands already show; § The lead in docs/reference-lead.md lists every line. Then start `wait --lead` again. The conductor's `wait --until-report` keeps running throughout. If
      `wait --lead` ends on a `timeout:` or `wait-failed:` line, start it again. Neither is a queue
      item. `timeout: nothing new in <N> min, exit: swarm.sh wait --lead` (exit 1) means its timeout
-     passed with nothing new. `wait-failed: exit <rc>, exit: swarm.sh wait --lead` means it stopped on
+     passed with nothing new (with no agent running and no timeout argument it starts another period and prints nothing). `wait-failed: exit <rc>, exit: swarm.sh wait --lead` means it stopped on
      an error before anything new came in: a bad argument, a lock it could not take, a failed read
      of the queue, or a TERM (exit 143), INT (exit 130) or HUP (exit 129) from outside it. Read its stderr for the cause and fix it if it is yours before you start it again.
      Only one runs at a time: a new one stops the earlier one, which then prints
