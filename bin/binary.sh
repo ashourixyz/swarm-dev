@@ -285,27 +285,32 @@ binary_fetch_steps() {
   binary_install "${dir}/${asset}" "${target}"
 }
 
-binary_fetch_stop() {   # TERMs binary_fetch's pid and every process under it, the deepest first, by one ps listing
+# binary_fetch_stop: TERMs binary_fetch's pid, then every process under it by one ps listing, each before those it
+# started. A shell whose gh ended first would take that for a failed gh, and start a build the listing does not have.
+binary_fetch_stop() {
   local tree=" ${pid} " list p pp grew=1
   [[ -n "${pid}" ]] || return 0
+  kill -TERM "${pid}" 2>/dev/null || true   # before the listing, so it starts no step after it
   list="$(ps -A -o pid= -o ppid= 2>/dev/null)" || list=""
   while [[ -n "${grew}" ]]; do
     grew=""
     while read -r p pp; do
       [[ "${tree}" == *" ${pp} "* && "${tree}" != *" ${p} "* ]] || continue   # loose-match: ok whole pids, each between spaces
-      tree=" ${p}${tree}"; grew=1
+      tree+="${p} "; grew=1
     done <<< "${list}"
   done
-  for p in ${tree}; do kill -TERM "${p}" 2>/dev/null || true; done
+  for p in ${tree#" ${pid} "}; do kill -TERM "${p}" 2>/dev/null || true; done
 }
 
 # binary_fetch <root> <version>: binary_fetch_steps in a subshell with a folder of its own, so two calls at once share
 # nothing. A TERM, INT or HUP stops all of it, then this shell as it would have. A KILL leaves the folder, and no program.
+# The subshell's end removes the folder and a cut build's files, and no signal cuts that short.
 binary_fetch() {
-  local dir="$1/.fetch-$$" pid="" sig="" cut="" rc=0
+  local root="$1" dir="$1/.fetch-$$" pid="" sig="" cut="" rc=0
   trap 'sig=INT cut=1; binary_fetch_stop' INT; trap 'sig=TERM cut=1; binary_fetch_stop' TERM; trap 'sig=HUP cut=1; binary_fetch_stop' HUP
   (
-    trap 'rm -rf "${dir}"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
+    trap 'trap "" INT TERM HUP; rm -rf "${dir}" "${root}/${BINARY_SHIM_NAME}.build-$$" "${root}/${BINARY_BUILD_PATH}.build-$$"' EXIT
+    trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
     PATH="$(binary_gh_path)" binary_fetch_steps "$1" "$2" "${dir}"
   ) &
   pid=$!
