@@ -296,6 +296,27 @@ func TestFixRunStartFails(t *testing.T) {
 	}
 }
 
+// If a run that reran a cancelled head's jobs counted as failed, two of them would leave the head to the
+// lead with its story never written; if its head did not wait for the next heads pass, the next run would
+// read the red the rerun has yet to replace. Each goes red.
+func TestFixRunRerunCountsAsNone(t *testing.T) {
+	want := fixrunTestLoad(t)["gone-stale"].fixes
+	run, f, lead := fixrunTestCase(t, "gone-stale")
+	log := "run 1 of 2, x\nrerun: https://github.com/o/r/actions/runs/5; no fix-main story written\n"
+	if err := os.WriteFile(filepath.Join(lead, "fix-main-aaaaaaa.log"), []byte(log), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fixrunTestMtimes(t, f, lead)
+	run.Run()
+	fixes, logs := fixrunTestState(t, lead)
+	if fixes != want {
+		t.Errorf("LEAD_FIXES %q; want what a stale: run leaves, %q", fixes, want)
+	}
+	if logs != "== fix-main-aaaaaaa.log\n"+log || len(f.starts) != 0 {
+		t.Errorf("the log is %q after starts %q; want it as it was, and no start", logs, f.starts)
+	}
+}
+
 // If the main-red: line read a row whose run ended with no story, and whose next start a merge held
 // back, as a run still writing it however long the hold lasts, a red main would wait on a story no
 // run writes: this goes red. The run ends before it writes the story; the next poll finds it gone

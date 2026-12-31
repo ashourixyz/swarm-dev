@@ -43,7 +43,8 @@ var ErrWriteSaid = errors.New("the red main got no whole fix-main run")
 // WriteRed is a red main: CI on Base of Repo (owner/repo) is red at SHA.
 type WriteRed struct {
 	Repo, SHA, Base string
-	// Checks is ci_gate main's "<name> (<conclusion>) <url>; ...", and Note its note on the rerun, or "".
+	// Checks is ci_gate main's "<name> (<conclusion>) <url>; ...", and Note its note on the rerun, or
+	// rerunOnce's, or "".
 	Checks, Note string
 	// Target is MERGE_TARGET, the story or PR merge merged; "" when no swarm.sh merge found the red.
 	Target string
