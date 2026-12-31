@@ -1,0 +1,8 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "swarm-dev",
+  "description": "A Claude Code plugin that turns an agreed high-level design into merged PRs: agents plan epics, split them into one-PR stories and build them in parallel, each in its own herdr pane and git worktree.",
+  "branch": "stable",
+  "folders": ["docs", "commands"],
+  "excludeFolders": ["docs/port", "docs/assets"]
+}
