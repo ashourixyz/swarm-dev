@@ -156,6 +156,7 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
   `.claude/`, `.github/`, `hooks/` or a root `Makefile` waits for you to merge it by hand. So does a
   PR whose own merge of the base dropped a line of the base that its head has not put back, or whose
   merges `swarm.sh merge` cannot check.
+  So does a PR GitHub will not merge without an approving review, unless `merge_admin = on`.
   A PR held only for one of those paths also merges when you ask the lead to merge it (`swarm.sh merge --asked-file`).
 - Under either merge mode, `swarm.sh merge --board` refuses the same epic changes as
   `swarm.sh board-pr open`, and a plain `swarm.sh merge` refuses a story PR that sets an epic

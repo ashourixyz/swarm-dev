@@ -20,6 +20,10 @@ const directReads = 5
 // whose auto-merge waited on one.
 const DirectHoldReview = "review"
 
+// DirectReviewWhat is the what a merge held for DirectHoldReview records on the item in review
+// (ProtectedNote), which status's row, wait --lead's merge: line and stalls read back.
+const DirectReviewWhat = "the repo requires an approving review"
+
 // DirectRelease is merge_pr's --release route. LeadFlag is --lead's, "" a story PR's, and any other
 // route --board's.
 const DirectRelease = "--release"
@@ -268,7 +272,7 @@ func directReview(d Deps, a DirectArgs, why string) bool {
 // directReviewHeld is the refusal of the PR at url that waits on a review the repo requires, which goes
 // with DirectHoldReview; the queue branch gives it too.
 func directReviewHeld(url string) string {
-	return "held: " + url + " (the repo requires an approving review); the user merges it"
+	return "held: " + url + " (" + DirectReviewWhat + "); the user merges it"
 }
 
 // directRan reports whether gh started, ran to its end and exited 0.

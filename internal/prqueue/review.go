@@ -12,12 +12,13 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // The tags ReviewItems puts before an item's merge: line, as lead_review_items does.
 const (
-	// ReviewTagHeld is a row of PRs held for a protected path or for dropped base lines, with or
-	// without costs money.
+	// ReviewTagHeld is a row of PRs held for a protected path, for dropped base lines or for a review
+	// the repo requires, with or without costs money.
 	ReviewTagHeld = "p"
 	// ReviewTagCosts is a costs: money row.
 	ReviewTagCosts = "1"
@@ -77,12 +78,14 @@ const (
 	reviewIFS = " \t\n"
 )
 
-// reviewHeldRows start the rows of PRs held for a protected path or dropped base lines.
+// reviewHeldRows start the rows of PRs held for a protected path, dropped base lines or a required review.
 var reviewHeldRows = []string{
 	reviewIndent + "awaiting your merge (protected path): ",
 	reviewIndent + "awaiting your merge (costs money) (protected path): ",
 	reviewIndent + "awaiting your merge (dropped base lines): ",
 	reviewIndent + "awaiting your merge (costs money) (dropped base lines): ",
+	reviewIndent + "awaiting your merge (review required): ",
+	reviewIndent + "awaiting your merge (costs money) (review required): ",
 }
 
 // ReviewDeps is what the review items, the heads pass and the queue's merge: lines work through.
@@ -112,8 +115,8 @@ type ReviewDeps struct {
 // ReviewItems is lead_review_items: waiting_on_user's review items as the lead's queue weighs them.
 // A `kept: <slug> <PR URL>... (not reviewed)` row is given as it is, without its indent. A row
 // awaiting the user's merge is `<tag> merge: <slug> <PR URL>...`, an epic's without its "epic ", with
-// <tag> ReviewTagHeld for a row held for a protected path or for dropped base lines, ReviewTagCosts
-// for a costs: money one and ReviewTagPlain for the rest. With a merge setting other than human only a
+// <tag> ReviewTagHeld for a row held for a protected path, dropped base lines or a required review,
+// ReviewTagCosts for a costs: money one and ReviewTagPlain for the rest. With a merge setting other than human only a
 // held or costs: money row waits on the user, as merge holds it for them, so a plain one is left out.
 // Every other row is left out. holds and given go to Waiting. Waiting's error is returned, with no
 // item: bash reads no status of it and weighs what it printed, which would make a failed read an
@@ -164,7 +167,8 @@ func reviewTag(row string) (string, bool) {
 // ` (held: <why>; exit: <exit>)` after it, <why> from each PR's first entry in holds, joined by "; ":
 // `changes <path>[, <path>]...` for the paths, first, and `its files could not be read: <why>` for each
 // unreadable one, with the exit "the user merges it"; an entry dropped says is dropped base lines as it
-// is, with the exit for a checked one or an unchecked one. Each why, path and exit is named once. A PR
+// is, with the exit for a checked one or an unchecked one; and merge.DirectReviewWhat as it is, with the
+// exit "the user merges it". Each why, path and exit is named once. A PR
 // with no entry adds nothing; with none at all the why is "a protected path" and the exit "the user
 // merges it". dropped's error is returned, with no line.
 func MergeShown(tag, line, holds string, dropped func(string) (bool, error)) (string, error) {
@@ -180,6 +184,7 @@ func MergeShown(tag, line, holds string, dropped func(string) (bool, error)) (st
 			continue
 		case strings.HasPrefix(w, reviewUnreadable):
 			w = reviewUnreadWhy + strings.TrimPrefix(w, reviewUnreadable)
+		case w == merge.DirectReviewWhat: // said as it is
 		default:
 			isDropped, err := dropped(w)
 			switch {
@@ -310,8 +315,8 @@ func reviewVerdict(code int) string {
 // (protected_holds urls), to the held file first (HeldHeads), and only then reads the holds, so a hold
 // the builder pushed past is stale by then. For each review item ReviewItems lists, a kept one aside,
 // it reads its PRs' heads (HeadsGreen) and writes `<verdict> <merge: line>` to the verdicts file, keyed
-// by the item's whole line as ReviewLines looks it up. A held PR (a costs: money, protected path or
-// dropped-lines row) is reported once: a later held row that lists it, as a story's and its epic's
+// by the item's whole line as ReviewLines looks it up. A held PR (a costs: money, protected path,
+// dropped-lines or required-review row) is reported once: a later held row that lists it, as a story's and its epic's
 // both may, leaves it out (Unreported), and a row left with none gets no verdict. It is reported once
 // its row wakes the lead (HeadWakes) or is unread, which ReviewLines reports with its merge: line or its
 // unread: line, so a later row listing it still wakes the lead when this one was red, and one failed

@@ -14,6 +14,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // The words protected_holds and merge_rows read and print.
@@ -27,6 +28,7 @@ const (
 	mergeRowsDropped       = "dropped base lines"
 	mergeRowsRow           = "  awaiting your merge"
 	mergeRowsProtectedTag  = " (protected path)"
+	mergeRowsReviewTag     = " (review required)"
 	mergeRowsEntryFields   = 4 // <PR URL> <head> <epoch seconds> <what>
 	mergeRowsDroppedPrefix = mergeRowsDropped + ": "
 	mergeRowsUncheckedPfx  = mergeRowsDropped + " unchecked: "
@@ -137,19 +139,22 @@ func DroppedLinesWhat(what string) bool {
 // MergeRows is merge_rows for an item in review: prs its prs: value, name its slug or `epic <slug>`,
 // holds ProtectedHolds' text and tag its costs tag (" (costs money)" or ""). The PRs holds names go on
 // rows of their own, tagged " (protected path)", or " (dropped base lines)" for an entry
-// DroppedLinesWhat names, then the others on the untagged row; with no PR held, the one row lists prs
+// DroppedLinesWhat names, or " (review required)" for one whose what is merge.DirectReviewWhat, then
+// the others on the untagged row; with no PR held, the one row lists prs
 // as it is. tag goes on each. self says the swarm merges the item's PRs (a one-PR story whose review
 // agent merges it under merge = agent or an agreed HLD's merge grant): then only a held row, or a row whose tag says it costs money, is the
 // user's, and the untagged row is left out. merge_rows printed it, so status called a merge the
 // user's that was not.
 func MergeRows(prs, name, holds, tag string, self bool) []string {
-	var held, dropped, rest string
+	var held, dropped, review, rest string
 	if holds != "" {
-		h := "\n" + holds
+		h := "\n" + holds + "\n"
 		for _, u := range mergeRowsWords(prs) {
 			switch {
 			case strings.Contains(h, "\n"+u+" "+mergeRowsDroppedPrefix), strings.Contains(h, "\n"+u+" "+mergeRowsUncheckedPfx):
 				dropped += " " + u
+			case strings.Contains(h, "\n"+u+" "+merge.DirectReviewWhat+"\n"):
+				review += " " + u
 			case strings.Contains(h, "\n"+u+" "):
 				held += " " + u
 			default:
@@ -158,7 +163,7 @@ func MergeRows(prs, name, holds, tag string, self bool) []string {
 		}
 	}
 	mine := !self || tag != ""
-	if held == "" && dropped == "" {
+	if held == "" && dropped == "" && review == "" {
 		if !mine {
 			return nil
 		}
@@ -170,6 +175,9 @@ func MergeRows(prs, name, holds, tag string, self bool) []string {
 	}
 	if dropped != "" {
 		rows = append(rows, mergeRowsRow+tag+" ("+mergeRowsDropped+"): "+name+dropped)
+	}
+	if review != "" {
+		rows = append(rows, mergeRowsRow+tag+mergeRowsReviewTag+": "+name+review)
 	}
 	if rest != "" && mine {
 		rows = append(rows, mergeRowsRow+tag+": "+name+rest)

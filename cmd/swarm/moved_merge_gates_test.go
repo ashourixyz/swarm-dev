@@ -396,8 +396,8 @@ func (f *movedMergeGatesFix) answer(args []string) (out, errs string, code int) 
 	}
 	switch strings.Join(args[:min(2, len(args))], " ") {
 	case "pr view":
-		out = fmt.Sprintf(`{"state":%q,"headRefOid":%q,"baseRefName":%q,"mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":%q,"isCrossRepository":false,"isDraft":%t,"reviewDecision":""}`,
-			f.of(args, "state"), f.of(args, "head"), f.fx["base"], f.fx["mergecommit"], f.fx["nfiles"], f.fx["headref"], f.fx["draft"] == "true")
+		out = fmt.Sprintf(`{"state":%q,"headRefOid":%q,"baseRefName":%q,"mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":%q,"isCrossRepository":false,"isDraft":%t,"reviewDecision":%q}`,
+			f.of(args, "state"), f.of(args, "head"), f.fx["base"], f.fx["mergecommit"], f.fx["nfiles"], f.fx["headref"], f.fx["draft"] == "true", f.fx["review"])
 	case "pr ready":
 		f.fx["draft"] = "false"
 	case "pr merge":
@@ -448,7 +448,7 @@ func movedMergeGatesJQ(filter, doc string) (out, errs string) {
 	return strings.TrimSuffix(string(b), "\n"), ""
 }
 
-// merge is gh's merge of the PR: refused at a head that is not the PR's; --auto puts the PR in the queue,
+// merge is gh's merge of the PR: refused at a head that is not the PR's, or while review is REVIEW_REQUIRED; --auto puts the PR in the queue,
 // and anything else merges it at movedMergeGatesM.
 func (f *movedMergeGatesFix) merge(line string) (errs string) {
 	switch {
@@ -458,6 +458,8 @@ func (f *movedMergeGatesFix) merge(line string) (errs string) {
 		return "GraphQL: Head branch was modified. Review and try the merge again."
 	case strings.Contains(line, "--auto"):
 		return ""
+	case f.fx["review"] == "REVIEW_REQUIRED":
+		return "GraphQL: At least 1 approving review is required by reviewers with write access. (REVIEW_REQUIRED)"
 	}
 	f.mergedAt()
 	if f.onMerge != nil {
@@ -2016,6 +2018,59 @@ func TestMovedMergeGatesHeldPRs(t *testing.T) {
 			}
 			is(t, "status", f.mergeRows(), row+"(protected path): s "+pr("8")+"\n"+row+"(dropped base lines): s "+u7)
 			is(t, "wait --lead", woken(f), "merge: s "+pr("8")+" (held: changes hooks/x.sh"+exit+"\nmerge: s "+u7+" (held: "+c[0]+": "+c[1]+"; exit: "+c[2]+")")
+		})
+	}
+}
+
+// If a merge GitHub refuses for a required review left no record on the story, or status, wait --lead or
+// their rows did not read it as one, no one would tell the user of the PR only they can merge; if the
+// record stood past a push, or its line printed again at one head, the lead would act on old news: red here.
+func TestMovedMergeGatesReviewRequired(t *testing.T) {
+	t.Parallel()
+	const what, row = "the repo requires an approving review", "awaiting your merge (review required): s " + movedMergeGatesURL
+	const line = "merge: s " + movedMergeGatesURL + " (held: " + what + "; exit: the user merges it)\n"
+	for _, setting := range []string{"agent", "human"} {
+		t.Run("merge = "+setting, func(t *testing.T) {
+			t.Parallel()
+			f := movedMergeGatesNew(t, "merge_protected = on")
+			f.write("proj/.claude/swarm/config", "merge = "+setting+"\nmerge_protected = on\n")
+			f.granted(movedMergeGatesURL)
+			f.set("review", "REVIEW_REQUIRED", "headref", "story/s")
+			// held merges the PR at head, which GitHub refuses, and checks the record it leaves and status's row.
+			held := func(head string) {
+				t.Helper()
+				code, out := f.run("merge", movedMergeGatesURL)
+				if code != 1 || f.hold() != "review" || !strings.Contains(out, "held: "+movedMergeGatesURL+" ("+what+"); the user merges it") {
+					t.Errorf("merge: exit %d, hold %q, want 1 and review:\n%s", code, f.hold(), out)
+				}
+				record := movedMergeGatesEpoch.ReplaceAllString(f.read(movedMergeGatesState), " <time> ")
+				if want := "protected: " + movedMergeGatesURL + " " + head + " <time> " + what + "\n"; !strings.HasPrefix(record, want) {
+					t.Errorf("the story's record is %q, want it to start %q", record, want)
+				}
+				if got := f.mergeRows(); got != row {
+					t.Errorf("status's rows are %q, want %q", got, row)
+				}
+			}
+			// polled is one poll of wait --lead: its exit code and all it printed.
+			polled := func(rule string, wantCode int, want string) {
+				t.Helper()
+				if code, out := f.lead("0"); code != wantCode || out != want {
+					t.Errorf("%s: wait --lead 0 exits %d and prints %q, want %d and %q", rule, code, out, wantCode, want)
+				}
+			}
+			held(movedMergeGatesHead)
+			f.agedHolds()
+			polled("the hold gives its merge: line", 0, line)
+			polled("and none on the next poll", 1, "")
+			if setting == "human" {
+				return // a stale hold there leaves the untagged merge: line, as for any PR of the user's
+			}
+			f.set("head", movedMergeGatesLater, movedMergeGatesLater+".checks", movedMergeGatesGreen, "workflows."+movedMergeGatesLater, "[]")
+			polled("a new head no merge has tried gives none", 1, "")
+			time.Sleep(time.Second) // a hold's time is in whole seconds, and it must be past the pass's
+			held(movedMergeGatesLater)
+			polled("a hold at the new head gives it again", 0, line)
+			polled("once", 1, "")
 		})
 	}
 }
