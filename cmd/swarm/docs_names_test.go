@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/intervene"
+	"github.com/redscaresu/swarm-dev/internal/touchesrows"
 )
 
 // docsNamesRepo is the repo's root, from this package's folder.
@@ -368,7 +370,8 @@ func TestDocsNamesStoryClashRows(t *testing.T) {
 	var stderr bytes.Buffer
 	w := storyWire{c: &call{stderr: &stderr, frame: readFrame(environ), store: store.Files{}}, slug: "a"}
 	rows, err := w.rows()
-	if err != nil || len(rows) != 1 || rows[0].Line() != "b\te2\tready\tbin/x.sh:f check" {
+	want := []touchesrows.Row{{Slug: "b", Epic: "e2", Status: "ready", Entries: []string{"bin/x.sh:f check"}}}
+	if err != nil || !reflect.DeepEqual(rows, want) {
 		t.Errorf("story's rows for a: %v, %v (stderr %q); want b's alone, on bin/x.sh:f check", rows, err, stderr.String())
 	}
 }

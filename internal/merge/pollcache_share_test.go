@@ -119,7 +119,7 @@ func TestShareReadLockWaitEndsWithTheContext(t *testing.T) {
 }
 
 // If Read's form, key or entry differed from the command form's, a Go caller and the watch's
-// _poll-cache reads would each read gh for one argv: this goes red. Both run on the real clock.
+// PollCache reads would each read gh for one argv: this goes red. Both run on the real clock.
 func TestShareReadTakesTheCommandFormsEntry(t *testing.T) {
 	r := newCmdRig(t, iface.GhResult{Stdout: []byte("from the command form")})
 	if code, _ := r.run("10", shareArgv[1:]...); code != 0 || len(r.entries(t)) != 1 {

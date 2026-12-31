@@ -1,7 +1,6 @@
 package main
 
-// The cases that only wait_pr_deadline_test.sh, wait_poll_loop_test.sh, wait_past_test.sh,
-// epic_wait_session_test.sh and next_agents_test.sh checked, moved from bash. Each runs a command's real
+// The deadlines, poll loops and session reads of the wait commands. Each case runs a command's real
 // entry in a process of its own, as bin/swarm.sh execs it, in a project of its own over stub programs.
 // A stub changes what the command reads on its nth call, so no case naps to let something happen.
 

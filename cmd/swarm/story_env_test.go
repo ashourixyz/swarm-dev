@@ -102,15 +102,15 @@ func storyEnvTestRun(dir, file string) (string, string, int) {
 	return stdout.String(), stderr.String(), code
 }
 
-// TestStoryEnvAgentNamesEntry: `_agent-env-names` reads agent_env from the frame's settings, prints the
+// TestStoryEnvAgentNames: storyEnvAgentNames reads agent_env from the frame's settings, prints the
 // names the session has with no newline, and warns on stderr, as agent_env_names did, of each it lacks.
-func TestStoryEnvAgentNamesEntry(t *testing.T) {
+func TestStoryEnvAgentNames(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	c := &call{stdout: &stdout, stderr: &stderr, store: &recordingStore{},
 		frame: readFrame(append(handoff(), "SWARMDEV_CFG_agent_env=FX_A FX_GONE", "SWARMDEV_SRC_agent_env=config"))}
 	code := storyEnvAgentNames(c, []string{"FX_A=a", "AWS_BEARER_TOKEN_BEDROCK=b"})
 	want := "swarm: warning: agent_env: FX_GONE is not set here, so the agent starts without it\n"
 	if stdout.String() != "FX_A" || stderr.String() != want || code != 0 {
-		t.Errorf("_agent-env-names: stdout %q, stderr %q, exit %d; want %q, %q, 0", stdout.String(), stderr.String(), code, "FX_A", want)
+		t.Errorf("storyEnvAgentNames: stdout %q, stderr %q, exit %d; want %q, %q, 0", stdout.String(), stderr.String(), code, "FX_A", want)
 	}
 }

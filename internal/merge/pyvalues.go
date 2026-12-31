@@ -1,4 +1,4 @@
-// Package merge holds the rules ci_gate decides merges by, ported to Go from the Python ci_gate, which it replaced. The binary's _ci-gate and _poll-cache entries run them, for bin/lib/merge.sh's callers. CI's board-only gate (internal/boardonly) calls CIGate itself.
+// Package merge holds the rules ci_gate decides merges by, ported to Go from the Python ci_gate, which it replaced. The binary's _ci-gate entry runs them. CI's board-only gate (internal/boardonly) calls CIGate itself.
 package merge
 
 import (

@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/upgrade_reads_test.sh held: upgrade's reads of Claude Code's list, herdr's list and an
+// upgrade's reads of Claude Code's list, herdr's list and an
 // agent's pane cannot hold it for long, and it starts no more processes with more agents or stories.
 // Each runs bin/swarm.sh's upgrade on upgrade_test.go's fixture.
 

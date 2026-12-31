@@ -111,7 +111,7 @@ The processes that were under an entry with its own stop get a TERM once it has 
 A helper was a program in `bin/lib`, such as a Python file, that a command's bash started.
 None is left, since `bin/lib` is deleted; each was ported this way.
 `_require-trusted` set the pattern: it replaced the Python helper that bash's `require_trusted` ran.
-An inline Python site ports the same way: `_non-fix-cache` replaced the one in bash's `non_fix_cache`, before the patch gate itself moved to Go.
+An inline Python site ports the same way.
 The entry's name is `_` and the helper's file name with each `_` as `-`.
 A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes.
 The entry takes the helper's arguments, and keeps the helper's exit codes and die texts.

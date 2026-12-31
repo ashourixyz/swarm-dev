@@ -1,6 +1,6 @@
 package main
 
-// The case of tests/live_logs_test.sh that ran the hooks' scripts: neither writes to the project the tests
+// The hooks' scripts, run as Claude Code runs them: neither writes to the project the tests
 // run from, SWARM_FORBID_PROJECT. guard_test.go holds the guard's rule in this process; this shows both
 // scripts reach it.
 

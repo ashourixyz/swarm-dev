@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/flow_test.sh held of flow's throughput and time_in_state sections, outcomes' ready
+// flow's throughput and time_in_state sections, outcomes' ready
 // wait and flow's own files. moved_reports_merge_ins_test.go, moved_reports_flaky_test.go and
 // moved_reports_idle_test.go hold the rest.
 

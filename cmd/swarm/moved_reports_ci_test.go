@@ -1,6 +1,6 @@
 package main
 
-// The cases tests/ci_health_test.sh held: flow's ci_health row and its CI time table, over a gh stub.
+// flow's ci_health row and its CI time table, over a gh stub.
 // moved_reports_flaky_test.go holds the section's flaky tests.
 
 import (

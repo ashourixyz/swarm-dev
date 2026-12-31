@@ -525,8 +525,8 @@ func watchMinutes(s string) (int, bool) {
 }
 
 // onHead is review_on_head's reads for slug: its findings and .head files, its carried heads from
-// events.tsv, and whether review-<slug> is open in a pane of this project (reviewPassOpen, as
-// _review-on-head reads it), read from herdr's list only when asked.
+// events.tsv, and whether review-<slug> is open in a pane of this project (reviewPassOpen),
+// read from herdr's list only when asked.
 func (w *watchWire) onHead(slug string) watch.OnHead {
 	c := w.c
 	findings, head := w.reviews(slug)

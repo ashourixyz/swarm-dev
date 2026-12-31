@@ -17,8 +17,8 @@ type kindCase struct {
 	file, kind, why string
 }
 
-// kindCases is every fixture in tests/fixtures/panes and its kind, as tests/pane_prompt_test.sh had
-// them. If someone changes how StuckKind reads a screen, the fixture that screen stands for goes red.
+// kindCases is every fixture in tests/fixtures/panes and its kind. If someone changes how
+// StuckKind reads a screen, the fixture that screen stands for goes red.
 var kindCases = []kindCase{
 	{"prompt.txt", KindPrompt, "a permission prompt (Do you want to proceed?), under an older esc to interrupt"},
 	{"dialog.txt", KindPrompt, "the Teach auto mode dialog"},

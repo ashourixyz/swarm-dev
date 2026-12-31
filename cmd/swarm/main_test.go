@@ -47,7 +47,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// mainKeepOff gives this process the guard tests/test_helpers.sh gives a bash test: every SWARM_, SWARMDEV_
+// mainKeepOff keeps this process, and what it starts, off the user's own setup: every SWARM_, SWARMDEV_
 // and HERDR_ name goes, git reads no config of the user's and finds no key or agent to sign with, and a
 // swarm.sh that would act on the checkout these tests run from is refused (SWARM_FORBID_PROJECT).
 // Three names are set empty, as unset is not off for them. mainGhEnv fills an unset mainWorkflowCacheVar

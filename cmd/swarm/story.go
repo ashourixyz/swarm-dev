@@ -251,12 +251,12 @@ func (w storyWire) clashParent() (string, error) {
 	return on, err
 }
 
-// overlap is touches_overlap: the rows _touches-rows read, builder_state of a ready one, and money_walk.
+// overlap is touches_overlap: touches_rows' rows, builder_state of a ready one, and money_walk.
 func (w storyWire) overlap(s touchesrows.OverlapStart) touchesrows.OverlapResult {
 	return touchesrows.OverlapCheck(touchesrows.OverlapDeps{Rows: w.rows, Builder: w.builderState, CostsMoney: w.costsMoney}, s)
 }
 
-// rows is touches_rows, a failure said as _touches-rows said it.
+// rows is touches_rows, a failure said after the name the user has always seen.
 func (w storyWire) rows() ([]touchesrows.Row, error) {
 	f := w.c.frame
 	rows, err := touchesrows.Rows(w.c.store, touchesrows.Board{Stories: f.board + "/stories", State: f.project + "/.swarm/board-state/stories",

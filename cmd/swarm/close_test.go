@@ -20,7 +20,7 @@ import (
 
 // closeTestSwarm is a bin/swarm.sh that logs each call to calls beside it, its arguments joined by |,
 // then answers as the arm would: _step-up exits the number in ladder (1, a refusal, with none),
-// _review-pass fails (not reviewed), and _conduct-epic prints the name without conduct-. Every other arm
+// and _review-pass fails (not reviewed). Every other arm
 // prints nothing and exits 0.
 const closeTestSwarm = `#!/usr/bin/env bash
 d="$(dirname "$0")"
@@ -28,7 +28,6 @@ d="$(dirname "$0")"
 case "$1" in
   _step-up) exit "$(cat "$d/ladder" 2>/dev/null || echo 1)" ;;
   _review-pass) exit 1 ;;
-  _conduct-epic) echo "${2#conduct-}" ;;
 esac
 exit 0
 `

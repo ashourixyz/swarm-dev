@@ -11,9 +11,7 @@ import (
 )
 
 func init() {
-	// bash's story_env and agent_env_names (bin/lib/agents.sh) run _story-env and _agent-env-names.
 	register("_story-env", entry{needsFrame: true, run: func(c *call) int { return storyEnvCmd(c, os.Environ()) }})
-	register("_agent-env-names", entry{needsFrame: true, run: func(c *call) int { return storyEnvAgentNames(c, os.Environ()) }})
 }
 
 // storyEnvBare and storyEnvItem are story_env's awk: an env: line with nothing after it but blanks and
@@ -85,13 +83,10 @@ func storyEnvBlock(text []byte) bool {
 	return false
 }
 
-// storyEnvAgentNames is `_agent-env-names`: agent_env_names, agentenv's AgentEnvNames over the frame's
+// storyEnvAgentNames is agent_env_names, which restart runs: agentenv's AgentEnvNames over the frame's
 // agent_env setting and environ, swarm.sh's environment. It warns on stderr of each name environ lacks,
 // prints the names on one line with no newline (nothing for none) and exits 0.
 func storyEnvAgentNames(c *call, environ []string) int {
-	if len(c.args) != 0 {
-		return c.die(exitUsage, fmt.Sprintf("_agent-env-names takes no arguments, and was given %d", len(c.args)))
-	}
 	names, missing := agentenv.AgentEnvNames(c.frame.setting("agent_env"), environ)
 	for _, n := range missing {
 		_, _ = fmt.Fprintf(c.stderr, "swarm: warning: agent_env: %s is not set here, so the agent starts without it\n", n)

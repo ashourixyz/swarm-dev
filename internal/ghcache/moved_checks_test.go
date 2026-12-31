@@ -13,8 +13,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
-// movedChecksGh is the gh stub of the check moved here from tests/flow_test.sh, and good, an answer
-// that is cached.
+// movedChecksGh is a gh stub whose output is not UTF-8, but for good, an answer that is cached.
 const movedChecksGh = `#!/bin/sh
 case "$1" in
   good) printf '{"t": 1}' ;;
@@ -45,7 +44,7 @@ func movedChecksASCII(v any) string {
 	return "'" + b.String() + "'"
 }
 
-// From flow_test.sh: gh's output is UTF-8 whatever the locale, a log's byte that is not UTF-8 is
+// gh's output is UTF-8 whatever the locale, a log's byte that is not UTF-8 is
 // U+FFFD, a JSON answer's makes it no JSON and is not cached, and one on a failed call's stderr keeps
 // gh's error. If a JSON answer were read as a log is, it would be cached; if a failed call dropped a
 // stderr it could not decode, the 502 would go. The good answer shows the cache writes where it looks.

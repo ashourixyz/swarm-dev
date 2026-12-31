@@ -14,7 +14,8 @@ import (
 
 // The poll cache's entries, as the Python poll cache keeps them in one folder
 // (<project>/.swarm/poll-cache): one JSON file per read's form, named by the form's key, holding the
-// form, when its read started and gh's output. The binary's _poll-cache and _ci-gate entries read and write the folder.
+// form, when its read started and gh's output. PollCache and the binary's _ci-gate
+// entry read and write the folder.
 
 const (
 	// pollPrune is the Python poll cache's PRUNE_SECONDS: writing an entry deletes any file in the folder

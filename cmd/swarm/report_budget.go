@@ -10,8 +10,8 @@ import (
 )
 
 // reportBudgetEnv names the tests' skip of the budget read: with it reportBudgetOff, reportBudget
-// reads nothing and lets the report run. tests/test_helpers.sh sets it, so no bash test makes the
-// rate_limit call. No agent gets it: it has no SWARM_ prefix and is not in internal/agentenv/lists.txt's
+// reads nothing and lets the report run, so a test
+// that sets it makes no rate_limit call. No agent gets it: it has no SWARM_ prefix and is not in internal/agentenv/lists.txt's
 // AGENT_ENV, and TestLaunchTextReadBack in internal/agentenv/launch_test.go holds that.
 const (
 	reportBudgetEnv = "SWARMDEV_REPORT_BUDGET"
