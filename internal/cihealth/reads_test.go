@@ -22,7 +22,8 @@ import (
 // readsFile holds the cases, each with what flow_ci_health.py's own functions gave on each pass,
 // recorded once by python3 (the version it names) over the same scripted gh and cache.
 // Since the recording, each commits record a run writes keeps its committer date too, and its
-// records were given it by hand: "committer": {"date": null}, as no scripted answer has one.
+// records were given it by hand: "committer": {"date": null}, as no scripted answer has one. The
+// FAILED case was written by hand once CI's logs held go test's lines.
 const readsFile = "testdata/reads.json"
 
 // readsCase is one case: a cache folder (SWARM_GH_CACHE, or unset), the files in it before the first
@@ -114,6 +115,8 @@ func (h *readsHost) Run(ctx context.Context, args ...string) iface.GhResult {
 //   - Conclusions caches an attempt under another name, caches none, swallows a Stop, or reads
 //     through Gh where it is given CappedGh;
 //   - GitHub or Failed read \d, \s or \S as Go does;
+//   - Failed takes a line that is indented, quoted or has more after it, a package that did not build
+//     or set up, or a bash test file's line;
 //   - an error's text is not what Python's str(e) gives.
 func TestReadsAsPythonRecorded(t *testing.T) {
 	raw, err := os.ReadFile(readsFile)
@@ -344,20 +347,11 @@ func readsCalls(st *State, s readsStepIn) any {
 	return out
 }
 
-// readsFailed is each match of Failed in text: the line, the FAIL's file and the TIMEOUT's file,
-// nil for a group that did not match.
+// readsFailed is each match of Failed in text: the line and the package.
 func readsFailed(text string) any {
 	out := []any{}
-	for _, m := range Failed.FindAllStringSubmatchIndex(text, -1) {
-		groups := []any{}
-		for g := range 3 {
-			if m[2*g] < 0 {
-				groups = append(groups, nil)
-			} else {
-				groups = append(groups, text[m[2*g]:m[2*g+1]])
-			}
-		}
-		out = append(out, groups)
+	for _, m := range Failed.FindAllStringSubmatch(text, -1) {
+		out = append(out, []any{m[0], m[1]})
 	}
 	return out
 }

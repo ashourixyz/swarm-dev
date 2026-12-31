@@ -17,6 +17,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/cihealth"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/optimise"
@@ -209,7 +210,7 @@ func firstLine(s string) string {
 // ci reads what gh says of the repo's CI. A read that fails leaves its part empty, so its findings
 // print nothing, and notes why.
 func (r *optReader) ci(c *call, repo iface.Repo) optimise.CI {
-	ci := optimise.CI{Jobs: map[string]float64{}, Files: map[string]float64{}, Reruns: map[string]int{}}
+	ci := optimise.CI{Jobs: map[string]float64{}, Packages: map[string]float64{}, Reruns: map[string]int{}}
 	ci.Workflows = r.optWorkflows(c)
 	ci.Unread = r.unread
 	got, err := repo.Run(iface.GitCall{Dir: c.frame.project, Bound: optGitSeconds * time.Second, Args: []string{"config", "--get", "remote.origin.url"}})
@@ -227,6 +228,9 @@ func (r *optReader) ci(c *call, repo iface.Repo) optimise.CI {
 	}
 	if r.runs(&ci) {
 		ci.Read = true
+		if ci.Module, err = cihealth.ModulePath(c.store, c.frame.project); err != nil {
+			r.skip("the folders of the slowest packages", err.Error())
+		}
 		r.slowest(&ci)
 		r.reruns(&ci)
 	}
@@ -371,7 +375,7 @@ type optJob struct {
 }
 
 // slowest picks the longest of each workflow's newest green run, reads its jobs' times, and reads the
-// test files' times from the logs of its slowest optLogCap jobs.
+// Go packages' test times from the logs of its slowest optLogCap jobs.
 func (r *optReader) slowest(ci *optimise.CI) {
 	seen := map[int64]bool{} // by the workflow's id: two workflow files may share a name:
 	for _, run := range ci.Runs {
@@ -409,9 +413,9 @@ func (r *optReader) slowest(ci *optimise.CI) {
 		// prints them anyway, does not know the flag.
 		var log []byte
 		path := "repos/" + r.repo + "/actions/jobs/" + strconv.FormatInt(j.ID, 10) + "/logs"
-		if r.ghOr("ci test files", "unknown flag", optLogSeconds, &log, "api", path, "--allow-escape-sequences") ||
-			r.gh("ci test files", optLogSeconds, &log, "api", path) {
-			optimise.FileTimes(log, ci.Files)
+		if r.ghOr("ci test times", "unknown flag", optLogSeconds, &log, "api", path, "--allow-escape-sequences") ||
+			r.gh("ci test times", optLogSeconds, &log, "api", path) {
+			optimise.FileTimes(log, ci.Packages)
 		}
 	}
 }

@@ -1,6 +1,7 @@
 package optimise
 
 import (
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -203,12 +204,13 @@ func TestParseWorkflow(t *testing.T) {
 	}
 }
 
-// If the CI findings drop a slow job or file, a flaky check, a required check the queue never runs or
+// If the CI findings drop a slow job or package, a flaky check, a required check the queue never runs or
 // one that never fails, or print one with no evidence, this goes red.
 func TestCIFindings(t *testing.T) {
 	ci := CI{Read: true, Slowest: Run{ID: 7, Workflow: "CI", WorkflowID: 1, Minutes: 10},
 		Jobs:     map[string]float64{"shard 1": 300, "shard 2": 100},
-		Files:    map[string]float64{"tests/a_test.sh": 280},
+		Module:   "example.com/m",
+		Packages: map[string]float64{"example.com/m/cmd/swarm": 280.4, "example.com/m": 90, "example.com/mod/x": 60},
 		Reruns:   map[string]int{"shard 1": 2},
 		Required: []string{"test (ubuntu-latest)", "zizmor", "app-check"},
 		Queue:    true,
@@ -237,13 +239,22 @@ func TestCIFindings(t *testing.T) {
 	want := strings.Join([]string{
 		`1. ci: job "shard 1" took 300 s in run 7 (CI), one of its 2 jobs, and the workflow ran 1 time of the last 21 runs. Fix: split the job, or cut what it waits on.`,
 		`2. ci: job "shard 2" took 100 s in run 7 (CI), one of its 2 jobs, and the workflow ran 1 time of the last 21 runs. Fix: split the job, or cut what it waits on.`,
-		`3. ci: tests/a_test.sh took 280 s in run 7 (CI), of the 1 test file its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.`,
-		`4. ci: check "shard 1" was red, then green on a rerun of the same head, 2 times in the last 21 runs. Fix: find why it flakes from a red run's log and fix the test or the code under it.`,
-		`5. ci: required check "test (ubuntu-latest)" comes from .github/workflows/ci.yml, which does not run on merge_group, so the merge queue waits for a check that never comes. Fix: add merge_group to .github/workflows/ci.yml's on:.`,
-		`6. ci: required check "zizmor" (.github/workflows/z.yml): its workflow passed 20 of the last runs and failed none. Fix: break what it guards and see it go red; if it cannot, stop requiring it.`,
+		`3. ci: the tests of package cmd/swarm took 280 s in run 7 (CI), of the 3 packages its logs timed. Fix: split the job that runs it into shards, or cut its slowest tests (go test -v prints each one's seconds).`,
+		`4. ci: the tests of package example.com/m took 90 s in run 7 (CI), of the 3 packages its logs timed. Fix: split the job that runs it into shards, or cut its slowest tests (go test -v prints each one's seconds).`,
+		`5. ci: the tests of package example.com/mod/x took 60 s in run 7 (CI), of the 3 packages its logs timed. Fix: split the job that runs it into shards, or cut its slowest tests (go test -v prints each one's seconds).`,
+		`6. ci: check "shard 1" was red, then green on a rerun of the same head, 2 times in the last 21 runs. Fix: find why it flakes from a red run's log and fix the test or the code under it.`,
+		`7. ci: required check "test (ubuntu-latest)" comes from .github/workflows/ci.yml, which does not run on merge_group, so the merge queue waits for a check that never comes. Fix: add merge_group to .github/workflows/ci.yml's on:.`,
+		`8. ci: required check "zizmor" (.github/workflows/z.yml): its workflow passed 20 of the last runs and failed none. Fix: break what it guards and see it go red; if it cannot, stop requiring it.`,
 	}, "\n")
 	if got != want {
 		t.Errorf("ci findings:\n%s\nwant:\n%s", got, want)
+	}
+	var touches []string
+	for _, f := range ciFindings(ci)[2:5] {
+		touches = append(touches, strings.Join(f.Touches, ","))
+	}
+	if got := strings.Join(touches, "|"); got != "cmd/swarm|.|" {
+		t.Errorf("the packages' touches: %q, want cmd/swarm, the root and, outside the module, none", got)
 	}
 	if got := ciFindings(CI{}); len(got) != 0 {
 		t.Errorf("CI gh could not read: %v, want none", got)
@@ -296,17 +307,22 @@ func TestStory(t *testing.T) {
 	}
 }
 
-// If the job log reader misses scripts/test.sh's ok or FAIL line after a job log's timestamp, keeps
-// the smaller of two times, or takes a line that only quotes one, this goes red.
+// If the job log reader misses go test's ok or FAIL line after a job log's timestamp, reads whole seconds
+// only, keeps the smaller of two times, or takes a line that only quotes one, or that has no seconds, this
+// goes red.
 func TestFileTimes(t *testing.T) {
-	log := "2026-12-06T14:03:51.7112012Z ok   tests/a_test.sh 12s\r\n" +
-		"2026-12-06T14:03:52.1Z FAIL tests/b_test.sh 30s\n" +
-		"2026-12-06T14:03:53.1Z ok   tests/a_test.sh 7s\n" +
-		"2026-12-06T14:03:54.1Z   echo ok   tests/c_test.sh 99s\n"
+	log := "2026-12-06T14:03:51.7112012Z ok  \texample.com/m/a\t12.345s\r\n" +
+		"2026-12-06T14:03:52.1Z FAIL\texample.com/m/b\t30.5s\n" +
+		"2026-12-06T14:03:53.1Z ok  \texample.com/m/a\t7.001s\n" +
+		"2026-12-06T14:03:53.2Z ok  \texample.com/m/cover\t2.5s\tcoverage: 51.0% of statements\n" +
+		"2026-12-06T14:03:53.3Z ok  \texample.com/m/cached\t(cached)\n" +
+		"2026-12-06T14:03:53.4Z FAIL\texample.com/m/broken [build failed]\n" +
+		"2026-12-06T14:03:54.1Z   echo ok  \texample.com/m/c\t99.1s\n"
 	times := map[string]float64{}
 	FileTimes([]byte(log), times)
-	if len(times) != 2 || times["tests/a_test.sh"] != 12 || times["tests/b_test.sh"] != 30 {
-		t.Errorf("FileTimes: %v, want a 12 and b 30", times)
+	want := map[string]float64{"example.com/m/a": 12.345, "example.com/m/b": 30.5, "example.com/m/cover": 2.5}
+	if !maps.Equal(times, want) {
+		t.Errorf("FileTimes: %v, want %v", times, want)
 	}
 }
 

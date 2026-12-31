@@ -35,7 +35,8 @@ type CI struct {
 	Runs      []Run              // completed runs, newest first
 	Slowest   Run                // the run whose jobs and logs were read: the longest of the newest green runs
 	Jobs      map[string]float64 // that run's jobs' seconds, by name
-	Files     map[string]float64 // that run's test files' seconds, from its jobs' logs
+	Packages  map[string]float64 // that run's Go packages' test seconds, by import path, from its jobs' logs
+	Module    string             // the module path the project's go.mod names; "" when it has none
 	Reruns    map[string]int     // a check that was red on a run's attempt and green on its rerun: how many times
 	Required  []string           // the default branch's required checks
 	Queue     bool               // the default branch has a merge queue
@@ -52,23 +53,34 @@ var red = map[string]bool{"failure": true, "timed_out": true, "startup_failure":
 
 // The thresholds the CI findings use.
 const (
-	slowTop       = 3  // the slowest jobs and test files named
+	slowTop       = 3  // the slowest jobs and Go packages named
 	neverFailRuns = 20 // the green runs a required check's workflow needs, and no red one, to call it one that never fails
 	minHeads      = 3  // the PR heads the median CI time needs
 )
 
-// fileLine is scripts/test.sh's line for a test file that ended, ok or FAIL with its seconds, after the
-// timestamp a job log puts before each line.
-var fileLine = regexp.MustCompile(`(?m)^(?:\S+Z )?(?:ok|FAIL) +(\S+) ([0-9]+)s\r?$`)
+// fileLine is go test's line for a package whose tests ended, ok or FAIL with its seconds, after the
+// timestamp a job log puts before each line. An ok line may end with its coverage or [no tests to run].
+// A cached result has no seconds, and a package that did not build none either, so neither matches.
+var fileLine = regexp.MustCompile(`(?m)^(?:\S+Z )?(?:ok  |FAIL)\t(\S+)\t([0-9]+(?:\.[0-9]+)?)s(?:[ \t].*)?\r?$`)
 
-// FileTimes adds the test files' seconds in a job's log to times, keeping the larger of two.
+// FileTimes adds the Go packages' test seconds in a job's log to times, by import path, keeping the
+// larger of two.
 func FileTimes(log []byte, times map[string]float64) {
 	for _, m := range fileLine.FindAllSubmatch(log, -1) {
-		secs, _ := strconv.Atoi(string(m[2]))
-		if s := float64(secs); s > times[string(m[1])] {
+		if s, _ := strconv.ParseFloat(string(m[2]), 64); s > times[string(m[1])] {
 			times[string(m[1])] = s
 		}
 	}
+}
+
+// packageFolder is the folder of the Go package pkg from the root of module, whose go.mod is there, and
+// false when pkg is not in module or module is "".
+func packageFolder(module, pkg string) (string, bool) {
+	if module != "" && pkg == module {
+		return ".", true
+	}
+	folder, in := strings.CutPrefix(pkg, module+"/")
+	return folder, in && module != ""
 }
 
 // ParseWorkflow reads a workflow file's name, whether its on: names merge_group, and its jobs' check
@@ -225,11 +237,18 @@ func ciFindings(ci CI) []Finding {
 			Fix:   "split the job, or cut what it waits on",
 			Title: "CI's " + j + " job no longer sets the floor of every run"})
 	}
-	for _, f := range top(ci.Files, slowTop) {
-		out = append(out, Finding{Kind: KindCI, Cost: ci.Files[f] / 60 * float64(runsOf), Touches: []string{f},
-			What:  f + " took " + round(ci.Files[f]) + " s in " + run + ", of the " + count(len(ci.Files), "test file", "test files") + " its logs timed",
-			Fix:   "split it into files by what it checks, or cut its fixed sleeps and slow polls",
-			Title: f + " no longer sets a floor on every CI run"})
+	for _, pkg := range top(ci.Packages, slowTop) {
+		name, touches := pkg, []string(nil)
+		if folder, in := packageFolder(ci.Module, pkg); in {
+			touches = []string{folder}
+			if folder != "." {
+				name = folder
+			}
+		}
+		out = append(out, Finding{Kind: KindCI, Cost: ci.Packages[pkg] / 60 * float64(runsOf), Touches: touches,
+			What:  "the tests of package " + name + " took " + round(ci.Packages[pkg]) + " s in " + run + ", of the " + count(len(ci.Packages), "package", "packages") + " its logs timed",
+			Fix:   "split the job that runs it into shards, or cut its slowest tests (go test -v prints each one's seconds)",
+			Title: name + "'s tests no longer set a floor on every CI run"})
 	}
 	ciMin, _, _ := medianCI(ci)
 	if ciMin == 0 {

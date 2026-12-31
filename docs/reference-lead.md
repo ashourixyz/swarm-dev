@@ -1549,7 +1549,8 @@ A kind with no evidence prints nothing, and a read that failed prints a `skipped
 The kinds:
 
 - `ci`: from gh, over the newest 100 runs.
-  Of each workflow's newest green run, it reads the longest: its slowest jobs, and its slowest test files from its jobs' logs (scripts/test.sh's `ok` and `FAIL` lines; at most 20 logs, with `--allow-escape-sequences` where gh knows it).
+  Of each workflow's newest green run, it reads the longest: its slowest jobs, and its slowest Go packages from its jobs' logs (go test's `ok` and `FAIL` lines; at most 20 logs, with `--allow-escape-sequences` where gh knows it).
+  A package in the module the project's `go.mod` names is named by its folder, which is the `touches` of the story `--file` writes; any other keeps its import path and gives no `touches`.
   A check that was red on one attempt and green itself on the rerun of the same head (at most 10 reruns read).
   A required check of the default branch (from its rulesets and classic branch protection) that no workflow file running on `merge_group` may give, while the branch has a merge queue (GitHub's `mergeQueue` answer, from a ruleset or classic protection).
   It prints none of these while a workflow file could not be read, as that file may be the one.

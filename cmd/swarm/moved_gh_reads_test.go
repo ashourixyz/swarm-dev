@@ -310,7 +310,8 @@ func movedGhReadsFlowSetup(t *testing.T, root string) string {
 	tellWrite(t, g+"merged", "["+merged("1", m1)+","+merged("9", m9)+"]")
 	tellWrite(t, g+"runs.json", "["+strings.Join(listed, ",")+"]")
 	tellWrite(t, g+"jobs", `[{"jobs":[{"name":"test","run_attempt":1,"started_at":"2026-10-01T10:00:00Z","completed_at":"2026-10-01T10:05:00Z"}]}]`)
-	tellWrite(t, g+"log-11", "test\trun\t2026-10-01T10:04:00.000Z FAIL tests/x_test.sh 3s\ntest\trun\t2026-10-01T10:04:01.000Z noise\n")
+	tellWrite(t, g+"log-11", "test\trun\t2026-10-01T10:04:00.000Z --- FAIL: TestX (0.01s)\n"+
+		"test\trun\t2026-10-01T10:04:00.000Z FAIL\texample.com/m\t3.012s\ntest\trun\t2026-10-01T10:04:01.000Z noise\n")
 	movedReportsGit(t, p, "init", "-q")
 	movedReportsGit(t, p, "remote", "add", "origin", "https://github.com/o/r.git") // a window with no PR still lists the origin's runs
 	tellMust(t, os.MkdirAll(root+"/bin", 0o755))
@@ -367,8 +368,8 @@ func TestMovedGhReadsFlowCache(t *testing.T) {
 
 	first, calls := flow("--since", since)
 	movedReportsIs(t, "the first run reads PR 1 whole, and lists from the window's start", reads(calls), "7 2026-12-05 %3E%3D"+since)
-	if !strings.Contains(first, "tests/x_test.sh\t1\t") {
-		t.Errorf("no flaky x_test.sh from run 11's log in:\n%s", first)
+	if !strings.Contains(first, "\nexample.com/m TestX\t1\t") {
+		t.Errorf("no flaky TestX from run 11's log in:\n%s", first)
 	}
 	second, calls := flow("--since", since)
 	movedReportsIs(t, "a second run prints the first's output", second, first)

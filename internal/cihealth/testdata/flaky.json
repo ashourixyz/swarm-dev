@@ -46,7 +46,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z ok 1\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\ntest\tRun tests\t2026-11-02T10:00:01.5Z     FAIL tests/b_test.sh 3s\ntest\tRun tests\t2026-11-02T10:00:01.5Z echo \"FAIL tests/c_test.sh 1s\"\ntest\tRun tests\t2026-11-02T10:00:01.5Z + FAIL tests/d_test.sh 2s\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s   \ntest\tRun tests\tFAIL tests/e_test.sh 4s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z ok 1\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/a\t12.012s\ntest\tRun tests\t2026-11-02T10:00:01.5Z     FAIL\texample.com/m/b\t3.012s\ntest\tRun tests\t2026-11-02T10:00:01.5Z echo \"FAIL\texample.com/m/c\t1.012s\"\ntest\tRun tests\t2026-11-02T10:00:01.5Z + FAIL\texample.com/m/d\t2.012s\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/a\t12.012s   \ntest\tRun tests\tFAIL\texample.com/m/e\t4.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -59,7 +59,7 @@
     {
      "rows": [
       [
-       "tests/a_test.sh",
+       "example.com/m/a",
        "1",
        "2026-11-02",
        "https://github.com/o/r/actions/runs/10/attempts/1"
@@ -95,7 +95,7 @@
       }
      ],
      "tree": {
-      "o--r/logs/10-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}"
+      "o--r/logs/10-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\"}"
      },
      "error": "gh run view 10 -R o/r --attempt 1 --log-failed: an answer it could not read",
      "limit": "",
@@ -104,7 +104,7 @@
     {
      "rows": [
       [
-       "tests/a_test.sh",
+       "example.com/m/a",
        "1",
        "2026-11-02",
        "https://github.com/o/r/actions/runs/10/attempts/1"
@@ -127,7 +127,7 @@
       }
      ],
      "tree": {
-      "o--r/logs/10-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}"
+      "o--r/logs/10-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\"}"
      },
      "error": "gh api repos/o/r/pulls/1: no recorded answer",
      "limit": "",
@@ -136,7 +136,7 @@
    ]
   },
   {
-   "name": "a TIMEOUT line and a job that ended without a result",
+   "name": "a FAIL line in each of two attempts, beside a build that failed and a line with more after it",
    "urls": [
     "https://github.com/o/r/pull/1"
    ],
@@ -191,7 +191,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z TIMEOUT tests/slow_test.sh after 600s\ntest\tRun tests\t2026-11-02T10:00:01.5Z TIMEOUT tests/half_test.sh after\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/x_test.sh 1s trailing\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/slow\t600.012s\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/half [build failed]\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/x\t1.000s trailing\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -207,7 +207,7 @@
       "2",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/gone_test.sh: its job ended without a result\ntest\tRun tests\t2026-11-02T10:00:01.5Z TIMEOUT tests/slow_test.sh after 9s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/gone\t7.012s\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/slow\t9.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -220,13 +220,13 @@
     {
      "rows": [
       [
-       "tests/gone_test.sh",
+       "example.com/m/gone",
        "1",
        "2026-11-03",
        "https://github.com/o/r/actions/runs/20/attempts/2"
       ],
       [
-       "tests/slow_test.sh",
+       "example.com/m/slow",
        "1",
        "2026-11-03",
        "https://github.com/o/r/actions/runs/20/attempts/1"
@@ -289,8 +289,8 @@
       }
      ],
      "tree": {
-      "o--r/logs/20-2.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/gone_test.sh: its job ended without a result\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z TIMEOUT tests/slow_test.sh after 9s\"}",
-      "o--r/logs/20-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z TIMEOUT tests/slow_test.sh after 600s\"}",
+      "o--r/logs/20-2.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/gone\\t7.012s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/slow\\t9.012s\"}",
+      "o--r/logs/20-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/slow\\t600.012s\"}",
       "o--r/attempts/20-2.json": "{\"conclusion\": \"failure\"}",
       "o--r/attempts/20-1.json": "{\"conclusion\": \"timed_out\"}"
      },
@@ -345,7 +345,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t﻿2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\ntest\tRun tests\t﻿﻿2026-11-02T10:00:01.5Z FAIL tests/two_boms_test.sh 1s\n",
+     "out": "test\tRun tests\t﻿2026-11-02T10:00:01.5Z FAIL\texample.com/m/a\t12.012s\ntest\tRun tests\t﻿﻿2026-11-02T10:00:01.5Z FAIL\texample.com/m/two_boms\t1.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -358,7 +358,7 @@
     {
      "rows": [
       [
-       "tests/a_test.sh",
+       "example.com/m/a",
        "1",
        "2026-11-02",
        "https://github.com/o/r/actions/runs/30/attempts/1"
@@ -394,7 +394,7 @@
       }
      ],
      "tree": {
-      "o--r/logs/30-1.json": "{\"fail\": \"test\\tRun tests\\t\\ufeff2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}"
+      "o--r/logs/30-1.json": "{\"fail\": \"test\\tRun tests\\t\\ufeff2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\"}"
      },
      "error": "gh run view 30 -R o/r --attempt 1 --log-failed: an answer it could not read",
      "limit": "",
@@ -403,7 +403,7 @@
    ]
   },
   {
-   "name": "a log gh cannot read, and one that names no test file",
+   "name": "a log gh cannot read, and one that names no failed package",
    "urls": [
     "https://github.com/o/r/pull/1"
    ],
@@ -495,7 +495,7 @@
      "rows": [],
      "lines": [
       "flaky tests: could not read https://github.com/o/r/actions/runs/40/attempts/1: gh run view 40 -R o/r --attempt 1 --log-failed: HTTP 404: Not Found[0m",
-      "flaky tests: 1 of the 1 flaky runs whose failed logs were read have no FAIL or TIMEOUT tests/<file> line"
+      "flaky tests: 1 of the 1 flaky runs whose failed logs were read have no FAIL <package> <n>s line from go test"
      ],
      "listed": [
       [
@@ -716,7 +716,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/a\t12.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -732,7 +732,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/b\t2.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -748,7 +748,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/c_test.sh 2s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/c\t2.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -761,13 +761,13 @@
     {
      "rows": [
       [
-       "tests/a_test.sh",
+       "example.com/m/a",
        "1",
        "2026-11-04",
        "https://github.com/o/r/actions/runs/60/attempts/1"
       ],
       [
-       "tests/b_test.sh",
+       "example.com/m/b",
        "1",
        "2026-11-03",
        "https://github.com/o/r/actions/runs/62/attempts/1"
@@ -825,8 +825,8 @@
       }
      ],
      "tree": {
-      "o--r/logs/60-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}",
-      "o--r/logs/62-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\"}"
+      "o--r/logs/60-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\"}",
+      "o--r/logs/62-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/b\\t2.012s\"}"
      },
      "error": "gh run view 62 -R o/r --attempt 1 --log-failed: an answer it could not read",
      "limit": "",
@@ -1112,7 +1112,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/a\t12.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -1125,7 +1125,7 @@
     {
      "rows": [
       [
-       "tests/a_test.sh",
+       "example.com/m/a",
        "1",
        "2026-11-02",
        "https://github.com/lead/proj/actions/runs/90/attempts/1"
@@ -1167,7 +1167,7 @@
       }
      ],
      "tree": {
-      "lead--proj/logs/90-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}"
+      "lead--proj/logs/90-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\"}"
      },
      "error": "gh run view 90 -R lead/proj --attempt 1 --log-failed: an answer it could not read",
      "limit": "",
@@ -1420,7 +1420,7 @@
    ]
   },
   {
-   "name": "health's conclusions kept, and a file in two runs worst first",
+   "name": "health's conclusions kept, and a package in two runs worst first",
    "urls": [
     "https://github.com/o/r/pull/1",
     "https://github.com/o/r/pull/2"
@@ -1552,7 +1552,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/z_test.sh 1s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/a\t12.012s\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/z\t1.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -1568,7 +1568,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/a\t12.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -1584,7 +1584,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/b\t2.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -1597,19 +1597,19 @@
     {
      "rows": [
       [
-       "tests/a_test.sh",
+       "example.com/m/a",
        "2",
        "2026-11-05",
        "https://github.com/o/r/actions/runs/110/attempts/1"
       ],
       [
-       "tests/b_test.sh",
+       "example.com/m/b",
        "1",
        "2026-11-06",
        "https://github.com/o/r/actions/runs/113/attempts/1"
       ],
       [
-       "tests/z_test.sh",
+       "example.com/m/z",
        "1",
        "2026-11-05",
        "https://github.com/o/r/actions/runs/110/attempts/1"
@@ -1710,9 +1710,9 @@
      ],
      "tree": {
       "o--r/commits/1-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"x1\", \"commit\": {\"message\": \"m\", \"committer\": {\"date\": null}}}]]",
-      "o--r/logs/111-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}",
-      "o--r/logs/113-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\"}",
-      "o--r/logs/110-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/z_test.sh 1s\"}",
+      "o--r/logs/111-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\"}",
+      "o--r/logs/113-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/b\\t2.012s\"}",
+      "o--r/logs/110-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/z\\t1.012s\"}",
       "o--r/pulls/1.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b1\"}, \"base\": {\"ref\": \"main\"}}",
       "o--r/attempts/110-1.json": "{\"conclusion\": \"failure\"}",
       "o--r/runs/1-2026-11-03T00:00:00Z.json": "[{\"databaseId\": 110, \"headSha\": \"x1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-05T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-05T10:00:00Z\", \"updatedAt\": \"2026-11-05T10:00:00Z\"}]"
@@ -1792,7 +1792,7 @@
       "1",
       "--log-failed"
      ],
-     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\n",
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL\texample.com/m/a\t12.012s\n",
      "err": "",
      "exit": 0,
      "times": 1
@@ -1805,7 +1805,7 @@
     {
      "rows": [
       [
-       "tests/a_test.sh",
+       "example.com/m/a",
        "1",
        "2026-11-02",
        "https://github.com/O/R/actions/runs/120/attempts/1"
@@ -1868,7 +1868,7 @@
      ],
      "tree": {
       "o--r/commits/3-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"y1\", \"commit\": {\"message\": \"m\", \"committer\": {\"date\": null}}}]]",
-      "o--r/logs/120-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}",
+      "o--r/logs/120-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL\\texample.com/m/a\\t12.012s\"}",
       "o--r/pulls/3.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b3\"}, \"base\": {\"ref\": \"main\"}}",
       "o--r/runs/3-2026-11-03T00:00:00Z.json": "[{\"databaseId\": 120, \"headSha\": \"y1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-02T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T10:00:00Z\", \"updatedAt\": \"2026-11-02T10:00:00Z\"}, {\"databaseId\": 121, \"headSha\": \"y1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-02T11:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T11:00:00Z\", \"updatedAt\": \"2026-11-02T11:00:00Z\"}]"
      },
