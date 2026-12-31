@@ -511,7 +511,7 @@ Repeat until a step below says stop:
      waits for <p> to merge` why (after `swarm: `) waits for <p>'s merge, and a builder that pushed nothing gets one
      nudge.
      A why that quotes a line from the agent's `swarm.sh merge` goes by **Your own story merges**, below step 3.
-     The line goes once a review agent starts on the story again or it leaves the board.
+     The line goes once a review agent starts on the story again, the story is no longer `ready` or in `review` (you blocked it, say), or it leaves the board.
      A `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: <exit>` line is a review agent whose turn ended the stop grace ago (`SWARM_STOP_GRACE`, 120 s by default) with no review file and no stop note, often on a question to nobody.
      `swarm.sh stalls` prints the same line only after `stall_minutes`.
      A review file older than the agent's brief is an earlier round's, so it counts as none there.

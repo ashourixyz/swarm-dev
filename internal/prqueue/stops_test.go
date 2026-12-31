@@ -171,13 +171,14 @@ func stopsTestStories(t *testing.T, board string) []string {
 
 // TestStopsAgainstBash runs each case of cases.tsv through stops.go over record.sh's project and
 // stand-ins, and checks UserMerges for every story file and StopLines' output against the bash's rows
-// in expected.tsv. If a rule drifts from its bash, its rows go red: a done story's note, a note with
+// in expected.tsv. If a rule drifts from its bash, its rows go red: a done or blocked story's note, a note with
 // no story file, a dot name or a folder shown; a review story whose PR waits on the user's merge
 // shown, or one that does not hidden (kept, a merge grant under merge = human, costs money, a held:
 // merge, a merge outcome that names the user's merge, a review ok since, a later merge, a tail cut
 // off); a note under the grace shown, or one exactly at it hidden; a told note hidden, whatever its
 // marker, its conductor or herdr's list says; no herdr list that does not keep LEAD_SEEN's stopped:
-// lines; a note's CR or NUL kept. The told notes' lines are not the bash's: record.sh says why.
+// lines; a note's CR or NUL kept. The told notes' lines are not the bash's: record.sh says why. Nor is
+// the blocked story's missing line: the bash hid only a done story's.
 func TestStopsAgainstBash(t *testing.T) {
 	want := map[string]string{}
 	for _, r := range stopsTestRead(t, stopsTestExpected, 4) {
@@ -318,6 +319,29 @@ func TestStopsToldNote(t *testing.T) {
 	s.Now = noted.Add(stopsToldTestGrace * time.Second)
 	if got := s.StopLines(); !slices.Equal(got, want) {
 		t.Errorf("told notes the first poll at the grace: %q\nwant %q", got, want)
+	}
+}
+
+// If StopLines went by the note alone, or hid only a done story, a story the lead then blocked or put off
+// would keep its line: this goes red. The same story, its note past the grace and its PR not the
+// user's to merge, gives its line while in review or ready and none once it is anything else.
+func TestStopsLineGoesWithStatus(t *testing.T) {
+	dir, s := stopsToldTestProject(t)
+	s.Merge = stopsMergeAgent
+	const slug = "told-review"
+	for _, c := range []struct {
+		status string
+		want   bool
+	}{{"review", true}, {"ready", true}, {"blocked", false}, {"later", false}, {"done", false}} {
+		text := "---\nstatus: " + c.status + "\nkind: code\n---\n"
+		if err := os.WriteFile(filepath.Join(dir, "board", "stories", slug+".md"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		lines := s.StopLines()
+		got := slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, stopsPrefix+slug+" ") })
+		if got != c.want {
+			t.Errorf("a %s story: a stopped: line %v, want %v, in %q", c.status, got, c.want, lines)
+		}
 	}
 }
 

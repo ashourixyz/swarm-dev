@@ -290,7 +290,8 @@ How each kind of stop reaches an owner:
   a tab record as a conductor), as a merge note does, not to the backlog's.
 - No conductor. When the note's tell reached no conductor that still runs (no pane, its report
   written, or started again since), `wait --lead` prints `stopped: <slug> (<the note>), exit: ...`
-  until a review agent starts on the story again or it leaves the board. A story in review that
+  until a review agent starts on the story again, the story is no longer `ready` or in `review`, or it
+  leaves the board. A story in review that
   waits on the user's merge gets none, and a note younger than 120 seconds waits for its tell.
 It judges each finding against the story's touches and **Done when**. A point that only a change to a file
 outside the touches can fix is out of scope; a gap in the PR's own code is a finding, even where the

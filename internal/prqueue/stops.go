@@ -22,7 +22,7 @@ import (
 // The words and paths the stop rules read and compare against.
 const (
 	stopsMergeAgent   = "agent"  // the merge setting under which review agents merge
-	stopsStatusDone   = "done"   // a story's status once it merged
+	stopsStatusReady  = "ready"  // a story's status until its PR is in review
 	stopsStatusReview = "review" // a story's status while its PR is reviewed
 	stopsEventReview  = "review" // events.tsv's command for a review agent's verdict
 	stopsEventMerge   = "merge"  // events.tsv's command for swarm.sh merge
@@ -117,8 +117,9 @@ func (s Stops) UserMerges(story string) bool {
 // note <file>` for each review agent's stop note (<project>/.swarm/reviews/<slug>.stop.md, no dot
 // names, in byte order as bash's glob sorts under LC_ALL=C), once it is Grace seconds old. <note> is the note's first
 // line with every CR taken out, and <conductor> is StoryConductor's. The note is a regular file, its
-// story's file is on the board, and that story is not done and, in review, not one whose PR waits on
-// the user's merge (UserMerges), which is not the lead's.
+// story's file is on the board, and that story is ready or in review: one the lead blocked or put off
+// (later) waits on something else, and a done one has merged. In review, it is not one whose PR waits
+// on the user's merge (UserMerges), which is not the lead's.
 // The tell's marker (<slug>.stop.told beside the note) changes nothing: a note told to a running
 // conductor gets the same line, so a tell after the line neither hides it nor wakes the lead again,
 // as LEAD_SEEN holds whole lines.
@@ -142,7 +143,7 @@ func (s Stops) StopLines() []string {
 			continue
 		}
 		status, _ := stopsValue(s.stopsReader().FM(story, stopsStatusKey))
-		if status == stopsStatusDone || status == stopsStatusReview && s.UserMerges(story) {
+		if status != stopsStatusReady && (status != stopsStatusReview || s.UserMerges(story)) {
 			continue
 		}
 		if s.stopsAge(f) < s.Grace {
