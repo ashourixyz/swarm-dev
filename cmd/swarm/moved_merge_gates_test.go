@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -104,7 +105,46 @@ func movedMergeGatesNew(t *testing.T, config ...string) *movedMergeGatesFix {
 	f.git(f.proj, "init", "-q", "-b", "main")
 	f.git(f.proj, "remote", "add", "origin", root+"/origin.git")
 	f.fresh()
+	t.Cleanup(f.waitForClosers)
 	return f
+}
+
+// movedMergeGatesCloserEnd is how long waitForClosers gives a waiter to end on its own.
+const movedMergeGatesCloserEnd = 30 * time.Second
+
+// waitForClosers is the cleanup that holds the temp folder until each waiter a merge started detached
+// (.swarm/closing/<name>.pid, the step that closes a review agent's pane) has ended: it and the stubs it
+// runs, one at a time, write in the project, so a folder removed under it fails the test's own cleanup
+// with "directory not empty". The fixture's poll is short, so a waiter ends within a few polls of the
+// pane's close. One that runs past its bound is sent a TERM and fails the test: the project has a
+// waiter this fixture does not end. A pid file the waiter removed itself is a waiter that has ended.
+func (f *movedMergeGatesFix) waitForClosers() {
+	files, _ := filepath.Glob(f.proj + "/.swarm/closing/*.pid")
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		pid, perr := strconv.Atoi(strings.TrimSpace(string(data)))
+		if err != nil || perr != nil {
+			f.t.Errorf("waiter pid file %s: %v %v", file, err, perr)
+			continue
+		}
+		if !movedMergeGatesGone(pid, movedMergeGatesCloserEnd) {
+			_ = syscall.Kill(pid, syscall.SIGTERM)
+			f.t.Errorf("the waiter %s (pid %d) still runs %s after its merge", file, pid, movedMergeGatesCloserEnd)
+		}
+	}
+}
+
+// movedMergeGatesGone waits up to limit for process pid to end and says whether it did.
+func movedMergeGatesGone(pid int, limit time.Duration) bool {
+	for until := time.Now().Add(limit); bridgeAlive(pid); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(until) {
+			return false
+		}
+	}
+	return true
 }
 
 // stubs puts a gh that f answers in f.bin, a claude that logs its calls, and a herdr with no agent.
@@ -215,7 +255,7 @@ func (f *movedMergeGatesFix) environ() []string {
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t",
 		runMainEnv + "=1", envHome + "=" + f.home, envDispatched + "=1", "SWARMDEV_BIN=" + os.Args[0],
 		mergeEnvPlugin + "=swarm-dev@swarm-dev", mergeEnvMarket + "=swarm-dev", mainWorkflowCacheVar + "=", ghEnvSharedCache + "=",
-		mergePollVar + "=0", mergeReadWaitVar + "=0", mergeGraceVar + "=0", mergeCISecondsVar + "=60", mergeReleaseWait + "=0", "SWARM_SLEEP_SCALE=0.01"}, f.extra...)
+		mergePollVar + "=0", "SWARM_CLOSE_IDLE_POLL=0.1", mergeReadWaitVar + "=0", mergeGraceVar + "=0", mergeCISecondsVar + "=60", mergeReleaseWait + "=0", "SWARM_SLEEP_SCALE=0.01"}, f.extra...)
 }
 
 // git runs git in dir and gives what it printed.
