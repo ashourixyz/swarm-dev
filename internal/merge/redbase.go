@@ -90,7 +90,7 @@ type RedBaseReads struct {
 //     names the story;
 //   - else a check the base requires is red at its head: ci_gate base lists the head's red checks
 //     (every check run and commit status on it, so a scheduled workflow's run counts as a push run's
-//     does), and ci_gate required, read only when one is red, says which of them count
+//     does, but not a Dependabot update's: dependabot.go), and ci_gate required, read only when one is red, says which of them count
 //     (RedBaseRequired). The line names the head and those checks, URLs off. A head red only on
 //     checks the base does not require goes on, as no story would ever turn it green.
 //
@@ -172,7 +172,7 @@ func redBaseHead(in RedBaseIn, r RedBaseReads) (sha, why string) {
 // redBaseCI is ci_gate base at sha, and ci_gate required when it is red: the refusal, or "".
 func redBaseCI(in RedBaseIn, r RedBaseReads, sha string) string {
 	at := "cannot tell whether " + in.Base + " is green at " + cutRunes(sha, shortSHA) + ": "
-	got := redBaseGate(r, "base", in.Repo, sha)
+	got := redBaseGate(r, "base", in.Repo, sha, in.Base)
 	switch got.Code {
 	case ciOK, redBasePending:
 		return ""

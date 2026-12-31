@@ -541,3 +541,65 @@ func TestClearRedOnceANewerRunOfTheWorkflowPassed(t *testing.T) {
 		}
 	}
 }
+
+// clearTestUpdate is a failed Dependabot update on clearTestA: its check run, and its workflow run at path.
+func clearTestUpdate(path string) (check, run string) {
+	return `{"id":1,"name":"Dependabot","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/7/job/1"}`,
+		fmt.Sprintf(`{"id":7,"name":"npm in /. - Update #7","path":%q,"event":"dynamic","head_sha":%q,"run_attempt":1,"status":"completed","conclusion":"failure","html_url":"r"}`, path, clearTestA)
+}
+
+// clearTestWithRuns is ci with runs as its commit's workflow runs.
+func clearTestWithRuns(ci []clearTestAnswer, runs ...string) []clearTestAnswer {
+	for i := range ci {
+		if strings.HasPrefix(ci[i].path, "repos/o/r/actions/runs?") {
+			ci[i].out = fmt.Sprintf(`{"total_count":%d,"workflow_runs":[%s]}`, len(runs), strings.Join(runs, ","))
+		}
+	}
+	return ci
+}
+
+const (
+	clearTestUpdatePath = "dynamic/dependabot/dependabot-updates"
+	clearTestOwnPath    = ".github/workflows/dependabot.yml"
+)
+
+// A red logged for a Dependabot update, before updates were left out of a base's CI or when one could not be told,
+// names a check that no later head passes. If it did not clear on a green head, its fix-main story would hold
+// every merge for good; if a repo's own job of that name, or another red check of the commit, cleared with no run
+// that passed, a red main would read as fixed. Each goes red.
+func TestClearRedOfADependabotUpdate(t *testing.T) {
+	const update = "Dependabot (failure); npm in /. - Update #7 (failure)"
+	for _, c := range []struct {
+		name, path, checks string
+		clears             bool
+	}{
+		{"an update's red", clearTestUpdatePath, update, true},
+		{"an update's red beside another check's", clearTestUpdatePath, update + "; lint (failure)", false},
+		{"a repo's own job of that name", clearTestOwnPath, "Dependabot (failure)", false},
+	} {
+		check, run := clearTestUpdate(c.path)
+		w := newClearTestWorld(t, clearTestCase{events: clearTestRedOn(clearTestA, clearTestKey, c.checks),
+			gh: clearTestGhs(clearTestRules("main"), clearTestCI(clearTestC, "a.go", clearTestA, clearTestCheck("test", "success")),
+				clearTestWithRuns(clearTestCI(clearTestA, "a.go", clearTestD, check, clearTestCheck("lint", "failure")), run))})
+		err := w.ClearRed(clearTestKey, clearTestC, clearTestWhy)
+		if got := slices.Contains(w.trace, "event|main-green|"+clearTestC+"|"+clearTestKey+" "+clearTestA); err != nil || got != c.clears {
+			t.Errorf("%s: cleared %v, %v, after %q; want %v", c.name, got, err, w.trace, c.clears)
+		}
+	}
+}
+
+// If the fix-main run read a base red on a Dependabot update that merge reads green, it would write a story for a
+// red that is none, and that story would hold every merge; if it took a repo's own job of that name for an
+// update, a red main would get no story. Each goes red.
+func TestRunWritesNoFixForADependabotUpdate(t *testing.T) {
+	for path, writes := range map[string]bool{clearTestUpdatePath: false, clearTestOwnPath: true} {
+		check, run := clearTestUpdate(path)
+		w := newClearTestWorld(t, clearTestCase{gh: clearTestGhs([]clearTestAnswer{clearTestHead("main", clearTestA)}, clearTestRules("main"),
+			clearTestWithRuns(clearTestCI(clearTestA, "a.go", clearTestD, clearTestCheck("test", "success"), check), run))})
+		err := w.Clear.Run(".", "main", clearTestA)
+		wrote := slices.ContainsFunc(w.trace, func(l string) bool { return strings.HasPrefix(l, "write|") })
+		if err != nil || wrote != writes || strings.Contains(w.out.String(), "reads green now") == writes {
+			t.Errorf("a run at %s: wrote %v, %v, saying %q; want %v", path, wrote, err, w.out.String(), writes)
+		}
+	}
+}

@@ -210,7 +210,7 @@ var itemAnswers = []recorded{
 // this goes red.
 func TestCIItemsReadsAsPython(t *testing.T) {
 	host := &scriptHost{t: t, answers: itemAnswers}
-	runs, items, err := hostCalls{host}.ciItems(context.Background(), "o/r", itemsSHA)
+	runs, items, err := hostCalls{host}.ciItems(context.Background(), "o/r", itemsSHA, requiredRead{})
 	want := "([{'id': 2, 'head_sha': 'abc1234', 'path': '.github/workflows/ci.yml', 'status': 'completed', 'conclusion': 'success'}], " +
 		"[{'name': 'test', 'app': {'id': 15368}, 'status': 'completed', 'conclusion': 'success', 'completed_at': 't1'}, " +
 		"{'name': 'lint', 'app': {'id': 99}, 'status': 'in_progress', 'conclusion': None}, " +
@@ -231,7 +231,7 @@ func TestCIItemsReadsAsPython(t *testing.T) {
 func TestCIItemsStopsAtTheRunsErr(t *testing.T) {
 	gone := recorded{args: []string{"api", "--paginate", wfPath}, result: failed(1, "HTTP 502: Bad Gateway\n")}
 	host := &scriptHost{t: t, answers: []recorded{gone}}
-	_, _, err := hostCalls{host}.ciItems(context.Background(), "o/r", itemsSHA)
+	_, _, err := hostCalls{host}.ciItems(context.Background(), "o/r", itemsSHA, requiredRead{})
 	if want := "Err 'gh api --paginate " + wfPath + ": HTTP 502: Bad Gateway'"; faultShown(err) != want || len(host.calls) != 1 {
 		t.Errorf("ciItems = %s after %d calls, want python3's %s after one", faultShown(err), len(host.calls), want)
 	}
@@ -259,7 +259,7 @@ func TestByRuleSplitsCIItemsAsPython(t *testing.T) {
 	}
 	for _, c := range cases {
 		host := &scriptHost{t: t, answers: itemAnswers}
-		runs, items, err := hostCalls{host}.ciItems(context.Background(), "o/r", itemsSHA)
+		runs, items, err := hostCalls{host}.ciItems(context.Background(), "o/r", itemsSHA, requiredRead{})
 		if err != nil {
 			t.Fatalf("ciItems: %v", err)
 		}
@@ -294,7 +294,7 @@ func TestCIItemsLeavesOutWhatANewerRunReplaced(t *testing.T) {
 		{"the newer run still goes", []string{old, run(2, "schedule", "in_progress", "null")}, []string{testOld, testNew}, "test (in_progress); CI (in_progress)"},
 	} {
 		host := &scriptHost{t: t, answers: append(commitAnswers(c.checks, nil), newestRuns(c.runs...))}
-		runs, items, err := hostCalls{host}.ciItems(context.Background(), "o/r", "abc")
+		runs, items, err := hostCalls{host}.ciItems(context.Background(), "o/r", "abc", requiredRead{})
 		if err != nil {
 			t.Fatalf("%s: ciItems: %v", c.name, err)
 		}
