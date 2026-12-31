@@ -251,7 +251,7 @@ func (w *leadWaitWire) deps() leadwait.Deps {
 		Die:      func(msg string) { c.die(1, msg) },
 		Lock:     func() error { return pidlock.Lead(w.pid, pidFile) },
 		Release:  func() { _ = pidlock.Release(w.pid, pidFile) },
-		LoadHeld: w.loadHeld, Tick: w.tick, Agents: w.agents,
+		LoadHeld: w.loadHeld, Tick: w.tick, Agents: w.agents, Idle: w.idle,
 		Events: func() bool { _, code := w.entry(leadHeadsEvents, "", nil); return code == 0 },
 		Heads:  w.heads, OpenPRs: w.openPRs, Threads: w.threads, Dropped: w.dropped, Bases: w.bases,
 		FixRuns: w.fixRuns, Queue: w.queue, Resend: w.resend,
@@ -355,6 +355,15 @@ func (w *leadWaitWire) agents() bool {
 	w.list, w.listed = list, true
 	return true
 }
+
+// idle is true when the poll's herdr list was read and holds no agent of this project but the lead's
+// own pane, so the default timeout need not end the run.
+func (w *leadWaitWire) idle() bool {
+	return w.listed && leadlines.NoAgent(w.list, w.own(), w.c.frame.env[leadWaitPaneEnv])
+}
+
+// leadWaitPaneEnv is the pane the lead runs in.
+const leadWaitPaneEnv = "HERDR_PANE_ID"
 
 // heads is lead_heads: the heads pass over the PRs a protected hold names (protected_holds urls).
 func (w *leadWaitWire) heads() error {

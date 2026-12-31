@@ -255,6 +255,9 @@ project, a bad config line, a project `swarm.sh` refuses: exit 1, the cause on s
 lines are no queue item: none goes into
 `.swarm/lead/seen` or logs a `lead-woken` line.
 `timeout: nothing new in <N> min, exit: swarm.sh wait --lead` comes at the timeout (an hour by default, N its minutes rounded up) and exits 1.
+With no timeout argument, a timeout that comes while the last read of herdr's agent list worked and shows no agent of this project but the lead's own pane starts another period in the same run and prints nothing.
+Every poll goes on as before, so a queue item still ends the run with its line.
+With an agent running, or a list that could not be read, the timeout ends the run as above, and a timeout given on the command line always does.
 `replaced: a newer wait --lead watches now` exits 143: a newer run stopped this one with a USR1, a
 signal only that newer run sends. A run answers it at once while it sleeps between polls; one still in a
 slow read after the newer run's 50 checks of the pid file, 0.1 s apart (5 s and the checks' own time), gets a
