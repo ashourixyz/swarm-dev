@@ -118,6 +118,12 @@ The file covers one machine and one project, since `.swarm/` is untracked.
 A session is the pair of its id (`CLAUDE_CODE_SESSION_ID`) and its process (`CLAUDE_PID` with that pid's start), and it is the session of a row when either half matches.
 So a `/loop` tick after `/clear`, which has a new id in the same process, is still the same session, and so is the session after `claude --resume`, which has the same id in a new process.
 A pid of 0 or a start of `-` never matches.
+A background session takes no lead from another session.
+When the user exits a session and keeps its tasks in the background, Claude Code leaves a copy of it: a new session id in a process of its own, whose `/loop` timer runs `swarm.sh lead`.
+That claim writes no row and no event, prints `superseded: a background session takes no lead from session <id>, exit: end this session, or the user types swarm.sh lead --take-back in it if it should lead` and exits 0.
+A session is in the background when its `CLAUDE_PID`'s command line, or its parent process's, starts `claude bg-spare --bg-spare` or `claude bg-pty-host --bg-pty-host`, as Claude Code 2.1.358 runs one.
+A background session still claims when no lead is recorded, stays the lead when it leads already (by its id or its process), and can take the lead with `swarm.sh lead --take-back`.
+With no `CLAUDE_PID` it cannot be told from any other session, so it claims as one; a `ps` read that fails does the same, with one line on stderr.
 A file with a row it cannot read records no lead: `swarm.sh lead` warns on stderr naming the line, prints `lead: the lead file cannot be read, so no lead is recorded, exit: move .swarm/lead/leads.tsv aside, and the next swarm.sh lead starts it again` and exits 0, so it never blocks a restart.
 
 **`next` prints its front lines first.**
@@ -1523,6 +1529,7 @@ A session that leads already prints `lead: this session is the lead already`, an
 Neither writes anything, and neither reads `ps`, so a `/loop` tick costs one file read.
 The one exception is a superseded id whose `CLAUDE_PID` is the lead's pid: one `ps` read tells whether it is an old id of the lead's own process, which is the lead already.
 Otherwise it reads the session's start from one `ps` read and appends its claim.
+Before a claim that would take the lead from another session, a second `ps` read tells whether this session is in the background; one that is prints the `superseded: a background session takes no lead` line and writes nothing (the lead file, § The lead).
 It then reads the file again and prints what the replay now says: `lead: this session took the lead`, `lead: this session took the lead from session <id> (pid <pid>)` (`pid not recorded` for a pid of 0), or the superseded line when another claim landed after its own.
 A session whose id changed in the lead's own process (a `/loop` tick after `/clear`) appends a row with its new id and prints `lead: this session is the lead already (its id changed from <old id>)`.
 A new id in the process of a superseded session is superseded too, at the time that process lost the lead, and writes nothing.

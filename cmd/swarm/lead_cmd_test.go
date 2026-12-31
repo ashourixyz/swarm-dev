@@ -69,12 +69,19 @@ func (s *leadCmdTestStore) AppendLine(path, line string) error {
 	return s.Store.AppendLine(path, line)
 }
 
-// leadCmdTestPs is a stub runner whose Processes gives out, or err, and counts its calls.
+// leadCmdTestPs is a stub runner whose Processes gives out, or err, and counts its calls, and whose
+// ProcessesWide gives wide, or wideErr.
 type leadCmdTestPs struct {
 	iface.AgentRunner
-	out   string
-	err   error
-	calls int
+	out     string
+	err     error
+	calls   int
+	wide    string
+	wideErr error
+}
+
+func (r *leadCmdTestPs) ProcessesWide(string, time.Duration) (string, error) {
+	return r.wide, r.wideErr
 }
 
 func (r *leadCmdTestPs) Processes(string, time.Duration) (string, error) {
@@ -457,4 +464,71 @@ func TestLeadCmdTakeBackRefusals(t *testing.T) {
 			leadCmdTestEq(t, len(fx.events(t)), 0, "nothing is logged")
 		})
 	}
+}
+
+// leadCmdTestWide is the wide ps read with pid 202 a background session's process, as Claude Code 2.1.358
+// runs one, and pid 101 a session in a terminal.
+const leadCmdTestWide = "  100     1 /bin/zsh -f\n  101   100 claude --resume sess-a\n" +
+	"  200     1 claude bg-pty-host --bg-pty-host /tmp/cc/1.pty.sock 200 50 -- /v/2.1.358 --bg-spare /tmp/cc/1.claim.sock\n" +
+	"  202   200 claude bg-spare --bg-spare /tmp/cc/1.claim.sock\n"
+
+// A background copy of the lead's session (a new id in a process of its own) takes nothing from the lead.
+// If its claim took over, as the same claim from a terminal does, the user's session would be superseded.
+func TestLeadCmdBackgroundTakesNoLead(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	fx.ps.wide = leadCmdTestWide
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	before := fx.file(t)
+
+	got := fx.run(leadCmdTestEnv("sess-bg", "202"))
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "superseded: a background session takes no lead from session sess-a, " +
+		"exit: end this session, or the user types swarm.sh lead --take-back in it if it should lead\n"})
+	leadCmdTestEq(t, fx.file(t), before, "the lead file is as it was")
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took"}, "the refused claim logs nothing")
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "5151")).stdout, leadCmdLineAlready+"\n", "the resumed session still leads")
+
+	fx.ps.wide = strings.ReplaceAll(strings.ReplaceAll(leadCmdTestWide, "claude bg-spare --bg-spare", "claude"), "claude bg-pty-host --bg-pty-host", "zsh")
+	got = fx.run(leadCmdTestEnv("sess-bg", "202"))
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "lead: this session took the lead from session sess-a (pid 101)\n"}, "the same claim without the mark")
+}
+
+func TestLeadCmdBackgroundTakesAnEmptyBoard(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	fx.ps.wide = leadCmdTestWide
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-bg", "202")), leadCmdTestResult{stdout: leadCmdLineTook + "\n"})
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-bg took"})
+}
+
+// A lead that is itself in the background stays the lead: by its id in a new process, and by its process
+// under the new id a /clear gives.
+func TestLeadCmdBackgroundStaysLead(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	fx.ps.wide = leadCmdTestWide
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-bg", "4242")).code, 0)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-bg", "202")).stdout, leadCmdLineAlready+"\n", "by its id")
+
+	fx = newLeadCmdTestFx(t)
+	fx.ps.wide = leadCmdTestWide
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-bg", "202")).code, 0)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-bg2", "202")).stdout,
+		"lead: this session is the lead already (its id changed from sess-bg)\n", "by its process")
+}
+
+func TestLeadCmdBackgroundTakeBack(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	fx.ps.wide = leadCmdTestWide
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	got := fx.run(leadCmdTestEnv("sess-bg", "202"), leadCmdFlagTakeBack)
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "lead: this session took the lead back from session sess-a (pid 101)\n"})
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took", "lead sess-bg took-back sess-a"})
+}
+
+// A ps read that fails cannot tell a background session: the claim goes on as before, with one warning.
+func TestLeadCmdBackgroundPsFails(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	fx.ps.wideErr = errors.New("cut short")
+	got := fx.run(leadCmdTestEnv("sess-b", "202"))
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "lead: this session took the lead from session sess-a (pid 101)\n",
+		stderr: "lead: cannot tell whether this session is in the background, so it claims: ps: cut short\n"})
 }

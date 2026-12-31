@@ -8,6 +8,7 @@ is inside it.
 
 Before any other step, run `swarm.sh lead`.
 If it prints a `superseded:` line, another session leads this board, so end this session's loop.
+A line that starts `superseded: a background session takes no lead` means this session is a copy Claude Code left running in the background: end its loop the same way, and show the user the line, as only they may make this session the lead.
 For a dynamic `/loop`, call ScheduleWakeup with `stop: true`; for a cron `/loop`, run CronDelete on the job CronList shows.
 Start no agent and no `swarm.sh wait --lead`, and run nothing else.
 Tell the user in one line that another session leads this board and that ending this one is theirs, then end the turn.
