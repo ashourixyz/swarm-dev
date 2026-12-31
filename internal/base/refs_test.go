@@ -243,7 +243,6 @@ func (r *refsRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 }
 func (*refsRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
 func (*refsRepo) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
-func (*refsRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // refsResult is the GitResult (or start error) the real Repo gives for a git that ends as how says.
 func refsResult(how string) (iface.GitResult, error) {

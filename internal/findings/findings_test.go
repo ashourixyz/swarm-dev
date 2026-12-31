@@ -59,7 +59,6 @@ func (r testRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 
 func (testRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(testDoubleRan) }
 func (testRepo) LookPath(string) (string, error)                        { panic(testDoubleRan) }
-func (testRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(testDoubleRan) }
 
 // testOK is a gh answer that exits 0 with out.
 func testOK(out string) iface.GhResult { return iface.GhResult{Stdout: []byte(out)} }

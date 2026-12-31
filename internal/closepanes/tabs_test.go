@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
@@ -209,8 +208,7 @@ func (r tabsFakeRepo) Run(c iface.GitCall) (iface.GitResult, error) {
 func (tabsFakeRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 	return iface.SignerResult{}, nil
 }
-func (tabsFakeRepo) LookPath(string) (string, error)                { return "", errors.New("none") }
-func (tabsFakeRepo) Probe(iface.Probe, time.Duration) (bool, error) { return false, nil }
+func (tabsFakeRepo) LookPath(string) (string, error) { return "", errors.New("none") }
 
 // tabsFakeHost answers gh pr list from the fixture's heads, and fails a call with no deadline.
 type tabsFakeHost struct{ f *tabsFake }

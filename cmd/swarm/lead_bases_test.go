@@ -100,8 +100,7 @@ func (leadBasesTestRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 func (leadBasesTestRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 	panic(doubleRanSigner)
 }
-func (leadBasesTestRepo) LookPath(string) (string, error)                { panic(doubleRanSigner) }
-func (leadBasesTestRepo) Probe(iface.Probe, time.Duration) (bool, error) { panic(doubleRanSigner) }
+func (leadBasesTestRepo) LookPath(string) (string, error) { panic(doubleRanSigner) }
 
 // leadBasesTestFx is a project, o/proj, a git checkout with its board's lead folder, and a plugin root with
 // no swarm.sh: an entry that asks bash fails.

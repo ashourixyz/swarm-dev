@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -120,8 +119,7 @@ func (g grantsTestGit) Run(call iface.GitCall) (iface.GitResult, error) {
 func (grantsTestGit) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 	panic("grants ran a signer")
 }
-func (grantsTestGit) LookPath(string) (string, error)                { panic("grants looked up a program") }
-func (grantsTestGit) Probe(iface.Probe, time.Duration) (bool, error) { panic("grants ran a probe") }
+func (grantsTestGit) LookPath(string) (string, error) { panic("grants looked up a program") }
 
 // grantsTestRun runs run (grantsRun or a _reader form) on the project at root with args, the board in
 // docs/ (in the repo when inRepo is set), and gives the exit code, stdout, stderr and every gh and git

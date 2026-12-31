@@ -59,9 +59,6 @@ func (*originTagsTestRepo) RunSigner(iface.SignerCall) (iface.SignerResult, erro
 	panic("the read runs no signer")
 }
 func (*originTagsTestRepo) LookPath(string) (string, error) { panic("the read looks up no program") }
-func (*originTagsTestRepo) Probe(iface.Probe, time.Duration) (bool, error) {
-	panic("the read probes nothing")
-}
 
 // lsRemotes is how many ls-remote calls r was given.
 func (r *originTagsTestRepo) lsRemotes() int {

@@ -63,9 +63,6 @@ func (*reposTestRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 func (*reposTestRepo) LookPath(string) (string, error) {
 	panic("prqueue: Nwo ran something other than git through Run")
 }
-func (*reposTestRepo) Probe(iface.Probe, time.Duration) (bool, error) {
-	panic("prqueue: Nwo ran something other than git through Run")
-}
 
 // reposTestWorld is a project with a clone of its own, and a repos folder holding clones svc and
 // other, and a clone noorigin that has no origin.

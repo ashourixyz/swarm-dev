@@ -440,8 +440,7 @@ func (r *readsFakeRepo) Run(iface.GitCall) (iface.GitResult, error) {
 func (r *readsFakeRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 	return iface.SignerResult{}, nil
 }
-func (r *readsFakeRepo) LookPath(string) (string, error)                { return "", os.ErrNotExist }
-func (r *readsFakeRepo) Probe(iface.Probe, time.Duration) (bool, error) { return false, nil }
+func (r *readsFakeRepo) LookPath(string) (string, error) { return "", os.ErrNotExist }
 
 // TestReadsGitBound goes red when a git that ran past its bound, or could not start, reads as a
 // git that answered, at any of a read's git calls: origin/HEAD unset, a tag list cut short that names

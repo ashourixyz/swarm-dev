@@ -104,9 +104,6 @@ func (leadStopGit) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 	panic("lead-stop runs no signer")
 }
 func (leadStopGit) LookPath(string) (string, error) { panic("lead-stop looks up no program") }
-func (leadStopGit) Probe(iface.Probe, time.Duration) (bool, error) {
-	panic("lead-stop runs no probe")
-}
 
 // leadStopHerdr is the herdr stub: agent list gives fx.agents or fx.agentsErr.
 // leadStopHerdr embeds a nil iface.AgentRunner, so a start method lead-stop never calls panics.

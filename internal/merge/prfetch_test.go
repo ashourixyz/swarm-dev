@@ -320,9 +320,8 @@ func (g *prFetchVersionRepo) RunSigner(call iface.SignerCall) (iface.SignerResul
 // prFetchVersionOnly is the panic of a call the version double does not answer.
 const prFetchVersionOnly = "RemergeGit ran something other than git version"
 
-func (*prFetchVersionRepo) Run(iface.GitCall) (iface.GitResult, error)     { panic(prFetchVersionOnly) }
-func (*prFetchVersionRepo) LookPath(string) (string, error)                { panic(prFetchVersionOnly) }
-func (*prFetchVersionRepo) Probe(iface.Probe, time.Duration) (bool, error) { panic(prFetchVersionOnly) }
+func (*prFetchVersionRepo) Run(iface.GitCall) (iface.GitResult, error) { panic(prFetchVersionOnly) }
+func (*prFetchVersionRepo) LookPath(string) (string, error)            { panic(prFetchVersionOnly) }
 
 // RemergeGit against 2.38: its version cut at the first space, a minor below refused and an equal or
 // newer one passed, and a git version that fails is of unknown version, refused.

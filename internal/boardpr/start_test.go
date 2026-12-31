@@ -513,7 +513,6 @@ const startRanOther = "boardpr: Start ran something other than git through Run"
 
 func (*startRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(startRanOther) }
 func (*startRepo) LookPath(string) (string, error)                        { panic(startRanOther) }
-func (*startRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(startRanOther) }
 
 // startEnds is a start whose every read goes through: no branch here or on origin, origin's default
 // branch main, and a worktree add that prints a line on each stream.

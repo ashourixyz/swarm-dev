@@ -63,8 +63,7 @@ func (r *pastRepo) Run(c iface.GitCall) (iface.GitResult, error) {
 func (*pastRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 	panic("pastRepo: RunSigner")
 }
-func (*pastRepo) LookPath(string) (string, error)                { panic("pastRepo: LookPath") }
-func (*pastRepo) Probe(iface.Probe, time.Duration) (bool, error) { panic("pastRepo: Probe") }
+func (*pastRepo) LookPath(string) (string, error) { panic("pastRepo: LookPath") }
 
 // pastHost is gh: pr view prints head and a newline (what --jq .headRefOid prints) and exits exit. It logs each call's args and its bound, rounded to the second.
 type pastHost struct {

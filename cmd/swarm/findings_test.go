@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -39,9 +38,6 @@ func (findingsTestRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) 
 	panic("findings ran a signer program")
 }
 func (findingsTestRepo) LookPath(string) (string, error) { panic("findings read PATH") }
-func (findingsTestRepo) Probe(iface.Probe, time.Duration) (bool, error) {
-	panic("findings ran a probe")
-}
 
 // findingsTestCall runs the entry with args over a project proj, with repos_dir its parent folder,
 // which also holds a repo other, and gives its exit, its stderr and the gh calls it made.

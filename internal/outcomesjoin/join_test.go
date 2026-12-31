@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -44,8 +43,6 @@ func (noGit) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
 }
 
 func (noGit) LookPath(string) (string, error) { panic("the join looked a program up") }
-
-func (noGit) Probe(iface.Probe, time.Duration) (bool, error) { panic("the join ran a probe") }
 
 // joinRow is one outcomes_rows row of rowCols columns: a build of slug on day, its attempts, pulls
 // (the PRs its log names, or -), its start and its review and tell:findings times.

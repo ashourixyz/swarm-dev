@@ -425,7 +425,6 @@ const doneRanOther = "boardpr: Done ran something other than git through Run"
 
 func (*doneRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doneRanOther) }
 func (*doneRepo) LookPath(string) (string, error)                        { panic(doneRanOther) }
-func (*doneRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doneRanOther) }
 
 // doneHostEnds is a CodeHost double that ends every gh run as end says, and as a run with no deadline
 // when it has none.
