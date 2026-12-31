@@ -290,7 +290,7 @@ hooks/                hooks.json; merge-guard.sh (runs the binary's guard on mer
 scripts/              pre-commit, the hook make hooks installs
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
-tests/                files Go tests read: fixtures/ (an events.tsv, agents' screens) and dropped_holds_cases/ (merges of bash tests)
+tests/                files Go tests read: fixtures/ (an events.tsv, agents' screens) and dropped_holds_cases/ (recorded merges for the dropped-lines check)
 docs/method.md        the method; change it when behaviour changes
 docs/reference*.md    every rule, setting, command and log; reference.md lists which file holds each §
 board/                this repo's own board (board_dir = board); docs/ holds user docs, and docs/port/ is the one
