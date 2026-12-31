@@ -72,7 +72,7 @@ const (
 const (
 	throughChildBound = 60 * time.Second // a child test process's whole run, past the stub's 20 s
 	throughReturn     = 10 * time.Second // how soon Through must return once gh exits, well under the leftover sleep's 30 s
-	throughGone       = 2 * time.Second  // how soon the stub must end once its caller is killed outright
+	throughGone       = 2 * time.Second  // how soon the stub must log its TERM once its caller has ended without it
 )
 
 // throughStub writes the stub gh into a new folder and gives its path and its log's.
@@ -230,7 +230,7 @@ var throughSignalCases = []throughSignalCase{
 // with Go's dump, and this goes red.
 func TestThroughWithNoSignalLeft(t *testing.T) {
 	t.Setenv(throughEnvNone, "1")
-	child, _, _ := throughStartChild(t, "run", "")
+	child, log, _ := throughStartChild(t, "run", "")
 	if err := child.Process.Signal(syscall.SIGQUIT); err != nil {
 		t.Fatal(err)
 	}
@@ -238,6 +238,7 @@ func TestThroughWithNoSignalLeft(t *testing.T) {
 	if child.ProcessState.ExitCode() != 2 {
 		t.Errorf("the child ended %s, want it ended by QUIT's dump, exit status 2", child.ProcessState)
 	}
+	throughWaitTerm(t, log)
 }
 
 func TestThroughSignals(t *testing.T) {
@@ -272,13 +273,21 @@ func TestThroughKilledCallerEndsGh(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = child.Wait() // killed, as meant
+	throughWaitTerm(t, log)
+}
+
+// throughWaitTerm waits for the stub to log the TERM it is sent once its caller has ended without it.
+// A trap or run stub writes nothing after that line, so the test's folder can then go: a write while
+// the folder is being removed fails the test's cleanup.
+func throughWaitTerm(t *testing.T, log string) {
+	t.Helper()
 	want := []string{throughIgnored, throughReady, "got TERM"}
 	for end := time.Now().Add(throughGone); time.Now().Before(end); time.Sleep(pollEvery) {
 		if slices.Equal(throughLog(t, log), want) {
 			return
 		}
 	}
-	t.Errorf("stub log %v after its caller was killed = %q; want %q, gh ended by the watcher's TERM", throughGone, throughLog(t, log), want)
+	t.Errorf("stub log %v after its caller ended = %q; want %q, gh sent a TERM", throughGone, throughLog(t, log), want)
 }
 
 // throughNoFd is a macOS sandbox that refuses a write under /dev/fd, as codex's does.
