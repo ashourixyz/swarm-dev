@@ -12,9 +12,9 @@ package leadstart
 // PR in that repo, while the process list cannot be read, or while the run has not named the repo. A
 // run that is gone with the red still not logged failed, and a later poll starts the next, up to
 // FixTries a head; one alive past FixSeconds gets TERM to its group on every poll while it lives, and
-// its log one stop line. A run whose log ends `stale: ` or `not required: ` counts as none, and one that
-// ends `absent: ` counts; a stale or absent head waits until LEAD_BASES is newer than its log, and a not
-// required head starts no run again (state skip).
+// its log one stop line. A run whose log ends `stale: `, `rerun: ` or `not required: ` counts as none, and
+// one that ends `absent: ` counts; a stale, rerun (state stale too) or absent head waits until LEAD_BASES
+// is newer than its log, and a not required head starts no run again (state skip).
 
 import (
 	"fmt"
@@ -217,7 +217,7 @@ func (p *fixrunPoll) fixrunStop(r fixrunRow, log string) {
 func (p *fixrunPoll) fixrunGone(r *fixrunRow, log string) {
 	last := p.fixrunLast(log)
 	switch {
-	case strings.HasPrefix(last, "stale: "):
+	case strings.HasPrefix(last, "stale: "), strings.HasPrefix(last, "rerun: "):
 		r.runs, r.state = r.runs-1, fixrunStale
 	case strings.HasPrefix(last, "not required: "):
 		r.runs, r.state = r.runs-1, fixrunSkip

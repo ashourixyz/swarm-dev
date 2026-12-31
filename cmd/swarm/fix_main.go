@@ -138,10 +138,8 @@ func newFixMain(c *call, stop context.Context, command string) (fixMain, error) 
 		Host: host, Gate: ciGateDeps(c), Store: c.store, Project: c.frame.project, BoardPaths: strings.Join(paths, "\n"),
 		HeadWait: fixMainHeadWait, CIWait: fixMainCIWait, LockWait: lockWait, Lock: lock,
 		RedMains: reds.RedMains, Retire: reds.RetireFixes, Record: record, Stdout: c.stdout,
-		Nwo: func(name string) (string, int) { return fixMainNwo(c, host, repo, name) },
-		Write: func(nwo, sha, base, checks, name string) error {
-			return write(fixmain.WriteRed{Repo: nwo, SHA: sha, Base: base, Checks: checks, FixRepo: name})
-		},
+		Nwo:   func(name string) (string, int) { return fixMainNwo(c, host, repo, name) },
+		Write: write,
 	}}, nil
 }
 
@@ -236,7 +234,8 @@ func fixMainUsage(c *call, takes string) int {
 // fixMainRun is the _fix-main entry, `<repo> <base> <sha>`, which wait --lead starts detached
 // (main_red_fix in bin/lib/lifecycle.sh): fixmain.Clear's Run. CI on <base> of <repo> (the board's name
 // for it, . for the project's own) was red at <sha>: it reads both again and writes the fix-main story,
-// or prints one line that says why it writes none, which main_red_fix reads as the log's last.
+// or prints one line that says why it writes none, such as a rerun of a run that was cancelled or timed
+// out, which main_red_fix reads as the log's last.
 func fixMainRun(c *call) int {
 	if len(c.args) != fixMainRunArgs {
 		return fixMainUsage(c, fixMainRunName+" takes <repo> <base> <sha>")

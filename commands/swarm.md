@@ -546,6 +546,7 @@ Repeat until a step below says stop:
      wrote fix-main-<short sha>, then fix <base> by hand`, two runs failed to write it: read the log, and
      tell the user which checks are red and why no story was written.
      It comes too when no run has run for 10 minutes, as when a merge held each start back, and then the log may not be there.
+     When every red check was cancelled or timed out, the run that would write the story first reruns those jobs once, so the line may go with no story.
      With `fix <base> by hand, as no
      fix-main story covers it yet`, either the red's story has left the board, or the head is red only on
      checks the base does not require, so no run writes a story for it: tell the user which checks are

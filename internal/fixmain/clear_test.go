@@ -321,6 +321,10 @@ type clearTestWorld struct {
 	trace []string
 	// late, when set, is the path whose read answers only once its context has ended.
 	late string
+	// note is the note of the red handed to Write.
+	note string
+	// refuse, when set, starts the call gh refuses with "no".
+	refuse string
 }
 
 func (w *clearTestWorld) say(words ...string) {
@@ -337,6 +341,9 @@ func (w *clearTestWorld) Run(ctx context.Context, args ...string) iface.GhResult
 	// The context runs on the real clock: 20 s of slack, for a loaded machine.
 	if at, ok := ctx.Deadline(); !ok || time.Until(at) > want || time.Until(at) < want-20*time.Second {
 		w.t.Errorf("gh %v is bounded by %v (a deadline: %v); want %v", args, time.Until(at), ok, want)
+	}
+	if w.refuse != "" && strings.HasPrefix(strings.Join(args, " "), w.refuse) {
+		return iface.GhResult{Stderr: []byte("no\n"), Exit: 1}
 	}
 	last := args[len(args)-1]
 	if last == w.late {
@@ -377,8 +384,9 @@ func newClearTestWorld(t *testing.T, c clearTestCase) *clearTestWorld {
 			return []string{"retired: fix-main-x (" + why + ")"}, nil
 		},
 		Nwo: func(string) (string, int) { return "o/r", c.nwo },
-		Write: func(nwo, sha, base, checks, repo string) error {
-			w.say("write", nwo, sha, base, checks, repo)
+		Write: func(red WriteRed) error {
+			w.say("write", red.Repo, red.SHA, red.Base, red.Checks, red.FixRepo)
+			w.note = red.Note
 			return nil
 		},
 		Record: func(command, target, outcome string) { w.say("event", command, target, outcome) },
@@ -496,7 +504,7 @@ func TestClearErrors(t *testing.T) {
 	}
 
 	w = newClearTestWorld(t, clearTestNamed(t, "run: a required check is red"))
-	w.Write = func(string, string, string, string, string) error { return boom }
+	w.Write = func(WriteRed) error { return boom }
 	if err := w.call(); !errors.Is(err, boom) {
 		t.Errorf("Run with a Write that fails gave %v; want its error", err)
 	}

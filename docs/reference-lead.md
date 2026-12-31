@@ -548,7 +548,20 @@ that head again. When none of the red checks is one the base requires, and a req
 running, whether the red is one the base requires is not known: that run writes nothing either, and ends
 `stale:` as above. When a required check has no run yet, the run ends `absent:`, naming it. That run counts,
 and the next starts only after the next heads pass, so a required check that never reports on the base ends,
-after 2 runs, in the lead's check, never in an endless wait. No run starts while one for that head is running, or while `ps` shows a `swarm.sh merge` of
+after 2 runs, in the lead's check, never in an endless wait.
+
+A head red only on checks that were cancelled or timed out gets one rerun before it gets a story, as the runner may be at fault and not the code:
+
+- The run reruns them when every red check is `(cancelled)` or `(timed_out)` in a GitHub Actions run of that repo, and each such run is on its first attempt.
+- It reruns each run's failed jobs (`gh run rerun <id> --failed`), writes no story, and its log's last line is `rerun: <run URLs>; no fix-main story written`.
+- Such a run does not count as failed, and the next starts only after the next heads pass.
+- While the rerun goes, the head's `main-red:` line keeps its `wait for` exit.
+- A rerun that goes green clears the line with no story.
+- A head still red after its rerun gets its story, and so does one whose run was already at attempt 2 or later, whose attempt gh could not read, or whose rerun GitHub refused.
+- A `note:` line first among that story's CI output says which.
+- A head with any check that failed outright gets its story at once, with no rerun.
+
+No run starts while one for that head is running, or while `ps` shows a `swarm.sh merge` of
 a PR in that repo. `ps` shows neither the merge's base nor its project, so any such merge holds the run back,
 since the merge's own fix may log the red. Any other run that ends with no `main-red` logged has failed, and
 the next poll starts another. One still running after 10 minutes is stopped, and counts as failed. For each

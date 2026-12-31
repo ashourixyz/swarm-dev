@@ -67,9 +67,8 @@ type Clear struct {
 	Retire   func(key, why string) ([]string, error)
 	// Nwo is lead_nwo: the owner/repo of the board's name for a repo, with prqueue's Nwo codes.
 	Nwo func(repo string) (nwo string, code int)
-	// Write is fix_main with no note and no merge named (MERGE_TARGET empty): CI on base of nwo is red
-	// at sha on checks, and repo is the board's name for nwo (FIX_MAIN_REPO).
-	Write func(nwo, sha, base, checks, repo string) error
+	// Write is fix_main, given a red with no merge named (Target empty).
+	Write func(WriteRed) error
 	// Record is record_event.
 	Record func(command, target, outcome string)
 	// Stdout is where ClearRed prints what it retired, and Run its last line.
@@ -215,7 +214,11 @@ func (c Clear) clearHead(repo, base string) string {
 //   - `stale:` base has moved off sha, CI there is green or pending now, or a check base requires is
 //     still running and no required one is red;
 //   - `not required:` ci_gate fixed reads sha as its own red's fix, as ClearRed would on the next pass;
-//   - `absent:` a check base requires has no run yet, and no required one is red.
+//   - `absent:` a check base requires has no run yet, and no required one is red;
+//   - `rerun:` every red check was cancelled or timed out in an Actions run on its first attempt, and
+//     GitHub took a rerun of each such run's failed jobs (rerunOnce).
+//
+// A red that a rerun could not clear, or that GitHub refused one for, is written with a note that says so.
 //
 // The error is what bash dies with: an argument that is no sha or branch name, a repo it cannot
 // resolve, or a head or CI it cannot read. Else it is Write's.
@@ -260,7 +263,12 @@ func (c Clear) Run(repo, base, sha string) error {
 		c.clearSay("%s%s", why, clearNoStory)
 		return nil
 	}
-	return c.Write(nwo, sha, base, checks, repo)
+	urls, note := c.rerunOnce(nwo, checks)
+	if len(urls) > 0 {
+		c.clearSay("rerun: %s%s", strings.Join(urls, " "), clearNoStory)
+		return nil
+	}
+	return c.Write(WriteRed{Repo: nwo, SHA: sha, Base: base, Checks: checks, Note: note, FixRepo: repo})
 }
 
 // clearNoFix is why sha, red on the checks names, gets no fix-main story, or "" when it gets one. A red
