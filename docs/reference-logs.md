@@ -46,6 +46,7 @@ The stall rule skips those lines, because none is a sign of life.
 - `drive`: Each step a tick of the drive runs (each `wait --lead` poll's, [reference-lead.md § The lead](reference-lead.md#the-lead)) writes one line: command `drive`, target the step's form (`close`, `tell`, `finish`, `review`, `step-up` or `tidy`), outcome `ok` or `failed`.
   It carries `on=<what it acted on>` when the step names a conductor, epic or story, and `exit=<code>` when the step's command exited non-zero.
   A wake writes a `drive tell started` line too, before its tell runs, so a tick killed while the note lands sends no second one.
+  Each `drive tell` line carries `stories=<slug>[,<slug>...]`, the stories the conductor could start, which the next ticks compare before they wake it again.
   A step-up resume writes a `drive step-up started` line before it runs, so a tick killed in one still counts it.
   A conductor start writes target `conduct`, with `on=<epic>`, and `swarm.sh conduct` writes its own `conduct` line too.
   The merge that follows a held review pass's review writes a line with target `merge` too; when that review failed, the merge does not run and writes none.

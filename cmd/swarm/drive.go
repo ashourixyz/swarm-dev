@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -74,6 +75,7 @@ const (
 // The events.tsv words the tick reads and writes. Each form it runs is logged as
 // `drive <form> ok|failed`, with on=<what it acted on> and, for a failure, exit=<code>; a wake and a
 // step-up resume are logged `drive tell started` and `drive step-up started` too, before the form runs.
+// Both of a wake's lines carry stories=<the stories it is for, comma-joined>, which driveWoken reads.
 // A conductor start is logged `drive conduct ok|failed`, and swarm.sh conduct logs its own conduct line.
 const (
 	driveEvent      = "drive"
@@ -81,6 +83,7 @@ const (
 	driveFailed     = "failed"
 	driveStarted    = "started"
 	driveOnField    = "on"
+	driveStories    = "stories"
 	driveTidyCmd    = "tidy"
 	driveCloseCmd   = "close"
 	driveConductor  = "conduct-"
@@ -159,7 +162,7 @@ func driveCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.AgentR
 			d.warn(fmt.Sprintf("swarm.sh %s failed (exit %d); the tick goes on", name, code))
 		}
 	}
-	in, unkept, err := d.inputs(last, loadHeld, driveStalls{host: host, repo: repo, runner: runner})
+	in, unkept, err := d.inputs(loadHeld, driveStalls{host: host, repo: repo, runner: runner})
 	if err != nil {
 		return c.die(1, "_drive: "+err.Error()+", so the tick did nothing more")
 	}
@@ -365,9 +368,8 @@ func (d driveTick) quiet() *call {
 
 // inputs reads what drive.Plan takes, keeping each uncollected report (reports) and reading the held
 // review passes (held, in drive_review.go), and gives the need lines of the reports it could not keep
-// and of the held records it could not use. The wakes the last tick sent are those logged since it
-// began, or in the last drive.TickMinutes when no last tick is on record.
-func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive.Inputs, []string, error) {
+// and of the held records it could not use.
+func (d driveTick) inputs(loadHeld bool, src driveStalls) (drive.Inputs, []string, error) {
 	rows, err := d.rows()
 	if err != nil {
 		return drive.Inputs{}, nil, err
@@ -386,13 +388,9 @@ func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive
 	if len(conducts) > 0 && !loadHeld {
 		stop = holds.stopped()
 	}
-	since := last
-	if since.IsZero() {
-		since = d.now.Add(-drive.TickMinutes * time.Minute)
-	}
 	held, unheld := d.held(src.host)
 	return drive.Inputs{Now: d.now, Reports: reports, Stalls: d.stalls(src), Held: held, Last: driveTimes(rows),
-		TidyMinutes: d.tidyMinutes(), OverLoad: loadHeld, Woken: driveWoken(rows, since), Lead: lead,
+		TidyMinutes: d.tidyMinutes(), OverLoad: loadHeld, Woken: driveWoken(rows), Lead: lead,
 		Note: d.path(driveNoteFile), Resumes: driveResumes(rows), Conducts: conducts,
 		ConductTried: driveConductTried(rows), ConductStop: stop, Finishes: finishes}, append(unkept, unheld...), nil
 }
@@ -774,33 +772,33 @@ func driveResumes(rows [][]string) map[string]int {
 	return out
 }
 
-// driveWoken is each conductor that a `drive tell` line at or after since names, once, in file order,
-// when its last such line is ok, or is started with no ok or failed line after it: the tick that sent
-// it was killed while the note landed. A failed tell woke nobody.
-func driveWoken(rows [][]string, since time.Time) []string {
-	var order []string
-	last := map[string]string{}
+// driveWoken is the stories each conductor's last wake was for, from the stories= of its last
+// `drive tell` line that is ok, or that is started with no ok or failed line after it: the tick that
+// sent it was killed while the note landed. A failed tell woke nobody, so the ok one before it stands.
+// A line with no stories=, as an older swarm.sh wrote, gives "", which is no idle line's stories.
+func driveWoken(rows [][]string) map[string]string {
+	woken, started := map[string]string{}, map[string]string{}
 	for _, row := range rows {
-		at, ok := driveRowTime(row)
-		if !ok || row[1] != driveEvent || row[2] != string(drive.KindWake) || at.Before(since.Truncate(time.Second)) {
+		if len(row) < 3 || row[1] != driveEvent || row[2] != string(drive.KindWake) {
 			continue
 		}
-		c := eventsoutcome.Fields(row)[driveOnField]
+		fields := eventsoutcome.Fields(row)
+		c := fields[driveOnField]
 		if c == "" {
 			continue
 		}
-		if _, seen := last[c]; !seen {
-			order = append(order, c)
+		outcome := eventsoutcome.Outcome(row)
+		if outcome == driveStarted {
+			started[c] = fields[driveStories]
+			continue
 		}
-		last[c] = eventsoutcome.Outcome(row)
-	}
-	var out []string
-	for _, c := range order {
-		if last[c] == driveOK || last[c] == driveStarted {
-			out = append(out, c)
+		delete(started, c)
+		if outcome == driveOK {
+			woken[c] = fields[driveStories]
 		}
 	}
-	return out
+	maps.Copy(woken, started)
+	return woken
 }
 
 // driveConductTried is when the drive last ran each epic's conduct, ok or failed: the time of the last
@@ -985,22 +983,25 @@ func (d driveTick) run(a drive.Action) bool {
 	if len(args) == 0 {
 		return false // Args knows no form for this kind
 	}
+	var fields []string
+	if a.Target != "" {
+		fields = append(fields, driveOnField+"="+a.Target)
+	}
+	if a.Stories != "" {
+		fields = append(fields, driveStories+"="+a.Stories)
+	}
 	why := ""
 	if a.Kind == drive.KindWake || a.Kind == drive.KindStepUp {
 		// Logged before the form, so a tick killed while the note lands sends no second one
 		// (driveWoken), and one killed in a resume still counts it towards drive.MaxResumes
 		// (driveResumes); with no such line a kill could do either, so the form does not run.
-		if err := d.log.Append(clock.Real(), driveEvent, string(a.Kind), driveStarted, driveOnField+"="+a.Target); err != nil {
+		if err := d.log.Append(clock.Real(), driveEvent, string(a.Kind), driveStarted, fields...); err != nil {
 			why = "its started line could not be logged: " + err.Error()
 		} else if a.Kind == drive.KindWake {
 			why = d.write(a.File, []byte(driveNote))
 		}
 	}
 	outcome, line := driveOK, "drive: "+strings.Join(args, " ")
-	var fields []string
-	if a.Target != "" {
-		fields = append(fields, driveOnField+"="+a.Target)
-	}
 	if why == "" {
 		if code := d.form(args[0], args[1:]...); code != 0 {
 			why = "exit " + strconv.Itoa(code)

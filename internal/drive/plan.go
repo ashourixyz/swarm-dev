@@ -6,6 +6,7 @@ package drive
 import (
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -32,11 +33,12 @@ const (
 )
 
 // Action is one swarm.sh command for the tick to run. Target is the conductor, epic or story slug
-// it acts on; File is the report to keep (collect) or the note to send (wake); Head and URL are a
-// review's.
+// it acts on; File is the report to keep (collect) or the note to send (wake); Stories is the set of
+// stories a wake is for, as Inputs' Woken holds it; Head and URL are a review's.
 type Action struct {
 	Kind         Kind
 	Target, File string
+	Stories      string
 	Head, URL    string
 }
 
@@ -127,9 +129,11 @@ type Inputs struct {
 	Last        Times      // when tidy, a collect and a release last ran
 	TidyMinutes int        // the tidy_minutes setting
 	OverLoad    bool       // the load average per core is over max_load
-	Woken       []string   // the conductors the last tick woke
 	Lead        []LeadItem // the board's kind: lead stories and epics
 	Note        string     // the note file a wake sends
+
+	// Woken is the stories each conductor's last ok wake was for, sorted and comma-joined, by conductor.
+	Woken map[string]string
 
 	// Resumes is the drive's resumes of each failed step-up since it first failed, by slug (StepUpLog's Tries).
 	Resumes map[string]int
@@ -146,13 +150,15 @@ const statusReady = "ready"
 // The two stalls lines a tick acts on, from internal/stalls. The idle conductor's line names it twice,
 // and so does the failed step-up's line its story, so both must agree.
 var (
-	idleLine   = regexp.MustCompile(`^idle: conductor (\S+) is idle with .+ startable, for \S+, exit: swarm\.sh tell (\S+) note <file>$`)
+	idleLine   = regexp.MustCompile(`^idle: conductor (\S+) is idle with (.+) startable, for \S+, exit: swarm\.sh tell (\S+) note <file>$`)
 	stepUpLine = regexp.MustCompile(`^idle: ([a-z0-9-]+)'s step-up failed to start, for \S+, exit: swarm\.sh step-up --resume ([a-z0-9-]+)$`)
 )
 
 // Plan gives one tick's actions, in the order to run them, and its needs, one line each. A kind:
 // lead story or epic is never acted on: a ready one is an owner's decision, or the lead's to run once
-// every **You:** step of it has a decision, its need line naming them. An epic next names in a finish line is finished only when it
+// every **You:** step of it has a decision, its need line naming them. An idle conductor is woken only when
+// its idle line names other stories than its last ok wake was for (Woken); while they are the same, a
+// need line says it is still idle. An epic next names in a finish line is finished only when it
 // is Granted; otherwise a need line hands it to the lead, who checks its Done when. While load is over max_load the wake and the step-up resume,
 // the actions that start new work, are held and a need says so. A failed step-up is resumed one story
 // a tick and MaxResumes times a story (resumes). One conductor starts a tick (conducts), and none
@@ -190,14 +196,15 @@ func Plan(in Inputs) ([]Action, []string) {
 			acts = append(acts, heldActs(h)...)
 		}
 	}
-	for _, c := range idleConductors(in.Stalls) {
+	for _, i := range idleConductors(in.Stalls) {
+		c := i.name
 		switch {
-		case slices.Contains(in.Woken, c):
+		case in.Woken[c] == i.stories:
 			needs = append(needs, "idle: conductor "+c+" is still idle after the last tick's wake")
 		case in.OverLoad:
 			needs = append(needs, "load: over max_load, so conductor "+c+" is not woken")
 		default:
-			acts = append(acts, Action{Kind: KindWake, Target: c, File: in.Note})
+			acts = append(acts, Action{Kind: KindWake, Target: c, File: in.Note, Stories: i.stories})
 		}
 	}
 	ups, upNeeds := resumes(in.Stalls, in.Resumes, lead, in.OverLoad)
@@ -261,16 +268,22 @@ func finishes(fs []Finish, lead map[string]bool) ([]Action, []string) {
 	return acts, needs
 }
 
+// planIdle is a conductor a stalls line shows idle, and the stories it could start, sorted and
+// comma-joined, so two lines that name one set in another order give the same text.
+type planIdle struct{ name, stories string }
+
 // idleConductors are the conductors the stalls lines show idle with stories they could start, each
 // once, in the order of their lines.
-func idleConductors(stalls []string) []string {
-	var out []string
+func idleConductors(stalls []string) []planIdle {
+	var out []planIdle
 	for _, line := range stalls {
 		m := idleLine.FindStringSubmatch(line)
-		if m == nil || m[1] != m[2] || slices.Contains(out, m[1]) {
+		if m == nil || m[1] != m[3] || slices.ContainsFunc(out, func(i planIdle) bool { return i.name == m[1] }) {
 			continue
 		}
-		out = append(out, m[1])
+		stories := strings.Split(m[2], ", ")
+		slices.Sort(stories)
+		out = append(out, planIdle{name: m[1], stories: strings.Join(stories, ",")})
 	}
 	return out
 }
