@@ -331,7 +331,9 @@ as its own review still running. So when the cut name is held by an agent with a
 ([reference-building.md](reference-building.md#building), **Agent names past 32 characters**). Two names
 within 32 characters are never cut and start as before. It moves the last review's file aside
 before the new agent's brief goes, puts it back if herdr cannot start the agent, and deletes it once
-the agent has started. When the start fails, `review-agent` first reads the error. If herdr may
+the agent has started.
+It also refuses, the same way, a story whose text below the front matter changed after its build began ([reference-building.md](reference-building.md#commands)).
+When the start fails, `review-agent` first reads the error. If herdr may
 have sent the brief (its reply could not be read, or the brief was sent and not taken up) and
 `review-<slug>`'s session reads busy or waiting (herdr's working or blocked for codex), or reads idle
 with the brief in its log (a review agent sits idle while a background wait runs) and its login has not

@@ -2,7 +2,9 @@ package story
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -507,6 +509,32 @@ func TestBuildGoal(t *testing.T) {
 	buildCheck(t, &f, f.run(t), buildWant{calls: append(buildUpTo(false, "start_agent"), "send_goal /proj/.swarm/briefs/s.goal.md")})
 	if got, err := os.ReadFile(goalFile(f.root)); err != nil || string(got) != "the goal\n" {
 		t.Errorf("goal file: got %q (%v), want %q", got, err, "the goal\n")
+	}
+}
+
+// If a build left out the hash of its story's text, hashed the front matter in, or kept an earlier build's
+// hash, review-agent would refuse a story nobody changed or pass one that was: this goes red. A second brief
+// after the text changed records the new text.
+func TestBuildTextHash(t *testing.T) {
+	hash := func(text string) string { return fmt.Sprintf("%x\n", sha256.Sum256([]byte(text))) }
+	f := &buildFake{root: t.TempDir()}
+	board := filepath.Join(f.root, "board")
+	b := &buildRun{d: f.deps(board), slug: buildSlug, story: filepath.Join(board, "stories", buildSlug+".md")}
+	for _, c := range []struct{ name, story, body string }{
+		{"the first build", "---\nstatus: ready\ntouches: [a.go]\n---\n\n# s\n", "\n# s\n"},
+		{"touches longer", "---\nstatus: ready\ntouches: [a.go, b.go]\n---\n\n# s\n", "\n# s\n"},
+		{"rebuilt after a change", "---\nstatus: ready\n---\n\n# s\n\n---\n\nmore\n", "\n# s\n\n---\n\nmore\n"},
+		{"no front matter", "# s\n---\nmore\n", "# s\n---\nmore\n"},
+		{"nothing below it", "---\nstatus: ready\n---", ""},
+	} {
+		buildWrite(t, b.story, c.story)
+		if err := b.brief(); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got, err := os.ReadFile(filepath.Join(f.root, "proj", ".swarm", "briefs", "s.story.sha"))
+		if err != nil || string(got) != hash(c.body) {
+			t.Errorf("%s: hash file %q (%v), want %q", c.name, got, err, hash(c.body))
+		}
 	}
 }
 

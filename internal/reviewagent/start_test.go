@@ -2,6 +2,8 @@ package reviewagent
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -210,5 +212,88 @@ func TestStart(t *testing.T) {
 				t.Errorf("SWARM_START_TRY read %d times, want once", f.tryCalls)
 			}
 		})
+	}
+}
+
+// If a review started on a story whose text changed after its build began, it would hold the PR to text its
+// builder never had: this goes red. A longer touches:, an unchanged file and a build with no hash file
+// start as before, and a head that passed keeps its own refusal, which wait --lead's no-review: line reads.
+func TestStartStoryText(t *testing.T) {
+	const (
+		front   = "---\nstatus: ready\ntouches: [a.go]\n---\n"
+		body    = "\n# s1\n\n**Done when:**\n- it works\n"
+		changed = body + "- it also flies\n"
+	)
+	sum := func(text string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(text))) }
+	for _, c := range []struct {
+		name, story, built string // built is the text the build hashed, "" for no hash file
+		passed, refused    bool
+	}{
+		{name: "text changed", story: front + changed, built: body, refused: true},
+		{name: "touches longer", story: strings.Replace(front, "a.go", "a.go, b.go", 1) + body, built: body},
+		{name: "unchanged", story: front + body, built: body},
+		{name: "no hash file", story: front + changed},
+		{name: "text changed after a pass", story: "---\nstatus: review\n---\n" + changed, built: body, passed: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := &startFake{c: map[string]string{"files": "findings,stop", "done": "- it works"}}
+			if c.passed {
+				f.c["pass"] = "1"
+			}
+			f.setup(t)
+			hashFile := f.proj + "/.swarm/briefs/s1.story.sha"
+			startWrite(t, f.proj+"/board/stories/s1.md", c.story)
+			if c.built != "" {
+				startWrite(t, hashFile, sum(c.built)+"\n")
+			}
+			start := func() error {
+				var out, errw bytes.Buffer
+				return Start(f.deps(&out, &errw), "s1", "https://github.com/o/r/pull/7")
+			}
+			err := start()
+			switch {
+			case c.passed:
+				if err == nil || !strings.Contains(err.Error(), " is a pass of abc123") {
+					t.Errorf("got %v, want the passed head's refusal", err)
+				}
+				return
+			case !c.refused:
+				if err != nil || f.starts != 1 {
+					t.Errorf("got %d starts and %v, want one start", f.starts, err)
+				}
+				return
+			case err == nil:
+				t.Fatal("the review started on a story whose text changed")
+			}
+			for _, want := range []string{"the text of s1 changed", sum(c.built)[:12] + " then", sum(changed)[:12] + " now",
+				"swarm.sh close s1 --drop, then swarm.sh story s1", "delete " + hashFile + " to keep the build"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("the refusal %q lacks %q", err, want)
+				}
+			}
+			if f.starts != 0 || len(f.events) != 0 {
+				t.Errorf("a refused review made %d starts and the events %q, want none", f.starts, f.events)
+			}
+			if _, err := os.Stat(f.proj + startReviews + "s1.md"); err != nil {
+				t.Errorf("a refused review moved the last findings: %v", err)
+			}
+			if err := os.Remove(hashFile); err != nil {
+				t.Fatal(err)
+			}
+			if err := start(); err != nil || f.starts != 1 {
+				t.Errorf("with the hash file deleted: %d starts and %v, want the kept build's review", f.starts, err)
+			}
+		})
+	}
+}
+
+// startWrite writes text at path, making its folder.
+func startWrite(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
