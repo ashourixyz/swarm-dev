@@ -119,7 +119,9 @@ func reviewRulesDroppedCmd(in Input, pr, head, base string) string {
 // to fix that round, restored by the builder in a commit of its own, and logged as finding_rule says
 // with the kind dropped-lines once a later round no longer prints it. A run killed or ending other than
 // 0 or 1 is an exit 2 (cannot check), run once more; a second goes to the builder as a nudge and stops
-// the round with no pass, the line under findings' head: line.
+// the round with no pass, the line under findings' head: line. An exit 2 whose line starts as
+// internal/merge's droppedStackWait is a wait for the stacked PRs to merge: the round stops at once, with
+// no second run and no nudge, on the held: line conductStopReview has the conductor wait on.
 func reviewRulesDroppedRule(in Input, pr, head, base, findings string) string {
 	return strings.Join([]string{
 		"Once the head is green, check that the PR's own merges dropped no line of the base: run",
@@ -139,7 +141,12 @@ func reviewRulesDroppedRule(in Input, pr, head, base, findings string) string {
 		"When the builder declines it, saying in the PR that the drop is meant, and you accept that, log it",
 		"declined as below, and name the drop and the builder's answer in your reply on the pass, so whoever",
 		"merges sees it first.",
-		"Exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has",
+		"Exit 2 with a line that starts `stacked parent open: `: the PR merged in the branch of a PR it is",
+		"stacked on, which that line says has not merged, and the merge cannot be checked until it does. That",
+		"is a wait, not a failure: do not run it again, and nudge no builder. Stop as above:",
+		findings + " holds `head: <the round's head>`, then `stopped: held: <slug> waits for <parents> to merge`,",
+		"<parents> the URL of each PR that line says has not merged.",
+		"Any other exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has",
 		"not updated yet, can clear on a second run. A second exit 2 means the round cannot pass. Nudge the",
 		"builder with its last line as the green step says, without waiting on the builder, then stop as above:",
 		findings + " holds `head: <the round's head>`, then `dropped-lines unchecked: <its last line>`, then",

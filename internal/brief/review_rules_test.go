@@ -88,3 +88,22 @@ func TestReviewRulesFindingNames(t *testing.T) {
 		}
 	}
 }
+
+// TestReviewRulesDroppedOpenParent checks the dropped-lines rule's text on a stacked PR whose parent is
+// still open: the review agent waits, with no second run and no nudge, and its stop line has the form
+// conductStopReview has the conductor wait on, while any other exit 2 keeps its second run and its nudge.
+// Each phrase is written out here, not taken from review_rules.go, so a phrase dropped there goes red.
+func TestReviewRulesDroppedOpenParent(t *testing.T) {
+	text := strings.Join(strings.Fields(reviewRulesDroppedRule(reviewRulesIn, "https://github.com/o/r/pull/7", "abc123", "main", "/r/s.md")), " ")
+	for _, phrase := range []string{
+		"Exit 2 with a line that starts `stacked parent open: `:",
+		"That is a wait, not a failure: do not run it again, and nudge no builder.",
+		"/r/s.md holds `head: <the round's head>`, then `stopped: held: <slug> waits for <parents> to merge`,",
+		"Any other exit 2: it could not check. Run it once more first:",
+		"A second exit 2 means the round cannot pass. Nudge the builder",
+	} {
+		if !strings.Contains(text, phrase) {
+			t.Errorf("dropped_lines_rule's text lacks %q:\n%s", phrase, text)
+		}
+	}
+}

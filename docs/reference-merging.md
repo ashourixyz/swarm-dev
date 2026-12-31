@@ -528,7 +528,11 @@ The files the merge brought in are those its second parent changed since the mer
 The merge is then checked against that squash, the way a merge whose parent gh lists is checked.
 Otherwise the merge stays unchecked, and the stop names its second parent, the PRs gh lists for it, and why each stacked PR does not stand for it, such as `<url>'s squash <sha7> does not hold <file> as the merge brought it in`.
 When one stands, a later merge of the base counts a copy that the build's side holds through that merge and the base side through that squash as one addition, as it does for a parent that gh lists.
-Until the parent's PR merges, the merge cannot be checked. The check
+Until the parent's PR merges, the merge cannot be checked.
+While every PR the `Merge after` line names is still open, the stop starts with `stacked parent open: `, and the check still exits 2, so `merge` holds the PR as unchecked.
+On that prefix the review agent waits: it runs the check no second time, nudges no builder, and stops the round with `held: <slug> waits for <parents> to merge`, which its conductor acts on as on a story `swarm.sh review` holds for its parents ([Review before closing](reference-review-before-closing.md)).
+A stop for any other reason has no prefix: a stacked PR closed unmerged, a squash that is not on the base, or a body with no `Merge after` line.
+The check
 used to refuse such a merge even after the parent merged, which stopped the review of four story PRs
 that had merged their parent's branch while stacked
 ([#879](https://github.com/redscaresu/swarm-dev/pull/879),
@@ -1946,6 +1950,7 @@ When gh cannot list those PRs, it exits 2 naming the merge.
 When gh lists no merged PR for the second parent, it asks gh for the body of `<owner/repo>`'s PR `<n>` and the PRs its `Merge after` line names.
 It checks the merge against the squash of each that has merged into the fetched `<base>` and holds every file the merge brought in as the second parent has it.
 With none, it exits 2 naming the merge, its second parent, the PRs gh lists for that commit, and why each stacked PR does not stand for it.
+When every one of those stacked PRs is still open, that line starts with `stacked parent open: `: it clears once they merge.
 Those reads are each tried once, within 60 seconds: one that fails leaves the merge unchecked, and the stop names the read.
 Each of its other gh reads is tried again when it fails on the network, 3 tries in all, every try inside the read's 60 seconds (`BASE_MOVED_WAIT`): the same retry `swarm.sh merge` gives its read of the head's CI.
 Each dropped line prints as `<sha7> <file>: <text>`.

@@ -175,7 +175,7 @@ func movedMergeBaseCmdHistory(g *movedMergeBaseGraph) []movedMergeBaseCmd {
 			gh: with(none(par), `{"state":"MERGED","mergeCommit":{"oid":"`+sq+`"}}`), want: "exit 0"},
 		movedMergeBaseCmd{name: "the same, stacked on #6, still open", base: "base2", head: kid,
 			gh:   with(none(par), `{"state":"OPEN","mergeCommit":null}`),
-			want: unchecked(pm, sq, "no PR", par) + stacked + " has not merged (gh says open)\nexit 2"},
+			want: "stacked parent open: " + unchecked(pm, sq, "no PR", par) + stacked + " has not merged (gh says open)\nexit 2"},
 		movedMergeBaseCmd{name: "a merge of a parent's branch, gh failing on its PRs", base: "base2", head: kid,
 			want: "swarm: dropped-lines: gh cannot list the PRs that hold " + par + ":7, merge " + pm + ":7's second parent: gh: Not Found (HTTP 404)\nexit 2"})
 

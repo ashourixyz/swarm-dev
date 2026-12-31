@@ -190,7 +190,7 @@ func TestMovedReviewAgentBriefReads(t *testing.T) {
 		name, config, line, events string
 		want                       []string
 	}{
-		{name: "plain", want: []string{round + "1 ", movedReviewAgentSkip, "!" + hold, "!stacked", "!" + ladder}},
+		{name: "plain", want: []string{round + "1 ", movedReviewAgentSkip, "!" + hold, "!This story is stacked", "!" + ladder}},
 		{name: "stacked", events: "2026-10-16T10:00:00Z\tstacked\ts\t-\tok (on p)\n2026-10-16T10:01:00Z\tstory\ts\t-\tok\n", want: []string{round + "1 ", stacked}},
 		{name: "after findings", events: "2026-10-16T09:00:00Z\ttell:findings\ts\t-\tok\n2026-10-16T10:00:00Z\tstory\ts\t-\tok\n2026-10-16T10:30:00Z\ttell:findings\ts\t-\tok\n",
 			want: []string{round + "2 "}},

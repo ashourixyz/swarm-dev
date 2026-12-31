@@ -400,9 +400,9 @@ The sites, by the fields they read:
 - With `state` too: `internal/prqueue/heads.go:131`; and with `headRefName`: `internal/merge/route.go:264`.
 - `baseRefName` and `changedFiles`: `internal/reviewagent/recheck.go:179` and `internal/review/heads.go:294`.
 - `headRefName` alone: `internal/reviewers/splits.go:240`.
-- `body`: `internal/merge/dropped_stack.go:108`, `internal/reviewagent/faillines.go:50`, `internal/release/check.go:359` and `cmd/swarm/red_runs.go:110`.
+- `body`: `internal/merge/dropped_stack.go:121`, `internal/reviewagent/faillines.go:50`, `internal/release/check.go:359` and `cmd/swarm/red_runs.go:110`.
 - `body` and `url`: `internal/findings/findings.go:262`.
-- `state` and `mergeCommit`: `internal/merge/dropped_stack.go:138` and `internal/merge/direct.go:214`.
+- `state` and `mergeCommit`: `internal/merge/dropped_stack.go:151` and `internal/merge/direct.go:214`.
 - `state`, `isDraft` and `headRefOid`: `internal/review/ready.go:285`; and `state`, `headRefOid` and `mergeable`: `cmd/swarm/drive_review.go:180`.
 - `url`, `state`, `headRefName` and `createdAt`: `internal/unblock/parent_branch.go:125`.
 - `isCrossRepository`: `internal/merge/union.go:117`.
