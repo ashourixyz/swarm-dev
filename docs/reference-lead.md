@@ -937,7 +937,7 @@ included. Other commands already show those five, so the first read notes them w
 writes its note to `.swarm/reviews/<slug>.stop.md` and tells it to the story's conductor (§ Building).
 `wait --lead` prints
 `stopped: <slug> (<the note>), exit: act on its why as <conductor>'s review rule says, or start a conductor for the story and send it the note with swarm.sh tell <conductor> note <file>`
-for each such file whose story is on the board and not done, once the note is 120 seconds old
+for each such file whose story is on the board and `ready` or in `review`, once the note is 120 seconds old
 (`SWARM_STOP_GRACE`). The agent writes the note, then tells it a
 model turn later, so a younger note may be on its way to its conductor.
 A tell that reached a conductor leaves `.swarm/reviews/<slug>.stop.told` naming it, and the line comes all the same, since a conductor that got the note can still sit on it.
