@@ -1,7 +1,7 @@
 name: macOS
 
 # Four of the eight release binaries are for macOS, and every job in ci.yml runs on Linux. This job runs
-# the Go tests and a small subset of the bash tests on macOS arm64, under macOS's own bash 3.2.
+# the Go tests on macOS arm64, where those that run bin/swarm.sh and the hooks run them under macOS's own bash 3.2.
 # The account runs only a few macOS jobs at once, so the real run is on the merge queue and on main,
 # never on a PR push. A PR gets a quick pass on Linux: a PR must pass its required checks to join the
 # queue, and the queue then holds it until macos-tests passes on macOS for its merge group.
@@ -31,8 +31,8 @@ jobs:
   # One job, not a Linux job and a macOS job under one name: GitHub counts a skipped job as passed, so a
   # skipped twin would report macos-tests green on the merge group whatever the macOS run did.
   # cmd/swarm's tests are split over four of these jobs (shardRun in cmd/swarm/shard_test.go), as
-  # the account runs only a few macOS jobs at once. Shard 1 also runs every other package's tests and shard 2
-  # the bash subset, so each runs once. macos-tests below, the required check, is green only when all four are.
+  # the account runs only a few macOS jobs at once. Shard 1 also runs every other package's tests, so each
+  # runs once. macos-tests below, the required check, is green only when all four are.
   macos-shard:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-15' }} # macos-15 is arm64
     strategy:
@@ -41,10 +41,6 @@ jobs:
         shard: [1, 2, 3, 4]
     permissions:
       contents: read
-    env:
-      # The bash tests this job runs, kept small: the full suite runs on Linux in ci.yml.
-      #   tests/test_helpers_test.sh   the prelude every test sources, and its process-group cleanup
-      SUBSET: tests/test_helpers_test.sh
     steps:
       - name: Leave the macOS run to the merge queue
         if: github.event_name == 'pull_request'
@@ -73,8 +69,8 @@ jobs:
         if: github.event_name != 'pull_request'
         # PATH takes directories, so /bin/bash gets one of its own. It keeps bash 3.2 first even when the
         # runner image or an earlier step puts another bash, such as Homebrew's bash 5, ahead of /bin.
-        # $GITHUB_PATH puts it first for every later step: make test runs `bash scripts/test.sh`, and each
-        # test starts with #!/usr/bin/env bash.
+        # $GITHUB_PATH puts it first for every later step: the Go tests run bin/swarm.sh and the hooks with
+        # the bash on PATH.
         run: |
           mkdir "${RUNNER_TEMP}/bash32"
           ln -s /bin/bash "${RUNNER_TEMP}/bash32/bash"
@@ -112,9 +108,6 @@ jobs:
             *"version 3.2."*) ;;
             *) echo "bash on PATH is not 3.2: $(command -v bash)" >&2; exit 1 ;;
           esac
-      - name: Run the bash subset (make test)
-        if: github.event_name != 'pull_request' && matrix.shard == 2
-        run: make test TESTS="${SUBSET}" JOBS=2
 
   # The required check: one name, green only when every shard passed, so a shard that failed, was cancelled
   # or never ran leaves it red. A skipped job is not success. It runs whatever its needs did, but not on a

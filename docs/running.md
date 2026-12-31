@@ -396,15 +396,9 @@ claude plugin update swarm-dev@swarm-dev-pre
 
 ## Test tooling
 
-- `make test` stops a test file that runs past `TEST_FILE_TIMEOUT` seconds (600 unless set, three times that for the files in `SLOW`) and fails it as
-  `TIMEOUT <file> after <n>s`, with the file's last 20 lines of output. It also adds a `reap` line naming the file to `.swarm/events.tsv`, beside `test-runs.tsv`; `codex-review` writes one too when it stops a codex that ran past `codex_minutes`.
 - In swarm-dev's own repo, `swarm.sh tidy --yes`, which the lead's drive runs every `tidy_minutes`, checks the free disk and Go's build cache. Once the cache is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free, it removes the longest unused entries and prints what it freed:
   `go cache: 41.2 GB in <folder>, over go_cache_gb = 30: freed 18.7 GB (210334 entries, the longest unused first), leaving 22.5 GB`.
   It adds that line to `.swarm/events.tsv` as a `go-cache-trim` line. An entry used in the last 2 hours stays, since a build going now may be reading it.
-- `make test` and `scripts/test.sh` refuse to run under codex, where `CODEX_SANDBOX` or
-  `CODEX_THREAD_ID` is set.
-- Each `make test` run adds a start line and an end line to the main checkout's `.swarm/test-runs.tsv`: its times, `JOBS`, filter, branch, load, CPUs, the other runs going (load, CPUs and runs read again at the end) and its exit status. A run killed with KILL writes no end line, so the next run writes one for it: status 137, with `-` for the end time, seconds, load, CPUs and other runs, which nobody measured. No `swarm.sh` command reads the file.
 - Each `swarm.sh status` and `next` run adds a row to `.swarm/run-times.tsv`: when it started, the command, the seconds it took and the load average. `swarm.sh flow` reads it in its `run_times` section: per command, the runs, the median and p90 seconds, and the share that took over a minute, then a by-load block with each command's runs and median seconds per load band (under 10, 10-20, 20 and over, or `-` with no load).
-- `make test` runs each test file from its own `TMPDIR` with `SWARM_PROJECT` naming a stand-in project, and fails a file whose `swarm.sh` reaches it: one that does not source `tests/test_helpers.sh` first, and run on its own from a pane would reach the lead's real project. `swarm.sh` also refuses to act on the checkout the tests run from, or a worktree of it, while `SWARM_FORBID_PROJECT` names it, which the runner and the prelude set.
 - On Bedrock, Vertex or Foundry, agents take the provider and model settings from your session;
   see [reference-building.md § Building](reference-building.md#building).

@@ -13,7 +13,7 @@ import (
 
 // gateStepsJobs is the jobs that run the board-only gate, `<file> <job>`, in order.
 var gateStepsJobs = []string{
-	"ci.yml plugin-validate", "ci.yml shellcheck", "ci.yml test-shard",
+	"ci.yml plugin-validate", "ci.yml shellcheck", "ci.yml test",
 	"go.yml go-checks-main", "go.yml go-checks-shard",
 }
 
@@ -266,10 +266,10 @@ func TestGateStepRuns(t *testing.T) {
 			if event == "" {
 				event = "pull_request"
 			}
-			job := jobsRead(t, "ci.yml")["test-shard"]
+			job := jobsRead(t, "ci.yml")["test"]
 			gates := gateStepsFind(job)
 			if len(gates) != 1 {
-				t.Fatalf("ci.yml test-shard has %d gate steps; want 1", len(gates))
+				t.Fatalf("ci.yml test has %d gate steps; want 1", len(gates))
 			}
 			output := filepath.Join(temp, "output")
 			cmd := exec.Command("bash", "-e", "-c", jobsField(job.steps[gates[0]], "run"))

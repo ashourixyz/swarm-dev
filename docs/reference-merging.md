@@ -1300,7 +1300,7 @@ through `git -C`. `git stash list`, `git stash show` and `git clean -n` change n
 It also refuses an agent's `pkill`, `killall`, `kill $(pgrep ...)` or `kill $(pidof ...)`, and a
 `kill` of PID `0` or a negative PID (`kill -9 -1` signals every process you own): any of them can kill
 another session's process.
-The refusal says to kill by PID, the one you started (`$!`), or with `stop_test_group` from `tests/test_helpers.sh` in a test.
+The refusal says to kill by PID, the one you started (`$!`), or with `stop_test_group` in a test, a helper of swarm-dev's bash tests, which are gone.
 `kill $!` and `kill <pid>` pass. It refuses an agent's `gh pr checks --watch` and
 any `while` or `until` loop around `gh pr checks` (a `while read` loop that checks each PR once
 passes), and names `swarm.sh wait-pr`, which stops on a red

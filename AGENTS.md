@@ -74,8 +74,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 ### Builders
 
 - Run `go test -p 4 -parallel 4 -timeout 30m` over only the packages you changed, one run at a time, and in `./cmd/swarm` name your tests with `-run`.
-- Never run `go test ./...` or a bare `make test`: CI runs the whole module and every bash test.
-- For a bash test your change reaches, run `make test TESTS="<files>" JOBS=4`, never the file by hand: the runner gives each file its own sandbox.
+- Never run `go test ./...` or a bare `make test`, which is the same run: CI runs the whole module.
 - Stop a test run by its background task: a `kill` of go's PID leaves its test binary running.
 - Docs move with behaviour: a PR that changes what a user runs, sees or must do updates every doc that states it (README.md, AGENTS.md, `docs/`, `commands/`, `skills/swarm-dev/`) in the same PR, never a later one.
 - In the docs, a new event, field, line kind, flow section, setting or command goes in as its own list item or block, at its sorted place, one sentence per line.
@@ -253,6 +252,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
                       main.go writes the events.tsv line of each logged command, and
                       wrapper-fixture in frame.go is for the wrapper's tests
                       bridge.go runs another command as a process of its own, `bash bin/swarm.sh <name>`
+                      docs_text_test.go checks the docs name only what swarm.sh has
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
                       wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
 cmd/releaseplan/      prints the steps a push to main needs to release, over internal/release/publish.go; both jobs of release.yml run it
@@ -287,10 +287,10 @@ commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
 hooks/                hooks.json; merge-guard.sh (runs the binary's guard on merges and commands that lose work), agent-state.sh
                       (an agent's state for herdr), lead-stop.sh (the lead's turn ends only when next allows)
                       and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
-scripts/              test.sh (the make test runner), pre-commit
+scripts/              pre-commit, the hook make hooks installs
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
-tests/                *_test.sh, run by make test; cmd/swarm/docs_text_test.go checks the docs name only what swarm.sh has
+tests/                files Go tests read: fixtures/ (an events.tsv, agents' screens) and dropped_holds_cases/ (merges of bash tests)
 docs/method.md        the method; change it when behaviour changes
 docs/reference*.md    every rule, setting, command and log; reference.md lists which file holds each §
 board/                this repo's own board (board_dir = board); docs/ holds user docs, and docs/port/ is the one
@@ -304,37 +304,27 @@ Before you open a PR:
 
 ```bash
 make hooks                                  # once: the gitleaks pre-commit hook
-shellcheck bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
+shellcheck bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh
 make check
 gofmt -l .                                  # must print nothing
 go vet ./...
 errcheck ./...                              # at the version .github/workflows/go.yml pins
 go test -p 4 -parallel 4 -timeout 30m <packages>  # the packages you changed but ./cmd/swarm, one run at a time; start it in the background after the push
 go test -p 4 -parallel 4 -timeout 30m -run '<your tests>' ./cmd/swarm  # the whole package takes many minutes: CI runs it
-make test TESTS="<files>" JOBS=4            # the bash tests your change reaches: SLOW files first, SERIAL ones alone
-                                            # with no TESTS it runs every tests/*_test.sh, and the guard refuses that in an agent's session
-                                            # a file past TEST_FILE_TIMEOUT (600 s, 3x for SLOW) is killed and fails as TIMEOUT
-                                            # each file runs from its own TMPDIR with SWARM_PROJECT naming a stand-in project, and fails
-                                            # if its swarm.sh reaches it; an unpinned swarm.sh call stops there
-                                            # before any file runs, it builds ./cmd/swarm once and hands it to every test in SWARMDEV_BIN
-                                            # it needs go on PATH: with no go, or a build that fails, it fails before any file runs
 claude plugin validate .
 ```
 
 Do the mutation proofs, then run the codex loop until a round is clean, commit, push and open the draft PR at once, with no test, build or check between that round and the push.
 Then start the tests for your change in the background, and build your branch merged with each ref `swarm.sh _go-siblings <slug> --refs` prints.
 If a test or a build fails, fix it and push again.
-CI is the gate: `test` is the required check for the bash tests, and it passes when its `test-shard` jobs do.
+CI is the gate: `test` runs every package's tests but `cmd/swarm`'s, and `go-checks` runs those.
 After a merge of `origin/main` that had conflicts, run `swarm.sh _dropped-lines <dir> <origin/main's sha> <HEAD's sha>` before the push: `swarm.sh merge` refuses a PR whose merge dropped a line of `origin/main`.
-`make test` needs Go wherever it runs.
 In this repo, `swarm.sh tidy --yes`, which the lead's drive runs every `tidy_minutes`, trims Go's build cache once it is over `go_cache_gb` (30 GB by default), or while under 10 GB of disk is free: the longest unused entries go first, and any used in the last 2 hours stay.
 It prints what it freed and adds a `go-cache-trim` line to `.swarm/events.tsv`; `TestTidyTrimsTheGoCache` in `cmd/swarm/go_cache_test.go` holds it.
-Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.
-When a test starts a make test of the same tree while the run that built the binary is still going, that make test reuses the binary and builds nothing.
 
 Development rules for anyone, agent or person, working in this repository:
 
-- Run `go test` over only the packages you changed and name your tests in `./cmd/swarm`, and run a bash test only through `make test TESTS=`, as [Builders](#builders) says.
+- Run `go test` over only the packages you changed and name your tests in `./cmd/swarm`, as [Builders](#builders) says.
 - A new registry that many stories will add to is a folder of one file per entry, read in a fixed order, never one shared line or table.
   Two PRs that each extend one line conflict, and two stories that name it in `touches` clash and wait for each other.
   The settings are one: a new setting is a file `bin/settings/<NNN>-<key>`, and [settings.go](bin/settings/settings.go) there gives its form.
@@ -409,9 +399,8 @@ Development rules for anyone, agent or person, working in this repository:
   Otherwise Linux can refuse to run it with "text file busy", since a child another test forks holds the file open for writing.
   `TestParallelTestsWriteProgramsUnderForkLock` in `cmd/swarm/exec_write_test.go` fails on a write at an executable mode with no lock, in any package, naming its file and line.
   It does not see a plain write that a chmod then makes a program: write that one with `writeExecutable` too.
-- Unset `SWARM_PROJECT` for any test-like command run outside `make test` (a `swarm.sh` call by
-  hand, a hook): a builder's shell exports it, and the call then reaches the real repo.
-  `make test` already unsets it.
+- Unset `SWARM_PROJECT` for a `swarm.sh` call or a hook you run by hand to try a change: a builder's shell exports it, and the call then reaches the real repo.
+  `cmd/swarm`'s `TestMain` drops it for the Go tests there.
 - Never run `flow`, `outcomes`, `retro` or `dataset` against the real repo in a loop, in parallel or
   over days, even when a story's Done when names a multi-day window. Run it once, after
   `gh api rate_limit`, and say so in the PR: `flow` and `outcomes` with `--since <today>`, `retro` and
@@ -420,53 +409,28 @@ Development rules for anyone, agent or person, working in this repository:
   a test temp dir.
   `optimise` reads gh as these do: run it once against the real repo, after `gh api rate_limit`.
   `flow`, `outcomes`, `dataset`, `optimise` and `retro` each read GitHub's two budgets first, and refuse to run while either is under half its limit or `gh api rate_limit` cannot be read; `cmd/swarm/report_budget_test.go` holds it.
-- A stress or load run uses at most 4 CPUs in all, with `make test` at `JOBS=4` or fewer, and you
+- A stress or load run uses at most 4 CPUs in all, with `go test` at `-p 4 -parallel 4`, and you
   tear every load process and container down when the check ends.
 - Prove a mutation without git. Before the PR opens, copy the file aside, break the original, then
   copy it back. After the PR opens, prove it on a copy of the worktree without `.git`, never in
   place: a broken file in the worktree leaves it dirty, and the review agent refuses to start. Make
   the copy in a new directory outside the worktree, as a copy inside it leaves the worktree dirty
-  too. Use the copy before the PR opens too when you have more than two proofs, or one on a SLOW
-  test file.
-  In the copy, break the fix, run `make test TESTS=<file> JOBS=1 TEST_RUNS_LOG=`, keep the FAIL
+  too. Use the copy before the PR opens too when you have more than two proofs.
+  In the copy, break the fix, run `go test -count=1 -run <Test> ./<package>`, keep the FAIL
   lines and delete the copy.
-  make test in the copy builds the copy's own Go, so a fix in Go is tested there too.
-  So does any other `swarm.sh` call in the copy, which rebuilds a `./swarm` older than the copy's Go and never downloads a release binary.
-  If the copy's Go does not build, the run fails before any test file starts.
+  A `swarm.sh` call in the copy runs the copy's Go too: it rebuilds a `./swarm` older than that Go and never downloads a release binary.
   Say in the PR that you used the worktree copy. Push what is ready, and
   put further points in the PR body rather than in more pushes. Never use `git checkout` or
   `git restore` on uncommitted work.
 
-Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command after `set -euo pipefail`. It
-drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.
-It points git at `/dev/null` for its global config and no system config, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths that do not exist, so no fixture commit or tag signs with the user's key.
-It sets `SWARMDEV_REPORT_BUDGET=off`, so no test's `flow`, `outcomes`, `dataset`, `optimise` or `retro` reads the budget from its gh stub; no agent gets that variable, and `TestLaunchTextReadBack` in `internal/agentenv/launch_test.go` holds it.
-It sets `SWARM_WORKFLOW_CACHE` empty, so no test's ci_gate reads the workflow-file cache; a test of the cache unsets it, and `cmd/swarm`'s `TestMain` sets it empty too.
-It sets `SWARM_SHARED_CACHE` empty, so no test makes the machine-wide poll cache under the real `$HOME`; `cmd/swarm`'s `TestMain` sets it empty too.
-`cmd/swarm`'s `TestMain` keeps its Go tests off the real project, herdr, git config and signing key the same way (`mainKeepOff`), and `TestMainKeepsOffThePanesProject` holds it.
+`cmd/swarm`'s `TestMain` keeps its Go tests off the real project, herdr, git config and signing key (`mainKeepOff`), and `TestMainKeepsOffThePanesProject` holds it.
+It drops every `SWARM_`, `SWARMDEV_` and `HERDR_` name a builder's pane exports.
+It sets `SWARM_WORKFLOW_CACHE` and `SWARM_SHARED_CACHE` empty, so no test reads the workflow-file cache or makes the machine-wide poll cache under the real `$HOME`.
+It names the checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh` refuses to act on that project, named directly or through a worktree of it, before it writes.
 A Go test there that counts git calls, or stubs git with one that hangs, sets `SWARM_FORBID_PROJECT` empty for its child, since that check runs git.
-`make test` runs each file from its own `TMPDIR`, where a `swarm.sh` call a test leaves unpinned (no `cd`
-into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a swarm project", and with
-`SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the
-checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh`
-refuses to act on that project, named directly or through a worktree of it, so such a `swarm.sh` call stops
-before it writes. The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through
-its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that a test naming a
-copy of the checkout, or a worktree of it, is refused and leaves the copy's `findings.tsv`, `events.tsv` and
-`.swarm/lead/pid` as they were, and that both hooks, run from a worktree of the copy, leave its `events.tsv`
-as it was.
-
-A test that starts a background process calls `stop_test_group` from `tests/test_helpers.sh` in its EXIT trap, before it removes its temp root.
-`make test` starts each file as the leader of its own process group.
-A background job stays in that group with everything it starts, even after it is re-parented to init.
-`stop_test_group` kills every other process in the group, so nothing the test leaves behind keeps writing into its root.
-It spares a process whose parent is the test's parent, such as the `tail` in `bash tests/x.sh | tail`.
-When the file does not lead its group, such as a file run by hand from a shell without job control, `stop_test_group` stops nothing.
-A group the test makes itself with `in_new_group` is stopped by `stop_group`, or by `stop_groups` in the trap.
-`tests/test_helpers_test.sh` checks it.
-
-In a test, never replace a variable's text in a whole brief with `${brief//"${x}"/}`: macOS's bash 3.2 takes minutes on one of 60 KB.
-Pipe the brief through `perl -pe`, or replace a line at a time.
+The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls.
+So each of those entries checks `SWARM_FORBID_PROJECT` itself and writes no line to that project; `TestMovedHooksForbid` in `cmd/swarm/moved_hooks_forbid_test.go` holds it.
+A test that sets `SWARMDEV_REPORT_BUDGET=off` lets `flow`, `outcomes`, `dataset`, `optimise` and `retro` skip their budget read. No agent gets that variable, and `TestLaunchTextReadBack` in `internal/agentenv/launch_test.go` holds it.
 
 No file in `bin/` or `hooks/` calls python, awk, sed, perl, curl or grep, the programs the Go port removed from what a user runs.
 `TestStarterText` in `internal/layers/starter_text_test.go` fails on one, in a string or a `#!` line too, naming its file and line.
@@ -484,13 +448,17 @@ never `[[wikilinks]]`.
 
 `bin/swarm.sh`, `bin/binary.sh`, the hooks and `bin/gh-shim/gh` must run on macOS's bash 3.2: no `mapfile`, no associative arrays. Pin every GitHub
 Action to a commit SHA, with `persist-credentials: false` and read-only permissions; zizmor fails
-the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`; `test` passes when its `test-shard` jobs do (`SHARD=i/N` runs one locally).
+the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`.
+`test` runs `go test` over every package but `cmd/swarm`.
+It has no `if:` and no `needs:`, since GitHub counts a skipped job as passed.
+`TestEveryPackageIsTested` in `internal/layers/workflow_jobs_test.go` fails when `test` has either, or when `test` and `go-checks-shard` do not test every package once between them.
+`test`, `go-checks-main` and each `go-checks-shard` job stop at 35 minutes, so a hung one does not hold the merge queue for GitHub's 6 hours.
 The `shellcheck` job checks only the changed shell files on a PR, and every shell file in the merge queue and on a push to `main`.
-`go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, staticcheck, errcheck, go test and the Go layer checks.
+`go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, staticcheck, errcheck, the Go layer checks and `cmd/swarm`'s tests.
 It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and each of the 4 `go-checks-shard` jobs (those tests, split by name through `GO_TEST_SHARD=i/N`, which `shardRun` in `cmd/swarm/shard_test.go` reads) passed; a shard that failed, was cancelled or never ran leaves it red.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
-`macos-tests` (`.github/workflows/macos.yml`) runs the Go tests and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
-It is green only when each of the 4 `macos-shard` jobs passed: each runs a quarter of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/4`), shard 1 also runs every other package's Go tests and shard 2 the bash subset.
+`macos-tests` (`.github/workflows/macos.yml`) runs the Go tests on macOS arm64, with macOS's bash 3.2 first on `PATH` for those that run `bin/swarm.sh` and the hooks.
+It is green only when each of the 4 `macos-shard` jobs passed: each runs a quarter of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/4`), and shard 1 also runs every other package's.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (the bash tests moved to `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
 A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `TestWorkflowTriggersMovedTests` in `internal/layers/workflow_triggers_test.go` fails, naming the test, on one that breaks this.

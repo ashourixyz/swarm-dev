@@ -28,7 +28,7 @@ const netReadTestSHA = "0123456789abcdef0123456789abcdef01234567"
 
 // netReadTestSetup puts a stub gh first on PATH that logs each call to <root>/gh.log and does as
 // netReadTestGhEnv says, an answer with a hint on stderr beside it. A hang starts a child sleep, its
-// pid in <root>/children (refsChildren), and sleeps. Naps run at the sleep scale make test sets. It
+// pid in <root>/children (refsChildren), and sleeps. Naps run at a hundredth of their time. It
 // gives the root.
 func netReadTestSetup(t *testing.T) string {
 	t.Helper()
