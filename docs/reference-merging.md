@@ -998,7 +998,10 @@ When `merge` cannot turn auto-merge off, a push could merge unreviewed, so it re
 It then logs a DIRTY PR's conflict as unconfirmed instead, with what is left to do by hand, and asks for no push; a dequeue's line ends with what is left to do by hand.
 GitHub normally adds a PR waiting for auto-merge within seconds when it reads CLEAN, HAS_HOOKS or UNSTABLE, as nothing holds it back.
 If such a PR reads so, with no queue entry, for 5 minutes in a row, `merge` turns auto-merge off and logs it as unconfirmed: `error auto-merge is on and GitHub reads #<pr> as <state>, but has not added it to the merge queue in 300 seconds`.
-In any other state (BLOCKED, say) it waits up to the bound above.
+A PR waiting for auto-merge, with no queue entry, whose `reviewDecision` reads `REVIEW_REQUIRED` needs an approving review, which no agent can give.
+The first read that shows it ends the wait: `merge` turns auto-merge off and holds the PR for you with `held: <PR URL> (the repo requires an approving review); the user merges it` and `hold=review`, as a direct merge does (§ Merging).
+When `merge` cannot turn auto-merge off, it logs the PR as unconfirmed instead, with what is left to do by hand.
+In any other state (BLOCKED for a check still running, say) it waits up to the bound above.
 Each enqueue first takes the project's merge lock (`.swarm/merge-<owner>-<repo>-<base>.lock`, § Merging), and a story or board merge frees it once it has enqueued.
 `merge --release` goes through the queue too, but joins it only while it is empty: a PR queued with the release could land in the same push, and the release workflow would tag that push's commit.
 It takes the lock, runs the release check again if the base moved, and reads the queue's entries just before it enqueues.

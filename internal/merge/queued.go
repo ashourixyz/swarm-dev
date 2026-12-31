@@ -48,6 +48,7 @@ const (
 	queuedElsewhere = 6 // merged at another head
 	queuedStopped   = 7 // a TERM, HUP or INT
 	queuedConflict  = 8 // a conflict with the base, auto-merge off: merge may resolve it, else as queuedOut
+	queuedReview    = 9 // waits on a review the repo requires, auto-merge off: merge holds it for the user
 )
 
 // dirty is GitHub's mergeStateStatus for a PR that conflicts with its base: the merge queue never
@@ -155,7 +156,7 @@ func (w *queuedWait) run() (int, error) {
 
 // wait is queued's loop: one read of the PR every poll seconds until one decides, a timeout, or
 // readTries failed reads in a row. A read a rate limit refused is sorted first (queued_rate.go):
-// one that queued waits out, or slows down for, does not count. On 2, 3, 4 and 5 the line is the
+// one that queued waits out, or slows down for, does not count. On 2, 3, 4, 5 and 9 the line is the
 // cause, a newline, and what stop did.
 func (w *queuedWait) wait(ctx context.Context, owner, name, num string) (int, string, error) {
 	for {
@@ -306,9 +307,11 @@ func (w *queuedWait) moved(ctx context.Context, pr *Object, state any) (int, str
 // auto-merge could enqueue it again unwatched, but one whose reason is merged is the queue landing the
 // PR, so it waits for GitHub to read it MERGED, and is a dequeue only once readTries such reads find it
 // open; out of the queue with no entry and DIRTY, a conflict, is the conflict refusal (8) at once,
-// stopped first; in the queue or waiting for auto-merge it waits, but auto-merge with no entry
-// past entryWait while nothing holds it back is an error (3), stopped first; out of the queue after it
-// was seen in, readTries reads in a row, is a dequeue too; never seen in, readTries reads, is exit 4.
+// stopped first; waiting for auto-merge with no entry while the repo requires a review it lacks is the
+// review hold (9) at once, stopped first; in the queue or waiting for auto-merge it waits, but
+// auto-merge with no entry past entryWait while nothing holds it back is an error (3), stopped first;
+// out of the queue after it was seen in, readTries reads in a row, is a dequeue too; never seen in,
+// readTries reads, is exit 4.
 func (w *queuedWait) onOpen(ctx context.Context, pr *Object) (int, string, bool, error) {
 	gone, err := removals(pr, w.since)
 	if err != nil {
@@ -340,6 +343,8 @@ func (w *queuedWait) onOpen(ctx context.Context, pr *Object) (int, string, bool,
 		return code, why, true, err
 	case !inQueue && !pyTruthy(pyGet(pr, "mergeQueueEntry")) && isStr(pyGet(pr, "mergeStateStatus"), dirty):
 		return w.conflict(ctx, pr)
+	case !inQueue && auto && !pyTruthy(pyGet(pr, "mergeQueueEntry")) && isStr(pyGet(pr, "reviewDecision"), directReviewRequired):
+		return w.review(ctx, pr)
 	case dropped:
 		line, err := w.h.stop(ctx, pr, false)
 		return ciError, fmt.Sprintf("error auto-merge is on and GitHub reads #%s as %s, but has not added it to the merge queue in %d seconds\n%s",
@@ -398,6 +403,18 @@ func (w *queuedWait) conflict(ctx context.Context, pr *Object) (int, string, boo
 		return ciError, "error " + cause + "\n" + line, true, err
 	}
 	return queuedConflict, fmt.Sprintf("%s (%s), which only the builder can resolve: merge origin/%s in, push, and merge the new head", cause, line, w.base), true, err
+}
+
+// review is queued's line for an open PR whose auto-merge waits on a review the repo requires, which no
+// agent can give: the hold for the user, once auto-merge is off, so a later push cannot merge
+// unwatched when the review comes. A stop that leaves something by hand is an error (3) in its place.
+func (w *queuedWait) review(ctx context.Context, pr *Object) (int, string, bool, error) {
+	line, err := w.h.stop(ctx, pr, false)
+	msg := fmt.Sprintf("#%s waits on an approving review the repo requires (GitHub reads it %s)\n%s", w.n, directReviewRequired, line)
+	if strings.HasSuffix(line, byHand) {
+		return ciError, "error " + msg, true, err
+	}
+	return queuedReview, msg, true, err
 }
 
 // dropped is whether GitHub has dropped the enqueue of pr: waiting reads that auto-merge waits out of
