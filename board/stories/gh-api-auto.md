@@ -2,8 +2,8 @@
 kind: code
 status: blocked
 epic: gh-api-switch
-depends_on: [gh-shim-rest, gh-rest-open-prs, lead-threads-unread, reconcile-single-reads]
-needs: gh-shim-rest and gh-rest-open-prs (the reads that follow gh_api), lead-threads-unread (the quiet heads pass), reconcile-single-reads (reconcile without its batch)
+depends_on: [gh-shim-rest, gh-rest-open-prs, lead-threads-unread, reconcile-single-reads, gh-switch-notice]
+needs: gh-shim-rest and gh-rest-open-prs (the reads that follow gh_api), lead-threads-unread (the quiet heads pass), reconcile-single-reads (reconcile without its batch), gh-switch-notice (the line that says a budget is spent)
 touches: [bin/settings/355-gh_api, "internal/config/testdata/golden/no-file:gh_api", cmd/swarm/graphql_spent_test.go, "docs/reference-models.md:The swarm's GitHub reads", "docs/reference-models.md:Settings gh_api", "docs/running.md:API rate limit exceeded", "README.md:Levers", "AGENTS.md:Levers", "AGENTS.md:When something goes wrong"]
 estimate_lines: 240
 easy: false
@@ -22,7 +22,7 @@ Needs from gh-shim-rest and gh-rest-open-prs: the reads that follow `gh_api`. Ne
 
 **Done when:**
 
-- TestGraphQLSpent: next, status, one wait --lead heads pass, one drive tick with its reconcile, and wait-pr finish before the reset. `_review-threads`, `_pr-ready` and a merge on a base with no queue end at once with the `rate limited:` line, and each succeeds when run again after `wait-github`. Apart from that line's commands, none prints `gh cannot read` or `gh cannot list`, and none exits as failed.
+- TestGraphQLSpent: next, status, one wait --lead heads pass, one drive tick with its reconcile (a ready story with a worktree and no `prs:` entry is on its board), and wait-pr finish before the reset. `_review-threads`, `_pr-ready` and a merge on a base with no queue end at once with the `rate limited:` line, and each succeeds when run again after `wait-github`. Apart from that line's commands, none prints `gh cannot read` or `gh cannot list`, and none exits as failed.
 - Break each of these in turn and TestGraphQLSpent goes red: the shim's REST form, the open-PR helper, reconcile's single reads, the `rate limited:` line, the quiet heads pass.
 - With no config line `swarm.sh config gh_api` prints `auto`, and TestDefaultsMatchGolden holds it.
 - TestDocsTextNamesWhatExists and TestDocsTextLineCap pass, and no doc still says `gh_api` was dropped.
