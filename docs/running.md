@@ -111,6 +111,7 @@ Stdout does not change.
 It checks each PR as `swarm.sh ready` does: a row that ends `ready: <sha7>` is yours to merge, and one that starts `not ready:` gives every reason.
 `swarm.sh status` checks none, so its PR rows say `(ready: not checked)`.
 Outside herdr it says that the questions and logins were not checked, since only herdr knows the agents.
+A login that kept a build from starting is listed there too.
 
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.
@@ -125,7 +126,7 @@ Several give a count of each kind, such as `shop: 4 new: 4 merge. See swarm.sh w
 These come at once:
 
 - a question an agent asks, with its pane
-- an expired login
+- an expired login that stopped an agent or kept a build from starting
 - a PR that is yours to merge, once `swarm.sh ready` would call it ready
 - a decision that holds up other work, such as a `kind: lead` story that blocks another
 

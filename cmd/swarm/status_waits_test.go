@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -125,6 +126,92 @@ func TestStatusWaitsLoginUnchecked(t *testing.T) {
 			t.Errorf("Waiting on you is\n%s\nwant\n%s", got, waitsOutside)
 		}
 	})
+}
+
+// statusWaitsBoth is what status lists under Waiting on you and what swarm.sh waits prints.
+func statusWaitsBoth(t *testing.T, fx statusTestFx) map[string]string {
+	t.Helper()
+	return map[string]string{"status": statusWaitsOf(t, fx.run(t).out), "waits": waitsTestRun(t, fx)}
+}
+
+// statusWaitsLogins is how often gh and claude were called in the fixture since the last ask.
+func statusWaitsLogins(t *testing.T, fx statusTestFx) (gh, claude int) {
+	t.Helper()
+	calls, err := os.ReadFile(fx.root + "/calls.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(fx.root + "/calls.log"); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Count("\n"+string(calls), "\ngh "), strings.Count("\n"+string(calls), "\nclaude ")
+}
+
+// A login that stopped a build is one row on both lists, in herdr and out of it, and costs no call. If either list
+// left .swarm/logins out, lost its age or its exit, or checked the login itself, this goes red.
+func TestStatusWaitsLoginFile(t *testing.T) {
+	fx := statusTestSetup(t, true, "120")
+	_ = statusWaitsBoth(t, fx)
+	gh, claude := statusWaitsLogins(t, fx)
+	ago := func(h int) string { return clock.Real().Add(-time.Duration(h) * time.Hour).UTC().Format(time.RFC3339) }
+	nextArmsWrite(t, fx.proj+"/.swarm/logins", "gh\t"+ago(4)+"\nClaude\t"+ago(50)+"\n")
+	const want = "  login: gh, expired or missing, so no build starts, exit: gh auth login, waiting 4 h\n" +
+		"  login: Claude, expired or missing, so no build starts, exit: /login, waiting 2 d"
+	for name, got := range statusWaitsBoth(t, fx) {
+		if rows := strings.TrimSuffix(strings.TrimPrefix(got, waitsHeading+"\n"), "\n"); rows != want {
+			t.Errorf("%s lists\n%s\nwant\n%s", name, rows, want)
+		}
+	}
+	if g, c := statusWaitsLogins(t, fx); g != gh || c != claude {
+		t.Errorf("with the file the two called gh %d and claude %d times, want %d and %d as without it", g, c, gh, claude)
+	}
+	t.Setenv(nextEnvHerdr, "")
+	for name, got := range statusWaitsBoth(t, fx) {
+		if !strings.Contains(got, waitsOutside+"\n"+want) {
+			t.Errorf("outside herdr %s lists\n%s\nwant in it\n%s", name, got, want)
+		}
+	}
+}
+
+// A .swarm/logins that cannot be read is a row that says so, with its exit. If it were taken as empty, a login that
+// stops every build would wait unseen: this goes red.
+func TestStatusWaitsLoginFileUnread(t *testing.T) {
+	fx := statusTestSetup(t, true, "120")
+	for _, c := range []struct {
+		name, why string
+		make      func()
+	}{
+		{"a line that is none", "line 1 is not a login and a time", func() { nextArmsWrite(t, fx.proj+"/.swarm/logins", "gh\n") }},
+		{"a folder", "read " + fx.proj + "/.swarm/logins: is a directory", func() { // a read of it fails, for root too
+			if err := errors.Join(os.Remove(fx.proj+"/.swarm/logins"), os.Mkdir(fx.proj+"/.swarm/logins", 0o755)); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.make()
+			want := "  login: not checked: .swarm/logins cannot be read: " + c.why + ", exit: remove the file, and the next start writes it again"
+			for name, got := range statusWaitsBoth(t, fx) {
+				if rows := strings.TrimSuffix(strings.TrimPrefix(got, waitsHeading+"\n"), "\n"); rows != want {
+					t.Errorf("%s lists\n%s\nwant\n%s", name, rows, want)
+				}
+			}
+		})
+	}
+}
+
+// A builder of a ready story that stopped on an expired login is on both lists, with its pane. If loginRows left
+// builders out, a build that stopped would wait unseen: this goes red.
+func TestStatusWaitsLoginBuilder(t *testing.T) {
+	fx, _ := statusWaitsLoginFx(t)
+	nextArmsWrite(t, fx.proj+"/docs/stories/a1.md", "---\nstatus: ready\nkind: code\n---\n\n# a1\n")
+	nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-12-01\tcode\ta1\tclaude\topus\thigh\t"+statusWaitsSession+"\n")
+	want := "  login: a1, its login expired, exit: the user runs /login, then swarm.sh tell a1 resume <file>" + statusWaitsLoginAge()
+	for name, got := range statusWaitsBoth(t, fx) {
+		if !strings.Contains("\n"+got+"\n", "\n"+want+"\n") {
+			t.Errorf("%s lists\n%s\nwant in it\n%s", name, got, want)
+		}
+	}
 }
 
 // statusWaitsRepo is the fixture as a real repo with an origin: main pushed with board, its epics under the

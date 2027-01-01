@@ -206,8 +206,8 @@ func waitsText(rows []waitsRow) string {
 }
 
 // waitsRows is everything that waits on the user, worked out anew on each call: the questions, the board's
-// items, the expired logins (s.logins, which the caller read) and the open board PRs, each with its age. What
-// herdr could not say is a row too. agents is herdr's agent list, "" when there is none.
+// items, the expired logins (s.logins, which the caller read, then .swarm/logins') and the open board PRs, each
+// with its age. What herdr could not say is a row too. agents is herdr's agent list, "" when there is none.
 func (s *statusWire) waitsRows(agents string) []waitsRow {
 	b := s.waitsBoard()
 	logins := s.logins
@@ -217,7 +217,7 @@ func (s *statusWire) waitsRows(agents string) []waitsRow {
 	case agents == "":
 		logins = []waitsRow{{Text: waitsNoList, Said: true}}
 	}
-	rows := slices.Concat(s.waitsQuestions(agents), b.items, logins, b.prs)
+	rows := slices.Concat(s.waitsQuestions(agents), b.items, logins, s.loginFileRows(), b.prs)
 	s.waitsAges(rows, b.holds)
 	s.w.flush()
 	return rows
