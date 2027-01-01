@@ -1682,7 +1682,7 @@ That is `lead: this session took the lead back from session <id> (pid <pid>)`, `
 A take-back that moves the lead logs one `lead` line with outcome `took-back <old id>`, and the session it took the lead from is superseded at the take-back's time, so that session's `/loop` ticks take nothing back.
 An agent's session exits 1, as `swarm.sh lead` does.
 With no board, no session id or one that is not a session id, a lead file it cannot read, or an append that fails, it exits 1 with one line on stderr and writes nothing, since the user asked for an act it cannot do.
-After it, start `/loop /swarm-dev:swarm` again in that session: the superseded line ended its loop.
+After it, run `/swarm-dev:swarm` again in that session (and `/loop /swarm-dev:swarm` too, if you use the optional loop): the superseded line ended its loop.
 
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.
