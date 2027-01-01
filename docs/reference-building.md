@@ -1497,3 +1497,10 @@ When that read is the one that dates a row, the row says `age not known`.
 It reads no agent's pane and works out no next step, and it asks GitHub nothing that `swarm.sh status` does not.
 It writes nothing: no line in events.tsv and no file in the project.
 An argument it does not know exits 2 with the usage.
+
+**`swarm.sh waits --decisions`**
+List only what the user has to decide or answer, oldest first, with any of unknown age last.
+That is each ready story no agent builds, each later epic, each draft epic and draft HLD that is the user's, each HLD that cannot be planned, and each agent's question.
+Each row ends `holds up: <slugs>`, the open stories and epics that wait directly on it, or `holds up nothing on the board`.
+A question holds up the story its agent builds or reviews, or the epic it conducts, until that is done.
+It is for reading before the user leaves: the lead still asks one question at a time.

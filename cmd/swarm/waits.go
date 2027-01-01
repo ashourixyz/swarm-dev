@@ -48,8 +48,8 @@ const (
 	waitsBoardPRsRead = "git reads of the board PRs"
 )
 
-// waitsQuestion reads the whole minutes in a question: row (questionwaits.Questions).
-var waitsQuestion = regexp.MustCompile(`^  question: \S+ waiting ([0-9]+) min, `)
+// waitsQuestion reads the agent and the whole minutes in a question: row (questionwaits.Questions).
+var waitsQuestion = regexp.MustCompile(`^  question: (\S+) waiting ([0-9]+) min, `)
 
 // waitsForm is one form of the command: usage is its flag and arguments, and run gets what follows the flag.
 type waitsForm struct {
@@ -154,6 +154,11 @@ type waitsRow struct {
 	URLs   []string // the PRs Text names
 	Branch string   // the head branch of a PR Text names no URL for
 	File   string   // its board file, "" for a row of no one item
+
+	// What --decisions reads (waits_decisions.go).
+	Decision bool     // next.WaitItem's, or a question
+	HoldsUp  []string // next.WaitItem's
+	Agent    string   // the agent whose question it is
 }
 
 // line is the row as it is printed at now.
@@ -226,7 +231,7 @@ func (s *statusWire) waitsItems(holds string) (rows []waitsRow, listed []string)
 		if it.Branch != "" && origin == "" {
 			origin = storyprsRepoOrigin(s.c, s.waitsRepo())
 		}
-		r := waitsRow{Text: it.Row, URLs: it.URLs, Branch: it.Branch, File: it.File}
+		r := waitsRow{Text: it.Row, URLs: it.URLs, Branch: it.Branch, File: it.File, Decision: it.Decision, HoldsUp: it.HoldsUp}
 		switch it.Kind {
 		case next.WaitMerge, next.WaitKept, next.WaitStagePR, next.WaitPlanPR, next.WaitFinishPR:
 			r.PR = true
@@ -267,10 +272,10 @@ func (s *statusWire) waitsQuestions(agents string) []waitsRow {
 	now := clock.Real()
 	var rows []waitsRow
 	for _, l := range s.questionRows(agents) {
-		r := waitsRow{Text: l, Said: true}
+		r := waitsRow{Text: l, Said: true, Decision: true}
 		if m := waitsQuestion.FindStringSubmatch(l); m != nil {
-			minutes, _ := strconv.Atoi(m[1]) // the pattern takes digits alone
-			r.Since = now.Add(-time.Duration(minutes) * time.Minute)
+			minutes, _ := strconv.Atoi(m[2]) // the pattern takes digits alone
+			r.Agent, r.Since = m[1], now.Add(-time.Duration(minutes)*time.Minute)
 		}
 		rows = append(rows, r)
 	}
