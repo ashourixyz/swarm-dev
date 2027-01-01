@@ -93,12 +93,12 @@ func waitsCmd(c *call) int {
 	return f.run(c, args)
 }
 
-// waitsList is the plain list: every row.
+// waitsList is the plain list: every row, each PR checked as swarm.sh ready checks it.
 func waitsList(c *call, args []string) int {
 	if len(args) != 0 {
 		return waitsBadUsage(c)
 	}
-	return waitsReport(c, waitsHeading, func(rows []waitsRow) []waitsRow { return rows })
+	return waitsReport(c, waitsHeading, nil)
 }
 
 // waitsBadUsage ends a run whose arguments no form takes.
