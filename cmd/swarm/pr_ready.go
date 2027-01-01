@@ -26,7 +26,7 @@ const (
 // file is no pass, the PR is not open, or a review bot's thread on it is open or its threads cannot be
 // read, so the review hands nothing on, and at merge the merge is held (review.ReadyNot); a read of the PR failed (review.ReadyUnread, at merge only a warning) or gh pr ready did (review.ReadyFailed);
 // merge's form marked a draft, so merge stops (review.ReadyMarked); or either form marked nothing, as
-// the PR's head moved (review.ReadyMoved).
+// the PR's head moved, before or while its threads were read (review.ReadyMoved).
 const (
 	prReadyNot    = 1
 	prReadyFailed = 3
@@ -40,7 +40,7 @@ const prReadyReviews = ".swarm/reviews"
 func init() {
 	// The review brief's pass step (internal/brief's Handoff) has the review agent run the first form once its round
 	// passes, before swarm.sh review hands the PR on; merge_pr (bin/lib/merge.sh) runs --merge.
-	register("_pr-ready", entry{needsFrame: true, run: func(c *call) int { return prReady(c, gh.Host{}) }})
+	register("_pr-ready", entry{needsFrame: true, run: waitGithubRun(func(c *call) int { return prReady(c, gh.Host{}) })})
 }
 
 // prReady is the _pr-ready entry. `<slug> <PR URL>` is the review's step: it reads story <slug>'s
@@ -63,8 +63,9 @@ func init() {
 // thread open, only warns on stderr and exits 0, so merge goes on: GitHub refuses to merge a draft
 // whatever this step reads, so the miss costs at most a refused merge, never a merged draft. A draft
 // gh pr ready fails to mark exits prReadyFailed, its line on stdout, as merge cannot merge it.
-// Bad arguments touch nothing.
+// Bad arguments touch nothing. As an entry it runs under waitGithubRun (wait_github.go).
 func prReady(c *call, host iface.CodeHost) int {
+	host = waitGithubHost(c, host)
 	want := prReadyArgs
 	if len(c.args) > 0 && c.args[0] == prReadyMerge {
 		want = prReadyMergeArgs

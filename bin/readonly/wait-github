@@ -1,0 +1,1 @@
+writes nothing: it sleeps until the time in .swarm/gh-graphql-spent has passed, and makes no gh call

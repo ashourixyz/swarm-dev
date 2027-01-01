@@ -343,6 +343,9 @@ type call struct {
 	// herdr and gh reads status's wiring starts derive their own contexts from it (readCtx), and
 	// Stacked's git runs under it (stacked.go).
 	ctx context.Context
+	// spent notes the run's gh calls that a spent GraphQL budget refused, nil for a command that notes none
+	// (wait_github.go).
+	spent *waitGithubNote
 }
 
 // readCtx is the call's context, or context.Background() when it has none.

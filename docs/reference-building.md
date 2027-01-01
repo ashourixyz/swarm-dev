@@ -711,7 +711,7 @@ started, with no `<task-notification>` carrying a `<status>` for it since) that 
 3 times `stall_minutes` ago. An older task, a background test run included, no longer counts, because a
 task can hang for good: on #891 a review agent's background shell waited 17.5 hours on a read that
 never ended, and nothing reported a stall. A background command that is only swarm.sh's own waits
-(`wait`, `watch`, `wait-pr` or `merge`, each of which ends on its own, with `swarm.sh tell` and shell
+(`wait`, `watch`, `wait-pr`, `wait-github` or `merge`, each of which ends on its own, with `swarm.sh tell` and shell
 glue such as `unset`, `cd` and `echo` beside them) still counts at any age, so a conductor on a long
 `watch` is not stuck. One that runs anything else as well is held to the bound. A background shell whose
 process has ended does not count as life at any age, even with no `<task-notification>` for its end:
@@ -1122,6 +1122,9 @@ It exits 0 with `no open review-bot thread on <PR URL>` when none is open, 1 whe
 Each open thread is a finding from ci, fixed or declined as any finding, and the round passes only once none is open.
 The agent resolves each thread once it logs it, with `swarm.sh _review-threads --resolve <PR URL> <id> <reply file>`, which posts the file on the thread and resolves it.
 It refuses an id that is not one of the PR's open bot threads, so a person's thread is never resolved for them.
+When GitHub's GraphQL budget is spent, either form ends with the last line `rate limited: GitHub's GraphQL budget resets at <time>; run swarm.sh wait-github in the background, then run this command again`, and so do `_pr-ready`, `review` and `merge` ([reference-merging.md § Merging](reference-merging.md#merging), The rate limited line).
+That is no failed read and no stop: the agent runs `swarm.sh wait-github` in the background, then the same command again from the start.
+After a fourth such line for one command it stops, as for any read that fails.
 `_pr-ready` reads the threads too, and marks nothing while one is open or while they cannot be read: the agent then hands nothing on.
 After the pass, `wait --lead`'s heads pass reads the threads again, so a thread a bot opens late, or on a new head, holds the PR's `merge:` and `unmerged:` lines ([reference-lead.md](reference-lead.md#the-lead)).
 A bot that skips drafts reviews only once `_pr-ready` marks the PR ready, after every read above, so a green `merge:` line reads the threads once more just before it first prints, and is held when that read fails.
@@ -1240,7 +1243,7 @@ A round with findings writes them to the round file, not the findings file, so t
 When it marks the PR, its line names the head it marked, and the agent waits on that head before any merge.
 When it marks nothing, it prints `not marked ready: <PR URL> is left as it is, as <why>`.
 It marks nothing while a review bot's thread on the PR is unresolved or its threads cannot be read (§ Review bots' threads), and exits 1 then, as for a file that is no pass.
-Exit 5 means the PR's head moved since the review: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
+Exit 5 means the PR's head moved since the review, or while `_pr-ready` read its threads: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
 When `review` takes it, the agent runs `_pr-ready` once more, which then finds the `base-accepted` line and marks the PR ready.
 Exit 1 means the findings file is missing, unreadable or no pass, the PR is not open, or a review bot's thread on it is open or its threads cannot be read: the agent hands nothing on and sends its conductor a stop note.
 Exit 3 means a read of the PR or `gh pr ready` failed after the findings file passed, and the agent runs it once more.
