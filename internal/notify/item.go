@@ -23,11 +23,18 @@ const (
 	BoardPR  next.WaitKind = "board PR" // an open board PR of no stage or HLD
 )
 
+// The kinds of a lead that no longer drives the board. internal/outsidecheck finds them.
+const (
+	LeadGone  next.WaitKind = "lead gone"  // the lead's session has ended
+	LeadQuiet next.WaitKind = "lead quiet" // the lead runs, with no wait --lead and no sign of work
+)
+
 // Item is one thing that waits on the user. One PR is one Item, so a story with two PRs to merge gives two.
 //
-//   - Slug is what waits: a story, epic or HLD, a stage's version, or the agent for a question or a login.
-//   - Link is the PR's URL, its branch when nothing names its URL, the board file, or the pane for a question or a login.
-//   - Since is when it began to wait. Only a question's is part of its key.
+//   - Slug is what waits: a story, epic or HLD, a stage's version, the agent for a question or a login, or
+//     the lead's session.
+//   - Link is the PR's URL, the board file, the pane for a question or a login, or the lead's pid.
+//   - Since is when it began to wait. Only a question's and a lead's are part of the key.
 //   - Decision and HoldsUp are next.WaitItem's.
 //   - Head is the head a PR's review or its hold names in the board's own records, "" when none does.
 //   - Unchecked says the check of a PR could not run. Only Deps.Check sets it.
@@ -57,6 +64,9 @@ var classes = map[next.WaitKind]class{
 	Question: urgent,
 	Login:    urgent,
 	BoardPR:  urgent,
+
+	LeadGone:  urgent,
+	LeadQuiet: urgent,
 
 	next.WaitMerge:    urgent,
 	next.WaitStagePR:  urgent,
@@ -88,14 +98,24 @@ func (it Item) class() class {
 	return c
 }
 
+// ofLead reports whether it is about the lead itself.
+func (it Item) ofLead() bool { return it.Kind == LeadGone || it.Kind == LeadQuiet }
+
+// ForUser reports whether it is something the user can act on, and not about the lead. Merge rows that
+// could not be read count, as they may hide a PR.
+func (it Item) ForUser() bool {
+	return it.Kind == next.WaitMergeUnread || (it.class() != never && !it.ofLead())
+}
+
 // keySep parts a key's fields, and a row's.
 const keySep = "\t"
 
-// key is what makes it one wait: its kind, slug and link, then a PR's head or when a question began. It
+// key is what makes it one wait: its kind, slug and link, then a PR's head or when a question or a lead's
+// stop began. It
 // never holds a row's text, which changes each minute.
 func (it Item) key() string {
 	mark := it.Head
-	if it.Kind == Question && !it.Since.IsZero() {
+	if (it.Kind == Question || it.ofLead()) && !it.Since.IsZero() {
 		mark = it.Since.UTC().Format(time.RFC3339Nano)
 	}
 	return strings.Join([]string{clean(string(it.Kind)), clean(it.Slug), clean(it.Link), clean(mark)}, keySep)
