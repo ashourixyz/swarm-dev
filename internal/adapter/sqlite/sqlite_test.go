@@ -91,6 +91,8 @@ func TestRecordKeepsARow(t *testing.T) {
 	if number, there, err := r.Tables(); number != 0 || !there || err != nil {
 		t.Errorf("Tables gives %d, %v, %v; want 0, true and no error", number, there, err)
 	}
+	r.Wait = 20 * time.Millisecond
+	testWaits(t, r, 20)
 	if err := r.write(func(conn *sql.Conn) error {
 		_, err := conn.ExecContext(context.Background(), "PRAGMA user_version = 3")
 		return err
@@ -100,8 +102,6 @@ func TestRecordKeepsARow(t *testing.T) {
 	if number, there, err := r.Tables(); number != 3 || !there || err != nil {
 		t.Errorf("Tables gives %d, %v, %v; want 3, true and no error", number, there, err)
 	}
-	r.Wait = 20 * time.Millisecond
-	testWaits(t, r, 20)
 }
 
 // If Tables said a project with no store has one, or made the store, this goes red.
