@@ -84,11 +84,9 @@ func leadNotifyFix(t *testing.T) *movedMergeGatesFix {
 		t.Fatal(err)
 	}
 	writeExecutable(t, f.bin+"/git", "#!/bin/sh\necho \"$*\" >> '"+f.root+"/git-calls'\nexec '"+git+"' \"$@\"\n")
-	if err := os.Rename(f.bin+"/gh", f.bin+"/gh-reads"); err != nil {
-		t.Fatal(err)
-	}
-	writeExecutable(t, f.bin+"/gh", "#!/bin/bash\nif [ \"$*\" = '"+strings.Join(storyLoginsGh, " ")+"' ]; then\n  echo check >> '"+f.root+
-		"/login-calls'\n  [ ! -e '"+f.root+"/gh.login' ] || . '"+f.root+"/gh.login'\n  exit 1\nfi\nexec '"+f.bin+"/gh-reads' \"$@\"\n")
+	const shell = "#!/bin/bash\n"
+	writeExecutable(t, f.bin+"/gh", strings.Replace(f.read("bin/gh"), shell, shell+"if [ \"$*\" = '"+strings.Join(storyLoginsGh, " ")+"' ]; then\n  echo check >> '"+f.root+
+		"/login-calls'\n  [ ! -e '"+f.root+"/gh.login' ] || . '"+f.root+"/gh.login'\n  exit 1\nfi\n", 1))
 	writeExecutable(t, f.bin+"/herdr", "#!/bin/sh\necho \"$*\" >> '"+f.root+"/herdr-calls'\n"+
 		"[ \"$1 $2\" != 'agent list' ] || cat '"+f.root+"/agents' 2>/dev/null || echo '{\"result\":{\"agents\":[]}}'\n")
 	return f
