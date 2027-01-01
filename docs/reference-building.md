@@ -1533,6 +1533,7 @@ List what waits on the user in every project on this machine: each project's pat
 The projects are those `swarm.sh lead` has listed in `$HOME/.swarm/projects`, in that file's order ([`swarm.sh lead`](reference-lead.md#commands)).
 Run it from any project: the one you are in is there only if it is listed.
 The projects' runs go at the same time, each with its own settings, gh log and caches, and each is cut 15 seconds past the 30-second deadline.
+Each run checks its own project's PRs, so a slow or failed check leaves the other projects' sections as they are, and the GitHub calls of all the projects add up.
 A project it cannot list has one line in place of its section: `gone: no such folder`, `no swarm config there` (no `.claude/swarm/config`), or `could not be read: <why>` for a run that failed or was cut.
 It exits 0 all the same, and removes no line from the list.
 With no project listed it says that `swarm.sh lead` adds each one, and with `SWARM_PROJECTS=` set empty it says the list is off.

@@ -76,13 +76,14 @@ func waitsProjectsTestAlive(t *testing.T, file string) bool {
 	return store.Files{}.Alive(pid)
 }
 
-// Three listed projects, the second's folder removed: the own waits of the two others, in the file's order,
-// and the second named as gone, with the list and each project left as they were. Skip the missing one,
-// sort the list, or run a child in this project's place, and it goes red.
-func TestWaitsProjects(t *testing.T) {
-	fx := waitsTestFx(t)
+// waitsProjectsTestRun runs swarm.sh waits --projects as a process of its own, with real runs, over fx's project,
+// a folder that has gone and a project with the one lead story ask, and gives what it printed. Each run's
+// deadline is seconds. The one PR is fx.proj's, so its run alone calls gh: with logged, the log of that call in
+// its own project must be the one file the run leaves, and without, no file is.
+func waitsProjectsTestRun(t *testing.T, fx statusTestFx, seconds string, logged bool) (got, gone, last string) {
+	t.Helper()
 	// In the list's order, proj, gone-b and a, no two are sorted.
-	last, gone := filepath.Join(fx.root, "a"), filepath.Join(fx.root, "gone-b")
+	last, gone = filepath.Join(fx.root, "a"), filepath.Join(fx.root, "gone-b")
 	tellWrite(t, last+"/.claude/swarm/config", "")
 	tellWrite(t, last+"/docs/stories/ask.md", "---\nstatus: ready\nkind: lead\n---\n\n# ask\n")
 	list := filepath.Join(fx.root, "projects")
@@ -91,20 +92,52 @@ func TestWaitsProjects(t *testing.T) {
 	before := waitsTestFiles(t, fx.proj) + waitsTestFiles(t, last)
 	cmd := exec.Command("bash", fx.swarm, "waits", "--projects")
 	cmd.Dir, cmd.Env = last, nextArmsEnv(fx.nextArmsFx, "SWARMDEV_BIN="+os.Args[0], runMainEnv+"=1", "HERDR_ENV=1",
-		waitsProjectsEnv+"="+list, "GIT_CEILING_DIRECTORIES="+fx.root, nextEnvSeconds+"=120")
+		waitsProjectsEnv+"="+list, "GIT_CEILING_DIRECTORIES="+fx.root, nextEnvSeconds+"="+seconds)
 	said, err := cmd.CombinedOutput()
-	got := string(said)
-	if err != nil || !strings.HasPrefix(got, fx.proj+"\nWaiting on you\n  lead: l, waiting 2 d, ") ||
-		!strings.Contains(got, "\n  awaiting your merge: r "+waitsTestPR+", waiting 3 h (ready: not checked)\n") ||
-		!strings.Contains(got, "\n\n"+gone+"\n  gone: no such folder\n\n"+last+"\nWaiting on you\n  lead: ask, ") ||
-		strings.Count(got, "Waiting on you\n") != 2 {
-		t.Errorf("waits --projects printed\n%s(%v)\nwant the two sections in the list's order, and %s as gone between them", got, err, gone)
+	if err != nil {
+		t.Errorf("waits --projects: %v\n%s", err, said)
 	}
-	if after := waitsTestFiles(t, fx.proj) + waitsTestFiles(t, last); after != before {
-		t.Errorf("waits --projects left the projects' files as\n%s\nwant\n%s", after, before)
+	diff := waitsTestDiff(before, waitsTestFiles(t, fx.proj)+waitsTestFiles(t, last))
+	if log := strings.HasPrefix(diff, "+ "+fx.proj+"/.swarm/gh-calls.tsv ") && strings.Count(diff, "\n") == 1; log != logged || !logged && diff != "" {
+		t.Errorf("waits --projects changed the projects' files:\n%swant the log of %s's gh calls alone: %t", diff, fx.proj, logged)
 	}
 	if data, err := os.ReadFile(list); err != nil || string(data) != text {
 		t.Errorf("waits --projects left the list as %q (%v); want %q", data, err, text)
+	}
+	return string(said), gone, last
+}
+
+// Three listed projects, the second's folder removed: the own waits of the two others, in the file's order,
+// and the second named as gone, with the list and each project left as they were but for the log of the gh calls.
+// The first's gh fails, so its PR is not checked. Skip the missing one, sort the list, or run a child in this
+// project's place, and it goes red.
+func TestWaitsProjects(t *testing.T) {
+	fx := waitsTestFx(t)
+	got, gone, last := waitsProjectsTestRun(t, fx, "120", true)
+	if !strings.HasPrefix(got, fx.proj+"\nWaiting on you\n  lead: l, waiting 2 d, ") ||
+		!strings.Contains(got, "\n  not ready: awaiting your merge: r "+waitsTestPR+", waiting 3 h (not checked: the PR: ") ||
+		!strings.Contains(got, "\n\n"+gone+"\n  gone: no such folder\n\n"+last+"\nWaiting on you\n  lead: ask, ") ||
+		strings.Count(got, "Waiting on you\n") != 2 {
+		t.Errorf("waits --projects printed\n%s\nwant the two sections in the list's order, and %s as gone between them", got, gone)
+	}
+}
+
+// A project whose gh hangs ends its PR check at its own deadline, inside the bound on its run: its section still
+// has every row, and so does the next project's. If the bound cut that run first, or the check were waited out,
+// this goes red: gh sleeps far past both.
+func TestWaitsProjectsSlowCheck(t *testing.T) {
+	fx := waitsTestFx(t)
+	closeTestWrite(t, fx.root+"/bin/gh", "#!/bin/sh\nexec sleep 120\n")
+	began := time.Now()
+	got, _, last := waitsProjectsTestRun(t, fx, "5", false) // a gh that is killed logs no call
+	if took := time.Since(began); took > 60*time.Second {
+		t.Errorf("waits --projects took %v: the hung check was not cut", took)
+	}
+	if !strings.HasPrefix(got, fx.proj+"\nWaiting on you\n  lead: l, ") ||
+		!strings.Contains(got, "\n  not ready: awaiting your merge: r "+waitsTestPR+", ") ||
+		!strings.Contains(got, "\nskipped (over 5 s): ") || !strings.Contains(got, waitsReadyRead+"\n") ||
+		!strings.Contains(got, "\n\n"+last+"\nWaiting on you\n  lead: ask, ") {
+		t.Errorf("waits --projects printed\n%s\nwant both sections whole, the first's PR not checked", got)
 	}
 }
 
