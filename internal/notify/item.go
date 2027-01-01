@@ -116,8 +116,12 @@ const keySep = "\t"
 
 // key is what makes it one wait: its kind, slug and link, then a PR's head or when a question, a login's
 // refusal or a lead's stop began. It never holds a row's text, which changes each minute.
+// A refused merge has no head in it, as a new head leaves it waiting on the same yes.
 func (it Item) key() string {
 	mark := it.Head
+	if it.Kind == next.WaitRefused {
+		mark = ""
+	}
 	if (it.Kind == Question || it.Kind == Login || it.ofLead()) && !it.Since.IsZero() {
 		mark = it.Since.UTC().Format(time.RFC3339Nano)
 	}
