@@ -1447,6 +1447,16 @@ The Stacked, Waiting on you and Next sections (Next with its `idle:` lines) each
 One due at or past it does not run: its heading reads, for example, `Waiting on you: skipped (over 30 s)` with no rows, and the last line names it after the cut reads (`skipped (over 30 s): herdr pane list, Stacked, Waiting on you, Next`).
 A section that started in time runs to its end, so a run takes at most the deadline plus its slowest section.
 
+Each row under Waiting on you ends with how long it has waited and its link: `<row>, waiting <age>, <link>`.
+The link is the PR's URL where the row names one, GitHub's search for a board branch's open PR, or the item's board file.
+A login's is the agent's pane, and a question's row gives its own wait and exit.
+The age is in whole minutes, hours or days, and reads `age not known` when no record dates the wait.
+A PR counts from the hold, its review or its close, a board PR's branch from its last push, and a board item from the commit that gave it its status.
+A row that names several PRs counts from the first of them.
+Every PR's row then ends `(ready: not checked)`, since status runs too often to check each one as `swarm.sh ready` does.
+The section's last line names `swarm.sh waits`, which prints these rows alone and checks each PR.
+Outside herdr, `questions and logins: not checked; run this inside a herdr pane` stands for both, and with no agent list from herdr the row says that instead.
+
 Under Waiting on you, `login: <agent>, its login expired, exit: <exit>` is an agent the agents section calls auth.
 Its exit is the one `wait --lead` gives that agent's `prompt: <agent> (login)` line: `/login`, or a fresh session on Bedrock and Foundry, where the row names the token too.
 `login: not checked: <why>` means status could not read the agents' sessions, so an expired login may be waiting unseen.
@@ -1478,3 +1488,35 @@ The new builder's brief says that origin may still have the old `story/<slug>`, 
 **`swarm.sh wait --until-report conduct-<epic>`**
 Wait, with no timeout, until an epic's conductor writes its report, waits on a prompt, exits or needs a login.
 `/swarm-dev:swarm` runs it for you.
+
+**`swarm.sh waits`**
+List what waits on the user and nothing else: the rows `swarm.sh status` prints under Waiting on you, without its last line, and with each PR checked.
+Both commands build the rows with the same code, and each run works them out again, so an item goes once the board shows it done.
+It reads herdr's agent and pane lists and `claude agents` once each, under status's 30-second deadline, and names a read cut there in a last `skipped (over 30 s): ...` line.
+When that read is the one that dates a row, the row says `age not known`.
+It reads no agent's pane and works out no next step.
+It writes no line in events.tsv, and no file but what the PR reads keep: `.swarm/gh-etag`, `.swarm/gh-rate`, the log of its gh calls (`.swarm/gh-calls.tsv`) and the workflow-file cache.
+Where `.swarm` cannot be written, it still prints every row.
+An argument it does not know exits 2 with the usage.
+
+It checks each PR on the list as `swarm.sh ready` does ([Is a PR ready](reference-merging.md#is-a-pr-ready)), up to 5 at once, and gives each PR a row of its own:
+
+- A ready PR's row ends `ready: <sha7>`, the head it is ready on.
+- Any other PR's row starts `not ready:`, keeps its tag such as `(protected path)`, and ends with every reason in brackets.
+- A reason that starts `not checked: <what>` is a read that failed or that the 30-second deadline cut, and the PR may still be ready: run the command again.
+  The last line then names `swarm.sh ready's reads` among the skipped reads.
+- A merged or closed PR has no row, even before `reconcile` has moved its story on.
+- A row that names only a branch, such as a plan PR's, gets the branch's PR from the project's own GitHub repo, and then links that PR.
+  When gh finds none, the row stays as `not ready:`, with `not checked: the PR of <branch>: <why>`.
+
+For example, `not ready: awaiting your merge (protected path): login https://github.com/o/r/pull/7, waiting 3 h (open review thread by alice: b.go:3: Why this name?)`.
+
+The check makes 3 GraphQL calls a PR: the PR, its checks and its first page of review threads.
+With 10 PRs in review that is 30 GraphQL calls a run, and 360 an hour at a run every 5 minutes.
+It adds 3 REST calls a PR on a green head: its merge commit, the states of the repo's workflows and the files it changes.
+The first run on a merge commit adds 1 for the list of its workflow files and 1 for each file, which the workflow-file cache then keeps.
+A REST answer that has not changed since the last run costs none of REST's budget.
+These numbers hold for a PR with one page of threads (100), whose row has its URL and whose checks are read by GraphQL.
+Each more page of threads adds 1 GraphQL call, and so does each row that names only a branch.
+While GraphQL's budget is nearly spent, or where `gh_api` says so, the checks are read by REST instead.
+`TestWaitsReads` in `cmd/swarm/waits_ready_test.go` holds these numbers.
