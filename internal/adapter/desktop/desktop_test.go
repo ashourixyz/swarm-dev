@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -190,4 +191,41 @@ func TestNotifyFailures(t *testing.T) {
 			})
 		}
 	}
+}
+
+// The end of Ctx kills a program that runs, long before its bound, and starts none once it has ended. If Notify did
+// not take it, a signal to wait --lead would leave osascript running: this goes red.
+func TestNotifyCtx(t *testing.T) {
+	for _, system := range bothSystems {
+		t.Run(system, func(t *testing.T) {
+			dir := stubs(t, sh+`echo $$ >"${0%/*}/args"; exec /bin/sleep 30`)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			d := shown(system, nil)
+			d.Ctx, d.Bound = ctx, time.Minute
+			go func() {
+				for recordedRaw(dir) == "" && ctx.Err() == nil {
+					time.Sleep(10 * time.Millisecond)
+				}
+				cancel()
+			}()
+			began := time.Now()
+			err := d.Notify("t", "x")
+			if err == nil || !strings.Contains(err.Error(), "was stopped before it ended") || time.Since(began) > 20*time.Second {
+				t.Errorf("Notify: %v after %v; want it stopped at once", err, time.Since(began))
+			}
+			if err := os.Remove(filepath.Join(dir, "args")); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Notify("t", "x"); err == nil || recordedRaw(dir) != "" {
+				t.Errorf("Notify once Ctx has ended: %v, and a stub ran: %t; want an error and no start", err, recordedRaw(dir) != "")
+			}
+		})
+	}
+}
+
+// recordedRaw is what a stub in dir wrote, "" for nothing yet.
+func recordedRaw(dir string) string {
+	b, _ := os.ReadFile(filepath.Join(dir, "args"))
+	return string(b)
 }

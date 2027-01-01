@@ -90,13 +90,14 @@ func init() {
 // lead file (leadfile), or learns it leads already or was superseded. Its session is the pair of
 // CLAUDE_CODE_SESSION_ID and CLAUDE_PID with that pid's start: a caller is the session of a row when
 // either its id is the row's, or its pid and start are the row's (a pid of 0, or a start of -, never
-// matches). In order, each step writing nothing:
+// matches). In order, each step writing nothing but where it says so:
 //   - an argument but --take-back exits exitUsage, and an agent's session (SWARM_AGENT or SWARM_GH_CALLER set) exits
 //     leadCmdAgentExit, each with one line;
 //   - no board, no session id or one ValidID refuses, and a lead file Read refuses each print why no
 //     lead is recorded and exit 0, a bad file with one warning on stderr naming its line;
-//   - Claim. Already and Refused, by id, leave the lead file and log nothing, and read no ps but for a
-//     refused id whose CLAUDE_PID is the lead row's: an old id of the lead's own process is the lead;
+//   - Claim. Already and Refused, by id, log nothing. Already reads ps only when CLAUDE_PID is not the lead
+//     row's pid, and may then append the row of a resumed lead's process (resumed). Refused leaves the lead
+//     file, and reads ps only when CLAUDE_PID is that pid: an old id of the lead's own process is the lead;
 //   - otherwise one ps read gives the start of CLAUDE_PID. A caller that is the lead's process under a
 //     new id rekeys: its row keeps the lead with the new id. One that is a superseded session's
 //     process prints the superseded line and writes nothing. One in the background (background) that
@@ -192,6 +193,7 @@ func (r *leadCmdRun) claim() int {
 	out := state.Claim(r.id, pid, leadfile.NoStart, r.d.now())
 	switch out.Result {
 	case leadfile.Already:
+		r.resumed(state.LeadRow, pid)
 		return r.leads(leadCmdLineAlready)
 	case leadfile.Refused:
 		if r.leadsByProcess(state.LeadRow, pid) {
@@ -213,6 +215,33 @@ func (r *leadCmdRun) claim() int {
 		return leadCmdSay(r.c, fmt.Sprintf(leadCmdLineNoLead, leadCmdWhyNoWrite))
 	}
 	return r.settle(pid, start)
+}
+
+// resumed appends a claim row with pid and its start when the process lead names has gone, as after
+// claude --resume, which keeps the session's id in a new process. That process has gone when ps does not
+// list its pid, or gives it another start; with no start recorded to tell it by, a listed pid may be it.
+// So two live sessions with one id do not take turns adding rows. It reads ps once, and not at all for a
+// pid of 0, lead's own pid or a lead with no pid. A ps read that fails, or gives pid no start, writes
+// nothing. A failed append is one warning on stderr: the session leads all the same.
+func (r *leadCmdRun) resumed(lead leadfile.Row, pid int) {
+	if pid <= 0 || lead.Pid <= 0 || pid == lead.Pid {
+		return
+	}
+	ps, err := r.d.agents.Processes(leadfile.PsColumns, leadCmdPsBound)
+	if err != nil {
+		return
+	}
+	start, ok := leadfile.StartOf(ps, pid)
+	if !ok {
+		return
+	}
+	if was, runs := leadfile.StartOf(ps, lead.Pid); runs && (was == lead.Start || lead.Start == leadfile.NoStart) {
+		return
+	}
+	row := leadfile.Row{Kind: leadfile.KindClaim, Session: r.id, Pid: pid, Start: start, At: r.d.now()}
+	if err := r.file.Append(row); err != nil {
+		_, _ = fmt.Fprintln(r.c.stderr, "lead: "+err.Error())
+	}
 }
 
 // takeBack is the --take-back run: a take-back row, unless the session leads already, then settle.

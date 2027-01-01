@@ -346,6 +346,10 @@ type call struct {
 	// spent notes the run's gh calls that a spent GraphQL budget refused, nil for a command that notes none
 	// (wait_github.go).
 	spent *waitGithubNote
+	// reposAsWritten keeps storyprsRepo from asking gh whether two repo names are one repo, so a PR listed under a
+	// moved repo's old name matches that name alone. wait --lead's notification sets it, as it reads the board each
+	// poll.
+	reposAsWritten bool
 }
 
 // readCtx is the call's context, or context.Background() when it has none.

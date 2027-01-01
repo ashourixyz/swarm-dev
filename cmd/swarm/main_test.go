@@ -576,7 +576,7 @@ func mainFixture(t *testing.T) string {
 		t.Fatal(err)
 	}
 	for path, text := range map[string]string{
-		"repo/.claude/swarm/config":  "board_dir = board\nmerge = agent\nrepos_dir = ..\n",
+		"repo/.claude/swarm/config":  "board_dir = board\nmerge = agent\nrepos_dir = ..\ngh_api = rest\n",
 		"repo/board/stories/a.md":    "---\nstatus: ready\n---\n",
 		"plain/.claude/swarm/config": "board_dir = ../boards\n",
 		"bad/.claude/swarm/config":   mainTestRemoved() + " = story\nmerge = maybe\n",

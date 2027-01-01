@@ -329,12 +329,13 @@ func TestMovedWaitPrBudgetFile(t *testing.T) {
 	}
 }
 
-// The read of when a spent budget resets is bounded by --timeout too: one that hangs ends the wait there. If
+// The read of when a spent budget resets is bounded by --timeout too: one that hangs ends the wait there. REST
+// is refused as well, or the gh shim would read the PR by it and the wait go on. If
 // the reset read got a longer bound than the time left, this goes red. The context it is given makes no
 // difference: ghrate.Reset adds the bound to any, and the wait's host (watchHost) ends every gh with the wait.
 func TestMovedWaitPrHungReset(t *testing.T) {
 	t.Parallel()
-	f := movedWaitPrFx(t, movedWaitStubFile(t), map[string]string{"view.err": movedWaitPrLimited + "\n", "budget.hang": ""})
+	f := movedWaitPrFx(t, movedWaitStubFile(t), map[string]string{"view.err": movedWaitPrLimited + "\n", "pull.err": movedWaitPrLimited + "\n", "budget.hang": ""})
 	began := time.Now()
 	code, out, errs := f.run(t, []string{"SWARM_MERGE_POLL=7", "SWARM_WAIT_PR_RETRY=1"}, "wait-pr", "--timeout", "3", movedWaitPrURL)
 	if took := time.Since(began); code != waitPrEnd || took < 2*time.Second || took > 3*time.Second+movedWaitLate {

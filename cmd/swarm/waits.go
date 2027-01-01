@@ -3,7 +3,8 @@ package main
 // waits.go is what waits on the user as rows, each with how long it has waited and its link, and swarm.sh
 // waits, which prints them alone. status prints the same rows under Waiting on you (statusWire.waiting), from
 // the one waitsRows, so the two differ only in the PRs: waits checks each as swarm.sh ready does
-// (waits_ready.go), and status checks none.
+// (waits_ready.go), and status checks none. wait --lead's notification takes the board's rows with no age
+// (waitsBoard, lead_notify.go).
 //
 //	waits [<form>]
 //
@@ -154,7 +155,8 @@ func waitsReport(c *call, heading string, pick func([]waitsRow) []waitsRow) int 
 
 // waitsRow is one thing that waits on the user.
 type waitsRow struct {
-	Text string // the row's start, which briefs and docs quote
+	Text string        // the row's start, which briefs and docs quote
+	Item next.WaitItem // what waits, as data: its kind, its slug and what it holds up; zero for a question, a login, a board PR and a read that failed
 	// Said says Text is the whole row: a question, whose text has its age and its pane, or a read that failed.
 	Said   bool
 	Since  time.Time // when the wait began, the zero time when no record says
@@ -204,11 +206,10 @@ func waitsText(rows []waitsRow) string {
 }
 
 // waitsRows is everything that waits on the user, worked out anew on each call: the questions, the board's
-// items, the expired logins (s.logins, which the caller read) and the open board PRs, each with its age. What
-// herdr could not say is a row too. agents is herdr's agent list, "" when there is none.
+// items, the expired logins (s.logins, which the caller read, then .swarm/logins') and the open board PRs, each
+// with its age. What herdr could not say is a row too. agents is herdr's agent list, "" when there is none.
 func (s *statusWire) waitsRows(agents string) []waitsRow {
-	holds := s.waitsHolds()
-	items, listed := s.waitsItems(holds)
+	b := s.waitsBoard()
 	logins := s.logins
 	switch {
 	case !s.w.herdrEnv:
@@ -216,27 +217,47 @@ func (s *statusWire) waitsRows(agents string) []waitsRow {
 	case agents == "":
 		logins = []waitsRow{{Text: waitsNoList, Said: true}}
 	}
-	rows := slices.Concat(s.waitsQuestions(agents), items, logins, s.waitsBoardPRs(listed))
-	s.waitsAges(rows, holds)
+	rows := slices.Concat(s.waitsQuestions(agents), b.items, logins, s.loginFileRows(), b.prs)
+	s.waitsAges(rows, b.holds)
 	s.w.flush()
 	return rows
 }
 
-// waitsHolds is next.ProtectedHolds' text: the PRs swarm.sh merge holds for the user, as they are now.
-func (s *statusWire) waitsHolds() string {
-	holds := ""
-	s.w.live(func(c *call) { // one cut at the deadline leaves mergeRows cut too, which says so
+// waitsBoardRows is the rows the board gives, none with an age: its items' and the open board PRs', each with
+// whether all its reads worked. holds is waitsHolds' text, which the ages take.
+type waitsBoardRows struct {
+	holds              string
+	items, prs         []waitsRow
+	itemsRead, prsRead bool
+}
+
+// waitsBoard works waitsBoardRows out. It runs no git log of the board, claude or herdr.
+func (s *statusWire) waitsBoard() waitsBoardRows {
+	var b waitsBoardRows
+	var held bool
+	b.holds, held = s.waitsHolds()
+	var listed []string
+	b.items, listed, b.itemsRead = s.waitsItems(b.holds)
+	b.itemsRead = b.itemsRead && held
+	b.prs, b.prsRead = s.waitsBoardPRs(listed)
+	return b
+}
+
+// waitsHolds is next.ProtectedHolds' text, the PRs swarm.sh merge holds for the user, as they are now, and
+// whether it was read whole.
+func (s *statusWire) waitsHolds() (holds string, read bool) {
+	live := s.w.live(func(c *call) { // one cut at the deadline leaves mergeRows cut too, which says so
 		h, err := next.ProtectedHolds(nextReadsRowsDeps(c), false)
 		if err != nil {
 			readerStoryPRsSay(c, err)
 		}
-		holds = strings.TrimRight(h, "\n")
+		holds, read = strings.TrimRight(h, "\n"), err == nil
 	})
-	return holds
+	return holds, live && read
 }
 
-// waitsItems is a row for each of next's WaitItems, and the items' own rows.
-func (s *statusWire) waitsItems(holds string) (rows []waitsRow, listed []string) {
+// waitsItems is a row for each of next's WaitItems, the items' own rows, and whether every read worked.
+func (s *statusWire) waitsItems(holds string) (rows []waitsRow, listed []string, read bool) {
 	items, err := s.w.wait().WaitItems(holds, true)
 	s.w.warn(err)
 	origin := ""
@@ -245,8 +266,9 @@ func (s *statusWire) waitsItems(holds string) (rows []waitsRow, listed []string)
 			origin = storyprsRepoOrigin(s.c, s.waitsRepo())
 		}
 		r := waitsRow{Text: it.Row, URLs: it.URLs, Branch: it.Branch, File: it.File, Decision: it.Decision, HoldsUp: it.HoldsUp}
+		r.Item, r.Since = it, it.Since
 		switch it.Kind {
-		case next.WaitMerge, next.WaitKept, next.WaitStagePR, next.WaitPlanPR, next.WaitFinishPR:
+		case next.WaitMerge, next.WaitRefused, next.WaitKept, next.WaitStagePR, next.WaitPlanPR, next.WaitFinishPR:
 			r.PR = true
 		}
 		switch {
@@ -257,14 +279,14 @@ func (s *statusWire) waitsItems(holds string) (rows []waitsRow, listed []string)
 		}
 		rows, listed = append(rows, r), append(listed, it.Row)
 	}
-	return rows, listed
+	return rows, listed, err == nil
 }
 
 // waitsBoardPRs is a row for each of boardPRRows, given listed, the board items' own rows. Each names its
-// branch and its link, or its PR.
-func (s *statusWire) waitsBoardPRs(listed []string) []waitsRow {
-	var rows []waitsRow
-	for _, l := range s.boardPRRows(listed) {
+// branch and its link, or its PR. read is whether every read worked.
+func (s *statusWire) waitsBoardPRs(listed []string) (rows []waitsRow, read bool) {
+	lines, read := s.boardPRRows(listed)
+	for _, l := range lines {
 		r := waitsRow{Text: l, PR: true}
 		pr, ok := strings.CutPrefix(l, waitsBoardPR)
 		switch {
@@ -277,7 +299,7 @@ func (s *statusWire) waitsBoardPRs(listed []string) []waitsRow {
 		}
 		rows = append(rows, r)
 	}
-	return rows
+	return rows, read
 }
 
 // waitsQuestions is a row for each of questionRows, whose text gives its age to the minute.
@@ -311,12 +333,12 @@ func (s *statusWire) waitsLogins(agents string) {
 }
 
 // waitsAges sets Since on each row that gives its age after its text: a row of PRs waits since the first of
-// them did. A time no record holds is left zero.
+// them did, but a refused merge since its note, which next.WaitItems read. A time no record holds is left zero.
 func (s *statusWire) waitsAges(rows []waitsRow, holds string) {
 	var files, urls, branches []string
 	for _, r := range rows {
 		switch {
-		case r.Said:
+		case r.Said, r.Item.Kind == next.WaitRefused:
 		case len(r.URLs) > 0:
 			urls = append(urls, r.URLs...)
 		case r.Branch != "":
@@ -333,7 +355,7 @@ func (s *statusWire) waitsAges(rows []waitsRow, holds string) {
 	s.w.warn(err)
 	for i, r := range rows {
 		switch {
-		case r.Said:
+		case r.Said, r.Item.Kind == next.WaitRefused:
 		case len(r.URLs) > 0:
 			rows[i].Sinces = byURL
 			for _, u := range r.URLs {

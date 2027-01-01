@@ -340,6 +340,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   - `wait-pr`'s polls, merge's own wait for CI among them
   - the check of its head that `merge` and `swarm.sh ready` make
   - the lists of open PRs behind `next`'s `queued:` and `unlisted:` lines, `swarm.sh stalls` and `wait --lead`'s heads pass
+  - each `gh pr view`, `gh pr list` and `gh repo view` of `swarm.sh` and its agents that has a REST form ([reference-logs.md § Flow and features](reference-logs.md#flow-and-features) says which, and what happens when one form fails); it remembers no last form, so `auto` starts each on GraphQL
 
   `graphql` reads by GraphQL, and by REST while GraphQL has under 2% of its limit left.
   `rest` reads by REST, and by GraphQL while REST has under 2% left.
@@ -347,8 +348,10 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `auto` never chooses a budget under 2% while the other has more than that.
   When both are under 2%, every mode reads by REST, and a loop waits for whichever resets first.
   The shares come from `.swarm/gh-rate`, so the setting adds no gh call. A budget with no line there, or whose reset has passed, counts as full.
-  When a read leaves the preferred budget because it is nearly spent, the command says so once with the reset time: `swarm: <loop>: GitHub's REST budget is nearly spent (<remaining> of <limit> calls left), so polls read by GraphQL until it resets at <UTC time>`.
+  When GitHub refuses a `gh pr view`, `pr list` or `repo view` because GraphQL is spent, `.swarm/gh-graphql-spent` names a time 5 minutes ahead, and until then every mode counts GraphQL as spent.
+  When a poll leaves the preferred budget because it is nearly spent, the command says so once with the reset time: `swarm: <loop>: GitHub's REST budget is nearly spent (<remaining> of <limit> calls left), so polls read by GraphQL until it resets at <UTC time>`.
   `auto` prints nothing when it changes because the other budget has more room.
+  The `gh pr view`, `pr list` and `repo view` reads say nothing when they change.
   Any command may also end with a line on stderr that names a spent budget: `GitHub's GraphQL budget is spent until <UTC time>, so reads go by REST until then`.
   Under `rest` it is for REST's budget, and the two names change places. Under `auto` it is for whichever budget is spent, and for GraphQL's when both are.
   GraphQL counts as spent while the time in `.swarm/gh-graphql-spent` is ahead, or while `.swarm/gh-rate` has it under 2%. REST counts as spent by `.swarm/gh-rate` alone.
@@ -360,15 +363,15 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   [reference-lead.md § The lead](reference-lead.md#the-lead) says how a low budget slows the loops.
   `swarm.sh config gh_api` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
-- `notify_minutes` (default `30`): a whole number of minutes from 1: the least time between two grouped notifications.
-  Nothing reads it yet: it is for the notify watch, which is not in yet.
+- `notify_minutes` (default `30`): a whole number of minutes from 1: the least time between two grouped desktop notifications.
+  `swarm.sh wait --lead` reads it ([running.md § Notifications](running.md#notifications)).
   `swarm.sh config notify_minutes` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
 - `quiet_hours` (default empty, for none): `HH:MM-HH:MM` in 24 hour time, read in this machine's local time, such as `22:00-07:00`.
   The range may cross midnight.
   The start is inside the quiet hours and the end is not, so `22:00-07:00` is quiet at 22:00 and not at 07:00.
-  So far only `swarm.sh doctor` reads it, and sends no test notification inside them.
-  It is for the notify watch too, which is not in yet.
+  `swarm.sh wait --lead` sends no desktop notification in them ([running.md § Notifications](running.md#notifications)).
+  `swarm.sh doctor` sends no test notification in them either ([running.md § doctor](running.md#doctor)).
   `swarm.sh config quiet_hours` prints the value in force.
   Any other value, equal ends among them, stops `swarm.sh` with the file and line and the form wanted.
 - `SWARM_FORBID_PROJECT` (not a `swarm.sh config` key, an environment variable of swarm-dev's own tests): a project `swarm.sh` refuses to act on, named directly or through a worktree of it.

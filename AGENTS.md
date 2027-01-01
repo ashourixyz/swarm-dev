@@ -95,6 +95,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
 - Whatever the codex setting, a round passes only once `swarm.sh _review-threads <PR URL>` prints no open review-bot thread: each one is a finding, and the agent resolves each it logs with `_review-threads --resolve`. `_pr-ready` refuses while one is open or the threads cannot be read.
 - A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
+- When Claude Code denies its merge, it runs nothing in its place and adds a `needs-user:` line to its stop note, which puts the PR on the user's list ([a merge Claude Code refused](docs/reference-merging.md#merging)).
 - Before it hands a passed PR on, it marks the draft ready with `swarm.sh _pr-ready <slug> <PR URL>`, which refuses a PR whose findings file is no pass on its head.
 - The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).
 
@@ -202,6 +203,7 @@ Watching:
 - `swarm.sh tidy --delete-origin`: the user or the lead types it, never the drive, to delete each `board/*` and `release/v*` branch on origin whose PR merged or closed at its tip and that no open PR is stacked on ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
+  It also shows the user a desktop notification of what newly waits on them ([Notifications](docs/running.md#notifications)).
 - `swarm.sh waits`: what waits on the user alone, as `status` lists it, each with its age and link.
 - `swarm.sh waits` also checks each PR on its list as `swarm.sh ready` checks it: the row ends `ready: <sha7>`, or starts `not ready:` and gives every reason.
 - `swarm.sh waits --decisions`: the decisions and questions alone, oldest first, each with what it holds up.
@@ -361,6 +363,7 @@ Development rules for anyone, agent or person, working in this repository:
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which runs another command through `bin/swarm.sh`.
   `bridge.go` also starts the binary's own detached form (`_report-read --fill`) in a process group of its own, so a report read cut at `next`'s deadline still lands in the cache.
+  `bridge.go`'s `bridgeProgram` runs the installed version's binary for the scheduler's job (`_outside-run`), and a TERM, HUP or INT to the job ends that run and each check under it; `TestOutsideRunSignal` in `cmd/swarm/outside_run_test.go` holds it.
   Nor does it import `os/signal` or `syscall`, except `cmd/swarm/signals.go`, which catches TERM, HUP and INT while ci_gate's queued waits and ignores them while its stop runs.
   `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
   `_state-set` runs its take, its write and its release under it too, so a signal never leaves an item's state half written or its lock held.

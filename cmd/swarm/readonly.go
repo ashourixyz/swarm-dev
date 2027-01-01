@@ -14,7 +14,7 @@ import (
 // closed: a new one is, until it is named), and so is tidy --yes (internal/cmdevent's Logged).
 //
 // Some write lines or files of their own. wait writes `nudge <name>` and `resume <name>`, one per nudge or
-// API-error resume it sends. A conductor's watch writes `pr-opened <slug>` when it says a story PR opened, and
+// API-error resume it sends, and wait --lead keeps what it showed on the desktop in .swarm/notified.tsv. A conductor's watch writes `pr-opened <slug>` when it says a story PR opened, and
 // `wake-held <conductor>` when wake_action_floor held the line it found. wait-pr writes `first-green <slug>`,
 // once per story PR, _fix-main its main-red line and _close-when-idle its close-when-idle line. The steps of
 // the board PR that optimise --file runs log theirs. outcomes, and flow and dataset, which run it, append to

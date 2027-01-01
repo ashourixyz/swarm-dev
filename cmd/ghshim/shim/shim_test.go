@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
+	"github.com/redscaresu/swarm-dev/internal/ghenv"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -68,7 +70,7 @@ func ghShimTestSetup(t *testing.T) (ghShimDeps, *ghShimTestThrough, string) {
 	ghShimTestMust(t, os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\n"), 0o755))
 	t.Setenv("PATH", bin)
 	for _, name := range []string{EnvEtag, EnvRate, agentenv.SwarmGhCaller, agentenv.SwarmAgent, agentenv.SwarmGhVia,
-		ghShimDepth, ghShimTrimEvery, ghShimLogKeep, "GH_HOST", "SWARM_DASH_NOW"} {
+		ghShimDepth, ghShimTrimEvery, ghShimLogKeep, ghenv.API, "GH_HOST", "GH_REPO", "SWARM_DASH_NOW"} {
 		t.Setenv(name, "")
 		ghShimTestMust(t, os.Unsetenv(name))
 	}
@@ -82,7 +84,7 @@ func ghShimTestSetup(t *testing.T) (ghShimDeps, *ghShimTestThrough, string) {
 	}
 	g := &ghShimTestThrough{t: t, stdout: files.Stdout}
 	never := func(int, uint64) bool { return false }
-	return ghShimDeps{store: store.Files{}, through: g, files: files, pid: 42, chance: never}, g, root
+	return ghShimDeps{store: store.Files{}, through: g, repo: git.Repo{}, files: files, pid: 42, chance: never}, g, root
 }
 
 func ghShimTestMust(t *testing.T, err error) {

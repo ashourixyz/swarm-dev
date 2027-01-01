@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -125,6 +126,92 @@ func TestStatusWaitsLoginUnchecked(t *testing.T) {
 			t.Errorf("Waiting on you is\n%s\nwant\n%s", got, waitsOutside)
 		}
 	})
+}
+
+// statusWaitsBoth is what status lists under Waiting on you and what swarm.sh waits prints.
+func statusWaitsBoth(t *testing.T, fx statusTestFx) map[string]string {
+	t.Helper()
+	return map[string]string{"status": statusWaitsOf(t, fx.run(t).out), "waits": waitsTestRun(t, fx)}
+}
+
+// statusWaitsLogins is how often gh and claude were called in the fixture since the last ask.
+func statusWaitsLogins(t *testing.T, fx statusTestFx) (gh, claude int) {
+	t.Helper()
+	calls, err := os.ReadFile(fx.root + "/calls.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(fx.root + "/calls.log"); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Count("\n"+string(calls), "\ngh "), strings.Count("\n"+string(calls), "\nclaude ")
+}
+
+// A login that stopped a build is one row on both lists, in herdr and out of it, and costs no call. If either list
+// left .swarm/logins out, lost its age or its exit, or checked the login itself, this goes red.
+func TestStatusWaitsLoginFile(t *testing.T) {
+	fx := statusTestSetup(t, true, "120")
+	_ = statusWaitsBoth(t, fx)
+	gh, claude := statusWaitsLogins(t, fx)
+	ago := func(h int) string { return clock.Real().Add(-time.Duration(h) * time.Hour).UTC().Format(time.RFC3339) }
+	nextArmsWrite(t, fx.proj+"/.swarm/logins", "gh\t"+ago(4)+"\nClaude\t"+ago(50)+"\n")
+	const want = "  login: gh, expired or missing, so no build starts, exit: gh auth login, waiting 4 h\n" +
+		"  login: Claude, expired or missing, so no build starts, exit: /login, waiting 2 d"
+	for name, got := range statusWaitsBoth(t, fx) {
+		if rows := strings.TrimSuffix(strings.TrimPrefix(got, waitsHeading+"\n"), "\n"); rows != want {
+			t.Errorf("%s lists\n%s\nwant\n%s", name, rows, want)
+		}
+	}
+	if g, c := statusWaitsLogins(t, fx); g != gh || c != claude {
+		t.Errorf("with the file the two called gh %d and claude %d times, want %d and %d as without it", g, c, gh, claude)
+	}
+	t.Setenv(nextEnvHerdr, "")
+	for name, got := range statusWaitsBoth(t, fx) {
+		if !strings.Contains(got, waitsOutside+"\n"+want) {
+			t.Errorf("outside herdr %s lists\n%s\nwant in it\n%s", name, got, want)
+		}
+	}
+}
+
+// A .swarm/logins that cannot be read is a row that says so, with its exit. If it were taken as empty, a login that
+// stops every build would wait unseen: this goes red.
+func TestStatusWaitsLoginFileUnread(t *testing.T) {
+	fx := statusTestSetup(t, true, "120")
+	for _, c := range []struct {
+		name, why string
+		make      func()
+	}{
+		{"a line that is none", "line 1 is not a login and a time", func() { nextArmsWrite(t, fx.proj+"/.swarm/logins", "gh\n") }},
+		{"a folder", "read " + fx.proj + "/.swarm/logins: is a directory", func() { // a read of it fails, for root too
+			if err := errors.Join(os.Remove(fx.proj+"/.swarm/logins"), os.Mkdir(fx.proj+"/.swarm/logins", 0o755)); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.make()
+			want := "  login: not checked: .swarm/logins cannot be read: " + c.why + ", exit: remove the file, and the next start writes it again"
+			for name, got := range statusWaitsBoth(t, fx) {
+				if rows := strings.TrimSuffix(strings.TrimPrefix(got, waitsHeading+"\n"), "\n"); rows != want {
+					t.Errorf("%s lists\n%s\nwant\n%s", name, rows, want)
+				}
+			}
+		})
+	}
+}
+
+// A builder of a ready story that stopped on an expired login is on both lists, with its pane. If loginRows left
+// builders out, a build that stopped would wait unseen: this goes red.
+func TestStatusWaitsLoginBuilder(t *testing.T) {
+	fx, _ := statusWaitsLoginFx(t)
+	nextArmsWrite(t, fx.proj+"/docs/stories/a1.md", "---\nstatus: ready\nkind: code\n---\n\n# a1\n")
+	nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-12-01\tcode\ta1\tclaude\topus\thigh\t"+statusWaitsSession+"\n")
+	want := "  login: a1, its login expired, exit: the user runs /login, then swarm.sh tell a1 resume <file>" + statusWaitsLoginAge()
+	for name, got := range statusWaitsBoth(t, fx) {
+		if !strings.Contains("\n"+got+"\n", "\n"+want+"\n") {
+			t.Errorf("%s lists\n%s\nwant in it\n%s", name, got, want)
+		}
+	}
 }
 
 // statusWaitsRepo is the fixture as a real repo with an origin: main pushed with board, its epics under the
@@ -363,4 +450,58 @@ func TestStatusWaitsNotNext(t *testing.T) {
 	if got := s.waiting(`{"result":{"agents":[]}}`); !strings.Contains(got, fx.row("board/scope-en")) {
 		t.Errorf("status's waiting rows are\n%s\nwant the board PR's", got)
 	}
+}
+
+// A merge Claude Code refused waits for the user's yes, so status and waits each give its PR one row, with the
+// reason and the note's age, though the swarm merges the story's PRs itself. If WaitItems left the notes out,
+// the row took the review's age, a note with no needs-user: line gave one, or a story that is done or off the
+// board kept its own, this goes red.
+func TestStatusWaitsRefusedMerge(t *testing.T) {
+	fx := waitsTestFx(t)
+	note := func(slug, more string) {
+		t.Helper()
+		file := fx.proj + "/.swarm/reviews/" + slug + ".stop.md"
+		nextArmsWrite(t, file, "review-"+slug+" stopped on "+strings.Repeat("a", 40)+": the merge was denied\n"+more)
+		at := clock.Real().Add(-2 * time.Hour)
+		if err := os.Chtimes(file, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const line = next.WaitRefusedLine + " Undermining Oversight\n"
+	const row = "refused merge: r " + waitsTestPR + ", Claude Code refused the swarm's merge, so it waits for your yes (Undermining Oversight), waiting 2 h"
+	rows := func(when, want string) {
+		t.Helper()
+		for name, c := range map[string]struct{ out, want string }{
+			"status": {statusWaitsOf(t, fx.run(t).out), strings.ReplaceAll(want, "END", waitsReady)},
+			"waits":  {waitsTestRun(t, fx), strings.ReplaceAll(strings.ReplaceAll(want, "  refused", "  not ready: refused"), "END", waitsTestUnread)},
+		} {
+			var got []string
+			for l := range strings.SplitSeq(strings.TrimSuffix(c.out, "\n"), "\n") {
+				if strings.Contains(l, "/pull/") || strings.Contains(l, "refused") {
+					got = append(got, l)
+				}
+			}
+			if strings.Join(got, "\n") != c.want {
+				t.Errorf("%s: %s gives the PR rows\n%s\nwant\n%s", when, name, strings.Join(got, "\n"), c.want)
+			}
+		}
+	}
+	note("r", line)
+	note("gone", line)
+	rows("a refused merge", "  "+row+"END")
+	note("r", "")
+	if got := waitsTestRun(t, fx); strings.Contains(got, "refused") || !strings.Contains(got, "awaiting your merge: r ") {
+		t.Errorf("with no needs-user: line waits printed\n%s\nwant r's merge row", got)
+	}
+	note("r", line)
+	nextArmsWrite(t, fx.proj+"/docs/stories/r.md", "---\nstatus: review\nkind: code\nprs: "+waitsTestPR+" "+waitsTestPR+"1\n---\n\n# r\n")
+	if got := waitsTestRun(t, fx); strings.Count(got, "(Undermining Oversight), waiting 2 h") != 2 {
+		t.Errorf("for a story of two PRs waits printed\n%s\nwant a row for each, with the note's age", got)
+	}
+	nextArmsWrite(t, fx.proj+"/docs/stories/r.md", "---\nstatus: done\nkind: code\nprs: "+waitsTestPR+"\n---\n\n# r\n")
+	rows("the story done", "")
+	if err := os.Remove(fx.proj + "/docs/stories/r.md"); err != nil {
+		t.Fatal(err)
+	}
+	rows("the story off the board", "")
 }

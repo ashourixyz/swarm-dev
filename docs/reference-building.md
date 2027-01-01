@@ -543,6 +543,7 @@ The refusal makes no worktree, branch or pane, and counts no attempt.
 A check that finds no network, gets an error from GitHub or has no answer in 10 seconds stops nothing: `story` prints `<slug>: the <gh|Claude> login could not be checked, which does not stop its start` and goes on.
 `.swarm/logins` has one line for each login that stopped a build: its name, a tab and the time of the first refusal (UTC).
 A start whose check passes takes that login's line out, and a check that got no answer leaves it.
+While the line is there, `swarm.sh status` and `swarm.sh waits` list the login, and `wait --lead` notifies you of it once.
 `story` prints and keeps no other word of what gh or Claude Code says, since both name your account.
 On this refusal a conductor starts no other story, and tries the same one again every 5 minutes until you have logged in.
 
@@ -1410,6 +1411,7 @@ When `swarm.sh merge` refuses with `base merge unchecked:` (GitHub merged the ba
 It then reviews the new head in the same session, with the green step and the round `--next` printed.
 Only when `--next` refuses, as the worktree has uncommitted changes or is off the PR's line, does it nudge the builder to pull its branch (`git pull --ff-only origin story/<slug>`) and follow the new head.
 When that nudge's tell refuses with `could not reach`, no builder is open, and the agent stops with a stop note to its conductor naming both refusals.
+When Claude Code denies the agent's merge, it runs nothing in its place and adds a `needs-user:` line to its stop note, which puts the PR on your list ([a merge Claude Code refused](reference-merging.md#merging)).
 On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, then merges the PR with `swarm.sh merge --head` under `merge = agent` or a `merge` grant, or leaves it for you ([§ Building](reference-building.md#building)).
 
 **`swarm.sh review-agent --next <slug> <PR URL>`**
@@ -1465,7 +1467,8 @@ A section that started in time runs to its end, so a run takes at most the deadl
 
 Each row under Waiting on you ends with how long it has waited and its link: `<row>, waiting <age>, <link>`.
 The link is the PR's URL where the row names one, GitHub's search for a board branch's open PR, or the item's board file.
-A login's is the agent's pane, and a question's row gives its own wait and exit.
+A stopped agent's login has the agent's pane for its link, and a question's row gives its own wait and exit.
+A login that stopped a build has no link, since its exit is the command to run.
 The age is in whole minutes, hours or days, and reads `age not known` when no record dates the wait.
 A PR counts from the hold, its review or its close, a board PR's branch from its last push, and a board item from the commit that gave it its status.
 A row that names several PRs counts from the first of them.
@@ -1476,6 +1479,16 @@ Outside herdr, `questions and logins: not checked; run this inside a herdr pane`
 Under Waiting on you, `login: <agent>, its login expired, exit: <exit>` is an agent the agents section calls auth.
 Its exit is the one `wait --lead` gives that agent's `prompt: <agent> (login)` line: `/login`, or a fresh session on Bedrock and Foundry, where the row names the token too.
 `login: not checked: <why>` means status could not read the agents' sessions, so an expired login may be waiting unseen.
+`login: <gh|Claude>, expired or missing, so no build starts, exit: <gh auth login|/login>, waiting <age>` is a login that refused a build's start, from `.swarm/logins` ([The login check](#building)).
+Its age counts from the first refusal.
+The list runs no check of its own, so the row goes when a start's check next passes, which a waiting conductor tries every 5 minutes.
+It shows outside herdr too.
+`login: not checked: .swarm/logins cannot be read: <why>, exit: remove the file, and the next start writes it again` stands in its place when that file cannot be read.
+Under Waiting on you, `refused merge: <slug> <PR URL>, Claude Code refused the swarm's merge, so it waits for your yes (<reason>)` is a PR whose review passed and whose merge Claude Code denied the review agent.
+The reason is the one Claude Code gave, and the wait counts from the review agent's stop note.
+It is the PR's only row: a story with one has no `awaiting your merge` row.
+It stays when the PR's head moves, and goes once the story leaves the board or a new review agent starts on it.
+It comes from the `needs-user:` line of `.swarm/reviews/<slug>.stop.md` ([a merge Claude Code refused](reference-merging.md#merging)).
 Under Waiting on you, `board PR open: <branch>, <link>` is a board or release PR the user merges, with GitHub's search for its open PR as the link.
 It comes with `merge = human`, for a pushed `board/*` or `release/v*` branch that still has a worktree here, unless an HLD's `merge` or `release` grant covers the PR.
 `board PR open: <PR URL>` is a PR the swarm was to merge and `swarm.sh merge` held for the user, as its last `merge` line in events.tsv says.
@@ -1555,3 +1568,21 @@ A project it cannot list has one line in place of its section: `gone: no such fo
 It exits 0 all the same, and removes no line from the list.
 With no project listed it says that `swarm.sh lead` adds each one, and with `SWARM_PROJECTS=` set empty it says the list is off.
 A list it cannot read, such as a symlink, exits 1 with why.
+
+**`swarm.sh waits --since <time>`**
+Sum up what happened while you were away, in three parts: what merged, what was held or escalated, and what came to wait on you.
+`<time>` is a duration back from now (`8h`, `90m`), a day (`2027-01-01`, from its local midnight) or a local minute (`2027-01-01T18:00`).
+Any other text, and a time in the future, exits 2 with the usage.
+
+- Merged has one line for each item, with its PR's URL when a `review` line in `.swarm/events.tsv` names it.
+  It counts each `merge` line with outcome `ok`, and each merge you made yourself, which `reconcile` logs as `ok (finished by its PR)`.
+  A merge that was refused, held or left unconfirmed is not listed.
+- Held or escalated has each story whose lead hold was set or released since the time, with the hold's reason or that it was released.
+  A story that moved to a stronger model reads `stepped up to a stronger model`, and one whose last build failed reads `handed to the lead, to reset or drop`, also when it has since been reset or has left the board.
+  The holds a conductor makes to pace its builds are one count, since none of them lifts a lead hold.
+- Came to wait on you has the rows of `swarm.sh waits` whose wait began at the time or after it.
+  Rows whose age is not known are counted in a line of their own, blocked stories among them, since any of them may be new.
+
+A part with no row says `none since <time>`.
+When `.swarm/events.tsv` starts after the time or cannot be read, each part says that instead, as `not known: ...`, or as `there may be more: ...` under the rows it has.
+This form asks GitHub nothing, so each PR's row ends `(ready: not checked)`, and its last line names `swarm.sh waits`.

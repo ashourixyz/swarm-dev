@@ -129,12 +129,12 @@ It is `off` by default (reference-models.md § Settings).
 
 `watch_poll` sets how many seconds `swarm.sh watch` waits between polls, 60 by default.
 Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a board with many conductors raises it to stay inside GitHub's hourly limit ([the cost per poll](reference-models.md#settings)).
-`gh_api` sets which hourly budget the poll loops, `merge`'s check of its head and the lists of open PRs spend: `graphql` (the default), `rest`, or `auto` for the one with more room ([reference-models.md § Settings](reference-models.md#settings)).
+`gh_api` sets which hourly budget the poll loops, `merge`'s check of its head, the lists of open PRs and the single PR and repo reads that have a REST form spend: `graphql` (the default), `rest`, or `auto` for the one with more room ([reference-models.md § Settings](reference-models.md#settings)).
 
 `patch_batch` sets how many fixes since the tag name a patch on their own, 1 by default.
 A `loop: true` fix still names one at once ([reference-models.md § Settings](reference-models.md#settings)).
 
-`notify_minutes` (30) and `quiet_hours` (empty, for none, else such as `22:00-07:00` in local time) say how often and when a notification may come; so far only `swarm.sh doctor` reads `quiet_hours`, and nothing reads `notify_minutes` ([reference-models.md § Settings](reference-models.md#settings)).
+`notify_minutes` (30) and `quiet_hours` (empty, for none, else such as `22:00-07:00` in local time) say how often and when a desktop notification may come ([running.md § Notifications](running.md#notifications)).
 
 `codex_web` sets whether a codex agent started in a pane, such as a planning pass's reviewer, may search the web.
 It is `live` by default, so a plan review can look things up, and `off` turns search off.
