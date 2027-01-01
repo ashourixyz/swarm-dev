@@ -298,6 +298,11 @@ A read of the threads that fails makes the item unread, as a failed read of its 
 A green item's `merge:` line that the seen file does not hold yet has its PRs' threads read again just before it prints, one GraphQL read a PR, as a bot can post after the heads pass read them.
 That read holds the line for an open thread as above, and for a read that fails: `merge: <slug> <PR URL>... (held: review-bot threads not read for <PR URL>: <why>; exit: read its review-bot threads with swarm.sh _review-threads <PR URL> and have each open one fixed or answered, then resolved)`.
 While that read holds the line, each poll reads the threads again, until they read clear and the plain line prints, or a heads pass's own read holds the item.
+When GitHub refuses a read of the threads because its GraphQL budget is spent, in the heads pass or just before a `merge:` line prints, the PR gets no new `merge:`, `unread:` or `unmerged:` line, as the lead can do nothing until the reset.
+A `merge:` or `unmerged:` line the lead has already seen for it stays as it was, so it does not wake the lead again after the reset.
+`wait --lead` says on stderr, once for each reset, `not checked: <n> PRs' review threads, until GitHub's GraphQL budget resets at <time>`, and keeps the reset it last said in `.swarm/lead/threads-said`.
+The reset is found as for `merge`'s `rate limited:` line ([reference-merging.md](reference-merging.md#merging), The rate limited line), and the first heads pass after it reads the threads and prints what is true.
+GitHub's secondary limit spends no budget, so a read it refuses is a failed read, as above.
 It also prints `next`'s `idle:` lines: for blocked stories (`idle: <story> waits on <dep> but shares
 no touches part with it and needs nothing from it`) and for ready stories with no build (`idle: <story>
 is ready with no build, exit: <exit>`), and the epic lines (`idle: epic <epic> can start, ...` and
@@ -324,6 +329,7 @@ Reading one head's CI there, with all its gh reads, is cut off after 30 seconds 
 An unread item whose `merge:` line the lead has not seen prints `unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head, CI or review-bot threads: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails` in its place.
 It wakes the lead once, since the seen file then holds it, and the next pass that reads the item green prints its `merge:` line.
 A failed read of a green item's review-bot threads makes it unread too; an item whose `merge:` line the lead has seen keeps that line.
+A read of the threads refused for a spent GraphQL budget prints no `unread:` line (above).
 A heads pass that cannot read the holds or the review items says why on stderr and writes no results: `.swarm/lead/heads` keeps the last pass's results, and the poll goes on.
 Two heads passes can run at once, as when a newer `wait --lead` stops an older one whose pass is still going.
 Each pass writes through temp files of its own, so both finish and each file holds one pass's whole result.
@@ -435,6 +441,7 @@ whether a builder is at work or not. For each one it prints:
   The fix-main story's own PR keeps its line, as merge takes it.
   So does a PR into a branch the heads pass does not read, which is one that is neither its repo's base nor the base of a logged red main.
   Unless the last heads pass read the PR's review threads at that head and found no open review-bot thread, the exit first asks for each open one to be fixed or answered and resolved, naming each, or for the threads to be read with `swarm.sh _review-threads <PR URL>`, and its merge waits until none is open.
+  When that pass's read was refused for a spent GraphQL budget, the PR keeps the `unmerged:` line it had in `.swarm/lead/seen`, and gets no new one until a pass reads its threads (above).
 - `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` when GitHub reads the PR as
   conflicting with its base, which runs no checks on it. A PR with a `stuck:` line gets that line instead.
   The line comes only once two heads passes have read the same head as conflicting, since GitHub can read a new PR as conflicting and then, minutes later, as mergeable.

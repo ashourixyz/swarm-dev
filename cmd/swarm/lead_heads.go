@@ -70,6 +70,8 @@ const (
 	// them, and leadHeadsPRThreadsFile each open story PR's that an unmerged: line may name.
 	leadHeadsThreadsFile   = "/.swarm/lead/threads"
 	leadHeadsPRThreadsFile = "/.swarm/lead/pr-threads"
+	// leadHeadsSaidFile is the GraphQL reset the last not checked: line named, in epoch seconds.
+	leadHeadsSaidFile = "/.swarm/lead/threads-said"
 )
 
 const (
@@ -179,11 +181,24 @@ func leadHeadsReview(c *call, heads prqueue.HeadsDeps) (prqueue.ReviewDeps, func
 		DroppedWhat: func(what string) (bool, error) { return next.DroppedLinesWhat(what), nil },
 		Holds:       func() (string, error) { return leadReadsHolds(&bc) },
 		Seen:        leadHeadsPath(c, leadHeadsSeenFile), Verdicts: leadHeadsPath(c, leadHeadsVerdictsFile),
-		Threads: review.ThreadsReader{Host: heads.Host, Bound: max(heads.Wait, leadHeadsMinWait),
-			Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}.Open,
-		ThreadsFile: leadHeadsPath(c, leadHeadsThreadsFile),
+		Threads:     leadHeadsThreadsRead(c, heads.Host, heads.Wait),
+		ThreadsFile: leadHeadsPath(c, leadHeadsThreadsFile), Say: leadHeadsSay(c, heads.Store),
 	}
 	return d, func() { w.close(false) }, nil
+}
+
+// leadHeadsThreadsRead is the read of a PR's open review-bot threads through host, each gh read bounded by
+// wait. One refused for a spent GraphQL budget marks it spent and finds its reset, as _review-threads does
+// (waitGithubNote), and its error names that reset.
+func leadHeadsThreadsRead(c *call, host iface.CodeHost, wait time.Duration) prqueue.ThreadsRead {
+	note := &waitGithubNote{mark: waitGithubMark(c)}
+	return review.ThreadsReader{Host: waitGithubNoted{host: host, note: note}, Bound: max(wait, leadHeadsMinWait),
+		Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey)), Reset: note.reset}.Open
+}
+
+// leadHeadsSay is where the threads a spent GraphQL budget hid are said: c's stderr, once for each reset.
+func leadHeadsSay(c *call, st iface.StampStore) prqueue.ThreadsSay {
+	return prqueue.ThreadsSay{Store: st, File: leadHeadsPath(c, leadHeadsSaidFile), Now: clock.Real, Stderr: c.stderr}
 }
 
 // leadHeadsEvents is lead_events: it folds the lines events.tsv gained since
@@ -281,7 +296,8 @@ func leadHeadsPass(c *call) int {
 // bash's here-string ends with one newline. A verdicts file it could not write again is named on stderr, and its lines stand with exit 0, as bash printed them
 // whether or not its write landed. waiting_on_user gives no error here (leadHeadsReview). A green
 // merge: line about to print has its PRs' review threads read again through gh, each read bounded by
-// review.ThreadsBound.
+// review.ThreadsBound. One refused for a spent GraphQL budget prints no new line for its item, and is said
+// on stderr once for each reset.
 func leadHeadsLines(c *call) int {
 	if len(c.args) != 0 {
 		return c.die(exitUsage, leadHeadsLinesName+" takes no argument, and reads the holds on stdin")
@@ -310,8 +326,9 @@ func leadHeadsLines(c *call) int {
 
 // leadHeadsPRThreads takes `--wait <seconds>`: prqueue.PRThreads over the open
 // story PRs an unmerged: line may name, as LEAD_PRS (just written by the heads pass) and the board give
-// them, each read bounded by the wait, written to .swarm/lead/pr-threads for the PR lines (lead_lines.go). A write that
-// fails says why and exits 1, the file as the last pass left it.
+// them, each read bounded by the wait, written to .swarm/lead/pr-threads for the PR lines (lead_lines.go). It says on
+// stderr, once for each reset, how many PRs' threads the heads pass could not read for a spent GraphQL budget. A write
+// that fails says why and exits 1, the file as the last pass left it.
 func leadHeadsPRThreads(c *call) int {
 	_, wait, rest, ok := leadHeadsWaitArgs(c.args, false)
 	if !ok || len(rest) != 0 {
@@ -329,9 +346,8 @@ func leadHeadsPRThreads(c *call) int {
 	prs, _ := c.store.ReadFile(c.frame.project + leadLinesDir + leadLinesPRsFile)
 	candidates := prqueue.ThreadCandidates(c.store, c.frame.project, leadLinesStories(w), string(prs), c.frame.agentKinds)
 	w.flush()
-	read := review.ThreadsReader{Host: gh.Host{Group: true}, Bound: max(wait, leadHeadsMinWait),
-		Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}.Open
-	d := prqueue.PRThreadsDeps{Store: st, Read: read, Candidates: candidates, File: leadHeadsPath(c, leadHeadsPRThreadsFile)}
+	d := prqueue.PRThreadsDeps{Store: st, Read: leadHeadsThreadsRead(c, gh.Host{Group: true}, wait), Candidates: candidates,
+		File: leadHeadsPath(c, leadHeadsPRThreadsFile), ItemsFile: leadHeadsPath(c, leadHeadsThreadsFile), Say: leadHeadsSay(c, st)}
 	if err := prqueue.PRThreads(d); err != nil {
 		return c.die(leadHeadsFailed, leadHeadsPRThreadsName+": the open PRs' threads were not written: "+err.Error())
 	}

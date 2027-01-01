@@ -485,6 +485,7 @@ Run [`swarm.sh wait-github`](#commands), then the same merge again: it makes eve
 `_review-threads`, `_pr-ready` and `review` end the same way.
 The line comes only when the command fails after GraphQL refused one of its gh calls for a spent budget, and the reset is still ahead.
 A secondary limit, a spent REST budget and a read that goes on by REST print no such line.
+`wait --lead` finds the same reset when a read of review threads is refused, and goes on with a `not checked:` line in place of this one ([reference-lead.md](reference-lead.md#the-lead)).
 The time is kept in `.swarm/gh-graphql-spent`, in epoch seconds.
 The command first writes 5 minutes from now there, with no gh call.
 Then it asks GraphQL for its `rateLimit`, up to 3 times, and takes the reset of the first answer with 0 points left.

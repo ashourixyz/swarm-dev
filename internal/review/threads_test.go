@@ -275,3 +275,29 @@ func TestReviewBotsSetting(t *testing.T) {
 		}
 	}
 }
+
+// A read GitHub refuses for a spent GraphQL budget is ThreadsLimited with the reset, and its text is what
+// any failed read's is. If it were a plain error, wait --lead would send the lead to gh auth status for
+// nothing; if another failure, the secondary limit too, were ThreadsLimited, a broken gh would wake nobody.
+func TestThreadsLimitedIsOnlyASpentBudget(t *testing.T) {
+	const reset = 1700000600
+	for _, c := range []struct {
+		fail    string
+		limited bool
+	}{
+		{"gh: API rate limit already exceeded for user ID 1.", true},
+		{"gh: You have exceeded a secondary rate limit. (HTTP 403)", false},
+		{"gh: Bad gateway (HTTP 502)", false},
+	} {
+		asked := 0
+		r := ThreadsReader{Host: threadsTestGh{calls: new([]string), fail: c.fail}, Reset: func() int64 { asked++; return reset }}
+		_, err := r.Open(threadsTestURL)
+		var got ThreadsLimited
+		if is := errors.As(err, &got); is != c.limited || is != (asked == 1) || is && got.Reset != reset {
+			t.Errorf("%s: limited %t with reset %d, asked %d times; want limited %t", c.fail, is, got.Reset, asked, c.limited)
+		}
+		if want := "gh api graphql failed (exit 1): " + c.fail; err == nil || err.Error() != want {
+			t.Errorf("%s: error %v; want %q", c.fail, err, want)
+		}
+	}
+}
