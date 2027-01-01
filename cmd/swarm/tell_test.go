@@ -425,6 +425,21 @@ func TestTellWaitCutsTheNote(t *testing.T) {
 	}
 }
 
+// A note whose write fails, here on a folder at the inbox's path, ends the tell with exit 1, says the
+// conductor was not noted and prints no noted line. If tell takes the failed write for a note, this goes red.
+func TestTellSaysANoteDidNotLand(t *testing.T) {
+	t.Parallel()
+	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
+	tellConductor(t, f)
+	tellMust(t, os.MkdirAll(filepath.Join(f.proj, ".swarm", "inbox", "conduct-e.md"), 0o755))
+	note := filepath.Join(f.root, "note")
+	tellWrite(t, note, "start s2\n")
+	d, _ := tellRunGo(t, f, nil, nil, "tell", "conduct-e", "note", note)
+	if d.code != 1 || d.stdout != "" || !strings.Contains(d.stderr, "tell: conduct-e was not noted: ") {
+		t.Errorf("the note ended %+v, want exit 1, no noted line and why on stderr", d)
+	}
+}
+
 // tellNoteFile is the path a refusal says the lead has the note's text in.
 var tellNoteFile = regexp.MustCompile(`; the lead has the note's text, in (\S+), so do not send it again`)
 
