@@ -1,7 +1,7 @@
 ---
 status: active
 parent: nothing-waits-unnoticed
-depends_on: [misses-measured]
+depends_on: []
 ---
 
 # No tell ends with its text lost
@@ -16,7 +16,7 @@ One goal of `nothing-waits-unnoticed`, whose Problem section gives the evidence.
 4. A note for a conductor that has gone, and a note still unread when a new conductor starts, is handed to the lead with its text.
    It is not given to the new conductor, since the lead decides whether it still applies.
 5. Every branch of `tell` that refuses has a test: the text is delivered, queued, handed to the lead, or still with a sender who was told why.
-6. Each row of the miss table (`nothing-waits-unnoticed.md`) that names this epic has the test the row states.
+6. A test for the miss this epic fixes: two notes sent to a conductor that has retired reach the lead with their text, and nothing is lost when a new conductor starts.
 
 Out of scope: a new message store, a change to the format of a `.swarm/` file, and giving a gone conductor's note to its replacement.
 

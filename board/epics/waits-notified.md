@@ -18,7 +18,7 @@ One goal of `nothing-waits-unnoticed`, whose Problem section gives the evidence.
 6. An item notifies once. What was notified, and when, is kept in one small file in `.swarm/`.
 7. `swarm.sh doctor` posts a test notification and records the user's yes. Until then it prints `not confirmed`.
 8. On a machine that cannot show a notification (over SSH, with no desktop, or with no `notify-send`), `doctor` says that the user gets only the list.
-9. Each row of the miss table (`nothing-waits-unnoticed.md`) that names this epic has the test the row states.
+9. A test for the miss this epic fixes: with several reviewed PRs held for the user and the lead's session busy, the watcher notifies once, naming how many wait.
 
 Out of scope: the outside check, Slack, email, and installing anything to show a notification.
 

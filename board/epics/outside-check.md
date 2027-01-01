@@ -21,7 +21,7 @@ One goal of `nothing-waits-unnoticed`, whose Problem section gives the evidence.
 8. `swarm.sh doctor` says whether it is installed, when it last ran, and whether the job still points at the installed version.
 9. `doctor` also says when it will not run: while the machine sleeps, after logout on Linux without lingering, and for a project in a folder macOS protects.
 10. A test covers each case: session gone, lead quiet, and all alive, where it does nothing.
-11. Each row of the miss table (`nothing-waits-unnoticed.md`) that names this epic has the test the row states.
+11. A test for the miss this epic fixes: the lead's loop has lapsed, no watcher runs and 12 PRs wait on the user. One notification goes out within two runs of the check, and it names both.
 
 Out of scope: starting a watcher or a Claude session, and any action but a notification and its two records.
 
