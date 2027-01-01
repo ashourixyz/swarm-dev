@@ -6,12 +6,22 @@ package prqueue
 // .swarm/lead/pr-threads, once the pass has listed the open PRs). The queue's lines read those files:
 // a merge: line whose PR has an open thread is held (ReviewLines), and so is an unmerged: line's merge
 // (PRLines). A green merge: line about to print reads its PRs' threads again too (threadsLive).
+//
+// A read refused because GitHub's GraphQL budget is spent is no failure of gh's, and there is nothing for
+// the lead to do until the reset. So it makes no new line: a merge: or unmerged: line the lead has seen
+// stays as it was, and ThreadsSay says on stderr, once for each reset, that the threads were not read.
 
 import (
 	"errors"
+	"fmt"
+	"io"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/ghrate"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/review"
 )
@@ -20,16 +30,22 @@ import (
 // unresolved review thread a bot opened: the lead is woken with the item's merge: line held.
 const ReviewThreads = "threads"
 
+// ReviewLimited is the verdict Heads writes for an item whose heads are green but one of whose PRs had
+// its review threads' read refused for a spent GraphQL budget, whatever the other PRs' reads gave.
+const ReviewLimited = "limited"
+
 // The states a line of the threads file gives a PR.
 const (
 	threadsOpen   = "open"   // an open review-bot thread at the head read
 	threadsNone   = "none"   // no open review-bot thread at the head read
 	threadsUnread = "unread" // the read failed, so the head is not known: "-"
-	threadsNoHead = "-"
+	// threadsLimited is a read refused for a spent GraphQL budget, its why the epoch second of the reset.
+	threadsLimited = ReviewLimited
+	threadsNoHead  = "-"
 )
 
 // threadsFieldSep splits a line of the threads file: `<PR URL> <head> <state> <why>`, <why> the hold's
-// why for an open one (review.ThreadsWhy) and gh's for an unread one.
+// why for an open one (review.ThreadsWhy), gh's for an unread one and the reset for a limited one.
 const threadsFieldSep = " "
 
 // The exits the lines name while a thread is open, or its threads were not read on the head.
@@ -71,9 +87,9 @@ func (l threadsLine) text() string {
 	return s
 }
 
-// of reads each of urls the pass has not read yet, and gives their state together: ReviewThreads
-// when one has an open thread, ReviewUnread when none has and one read failed, and "" when every one
-// read clear.
+// of reads each of urls the pass has not read yet, and gives their state together: ReviewLimited when
+// one read was refused for a spent GraphQL budget, else ReviewThreads when one has an open thread, else
+// ReviewUnread when one read failed, and "" when every one read clear.
 func (p *threadsPass) of(urls []string) string {
 	state := ""
 	for _, u := range urls {
@@ -81,7 +97,10 @@ func (p *threadsPass) of(urls []string) string {
 		if !ok {
 			l = threadsLine{url: u, head: threadsNoHead, state: threadsNone}
 			got, err := p.read(u)
+			var limited review.ThreadsLimited
 			switch {
+			case errors.As(err, &limited):
+				l.state, l.why = threadsLimited, strconv.FormatInt(limited.Reset, 10)
 			case err != nil:
 				l.state, l.why = threadsUnread, strings.Join(strings.Fields(err.Error()), " ")
 			case len(got.Open) > 0:
@@ -93,7 +112,9 @@ func (p *threadsPass) of(urls []string) string {
 			p.order = append(p.order, u)
 		}
 		switch {
-		case l.state == threadsOpen:
+		case l.state == threadsLimited:
+			state = ReviewLimited
+		case l.state == threadsOpen && state != ReviewLimited:
 			state = ReviewThreads
 		case l.state == threadsUnread && state == "":
 			state = ReviewUnread
@@ -157,19 +178,52 @@ func threadsHeld(lines map[string]threadsLine, slug, prs string) string {
 	if exit == "" {
 		exit = threadsExitMerge
 	}
-	return reviewMerge + slug + prs + " (held: " + why + reviewWhySep + "exit: " + exit + ")"
+	return reviewMerge + slug + prs + reviewHeld + why + reviewWhySep + "exit: " + exit + ")"
+}
+
+// ThreadsSay is where a pass says that a spent GraphQL budget hid review threads from it.
+type ThreadsSay struct {
+	Store  iface.StampStore
+	File   string           // the reset last said, in epoch seconds: .swarm/lead/threads-said
+	Now    func() time.Time // the clock
+	Stderr io.Writer
+}
+
+// say says how many of lines' PRs were not read for a spent GraphQL budget, and when it resets, the last
+// one when the reads named more than one, unless a reset said before is still ahead: one line for each
+// reset, whichever pass or poll met it. A line whose reset has passed is an older pass's, and is not
+// counted.
+func (s ThreadsSay) say(lines map[string]threadsLine) error {
+	n, reset := 0, int64(0)
+	for _, l := range lines {
+		at, err := strconv.ParseInt(l.why, 10, 64)
+		if l.state != threadsLimited || err != nil || at <= s.Now().Unix() {
+			continue
+		}
+		n, reset = n+1, max(reset, at)
+	}
+	said := ghrate.SpentMark{Store: s.Store, Path: s.File, Now: s.Now}
+	if n == 0 || said.Until() != 0 {
+		return nil
+	}
+	_, _ = fmt.Fprintf(s.Stderr, "not checked: %d PRs' review threads, until GitHub's GraphQL budget resets at %s\n", n, ghrate.UTC(reset))
+	return reviewReplace(s.Store, s.File, strconv.FormatInt(reset, 10)+"\n")
 }
 
 // threadsLive is a green merge: line, shown, read again just before it first prints, by p: the
 // verdict it rests on is the last heads pass's, up to one heads pass's interval old, and a bot
 // that reviews a PR once _pr-ready marks it ready posts after every read before that (#2140). It is
 // held for an open thread, and for a read that failed, which is no answer (threadsHeld); shown as it
-// is when every PR reads clear.
-func threadsLive(p *threadsPass, slug, prs, shown string) string {
-	if p.of(reviewWords(prs)) == "" {
-		return shown
+// is when every PR reads clear. The verdict it gives with the line is ReviewGreen, or ReviewLimited when
+// a read was refused for a spent GraphQL budget, and then the line is not to print.
+func threadsLive(p *threadsPass, slug, prs, shown string) (line, verdict string) {
+	switch p.of(reviewWords(prs)) {
+	case "":
+		return shown, ReviewGreen
+	case ReviewLimited:
+		return "", ReviewLimited
 	}
-	return threadsHeld(p.got, slug, prs)
+	return threadsHeld(p.got, slug, prs), ReviewGreen
 }
 
 // threadsNewPass is a pass of reads through read; with no read, each read fails, so nothing reads
@@ -199,23 +253,29 @@ func ThreadCandidates(st iface.Store, project string, stories []PRStory, prs, ki
 
 // PRThreadsDeps is what PRThreads works through: the store, the read, the PRs to read (ThreadCandidates
 // over the LEAD_PRS the pass has just written) and the file to write, .swarm/lead/pr-threads. The store
-// makes the temp file the write goes through (CreateTemp), one for each call.
+// makes the temp file the write goes through (CreateTemp), one for each call. ItemsFile is the threads
+// file Heads wrote earlier in the pass, and Say where the two reads' refusals are said together.
 type PRThreadsDeps struct {
 	Store      iface.StampStore
 	Read       ThreadsRead
 	Candidates []string
 	File       string
+	ItemsFile  string
+	Say        ThreadsSay
 }
 
 // PRThreads reads each candidate's review threads once and writes the file, one line a PR as Heads
 // writes the threads file, through a temp file of this call's own beside it renamed over it
 // (reviewReplace), so two calls at once each land whole. A read that fails gives the PR an unread
-// line, which PRLines reads as no read at its head; the write's error is returned, with the file as
-// the last pass left it.
+// line, which PRLines reads as no read at its head, and one refused for a spent GraphQL budget a limited
+// line; the write's error is returned, with the file as the last pass left it. It is the pass's last read
+// of threads, so it says how many PRs the pass could not read, those of ItemsFile too (ThreadsSay).
 func PRThreads(d PRThreadsDeps) error {
 	p := &threadsPass{read: d.Read, got: map[string]threadsLine{}}
 	p.of(d.Candidates)
-	return reviewReplace(d.Store, d.File, p.text())
+	all := threadsFile(d.Store, d.ItemsFile)
+	maps.Copy(all, p.got)
+	return errors.Join(reviewReplace(d.Store, d.File, p.text()), d.Say.say(all))
 }
 
 // threadsStep is what an unmerged: line's exit asks before its merge, for PR url at head, by the

@@ -1128,6 +1128,7 @@ After a fourth such line for one command it stops, as for any read that fails.
 `_pr-ready` reads the threads too, and marks nothing while one is open or while they cannot be read: the agent then hands nothing on.
 After the pass, `wait --lead`'s heads pass reads the threads again, so a thread a bot opens late, or on a new head, holds the PR's `merge:` and `unmerged:` lines ([reference-lead.md](reference-lead.md#the-lead)).
 A bot that skips drafts reviews only once `_pr-ready` marks the PR ready, after every read above, so a green `merge:` line reads the threads once more just before it first prints, and is held when that read fails.
+When GitHub's GraphQL budget is spent, neither read gives the lead a new line: `wait --lead` says on stderr that the threads were not checked, and reads them after the reset.
 `swarm.sh review <slug> --head <sha> <PR URL>` reads them once more before it changes anything, so a thread a bot opened after the pass, or one the pass's read raced, sends the PR back as a round.
 It refuses while a bot thread is open, naming each with `<PR URL> has a review bot's thread open: open review-bot thread: <path>:<line>: <first line> (<bot>, thread <id>)`, and while the threads cannot be read, and leaves the story as it was.
 `swarm.sh merge` reads them again just before it asks GitHub, as [reference-merging.md § Merging](reference-merging.md#merging) says.

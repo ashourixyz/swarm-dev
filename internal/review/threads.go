@@ -19,6 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/redscaresu/swarm-dev/internal/ghrate"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -139,12 +140,24 @@ type ThreadsReader struct {
 	Host  iface.CodeHost
 	Bound time.Duration // each gh read's bound; ThreadsBound when it is 0
 	Bots  []string      // the bot_logins setting's logins (ParseBots)
+	// Reset is when GitHub's GraphQL budget resets, in epoch seconds, asked once a read is refused for a
+	// spent one, for ThreadsLimited. nil gives 0.
+	Reset func() int64
 }
+
+// ThreadsLimited is a read GitHub refused because its GraphQL budget is spent (ghrate.RefusedGraphQL).
+// Nothing is wrong with gh, and the same read works after Reset, in epoch seconds, 0 for not known.
+type ThreadsLimited struct {
+	Reset int64
+	Why   string // the error's text, as any other failed read gives it
+}
+
+func (e ThreadsLimited) Error() string { return e.Why }
 
 // Open reads url's review threads, a page at a time, and gives the PR's head and each unresolved
 // thread, those a bot opened (IsBot) apart from those a person did. A read that fails, an answer it cannot parse, a page that names no head
 // or a head that changed between pages, and a PR with more than threadsPages pages of threads, are an
-// error, never a PR with no open thread.
+// error, never a PR with no open thread. A read refused for a spent GraphQL budget is ThreadsLimited.
 func (r ThreadsReader) Open(url string) (Threads, error) {
 	repo, n, ok := PRRepo(url)
 	if !ok {
@@ -248,6 +261,13 @@ func (r ThreadsReader) run(args []string) ([]byte, error) {
 		why := "gh api graphql failed (exit " + strconv.Itoa(got.Exit) + ")"
 		if e := readyOneLine(string(got.Stderr)); e != "" {
 			why += ": " + e
+		}
+		if ghrate.RefusedGraphQL(args, got) {
+			limited := ThreadsLimited{Why: why}
+			if r.Reset != nil {
+				limited.Reset = r.Reset()
+			}
+			return nil, limited
 		}
 		return nil, errors.New(why)
 	}
