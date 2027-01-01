@@ -318,7 +318,8 @@ internal/<name>/      every other package is a rules package: a helper or a comm
 commands/             /epic, /plan-epic, /swarm (Markdown the plugin loads)
 hooks/                hooks.json; merge-guard.sh (runs the binary's guard on merges and commands that lose work), agent-state.sh
                       (an agent's state for herdr), lead-stop.sh (the lead's turn ends only when next allows)
-                      and user-caught-reminder.sh (reminds the lead to log a time a person had to step in)
+                      and user-caught-reminder.sh (reminds the lead to log a time a person had to step in, and logs
+                      which prompts reach the lead while .swarm/lead/prompt-log is there)
 scripts/              pre-commit, the hook make hooks installs
 scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
@@ -461,7 +462,8 @@ It sets `SWARM_PROJECTS` empty too, so no test adds a project to the real `$HOME
 It names the checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh` refuses to act on that project, named directly or through a worktree of it, before it writes.
 A Go test there that counts git calls, or stubs git with one that hangs, sets `SWARM_FORBID_PROJECT` empty for its child, since that check runs git.
 The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls.
-So each of those entries checks `SWARM_FORBID_PROJECT` itself and writes no line to that project; `TestMovedHooksForbid` in `cmd/swarm/moved_hooks_forbid_test.go` holds it.
+Nor is the prompt log's line (`hooks/user-caught-reminder.sh` through its `_user-caught-reminder`).
+So each of those entries checks `SWARM_FORBID_PROJECT` itself and writes no line to that project; `TestMovedHooksForbid` in `cmd/swarm/moved_hooks_forbid_test.go` and `TestPromptLogOtherSessions` in `cmd/swarm/prompt_log_test.go` hold it.
 `TestMain` also sets `SWARM_NOTIFY=off` (`desktopOff`), which hides every desktop notification, so no test puts one on the user's screen; `TestDesktopOff` in `cmd/swarm/desktop_off_test.go` holds it.
 A test that builds its child's environment from nothing passes `SWARM_NOTIFY=off` too.
 No test reaches the real `launchctl` or `systemctl`, whatever its environment: in a test binary, `jobTestHold` (`internal/adapter/desktop/job.go`) lets a job's call start only a stub in the temp folder.

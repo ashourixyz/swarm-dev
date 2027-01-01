@@ -377,7 +377,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
 - `SWARM_FORBID_PROJECT` (not a `swarm.sh config` key, an environment variable of swarm-dev's own tests): a project `swarm.sh` refuses to act on, named directly or through a worktree of it.
   The refusal says `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`.
   `cmd/swarm`'s `TestMain` sets it to the checkout its tests run from (the main checkout, from a worktree), so a `swarm.sh` call a test leaves pointed there stops before it writes.
-  The hooks that write event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
+  The hooks that write event lines (`hooks/merge-guard.sh` through the binary's `_guard`, `hooks/lead-stop.sh` through its `_lead-stop`, and `hooks/user-caught-reminder.sh` through its `_user-caught-reminder`) are not `swarm.sh` calls, so each entry checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
 
 ### The swarm's GitHub reads
 

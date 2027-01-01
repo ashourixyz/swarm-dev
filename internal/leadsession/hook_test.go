@@ -141,8 +141,9 @@ func TestHook(t *testing.T) {
 	}
 }
 
-// If hooks.json drops, reorders or renames a UserPromptSubmit hook, or takes its timeout away, or if
-// agent-state.sh prints a word into the lead's prompt, this goes red.
+// If hooks.json drops, reorders or renames a UserPromptSubmit hook, or takes its timeout away, or stops
+// running the reminder's hook, which logs the event, on every UserPromptExpansion, or if agent-state.sh
+// prints a word into the lead's prompt, this goes red.
 func TestHookPromptCommands(t *testing.T) {
 	data, err := os.ReadFile("../../hooks/hooks.json")
 	if err != nil {
@@ -153,7 +154,10 @@ func TestHookPromptCommands(t *testing.T) {
 		Timeout int
 	}
 	var file struct {
-		Hooks map[string][]struct{ Hooks []command }
+		Hooks map[string][]struct {
+			Matcher string
+			Hooks   []command
+		}
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
 		t.Fatal(err)
@@ -162,12 +166,14 @@ func TestHookPromptCommands(t *testing.T) {
 	for _, entry := range file.Hooks["UserPromptSubmit"] {
 		got = append(got, entry.Hooks...)
 	}
-	want := []command{
-		{`"${CLAUDE_PLUGIN_ROOT}/hooks/agent-state.sh" working`, 30},
-		{`"${CLAUDE_PLUGIN_ROOT}/hooks/user-caught-reminder.sh"`, 30},
-	}
+	reminder := command{`"${CLAUDE_PLUGIN_ROOT}/hooks/user-caught-reminder.sh"`, 30}
+	want := []command{{`"${CLAUDE_PLUGIN_ROOT}/hooks/agent-state.sh" working`, 30}, reminder}
 	if !slices.Equal(got, want) {
 		t.Errorf("hooks.json's UserPromptSubmit hooks are %+v, want %+v", got, want)
+	}
+	typed := file.Hooks["UserPromptExpansion"]
+	if len(typed) != 1 || typed[0].Matcher != "" || !slices.Equal(typed[0].Hooks, []command{reminder}) {
+		t.Errorf("hooks.json's UserPromptExpansion entries are %+v, want %+v alone with no matcher", typed, reminder)
 	}
 	fx, printed := newHookFx(t, hookGood), ""
 	for _, c := range got {
