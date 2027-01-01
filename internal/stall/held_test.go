@@ -411,3 +411,45 @@ func heldTestMsg(what []any) string {
 	}
 	return fmt.Sprintf(what[0].(string), what[1:]...)
 }
+
+// If Edits counted the worktree's commit, lost the newest edit, or kept quiet about a read that failed or
+// was cut short, swarm.sh work would show a builder as older than it is with nothing said: it goes red.
+func TestHeldEdits(t *testing.T) {
+	var verdict string
+	var asked int
+	edits := func(wt, slug string) (string, string) {
+		at, err := heldTestHeld(t.TempDir(), wt, &verdict, false, &asked).Edits(slug)
+		why := ""
+		if err != nil {
+			why = err.Error()
+		}
+		if at.IsZero() {
+			return "", why
+		}
+		return fmt.Sprint(at.Unix()), why
+	}
+	wt := heldTestRepo(t, true, map[string]int64{"edit.txt": 1})
+	at, why := edits(wt, "s")
+	heldTestEqual(t, []string{"", ""}, []string{at, why}, "a commit and no edit")
+	heldTestFile(t, wt, "edit.txt", heldTestCommit-500)
+	at, why = edits(wt, "s")
+	heldTestEqual(t, []string{"1699999500", ""}, []string{at, why}, "an edit older than the commit")
+	heldTestOK(t, os.Remove(filepath.Join(wt, "edit.txt")))
+	at, why = edits(wt, "s")
+	heldTestEqual(t, []string{"", ""}, []string{at, why}, "a deleted file")
+
+	many := heldTestRepo(t, false, nil)
+	for i := range StallPaths {
+		heldTestFile(t, many, fmt.Sprintf("f%03d", i), int64(heldTestCommit+i))
+	}
+	at, why = edits(many, "s")
+	heldTestEqual(t, []string{"1700000299", ""}, []string{at, why}, "300 changed files")
+	heldTestFile(t, many, "f300", heldTestCommit+9999)
+	at, why = edits(many, "s")
+	heldTestEqual(t, []string{"1700000299", "only its first 300 changed files were read"}, []string{at, why}, "301 changed files")
+
+	_, why = edits(t.TempDir(), "gone")
+	heldTestEqual(t, "no repo", why, "no repo")
+	at, why = edits(filepath.Join(t.TempDir(), "no-worktree"), "s")
+	heldTestEqual(t, true, at == "" && strings.HasPrefix(why, "git status exited 128: "), "no worktree gives %q, %q", at, why)
+}
