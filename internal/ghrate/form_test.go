@@ -3,6 +3,7 @@ package ghrate
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -209,6 +210,49 @@ func TestFormLeadBackoff(t *testing.T) {
 			formTestWrite(t, loop, c.rest, c.gql, formTestReset, c.gqlReset)
 			if times, wait := loop.Backoff(ViaLead); times != c.times || wait != c.wait {
 				t.Errorf("Backoff(ViaLead) = %d, %d; want %d, %d", times, wait, c.times, c.wait)
+			}
+		})
+	}
+}
+
+// Until the mark's time GraphQL is spent whatever gh-rate says of it, in every mode, for a single read and
+// for a loop, which names the mark's time and a budget with no line as no points. A mark that has passed, or
+// is over 61 minutes ahead, is none. If the rule read gh-rate alone, this goes red.
+func TestFormMark(t *testing.T) {
+	const none = "no points"
+	for _, c := range []struct {
+		name  string
+		mark  int64 // seconds from now
+		line  string
+		want  Form
+		saidL string // what the loop says is left
+	}{
+		{"ahead, no line", 300, "", FormREST, none},
+		{"ahead, a line with room", 300, "graphql 3247 5000 1700003000\n", FormREST, "0 of 5000 points"},
+		{"an hour ahead", 3660, "", FormREST, none},
+		{"over 61 minutes ahead", 3661, "", FormGraphQL, ""},
+		{"passed", 0, "", FormGraphQL, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			loop, stderr := ghrateTestLoop(t, ghrateTestNone)
+			for path, text := range map[string]string{loop.File.Path: c.line,
+				filepath.Join(filepath.Dir(loop.File.Path), "gh-graphql-spent"): fmt.Sprintf("%d\n", ghrateTestNow+c.mark)} {
+				if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, mode := range []Mode{ModeGraphQL, ModeAuto, ""} {
+				if got := loop.File.Form(mode, "", ghrateTestNow); got != c.want {
+					t.Errorf("Form(%q) = %s; want %s", mode, got, c.want)
+				}
+			}
+			said := ""
+			if c.want == FormREST {
+				said = fmt.Sprintf("swarm: loop: GitHub's GraphQL budget is nearly spent (%s left), so polls read by REST until it resets at %s\n",
+					c.saidL, UTC(ghrateTestNow+c.mark))
+			}
+			if due := loop.GraphQLDue(); due != (c.want == FormGraphQL) || stderr.String() != said {
+				t.Errorf("the loop reads by GraphQL %v and says %q; want %s and %q", due, stderr.String(), c.want, said)
 			}
 		})
 	}

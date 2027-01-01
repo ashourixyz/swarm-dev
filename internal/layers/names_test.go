@@ -44,10 +44,11 @@ var judgedNames = map[string][]string{
 // bridgeDetached starts its detached copy from, as bin/swarm.sh gives the process argv[0] swarm.sh.
 // And os.Getppid, with which cmd/swarm's upgrade_guard.go tells that the worker that started it is gone.
 // And os.Unsetenv and os.File, with which the gh shim's wiring (cmd/ghshim/shim) drops the agent variables from the
-// environment gh inherits and hands gh a temp file the store opened as its stdout and stderr.
+// environment gh inherits and hands gh a file as its stdout and stderr. And os.Pipe, whose write end is that file
+// when the shim holds gh's output in memory.
 var wiringNames = map[string][]string{
 	"os": {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Signal", "Getpid", "Setenv", "Executable",
-		"Getppid", "Unsetenv", "File"},
+		"Getppid", "Unsetenv", "File", "Pipe"},
 	"fmt": {"Print", "Printf", "Println", "Scan", "Scanf", "Scanln"},
 }
 

@@ -11,32 +11,45 @@
 // their polls), a gh api REST read that CondArgs allows keeps its answer there, one file per call
 // (its arguments and GH_HOST). The next such call sends the kept ETag in If-None-Match; GitHub answers
 // 304 Not Modified when nothing changed, which costs no rate limit, and the shim prints the kept output
-// and exits 0. gh runs with -i, its output and stderr to temp files in that folder, and Reply and
+// and exits 0. gh runs with -i, its output and stderr held in memory, and Reply and
 // Outcome decide what the caller sees: what a plain call would print. A many-page answer is run again
 // plainly and its file marked, so later calls of it run plainly at once. About one keep in
 // SWARM_GH_TRIM_EVERY prunes the folder (KeptPrune).
 //
-// The REST budget: with the budget file named (EnvRate), a conditional read whose reply names the
-// core budget writes it there as the file's first line (ghrate's KeepREST).
+// Reads with a REST form: with the log named, a read of a PR, a PR list or a repo that ghrest knows runs
+// by GraphQL, as gh makes it, or by REST, as ghrate's rule gives for the gh_api setting (ghenv's API) over
+// .swarm/gh-rate and the mark of a spent GraphQL budget, both in the log's folder. A REST run that fails
+// goes on to the call itself. A GraphQL run goes on to REST only when GitHub refused it for a spent
+// budget, which leaves the mark. Each form runs once at most, a signal ends the read, and the
+// shim prints only the run it answers with: ghShimTwo.
 //
-// The log: with the log named (agentenv's SwarmGhLog), each call appends LogLine's line: time, agent,
+// The REST budget: with the budget file named (EnvRate), a conditional read whose reply names the
+// core budget writes it there as the file's first line (ghrate's KeepREST), and a read's REST form writes
+// it to .swarm/gh-rate.
+//
+// The log: with the log named (agentenv's SwarmGhLog), each gh run appends LogLine's line: time, agent,
 // via, subcommand, budget, many and exit code, nothing past the subcommand and the API path. About one
 // call in SWARM_GH_TRIM_EVERY trims the log to its newest SWARM_GH_LOG_KEEP lines (Trim). A log, kept
 // file or budget file that cannot be written never fails the call.
 package shim
 
 import (
-	"fmt"
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/ghenv"
 	"github.com/redscaresu/swarm-dev/internal/ghrate"
+	"github.com/redscaresu/swarm-dev/internal/ghrest"
 	"github.com/redscaresu/swarm-dev/internal/ghshim"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -68,6 +81,19 @@ const (
 	ghShimCannotRun = 126 // gh, or the sh that starts it (not on Linux), could not start
 )
 
+// ghShimStops are gh's exit codes for a HUP, an INT and a TERM that ended it.
+var ghShimStops = []int{129, 130, 143}
+
+// ghShimRateName is the budget file, in the log's folder.
+const ghShimRateName = "gh-rate"
+
+// ghShimGitBound bounds each git read of the folder's remotes, and ghShimLeft the wait for the end of gh's
+// output once gh has ended, which a process gh left behind can hold open.
+const (
+	ghShimGitBound = 5 * time.Second
+	ghShimLeft     = time.Second
+)
+
 // The salts of the two draws, so a call that prunes is not always one that trims.
 const (
 	ghShimPruneSalt = 1
@@ -81,19 +107,13 @@ const Usage = "the gh shim takes its own path, then gh's arguments"
 // stderr, which a caller that reads stdout and stderr together takes for part of its answer.
 var ghShimAgentVars = []string{"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT"}
 
-// ghShimStore is the store the shim needs: SameFile for its refusal of itself and OpenOutput for gh's
-// output on a conditional read. internal/adapter/store's Files is one.
-type ghShimStore interface {
-	iface.SameStore
-	iface.OutputStore
-}
-
 // ghShimDeps are what one shim run reads and runs through.
 type ghShimDeps struct {
-	store   ghShimStore
+	store   iface.SameStore // SameFile is for the shim's refusal of itself
 	through iface.GhThrough
+	repo    iface.Repo    // reads the folder's remotes
 	files   iface.GhFiles // gh's stdin, stdout and stderr on a plain run, and the shim's own
-	pid     int           // names the temp files in the kept answers' folder
+	pid     int           // names the temp file a kept answer is written through
 	// chance reports, about one time in every, that this call trims or prunes; salt sets one draw apart
 	// from the other.
 	chance func(every int, salt uint64) bool
@@ -103,7 +123,7 @@ type ghShimDeps struct {
 // and stderr, and gives the code to exit with.
 func Run(self string, args []string) int {
 	return ghShim(ghShimDeps{
-		store: store.Files{}, through: gh.Shim{}, pid: os.Getpid(), chance: ghShimChance,
+		store: store.Files{}, through: gh.Shim{}, repo: git.Repo{}, pid: os.Getpid(), chance: ghShimChance,
 		files: iface.GhFiles{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr},
 	}, self, args)
 }
@@ -116,77 +136,201 @@ func ghShim(d ghShimDeps, self string, args []string) int {
 	}
 	found, err := ghshim.RealGh(d.store, os.Getenv("PATH"))
 	if err != nil {
-		ghShimSay(d, err.Error())
+		ghShimSay(d.files.Stderr, err.Error())
 		return ghShimNoGh
 	}
 	line, next := ghshim.Refuse(d.store, found, self, os.Getenv(ghShimDepth))
 	if line != "" {
-		ghShimSay(d, line)
+		ghShimSay(d.files.Stderr, line)
 		return ghShimRefused
 	}
 	_ = os.Setenv(ghShimDepth, strconv.Itoa(next)) // a valid name and value: it cannot fail
 	every := ghShimWhole(ghShimTrimEvery, ghShimEveryDefault)
+	if rest, ok := ghShimREST(d, args); ok {
+		h := ghShimTwo(d, found, args, rest, every)
+		ghShimPrint(d, h)
+		return h.code
+	}
 	code, free := ghShimCall(d, found, args, every)
-	ghShimLog(d, ghshim.Call{
-		Args: args, Caller: os.Getenv(agentenv.SwarmGhCaller), Agent: os.Getenv(agentenv.SwarmAgent),
-		Via: os.Getenv(agentenv.SwarmGhVia), Free: free, Code: code,
-	}, every)
+	ghShimLog(d, args, ghShimHeld{code: code, free: free}, every)
 	return code
+}
+
+// ghShimREST gives the REST form of args, and false for a call that has none or runs as it is: no log is
+// named, so there is no project whose budgets to read. git runs only for a read that names no repo.
+func ghShimREST(d ghShimDeps, args []string) ([]string, bool) {
+	if os.Getenv(agentenv.SwarmGhLog) == "" {
+		return nil, false
+	}
+	read := ghrest.Read{Args: args, GHHost: os.Getenv("GH_HOST"), GHRepo: os.Getenv("GH_REPO")}
+	if rest, ok := ghrest.Args(read); ok {
+		return rest, true
+	}
+	read.Default = "any/repo" // a form with this one lacks the folder's repo alone
+	if _, ok := ghrest.Args(read); !ok {
+		return nil, false
+	}
+	read.Default = ghShimFolderRepo(d.repo)
+	return ghrest.Args(read)
+}
+
+// ghShimFolderRepo is the repo gh takes from the folder, or "" when that is not sure (ghrest.RemotesRepo).
+func ghShimFolderRepo(repo iface.Repo) string {
+	remotes, err := repo.Run(iface.GitCall{Dir: ".", Bound: ghShimGitBound, Args: []string{"remote", "-v"}})
+	if err != nil || remotes.Code != 0 || remotes.TimedOut {
+		return ""
+	}
+	resolved, err := repo.Run(iface.GitCall{Dir: ".", Bound: ghShimGitBound,
+		Args: []string{"config", "--get-regexp", `^remote\..*\.gh-resolved$`}})
+	if err != nil || resolved.Code > 1 || resolved.TimedOut { // 1 is no such key
+		return ""
+	}
+	return ghrest.RemotesRepo(remotes.Stdout, resolved.Stdout)
+}
+
+// ghShimTwo answers a read that has both forms, args by GraphQL and rest by REST, each run once at most and
+// logged as it ran. It gives the run to print: the first that worked or that a signal ended, else args's.
+func ghShimTwo(d ghShimDeps, ghPath string, args, rest []string, every int) ghShimHeld {
+	rate := ghrate.File{Store: d.store, Path: filepath.Join(filepath.Dir(os.Getenv(agentenv.SwarmGhLog)), ghShimRateName)}
+	byREST := func() ghShimHeld {
+		r, _ := ghShimCond(d, rest)
+		h, again := ghShimAnswer(d, ghPath, rest, r, rate.Path, every)
+		if again {
+			h.code = 1 // an answer -i cannot carry: the other form gives it
+		}
+		ghShimLog(d, rest, h, every)
+		return h
+	}
+	first := rate.Form(ghrate.Mode(os.Getenv(ghenv.API)), "", clock.Real().Unix())
+	if first == ghrate.FormREST {
+		if h := byREST(); h.final() {
+			return h
+		}
+	}
+	own := ghShimHold(d, ghPath, args)
+	ghShimLog(d, args, own, every)
+	if own.final() || !ghrate.RefusedGraphQL(args, iface.GhResult{Stderr: own.err, Exit: own.code}) {
+		return own
+	}
+	rate.Mark(clock.Real().Unix()).Hold()
+	if first == ghrate.FormGraphQL {
+		if h := byREST(); h.final() {
+			return h
+		}
+	}
+	return own
+}
+
+// ghShimHeld is one gh run, its output held until the shim knows which run it prints.
+type ghShimHeld struct {
+	out, err []byte
+	code     int
+	signal   string // the signal the shim caught while gh ran, "" for none
+	free     bool   // a 304 served from the kept answer
+}
+
+// final reports whether the run is the read's last: it worked, or TERM, INT or HUP ended it, sent to the
+// shim or to gh alone.
+func (h ghShimHeld) final() bool {
+	return h.code == 0 || h.signal != "" || slices.Contains(ghShimStops, h.code)
+}
+
+// ghShimHold runs gh with args and holds its stdout and stderr in memory.
+func ghShimHold(d ghShimDeps, ghPath string, args []string) ghShimHeld {
+	out, outEnd, err := ghShimPipe()
+	if err != nil {
+		return ghShimHeld{err: []byte("gh: " + err.Error() + "\n"), code: ghShimCannotRun}
+	}
+	stderr, errEnd, err := ghShimPipe()
+	if err != nil {
+		_ = outEnd()
+		return ghShimHeld{err: []byte("gh: " + err.Error() + "\n"), code: ghShimCannotRun}
+	}
+	ran := ghShimRun(d, ghPath, args, iface.GhFiles{Stdin: d.files.Stdin, Stdout: out, Stderr: stderr})
+	return ghShimHeld{out: outEnd(), err: errEnd(), code: ran.Code, signal: ran.Signal}
+}
+
+// ghShimPipe gives a pipe's write end for gh, and the func to call once gh has ended, which gives all gh
+// wrote. That func takes what is still in the pipe, then waits ghShimLeft for its end and no longer.
+func ghShimPipe() (*os.File, func() []byte, error) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return nil, nil, err
+	}
+	var held bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		_, _ = held.ReadFrom(r) // ends at the pipe's end, or at the deadline set below
+		close(done)
+	}()
+	return w, func() []byte {
+		_ = w.Close()
+		_ = r.SetReadDeadline(clock.Real()) // the read above may hold on for a process gh left
+		<-done
+		_ = r.SetReadDeadline(clock.Real().Add(ghShimLeft))
+		_, _ = held.ReadFrom(r)
+		_ = r.Close()
+		return held.Bytes()
+	}, nil
+}
+
+// ghShimPrint prints h's output, stdout first. A caller that stopped reading loses it, as bash's printf.
+func ghShimPrint(d ghShimDeps, h ghShimHeld) {
+	_, _ = d.files.Stdout.Write(h.out)
+	_, _ = d.files.Stderr.Write(h.err)
 }
 
 // ghShimCall runs gh, conditionally when ghShimCond allows, and gives its exit code and whether a 304
 // was served from the kept answer.
 func ghShimCall(d ghShimDeps, ghPath string, args []string, every int) (int, bool) {
-	r, ok := ghShimCond(d, args)
-	if !ok {
-		return ghShimRun(d, ghPath, args, d.files).Code, false
+	if r, ok := ghShimCond(d, args); ok {
+		if h, again := ghShimAnswer(d, ghPath, args, r, os.Getenv(EnvRate), every); !again {
+			ghShimPrint(d, h)
+			return h.code, h.free
+		}
 	}
-	defer func() {
-		_ = d.store.Remove(r.out) // best effort, as bash's rm -f: a prune deletes what is left
-		_ = d.store.Remove(r.err)
-	}()
+	return ghShimRun(d, ghPath, args, d.files).Code, false
+}
+
+// ghShimAnswer runs gh api's args with -i and gives what a plain call of them prints, or true for an answer
+// only a plain run gives whole (Outcome's Again). The reply's REST budget goes to the file rate. With r a
+// conditional read's, it sends and keeps its ETag; the zero r keeps nothing.
+func ghShimAnswer(d ghShimDeps, ghPath string, args []string, r ghShimRead, rate string, every int) (ghShimHeld, bool) {
 	extra := []string{"-i"}
 	if r.have {
 		extra = append(extra, "-H", "If-None-Match: "+r.kept.ETag)
 	}
-	ran, ok := ghShimRunTo(d, ghPath, append(append([]string{}, args...), extra...), r)
-	if !ok {
-		return ghShimRun(d, ghPath, args, d.files).Code, false // no temp file: gh's redirect would fail it
-	}
-	out, _ := d.store.ReadFile(r.out) // a file gh could not leave reads as no output
-	reply := ghshim.Reply(out)
+	h := ghShimHold(d, ghPath, slices.Concat(args, extra))
+	reply := ghshim.Reply(h.out)
 	if reply.Code != "" {
-		ghrate.File{Store: d.store, Path: os.Getenv(EnvRate)}.KeepREST(reply.Rate, ran.Signal)
+		ghrate.File{Store: d.store, Path: rate}.KeepREST(reply.Rate, h.signal)
 	}
 	o := ghshim.Outcome(reply, ghshim.ReplyCall{
-		Kept: r.have, Body: []byte(r.kept.Output), Paged: r.paged, Signal: ran.Signal, Exit: ran.Code,
+		Kept: r.have, Body: []byte(r.kept.Output), Paged: r.paged, Signal: h.signal, Exit: h.code,
 	})
 	if o.Again {
-		if o.Mark {
+		if o.Mark && r.dir != "" {
 			ghShimKeep(d, r, ghshim.Kept{}, every)
 		}
-		return ghShimRun(d, ghPath, args, d.files).Code, false
+		return ghShimHeld{}, true
 	}
-	_, _ = d.files.Stdout.Write(o.Stdout) // a caller that stopped reading loses it, as bash's printf
-	if o.Stderr {
-		if e, _ := d.store.ReadFile(r.err); len(e) > 0 {
-			_, _ = d.files.Stderr.Write(e)
-		}
-	}
-	if o.Keep {
+	if o.Keep && r.dir != "" {
 		ghShimKeep(d, r, ghshim.Kept{ETag: reply.ETag, Output: string(o.Stdout)}, every)
 	}
-	return o.Exit, o.Free
+	h.out, h.code, h.free = o.Stdout, o.Exit, o.Free
+	if !o.Stderr {
+		h.err = nil
+	}
+	return h, false
 }
 
-// ghShimRead is a conditional read's call: its kept answers' folder and key, its kept answer, whether
-// it pages, and the temp files gh -i's output and stderr go to.
+// ghShimRead is a conditional read's call: its kept answers' folder and key, its kept answer and whether
+// it pages.
 type ghShimRead struct {
 	dir, key string
 	kept     ghshim.Kept
 	have     bool // the file held a whole answer
 	paged    bool
-	out, err string
 }
 
 // ghShimCond gives the conditional read of args, and false for a plain call: the folder unset, a call
@@ -202,47 +346,15 @@ func ghShimCond(d ghShimDeps, args []string) (ghShimRead, bool) {
 	if r.have && r.kept.ETag == "" {
 		return ghShimRead{}, false
 	}
-	tmp := filepath.Join(dir, "."+strconv.Itoa(d.pid))
-	r.out, r.err = tmp+".out.tmp", tmp+".err.tmp"
 	return r, true
 }
 
-// ghShimRunTo runs gh with args, its stdout and stderr to r's temp files, and false when either cannot
-// be made.
-func ghShimRunTo(d ghShimDeps, ghPath string, args []string, r ghShimRead) (iface.GhExit, bool) {
-	out, err := ghShimOpen(d, r.out)
-	if err != nil {
-		return iface.GhExit{}, false
-	}
-	defer func() { _ = out.Close() }() // gh has ended and wrote its own copy; nothing is lost
-	stderr, err := ghShimOpen(d, r.err)
-	if err != nil {
-		return iface.GhExit{}, false
-	}
-	defer func() { _ = stderr.Close() }()
-	return ghShimRun(d, ghPath, args, iface.GhFiles{Stdin: d.files.Stdin, Stdout: out, Stderr: stderr}), true
-}
-
-// ghShimOpen opens path empty for gh's output, as a shell's > does.
-func ghShimOpen(d ghShimDeps, path string) (*os.File, error) {
-	w, err := d.store.OpenOutput(path, true)
-	if err != nil {
-		return nil, err
-	}
-	f, ok := w.(*os.File)
-	if !ok {
-		_ = w.Close()
-		return nil, fmt.Errorf("the store opened %s as no file gh can hold", path)
-	}
-	return f, nil
-}
-
 // ghShimRun runs gh through Through with files. A gh, or an sh, that could not start gives ghShimCannotRun and
-// its error on stderr.
+// its error on files's stderr.
 func ghShimRun(d ghShimDeps, ghPath string, args []string, files iface.GhFiles) iface.GhExit {
 	ran, err := d.through.Through(ghPath, args, files)
 	if err != nil {
-		ghShimSay(d, "gh: "+err.Error())
+		ghShimSay(files.Stderr, "gh: "+err.Error())
 		return iface.GhExit{Code: ghShimCannotRun}
 	}
 	return ran
@@ -257,14 +369,18 @@ func ghShimKeep(d ghShimDeps, r ghShimRead, kept ghshim.Kept, every int) {
 	}
 }
 
-// ghShimLog appends c's line to the log, when one is named, then about one call in every trims it.
-// A clock pin that cannot be read, or a log that cannot be written, loses the line and not the call.
-func ghShimLog(d ghShimDeps, c ghshim.Call, every int) {
+// ghShimLog appends the line of gh's run h with args to the log, when one is named, then about one call in
+// every trims it. A clock pin that cannot be read, or a log that cannot be written, loses the line and not
+// the call.
+func ghShimLog(d ghShimDeps, args []string, h ghShimHeld, every int) {
 	log := os.Getenv(agentenv.SwarmGhLog)
 	if log == "" {
 		return
 	}
-	if line, err := ghshim.LogLine(c); err == nil {
+	if line, err := ghshim.LogLine(ghshim.Call{
+		Args: args, Caller: os.Getenv(agentenv.SwarmGhCaller), Agent: os.Getenv(agentenv.SwarmAgent),
+		Via: os.Getenv(agentenv.SwarmGhVia), Free: h.free, Code: h.code,
+	}); err == nil {
 		_ = d.store.AppendLines(log, []string{line})
 	}
 	if d.chance(every, ghShimTrimSalt) {
@@ -295,7 +411,7 @@ func ghShimChance(every int, salt uint64) bool {
 	return x%uint64(every) == 0
 }
 
-// ghShimSay prints the shim's own line on its stderr.
-func ghShimSay(d ghShimDeps, line string) {
-	_, _ = io.WriteString(d.files.Stderr, line+"\n")
+// ghShimSay prints the shim's own line on stderr.
+func ghShimSay(stderr io.Writer, line string) {
+	_, _ = io.WriteString(stderr, line+"\n")
 }
