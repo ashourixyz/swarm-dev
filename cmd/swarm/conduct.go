@@ -199,6 +199,10 @@ func conductDeps(c *call, environ []string, tab *conductTab) (conduct.StartDeps,
 	if err != nil {
 		return conduct.StartDeps{}, err
 	}
+	mover, ok := c.store.(iface.Mover)
+	if !ok {
+		return conduct.StartDeps{}, errors.New("the store cannot move a file only where nothing is (iface.Mover)")
+	}
 	holder := strings.Join(append([]string{conductEntry}, c.args...), " ")
 	wait, waitErr := stateLockWait()
 	fm := frontmatter.Writer{Reader: frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project},
@@ -214,7 +218,7 @@ func conductDeps(c *call, environ []string, tab *conductTab) (conduct.StartDeps,
 	}
 	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
 	return conduct.StartDeps{FM: fm, Names: names, Kinds: strings.Fields(c.frame.agentKinds), Sep: swarmsSep, Out: c.stdout, Err: c.stderr,
-		Now:      clock.Real,
+		Now: clock.Real, Mover: mover,
 		Stop:     func() (string, bool) { return conductStop(c, env) },
 		Claude:   func() error { return startcheck.RequireClaude(h, "", env[startcheckPaneVar]) },
 		StoryEnv: func(story string) (string, error) { return storyEnvNames(c, lists, story, environ) },

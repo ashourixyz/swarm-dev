@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -150,6 +151,7 @@ func (f *startFake) deps(out, errw *bytes.Buffer) StartDeps {
 	return StartDeps{FM: frontmatter.Writer{Reader: r, Lock: lock, CheckKeys: true}, Names: names, Kinds: envKinds,
 		Sep: " · ", Out: out, Err: errw,
 		Now:    func() time.Time { return time.Unix(1797584400, 0) },
+		Mover:  store.Files{},
 		Lock:   func(string) (func(), error) { return func() {}, nil },
 		Stop:   func() (string, bool) { return f.c["stop"], f.c["stop"] != "" },
 		Claude: func() error { return f.err("claude") },
@@ -449,12 +451,18 @@ func TestStartThenANoteLands(t *testing.T) {
 	}
 }
 
+// The notes startNotes leaves: one unread, and one in a read the old conductor had begun.
+const (
+	startUnread   = "From review-s1 (2026-12-18T08:00:00Z):\n\nstart s2\n\n"
+	startHalfRead = "From the lead (2026-12-18T07:00:00Z):\n\nhold s3\n\n"
+)
+
 // startNotes writes conduct-e's inbox with an unread note and a read in progress, and gives its base.
 func startNotes(t *testing.T, f *startFake) string {
 	t.Helper()
 	inbox := f.proj + "/.swarm/inbox/conduct-e"
-	startWrite(t, inbox+".md", "From review-s1 (2026-12-18T08:00:00Z):\n\nstart s2\n\n")
-	startWrite(t, inbox+".reading.md", "From the lead (2026-12-18T07:00:00Z):\n\nhold s3\n\n")
+	startWrite(t, inbox+".md", startUnread)
+	startWrite(t, inbox+".reading.md", startHalfRead)
 	return inbox
 }
 
@@ -517,6 +525,108 @@ func TestStartKeepsNotesItCannotHandOver(t *testing.T) {
 			t.Errorf("stderr %q, want %q", errw.String(), want)
 		}
 	}
+}
+
+// startNoteMeanwhile is the store under which tell appends a note to the inbox right after the first read of
+// an old inbox file (before its remove). With full set, every exclusive create fails, as startNoLead's.
+type startNoteMeanwhile struct {
+	store.Files
+	inbox string
+	full  bool
+	told  *bool
+}
+
+// startMeanwhile is that note, as tell appends it, less AppendLine's newline.
+const startMeanwhile = "From the lead (2026-12-18T09:00:00Z):\n\nstart s9\n"
+
+func (s startNoteMeanwhile) ReadFile(path string) ([]byte, error) {
+	b, err := s.Files.ReadFile(path)
+	if err != nil || *s.told || !strings.HasPrefix(path, s.inbox+".") {
+		return b, err
+	}
+	*s.told = true
+	return b, s.AppendLine(s.inbox+".md", startMeanwhile)
+}
+
+func (s startNoteMeanwhile) CreateExclusive(path string, data []byte) error {
+	if s.full {
+		return errors.New("disk full")
+	}
+	return s.Files.CreateExclusive(path, data)
+}
+
+// startInboxIs fails the test unless the files of the inbox whose base is inbox are exactly want: each
+// one's extension, with its text.
+func startInboxIs(t *testing.T, inbox string, want map[string]string) {
+	t.Helper()
+	got := map[string]string{}
+	files, _ := filepath.Glob(inbox + ".*")
+	for _, p := range files {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[strings.TrimPrefix(p, inbox)] = string(b)
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("the inbox holds %q, want %q", got, want)
+	}
+}
+
+// TestStartKeepsANoteToldMeanwhile: a note told between the read of the old inbox and its remove is in the
+// new conductor's inbox, alone, and the old note is with the lead. If the start reads the inbox under the
+// name tell appends to, the note goes with the file, and this goes red.
+func TestStartKeepsANoteToldMeanwhile(t *testing.T) {
+	f, d, _ := startTwice(t)
+	inbox := startNotes(t, f)
+	d.FM.Store = startNoteMeanwhile{inbox: inbox, told: new(bool)}
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("Start = %v", err)
+	}
+	startInboxIs(t, inbox, map[string]string{".md": startMeanwhile + "\n"})
+	lead, err := os.ReadFile(f.proj + "/.swarm/inbox/to-lead-conduct-e-20261218T090000Z.md")
+	if err != nil || !strings.HasSuffix(string(lead), "\n\n"+startUnread) {
+		t.Errorf("the lead's file holds %q (%v), want the old note last", lead, err)
+	}
+}
+
+// TestStartFailedHandOverKeepsANoteToldMeanwhile: with the hand-off's write failing and a note told after
+// the read, the inbox holds the old note and the new one, and stderr says so. If the old note goes back
+// over the new inbox, or stays out of it, this goes red.
+func TestStartFailedHandOverKeepsANoteToldMeanwhile(t *testing.T) {
+	f, d, _ := startTwice(t)
+	inbox := startNotes(t, f)
+	var errw bytes.Buffer
+	d.Err, d.FM.Store = &errw, startNoteMeanwhile{inbox: inbox, full: true, told: new(bool)}
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("Start = %v", err)
+	}
+	startInboxIs(t, inbox, map[string]string{".md": startMeanwhile + "\n" + startUnread, ".reading.md": startHalfRead})
+	want := "warning: the notes in " + inbox + ".md could not be handed to the lead (disk full), so they are in " + inbox + ".md and conduct-e reads them\n"
+	if !strings.Contains(errw.String(), want) {
+		t.Errorf("stderr %q, want %q", errw.String(), want)
+	}
+}
+
+// TestStartHandsOverWhatACutStartLeft: the renamed file a start cut short left goes to the lead, as does the
+// inbox told since, and a note told while they do stays in the new inbox. If the start leaves that file,
+// writes over it, or renames the inbox only after it, this goes red.
+func TestStartHandsOverWhatACutStartLeft(t *testing.T) {
+	f, d, _ := startTwice(t)
+	inbox := startNotes(t, f)
+	const cut = "From the lead (2026-12-18T06:00:00Z):\n\nhold s7\n\n"
+	startWrite(t, inbox+".md"+startOld+"20261218T063000.000000000Z", cut)
+	d.FM.Store = startNoteMeanwhile{inbox: inbox, told: new(bool)}
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("Start = %v", err)
+	}
+	lead := f.proj + "/.swarm/inbox/to-lead-conduct-e-20261218T090000Z"
+	for path, want := range map[string]string{lead + ".md": cut, lead + "-2.md": startUnread, lead + "-3.md": startHalfRead} {
+		if b, err := os.ReadFile(path); err != nil || !strings.HasSuffix(string(b), "\n\n"+want) {
+			t.Errorf("%s holds %q (%v), want %q last", path, b, err, want)
+		}
+	}
+	startInboxIs(t, inbox, map[string]string{".md": startMeanwhile + "\n"})
 }
 
 // startRenamer is f's rename with herdr's list following it.
