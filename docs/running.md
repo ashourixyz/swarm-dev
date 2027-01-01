@@ -73,6 +73,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | a retro before a minor release (`retro v<x.y.z>`) | do the `retro-v<x-y-z>` lead story's **You:** steps with the lead: pick the version, decide what becomes of each item `swarm.sh retro` lists, and land `retros/v<version>.md` by board PR. Then `next` offers `release v<version>` |
 | a `blocked` or `later` item | nothing, or set it `ready` / `active` to start it. For a `later` epic, say go and the lead sets it `active` with `agreed: <today>` |
 | an agent's login expired | run `/login`, then tell `/swarm-dev:swarm` it's done |
+| `<slug> was not started: the gh login has expired or is missing` (or `the Claude login`) | run the exit it names, `gh auth login` or `/login`. Each conductor tries its story again every 5 minutes, so its builds then go on by themselves. If you started the story by hand, start it again |
 | an agent says "Not logged in · run /login" on Bedrock or Foundry | close the pane and start a fresh session: `/login` does nothing there, and a resume keeps the dead token |
 | `swarm.sh review` refuses with "also has <url>" after a repo move | run `swarm.sh review <slug>` again with both PR URLs |
 | "API rate limit exceeded" (HTTP 403) | wait for the reset `gh api rate_limit` names; with REST spent, create the PR through the GraphQL budget |
