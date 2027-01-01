@@ -1,0 +1,258 @@
+package main
+
+// swarm.sh waits (waits.go) over status_test.go's fixture, its board in git, so each row
+// has a time to give.
+
+import (
+	"bytes"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+)
+
+// waitsTestPR is the PR of story r, which is in review.
+const waitsTestPR = "https://github.com/o/r/pull/7"
+
+// The two agents that wait on the user: a1, whose login expired 4 hours ago, and a2, a builder of story s1, 11
+// minutes on a question.
+const (
+	waitsTestLogin    = "  login: a1, its login expired, exit: the user runs /login, then swarm.sh tell a1 resume <file>, waiting 4 h, pane w:p1"
+	waitsTestQuestion = "  question: s1 waiting 11 min, exit: the user answers it in pane w:p2"
+	waitsTestSession2 = "44444444-4444-5555-6666-777777777777"
+)
+
+// waitsTestCommit commits the whole project as made ago, which dates the board's statuses. It starts no git
+// maintenance, whose lock would come and go under .git while a test lists the files.
+func waitsTestCommit(t *testing.T, fx statusTestFx, ago time.Duration) {
+	t.Helper()
+	nextArmsRun(t, fx.nextArmsFx, "git", "add", "-A", "docs")
+	at := clock.Real().Add(-ago).Format(time.RFC3339)
+	nextArmsRun(t, fx.nextArmsFx, "env", "GIT_COMMITTER_DATE="+at, "git", "-c", "user.name=t", "-c", "user.email=t@example.com",
+		"-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", "commit", "-q", "-m", "the board", "--date", at)
+}
+
+// waitsTestFx is a board with one thing of each kind that waits: the PR of r, held up for 3 hours; lead story l,
+// for 2 days, which b1 and b2 wait on; draft epic dr, for 5 hours; and the two agents.
+func waitsTestFx(t *testing.T) statusTestFx {
+	t.Helper()
+	fx, log := statusWaitsLoginFx(t)
+	hour := func(h int) string { return clock.Real().Add(-time.Duration(h) * time.Hour).UTC().Format(time.RFC3339) }
+	nextArmsWrite(t, log, `{"type":"assistant","timestamp":"`+hour(4)+`","error":"authentication_failed","message":{"content":[]}}`+"\n")
+	// s1's builder asked at its last work, and wait --lead found the prompt 11 minutes ago.
+	worked := clock.Real().Add(-time.Hour).Unix()
+	nextArmsWrite(t, fx.root+"/claude/projects/p/"+waitsTestSession2+".jsonl",
+		`{"type":"assistant","timestamp":"`+time.Unix(worked, 0).UTC().Format(time.RFC3339)+`","message":{"model":"claude-opus","content":[]}}`+"\n")
+	now := clock.Real().Unix()
+	nextArmsWrite(t, fx.proj+"/.swarm/lead/stuck", fmt.Sprintf("s1\tw:p2\tblocked:%d\tprompt\t%d\t%d\n", worked, now, now-11*60-5))
+	nextArmsWrite(t, fx.proj+"/.swarm/state/tab-2", "w:p2 s1\n")
+	nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-12-01\tconduct\ta1\tclaude\topus\thigh\t"+statusWaitsSession+"\n"+
+		"2026-12-01\tcode\ts1\tclaude\topus\thigh\t"+waitsTestSession2+"\n")
+	nextArmsWrite(t, fx.root+"/agents.json", `{"result":{"agents":[{"name":"a1","agent_status":"idle","pane_id":"w:p1"},`+
+		`{"name":"s1","agent_status":"blocked","pane_id":"w:p2"}]}}`)
+	closeTestWrite(t, fx.root+"/bin/herdr", strings.Replace(statusTestHerdr, `{"result":{"panes":[]}}`, `{"result":{"panes":[{"pane_id":"w:p1"},{"pane_id":"w:p2"}]}}`, 1))
+
+	nextArmsWrite(t, fx.proj+"/docs/stories/l.md", "---\nstatus: ready\nkind: lead\n---\n\n# l\n")
+	nextArmsWrite(t, fx.proj+"/docs/stories/r.md", "---\nstatus: review\nkind: code\nprs: "+waitsTestPR+"\n---\n\n# r\n")
+	for _, b := range []string{"b1", "b2"} {
+		nextArmsWrite(t, fx.proj+"/docs/stories/"+b+".md", "---\nstatus: blocked\nkind: code\ndepends_on: [l]\n---\n\n# "+b+"\n")
+	}
+	waitsTestCommit(t, fx, 50*time.Hour)
+	nextArmsWrite(t, fx.proj+"/docs/epics/dr.md", "---\nstatus: draft\n---\n\n# dr\n")
+	waitsTestCommit(t, fx, 5*time.Hour+time.Minute)
+	nextArmsWrite(t, fx.proj+"/.swarm/events.tsv", hour(3)+"\treview\tr\tw:p\tok ("+waitsTestPR+") ~~ version=0.53.0\n")
+	return fx
+}
+
+// waitsTestRun is what swarm.sh waits with args prints in the fixture. Another exit than 0, a line on stderr,
+// or a file left in TMPDIR fails the test.
+func waitsTestRun(t *testing.T, fx statusTestFx, args ...string) string {
+	t.Helper()
+	var out, errs bytes.Buffer
+	c := fx.call(t, &out, &errs)
+	c.args = args
+	if code := waitsCmd(c); code != 0 || errs.Len() > 0 {
+		t.Errorf("waits %q exited %d and said %q; want 0 and nothing", args, code, errs.String())
+	}
+	if left, err := os.ReadDir(fx.tmp); err != nil || len(left) > 0 {
+		t.Errorf("waits %q left %v in TMPDIR (%v); want nothing", args, left, err)
+	}
+	return out.String()
+}
+
+// status and waits print the same rows, each with its age and a link or a pane. If either dropped a kind, its
+// age or its link, called a PR ready, or read a board status calls gh for, this goes red.
+func TestWaitsSameRowsAsStatus(t *testing.T) {
+	fx := waitsTestFx(t)
+	want := "Waiting on you\n" + strings.Join([]string{
+		waitsTestQuestion,
+		"  lead: l, waiting 2 d, docs/stories/l.md",
+		"  awaiting your merge: r " + waitsTestPR + ", waiting 3 h (ready: not checked)",
+		"  draft epic: dr, run /epic dr, waiting 5 h, docs/epics/dr.md",
+		waitsTestLogin,
+		"  2 blocked stories wait on others (swarm.sh status --all lists them)",
+	}, "\n")
+	if got := waitsTestRun(t, fx); got != want+"\n" {
+		t.Errorf("waits printed\n%s\nwant\n%s", got, want)
+	}
+	calls, err := os.ReadFile(fx.root + "/calls.log")
+	if err != nil || strings.Contains(string(calls), "agent read") || strings.Contains(string(calls), "gh ") || strings.Count(string(calls), "agent list") != 1 {
+		t.Errorf("waits called\n%s(%v)\nwant herdr's agent list once, and no pane read and no gh", calls, err)
+	}
+	if got := fx.run(t).out; !strings.Contains(got, "\n"+want+"\n"+statusWaitingEnd+"\n\nNext\n") {
+		t.Errorf("status printed\n%s\nwant in it\n%s\n%s", got, want, statusWaitingEnd)
+	}
+}
+
+// Each run works the rows out anew. If one were kept from the run before, a story set done would stay: red.
+func TestWaitsDoneIsGone(t *testing.T) {
+	fx := waitsTestFx(t)
+	if got := waitsTestRun(t, fx); !strings.Contains(got, "  lead: l, ") {
+		t.Fatalf("waits printed\n%s\nwant story l in it", got)
+	}
+	nextArmsWrite(t, fx.proj+"/docs/stories/l.md", "---\nstatus: done\nkind: lead\n---\n\n# l\n")
+	if got := waitsTestRun(t, fx); strings.Contains(got, "  lead: l") || !strings.Contains(got, "awaiting your merge: r") {
+		t.Errorf("once l is done waits printed\n%s\nwant no row for it, and r's still there", got)
+	}
+}
+
+// What herdr could not say is never "nothing". If outside herdr, or with no agent list, the run said nothing
+// waits, or did not inside herdr with nothing waiting, this goes red.
+func TestWaitsNothing(t *testing.T) {
+	fx := statusTestSetup(t, true, "120")
+	for _, c := range []struct{ name, herdr, agents, want string }{
+		{"inside herdr", nextHerdrOn, `{"result":{"agents":[]}}`, "  nothing"},
+		{"outside herdr", "", `{"result":{"agents":[]}}`, "  questions and logins: not checked; run this inside a herdr pane"},
+		{"no agent list", nextHerdrOn, "", "  questions and logins: not checked: herdr gave no agent list"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv(nextEnvHerdr, c.herdr)
+			nextArmsWrite(t, fx.root+"/agents.json", c.agents)
+			if c.agents == "" {
+				if err := os.Remove(fx.root + "/agents.json"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := waitsTestRun(t, fx); got != "Waiting on you\n"+c.want+"\n" {
+				t.Errorf("waits printed\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+}
+
+// A git log that runs past the deadline is cut and named, and its rows say their age is not known. If it were
+// waited out, or cut with no word, this goes red: it sleeps far past the deadline.
+func TestWaitsCutRead(t *testing.T) {
+	fx := waitsTestFx(t)
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeTestWrite(t, fx.root+"/bin/git", "#!/bin/sh\ncase \" $* \" in *\" log \"*) exec sleep 60 ;; esac\nexec "+git+" \"$@\"\n")
+	t.Setenv(nextEnvSeconds, "5")
+	began := clock.Real()
+	got := waitsTestRun(t, fx)
+	if took := clock.Real().Sub(began); took > 30*time.Second {
+		t.Errorf("waits took %v, past git's sleep: the read was not cut", took)
+	}
+	if !strings.Contains(got, "  lead: l, age not known, docs/stories/l.md\n") || !strings.HasSuffix(got, "\nskipped (over 5 s): "+waitsItemsRead+"\n") {
+		t.Errorf("waits printed\n%s\nwant l's age not known and the git log named as skipped", got)
+	}
+}
+
+// The board PRs' git reads end at the deadline too, and none starts past it. If one ran to its own bound, or
+// was cut with no word, this goes red.
+func TestWaitsCutBoardPRs(t *testing.T) {
+	fx := waitsTestFx(t)
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeTestWrite(t, fx.root+"/bin/git", "#!/bin/sh\ncase \" $* \" in *\" refs/heads/board \"*) exec sleep 60 ;; esac\nexec "+git+" \"$@\"\n")
+	t.Setenv(nextEnvSeconds, "5")
+	got := waitsTestRun(t, fx)
+	if !strings.Contains(got, "\n  board PRs: not checked: git for-each-ref ran out of time\n") ||
+		!strings.HasSuffix(got, "\nskipped (over 5 s): "+waitsBoardPRsRead+", "+waitsItemsRead+"\n") {
+		t.Errorf("waits printed\n%s\nwant the board PRs not checked, and their reads named as skipped", got)
+	}
+	s := &statusWire{c: fx.call(t, nil, nil)}
+	if _, err := s.start(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.end()
+	s.w.window.End = "1" // long past
+	if r, err := s.waitsRepo().Run(iface.GitCall{Dir: fx.proj, Bound: time.Minute, Args: []string{"version"}}); err == nil {
+		t.Errorf("past the deadline git ran and gave %q; want it not started", r.Stdout)
+	}
+}
+
+// An argument no form takes is refused with the usage before any read, so a mistyped flag never reads as the
+// plain list: if it did, this goes red.
+func TestWaitsUsage(t *testing.T) {
+	fx := statusTestSetup(t, true, "120")
+	for _, args := range [][]string{{"--all"}, {"x"}} {
+		var out, errs bytes.Buffer
+		c := fx.call(t, &out, &errs)
+		c.args = args
+		if code := waitsCmd(c); code != exitUsage || out.Len() > 0 || !strings.HasPrefix(errs.String(), "swarm: usage: swarm.sh waits") {
+			t.Errorf("waits %q exited %d, printed %q and said %q; want %d and the usage", args, code, out.String(), errs.String(), exitUsage)
+		}
+	}
+	if calls, err := os.ReadFile(fx.root + "/calls.log"); err == nil {
+		t.Errorf("a refused waits called\n%s", calls)
+	}
+}
+
+// waitsTestFiles is each file under dir with its size and the time it was written.
+func waitsTestFiles(t *testing.T, dir string) string {
+	t.Helper()
+	var files strings.Builder
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		info, err := d.Info()
+		if err == nil {
+			fmt.Fprintln(&files, p, info.Size(), info.ModTime())
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files.String()
+}
+
+// swarm.sh waits, as a process of its own, only reads. If it logged an events.tsv line, as it would with no
+// bin/readonly/waits, left a file in the project, as an entry that is timed does, called gh, or ran on a
+// project the tests must keep off, this goes red.
+func TestWaitsReadOnly(t *testing.T) {
+	fx := waitsTestFx(t)
+	before := waitsTestFiles(t, fx.proj)
+	run := func(env ...string) (string, error) {
+		cmd := exec.Command("bash", fx.swarm, "waits")
+		cmd.Dir, cmd.Env = fx.proj, nextArmsEnv(fx.nextArmsFx, append(env, "SWARMDEV_BIN="+os.Args[0], runMainEnv+"=1", "HERDR_ENV=1")...)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	out, err := run()
+	if err != nil || !strings.HasPrefix(out, "Waiting on you\n") || !strings.Contains(out, "  awaiting your merge: r "+waitsTestPR) {
+		t.Errorf("waits printed\n%s(%v)\nwant the list", out, err)
+	}
+	if calls, err := os.ReadFile(fx.root + "/calls.log"); err != nil || strings.Contains(string(calls), "gh ") {
+		t.Errorf("waits called\n%s(%v)\nwant no gh", calls, err)
+	}
+	if out, err := run("SWARM_FORBID_PROJECT=" + fx.proj); err == nil || !strings.Contains(out, "SWARM_FORBID_PROJECT: ") {
+		t.Errorf("on a forbidden project waits printed\n%s(%v)\nwant it refused", out, err)
+	}
+	if after := waitsTestFiles(t, fx.proj); after != before {
+		t.Errorf("waits left the project's files as\n%s\nwant\n%s", after, before)
+	}
+}

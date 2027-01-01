@@ -725,7 +725,7 @@ The kinds and their exits:
   For a ready story's builder the exit is `herdr pane close <pane> then swarm.sh restart <slug>, or swarm.sh hold <slug> <reason>`, as a `no-agent:` line would name it.
   For a builder whose story is not ready it is `tell the user: no login command renews a <Bedrock or Foundry> token, and no command starts a fresh session for a builder whose story is not ready`, since `swarm.sh restart` refuses that story.
   For any other agent it is `start <agent> again by the restart rule in commands/swarm.md, which closes its pane first`.
-  `swarm.sh status` lists each such agent under Waiting on you, as `login: <agent>, its login expired, exit: <exit>`, with the same exit.
+  `swarm.sh status` lists each such agent under Waiting on you, as `login: <agent>, its login expired, exit: <exit>, waiting <age>, pane <pane>`, with the same exit.
 - `api-error`: the turn ended on Claude Code's `API Error:` (or `API Error (<model>):`) line, a model
   error among them. It comes only while no
   `swarm.sh wait` naming the agent runs, since a running `wait` resumes it and ends once it gives
