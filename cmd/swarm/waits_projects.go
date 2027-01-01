@@ -115,7 +115,12 @@ func waitsProjectsRun(c *call, listed []string, bound time.Duration) int {
 	sections, said := make([]string, len(listed)), make([]bridgeTail, len(listed))
 	var all sync.WaitGroup
 	for i, project := range listed {
-		all.Go(func() { sections[i] = project + "\n" + waitsProjectsSection(ctx, c, project, bound, &said[i]) })
+		all.Go(func() {
+			sub := &call{stdin: strings.NewReader(""), stderr: &said[i], store: c.store,
+				frame: frame{home: c.frame.home, project: project}, bridgeUnset: waitsProjectsUnset(c)}
+			section, _ := waitsProjectsSection(ctx, sub, waitsEntry, bound)
+			sections[i] = project + "\n" + section
+		})
 	}
 	all.Wait()
 	if ctx.Err() != nil {
@@ -135,38 +140,38 @@ func waitsProjectsPrint(c *call, text string) int {
 	return 0
 }
 
-// waitsProjectsSection is what project's own swarm.sh waits prints, or the line that says why there is none.
-// What that run says on stderr goes to said.
-func waitsProjectsSection(ctx context.Context, c *call, project string, bound time.Duration, said *bridgeTail) string {
+// waitsProjectsSection is what the swarm.sh command entry prints, run in sub's project with sub's environment,
+// and true; or the line that says why there is none, and false. What that run says on stderr goes to sub's.
+func waitsProjectsSection(ctx context.Context, sub *call, entry string, bound time.Duration) (string, bool) {
+	project := sub.frame.project
 	if !filepath.IsAbs(project) {
-		return waitsProjectsUnread + "not an absolute path"
+		return waitsProjectsUnread + "not an absolute path", false
 	}
-	info, err := c.store.Stat(project)
+	info, err := sub.store.Stat(project)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return waitsProjectsGone
+		return waitsProjectsGone, false
 	case err != nil:
-		return waitsProjectsUnread + err.Error()
+		return waitsProjectsUnread + err.Error(), false
 	case !info.IsDir():
-		return waitsProjectsUnread + "not a folder"
+		return waitsProjectsUnread + "not a folder", false
 	}
-	if _, err := c.store.Stat(project + waitsProjectsConfig); errors.Is(err, fs.ErrNotExist) {
-		return waitsProjectsNoConfig
+	if _, err := sub.store.Stat(project + waitsProjectsConfig); errors.Is(err, fs.ErrNotExist) {
+		return waitsProjectsNoConfig, false
 	} else if err != nil {
-		return waitsProjectsUnread + err.Error()
+		return waitsProjectsUnread + err.Error(), false
 	}
 	ctx, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
 	var out bridgeTail // locked, as a run that was cut may write on
-	sub := &call{stdin: strings.NewReader(""), stderr: said, store: c.store,
-		frame: frame{home: c.frame.home, project: project}, bridgeUnset: waitsProjectsUnset(c)}
-	switch code := sub.bridgeWithin(ctx, &out, waitsEntry); {
+	code, why := sub.bridgeLast(func(w *call) int { return w.bridgeWithin(ctx, &out, entry) })
+	switch {
 	case code == 0:
-		return strings.TrimRight(string(out.bytes()), "\n")
+		return strings.TrimRight(string(out.bytes()), "\n"), true
 	case ctx.Err() != nil:
-		return waitsProjectsUnread + "it ran past " + bound.String()
+		return waitsProjectsUnread + "it ran past " + bound.String(), false
 	default:
-		return waitsProjectsUnread + cmp.Or(said.last(), fmt.Sprintf("its swarm.sh waits exited %d", code))
+		return waitsProjectsUnread + cmp.Or(why, fmt.Sprintf("its swarm.sh %s exited %d", entry, code)), false
 	}
 }
 

@@ -286,6 +286,23 @@ Two senders take turns through `.swarm/notified.lock`.
 A sender killed between its notification and its record shows that notification once more.
 A handover leaves the file behind.
 
+**The last-run file.** `$HOME/.swarm/outside-check/ran` says how the last run of the scheduler's check went.
+`_outside-run`, the entry the scheduler's job runs every 5 minutes, writes it as each run ends.
+`swarm.sh outside-check --install` installs that job ([The outside check](running.md#the-outside-check)).
+Its first line holds two times (UTC), parted by a tab: when the last run began, and when the last whole run ended, or `none`.
+A whole run is one in which each listed project had its turn, whatever it gave.
+A run that was cut, or that found no installed version or could not read the list, keeps the time of the whole run before it.
+Each line after that is one thing the run could not check, and why:
+
+- `<project>: could not be read: <why>`: its check failed, or ran past 42 seconds.
+- `<project>: gone: no such folder` or `<project>: no swarm config there`: the list names a folder with no project in it.
+- `<project>: not done when the run was cut`: its check had not ended by then.
+- `no project is listed yet: ...` or `no list of projects: ...`: there was nothing to check.
+- `the installed version of <plugin> was not found: <why>`: no check was started.
+- `the list of projects could not be read: <why>`: no check was started.
+- `the run was cut after 45s`: something held it, such as a folder that does not answer.
+- `<binary> recorded no run`: the installed version's binary ended without writing the file.
+
 `swarm.sh outcomes [--since YYYY-MM-DD]` joins the logs per build. It prints one TSV row for each
 builder in `.swarm/agents.tsv` with the story's slug, kind and risk, the model and effort, the cost
 and tokens from the session's own log, the tells it took by kind (`tells_findings`, `tells_nudge`, `tells_resume`; a bare `tell` from older logs counts as findings, and a refused tell, which never reached it, is not counted) and its `close` lines in this log (any cause), the findings logged
