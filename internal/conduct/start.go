@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -33,6 +34,8 @@ const (
 	startBriefs     = "/.swarm/briefs/"
 	startSwarm      = "/.swarm/"
 	startReport     = ".report.md"
+	startOld        = ".old-" // after an old inbox file's name, with startOldStamp, while its notes go to the lead
+	startOldStamp   = "20060102T150405.000000000Z"
 	startStateDir   = "/.swarm/board-state" // BOARD_STATE_DIR under PROJECT_DIR
 	startParent     = "parent"
 	startStatus     = "status"
@@ -68,6 +71,8 @@ type StartDeps struct {
 	Sep      string
 	Out, Err io.Writer
 
+	// Mover puts an old inbox file back only where no new one is.
+	Mover iface.Mover
 	// Now is the clock, for the names of the files the old inbox's notes go to the lead in.
 	Now func() time.Time
 	// Lock takes the start lock of the conductor named name, once, and gives its release; an error wrapping
@@ -309,32 +314,85 @@ func (r *startRun) start(ws string) error {
 	return r.oldInbox()
 }
 
-// oldInbox removes the inbox files an earlier run left, once the lead has the notes in them (handOver). A
-// file whose notes could not be handed over stays, and stderr says so: the conductor already runs, so that
-// never fails the start, as in active.
+// oldInbox removes the inbox files an earlier run left, once the lead has the notes in them (oldNotes).
 func (r *startRun) oldInbox() error {
 	inbox := notes.Deps{Project: r.d.FM.ProjectDir}.Inbox(r.name)
 	for _, f := range startInbox {
-		path := inbox + f.ext
 		if f.why != "" {
-			if err := r.handOver(path, f.why); err != nil {
-				_, _ = io.WriteString(r.d.Err, "warning: the notes in "+path+" could not be handed to the lead ("+err.Error()+
-					"), so they stay there and "+r.name+" reads them\n")
-				continue
+			if err := r.oldNotes(inbox, inbox+f.ext, f.why); err != nil {
+				return err
 			}
+			continue
 		}
-		if err := startRemove(r.d.FM.Store, path); err != nil {
+		if err := startRemove(r.d.FM.Store, inbox+f.ext); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// handOver gives the lead the notes in the inbox file path, for why, as one file (notes.ToLead), and says so
-// on stdout. A file that is not there, or holds only blanks, has none. A note told in the instant between
-// this read and oldInbox's remove would go with the file: tell appends under no lock.
-func (r *startRun) handOver(path, why string) error {
-	text, err := r.d.FM.Store.ReadFile(path)
+// oldNotes gives the lead the notes in the inbox file path, for why, and removes them. It renames path to a
+// name of its own (startOld) first, so a note told from then on starts a new inbox, which the new conductor
+// reads. Then it hands over each file so renamed, oldest first: a start cut short leaves one. Notes that
+// could not be handed over are kept (keepNotes), and stderr says where: the conductor already runs, so that
+// never fails the start, as in active.
+func (r *startRun) oldNotes(inbox, path, why string) error {
+	st := r.d.FM.Store
+	err := st.Rename(path, path+startOld+r.d.Now().UTC().Format(startOldStamp))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		r.warnNotes(path, path, r.name+" reads them", err)
+	}
+	dir, file := filepath.Split(path)
+	olds, err := st.Glob(dir, file+startOld+"*")
+	if err != nil {
+		return err
+	}
+	for _, old := range olds {
+		if err := r.handOver(old, path, why); err != nil {
+			r.keepNotes(inbox, path, old, err)
+			continue
+		}
+		if err := startRemove(st, old); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// keepNotes puts the notes in old, which oldNotes renamed, back at path, or, when a new file is there, at the
+// end of the inbox, never over a note that came meanwhile. When neither can be done they stay in old, and the
+// next start hands them over. cause is why the lead did not get them.
+func (r *startRun) keepNotes(inbox, path, old string, cause error) {
+	st, reads := r.d.FM.Store, r.name+" reads them"
+	if r.d.Mover.MoveNew(old, path) == nil {
+		r.warnNotes(path, path, reads, cause)
+		return
+	}
+	text, err := st.ReadFile(old)
+	if err == nil {
+		err = st.AppendLine(inbox+startMD, strings.TrimSuffix(string(text), "\n"))
+	}
+	if err == nil {
+		err = startRemove(st, old)
+	}
+	if err != nil {
+		r.warnNotes(path, old, "the next swarm.sh conduct hands them over", errors.Join(cause, err))
+		return
+	}
+	r.warnNotes(path, inbox+startMD, reads, cause)
+}
+
+// warnNotes says on stderr that the notes in path did not reach the lead, why, that they are in at, and who
+// takes them next.
+func (r *startRun) warnNotes(path, at, next string, cause error) {
+	_, _ = io.WriteString(r.d.Err, "warning: the notes in "+path+" could not be handed to the lead ("+
+		strings.ReplaceAll(cause.Error(), "\n", "; ")+"), so they are in "+at+" and "+next+"\n")
+}
+
+// handOver gives the lead the notes in file, which were in the inbox file path, for why, as one file
+// (notes.ToLead), and says so on stdout. A file that is not there, or holds only blanks, has none.
+func (r *startRun) handOver(file, path, why string) error {
+	text, err := r.d.FM.Store.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && strings.TrimSpace(string(text)) == "" {
 		return nil
 	}

@@ -90,12 +90,9 @@ func (p *doctorNotifyProject) words(t *testing.T, text string) string {
 }
 
 // doctorNotifyLine is doctor's line on the notification, "" when it printed none.
-func doctorNotifyLine(r result) string { return doctorLineOf(r, "notification") }
-
-// doctorLineOf is doctor's line on the check name, "" when it printed none.
-func doctorLineOf(r result, name string) string {
+func doctorNotifyLine(r result) string {
 	for line := range strings.Lines(r.stdout) {
-		if strings.Contains(line, ": "+name+": ") {
+		if strings.Contains(line, ": notification: ") {
 			return strings.TrimSuffix(line, "\n")
 		}
 	}

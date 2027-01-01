@@ -76,7 +76,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | `<slug> was not started: the gh login has expired or is missing` (or `the Claude login`) | run the exit it names, `gh auth login` or `/login`. Each conductor tries its story again every 5 minutes, so its builds then go on by themselves. If you started the story by hand, start it again |
 | an agent says "Not logged in · run /login" on Bedrock or Foundry | close the pane and start a fresh session: `/login` does nothing there, and a resume keeps the dead token |
 | `swarm.sh review` refuses with "also has <url>" after a repo move | run `swarm.sh review <slug>` again with both PR URLs |
-| "API rate limit exceeded" (HTTP 403) | wait for the reset `gh api rate_limit` names; with REST spent, create the PR through the GraphQL budget |
+| "API rate limit exceeded" (HTTP 403) | nothing for a read `gh_api` covers: it goes by GitHub's other budget. For any other call, wait for the reset and run it again; `gh api rate_limit` can show GraphQL with room while GitHub refuses it. With REST alone spent, create a PR with `gh pr create`, which spends GraphQL |
 | the wrong session leads (`superseded: another lead took over at <time>` in the one you want) | type `! swarm.sh lead --take-back` in the session you want to lead, then start `/loop /swarm-dev:swarm` there again |
 | "Your computer went to sleep mid-response" on an agent | nothing: `wait --lead` resumes it once per stop |
 | "API Error: Can't reach the API server (ENOTFOUND)" or another network error on an agent | nothing: once the network answers, `wait --lead` resumes it once per stop |
@@ -206,6 +206,7 @@ The job's runs keep one more file, `~/.swarm/outside-check/ran`, with when the l
 To take it all out, run `swarm.sh outside-check --remove` from a swarm project.
 It unloads the job, then deletes those files and the `outside-check` folder.
 It works with any of them missing, and says so when nothing was installed.
+`SWARM_NOTIFY=off` in your shell does not reach the job, so `--remove` is what turns the outside check off.
 Do this before you uninstall the plugin: the command goes with the plugin, and the job would stay.
 
 When one of them stops, it prints one line that says why and exits 1:
@@ -338,7 +339,7 @@ It prints one line per check, in this order:
     The version is the one the job would run now, since the job looks it up on each run.
   - It is `not confirmed:` when that run is more than 15 minutes ago, since the machine may have slept, and when no run has ended yet.
     Run doctor again in 5 minutes.
-  - It is `not confirmed:` too when the last run could check no project, or when no project is listed.
+  - It is `not confirmed:` too when the last run was cut or could check no project, or when no project is listed.
   - When the scheduler or a file could not be read, it is `not confirmed: outside check: could not be read: <why>`.
   - It is `missing:`, with what to run, when the scheduler has not loaded the job, or when the job's file, its program or the installed version it runs is gone.
   - The line then says when the check does not run: while the machine sleeps, and on Linux after you log out, unless you ran `loginctl enable-linger`.

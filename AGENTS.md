@@ -148,6 +148,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. `swarm.sh optimise` suggests it from the repo's clash waits. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 - `watch_poll`: how many seconds `swarm.sh watch` waits between polls. A longer wait costs GitHub fewer points an hour, which a board with many conductors needs to stay inside its limit, and a change reaches a conductor later. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `gh_api`: which of GitHub's two hourly budgets a read spends. `auto`, the default, takes the one with more room, so reads go on after something else on your login has spent GraphQL's. `graphql` and `rest` each prefer one budget, and a REST poll costs more calls than a GraphQL one. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ### Cost
 
@@ -245,7 +246,10 @@ If you see this, do that. Each entry is as the code stands at the base of this P
 
 - **"Not logged in · run /login" on an agent, on Bedrock or Foundry:** close the pane and start a fresh session. `/login` does nothing there, and a resume keeps the dead token. The `bedrock-login-exit` story changes `wait --lead`'s exit line to say so.
 - **`swarm.sh review` refuses with "also has https://github.com/<old-owner>/<repo>/pull/<n>" after a repo move:** pass both URLs to `swarm.sh review <slug>`.
-- **"API rate limit exceeded" (HTTP 403):** wait for the reset time `gh api rate_limit` names. If REST is spent, use the GraphQL budget for a PR create. The `gh-limit-backoff` and `gh-graphql-polls` stories slow and move the polls.
+- **"API rate limit exceeded" (HTTP 403):** do nothing for a read that `gh_api` covers, as it goes by GitHub's other budget while that has room.
+  For any other call, wait for the reset and run it again.
+  `gh api rate_limit` names REST's reset, but it can show room in GraphQL while GitHub refuses every GraphQL call.
+  If REST alone is spent, create a PR with `gh pr create`, which spends GraphQL.
 - **A `merge`, `review`, `_pr-ready` or `_review-threads` run ends with "rate limited: GitHub's GraphQL budget resets at <time>":** run `swarm.sh wait-github` in the background, then the same command again.
 - **"Your computer went to sleep mid-response":** resume the agent with `swarm.sh tell <agent> resume <file>`. The `sleep-resume` story makes `wait --lead` do it.
 - **`swarm.sh merge` refuses with "the read failed on the network after 3 tries":** run `swarm.sh merge <url>` again. Merge already retried the read 3 times and never calls the head red on a network failure.
@@ -459,6 +463,8 @@ The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`
 So each of those entries checks `SWARM_FORBID_PROJECT` itself and writes no line to that project; `TestMovedHooksForbid` in `cmd/swarm/moved_hooks_forbid_test.go` holds it.
 `TestMain` also sets `SWARM_NOTIFY=off` (`desktopOff`), which hides every desktop notification, so no test puts one on the user's screen; `TestDesktopOff` in `cmd/swarm/desktop_off_test.go` holds it.
 A test that builds its child's environment from nothing passes `SWARM_NOTIFY=off` too.
+No test reaches the real `launchctl` or `systemctl`, whatever its environment: in a test binary, `jobTestHold` (`internal/adapter/desktop/job.go`) lets a job's call start only a stub in the temp folder.
+It does not hold a binary that a test builds, so only tests in `cmd/swarm` may run `outside-check`; `internal/adapter/desktop/job_hold_test.go` holds both.
 A test that sets `SWARMDEV_REPORT_BUDGET=off` lets `flow`, `outcomes`, `dataset`, `optimise` and `retro` skip their budget read. No agent gets that variable, and `TestLaunchTextReadBack` in `internal/agentenv/launch_test.go` holds it.
 
 No file in `bin/` or `hooks/` calls python, awk, sed, perl, curl or grep, the programs the Go port removed from what a user runs.

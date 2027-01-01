@@ -118,10 +118,13 @@ func (d Desktop) Notify(title, text string) error {
 // Hidden gives the first reason that holds: SWARM_NOTIFY=off, a variable of hiddenBy, no program on
 // PATH, and no desktop session of this user's.
 func (d Desktop) Hidden() string {
-	if why := d.desktopOff(); why != "" {
-		return why
+	getenv := d.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
 	}
-	getenv := d.desktopGetenv()
+	if getenv(offVar) == offValue {
+		return offVar + " is " + offValue
+	}
 	for _, v := range hiddenBy {
 		if getenv(v.name) != "" {
 			return v.why + " (" + v.name + " is set)"
@@ -137,22 +140,6 @@ func (d Desktop) Hidden() string {
 		return "there is no desktop session (neither DISPLAY nor WAYLAND_DISPLAY is set)"
 	}
 	return ""
-}
-
-// desktopOff is why nothing may be started at all, SWARM_NOTIFY=off, or "" when it is not set so.
-func (d Desktop) desktopOff() string {
-	if d.desktopGetenv()(offVar) == offValue {
-		return offVar + " is " + offValue
-	}
-	return ""
-}
-
-// desktopGetenv is d.Getenv, or os.Getenv where that is nil.
-func (d Desktop) desktopGetenv() func(string) string {
-	if d.Getenv == nil {
-		return os.Getenv
-	}
-	return d.Getenv
 }
 
 // consoleHidden is why this user has no desktop session on a Mac, or "" when they have one. launchctl

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
 // waitsReadyTestGh logs its call, a line each, and answers from files under the root: threads.<n>[.<cursor>]
@@ -163,6 +164,27 @@ func TestWaitsReadyEnded(t *testing.T) {
 	f.write("proj/.swarm/events.tsv", reviewed(90, 49)+reviewed(9, 3))
 	waitsReadyTestWant(f, strings.Replace(waitsReadyTestRow("two", 9, ""), "age not known", "waiting 3 h", 1),
 		strings.Replace(waitsReadyTestRow("two", 90, "open review thread by alice: b.go:3: Why?"), "age not known", "waiting 2 d", 1))
+}
+
+// A refused merge of two PRs, whose reason quotes the second's URL, keeps its words and its whole reason in each
+// PR's row, as status prints them. If the cut ran to the last place that URL stands, this goes red.
+func TestWaitsReadyRefusedTwo(t *testing.T) {
+	t.Parallel()
+	f := waitsReadyTestFix(t)
+	waitsReadyTestStory(f, "two", 7, 8)
+	why := "denied: swarm.sh merge " + waitsReadyTestURL(8) + " was not asked for"
+	f.write("proj/.swarm/reviews/two.stop.md", next.WaitRefusedLine+" "+why+"\n")
+	at := clock.Real().Add(-2 * time.Hour)
+	if err := os.Chtimes(f.proj+"/.swarm/reviews/two.stop.md", at, at); err != nil {
+		t.Fatal(err)
+	}
+	row := func(prs string) string {
+		return "  refused merge: two " + prs + ", Claude Code refused the swarm's merge, so it waits for your yes (" + why + "), waiting 2 h"
+	}
+	waitsReadyTestWant(f, row(waitsReadyTestURL(7))+", ready: 1111111\n", row(waitsReadyTestURL(8))+", ready: 1111111\n")
+	if code, out := f.run("status"); code != 0 || !strings.Contains(out, row(waitsReadyTestURL(7)+" "+waitsReadyTestURL(8))+waitsReady+"\n") {
+		t.Errorf("status exited %d and printed\n%s\nwant 0 and the same row, with both PRs", code, out)
+	}
 }
 
 // Ten PRs cost the reads docs/reference-building.md states, in the same rows in board order on each run. If a

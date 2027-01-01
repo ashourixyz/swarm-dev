@@ -670,13 +670,13 @@ A missing file, one that cannot be read, and one whose reset time has passed mea
 With `--timeout`, a longer pause is cut to end two seconds before the deadline, as its queued back-off is, so it still reads once more there.
 `wait --lead` never sleeps past its timeout.
 Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
-`watch` and `wait-pr` poll by GraphQL unless `gh_api` says otherwise ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
+`watch` and `wait-pr` start on GraphQL and change to REST as `gh_api` says ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
 `merge`'s read of its head's checks writes that line too ([§ Merging](reference-merging.md#merging)).
 Each writer keeps the other's line.
 After a poll that read by GraphQL, the pause goes by GraphQL's line, with the same thresholds, so a spent REST budget does not slow it.
 Under 2% of GraphQL's limit, the next polls read by REST, and REST's line sets their pauses.
 With `gh_api = rest`, polls read by REST, and by GraphQL while REST is under 2% of its limit.
-With `gh_api = auto`, they read by the budget with more room ([reference-models.md § Settings](reference-models.md#settings)).
+With `gh_api = auto`, the default, they read by the budget with more room ([reference-models.md § Settings](reference-models.md#settings)).
 Under `rest` and `auto` the pause goes by the budget the next poll spends, so neither sleeps until REST's reset while GraphQL has room.
 When GitHub refuses one of `wait-pr`'s REST reads for a spent budget, its next poll comes after the retry pause and reads by GraphQL, if GraphQL has room.
 A poll that read by both, such as a watch over repos read each way, takes the slower of the two pauses.

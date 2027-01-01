@@ -120,7 +120,8 @@ func waitsReadyKey(r waitsRow) string {
 }
 
 // waitsReadySplit is rows with each row of several PRs made a row for each, which names that PR alone and
-// counts from that PR's own time, when it has one apart from the row's.
+// counts from that PR's own time, when it has one apart from the row's. The PR's URL
+// replaces only the list of URLs after the item's name, since a refused merge's reason can quote one again.
 func waitsReadySplit(rows []waitsRow) []waitsRow {
 	var out []waitsRow
 	for _, r := range rows {
@@ -128,11 +129,13 @@ func waitsReadySplit(rows []waitsRow) []waitsRow {
 			out = append(out, r)
 			continue
 		}
-		last := r.URLs[len(r.URLs)-1]
-		from, to := strings.Index(r.Text, r.URLs[0]), strings.LastIndex(r.Text, last)+len(last)
+		before, after, _ := strings.Cut(r.Text, r.URLs[0])
+		for _, u := range r.URLs[1:] {
+			_, after, _ = strings.Cut(after, u)
+		}
 		for _, u := range r.URLs {
 			one := r
-			one.Text, one.URLs = r.Text[:from]+u+r.Text[to:], []string{u}
+			one.Text, one.URLs = before+u+after, []string{u}
 			if at, ok := r.Sinces[u]; ok {
 				one.Since = at
 			}
