@@ -124,6 +124,8 @@ The stall rule skips those lines, because none is a sign of life.
   Every line adds `version=`, the plugin's version from its `.claude-plugin/plugin.json`.
   A field the guard cannot read is left out, and a failed read or write never changes its verdict.
   Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
+- `outside-check`: `swarm.sh outside-check` writes one line for each run, target `--install` or `--remove`, outcome `ok` or why it stopped ([The outside check](running.md#the-outside-check)).
+  The line of an `--install` that read the user's yes ends in `asked=<the user's words, query-escaped>`, whether or not the job then went in.
 - `pane-closed`: A `pane-closed` line records a pane `swarm.sh` closed.
   It is not a command of its own.
   Its target is the agent name the pane was closed under, or `-` when its tab record names none, and its outcome is `ok`.
@@ -213,7 +215,7 @@ The stall rule skips those lines, because none is a sign of life.
 
 The log is local to the machine and append-only, holds names and paths but never a brief's or a message's contents, and a write that fails never fails the command.
 The outcome field is the one place free text gets in: the reason given to a `reset` or `drop`, the answer given to `dialog`, the PR URLs a `review` names (`ok (<PR URLs>)`), and the first line of a failed command's error.
-`merge --asked-file` is the one exception to both: its `asked=` field holds the words the user typed, query-escaped.
+An `asked=` field is the one exception to both: it holds the words the user typed, query-escaped. The list below names each command that passes one.
 
 The outcome field can end in a tail of `key=value` fields, for example
 `ok (round 2) ~~ round=2 verdict=pass`. The separator is ` ~~ ` (a space, two tildes, a space),
@@ -230,6 +232,7 @@ Callers can pass fields of their own, which come before `version=`:
 - `intervene` passes `cause=`.
 - `merge` passes `hold=` on its held lines.
 - `merge` passes `asked=` on every `merge` line of a `--asked-file` run, after any `hold=`.
+- `outside-check` passes `asked=` on the line of an `--install` that read the user's yes.
 - `pane-closed` passes `pane=`, `slug=` and `role=`.
 - `pr-opened` passes `url=`.
 - The reap lines above pass `slug=` and `role=`.
@@ -265,11 +268,13 @@ Each row is tab-separated: its name, then the time it was written (UTC).
 - `failed`: the last notification that could not be shown. None is tried for 5 minutes after it.
 - `group`: the last notification that held an item of the kinds that are grouped.
 - `held`: an item held back because its check says it does not wait on the user yet. It is asked about again after 5 minutes.
+- `lead-gone:<session>:<pid>`: the lead of this session was found gone, and when. The next check that still finds it gone notifies the user. One that finds it alive drops the row. `internal/outsidecheck` writes it, and no command calls that package yet.
 - `sent`: an item that was in a notification.
 - `test`: the last test notification, for `swarm.sh doctor`.
 - `yes`: when the user said they saw the test.
 
-A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question began.
+A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question or the lead's stop began.
+For the lead's stop, the slug is its session and the link its pid.
 It holds no other text of the item.
 An item that leaves the list loses its row, so one that comes back notifies again.
 Two senders take turns through `.swarm/notified.lock`.

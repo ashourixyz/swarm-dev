@@ -73,6 +73,10 @@ type AgentRunner interface {
 	// ends, so the caller's deadline bounds it. The error is for a claude that could not start, that
 	// failed, or that ctx cut short.
 	ClaudeAgents(ctx context.Context) ([]byte, error)
+	// ClaudeLogin runs claude auth status --json from PATH with env as its whole environment, and gives
+	// its stdout, stderr and exit apart. Its output names the user's account, so a caller prints and keeps
+	// none of it. Its Err wraps context.DeadlineExceeded when bound cut it short.
+	ClaudeLogin(env []string, bound time.Duration) HerdrCall
 }
 
 // EventStream is one connection to herdr's socket, which reads and writes one line at a time.
