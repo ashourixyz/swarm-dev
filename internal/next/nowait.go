@@ -77,7 +77,7 @@ type NoWaitDeps struct {
 	// Now is the time, from internal/clock.
 	Now time.Time
 	// Command is the ps command line of the live process pid (ps -p <pid> -o command=), read under a
-	// bound. NoWait calls it only for a pid the store finds alive.
+	// bound. NoWaitRunning calls it only for a pid the store finds alive.
 	Command func(pid int) (string, error)
 }
 
@@ -87,39 +87,52 @@ type NoWaitDeps struct {
 // read that fails (seen's stat, events.tsv, the pid file, ps) gives none and the error, which the
 // caller says once on stderr. events.tsv is read from its end back only as far as the window.
 func NoWait(d NoWaitDeps) (string, error) {
-	info, err := d.Store.Stat(d.SeenFile)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("no-wait: reading %s: %w", d.SeenFile, err)
-	}
 	window := time.Duration(NoWaitMinutes) * time.Minute
-	cutoff := d.Now.Add(-window)
-	quiet := info.ModTime()
-	if d.Pane != "" {
-		event, err := noWaitPaneEvent(d.Store, d.EventsFile, d.Pane, cutoff)
-		if err != nil {
-			return "", fmt.Errorf("no-wait: reading %s: %w", d.EventsFile, err)
-		}
-		if event.After(quiet) {
-			quiet = event
-		}
+	seen, since, err := NoWaitSince(d, d.Now.Add(-window))
+	if err != nil || seen.IsZero() || d.Now.Sub(since) < window {
+		return "", err
 	}
-	if d.Now.Sub(quiet) < window {
-		return "", nil
-	}
-	running, err := noWaitRunning(d)
+	running, err := NoWaitRunning(d)
 	if err != nil || running {
 		return "", err
 	}
-	age := int(d.Now.Sub(info.ModTime()) / time.Minute)
+	age := int(d.Now.Sub(seen) / time.Minute)
 	return noWaitHead + strconv.Itoa(age) + noWaitTail, nil
 }
 
-// noWaitRunning reports whether the pid file names a live wait --lead: a whole number the store finds
+// NoWaitSince gives since when the lead has been quiet: seen's mtime, the watch's last poll, or the
+// newest event from d.Pane when that is newer. seen is that mtime. Both are the zero time with no seen
+// file. Events before from are not read, so one of those may be missing from since: NoWait reads back
+// only as far as its window, and a caller that keeps since from run to run gives the zero time, which
+// reads back to the last poll. With no Pane, since is seen.
+func NoWaitSince(d NoWaitDeps, from time.Time) (seen, since time.Time, err error) {
+	info, err := d.Store.Stat(d.SeenFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, time.Time{}, fmt.Errorf("no-wait: reading %s: %w", d.SeenFile, err)
+	}
+	seen = info.ModTime()
+	if d.Pane == "" {
+		return seen, seen, nil
+	}
+	if from.Before(seen) {
+		from = seen
+	}
+	event, err := noWaitPaneEvent(d.Store, d.EventsFile, d.Pane, from)
+	if err != nil {
+		return time.Time{}, time.Time{}, fmt.Errorf("no-wait: reading %s: %w", d.EventsFile, err)
+	}
+	if event.After(seen) {
+		return seen, event, nil
+	}
+	return seen, seen, nil
+}
+
+// NoWaitRunning reports whether the pid file names a live wait --lead: a whole number the store finds
 // alive, whose ps command line holds NoWaitCommand. A missing file or one that holds no pid is none.
-func noWaitRunning(d NoWaitDeps) (bool, error) {
+func NoWaitRunning(d NoWaitDeps) (bool, error) {
 	b, err := d.Store.ReadFile(d.PidFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil

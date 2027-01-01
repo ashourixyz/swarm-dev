@@ -2,8 +2,7 @@ package main
 
 // waits_ready.go is swarm.sh waits' check of each PR on its list: swarm.sh ready's own reads and answer
 // (readyReads, review.ReadyAnswer), a few PRs at once, every read ended at the run's one deadline. status
-// prints the same rows with no check (waitsReady), since it runs too often to spend the reads. wait --lead's
-// notification (lead_notify.go) checks the PRs it is about to send through waitsReadyAnswers.
+// prints the same rows with no check (waitsReady), since it runs too often to spend the reads.
 
 import (
 	"bytes"
@@ -11,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 
@@ -31,8 +29,7 @@ const (
 	waitsReadyNo   = "  not ready: "
 	// waitsReadyUnread starts the reason a PR could not be asked about, as review.ReadyAnswer words one.
 	waitsReadyUnread = "not checked: "
-	waitsReadySep    = "; " // between two reasons, as review.ReadyAnswer joins them
-	waitsReadyShort  = 7    // the length of a SHA in a row
+	waitsReadyShort  = 7 // the length of a SHA in a row
 	// The states of a PR that waits on nobody, as gh gives them.
 	waitsReadyMerged = "MERGED"
 	waitsReadyClosed = "CLOSED"
@@ -46,33 +43,17 @@ type waitsReadyAnswer struct {
 	url  string // the PR asked about: a branch's, once found
 	sha  string // the head it is ready on, "" for a PR that is not ready
 	whys string // why it is not ready
-	// unread says every reason in whys is a read that failed or was cut, so the PR may be ready.
-	unread bool
-	gone   bool   // it is merged or closed
-	cut    bool   // the deadline passed before it had its whole answer
-	said   string // what ready's reads said on stderr
+	gone bool   // it is merged or closed
+	cut  bool   // the deadline passed before it had its whole answer
+	said string // what ready's reads said on stderr
 }
 
 // waitsReadyRows is rows with each PR checked, a row for each: one that is ready ends `ready: <sha7>`, any
 // other starts `not ready:` and ends with swarm.sh ready's reasons, and one that is merged or closed is left
-// out. A row of several PRs is split.
+// out. A row of several PRs is split, and a PR two rows name is read once. What the reads say on stderr is
+// said once.
 func waitsReadyRows(s *statusWire, rows []waitsRow) []waitsRow {
 	rows = waitsReadySplit(rows)
-	answers := waitsReadyAnswers(s, rows)
-	var out []waitsRow
-	for _, r := range rows {
-		if !r.PR {
-			out = append(out, r)
-		} else if a := answers[waitsReadyKey(r)]; !a.gone {
-			out = append(out, a.row(r))
-		}
-	}
-	return out
-}
-
-// waitsReadyAnswers is the answer for the PR of each row of one, by waitsReadyKey: each PR is read once. Every
-// read ends at the run's deadline, and what the reads say on stderr is said once.
-func waitsReadyAnswers(s *statusWire, rows []waitsRow) map[string]*waitsReadyAnswer {
 	left, _ := s.w.window.Left(clock.Real()) // none left ends ctx at once, so no read starts
 	ctx, cancel := context.WithTimeout(s.c.readCtx(), left)
 	defer cancel()
@@ -108,7 +89,15 @@ func waitsReadyAnswers(s *statusWire, rows []waitsRow) map[string]*waitsReadyAns
 			}
 		}
 	}
-	return answers
+	var out []waitsRow
+	for _, r := range rows {
+		if !r.PR {
+			out = append(out, r)
+		} else if a := answers[waitsReadyKey(r)]; !a.gone {
+			out = append(out, a.row(r))
+		}
+	}
+	return out
 }
 
 // waitsReadyKey is what names r's PR: its URL, else its branch, "" for a row that has neither.
@@ -168,30 +157,30 @@ func (k waitsReadyCheck) answer(r waitsRow) (a waitsReadyAnswer) {
 	if len(r.URLs) > 0 {
 		a.url = r.URLs[0]
 	} else if url, err := k.find(r.Branch); err != nil {
-		a.whys, a.unread = waitsReadyUnread+statusWaitsLine(err), true
+		a.whys = waitsReadyUnread + statusWaitsLine(err)
 		return a
 	} else {
 		a.url = url
 	}
 	if !reviewThreadsURL(a.url) {
-		a.whys, a.unread = waitsReadyUnread+a.url+" is no GitHub PR URL", true
+		a.whys = waitsReadyUnread + a.url + " is no GitHub PR URL"
 		return a
 	}
 	var said bytes.Buffer
 	c := *k.c
 	c.stdout, c.stderr, c.ctx = &said, &said, k.end
 	var head waitpr.HeadRead
-	_, whys := review.ReadyWhys(k.reads(&c, a.url, &head), a.url)
+	line, ok := review.ReadyAnswer(k.reads(&c, a.url, &head), a.url)
 	a.said = said.String()
 	state := head.Fields.State
 	switch {
 	case head.OK && (state == waitsReadyMerged || state == waitsReadyClosed):
 		a.gone = true
-	case len(whys) == 0:
+	case ok:
 		a.sha = head.Fields.Oid[:waitsReadyShort]
-	default:
-		a.whys = strings.Join(whys, waitsReadySep)
-		a.unread = !slices.ContainsFunc(whys, func(why string) bool { return !review.ReadyWhyUnread(why) })
+	default: // `not ready: <url> <sha7> (<why>; <why>)`
+		_, whys, _ := strings.Cut(line, " (")
+		a.whys = strings.TrimSuffix(whys, ")")
 	}
 	return a
 }
