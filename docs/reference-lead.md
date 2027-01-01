@@ -297,6 +297,27 @@ The reads have 20 seconds in all, or what is left of the run's timeout when that
 So a poll that sends one can end up to 25 seconds later, and a signal ends both at once.
 A notification that fails changes no line and no exit code: it prints one `warning: wait --lead: ...` line on stderr, and no other is tried for 5 minutes.
 
+**The outside check's reads.**
+`swarm.sh _outside-check` is one run of the check outside any session, over one project ([running.md § What the outside check sends](running.md#what-the-outside-check-sends) says what it sends and when).
+It sends through the same step as a poll and keeps its records in the same file, so what one has sent the other does not send again.
+What it reads depends on whether a `wait --lead` runs:
+
+- With one running and the lead's session alive, it reads the lead file, `ps` and the time of the last poll. It starts no herdr, git or `gh`.
+- With one running and the lead's session gone, it also makes the list, to tell whether anything waits. It asks GitHub nothing.
+- With none running, it makes the list and checks each new PR on GitHub.
+
+With none running, each new PR costs 3 GraphQL calls once, and each one that is not ready up to 3 in each run: 36 an hour, and 360 with 10 such PRs.
+Each check of a PR on a green head adds 3 REST calls, and the first on a merge commit 1 for the list of its workflow files and 1 for each file.
+Each more page of review threads adds 1 GraphQL call to a check, and a row that has only a branch 1 `gh pr view`.
+A run with nothing new asks GitHub nothing.
+These numbers are for a run every 5 minutes, as `TestOutsideReads` in `cmd/swarm/outside_check_test.go` measures them. They are no limit.
+The expired logins come from herdr and `claude agents`, as in `swarm.sh waits`, and the questions from `.swarm/lead/stuck`, for each agent herdr still shows stopped.
+What could not be read keeps its records, so it is not sent again once it can be.
+The reads have 30 seconds in all.
+A run that goes well prints nothing and exits 0.
+When the lead could not be read, the reads were cut or the notification failed, it says why in one line on stderr and exits 1. What it could read is sent all the same.
+A question's record that could not be read is a warning on stderr alone.
+
 A review item's line is `merge: <slug> <PR URL>...`. The PRs of an item that `swarm.sh merge` held
 because they change a protected path go on a line of their own, without the item's other PRs, with
 their paths and the exit: `merge: <slug> <PR URL>... (held: changes <path>[, <path>]...; exit: the user
