@@ -58,15 +58,16 @@ func TestGhAPIRestReadsByREST(t *testing.T) {
 	})
 }
 
-// wait-pr under gh_api = rest with REST spent polls by GraphQL, says so once over three polls, and pauses
-// its own poll between them, not until REST's reset in 2100.
+// wait-pr under gh_api = rest with REST spent polls by GraphQL, says so once over three polls and once more as
+// it ends (mainNotice), and pauses its own poll between them, not until REST's reset in 2100.
 func TestGhAPIRestSpentPollsByGraphQL(t *testing.T) {
 	t.Parallel()
 	f := ghAPITestLoop(t, "50 5000 4102444800\n", nil)
 	code, out, errs := f.run(t, []string{"SWARM_MERGE_POLL=7", "SWARM_WAIT_PR_RETRY=1"}, "wait-pr", movedWaitPrURL)
-	const said = "swarm: wait-pr: GitHub's REST budget is nearly spent (50 of 5000 calls left), so polls read by GraphQL until it resets at 2100-01-01T00:00:00Z\n"
+	const said = "swarm: wait-pr: GitHub's REST budget is nearly spent (50 of 5000 calls left), so polls read by GraphQL until it resets at 2100-01-01T00:00:00Z\n" +
+		"GitHub's REST budget is spent until 2100-01-01T00:00:00Z, so reads go by GraphQL until then\n"
 	if code != 0 || errs != said {
-		t.Errorf("exit %d, stdout %q, stderr %q; want 0 and %q once", code, out, errs, said)
+		t.Errorf("exit %d, stdout %q, stderr %q; want 0 and %q, each line once", code, out, errs, said)
 	}
 	f.movedWaitPrReads(t, map[string]int{"graphql": 3, "checks1": 0})
 	if got := f.read("sleeps"); got != "7\n7\n" {

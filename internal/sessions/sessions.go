@@ -240,12 +240,19 @@ func IsPrompt(d pyjson.Object) (bool, error) {
 // False for a sid of "", no log, or a log that cannot be read. Its error is IsPrompt's, or
 // pyjson.ErrTooDeep's for a line nested past pyjson's limit, where panes.py raises too.
 func (s Sessions) LoginExpired(sid string) (bool, error) {
+	_, expired, err := s.LoginExpiredAt(sid)
+	return expired, err
+}
+
+// LoginExpiredAt is LoginExpired with the time of the entry that failed, its timestamp: the zero time
+// for an entry with none that reads as RFC 3339, and when LoginExpired is false.
+func (s Sessions) LoginExpiredAt(sid string) (time.Time, bool, error) {
 	if sid == "" {
-		return false, nil
+		return time.Time{}, false, nil
 	}
 	lines, ok := s.firstLog(pyJoin(s.Projects, "*", sid+liveSuffix))
 	if !ok {
-		return false, nil
+		return time.Time{}, false, nil
 	}
 	var last pyjson.Object
 	for _, l := range lines {
@@ -254,7 +261,7 @@ func (s Sessions) LoginExpired(sid string) (bool, error) {
 		}
 		d, err := entry(l)
 		if err != nil {
-			return false, err
+			return time.Time{}, false, err
 		}
 		if d == nil || truthy(get(d, "isSidechain")) {
 			continue
@@ -265,14 +272,22 @@ func (s Sessions) LoginExpired(sid string) (bool, error) {
 		case isText(typ, "user"):
 			p, err := IsPrompt(d)
 			if err != nil {
-				return false, err
+				return time.Time{}, false, err
 			}
 			if p {
 				last = d
 			}
 		}
 	}
-	return last != nil && isText(get(last, "type"), "assistant") && isText(get(last, "error"), "authentication_failed"), nil
+	if last == nil || !isText(get(last, "type"), "assistant") || !isText(get(last, "error"), "authentication_failed") {
+		return time.Time{}, false, nil
+	}
+	stamp, _ := get(last, "timestamp").(string)
+	at, err := time.Parse(time.RFC3339, stamp)
+	if err != nil {
+		at = time.Time{} // an entry with no time it can give still failed
+	}
+	return at, true, nil
 }
 
 // entry is line's JSON object, nil for a line that is no JSON or holds no object, or the error for

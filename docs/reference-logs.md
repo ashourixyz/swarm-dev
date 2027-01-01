@@ -182,7 +182,8 @@ The stall rule skips those lines, because none is a sign of life.
   The stall rule skips `tell:nudge`, since it is a nudge too, and any tell that ended other than `ok`, since it never reached the builder.
   It also skips `tell:note`: a note the lead leaves a conductor says nothing about whether the conductor is working.
   A tell refused because of the state it read has `state=` in its outcome's tail.
-  The value is `none` when no agent this project started holds the name, or one of `gone`, `unknown`, `herdr:unknown`, `waiting:<what>` (what the agent waits on, with its spaces made `_`) and `herdr:blocked`.
+  The value is `none` when no agent this project started holds the name, or `gone` when its Claude session has ended.
+  Older lines also have `unknown`, `herdr:unknown`, `waiting:<what>` (what the agent waits on, with its spaces made `_`) and `herdr:blocked`: a tell that reads one of those is now queued, and its `queued:` line names the state.
   Any other status herdr gives is logged as `herdr:<status>`, the status a `could not reach` refusal names.
   A tell refused before it read a state (a bad kind, a missing file, herdr could not list its agents) or on its queue's lock has no `state=`.
   Neither has a tell that was sent, queued or replaced.

@@ -291,6 +291,7 @@ Repeat until a step below says stop:
      `next` names the running conductor first and would not get to it. For a
      `merge: <slug> <PR URL>` line, tell the user the PR waits on their merge.
      For an `unread: <slug> <PR URL>... (...)` line, run its exit: check `gh auth status` and that gh can see the repo, and tell the user if either fails. The item's `merge:` line follows once a heads pass reads it.
+     A `not checked: <n> PRs' review threads, until GitHub's GraphQL budget resets at <time>` line on its stderr needs nothing from you: those PRs' lines come after the reset.
      One held for an open review-bot thread (`(held: open review-bot thread: ...)`) is not theirs yet: nudge the story's builder with its line, as its exit says. A
      `kept: <slug> <PR URL>... (not reviewed)` line is a story whose builder was closed while its
      PRs were still open. It is in review, but its PRs are not offered to merge until
@@ -440,7 +441,7 @@ Repeat until a step below says stop:
      A `prompt: <agent> (prompt) waiting <N> min, exit: <exit>` line is the same prompt, still unanswered after N minutes: tell the user again, with the wait.
      For `(login)`, tell the user to run `/login`,
      then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`.
-     On Bedrock the exit is different, because `/login` renews nothing there and a resume keeps the
+     On Bedrock or Foundry the exit is different, because `/login` renews nothing there and a resume keeps the
      dead token. Run that exit. For a ready story's builder it closes the pane, then restarts or
      holds the story. A builder whose story is not ready goes to the user, since no command starts a
      fresh one. Start any other agent again by the restart rule under "More rules for the lead". For

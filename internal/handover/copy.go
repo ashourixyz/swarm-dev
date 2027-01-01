@@ -68,9 +68,10 @@ func at(name *regexp.Regexp, folder ...string) KeepEntry {
 // Keep is KEEP: each record swarm.sh writes under .swarm/, the files copy_tree copies from it. The
 // comment on each entry names what writes it. Left out, with no entry: what a write leaves for a
 // moment (*.tmp, *.new, *.drop, mktemp's .XXXXXX, a .$$ suffix); the work of a process on this machine
-// (tells/<agent>.<kind>.{sending,claimed,direct}.*, .tries, .listfail and <agent>.later;
+// (tells/<agent>.<kind>.{sending,claimed,direct}.*, .tries, .listfail, .stuck and <agent>.later;
 // inbox/<conductor>.later; main-waits/, whose records name a merge wait's pid; lead/reads/,
 // this poll's reads of this machine's panes); gh-graphql-spent, a wait of an hour at most; zdotdir/, each agent's shell files, made again at its start; first-green/, whose markers are empty folders.
+// gh-switched, the resets this machine's commands last named for a spent GitHub budget, is left out too.
 var Keep = keep()
 
 func keep() []KeepEntry {

@@ -4,6 +4,7 @@ package main
 // form (a merge, a draft's mark, the review threads, the merge queue), and a wait inside a command would
 // miss a push, a release freeze or a new lead. So merge, _review-threads, _pr-ready and review end at once
 // with a last line that says when to run them again, and `swarm.sh wait-github` is the wait between.
+// wait --lead's reads of review threads note a refusal the same way, and go on (lead_heads.go).
 
 import (
 	"context"
@@ -92,6 +93,13 @@ func (n *waitGithubNote) see(ctx context.Context, host iface.CodeHost, args []st
 		n.asked = max(n.until, n.mark.Find(ctx, host))
 		n.until = n.asked
 	}
+}
+
+// reset is the time the mark stood at after the last refusal, 0 for none.
+func (n *waitGithubNote) reset() int64 {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.until
 }
 
 // waitGithubNoted is a gh whose refusals its command's note sees as they come.

@@ -67,7 +67,7 @@ type Deps struct {
 	ReadsDir  string // LEAD_READS, else LEAD_DIR/reads: resend_pass's reads this poll, and this poll's own
 	AgentsOK  bool   // LEAD_AGENTS_OK: the poll read herdr's agent list
 	Upgrading bool   // an upgrade holds UPGRADE_PID: its restarts would read as stops
-	Bedrock   bool   // bedrock_on: CLAUDE_CODE_USE_BEDROCK is 1 or true
+	Token     string // the provider whose token the agents run on, Bedrock or Foundry; "" for a login /login renews
 	Backlog   string // conductor_name backlog
 	Now       int64  // the poll's time, epoch seconds
 	// QuestionMinutes is question_minutes: a prompt waiting this long names its wait, in whole periods.
@@ -220,10 +220,10 @@ func (r *promptRun) judge(s promptState) {
 		s.kind, foot = k, true
 	}
 	// A prompt over the manual-mode footer: manual for a ready story's builder, whose restart clears
-	// both; for any other agent a prompt the user answers, turning manual mode off too. A login on
-	// Bedrock needs the slug too: its exit restarts a ready story's builder.
+	// both; for any other agent a prompt the user answers, turning manual mode off too. A login by
+	// token needs the slug too: its exit restarts a ready story's builder.
 	slug, builder, footer := "", false, false
-	if strings.HasPrefix(s.kind, promptManualPfx) || (s.kind == promptKindLogin && d.Bedrock) {
+	if strings.HasPrefix(s.kind, promptManualPfx) || (s.kind == promptKindLogin && d.Token != "") {
 		slug, builder = d.ManualSlug(s.name)
 	}
 	if s.kind == promptKindMPrmpt {
@@ -336,15 +336,7 @@ func (r *promptRun) exit(s promptState, slug string, builder, footer bool, readf
 		}
 		return "the user answers it in pane " + s.pane, true
 	case promptKindLogin:
-		switch {
-		case !d.Bedrock:
-			return "the user runs /login, then swarm.sh tell " + s.name + " resume <file>", true
-		case slug != "":
-			return promptPaneThen + s.pane + " then " + d.NoAgentExit(slug), true
-		case builder:
-			return "tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready", true
-		}
-		return "start " + s.name + " again by the restart rule in commands/swarm.md, which closes its pane first", true
+		return LoginExit(LoginStop{Name: s.name, Pane: s.pane, Token: d.Token, Slug: slug, Builder: builder}, d.NoAgentExit), true
 	case promptKindAPI:
 		return "herdr agent read " + s.name + ", then tell the user what it shows", true
 	case promptKindSleep, promptKindOutage:
@@ -359,6 +351,29 @@ func (r *promptRun) exit(s promptState, slug string, builder, footer bool, readf
 		return "the user turns manual mode off in pane " + s.pane, true
 	}
 	return "", false
+}
+
+// LoginStop is an agent stopped on an expired login: its name and pane, the provider whose token it runs
+// on (Deps.Token), and, when there is one, what Deps.ManualSlug says of its name.
+type LoginStop struct {
+	Name, Pane, Token, Slug string
+	Builder                 bool
+}
+
+// LoginExit is who clears s and how: a prompt: <agent> (login) line's exit, and status's login: row's.
+// /login renews the login of an agent on no token. It renews no token, and a resumed session keeps the
+// dead one, so an agent on one gets a fresh session: a ready story's builder by noAgentExit, and any
+// other agent by the restart rule. No command starts one for a builder whose story is not ready.
+func LoginExit(s LoginStop, noAgentExit func(slug string) string) string {
+	switch {
+	case s.Token == "":
+		return "the user runs /login, then swarm.sh tell " + s.Name + " resume <file>"
+	case s.Slug != "":
+		return promptPaneThen + s.Pane + " then " + noAgentExit(s.Slug)
+	case s.Builder:
+		return "tell the user: no login command renews a " + s.Token + " token, and no command starts a fresh session for a builder whose story is not ready"
+	}
+	return "start " + s.Name + " again by the restart rule in commands/swarm.md, which closes its pane first"
 }
 
 // promptWaited is ` waiting <N> min` for a prompt first found question_minutes or more ago, N its
