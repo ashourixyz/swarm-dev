@@ -106,12 +106,12 @@ Its gate, `.github/swarm-board-only.sh`, skips the checks for a PR or push that 
 files (`stories/`, `epics/`, `hld/`, `Board.base`, `.obsidian/` and `retros/*.md` under `board_dir`, so other pages in
 `docs/` still get checked). A board outside the repo gets the workflow without the gate. A `ci.yml` that init
 wrote carries a marker line; init leaves it alone after that and only writes the gate again if it is missing.
-With other workflows already there, init leaves them, writes the gate, and prints the step to add to the job
+With other workflows already there, init leaves them, writes the gate, and prints the steps to add to the job
 that runs your checks. It also writes a git pre-commit hook that runs `make check`, skipping a commit that
 changes only the board's own files. While make has no `check` target, the hook only warns; CI is the check
 that fails. When a hook exists, or the repo sets `core.hooksPath`, init writes no hook and prints the lines
 to add before any `exec` in it (for husky, to `.husky/pre-commit`). A global `core.hooksPath` gets no hook
-and no lines, since a hook there runs in every repo. Last, init lists the files it wrote that git does not
+and no lines, since a hook there runs in every repo. The hook and the workflow also refuse a commit that adds or tracks a file under `.swarm/`, the swarm's local state, on a board-only change too; an older project gets this as [reference-merging.md § Commands](reference-merging.md#commands) says. Last, init lists the files it wrote that git does not
 track yet, for you to commit: CI runs only once its workflow is committed. The next `/swarm-dev:swarm` asks
 once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an empty file means you declined.
 
@@ -130,8 +130,8 @@ Builds already running go on.
 It is `off` by default (reference-models.md § Settings).
 
 `watch_poll` sets how many seconds `swarm.sh watch` waits between polls, 60 by default.
-Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a board with many conductors raises it to stay inside GitHub's hourly limit.
-[reference-models.md § Settings](reference-models.md#settings) gives the cost per poll.
+Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a board with many conductors raises it to stay inside GitHub's hourly limit ([the cost per poll](reference-models.md#settings)).
+`gh_api` sets which hourly budget `watch`, `wait-pr` and `merge`'s check of its head spend: `graphql` (the default), `rest`, or `auto` for the one with more room ([reference-models.md § Settings](reference-models.md#settings)).
 
 `patch_batch` sets how many fixes since the tag name a patch on their own, 1 by default.
 A `loop: true` fix still names one at once ([reference-models.md § Settings](reference-models.md#settings)).

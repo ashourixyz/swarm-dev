@@ -9,9 +9,11 @@ package reconcile
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"path"
 	"regexp"
 	"strings"
@@ -41,6 +43,7 @@ const (
 	buildNoPRs     = "[]"
 	buildHerdrWord = "herdr:"
 	buildDie       = "swarm: "
+	buildPage      = 100 // the most PRs GitHub's REST API lists in one page
 )
 
 // buildHead is a PR head as branch_merged takes one: a full commit SHA.
@@ -51,8 +54,8 @@ var buildHead = regexp.MustCompile(`^[0-9a-f]{40}$`)
 var ErrBuildUnread = errors.New("the story's build or the PRs on its branch could not be read")
 
 // RateLimitError is a gh read that GitHub's rate limit refused. It is no unread PR: every later read
-// would fail too, so reconcile stops on it. Resets is when the budget resets, in UTC, or "" when GitHub
-// gave no time, as for a secondary limit.
+// would fail too, so reconcile stops on it, unless the read has another form (Batch, branchPR). Resets is
+// when the budget resets, in UTC, or "" when GitHub gave no time, as for a secondary limit.
 type RateLimitError struct{ Resets string }
 
 // Error says the read was rate-limited and when to run it again.
@@ -107,7 +110,7 @@ type BuildDeps struct {
 // batch's answer, and asks gh itself only for a branch the batch asked for and did not get. A head the
 // worktree's repo lacks is fetched from refs/pull/<n>/head first. The error is ErrBuildUnread when gh or
 // that fetch failed, or the branch's repo is readsNoName, and a *RateLimitError when GitHub's rate limit
-// refused gh.
+// refused gh by GraphQL and by REST.
 func (d BuildDeps) BranchMerged(item string) (string, error) {
 	slug := buildSlug(item)
 	url, head, nwo := d.Branch(slug)
@@ -141,9 +144,19 @@ func (d BuildDeps) BranchMerged(item string) (string, error) {
 	return url, nil
 }
 
-// branchPR is branch_merged's own read of branch in the repo nwo, two gh pr list calls: the newest
-// merged PR's URL and head, both "" when there is none or a PR on the branch is open.
+// branchPR is branch_merged's own read of branch in the repo nwo: the newest merged PR's URL and head, both
+// "" when there is none or a PR on the branch is open. It asks by GraphQL, and by REST once GitHub's rate
+// limit refused that.
 func (d BuildDeps) branchPR(nwo, branch string) (url, head string, err error) {
+	url, head, err = d.branchGraphQL(nwo, branch)
+	if boardLimited(err) {
+		return d.branchREST(nwo, branch)
+	}
+	return url, head, err
+}
+
+// branchGraphQL is branchPR's read by two gh pr list calls, which spend GraphQL's budget.
+func (d BuildDeps) branchGraphQL(nwo, branch string) (url, head string, err error) {
 	open, err := d.prList(nwo, branch, "open", "url", "length")
 	if err != nil {
 		return "", "", err
@@ -154,6 +167,54 @@ func (d BuildDeps) branchPR(nwo, branch string) (url, head string, err error) {
 	}
 	url, head, _ = strings.Cut(row, " ")
 	return url, head, nil
+}
+
+// branchREST is branchPR's read by REST. REST's list by head finds no fork's PR, which is right here, as a
+// story's branch is the repo's own.
+func (d BuildDeps) branchREST(nwo, branch string) (url, head string, err error) {
+	open, err := d.pulls(nwo, branch, "open")
+	if err != nil || len(open) > 0 {
+		return "", "", err
+	}
+	closed, err := d.pulls(nwo, branch, "closed")
+	if err != nil {
+		return "", "", err
+	}
+	for _, pr := range closed { // newest first
+		if pr.MergedAt != "" {
+			return pr.URL, pr.Head.SHA, nil
+		}
+	}
+	return "", "", nil
+}
+
+// buildPull is a PR as REST lists it. MergedAt is "" for one that did not merge.
+type buildPull struct {
+	URL      string `json:"html_url"`
+	MergedAt string `json:"merged_at"`
+	Head     struct {
+		SHA string `json:"sha"`
+	} `json:"head"`
+}
+
+// pulls is REST's list of branch's PRs in state, newest first, within ReadWait. The error is ErrBuildUnread
+// for a read that failed or a full page, which may have cut the list, and a *RateLimitError when GitHub's
+// rate limit refused it.
+func (d BuildDeps) pulls(nwo, branch, state string) ([]buildPull, error) {
+	wait := cmp.Or(d.ReadWait, buildReadWait)
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+	owner, _, _ := strings.Cut(nwo, "/")
+	res := d.Host.Run(ctx, "api", fmt.Sprintf("repos/%s/pulls?state=%s&head=%s&per_page=%d", nwo, state, url.QueryEscape(owner+":"+branch), buildPage))
+	// GraphQL refused this read first, so its reset is the one to name.
+	if err := RateLimited(d.Host, res, wait, ghrate.KeyGraphQL, ghrate.KeyREST); err != nil {
+		return nil, err
+	}
+	var prs []buildPull
+	if !readsOK(res) || json.Unmarshal(res.Stdout, &prs) != nil || prs == nil || len(prs) >= buildPage {
+		return nil, ErrBuildUnread
+	}
+	return prs, nil
 }
 
 // prList is one gh pr list of branch's PRs in state, through jq, within ReadWait: what it printed, less

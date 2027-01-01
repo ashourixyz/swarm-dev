@@ -1,6 +1,7 @@
 package reconcile
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -59,9 +60,10 @@ type buildRig struct {
 	root, head string
 	d          BuildDeps
 	out, err   strings.Builder
-	ghStderr   string // what a gh that fails says
-	ghCut      bool   // a gh that fails is cut short in place of exiting 1
-	reset      string // what gh api rate_limit prints
+	ghStderr   string                    // what a gh that fails says
+	ghCut      bool                      // a gh that fails is cut short in place of exiting 1
+	reset      string                    // what gh api rate_limit prints
+	rest       map[string]iface.GhResult // REST's list of the branch's PRs by state; one it lacks is refused
 	deadlines  []time.Duration
 	herdrWaits []time.Duration
 }
@@ -219,6 +221,12 @@ func (r *buildRig) Run(ctx context.Context, args ...string) iface.GhResult {
 		}
 	case `api rate_limit --jq .resources.graphql | select(.remaining == 0) | "\(.reset) \(.reset | todate)"`:
 		return iface.GhResult{Stdout: []byte(r.reset)}
+	case `api rate_limit --jq .resources.core | select(.remaining == 0) | "\(.reset) \(.reset | todate)"`:
+		return iface.GhResult{}
+	case "api repos/o/r/pulls?state=open&head=o%3Astory%2Fs&per_page=100":
+		return r.restList("open")
+	case "api repos/o/r/pulls?state=closed&head=o%3Astory%2Fs&per_page=100":
+		return r.restList("closed")
 	default:
 		r.t.Errorf("unexpected gh %q", args)
 	}
@@ -229,6 +237,14 @@ func (r *buildRig) Run(ctx context.Context, args ...string) iface.GhResult {
 		return iface.GhResult{Exit: -1, CutShort: true}
 	}
 	return iface.GhResult{Exit: 1, Stderr: []byte(r.ghStderr)}
+}
+
+// restList is REST's list of the branch's PRs in state.
+func (r *buildRig) restList(state string) iface.GhResult {
+	if res, ok := r.rest[state]; ok {
+		return res
+	}
+	return iface.GhResult{Exit: 1, Stderr: []byte("gh: API rate limit exceeded for user ID 1. (HTTP 403)\n")}
 }
 
 // item is the case's story file.
@@ -329,8 +345,8 @@ func buildTestLines(t *testing.T, name string) []string {
 	return strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 }
 
-// TestBuildRateLimit holds a gh pr list GitHub's rate limit refused as its own error, naming the reset
-// when GitHub gives one, from BranchMerged and through KeptBuild, and never as an unread branch.
+// TestBuildRateLimit holds a gh pr list GitHub's rate limit refused, and its REST form too, as its own error,
+// naming the reset when GitHub gives one, from BranchMerged and through KeptBuild, and never as an unread branch.
 func TestBuildRateLimit(t *testing.T) {
 	const spent = "GraphQL: API rate limit already exceeded for user ID 1.\n"
 	cases := []struct{ name, fail, stderr, reset, want string }{
@@ -368,8 +384,8 @@ func TestBuildGhDeadline(t *testing.T) {
 		r := newBuildRig(t, buildTestCase("b", "deadline", "batch=asked", "gh_fail=merged"))
 		r.d.ReadWait, r.ghStderr = wait, "API rate limit exceeded\n"
 		_, _ = r.d.BranchMerged(r.item())
-		if len(r.deadlines) != 3 {
-			t.Fatalf("gh ran %d times; want the open, merged and rate_limit reads", len(r.deadlines))
+		if len(r.deadlines) != 6 {
+			t.Fatalf("gh ran %d times; want the open, merged and rate_limit reads, then REST's open one and both budgets'", len(r.deadlines))
 		}
 		for i, left := range r.deadlines {
 			if left <= 0 || left > most {
@@ -381,6 +397,50 @@ func TestBuildGhDeadline(t *testing.T) {
 	r.ghCut = true
 	if url, err := r.d.BranchMerged(r.item()); url != "" || !errors.Is(err, ErrBuildUnread) {
 		t.Errorf("BranchMerged with gh cut short = %q, %v; want ErrBuildUnread", url, err)
+	}
+}
+
+// If REST's read of a branch takes a closed PR for a merged one, goes by the open PR's branch, takes a list
+// that may be cut or that failed for an answer, or runs when it was not the rate limit that refused
+// GraphQL, a worktree with unmerged work can go, or a merged one is never finished: this goes red.
+func TestBuildBranchREST(t *testing.T) {
+	const closed = `{"html_url":"https://github.com/o/r/pull/8","merged_at":null,"head":{"sha":"HEAD"}}`
+	const merged = `{"html_url":"` + buildTestURL + `","merged_at":"2026-12-13T14:05:00Z","head":{"sha":"HEAD"}}`
+	const older = `{"html_url":"https://github.com/o/r/pull/6","merged_at":"2026-12-01T00:00:00Z","head":{"sha":"HEAD"}}`
+	page := func(first string) string { return "[" + first + strings.Repeat(","+closed, 99) + "]" }
+	said := func(body string) iface.GhResult { return iface.GhResult{Stdout: []byte(body)} }
+	none := said("[]")
+	for name, c := range map[string]struct {
+		open, closed iface.GhResult
+		stderr       string // what the refused gh pr list said, the rate limit's when ""
+		want         string
+		unread       bool
+	}{
+		"merged":                    {open: none, closed: said("[" + merged + "," + older + "]"), want: buildTestURL},
+		"a closed PR is newer":      {open: none, closed: said("[" + closed + "," + merged + "]"), want: buildTestURL},
+		"only closed unmerged":      {open: none, closed: said("[" + closed + "]")},
+		"no PR":                     {open: none, closed: none},
+		"one is open":               {open: said("[" + closed + "]"), closed: said("[" + merged + "]")},
+		"99 PRs":                    {open: none, closed: said("[" + merged + strings.Repeat(","+closed, 98) + "]"), want: buildTestURL},
+		"a full page":               {open: none, closed: said(page(merged)), unread: true},
+		"a full page of open ones":  {open: said(page(closed)), closed: none, unread: true},
+		"the open read failed":      {open: iface.GhResult{Exit: 1, Stdout: []byte("[]"), Stderr: []byte("HTTP 502\n")}, closed: said("[" + merged + "]"), unread: true},
+		"the closed read failed":    {open: none, closed: iface.GhResult{Exit: 1, Stdout: []byte("[]"), Stderr: []byte("HTTP 502\n")}, unread: true},
+		"the closed read was cut":   {open: none, closed: iface.GhResult{Exit: -1, CutShort: true, Stdout: []byte("[" + merged + "]")}, unread: true},
+		"an answer that is no list": {open: none, closed: said(`{"message":"Moved"}`), unread: true},
+		"a null answer":             {open: said("null"), closed: said("[" + merged + "]"), unread: true},
+		"GraphQL failed otherwise":  {open: none, closed: said("[" + merged + "]"), stderr: "HTTP 502\n", unread: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newBuildRig(t, buildTestCase("b", name, "batch=asked", "gh_fail=open"))
+			r.ghStderr = cmp.Or(c.stderr, "GraphQL: API rate limit already exceeded for user ID 1.\n")
+			c.closed.Stdout = []byte(strings.ReplaceAll(string(c.closed.Stdout), "HEAD", r.head))
+			r.rest = map[string]iface.GhResult{"open": c.open, "closed": c.closed}
+			got, err := r.d.BranchMerged(r.item())
+			if got != c.want || errors.Is(err, ErrBuildUnread) != c.unread || !c.unread && err != nil {
+				t.Errorf("BranchMerged = %q, %v; want %q, unread %v", got, err, c.want, c.unread)
+			}
+		})
 	}
 }
 

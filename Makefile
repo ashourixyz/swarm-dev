@@ -1,6 +1,6 @@
 .PHONY: hooks test check
 
-# Install the gitleaks pre-commit hook into .git/hooks.
+# Install the pre-commit hook, which refuses files under .swarm/ and runs gitleaks, into .git/hooks.
 hooks:
 	cp scripts/pre-commit .git/hooks/pre-commit
 	chmod +x .git/hooks/pre-commit

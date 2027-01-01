@@ -227,7 +227,7 @@ func (l *Loop) loopPoll(ctx context.Context, s *loopState) (bool, error) {
 	return false, ctx.Err()
 }
 
-// loopList is pr_poll_graphql open and its fallback: repo's GraphQL list while its budget allows, its
+// loopList is pr_poll_graphql open and its fallback: repo's GraphQL list when gh_api's rule gives it, its
 // budget kept, else the REST list. A failed GraphQL read is said once until one succeeds, and a failed
 // list likewise, until either list succeeds; the poll then has no list for the repo (false). The
 // error is ctx's.

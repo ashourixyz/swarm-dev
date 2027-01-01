@@ -300,13 +300,9 @@ func (r *readsTestRig) run() readsTestRow {
 			row.Out += one.String() + "\n"
 		}
 	case "batch":
-		s, err := r.d.Batch(r.reads())
-		r.ok(err)
-		row.Out = readsTestStates(s)
+		row.Out = readsTestStates(r.d.Batch(r.reads()))
 	case "state":
-		s, err := r.d.Batch(r.reads())
-		r.ok(err)
-		state, err := r.d.PRState(s, r.c.arg)
+		state, err := r.d.PRState(r.d.Batch(r.reads()), r.c.arg)
 		if row.Out = state + "\n"; err != nil {
 			row.Out, row.Code = "", 1
 		}
@@ -499,11 +495,10 @@ func readsTestCalls() map[string]struct {
 			}, nil},
 		"gh api graphql": {readsTestCase{reads: []string{"o/r pr 1", "o/r pr 2"}},
 			func(r *readsTestRig) error {
-				s, err := r.d.Batch(r.reads())
-				if len(s.prs) > 0 {
+				if s := r.d.Batch(r.reads()); len(s.prs) > 0 {
 					r.t.Errorf("Batch read %v; want nothing", s.prs)
 				}
-				return err
+				return nil
 			}, nil},
 		"gh pr view": {readsTestCase{},
 			func(r *readsTestRig) error {
@@ -518,6 +513,7 @@ func readsTestCalls() map[string]struct {
 
 // TestReadsRateLimit holds a read GitHub's rate limit refused, in GraphQL's form and in REST's, as a
 // *RateLimitError that names the spent budget's reset, never as an unread PR, and as the last read made.
+// Batch gives no error: it only asks no second repo.
 func TestReadsRateLimit(t *testing.T) {
 	const (
 		until = "GitHub's rate limit refused a read of the PRs; the budget resets at 2026-12-13T14:05:00Z, so run it again after that"
@@ -547,7 +543,9 @@ func TestReadsRateLimit(t *testing.T) {
 				r.resets = f.resets
 				err := one.run(r)
 				var limit *RateLimitError
-				if !errors.As(err, &limit) || errors.Is(err, ErrReadsUnread) || err.Error() != f.want {
+				if call == "gh api graphql" {
+					r.ok(err)
+				} else if !errors.As(err, &limit) || errors.Is(err, ErrReadsUnread) || err.Error() != f.want {
 					t.Errorf("got %v; want the rate-limit error %q", err, f.want)
 				}
 				if len(r.calls) != 1 {
@@ -622,9 +620,9 @@ func TestReadsRepoNotNamedInTime(t *testing.T) {
 				t.Fatalf("Reads = %v, %v; want %v", reads, err, tc.want)
 			}
 			asked := len(r.calls)
-			s, err := r.d.Batch(reads)
-			if err != nil || len(r.calls) != asked {
-				t.Errorf("Batch asked gh %q (%v); want no call", r.calls[asked:], err)
+			s := r.d.Batch(reads)
+			if len(r.calls) != asked {
+				t.Errorf("Batch asked gh %q; want no call", r.calls[asked:])
 			}
 			_, err = BuildDeps{Branch: s.Branch}.BranchMerged("stories/a.md")
 			if tc.cut && !errors.Is(err, ErrBuildUnread) || !tc.cut && err != nil {

@@ -181,22 +181,16 @@ func TestEndsLeavesTheFileOnAFailedRead(t *testing.T) {
 	}
 }
 
-// If a rate limit that refused the ends' own call ends reconcile, a worktree stops a merge that had nothing
-// to read; if one that refused a story's read does not, its PR reads as unread. This goes red.
+// If a rate limit that refused the batch ends reconcile, or rewrites the ends it did not read, this goes red:
+// the stories' PRs are then read one at a time, and the ends wait for the next reconcile.
 func TestEndsRateLimited(t *testing.T) {
 	refused := readsTestGh{"", "gh: API rate limit already exceeded for user ID 1.\n", 1}
-	for name, tc := range map[string]struct {
-		board map[string]string
-		stops bool
-	}{"the ends alone": {nil, false}, "with a story's PRs": {endsTestStories(), true}} {
+	for name, board := range map[string]map[string]string{"the ends alone": nil, "with a story's PRs": endsTestStories()} {
 		t.Run(name, func(t *testing.T) {
-			r := newEndsTestRig(t, readsTestCase{board: tc.board, gh: []readsTestGh{refused}}, map[string]string{"project-wt/_board-x": "board/x"})
+			r := newEndsTestRig(t, readsTestCase{board: board, gh: []readsTestGh{refused}}, map[string]string{"project-wt/_board-x": "board/x"})
 			r.write("project"+tidy.EndsFile, endsTestOld, 0o644)
 			_, err := r.d.ReadAll()
-			var limit *RateLimitError
-			if errors.As(err, &limit) != tc.stops || !tc.stops && err != nil {
-				t.Errorf("ReadAll's error is %v; want a rate limit's: %v", err, tc.stops)
-			}
+			r.ok(err)
 			if r.file() != endsTestOld || len(r.calls) != 1 {
 				t.Errorf("pr-ends.tsv holds %q after gh calls %q; want it as it was after one", r.file(), r.calls)
 			}
