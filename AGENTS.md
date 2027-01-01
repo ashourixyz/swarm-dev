@@ -360,6 +360,7 @@ Development rules for anyone, agent or person, working in this repository:
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which runs another command through `bin/swarm.sh`.
   `bridge.go` also starts the binary's own detached form (`_report-read --fill`) in a process group of its own, so a report read cut at `next`'s deadline still lands in the cache.
+  `bridge.go`'s `bridgeProgram` runs the installed version's binary for the scheduler's job (`_outside-run`), and a TERM, HUP or INT to the job ends that run and each check under it; `TestOutsideRunSignal` in `cmd/swarm/outside_run_test.go` holds it.
   Nor does it import `os/signal` or `syscall`, except `cmd/swarm/signals.go`, which catches TERM, HUP and INT while ci_gate's queued waits and ignores them while its stop runs.
   `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
   `_state-set` runs its take, its write and its release under it too, so a signal never leaves an item's state half written or its lock held.

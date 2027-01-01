@@ -26,7 +26,7 @@ import (
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
 // (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
 // and waits on (bridgeChild). wait --lead's detached starts go through bridgeStart too. The waiter
-// that closes a finished pane starts through bridgeOrphan.
+// that closes a finished pane starts through bridgeOrphan. bridgeProgram runs another version's binary.
 //
 // This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile).
 
@@ -101,36 +101,72 @@ func (c *call) bridgeGroupRun(ctx context.Context, pgid int, stdout io.Writer, n
 	// the group kill below.
 	cmd := exec.Command("bash", append([]string{script, name}, args...)...)
 	c.bridgeWire(cmd, stdout)
+	cut, err := bridgeGroupCmd(ctx, pgid, bridgeGrace, cmd)
+	if cut {
+		return bridgeCutExit
+	}
+	return c.bridgeExit(err, script, name)
+}
+
+// bridgeGroupCmd runs cmd in a process group of its own for a pgid of 0, else in pgid's, and gives the error
+// its start or its end gave. Once ctx ends it ends the group, or cmd alone in pgid's, as bridgeWithin says,
+// with grace for each wait, and gives cut.
+func bridgeGroupCmd(ctx context.Context, pgid int, grace time.Duration, cmd *exec.Cmd) (cut bool, err error) {
 	cmd.SysProcAttr = signalsGroupAttr()
 	if pgid > 0 {
 		cmd.SysProcAttr = signalsJoinGroupAttr(pgid)
 	}
 	if err := cmd.Start(); err != nil {
-		return c.bridgeExit(err, script, name)
+		return false, err
 	}
 	// Buffered, so the goroutine ends once Wait does even when nothing waits for it.
 	waited := make(chan error, 1)
 	go func() { waited <- cmd.Wait() }()
 	select {
 	case err := <-waited:
-		return c.bridgeExit(err, script, name)
+		return false, err
 	case <-ctx.Done():
 	}
-	// The group's id is bash's pid. Wait has not returned, so a child of bash still holds the group.
-	grace, stop := context.WithTimeout(context.Background(), bridgeGrace)
+	// The group's id is cmd's pid. Wait has not returned, so a child of cmd still holds the group.
+	left, stop := context.WithTimeout(context.Background(), grace)
 	defer stop()
 	if pgid > 0 {
 		_ = cmd.Process.Kill()
 	} else {
-		signalsEndGroup(cmd.Process.Pid, bridgeGrace, bridgePoll)
+		signalsEndGroup(cmd.Process.Pid, grace, bridgePoll)
 	}
 	select {
 	case err := <-waited:
 		// The group was killed at the deadline, so the error says no more than that.
 		_ = err
-	case <-grace.Done():
+	case <-left.Done():
 	}
-	return bridgeCutExit
+	return true, nil
+}
+
+// bridgeProgramGrace is how long a program bridgeProgram cut has to end what it started in groups of its
+// own, each of which can take twice bridgeGrace, before its KILL.
+const bridgeProgramGrace = 3 * bridgeGrace
+
+// bridgeProgram runs program, another version's swarm binary, with args and env alone as its environment,
+// and waits for it. outside_run.go hands the scheduled check over to the installed version so: Go's exec in
+// place (syscall.Exec) is no start the module may make. Once ctx ends its group gets a TERM, which the
+// program takes to end its own runs, and a KILL after bridgeProgramGrace. It gives the program's exit code
+// with no error when it ended by itself, and 1 with why when it could not start or a signal or ctx ended it.
+func (c *call) bridgeProgram(ctx context.Context, program string, env []string, args ...string) (int, error) {
+	cmd := exec.Command(program, args...) // no-timeout: bridgeGroupCmd ends its group once ctx ends
+	cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = env, c.stdin, c.stdout, c.stderr
+	cut, err := bridgeGroupCmd(ctx, 0, bridgeProgramGrace, cmd)
+	var exitErr *exec.ExitError
+	switch {
+	case cut:
+		return 1, errors.New("it was cut at its deadline")
+	case errors.As(err, &exitErr) && exitErr.ExitCode() >= 0:
+		return exitErr.ExitCode(), nil
+	case err != nil:
+		return 1, err
+	}
+	return 0, nil
 }
 
 // bridgeFloor is the least time bridgeFor gives a run, as within's floor of a second (bin/lib/merge.sh).
