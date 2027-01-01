@@ -534,6 +534,7 @@ A 304 names no next page, so a kept full page cannot show that a second page app
 A `-q` filter that reads the clock or the environment (jq's `now`, `env` or `$ENV`) is never conditional, since a kept output would hold an old value.
 About one write in 1000 (`SWARM_GH_TRIM_EVERY`) deletes the files there older than a day, so a marked list is tried again.
 A conditional read's reply also names GitHub's REST budget, and the shim writes it to `.swarm/gh-rate` as its first line, `<remaining> <limit> <reset epoch>`, through a temp file it renames; the poll loops read it before each pause ([§ The lead](reference-lead.md#the-lead)).
+So does the reply of a read the shim makes by REST under `gh_api` ([§ Flow and features](#flow-and-features)).
 The shim keeps the file's `graphql` line after it.
 That line is written by wait-pr's and watch's GraphQL polls and by merge's GraphQL read of its head.
 
@@ -665,11 +666,24 @@ and are not counted.
 The calls that fetch an installed copy's binary on its first run go to the real `gh`, past the shim, so they are not counted either.
 `bin/gh-shim/gh` runs the shim as the lean `ghshim` binary beside the `swarm` binary, which a git checkout builds and an installed copy fetches with it, so a gh call pays none of the swarm binary's start-up.
 Where no `ghshim` is beside it, as in an installed copy whose release held none or whose download of it failed a check, the swarm binary's `_gh-shim` entry runs the same shim, at a few milliseconds more a call.
-With no binary (an installed copy before its first fetch, or a git checkout before its first build), the shim runs the real `gh` alone: it logs no line and makes no read conditional, so `gh_calls` counts nothing until the binary is there.
+With no binary (an installed copy before its first fetch, or a git checkout before its first build), the shim runs the real `gh` alone: it logs no line, makes no read conditional and turns none into REST, so `gh_calls` counts nothing until the binary is there.
 A shim that finds itself as the next gh on PATH (a copy outside a `gh-shim` folder), or that runs 4 shims deep (`SWARM_GH_SHIM_DEPTH`), prints which gh it found and exits 1 at once, instead of starting itself over and over.
 The shim runs the real `gh` with `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` and `AI_AGENT` unset, so a gh that prints hints for an agent session prints none for a swarm call.
 A conditional read (wait-pr's and watch's, below) differs: the shim adds `-i` and, once it holds an ETag, `If-None-Match`, and on a 304 prints the kept output and exits 0, so the caller sees what a plain call prints.
-The shim runs the real `gh` with the same arguments, stdin and exit code (an
+A read of one PR, a PR list or a repo that has a REST form differs too: a `pr view`, `pr list` or `repo view` with `--json` and only fields REST gives the same.
+The shim makes it by GraphQL, as gh does, or by one `gh api repos/...` call, as `gh_api` says ([§ Settings](reference-models.md#settings)), and prints the same bytes either way.
+swarm.sh hands the shim that setting in `SWARM_GH_API`. An agent keeps the value it started with, and with none the shim goes by `graphql`.
+When the REST call fails, the shim runs the read as it was written.
+When GitHub refuses the GraphQL one because that budget is spent, the shim writes `.swarm/gh-graphql-spent`, a time 5 minutes ahead, and makes the read by REST.
+Until that time every such read goes by REST first.
+GitHub's secondary limit spends no budget, so its error goes to the caller as it is.
+Each form runs once at most, and when both fail the caller gets the error and exit code of the read as it was written.
+A TERM, INT or HUP during either one ends the read.
+The shim prints only the run it answers with.
+A read that names no repo has a REST form only when every git remote of the folder names one github.com repo and `gh repo set-default` chose no other.
+Every other call, and every call with `SWARM_GH_LOG` unset, runs as it was written.
+Each gh run has its own line in the log below, so a read made by REST counts as `api repos/...` and `rest`, and one that fell back has two lines.
+Except for those two kinds of read, the shim runs the real `gh` with the same arguments, stdin and exit code (an
 INT ends it and exits 130, as an interrupted gh would), then appends a line to the project's
 `.swarm/gh-calls.tsv`: the UTC time; the agent (its name, or `-` outside any agent); the via
 (`swarm.sh <command>` when swarm.sh made the call, a builder's `swarm.sh wait-pr` among them, else

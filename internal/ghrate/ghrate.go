@@ -5,7 +5,7 @@ package ghrate
 // rate_keep_graphql, poll_graphql_due and rate_reset, rule for rule. The form a poll reads by, which bash
 // had no choice of, is form.go's.
 //
-// The file's first line is REST's, as the gh shim (bin/gh-shim/gh, still bash) last read it from a
+// The file's first line is REST's, as the gh shim (cmd/ghshim/shim) last read it from a
 // reply's headers: `<remaining> <limit> <reset epoch>`. A line `graphql <remaining> <limit> <reset
 // epoch>` follows it, or stands alone, with GraphQL's points as a GraphQL poll's reply gave them
 // (KeepGraphQL). Each writer keeps the other's line, and writes through a temp file renamed over the
@@ -224,7 +224,7 @@ func (l *Loop) pause(b formBudgets, form Form) (times int, wait int64) {
 	}
 	reset, why, gqlSaid := r.reset, "when it resets", ""
 	if b.gql.spent() {
-		gqlSaid = fmt.Sprintf(" and %d of %d GraphQL points", b.gql.left, b.gql.limit)
+		gqlSaid = " and " + b.gql.said("GraphQL points")
 		if b.gql.reset < reset {
 			reset, why = b.gql.reset, "when GraphQL's resets"
 		}
@@ -234,8 +234,8 @@ func (l *Loop) pause(b formBudgets, form Form) (times int, wait int64) {
 		return 1, wait
 	}
 	l.Said = reset
-	_, _ = fmt.Fprintf(l.Stderr, "swarm: %s: waiting for GitHub's API budget until %s, %s (%d of %d REST calls%s left)\n",
-		l.Name, UTC(reset), why, r.left, r.limit, gqlSaid)
+	_, _ = fmt.Fprintf(l.Stderr, "swarm: %s: waiting for GitHub's API budget until %s, %s (%s%s left)\n",
+		l.Name, UTC(reset), why, r.said("REST calls"), gqlSaid)
 	return 1, wait
 }
 
@@ -257,8 +257,8 @@ func (l *Loop) GraphQLDue() bool {
 		if preferred == FormREST {
 			budget, unit, other = "REST", "calls", "GraphQL"
 		}
-		_, _ = fmt.Fprintf(l.Stderr, "swarm: %s: GitHub's %s budget is nearly spent (%d of %d %s left), so polls read by %s until it resets at %s\n",
-			l.Name, budget, r.left, r.limit, unit, other, UTC(r.reset))
+		_, _ = fmt.Fprintf(l.Stderr, "swarm: %s: GitHub's %s budget is nearly spent (%s left), so polls read by %s until it resets at %s\n",
+			l.Name, budget, r.said(unit), other, UTC(r.reset))
 	}
 	return l.last == FormGraphQL
 }

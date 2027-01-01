@@ -1,7 +1,13 @@
 package ghrate
 
-// Which form a read takes, GraphQL or REST: the gh_api setting's rule over .swarm/gh-rate's two lines
-// (docs/reference-models.md § Settings).
+// Which form a read takes, GraphQL or REST: the gh_api setting's rule over .swarm/gh-rate's two lines and
+// the mark of a spent GraphQL budget beside it (docs/reference-models.md § Settings).
+
+import (
+	"fmt"
+	"path/filepath"
+	"time"
+)
 
 // Mode is the gh_api setting. Any other value, "" included, is ModeGraphQL.
 type Mode string
@@ -24,6 +30,12 @@ const (
 // its form, so close shares do not flip a loop from one poll to the next.
 const formMargin = 10
 
+// formMarkName is the mark of a spent GraphQL budget (limited.go), in the budget file's folder.
+const formMarkName = "gh-graphql-spent"
+
+// formWhole is the limit of a budget the file has no line for, which counts as full whatever its size.
+const formWhole = 1
+
 // formBudgets is the file's two budgets at one time.
 type formBudgets struct {
 	rest, gql ghrateReading
@@ -36,10 +48,21 @@ func (f File) Form(mode Mode, last Form, now int64) Form {
 	return f.budgets(now).next(mode, last)
 }
 
-// budgets reads the file's budgets at now.
+// Mark is the mark of a spent GraphQL budget beside the file, at now, an epoch second.
+func (f File) Mark(now int64) SpentMark {
+	return SpentMark{Store: f.Store, Path: filepath.Join(filepath.Dir(f.Path), formMarkName),
+		Now: func() time.Time { return time.Unix(now, 0) }}
+}
+
+// budgets reads the file's budgets at now. Until the mark's time GraphQL's has none left, whatever its
+// line says: GitHub can show room in one GraphQL counter while another refuses every call.
 func (f File) budgets(now int64) formBudgets {
 	rest, gql := f.lines()
-	return formBudgets{rest: formReading(rest, now), gql: formReading(gql, now), now: now}
+	b := formBudgets{rest: formReading(rest, now), gql: formReading(gql, now), now: now}
+	if until := f.Mark(now).Until(); until != 0 {
+		b.gql.left, b.gql.reset = 0, until
+	}
+	return b
 }
 
 // formReading is line's budget at now, and a full one when line is missing, does not parse, has no limit
@@ -47,9 +70,18 @@ func (f File) budgets(now int64) formBudgets {
 func formReading(line string, now int64) ghrateReading {
 	r, ok := ghrateParse(line)
 	if !ok || r.limit == 0 || now >= r.reset {
-		return ghrateReading{left: 1, limit: 1}
+		return ghrateReading{left: formWhole, limit: formWhole}
 	}
 	return r
+}
+
+// said is what r has left, in unit, as a person reads it. A budget the mark alone calls spent has no limit
+// to name.
+func (r ghrateReading) said(unit string) string {
+	if r.limit == formWhole {
+		return "no " + unit
+	}
+	return fmt.Sprintf("%d of %d %s", r.left, r.limit, unit)
 }
 
 // under reports whether r has under percent of its limit left.
