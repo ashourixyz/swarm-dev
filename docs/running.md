@@ -113,6 +113,7 @@ It checks each PR as `swarm.sh ready` does: a row that ends `ready: <sha7>` is y
 A `refused merge:` row is a PR whose merge Claude Code denied the swarm, with its reason: it waits for your yes.
 Outside herdr it says that the questions and logins were not checked, since only herdr knows the agents.
 A login that kept a build from starting is listed there too.
+Once you have logged in again, the next `swarm.sh waits` takes it off the list.
 `swarm.sh waits --projects` prints that list for every project you have led on this machine, each under its path.
 It names a project whose folder has gone.
 
@@ -191,6 +192,9 @@ The lead installs it once you say yes.
 It writes your words to a file and runs `swarm.sh outside-check --install --asked-file <file>` from a swarm project.
 You need it once for each machine: every run of the job looks up the installed version of the plugin, so an update needs no new install.
 If you switch to another install of the plugin, such as the prerelease, run it again from there, and the new job takes the old one's place.
+It covers the projects whose lead has run `swarm.sh lead` since v0.54.0, which adds each to `$HOME/.swarm/projects`, and no others; `swarm.sh waits --projects` lists the same ones.
+The job keeps the environment it was installed with (`PATH`, the herdr socket, `SWARM_PROJECTS`): after you change one, install it again.
+After a plugin update the job finds no binary for the new version until any `swarm.sh` command has run in it, which fetches the binary; the job then starts again by itself.
 
 The install makes these files and prints each one:
 
@@ -497,7 +501,8 @@ It then skips the check for a newer version, so it prints no WARNING until the b
 The next `swarm.sh` call tries again.
 
 Agents already running stay on the old version until
-`swarm.sh upgrade <epic>` restarts them on the new one, each resuming its own session. A builder
+`swarm.sh upgrade <epic>` restarts them on the new one, each resuming its own session.
+They keep their old briefs: a resumed agent is sent no new one, and only an agent started fresh gets the current brief. A builder
 waits while the Claude review agent reviewing its PR is busy and still on the old version. upgrade
 runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<version>.log`.
 It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
@@ -516,6 +521,11 @@ started with.
 An epic with `stage: v<x.y.z>` holds its release. Until every epic of that stage has left the board,
 `next` prints a `release-held:` line and offers at most a patch.
 Then it prints `retro v<x.y.z>` until the stage's retro file is done, and `release v<x.y.z>` after that.
+
+A project set up before v0.54.0 keeps its CI workflow and pre-commit hook, so neither refuses files under `.swarm/`.
+Run `swarm.sh init` again: it leaves a workflow that swarm-dev wrote, and prints the hook lines to add to your hook.
+To get the new workflow when `ci.yml` is the only file in `.github/workflows/`, delete that folder before you run init.
+With other workflows there, keep `ci.yml` and copy the `Refuse files under .swarm/` step from the plugin's `templates/ci/ci.yml` into its job, before `make check`.
 
 Upgrading to 0.27: an HLD that was split into epics before 0.27 has no `planned:` line. Once its
 epics leave the board, `next` offers to plan it again. Add `planned: <date>` to its front matter

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -26,21 +27,102 @@ var storyLoginsGh = []string{"api", "--hostname", "github.com", "--include", "ra
 // this session runs on one, keeps what it found in .swarm/logins and refuses the start on a bad one. A login
 // that could not be checked, or a file that could not be written, is said and stops nothing.
 func (w storyWire) logins(names string) error {
-	checked, err := w.loginsChecked(names)
+	lists, err := agentenv.Load()
 	if err != nil {
 		return err
+	}
+	env := w.loginsEnv(lists, names)
+	named := ""
+	if names != "" {
+		named = w.slug
+	}
+	var checked []logins.Checked
+	for _, l := range []logins.Login{logins.Gh, logins.Claude} {
+		checked = append(checked, logins.Checked{Login: l, State: w.loginsState(l, env), Story: named})
 	}
 	for _, line := range logins.Unchecked(w.slug, checked) {
 		_, _ = fmt.Fprintln(w.c.stderr, line) // a line that cannot be shown changes no decision
 	}
-	file := logins.File{Store: w.c.store, Now: clock.Real, Sleep: clock.Sleep, Project: w.c.frame.project}
-	if err := file.Record(checked); err != nil {
+	if err := storyLoginsFile(w.c).Record(checked); err != nil {
 		_, _ = fmt.Fprintln(w.c.stderr, w.slug+": .swarm/logins could not be brought up to date ("+err.Error()+"), so it may not name the logins that stop a build")
 	}
 	if why := logins.Refusal(w.slug, checked); why != "" {
 		return errors.New(why)
 	}
 	return nil
+}
+
+// storyLoginsFile is c's project's .swarm/logins.
+func storyLoginsFile(c *call) logins.File {
+	return logins.File{Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Project: c.frame.project}
+}
+
+// storyLoginsAgain checks the login of each of rows again, as a start from this session would: with the row's
+// story's env: names and agent_env's. It takes each row whose login works, or that a start here no longer checks,
+// out of .swarm/logins and says so on stderr. A row whose story names a variable this session lacks stays, as the
+// check would be of another login. It ends by c.ctx's deadline, in a wait for the file's lock too.
+func storyLoginsAgain(c *call, rows []logins.Row) error {
+	lists, err := agentenv.Load()
+	if err != nil {
+		return err
+	}
+	environ := os.Environ()
+	w := storyWire{c: c, env: agentEnvMap(environ), environ: environ}
+	var checked []logins.Checked
+	var said []string
+	for _, r := range rows {
+		names := ""
+		if r.Story != "" && !w.loginsUnused(r.Login) {
+			w.slug, w.file = r.Story, c.frame.board+"/stories/"+r.Story+".md"
+			if names, err = w.storyEnv(); err != nil {
+				continue
+			}
+		}
+		state := w.loginsState(r.Login, w.loginsEnv(lists, names))
+		switch state {
+		case logins.Fine:
+			said = append(said, "the "+string(r.Login)+" login works again, so it is off the list")
+		case logins.Unused:
+			said = append(said, "no build here uses the "+string(r.Login)+" login, so it is off the list")
+		default: // kept as it is: a bad one recorded again could put back a row that a start has just taken out
+			continue
+		}
+		checked = append(checked, logins.Checked{Login: r.Login, State: state, Story: r.Story, Since: r.Since})
+	}
+	if len(checked) == 0 {
+		return nil
+	}
+	file := storyLoginsFile(c)
+	if end, ok := c.readCtx().Deadline(); ok {
+		if file.Wait = end.Sub(clock.Real()); file.Wait <= 0 {
+			return context.DeadlineExceeded
+		}
+	}
+	if err := file.Record(checked); err != nil {
+		return err
+	}
+	for _, line := range said {
+		_, _ = fmt.Fprintln(c.stderr, nextWarnHead+line) // the row is gone, whether or not the line can be shown
+	}
+	return nil
+}
+
+// loginsUnused reports whether no build started from this session uses l: Claude's, when it runs on a provider.
+func (w storyWire) loginsUnused(l logins.Login) bool {
+	return l == logins.Claude && !logins.OnClaude(func(name string) string { return w.env[name] })
+}
+
+// loginsState is what l's own check says of it under env. A login this version does not know is not checked.
+func (w storyWire) loginsState(l logins.Login, env []string) logins.State {
+	switch {
+	case w.loginsUnused(l):
+		return logins.Unused
+	case l == logins.Gh:
+		return w.loginsGh(env)
+	case l == logins.Claude:
+		return logins.ClaudeState(herdr.Runner{Group: true, Ctx: w.c.ctx}.ClaudeLogin(env, storyLoginsBound))
+	}
+	return logins.NotChecked
 }
 
 // loginsChecked checks gh's login, and Claude's when this session runs on one, each in what an agent gets of

@@ -41,13 +41,17 @@ type State int
 const (
 	NotChecked State = iota // the read was cut, did not start, or said nothing the check knows
 	Fine
-	Bad // expired or missing
+	Bad    // expired or missing
+	Unused // this session's agents run on a provider, so no start checks it
 )
 
-// Checked is one login and what its check said.
+// Checked is one login and what its check said. Story is the story whose env: names the check ran with, "" for
+// one that names none. Since is set when the check was of one row, to that row's time: a pass then drops no other.
 type Checked struct {
 	Login Login
 	State State
+	Story string
+	Since time.Time
 }
 
 // What gh says of its login: its exit when it has none, and the status GitHub answers a good and a bad one with.
@@ -143,7 +147,7 @@ const (
 )
 
 const (
-	lockWait  = 10 * time.Second // how long Record waits for the lock
+	lockWait  = 10 * time.Second // how long Record waits for the lock, at most
 	lockStale = time.Minute      // the age past which a lock a killed start left is cleared
 )
 
@@ -153,12 +157,15 @@ type File struct {
 	Now     func() time.Time
 	Sleep   func(time.Duration)
 	Project string
+	Wait    time.Duration // how long Record waits for the lock when that is under lockWait, 0 for lockWait
 }
 
-// Row is one line of the file: the login, a tab and the time in RFC 3339, UTC.
+// Row is one line of the file: the login, a tab and the time in RFC 3339, UTC, then, when the refused check ran
+// with a story's env: names, a tab and that story, so a later check can run with them too.
 type Row struct {
 	Login Login
 	Since time.Time
+	Story string
 }
 
 // Rows gives the file's rows, none when there is no file. A line it cannot read is an error.
@@ -172,17 +179,18 @@ func (f File) Rows() ([]Row, error) {
 	}
 	var rows []Row
 	for line := range strings.Lines(string(b)) {
-		name, at, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+		name, rest, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+		at, story, _ := strings.Cut(rest, "\t")
 		since, err := time.Parse(time.RFC3339, at)
 		if name == "" || err != nil {
 			return nil, fmt.Errorf("line %d is not a login and a time", len(rows)+1)
 		}
-		rows = append(rows, Row{Login: Login(name), Since: since})
+		rows = append(rows, Row{Login: Login(name), Since: since, Story: story})
 	}
 	return rows, nil
 }
 
-// Record adds a row for each bad login that has none, so the first time stays, and drops each fine one's. A
+// Record adds a row for each bad login that has none, so the first time stays, and drops each fine or unused one's. A
 // login that was not checked keeps what it has. With nothing to change it takes no lock and writes nothing.
 func (f File) Record(checked []Checked) error {
 	now := f.Now().UTC().Truncate(time.Second)
@@ -193,8 +201,12 @@ func (f File) Record(checked []Checked) error {
 	if err := f.Store.MkdirAll(f.Project + swarmDir); err != nil {
 		return err
 	}
+	wait := lockWait
+	if f.Wait > 0 {
+		wait = min(wait, f.Wait)
+	}
 	d := dirlock.Deps{Store: f.Store, Now: f.Now, Sleep: f.Sleep}
-	if err := dirlock.Take(d, dirlock.Lock{Path: f.Project + lockPath, Wait: lockWait, StaleAfter: lockStale}); err != nil {
+	if err := dirlock.Take(d, dirlock.Lock{Path: f.Project + lockPath, Wait: wait, StaleAfter: lockStale}); err != nil {
 		return err
 	}
 	defer func() { _ = dirlock.Release(f.Store, f.Project+lockPath) }() // one left behind goes stale in a minute
@@ -203,7 +215,11 @@ func (f File) Record(checked []Checked) error {
 	}
 	var b strings.Builder
 	for _, r := range apply(rows, checked, now) {
-		b.WriteString(string(r.Login) + "\t" + r.Since.Format(time.RFC3339) + "\n")
+		b.WriteString(string(r.Login) + "\t" + r.Since.Format(time.RFC3339))
+		if r.Story != "" {
+			b.WriteString("\t" + r.Story)
+		}
+		b.WriteString("\n")
 	}
 	return f.Store.WriteAtomic(f.Project+filePath, []byte(b.String()))
 }
@@ -214,10 +230,12 @@ func apply(rows []Row, checked []Checked, now time.Time) []Row {
 	for _, c := range checked {
 		is := func(r Row) bool { return r.Login == c.Login }
 		switch {
-		case c.State == Fine:
-			out = slices.DeleteFunc(out, is)
+		case c.State == Fine, c.State == Unused:
+			out = slices.DeleteFunc(out, func(r Row) bool {
+				return is(r) && (c.Since.IsZero() || r.Since.Equal(c.Since) && r.Story == c.Story)
+			})
 		case c.State == Bad && !slices.ContainsFunc(out, is):
-			out = append(out, Row{Login: c.Login, Since: now})
+			out = append(out, Row{Login: c.Login, Since: now, Story: c.Story})
 		}
 	}
 	return out
