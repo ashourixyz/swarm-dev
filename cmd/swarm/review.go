@@ -68,7 +68,7 @@ type reviewStop struct{ code int }
 func (s *reviewStop) Error() string { return "stopped by a signal (exit " + strconv.Itoa(s.code) + ")" }
 
 func init() {
-	register("review", entry{needsFrame: true, run: reviewCmd})
+	register("review", entry{needsFrame: true, run: waitGithubRun(reviewCmd)})
 }
 
 // reviewCmd is the review entry: review.Mark over reviewMarkDeps. Its die is kept by the
@@ -199,7 +199,7 @@ func reviewHeads(c *call, file, want string, urls []string) ([]string, []review.
 	prs, _, _ := frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}.FM(file, reviewKeyPRs)
 	it := review.HeadsItem{Slug: strings.TrimSuffix(filepath.Base(file), reviewItemExt),
 		Story: strings.HasPrefix(file, c.frame.board+reviewStoriesDir), PRs: strings.TrimSuffix(string(prs), "\n")}
-	d := review.HeadsDeps{Host: gh.Host{Group: true}, Stderr: c.stderr, Words: storyprs.Words,
+	d := review.HeadsDeps{Host: waitGithubHost(c, gh.Host{Group: true}), Stderr: c.stderr, Words: storyprs.Words,
 		MergesOnly: func(repo, n, reviewed, head, base string) (merge.MergesOnlyResult, error) {
 			return reviewMergesOnly(c, repo, n, reviewed, head, base)
 		},
@@ -226,7 +226,7 @@ func reviewMergesOnly(c *call, repo, n, reviewed, head, base string) (merge.Merg
 	m := *c
 	m.args = append([]string{repo, n, reviewed, head, base}, reviewMergesArgs()...)
 	m.stdin, m.stdout, m.stderr, m.kept = nil, &out, &out, nil
-	code := mergesOnlyEntry(&m, prFetchRepo, prFetchHost)
+	code := mergesOnlyEntry(&m, prFetchRepo, waitGithubHost(c, prFetchHost))
 	text := strings.TrimRight(out.String(), "\n")
 	last := text[strings.LastIndex(text, "\n")+1:]
 	switch {
@@ -249,7 +249,7 @@ func reviewMergesOnly(c *call, repo, n, reviewed, head, base string) (merge.Merg
 func reviewCIHead(c *call, ctx context.Context, repo, head, base, n string, changed int) (int, string) {
 	var out bytes.Buffer
 	d := ciGateDeps(c)
-	d.Host, d.Stdout, d.Stderr, d.Context = gh.Host{Group: true}, &out, &out, ctx
+	d.Host, d.Stdout, d.Stderr, d.Context = waitGithubHost(c, gh.Host{Group: true}), &out, &out, ctx
 	code := merge.CIGate(d, []string{"head", repo, head, base, n, strconv.Itoa(changed)})
 	if ctx.Err() != nil {
 		return reviewCutExit, ""

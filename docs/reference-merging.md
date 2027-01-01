@@ -479,6 +479,20 @@ While a bot's thread is open, merge refuses with `held: open review-bot thread: 
 When the threads cannot be read, it refuses with `held: the review threads of <PR URL> cannot be read, so whether a review bot's thread is open is unknown: <why>; run swarm.sh merge again`.
 A thread a person opened holds nothing.
 
+**The rate limited line.** `gh pr merge`, `gh pr ready`, the review threads and the merge queue have no REST form, so `merge` cannot go on once GitHub's GraphQL budget is spent.
+A wait inside the run would miss a push, a release freeze or a new lead, so `merge` ends at once, with the refusal and exit code it gives for that read, then a last line on stderr: `rate limited: GitHub's GraphQL budget resets at <time>; run swarm.sh wait-github in the background, then run this command again`.
+Run [`swarm.sh wait-github`](#commands), then the same merge again: it makes every check afresh, the PR's head included.
+`_review-threads`, `_pr-ready` and `review` end the same way.
+The line comes only when the command fails after GraphQL refused one of its gh calls for a spent budget, and the reset is still ahead.
+A secondary limit, a spent REST budget and a read that goes on by REST print no such line.
+The time is kept in `.swarm/gh-graphql-spent`, in epoch seconds.
+The command first writes 5 minutes from now there, with no gh call.
+Then it asks GraphQL for its `rateLimit`, up to 3 times, and takes the reset of the first answer with 0 points left.
+It does not ask `gh api rate_limit`: GitHub keeps two GraphQL counters for a login, and that read can show room in one while the other refuses every call.
+With no such answer, or a reset over 61 minutes ahead, the 5 minutes stand.
+A time still ahead is never moved earlier, and one over 61 minutes ahead counts as none.
+The wait in the merge queue (below) is apart from this: the PR stays queued there, and `merge` waits itself.
+
 **Held for dropped base lines.** A builder that merges the base into its branch and resolves a
 conflict can drop a line the base had, and neither CI nor the review may notice
 ([#693](https://github.com/redscaresu/swarm-dev/issues/693)). Under either merge mode, `merge` checks a
@@ -2079,6 +2093,14 @@ After those, it prints the lead's notes on swarm-dev, each covered, unclear or s
 It lists the lead's own scripts there too, with the swarm-dev command that now does each known one's job.
 A note can also be `check` there, beside the docs lines changed since the agents' old version that name a command, flag or setting key it quotes.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
+
+**`swarm.sh wait-github`**
+Wait until GitHub's GraphQL budget resets, after a command whose last line is `rate limited: ...` ([§ Merging](#merging), The rate limited line).
+It waits until the time in `.swarm/gh-graphql-spent` has passed, prints one line and exits 0.
+With no time there, or one that has passed or is over 61 minutes ahead, it exits 0 at once.
+It reads the file again every 30 seconds, so it follows a time that another command moves later.
+It makes no GitHub call.
+It can take an hour, so run it in the background; a TERM, HUP or INT ends it with exit 143, 129 or 130.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**
 Wait for the checks on a PR's head and print the head SHA and each check.

@@ -46,9 +46,6 @@ const (
 // buildHead is a PR head as branch_merged takes one: a full commit SHA.
 var buildHead = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
-// buildRateLimit is what gh says on stderr when a rate limit, the hourly or the secondary, refused it.
-var buildRateLimit = regexp.MustCompile(`(?i)rate limit`)
-
 // ErrBuildUnread is BranchMerged's and KeptBuild's error for a read that failed (bash's branch_merged
 // exit 1 and kept_build exit 2): reconcile then leaves the story as it is and holds the pull.
 var ErrBuildUnread = errors.New("the story's build or the PRs on its branch could not be read")
@@ -177,7 +174,7 @@ func (d BuildDeps) prList(nwo, branch, state, fields, jq string) (string, error)
 // one that worked included. The reset it names is that of the first budget of keys (ghrate's) that is spent,
 // each read through host within wait.
 func RateLimited(host iface.CodeHost, res iface.GhResult, wait time.Duration, keys ...string) error {
-	if readsOK(res) || !buildRateLimit.Match(res.Stderr) {
+	if ghrate.Refused(res) == ghrate.NotRefused {
 		return nil
 	}
 	for _, key := range keys {

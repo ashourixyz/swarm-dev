@@ -39,5 +39,10 @@ reply (the fix's commit, or why not) to a file with the Write tool, then run
 thread and resolves it. It resolves only an open review-bot thread of this PR. When either form exits 3
 (a read of GitHub that failed), run it once more: a second failure stops the review with
 `stopped: could not read the review threads: <what it printed>`, as above.
+When the last line of a `_review-threads`, `_pr-ready`, `review` or `merge` run starts `rate limited:`,
+GitHub's GraphQL budget is spent. That is no failure to read, no `held:` and no stop note, whatever the
+lines above it say. Run `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh wait-github` in the background (Bash run_in_background) and wait
+for it to exit, then run the same command once more, from the start. After a fourth such line for one
+command, wait no more: it has failed as its other lines say, so stop as this brief has it for them.
 This is review round 1 of the story: its gates are the green step, the dropped-lines check and the review bot's comments, and you run no codex: codex is off for builders.
 Tests (review_verify = ci): trust CI for the tests; run no local test suite and no mutation run.

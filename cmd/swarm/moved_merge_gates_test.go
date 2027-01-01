@@ -622,6 +622,8 @@ func (f *movedMergeGatesFix) graphql(in func(string) bool, args []string) (out, 
 		return f.serveKey("mq")
 	case in("mutation("):
 		return `{"data":{}}`, ""
+	case in("query=query{rateLimit{remaining resetAt}}"): // ghrate.SpentMark's ask
+		return f.serveKey("ratelimit")
 	}
 	if out, errs = f.serveKey("queue"); strings.Contains(out, `"state":"MERGED"`) {
 		f.mergedAt()

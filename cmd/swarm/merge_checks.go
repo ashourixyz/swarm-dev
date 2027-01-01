@@ -103,7 +103,7 @@ func (m *mergeRun) pullForward(ctx context.Context, old, next string) {
 }
 
 // headCheck is head_green (HeadGreen): GraphQL first, as wait-pr's poll reads, under merge's own rate
-// loop, then REST.
+// loop, then REST. A refusal of its GraphQL read ends nothing, so that host is not waitGithubHost's.
 func (m *mergeRun) headCheck(ctx context.Context) string { return merge.HeadGreen(m.headCall(ctx)) }
 
 // headCall is headCheck's read of the run's head, which swarm.sh ready makes too.
@@ -217,10 +217,11 @@ func (m *mergeRun) droppedHold(ctx context.Context, head string) (refusal, hold 
 	if strings.HasPrefix(m.item, c.frame.board+mergeChecksStories) {
 		pr.Story = m.target
 	}
-	d, o := droppedCmdDeps(c, prFetchRepo, prFetchHost, ctx), droppedCmdOpts(c, wait)
+	host := waitGithubHost(c, prFetchHost)
+	d, o := droppedCmdDeps(c, prFetchRepo, host, ctx), droppedCmdOpts(c, wait)
 	got := merge.DroppedHold(pr, merge.DroppedHoldReads{
-		Commits: func() (string, int) { return droppedHoldCommits(ctx, prFetchHost, pr, wait) },
-		Head:    func() string { return droppedHoldHead(ctx, prFetchHost, pr, wait) },
+		Commits: func() (string, int) { return droppedHoldCommits(ctx, host, pr, wait) },
+		Head:    func() string { return droppedHoldHead(ctx, host, pr, wait) },
 		Check: func(args []string) merge.DroppedHoldRun {
 			res := merge.DroppedCmd(d, o, args)
 			out, errs := droppedCmdText(res)
@@ -273,7 +274,7 @@ func (m *mergeRun) prHLD() (string, string, bool, error) {
 		m.warn(mergeBoardReadsWarn + msg)
 		return "", "", false, errors.New(msg)
 	}
-	h, held, _, err := readerPRHLDFind(m.c, mergeHost, git.Repo{}, m.a.URL, m.head, m.pr.Base)
+	h, held, _, err := readerPRHLDFind(m.c, waitGithubHost(m.c, mergeHost), git.Repo{}, m.a.URL, m.head, m.pr.Base)
 	var moved *merge.PRHLDMoved
 	if err != nil && !errors.As(err, &moved) {
 		m.warn(mergeBoardReadsWarn + err.Error())
