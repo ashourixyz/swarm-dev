@@ -177,7 +177,7 @@ func storyDeps(c *call, slug string, environ []string) (story.BuildDeps, error) 
 	}
 	return story.BuildDeps{FM: w.fm, Starts: starts, Out: c.stdout, Err: c.stderr,
 		FixMainWrote: w.fixMainWrote, FixMainWhy: func() string { return fixmain.Why(slug) }, LeadHold: w.leadHold, LoadHold: w.loadHold,
-		ClashParent: w.clashParent, Overlap: w.overlap, Role: w.role, Env: w.storyEnv, Policy: w.policy, RepoDir: w.repoDir,
+		ClashParent: w.clashParent, Overlap: w.overlap, Role: w.role, Env: w.storyEnv, Policy: w.policy, Logins: w.logins, RepoDir: w.repoDir,
 		Trusted: w.trusted, Goal: w.goal, Base: w.base, Unpushed: w.unpushed,
 		WorktreeFor:      func(src string) string { return unblockWorktreeFor(src, slug) },
 		BuildExists:      func(src string) bool { return w.board.BuildExists(src, slug) },

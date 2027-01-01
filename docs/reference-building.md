@@ -530,6 +530,22 @@ With `max_load` set, `story --strict` also refuses while the machine's 1-minute 
 The conductor logs a `hold` line for the story with that load, and starts it in a later wave, once the load has dropped.
 With nothing of its own running to end a wave, it waits 5 minutes and tries again.
 
+**The login check.** Before it makes anything, `story`, with or without `--strict`, checks each login the builder needs that a command can check.
+
+- gh: `gh api --hostname github.com --include rate_limit`, which costs nothing of GitHub's limits. GitHub's 401, or gh's exit 4 for no login, is a bad login.
+- Claude: `claude auth status --json`, where only `loggedIn: false` is a bad login. It asks no network, so a login the server has ended still passes, and the agent then stops on it.
+- On Bedrock, Foundry or Vertex it checks gh alone, since no command checks their key or token without sending it.
+
+Each check runs in the environment the builder will get, so a `GH_TOKEN` that only your session has does not count, and one that `env:` or `agent_env` names does.
+A bad login refuses the start: `<slug> was not started: the <gh|Claude> login has expired or is missing, exit: <gh auth login|/login>, then start it again`.
+With both bad, it names each with its exit.
+The refusal makes no worktree, branch or pane, and counts no attempt.
+A check that finds no network, gets an error from GitHub or has no answer in 10 seconds stops nothing: `story` prints `<slug>: the <gh|Claude> login could not be checked, which does not stop its start` and goes on.
+`.swarm/logins` has one line for each login that stopped a build: its name, a tab and the time of the first refusal (UTC).
+A start whose check passes takes that login's line out, and a check that got no answer leaves it.
+`story` prints and keeps no other word of what gh or Claude Code says, since both name your account.
+On this refusal a conductor starts no other story, and tries the same one again every 5 minutes until you have logged in.
+
 A `<file>:<part>` entry matches an entry in the same file whose part has the same words, or where one part's words start the other's, past a
 leading `§`, `#`, "the", "a" or "an".
 So `docs/method.md:§ Building` matches `docs/method.md:Building` and `docs/method.md:Building waves`, and `docs/method.md:merge queue` does not match `docs/method.md:merge base`.
@@ -1470,6 +1486,7 @@ Status reads the board PR rows from this clone and asks GitHub nothing, so a PR 
 **`swarm.sh story [--strict] <slug>`**
 Build one story.
 It warns when an open story of another epic touches the same part (or one that starts with it) or both name the bare file; `--strict` refuses instead, and conductors always pass it ([details](method.md)).
+It refuses while the gh login, or the Claude login of a session that runs on one, has expired or is missing ([§ Building](reference-building.md#building), The login check).
 It refuses a story whose file in the main checkout has an edit `origin/<base>` lacks, uncommitted or in a local commit ([§ Building](reference-building.md#building), Board state).
 Before it reads anything, it refuses a project that is a board PR's worktree, `<repo>-wt/_board-*`, as `SWARM_PROJECT` can name one: that worktree's board is a stale copy, and the refusal names the main checkout to run it from.
 When a start runs nothing, it waits 3 seconds and starts the builder again in the same worktree with the same brief, up to 3 starts in all.

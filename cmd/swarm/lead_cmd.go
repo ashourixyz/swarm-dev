@@ -95,9 +95,8 @@ func init() {
 //     leadCmdAgentExit, each with one line;
 //   - no board, no session id or one ValidID refuses, and a lead file Read refuses each print why no
 //     lead is recorded and exit 0, a bad file with one warning on stderr naming its line;
-//   - Claim. Already and Refused, by id, log nothing. Already reads ps only when CLAUDE_PID is not the lead
-//     row's pid, and may then append the row of a resumed lead's process (resumed). Refused leaves the lead
-//     file, and reads ps only when CLAUDE_PID is that pid: an old id of the lead's own process is the lead;
+//   - Claim. Already and Refused, by id, leave the lead file and log nothing, and read no ps but for a
+//     refused id whose CLAUDE_PID is the lead row's: an old id of the lead's own process is the lead;
 //   - otherwise one ps read gives the start of CLAUDE_PID. A caller that is the lead's process under a
 //     new id rekeys: its row keeps the lead with the new id. One that is a superseded session's
 //     process prints the superseded line and writes nothing. One in the background (background) that
@@ -193,7 +192,6 @@ func (r *leadCmdRun) claim() int {
 	out := state.Claim(r.id, pid, leadfile.NoStart, r.d.now())
 	switch out.Result {
 	case leadfile.Already:
-		r.resumed(state.LeadRow, pid)
 		return r.leads(leadCmdLineAlready)
 	case leadfile.Refused:
 		if r.leadsByProcess(state.LeadRow, pid) {

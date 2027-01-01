@@ -293,3 +293,14 @@ func TestRunAddsEnvBesideTheProcesss(t *testing.T) {
 	got = Host{}.Run(context.Background())
 	check(t, got, want{stdout: "added=unset kept=yes\n"})
 }
+
+// If EnvOnly let this process's environment through, a login check would pass on a token an agent never
+// gets, with an Env that is empty too.
+func TestRunGivesEnvAloneWithEnvOnly(t *testing.T) {
+	stub(t, "echo \"added=${GH_ENV_ADDED-unset} kept=${GH_ENV_KEPT-unset}\"")
+	t.Setenv("GH_ENV_KEPT", "yes")
+	got := Host{Env: []string{"GH_ENV_ADDED=1"}, EnvOnly: true}.Run(context.Background())
+	check(t, got, want{stdout: "added=1 kept=unset\n"})
+	got = Host{EnvOnly: true}.Run(context.Background())
+	check(t, got, want{stdout: "added=unset kept=unset\n"})
+}

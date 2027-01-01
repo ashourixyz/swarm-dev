@@ -1593,10 +1593,8 @@ It learns its session from `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, which Clau
 An agent's session (`SWARM_AGENT` or `SWARM_GH_CALLER` set) is never the lead: it exits 1 with one line.
 With no board yet (neither `<board>/stories` nor `<board>/epics` is a folder, whether or not `stories/README.md` exists), no session id or one that is not a session id, or a lead file it cannot read, it prints why no lead is recorded and exits 0.
 A session that leads already prints `lead: this session is the lead already`, and a superseded one prints `superseded: another lead took over at <time>, exit: end this session`.
-Neither logs anything, and at the recorded pid neither writes to the lead file or reads `ps`, so a `/loop` tick costs one read of that file, and for the lead one of the list of projects below.
-A lead whose `CLAUDE_PID` is not the recorded pid, as after `claude --resume`, costs one `ps` read, and appends a row with its new process once the recorded one has gone (the lead file, § The lead).
-When that row cannot be written, stderr gets one line, and stdout and the exit stay the same.
-A superseded session reads `ps` only when its `CLAUDE_PID` is the lead's pid: one read tells whether its id is an old id of the lead's own process, which is the lead already.
+Neither writes to the lead file or logs anything, and neither reads `ps`, so a `/loop` tick costs one read of that file, and for the lead one of the list of projects below.
+The one exception is a superseded id whose `CLAUDE_PID` is the lead's pid: one `ps` read tells whether it is an old id of the lead's own process, which is the lead already.
 Otherwise it reads the session's start from one `ps` read and appends its claim.
 Before a claim that would take the lead from another session, a second `ps` read tells whether this session is in the background; one that is prints the `superseded: a background session takes no lead` line and writes nothing (the lead file, § The lead).
 It then reads the file again and prints what the replay now says: `lead: this session took the lead`, `lead: this session took the lead from session <id> (pid <pid>)` (`pid not recorded` for a pid of 0), or the superseded line when another claim landed after its own.
