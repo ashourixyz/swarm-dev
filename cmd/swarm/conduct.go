@@ -214,6 +214,7 @@ func conductDeps(c *call, environ []string, tab *conductTab) (conduct.StartDeps,
 	}
 	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
 	return conduct.StartDeps{FM: fm, Names: names, Kinds: strings.Fields(c.frame.agentKinds), Sep: swarmsSep, Out: c.stdout, Err: c.stderr,
+		Now:      clock.Real,
 		Stop:     func() (string, bool) { return conductStop(c, env) },
 		Claude:   func() error { return startcheck.RequireClaude(h, "", env[startcheckPaneVar]) },
 		StoryEnv: func(story string) (string, error) { return storyEnvNames(c, lists, story, environ) },

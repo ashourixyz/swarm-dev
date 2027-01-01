@@ -105,8 +105,8 @@ func (f *startFake) setup(t *testing.T) {
 	if f.c["inbox"] != "" {
 		inbox := f.proj + "/.swarm/inbox/" + conductor.Name(f.proj, f.epic)
 		must(os.MkdirAll(inbox+".lock", 0o755))
-		for _, ext := range startInbox {
-			startWrite(t, inbox+ext, "old "+ext+"\n")
+		for _, file := range startInbox {
+			startWrite(t, inbox+file.ext, "old "+file.ext+"\n")
 		}
 	}
 	if file, line, ok := strings.Cut(f.c["records"], "\t"); ok {
@@ -149,6 +149,7 @@ func (f *startFake) deps(out, errw *bytes.Buffer) StartDeps {
 		State:    swarm + "/state", Panes: swarm + "/panes", Retired: swarm + "/retired.tsv", Agents: swarm + "/agents.tsv", Max: 32}
 	return StartDeps{FM: frontmatter.Writer{Reader: r, Lock: lock, CheckKeys: true}, Names: names, Kinds: envKinds,
 		Sep: " · ", Out: out, Err: errw,
+		Now:    func() time.Time { return time.Unix(1797584400, 0) },
 		Lock:   func(string) (func(), error) { return func() {}, nil },
 		Stop:   func() (string, bool) { return f.c["stop"], f.c["stop"] != "" },
 		Claude: func() error { return f.err("claude") },
@@ -264,7 +265,7 @@ func (f *startFake) run(t *testing.T) string {
 }
 
 // TestStart holds Start to bash's recorded run of each scene: the exit, what it printed, its events, the
-// steps it called and the files it left. A refusal (bad slug, the backlog's name, no epic file, a bad
+// steps it called and the files it left, which since bash include the lead's copies of an old inbox's notes. A refusal (bad slug, the backlog's name, no epic file, a bad
 // parent:, the lead agents' label, the merge-rule stop, no Claude Code, an env refusal, a name clash, a
 // held name) writes no file and opens no workspace; stop-first to clash are the order, each with every
 // later check failing too.
@@ -445,6 +446,76 @@ func TestStartThenANoteLands(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(inbox); !strings.Contains(string(b), "start s2\n") {
 		t.Errorf("the new conductor's inbox holds %q, want the note", b)
+	}
+}
+
+// startNotes writes conduct-e's inbox with an unread note and a read in progress, and gives its base.
+func startNotes(t *testing.T, f *startFake) string {
+	t.Helper()
+	inbox := f.proj + "/.swarm/inbox/conduct-e"
+	startWrite(t, inbox+".md", "From review-s1 (2026-12-18T08:00:00Z):\n\nstart s2\n\n")
+	startWrite(t, inbox+".reading.md", "From the lead (2026-12-18T07:00:00Z):\n\nhold s3\n\n")
+	return inbox
+}
+
+// TestStartHandsOldNotesToTheLead: a start over an inbox with an unread note and a read in progress leaves
+// the lead a file with the whole text of each, the second saying some of it may have been acted on, and no
+// old inbox file; a blank one is removed with no file. Without the hand-off this goes red.
+func TestStartHandsOldNotesToTheLead(t *testing.T) {
+	f, d, _ := startTwice(t)
+	inbox := startNotes(t, f)
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("Start = %v", err)
+	}
+	lead := f.proj + "/.swarm/inbox/to-lead-conduct-e-20261218T090000Z"
+	for path, want := range map[string]string{
+		lead + ".md": "Note for conduct-e from review-s1, not delivered: it was not read when a new conductor started, which was not given it\n\n" +
+			"From review-s1 (2026-12-18T08:00:00Z):\n\nstart s2\n\n",
+		lead + "-2.md": "Note for conduct-e from the lead, not delivered: the old conductor had begun to read it and may have acted on some of it, " +
+			"and the new one was not given it\n\nFrom the lead (2026-12-18T07:00:00Z):\n\nhold s3\n\n",
+	} {
+		if b, err := os.ReadFile(path); string(b) != want {
+			t.Errorf("%s holds %q (%v), want %q", path, b, err, want)
+		}
+	}
+	for _, ext := range []string{".md", ".reading.md"} {
+		if _, err := os.Stat(inbox + ext); err == nil {
+			t.Errorf("the old inbox %s is still there", inbox+ext)
+		}
+	}
+
+	f.c["agents"] = "[]"
+	startWrite(t, inbox+".md", " \n")
+	if err := Start(d, "e"); err != nil {
+		t.Fatalf("the second Start = %v", err)
+	}
+	if left, _ := filepath.Glob(f.proj + "/.swarm/inbox/*"); len(left) != 2 {
+		t.Errorf("after a start over a blank inbox, %q; want the two notes to the lead alone", left)
+	}
+}
+
+// startNoLead is the store whose every exclusive create fails, as a hand-off's write does on a full disk.
+type startNoLead struct{ store.Files }
+
+func (startNoLead) CreateExclusive(string, []byte) error { return errors.New("disk full") }
+
+// TestStartKeepsNotesItCannotHandOver: with the hand-off's write failing, both old inbox files stay, stderr
+// says so for each, and the conductor still starts. If the start removes one, or fails, this goes red.
+func TestStartKeepsNotesItCannotHandOver(t *testing.T) {
+	f, d, _ := startTwice(t)
+	inbox := startNotes(t, f)
+	var errw bytes.Buffer
+	d.Err, d.FM.Store = &errw, startNoLead{}
+	if err := Start(d, "e"); err != nil || f.startCount() != 1 {
+		t.Errorf("Start = %v, %d started; want nil and 1", err, f.startCount())
+	}
+	for _, ext := range []string{".md", ".reading.md"} {
+		if _, err := os.Stat(inbox + ext); err != nil {
+			t.Errorf("an old note is gone: %v", err)
+		}
+		if want := "the notes in " + inbox + ext + " could not be handed to the lead (disk full)"; !strings.Contains(errw.String(), want) {
+			t.Errorf("stderr %q, want %q", errw.String(), want)
+		}
 	}
 }
 

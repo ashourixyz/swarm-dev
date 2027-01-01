@@ -1,2 +1,2 @@
-# the five inbox files go once the conductor has started; a stale .lock stays for tells' Lock
+# the five inbox files go once the conductor has started, the two that hold notes to the lead, each as its own file, which bash never did; a stale .lock stays for tells' Lock
 inbox	1
