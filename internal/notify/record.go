@@ -30,6 +30,10 @@ const (
 	RowYes  = "yes"  // the user said they saw it
 )
 
+// RowLeadGone starts the name of the row internal/outsidecheck keeps of a lead it found gone. The lead's
+// session and pid follow.
+const RowLeadGone = "lead-gone:"
+
 // The rows Send keeps. rowSent and rowHeld are of one item each and end with its key.
 const (
 	rowSent   = "sent"   // the item was in a notification
@@ -62,6 +66,27 @@ func (f File) Row(name string) (time.Time, error) {
 // dirlock.ErrHeld when a sender still holds the lock after setRowWait.
 func (f File) SetRow(name string) error {
 	return f.update(setRowWait, func(rs rows) error { return f.write(rs.set(name, "", f.Now())) })
+}
+
+// MoveRow drops each named row whose name starts with prefix, then writes the row called name, "" for none,
+// with the time now. With no name and nothing to drop it takes no lock and writes nothing. Its error is
+// SetRow's.
+func (f File) MoveRow(prefix, name string) error {
+	drop := func(r row) bool { return r.key == "" && r.name != "" && strings.HasPrefix(r.name, prefix) }
+	rs, err := f.read()
+	if err != nil {
+		return err
+	}
+	if name == "" && !slices.ContainsFunc(rs, drop) {
+		return nil
+	}
+	return f.update(setRowWait, func(rs rows) error {
+		rs = rs.without(drop)
+		if name != "" {
+			rs = rs.set(name, "", f.Now())
+		}
+		return f.write(rs)
+	})
 }
 
 // update is the way to every write of the file: it takes the lock, trying for wait, reads the file again
