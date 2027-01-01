@@ -154,6 +154,30 @@ On a Mac the sender's name is Script Editor, since macOS's own `osascript` shows
 If none shows, allow Script Editor in System Settings, under Notifications.
 On Linux they go through `notify-send`, which has not been tried on a real desktop.
 
+### What the outside check sends
+
+When the lead itself stops, no `swarm.sh wait --lead` is left to tell you anything. The outside check covers that case.
+It runs outside any Claude session, every 5 minutes, and looks at each project by itself.
+It only sends notifications. It starts no session or agent, and never merges, answers or stops anything.
+[The outside check](#the-outside-check) says how it is installed and removed.
+
+It sends these at once:
+
+- The lead's session has ended. It waits for a second run to find the same, so this takes up to 10 minutes.
+- The lead's session is open, but no `swarm.sh wait --lead` has run and the lead has done nothing for 15 minutes. A long turn looks the same from outside, so it says only that the lead is quiet.
+
+Each stop is sent once, and only when an agent is at work or something waits on you.
+The same notification counts what waits on you, such as `shop: the lead has been quiet for 20 min: in its session, run swarm.sh wait --lead. 12 waiting on you, 12 new: 12 merge. See swarm.sh waits`.
+
+While no `swarm.sh wait --lead` runs, it also sends what newly waits on you, by the rules and settings above.
+While one runs, it sends those things itself and the check leaves them out.
+
+Some things it cannot see:
+
+- A question an agent asked after the last `swarm.sh wait --lead` ended is in no record. You hear only that the lead has stopped.
+- A lead you resumed but have not yet told to run `/swarm-dev:swarm` still counts as ended.
+- When `gh`'s only login is a token set in a shell, the check has none. It then sends each PR as `(not checked)`.
+
 ## The outside check
 
 When the lead's session ends, or stops watching, nothing inside Claude Code can tell you.
