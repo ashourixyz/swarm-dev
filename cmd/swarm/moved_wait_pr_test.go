@@ -136,6 +136,10 @@ func (f movedWaitFx) movedWaitPrReads(t *testing.T, want map[string]int) {
 	}
 }
 
+// movedWaitPrGraphQL is a config whose polls stay on GraphQL while it has room, whatever REST has: under auto,
+// the default, they leave a budget 10 points behind REST's.
+var movedWaitPrGraphQL = map[string]string{"proj/.claude/swarm/config": "gh_api = graphql\n"}
+
 // movedWaitPrGit makes the project a clone of o/svc, which watch and wait --lead read their repo from.
 func movedWaitPrGit(t *testing.T, f movedWaitFx) {
 	t.Helper()
@@ -170,6 +174,7 @@ func TestMovedWaitPrHeads(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			f := movedWaitPrFx(t, stub, old)
+			f.write(t, movedWaitPrGraphQL)
 			f.write(t, c.files)
 			code, out, errs := f.run(t, []string{"SWARM_MERGE_POLL=0", "SWARM_WAIT_PR_RETRY=0"}, append(append([]string{"wait-pr"}, c.args...), movedWaitPrURL)...)
 			if code != 0 || out != c.out {
@@ -231,7 +236,7 @@ func TestMovedWaitPrGraphQL(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := movedWaitPrFx(t, stub, nil)
+			f := movedWaitPrFx(t, stub, movedWaitPrGraphQL)
 			for _, m := range c.files {
 				f.write(t, m)
 			}
