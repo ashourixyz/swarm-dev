@@ -45,11 +45,10 @@ This is a parent epic.
 
 **Done when:**
 
-1. `misses-measured`: the misses are on the board, and the swarm records who noticed each new one.
-   - The lead writes a table of the private log's misses onto the board, one row for each kind: its count, who noticed first, and the child that fixes it or the reason none does.
-     The user has checked that it holds no private detail.
-   - Each row that names a child has a test in that child, or a reason it cannot have one.
-   - The code that detects a waiting item or a stop records that the swarm noticed it, and `swarm.sh intervene user-caught` stays the record of what the user noticed first.
+1. `misses-measured`: each kind of miss has a test to meet, and `swarm.sh flow` counts who noticed first.
+   - The table of the private log's misses stays on the lead's machine, in `.swarm/`, and is not published. The user chose that on 2027-01-01.
+   - Each kind of miss that a child fixes is in that child's **Done when** as a test, in general words that name no project, person or document.
+   - The swarm's own record of what it noticed is the `lead-woken` event, and `swarm.sh intervene user-caught` stays the record of what the user noticed first.
    - `swarm.sh flow` prints both counts for its window, and prints `not measured` in place of 0 where nothing was recorded.
      It is a measure only, and this epic sets no target for it.
 2. `waits-list`: one list holds everything that waits on the user.
@@ -111,9 +110,8 @@ This is a parent epic.
 
 ## Constraints
 
-- Order: child 1 comes first, and no other child is planned until its table is on the board.
-  Then children 2, 3 and 4 in that order, since each needs the one before.
-  Child 5 needs none of them and can be built beside them. Child 6 comes last and needs child 2.
+- Order: children 2, 3 and 4 in that order, since each needs the one before.
+  Children 1 and 5 need none of them and can be built beside them. Child 6 comes last and needs child 2.
 - The layer rules change. A notification and a scheduler job each start a program (`osascript`, `notify-send`, `launchctl`, `systemctl`), and today any package under `internal/adapter/` beyond the four is an error (`internal/layers/doc.go:11-12`).
   This epic adds one interface and one adapter for them, and the PR that adds them changes the layer check and `AGENTS.md` with it.
   Every other layer rule holds, and each of those program starts has a deadline.
@@ -124,4 +122,4 @@ This is a parent epic.
 - Notifications use what the machine already has. Nothing is installed for them, and no account is kept.
 - This repo is public: nothing from the private log (names, repos, organisations, quotes) goes into the epic, its children, stories, tests or PRs.
 
-**Your part:** agree the epic. Check that the miss table holds no private detail. Say yes to installing the outside check on your machine, and confirm `doctor`'s test notification. Set your quiet hours, or say you want none.
+**Your part:** agree the epic. Say yes to installing the outside check on your machine, and confirm `doctor`'s test notification. Set your quiet hours, or say you want none.

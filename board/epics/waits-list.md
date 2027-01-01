@@ -1,7 +1,7 @@
 ---
 status: active
 parent: nothing-waits-unnoticed
-depends_on: [misses-measured]
+depends_on: []
 ---
 
 # One list holds everything that waits on the user
@@ -20,7 +20,9 @@ One goal of `nothing-waits-unnoticed`, whose Problem section gives the evidence.
 6. Before leaving, the user can print every open decision in one go, each with what it holds up.
    The list is for reading: the lead still asks one question at a time.
 7. Given a time, the command sums up what has merged, which stories were held or escalated, and what has come to wait on the user since then.
-8. Each row of the miss table (`nothing-waits-unnoticed.md`) that names this epic has the test the row states.
+8. Tests for the misses this epic fixes:
+   - a PR with an open review thread, and one whose builder still has a fix to push, are each on the list as not ready, with that reason;
+   - a PR that passed review and that `merge` holds for the user (a path only they may merge, or an approval the repo needs) is on the list in the next run after the hold.
 
 Out of scope: notifications, the outside check, a new ready command, and any file but the list of projects.
 
