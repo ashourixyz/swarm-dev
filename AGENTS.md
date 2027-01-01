@@ -291,10 +291,12 @@ internal/iface/       the five interfaces the rules packages take (agent runner,
                       load.go's LoadStore is the store with one more method: it reads the 1-minute load average from the kernel, starting no process
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
                       desktop.go's Desktop shows a notification on this machine, and says why when it cannot
+                      it also loads a job file into the user's scheduler, unloads a job and says whether one is loaded
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
                       desktop/ shows a notification, with osascript on macOS and notify-send on Linux
+                      desktop/job.go loads and unloads a job, with launchctl on macOS and systemctl --user on Linux
 internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
                       plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
@@ -405,6 +407,7 @@ Development rules for anyone, agent or person, working in this repository:
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.
   A start of `gh`, `herdr`, `curl` or `claude` needs a context from `context.WithTimeout` or `context.WithDeadline`, made in the function that starts it.
   So does a start of `osascript` or `notify-send`, which show a desktop notification.
+  So does a start of `launchctl` or `systemctl`, which load and unload the scheduler's job.
   So does a start of a shell that runs a `-c` script, and of a wrapper such as `env`, `nohup`, `time`, `command`, `exec`, `nice` or `xargs`.
   The program must be a string literal or a module constant, or the deadline check fails the start; a line that ends `// no-timeout: <reason>` passes, and one with no reason fails.
   The pattern of a regexp compile or match, or of a `path.Match`, `filepath.Match` or glob, is string literals, constants and `regexp.QuoteMeta` calls; a variable in one fails the variable-pattern check unless the line ends `// loose-match: ok <reason>`.
