@@ -18,8 +18,8 @@ package main
 //     listing (status_arms.go); then herdr's workspace and
 //     tab lists, each once, and statusagents' rows in process;
 //   - the Upgrade block, the lines worked out before the Agents rows;
-//   - Waiting on you: the rows swarm.sh waits prints (waitsRows in waits.go), their login: rows worked out
-//     with the Agents rows, then one line that names that command;
+//   - Waiting on you: the login: rows (status_waits.go), worked out with the Agents rows, next's
+//     waiting_on_user rows and the board PR rows (status_waits.go), then questionwaits' question: rows;
 //   - Next: next's lines, handed status's no-agent lines so its step reads neither herdr's list nor ps
 //     again, then the idle: lines and the bottleneck line given the step.
 //
@@ -34,6 +34,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,9 +56,6 @@ const (
 	statusWorkspaceListName = "herdr workspace list"
 	statusTabListName       = "herdr tab list"
 )
-
-// statusWaitingEnd closes the Waiting on you rows, which each PR leaves as not checked.
-const statusWaitingEnd = "  swarm.sh waits prints this list alone"
 
 // errStatusCut is a read the deadline cut, or that would have started past it.
 var errStatusCut = errors.New("the report's deadline passed")
@@ -85,7 +83,7 @@ type statusWire struct {
 	w        *nextWire
 	agents   string
 	upgrades string
-	logins   []waitsRow
+	logins   []string
 	removed  bool
 	stepErr  error
 	halt     func()
@@ -93,12 +91,14 @@ type statusWire struct {
 
 // deps is internal/status.Report's Deps over s, Stacked's reads through stackedDeps.
 func (s *statusWire) deps() status.Deps {
-	s.logins = statusWaitsNoPanes() // until rows reads them
+	if nextHerdrEnv() { // outside herdr the Agents section says no agent was checked
+		s.logins = []string{statusWaitsUnchecked + "herdr gave no agent or pane list"} // until rows reads them
+	}
 	return status.Deps{
 		HerdrEnv: nextHerdrEnv(), All: s.in.all, Times: nextReportTimes(),
 		Start: s.start, End: s.end, Store: s.c.store, Now: clock.Real,
 		AgentList: s.agentList, NoAgent: s.noAgent, PaneList: s.paneList, Rows: s.rows, Upgrade: s.upgrade,
-		Stacked: s.stacked, Waiting: s.waiting, WaitingEnd: statusWaitingEnd, Next: s.next, Idle: s.idle,
+		Stacked: s.stacked, Waiting: s.waiting, Questions: s.questions, Next: s.next, Idle: s.idle,
 		Bottleneck: s.bottleneck, Out: s.c.stdout, Err: s.c.stderr,
 	}
 }
@@ -216,8 +216,17 @@ func (s *statusWire) rows(agents, panes string) string {
 	if err != nil {
 		tabs = ""
 	}
-	in := s.agentsInput(agents, panes, sessions)
-	in.Workspaces, in.Tabs = workspaces, tabs
+	ownSet := make(map[string]bool, len(own))
+	for _, p := range own {
+		ownSet[p] = true
+	}
+	in := statusagents.Input{
+		State: s.c.frame.project + nextTabRecords, All: s.in.all == statusagents.AllFlag,
+		Log: s.c.frame.agentsLog, Projects: s.c.frame.claudeProjects, Own: ownSet,
+		Agents: agents, Panes: panes, Workspaces: workspaces, Tabs: tabs,
+		Sessions: sessions, HasList: true, // a failed claude read is handed over as "", as bash's || sessions="" did
+		End: s.w.window.End, SkipFile: s.w.window.SkipFile,
+	}
 	s.logins = s.loginRows(in, claudeErr)
 	text, err := statusagents.Report(statusagents.Deps{Store: s.c.store, Runner: herdr.Runner{Ctx: s.c.ctx}, Now: clock.Real}, in)
 	if err != nil {
@@ -225,21 +234,6 @@ func (s *statusWire) rows(agents, panes string) string {
 		return ""
 	}
 	return text
-}
-
-// agentsInput is what statusagents reads, over herdr's agent and pane lists and claude agents' listing ("" for
-// one that failed). The workspace and tab lists, which only label the Agents rows, are left to rows.
-func (s *statusWire) agentsInput(agents, panes, sessions string) statusagents.Input {
-	own := map[string]bool{}
-	for _, p := range s.w.ownPanes() {
-		own[p] = true
-	}
-	return statusagents.Input{
-		State: s.c.frame.project + nextTabRecords, All: s.in.all == statusagents.AllFlag,
-		Log: s.c.frame.agentsLog, Projects: s.c.frame.claudeProjects, Own: own,
-		Agents: agents, Panes: panes, Sessions: sessions, HasList: true,
-		End: s.w.window.End, SkipFile: s.w.window.SkipFile,
-	}
 }
 
 // statusAgent is one agent of herdr's list, as status_report's pane loop reads it.
@@ -287,13 +281,19 @@ func (s *statusWire) stacked() string {
 	return strings.Join(stacked.Lines(stackedDeps(s.w.c, s.w.window, list)), "\n")
 }
 
-// waiting is the rows swarm.sh waits prints (waits.go), over the snapshot and the login: rows that rows
-// worked out.
-func (s *statusWire) waiting(agents string) string { return waitsText(s.waitsRows(agents)) }
+// waiting is waiting_on_user's rows over the snapshot, the login: rows and the board PR rows, the read
+// errors on stderr.
+func (s *statusWire) waiting() string {
+	rows, err := s.w.wait().WaitingOnUser("", false)
+	s.w.warn(err)
+	rows = slices.Concat(rows, s.logins, s.boardPRRows(rows))
+	s.w.flush()
+	return strings.Join(rows, "\n")
+}
 
-// questionRows is question_waits: questionwaits' rows over the agent list, with question_minutes and the
+// questions is question_waits: questionwaits' rows over the agent list, with question_minutes and the
 // lead's stuck and seen files where the lead queue's prompt: lines read them.
-func (s *statusWire) questionRows(agents string) []string {
+func (s *statusWire) questions(agents string) string {
 	project := s.c.frame.project
 	minutes, _ := strconv.Atoi(s.c.frame.setting(nextPromptsMinutesKey)) // one that is not a number waits 0 minutes, as next's prompt: lines read it
 	rows, err := questionwaits.Questions(questionwaits.Input{
@@ -303,9 +303,9 @@ func (s *statusWire) questionRows(agents string) []string {
 	})
 	if err != nil {
 		s.w.warnNow(nextWarnHead + err.Error())
-		return nil
+		return ""
 	}
-	return rows
+	return strings.Join(rows, "\n")
 }
 
 // next is next_lines, handed the no-agent lines status read, so the step reads no herdr list and no ps
