@@ -305,7 +305,7 @@
         "unhold\ta",
         "decline_only_round\ta\t1111111111111111111111111111111111111111",
         "event_fields\tround=2\tverdict=pass",
-        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass\thead=1111111111111111111111111111111111111111",
         "costs_money\t/p/docs/stories/a.md"
       ]
     }
@@ -339,7 +339,7 @@
         "unhold\ta",
         "decline_only_round\ta\t1111111111111111111111111111111111111111",
         "event_fields\tround=2\tverdict=pass",
-        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass\thead=1111111111111111111111111111111111111111",
         "costs_money\t/p/docs/stories/a.md"
       ]
     }
@@ -370,7 +370,7 @@
         "review_round\ta",
         "decline_only_round\ta\t1111111111111111111111111111111111111111",
         "event_fields\tround=1\tverdict=pass",
-        "record_event\treview-finished\ta\tok\tround=1\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=1\tverdict=pass\thead=1111111111111111111111111111111111111111",
         "costs_money\t/p/docs/stories/a.md"
       ]
     }
@@ -420,7 +420,7 @@
         "record_event\tbase-accepted\ta\t5555555555555555555555555555555555555555 from 1111111111111111111111111111111111111111",
         "decline_only_round\ta\t1111111111111111111111111111111111111111",
         "event_fields\tround=2\tverdict=pass",
-        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass\thead=1111111111111111111111111111111111111111",
         "costs_money\t/p/docs/stories/a.md"
       ]
     }
@@ -453,7 +453,7 @@
         "decline_only_round\ta\t1111111111111111111111111111111111111111",
         "record_event\tdecline-only\ta\tok (round 2)\tround=2\tverdict=decline-only",
         "event_fields\tround=2\tverdict=decline-only",
-        "record_event\treview-finished\ta\tok\tround=2\tverdict=decline-only",
+        "record_event\treview-finished\ta\tok\tround=2\tverdict=decline-only\thead=1111111111111111111111111111111111111111",
         "costs_money\t/p/docs/stories/a.md"
       ]
     }
@@ -485,7 +485,7 @@
         "review_round\ta",
         "decline_only_round\ta\t1111111111111111111111111111111111111111",
         "event_fields\tround=3\tverdict=pass",
-        "record_event\treview-finished\ta\tok\tround=3\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=3\tverdict=pass\thead=1111111111111111111111111111111111111111",
         "costs_money\t/p/docs/stories/a.md"
       ]
     }
@@ -725,7 +725,7 @@
         "decline_only_round\te1\t1111111111111111111111111111111111111111",
         "record_event\tdecline-only\te1\tok (round 2)\tround=2\tverdict=decline-only",
         "event_fields\tround=2\tverdict=decline-only",
-        "record_event\treview-finished\te1\tok\tround=2\tverdict=decline-only"
+        "record_event\treview-finished\te1\tok\tround=2\tverdict=decline-only\thead=1111111111111111111111111111111111111111"
       ]
     }
   }
