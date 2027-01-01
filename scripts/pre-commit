@@ -1,8 +1,18 @@
 #!/bin/sh
-# swarm-dev pre-commit hook: scan staged changes for secrets.
+# swarm-dev pre-commit hook: refuse files under .swarm/, then scan staged changes for secrets.
 # Install with `make hooks`. Bypassable with --no-verify; the CI gitleaks
-# job (a required check on main) is the load-bearing backstop.
+# job (a required check on main) makes both checks again and is the load-bearing backstop.
 set -e
+
+# swarm-dev: .swarm/ holds the swarm's local state, so refuse a commit that adds or changes a file there.
+# Removing a tracked one passes, since that is the fix.
+swarm_state="$(git diff --cached --name-only --no-renames --diff-filter=d -- :/.swarm/)" || exit 1
+if [ -n "${swarm_state}" ]; then
+  printf '%s\n' "pre-commit: .swarm/ holds the swarm's local state and is never committed, but these are staged:" "${swarm_state}" \
+    "To unstage them and keep them on disk: git rm -r -f --cached -- :/.swarm/" \
+    "Then check that .gitignore has the line .swarm/" >&2
+  exit 1
+fi
 
 echo "Scanning for secrets (gitleaks)..."
 gitleaks protect --staged --no-banner --config .gitleaks.toml

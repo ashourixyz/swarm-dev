@@ -1995,8 +1995,19 @@ Set a project up, from its git root:
 - the board templates (a file that exists is left, except a `Board.base` that is a past template nobody edited, which it replaces with the current one and says `updated`, or stops when it cannot write the replacement; an edited one is left, with the `diff` command that compares it with the current template),
 - `.claude/swarm/` with a commented `commit_trailers` line,
 - the `.gitignore` lines,
-- a `ci.yml` that runs `make check` on each PR and on pushes to origin's default branch, and fails when make has no `check` target, with a gate (`.github/swarm-board-only.sh`) that skips a PR or push changing only the board's own files (with workflows already there, it writes the gate and prints the step to add; a board outside the repo gets no gate; when origin's default branch can't be found, no CI),
+- a `ci.yml` that runs `make check` on each PR and on pushes to origin's default branch, and fails when make has no `check` target, with a gate (`.github/swarm-board-only.sh`) that skips a PR or push changing only the board's own files (with workflows already there, it writes the gate and prints the steps to add; a board outside the repo gets no gate; when origin's default branch can't be found, no CI),
 - and a pre-commit hook that runs `make check` except on a commit that changes only the board's own files (when a hook exists or `core.hooksPath` is set, it writes none and prints the lines to add before any `exec`, or, for a global `core.hooksPath`, says to add them nowhere there).
+
+The hook and the `ci.yml` also refuse files under `.swarm/`, the swarm's local state:
+- The hook stops a commit that adds or changes a file there, before its other checks, and prints each path and the command that unstages them (`git rm -r -f --cached -- :/.swarm/`, which keeps them on disk).
+- The `ci.yml` step `Refuse files under .swarm/` fails when the commit under test tracks a file there, and names each one. It runs on a board-only change too.
+- Removing a tracked file there passes both. `.claude/swarm/` is another folder, and stays allowed.
+- For a board outside the repo with workflows already there, init prints no steps, so only the hook refuses them.
+
+To get these checks in a project that already has the hook and the workflow:
+- The hook: delete `.git/hooks/pre-commit` in the main checkout, then run `swarm.sh init` again. Linked worktrees share that hook, but each clone has its own.
+- The workflow: if `ci.yml` is the only one, and you have not edited it, run `git rm .github/workflows/ci.yml`, then `swarm.sh init`, and commit the new one.
+- If you edited either, or have other workflows, copy the new lines in by hand from the plugin's [`templates/pre-commit`](../templates/pre-commit) and [`templates/ci/ci.yml`](../templates/ci/ci.yml).
 
 It never rewrites a gate or hook that exists, so a project set up before `retros/*.md` joined the board's own paths keeps the old list in both until you delete `.github/swarm-board-only.sh` and the hook swarm-dev wrote, then run init again.
 It ends by listing the files it wrote that git does not track yet, to commit.

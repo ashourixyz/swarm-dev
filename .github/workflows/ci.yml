@@ -166,6 +166,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The job has no board-only gate, so a board-only PR is checked too.
+      - name: Refuse files under .swarm/
+        run: |
+          paths="$(git ls-tree -r --name-only HEAD .swarm/)"
+          [ -n "${paths}" ] || exit 0
+          echo "::error::.swarm/ holds the swarm's local state and is never committed. Run git rm -r -f --cached -- :/.swarm/ and commit that. It is tracked here:"
+          printf '%s\n' "${paths}"
+          exit 1
       - name: Run gitleaks
         run: |
           curl -sSfL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
