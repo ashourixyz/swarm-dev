@@ -14,8 +14,8 @@ import (
 // doctorMachineRoot is how the wanted lines name a case's root.
 const doctorMachineRoot = "<root>"
 
-// If doctor stops reading one piece of the machine (HERDR_ENV, herdr's version, gh's login, Claude Code's
-// trust and settings, the origin, brew or apt-get, sha256sum or shasum, GOCACHE), or reads one in another's
+// If doctor stops reading one piece of the machine (HERDR_ENV, herdr's version, gh's and Claude's logins,
+// Claude Code's trust and settings, the origin, brew or apt-get, sha256sum or shasum, GOCACHE), or reads one in another's
 // place, its line says what is not so; if it writes a file, a check changed what it checked. This goes red
 // on each. PATH holds the case's stubs and, unless noGit is set, a link to the real git. internal/doctor's
 // tests hold each line's rule.
@@ -36,8 +36,8 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 		want             []string
 	}{
 		{name: "with every piece, brew and sha256sum",
-			programs: map[string]string{"brew": idle, "claude": idle, "bash": idle, "codex": idle, "go": idle, "sha256sum": idle,
-				"herdr": "#!/bin/sh\n[ \"$*\" = --version ] && echo 'herdr 0.9.5'\n", "gh": "#!/bin/sh\n[ \"$*\" = 'auth status' ]\n"},
+			programs: map[string]string{"brew": idle, "claude": doctorLoginsStub("claude", storyLoginsClaudeFine), "bash": idle, "codex": idle, "go": idle, "sha256sum": idle,
+				"herdr": "#!/bin/sh\n[ \"$*\" = --version ] && echo 'herdr 0.9.5'\n", "gh": doctorLoginsStub("gh", storyLoginsGhFine)},
 			inHerdr: "1", origin: "https://github.com/o/r.git",
 			claude:   `{"projects": {"<root>/proj": {"hasTrustDialogAccepted": true}}}`,
 			settings: `{"permissions": {"allow": ["Bash(swarm.sh merge *)"]}}`,
@@ -47,7 +47,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: herdr: herdr 0.9.5",
 				"ok: herdr session: this shell is inside herdr",
 				"ok: gh: on PATH",
-				"ok: gh login: gh auth status passes",
+				"ok: gh login: logged in, checked before each build",
 				"ok: git: on PATH",
 				"ok: origin: github.com/o/r",
 				"ok: sha256: sha256sum or shasum is on PATH",
@@ -58,10 +58,11 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: go cache: no build cached yet in <root>/gocache",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
 				outside,
+				"ok: Claude login: logged in, checked before each build; a login the server has ended shows only when an agent stops on it",
 			}},
 		{name: "with pieces missing, apt-get and shasum",
 			programs: map[string]string{"apt-get": idle, "bash": idle, "go": idle, "shasum": idle,
-				"herdr": "#!/bin/sh\necho 'herdr 0.9.1'\n", "gh": "#!/bin/sh\nexit 1\n"},
+				"herdr": "#!/bin/sh\necho 'herdr 0.9.1'\n", "gh": doctorLoginsStub("gh", storyLoginsGhBad)},
 			origin: "https://gitlab.com/o/r.git",
 			claude: `{"projects": {"<root>/proj": {"hasTrustDialogAccepted": false}}}`, settings: `{}`, cached: 1 << 20, code: 1,
 			want: []string{
@@ -70,7 +71,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"missing: herdr: herdr --version says 'herdr 0.9.1', and swarm-dev needs 0.9.2 or later, which keeps an agent's resume command. Fix: herdr update",
 				"missing: herdr session: this shell is not inside herdr (HERDR_ENV is not 1), and /swarm-dev:swarm opens each agent in a herdr pane. Fix: start herdr, then run claude in its pane",
 				"ok: gh: on PATH",
-				"missing: gh login: gh auth status says gh is not logged in. Fix: gh auth login",
+				"missing: gh login: it has expired or is missing. Fix: gh auth login",
 				"ok: git: on PATH",
 				"missing: origin: origin is not a GitHub repo, and swarm.sh takes the owner and repo from it. Fix: git remote set-url origin https://github.com/<owner>/<repo>.git",
 				"ok: sha256: sha256sum or shasum is on PATH",
@@ -82,6 +83,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: go cache: 1 MB in <root>/gocache, within go_cache_gb = 30",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
 				outside,
+				"missing: Claude login: claude is not on PATH, so its login cannot be read. Fix: install claude, then run /login in it",
 			}},
 		{name: "with nothing but brew on PATH", noGit: true, programs: map[string]string{"brew": idle}, inHerdr: "1", origin: "https://github.com/o/r.git",
 			claude: `{}`, settings: `{"permissions": {"allow": ["Bash(swarm.sh merge *)"]}}`, code: 1,
@@ -102,6 +104,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: go cache: not needed (go is not on PATH)",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
 				outside,
+				"missing: Claude login: claude is not on PATH, so its login cannot be read. Fix: install claude, then run /login in it",
 			}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -123,7 +126,8 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				initMust(t, os.WriteFile(root+"/gocache/0a/x-d", make([]byte, c.cached), 0o644))
 			}
 			for k, v := range map[string]string{envPath: root + "/bin", envHerdr: c.inHerdr, envClaudeConfig: root + "/cc", envUserHome: root + "/home",
-				envCodexHome: root + "/codex", "USER": doctorOutsideUser, "GOCACHE": root + "/gocache", "GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1"} {
+				envCodexHome: root + "/codex", "USER": doctorOutsideUser, "GOCACHE": root + "/gocache", "GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1",
+				"CLAUDE_CODE_USE_BEDROCK": "", "CLAUDE_CODE_USE_FOUNDRY": "", "CLAUDE_CODE_USE_VERTEX": ""} {
 				t.Setenv(k, v)
 			}
 			initMust(t, exec.Command("git", "-C", root+"/proj", "init", "-q").Run())

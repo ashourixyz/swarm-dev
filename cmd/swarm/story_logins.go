@@ -26,15 +26,9 @@ var storyLoginsGh = []string{"api", "--hostname", "github.com", "--include", "ra
 // this session runs on one, keeps what it found in .swarm/logins and refuses the start on a bad one. A login
 // that could not be checked, or a file that could not be written, is said and stops nothing.
 func (w storyWire) logins(names string) error {
-	lists, err := agentenv.Load()
+	checked, err := w.loginsChecked(names)
 	if err != nil {
 		return err
-	}
-	env := w.loginsEnv(lists, names)
-	checked := []logins.Checked{{Login: logins.Gh, State: w.loginsGh(env)}}
-	if logins.OnClaude(func(name string) string { return w.env[name] }) {
-		call := herdr.Runner{Group: true, Ctx: w.c.ctx}.ClaudeLogin(env, storyLoginsBound)
-		checked = append(checked, logins.Checked{Login: logins.Claude, State: logins.ClaudeState(call)})
 	}
 	for _, line := range logins.Unchecked(w.slug, checked) {
 		_, _ = fmt.Fprintln(w.c.stderr, line) // a line that cannot be shown changes no decision
@@ -47,6 +41,23 @@ func (w storyWire) logins(names string) error {
 		return errors.New(why)
 	}
 	return nil
+}
+
+// loginsChecked checks gh's login, and Claude's when this session runs on one, each in what an agent gets of
+// this session's environment, names being the story's env: names. doctor reads the logins through it too, with
+// no names, so it and a start use one check. It needs w's c, env and environ alone.
+func (w storyWire) loginsChecked(names string) ([]logins.Checked, error) {
+	lists, err := agentenv.Load()
+	if err != nil {
+		return nil, err
+	}
+	env := w.loginsEnv(lists, names)
+	checked := []logins.Checked{{Login: logins.Gh, State: w.loginsGh(env)}}
+	if logins.OnClaude(func(name string) string { return w.env[name] }) {
+		call := herdr.Runner{Group: true, Ctx: w.c.ctx}.ClaudeLogin(env, storyLoginsBound)
+		checked = append(checked, logins.Checked{Login: logins.Claude, State: logins.ClaudeState(call)})
+	}
+	return checked, nil
 }
 
 // loginsGh is gh's state under env.

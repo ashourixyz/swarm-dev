@@ -96,14 +96,19 @@ func ClaudeState(r iface.HerdrCall) State {
 // useVertex is Claude Code's switch to Google Vertex.
 const useVertex = "CLAUDE_CODE_USE_VERTEX"
 
-// OnClaude reports whether a session with getenv's environment runs on a Claude login: no provider is on,
-// each on only as 1 or true, as agentenv.AgentEnvNames reads them.
-func OnClaude(getenv func(string) string) bool {
-	return !slices.ContainsFunc([]string{agentenv.UseBedrock, agentenv.UseFoundry, useVertex}, func(name string) bool {
-		v := getenv(name)
-		return v == "1" || v == "true"
-	})
+// Provider is the provider a session with getenv's environment runs on, by the name the user reads, or ""
+// on a Claude login. Each is on only as 1 or true, as agentenv.AgentEnvNames reads them.
+func Provider(getenv func(string) string) string {
+	for _, p := range []struct{ name, use string }{{"Bedrock", agentenv.UseBedrock}, {"Foundry", agentenv.UseFoundry}, {"Vertex", useVertex}} {
+		if v := getenv(p.use); v == "1" || v == "true" {
+			return p.name
+		}
+	}
+	return ""
 }
+
+// OnClaude reports whether a session with getenv's environment runs on a Claude login: no provider is on.
+func OnClaude(getenv func(string) string) bool { return Provider(getenv) == "" }
 
 // Refusal is why slug's build does not start, naming each bad login and its exit, or "" with none bad.
 func Refusal(slug string, checked []Checked) string {

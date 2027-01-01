@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/codexstart"
+	"github.com/redscaresu/swarm-dev/internal/logins"
 	"github.com/redscaresu/swarm-dev/internal/startcheck"
 	"github.com/redscaresu/swarm-dev/internal/tidy"
 )
@@ -67,8 +68,10 @@ type Found struct {
 	HerdrVersion string // herdr --version's output, empty when it gave none
 	InHerdr      bool   // HERDR_ENV is 1
 
-	Gh       bool
-	GhAuthed bool // gh auth status exited 0
+	Gh bool
+
+	Logins   []logins.Checked // what a build's start would say of each login it checks
+	Provider string           // logins.Provider over this session, "" on a Claude login
 
 	Git    bool
 	Origin string // git remote get-url origin, empty when there is none
@@ -153,6 +156,7 @@ func Checks(f Found) []Result {
 		checkGoCache(f),
 		checkNotification(f.Notification),
 		checkOutside(f.Outside),
+		checkProviderLogin(f),
 	}
 }
 
@@ -256,17 +260,6 @@ func checkGh(f Found) Result {
 			installGh.on(f.Platform))
 	}
 	return ok("gh", "on PATH")
-}
-
-func checkGhAuth(f Found) Result {
-	const name, login = "gh login", "gh auth login"
-	switch {
-	case !f.Gh:
-		return missing(name, "gh is not on PATH, so its login cannot be read", "install gh, then run "+login)
-	case !f.GhAuthed:
-		return missing(name, "gh auth status says gh is not logged in", login)
-	}
-	return ok(name, "gh auth status passes")
 }
 
 func checkGit(f Found) Result {

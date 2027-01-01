@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,7 +8,6 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/desktop"
-	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -17,13 +15,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/codexstart"
 	"github.com/redscaresu/swarm-dev/internal/doctor"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/logins"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/trust"
 )
 
-// The bounds of doctor's probes.
+// The bounds of doctor's probes. storyLoginsBound is the logins'.
 const (
-	doctorGhBound      = 30 * time.Second // gh auth status, which may ask GitHub
 	doctorVersionBound = 10 * time.Second // herdr --version
 	doctorGitBound     = 10 * time.Second
 )
@@ -54,7 +52,6 @@ const doctorUsage = "usage: swarm.sh doctor [" + merge.AskedFlag + " <file>]"
 
 // doctorDeps are what doctor reaches outside the binary through, so a test can pass stubs.
 type doctorDeps struct {
-	host    iface.CodeHost
 	repo    iface.Repo
 	runner  iface.AgentRunner
 	desktop iface.Desktop
@@ -66,7 +63,7 @@ type doctorDeps struct {
 
 func init() {
 	register("doctor", entry{needsFrame: true, run: func(c *call) int {
-		return doctorCmd(c, doctorDeps{host: gh.Host{}, repo: git.Repo{}, runner: herdr.Runner{},
+		return doctorCmd(c, doctorDeps{repo: git.Repo{}, runner: herdr.Runner{},
 			desktop: desktop.Desktop{}, getenv: os.Getenv, now: clock.Real, mac: desktop.Desktop{}.Launchd(), linger: doctorOutsideLinger})
 	}})
 }
@@ -83,6 +80,12 @@ func doctorCmd(c *call, d doctorDeps) int {
 	if len(c.args) != 0 {
 		return c.die(exitUsage, doctorUsage)
 	}
+	environ := os.Environ()
+	session := storyWire{c: c, env: agentEnvMap(environ), environ: environ}
+	checked, err := session.loginsChecked("")
+	if err != nil {
+		return c.die(1, err.Error())
+	}
 	path := os.Getenv(envPath)
 	on := func(name string) bool { return onPath(c.store, path, name) }
 	f := doctor.Found{
@@ -98,6 +101,8 @@ func doctorCmd(c *call, d doctorDeps) int {
 		CodexSetting: settingOf(c, "codex"),
 		CodexWeb:     settingOf(c, codexWebSetting),
 		MergeSetting: settingOf(c, "merge"),
+		Logins:       checked,
+		Provider:     logins.Provider(func(name string) string { return session.env[name] }),
 	}
 	f.CodexProvider = codexProvider(c.store)
 	var inGit bool
@@ -106,9 +111,6 @@ func doctorCmd(c *call, d doctorDeps) int {
 	f.Trusted = trust.Decide(config, err, f.Root, inGit) == 0
 	if f.Herdr {
 		f.HerdrVersion = versionOrNone(d.runner.Version(doctorVersionBound))
-	}
-	if f.Gh {
-		f.GhAuthed = ghAuthed(d.host)
 	}
 	if f.Git {
 		f.Origin = gitOrigin(c, d.repo)
@@ -227,15 +229,6 @@ func versionOrNone(out string, err error) string {
 		return ""
 	}
 	return out
-}
-
-// ghAuthed reports whether gh auth status exits 0 within its bound. Its output, which names the
-// account, is not kept.
-func ghAuthed(host iface.CodeHost) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), doctorGhBound)
-	defer cancel()
-	res := host.Run(ctx, "auth", "status")
-	return res.NoStart == nil && !res.CutShort && res.Signal == 0 && res.Exit == 0
 }
 
 // gitOrigin is the project's origin URL, or empty when it has none or git cannot say.

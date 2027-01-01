@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/logins"
 )
 
 // If the version compare stops reading a version part by part as numbers (so 0.10.0 sorts before
@@ -162,7 +164,7 @@ func TestGoCacheLine(t *testing.T) {
 // checksReady is a machine with every piece there, with brew on it.
 func checksReady() Found {
 	return Found{Platform: Brew, Claude: true, Trusted: true, Root: "/p", Herdr: true, HerdrVersion: "herdr 0.9.5\n", InHerdr: true,
-		Gh: true, GhAuthed: true, Git: true, Origin: "https://github.com/o/r.git", Sha: true, Bash: true,
+		Gh: true, Logins: []logins.Checked{{Login: logins.Gh, State: logins.Fine}, {Login: logins.Claude, State: logins.Fine}}, Git: true, Origin: "https://github.com/o/r.git", Sha: true, Bash: true,
 		Codex: true, CodexSetting: "on", CodexWeb: "live", MergeSetting: "agent", MergeAllowed: true, UserSettings: "/cc/settings.json",
 		Go: true, GoCacheDir: "/cache", GoCacheLimit: "30", Notification: Notification{Yes: "2027-01-01"}}
 }
@@ -176,7 +178,7 @@ func TestChecksWithEveryPiece(t *testing.T) {
 		"ok: herdr: herdr 0.9.5",
 		"ok: herdr session: this shell is inside herdr",
 		"ok: gh: on PATH",
-		"ok: gh login: gh auth status passes",
+		"ok: gh login: logged in, checked before each build",
 		"ok: git: on PATH",
 		"ok: origin: github.com/o/r",
 		"ok: sha256: sha256sum or shasum is on PATH",
@@ -187,6 +189,7 @@ func TestChecksWithEveryPiece(t *testing.T) {
 		"ok: go cache: no build cached yet in /cache",
 		"ok: notification: you said on 2027-01-01 that you saw the test",
 		"ok: outside check: not installed, so nothing tells you when the lead stops. To install it, run " + OutsideInstall,
+		"ok: Claude login: logged in, checked before each build; a login the server has ended shows only when an agent stops on it",
 	}
 	results := Checks(checksReady())
 	if got := checksLines(results, ""); !slices.Equal(got, want) || Exit(results) != 0 {
@@ -204,7 +207,8 @@ func TestChecksWithAPieceMissing(t *testing.T) {
 		want []string
 	}{
 		{"claude", func(f *Found) { f.Claude = false },
-			[]string{"missing: claude: Claude Code is not on PATH; it runs every agent. Fix: brew install --cask claude-code"}},
+			[]string{"missing: claude: Claude Code is not on PATH; it runs every agent. Fix: brew install --cask claude-code",
+				"missing: Claude login: claude is not on PATH, so its login cannot be read. Fix: install claude, then run /login in it"}},
 		{"trust", func(f *Found) { f.Trusted = false },
 			[]string{"missing: trust: Claude Code does not trust /p yet, so each agent would stall on its trust prompt. Fix: run claude in /p once and accept the prompt"}},
 		{"herdr", func(f *Found) { f.Herdr, f.HerdrVersion = false, "" }, []string{noHerdr + "brew install herdr"}},
@@ -212,11 +216,9 @@ func TestChecksWithAPieceMissing(t *testing.T) {
 			[]string{"missing: herdr: herdr --version says 'herdr 0.9.1', and swarm-dev needs 0.9.2 or later, which keeps an agent's resume command. Fix: herdr update"}},
 		{"a herdr session", func(f *Found) { f.InHerdr = false },
 			[]string{"missing: herdr session: this shell is not inside herdr (HERDR_ENV is not 1), and /swarm-dev:swarm opens each agent in a herdr pane. Fix: start herdr, then run claude in its pane"}},
-		{"gh", func(f *Found) { f.Gh, f.GhAuthed = false, false },
+		{"gh", func(f *Found) { f.Gh = false },
 			[]string{"missing: gh: the GitHub CLI is not on PATH; it opens PRs, reads CI checks, merges and fetches the swarm binary. Fix: brew install gh",
 				"missing: gh login: gh is not on PATH, so its login cannot be read. Fix: install gh, then run gh auth login"}},
-		{"gh's login", func(f *Found) { f.GhAuthed = false },
-			[]string{"missing: gh login: gh auth status says gh is not logged in. Fix: gh auth login"}},
 		{"git", func(f *Found) { f.Git, f.Origin = false, "" },
 			[]string{"missing: git: git is not on PATH; every story builds in a git worktree. Fix: brew install git",
 				"missing: origin: git is not on PATH, so the origin cannot be read. Fix: install git, then git remote add origin https://github.com/<owner>/<repo>.git"}},
@@ -277,7 +279,7 @@ func TestChecksNotification(t *testing.T) {
 		f := checksReady()
 		f.Notification = c.n
 		results := Checks(f)
-		if got := results[len(results)-2].Line(); got != c.want || Exit(results) != 0 {
+		if got := results[len(results)-3].Line(); got != c.want || Exit(results) != 0 {
 			t.Errorf("%+v: exit %d and %q; want exit 0 and %q", c.n, Exit(results), got, c.want)
 		}
 	}

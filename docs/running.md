@@ -277,7 +277,7 @@ It prints one line per check, in this order:
 
 - `claude` is on PATH, and Claude Code trusts the project's main checkout, as the check before each agent starts reads it.
 - `herdr` is on PATH at 0.9.2 or later, and this shell is inside herdr (`HERDR_ENV=1`).
-- `gh` is on PATH, and `gh auth status` passes.
+- `gh` is on PATH, and its login works.
 - `git` is on PATH, and `origin` is a GitHub repo.
 - `sha256sum` or `shasum` is on PATH.
 - `bash` is on PATH.
@@ -318,6 +318,25 @@ It prints one line per check, in this order:
   - On a Mac it names each listed project that is in a folder macOS protects: `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud Drive, `~/Library/CloudStorage` or `/Volumes`.
   - It ends with what the last run could not check, and why.
   - The outside check is not tested on a real Linux machine.
+- The login that your agents run Claude on, last.
+
+doctor checks these logins with the same check that each build makes before it starts ([The login check](reference-building.md#building)):
+
+- gh's, with a read of GitHub's rate limit that costs nothing.
+  An expired or missing login is `missing:`, with `gh auth login`.
+  With no network, or an error from GitHub, the line is `not confirmed: gh login: GitHub did not answer, so it was not checked`.
+- Claude's, on a Claude subscription, with `claude auth status`.
+  A missing login is `missing:`, with `/login`.
+  When Claude Code does not say whether it is logged in, the line is `not confirmed: Claude login: ...`.
+  The check asks no server, so a login the server has ended still reads as `ok:`, and you find out when an agent stops on it.
+
+On Bedrock, Foundry or Vertex, neither doctor nor a build checks the login, since no command checks it without sending its key or token.
+The line is then `ok: <provider> login: not checked, ...`, and it never changes doctor's exit code.
+
+Each check runs with the part of your environment that an agent gets.
+So gh's login can be `missing:` while `gh` works for you, when your shell has a `GH_TOKEN` that `agent_env` does not name.
+doctor does not read the `env:` of a story, so a token that only a story names reads as `missing:` here and still works for that story.
+doctor prints no account name, and no other word of what gh or Claude Code says.
 
 `swarm.sh doctor --asked-file <file>` runs no check.
 `-` in place of the file reads the words from stdin.
@@ -330,7 +349,7 @@ An optional check says it is not needed: `ok: codex: not needed (codex = off)` w
 doctor exits 0 when no line is `missing:`, and 1 otherwise.
 It installs nothing, and never changes Claude Code's settings or trust.
 The one file it writes is `.swarm/notified.tsv`, where it keeps when it sent the test and when you said you saw it ([reference-logs.md](reference-logs.md#logs-and-outcomes)).
-The gh shim logs its `gh auth status` call in `.swarm/gh-calls.tsv`, as it logs every gh call.
+The gh shim logs its one gh call, the login check, in `.swarm/gh-calls.tsv`, as it logs every gh call.
 
 ## First run
 
