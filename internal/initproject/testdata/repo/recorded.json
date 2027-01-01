@@ -174,7 +174,7 @@
   },
   {
    "name": "ci: other workflows, board outside",
-   "stdout": "left   .github/workflows (it exists)\n",
+   "stdout": "left   .github/workflows (it exists); add this step to the job that runs your checks, before them\n      - name: Refuse files under .swarm/\n        run: |\n          paths=\"$(git ls-tree -r --name-only HEAD .swarm/)\"\n          [ -n \"${paths}\" ] || exit 0\n          echo \"::error::.swarm/ holds the swarm's local state and is never committed. Run git rm -r -f --cached -- :/.swarm/ and commit that. It is tracked here:\"\n          printf '%s\\n' \"${paths}\"\n          exit 1\n",
    "stderr": "",
    "files": {
     ".github/workflows/other.yml": {

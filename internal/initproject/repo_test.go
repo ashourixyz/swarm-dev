@@ -560,3 +560,38 @@ func repoSame(t *testing.T, bash, goRun repoRun) {
 		t.Errorf("the Go did\n%s\nbash did\n%s", g, b)
 	}
 }
+
+// TestRepoOtherWorkflowsBoardOutside: with workflows of its own and a board outside the repo, CI
+// prints the step that refuses files under .swarm/ and nothing of the board-only gate, writes nothing,
+// and a second run prints the same. A board in the repo prints the gate step first, as before.
+func TestRepoOtherWorkflowsBoardOutside(t *testing.T) {
+	want := "left   .github/workflows (it exists); add this step to the job that runs your checks, before them\n" +
+		"      - name: Refuse files under .swarm/\n" +
+		"        run: |\n" +
+		"          paths=\"$(git ls-tree -r --name-only HEAD .swarm/)\"\n" +
+		"          [ -n \"${paths}\" ] || exit 0\n" +
+		"          echo \"::error::.swarm/ holds the swarm's local state and is never committed. Run git rm -r -f --cached -- :/.swarm/ and commit that. It is tracked here:\"\n" +
+		"          printf '%s\\n' \"${paths}\"\n" +
+		"          exit 1\n"
+	c := repoCase{step: "ci", board: repoOutside, setup: repoOther}
+	f := repoBuild(t, c)
+	first := repoGo(t, f, c)
+	if first.Stdout != want {
+		t.Errorf("CI printed %q; want %q", first.Stdout, want)
+	}
+	if strings.Contains(first.Stdout, "board-only") {
+		t.Errorf("CI named the board-only gate for a board outside the repo: %q", first.Stdout)
+	}
+	if len(first.Files) != 1 || first.Files[".github/workflows/other.yml"].Text != "name: other\n" {
+		t.Errorf("CI changed the files to %v; want only the workflow it left", first.Files)
+	}
+	if second := repoGo(t, f, c); !reflect.DeepEqual(first, second) {
+		t.Errorf("a second run gave %v; want %v", second, first)
+	}
+
+	in := repoCase{step: "ci", board: "docs/", setup: repoOther}
+	got := repoGo(t, repoBuild(t, in), in).Stdout
+	if !strings.HasPrefix(got, "wrote  .github/swarm-board-only.sh (CI's board-only gate)\nleft   .github/workflows (it exists); add these steps") {
+		t.Errorf("a board in the repo printed %q; want the gate and its steps as before", got)
+	}
+}
