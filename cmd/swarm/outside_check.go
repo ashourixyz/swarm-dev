@@ -177,7 +177,9 @@ func (o *outsideCheck) all() leadNotifyList {
 		o.list.kinds = append(o.list.kinds, notify.Question)
 	}
 	logins, ok := o.logins()
-	if ok {
+	kept, keptRead := o.w.notifyLogins(outsideCheckEntry)
+	logins = append(logins, kept...)
+	if ok && keptRead { // one kind from two sources
 		o.list.kinds = append(o.list.kinds, notify.Login)
 	}
 	board, kinds := leadNotifyBoard(o.s)
@@ -186,7 +188,7 @@ func (o *outsideCheck) all() leadNotifyList {
 	return o.list
 }
 
-// logins is swarm.sh waits' own read of the expired logins, as items, and whether it worked.
+// logins is swarm.sh waits' own read of the agents stopped on an expired login, as items, and whether it worked.
 func (o *outsideCheck) logins() ([]notify.Item, bool) {
 	if !o.w.listed {
 		return nil, false

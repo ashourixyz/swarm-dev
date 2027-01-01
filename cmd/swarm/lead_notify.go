@@ -42,6 +42,9 @@ const (
 	leadNotifyQuietKey   = "quiet_hours"
 )
 
+// leadNotifySender is the poll's name in its warnings.
+const leadNotifySender = "wait --lead"
+
 // leadNotifyBoardKinds is every kind waitsBoard's items have.
 var leadNotifyBoardKinds = []next.WaitKind{
 	next.WaitReady, next.WaitBlocked, next.WaitLaterStory, next.WaitKept, next.WaitMerge, next.WaitMergeUnread,
@@ -134,9 +137,14 @@ func (w *leadWaitWire) notifyWire(ctx context.Context, bound time.Duration) (*st
 
 // notifyItems is everything that waits on the user, and the kinds whose every read worked.
 func (w *leadWaitWire) notifyItems(s *statusWire) (items []notify.Item, read []next.WaitKind) {
-	items, ok := w.notifyStops("wait --lead")
-	if ok {
-		read = []next.WaitKind{notify.Question, notify.Login}
+	items, stopsRead := w.notifyStops(leadNotifySender)
+	if stopsRead {
+		read = append(read, notify.Question)
+	}
+	kept, keptRead := w.notifyLogins(leadNotifySender)
+	items = append(items, kept...)
+	if stopsRead && keptRead { // one kind from two sources
+		read = append(read, notify.Login)
 	}
 	board, kinds := leadNotifyBoard(s)
 	return append(items, board...), append(read, kinds...)
@@ -189,11 +197,12 @@ func (w *leadWaitWire) notifyStops(who string) ([]notify.Item, bool) {
 	return items, err == nil
 }
 
-// notifyLogins is the logins that stopped a build from starting, and whether the file that keeps them was read.
-func (w *leadWaitWire) notifyLogins() ([]notify.Item, bool) {
+// notifyLogins is the logins that stopped a build from starting, and whether the file that keeps them was read. who
+// starts the warning of a read that failed.
+func (w *leadWaitWire) notifyLogins(who string) ([]notify.Item, bool) {
 	rows, err := loginFileRead(w.c)
 	if err != nil {
-		_, _ = fmt.Fprintln(w.c.stderr, nextWarnHead+"wait --lead: "+statusWaitsLine(err))
+		_, _ = fmt.Fprintln(w.c.stderr, nextWarnHead+who+": "+statusWaitsLine(err))
 	}
 	var items []notify.Item
 	for _, r := range rows {

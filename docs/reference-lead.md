@@ -312,6 +312,7 @@ Each more page of review threads adds 1 GraphQL call to a check, and a row that 
 A run with nothing new asks GitHub nothing.
 These numbers are for a run every 5 minutes, as `TestOutsideReads` in `cmd/swarm/outside_check_test.go` measures them. They are no limit.
 The expired logins come from herdr and `claude agents`, as in `swarm.sh waits`, and the questions from `.swarm/lead/stuck`, for each agent herdr still shows stopped.
+A login that stopped a build's start comes from `.swarm/logins`, as in a poll.
 What could not be read keeps its records, so it is not sent again once it can be.
 The reads have 30 seconds in all.
 A run that goes well prints nothing and exits 0.
