@@ -131,7 +131,7 @@ It is `off` by default (reference-models.md § Settings).
 
 `watch_poll` sets how many seconds `swarm.sh watch` waits between polls, 60 by default.
 Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a board with many conductors raises it to stay inside GitHub's hourly limit ([the cost per poll](reference-models.md#settings)).
-`gh_api` sets which hourly budget `watch`, `wait-pr` and `merge`'s check of its head spend: `graphql` (the default), `rest`, or `auto` for the one with more room ([reference-models.md § Settings](reference-models.md#settings)).
+`gh_api` sets which hourly budget `watch`, `wait-pr`, `merge`'s check of its head and the single PR and repo reads that have a REST form spend: `graphql` (the default), `rest`, or `auto` for the one with more room ([reference-models.md § Settings](reference-models.md#settings)).
 
 `patch_batch` sets how many fixes since the tag name a patch on their own, 1 by default.
 A `loop: true` fix still names one at once ([reference-models.md § Settings](reference-models.md#settings)).

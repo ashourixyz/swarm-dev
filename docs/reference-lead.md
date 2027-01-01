@@ -598,6 +598,7 @@ check `gh auth status`, that gh can see the repo, and `base_branches`.
 Between 2026-12-04 21:41 and 2026-12-05 10:32 UTC the swarm spent all 5,000 of its hourly REST calls four times.
 Each time, `watch`, `wait-pr` and `wait --lead` polled at full speed until the budget hit 0, then every gh call failed until the reset, and merges stopped partway.
 So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, as its first line: `<remaining> <limit> <reset, in epoch seconds>`.
+It does the same with each read it makes by REST under `gh_api` ([§ Settings](reference-models.md#settings)).
 `watch`'s reads and `wait-pr`'s CI reads are those conditional reads ([§ Flow and features](reference-logs.md#flow-and-features)).
 Before each pause, `watch`, `wait-pr` and `wait --lead` read that line.
 `wait --lead`'s own reads are not conditional, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
@@ -623,6 +624,7 @@ When both are nearly spent and GraphQL's resets first, the wait ends at GraphQL'
 `wait --lead` goes by REST's line while that has 2% or more left, and by GraphQL's once it has not.
 So it sleeps until a reset only when both are nearly spent, and then until the sooner one.
 A GraphQL budget with no line in the file counts as full.
+While `.swarm/gh-graphql-spent` names a time still ahead, and no more than 61 minutes, GraphQL counts as spent until then, whatever its line says.
 With the two loops polling by GraphQL, fewer reads write REST's line, so it is more often past its reset, and then `wait --lead` keeps its normal interval.
 
 **A usage estimate past `usage_warn_percent` wakes the lead once a week.** With the key set, each poll
