@@ -1,5 +1,6 @@
 // Package desktop is the one implementation of iface.Desktop. It shows a notification with osascript
-// on macOS and notify-send on Linux, each found on PATH, so a test's stub works.
+// on macOS and notify-send on Linux, and loads a job into launchd or systemd (job.go). It finds each
+// program on PATH, so a test's stub works.
 package desktop
 
 import (
@@ -63,7 +64,7 @@ end run`
 // the title.
 var bodyEscapes = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `\`, `\\`)
 
-// Desktop shows notifications on this machine. The zero Desktop reads the real machine; a test sets a
+// Desktop shows notifications on this machine and loads its user's jobs. The zero Desktop reads the real machine; a test sets a
 // field to stand in for another.
 type Desktop struct {
 	OS           string              // a runtime.GOOS; "" is this machine's
@@ -110,13 +111,10 @@ func (d Desktop) Notify(title, text string) error {
 // Hidden gives the first reason that holds: SWARM_NOTIFY=off, a variable of hiddenBy, no program on
 // PATH, and no desktop session of this user's.
 func (d Desktop) Hidden() string {
-	getenv := d.Getenv
-	if getenv == nil {
-		getenv = os.Getenv
+	if why := d.desktopOff(); why != "" {
+		return why
 	}
-	if getenv(offVar) == offValue {
-		return offVar + " is " + offValue
-	}
+	getenv := d.desktopGetenv()
 	for _, v := range hiddenBy {
 		if getenv(v.name) != "" {
 			return v.why + " (" + v.name + " is set)"
@@ -132,6 +130,22 @@ func (d Desktop) Hidden() string {
 		return "there is no desktop session (neither DISPLAY nor WAYLAND_DISPLAY is set)"
 	}
 	return ""
+}
+
+// desktopOff is why nothing may be started at all, SWARM_NOTIFY=off, or "" when it is not set so.
+func (d Desktop) desktopOff() string {
+	if d.desktopGetenv()(offVar) == offValue {
+		return offVar + " is " + offValue
+	}
+	return ""
+}
+
+// desktopGetenv is d.Getenv, or os.Getenv where that is nil.
+func (d Desktop) desktopGetenv() func(string) string {
+	if d.Getenv == nil {
+		return os.Getenv
+	}
+	return d.Getenv
 }
 
 // consoleHidden is why this user has no desktop session on a Mac, or "" when they have one. launchctl
