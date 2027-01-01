@@ -1,5 +1,6 @@
 // This file holds tell_gone (bin/lib/agents.sh): the final refusal of a tell to an agent with no pane,
-// or whose session has ended, naming where the lead finds its exit.
+// or whose session has ended, naming where the lead finds its exit. It also holds ToLead, which gives the
+// lead the text of a note refused because its conductor will never read it.
 
 package tell
 
@@ -38,6 +39,19 @@ func Gone(d Deps, name, why, pane string) Result {
 	}
 	return Result{Die: "could not reach " + name + ": " + why + "; this refusal is final, so do not tell it again: " + where,
 		Fields: []string{state}}
+}
+
+// ToLead is res, the refusal of the note in file to the conductor name, once HandNote has handed the note
+// to the lead: the refusal then names the file the lead has it in. When it could not, the refusal says why
+// and that the sender still has the text.
+func ToLead(d Deps, res Result, name, file, why string) Result {
+	path, err := d.HandNote(name, file, why)
+	if err != nil {
+		res.Die += "; the note could not be handed to the lead (" + err.Error() + "), so only you have its text, in " + file
+		return res
+	}
+	res.Die += "; the lead has the note's text, in " + path + ", so do not send it again"
+	return res
 }
 
 // goneWhere is where the lead finds name's exit, by its role.
