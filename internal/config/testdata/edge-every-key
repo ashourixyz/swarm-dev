@@ -33,3 +33,4 @@ usage_warn_percent = 80
 plan_parallel = 5
 max_load = 2.5
 stack_on_clash = on
+gh_api = rest

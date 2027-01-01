@@ -1,5 +1,5 @@
 ---
-status: active
+status: split
 agreed: 2027-01-01
 depends_on: []
 ---
@@ -11,7 +11,7 @@ depends_on: []
 Work and messages in the swarm mostly arrive, but an item can then sit with nobody noticing.
 The person running the swarm ends up asking whether it is alive, reporting their own merges and carrying messages between panes.
 
-- A person's log of six days of running one swarm on another project (2026-12-26 to 2026-12-31, private, read by the lead) lists about 23 misses.
+- A person's log of six days of running one swarm on another project (2026-12-26 to 2026-12-31, private, read by the lead) lists 22 misses.
   The person noticed more than half of them before the swarm did.
   On one evening 12 PRs waited on them after the loop's wake-up had lapsed, the watcher had stopped and a conductor had gone.
   In that log the lead also called a PR ready or passed five times while a review thread was open or a fix was under way.
@@ -45,11 +45,10 @@ This is a parent epic.
 
 **Done when:**
 
-1. `misses-measured`: the misses are on the board, and the swarm records who noticed each new one.
-   - The lead writes a table of the private log's misses onto the board, one row for each kind: its count, who noticed first, and the child that fixes it or the reason none does.
-     The user has checked that it holds no private detail.
-   - Each row that names a child has a test in that child, or a reason it cannot have one.
-   - The code that detects a waiting item or a stop records that the swarm noticed it, and `swarm.sh intervene user-caught` stays the record of what the user noticed first.
+1. `misses-measured`: each kind of miss has a test to meet, and `swarm.sh flow` counts who noticed first.
+   - The table of the private log's misses stays on the lead's machine, in `.swarm/`, and is not published. The user chose that on 2027-01-01.
+   - Each kind of miss that a child fixes is in that child's **Done when** as a test, in general words that name no project, person or document.
+   - The swarm's own record of what it noticed is the `lead-woken` event, and `swarm.sh intervene user-caught` stays the record of what the user noticed first.
    - `swarm.sh flow` prints both counts for its window, and prints `not measured` in place of 0 where nothing was recorded.
      It is a measure only, and this epic sets no target for it.
 2. `waits-list`: one list holds everything that waits on the user.
@@ -73,7 +72,8 @@ This is a parent epic.
    - On a machine that cannot show a notification (over SSH, with no desktop, or with no `notify-send`), `doctor` says that the user gets only the list.
 4. `outside-check`: a check outside any Claude session notices that the lead has stopped, and tells the user.
    - The operating system's scheduler runs it every 5 minutes, once for the machine, over the projects in the file child 2 keeps.
-   - It starts nothing. Its only output is a notification and a line in `.swarm/events.tsv`.
+   - It starts nothing. Its only output is a notification, a line in `.swarm/events.tsv` and the file of what was notified.
+   - With no watcher running, it sends the list's new items under child 3's rules.
    - When the lead's session has gone (the process `.swarm/lead/leads.tsv` records is not running) on two checks in a row, it notifies the user, so within 10 minutes.
    - When the session is alive but no watcher has run and the lead has logged nothing for 15 minutes, the quiet that `no-wait:` counts, it notifies that the lead has been quiet that long, and names `swarm.sh wait --lead` as the fix.
      It says quiet, since from outside a long turn and a stopped loop look the same.
@@ -110,9 +110,8 @@ This is a parent epic.
 
 ## Constraints
 
-- Order: child 1 comes first, and no other child is planned until its table is on the board.
-  Then children 2, 3 and 4 in that order, since each needs the one before.
-  Child 5 needs none of them and can be built beside them. Child 6 comes last and needs child 2.
+- Order: children 2, 3 and 4 in that order, since each needs the one before.
+  Children 1 and 5 need none of them and can be built beside them. Child 6 comes last and needs child 2.
 - The layer rules change. A notification and a scheduler job each start a program (`osascript`, `notify-send`, `launchctl`, `systemctl`), and today any package under `internal/adapter/` beyond the four is an error (`internal/layers/doc.go:11-12`).
   This epic adds one interface and one adapter for them, and the PR that adds them changes the layer check and `AGENTS.md` with it.
   Every other layer rule holds, and each of those program starts has a deadline.
@@ -123,4 +122,4 @@ This is a parent epic.
 - Notifications use what the machine already has. Nothing is installed for them, and no account is kept.
 - This repo is public: nothing from the private log (names, repos, organisations, quotes) goes into the epic, its children, stories, tests or PRs.
 
-**Your part:** agree the epic. Check that the miss table holds no private detail. Say yes to installing the outside check on your machine, and confirm `doctor`'s test notification. Set your quiet hours, or say you want none.
+**Your part:** agree the epic. Say yes to installing the outside check on your machine, and confirm `doctor`'s test notification. Set your quiet hours, or say you want none.

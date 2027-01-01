@@ -844,6 +844,7 @@ A failed list is said once, until a list succeeds again, and watch polls on.
 A failed check-runs read counts as unknown for that poll and is said once per PR, with gh's reason, until a read of that PR succeeds.
 Each poll reads a repo's open PRs, their mergeable states and their heads' check runs in one GraphQL query, which spends about 2 points of GitHub's GraphQL budget and makes no REST call.
 It takes the REST reads below instead, said once on stderr, when that query fails or the GraphQL budget is under 2% of its limit, as wait-pr does ([§ Commands](reference-merging.md#commands)).
+With `gh_api` set to `rest` or `auto`, it can read by REST first ([§ Settings](reference-models.md#settings)).
 A PR whose last commit is not its head, or whose head has more than 100 checks, has its check runs read by REST alone.
 A GraphQL poll is never conditional.
 Watches of one repo under one gh host, login and config folder share its reply through that login's machine-wide folder, kept whole for 59 seconds when gh exits 0; a failed read is never kept.

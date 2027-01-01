@@ -334,6 +334,20 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   In any other project nothing trims the cache, and `swarm.sh doctor` prints its size beside the setting.
   `swarm.sh config go_cache_gb` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
+- `gh_api` (default `graphql`): `auto`, `graphql` or `rest`: which of GitHub's two hourly budgets a read spends, where the read has both a GraphQL and a REST form.
+  Three reads follow it: `watch`'s polls, `wait-pr`'s polls (merge's own wait for CI among them) and the check of its head that `merge` and `swarm.sh ready` make.
+  `graphql` reads by GraphQL, and by REST while GraphQL has under 2% of its limit left.
+  `rest` reads by REST, and by GraphQL while REST has under 2% left.
+  `auto` reads by the budget with the larger share left. A loop starts on GraphQL and changes only when the other budget's share is at least 10 points above, so it does not flip from one poll to the next.
+  `auto` never chooses a budget under 2% while the other has more than that.
+  When both are under 2%, every mode reads by REST, and a loop waits for whichever resets first.
+  The shares come from `.swarm/gh-rate`, so the setting adds no gh call. A budget with no line there, or whose reset has passed, counts as full.
+  When a read leaves the preferred budget because it is nearly spent, the command says so once with the reset time: `swarm: <loop>: GitHub's REST budget is nearly spent (<remaining> of <limit> calls left), so polls read by GraphQL until it resets at <UTC time>`.
+  `auto` prints nothing when it changes because the other budget has more room.
+  No other `gh` read follows the setting.
+  [reference-lead.md § The lead](reference-lead.md#the-lead) says how a low budget slows the loops.
+  `swarm.sh config gh_api` prints the value in force.
+  Any other value stops `swarm.sh` with the file and line.
 - `SWARM_FORBID_PROJECT` (not a `swarm.sh config` key, an environment variable of swarm-dev's own tests): a project `swarm.sh` refuses to act on, named directly or through a worktree of it.
   The refusal says `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`.
   `cmd/swarm`'s `TestMain` sets it to the checkout its tests run from (the main checkout, from a worktree), so a `swarm.sh` call a test leaves pointed there stops before it writes.

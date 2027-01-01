@@ -17,7 +17,8 @@ const openSwarmDir = "/.swarm"
 // repo, an empty title (a caller given no title, body or more hands over none), a body file that is no
 // readable regular file, and a worktree that is not on board/<name>. It fetches the base, refusing
 // when it cannot, as the epic checks read it, then runs Checks and Publish. Last, on Stderr, it warns
-// of each new code story no plan wrote (openPlanless) and says the PR's kind (KindLine).
+// of each new code story no plan wrote (openPlanless) and of each link to a file the PR deletes
+// (linksWarn), and says the PR's kind (KindLine).
 func (d Deps) Open(name, title, body string) (string, error) {
 	if err := d.checkName(name); err != nil {
 		return "", err
@@ -53,6 +54,7 @@ func (d Deps) Open(name, title, body string) (string, error) {
 		board += "/" + rel
 	}
 	d.openPlanless(name, wt, board, changes)
+	d.linksWarn(wt, changes)
 	_, _ = io.WriteString(d.Stderr, KindLine(d.Store, name, board)+"\n")
 	return url, nil
 }

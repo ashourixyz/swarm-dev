@@ -82,4 +82,6 @@ CFG_patch_batch=1
 SRC_patch_batch=default
 CFG_go_cache_gb=30
 SRC_go_cache_gb=default
+CFG_gh_api=graphql
+SRC_gh_api=default
 exit 0

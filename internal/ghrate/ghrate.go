@@ -2,7 +2,8 @@ package ghrate
 
 // GitHub's budgets as the poll loops' reads last left them, in .swarm/gh-rate, and the back-off each
 // loop takes from them: bin/lib/merge.sh's rate_lines, rate_parse, rate_spent, rate_utc, rate_backoff,
-// rate_keep_graphql, poll_graphql_due and rate_reset, rule for rule.
+// rate_keep_graphql, poll_graphql_due and rate_reset, rule for rule. The form a poll reads by, which bash
+// had no choice of, is form.go's.
 //
 // The file's first line is REST's, as the gh shim (bin/gh-shim/gh, still bash) last read it from a
 // reply's headers: `<remaining> <limit> <reset epoch>`. A line `graphql <remaining> <limit> <reset
@@ -25,8 +26,8 @@ import (
 // The back-off's thresholds, as bash's rate_backoff had them:
 // under ghrateSlowPercent of the limit left a loop pauses ghrateSlowTimes its interval, under
 // ghrateSlowerPercent ghrateSlowerTimes, and under ghrateStopPercent it waits for the reset,
-// ghrateResetSlack seconds past it, so the next read meets the new budget. Under ghrateStopPercent a
-// GraphQL budget is nearly spent, and polls read by REST.
+// ghrateResetSlack seconds past it, so the next read meets the new budget. A budget under
+// ghrateStopPercent is nearly spent, and reads go by the other form (form.go).
 const (
 	ghrateSlowPercent   = 20
 	ghrateSlowTimes     = 2
@@ -60,9 +61,9 @@ const (
 type Via string
 
 const (
-	ViaLead    Via = ""        // wait --lead's plain reads: REST's
+	ViaLead    Via = ""        // wait --lead's plain reads: REST's, or GraphQL's once REST's is nearly spent
 	ViaGraphQL Via = "graphql" // a poll that read by GraphQL
-	ViaREST    Via = "rest"    // a poll that fell back to REST
+	ViaREST    Via = "rest"    // a poll that read by REST, or fell back to it
 	ViaBoth    Via = "both"    // a poll that read each way: the longer pause of the two
 )
 
@@ -153,9 +154,13 @@ type Loop struct {
 	// Said is the reset Backoff last said a wait for, 0 before it said one (RATE_SAID), so the loop
 	// says each wait once.
 	Said int64
-	// GraphQLSaid is whether GraphQLDue has said the GraphQL budget is nearly spent, since a poll last
+	// Mode is the gh_api setting, which picks each poll's form; "" is ModeGraphQL.
+	Mode Mode
+	// SpentSaid is whether GraphQLDue has said the preferred budget is nearly spent, since a poll last
 	// found it not (POLL_SAID's budget word).
-	GraphQLSaid bool
+	SpentSaid bool
+	// last is the form GraphQLDue last gave, "" before it gave one.
+	last Form
 }
 
 // now is the loop's clock.
@@ -166,57 +171,65 @@ func (l *Loop) now() int64 {
 	return clock.Real().Unix()
 }
 
-// spent is rate_spent: r is under ghrateStopPercent of its limit and its reset is still ahead. It
-// reads the clock only for a budget under that share.
-func (l *Loop) spent(r ghrateReading) bool {
-	return r.left*100 < ghrateStopPercent*r.limit && l.now() < r.reset
+// Backoff is rate_backoff: the loop's read of the file before its pause. times is how many of its
+// intervals the pause lasts, and wait 0 or the seconds until ghrateResetSlack past a reset. It pauses by
+// the budget the loop's next poll spends (judged), or the longer of two when it may spend both.
+//
+// Under ghrateStopPercent left it waits for the reset, said once a reset on Stderr. judged gives a spent
+// budget only when the next poll cannot read by the other, so when GraphQL's is spent too the wait ends at
+// whichever resets first. Under ghrateSlowerPercent the pause is ghrateSlowerTimes intervals, under
+// ghrateSlowPercent ghrateSlowTimes. A reading that is missing or does not parse, or whose reset has
+// passed, is one interval.
+func (l *Loop) Backoff(via Via) (times int, wait int64) {
+	b := l.File.budgets(l.now())
+	for _, form := range l.judged(via, b) {
+		t, w := l.pause(b, form)
+		times, wait = max(times, t), max(wait, w)
+	}
+	return times, wait
 }
 
-// Backoff is rate_backoff: the loop's read of the file before its pause. times is how many of its
-// intervals the pause lasts, and wait 0 or the seconds until ghrateResetSlack past a reset. It judges
-// the budget the loop's next poll spends: REST's for ViaLead and ViaREST; GraphQL's for ViaGraphQL,
-// unless that is nearly spent, when the next poll reads by REST and REST's decides. ViaBoth pauses
-// the longer of the two.
-//
-// Under ghrateStopPercent left it waits for the reset, said once a reset on Stderr. A loop that passed
-// a Via whose GraphQL budget is nearly spent too waits only until that resets, when it is sooner.
-// Under ghrateSlowerPercent the pause is ghrateSlowerTimes intervals, under ghrateSlowPercent
-// ghrateSlowTimes. A reading that is missing or does not parse, or whose reset has passed, is one
-// interval. It reads the clock only for a budget under ghrateSlowPercent.
-func (l *Loop) Backoff(via Via) (times int, wait int64) {
-	if via == ViaBoth {
-		gTimes, gWait := l.Backoff(ViaGraphQL)
-		rTimes, rWait := l.Backoff(ViaREST)
-		return max(gTimes, rTimes), max(gWait, rWait)
-	}
-	rest, gql := l.File.lines()
-	var gqlReset int64
-	gqlSaid := ""
-	if g, ok := ghrateParse(gql); via != ViaLead && ok && l.spent(g) {
-		gqlReset, gqlSaid = g.reset, fmt.Sprintf(" and %d of %d GraphQL points", g.left, g.limit)
-	}
-	judged := rest
-	if via == ViaGraphQL && gqlReset == 0 {
-		judged = gql
-	}
-	r, ok := ghrateParse(judged)
-	if !ok || r.left*100 >= ghrateSlowPercent*r.limit {
-		return 1, 0
-	}
-	now := l.now()
+// judged is the forms whose budgets Backoff pauses by, after a poll that spent via's: the form the rule
+// gives the next poll, and REST's beside it when the last poll chose GraphQL and read by REST too, as the
+// next one may. That REST budget never stops a loop that GraphQL has room for, but under ModeGraphQL,
+// where a poll that read by REST waits for REST's as it always did. ViaLead's reads choose no form: REST's
+// decides until it is nearly spent.
+func (l *Loop) judged(via Via, b formBudgets) []Form {
+	next := b.next(l.Mode, l.last)
+	graphQLMode := l.Mode != ModeREST && l.Mode != ModeAuto
 	switch {
-	case now >= r.reset:
+	case via == ViaLead && !b.rest.spent():
+		return []Form{FormREST}
+	case via == ViaLead || via == ViaGraphQL:
+		return []Form{next}
+	case graphQLMode && via == ViaREST:
+		return []Form{FormREST}
+	case graphQLMode || (l.last == FormGraphQL && !b.rest.spent()):
+		return []Form{next, FormREST}
+	}
+	return []Form{next}
+}
+
+// pause is the pause form's budget asks for, and its wait said when it is nearly spent. A nearly spent
+// budget here is REST's: the rule never gives GraphQL's.
+func (l *Loop) pause(b formBudgets, form Form) (times int, wait int64) {
+	r := b.of(form)
+	switch {
+	case !r.under(ghrateSlowPercent):
 		return 1, 0
-	case r.left*100 >= ghrateSlowerPercent*r.limit:
+	case !r.under(ghrateSlowerPercent):
 		return ghrateSlowTimes, 0
-	case r.left*100 >= ghrateStopPercent*r.limit:
+	case !r.spent():
 		return ghrateSlowerTimes, 0
 	}
-	reset, why := r.reset, "when it resets"
-	if gqlReset != 0 && gqlReset < reset {
-		reset, why = gqlReset, "when GraphQL's resets"
+	reset, why, gqlSaid := r.reset, "when it resets", ""
+	if b.gql.spent() {
+		gqlSaid = fmt.Sprintf(" and %d of %d GraphQL points", b.gql.left, b.gql.limit)
+		if b.gql.reset < reset {
+			reset, why = b.gql.reset, "when GraphQL's resets"
+		}
 	}
-	wait = reset - now + ghrateResetSlack
+	wait = reset - b.now + ghrateResetSlack
 	if l.Said == reset {
 		return 1, wait
 	}
@@ -226,23 +239,34 @@ func (l *Loop) Backoff(via Via) (times int, wait int64) {
 	return 1, wait
 }
 
-// GraphQLDue is poll_graphql_due: true when a poll may read by GraphQL, as the file's GraphQL budget
-// is not nearly spent. Else it says once, until a later call finds it no longer spent, that polls read
-// by REST until it resets, and gives false.
+// GraphQLDue is poll_graphql_due: whether the next poll reads by GraphQL, by the rule for the loop's Mode
+// (form.go), and false for REST. It keeps the form for the next call. When the poll leaves the form the
+// loop prefers because that budget is nearly spent, it says so once, until a later call finds the
+// preferred budget no longer spent. ModeAuto's change to the budget with more room is not said.
 func (l *Loop) GraphQLDue() bool {
-	_, gql := l.File.lines()
-	g, ok := ghrateParse(gql)
-	if !ok || !l.spent(g) {
-		l.GraphQLSaid = false
-		return true
+	b := l.File.budgets(l.now())
+	preferred := formPreferred(l.Mode, l.last)
+	l.last = b.next(l.Mode, l.last)
+	r := b.of(preferred)
+	switch {
+	case !r.spent():
+		l.SpentSaid = false
+	case l.last != preferred && !l.SpentSaid:
+		l.SpentSaid = true
+		budget, unit, other := "GraphQL", "points", "REST"
+		if preferred == FormREST {
+			budget, unit, other = "REST", "calls", "GraphQL"
+		}
+		_, _ = fmt.Fprintf(l.Stderr, "swarm: %s: GitHub's %s budget is nearly spent (%d of %d %s left), so polls read by %s until it resets at %s\n",
+			l.Name, budget, r.left, r.limit, unit, other, UTC(r.reset))
 	}
-	if l.GraphQLSaid {
-		return false
-	}
-	l.GraphQLSaid = true
-	_, _ = fmt.Fprintf(l.Stderr, "swarm: %s: GitHub's GraphQL budget is nearly spent (%d of %d points left), so polls read by REST until it resets at %s\n",
-		l.Name, g.left, g.limit, UTC(g.reset))
-	return false
+	return l.last == FormGraphQL
+}
+
+// LeavesREST reports whether the last poll read by REST and the next reads by GraphQL, so a spent REST
+// budget is no reason to wait.
+func (l *Loop) LeavesREST() bool {
+	return l.last == FormREST && l.File.Form(l.Mode, l.last, l.now()) == FormGraphQL
 }
 
 // ghrateResetJQ is rate_reset's filter after the budget's key: the reset of a budget with none left,

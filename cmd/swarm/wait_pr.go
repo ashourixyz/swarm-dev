@@ -112,7 +112,7 @@ func waitPrNew(c *call, a waitpr.Args, tmp string, getenv func(string) string) *
 	plain.Group, cond.Group = true, true
 	w := &waitPrWire{c: c, a: a, plain: watchHost{host: plain, ctx: c.ctx}, cond: watchHost{host: cond, ctx: c.ctx},
 		memo: filepath.Join(tmp, waitPrMemo), age: filepath.Join(tmp, waitPrAge)}
-	w.rate = &ghrate.Loop{Name: waitPrLoop, Stderr: c.stderr,
+	w.rate = &ghrate.Loop{Name: waitPrLoop, Stderr: c.stderr, Mode: ghrate.Mode(c.frame.setting(rateBackoffMode)),
 		File: ghrate.File{Store: c.store, Path: filepath.Join(c.frame.project, rateBackoffFile)}}
 	w.checks = waitpr.ChecksDeps{
 		CIGate: w.ciGate, Host: w.cond, Store: c.store, Getenv: getenv, Context: c.ctx,
@@ -138,6 +138,9 @@ func (w *waitPrWire) deps() waitpr.LoopDeps {
 		Checks:  w.checksRead,
 		Backoff: func(via string) (int, int) { t, wait := w.rate.Backoff(ghrate.Via(via)); return t, int(wait) },
 		Reset: func(ctx context.Context, left int, budget string) (int64, string, bool) {
+			if budget == ghrate.KeyREST && w.rate.LeavesREST() {
+				return 0, "", false // the loop then retries after its short pause, by GraphQL
+			}
 			return ghrate.Reset(ctx, w.plain, waitPrSeconds(left), budget)
 		},
 		Transient: merge.TransientFold,
@@ -172,7 +175,7 @@ func (w *waitPrWire) expect(e *waitpr.LoopExpect) []string {
 	return []string{e.Base, w.a.N, e.Changed, w.memo}
 }
 
-// poll is pr_poll_graphql's pr arm: one GraphQL pass while GraphQL's budget allows, its budget kept in
+// poll is pr_poll_graphql's pr arm: one GraphQL pass when gh_api's rule gives GraphQL, its budget kept in
 // .swarm/gh-rate, a fallback said once on stderr until a pass succeeds.
 func (w *waitPrWire) poll(ctx context.Context, left int, p waitpr.LoopPollArgs) waitpr.LoopPoll {
 	if !w.rate.GraphQLDue() {
