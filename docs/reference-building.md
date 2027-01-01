@@ -922,7 +922,8 @@ its blocked is herdr's own read of its screen. While herdr reads it blocked, the
 herdr's refusal even when the pane looks clear, and the message says no report was sent.
 A tell to an agent with no pane, or whose Claude session has ended (gone), is refused once with
 `could not reach <agent>: <why>; this refusal is final, so do not tell it again: <exit>`, and exits 1.
-A note to a conductor whose pane is open but whose session has ended is refused the same way. The
+A note to a conductor whose pane is open but whose session has ended is refused the same way.
+A refused note to a gone conductor goes to the lead with its text, and the refusal ends with the lead's file ([reference-lead.md](reference-lead.md#the-lead)). The
 exit depends on the agent. For a story's builder (a story on the board holds its name) it is
 `swarm.sh wait --lead`'s `no-agent:` line, and for a review agent its `no-review:` line. For a
 conductor it is `swarm.sh next`, which starts a new one or says why not in a `no conductor started:`
@@ -1311,6 +1312,8 @@ So a live conductor is never renamed `<conductor>-done`; only one that has repor
 It holds `.swarm/locks/<conductor>` from its first check to its end, so a second start in that time is refused too: `conduct: another swarm.sh conduct is starting <conductor>, so this one started none (<lock>: still held)`.
 A lock whose holder was killed is taken over.
 When herdr could not list its agents it starts none, since what runs is then not known.
+Once the conductor has started, it hands the lead the notes an earlier one left in its inbox, and prints `handed the lead the old notes in <file>: <the lead's file>` for each file that held any ([reference-lead.md](reference-lead.md#the-lead)).
+A file it could not hand over stays, and a `warning:` line on stderr says why.
 Under `merge = agent` it refuses while Claude Code's settings have no allow rule for `swarm.sh merge` (§ Merging, the conduct preflight).
 
 **`swarm.sh fail-lines <body-file>`**
@@ -1494,13 +1497,3 @@ When that read is the one that dates a row, the row says `age not known`.
 It reads no agent's pane and works out no next step, and it asks GitHub nothing that `swarm.sh status` does not.
 It writes nothing: no line in events.tsv and no file in the project.
 An argument it does not know exits 2 with the usage.
-
-**`swarm.sh waits --projects`**
-List what waits on the user in every project on this machine: each project's path, then what `swarm.sh waits` prints there.
-The projects are those `swarm.sh lead` has listed in `$HOME/.swarm/projects`, in that file's order ([`swarm.sh lead`](reference-lead.md#commands)).
-Run it from any project: the one you are in is there only if it is listed.
-The projects' runs go at the same time, each with its own settings, gh log and caches, and each is cut 15 seconds past the 30-second deadline.
-A project it cannot list has one line in place of its section: `gone: no such folder`, `no swarm config there` (no `.claude/swarm/config`), or `could not be read: <why>` for a run that failed or was cut.
-It exits 0 all the same, and removes no line from the list.
-With no project listed it says that `swarm.sh lead` adds each one, and with `SWARM_PROJECTS=` set empty it says the list is off.
-A list it cannot read, such as a symlink, exits 1 with why.

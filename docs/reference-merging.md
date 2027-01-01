@@ -1054,6 +1054,8 @@ In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on 
 On `main` one of its runs goes at a time and only the newest waits: a merge cancels the run still waiting for an older commit, which passed macOS in its own merge group.
 It is green only when each of its 4 `macos-shard` jobs passed, each running a quarter of `cmd/swarm`'s tests.
 On a PR, macos.yml runs each shard as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
+A merge group that changes only files under `board/` skips macOS too: a `scope` job in macos.yml diffs the group's base against its head, and each shard then runs as a quick Linux job that passes.
+It fails closed: an empty diff, a base it cannot read, a failed git or a `scope` job that did not succeed runs the macOS tests, and so does a group that changes macos.yml or a version bump.
 The merge queue's run skips each test named `TestBashCompare`, which checks a package's Go against the bash it replaced, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved`, a check of a whole command, which `go-checks` runs on Linux in the queue, and the run on `main` keeps them.
 
