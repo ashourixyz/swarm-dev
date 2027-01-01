@@ -391,7 +391,7 @@ The sites below come from this grep, run from the repo root:
 grep -rnE '"api", "graphql"|"pr", "(view|list|status|checks)"|"repo", "view"|"issue"|graphql\(' internal cmd --include='*.go' | grep -v -e '_test\.go' -e '/testdata/'
 ```
 
-It prints 96 lines. The lists name files without line numbers, which move with each PR.
+It prints 97 lines. The lists name files without line numbers, which move with each PR.
 Five of the lines are no read of GitHub: one in `internal/ghshim/log.go` and two in `cmd/swarm/scar_review.go` only match a word, and two in `internal/merge/gh.go` are the helper the merge package's GraphQL reads go through.
 
 #### Reads that follow `gh_api`
@@ -437,7 +437,7 @@ It fails while GraphQL is spent, and its command says so or goes on without it.
 
 - `pr checks`: `internal/rung/brief.go` and `cmd/swarm/red_runs.go`.
   REST needs the PR's head first, then its check runs and its statuses, for two rare reads.
-- A `pr view` by branch name: `internal/waitagent/past.go`.
+- A `pr view` by branch name: `cmd/swarm/waits_ready.go` and `internal/waitagent/past.go`.
   REST's pull endpoint takes only a number.
 - A `pr list --head` with a state other than `open`, since REST's `head=` finds no fork's PR.
   The sites are in `cmd/swarm/restart.go`, `cmd/swarm/stacked.go` (the Stacked section of `swarm.sh status`), `internal/boardpr/done.go`, `internal/boardpr/publish.go`, `internal/closeagent/keep.go`, `internal/closebuild/decide.go`, `internal/dataset/report.go`, `internal/outcomes/meta.go`, `internal/release/grant.go`, `internal/rung/brief.go`, `internal/stepup/story.go`, `internal/tidy/origin.go` and `internal/waitagent/rules.go`.
