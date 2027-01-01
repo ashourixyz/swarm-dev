@@ -40,7 +40,7 @@ jobs:
       checks: read     # the gate reads main's check runs for a release PR
       statuses: read   # and its commit statuses
     env:
-      # Bumped by hand: dependabot watches only github-actions (.github/dependabot.yml). The sha256 is
+      # Bumped by hand: dependabot watches the actions and the Go driver, not this (.github/dependabot.yml). The sha256 is
       # the release's staticcheck_linux_amd64.tar.gz.sha256 asset, checked against the tarball itself.
       STATICCHECK_VERSION: 2026.2.2
       STATICCHECK_SHA256: 14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c

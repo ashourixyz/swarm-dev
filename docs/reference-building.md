@@ -1321,6 +1321,17 @@ codex starts each such finding's title with its kind, and the builder's brief sa
 So `swarm.sh flow reviewers` counts each kind apart.
 At planning time, each `risk: high` story's skeptic in `/plan-epic` asks the same five questions of the plan.
 
+### The driver's bumps
+
+Dependabot opens one PR a month for the SQLite driver, `modernc.org/sqlite`, and the modules it links (the `gomod` entry of `.github/dependabot.yml`).
+It is monthly because each merged bump names a patch release, which restarts every agent.
+The driver and its `modernc.org/libc` move in one PR, as the entry's one `modernc.org/*` group does; `TestDriverBumpLibcMatchesSqlite` in `internal/layers/driver_bump_test.go` fails when go.mod's libc is not the version sqlite's own go.mod names.
+The PR is reviewed and merged as an actions bump is, and ships as a patch ([a dependency bot's bump](reference-merging.md#releases)).
+A bump that links a new module fails `TestLinkedModules` until the user agrees to that module and it is added to `internal/layers/modules.txt`.
+CI caches no module: each job that builds downloads about 45 MB, and go.sum checks it.
+An outage of Go's module proxy turns the required checks red until a rerun.
+`TestGateSteps` and `release.yml` both want `cache: false`.
+
 ## Commands
 
 **`swarm.sh conduct <epic>`**
