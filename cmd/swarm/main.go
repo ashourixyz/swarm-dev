@@ -7,11 +7,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
@@ -22,6 +25,7 @@ import (
 	framebuild "github.com/redscaresu/swarm-dev/internal/frame"
 	"github.com/redscaresu/swarm-dev/internal/framefields"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/ghrate"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/runtimes"
 )
@@ -45,7 +49,7 @@ func main() {
 		os.Exit(code)
 	}
 	// Read before mainGhEnv sets it: one already set says another swarm.sh runs this one, such as the
-	// upgrade a release's merge runs for each project with agents.
+	// upgrade a release's merge runs for each project with agents. Its outer run says the last line (mainNotice).
 	nested := os.Getenv(agentenv.SwarmGhVia) != ""
 	mainGhEnv(args, c.frame)
 	// Before the label and the log, as a project found from a subdirectory is that subdirectory, and a
@@ -60,7 +64,31 @@ func main() {
 			leadRename(c, args, git.Repo{}, os.Exit)
 		}
 	}
-	os.Exit(run(entries, args, c))
+	code := run(entries, args, c)
+	if !nested {
+		mainNotice(c, code, gh.Host{})
+	}
+	os.Exit(code)
+}
+
+// mainSwitchedFile keeps the resets mainNotice last said, under the project.
+const mainSwitchedFile = ".swarm/gh-switched"
+
+// mainNotice ends the command swarm.sh dispatched, which exited with code, with ghrate.Notice's line on
+// stderr, if it has one to say. A run in no project says none, and neither does one a signal stopped, which
+// must end at once, or one a spent GraphQL budget stopped, whose own last line (waitGithubRun) must stay
+// last. The line has no "swarm: " before it, as a
+// parent takes a child's last such line for why it failed (bridgeTail.last).
+func mainNotice(c *call, code int, host iface.CodeHost) {
+	project := c.frame.project
+	if !c.dispatched || project == "" || code > signalsExitBase || (code != 0 && c.spent != nil && c.spent.until != 0) {
+		return
+	}
+	n := ghrate.Notice{Budgets: ghrate.File{Store: c.store, Path: filepath.Join(project, rateBackoffFile)}, Mark: waitGithubMark(c),
+		Mode: ghrate.Mode(c.frame.setting(rateBackoffMode)), Said: filepath.Join(project, mainSwitchedFile)}
+	if line := n.Line(context.Background(), host); line != "" {
+		_, _ = fmt.Fprintln(c.stderr, line) // as in die, a stderr that takes no line stops nothing
+	}
 }
 
 // mainFrame makes c's frame ready for the entry of table that args[0] names, and returns 0, or dies

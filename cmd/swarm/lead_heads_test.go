@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/ghrate"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -45,13 +46,25 @@ func (leadHeadsTestNoTemp) CreateTemp(string, []byte) (string, error) {
 
 // leadHeadsTestGh is the gh stub: `pr view` prints fx/head, as gh's --jq filter would join the head,
 // the state, the base and the file count, `api graphql` (the PR's review threads) prints fx/threads
-// (failing while fx/threads.fail is there), and every other call fails. Each call is logged, a graphql
-// call by its first two words.
+// (failing while fx/threads.fail is there, and refused for a spent budget while fx/budget is, which then
+// answers the budget's ask), a head's check runs are green while fx/ci is there, and every other call fails. Each call is logged, a graphql call by its first
+// two words.
 const leadHeadsTestGh = `#!/bin/sh
 case "$1 $2" in
-  "api graphql") echo "$1 $2" >> "$FX/gh.log"; [ ! -e "$FX/threads.fail" ] || { echo "HTTP 502" >&2; exit 1; }; cat "$FX/threads" ;;
+  "api graphql") echo "$1 $2" >> "$FX/gh.log"
+    if [ -e "$FX/budget" ]; then
+      case "$*" in *rateLimit*) cat "$FX/budget" ;; esac
+      echo "gh: API rate limit already exceeded for user ID 1." >&2; exit 1
+    fi
+    [ ! -e "$FX/threads.fail" ] || { echo "HTTP 502" >&2; exit 1; }; cat "$FX/threads" ;;
   "pr view") echo "$*" >> "$FX/gh.log"; cat "$FX/head" ;;
-  *) echo "$*" >> "$FX/gh.log"; exit 1 ;;
+  *) echo "$*" >> "$FX/gh.log"; [ -e "$FX/ci" ] || exit 1
+    case "$*" in
+      */check-runs*) echo '{"total_count":1,"check_runs":[{"name":"t","status":"completed","conclusion":"success","app":{"slug":"github-actions"}}]}' ;;
+      */status*) echo '{"total_count":0,"statuses":[]}' ;;
+      */merge) echo "gh: No commit found for SHA: refs/pull/7/merge (HTTP 422)" >&2; exit 1 ;;
+      *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+    esac ;;
 esac
 `
 
@@ -296,6 +309,118 @@ func TestLeadPRThreadsEntry(t *testing.T) {
 	}
 	if code, _, _ := w.run("", "_lead-pr-threads"); code != exitUsage {
 		t.Errorf("no --wait: exit %d, want %d", code, exitUsage)
+	}
+}
+
+// leadHeadsTestSpent is a project whose GraphQL budget is spent, and has two green, reviewed PRs: s's, in
+// review, which gets a merge: line, and r's, which gets an unmerged: one. pass runs a heads pass's reads of
+// both PRs and then a poll's lines for them, which it saves as seen, as wait --lead does, and gives the lines
+// seen did not hold and what the run said on stderr.
+func leadHeadsTestSpent(t *testing.T) (w *leadHeadsTestWorld, pass func() (string, string)) {
+	t.Helper()
+	w = leadHeadsTestNew(t)
+	w.review("s", leadHeadsTestURL)
+	w.write(w.project+"/docs/stories/r.md", "---\nkind: code\nstatus: ready\n---\n\n# r\n")
+	findings := w.project + "/.swarm/reviews/r.md"
+	nextTestWrite(t, findings, "head: "+leadHeadsTestHead+"\n\n## Findings\n\nnone\n")
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(findings, old, old); err != nil {
+		t.Fatal(err)
+	}
+	w.write(w.lead("prs"), "= . o/r\n+ o/r r "+leadHeadsTestURL8+" "+leadHeadsTestHead+" MERGEABLE green 1700000000\n")
+	w.write(w.fx+"/ci", "")
+	w.write(w.fx+"/budget", `{"data":{"rateLimit":{"remaining":0,"resetAt":"`+time.Now().Add(20*time.Minute).UTC().Format(time.RFC3339)+`"}}}`)
+	return w, func() (string, string) {
+		t.Helper()
+		var out, errs string
+		for _, args := range [][]string{{"_lead-heads", "--wait", "5"}, {"_lead-pr-threads", "--wait", "5"}, {"_review-lines"}} {
+			code, o, e := w.run("\n", args...)
+			if code != 0 {
+				t.Fatalf("%q: exit %d, stderr %q", args, code, e)
+			}
+			out, errs = out+o, errs+e
+		}
+		c, o, e := leadLinesTestCall(w.project, w.home, "")
+		c.frame.settings = append(c.frame.settings, setting{key: mergeKey, value: "human"})
+		if code := leadLinesPRsFor(c, nil); code != 0 {
+			t.Fatalf("leadLinesPRsFor: exit %d, stderr %q", code, e)
+		}
+		out += o.String()
+		seen, fresh := w.read(w.lead("seen")), ""
+		for _, l := range strings.SplitAfter(out, "\n") {
+			if !strings.Contains("\n"+seen, "\n"+l) {
+				fresh += l
+			}
+		}
+		w.write(w.lead("seen"), out)
+		return fresh, errs + e.String()
+	}
+}
+
+// The lines of leadHeadsTestSpent's two PRs when no bot thread is open.
+const (
+	leadHeadsTestMerge    = "merge: s " + leadHeadsTestURL + "\n"
+	leadHeadsTestUnmerged = "unmerged: r " + leadHeadsTestURL8 + ", exit: swarm.sh merge --head " + leadHeadsTestHead + " " + leadHeadsTestURL8 + "\n"
+)
+
+// A spent GraphQL budget is nothing the lead can act on. If a pass whose reads GitHub refused printed a
+// merge:, unread: or unmerged: line, or said its not checked: line twice for one reset, the lead would be
+// woken for nothing; if it took the refusal as no open thread, the user would be told to merge over a bot's
+// open point. This goes red for each, and for a first pass after the reset that does not print what is true.
+func TestLeadHeadsSpentBudgetPrintsNoNewLine(t *testing.T) {
+	w, pass := leadHeadsTestSpent(t)
+	said := ""
+	for range 2 {
+		lines, errs := pass()
+		if lines != "" {
+			t.Errorf("GraphQL refused: lines %q, want none", lines)
+		}
+		said += errs
+	}
+	mark := strings.TrimSpace(w.read(w.project + "/" + waitGithubFile))
+	at, err := strconv.ParseInt(mark, 10, 64)
+	if err != nil {
+		t.Fatalf("the mark holds %q", mark)
+	}
+	if want := "not checked: 2 PRs' review threads, until GitHub's GraphQL budget resets at " + ghrate.UTC(at) + "\n"; said != want {
+		t.Errorf("two passes said %q, want %q", said, want)
+	}
+	if err := os.Remove(w.fx + "/budget"); err != nil {
+		t.Fatal(err)
+	}
+	if lines, errs := pass(); lines != leadHeadsTestMerge+leadHeadsTestUnmerged || errs != "" {
+		t.Errorf("after the reset: lines %q, stderr %q; want both PRs' lines", lines, errs)
+	}
+}
+
+// If a refused read dropped or changed the merge: or unmerged: line the lead has seen, the line would come
+// back once the budget resets and wake the lead for a PR it knows of, and this goes red.
+func TestLeadHeadsSpentBudgetKeepsSeenLines(t *testing.T) {
+	w, pass := leadHeadsTestSpent(t)
+	w.write(w.lead("seen"), leadHeadsTestMerge+leadHeadsTestUnmerged)
+	for _, when := range []string{"refused", "after the reset"} {
+		if lines, _ := pass(); lines != "" {
+			t.Errorf("%s: lines %q the lead has not seen, want none", when, lines)
+		}
+		if got := w.read(w.lead("seen")); got != leadHeadsTestMerge+leadHeadsTestUnmerged {
+			t.Errorf("%s: seen %q, want both lines as they were", when, got)
+		}
+		_ = os.Remove(w.fx + "/budget")
+	}
+}
+
+// A failure that is no rate limit still sends the lead to look at gh: if it were taken for a spent budget,
+// a gh that cannot read GitHub at all would wake nobody, and this goes red.
+func TestLeadHeadsOtherFailureStillWakes(t *testing.T) {
+	w, pass := leadHeadsTestSpent(t)
+	if err := os.Remove(w.fx + "/budget"); err != nil {
+		t.Fatal(err)
+	}
+	w.write(w.fx+"/threads.fail", "")
+	lines, errs := pass()
+	unmerged := "unmerged: r " + leadHeadsTestURL8 + ", exit: read its review-bot threads with swarm.sh _review-threads " + leadHeadsTestURL8 + " "
+	if !strings.HasPrefix(lines, "unread: s "+leadHeadsTestURL+" (") || !strings.Contains(lines, "\n"+unmerged) || errs != "" {
+		t.Errorf("lines %q, stderr %q; want an unread: line and %q", lines, errs, unmerged)
 	}
 }
 

@@ -375,8 +375,8 @@ review agent on that head is `queued`: `watch` returns `queued: <repo> #<n> <bra
 and `next` prints the same line, naming the conductor, for the lead to send it (§ Settings, `queue_minutes`). `tell`'s kind (`findings`, `nudge`
 or `resume`) is required and goes in the audit log. `tell` sends only to an idle session. A tell
 to a builder that is still working is queued and sent when its turn ends (§ A tell to a busy
-agent is queued). `tell` refuses a builder waiting on a prompt (it names what the prompt is), or
-whose session is gone or unknown. A builder listed as waiting whose pane shows an empty input box
+agent is queued). So is one to a builder waiting on a prompt (the line names what the prompt is), or
+whose session gives no state. `tell` refuses a builder whose session is gone. A builder listed as waiting whose pane shows an empty input box
 is told (§ Building, under **The goal.**). herdr can read a pane idle through a whole turn, so a message or brief
 (a `tell`, or a start's brief) counts as taken when the agent's own Claude session shows it, too: the
 session reads busy or waiting (when it read idle before the send), or its log
@@ -394,7 +394,8 @@ fails, saying the agent may or may not have it. To reach a busy conductor, the l
 
 - The header says who sent the note, by the pane `tell` ran in: `From conduct-<epic> (<UTC time>):` from a conductor's, `From review-<slug> (<UTC time>):` from a review agent's.
 - A note from any other pane is headed `From the lead (<UTC time>):`, and so is one whose pane cannot be matched to a running agent of this project.
-- A note to a conductor that has written its report is refused before anything is written, with the exit: read the report, close the conductor, start a new one with `swarm.sh conduct <epic>` or `swarm.sh conduct --backlog`, and send it the note.
+- A note to a conductor that has written its report is refused with the exit: read the report, close the conductor, and start a new one with `swarm.sh conduct <epic>` or `swarm.sh conduct --backlog`.
+- That note's text goes to the lead, as does one to a conductor that has retired or is gone ([reference-lead.md](reference-lead.md#the-lead)).
 
 A conductor
 whose turn has ended (idle, or busy only with background jobs, as `upgrade` reads it) also gets a
@@ -424,7 +425,8 @@ conductor moves the inbox with `mv` to `conduct-<epic>.reading.md` beside it (so
 meanwhile starts a new file), reads that copy, acts on it and deletes it. A copy already there is a read that was cut off,
 so the conductor reads and deletes it first. It does all of this once more just before it writes its
 report, so a note left after its last wait is still read. Once a new conductor has started,
-`conduct` clears both files, and the `.woke`, `.later` and `.upgrade` beside them, so it never acts on notes left for the one before. A `conduct` refused
+`conduct` hands the lead the notes in both files, then clears them and the `.woke`, `.later` and `.upgrade` beside them, so it never acts on notes left for the one before.
+A file it could not hand over stays, with a warning. A `conduct` refused
 because the epic's conductor is still running leaves them alone. The conductor closes a builder only after both
 reviews pass, so the fixes are made by the agent that wrote the code, with its context. A pass
 that finds only nits, edge cases outside the story, or points already declined counts as passing: a
