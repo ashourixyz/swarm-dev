@@ -25,7 +25,7 @@ If neither `<board>/stories` nor `<board>/epics` is a folder, the project has no
 `swarm.sh doctor` from the project's git root. If it prints a `missing:` line, show the user each
 `missing:` line with its fix, and stop: the fixes are theirs. Once it prints none, offer to run
 `swarm.sh init` from the project's git root, and wait for the user's yes before you run it. It adds
-the board, `.claude/swarm/`, the `.gitignore` lines, a CI workflow and a pre-commit hook, then tells the user to run `claude` there once
+the board, `.claude/swarm/`, the `.gitignore` lines, a CI workflow and a pre-commit hook (both also refuse files under `.swarm/`), then tells the user to run `claude` there once
 and accept the folder trust prompt. Only the user can do that, so stop after it.
 
 If `.claude/swarm/brief.md` does not exist, ask the user once, in one message, for their commit
@@ -57,6 +57,8 @@ When a `board/*` or `release/v*` branch is still on origin after its PR ended, s
 `open` warns, and still opens the PR, for a new code story (`kind: code`, or no `kind:`) that no `/plan-epic` run wrote.
 Plan such work with `/plan-epic`. A fix filed from an issue needs no plan: give it `fix: true`, or link the issue in its body.
 When that fix is to the swarm's own loop (the conductor, the review agent, the guard or the `wait` commands), give it `loop: true` too, so `swarm.sh next` names its patch at once.
+`open`, `finish` and `drop` also print `warning: <file>:<line> links to <deleted file>, exit: change that link in a PR that merges first` for each Markdown link to a file the PR deletes, and still open the PR.
+Land the link's change first: the board PR's own checks skip the docs tests, so a broken link stops it in the merge queue.
 
 First run `swarm.sh version`. If it prints a WARNING, show it to the user word for word, then carry on:
 an old version still runs.
@@ -1014,6 +1016,9 @@ A review agent's stop note, or a `stopped:` line's why, that quotes one of these
 A lead story's PR has no builder and no review agent, and none may start on it: where a step below sends the builder, pull the PR's branch, fix it and push yourself.
 Where a step starts a review agent, read the new head's diff yourself, then run `swarm.sh review <slug> <PR URL>` again and the merge once its checks are green.
 
+- A last line `rate limited: GitHub's GraphQL budget resets at <time>; ...`, whatever the lines above it say, a `held:` included: GitHub's limit stopped the run.
+  Run `swarm.sh wait-github` in the background, and once it exits run the same merge once more, from the start.
+  After a fourth such line for one PR, tell the user, quoting the line.
 - `base merged: <PR URL> is now <new> ...`: GitHub merged the base in.
   The new head needs no review, since its only new content is the base's.
   Leave merge running until it exits.

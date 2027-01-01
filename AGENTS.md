@@ -26,6 +26,7 @@ Then set the project up and run the chain, in order:
 
 1. `swarm.sh init`, from the project's git root.
    It leaves the board (`docs/epics/`, `docs/stories/`), `.claude/swarm/` with a config, the `.gitignore` lines, a CI workflow and a pre-commit hook that run `make check`.
+   Both refuse files under `.swarm/`, the swarm's local state.
    With no `check` target in the Makefile, init says so. Add one, or CI fails every change that is not board-only.
 2. `/hld <title>` (full name `/swarm-dev:hld`).
    It leaves `docs/hld/<date>-<slug>.md`, `status: draft` until the user agrees it, then `agreed`.
@@ -200,6 +201,7 @@ Watching:
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
   It returns too, with a `base-green:` line, when a red base that reviewed PRs waited on takes merges again.
+- `swarm.sh wait-github`: after a command whose last line is `rate limited: ...`, wait in the background until GitHub's GraphQL budget resets, then run that command again; it makes no gh call ([merging](docs/reference-merging.md#merging)).
 - `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on that sha; exit 0 green, 1 red, 2 on an error or a conflict. Every CI wait goes through it.
 - `swarm.sh fail-lines <body-file>`: from a builder's worktree, before `gh pr create` and each push that adds a test, a line for each new test whose FAIL line the body file lacks; exit 1 when it prints one.
 - `herdr agent read <name> --source recent-unwrapped`: what an agent is doing.
@@ -235,6 +237,7 @@ If you see this, do that. Each entry is as the code stands at the base of this P
 - **"Not logged in · run /login" on an agent, on Bedrock or Foundry:** close the pane and start a fresh session. `/login` does nothing there, and a resume keeps the dead token. The `bedrock-login-exit` story changes `wait --lead`'s exit line to say so.
 - **`swarm.sh review` refuses with "also has https://github.com/<old-owner>/<repo>/pull/<n>" after a repo move:** pass both URLs to `swarm.sh review <slug>`.
 - **"API rate limit exceeded" (HTTP 403):** wait for the reset time `gh api rate_limit` names. If REST is spent, use the GraphQL budget for a PR create. The `gh-limit-backoff` and `gh-graphql-polls` stories slow and move the polls.
+- **A `merge`, `review`, `_pr-ready` or `_review-threads` run ends with "rate limited: GitHub's GraphQL budget resets at <time>":** run `swarm.sh wait-github` in the background, then the same command again.
 - **"Your computer went to sleep mid-response":** resume the agent with `swarm.sh tell <agent> resume <file>`. The `sleep-resume` story makes `wait --lead` do it.
 - **`swarm.sh merge` refuses with "the read failed on the network after 3 tries":** run `swarm.sh merge <url>` again. Merge already retried the read 3 times and never calls the head red on a network failure.
 - **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`):** do nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself, with or without a merge queue. After `not resolved:`, pull, merge origin/main into the branch, keep both sides of the list, push.
@@ -311,7 +314,7 @@ templates/docs/       what a project copies: the board formats and Obsidian view
 Before you open a PR:
 
 ```bash
-make hooks                                  # once: the gitleaks pre-commit hook
+make hooks                                  # once, and again when scripts/pre-commit changes: the .swarm/ and gitleaks pre-commit hook
 shellcheck bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh
 make check
 gofmt -l .                                  # must print nothing
@@ -445,6 +448,11 @@ The one call that stays is the test's `starterTextKeptCall`: the perl in `bin/bi
 Before the PR opens, run the humanizer skill (`humanizer:humanizer`) over the prose it changes for people to
 read: README.md, docs/, epics, the text in commands/ that the user sees, and the PR description. Say
 in the PR that you did. Story files and briefs are written for agents and need no pass.
+
+Files under `.swarm/`, the swarm's local state, never go in a commit.
+The pre-commit hook refuses a staged one, and a step in CI's gitleaks job, which board-only PRs run too, fails a commit that tracks one.
+Removing a tracked one passes both, and `.claude/swarm/` is not affected.
+`TestSwarmFilesHooks` in `internal/initproject/swarm_files_test.go` and the two tests in `internal/layers/swarm_files_test.go` hold this, for the hook and workflow `swarm.sh init` writes too.
 
 Secrets are stopped at three layers: the pre-commit hook, the CI gitleaks job over the full
 history (required on `main`), and GitHub push protection. Keep template links as markdown links,

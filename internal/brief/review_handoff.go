@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
+	"github.com/redscaresu/swarm-dev/internal/review"
 	"github.com/redscaresu/swarm-dev/internal/stacktext"
 )
 
@@ -31,7 +32,8 @@ type HandoffArgs struct {
 // nudging the builder only on its refusal. A base merged in whose CI goes red or conflicts has the agent
 // nudge the builder with stacktext's BaseMergePush line, and stop. merge's held: refusal ends the round
 // as passed: no stop note, but a passed on note to the conductor. Any other refusal sends the conductor
-// the stop note.
+// the stop note. A command GitHub's spent budget stopped is run again after a wait (review.LimitedStep), with no
+// stop note.
 func Handoff(a HandoffArgs) string {
 	base := strings.TrimSuffix(a.Findings, ".md")
 	nudge, stop, held := base+".nudge.md", base+".stop.md", base+".held.md"
@@ -46,6 +48,7 @@ func Handoff(a HandoffArgs) string {
 		a.PR + ". A red run it cannot close, it records for the conductor's report and prints as `not closed:`:",
 		"put that line in your reply, and go on whatever it exits. It runs before review, since review can",
 		"tell the conductor its last story is done, and a record made after the conductor's report misses it.",
+		review.LimitedStep(a.Swarm),
 		"Then hand the PR on. The builder opened it as a draft, which nobody can merge, so first run",
 		"`" + a.Swarm + " _pr-ready " + a.Slug + " " + a.PR + "`. It marks the PR ready for review when " + a.Findings + " is a pass of the PR's head and the PR",
 		"is a draft, and leaves a PR that is not a draft as it is. When it exits 5 (`not marked ready:`, as",

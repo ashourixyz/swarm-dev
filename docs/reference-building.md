@@ -711,7 +711,7 @@ started, with no `<task-notification>` carrying a `<status>` for it since) that 
 3 times `stall_minutes` ago. An older task, a background test run included, no longer counts, because a
 task can hang for good: on #891 a review agent's background shell waited 17.5 hours on a read that
 never ended, and nothing reported a stall. A background command that is only swarm.sh's own waits
-(`wait`, `watch`, `wait-pr` or `merge`, each of which ends on its own, with `swarm.sh tell` and shell
+(`wait`, `watch`, `wait-pr`, `wait-github` or `merge`, each of which ends on its own, with `swarm.sh tell` and shell
 glue such as `unset`, `cd` and `echo` beside them) still counts at any age, so a conductor on a long
 `watch` is not stuck. One that runs anything else as well is held to the bound. A background shell whose
 process has ended does not count as life at any age, even with no `<task-notification>` for its end:
@@ -868,6 +868,7 @@ The list asks for the most recently updated PRs first, so a PR that opens or reo
 A head that moved since is read fresh, as its reads are kept by head.
 The open, mergeable PR list that `next` reads first is never shared with a watch, for the same reason.
 `next` keeps that list, and each repo's origin, in its own report cache for 90 seconds (§ Commands, `swarm.sh next`), so a PR that conflicts with its base can keep its `queued:` line for up to 90 seconds.
+By REST the list has no `mergeable`, so `next` keeps the list alone and reads `mergeable` afresh for each PR it is about to name, and a new conflict drops the line at once.
 A codex
 agent, or one with no session recorded, counts as waiting when herdr says it is blocked. Each agent's
 wait is reported once, and again only after a poll finds that agent no longer waiting; a poll that
@@ -1121,6 +1122,9 @@ It exits 0 with `no open review-bot thread on <PR URL>` when none is open, 1 whe
 Each open thread is a finding from ci, fixed or declined as any finding, and the round passes only once none is open.
 The agent resolves each thread once it logs it, with `swarm.sh _review-threads --resolve <PR URL> <id> <reply file>`, which posts the file on the thread and resolves it.
 It refuses an id that is not one of the PR's open bot threads, so a person's thread is never resolved for them.
+When GitHub's GraphQL budget is spent, either form ends with the last line `rate limited: GitHub's GraphQL budget resets at <time>; run swarm.sh wait-github in the background, then run this command again`, and so do `_pr-ready`, `review` and `merge` ([reference-merging.md § Merging](reference-merging.md#merging), The rate limited line).
+That is no failed read and no stop: the agent runs `swarm.sh wait-github` in the background, then the same command again from the start.
+After a fourth such line for one command it stops, as for any read that fails.
 `_pr-ready` reads the threads too, and marks nothing while one is open or while they cannot be read: the agent then hands nothing on.
 After the pass, `wait --lead`'s heads pass reads the threads again, so a thread a bot opens late, or on a new head, holds the PR's `merge:` and `unmerged:` lines ([reference-lead.md](reference-lead.md#the-lead)).
 A bot that skips drafts reviews only once `_pr-ready` marks the PR ready, after every read above, so a green `merge:` line reads the threads once more just before it first prints, and is held when that read fails.
@@ -1239,7 +1243,7 @@ A round with findings writes them to the round file, not the findings file, so t
 When it marks the PR, its line names the head it marked, and the agent waits on that head before any merge.
 When it marks nothing, it prints `not marked ready: <PR URL> is left as it is, as <why>`.
 It marks nothing while a review bot's thread on the PR is unresolved or its threads cannot be read (§ Review bots' threads), and exits 1 then, as for a file that is no pass.
-Exit 5 means the PR's head moved since the review: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
+Exit 5 means the PR's head moved since the review, or while `_pr-ready` read its threads: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
 When `review` takes it, the agent runs `_pr-ready` once more, which then finds the `base-accepted` line and marks the PR ready.
 Exit 1 means the findings file is missing, unreadable or no pass, the PR is not open, or a review bot's thread on it is open or its threads cannot be read: the agent hands nothing on and sends its conductor a stop note.
 Exit 3 means a read of the PR or `gh pr ready` failed after the findings file passed, and the agent runs it once more.
@@ -1311,10 +1315,12 @@ Its reads of herdr, gh and Claude Code's session list share 30 s, counted from w
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
 The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then that repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest repo.
+When `gh_api`'s rule gives REST, or GitHub's hourly limit refuses `gh pr list`, the PRs come from `gh api` instead: the open list, then `mergeable` for each PR about to get a `queued:` line ([reference-models.md § Settings](reference-models.md#settings)).
 A repo whose name `.swarm/repo-names` keeps for its origin URL has no `gh repo view` among them, as under `swarm.sh watch`.
 It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of your own PRs behind the `unlisted:` lines too, and a `next` within that time takes it from there and asks GitHub nothing for that repo, even past its deadline.
 A read of these that the deadline cuts goes on in the background until it ends or 90 seconds pass, and its answer is kept too, so the next `next` finds it.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
+A cut read by REST says `gh api` there, and one of a PR's `mergeable` shows as `not checked: whether <repo> #<n> <branch> waits for a review (gh api cut at 30 s) (<conductor>)`.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.
 A cut of the whole `queued:` read is named `queued: lines` on the skipped line.
 After the `queued:` lines, `next` prints each green `no-review:` line `wait --lead` would print, which reads the heads pass's PR list and no gh, unless a `queued:` line names the same story and head ([§ The lead](reference-lead.md#the-lead)).

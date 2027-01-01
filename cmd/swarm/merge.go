@@ -68,7 +68,7 @@ const (
 var mergeHost = gh.Host{}
 
 func init() {
-	register(mergeName, entry{needsFrame: true, run: mergeCmd})
+	register(mergeName, entry{needsFrame: true, run: waitGithubRun(mergeCmd)})
 }
 
 // mergeRun is one merge: the call, the steps' shared reads, and the PR's facts the steps share, which
@@ -143,7 +143,7 @@ func newMergeRun(c *call) *mergeRun {
 	return &mergeRun{
 		c: c, log: events.New(c.store, c.frame.project, c.frame.home, c.stderr), reads: mergeReadsFor(c),
 		after: mergeAfterSteps{c: c}, pid: os.Getpid(), since: mergeWaiterNoStart,
-		wait: merge.Waiter{Store: c.store, Host: mergeHost, Now: clock.Real, Pause: clock.Sleep,
+		wait: merge.Waiter{Store: c.store, Host: waitGithubHost(c, mergeHost), Now: clock.Real, Pause: clock.Sleep,
 			Dir: c.frame.project + "/" + mergeWaiterDir, Limit: mergeWaiterLimit()},
 		ciSeconds: ci, poll: mergeScaled(mergePollVar, mergePoll), pollMax: mergeScaled(mergePollMaxVar, mergePollMax),
 		grace: mergeOr(os.Getenv(mergeGraceVar), mergeGrace), readWait: mergeOr(os.Getenv(mergeReadWaitVar), mergeReadWait),
@@ -230,7 +230,7 @@ func (m *mergeRun) gate(ctx context.Context, args ...string) (string, int) {
 // gateDeps is ci_gate's Deps over ctx, which the catch ends with the signal's name as its cause.
 func (m *mergeRun) gateDeps(ctx context.Context) merge.Deps {
 	d := ciGateDeps(m.c)
-	d.Context = ctx
+	d.Host, d.Context = waitGithubHost(m.c, d.Host), ctx
 	return d
 }
 

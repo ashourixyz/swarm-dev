@@ -1204,14 +1204,16 @@ func (w *nextWire) bottleneck(step string, idle []string) []string {
 }
 
 // unlisted is unlisted_prs: Unlisted over the project's origin, under the report's deadline, through
-// the report cache when it is on.
+// the report cache when it is on, by GraphQL or REST as gh_api's rule gives (rateBackoffREST).
 func (w *nextWire) unlisted() []string {
 	res, err := git.Repo{}.Run(iface.GitCall{Dir: w.c.frame.project, Args: []string{"remote", "get-url", "origin"}, Bound: nextGitBound})
 	if err != nil || res.Code != 0 {
 		return nil
 	}
 	origin := strings.TrimRight(res.Stdout, "\n")
-	d := next.UnlistedDeps{Origin: origin, Host: gh.Host{Group: true}, Window: w.window, Now: clock.Real, Prs: w.allPrs}
+	repo, _ := stalls.RepoOf(origin)
+	d := next.UnlistedDeps{Origin: origin, Repo: repo, REST: rateBackoffREST(w.c), Window: w.window, Now: clock.Real, Prs: w.allPrs,
+		Host: ghEnvConditional(gh.Host{Group: true}, w.c.frame.project)}
 	if dir, age, on := w.reportCache(); on {
 		d.Host = nextCachedHost{c: w.c, dir: dir, age: age}
 		d.Kept = func(args []string) ([]byte, bool) { return w.kept(dir, age, args) }

@@ -102,8 +102,10 @@ A repo with nothing but a single PR to read reads it with `gh pr view`, which co
 A PR that call leaves out is read on its own with `gh pr view`, and a branch with `gh pr list`.
 Each of these gh calls, and the `gh repo view` that names a repo whose origin is no github.com URL, gets 60 seconds (`SWARM_RECONCILE_READ_WAIT`).
 A call still running then is stopped and counts as unread, so reconcile holds the pull.
-When GitHub's rate limit refuses a call, reconcile stops and says when the limit resets, if GitHub gave a time. Run `swarm.sh reconcile` again after that.
-A refused call that asked only about board and release branches does not stop it.
+When GitHub's rate limit refuses a `gh api graphql` call, reconcile makes no more of them in that run, and reads each PR and branch it still needs on its own.
+When the limit refuses a branch's `gh pr list` too, reconcile reads that branch's open and closed PRs through GitHub's REST API, which has a budget of its own.
+A list of 100 PRs or more may be cut, so the branch then counts as unread.
+When the limit refuses a read that has no other form left, reconcile stops and says when the limit resets, if GitHub gave a time. Run `swarm.sh reconcile` again after that.
 Reconciles in one project run one at a time (merges through a merge queue run side by side): one
 waits up to 300 seconds (`SWARM_RECONCILE_WAIT`) for `.swarm/reconcile.lock`, then stops naming it.
 A reconcile lock left by a reconcile that died is removed and taken by the next one, as a board state lock is ([reference-building.md § Building](reference-building.md#building), **Board state.**).
@@ -479,6 +481,20 @@ Before it marks or leaves an open PR, the step reads its review threads again, s
 While a bot's thread is open, merge refuses with `held: open review-bot thread: <path>:<line>: <first line>; the review agent sends it to the builder as a round, then merges the new head`.
 When the threads cannot be read, it refuses with `held: the review threads of <PR URL> cannot be read, so whether a review bot's thread is open is unknown: <why>; run swarm.sh merge again`.
 A thread a person opened holds nothing.
+
+**The rate limited line.** `gh pr merge`, `gh pr ready`, the review threads and the merge queue have no REST form, so `merge` cannot go on once GitHub's GraphQL budget is spent.
+A wait inside the run would miss a push, a release freeze or a new lead, so `merge` ends at once, with the refusal and exit code it gives for that read, then a last line on stderr: `rate limited: GitHub's GraphQL budget resets at <time>; run swarm.sh wait-github in the background, then run this command again`.
+Run [`swarm.sh wait-github`](#commands), then the same merge again: it makes every check afresh, the PR's head included.
+`_review-threads`, `_pr-ready` and `review` end the same way.
+The line comes only when the command fails after GraphQL refused one of its gh calls for a spent budget, and the reset is still ahead.
+A secondary limit, a spent REST budget and a read that goes on by REST print no such line.
+The time is kept in `.swarm/gh-graphql-spent`, in epoch seconds.
+The command first writes 5 minutes from now there, with no gh call.
+Then it asks GraphQL for its `rateLimit`, up to 3 times, and takes the reset of the first answer with 0 points left.
+It does not ask `gh api rate_limit`: GitHub keeps two GraphQL counters for a login, and that read can show room in one while the other refuses every call.
+With no such answer, or a reset over 61 minutes ahead, the 5 minutes stand.
+A time still ahead is never moved earlier, and one over 61 minutes ahead counts as none.
+The wait in the merge queue (below) is apart from this: the PR stays queued there, and `merge` waits itself.
 
 **Held for dropped base lines.** A builder that merges the base into its branch and resolves a
 conflict can drop a line the base had, and neither CI nor the review may notice
@@ -1996,8 +2012,19 @@ Set a project up, from its git root:
 - the board templates (a file that exists is left, except a `Board.base` that is a past template nobody edited, which it replaces with the current one and says `updated`, or stops when it cannot write the replacement; an edited one is left, with the `diff` command that compares it with the current template),
 - `.claude/swarm/` with a commented `commit_trailers` line,
 - the `.gitignore` lines,
-- a `ci.yml` that runs `make check` on each PR and on pushes to origin's default branch, and fails when make has no `check` target, with a gate (`.github/swarm-board-only.sh`) that skips a PR or push changing only the board's own files (with workflows already there, it writes the gate and prints the step to add; a board outside the repo gets no gate; when origin's default branch can't be found, no CI),
+- a `ci.yml` that runs `make check` on each PR and on pushes to origin's default branch, and fails when make has no `check` target, with a gate (`.github/swarm-board-only.sh`) that skips a PR or push changing only the board's own files (with workflows already there, it writes the gate and prints the steps to add; a board outside the repo gets no gate; when origin's default branch can't be found, no CI),
 - and a pre-commit hook that runs `make check` except on a commit that changes only the board's own files (when a hook exists or `core.hooksPath` is set, it writes none and prints the lines to add before any `exec`, or, for a global `core.hooksPath`, says to add them nowhere there).
+
+The hook and the `ci.yml` also refuse files under `.swarm/`, the swarm's local state:
+- The hook stops a commit that adds or changes a file there, before its other checks, and prints each path and the command that unstages them (`git rm -r -f --cached -- :/.swarm/`, which keeps them on disk).
+- The `ci.yml` step `Refuse files under .swarm/` fails when the commit under test tracks a file there, and names each one. It runs on a board-only change too.
+- Removing a tracked file there passes both. `.claude/swarm/` is another folder, and stays allowed.
+- For a board outside the repo with workflows already there, init prints no steps, so only the hook refuses them.
+
+To get these checks in a project that already has the hook and the workflow:
+- The hook: delete `.git/hooks/pre-commit` in the main checkout, then run `swarm.sh init` again. Linked worktrees share that hook, but each clone has its own.
+- The workflow: if `ci.yml` is the only one, and you have not edited it, run `git rm .github/workflows/ci.yml`, then `swarm.sh init`, and commit the new one.
+- If you edited either, or have other workflows, copy the new lines in by hand from the plugin's [`templates/pre-commit`](../templates/pre-commit) and [`templates/ci/ci.yml`](../templates/ci/ci.yml).
 
 It never rewrites a gate or hook that exists, so a project set up before `retros/*.md` joined the board's own paths keeps the old list in both until you delete `.github/swarm-board-only.sh` and the hook swarm-dev wrote, then run init again.
 It ends by listing the files it wrote that git does not track yet, to commit.
@@ -2080,6 +2107,14 @@ After those, it prints the lead's notes on swarm-dev, each covered, unclear or s
 It lists the lead's own scripts there too, with the swarm-dev command that now does each known one's job.
 A note can also be `check` there, beside the docs lines changed since the agents' old version that name a command, flag or setting key it quotes.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
+
+**`swarm.sh wait-github`**
+Wait until GitHub's GraphQL budget resets, after a command whose last line is `rate limited: ...` ([§ Merging](#merging), The rate limited line).
+It waits until the time in `.swarm/gh-graphql-spent` has passed, prints one line and exits 0.
+With no time there, or one that has passed or is over 61 minutes ahead, it exits 0 at once.
+It reads the file again every 30 seconds, so it follows a time that another command moves later.
+It makes no GitHub call.
+It can take an hour, so run it in the background; a TERM, HUP or INT ends it with exit 143, 129 or 130.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**
 Wait for the checks on a PR's head and print the head SHA and each check.

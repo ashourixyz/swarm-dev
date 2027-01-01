@@ -609,7 +609,7 @@ func (h *driveHolds) repoOf(src string) (string, string) {
 }
 
 // heads puts the open PRs of the GitHub repo name (drive.OpenHeads), read once, into open, and says
-// why they could not be read, or "": the gh budget .swarm/gh-rate says is spent, or a gh pr list that
+// why they could not be read, or "": .swarm/gh-rate says both gh budgets are spent, or the gh pr list
 // failed.
 func (h *driveHolds) heads(open map[string]map[string]string, name string) string {
 	got, ok := h.open[name]
