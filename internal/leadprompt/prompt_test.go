@@ -148,10 +148,14 @@ func (f *promptFake) deps() Deps {
 		backlog = "conduct-backlog-x"
 	}
 	lead := filepath.Join(f.root, ".swarm", "lead")
+	token := ""
+	if f.has("bedrock") {
+		token = "Bedrock"
+	}
 	d := Deps{
 		Store: store.Files{}, LeadStuck: filepath.Join(lead, "stuck"), LeadSeen: filepath.Join(lead, "seen"),
 		Manual: filepath.Join(lead, "manual"), ReadsDir: filepath.Join(lead, "reads"), AgentsOK: !f.has("agents-fail"),
-		Upgrading: f.has("upgrade"), Bedrock: f.has("bedrock"), Backlog: backlog, Now: now, QuestionMinutes: minutes,
+		Upgrading: f.has("upgrade"), Token: token, Backlog: backlog, Now: now, QuestionMinutes: minutes,
 		Rows: func() ([]string, error) {
 			f.log("rows")
 			if f.has("rows-fail") {
@@ -268,7 +272,8 @@ func (f *promptFake) files(t *testing.T) string {
 // sent Enter in or read this poll; a failed read; a clear pane inside STUCK_RECHECK and one past it;
 // the deadline past with and without the poll's own first read; a mark dropped by a clear read and kept
 // by a footer or no read; an agent left unread (busy, carried, unclassified) keeping its seen line; and
-// each failure that falls back to LEAD_SEEN's prompt: lines.
+// each failure that falls back to LEAD_SEEN's prompt: lines. The exit for a builder whose story is not
+// ready is LoginExit's own, which names no /login and holds for Foundry too.
 func TestPromptMatchesBash(t *testing.T) {
 	rows := promptLoad(t)
 	var names []string

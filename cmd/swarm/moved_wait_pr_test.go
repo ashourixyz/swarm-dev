@@ -229,7 +229,8 @@ func TestMovedWaitPrGraphQL(t *testing.T) {
 			out: head + green, err: fmt.Sprintf(failed, movedWaitPrLimited), reads: map[string]int{"view": 0, "pull": 1, "checks1": 1}},
 		{name: "GraphQL's budget at 1%", files: []map[string]string{{"proj/.swarm/gh-rate": "graphql 50 5000 4102444800\n", "checks1.1": movedWaitPrChecks("test in_progress")}},
 			out: head + "pending: test (in_progress)\n" + green, reads: map[string]int{"graphql": 0, "view": 0, "pull": 1, "checks1": 2}, sleeps: "7\n",
-			err: "swarm: wait-pr: GitHub's GraphQL budget is nearly spent (50 of 5000 points left), so polls read by REST until it resets at 2100-01-01T00:00:00Z\n"},
+			err: "swarm: wait-pr: GitHub's GraphQL budget is nearly spent (50 of 5000 points left), so polls read by REST until it resets at 2100-01-01T00:00:00Z\n" +
+				"GitHub's GraphQL budget is spent until 2100-01-01T00:00:00Z, so reads go by REST until then\n"}, // mainNotice, as it ends
 		{name: "a reply past one page", files: []map[string]string{{"graphql.err": "-", "graphql": reply(250, 101, "test success", ""), "checks1.1": movedWaitPrChecks("test in_progress")}},
 			out: head + "pending: test (in_progress)\n" + green, err: fmt.Sprintf(failed, "101 checks or check suites on 1111111, past one page"),
 			reads: map[string]int{"view": 1, "checks1": 2}, sleeps: "28\n", rate: "graphql 250 5000 4102444800\n"},
