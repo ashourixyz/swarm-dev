@@ -424,22 +424,76 @@ func TestTellWaitCutsTheNote(t *testing.T) {
 	}
 }
 
-// If a note to a conductor that has written its report exits 0, does not name the exit or leaves an inbox,
-// this goes red.
-func TestTellRefusesANoteToAReportedConductor(t *testing.T) {
+// tellNoteFile is the path a refusal says the lead has the note's text in.
+var tellNoteFile = regexp.MustCompile(`; the lead has the note's text, in (\S+), so do not send it again`)
+
+// A note to a conductor that has retired, that no agent is, whose session ended or that has written its
+// report exits 1, and the lead has its whole text at the path the refusal names, and no inbox is made. With
+// the inbox's folder not there to write in, the refusal says the sender still has it. If a refusal drops
+// its hand-off, its row goes red.
+func TestTellHandsARefusedNoteToTheLead(t *testing.T) {
+	cases := []struct {
+		name, to, why, says string
+		setup               func(t *testing.T, f tellFx)
+	}{
+		{"retired", "conduct-e-done", "it has retired", "conduct-e-done: it has retired, so it reads no more notes", nil},
+		{"no agent", "conduct-z", "no agent this project started holds the name", "could not reach conduct-z: no agent this project started holds the name; ", nil},
+		{"ended", "conduct-e", "its Claude session has ended (gone)", "could not reach conduct-e: its Claude session has ended (gone); ", func(t *testing.T, f tellFx) {
+			tellWrite(t, filepath.Join(f.proj, ".swarm", "agents.tsv"), "2026-10-27\tconduct\tconduct-e\tclaude\topus\thigh\tsc\n")
+		}},
+		{"reported", "conduct-e", "it has written its report", "so it reads no more notes; read the report, run swarm.sh close conduct-e, then swarm.sh conduct e; ", func(t *testing.T, f tellFx) {
+			tellWrite(t, filepath.Join(f.proj, ".swarm", "conduct-e.report.md"), "done\n")
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
+			tellConductor(t, f)
+			if tc.setup != nil {
+				tc.setup(t, f)
+			}
+			const text = "start s2\n\n  then s3\n\n"
+			note, inbox := filepath.Join(f.root, "note"), filepath.Join(f.proj, ".swarm", "inbox")
+			tellWrite(t, note, text)
+			d, _ := tellRunGo(t, f, nil, nil, "tell", tc.to, "note", note)
+			m := tellNoteFile.FindStringSubmatch(d.stderr)
+			if d.code != 1 || d.stdout != "" || !strings.Contains(d.stderr, tc.says) || m == nil {
+				t.Fatalf("the note ended %+v, want exit 1, %q and the lead's file on stderr", d, tc.says)
+			}
+			got, err := os.ReadFile(m[1])
+			if want := "Note for " + tc.to + " from the lead, not delivered: " + tc.why + "\n\n" + text; string(got) != want {
+				t.Errorf("the lead's file holds %q (%v), want %q", got, err, want)
+			}
+			if left, _ := filepath.Glob(filepath.Join(inbox, "*")); !slices.Equal(left, []string{m[1]}) {
+				t.Errorf("the refused note left %q, want the lead's file alone", left)
+			}
+
+			tellMust(t, os.RemoveAll(inbox))
+			tellWrite(t, inbox, "a file where the folder goes\n")
+			d, _ = tellRunGo(t, f, nil, nil, "tell", tc.to, "note", note)
+			if want := "; the note could not be handed to the lead ("; d.code != 1 || !strings.Contains(d.stderr, want) ||
+				!strings.HasSuffix(d.stderr, "), so only you have its text, in "+note+"\n") {
+				t.Errorf("with no folder for it the note ended %+v, want exit 1 and %q", d, want)
+			}
+		})
+	}
+}
+
+// A note to a live conductor lands in its inbox and makes no file for the lead. If it makes one, this goes
+// red.
+func TestTellNoteToALiveConductorMakesNoLeadFile(t *testing.T) {
 	t.Parallel()
 	f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
 	tellConductor(t, f)
-	report := filepath.Join(f.proj, ".swarm", "conduct-e.report.md")
-	tellWrite(t, report, "done\n")
 	d, _ := tellRunGo(t, f, nil, nil, "tell", "conduct-e", "note", filepath.Join(f.root, "msg"))
-	want := "tell: conduct-e was not noted: it has written its report (" + report + "), so it reads no more notes; read the report, " +
-		"run swarm.sh close conduct-e, then swarm.sh conduct e, and send the note to the new conductor"
-	if d.code != 1 || d.stdout != "" || d.stderr != "swarm: "+want+"\n" || d.logged != want {
-		t.Errorf("the note ended %+v, want exit 1 and %q on stderr and logged", d, want)
+	inbox := filepath.Join(f.proj, ".swarm", "inbox")
+	got, _ := os.ReadFile(filepath.Join(inbox, "conduct-e.md"))
+	if d.code != 0 || !strings.Contains(string(got), "carry on with the brief") {
+		t.Errorf("the note ended %+v and the inbox holds %q, want it noted", d, got)
 	}
-	if left, _ := filepath.Glob(filepath.Join(f.proj, ".swarm", "inbox", "*")); len(left) != 0 {
-		t.Errorf("the refused note left %q", left)
+	if lead, _ := filepath.Glob(filepath.Join(inbox, "to-lead-*")); len(lead) != 0 {
+		t.Errorf("a landed note left the lead %q", lead)
 	}
 }
 

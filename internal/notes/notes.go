@@ -1,14 +1,19 @@
 // Package notes is tell's note to a conductor (from bash's tell_agent's note branch, bin/lib/agents.sh,
 // until tell-switch): the note appended to the conductor's inbox, the queued: heads it marks seen
 // (merge.sh's queued_sent), a review agent's stop note's .told marker, and the prompt that wakes the
-// conductor to read its inbox now or once the minute is up (wake.go, note_wake's family). The binary's
-// tell and _note-wake entries fill its Deps.
+// conductor to read its inbox now or once the minute is up (wake.go, note_wake's family). A note no
+// conductor will read goes to the lead instead (ToLead). The binary's tell and _note-wake entries fill
+// its Deps.
 package notes
 
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,10 +24,12 @@ import (
 // caller refuses it as tell_gone does, its message the reason tell_gone gives.
 var ErrGone = errors.New("its Claude session has ended (gone)")
 
-// notesReported is Note's refusal of a conductor that has written its report: the report, the conductor's
-// name and what conduct takes to start the next one.
-const notesReported = "it has written its report (%s), so it reads no more notes; read the report, run swarm.sh close %s, " +
-	"then swarm.sh conduct %s, and send the note to the new conductor"
+// ErrReported is wrapped by Note's refusal of a conductor that has written its report.
+var ErrReported = errors.New("it has written its report")
+
+// notesReported is that refusal: ErrReported, the report, the conductor's name and what conduct takes to
+// start the next one.
+const notesReported = "%w (%s), so it reads no more notes; read the report, run swarm.sh close %s, then swarm.sh conduct %s"
 
 // The words Note prints, as tell_agent's noted line.
 const (
@@ -42,6 +49,21 @@ const notesLead = "the lead"
 
 // notesStamp is the note's header time, date -u +%Y-%m-%dT%H:%M:%SZ.
 const notesStamp = "2006-01-02T15:04:05Z"
+
+// The file a note to the lead goes in, .swarm/inbox/to-lead-<conductor>-<UTC time>.md, which wait --lead
+// prints as its note: line (internal/leadagents' ToLeadLines). Each note after the first at one time has
+// -2, -3 and so on after it.
+const (
+	notesToLead      = "to-lead-"
+	notesToLeadStamp = "20060102T150405Z"
+	notesExt         = ".md"
+)
+
+// notesHead is the header Note writes over each note in an inbox, its sender the group.
+var notesHead = regexp.MustCompile(`(?m)^From (.+) \(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\):$`)
+
+// notesNoSender stands in for the senders of an inbox with no header in it.
+const notesNoSender = "an unnamed sender"
 
 // Deps are a note's reads and writes. Project is PROJECT_DIR. WakeSecs is NOTE_WAKE_SECS
 // (default 60), in seconds; the wiring reads it from the environment. Now and Sleep are the clock (clock.Real, clock.Sleep).
@@ -95,7 +117,7 @@ func (d Deps) report(epic string) (string, bool) {
 
 // Note is tell_agent's note branch: name is a conductor of this project in pane, file the note. A gone
 // state (UpgradeState, not cut) refuses it with ErrGone before anything lands, and so does a report the
-// conductor wrote (notesReported), since the next conduct deletes its inbox unread. Otherwise it appends
+// conductor wrote (ErrReported), since it reads its inbox no more. Otherwise it appends
 // `From <sender> (<UTC time>):` (Sender, or `the lead` for none), a blank line, the file and a blank line to the inbox in one write, built
 // first so the conductor's mv never takes half a note, marks each queued: head seen (QueuedSent), gives a
 // review agent's .swarm/reviews/*.stop.md its .told marker, and wakes the conductor (Wake). It gives the
@@ -106,18 +128,14 @@ func Note(d Deps, name, pane, file string) (string, error) {
 	}
 	epic := d.ConductEpic(name)
 	if report, ok := d.report(epic); ok {
-		return "", fmt.Errorf(notesReported, report, name, notesConductArg(epic))
+		return "", fmt.Errorf(notesReported, ErrReported, report, name, notesConductArg(epic))
 	}
 	body, err := d.Store.ReadFile(file)
 	if err != nil {
 		return "", err
 	}
 	base := d.Inbox(name)
-	sender := d.Sender
-	if sender == "" {
-		sender = notesLead
-	}
-	head := "From " + sender + " (" + d.Now().UTC().Format(notesStamp) + "):\n\n"
+	head := "From " + d.sender() + " (" + d.Now().UTC().Format(notesStamp) + "):\n\n"
 	msg := strings.TrimRight(head+string(body), "\n")
 	if err := d.Store.AppendLine(base+".md", msg+"\n"); err != nil {
 		return "", err
@@ -129,6 +147,53 @@ func Note(d Deps, name, pane, file string) (string, error) {
 		line += notesPrompted
 	}
 	return line, nil
+}
+
+// sender is who the note is from: Sender, or the lead for none.
+func (d Deps) sender() string {
+	if d.Sender == "" {
+		return notesLead
+	}
+	return d.Sender
+}
+
+// ToLead hands the lead text, a note from Sender that the conductor name will not read, for why: it writes
+// a new file in .swarm/inbox, so the lead's delete of one note never takes another, and gives its path. The
+// first line names the conductor, the sender and why, and text follows a blank line, unchanged. It reads
+// Store, Now, Project and Sender.
+func ToLead(d Deps, name, why string, text []byte) (string, error) {
+	dir := filepath.Join(d.Project, ".swarm", "inbox")
+	if err := d.Store.MkdirAll(dir); err != nil {
+		return "", err
+	}
+	// A name is what the sender typed, so a / in it must not pick another folder.
+	base := filepath.Join(dir, notesToLead+strings.ReplaceAll(name, "/", "-")+"-"+d.Now().UTC().Format(notesToLeadStamp))
+	data := append([]byte("Note for "+name+" from "+d.sender()+", not delivered: "+why+"\n\n"), text...)
+	path := base + notesExt
+	for n := 2; ; n++ {
+		err := d.Store.CreateExclusive(path, data)
+		if err == nil {
+			return path, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+		path = base + "-" + strconv.Itoa(n) + notesExt
+	}
+}
+
+// Senders names who wrote the notes in an inbox's text, by their headers: each once, in order.
+func Senders(text []byte) string {
+	var names []string
+	for _, m := range notesHead.FindAllSubmatch(text, -1) {
+		if s := string(m[1]); !slices.Contains(names, s) {
+			names = append(names, s)
+		}
+	}
+	if len(names) == 0 {
+		return notesNoSender
+	}
+	return strings.Join(names, ", ")
 }
 
 // notesConductArg is what `swarm.sh conduct` and `unblock --startable` take for epic: --backlog for the

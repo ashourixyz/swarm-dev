@@ -125,20 +125,26 @@ type statusTestRun struct {
 	took                time.Duration
 }
 
-// run runs statusTestDeps through Report on the fixture, each read func wrapped to mark the calls log.
-func (fx statusTestFx) run(t *testing.T) statusTestRun {
+// call is a command's call in the fixture, printing to out and errs.
+func (fx statusTestFx) call(t *testing.T, out, errs io.Writer) *call {
 	t.Helper()
-	var out, errs bytes.Buffer
 	checkout, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{},
+	return &call{stdin: strings.NewReader(""), stdout: out, stderr: errs, store: store.Files{},
 		frame: frame{home: checkout, project: fx.proj, board: fx.proj + "/docs", boardInRepo: true,
 			agentNameMax: "32", env: statusArmsFrameEnv(fx.nextArmsFx), agentKinds: "code docs chore", builderRoles: "code docs", noAgentStarts: noAgentTestStarts, backlog: "conduct-backlog", backlogSet: true,
 			agentsLog: fx.proj + "/.swarm/agents.tsv", eventsLog: fx.proj + "/.swarm/events.tsv",
 			claudeProjects: fx.root + "/claude/projects",
 			settings:       []setting{{key: "merge", value: "human"}, {key: "question_minutes", value: "10"}, {key: "queue_minutes", value: "30"}}}}
+}
+
+// run runs statusTestDeps through Report on the fixture, each read func wrapped to mark the calls log.
+func (fx statusTestFx) run(t *testing.T) statusTestRun {
+	t.Helper()
+	var out, errs bytes.Buffer
+	c := fx.call(t, &out, &errs)
 	d := statusTestDeps(c, statusIn{asks: strings.Fields(noAgentTestAsks), perReview: 3})
 	var r statusTestRun
 	mark := func(name string) { statusTestMark(t, fx.root, name) }
@@ -287,7 +293,7 @@ func TestStatusDepsOutsideHerdr(t *testing.T) {
 	r := fx.run(t)
 	if want := "No agent: not checked; it needs herdr's agent list, so run status inside a herdr pane\n" +
 		"Agents: not inside herdr, so their states are not available\n\n" +
-		"Waiting on you\n  nothing\n\nNext\n  story s1\n  s1 is ready and belongs to no epic\n"; r.out != want {
+		"Waiting on you\n" + waitsOutside + "\n" + statusWaitingEnd + "\n\nNext\n  story s1\n  s1 is ready and belongs to no epic\n"; r.out != want {
 		t.Errorf("status outside herdr printed\n%s\nwant\n%s", r.out, want)
 	}
 	for _, c := range r.calls {

@@ -123,7 +123,8 @@ func (fx *leadCmdTestFx) run(env map[string]string, args ...string) leadCmdTestR
 	c := &call{args: args, stdout: &stdout, stderr: &stderr, store: fx.store,
 		frame: frame{project: fx.project, board: fx.project + "/board", home: fx.project + "/no-plugin"}}
 	d := leadCmdDeps{store: fx.store, agents: fx.ps, getenv: func(k string) string { return env[k] },
-		now: func() time.Time { fx.now = fx.now.Add(time.Minute); return fx.now }}
+		now:  func() time.Time { fx.now = fx.now.Add(time.Minute); return fx.now },
+		list: func(project string) { waitsProjectsAdd(os.LookupEnv, store.Files{}, &stderr, project) }}
 	code := leadCmd(c, d)
 	return leadCmdTestResult{code: code, stdout: stdout.String(), stderr: stderr.String()}
 }
@@ -334,11 +335,10 @@ func TestLeadCmdPair(t *testing.T) {
 	// (b) claude --resume: the lead's id, another pid.
 	fx = newLeadCmdTestFx(t)
 	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "4242")).code, 0)
-	before, calls := fx.file(t), fx.ps.calls
+	before = fx.file(t)
 	got = fx.run(leadCmdTestEnv("sess-a", "5151"))
 	leadCmdTestEq(t, got.stdout, "lead: this session is the lead already\n")
-	leadCmdTestEq(t, fx.file(t), before)
-	leadCmdTestEq(t, fx.ps.calls, calls)
+	leadCmdTestEq(t, fx.file(t), before, "4242 still runs")
 
 	// (c) neither half: another pid, or the lead's pid with another start.
 	for name, ps := range map[string]string{
@@ -356,6 +356,102 @@ func TestLeadCmdPair(t *testing.T) {
 		leadCmdTestEq(t, got.stdout, "lead: this session took the lead from session sess-a (pid 4242)\n", name)
 		leadCmdTestEq(t, len(strings.Split(strings.TrimSpace(fx.file(t)), "\n")), 2, name)
 	}
+}
+
+// leadCmdTestState is what the lead file's rows make.
+func (fx *leadCmdTestFx) state(t *testing.T) leadfile.State {
+	t.Helper()
+	rows, err := leadfile.File{Store: fx.store, Path: leadfile.Path(fx.project)}.Read()
+	leadCmdTestOK(t, err)
+	return leadfile.Replay(rows)
+}
+
+// leadCmdTestResumed is the start the stub ps gives pid 202 once the lead has resumed there.
+const leadCmdTestResumed = "Sun Dec 14 11:00:00 2026"
+
+// leadCmdTestResumedPs is ps with pid 101 gone and pid 202 the resumed lead.
+const leadCmdTestResumedPs = "  202 " + leadCmdTestResumed + "\n"
+
+// After claude --resume the lead's claim records its new process, says what it said before and logs nothing,
+// and the next tick there reads no ps. If the append were dropped, or Replay skipped the row, the lead row
+// would still name pid 101: red.
+func TestLeadCmdResumed(t *testing.T) {
+	for name, ps := range map[string]string{
+		"its old process gone": leadCmdTestResumedPs,
+		"its old pid reused":   "  101 " + leadCmdTestResumed + "\n" + leadCmdTestResumedPs,
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+			before, calls := fx.file(t), fx.ps.calls
+			fx.ps.out = ps
+
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")), leadCmdTestResult{stdout: leadCmdLineAlready + "\n"})
+			leadCmdTestEq(t, fx.file(t), before+leadCmdTestRow("sess-a", 202, leadCmdTestResumed, fx.now)+"\n")
+			lead := fx.state(t).LeadRow
+			leadCmdTestEq(t, []any{lead.Pid, lead.Start}, []any{202, leadCmdTestResumed}, "the lead's process")
+			leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took"}, "the resume logs nothing")
+			leadCmdTestEq(t, fx.ps.calls, calls+1, "the resume reads ps once")
+
+			after := fx.file(t)
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")), leadCmdTestResult{stdout: leadCmdLineAlready + "\n"}, "the next tick")
+			leadCmdTestEq(t, fx.file(t), after, "the next tick adds no row")
+			leadCmdTestEq(t, fx.ps.calls, calls+1, "the next tick reads no ps")
+		})
+	}
+}
+
+// The lead's claim at another pid adds no row while the recorded process may still run, or when ps cannot say
+// what the new one is. Drop a check and its case goes red.
+func TestLeadCmdResumedWritesNothing(t *testing.T) {
+	both := "  101 " + leadCmdTestStart + "\n" + leadCmdTestResumedPs
+	for name, tc := range map[string]struct {
+		pid   string // the lead row's pid, "" for none
+		start string // its start, as ps gives it to the first claim; "" for none
+		ps    string
+		err   error
+	}{
+		"the old process still runs":             {pid: "101", start: leadCmdTestStart, ps: both},
+		"a ps that fails":                        {pid: "101", start: leadCmdTestStart, ps: leadCmdTestResumedPs, err: errors.New("cut short")},
+		"no start for the new pid":               {pid: "101", start: leadCmdTestStart, ps: "  20 " + leadCmdTestResumed + "\n  2020 " + leadCmdTestResumed + "\n"},
+		"the old pid runs, its start unrecorded": {pid: "101", ps: both},
+		"no pid recorded":                        {ps: leadCmdTestResumedPs},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			fx.ps.out = ""
+			if tc.start != "" {
+				fx.ps.out = "  101 " + tc.start + "\n"
+			}
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", tc.pid)).code, 0)
+			before := fx.file(t)
+			fx.ps.out, fx.ps.err = tc.ps, tc.err
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")), leadCmdTestResult{stdout: leadCmdLineAlready + "\n"})
+			leadCmdTestEq(t, fx.file(t), before, "the lead file")
+		})
+	}
+}
+
+// A resumed lead's row that cannot be written is one warning: the session leads all the same. If the error
+// were dropped or refused the claim, this goes red.
+func TestLeadCmdResumedAppendFails(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	fx.ps.out, fx.store.appendFail = leadCmdTestResumedPs, true
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")),
+		leadCmdTestResult{stdout: leadCmdLineAlready + "\n", stderr: "lead: disk full\n"})
+}
+
+// A /clear after the resume gives the lead's new process a new id, which is still the lead. If the file kept
+// the process before the resume, that claim would read as a take-over from another session: red.
+func TestLeadCmdRekeyAfterResume(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	fx.ps.out = leadCmdTestResumedPs
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")).code, 0)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a2", "202")),
+		leadCmdTestResult{stdout: "lead: this session is the lead already (its id changed from sess-a)\n"})
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took", "lead sess-a2 rekeyed sess-a"})
 }
 
 // A superseded session's /loop tick after /clear has a new id but its process's pid and start: it is
@@ -531,4 +627,154 @@ func TestLeadCmdBackgroundPsFails(t *testing.T) {
 	got := fx.run(leadCmdTestEnv("sess-b", "202"))
 	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "lead: this session took the lead from session sess-a (pid 101)\n",
 		stderr: "lead: cannot tell whether this session is in the background, so it claims: ps: cut short\n"})
+}
+
+// leadCmdTestProjects points the list of this machine's projects at $HOME/.swarm/projects under a new home,
+// and gives its path.
+func leadCmdTestProjects(t *testing.T) string {
+	t.Helper()
+	t.Setenv(waitsProjectsEnv, "") // so the test's end puts it back
+	leadCmdTestOK(t, os.Unsetenv(waitsProjectsEnv))
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	return home + "/.swarm/projects"
+}
+
+// Each way a run ends as the lead lists the project once, says so once, and a second run adds nothing. Drop
+// the add on a path and its case goes red, as a run that lists the project twice does.
+func TestLeadCmdListsTheProject(t *testing.T) {
+	a, b := leadCmdTestEnv("sess-a", "101"), leadCmdTestEnv("sess-b", "202")
+	type run struct {
+		env  map[string]string
+		args []string
+	}
+	for name, tc := range map[string]struct {
+		before []run // run with the list off
+		last   run
+		want   string
+	}{
+		"took":      {nil, run{env: a}, leadCmdLineTook},
+		"took over": {[]run{{env: a}}, run{env: b}, "lead: this session took the lead from session sess-a (pid 101)"},
+		"rekeyed": {[]run{{env: a}}, run{env: leadCmdTestEnv("sess-a2", "101")},
+			"lead: this session is the lead already (its id changed from sess-a)"},
+		"took back": {[]run{{env: a}, {env: b}}, run{a, []string{leadCmdFlagTakeBack}},
+			"lead: this session took the lead back from session sess-b (pid 202)"},
+		"leads already, by its id": {[]run{{env: a}}, run{env: a}, leadCmdLineAlready},
+		"leads already, by its process": {[]run{{env: a}, {env: leadCmdTestEnv("sess-a2", "101")}},
+			run{env: a}, leadCmdLineAlready},
+		"leads already, on a take-back": {[]run{{env: a}}, run{a, []string{leadCmdFlagTakeBack}}, leadCmdLineAlready},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			for _, r := range tc.before {
+				leadCmdTestEq(t, fx.run(r.env, r.args...).stderr, "", "a run with the list off")
+			}
+			list := leadCmdTestProjects(t)
+			leadCmdTestEq(t, fx.run(tc.last.env, tc.last.args...), leadCmdTestResult{stdout: tc.want + "\n",
+				stderr: "lead: added " + fx.project + " to the list of this machine's projects, " + list + "\n"})
+			leadCmdTestEq(t, leadCmdTestRead(t, list), fx.project+"\n", "the list")
+			leadCmdTestEq(t, fx.run(tc.last.env, tc.last.args...), leadCmdTestResult{stdout: leadCmdLineAlready + "\n"}, "the second run")
+			leadCmdTestEq(t, leadCmdTestRead(t, list), fx.project+"\n", "the list after the second run")
+		})
+	}
+}
+
+// A run that does not end as the lead lists nothing, and makes no folder in HOME. If one did, its case goes red.
+func TestLeadCmdListsNoOtherRun(t *testing.T) {
+	agent := leadCmdTestEnv("sess-b", "202")
+	agent[leadCmdEnvAgent] = "builder"
+	for name, tc := range map[string]struct {
+		env     map[string]string
+		noBoard bool
+		forbid  bool
+		wide    string
+		want    string
+	}{
+		"superseded":            {env: leadCmdTestEnv("sess-0", "101"), want: "superseded:"},
+		"in the background":     {env: leadCmdTestEnv("sess-bg", "202"), wide: leadCmdTestWide, want: "superseded: a background session"},
+		"an agent":              {env: agent},
+		"no board":              {env: leadCmdTestEnv("sess-b", "202"), noBoard: true, want: "lead: no board yet"},
+		"the forbidden project": {env: leadCmdTestEnv("sess-a", "4242"), forbid: true, want: leadCmdLineAlready},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-0", "101")).code, 0)
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "4242")).code, 0)
+			if tc.noBoard {
+				leadCmdTestOK(t, os.RemoveAll(fx.project+"/board/stories"))
+			}
+			if tc.forbid {
+				t.Setenv("SWARM_FORBID_PROJECT", fx.project)
+			}
+			fx.ps.wide = tc.wide
+			list := leadCmdTestProjects(t)
+			leadCmdTestHas(t, fx.run(tc.env).stdout, tc.want)
+			left, err := os.ReadDir(strings.TrimSuffix(list, "/.swarm/projects"))
+			leadCmdTestOK(t, err)
+			leadCmdTestEq(t, len(left), 0, "files in HOME")
+		})
+	}
+}
+
+// A list that cannot be written is one warning, and the claim's line, exit and row stay as they are. Each link's
+// target stays as it was: if only the list's folder were checked, or the file it names were written through,
+// its case goes red.
+func TestLeadCmdListFails(t *testing.T) {
+	other := "not a list of projects\n"
+	link := func(t *testing.T, target, path string) {
+		leadCmdTestOK(t, os.Symlink(target, path))
+	}
+	for name, set := range map[string]func(t *testing.T, home, target string){
+		"a linked file": func(t *testing.T, home, target string) {
+			leadCmdTestOK(t, os.Mkdir(home+"/.swarm", 0o755))
+			link(t, target, home+"/.swarm/projects")
+		},
+		"a linked file SWARM_PROJECTS names": func(t *testing.T, home, target string) {
+			link(t, target, home+"/link")
+			t.Setenv(waitsProjectsEnv, home+"/link")
+		},
+		"a linked folder": func(t *testing.T, home, target string) {
+			leadCmdTestOK(t, os.Rename(target, target+"s")) // the folder's own projects file
+			link(t, home+"/other", home+"/.swarm")
+		},
+		"a file for the folder": func(t *testing.T, home, _ string) {
+			leadCmdTestOK(t, os.WriteFile(home+"/.swarm", nil, 0o644))
+		},
+		"a folder for the file": func(t *testing.T, home, _ string) { t.Setenv(waitsProjectsEnv, home) },
+		"no folder for SWARM_PROJECTS": func(t *testing.T, home, _ string) {
+			t.Setenv(waitsProjectsEnv, home+"/none/projects")
+		},
+		"a relative SWARM_PROJECTS": func(t *testing.T, _, _ string) { t.Setenv(waitsProjectsEnv, "projects") },
+		"no HOME":                   func(t *testing.T, _, _ string) { t.Setenv("HOME", "") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			home := strings.TrimSuffix(leadCmdTestProjects(t), "/.swarm/projects")
+			target := home + "/other/project"
+			leadCmdTestOK(t, os.Mkdir(home+"/other", 0o755))
+			leadCmdTestOK(t, os.WriteFile(target, []byte(other), 0o644))
+			set(t, home, target)
+			got := fx.run(leadCmdTestEnv("sess-a", "101"))
+			leadCmdTestEq(t, leadCmdTestResult{code: got.code, stdout: got.stdout}, leadCmdTestResult{stdout: leadCmdLineTook + "\n"})
+			leadCmdTestHas(t, got.stderr, "lead: this project could not be added to the list of this machine's projects: ")
+			leadCmdTestEq(t, strings.Count(got.stderr, "\n"), 1, "one warning, not "+got.stderr)
+			leadCmdTestHas(t, fx.file(t), "\tsess-a\t101\t", "the lead file")
+			if name == "a linked folder" {
+				target += "s"
+			}
+			leadCmdTestEq(t, leadCmdTestRead(t, target), other, "the file a link leads to")
+		})
+	}
+}
+
+// With SWARM_PROJECTS empty, as TestMain sets it, a lead leaves nothing in HOME. If empty were read as unset,
+// each test that runs a lead would write the real $HOME: red.
+func TestLeadCmdListOff(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")), leadCmdTestResult{stdout: leadCmdLineTook + "\n"})
+	left, err := os.ReadDir(home)
+	leadCmdTestOK(t, err)
+	leadCmdTestEq(t, len(left), 0, "files in HOME")
 }

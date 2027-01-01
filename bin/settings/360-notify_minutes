@@ -1,0 +1,3 @@
+default: 30
+check: positive
+row: | `notify_minutes` | `30` | a whole number of minutes from 1: the least time between two grouped desktop notifications (reference-models.md § Settings) |

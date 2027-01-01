@@ -1,5 +1,5 @@
 rc 0
-stdout BACKLOG w:9 claude:opus:high\nworkspace proj · backlog (w1)\n
+stdout BACKLOG w:9 claude:opus:high\nhanded the lead the old notes in /proj/.swarm/inbox/BACKLOG.md: /proj/.swarm/inbox/to-lead-BACKLOG-20261218T090000Z.md\nhanded the lead the old notes in /proj/.swarm/inbox/BACKLOG.reading.md: /proj/.swarm/inbox/to-lead-BACKLOG-20261218T090000Z-2.md\nworkspace proj · backlog (w1)\n
 stderr ~
 events ~
 calls epic_workspace backlog\nstart_agent BACKLOG BACKLOG /proj conduct /proj/.swarm/briefs/conduct-backlog.md conductor GH_X ws=w1\nherdr tab close t0\n
@@ -7,4 +7,6 @@ dir briefs
 file briefs/conduct-backlog.md brief for backlog\n
 dir inbox
 dir inbox/BACKLOG.lock
+file inbox/to-lead-BACKLOG-20261218T090000Z-2.md Note for BACKLOG from an unnamed sender, not delivered: the old conductor had begun to read it and may have acted on some of it, and the new one was not given it\n\nold .reading.md\n
+file inbox/to-lead-BACKLOG-20261218T090000Z.md Note for BACKLOG from an unnamed sender, not delivered: it was not read when a new conductor started, which was not given it\n\nold .md\n
 status ~

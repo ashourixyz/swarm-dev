@@ -78,7 +78,7 @@ The stall rule skips those lines, because none is a sign of life.
   So does the old form with no cause, `swarm.sh intervene <kind> "<one line>"`.
   `flow`'s `incidents` section sets the `user-caught` lines beside what the swarm noticed first ([who noticed first](#flow-and-features)).
 - `lead`: `swarm.sh lead` writes one line, target the session's id, each time the lead moves: outcome `took` when no session led, `took-over <old id>` when it took the lead from another session, and `rekeyed <old id>` when the lead's own process claimed under a new id.
-  A call that changes nothing (the lead already, a superseded session, an agent, no board, no session id or a lead file it cannot read) logs nothing.
+  A call that does not move the lead (the lead already, a superseded session, an agent, no board, no session id or a lead file it cannot read) logs nothing.
   Neither does the claim of a background session while another session leads.
   `swarm.sh lead --take-back` writes outcome `took-back <old id>` when it takes the lead back from another session, and `took` on an empty file.
 - `lead-stop`: The lead's Stop hook (`hooks/lead-stop.sh`) writes a `lead-stop` line for each verdict, target the step `next` named and outcome `blocked` or `allowed`, with `role=lead` and `version=`.
@@ -124,6 +124,11 @@ The stall rule skips those lines, because none is a sign of life.
   Every line adds `version=`, the plugin's version from its `.claude-plugin/plugin.json`.
   A field the guard cannot read is left out, and a failed read or write never changes its verdict.
   Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
+- `outside-check`, target `-`: `_outside-check`, the check of one project that the job runs, writes one line when it showed the user a notification, with outcome `ok (<what> <how many>, ...)`, such as `ok (lead-quiet 1, waits 12)`.
+  `lead-gone` is a lead whose session has ended, `lead-quiet` a lead that does nothing, and `waits` the things that newly wait on the user.
+  A run that showed none writes no line ([the outside check's reads](reference-lead.md#the-lead)).
+- `outside-check`: `swarm.sh outside-check` writes one line for each run, target `--install` or `--remove`, outcome `ok` or why it stopped ([The outside check](running.md#the-outside-check)).
+  The line of an `--install` that read the user's yes ends in `asked=<the user's words, query-escaped>`, whether or not the job then went in.
 - `pane-closed`: A `pane-closed` line records a pane `swarm.sh` closed.
   It is not a command of its own.
   Its target is the agent name the pane was closed under, or `-` when its tab record names none, and its outcome is `ok`.
@@ -213,7 +218,7 @@ The stall rule skips those lines, because none is a sign of life.
 
 The log is local to the machine and append-only, holds names and paths but never a brief's or a message's contents, and a write that fails never fails the command.
 The outcome field is the one place free text gets in: the reason given to a `reset` or `drop`, the answer given to `dialog`, the PR URLs a `review` names (`ok (<PR URLs>)`), and the first line of a failed command's error.
-`merge --asked-file` is the one exception to both: its `asked=` field holds the words the user typed, query-escaped.
+An `asked=` field is the one exception to both: it holds the words the user typed, query-escaped. The list below names each command that passes one.
 
 The outcome field can end in a tail of `key=value` fields, for example
 `ok (round 2) ~~ round=2 verdict=pass`. The separator is ` ~~ ` (a space, two tildes, a space),
@@ -230,6 +235,7 @@ Callers can pass fields of their own, which come before `version=`:
 - `intervene` passes `cause=`.
 - `merge` passes `hold=` on its held lines.
 - `merge` passes `asked=` on every `merge` line of a `--asked-file` run, after any `hold=`.
+- `outside-check` passes `asked=` on the line of an `--install` that read the user's yes.
 - `pane-closed` passes `pane=`, `slug=` and `role=`.
 - `pr-opened` passes `url=`.
 - The reap lines above pass `slug=` and `role=`.
@@ -257,6 +263,45 @@ there: `_step`, which the lead's stop hook runs, and the polls of `wait --lead` 
 `next` does but log no row. A `swarm.sh` run under a timed one logs none, so a run is one row. A run
 that fails logs none, nor does a project with no `.swarm/` yet. A load read or a write that fails
 never fails the command. Rows a log holds from before `dash` was deleted count nowhere. `flow`'s `run_times` section reads it.
+
+**The notified record.** `.swarm/notified.tsv` lists what the user was shown as a desktop notification, so each wait notifies once.
+`swarm.sh wait --lead` writes it ([running.md § Notifications](running.md#notifications)).
+So does `swarm.sh _outside-check` ([running.md § What the outside check sends](running.md#what-the-outside-check-sends)).
+Each row is tab-separated: its name, then the time it was written (UTC).
+
+- `failed`: the last notification that could not be shown. None is tried for 5 minutes after it.
+- `group`: the last notification that held an item of the kinds that are grouped.
+- `held`: an item held back because its check says it does not wait on the user yet. It is asked about again after 5 minutes.
+- `lead-gone:<session>:<pid>`: the lead of this session was found gone, and when. The next check that still finds it gone notifies the user. One that finds it alive drops the row. `swarm.sh _outside-check` writes it.
+- `sent`: an item that was in a notification.
+- `test`: the last test notification, for `swarm.sh doctor`.
+- `yes`: when the user said they saw the test.
+
+A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question or the lead's stop began.
+For the lead's stop, the slug is its session and the link its pid.
+The link of a PR known only by its branch is that branch.
+It holds no other text of the item.
+An item that leaves the list loses its row, so one that comes back notifies again.
+Two senders take turns through `.swarm/notified.lock`.
+A sender killed between its notification and its record shows that notification once more.
+A handover leaves the file behind.
+
+**The last-run file.** `$HOME/.swarm/outside-check/ran` says how the last run of the scheduler's check went.
+`_outside-run`, the entry the scheduler's job runs every 5 minutes, writes it as each run ends.
+`swarm.sh outside-check --install` installs that job ([The outside check](running.md#the-outside-check)).
+Its first line holds two times (UTC), parted by a tab: when the last run began, and when the last whole run ended, or `none`.
+A whole run is one in which each listed project had its turn, whatever it gave.
+A run that was cut, or that found no installed version or could not read the list, keeps the time of the whole run before it.
+Each line after that is one thing the run could not check, and why:
+
+- `<project>: could not be read: <why>`: its check failed, or ran past 42 seconds.
+- `<project>: gone: no such folder` or `<project>: no swarm config there`: the list names a folder with no project in it.
+- `<project>: not done when the run was cut`: its check had not ended by then.
+- `no project is listed yet: ...` or `no list of projects: ...`: there was nothing to check.
+- `the installed version of <plugin> was not found: <why>`: no check was started.
+- `the list of projects could not be read: <why>`: no check was started.
+- `the run was cut after 45s`: something held it, such as a folder that does not answer.
+- `<binary> recorded no run`: the installed version's binary ended without writing the file.
 
 `swarm.sh outcomes [--since YYYY-MM-DD]` joins the logs per build. It prints one TSV row for each
 builder in `.swarm/agents.tsv` with the story's slug, kind and risk, the model and effort, the cost
