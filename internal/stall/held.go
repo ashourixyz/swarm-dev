@@ -3,6 +3,7 @@ package stall
 // This file holds the two worktree reads a wait --stall makes on a builder's story, rule for rule with
 // the bash in bin/lib/agents.sh that they replace:
 //   - WorkTime is story_work_time: when the story's worktree last showed work.
+//     Edits is its answer without the commit, with what could not be read, for internal/work.
 //   - SignHeld is sign_held: whether the worktree holds work its signer cannot sign, logging each
 //     change of that verdict as an incident under a lock.
 //
@@ -10,6 +11,8 @@ package stall
 // with these.
 
 import (
+	"errors"
+	"io/fs"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -22,7 +25,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// StallPaths is how many of a worktree's changed and untracked files WorkTime reads the mtime of
+// StallPaths is how many of a worktree's changed and untracked files WorkTime and Edits read the mtime of
 // (the bash's STALL_PATHS).
 const StallPaths = 300
 
@@ -50,7 +53,7 @@ const heldNoCommit = "no commit"
 // heldPorcelainMin is the shortest status entry that names a path: two status letters, a space, a path.
 const heldPorcelainMin = 4
 
-// Held is what WorkTime and SignHeld read. Each func is a read wait-agent-stall-wire fills.
+// Held is what WorkTime, Edits and SignHeld read. Each func is a read wait-agent-stall-wire fills.
 type Held struct {
 	Repo     iface.Repo
 	Store    iface.Store
@@ -70,10 +73,9 @@ type Held struct {
 	Incident func(name, line, story string)
 }
 
-// WorkTime is story_work_time: the newer of the worktree's last commit and the newest lstat mtime of
-// the first StallPaths entries git status lists (a rename's or copy's source skipped, a deleted file
-// passed over), as epoch seconds; "" with neither, or when the story's repo is not here. A git read
-// that fails or runs past GitBound gives nothing.
+// WorkTime is story_work_time: the newer of the worktree's last commit and its newest edit (heldEdits), as
+// epoch seconds; "" with neither, or when the story's repo is not here. A git read that fails or runs
+// past GitBound gives nothing.
 func (h Held) WorkTime(slug string) string {
 	src, err := h.RepoDir(slug)
 	if err != nil {
@@ -81,39 +83,76 @@ func (h Held) WorkTime(slug string) string {
 	}
 	wt := h.WorktreeFor(src, slug)
 	ct := h.heldGit(wt, nil, "log", "-1", "--format=%ct")
-	status := h.heldGit(wt, []string{"GIT_OPTIONAL_LOCKS=0"}, "status", "--porcelain", "-z", "--untracked-files=all")
-	var best int64
-	found := false
+	best, _ := h.heldEdits(wt) // what was read counts, whatever could not be
 	if ct != "" {
 		n, err := strconv.ParseInt(ct, 10, 64)
 		if err != nil {
 			return ct // the Python's float(ct) raised, and bash echoed ct
 		}
-		best, found = n, true
+		if best.IsZero() || n > best.Unix() {
+			return ct
+		}
 	}
-	es := strings.Split(status, "\x00")
-	for i, left := 0, StallPaths; i < len(es) && left > 0; {
+	if best.IsZero() {
+		return ""
+	}
+	return strconv.FormatInt(best.Unix(), 10)
+}
+
+// Edits is when the story's worktree was last edited, WorkTime's answer without the commit: the zero time
+// with no edit. The error is what could not be read, beside the newest edit that was.
+func (h Held) Edits(slug string) (time.Time, error) {
+	src, err := h.RepoDir(slug)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return h.heldEdits(h.WorktreeFor(src, slug))
+}
+
+// heldEdits is the newest lstat mtime, to the second, of the first StallPaths entries git status lists in
+// wt (a rename's or copy's source skipped, a deleted file passed over), the zero time with none. The
+// error is a git status that failed or ran past GitBound, a file it could not stat, or entries past
+// StallPaths; the time is then the newest of what was read.
+func (h Held) heldEdits(wt string) (time.Time, error) {
+	res, err := h.Repo.Run(iface.GitCall{Dir: wt, Env: []string{"GIT_OPTIONAL_LOCKS=0"}, Bound: h.GitBound,
+		Args: []string{"status", "--porcelain", "-z", "--untracked-files=all"}})
+	switch {
+	case err != nil:
+		return time.Time{}, err
+	case res.TimedOut:
+		return time.Time{}, errors.New("git status did not end within " + h.GitBound.String())
+	case res.Code != 0:
+		why, _, _ := strings.Cut(strings.TrimSpace(res.Stderr), "\n")
+		err = errors.New("git status exited " + strconv.Itoa(res.Code) + ": " + why)
+	}
+	var best time.Time
+	es := strings.Split(res.Stdout, "\x00")
+	left := StallPaths
+	for i := 0; i < len(es); {
 		e := es[i]
 		i++
 		if len(e) < heldPorcelainMin {
 			continue
 		}
+		if left == 0 {
+			return best, errors.Join(err, errors.New("only its first "+strconv.Itoa(StallPaths)+" changed files were read"))
+		}
 		if e[0] == 'R' || e[0] == 'C' {
 			i++ // a rename or copy: its source path follows
 		}
 		left--
-		info, err := h.Store.Lstat(filepath.Join(wt, e[3:]))
-		if err != nil {
-			continue // deleted
+		info, serr := h.Store.Lstat(filepath.Join(wt, e[3:]))
+		if serr != nil {
+			if !errors.Is(serr, fs.ErrNotExist) { // else deleted
+				err = errors.Join(err, serr)
+			}
+			continue
 		}
-		if t := info.ModTime().Unix(); !found || t > best {
-			best, found = t, true
+		if t := time.Unix(info.ModTime().Unix(), 0); best.IsZero() || t.After(best) {
+			best = t
 		}
 	}
-	if !found {
-		return ""
-	}
-	return strconv.FormatInt(best, 10)
+	return best, err
 }
 
 // SignHeld is sign_held: true when slug's worktree holds work its signer cannot sign (Verdict says
