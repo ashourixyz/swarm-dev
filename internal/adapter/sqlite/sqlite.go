@@ -33,7 +33,7 @@ type Record struct {
 	Project string        // the project's root, an absolute path
 	Files   iface.Store   // reads files, such as whether the store is there
 	Wait    time.Duration // how long a connection waits for a lock; 0 is lockWait
-	Notices io.Writer     // gets a line for the user when a call changes more than it was asked to; nil drops it
+	Notices io.Writer     // gets a line for the user when a call changes more than it was asked to
 }
 
 var _ iface.Record = Record{}
@@ -105,7 +105,7 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 	case err != nil:
 		return false, errors.Join(fileUnread(err), db.Close())
 	}
-	if err := connect(db, do); err != nil {
+	if err := sqliteRun(db, do); err != nil {
 		return true, fileUnread(err)
 	}
 	return true, nil
@@ -115,11 +115,7 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 // An error from do stores nothing, and is returned as it is: SQLite rolls back a transaction that is
 // still open when its connection closes.
 func (r Record) write(do func(*sql.Conn) error) error {
-	db, err := r.open(openWrite)
-	if err != nil {
-		return err
-	}
-	return connect(db, func(conn *sql.Conn) error {
+	return r.connect(func(conn *sql.Conn) error {
 		if _, err := conn.ExecContext(context.Background(), "BEGIN"); err != nil {
 			return err
 		}
@@ -131,8 +127,18 @@ func (r Record) write(do func(*sql.Conn) error) error {
 	})
 }
 
-// connect runs do on one connection to db, then closes both.
-func connect(db *sql.DB, do func(*sql.Conn) error) (err error) {
+// connect runs do on one connection to the store, then closes it.
+// The connection can write, so it makes the store's file when there is none.
+func (r Record) connect(do func(*sql.Conn) error) error {
+	db, err := r.open(openWrite)
+	if err != nil {
+		return err
+	}
+	return sqliteRun(db, do)
+}
+
+// sqliteRun runs do on one connection to db, then closes both.
+func sqliteRun(db *sql.DB, do func(*sql.Conn) error) (err error) {
 	defer func() {
 		if closeErr := db.Close(); err == nil {
 			err = closeErr

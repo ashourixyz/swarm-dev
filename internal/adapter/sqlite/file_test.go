@@ -206,7 +206,7 @@ func TestSQLiteMakesNoFile(t *testing.T) {
 		if err := os.Remove(r.filePath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			t.Fatal(err)
 		}
-		if err := connect(db, func(*sql.Conn) error { return nil }); err == nil {
+		if err := sqliteRun(db, func(*sql.Conn) error { return nil }); err == nil {
 			t.Errorf("mode %s: a connection to a file that is gone gives no error", mode)
 		}
 		if got := fileBytes(t, r); len(got) != 0 {

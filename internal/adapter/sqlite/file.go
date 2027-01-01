@@ -74,7 +74,7 @@ func (r Record) filePrivate() error {
 	return nil
 }
 
-// fileTighten sets the file name to fileMode when it has another mode, and says so on Notices.
+// fileTighten sets the file name to fileMode when it has another mode, and says so on Notices when there is one.
 func (r Record) fileTighten(name string) error {
 	info, err := r.fileInfo(name)
 	if err != nil || info.Mode() == fileMode {
