@@ -200,6 +200,7 @@ Watching:
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh waits`: what waits on the user alone, as `status` lists it, each with its age and link.
+- `swarm.sh waits` also checks each PR on its list as `swarm.sh ready` checks it: the row ends `ready: <sha7>`, or starts `not ready:` and gives every reason.
 - `swarm.sh waits --decisions`: the decisions and questions alone, oldest first, each with what it holds up.
 - `swarm.sh waits --projects`: the same for every project on this machine, which `swarm.sh lead` lists in `$HOME/.swarm/projects` ([reference-building.md](docs/reference-building.md#commands)).
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
