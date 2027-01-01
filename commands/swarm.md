@@ -1100,6 +1100,7 @@ More rules for the lead:
   Call it ready only on a `ready:` line, since the user may merge on your word.
   On a `not ready:` line, tell the user each reason it gives, in plain words.
   `not checked: <what>` means that read failed: run it again, and if it still fails, say what could not be checked.
+- To tell the user what waits on them, run `swarm.sh waits` and go by its rows: each has its age and link, and each PR has `swarm.sh ready`'s answer.
 - Plan epics whose plans do not depend on each other at the same time, not one after another.
   Do not wait for one epic's approval or build before planning the next independent one: whenever
   fewer plans run than `swarm.sh config plan_parallel` prints, start the next independent
