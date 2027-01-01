@@ -1,5 +1,5 @@
 ---
-status: active
+status: split
 agreed: 2027-01-01
 depends_on: []
 ---
