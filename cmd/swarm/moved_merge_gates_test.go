@@ -961,6 +961,10 @@ func TestMovedMergeGatesNetworkReads(t *testing.T) {
 	})
 }
 
+// movedMergeGatesGraphQL keeps reads on GraphQL with that budget: under auto, the default, they leave one that
+// is 10 points behind REST's.
+const movedMergeGatesGraphQL = "gh_api = graphql"
+
 // movedMergeGatesBudget is a GraphQL budget far from spent, its reset an hour off.
 func movedMergeGatesBudget() string {
 	return "4000 " + time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
@@ -1706,7 +1710,7 @@ func TestMovedMergeGatesGraphQL(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := movedMergeGatesNew(t)
+			f := movedMergeGatesNew(t, movedMergeGatesGraphQL)
 			out, calls, said := f.both(c.name, c.setup)
 			if !strings.Contains(out, c.says) {
 				t.Errorf("merge does not say %q:\n%s", c.says, out)
@@ -1778,7 +1782,7 @@ func TestMovedMergeGatesGraphQLBudget(t *testing.T) {
 func TestMovedMergeGatesGraphQLMovedBase(t *testing.T) {
 	t.Parallel()
 	head, next, base := movedMergeGatesHead, strings.Repeat("3", 40), movedMergeGatesGroup
-	f := movedMergeGatesNew(t)
+	f := movedMergeGatesNew(t, movedMergeGatesGraphQL)
 	const gained = `[{"filename":"bin/x.sh","status":"modified","sha":"bbbbbbb"}]`
 	out, calls, said := f.both("a moved base", func(f *movedMergeGatesFix) {
 		f.set("compare."+head+"...main", `{"ahead_by":1,"files":`+gained+`}`, "update-head", next,
