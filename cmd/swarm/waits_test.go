@@ -210,7 +210,7 @@ func TestWaitsCutBoardPRs(t *testing.T) {
 // plain list: if it did, this goes red.
 func TestWaitsUsage(t *testing.T) {
 	fx := statusTestSetup(t, true, "120")
-	for _, args := range [][]string{{"--all"}, {"x"}} {
+	for _, args := range [][]string{{"--all"}, {"x"}, {"", "x"}} {
 		var out, errs bytes.Buffer
 		c := fx.call(t, &out, &errs)
 		c.args = args
@@ -220,6 +220,25 @@ func TestWaitsUsage(t *testing.T) {
 	}
 	if calls, err := os.ReadFile(fx.root + "/calls.log"); err == nil {
 		t.Errorf("a refused waits called\n%s", calls)
+	}
+}
+
+// A registered form runs with the arguments after its flag, and the usage names it. If either were lost, a flag
+// that is a file of its own would not work: this goes red.
+func TestWaitsForm(t *testing.T) {
+	const flag = "--test-form"
+	var got []string
+	registerWaits(flag, waitsForm{usage: flag + " <x>", run: func(_ *call, args []string) int { got = args; return 3 }})
+	defer delete(waitsForms, flag)
+	fx := statusTestSetup(t, true, "120")
+	var errs bytes.Buffer
+	c := fx.call(t, nil, &errs)
+	c.args = []string{flag, "a"}
+	if code := waitsCmd(c); code != 3 || strings.Join(got, " ") != "a" {
+		t.Errorf("waits %s a exited %d and ran the form with %q; want 3 and a", flag, code, got)
+	}
+	if waitsBadUsage(c); !strings.Contains(errs.String(), flag+" <x>") {
+		t.Errorf("the usage is %q; want it to name %s", errs.String(), flag)
 	}
 }
 

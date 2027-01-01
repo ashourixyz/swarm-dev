@@ -59,6 +59,9 @@ type waitsForm struct {
 	run   func(c *call, args []string) int
 }
 
+// waitsPlain is the plain list's flag: none.
+const waitsPlain = ""
+
 // waitsForms is the forms by flag.
 var waitsForms = map[string]waitsForm{}
 
@@ -72,27 +75,39 @@ func registerWaits(flag string, f waitsForm) {
 
 func init() {
 	register(waitsEntry, entry{needsFrame: true, run: waitsCmd})
+	registerWaits(waitsPlain, waitsForm{run: waitsList})
 }
 
-// waitsCmd is the waits entry: the plain list with no argument, else the form its flag names. Any other
+// waitsCmd is the waits entry: the form its first argument names, the plain list with none. Any other
 // argument exits exitUsage with the usage, before any read.
 func waitsCmd(c *call) int {
 	signalsIgnorePipe() // a reader that stops early leaves the run to its cleanup, as status does
-	if len(c.args) == 0 {
-		return waitsReport(c, waitsHeading, nil)
+	flag, args := waitsPlain, c.args
+	if len(args) > 0 {
+		flag, args = args[0], args[1:]
 	}
-	f, ok := waitsForms[c.args[0]]
+	f, ok := waitsForms[flag]
 	if !ok {
 		return waitsBadUsage(c)
 	}
-	return f.run(c, c.args[1:])
+	return f.run(c, args)
+}
+
+// waitsList is the plain list: every row.
+func waitsList(c *call, args []string) int {
+	if len(args) != 0 {
+		return waitsBadUsage(c)
+	}
+	return waitsReport(c, waitsHeading, func(rows []waitsRow) []waitsRow { return rows })
 }
 
 // waitsBadUsage ends a run whose arguments no form takes.
 func waitsBadUsage(c *call) int {
 	var forms []string
 	for _, flag := range slices.Sorted(maps.Keys(waitsForms)) {
-		forms = append(forms, waitsForms[flag].usage)
+		if flag != waitsPlain {
+			forms = append(forms, waitsForms[flag].usage)
+		}
 	}
 	usage := "usage: swarm.sh waits"
 	if len(forms) > 0 {
