@@ -29,7 +29,7 @@ const mainWorkflowCacheVar = "SWARM_WORKFLOW_CACHE"
 
 // TestMain takes what a builder's pane exports out of the environment before any test runs (mainKeepOff), so
 // no command a test starts reaches the lead's real project, herdr or signing key. A test that needs a value
-// sets it itself.
+// sets it itself. desktopOff then keeps every test off the user's desktop.
 // It runs after the runMainEnv branch, so a child run as the command keeps the values its test gave.
 // shardRun limits the run to the shard shardVar names; a bad shard exits 2 and runs no test.
 func TestMain(m *testing.M) {
@@ -38,7 +38,7 @@ func TestMain(m *testing.M) {
 		// main() must exit; reaching here means it returned.
 		os.Exit(99)
 	}
-	for _, step := range []func() error{shardRun, mainKeepOff} {
+	for _, step := range []func() error{shardRun, mainKeepOff, desktopOff} {
 		if err := step(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
