@@ -1,1 +1,1 @@
-Nothing: it reads the board, .swarm, git, herdr and claude agents as status does, and makes no file but the temp ones it removes.
+writes nothing but what its PR reads keep, as ready's do (.swarm/gh-etag, the rate backoff, the log of gh calls and the workflow-file cache), and the temp files it removes: it reads the board, .swarm, git, herdr, claude agents and gh
