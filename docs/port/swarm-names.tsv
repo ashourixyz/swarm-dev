@@ -35,7 +35,7 @@ SWARM_FEATURES	setting	internal/flow/context.go internal/flow/flow.go
 SWARM_FINDING_REVIEWERS	handoff	cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/report/findings.go internal/sections/flow_model_fit.go internal/sections/retro.go
 SWARM_FIX_MAIN_LOG_SECONDS	setting	cmd/swarm/fix_main.go cmd/swarm/fix_notes.go internal/leadstart/fixrun.go internal/leadstart/testdata/fixrun/expected.tsv
 SWARM_FLOW_SECTIONS	handoff	internal/flow/flow.go
-SWARM_FORBID_PROJECT	seam	cmd/swarm/outside_run.go internal/events/events.go internal/frame/build.go internal/frame/testdata/build/frames.txt internal/leadstop/verdict.go
+SWARM_FORBID_PROJECT	seam	cmd/swarm/outside_run.go internal/adapter/sqlite/file.go internal/events/events.go internal/frame/build.go internal/frame/testdata/build/frames.txt internal/leadstop/verdict.go
 SWARM_GH_API	handoff	internal/ghenv/ghenv.go
 SWARM_GH_CACHE	setting	cmd/swarm/next.go cmd/swarm/outcomesjoin.go cmd/swarm/release_reads.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/framefields/fields.go internal/ghcache/files.go
 SWARM_GH_CALLER	handoff	cmd/swarm/lead_cmd.go cmd/swarm/lead_rename.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/lead-stop.sh internal/adapter/desktop/desktop.go internal/agentenv/names.go internal/agentenv/testdata/restore_env.json internal/nextpane/lead_agents.go
