@@ -62,6 +62,11 @@ const graphqlSpentHerdr = `#!/bin/sh
 case "$1 $2" in "agent list"|"pane list"|"workspace list"|"tab list") echo "{\"result\":{\"$1s\":[]}}" ;; *) exit 1 ;; esac
 `
 
+// graphqlSpentClaude is a claude with no session.
+const graphqlSpentClaude = `#!/bin/sh
+case "$1" in --version) echo 2.1.200 ;; agents) echo "[]" ;; esac
+`
+
 // graphqlSpentBound is far longer than a command here takes, and far shorter than the reset is ahead, so a
 // command that waits for the reset is cut at it.
 const graphqlSpentBound = 2 * time.Minute
@@ -90,6 +95,7 @@ func graphqlSpentNew(t *testing.T) *graphqlSpentFix {
 	}
 	writeExecutable(t, f.bin+"/gh", fmt.Sprintf(graphqlSpentGh, f.root))
 	writeExecutable(t, f.bin+"/herdr", graphqlSpentHerdr)
+	writeExecutable(t, f.bin+"/claude", graphqlSpentClaude)
 	writeExecutable(t, f.bin+"/ssh", fmt.Sprintf(graphqlSpentSSH, f.root))
 	f.extra = []string{"GIT_SSH_COMMAND=" + f.bin + "/ssh", "GIT_SSH_VARIANT=ssh", "SWARM_SLEEP_SCALE=1", mergeHerdrEnv + "=1", "HERDR_PANE_ID=w:me",
 		leadEnvDrive + "=off", leadEnvPoll + "=1", leadEnvHeadsEvery + "=1", nextCacheEnv + "=0"}
