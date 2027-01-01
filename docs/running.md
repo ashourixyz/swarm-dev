@@ -425,6 +425,7 @@ Later calls find `swarm` there and check nothing again, except on macOS, where e
 The fetch runs the real `gh`, past swarm-dev's gh-shim, and needs gh 2.68.0 or newer, logged in.
 A git checkout of swarm-dev never fetches: it builds the binary from its own tree.
 Nor does a copy of the source with no `.git` (one with `go.mod` and `cmd/swarm/`) outside Claude Code's plugin folder, such as a worktree copied to prove a mutation: it builds from its tree too, and rebuilds a `swarm` older than its Go files.
+The first build of either needs the network once, as [Offline](#offline) says.
 Every call but `swarm.sh version` and `swarm.sh update` runs the binary once, to read the settings, so a checkout with no Go and no `SWARMDEV_BIN` stops there with one `binary:` line.
 `swarm.sh version` in such a checkout prints its version line, then that `binary:` line, and exits 0 without checking for a newer version, since the binary runs the check.
 With `SWARMDEV_BIN` set, swarm.sh runs that file and fetches nothing.
@@ -467,6 +468,8 @@ If Go is installed, it builds the binary from the source in the plugin folder in
 It builds the same way whenever the download cannot work here: no binary for this platform, no gh, a gh older than 2.68.0, or a failed `gh release download`.
 The build needs the Go version that the plugin's go.mod names, or newer.
 An older Go fetches that version itself, which needs the network.
+The build also needs the Go modules the binary links, about 45 MB.
+Go downloads them once and keeps them in its module cache, so a machine whose cache lacks them needs the network for that build.
 If Go is missing or the build fails, the call stops with one `binary:` line, then any error Go printed, and the command does not run.
 The line names why the download could not work, the Go version go.mod names, and why the build failed.
 A download that fails a check (a wrong SHA-256, a failed attestation, or an attestation at another commit) never builds, whether or not Go is installed: the call stops with the check's line.
