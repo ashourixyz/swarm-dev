@@ -40,7 +40,7 @@ var grantValues = []string{"epics", "stories", "merge", "release"}
 
 // ReadyLines is every open story PR that is no draft and does not conflict with its base, whose head's
 // checks are green and whose findings file is a pass on that head (passesOn) and lists no finding
-// (findingsOpen), for a story in review or ready, an agent's kind, not kept, with no held_by: and no
+// (FindingsOpen), for a story in review or ready, an agent's kind, not kept, with no held_by: and no
 // open parent (a stacked story waits on a new review once its parents merge), by slug, with who merges it (Merger). Unlike the unmerged: stall it does not wait
 // queue_minutes: a pass is listed at once.
 func ReadyLines(b Board) []string {
@@ -54,7 +54,7 @@ func ReadyLines(b Board) []string {
 		st := b.Stories[s]
 		status := st.FM["status"]
 		if status != statusReady && status != statusReview || !agentBuilt(st.FM) || st.FM["kept"] != "" || st.FM["held_by"] != "" || len(b.openParents(s)) > 0 ||
-			st.PR == nil || st.PR.Draft || st.PR.Conflicting || !st.PR.Green || st.Review == nil || !b.passesOn(s) || findingsOpen(st.Review.Text) {
+			st.PR == nil || st.PR.Draft || st.PR.Conflicting || !st.PR.Green || st.Review == nil || !b.passesOn(s) || FindingsOpen(st.Review.Text) {
 			continue
 		}
 		out = append(out, fmt.Sprintf("ready: %s %s head %s, merges: %s", s, st.PR.URL, st.PR.Head, b.Merger(s)))
