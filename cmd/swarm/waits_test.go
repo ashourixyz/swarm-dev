@@ -231,7 +231,7 @@ func TestWaitsCutBoardPRs(t *testing.T) {
 // plain list: if it did, this goes red.
 func TestWaitsUsage(t *testing.T) {
 	fx := statusTestSetup(t, true, "120")
-	for _, args := range [][]string{{"--all"}, {"x"}, {waitsDecisionsFlag, "x"}} {
+	for _, args := range [][]string{{"--all"}, {"x"}, {"", "x"}, {waitsDecisionsFlag, "x"}} {
 		var out, errs bytes.Buffer
 		c := fx.call(t, &out, &errs)
 		c.args = args
