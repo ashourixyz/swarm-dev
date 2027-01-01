@@ -48,8 +48,8 @@ const (
 	waitsBoardPRsRead = "git reads of the board PRs"
 )
 
-// waitsQuestion reads the whole minutes in a question: row (questionwaits.Questions).
-var waitsQuestion = regexp.MustCompile(`^  question: \S+ waiting ([0-9]+) min, `)
+// waitsQuestion reads a question: row (questionwaits.Questions): the agent and its whole minutes.
+var waitsQuestion = regexp.MustCompile(`^  question: (\S+) waiting ([0-9]+) min, `)
 
 // waitsForm is one form of the command: usage is its flag and arguments, and run gets what follows the flag.
 type waitsForm struct {
@@ -92,11 +92,7 @@ func waitsBadUsage(c *call) int {
 	for _, flag := range slices.Sorted(maps.Keys(waitsForms)) {
 		forms = append(forms, waitsForms[flag].usage)
 	}
-	usage := "usage: swarm.sh waits"
-	if len(forms) > 0 {
-		usage += " [" + strings.Join(forms, " | ") + "]"
-	}
-	return c.die(exitUsage, usage)
+	return c.die(exitUsage, "usage: swarm.sh waits ["+strings.Join(forms, " | ")+"]")
 }
 
 // waitsReport prints heading, then the rows pick keeps, as status prints them, then the line that names each
@@ -132,20 +128,24 @@ func waitsReport(c *call, heading string, pick func([]waitsRow) []waitsRow) int 
 type waitsRow struct {
 	Text string // the row's start, which briefs and docs quote
 	// Said says Text is the whole row: a question, whose text has its age and its pane, or a read that failed.
-	Said   bool
-	Since  time.Time // when the wait began, the zero time when no record says
-	Link   string    // what follows the age: a search link, a board file or a pane; "" when Text has the link
-	PR     bool
-	URLs   []string // the PRs Text names
-	Branch string   // the head branch of a PR Text names no URL for
-	File   string   // its board file, "" for a row of no one item
+	Said     bool
+	Since    time.Time // when the wait began, the zero time when no record says
+	Link     string    // what follows the age: a search link, a board file or a pane; "" when Text has the link
+	PR       bool
+	URLs     []string // the PRs Text names
+	Branch   string   // the head branch of a PR Text names no URL for
+	File     string   // its board file, "" for a row of no one item
+	Agent    string   // the agent whose question it is
+	Decision bool     // next.WaitItem's, or a question
+	HoldsUp  []string
+	After    string // what a form adds at the row's end
 }
 
 // line is the row as it is printed at now.
 func (r waitsRow) line(now time.Time) string {
 	l := strings.TrimRight(r.Text, " ")
 	if r.Said {
-		return l
+		return l + r.After
 	}
 	if age := next.WaitAgeWords(r.Since, now); age == next.WaitAgeUnknown {
 		l += ", " + age
@@ -158,7 +158,7 @@ func (r waitsRow) line(now time.Time) string {
 	if r.PR {
 		l += waitsReady
 	}
-	return l
+	return l + r.After
 }
 
 // waitsText is the rows, one a line.
@@ -211,7 +211,7 @@ func (s *statusWire) waitsItems(holds string) (rows []waitsRow, listed []string)
 		if it.Branch != "" && origin == "" {
 			origin = storyprsRepoOrigin(s.c, s.waitsRepo())
 		}
-		r := waitsRow{Text: it.Row, URLs: it.URLs, Branch: it.Branch, File: it.File}
+		r := waitsRow{Text: it.Row, URLs: it.URLs, Branch: it.Branch, File: it.File, Decision: it.Decision, HoldsUp: it.HoldsUp}
 		switch it.Kind {
 		case next.WaitMerge, next.WaitKept, next.WaitStagePR, next.WaitPlanPR, next.WaitFinishPR:
 			r.PR = true
@@ -252,10 +252,10 @@ func (s *statusWire) waitsQuestions(agents string) []waitsRow {
 	now := clock.Real()
 	var rows []waitsRow
 	for _, l := range s.questionRows(agents) {
-		r := waitsRow{Text: l, Said: true}
+		r := waitsRow{Text: l, Said: true, Decision: true}
 		if m := waitsQuestion.FindStringSubmatch(l); m != nil {
-			minutes, _ := strconv.Atoi(m[1]) // the pattern takes digits alone
-			r.Since = now.Add(-time.Duration(minutes) * time.Minute)
+			minutes, _ := strconv.Atoi(m[2]) // the pattern takes digits alone
+			r.Agent, r.Since = m[1], now.Add(-time.Duration(minutes)*time.Minute)
 		}
 		rows = append(rows, r)
 	}
