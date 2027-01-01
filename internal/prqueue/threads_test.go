@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -216,6 +217,151 @@ func TestPRThreadsWritesEachCandidatesRead(t *testing.T) {
 		reviewTestURL + "4 " + reviewTestThreadsHead + " none\n"
 	if got := headsTestFile(t, file); got != want {
 		t.Errorf("pr-threads:\n got %q\nwant %q", got, want)
+	}
+}
+
+// threadsTestReset is when the spent budget of the tests resets, ten minutes after reviewTestDeps' clock.
+const threadsTestReset = headsTestPinEpoch + 600
+
+// threadsTestLimited is read, with each URL in limited refused for a spent GraphQL budget.
+func threadsTestLimited(read ThreadsRead, limited ...string) ThreadsRead {
+	return func(url string) (review.Threads, error) {
+		if slices.Contains(limited, url) {
+			return review.Threads{}, review.ThreadsLimited{Reset: threadsTestReset, Why: "gh: API rate limit already exceeded"}
+		}
+		return read(url)
+	}
+}
+
+// An item's seen merge: line, held or not, stays word for word while GitHub refuses the read of its PRs'
+// threads, in the pass or just before the line prints. If it went or changed, it would wake the lead once
+// the budget is back, and a row goes red. So it does if an item whose line the lead has not seen printed
+// one, for an open thread on its other PR too, or if its epic's row took over the PR it did not report.
+func TestALimitedReadKeepsTheSeenMergeLine(t *testing.T) {
+	headsTestNoSettings(t)
+	u1, u15 := reviewTestURL+"1", reviewTestURL+"15"
+	protected := "merge: s1 " + u1 + " (held: changes bin/x.sh; exit: the user merges it)"
+	for _, c := range []struct {
+		name, items, holds, seen string
+		want                     []string
+	}{
+		{"an unseen item", "r,s1," + u1 + ",0", "", "", nil},
+		{"a seen plain line", "r,s1," + u1 + ",0", "", "merge: s1 " + u1, []string{"merge: s1 " + u1}},
+		{"a seen line held for a thread", "r,s1," + u1 + ",0", "", threadsTestHeld, []string{threadsTestHeld}},
+		{"a seen line held for a path", "r,s1," + u1 + ",0", u1 + " bin/x.sh", protected, []string{protected}},
+		{"another item's seen line", "r,s1," + u1 + ",0", "", "merge: s1 " + u1 + " " + u15, nil},
+		{"one PR with an open thread and one limited", "r,s1," + u1 + " " + u15 + ",0", "", "", nil},
+		{"one PR limited and one with an open thread", "r,s1," + u15 + " " + u1 + ",0", "", "", nil},
+		// The epic's row lists the story's PR too: it is the story's to report, limited as it is.
+		{"a costs: money PR its epic lists too", "r,s7," + u15 + ",1|r,e1," + u15 + " " + u1 + ",1", "",
+			"merge: e1 " + u1, []string{"merge: e1 " + u1}},
+		{"an epic's other PR, read clear", "r,s7," + u15 + ",1|r,e1," + u15 + " " + u1 + ",1", "", "", []string{"merge: e1 " + u1}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			var said strings.Builder
+			d := reviewTestDeps(t, dir, reviewTestAnswers(t), &strings.Builder{}, reviewHuman, c.items, "")
+			d.Holds = func() (string, error) { return c.holds, nil }
+			d.Say = ThreadsSay{Store: store.Files{}, File: filepath.Join(dir, "threads-said"), Now: d.Heads.Now, Stderr: &said}
+			if c.seen != "" {
+				prsWrite(t, d.Seen, c.seen+"\n")
+			}
+			limited := u15
+			if !strings.Contains(c.items, u15) {
+				limited = u1
+			}
+			read := func(string) (review.Threads, error) { return review.Threads{Head: reviewTestThreadsHead}, nil }
+			lines := func(when string) {
+				t.Helper()
+				got, err := ReviewLines(d, c.holds)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Equal(got, c.want) {
+					t.Errorf("%s:\n got %q\nwant %q", when, got, c.want)
+				}
+			}
+			d.Threads = threadsTestLimited(read, limited)
+			if strings.Contains(c.name, "open thread") {
+				d.Threads = threadsTestLimited(threadsTestReader(new([]string)), limited)
+			}
+			if err := Heads(d, nil); err != nil {
+				t.Fatal(err)
+			}
+			lines("refused in the pass")
+			if c.seen == "merge: s1 "+u1 || c.holds != "" {
+				return // a green verdict with its own line seen reads nothing again
+			}
+			// The budget is spent after a pass that read every thread clear.
+			d.Threads = read
+			if err := Heads(d, nil); err != nil {
+				t.Fatal(err)
+			}
+			d.Threads = threadsTestLimited(read, limited)
+			lines("refused just before the line")
+			if got := said.String(); !strings.HasPrefix(got, "not checked: 1 PRs' review threads, until") || strings.Count(got, "\n") != 1 {
+				t.Errorf("stderr %q; want one not checked: line", got)
+			}
+		})
+	}
+}
+
+// The unmerged: line of a PR whose threads GitHub refused to read names a merge nobody can check yet. If a
+// limited read printed a new one, or dropped or changed the one the lead has seen, the lead would wake now
+// or after the reset, and this goes red.
+func TestALimitedReadKeepsTheSeenUnmergedLine(t *testing.T) {
+	seen := "unmerged: s1 " + prsURL("1") + ", exit: swarm.sh merge --head h1 " + prsURL("1")
+	for _, c := range []struct {
+		seen string
+		want []string
+	}{{"", nil}, {seen + "\n", []string{seen}}} {
+		pc := prsCases[2] // a due PR whose review passed
+		rec := prsLoad(t)
+		b := pc.build(t, t.TempDir(), rec.Now)
+		threads := filepath.Join(b.project, "threads")
+		prsWrite(t, threads, prsURL("1")+" - limited 1700000600\n")
+		prsWrite(t, b.seen, c.seen)
+		lines := PRLines(PRLinesInput{Store: store.Files{}, Runner: prsRunner{c: pc, calls: &[]string{}, bound: new([]time.Duration)},
+			Project: b.project, PRs: b.prs, Seen: b.seen, Stories: prsTestStories(pc.prsStoriesText()), Kinds: pc.prsKindsOf(),
+			QueueMinutes: 20, Now: rec.Now, Threads: threads,
+			ReviewPass:  func(string, string) bool { return true },
+			ReviewItems: func() string { return "" }})
+		if !slices.Equal(lines, c.want) {
+			t.Errorf("seen %q: PRLines = %q; want %q", c.seen, lines, c.want)
+		}
+	}
+}
+
+// One not checked: line for each reset counts the PRs of both of the pass's reads, a PR in both once. If a
+// second pass said the same reset again, a later reset went unsaid, or a PR of an older pass, whose reset has
+// gone by, were counted, this goes red.
+func TestThreadsSayOnceForEachReset(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Unix(headsTestPinEpoch, 0)
+	var said strings.Builder
+	d := PRThreadsDeps{Store: store.Files{}, File: filepath.Join(dir, "pr-threads"), ItemsFile: filepath.Join(dir, "threads"),
+		Candidates: []string{reviewTestURL + "1", reviewTestURL + "4"},
+		Say:        ThreadsSay{Store: store.Files{}, File: filepath.Join(dir, "threads-said"), Now: func() time.Time { return now }, Stderr: &said}}
+	at := func(reset int64) {
+		t.Helper()
+		d.Read = func(string) (review.Threads, error) { return review.Threads{}, review.ThreadsLimited{Reset: reset} }
+		if err := PRThreads(d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := strconv.Itoa(threadsTestReset)
+	prsWrite(t, d.ItemsFile, reviewTestURL+"1 - limited "+first+"\n"+reviewTestURL+"9 - limited "+first+"\n"+
+		reviewTestURL+"10 "+reviewTestThreadsHead+" none\n")
+	at(threadsTestReset)
+	at(threadsTestReset)
+	now = time.Unix(threadsTestReset, 0)
+	at(threadsTestReset + 3000)
+	line := func(n int, reset int64) string {
+		return "not checked: " + strconv.Itoa(n) + " PRs' review threads, until GitHub's GraphQL budget resets at " +
+			time.Unix(reset, 0).UTC().Format(time.RFC3339) + "\n"
+	}
+	if want := line(3, threadsTestReset) + line(2, threadsTestReset+3000); said.String() != want {
+		t.Errorf("stderr:\n got %q\nwant %q", said.String(), want)
 	}
 }
 

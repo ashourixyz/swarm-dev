@@ -1,4 +1,4 @@
-// Package tellqueue is how a tell goes through the queue for a busy agent (bin/lib/agents.sh,
+// Package tellqueue is how a tell goes through the queue for an agent that cannot take it now (bin/lib/agents.sh,
 // tell_queue to tell_queue_later, until tell-switch): queueing it, sending one at once past it,
 // claiming a queued one for its delivery, and which of two tells of a kind is the newer. The queue's
 // names, its lock and its check's liveness come from internal/tells as funcs in Deps, under that
@@ -56,17 +56,27 @@ type Deps struct {
 
 // QueueTell is one tell_queue call: <slug> <name> <kind> <file> <pane from> <born> [queued].
 // PaneFrom is bash's one argument "<pane> <from>"; Queued is the delivery's form, which writes nothing.
+// State and Until say why it is queued and when it is delivered, both empty for a busy agent.
 type QueueTell struct {
 	Slug, Name, Kind, File, PaneFrom, Born string
 	Queued                                 bool
+	State, Until                           string
 }
 
-// QueueError is one of tell_queue's three dies: its text is the die's, word for word.
+// held is how a die starts: the agent and what keeps the tell from it.
+func (t QueueTell) held() string {
+	if t.State == "" {
+		return "tell: " + t.Name + " is busy, and"
+	}
+	return "tell: " + t.Name + " (" + t.State + "):"
+}
+
+// QueueError is one of tell_queue's three dies: its text is the die's, word for word for a busy agent.
 type QueueError struct{ Text string }
 
 func (e QueueError) Error() string { return e.Text }
 
-// Queue is tell_queue: for t.Name busy, queue t.File as its <name>.<kind>, replacing one of the kind
+// Queue is tell_queue: for t.Name busy, or in t.State, queue t.File as its <name>.<kind>, replacing one of the kind
 // not yet sent. The entry, `<slug> <pane from> <born>` then the file, goes to a temp file before the lock
 // and is renamed over the entry under it. Under the lock, a tell older than one of its kind sent, queued
 // or on its way since (NewerSent) goes nowhere and gives the replaced: line; else the kind's .sending.*
@@ -78,7 +88,11 @@ func Queue(d Deps, t QueueTell) (string, error) {
 			return out, err
 		}
 	}
-	return fmt.Sprintf("queued: %s (busy); delivered when its turn ends, so do not tell it again", t.Name), nil
+	state, until := "busy", "delivered when its turn ends"
+	if t.State != "" {
+		state, until = t.State, t.Until
+	}
+	return fmt.Sprintf("queued: %s (%s); %s, so do not tell it again", t.Name, state, until), nil
 }
 
 // queueWrite is Queue's write under the lock: the replaced: line when the tell is the older, else ""
@@ -94,11 +108,11 @@ func queueWrite(d Deps, t QueueTell) (string, error) {
 		tmp, err = d.Store.CreateTemp(d.Entry(t.Name, t.Kind), append([]byte(t.Slug+" "+t.PaneFrom+" "+t.Born+"\n"), body...))
 	}
 	if err != nil {
-		return "", QueueError{fmt.Sprintf("tell: %s is busy, and its tell could not be queued in %s", t.Name, d.Dir)}
+		return "", QueueError{fmt.Sprintf("%s its tell could not be queued in %s", t.held(), d.Dir)}
 	}
 	if d.Lock(q) != nil {
 		_ = d.Store.Remove(tmp)
-		return "", QueueError{fmt.Sprintf("tell: %s is busy, and its queue's lock (%s.lock) is held; tell it again", t.Name, q)}
+		return "", QueueError{fmt.Sprintf("%s its queue's lock (%s.lock) is held; tell it again", t.held(), q)}
 	}
 	defer func() { _ = d.Unlock(q) }()
 	if NewerSent(d, t.Name, t.Kind, t.Born) {
@@ -108,7 +122,7 @@ func queueWrite(d Deps, t QueueTell) (string, error) {
 	queueRemove(d, t.Name, t.Kind, false)
 	if d.Store.Rename(tmp, d.Entry(t.Name, t.Kind)) != nil {
 		_ = d.Store.Remove(tmp)
-		return "", QueueError{fmt.Sprintf("tell: %s is busy, and its tell could not be queued as %s", t.Name, d.Entry(t.Name, t.Kind))}
+		return "", QueueError{fmt.Sprintf("%s its tell could not be queued as %s", t.held(), d.Entry(t.Name, t.Kind))}
 	}
 	Later(d, t.Name)
 	return "", nil

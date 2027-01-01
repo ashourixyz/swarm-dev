@@ -187,6 +187,7 @@ func (w *tellWire) fill() tell.Deps {
 			return !cut && st == "gone"
 		},
 		Note:        w.note,
+		HandNote:    w.handNote,
 		Gates:       w.gates,
 		RoundFields: tellrounds.RoundFields,
 		Deliver:     w.deliver,
@@ -344,7 +345,8 @@ func (w *tellWire) waitArgs() []string {
 // enqueue is tell_queue: its queued: or replaced: line is an outcome, its die the tell's.
 func (w *tellWire) enqueue(q tell.Queued) tell.Result {
 	line, err := tellqueue.Queue(w.queueDeps(), tellqueue.QueueTell{Slug: q.Slug, Name: q.Name, Kind: q.Kind, File: q.File,
-		PaneFrom: q.PaneFrom, Born: strconv.FormatInt(q.Born, 10), Queued: q.QPane != ""})
+		PaneFrom: q.PaneFrom, Born: strconv.FormatInt(q.Born, 10), Queued: q.QPane != "",
+		State: q.Why.State, Until: q.Why.Until})
 	if err != nil {
 		return tell.Result{Die: err.Error()}
 	}
@@ -440,16 +442,33 @@ func tellStateBound(c *call, wait time.Duration) time.Duration {
 	return upgradeStatusBound(c)
 }
 
-// note is tell_agent's note branch: internal/notes' Note, a gone conductor refused as tell_gone does.
+// note is tell_agent's note branch: internal/notes' Note, a gone conductor refused as tell_gone does. The
+// note of a gone conductor, or of one that has written its report, goes to the lead (tell.ToLead).
 func (w *tellWire) note(name, file, pane string) tell.Result {
 	line, err := notes.Note(w.noteDeps(), name, pane, file)
+	if err == nil {
+		return tell.Result{Line: line}
+	}
+	refused := tell.Result{Die: "tell: " + name + " was not noted: " + err.Error()}
 	switch {
 	case errors.Is(err, notes.ErrGone):
-		return tell.Gone(w.deps, name, notes.ErrGone.Error(), pane)
-	case err != nil:
-		return tell.Result{Die: "tell: " + name + " was not noted: " + err.Error()}
+		why := notes.ErrGone.Error()
+		return tell.ToLead(w.deps, tell.Gone(w.deps, name, why, pane), name, file, why)
+	case errors.Is(err, notes.ErrReported):
+		return tell.ToLead(w.deps, refused, name, file, notes.ErrReported.Error())
 	}
-	return tell.Result{Line: line}
+	return refused
+}
+
+// handNote is tell's HandNote: the note in file to the lead, through internal/notes' ToLead, from the
+// sender its header would name.
+func (w *tellWire) handNote(name, file, why string) (string, error) {
+	text, err := w.c.store.ReadFile(file)
+	if err != nil {
+		return "", err
+	}
+	d := notes.Deps{Store: w.c.store, Now: clock.Real, Project: w.c.frame.project, Sender: w.noteSender()}
+	return notes.ToLead(d, name, why, text)
 }
 
 // noteSender is who a note is from, by the pane running this (HERDR_PANE_ID): the full name of the

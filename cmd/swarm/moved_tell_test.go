@@ -31,6 +31,7 @@ import (
 //   - promptfail: a prompt fails; nosend: a prompt is taken with no status given, and with takes too, its
 //     text is appended to the session log takes names
 //   - goalwait: a prompt taken leaves the session waiting
+//   - childstate: a queued tell's own run finds Claude Code's sessions as this file lists them
 const movedTellHerdr = `#!/bin/sh
 F="${0%/bin/herdr}"
 echo "$*" >> "$F/calls"
@@ -40,6 +41,7 @@ case "$1 $2" in
       [ "$(grep -c '^agent list' "$F/calls")" != "$n" ] || echo $(($(date +%s) + 60)) > "$path"; fi
     [ ! -f "$F/listfail" ] || exit 1
     if [ -f "$F/childreplace" ] && [ -n "$SWARM_TELL_QUEUED" ]; then rm -f "$F"/proj/.swarm/tells/*.sending.*; exit 1; fi
+    if [ -f "$F/childstate" ] && [ -n "$SWARM_TELL_QUEUED" ]; then mv "$F/childstate" "$F/claude.json"; fi
     awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
       { gsub("_", " ", $3); printf "%s{\"name\":\"%s\",\"pane_id\":\"%s\",\"agent_status\":\"%s\"", (NR > 1 ? "," : ""), $1, $2, $3
         if (NF > 3) printf ",\"agent_session\":{\"value\":\"%s\"}", $4; printf "}" }
@@ -305,16 +307,17 @@ func (f *movedTellFx) expect(what string, got, want any) {
 }
 
 // If tell reads an agent's state or its pane otherwise, sends keys over a pane that is not clear, reports
-// idle to herdr an agent herdr answers for, drops a refusal's reason or its state= field, or leaves a temp
+// idle to herdr an agent herdr answers for, drops a refusal's reason or its state= field, refuses a tell to an
+// agent waiting on a prompt or with no state in place of queueing it, or leaves a temp
 // file, a row goes red. Each line of want is the tell's whole output.
 func TestMovedTellByStateAndPane(t *testing.T) {
 	const (
-		dialog  = "b1 is waiting on dialog open, and its pane "
-		waits   = "b1 is waiting on a prompt, and its pane "
-		answer  = "; answer it (herdr agent read b1), then tell it"
+		dialog  = "queued: b1 (waiting on dialog open); its pane "
+		waits   = "queued: b1 (waiting on a prompt); its pane "
+		answer  = "; answer it (herdr agent read b1), and the tell is delivered when its turn ends, so do not tell it again"
 		refused = "b1: herdr did not send it the brief: it is blocked on a question (agent_blocked); answer it, see herdr agent read b1"
 		clear   = "b1: herdr listed it blocked, but its pane reads clear, so it was reported idle to herdr; sending again\n"
-		look    = "; look at it (herdr agent read b1) before telling it"
+		look    = "; look at it (herdr agent read b1); delivered once it reads idle, so do not tell it again"
 		final   = "; this refusal is final, so do not tell it again: "
 		other   = "it is no story's builder, review agent or conductor, so no swarm.sh line names its exit: start it again with the command that started it, or tell the user"
 	)
@@ -323,31 +326,32 @@ func TestMovedTellByStateAndPane(t *testing.T) {
 		name, session, status, live, screen string
 		agents, list                        string // agents.tsv and herdr's list, when not b1's
 		die, state                          string // the refusal, and its state= field
-		out                                 string // what a tell that is not refused prints
+		held                                string // a queued tell's line
+		out                                 string // what a tell that is sent prints
 		prompts, reports                    int
 	}{
 		{name: "waiting, an empty box", session: "waiting", status: "blocked", live: "blocked", out: clear + "told b1", prompts: 1, reports: 1},
 		{name: "waiting, a no-break space in the box", session: "waiting", status: "blocked", live: "blocked", screen: "nbsp", out: clear + "told b1", prompts: 1, reports: 1},
-		{name: "waiting, a permission prompt", session: "waiting", status: "blocked", live: "blocked", screen: "prompt.txt", die: dialog + "shows a prompt or dialog" + answer, state: "waiting:dialog_open"},
-		{name: "waiting, typed text", session: "waiting", status: "blocked", live: "blocked", screen: "typed-box.txt", die: dialog + "shows text in the input box" + answer, state: "waiting:dialog_open"},
-		{name: "waiting, a command", session: "waiting", status: "blocked", live: "blocked", screen: "mid-command-manual.txt", die: dialog + "shows a running command" + answer, state: "waiting:dialog_open"},
-		{name: "waiting, manual mode", session: "waiting", status: "blocked", live: "blocked", screen: "manual.txt", die: dialog + "shows manual mode" + answer, state: "waiting:dialog_open"},
-		{name: "waiting, the usage menu", session: "waiting", status: "blocked", live: "blocked", screen: "usage-dialog.txt", die: dialog + "shows no input box" + answer, state: "waiting:dialog_open"},
-		{name: "waiting, no text", session: "waiting", status: "blocked", live: "blocked", screen: "none", die: dialog + "could not be read" + answer, state: "waiting:dialog_open"},
-		{name: "waiting, a permission prompt herdr has not heard of", session: "waiting", status: "idle", screen: "prompt.txt", die: dialog + "shows a prompt or dialog" + answer, state: "waiting:dialog_open"},
+		{name: "waiting, a permission prompt", session: "waiting", status: "blocked", live: "blocked", screen: "prompt.txt", held: dialog + "shows a prompt or dialog" + answer},
+		{name: "waiting, typed text", session: "waiting", status: "blocked", live: "blocked", screen: "typed-box.txt", held: dialog + "shows text in the input box" + answer},
+		{name: "waiting, a command", session: "waiting", status: "blocked", live: "blocked", screen: "mid-command-manual.txt", held: dialog + "shows a running command" + answer},
+		{name: "waiting, manual mode", session: "waiting", status: "blocked", live: "blocked", screen: "manual.txt", held: dialog + "shows manual mode" + answer},
+		{name: "waiting, the usage menu", session: "waiting", status: "blocked", live: "blocked", screen: "usage-dialog.txt", held: dialog + "shows no input box" + answer},
+		{name: "waiting, no text", session: "waiting", status: "blocked", live: "blocked", screen: "none", held: dialog + "could not be read" + answer},
+		{name: "waiting, a permission prompt herdr has not heard of", session: "waiting", status: "idle", screen: "prompt.txt", held: dialog + "shows a prompt or dialog" + answer},
 		{name: "herdr's blocked, still so at the send", agents: none, status: "blocked", live: "blocked",
 			die: refused + "; its pane reads clear, but herdr answers for it (no Claude session with a resume command on record), so no idle report was sent"},
 		{name: "herdr's blocked, gone by the send", agents: none, status: "blocked", out: "told b1", prompts: 1},
-		{name: "herdr's blocked, a permission prompt", agents: none, status: "blocked", screen: "prompt.txt", die: waits + "shows a prompt or dialog" + answer, state: "herdr:blocked"},
+		{name: "herdr's blocked, a permission prompt", agents: none, status: "blocked", screen: "prompt.txt", held: waits + "shows a prompt or dialog" + answer},
 		{name: "a codex agent took the name", agents: movedTellAgent("code", "b1", "claude", "sb") + movedTellAgent("code", "b1", "codex", "-"), session: "idle", status: "blocked", live: "blocked",
 			die: refused + "; its pane reads clear, but herdr answers for it (no Claude session with a resume command on record), so no idle report was sent"},
 		{name: "idle, herdr still blocked", session: "idle", status: "blocked", live: "blocked", out: clear + "told b1", prompts: 1, reports: 1},
 		{name: "idle, herdr blocked on a permission prompt", session: "idle", status: "blocked", live: "blocked", screen: "prompt.txt", die: refused + "; its pane shows a prompt or dialog"},
 		{name: "gone", session: "none", status: "idle", state: "gone",
 			die: "could not reach b1: its Claude session has ended (gone)" + final + "its pane w:9 is still open: read it (herdr agent read b1) and close it; after that, " + other},
-		{name: "a state nobody knows", session: "weird", status: "idle", die: "b1: Claude Code gives no state for its session (unknown)" + look, state: "unknown"},
+		{name: "a state nobody knows", session: "weird", status: "idle", held: "queued: b1 (no state); Claude Code gives no state for its session (unknown)" + look},
 		{name: "no agent holds the name", session: "idle", list: "b2 w:9 idle", die: "could not reach b1: no agent this project started holds the name" + final + other, state: "none"},
-		{name: "herdr's unknown", agents: none, status: "unknown", die: "b1: herdr gives no state for it (unknown)" + look, state: "herdr:unknown"},
+		{name: "herdr's unknown", agents: none, status: "unknown", held: "queued: b1 (no state); herdr gives no state for it (unknown)" + look},
 		{name: "a status with a space", agents: none, status: "half_asleep", die: "could not reach b1 (status 'half asleep'): is its pane still open?", state: "herdr:half_asleep"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -381,7 +385,10 @@ func TestMovedTellByStateAndPane(t *testing.T) {
 				f.screen(c.screen)
 			}
 			out, code := f.tell("b1", "nudge", "carry on with the brief")
-			want, wantCode, outcome := c.out, 0, "ok"
+			want, wantCode, outcome, entry := c.out, 0, "ok", ""
+			if c.held != "" {
+				want, outcome, entry = c.held, c.held, "b1.nudge"
+			}
 			if c.die != "" {
 				want, wantCode, outcome = "swarm: "+c.die, 1, c.die
 			}
@@ -390,6 +397,7 @@ func TestMovedTellByStateAndPane(t *testing.T) {
 			}
 			f.expect("the output", out, want)
 			f.expect("the exit code", code, wantCode)
+			f.expect("the queued tell", f.left("b1.nudge"), entry)
 			f.expect("the tell:nudge outcomes", f.logged("tell:nudge", "b1"), []string{outcome})
 			f.expect("the prompts, and every key sent", []int{f.prompts("w:9"), len(movedTellKey.FindAllString(f.read("keys.log"), -1))}, []int{c.prompts, c.prompts})
 			f.expect("the reports", strings.Count(f.read("reports.log"), "\n"), c.reports)
@@ -701,6 +709,67 @@ func TestMovedTellQueuedTellEnds(t *testing.T) {
 	}
 }
 
+// movedTellHeldStates are two states that queue a tell though b1 is not busy: the status Claude Code lists its
+// session with, and how the tell's line starts.
+var movedTellHeldStates = []struct{ status, says string }{
+	{"waiting", "queued: b1 (waiting on dialog open); "},
+	{"weird", "queued: b1 (no state); "},
+}
+
+// A tell its check sends to an idle b1, which waits on a question or gives no state by the time the tell reads
+// it, is queued again for the same pane with the same bytes, and sent once b1 is idle. If that delivery is
+// refused, counts as a try or loses the text, a row goes red.
+func TestMovedTellQueuedMeetsAHeldState(t *testing.T) {
+	for _, s := range movedTellHeldStates {
+		t.Run(s.status, func(t *testing.T) {
+			t.Parallel()
+			const entry = "proj/.swarm/tells/b1.findings"
+			f := movedTellSetup(t)
+			f.write("proj/.claude/swarm/config", "goal = off\n")
+			f.queued("fix round one")
+			before := f.read(entry)
+			f.screen("prompt.txt")
+			f.write("childstate", `[{"sessionId":"sb","status":"`+s.status+`","waitingFor":"dialog open"}]`)
+			f.idle()
+			f.until("the delivery that met the state", func() bool { return len(f.logged("tell:findings", "b1")) == 2 })
+			f.until("the tell back in the queue", func() bool { return f.read(entry) != "" })
+			f.expect("the queued entry", f.read(entry), before)
+			f.expect("its tries", f.left("b1.findings.tries"), "")
+			f.expect("the prompts while it is held", f.prompts("w:9"), 0)
+			if got := f.logged("tell:findings", "b1")[1]; !strings.HasPrefix(got, s.says) {
+				t.Errorf("the delivery logged %q, want it to start %q", got, s.says)
+			}
+			f.screen("empty-box.txt")
+			f.idle()
+			f.settle()
+			f.expect("the prompts once idle", f.prompts("w:9"), 1)
+			f.expect("the queue", f.left("b1.*"), "b1.findings.sent")
+		})
+	}
+}
+
+// A tell queued for a b1 that waits on a question or gives no state is not sent to the pane b1 has moved to:
+// the lead gets it with its text. If the check sends it there, or drops it unsaid, a row goes red.
+func TestMovedTellHeldTellStaysOffANewPane(t *testing.T) {
+	for _, s := range movedTellHeldStates {
+		t.Run(s.status, func(t *testing.T) {
+			t.Parallel()
+			f := movedTellSetup(t)
+			f.screen("prompt.txt")
+			f.status("sb", s.status, "b1 w:9 idle")
+			if out, code := f.tell("b1", "findings", "fix round one"); code != 0 || !strings.HasPrefix(out, s.says) {
+				t.Fatalf("the tell ended %d with %q, want it queued", code, out)
+			}
+			f.write("proj/.swarm/state/b1", "w:10 b1\n")
+			f.status("sb", s.status, "b1 w:10 idle")
+			f.settle()
+			f.expect("the prompts", []int{f.prompts("w:9"), f.prompts("w:10")}, []int{0, 0})
+			f.expect("the lead's line", movedTellAt.ReplaceAllString(f.lead(), "$1 ("), f.undelivered("b1 is no longer in pane w:9", false))
+			f.expect("the text kept", f.read("proj/.swarm/tells/b1.findings.undelivered.md"), "fix round one\n")
+		})
+	}
+}
+
 // movedTellLadder sets escalate_ladder to ladder, and logs prior findings rounds of b1's build.
 func movedTellLadder(f *movedTellFx, ladder string, prior int) {
 	f.write("proj/.claude/swarm/config", "goal = off\nescalate_ladder = "+ladder+"\n")
@@ -822,7 +891,8 @@ func TestMovedTellGoneReachesTheLeadOnce(t *testing.T) {
 }
 
 // If a tell to an agent with no pane, or whose session has ended, names another role's exit, leaves out its
-// open pane, or a gone conductor's inbox gets the note, a row goes red.
+// open pane, or a gone conductor's inbox gets the note, a row goes red. So does a note's whose refusal names no
+// file the lead has it in.
 func TestMovedTellCouldNotReach(t *testing.T) {
 	const (
 		final   = "; this refusal is final, so do not tell it again: "
@@ -856,11 +926,18 @@ func TestMovedTellCouldNotReach(t *testing.T) {
 		f.write("agents", list)
 		f.remove("proj/.swarm/events.tsv")
 		out, code := f.tell(c.name, c.kind, "look again")
+		if c.kind == "note" {
+			m := tellNoteFile.FindStringSubmatch(out)
+			if m == nil {
+				t.Fatalf("a note to %s: %q names no file the lead has it in", c.name, out)
+			}
+			want += m[0]
+		}
 		f.expect("a "+c.kind+" to "+c.name+", pane "+c.pane, []any{out, code}, []any{"swarm: " + want, 1})
 		f.expect("its outcomes", f.logged("tell:"+c.kind, c.name), []string{want + " ~~ state=" + state})
 	}
 	f.expect("the prompts", f.read("keys.log"), "")
-	inbox, _ := filepath.Glob(filepath.Join(f.proj, ".swarm", "inbox", "*"))
+	inbox, _ := filepath.Glob(filepath.Join(f.proj, ".swarm", "inbox", "conduct-*"))
 	f.expect("the gone conductors' inboxes", len(inbox), 0)
 }
 
