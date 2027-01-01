@@ -162,7 +162,7 @@ func TestMovedMergeCallersMoneyWords(t *testing.T) {
 	}
 	f.story("s", "status: done", "prs: "+movedMergeGatesURL, "costs: money")
 	f.write("proj/docs/epics/e.md", movedMergeGatesItem("status: review", "prs: "+movedMergeGatesURL))
-	says("awaiting your merge (costs money): epic e "+movedMergeGatesURL+"\n", "status")
+	says("awaiting your merge (costs money): epic e "+movedMergeGatesURL+", age not known (ready: not checked)\n", "status")
 	tellMust(t, os.Remove(f.proj+"/docs/epics/e.md"))
 
 	const held = "held: s waits for p (costs money) to merge"

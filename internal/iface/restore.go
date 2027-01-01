@@ -4,7 +4,8 @@ package iface
 // the caller's own terminal, under an environment the caller gives whole. Plugin's Claude cannot, as
 // it closes stdin and starts a group of its own, which the terminal stops when it reads (SIGTTIN). It
 // sits in its own file, so AgentRunner in iface.go is unchanged. herdr.Runner is its one
-// implementation (internal/adapter/herdr), since a fifth adapter would break the layer table.
+// implementation (internal/adapter/herdr): it starts claude as the agent runner does, so it needs no
+// adapter of its own.
 type Restorer interface {
 	// RunAttached runs claude with args and waits for it to end, however long that takes. claude is
 	// looked up on the PATH env holds, never this process's, as Python's os.execvpe looks a program
