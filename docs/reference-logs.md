@@ -455,6 +455,7 @@ The check-run and status reads stay in `.swarm/poll-cache/`, which `next`'s `que
 `SWARM_SHARED_CACHE=` (set empty) turns the sharing off.
 
 `swarm.sh next` keeps the reads it makes once per repo for its `queued:` and `unlisted:` lines (each repo's `gh repo view` of its origin and `gh pr list` of its open PRs, and the list of your own open PRs) in `.swarm/report-cache/` for 90 seconds.
+By REST it keeps each page of the open list, and your login, in the same way, and never a PR's `mergeable`.
 Its files have the same form as `.swarm/poll-cache/`'s, and are written by the swarm binary's `_report-reads` entry, which runs the repos' reads all at once, and by its `_report-read` entry.
 A `next` within 90 seconds takes a kept answer instead of asking GitHub, even past its deadline.
 Each read runs in a detached copy of the binary, so a read that `next`'s deadline cuts goes on until it ends or 90 seconds pass, and its answer is kept as if it had finished in time.
@@ -472,6 +473,7 @@ A lock whose holder no longer runs is broken, with a line on stderr.
 A run that fails keeps no answer, and a project with no `.swarm/` keeps none.
 
 `swarm.sh wait-pr`'s CI reads and `swarm.sh watch`'s reads are conditional requests, made by the gh shim (`bin/gh-shim/gh`), which keeps each one's answer in `.swarm/gh-etag/`.
+So are the REST reads behind a list of open PRs, for `next`, `stalls` and `wait --lead` ([reference-models.md § Settings](reference-models.md#settings)).
 A file there is named by a checksum of the call's arguments and `GH_HOST`, and holds them, the ETag GitHub sent, a checksum of the output and the output gh printed.
 The next such call sends that ETag in `If-None-Match`, and on `304 Not Modified` the shim prints the kept output and exits 0; a 200 replaces the file.
 A file is written to a temp file and renamed over the old one, and read in one open, so two calls at once never pair one call's ETag with another's output.

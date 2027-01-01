@@ -16,6 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
+	"github.com/redscaresu/swarm-dev/internal/ghrest"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/stalls"
 	"github.com/redscaresu/swarm-dev/internal/touchesrows"
@@ -30,7 +31,7 @@ const readyFlag = "--ready"
 // The bounds of stalls' reads. Each read has its own; nothing bounds the run as a whole.
 const (
 	stallsGitBound   = 5 * time.Second  // one git read of a checkout, as touches_rows.py's GIT_WAIT
-	stallsGhBound    = 30 * time.Second // one gh pr list of a repo
+	stallsGhBound    = 30 * time.Second // one gh pr list of a repo, or one call of its REST form
 	stallsHerdrBound = 10 * time.Second // herdr agent list
 	stallsPRLimit    = "1000"           // open PRs one gh pr list reads, as open_story_prs reads them
 )
@@ -51,8 +52,8 @@ func init() {
 
 // stallsCmd is swarm.sh stalls: it reads the board, its state, events.tsv, the findings files, the
 // conductors' inboxes, the open story PRs and herdr's conductors, and prints stalls.Lines, one stall a line. It writes no file
-// and takes no lock. gh is read only for a story with a findings file, and not at all while the saved
-// API budget is spent; herdr only when a ready story's conductor runs, a story's step-up failed
+// and takes no lock. gh is read only for a story with a findings file, and not at all while both saved
+// API budgets are spent; herdr only when a ready story's conductor runs, a story's step-up failed
 // with its .step-up marker left (stepUps), or a review agent may sit idle with no review file
 // (reviewAgents, which also reads agents.tsv, its session log and its brief). A read that fails is said on
 // stderr and leaves its stalls out. With --ready it prints stalls.ReadyLines in their place: it also
@@ -298,8 +299,8 @@ func (r stallsRead) backlogName() string {
 	return conductor.Name(r.c.frame.project, conductor.Backlog)
 }
 
-// prs reads the open PR of each ready story with a findings file, one gh pr list per repo, and stops
-// once .swarm/gh-rate says the GraphQL or REST budget is spent, read again before each repo.
+// prs reads the open PR of each ready story with a findings file, one list per repo, and stops once
+// .swarm/gh-rate says the GraphQL and REST budgets are both spent, read again before each repo.
 func (r stallsRead) prs(b *stalls.Board) {
 	repos := map[string][]string{}
 	for slug, s := range b.Stories {
@@ -347,7 +348,8 @@ func (r stallsRead) spent(now float64) string {
 	return stalls.Spent(string(rate), now)
 }
 
-// openPRs is the open story PRs of the GitHub repo src's origin names.
+// openPRs is the open story PRs of the GitHub repo src's origin names, listed by GraphQL or REST as gh_api's
+// rule gives (rateBackoffREST), and by REST when GitHub's hourly limit refused the first.
 func (r stallsRead) openPRs(src string) (map[string]stalls.PR, error) {
 	res, err := r.repo.Run(iface.GitCall{Dir: src, Bound: stallsGitBound, Args: []string{"remote", "get-url", "origin"}})
 	if err != nil || res.Code != 0 || res.TimedOut {
@@ -357,14 +359,20 @@ func (r stallsRead) openPRs(src string) (map[string]stalls.PR, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s's origin is not on GitHub", src)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), stallsGhBound)
-	defer cancel()
 	fields := "url,headRefName,headRefOid,isCrossRepository"
 	if r.ready {
 		fields += ",statusCheckRollup,mergeable,isDraft" // --ready lists only a green head that does not conflict, off a draft
 	}
-	got := r.host.Run(ctx, "pr", "list", "-R", name, "--state", "open", "--limit", stallsPRLimit, "--json", fields)
+	list := ghrest.OpenPRs{Host: ghEnvConditional(r.host, r.c.frame.project), Repo: name, Fields: fields, Prefix: stalls.StoryBranch, Bound: stallsGhBound}
+	got, rest := list.ListOr(context.Background(), rateBackoffREST(r.c), func() iface.GhResult {
+		ctx, cancel := context.WithTimeout(context.Background(), stallsGhBound)
+		defer cancel()
+		return r.host.Run(ctx, "pr", "list", "-R", name, "--state", "open", "--limit", stallsPRLimit, "--json", fields)
+	})
 	if got.NoStart != nil || got.CutShort || got.Exit != 0 {
+		if rest {
+			return nil, fmt.Errorf("the open PRs of %s could not be read by REST (%s)", name, strings.TrimSpace(string(got.Stderr)))
+		}
 		return nil, fmt.Errorf("gh pr list -R %s failed", name)
 	}
 	return stalls.OpenPRs(got.Stdout)
