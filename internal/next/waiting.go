@@ -1,8 +1,8 @@
 package next
 
 // waiting.go is what only the user can move on the board: bin/lib/board.sh's waiting_on_user, which
-// next's gate step and status print. Nothing runs it yet: next moves onto it when next is switched to
-// the binary.
+// next's gate step and status print and the lead's queue reads. The rules build a WaitItem for each
+// row (waititem.go), and WaitingOnUser gives the rows alone.
 //
 // Front matter is read through the Graph's frontmatter.Reader and the board's folders through its
 // store, as ready.go reads them. A blocked story's reason is the Graph's BlockedWhy, a draft's lead
@@ -39,6 +39,8 @@ const (
 	waitTodayLayout   = "2006-01-02" // date +%F
 	waitReadSpaces    = " \t\n"      // the whitespace read splits on and trims
 	waitBlockedUnread = "why it waits could not be read"
+	waitMergeUnread   = "its merge rows could not be read"
+	waitNotReviewed   = "not reviewed"
 )
 
 // WaitDeps is what WaitingOnUser reads. Graph reads the board's front matter, its folders (through
@@ -90,8 +92,34 @@ type WaitDeps struct {
 // the holds are read once for them all. An item MergeRows gives "" for has no row: the swarm merges
 // its PRs. An item it gives no entry for, a read that failed, is "review: <name> (its merge rows could
 // not be read)", never left out, and never a merge row a reader of them could merge.
+//
+// It reads nothing of what an item holds up, which WaitItems adds, so neither the cost nor an error of
+// that read reaches next or the lead's queue.
 func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
-	w := &waitRun{d: d, r: ReadyDeps{Graph: d.Graph, AgentKinds: d.AgentKinds}.readyRun()}
+	w := d.waitRun()
+	w.items(holds, given)
+	var rows []string
+	for _, it := range w.out {
+		rows = append(rows, it.Row)
+	}
+	return rows, w.r.joined()
+}
+
+// waitRun is one WaitingOnUser or WaitItems call: the ready rules' reads and their errors, and the
+// items so far.
+type waitRun struct {
+	d    WaitDeps
+	r    *readyRun
+	out  []WaitItem
+	dues map[string]string
+}
+
+func (d WaitDeps) waitRun() *waitRun {
+	return &waitRun{d: d, r: ReadyDeps{Graph: d.Graph, AgentKinds: d.AgentKinds}.readyRun()}
+}
+
+// items adds every item, in the order WaitingOnUser gives, all but what each holds up.
+func (w *waitRun) items(holds string, given bool) {
 	stories := w.r.board(readyStories)
 	epics := w.r.board(readyEpics)
 	sts := make([]string, len(stories))
@@ -130,19 +158,21 @@ func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
 		case readyReady:
 			kind := w.r.fm(f, readyKeyKind)
 			if !w.r.agentKind(kind) && !w.escalated(f) && !w.decided(f) {
-				w.add("  " + kind + ": " + slug)
+				w.add(WaitItem{Kind: WaitReady, Slug: slug, File: f, Why: kind, Decision: true, Row: "  " + kind + ": " + slug})
 			}
 		case waitBlocked:
-			w.add("  blocked: " + slug + " (" + whys[nb] + ")")
+			w.add(WaitItem{Kind: WaitBlocked, Slug: slug, File: f, Why: whys[nb], Row: "  blocked: " + slug + " (" + whys[nb] + ")"})
 			nb++
 		case readyLater:
-			w.add("  later story: " + slug)
+			w.add(WaitItem{Kind: WaitLaterStory, Slug: slug, File: f, Row: "  later story: " + slug})
 		case readyReview:
 			if kepts[i] != "" {
-				w.add("  kept: " + slug + " " + w.r.fm(f, waitKeyPRs) + " (not reviewed)")
+				prs := w.r.fm(f, waitKeyPRs)
+				w.add(WaitItem{Kind: WaitKept, Slug: slug, File: f, URLs: waitURLs(prs), Why: waitNotReviewed,
+					Row: "  kept: " + slug + " " + prs + " (" + waitNotReviewed + ")"})
 				continue
 			}
-			w.addRows(rows[r])
+			w.addMerge(f, rows, r)
 			r++
 		}
 	}
@@ -150,42 +180,47 @@ func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
 		slug := readySlug(f)
 		switch ests[i] {
 		case readyLater:
-			w.add("  later epic: " + slug + w.laterWhen(f, slug))
+			when := w.laterWhen(f, slug)
+			w.add(WaitItem{Kind: WaitLaterEpic, Slug: slug, File: f, Why: when, Decision: true, Row: "  later epic: " + slug + " (" + when + ")"})
 		case waitDraft:
-			w.add(w.draftRow(f, slug, staged))
+			w.add(w.draft(f, slug, staged))
 		case readyReview:
-			w.addRows(rows[r])
+			w.addMerge(f, rows, r)
 			r++
 		}
 	}
 	// Every stage PR's worktree, its epics drafts or not: once the PR merges they are active, and the
 	// row is what leads the lead to board-pr done.
-	stages, err := d.StageWorktrees()
+	stages, err := w.d.StageWorktrees()
 	w.r.note(err)
 	for _, s := range stages {
 		if s != "" {
-			w.add("  stage PR awaiting merge: v" + s)
+			w.add(WaitItem{Kind: WaitStagePR, Slug: "v" + s, Row: "  stage PR awaiting merge: v" + s,
+				Branch: waitBranchStage + strings.ReplaceAll(s, stageVersionSep, stageWorktreeSep)})
 		}
 	}
 	w.hlds()
-	return w.out, w.r.joined()
 }
 
-// waitRun is one WaitingOnUser call: the ready rules' reads and their errors, and the rows so far.
-type waitRun struct {
-	d    WaitDeps
-	r    *readyRun
-	out  []string
-	dues map[string]string
-}
+func (w *waitRun) add(it WaitItem) { w.out = append(w.out, it) }
 
-// add appends a row, or the lines of rows MergeRows gave, one row a line.
-func (w *waitRun) add(row string) { w.out = append(w.out, strings.Split(row, "\n")...) }
-
-// addRows is add for an item's MergeRows rows, of which "" is none.
-func (w *waitRun) addRows(rows string) {
-	if rows != "" {
-		w.add(rows)
+// addMerge adds the r-th review item's merge rows, an item each: none when MergeRows gave "" for it,
+// and one that says so when it gave no entry.
+func (w *waitRun) addMerge(file string, rows []string, r int) {
+	if r >= len(rows) {
+		name := readySlug(file)
+		if strings.HasPrefix(file, w.d.Graph.Reader.Board+"/"+readyEpics+"/") {
+			name = waitEpicName + name
+		}
+		w.add(WaitItem{Kind: WaitMergeUnread, Slug: readySlug(file), File: file, Why: waitMergeUnread,
+			Row: "  review: " + name + " (" + waitMergeUnread + ")"})
+		return
+	}
+	if rows[r] == "" {
+		return
+	}
+	for _, row := range strings.Split(rows[r], "\n") {
+		w.add(waitMergeItem(file, row))
 	}
 }
 
@@ -234,34 +269,21 @@ func (w *waitRun) whys(blocked []string) []string {
 	return out
 }
 
-// mergeRows is MergeRows over every review item at once, and a row saying so for an item it gave no
-// entry for.
+// mergeRows is MergeRows over every review item at once.
 func (w *waitRun) mergeRows(rev []string, holds string, given bool) []string {
 	if len(rev) == 0 {
 		return nil
 	}
-	got, err := w.d.MergeRows(rev, holds, given)
+	rows, err := w.d.MergeRows(rev, holds, given)
 	w.r.note(err)
-	rows := make([]string, len(rev))
-	for i, f := range rev {
-		if i < len(got) {
-			rows[i] = got[i]
-			continue
-		}
-		name := readySlug(f)
-		if strings.HasPrefix(f, w.d.Graph.Reader.Board+"/"+readyEpics+"/") {
-			name = waitEpicName + name
-		}
-		rows[i] = "  review: " + name + " (its merge rows could not be read)"
-	}
 	return rows
 }
 
-// laterWhen is a later epic's row after its slug. Going active needs a ticket (epic_unticketed): on
-// the user's go the lead writes agreed: <today> in the edit that sets it active, as /epic does. On a
-// board in the repo, one agreed and parked today has that date at the base already, which is no
-// ticket, so its agreed: line goes in a board PR first. A board outside the repo has no board PR and
-// no guard.
+// laterWhen is a later epic's reason, which its row gives in brackets. Going active needs a ticket
+// (epic_unticketed): on the user's go the lead writes agreed: <today> in the edit that sets it active,
+// as /epic does. On a board in the repo, one agreed and parked today has that date at the base already,
+// which is no ticket, so its agreed: line goes in a board PR first. A board outside the repo has no
+// board PR and no guard.
 func (w *waitRun) laterWhen(file, slug string) string {
 	when := w.r.fm(file, readyKeyUnasked)
 	start := "set it active with agreed: <today> to start it"
@@ -270,16 +292,16 @@ func (w *waitRun) laterWhen(file, slug string) string {
 	}
 	switch {
 	case when == "":
-		return " (" + start + ")"
+		return start
 	case strings.HasPrefix(when, waitDeclined):
-		return " (its unasked plan was " + when + ")"
+		return "its unasked plan was " + when
 	}
 	has, err := w.d.EpicHasStories(slug)
 	w.r.note(err)
 	if has {
-		return " (planned unasked on " + when + "; " + start + ")"
+		return "planned unasked on " + when + "; " + start
 	}
-	return " (planned unasked on " + when + ", no stories yet; run /plan-epic " + slug + " again if that plan stopped)"
+	return "planned unasked on " + when + ", no stories yet; run /plan-epic " + slug + " again if that plan stopped"
 }
 
 // agreedToday is `[[ "$(slug_list <agreed>)" == "$(date +%F)" ]]`: the value's slugs are today's
@@ -293,20 +315,21 @@ func (w *waitRun) agreedToday(agreed string) bool {
 	return graph.SlugList(agreed) == today.Format(waitTodayLayout)
 }
 
-// draftRow is a draft epic's row. A staged draft is the lead's to set active once the stage before it
+// draft is a draft epic's item. A staged draft is the lead's to set active once the stage before it
 // is tagged (next's stage step), and one the epic guard would let go active unagreed
-// (Draft.LeadWhy) is the lead's too; any other goes through /epic.
-func (w *waitRun) draftRow(file, slug string, staged []string) string {
+// (Draft.LeadWhy) is the lead's too; any other goes through /epic, and is the user's decision.
+func (w *waitRun) draft(file, slug string, staged []string) WaitItem {
 	for _, l := range staged {
 		s, stage, prev := waitRead3(l)
 		if s == slug && stage != "" {
-			return "  staged epic: " + slug + ", stage v" + stage + ", after v" + prev
+			why := "stage v" + stage + ", after v" + prev
+			return WaitItem{Kind: WaitStagedEpic, Slug: slug, File: file, Why: why, Row: "  staged epic: " + slug + ", " + why}
 		}
 	}
 	if why := w.d.Draft.LeadWhy(file); why != "" {
-		return "  draft epic: " + slug + ", the lead sets it active (" + why + ")"
+		return WaitItem{Kind: WaitDraftEpic, Slug: slug, File: file, Why: why, Row: "  draft epic: " + slug + ", the lead sets it active (" + why + ")"}
 	}
-	return "  draft epic: " + slug + ", run /epic " + slug
+	return WaitItem{Kind: WaitDraftEpic, Slug: slug, File: file, Decision: true, Row: "  draft epic: " + slug + ", run /epic " + slug}
 }
 
 // waitRead3 is `read -r a b rest <<< <line>`: the line's first two words and the rest, the whitespace
@@ -319,27 +342,27 @@ func waitRead3(line string) (a, b, rest string) {
 	return a, b, strings.TrimLeft(rest, waitReadSpaces)
 }
 
-// hlds adds the HLD rows. The dues are read only once an HLD that is no draft needs them, and then for
+// hlds adds the HLD items. The dues are read only once an HLD that is no draft needs them, and then for
 // every HLD on the board, as hlds_due reads them.
 func (w *waitRun) hlds() {
 	files := w.r.board(waitHLDs)
 	for _, f := range files {
 		slug := readySlug(f)
 		if w.r.fm(f, readyKeyStatus) == waitDraft {
-			w.add("  draft hld: " + slug + ", run /hld " + slug)
+			w.add(WaitItem{Kind: WaitDraftHLD, Slug: slug, File: f, Decision: true, Row: "  draft hld: " + slug + ", run /hld " + slug})
 			continue
 		}
 		due := w.due(files, f)
 		switch {
 		case due == hld.DuePlan && w.d.HLDPROpen(slug, waitPlanKind):
-			w.add("  plan PR awaiting merge: " + slug)
+			w.add(WaitItem{Kind: WaitPlanPR, Slug: slug, File: f, Branch: waitBranchPlan + slug, Row: "  plan PR awaiting merge: " + slug})
 		case due == hld.DueFinish && w.d.HLDPROpen(slug, waitFinishKind):
-			w.add("  finish PR awaiting merge: " + slug)
+			w.add(WaitItem{Kind: WaitFinishPR, Slug: slug, File: f, Branch: waitBranchFinish + slug, Row: "  finish PR awaiting merge: " + slug})
 		case due == hld.DuePlan:
 			why, err := w.d.HLDBlocked(f)
 			w.r.note(err)
 			if why != "" {
-				w.add("  hld cannot be planned: " + slug + ", " + why)
+				w.add(WaitItem{Kind: WaitUnplannedHLD, Slug: slug, File: f, Why: why, Decision: true, Row: "  hld cannot be planned: " + slug + ", " + why})
 			}
 		}
 	}
