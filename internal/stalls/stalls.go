@@ -169,7 +169,7 @@ func Lines(b Board) []string {
 func unreadLines(b Board) []string {
 	var out []string
 	for _, e := range append(b.epicSlugs(), "") {
-		c := b.conductor(e)
+		c := b.Conductor(e)
 		if since, ok := b.unread(c); ok {
 			out = append(out, fmt.Sprintf("unread-note: %s (note %s old, not read), exit: %s", c, Age(b.Now-since),
 				touchesrows.UnreadRestart(c, e)))
@@ -201,7 +201,7 @@ func stepUpLine(b Board, slug string) (string, bool) {
 
 // blockedLines are the lines for a blocked story whose depends_on lists something and every entry of
 // it is a plain slug with no open story or epic on the board (open_deps gives none). While its epic's
-// depends_on (epicDeps) has nothing open either, swarm.sh unblock readies it: one unblock line.
+// depends_on (EpicDeps) has nothing open either, swarm.sh unblock readies it: one unblock line.
 // Otherwise unblock leaves it blocked, so it gets no unblock line, and a line for each open entry
 // that is an epic with no stories left (emptyEpic), whose finish lets it go. Either age runs from the
 // newest ok merge line of its own dependencies, else from its own file's last change.
@@ -213,7 +213,7 @@ func blockedLines(b Board, slug string) []string {
 	}
 	since := 0.0
 	for _, d := range deps {
-		if !plainSlug.MatchString(d) || b.open(d) {
+		if !plainSlug.MatchString(d) || b.Open(d) {
 			return nil
 		}
 		since = max(since, newest(b.Events[touchesrows.EventKey{Command: "merge", Target: d}]))
@@ -223,8 +223,8 @@ func blockedLines(b Board, slug string) []string {
 	}
 	age := Age(b.Now - since)
 	var held []string
-	for _, d := range b.epicDeps(slug) {
-		if plainSlug.MatchString(d) && !b.open(d) {
+	for _, d := range b.EpicDeps(b.Stories[slug].FM["epic"]) {
+		if plainSlug.MatchString(d) && !b.Open(d) {
 			continue
 		}
 		held = append(held, d)
@@ -241,10 +241,9 @@ func blockedLines(b Board, slug string) []string {
 	return out
 }
 
-// epicDeps are the depends_on slugs of slug's epic, less the epic's parent:, as epic_deps gives them:
-// none for a story with no epic or whose epic's file is gone.
-func (b Board) epicDeps(slug string) []string {
-	e := b.Stories[slug].FM["epic"]
+// EpicDeps are the depends_on slugs of the epic e, less its parent:, as epic_deps gives them: none for
+// no epic ("") or one whose file is gone.
+func (b Board) EpicDeps(e string) []string {
 	if _, ok := b.Epics[e]; e == "" || !ok {
 		return nil
 	}
@@ -258,13 +257,16 @@ func (b Board) epicDeps(slug string) []string {
 	return out
 }
 
-// open reports whether slug is a story on the board that is not done, or an open epic (epicOpen).
-func (b Board) open(slug string) bool {
+// Open reports whether slug is a story on the board that is not done, or an open epic (epicOpen).
+func (b Board) Open(slug string) bool {
 	if st, ok := b.Stories[slug]; ok && st.FM["status"] != statusDone {
 		return true
 	}
-	return b.epicOpen(slug, nil)
+	return b.EpicOpen(slug)
 }
+
+// EpicOpen is Open for an epic alone, whatever story shares its slug.
+func (b Board) EpicOpen(slug string) bool { return b.epicOpen(slug, nil) }
 
 // epicOpen reports whether slug is an open epic, as open_item reads one: its file is there and not
 // done; a split epic only while a child epic (parent: slug) is open, with seen the split epics
@@ -289,7 +291,7 @@ func (b Board) epicOpen(slug string, seen []string) bool {
 
 // afterOnly reports whether an active epic counts as done to open_item, as epic_after_only has it:
 // no story that counts in it (counts) is open, an after: lead story of it is on the board, and its
-// stories were planned (planned).
+// stories were planned (Planned).
 func (b Board) afterOnly(epic string) bool {
 	if b.Epics[epic] != statusActive {
 		return false
@@ -305,13 +307,13 @@ func (b Board) afterOnly(epic string) bool {
 			return false
 		}
 	}
-	return after && b.planned(epic)
+	return after && b.Planned(epic)
 }
 
-// planned reports whether stories were planned for epic: one counts in it on the board (counts), or
+// Planned reports whether stories were planned for epic: one counts in it on the board (counts), or
 // a conductor ran for it (an ok conduct line, or its report file). epic_planned reads the board's
 // history in place of the conductor, which stalls does not read.
-func (b Board) planned(epic string) bool {
+func (b Board) Planned(epic string) bool {
 	for _, st := range b.Stories {
 		if st.FM["epic"] == epic && !waitsOnEpic(st.FM) {
 			return true
@@ -386,7 +388,7 @@ func unmergedLine(b Board, slug string) (string, bool) {
 		// swarm.sh merge takes only a story in review, so the hand-on comes first.
 		exit += ", then swarm.sh merge --head " + st.PR.Head + " " + st.PR.URL
 	}
-	if findingsOpen(st.Review.Text) {
+	if FindingsOpen(st.Review.Text) {
 		exit = "triage .swarm/reviews/" + slug + ".md, then " + exit + " once every finding is declined"
 	}
 	return fmt.Sprintf("unmerged: %s %s, for %s, exit: %s", slug, st.PR.URL, Age(b.Now-st.Review.MTime), exit), true
@@ -395,10 +397,10 @@ func unmergedLine(b Board, slug string) (string, bool) {
 // noFindings is a ## Findings line that lists nothing, as findings_open reads it.
 var noFindings = regexp.MustCompile(`^(none|no findings)([^a-z]|$)`)
 
-// findingsOpen reports whether the ## Findings section lists a finding, as findings_open does: a
+// FindingsOpen reports whether the ## Findings section lists a finding, as findings_open does: a
 // line in it with text that, lower-cased and less a leading bullet, does not start none or no
 // findings.
-func findingsOpen(text string) bool {
+func FindingsOpen(text string) bool {
 	in := false
 	for _, l := range strings.Split(text, "\n") {
 		if strings.HasPrefix(l, "## ") {
@@ -427,7 +429,7 @@ func readyLines(b Board, slugs []string) []string {
 			continue
 		}
 		epic := b.Stories[s].FM["epic"]
-		c := b.conductor(epic)
+		c := b.Conductor(epic)
 		_, unread := b.unread(c)
 		if c != "" && !unread && b.idle(c, epic) {
 			if _, seen := byConductor[c]; !seen {
@@ -455,27 +457,34 @@ func readyLines(b Board, slugs []string) []string {
 
 // startable reports whether a ready story next would build has had no build start for queue_minutes:
 // an agent's kind, no held_by:, no lead's hold (Held), no epic or an active one, no build started (no
-// worktree, no ok story line since it went ready), no story/<slug> branch and no open PR read for it, ready past queue_minutes, and clashing by part
-// with no running build (a story in review, or one whose build started), unless one depends on the
-// other.
+// worktree, no ok story line since it went ready), no story/<slug> branch and no open PR read for it, ready past queue_minutes, and clashing with no
+// running build (Clash).
 func (b Board) startable(slug string) bool {
 	st := b.Stories[slug]
 	epic := st.FM["epic"]
-	if st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" || b.Held[slug] || b.started(slug) || st.Branch || st.PR != nil ||
+	if st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" || b.Held[slug] || b.Started(slug) || st.Branch || st.PR != nil ||
 		epic != "" && b.Epics[epic] != statusActive || b.Now-b.since(slug) < b.queue() {
 		return false
 	}
+	return b.Clash(slug) == ""
+}
+
+// Clash is the first story, by slug, whose running build (a story in review, or one whose build started)
+// clashes by part with slug, or "" for none. Neither of the two may depend on the other.
+func (b Board) Clash(slug string) string {
+	st := b.Stories[slug]
 	mine := touchesrows.Deps(st.FM)
-	for other, o := range b.Stories {
+	for _, other := range b.slugs() {
+		o := b.Stories[other]
 		if other == slug || mine[other] || touchesrows.Deps(o.FM)[slug] ||
-			o.FM["status"] != statusReview && !b.started(other) {
+			o.FM["status"] != statusReview && !b.Started(other) {
 			continue
 		}
 		if clashes(st.Entries, o.Entries) {
-			return false
+			return other
 		}
 	}
-	return true
+	return ""
 }
 
 // clashes reports whether any entry of a overlaps any entry of b.
@@ -499,9 +508,9 @@ func (b Board) since(slug string) float64 {
 	return t
 }
 
-// started reports whether slug's build began: its worktree exists, or an ok story line came since it
+// Started reports whether slug's build began: its worktree exists, or an ok story line came since it
 // went ready.
-func (b Board) started(slug string) bool {
+func (b Board) Started(slug string) bool {
 	if b.Stories[slug].Worktree {
 		return true
 	}
@@ -510,10 +519,10 @@ func (b Board) started(slug string) bool {
 		func(t float64) bool { return t >= since })
 }
 
-// conductor is the name of the conductor running for epic ("" for the backlog), else "": an ok
+// Conductor is the name of the conductor running for epic ("" for the backlog), else "": an ok
 // conduct line with no close of its agent or report line since, and no report file, as
 // touches_rows.py's conductor reads them.
-func (b Board) conductor(epic string) string {
+func (b Board) Conductor(epic string) string {
 	key, target, name := epic, epic, report.AgentName(conductPrefix+epic)
 	names := []string{name}
 	if epic == "" {
@@ -550,26 +559,23 @@ func (b Board) backlogName() string {
 }
 
 // idle reports whether herdr lists the conductor of epic ("" for the backlog), named name, in one
-// of idleStates. herdr holds a name cut at report.AgentNameMax characters, so an epic's conductor is
-// matched to its epic with review.NameSlug over every epic on the board, and the backlog's by its
-// name.
+// of idleStates.
 func (b Board) idle(name, epic string) bool {
-	epics := b.epicSlugs()
-	for _, a := range b.Conductors {
-		if !slices.Contains(idleStates, a.Status) {
-			continue
-		}
-		if epic == "" {
-			if a.Name == name {
-				return true
-			}
-			continue
-		}
-		if got, ok := review.NameSlug(a.Name, conductPrefix, epics); ok && got == epic {
-			return true
-		}
+	return slices.ContainsFunc(b.Conductors, func(a Agent) bool {
+		return slices.Contains(idleStates, a.Status) && b.Conducts(a.Name, name, epic)
+	})
+}
+
+// Conducts reports whether agent, a name herdr lists, is the conductor of epic ("" for the backlog),
+// named name (Conductor). herdr holds a name cut at report.AgentNameMax characters, so an epic's
+// conductor is matched to its epic with review.NameSlug over every epic on the board, and the backlog's
+// by its name.
+func (b Board) Conducts(agent, name, epic string) bool {
+	if epic == "" {
+		return agent == name
 	}
-	return false
+	got, ok := review.NameSlug(agent, conductPrefix, b.epicSlugs())
+	return ok && got == epic
 }
 
 // queue is queue_minutes in seconds; 30 minutes when it is unset or not positive, as touches_rows.py
