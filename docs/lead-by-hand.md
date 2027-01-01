@@ -285,7 +285,7 @@ gh run list --branch main --commit <merge commit> --json name,conclusion
 gh api repos/ashourixyz/swarm-dev/git/ref/tags/v<version>
 ```
 
-14. Check that the GitHub release is published and that every file the `asset` and `checksums` lines of `scripts/build.sh --list` name is in state `uploaded` (the `signer` line is a workflow, not an asset):
+14. Check that the GitHub release is published and that every file the `asset`, `checksums` and `licences` lines of `scripts/build.sh --list` name is in state `uploaded` (the `signer` line is a workflow, not an asset):
 
 ```bash
 gh release view v<version> --json isDraft,assets

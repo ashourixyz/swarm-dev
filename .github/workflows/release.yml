@@ -1,13 +1,13 @@
 name: Release
 
 # On a push to main that bumps the version in .claude-plugin/plugin.json, publish the release
-# v<version> with the eight binaries (swarm and ghshim, each for four platforms), their checksums and a
-# build attestation, then move the prerelease branch to the pushed commit. cmd/releaseplan decides the
-# steps: a push with no bump plans none, with no gh call, and publishes nothing. This file is the
-# attestation signer that scripts/build.sh --list names, so it keeps its path. An installed copy takes a
-# binary only when its attestation ran from refs/heads/main (bin/binary.sh's BINARY_SOURCE_REF) at the
-# commit the release's tag is at, so it keeps its push-to-main trigger too. docs/reference-merging.md
-# § Publishing a release.
+# v<version> with the eight binaries (swarm and ghshim, each for four platforms), their checksums, the
+# licences of the modules they link and a build attestation, then move the prerelease branch to the pushed
+# commit. cmd/releaseplan decides the steps: a push with no bump plans none, with no gh call, and
+# publishes nothing. This file is the attestation signer that scripts/build.sh --list names, so it keeps
+# its path. An installed copy takes a binary only when its attestation ran from refs/heads/main
+# (bin/binary.sh's BINARY_SOURCE_REF) at the commit the release's tag is at, so it keeps its push-to-main
+# trigger too. docs/reference-merging.md § Publishing a release.
 on:
   push:
     branches: [main]
@@ -62,7 +62,8 @@ jobs:
       - name: Build the eight binaries (scripts/build.sh)
         if: contains(format(' {0} ', steps.plan.outputs.steps), ' attach ')
         run: scripts/build.sh
-      # The same check as the publish job's, on the files as built.
+      # The same check as the publish job's, on the files as built. An empty file fails it, as its
+      # name is read with ` (empty)` after it.
       - name: dist/ holds what scripts/build.sh --list names and the sums pass
         id: verify
         if: contains(format(' {0} ', steps.plan.outputs.steps), ' attach ')
@@ -70,8 +71,9 @@ jobs:
           list="$(scripts/build.sh --list)"
           assets="$(awk -F '\t' '$1 == "asset" { print $3 }' <<< "${list}" | sort)"
           checksums="$(awk -F '\t' '$1 == "checksums" { print $2 }' <<< "${list}")"
-          want="$(printf '%s\n%s\n' "${assets}" "${checksums}" | sort)"
-          got="$(find dist -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)"
+          licences="$(awk -F '\t' '$1 == "licences" { print $2 }' <<< "${list}")"
+          want="$(printf '%s\n%s\n%s\n' "${assets}" "${checksums}" "${licences}" | sort)"
+          got="$(find dist -mindepth 1 -maxdepth 1 \( -empty -printf '%f (empty)\n' -o -printf '%f\n' \) | sort)"
           if [ "${got}" != "${want}" ]; then
             echo "::error::dist/ does not hold exactly what scripts/build.sh --list names"
             diff <(echo "${want}") <(echo "${got}") || true
@@ -137,8 +139,9 @@ jobs:
           list="$(scripts/build.sh --list)"
           assets="$(awk -F '\t' '$1 == "asset" { print $3 }' <<< "${list}" | sort)"
           checksums="$(awk -F '\t' '$1 == "checksums" { print $2 }' <<< "${list}")"
-          want="$(printf '%s\n%s\n' "${assets}" "${checksums}" | sort)"
-          got="$(find dist -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)"
+          licences="$(awk -F '\t' '$1 == "licences" { print $2 }' <<< "${list}")"
+          want="$(printf '%s\n%s\n%s\n' "${assets}" "${checksums}" "${licences}" | sort)"
+          got="$(find dist -mindepth 1 -maxdepth 1 \( -empty -printf '%f (empty)\n' -o -printf '%f\n' \) | sort)"
           if [ "${got}" != "${want}" ]; then
             echo "::error::dist/ does not hold exactly what scripts/build.sh --list names"
             diff <(echo "${want}") <(echo "${got}") || true
@@ -165,7 +168,7 @@ jobs:
         run: |
           gh release create "${TAG}" --repo "${REPO}" --draft --target "${SHA}" \
             --title "${TAG}" --generate-notes
-      - name: Attach the binaries and the checksums file to the draft
+      - name: Attach the binaries, the checksums file and the licences file to the draft
         if: contains(format(' {0} ', steps.plan.outputs.steps), ' attach ')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -181,7 +184,7 @@ jobs:
           while IFS=$'\t' read -r kind a b; do
             case "${kind}" in
               asset) files+=("dist/${b}") ;;
-              checksums) files+=("dist/${a}") ;;
+              checksums | licences) files+=("dist/${a}") ;;
             esac
           done <<< "${list}"
           gh release upload "${TAG}" "${files[@]}" --repo "${REPO}" --clobber

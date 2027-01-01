@@ -1464,14 +1464,14 @@ func (f *movedMergeGatesFix) releaseOrigin() {
 }
 
 // release makes the PR a bump of 1.2.0 to 1.3.0 on a base whose merge queue is empty: GitHub reads it in
-// the queue once, then merged at movedMergeGatesM. v1.3.0's tag, its nine files and prerelease are at tag.
+// the queue once, then merged at movedMergeGatesM. v1.3.0's tag, its ten files and prerelease are at tag.
 func (f *movedMergeGatesFix) release(origin, tag string) {
 	f.t.Helper()
 	f.fresh()
 	f.dropStory()
 	_ = os.Remove(f.root + "/claude.log")
 	var assets []string
-	for _, a := range strings.Fields("SHA256SUMS ghshim-darwin-amd64 ghshim-darwin-arm64 ghshim-linux-amd64 ghshim-linux-arm64 swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64") {
+	for _, a := range strings.Fields("SHA256SUMS THIRD-PARTY-LICENSES ghshim-darwin-amd64 ghshim-darwin-arm64 ghshim-linux-amd64 ghshim-linux-arm64 swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64") {
 		assets = append(assets, `{"name":"`+a+`","state":"uploaded"}`)
 	}
 	at := `{"object":{"sha":"` + tag + `"}}`

@@ -64,7 +64,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # build.sh stops at the first binary that fails and names its program and platform; the error repeats that line.
+      # build.sh stops at the first binary that fails and names its program and platform, or at the first module
+      # whose licences it cannot find and names that; the error repeats that line.
       - name: Build the eight binaries (scripts/build.sh)
         if: steps.gate.outputs.build == 'true'
         run: |
@@ -73,12 +74,13 @@ jobs:
             echo "::error::scripts/build.sh failed: $(grep -m 1 '^build: .* failed' "${log}" || echo 'see the log above')"
             exit 1
           fi
-      # dist/ holds each asset --list names and its checksums file, nothing else, and the sums hold.
+      # dist/ holds each asset --list names, its checksums file and its licences file, none of them empty, and
+      # nothing else, and the sums hold.
       - name: dist/ holds what scripts/build.sh --list names and the sums pass
         if: steps.gate.outputs.build == 'true'
         run: |
-          want="$(scripts/build.sh --list | awk -F '\t' '$1 == "asset" { print $3 } $1 == "checksums" { print $2 }' | sort)"
-          got="$(find dist -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)"
+          want="$(scripts/build.sh --list | awk -F '\t' '$1 == "asset" { print $3 } $1 == "checksums" || $1 == "licences" { print $2 }' | sort)"
+          got="$(find dist -mindepth 1 -maxdepth 1 \( -empty -printf '%f (empty)\n' -o -printf '%f\n' \) | sort)"
           if [ "${got}" != "${want}" ]; then
             echo "::error::dist/ does not hold exactly what scripts/build.sh --list names"
             diff <(echo "${want}") <(echo "${got}") || true
