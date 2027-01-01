@@ -108,7 +108,8 @@ func ghrateTestLine(field string) string {
 	return field + "\n"
 }
 
-// Backoff gives what bash's rate_backoff gave over each fixture (testdata/backoff.tsv): the pause in
+// Backoff gives what bash's rate_backoff gave over each fixture (testdata/backoff.tsv, whose -lead rows
+// with REST spent are this package's own rule): the pause in
 // intervals, the wait, the reset said and the line said. If a threshold, a times or the slack moved,
 // a row at or across it would differ; if Said were dropped, a second call on one reset would say it
 // again.
@@ -135,9 +136,9 @@ func TestGhrateBackoff(t *testing.T) {
 // A loop's second Backoff on one reset says nothing, and its wait still counts down to that reset.
 func TestGhrateBackoffSaysOnce(t *testing.T) {
 	loop, stderr := ghrateTestLoop(t, "under-2")
-	loop.Backoff(ViaLead)
+	loop.Backoff(ViaREST)
 	first := stderr.String()
-	times, wait := loop.Backoff(ViaLead)
+	times, wait := loop.Backoff(ViaREST)
 	if first == "" || stderr.String() != first || times != 1 || wait != 605 {
 		t.Errorf("two calls said %q then %q, the second giving %d, %d; want one line, then 1, 605", first, stderr.String(), times, wait)
 	}
@@ -145,15 +146,15 @@ func TestGhrateBackoffSaysOnce(t *testing.T) {
 
 // GraphQLDue gives what bash's poll_graphql_due gave over each fixture (testdata/due.tsv): whether a
 // GraphQL poll is due, whether the budget line stands said, and the line said. If the stop threshold
-// moved, the 2% row would differ; if GraphQLSaid were dropped, the said rows would say it again.
+// moved, the 2% row would differ; if SpentSaid were dropped, the said rows would say it again.
 func TestGhrateGraphQLDue(t *testing.T) {
 	for _, row := range ghrateTestRows(t, "due.tsv", 6) {
 		name, fixture := row[0], row[1]
 		t.Run(name, func(t *testing.T) {
 			loop, stderr := ghrateTestLoop(t, fixture)
-			loop.GraphQLSaid = row[2] == "1"
+			loop.SpentSaid = row[2] == "1"
 			due := loop.GraphQLDue()
-			if got, want := [2]bool{due, loop.GraphQLSaid}, [2]bool{row[3] == "1", row[4] == "1"}; got != want {
+			if got, want := [2]bool{due, loop.SpentSaid}, [2]bool{row[3] == "1", row[4] == "1"}; got != want {
 				t.Errorf("due, said = %v; bash gave %v", got, want)
 			}
 			if got, want := stderr.String(), ghrateTestLine(row[5]); got != want {

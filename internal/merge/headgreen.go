@@ -45,8 +45,8 @@ type HeadGreenCall struct {
 	// PollHost is the GraphQL read's host: its REST reads conditional on .swarm/gh-etag, as
 	// pr_poll_graphql's env makes them. The REST read goes through Gate.Host.
 	PollHost iface.CodeHost
-	// Due is poll_graphql_due for loop merge (ghrate's Loop.GraphQLDue): false when GraphQL's budget is
-	// nearly spent, which it says on stderr itself.
+	// Due is poll_graphql_due for loop merge (ghrate's Loop.GraphQLDue): false when gh_api's rule gives
+	// REST. It says on stderr itself when that is for a nearly spent budget.
 	Due func() bool
 	// Keep is rate_keep_graphql (ghrate's File.KeepGraphQL): it keeps the budget the reply gave.
 	Keep func(left, limit, reset string)
@@ -107,8 +107,8 @@ func (c HeadGreenCall) headGreenRead() (string, int) {
 }
 
 // headGreenPoll is head_green's GraphQL read: ci_gate poll on the head, with a memo of its own, under
-// c.Wait. ok is false when ci_green reads in its place: the memo cannot be made, the budget is nearly
-// spent, the read is cut, it fails (said on stderr, as wait-pr says it), its verdict is past
+// c.Wait. ok is false when ci_green reads in its place: the memo cannot be made, Due gives REST, the
+// read is cut, it fails (said on stderr, as wait-pr says it), its verdict is past
 // CI_GATE_ERROR, or it is CI_GATE_ERROR on the network. The budget a reply gave is kept, cut reads
 // aside.
 func (c HeadGreenCall) headGreenPoll() (why string, code int, ok bool) {
