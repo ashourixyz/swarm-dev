@@ -84,14 +84,14 @@ func statusWaitsNoPanes() []waitsRow { return statusWaitsNotRead("herdr gave no 
 // statusWaitsLine is err on one line.
 func statusWaitsLine(err error) string { return strings.Join(strings.Fields(err.Error()), " ") }
 
-// boardPRRows is next.WaitBoardPRs' rows, given listed, WaitingOnUser's.
-func (s *statusWire) boardPRRows(listed []string) []string {
+// boardPRRows is next.WaitBoardPRs' rows, given listed, WaitingOnUser's, and whether every read worked.
+func (s *statusWire) boardPRRows(listed []string) ([]string, bool) {
 	rows, err := next.WaitBoardPRs{
 		Repo: s.waitsRepo(), Store: s.w.base, Project: s.c.frame.project, Base: s.boardPRBase(), Listed: listed,
 		Human: s.c.frame.setting(mergeKey) == readerReleaseHuman, Granted: s.boardPRGranted,
 	}.Rows()
 	s.waitsWarn(err)
-	return rows
+	return rows, err == nil
 }
 
 // boardPRBase is this clone's ref of the branch the lead's PRs go into: the first of base_branches, else

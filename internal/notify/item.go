@@ -26,7 +26,7 @@ const (
 // Item is one thing that waits on the user. One PR is one Item, so a story with two PRs to merge gives two.
 //
 //   - Slug is what waits: a story, epic or HLD, a stage's version, or the agent for a question or a login.
-//   - Link is the PR's URL, the board file, or the pane for a question or a login.
+//   - Link is the PR's URL, its branch when nothing names its URL, the board file, or the pane for a question or a login.
 //   - Since is when it began to wait. Only a question's is part of its key.
 //   - Decision and HoldsUp are next.WaitItem's.
 //   - Head is the head a PR's review or its hold names in the board's own records, "" when none does.

@@ -2,6 +2,7 @@ package leadwait
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -88,6 +89,7 @@ func leadwaitTestNew(t *testing.T) *leadwaitTestRig {
 			_ = os.WriteFile(g.file(pollSeen), []byte(lines+"\n"), 0o644)
 			return false
 		},
+		Notify: func(context.Context, time.Duration) error { call("notify"); return nil },
 	}
 	g.deps.Rate = &ghrate.Loop{Name: "wait --lead", File: ghrate.File{Store: store.Files{}, Path: g.file(".swarm/gh-rate")},
 		Stderr: &g.err, Now: func() time.Time { return g.now }}

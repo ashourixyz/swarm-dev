@@ -134,7 +134,7 @@ Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a b
 `patch_batch` sets how many fixes since the tag name a patch on their own, 1 by default.
 A `loop: true` fix still names one at once ([reference-models.md § Settings](reference-models.md#settings)).
 
-`notify_minutes` (30) and `quiet_hours` (empty, for none, else such as `22:00-07:00` in local time) say how often and when a notification may come; nothing reads either yet ([reference-models.md § Settings](reference-models.md#settings)).
+`notify_minutes` (30) and `quiet_hours` (empty, for none, else such as `22:00-07:00` in local time) say how often and when a desktop notification may come ([running.md § Notifications](running.md#notifications)).
 
 `codex_web` sets whether a codex agent started in a pane, such as a planning pass's reviewer, may search the web.
 It is `live` by default, so a plan review can look things up, and `off` turns search off.

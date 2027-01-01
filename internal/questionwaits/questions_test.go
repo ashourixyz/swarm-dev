@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
@@ -133,5 +134,45 @@ func TestQuestionsClockError(t *testing.T) {
 	t.Setenv("SWARM_DASH_NOW", "not a time")
 	if got, err := Questions(questionsInput(t, dir)); err == nil {
 		t.Errorf("Questions with a bad clock pin gave %q and no error", got)
+	}
+}
+
+// Stops gives a question and an expired login from the moment each was found, and says when it could not read, where
+// Questions gives none. If it kept question_minutes, left out the login, or took a failed read for nobody waiting, a
+// notification would be late, missing or sent again: this goes red.
+func TestStops(t *testing.T) {
+	dir := t.TempDir()
+	stuck := filepath.Join(dir, "stuck")
+	in := Input{Store: store.Files{}, Own: "w:1 w:2 w:3", Roles: "hld epic", AgentsLog: filepath.Join(dir, "agents.tsv"), Projects: dir, Stuck: stuck,
+		Minutes: 30, Agents: []byte(`{"result":{"agents":[{"name":"bob","pane_id":"w:1","agent_status":"blocked"},` +
+			`{"name":"al","pane_id":"w:2","agent_status":"idle"},{"name":"cy","pane_id":"w:3","agent_status":"working"}]}}`)}
+	if got, err := Stops(in); err != nil || got != nil {
+		t.Errorf("with no stuck file: %v, %v; want none and no error", got, err)
+	}
+	now := strconv.FormatInt(time.Now().Unix(), 10)
+	lines := "bob\tw:1\tblocked:-\tprompt\t" + now + "\t" + now + "\nal\tw:2\tidle:-\tlogin\t" + now + "\n" +
+		"al\tw:2\tidle:-\tmanual\t" + now + "\ncy\tw:3\tblocked:-\tprompt\t" + now + "\t" + now + "\n"
+	if err := os.WriteFile(stuck, []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	since, _ := strconv.ParseInt(now, 10, 64)
+	want := []Stop{{Agent: "bob", Pane: "w:1", Kind: KindPrompt, Since: time.Unix(since, 0)}, {Agent: "al", Pane: "w:2", Kind: KindLogin}}
+	if got, err := Stops(in); err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v", got, err, want)
+	}
+	if got, err := Questions(in); err != nil || got != nil {
+		t.Errorf("Questions before question_minutes: %v, %v; want none", got, err)
+	}
+	for name, broken := range map[string]func(Input) Input{
+		"no agent list":   func(in Input) Input { in.Agents = nil; return in },
+		"a list not JSON": func(in Input) Input { in.Agents = []byte("x"); return in },
+		"an unread stuck": func(in Input) Input { in.Stuck = dir; return in }, // a folder: no read of it works
+	} {
+		if got, err := Stops(broken(in)); err == nil || got != nil {
+			t.Errorf("%s: %v, %v; want an error", name, got, err)
+		}
+		if got, err := Questions(broken(in)); err != nil || got != nil {
+			t.Errorf("%s: Questions gave %v, %v; want none", name, got, err)
+		}
 	}
 }

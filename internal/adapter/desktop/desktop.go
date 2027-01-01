@@ -70,13 +70,14 @@ type Desktop struct {
 	Getenv       func(string) string // the environment Hidden reads; nil is os.Getenv. PATH is always this process's
 	ConsoleOwner func() (int, error) // the uid that owns /dev/console; nil stats it
 	Bound        time.Duration       // how long a program may take; 0 is notifyBound
+	Ctx          context.Context     // its end kills a program that runs; nil never ends
 }
 
 var _ iface.Desktop = Desktop{}
 
 // Notify starts osascript or notify-send with the text and the title as arguments after --, and waits
 // for it to end. Where Hidden gives a reason it starts nothing, so no caller can skip that check. The
-// program is killed once d.Bound passes.
+// program is killed once d.Bound passes or d.Ctx ends.
 func (d Desktop) Notify(title, text string) error {
 	if why := d.Hidden(); why != "" {
 		return fmt.Errorf("no notification shown: %s", why)
@@ -85,7 +86,11 @@ func (d Desktop) Notify(title, text string) error {
 	if bound == 0 {
 		bound = notifyBound
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	parent := d.Ctx
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, bound)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, linuxProgram, "--", title, bodyEscapes.Replace(text))
 	if d.mac() {
@@ -98,6 +103,8 @@ func (d Desktop) Notify(title, text string) error {
 	switch {
 	case err == nil, errors.Is(err, exec.ErrWaitDelay): // ErrWaitDelay: it exited 0, and only its stderr was held open
 		return nil
+	case parent.Err() != nil:
+		return fmt.Errorf("%s was stopped before it ended", d.program())
 	case ctx.Err() != nil:
 		return fmt.Errorf("%s did not end within %s", d.program(), bound)
 	}
