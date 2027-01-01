@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/desktop"
-	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -67,7 +66,7 @@ func (p *doctorNotifyProject) run(t *testing.T, desk iface.Desktop, args ...stri
 	t.Helper()
 	env := append(handoff(), envProject+"="+p.dir, "SWARMDEV_CFG_codex=off", "SWARMDEV_CFG_merge=human", "SWARMDEV_CFG_quiet_hours="+p.quiet)
 	return runFunc(t, env, "", func(c *call) int {
-		return doctorCmd(c, doctorDeps{host: gh.Host{}, repo: git.Repo{}, runner: herdr.Runner{}, desktop: desk,
+		return doctorCmd(c, doctorDeps{repo: git.Repo{}, runner: herdr.Runner{}, desktop: desk,
 			getenv: func(name string) string { return p.env[name] }, now: func() time.Time { return p.now }})
 	}, args...)
 }
@@ -90,11 +89,8 @@ func (p *doctorNotifyProject) words(t *testing.T, text string) string {
 	return path
 }
 
-// doctorNotifyLine is doctor's last line.
-func doctorNotifyLine(r result) string {
-	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
-	return lines[len(lines)-1]
-}
+// doctorNotifyLine is doctor's line on the notification, "" when it printed none.
+func doctorNotifyLine(r result) string { return doctorLineOf(r, "notification") }
 
 // doctorLineOf is doctor's line on the check name, "" when it printed none.
 func doctorLineOf(r result, name string) string {

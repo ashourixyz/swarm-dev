@@ -376,7 +376,7 @@ An optional check says it is not needed: `ok: codex: not needed (codex = off)` w
 doctor exits 0 when no line is `missing:`, and 1 otherwise.
 It installs nothing, and never changes Claude Code's settings or trust.
 The one file it writes is `.swarm/notified.tsv`, where it keeps when it sent the test and when you said you saw it ([reference-logs.md](reference-logs.md#logs-and-outcomes)).
-The gh shim logs its `gh auth status` call in `.swarm/gh-calls.tsv`, as it logs every gh call.
+The gh shim logs its one gh call, the login check, in `.swarm/gh-calls.tsv`, as it logs every gh call.
 
 ## First run
 

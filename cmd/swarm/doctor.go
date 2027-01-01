@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/desktop"
-	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -53,7 +52,6 @@ const doctorUsage = "usage: swarm.sh doctor [" + merge.AskedFlag + " <file>]"
 
 // doctorDeps are what doctor reaches outside the binary through, so a test can pass stubs.
 type doctorDeps struct {
-	host    iface.CodeHost
 	repo    iface.Repo
 	runner  iface.AgentRunner
 	desktop iface.Desktop
@@ -65,8 +63,8 @@ type doctorDeps struct {
 
 func init() {
 	register("doctor", entry{needsFrame: true, run: func(c *call) int {
-		return doctorCmd(c, doctorDeps{host: gh.Host{}, repo: git.Repo{}, runner: herdr.Runner{},
-			desktop: desktop.Desktop{}, getenv: os.Getenv, now: clock.Real})
+		return doctorCmd(c, doctorDeps{repo: git.Repo{}, runner: herdr.Runner{},
+			desktop: desktop.Desktop{}, getenv: os.Getenv, now: clock.Real, mac: desktop.Desktop{}.Launchd(), linger: doctorOutsideLinger})
 	}})
 }
 
