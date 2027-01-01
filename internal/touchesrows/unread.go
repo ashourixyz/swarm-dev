@@ -61,7 +61,7 @@ func UnreadOver(since, now float64) bool {
 
 // UnreadRestart is the exit for a conductor that has not read its note: close it, then start the
 // epic's conductor again (the backlog's for no epic), as the swarm command's restart rule for a
-// conductor gives it. That rule saves the inbox first, since a new conductor deletes it.
+// conductor gives it. The start hands the lead the notes in the old inbox (internal/conduct's oldInbox).
 func UnreadRestart(name, epic string) string {
 	arg := epic
 	if epic == "" {

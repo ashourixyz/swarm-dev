@@ -1161,6 +1161,16 @@ A change below the first line wakes no one, so a conductor with new news writes 
 The line makes no herdr, gh or git call: it reads only `.swarm/inbox`.
 The line goes once the lead deletes the file.
 
+**A note no conductor will read goes to the lead the same way.**
+Its file is `.swarm/inbox/to-lead-<conductor>-<UTC time>.md`, with `-2`, `-3` and so on after the time when two come in one second, so each note has its own file.
+The first line is `Note for <conductor> from <sender>, not delivered: <why>`, and the note's text follows unchanged.
+These write one:
+
+- `swarm.sh conduct`, once its conductor has started, for the old inbox `<conductor>.md` and for `<conductor>.reading.md`, a read the old conductor had begun and may have acted on in part.
+- `swarm.sh tell <conductor> note`, when it refuses the note because the conductor has retired, is gone or has written its report ([the command](#commands)).
+
+The new conductor is not given the note: the lead decides whether it still applies.
+
 **A failed step-up wakes the lead too, through a marker file.** A marker is
 `.swarm/briefs/<stem>.<kind>`, where `<stem>` names the agent's brief (the slug for a builder) and
 `<kind>` says what it marks. Its first line holds the marker's own fields. A `pid <n>` line names the
@@ -1745,7 +1755,8 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
   `swarm.sh tell <conductor> note` appends each note there, and the conductor moves the file to `.reading.md` when it reads it, so a note still there is unread.
   A conductor on its own long background wait reads its inbox only between turns, so another note would go unread too.
   The age runs from the first note's `From <sender> (<time>):` line, since each later note moves the file's mtime.
-  The exit is the restart that `/swarm-dev:swarm`'s restart rule gives a conductor, which saves the inbox first; the backlog's conductor restarts with `swarm.sh conduct --backlog`.
+  The exit is the restart that `/swarm-dev:swarm`'s restart rule gives a conductor; the backlog's conductor restarts with `swarm.sh conduct --backlog`.
+  That start hands the lead the unread notes as `note:` lines.
 
 It prints nothing when nothing stalls, and exits 0.
 It writes nothing and takes no lock.
@@ -1789,8 +1800,17 @@ It never reads herdr.
 A note reaches a conductor whose only live background task is a `swarm.sh` wait, watch or `wait-pr`, once herdr reads it done or idle and its session log shows its turn ended: tell prompts it, though Claude Code still reads its session busy.
 Any other live task, such as a `make test` or a `swarm.sh merge` (which still waits for CI on main after its PR merges), keeps it busy: the note waits in its inbox, and no prompt goes.
 tell prints `noted <conductor>`, and when the prompt went, `noted <conductor>, and prompted it to read its inbox now`.
-A note to a conductor that has written its report is refused before anything is written, and tell exits 1: the next `swarm.sh conduct` would delete its inbox with the note unread.
-The refusal names the exit: read the report, run `swarm.sh close <conductor>`, then `swarm.sh conduct <epic>` (`--backlog` for the backlog's), and send the note to the new conductor.
+A note is refused, and tell exits 1, when no conductor will read it:
+
+- its name is a retired conductor's (`conduct-<epic>-done`)
+- no agent of this project holds the name
+- its Claude session has ended
+- it has written its report, where the refusal also says to read the report, run `swarm.sh close <conductor>`, then `swarm.sh conduct <epic>` (`--backlog` for the backlog's)
+
+The note's text then goes to the lead in a file of its own, which `wait --lead` prints as a `note:` line ([§ The lead](#the-lead)).
+The refusal ends `the lead has the note's text, in <file>, so do not send it again`.
+When that file cannot be written, it ends `the note could not be handed to the lead (<error>), so only you have its text, in <file>`.
+Any other refused note stays with its sender alone: herdr could not list its agents, another project's agent holds the name, the file is missing, or the agent is no conductor.
 A findings, nudge or resume tell to such an agent is sent at once.
 `status` shows such an agent as `idle: between turns, only its own swarm.sh wait or watch runs`.
 `close` does not refuse such a conductor as working.

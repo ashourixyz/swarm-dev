@@ -1,5 +1,5 @@
 rc 0
-stdout conduct-e w:9 claude:opus:high\nworkspace proj · e (w1)\n
+stdout conduct-e w:9 claude:opus:high\nhanded the lead the old notes in /proj/.swarm/inbox/conduct-e.md: /proj/.swarm/inbox/to-lead-conduct-e-20261218T090000Z.md\nhanded the lead the old notes in /proj/.swarm/inbox/conduct-e.reading.md: /proj/.swarm/inbox/to-lead-conduct-e-20261218T090000Z-2.md\nworkspace proj · e (w1)\n
 stderr ~
 events ~
 calls epic_workspace e\nstart_agent e conduct-e /proj conduct /proj/.swarm/briefs/conduct-e.md conductor  ws=w1\nherdr tab close t0\n
@@ -7,4 +7,6 @@ dir briefs
 file briefs/conduct-e.md brief for e\n
 dir inbox
 dir inbox/conduct-e.lock
+file inbox/to-lead-conduct-e-20261218T090000Z-2.md Note for conduct-e from an unnamed sender, not delivered: the old conductor had begun to read it and may have acted on some of it, and the new one was not given it\n\nold .reading.md\n
+file inbox/to-lead-conduct-e-20261218T090000Z.md Note for conduct-e from an unnamed sender, not delivered: it was not read when a new conductor started, which was not given it\n\nold .md\n
 status active\n

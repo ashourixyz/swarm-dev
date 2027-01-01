@@ -159,7 +159,7 @@ Repeat until a step below says stop:
      `started:` lines) is already running when the line is worked out, so the line names its note.
      When the step is `conduct <epic>` for the story's epic, `next` has not started it, so the line
      still says `swarm.sh story --strict`: run the step instead, and leave the story to that conductor.
-     While a note to that conductor has sat unread in its inbox for over an hour, the exit is its restart, `swarm.sh close <conductor>, then swarm.sh conduct <epic>`: run it by the restart rule for a conductor under "More rules for the lead", which saves the inbox first, then send the saved notes again.
+     While a note to that conductor has sat unread in its inbox for over an hour, the exit is its restart, `swarm.sh close <conductor>, then swarm.sh conduct <epic>`: run it by the restart rule for a conductor under "More rules for the lead". The start hands you the unread notes as `note:` lines.
    - `idle: <story> is ready with no build, waits on <blocker>'s PR (<file:part>), exit: merge <blocker>'s PR, or add it to <story>'s depends_on`: the story has been ready for `queue_minutes`, but its `touches` clash with `<blocker>`, whose PR is in review.
      When the user merges PRs, tell them this one holds `<story>` back.
      When the swarm does, its review agent merges it; if the PR has a `merge:` or `unmerged:` line, handle that line.
@@ -595,6 +595,8 @@ Repeat until a step below says stop:
      The line goes once it works again.
      A `note: <file>: <its first non-empty line>, exit: read it, then delete it` line is a conductor's note to you, which it wrote because `swarm.sh tell` sends no note to the lead.
      Read the whole file, act on it as on the same news in the conductor's report, then delete the file.
+     One whose first line starts `Note for <conductor> from <sender>, not delivered: <why>` is a note that conductor never read, or had only begun to, handed to you by `swarm.sh tell` or by the start of a new conductor.
+     Decide whether it still applies: if it does, do what it asks or send it to the running conductor with `swarm.sh tell <conductor> note <file>`, then delete the file.
      A `note:` line for a refused merge (its file ends `-merge-<slug>.md`) and a `stopped:` or `merge:` line for the same PR are one refusal: act on it once, and delete the note.
      The line comes again only when the note's first line changes or the conductor writes the note again after you deleted it. A
      `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...` line (with `usage_warn_percent`
@@ -1125,12 +1127,11 @@ More rules for the lead:
   - A review agent: `swarm.sh close review-<slug>`, then `swarm.sh review-agent <slug> <PR URL>`.
   - A planner or co-author: `swarm.sh close <agent>`, since its name stays taken while its pane
     shows it working, then run its command again.
-  - A conductor: copy whichever of `.swarm/inbox/<conductor>.reading.md` and
-    `.swarm/inbox/<conductor>.md` exist into one file aside, since a new conductor deletes both.
-    Then `swarm.sh close <conductor>`, then the same `swarm.sh conduct <epic>` or
-    `swarm.sh conduct --backlog` that started it. If you saved any notes, send the copy again with
-    `swarm.sh tell <conductor> note <copy>`. `<conductor>` is its agent name as `next` or `status`
+  - A conductor: `swarm.sh close <conductor>`, then the same `swarm.sh conduct <epic>` or
+    `swarm.sh conduct --backlog` that started it. `<conductor>` is its agent name as `next` or `status`
     prints it: `conduct-<epic>`, or `conduct-backlog-<dir>-<hash>` for the backlog's.
+    The notes the old conductor had not finished reading come back to you as `note:` lines, and the new one is not given them.
+    Send one that still applies with `swarm.sh tell <conductor> note <file>`, then delete it.
 
   `swarm.sh restart` and `swarm.sh conduct` take no brief and write their own prompt. Once the agent
   is back, tell it to write its output as it goes. A builder comes back working, so run

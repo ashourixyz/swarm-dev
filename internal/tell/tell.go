@@ -28,6 +28,13 @@ const (
 	KindNote     = "note"
 )
 
+// Why no agent, or no live one, can take a tell. A note refused for one goes to the lead with it.
+const (
+	whyNoAgent = "no agent this project started holds the name"
+	whyEnded   = "its Claude session has ended (gone)"
+	whyRetired = "it has retired"
+)
+
 // Unqueue's and Claim's codes, as tell_unqueue's and tell_claim's: 0 goes on, 1 is a lock not taken
 // (or, for Claim, a newer tell first), 2 is this tell the older, 3 is a tell of the kind on its way.
 const (
@@ -115,6 +122,9 @@ type Deps struct {
 
 	NoteGone func(name, pane string) bool
 	Note     func(name, file, pane string) Result
+	// HandNote writes the note in file, which the conductor name will not read for why, to a new file the
+	// lead is shown, and gives that file's path (internal/notes' ToLead).
+	HandNote func(name, file, why string) (string, error)
 
 	Gates       func(slug, name, file string) (round string, stop *Result)
 	RoundFields func(round string) []string
@@ -145,7 +155,8 @@ type teller struct {
 // Tell is tell_agent: it checks the kind and the file, reads herdr's list once, finds the agent's pane
 // in this project, and either notes a conductor or reads the agent's state and sends, queues or
 // refuses by it. Every text is bash's word for word, but for a tell queued for an agent waiting on a prompt
-// or with no state, which bash refused.
+// or with no state, which bash refused, and for a note whose conductor has retired, is gone or has reported:
+// it is refused, and its text goes to the lead (ToLead).
 func Tell(d Deps, r Request) Result {
 	t := &teller{d: d, r: r, name: report.AgentName(r.Slug)}
 	t.qpane, t.qfrom, t.qtok = tellQueuedFields(r.Queued)
@@ -157,7 +168,7 @@ func Tell(d Deps, r Request) Result {
 	}
 	if r.Kind == KindNote {
 		if d.NoteGone(t.name, t.pane) {
-			return Gone(d, t.name, "its Claude session has ended (gone)", t.pane)
+			return ToLead(d, Gone(d, t.name, whyEnded, t.pane), t.name, r.File, whyEnded)
 		}
 		return d.Note(t.name, r.File, t.pane)
 	}
@@ -181,8 +192,8 @@ func tellQueuedFields(s string) (string, string, string) {
 	return f[0], f[1], strings.Join(f[2:], " ")
 }
 
-// check refuses a kind that is not one of tell's, a missing file, and a note to any but a live
-// conductor.
+// check refuses a kind that is not one of tell's, a missing file, and a note to an agent that is no
+// conductor or to a retired one, whose note goes to the lead.
 func (t *teller) check() (Result, bool) {
 	switch t.r.Kind {
 	case KindFindings, KindNudge, KindResume, KindNote:
@@ -193,14 +204,21 @@ func (t *teller) check() (Result, bool) {
 	if !t.d.Store.IsFile(t.r.File) {
 		return die("no such file '" + t.r.File + "'"), true
 	}
-	if t.r.Kind == KindNote && (!strings.HasPrefix(t.name, "conduct-") || tellConductRetired.MatchString(t.name)) {
+	if t.r.Kind != KindNote {
+		return Result{}, false
+	}
+	if !strings.HasPrefix(t.name, "conduct-") {
 		return die(t.name + ": a note goes only to a conductor (conduct-<epic>); tell a builder findings, nudge or resume"), true
+	}
+	if tellConductRetired.MatchString(t.name) {
+		return ToLead(t.d, die(t.name+": "+whyRetired+", so it reads no more notes"), t.name, t.r.File, whyRetired), true
 	}
 	return Result{}, false
 }
 
 // find reads herdr's list once, at the bound, and the agent's pane in this project. A list herdr could
 // not give, or gave with no agents in it, is no proof the agent is gone, so the tell is to be sent again.
+// A note to a name no agent holds goes to the lead.
 func (t *teller) find() (Result, bool) {
 	list, err := t.d.Agents(t.d.bound())
 	if err != nil {
@@ -218,7 +236,11 @@ func (t *teller) find() (Result, bool) {
 	if s, _ := agentnames.Field(t.list, own, agentnames.Query{Name: t.name, Field: agentnames.FieldStatus, Any: true}); s != "" {
 		return die(t.name + ": the agent holding this name is not one this project started; it is never told from here"), true
 	}
-	return Gone(t.d, t.name, "no agent this project started holds the name", ""), true
+	res := Gone(t.d, t.name, whyNoAgent, "")
+	if t.r.Kind == KindNote {
+		res = ToLead(t.d, res, t.name, t.r.File, whyNoAgent)
+	}
+	return res, true
 }
 
 // byState goes on for an idle agent, and queues the tell for a busy one (but a resume to one stopped on a
@@ -237,7 +259,7 @@ func (t *teller) byState(state string) (Result, bool) {
 	case strings.HasPrefix(state, "waiting") || state == "herdr:blocked":
 		return t.waiting(state)
 	case state == "gone":
-		return Gone(t.d, name, "its Claude session has ended (gone)", t.pane), true
+		return Gone(t.d, name, whyEnded, t.pane), true
 	case state == "unknown":
 		return t.noState("Claude Code gives no state for its session (unknown)"), true
 	case state == "herdr:unknown":
