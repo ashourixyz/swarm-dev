@@ -96,6 +96,9 @@ type BuildDeps struct {
 	Role   func() (string, error)
 	Env    func() (string, error)
 	Policy func(role string) error
+	// Logins refuses the start while a login the builder needs has expired or is missing, its env: names
+	// saying which tokens reach it. One it could not check refuses nothing.
+	Logins func(names string) error
 	// RepoDir is repo_dir, its error the line Build names the slug before. Trusted is require_trusted.
 	RepoDir func(repo string) (string, error)
 	Trusted func(src string) error
@@ -153,7 +156,7 @@ type buildRun struct {
 //  3. Its kind is code (none is code), docs or chore.
 //  4. With strict, the load hold.
 //  5. The clash parent, a failure read as none, then the overlap check, which skips it.
-//  6. The role, the env names and the policy.
+//  6. The role, the env names and the policy, then the logins an agent needs, which those names decide.
 //  7. The repo's folder, its trust and the goal's preflight.
 //  8. The base, which fetches, then the unpushed check.
 //  9. An old build: refused when, with strict, it started elsewhere, when held_by: keeps it, or when
@@ -165,7 +168,7 @@ type buildRun struct {
 //  14. An escalate build's event, then the goal.
 func Build(d BuildDeps, slug string, strict bool) error {
 	b := &buildRun{d: d, slug: slug, strict: strict, story: d.FM.Board + buildStories + slug + buildMD}
-	for _, step := range []func() error{b.file, b.status, b.kind, b.load, b.overlap, b.roles, b.repo, b.fetch,
+	for _, step := range []func() error{b.file, b.status, b.kind, b.load, b.overlap, b.roles, b.logins, b.repo, b.fetch,
 		b.oldBuild, b.parentsRead, b.worktree, b.brief, b.startLoop, b.after} {
 		if err := step(); err != nil {
 			return err
@@ -260,6 +263,9 @@ func (b *buildRun) roles() error {
 	}
 	return b.d.Policy(b.role)
 }
+
+// logins is the end of step 6: before the fetch, which needs gh's login too, and before anything is made.
+func (b *buildRun) logins() error { return b.d.Logins(b.names) }
 
 // repo is step 7. repo: is the first line anywhere in the story, as bash's sed read it: no state file
 // holds it, as it is no SET_FM_KEYS key.
