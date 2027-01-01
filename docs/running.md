@@ -206,6 +206,7 @@ The job's runs keep one more file, `~/.swarm/outside-check/ran`, with when the l
 To take it all out, run `swarm.sh outside-check --remove` from a swarm project.
 It unloads the job, then deletes those files and the `outside-check` folder.
 It works with any of them missing, and says so when nothing was installed.
+`SWARM_NOTIFY=off` in your shell does not reach the job, so `--remove` is what turns the outside check off.
 Do this before you uninstall the plugin: the command goes with the plugin, and the job would stay.
 
 When one of them stops, it prints one line that says why and exits 1:

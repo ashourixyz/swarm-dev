@@ -463,6 +463,8 @@ The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`
 So each of those entries checks `SWARM_FORBID_PROJECT` itself and writes no line to that project; `TestMovedHooksForbid` in `cmd/swarm/moved_hooks_forbid_test.go` holds it.
 `TestMain` also sets `SWARM_NOTIFY=off` (`desktopOff`), which hides every desktop notification, so no test puts one on the user's screen; `TestDesktopOff` in `cmd/swarm/desktop_off_test.go` holds it.
 A test that builds its child's environment from nothing passes `SWARM_NOTIFY=off` too.
+No test reaches the real `launchctl` or `systemctl`, whatever its environment: in a test binary, `jobTestHold` (`internal/adapter/desktop/job.go`) lets a job's call start only a stub in the temp folder.
+It does not hold a binary that a test builds, so only tests in `cmd/swarm` may run `outside-check`; `internal/adapter/desktop/job_hold_test.go` holds both.
 A test that sets `SWARMDEV_REPORT_BUDGET=off` lets `flow`, `outcomes`, `dataset`, `optimise` and `retro` skip their budget read. No agent gets that variable, and `TestLaunchTextReadBack` in `internal/agentenv/launch_test.go` holds it.
 
 No file in `bin/` or `hooks/` calls python, awk, sed, perl, curl or grep, the programs the Go port removed from what a user runs.

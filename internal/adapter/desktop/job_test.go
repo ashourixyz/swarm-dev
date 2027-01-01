@@ -46,38 +46,70 @@ func jobCalls(t *testing.T, dir string) []string {
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
-// If one method dropped its check of SWARM_NOTIFY=off, or LoadJob asked less than Hidden, a case goes red.
-func TestJobStartsNothingWhenHidden(t *testing.T) {
-	load := func(d Desktop) error { return d.LoadJob("/x/" + jobTestLabel + ".plist") }
-	off := map[string]string{"SWARM_NOTIFY": "off"}
+// If LoadJob asked less than Hidden, a case goes red.
+func TestLoadJobStartsNothingWhenHidden(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		env  map[string]string
-		call func(Desktop) error
 		want string
 	}{
-		{"load", off, load, "SWARM_NOTIFY is off"},
-		{"load over SSH", map[string]string{"SSH_TTY": "x"}, load, "over SSH"},
-		{"load from an agent", map[string]string{"SWARM_AGENT": "b"}, load, "an agent's session"},
-		{"unload", off, func(d Desktop) error {
-			answer, err := d.UnloadJob(jobTestLabel)
-			if answer != iface.JobUnasked {
-				t.Errorf("UnloadJob answered %d, want JobUnasked", answer)
-			}
-			return err
-		}, "SWARM_NOTIFY is off"},
-		{"loaded", off, func(d Desktop) error { _, err := d.JobLoaded(jobTestLabel); return err }, "SWARM_NOTIFY is off"},
+		{"off", map[string]string{"SWARM_NOTIFY": "off"}, "SWARM_NOTIFY is off"},
+		{"over SSH", map[string]string{"SSH_TTY": "x"}, "over SSH"},
+		{"from an agent", map[string]string{"SWARM_AGENT": "b"}, "an agent's session"},
 	} {
 		for _, system := range bothSystems {
 			t.Run(c.name+" on "+system, func(t *testing.T) {
 				dir := jobStubs(t, "exit 113")
-				if err := c.call(shown(system, c.env)); err == nil || !strings.Contains(err.Error(), c.want) {
+				if err := shown(system, c.env).LoadJob("/x/" + jobTestLabel + ".plist"); err == nil || !strings.Contains(err.Error(), c.want) {
 					t.Errorf("error %v, want %q in it", err, c.want)
 				}
 				if calls := jobCalls(t, dir); calls != nil {
 					t.Errorf("it started %q, want nothing", calls)
 				}
 			})
+		}
+	}
+}
+
+// jobLoadedStub is a launchctl and a systemctl whose job is loaded while ${d}/loaded is there.
+const jobLoadedStub = `case "$*" in
+bootout*|*disable*) /bin/rm "$d/loaded";;
+print*) [ -e "$d/loaded" ] || exit 113;;
+*is-active*) for u in "$@"; do case $u in a.job.*) [ -e "$d/loaded" ] && echo active || echo inactive;; esac; done;;
+*is-enabled*) [ -e "$d/loaded" ] && echo enabled || { echo disabled; exit 1; };;
+esac
+`
+
+// jobLoadedOff gives a Desktop of system with SWARM_NOTIFY=off, whose stub scheduler holds the job, and the
+// file that is there while it does.
+func jobLoadedOff(t *testing.T, system string) (Desktop, string) {
+	t.Helper()
+	loaded := filepath.Join(jobStubs(t, jobLoadedStub), "loaded")
+	if err := os.WriteFile(loaded, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return shown(system, map[string]string{"SWARM_NOTIFY": "off"}), loaded
+}
+
+// If SWARM_NOTIFY=off stopped an unload, the job it does not reach could not be taken out: this goes red.
+func TestUnloadJobWithNotifyOff(t *testing.T) {
+	for _, system := range bothSystems {
+		d, loaded := jobLoadedOff(t, system)
+		if answer, err := d.UnloadJob(jobTestLabel); answer != iface.JobGone || err != nil {
+			t.Errorf("unload on %s answered %d, %v; want JobGone and no error", system, answer, err)
+		}
+		if _, err := os.Lstat(loaded); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the job is still loaded on %s: %v", system, err)
+		}
+	}
+}
+
+// If SWARM_NOTIFY=off stopped the question, this goes red.
+func TestJobLoadedWithNotifyOff(t *testing.T) {
+	for _, system := range bothSystems {
+		d, _ := jobLoadedOff(t, system)
+		if loaded, err := d.JobLoaded(jobTestLabel); !loaded || err != nil {
+			t.Errorf("JobLoaded on %s = %t, %v; want true and no error", system, loaded, err)
 		}
 	}
 }

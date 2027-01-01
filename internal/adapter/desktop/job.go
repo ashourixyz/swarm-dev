@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
@@ -74,9 +75,6 @@ func (d Desktop) UnloadJob(label string) (iface.JobAnswer, error) {
 // decides nothing, as launchctl bootout also fails for a job that is not loaded and for one that is
 // still ending. It is told only beside a job that is still there, or a scheduler that gave no answer.
 func (d Desktop) jobUnload(label string, every, limit time.Duration) (iface.JobAnswer, error) {
-	if why := d.desktopOff(); why != "" {
-		return iface.JobUnasked, fmt.Errorf("the job was not unloaded: %s", why)
-	}
 	removal := d.jobRemove(label)
 	for start := clock.Real(); ; clock.Sleep(every) {
 		held, err := d.jobHeld(label)
@@ -93,9 +91,6 @@ func (d Desktop) jobUnload(label string, every, limit time.Duration) (iface.JobA
 
 // JobLoaded asks launchctl print for the label, or systemctl is-active for its timer.
 func (d Desktop) JobLoaded(label string) (bool, error) {
-	if why := d.desktopOff(); why != "" {
-		return false, fmt.Errorf("the scheduler was not asked: %s", why)
-	}
 	if d.mac() {
 		return d.jobPrinted(label)
 	}
@@ -182,6 +177,9 @@ func (d Desktop) jobRun(args ...string) (out string, code int, err error) {
 		name = jobMacProgram
 		cmd = exec.CommandContext(ctx, jobMacProgram, args...)
 	}
+	if err := jobTestHold(cmd); err != nil {
+		return "", jobNoExit, err
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.WaitDelay = outputGrace
@@ -201,6 +199,27 @@ func (d Desktop) jobRun(args ...string) (out string, code int, err error) {
 		err = fmt.Errorf("%w: %s", err, said)
 	}
 	return stdout.String(), code, fmt.Errorf("%s %s: %w", name, args[0], err)
+}
+
+// jobTestHold keeps every test off the real scheduler: in a test binary, run as its tests or as the command
+// they start, it is an error for a cmd whose program is not in the temp folder, where a test's stubs are. It
+// reads no variable of swarm.sh's, so one that a test clears or a user sets changes nothing.
+func jobTestHold(cmd *exec.Cmd) error {
+	if !testing.Testing() || cmd.Err != nil { // a cmd with an Err starts nothing
+		return nil
+	}
+	program, err := filepath.EvalSymlinks(cmd.Path)
+	if err != nil {
+		return err
+	}
+	temp, err := filepath.EvalSymlinks(os.TempDir())
+	if err != nil {
+		return err
+	}
+	if !strings.HasPrefix(program, temp+"/") {
+		return fmt.Errorf("a test may start only a stub in %s, not %s", temp, program)
+	}
+	return nil
 }
 
 // jobDomain is launchd's domain for what runs in this user's desktop session.
