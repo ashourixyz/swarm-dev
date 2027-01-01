@@ -50,9 +50,10 @@ func TestMain(m *testing.M) {
 // mainKeepOff keeps this process, and what it starts, off the user's own setup: every SWARM_, SWARMDEV_
 // and HERDR_ name goes, git reads no config of the user's and finds no key or agent to sign with, and a
 // swarm.sh that would act on the checkout these tests run from is refused (SWARM_FORBID_PROJECT).
-// Three names are set empty, as unset is not off for them. mainGhEnv fills an unset mainWorkflowCacheVar
-// with the project's folder, and an unset ghEnvSharedCache is under the real $HOME (ghEnvShared). An empty
-// HERDR_SOCKET_PATH names no herdr, so no command labels the lead's workspace (leadRename).
+// Four names are set empty, as unset is not off for them. mainGhEnv fills an unset mainWorkflowCacheVar
+// with the project's folder, and an unset ghEnvSharedCache (ghEnvShared) or waitsProjectsEnv
+// (waitsProjectsFile) is under the real $HOME. An empty HERDR_SOCKET_PATH names no herdr, so no command
+// labels the lead's workspace (leadRename).
 func mainKeepOff() error {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
@@ -67,7 +68,7 @@ func mainKeepOff() error {
 	if err != nil {
 		return err
 	}
-	for _, kv := range [][2]string{{mainWorkflowCacheVar, ""}, {ghEnvSharedCache, ""}, {"HERDR_SOCKET_PATH", ""},
+	for _, kv := range [][2]string{{mainWorkflowCacheVar, ""}, {ghEnvSharedCache, ""}, {waitsProjectsEnv, ""}, {"HERDR_SOCKET_PATH", ""},
 		{"SWARM_FORBID_PROJECT", checkout}, {"GIT_CONFIG_GLOBAL", os.DevNull}, {"GIT_CONFIG_NOSYSTEM", "1"},
 		{"GNUPGHOME", "/nonexistent/gnupg"}, {"SSH_AUTH_SOCK", "/nonexistent/agent.sock"}} {
 		if err := os.Setenv(kv[0], kv[1]); err != nil {
@@ -91,10 +92,10 @@ const mainKeepsOffChildVar = "MAIN_KEEPS_OFF_CHILD"
 
 // TestMainKeepsOffThePanesProject runs this test binary again as a builder's pane would: SWARM_PROJECT names
 // a decoy project, herdr is on, each place git reads config from says to sign, and there is a key folder, an
-// agent and two caches to use. If TestMain left the pane's names in place, the child's log-finding with no
-// project of its own would write its row into the decoy; if it named no forbidden checkout, the one from
-// inside this checkout would act on it. Either goes red, as a git that still signs, or a key, agent or cache
-// the child could still reach, does.
+// agent, two caches and a list of projects to use. If TestMain left the pane's names in place, the child's
+// log-finding with no project of its own would write its row into the decoy; if it named no forbidden
+// checkout, the one from inside this checkout would act on it. Either goes red, as a git that still signs, or a key, agent, cache
+// or list the child could still reach, does.
 func TestMainKeepsOffThePanesProject(t *testing.T) {
 	if os.Getenv(mainKeepsOffChildVar) == "1" {
 		mainKeepsOffChild(t)
@@ -109,7 +110,8 @@ func TestMainKeepsOffThePanesProject(t *testing.T) {
 	child.Env = append(os.Environ(), mainKeepsOffChildVar+"=1", "SWARM_PROJECT="+decoy, "HERDR_ENV=1",
 		"HERDR_SOCKET_PATH="+root+"/herdr.sock", "HOME="+root, "GIT_CONFIG_GLOBAL="+config, "GIT_CONFIG_SYSTEM="+config,
 		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=commit.gpgsign", "GIT_CONFIG_VALUE_0=true", "GIT_CONFIG_PARAMETERS='commit.gpgsign'='true'",
-		"GNUPGHOME="+root, "SSH_AUTH_SOCK="+config, mainWorkflowCacheVar+"="+root, ghEnvSharedCache+"="+root)
+		"GNUPGHOME="+root, "SSH_AUTH_SOCK="+config, mainWorkflowCacheVar+"="+root, ghEnvSharedCache+"="+root,
+		waitsProjectsEnv+"="+root+"/projects")
 	out, err := child.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "--- PASS: "+t.Name()+" ") {
 		t.Errorf("the child: %v; want it to pass:\n%s", err, out)
@@ -143,7 +145,7 @@ func mainKeepsOffChild(t *testing.T) {
 			t.Errorf("%s is %q (%v); want a path that is not there", name, path, err)
 		}
 	}
-	for _, name := range []string{mainWorkflowCacheVar, ghEnvSharedCache} {
+	for _, name := range []string{mainWorkflowCacheVar, ghEnvSharedCache, waitsProjectsEnv} {
 		if dir, set := os.LookupEnv(name); !set || dir != "" {
 			t.Errorf("%s is %q (set: %t); want it set and empty, as unset is not off", name, dir, set)
 		}

@@ -108,6 +108,8 @@ Stdout does not change.
 `swarm.sh waits` lists what `swarm.sh status` has under Waiting on you, without the rest of the report.
 A PR's row says `(ready: not checked)`: before you merge one, `swarm.sh ready <PR URL>` says whether it is ready.
 Outside herdr it says that the questions and logins were not checked, since only herdr knows the agents.
+`swarm.sh waits --projects` prints that list for every project you have led on this machine, each under its path.
+It names a project whose folder has gone.
 
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.

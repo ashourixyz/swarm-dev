@@ -200,6 +200,7 @@ Watching:
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh waits`: what waits on the user alone, as `status` lists it, each with its age and link.
+- `swarm.sh waits --projects`: the same for every project on this machine, which `swarm.sh lead` lists in `$HOME/.swarm/projects` ([reference-building.md](docs/reference-building.md#commands)).
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
   It returns too, with a `base-green:` line, when a red base that reviewed PRs waited on takes merges again.
 - `swarm.sh wait-github`: after a command whose last line is `rate limited: ...`, wait in the background until GitHub's GraphQL budget resets, then run that command again; it makes no gh call ([merging](docs/reference-merging.md#merging)).
@@ -279,6 +280,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also writes a file whose new mode is a perm less the umask, as cp does, and runs make -n to say whether a folder's make has a target
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
+                      regular.go's RegularStore is the OwnerStore with two more methods: it reads and appends to a regular file alone, following no last symlink
                       disk.go's DiskUsage gives a folder's size on disk in KB, each inode counted once, as du -sk does
                       move.go's Mover moves a file to a new name only where nothing is, as mv -n does, through a hard link
                       owner.go's OwnerStore is the store with one more method: it says whether this user owns a path, without following a last symlink
@@ -434,6 +436,7 @@ Development rules for anyone, agent or person, working in this repository:
 `cmd/swarm`'s `TestMain` keeps its Go tests off the real project, herdr, git config and signing key (`mainKeepOff`), and `TestMainKeepsOffThePanesProject` holds it.
 It drops every `SWARM_`, `SWARMDEV_` and `HERDR_` name a builder's pane exports.
 It sets `SWARM_WORKFLOW_CACHE` and `SWARM_SHARED_CACHE` empty, so no test reads the workflow-file cache or makes the machine-wide poll cache under the real `$HOME`.
+It sets `SWARM_PROJECTS` empty too, so no test adds a project to the real `$HOME/.swarm/projects`.
 It names the checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh` refuses to act on that project, named directly or through a worktree of it, before it writes.
 A Go test there that counts git calls, or stubs git with one that hangs, sets `SWARM_FORBID_PROJECT` empty for its child, since that check runs git.
 The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls.
