@@ -124,7 +124,7 @@ The stall rule skips those lines, because none is a sign of life.
   Every line adds `version=`, the plugin's version from its `.claude-plugin/plugin.json`.
   A field the guard cannot read is left out, and a failed read or write never changes its verdict.
   Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
-- `outside-check`: `_outside-check` writes one line when it showed the user a notification, target `-` and outcome `ok (<what> <how many>, ...)`, such as `ok (lead-quiet 1, waits 12)`.
+- `outside-check`, target `-`: `_outside-check`, the check of one project that the job runs, writes one line when it showed the user a notification, with outcome `ok (<what> <how many>, ...)`, such as `ok (lead-quiet 1, waits 12)`.
   `lead-gone` is a lead whose session has ended, `lead-quiet` a lead that does nothing, and `waits` the things that newly wait on the user.
   A run that showed none writes no line ([the outside check's reads](reference-lead.md#the-lead)).
 - `outside-check`: `swarm.sh outside-check` writes one line for each run, target `--install` or `--remove`, outcome `ok` or why it stopped ([The outside check](running.md#the-outside-check)).

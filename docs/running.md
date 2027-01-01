@@ -155,9 +155,9 @@ On Linux they go through `notify-send`, which has not been tried on a real deskt
 ### What the outside check sends
 
 When the lead itself stops, no `swarm.sh wait --lead` is left to tell you anything. The outside check covers that case.
-It runs outside any Claude session, every 5 minutes, over one project at a time.
+It runs outside any Claude session, every 5 minutes, and looks at each project by itself.
 It only sends notifications. It starts no session or agent, and never merges, answers or stops anything.
-No command installs it yet, so nothing runs it on its own.
+[The outside check](#the-outside-check) says how it is installed and removed.
 
 It sends these at once:
 
