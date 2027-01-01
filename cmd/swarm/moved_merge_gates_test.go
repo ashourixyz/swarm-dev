@@ -1830,28 +1830,48 @@ func (f *movedMergeGatesFix) kinds() string {
 	return strings.Join(got, "|")
 }
 
-// mergeRows are status's rows on PRs that wait on the user's merge.
+// mergeRows are the rows on PRs that wait on the user's merge, which swarm.sh waits and status print alike and
+// with no gh call, each less the age and the ready: word it must end with. A held PR's age is known, as the
+// merge that held it has just run.
 func (f *movedMergeGatesFix) mergeRows() string {
 	f.t.Helper()
-	f.mu.Lock()
-	n := len(f.log)
-	f.mu.Unlock()
-	_, out := f.run("status")
-	f.mu.Lock()
-	if got := f.log[n:]; len(got) != 0 {
-		f.t.Errorf("status calls gh: %q", got)
-	}
-	f.mu.Unlock()
-	_, rows, _ := strings.Cut(out, "\nWaiting on you\n")
-	rows, _, _ = strings.Cut(rows, "\n\n")
-	var got []string
-	for _, l := range strings.Split(rows, "\n") {
-		if l = strings.TrimSpace(l); strings.HasPrefix(l, "awaiting your merge") {
-			got = append(got, l)
+	rows := func(cmd string) []string {
+		f.mu.Lock()
+		n := len(f.log)
+		f.mu.Unlock()
+		_, out := f.run(cmd)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if got := f.log[n:]; len(got) != 0 {
+			f.t.Errorf("%s calls gh: %q", cmd, got)
 		}
+		_, rows, _ := strings.Cut("\n"+out, "\nWaiting on you\n")
+		rows, _, _ = strings.Cut(rows, "\n\n")
+		var got []string
+		for _, l := range strings.Split(rows, "\n") {
+			if l = strings.TrimSpace(l); strings.HasPrefix(l, "awaiting your merge") {
+				got = append(got, l)
+			}
+		}
+		return got
+	}
+	got := rows("status")
+	if alone := rows("waits"); !slices.Equal(alone, got) {
+		f.t.Errorf("waits lists\n%s\nwant status's rows\n%s", strings.Join(alone, "\n"), strings.Join(got, "\n"))
+	}
+	for i, l := range got {
+		end := movedMergeGatesAge.FindString(l)
+		held := strings.Contains(l, "(protected path)") || strings.Contains(l, "(review required)")
+		if end == "" || held && !strings.HasPrefix(end, ", waiting ") {
+			f.t.Errorf("the row %q does not end with how long it has waited and its ready: word", l)
+		}
+		got[i] = strings.TrimSuffix(l, end)
 	}
 	return strings.Join(got, "\n")
 }
+
+// movedMergeGatesAge ends each of mergeRows' rows.
+var movedMergeGatesAge = regexp.MustCompile(`, (waiting [0-9]+ (min|h|d)|age not known) \(ready: not checked\)$`)
 
 // If merge recorded a hold on no item or at no head, status or wait --lead read it wrong, named it twice for
 // a story and its epic, or kept it past a push or a merge that passes the hold, the user would not be told

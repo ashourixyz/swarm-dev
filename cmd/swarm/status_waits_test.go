@@ -9,9 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
 )
 
@@ -21,7 +24,7 @@ const statusWaitsSession = "33333333-4444-5555-6666-777777777777"
 // statusWaitsAnswered is an entry of work after the login was renewed.
 const statusWaitsAnswered = `{"type":"assistant","timestamp":"2026-10-13T17:00:00.000Z","message":{"content":[]}}` + "\n"
 
-// statusWaitsOf is the rows under Waiting on you in out.
+// statusWaitsOf is the rows under Waiting on you in out, less status's closing line.
 func statusWaitsOf(t *testing.T, out string) string {
 	t.Helper()
 	_, rest, ok := strings.Cut(out, "\nWaiting on you\n")
@@ -29,7 +32,12 @@ func statusWaitsOf(t *testing.T, out string) string {
 	if !ok {
 		t.Fatalf("status printed no Waiting on you section:\n%s", out)
 	}
-	return rows
+	return strings.TrimSuffix(rows, "\n"+statusWaitingEnd)
+}
+
+// statusWaitsLoginAge is a login: row's end: how long ago the fixture's login failed, and the agent's pane.
+func statusWaitsLoginAge() string {
+	return ", waiting " + next.WaitAgeWords(time.Date(2026, 10, 13, 15, 45, 31, 0, time.UTC), clock.Real()) + ", pane w:p1"
 }
 
 // statusWaitsLoginFx is the fixture with agent a1 idle in this project's pane w:p1, its session's log
@@ -66,8 +74,8 @@ func TestStatusWaitsLogin(t *testing.T) {
 			if c.env != "" {
 				t.Setenv(c.env, "1")
 			}
-			if got := statusWaitsOf(t, fx.run(t).out); got != c.want {
-				t.Errorf("Waiting on you is\n%s\nwant\n%s", got, c.want)
+			if got := statusWaitsOf(t, fx.run(t).out); got != c.want+statusWaitsLoginAge() {
+				t.Errorf("Waiting on you is\n%s\nwant\n%s", got, c.want+statusWaitsLoginAge())
 			}
 		})
 	}
@@ -76,7 +84,7 @@ func TestStatusWaitsLogin(t *testing.T) {
 		nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-12-01\tcode\ta1\tclaude\topus\thigh\t"+statusWaitsSession+"\n")
 		got := statusWaitsOf(t, fx.run(t).out)
 		want := "  login: a1, its login expired (the Bedrock token, which only a fresh session renews), exit: tell the user: no login command " +
-			"renews a Bedrock token, and no command starts a fresh session for a builder whose story is not ready"
+			"renews a Bedrock token, and no command starts a fresh session for a builder whose story is not ready" + statusWaitsLoginAge()
 		if got != want {
 			t.Errorf("Waiting on you is\n%s\nwant\n%s", got, want)
 		}
@@ -95,7 +103,7 @@ func TestStatusWaitsLogin(t *testing.T) {
 
 // A login status could not check is a row that says so. If a failed claude read, an answer that is no list,
 // or a herdr list that did not come gave no row, the section would say nothing waits: this goes red.
-// Outside herdr the Agents section says it, so there is no row.
+// Outside herdr one row says it of the questions and the logins both.
 func TestStatusWaitsLoginUnchecked(t *testing.T) {
 	fx, _ := statusWaitsLoginFx(t)
 	for _, c := range []struct{ name, prog, body, want string }{
@@ -113,8 +121,8 @@ func TestStatusWaitsLoginUnchecked(t *testing.T) {
 	}
 	t.Run("outside herdr", func(t *testing.T) {
 		t.Setenv(nextEnvHerdr, "")
-		if got := statusWaitsOf(t, fx.run(t).out); got != "  nothing" {
-			t.Errorf("Waiting on you is\n%s\nwant nothing", got)
+		if got := statusWaitsOf(t, fx.run(t).out); got != waitsOutside {
+			t.Errorf("Waiting on you is\n%s\nwant\n%s", got, waitsOutside)
 		}
 	})
 }
@@ -186,7 +194,8 @@ func (fx statusWaitsRepo) branch(t *testing.T, branch, file, body string, pushed
 
 // row is a branch's row.
 func (fx statusWaitsRepo) row(branch string) string {
-	return "  board PR open: " + branch + ", " + strings.TrimSuffix(fx.url, "/pull/") + "/pulls?q=is:open+head:" + branch
+	return "  board PR open: " + branch + ", " + strings.TrimSuffix(fx.url, "/pull/") + "/pulls?q=is:open+head:" + branch +
+		", waiting 1 min (ready: not checked)"
 }
 
 // wire is a status run over the project with the merge setting given and base_branches fx.base, started, its errors going to errs.
@@ -213,7 +222,7 @@ func (fx statusWaitsRepo) boardRows(t *testing.T, merge string) string {
 	nextArmsWrite(t, fx.root+"/calls.log", "")
 	var errs bytes.Buffer
 	var rows []string
-	for l := range strings.SplitSeq(fx.wire(t, merge, &errs).waiting(), "\n") {
+	for l := range strings.SplitSeq(fx.wire(t, merge, &errs).waiting(`{"result":{"agents":[]}}`), "\n") {
 		if strings.HasPrefix(l, "  board PR") {
 			rows = append(rows, l)
 		}
@@ -255,7 +264,8 @@ func TestStatusWaitsBoardPR(t *testing.T) {
 	if got := fx.boardRows(t, "human"); got != want {
 		t.Errorf("the board PR rows are\n%s\nwant\n%s", got, want)
 	}
-	if got, rows := statusWaitsOf(t, fx.run(t).out), "  plan PR awaiting merge: plan\n"+want; got != rows && !strings.HasSuffix(got, "\n"+rows) {
+	_, link, _ := strings.Cut(strings.TrimSuffix(fx.row("board/plan-plan"), ", waiting 1 min (ready: not checked)"), ", ")
+	if got, rows := statusWaitsOf(t, fx.run(t).out), "  plan PR awaiting merge: plan, waiting 1 min, "+link+" (ready: not checked)\n"+want; got != rows && !strings.HasSuffix(got, "\n"+rows) {
 		t.Errorf("status's Waiting on you is\n%s\nwant it to end\n%s", got, rows)
 	}
 }
@@ -293,7 +303,8 @@ func TestStatusWaitsBoardPRHeld(t *testing.T) {
 		return "2026-12-30T13:02:41Z\tmerge\t" + fx.url + pr + "\tw1:p1\t" + outcome + " ~~ version=0.51.2\n"
 	}
 	hold := line("33", "held: "+fx.url+"33 changes a costs: line in docs/stories/n1.md; the user merges it")
-	row := "  board PR open: " + fx.url + "33"
+	row := "  board PR open: " + fx.url + "33, waiting " +
+		next.WaitAgeWords(time.Date(2026, 12, 30, 13, 2, 41, 0, time.UTC), clock.Real()) + " (ready: not checked)"
 	for _, c := range []struct{ name, events, ends, want string }{
 		{"no merge line", "", "", ""},
 		{"held", hold, "", row},
@@ -344,12 +355,12 @@ func TestStatusWaitsNotNext(t *testing.T) {
 	fx.branch(t, "board/scope-en", "docs/stories/n1.md", statusWaitsStory("en", ""), true)
 	var errs bytes.Buffer
 	s := fx.wire(t, "human", &errs)
-	s.logins = []string{statusWaitsUnchecked + "x"}
+	s.logins = statusWaitsNotRead("x")
 	rows, err := s.w.wait().WaitingOnUser("", false)
 	if got := strings.Join(rows, "\n"); err != nil || strings.Contains(got, "board PR open") || strings.Contains(got, "login:") {
 		t.Errorf("WaitingOnUser gives\n%s\n%v; want neither a board PR nor a login", got, err)
 	}
-	if got := s.waiting(); !strings.Contains(got, fx.row("board/scope-en")) {
+	if got := s.waiting(`{"result":{"agents":[]}}`); !strings.Contains(got, fx.row("board/scope-en")) {
 		t.Errorf("status's waiting rows are\n%s\nwant the board PR's", got)
 	}
 }

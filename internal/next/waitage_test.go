@@ -265,6 +265,7 @@ func TestWaitAgeGitFails(t *testing.T) {
 	}{
 		{"failed", iface.GitResult{Code: 128, Stdout: log + ref, Stderr: "fatal: bad object\n"}, "git exited 128: fatal: bad object"},
 		{"cut", iface.GitResult{Code: -9, Stdout: log + ref, TimedOut: true}, "did not end within 1m0s"},
+		{"no commit yet", iface.GitResult{Code: 128, Stderr: "fatal: your current branch 'main' does not have any commits yet\n"}, ""},
 		{"in no repository", iface.GitResult{Code: 128, Stderr: "fatal: not a git repository (or any parent)\n"}, ""},
 	} {
 		b.repo.fail = &c.git

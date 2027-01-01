@@ -108,10 +108,10 @@ type Deps struct {
 	Upgrade func(agents string) string
 	// Stacked is stacked_lines: one line per stacked build that needs action.
 	Stacked func() string
-	// Waiting is waiting_on_user's rows.
-	Waiting func() string
-	// Questions is question_waits' rows, given the agent list.
-	Questions func(agents string) string
+	// Waiting is what waits on the user, a row a line, given the agent list.
+	Waiting func(agents string) string
+	// WaitingEnd is the line under those rows when there are any, "" for none.
+	WaitingEnd string
 	// Next is next_lines, given the no-agent lines status read (NO_AGENT_NOW), so next's step reads
 	// neither herdr's list nor ps again; "" when status read none.
 	Next func(noAgent string) string
@@ -138,8 +138,8 @@ type reportRun struct {
 //     are none;
 //   - Agents: a line that says why the states are not available when there is no agent list (inside
 //     herdr or outside it) or no pane list; else the rows and the Upgrade block, as given;
-//   - Stacked, only when it has lines; Waiting on you, with the question rows first, the blocked rows
-//     only with --all and counted in one line without it, and `  nothing` when empty; then Next's lines
+//   - Stacked, only when it has lines; Waiting on you, the blocked rows only with --all and counted in
+//     one line without it, with WaitingEnd under them, and `  nothing` when empty; then Next's lines
 //     indented, with the idle: lines and the bottleneck line given the step. Each of the three runs
 //     only while the deadline is ahead (report_due), else its heading reads `<section>: skipped (over
 //     N s)` and the section is named in the skip file;
@@ -172,7 +172,11 @@ func Report(d Deps) error {
 		r.print(reportWaiting + cut + "\n")
 	} else {
 		r.print(reportWaiting + "\n")
-		r.print(r.waiting(agents) + "\n")
+		rows := WaitingRows(r.d.Waiting(agents), r.d.All)
+		if rows != reportNothing {
+			rows = reportJoin(rows, r.d.WaitingEnd)
+		}
+		r.print(rows + "\n")
 	}
 	r.mark(reportTimeWaiting)
 	r.print("\n")
@@ -253,14 +257,11 @@ func (r *reportRun) agentsSection(agents string) {
 	r.print(r.d.Upgrade(agents))
 }
 
-// waiting is the Waiting on you section's rows, the question rows first. Without --all the blocked
-// rows go, counted in one line after the rest.
-func (r *reportRun) waiting(agents string) string {
-	waiting := reportTrim(r.d.Waiting())
-	if q := reportTrim(r.d.Questions(agents)); q != "" {
-		waiting = reportJoin(q, waiting)
-	}
-	if r.d.All != reportAllFlag {
+// WaitingRows is the Waiting on you section's body for rows, as swarm.sh waits prints it too: without
+// --all in all the blocked rows go, counted in one line after the rest, and with no row it says nothing waits.
+func WaitingRows(rows, all string) string {
+	waiting := reportTrim(rows)
+	if all != reportAllFlag {
 		blocked := 0
 		var kept []string
 		for _, l := range strings.Split(waiting, "\n") {
