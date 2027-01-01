@@ -9,7 +9,7 @@
 #   internal  no environment sets it: a variable or constant inside the code.
 # files lists the files that name it, space-separated, with no line numbers.
 # name	kind	files
-SWARM_AGENT	handoff	cmd/swarm/codex_review.go cmd/swarm/guard.go cmd/swarm/lead_cmd.go cmd/swarm/lead_rename.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/agent-state.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/agentenv/names.go internal/codexreview/review.go internal/conductornote/story.go internal/next/conduct.go internal/nextpane/lead_agents.go
+SWARM_AGENT	handoff	cmd/swarm/codex_review.go cmd/swarm/guard.go cmd/swarm/lead_cmd.go cmd/swarm/lead_rename.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/agent-state.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/adapter/desktop/desktop.go internal/agentenv/names.go internal/codexreview/review.go internal/conductornote/story.go internal/next/conduct.go internal/nextpane/lead_agents.go
 SWARM_AGENT_KINDS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
 SWARM_AGENT_NAME_MAX	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	cmd/swarm/clean_env.go internal/framefields/fields.go
@@ -37,7 +37,7 @@ SWARM_FIX_MAIN_LOG_SECONDS	setting	cmd/swarm/fix_main.go cmd/swarm/fix_notes.go 
 SWARM_FLOW_SECTIONS	handoff	internal/flow/flow.go
 SWARM_FORBID_PROJECT	seam	internal/events/events.go internal/frame/build.go internal/frame/testdata/build/frames.txt internal/leadstop/verdict.go
 SWARM_GH_CACHE	setting	cmd/swarm/next.go cmd/swarm/outcomesjoin.go cmd/swarm/release_reads.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/framefields/fields.go internal/ghcache/files.go
-SWARM_GH_CALLER	handoff	cmd/swarm/lead_cmd.go cmd/swarm/lead_rename.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/lead-stop.sh internal/agentenv/names.go internal/agentenv/testdata/restore_env.json internal/nextpane/lead_agents.go
+SWARM_GH_CALLER	handoff	cmd/swarm/lead_cmd.go cmd/swarm/lead_rename.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/lead-stop.sh internal/adapter/desktop/desktop.go internal/agentenv/names.go internal/agentenv/testdata/restore_env.json internal/nextpane/lead_agents.go
 SWARM_GH_ETAG	handoff	cmd/ghshim/shim/shim.go cmd/swarm/gh_env.go
 SWARM_GH_FRESH	handoff	cmd/swarm/next.go cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_LOG	handoff	internal/agentenv/names.go internal/agentenv/testdata/restore_env.json internal/flow/testdata/context.json
@@ -73,6 +73,7 @@ SWARM_META	handoff	cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
 SWARM_NON_FIX_WAIT	seam	cmd/swarm/next.go internal/release/nonfix.go
 SWARM_NOTE_HERDR_WAIT	setting	cmd/swarm/conductor_note.go
 SWARM_NOTE_WAKE_SECS	setting	cmd/swarm/note_wake.go cmd/swarm/tell.go cmd/swarm/tell_check.go
+SWARM_NOTIFY	setting	internal/adapter/desktop/desktop.go
 SWARM_NO_AGENT_STARTS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_ORIGIN_ASK_SECONDS	seam	cmd/swarm/init.go
 SWARM_OWN	handoff	cmd/swarm/panes_env.go

@@ -92,7 +92,7 @@ An entry that needs another command as a process of its own runs `bash <SWARMDEV
 It sets `SWARM_PROJECT` to the frame's project, so the nested `swarm.sh` finds the same project from any cwd.
 It passes on the `SWARM_GH_VIA` that `cmd/swarm/main_gh_env.go` set before the entry ran, so the nested call logs its gh calls under the same via.
 stdin, stdout, stderr and the exit code pass through unchanged.
-`bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
+`bridge.go` is the one file outside the five adapters that may import `os/exec`, and `internal/layers` names it.
 `signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.
 `_board-lock` (`board_lock.go`) takes and lets go of a board lock under its `ignoreStops`.
 `_state-set` (`state.go`) takes an item's lock, writes its state and lets go under it too, and `_state-write` writes under it.

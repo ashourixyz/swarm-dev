@@ -267,7 +267,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
                       wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
 cmd/releaseplan/      prints the steps a push to main needs to release, over internal/release/publish.go; both jobs of release.yml run it
-internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
+internal/iface/       the five interfaces the rules packages take (agent runner, code host, repo, store, desktop),
                       the store's methods for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
                       the store also makes a folder only where none is, as mkdir(2) does
@@ -285,9 +285,11 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       gocache.go's GoCacheStore is the store with three more methods: it finds Go's build cache folder without starting go, lists its entries with their size and last use, and reads the free disk
                       load.go's LoadStore is the store with one more method: it reads the 1-minute load average from the kernel, starting no process
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
+                      desktop.go's Desktop shows a notification on this machine, and says why when it cannot
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
+                      desktop/ shows a notification, with osascript on macOS and notify-send on Linux
 internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
                       plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
@@ -343,7 +345,7 @@ Development rules for anyone, agent or person, working in this repository:
   A new command is a binary entry (its own file under `cmd/swarm/`), with its rules in a rules package under `internal/`.
   New logic in an area a Go package already has goes in that package.
   Bash stays on purpose in the starter and the hooks (`bin/swarm.sh`, `bin/binary.sh`, `bin/gh-shim/gh`, `hooks/*.sh`, `scripts/*.sh`, `scripts/pre-commit`): a fix there lands in place, with a Go test.
-- Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the four adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
+- Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the five adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which runs another command through `bin/swarm.sh`.
   `bridge.go` also starts the binary's own detached form (`_report-read --fill`) in a process group of its own, so a report read cut at `next`'s deadline still lands in the cache.
@@ -397,6 +399,7 @@ Development rules for anyone, agent or person, working in this repository:
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.
   A start of `gh`, `herdr`, `curl` or `claude` needs a context from `context.WithTimeout` or `context.WithDeadline`, made in the function that starts it.
+  So does a start of `osascript` or `notify-send`, which show a desktop notification.
   So does a start of a shell that runs a `-c` script, and of a wrapper such as `env`, `nohup`, `time`, `command`, `exec`, `nice` or `xargs`.
   The program must be a string literal or a module constant, or the deadline check fails the start; a line that ends `// no-timeout: <reason>` passes, and one with no reason fails.
   The pattern of a regexp compile or match, or of a `path.Match`, `filepath.Match` or glob, is string literals, constants and `regexp.QuoteMeta` calls; a variable in one fails the variable-pattern check unless the line ends `// loose-match: ok <reason>`.
@@ -437,6 +440,8 @@ It names the checkout the tests run from (its main checkout, from a worktree) in
 A Go test there that counts git calls, or stubs git with one that hangs, sets `SWARM_FORBID_PROJECT` empty for its child, since that check runs git.
 The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls.
 So each of those entries checks `SWARM_FORBID_PROJECT` itself and writes no line to that project; `TestMovedHooksForbid` in `cmd/swarm/moved_hooks_forbid_test.go` holds it.
+`TestMain` also sets `SWARM_NOTIFY=off` (`desktopOff`), which hides every desktop notification, so no test puts one on the user's screen; `TestDesktopOff` in `cmd/swarm/desktop_off_test.go` holds it.
+A test that builds its child's environment from nothing passes `SWARM_NOTIFY=off` too.
 A test that sets `SWARMDEV_REPORT_BUDGET=off` lets `flow`, `outcomes`, `dataset`, `optimise` and `retro` skip their budget read. No agent gets that variable, and `TestLaunchTextReadBack` in `internal/agentenv/launch_test.go` holds it.
 
 No file in `bin/` or `hooks/` calls python, awk, sed, perl, curl or grep, the programs the Go port removed from what a user runs.
