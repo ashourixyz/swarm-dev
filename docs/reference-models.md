@@ -367,8 +367,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
 - `quiet_hours` (default empty, for none): `HH:MM-HH:MM` in 24 hour time, read in this machine's local time, such as `22:00-07:00`.
   The range may cross midnight.
   The start is inside the quiet hours and the end is not, so `22:00-07:00` is quiet at 22:00 and not at 07:00.
-  So far only `swarm.sh doctor` reads it, and sends no test notification inside them.
-  It is for the notify watch too, which is not in yet.
+  Nothing reads it yet: it is for the notify watch, which is not in yet.
   `swarm.sh config quiet_hours` prints the value in force.
   Any other value, equal ends among them, stops `swarm.sh` with the file and line and the form wanted.
 - `SWARM_FORBID_PROJECT` (not a `swarm.sh config` key, an environment variable of swarm-dev's own tests): a project `swarm.sh` refuses to act on, named directly or through a worktree of it.
