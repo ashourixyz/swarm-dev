@@ -1013,6 +1013,15 @@ reached the builder before their `/goal` failed count as a round, and the line i
 <slug> findings at <time> (<why>), exit: the findings were delivered and count as a round, and only
 their goal failed, so never send them again; then rm <marker> <file>`.
 
+The check also hands on a tell that is stuck.
+An agent with a question open in its pane, or whose session gives no state, is neither idle nor busy, so the check cannot send to it.
+After 30 such looks in a row, about 30 minutes, the check hands every tell that agent has queued to the lead.
+The `<why>` in the `tell undelivered:` line gives the agent's last state and says the tell was never sent.
+Answer the question, or look at the pane, before you send the tell again.
+An idle or busy look starts the count again, so a long turn never reaches the limit.
+The check counts looks, so a newer nudge that replaces a queued one does not put the limit off.
+Each check starts this count from none too.
+
 **Giving up on a builder.** A conductor gives up on a builder when `wait --stall` returns stalled,
 or when it is idle with no PR after wait's nudges. A PR's review rounds are its review agent's and the
 escalation ladder's to limit, never the conductor's. It runs `swarm.sh close <slug> --drop`, which, on a
