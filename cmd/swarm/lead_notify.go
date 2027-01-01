@@ -10,7 +10,7 @@ package main
 //   - The rest are the rows swarm.sh waits prints (waitsBoard), with no age. So a poll with nothing new runs no
 //     git log of the board, no claude, no second herdr list and no gh.
 //   - A PR the user has to merge is checked as swarm.sh waits checks it (waitsReadyAnswers), only when it is about
-//     to be sent.
+//     to be sent. One whose merge Claude Code refused is sent unchecked, as a question is.
 //
 // Each source says whether it was read, and one that was not drops no record: its items may still wait.
 
@@ -48,11 +48,12 @@ const leadNotifySender = "wait --lead"
 // leadNotifyBoardKinds is every kind waitsBoard's items have.
 var leadNotifyBoardKinds = []next.WaitKind{
 	next.WaitReady, next.WaitBlocked, next.WaitLaterStory, next.WaitKept, next.WaitMerge, next.WaitMergeUnread,
-	next.WaitLaterEpic, next.WaitStagedEpic, next.WaitDraftEpic, next.WaitStagePR, next.WaitDraftHLD,
+	next.WaitRefused, next.WaitLaterEpic, next.WaitStagedEpic, next.WaitDraftEpic, next.WaitStagePR, next.WaitDraftHLD,
 	next.WaitPlanPR, next.WaitFinishPR, next.WaitUnplannedHLD,
 }
 
-// leadNotifyChecked is the kinds of a PR the user has to merge. A kept PR is not one: nothing has reviewed it.
+// leadNotifyChecked is the kinds of a PR the user has to merge. A kept PR is not one: nothing has reviewed it. Nor is
+// a refused merge, whose answer is the user's whatever its checks say now.
 var leadNotifyChecked = []next.WaitKind{next.WaitMerge, next.WaitStagePR, next.WaitPlanPR, next.WaitFinishPR, notify.BoardPR}
 
 // notify is a poll's step: everything that waits on the user.

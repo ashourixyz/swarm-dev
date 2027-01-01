@@ -905,6 +905,13 @@ head may be a builder's push, a merge made by hand, or GitHub's own merge of the
 file the PR changed too. When that review sends findings, the builder pulls its branch first, since
 a merge commit on the branch is not in its worktree and its push would be refused.
 
+**A merge Claude Code refused.**
+Claude Code can deny a review agent's `swarm.sh merge` before it runs, and then only you can answer.
+The agent runs nothing in its place.
+It sends its conductor the stop note as for any other refusal, with one more line: `needs-user: merge refused by Claude Code: <the reason it gave>`.
+While the story is in review with a PR, `swarm.sh status` and `swarm.sh waits` list it as `refused merge: <slug> <PR URL>, ...`, and a [notification](running.md#notifications) comes at once.
+No other stop gets that line: a refusal `swarm.sh merge` itself prints is the swarm's to act on, or has a row of its own.
+
 **init's Claude Code checks.** An agent's `swarm.sh merge` runs only when a `permissions.allow`
 rule in Claude Code's settings allows it. Without one, under `merge = agent` or an HLD that grants
 `merge`, Claude Code refuses every `swarm.sh merge` an agent runs. In v0.28.0 that left 8 approved

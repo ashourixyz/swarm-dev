@@ -120,7 +120,7 @@ func waitsReadyKey(r waitsRow) string {
 }
 
 // waitsReadySplit is rows with each row of several PRs made a row for each, which names that PR alone and
-// counts from that PR's own time.
+// counts from that PR's own time, when it has one apart from the row's.
 func waitsReadySplit(rows []waitsRow) []waitsRow {
 	var out []waitsRow
 	for _, r := range rows {
@@ -132,7 +132,10 @@ func waitsReadySplit(rows []waitsRow) []waitsRow {
 		from, to := strings.Index(r.Text, r.URLs[0]), strings.LastIndex(r.Text, last)+len(last)
 		for _, u := range r.URLs {
 			one := r
-			one.Text, one.URLs, one.Since = r.Text[:from]+u+r.Text[to:], []string{u}, r.Sinces[u]
+			one.Text, one.URLs = r.Text[:from]+u+r.Text[to:], []string{u}
+			if at, ok := r.Sinces[u]; ok {
+				one.Since = at
+			}
 			out = append(out, one)
 		}
 	}

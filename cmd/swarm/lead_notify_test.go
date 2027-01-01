@@ -509,3 +509,16 @@ func TestNotifyBoardKinds(t *testing.T) {
 		t.Errorf("leadNotifyBoardKinds is %q, want waititem.go's %q", leadNotifyBoardKinds, want)
 	}
 }
+
+// A refused merge is sent once and at once, with no gh call, and not again when the builder merges the base in and a
+// later review passes at the new head. If it waited until the PR is ready, this goes red.
+func TestNotifyRefusedMerge(t *testing.T) {
+	t.Parallel()
+	f := leadNotifyFix(t)
+	waitsReadyTestStory(f, "s1", 7)
+	f.write("threads.7", waitsReadyTestThreads("", true)) // not ready
+	f.write("proj/.swarm/reviews/s1.stop.md", "review-s1 stopped on x: denied\n"+next.WaitRefusedLine+" its words\n")
+	leadNotifyWant(f, "a refused merge", "refused merge s1 "+waitsReadyTestURL(7), 0)
+	f.write("proj/.swarm/reviews/s1.md", "head: "+strings.Repeat("3", 40)+"\n\n## Findings\n\nnone\n")
+	leadNotifyWant(f, "at another head", "", 0)
+}

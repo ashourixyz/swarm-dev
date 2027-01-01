@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/graph"
+	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
 // The PR and head the review brief's tests review, and the stack note's line for parent p on main.
@@ -159,5 +162,40 @@ func TestReviewRoundLineRule(t *testing.T) {
 	}
 	if out, warn = r.WithFrame(Input{CapRound: 3}).Text(in, []string{"x"}); out != "" || !strings.Contains(warn, `the round is "x"`) {
 		t.Errorf("round-line x: got %q, warn %q; want nothing and a warning", out, warn)
+	}
+}
+
+// The brief tells the agent what to do when Claude Code denies its merge: run nothing in its place, and add a
+// needs-user: line to its stop note, which no other stop gets. If the line were dropped, or its words were not
+// the ones WaitItems reads, the PR would wait on the user unseen: this goes red.
+func TestReviewBriefRefusedMerge(t *testing.T) {
+	in := reviewTestIn(t, "", []string{"prs: " + reviewTestPR})
+	text, _ := ReviewBrief(in)
+	reviewTestOrder(t, "a refused merge", text,
+		"A round with nothing to fix is a pass",
+		"When Claude Code itself denies your merge,", "run nothing in its place.",
+		"with one more line under the first,", "`needs-user: merge refused by Claude Code: <the reason it gave>`\n",
+		"A stop the swarm can act on never gets it:",
+		"With findings to fix, write it to ")
+	if n := strings.Count(text, "needs-user:"); n != 1 {
+		t.Fatalf("the brief names needs-user: %d times, want once", n)
+	}
+	_, line, _ := strings.Cut(text, "`needs-user:")
+	line, _, _ = strings.Cut(line, "`")
+	note := strings.TrimSuffix(in.Findings, ".md") + ".stop.md"
+	if err := os.MkdirAll(filepath.Dir(note), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(note, []byte("review-s1 stopped on x: denied\nneeds-user:"+strings.Replace(line, "<the reason it gave>", "its words", 1)+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := next.WaitDeps{
+		Graph:          graph.Graph{Reader: frontmatter.Reader{Store: in.Frame.Store, Board: in.Frame.Board, ProjectDir: in.Frame.Project}},
+		MergeRows:      func(files []string, _ string, _ bool) ([]string, error) { return make([]string, len(files)), nil },
+		StageWorktrees: func() ([]string, error) { return nil, nil },
+	}
+	items, err := d.WaitItems("", false)
+	if err != nil || len(items) != 1 || items[0].Kind != next.WaitRefused || items[0].Why != "its words" {
+		t.Errorf("from a note with the brief's line WaitItems gives %+v (%v), want one refused merge with its words", items, err)
 	}
 }

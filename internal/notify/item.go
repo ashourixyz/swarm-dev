@@ -38,7 +38,8 @@ const (
 //   - Since is when it began to wait. Only a question's, a login's and a lead's are part of the key. An agent's
 //     login has none.
 //   - Decision and HoldsUp are next.WaitItem's.
-//   - Head is the head a PR's review or its hold names in the board's own records, "" when none does.
+//   - Head is the head a PR's review or its hold names in the board's own records, "" when none does. A refused
+//     merge's is no part of the key.
 //   - Unchecked says the check of a PR could not run. Only Deps.Check sets it.
 type Item struct {
 	Kind      next.WaitKind
@@ -71,6 +72,7 @@ var classes = map[next.WaitKind]class{
 	LeadQuiet: urgent,
 
 	next.WaitMerge:    urgent,
+	next.WaitRefused:  urgent,
 	next.WaitStagePR:  urgent,
 	next.WaitPlanPR:   urgent,
 	next.WaitFinishPR: urgent,
@@ -114,8 +116,12 @@ const keySep = "\t"
 
 // key is what makes it one wait: its kind, slug and link, then a PR's head or when a question, a login's
 // refusal or a lead's stop began. It never holds a row's text, which changes each minute.
+// A refused merge has no head in it, as a new head leaves it waiting on the same yes.
 func (it Item) key() string {
 	mark := it.Head
+	if it.Kind == next.WaitRefused {
+		mark = ""
+	}
 	if (it.Kind == Question || it.Kind == Login || it.ofLead()) && !it.Since.IsZero() {
 		mark = it.Since.UTC().Format(time.RFC3339Nano)
 	}
