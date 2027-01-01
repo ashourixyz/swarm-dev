@@ -1018,6 +1018,9 @@ A review agent's stop note, or a `stopped:` line's why, that quotes one of these
 A lead story's PR has no builder and no review agent, and none may start on it: where a step below sends the builder, pull the PR's branch, fix it and push yourself.
 Where a step starts a review agent, read the new head's diff yourself, then run `swarm.sh review <slug> <PR URL>` again and the merge once its checks are green.
 
+- A last line `rate limited: GitHub's GraphQL budget resets at <time>; ...`, whatever the lines above it say, a `held:` included: GitHub's limit stopped the run.
+  Run `swarm.sh wait-github` in the background, and once it exits run the same merge once more, from the start.
+  After a fourth such line for one PR, tell the user, quoting the line.
 - `base merged: <PR URL> is now <new> ...`: GitHub merged the base in.
   The new head needs no review, since its only new content is the base's.
   Leave merge running until it exits.

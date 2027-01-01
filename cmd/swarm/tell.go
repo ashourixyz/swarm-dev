@@ -345,7 +345,8 @@ func (w *tellWire) waitArgs() []string {
 // enqueue is tell_queue: its queued: or replaced: line is an outcome, its die the tell's.
 func (w *tellWire) enqueue(q tell.Queued) tell.Result {
 	line, err := tellqueue.Queue(w.queueDeps(), tellqueue.QueueTell{Slug: q.Slug, Name: q.Name, Kind: q.Kind, File: q.File,
-		PaneFrom: q.PaneFrom, Born: strconv.FormatInt(q.Born, 10), Queued: q.QPane != ""})
+		PaneFrom: q.PaneFrom, Born: strconv.FormatInt(q.Born, 10), Queued: q.QPane != "",
+		State: q.Why.State, Until: q.Why.Until})
 	if err != nil {
 		return tell.Result{Die: err.Error()}
 	}

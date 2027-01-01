@@ -201,6 +201,7 @@ Watching:
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
   It returns too, with a `base-green:` line, when a red base that reviewed PRs waited on takes merges again.
+- `swarm.sh wait-github`: after a command whose last line is `rate limited: ...`, wait in the background until GitHub's GraphQL budget resets, then run that command again; it makes no gh call ([merging](docs/reference-merging.md#merging)).
 - `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on that sha; exit 0 green, 1 red, 2 on an error or a conflict. Every CI wait goes through it.
 - `swarm.sh fail-lines <body-file>`: from a builder's worktree, before `gh pr create` and each push that adds a test, a line for each new test whose FAIL line the body file lacks; exit 1 when it prints one.
 - `herdr agent read <name> --source recent-unwrapped`: what an agent is doing.
@@ -236,6 +237,7 @@ If you see this, do that. Each entry is as the code stands at the base of this P
 - **"Not logged in · run /login" on an agent, on Bedrock or Foundry:** close the pane and start a fresh session. `/login` does nothing there, and a resume keeps the dead token. The `bedrock-login-exit` story changes `wait --lead`'s exit line to say so.
 - **`swarm.sh review` refuses with "also has https://github.com/<old-owner>/<repo>/pull/<n>" after a repo move:** pass both URLs to `swarm.sh review <slug>`.
 - **"API rate limit exceeded" (HTTP 403):** wait for the reset time `gh api rate_limit` names. If REST is spent, use the GraphQL budget for a PR create. The `gh-limit-backoff` and `gh-graphql-polls` stories slow and move the polls.
+- **A `merge`, `review`, `_pr-ready` or `_review-threads` run ends with "rate limited: GitHub's GraphQL budget resets at <time>":** run `swarm.sh wait-github` in the background, then the same command again.
 - **"Your computer went to sleep mid-response":** resume the agent with `swarm.sh tell <agent> resume <file>`. The `sleep-resume` story makes `wait --lead` do it.
 - **`swarm.sh merge` refuses with "the read failed on the network after 3 tries":** run `swarm.sh merge <url>` again. Merge already retried the read 3 times and never calls the head red on a network failure.
 - **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`):** do nothing when `swarm.sh merge` prints `resolved:`, as it kept both sides itself, with or without a merge queue. After `not resolved:`, pull, merge origin/main into the branch, keep both sides of the list, push.

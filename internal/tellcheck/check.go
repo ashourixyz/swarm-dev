@@ -20,6 +20,13 @@ const checkSwarm = "swarm: "
 // checkNoList is the why for tells handed on after ListTries looks with no agent list.
 var checkNoList = "herdr gave its check no agent list for " + strconv.Itoa(tells.ListTries) + " looks in a row, so it was never sent"
 
+// checkStuck is the why for tells handed on after StuckTries looks that found name neither idle nor busy,
+// the last in state.
+func checkStuck(name, state string) string {
+	return "its check found " + name + " neither idle nor busy for " + strconv.Itoa(tells.StuckTries) +
+		" looks in a row (last state: " + state + "), so it was never sent; clear that first, see herdr agent read " + name
+}
+
 // The texts a claimed delivery's last `swarm: ` line may hold: busy puts the tell back, done ends it.
 var (
 	checkBusy = []string{
@@ -86,9 +93,11 @@ type Deps struct {
 	Tell func(slug, kind string, body []byte, queued string) (Child, error)
 }
 
-// Check is tell_queue_check <name> <token>: every Wake, while Look holds, one Pass. On the way out it
-// removes <name>.later while that still holds tok.
+// Check is tell_queue_check <name> <token>: every Wake, while Look holds, one Pass. It starts with no
+// stuck looks counted, whatever a check before it left. On the way out it removes <name>.later while that
+// still holds tok.
 func (d Deps) Check(name, tok string) {
+	_ = d.Store.Remove(d.stuck(name))
 	defer func() {
 		if d.laterTok(name) == tok {
 			_ = d.Store.Remove(d.later(name))
@@ -144,7 +153,11 @@ func (d Deps) Stamp(name, tok string) {
 // way (.sending.*) is put back first. A look with no agent list counts on <name>.listfail, and the
 // ListTries-th in a row hands every tell to the lead; a list clears the count. A tell for a pane that no
 // longer holds name, or every tell once its session is gone, is dropped with its why. Idle, or waiting
-// or blocked over a clear pane, sends the oldest; any other state waits for the next look.
+// or blocked over a clear pane, sends the oldest; any other state waits for the next look. A look that
+// finds name neither idle nor busy and sends nothing counts on <name>.stuck, and the StuckTries-th in a
+// row hands every tell to the lead (handStuck). Any other look clears that count, but one with no agent
+// list, which says nothing of name's state, leaves it. It counts looks and not a tell's age, which a
+// newer tell of its kind starts again.
 func (d Deps) Pass(name, tok string) {
 	for _, f := range d.sendings(name) {
 		d.Requeue(name, f[:strings.LastIndex(f, ".sending.")], f)
@@ -156,6 +169,7 @@ func (d Deps) Pass(name, tok string) {
 		}
 		_ = d.Store.Remove(d.listFail(name))
 		d.Handoff(name, checkNoList, false)
+		_ = d.Store.Remove(d.stuck(name))
 		return
 	}
 	_ = d.Store.Remove(d.listFail(name))
@@ -167,10 +181,29 @@ func (d Deps) Pass(name, tok string) {
 	switch {
 	case state == "idle" || state == "herdr:idle" || state == "herdr:done":
 		d.Send(name, pane, tok)
+	case pane == "" || state == "gone" || state == "busy" || state == "herdr:working":
 	case strings.HasPrefix(state, "waiting") || state == "herdr:blocked":
-		if code, _ := d.PaneClear(pane); code == 0 {
-			d.Send(name, pane, tok)
+		if code, _ := d.PaneClear(pane); code != 0 || !d.Send(name, pane, tok) {
+			d.handStuck(name, state)
+			return
 		}
+	default:
+		d.handStuck(name, state)
+		return
+	}
+	_ = d.Store.Remove(d.stuck(name))
+}
+
+// handStuck counts one look that found name in state, neither idle nor busy, and sent nothing. From the
+// StuckTries-th in a row it hands every tell to the lead and clears the count, which stays while a tell is
+// still queued (the queue's lock was held), so the next look tries again.
+func (d Deps) handStuck(name, state string) {
+	if d.Count(d.stuck(name)) < tells.StuckTries {
+		return
+	}
+	d.Handoff(name, checkStuck(name, state), false)
+	if len(d.Queued(name)) == 0 {
+		_ = d.Store.Remove(d.stuck(name))
 	}
 }
 
@@ -191,16 +224,17 @@ func (d Deps) dropMoved(name, pane, state string) {
 
 // Send is tell_queue_send: take name's oldest queued tell for pane on its way (.sending.<token>), run
 // its tell with SWARM_TELL_QUEUED `<pane> <from> <token>`, stamping the check (tok) live every Wake
-// while it runs, then act on what is left (checkAfter).
-func (d Deps) Send(name, pane, tok string) {
+// while it runs, then act on what is left (after). It says whether that tell left the queue: sent,
+// replaced or handed on, and not put back.
+func (d Deps) Send(name, pane, tok string) bool {
 	queued := d.Queued(name)
 	if len(queued) == 0 {
-		return
+		return false
 	}
 	f, own := queued[0], d.Token()
 	top, body, ok := d.Take(name, f, pane, own)
 	if !ok {
-		return
+		return false
 	}
 	words := strings.Fields(top)
 	slug, from := checkWord(words, 0), checkWord(words, 2)
@@ -217,9 +251,11 @@ func (d Deps) Send(name, pane, tok string) {
 	}
 	rc, out := child.Wait()
 	sent := checkSent{name: name, entry: f, token: own, top: top, slug: slug, body: body, rc: rc, out: out}
-	if !d.after(sent) {
-		_ = d.Store.Remove(f + ".tries")
+	if d.after(sent) {
+		return false
 	}
+	_ = d.Store.Remove(f + ".tries")
+	return true
 }
 
 // checkSent is one delivery Send ran: the entry, its token, the tell's line and text, and the child's
@@ -359,3 +395,4 @@ func (d Deps) exists(path string) bool {
 func (d Deps) base(name string) string     { return d.Path + "/" + name }
 func (d Deps) later(name string) string    { return d.base(name) + ".later" }
 func (d Deps) listFail(name string) string { return d.base(name) + ".listfail" }
+func (d Deps) stuck(name string) string    { return d.base(name) + ".stuck" }

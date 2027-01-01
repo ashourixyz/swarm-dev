@@ -6,17 +6,22 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/tellqueue"
 	"github.com/redscaresu/swarm-dev/internal/tells"
 )
 
 // tellList is herdr's agent list with b1 in this project's pane w:1 and x1 in another project's w:9.
 const tellList = `{"result":{"agents":[{"name":"b1","pane_id":"w:1","agent_status":"idle"},` +
 	`{"name":"x1","pane_id":"w:9","agent_status":"working"},{"name":"conduct-e","pane_id":"w:2","agent_status":"idle"}]}}`
+
+// tellText is the file a test's tell sends.
+const tellText = "\n  \n- fix the test\nmore\n"
 
 // tellFake is a project in a temp dir and a record of what the tell ran through its Deps.
 type tellFake struct {
@@ -49,7 +54,7 @@ func tellSetup(t *testing.T) *tellFake {
 	}
 	tellMust(t, os.WriteFile(filepath.Join(f.root, "state", "b1"), []byte("w:1 b1\nw:2 conduct-e\n"), 0o644))
 	f.file = filepath.Join(f.root, "f.md")
-	tellMust(t, os.WriteFile(f.file, []byte("\n  \n- fix the test\nmore\n"), 0o644))
+	tellMust(t, os.WriteFile(f.file, []byte(tellText), 0o644))
 	return f
 }
 
@@ -101,33 +106,33 @@ func (f *tellFake) tell(slug, kind string) Result {
 	return Tell(f.deps(), Request{Slug: slug, Kind: kind, File: f.file})
 }
 
-// Each state tell_state can read, and how tell_agent ended on it in cmd/swarm's TestMovedTellByStateAndPane
-// and TestMovedTellQueuedTellEnds: sent, queued, or refused with its state= field and die text. A refusal that lost
-// its state= field, or a state read as another, goes red here.
+// Each state tell_state can read, and how a tell ends on it: sent, queued with why, or refused with its
+// state= field and die text. A refusal that lost its state= field, a state read as another, or a waiting
+// agent's or a no-state one's tell refused goes red here.
 func TestTellByState(t *testing.T) {
-	look := " (herdr agent read b1) before telling it"
+	const answer = "; answer it (herdr agent read b1), and the tell is delivered when its turn ends"
+	const look = "; look at it (herdr agent read b1); delivered once it reads idle"
 	for _, c := range []struct {
 		state, die, field string
 		clear             int
 		sent, queued      bool
+		why               QueuedWhy
 	}{
 		{state: "idle", sent: true},
 		{state: "herdr:idle", sent: true},
 		{state: "herdr:done", sent: true},
 		{state: "busy", queued: true},
 		{state: "herdr:working", queued: true},
-		{state: "waiting: dialog open", clear: 1, field: "state=waiting:dialog open",
-			die: "b1 is waiting on dialog open, and its pane shows a prompt; answer it (herdr agent read b1), then tell it"},
-		{state: "waiting", clear: 1, field: "state=waiting:a prompt",
-			die: "b1 is waiting on a prompt, and its pane shows a prompt; answer it (herdr agent read b1), then tell it"},
-		{state: "herdr:blocked", clear: 1, field: "state=herdr:blocked",
-			die: "b1 is waiting on a prompt, and its pane shows a prompt; answer it (herdr agent read b1), then tell it"},
+		{state: "waiting: dialog open", clear: 1, queued: true,
+			why: QueuedWhy{"waiting on dialog open", "its pane shows a prompt" + answer}},
+		{state: "waiting", clear: 1, queued: true, why: QueuedWhy{"waiting on a prompt", "its pane shows a prompt" + answer}},
+		{state: "herdr:blocked", clear: 1, queued: true, why: QueuedWhy{"waiting on a prompt", "its pane shows a prompt" + answer}},
 		{state: "herdr:blocked", sent: true},
 		{state: "waiting: x", sent: true},
 		{state: "gone", field: "state=gone", die: "could not reach b1: its Claude session has ended (gone); this refusal is final, " +
 			"so do not tell it again: its pane w:1 is still open: read it (herdr agent read b1) and close it; after that, " + goneWhereOther},
-		{state: "unknown", field: "state=unknown", die: "b1: Claude Code gives no state for its session (unknown); look at it" + look},
-		{state: "herdr:unknown", field: "state=herdr:unknown", die: "b1: herdr gives no state for it (unknown); look at it" + look},
+		{state: "unknown", queued: true, why: QueuedWhy{"no state", "Claude Code gives no state for its session (unknown)" + look}},
+		{state: "herdr:unknown", queued: true, why: QueuedWhy{"no state", "herdr gives no state for it (unknown)" + look}},
 		{state: "herdr:half asleep", field: "state=herdr:half asleep", die: "could not reach b1 (status 'half asleep'): is its pane still open?"},
 	} {
 		f := tellSetup(t)
@@ -140,9 +145,132 @@ func TestTellByState(t *testing.T) {
 		}
 		tellEq(t, c.sent, len(f.sent) == 1, name+": sent")
 		tellEq(t, c.queued, len(f.queued) == 1, name+": queued")
+		if len(f.queued) == 1 {
+			tellEq(t, c.why, f.queued[0].Why, name+": why it is queued")
+		}
 		if c.sent {
 			tellEq(t, "told b1", got.Line, name)
 		}
+	}
+}
+
+// tellHeldStates are the states that queue a tell though the agent is not busy, each over a pane that is not
+// clear, and the words its line has for it.
+var tellHeldStates = []struct{ state, says string }{
+	{"waiting: a question", "(waiting on a question)"},
+	{"herdr:blocked", "(waiting on a prompt)"},
+	{"unknown", "(no state)"},
+	{"herdr:unknown", "(no state)"},
+}
+
+// realQueue is f's Deps over the real queue in its .swarm/tells, whose check is never started.
+func (f *tellFake) realQueue() Deps {
+	d := f.deps()
+	q := tells.Dir{Store: store.Files{}, Now: time.Now, Sleep: time.Sleep, Path: d.Queue.Path}
+	qd := tellqueue.Deps{
+		Store: store.Files{}, Dir: q.Path,
+		Entry: q.Entry, Sending: q.Sending, Claimed: q.Claimed, Direct: q.Direct, Sent: q.Sent, Tries: q.Tries,
+		ListFail: q.ListFail, Later: q.Later, Lock: q.Lock, Unlock: q.Unlock, CheckLive: q.CheckLive,
+		Pid: d.Pid, Random: func() int { return 1 }, Now: time.Now,
+		Start: func(string, string) (int, error) { return 0, errors.New("no check in this test") },
+	}
+	d.Enqueue = func(t Queued) Result {
+		f.queued = append(f.queued, t)
+		line, err := tellqueue.Queue(qd, tellqueue.QueueTell{Slug: t.Slug, Name: t.Name, Kind: t.Kind, File: t.File, PaneFrom: t.PaneFrom,
+			Born: strconv.FormatInt(t.Born, 10), Queued: t.QPane != "", State: t.Why.State, Until: t.Why.Until})
+		if err != nil {
+			return die(err.Error())
+		}
+		return outcome(line)
+	}
+	d.Unqueue = func(name, kind string, born int64) int {
+		return int(tellqueue.Unqueue(qd, name, kind, strconv.FormatInt(born, 10)))
+	}
+	d.Claim = func(name, kind, token string) int { return int(tellqueue.Claim(qd, name, kind, token)) }
+	return d
+}
+
+// kept is each tell's text in the queue's folder, by file name. Marks with no text are left out.
+func (f *tellFake) kept(t *testing.T) map[string]string {
+	t.Helper()
+	dir := filepath.Join(f.root, ".swarm/tells")
+	entries, err := os.ReadDir(dir)
+	tellMust(t, err)
+	got := map[string]string{}
+	for _, e := range entries {
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue // a lock's folder
+		}
+		if _, text, _ := strings.Cut(string(data), "\n"); text != "" {
+			got[e.Name()] = text
+		}
+	}
+	return got
+}
+
+// A tell of each kind to an agent in each held state leaves one queued entry with the whole text, and a line
+// that names the state; nothing is sent. If either refusal comes back, this goes red.
+func TestTellHeldStatesQueue(t *testing.T) {
+	for _, s := range tellHeldStates {
+		for _, kind := range []string{KindFindings, KindNudge, KindResume} {
+			f := tellSetup(t)
+			f.state, f.clear = s.state, 1
+			name := s.state + "/" + kind
+			got := Tell(f.realQueue(), Request{Slug: "b1", Kind: kind, File: f.file})
+			tellEq(t, "", got.Die, name)
+			tellEq(t, true, got.Outcome && strings.HasPrefix(got.Line, "queued: b1 "+s.says+"; ") &&
+				strings.HasSuffix(got.Line, ", so do not tell it again"), name+": "+got.Line)
+			tellEq(t, map[string]string{"b1." + kind: tellText}, f.kept(t), name)
+			tellEq(t, 0, len(f.sent), name)
+		}
+	}
+}
+
+// The 109 nudges refused on 2026-12-31, 34 to an agent waiting on a question and 75 to one with no state,
+// leave one queued entry that holds the last one's text. If either state is refused, this goes red.
+func TestTellReplayLeavesTheLastNudge(t *testing.T) {
+	const all, waits = 109, 34
+	f := tellSetup(t)
+	f.clear = 1
+	d := f.realQueue()
+	d.Now = func() int64 { f.born++; return f.born }
+	waiting, last := 0, ""
+	for i := range all {
+		f.state = "unknown"
+		if (i+1)*waits/all > i*waits/all { // spreads the waiting ones evenly among the rest
+			f.state = "waiting: a question"
+			waiting++
+		}
+		last = "nudge " + strconv.Itoa(i+1) + ": look at the red check\n"
+		tellMust(t, os.WriteFile(f.file, []byte(last), 0o644))
+		if got := Tell(d, Request{Slug: "b1", Kind: KindNudge, File: f.file}); !strings.HasPrefix(got.Line, "queued: b1 (") {
+			t.Errorf("nudge %d, state %q: got %+v, want it queued", i+1, f.state, got)
+		}
+	}
+	tellEq(t, waits, waiting, "the nudges to a waiting agent")
+	tellEq(t, map[string]string{"b1.nudge": last}, f.kept(t))
+	tellEq(t, 0, len(f.sent))
+}
+
+// A queued tell's delivery that meets a held state sends nothing and leaves its entry on its way byte for
+// byte, exit 0, which the check puts back in the queue. If it claims, sends or rewrites it, this goes red.
+func TestTellQueuedMeetsAHeldState(t *testing.T) {
+	for _, s := range tellHeldStates {
+		f := tellSetup(t)
+		f.state, f.clear = s.state, 1
+		sending := filepath.Join(f.root, ".swarm/tells/b1.findings.sending.tok")
+		entry := "b1 w:1 review 5\n" + tellText
+		tellMust(t, os.WriteFile(sending, []byte(entry), 0o644))
+		got := Tell(f.realQueue(), Request{Slug: "b1", Kind: KindFindings, File: f.file, Queued: "w:1 review tok"})
+		tellEq(t, true, got.Die == "" && strings.HasPrefix(got.Line, "queued: b1 "+s.says+"; "), s.state, got)
+		tellEq(t, map[string]string{"b1.findings.sending.tok": tellText}, f.kept(t), s.state)
+		data, err := os.ReadFile(sending)
+		tellMust(t, err)
+		tellEq(t, entry, string(data), s.state)
+		tellMustLen(t, 1, len(f.queued), s.state)
+		tellEq(t, "w:1 review", f.queued[0].PaneFrom, s.state+": the pane and sender are kept")
+		tellEq(t, 0, len(f.sent), s.state)
 	}
 }
 
@@ -218,6 +346,12 @@ func TestTellQueuedToMovedPane(t *testing.T) {
 	got := Tell(f.deps(), Request{Slug: "b1", Kind: KindFindings, File: f.file, Queued: "w:5 conductor tok"})
 	tellEq(t, die("b1: its queued findings tell was for pane w:5, and b1 is in w:1 now; it is not sent to another pane"), got)
 	tellEq(t, 0, len(f.sent))
+	for _, h := range tellHeldStates {
+		g := tellSetup(t)
+		g.state, g.clear = h.state, 1
+		tellEq(t, got, Tell(g.deps(), Request{Slug: "b1", Kind: KindFindings, File: g.file, Queued: "w:5 conductor tok"}), h.state)
+		tellEq(t, 0, len(g.sent)+len(g.queued), h.state+": sent or queued for the new pane")
+	}
 	got = Tell(f.deps(), Request{Slug: "b1", Kind: KindFindings, File: f.file, Queued: "w:1 review tok"})
 	tellEq(t, "told b1", got.Line)
 	tellMustLen(t, 1, len(f.sent))
@@ -375,6 +509,105 @@ func TestTellGoal(t *testing.T) {
 	d.Deliver = func(Delivery) Result { order = append(order, "deliver"); return die("not sent") }
 	tellEq(t, die("not sent"), Tell(d, Request{Slug: "b1", Kind: KindFindings, File: f.file}))
 	tellEq(t, false, slices.Contains(order, "goal 1.5 conductor 2"))
+}
+
+// Each refusal before a tell is queued or sent leaves its text with the sender, for every kind: the tell dies
+// saying why, and the queue holds none of it. If a branch sends, queues or refuses without a why, a row goes
+// red. A Deliver that dies and a queue that cannot take the tell have tables of their own, below.
+func TestTellRefusalsLeaveTheTextWithTheSender(t *testing.T) {
+	for _, c := range []struct {
+		name, slug, why string
+		kinds           []string
+		set             func(f *tellFake, d *Deps)
+	}{
+		{name: "no agent list", why: "herdr could not list its agents; tell it again", set: func(f *tellFake, _ *Deps) { f.list = "" }},
+		{name: "another project's agent", slug: "x1", why: "is not one this project started"},
+		{name: "no agent of the name", slug: "b9", why: "no agent this project started holds the name; this refusal is final"},
+		{name: "its session ended", why: "its Claude session has ended (gone); this refusal is final", set: func(f *tellFake, _ *Deps) { f.state = "gone" }},
+		{name: "a state tell does not know", why: "(status 'half asleep')", set: func(f *tellFake, _ *Deps) { f.state = "herdr:half asleep" }},
+		{name: "the queue's lock", why: "could not be taken, so a ", set: func(_ *tellFake, d *Deps) {
+			d.Unqueue = func(string, string, int64) int { return CodeLock }
+		}},
+		{name: "a findings gate", why: "stepped up", kinds: []string{KindFindings}, set: func(_ *tellFake, d *Deps) {
+			stop := die("tell: b1 was not told: stepped up")
+			d.Gates = func(string, string, string) (string, *Result) { return "", &stop }
+		}},
+	} {
+		kinds := c.kinds
+		if kinds == nil {
+			kinds = []string{KindFindings, KindNudge, KindResume}
+		}
+		for _, kind := range kinds {
+			f := tellSetup(t)
+			d := f.realQueue()
+			if c.set != nil {
+				c.set(f, &d)
+			}
+			slug := c.slug
+			if slug == "" {
+				slug = "b1"
+			}
+			name := c.name + "/" + kind
+			got := Tell(d, Request{Slug: slug, Kind: kind, File: f.file})
+			tellEq(t, true, strings.Contains(got.Die, c.why), name+": "+got.Die)
+			f.withSender(t, name)
+			tellEq(t, 0, len(f.sent), name)
+		}
+	}
+}
+
+// A delivery that dies says so for every kind, and the text is still somewhere: with the sender of a tell
+// sent at once, and in the claimed entry of a queued one, which its check hands to the lead. If a dead
+// delivery reads as told, or drops the claimed entry, a row goes red.
+func TestTellDeliverDies(t *testing.T) {
+	for _, kind := range []string{KindFindings, KindNudge, KindResume} {
+		for _, queued := range []string{"", "w:1 conductor tok"} {
+			f := tellSetup(t)
+			d := f.realQueue()
+			d.Deliver = func(Delivery) Result { return die("b1: herdr did not send it the brief") }
+			name := kind + "/queued " + queued
+			if queued != "" {
+				tellMust(t, os.WriteFile(filepath.Join(d.Queue.Path, "b1."+kind+".sending.tok"), []byte("b1 w:1 conductor 5\n"+tellText), 0o644))
+			}
+			tellEq(t, die("b1: herdr did not send it the brief"), Tell(d, Request{Slug: "b1", Kind: kind, File: f.file, Queued: queued}), name)
+			if queued == "" {
+				f.withSender(t, name)
+			} else {
+				tellEq(t, map[string]string{"b1." + kind + ".claimed.tok": tellText}, f.kept(t), name)
+			}
+		}
+	}
+}
+
+// A queue that cannot take the tell says so, naming the agent's state, in each state that queues and for
+// every kind, and the text stays with the sender. If the error is dropped, this goes red.
+func TestTellQueueErrorLeavesTheTextWithTheSender(t *testing.T) {
+	states := append([]struct{ state, says string }{{"busy", "is busy, and"}}, tellHeldStates...)
+	for _, s := range states {
+		for _, kind := range []string{KindFindings, KindNudge, KindResume} {
+			f := tellSetup(t)
+			f.state, f.clear = s.state, 1
+			d := f.realQueue()
+			entry := filepath.Join(d.Queue.Path, "b1."+kind)
+			tellMust(t, os.MkdirAll(filepath.Join(entry, "in the way"), 0o755)) // the entry cannot be renamed over it
+			says := s.says
+			if s.state != "busy" {
+				says += ":"
+			}
+			name := s.state + "/" + kind
+			tellEq(t, die("tell: b1 "+says+" its tell could not be queued as "+entry), Tell(d, Request{Slug: "b1", Kind: kind, File: f.file}), name)
+			f.withSender(t, name)
+		}
+	}
+}
+
+// withSender fails the test unless the file told is whole and the queue holds no text.
+func (f *tellFake) withSender(t *testing.T, name string) {
+	t.Helper()
+	data, err := os.ReadFile(f.file)
+	tellMust(t, err)
+	tellEq(t, tellText, string(data), name+": the sender's file")
+	tellEq(t, map[string]string{}, f.kept(t), name+": the queue")
 }
 
 // A note goes to a live conductor through Note, or is refused as gone.

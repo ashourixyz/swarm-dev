@@ -711,7 +711,7 @@ started, with no `<task-notification>` carrying a `<status>` for it since) that 
 3 times `stall_minutes` ago. An older task, a background test run included, no longer counts, because a
 task can hang for good: on #891 a review agent's background shell waited 17.5 hours on a read that
 never ended, and nothing reported a stall. A background command that is only swarm.sh's own waits
-(`wait`, `watch`, `wait-pr` or `merge`, each of which ends on its own, with `swarm.sh tell` and shell
+(`wait`, `watch`, `wait-pr`, `wait-github` or `merge`, each of which ends on its own, with `swarm.sh tell` and shell
 glue such as `unset`, `cd` and `echo` beside them) still counts at any age, so a conductor on a long
 `watch` is not stuck. One that runs anything else as well is held to the bound. A background shell whose
 process has ended does not count as life at any age, even with no `<task-notification>` for its end:
@@ -868,6 +868,7 @@ The list asks for the most recently updated PRs first, so a PR that opens or reo
 A head that moved since is read fresh, as its reads are kept by head.
 The open, mergeable PR list that `next` reads first is never shared with a watch, for the same reason.
 `next` keeps that list, and each repo's origin, in its own report cache for 90 seconds (§ Commands, `swarm.sh next`), so a PR that conflicts with its base can keep its `queued:` line for up to 90 seconds.
+By REST the list has no `mergeable`, so `next` keeps the list alone and reads `mergeable` afresh for each PR it is about to name, and a new conflict drops the line at once.
 A codex
 agent, or one with no session recorded, counts as waiting when herdr says it is blocked. Each agent's
 wait is reported once, and again only after a poll finds that agent no longer waiting; a poll that
@@ -909,8 +910,8 @@ a step-up and toward a top-rung hold.
 `tell` sends only to an idle agent. After the user clears a dialog, Claude Code can still list the
 agent as waiting, and herdr as blocked. For such an agent, `tell` reads the pane once. It sends the
 tell only when the pane shows an empty input box with no command running and no prompt, dialog,
-manual mode, login or API error over it. Otherwise it refuses as before, so its keys never answer a
-permission prompt. The refusal names what the pane shows instead, or says it could not be read.
+manual mode, login or API error over it. Otherwise it queues the tell, as below, so its keys never
+answer a permission prompt. The line names what the pane shows instead, or says it could not be read.
 herdr refuses any prompt to an agent it reads as blocked, before sending a key, and clearing a dialog
 fires no hook that would change that. So when herdr refuses a tell that way, `tell` reads the pane
 again. If it is clear, `tell` reports a Claude agent idle to herdr with its session and resume
@@ -950,6 +951,16 @@ builder at its prompt with a test running in the background is told.
 So is an agent whose turn is over while each background task it has running is a `swarm.sh` wait or was started `stall_minutes` or more ago: on 2026-12-17 two tells waited on hung background shells until the lead typed them in.
 Close, tidy and status still count such a task as work at any age, since a close would kill it.
 A resume to an agent whose pane shows its turn ended on a network error goes at once while the network answers, whatever herdr lists: after the 2026-12-08 outage, two resumes to such agents were queued as busy.
+
+A tell to an agent that waits on a question, or whose session gives no state, is queued the same way, and exits 0.
+Until 2026-12-31 `tell` refused these and kept the text nowhere: on that day 109 nudges were refused, 34 of them to an agent waiting on a question and 75 to one with no state.
+The line says what holds the tell:
+
+- `queued: <agent> (waiting on <what>); its pane <shows what, or could not be read>; answer it (herdr agent read <agent>), and the tell is delivered when its turn ends, so do not tell it again`, for an agent Claude Code lists as waiting, or herdr as blocked, whose pane is not clear.
+- `queued: <agent> (no state); <Claude Code or herdr> gives no state for <it> (unknown); look at it (herdr agent read <agent>); delivered once it reads idle, so do not tell it again`, for an agent whose state could not be read.
+
+`tell` keeps no copy of a tell it refuses: the text stays with the sender, and the refusal says why.
+
 A newer tell of the same kind
 replaces a queued one that has not been sent. So does a tell of that kind sent at once after the
 agent goes idle. The newer of two tells is the one that read the agent's state later. `tell` takes
@@ -974,8 +985,8 @@ worktree of the tell that started it. `<agent>.later` holds its last look's time
 (`SWARM_NOTE_WAKE_SECS`, the same minute a note's wake uses), the check reads the agent as `tell`
 does. When the agent is idle, it sends the oldest queued tell through its own `swarm.sh tell`, from
 the same sender, and only to the pane the tell was queued for. That tell is logged like any other,
-so findings count as one round when they are delivered. If the agent is no longer idle by then, the
-tell goes back in the queue. So does one whose own `swarm.sh tell` failed before it claimed the tell
+so findings count as one round when they are delivered. If the agent is no longer idle by then (busy,
+waiting on a question or with no state), the tell goes back in the queue. So does one whose own `swarm.sh tell` failed before it claimed the tell
 (herdr down, say), up to 3 tries; the third goes to the lead. Findings that find the story's step-up
 lock held (by a step-up, a restart or a hold) go back in the queue too. A step-up or a top-rung hold
 that takes queued findings has delivered them: the handover or the lead's block holds them, and
@@ -1012,6 +1023,15 @@ as <kind>`, because findings herdr sent count as a round already. With goal on, 
 reached the builder before their `/goal` failed count as a round, and the line is `tell goal failed:
 <slug> findings at <time> (<why>), exit: the findings were delivered and count as a round, and only
 their goal failed, so never send them again; then rm <marker> <file>`.
+
+The check also hands on a tell that is stuck.
+An agent with a question open in its pane, or whose session gives no state, is neither idle nor busy, so the check cannot send to it.
+After 30 such looks in a row, about 30 minutes, the check hands every tell that agent has queued to the lead.
+The `<why>` in the `tell undelivered:` line gives the agent's last state and says the tell was never sent.
+Answer the question, or look at the pane, before you send the tell again.
+An idle or busy look starts the count again, so a long turn never reaches the limit.
+The check counts looks, so a newer nudge that replaces a queued one does not put the limit off.
+Each check starts this count from none too.
 
 **Giving up on a builder.** A conductor gives up on a builder when `wait --stall` returns stalled,
 or when it is idle with no PR after wait's nudges. A PR's review rounds are its review agent's and the
@@ -1122,6 +1142,9 @@ It exits 0 with `no open review-bot thread on <PR URL>` when none is open, 1 whe
 Each open thread is a finding from ci, fixed or declined as any finding, and the round passes only once none is open.
 The agent resolves each thread once it logs it, with `swarm.sh _review-threads --resolve <PR URL> <id> <reply file>`, which posts the file on the thread and resolves it.
 It refuses an id that is not one of the PR's open bot threads, so a person's thread is never resolved for them.
+When GitHub's GraphQL budget is spent, either form ends with the last line `rate limited: GitHub's GraphQL budget resets at <time>; run swarm.sh wait-github in the background, then run this command again`, and so do `_pr-ready`, `review` and `merge` ([reference-merging.md § Merging](reference-merging.md#merging), The rate limited line).
+That is no failed read and no stop: the agent runs `swarm.sh wait-github` in the background, then the same command again from the start.
+After a fourth such line for one command it stops, as for any read that fails.
 `_pr-ready` reads the threads too, and marks nothing while one is open or while they cannot be read: the agent then hands nothing on.
 After the pass, `wait --lead`'s heads pass reads the threads again, so a thread a bot opens late, or on a new head, holds the PR's `merge:` and `unmerged:` lines ([reference-lead.md](reference-lead.md#the-lead)).
 A bot that skips drafts reviews only once `_pr-ready` marks the PR ready, after every read above, so a green `merge:` line reads the threads once more just before it first prints, and is held when that read fails.
@@ -1240,7 +1263,7 @@ A round with findings writes them to the round file, not the findings file, so t
 When it marks the PR, its line names the head it marked, and the agent waits on that head before any merge.
 When it marks nothing, it prints `not marked ready: <PR URL> is left as it is, as <why>`.
 It marks nothing while a review bot's thread on the PR is unresolved or its threads cannot be read (§ Review bots' threads), and exits 1 then, as for a file that is no pass.
-Exit 5 means the PR's head moved since the review: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
+Exit 5 means the PR's head moved since the review, or while `_pr-ready` read its threads: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
 When `review` takes it, the agent runs `_pr-ready` once more, which then finds the `base-accepted` line and marks the PR ready.
 Exit 1 means the findings file is missing, unreadable or no pass, the PR is not open, or a review bot's thread on it is open or its threads cannot be read: the agent hands nothing on and sends its conductor a stop note.
 Exit 3 means a read of the PR or `gh pr ready` failed after the findings file passed, and the agent runs it once more.
@@ -1314,10 +1337,12 @@ Its reads of herdr, gh and Claude Code's session list share 30 s, counted from w
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
 The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then that repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest repo.
+When `gh_api`'s rule gives REST, or GitHub's hourly limit refuses `gh pr list`, the PRs come from `gh api` instead: the open list, then `mergeable` for each PR about to get a `queued:` line ([reference-models.md § Settings](reference-models.md#settings)).
 A repo whose name `.swarm/repo-names` keeps for its origin URL has no `gh repo view` among them, as under `swarm.sh watch`.
 It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of your own PRs behind the `unlisted:` lines too, and a `next` within that time takes it from there and asks GitHub nothing for that repo, even past its deadline.
 A read of these that the deadline cuts goes on in the background until it ends or 90 seconds pass, and its answer is kept too, so the next `next` finds it.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
+A cut read by REST says `gh api` there, and one of a PR's `mergeable` shows as `not checked: whether <repo> #<n> <branch> waits for a review (gh api cut at 30 s) (<conductor>)`.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.
 A cut of the whole `queued:` read is named `queued: lines` on the skipped line.
 After the `queued:` lines, `next` prints each green `no-review:` line `wait --lead` would print, which reads the heads pass's PR list and no gh, unless a `queued:` line names the same story and head ([§ The lead](reference-lead.md#the-lead)).

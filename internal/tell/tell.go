@@ -72,13 +72,19 @@ type Request struct {
 }
 
 // Queued is what tell_queue is given: the tell, the pane and sender (`<pane> <from>`), when it read the
-// state (Born, nanoseconds), and QPane, set for a delivery from the queue, which writes nothing.
+// state (Born, nanoseconds), and QPane, set for a delivery from the queue, which writes nothing. Why is
+// what holds the tell back, its zero value a busy agent.
 type Queued struct {
 	Slug, Name, Kind, File string
 	PaneFrom               string
 	Born                   int64
 	QPane                  string
+	Why                    QueuedWhy
 }
+
+// QueuedWhy is why a tell to an agent that is not busy is queued: State, the words its line has in place of
+// busy, and Until, what was read, what to do about it and when the tell is delivered.
+type QueuedWhy struct{ State, Until string }
 
 // Delivery is what tell_deliver is given: the message (the header, a blank line and the file), Line
 // (DELIVER_LINE, the file's first non-empty line) and QPane (TELL_PANE).
@@ -148,8 +154,8 @@ type teller struct {
 
 // Tell is tell_agent: it checks the kind and the file, reads herdr's list once, finds the agent's pane
 // in this project, and either notes a conductor or reads the agent's state and sends, queues or
-// refuses by it. A note whose conductor has retired, is gone or has reported is refused too, and its text
-// goes to the lead (ToLead). Every text but that one's is bash's word for word.
+// refuses by it. Every text is bash's word for word, but for a tell queued for an agent waiting on a prompt
+// or with no state, which bash refused.
 func Tell(d Deps, r Request) Result {
 	t := &teller{d: d, r: r, name: report.AgentName(r.Slug)}
 	t.qpane, t.qfrom, t.qtok = tellQueuedFields(r.Queued)
@@ -236,11 +242,11 @@ func (t *teller) find() (Result, bool) {
 	return res, true
 }
 
-// byState goes on for an idle agent, queues a busy one (but a resume to one stopped on a network error
-// while the network answers), and refuses the rest, each refusal with its state= field.
+// byState goes on for an idle agent, and queues the tell for a busy one (but a resume to one stopped on a
+// network error while the network answers), one waiting on a prompt and one with no state. It refuses the
+// rest, each refusal with its state= field.
 func (t *teller) byState(state string) (Result, bool) {
 	name := t.name
-	look := " (herdr agent read " + name + ") before telling it"
 	switch {
 	case state == "idle" || state == "herdr:idle" || state == "herdr:done":
 		return Result{}, false
@@ -248,40 +254,43 @@ func (t *teller) byState(state string) (Result, bool) {
 		if t.r.Kind == KindResume && t.d.OutageStopped(t.pane) {
 			return Result{}, false
 		}
-		return t.enqueue(t.qfrom), true
+		return t.enqueue(t.qfrom, QueuedWhy{}), true
 	case strings.HasPrefix(state, "waiting") || state == "herdr:blocked":
 		return t.waiting(state)
 	case state == "gone":
 		return Gone(t.d, name, whyEnded, t.pane), true
 	case state == "unknown":
-		return refuse(state, name+": Claude Code gives no state for its session (unknown); look at it"+look), true
+		return t.noState("Claude Code gives no state for its session (unknown)"), true
 	case state == "herdr:unknown":
-		return refuse(state, name+": herdr gives no state for it (unknown); look at it"+look), true
+		return t.noState("herdr gives no state for it (unknown)"), true
 	}
 	return refuse(state, "could not reach "+name+" (status '"+strings.TrimPrefix(state, "herdr:")+"'): is its pane still open?"), true
 }
 
-// waiting refuses an agent waiting on a prompt, or herdr's blocked, unless one read shows its pane clear.
+// waiting queues the tell for an agent waiting on a prompt, or herdr's blocked, unless one read shows its
+// pane clear: then it goes on.
 func (t *teller) waiting(state string) (Result, bool) {
 	rc, found := t.d.PaneClear(t.pane)
 	if rc == 0 {
 		return Result{}, false
 	}
-	what := agentnames.WaitingFor(state)
-	field := "waiting:" + what
-	if state == "herdr:blocked" {
-		field = state
-	}
-	return refuse(field, t.name+" is waiting on "+what+", and "+found+"; answer it (herdr agent read "+t.name+"), then tell it"), true
+	return t.enqueue(t.qfrom, QueuedWhy{State: "waiting on " + agentnames.WaitingFor(state),
+		Until: found + "; answer it (herdr agent read " + t.name + "), and the tell is delivered when its turn ends"}), true
 }
 
-// enqueue is tell_queue for this tell, from from or, when it is empty, tell_from.
-func (t *teller) enqueue(from string) Result {
+// noState queues the tell for an agent whose state could not be read, read saying who gave none.
+func (t *teller) noState(read string) Result {
+	return t.enqueue(t.qfrom, QueuedWhy{State: "no state",
+		Until: read + "; look at it (herdr agent read " + t.name + "); delivered once it reads idle"})
+}
+
+// enqueue is tell_queue for this tell, held back by why, from from or, when it is empty, tell_from.
+func (t *teller) enqueue(from string, why QueuedWhy) Result {
 	if from == "" {
 		from = From(t.d, t.r.Slug)
 	}
 	return t.d.Enqueue(Queued{Slug: t.r.Slug, Name: t.name, Kind: t.r.Kind, File: t.r.File,
-		PaneFrom: t.pane + " " + from, Born: t.born, QPane: t.qpane})
+		PaneFrom: t.pane + " " + from, Born: t.born, QPane: t.qpane, Why: why})
 }
 
 // send takes the tell off the queue (or claims a queued one), runs the findings gates, and delivers.
@@ -318,7 +327,7 @@ func (t *teller) unqueue() (Result, bool, string) {
 	case CodeOlder:
 		return t.d.Replaced(t.name, t.r.Kind), true, ""
 	}
-	return t.enqueue(""), true, ""
+	return t.enqueue("", QueuedWhy{}), true, ""
 }
 
 // claim is tell_claim's codes for a delivery from the queue, with their queued: and replaced: outcomes.

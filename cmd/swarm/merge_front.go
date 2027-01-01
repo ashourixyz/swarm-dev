@@ -70,7 +70,7 @@ func (m *mergeRun) readAsked() string {
 func (m *mergeRun) start(ctx context.Context) (claimed bool, head, base, refusal string) {
 	s := merge.RouteStart(m.routeDeps(ctx), m.a)
 	m.pr, m.since, m.head = s.PR, s.Since, s.PR.Head
-	m.board = newMergeBoardReads(m.c, mergeHost, git.Repo{}, epicguard.MergeReader{GHRepo: m.a.Repo, PR: m.a.N,
+	m.board = newMergeBoardReads(m.c, waitGithubHost(m.c, mergeHost), git.Repo{}, epicguard.MergeReader{GHRepo: m.a.Repo, PR: m.a.N,
 		BaseBranch: s.PR.Base, HeadSHA: s.PR.Head, Board: m.a.Only != "", Wait: mergeWhole(mergeMovedWaitVar, 60),
 		ReadWait: mergeSeconds(m.readWait)})
 	return s.Claimed, s.PR.Head, s.PR.Base, s.Why
@@ -134,7 +134,7 @@ func (m *mergeRun) routeDeps(ctx context.Context) merge.RouteDeps {
 		Caller: m.caller, Waiter: m.wait, Pid: m.pid, Command: os.Getenv(stateCallLineVar),
 		Superseded: func() string { return nextLeadSuperseded(c, mergeName, nextLeadPs(c)) },
 		Gh: func(args ...string) ([]byte, bool) {
-			r := mergeHost.Run(ctx, args...)
+			r := waitGithubHost(c, mergeHost).Run(ctx, args...)
 			_, _ = c.stderr.Write(r.Stderr)
 			return r.Stdout, mergeRan(r.NoStart, r.CutShort, r.Signal, r.Exit)
 		},
@@ -203,7 +203,7 @@ func (m *mergeRun) mergesOnly(ctx context.Context, repo, n, reviewed, head, into
 		return bound
 	}
 	got, err := merge.MergesOnly(merge.PRFetchDeps{
-		Repo: prFetchRepo(ctx), Drop: prFetchRepo(context.Background()), Host: prFetchHost, Nap: clock.Nap, Stop: ctx,
+		Repo: prFetchRepo(ctx), Drop: prFetchRepo(context.Background()), Host: waitGithubHost(m.c, prFetchHost), Nap: clock.Nap, Stop: ctx,
 		RepoDir: m.repoDir,
 	}, merge.MergesOnlyArgs{Reviewed: reviewed, GitMin: droppedCmdGitMin, Fetch: merge.PRFetchArgs{Repo: repo, N: n, Head: head,
 		Base: into, ID: strconv.Itoa(m.pid), Fetch: fetch, FetchSpec: spec, Moved: mergeWhole(mergeMovedWaitVar, 60)}})
@@ -218,7 +218,7 @@ func (m *mergeRun) repoDir(name string) (string, error) {
 // originReads is origin_repo's reads under ctx, with red_scan.go's memory of names.
 func (m *mergeRun) originReads(ctx context.Context) merge.OriginReads {
 	c := m.c
-	return merge.OriginReads{Repo: originRepo(ctx), Host: originHost, Stop: ctx,
+	return merge.OriginReads{Repo: originRepo(ctx), Host: waitGithubHost(c, originHost), Stop: ctx,
 		Kept: func(origin string) string { return redScanKept(c, origin) },
 		Keep: func(origin, own string) { redScanKeep(c, origin, own) }}
 }

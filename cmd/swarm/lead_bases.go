@@ -163,7 +163,8 @@ func leadBasesNwo(c *call, host iface.CodeHost, repo iface.Repo) int {
 
 // leadBasesRepoReads is what Nwo and OpenStoryPRs read through: the code host and git given, the
 // call's store and stderr, the frame's project and repos_dir, wait as a gh read's bound and warn as
-// the failed passes after which a repo warns. A wait or warn bash cannot have meant is an error.
+// the failed passes after which a repo warns. The open PRs are listed by GraphQL or REST, as gh_api's rule
+// gives (rateBackoffREST). A wait or warn bash cannot have meant is an error.
 func leadBasesRepoReads(c *call, host iface.CodeHost, repo iface.Repo, wait, warn string) (prqueue.RepoReads, error) {
 	w, err := leadBasesSeconds(wait)
 	if err != nil {
@@ -174,7 +175,8 @@ func leadBasesRepoReads(c *call, host iface.CodeHost, repo iface.Repo, wait, war
 		return prqueue.RepoReads{}, fmt.Errorf("<warn after> is not a count of passes: %q", warn)
 	}
 	return prqueue.RepoReads{Host: host, Repo: repo, Store: c.store, Project: c.frame.project,
-		ReposDir: c.frame.setting(reposDirKey), Wait: w, WarnAfter: n, Stderr: c.stderr}, nil
+		ReposDir: c.frame.setting(reposDirKey), Wait: w, WarnAfter: n, Stderr: c.stderr,
+		REST: rateBackoffREST(c), ByREST: ghEnvConditional(host, c.frame.project)}, nil
 }
 
 // leadBasesSeconds is a bound in seconds as bash's within takes it: a number, a fraction too. prqueue

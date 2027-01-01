@@ -51,7 +51,7 @@ type mergeReads struct {
 
 // mergeReadsFor is the reads over c's frame, with the real herdr, gh and git and mergeReadsDiffBound.
 func mergeReadsFor(c *call) mergeReads {
-	return mergeReads{c: c, runner: herdr.Runner{}, host: gh.Host{}, repo: git.Repo{}, diffBound: mergeReadsDiffBound}
+	return mergeReads{c: c, runner: herdr.Runner{}, host: waitGithubHost(c, gh.Host{}), repo: git.Repo{}, diffBound: mergeReadsDiffBound}
 }
 
 // agents is merge_caller's `herdr agent list 2>/dev/null` in $( ): herdr's stdout, its trailing newlines

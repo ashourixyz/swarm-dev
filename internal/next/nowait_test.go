@@ -232,3 +232,49 @@ func TestNoWaitReadsOnlyTheWindow(t *testing.T) {
 		}
 	}
 }
+
+// nowaitTestOwn is next's own events.tsv line for the no-wait: line, at age before now from the caller's
+// pane, spelled out as flow reads it.
+func nowaitTestOwn(age time.Duration) string {
+	return nowaitTestNow.Add(-age).Format(time.RFC3339) + "\tlead-woken\t-\t" + nowaitTestPane + "\tok (no-wait) ~~ version=0.53.0\n"
+}
+
+// The event next logs comes from the lead's own pane. If it counted as the lead's work, the line would
+// hide itself for the next 15 minutes: this goes red. Another lead-woken line from that pane still counts.
+func TestNoWaitLineOutlivesItsOwnEvent(t *testing.T) {
+	c := nowaitTestCase{seen: time.Hour, pane: nowaitTestPane, events: nowaitTestOwn(time.Minute)}
+	if line, _, _, err := c.run(); line != nowaitTestLine(60) || err != nil {
+		t.Errorf("a minute after the line's own event: %q, %v; want the line", line, err)
+	}
+	c.events = nowaitTestEvent(time.Minute, "lead-woken", nowaitTestPane)
+	if line, _, _, err := c.run(); line != "" || err != nil {
+		t.Errorf("a minute after another lead-woken line from the pane: %q, %v; want none", line, err)
+	}
+}
+
+// One event for each stop of the watch: an event since seen's last write is this stop's, and one from
+// before it was another's. If the compare with seen went, a second stop would never log.
+func TestNoWaitLogged(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		events string
+		want   bool
+	}{
+		{"no events.tsv", "", false},
+		{"this stop's event", nowaitTestOwn(40 * time.Minute), true},
+		{"this stop's event under later work", nowaitTestOwn(40*time.Minute) + nowaitTestEvent(20*time.Minute, "merge", nowaitTestPane), true},
+		{"an earlier stop's event", nowaitTestOwn(2 * time.Hour), false},
+		{"another lead-woken line", nowaitTestEvent(40*time.Minute, "lead-woken", nowaitTestPane), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, st, _ := nowaitTestCase{seen: time.Hour, events: c.events}.run()
+			if got, err := NoWaitLogged(st, nowaitTestSeen, nowaitTestEvents); got != c.want || err != nil {
+				t.Errorf("NoWaitLogged = %v, %v; want %v", got, err, c.want)
+			}
+		})
+	}
+	_, _, st, _ := nowaitTestCase{seen: time.Hour, fail: map[string]error{nowaitTestEvents: errors.New("EIO")}}.run()
+	if _, err := NoWaitLogged(st, nowaitTestSeen, nowaitTestEvents); err == nil {
+		t.Error("a failed events read gave no error")
+	}
+}

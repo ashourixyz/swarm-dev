@@ -175,6 +175,23 @@ func TestQueueQueuedFormWritesNothing(t *testing.T) {
 	queueTestEqual(t, []string{}, r.files(t))
 }
 
+// If Queue dropped what holds the tell back, a sender would be told of a turn that never ends; the line for a
+// busy agent, which briefs quote, must not take the others' words.
+func TestQueueSaysWhatHoldsTheTell(t *testing.T) {
+	r := newQueueTestRig(t)
+	msg := filepath.Join(t.TempDir(), "msg")
+	queueTestMust(t, os.WriteFile(msg, []byte("hello\n"), 0o644))
+	tell := QueueTell{Slug: "s1", Name: "b1", Kind: "nudge", File: msg, PaneFrom: "p1 conductor", Born: "100", State: "no state", Until: "look at it"}
+	out, err := Queue(r.d, tell)
+	queueTestMust(t, err)
+	queueTestEqual(t, "queued: b1 (no state); look at it, so do not tell it again", out)
+	queueTestEqual(t, "s1 p1 conductor 100\nhello\n", r.read(t, "b1.nudge"), "the entry's format is a busy agent's")
+
+	queueTestMust(t, os.Mkdir(filepath.Join(r.dir, "b1.lock"), 0o755))
+	_, err = Queue(r.d, tell)
+	queueTestErr(t, err, "tell: b1 (no state): its queue's lock ("+r.dir+"/b1.lock) is held; tell it again")
+}
+
 // If a die's words drifted from the bash's, the lead's log and every test that reads them would differ.
 func TestQueueDies(t *testing.T) {
 	msg := filepath.Join(t.TempDir(), "msg")

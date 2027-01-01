@@ -167,6 +167,7 @@ func TestSwarmWait(t *testing.T) {
 		want bool
 	}{
 		{"swarm.sh watch --epic e1", true},
+		{`SWARM_PROJECT=/p /x/bin/swarm.sh wait-github`, true},
 		{`unset GITHUB_TOKEN; /x/bin/swarm.sh wait-pr --head abc https://github.com/o/r/pull/1 > /tmp/w.out 2>&1; echo "rc=$?" >> /tmp/w.out`, true},
 		{"swarm.sh wait --stall --idle s1 && swarm.sh tell s1 nudge /tmp/n.md", true},
 		{"cd /x || exit 1 && SWARM_X=1 FOO=2 swarm.sh merge https://x", true},

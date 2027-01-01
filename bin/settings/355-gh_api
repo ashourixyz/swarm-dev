@@ -1,3 +1,3 @@
 default: graphql
 check: one of auto graphql rest
-row: | `gh_api` | `graphql` | `auto`, `graphql` or `rest`: which GitHub budget `swarm.sh watch`, `swarm.sh wait-pr` and `swarm.sh merge`'s check of its head spend. `graphql` and `rest` are preferences: a read uses the other while the chosen one has under 2% left. `auto` takes the one with more room, and changes only when the other is at least 10 points ahead (reference-models.md § Settings) |
+row: | `gh_api` | `graphql` | `auto`, `graphql` or `rest`: which GitHub budget the poll loops, `swarm.sh merge`'s check of its head and the lists of open PRs spend. `graphql` and `rest` are preferences: a read uses the other while the chosen one has under 2% left. `auto` takes the one with more room, and changes only when the other is at least 10 points ahead (reference-models.md § Settings) |
