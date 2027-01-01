@@ -2,15 +2,17 @@ package main
 
 // waits.go is what waits on the user as rows, each with how long it has waited and its link, and swarm.sh
 // waits, which prints them alone. status prints the same rows under Waiting on you (statusWire.waiting), from
-// the one waitsRows, so the two cannot differ.
+// the one waitsRows, so the two differ only in the PRs: waits checks each as swarm.sh ready does
+// (waits_ready.go), and status checks none.
 //
 //	waits [<form>]
 //
 // Each form beside the plain list is a flag with a file of its own, which registers it from an init
 // (registerWaits). The command runs on status's wire (status.go): its deadline, its one herdr agent list, its
-// signal catch and its cleanup. It reads no pane, works out no next step and asks gh nothing status does not.
+// signal catch and its cleanup. It reads no pane, works out no next step and asks gh about the PRs alone.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -31,7 +33,7 @@ import (
 const (
 	waitsEntry   = "waits"
 	waitsHeading = "Waiting on you"
-	// waitsReady ends each PR's row: nothing here ran swarm.sh ready's check.
+	// waitsReady ends the row of a PR that swarm.sh ready's check was not run on.
 	waitsReady = " (ready: not checked)"
 	// waitsOutside is the row outside herdr, where neither read can run.
 	waitsOutside = "  questions and logins: not checked; run this inside a herdr pane"
@@ -91,12 +93,12 @@ func waitsCmd(c *call) int {
 	return f.run(c, args)
 }
 
-// waitsList is the plain list: every row.
+// waitsList is the plain list: every row, each PR checked as swarm.sh ready checks it.
 func waitsList(c *call, args []string) int {
 	if len(args) != 0 {
 		return waitsBadUsage(c)
 	}
-	return waitsReport(c, waitsHeading, func(rows []waitsRow) []waitsRow { return rows })
+	return waitsReport(c, waitsHeading, nil)
 }
 
 // waitsBadUsage ends a run whose arguments no form takes.
@@ -115,7 +117,8 @@ func waitsBadUsage(c *call) int {
 }
 
 // waitsReport prints heading, then the rows pick keeps, as status prints them, then the line that names each
-// read the deadline cut. It exits 0, and 1 when the deadline cannot start.
+// read the deadline cut. With a nil pick it keeps every row and checks each PR (waitsReadyRows). It exits 0, and
+// 1 when the deadline cannot start.
 func waitsReport(c *call, heading string, pick func([]waitsRow) []waitsRow) int {
 	s := &statusWire{c: c}
 	ctx, stop := signalsReportCatch(context.Background(), s.remove, os.Exit)
@@ -133,7 +136,13 @@ func waitsReport(c *call, heading string, pick func([]waitsRow) []waitsRow) int 
 			s.waitsLogins(agents)
 		}
 	}
-	out := heading + "\n" + status.WaitingRows(waitsText(pick(s.waitsRows(agents))), "") + "\n"
+	rows := s.waitsRows(agents)
+	if pick == nil {
+		rows = waitsReadyRows(s, rows)
+	} else {
+		rows = pick(rows)
+	}
+	out := heading + "\n" + status.WaitingRows(waitsText(rows), "") + "\n"
 	if cut, err := window.Skipped(s.w.base); err == nil && cut != "" {
 		out += "\n" + cut + "\n"
 	}
@@ -159,6 +168,10 @@ type waitsRow struct {
 	Decision bool     // next.WaitItem's, or a question
 	HoldsUp  []string // next.WaitItem's
 	Agent    string   // the agent whose question it is
+
+	// What the check of a PR sets and reads (waits_ready.go).
+	End    string               // what ends a PR's row, "" for waitsReady
+	Sinces map[string]time.Time // when the wait of each of URLs began, by URL
 }
 
 // line is the row as it is printed at now.
@@ -176,7 +189,7 @@ func (r waitsRow) line(now time.Time) string {
 		l += ", " + r.Link
 	}
 	if r.PR {
-		l += waitsReady
+		l += cmp.Or(r.End, waitsReady)
 	}
 	return l
 }
@@ -322,6 +335,7 @@ func (s *statusWire) waitsAges(rows []waitsRow, holds string) {
 		switch {
 		case r.Said:
 		case len(r.URLs) > 0:
+			rows[i].Sinces = byURL
 			for _, u := range r.URLs {
 				if at := byURL[u]; !at.IsZero() && (rows[i].Since.IsZero() || at.Before(rows[i].Since)) {
 					rows[i].Since = at

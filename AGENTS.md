@@ -192,6 +192,8 @@ Watching:
 - `swarm.sh status [--all]`: agents that need a look and what waits on the user.
 - `swarm.sh ready <PR URL>...`: whether each PR may be called ready, with every reason one is not; exit 0 only when all are ([Is a PR ready](docs/reference-merging.md#is-a-pr-ready)).
 - `swarm.sh stalls`: every stall `next`'s 30-second limit can cut, one line each with its age and exit; read-only.
+- `swarm.sh outside-check --install --asked-file <file>`: on the user's yes, whose words are in `<file>`, has the system's scheduler check every project from outside any session; the lead runs it, never an agent ([the outside check](docs/running.md#the-outside-check)).
+- `swarm.sh outside-check --remove`: takes that job and its files out again; run it before the plugin is uninstalled.
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
 - `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy [--yes]` also removes a board or release worktree, and its local branch, once its PR ended at the worktree's HEAD; a plan, scope or stage PR must have merged ([reference-lead.md](docs/reference-lead.md#commands)).
@@ -200,7 +202,9 @@ Watching:
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh waits`: what waits on the user alone, as `status` lists it, each with its age and link.
+- `swarm.sh waits` also checks each PR on its list as `swarm.sh ready` checks it: the row ends `ready: <sha7>`, or starts `not ready:` and gives every reason.
 - `swarm.sh waits --decisions`: the decisions and questions alone, oldest first, each with what it holds up.
+- `swarm.sh waits --projects`: the same for every project on this machine, which `swarm.sh lead` lists in `$HOME/.swarm/projects` ([reference-building.md](docs/reference-building.md#commands)).
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
   It returns too, with a `base-green:` line, when a red base that reviewed PRs waited on takes merges again.
 - `swarm.sh wait-github`: after a command whose last line is `rate limited: ...`, wait in the background until GitHub's GraphQL budget resets, then run that command again; it makes no gh call ([merging](docs/reference-merging.md#merging)).
@@ -280,6 +284,7 @@ internal/iface/       the five interfaces the rules packages take (agent runner,
                       the store also writes a file whose new mode is a perm less the umask, as cp does, and runs make -n to say whether a folder's make has a target
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
+                      regular.go's RegularStore is the OwnerStore with two more methods: it reads and appends to a regular file alone, following no last symlink
                       disk.go's DiskUsage gives a folder's size on disk in KB, each inode counted once, as du -sk does
                       move.go's Mover moves a file to a new name only where nothing is, as mv -n does, through a hard link
                       owner.go's OwnerStore is the store with one more method: it says whether this user owns a path, without following a last symlink
@@ -288,10 +293,14 @@ internal/iface/       the five interfaces the rules packages take (agent runner,
                       load.go's LoadStore is the store with one more method: it reads the 1-minute load average from the kernel, starting no process
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
                       desktop.go's Desktop shows a notification on this machine, and says why when it cannot
+                      it also loads a job file into the user's scheduler, unloads a job and says whether one is loaded
+                      job_reload.go's JobDesktop is the desktop with two more methods: it says which scheduler it has, and has it read its folders again once a job's files are gone
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
                       desktop/ shows a notification, with osascript on macOS and notify-send on Linux
+                      desktop/job.go loads and unloads a job, with launchctl on macOS and systemctl --user on Linux
+                      desktop/job_reload.go says whether the scheduler is launchd, and runs systemctl --user daemon-reload on Linux
 internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
                       plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
@@ -402,6 +411,7 @@ Development rules for anyone, agent or person, working in this repository:
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.
   A start of `gh`, `herdr`, `curl` or `claude` needs a context from `context.WithTimeout` or `context.WithDeadline`, made in the function that starts it.
   So does a start of `osascript` or `notify-send`, which show a desktop notification.
+  So does a start of `launchctl` or `systemctl`, which load and unload the scheduler's job.
   So does a start of a shell that runs a `-c` script, and of a wrapper such as `env`, `nohup`, `time`, `command`, `exec`, `nice` or `xargs`.
   The program must be a string literal or a module constant, or the deadline check fails the start; a line that ends `// no-timeout: <reason>` passes, and one with no reason fails.
   The pattern of a regexp compile or match, or of a `path.Match`, `filepath.Match` or glob, is string literals, constants and `regexp.QuoteMeta` calls; a variable in one fails the variable-pattern check unless the line ends `// loose-match: ok <reason>`.
@@ -438,6 +448,7 @@ Development rules for anyone, agent or person, working in this repository:
 `cmd/swarm`'s `TestMain` keeps its Go tests off the real project, herdr, git config and signing key (`mainKeepOff`), and `TestMainKeepsOffThePanesProject` holds it.
 It drops every `SWARM_`, `SWARMDEV_` and `HERDR_` name a builder's pane exports.
 It sets `SWARM_WORKFLOW_CACHE` and `SWARM_SHARED_CACHE` empty, so no test reads the workflow-file cache or makes the machine-wide poll cache under the real `$HOME`.
+It sets `SWARM_PROJECTS` empty too, so no test adds a project to the real `$HOME/.swarm/projects`.
 It names the checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh` refuses to act on that project, named directly or through a worktree of it, before it writes.
 A Go test there that counts git calls, or stubs git with one that hangs, sets `SWARM_FORBID_PROJECT` empty for its child, since that check runs git.
 The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls.

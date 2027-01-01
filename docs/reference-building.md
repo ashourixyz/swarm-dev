@@ -530,6 +530,22 @@ With `max_load` set, `story --strict` also refuses while the machine's 1-minute 
 The conductor logs a `hold` line for the story with that load, and starts it in a later wave, once the load has dropped.
 With nothing of its own running to end a wave, it waits 5 minutes and tries again.
 
+**The login check.** Before it makes anything, `story`, with or without `--strict`, checks each login the builder needs that a command can check.
+
+- gh: `gh api --hostname github.com --include rate_limit`, which costs nothing of GitHub's limits. GitHub's 401, or gh's exit 4 for no login, is a bad login.
+- Claude: `claude auth status --json`, where only `loggedIn: false` is a bad login. It asks no network, so a login the server has ended still passes, and the agent then stops on it.
+- On Bedrock, Foundry or Vertex it checks gh alone, since no command checks their key or token without sending it.
+
+Each check runs in the environment the builder will get, so a `GH_TOKEN` that only your session has does not count, and one that `env:` or `agent_env` names does.
+A bad login refuses the start: `<slug> was not started: the <gh|Claude> login has expired or is missing, exit: <gh auth login|/login>, then start it again`.
+With both bad, it names each with its exit.
+The refusal makes no worktree, branch or pane, and counts no attempt.
+A check that finds no network, gets an error from GitHub or has no answer in 10 seconds stops nothing: `story` prints `<slug>: the <gh|Claude> login could not be checked, which does not stop its start` and goes on.
+`.swarm/logins` has one line for each login that stopped a build: its name, a tab and the time of the first refusal (UTC).
+A start whose check passes takes that login's line out, and a check that got no answer leaves it.
+`story` prints and keeps no other word of what gh or Claude Code says, since both name your account.
+On this refusal a conductor starts no other story, and tries the same one again every 5 minutes until you have logged in.
+
 A `<file>:<part>` entry matches an entry in the same file whose part has the same words, or where one part's words start the other's, past a
 leading `§`, `#`, "the", "a" or "an".
 So `docs/method.md:§ Building` matches `docs/method.md:Building` and `docs/method.md:Building waves`, and `docs/method.md:merge queue` does not match `docs/method.md:merge base`.
@@ -1454,7 +1470,7 @@ The age is in whole minutes, hours or days, and reads `age not known` when no re
 A PR counts from the hold, its review or its close, a board PR's branch from its last push, and a board item from the commit that gave it its status.
 A row that names several PRs counts from the first of them.
 Every PR's row then ends `(ready: not checked)`, since status runs too often to check each one as `swarm.sh ready` does.
-The section's last line names `swarm.sh waits`, which prints these rows alone.
+The section's last line names `swarm.sh waits`, which prints these rows alone and checks each PR.
 Outside herdr, `questions and logins: not checked; run this inside a herdr pane` stands for both, and with no agent list from herdr the row says that instead.
 
 Under Waiting on you, `login: <agent>, its login expired, exit: <exit>` is an agent the agents section calls auth.
@@ -1470,6 +1486,7 @@ Status reads the board PR rows from this clone and asks GitHub nothing, so a PR 
 **`swarm.sh story [--strict] <slug>`**
 Build one story.
 It warns when an open story of another epic touches the same part (or one that starts with it) or both name the bare file; `--strict` refuses instead, and conductors always pass it ([details](method.md)).
+It refuses while the gh login, or the Claude login of a session that runs on one, has expired or is missing ([§ Building](reference-building.md#building), The login check).
 It refuses a story whose file in the main checkout has an edit `origin/<base>` lacks, uncommitted or in a local commit ([§ Building](reference-building.md#building), Board state).
 Before it reads anything, it refuses a project that is a board PR's worktree, `<repo>-wt/_board-*`, as `SWARM_PROJECT` can name one: that worktree's board is a stale copy, and the refusal names the main checkout to run it from.
 When a start runs nothing, it waits 3 seconds and starts the builder again in the same worktree with the same brief, up to 3 starts in all.
@@ -1490,13 +1507,36 @@ Wait, with no timeout, until an epic's conductor writes its report, waits on a p
 `/swarm-dev:swarm` runs it for you.
 
 **`swarm.sh waits`**
-List what waits on the user and nothing else: the rows `swarm.sh status` prints under Waiting on you, without its last line.
+List what waits on the user and nothing else: the rows `swarm.sh status` prints under Waiting on you, without its last line, and with each PR checked.
 Both commands build the rows with the same code, and each run works them out again, so an item goes once the board shows it done.
 It reads herdr's agent and pane lists and `claude agents` once each, under status's 30-second deadline, and names a read cut there in a last `skipped (over 30 s): ...` line.
 When that read is the one that dates a row, the row says `age not known`.
-It reads no agent's pane and works out no next step, and it asks GitHub nothing that `swarm.sh status` does not.
-It writes nothing: no line in events.tsv and no file in the project.
+It reads no agent's pane and works out no next step.
+It writes no line in events.tsv, and no file but what the PR reads keep: `.swarm/gh-etag`, `.swarm/gh-rate`, the log of its gh calls (`.swarm/gh-calls.tsv`) and the workflow-file cache.
+Where `.swarm` cannot be written, it still prints every row.
 An argument it does not know exits 2 with the usage.
+
+It checks each PR on the list as `swarm.sh ready` does ([Is a PR ready](reference-merging.md#is-a-pr-ready)), up to 5 at once, and gives each PR a row of its own:
+
+- A ready PR's row ends `ready: <sha7>`, the head it is ready on.
+- Any other PR's row starts `not ready:`, keeps its tag such as `(protected path)`, and ends with every reason in brackets.
+- A reason that starts `not checked: <what>` is a read that failed or that the 30-second deadline cut, and the PR may still be ready: run the command again.
+  The last line then names `swarm.sh ready's reads` among the skipped reads.
+- A merged or closed PR has no row, even before `reconcile` has moved its story on.
+- A row that names only a branch, such as a plan PR's, gets the branch's PR from the project's own GitHub repo, and then links that PR.
+  When gh finds none, the row stays as `not ready:`, with `not checked: the PR of <branch>: <why>`.
+
+For example, `not ready: awaiting your merge (protected path): login https://github.com/o/r/pull/7, waiting 3 h (open review thread by alice: b.go:3: Why this name?)`.
+
+The check makes 3 GraphQL calls a PR: the PR, its checks and its first page of review threads.
+With 10 PRs in review that is 30 GraphQL calls a run, and 360 an hour at a run every 5 minutes.
+It adds 3 REST calls a PR on a green head: its merge commit, the states of the repo's workflows and the files it changes.
+The first run on a merge commit adds 1 for the list of its workflow files and 1 for each file, which the workflow-file cache then keeps.
+A REST answer that has not changed since the last run costs none of REST's budget.
+These numbers hold for a PR with one page of threads (100), whose row has its URL and whose checks are read by GraphQL.
+Each more page of threads adds 1 GraphQL call, and so does each row that names only a branch.
+While GraphQL's budget is nearly spent, or where `gh_api` says so, the checks are read by REST instead.
+`TestWaitsReads` in `cmd/swarm/waits_ready_test.go` holds these numbers.
 
 **`swarm.sh waits --decisions`**
 List only what the user has to decide or answer, oldest first, with any of unknown age last.
@@ -1505,20 +1545,13 @@ Each row ends `holds up: <slugs>`, the open stories and epics that wait directly
 A question holds up the story its agent builds or reviews, or the epic it conducts, until that is done.
 It is for reading before the user leaves: the lead still asks one question at a time.
 
-**`swarm.sh waits --since <time>`**
-Sum up what happened while you were away, in three parts: what merged, what was held or escalated, and what came to wait on you.
-`<time>` is a duration back from now (`8h`, `90m`), a day (`2027-01-01`, from its local midnight) or a local minute (`2027-01-01T18:00`).
-Any other text, and a time in the future, exits 2 with the usage.
-
-- Merged has one line for each item, with its PR's URL when a `review` line in `.swarm/events.tsv` names it.
-  It counts each `merge` line with outcome `ok`, and each merge you made yourself, which `reconcile` logs as `ok (finished by its PR)`.
-  A merge that was refused, held or left unconfirmed is not listed.
-- Held or escalated has each story whose lead hold was set or released since the time, with the hold's reason or that it was released.
-  A story that moved to a stronger model reads `stepped up to a stronger model`, and one whose last build failed reads `handed to the lead, to reset or drop`, also when it has since been reset or has left the board.
-  The holds a conductor makes to pace its builds are one count, since none of them lifts a lead hold.
-- Came to wait on you has the rows of `swarm.sh waits` whose wait began at the time or after it.
-  Rows whose age is not known are counted in a line of their own, blocked stories among them, since any of them may be new.
-
-A part with no row says `none since <time>`.
-When `.swarm/events.tsv` starts after the time or cannot be read, each part says that instead, as `not known: ...`, or as `there may be more: ...` under the rows it has.
-This form asks GitHub nothing, so each PR's row ends `(ready: not checked)`, and its last line names `swarm.sh waits`.
+**`swarm.sh waits --projects`**
+List what waits on the user in every project on this machine: each project's path, then what `swarm.sh waits` prints there.
+The projects are those `swarm.sh lead` has listed in `$HOME/.swarm/projects`, in that file's order ([`swarm.sh lead`](reference-lead.md#commands)).
+Run it from any project: the one you are in is there only if it is listed.
+The projects' runs go at the same time, each with its own settings, gh log and caches, and each is cut 15 seconds past the 30-second deadline.
+Each run checks its own project's PRs, so a slow or failed check leaves the other projects' sections as they are, and the GitHub calls of all the projects add up.
+A project it cannot list has one line in place of its section: `gone: no such folder`, `no swarm config there` (no `.claude/swarm/config`), or `could not be read: <why>` for a run that failed or was cut.
+It exits 0 all the same, and removes no line from the list.
+With no project listed it says that `swarm.sh lead` adds each one, and with `SWARM_PROJECTS=` set empty it says the list is off.
+A list it cannot read, such as a symlink, exits 1 with why.

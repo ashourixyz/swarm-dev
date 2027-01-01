@@ -62,8 +62,8 @@ func startRefusalsRun(t *testing.T, project string, args []string) (int, string)
 // the reason, on a repo Claude Code does not trust or a Claude Code too old to run them (or, with goal =
 // N, to take /goal), before a worktree is made or herdr opens a tab, a pane or a workspace. A refused
 // conductor leaves the last one's report. If a start's wiring dropped its trust or version check, the
-// agent would stall on a prompt or run unseen in a pane already open: that start's row goes red. claude
-// and herdr are stubs on PATH, and git is real.
+// agent would stall on a prompt or run unseen in a pane already open: that start's row goes red. claude,
+// gh and herdr are stubs on PATH, and git is real.
 func TestStartRefusalsOpenNothing(t *testing.T) {
 	b := baseSetup(t)
 	root, err := filepath.EvalSymlinks(b.root)
@@ -76,6 +76,7 @@ func TestStartRefusalsOpenNothing(t *testing.T) {
 	nextTestWrite(t, project+"/docs/epics/e.md", "---\nstatus: active\n---\n\n# e\n")
 	nextTestWrite(t, report, startRefusalsReport)
 	closeTestWrite(t, bin+"/herdr", startRefusalsHerdr)
+	closeTestWrite(t, bin+"/gh", "#!/bin/sh\necho 'HTTP/2.0 200 OK'\n") // a login that is fine, so story gets to its other checks
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(agentHerdrEnv, "1")
 	t.Setenv(startcheckPaneVar, "") // the lead's own pane is not this run's
