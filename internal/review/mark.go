@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,6 +39,8 @@ const (
 	markEvBaseAccepted = "base-accepted"
 	markEvFinished     = "review-finished"
 	markOK             = "ok"
+	// markHeadField starts review-finished's field for the head that was reviewed.
+	markHeadField = "head="
 )
 
 // MarkAccepted is one head Heads took past the reviewed one: the PR's URL, its head, its base, and the
@@ -96,9 +99,9 @@ type MarkDeps struct {
 // with " (costs money)" when one costs money. A pass removes the held record, writes base-accepted
 // for each head Heads took and prints its line, and ends a decline-only round (DeclineOnly) when there
 // is one, a failed read of it being a pass. The review's line carries round= (a story's, or the
-// decline-only round's) and verdict=; a --head pass writes review-finished with them. A story is then
-// noted to its conductor under merge = human or when it costs money, and handed over under merge =
-// human with no merge grant.
+// decline-only round's) and verdict=; a --head pass writes review-finished with them and head=, the sha
+// --head gave. A story is then noted to its conductor under merge = human or when it costs money, and
+// handed over under merge = human with no merge grant.
 func Mark(d MarkDeps, args []string) error {
 	if len(args) == 0 {
 		return errors.New("1: slug") // bash's ${1:?slug}
@@ -145,7 +148,7 @@ func Mark(d MarkDeps, args []string) error {
 	fields := markFields(round, verdict)
 	d.Fields(fields...)
 	if want != "" {
-		d.Event(markEvFinished, slug, markOK, fields...)
+		d.Event(markEvFinished, slug, markOK, append(slices.Clip(fields), markHeadField+want)...)
 	}
 	prs := strings.Join(urls, " ")
 	_, _ = fmt.Fprintln(d.Out, "review: "+slug+" "+prs)

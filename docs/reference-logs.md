@@ -173,7 +173,9 @@ The stall rule skips those lines, because none is a sign of life.
   A head a wording recheck passed is not that one.
   The line means the builder declined every finding and pushed nothing.
   It has `round=N verdict=decline-only`, and so does the `review` line after it.
-  A `review --head` that succeeds also writes `review-finished <slug>`, outcome `ok`, just before its own line and with the same fields; a review refused `held:` writes none.
+  A `review --head` that succeeds also writes `review-finished <slug>`, outcome `ok`, just before its own line; a review refused `held:` writes none.
+  It has the same fields and `head=`, the sha `--head` gave, so a second run on that head can be told from a review of a new one.
+  A line an older version wrote has no `head=`.
   A `review --head` that takes a green head adding only git's own clean merges of the base to the reviewed one, and is not held, writes `base-accepted <slug>`, outcome `<new head> from <reviewed head>`, once per such PR, before its own line.
   It writes the same line for a head whose review carried: one whose merges of the base leave the PR's own diff as it was.
   Neither `decline-only`, `review-finished` nor `base-accepted` is a command of its own.
@@ -243,7 +245,7 @@ Callers can pass fields of their own, which come before `version=`:
 - `pane-closed` passes `pane=`, `slug=` and `role=`.
 - `pr-opened` passes `url=`.
 - The reap lines above pass `slug=` and `role=`.
-- `review-finished` passes `round=` and `verdict=`.
+- `review-finished` passes `round=`, `verdict=` and, from a `review --head`, `head=` (the sha `--head` gave).
 - `wake-held` passes `reason=` (the held line's reason) and `seconds=` (how long the watch or wait held it).
 
 A logged command's fields come from two places, in this order: the ones its command line gives before

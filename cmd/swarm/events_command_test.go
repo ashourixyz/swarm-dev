@@ -100,8 +100,8 @@ func TestEventsCommandReviewDeclineOnly(t *testing.T) {
 	const moved = "2222222222222222222222222222222222222222"
 	for _, tc := range []struct{ name, head, want string }{
 		{"the head the findings were on", reviewHandoverHead, "decline-only|s1|ok (round 1) ~~ round=1 verdict=decline-only\n" +
-			"review-finished|s1|ok ~~ round=1 verdict=decline-only"},
-		{"a head past it", moved, "review-finished|s1|ok ~~ round=2 verdict=pass"},
+			"review-finished|s1|ok ~~ round=1 verdict=decline-only head=" + reviewHandoverHead},
+		{"a head past it", moved, "review-finished|s1|ok ~~ round=2 verdict=pass head=" + reviewHandoverHead},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reviewHandoverStubs(t, "echo '"+strings.Replace(reviewThreadsTestPage, `"Bot"`, `"User"`, 1)+"'")
