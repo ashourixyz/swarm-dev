@@ -34,6 +34,8 @@ type tellFake struct {
 	queued     []Queued
 	noted      bool
 	gone       bool
+	handed     [][3]string // what HandNote was given: the name, the file and why
+	handErr    error
 	born       int64
 	gated      bool
 }
@@ -77,6 +79,10 @@ func (f *tellFake) deps() Deps {
 		Note: func(name, file, pane string) Result {
 			f.noted = true
 			return Result{Line: "noted " + name}
+		},
+		HandNote: func(name, file, why string) (string, error) {
+			f.handed = append(f.handed, [3]string{name, file, why})
+			return "/to-lead.md", f.handErr
 		},
 		Gates: func(slug, name, file string) (string, *Result) {
 			f.gated = true
@@ -171,14 +177,18 @@ func TestTellRefusalsBeforeState(t *testing.T) {
 	tellEq(t, die("no such file '"+f.file+"'"), f.tell("b1", KindNudge))
 	f = tellSetup(t)
 	tellEq(t, die("b1: a note goes only to a conductor (conduct-<epic>); tell a builder findings, nudge or resume"), f.tell("b1", KindNote))
-	tellEq(t, die("conduct-e-done2: a note goes only to a conductor (conduct-<epic>); tell a builder findings, nudge or resume"), f.tell("conduct-e-done2", KindNote))
 	for _, list := range []string{"", "nope", `{"result":{"agents":[]}}`} {
 		f.list = list
 		tellEq(t, die("tell: b1 was not told: herdr could not list its agents; tell it again"), f.tell("b1", KindNudge), list)
+		tellEq(t, die("tell: conduct-e was not told: herdr could not list its agents; tell it again"), f.tell("conduct-e", KindNote), list)
 	}
 	f.list, f.listErr = tellList, errors.New("exit 1")
 	tellEq(t, die("tell: b1 was not told: herdr could not list its agents; tell it again"), f.tell("b1", KindNudge), "a failed read, whatever it printed")
 	tellEq(t, 0, len(f.sent))
+	f = tellSetup(t)
+	f.file = filepath.Join(f.root, "none.md")
+	tellEq(t, die("no such file '"+f.file+"'"), f.tell("conduct-e-done", KindNote))
+	tellEq(t, 0, len(f.handed), "notes handed to the lead")
 }
 
 // An agent of another project is never told, and the tell reads no state for it.
@@ -376,6 +386,39 @@ func TestTellNote(t *testing.T) {
 	tellEq(t, false, f.noted)
 	tellEq(t, []string{"state=gone"}, got.Fields)
 	tellEq(t, true, strings.Contains(got.Die, "could not reach conduct-e: its Claude session has ended (gone); "))
+}
+
+// A note to a conductor that has retired, that no agent is, or whose session ended goes to the lead with
+// why, and the refusal names the lead's file, or, when it could not be written, the error and who has the
+// text. A nudge to such a name hands nothing over, nor does a note to a live conductor or to another
+// project's. Without one of the hand-offs, its row goes red.
+func TestTellNoteToLead(t *testing.T) {
+	for _, c := range []struct {
+		name, why string
+		gone      bool
+	}{
+		{"conduct-e-done", whyRetired, false}, {"conduct-e-done2", whyRetired, false},
+		{"conduct-z", whyNoAgent, false}, {"conduct-e", whyEnded, true},
+	} {
+		f := tellSetup(t)
+		f.gone = c.gone
+		got := f.tell(c.name, KindNote)
+		tellEq(t, [][3]string{{c.name, f.file, c.why}}, f.handed, c.name)
+		tellEq(t, false, f.noted, c.name)
+		tellEq(t, true, strings.Contains(got.Die, c.why), got.Die)
+		tellEq(t, true, strings.HasSuffix(got.Die, "; the lead has the note's text, in /to-lead.md, so do not send it again"), got.Die)
+
+		f.handErr = errors.New("disk full")
+		got = f.tell(c.name, KindNote)
+		tellEq(t, true, strings.HasSuffix(got.Die, "; the note could not be handed to the lead (disk full), so only you have its text, in "+f.file), got.Die)
+	}
+
+	f := tellSetup(t)
+	f.list = strings.Replace(tellList, `"name":"x1"`, `"name":"conduct-x"`, 1)
+	tellEq(t, die("conduct-x: the agent holding this name is not one this project started; it is never told from here"), f.tell("conduct-x", KindNote))
+	f.tell("conduct-z", KindNudge)
+	f.tell("conduct-e", KindNote)
+	tellEq(t, 0, len(f.handed), "notes handed to the lead")
 }
 
 // tellEq fails the test, going on, when got is not want.

@@ -822,7 +822,8 @@ func TestMovedTellGoneReachesTheLeadOnce(t *testing.T) {
 }
 
 // If a tell to an agent with no pane, or whose session has ended, names another role's exit, leaves out its
-// open pane, or a gone conductor's inbox gets the note, a row goes red.
+// open pane, or a gone conductor's inbox gets the note, a row goes red. So does a note's whose refusal names no
+// file the lead has it in.
 func TestMovedTellCouldNotReach(t *testing.T) {
 	const (
 		final   = "; this refusal is final, so do not tell it again: "
@@ -856,11 +857,18 @@ func TestMovedTellCouldNotReach(t *testing.T) {
 		f.write("agents", list)
 		f.remove("proj/.swarm/events.tsv")
 		out, code := f.tell(c.name, c.kind, "look again")
+		if c.kind == "note" {
+			m := tellNoteFile.FindStringSubmatch(out)
+			if m == nil {
+				t.Fatalf("a note to %s: %q names no file the lead has it in", c.name, out)
+			}
+			want += m[0]
+		}
 		f.expect("a "+c.kind+" to "+c.name+", pane "+c.pane, []any{out, code}, []any{"swarm: " + want, 1})
 		f.expect("its outcomes", f.logged("tell:"+c.kind, c.name), []string{want + " ~~ state=" + state})
 	}
 	f.expect("the prompts", f.read("keys.log"), "")
-	inbox, _ := filepath.Glob(filepath.Join(f.proj, ".swarm", "inbox", "*"))
+	inbox, _ := filepath.Glob(filepath.Join(f.proj, ".swarm", "inbox", "conduct-*"))
 	f.expect("the gone conductors' inboxes", len(inbox), 0)
 }
 

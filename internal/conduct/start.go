@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/conductor"
@@ -43,8 +44,14 @@ const (
 )
 
 // startInbox are the inbox files an earlier run's notes leave, after the inbox's base: its notes, a read
-// in progress, and the woke, later and upgrade marks. A stale .lock beside them is internal/tells' Lock's.
-var startInbox = []string{".md", ".reading.md", ".woke", ".later", ".upgrade"}
+// in progress, and the woke, later and upgrade marks. why, set on the two that hold notes, is why the
+// conductor they were for did not get them, as the lead reads it. A stale .lock beside them is
+// internal/tells' Lock's.
+var startInbox = []struct{ ext, why string }{
+	{".md", "it was not read when a new conductor started, which was not given it"},
+	{".reading.md", "the old conductor had begun to read it and may have acted on some of it, and the new one was not given it"},
+	{".woke", ""}, {".later", ""}, {".upgrade", ""},
+}
 
 // startSlugRe is an epic slug, and a parent: label, as start_conductor takes them.
 var startSlugRe = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -61,6 +68,8 @@ type StartDeps struct {
 	Sep      string
 	Out, Err io.Writer
 
+	// Now is the clock, for the names of the files the old inbox's notes go to the lead in.
+	Now func() time.Time
 	// Lock takes the start lock of the conductor named name, once, and gives its release; an error wrapping
 	// dirlock.ErrHeld says another start of it is under way.
 	Lock func(name string) (release func(), err error)
@@ -100,7 +109,7 @@ type startRun struct {
 // (files), the workspace, whose placeholder tab is closed on every return, the start, the inbox's
 // old notes, the workspace line, and a later epic set active. From the argument to the return it holds
 // the conductor's start lock, which bash had not: a second start meanwhile, or once this one's conductor
-// runs (running), is refused and never retires it.
+// runs (running), is refused and never retires it. The inbox's old notes go to the lead (oldInbox).
 func Start(d StartDeps, arg string) error {
 	r := &startRun{d: d}
 	if err := r.args(arg); err != nil {
@@ -284,7 +293,7 @@ func (r *startRun) files() error {
 
 // start runs start_agent in workspace ws: tab <epic>, or the backlog's name for the backlog (an older
 // swarm.sh put every project's backlog tab in one workspace named backlog), role conduct, its tab
-// record's name conductor. Once it has started, the inbox's old notes go: a refused second conduct
+// record's name conductor. Once it has started, the old inbox goes (oldInbox): a refused second conduct
 // leaves a live conductor's, and this one reads its inbox only after its first wait.
 func (r *startRun) start(ws string) error {
 	tab := r.epic
@@ -297,12 +306,46 @@ func (r *startRun) start(ws string) error {
 	if err := r.d.Start(req); err != nil {
 		return err
 	}
+	return r.oldInbox()
+}
+
+// oldInbox removes the inbox files an earlier run left, once the lead has the notes in them (handOver). A
+// file whose notes could not be handed over stays, and stderr says so: the conductor already runs, so that
+// never fails the start, as in active.
+func (r *startRun) oldInbox() error {
 	inbox := notes.Deps{Project: r.d.FM.ProjectDir}.Inbox(r.name)
-	for _, ext := range startInbox {
-		if err := startRemove(r.d.FM.Store, inbox+ext); err != nil {
+	for _, f := range startInbox {
+		path := inbox + f.ext
+		if f.why != "" {
+			if err := r.handOver(path, f.why); err != nil {
+				_, _ = io.WriteString(r.d.Err, "warning: the notes in "+path+" could not be handed to the lead ("+err.Error()+
+					"), so they stay there and "+r.name+" reads them\n")
+				continue
+			}
+		}
+		if err := startRemove(r.d.FM.Store, path); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+// handOver gives the lead the notes in the inbox file path, for why, as one file (notes.ToLead), and says so
+// on stdout. A file that is not there, or holds only blanks, has none. A note told in the instant between
+// this read and oldInbox's remove would go with the file: tell appends under no lock.
+func (r *startRun) handOver(path, why string) error {
+	text, err := r.d.FM.Store.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && strings.TrimSpace(string(text)) == "" {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	to, err := notes.ToLead(notes.Deps{Store: r.d.FM.Store, Now: r.d.Now, Project: r.d.FM.ProjectDir, Sender: notes.Senders(text)}, r.name, why, text)
+	if err != nil {
+		return err
+	}
+	_, _ = io.WriteString(r.d.Out, "handed the lead the old notes in "+path+": "+to+"\n")
 	return nil
 }
 

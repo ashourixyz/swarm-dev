@@ -1542,7 +1542,8 @@ printf '{"type":"attachment","timestamp":"%s","attachment":{"type":"goal_status"
 }
 
 // tell note appends to a busy conductor's inbox, prompts nothing and logs tell:note; it refuses a
-// builder, a conductor this project never started and an unknown kind, and writes no inbox. If the note
+// builder, a conductor this project never started and an unknown kind, and writes no inbox; the note to that
+// conductor goes to the lead instead. If the note
 // goes to the pane or another file, or a refusal writes one, this goes red.
 func TestMovedWaitTellNote(t *testing.T) {
 	t.Parallel()
@@ -1570,9 +1571,12 @@ func TestMovedWaitTellNote(t *testing.T) {
 	for _, c := range [][3]string{{"s1", "note", "a note goes only to a conductor"}, {"conduct-zz", "note", "could not reach conduct-zz"},
 		{"conduct-e", "bogus", "findings, nudge or resume, not 'bogus' (or note, to a conductor)"}} {
 		code, _, errs := f.run(t, nil, "tell", c[0], c[1], f.root+"/n1")
-		if left := movedWaitGlob(f.proj + "/.swarm/inbox/*"); code != 1 || !strings.Contains(errs, c[2]) || len(left) != 0 {
+		if left := movedWaitGlob(f.proj + "/.swarm/inbox/conduct-*"); code != 1 || !strings.Contains(errs, c[2]) || len(left) != 0 {
 			t.Errorf("tell %s %s: exit %d, stderr %q, inboxes %q; want 1, %q and none", c[0], c[1], code, errs, left, c[2])
 		}
+	}
+	if lead := movedWaitGlob(f.proj + "/.swarm/inbox/to-lead-*"); len(lead) != 1 || !strings.Contains(lead[0], "/to-lead-conduct-zz-") {
+		t.Errorf("the lead has %q, want the note to conduct-zz alone", lead)
 	}
 	if ev := f.read("proj/.swarm/events.tsv"); regexp.MustCompile(`\tok( |\n)`).MatchString(ev) {
 		t.Errorf("a refused tell logged ok: %q", ev)
