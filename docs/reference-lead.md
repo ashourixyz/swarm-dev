@@ -411,7 +411,11 @@ the open PRs of every repo the board's stories name: the project's own, and each
 costs one `gh repo view` a run, to find its owner and name from its origin as `swarm.sh watch` does, and one
 `gh pr list` a pass. Each gh read is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`) and then counts as
 failed; so is each PR head the pass reads, a held PR's included, and a head it could not read leaves the
-hold standing. The pass writes what it read to `.swarm/lead/prs`, and each poll joins that file with the board as it
+hold standing.
+When `gh_api`'s rule gives REST, or GitHub's hourly limit refuses `gh pr list`, the pass lists the repo by REST instead.
+That is the open list, 100 PRs a page, then for each `story/` PR its `mergeable`, its head's check runs and its head's statuses, each a conditional read.
+A page or a read that fails, or a head with over 100 check runs or over 100 statuses, fails the repo's whole list, so no PR looks green with a check missing.
+The pass writes what it read to `.swarm/lead/prs`, and each poll joins that file with the board as it
 is then, with no gh call. A PR counts when it is an open `story/<slug>` PR in its story's own repo, and its
 story is ready or in review and is one an agent builds (never a `lead` story's), under either merge mode and
 whether a builder is at work or not. For each one it prints:
@@ -601,7 +605,7 @@ So the gh shim takes the REST budget from each conditional read's reply (`X-Rate
 It does the same with each read it makes by REST under `gh_api` ([§ Settings](reference-models.md#settings)).
 `watch`'s reads and `wait-pr`'s CI reads are those conditional reads ([§ Flow and features](reference-logs.md#flow-and-features)).
 Before each pause, `watch`, `wait-pr` and `wait --lead` read that line.
-`wait --lead`'s own reads are not conditional, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
+`wait --lead`'s own reads are not conditional, but for its list of open PRs by REST, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
 Under 20% of the limit left, they pause twice their interval.
 Under 10%, they pause four times their interval.
 Under 2%, when the next read cannot go by GraphQL instead, they wait until 5 seconds past the reset, and say so once on stderr: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when it resets (<remaining> of <limit> REST calls left)`.
@@ -1272,7 +1276,10 @@ waits on the user`. It is one gh call, the last of `next`'s reads, under the sam
 read fails, is cut at the deadline or gets no list of PRs back, `next` prints `unlisted: not checked:
 open PRs of yours that no story or epic lists (<why>)` in its place, such as `(gh pr list cut at 30 s)`. Only that
 line names a cut of this read; the `skipped` line keeps naming the reads the step was worked out
-without. A project with no origin has no PR to list, and `next` prints no unlisted line for it.
+without.
+When `gh_api`'s rule gives REST, or GitHub's hourly limit refuses that call, `next` reads your login with `gh api user` and then the origin's open PRs by REST, and keeps those you opened.
+A read of those that is cut or fails says `gh api` in the `not checked:` line, such as `(gh api cut at 30 s)`.
+A project with no origin has no PR to list, and `next` prints no unlisted line for it.
 With no lead story to list it under, `swarm.sh merge --lead <PR URL>` merges it under `merge = agent`, as yours ([reference-merging.md § Merging](reference-merging.md#merging)).
 When the user asks for it, `swarm.sh merge --asked-file <file> <PR URL>` merges it on their words, under the holds that section lists.
 `status` and `hooks/lead-stop.sh` work out the step without this read, so they make no such
@@ -1735,7 +1742,9 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
 It prints nothing when nothing stalls, and exits 0.
 It writes nothing and takes no lock.
 It reads gh only for a ready story with a findings file, one `gh pr list` per repo (1000 open PRs at most).
-It reads no more once `.swarm/gh-rate` says the GraphQL or the REST budget is under 2% before its reset, which it checks before each repo.
+When `gh_api`'s rule gives REST, or GitHub's hourly limit refuses that call, it lists the repo's open PRs by REST, as `wait --lead`'s heads pass does ([§ The lead](#the-lead)).
+It reads no more once `.swarm/gh-rate` says the GraphQL and the REST budget are both under 2% before their resets, which it checks before each repo.
+With one of them spent it reads on by the other.
 It reads herdr's agent list only when a ready line names a running conductor, or a story's step-up failed and left its marker.
 When herdr cannot be read, it prints no failed step-up line.
 It reads herdr's agent list for the review-idle line only when a ready or in-review story with no review file as new as its brief has a review brief.
@@ -1765,7 +1774,7 @@ The `costs:` hold is read on the story, on every story whose `prs:` lists the PR
 It applies under an HLD's merge grant whatever `merge_costs` says, and under `merge = agent` unless `merge_costs = on`, as `swarm.sh merge` applies it.
 `--ready` reads no PR's files, so it misses a protected path that no `swarm.sh merge` has held yet.
 Under an HLD grant, a PR that changes a protected path or another HLD's epic or story is under no HLD and waits on the user; `swarm.sh grants <PR URL>` reads its files and says which on its `held:` line.
-It reads gh as `stalls` does, for stories in review too, asking for each head's checks, `mergeable` and `isDraft` in the same `gh pr list`.
+It reads gh as `stalls` does, for stories in review too, asking for each head's checks, `mergeable` and `isDraft` in the same `gh pr list`, or the same list by REST.
 It never reads herdr.
 
 **`swarm.sh tell <slug> <kind> <file>`**

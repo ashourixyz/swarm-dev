@@ -868,6 +868,7 @@ The list asks for the most recently updated PRs first, so a PR that opens or reo
 A head that moved since is read fresh, as its reads are kept by head.
 The open, mergeable PR list that `next` reads first is never shared with a watch, for the same reason.
 `next` keeps that list, and each repo's origin, in its own report cache for 90 seconds (§ Commands, `swarm.sh next`), so a PR that conflicts with its base can keep its `queued:` line for up to 90 seconds.
+By REST the list has no `mergeable`, so `next` keeps the list alone and reads `mergeable` afresh for each PR it is about to name, and a new conflict drops the line at once.
 A codex
 agent, or one with no session recorded, counts as waiting when herdr says it is blocked. Each agent's
 wait is reported once, and again only after a poll finds that agent no longer waiting; a poll that
@@ -1311,10 +1312,12 @@ Its reads of herdr, gh and Claude Code's session list share 30 s, counted from w
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
 The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then that repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest repo.
+When `gh_api`'s rule gives REST, or GitHub's hourly limit refuses `gh pr list`, the PRs come from `gh api` instead: the open list, then `mergeable` for each PR about to get a `queued:` line ([reference-models.md § Settings](reference-models.md#settings)).
 A repo whose name `.swarm/repo-names` keeps for its origin URL has no `gh repo view` among them, as under `swarm.sh watch`.
 It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of your own PRs behind the `unlisted:` lines too, and a `next` within that time takes it from there and asks GitHub nothing for that repo, even past its deadline.
 A read of these that the deadline cuts goes on in the background until it ends or 90 seconds pass, and its answer is kept too, so the next `next` finds it.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
+A cut read by REST says `gh api` there, and one of a PR's `mergeable` shows as `not checked: whether <repo> #<n> <branch> waits for a review (gh api cut at 30 s) (<conductor>)`.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.
 A cut of the whole `queued:` read is named `queued: lines` on the skipped line.
 After the `queued:` lines, `next` prints each green `no-review:` line `wait --lead` would print, which reads the heads pass's PR list and no gh, unless a `queued:` line names the same story and head ([§ The lead](reference-lead.md#the-lead)).

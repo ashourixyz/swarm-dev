@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/redscaresu/swarm-dev/internal/ghrest"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 )
@@ -57,10 +58,12 @@ const (
 const (
 	reportUnlistedNotChecked = "unlisted: not checked: open PRs of yours that no story or epic lists ("
 	reportUnlistedNotEnd     = ")"
-	reportUnlistedCut        = "gh pr list cut at "
+	reportUnlistedGraphQL    = "gh pr list"
+	reportUnlistedREST       = "gh api"
+	reportUnlistedCut        = " cut at "
 	reportUnlistedCutEnd     = " s"
-	reportUnlistedFailed     = "gh pr list failed, exit "
-	reportUnlistedNoList     = "gh pr list gave no list of PRs"
+	reportUnlistedFailed     = " failed, exit "
+	reportUnlistedNoList     = reportUnlistedGraphQL + " gave no list of PRs"
 	reportUnlistedHead       = "unlisted: "
 	reportUnlistedBranch     = " ("
 	reportUnlistedWhy        = "): no story or epic lists it; list it under the kind: lead story that covers it with swarm.sh review <slug> "
@@ -80,6 +83,8 @@ var reportPRURL = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9._-]+/[A-Za
 const (
 	reportKeyURL  = "url"
 	reportKeyHead = "headRefName"
+	// reportUnlistedFields is what Unlisted reads of each PR, as --json takes it.
+	reportUnlistedFields = reportKeyURL + "," + reportKeyHead
 )
 
 // ReportStep is what next_step left for the report: the lines it printed (the step, its why, then any
@@ -263,13 +268,18 @@ func reportSeenKept(keep string, now []string) string {
 type UnlistedDeps struct {
 	// Origin is the project's origin URL, or "" when it has none.
 	Origin string
+	// Repo is the owner/repo Origin names on GitHub, or "" when it names none, and REST is set for a
+	// list by REST in place of GraphQL. One GitHub's hourly limit refused is read by REST too.
+	// With no Repo no list is read by REST.
+	Repo string
+	REST bool
 	// Host runs gh.
 	Host iface.CodeHost
 	// Window is the report's window, whose deadline bounds the gh read.
 	Window reportwindow.Window
 	// Now is the time, from internal/clock.
 	Now func() time.Time
-	// Kept is the report cache's answer to the gh read, when it keeps one (kept_read), or nil for
+	// Kept is the report cache's answer to a gh read, when it keeps one (kept_read), or nil for
 	// no cache. A kept answer is taken even past the deadline, as it costs no read.
 	Kept func(args []string) ([]byte, bool)
 	// Prs is the prs: value of every story and epic on the board, as fm gives it.
@@ -280,14 +290,15 @@ type UnlistedDeps struct {
 // it, each with its URL and head branch.
 func UnlistedArgs(origin string) []string {
 	return []string{"pr", "list", "-R", origin, "--author", "@me", "--state", "open",
-		"--limit", strconv.Itoa(UnlistedLimit), "--json", reportKeyURL + "," + reportKeyHead}
+		"--limit", strconv.Itoa(UnlistedLimit), "--json", reportUnlistedFields}
 }
 
 // Unlisted is unlisted_prs: next's unlisted: lines, one per open PR in the project's origin that the
 // gh user opened, whose head is no story/*, board/* or release/v* branch, and whose URL no story or
 // epic lists on its prs: line (the match merge_pr makes). swarm.sh merge refuses such a PR, so without
-// the line it waits unseen. One gh read (UnlistedArgs), the cache's kept answer when there is one,
-// else within the window's deadline. A check that cannot run gives one `unlisted: not checked: <what>
+// the line it waits unseen. One gh read (UnlistedArgs), or by REST the user's login and the open list's
+// pages (ghrest's OpenPRs), each the cache's kept answer when there is one, else within the window's
+// deadline. A check that cannot run gives one `unlisted: not checked: <what>
 // (<why>)` line, never nothing: a read that fails or is cut at the deadline, or an answer that is not a
 // list of PRs, each with a URL of github.com's PR form and a head branch with no space or control
 // character in it. A project with no origin gives no line and no gh read.
@@ -295,14 +306,7 @@ func Unlisted(d UnlistedDeps) []string {
 	if d.Origin == "" {
 		return nil
 	}
-	args := UnlistedArgs(d.Origin)
-	var out []byte
-	why := ""
-	if kept, ok := reportKept(d.Kept, args); ok {
-		out = kept
-	} else {
-		out, why = reportUnlistedRead(d, args)
-	}
+	out, why := reportUnlistedList(d)
 	var rows [][2]string
 	if why == "" {
 		var ok bool
@@ -337,18 +341,33 @@ func reportKept(kept func([]string) ([]byte, bool), args []string) ([]byte, bool
 	return kept(args)
 }
 
-// reportUnlistedRead runs the gh read within the window's deadline: its stdout, or why it gave none.
-// A read with no time left never starts, and is cut like one the deadline stops.
-func reportUnlistedRead(d UnlistedDeps, args []string) ([]byte, string) {
-	cut := reportUnlistedCut + strconv.Itoa(d.Window.Seconds) + reportUnlistedCutEnd
-	bound, ok := d.Window.Left(d.Now())
-	if !ok {
-		return nil, cut
+// reportUnlistedHost is Unlisted's gh: each read is the cache's kept answer, else one run within the
+// window's deadline. A read with no time left never starts, and is cut like one the deadline stops.
+type reportUnlistedHost struct{ d UnlistedDeps }
+
+// Run gives gh's answer to args.
+func (h reportUnlistedHost) Run(ctx context.Context, args ...string) iface.GhResult {
+	if kept, ok := reportKept(h.d.Kept, args); ok {
+		return iface.GhResult{Stdout: kept}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	bound, ok := h.d.Window.Left(h.d.Now())
+	if !ok {
+		return iface.GhResult{Exit: -1, CutShort: true}
+	}
+	ctx, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	res := d.Host.Run(ctx, args...)
-	code := res.Exit
+	return h.d.Host.Run(ctx, args...)
+}
+
+// reportUnlistedList is the list of the user's open PRs as gh pr list gives it, or why there is none.
+func reportUnlistedList(d UnlistedDeps) ([]byte, string) {
+	ctx, host := context.Background(), reportUnlistedHost{d}
+	list := ghrest.OpenPRs{Host: host, Repo: d.Repo, Fields: reportUnlistedFields, Mine: true}
+	res, rest := list.ListOr(ctx, d.REST && d.Repo != "", func() iface.GhResult { return host.Run(ctx, UnlistedArgs(d.Origin)...) })
+	read, code := reportUnlistedGraphQL, res.Exit
+	if rest {
+		read = reportUnlistedREST
+	}
 	switch {
 	case res.CutShort:
 		code = reportCutExit
@@ -361,9 +380,9 @@ func reportUnlistedRead(d UnlistedDeps, args []string) ([]byte, string) {
 	case 0:
 		return res.Stdout, ""
 	case reportCutExit:
-		return nil, cut
+		return nil, read + reportUnlistedCut + strconv.Itoa(d.Window.Seconds) + reportUnlistedCutEnd
 	}
-	return nil, reportUnlistedFailed + strconv.Itoa(code)
+	return nil, read + reportUnlistedFailed + strconv.Itoa(code)
 }
 
 // reportUnlistedRows is each PR of gh's answer whose head is not one of reportOwnHeads, as its URL

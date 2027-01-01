@@ -91,8 +91,8 @@ func stallsProject(t *testing.T, rate string) frame {
 	return frame{project: p, board: filepath.Join(p, "docs"), settings: []setting{{key: "queue_minutes", value: "30"}}}
 }
 
-// If stalls stops reading the open PRs for a story with a passed review, or reads them while the
-// saved REST budget is spent, so its reads leave the API budget's back-off, this goes red.
+// If stalls stops reading the open PRs for a story with a passed review, stops while one saved budget has
+// room, or reads them while both are spent, so its reads leave the API budget's back-off, this goes red.
 func TestStallsReadsPRsWithinTheBudget(t *testing.T) {
 	for name, tc := range map[string]struct {
 		rate      string
@@ -101,7 +101,9 @@ func TestStallsReadsPRsWithinTheBudget(t *testing.T) {
 	}{
 		"budget left": {"4000 5000 9999999999\n", 1,
 			"unmerged: s https://github.com/o/r/pull/7, for 2h00m, exit: swarm.sh review s --head abc https://github.com/o/r/pull/7\n", ""},
-		"budget spent": {"10 5000 9999999999\n", 0, "", "10 of 5000 REST calls left"},
+		"REST's budget spent": {"10 5000 9999999999\ngraphql 4000 5000 9999999999\n", 1,
+			"unmerged: s https://github.com/o/r/pull/7, for 2h00m, exit: swarm.sh review s --head abc https://github.com/o/r/pull/7\n", ""},
+		"both budgets spent": {"10 5000 9999999999\ngraphql 0 5000 9999999999\n", 0, "", "10 of 5000 REST calls and 0 of 5000 GraphQL points left"},
 	} {
 		host := &stallsHost{}
 		var out, errs bytes.Buffer
