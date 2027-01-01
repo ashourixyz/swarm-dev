@@ -259,7 +259,7 @@ func (t oldleadTable) tree(pid int) []int {
 
 // shared is why the live root of row r may serve a session other than r's, "" when nothing says it
 // does. It fails closed: a current lead whose process is not known, or no longer runs, shares every
-// root, as a resumed lead keeps its id and so its old row.
+// root, as a resumed lead's row names its old process until its next swarm.sh lead adds the new one.
 func (t oldleadTable) shared(rows []leadfile.Row, r leadfile.Row) string {
 	lead := leadfile.Replay(rows).LeadRow
 	leadStart, ok := leadfile.StartTime(lead.Start)

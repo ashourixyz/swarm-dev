@@ -78,7 +78,7 @@ The stall rule skips those lines, because none is a sign of life.
   So does the old form with no cause, `swarm.sh intervene <kind> "<one line>"`.
   `flow`'s `incidents` section sets the `user-caught` lines beside what the swarm noticed first ([who noticed first](#flow-and-features)).
 - `lead`: `swarm.sh lead` writes one line, target the session's id, each time the lead moves: outcome `took` when no session led, `took-over <old id>` when it took the lead from another session, and `rekeyed <old id>` when the lead's own process claimed under a new id.
-  A call that changes nothing (the lead already, a superseded session, an agent, no board, no session id or a lead file it cannot read) logs nothing.
+  A call that does not move the lead (the lead already, a superseded session, an agent, no board, no session id or a lead file it cannot read) logs nothing.
   Neither does the claim of a background session while another session leads.
   `swarm.sh lead --take-back` writes outcome `took-back <old id>` when it takes the lead back from another session, and `took` on an empty file.
 - `lead-stop`: The lead's Stop hook (`hooks/lead-stop.sh`) writes a `lead-stop` line for each verdict, target the step `next` named and outcome `blocked` or `allowed`, with `role=lead` and `version=`.

@@ -335,11 +335,10 @@ func TestLeadCmdPair(t *testing.T) {
 	// (b) claude --resume: the lead's id, another pid.
 	fx = newLeadCmdTestFx(t)
 	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "4242")).code, 0)
-	before, calls := fx.file(t), fx.ps.calls
+	before = fx.file(t)
 	got = fx.run(leadCmdTestEnv("sess-a", "5151"))
 	leadCmdTestEq(t, got.stdout, "lead: this session is the lead already\n")
-	leadCmdTestEq(t, fx.file(t), before)
-	leadCmdTestEq(t, fx.ps.calls, calls)
+	leadCmdTestEq(t, fx.file(t), before, "4242 still runs")
 
 	// (c) neither half: another pid, or the lead's pid with another start.
 	for name, ps := range map[string]string{
@@ -357,6 +356,102 @@ func TestLeadCmdPair(t *testing.T) {
 		leadCmdTestEq(t, got.stdout, "lead: this session took the lead from session sess-a (pid 4242)\n", name)
 		leadCmdTestEq(t, len(strings.Split(strings.TrimSpace(fx.file(t)), "\n")), 2, name)
 	}
+}
+
+// leadCmdTestState is what the lead file's rows make.
+func (fx *leadCmdTestFx) state(t *testing.T) leadfile.State {
+	t.Helper()
+	rows, err := leadfile.File{Store: fx.store, Path: leadfile.Path(fx.project)}.Read()
+	leadCmdTestOK(t, err)
+	return leadfile.Replay(rows)
+}
+
+// leadCmdTestResumed is the start the stub ps gives pid 202 once the lead has resumed there.
+const leadCmdTestResumed = "Sun Dec 14 11:00:00 2026"
+
+// leadCmdTestResumedPs is ps with pid 101 gone and pid 202 the resumed lead.
+const leadCmdTestResumedPs = "  202 " + leadCmdTestResumed + "\n"
+
+// After claude --resume the lead's claim records its new process, says what it said before and logs nothing,
+// and the next tick there reads no ps. If the append were dropped, or Replay skipped the row, the lead row
+// would still name pid 101: red.
+func TestLeadCmdResumed(t *testing.T) {
+	for name, ps := range map[string]string{
+		"its old process gone": leadCmdTestResumedPs,
+		"its old pid reused":   "  101 " + leadCmdTestResumed + "\n" + leadCmdTestResumedPs,
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+			before, calls := fx.file(t), fx.ps.calls
+			fx.ps.out = ps
+
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")), leadCmdTestResult{stdout: leadCmdLineAlready + "\n"})
+			leadCmdTestEq(t, fx.file(t), before+leadCmdTestRow("sess-a", 202, leadCmdTestResumed, fx.now)+"\n")
+			lead := fx.state(t).LeadRow
+			leadCmdTestEq(t, []any{lead.Pid, lead.Start}, []any{202, leadCmdTestResumed}, "the lead's process")
+			leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took"}, "the resume logs nothing")
+			leadCmdTestEq(t, fx.ps.calls, calls+1, "the resume reads ps once")
+
+			after := fx.file(t)
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")), leadCmdTestResult{stdout: leadCmdLineAlready + "\n"}, "the next tick")
+			leadCmdTestEq(t, fx.file(t), after, "the next tick adds no row")
+			leadCmdTestEq(t, fx.ps.calls, calls+1, "the next tick reads no ps")
+		})
+	}
+}
+
+// The lead's claim at another pid adds no row while the recorded process may still run, or when ps cannot say
+// what the new one is. Drop a check and its case goes red.
+func TestLeadCmdResumedWritesNothing(t *testing.T) {
+	both := "  101 " + leadCmdTestStart + "\n" + leadCmdTestResumedPs
+	for name, tc := range map[string]struct {
+		pid   string // the lead row's pid, "" for none
+		start string // its start, as ps gives it to the first claim; "" for none
+		ps    string
+		err   error
+	}{
+		"the old process still runs":             {pid: "101", start: leadCmdTestStart, ps: both},
+		"a ps that fails":                        {pid: "101", start: leadCmdTestStart, ps: leadCmdTestResumedPs, err: errors.New("cut short")},
+		"no start for the new pid":               {pid: "101", start: leadCmdTestStart, ps: "  20 " + leadCmdTestResumed + "\n  2020 " + leadCmdTestResumed + "\n"},
+		"the old pid runs, its start unrecorded": {pid: "101", ps: both},
+		"no pid recorded":                        {ps: leadCmdTestResumedPs},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			fx.ps.out = ""
+			if tc.start != "" {
+				fx.ps.out = "  101 " + tc.start + "\n"
+			}
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", tc.pid)).code, 0)
+			before := fx.file(t)
+			fx.ps.out, fx.ps.err = tc.ps, tc.err
+			leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")), leadCmdTestResult{stdout: leadCmdLineAlready + "\n"})
+			leadCmdTestEq(t, fx.file(t), before, "the lead file")
+		})
+	}
+}
+
+// A resumed lead's row that cannot be written is one warning: the session leads all the same. If the error
+// were dropped or refused the claim, this goes red.
+func TestLeadCmdResumedAppendFails(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	fx.ps.out, fx.store.appendFail = leadCmdTestResumedPs, true
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")),
+		leadCmdTestResult{stdout: leadCmdLineAlready + "\n", stderr: "lead: disk full\n"})
+}
+
+// A /clear after the resume gives the lead's new process a new id, which is still the lead. If the file kept
+// the process before the resume, that claim would read as a take-over from another session: red.
+func TestLeadCmdRekeyAfterResume(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	fx.ps.out = leadCmdTestResumedPs
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "202")).code, 0)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a2", "202")),
+		leadCmdTestResult{stdout: "lead: this session is the lead already (its id changed from sess-a)\n"})
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took", "lead sess-a2 rekeyed sess-a"})
 }
 
 // A superseded session's /loop tick after /clear has a new id but its process's pid and start: it is
