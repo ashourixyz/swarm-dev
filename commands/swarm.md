@@ -25,7 +25,7 @@ If neither `<board>/stories` nor `<board>/epics` is a folder, the project has no
 `swarm.sh doctor` from the project's git root. If it prints a `missing:` line, show the user each
 `missing:` line with its fix, and stop: the fixes are theirs. Once it prints none, offer to run
 `swarm.sh init` from the project's git root, and wait for the user's yes before you run it. It adds
-the board, `.claude/swarm/`, the `.gitignore` lines, a CI workflow and a pre-commit hook, then tells the user to run `claude` there once
+the board, `.claude/swarm/`, the `.gitignore` lines, a CI workflow and a pre-commit hook (both also refuse files under `.swarm/`), then tells the user to run `claude` there once
 and accept the folder trust prompt. Only the user can do that, so stop after it.
 
 If `.claude/swarm/brief.md` does not exist, ask the user once, in one message, for their commit

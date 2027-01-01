@@ -26,6 +26,7 @@ Then set the project up and run the chain, in order:
 
 1. `swarm.sh init`, from the project's git root.
    It leaves the board (`docs/epics/`, `docs/stories/`), `.claude/swarm/` with a config, the `.gitignore` lines, a CI workflow and a pre-commit hook that run `make check`.
+   Both refuse files under `.swarm/`, the swarm's local state.
    With no `check` target in the Makefile, init says so. Add one, or CI fails every change that is not board-only.
 2. `/hld <title>` (full name `/swarm-dev:hld`).
    It leaves `docs/hld/<date>-<slug>.md`, `status: draft` until the user agrees it, then `agreed`.
@@ -311,7 +312,7 @@ templates/docs/       what a project copies: the board formats and Obsidian view
 Before you open a PR:
 
 ```bash
-make hooks                                  # once: the gitleaks pre-commit hook
+make hooks                                  # once, and again when scripts/pre-commit changes: the .swarm/ and gitleaks pre-commit hook
 shellcheck bin/swarm.sh bin/binary.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh
 make check
 gofmt -l .                                  # must print nothing
@@ -445,6 +446,11 @@ The one call that stays is the test's `starterTextKeptCall`: the perl in `bin/bi
 Before the PR opens, run the humanizer skill (`humanizer:humanizer`) over the prose it changes for people to
 read: README.md, docs/, epics, the text in commands/ that the user sees, and the PR description. Say
 in the PR that you did. Story files and briefs are written for agents and need no pass.
+
+Files under `.swarm/`, the swarm's local state, never go in a commit.
+The pre-commit hook refuses a staged one, and a step in CI's gitleaks job, which board-only PRs run too, fails a commit that tracks one.
+Removing a tracked one passes both, and `.claude/swarm/` is not affected.
+`TestSwarmFilesHooks` in `internal/initproject/swarm_files_test.go` and the two tests in `internal/layers/swarm_files_test.go` hold this, for the hook and workflow `swarm.sh init` writes too.
 
 Secrets are stopped at three layers: the pre-commit hook, the CI gitleaks job over the full
 history (required on `main`), and GitHub push protection. Keep template links as markdown links,
