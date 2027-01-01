@@ -104,6 +104,16 @@ func JobFiles(mac bool, home string) []string {
 	return []string{units + ".service", units + ".timer"}
 }
 
+// JobLinks are the links the scheduler itself makes beside JobFiles as it loads the job: systemd's for a
+// timer that a login starts, and none for launchd.
+func JobLinks(mac bool, home string) []string {
+	if mac {
+		return nil
+	}
+	dir, unit := filepath.Split(JobFiles(mac, home)[1])
+	return []string{filepath.Join(dir, "timers.target.wants", unit)}
+}
+
 // File is one file's path and text.
 type File struct{ Path, Text string }
 
@@ -277,6 +287,19 @@ func makeOne(st Store, dir string) error {
 // one that others could change, as they could then put their own job there. Unlike the job's folder one
 // may be a symlink, as a dotfiles manager leaves ~/.config, and the folder it leads to is then checked.
 func makeScheduler(st Store, home, file string) error {
+	return eachScheduler(st, home, file, func(dir string) error { return makeOne(st, dir) })
+}
+
+// CheckScheduler fails, naming the folder, unless WriteFiles would take each folder from home down to
+// file's own. It changes nothing. Its error wraps fs.ErrNotExist for one that is missing, and not for a
+// symlink that leads nowhere, which WriteFiles refuses.
+func CheckScheduler(st iface.OwnerStore, home, file string) error {
+	return eachScheduler(st, home, file, func(dir string) error { _, err := st.Lstat(dir); return err })
+}
+
+// eachScheduler runs first on each folder from home down to file's own, then checks that folder, or the one
+// a symlink there leads to. It stops at the first error.
+func eachScheduler(st iface.OwnerStore, home, file string, first func(dir string) error) error {
 	below, err := filepath.Rel(home, filepath.Dir(file))
 	if err != nil {
 		return err
@@ -284,12 +307,12 @@ func makeScheduler(st Store, home, file string) error {
 	dir := home
 	for _, name := range strings.Split(below, "/") {
 		dir = filepath.Join(dir, name)
-		if err := makeOne(st, dir); err != nil {
+		if err := first(dir); err != nil {
 			return err
 		}
 		real, err := st.RealPath(dir)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s is not safe to use: %v", dir, err)
 		}
 		if err := checkOne(st, real); err != nil {
 			return err
