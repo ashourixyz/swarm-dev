@@ -7,7 +7,8 @@ package reconcile
 // reads of the ended board and release PRs.
 //
 // Where it differs from the bash: each gh call has a deadline, and one GitHub's rate limit refused is a
-// *RateLimitError, which ends the read, where bash took it for an unread PR.
+// *RateLimitError, which ends the read, where bash took it for an unread PR. A graphql call it refused only
+// ends the batch: each PR and branch left is then read on its own.
 
 import (
 	"cmp"
@@ -218,10 +219,10 @@ func (d ReadsDeps) item(file string, story bool) (prs []Read, branch bool) {
 // Batch is pr_batch <reads>: one gh api graphql call for each repo, or each readsBatchMax of its reads.
 // A repo with one PR to read is left to PRState, as gh pr view costs the same one call. A call that
 // fails, or leaves out a PR or branch, adds nothing for it: PRState then reads that PR on its own, and
-// BranchMerged that branch. A branch of the repo readsNoName is noted as asked and not read. A repo with
-// an end to ask is always read. The error is a *RateLimitError, and no call is made after it; one that
-// refused a call for ends alone is dropped, as those ends hold up no item.
-func (d ReadsDeps) Batch(reads []Read) (PRStates, error) {
+// BranchMerged that branch. A call GitHub's rate limit refused adds nothing either, and is the last one made,
+// as the limit would refuse the next too. A branch of the repo readsNoName is noted as asked and not read.
+// A repo with an end to ask is always read.
+func (d ReadsDeps) Batch(reads []Read) PRStates {
 	s := PRStates{prs: map[string]string{}, branches: map[string][2]string{}, asked: map[string]string{}, ends: map[string]tidy.End{}}
 	count, always := map[string]int{}, map[string]bool{}
 	for _, r := range reads {
@@ -243,12 +244,12 @@ func (d ReadsDeps) Batch(reads []Read) (PRStates, error) {
 		for n < len(sorted) && n < readsBatchMax && sorted[n].NWO == nwo {
 			n++
 		}
-		if err := d.batchRead(s, nwo, sorted[:n]); err != nil && len(endsAsked(sorted[:n])) < n {
-			return PRStates{}, err
+		if d.batchRead(s, nwo, sorted[:n]) != nil {
+			break
 		}
 		sorted = sorted[n:]
 	}
-	return s, nil
+	return s
 }
 
 // readsFields is the graphql fields for reads, one alias a PR (p<number>) and two a branch, the slug's
@@ -276,7 +277,8 @@ func readsFields(reads []Read) string {
 
 // batchRead is pr_batch_read: one graphql read of reads, all in nwo, added to s. GitHub answers a moved
 // repo under its old name too. gh exits non-zero when it could not resolve a field, with the rest in its
-// answer, so that answer is still read, but for its ends; one cut short is not.
+// answer, so that answer is still read, but for its ends; one cut short is not. The error is a
+// *RateLimitError, and s then holds nothing of the answer.
 func (d ReadsDeps) batchRead(s PRStates, nwo string, reads []Read) error {
 	owner, name, _ := strings.Cut(nwo, "/")
 	res, err := d.gh("api", "graphql", "-f", fmt.Sprintf(`query=query { repository(owner: "%s", name: "%s") {%s } }`, owner, name, readsFields(reads)))

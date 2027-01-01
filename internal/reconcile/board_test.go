@@ -270,7 +270,8 @@ func (r *boardRig) quote(text string) string {
 }
 
 // TestBoardRecorded runs Board over each case record.sh ran reconcile_board over, and wants the bash's
-// exit, its lines, its calls in their order, and its stderr.
+// exit, its lines, its calls in their order, and its stderr. The two branch-merged rows were edited since:
+// bash read the state of the PR branch_merged gave too.
 func TestBoardRecorded(t *testing.T) {
 	cases, want := boardTestLines(t, "cases.tsv"), boardTestLines(t, "expected.tsv")
 	if len(cases) == 0 || len(cases) != len(want) {
