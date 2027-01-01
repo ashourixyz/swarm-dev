@@ -3,8 +3,7 @@
 // or more ago that is still stopped there. It is the Go of the function's inline Python, and takes its
 // candidate rows from stuckrows.Rows, the rows the prompt: lines read too, so herdr's status
 // is read in one place. status's wiring (cmd/swarm/status.go) runs it. Stops gives the same agents, and the
-// ones on an expired login, as data and at once, for wait --lead's notification (cmd/swarm/lead_notify.go)
-// and the outside check's (cmd/swarm/outside_check.go).
+// ones on an expired login, as data and at once, for wait --lead's notification (cmd/swarm/lead_notify.go).
 package questionwaits
 
 import (

@@ -111,6 +111,8 @@ Stdout does not change.
 It checks each PR as `swarm.sh ready` does: a row that ends `ready: <sha7>` is yours to merge, and one that starts `not ready:` gives every reason.
 `swarm.sh status` checks none, so its PR rows say `(ready: not checked)`.
 Outside herdr it says that the questions and logins were not checked, since only herdr knows the agents.
+`swarm.sh waits --projects` prints that list for every project you have led on this machine, each under its path.
+It names a project whose folder has gone.
 
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.

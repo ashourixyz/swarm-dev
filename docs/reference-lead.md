@@ -1629,7 +1629,7 @@ It learns its session from `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, which Clau
 An agent's session (`SWARM_AGENT` or `SWARM_GH_CALLER` set) is never the lead: it exits 1 with one line.
 With no board yet (neither `<board>/stories` nor `<board>/epics` is a folder, whether or not `stories/README.md` exists), no session id or one that is not a session id, or a lead file it cannot read, it prints why no lead is recorded and exits 0.
 A session that leads already prints `lead: this session is the lead already`, and a superseded one prints `superseded: another lead took over at <time>, exit: end this session`.
-Neither writes anything, and neither reads `ps`, so a `/loop` tick costs one file read.
+Neither writes to the lead file or logs anything, and neither reads `ps`, so a `/loop` tick costs one read of that file, and for the lead one of the list of projects below.
 The one exception is a superseded id whose `CLAUDE_PID` is the lead's pid: one `ps` read tells whether it is an old id of the lead's own process, which is the lead already.
 Otherwise it reads the session's start from one `ps` read and appends its claim.
 Before a claim that would take the lead from another session, a second `ps` read tells whether this session is in the background; one that is prints the `superseded: a background session takes no lead` line and writes nothing (the lead file, § The lead).
@@ -1637,6 +1637,17 @@ It then reads the file again and prints what the replay now says: `lead: this se
 A session whose id changed in the lead's own process (a `/loop` tick after `/clear`) appends a row with its new id and prints `lead: this session is the lead already (its id changed from <old id>)`.
 A new id in the process of a superseded session is superseded too, at the time that process lost the lead, and writes nothing.
 Only a claim that moves the lead logs a `lead` line in `events.tsv` (the audit log, [reference-logs.md](reference-logs.md#logs-and-outcomes)).
+
+Each run that ends with its session the lead, `--take-back` and a session that leads already included, also keeps this machine's list of projects, which `swarm.sh waits --projects` reads.
+The list is `$HOME/.swarm/projects`: one absolute path a line and nothing else.
+The run adds its project only when no line holds it, and says `lead: added <project> to the list of this machine's projects, <file>` on stderr.
+An agent, a superseded session, a background session that takes no lead and a folder with no board add nothing.
+`$HOME/.swarm` must be a folder of yours and no symlink, and is made at 0700 when it is missing.
+The list itself must be a regular file: a symlink there is refused, and the file it leads to is left as it is.
+When the project cannot be added, stderr gets one line, `lead: this project could not be added to the list of this machine's projects: <why>`, and the run's stdout and exit are as they would be without it.
+`SWARM_PROJECTS` names another file, by its absolute path and in a folder that is there, and `SWARM_PROJECTS=` (set empty) keeps no list.
+No command removes a line: delete one yourself once its project is gone.
+The list names folders on this machine, so `swarm.sh handover` leaves it out.
 
 **`swarm.sh lead --take-back`**
 Take the lead back for this session, even from a session that superseded it; no other command can.

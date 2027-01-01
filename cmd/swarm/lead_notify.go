@@ -2,7 +2,6 @@ package main
 
 // lead_notify.go is wait --lead's desktop notification: leadwait.Deps' Notify, run once a poll. It hands
 // internal/notify what waits on the user, and notify.Send picks what is new, posts once and records it.
-// The check outside any session (outside_check.go) sends through the same step, notifyStep, with items of its own.
 //
 //   - Questions and expired logins come from the record this poll has just written (.swarm/lead/stuck), over the
 //     poll's own herdr list, each from the moment it was found.
@@ -51,67 +50,43 @@ var leadNotifyBoardKinds = []next.WaitKind{
 // leadNotifyChecked is the kinds of a PR the user has to merge. A kept PR is not one: nothing has reviewed it.
 var leadNotifyChecked = []next.WaitKind{next.WaitMerge, next.WaitStagePR, next.WaitPlanPR, next.WaitFinishPR, notify.BoardPR}
 
-// notify is a poll's step: everything that waits on the user.
+// notify is the step. Every read ends at bound or with ctx, and the post with ctx or the desktop's own bound. It
+// reads nothing where no notification can show and in quiet hours. Once ctx has ended it posts and records nothing.
 func (w *leadWaitWire) notify(ctx context.Context, bound time.Duration) error {
-	_, err := w.notifyStep(ctx, bound, func(s *statusWire) (leadNotifyList, bool) {
-		items, kinds := w.notifyItems(s)
-		return leadNotifyList{items: items, kinds: kinds}, true
-	})
-	return err
-}
-
-// leadNotifyList is what a sender has to send: its items, and the kinds whose every read worked.
-type leadNotifyList struct {
-	items []notify.Item
-	kinds []next.WaitKind
-}
-
-// notifyStep sends what list gives, and says what it posted. With false from list it sends nothing. Every read ends
-// at bound or with ctx, and the post with ctx or the desktop's own bound. It calls list and reads nothing where no
-// notification can show and in quiet hours. Once ctx has ended it posts and records nothing.
-func (w *leadWaitWire) notifyStep(ctx context.Context, bound time.Duration, list func(s *statusWire) (leadNotifyList, bool)) (notify.Posted, error) {
 	f := w.c.frame
 	quiet, _ := quiethours.Parse(f.setting(leadNotifyQuietKey)) // the config refused one that does not parse
 	minutes, _ := strconv.Atoi(f.setting(leadNotifyMinutesKey)) // and one that is no number
 	d := desktop.Desktop{Ctx: ctx}
 	hidden, now := d.Hidden(), clock.Real()
 	if inside, _ := quiet.At(now); hidden != "" || inside {
-		return nil, nil
+		return nil
 	}
 	reads, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
 	s, err := w.notifyWire(reads, bound)
 	if err != nil {
-		return nil, fmt.Errorf("the notification's reads could not start: %w", err)
+		return fmt.Errorf("the notification's reads could not start: %w", err)
 	}
 	defer s.end()
-	l, send := list(s)
-	if !send {
-		return nil, nil
-	}
-	posted, err := notify.Send(notify.Deps{
-		File:     w.notifyFile(),
+	items, kinds := w.notifyItems(s)
+	_, err = notify.Send(notify.Deps{
+		File:     notify.File{Store: w.c.store, Now: clock.Real, Sleep: clock.Sleep, Project: f.project},
 		Hidden:   hidden,
 		Interval: time.Duration(minutes) * time.Minute,
 		Quiet: func(now time.Time) (bool, time.Time) {
 			inside, ended := quiet.At(now)
 			return inside || ctx.Err() != nil, ended // a run that a signal ended leaves the items to the next one
 		},
-		Check: func(picked []notify.Item) []notify.Item { return leadNotifyCheck(s, l.items, picked) },
+		Check: func(picked []notify.Item) []notify.Item { return leadNotifyCheck(s, items, picked) },
 		Post:  d.Notify,
-	}, l.items, notify.Read{Kinds: l.kinds, At: now})
+	}, items, notify.Read{Kinds: kinds, At: now})
 	if errors.Is(err, dirlock.ErrHeld) { // another sender is at it, and the next poll looks again
 		err = nil
 	}
 	if errors.Is(reads.Err(), context.DeadlineExceeded) {
 		err = errors.Join(err, fmt.Errorf("the notification's reads were cut at %v, so it may lack an item or say that a PR was not checked", bound))
 	}
-	return posted, err
-}
-
-// notifyFile is the project's record of what was sent.
-func (w *leadWaitWire) notifyFile() notify.File {
-	return notify.File{Store: w.c.store, Now: clock.Real, Sleep: clock.Sleep, Project: w.c.frame.project}
+	return err
 }
 
 // notifyWire is the wire of swarm.sh waits over the run's call, its deadline bound from now, each process under ctx.
@@ -133,16 +108,10 @@ func (w *leadWaitWire) notifyWire(ctx context.Context, bound time.Duration) (*st
 
 // notifyItems is everything that waits on the user, and the kinds whose every read worked.
 func (w *leadWaitWire) notifyItems(s *statusWire) (items []notify.Item, read []next.WaitKind) {
-	items, ok := w.notifyStops("wait --lead")
+	items, ok := w.notifyStops()
 	if ok {
 		read = []next.WaitKind{notify.Question, notify.Login}
 	}
-	board, kinds := leadNotifyBoard(s)
-	return append(items, board...), append(read, kinds...)
-}
-
-// leadNotifyBoard is what the board and the open board PRs give of it. It asks GitHub nothing.
-func leadNotifyBoard(s *statusWire) (items []notify.Item, read []next.WaitKind) {
 	b := s.waitsBoard()
 	s.w.flush()
 	if b.itemsRead {
@@ -163,9 +132,8 @@ func leadNotifyBoard(s *statusWire) (items []notify.Item, read []next.WaitKind) 
 	return items, read
 }
 
-// notifyStops is the questions and the expired logins it could read, and whether that is all of them. who starts
-// the warning of a read that failed.
-func (w *leadWaitWire) notifyStops(who string) ([]notify.Item, bool) {
+// notifyStops is the questions and the expired logins it could read, and whether that is all of them.
+func (w *leadWaitWire) notifyStops() ([]notify.Item, bool) {
 	if !w.listed {
 		return nil, false
 	}
@@ -175,7 +143,7 @@ func (w *leadWaitWire) notifyStops(who string) ([]notify.Item, bool) {
 		AgentsLog: f.agentsLog, Projects: f.claudeProjects, Stuck: f.project + promptLinesStuck,
 	})
 	if err != nil {
-		_, _ = fmt.Fprintln(w.c.stderr, nextWarnHead+who+": "+err.Error())
+		_, _ = fmt.Fprintln(w.c.stderr, nextWarnHead+"wait --lead: "+err.Error())
 	}
 	var items []notify.Item
 	for _, s := range stops {
