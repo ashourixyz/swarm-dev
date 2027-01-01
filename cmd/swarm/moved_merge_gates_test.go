@@ -249,13 +249,14 @@ func (f *movedMergeGatesFix) calls(parts ...string) []string {
 }
 
 // environ is the environment of a command or a git the test starts: nothing of the caller's but PATH,
-// with the stubs first on it, and waits with no nap in them.
+// with the stubs first on it, waits with no nap in them, and no desktop notification.
 func (f *movedMergeGatesFix) environ() []string {
 	return append([]string{"PATH=" + f.bin + ":" + os.Getenv("PATH"), "HOME=" + f.root, "CLAUDE_CONFIG_DIR=" + f.root + "/claude",
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t",
 		runMainEnv + "=1", envHome + "=" + f.home, envDispatched + "=1", "SWARMDEV_BIN=" + os.Args[0],
 		mergeEnvPlugin + "=swarm-dev@swarm-dev", mergeEnvMarket + "=swarm-dev", mainWorkflowCacheVar + "=", ghEnvSharedCache + "=",
-		mergePollVar + "=0", "SWARM_CLOSE_IDLE_POLL=0.1", mergeReadWaitVar + "=0", mergeGraceVar + "=0", mergeCISecondsVar + "=60", mergeReleaseWait + "=0", "SWARM_SLEEP_SCALE=0.01"}, f.extra...)
+		mergePollVar + "=0", "SWARM_CLOSE_IDLE_POLL=0.1", mergeReadWaitVar + "=0", mergeGraceVar + "=0", mergeCISecondsVar + "=60", mergeReleaseWait + "=0", "SWARM_SLEEP_SCALE=0.01",
+		"SWARM_NOTIFY=off"}, f.extra...)
 }
 
 // git runs git in dir and gives what it printed.

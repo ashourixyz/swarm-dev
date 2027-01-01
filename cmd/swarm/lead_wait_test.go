@@ -123,7 +123,7 @@ func newLeadWaitTestFix(t *testing.T) *leadWaitTestFix {
 		frameEnvPromptTimeoutMs + "=1000", frameEnvSlowPromptTimeoutMs + "=1000", frameEnvStartsPerReview + "=3",
 		envCfgPrefix + "question_minutes=30", envCfgPrefix + "queue_minutes=30", envCfgPrefix + "max_load=off",
 		envCfgPrefix + "merge=human", envCfgPrefix + "stall_minutes=105", envCfgPrefix + reviewThreadsBotsKey + "=machine",
-		leadEnvDrive + "=off", leadEnvPoll + "=1",
+		leadEnvDrive + "=off", leadEnvPoll + "=1", "SWARM_NOTIFY=off",
 	}
 	return f
 }

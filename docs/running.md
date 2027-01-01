@@ -117,6 +117,43 @@ It names a project whose folder has gone.
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.
 
+## Notifications
+
+While `swarm.sh wait --lead` runs, it shows you a desktop notification when something new waits on you, so you need not watch the lead's pane.
+Each thing is sent once, and everything new at one moment comes in one notification.
+One item gives its name and link, such as `shop: merge add-cart https://github.com/o/shop/pull/7`.
+Several give a count of each kind, such as `shop: 4 new: 4 merge. See swarm.sh waits`.
+
+These come at once:
+
+- a question an agent asks, with its pane
+- an expired login
+- a PR that is yours to merge, once `swarm.sh ready` would call it ready
+- a decision that holds up other work, such as a `kind: lead` story that blocks another
+
+A PR that could not be checked comes with `(not checked)`, so it may not be ready.
+A PR comes again when it is reviewed at a new head.
+
+These are grouped, and come at most once every `notify_minutes` (30 by default):
+
+- a `kind: lead` story that holds up nothing
+- a story or an epic set `later`
+- a draft epic or HLD that waits for you
+- an HLD that cannot be planned
+- a PR that closing its agent left open with no review
+
+Two settings in `.claude/swarm/config` change when they come:
+
+- `notify_minutes`: the least time between two grouped notifications.
+- `quiet_hours`: when none comes, such as `22:00-07:00` in local time. What is new then comes after the quiet hours end.
+
+To turn them off, set `SWARM_NOTIFY=off` in the environment of the session that runs `swarm.sh wait --lead`.
+None comes over SSH or from an agent's session either.
+
+On a Mac the sender's name is Script Editor, since macOS's own `osascript` shows them.
+If none shows, allow Script Editor in System Settings, under Notifications.
+On Linux they go through `notify-send`, which has not been tried on a real desktop.
+
 ## The outside check
 
 When the lead's session ends, or stops watching, nothing inside Claude Code can tell you.

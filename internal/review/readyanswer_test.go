@@ -49,7 +49,12 @@ func readyAnswerTestReady() readyAnswerTest {
 
 // answer is ReadyAnswer on p.
 func (p readyAnswerTest) answer() (string, bool) {
-	return ReadyAnswer(ReadyAnswerReads{
+	return ReadyAnswer(p.reads(), readyTestURL)
+}
+
+// reads are p as ReadyAnswer reads it.
+func (p readyAnswerTest) reads() ReadyAnswerReads {
+	return ReadyAnswerReads{
 		Head:   func() waitpr.HeadRead { return p.head },
 		Checks: func(waitpr.HeadFields) (string, bool) { return p.checks, p.unread },
 		Threads: func() (Threads, error) {
@@ -60,7 +65,7 @@ func (p readyAnswerTest) answer() (string, bool) {
 		Review:  func(string) (string, error) { return p.review, p.reviewErr },
 		Events:  func() (string, error) { return p.events, p.eventsErr },
 		Carried: func(string) (map[string]string, error) { return p.carried, p.carriedErr },
-	}, readyTestURL)
+	}
 }
 
 // Each case is one thing that makes a PR not ready, or leaves a ready one ready. If ready stopped asking
@@ -160,5 +165,23 @@ func TestReadyAnswer(t *testing.T) {
 				t.Errorf("ready %v, line\n%s\nwant\n%s", ready, line, c.want)
 			}
 		})
+	}
+}
+
+// ReadyWhyUnread parts a read that failed from a reason the PR gave. If the two were one, a PR nobody could check would
+// pass for one that is not ready, or the reverse: this goes red.
+func TestReadyWhys(t *testing.T) {
+	p := readyAnswerTestReady()
+	if sha, whys := ReadyWhys(p.reads(), readyTestURL); sha != readyTestHead[:markShort] || len(whys) != 0 {
+		t.Errorf("a ready PR: %q, %q; want its head and no reason", sha, whys)
+	}
+	p.checks, p.threadsErr = "test (failure)", "HTTP 502"
+	_, whys := ReadyWhys(p.reads(), readyTestURL)
+	if len(whys) != 2 || ReadyWhyUnread(whys[0]) || !ReadyWhyUnread(whys[1]) {
+		t.Errorf("a red check and threads not read: %q; want the second alone unread", whys)
+	}
+	p.head = waitpr.HeadRead{Cut: true}
+	if _, whys := ReadyWhys(p.reads(), readyTestURL); len(whys) != 1 || !ReadyWhyUnread(whys[0]) {
+		t.Errorf("a head not read: %q; want one reason, unread", whys)
 	}
 }

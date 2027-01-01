@@ -262,7 +262,7 @@ that fails logs none, nor does a project with no `.swarm/` yet. A load read or a
 never fails the command. Rows a log holds from before `dash` was deleted count nowhere. `flow`'s `run_times` section reads it.
 
 **The notified record.** `.swarm/notified.tsv` lists what the user was shown as a desktop notification, so each wait notifies once.
-`internal/notify` writes it. No command calls that package yet, so no project has the file.
+`swarm.sh wait --lead` writes it ([running.md § Notifications](running.md#notifications)).
 Each row is tab-separated: its name, then the time it was written (UTC).
 
 - `failed`: the last notification that could not be shown. None is tried for 5 minutes after it.
@@ -275,6 +275,7 @@ Each row is tab-separated: its name, then the time it was written (UTC).
 
 A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question or the lead's stop began.
 For the lead's stop, the slug is its session and the link its pid.
+The link of a PR known only by its branch is that branch.
 It holds no other text of the item.
 An item that leaves the list loses its row, so one that comes back notifies again.
 Two senders take turns through `.swarm/notified.lock`.

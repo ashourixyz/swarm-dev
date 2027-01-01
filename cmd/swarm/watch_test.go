@@ -98,12 +98,12 @@ func watchTestSetup(t *testing.T) watchTestFx {
 // this test binary as the swarm binary (TestMain runs main for it), the stubs first on PATH and a nap
 // of 30 s, long enough that one the stop failed to kill outlives the checks, then extra. It keeps
 // TestMain's empty ghEnvSharedCache, since the watch's list read would otherwise make the machine-wide
-// poll cache under the real $HOME.
+// poll cache under the real $HOME, and its SWARM_NOTIFY=off.
 func watchTestEnv(fx watchTestFx, extra ...string) []string {
 	var env []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		keep := name == "SWARM_FORBID_PROJECT" || name == ghEnvSharedCache
+		keep := name == "SWARM_FORBID_PROJECT" || name == ghEnvSharedCache || name == "SWARM_NOTIFY"
 		drop := strings.HasPrefix(name, "SWARM_") || strings.HasPrefix(name, "SWARMDEV_") || strings.HasPrefix(name, "HERDR_") || name == "PATH"
 		if keep || !drop {
 			env = append(env, kv)

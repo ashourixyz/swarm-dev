@@ -1,6 +1,7 @@
 package leadwait
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,12 @@ const pollPromptLine = "prompt: "
 // pollReadWait is RESEND_PASS_WAIT: how long after the reads folder is emptied the resend pass and
 // the prompt lines may start a pane read.
 const pollReadWait = 20 * time.Second
+
+// pollNotifyBound is how long the notification's reads may take. Its post has the desktop's own 5 s past that.
+const pollNotifyBound = 20 * time.Second
+
+// The warning for a notification that was not shown.
+const pollNotifyFailed = "warning: wait --lead: %v\n"
 
 // The drive tick's warning when it failed with anything but DriveNeed.
 const pollTickFailed = "warning: wait --lead: the drive's tick failed (exit %d); the wait goes on\n"
@@ -70,12 +77,14 @@ func (r *loopRun) do(step func()) {
 	r.catch()
 }
 
-// poll is lead_poll: a tick of the drive, then one read of the queue (wake). end is true when the
+// poll is lead_poll: a tick of the drive, then one read of the queue (wake), then the notification (notify),
+// also when the poll printed a line or its queue failed, since the run then ends. end is true when the
 // run ends here, with code: 0 when the drive printed a need: line or the queue printed an item, the
 // queue's code when it failed, a signal's.
 func (r *loopRun) poll(quiet bool) (end bool, code int) {
 	need := r.tick()
 	printed, queueRC := r.wake(quiet)
+	r.notify()
 	switch {
 	case r.sig != 0:
 		return true, r.signalled()
@@ -151,6 +160,33 @@ func (r *loopRun) wake(quiet bool) (printed bool, queueRC int) {
 		r.ended = r.ended || printed
 	})
 	return printed, 0
+}
+
+// notify runs Deps.Notify, its reads bound by pollNotifyBound or the timeout's end when that is nearer, and none
+// with no time left, as in wait --lead 0. A signal before it skips it, and one during it ends it at once, where do
+// lets a step end first; either is kept as do keeps one. It returns once Notify has, so nothing Notify started
+// outlives the run.
+func (r *loopRun) notify() {
+	bound := min(pollNotifyBound, time.Duration(r.left())*time.Second)
+	if r.catch(); r.stopped || bound <= 0 {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- r.d.Notify(ctx, bound) }()
+	for {
+		select {
+		case err := <-done:
+			if err != nil && ctx.Err() == nil {
+				_, _ = fmt.Fprintf(r.d.Stderr, pollNotifyFailed, err)
+			}
+			return
+		case s := <-r.d.Signals:
+			r.take(s)
+			cancel()
+		}
+	}
 }
 
 // heads is the heads pass: the heads, the open story PRs, the review-bot threads, the dropped PRs and
