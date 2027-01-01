@@ -51,16 +51,17 @@ func (n Notice) Line(ctx context.Context, host iface.CodeHost) string {
 // they have left none. GraphQL is spent while the mark is ahead or the budget file has it nearly spent,
 // until the later of the two. With both spent every mode reads by REST, so ModeREST has left none.
 func (n Notice) moved() (from, to Form, reset int64) {
-	b := n.Budgets.budgets(n.Mark.now())
+	restLine, graphQLLine := n.Budgets.lines() // as written: the mark is weighed here
+	rest, gql := formReading(restLine, n.Mark.now()), formReading(graphQLLine, n.Mark.now())
 	graphQL := n.Mark.Until()
-	if b.gql.spent() {
-		graphQL = max(graphQL, b.gql.reset)
+	if gql.spent() {
+		graphQL = max(graphQL, gql.reset)
 	}
 	switch {
 	case graphQL != 0 && n.Mode != ModeREST:
 		return FormGraphQL, FormREST, graphQL
-	case graphQL == 0 && b.rest.spent() && (n.Mode == ModeREST || n.Mode == ModeAuto):
-		return FormREST, FormGraphQL, b.rest.reset
+	case graphQL == 0 && rest.spent() && (n.Mode == ModeREST || n.Mode == ModeAuto):
+		return FormREST, FormGraphQL, rest.reset
 	}
 	return "", "", 0
 }
