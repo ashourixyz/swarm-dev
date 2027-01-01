@@ -147,9 +147,18 @@ func movedTellAgent(role, name, kind, session string) string {
 	return "2026-10-27\t" + role + "\t" + name + "\t" + kind + "\topus\thigh\t" + session + "\n"
 }
 
+// write puts text in rel whole: it writes a file beside the case's stubs and renames it over rel, as a
+// write in place is empty for a moment, and a check that reads herdr's agents then sees no b1 and hands
+// its tell to the lead as no longer in its pane.
 func (f *movedTellFx) write(rel, text string) {
 	f.t.Helper()
-	tellWrite(f.t, filepath.Join(f.root, rel), text)
+	path := filepath.Join(f.root, rel)
+	tellMust(f.t, os.MkdirAll(filepath.Dir(path), 0o755))
+	tmp, err := os.CreateTemp(f.root, "write")
+	tellMust(f.t, err)
+	_, err = tmp.WriteString(text)
+	tellMust(f.t, errors.Join(err, tmp.Chmod(0o644), tmp.Close()))
+	tellMust(f.t, os.Rename(tmp.Name(), path))
 }
 
 // read is rel's text, "" when it is missing.
